@@ -123,3 +123,48 @@ test.describe('@perf Travel details — initial SSR description flow', () => {
     });
   }
 });
+
+// #4433: genuine cold article navigation, no reader scrolling or user input.
+test.describe('@perf Travel details — no initial mobile body layout shift', () => {
+  for (const [travelId, slug] of [[544, 'tropa-vedm-v-gartse-kak-proiti-hexenstieg'], [201, 'nesvizh-i-mir-rasstoianie-i-marshrut-na-dva-dnia']] as const) {
+    test(`article ${travelId} CLS ≤ 0.01 during the first 3 seconds`, async ({ browser, baseURL }, testInfo) => {
+      const context = await browser.newContext({ ...viewportProfile({ width: 390, height: 844 }, true), baseURL, storageState: { cookies: [], origins: [] }, serviceWorkers: 'block' });
+      try {
+        // Guest, actual public resource reads; suppress metrics/other third-party calls.
+        await context.route('**/*', route => {
+          const request = route.request();
+          const url = new URL(request.url());
+          return !['GET', 'HEAD'].includes(request.method()) || url.origin !== new URL(baseURL!).origin
+            || /analytics|gtag|collect|telemetry|sentry|metrics|clarity|events/i.test(url.pathname)
+            ? route.abort() : route.continue();
+        });
+        const page = await context.newPage();
+        await page.addInitScript(() => {
+          const entries: { value: number; time: number; sources: string[] }[] = [];
+          Object.defineProperty(window, '__initialBodyShifts', { value: entries });
+          new PerformanceObserver(list => {
+            for (const entry of list.getEntries() as (PerformanceEntry & { value: number; hadRecentInput: boolean; sources?: { node?: Node }[] })[]) {
+              if (!entry.hadRecentInput && entry.startTime <= 3000) entries.push({
+                value: entry.value, time: entry.startTime,
+                sources: (entry.sources ?? []).map(source => source.node instanceof Element ? source.node.getAttribute('data-testid') ?? source.node.tagName : ''),
+              });
+            }
+          }).observe({ type: 'layout-shift', buffered: true });
+        });
+        expect((await page.goto(`/travels/${slug}`, { waitUntil: 'domcontentloaded' }))?.ok()).toBe(true);
+        await page.waitForFunction(() => performance.now() > 3200);
+        const result = await page.evaluate(() => {
+          const owner = document.querySelector<HTMLElement>('[data-testid="travel-details-scroll"]');
+          const body = document.querySelector<HTMLElement>('[data-testid="travel-details-description"]');
+          const shifts = (window as unknown as { __initialBodyShifts: { value: number }[] }).__initialBodyShifts;
+          return { scrollTop: owner?.scrollTop, bodyHeight: body?.getBoundingClientRect().height, images: body?.querySelectorAll('img').length, shifts, cls: shifts.reduce((sum, entry) => sum + entry.value, 0) };
+        });
+        await testInfo.attach('initial-cls', { body: JSON.stringify(result), contentType: 'application/json' });
+        expect(result.scrollTop).toBe(0);
+        expect(result.bodyHeight).toBeGreaterThan(0);
+        expect(result.images).toBeGreaterThan(0);
+        expect(result.cls).toBeLessThanOrEqual(0.01);
+      } finally { await context.close(); }
+    });
+  }
+});
