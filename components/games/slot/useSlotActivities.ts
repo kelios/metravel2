@@ -22,6 +22,8 @@ export type ActivitySlotContext =
     source: ArticleSlotSource
     /** Точки статьи: по ним задания маршрута находят свои остановки. */
     points?: Travel['travelAddress']
+    /** Уже отобранные при сохранении занятия статьи, с локальными файлами. */
+    savedActivities?: GameActivity[]
     /** Язык содержания статьи. */
     pageLocale?: string | null
   }
@@ -59,10 +61,11 @@ export function useSlotActivities(context: ActivitySlotContext, placement: Activ
   const uiLocale = getActiveLocale()
   const rules = SLOT_PLACEMENTS[placement]
   const travelSource = context.kind === 'travel' ? context.source : null
-  const fromManifest = Boolean(travelSource && travelSource.firstRelease.length > 0)
+  const saved = context.kind === 'travel' ? context.savedActivities : undefined
+  const fromManifest = Boolean(!saved && travelSource && travelSource.firstRelease.length > 0)
   let catalogTarget: GameActivityContext | null
   if (context.kind === 'target') catalogTarget = context.target
-  else catalogTarget = context.source.catalogCount > 0 ? slotContextTarget(context) : null
+  else catalogTarget = !saved && context.source.catalogCount > 0 ? slotContextTarget(context) : null
   const fromCatalog = catalogTarget !== null
 
   const catalog = useGameActivitiesFor(catalogTarget, { universal: rules.universal })
@@ -82,6 +85,7 @@ export function useSlotActivities(context: ActivitySlotContext, placement: Activ
   const pageLocale = context.pageLocale
 
   return useMemo<SlotActivities>(() => {
+    if (saved) return { status: 'ready', activities: saved, failed: false, quiet: false }
     if (!settled) return { status: 'pending' }
     const firstRelease = fromManifest && manifestData && travelId !== null
       ? manifestActivitiesForTravel(manifestToGameActivities(manifestData, sheetData ?? []), travelId)
@@ -95,5 +99,5 @@ export function useSlotActivities(context: ActivitySlotContext, placement: Activ
       quiet,
     })
     return { status: 'ready', activities: items, failed: catalogFailed && firstRelease.length === 0, quiet }
-  }, [settled, fromManifest, fromCatalog, manifestData, sheetData, catalogData, catalogFailed, quiet, travelId, rules.surface, uiLocale, pageLocale])
+  }, [saved, settled, fromManifest, fromCatalog, manifestData, sheetData, catalogData, catalogFailed, quiet, travelId, rules.surface, uiLocale, pageLocale])
 }

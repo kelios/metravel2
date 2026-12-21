@@ -42,16 +42,18 @@ function useContentLanguage(): string {
  * манифеста записью каталога сменила бы редакцию (`gameEditionKey`) и сбросила начатый раунд.
  * `complete` — оба источника ответили; до этого список предварительный.
  */
-export function useGameCatalog({ manifestFirst = false, includeColoringSheets = false }: {
+export function useGameCatalog({ manifestFirst = false, includeColoringSheets = false, enabled = true }: {
+  enabled?: boolean
   manifestFirst?: boolean
   includeColoringSheets?: boolean
 } = {}) {
   const lang = useContentLanguage()
-  const manifest = useGamesMediaManifest()
+  const manifest = useGamesMediaManifest({ enabled })
   // Only an individual coloring address needs the extra index in the client fallback.
   // Catalogue, offline and other entry points keep their original requests.
-  const coloring = useColoringSheets({ enabled: includeColoringSheets })
+  const coloring = useColoringSheets({ enabled: enabled && includeColoringSheets })
   const catalog = useQuery({
+    enabled,
     queryKey: gameQueryKeys.activities(lang),
     queryFn: ({ signal }) => fetchGameActivities(lang, signal),
     staleTime: CATALOG_STALE_MS,

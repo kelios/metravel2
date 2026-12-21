@@ -5,9 +5,15 @@ const ROOT = `${FileSystem.documentDirectory ?? ''}offline-content/v1/assets/`;
 
 const extensionForUrl = (url: string): string => {
   const pathname = url.split('?')[0].split('#')[0];
-  const match = pathname.match(/\.(jpe?g|png|webp|gif|avif)$/i);
+  const match = pathname.match(/\.(jpe?g|png|webp|gif|avif|pdf|json)$/i);
   return match ? `.${match[1].toLowerCase()}` : '.img';
 };
+
+// Only generated game/travel files can reach the share and print APIs.
+export function isOfflineGamePdf(uri: string): boolean {
+  return Boolean(FileSystem.documentDirectory) && uri.startsWith(ROOT)
+    && /^(?:game|travel)%3A[a-zA-Z0-9_-]+\/\d+-[a-z0-9]+\/\d+\.pdf$/.test(uri.slice(ROOT.length));
+}
 
 const throwIfAborted = (signal?: AbortSignal): void => {
   if (!signal?.aborted) return;
@@ -32,7 +38,7 @@ const offlineAssets: OfflineAssetStore = {
           throw new Error('OFFLINE_ASSET_DOWNLOAD_FAILED');
         }
         const info = await FileSystem.getInfoAsync(destination);
-        if (!info.exists || info.isDirectory) throw new Error('OFFLINE_ASSET_WRITE_FAILED');
+        if (!info.exists || info.isDirectory || info.size === 0) throw new Error('OFFLINE_ASSET_WRITE_FAILED');
         assets.push({
           id: source.id,
           uri: destination,

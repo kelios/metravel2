@@ -123,6 +123,7 @@ export default function GameActivityScreen({ slug, loaderData }: { slug: unknown
               <Button label={t('gamesStatic:retry')} variant="soft" size="sm" onPress={refetch} />
             </View>
           )}
+          {state.status === 'needs_network' && <Body accessibilityRole="alert">{t('offline:gamesNeedNetwork')}</Body>}
           {state.status === 'not_found' && <GameNotFound />}
           {activity && <GameActivityBody key={activity.id} activity={activity} entry={entry} catalog={catalog} />}
           {showContentLanguageNote && <Body variant="small" muted>{t('gamesStatic:languageNote')}</Body>}

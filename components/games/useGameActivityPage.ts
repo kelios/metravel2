@@ -1,5 +1,9 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef } from 'react'
 
+import { getActiveLocale } from '@/i18n/format'
+import { useOfflineGames } from '@/services/offline/useOfflineGames'
+import { hasCachedGameRound } from './cachedGameRound'
 import { gameEditionKey, gameProgressKey, type GameActivity } from './gameActivity'
 import { parseGameActivitySlug } from './gameActivityAddress'
 import { isGameActivityNotFound } from './gameActivityNotFound'
@@ -13,6 +17,7 @@ export type GameActivityPageState =
   | { status: 'found'; activity: GameActivity }
   | { status: 'not_found' }
   | { status: 'error' }
+  | { status: 'needs_network' }
 
 type Sources = {
   slug: string | null
@@ -73,13 +78,27 @@ export function keepGameContent(pinned: GameActivity | null, next: GameActivity)
 
 export function useGameActivityPage(rawSlug: unknown, loader: GameActivityLoaderPayload) {
   const slug = parseGameActivitySlug(rawSlug)
+  const client = useQueryClient()
+  const locale = getActiveLocale()
   const known = Boolean(slug) && !isGameActivityNotFound(loader)
+  const saved = useOfflineGames(undefined, slug ?? undefined)
   const catalog = useGameCatalog({
+    enabled: !saved.offline,
     includeColoringSheets: known && !loader && slug?.startsWith('raskraska-') === true,
   })
-  const detail = useGameActivity(known ? slug ?? undefined : undefined)
-  const shown = useRef<GameActivity | null>(null)
+  const detail = useGameActivity(known && !saved.offline ? slug ?? undefined : undefined)
+  const shown = useRef<{ activity: GameActivity; saved: boolean } | null>(null)
   const state = useMemo<GameActivityPageState>(() => {
+    const previous = shown.current?.activity.id === slug ? shown.current : null
+    if (saved.offline && slug) {
+      if (saved.pending) return previous ? { status: 'found', activity: previous.activity } : { status: 'loading' }
+      const activity = saved.activities.find(game => game.id === slug)
+      const active = previous?.activity ?? catalog.data?.find(game => game.id === slug)
+      if (active && hasCachedGameRound(client, active, locale) && (!activity || gameEditionKey(activity) !== gameEditionKey(active))) {
+        return { status: 'found', activity: active }
+      }
+      return activity ? { status: 'found', activity } : { status: 'needs_network' }
+    }
     const resolved = resolveGameActivityPage({
       slug: known ? slug : null,
       loader,
@@ -87,11 +106,19 @@ export function useGameActivityPage(rawSlug: unknown, loader: GameActivityLoader
       // Деталь отвечает 404 занятию только из манифеста: её ошибка не мешает списку решить.
       detail: { data: detail.data, isPending: known && detail.isPending && !detail.isError },
     })
-    return resolved.status === 'found' ? { status: 'found', activity: keepGameContent(shown.current, resolved.activity) } : resolved
-  }, [known, slug, loader, catalog.data, catalog.isPending, catalog.isError, detail.data, detail.isPending, detail.isError])
+    // Keep an active saved round mounted through reconnect while the catalog is still loading.
+    if (previous?.saved && (resolved.status === 'loading' || resolved.status === 'error')) {
+      return { status: 'found', activity: previous.activity }
+    }
+    return resolved.status === 'found' ? { status: 'found', activity: keepGameContent(previous?.activity ?? null, resolved.activity) } : resolved
+  }, [client, locale, saved.offline, saved.pending, saved.activities, known, slug, loader, catalog.data, catalog.isPending, catalog.isError, detail.data, detail.isPending, detail.isError])
   useEffect(() => {
-    if (state.status === 'found') shown.current = state.activity
-  }, [state])
+    if (state.status === 'found') {
+      if (shown.current?.activity !== state.activity) shown.current = { activity: state.activity, saved: saved.offline }
+    } else {
+      shown.current = null
+    }
+  }, [state, saved.offline])
   // До ответа клиента и без сети сохраняем данные loader или манифеста.
   // Ранее полученная деталь API сильнее обоих источников.
   useEffect(() => {
@@ -101,5 +128,5 @@ export function useGameActivityPage(rawSlug: unknown, loader: GameActivityLoader
     const entry = passportEntry(activity)
     if (activity.kind !== 'route-tasks' || entry.stops.length) rememberEntry(gameProgressKey(activity), entry)
   }, [detail.data, loader, slug, state])
-  return { state, catalog: catalog.data, refetch: catalog.refetch }
+  return { state, catalog: saved.offline ? saved.activities : catalog.data, refetch: catalog.refetch }
 }

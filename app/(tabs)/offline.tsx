@@ -30,12 +30,13 @@ const itemAction = (label: string, title: string) => ({
 });
 
 
-const FILTERS: Array<{ value: Filter; labelKey: 'all' | 'openTabRequired' | 'travels' | 'articles' | 'quests' | 'maps' }> = [
+const FILTERS: Array<{ value: Filter; labelKey: 'all' | 'openTabRequired' | 'travels' | 'articles' | 'quests' | 'games' | 'maps' }> = [
   { value: 'all', labelKey: 'all' },
   { value: 'open-tab', labelKey: 'openTabRequired' },
   { value: 'travel', labelKey: 'travels' },
   { value: 'article', labelKey: 'articles' },
   { value: 'quest', labelKey: 'quests' },
+  { value: 'game', labelKey: 'games' },
   { value: 'map-region', labelKey: 'maps' },
 ];
 
@@ -135,6 +136,7 @@ export default function OfflineLibraryScreen() {
     travels: t('offline:travels'),
     articles: t('offline:articles'),
     quests: t('offline:quests'),
+    games: t('offline:games'),
     maps: t('offline:maps'),
   }), [t]);
 
@@ -173,7 +175,7 @@ export default function OfflineLibraryScreen() {
           <View key={item.key} style={styles.card} testID={`offline-item-${item.key}`}>
             <View style={styles.cardIcon}>
               <Feather
-                name={item.type === 'map-region' ? 'map' : item.type === 'quest' ? 'flag' : item.type === 'article' ? 'book-open' : 'navigation'}
+                name={item.type === 'game' ? 'play' : item.type === 'map-region' ? 'map' : item.type === 'quest' ? 'flag' : item.type === 'article' ? 'book-open' : 'navigation'}
                 size={20}
                 color={colors.primaryDark}
               />
@@ -351,7 +353,7 @@ export default function OfflineLibraryScreen() {
         </View>
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
-          {FILTERS.filter((item) => isWeb || item.value !== 'open-tab').map((item) => (
+          {FILTERS.filter((item) => isWeb ? item.value !== 'game' : item.value !== 'open-tab').map((item) => (
             <Chip
               key={item.value}
               label={filterLabels[item.labelKey]}
