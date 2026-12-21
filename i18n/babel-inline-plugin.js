@@ -1,4 +1,4 @@
-/* global module, process, require, __filename */
+/* global Buffer, module, process, require, __filename */
 
 const fs = require('fs')
 const path = require('path')
@@ -370,6 +370,47 @@ const buildCompiledTranslation = (t, key, localeCodes, catalogs, compactHash) =>
   ])
 }
 
+// Game plural variants and explicit suffixes often carry identical copy.
+// Share immutable repeated strings in the deferred module while preserving the
+// exact compiled Map, including order and every independent plural object.
+const buildDeferredCatalogBody = (t, locale, resources) => {
+  const entries = [...compileLocaleCatalog(resources)]
+  const gameKeys = new Set(compileLocaleCatalog({ gamesStatic: resources.gamesStatic || {} }).keys())
+  const frequency = new Map()
+  for (const [hash, entry] of entries) {
+    if (!gameKeys.has(hash)) continue
+    for (const value of [entry.value, ...Object.values(entry.plurals || {})]) {
+      frequency.set(value, (frequency.get(value) || 0) + 1)
+    }
+  }
+  // Array references also have a cost. Keep only sufficiently repeated copy.
+  const values = [...frequency].filter(([value, count]) =>
+    count > 1 && Buffer.byteLength(JSON.stringify(value)) * (count - 1) > count * 5 + 12
+  ).map(([value]) => value)
+  const indices = new Map(values.map((value, index) => [value, index]))
+  const pool = t.identifier('gameText')
+  const literal = (value) => indices.has(value)
+    ? t.memberExpression(t.cloneNode(pool), t.numericLiteral(indices.get(value)), true)
+    : t.valueToNode(value)
+  const emit = ([hash, entry]) => {
+    if (!gameKeys.has(hash) || ![entry.value, ...Object.values(entry.plurals || {})].some(value => indices.has(value))) {
+      return t.valueToNode([hash, entry])
+    }
+    const fields = [t.objectProperty(t.identifier('value'), literal(entry.value))]
+    if (entry.plurals) fields.push(t.objectProperty(t.identifier('plurals'), t.objectExpression(
+      Object.entries(entry.plurals).map(([key, value]) => t.objectProperty(t.identifier(key), literal(value))),
+    )))
+    return t.arrayExpression([t.numericLiteral(hash), t.objectExpression(fields)])
+  }
+  const body = values.length
+    ? [t.variableDeclaration('const', [t.variableDeclarator(pool, t.valueToNode(values))])]
+    : []
+  body.push(t.exportNamedDeclaration(t.variableDeclaration('const', [t.variableDeclarator(
+    t.identifier(`${locale}Catalog`), t.newExpression(t.identifier('Map'), [t.arrayExpression(entries.map(emit))]),
+  )])))
+  return body
+}
+
 function inlineLocalizedTranslations(api, options = {}) {
   const { types: t } = api
   const precompile = options.precompileDeferredCatalogs === true
@@ -394,8 +435,7 @@ function inlineLocalizedTranslations(api, options = {}) {
             throw programPath.buildCodeFrameError(`Unexpected deferred catalog module shape: ${locale}`)
           }
           const resources = loadRuntimeResources(projectRoot, locale, state.opts.catalogRevision)
-          const entries = [...compileLocaleCatalog(resources)]
-          programPath.node.body = [t.exportNamedDeclaration(t.variableDeclaration('const', [t.variableDeclarator(t.identifier(`${locale}Catalog`), t.newExpression(t.identifier('Map'), [t.valueToNode(entries)]))]))]
+          programPath.node.body = buildDeferredCatalogBody(t, locale, resources)
           return
         }
 
@@ -444,3 +484,4 @@ module.exports.loadSsgCatalogs = loadSsgCatalogs
 module.exports.isSsgOnlyNamespace = isSsgOnlyNamespace
 module.exports.getCatalogRevision = getCatalogRevision
 module.exports.loadRuntimeResources = loadRuntimeResources
+module.exports.buildDeferredCatalogBody = buildDeferredCatalogBody
