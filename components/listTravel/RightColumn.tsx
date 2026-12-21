@@ -30,7 +30,6 @@ import {
   RECOMMENDATIONS_TOTAL_HEIGHT,
   TOP_SCROLL_PADDING,
   shouldAutoContinueCatalog,
-  CATALOG_AUTO_PAGE_LIMIT,
 } from '@/components/listTravel/rightColumnModel'
 import {
   RecommendationsPlaceholder,
@@ -99,6 +98,7 @@ export interface RightColumnProps {
   boundedMobileCatalog?: boolean
   hasMore?: boolean
   loadedPageCount?: number
+  paginationIdentity?: readonly unknown[]
   nextPageFailed?: boolean
   onLoadMore?: () => void
   refetch: () => void
@@ -175,6 +175,7 @@ const RightColumn: React.FC<RightColumnProps> = (
      boundedMobileCatalog = false,
      hasMore = false,
      loadedPageCount = 0,
+     paginationIdentity,
      nextPageFailed = false,
      onLoadMore,
      refetch,
@@ -377,8 +378,16 @@ const RightColumn: React.FC<RightColumnProps> = (
       [rowSeparatorStyle],
     )
 
-    const autoContinue = shouldAutoContinueCatalog(hasMore, loadedPageCount, nextPageFailed)
-    const hideAutoFooter = hasMore && loadedPageCount < CATALOG_AUTO_PAGE_LIMIT
+    // If an early continuation fails, expose the footer and its real links with
+    // an explicit retry. Once a user retries, keep the same query manual so
+    // the footer never disappears again after successful recovery.
+    const [manualPagination, setManualPagination] = useState<{ key: typeof paginationIdentity } | null>(null)
+    const manualForCurrentQuery = manualPagination !== null && manualPagination.key === paginationIdentity
+    const autoContinue = !manualForCurrentQuery && shouldAutoContinueCatalog(hasMore, loadedPageCount, nextPageFailed)
+    const handleLoadMore = useCallback(() => {
+      setManualPagination({ key: paginationIdentity })
+      onLoadMore?.()
+    }, [paginationIdentity, onLoadMore])
 
     // Web: infinite scroll via onScroll instead of FlashList's onEndReached
     const evaluateEndReached = useCallback((contentHeight: number, viewportHeight: number, offsetY: number) => {
@@ -577,7 +586,7 @@ const RightColumn: React.FC<RightColumnProps> = (
                 <Pressable
                   testID="catalog-show-more-routes"
                   accessibilityRole="button"
-                  onPress={onLoadMore}
+                  onPress={handleLoadMore}
                   style={{ minHeight: 44, paddingHorizontal: 20, justifyContent: 'center', borderRadius: 8, backgroundColor: colors.primary }}
                 >
                   <Text style={{ color: colors.textOnPrimary, fontWeight: '600' }}>
@@ -587,7 +596,7 @@ const RightColumn: React.FC<RightColumnProps> = (
               ) : <View testID="catalog-auto-footer-placeholder" />}
             </View>
           ) : null}
-          {!hideAutoFooter ? (
+          {!autoContinue ? (
             <>
               {listAfterContent}
               <ContributionBanner variant={contributionBannerVariant} />
@@ -615,7 +624,7 @@ const RightColumn: React.FC<RightColumnProps> = (
           {catalogPageFooter}
         </>
       ),
-      [boundedMobileCatalog, hasMore, autoContinue, hideAutoFooter, nextPageFailed, onLoadMore, showNextPageLoading, footerLoaderStyle, colors.textMuted, colors.primary, colors.textOnPrimary, contributionBannerVariant, catalogPageFooter, listAfterContent]
+      [boundedMobileCatalog, hasMore, autoContinue, nextPageFailed, handleLoadMore, showNextPageLoading, footerLoaderStyle, colors.textMuted, colors.primary, colors.textOnPrimary, contributionBannerVariant, catalogPageFooter, listAfterContent]
     )
     const restingFooter = useMemo(
       () => (listAfterContent || catalogPageFooter ? (

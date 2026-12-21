@@ -14,7 +14,7 @@ The public mobile route feed SHALL append at most two automatic pages after the 
 
 #### Scenario: Next page fails
 - **WHEN** an attempted continuation fails
-- **THEN** the existing route cards remain visible, the pagination control offers explicit retry of the same page, and automatic retries do not resume on scroll
+- **THEN** the existing route cards remain visible, the pagination control offers explicit retry of the same page, the contribution and numbered links are accessible, and after a manual retry the same query stays in manual continuation mode
 
 ### Requirement: Numbered SSR windows remain stable
 

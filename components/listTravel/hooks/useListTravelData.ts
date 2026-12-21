@@ -38,6 +38,7 @@ export interface UseListTravelDataReturn {
   relaxation?: TravelListPage['relaxation'];
   hasMore: boolean;
   loadedPageCount: number;
+  paginationIdentity: readonly unknown[];
   nextPageFailed: boolean;
   isLoading: boolean;
   isFetching: boolean;
@@ -256,6 +257,7 @@ function useBaseTravelData(
     relaxation: data?.pages[0]?.relaxation,
     hasMore,
     loadedPageCount: data?.pages.length ?? 0,
+    paginationIdentity: queryKey,
     nextPageFailed: isFetchNextPageError,
     isLoading,
     isFetching,

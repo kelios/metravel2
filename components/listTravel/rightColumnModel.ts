@@ -168,6 +168,7 @@ type RightColumnComparableProps = {
   boundedMobileCatalog?: boolean
   hasMore?: boolean
   loadedPageCount?: number
+  paginationIdentity?: readonly unknown[]
   nextPageFailed?: boolean
   onLoadMore?: unknown
   showStatusModeToggle?: boolean
@@ -230,6 +231,7 @@ export function areRightColumnPropsEqual(
     prev.boundedMobileCatalog === next.boundedMobileCatalog &&
     prev.hasMore === next.hasMore &&
     prev.loadedPageCount === next.loadedPageCount &&
+    prev.paginationIdentity === next.paginationIdentity &&
     prev.nextPageFailed === next.nextPageFailed &&
     prev.onLoadMore === next.onLoadMore &&
     prev.activeFiltersCount === next.activeFiltersCount &&
