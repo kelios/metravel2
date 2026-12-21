@@ -205,13 +205,13 @@ async function main() {
 
     console.log(`🚀 Миграция из ${path.basename(args.sourceFile)} → ${API_BASE} (${isDryRun ? 'DRY RUN' : 'LIVE'})\n`);
 
-    // #3768: страна без имени в каталоге показалась бы сырым кодом — до любой записи.
+    // #3768, #3928: проверяем страны всей партии в каталоге, локалях и у ассистента до записи.
     const countryGaps = findQuestCountryCodeGaps(QUESTS);
     if (countryGaps.length) {
         for (const gap of countryGaps) console.error(`❌ Страна: ${gap}`);
         requireNoBatchFailures(countryGaps.length, {
             total: QUESTS.length,
-            message: `квестов со страной без кода на фронте: ${countryGaps.length}`,
+            message: `квестов с ошибкой в данных о стране: ${countryGaps.length}`,
         });
     }
 
