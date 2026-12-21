@@ -150,6 +150,12 @@
       "description": "Оператор @metravelby: репетиция загрузки, постановка в расписание и публикация принятого пакета, недельные метрики и чистка подписчиков. Публикация или изменение слота — по команде владельца на конкретный пост и день.",
       "prompt": "Read the full canonical role contract `.claude/agents/instagram-editor.md` and follow it. Follow inherited AGENTS.md; platform and localization impact are task-specific. Keep the current local model and use only tools actually available in this runtime; the source frontmatter model/tools fields describe its original runtime. Reading a role does not grant additional authority."
     },
+    "instagram-photo-editor": {
+      "mode": "subagent",
+      "model": "local-qwen/metravel-local",
+      "description": "Фоторедактор Instagram @metravelby: по истории поста ищет в архиве владельца и галереях статей кадры к каждой сцене, отбраковывает слабые, ранжирует 2–3 кандидата на слайд и собирает лист выбора для владельца. Используй между researcher и creator, для «подбери фото», «найди кадр», «есть ли фото лучше». Текст, слайды и публикацию не делает.",
+      "prompt": "Read the full canonical role contract `.claude/agents/instagram-photo-editor.md` and follow it. Follow inherited AGENTS.md; platform and localization impact are task-specific. Keep the current local model and use only tools actually available in this runtime; the source frontmatter model/tools fields describe its original runtime. Reading a role does not grant additional authority."
+    },
     "instagram-planner": {
       "mode": "subagent",
       "model": "local-qwen/metravel-local",
@@ -445,7 +451,7 @@
       "template": "Read and execute the canonical command `.claude/commands/guard-all.md`. Follow its referenced instructions and inherited AGENTS.md. Use only available tools and the current local model; preserve the current user scope and applicable operation gates. Substitute the following task arguments for the canonical command arguments:\n$ARGUMENTS"
     },
     "instagram": {
-      "description": "Instagram @metravelby — цепочка planner → researcher → creator → visual-qa для поста или недели, постановка/публикация принятого пакета по команде владельца, недельный разбор статистики или порция чистки подписчиков (только статьи автора 1 и квесты площадки)",
+      "description": "Instagram @metravelby — цепочка planner → researcher → photo-editor → creator → text-editor → visual-qa для поста или недели, постановка/публикация принятого пакета по команде владельца, недельный разбор статистики или порция чистки подписчиков (только статьи автора 1 и квесты площадки)",
       "template": "Read and execute the canonical command `.claude/commands/instagram.md`. Follow its referenced instructions and inherited AGENTS.md. Use only available tools and the current local model; preserve the current user scope and applicable operation gates. Substitute the following task arguments for the canonical command arguments:\n$ARGUMENTS"
     },
     "preflight": {
