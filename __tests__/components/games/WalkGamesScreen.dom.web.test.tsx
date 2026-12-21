@@ -185,6 +185,21 @@ it('lists the playable kinds of the catalog and leaves single colouring sheets t
   expect(testDom.screen.getByText(translate('gamesStatic:bookFormat', { count: '4' }))).toBeTruthy()
 })
 
+it('links published bingo and standalone colouring sheets from the main catalog', () => {
+  const sheet = mockManifestActivities.find(activity => activity.kind === 'coloring' && activity.sheetCount === null)!
+  const bingo: GameActivity = {
+    ...mockManifestActivities[0], id: 'road-bingo', legacyId: '', origin: 'api', kind: 'bingo',
+    title: 'Дорожное бинго', summary: 'Ищи предметы за окном.', situations: ['car'],
+  }
+  mockCatalog.data = [...mockManifestActivities, bingo, { ...sheet, id: 'new-coloring', legacyId: '', origin: 'api', title: 'Новый лист' }]
+  testDom.render(createElement(WalkGamesScreen))
+  expect(mockLinks).toContain('/games/road-bingo?from=catalog')
+  expect(mockLinks).toContain('/games/new-coloring?from=catalog')
+  expect(testDom.screen.getByRole('heading', { level: 3, name: 'Дорожное бинго' })).toBeTruthy()
+  expect(testDom.screen.getByRole('heading', { level: 3, name: 'Новый лист' })).toBeTruthy()
+  expect(testDom.screen.queryByText('Замок')).toBeNull()
+})
+
 it('keeps canonical navigation and the separate PDF for a published booklet', () => {
   mockCatalog.data = mockManifestActivities.map(activity => activity.legacyId === 'book'
     ? { ...activity, origin: 'api', id: 'published-book' }
@@ -284,4 +299,24 @@ it('reacts to merged progress without remounting and only marks a matching editi
   expect(mockQuizSections.at(-1)!.completionLabel?.(quiz)).toBe('Пройдено · 8/10')
   act(() => progressStore.getState().saveDeckView('guest', 'deck:adults', '/adults.json', 'round'))
   expect(mockDeckPanels.at(-1)?.resumable).toBe(true)
+})
+
+it('allows offline bingo only with a valid locale and edition-specific cached detail', () => {
+  mockOnline = false
+  const bingo: GameActivity = {
+    ...mockManifestActivities[0], id: 'road-bingo', legacyId: '', origin: 'api', kind: 'bingo',
+    title: 'Дорожное бинго', situations: ['car'],
+  }
+  mockCatalog.data = [bingo]
+  const valid = { schemaVersion: 1, cards: [{
+    id: 'all', title: 'Карточка', age: 'all',
+    cells: Array.from({ length: 16 }, (_, index) => ({ text: `Предмет ${index}`, symbol: 'tree' })),
+  }] }
+  mockQueryData.mockReturnValue({ ...bingo, payload: valid, edition: bingo.edition + 1 })
+  const { rerender } = testDom.render(createElement(WalkGamesScreen))
+  expect(mockLinks).not.toContain('/games/road-bingo?from=catalog')
+  mockQueryData.mockReturnValue({ ...bingo, payload: valid })
+  rerender(createElement(WalkGamesScreen))
+  expect(mockQueryData).toHaveBeenCalledWith(['games', 'activity', 'road-bingo', 'ru'])
+  expect(mockLinks).toContain('/games/road-bingo?from=catalog')
 })

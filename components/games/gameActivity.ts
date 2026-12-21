@@ -231,11 +231,13 @@ function parseCards(results: unknown): GameActivity[] {
 }
 
 /** `GET /api/games/activities/`: одна страница каталога. */
-export function parseGameActivityList(payload: unknown): { count: number; activities: GameActivity[] } {
+export function parseGameActivityList(payload: unknown): { count: number; rawCount: number; activities: GameActivity[] } {
   const page = record(payload)
   if (!page) throw new Error('Invalid game activity list')
   const activities = parseCards(page.results)
-  return { count: integer(page.count, 0) ?? activities.length, activities }
+  // Count server rows before dropping activities unsupported by this build.
+  const rawCount = Array.isArray(page.results) ? page.results.length : 0
+  return { count: integer(page.count, 0) ?? rawCount, rawCount, activities }
 }
 
 /** `GET /api/games/activities/for/`: занятия для контекста, от точного совпадения к общему. */

@@ -26,9 +26,9 @@ import GamePageHeading, { GamePageHeadingProvider, useGamePageHeadingOwner } fro
 import GameCatalogControls from './GameCatalogControls'
 import { filterGameCatalog, type GameCatalogFilters } from './gameCatalogFilters'
 import { gameQueryKeys } from './gameQueryKeys'
-import GameCardLink, { useGameCardDescription } from './GameCardLink'
+import GameCardLink, { GameKindTile, useGameCardDescription } from './GameCardLink'
 import GamesPdfButton from './GamesPdfButton'
-import { GAME_KIND_LOOK, GameCardCue, GameToneTile, GamesSection, gameCardStyles, gameToneColors } from './GamesUi'
+import { GAME_KIND_LOOK, GAME_KIND_WORD_KEYS, GameCardCue, GameToneTile, GamesSection, gameCardStyles, gameToneColors } from './GamesUi'
 import RoadQuizSection from './RoadQuizSection'
 import WalkDeckPanel from './WalkDeckPanel'
 import { gameEditionKey, gameProgressKey, type GameActivity } from './gameActivity'
@@ -36,9 +36,12 @@ import { QUIZ_ROUND_SIZE } from './gamesMedia'
 import type { GameProgressRecord } from '@/utils/games/gameProgressMerge'
 import { GAME_CATEGORY_SLUGS, legacyQuizAddress } from './gameActivityAddress'
 import { gameActivityHref, gameManifestPdfHref } from './gameActivityHref'
+import { gameCoverMedia } from './gameCoverMedia'
+import { gameActivityTitle } from './gameActivityText'
 import { gameCategoryCopy, gameCategoryPath } from './gameCategory'
 import { useGameCatalog } from './useGameActivities'
 import { useGameProgressOwner } from './useGameProgressOwner'
+import { parseRoadBingo } from './roadBingo'
 
 const { spacing } = DESIGN_TOKENS
 // Три карточки в ряд с кнопками «Играть» и «PDF» в одну строку.
@@ -83,17 +86,27 @@ function isColoringBook(activity: GameActivity): activity is ColoringBook {
   return activity.kind === 'coloring' && activity.sheetCount !== null && activity.printUrl !== null
 }
 
-/**
- * Что показывает каталог первого выпуска. Задания маршрута — только с известной статьёй;
- * раскраска — только книжка (у неё известно число листов): листы живут в статьях, а их
- * страницы и рубрики появятся с каталогом #4271 и адресами #4272, #4273.
- */
+/** Published standalone sheets have canonical game pages. Legacy manifest-only
+ * sheets remain in their articles; books keep their established card/PDF action. */
+function isPublishedSheet(activity: GameActivity): boolean {
+  return activity.kind === 'coloring' && activity.origin === 'api' && !isColoringBook(activity)
+}
+
+function isCatalogActivity(activity: GameActivity): boolean {
+  return activity.kind === 'quiz' || activity.kind === 'deck' || activity.kind === 'bingo' ||
+    isColoringBook(activity) || isPublishedSheet(activity) ||
+    (activity.kind === 'route-tasks' && routeTaskTravelPath(activity) !== null)
+}
+
+/** The hub uses the same canonical activity cards as its category pages. */
 function groupCatalog(activities: GameActivity[]) {
   return {
     quizzes: activities.filter(activity => activity.kind === 'quiz'),
     decks: activities.filter(activity => activity.kind === 'deck'),
     routeTasks: activities.filter(activity => activity.kind === 'route-tasks' && routeTaskTravelPath(activity) !== null),
     books: activities.filter(isColoringBook),
+    bingo: activities.filter(activity => activity.kind === 'bingo'),
+    sheets: activities.filter(isPublishedSheet),
   }
 }
 
@@ -176,6 +189,30 @@ function ColoringBookCard({ book }: { book: ColoringBook }) {
   )
 }
 
+function PublishedActivityCard({ activity }: { activity: GameActivity }) {
+  const { t } = useTranslation()
+  const colors = useThemedColors()
+  const label = gameActivityTitle(activity)
+  const kindLabel = t(GAME_KIND_WORD_KEYS[activity.kind])
+  const action = t('gamesStatic:slotOpen')
+  const { description, idOf } = useGameCardDescription([kindLabel, activity.summary])
+  return (
+    <GameCardLink variant="catalog" href={gameActivityHref(activity, { source: 'catalog' })}
+      accessibilityLabel={t('gamesStatic:deckAction', { action, deck: label.text })}
+      description={description} style={gameCardStyles.cell}>
+      <View style={gameCardStyles.head}>
+        <GameKindTile kind={activity.kind} cover={gameCoverMedia(activity)} />
+        <View style={gameCardStyles.headText}>
+          <Body nativeID={idOf(0)} variant="small" color={gameToneColors(colors, GAME_KIND_LOOK[activity.kind].tone).ink} style={styles.eyebrow}>{kindLabel}</Body>
+          <Heading level={3} lang={label.lang} style={gameCardStyles.title}>{label.text}</Heading>
+        </View>
+      </View>
+      {!!activity.summary && <Body nativeID={idOf(1)} lang={activity.contentLocale} variant="small">{activity.summary}</Body>}
+      <View style={gameCardStyles.footer}><GameCardCue label={action} /></View>
+    </GameCardLink>
+  )
+}
+
 export default function WalkGamesScreen() {
   const { t } = useTranslation()
   const colors = useThemedColors()
@@ -196,19 +233,24 @@ export default function WalkGamesScreen() {
   // а каталог вливается с ответом. «Продолжить игру» сверяет редакцию записи — только по полному
   // списку, иначе метка мигнула бы у колоды, чей двойник ещё в пути.
   const { data: activities, isError, isPending, complete, refetch } = useGameCatalog({ manifestFirst: true })
-  const games = useMemo(() => activities?.filter(game =>
-    game.kind === 'quiz' || game.kind === 'deck' || isColoringBook(game) ||
-    (game.kind === 'route-tasks' && routeTaskTravelPath(game) !== null)
-  ), [activities])
+  const games = useMemo(() => activities?.filter(isCatalogActivity), [activities])
   const matches = games && filterGameCatalog(games, filters)
   const locale = getActiveLocale()
   // worksOffline describes a game's rules, not whether its playable payload is on this device.
-  const available = offline ? matches?.filter(game =>
-    (game.kind === 'quiz' || game.kind === 'deck') &&
-    queryClient.getQueryData(gameQueryKeys.payload(
-      game.kind, game.id, gameEditionKey(game), game.origin === 'api' ? locale : '',
-    )) !== undefined
-  ) : matches
+  const available = offline ? matches?.filter(game => {
+    if (game.kind === 'bingo') {
+      // Bingo's playable payload is in the locale-specific activity detail, not
+      // the deck/quiz payload query. Require the exact cached edition and valid
+      // content; worksOffline alone never means the card is available here.
+      const cached = queryClient.getQueryData<GameActivity>(gameQueryKeys.activity(game.id, locale))
+      return cached?.id === game.id && cached.kind === 'bingo' &&
+        gameEditionKey(cached) === gameEditionKey(game) && parseRoadBingo(cached.payload) !== null
+    }
+    return (game.kind === 'quiz' || game.kind === 'deck') &&
+      queryClient.getQueryData(gameQueryKeys.payload(
+        game.kind, game.id, gameEditionKey(game), game.origin === 'api' ? locale : '',
+      )) !== undefined
+  }) : matches
   const unavailable = offline ? matches?.filter(game => !available?.includes(game)) : undefined
   const data = available && groupCatalog(available)
   const allDecks = useMemo(() => activities?.filter(game => game.kind === 'deck'), [activities])
@@ -285,10 +327,19 @@ export default function WalkGamesScreen() {
               </View>
             </GamesSection>}
 
-            {data.books.length > 0 && (
+            {data.bingo.length > 0 && (
+              <GamesSection icon="check-square" title={t('gamesStatic:bingoKind')}>
+                <View style={gameCardStyles.grid}>
+                  {data.bingo.map(activity => <PublishedActivityCard key={activity.id} activity={activity} />)}
+                </View>
+              </GamesSection>
+            )}
+
+            {(data.books.length > 0 || data.sheets.length > 0) && (
               <GamesSection icon="printer" title={t('gamesStatic:printTitle')} hint={t('gamesStatic:printNote')}>
                 <View style={gameCardStyles.grid}>
                   {data.books.map(book => <ColoringBookCard key={book.id} book={book} />)}
+                  {data.sheets.map(activity => <PublishedActivityCard key={activity.id} activity={activity} />)}
                 </View>
               </GamesSection>
             )}
