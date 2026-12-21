@@ -5,7 +5,7 @@ import type { ComponentType } from 'react'
 import { fireEvent, render } from '@testing-library/react-native'
 import { Platform } from 'react-native'
 import type { TravelSectionLink } from '@/components/travel/sectionLinks'
-import type { TravelHeroStickyNavNativeProps } from '@/components/travel/details/TravelHeroStickyNavNative'
+import type { TravelHeroStickyNavNativeProps } from '@/components/travel/details/TravelHeroStickyNavNative.types'
 import WebStickyNav from '@/components/travel/details/TravelHeroStickyNavNative.web'
 
 // Resolve the real base module explicitly: Jest's default platform can differ

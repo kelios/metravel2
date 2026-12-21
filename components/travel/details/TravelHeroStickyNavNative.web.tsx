@@ -1,4 +1,4 @@
-import type { TravelHeroStickyNavNativeProps } from './TravelHeroStickyNavNative'
+import type { TravelHeroStickyNavNativeProps } from './TravelHeroStickyNavNative.types'
 
 // The shell never mounts the native ScrollView sticky child on web. Keeping
 // this platform entry free of runtime imports leaves the real web CSS-sticky
