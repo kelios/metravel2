@@ -137,7 +137,13 @@ it('renders the route search and three popular home routes into the exported 404
     expect(popular!.textContent).toContain(translate('home:components.home.HomeHeroPopularSection.populyarnye_marshruty_870b269e'));
     const cards=Array.from(popular!.querySelectorAll('a'));
     expect(cards.map((card)=>card.getAttribute('href'))).toEqual(BOOK_IMAGES.slice(0,3).map((image)=>image.href));
-    cards.forEach((card,index)=>expect(card.textContent).toBe(BOOK_IMAGES[index].title));
+    cards.forEach((card,index)=>{
+      expect(card.textContent).toBe(BOOK_IMAGES[index].title);
+      // The local Image's intrinsic height must not own the card geometry.
+      const frame=card.querySelector('[data-testid="not-found-popular-image"]');
+      expect(frame).not.toBeNull();
+      expect(frame?.childElementCount).toBe(1);
+    });
     // Пять прежних действий и их порядок: поиск выше «На главную», маршруты ниже каталога.
     const text=host.textContent??'';
     const order=[
