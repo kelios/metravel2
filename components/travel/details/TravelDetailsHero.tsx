@@ -416,7 +416,7 @@ function ExtrasSlot({
             styles.contentStable,
             styles.quickJumpWrapper,
           ]}
-          {...(Platform.OS === 'web' ? TRAVEL_QUICK_JUMPS_WEB_PROPS : null)}
+          {...(Platform.OS === 'web' ? { dataSet: { ...TRAVEL_QUICK_JUMPS_WEB_PROPS.dataSet, travelQuickJumpsPlaceholder: 'true' } } : null)}
         >
           <QuickJumpSkeleton chipCount={quickJumpChipCount} />
         </View>
