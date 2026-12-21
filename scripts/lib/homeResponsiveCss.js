@@ -145,7 +145,11 @@ ${gamesSlot}:has([data-home-games]){min-height:0!important}
 ${gamesSlot}:has([data-home-games="empty"]){margin-top:0!important}
 ${gamesRail}{display:grid!important;grid-template-columns:minmax(0,1fr);gap:12px!important}
 ${gamesRail}>*{min-width:0!important}
-@media(min-width:380px) and (max-width:767.98px){[data-home-runtime-layout]{--home-height-games:500px}}
+@media(max-width:389.98px){
+${gamesRail}>*>a:not(:only-child)>:last-child{flex-basis:100%!important}
+${gamesRail}>*>a+*{position:absolute!important;right:4px;top:18px}
+}
+@media(min-width:390px) and (max-width:767.98px){[data-home-runtime-layout]{--home-height-games:500px}}
 @media(min-width:768px) and (max-width:1179.98px){
 [data-home-runtime-layout]{--home-height-games:330px}
 ${gamesRail}>*>a{align-content:flex-start!important}
