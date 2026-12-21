@@ -19,8 +19,8 @@ const faqPendingSlot = `${faqSlot}:not(:has(${faq}))`;
 // секция (`data-home-games="ready"`) занимает свою высоту, пустой каталог (`"empty"`)
 // снимает и резерв, и отступ — места под секцию нет. #4410: карточки — компактные строки «плитка +
 // текст», на телефоне списком в один столбец, с 768 px — три колонки. Резерв — замер готовой
-// секции с миниатюрами и указанием авторства: около 610 px на узком телефоне, 500 px на 390–430,
-// 310–350 px при обложке над названием и 244–259 px при обложке слева.
+// секции с миниатюрами и указанием авторства: около 610 px на узком телефоне, 500 px от 420,
+// 310–350 px при обложке над названием и 244 px на широком экране.
 const gamesSlot = '[data-home-games-slot]';
 const gamesRail = '[data-home-games-rail]';
 const runtime = '[data-home-runtime-layout]';
@@ -145,18 +145,17 @@ ${gamesSlot}:has([data-home-games]){min-height:0!important}
 ${gamesSlot}:has([data-home-games="empty"]){margin-top:0!important}
 ${gamesRail}{display:grid!important;grid-template-columns:minmax(0,1fr);gap:12px!important}
 ${gamesRail}>*{min-width:0!important}
-@media(max-width:389.98px){
+@media(max-width:419.98px){
 ${gamesRail}>*>a:not(:only-child)>:last-child{flex-basis:100%!important}
 ${gamesRail}>*>a+*{position:absolute!important;right:4px;top:18px}
 }
-@media(min-width:390px) and (max-width:767.98px){[data-home-runtime-layout]{--home-height-games:500px}}
-@media(min-width:768px) and (max-width:1179.98px){
+@media(min-width:420px) and (max-width:767.98px){[data-home-runtime-layout]{--home-height-games:500px}}
+@media(min-width:768px) and (max-width:1279.98px){
 [data-home-runtime-layout]{--home-height-games:330px}
 ${gamesRail}>*>a{align-content:flex-start!important}
 ${gamesRail}>*>a>:last-child{flex-basis:100%!important}
 ${gamesRail}>*>a+*{position:absolute!important;right:4px;top:18px}
 }
-@media(min-width:1180px) and (max-width:1279.98px){[data-home-runtime-layout]{--home-height-games:260px}}
 [data-home-quest-promo]{padding:12px 0!important}
 [data-home-quest-container]{padding:16px!important;max-width:1200px!important}
 [data-home-quest-header]{gap:6px!important;margin-bottom:20px!important}

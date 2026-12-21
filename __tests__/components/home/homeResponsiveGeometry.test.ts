@@ -34,15 +34,14 @@ it('reserves the complete left-page scroll and real promo/media geometry before 
 });
 
 it('moves the PDF above the title only in cards with a second action on narrow phones', () => {
-  const phone = HOME_RESPONSIVE_WEB_CSS.split('@media(max-width:389.98px){')[1]?.split('\n}')[0];
+  const phone = HOME_RESPONSIVE_WEB_CSS.split('@media(max-width:419.98px){')[1]?.split('\n}')[0];
   expect(phone).toContain('[data-home-games-rail]>*>a:not(:only-child)>:last-child{flex-basis:100%!important}');
   expect(phone).toContain('[data-home-games-rail]>*>a+*{position:absolute!important');
 });
 
 it('keeps the PDF next to the thumbnail and gives the title a full row in narrow three-column cards', () => {
-  const tablet = HOME_RESPONSIVE_WEB_CSS.split('@media(min-width:768px) and (max-width:1179.98px){')[1]?.split('\n}')[0];
+  const tablet = HOME_RESPONSIVE_WEB_CSS.split('@media(min-width:768px) and (max-width:1279.98px){')[1]?.split('\n}')[0];
   expect(tablet).toContain('[data-home-runtime-layout]{--home-height-games:330px}');
-  expect(HOME_RESPONSIVE_WEB_CSS).toContain('@media(min-width:1180px) and (max-width:1279.98px){[data-home-runtime-layout]{--home-height-games:260px}}');
   expect(HOME_RESPONSIVE_WEB_CSS).not.toMatch(/@media\(min-width:768px\)\{\[data-home-runtime-layout\]\{[^}]*--home-height-games:/);
   expect(tablet).toContain('[data-home-games-rail]>*>a>:last-child{flex-basis:100%!important}');
   expect(tablet).toContain('[data-home-games-rail]>*>a+*{position:absolute!important');
