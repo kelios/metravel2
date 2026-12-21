@@ -18,11 +18,14 @@
  *   treeScanners — тесты, которые сами обходят каталог (`RELATED_TESTS_RULE.treeScanners`):
  *                  нарушение приносит новый файл, граф импортов его не видит (#3682);
  *   patchContracts — тесты, которые грузят пакет изменённого `patches/*.patch` или читают
- *                  его установленные файлы: `node_modules` в граф Jest не входит (#3929).
+ *                  его установленные файлы: `node_modules` в граф Jest не входит (#3929);
+ *   scriptContracts — тесты исполняемого файла без расширения (`githooks/pre-push`): строят
+ *                  путь к его каталогу сами или через загрузчик из `scripts/` — модуль, который
+ *                  этот путь строит (`install-git-hooks.js` → `HOOKS_DIR`), и граф загрузчика.
  *
  * Потолок: граф больше `RELATED_TESTS_RULE.ceiling` не усекается молча — идут
  * только обязательные (изменённые тесты, mocks, docContracts, dataSuites,
- * treeScanners, patchContracts), а
+ * treeScanners, patchContracts, scriptContracts), а
  * отчёт называет число незапущенных и команду, которой их прогнать. Так же
  * называется весь остальной набор, когда diff меняет конфигурацию Jest
  * (`RELATED_TESTS_RULE.wholeSuiteInputs`): `full` тогда запускает набор целиком.
@@ -43,8 +46,14 @@ const PLATFORM_SUFFIX_PATTERN = /\.(?:web|native|ios|android)$/
 // Текстовые файлы вне графа импортов: документы, данные, shell/python-скрипты, CI-конфиги и патчи.
 // Их контракт — тест, читающий файл по пути (`deploy-prod.test.ts` → `'scripts/deploy-prod.sh'`).
 const DOC_CONTRACT_PATTERN = /\.(?:md|json|sh|py|ya?ml|patch)$/
+// Каталоги, где лежат загрузчики исполняемых файлов: модули, которые строят путь к ним и
+// запускают или устанавливают их (`scripts/install-git-hooks.js` → `core.hooksPath=githooks`).
+const SCRIPT_LOADER_ROOTS = ['scripts']
+const SHEBANG = '#!'
 // Контракты скриптов `package.json` уже держит `test:governance` из того же шага,
-// а литерал `'package.json'` читают десятки тестов-фикстур.
+// а литерал `'package.json'` читают десятки тестов-фикстур. `.gitignore` не пропускается:
+// из 10 тестов с его литералом 8 лишь пишут его в git-фикстуру, но настоящий файл читает
+// `guard-root-scratch-artifacts.test.ts`, а правка `.gitignore` редкая (3 раза с 21.09).
 const DOC_CONTRACT_SKIP = new Set(['package.json'])
 // Псевдоним корня из `jest.config.js` → `moduleNameMapper` (`'^@/(.*)$': '<rootDir>/$1'`).
 const ROOT_ALIAS = '@/'
@@ -65,6 +74,55 @@ const uniqueSorted = (list) => [...new Set(list)].sort()
 const isTestFile = (filePath) => filePath.startsWith(`${TESTS_ROOT}/`) && TEST_FILE_PATTERN.test(filePath)
 const dataSuiteFor = (filePath) => RELATED_TESTS_RULE.dataSuites.find((suite) => filePath.startsWith(suite.prefix))
 const matchesInput = (filePath, input) => (input.endsWith('/') ? filePath.startsWith(input) : filePath === input)
+// `githooks/pre-push`, `ios/Podfile`, `.gitignore`: у имени нет расширения (ведущая точка — не оно).
+const isExtensionless = (filePath) => !path.posix.basename(filePath).slice(1).includes('.')
+
+const isExtensionlessCandidate = (filePath) => isExtensionless(filePath)
+  && !path.posix.basename(filePath).startsWith('.')
+  && !filePath.startsWith(`${TESTS_ROOT}/`)
+
+/** Лежит ли файл как исполняемый: бит исполнения или shebang. Нечитаемый — нет. */
+const isExecutableOnDisk = (absolute) => {
+  try {
+    const stat = fs.statSync(absolute)
+    if (!stat.isFile()) return false
+    if (stat.mode & 0o111) return true
+    const head = Buffer.alloc(SHEBANG.length)
+    const fd = fs.openSync(absolute, 'r')
+    try {
+      fs.readSync(fd, head, 0, SHEBANG.length, 0)
+    } finally {
+      fs.closeSync(fd)
+    }
+    return head.toString('utf8') === SHEBANG
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Исполняемый файл без расширения: shebang или бит исполнения. Удалённый файл прочесть
+ * нельзя — он считается исполняемым, если рядом лежит другой исполняемый файл без
+ * расширения (удалённый хук из `githooks/`), а не всякий `LICENSE` или `Dockerfile`.
+ */
+const isExtensionlessExecutable = (filePath, root) => {
+  if (!isExtensionlessCandidate(filePath)) return false
+  const absolute = path.join(root, filePath)
+  if (fs.existsSync(absolute)) return isExecutableOnDisk(absolute)
+  const dir = path.posix.dirname(filePath)
+  let siblings
+  try {
+    siblings = fs.readdirSync(path.join(root, dir))
+  } catch {
+    return false
+  }
+  return siblings.some((name) => isExtensionlessCandidate(`${dir}/${name}`) && isExecutableOnDisk(path.join(root, dir, name)))
+}
+
+/** Файл вне графа импортов, чей контракт — тест, который читает его по пути. */
+const isPathContractFile = (filePath) => (DOC_CONTRACT_PATTERN.test(filePath) || isExtensionless(filePath))
+  && !DOC_CONTRACT_SKIP.has(filePath)
+  && !filePath.startsWith(`${TESTS_ROOT}/`)
 
 /** Сканеры дерева, чей каталог или файл задет diff'ом; отсутствующий в проекте тест не выбирается. */
 const findTreeScannerTests = (changedFiles, scanners = RELATED_TESTS_RULE.treeScanners, testFiles = []) => {
@@ -115,11 +173,11 @@ const createTestIndex = (root) => {
  * двойных кавычках — то есть в коде теста; упоминание в комментарии (обратные
  * кавычки) тест не выбирает. Путь, собранный из сегментов
  * (`path.join(ROOT, 'config', 'bundle-budget.json')`), тоже считается (#3472):
- * литерала целиком в таком тесте нет, и шаг его не выбирал.
+ * литерала целиком в таком тесте нет, и шаг его не выбирал. Файл без расширения
+ * (`githooks/pre-commit`) — такой же документ: граф Jest его не знает.
  */
 const findDocContractTests = (changedFiles, root = process.cwd(), index = createTestIndex(root)) => {
-  const docs = uniqueSorted((changedFiles || []).map(toPosix))
-    .filter((file) => DOC_CONTRACT_PATTERN.test(file) && !DOC_CONTRACT_SKIP.has(file) && !file.startsWith(`${TESTS_ROOT}/`))
+  const docs = uniqueSorted((changedFiles || []).map(toPosix)).filter(isPathContractFile)
   if (!docs.length) return []
   const needles = docs.flatMap((file) => [`'${file}'`, `"${file}"`])
   const docSet = new Set(docs)
@@ -136,16 +194,72 @@ const findDocContractTests = (changedFiles, root = process.cwd(), index = create
  * с полным путём документа от корня: `path.join(dir, 'summary.md')` фикстуры
  * документ `docs/summary.md` не выбирает.
  */
-const joinedPaths = (source) => {
+const joinedPaths = (source, { minSegments = 2 } = {}) => {
   if (!source.includes('join') && !source.includes('resolve')) return []
   const joined = []
   for (const call of source.matchAll(PATH_JOIN_CALL_PATTERN)) {
     const segments = [...call[1].matchAll(QUOTED_SEGMENT_PATTERN)]
       .flatMap((match) => toPosix(match[2]).split('/'))
       .filter((segment) => segment && segment !== '.' && segment !== '..')
-    if (segments.length > 1) joined.push(segments.join('/'))
+    if (segments.length >= minSegments) joined.push(segments.join('/'))
   }
   return joined
+}
+
+/**
+ * Указывает ли исходник на каталог: строит путь к нему через `path.join` / `path.resolve`
+ * (один сегмент тоже считается: `HOOKS_DIR` строится из корня и имени каталога) или
+ * называет его литералом в кавычках с косой чертой на конце. Голое имя каталога в
+ * кавычках не считается: так оно стоит и в списках каталогов, которые сканер
+ * пропускает (`authTokenKeys.test.ts`). Как и у документов, упоминание в комментарии
+ * (обратные кавычки) не считается.
+ */
+const pointsToDirectory = (source, dir) => {
+  const name = dir.split('/').pop()
+  if (!source.includes(name)) return false
+  return source.includes(`'${dir}/'`) || source.includes(`"${dir}/"`)
+    || joinedPaths(source, { minSegments: 1 }).includes(dir)
+}
+
+const listLoaderModules = (root, dir) => {
+  let entries
+  try {
+    entries = fs.readdirSync(path.join(root, dir), { withFileTypes: true })
+  } catch {
+    return []
+  }
+  return entries.flatMap((entry) => {
+    const rel = `${dir}/${entry.name}`
+    if (entry.isDirectory()) return entry.name === 'node_modules' ? [] : listLoaderModules(root, rel)
+    return entry.isFile() && MODULE_EXTENSION_PATTERN.test(entry.name) && !rel.endsWith('.json') ? [rel] : []
+  })
+}
+
+/**
+ * Исполняемые файлы без расширения и их загрузчики. Хук `githooks/pre-push` тест
+ * запускает не по пути к файлу, а через каталог: `install-git-hooks.test.ts`
+ * ставит `core.hooksPath` на `HOOKS_DIR` из `scripts/install-git-hooks.js`.
+ * 21.12.2026 правка pre-push (`6d8ed9c48`) сломала этот тест, а шаг его не выбрал:
+ * у хука нет расширения, граф Jest и поиск по пути документа его не видели.
+ *
+ * `tests` — тесты, которые сами строят путь к каталогу изменённого файла;
+ * `loaders` — модули из `SCRIPT_LOADER_ROOTS`, которые строят путь к каталогу или
+ * называют файл (их тесты находит граф Jest).
+ */
+const findExecutableScriptReferences = (changedFiles, root = process.cwd(), index = createTestIndex(root), loaderRoots = SCRIPT_LOADER_ROOTS) => {
+  const scripts = uniqueSorted((changedFiles || []).map(toPosix))
+    .filter((file) => file.includes('/') && isExtensionlessExecutable(file, root))
+  if (!scripts.length) return { tests: [], loaders: [] }
+  const dirs = uniqueSorted(scripts.map((file) => path.posix.dirname(file)))
+  // Путь к самому файлу — литералом или из сегментов (`path.join(ROOT, <каталог>, <имя>)`).
+  const points = (source) => dirs.some((dir) => pointsToDirectory(source, dir))
+    || scripts.some((file) => source.includes(`'${file}'`) || source.includes(`"${file}"`))
+    || joinedPaths(source).some((joined) => scripts.includes(joined))
+  const tests = index.files().filter((file) => points(index.source(file)))
+  const loaders = loaderRoots
+    .flatMap((dir) => listLoaderModules(root, dir))
+    .filter((file) => points(fs.readFileSync(path.join(root, file), 'utf8')))
+  return { tests: uniqueSorted(tests), loaders: uniqueSorted(loaders) }
 }
 
 const patchedPackageOf = (filePath) => {
@@ -302,8 +416,12 @@ const selectRelatedTests = ({
   const dataSuites = keep(index.files().filter((test) => suites.some((suite) => test.startsWith(`${suite}/`))))
   const scanners = keep(findTreeScannerTests(files, treeScanners, index.files()))
   const patchContracts = keep(findPatchContractTests(files, root, index))
+  // Граф загрузчиков — отдельный вызов Jest: тест хука обязателен и сверх потолка графа.
+  const scriptReferences = findExecutableScriptReferences(files, root, index)
+  const scriptLoaders = scriptReferences.loaders
+  const scriptContracts = keep([...scriptReferences.tests, ...listGraphTests(scriptLoaders, root)])
 
-  const mandatory = uniqueSorted([...changedTests, ...mocks, ...docContracts, ...dataSuites, ...scanners, ...patchContracts])
+  const mandatory = uniqueSorted([...changedTests, ...mocks, ...docContracts, ...dataSuites, ...scanners, ...patchContracts, ...scriptContracts])
   const overCeiling = !full && graph.length > ceiling
   // Изменена конфигурация Jest: граф затронутых тестов не знает, затронут весь набор.
   const wholeSuiteFiles = files.filter(isWholeSuiteInput)
@@ -327,6 +445,8 @@ const selectRelatedTests = ({
     dataSuites,
     scanners,
     patchContracts,
+    scriptLoaders,
+    scriptContracts,
     overCeiling,
     wholeSuiteFiles,
     selected,
@@ -337,11 +457,11 @@ const selectRelatedTests = ({
 /** Строки отчёта шага: состав выборки и, если есть, незапущенное с командой. */
 const formatRelatedSelection = (selection, prefix = 'related tests') => {
   const lines = [
-    `${prefix}: ${selection.selected.length} к запуску — граф Jest ${selection.graph.length} (по ${selection.graphInputs.length} изменённым модулям), подмены jest.mock ${selection.mocks.length} (вне графа ${selection.mocksOutsideGraph.length}), контракты документов ${selection.docContracts.length}, наборы данных ${selection.dataSuites.length}, сканеры дерева ${selection.scanners.length}, контракты патчей ${selection.patchContracts.length}`,
+    `${prefix}: ${selection.selected.length} к запуску — граф Jest ${selection.graph.length} (по ${selection.graphInputs.length} изменённым модулям), подмены jest.mock ${selection.mocks.length} (вне графа ${selection.mocksOutsideGraph.length}), контракты документов ${selection.docContracts.length}, наборы данных ${selection.dataSuites.length}, сканеры дерева ${selection.scanners.length}, контракты патчей ${selection.patchContracts.length}, исполняемые файлы ${selection.scriptContracts.length} (загрузчиков ${selection.scriptLoaders.length})`,
   ]
   if (selection.overCeiling) {
     lines.push(
-      `${prefix}: ВНИМАНИЕ — граф Jest даёт ${selection.graph.length} тестов, потолок ${selection.ceiling}. Запускаются только обязательные (${selection.selected.length}: изменённые тесты, подмены, контракты документов, наборы данных, сканеры дерева, контракты патчей); НЕ ЗАПУЩЕНО ${selection.notRun.length}.`,
+      `${prefix}: ВНИМАНИЕ — граф Jest даёт ${selection.graph.length} тестов, потолок ${selection.ceiling}. Запускаются только обязательные (${selection.selected.length}: изменённые тесты, подмены, контракты документов, наборы данных, сканеры дерева, контракты патчей, исполняемые файлы); НЕ ЗАПУЩЕНО ${selection.notRun.length}.`,
       `${prefix}: обязательный ручной шаг до push: ${RELATED_TESTS_RULE.fullCommand} (после коммита — с \`--base-ref origin/main\`)`,
     )
   }
@@ -407,6 +527,7 @@ module.exports = {
   findTreeScannerTests,
   patchedPackageOf,
   findPatchContractTests,
+  findExecutableScriptReferences,
   moduleKey,
   mockSpecifierKey,
   findMockingTests,
