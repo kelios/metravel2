@@ -1765,3 +1765,111 @@ it('conserves a measured held tail through natural peer growth at the scroll end
     else Reflect.deleteProperty(document, 'timeline')
   }
 })
+
+// First rating publication used to skip the existing quiet-frame hold because
+// measuredHeight is absent even though its actual pending skeleton is drawn.
+it.each([
+  ['legacy', false, 174, false],
+  ['guest desktop rating', true, 174, false],
+  ['empty optional flow', true, 0, false],
+  ['explicit rating open', true, 174, true],
+] as const)('uses measured pending geometry for initial growth only when opted in: %s', (_label, deferInitialGrowth, pendingHeight, forceOpen) => {
+  const host = document.createElement('div')
+  const owner = document.createElement('div')
+  const mount = document.createElement('div')
+  const footer = document.createElement('div')
+  owner.style.overflowY = 'auto'
+  owner.append(mount, footer)
+  host.append(owner)
+  document.body.append(host)
+  const node = (id: string) => mount.querySelector<HTMLElement>(`[data-testid="${id}"]`)
+  const actualHeight = 314
+  const growth = actualHeight - pendingHeight
+  const initialTop = 1000
+  let scrollTop = initialTop
+  const writes: number[] = []
+  const flowHeight = () => {
+    const inline = node('initial-rating')?.style.height
+    return inline ? Number.parseFloat(inline) : pendingHeight
+  }
+  const maxScroll = () => initialTop + flowHeight() - pendingHeight
+  Object.defineProperties(owner, {
+    clientHeight: { configurable: true, value: 770 },
+    clientWidth: { configurable: true, value: 966 },
+    scrollHeight: { configurable: true, get: () => maxScroll() + owner.clientHeight },
+    scrollTop: { configurable: true, get: () => scrollTop, set: v => { scrollTop = Math.min(maxScroll(), Math.max(0, v)); writes.push(scrollTop) } },
+  })
+  owner.getBoundingClientRect = () => rect(78, 770, 966)
+  footer.getBoundingClientRect = () => rect(300 + flowHeight() - pendingHeight - (scrollTop - initialTop), 420, 966)
+  const originalTimeline = Object.getOwnPropertyDescriptor(document, 'timeline')
+  Object.defineProperty(document, 'timeline', { configurable: true, value: { currentTime: performance.now() - 1 } })
+  const originalRect = HTMLElement.prototype.getBoundingClientRect
+  const originalRaf = window.requestAnimationFrame
+  const originalCancel = window.cancelAnimationFrame
+  const frames = new Map<number, FrameRequestCallback>()
+  let frameId = 0
+  window.requestAnimationFrame = callback => { const id = ++frameId; frames.set(id, callback); return id }
+  window.cancelAnimationFrame = id => { frames.delete(id) }
+  const step = () => {
+    const callbacks = [...frames.values()]
+    frames.clear()
+    act(() => { for (const callback of callbacks) callback(performance.now() + 100) })
+  }
+  HTMLElement.prototype.getBoundingClientRect = function () {
+    switch (this.dataset.testid) {
+      case 'initial-rating': return rect(-500, flowHeight(), 966)
+      case 'initial-rating-placeholder': return rect(-500, pendingHeight, 966)
+      case 'initial-rating-runtime': return rect(-500, actualHeight, 966)
+      default: return originalRect.call(this)
+    }
+  }
+  const root = createRoot(mount)
+  const render = (pending: boolean, defer = deferInitialGrowth) => act(() => root.render(createElement(Transition, {
+    isMobile: false, pending, runtimeFrameReady: true, allowEmptyRuntime: true,
+    deferInitialGrowth: defer, testID: 'initial-rating',
+    placeholder: createElement('div', { style: { height: pendingHeight } }),
+    children: createElement('button', { 'data-rating-control': true }, 'Rate'),
+  })))
+  try {
+    render(true)
+    expect(flowHeight()).toBe(pendingHeight)
+    expect(node('initial-rating-runtime')).toBeNull()
+    const before = footer.getBoundingClientRect().top
+    owner.dispatchEvent(new Event('scroll'))
+    render(false)
+    if (deferInitialGrowth && pendingHeight > 0) {
+      // Old behavior grows immediately during this React commit. Opt-in
+      // retains the actual drawn skeleton, with the measuring tree inert.
+      expect(flowHeight()).toBe(pendingHeight)
+      expect(node('initial-rating-placeholder')).not.toBeNull()
+      expect(node('initial-rating-runtime')?.getAttribute('aria-hidden')).toBe('true')
+      expect(getComputedStyle(node('initial-rating-runtime')!).opacity).toBe('0')
+      expect(writes).toEqual([])
+      expect(frames.size).toBeGreaterThan(0)
+      if (forceOpen) render(false, false)
+      else step()
+    }
+    expect(flowHeight()).toBe(actualHeight)
+    expect(footer.getBoundingClientRect().top).toBe(before)
+    expect(writes).toEqual([initialTop + growth])
+    expect(node('initial-rating-placeholder')).toBeNull()
+    expect(node('initial-rating-runtime')?.getAttribute('aria-hidden')).not.toBe('true')
+    const runtime = node('initial-rating-runtime')!
+    act(() => {
+      for (const observer of MeasuredResizeObserver.instances.filter(o => o.targets.has(runtime))) {
+        observer.callback([{ target: runtime } as ResizeObserverEntry], observer as unknown as ResizeObserver)
+      }
+    })
+    for (let i = 0; i < 2; i++) step()
+    expect(writes).toEqual([initialTop + growth])
+    expect(footer.getBoundingClientRect().top).toBe(before)
+  } finally {
+    act(() => root.unmount())
+    host.remove()
+    HTMLElement.prototype.getBoundingClientRect = originalRect
+    window.requestAnimationFrame = originalRaf
+    window.cancelAnimationFrame = originalCancel
+    if (originalTimeline) Object.defineProperty(document, 'timeline', originalTimeline)
+    else Reflect.deleteProperty(document, 'timeline')
+  }
+})

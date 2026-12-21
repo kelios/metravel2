@@ -20,6 +20,7 @@ import TravelDeferredAuthorSection from './TravelDeferredAuthorSection'
 import TravelDeferredRatingSection from './TravelDeferredRatingSection'
 import { ReadyBookRelatedLink } from '@/components/books/ReadyBookRelatedLink'
 import { useResponsiveWidth } from '@/hooks/useResponsive'
+import { useAuthStore } from '@/stores/authStore'
 import { shouldShowTravelDetailsDesktopSidebar } from './travelDetailsCriticalShellModel'
 import { connectedDOMView } from './travelDetailsDeferredGeometry'
 import { RouteElevationProfileReserve } from './sections/RouteElevationProfileReserve'
@@ -98,6 +99,17 @@ export function shouldLoadFooterSectionForPlatform(
   return platformOS === 'web' || shouldLoadFooter
 }
 
+export function shouldDeferInitialDesktopRatingGrowth({ platform, isMobile, width, readyGuest, forceOpenKey }: {
+  platform: typeof Platform.OS
+  isMobile: boolean
+  width: number
+  readyGuest: boolean
+  forceOpenKey: string | null
+}) {
+  return platform === 'web' && readyGuest && !isMobile && width > 0 &&
+    shouldShowTravelDetailsDesktopSidebar(isMobile, width) && forceOpenKey !== 'rating'
+}
+
 export const TravelDeferredSections: React.FC<{
   travel: Travel
   isMobile: boolean
@@ -135,6 +147,10 @@ export const TravelDeferredSections: React.FC<{
     !shouldShowTravelDetailsDesktopSidebar(isMobile, screenWidth)
   const sidebarPlaceholder = <SidebarSectionSkeleton travel={travel} />
   const shouldLoadRatingSection = shouldLoadRating || forceOpenKey === 'rating'
+  const readyGuest = useAuthStore((state) => state.authReady && !state.isAuthenticated)
+  const deferGuestDesktopRatingGrowth = shouldDeferInitialDesktopRatingGrowth({
+    platform: Platform.OS, isMobile, width: screenWidth, readyGuest, forceOpenKey,
+  })
   const shouldLoadMapSection = shouldLoadMap || shouldForceLoadMapSection(forceOpenKey)
   const mapPlaceholder = <>
     <MapSectionSkeleton />
@@ -284,6 +300,7 @@ export const TravelDeferredSections: React.FC<{
           <TravelDetailsMeasuredFlow
             isMobile={isMobile}
             testID="travel-details-rating-transition"
+            deferInitialGrowth={deferGuestDesktopRatingGrowth}
             pending={!shouldLoadRatingSection}
             placeholder={RATING_PLACEHOLDER}
           >

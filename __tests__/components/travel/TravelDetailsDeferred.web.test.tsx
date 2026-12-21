@@ -717,3 +717,16 @@ describe('TravelDeferredSections (web author defer)', () => {
     expect(mapProps.forceOpenKey).toBe('map')
   })
 })
+
+it('scopes initial rating growth deferral to the ready desktop guest without an explicit rating jump', () => {
+  const { shouldDeferInitialDesktopRatingGrowth } = require('@/components/travel/details/TravelDetailsDeferred.tsx')
+  const guest = { platform: 'web' as const, isMobile: false, width: 1366, readyGuest: true, forceOpenKey: null }
+  expect(shouldDeferInitialDesktopRatingGrowth(guest)).toBe(true)
+  expect(shouldDeferInitialDesktopRatingGrowth({ ...guest, readyGuest: false })).toBe(false)
+  expect(shouldDeferInitialDesktopRatingGrowth({ ...guest, forceOpenKey: 'rating' })).toBe(false)
+  expect(shouldDeferInitialDesktopRatingGrowth({ ...guest, isMobile: true, width: 390 })).toBe(false)
+  expect(shouldDeferInitialDesktopRatingGrowth({ ...guest, width: 0 })).toBe(false)
+  expect(shouldDeferInitialDesktopRatingGrowth({ ...guest, width: 820 })).toBe(false)
+  expect(shouldDeferInitialDesktopRatingGrowth({ ...guest, platform: 'ios' })).toBe(false)
+  expect(shouldDeferInitialDesktopRatingGrowth({ ...guest, platform: 'android' })).toBe(false)
+})

@@ -285,6 +285,8 @@ type TravelDetailsDeferredTransitionProps = {
   runtimeVisibilityReady?: boolean
   /** Defer an opt-in offscreen shrink until the owner's scroll steps have run. */
   deferOffscreenShrink?: boolean
+  /** A known nonempty placeholder can hold its first growth until a quiet frame. */
+  deferInitialGrowth?: boolean
   /** Optional sections may measure zero before data arrives or after it clears. */
   allowEmptyRuntime?: boolean
   /**
@@ -298,7 +300,7 @@ type TravelDetailsDeferredTransitionProps = {
 
 type TravelDetailsMeasuredFlowProps = Pick<
   TravelDetailsDeferredTransitionProps,
-  'children' | 'deferOffscreenShrink' | 'growthOrigin' | 'isMobile' | 'testID'
+  'children' | 'deferOffscreenShrink' | 'deferInitialGrowth' | 'growthOrigin' | 'isMobile' | 'testID'
 > & {
   pending?: boolean
   placeholder?: React.ReactNode
@@ -307,6 +309,7 @@ type TravelDetailsMeasuredFlowProps = Pick<
 export function TravelDetailsMeasuredFlow({
   children,
   deferOffscreenShrink,
+  deferInitialGrowth,
   growthOrigin,
   isMobile,
   testID,
@@ -321,6 +324,7 @@ export function TravelDetailsMeasuredFlow({
       placeholder={placeholder}
       growthOrigin={growthOrigin}
       deferOffscreenShrink={deferOffscreenShrink}
+      deferInitialGrowth={deferInitialGrowth}
       runtimeFrameReady
       allowEmptyRuntime
     >
@@ -338,6 +342,7 @@ export function TravelDetailsDeferredTransition({
   runtimeFrameReady: controlledRuntimeFrameReady,
   runtimeVisibilityReady,
   deferOffscreenShrink,
+  deferInitialGrowth,
   allowEmptyRuntime = false,
   growthOrigin,
   testID,
@@ -538,8 +543,16 @@ export function TravelDetailsDeferredTransition({
       // section absorbs growth inside its own reserve. An unreserved growth with
       // a visible follower keeps the published height until a quiet frame.
       const publishedHeight = measuredHeightRef.current
+      // Rating's *first* late reveal can grow a real pending skeleton. The
+      // optional measured-flow transition has no published runtime yet, so
+      // apply the same quiet-frame policy using only its connected, measured
+      // placeholder (not a guessed height or an empty optional leaf).
+      const pendingFrame = deferInitialGrowth && publishedHeight == null ? placeholder?.getBoundingClientRect() : null
+      const growthBaseline = publishedHeight ?? (pendingFrame && pendingFrame.height > 0 &&
+        Number.isFinite(pendingFrame.height) && Math.abs(pendingFrame.width - width) <= RUNTIME_SETTLE_HEIGHT_EPSILON_PX
+        ? occupiedHeight : null)
       const owner = findMeasuredScrollOwner(node)
-      if (!publishingHeldGrowth && publishedHeight != null && sameWidth && height > publishedHeight + RUNTIME_SETTLE_HEIGHT_EPSILON_PX && shrinkAnchor &&
+      if (!publishingHeldGrowth && growthBaseline != null && sameWidth && height > growthBaseline + RUNTIME_SETTLE_HEIGHT_EPSILON_PX && shrinkAnchor &&
           node.dataset.reserveReleaseState !== 'reserved' && owner &&
           (ownerScrolledInCurrentFrame(owner) || (inTask && ownerFrameKnown(owner)))) {
         growthHeld = true
@@ -739,7 +752,7 @@ export function TravelDetailsDeferredTransition({
       if (heldReleaseFrame != null) heldReleaseView?.cancelAnimationFrame(heldReleaseFrame)
       if (growthFrame != null) heldReleaseView?.cancelAnimationFrame(growthFrame)
     }
-  }, [allowEmptyRuntime, children, deferOffscreenShrink, reserveHeight, reserveReleaseState, runtimeFrameReady, runtimeMeasured, supportsResizeObservation, wantsRuntimeVisible])
+  }, [allowEmptyRuntime, children, deferOffscreenShrink, deferInitialGrowth, reserveHeight, reserveReleaseState, runtimeFrameReady, runtimeMeasured, supportsResizeObservation, wantsRuntimeVisible])
 
   // Wheel/touch input can precede the browser's actual scrolling by a frame.
   // Record both ends of that interval on the same owner used for anchoring.
