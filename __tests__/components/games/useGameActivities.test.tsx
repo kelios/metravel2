@@ -371,6 +371,24 @@ describe('catalog requests (#4267)', () => {
     ])
   })
 
+  it('uses 100 raw rows, not 75 supported rows, to fetch exactly two pages of a 155-item catalog', async () => {
+    const first = Array.from({ length: 100 }, (_, index) => ({
+      ...card, slug: `game-${index}`, ...(index >= 75 ? { kind: 'mini-game', engine: 'unavailable' } : {}),
+    }))
+    const second = Array.from({ length: 55 }, (_, index) => ({ ...card, slug: `game-${index + 100}` }))
+    second[54] = { ...card, slug: 'published-tail-sentinel' }
+    mockApiGet.mockResolvedValueOnce({ count: 155, results: first })
+      .mockResolvedValueOnce({ count: 155, results: second })
+      .mockRejectedValueOnce(new Error('404 page 3 does not exist'))
+    const actual = await fetchGameActivities('ru')
+    expect(actual).toHaveLength(130)
+    expect(actual.at(-1)?.id).toBe('published-tail-sentinel')
+    expect(mockApiGet.mock.calls.map(([path]) => path)).toEqual([
+      '/games/activities/?lang=ru&perPage=100',
+      '/games/activities/?lang=ru&perPage=100&page=2',
+    ])
+  })
+
   it('rejects a failed or incomplete subsequent page instead of returning a truncated successful catalog', async () => {
     const first = Array.from({ length: 100 }, (_, index) => ({ ...card, slug: `game-${index}` }))
     mockApiGet.mockResolvedValueOnce({ count: 101, results: first }).mockRejectedValueOnce(new Error('offline'))
