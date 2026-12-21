@@ -1,0 +1,8 @@
+# Шяуляй. Письмо Железной лисы
+
+```text
+Use case: illustrated hero cover for a self-guided walking quest in Šiauliai, Lithuania. A secret message passes from a lakeside sculpture to a future generation.
+Asset type: original landscape 3:2 illustration, 1536x1024, cover.png. Warm, finely textured gouache with precise ink contours, painterly travel-book illustration.
+Scene: Seen from the grass on Lake Talkša at golden hour, the famous gigantic Iron Fox by Vilius Puronas occupies the center-right. The silvery sculpture is playfully stretching like a dog inviting you to play. Very distinctive posture, head facing the viewer and slightly to the left, muzzle held low above two splayed forepaws stretched forward, straight hind legs with high haunches, huge long tapering tail held diagonally up to the right in line with its back. Two pointed ears, round mechanical eyes, broad upturned snout, a friendly conspiratorial grin. Overlapping riveted metal scales and stout tubular jointed legs catch copper sunlight. A still blue lake and a distant line of autumn birches with low golden mist, pale apricot sky. An unmarked folded paper letter in the lower left grass catches a ray of light, a visual clue to the secret in the fox's heart. Preserve a clear silhouette at thumbnail size.
+Constraints: Full scene edge to edge, keep the entire sculpture inside the safe middle 80 percent including tail and paws. Leave breathing room in the upper left sky for a title added later. No lettering, numbers, readable inscriptions, diagram, labels, logo, border, watermark, people or other buildings. No real fur, no upright or sitting fox.
+```

@@ -1,0 +1,8 @@
+# Юрмала. Дача, которая сбежала к морю
+
+```text
+Use case: Original cover illustration for the MeTravel walking quest in Jūrmala, Latvia, an invented seaside folktale about a summer cottage that dreams of reaching the waves.
+Asset type: landscape editorial travel illustration, 1536x1024 pixels, exact 3:2, full bleed.
+Scene: At the edge of the wide pale sand beach of Majori, a tiny fantastical pale apricot timber summer villa from Jūras iela has tiptoed out from the pines. The villa is the focal point, a corner tower with a slender weathered copper spire, sea-green veranda, elaborate hand-sawn white wooden lace under the eaves. Frame it in three-quarter view on the right, turn the windows toward the calm, silvery blue Gulf of Riga at left. Behind it a single meandering trail of pairs of tiny square foundation-block footprints leads from the low dune with wind-bent Scots pines through the soft sand. A little frothy wave almost reaches the front porch. The white wooden cutout trim visually rhymes with lace-edged sea foam. Long lavender shadows, golden late-afternoon light catching the timber. Warm, quietly funny and magical but architecturally convincing. Rich opaque gouache brushwork on grainy paper, exquisite finer brush detail at the veranda only. Baltic colours, natural light and atmosphere.
+Constraints: Leave the upper left third quiet with pale sky and distant sea for later title placement. Keep the whole miniature villa in central-right two thirds and within the central 16:9 horizontal crop. No lettering or text, no signs, logos, numbers or watermark, no frame, no people, no animals, no faces or limbs on the house, no tropical plants, cliffs or mountains. A fictional composite villa only, never copy the facade of a real landmark.
+```
