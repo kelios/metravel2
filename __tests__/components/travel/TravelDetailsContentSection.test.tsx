@@ -102,6 +102,7 @@ jest.mock('@/components/travel/details/travelPageDeferredWidgets', () => ({
   TravelInTripPanel: require('@/components/travel/details/sections/TravelInTripPanel'),
   TravelPeerBadgePrompt: require('@/components/travel/details/sections/TravelPeerBadgePrompt'),
   TravelArticleNextAction: () => null,
+  TravelArticleShareTripCta: require('@/components/travel/details/sections/TravelArticleShareTripCta'),
 }))
 
 jest.mock('@/components/travel/details/sections/LazyYouTubeSection', () => ({

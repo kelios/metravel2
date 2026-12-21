@@ -28,7 +28,6 @@ import TravelAdventTeaserLine from './TravelAdventTeaserLine'
 import { useTravelLoaderPayload } from '../travelLoaderData'
 import { TravelDetailsDeferredTransition, TravelDetailsMeasuredFlow } from '@/components/travel/details/TravelDetailsDeferredTransition'
 import { selectTravelArticleNextAction } from './selectTravelArticleNextAction'
-import TravelArticleShareTripCta from './TravelArticleShareTripCta'
 import { translate as i18nT } from '@/i18n'
 import { getTabA11yProps, getTabListA11yProps } from '@/utils/a11yTabRoles'
 import { buildTravelPath } from '@/utils/routePaths'
@@ -37,7 +36,7 @@ import { ArticleAnswerNativeTargetsContext, useTravelArticleAnswerBody } from '.
 
 // Один async-чанк отложенных виджетов страницы (travelPageDeferredWidgets):
 // медали автора в сайдбаре, плашка peer-badge, рамка блока «В дорогу» (#4275) и ссылка
-// «что дальше» под статьёй.
+// «что дальше» и приглашение «Поделитесь поездкой» под статьёй.
 const TravelPeerBadgePrompt = React.lazy(() =>
   Promise.resolve(import('../travelPageDeferredWidgets')).then((m) => ({ default: m.TravelPeerBadgePrompt })),
 )
@@ -46,6 +45,9 @@ const TravelInTripPanel = React.lazy(() =>
 )
 const TravelArticleNextAction = React.lazy(() =>
   Promise.resolve(import('../travelPageDeferredWidgets')).then((m) => ({ default: m.TravelArticleNextAction })),
+)
+const TravelArticleShareTripCta = React.lazy(() =>
+  Promise.resolve(import('../travelPageDeferredWidgets')).then((m) => ({ default: m.TravelArticleShareTripCta })),
 )
 // The save-route block and its Back-focus helper stay out of the article entry
 // chunk. The button is only pressed after this chunk has loaded, so focus is armed
@@ -241,7 +243,14 @@ export const TravelDetailsContentSection: React.FC<{
                   />
                 </Suspense>
               ) : null}
-              <TravelArticleShareTripCta travel={travel} isMobile={isMobile} />
+              {/* The invitation arrives with the deferred widgets chunk, after SSR:
+                  measured like the peer-badge prompt below, so a reader already
+                  under the article end is not pushed by its row. */}
+              <TravelDetailsMeasuredFlow isMobile={isMobile} testID="travel-article-share-trip-flow">
+                <Suspense fallback={null}>
+                  <TravelArticleShareTripCta travel={travel} isMobile={isMobile} />
+                </Suspense>
+              </TravelDetailsMeasuredFlow>
 
               {/* Кнопки «наверх» нет намеренно (#1023): навигацию покрывают sticky-табы секций */}
             </View>
@@ -263,7 +272,11 @@ export const TravelDetailsContentSection: React.FC<{
       </TravelDetailsMeasuredFlow>
 
       {!shouldRenderDescriptionSection && (
-        <TravelArticleShareTripCta travel={travel} isMobile={isMobile} />
+        <TravelDetailsMeasuredFlow isMobile={isMobile} testID="travel-article-share-trip-flow">
+          <Suspense fallback={null}>
+            <TravelArticleShareTripCta travel={travel} isMobile={isMobile} />
+          </Suspense>
+        </TravelDetailsMeasuredFlow>
       )}
 
       {Boolean(travel.youtube_link && safeGetYoutubeId(travel.youtube_link)) && (
