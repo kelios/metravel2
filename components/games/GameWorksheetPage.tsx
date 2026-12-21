@@ -53,6 +53,6 @@ export default function GameWorksheetPage({ activity, source }: { activity: Game
 }
 
 const styles = StyleSheet.create({
-  stack: { gap: spacing.sm },
+  stack: { gap: spacing.sm, maxWidth: '100%' },
   link: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
 })

@@ -54,6 +54,11 @@ it('shows both accessible formats and the actual source article; each button sta
   fireEvent.click(screen.getByRole('button', { name: 'Скачать PDF A5' }))
   await waitFor(() => expect(mockDownload.mock.calls).toEqual([[a4.url], [a5.url]]))
   await waitFor(() => expect(mockPdfAnalytics).toHaveBeenCalledTimes(2))
+  // The download confirmation must wrap inside GameIntro's flex row on narrow screens.
+  for (const count of [2, 4]) {
+    const format = screen.getByText('Страниц: ' + count).parentElement!
+    expect(window.getComputedStyle(format).maxWidth).toBe('100%')
+  }
   expect(mockPdfAnalytics).toHaveBeenCalledWith({ activityId: activity.id, kind: 'worksheet', source: 'catalog', asset: 'sheet' }, 'sheet')
   expect(require('@/stores/gameProgressStore').useGameProgressStore.getState().byOwner).toEqual({})
 })
