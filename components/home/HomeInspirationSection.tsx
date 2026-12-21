@@ -24,6 +24,7 @@ import {
   getShowcaseCardWidth,
   getShowcaseColumns,
 } from './homeShowcaseGrid'
+import { HOME_RAIL_DESKTOP_CARD_WIDTH } from './homeRailGeometry'
 import { translate as i18nT } from '@/i18n'
 import { getUserFriendlyError } from '@/utils/userFriendlyErrors'
 import { isPhoneLayout } from '@/utils/phoneLayout'
@@ -209,7 +210,7 @@ export function HomeInspirationSection({
   const sectionBadge = SECTION_BADGES[queryKey]
 
   const styles = useMemo(() => createSectionStyles(colors, isMobile), [colors, isMobile])
-  const railCardWidth = isMobile ? Math.min(Math.round(viewportWidth * 0.78), 320) : 300
+  const railCardWidth = isMobile ? Math.min(Math.round(viewportWidth * 0.78), 320) : HOME_RAIL_DESKTOP_CARD_WIDTH
 
   const renderViewMoreButton = (extraStyle?: any) => (
     <Button
@@ -237,8 +238,8 @@ export function HomeInspirationSection({
           «Новые маршруты», «ПОПУЛЯРНОЕ» над «Популярное у путешественников»)
           и вместе с крупным заголовком съедал экран до первой карточки —
           отзыв TestFlight 1.0.5 (8). На десктопе места хватает, бейдж остаётся. */}
-      {sectionBadge && (responsiveShowcase || !isMobile) && (
-        <View style={styles.sectionBadge} {...(responsiveShowcase ? webDataSetProps({ homeShowcaseBadge: true }) : {})}>
+      {sectionBadge && (responsiveGeometry || !isMobile) && (
+        <View style={styles.sectionBadge} {...(responsiveGeometry ? webDataSetProps({ homeShowcaseBadge: true }) : {})}>
           <Feather
             name="star"
             size={12}
@@ -268,7 +269,8 @@ export function HomeInspirationSection({
       {renderViewMoreButton()}
     </View>
   )
-  const frameProps = responsiveShowcase ? webDataSetProps({ homeShowcaseFrame: true }) : {}
+  const frameProps = responsiveShowcase ? webDataSetProps({ homeShowcaseFrame: true })
+    : responsiveRail ? webDataSetProps({ homeRailFrame: true }) : {}
 
   // Запрос выходных не успевает завершиться в синхронном SSR, и первый кадр
   // раньше рисовал «Пока без совпадений». Пока ответа нет — скелетон, не пустое
@@ -282,6 +284,7 @@ export function HomeInspirationSection({
           {...frameProps}
         >
           {responsiveShowcase && renderHeader()}
+          {responsiveRail && <View {...webDataSetProps({ homeRailDesktopOnly: true })}>{renderHeader()}</View>}
           <LoadingSkeleton
             styles={styles}
             isMobile={isMobile}
@@ -292,6 +295,7 @@ export function HomeInspirationSection({
             responsiveRail={responsiveRail}
           />
           {responsiveShowcase && renderActions()}
+          {responsiveRail && <View {...webDataSetProps({ homeRailDesktopOnly: true })}>{renderActions()}</View>}
         </View>
       </View>
     )
@@ -357,6 +361,7 @@ export function HomeInspirationSection({
             viewportWidth={viewportWidth}
             cardWidth={railCardWidth}
             nameCardActions={isSearchEmptySurface}
+            reserveMetadata={responsiveRail && viewportWidth >= 768}
           />
         ) : (
           <ShowcaseGrid
@@ -413,7 +418,7 @@ function LoadingSkeleton({
   return (
     <>
       {!responsiveShowcase && (
-        <View style={[styles.showcaseHeader]}>
+        <View style={[styles.showcaseHeader]} {...(responsiveRail ? webDataSetProps({ homeRailMobileOnly: true }) : {})}>
           <View style={styles.titleContainer}>
             <SkeletonLoader
               width={isMobile ? 80 : 110}
@@ -470,7 +475,14 @@ function RailSkeleton({ styles, isMobile, responsiveWeb }: { styles: Styles; isM
     return (
       <View style={styles.bentoGrid} {...webDataSetProps({ homeRailSkeleton: true })}>
         {[0, 1, 2, 3].map((slot) => (
-          <View key={slot}><SkeletonLoader width="100%" height={340} borderRadius={12} /></View>
+          <View key={slot}>
+            <View {...webDataSetProps({ homeRailMobileOnly: true })}>
+              <SkeletonLoader width="100%" height={340} borderRadius={12} />
+            </View>
+            <View {...webDataSetProps({ homeRailDesktopOnly: true })}>
+              <TravelListItemSkeleton testID="home-rail-skeleton-card" reserveMetadata />
+            </View>
+          </View>
         ))}
       </View>
     )
@@ -608,7 +620,8 @@ function Rail({
   viewportWidth,
   cardWidth,
   nameCardActions,
-}: GridListProps & { cardWidth: number; nameCardActions: boolean }) {
+  reserveMetadata,
+}: GridListProps & { cardWidth: number; nameCardActions: boolean; reserveMetadata: boolean }) {
   // Ширину рельсы меряем, а не считаем от вьюпорта: карточка жила по формуле
   // 78% ОКНА, а лежит внутри секции с отступами (поле страницы + padding рамки).
   // На 402 pt это давало карточку 314 в контентной коробке 330 — она прижималась
@@ -639,6 +652,7 @@ function Rail({
               isMobile={isMobile}
               cardWidth={effectiveCardWidth}
               nameCardActions={nameCardActions}
+              reserveMetadata={reserveMetadata}
               hideAuthor={hideAuthor}
               viewportWidth={viewportWidth}
               visualVariant="home-featured"

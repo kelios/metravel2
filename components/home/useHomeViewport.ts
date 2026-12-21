@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { startTransition, useEffect, useMemo, useState } from 'react'
 import { Platform, useWindowDimensions } from 'react-native'
 
 import { METRICS } from '@/constants/layout'
@@ -31,7 +31,8 @@ export function useHomeViewport({ clientOnly = false }: HomeViewportOptions = {}
 
   useEffect(() => {
     if (!IS_WEB || isHydrated) return
-    setIsHydrated(true)
+    // Keep already-rendered Suspense content while the responsive view updates.
+    startTransition(() => setIsHydrated(true))
   }, [isHydrated])
 
   const width = isHydrated ? rawWidth : 0

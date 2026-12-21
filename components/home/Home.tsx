@@ -1,4 +1,4 @@
-import React, { Suspense, memo, useCallback, useEffect, useMemo, useState } from 'react'
+import React, { Suspense, memo, startTransition, useCallback, useEffect, useMemo, useState } from 'react'
 import { Platform, RefreshControl, ScrollView, StyleSheet, View, type DimensionValue } from 'react-native'
 import { useIsFocused } from 'expo-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -142,7 +142,10 @@ function Home() {
   // #2866, #3481: анонс и окно адвента — после гидратации, чтобы статический HTML и первый клиентский рендер совпали.
   const [homeMounted, setHomeMounted] = useState(false)
   useEffect(() => {
-    setHomeMounted(true)
+    // The server-rendered lazy sections may still be hydrating. An urgent
+    // update here replaces their already-visible HTML with fallback skeletons.
+    if (IS_WEB) startTransition(() => setHomeMounted(true))
+    else setHomeMounted(true)
   }, [])
   const adventNow = useLocalCalendarDate({ readNow: getAdventNow })
   const adventActive = homeMounted && isAdventEntryVisible(adventNow)

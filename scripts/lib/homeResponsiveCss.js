@@ -3,6 +3,7 @@
 const { buildHomeBookGeometryCSS } = require('../../components/home/homeBookGeometryCss')
 const { homeWebScrollEndPadding } = require('../../components/home/homeScrollDockClip')
 const { HOME_BOOK_GEOMETRY } = require('../../components/home/homeBookGeometry')
+const { HOME_RAIL_DESKTOP_CARD_WIDTH } = require('../../components/home/homeRailGeometry')
 const { QUEST_TILE_MEDIA_SIZE, QUEST_TILE_MEDIA_SIZE_COMPACT } = require('../../components/quests/questCoverTileGeometry')
 
 const hero = '[data-home-responsive-hero="true"]';
@@ -35,6 +36,9 @@ const showcaseFrame = `${runtime} [data-home-showcase-frame]`;
 const showcaseBadge = `${runtime} [data-home-showcase-badge]`;
 const showcaseSubtitle = `${runtime} [data-home-showcase-subtitle]`;
 const railSkeleton = '[data-home-runtime-layout] [data-home-rail-skeleton]';
+const railFrame = `${runtime} [data-home-rail-frame]`;
+const railDesktopOnly = `${runtime} [data-home-rail-desktop-only]`;
+const railMobileOnly = `${runtime} [data-home-rail-mobile-only]`;
 
 
 // #3591: в сетке популярных маршрутов рамку фото задаёт ширина и инлайн aspectRatio 3:2
@@ -112,9 +116,10 @@ ${showcaseFrame} [data-home-inspiration-cta]{width:100%!important;max-width:320p
 }
 ${showcase}{display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;justify-content:center!important;align-items:stretch!important;gap:12px!important}
 ${showcase}>*{flex:0 0 100%!important}
+${railDesktopOnly}{display:none!important}
 ${railSkeleton}{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:12px!important}
 @media(max-width:599.98px){${showcase}>*:nth-child(n+4){display:none!important}}
-@media(max-width:767.98px){${railSkeleton}>*:nth-child(n+3){display:none!important}${railSkeleton}>*>*{height:260px!important}}
+@media(max-width:767.98px){${railSkeleton}>*:nth-child(n+3){display:none!important}${railSkeleton}>*>*,${railSkeleton} [data-home-rail-mobile-only]>*{height:260px!important}}
 @media(min-width:600px) and (max-width:1023.98px){
 ${showcase}{gap:16px!important}
 ${showcase}>*{flex-basis:calc((100% - 16px)/2)!important}
@@ -128,8 +133,11 @@ ${inspirationTitle}{gap:10px!important}
 ${inspirationTitle}>*{font-size:40px!important;line-height:48px!important;letter-spacing:-1.2px!important}
 ${inspirationActions}{margin-top:20px!important}
 ${inspirationCta}{width:auto!important;max-width:none!important;padding-inline:28px!important;padding-block:16px!important}
-${railSkeleton}{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:14px!important}
-${railSkeleton}>*:first-child,${railSkeleton}>*:last-child{grid-column:span 2}
+${railFrame}{padding-inline:40px!important;padding-block:44px 36px!important}
+${railDesktopOnly}{display:contents!important}
+${railMobileOnly}{display:none!important}
+${railSkeleton}{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;gap:16px!important;padding:4px 2px!important;overflow:hidden!important}
+${railSkeleton}>*{flex:0 0 ${HOME_RAIL_DESKTOP_CARD_WIDTH}px!important;min-width:0!important}
 }
 @media(min-width:1024px){
 ${deferredContainer},${deferredSkeleton}{padding-inline:40px!important;padding-block:32px!important}

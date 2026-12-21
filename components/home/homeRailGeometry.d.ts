@@ -1,0 +1,1 @@
+export const HOME_RAIL_DESKTOP_CARD_WIDTH: number
