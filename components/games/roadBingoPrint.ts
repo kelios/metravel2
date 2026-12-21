@@ -35,5 +35,5 @@ main{break-inside:avoid}h1{font-size:24pt;margin:0 0 5mm}p{margin:0 0 5mm}
 .cell{box-sizing:border-box;min-height:37mm;padding:2mm;display:flex;flex-direction:column;justify-content:center;text-align:center;border-right:1px dashed;border-bottom:1px dashed;overflow-wrap:anywhere}
 .pictogram{width:9mm;height:9mm;align-self:center;margin-bottom:2mm}footer{margin-top:5mm;display:flex;align-items:center;gap:4mm;font-size:10pt}footer svg{width:24mm;height:24mm}.print-action{margin:0 0 4mm}@media print{.print-action{display:none}}</style></head>
 <body><button class="print-action" data-print-action>${escapeHtml(printLabel)}</button><main><h1>${escapeHtml(card.title)}</h1><p>${escapeHtml(instructions)}</p>
-<div class="grid">${cells}</div><footer>${addressQr(address + "?from=qr")}${escapeHtml(address)}</footer></main></body></html>`
+<div class="grid">${cells}</div><footer>${addressQr(address)}${escapeHtml(address)}</footer></main></body></html>`
 }

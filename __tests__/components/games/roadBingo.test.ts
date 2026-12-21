@@ -1,3 +1,5 @@
+import QRCode from 'qrcode'
+
 import { hasRoadBingoLine, parseRoadBingo, ROAD_BINGO_LINES } from '@/components/games/roadBingo'
 import { roadBingoPrintHtml } from '@/components/games/roadBingoPrint'
 
@@ -38,4 +40,18 @@ it('prints the selected board in A4 with escaped editorial text and local symbol
   expect(html).toContain('<svg')
   expect(html.match(/class="cell"/g)).toHaveLength(16)
   expect(html).not.toContain('<test>')
+})
+
+it('encodes the same bare canonical address printed beside the QR', () => {
+  const [card] = parseRoadBingo(release)!
+  const address = 'https://metravel.by/games/road-bingo'
+  const encode = jest.spyOn(QRCode, 'create')
+  try {
+    const html = roadBingoPrintHtml(card, 'Instructions', address, 'Print A4')
+    expect(encode).toHaveBeenCalledTimes(1)
+    expect(encode).toHaveBeenCalledWith(address, { errorCorrectionLevel: 'M' })
+    expect(html).toContain(address)
+  } finally {
+    encode.mockRestore()
+  }
 })
