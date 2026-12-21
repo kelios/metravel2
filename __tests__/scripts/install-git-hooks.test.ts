@@ -113,6 +113,92 @@ describe('pre-push', () => {
     }
   })
 
+  // Регрессия 21.12.2026: Claude Desktop пишет в config.worktree абсолютный
+  // core.hooksPath основного чекаута, и `ba2735838` из worktree проверил старый
+  // pre-push основного чекаута. Хук из каталога core.hooksPath передаёт запуск
+  // хуку дерева, где вызван git: здесь «основной чекаут» несёт настоящие хуки,
+  // а worktree — изменённые, и исполниться должны изменённые.
+  describe('hook of the worktree git runs in', () => {
+    const setupMainCheckout = () => {
+      const fixture = setupFixture()
+      const { scratch, repo, git } = fixture
+      const repoRoot = path.resolve(HOOKS_DIR, '..')
+      const files = ['githooks/pre-commit', 'githooks/pre-push', 'scripts/lib/select-node.sh', 'scripts/ensure-node-version.js']
+      for (const file of files) {
+        fs.mkdirSync(path.dirname(path.join(repo, file)), { recursive: true })
+        fs.copyFileSync(path.join(repoRoot, file), path.join(repo, file))
+      }
+      git('-C', repo, 'add', ...files)
+      git('-C', repo, '-c', 'user.name=Fixture', '-c', 'user.email=test@example.invalid', '-c', 'core.hooksPath=/dev/null', 'commit', '-qm', 'hooks')
+      git('-C', repo, 'push', '-q', '--no-verify', 'origin', 'main')
+      // Как у harness: абсолютный путь к хукам основного чекаута в config.worktree.
+      const mainHooks = path.join(repo, 'githooks')
+      git('-C', repo, 'config', 'extensions.worktreeConfig', 'true')
+      git('-C', repo, 'config', '--worktree', 'core.hooksPath', mainHooks)
+      const linked = path.join(scratch, 'session')
+      git('-C', repo, 'worktree', 'add', '-q', '--no-track', '-b', 'claude/session', linked, 'origin/main')
+      git('-C', linked, 'config', '--worktree', 'core.hooksPath', mainHooks)
+      // Изменённые хуки worktree: записывают свой путь, аргументы и stdin.
+      const marker = (name: string, exitCode = 0) => fs.writeFileSync(path.join(linked, 'githooks', name), [
+        '#!/bin/sh',
+        `{ printf '%s\\n' "$0" "$@"; cat; } > "$HOME/tree-${name}"`,
+        `exit ${exitCode}`,
+      ].join('\n') + '\n')
+      return { ...fixture, linked, mainHooks, marker }
+    }
+
+    it('runs the worktree pre-commit and pre-push instead of the main checkout hooks', () => {
+      const fixture = setupMainCheckout()
+      const { scratch, remote, linked, mainHooks, git, marker } = fixture
+      try {
+        expect(git('-C', linked, 'config', 'core.hooksPath')).toBe(mainHooks)
+        marker('pre-commit')
+        marker('pre-push')
+        git('-C', linked, 'add', 'githooks')
+        git('-C', linked, '-c', 'user.name=Fixture', '-c', 'user.email=test@example.invalid', 'commit', '-qm', 'tree hooks')
+        expect(fixture.read('tree-pre-commit').split('\n')[0]).toBe(path.join(fs.realpathSync(linked), 'githooks/pre-commit'))
+
+        const head = git('-C', linked, 'rev-parse', 'HEAD')
+        git('-C', linked, 'push', '-q', 'origin', 'HEAD:main')
+        const [hook, remoteName, remoteUrl, refs] = fixture.read('tree-pre-push').split('\n')
+        expect(hook).toBe(path.join(fs.realpathSync(linked), 'githooks/pre-push'))
+        expect([remoteName, remoteUrl]).toEqual(['origin', remote])
+        // stdin с пушимыми ref'ами доходит до хука worktree.
+        expect(refs.split(' ').slice(1, 3)).toEqual([head, 'refs/heads/main'])
+        // Логика хука основного чекаута (preflight через npm) не запускалась.
+        expect(fs.existsSync(path.join(scratch, 'observed-args'))).toBe(false)
+        expect(git('--git-dir', remote, 'rev-parse', 'main')).toBe(head)
+
+        // Код выхода хука worktree решает исход push.
+        marker('pre-push', 3)
+        expect(() => git('-C', linked, 'push', '-q', 'origin', 'HEAD:refs/heads/rejected')).toThrow()
+        expect(() => git('--git-dir', remote, 'rev-parse', '--verify', '-q', 'rejected')).toThrow()
+      } finally {
+        removeDir(scratch)
+      }
+    })
+
+    it('runs its own checks in the checkout that owns core.hooksPath', () => {
+      const fixture = setupMainCheckout()
+      const { scratch, repo, git } = fixture
+      try {
+        fixture.commitFile(repo, 'components/Main.tsx')
+        git('-C', repo, 'push', '-q', 'origin', 'main')
+        expect(fs.existsSync(path.join(scratch, 'tree-pre-push'))).toBe(false)
+        expect(fixture.observedArgs().slice(0, 4)).toEqual(['run', 'check:preflight', '--', '--changed-files-file'])
+        expect(fixture.observedScope()).toEqual(['components/Main.tsx'])
+
+        // Относительный путь хука (core.hooksPath=githooks) при CDPATH с «.»: cd
+        // печатает каталог, но хук всё равно узнаёт себя и не передаёт запуск.
+        const manual = runIsolatedCli('sh', ['githooks/pre-push', 'origin', fixture.remote], repo, { ...fixture.fixtureEnv, CDPATH: '.' })
+        expect(manual.status).toBe(0)
+        expect(manual.stdout).not.toContain('githook(pre-push): running')
+      } finally {
+        removeDir(scratch)
+      }
+    })
+  })
+
   it('skips preflight when the push only deletes refs', () => {
     const fixture = setupFixture()
     const { scratch, repo, git } = fixture
