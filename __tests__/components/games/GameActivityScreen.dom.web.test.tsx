@@ -134,6 +134,33 @@ it('opens a quiz on its address: description first, playable round after «Play�
   expect(screen.getByTestId('game-intro')).toBeTruthy()
 })
 
+it.each([
+  ['gorodskie-sledopyty', 'kids'],
+  ['gorod-na-dvoih', 'adults'],
+])('shows the published summary and retains localized rules for legacy deck %s (#4393)', (id, legacyId) => {
+  const { screen } = testDom
+  const summary = 'Редакционное описание колоды.'
+  const activity: GameActivity = {
+    ...byId('gorodskie-sledopyty'), id, legacyId, origin: 'api', summary, contentLocale: 'ru',
+  }
+  mockCatalog.data = [activity]
+  show(id, { kind: 'activity', activity })
+  const { gameActivityRules } = require('@/components/games/gameActivityText') as typeof import('@/components/games/gameActivityText')
+  expect(screen.getByText(summary).getAttribute('lang')).toBe('ru')
+  expect(screen.getByText(gameActivityRules(activity).text)).toBeTruthy()
+})
+
+it('does not duplicate the summary of a non-legacy deck (#4393)', () => {
+  const { screen } = testDom
+  const summary = 'Описание новой колоды.'
+  const activity: GameActivity = {
+    ...byId('gorodskie-sledopyty'), id: 'new-deck', legacyId: '', origin: 'api', summary, contentLocale: 'ru',
+  }
+  mockCatalog.data = [activity]
+  show(activity.id, { kind: 'activity', activity })
+  expect(screen.getAllByText(summary)).toHaveLength(1)
+})
+
 it('opens a deck as a playable round on its address', () => {
   const { screen, fireEvent } = testDom
   show('gorodskie-sledopyty')

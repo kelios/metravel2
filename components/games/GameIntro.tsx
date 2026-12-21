@@ -47,12 +47,12 @@ export function GameCover({ activity, ratio = 3 / 2 }: { activity: GameActivity;
 const CONDITION_ICONS: Record<GameConditionKind, GameIconName> = { age: 'smile', players: 'users', minutes: 'clock' }
 
 /**
- * Описание под названием: у колоды — её правила, у викторины без своего описания — общее
- * описание механики (оно верно для любой викторины), у остальных — `summary` занятия.
+ * Описание под названием: редакционный summary имеет приоритет; у колоды без
+ * описания остаются её правила, у викторины — общее описание механики.
  */
 function gameIntroLead(activity: GameActivity, t: (key: string, options?: Record<string, string>) => string): { text: string; lang: string | undefined } {
-  if (activity.kind === 'deck') return gameActivityRules(activity)
   if (activity.summary) return { text: activity.summary, lang: activity.contentLocale }
+  if (activity.kind === 'deck') return gameActivityRules(activity)
   if (activity.kind === 'coloring' && activity.sheetCount === null && activity.printUrl) {
     return { text: t('gamesStatic:coloringSheetDescription', { title: gameActivityTitle(activity).text }), lang: undefined }
   }
@@ -70,6 +70,9 @@ export default function GameIntro({ activity, children }: { activity: GameActivi
   const title = gameActivityTitle(activity)
   const conditions = gameActivityConditionParts(activity)
   const about = gameIntroLead(activity, t)
+  // #4393: у старых колод правила содержат в том числе предупреждение о безопасности.
+  // Показываем редакционное описание, не заменяя им прежние правила.
+  const rules = activity.kind === 'deck' ? gameActivityRules(activity) : null
   const ink = gameToneColors(colors, GAME_KIND_LOOK[activity.kind].tone).ink
 
   return (
@@ -82,6 +85,7 @@ export default function GameIntro({ activity, children }: { activity: GameActivi
         </View>
         <GamePageHeading lang={title.lang}>{title.text}</GamePageHeading>
         {about.text !== '' && <Body lang={about.lang} style={styles.lead}>{about.text}</Body>}
+        {rules && rules.text !== '' && rules.text !== about.text && <Body lang={rules.lang} style={styles.lead}>{rules.text}</Body>}
         {conditions.length > 0 && (
           <View style={styles.facts}>
             {conditions.map(part => (
