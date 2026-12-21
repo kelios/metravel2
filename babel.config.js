@@ -14,7 +14,10 @@ module.exports = function (api) {
         }
         return hash.digest('hex');
     };
-    api.cache(() => `${env}:${platform}:${reactiveLocaleVersion()}:${catalogCompilerVersion()}`);
+    const markupLiteralVersion = () => require('crypto').createHash('sha256')
+        .update(require('fs').readFileSync(require.resolve('./scripts/lib/babelMarkupLiteralWhitespace.js')))
+        .digest('hex');
+    api.cache(() => `${env}:${platform}:${reactiveLocaleVersion()}:${catalogCompilerVersion()}:${markupLiteralVersion()}`);
     const isProduction = env === 'production';
     const isTest = env === 'test';
     const isWeb = platform === 'web';
@@ -49,6 +52,9 @@ module.exports = function (api) {
                 },
                 extensions: ['.ts', '.tsx', '.js', '.jsx', '.json']
             }],
+            // #4442: отступы и комментарии HTML/CSS-разметки в шаблонных строках не нужны
+            // браузеру (~8,9 КБ gzip release total). Только prod web и пути из списка плагина.
+            isProduction && isWeb && ['./scripts/lib/babelMarkupLiteralWhitespace.js', { projectRoot: __dirname }],
             isProduction && ['transform-remove-console', {
                 exclude: ['error']
             }],

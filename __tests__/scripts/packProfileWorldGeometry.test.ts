@@ -29,9 +29,19 @@ describe('profile world geometry lossless compact representation', () => {
 
   it('resets the origin for each ring and preserves fractional/negative coordinates', () => {
     const shape = 'M8,-0.1L7.9,0ZM-4.3,1L-4.3,1Z'
-    expect(encodePath(shape)).toBe('80,-1,-1,1;-43,10,0,0')
+    // zigzag varints: 80 → 160 = 0+32·5 → '_D'; -1 → 1 → '@'; -43 → 85 = 21+32·2 → 'tA'; 10 → 20 → 'S'.
+    expect(encodePath(shape)).toBe('_D@@A tAS??')
     expect(decodeWorldCountryPath(encodePath(shape))).toBe(shape)
     expect(decodeWorldCountryPath('')).toBe('')
+  })
+
+  it('round-trips the varint boundaries and keeps JSON escapes out of the alphabet', () => {
+    const { ALPHABET } = require('../../scripts/pack-profile-world-geometry') as { ALPHABET: string }
+    expect(ALPHABET).not.toMatch(/["\\\s]/)
+    for (const tenths of [0, 1, -1, 15, 16, -16, -17, 511, 512, 16383, -16384, 2 ** 28, -(2 ** 28)]) {
+      const shape = `M${tenths / 10},0L0,${tenths / 10}Z`
+      expect(decodeWorldCountryPath(encodePath(shape))).toBe(shape)
+    }
   })
 
   it.each(['M1,-0Z', 'M0.01,2Z', 'M1.0,2Z', 'M1,2C2,3 4,5 6,7Z', 'L1,2Z', 'M1,2', 'M1,2ZZ'])(
@@ -39,7 +49,8 @@ describe('profile world geometry lossless compact representation', () => {
     invalid => expect(() => encodePath(invalid)).toThrow(),
   )
 
-  it.each(['1', '1,', '1,2;', '01,2', '1.1,2', '9007199254740991,0,1,1'])('rejects broken compact row %s', invalid => {
+  // Unknown character, odd value count, truncated varint, empty ring, non-minimal digit, overflow.
+  it.each(['?', '??"?', '??`', '?? ', '?? ??ab', '_??', '?_?', '??~~~~~~?', '??\\?'])('rejects broken compact row %s', invalid => {
     expect(() => decodeWorldCountryPath(invalid)).toThrow()
   })
 })

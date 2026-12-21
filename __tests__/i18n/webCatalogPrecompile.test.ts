@@ -35,6 +35,28 @@ const evaluateRoot = (code: string, locale: string): Map<number, { value: string
   return result[`${locale}Catalog`] as ReturnType<typeof evaluateRoot>
 }
 
+type CatalogEntry = { value: string; plurals?: Record<string, string> }
+const RUNTIME_CATEGORIES = ['zero', 'one', 'two', 'few', 'many', 'other'] as const
+// What translate.web.ts renders for an entry: `forms[category] ?? forms.other ?? value`.
+const rendered = (entry: CatalogEntry | undefined, category: string) =>
+  entry?.plurals ? entry.plurals[category] ?? entry.plurals.other ?? entry.value : entry?.value
+const reachableCategories = (locale: string) => {
+  const languageTag = { be: 'be-BY', uk: 'uk-UA', pl: 'pl-PL', en: 'en-US' }[locale]
+  return languageTag ? new Intl.PluralRules(languageTag).resolvedOptions().pluralCategories : [...RUNTIME_CATEGORIES]
+}
+// #4442: deferred maps may drop plural forms the locale never selects or that equal
+// the fallback; every rendered string, the key order and plural presence stay equal.
+const expectSameRuntimeCatalog = (emitted: Map<number, CatalogEntry>, expected: Map<number, CatalogEntry>, locale: string) => {
+  expect([...emitted.keys()]).toEqual([...expected.keys()])
+  const categories = reachableCategories(locale)
+  for (const [hash, entry] of expected) {
+    const actual = emitted.get(hash)!
+    expect(actual.value).toBe(entry.value)
+    expect(Boolean(actual.plurals)).toBe(Boolean(entry.plurals))
+    for (const category of categories) expect(rendered(actual, category)).toBe(rendered(entry, category))
+  }
+}
+
 describe('production web locale catalog compilation', () => {
   it.each(locales)('ships every %s literal and plural in the exact runtime Map order', (locale) => {
     const actualResources = resources[locale] as unknown as Record<string, Record<string, string>>
@@ -49,7 +71,7 @@ describe('production web locale catalog compilation', () => {
     expect(emittedAst.statements.some(ts.isImportDeclaration)).toBe(false)
     expect(code).not.toContain('compileLocaleCatalog')
     const emitted = evaluateRoot(code, locale)
-    expect([...emitted]).toEqual([...compileLocaleCatalog(actualResources)])
+    expectSameRuntimeCatalog(emitted, compileLocaleCatalog(actualResources), locale)
     for (const [namespace, entries] of Object.entries(actualResources)) {
       for (const [key, value] of Object.entries(entries)) {
         expect(emitted.get(hashTranslationKey(`${namespace}:${key}`))?.value).toBe(value)
@@ -57,7 +79,12 @@ describe('production web locale catalog compilation', () => {
           const pluralForms = Object.fromEntries(Object.entries(entries)
             .filter(([candidate]) => candidate.startsWith(`${key}_`) && /_(zero|one|two|few|many|other)$/.test(candidate) && candidate.slice(0, candidate.lastIndexOf('_')) === key)
             .map(([candidate, translation]) => [candidate.slice(candidate.lastIndexOf('_') + 1), translation]))
-          if (Object.keys(pluralForms).length) expect(emitted.get(hashTranslationKey(`${namespace}:${key}`))?.plurals).toEqual(pluralForms)
+          if (Object.keys(pluralForms).length) {
+            const expected = { value, plurals: pluralForms }
+            for (const category of reachableCategories(locale)) {
+              expect(rendered(emitted.get(hashTranslationKey(`${namespace}:${key}`)), category)).toBe(rendered(expected, category))
+            }
+          }
         }
       }
     }
@@ -73,8 +100,34 @@ describe('production web locale catalog compilation', () => {
     const code = emit(locale, source)
     expect(code).toContain('const sharedText = [')
     expect(code).not.toContain('compileLocaleCatalog')
-    expect([...evaluateRoot(code, locale)]).toEqual([...compileLocaleCatalog(source)])
+    expectSameRuntimeCatalog(evaluateRoot(code, locale), compileLocaleCatalog(source), locale)
     expect(emit(locale, source)).toBe(code)
+  })
+
+  it.each(locales)('selects in %s only plural categories that Intl and the Hermes fallback both produce', (locale) => {
+    const { selectPluralCategory } = require('@/i18n/pluralRules') as { selectPluralCategory: (count: number, tag: string) => string }
+    const tag = { be: 'be-BY', uk: 'uk-UA', pl: 'pl-PL', en: 'en-US' }[locale]
+    const counts = [...Array.from({ length: 230 }, (_, index) => index), 1.5, -1, -2, -5, 1001, 1002, 1005]
+    const intl = new Set(counts.map((count) => new Intl.PluralRules(tag).select(count)))
+    const fallback = new Set(counts.map((count) => {
+      const supported = Intl.PluralRules.supportedLocalesOf
+      Intl.PluralRules.supportedLocalesOf = () => []
+      try { return selectPluralCategory(count, tag) } finally { Intl.PluralRules.supportedLocalesOf = supported }
+    }))
+    expect(new Set(reachableCategories(locale))).toEqual(new Set([...intl, ...fallback]))
+  })
+
+  it('drops English few/many and forms equal to the fallback, but keeps a plural object', () => {
+    const source = { travel: {
+      trip: 'trips', trip_one: 'trip', trip_few: 'trips', trip_many: 'trips', trip_other: 'trips',
+      same: 'x', same_one: 'x', same_other: 'x',
+    } }
+    const map = evaluateRoot(emit('en', source), 'en')
+    expect(map.get(hashTranslationKey('travel:trip'))).toEqual({ value: 'trips', plurals: { one: 'trip' } })
+    expect(map.get(hashTranslationKey('travel:same'))).toEqual({ value: 'x', plurals: {} })
+    expect(map.get(hashTranslationKey('travel:trip_few'))).toEqual({ value: 'trips' })
+    const polish = evaluateRoot(emit('pl', { travel: { n: 'b', n_one: 'o', n_few: 'f', n_many: 'm', n_other: 'b' } }), 'pl')
+    expect(polish.get(hashTranslationKey('travel:n'))).toEqual({ value: 'b', plurals: { one: 'o', few: 'f', many: 'm' } })
   })
 
   it('pools games, quests and map but not unrelated namespaces with the same string', () => {

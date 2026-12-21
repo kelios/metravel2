@@ -120,10 +120,6 @@ jest.mock('@/components/travel/details/TravelPeerBadgesSection', () => ({
   TravelPeerBadgesSection: () => null,
 }))
 
-jest.mock('@/hooks/useTdTrace', () => ({
-  useTdTrace: () => jest.fn(),
-}))
-
 describe('TravelDeferredSections (web author defer)', () => {
   const originalIntersectionObserver = global.IntersectionObserver
   let observers: ObserverEntry[] = []

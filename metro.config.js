@@ -144,6 +144,16 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
 const RNW_SLIM_ENABLED = process.env.EXPO_PUBLIC_RNW_SLIM === '1'
 const QUILL_SOURCE_DIR_RE = /[\\/]node_modules[\\/]quill[\\/]/
 const SANITIZE_HTML_SOURCE_DIR_RE = /[\\/]node_modules[\\/]sanitize-html[\\/]/
+// #4442: sanitize-html's dom-serializer imports only encodeXML/escapeAttribute/escapeText
+// from the `entities` index, which also drags encodeHTML and its ~6 KB gzip trie.
+const SANITIZE_DOM_SERIALIZER_DIR = path.join(
+  path.dirname(require.resolve('sanitize-html/package.json')), 'node_modules', 'dom-serializer',
+)
+// Matched by pattern, not prefix: node_modules may be a symlink (worktrees).
+const SANITIZE_DOM_SERIALIZER_SOURCE_DIR_RE = /[\\/]node_modules[\\/]sanitize-html[\\/]node_modules[\\/]dom-serializer[\\/]/
+const SANITIZE_DOM_SERIALIZER_ENTITIES_ESCAPE = require.resolve('entities/escape', {
+  paths: [SANITIZE_DOM_SERIALIZER_DIR],
+})
 const PDF_LIB_SOURCE_DIR_RE = /[\\/]node_modules[\\/]@cantoo[\\/]pdf-lib[\\/]/
 const PDF_LIB_CULORI_STUB = path.resolve(__dirname, 'metro-stubs/pdf-lib-culori.js')
 const CULORI_DIR = path.dirname(require.resolve('culori/package.json'))
@@ -155,6 +165,11 @@ const WEB_SINGLE_COPY_PACKAGES = new Map([
   // chunk carries one copy of cloneDeep/isEqual and their shared internals.
   ['lodash.clonedeep', path.resolve(__dirname, 'metro-stubs/lodash.clonedeep.js')],
   ['lodash.isequal', path.resolve(__dirname, 'metro-stubs/lodash.isequal.js')],
+  // #4442: html-entities публикует CommonJS- и ESM-сборки за условиями `exports`.
+  // @cantoo/pdf-lib/es импортирует ESM, node-html-better-parser — require() CommonJS,
+  // и в pdfCoverVendor ехали обе копии таблицы сущностей (~26 KB raw). Обе стороны
+  // получают одну CommonJS-сборку: именованные экспорты те же (decode/encode/…).
+  ['html-entities', require.resolve('html-entities')],
 ])
 // Runtime mock flags reject production use, but Metro still follows fixture
 // imports (including import()) and emits their catalogs. Keep that dev data out
@@ -271,6 +286,13 @@ config.resolver.resolveRequest = ((orig) => {
         filePath: path.join(CULORI_DIR, moduleName.slice('culori/'.length)),
         type: 'sourceFile',
       }
+    }
+    if (
+      platform === 'web' &&
+      moduleName === 'entities' &&
+      SANITIZE_DOM_SERIALIZER_SOURCE_DIR_RE.test(context.originModulePath || '')
+    ) {
+      return { filePath: SANITIZE_DOM_SERIALIZER_ENTITIES_ESCAPE, type: 'sourceFile' }
     }
     // #2389: sanitize-html loads postcss only to parse style attributes; the
     // app filters style itself, so sanitize-html's own import gets a stub.

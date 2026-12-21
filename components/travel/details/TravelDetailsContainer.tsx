@@ -11,7 +11,6 @@ import { useAccessibilityAnnounce } from '@/hooks/useAccessibilityAnnounce'
 import { useSkeletonPhase } from '@/hooks/useSkeletonPhase'
 import { useThemedColors } from '@/hooks/useTheme'
 import { useTravelDetails } from '@/hooks/travel-details'
-import { useTravelDetailsTrace } from '@/hooks/useTravelDetailsTrace'
 import { useWebAutomation } from '@/hooks/useWebAutomation'
 import { getTravelDetailsShellStyles } from '@/components/travel/details/TravelDetailsShellStyles'
 import { isTravelDetailsFirstScreenReady } from '@/components/travel/details/travelDetailsCriticalShellModel'
@@ -69,7 +68,7 @@ function useOfflineTravelRecentCache(
 
     let isCancelled = false
     const persistRecent = () => {
-      if (!isCancelled) void cacheTravelOffline(travel.id, travel, Platform.OS !== 'web')
+      if (!isCancelled) void cacheTravelOffline(travel.id, travel)
     }
 
     // #1552: the adapter chunk is already behind import(), but calling it from
@@ -167,11 +166,9 @@ export default function TravelDetailsContainer() {
   const { activeSection, anchors, forceOpenKey, openSection, scrollRef, scrollTo, scrollToArticleChoice, setActiveSection } =
     travelNavigation
   const {
-    deferAllowed,
     lcpLoaded,
     postLcpRuntimeReady,
     setLcpLoaded,
-    sliderReady,
     heroEnhancersReady = postLcpRuntimeReady,
   } = performance
   const { animatedX, closeMenu, menuWidthNum } = menu
@@ -226,19 +223,6 @@ export default function TravelDetailsContainer() {
     // its own fixed-height neutral placeholder underneath, so an early lift
     // reveals a stable layout (no CLS) rather than a white screen on SPA nav.
     visualReadyFallbackMs: 500,
-  })
-
-  useTravelDetailsTrace({
-    travel,
-    isLoading,
-    isError,
-    isMissingParam,
-    slug,
-    skeletonPhase,
-    lcpLoaded,
-    sliderReady,
-    deferAllowed,
-    postLcpRuntimeReady,
   })
 
   const {

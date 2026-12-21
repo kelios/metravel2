@@ -2842,13 +2842,6 @@
       "tsExpectError": 0,
       "eslintDisable": 2
     },
-    "hooks/useTdTrace.ts": {
-      "styleCast": 0,
-      "logicCast": 0,
-      "tsIgnore": 0,
-      "tsExpectError": 0,
-      "eslintDisable": 1
-    },
     "hooks/useTravelFormData.ts": {
       "styleCast": 0,
       "logicCast": 0,

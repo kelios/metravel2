@@ -46,10 +46,6 @@ jest.mock('@/context/AuthContext', () => ({
 
 jest.mock('expo-router/head', () => require('../../helpers/helmetHead').createHelmetHeadMock())
 
-jest.mock('@/hooks/useTdTrace', () => ({
-  useTdTrace: () => jest.fn(),
-}))
-
 jest.mock('@/hooks/useAccessibilityAnnounce', () => ({
   useAccessibilityAnnounce: () => ({ announcement: '', priority: 'polite' }),
 }))

@@ -11,6 +11,23 @@ const SOURCE = path.join(ROOT, 'worldGeometry.json')
 const OUTPUT = path.join(ROOT, 'worldGeometry.compact.json')
 const CANONICAL_COORD = /^-?(?:0|[1-9]\d*)(?:\.[1-9])?$/
 
+// #4442: every delta is a zigzag varint of 5-bit digits (polyline-style) in a
+// 64-character alphabet without JSON escapes (`"` and `\\`); rings are separated
+// by a space. Same tenths, same order: the representation stays exact, but ships
+// ~2.4 KB gzip less than comma-separated decimals.
+const ALPHABET = '?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[!]^_`abcdefghijklmnopqrstuvwxyz{|}~'
+assert.equal(new Set(ALPHABET).size, 64)
+
+function encodeDelta(value) {
+  let rest = value < 0 ? -value * 2 - 1 : value * 2
+  let out = ''
+  while (rest >= 32) {
+    out += ALPHABET[32 + (rest % 32)]
+    rest = Math.floor(rest / 32)
+  }
+  return out + ALPHABET[rest]
+}
+
 function encodePath(svg) {
   if (!svg) return ''
   assert(svg.startsWith('M'), 'Expected an absolute M for every closed subpath')
@@ -29,12 +46,12 @@ function encodePath(svg) {
       })
       const dx = x - lastX
       const dy = y - lastY
-      assert(Number.isSafeInteger(dx) && Number.isSafeInteger(dy), 'Delta overflow')
+      assert(Math.abs(dx) < 2 ** 29 && Math.abs(dy) < 2 ** 29, 'Delta overflow')
       lastX = x
       lastY = y
-      return dx + ',' + dy
-    }).join(',')
-  }).join(';')
+      return encodeDelta(dx) + encodeDelta(dy)
+    }).join('')
+  }).join(' ')
 }
 
 function packGeometryJson(source) {
@@ -56,4 +73,4 @@ if (require.main === module) {
   else assert.equal(fs.readFileSync(OUTPUT, 'utf8') === expected, true, 'Profile world geometry does not match the source; run with --write')
 }
 
-module.exports = { encodePath, packGeometryJson }
+module.exports = { ALPHABET, encodePath, packGeometryJson }

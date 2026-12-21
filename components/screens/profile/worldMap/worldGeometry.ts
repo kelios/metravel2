@@ -35,24 +35,43 @@ export const WORLD_MAP_ASPECT = WORLD_MAP_WIDTH / WORLD_MAP_HEIGHT
 export const getWorldMapUnvisitedFill = (isDark: boolean): string =>
   isDark ? '#3a3a3a' : '#dce1e6'
 
-/** Each ring starts with an absolute pair, followed by delta pairs, all in tenths. */
+// Must match scripts/pack-profile-world-geometry.js (#4442).
+const PATH_ALPHABET = '?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[!]^_`abcdefghijklmnopqrstuvwxyz{|}~'
+const PATH_DIGIT = new Map(Array.from(PATH_ALPHABET, (char, index) => [char, index]))
+
+/**
+ * Rings are space-separated; each is an absolute pair followed by delta pairs, all
+ * in tenths, written as zigzag varints of 5-bit digits (polyline-style).
+ */
 export function decodeWorldCountryPath(packed: string): string {
   if (!packed) return ''
-  return packed.split(';').map(ring => {
-    const pairs = ring.split(',')
-    if (!ring || pairs.length % 2 !== 0) throw new Error('Invalid profile SVG ring')
+  return packed.split(' ').map(ring => {
+    const values: number[] = []
+    let value = 0
+    let factor = 1
+    let digits = 0
+    for (const char of ring) {
+      const digit = PATH_DIGIT.get(char)
+      // Up to six 5-bit digits (deltas below 2^29); no trailing zero digit.
+      if (digit === undefined || ++digits > 6) throw new Error('Invalid profile SVG coordinate')
+      value += (digit % 32) * factor
+      if (digit >= 32) {
+        factor *= 32
+        continue
+      }
+      if (digits > 1 && digit === 0) throw new Error('Invalid profile SVG coordinate')
+      values.push(value % 2 ? -(value + 1) / 2 : value / 2)
+      value = 0
+      factor = 1
+      digits = 0
+    }
+    if (!values.length || digits || values.length % 2 !== 0) throw new Error('Invalid profile SVG ring')
     const vertices: string[] = []
     let x = 0
     let y = 0
-    for (let i = 0; i < pairs.length; i += 2) {
-      const dx = Number(pairs[i])
-      const dy = Number(pairs[i + 1])
-      x += dx
-      y += dy
-      if (String(dx) !== pairs[i] || String(dy) !== pairs[i + 1] ||
-          !Number.isSafeInteger(x) || !Number.isSafeInteger(y)) {
-        throw new Error('Invalid profile SVG coordinate')
-      }
+    for (let i = 0; i < values.length; i += 2) {
+      x += values[i]
+      y += values[i + 1]
       vertices.push(x / 10 + ',' + y / 10)
     }
     return 'M' + vertices.join('L') + 'Z'

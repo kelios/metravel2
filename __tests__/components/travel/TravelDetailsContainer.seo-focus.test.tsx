@@ -33,12 +33,7 @@ jest.mock('@/hooks/useResponsive', () => ({
 }))
 
 
-jest.mock('@/hooks/useTdTrace', () => ({
-  useTdTrace: () => jest.fn(),
-}))
-
 jest.mock('@/hooks/useOfflineTravelCache', () => ({
-  useOfflineTravelCache: () => ({ cacheTravel: jest.fn() }),
   cacheTravelOffline: jest.fn(),
 }))
 
