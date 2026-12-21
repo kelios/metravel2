@@ -143,6 +143,7 @@ interface TravelProps {
    * кластер-эндпоинт. Для карты квестов (`/quests`), где показываем только квесты.
    */
   pointsOnly?: boolean;
+  questCatalog?: boolean;
   /** #2218: полный `MapUiApi` — см. `Map/nativeMapUiApi.ts`. */
   onMapUiApiReady?: (api: MapUiApi | null) => void;
 }
@@ -197,6 +198,7 @@ const Map: React.FC<TravelProps> = ({
   mapClusterFilters,
   categoryFilterUnresolved = false,
   pointsOnly = false,
+  questCatalog = false,
   onMapUiApiReady,
 }) => {
   const webViewRef = useRef<WebView>(null);
@@ -501,6 +503,7 @@ const Map: React.FC<TravelProps> = ({
     markers: nativeMarkerPayload,
     clusters: nativeClusterPayload,
     pointsOnly,
+    questCatalog: questCatalog && pointsOnly && mode === 'radius',
     usesServerClusters: shouldUseServerClusterData,
     route: routePayload,
     centerLat,

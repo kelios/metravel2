@@ -24,6 +24,7 @@
 // (nativeRoutePointMarkersScript / nativeRouteClusterScript / drawRouteLines).
 import { translate as i18nT } from '@/i18n';
 import { serializeForInlineScript } from '@/utils/webViewBridge';
+import { buildNativeCatalogPointClusterScript } from './nativeCatalogPointClusterScript';
 
 /** Маркеров за кадр: порционная отрисовка #1773 (тайлы успевают отрисоваться). */
 export const NATIVE_MARKER_CHUNK = 100;
@@ -37,6 +38,7 @@ export const buildNativeMapLayersScript = (): string => `        window.__metrav
             window.__metravelSetMarkers({
               replace: Array.isArray(data.points) ? data.points : [],
               pointsOnly: data.pointsOnly === true,
+              questCatalog: data.questCatalog === true,
               usesServerClusters: data.usesServerClusters === true
             });
           } catch (e) {}
@@ -50,7 +52,7 @@ export const buildNativeMapLayersScript = (): string => `        window.__metrav
         var __metravelMarkerQueued = {};    // key → точка, ждущая своего кадра
         var __metravelMarkerFrameScheduled = false;
         var __metravelMarkerVersion = 0;
-        var __metravelMarkerMeta = { pointsOnly: false, usesServerClusters: false };
+        var __metravelMarkerMeta = { pointsOnly: false, questCatalog: false, usesServerClusters: false };
         // Radius-mode data updates can arrive after every zoom/pan through the
         // server-cluster query. Auto-fitting on each payload fights the user's
         // gesture and causes Android WebView to visibly pan back and redraw
@@ -58,6 +60,7 @@ export const buildNativeMapLayersScript = (): string => `        window.__metrav
         // explicit cluster/marker taps remain in control after that.
         var __metravelDidInitialRadiusPosition = false;
         var __metravelPointsFitVersion = -1;
+${buildNativeCatalogPointClusterScript()}
 
         function __metravelMarkerKey(point) {
           if (point.placeKey != null && String(point.placeKey)) return String(point.placeKey);
@@ -110,11 +113,17 @@ export const buildNativeMapLayersScript = (): string => `        window.__metrav
             markerOptions.title = categoryName;
             markerOptions.alt = categoryName;
           }
-          const marker = L.marker([lat, lng], markerOptions).addTo(markersLayer);
+          const marker = L.marker([lat, lng], markerOptions);
           // DivIcon не использует img.alt: доступное имя задаём самому
           // фокусируемому маркеру, из того же текста категории, что видит RN.
-          const markerElement = typeof marker.getElement === 'function' ? marker.getElement() : null;
-          if (markerElement && categoryName) markerElement.setAttribute('aria-label', categoryName);
+          function applyMarkerName() {
+            const markerElement = typeof marker.getElement === 'function' ? marker.getElement() : null;
+            if (markerElement && categoryName) markerElement.setAttribute('aria-label', categoryName);
+          }
+          marker.on('add', applyMarkerName);
+          const pointLayer = __metravelCatalogGroup || markersLayer;
+          marker.addTo(pointLayer);
+          applyMarkerName();
 
           // F-46 — на native НЕ открываем Leaflet-попап: тап только отдаёт выбор
           // в RN, экран показывает нижнюю карточку места (MapPlaceBottomCard).
@@ -137,19 +146,20 @@ export const buildNativeMapLayersScript = (): string => `        window.__metrav
               }
             } catch (err) {}
           });
-          return { marker: marker, circle: circle };
+          return { marker: marker, circle: circle, pointLayer: pointLayer };
         }
         function __metravelRemoveMarkerEntry(key) {
           const entry = __metravelMarkerEntries[key];
           if (!entry) return;
           delete __metravelMarkerEntries[key];
-          try { markersLayer.removeLayer(entry.marker); } catch (e) {}
+          try { entry.pointLayer.removeLayer(entry.marker); } catch (e) {}
           if (entry.circle) {
             try { markersLayer.removeLayer(entry.circle); } catch (e) {}
           }
         }
         function __metravelClearMarkers() {
           markersLayer.clearLayers();
+          if (__metravelCatalogGroup) __metravelCatalogGroup.clearLayers();
           __metravelMarkerEntries = {};
           __metravelMarkerDesired = {};
           __metravelMarkerDesiredCount = 0;
@@ -227,7 +237,14 @@ export const buildNativeMapLayersScript = (): string => `        window.__metrav
         window.__metravelSetMarkers = function(patch) {
           try {
             const data = patch || {};
-            if (typeof data.pointsOnly === 'boolean') __metravelMarkerMeta.pointsOnly = data.pointsOnly;
+            if (typeof data.pointsOnly === 'boolean' && data.pointsOnly !== __metravelMarkerMeta.pointsOnly) {
+              __metravelMarkerMeta.pointsOnly = data.pointsOnly;
+              __metravelPointsFitVersion = -1;
+            }
+            if (typeof data.questCatalog === 'boolean' && data.questCatalog !== __metravelMarkerMeta.questCatalog) {
+              __metravelMarkerMeta.questCatalog = data.questCatalog;
+              __metravelPointsFitVersion = -1;
+            }
             if (typeof data.usesServerClusters === 'boolean') {
               __metravelMarkerMeta.usesServerClusters = data.usesServerClusters;
             }
@@ -252,8 +269,12 @@ export const buildNativeMapLayersScript = (): string => `        window.__metrav
               if (__metravelQueueMarker(diff.add[a])) changed = true;
             }
             if (changed) __metravelMarkerVersion += 1;
-            __metravelScheduleMarkerFrame();
-            __metravelPositionAfterMarkers();
+            try {
+              __metravelPositionAfterMarkers();
+              __metravelSetCatalogClustering(__metravelMarkerMeta.pointsOnly && __metravelMarkerMeta.questCatalog && !window.__metravelRouteActive);
+            } finally {
+              __metravelScheduleMarkerFrame();
+            }
           } catch (e) {}
         };
 
@@ -286,9 +307,11 @@ export const buildNativeMapLayersScript = (): string => `        window.__metrav
             // заходит и сохраняет одноразовую защёлку ниже.
             if (bounds.isValid() && __metravelPointsFitVersion !== __metravelMarkerVersion) {
               if (typeof window.__metravelSetPointFitBounds === 'function') {
-                window.__metravelSetPointFitBounds(bounds);
+                window.__metravelSetPointFitBounds(bounds, __metravelMarkerMeta.questCatalog);
+                if (!__metravelMarkerMeta.questCatalog) map.fitBounds(bounds, { padding: [50, 50] });
+              } else {
+                map.fitBounds(bounds, { padding: [50, 50] });
               }
-              map.fitBounds(bounds, { padding: [50, 50] });
               __metravelPointsFitVersion = __metravelMarkerVersion;
               __metravelDidInitialRadiusPosition = true;
             } else if (!__metravelDidInitialRadiusPosition && !bounds.isValid() && map.__userCenter) {
@@ -395,6 +418,13 @@ export const buildNativeMapLayersScript = (): string => `        window.__metrav
                 return Array.isArray(segment) && segment.length >= 2;
               });
             const routeMode = data.mode || 'radius';
+            // A reused catalogue instance must release its fit before route
+            // positioning, not on the subsequent resize/marker frame.
+            if (routeMode === 'route' && __metravelMarkerMeta.questCatalog) {
+              if (typeof window.__metravelSetPointFitBounds === 'function') window.__metravelSetPointFitBounds(null);
+              __metravelSetCatalogClustering(false);
+              __metravelPointsFitVersion = -1;
+            }
             // #1781 — точки маршрута планировщика тянутся и открывают действия
             // только у владельца поездки. У гостя маркеры остаются как были:
             // не перетаскиваются и не перехватывают тап.

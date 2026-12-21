@@ -447,25 +447,58 @@ export const buildNativeTileBridgeScript = ({
         // #3424 — у каталога цель кадра — ВСЕ его точки, а не заполнение
         // высоты окна одним миром. Иначе phone-floor z2 обрезает дальние города.
         var __metravelPointFitBounds = null;
+        var __metravelQuestCatalogFit = false;
+        var __metravelRadiusZoomSnap = map.options.zoomSnap;
+        // Fit a global catalogue to the largest useful fractional zoom rather than
+        // rounding a 0.9-level fit down to z0. The regular radius surface keeps
+        // its original zoom steps and the full-height world-cover floor.
+        function __metravelFitPointBounds(bounds, zoom, size) {
+          var world = map.getPixelWorldBounds(zoom);
+          var sw = map.project(bounds.getSouthWest(), zoom);
+          var ne = map.project(bounds.getNorthEast(), zoom);
+          var projected = sw.add(ne).divideBy(2);
+          if (world) {
+            var height = world.max.y - world.min.y;
+            // If the complete world is shorter than this tall viewport, center it
+            // instead of placing it at the bottom with an empty polar band above.
+            // Otherwise keep the viewport vertically within the actual tiled world.
+            // This only moves a view towards the valid Mercator area, preserving
+            // every in-world coordinate that the unadjusted fit already contained.
+            projected.y = height <= size.y
+              ? (world.min.y + world.max.y) / 2
+              : Math.max(world.min.y + size.y / 2, Math.min(world.max.y - size.y / 2, projected.y));
+          }
+          // One nonanimated view change avoids requesting a transient tile grid
+          // when switching between worldwide and regional catalogue filters.
+          map.setView(map.unproject(projected, zoom), zoom, { animate: false });
+        }
         function __metravelApplySurfaceMinZoom() {
           if (typeof window.${NATIVE_BASE_MIN_ZOOM_RESOLVER_GLOBAL} !== 'function') return;
           var size = map.getSize();
           if (!size || !(size.x > 0) || !(size.y > 0)) return;
           var next = window.${NATIVE_BASE_MIN_ZOOM_RESOLVER_GLOBAL}(size.x, size.y);
           window.${NATIVE_BASE_MIN_ZOOM_GLOBAL} = next;
-          if (__metravelPointFitBounds && __metravelPointFitBounds.isValid()) {
+          var hasPointFit = __metravelPointFitBounds && __metravelPointFitBounds.isValid();
+          map.options.zoomSnap = hasPointFit && __metravelQuestCatalogFit ? 0.25 : __metravelRadiusZoomSnap;
+          if (hasPointFit) {
             // getBoundsZoom сам ограничен getMinZoom: сначала снимаем прежний
             // floor публичным API Leaflet, затем берём точный zoom с теми же
             // отступами, что у fitBounds. Для radius прежний floor неизменен.
             if (map.getMinZoom() !== 0) map.setMinZoom(0);
             var fitted = map.getBoundsZoom(__metravelPointFitBounds, false, [100, 100]);
-            if (isFinite(fitted)) next = Math.max(0, Math.min(next, fitted));
+            if (isFinite(fitted)) {
+              next = Math.max(0, Math.min(next, fitted));
+              if (__metravelQuestCatalogFit) __metravelFitPointBounds(__metravelPointFitBounds, fitted, size);
+            }
+            // Raise the floor only AFTER the final fit: Leaflet otherwise zooms
+            // the old center up before fitting the new marker bounds.
           }
           if (next !== map.getMinZoom()) map.setMinZoom(next);
         }
-        window.__metravelSetPointFitBounds = function(bounds) {
+        window.__metravelSetPointFitBounds = function(bounds, questCatalog) {
           if (!bounds && !__metravelPointFitBounds) return;
           __metravelPointFitBounds = bounds || null;
+          __metravelQuestCatalogFit = !!bounds && questCatalog === true;
           __metravelApplySurfaceMinZoom();
         };
         // #1561 — стартовый minZoom меряется ДО layout: WebView отдаёт финальный
@@ -484,9 +517,8 @@ export const buildNativeTileBridgeScript = ({
             // поле. Уже посчитанную границу держим до реального замера.
             if (!size || !(size.x > 0) || !(size.y > 0)) return;
             __metravelApplySurfaceMinZoom();
-            // Новый размер — новый кадр каталога. Панорамирование и обычный
-            // zoom не вызывают resize и по-прежнему не сбрасывают выбор вида.
-            if (__metravelPointFitBounds && __metravelPointFitBounds.isValid()) {
+            // Старый pointsOnly fit остаётся прежним вне каталога квестов.
+            if (!__metravelQuestCatalogFit && __metravelPointFitBounds && __metravelPointFitBounds.isValid()) {
               map.fitBounds(__metravelPointFitBounds, { padding: [50, 50], animate: false });
             }
           } catch (e) {}

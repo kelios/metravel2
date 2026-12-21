@@ -88,6 +88,8 @@ export interface MapProps {
    * /travel/[id] keep their server-clustered travel layer.
    */
   pointsOnly?: boolean;
+  /** Native: quest catalog presentation; not ordinary personal points or route maps. */
+  questCatalog?: boolean;
   /** Web: an explicit catalog selection, independent of changes to its result list. */
   pointSetViewportKey?: string | null;
 }

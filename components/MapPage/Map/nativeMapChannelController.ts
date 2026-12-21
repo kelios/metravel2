@@ -42,6 +42,7 @@ export interface NativeMapChannelsOptions {
   markers: NativeMarkerPayloadItem[];
   clusters: NativeClusterPayloadItem[];
   pointsOnly: boolean;
+  questCatalog?: boolean;
   usesServerClusters: boolean;
   route: NativeMapRoutePayload;
   centerLat: number;
@@ -61,6 +62,7 @@ export const useNativeMapChannels = ({
   markers,
   clusters,
   pointsOnly,
+  questCatalog = false,
   usesServerClusters,
   route,
   centerLat,
@@ -73,8 +75,8 @@ export const useNativeMapChannels = ({
   const sentRouteRef = useRef<string | null>(null);
   const sentCenterRef = useRef<string | null>(null);
 
-  const latestRef = useRef({ markers, clusters, pointsOnly, usesServerClusters, route, centerLat, centerLng });
-  latestRef.current = { markers, clusters, pointsOnly, usesServerClusters, route, centerLat, centerLng };
+  const latestRef = useRef({ markers, clusters, pointsOnly, questCatalog, usesServerClusters, route, centerLat, centerLng });
+  latestRef.current = { markers, clusters, pointsOnly, questCatalog, usesServerClusters, route, centerLat, centerLng };
 
   const pushCenter = useCallback(() => {
     if (!isReadyRef.current) return;
@@ -113,7 +115,7 @@ export const useNativeMapChannels = ({
     if (!isReadyRef.current) return;
     const latest = latestRef.current;
     const reset = sentMarkersRef.current === null;
-    const meta = `${latest.pointsOnly ? 1 : 0}|${latest.usesServerClusters ? 1 : 0}`;
+    const meta = `${latest.pointsOnly ? 1 : 0}|${latest.questCatalog ? 1 : 0}|${latest.usesServerClusters ? 1 : 0}`;
     const { patch, nextSent } = diffNativeKeyedItems(
       sentMarkersRef.current ?? new Map(),
       latest.markers,
@@ -128,6 +130,7 @@ export const useNativeMapChannels = ({
       removeKeys: reset ? [] : patch.removeKeys,
       ...(reset ? { reset: true } : null),
       pointsOnly: latest.pointsOnly,
+      questCatalog: latest.questCatalog,
       usesServerClusters: latest.usesServerClusters,
     };
     injectMapCommand(`window.__metravelSetMarkers && window.__metravelSetMarkers(${serializeForInlineScript(body)})`);
@@ -148,7 +151,7 @@ export const useNativeMapChannels = ({
 
   useEffect(() => {
     pushMarkers();
-  }, [markers, pointsOnly, usesServerClusters, pushMarkers]);
+  }, [markers, pointsOnly, questCatalog, usesServerClusters, pushMarkers]);
 
   const pushAll = useCallback(() => {
     pushCenter();

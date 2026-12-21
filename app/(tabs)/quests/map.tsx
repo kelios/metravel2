@@ -216,6 +216,7 @@ export default function QuestsMapScreen() {
                     coordinates={questsCenter}
                     mode="radius"
                     pointsOnly
+                    questCatalog
                     showRadiusCircle={false}
                     routePoints={[]}
                     transportMode="foot"

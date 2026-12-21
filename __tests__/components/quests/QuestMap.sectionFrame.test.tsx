@@ -187,6 +187,7 @@ it('retains usable quest points after a background read fails', async () => {
   mockFailed = true
   const { getByTestId, queryByTestId } = await render(<QuestsMapScreen />)
   expect(getByTestId('native-map')).toBeTruthy()
+  expect(mockNativeMap).toHaveBeenLastCalledWith(expect.objectContaining({ pointsOnly: true, questCatalog: true }))
   expect(queryByTestId('quest-landing-load-error')).toBeNull()
 })
 

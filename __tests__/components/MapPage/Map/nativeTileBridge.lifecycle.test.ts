@@ -446,11 +446,12 @@ describe('#1561 native base-tile lifecycle', () => {
     channels.__metravelSetMarkers({
       replace: locations.map(([lat, lng], index) => ({ placeKey: String(index), coord: `${lat},${lng}`, categoryName: 'Квест' })),
       pointsOnly: true,
+      questCatalog: true,
     });
     expect(map.getMinZoom()).toBeLessThan(resolveBaseMinZoom(390, 700));
     expect(locations.every((location) => map.getBounds().contains(location))).toBe(true);
     const fittedZoom = map.getZoom();
-    expect(harness.requests.some((request) => request.z === fittedZoom)).toBe(true);
+    expect(harness.requests.some((request) => request.z === Math.round(fittedZoom))).toBe(true);
     harness.drain();
     expect(harness.domTiles().hidden).toBe(0);
     expect(harness.stats().pending).toBe(0);

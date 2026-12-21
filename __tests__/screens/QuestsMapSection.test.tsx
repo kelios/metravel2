@@ -221,6 +221,7 @@ describe('QuestsMapSection', () => {
     const nativeProps = mockNativeMap.mock.calls[mockNativeMap.mock.calls.length - 1]?.[0] as {
       onMarkerSelect: (point?: { questMeta?: { id: string; cityId: string } }) => void
     }
+    expect(nativeProps).toMatchObject({ pointsOnly: true, questCatalog: true })
     nativeProps.onMarkerSelect({ questMeta: { id: 'old-town', cityId: 'warsaw' } })
     expect(mockRouterPush).toHaveBeenCalledWith('/quests/warsaw/old-town')
 

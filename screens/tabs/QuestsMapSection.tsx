@@ -143,6 +143,7 @@ export default function QuestsMapSection({
     coordinates: mapCenter,
     userLocation: userLoc ? { latitude: userLoc.lat, longitude: userLoc.lng } : null,
     pointsOnly: true,
+    questCatalog: true,
     // Search-area, country and "nearby" selections are not explicit city fits.
     pointSetViewportKey: !activeMapAreaCenter ? selectedCatalogCity?.id : null,
     mode: 'radius',

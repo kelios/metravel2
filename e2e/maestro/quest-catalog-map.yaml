@@ -26,11 +26,22 @@ appId: by.metravel.app
 - assertNotVisible:
     text: "^Назад$"
     index: 1
-# Маркер-DivIcon имеет aria-label из существующей категории «Квест». Выбор не
-# зависит от порядка/названия квестов: бизнес-результат — стартовая страница квеста.
+# Глобальный каталог группирует близкие квесты на общем масштабе.
+# Раскрываем кластер, пока нативный маркер «Квест» не станет доступен.
 - extendedWaitUntil:
-    visible: "^Квест$"
+    visible: "^(Квест|Кластер:.*)$"
     timeout: 30000
+- repeat:
+    times: 5
+    commands:
+      - runFlow:
+          when:
+            notVisible: "^Квест$"
+          commands:
+            - tapOn:
+                text: "^Кластер:.*$"
+                index: 0
+- assertVisible: "^Квест$"
 - tapOn:
     text: "^Квест$"
     index: 0
@@ -64,7 +75,7 @@ appId: by.metravel.app
     visible:
       id: "quest-map-native"
     timeout: 15000
-- assertVisible: "^Квест$"
+- assertVisible: "^(Квест|Кластер:.*)$"
 - assertNotVisible:
     text: "^Назад$"
     index: 1

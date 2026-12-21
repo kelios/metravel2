@@ -203,6 +203,16 @@ describe('#2453 nativeMapLayersScript — keyed channels', () => {
     expect(h.map.__userCenter).toEqual([50.06, 19.94]);
   });
 
+  it('delivers pending markers even if initial positioning throws', () => {
+    const h = createHarness();
+    h.fitBounds.mockImplementationOnce(() => { throw new Error('camera failed'); });
+    h.channels.__metravelSetMarkers({
+      add: [point('a', '53.9,27.5')], removeKeys: [], reset: true, pointsOnly: true,
+    });
+    h.drainFrames();
+    expect(h.markersLayer.added).toHaveLength(1);
+  });
+
   it('no data channel schedules invalidateSize', () => {
     const h = createHarness();
     h.channels.__metravelSetCenter({ lat: 52.1, lng: 23.7 });

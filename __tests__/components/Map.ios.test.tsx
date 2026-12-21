@@ -931,6 +931,16 @@ describe('Map.ios Component', () => {
     expect(channelCalls('__metravelSetClusters').at(-1)).toContain('"add":[]');
   });
 
+  it('only sends the quest catalog flag from explicit radius catalog callers', async () => {
+    const rendered = await render(<Map travel={mockTravel} coordinates={mockCoordinates} pointsOnly />);
+    await getInjectedPayloadScript(rendered);
+    expect(channelCalls('__metravelSetMarkers').at(-1)).toContain('"questCatalog":false');
+    await rendered.rerender(<Map travel={mockTravel} coordinates={mockCoordinates} pointsOnly questCatalog />);
+    expect(channelCalls('__metravelSetMarkers').at(-1)).toContain('"questCatalog":true');
+    await rendered.rerender(<Map travel={mockTravel} coordinates={mockCoordinates} pointsOnly questCatalog mode="route" />);
+    expect(channelCalls('__metravelSetMarkers').at(-1)).toContain('"questCatalog":false');
+  });
+
   it('#2453: a centre change does not re-serialize markers', async () => {
     const rendered = await render(<Map travel={mockTravel} coordinates={mockCoordinates} />);
     await getInjectedPayloadScript(rendered);
