@@ -1,4 +1,4 @@
-import React, { Suspense, useDeferredValue, useMemo } from 'react'
+import React, { Suspense, useCallback, useMemo, useState } from 'react'
 import type { Travel } from '@/types/types'
 import { useTravelLoaderPayload } from '../travelLoaderData'
 import { lazyWithRetry } from '@/utils/chunkReload'
@@ -7,14 +7,18 @@ const SelectedTravelLinks = lazyWithRetry(() => import('./TravelSelectedLinks.we
 
 // The selected links are real SSR content. An urgent update on the surrounding
 // article must not force a still-hydrating Suspense boundary to show its empty
-// fallback. Only defer presentation props inside the same public graph owner;
-// graph data itself stays authoritative and updates immediately.
+// fallback. A deferred value may still advance in a background lane before
+// the network chunk hydrates; pin the initial presentation until the actual
+// selected-links child commits. This latch lives only for the current article
+// and never defers authoritative graph data or a withdrawal/route change.
 function AvailableGraph({ travel, styles, graph }: React.ComponentProps<typeof SelectedTravelLinks>) {
-  const props = useMemo(() => ({ travel, styles }), [travel, styles])
-  const deferred = useDeferredValue(props)
+  const [initial] = useState(() => ({ travel, styles }))
+  const [hydrated, setHydrated] = useState(false)
+  const onHydrated = useCallback(() => setHydrated(true), [])
+  const presentation = useMemo(() => hydrated ? { travel, styles } : initial, [hydrated, initial, travel, styles])
   return useMemo(() => (
-    <Suspense fallback={null}><SelectedTravelLinks {...deferred} graph={graph} /></Suspense>
-  ), [deferred, graph])
+    <Suspense fallback={null}><SelectedTravelLinks {...presentation} graph={graph} onHydrated={onHydrated} /></Suspense>
+  ), [presentation, graph, onHydrated])
 }
 
 export default function TravelLinkGraphSection({ travel, styles }: { travel: Travel; styles: any }) {

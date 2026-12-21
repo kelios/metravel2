@@ -16,7 +16,10 @@ const RESPONSIVE_CARDS_CSS = `
 @media(max-width:479.98px){[data-travel-link-graph] [data-quest-card-media]{width:${QUEST_TILE_MEDIA_SIZE_COMPACT}px!important;height:${QUEST_TILE_MEDIA_SIZE_COMPACT}px!important}}
 `
 
-export default function TravelSelectedLinks({ travel, styles, graph }: { travel: Travel; styles: any; graph: TravelLinkGraph }) {
+export default function TravelSelectedLinks({ travel, styles, graph, onHydrated }: { travel: Travel; styles: any; graph: TravelLinkGraph; onHydrated?: () => void }) {
+  // The actual lazy child's committed effect, rather than a resolved import or
+  // parent update, releases the owner's first-document presentation snapshot.
+  useEffect(() => { onHydrated?.() }, [onHydrated])
   const matches = useMemo(() => graph.quests.map((match) => ({
     quest: adaptMeta(match.quest), distanceKm: match.distance_km ?? Number.POSITIVE_INFINITY,
   })), [graph.quests])

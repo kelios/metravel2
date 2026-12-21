@@ -11,6 +11,7 @@ let GraphContext: React.Context<any>
 let Suspense: typeof import('react').Suspense
 let finishGraphImport: (module: { default: React.ComponentType<any> }) => void
 let graphImport: Promise<{ default: React.ComponentType<any> }>
+const selectedPresentationNames: string[] = []
 let graph: Record<string, unknown>
 let width = 1440
 const sentEvents: unknown[][] = []
@@ -63,7 +64,11 @@ beforeAll(() => {
   ;({ createElement, act, Suspense } = require('react'))
   ;({ renderToString } = require('react-dom/server.node'))
   ;({ hydrateRoot } = require('react-dom/client'))
-  SelectedLinks = require('@/components/travel/details/sections/TravelSelectedLinks.web').default
+  const ActualSelectedLinks = require('@/components/travel/details/sections/TravelSelectedLinks.web').default
+  SelectedLinks = function RecordPresentation(props: any) {
+    selectedPresentationNames.push(props.travel.name)
+    return createElement(ActualSelectedLinks, props)
+  }
   GraphSection = require('@/components/travel/details/sections/TravelLinkGraphSection.web').default
   GraphContext = require('@/components/travel/details/travelLoaderData').TravelLoaderDataContext
   const source = questPrivateSnapshot()
@@ -160,7 +165,13 @@ it('retains the available SSR graph through a parent update while its real selec
     expect([...container.querySelectorAll('a')]).toEqual(anchors)
     expect((card as HTMLElement).style.display).not.toBe('none')
     expect((nav as HTMLElement).style.display).not.toBe('none')
+    // A second urgent update before the genuine resolved module commits must
+    // not advance presentation to either intermediate or latest value.
+    await act(async () => root!.render(page({ ...travel, name: 'Latest title' }, {})))
+    selectedPresentationNames.length = 0
     await act(async () => { finishGraphImport({ default: SelectedLinks }); await graphImport })
+    expect(selectedPresentationNames[0]).toBe('Initial title')
+    expect(selectedPresentationNames.at(-1)).toBe('Latest title')
     expect(container.querySelector('nav[data-travel-related-links]')).toBe(nav)
     expect(container.querySelector('[data-testid="quest-for-city-section"]')).toBe(card)
     expect([...container.querySelectorAll('a')]).toEqual(anchors)
