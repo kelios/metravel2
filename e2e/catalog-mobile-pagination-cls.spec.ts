@@ -61,6 +61,8 @@ for (const path of ['/travelsby', '/search']) {
       await expect(scroll).toBeVisible()
       await expect(page.locator(tid('travel-card-link')).first()).toBeVisible({ timeout: 30_000 })
       await expect(page.locator('html')).toHaveClass(/\bapp-hydrated\b/, { timeout: 30_000 })
+      await page.waitForFunction(() => document.getElementById('root')?.getAttribute('data-first-screen-ready') === 'true' &&
+        !document.querySelector('#ssg-skeleton,[data-testid="travel-catalog-intro-shell"]'), undefined, { timeout: 30_000 })
       await page.evaluate(() => document.fonts.ready.then(() => undefined))
       // First-frame layout is a separate task scope. Record it, then measure
       // trusted wheel traversal starting from a rendered, hydrated result.
@@ -77,12 +79,30 @@ for (const path of ['/travelsby', '/search']) {
       const deadline = Date.now() + 85_000
       const buttonInView = async () => await button.isVisible() && await button.evaluate(node => {
         const box = node.getBoundingClientRect()
-        return box.top >= 0 && box.bottom <= window.innerHeight
+        const clip = document.querySelector('[data-testid="right-column-scrollview"]')?.getBoundingClientRect()
+        return Boolean(clip && box.top >= Math.max(0, clip.top) && box.bottom <= Math.min(window.innerHeight, clip.bottom))
       })
       while (!(await buttonInView()) && Date.now() < deadline) {
-        for (const delta of [1400, 1000, 700, 500, 300]) {
+        // Search has a long numbered-link footer below the button. A real
+        // inertial gesture may pass the button, so scroll back towards its
+        // actual geometry rather than jumping scrollTop or waiting at the end.
+        if (await button.isVisible()) {
+          const [buttonBox, scrollBox] = await Promise.all([button.boundingBox(), scroll.boundingBox()])
+          if (buttonBox && scrollBox) {
+            const delta = buttonBox.y + buttonBox.height / 2 - (scrollBox.y + scrollBox.height / 2)
+            if (Math.abs(delta) > 10) {
+              await page.mouse.wheel(0, Math.sign(delta) * Math.min(Math.abs(delta), 600))
+              await nextPaint()
+              continue
+            }
+          }
+        }
+        // Decaying real wheel gesture, not a programmatic jump. Consecutive
+        // paint boundaries let the recycler publish its visible frame.
+        for (const delta of [600, 410, 280, 170, 90]) {
           await page.mouse.wheel(0, delta)
           await nextPaint()
+          if (await buttonInView()) break
         }
         await nextPaint()
       }
@@ -107,8 +127,12 @@ for (const path of ['/travelsby', '/search']) {
         const [buttonBox, linksBox] = await Promise.all([button.boundingBox(), links.boundingBox()])
         expect(linksBox!.y).toBeGreaterThan(buttonBox!.y)
       }
+      const beforeManualHeight = await scroll.evaluate(node => node.scrollHeight)
       await button.click()
       await expect.poll(() => pages.filter(number => number === 4).length).toBe(1)
+      // Response alone is not enough: ensure the fourth page was rendered into
+      // the actual scroll owner before checking the next manual end state.
+      await expect.poll(() => scroll.evaluate(node => node.scrollHeight)).toBeGreaterThan(beforeManualHeight)
       await expect(button).toBeVisible()
       await expect(button).toBeEnabled()
       await nextPaint()

@@ -267,6 +267,33 @@ describe('RightColumn web row paint optimization', () => {
     expect(screen.getByTestId('catalog-end-content')).toBeTruthy()
   })
 
+  it('starts bounded mobile continuation a viewport plus recycler lookahead before the end', async () => {
+    const onEndReached = jest.fn()
+    const { rerenderWithProviders } = await renderWithProviders(createRightColumn({
+      gridColumns: 1, isMobile: true, isMobileViewport: true,
+      boundedMobileCatalog: true, hasMore: true, loadedPageCount: 1, onEndReached,
+    }))
+    const scroll = (offset: number) => fireEvent.scroll(screen.getByTestId('right-column-scrollview'), {
+      nativeEvent: { layoutMeasurement: { height: 676 }, contentOffset: { y: offset }, contentSize: { height: 4000 } },
+    })
+    // 676 viewport + actual mobile FlashList drawDistance 760 = 1436.
+    await scroll(1800) // 1524 pixels left: not in the lookahead.
+    expect(onEndReached).not.toHaveBeenCalled()
+    await scroll(2000) // 1324 left: fetch before any footer can enter view.
+    expect(onEndReached).toHaveBeenCalledTimes(1)
+    await rerenderWithProviders(createRightColumn({
+      gridColumns: 1, isMobile: true, isMobileViewport: true,
+      boundedMobileCatalog: true, hasMore: true, loadedPageCount: 3, onEndReached,
+    }))
+    await scroll(3250)
+    expect(onEndReached).toHaveBeenCalledTimes(1)
+    await rerenderWithProviders(createRightColumn({
+      boundedMobileCatalog: false, gridColumns: 2, isMobile: false, onEndReached,
+    }))
+    await scroll(2000)
+    expect(onEndReached).toHaveBeenCalledTimes(1)
+  })
+
   it('updates compact toolbar status props through the memo boundary', async () => {
     const onDensityChange = jest.fn()
     const onStatusModeChange = jest.fn()

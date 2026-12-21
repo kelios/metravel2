@@ -394,7 +394,15 @@ const RightColumn: React.FC<RightColumnProps> = (
       if (!onEndReached || (boundedMobileCatalog && (!autoContinue || showNextPageLoading))) return
       if (!viewportHeight) return
       const distanceFromEnd = contentHeight - viewportHeight - offsetY
-      const threshold = (onEndReachedThreshold ?? 0.5) * viewportHeight
+      // #4373: the mobile automatic continuation must reach the recycler
+      // before its fixed footer slot enters the viewport. The live trace shows
+      // old visible rows and scrollTop stable, but a reused first new row
+      // entering the viewport is counted as a shift. Fetch one viewport plus
+      // the existing virtualization lookahead earlier; desktop/native and
+      // the manual page limit retain their previous behavior.
+      const threshold = boundedMobileCatalog
+        ? viewportHeight + virtualizationConfig.drawDistance
+        : (onEndReachedThreshold ?? 0.5) * viewportHeight
       if (distanceFromEnd >= threshold) return
 
       // Guard against firing onEndReached on every scroll event: skip if a
@@ -406,7 +414,7 @@ const RightColumn: React.FC<RightColumnProps> = (
       lastEndReachedAtRef.current = now
       lastEndReachedHeightRef.current = contentHeight
       onEndReached()
-    }, [onEndReached, onEndReachedThreshold, boundedMobileCatalog, autoContinue, showNextPageLoading])
+    }, [onEndReached, onEndReachedThreshold, boundedMobileCatalog, autoContinue, showNextPageLoading, virtualizationConfig.drawDistance])
 
     const webScrollHandler = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
       const { layoutMeasurement, contentOffset, contentSize } = e.nativeEvent
