@@ -25,6 +25,7 @@ type FactsProps = {
   travel: Travel
   isMobile: boolean
   onQuickJump: (key: string) => void
+  onInitialDictionaryReady?: () => void
 }
 type JumpsProps = {
   isMobile: boolean
@@ -42,7 +43,7 @@ function useActualHeroMobile(parentIsMobile: boolean) {
     : parentIsMobile
 }
 
-function FactsContent({ travel, isMobile, onQuickJump }: FactsProps) {
+function FactsContent({ travel, isMobile, onQuickJump, onInitialDictionaryReady }: FactsProps) {
   const styles = useTravelDetailsHeroStyles()
   const router = useRouter()
   const chooseNavigatorPoint = useCallback(() => onQuickJump('points'), [onQuickJump])
@@ -74,7 +75,7 @@ function FactsContent({ travel, isMobile, onQuickJump }: FactsProps) {
         Platform.OS !== 'web' && !isMobile && actionStyles.summaryDesktop,
       ]}
     >
-      <QuickFacts travel={travel} onCategoryPress={handleCategoryPress} filterCategoriesById={Platform.OS === 'web'} />
+      <QuickFacts travel={travel} onCategoryPress={handleCategoryPress} filterCategoriesById={Platform.OS === 'web'} onInitialDictionaryReady={onInitialDictionaryReady} />
       {/* Факты — одна строка, действия — отдельный ряд одной высоты: на
           широком web чипы по 36 px, на мобильном web и на любом native
           (планшет тоже) — тач-таргет, как у OfflineSaveControl и

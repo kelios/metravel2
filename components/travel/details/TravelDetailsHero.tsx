@@ -26,7 +26,7 @@ import {
   TravelHeroFavoriteToggleSlot,
   TravelHeroInteractiveSliderSlot,
 } from './TravelHeroSlots'
-import { TravelDetailsMeasuredFlow } from './TravelDetailsDeferredTransition'
+import { TravelDetailsDeferredTransition } from './TravelDetailsDeferredTransition'
 import { useTravelSsgHeroHandoff } from './useTravelSsgHeroHandoff'
 import { translate as i18nT } from '@/i18n'
 import SliderCaption from '../sliderParts/SliderCaption'
@@ -186,21 +186,20 @@ function TravelHeroSectionInner({
   ), [currentCaption, currentIndex, slideCount])
   const titleBoundary = useMemo(() => <Suspense fallback={null}>{titleSlot}</Suspense>, [titleSlot])
   const authorBoundary = useMemo(() => <Suspense fallback={null}>{authorQuickLink}</Suspense>, [authorQuickLink])
-  const extrasBoundary = useMemo(() => (
-    <Suspense fallback={null}>
-      <ExtrasSlot
-        styles={styles}
-        extrasReady={extrasReady}
-        willRenderQuickJumps={willRenderQuickJumps}
-        quickJumpChipCount={quickJumpLinks.length}
-        travel={travel}
-        isMobile={isMobile}
-        sectionLinks={sectionLinks}
-        onQuickJump={onQuickJump}
-        activeKey={activeKey}
-        suppressQuickJumps={suppressQuickJumps}
-      />
-    </Suspense>
+  const extrasSlot = useMemo(() => (
+    <ExtrasSlot
+      key={travel.id}
+      styles={styles}
+      extrasReady={extrasReady}
+      willRenderQuickJumps={willRenderQuickJumps}
+      quickJumpChipCount={quickJumpLinks.length}
+      travel={travel}
+      isMobile={isMobile}
+      sectionLinks={sectionLinks}
+      onQuickJump={onQuickJump}
+      activeKey={activeKey}
+      suppressQuickJumps={suppressQuickJumps}
+    />
   ), [styles, extrasReady, willRenderQuickJumps, quickJumpLinks.length, travel, isMobile, sectionLinks, onQuickJump, activeKey, suppressQuickJumps])
 
   const sliderUnderOverlayStyle = useMemo(
@@ -256,18 +255,7 @@ function TravelHeroSectionInner({
       <>
         {titleSlot}
         {authorQuickLink}
-        <ExtrasSlot
-          styles={styles}
-          extrasReady={extrasReady}
-          willRenderQuickJumps={willRenderQuickJumps}
-          quickJumpChipCount={quickJumpLinks.length}
-          travel={travel}
-          isMobile={isMobile}
-          sectionLinks={sectionLinks}
-          onQuickJump={onQuickJump}
-          activeKey={activeKey}
-          suppressQuickJumps={suppressQuickJumps}
-        />
+        {extrasSlot}
       </>
     )
   }
@@ -364,7 +352,7 @@ function TravelHeroSectionInner({
 
       {authorBoundary}
 
-      {extrasBoundary}
+      <Suspense fallback={null}>{extrasSlot}</Suspense>
     </>
   )
 }
@@ -394,6 +382,10 @@ function ExtrasSlot({
   activeKey,
   suppressQuickJumps,
 }: ExtrasSlotProps) {
+  // The article-keyed slot owns a one-way reveal latch; subsequent dictionary
+  // refetches use the measured flow rather than returning to the skeleton.
+  const [factsReady, setFactsReady] = useState(false)
+  const markFactsReady = React.useCallback(() => setFactsReady(true), [])
   const hasWebCategoryTarget = useMemo(
     () => Platform.OS === 'web' && hasKnownWebFactCategoryTarget(travel),
     [travel],
@@ -431,19 +423,21 @@ function ExtrasSlot({
     // The sticky jumps must stay a sibling, never an absolute runtime child.
     return (
       <>
-        <TravelDetailsMeasuredFlow
+        <TravelDetailsDeferredTransition
           key={travel.id}
           testID="travel-details-hero-facts-transition"
           isMobile={isMobile}
           pending={!extrasReady}
           placeholder={factsSkeleton}
+          runtimeFrameReady={factsReady}
+          allowEmptyRuntime
           deferInitialGrowth
           deferOffscreenShrink
         >
           <Suspense fallback={factsSkeleton}>
-            <TravelHeroFactsSlot travel={travel} isMobile={isMobile} onQuickJump={onQuickJump} />
+            <TravelHeroFactsSlot travel={travel} isMobile={isMobile} onQuickJump={onQuickJump} onInitialDictionaryReady={factsReady ? undefined : markFactsReady} />
           </Suspense>
-        </TravelDetailsMeasuredFlow>
+        </TravelDetailsDeferredTransition>
         {willRenderQuickJumps && (extrasReady ? (
           <Suspense fallback={jumpsSkeleton}>
             <TravelHeroJumpsSlot

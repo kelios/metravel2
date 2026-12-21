@@ -4,7 +4,7 @@
  * ✅ РЕДИЗАЙН: Поддержка темной темы + компактный дизайн
  */
 
-import React, { useMemo } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo } from 'react';
 import { View, Text, StyleSheet, Pressable, Platform, useWindowDimensions } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import TravelCompanionBadges, { travelCompanionBadges } from '@/components/ui/TravelCompanionBadges';
@@ -59,9 +59,10 @@ interface QuickFactsProps {
   travel: Travel;
   onCategoryPress?: (category: string) => void;
   filterCategoriesById?: boolean;
+  onInitialDictionaryReady?: () => void;
 }
 
-function QuickFacts({ travel, onCategoryPress, filterCategoriesById = false }: QuickFactsProps) {
+function QuickFacts({ travel, onCategoryPress, filterCategoriesById = false, onInitialDictionaryReady }: QuickFactsProps) {
   const { width } = useWindowDimensions();
   const isMobile = width < METRICS.breakpoints.tablet;
   const colors = useThemedColors(); // ✅ РЕДИЗАЙН: Темная тема
@@ -77,11 +78,23 @@ function QuickFacts({ travel, onCategoryPress, filterCategoriesById = false }: Q
   const countryName = travelCountryLabel(travel.countryName || '', travel.countryCode, locale);
   
   const useCategoryIds = filterCategoriesById && Boolean(onCategoryPress);
-  const { categoryIdToName } = usePointListCategoryDictionaryModel(useCategoryIds);
+  const { categoryIdToName, initialDictionarySettled } = usePointListCategoryDictionaryModel(useCategoryIds);
   const categories = useMemo(
     () => getTravelQuickFactCategories(travel, useCategoryIds ? categoryIdToName : undefined),
     [travel, categoryIdToName, useCategoryIds],
   );
+
+  // The hero mounts its real facts/actions under the measured skeleton. Reveal
+  // the exact committed dictionary frame, not the initial legacy labels. Slow
+  // or failed dictionaries must never block the actual actions indefinitely.
+  useLayoutEffect(() => {
+    if (initialDictionarySettled) onInitialDictionaryReady?.();
+  }, [initialDictionarySettled, onInitialDictionaryReady]);
+  useEffect(() => {
+    if (!onInitialDictionaryReady || initialDictionarySettled) return;
+    const timeout = setTimeout(onInitialDictionaryReady, 1000);
+    return () => clearTimeout(timeout);
+  }, [initialDictionarySettled, onInitialDictionaryReady]);
 
   // Форматируем дату
   const whenLine = [monthName, year].filter(Boolean).join(' ');

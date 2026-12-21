@@ -21,6 +21,7 @@ export function usePointListCategoryDictionaryModel(enabled = true, localeOverri
     | typeof ReactQuery.useQuery
     | undefined;
   let siteCategoryDictionaryQuery: CategoryDictionaryItem[] | undefined;
+  let querySettledWithError = false;
 
   if (typeof queryRunner === 'function') {
     try {
@@ -32,6 +33,7 @@ export function usePointListCategoryDictionaryModel(enabled = true, localeOverri
         select: (data) => (Array.isArray(data) ? data : []),
       });
       siteCategoryDictionaryQuery = queryResult.isPlaceholderData ? undefined : queryResult.data;
+      querySettledWithError = queryResult.isError === true && !queryResult.isFetching;
     } catch {
       siteCategoryDictionaryQuery = undefined;
     }
@@ -81,5 +83,8 @@ export function usePointListCategoryDictionaryModel(enabled = true, localeOverri
     categoryIdToName,
     categoryNameToIds,
     siteCategoryDictionary,
+    // [] is a completed dictionary; placeholder/previous-locale data is not.
+    initialDictionarySettled: !enabled || siteCategoryDictionaryQuery !== undefined ||
+      fallback?.locale === locale || querySettledWithError,
   };
 }

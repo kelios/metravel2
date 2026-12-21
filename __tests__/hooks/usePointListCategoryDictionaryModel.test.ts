@@ -51,6 +51,7 @@ describe('usePointListCategoryDictionaryModel', () => {
     expect(result.current.categoryIdToName.get('1')).toBe('Озёра');
     expect(result.current.categoryNameToIds.get('озёра')).toEqual([1]);
     expect(mockFetchFilters).not.toHaveBeenCalled();
+    expect(result.current.initialDictionarySettled).toBe(true);
   });
 
   it('falls back to fetch when query data is unavailable', async () => {
@@ -77,6 +78,7 @@ describe('usePointListCategoryDictionaryModel', () => {
     await waitFor(() => expect(result.current.categoryIdToName.get('84')).toBe('Озеро'));
     await act(async () => { await i18n.changeLanguage('en'); });
     expect(result.current.siteCategoryDictionary).toEqual([]);
+    expect(result.current.initialDictionarySettled).toBe(false);
     await act(async () => { resolveEn({ categoryTravelAddress: [{ id: 84, name: 'Lake' }] }); });
     await waitFor(() => expect(result.current.categoryIdToName.get('84')).toBe('Lake'));
     await act(async () => { await i18n.changeLanguage('ru'); });
@@ -92,8 +94,10 @@ describe('usePointListCategoryDictionaryModel', () => {
     const { result } = await renderHook(() => usePointListCategoryDictionaryModel(true, 'ru'));
     expect(mockUseQuery).toHaveBeenLastCalledWith(expect.objectContaining({ queryKey: ['filter-options', 'ru'], enabled: true }));
     expect(result.current.siteCategoryDictionary).toEqual([]);
+    expect(result.current.initialDictionarySettled).toBe(false);
     await act(async () => { resolveSource({ categoryTravelAddress: [{ id: 84, name: 'Озеро' }] }); });
     await waitFor(() => expect(result.current.categoryIdToName.get('84')).toBe('Озеро'));
+    expect(result.current.initialDictionarySettled).toBe(true);
   });
 
   it('does not request the Russian payload until the deferred reference path enables it', async () => {
@@ -102,6 +106,37 @@ describe('usePointListCategoryDictionaryModel', () => {
     expect(mockUseQuery).toHaveBeenLastCalledWith(expect.objectContaining({ queryKey: ['filter-options', 'ru'], enabled: false }));
     expect(mockFetchFilters).not.toHaveBeenCalled();
     expect(result.current.siteCategoryDictionary).toEqual([]);
+    expect(result.current.initialDictionarySettled).toBe(true);
+  });
+
+  it('distinguishes authoritative empty success from absent and placeholder data', async () => {
+    mockUseQuery.mockReturnValue({ data: [], isFetching: true });
+    const { result } = await renderHook(() => usePointListCategoryDictionaryModel());
+    expect(result.current.initialDictionarySettled).toBe(true);
+    expect(mockFetchFilters).not.toHaveBeenCalled();
+  });
+
+  it('allows the existing fallback to settle after provider absence, including a failure', async () => {
+    mockUseQuery.mockImplementation(() => { throw new Error('No QueryClient') });
+    let reject!: (error: Error) => void;
+    mockFetchFilters.mockImplementation(() => new Promise((_resolve, fail) => { reject = fail }));
+    const { result } = await renderHook(() => usePointListCategoryDictionaryModel());
+    expect(result.current.initialDictionarySettled).toBe(false);
+    await act(async () => reject(new Error('offline')));
+    await waitFor(() => expect(result.current.initialDictionarySettled).toBe(true));
+    expect(result.current.siteCategoryDictionary).toEqual([]);
+    expect(mockFetchFilters).toHaveBeenCalledTimes(1);
+  });
+
+  it('allows terminal query errors but not retrying placeholder data to reveal fallback facts', async () => {
+    mockFetchFilters.mockImplementation(() => new Promise(() => {}));
+    mockUseQuery.mockReturnValue({ data: undefined, isError: true, isFetching: true });
+    const { result, rerender } = await renderHook(() => usePointListCategoryDictionaryModel());
+    expect(result.current.initialDictionarySettled).toBe(false);
+    mockUseQuery.mockReturnValue({ data: undefined, isError: true, isFetching: false });
+    await rerender({});
+    expect(result.current.initialDictionarySettled).toBe(true);
+    expect(mockFetchFilters).toHaveBeenCalledTimes(1);
   });
 
 });

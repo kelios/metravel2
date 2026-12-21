@@ -28,6 +28,8 @@ let TravelDeferredSections: typeof import('@/components/travel/details/TravelDet
 let buildTravelSectionLinks: typeof import('@/components/travel/sectionLinks').buildTravelSectionLinks
 let useActiveSection: typeof import('@/hooks/useActiveSection').useActiveSection
 let mockFactsPending: Promise<void> | null = null
+let mockDictionarySettled = true
+let mockFactsReady: (() => void) | undefined
 
 beforeAll(() => {
   jest.resetModules()
@@ -100,8 +102,13 @@ jest.mock('@/components/travel/TravelDetailSkeletons', () => ({
 jest.mock('@/components/travel/details/TravelAuthorQuickLink', () => () => null)
 jest.mock('@/components/travel/details/TravelHeroSlots', () => ({
   TravelHeroExtrasSlot: () => null,
-  TravelHeroFactsSlot: () => {
+  TravelHeroFactsSlot: ({ onInitialDictionaryReady }: { onInitialDictionaryReady?: () => void }) => {
     if (mockFactsPending) throw mockFactsPending
+    const { useLayoutEffect } = require('react') as typeof import('react')
+    useLayoutEffect(() => {
+      mockFactsReady = onInitialDictionaryReady
+      if (mockDictionarySettled) onInitialDictionaryReady?.()
+    }, [onInitialDictionaryReady])
     return <div data-testid="travel-details-quick-facts-real" />
   },
   TravelHeroJumpsSlot: ({ activeKey }: { activeKey?: string }) =>
@@ -145,12 +152,12 @@ jest.mock('@/components/travel/details/TravelDeferredAuthorSection', () => () =>
 jest.mock('@/components/travel/details/TravelDeferredRatingSection', () => () => null)
 jest.mock('@/components/travel/details/TravelDetailsFooterRuntimeFrame', () => () => null)
 jest.mock('@/components/travel/details/TravelDetailsDeferredTransition', () => ({
-  TravelDetailsMeasuredFlow: (props: React.ComponentProps<typeof import('@/components/travel/details/TravelDetailsDeferredTransition').TravelDetailsMeasuredFlow>) => {
+  TravelDetailsMeasuredFlow: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+  TravelDetailsDeferredTransition: (props: React.ComponentProps<typeof import('@/components/travel/details/TravelDetailsDeferredTransition').TravelDetailsDeferredTransition>) => {
     if (props.testID !== 'travel-details-hero-facts-transition') return <>{props.children}</>
-    const ActualFlow = jest.requireActual('@/components/travel/details/TravelDetailsDeferredTransition').TravelDetailsMeasuredFlow
+    const ActualFlow = jest.requireActual('@/components/travel/details/TravelDetailsDeferredTransition').TravelDetailsDeferredTransition
     return <ActualFlow {...props} />
   },
-  TravelDetailsDeferredTransition: ({ children }: { children: React.ReactNode }) => <>{children}</>,
   useDeferredSectionRuntimeSettle: () => ({ settled: false, onRuntimeFrameLayout: jest.fn() }),
 }))
 
@@ -366,6 +373,7 @@ it('keeps the existing facts reserve through lazy reveal and measures only facts
   const node = (id: string) => host.querySelector<HTMLElement>(`[data-testid="${id}"]`)
   let releaseFacts!: () => void
   mockFactsPending = new Promise<void>(resolve => { releaseFacts = resolve })
+  mockDictionarySettled = false
   const props = { styles: {}, extrasReady: false, willRenderQuickJumps: true,
     quickJumpChipCount: 4, travel, isMobile: true,
     sectionLinks: buildTravelSectionLinks(travel, { platform: 'web' }), onQuickJump: jest.fn(), activeKey: 'description' }
@@ -379,7 +387,8 @@ it('keeps the existing facts reserve through lazy reveal and measures only facts
     expect(flow.querySelector('[data-testid="travel-details-quick-jumps-real"]')).toBeNull()
     await act(async () => render(true))
     expect(node('travel-details-hero-facts-transition')).toBe(flow)
-    expect(flow.style.height).toBe('156px')
+    expect(flow.getBoundingClientRect().height).toBe(156)
+    expect(flow.dataset.deferredTransitionState).toBe('measuring-runtime')
     const jumps = node('travel-details-quick-jumps-real')!
     expect(jumps.parentElement).toBe(flow.parentElement)
     expect(flow.contains(jumps)).toBe(false)
@@ -387,12 +396,32 @@ it('keeps the existing facts reserve through lazy reveal and measures only facts
     const runtime = node('travel-details-hero-facts-transition-runtime')!
     expect(runtime.querySelector('[data-testid="travel-details-quick-facts-real"]')).not.toBeNull()
     await act(async () => callbacks.get(runtime)?.([{ target: runtime } as ResizeObserverEntry], {} as ResizeObserver))
+    expect(flow.dataset.deferredTransitionState).toBe('measuring-runtime')
+    expect(runtime.getAttribute('aria-hidden')).toBe('true')
+    expect(flow.getBoundingClientRect().height).toBe(156)
+    const priorReady = mockFactsReady!
+    await act(async () => priorReady())
     expect(flow.style.height).toBe('243px')
     expect(flow.dataset.deferredTransitionState).toBe('runtime')
     expect(node('travel-details-hero-facts-transition-placeholder')).toBeNull()
     expect(node('travel-details-quick-jumps-real')).toBe(jumps)
+    await act(async () => render(true))
+    expect(flow.dataset.deferredTransitionState).toBe('runtime')
+    // The production ExtrasSlot carries an article key: a stale callback from
+    // the previous article cannot unmask the successor before its own data.
+    await act(async () => root.render(createElement(ExtrasSlot, { ...props, extrasReady: true, key: 'next', travel: { ...travel, id: 2025 } })))
+    const nextFlow = node('travel-details-hero-facts-transition')!
+    expect(nextFlow).not.toBe(flow)
+    expect(nextFlow.dataset.deferredTransitionState).toBe('measuring-runtime')
+    const nextReady = mockFactsReady!
+    await act(async () => priorReady())
+    expect(nextFlow.dataset.deferredTransitionState).toBe('measuring-runtime')
+    await act(async () => nextReady())
+    expect(nextFlow.dataset.deferredTransitionState).toBe('runtime')
   } finally {
     mockFactsPending = null
+    mockDictionarySettled = true
+    mockFactsReady = undefined
     await act(async () => root.unmount())
     host.remove()
     geometry.mockRestore()

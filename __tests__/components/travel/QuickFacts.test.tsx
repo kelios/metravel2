@@ -14,8 +14,9 @@ jest.mock('react-native', () => {
   }
 })
 
+let mockDictionarySettled = true
 jest.mock('@/components/travel/hooks/usePointListCategoryDictionaryModel', () => ({
-  usePointListCategoryDictionaryModel: () => ({ categoryIdToName: new Map([['33', 'Pałac']]) }),
+  usePointListCategoryDictionaryModel: () => ({ categoryIdToName: new Map([['33', 'Pałac']]), initialDictionarySettled: mockDictionarySettled }),
 }))
 
 const baseTravel: any = {
@@ -30,6 +31,7 @@ const baseTravel: any = {
 const originalPlatform = Platform.OS
 
 beforeEach(() => {
+  mockDictionarySettled = true
   Object.defineProperty(Platform, 'OS', { configurable: true, value: 'web' })
 })
 afterEach(() => {
@@ -37,6 +39,41 @@ afterEach(() => {
 })
 
 describe('QuickFacts', () => {
+  it('releases the hero only after the actual dictionary commit', async () => {
+    mockDictionarySettled = false
+    const ready = jest.fn()
+    const props = { travel: baseTravel, onCategoryPress: jest.fn(), filterCategoriesById: true, onInitialDictionaryReady: ready }
+    const view = await render(<QuickFacts {...props} />)
+    expect(ready).not.toHaveBeenCalled()
+    mockDictionarySettled = true
+    const nextProps = { ...props, travel: { ...baseTravel } }
+    await view.rerender(<QuickFacts {...nextProps} />)
+    expect(ready).toHaveBeenCalledTimes(1)
+    // Ordinary renders and unchanged dictionaries do not restart the callback.
+    await view.rerender(<QuickFacts {...nextProps} />)
+    expect(ready).toHaveBeenCalledTimes(1)
+  })
+
+  it('fails open after a bounded wait following mount and cancels timeout on unmount', async () => {
+    jest.useFakeTimers()
+    mockDictionarySettled = false
+    const ready = jest.fn()
+    const props = { travel: baseTravel, onCategoryPress: jest.fn(), filterCategoriesById: true, onInitialDictionaryReady: ready }
+    try {
+      const view = await render(<QuickFacts {...props} />)
+      await act(async () => { jest.advanceTimersByTime(999) })
+      expect(ready).not.toHaveBeenCalled()
+      await act(async () => { jest.advanceTimersByTime(1) })
+      expect(ready).toHaveBeenCalledTimes(1)
+      await view.unmount()
+      const cancelled = jest.fn()
+      const second = await render(<QuickFacts {...props} onInitialDictionaryReady={cancelled} />)
+      await second.unmount()
+      await act(async () => { jest.advanceTimersByTime(1000) })
+      expect(cancelled).not.toHaveBeenCalled()
+    } finally { jest.useRealTimers() }
+  })
+
   it('shows both badges even when there are no other facts', async () => {
     const { getByLabelText } = await render(<QuickFacts travel={{ companions: [9, 3] } as Travel} />)
     expect(getByLabelText('С собакой')).toBeTruthy()
