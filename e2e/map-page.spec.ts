@@ -811,22 +811,26 @@ test.describe('@smoke Map Page (/map) - smoke e2e', () => {
     await expect(page.getByTestId('map-mobile-layers-popover')).toBeVisible({ timeout: 20_000 });
 
     // Turn on one tile overlay.
-    const overlayRow = page.getByTestId('map-overlay-waymarked-hiking');
-    const overlayFallback = page.getByText('Маршруты (Waymarked Trails: hiking)', { exact: true });
-    const overlayControl = overlayRow.or(overlayFallback).first();
+    const overlayControl = page.getByTestId('map-overlay-waymarked-hiking');
     await expect(overlayControl).toBeVisible({ timeout: 20_000 });
+    await expect(overlayControl).toHaveAttribute('role', 'switch');
+    await expect(overlayControl).toHaveAttribute('aria-checked', 'false');
 
     const overlayRequest = page
       .waitForRequest((req: any) => {
         try {
-          return /tile\.waymarkedtrails\.org\/.+\/(hiking)\//.test(req.url()) || /tile\.waymarkedtrails\.org\/.+\.png/.test(req.url());
+          const url = new URL(req.url());
+          return url.hostname === 'tile.waymarkedtrails.org' && /^\/hiking\/\d+\/\d+\/\d+\.png$/.test(url.pathname);
         } catch {
           return false;
         }
       }, { timeout: 30_000 })
       .catch(() => null);
 
-    await overlayControl.click({ force: true });
+    // Use real actionability: a forced click can land on a clipped/covered
+    // popover row and onPress never runs. Also prove the specific switch changed.
+    await overlayControl.click();
+    await expect(overlayControl).toHaveAttribute('aria-checked', 'true');
 
     // Assert we attempted to fetch overlay tiles and attribution contains provider.
     expect(await overlayRequest, 'enabling the Waymarked Trails layer must request its tiles').not.toBeNull();
