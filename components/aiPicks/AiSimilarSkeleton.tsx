@@ -116,7 +116,11 @@ export function AiPickCardSkeleton({ showSnippet = false }: { showSnippet?: bool
  */
 export function AiSimilarSectionSkeleton({ isNarrowLayout }: { isNarrowLayout: boolean }) {
   const colors = useThemedColors()
-  const styles = useMemo(() => createAiSimilarStyles(colors, isNarrowLayout), [colors, isNarrowLayout])
+  // The article root already owns the viewport with first-frame CSS. A web
+  // placeholder must not drop three tall decorative cards on the first width
+  // notification; retain six slots and let that CSS choose the visible three.
+  const narrow = Platform.OS !== 'web' && isNarrowLayout
+  const styles = useMemo(() => createAiSimilarStyles(colors, narrow), [colors, narrow])
   return (
     <View
       style={styles.section}
@@ -126,7 +130,7 @@ export function AiSimilarSectionSkeleton({ isNarrowLayout }: { isNarrowLayout: b
       importantForAccessibility="no-hide-descendants"
     >
       <AiSimilarFrame type="travel" styles={styles} gridTestID="travel-sidebar-similar-skeleton-grid">
-        {Array.from({ length: aiSimilarVisibleLimit(AI_SIMILAR_DEFAULT_LIMIT, isNarrowLayout) }, (_, index) => (
+        {Array.from({ length: aiSimilarVisibleLimit(AI_SIMILAR_DEFAULT_LIMIT, narrow) }, (_, index) => (
           <View key={index} style={styles.cardWrapper}>
             <AiPickCardSkeleton />
           </View>

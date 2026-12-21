@@ -14,6 +14,10 @@ ${ROOT} [data-testid="travel-details-title"]{font-size:var(--mt-travel-title-fon
 ${ROOT}[data-travel-web-loading="true"]{width:100%;max-width:var(--mt-travel-layout-max-width);margin-inline:auto}
 ${ROOT} [data-travel-loading-title="true"]{display:flex;flex-direction:column;justify-content:space-around;height:calc(var(--mt-travel-title-font-size) * ${TRAVEL_FIRST_SCREEN.titleLineHeight} * ${TRAVEL_FIRST_SCREEN.titleReserveLines})}
 @media(max-width:${TRAVEL_FIRST_SCREEN.mobileMaxWidth}){${ROOT} [data-travel-desktop-footer-skeleton="true"]{display:none!important}}
+@media(max-width:${TRAVEL_FIRST_SCREEN.mobileMaxWidth}){
+  ${ROOT} [data-testid="travel-sidebar-similar-skeleton-grid"]>div{max-width:none!important}
+  ${ROOT} [data-testid="travel-sidebar-similar-skeleton-grid"]>div:nth-child(n+4){display:none!important}
+}
 @media(min-width:${METRICS.breakpoints.phone}px){${ROOT}{--mt-travel-content-gutter:10px}}
 @media(min-width:${METRICS.breakpoints.tablet}px){
   ${ROOT}{--mt-travel-hero-height:70vh;--mt-travel-content-gutter:20px;--mt-travel-title-font-size:34px}

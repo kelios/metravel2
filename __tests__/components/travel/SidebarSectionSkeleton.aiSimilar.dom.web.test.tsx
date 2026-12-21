@@ -1,3 +1,5 @@
+import fs from 'fs'
+import path from 'path'
 /**
  * #3430: the sidebar placeholder holds the place of «Похожие статьи». Without it
  * the sidebar reveal grew into the flow (949 → 2368 px on 390, Hexenstieg) and,
@@ -7,6 +9,8 @@
 let createElement: typeof import('react').createElement
 let renderToStaticMarkup: typeof import('react-dom/server').renderToStaticMarkup
 let Skeleton: React.ComponentType<{ travel: unknown }>
+let styleSheet: { getSheet: () => { textContent: string } }
+let layoutCss: string
 let mockSidebarWidth = 390
 let mockSimilarEnabled = true
 let mockSidebarPlatform = 'web'
@@ -31,6 +35,8 @@ beforeAll(() => {
   jest.doMock('expo-router', () => ({ router: { push: jest.fn() } }))
   ;({ createElement } = require('react'))
   ;({ renderToStaticMarkup } = require('react-dom/server.node'))
+  ;({ StyleSheet: styleSheet } = require('react-native'))
+  layoutCss = require('@/components/travel/details/travelRouterSsrStyles').TRAVEL_WEB_LAYOUT_STYLES
   Skeleton = require('@/components/travel/NearTravelListSkeleton').SidebarSectionSkeleton
 })
 
@@ -43,12 +49,24 @@ const render = (travel: { id?: number } = { id: 544 }) => {
 describe('SidebarSectionSkeleton keeps the «Похожие» place (#3430)', () => {
   beforeEach(() => { mockSidebarPlatform = 'web' })
 
-  it.each([[390, 3], [1280, 6]])('reserves the block with its own card count at %ipx', (width, cards) => {
-    mockSidebarWidth = width
+  it('keeps six identical decorative slots from unknown width through phone/desktop hydration', () => {
+    const selector = '[data-testid="travel-sidebar-similar-skeleton"]'
     mockSimilarEnabled = true
-    const block = render().querySelector('[data-testid="travel-sidebar-similar-skeleton"]')
-    expect(block).not.toBeNull()
-    expect(block!.querySelectorAll('[data-testid="ai-pick-card-skeleton"]')).toHaveLength(cards)
+    const html = [0, 390, 1280].map(width => {
+      mockSidebarWidth = width
+      const block = render().querySelector(selector)!
+      expect(block.querySelectorAll('[data-testid="ai-pick-card-skeleton"]')).toHaveLength(6)
+      expect(block.getAttribute('aria-hidden')).toBe('true')
+      return block.outerHTML
+    })
+    expect(html[1]).toBe(html[0]); expect(html[2]).toBe(html[0])
+    expect(layoutCss).toContain('[data-testid="travel-sidebar-similar-skeleton-grid"]>div:nth-child(n+4){display:none!important}')
+    expect(layoutCss).toContain('[data-testid="travel-sidebar-similar-skeleton-grid"]>div{max-width:none!important}')
+    const out = process.env.MT_AI_SIMILAR_SSR_OUT
+    if (out) {
+      fs.mkdirSync(out, { recursive: true })
+      fs.writeFileSync(path.join(out, 'similar.html'), `<!DOCTYPE html><html><meta name="viewport" content="width=device-width, initial-scale=1"><style>${styleSheet.getSheet().textContent}${layoutCss}</style><div data-travel-web-layout="true">${html[0]}</div></html>`)
+    }
   })
 
   it('reserves nothing while the block is switched off', () => {
