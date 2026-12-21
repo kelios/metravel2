@@ -5,6 +5,7 @@ import { useLocaleRevision } from '@/i18n/useLocaleRevision';
 import { translate as i18nT } from '@/i18n';
 
 import type { Point as MapPoint } from '@/components/MapPage/Map/types';
+import { readMapPlaceId } from '@/api/mapPlaces';
 import { normalizePlaceRequestId } from '@/utils/placeRequestCreateIntent';
 import { isPlaceRequestsPilotEnabled } from '@/utils/placeRequestsConfig';
 import { getMapLinkPopupKey } from '@/utils/mapPopupIdentity';
@@ -108,7 +109,7 @@ export function useMapUrlAnchors(): MapUrlAnchors {
   const hasCurrentResolution = resolved !== null && resolved.lookup === lookup && resolved.locale === locale;
   // A grouped place ID belongs to the validated marker response, not the numeric
   // URL point ID or any user-supplied query field (#4412).
-  const resolvedPlaceId = hasCurrentResolution ? resolved.placeId : null;
+  const resolvedPlaceId = readMapPlaceId(hasCurrentResolution ? resolved : null);
   const params: typeof routeParams = hasCurrentResolution
     ? { ...routeParams, ...resolved.params, radius: routeParams.radius ?? resolved.params.radius }
     : routeParams;
