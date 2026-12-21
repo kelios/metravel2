@@ -5,6 +5,9 @@ import {
   hasKnownWebFactCategoryTarget,
 } from '@/components/travel/details/travelFirstScreenLayout'
 import { METRICS } from '@/constants/layout'
+import { Platform } from 'react-native'
+import { DESIGN_TOKENS } from '@/constants/designSystem'
+import { getTravelDetailsHeroStyles } from '@/components/travel/details/TravelDetailsHeroStyles'
 import type { Travel } from '@/types/types'
 
 const { buildSkeletonCSS, buildTravelSkeletonHtml } = require('../../../scripts/ssg-skeletons')
@@ -151,5 +154,54 @@ describe('travel mobile first screen contract (#2904)', () => {
         buildTravelFirstScreenMeta(travel({ userName: '', countryName: '', monthName: '', year: '' } as any)),
       ).toBe('1 день')
     })
+  })
+})
+
+// #4339: a heading reached by an in-article `#id` link must not land under the
+// sticky quick-jumps bar. Every anchored heading gets the margin, not only the
+// "Коротко" summary anchors, and the mobile value includes the bar height.
+describe('article anchor offset (#4339)', () => {
+  const F = TRAVEL_FIRST_SCREEN
+  const targets =
+    '[data-testid="travel-details-description"] :is(h2,h3,h4)[id],' +
+    '[data-testid="travel-details-description"] :is(h2,h3,h4) span[id]'
+
+  it('applies to any anchored heading in the description', () => {
+    expect(TRAVEL_FIRST_SCREEN_STYLES).toContain(`${targets}{scroll-margin-top:${F.anchorGapPx}px}`)
+    expect(TRAVEL_FIRST_SCREEN_STYLES).not.toContain('[id^="travel-answer-"]')
+  })
+
+  it('matches heading ids, empty summary spans and editor anchors around heading text', () => {
+    document.body.innerHTML = `<div data-testid="travel-details-description">
+      <h3 id="wroclaw-2026">Вроцлав</h3>
+      <h2 id="travel-answer-x"><span id="travel-answer-x-a"></span>Коротко</h2>
+      <h3><span id="editor-anchor">Вроцлав</span></h3>
+      <p id="not-a-heading">текст</p>
+    </div>`
+    const matched = [...document.querySelectorAll(targets)].map((el) => el.id)
+    expect(matched).toEqual(['wroclaw-2026', 'travel-answer-x', 'travel-answer-x-a', 'editor-anchor'])
+  })
+
+  it('adds the sticky quick-jumps bar on mobile only', () => {
+    const mobile = TRAVEL_FIRST_SCREEN_STYLES.split(`@media(max-width:${F.mobileMaxWidth}){`)[1].split('\n}\n')[0]
+    expect(mobile).toContain(`${targets}{scroll-margin-top:${F.anchorGapPx + F.quickJumpsStickyPx}px}`)
+    const desktop = TRAVEL_FIRST_SCREEN_STYLES.split(`@media(min-width:${F.desktopMinWidth}){`)[1]
+    expect(desktop).not.toContain('scroll-margin-top')
+  })
+
+  it('matches the height of the sticky bar style', () => {
+    // The bar is sticky on web only, so read its web branch.
+    const original = Object.getOwnPropertyDescriptor(Platform, 'OS')
+    Object.defineProperty(Platform, 'OS', { configurable: true, get: () => 'web' })
+    try {
+      const bar = getTravelDetailsHeroStyles({ background: '#fff', borderLight: '#eee', primary: '#000', boxShadows: {} } as never)
+        .quickJumpStickyMobile as { position?: string; paddingTop?: number; paddingBottom?: number }
+      expect(bar.position).toBe('sticky')
+      expect(F.quickJumpsStickyPx).toBe(
+        Number(bar.paddingTop) + Number(bar.paddingBottom) + DESIGN_TOKENS.touchTarget.minHeight + 1,
+      )
+    } finally {
+      if (original) Object.defineProperty(Platform, 'OS', original)
+    }
   })
 })
