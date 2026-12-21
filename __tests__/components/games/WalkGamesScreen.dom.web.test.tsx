@@ -320,3 +320,21 @@ it('allows offline bingo only with a valid locale and edition-specific cached de
   expect(mockQueryData).toHaveBeenCalledWith(['games', 'activity', 'road-bingo', 'ru'])
   expect(mockLinks).toContain('/games/road-bingo?from=catalog')
 })
+
+it('links a published hunt from the online hub but does not claim cached hunts work offline', () => {
+  const hunt: GameActivity = {
+    ...mockManifestActivities[0], id: 'hunt-kolozha', legacyId: '', origin: 'api', kind: 'hunt',
+    title: 'Детали Коложи', summary: 'Найди деталь на месте.', situations: ['walk'], worksOffline: false,
+  }
+  mockCatalog.data = [hunt]
+  const { rerender } = testDom.render(createElement(WalkGamesScreen))
+  expect(mockLinks).toContain('/games/hunt-kolozha?from=catalog')
+  expect(testDom.screen.getByRole('heading', { level: 2, name: translate('gamesStatic:huntKind') })).toBeTruthy()
+  expect(testDom.screen.getByRole('heading', { level: 3, name: 'Детали Коложи' })).toBeTruthy()
+  mockLinks.length = 0
+  mockOnline = false
+  mockQueryData.mockReturnValue(hunt)
+  rerender(createElement(WalkGamesScreen))
+  expect(mockLinks).not.toContain('/games/hunt-kolozha?from=catalog')
+  expect(testDom.screen.getByText('Нужен интернет')).toBeTruthy()
+})

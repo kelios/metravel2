@@ -93,7 +93,7 @@ function isPublishedSheet(activity: GameActivity): boolean {
 }
 
 function isCatalogActivity(activity: GameActivity): boolean {
-  return activity.kind === 'quiz' || activity.kind === 'deck' || activity.kind === 'bingo' ||
+  return activity.kind === 'quiz' || activity.kind === 'deck' || activity.kind === 'bingo' || (activity.kind === 'hunt' && activity.origin === 'api') ||
     isColoringBook(activity) || isPublishedSheet(activity) ||
     (activity.kind === 'route-tasks' && routeTaskTravelPath(activity) !== null)
 }
@@ -106,6 +106,7 @@ function groupCatalog(activities: GameActivity[]) {
     routeTasks: activities.filter(activity => activity.kind === 'route-tasks' && routeTaskTravelPath(activity) !== null),
     books: activities.filter(isColoringBook),
     bingo: activities.filter(activity => activity.kind === 'bingo'),
+    hunts: activities.filter(activity => activity.kind === 'hunt' && activity.origin === 'api'),
     sheets: activities.filter(isPublishedSheet),
   }
 }
@@ -326,6 +327,14 @@ export default function WalkGamesScreen() {
                 {data.routeTasks.map(edition => <RouteTaskCard key={edition.id} edition={edition} completion={completionLabel(edition)} />)}
               </View>
             </GamesSection>}
+
+            {data.hunts.length > 0 && (
+              <GamesSection icon="search" title={t('gamesStatic:huntKind')}>
+                <View style={gameCardStyles.grid}>
+                  {data.hunts.map(activity => <PublishedActivityCard key={activity.id} activity={activity} />)}
+                </View>
+              </GamesSection>
+            )}
 
             {data.bingo.length > 0 && (
               <GamesSection icon="check-square" title={t('gamesStatic:bingoKind')}>
