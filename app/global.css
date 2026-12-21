@@ -433,8 +433,10 @@ select:focus-visible {
   -webkit-hyphens: auto;
 }
 
-/* Ensure cards don't overflow */
-[data-testid*="travel"],
+/* Ensure cards don't overflow. A modal dialog keeps its own max-width: a
+   `travel-…` testID on a centred sheet would otherwise stretch it to the
+   viewport (#4357: the point access dialog went 1408px wide on desktop). */
+[data-testid*="travel"]:not([aria-modal="true"]),
 [class*="card"],
 [class*="Card"] {
   box-sizing: border-box !important;
