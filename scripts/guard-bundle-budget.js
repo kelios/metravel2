@@ -1217,6 +1217,8 @@ if (JSON_OUT) {
   )
 } else {
   console.log(`Bundle budget check — tolerance ±${budget.tolerancePct || 0}%`)
+  const runtimeDrift = require('./ensure-node-version').describeRuntimeDrift()
+  if (runtimeDrift) console.warn(`  warning: ${runtimeDrift.split('\n').join('\n    ')}`)
   console.log(
     `  release total: ${toKB(totalRaw)} KB raw / ${toKB(totalGzip)} KB gzip / ` +
       `${toKB(totalBrotli)} KB brotli (${chunks.size} chunks; deferred: ${toKB(deferredRaw)} KB raw / ` +

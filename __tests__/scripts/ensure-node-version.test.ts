@@ -16,6 +16,7 @@ const {
   assertSupportedNode,
   buildUnsupportedMessage,
   candidateBinDirs,
+  describeRuntimeDrift,
   findSupportedNodeHint,
   isSupportedVersion,
 } = require('@/scripts/ensure-node-version')
@@ -121,6 +122,24 @@ describe('findSupportedNodeHint', () => {
     readdir.mockRestore()
   })
 
+  it('prefers the pinned build over an earlier supported Node 22', () => {
+    const pinned = fs.readFileSync(path.join(__dirname, '..', '..', '.node-version'), 'utf8').trim()
+    const readdir = mockLayout({ '/opt/homebrew/opt': ['node@22', 'node'] })
+    const exists = jest.spyOn(fs, 'existsSync').mockReturnValue(true)
+    const exec = execFor({
+      '/opt/homebrew/opt/node@22/bin': 'v22.13.1\n',
+      '/opt/homebrew/opt/node/bin': `v${pinned}\n`,
+    })
+
+    expect(findSupportedNodeHint({ env: {}, homeDir: '/home/u', exec })).toEqual({
+      version: `v${pinned}`,
+      binDir: '/opt/homebrew/opt/node/bin',
+    })
+
+    readdir.mockRestore()
+    exists.mockRestore()
+  })
+
   it('does not run a binary that is not on disk', () => {
     const readdir = mockLayout({ '/opt/homebrew/opt': ['node@22'] })
     const exists = jest.spyOn(fs, 'existsSync').mockReturnValue(false)
@@ -183,5 +202,35 @@ describe('assertSupportedNode', () => {
   it('accepts the Node this suite is running on', () => {
     expect(() => assertSupportedNode(process.version)).not.toThrow()
     expect(os.homedir()).toBeTruthy()
+  })
+})
+
+describe('describeRuntimeDrift', () => {
+  // Real values from 20.12.2026: the same commit, two Macs, two budget verdicts.
+  const official = { node: '22.24.0', zlib: '1.4-02826db', brotli: '1.1.0' }
+  const homebrew = { node: '22.23.4', zlib: '1.2.12', brotli: '1.2.1' }
+
+  it('is silent on the pinned official build', () => {
+    expect(describeRuntimeDrift(official, '22.24.0')).toBeNull()
+  })
+
+  it('names a Homebrew build by its system zlib even on the pinned version', () => {
+    const message = describeRuntimeDrift({ ...homebrew, node: '22.24.0' }, '22.24.0')
+
+    expect(message).toContain('zlib 1.2.12 is a system library')
+    expect(message).not.toContain('is not the pinned')
+    expect(message).toContain('nvm install 22.24.0')
+  })
+
+  it('names a version that differs from the pin', () => {
+    expect(describeRuntimeDrift({ ...official, node: '22.13.1' }, '22.24.0')).toContain(
+      'Node 22.13.1 is not the pinned 22.24.0',
+    )
+  })
+
+  it('reads the pin from .node-version by default', () => {
+    const pinned = fs.readFileSync(path.join(__dirname, '..', '..', '.node-version'), 'utf8').trim()
+
+    expect(describeRuntimeDrift({ ...official, node: pinned })).toBeNull()
   })
 })

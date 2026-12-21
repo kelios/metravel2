@@ -21,6 +21,13 @@ cp .env.dev .env
 остановит install/quality-gate/build/env entrypoint с подсказкой выполнить
 `nvm use` в корне проекта.
 
+На всех машинах стоит одна и та же **официальная** сборка из `.node-version`
+(`nvm install`), не Homebrew. Бюджет бандла меряет gzip/Brotli рантаймом Node, а
+Homebrew-Node линкует системный zlib 1.2.12 вместо встроенного: 20.12.2026 один
+коммит дал 4 081 543 B gzip на одном Mac и 4 066 306 B на другом. Если рантайм
+отличается от закреплённого, `ensure-node-version.js` и `guard:bundle-budget`
+печатают предупреждение — такой вердикт бюджета не сравнивают с другой машиной.
+
 ## Start
 
 The default verification target of this machine is the local stack: local Django
