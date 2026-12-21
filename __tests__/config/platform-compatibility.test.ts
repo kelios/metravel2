@@ -248,7 +248,8 @@ describe('Platform Compatibility Tests', () => {
         expect(appConfig.expo[platform].userInterfaceStyle ?? appConfig.expo.userInterfaceStyle)
           .toBe('automatic');
       }
-      const nativeInfo = require('plist').parse(readRepoFile('ios/metravel/Info.plist'));
+      // Expo ships a CommonJS plist parser; the incidental root plist package is ESM.
+      const nativeInfo = require('@expo/plist').default.parse(readRepoFile('ios/metravel/Info.plist'));
       expect(nativeInfo.UIUserInterfaceStyle).toBe('Automatic');
     });
 

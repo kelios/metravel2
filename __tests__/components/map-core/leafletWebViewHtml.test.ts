@@ -238,10 +238,11 @@ describe('buildNativeMapHtml — engine regression invariants', () => {
     const commitLocationIndex = html.indexOf('map.__realUserLocation = [lat, lng]');
     expect(addMarkerIndex).toBeGreaterThan(-1);
     expect(commitLocationIndex).toBeGreaterThan(addMarkerIndex);
+    const scheduleClusterLayout = 'if (window.__metravelScheduleCatalogClusterLayout) window.__metravelScheduleCatalogClusterLayout();';
     expect(html).toContain(
-      'userLayer.clearLayers();\n              map.__realUserLocation = null;\n              return false;',
+      `userLayer.clearLayers();\n              map.__realUserLocation = null;\n              ${scheduleClusterLayout}\n              return false;`,
     );
-    expect(html).toContain('map.__realUserLocation = null;\n            return false;');
+    expect(html).toContain(`map.__realUserLocation = null;\n            ${scheduleClusterLayout}\n            return false;`);
   });
 
   it('replaces the user layer without duplicates and never centers after a failed render', () => {
