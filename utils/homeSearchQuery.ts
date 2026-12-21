@@ -28,9 +28,14 @@ export function writeHomeSearchQuery(query: string): void {
   }
 }
 
+/** Адрес выдачи по запросу; пустой запрос адреса не даёт (#4374: поле на 404). */
+export function buildSearchQueryHref(rawQuery: string): string | null {
+  const query = rawQuery.trim()
+  return query ? `/search?search=${encodeURIComponent(query)}` : null
+}
+
 /** Запоминает отправленный с героя запрос и возвращает адрес выдачи. */
 export function rememberHomeHeroSearch(rawQuery: string): string {
-  const query = rawQuery.trim()
-  writeHomeSearchQuery(query)
-  return query ? `/search?search=${encodeURIComponent(query)}` : '/search'
+  writeHomeSearchQuery(rawQuery)
+  return buildSearchQueryHref(rawQuery) ?? '/search'
 }

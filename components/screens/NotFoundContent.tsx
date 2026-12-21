@@ -2,7 +2,7 @@ import { goBackOrReplace } from '@/utils/backNavigation'
 import { Stack, router } from 'expo-router'
 import type { Href } from 'expo-router'
 import { Platform, StyleSheet } from 'react-native'
-import { useEffect, useMemo } from 'react'
+import { Suspense, useEffect, useMemo } from 'react'
 
 import InstantSEO from '@/components/seo/LazyInstantSEO'
 import { NOT_FOUND_NAVIGATION_ID } from '@/components/layout/documentView'
@@ -12,6 +12,10 @@ import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useThemedColors } from '@/hooks/useTheme'
 import { headingLevel1Props, webAccessibilityProps } from '@/utils/webProps'
 import { translate as i18nT } from '@/i18n'
+import { useLocaleRevision } from '@/i18n/useLocaleRevision'
+import { lazyHydratedInPlace } from '@/utils/lazyHydratedInPlace'
+import { notFoundRecoveryLayout } from './notFoundRecoveryLayout'
+import type { NotFoundRecoveryPart } from './NotFoundRecovery'
 import {
   takeUnknownCityHydrationPath,
   UNKNOWN_CITY_NOT_FOUND_ELEMENT_ID,
@@ -22,6 +26,46 @@ const catalogueLinks = [
   { href: '/quests', label: 'navigationStatic:breadcrumb.quests' },
   { href: '/books', label: 'books:back' },
 ] as const
+
+// #4374: поиск и популярные маршруты главной — отложенный чанк. Этот экран
+// статически держит `RootDocumentStack`, то есть он в `_layout` каждой страницы;
+// набор главной туда не попадает. Готовый чанк гидрируется на месте, иначе
+// серверная разметка ждёт его, а резерв ниже повторяет геометрию блока.
+const NotFoundRecovery = lazyHydratedInPlace<{ part: NotFoundRecoveryPart }>(
+  () => import('./NotFoundRecovery'),
+)
+
+function NotFoundRecoveryReserve({ part }: { part: NotFoundRecoveryPart }) {
+  const locale = useLocaleRevision()
+  if (part === 'search') {
+    return (
+      <View
+        style={[notFoundRecoveryLayout.search, locale === 'en' && notFoundRecoveryLayout.searchWithExamples]}
+      />
+    )
+  }
+  return (
+    <View style={notFoundRecoveryLayout.popular}>
+      <View style={{ height: notFoundRecoveryLayout.popularTitle.lineHeight }} />
+      <View style={notFoundRecoveryLayout.popularRow}>
+        {[0, 1, 2].map((index) => (
+          <View key={index} style={[notFoundRecoveryLayout.popularCard, { borderColor: 'transparent' }]}>
+            <View style={notFoundRecoveryLayout.popularImage} />
+            <View style={notFoundRecoveryLayout.popularCardTitle} />
+          </View>
+        ))}
+      </View>
+    </View>
+  )
+}
+
+function NotFoundRecoverySlot({ part }: { part: NotFoundRecoveryPart }) {
+  return (
+    <Suspense fallback={<NotFoundRecoveryReserve part={part} />}>
+      <NotFoundRecovery part={part} />
+    </Suspense>
+  )
+}
 
 // Содержимое экрана «страница не найдена», общее для catch-all маршрута
 // `app/[...missing].tsx`, его web-адаптера и экранов, которые прячутся за
@@ -75,6 +119,8 @@ export function NotFoundContent() {
           <Text style={styles.subtitle}>
             {i18nT('shared:app.missing.pohozhe_vy_pereshli_po_nevernoy_ssylke_ili_s_3d66babf')}</Text>
 
+          {isWeb && <NotFoundRecoverySlot part="search" />}
+
           <Button
             variant="primary"
             label={i18nT('shared:app.missing.na_glavnuyu_58d8ad67')}
@@ -100,6 +146,8 @@ export function NotFoundContent() {
               ))}
             </View>
           )}
+
+          {isWeb && <NotFoundRecoverySlot part="routes" />}
 
           <Button
             variant="ghost"
