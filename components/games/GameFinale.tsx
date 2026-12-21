@@ -43,18 +43,18 @@ export function GameNextStepRow({ step }: { step: GameNextStep }) {
 }
 
 /** Таблица очков по игрокам; победитель назван словом, а не только цветом. */
-function Scoreboard({ scores, label }: { scores: readonly number[]; label: 'team' | 'player' }) {
+function Scoreboard({ scores, label, points }: { points: boolean; scores: readonly number[]; label: 'team' | 'player' }) {
   const { t } = useTranslation()
   const leaders = gameLeaders(scores)
   return (
     <View style={styles.group} testID="game-scoreboard">
       <Heading level={2} style={styles.nextTitle}>{t('gamesStatic:scoreboardTitle')}</Heading>
       {scores.map((score, player) => (
-        <View key={player} style={styles.scoreRow}>
+        <View key={player} testID={`game-score-row-${player}`} style={styles.scoreRow}>
           {label === 'team'
             ? <Body variant="strong">{t('gamesStatic:quizTeamName', { number: formatInteger(player + 1) })}</Body>
             : <GamePlayerBadge player={player} />}
-          <Body variant="strong">{t('gamesStatic:scorePlayer', { value1: formatInteger(score) })}</Body>
+          <Body variant="strong">{t(points ? 'gamesStatic:miniPoints' : 'gamesStatic:scorePlayer', { value1: formatInteger(score) })}</Body>
           {leaders.includes(player) && <Body variant="small" muted>{t('gamesStatic:scoreboardLeader')}</Body>}
         </View>
       ))}
@@ -96,7 +96,7 @@ export default function GameFinale({ activity, title, summary, result, scores, s
           <Body variant="large">{summary}</Body>
         </View>
       </View>
-      {scores && <Scoreboard scores={scores} label={scoreLabel} />}
+      {scores && <Scoreboard scores={scores} label={scoreLabel} points={result.kind === 'mini-game'} />}
       {nextStep && <GameNextStepRow step={nextStep} />}
       <View ref={actionsRef} style={styles.actions}>
         <Button

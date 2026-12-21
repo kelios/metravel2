@@ -16,7 +16,7 @@ import type { GameActivity } from './gameActivity'
 import { gameActivityTitle } from './gameActivityText'
 
 export type GameShareStatus = 'idle' | 'busy' | 'copied' | 'failed'
-export type GameResult = { score: number; total: number; kind: 'quiz' | 'deck' }
+export type GameResult = { score: number; total: number; kind: 'quiz' | 'deck' | 'mini-game' }
 
 /** Знак на штампе финала и на карточке: код страны или первое слово названия. */
 export function gameStampMark(activity: Pick<GameActivity, 'countryCodes' | 'title'>): string {
@@ -74,7 +74,8 @@ export function useGameResultShare(activity: GameActivity, result: GameResult) {
     try {
       // Без `await` до шеринга, если рисовальщик готов: жест должен дожить до `navigator.share`.
       const render = renderRef.current ?? (await loadGameCardRenderer().catch(() => null))
-      const label = i18nT(result.kind === 'quiz' ? 'gamesStatic:shareQuizLabel' : 'gamesStatic:shareDeckLabel')
+      const label = result.kind === 'mini-game' ? i18nT('gamesStatic:miniShare')
+        : i18nT(result.kind === 'quiz' ? 'gamesStatic:shareQuizLabel' : 'gamesStatic:shareDeckLabel')
       const image = renderGameResultCard(render, {
         eyebrow: i18nT('gamesStatic:shareEyebrow'),
         title,

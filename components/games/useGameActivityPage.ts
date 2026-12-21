@@ -11,6 +11,7 @@ import { parseGameActivitySlug } from './gameActivityAddress'
 import { gameQueryKeys } from './gameQueryKeys'
 import { isGameActivityNotFound } from './gameActivityNotFound'
 import type { GameActivityLoaderPayload } from './gameActivityRouteLoader'
+import { parseMiniGameEdition } from './gameQuestionData'
 import { passportEntry } from './passport/passport'
 import { rememberEntry } from './passport/passportCache'
 import { useGameActivity, useGameCatalog } from './useGameActivities'
@@ -59,11 +60,21 @@ export function resolveGameActivityPage({ slug, loader, catalog, detail, allowWo
       ? { status: 'found', activity: fromLoader } : { status: 'loading' }
     return detail.data?.kind === 'worksheet' ? { status: 'found', activity: detail.data } : { status: 'not_found' }
   }
+  const missing = isNotFoundError(detail.error) || (detail.error as { status?: number } | null)?.status === 410
+  // У мини-игры нет запасного файла. Механика, привязки и редакция берутся из одной детали.
+  if (listed?.kind === 'mini-game' || detail.data?.kind === 'mini-game' || fromLoader?.kind === 'mini-game') {
+    if (detail.data === null || missing) return { status: 'not_found' }
+    const edition = detail.data ?? fromLoader
+    if (edition?.id === slug && parseMiniGameEdition(edition)) return { status: 'found', activity: edition }
+    if (detail.isPaused) return { status: 'error' }
+    if (detail.isPending) return { status: 'loading' }
+    return { status: detail.error ? 'error' : 'not_found' }
+  }
   const activity = withDetail(listed, detail.data ?? null) ?? fromLoader
   if (activity) return { status: 'found', activity }
   if (catalog.isPending || detail.isPending) return { status: 'loading' }
   // Список не собрался ни из каталога, ни из манифеста — это сбой сети, а не «такой игры нет».
-  if (catalog.isError) return { status: 'error' }
+  if (catalog.isError || (detail.error && !missing)) return { status: 'error' }
   return { status: 'not_found' }
 }
 
@@ -79,6 +90,7 @@ export function resolveGameActivityPage({ slug, loader, catalog, detail, allowWo
 export function keepGameContent(pinned: GameActivity | null, next: GameActivity): GameActivity {
   if (next.kind === 'worksheet') return next
   if (!pinned || pinned.id !== next.id || pinned.kind !== next.kind) return next
+  if (pinned.kind === 'mini-game' && (pinned.engine !== next.engine || pinned.edition !== next.edition)) return pinned
   if (pinned.origin === next.origin && gameEditionKey(pinned) === gameEditionKey(next)) return next
   return {
     ...next,

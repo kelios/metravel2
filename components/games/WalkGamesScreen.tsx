@@ -101,7 +101,7 @@ function isPublishedPrint(activity: GameActivity): boolean {
 }
 
 function isCatalogActivity(activity: GameActivity): boolean {
-  return activity.kind === 'quiz' || activity.kind === 'deck' || activity.kind === 'bingo' || (activity.kind === 'hunt' && activity.origin === 'api') ||
+  return activity.kind === 'quiz' || activity.kind === 'deck' || activity.kind === 'bingo' || ((activity.kind === 'hunt' || activity.kind === 'mini-game') && activity.origin === 'api') ||
     isColoringBook(activity) || isPublishedPrint(activity) ||
     (activity.kind === 'route-tasks' && routeTaskTravelPath(activity) !== null)
 }
@@ -111,6 +111,7 @@ function groupCatalog(activities: GameActivity[]) {
   return {
     quizzes: activities.filter(activity => activity.kind === 'quiz'),
     decks: activities.filter(activity => activity.kind === 'deck'),
+    miniGames: activities.filter(activity => activity.kind === 'mini-game'),
     routeTasks: activities.filter(activity => activity.kind === 'route-tasks' && routeTaskTravelPath(activity) !== null),
     books: activities.filter(isColoringBook),
     bingo: activities.filter(activity => activity.kind === 'bingo'),
@@ -236,7 +237,7 @@ export default function WalkGamesScreen() {
   const locale = getActiveLocale()
   // worksOffline describes a game's rules, not whether its playable payload is on this device.
   const available = offline ? matches?.filter(game => {
-    if (game.kind === 'hunt' || game.kind === 'worksheet') return false
+    if (game.kind === 'hunt' || game.kind === 'worksheet' || game.kind === 'mini-game') return false
     if (game.kind === 'bingo') {
       // A web Bingo round needs the exact cached detail edition and valid payload.
       // Native saved packages do not yet include this format.
@@ -355,6 +356,13 @@ export default function WalkGamesScreen() {
                 <View style={gameCardStyles.grid}>
                   {data.books.map(book => <ColoringBookCard key={book.id} book={book} />)}
                   {data.sheets.map(activity => <PublishedActivityCard key={activity.id} activity={activity} />)}
+                </View>
+              </GamesSection>
+            )}
+            {data.miniGames.length > 0 && (
+              <GamesSection icon="grid" title={t('gamesStatic:miniTitle')}>
+                <View style={gameCardStyles.grid}>
+                  {data.miniGames.map(game => <PublishedActivityCard key={game.id} activity={game} />)}
                 </View>
               </GamesSection>
             )}

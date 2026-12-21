@@ -1,7 +1,8 @@
 import { WALK_DECK_TITLES } from '@/data/walkGames/deckTitles'
 import { ROAD_QUIZ_TITLES } from '@/data/walkGames/quizTitles'
 import { devWarn } from '@/utils/logger'
-import { GAME_SLUG_PATTERN, manifestActivitySlug } from './gameActivityAddress'
+import { GAME_SLUG_PATTERN, manifestActivitySlug, parseGameActivitySlug } from './gameActivityAddress'
+import { parseMiniGameEdition, type MiniGameEdition } from './gameQuestionData'
 import type { ColoringSheet, GamesMediaManifest, ManifestActivityMeta } from './gamesMedia'
 
 /**
@@ -12,11 +13,12 @@ import type { ColoringSheet, GamesMediaManifest, ManifestActivityMeta } from './
  */
 
 /**
- * Виды, которые умеет эта сборка. В контракте их больше (`mini-game`):
+ * Виды, которые умеет эта сборка. Новый
  * вид попадает сюда вместе со своей механикой, до тех пор его занятия пропускаются.
  */
-export const GAME_ACTIVITY_KINDS = ['quiz', 'deck', 'coloring', 'route-tasks', 'bingo', 'hunt', 'worksheet'] as const
+export const GAME_ACTIVITY_KINDS = ['quiz', 'deck', 'coloring', 'route-tasks', 'bingo', 'hunt', 'worksheet', 'mini-game'] as const
 export type GameActivityKind = (typeof GAME_ACTIVITY_KINDS)[number]
+const MINI_GAME_ENGINES: readonly MiniGameEdition['kind'][] = ['reveal', 'memory', 'truefalse', 'estimate']
 
 export const GAME_AUDIENCES = ['kids', 'family', 'couple', 'friends', 'solo'] as const
 export type GameAudience = (typeof GAME_AUDIENCES)[number]
@@ -52,6 +54,7 @@ export type GameActivity = {
   /** Идентификатор манифеста v1; пустой у занятия, родившегося в каталоге. Уникален только внутри вида. */
   legacyId: string
   kind: GameActivityKind
+  engine?: MiniGameEdition['kind']
   edition: number
   title: string
   summary: string
@@ -141,6 +144,17 @@ export function isWorksheetPdf(value: unknown): value is string {
     /^https:\/\/metravel\.by\/travel-games-media\/[a-z0-9][a-z0-9_-]*\/[a-z0-9][a-z0-9_-]*\.pdf$/.test(value)
 }
 
+export function parseBindings(value: unknown): GameActivityBinding[] {
+  if (!Array.isArray(value)) return []
+  return value.flatMap(entry => {
+    const binding = record(entry)
+    const targetType = GAME_BINDING_TARGETS.find(target => target === binding?.target_type)
+    if (!binding || !targetType || !text(binding.target_id)) return []
+    return [{ targetType, targetId: text(binding.target_id), label: text(binding.label) || null,
+      travelSlug: text(binding.travel_slug) || null, questCityId: integer(binding.quest_city_id, 1) }]
+  })
+}
+
 function range(minValue: unknown, maxValue: unknown, floor: number): { min: number | null; max: number | null } {
   const min = integer(minValue, floor)
   const max = integer(maxValue, floor)
@@ -154,8 +168,15 @@ function range(minValue: unknown, maxValue: unknown, floor: number): { min: numb
 export function parseGameActivityCard(value: unknown): GameActivity | null {
   const dto = record(value)
   if (!dto || typeof dto.slug !== 'string' || dto.slug.length > 100 || !GAME_SLUG_PATTERN.test(dto.slug)) return null
-  // Механика есть только у вида `mini-game`, которого эта сборка не знает.
-  if (!known(GAME_ACTIVITY_KINDS, dto.kind) || text(dto.engine)) return null
+  if (!known(GAME_ACTIVITY_KINDS, dto.kind)) return null
+  const engine = MINI_GAME_ENGINES.find(candidate => candidate === dto.engine)
+  if (dto.kind === 'mini-game') {
+    if (!engine || !parseGameActivitySlug(dto.slug)) return null
+    // У списка нет поля payload. Если сервер прислал его явно, проверяем выпуск целиком.
+    if ('payload' in dto && !parseMiniGameEdition({
+      kind: dto.kind, engine, payload: dto.payload, bindings: parseBindings(dto.bindings),
+    })) return null
+  } else if (text(dto.engine)) return null
   const edition = integer(dto.edition, 1)
   const title = text(dto.title)
   if (edition === null || !title) return null
@@ -176,6 +197,7 @@ export function parseGameActivityCard(value: unknown): GameActivity | null {
     id: dto.slug,
     legacyId: text(dto.legacy_id),
     kind: dto.kind,
+    ...(engine ? { engine } : {}),
     edition,
     title,
     summary: text(dto.summary),

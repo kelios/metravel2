@@ -116,7 +116,8 @@ export function gameActivityQueryOptions(slug: string, lang: string) {
 /** Занятие с содержанием и привязками по его адресу. `data: null` — занятие этой сборке недоступно. */
 export function useGameActivity(slug: string | undefined) {
   const lang = useContentLanguage()
-  return useQuery(gameActivityQueryOptions(slug ?? '', lang))
+  // Страница мини-игры ждёт деталь. Без сети запрос должен завершиться, как и запрос списка.
+  return useQuery({ ...gameActivityQueryOptions(slug ?? '', lang), networkMode: 'always' })
 }
 
 /** Занятия для статьи, точки, места, квеста, города или поездки; `universal` добавляет наборы без привязки. */

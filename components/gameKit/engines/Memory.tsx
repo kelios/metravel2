@@ -8,7 +8,7 @@ import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { formatInteger } from '@/i18n/format'
 import type { MemoryGame } from '../types'
 import { gameMemoryLayout, gameMemoryPairOf } from '../rules'
-import { GameResult, useGameKit } from '../GameProvider'
+import { GameResult, useGameKit, useGameTurn } from '../GameProvider'
 
 type Props = {
   game: MemoryGame
@@ -25,30 +25,37 @@ const MISMATCH_MS = 900
  * этого места видны списком со ссылками на статьи.
  */
 function Memory({ game, onComplete, onOpenLink }: Props) {
-  const { styles, t, prefix, paper, cover } = useGameKit()
+  const { styles, t, prefix, paper, cover, turn } = useGameKit()
   const layout = useMemo(() => gameMemoryLayout(game.pairs), [game.pairs])
   const [found, setFound] = useState<ReadonlySet<number>>(() => new Set())
   const [open, setOpen] = useState<number[]>([])
   const [moves, setMoves] = useState(0)
+  const { locked, answer } = useGameTurn(moves)
   const completed = useRef(false)
   const done = found.size === game.pairs.length
 
+  const onNext = turn?.onNext
   useEffect(() => {
     if (open.length !== 2) return undefined
-    const timer = setTimeout(() => setOpen([]), MISMATCH_MS)
+    const timer = setTimeout(() => {
+      setOpen([])
+      onNext?.()
+    }, MISMATCH_MS)
     return () => clearTimeout(timer)
-  }, [open])
+  }, [open, onNext])
 
   const flip = useCallback(
     (card: number) => {
-      if (done || open.length >= 2 || open.includes(card) || found.has(gameMemoryPairOf(card))) return
+      if (locked || done || open.length >= 2 || open.includes(card) || found.has(gameMemoryPairOf(card))) return
       if (open.length === 0) {
         setOpen([card])
         return
       }
       const first = open[0] as number
+      const matched = gameMemoryPairOf(first) === gameMemoryPairOf(card)
+      if (!answer(matched)) return
       setMoves((previous) => previous + 1)
-      if (gameMemoryPairOf(first) === gameMemoryPairOf(card)) {
+      if (matched) {
         const next = new Set(found).add(gameMemoryPairOf(card))
         setFound(next)
         setOpen([])
@@ -60,7 +67,7 @@ function Memory({ game, onComplete, onOpenLink }: Props) {
       }
       setOpen([first, card])
     },
-    [done, found, game.pairs.length, onComplete, open],
+    [answer, done, found, game.pairs.length, locked, onComplete, open],
   )
 
   return (
@@ -102,9 +109,9 @@ function Memory({ game, onComplete, onOpenLink }: Props) {
               <Pressable
                 key={card}
                 onPress={() => flip(card)}
-                disabled={faceUp}
+                disabled={faceUp || locked}
                 accessibilityRole="button"
-                accessibilityState={{ disabled: faceUp }}
+                accessibilityState={{ disabled: faceUp || locked }}
                 accessibilityLabel={
                   faceUp
                     ? isPhoto

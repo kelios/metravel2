@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { fetchWithTimeout } from '@/utils/fetchWithTimeout'
 import { gameMediaLocation } from '@/utils/games/gameMediaLocation'
 import { buildQuestPath, buildTravelPath, SITE_CANONICAL_ORIGIN } from '@/utils/routePaths'
+import { isGamePhotoPath } from './gameQuestionData'
 import { gameQueryKeys } from './gameQueryKeys'
 
 const MEDIA_ROOT = '/travel-games-media'
@@ -235,7 +236,7 @@ function parseQuizPhoto(value: unknown): QuizQuestion['photo'] {
   try {
     const url = new URL(photo.url, SITE_CANONICAL_ORIGIN)
     if (url.origin !== SITE_CANONICAL_ORIGIN || url.username || url.password || url.search || url.hash ||
-        !/^\/travel-games-media\/[a-z0-9_-]+\/[a-z0-9_-]+\.webp$/.test(url.pathname)) return undefined
+        !isGamePhotoPath(url.pathname)) return undefined
     return { url: url.href, alt: photo.alt.trim() }
   } catch {
     return undefined

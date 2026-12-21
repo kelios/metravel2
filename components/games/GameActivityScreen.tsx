@@ -25,6 +25,7 @@ import GameRoadBingoPage from './GameRoadBingoRuntime'
 import GameHuntPage from './GameHuntRuntime'
 import GameRouteTasksPage from './GameRouteTasksPage'
 import GameWorksheetPage from './GameWorksheetPage'
+import MiniGamePage from './MiniGamePage'
 import type { GameActivity } from './gameActivity'
 import { parseGameEntry, type GameEntry } from './gameActivityAddress'
 import { reportGameActivityEvent } from './gameActivityApi'
@@ -82,12 +83,15 @@ function GameActivityBody({ activity, entry, catalog }: {
       {activity.kind === 'quiz' || activity.kind === 'deck' ? <GamePlayPage activity={activity} source={source} nextStep={nextStep} />
         : activity.kind === 'coloring' ? <GameColoringPage activity={activity} source={source} nextStep={nextStep} />
           : activity.kind === 'worksheet' ? <GameWorksheetPage activity={activity} source={source} />
-            : activity.kind === 'bingo' || activity.kind === 'hunt' ? (
+            : activity.kind === 'route-tasks' ? <GameRouteTasksPage activity={activity} /> : (
               <Suspense fallback={<Body aria-live="polite">{t('gamesStatic:activityLoading')}</Body>}>
-                {activity.kind === 'bingo' ? <GameRoadBingoPage key={activity.edition} activity={activity} source={source} />
-                  : <GameHuntPage key={activity.edition} activity={activity} source={source} />}
+                {activity.kind === 'mini-game'
+                  ? <MiniGamePage key={activity.edition} activity={activity} source={source} nextStep={nextStep} />
+                  : activity.kind === 'hunt'
+                    ? <GameHuntPage key={activity.edition} activity={activity} source={source} />
+                    : <GameRoadBingoPage key={activity.edition} activity={activity} source={source} />}
               </Suspense>
-            ) : <GameRouteTasksPage activity={activity} />}
+            )}
     </>
   )
 }

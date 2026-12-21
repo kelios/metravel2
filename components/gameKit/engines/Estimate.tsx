@@ -3,10 +3,10 @@ import { type GestureResponderEvent, type LayoutChangeEvent, Pressable, StyleShe
 import Feather from '@expo/vector-icons/Feather'
 
 import Button from '@/components/ui/Button'
-import { formatInteger } from '@/i18n/format'
+import { formatInteger, formatNumber } from '@/i18n/format'
 import type { EstimateGame } from '../types'
 import { gameEstimateClamp, gameEstimateStars } from '../rules'
-import { GameResult, useGameKit } from '../GameProvider'
+import { GameResult, HostPrompt, ShowAnswerButton, useGameKit, useGameTurn } from '../GameProvider'
 
 type Props = {
   game: EstimateGame
@@ -43,8 +43,9 @@ const trackPressX = (event: GestureResponderEvent): number => {
  * число и снежинки по точности. Засчитывается, когда отвечены все вопросы.
  */
 function Estimate({ game, onComplete }: Props) {
-  const { styles, t, prefix, paper } = useGameKit()
+  const { styles, t, prefix, paper, turn } = useGameKit()
   const [index, setIndex] = useState(0)
+  const { host, locked, answer, advance } = useGameTurn(index)
   const [stars, setStars] = useState<number[]>([])
   const [answered, setAnswered] = useState(false)
   const [width, setWidth] = useState(0)
@@ -55,9 +56,9 @@ function Estimate({ game, onComplete }: Props) {
   const finished = stars.length === game.questions.length
 
   const set = useCallback((next: number) => {
-    if (!question || answered) return
+    if (!question || answered || locked) return
     setValue(gameEstimateClamp(question, next))
-  }, [answered, question])
+  }, [answered, locked, question])
 
   const onTrackPress = useCallback(
     (event: GestureResponderEvent) => {
@@ -71,84 +72,92 @@ function Estimate({ game, onComplete }: Props) {
 
   const submit = useCallback(() => {
     if (!question || answered) return
+    const earned = gameEstimateStars(question, host ? question.answer : value)
+    if (!answer(earned === 3)) return
     setAnswered(true)
-    const next = [...stars, gameEstimateStars(question, value)]
+    const next = [...stars, earned]
     setStars(next)
     if (next.length === game.questions.length && !completed.current) {
       completed.current = true
       onComplete()
     }
-  }, [answered, game.questions.length, onComplete, question, stars, value])
+  }, [answer, answered, game.questions.length, host, onComplete, question, stars, value])
 
   const goNext = useCallback(() => {
     const nextQuestion = game.questions[index + 1]
-    if (!nextQuestion) return
+    if (!nextQuestion || !advance()) return
     setIndex(index + 1)
     setAnswered(false)
     setValue(gameEstimateClamp(nextQuestion, (nextQuestion.min + nextQuestion.max) / 2))
-  }, [game.questions, index])
+  }, [advance, game.questions, index])
 
   if (!question) return null
   const total = stars.reduce((sum, value) => sum + value, 0)
   const share = (value - question.min) / (question.max - question.min)
   const answerShare = (question.answer - question.min) / (question.max - question.min)
   // Без разрядов: годы («1380 год») и высоты читаются одинаково на всех языках.
-  const shown = `${value} ${question.unit}`
+  const shownValue = (number: number) => turn ? formatNumber(number, { useGrouping: false }) : number
+  const shown = `${shownValue(value)} ${question.unit}`
   const earned = answered ? stars[stars.length - 1] ?? 0 : 0
 
   return (
     <View style={styles.wrap} testID={`${prefix}-estimate`}>
-      {index === 0 && !answered ? <Text style={styles.lead}>{t('game.estimate.lead')}</Text> : null}
+      {!host && index === 0 && !answered ? <Text style={styles.lead}>{t('game.estimate.lead')}</Text> : null}
       <Text style={styles.meta}>
         {t('game.estimate.counter', { value1: formatInteger(index + 1), value2: formatInteger(game.questions.length) })}
       </Text>
-      <Text style={[styles.softText, local.question]}>{question.question}</Text>
-      <Text style={[styles.softText, local.value]} accessibilityLiveRegion="polite" testID={`${prefix}-estimate-value`}>
-        {shown}
-      </Text>
-      <Pressable
-        onLayout={(event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width)}
-        onPress={onTrackPress}
-        disabled={answered}
-        accessibilityRole="adjustable"
-        accessibilityLabel={question.question}
-        accessibilityValue={{ min: question.min, max: question.max, now: value, text: shown }}
-        accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
-        onAccessibilityAction={(event) => set(value + (event.nativeEvent.actionName === 'increment' ? question.step : -question.step))}
-        style={local.track}
-        testID={`${prefix}-estimate-track`}
-      >
-        <View style={[local.rail, { backgroundColor: paper.edge }]} />
-        <View style={[local.fill, { width: `${share * 100}%`, backgroundColor: paper.gold }]} />
-        <View style={[local.thumb, { left: `${share * 100}%`, backgroundColor: paper.gold, borderColor: paper.paper }]} />
-        {answered ? <View style={[local.answer, { left: `${answerShare * 100}%`, backgroundColor: paper.success }]} testID={`${prefix}-estimate-answer-mark`} /> : null}
-      </Pressable>
-      <View style={local.scaleRow}>
-        <Text style={styles.meta}>{question.min}</Text>
-        <Text style={styles.meta}>{question.max}</Text>
-      </View>
+      {host ? <HostPrompt>{question.question}</HostPrompt> : <Text style={[styles.softText, local.question]}>{question.question}</Text>}
+      {!host && (
+        <>
+          <Text style={[styles.softText, local.value]} accessibilityLiveRegion="polite" testID={`${prefix}-estimate-value`}>
+            {shown}
+          </Text>
+          <Pressable
+            onLayout={(event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width)}
+            onPress={onTrackPress}
+            disabled={answered || locked}
+            accessibilityRole="adjustable"
+            accessibilityLabel={question.question}
+            accessibilityValue={{ min: question.min, max: question.max, now: value, text: shown }}
+            accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+            onAccessibilityAction={(event) => set(value + (event.nativeEvent.actionName === 'increment' ? question.step : -question.step))}
+            style={local.track}
+            testID={`${prefix}-estimate-track`}
+          >
+            <View style={[local.rail, { backgroundColor: paper.edge }]} />
+            <View style={[local.fill, { width: `${share * 100}%`, backgroundColor: paper.gold }]} />
+            <View style={[local.thumb, { left: `${share * 100}%`, backgroundColor: paper.gold, borderColor: paper.paper }]} />
+            {answered ? <View style={[local.answer, { left: `${answerShare * 100}%`, backgroundColor: paper.success }]} testID={`${prefix}-estimate-answer-mark`} /> : null}
+          </Pressable>
+          <View style={local.scaleRow}>
+            <Text style={styles.meta}>{shownValue(question.min)}</Text>
+            <Text style={styles.meta}>{shownValue(question.max)}</Text>
+          </View>
+        </>
+      )}
       {answered ? (
         <>
           <View style={styles.soft} accessibilityLiveRegion="polite" testID={`${prefix}-estimate-verdict`}>
-            <View style={local.starRow}>
+            {!host && <View style={local.starRow}>
               {STARS.map((star) => (
                 <Feather key={star} name="star" size={18} color={star <= earned ? paper.gold : paper.edge} />
               ))}
-            </View>
+            </View>}
             <Text style={styles.softTitle}>
-              {t('game.estimate.answer', { value1: `${question.answer} ${question.unit}` })}
+              {t('game.estimate.answer', { value1: `${shownValue(question.answer)} ${question.unit}` })}
             </Text>
             {question.fact ? <Text style={styles.softText}>{question.fact}</Text> : null}
           </View>
           {finished ? (
             <GameResult kind="estimate" score={total} max={game.questions.length * 3} />
           ) : (
-            <Button labelNumberOfLines={2} style={styles.button} label={t('game.estimate.next')} onPress={goNext} testID={`${prefix}-estimate-next`} />
+            <Button disabled={locked} labelNumberOfLines={2} style={styles.button} label={t('game.estimate.next')} onPress={goNext} testID={`${prefix}-estimate-next`} />
           )}
         </>
-      ) : (
+      ) : host ? <ShowAnswerButton onPress={submit} /> : (
         <View style={styles.columns}>
           <Button
+            disabled={locked}
             style={local.step}
             label="−"
             variant="outline"
@@ -156,8 +165,9 @@ function Estimate({ game, onComplete }: Props) {
             accessibilityLabel={t('game.estimate.less')}
             testID={`${prefix}-estimate-minus`}
           />
-          <Button labelNumberOfLines={2} style={local.submit} label={t('game.estimate.submit')} onPress={submit} testID={`${prefix}-estimate-submit`} />
+          <Button disabled={locked} labelNumberOfLines={2} style={local.submit} label={t('game.estimate.submit')} onPress={submit} testID={`${prefix}-estimate-submit`} />
           <Button
+            disabled={locked}
             style={local.step}
             label="+"
             variant="outline"

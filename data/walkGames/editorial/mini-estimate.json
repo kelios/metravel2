@@ -1,0 +1,306 @@
+{
+  "format": 1,
+  "activity": {
+    "slug": "ugadai-chislo",
+    "kind": "mini-game",
+    "engine": "estimate",
+    "title": "Угадай число. Как высоко мы в горах?",
+    "summary": "Три вершины и одно озеро в Польше. Угадайте высоту над уровнем моря с округлением до сотни метров.",
+    "payload": {
+      "schemaVersion": 1,
+      "game": {
+        "kind": "estimate",
+        "questions": [
+          {
+            "travelId": 461,
+            "question": "На какой высоте находится самый высокий пик Трёх Корон? Округлите до сотни метров.",
+            "min": 500,
+            "max": 2100,
+            "step": 100,
+            "answer": 1000,
+            "unit": "м",
+            "fact": "Окронглица поднимается на 982 м. До километра ей не хватает всего 18 м."
+          },
+          {
+            "travelId": 424,
+            "question": "Какова высота горы Любань с деревянной башней на вершине? Округлите до сотни метров.",
+            "min": 500,
+            "max": 2100,
+            "step": 100,
+            "answer": 1200,
+            "unit": "м",
+            "fact": "Высота Любани — 1211 м. С деревянной башни Юля смотрела на закат над Пенинами."
+          },
+          {
+            "travelId": 416,
+            "question": "Как высоко над уровнем моря поднимается Гевонт близ Закопане? Округлите до сотни метров.",
+            "min": 500,
+            "max": 2100,
+            "step": 100,
+            "answer": 1900,
+            "unit": "м",
+            "fact": "На вершине Гевонта, на высоте 1895 м над уровнем моря, стоит крест."
+          },
+          {
+            "travelId": 362,
+            "question": "На какой высоте лежит озеро Морское Око в Татрах? Округлите до сотни метров.",
+            "min": 500,
+            "max": 2100,
+            "step": 100,
+            "answer": 1400,
+            "unit": "м",
+            "fact": "Морское Око лежит на высоте 1395 м. Берег озера выше вершины Любани!"
+          }
+        ]
+      }
+    },
+    "sort_order": 33,
+    "audience": [
+      "kids",
+      "family",
+      "couple",
+      "friends",
+      "solo"
+    ],
+    "age_min": 8,
+    "players_min": 1,
+    "players_max": 6,
+    "situations": [
+      "waiting",
+      "home",
+      "car"
+    ],
+    "minutes_min": 1,
+    "minutes_max": 5,
+    "works_offline": false,
+    "plays_aloud": true
+  },
+  "bindings": [
+    {
+      "target_type": "travel",
+      "target_id": "362"
+    },
+    {
+      "target_type": "travel",
+      "target_id": "416"
+    },
+    {
+      "target_type": "travel",
+      "target_id": "424"
+    },
+    {
+      "target_type": "travel",
+      "target_id": "461"
+    }
+  ],
+  "translations": {
+    "be": {
+      "title": "Адгадай лік. Як высока мы ў гарах?",
+      "summary": "Тры вяршыні і адно возера ў Польшчы. Адгадайце вышыню над узроўнем мора з акругленнем да сотні метраў.",
+      "payload": {
+        "schemaVersion": 1,
+        "game": {
+          "kind": "estimate",
+          "questions": [
+            {
+              "travelId": 461,
+              "question": "Якая вышыня найвышэйшай вяршыні Трох Карон? Акругліце да сотні метраў.",
+              "min": 500,
+              "max": 2100,
+              "step": 100,
+              "answer": 1000,
+              "unit": "м",
+              "fact": "Вышыня Акронгліцы — 982 м. Да кіламетра ёй не хапае ўсяго 18 м."
+            },
+            {
+              "travelId": 424,
+              "question": "Якая вышыня гары Любань з драўлянай вежай на вяршыні? Акругліце да сотні метраў.",
+              "min": 500,
+              "max": 2100,
+              "step": 100,
+              "answer": 1200,
+              "unit": "м",
+              "fact": "Вышыня Любані — 1211 м. З драўлянай вежы Юля глядзела на захад сонца над Пенінамі."
+            },
+            {
+              "travelId": 416,
+              "question": "Як высока над узроўнем мора ўздымаецца Гевонт каля Закапанэ? Акругліце да сотні метраў.",
+              "min": 500,
+              "max": 2100,
+              "step": 100,
+              "answer": 1900,
+              "unit": "м",
+              "fact": "На вяршыні Гевонта, на вышыні 1895 м над узроўнем мора, стаіць крыж."
+            },
+            {
+              "travelId": 362,
+              "question": "На якой вышыні ляжыць возера Марское Вока ў Татрах? Акругліце да сотні метраў.",
+              "min": 500,
+              "max": 2100,
+              "step": 100,
+              "answer": 1400,
+              "unit": "м",
+              "fact": "Марское Вока ляжыць на вышыні 1395 м. Бераг возера вышэйшы за вяршыню Любані!"
+            }
+          ]
+        }
+      }
+    },
+    "uk": {
+      "title": "Вгадай число. Як високо ми в горах?",
+      "summary": "Три вершини й одне озеро в Польщі. Вгадайте висоту над рівнем моря з округленням до сотні метрів.",
+      "payload": {
+        "schemaVersion": 1,
+        "game": {
+          "kind": "estimate",
+          "questions": [
+            {
+              "travelId": 461,
+              "question": "Яка висота найвищої вершини Трьох Корон? Округліть до сотні метрів.",
+              "min": 500,
+              "max": 2100,
+              "step": 100,
+              "answer": 1000,
+              "unit": "м",
+              "fact": "Висота Окронглиці — 982 м. До кілометра їй бракує лише 18 м."
+            },
+            {
+              "travelId": 424,
+              "question": "Яка висота гори Любань із дерев’яною вежею на вершині? Округліть до сотні метрів.",
+              "min": 500,
+              "max": 2100,
+              "step": 100,
+              "answer": 1200,
+              "unit": "м",
+              "fact": "Висота Любані — 1211 м. З дерев’яної вежі Юля дивилася на захід сонця над Пенінами."
+            },
+            {
+              "travelId": 416,
+              "question": "Яка висота Гевонту поблизу Закопаного над рівнем моря? Округліть до сотні метрів.",
+              "min": 500,
+              "max": 2100,
+              "step": 100,
+              "answer": 1900,
+              "unit": "м",
+              "fact": "На вершині Гевонту, на висоті 1895 м над рівнем моря, стоїть хрест."
+            },
+            {
+              "travelId": 362,
+              "question": "На якій висоті лежить озеро Морське Око в Татрах? Округліть до сотні метрів.",
+              "min": 500,
+              "max": 2100,
+              "step": 100,
+              "answer": 1400,
+              "unit": "м",
+              "fact": "Морське Око лежить на висоті 1395 м. Берег озера вищий за вершину Любані!"
+            }
+          ]
+        }
+      }
+    },
+    "pl": {
+      "title": "Zgadnij liczbę. Jak wysoko jesteśmy?",
+      "summary": "Trzy szczyty i jedno jezioro w Polsce. Odgadnij wysokość nad poziomem morza w zaokrągleniu do setek metrów.",
+      "payload": {
+        "schemaVersion": 1,
+        "game": {
+          "kind": "estimate",
+          "questions": [
+            {
+              "travelId": 461,
+              "question": "Jak wysoki jest najwyższy wierzchołek Trzech Koron? Zaokrąglij do setek metrów.",
+              "min": 500,
+              "max": 2100,
+              "step": 100,
+              "answer": 1000,
+              "unit": "m",
+              "fact": "Okrąglica ma 982 m n.p.m. Do kilometra brakuje jej zaledwie 18 m."
+            },
+            {
+              "travelId": 424,
+              "question": "Jak wysoki jest Lubań z drewnianą wieżą na szczycie? Zaokrąglij do setek metrów.",
+              "min": 500,
+              "max": 2100,
+              "step": 100,
+              "answer": 1200,
+              "unit": "m",
+              "fact": "Lubań ma 1211 m n.p.m. Z drewnianej wieży Julia oglądała zachód słońca nad Pieninami."
+            },
+            {
+              "travelId": 416,
+              "question": "Ile metrów nad poziomem morza ma Giewont koło Zakopanego? Zaokrąglij do setek metrów.",
+              "min": 500,
+              "max": 2100,
+              "step": 100,
+              "answer": 1900,
+              "unit": "m",
+              "fact": "Na szczycie Giewontu, na wysokości 1895 m n.p.m., stoi krzyż."
+            },
+            {
+              "travelId": 362,
+              "question": "Na jakiej wysokości leży Morskie Oko w Tatrach? Zaokrąglij do setek metrów.",
+              "min": 500,
+              "max": 2100,
+              "step": 100,
+              "answer": 1400,
+              "unit": "m",
+              "fact": "Morskie Oko leży na wysokości 1395 m n.p.m. Brzeg jeziora jest wyżej niż szczyt Lubania!"
+            }
+          ]
+        }
+      }
+    },
+    "en": {
+      "title": "Guess the number. How high are we?",
+      "summary": "Three peaks and a lake in Poland. Guess how high each one is above sea level, to the nearest hundred metres.",
+      "payload": {
+        "schemaVersion": 1,
+        "game": {
+          "kind": "estimate",
+          "questions": [
+            {
+              "travelId": 461,
+              "question": "How high is the tallest peak of the Three Crowns? Round to the nearest hundred metres.",
+              "min": 500,
+              "max": 2100,
+              "step": 100,
+              "answer": 1000,
+              "unit": "m",
+              "fact": "Okrąglica rises to 982 m, just 18 m short of a kilometre."
+            },
+            {
+              "travelId": 424,
+              "question": "How high is Lubań, the peak with the wooden tower? Round to the nearest hundred metres.",
+              "min": 500,
+              "max": 2100,
+              "step": 100,
+              "answer": 1200,
+              "unit": "m",
+              "fact": "Lubań rises to 1,211 m. From the wooden tower, Yulia watched the sun set over the Pieniny Mountains."
+            },
+            {
+              "travelId": 416,
+              "question": "How high is Giewont, the mountain overlooking Zakopane? Round to the nearest hundred metres.",
+              "min": 500,
+              "max": 2100,
+              "step": 100,
+              "answer": 1900,
+              "unit": "m",
+              "fact": "A cross stands on the summit of Giewont, 1,895 m above sea level."
+            },
+            {
+              "travelId": 362,
+              "question": "How high is Lake Morskie Oko in the Tatras? Round to the nearest hundred metres.",
+              "min": 500,
+              "max": 2100,
+              "step": 100,
+              "answer": 1400,
+              "unit": "m",
+              "fact": "Morskie Oko lies at 1,395 m above sea level. Its shore is higher than the summit of Lubań!"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

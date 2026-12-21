@@ -10,7 +10,7 @@ import { readConsent } from '@/utils/consent'
  * Словарь и условия отправки — `docs/features/analytics-events.md` → «Игры».
  */
 
-export type GameKind = 'quiz' | 'deck' | 'coloring' | 'route-tasks' | 'bingo' | 'hunt' | 'worksheet'
+export type GameKind = 'quiz' | 'deck' | 'coloring' | 'route-tasks' | 'bingo' | 'hunt' | 'worksheet' | 'mini-game'
 /**
  * Откуда игрок пришёл: каталог, статья, блок занятий другой поверхности (квест, город
  * квестов, место, планировщик — `slot`) или прямой заход. Тот же словарь, что `SOURCES`

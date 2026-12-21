@@ -66,7 +66,7 @@ export function resolveGameActivityRoute(request: PublicRouteRequest, slug: stri
     try {
       const response = await fetchPublicRouteJsonResponse(request, `games/activities/${slug}/?lang=${CONTENT_LOCALE}`)
       const activity = response.ok ? parseGameActivityDetail(response.data) : null
-      if (activity) return { kind: 'activity', activity }
+      if (activity?.id === slug) return { kind: 'activity', activity }
       // Деталь, которую эта сборка не умеет показать, для страницы равна отсутствию занятия.
       catalogMissing = response.ok || response.status === 404 || response.status === 410
     } catch {

@@ -127,6 +127,7 @@ export function slotActivityNote(activity: GameActivity, t: (key: string) => str
     if (activity.kind === 'coloring') kind = t('gamesStatic:slotKindColoring')
     else if (activity.kind === 'hunt') kind = t('gamesStatic:huntKind')
     else if (activity.kind === 'bingo') kind = t('gamesStatic:bingoKind')
+    else if (activity.kind === 'mini-game') kind = t('gamesStatic:miniKind')
     else kind = t(activity.kind === 'quiz' ? 'gamesStatic:slotKindQuiz' : 'gamesStatic:slotKindDeck')
   }
   const parts = [kind, conditions]

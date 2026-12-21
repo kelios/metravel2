@@ -1,4 +1,3 @@
-import { router, type Href } from 'expo-router'
 import { memo, useMemo } from 'react'
 import { StyleSheet, View } from 'react-native'
 
@@ -14,16 +13,9 @@ import { useThemedColors } from '@/hooks/useTheme'
 import { applyAdventOverlay } from '@/services/advent/applyOverlay'
 import { getAdventCampaign } from '@/services/advent/loadCampaign'
 import { isDoorUnlocked, todayIsoOf } from '@/utils/advent/adventCalendar'
-import { openExternalUrl } from '@/utils/externalLinks'
-import { resolveSitePath } from '@/utils/siteLinks'
+import { handleRichTextLinkPress } from '@/utils/internalLinks'
 import { GAME_PAGE_MAX_WIDTH } from './GameIntro'
 import { GamesSection } from './GamesUi'
-
-function openGameLink(link: string) {
-  const path = resolveSitePath(link)
-  if (path) router.push(path as Href)
-  else void openExternalUrl(link)
-}
 
 function ReplayMedal({ title, caption }: { title: string; caption: string }) {
   return (
@@ -63,7 +55,7 @@ function CatalogReplay({ kind }: { kind: string }) {
             key={`${door.day}:${overlay?.locale ?? 'ru'}`}
             game={game}
             seed={`${campaign.year}:${door.day}`}
-            onOpenLink={openGameLink}
+            onOpenLink={handleRichTextLinkPress}
             onComplete={finishReplay}
           />
         </GameProvider>

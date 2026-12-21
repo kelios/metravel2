@@ -1,0 +1,206 @@
+{
+  "format": 1,
+  "activity": {
+    "slug": "memori-mest",
+    "kind": "mini-game",
+    "engine": "memory",
+    "title": "Мемори «Беларусь и Польша»",
+    "summary": "Под карточками спрятаны четыре фотографии и четыре названия. Открывайте по две карточки и найдите каждому снимку пару.",
+    "payload": {
+      "schemaVersion": 1,
+      "game": {
+        "kind": "memory",
+        "pairs": [
+          {
+            "travelId": 201,
+            "image": "/travel-games-media/quiz-photos-02-f32f1d5f2e58/nesvizh-bastions.webp",
+            "label": "Несвижский замок"
+          },
+          {
+            "travelId": 461,
+            "image": "/travel-games-media/quiz-photos-02-f32f1d5f2e58/pl-mountains.webp",
+            "label": "Три Короны"
+          },
+          {
+            "travelId": 999,
+            "image": "/travel-games-media/quiz-photos-02-f32f1d5f2e58/pl-kinga.webp",
+            "label": "Часовня святой Кинги"
+          },
+          {
+            "travelId": 568,
+            "image": "/travel-games-media/quiz-photos-02-f32f1d5f2e58/pl-wawel-chapel.webp",
+            "label": "Вавельский собор"
+          }
+        ]
+      }
+    },
+    "sort_order": 31,
+    "audience": [
+      "kids",
+      "family",
+      "couple",
+      "friends",
+      "solo"
+    ],
+    "age_min": 4,
+    "players_min": 1,
+    "players_max": 6,
+    "situations": [
+      "waiting",
+      "home",
+      "car"
+    ],
+    "minutes_min": 1,
+    "minutes_max": 5,
+    "works_offline": false,
+    "plays_aloud": false
+  },
+  "bindings": [
+    {
+      "target_type": "travel",
+      "target_id": "201"
+    },
+    {
+      "target_type": "travel",
+      "target_id": "461"
+    },
+    {
+      "target_type": "travel",
+      "target_id": "568"
+    },
+    {
+      "target_type": "travel",
+      "target_id": "999"
+    }
+  ],
+  "translations": {
+    "be": {
+      "title": "Знайдзі пару «Беларусь і Польшча»",
+      "summary": "Пад карткамі схаваны чатыры фотаздымкі і чатыры назвы. Адкрывайце па дзве карткі і знайдзіце пару кожнаму здымку.",
+      "payload": {
+        "schemaVersion": 1,
+        "game": {
+          "kind": "memory",
+          "pairs": [
+            {
+              "travelId": 201,
+              "image": "/travel-games-media/quiz-photos-02-f32f1d5f2e58/nesvizh-bastions.webp",
+              "label": "Нясвіжскі замак"
+            },
+            {
+              "travelId": 461,
+              "image": "/travel-games-media/quiz-photos-02-f32f1d5f2e58/pl-mountains.webp",
+              "label": "Тры Кароны"
+            },
+            {
+              "travelId": 999,
+              "image": "/travel-games-media/quiz-photos-02-f32f1d5f2e58/pl-kinga.webp",
+              "label": "Капліца святой Кінгі"
+            },
+            {
+              "travelId": 568,
+              "image": "/travel-games-media/quiz-photos-02-f32f1d5f2e58/pl-wawel-chapel.webp",
+              "label": "Вавельскі сабор"
+            }
+          ]
+        }
+      }
+    },
+    "uk": {
+      "title": "Меморі «Білорусь і Польща»",
+      "summary": "Під картками заховано чотири світлини й чотири назви. Відкривайте по дві картки й знайдіть пару кожній світлині.",
+      "payload": {
+        "schemaVersion": 1,
+        "game": {
+          "kind": "memory",
+          "pairs": [
+            {
+              "travelId": 201,
+              "image": "/travel-games-media/quiz-photos-02-f32f1d5f2e58/nesvizh-bastions.webp",
+              "label": "Несвізький замок"
+            },
+            {
+              "travelId": 461,
+              "image": "/travel-games-media/quiz-photos-02-f32f1d5f2e58/pl-mountains.webp",
+              "label": "Три Корони"
+            },
+            {
+              "travelId": 999,
+              "image": "/travel-games-media/quiz-photos-02-f32f1d5f2e58/pl-kinga.webp",
+              "label": "Каплиця святої Кінги"
+            },
+            {
+              "travelId": 568,
+              "image": "/travel-games-media/quiz-photos-02-f32f1d5f2e58/pl-wawel-chapel.webp",
+              "label": "Вавельський собор"
+            }
+          ]
+        }
+      }
+    },
+    "pl": {
+      "title": "Memory „Polska i Białoruś”",
+      "summary": "Pod kartami kryją się cztery zdjęcia i cztery nazwy miejsc. Odkrywaj po dwie karty i dopasuj nazwę do każdego zdjęcia.",
+      "payload": {
+        "schemaVersion": 1,
+        "game": {
+          "kind": "memory",
+          "pairs": [
+            {
+              "travelId": 201,
+              "image": "/travel-games-media/quiz-photos-02-f32f1d5f2e58/nesvizh-bastions.webp",
+              "label": "Zamek w Nieświeżu"
+            },
+            {
+              "travelId": 461,
+              "image": "/travel-games-media/quiz-photos-02-f32f1d5f2e58/pl-mountains.webp",
+              "label": "Trzy Korony"
+            },
+            {
+              "travelId": 999,
+              "image": "/travel-games-media/quiz-photos-02-f32f1d5f2e58/pl-kinga.webp",
+              "label": "Kaplica św. Kingi"
+            },
+            {
+              "travelId": 568,
+              "image": "/travel-games-media/quiz-photos-02-f32f1d5f2e58/pl-wawel-chapel.webp",
+              "label": "Katedra na Wawelu"
+            }
+          ]
+        }
+      }
+    },
+    "en": {
+      "title": "Belarus and Poland memory game",
+      "summary": "The cards hide four photos and four place names. Turn over two cards at a time to match each photo with its name.",
+      "payload": {
+        "schemaVersion": 1,
+        "game": {
+          "kind": "memory",
+          "pairs": [
+            {
+              "travelId": 201,
+              "image": "/travel-games-media/quiz-photos-02-f32f1d5f2e58/nesvizh-bastions.webp",
+              "label": "Nesvizh Castle"
+            },
+            {
+              "travelId": 461,
+              "image": "/travel-games-media/quiz-photos-02-f32f1d5f2e58/pl-mountains.webp",
+              "label": "Three Crowns"
+            },
+            {
+              "travelId": 999,
+              "image": "/travel-games-media/quiz-photos-02-f32f1d5f2e58/pl-kinga.webp",
+              "label": "St Kinga’s Chapel"
+            },
+            {
+              "travelId": 568,
+              "image": "/travel-games-media/quiz-photos-02-f32f1d5f2e58/pl-wawel-chapel.webp",
+              "label": "Wawel Cathedral"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

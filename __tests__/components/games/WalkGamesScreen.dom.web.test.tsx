@@ -115,6 +115,17 @@ it('keeps one main heading: the hub h1 tells the screen header it is in the cont
   expect(mockHeaders.at(-1)).toMatchObject({ title: translate('gamesStatic:catalogTitle'), titleInContent: true })
 })
 
+it('shows a mini-game section only when the catalog offers a playable kind', () => {
+  const { screen, render } = testDom
+  const view = render(createElement(WalkGamesScreen))
+  const section = { level: 2, name: translate('gamesStatic:miniTitle') }
+  expect(screen.queryByRole('heading', section)).toBeNull()
+  mockCatalog.data = [{ ...mockManifestActivities[0], origin: 'api', kind: 'mini-game', engine: 'truefalse', id: 'short-game', legacyId: '', title: 'Short game' }]
+  view.rerender(createElement(WalkGamesScreen))
+  expect(screen.getByRole('heading', section)).toBeTruthy()
+  expect(screen.getByRole('heading', { level: 3, name: 'Short game' }).closest('a')?.getAttribute('href')).toBe('/games/short-game?from=catalog')
+})
+
 it('sets the games head on client navigation from the same static route entry as SSR (#4296)', () => {
   const expected = resolveStaticRouteSeo('/games', translate)!
   testDom.render(createElement(WalkGamesScreen))

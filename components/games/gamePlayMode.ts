@@ -24,8 +24,4 @@ export function playerForQuestion(index: number, players: number): number {
   return index % clampPlayers(players)
 }
 
-/** Очки по игрокам: `null`, пока очков нет. Победителей может быть несколько. */
-export function gameLeaders(scores: readonly number[]): number[] {
-  const best = Math.max(0, ...scores)
-  return best === 0 ? [] : scores.flatMap((score, player) => (score === best ? [player] : []))
-}
+export { gameLeaders } from './gameScoring'

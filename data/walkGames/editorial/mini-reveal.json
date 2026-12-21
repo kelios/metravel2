@@ -1,0 +1,139 @@
+{
+  "format": 1,
+  "activity": {
+    "slug": "ugadai-mesto",
+    "kind": "mini-game",
+    "engine": "reveal",
+    "title": "Угадай город по фрагменту",
+    "summary": "На снимке старинная церковь в Беларуси. В каком городе она стоит? Попробуйте угадать, открыв как можно меньше плиток.",
+    "payload": {
+      "schemaVersion": 1,
+      "game": {
+        "kind": "reveal",
+        "travelId": 153,
+        "image": "/travel-games-media/quiz-photos-02-f32f1d5f2e58/grodno-kolozha-dedication.webp",
+        "alt": "Кирпичная стена с разноцветными камнями и узорами в виде крестов",
+        "options": [
+          "Полоцк",
+          "Гродно",
+          "Витебск",
+          "Могилёв"
+        ],
+        "answer": 1,
+        "fact": "Это Коложская церковь на высоком берегу Немана. Присмотритесь к стене. Между кирпичами видны шлифованные камни, а из керамических плиток сложены кресты."
+      }
+    },
+    "sort_order": 30,
+    "audience": [
+      "kids",
+      "family",
+      "couple",
+      "friends",
+      "solo"
+    ],
+    "age_min": 6,
+    "players_min": 1,
+    "players_max": 6,
+    "situations": [
+      "waiting",
+      "home",
+      "car"
+    ],
+    "minutes_min": 1,
+    "minutes_max": 5,
+    "works_offline": false,
+    "plays_aloud": true
+  },
+  "bindings": [
+    {
+      "target_type": "travel",
+      "target_id": "153"
+    }
+  ],
+  "translations": {
+    "be": {
+      "title": "Адгадай горад па фрагменце",
+      "summary": "На здымку старадаўняя царква ў Беларусі. У якім горадзе яна стаіць? Паспрабуйце адгадаць, адкрыўшы як мага менш плітак.",
+      "payload": {
+        "schemaVersion": 1,
+        "game": {
+          "kind": "reveal",
+          "travelId": 153,
+          "image": "/travel-games-media/quiz-photos-02-f32f1d5f2e58/grodno-kolozha-dedication.webp",
+          "alt": "Цагляная сцяна з рознакаляровымі камянямі і ўзорамі ў выглядзе крыжоў",
+          "options": [
+            "Полацк",
+            "Гродна",
+            "Віцебск",
+            "Магілёў"
+          ],
+          "answer": 1,
+          "fact": "Гэта Каложская царква на высокім беразе Нёмана. Прыгледзьцеся да сцяны. Паміж цаглінамі відаць шліфаваныя камяні, а з керамічных плітак выкладзены крыжы."
+        }
+      }
+    },
+    "uk": {
+      "title": "Вгадай місто за фрагментом",
+      "summary": "На фото старовинна церква в Білорусі. У якому місті вона стоїть? Спробуйте вгадати, відкривши якомога менше плиток.",
+      "payload": {
+        "schemaVersion": 1,
+        "game": {
+          "kind": "reveal",
+          "travelId": 153,
+          "image": "/travel-games-media/quiz-photos-02-f32f1d5f2e58/grodno-kolozha-dedication.webp",
+          "alt": "Цегляна стіна з різнобарвним камінням і візерунками у формі хрестів",
+          "options": [
+            "Полоцьк",
+            "Гродно",
+            "Вітебськ",
+            "Могильов"
+          ],
+          "answer": 1,
+          "fact": "Це Коложська церква на високому березі Німану. Придивіться до стіни. Між цеглинами видно шліфоване каміння, а з керамічних плиток викладено хрести."
+        }
+      }
+    },
+    "pl": {
+      "title": "Rozpoznaj miasto po fragmencie zdjęcia",
+      "summary": "Na zdjęciu jest zabytkowa cerkiew na Białorusi. W którym mieście stoi? Spróbuj odgadnąć, odsłaniając jak najmniej pól.",
+      "payload": {
+        "schemaVersion": 1,
+        "game": {
+          "kind": "reveal",
+          "travelId": 153,
+          "image": "/travel-games-media/quiz-photos-02-f32f1d5f2e58/grodno-kolozha-dedication.webp",
+          "alt": "Ceglany mur z kolorowymi kamieniami i wzorami w kształcie krzyży",
+          "options": [
+            "Połock",
+            "Grodno",
+            "Witebsk",
+            "Mohylew"
+          ],
+          "answer": 1,
+          "fact": "To cerkiew na Kołoży na wysokim brzegu Niemna. Przyjrzyj się ścianie. Między cegłami widać szlifowane kamienie, a z ceramicznych płytek ułożono krzyże."
+        }
+      }
+    },
+    "en": {
+      "title": "Guess the city from a photo detail",
+      "summary": "This old church is in Belarus. Which city is it in? Try to guess by uncovering as few tiles as possible.",
+      "payload": {
+        "schemaVersion": 1,
+        "game": {
+          "kind": "reveal",
+          "travelId": 153,
+          "image": "/travel-games-media/quiz-photos-02-f32f1d5f2e58/grodno-kolozha-dedication.webp",
+          "alt": "A brick wall with colourful stones and patterns in the shape of crosses",
+          "options": [
+            "Polotsk",
+            "Grodno",
+            "Vitebsk",
+            "Mogilev"
+          ],
+          "answer": 1,
+          "fact": "This is Kalozha Church on the high bank of the Neman River. Look closely at the wall. You can see polished stones between the bricks and crosses made of ceramic tiles."
+        }
+      }
+    }
+  }
+}

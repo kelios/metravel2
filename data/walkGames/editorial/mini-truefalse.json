@@ -1,0 +1,226 @@
+{
+  "format": 1,
+  "activity": {
+    "slug": "pravda-ili-vydumka",
+    "kind": "mini-game",
+    "engine": "truefalse",
+    "title": "Правда или выдумка? По тропам Польши",
+    "summary": "Четыре истории из польских гор. Где мы добавили выдуманную деталь?",
+    "payload": {
+      "schemaVersion": 1,
+      "game": {
+        "kind": "truefalse",
+        "items": [
+          {
+            "travelId": 461,
+            "statement": "У горы Три Короны ровно три вершины.",
+            "isTrue": false,
+            "explain": "Вершин пять! На самой высокой, Окронглице, устроили смотровую площадку."
+          },
+          {
+            "travelId": 451,
+            "statement": "На спуске с Турбача Юля встретила марафонцев, которые бежали по горной тропе в темноте.",
+            "isTrue": true,
+            "explain": "В тот день в горах проходил марафон. Даже ночью участники бежали вниз с фонариками."
+          },
+          {
+            "travelId": 362,
+            "statement": "По легенде, озеро Морское Око соединено с морем подземным каналом.",
+            "isTrue": true,
+            "explain": "Так и рассказывают в легенде. А само озеро в Татрах появилось благодаря леднику."
+          },
+          {
+            "travelId": 498,
+            "statement": "На вершине Модыни стоит каменная смотровая башня.",
+            "isTrue": false,
+            "explain": "Башню построили из дерева. В январе Юля разглядела с вершины белую цепь Татр."
+          }
+        ]
+      }
+    },
+    "sort_order": 32,
+    "audience": [
+      "kids",
+      "family",
+      "couple",
+      "friends",
+      "solo"
+    ],
+    "age_min": 8,
+    "players_min": 1,
+    "players_max": 6,
+    "situations": [
+      "waiting",
+      "home",
+      "car"
+    ],
+    "minutes_min": 1,
+    "minutes_max": 5,
+    "works_offline": false,
+    "plays_aloud": true
+  },
+  "bindings": [
+    {
+      "target_type": "travel",
+      "target_id": "362"
+    },
+    {
+      "target_type": "travel",
+      "target_id": "451"
+    },
+    {
+      "target_type": "travel",
+      "target_id": "461"
+    },
+    {
+      "target_type": "travel",
+      "target_id": "498"
+    }
+  ],
+  "translations": {
+    "be": {
+      "title": "Праўда ці выдумка? Сцежкамі Польшчы",
+      "summary": "Чатыры гісторыі з польскіх гор. Дзе мы дадалі выдуманую дэталь?",
+      "payload": {
+        "schemaVersion": 1,
+        "game": {
+          "kind": "truefalse",
+          "items": [
+            {
+              "travelId": 461,
+              "statement": "У гары Тры Кароны роўна тры вяршыні.",
+              "isTrue": false,
+              "explain": "Вяршыняў пяць! На самай высокай, Акронгліцы, зрабілі аглядную пляцоўку."
+            },
+            {
+              "travelId": 451,
+              "statement": "На спуску з Турбача Юля сустрэла марафонцаў, якія беглі па горнай сцежцы ў цемры.",
+              "isTrue": true,
+              "explain": "У той дзень у гарах праходзіў марафон. Нават уначы ўдзельнікі беглі ўніз з ліхтарыкамі."
+            },
+            {
+              "travelId": 362,
+              "statement": "Паводле легенды, возера Марское Вока злучана з морам падземным каналам.",
+              "isTrue": true,
+              "explain": "Так і расказваюць у легендзе. А само возера ў Татрах утварылася дзякуючы ледавіку."
+            },
+            {
+              "travelId": 498,
+              "statement": "На вяршыні Модыні стаіць каменная аглядная вежа.",
+              "isTrue": false,
+              "explain": "Вежу пабудавалі з дрэва. У студзені Юля разгледзела з вяршыні белы ланцуг Татраў."
+            }
+          ]
+        }
+      }
+    },
+    "uk": {
+      "title": "Правда чи вигадка? Стежками Польщі",
+      "summary": "Чотири історії з польських гір. Де ми додали вигадану деталь?",
+      "payload": {
+        "schemaVersion": 1,
+        "game": {
+          "kind": "truefalse",
+          "items": [
+            {
+              "travelId": 461,
+              "statement": "У гори Три Корони рівно три вершини.",
+              "isTrue": false,
+              "explain": "Вершин п’ять! На найвищій, Окронглиці, облаштували оглядовий майданчик."
+            },
+            {
+              "travelId": 451,
+              "statement": "На спуску з Турбача Юля зустріла марафонців, які бігли гірською стежкою в темряві.",
+              "isTrue": true,
+              "explain": "Того дня в горах проходив марафон. Навіть уночі учасники бігли вниз із ліхтариками."
+            },
+            {
+              "travelId": 362,
+              "statement": "За легендою, озеро Морське Око сполучене з морем підземним каналом.",
+              "isTrue": true,
+              "explain": "Так і розповідають у легенді. А саме озеро в Татрах утворилося завдяки льодовику."
+            },
+            {
+              "travelId": 498,
+              "statement": "На вершині Модині стоїть кам’яна оглядова вежа.",
+              "isTrue": false,
+              "explain": "Вежу збудували з дерева. У січні Юля розгледіла з вершини біле пасмо Татр."
+            }
+          ]
+        }
+      }
+    },
+    "pl": {
+      "title": "Prawda czy fałsz? Na polskich szlakach",
+      "summary": "Cztery historie z polskich gór. W których dodaliśmy zmyślony szczegół?",
+      "payload": {
+        "schemaVersion": 1,
+        "game": {
+          "kind": "truefalse",
+          "items": [
+            {
+              "travelId": 461,
+              "statement": "Trzy Korony mają dokładnie trzy wierzchołki.",
+              "isTrue": false,
+              "explain": "Jest ich pięć! Na najwyższym, Okrąglicy, znajduje się platforma widokowa."
+            },
+            {
+              "travelId": 451,
+              "statement": "Schodząc z Turbacza, Julia spotkała maratończyków biegnących górskim szlakiem po ciemku.",
+              "isTrue": true,
+              "explain": "Tego dnia w górach odbywał się maraton. Nawet w nocy uczestnicy zbiegali z latarkami."
+            },
+            {
+              "travelId": 362,
+              "statement": "Według legendy Morskie Oko łączy z morzem podziemny kanał.",
+              "isTrue": true,
+              "explain": "Tak głosi legenda. Samo jezioro w Tatrach powstało za sprawą lodowca."
+            },
+            {
+              "travelId": 498,
+              "statement": "Na szczycie Modyni stoi kamienna wieża widokowa.",
+              "isTrue": false,
+              "explain": "Wieżę zbudowano z drewna. W styczniu Julia wypatrzyła ze szczytu białe pasmo Tatr."
+            }
+          ]
+        }
+      }
+    },
+    "en": {
+      "title": "True or false? On the trails of Poland",
+      "summary": "Four stories from the Polish mountains. Can you spot the details we made up?",
+      "payload": {
+        "schemaVersion": 1,
+        "game": {
+          "kind": "truefalse",
+          "items": [
+            {
+              "travelId": 461,
+              "statement": "The Three Crowns massif has exactly three peaks.",
+              "isTrue": false,
+              "explain": "There are five! The viewing platform sits on the highest one, Okrąglica."
+            },
+            {
+              "travelId": 451,
+              "statement": "On her way down Turbacz, Yulia came across marathon runners racing along the trail in the dark.",
+              "isTrue": true,
+              "explain": "A mountain marathon was under way that day. Even at night, runners were heading downhill with flashlights."
+            },
+            {
+              "travelId": 362,
+              "statement": "Legend has it that an underground channel connects Lake Morskie Oko to the sea.",
+              "isTrue": true,
+              "explain": "That’s how the legend goes. A glacier formed this lake in the Tatra Mountains."
+            },
+            {
+              "travelId": 498,
+              "statement": "A stone lookout tower stands on the summit of Modyń.",
+              "isTrue": false,
+              "explain": "The tower is made of wood. In January, Yulia could see the snowy peaks of the Tatras from the summit."
+            }
+          ]
+        }
+      }
+    }
+  }
+}
