@@ -1,5 +1,5 @@
 import React, { memo } from 'react'
-import { Text, View } from 'react-native'
+import { Platform, Text, View } from 'react-native'
 
 import AuthorCard, { hasResolvableAuthor } from '@/components/travel/AuthorCard'
 import ShareButtons from '@/components/travel/ShareButtons'
@@ -18,7 +18,7 @@ const DesktopAuthorSection: React.FC<{ travel: Travel }> = memo(function Desktop
   // На десктопе автор уже показан в сайдбаре (CompactSideBarTravel),
   // а ShareButtons — в TravelDetailsFooterSection. Не дублируем ни то, ни другое.
   // Peer-награды (§10) — отдельная фича, показываем и на десктопе.
-  return <TravelPeerBadgesSection travel={travel} />
+  return <TravelPeerBadgesSection travel={travel} stageGuestDesktopGrowth={Platform.OS === 'web'} />
 })
 
 const InlineAuthorSection: React.FC<{

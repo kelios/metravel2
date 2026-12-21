@@ -6,6 +6,7 @@ let act: typeof import('react').act
 let useLayoutEffect: typeof import('react').useLayoutEffect
 let useRuntimeSettle: typeof import('@/components/travel/details/TravelDetailsDeferredTransition').useDeferredSectionRuntimeSettle
 let createRoot: typeof import('react-dom/client').createRoot
+let publishNaturalDeferredGrowth: typeof import('@/components/travel/details/TravelDetailsDeferredTransition').publishNaturalDeferredGrowth
 let Transition: typeof import('@/components/travel/details/TravelDetailsDeferredTransition').TravelDetailsDeferredTransition
 let ShareTripCta: typeof import('@/components/travel/details/sections/TravelArticleShareTripCta').default
 let mockCtaAuth = { authReady: false, isAuthenticated: false, userId: null as string | null }
@@ -43,6 +44,7 @@ beforeAll(() => {
   ;({ createRoot } = require('react-dom/client'))
   ;({ Platform } = require('react-native'))
   Transition = require('@/components/travel/details/TravelDetailsDeferredTransition').TravelDetailsDeferredTransition
+  publishNaturalDeferredGrowth = require('@/components/travel/details/TravelDetailsDeferredTransition').publishNaturalDeferredGrowth
   useRuntimeSettle = require('@/components/travel/details/TravelDetailsDeferredTransition').useDeferredSectionRuntimeSettle
   ShareTripCta = require('@/components/travel/details/sections/TravelArticleShareTripCta').default
   Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 })
@@ -1544,4 +1546,91 @@ it.each(['observer', 'layout-commit'] as const)('lets Comments take late leaf gr
     f.repeat()
     expect(f.writes).toEqual([])
   } finally { f.cleanup() }
+})
+
+// A real natural-flow leaf (not another measured transition) changes the inner
+// runtime immediately. The old path leaves the outer flow stale until its RO.
+it('publishes a delayed natural desktop peer leaf through its outer registry before the next observer', () => {
+  const host = document.createElement('div')
+  const owner = document.createElement('div')
+  const mount = document.createElement('div')
+  owner.style.overflowY = 'auto'
+  owner.append(mount)
+  host.append(owner)
+  document.body.append(host)
+  const node = (id: string) => mount.querySelector<HTMLElement>(`[data-testid="${id}"]`)!
+  const height = (id: string) => Number.parseFloat(node(id)?.style.height || '0')
+  const base = 5119
+  const growth = 155
+  const initialTop = 4700
+  let scrollTop = initialTop
+  const writes: number[] = []
+  Object.defineProperties(owner, {
+    clientHeight: { configurable: true, value: 790 },
+    clientWidth: { configurable: true, value: 966 },
+    scrollHeight: { configurable: true, get: () => 1800 + height('natural-peer-outer') },
+    scrollTop: { configurable: true, get: () => scrollTop, set: v => { scrollTop = v; writes.push(v) } },
+  })
+  owner.getBoundingClientRect = () => rect(54, 790, 966)
+  const originalTimeline = Object.getOwnPropertyDescriptor(document, 'timeline')
+  Object.defineProperty(document, 'timeline', { configurable: true, value: { currentTime: 50 } })
+  const originalRect = HTMLElement.prototype.getBoundingClientRect
+  HTMLElement.prototype.getBoundingClientRect = function () {
+    switch (this.dataset.testid) {
+      case 'natural-peer-outer-runtime': return rect(54 - scrollTop, base + height('natural-peer-content'), 966)
+      case 'natural-peer-outer': return rect(54 - scrollTop, height('natural-peer-outer'), 966)
+      case 'natural-peer-leaf': return rect(-4500 - (scrollTop - initialTop), height('natural-peer-content'), 966)
+      case 'natural-peer-footer': return rect(200 + height('natural-peer-content') - (scrollTop - initialTop), 493, 966)
+      default: return originalRect.call(this)
+    }
+  }
+  const root = createRoot(mount)
+  try {
+    act(() => root.render(createElement(Transition, {
+      isMobile: false, pending: false, placeholder: null, runtimeFrameReady: true,
+      testID: 'natural-peer-outer',
+      children: createElement('div', null,
+        createElement('div', { 'data-testid': 'natural-peer-leaf' }, createElement('div', { 'data-testid': 'natural-peer-content', style: { height: 0 } })),
+        createElement('div', { 'data-testid': 'natural-peer-footer' }),
+      ),
+    })))
+    expect(height('natural-peer-outer')).toBe(base)
+    const before = node('natural-peer-footer').getBoundingClientRect().top
+    const leaf = node('natural-peer-leaf')
+    const content = node('natural-peer-content')
+    // Negative control: the reverted original path is natural mutation with
+    // no leaf transaction. Outer remains stale even though runtime grew.
+    content.style.height = `${growth}px`
+    expect(node('natural-peer-outer-runtime').getBoundingClientRect().height).toBe(base + growth)
+    expect(height('natural-peer-outer')).toBe(base)
+    expect(node('natural-peer-footer').getBoundingClientRect().top).toBe(before + growth)
+    content.style.height = '0px'
+    writes.length = 0
+    const commit = jest.fn(() => { content.style.height = `${growth}px` })
+    owner.dispatchEvent(new Event('scroll'))
+    act(() => expect(publishNaturalDeferredGrowth(leaf, performance.now() - 1, commit)).toBe(false))
+    expect(commit).not.toHaveBeenCalled()
+    expect(height('natural-peer-content')).toBe(0)
+    act(() => expect(publishNaturalDeferredGrowth(leaf, performance.now() + 100, commit)).toBe(true))
+    expect(commit).toHaveBeenCalledTimes(1)
+    expect(height('natural-peer-content')).toBe(growth)
+    expect(height('natural-peer-outer')).toBe(base + growth)
+    expect(node('natural-peer-footer').getBoundingClientRect().top).toBe(before)
+    expect(writes).toEqual([initialTop + growth])
+    // Deliberately late outer RO must not publish or correct again.
+    const runtime = node('natural-peer-outer-runtime')
+    act(() => {
+      for (const observer of MeasuredResizeObserver.instances.filter(o => o.targets.has(runtime))) {
+        observer.callback([{ target: runtime } as ResizeObserverEntry], observer as unknown as ResizeObserver)
+      }
+    })
+    expect(height('natural-peer-outer')).toBe(base + growth)
+    expect(writes).toEqual([initialTop + growth])
+  } finally {
+    act(() => root.unmount())
+    host.remove()
+    HTMLElement.prototype.getBoundingClientRect = originalRect
+    if (originalTimeline) Object.defineProperty(document, 'timeline', originalTimeline)
+    else Reflect.deleteProperty(document, 'timeline')
+  }
 })

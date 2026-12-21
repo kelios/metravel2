@@ -230,6 +230,38 @@ function correctMeasuredAnchor(capture: ReserveReleaseAnchor | null, node: HTMLE
   return Math.abs(anchor.getBoundingClientRect().top - beforeTop) <= RUNTIME_SETTLE_HEIGHT_EPSILON_PX ? 'anchored' : 'clamped'
 }
 
+/**
+ * A natural-flow leaf (no independent absolute runtime) can publish its first
+ * late payload in the same quiet-frame transaction as its measured ancestors.
+ * `commit` must update the leaf DOM synchronously. A caller owns its RAF and
+ * visit lifetime; false means retry without committing anything.
+ */
+export function publishNaturalDeferredGrowth(node: HTMLElement, frameTime: number, commit: () => void): boolean {
+  if (!node.isConnected) return false
+  const owner = findMeasuredScrollOwner(node)
+  if (!owner) { commit(); return true }
+  watchOwnerScroll(owner)
+  // Initial unresolved/responsive parents own their normal reveal. Do not
+  // force a partly measured ancestor's size or hold a public leaf indefinitely.
+  let settledAncestor = false
+  for (let ancestor = node.parentElement; ancestor && ancestor !== owner; ancestor = ancestor.parentElement) {
+    const transition = measuredTransitions.get(ancestor)
+    if (!transition) continue
+    if (transition.payloadState() !== 'settled' || transition.hasResponsiveWidthChange()) { commit(); return true }
+    settledAncestor = true
+  }
+  if (!settledAncestor || !ownerFrameKnown(owner)) { commit(); return true }
+  const capture = findMeasuredTransactionAnchor(node)
+  if (capture && (ownerScrolledInFrame(owner, frameTime) || !claimOwnerRelease(owner, node))) return false
+  captureAncestorReserveSlack(node)
+  commit()
+  if (node.isConnected && findMeasuredScrollOwner(node) === owner) {
+    measureAncestorTransitions(node)
+    correctMeasuredAnchor(capture, node)
+  }
+  return true
+}
+
 type TravelDetailsDeferredTransitionProps = {
   children: React.ReactNode
   isMobile: boolean
