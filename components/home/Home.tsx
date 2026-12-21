@@ -90,8 +90,13 @@ function DeferredSection({
   rootMargin = '600px 0px',
   forceLoad = false,
 }: DeferredSectionProps) {
+  // These sections are already present in SSR. Attaching the observer ref
+  // schedules an urgent state update before their lazy boundaries hydrate,
+  // discarding visible server HTML. Only genuinely deferred web sections
+  // need the observer/timer; forceLoad already renders its contents.
+  const eagerWeb = IS_WEB && (forceLoad || priority === 'immediate')
   const { shouldLoad, setElementRef } = useProgressiveLoad({
-    priority,
+    priority: eagerWeb ? 'immediate' : priority,
     rootMargin,
     threshold: 0,
     disableFallbackOnWeb: priority !== 'immediate' && priority !== 'high',
@@ -111,7 +116,7 @@ function DeferredSection({
 
   return (
     <View
-      ref={setElementRef}
+      ref={eagerWeb ? undefined : setElementRef}
       style={{ marginTop: marginTop as DimensionValue,
         ...(Platform.OS === 'web' && minHeight ? { minHeight: minHeight as DimensionValue } : {}) }}
     >
