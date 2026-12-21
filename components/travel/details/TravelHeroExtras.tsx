@@ -21,23 +21,29 @@ import { translate as i18nT } from '@/i18n'
 import { buildTravelPath } from '@/utils/travelSeo'
 
 
-export const TravelHeroExtras: React.FC<{
+type FactsProps = {
   travel: Travel
+  isMobile: boolean
+  onQuickJump: (key: string) => void
+}
+type JumpsProps = {
   isMobile: boolean
   sectionLinks: TravelSectionLink[]
   onQuickJump: (key: string) => void
   activeKey?: string
   suppressQuickJumps?: boolean
-}> = ({ travel, isMobile: parentIsMobile, sectionLinks, onQuickJump, activeKey, suppressQuickJumps }) => {
-  // Extras replaces an SSR skeleton only after the web shell has mounted. Use
-  // the measured width for its first action row, rather than replaying native/
-  // compact sizing on desktop while the parent's hydration snapshot settles.
+}
+
+function useActualHeroMobile(parentIsMobile: boolean) {
+  // Use the measured width when the deferred web extras replace their SSR shell.
   const webBreakpoints = useBreakpoints({ clientOnly: true })
-  const isMobile = Platform.OS === 'web' && webBreakpoints.width > 0
+  return Platform.OS === 'web' && webBreakpoints.width > 0
     ? webBreakpoints.isMobile
     : parentIsMobile
+}
+
+function FactsContent({ travel, isMobile, onQuickJump }: FactsProps) {
   const styles = useTravelDetailsHeroStyles()
-  const { quickJumpLinks, showQuickJumps } = useTravelHeroExtrasModel(sectionLinks)
   const router = useRouter()
   const chooseNavigatorPoint = useCallback(() => onQuickJump('points'), [onQuickJump])
   // Категории точек путешествия (Озеро/Река/Скала…) — это таксономия «Что посмотреть»
@@ -57,72 +63,95 @@ export const TravelHeroExtras: React.FC<{
   )
 
   return (
-    <>
-      <View
-        testID="travel-details-quick-facts"
-        role="group"
-        aria-label={i18nT('travel:components.travel.details.TravelHeroExtras.kratkie_fakty_e2e737ad')}
-        style={[
-          styles.sectionContainer,
-          styles.contentStable,
-          styles.quickFactsContainer,
-          Platform.OS !== 'web' && !isMobile && actionStyles.summaryDesktop,
-        ]}
-      >
-        <QuickFacts travel={travel} onCategoryPress={handleCategoryPress} filterCategoriesById={Platform.OS === 'web'} />
-        {/* Факты — одна строка, действия — отдельный ряд одной высоты: на
-            широком web чипы по 36 px, на мобильном web и на любом native
-            (планшет тоже) — тач-таргет, как у OfflineSaveControl и
-            TravelRouteActions (`!isWeb || isMobile`). */}
-        <View style={actionStyles.row}>
-          <TravelStatusButton
-            travelId={travel.id}
-            travelTitle={travel.name}
-            travelUrl={buildTravelPath(travel) ?? ''}
-            travelImageUrl={travel.travel_image_thumb_url}
-            travelCountry={travel.countryName}
-            travelYear={travel.year}
-            travelMonthName={travel.monthName}
-            size={Platform.OS === 'web' && !isMobile ? 'sm' : 'md'}
-            style={[actionStyles.status, isMobile && actionStyles.statusMobile]}
+    <View
+      testID="travel-details-quick-facts"
+      role="group"
+      aria-label={i18nT('travel:components.travel.details.TravelHeroExtras.kratkie_fakty_e2e737ad')}
+      style={[
+        styles.sectionContainer,
+        styles.contentStable,
+        styles.quickFactsContainer,
+        Platform.OS !== 'web' && !isMobile && actionStyles.summaryDesktop,
+      ]}
+    >
+      <QuickFacts travel={travel} onCategoryPress={handleCategoryPress} filterCategoriesById={Platform.OS === 'web'} />
+      {/* Факты — одна строка, действия — отдельный ряд одной высоты: на
+          широком web чипы по 36 px, на мобильном web и на любом native
+          (планшет тоже) — тач-таргет, как у OfflineSaveControl и
+          TravelRouteActions (`!isWeb || isMobile`). */}
+      <View style={actionStyles.row}>
+        <TravelStatusButton
+          travelId={travel.id}
+          travelTitle={travel.name}
+          travelUrl={buildTravelPath(travel) ?? ''}
+          travelImageUrl={travel.travel_image_thumb_url}
+          travelCountry={travel.countryName}
+          travelYear={travel.year}
+          travelMonthName={travel.monthName}
+          size={Platform.OS === 'web' && !isMobile ? 'sm' : 'md'}
+          style={[actionStyles.status, isMobile && actionStyles.statusMobile]}
+        />
+        {travel.id ? (
+          <OfflineSaveControl
+            type="travel"
+            sourceId={travel.id}
+            onSave={handleSaveOffline}
+            webTravelGpxAvailable={Platform.OS === 'web' &&
+              hasTravelRouteForNavigation(getTravelRouteWaypoints(travel.travelAddress))}
+            compact={isMobile}
+            webIsMobile={Platform.OS === 'web' ? isMobile : undefined}
+            style={[actionStyles.offline, isMobile && actionStyles.offlineMobile]}
           />
-          {travel.id ? (
-            <OfflineSaveControl
-              type="travel"
-              sourceId={travel.id}
-              onSave={handleSaveOffline}
-              webTravelGpxAvailable={Platform.OS === 'web' &&
-                hasTravelRouteForNavigation(getTravelRouteWaypoints(travel.travelAddress))}
-              compact={isMobile}
-              webIsMobile={Platform.OS === 'web' ? isMobile : undefined}
-              style={[actionStyles.offline, isMobile && actionStyles.offlineMobile]}
-            />
-          ) : null}
-          {/* #2902: навигатор и GPX — тот же уровень действий; без ≥2 точек не рисуются. */}
-          <TravelRouteActions travel={travel} isMobile={isMobile} onChoosePoint={chooseNavigatorPoint} style={actionStyles.routeActions} />
-        </View>
+        ) : null}
+        {/* #2902: навигатор и GPX — тот же уровень действий; без ≥2 точек не рисуются. */}
+        <TravelRouteActions travel={travel} isMobile={isMobile} onChoosePoint={chooseNavigatorPoint} style={actionStyles.routeActions} />
       </View>
-
-      {!suppressQuickJumps && showQuickJumps && quickJumpLinks.length > 0 && (
-        <View
-          style={[
-            styles.sectionContainer,
-            styles.contentStable,
-            styles.quickJumpWrapper,
-            isMobile && styles.quickJumpStickyMobile,
-          ]}
-          {...(Platform.OS === 'web' ? TRAVEL_QUICK_JUMPS_WEB_PROPS : null)}
-        >
-          <TravelHeroQuickJumps
-            links={quickJumpLinks}
-            isMobile={isMobile}
-            onQuickJump={onQuickJump}
-            activeKey={activeKey}
-          />
-        </View>
-      )}
-    </>
+    </View>
   )
+}
+
+function JumpsContent({ isMobile, sectionLinks, onQuickJump, activeKey, suppressQuickJumps }: JumpsProps) {
+  const styles = useTravelDetailsHeroStyles()
+  const { quickJumpLinks, showQuickJumps } = useTravelHeroExtrasModel(sectionLinks)
+  if (suppressQuickJumps || !showQuickJumps || !quickJumpLinks.length) return null
+  return (
+    <View
+      style={[
+        styles.sectionContainer,
+        styles.contentStable,
+        styles.quickJumpWrapper,
+        isMobile && styles.quickJumpStickyMobile,
+      ]}
+      {...(Platform.OS === 'web' ? TRAVEL_QUICK_JUMPS_WEB_PROPS : null)}
+    >
+      <TravelHeroQuickJumps
+        links={quickJumpLinks}
+        isMobile={isMobile}
+        onQuickJump={onQuickJump}
+        activeKey={activeKey}
+      />
+    </View>
+  )
+}
+
+// Separate lazy named exports from the same existing web chunk allow the
+// facts/actions to be measured without enclosing the sticky navigation.
+export function TravelHeroFacts(props: FactsProps) {
+  const isMobile = useActualHeroMobile(props.isMobile)
+  return <FactsContent {...props} isMobile={isMobile} />
+}
+
+export function TravelHeroJumps(props: JumpsProps) {
+  const isMobile = useActualHeroMobile(props.isMobile)
+  return <JumpsContent {...props} isMobile={isMobile} />
+}
+
+export function TravelHeroExtras(props: FactsProps & JumpsProps) {
+  const isMobile = useActualHeroMobile(props.isMobile)
+  return <>
+    <FactsContent {...props} isMobile={isMobile} />
+    <JumpsContent {...props} isMobile={isMobile} />
+  </>
 }
 
 const actionStyles = StyleSheet.create({

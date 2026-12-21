@@ -1,6 +1,7 @@
 import React from 'react'
 
 import type TravelHeroExtrasComponent from './TravelHeroExtras'
+import type { TravelHeroFacts, TravelHeroJumps } from './TravelHeroExtras'
 import type TravelHeroInteractiveSliderComponent from './TravelHeroInteractiveSlider'
 import type { TravelHeroFavoriteToggle as TravelHeroFavoriteToggleComponent } from './TravelHeroFavoriteToggle'
 
@@ -22,6 +23,15 @@ export const TravelHeroExtrasSlot = React.lazy(() =>
     default: m.TravelHeroExtras ?? m.default,
   })),
 ) as unknown as typeof TravelHeroExtrasComponent
+
+// Both named slots resolve the existing single dynamic module, never eager facts.
+export const TravelHeroFactsSlot = React.lazy(() =>
+  Promise.resolve(import('./TravelHeroExtras')).then((m) => ({ default: m.TravelHeroFacts })),
+) as unknown as typeof TravelHeroFacts
+
+export const TravelHeroJumpsSlot = React.lazy(() =>
+  Promise.resolve(import('./TravelHeroExtras')).then((m) => ({ default: m.TravelHeroJumps })),
+) as unknown as typeof TravelHeroJumps
 
 export const TravelHeroInteractiveSliderSlot = React.lazy(() =>
   import('./TravelHeroInteractiveSlider'),

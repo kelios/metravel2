@@ -21,9 +21,12 @@ import {
 import TravelAuthorQuickLink from './TravelAuthorQuickLink'
 import {
   TravelHeroExtrasSlot,
+  TravelHeroFactsSlot,
+  TravelHeroJumpsSlot,
   TravelHeroFavoriteToggleSlot,
   TravelHeroInteractiveSliderSlot,
 } from './TravelHeroSlots'
+import { TravelDetailsMeasuredFlow } from './TravelDetailsDeferredTransition'
 import { useTravelSsgHeroHandoff } from './useTravelSsgHeroHandoff'
 import { translate as i18nT } from '@/i18n'
 import SliderCaption from '../sliderParts/SliderCaption'
@@ -395,34 +398,67 @@ function ExtrasSlot({
     () => Platform.OS === 'web' && hasKnownWebFactCategoryTarget(travel),
     [travel],
   )
-  const skeleton = (
-    <>
-      <View
-        testID="travel-details-quick-facts"
-        role="group"
-        aria-label={i18nT('travel:components.travel.details.TravelDetailsHero.kratkie_fakty_7082c16b')}
-        style={[
-          styles.sectionContainer,
-          styles.contentStable,
-          styles.quickFactsContainer,
-        ]}
-      >
-        <QuickFactsSkeleton hasWebCategoryTarget={hasWebCategoryTarget} />
-      </View>
-      {willRenderQuickJumps && (
-        <View
-          style={[
-            styles.sectionContainer,
-            styles.contentStable,
-            styles.quickJumpWrapper,
-          ]}
-          {...(Platform.OS === 'web' ? { dataSet: { ...TRAVEL_QUICK_JUMPS_WEB_PROPS.dataSet, travelQuickJumpsPlaceholder: 'true' } } : null)}
-        >
-          <QuickJumpSkeleton chipCount={quickJumpChipCount} />
-        </View>
-      )}
-    </>
+  const factsSkeleton = (
+    <View
+      testID="travel-details-quick-facts"
+      role="group"
+      aria-label={i18nT('travel:components.travel.details.TravelDetailsHero.kratkie_fakty_7082c16b')}
+      style={[
+        styles.sectionContainer,
+        styles.contentStable,
+        styles.quickFactsContainer,
+      ]}
+    >
+      <QuickFactsSkeleton hasWebCategoryTarget={hasWebCategoryTarget} />
+    </View>
   )
+  const jumpsSkeleton = willRenderQuickJumps ? (
+    <View
+      style={[
+        styles.sectionContainer,
+        styles.contentStable,
+        styles.quickJumpWrapper,
+      ]}
+      {...(Platform.OS === 'web' ? { dataSet: { ...TRAVEL_QUICK_JUMPS_WEB_PROPS.dataSet, travelQuickJumpsPlaceholder: 'true' } } : null)}
+    >
+      <QuickJumpSkeleton chipCount={quickJumpChipCount} />
+    </View>
+  ) : null
+
+  if (Platform.OS === 'web') {
+    // Keep the existing facts reserve in flow across the lazy module swap;
+    // only its actual height is published by the shared scroll anchor owner.
+    // The sticky jumps must stay a sibling, never an absolute runtime child.
+    return (
+      <>
+        <TravelDetailsMeasuredFlow
+          key={travel.id}
+          testID="travel-details-hero-facts-transition"
+          isMobile={isMobile}
+          pending={!extrasReady}
+          placeholder={factsSkeleton}
+          deferInitialGrowth
+          deferOffscreenShrink
+        >
+          <Suspense fallback={factsSkeleton}>
+            <TravelHeroFactsSlot travel={travel} isMobile={isMobile} onQuickJump={onQuickJump} />
+          </Suspense>
+        </TravelDetailsMeasuredFlow>
+        {willRenderQuickJumps && (extrasReady ? (
+          <Suspense fallback={jumpsSkeleton}>
+            <TravelHeroJumpsSlot
+              sectionLinks={sectionLinks}
+              isMobile={isMobile}
+              onQuickJump={onQuickJump}
+              activeKey={activeKey}
+              suppressQuickJumps={suppressQuickJumps}
+            />
+          </Suspense>
+        ) : jumpsSkeleton)}
+      </>
+    )
+  }
+  const skeleton = <>{factsSkeleton}{jumpsSkeleton}</>
 
   if (!extrasReady) return skeleton
 
@@ -442,4 +478,4 @@ function ExtrasSlot({
 
 export const TravelHeroSection = React.memo(TravelHeroSectionInner)
 export { OptimizedLCPHero }
-export const __testables = { OptimizedLCPHero, TravelHeroSection }
+export const __testables = { OptimizedLCPHero, TravelHeroSection, ExtrasSlot }

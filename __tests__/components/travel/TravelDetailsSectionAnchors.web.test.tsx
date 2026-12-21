@@ -27,6 +27,7 @@ let TravelDetailsSidebarSection: typeof import('@/components/travel/details/sect
 let TravelDeferredSections: typeof import('@/components/travel/details/TravelDetailsDeferred').TravelDeferredSections
 let buildTravelSectionLinks: typeof import('@/components/travel/sectionLinks').buildTravelSectionLinks
 let useActiveSection: typeof import('@/hooks/useActiveSection').useActiveSection
+let mockFactsPending: Promise<void> | null = null
 
 beforeAll(() => {
   jest.resetModules()
@@ -98,8 +99,13 @@ jest.mock('@/components/travel/TravelDetailSkeletons', () => ({
 }))
 jest.mock('@/components/travel/details/TravelAuthorQuickLink', () => () => null)
 jest.mock('@/components/travel/details/TravelHeroSlots', () => ({
-  TravelHeroExtrasSlot: ({ activeKey }: { activeKey?: string }) =>
-    <div data-testid="travel-details-quick-facts" data-active-chip={activeKey} />,
+  TravelHeroExtrasSlot: () => null,
+  TravelHeroFactsSlot: () => {
+    if (mockFactsPending) throw mockFactsPending
+    return <div data-testid="travel-details-quick-facts-real" />
+  },
+  TravelHeroJumpsSlot: ({ activeKey }: { activeKey?: string }) =>
+    <div data-testid="travel-details-quick-jumps-real" style={{ position: "sticky" }} data-active-chip={activeKey} />,
   TravelHeroFavoriteToggleSlot: () => null,
   TravelHeroInteractiveSliderSlot: () => null,
 }))
@@ -139,7 +145,11 @@ jest.mock('@/components/travel/details/TravelDeferredAuthorSection', () => () =>
 jest.mock('@/components/travel/details/TravelDeferredRatingSection', () => () => null)
 jest.mock('@/components/travel/details/TravelDetailsFooterRuntimeFrame', () => () => null)
 jest.mock('@/components/travel/details/TravelDetailsDeferredTransition', () => ({
-  TravelDetailsMeasuredFlow: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+  TravelDetailsMeasuredFlow: (props: React.ComponentProps<typeof import('@/components/travel/details/TravelDetailsDeferredTransition').TravelDetailsMeasuredFlow>) => {
+    if (props.testID !== 'travel-details-hero-facts-transition') return <>{props.children}</>
+    const ActualFlow = jest.requireActual('@/components/travel/details/TravelDetailsDeferredTransition').TravelDetailsMeasuredFlow
+    return <ActualFlow {...props} />
+  },
   TravelDetailsDeferredTransition: ({ children }: { children: React.ReactNode }) => <>{children}</>,
   useDeferredSectionRuntimeSettle: () => ({ settled: false, onRuntimeFrameLayout: jest.fn() }),
 }))
@@ -301,7 +311,10 @@ it('hydrates only the tapped photo while scrollspy selects the gallery (#3467)',
   const errors: unknown[] = []
   let root: Root | undefined
   try {
-    expect(node('travel-details-quick-facts')).not.toBeNull()
+    expect(node('travel-details-hero-facts-transition').contains(node('travel-details-quick-facts'))).toBe(true)
+    expect(node('travel-details-hero-facts-transition').contains(node('travel-details-quick-facts-real'))).toBe(true)
+    expect(node('travel-details-hero-facts-transition').contains(node('travel-details-quick-jumps-real'))).toBe(false)
+    expect(node('travel-details-hero-facts-transition').parentElement).toBe(node('travel-details-quick-jumps-real').parentElement)
     expect(node('lcp-cover').getAttribute('alt')).toBe('Обложка')
     expect(node('slider-caption').textContent).toContain('Фото маршрута')
     act(() => {
@@ -313,14 +326,76 @@ it('hydrates only the tapped photo while scrollspy selects the gallery (#3467)',
       expect(hydrated('travel-details-quick-facts')).toBe(false)
     })
     // Gallery has no quick-jump chip, so the first web entry stays highlighted.
-    expect(node('travel-details-quick-facts').dataset.activeChip).toBe('description')
+    expect(node('travel-details-quick-jumps-real').dataset.activeChip).toBe('description')
     for (const section of ['map', 'points']) {
       await act(async () => selectSection(section))
-      expect(node('travel-details-quick-facts').dataset.activeChip).toBe(section)
+      expect(node('travel-details-quick-jumps-real').dataset.activeChip).toBe(section)
     }
     expect(errors).toEqual([])
   } finally {
     await act(async () => root?.unmount())
     host.remove()
+  }
+})
+
+
+it('keeps the existing facts reserve through lazy reveal and measures only facts, not sticky jumps (#4417)', async () => {
+  const { createElement } = require('react') as typeof import('react')
+  const { ExtrasSlot } = require('@/components/travel/details/TravelDetailsHero').__testables
+  const actualObserver = window.ResizeObserver
+  const callbacks = new Map<Element, ResizeObserverCallback>()
+  class ObservedFrames {
+    private targets = new Set<Element>()
+    constructor(private callback: ResizeObserverCallback) {}
+    observe(target: Element) { this.targets.add(target); callbacks.set(target, this.callback) }
+    disconnect() { for (const target of this.targets) if (callbacks.get(target) === this.callback) callbacks.delete(target) }
+    unobserve(target: Element) { this.targets.delete(target); if (callbacks.get(target) === this.callback) callbacks.delete(target) }
+  }
+  Object.defineProperty(window, 'ResizeObserver', { configurable: true, value: ObservedFrames })
+  const rect = (height: number) => ({ top: 0, bottom: height, left: 0, right: 370, width: 370, height, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect
+  const geometry = jest.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+    if (this.dataset.testid === 'travel-details-hero-facts-transition-runtime') {
+      return rect(this.querySelector('[data-testid="travel-details-quick-facts-real"]') ? 243 : 156)
+    }
+    if (this.dataset.testid === 'travel-details-hero-facts-transition-placeholder') return rect(156)
+    return rect(156)
+  })
+  const host = document.createElement('div')
+  document.body.appendChild(host)
+  const root = createRoot(host)
+  const node = (id: string) => host.querySelector<HTMLElement>(`[data-testid="${id}"]`)
+  let releaseFacts!: () => void
+  mockFactsPending = new Promise<void>(resolve => { releaseFacts = resolve })
+  const props = { styles: {}, extrasReady: false, willRenderQuickJumps: true,
+    quickJumpChipCount: 4, travel, isMobile: true,
+    sectionLinks: buildTravelSectionLinks(travel, { platform: 'web' }), onQuickJump: jest.fn(), activeKey: 'description' }
+  const render = (extrasReady: boolean) => root.render(createElement(ExtrasSlot, { ...props, extrasReady }))
+  try {
+    await act(async () => render(false))
+    const flow = node('travel-details-hero-facts-transition')!
+    expect(flow.dataset.deferredTransitionState).toBe('placeholder')
+    expect(flow.querySelector('[data-testid="travel-details-quick-facts"]')).not.toBeNull()
+    expect(flow.querySelector('[data-testid="travel-details-quick-facts-real"]')).toBeNull()
+    expect(flow.querySelector('[data-testid="travel-details-quick-jumps-real"]')).toBeNull()
+    await act(async () => render(true))
+    expect(node('travel-details-hero-facts-transition')).toBe(flow)
+    expect(flow.style.height).toBe('156px')
+    const jumps = node('travel-details-quick-jumps-real')!
+    expect(jumps.parentElement).toBe(flow.parentElement)
+    expect(flow.contains(jumps)).toBe(false)
+    await act(async () => { mockFactsPending = null; releaseFacts() })
+    const runtime = node('travel-details-hero-facts-transition-runtime')!
+    expect(runtime.querySelector('[data-testid="travel-details-quick-facts-real"]')).not.toBeNull()
+    await act(async () => callbacks.get(runtime)?.([{ target: runtime } as ResizeObserverEntry], {} as ResizeObserver))
+    expect(flow.style.height).toBe('243px')
+    expect(flow.dataset.deferredTransitionState).toBe('runtime')
+    expect(node('travel-details-hero-facts-transition-placeholder')).toBeNull()
+    expect(node('travel-details-quick-jumps-real')).toBe(jumps)
+  } finally {
+    mockFactsPending = null
+    await act(async () => root.unmount())
+    host.remove()
+    geometry.mockRestore()
+    Object.defineProperty(window, 'ResizeObserver', { configurable: true, value: actualObserver })
   }
 })
