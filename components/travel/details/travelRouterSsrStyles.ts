@@ -20,6 +20,7 @@ ${ROOT} [data-travel-loading-title="true"]{display:flex;flex-direction:column;ju
   ${ROOT} [data-travel-loading-title="true"]{height:calc(var(--mt-travel-title-font-size) * ${TRAVEL_FIRST_SCREEN.titleLineHeight})}
   ${ROOT} [data-travel-loading-title-continuation="true"]{display:none}
   ${ROOT} [data-travel-mobile-author="true"]{display:none!important}
+  ${ROOT} [data-travel-mobile-insights="true"]{display:none!important}
 }
 @media(min-width:${METRICS.breakpoints.largeTablet}px){${ROOT}{--mt-travel-content-gutter:28px}}
 @media(min-width:${METRICS.breakpoints.desktop}px){${ROOT} [data-travel-web-sidebar="true"]{display:flex!important;width:var(--mt-travel-sidebar-width)!important}}

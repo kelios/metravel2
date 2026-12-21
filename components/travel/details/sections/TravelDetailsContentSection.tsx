@@ -310,6 +310,7 @@ export const TravelDetailsContentSection: React.FC<{
         <View
           accessibilityLabel={i18nT('travel:components.travel.details.sections.TravelDetailsContentSection.vpechatleniya_avtora_2f076a9a')}
           style={[styles.sectionContainer, styles.mobileInsightTabsWrapper]}
+          {...(Platform.OS === 'web' ? { dataSet: { travelMobileInsights: 'true' } } : {})}
         >
           <Text style={styles.mobileInsightLabel}>{i18nT('travel:components.travel.details.sections.TravelDetailsContentSection.vpechatleniya_avtora_2f076a9a')}</Text>
           <View
