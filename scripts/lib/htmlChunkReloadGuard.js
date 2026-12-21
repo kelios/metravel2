@@ -173,9 +173,31 @@ function ensureHtmlChunkReloadGuard(html, label = 'HTML') {
   return result;
 }
 
+// #4050: the standalone receiver has no Expo chunks. Its CSP pins both inline
+// blocks, while the build may still add version and cache metadata to the head.
+const receiverPath = path.join('map-share-v1', 'receiver.html');
+
+function assertReceiver(html, filePath) {
+  const source = fs.readFileSync(path.join(__dirname, '../../public', receiverPath), 'utf8');
+  const tags = readHtmlTags(html);
+  const approved = readHtmlTags(source);
+  for (const name of ['script', 'style']) {
+    const blocks = tags.filter((tag) => tag.name === name);
+    const expected = approved.filter((tag) => tag.name === name);
+    if (blocks.length !== 1 || expected.length !== 1 || blocks[0].inert ||
+        Object.keys(blocks[0].attrs).length || blocks[0].body !== expected[0].body) {
+      throw new Error(`${filePath}: isolated receiver requires exactly one approved inline ${name}`);
+    }
+  }
+}
+
 function assertHtmlChunkReloadGuards(distDir) {
   const files = listHtmlFiles(distDir, 'check for chunk reload guard');
-  for (const filePath of files) assertHtmlChunkReloadGuard(fs.readFileSync(filePath, 'utf8'), filePath);
+  for (const filePath of files) {
+    const html = fs.readFileSync(filePath, 'utf8');
+    if (path.relative(distDir, filePath) === receiverPath) assertReceiver(html, filePath);
+    else assertHtmlChunkReloadGuard(html, filePath);
+  }
   return { checked: files.length };
 }
 
@@ -183,6 +205,7 @@ function ensureHtmlChunkReloadGuards(distDir) {
   const files = listHtmlFiles(distDir, 'check for chunk reload guard');
   let injected = 0;
   for (const filePath of files) {
+    if (path.relative(distDir, filePath) === receiverPath) continue; // Validated in the final pass below.
     const html = fs.readFileSync(filePath, 'utf8');
     const guarded = ensureHtmlChunkReloadGuard(html, filePath);
     if (guarded !== html) {
