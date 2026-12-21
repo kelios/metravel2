@@ -2,7 +2,7 @@ import React, { useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { View, type ViewInstance } from 'react-native'
 
-import type { DesktopGuestPeerBadgeFlowProps } from './DesktopGuestPeerBadgeFlow'
+import type { DesktopGuestPeerBadgeFlowProps } from './desktopGuestPeerBadgeFlowTypes'
 import { publishNaturalDeferredGrowth } from './TravelDetailsDeferredTransition'
 import { connectedDOMView, findMeasuredScrollOwner, watchOwnerScroll } from './travelDetailsDeferredGeometry'
 
