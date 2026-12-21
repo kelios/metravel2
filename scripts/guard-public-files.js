@@ -55,6 +55,7 @@ const PUBLIC_FILES = Object.freeze({
   'assets/images/place-contributions/zdravnevo-ai-v1.webp': 'Black-and-white AI illustration for the Zdravnevo invitation',
   'assets/images/place-contributions/zhilichi-ai-v1.webp': 'Black-and-white AI illustration for the Zhylіchy invitation',
   'assets/images/place-contributions/zhirovichi-ai-v1.webp': 'Black-and-white AI illustration for the Zhyrovichy monastery invitation (#3116)',
+  'BingSiteAuth.xml': 'Bing Webmaster Tools site ownership verification (#4359)',
   'eb1c0d4b6f120c68a79525b7fe86581b.txt': 'External site ownership verification',
   'favicon-16x16.png': 'Browser favicon',
   'favicon-32x32.png': 'Browser favicon',
