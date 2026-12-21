@@ -1,0 +1,59 @@
+import { readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+
+import { runCli } from './cli-test-utils'
+
+const { findCanvasSamplingLine } = require('../../scripts/check-image-architecture.js')
+const root = resolve(__dirname, '..', '..')
+const contourFile = join(root, 'components/games/GameColoringCanvas.web.tsx')
+const original = readFileSync(contourFile, 'utf8')
+const contourCall = 'const original = context.getImageData(0, 0, SIZE, SIZE)'
+const lineOf = (source: string, value: string) => source.split('\n').findIndex(line => line.includes(value)) + 1
+
+describe('image architecture contour read (#4441)', () => {
+  it('accepts the actual coloring raster contour read and passes the real guard', () => {
+    expect(original).toContain(contourCall)
+    expect(findCanvasSamplingLine(original, contourFile)).toBeNull()
+    const result = runCli(process.execPath, ['scripts/check-image-architecture.js'], { cwd: root })
+    expect(result.status).toBe(0)
+    expect(result.stdout).toContain('Image architecture check passed.')
+  })
+
+  it('rejects the identical read even in another game feature', () => {
+    const other = join(root, 'components/games/OtherGame.tsx')
+    expect(findCanvasSamplingLine(original, other)).toBe(lineOf(original, contourCall))
+  })
+
+  it('rejects a pixel sampling replacement or a full read not used to label contours', () => {
+    const replaced = original.replace(contourCall, 'const original = context.getImageData(0, 0, 1, 1)')
+    expect(findCanvasSamplingLine(replaced, contourFile)).toBe(lineOf(replaced, 'context.getImageData'))
+    const withoutLabeling = original.replace('const regions = labelColoringRegions(original.data, SIZE, SIZE)', 'const color = sampleColor(original.data)')
+    expect(findCanvasSamplingLine(withoutLabeling, contourFile)).toBe(lineOf(withoutLabeling, contourCall))
+  })
+
+  it('rejects additional sampling in the same file before and after the allowed read', () => {
+    const sample = 'const photoColor = context.getImageData(0, 0, 1, 1)'
+    const before = sample + '\n' + original
+    const after = original + '\n' + sample
+    expect(findCanvasSamplingLine(before, contourFile)).toBe(1)
+    expect(findCanvasSamplingLine(after, contourFile)).toBe(lineOf(after, sample))
+  })
+
+  it('rejects a second duplicate contour block in the same file', () => {
+    const readTwice = original + '\n' + original
+    expect(findCanvasSamplingLine(readTwice, contourFile)).toBe(original.split('\n').length + lineOf(original, contourCall))
+  })
+
+  it('real guard still fails with file and line for a game calculating photo color', () => {
+    const probe = join(root, 'components/games/__image_contour_guard_probe__.tsx')
+    try {
+      writeFileSync(probe, '// #4441 negative probe\nconst photo = context.getImageData(0, 0, 1, 1)\n')
+      const result = runCli(process.execPath, ['scripts/check-image-architecture.js'], { cwd: root })
+      expect(result.status).not.toBe(0)
+      expect(result.stderr).toContain('components/games/__image_contour_guard_probe__.tsx:2')
+      expect(result.stderr).toContain('#1264')
+    } finally {
+      rmSync(probe, { force: true })
+    }
+  })
+})

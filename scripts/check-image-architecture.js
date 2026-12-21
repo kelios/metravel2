@@ -111,7 +111,7 @@ const OPTIMIZE_WEB_DISABLED = /optimizeWeb\s*[=:]\s*\{?\s*false\s*\}?/;
  * осталось объяснение («здесь стоял `optimizeWeb: false`», «поля заливает
  * dominant_color»), и гейт ловил бы собственную историю.
  */
-function findCodeLineMatching(content, pattern) {
+function findCodeLineMatching(content, pattern, isAllowed = () => false) {
   let insideBlockComment = false;
 
   const lines = content.split('\n');
@@ -131,7 +131,7 @@ function findCodeLineMatching(content, pattern) {
     }
 
     const code = line.split('//')[0];
-    if (pattern.test(code)) return i + 1;
+    if (pattern.test(code) && !isAllowed(code, i, lines)) return i + 1;
   }
 
   return null;
@@ -194,8 +194,24 @@ const ALLOW_CANVAS_SAMPLING_FILES = new Set([
   path.join(ROOT, 'utils', 'mapSnapshot', 'domCapture.ts'),
 ]);
 
-function findCanvasSamplingLine(content) {
-  return findCodeLineMatching(content, CANVAS_PIXEL_SAMPLING);
+// #4441: the coloring tool must read the entire validated original raster to
+// identify closed contours, not estimate a photograph's color. Allow exactly
+// that one read, directly between drawing the raster and labeling its regions.
+// The file itself is NOT exempt: a second read or a different sampling shape
+// still fails, as does identical code copied into any other feature.
+const COLORING_CANVAS_FILE = path.join(ROOT, 'components', 'games', 'GameColoringCanvas.web.tsx');
+
+function findCanvasSamplingLine(content, file) {
+  let contourReadAllowed = false;
+  return findCodeLineMatching(content, CANVAS_PIXEL_SAMPLING, (code, index, lines) => {
+    if (file !== COLORING_CANVAS_FILE || contourReadAllowed) return false;
+    const isContourRead =
+      code.trim() === 'const original = context.getImageData(0, 0, SIZE, SIZE)' &&
+      lines[index - 1]?.trim() === 'context.drawImage(image, 0, 0)' &&
+      lines[index + 1]?.trim() === 'const regions = labelColoringRegions(original.data, SIZE, SIZE)';
+    if (isContourRead) contourReadAllowed = true;
+    return isContourRead;
+  });
 }
 
 function collectMissingWidthCalls(file, content) {
@@ -301,6 +317,7 @@ function reportError(errors) {
   console.error('  on a 132px tile). Derive the width from the measured slot, see docs/features/images.md.');
   console.error('- Do not read `dominant_color` outside utils/travelMediaVariants.ts (#1208): the letterbox fill');
   console.error('  is extracted by getMediaPlaceholderData and delivered by utils/mediaPlaceholderIndex.');
+  console.error('- Do not sample photo pixels in feature code (#1264); use utils/mediaPlaceholderIndex.');
   process.exit(1);
 }
 
@@ -360,7 +377,7 @@ function main() {
     }
 
     if (!ALLOW_CANVAS_SAMPLING_FILES.has(file)) {
-      const samplingLine = findCanvasSamplingLine(content);
+      const samplingLine = findCanvasSamplingLine(content, file);
       if (samplingLine) {
         errors.push(
           `${path.relative(ROOT, file)}:${samplingLine} семплит пиксели сам — заливка полей строится только в utils/mediaPlaceholderIndex (#1264)`
