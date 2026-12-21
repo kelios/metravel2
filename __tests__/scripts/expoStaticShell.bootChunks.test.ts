@@ -184,9 +184,11 @@ describe('quest locale boot chunks', () => {
     expect(bootChunkIssues(healthy.replace(' defer', ' async'), 'pl', read).some((issue: string) => issue.includes('classic defer'))).toBe(true)
   })
 
-  it('writes a boot subset with exactly the keys of the shipped chunks, in place of the full catalogue', () => {
-    write('__shared-0-aa.js', '__d(function(){var x={h:11,v:"a"},y={h:3174359e3,v:"b",p:{one:"b1"}}},1,[]);')
-    write('entry-1.js', '__d(function(){t({h:11,v:"a"})},9,[]);')
+  it.each(['legacy', 'base36'])('writes the exact shipped boot subset using %s hashes', (format) => {
+    const low = format === 'base36' ? JSON.stringify((11).toString(36)) : '11'
+    const high = format === 'base36' ? JSON.stringify((3174359000).toString(36)) : '3174359e3'
+    write('__shared-0-aa.js', `__d(function(){var x={h:${low},v:"a"},y={h:${high},v:"b",p:{one:"b1"}}},1,[]);`)
+    write('entry-1.js', `__d(function(){t({h:${low},v:"a"})},9,[]);`)
     write('locale-pl-ff00.js', '__d(function(g,r,i,a,m,e,d){Object.defineProperty(e,"__esModule",{value:!0}),e.plCatalog=void 0;'
       + 'e.plCatalog=new Map([[11,{value:"A"}],[3174359000,{value:"B",plurals:{one:"B1"}}],[99,{value:"unused"}]])},5,[]);')
     const chunks = readQuestLocaleBootChunks(dir, ['pl'], SHELL)
@@ -213,5 +215,10 @@ describe('quest locale boot chunks', () => {
     expect(() => writeQuestLocaleBootCatalogs(dir, readQuestLocaleBootChunks(dir, ['pl'], SHELL), SHELL)).toThrow(/lacks 1 shipped keys/)
     expect(() => translationHashes('t({h:0x1f,v:"c"})', 'x.js')).toThrow(/unrecognized translation hash 0x1f/)
     expect([...translationHashes('a={h:5,v:"x"},b={sh:6,v:"y"},c={h:7e2,v:"z"}', 'x.js')]).toEqual([5, 700])
+    expect([...translationHashes(`a={h:"0",v:"x"},b={h:'1z141z3',v:"y"},c={h:"${(0x80000000).toString(36)}",v:"z"}`, 'x.js')]).toEqual([0, 0xffffffff, 0x80000000])
+    for (const invalid of ['"00"', '"1z141z4"', '"1!"', '"A"', '"1 "', '"0x1"', '"-1"', '4294967296', '1e100', '1.5']) {
+      // "0x1" also violates the canonical no-leading-zero rule.
+      expect(() => translationHashes(`t({h:${invalid},v:"c"})`, 'x.js')).toThrow(/unrecognized translation hash/)
+    }
   })
 })

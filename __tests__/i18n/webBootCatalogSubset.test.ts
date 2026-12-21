@@ -36,6 +36,7 @@ describe('web boot catalogue subset', () => {
   it('serves the subset at once, then the complete catalogue, holding lazy chunks until it lands', async () => {
     const mod = freshTranslate()
     const inSubset = compiled(mod, 'common:language.ru', 'Русский')
+    const compactInSubset = { h: mod.hashTranslationKey('common:language.ru').toString(36), v: 'Русский' } as unknown as TranslationKey
     const outside = compiled(mod, 'common:language.en', 'Английский')
     scope.__METRAVEL_BOOT_CATALOGS__ = { be: [[mod.hashTranslationKey('common:language.ru'), { value: 'Руская (boot)' }]] }
     const original: Loader = jest.fn(() => Promise.resolve())
@@ -44,6 +45,7 @@ describe('web boot catalogue subset', () => {
     const boot = mod.loadWebLocale('be')
     expect(mod.isWebLocaleLoaded('be')).toBe(true)
     expect(mod.getFixedTranslator('be')(inSubset)).toBe('Руская (boot)')
+    expect(mod.getFixedTranslator('be')(compactInSubset)).toBe('Руская (boot)')
     expect(mod.getFixedTranslator('be')(outside)).toBe('Английский')
     expect(scope.__METRAVEL_BOOT_CATALOGS__).toEqual({})
 
@@ -55,6 +57,7 @@ describe('web boot catalogue subset', () => {
     expect(await lazyChunk).toBe('English')
     expect(original).toHaveBeenCalledWith('/_expo/static/js/web/QuestWizard-1.js')
     expect(mod.getFixedTranslator('be')(inSubset)).toBe('Руская')
+    expect(mod.getFixedTranslator('be')(compactInSubset)).toBe('Руская')
     expect(scope.__loadBundleAsync).toBe(original)
   })
 

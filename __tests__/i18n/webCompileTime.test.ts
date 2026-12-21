@@ -6,6 +6,7 @@ import { transformSync } from '@babel/core'
 import i18n from '@/i18n/instance.web'
 import { ruResources } from '@/i18n/locales/ru'
 import { resources } from '@/i18n/resources'
+import { decodeTranslationHash } from '@/i18n/catalogCompiler'
 import type { TranslationKey } from '@/i18n/resources'
 import {
   compileLocaleCatalog,
@@ -118,29 +119,68 @@ describe('web compile-time localization', () => {
     await i18n.changeLanguage('ru')
   })
 
-  it.each(['be', 'uk', 'pl', 'en'] as const)('every Babel-compiled literal key returns %s without parameters', async (locale) => {
+  it.each(['ru', 'be', 'uk', 'pl', 'en'] as const)('every legacy and compact Babel-compiled literal key returns %s without parameters', async (locale) => {
     const { loadCatalogs } = require('@/i18n/babel-inline-plugin')
     const catalog: Map<string, string> = loadCatalogs(process.cwd()).catalogs.get('ru')
     const keys = Array.from(catalog.keys())
     // Exercise the actual web transform, including explicit _one/_few forms.
-    const result = transformSync(`capture(${JSON.stringify(keys)})`, {
-      configFile: false,
-      babelrc: false,
-      compact: true,
-      plugins: [[require('@/i18n/babel-inline-plugin'), { projectRoot: process.cwd() }]],
-    })
-    let compiled: TranslationKey[] = []
-    new Function('capture', result!.code!)((values: TranslationKey[]) => { compiled = values })
+    const compile = (production: boolean) => {
+      const result = transformSync(`capture(${JSON.stringify(keys)})`, {
+        configFile: false,
+        babelrc: false,
+        compact: true,
+        envName: production ? 'production' : 'test',
+        caller: { name: 'metro', platform: 'web' },
+        plugins: [[require('@/i18n/babel-inline-plugin'), { projectRoot: process.cwd(), precompileDeferredCatalogs: production }]],
+      })
+      let compiled: Array<{ h: string | number; v: string; p?: unknown }> = []
+      new Function('capture', result!.code!)((values: typeof compiled) => { compiled = values })
+      return compiled
+    }
+    const legacy = compile(false)
+    const compact = compile(true)
+    expect(compact).toEqual(legacy.map((entry) => ({ ...entry, h: entry.h.toString(36) })))
+    expect(compact.map((entry) => decodeTranslationHash(entry.h))).toEqual(legacy.map((entry) => entry.h))
     await loadWebLocale(locale)
     const fixed = getFixedTranslator(locale)
     const expected = resources[locale] as unknown as Record<string, Record<string, string>>
     const failures = keys.flatMap((key, index) => {
       const [namespace, resourceKey] = key.split(':')
-      const value = fixed(compiled[index])
-      return value === expected[namespace][resourceKey] ? [] : [`${key}: ${value}`]
+      const older = legacy[index]
+      const newer = compact[index]
+      const oldValue = fixed(older as unknown as TranslationKey)
+      const newValue = fixed(newer as unknown as TranslationKey)
+      if (older.p) {
+        for (const count of [0, 1, 2, 5, 11, 21, 100, 1.5]) {
+          if (fixed(older as unknown as TranslationKey, { count }) !== fixed(newer as unknown as TranslationKey, { count })) return [`${key}: plural ${count}`]
+        }
+      }
+      return oldValue === expected[namespace][resourceKey] && newValue === oldValue ? [] : [`${key}: ${oldValue} / ${newValue}`]
     })
     expect(failures).toEqual([])
   })
+
+  it('accepts only canonical uint32 packed hashes and preserves numeric hashes', () => {
+    for (const hash of [0, 1, 35, 36, 0x7fffffff, 0x80000000, 0xffffffff]) {
+      expect(decodeTranslationHash(hash)).toBe(hash)
+      expect(decodeTranslationHash(hash.toString(36))).toBe(hash)
+    }
+    for (const invalid of [-1, 0x100000000, 1.5, NaN, Infinity, null, '', '00', 'A', '1!', '1 ', '+1', '-1', '1z141z4']) {
+      expect(decodeTranslationHash(invalid)).toBeNull()
+    }
+  })
+
+  it.each([['development', 'web'], ['test', 'web'], ['production', 'ios'], ['production', 'android']])(
+    'does not compact inline hashes for %s/%s', (env, platform) => {
+      const hash = hashTranslationKey('common:language.ru')
+      const result = transformSync('capture("common:language.ru")', {
+        configFile: false, babelrc: false, compact: true,
+        envName: env, caller: { name: 'metro', platform },
+        plugins: [[require('@/i18n/babel-inline-plugin'), { projectRoot: process.cwd(), precompileDeferredCatalogs: true }]],
+      })
+      expect(result?.code).toContain(`h:${hash}`)
+    },
+  )
 
   it('keeps literal forms and plural selection when the base key comes last', () => {
     const catalog = compileLocaleCatalog({ probe: {

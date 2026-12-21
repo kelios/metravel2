@@ -8,14 +8,14 @@ import {
 import i18n from './instance'
 import { selectPluralCategory } from './pluralRules'
 import type { TranslationKey, TranslationParams } from './resources'
-import type { CompiledPluralForms, LoadedTranslation } from './catalogCompiler'
+import { decodeTranslationHash, type CompiledPluralForms, type LoadedTranslation } from './catalogCompiler'
 import { getServerLocaleCatalogState } from '@/utils/ssr/requestLocale'
 export { compileLocaleCatalog, hashTranslationKey } from './catalogCompiler'
 
 type CompiledTranslation =
   | string
   | {
-      h: number
+      h: number | string
       v: string
       p?: CompiledPluralForms
     }
@@ -174,9 +174,8 @@ const selectTemplate = (
       : translation
   }
 
-  const loaded = locale === FALLBACK_LOCALE
-    ? undefined
-    : loadedCatalogs.get(locale)?.get(translation.h)
+  const hash = locale === FALLBACK_LOCALE ? null : decodeTranslationHash(translation.h)
+  const loaded = hash === null ? undefined : loadedCatalogs.get(locale)?.get(hash)
   const base = loaded?.value ?? translation.v
   const count = Number(params.count)
   if (!Number.isFinite(count)) return base

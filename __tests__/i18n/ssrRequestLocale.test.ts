@@ -73,7 +73,9 @@ describe('request-local web locale', () => {
   it('keeps translations, locale metadata and date formatting isolated across interleaved requests', async () => {
     const locales: SupportedLocale[] = ['en', 'ru', 'be', 'uk', 'pl']
     const expected = { ru: 'Русский', be: 'Руская', uk: 'Російська', pl: 'Rosyjski', en: 'Russian' }
-    const key = { h: runtime.hashTranslationKey('common:language.ru'), v: 'Русский' } as unknown as TranslationKey
+    const hash = runtime.hashTranslationKey('common:language.ru')
+    const key = { h: hash, v: 'Русский' } as unknown as TranslationKey
+    const compactKey = { h: hash.toString(36), v: 'Русский' } as unknown as TranslationKey
     let release!: () => void
     const barrier = new Promise<void>((resolve) => { release = resolve })
     const requests = locales.map((locale) => store.run(Object.freeze({ locale }), async () => {
@@ -83,6 +85,7 @@ describe('request-local web locale', () => {
       expect(i18n.language).toBe(locale)
       expect(i18n.resolvedLanguage).toBe(locale)
       expect(runtime.translate(key)).toBe(expected[locale])
+      expect(runtime.translate(compactKey)).toBe(expected[locale])
       expect(format.getActiveLocale()).toBe(locale)
       const sample = new Date('2026-09-02T09:05:00Z')
       expect(format.formatDate(sample, { month: 'long', timeZone: 'UTC' }))

@@ -340,7 +340,7 @@ const getImportedName = (callPath) => {
   return imported.type === 'Identifier' ? imported.name : imported.value
 }
 
-const buildCompiledTranslation = (t, key, localeCodes, catalogs) => {
+const buildCompiledTranslation = (t, key, localeCodes, catalogs, compactHash) => {
   const values = localeCodes.map((locale) => [locale, catalogs.get(locale).get(key)])
   if (values.some(([, value]) => value === undefined)) return null
 
@@ -351,7 +351,9 @@ const buildCompiledTranslation = (t, key, localeCodes, catalogs) => {
   })
 
   return t.objectExpression([
-    t.objectProperty(t.identifier('h'), t.numericLiteral(hashTranslationKey(key))),
+    t.objectProperty(t.identifier('h'), compactHash
+      ? t.stringLiteral(hashTranslationKey(key).toString(36))
+      : t.numericLiteral(hashTranslationKey(key))),
     t.objectProperty(t.identifier('v'), t.stringLiteral(sourceCatalog.get(key))),
     ...(pluralForms.length === 0
       ? []
@@ -412,6 +414,7 @@ function inlineLocalizedTranslations(api, options = {}) {
               firstArgument.node.value,
               localeCodes,
               catalogs,
+              precompile,
             )
             if (compiled) firstArgument.replaceWith(compiled)
           },
@@ -422,6 +425,7 @@ function inlineLocalizedTranslations(api, options = {}) {
               stringPath.node.value,
               localeCodes,
               catalogs,
+              precompile,
             )
             if (compiled) stringPath.replaceWith(compiled)
           },

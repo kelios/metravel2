@@ -18,6 +18,7 @@ const fs = require('fs')
 const path = require('path')
 const vm = require('vm')
 const { parseDocument, DomUtils } = require('htmlparser2')
+const { decodeTranslationHash } = require('../../i18n/catalogCompiler')
 
 const HYDRATE_FLAG_SOURCE = 'globalThis\\.__EXPO_ROUTER_HYDRATE__\\s*=\\s*true\\s*;?'
 const APP_ROOT_OPEN_SOURCE = '<div\\s+id="root"[^>]*>'
@@ -170,9 +171,11 @@ function prepareNotFoundDocumentBoot(distDir, fileSystem = fs) {
 // keys its head chunks can render; `i18n/translate.web.ts` loads the complete
 // catalogue right after and holds every other chunk until it lands.
 // `i18n/babel-inline-plugin.js` compiles each call to `{h:<hash>,v:"<ru>"}`;
-// the minifier may print the hash in exponent form (`3174359e3`).
+// newer production packs use quoted base36 hashes. Older numeric hashes may
+// be printed by the minifier in exponent form (`3174359e3`).
 const TRANSLATION_CALL = /(?<![\w$])h:([^,}]{1,24}),v:/g
 const HASH_LITERAL = /^\d+(?:e\d+)?$/
+const COMPACT_HASH_LITERAL = /^(["'])([0-9a-z]{1,7})\1$/
 const BOOT_CATALOG_GLOBAL = '__METRAVEL_BOOT_CATALOGS__'
 const bootCatalogPattern = (locale) => new RegExp(`^locale-${locale}-boot-[0-9a-f]+\\.js$`)
 const fullCatalogPattern = (locale) => new RegExp(`^locale-${locale}-[0-9a-f]+\\.js$`)
@@ -180,8 +183,10 @@ const fullCatalogPattern = (locale) => new RegExp(`^locale-${locale}-[0-9a-f]+\\
 function translationHashes(source, label) {
   const hashes = new Set()
   for (const [, literal] of String(source).matchAll(TRANSLATION_CALL)) {
-    if (!HASH_LITERAL.test(literal)) throw new Error(`${label}: unrecognized translation hash ${literal}`)
-    hashes.add(Number(literal))
+    const compact = COMPACT_HASH_LITERAL.exec(literal)
+    const hash = decodeTranslationHash(compact ? compact[2] : HASH_LITERAL.test(literal) ? Number(literal) : null)
+    if (hash === null) throw new Error(`${label}: unrecognized translation hash ${literal}`)
+    hashes.add(hash)
   }
   return hashes
 }

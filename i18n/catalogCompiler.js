@@ -11,6 +11,15 @@ const hashTranslationKey = (key) => {
   return hash >>> 0
 }
 
+// Compact production-web call sites use canonical base36. Keep numeric hashes
+// for cached legacy bundles, the deferred maps and their serialized boot subsets.
+// Reject partial parses and overflow rather than looking up a different key.
+const decodeTranslationHash = (value) => {
+  const hash = typeof value === 'string' ? Number.parseInt(value, 36) : value
+  if (!Number.isInteger(hash) || hash < 0 || hash > 0xffffffff) return null
+  return typeof value === 'string' && hash.toString(36) !== value ? null : hash
+}
+
 // Shared by the production web build and the development web runtime. Keep
 // literal and plural insertion order: explicit suffix keys remain addressable.
 const compileLocaleCatalog = (resources) => {
@@ -39,4 +48,4 @@ const compileLocaleCatalog = (resources) => {
   return catalog
 }
 
-module.exports = { hashTranslationKey, compileLocaleCatalog }
+module.exports = { hashTranslationKey, decodeTranslationHash, compileLocaleCatalog }
