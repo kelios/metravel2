@@ -69,6 +69,18 @@ export function catalogGameProgress(activity: GameActivity, records: Record<stri
   return record?.edition === gameEditionKey(activity) ? record : undefined
 }
 
+/**
+ * Место под «Продолжить игру» держим только тому, у кого есть колода, брошенная в раунде.
+ * Редакцию здесь не сверяем: она известна только с полным каталогом, а резерв нужен раньше,
+ * чтобы кнопка не сдвинула каталог. Без начатой колоды над фильтрами нет пустой полосы.
+ * Компромисс: у вошедшего на web владелец прогресса известен после проверки сессии; если
+ * каталог успел раньше, резерв встанет следом одним сдвигом. Держать его до проверки сессии
+ * значило бы вернуть полосу всем вошедшим и потом схлопывать её — это хуже.
+ */
+export function hasResumeCandidate(decks: readonly GameActivity[], records: Record<string, GameProgressRecord> | undefined): boolean {
+  return decks.some(deck => records?.[gameProgressKey(deck)]?.view === 'round')
+}
+
 function useCatalogProgress() {
   const owner = useGameProgressOwner()
   // owner is null until hydration. Subscribe to the owner slice so a later server response updates cards.
@@ -321,7 +333,7 @@ export default function WalkGamesScreen() {
 
         {games && matches && data && !redirecting && (
           <>
-            {(allDecks ?? []).length > 0 && <View style={styles.resumeReserve}>{resumableDeck && (
+            {!offline && hasResumeCandidate(allDecks ?? [], records) && <View style={styles.resumeReserve} testID="games-resume-reserve">{resumableDeck && (
               <LinkPressable
                 href={gameActivityHref(resumableDeck, { source: 'catalog' }) as Href}
                 style={[styles.action, { backgroundColor: colors.primary }]}

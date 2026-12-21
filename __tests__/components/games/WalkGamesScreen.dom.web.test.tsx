@@ -141,6 +141,8 @@ it('offers to continue a deck round left in progress at the top of the hub, on t
   const { render, screen } = testDom
   const empty = render(createElement(WalkGamesScreen))
   expect(screen.queryByRole('link', { name: /Продолжить игру/ })).toBeNull()
+  // Без начатой колоды над фильтрами нет пустого места под кнопку.
+  expect(screen.queryByTestId('games-resume-reserve')).toBeNull()
   expect(mockDeckPanels.at(-1)).toMatchObject({ resumable: false })
   empty.unmount()
 
@@ -278,8 +280,10 @@ it('lists the manifest games without waiting for a slow catalog, and offers «co
   expect(mockCatalogArgs.at(-1)).toEqual([{ manifestFirst: true }])
   expect(testDom.screen.queryByText(translate('gamesStatic:loading'))).toBeNull()
   expect(mockQuizSections.at(-1)!.quizzes.map(quiz => quiz.id)).toEqual(['quiz-poland'])
-  // Редакция записи ещё может смениться с приходом каталога: метки «Продолжить» пока нет.
+  // Редакция записи ещё может смениться с приходом каталога: метки «Продолжить» пока нет,
+  // но место под неё уже держится — кнопка не сдвинет каталог.
   expect(testDom.screen.queryByRole('link', { name: /Продолжить игру/ })).toBeNull()
+  expect(testDom.screen.getByTestId('games-resume-reserve')).toBeTruthy()
   expect(mockDeckPanels.at(-1)).toMatchObject({ resumable: false })
 
   mockCatalog = { ...mockCatalog, complete: true }
