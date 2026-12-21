@@ -171,6 +171,15 @@ function captureAncestorReserveSlack(node: HTMLElement) {
   }
 }
 
+function captureAncestorNaturalHeldGaps(node: HTMLElement, owner: HTMLElement): Map<HTMLElement, () => void> {
+  const heldGaps = new Map<HTMLElement, () => void>()
+  for (let ancestor = node.parentElement; ancestor && ancestor !== owner; ancestor = ancestor.parentElement) {
+    const preserve = measuredTransitions.get(ancestor)?.captureNaturalHeldGap()
+    if (preserve) heldGaps.set(ancestor, preserve)
+  }
+  return heldGaps
+}
+
 function findMeasuredTransactionAnchor(node: HTMLElement, initialMeasurement = false, emptyTailTop?: number): ReserveReleaseAnchor | null {
   const owner = findMeasuredScrollOwner(node)
   if (!owner) return null
@@ -259,13 +268,7 @@ export function publishNaturalDeferredGrowth(node: HTMLElement, frameTime: numbe
   // At the scroll end, consuming an already drawn held gap can make the new
   // scroll range smaller than the visible follower's actual movement. Conserve
   // only verified prior held geometry for this natural growth transaction.
-  const heldGaps = new Map<HTMLElement, () => void>()
-  if (capture) {
-    for (let ancestor = node.parentElement; ancestor && ancestor !== owner; ancestor = ancestor.parentElement) {
-      const preserve = measuredTransitions.get(ancestor)?.captureNaturalHeldGap()
-      if (preserve) heldGaps.set(ancestor, preserve)
-    }
-  }
+  const heldGaps = capture ? captureAncestorNaturalHeldGaps(node, owner) : undefined
   commit()
   if (node.isConnected && findMeasuredScrollOwner(node) === owner) {
     measureAncestorTransitions(node, false, heldGaps)
@@ -704,11 +707,18 @@ export function TravelDetailsDeferredTransition({
         emptyTailTopRef.current != null && !runtime?.querySelector('[data-deferred-empty-tail]')
       const capture = obsoleteSlack ? null : findMeasuredTransactionAnchor(node, initialMeasurement,
         replacesTail ? emptyTailTopRef.current : undefined)
+      // A quiet first desktop rating reveal can consume a *prior existing*
+      // ancestor held tail just like a natural peer insertion. Capture that
+      // exact held gap before the measured child publishes its height. The
+      // same registry token verifies the actual positive ancestor delta and
+      // safe later release; this does not change ordinary settled flows.
+      const heldGaps = deferInitialGrowth && initialMeasurement && publishingHeldGrowth && capture
+        ? captureAncestorNaturalHeldGaps(node, capture.owner) : undefined
       const measured = measureRuntimeHeight(generation, capture, inTask)
       if (heldFlowRef.current != null) scheduleHeldRelease()
       if (growthHeld) scheduleHeldGrowth()
       if (!measured) return
-      measureAncestorTransitions(node, initialMeasurement)
+      measureAncestorTransitions(node, initialMeasurement, heldGaps)
       recordCorrection(correctMeasuredAnchor(capture, node))
     }
     // Child-dependent React cleanup may precede a leaf layout commit. The
@@ -728,7 +738,8 @@ export function TravelDetailsDeferredTransition({
         growthFrame = null
         if (generationRef.current !== generation || !growthHeld) return
         const owner = findMeasuredScrollOwner(node)
-        if (owner && ownerScrolledInFrame(owner, frameTime)) scheduleHeldGrowth()
+        if (owner && (ownerScrolledInFrame(owner, frameTime) ||
+            (deferInitialGrowth && measuredHeightRef.current == null && !claimOwnerRelease(owner, node)))) scheduleHeldGrowth()
         else {
           publishingHeldGrowth = true
           try { commitMeasuredHeight(false) } finally { publishingHeldGrowth = false }

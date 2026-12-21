@@ -1873,3 +1873,139 @@ it.each([
     else Reflect.deleteProperty(document, 'timeline')
   }
 })
+
+// Exact c62 early rating failure: 253 px of existing outer held gap, rating
+// placeholder174→runtime314. The old quiet publication consumed 140 of that
+// gap and left scroll range unchanged. Use the same verified ancestor token as
+// natural peer growth, before the measured child writes its first flow height.
+it('conserves a measured ancestor held tail through the first quiet desktop guest rating growth', () => {
+  const host = document.createElement('div')
+  const owner = document.createElement('div')
+  const mount = document.createElement('div')
+  owner.style.overflowY = 'auto'
+  owner.append(mount)
+  host.append(owner)
+  document.body.append(host)
+  const node = (id: string) => mount.querySelector<HTMLElement>(`[data-testid="${id}"]`)
+  const height = (id: string) => Number.parseFloat(node(id)?.style.height || '0')
+  const base = 5371
+  const gap = 253
+  const placeholderHeight = 174
+  const actualRatingHeight = 314
+  const growth = actualRatingHeight - placeholderHeight
+  const ownerHeight = 770
+  const restHeight = 32461
+  const initialTop = base + restHeight - ownerHeight
+  let scrollTop = initialTop
+  let runtimeShrink = 0
+  const writes: number[] = []
+  const ratingFlow = () => node('held-rating')?.style.height ? height('held-rating') : placeholderHeight
+  const maxScroll = () => restHeight + height('held-rating-outer') - ownerHeight
+  Object.defineProperties(owner, {
+    clientHeight: { configurable: true, value: ownerHeight },
+    clientWidth: { configurable: true, value: 966 },
+    scrollHeight: { configurable: true, get: () => restHeight + height('held-rating-outer') },
+    scrollTop: { configurable: true, get: () => scrollTop, set: v => { scrollTop = Math.max(0, Math.min(maxScroll(), v)); writes.push(scrollTop) } },
+  })
+  owner.getBoundingClientRect = () => rect(78, ownerHeight, 966)
+  const originalTimeline = Object.getOwnPropertyDescriptor(document, 'timeline')
+  Object.defineProperty(document, 'timeline', { configurable: true, value: { currentTime: performance.now() - 1 } })
+  const originalRect = HTMLElement.prototype.getBoundingClientRect
+  const originalRaf = window.requestAnimationFrame
+  const originalCancel = window.cancelAnimationFrame
+  const frames = new Map<number, FrameRequestCallback>()
+  let frameId = 0
+  window.requestAnimationFrame = callback => { const id = ++frameId; frames.set(id, callback); return id }
+  window.cancelAnimationFrame = id => { frames.delete(id) }
+  const step = () => {
+    const callbacks = [...frames.values()]
+    frames.clear()
+    act(() => { for (const callback of callbacks) callback(performance.now() + 100) })
+  }
+  HTMLElement.prototype.getBoundingClientRect = function () {
+    const top = -4685 - (scrollTop - initialTop)
+    switch (this.dataset.testid) {
+      case 'held-rating-outer-runtime': return rect(top, base - runtimeShrink + ratingFlow() - placeholderHeight, 966)
+      case 'held-rating-outer': return rect(top, height('held-rating-outer'), 966)
+      case 'held-rating': return rect(top, ratingFlow(), 966)
+      case 'held-rating-placeholder': return rect(top, placeholderHeight, 966)
+      case 'held-rating-runtime': return rect(top, actualRatingHeight, 966)
+      case 'held-rating-footer': return rect(200 + ratingFlow() - placeholderHeight - (scrollTop - initialTop), 420, 966)
+      default: return originalRect.call(this)
+    }
+  }
+  const root = createRoot(mount)
+  const render = (pending: boolean) => act(() => root.render(createElement(Transition, {
+    isMobile: false, pending: false, placeholder: null, runtimeFrameReady: true,
+    testID: 'held-rating-outer',
+    children: createElement('div', null,
+      createElement(Transition, {
+        isMobile: false, pending, runtimeFrameReady: true, allowEmptyRuntime: true,
+        deferInitialGrowth: true, testID: 'held-rating',
+        placeholder: createElement('div', { style: { height: placeholderHeight } }),
+        children: createElement('button', { 'data-rating-control': true }, 'Rate'),
+      }),
+      createElement('div', { 'data-testid': 'held-rating-footer' }),
+    ),
+  })))
+  const resize = (id: string) => {
+    const runtime = node(id)!
+    act(() => {
+      for (const observer of MeasuredResizeObserver.instances.filter(o => o.targets.has(runtime))) {
+        observer.callback([{ target: runtime } as ResizeObserverEntry], observer as unknown as ResizeObserver)
+      }
+    })
+  }
+  try {
+    render(true)
+    expect(height('held-rating-outer')).toBe(base)
+    expect(owner.scrollTop).toBe(maxScroll())
+    const before = node('held-rating-footer')!.getBoundingClientRect().top
+    // Establish the exact prior gap through production shrink + RO logic.
+    runtimeShrink = gap
+    owner.dispatchEvent(new Event('scroll'))
+    resize('held-rating-outer-runtime')
+    expect(node('held-rating-outer-runtime')!.getBoundingClientRect().height).toBe(base - gap)
+    expect(height('held-rating-outer')).toBe(base)
+    expect(writes).toEqual([])
+
+    render(false)
+    expect(ratingFlow()).toBe(placeholderHeight)
+    expect(node('held-rating-runtime')?.getAttribute('aria-hidden')).toBe('true')
+    expect(height('held-rating-outer')).toBe(base)
+    expect(node('held-rating-footer')!.getBoundingClientRect().top).toBe(before)
+    for (let i = 0; i < 4; i++) step()
+    expect(ratingFlow()).toBe(actualRatingHeight)
+    expect(node('held-rating-placeholder')).toBeNull()
+    expect(node('held-rating-runtime')?.getAttribute('aria-hidden')).not.toBe('true')
+    expect(node('held-rating-outer-runtime')!.getBoundingClientRect().height).toBe(base - gap + growth)
+    // c62 left outer unchanged (253→113 consumed). This transaction grows the
+    // occupied flow by the actual 140, without inventing a new gap.
+    expect(height('held-rating-outer')).toBe(base + growth)
+    expect(owner.scrollTop).toBe(initialTop + growth)
+    expect(owner.scrollTop).toBe(maxScroll())
+    expect(node('held-rating-footer')!.getBoundingClientRect().top).toBe(before)
+    expect(writes).toEqual([initialTop + growth])
+    resize('held-rating-runtime')
+    resize('held-rating-outer-runtime')
+    for (let i = 0; i < 4; i++) step()
+    expect(height('held-rating-outer')).toBe(base + growth)
+    expect(writes).toEqual([initialTop + growth])
+
+    scrollTop -= 500
+    owner.dispatchEvent(new Event('scroll'))
+    const away = owner.scrollTop
+    for (let i = 0; i < 4; i++) step()
+    expect(height('held-rating-outer')).toBe(base - gap + growth)
+    expect(owner.scrollTop).toBe(away)
+    expect(writes).toEqual([initialTop + growth])
+  } finally {
+    act(() => root.unmount())
+    host.remove()
+    HTMLElement.prototype.getBoundingClientRect = originalRect
+    window.requestAnimationFrame = originalRaf
+    window.cancelAnimationFrame = originalCancel
+    if (originalTimeline) Object.defineProperty(document, 'timeline', originalTimeline)
+    else Reflect.deleteProperty(document, 'timeline')
+  }
+})
