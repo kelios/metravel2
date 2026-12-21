@@ -6,8 +6,8 @@ const { reportQuality } = require('./ga4-source-breakdown')
 // docs/features/analytics-events.md → «Игры и викторины». Срез — только по
 // зарегистрированному в GA4 `event_label` (источник входа): `activity_id` и `kind`
 // не зарегистрированы как измерения, запрос с ними GA4 Data API отклонил бы.
-const GAME_SOURCES = ['catalog', 'article', 'direct']
-const GAME_EVENTS = ['game_open', 'game_start', 'game_complete', 'game_pdf_download']
+const GAME_SOURCES = ['catalog', 'article', 'slot', 'direct']
+const GAME_EVENTS = ['game_open', 'game_start', 'game_complete', 'game_pdf_download', 'game_catalog_filter']
 const GAME_DIMENSIONS = ['eventName', 'customEvent:event_label']
 
 function gamesRequest() {
@@ -70,11 +70,12 @@ function formatGamesReport(report) {
     lines.push('   ⚠️  Ответ GA4 непригоден для счёта — числа не показываются')
     return lines.join('\n')
   }
-  lines.push(`   ${'источник'.padEnd(10)} ${GAME_EVENTS.map((event) => event.padStart(18)).join('')}`)
+  const columnWidth = Math.max(...GAME_EVENTS.map(event => event.length)) + 1
+  lines.push(`   ${'источник'.padEnd(10)} ${GAME_EVENTS.map((event) => event.padStart(columnWidth)).join('')}`)
   for (const source of GAME_SOURCES) {
-    lines.push(`   ${source.padEnd(10)} ${GAME_EVENTS.map((event) => String(report.bySource[source][event]).padStart(18)).join('')}`)
+    lines.push(`   ${source.padEnd(10)} ${GAME_EVENTS.map((event) => String(report.bySource[source][event]).padStart(columnWidth)).join('')}`)
   }
-  lines.push(`   ${'всего'.padEnd(10)} ${GAME_EVENTS.map((event) => String(report.totals[event]).padStart(18)).join('')}`)
+  lines.push(`   ${'всего'.padEnd(10)} ${GAME_EVENTS.map((event) => String(report.totals[event]).padStart(columnWidth)).join('')}`)
   if (report.unknownSourceEvents) lines.push(`   Событий с неизвестным источником: ${report.unknownSourceEvents}`)
   lines.push(`   Старт/открытие: ${pct(report.rates.startPerOpen)}; финал/старт: ${pct(report.rates.completePerStart)}`)
   lines.push('   Раунд колоды, восстановленный после перезагрузки, даёт game_start без game_open: доли — ориентир, а не точная конверсия.')

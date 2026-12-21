@@ -15,6 +15,7 @@ const GROUP_MODULES = [
   'components/layout/rootIdleChromeModules.ts',
   'components/layout/rootFirstChromeModules.ts',
   'components/travel/details/travelPageDeferredWidgets.ts',
+  'components/travel/details/travelAccessibilityModules.tsx',
   'components/home/homeRouteRailSections.ts',
   'components/quests/questCityLandingWidgets.ts',
   'screens/tabs/questCatalogNarrowedModules.ts',
@@ -79,6 +80,28 @@ describe('lazy chunk groups (#3847)', () => {
       }
     }
     expect(offenders).toEqual([])
+  })
+
+  it('keeps the small worksheet on its opened activity route and the pure detail validator synchronous', () => {
+    const worksheet = stripExtension(path.join(root, 'components/games/GameWorksheetPage.tsx'))
+    const detail = stripExtension(path.join(root, 'components/games/gameActivityDetail.ts'))
+    const worksheetImporters: string[] = []
+    const dynamic: string[] = []
+    const STATIC_IMPORT = /\b(?:import|export)\s+[\w*$,\s{}]+\s+from\s+['"]([^'"]+)['"]/g
+    for (const file of SOURCE_DIRS.flatMap((dir) => walk(path.join(root, dir)))) {
+      const source = fs.readFileSync(file, 'utf8')
+      for (const match of source.matchAll(STATIC_IMPORT)) {
+        if (resolveSpecifier(match[1], file) === worksheet) worksheetImporters.push(path.relative(root, file))
+      }
+      for (const match of source.matchAll(DYNAMIC_IMPORT)) {
+        const target = resolveSpecifier(match[1], file)
+        if (target === worksheet || target === detail) dynamic.push(path.relative(root, file))
+      }
+    }
+    expect(worksheetImporters).toEqual(['components/games/GameActivityScreen.tsx'])
+    expect(dynamic).toEqual([])
+    expect(fs.readFileSync(path.join(root, 'components/games/gameActivityApi.ts'), 'utf8'))
+      .toContain("import { parseGameActivityDetail } from './gameActivityDetail'")
   })
 
   it.each([

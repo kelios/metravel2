@@ -13,7 +13,7 @@ export function gameActivitySeo(activity: GameActivity) {
   const sheet = activity.kind === 'coloring' && activity.sheetCount === null && !!activity.printUrl
   return {
     title: i18nT('gamesStatic:activitySeoTitle', { title }),
-    description: summary ? `${title}. ${summary}` : sheet ? i18nT('gamesStatic:coloringSheetDescription', { title })
+    description: summary ? `${title}. ${summary}` : activity.kind === 'worksheet' ? `${title}. ${i18nT('gamesStatic:worksheetPrintNote')}` : sheet ? i18nT('gamesStatic:coloringSheetDescription', { title })
       : i18nT('gamesStatic:activitySeoDescription', { title }),
     canonical: `/games/${activity.id}`,
     image: activity.coverUrl && activity.coverOrigin !== 'generated' ? activity.coverUrl : null,

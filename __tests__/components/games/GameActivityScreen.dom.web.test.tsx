@@ -1,6 +1,7 @@
 import type React from 'react'
 
 import { gameEditionKey, gameProgressKey, manifestToGameActivities, type GameActivity } from '@/components/games/gameActivity'
+import { parseGameActivityDetail } from '@/components/games/gameActivityDetail'
 
 // #4272: страница `/games/<slug>` открывает каждый вид занятия и честно говорит «такой игры нет».
 let createElement: typeof React.createElement
@@ -28,6 +29,7 @@ const mockHeaders: { title: string; titleInContent?: boolean }[] = []
 let mockParams: Record<string, string> = {}
 const mockCatalogArgs: unknown[][] = []
 let mockCatalog: { data: GameActivity[] | undefined; isPending: boolean; isError: boolean; refetch: jest.Mock }
+let mockDetailData: GameActivity | undefined
 
 jest.mock('expo-router', () => ({ useLocalSearchParams: () => mockParams, router: { push: jest.fn(), replace: jest.fn() } }))
 jest.mock('@/components/seo/LazyInstantSEO', () => (props: Record<string, unknown>) => {
@@ -78,7 +80,7 @@ jest.mock('@/components/games/useGameActivities', () => ({
     mockCatalogArgs.push(args)
     return mockCatalog
   },
-  useGameActivity: () => ({ data: undefined, isPending: false, isError: true }),
+  useGameActivity: () => ({ data: mockDetailData, isPending: false, isError: !mockDetailData }),
   useRoadQuiz: () => ({ data: { title: 'Польша', locale: 'ru', questions: [{ id: 'one', prompt: 'Столица?', choices: [{ id: 'a', label: 'Варшава' }, { id: 'b', label: 'Краков' }], correctChoiceId: 'a' }] } }),
   useWalkCards: () => ({ data: [{ title: 'Первая', body: 'Найдите дверь' }, { title: 'Финал', body: 'Расскажите' }], isError: false, isFetching: false, refetch: jest.fn() }),
 }))
@@ -102,6 +104,7 @@ beforeAll(() => {
 beforeEach(() => {
   mockCatalog = { data: catalog, isPending: false, isError: false, refetch: jest.fn() }
   mockParams = {}
+  mockDetailData = undefined
   require('@/stores/gameProgressStore').useGameProgressStore.setState({ byOwner: {} })
 })
 
@@ -121,6 +124,24 @@ const show = (slug: string, loaderData: import('@/components/games/gameActivityR
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return testDom.render(createElement(QueryClientProvider, { client }, createElement(GameActivityScreen, { slug, loaderData })))
 }
+
+it('opens a worksheet QR address with both print formats and source link but no gameplay counter', () => {
+  const root = 'https://metravel.by/travel-games-media/worksheet-release-0123456789ab'
+  const a4 = { url: `${root}/navigator-a4.pdf`, pageCount: 2 }
+  const a5 = { url: `${root}/navigator-a5.pdf`, pageCount: 4 }
+  const activity = parseGameActivityDetail({ slug: 'worksheet-navigator', kind: 'worksheet', edition: 1,
+    title: 'Штурманский лист', content_locale: 'ru', print_locale: 'ru', print_url: a4.url,
+    payload: { schemaVersion: 1, worksheetType: 'navigator', contentLocale: 'ru', printVariants: { a4, a5 } },
+    bindings: [{ target_type: 'travel', target_id: '201', travel_slug: 'nesvizh-i-mir', label: 'Несвиж и Мир' }],
+  })!
+  mockDetailData = activity
+  show(activity.id, { kind: 'activity', activity })
+  expect(mockSeo.at(-1)).toMatchObject({ canonical: 'https://metravel.by/games/worksheet-navigator' })
+  expect([...new Set(mockPdf.map(props => props.url))]).toEqual([a4.url, a5.url])
+  expect(testDom.screen.getByRole('link', { name: 'Несвиж и Мир' }).getAttribute('href')).toBe('/travels/nesvizh-i-mir')
+  expect(mockReport).not.toHaveBeenCalled()
+  expect(mockRouteTasks).toHaveLength(0)
+})
 
 it('opens a quiz on its address: description first, playable round after «Play»', () => {
   mockParams = { from: 'catalog' }

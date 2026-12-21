@@ -24,6 +24,7 @@ import GamePlayPage from './GamePlayPage'
 import GameRoadBingoPage from './GameRoadBingoRuntime'
 import GameHuntPage from './GameHuntRuntime'
 import GameRouteTasksPage from './GameRouteTasksPage'
+import GameWorksheetPage from './GameWorksheetPage'
 import type { GameActivity } from './gameActivity'
 import { parseGameEntry, type GameEntry } from './gameActivityAddress'
 import { reportGameActivityEvent } from './gameActivityApi'
@@ -64,7 +65,7 @@ function GameActivityBody({ activity, entry, catalog }: {
   useEffect(() => {
     if (opened.current) return
     opened.current = true
-    reportGameActivityEvent(activity, 'open', source)
+    if (activity.kind !== 'worksheet') reportGameActivityEvent(activity, 'open', source)
   }, [activity, source])
 
   return (
@@ -80,14 +81,11 @@ function GameActivityBody({ activity, entry, catalog }: {
       />
       {activity.kind === 'quiz' || activity.kind === 'deck' ? <GamePlayPage activity={activity} source={source} nextStep={nextStep} />
         : activity.kind === 'coloring' ? <GameColoringPage activity={activity} source={source} nextStep={nextStep} />
-          : activity.kind === 'bingo' ? (
-            <Suspense fallback={<Body aria-live="polite">{t('gamesStatic:activityLoading')}</Body>}>
-              <GameRoadBingoPage key={activity.edition} activity={activity} source={source} />
-            </Suspense>
-          )
-            : activity.kind === 'hunt' ? (
+          : activity.kind === 'worksheet' ? <GameWorksheetPage activity={activity} source={source} />
+            : activity.kind === 'bingo' || activity.kind === 'hunt' ? (
               <Suspense fallback={<Body aria-live="polite">{t('gamesStatic:activityLoading')}</Body>}>
-                <GameHuntPage key={activity.edition} activity={activity} source={source} />
+                {activity.kind === 'bingo' ? <GameRoadBingoPage key={activity.edition} activity={activity} source={source} />
+                  : <GameHuntPage key={activity.edition} activity={activity} source={source} />}
               </Suspense>
             ) : <GameRouteTasksPage activity={activity} />}
     </>
@@ -111,7 +109,7 @@ export default function GameActivityScreen({ slug, loaderData }: { slug: unknown
   const heading = useGamePageHeadingOwner()
   useScreenHeader({ title: activity ? gameActivityTitle(activity).text : t('gamesStatic:title'), titleInContent: heading.inContent })
   const bottom = useScrollBottomPadding(spacing.lg)
-  const showContentLanguageNote = activity !== null && getActiveLocale() !== activity.contentLocale
+  const showContentLanguageNote = activity !== null && activity.kind !== 'worksheet' && getActiveLocale() !== activity.contentLocale
 
   return (
     <GamePageHeadingProvider value={heading.claim}>

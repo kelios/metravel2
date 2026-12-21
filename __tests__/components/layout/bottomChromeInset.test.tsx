@@ -11,6 +11,7 @@ import {
   useScrollBottomPadding,
   useViewportScreenBottomInset,
   useNativeBottomChromeOcclusion,
+  useNativeScrollNoticeReserve,
   WEB_BOTTOM_CHROME_INSET,
   webBottomChromeInset,
   webDockReserve,
@@ -79,7 +80,7 @@ describe('bottomChromeInset', () => {
     expect(String(result.current.bottom)).not.toContain('--mt-consent-h')
   })
 
-  it.each(['ios', 'android'] as const)('matches the scroll reserve on %s, which already holds only the dock', async os => {
+  it.each(['ios', 'android'] as const)('keeps the dock-only viewport reserve on %s when there is no notice', async os => {
     Object.defineProperty(Platform, 'OS', { value: os, configurable: true })
     const wrapper = ({ children }: { children: React.ReactNode }) => (
       <BottomChromeInsetProvider measuredHeight={90}>{children}</BottomChromeInsetProvider>
@@ -222,6 +223,46 @@ describe('bottomChromeInset', () => {
     expect(result.current.chrome.top).toBe(1200)
     await act(() => result.current.chrome.release('first'))
     expect(result.current.chrome.top).toBeNull()
+  })
+
+  it.each(['ios', 'android'] as const)('adds measured native notice to scroll only on %s, without adding the dock twice', async os => {
+    Object.defineProperty(Platform, 'OS', { value: os, configurable: true })
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <BottomChromeInsetProvider measuredHeight={89}>{children}</BottomChromeInsetProvider>
+    )
+    const { result } = await renderHook(() => ({
+      notices: useNativeScrollNoticeReserve(),
+      anchor: useNativeBottomChromeOcclusion(),
+      dock: useDockReservePx(),
+      viewport: useViewportScreenBottomInset().bottom,
+      numeric: useBottomChromeReservePx(),
+      scroll: useScrollBottomPadding(16),
+    }), { wrapper })
+    expect(result.current.scroll).toBe(105)
+    await act(() => result.current.notices.register('sync', 155))
+    expect(result.current).toMatchObject({ anchor: { top: null }, dock: 89, viewport: 89, numeric: 89, scroll: 171 })
+    await act(() => result.current.notices.register('other', 165))
+    expect(result.current.scroll).toBe(181)
+    await act(() => result.current.notices.register('sync', Number.NaN))
+    expect(result.current.notices.reserve).toBe(165)
+    await act(() => result.current.notices.release('other'))
+    expect(result.current.scroll).toBe(171)
+    await act(() => result.current.notices.release('sync'))
+    expect(result.current.scroll).toBe(105)
+  })
+
+  it('keeps native notice registration isolated from web chrome', async () => {
+    Object.defineProperty(Platform, 'OS', { value: 'web', configurable: true })
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <BottomChromeInsetProvider measuredHeight={89}>{children}</BottomChromeInsetProvider>
+    )
+    const { result } = await renderHook(() => ({
+      notices: useNativeScrollNoticeReserve(),
+      scroll: useScrollBottomPadding(16),
+    }), { wrapper })
+    await act(() => result.current.notices.register('sync', 150))
+    expect(result.current.notices.reserve).toBe(0)
+    expect(result.current.scroll).toBe(webBottomChromeInset(16))
   })
 
   it('isolates native owners by provider and ignores registrations on web', async () => {

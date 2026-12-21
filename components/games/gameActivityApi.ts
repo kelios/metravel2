@@ -3,9 +3,10 @@ import { Platform } from 'react-native'
 import { apiClient } from '@/api/client'
 import { hasGameCounterConsent, type GameSource } from '@/utils/gameAnalytics'
 import {
-  parseGameActivitiesFor, parseGameActivityDetail, type GameActivity,
+  parseGameActivitiesFor, type GameActivity,
 } from './gameActivity'
 import { GAME_SLUG_PATTERN } from './gameActivityAddress'
+import { parseGameActivityDetail } from './gameActivityDetail'
 import { fetchGameCatalogPages, gameCatalogPath } from './gameCatalogPages'
 
 /**

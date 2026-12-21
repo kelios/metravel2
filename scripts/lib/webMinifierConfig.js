@@ -10,6 +10,7 @@ function applyWebBuildMinifier(transformer, env = process.env) {
   const minifierConfig = next.minifierConfig || {}
   return {
     ...next,
+    ...(next.minifierPath === 'metro-minify-terser' ? { minifierPath: require.resolve('./webStableMinifier') } : {}),
     minifierConfig: {
       ...minifierConfig,
       output: {

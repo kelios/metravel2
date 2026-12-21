@@ -117,6 +117,10 @@ export function slotActivityNote(activity: GameActivity, t: (key: string) => str
     const note = t('gamesStatic:routeTasksCardNote')
     return generated ? [note, t('gamesStatic:activityGeneratedCover')].join(' ') : note
   }
+  if (activity.kind === 'worksheet') {
+    const note = `${withKind ? `${t('gamesStatic:worksheetKind')} · ` : ''}${t('gamesStatic:pdfShort')} A4/A5`
+    return generated ? [note, t('gamesStatic:slotGeneratedCover')].join(SEPARATOR) : note
+  }
   const conditions = activity.kind === 'coloring' ? '' : gameActivityConditions(activity)
   let kind = ''
   if (withKind) {

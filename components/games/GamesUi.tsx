@@ -23,6 +23,7 @@ export const GAME_KIND_LOOK: Record<GameActivityKind | 'quest', { icon: GameIcon
   'route-tasks': { icon: 'map-pin', tone: 'warning' },
   bingo: { icon: 'check-square', tone: 'success' },
   hunt: { icon: 'search', tone: 'warning' },
+  worksheet: { icon: 'printer', tone: 'info' },
   quest: { icon: 'flag', tone: 'primary' },
 }
 
@@ -34,6 +35,7 @@ export const GAME_KIND_WORD_KEYS: Record<GameActivityKind | 'quest', string> = {
   deck: 'gamesStatic:slotWordDeck',
   bingo: 'gamesStatic:bingoKind',
   hunt: 'gamesStatic:huntKind',
+  worksheet: 'gamesStatic:worksheetKind',
   quest: 'gamesStatic:slotWordQuest',
 }
 

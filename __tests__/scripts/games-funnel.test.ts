@@ -26,16 +26,22 @@ describe('games funnel report (#4265)', () => {
       row('game_open', 'catalog', 10),
       row('game_start', 'catalog', 6),
       row('game_complete', 'catalog', 3),
-      row('game_pdf_download', 'article', 4),
+      row('game_pdf_download', 'article', 3),
+      row('game_pdf_download', 'slot', 1),
+      row('game_catalog_filter', 'catalog', 5),
       row('game_open', 'direct', 2),
       row('game_start', '(not set)', 1),
     ]), period)
-    expect(report.bySource.catalog).toEqual({ game_open: 10, game_start: 6, game_complete: 3, game_pdf_download: 0 })
-    expect(report.totals).toEqual({ game_open: 12, game_start: 7, game_complete: 3, game_pdf_download: 4 })
+    expect(report.bySource.catalog).toEqual({ game_open: 10, game_start: 6, game_complete: 3, game_pdf_download: 0, game_catalog_filter: 5 })
+    expect(report.totals).toEqual({ game_open: 12, game_start: 7, game_complete: 3, game_pdf_download: 4, game_catalog_filter: 5 })
+    expect(report.bySource.slot.game_pdf_download).toBe(1)
     expect(report.unknownSourceEvents).toBe(1)
     expect(report.rates.startPerOpen).toBeCloseTo(7 / 12)
     expect(report.rates.completePerStart).toBeCloseTo(3 / 7)
-    expect(formatGamesReport(report)).toContain('Старт/открытие: 58.3%')
+    const text = formatGamesReport(report)
+    expect(text).toContain('Старт/открытие: 58.3%')
+    expect(text).toMatch(/game_pdf_download +game_catalog_filter/)
+    expect(text).toMatch(/slot +0 +0 +0 +1 +0/)
   })
 
   it('withholds counts from a thresholded or malformed response', () => {

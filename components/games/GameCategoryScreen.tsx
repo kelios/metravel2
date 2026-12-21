@@ -96,6 +96,7 @@ export default function GameCategoryScreen({ category, loaderData }: {
                 <View style={styles.cardText}>
                   <Body variant="strong" lang={label.lang}>{label.text}</Body>
                   {pdf && <Body variant="small" muted>{t('gamesStatic:pdfShort')}</Body>}
+                  {activity.kind === 'worksheet' && <Body variant="small" muted>{t('gamesStatic:pdfShort')} A4/A5</Body>}
                   {cover.generated && <Body variant="small" muted>{t('gamesStatic:slotGeneratedCover')}</Body>}
                 </View>
               </GameCardLink>

@@ -104,11 +104,11 @@ export function gameActivityQueryOptions(slug: string, lang: string) {
     queryKey: gameQueryKeys.activity(slug, lang),
     queryFn: async ({ signal }) => {
       const activity = await fetchGameActivity(slug, lang, signal)
-      if (activity && !signal.aborted) rememberDetail(activity, lang)
+      if (activity && activity.kind !== 'worksheet' && !signal.aborted) rememberDetail(activity, lang)
       return activity
     },
     enabled: Boolean(slug),
-    staleTime: CATALOG_STALE_MS,
+    staleTime: query => query.state.data?.kind === 'worksheet' ? 0 : CATALOG_STALE_MS,
     retry: false,
   })
 }

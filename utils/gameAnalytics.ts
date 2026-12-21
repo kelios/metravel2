@@ -1,3 +1,4 @@
+import type { GameCatalogOption, GameCatalogSituation } from '@/components/games/gameCatalogFilters'
 import { useAuthStore } from '@/stores/authStore'
 import { queueAnalyticsEvent, sendAnalyticsEvent } from '@/utils/analytics'
 import { readConsent } from '@/utils/consent'
@@ -9,7 +10,7 @@ import { readConsent } from '@/utils/consent'
  * Словарь и условия отправки — `docs/features/analytics-events.md` → «Игры».
  */
 
-export type GameKind = 'quiz' | 'deck' | 'coloring' | 'route-tasks' | 'bingo' | 'hunt'
+export type GameKind = 'quiz' | 'deck' | 'coloring' | 'route-tasks' | 'bingo' | 'hunt' | 'worksheet'
 /**
  * Откуда игрок пришёл: каталог, статья, блок занятий другой поверхности (квест, город
  * квестов, место, планировщик — `slot`) или прямой заход. Тот же словарь, что `SOURCES`
@@ -19,11 +20,24 @@ export type GameSource = 'catalog' | 'article' | 'slot' | 'direct'
 export type GamePdfAsset = 'sheet' | 'book' | 'deck'
 
 /** События, которые код отправляет. */
-export const GAME_ANALYTICS_EVENTS = ['game_open', 'game_start', 'game_complete', 'game_pdf_download'] as const
-/** Запланированы словарём, но UI для них нет: фильтра в каталоге игр пока нет. */
-export const GAME_ANALYTICS_PLANNED_EVENTS = ['game_catalog_filter'] as const
+export const GAME_ANALYTICS_EVENTS = ['game_open', 'game_start', 'game_complete', 'game_pdf_download', 'game_catalog_filter'] as const
 
-type GameEvent = (typeof GAME_ANALYTICS_EVENTS)[number]
+type GameEvent = Exclude<(typeof GAME_ANALYTICS_EVENTS)[number], 'game_catalog_filter'>
+
+/** Значение возраста не входит даже в контракт вызова. Остальные значения — закрытые словари. */
+export type GameCatalogFilterAction =
+  | { filter: 'age'; value?: never }
+  | { filter: 'situation'; value: GameCatalogSituation | 'none' }
+  | { filter: 'audience'; value: 'couple' | 'friends' | 'none' }
+  | { filter: GameCatalogOption; value: 'on' | 'off' }
+  | { filter: 'reset'; value: 'all' }
+
+const CATALOG_FILTER_VALUES = {
+  situation: ['car', 'walk', 'museum', 'waiting', 'print', 'none'],
+  audience: ['couple', 'friends', 'none'],
+  offline: ['on', 'off'], aloud: ['on', 'off'], short: ['on', 'off'],
+  reset: ['all'],
+} as const
 
 type GameRef = { activityId: string; kind: GameKind; source: GameSource }
 
@@ -106,6 +120,24 @@ export function trackGameComplete(
 
 export function trackGamePdfDownload(game: GameRef, asset: GamePdfAsset): void {
   emit('game_pdf_download', game, { asset, method: 'download' }, true)
+}
+
+/** Только действие пользователя каталога, с согласием уже в момент нажатия. */
+export function trackGameCatalogFilter(action: GameCatalogFilterAction, resultsCount: number): void {
+  if (!hasGameCounterConsent() || !Number.isSafeInteger(resultsCount) || resultsCount < 0) return
+  if (action.filter !== 'age') {
+    const values: readonly string[] | undefined = CATALOG_FILTER_VALUES[action.filter]
+    if (!Array.isArray(values) || !values.includes(action.value)) return
+  }
+  queueAnalyticsEvent('game_catalog_filter', {
+    event_category: 'games',
+    event_label: 'catalog',
+    source: 'catalog',
+    filter: action.filter,
+    // Не копируем action целиком: возраст не должен уйти даже из нетипизированного вызова.
+    ...(action.filter === 'age' ? {} : { value: action.value }),
+    results_count: resultsCount,
+  })
 }
 
 /** События блока занятий (#4275, #4278, #4281, #4282): показ блока и переход из него. */

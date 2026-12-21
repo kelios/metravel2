@@ -1,18 +1,19 @@
 import React from 'react';
-import { fireEvent, render } from '@testing-library/react-native';
-import { Platform, StyleSheet } from 'react-native';
-import { BottomChromeInsetProvider } from '@/components/layout/bottomChromeInset';
+import { act, fireEvent, render } from '@testing-library/react-native';
+import { Platform, StyleSheet, View } from 'react-native';
+import { BottomChromeInsetProvider, asBottomDimension, useScrollBottomPadding, useViewportScreenBottomInset } from '@/components/layout/bottomChromeInset';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { SyncIndicator } from '@/components/ui/SyncIndicator';
 
 const mockPush = jest.fn();
+let mockConnected = false;
 
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockPush }),
 }));
 
 jest.mock('@/hooks/useNetworkStatus', () => ({
-  useNetworkStatus: () => ({ isConnected: false }),
+  useNetworkStatus: () => ({ isConnected: mockConnected }),
 }));
 
 jest.mock('@/hooks/useSafeAreaInsetsSafe', () => ({
@@ -28,6 +29,7 @@ jest.mock('react-native-reanimated', () => {
 describe('SyncIndicator', () => {
   beforeEach(() => {
     mockPush.mockClear();
+    mockConnected = false;
   });
 
   it('keeps the offline saved-content action above the measured dock and out of the header', async () => {
@@ -57,6 +59,80 @@ describe('SyncIndicator', () => {
     );
     expect(StyleSheet.flatten(getByLabelText('Нет сети. Сохранённые материалы доступны.').props.style).bottom)
       .toBe(34 + DESIGN_TOKENS.spacing.xs);
+  });
+
+  it.each(['ios', 'android'] as const)('publishes measured visible geometry and releases it after reconnect or unmount on %s', async os => {
+    const originalOS = Platform.OS;
+    Object.defineProperty(Platform, 'OS', { value: os, configurable: true });
+    jest.useFakeTimers({ doNotFake: ['setImmediate'] });
+    const extra = 16;
+    const gap = DESIGN_TOKENS.spacing.xs;
+    const Probe = () => {
+      const scroll = useScrollBottomPadding(extra);
+      const { bottom } = useViewportScreenBottomInset();
+      return <><View testID="scroll" style={{ paddingBottom: asBottomDimension(scroll) }} />
+        <View testID="viewport" style={{ paddingBottom: asBottomDimension(bottom) }} /></>;
+    };
+    const Fixture = ({ dock = 89, show = true }: { dock?: number; show?: boolean }) => (
+      <BottomChromeInsetProvider measuredHeight={dock}>
+        <Probe />
+        {show && <SyncIndicator />}
+      </BottomChromeInsetProvider>
+    );
+    try {
+      mockConnected = true;
+      const view = await render(<Fixture />);
+      const scrollPadding = () => StyleSheet.flatten(view.getByTestId('scroll').props.style).paddingBottom;
+      const viewportPadding = () => StyleSheet.flatten(view.getByTestId('viewport').props.style).paddingBottom;
+      const layout = (y: number, height: number) => ({ nativeEvent: { layout: { x: 0, y, width: 400, height } } });
+      const measure = async (layerHeight: number, bannerHeight: number, anchor: number, online = false) => {
+        await fireEvent(view.getByTestId('sync-indicator-layer'), 'layout', layout(0, layerHeight));
+        const banner = view.getByLabelText(online ? 'Синхронизация данных' : 'Нет сети. Сохранённые материалы доступны.');
+        expect(banner.props.accessibilityRole).toBe('alert');
+        await fireEvent(banner, 'layout', layout(layerHeight - anchor - gap - bannerHeight, bannerHeight));
+        expect(StyleSheet.flatten(banner.props.style).bottom).toBe(anchor + gap);
+      };
+
+      expect(scrollPadding()).toBe(89 + extra);
+      expect(view.queryByTestId('sync-indicator-layer')).toBeNull();
+      mockConnected = false;
+      await view.rerender(<Fixture />);
+      // Before first layout the old dock reservation remains.
+      expect(scrollPadding()).toBe(89 + extra);
+      await measure(800, 60, 89);
+      expect(scrollPadding()).toBe(89 + gap + 60 + extra);
+      expect(viewportPadding()).toBe(89);
+      // A taller/wrapped notice and resized window: measure new coordinates.
+      await measure(520, 92, 89);
+      expect(scrollPadding()).toBe(89 + gap + 92 + extra);
+
+      await view.rerender(<Fixture dock={0} />);
+      await measure(520, 60, 34);
+      expect(scrollPadding()).toBe(34 + gap + 60 + extra);
+      expect(viewportPadding()).toBe(0);
+      await fireEvent.press(view.getByLabelText('Открыть сохранённое'));
+      expect(mockPush).toHaveBeenCalledWith('/offline');
+
+      mockConnected = true;
+      await view.rerender(<Fixture dock={0} />);
+      await measure(520, 32, 34, true);
+      expect(scrollPadding()).toBe(34 + gap + 32 + extra);
+      await act(async () => { jest.advanceTimersByTime(3350); });
+      expect(view.queryByTestId('sync-indicator-layer')).toBeNull();
+      expect(scrollPadding()).toBe(extra);
+
+      mockConnected = false;
+      await view.rerender(<Fixture dock={0} />);
+      expect(scrollPadding()).toBe(extra);
+      await measure(520, 60, 34);
+      expect(scrollPadding()).toBe(34 + gap + 60 + extra);
+      await view.rerender(<Fixture dock={0} show={false} />);
+      expect(scrollPadding()).toBe(extra);
+      await view.unmount();
+    } finally {
+      jest.useRealTimers();
+      Object.defineProperty(Platform, 'OS', { value: originalOS, configurable: true });
+    }
   });
 
   it('does not add native offline chrome on web', async () => {

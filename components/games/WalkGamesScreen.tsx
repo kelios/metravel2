@@ -33,7 +33,8 @@ import { gameQueryKeys } from './gameQueryKeys'
 import { hasCachedGameRound } from './cachedGameRound'
 import GameCardLink, { GameKindTile, useGameCardDescription } from './GameCardLink'
 import GamesPdfButton from './GamesPdfButton'
-import { GAME_KIND_LOOK, GAME_KIND_WORD_KEYS, GameCardCue, GameToneTile, GamesSection, gameCardStyles, gameToneColors } from './GamesUi'
+import { GAME_KIND_LOOK, GAME_KIND_WORD_KEYS, GameToneTile, GamesSection, gameCardStyles } from './GamesUi'
+import { GameCatalogCardHead, GameCatalogCardCue } from './GameCatalogCardParts'
 import RoadKitSave from './RoadKitSave'
 import RoadQuizSection from './RoadQuizSection'
 import WalkDeckPanel from './WalkDeckPanel'
@@ -94,13 +95,14 @@ function isColoringBook(activity: GameActivity): activity is ColoringBook {
 
 /** Published standalone sheets have canonical game pages. Legacy manifest-only
  * sheets remain in their articles; books keep their established card/PDF action. */
-function isPublishedSheet(activity: GameActivity): boolean {
-  return activity.kind === 'coloring' && activity.origin === 'api' && !isColoringBook(activity)
+function isPublishedPrint(activity: GameActivity): boolean {
+  return activity.origin === 'api' && (activity.kind === 'coloring' && !isColoringBook(activity) ||
+    activity.kind === 'worksheet' && activity.printUrl !== null)
 }
 
 function isCatalogActivity(activity: GameActivity): boolean {
   return activity.kind === 'quiz' || activity.kind === 'deck' || activity.kind === 'bingo' || (activity.kind === 'hunt' && activity.origin === 'api') ||
-    isColoringBook(activity) || isPublishedSheet(activity) ||
+    isColoringBook(activity) || isPublishedPrint(activity) ||
     (activity.kind === 'route-tasks' && routeTaskTravelPath(activity) !== null)
 }
 
@@ -113,13 +115,12 @@ function groupCatalog(activities: GameActivity[]) {
     books: activities.filter(isColoringBook),
     bingo: activities.filter(activity => activity.kind === 'bingo'),
     hunts: activities.filter(activity => activity.kind === 'hunt' && activity.origin === 'api'),
-    sheets: activities.filter(isPublishedSheet),
+    sheets: activities.filter(isPublishedPrint),
   }
 }
 
 function RouteTaskCard({ edition, completion, offline }: { edition: GameActivity; completion?: string; offline: boolean }) {
   const { t } = useTranslation()
-  const colors = useThemedColors()
   const look = GAME_KIND_LOOK['route-tasks']
   const kindLabel = t('gamesStatic:routeTasksTitle')
   const note = t('gamesStatic:routeTasksCardNote')
@@ -134,18 +135,11 @@ function RouteTaskCard({ edition, completion, offline }: { edition: GameActivity
       description={description}
       style={gameCardStyles.cell}
     >
-      <View style={gameCardStyles.head}>
-        <GameToneTile icon={look.icon} tone={look.tone} size={48} />
-        <View style={gameCardStyles.headText}>
-          <Body nativeID={idOf(0)} variant="small" color={gameToneColors(colors, look.tone).ink} style={styles.eyebrow}>{kindLabel}</Body>
-          <Heading level={3} lang={edition.contentLocale} style={gameCardStyles.title}>{edition.title}</Heading>
-        </View>
-      </View>
+      <GameCatalogCardHead tile={<GameToneTile icon={look.icon} tone={look.tone} size={48} />}
+        title={edition.title} lang={edition.contentLocale} eyebrow={kindLabel} eyebrowId={idOf(0)} tone={look.tone} />
       <Body nativeID={idOf(1)} variant="small">{note}</Body>
       <Body nativeID={idOf(2)} variant="small" numberOfLines={1} style={styles.completion}>{completion || " "}</Body>
-      <View style={gameCardStyles.footer}>
-        <GameCardCue label={t('gamesStatic:routeOpen')} />
-      </View>
+      <GameCatalogCardCue label={t('gamesStatic:routeOpen')} />
     </GameCardLink>
   )
 }
@@ -153,7 +147,6 @@ function RouteTaskCard({ edition, completion, offline }: { edition: GameActivity
 /** Published booklet opens its preview; a manifest-only booklet still opens its public PDF on web. */
 function ColoringBookCard({ book }: { book: ColoringBook }) {
   const { t } = useTranslation()
-  const colors = useThemedColors()
   const look = GAME_KIND_LOOK.coloring
   const format = t('gamesStatic:bookFormat', { count: formatInteger(book.sheetCount) })
   const pdf = Platform.OS === 'web' ? gameManifestPdfHref(book) : null
@@ -182,40 +175,27 @@ function ColoringBookCard({ book }: { book: ColoringBook }) {
         />
       )}
     >
-      <View style={gameCardStyles.head}>
-        <GameToneTile icon={look.icon} tone={look.tone} size={48} />
-        <View style={gameCardStyles.headText}>
-          <Body nativeID={idOf(0)} variant="small" color={gameToneColors(colors, look.tone).ink} style={styles.eyebrow}>{format}</Body>
-          <Heading level={3} lang={book.contentLocale} style={gameCardStyles.title}>{book.title}</Heading>
-        </View>
-      </View>
-      <View style={gameCardStyles.footer}>
-        <GameCardCue label={action} />
-      </View>
+      <GameCatalogCardHead tile={<GameToneTile icon={look.icon} tone={look.tone} size={48} />}
+        title={book.title} lang={book.contentLocale} eyebrow={format} eyebrowId={idOf(0)} tone={look.tone} />
+      <GameCatalogCardCue label={action} />
     </GameCardLink>
   )
 }
 
 function PublishedActivityCard({ activity }: { activity: GameActivity }) {
   const { t } = useTranslation()
-  const colors = useThemedColors()
   const label = gameActivityTitle(activity)
-  const kindLabel = t(GAME_KIND_WORD_KEYS[activity.kind])
+  const kindLabel = t(GAME_KIND_WORD_KEYS[activity.kind]) + (activity.kind === 'worksheet' ? ` · ${t('gamesStatic:pdfShort')} A4/A5` : '')
   const action = t('gamesStatic:slotOpen')
   const { description, idOf } = useGameCardDescription([kindLabel, activity.summary])
   return (
     <GameCardLink variant="catalog" href={gameActivityHref(activity, { source: 'catalog' })}
       accessibilityLabel={t('gamesStatic:deckAction', { action, deck: label.text })}
       description={description} style={gameCardStyles.cell}>
-      <View style={gameCardStyles.head}>
-        <GameKindTile kind={activity.kind} cover={gameCoverMedia(activity)} />
-        <View style={gameCardStyles.headText}>
-          <Body nativeID={idOf(0)} variant="small" color={gameToneColors(colors, GAME_KIND_LOOK[activity.kind].tone).ink} style={styles.eyebrow}>{kindLabel}</Body>
-          <Heading level={3} lang={label.lang} style={gameCardStyles.title}>{label.text}</Heading>
-        </View>
-      </View>
+      <GameCatalogCardHead tile={<GameKindTile kind={activity.kind} cover={gameCoverMedia(activity)} />}
+        title={label.text} lang={label.lang} eyebrow={kindLabel} eyebrowId={idOf(0)} tone={GAME_KIND_LOOK[activity.kind].tone} />
       {!!activity.summary && <Body nativeID={idOf(1)} lang={activity.contentLocale} variant="small">{activity.summary}</Body>}
-      <View style={gameCardStyles.footer}><GameCardCue label={action} /></View>
+      <GameCatalogCardCue label={action} />
     </GameCardLink>
   )
 }
@@ -256,7 +236,7 @@ export default function WalkGamesScreen() {
   const locale = getActiveLocale()
   // worksOffline describes a game's rules, not whether its playable payload is on this device.
   const available = offline ? matches?.filter(game => {
-    if (game.kind === 'hunt') return false
+    if (game.kind === 'hunt' || game.kind === 'worksheet') return false
     if (game.kind === 'bingo') {
       // A web Bingo round needs the exact cached detail edition and valid payload.
       // Native saved packages do not yet include this format.
@@ -371,7 +351,7 @@ export default function WalkGamesScreen() {
             )}
 
             {(data.books.length > 0 || data.sheets.length > 0) && (
-              <GamesSection icon="printer" title={t('gamesStatic:printTitle')} hint={t('gamesStatic:printNote')}>
+              <GamesSection icon="printer" title={t('gamesStatic:printTitle')} hint={data.sheets.some(activity => activity.kind === 'worksheet') ? undefined : t('gamesStatic:printNote')}>
                 <View style={gameCardStyles.grid}>
                   {data.books.map(book => <ColoringBookCard key={book.id} book={book} />)}
                   {data.sheets.map(activity => <PublishedActivityCard key={activity.id} activity={activity} />)}
@@ -422,5 +402,4 @@ const styles = StyleSheet.create({
   categoryLink: { minHeight: DESIGN_TOKENS.touchTarget.minHeight, justifyContent: 'center' },
   completion: { lineHeight: 20, minHeight: 20 },
   resumeReserve: { minHeight: DESIGN_TOKENS.touchTarget.minHeight },
-  eyebrow: { fontWeight: '600' },
 })
