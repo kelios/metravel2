@@ -258,6 +258,16 @@ describe('badgeMotif', () => {
   it('water-traveler → wave', () => {
     expect(badgeMotif('theme', 'water-traveler')).toBe('wave')
   })
+  it('значки игр (#4438): своя категория, штампы — метка, форматы — сетка', () => {
+    expect(badgeIcon('games', 'games-five-completed')).toBe('play-circle')
+    expect(badgeIcon('games', 'games-passport-stamps')).toBe('map-pin')
+    expect(badgeIcon('games', 'games-three-formats')).toBe('grid')
+    for (const slug of ['games-five-completed', 'games-passport-stamps', 'games-three-formats']) {
+      expect(badgeMotif('games', slug)).toBe('route')
+    }
+    expect(categoryPalette('games')).not.toEqual(categoryPalette('other'))
+  })
+
   it('quest-city-series → city, quest-two-regions → globe, не общий квестовый flag (#3241)', () => {
     expect(badgeMotif('quests', 'quest-city-series')).toBe('city')
     expect(badgeMotif('geo', 'quest-two-regions')).toBe('globe')

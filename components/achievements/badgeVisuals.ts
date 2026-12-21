@@ -74,6 +74,7 @@ export const CATEGORY_PALETTES: Record<string, CategoryPalette> = {
   geo: { paper: '#E7EEF4', line: '#2F4A63' }, // холодная синяя
   monthly: { paper: '#EFEAF4', line: '#4E3F66' }, // сиреневая
   community: { paper: '#F4ECE0', line: '#6B5230' }, // peer-награды
+  games: { paper: '#EDF0E3', line: '#4A5A2E' }, // игровая карта в дорогу (#4438)
   other: { paper: '#F1ECE3', line: '#5A4D3B' },
 };
 
@@ -113,6 +114,7 @@ const CATEGORY_MOTIFS: Record<string, MotifKey> = {
   geo: 'globe',
   monthly: 'calendar',
   community: 'heart',
+  games: 'route',
   other: 'laurel',
 };
 
@@ -160,6 +162,7 @@ const CATEGORY_ICONS: Record<string, FeatherName> = {
   geo: 'globe',
   monthly: 'trending-up',
   advent: 'gift',
+  games: 'play-circle',
   other: 'award',
 };
 
@@ -167,6 +170,9 @@ const CATEGORY_ICONS: Record<string, FeatherName> = {
 const SLUG_ICON_HINTS: Array<[RegExp, FeatherName]> = [
   // Префикс слага, а не подстрока: `car-adventure` — значок темы, не адвента.
   [/^advent[_-]|адвент/i, 'gift'],
+  // Значки игр (#4438): штампы паспорта — метка на карте, форматы — сетка видов игр.
+  [/^games-.*stamp/i, 'map-pin'],
+  [/^games-.*format/i, 'grid'],
   [/hik|поход|trek/i, 'compass'],
   [/cycl|bike|вело/i, 'navigation'],
   [/auto|car|авто/i, 'map'],
