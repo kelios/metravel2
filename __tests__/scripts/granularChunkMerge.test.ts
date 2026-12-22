@@ -1224,6 +1224,20 @@ describe('measured single-split serialization', () => {
     })
   })
 
+  it('offers capture only the actual selected refinement plan and exact returned assets', async () => {
+    const capture = jest.spyOn(require('../../scripts/lib/granularPackingReference'), 'captureSelectedPacking').mockImplementation(() => undefined)
+    try {
+      const result = await refined(policy)
+      const winner = result.emissions.find((emission) => emission.assets === result.assets)!
+      expect(winner.frozen).toBeDefined()
+      expect(capture).toHaveBeenCalledTimes(1)
+      const [selected, , assets, verified] = capture.mock.calls[0] as [Fixture['plan'], unknown, ScriptAsset[], boolean]
+      expect(verified).toBe(true)
+      expect(assets).toBe(winner.assets)
+      expect(selected.chunks.map((chunk: Atom) => names(chunk).sort())).toEqual(winner.plan.chunks.map((chunk: Atom) => names(chunk).sort()))
+    } finally { capture.mockRestore() }
+  })
+
   it('chooses reduction of a currently violated byte cap over a larger unrelated raw relief', async () => {
     const constrained = await policyFor(true)
     const result = await refined(constrained, true)

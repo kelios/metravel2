@@ -26,6 +26,7 @@ const fs = require('node:fs')
 const { createHash } = require('node:crypto')
 const path = require('path')
 const { resolveEagerRoutePolicy } = require('./eagerRouteVariants')
+const packingReference = require('./granularPackingReference')
 
 // #3316: the ceiling of foreign factory bytes one HTML route may receive from
 // merged shared files. Until then groups merged on route-set similarity alone
@@ -1112,8 +1113,12 @@ async function refineGranularChunkPlan(plan, context, serializePlan) {
   const baseline = await serializePlan(plan, recorder.context)
   throwIfCancelled(context)
   recorder.seal()
+  const finish = (selected, assets, verified = true) => {
+    packingReference.captureSelectedPacking(selected, context, assets, verified)
+    return assets
+  }
   const frozenPriorities = { priorities: Array.isArray(baseline.priorities) ? Object.freeze([...baseline.priorities]) : baseline.priorities }
-  if (!replaySupported || !recorder.supported() || serializationInputSignature(plan, recorder.context) !== before) return baseline.assets
+  if (!replaySupported || !recorder.supported() || serializationInputSignature(plan, recorder.context) !== before) return finish(null, baseline.assets, false)
   const root = context.options.serverRoot ?? context.options.projectRoot
   const budget = readBundleBudget(root)
   // #3370: a route that delivers a lazy screen is priced by the rows of the build it is in -
@@ -1121,7 +1126,7 @@ async function refineGranularChunkPlan(plan, context, serializePlan) {
   const planEntries = new Set(plan.entryPoints.map((entry) => entry.module.path))
   const policy = eagerRoutePolicy(budget, root, planEntries)
   const state = refinementState(plan, context, policy)
-  if (!state.pins) return baseline.assets
+  if (!state.pins) return finish(plan, baseline.assets)
   const cache = new Map()
   const measuredBaseline = measureEagerAssets(baseline.assets, state, cache)
   if (process.env.GRANULAR_EAGER_BASELINE === '1') {
@@ -1138,14 +1143,14 @@ async function refineGranularChunkPlan(plan, context, serializePlan) {
   const overPinned = requestPinExcess(measuredBaseline, state, state.pins)
   if (overPinned.length) {
     console.warn(`[granular-chunks] eager request pins exceeded by the planned chunks, refinement skipped: ${overPinned.join(', ')}`)
-    return baseline.assets
+    return finish(plan, baseline.assets)
   }
   // #3534: merge noise may leave a route inside the reserve (above pin - reserve, within the pin).
   // Such a route keeps its count, but a cut may not grow it: the reserve is not spent on refinement.
   state.limits = state.limits.map((limit, index) =>
     Math.max(limit, measuredBaseline.get(sourceRouteKey(state.routes[index], state.applicationDir)).requests))
   const constraints = eagerConstraints(measuredBaseline, policy, budget.tolerancePct)
-  if ([...constraints.values()].every((row) => row.bytes <= row.limit)) return baseline.assets
+  if ([...constraints.values()].every((row) => row.bytes <= row.limit)) return finish(plan, baseline.assets)
   let best = null
   // Ceilings a cut would newly exceed (or a request pin it would break): why relieving cuts are refused.
   const newlyExceeded = new Map()
@@ -1185,7 +1190,7 @@ async function refineGranularChunkPlan(plan, context, serializePlan) {
       throw error
     }
     if (score && betterMeasured({ ...candidate, ...score }, best)) best = { ...candidate, ...score, assets: result.assets, rows }
-    if (score?.eliminated === violatedCount && score.overflow === 0) return result.assets
+    if (score?.eliminated === violatedCount && score.overflow === 0) return finish(candidate.plan, result.assets)
   }
   // #3523: a plan left above an eager byte ceiling used to leave no trace in the export log; the
   // guard then failed with nothing to say whether the refinement ran, what it tried, or why no cut helped.
@@ -1195,7 +1200,7 @@ async function refineGranularChunkPlan(plan, context, serializePlan) {
   console.warn(`[granular-chunks] eager byte ceilings still exceeded after one-cut refinement (${best ? 'best cut kept' : 'no cut improved the plan'}): ${left.join(', ')}` +
     (refused.length ? `; cuts refused for newly exceeding: ${refused.join(', ')}` : ''))
   // Return EXACTLY the measured assets; no second ID allocation or emission.
-  return best ? best.assets : baseline.assets
+  return best ? finish(best.plan, best.assets) : finish(plan, baseline.assets)
 }
 
 function recordedSerialization(context) {

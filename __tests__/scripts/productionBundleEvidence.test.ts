@@ -298,6 +298,44 @@ describe('canonical public bundle evidence', () => {
     } finally { removeDir(f.root) }
   })
 
+  it('retains only the elected sanitized packing graph from a complete passing canonical run', () => {
+    const f = fixture()
+    const previous = process.env.BUNDLE_BUDGET_RUN_ID
+    try {
+      process.env.BUNDLE_BUDGET_RUN_ID = f.context.run_id
+      const { captureSelectedPacking } = require('../../scripts/lib/granularPackingReference')
+      const module = { path: path.join(f.worktree, 'app/index.tsx'), dependencies: new Map(),
+        output: [{ type: 'js/module', data: { code: 'SYNTHETIC_FACTORY_BODY_NEVER_ARCHIVED' } }] }
+      const atom = { ownerEntries: 1n, modules: new Set([module]) }
+      const plan = { entryPoints: [{ module, kind: 'initial' }], rawAtoms: [atom], chunks: [atom],
+        dependentEntriesByModule: new Map([[module, 1n]]), requiredChunksByEntryPath: new Map([[module.path, [atom]]]) }
+      const assets = [{ type: 'js', filename: 'entry-abcdef.js', source: 'SYNTHETIC_FACTORY_BODY_NEVER_ARCHIVED',
+        metadata: { modulePaths: [module.path], entryChunks: { [module.path]: ['entry-abcdef.js'] } } }]
+      const context = { options: { projectRoot: f.worktree } }
+      captureSelectedPacking(plan, context, assets, true)
+      const archived = f.archive(0)
+      const proof = archived.value.granular_packing_reference
+      expect(proof).toEqual(expect.objectContaining({ file: 'granular-packing-reference.json', sha256: expect.stringMatching(/^[a-f0-9]{64}$/) }))
+      const raw = fs.readFileSync(path.join(path.dirname(archived.file), proof.file), 'utf8')
+      expect(raw).not.toContain(f.root)
+      expect(raw).not.toContain(SECRET)
+      expect(raw).not.toContain('SYNTHETIC_FACTORY_BODY')
+      expect(JSON.parse(raw).graph.modules).toHaveLength(1)
+      expect(f.archive(1).value).not.toHaveProperty('granular_packing_reference')
+      // A repeated but conflicting serialization in the same run is not an
+      // eligible reference, even though its actual public budget still passes.
+      module.output[0].data.code = 'changed'
+      captureSelectedPacking(plan, context, assets, true)
+      const conflicting = f.archive(0).value
+      expect(conflicting.reference_eligible).toBe(true)
+      expect(conflicting).not.toHaveProperty('granular_packing_reference')
+    } finally {
+      if (previous === undefined) delete process.env.BUNDLE_BUDGET_RUN_ID
+      else process.env.BUNDLE_BUDGET_RUN_ID = previous
+      removeDir(f.root)
+    }
+  })
+
   it('retains a complete exact-byte budget breach as eligible evidence without changing its failed exit', () => {
     const f = fixture()
     try {
