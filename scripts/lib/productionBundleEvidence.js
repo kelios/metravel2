@@ -8,7 +8,12 @@ const { execFileSync } = require('node:child_process')
 const CONTEXT_FILE = '.codex-temp/deploy/production-build-context.json'
 const CONTRACT = 'canonical-isolated-ssr-v1'
 const hash = (value) => crypto.createHash('sha256').update(value).digest('hex')
-const git = (cwd, args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
+// `ls-tree -r` grows with the repository: the 1 MiB default buffer of execFileSync
+// was crossed at ~10.5k tracked files and every production build stopped with ENOBUFS.
+const GIT_MAX_BUFFER = 256 * 1024 * 1024
+const git = (cwd, args) => execFileSync('git', args, {
+  cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: GIT_MAX_BUFFER,
+}).trim()
 const SAFE_FLAGS = ['NODE_ENV', 'BABEL_ENV', 'EXPO_ENV', 'METRAVEL_WEB_OUTPUT', 'EXPO_PUBLIC_WEB_RUNTIME_SSR',
   'EXPO_PUBLIC_QUEST_WEB_RUNTIME_SSR', 'EXPO_PUBLIC_RNW_SLIM', 'EXPO_WEB_BUILD_MINIFY', 'EXPO_WEB_BUILD_GENERATE_SOURCE_MAP',
   'EXPO_PUBLIC_AI_SIMILAR_SOURCE', 'EXPO_PUBLIC_QUEST_LOCALE_HUBS', 'EXPO_PUBLIC_IS_LOCAL_API',

@@ -186,6 +186,25 @@ describe('canonical public bundle evidence', () => {
     } finally { removeDir(f.root) }
   })
 
+  it('fingerprints a tree whose file listing is larger than the 1 MiB default process buffer', () => {
+    const f = fixture()
+    try {
+      const run = (args: string[], input?: string) => {
+        const result = runCli('git', args, { cwd: f.canonicalRoot, env: GIT_ENV, input })
+        if (result.status !== 0) throw new Error(result.stderr)
+        return result.stdout.trim()
+      }
+      const blob = run(['hash-object', '-w', '--stdin'], 'not a browser input')
+      const dir = `docs/${'d'.repeat(180)}`
+      const rows = Array.from({ length: 5000 }, (_, i) => `100644 ${blob}\t${dir}/note-${String(i).padStart(5, '0')}.md`)
+      // An `ls-tree -r` row is longer than its index-info row, so the listing is larger still.
+      expect(Buffer.byteLength(rows.join('\n'))).toBeGreaterThan(1024 * 1024)
+      run(['update-index', '--index-info'], `${rows.join('\n')}\n`)
+      run(['commit', '-qm', 'fixture: thousands of files outside browser roots'])
+      expect(browserInputFingerprint(f.canonicalRoot)).toBe(f.context.browser_input_fingerprint)
+    } finally { removeDir(f.root) }
+  })
+
   it('keeps complete public bytes/full-vs-normalized metrics and shaped private provenance, without env/server/arbitrary files', () => {
     const f = fixture()
     try {
