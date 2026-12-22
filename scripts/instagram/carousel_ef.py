@@ -30,7 +30,6 @@ import re
 import urllib.request
 from pathlib import Path
 
-import numpy as np
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps
 
 W, H = 1080, 1350
@@ -90,12 +89,17 @@ def block(draw, xy, text, fnt, fill, width, gap=1.32):
     return y
 
 
+def smooth_mask(size, start, length, alpha=1.0):
+    """Маска "L" с вертикальным переходом: 0 до строки start, smoothstep до alpha к start + length, ниже ровно."""
+    w, h = size
+    column = Image.new("L", (1, h))
+    steps = (min(max((row - start) / length, 0), 1) for row in range(h))
+    column.putdata([int(a * a * (3 - 2 * a) * alpha * 255) for a in steps])
+    return column.resize((w, h), Image.NEAREST)
+
+
 def fade_bottom(img, start, length):
-    w, h = img.size
-    a = np.clip((np.arange(h) - start) / length, 0, 1)
-    a = a * a * (3 - 2 * a)
-    mask = Image.fromarray((np.repeat(a[:, None], w, 1) * 255).astype("uint8"), "L")
-    return Image.composite(Image.new("RGB", (w, h), DARK), img, mask)
+    return Image.composite(Image.new("RGB", img.size, DARK), img, smooth_mask(img.size, start, length))
 
 
 def mercator(lat, lng, z):
@@ -338,11 +342,8 @@ def photo_canvas(spec):
 
 def soft_gradient(img, start, full, color, alpha):
     """Мягкий градиент снизу: прозрачно выше start, плавно (smoothstep) до alpha к full, ниже — ровно."""
-    w, h = img.size
-    a = np.clip((np.arange(h) - start) / max(1, full - start), 0, 1)
-    a = a * a * (3 - 2 * a) * alpha
-    mask = Image.fromarray((np.repeat(a[:, None], w, 1) * 255).astype("uint8"), "L")
-    return Image.composite(Image.new("RGB", (w, h), color), img, mask)
+    mask = smooth_mask(img.size, start, max(1, full - start), alpha)
+    return Image.composite(Image.new("RGB", img.size, color), img, mask)
 
 
 def glue(text):

@@ -13,14 +13,34 @@ describe('make-carousel: тип photo', () => {
   let root: string
   let image: string
 
+  // Pillow вызывается тем же python3 и в том же режиме, что и сам скрипт: с `-I`
+  // не виден пользовательский site-packages, где Pillow может стоять.
   beforeAll(() => {
     root = makeTempDir('ig-carousel-photo-')
     image = path.join(root, 'fixture.jpg')
-    const draw = runCli('python3', ['-I', '-c',
+    const draw = runCli('python3', ['-c',
       'import sys\nfrom PIL import Image\nImage.new("RGB", (1600, 2000), (90, 120, 150)).save(sys.argv[1], quality=80)', image])
     expect(draw.status).toBe(0)
   })
   afterAll(() => { if (root) removeDir(root) })
+
+  // Без шрифтов и фото: маска обоих градиентов (E и photo) считается на чистом Pillow.
+  it('маска градиента: прозрачно до start, smoothstep с усечением до alpha, ниже ровно', () => {
+    const run = runCli('python3', ['-B', '-c', [
+      'import sys, json',
+      'sys.path.insert(0, sys.argv[1])',
+      'from carousel_ef import smooth_mask',
+      'full = smooth_mask((3, 8), 2, 4)',
+      'print(json.dumps([full.mode, full.size, [full.getpixel((x, y)) for y in range(8) for x in (0, 2)],',
+      '  list(smooth_mask((1, 8), 2, 4, 0.62).getdata()), list(smooth_mask((1, 3), -5, 1).getdata()), list(smooth_mask((1, 3), 9, 1).getdata())]))',
+    ].join('\n'), path.dirname(SCRIPT)])
+    expect(run.stderr).toBe('')
+    const rows = [0, 0, 0, 39, 127, 215, 255, 255]
+    expect(JSON.parse(run.stdout)).toEqual([
+      'L', [3, 8], rows.flatMap((value) => [value, value]),
+      [0, 0, 0, 24, 79, 133, 158, 158], [255, 255, 255], [0, 0, 0],
+    ])
+  })
 
   const build = (name: string, slides: Record<string, unknown>[]) => {
     const outDir = path.join(root, name, 'slides')
@@ -89,7 +109,7 @@ describe('make-carousel: тип photo', () => {
     expect(run.stderr).toBe('')
     expect(run.status).toBe(0)
     expect(run.written.sort()).toEqual(['01.jpg', '02.jpg', '03.jpg', '04.jpg'])
-    const size = runCli('python3', ['-I', '-c',
+    const size = runCli('python3', ['-c',
       'import sys\nfrom PIL import Image\nprint(sorted({Image.open(p).size for p in sys.argv[1:]}))',
       ...run.written.map((file: string) => path.join(root, 'ok', 'slides', file))])
     expect(size.stdout.trim()).toBe('[(1080, 1350)]')
