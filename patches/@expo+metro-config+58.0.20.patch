@@ -1,0 +1,254 @@
+diff --git a/node_modules/@expo/metro-config/build/serializer/chunking/Chunk.js b/node_modules/@expo/metro-config/build/serializer/chunking/Chunk.js
+index ee190cd..cd40b7f 100644
+--- a/node_modules/@expo/metro-config/build/serializer/chunking/Chunk.js
++++ b/node_modules/@expo/metro-config/build/serializer/chunking/Chunk.js
+@@ -149,6 +149,11 @@ class Chunk {
+         const preModules = [
+             ...(options.preModules ?? this.preModules).values()
+         ];
++        const metadata = this.unstable_metravelChunkMetadata;
++        if (options.preModules == null) {
++            const prelude = metadata?.getPrelude(this);
++            if (prelude) preModules.push(prelude);
++        }
+         const dependencies = [
+             ...this.deps
+         ];
+@@ -163,6 +168,7 @@ class Chunk {
+             skipWrapping: true,
+             computedAsyncModulePaths: null,
+             ...this.strategy.getStableSerializationOptions(this),
++            ...metadata?.getSerializationOptions(this, options.unstable_metravelChunkFilenames),
+             ...options
+         });
+         return {
+@@ -224,6 +230,7 @@ class Chunk {
+             sourceMapUrl: this.getAdjustedSourceMapUrl(filename) ?? undefined,
+             debugId,
+             preModules,
++            unstable_metravelChunkFilenames: filenamesByChunk,
+             ...this.strategy.getSerializationOptions(this, chunksByPath, filenamesByChunk)
+         });
+     }
+@@ -239,6 +246,8 @@ class Chunk {
+         let finalPreModules = [
+             ...this.preModules
+         ];
++        const prelude = this.unstable_metravelChunkMetadata?.getPrelude(this, filenamesByChunk);
++        if (prelude) finalPreModules.push(prelude);
+         if (unstable_beforeAssetSerializationPlugins) {
+             for (const plugin of unstable_beforeAssetSerializationPlugins){
+                 finalPreModules = plugin({
+diff --git a/node_modules/@expo/metro-config/build/serializer/chunking/chunkingStrategy.js b/node_modules/@expo/metro-config/build/serializer/chunking/chunkingStrategy.js
+index c8477b1..45d35f4 100644
+--- a/node_modules/@expo/metro-config/build/serializer/chunking/chunkingStrategy.js
++++ b/node_modules/@expo/metro-config/build/serializer/chunking/chunkingStrategy.js
+@@ -138,8 +138,11 @@ function makeChunkByPathLookupMap(chunks) {
+     }
+     return chunkByPath;
+ }
+-async function serializeChunksAsync(chunks, { serializerConfig, serializeChunkOptions, options }) {
++async function serializeChunksAsync(chunks, context) {
++    const { serializerConfig, serializeChunkOptions, options } = context;
+     const chunksByPath = makeChunkByPathLookupMap(chunks);
++    // METRAVEL_COMPACT_CHUNK_METADATA: prepare service-data encoding before filename hashing.
++    serializerConfig?.unstable_prepareWebChunkMetadata?.(chunks, context, chunksByPath);
+     const filenamesByChunk = (0, _computeChunkFilenames.precomputeChunkFilenames)({
+         chunks,
+         chunksByPath,
+diff --git a/node_modules/@expo/metro-config/build/serializer/chunking/computeChunkFilenames.js b/node_modules/@expo/metro-config/build/serializer/chunking/computeChunkFilenames.js
+index b9788bf..109933e 100644
+--- a/node_modules/@expo/metro-config/build/serializer/chunking/computeChunkFilenames.js
++++ b/node_modules/@expo/metro-config/build/serializer/chunking/computeChunkFilenames.js
+@@ -8,6 +8,8 @@ Object.defineProperty(exports, "precomputeChunkFilenames", {
+         return precomputeChunkFilenames;
+     }
+ });
++// METRAVEL_COMPACT_CHUNK_METADATA: fingerprint only URLs serialized into this chunk.
++const hashTargets = (chunk, chunksByPath)=>chunk.unstable_metravelChunkMetadata?.getHashTargets(chunk) ?? chunk.getAsyncChunkTargets(chunksByPath);
+ /** Tarjan's SCC partition, exposing lazy transitive reachability per chunk */ const makeTopologicalSet = (chunks, chunksByPath)=>{
+     const discoveryIndex = new Map();
+     const lowLink = new Map();
+@@ -21,7 +23,7 @@ Object.defineProperty(exports, "precomputeChunkFilenames", {
+         nextIndex++;
+         path.push(node);
+         onPath.add(node);
+-        for (const neighbor of node.getAsyncChunkTargets(chunksByPath)){
++        for (const neighbor of hashTargets(node, chunksByPath)){
+             if (!discoveryIndex.has(neighbor)) {
+                 visit(neighbor);
+                 lowLink.set(node, Math.min(lowLink.get(node), lowLink.get(neighbor)));
+@@ -53,7 +55,7 @@ Object.defineProperty(exports, "precomputeChunkFilenames", {
+         const closure = new Set(group);
+         _closureCache.set(group, closure);
+         for (const member of group){
+-            for (const target of member.getAsyncChunkTargets(chunksByPath)){
++            for (const target of hashTargets(member, chunksByPath)){
+                 const transitiveGroup = groupOf.get(target);
+                 if (transitiveGroup === group) continue;
+                 for (const reachable of collect(transitiveGroup)){
+@@ -104,6 +106,7 @@ function precomputeChunkFilenames({ chunks, chunksByPath, serializerConfig, reco
+     }
+     const intrinsics = makeIntrinsics(serializerConfig);
+     const topology = makeTopologicalSet(chunks, chunksByPath);
++    const emitted = new Set();
+     for (const chunk of chunks){
+         const parts = [
+             intrinsics.getSource(chunk)
+@@ -113,7 +116,16 @@ function precomputeChunkFilenames({ chunks, chunksByPath, serializerConfig, reco
+                 parts.push(intrinsics.getHash(candidate));
+             }
+         }
+-        filenames.set(chunk, chunk.getFilename(parts.join('\n')));
++        const original = chunk.getFilename(parts.join('\n'));
++        const metadata = chunk.unstable_metravelChunkMetadata;
++        const filename = metadata?.getOutputFilename(original) ?? original;
++        if (metadata) {
++            if (emitted.has(filename)) {
++                throw new Error('Duplicate Metro chunk output filename: ' + filename);
++            }
++            emitted.add(filename);
++        }
++        filenames.set(chunk, filename);
+     }
+     return filenames;
+ }
+diff --git a/node_modules/@expo/metro-config/build/serializer/chunking/createGranularChunkingStrategy.js b/node_modules/@expo/metro-config/build/serializer/chunking/createGranularChunkingStrategy.js
+index 3037d66..e2c2249 100644
+--- a/node_modules/@expo/metro-config/build/serializer/chunking/createGranularChunkingStrategy.js
++++ b/node_modules/@expo/metro-config/build/serializer/chunking/createGranularChunkingStrategy.js
+@@ -71,11 +71,22 @@ function createGranularChunkingStrategy(context) {
+         async serializeAsync () {
+             const entryModule = graph.dependencies.get(entryFile);
+             (0, _assert().default)(entryModule, `Granular entry is missing from the export graph: ${entryFile}`);
+-            const plan = (0, _computeBitSetChunks.computeBitSetChunkPlan)([
++            const rawPlan = (0, _computeBitSetChunks.computeBitSetChunkPlan)([
+                 entryModule
+             ], graph, {
+                 isLazyBundle: options.includeAsyncPaths
+             });
++            // METRAVEL_MERGE_GRANULAR_PLAN (#2741): project pass merging shared groups (metro.config.js).
++            const mergePlan = context.serializerConfig?.unstable_mergeGranularChunkPlan;
++            const plan = typeof mergePlan === 'function' ? mergePlan(rawPlan, context) : rawPlan;
++            // Each probe owns its strategy closure and materialized chunks. Calling
++            // serializePlan directly never re-enters merge/refinement.
++            const emit = (candidate, candidateContext, priorities)=>createGranularChunkingStrategy(candidateContext).serializePlan(candidate, priorities);
++            const refine = mergePlan?.refine;
++            if (typeof refine === 'function') return refine(plan, context, emit);
++            return (await strategy.serializePlan(plan)).assets;
++        },
++        async serializePlan (plan, frozenPriorities) {
+             const materializedPlan = materializeChunkPlan(context, strategy, plan);
+             const { chunks, entryChunk } = materializedPlan;
+             entryPathsByChunk = materializedPlan.entryPathsByChunk;
+@@ -98,8 +109,11 @@ function createGranularChunkingStrategy(context) {
+                     ...chunks
+                 ].filter((chunk)=>chunk !== entryChunk).sort((a, b)=>a.name.localeCompare(b.name, 'en'))
+             ]);
+-            assignModuleIds(orderedChunks, options.createModuleId);
+-            return (0, _chunkingStrategy.serializeChunksAsync)(orderedChunks, context);
++            // METRAVEL_GRANULAR_ID_PRIORITIES: select before the first ID request/hash.
++            const priorities = frozenPriorities ? frozenPriorities.priorities : context.serializerConfig?.unstable_getGranularModuleIdPriorities?.(plan, context);
++            assignModuleIds(orderedChunks, options.createModuleId, priorities);
++            const assets = await (0, _chunkingStrategy.serializeChunksAsync)(orderedChunks, context);
++            return { assets, priorities: Array.isArray(priorities) ? Object.freeze([...priorities]) : priorities };
+         },
+         getAsyncChunkTargets (chunk) {
+             const targets = new Set();
+@@ -259,7 +273,7 @@ function collectWorkerChunks(context, strategy, workerEntries) {
+         chunksByEntryPath: workerChunksByEntryPath
+     };
+ }
+-function assignModuleIds(chunks, createModuleId) {
++function assignModuleIds(chunks, createModuleId, priorities) {
+     // Assign module IDs before serialization so chunk order does not determine them.
+     // Keep previously assigned module IDs.
+     const modulePaths = new Set();
+@@ -274,6 +288,17 @@ function assignModuleIds(chunks, createModuleId) {
+             }
+         }
+     }
++    if (priorities !== undefined) {
++        (0, _assert().default)(Array.isArray(priorities), 'Granular module ID priorities must be an array.');
++        const seen = new Set();
++        for (const modulePath of priorities){
++            (0, _assert().default)(typeof modulePath === 'string' && modulePath.length > 0 && modulePaths.has(modulePath) && !seen.has(modulePath), `Invalid granular module ID priority: ${modulePath}`);
++            seen.add(modulePath);
++        }
++        for (const [index, modulePath] of priorities.entries()){
++            (0, _assert().default)(createModuleId(modulePath) === index, `Granular module ID priority conflicts with earlier allocation: ${modulePath}`);
++        }
++    }
+     for (const modulePath of [
+         ...modulePaths
+     ].sort())createModuleId(modulePath);
+diff --git a/node_modules/@expo/metro-config/build/serializer/fork/baseJSBundle.js b/node_modules/@expo/metro-config/build/serializer/fork/baseJSBundle.js
+index 75d741e..59f8e49 100644
+--- a/node_modules/@expo/metro-config/build/serializer/fork/baseJSBundle.js
++++ b/node_modules/@expo/metro-config/build/serializer/fork/baseJSBundle.js
+@@ -125,7 +125,8 @@ function baseJSBundleWithDependencies(entryPoint, preModules, dependencies, opti
+         splitChunks: options.splitChunks,
+         skipWrapping: options.skipWrapping,
+         computedAsyncModulePaths: options.computedAsyncModulePaths,
+-        unstable_getAsyncDependencyPath: options.unstable_getAsyncDependencyPath
++        unstable_getAsyncDependencyPath: options.unstable_getAsyncDependencyPath,
++        unstable_encodeAsyncPaths: options.unstable_encodeAsyncPaths
+     };
+     // Do not prepend polyfills or the require runtime when only modules are requested
+     if (options.modulesOnly) {
+@@ -158,7 +159,7 @@ function baseJSBundleWithDependencies(entryPoint, preModules, dependencies, opti
+     if (options.includeChunkCompletion && options.platform === 'web' && !options.dev) {
+         // Read the URL from currentScript because this footer contributes to the chunk's filename hash.
+         const key = JSON.stringify(`${options.globalPrefix ?? ''}__expo_chunk_completion__`);
+-        const code = `(function(){var s=typeof document!=="undefined"&&document.currentScript;if(s&&s.namespaceURI==="http://www.w3.org/1999/xhtml"&&s.tagName==="SCRIPT"&&typeof s.src==="string"&&s.src){var k=${key};(globalThis[k]||(globalThis[k]=new Set())).add(s.src);}})();`;
++        const code = options.unstable_metravelChunkCompletion ?? `(function(){var s=typeof document!=="undefined"&&document.currentScript;if(s&&s.namespaceURI==="http://www.w3.org/1999/xhtml"&&s.tagName==="SCRIPT"&&typeof s.src==="string"&&s.src){var k=${key};(globalThis[k]||(globalThis[k]=new Set())).add(s.src);}})();`;
+         modulesWithAnnotations.unshift({
+             path: 'expo-chunk-completion',
+             dependencies: new Map(),
+diff --git a/node_modules/@expo/metro-config/build/serializer/fork/js.js b/node_modules/@expo/metro-config/build/serializer/fork/js.js
+index ee46661..664b304 100644
+--- a/node_modules/@expo/metro-config/build/serializer/fork/js.js
++++ b/node_modules/@expo/metro-config/build/serializer/fork/js.js
+@@ -158,11 +158,13 @@ function getModuleParams(module1, options) {
+         }
+         return id;
+     });
++    // Keep expanded `paths` as independent asset metadata; compact only factory parameters.
++    const encodedPaths = options.unstable_encodeAsyncPaths?.(module1, paths);
+     const params = [
+         moduleId,
+-        hasPaths ? {
++        hasPaths || encodedPaths !== undefined ? {
+             ...dependencyMapArray,
+-            paths
++            paths: encodedPaths === undefined ? paths : encodedPaths
+         } : dependencyMapArray
+     ];
+     if (options.dev) {
+diff --git a/node_modules/@expo/metro-config/build/serializer/withExpoSerializers.js b/node_modules/@expo/metro-config/build/serializer/withExpoSerializers.js
+index cfa717d..cae6be2 100644
+--- a/node_modules/@expo/metro-config/build/serializer/withExpoSerializers.js
++++ b/node_modules/@expo/metro-config/build/serializer/withExpoSerializers.js
+@@ -239,6 +239,12 @@ function getDefaultSerializer(config, fallbackSerializer, configOptions = {}) {
+         const loaderPaths = isLoaderBundle ? getLoaderPaths(graph.dependencies) : new Set();
+         const options = {
+             ...inputOptions,
++            // METRAVEL_WEB_ID_EVIDENCE: use the actual client allocator, never
++            // infer a complete scope from emitted paths or a separate counter.
++            ...context.platform === 'web' && context.environment === 'client' &&
++                typeof inputOptions.createModuleId.unstable_sealWebIdEvidence === 'function' && {
++                    unstable_sealWebIdEvidence: (recorded, invalidate)=>inputOptions.createModuleId.unstable_sealWebIdEvidence(context, recorded, invalidate)
++                },
+             createModuleId: (moduleId, ...props)=>{
+                 // For loader bundles, append `+loader` to modules with `loaderReference`.
+                 // This creates different module IDs from `render.js` for the same source file,
+@@ -289,7 +295,8 @@ function getDefaultSerializer(config, fallbackSerializer, configOptions = {}) {
+         };
+         const customTransformOptions = graph.transformOptions.customTransformOptions;
+         const isLazyBundle = options.includeAsyncPaths;
+-        const isGranularEligible = customSerializerOptions?.chunkingStrategy === 'granular' && customSerializerOptions.exporting && serializerOptions.splitChunks && context.platform === 'web' && context.environment === 'client' && customTransformOptions?.dom == null && !options.dev && !isLazyBundle;
++        // METRAVEL_GRANULAR_WEB_EXPORT (#2741): opt in from metro.config.js instead of app.json.
++        const isGranularEligible = (customSerializerOptions?.chunkingStrategy === 'granular' || config.serializer?.unstable_granularWebExport === true) && customSerializerOptions?.exporting && serializerOptions.splitChunks && context.platform === 'web' && context.environment === 'client' && customTransformOptions?.dom == null && !options.dev && !isLazyBundle;
+         // Unsupported async imports inside a worker switch this entire graph, including application
+         // chunks, to legacy. Workers with only synchronous dependencies remain supported.
+         // TODO: Support async imports inside workers, with separate module registries and one URL
