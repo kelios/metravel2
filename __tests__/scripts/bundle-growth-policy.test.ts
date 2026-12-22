@@ -98,7 +98,8 @@ describe('bounded cumulative bundle growth (#5279)', () => {
     expect(effective.eager.maxBrotliKBByRoute[route]).toBe(declared.eager.routeVariants[route].maxBrotliKB)
     expect(declared.eager.maxRequestsByRoute[route]).not.toBe(effective.eager.maxRequestsByRoute[route])
     expect(measurementFingerprint(effective)).not.toBe(measurementFingerprint(declared))
-    const policy=loadPolicy(root), variant='assistant-on', anchor=policy.anchors[variant]
+    // The identity under test is the anchor's own: reviewed context transitions (#5300) have their own suite.
+    const policy={...loadPolicy(root),context_transitions:[]}, variant='assistant-on', anchor=policy.anchors[variant]
     const reference=loadReference(root,anchor,variant)
     const identity={...anchor,measurement_fingerprint:measurementFingerprint(declared)}
     const args={policy,reference,variant,current:extractMetrics(reference.measurements),identity,
