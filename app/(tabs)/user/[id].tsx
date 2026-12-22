@@ -13,11 +13,13 @@ import { useIsFocused } from 'expo-router';
 import InstantSEO from '@/components/seo/LazyInstantSEO';
 import { buildCanonicalUrl } from '@/utils/seo';
 import { mapProfileRank } from '@/api/user';
+import { isNotFoundError, isOfflineLikeError } from '@/api/clientErrors';
 
 import { queryKeys } from '@/api/queryKeys';
 import { webTouchScrollStyle } from '@/utils';
 import { routes } from '@/utils/routes';
 import { buildLoginHref } from '@/utils/authNavigation';
+import { goBackOrReplace } from '@/utils/backNavigation';
 import { fetchTravels } from '@/api/travelListQueries';
 import { resolveTravelUrl } from '@/utils/subscriptionsHelpers';
 import { type ProfileTabKey } from '@/components/profile/ProfileTabs';
@@ -39,6 +41,15 @@ import { shellRouteMetadata } from '@/utils/seoRoutes/routeMetadata'
 const AUTHOR_TRAVELS_LIMIT = 12;
 const SEARCH_DEBOUNCE_MS = 300;
 const isEmptySearch = (search: string) => search === '';
+
+function publicProfileFailureText(userId: string | null, error: unknown): string {
+  if (!userId) return i18nT('auth:app.tabs.user.id.nekorrektnyy_id_polzovatelya_ebab8a55');
+  if (isNotFoundError(error)) return i18nT('errors:utils.networkErrorHandler.zaprashivaemyy_resurs_ne_nayden_859798c3');
+  const status = (error as { status?: unknown } | null)?.status;
+  if (typeof status === 'number' && status >= 500) return i18nT('errors:utils.networkErrorHandler.oshibka_servera_pozhaluysta_poprobuyte_pozzh_bec5b04f');
+  if (status === 0 || (status == null && isOfflineLikeError(error))) return i18nT('errors:utils.networkErrorHandler.net_podklyucheniya_k_internetu_proverte_vash_76b1a868');
+  return i18nT('profile:app.tabs.user.id.loadError');
+}
 
 type SearchDraft = { authorId: string | null; routeKey: string; routeText: string; text: string };
 
@@ -75,9 +86,9 @@ export default function PublicUserProfileScreen() {
   const userId = useMemo(() => {
     if (!hydrationReady) return null;
     const raw = params?.id;
-    if (!raw) return null;
+    if (typeof raw !== 'string' || !/^\d+$/.test(raw)) return null;
     const n = Number(raw);
-    return Number.isFinite(n) ? String(n) : null;
+    return Number.isSafeInteger(n) && n > 0 ? String(n) : null;
   }, [hydrationReady, params?.id]);
 
   const [draft, setDraft] = useState<SearchDraft | null>(null);
@@ -282,13 +293,11 @@ export default function PublicUserProfileScreen() {
         <View style={styles.errorWrap}>
           <Text style={styles.errorTitle}>{i18nT('auth:app.tabs.user.id.profil_nedostupen_59cc6751')}</Text>
           <Text style={styles.errorText}>
-            {!userId
-              ? i18nT('auth:app.tabs.user.id.nekorrektnyy_id_polzovatelya_ebab8a55')
-              : (error as any)?.message || String(error || i18nT('profile:app.tabs.user.id.loadError'))}
+            {publicProfileFailureText(userId, error)}
           </Text>
           <Button
             label={i18nT('auth:app.tabs.user.id.nazad_84ede616')}
-            onPress={() => router.back()}
+            onPress={() => goBackOrReplace(router, '/search')}
             variant="secondary"
             size="sm"
             icon={<Feather name="arrow-left" size={16} color={colors.primaryDark} />}

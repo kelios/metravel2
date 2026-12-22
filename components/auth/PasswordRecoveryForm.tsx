@@ -18,7 +18,7 @@ type Props = {
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
-// Only mounted by the web login form, in its existing card and navigation context.
+// Mounted by the explicit recovery route in the existing login card.
 export default function PasswordRecoveryForm({ initialEmail, onBack, requestReset }: Props) {
   const colors = useThemedColors()
   const id = useId()
@@ -76,6 +76,7 @@ export default function PasswordRecoveryForm({ initialEmail, onBack, requestRese
       ) : (
         <Text
           style={titleStyle}
+          accessibilityRole="header"
           {...webAccessibilityProps({ role: 'heading', 'aria-level': 1 })}
         >
           {title}
@@ -97,6 +98,7 @@ export default function PasswordRecoveryForm({ initialEmail, onBack, requestRese
           keyboardType="email-address"
           autoCapitalize="none"
           autoComplete="email"
+          accessibilityLabel={emailLabel}
           autoCorrect={false}
           editable={!busy}
           returnKeyType="done"

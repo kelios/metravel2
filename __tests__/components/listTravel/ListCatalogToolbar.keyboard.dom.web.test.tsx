@@ -45,11 +45,11 @@ it('opens the sort from the keyboard, walks options, closes on Escape and marks 
   try {
     await act(() => root.render(createElement(ListCatalogToolbar, {
       sortOptions: [
-        { id: 'new', name: 'Сначала новые' },
-        { id: 'old', name: 'Сначала старые' },
+        { id: 'newest', name: 'Сначала новые' },
+        { id: 'oldest', name: 'Сначала старые' },
         { id: 'popular_desc', name: 'Популярные' },
       ],
-      sortValue: 'old',
+      sortValue: 'oldest',
       onSortChange,
       density: 'comfortable',
       onDensityChange: jest.fn(),
@@ -62,14 +62,14 @@ it('opens the sort from the keyboard, walks options, closes on Escape and marks 
     await open(trigger)
     expect(active().getAttribute('role')).toBe('menuitemradio')
     const option = (id: string) => document.querySelector<HTMLElement>(`[data-testid="sort-option-${id}"]`)!
-    expect(option('old').getAttribute('aria-checked')).toBe('true')
-    expect(option('new').getAttribute('aria-checked')).toBe('false')
-    expect(active()).toBe(option('old'))
+    expect(option('oldest').getAttribute('aria-checked')).toBe('true')
+    expect(option('newest').getAttribute('aria-checked')).toBe('false')
+    expect(active()).toBe(option('oldest'))
 
     await key(active(), 'ArrowDown')
     expect(active()).toBe(option('popular_desc'))
     await key(active(), 'Home')
-    expect(active()).toBe(option('new'))
+    expect(active()).toBe(option('newest'))
     await key(active(), 'End')
     expect(active()).toBe(option('popular_desc'))
 
@@ -79,9 +79,9 @@ it('opens the sort from the keyboard, walks options, closes on Escape and marks 
     expect(onSortChange).not.toHaveBeenCalled()
 
     await open(trigger)
-    expect(active()).toBe(option('old'))
+    expect(active()).toBe(option('oldest'))
     await key(active(), 'ArrowUp')
-    expect(active()).toBe(option('new'))
+    expect(active()).toBe(option('newest'))
     await key(active(), 'ArrowUp')
     expect(active()).toBe(option('popular_desc'))
     await act(async () => { active().click(); await jest.advanceTimersByTimeAsync(34) })
@@ -106,7 +106,7 @@ it('exposes the chosen card view and travel status as pressed toggle buttons in 
   const onStatusModeChange = jest.fn()
   const render = (density: 'comfortable' | 'compact') => act(() => root.render(createElement(ListCatalogToolbar, {
     sortOptions: [],
-    sortValue: 'new',
+    sortValue: 'newest',
     onSortChange: jest.fn(),
     density,
     onDensityChange,

@@ -1,9 +1,10 @@
 import { sanitizeArticleEditorHtml } from '@/utils/articleEditorSanitize';
 import { restoreFaqMarkupIfLost } from '@/utils/faqDisclosureMarkup';
-import { normalizeHtmlForQuill, stripBase64Images } from '@/utils/htmlUtils';
+import { escapeHtml, normalizeHtmlForQuill, stripBase64Images } from '@/utils/htmlUtils';
 import { sanitizeRichText } from '@/utils/sanitizeRichText';
 import { safeGetYoutubeId } from '@/utils/travelMedia';
 import type { ArticleEditorVariant } from './articleEditor.types';
+import { getFixedTranslator, type SupportedLocale, type TranslationKey } from '@/i18n';
 
 export const ARTICLE_EDITOR_CHANGE_DEBOUNCE_MS = 250;
 export const ARTICLE_EDITOR_NATIVE_EDIT_SETTLE_MS = 300;
@@ -193,31 +194,29 @@ export function extractArticleEditorUploadUrl(response: unknown): string | null 
   return value ? String(value) : null;
 }
 
-export function getNativeToolbarMarkup(variant: ArticleEditorVariant): string {
+export function getNativeToolbarMarkup(variant: ArticleEditorVariant, locale?: SupportedLocale): string {
+  const t = getFixedTranslator(locale);
+  const label = (key: TranslationKey) => escapeHtml(t(key));
+  const buttons = {
+    bold: `<button type="button" class="ql-bold" aria-label="${label('common:richText.bold')}" aria-pressed="false"></button>`,
+    italic: `<button type="button" class="ql-italic" aria-label="${label('common:richText.italic')}" aria-pressed="false"></button>`,
+    underline: `<button type="button" class="ql-underline" aria-label="${label('common:richText.underline')}" aria-pressed="false"></button>`,
+    strike: `<button type="button" class="ql-strike" aria-label="${label('common:richText.strike')}" aria-pressed="false"></button>`,
+    ordered: `<button type="button" class="ql-list" value="ordered" aria-label="${label('common:richText.ordered')}" aria-pressed="false"></button>`,
+    bullet: `<button type="button" class="ql-list" value="bullet" aria-label="${label('common:richText.bullet')}" aria-pressed="false"></button>`,
+    link: `<button type="button" class="ql-link" aria-label="${label('common:richText.link')}" aria-pressed="false"></button>`,
+    image: `<button type="button" class="ql-image" aria-label="${label('common:richText.image')}" aria-pressed="false"></button>`,
+  };
   if (variant === 'compact') {
-    return `
-        <button class="ql-bold"></button>
-        <button class="ql-italic"></button>
-        <button class="ql-underline"></button>
-        <button class="ql-list" value="bullet"></button>
-        <button class="ql-link"></button>
-      `;
+    return [buttons.bold, buttons.italic, buttons.underline, buttons.bullet, buttons.link].join('');
   }
 
   return `
-        <button class="ql-bold"></button>
-        <button class="ql-italic"></button>
-        <button class="ql-underline"></button>
-        <button class="ql-strike"></button>
-        <select class="ql-header">
-          <option value="1">H1</option>
-          <option value="2">H2</option>
-          <option value="3">H3</option>
-          <option selected>Normal</option>
-        </select>
-        <button class="ql-list" value="ordered"></button>
-        <button class="ql-list" value="bullet"></button>
-        <button class="ql-link"></button>
-        <button class="ql-image"></button>
-      `;
+    ${buttons.bold}${buttons.italic}${buttons.underline}${buttons.strike}
+    <select class="ql-header" aria-label="${label('common:richText.heading')}">
+      ${[1, 2, 3].map(level => `<option value="${level}">${escapeHtml(t('common:richText.headingOption', { level }))}</option>`).join('')}
+      <option selected>${label('common:richText.normal')}</option>
+    </select>
+    ${buttons.ordered}${buttons.bullet}${buttons.link}${buttons.image}
+  `;
 }

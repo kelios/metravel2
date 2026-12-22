@@ -9,6 +9,12 @@ let Text: typeof import('react-native').Text;
 let RadioPressable: typeof import('@/components/ui/RadioPressable').default;
 let ThemeOptionGroup: typeof import('@/components/layout/ThemeOptionGroup').default;
 let ThemeSection: typeof import('@/components/settings/ThemeSection').default;
+let PrivacySettingsMatrix: typeof import('@/components/settings/PrivacySettingsMatrix').default;
+let LanguageSection: typeof import('@/components/settings/LanguageSection').default;
+let ProfileSection: typeof import('@/components/settings/ProfileSection').default;
+const mockAudience = jest.fn();
+const mockLocale = jest.fn(async () => {});
+const mockSystemLocale = jest.fn(async () => {});
 let createSettingsStyles: typeof import('@/components/screens/settings/settings.styles').createSettingsStyles;
 let getThemedColors: typeof import('@/constants/designSystem').getThemedColors;
 const mockPressableProps = jest.fn();
@@ -28,12 +34,23 @@ beforeAll(() => {
   jest.doMock('@expo/vector-icons/Feather', () => ({ __esModule: true, default: () => null }));
   jest.doMock('@/hooks/useTheme', () => ({ useThemedColors: () => require('@/constants/designSystem').getThemedColors(false) }));
   jest.doMock('@/i18n', () => ({ translate: (key: string) => key }));
+  jest.doMock('@/hooks/usePrivacySettings', () => ({ usePrivacySettings: () => ({
+    settings: { trips:'only_me', routes:'followers', social:'registered', achievements:'all', visited_places:'all' },
+    isLoading:false,isError:false,isSaving:false,setAudience:mockAudience,refetch:jest.fn(),
+  }) }));
+  jest.doMock('@/i18n/LocaleProvider', () => ({ useLocale: () => ({
+    locale:'ru', preference:{mode:'explicit',locale:'ru'}, supportedLocales:['ru','be','uk','pl','en'],
+    setLocale:mockLocale,useSystemLocale:mockSystemLocale,
+  }) }));
   ({ act, createElement } = require('react'));
   ({ createRoot } = require('react-dom/client'));
   ({ Platform, Text } = require('react-native'));
   RadioPressable = require('@/components/ui/RadioPressable').default;
   ThemeOptionGroup = require('@/components/layout/ThemeOptionGroup').default;
   ThemeSection = require('@/components/settings/ThemeSection').default;
+  PrivacySettingsMatrix = require('@/components/settings/PrivacySettingsMatrix').default;
+  LanguageSection = require('@/components/settings/LanguageSection').default;
+  ProfileSection = require('@/components/settings/ProfileSection').default;
   ({ createSettingsStyles } = require('@/components/screens/settings/settings.styles'));
   ({ getThemedColors } = require('@/constants/designSystem'));
 });
@@ -132,4 +149,75 @@ describe('radio activation in real React Native Web DOM', () => {
     expect(onChange).toHaveBeenCalledTimes(1);
     expect(onChange).toHaveBeenCalledWith('easter');
   });
+
+  const groups = () => Array.from(container.querySelectorAll<HTMLElement>('[role="radiogroup"]'));
+  const radios = (group: HTMLElement) => Array.from(group.querySelectorAll<HTMLElement>('[role="radio"]'));
+  const assertRoving = (group: HTMLElement) => {
+    const items = radios(group);
+    expect(items.filter(el => el.getAttribute('aria-checked') === 'true')).toHaveLength(1);
+    expect(items.filter(el => el.tabIndex === 0)).toHaveLength(1);
+    expect(items.every(el => ['true','false'].includes(el.getAttribute('aria-checked') ?? ''))).toBe(true);
+    expect(items.find(el => el.tabIndex === 0)?.getAttribute('aria-checked')).toBe('true');
+  };
+
+  it('privacy groups expose checked and one tab stop; mere focus never saves, arrows and Space do (#4465)', async () => {
+    mockAudience.mockClear();
+    await render(createElement(PrivacySettingsMatrix));
+    expect(groups()).toHaveLength(5);
+    groups().forEach(assertRoving);
+    const first = radios(groups()[0]);
+    first[3].focus();
+    expect(mockAudience).not.toHaveBeenCalled();
+    await key(first[3], 'ArrowRight');
+    expect(document.activeElement).toBe(first[0]);
+    expect(mockAudience).toHaveBeenCalledTimes(1);
+    expect(mockAudience).toHaveBeenLastCalledWith('trips','all');
+    await key(first[0], ' ');
+    expect(mockAudience).toHaveBeenCalledTimes(2);
+  });
+
+  it('settings language and theme each expose one checked tab stop, and keyboard changes deliberately (#4465)', async () => {
+    const colors=getThemedColors(false), styles=createSettingsStyles(colors);
+    mockLocale.mockClear();mockSystemLocale.mockClear();
+    await render(createElement(LanguageSection,{colors,styles}));
+    assertRoving(groups()[0]);
+    const options=radios(groups()[0]);
+    options[1].focus();
+    expect(mockLocale).not.toHaveBeenCalled();
+    await key(options[1],'ArrowRight');
+    expect(mockLocale).toHaveBeenCalledWith('be');
+    const change=jest.fn();
+    const themeOptions=[{value:'light',label:'Light',description:'',renderIcon:()=>null},{value:'dark',label:'Dark',description:'',renderIcon:()=>null}];
+    await render(createElement(ThemeSection,{colors,styles,theme:'light',setTheme:change,themeOptions}));
+    assertRoving(groups()[0]);
+    const themeItems=radios(groups()[0]);
+    themeItems[0].focus();
+    expect(change).not.toHaveBeenCalled();
+    await key(themeItems[0],'ArrowRight');
+    expect(change).toHaveBeenCalledWith('dark');
+  });
+
+  it('social inputs have distinct accessible labels and messenger has checked/roving focus (#4463/#4465)', async () => {
+    const colors=getThemedColors(false), styles=createSettingsStyles(colors),change=jest.fn();
+    const profileProps = {
+      colors,styles,isWeb:true,profile:null,profileLoading:false,firstName:'',lastName:'',
+      youtube:'',instagram:'',twitter:'',vk:'',telegramUsername:'',
+      derivedDisplayName:'Synthetic',preferredMessenger:'telegram',messengerOptions:[
+        {value:'telegram',label:'Telegram'},{value:'whatsapp',label:'WhatsApp'},{value:'other',label:'Other'}
+      ],
+      changePreferredMessenger:change,
+      emailNotifyComments:false,emailNotifyMessages:false,
+    } as unknown as Parameters<typeof ProfileSection>[0];
+    await render(createElement(ProfileSection,profileProps));
+    const networks=['youtube_29434c67','instagram_d26e2d37','twitter_8c8cc55b','vk_97b4803e'];
+    networks.forEach(label=>expect(container.querySelectorAll(`input[aria-label="profile:components.settings.ProfileSection.${label}"]`)).toHaveLength(1));
+    expect(groups()).toHaveLength(1);
+    assertRoving(groups()[0]);
+    const items=radios(groups()[0]);
+    items[0].focus();
+    expect(change).not.toHaveBeenCalled();
+    await key(items[0],'ArrowRight');
+    expect(change).toHaveBeenCalledWith('whatsapp');
+  });
+
 });

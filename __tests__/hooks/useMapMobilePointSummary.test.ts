@@ -30,6 +30,16 @@ describe('mobile map point summary and existing radius actions', () => {
     expect(result.current.listBadge).toBe('332')
   })
 
+  it('uses the true route corridor in the summary, never the radius from Minsk', async () => {
+    const { result, rerender } = await renderHook(({ built }) => useMapMobilePointSummary({
+      ...base, totalCount: 66, routeMode: built ? 'route' : 'radius', hasRouteCorridor: built,
+    }), { initialProps: { built: true } })
+    expect(result.current.listHeaderSummaryText).toContain('3 км')
+    expect(result.current.listHeaderSummaryText).not.toContain('50 км')
+    await rerender({ built: false })
+    expect(result.current.listHeaderSummaryText).toContain('50 км')
+  })
+
   it('qualifies locally filtered totals and updates when more loaded results arrive', async () => {
     const { result, rerender } = await renderHook(({ count }) => useMapMobilePointSummary({
       ...base, totalCount: count, filtersContextProps: { ...base.filtersContextProps, resultsTotalScope: 'loaded' },

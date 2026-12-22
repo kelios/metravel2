@@ -2,7 +2,7 @@ import type { TextStyle } from 'react-native';
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {Image, StyleSheet, TextInput, View, Platform, Text} from 'react-native'
 import Button from '@/components/ui/Button'
-import {useNavigation} from 'expo-router'
+import {useNavigation, useRouter} from 'expo-router'
 import {useAuth} from "@/context/AuthContext";
 import { useYupForm } from '@/hooks/useYupForm';
 import {setNewPasswordSchema} from '@/utils/validation';
@@ -15,6 +15,8 @@ import { useIsFocused } from 'expo-router';
 import InstantSEO from '@/components/seo/LazyInstantSEO';
 import { buildCanonicalUrl } from '@/utils/seo';
 import { translate as i18nT } from '@/i18n'
+import { Heading } from '@/components/ui/Typography'
+import { loginScreenHref } from '@/utils/loginRecoveryRoute'
 
 
 
@@ -25,6 +27,7 @@ interface SetPasswordFormValues {
 
 export default function SetPassword() {
     const navigation = useNavigation();
+    const router = useRouter();
     const isFocused = useIsFocused();
     const { setNewPassword } = useAuth();
     // `linkInvalid` — сервер не принял саму ссылку (#2177): новый пароль не поможет.
@@ -64,7 +67,9 @@ export default function SetPassword() {
                 // #2127: причину знает слой api (слабый пароль, отказ сервера, нет связи) —
                 // показываем её, общий текст — только когда причины нет.
                 setMsg({
-                    text: outcome.message || i18nT('auth:components.auth.SetPasswordForm.ne_udalos_izmenit_parol_dd091b55'),
+                    text: outcome.code === 'link_invalid'
+                        ? i18nT('auth:components.auth.SetPasswordForm.ssylka_nedeystvitelna_ili_ustarela_d7694ae3')
+                        : outcome.message || i18nT('auth:components.auth.SetPasswordForm.ne_udalos_izmenit_parol_dd091b55'),
                     error: true,
                     linkInvalid: outcome.code === 'link_invalid',
                 });
@@ -108,6 +113,7 @@ export default function SetPassword() {
                 />
             </View>
             <View style={styles.card}>
+                    <Heading level={1} align="center">{i18nT('auth:components.auth.SetPasswordForm.smena_parolya_341ef61e')}</Heading>
                     {tokenMissing && (
                         <Text style={[styles.message, styles.err]}>
                             {i18nT('auth:components.auth.SetPasswordForm.ssylka_nedeystvitelna_ili_ustarela_d7694ae3')}</Text>
@@ -117,18 +123,19 @@ export default function SetPassword() {
                             {msg.text}
                         </Text>
                     )}
-                    {/* #2177: недействительной ссылке нужна новая — она запрашивается на экране входа. */}
+                    {/* Directly open recovery; never send mail merely by visiting. */}
                     {(tokenMissing || msg.linkInvalid) && (
                         <Button
-                            label={i18nT('authStatic:password.goToLogin')}
-                            onPress={goToLogin}
+                            label={i18nT('authStatic:password.requestNewLink')}
+                            onPress={() => router.push(loginScreenHref({}, true) as never)}
                             variant="outline"
                             size="md"
                             style={styles.goToLoginButton}
                         />
                     )}
 
-                                {/* ✅ ИСПРАВЛЕНИЕ: Используем улучшенный компонент для пароля */}
+                    {hasToken && !msg.linkInvalid ? <>
+                                {/* Both fields create a new password; let password managers generate/fill it. */}
                                 <FormFieldWithValidation
                                     label={i18nT('auth:components.auth.SetPasswordForm.novyy_parol_e22841c5')}
                                     error={touched.password && errors.password ? errors.password : null}
@@ -143,6 +150,9 @@ export default function SetPassword() {
                                         placeholder={i18nT('auth:components.auth.SetPasswordForm.novyy_parol_e22841c5')}
                                         placeholderTextColor={colors.textMuted}
                                         secureTextEntry
+                                        autoComplete="new-password"
+                                        textContentType="newPassword"
+                                        autoCapitalize="none"
                                         value={values.password}
                                         onChangeText={handleChange('password')}
                                         onBlur={handleBlur('password')}
@@ -164,6 +174,9 @@ export default function SetPassword() {
                                         placeholder={i18nT('auth:components.auth.SetPasswordForm.podtverdite_parol_4e3ca96e')}
                                         placeholderTextColor={colors.textMuted}
                                         secureTextEntry
+                                        autoComplete="new-password"
+                                        textContentType="newPassword"
+                                        autoCapitalize="none"
                                         value={values.confirmPassword}
                                         onChangeText={handleChange('confirmPassword')}
                                         onBlur={handleBlur('confirmPassword')}
@@ -179,6 +192,7 @@ export default function SetPassword() {
                                     style={styles.applyButton}
                                     accessibilityLabel={i18nT('auth:components.auth.SetPasswordForm.smenit_parol_5237ebd6')}
                                 />
+                    </> : null}
             </View>
         </View>
     )

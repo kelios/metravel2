@@ -6,6 +6,8 @@ import type { useThemedColors } from '@/hooks/useTheme';
 import type { createSettingsStyles } from '@/components/screens/settings/settings.styles';
 import { translate as i18nT } from '@/i18n'
 import RadioPressable from '@/components/ui/RadioPressable';
+import { handleWebViewRadioGroupKeyDown } from '@/components/ui/SelectionGroup';
+import { webAccessibilityProps } from '@/utils/webProps';
 
 
 type Colors = ReturnType<typeof useThemedColors>;
@@ -63,9 +65,10 @@ export default function ThemeSection<T extends string>({
             <View
                 style={styles.themeOptions}
                 accessibilityRole="radiogroup"
+                onKeyDown={Platform.OS === 'web' ? handleWebViewRadioGroupKeyDown : undefined}
                 accessibilityLabel={accessibilityLabel ?? i18nT('profile:components.settings.ThemeSection.vybor_temy_oformleniya_dbeae2db')}
             >
-                {themeOptions.map((option) => {
+                {themeOptions.map((option, index) => {
                     const isSelected = theme === option.value;
                     return (
                         <RadioPressable
@@ -77,6 +80,7 @@ export default function ThemeSection<T extends string>({
                                 pressed && styles.themeOptionPressed,
                             ]}
                             accessibilityState={{ checked: isSelected }}
+                            {...(Platform.OS === 'web' ? webAccessibilityProps({ tabIndex: isSelected || (index === 0 && !themeOptions.some(o => o.value === theme)) ? 0 : -1 }) : {})}
                             accessibilityLabel={option.label}
                             {...Platform.select({ web: { cursor: 'pointer' } })}
                         >

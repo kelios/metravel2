@@ -2,6 +2,9 @@ import React, { useState, useEffect, useCallback, useRef, useMemo, Suspense } fr
 import {
   View,
   Platform,
+  Text,
+  TouchableOpacity,
+  ActivityIndicator,
 } from 'react-native'
 import type { FileRejection } from 'react-dropzone'
 
@@ -33,6 +36,7 @@ import {
 import { translate as i18nT } from '@/i18n'
 import { showToast } from '@/utils/toast'
 import { confirmAction } from '@/utils/confirmAction'
+import { getPublicStalePayloadMeta } from '@/utils/publicStaleCache'
 
 
 interface UploadImageResponse {
@@ -140,11 +144,47 @@ const ImageGallery: React.FC<ImageGalleryComponentProps> = ({
   const [batchUploadProgress, setBatchUploadProgress] = useState<{ current: number; total: number } | null>(null)
   const [selectedKeys, setSelectedKeys] = useState<Set<string>>(() => new Set())
 
+  const [refreshTarget, setRefreshTarget] = useState<{ travelId: string; collection: string; draftOrigin: boolean } | null>(null)
+  const [isRefreshing, setIsRefreshing] = useState(false)
+  const ownerRef = useRef({ travelId: idTravel, collection })
+  ownerRef.current = { travelId: idTravel, collection }
+  const mountedRef = useRef(true)
+  const refreshControllerRef = useRef<AbortController | null>(null)
+  const isCurrentGallery = useCallback((target: { travelId: string; collection: string; draftOrigin: boolean }) => {
+    const owner = ownerRef.current
+    // First upload can create a draft while the parent is committing its id.
+    return mountedRef.current && owner.collection === target.collection
+      && (owner.travelId === target.travelId || (target.draftOrigin && !owner.travelId))
+  }, [])
+  useEffect(() => {
+    mountedRef.current = true
+    return () => { mountedRef.current = false; refreshControllerRef.current?.abort() }
+  }, [])
+  useEffect(() => {
+    if (refreshTarget && !isCurrentGallery(refreshTarget)) {
+      refreshControllerRef.current?.abort()
+      refreshControllerRef.current = null
+      setRefreshTarget(null)
+      setIsRefreshing(false)
+    }
+  }, [collection, idTravel, isCurrentGallery, refreshTarget])
+
+  const offerGalleryRefresh = useCallback((travelId: string) => {
+    const target = { travelId, collection, draftOrigin: !idTravel }
+    if (collection === 'gallery' && isBackendImageId(travelId) && isCurrentGallery(target)) {
+      setRefreshTarget(target)
+    }
+  }, [collection, idTravel, isCurrentGallery])
+
   const retryRef = useRef(new Set<string>())
   const lastReportedUrlsRef = useRef<string>('')
   const deletedKeysRef = useRef<Set<string>>(new Set())
   const deletedUrlsRef = useRef<Set<string>>(new Set())
   const imagesRef = useRef<GalleryItem[]>([])
+  // A response can arrive before React commits the finalized tile. Retain the
+  // exact server result until the images ref catches up with that commit.
+  const resolvedUploadsRef = useRef(new Map<string, { id: string; url: string; shared: boolean; travelId: string }>())
+  const uploadSequenceRef = useRef(0)
   const loadTimeoutsRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map())
   const cameraInputRef = useRef<HTMLInputElement | null>(null)
 
@@ -301,7 +341,12 @@ const ImageGallery: React.FC<ImageGalleryComponentProps> = ({
 
   useEffect(() => {
     imagesRef.current = images
-  }, [images])
+    for (const key of resolvedUploadsRef.current.keys()) {
+      if (!images.some(item => keyOfImage(item) === key && item.isUploading)) {
+        resolvedUploadsRef.current.delete(key)
+      }
+    }
+  }, [images, keyOfImage])
 
   useEffect(() => {
     reportGalleryItems(images)
@@ -322,6 +367,90 @@ const ImageGallery: React.FC<ImageGalleryComponentProps> = ({
       return changed ? next : prev
     })
   }, [images])
+
+  const cleanupCancelledUpload = useCallback(async (result: { id: string; url: string; shared: boolean }) => {
+    // An upload API may deduplicate against another tile. Never delete that
+    // existing record; nor guess an id from a path that may contain a travel id.
+    if (result.shared) return true
+    if (!isBackendImageId(result.id)) return false
+    const canonical = canonicalizeUrlForDedupe(result.url)
+    deletedKeysRef.current.add(result.id)
+    if (canonical) deletedUrlsRef.current.add(canonical)
+    try {
+      await deleteImage(result.id)
+      return true
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 404) return true
+      devError('Cancelled gallery upload cleanup failed:', error)
+      // Do not resurrect from the response. Permit a later authoritative
+      // gallery refresh to show the unresolved server state for retry.
+      deletedKeysRef.current.delete(result.id)
+      if (canonical) deletedUrlsRef.current.delete(canonical)
+      return false
+    }
+  }, [])
+
+  // A timed-out POST or DELETE has an unknown outcome. Re-read only the
+  // gallery of this article, never invent a server id or issue another DELETE.
+  // Existing local captions/order and active uploads are not overwritten.
+  const refreshUnknownGallery = useCallback(async () => {
+    if (!refreshTarget || !isCurrentGallery(refreshTarget) || refreshControllerRef.current) return
+    const controller = new AbortController()
+    refreshControllerRef.current = controller
+    setIsRefreshing(true)
+    const active = () => !controller.signal.aborted && isCurrentGallery(refreshTarget)
+    try {
+      const { fetchTravel } = await import('@/api/travelDetailsQueries')
+      if (!active()) return
+      const fresh = await fetchTravel(Number(refreshTarget.travelId), { forceRefresh: true, signal: controller.signal })
+      if (!active()) return
+      if (String(fresh.id) !== refreshTarget.travelId || !Array.isArray(fresh.gallery) || getPublicStalePayloadMeta(fresh)) {
+        throw new Error('Gallery refresh did not return a fresh matching article')
+      }
+      const rows = fresh.gallery.flatMap((item): GalleryItem[] => {
+        if (!item || typeof item !== 'object' || !isBackendImageId(String(item.id)) || typeof item.url !== 'string' || !item.url.trim()) {
+          const url = typeof item === 'string' ? item : item?.url
+          if (url && imagesRef.current.some(image => canonicalizeUrlForDedupe(image.url) === canonicalizeUrlForDedupe(url))) return []
+          // A legacy row without a confirmed id must not become a destructive
+          // action whose fallback guesses the id from the URL.
+          throw new Error('Gallery refresh returned an unidentified image')
+        }
+        return [{ id: String(item.id), stableKey: String(item.id), url: normalizeDisplayUrl(item.url), caption: item.caption ?? '', isUploading: false }]
+      })
+      setImages(prev => {
+        if (!active()) return prev
+        const knownIds = new Set(prev.map(item => String(item.id)))
+        const knownUrls = new Set(prev.map(item => canonicalizeUrlForDedupe(item.url)).filter(Boolean))
+        return dedupeGalleryItems([...prev, ...rows.filter(row => {
+          const canonical = canonicalizeUrlForDedupe(row.url)
+          return !knownIds.has(row.id) && !knownUrls.has(canonical)
+            && !deletedKeysRef.current.has(row.id) && !deletedUrlsRef.current.has(canonical)
+        })])
+      })
+      setRefreshTarget(current => current === refreshTarget ? null : current)
+    } catch (error) {
+      if (active()) {
+        devError('Gallery reconciliation failed:', error)
+        void showToast({ type: 'error', text1: i18nT('common:gallery.refreshFailed'), position: 'bottom' })
+      }
+    } finally {
+      if (refreshControllerRef.current === controller) {
+        refreshControllerRef.current = null
+        if (active()) setIsRefreshing(false)
+      }
+    }
+  }, [isCurrentGallery, refreshTarget])
+
+  const showCancelledCleanupFailed = useCallback((targetTravelId: string) => {
+    if (!isCurrentGallery({ travelId: targetTravelId, collection, draftOrigin: !idTravel })) return
+    offerGalleryRefresh(targetTravelId)
+    void showToast({
+      type: 'error',
+      text1: i18nT('travel:components.travel.ImageGalleryComponent.errorTitle'),
+      text2: i18nT('travel:components.travel.ImageGalleryComponent.deleteFailed'),
+      position: 'bottom',
+    })
+  }, [collection, idTravel, isCurrentGallery, offerGalleryRefresh])
 
   const handleUploadImages = useCallback(
     async (files: File[]) => {
@@ -361,8 +490,9 @@ const ImageGallery: React.FC<ImageGalleryComponentProps> = ({
 
       setBatchUploadProgress({ current: 0, total: validFiles.length })
 
+      const batchSequence = ++uploadSequenceRef.current
       const placeholders = validFiles.map((_file, index) => {
-        const tempId = `temp-${Date.now()}-${index}`
+        const tempId = `temp-${Date.now()}-${batchSequence}-${index}`
         return {
           id: tempId,
           stableKey: tempId,
@@ -391,9 +521,15 @@ const ImageGallery: React.FC<ImageGalleryComponentProps> = ({
         const placeholder = placeholders[i]
 
         try {
+          const stableKey = String(placeholder.stableKey)
+          if (deletedKeysRef.current.has(stableKey)) continue
+          // Keep the set of already-owned images from the start of this POST,
+          // including a preceding upload whose result is not yet committed.
+          const knownBefore = [...imagesRef.current, ...resolvedUploadsRef.current.values()]
           const uploadableFile =
             Platform.OS === 'web' ? await prepareWebImageFileForUpload(file) : file
 
+          if (deletedKeysRef.current.has(stableKey)) continue
           const formData = new FormData()
           formData.append('file', uploadableFile)
           formData.append('collection', collection)
@@ -413,8 +549,22 @@ const ImageGallery: React.FC<ImageGalleryComponentProps> = ({
               : ''
           if (uploadedUrlRaw) {
             const finalUrl = normalizeDisplayUrl(String(uploadedUrlRaw))
-
+            const result = {
+              id: String(uploadedId),
+              url: finalUrl,
+              travelId: targetTravelId,
+              shared: [...knownBefore, ...imagesRef.current, ...resolvedUploadsRef.current.values()].some(item =>
+                (isBackendImageId(String(uploadedId)) && String(item.id) === String(uploadedId))
+                || (Boolean(item.url) && canonicalizeUrlForDedupe(item.url) === canonicalizeUrlForDedupe(finalUrl))
+              ),
+            }
+            if (deletedKeysRef.current.has(stableKey)) {
+              if (!(await cleanupCancelledUpload(result))) showCancelledCleanupFailed(targetTravelId)
+              continue
+            }
+            resolvedUploadsRef.current.set(stableKey, result)
             setImages((prev) => {
+              if (deletedKeysRef.current.has(stableKey)) return prev
               const idx = prev.findIndex((img) => img.stableKey === placeholder.stableKey)
               if (idx >= 0) {
                 return dedupeGalleryItems(
@@ -453,20 +603,25 @@ const ImageGallery: React.FC<ImageGalleryComponentProps> = ({
             throw new Error('No URL in response')
           }
         } catch (error) {
+          if (deletedKeysRef.current.has(String(placeholder.stableKey))) {
+            // No confirmed id means unknown outcome: never delete another row.
+            showCancelledCleanupFailed(targetTravelId)
+            continue
+          }
           const message = getUploadErrorMessage(error)
           setImages((prev) =>
             prev.map((img) =>
               img.stableKey === placeholder.stableKey ? { ...img, isUploading: false, error: message } : img,
             ),
           )
+        } finally {
+          setBatchUploadProgress({ current: i + 1, total: validFiles.length })
         }
-
-        setBatchUploadProgress({ current: i + 1, total: validFiles.length })
       }
 
       setBatchUploadProgress(null)
     },
-    [collection, idTravel, maxImages, resolveTravelId, validateUploadFile],
+    [cleanupCancelledUpload, collection, idTravel, maxImages, resolveTravelId, showCancelledCleanupFailed, validateUploadFile],
   )
 
   const handleFilesAccepted = useCallback(
@@ -508,6 +663,14 @@ const ImageGallery: React.FC<ImageGalleryComponentProps> = ({
     if (canonicalUrl) deletedUrlsRef.current.add(canonicalUrl)
     setImages((prev) => prev.filter((img) => (img.stableKey ?? img.id) !== stableKey))
 
+    const resolved = resolvedUploadsRef.current.get(stableKey)
+    if (imageToDelete.isUploading && resolved) {
+      resolvedUploadsRef.current.delete(stableKey)
+      const cleaned = await cleanupCancelledUpload(resolved)
+      if (!cleaned) offerGalleryRefresh(resolved.travelId)
+      return cleaned
+    }
+
     const deleteId =
       (isBackendImageId(imageToDelete.id) ? String(imageToDelete.id) : null) ||
       extractBackendImageIdFromUrl(imageToDelete.url)
@@ -529,7 +692,7 @@ const ImageGallery: React.FC<ImageGalleryComponentProps> = ({
       })
       return false
     }
-  }, [])
+  }, [cleanupCancelledUpload, offerGalleryRefresh])
 
   const showDeleteFailed = useCallback(() => {
     void showToast({
@@ -741,6 +904,24 @@ const ImageGallery: React.FC<ImageGalleryComponentProps> = ({
         </>
       ) : null}
 
+      {refreshTarget && isCurrentGallery(refreshTarget) ? (
+        <View style={styles.batchActionsRow}>
+          <Text accessibilityLiveRegion="polite" style={{ color: colors.text }}>
+            {i18nT('common:gallery.unknownUploadState')}
+          </Text>
+          <TouchableOpacity
+            testID="gallery-refresh-unknown"
+            accessibilityRole="button"
+            accessibilityState={{ disabled: isRefreshing, busy: isRefreshing }}
+            disabled={isRefreshing}
+            onPress={() => void refreshUnknownGallery()}
+            style={styles.batchActionButton}
+          >
+            {isRefreshing ? <ActivityIndicator size="small" color={colors.text} /> : null}
+            <Text style={[styles.batchActionButtonText, { color: colors.text }]}>{i18nT('common:gallery.refreshList')}</Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
       <GalleryGrid
         styles={styles}
         colors={colors}

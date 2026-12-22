@@ -89,6 +89,7 @@ export const profileGenerated2 = {
   "components.settings.DataManagementSection.ochistit_hochu_poehat_cdf8d757": "Wyczyść „Chcę pojechać”",
   "components.settings.DataManagementSection.ochistit_istoriyu_45d708bd": "Wyczyść historię",
   "components.settings.DataManagementSection.ochistit_istoriyu_prosmotrov_6649b434": "Wyczyść historię przeglądania",
+  "components.settings.DataManagementSection.serverCount": "Na serwerze: {{value1}} (lokalne mogą nie być uwzględnione)",
   "components.settings.DataManagementSection.sht_345a19d5": "{{value1}} szt.",
   "components.settings.DataOwnershipSection.eksport_i_udalenie_vashih_dannyh_4ea20ef6": "Eksportuj i usuwaj swoje dane",
   "components.settings.DataOwnershipSection.eksportirovat_moi_dannye_5dbf40a3": "Eksportuj moje dane",

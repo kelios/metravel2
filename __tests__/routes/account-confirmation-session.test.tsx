@@ -114,6 +114,7 @@ describe('accountconfirmation → auth state', () => {
     mockConfirmAccount.mockResolvedValue({ userToken: 'tok', userId: 77 })
 
     const screen = await render(<AccountConfirmation />)
+    expect(screen.getAllByRole('header').filter(node => node.props['aria-level'] === 1)).toHaveLength(1)
     expect(await screen.findByText(translate('authStatic:accountConfirmation.signInNotice'))).toBeTruthy()
     expect(mockConfirmAccount).not.toHaveBeenCalled()
     expect(mockReplace).not.toHaveBeenCalled()

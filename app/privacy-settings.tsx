@@ -7,6 +7,7 @@ import { useAuth } from '@/context/AuthContext';
 import { buildLoginHref } from '@/utils/authNavigation';
 import { goBackOrReplace } from '@/utils/backNavigation';
 import EmptyState from '@/components/ui/EmptyState';
+import { Heading } from '@/components/ui/Typography';
 import StandaloneScreen from '@/components/layout/StandaloneScreen';
 import { globalFocusStyles } from '@/styles/globalFocus';
 import { useThemedColors } from '@/hooks/useTheme';
@@ -54,6 +55,7 @@ export default function PrivacySettingsScreen() {
     if (authReady && !isAuthenticated) {
         return (
             <StandaloneScreen style={styles.container}>
+                <Heading level={1} align="center">{i18nT('profile:app.privacy_settings.privatnost_abbf5093')}</Heading>
                 <EmptyState
                     density="full"
                     icon="lock"
@@ -85,7 +87,7 @@ export default function PrivacySettingsScreen() {
                     <View style={styles.header}>
                         <View style={styles.headerRow}>
                             <View style={styles.headerTitleBlock}>
-                                <Text style={styles.title}>{i18nT('profile:app.privacy_settings.privatnost_abbf5093')}</Text>
+                                <Heading level={1} style={styles.title}>{i18nT('profile:app.privacy_settings.privatnost_abbf5093')}</Heading>
                                 <Text style={styles.subtitle}>{i18nT('profile:app.privacy_settings.kto_vidit_vash_kontent_6ccfac25')}</Text>
                             </View>
                             <Pressable

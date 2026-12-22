@@ -85,6 +85,7 @@ export const authStaticResources = {
   "registration.passwordRequirements": "Co najmniej 8 znaków, w tym wielka i mała litera alfabetu łacińskiego oraz cyfra.",
   "password.changeFailed": "Błąd podczas zmiany hasła",
   "password.goToLogin": "Przejdź do logowania",
+  "password.requestNewLink": "Poproś o nowy link",
   "utils.registrationPasswordStrength.silnyy_ac37343d": "Silny",
   "utils.registrationPasswordStrength.slabyy_14e7800f": "Słaby",
   "utils.registrationPasswordStrength.sredniy_5f9e23d5": "Średni",

@@ -181,12 +181,21 @@ describe('useMapTravels — data source while a route is being built', () => {
 
     await waitFor(() => expect(result.current.routeSearchFailed).toBe(true))
     expect(result.current.allTravelsData).toEqual([])
+    expect(result.current.routeResultsConfirmed).toBe(false)
     expect(result.current.isError).toBe(false)
     expect(mockFetchTravelsNearRoute.mock.calls[0][2]).toMatchObject({ throwOnError: true })
 
     await result.current.refetch()
     await waitFor(() => expect(result.current.routeSearchFailed).toBe(false))
     expect(result.current.allTravelsData[0]).toMatchObject({ address: 'Corridor point' })
+    expect(result.current.routeResultsConfirmed).toBe(true)
+  })
+
+  it('confirms an actual successful empty corridor response', async () => {
+    mockFetchTravelsNearRoute.mockResolvedValue([])
+    const { result } = await renderTravels('route', [[19.94, 50.07], [19.93, 50.05]])
+    await waitFor(() => expect(result.current.routeResultsConfirmed).toBe(true))
+    expect(result.current.allTravelsData).toEqual([])
   })
 
   it('still uses the radius query in plain radius mode', async () => {

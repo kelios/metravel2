@@ -530,6 +530,12 @@ function MapScreenContent() {
   // #2776: «Места рядом» считают расстояние от центра радиус-запроса («искать
   // здесь» → URL → якорь), который карта получает в mapPanelProps, а не от якоря.
   const listSearchCenter = mapPanelProps?.coordinates ?? coordinates
+  const routeStart = useMemo(() => {
+    const geometry = mapPanelProps?.fullRouteCoords
+    if (currentMode !== 'route' || !geometry || geometry.length < 2) return null
+    const [longitude, latitude] = geometry[0]
+    return Number.isFinite(latitude) && Number.isFinite(longitude) ? { latitude, longitude } : null
+  }, [currentMode, mapPanelProps?.fullRouteCoords])
 
   // Desktop data-fetch error replaces the whole screen (separate from the
   // breakpoint-flip path — it is not part of the remount oscillation). A
@@ -560,6 +566,7 @@ function MapScreenContent() {
       isFetching={isFetching}
       isPlaceholderData={isPlaceholderData}
       coordinates={listSearchCenter}
+      routeStart={routeStart}
       radiusSummary={radiusSummary}
       transportMode={transportMode}
       buildRouteTo={buildRouteTo}
@@ -621,6 +628,7 @@ function MapScreenContent() {
       travelsCount={travelsCount}
       currentRadius={currentRadius}
       coordinates={listSearchCenter}
+      routeStart={routeStart}
       userLocation={selectedPlaceUserLocation}
       transportMode={transportMode}
       isConnected={isConnected}

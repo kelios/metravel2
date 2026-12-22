@@ -28,6 +28,7 @@ import {
 import { buildArticleEditorNativeHtml } from './articleEditorNativeHtml';
 import type { ArticleEditorProps } from './articleEditor.types';
 import { translate as i18nT } from '@/i18n'
+import { useLocaleRevision } from '@/i18n/useLocaleRevision'
 import { showToast } from '@/utils/toast'
 import ModalToastHost from '@/components/ui/ModalToastHost'
 
@@ -45,6 +46,7 @@ const ArticleEditorIOS: React.FC<ArticleEditorProps> = ({
 }) => {
   // ✅ УЛУЧШЕНИЕ: поддержка тем через useThemedColors
   const colors = useThemedColors();
+  const locale = useLocaleRevision();
 
   const sanitizeForEditor = useCallback((value: string) => {
     return sanitizeArticleEditorNativeContent(value);
@@ -140,6 +142,7 @@ const ArticleEditorIOS: React.FC<ArticleEditorProps> = ({
     textColor: colors.text,
     textSecondaryColor: colors.textSecondary,
     variant,
+    locale,
     }) };
   }, [
     colors.backgroundTertiary,
@@ -150,6 +153,7 @@ const ArticleEditorIOS: React.FC<ArticleEditorProps> = ({
     colors.text,
     colors.textSecondary,
     rendererGeneration,
+    locale,
     safePlaceholder,
     variant,
   ]);
@@ -201,6 +205,15 @@ const ArticleEditorIOS: React.FC<ArticleEditorProps> = ({
             if (owner && mountedOwnerRef.current === owner) handleTrackedAutosave(newHtml);
           }, autosaveDelay);
         }
+      }
+
+      if (data.type === 'anchor-insert-error') {
+        void showToast({
+          type: 'error',
+          text1: i18nT('shared:components.article.ArticleEditor.yakor_544e6926'),
+          text2: i18nT('shared:components.article.ArticleEditor.vvedite_korrektnyy_identifikator_naprimer_da_db9f44db'),
+          position: 'bottom',
+        });
       }
 
       if (data.type === 'request-image-upload') {
@@ -279,17 +292,9 @@ const ArticleEditorIOS: React.FC<ArticleEditorProps> = ({
     const owner = uploadOwnerRef.current;
     const isCurrent = () => uploadOwnerRef.current === owner;
     try {
-      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      // System picker grants access to the chosen asset itself; the installed
+      // image-picker module does not require full media-library permission.
       if (!isCurrent()) return;
-      if (status !== 'granted') {
-        void showToast({
-          type: 'info',
-          text1: i18nT('shared:components.article.ArticleEditor.razreshenie_9a13b5d8'),
-          text2: i18nT('shared:components.article.ArticleEditor.neobhodim_dostup_k_galeree_5656f9ab'),
-          position: 'bottom',
-        });
-        return;
-      }
 
       const result = await ImagePicker.launchImageLibraryAsync({
         // expo-image-picker 57: MediaTypeOptions устарел, современный API — массив MediaType.

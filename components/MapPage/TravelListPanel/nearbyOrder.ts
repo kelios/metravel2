@@ -19,7 +19,7 @@ import { CoordinateConverter } from '@/utils/coordinateConverter'
  *   прокрутке переставляла бы список под пальцем).
  */
 
-export type ListDistanceOriginKind = 'user' | 'searchCenter'
+export type ListDistanceOriginKind = 'user' | 'searchCenter' | 'routeStart'
 
 export type ListDistanceOrigin = {
   latitude: number
@@ -35,7 +35,9 @@ const isFiniteLatLng = (value: LatLng): value is { latitude: number; longitude: 
 export function resolveListDistanceOrigin(
   userLocation: LatLng,
   searchCenter: LatLng,
+  routeStart?: LatLng,
 ): ListDistanceOrigin | null {
+  if (isFiniteLatLng(routeStart)) return { ...routeStart, kind: 'routeStart' }
   if (isFiniteLatLng(userLocation)) {
     return { latitude: Number(userLocation.latitude), longitude: Number(userLocation.longitude), kind: 'user' }
   }
@@ -47,6 +49,7 @@ export function resolveListDistanceOrigin(
 
 /** «12 км от вас» / «12 км от центра поиска» — фраза целиком одним ключом. */
 export function formatDistanceFromOrigin(distanceText: string, kind: ListDistanceOriginKind): string {
+  if (kind === 'routeStart') return i18nT('map:components.MapPage.TravelListPanel.nearbyOrder.distanceFromRouteStart', { value1: distanceText })
   return kind === 'user'
     ? i18nT('map:components.MapPage.TravelListPanel.nearbyOrder.distanceFromYou', { value1: distanceText })
     : i18nT('map:components.MapPage.TravelListPanel.nearbyOrder.distanceFromSearchCenter', { value1: distanceText })

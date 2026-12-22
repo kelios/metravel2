@@ -155,6 +155,7 @@ export const queryKeys = {
   favorites: (userId: string | null) => ['favorites', userId] as const,
   recommendations: (userId: string | null) => ['recommendations', userId] as const,
   viewHistory: (userId: string | null) => ['view-history', userId] as const,
+  settingsDataSummary: (owner: string | null, kind: 'favorite-travels' | 'history') => ['settings-data-summary', owner, kind] as const,
   travelStatus: (userId: string | null) => ['travel-status', userId] as const,
   travelStatusAuthored: (userId: string | null) =>
     ['travel-status', userId, 'authored'] as const,

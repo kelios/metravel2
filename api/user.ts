@@ -312,6 +312,32 @@ const buildQueryString = (query: Record<string, string | number | undefined>): s
     return result ? `?${result}` : '';
 };
 
+/** Dedicated settings metadata: never infer a complete collection from a page. */
+export async function fetchUserDataSummary(
+    owner: string,
+    collection: 'favorite-travels' | 'history',
+    beforeFetch: () => void,
+    signal?: AbortSignal,
+): Promise<{ count: number; complete: boolean; ids: number[] }> {
+    const payload = await apiClient.request<unknown>(`/user/${owner}/${collection}/`, {
+        method: 'GET', beforeFetch, signal,
+    });
+    const envelope = Array.isArray(payload)
+        ? { count: payload.length, results: payload, next: null }
+        : payload as { count?: unknown; results?: unknown; next?: unknown } | null;
+    if (!envelope || !Array.isArray(envelope.results) || typeof envelope.count !== 'number'
+        || !Number.isSafeInteger(envelope.count) || envelope.count < envelope.results.length
+        || (envelope.next !== null && (typeof envelope.next !== 'string' || !envelope.next.trim() || envelope.count <= envelope.results.length))
+        || (envelope.next === null && envelope.count !== envelope.results.length)) {
+        throw new Error('Invalid collection summary');
+    }
+    const ids = envelope.results.map(item => item?.id);
+    if (ids.some(id => !Number.isSafeInteger(id) || id <= 0) || new Set(ids).size !== ids.length) {
+        throw new Error('Invalid collection identity');
+    }
+    return { count: envelope.count, complete: envelope.next === null, ids };
+}
+
 export const fetchUserFavoriteTravels = async (userId: string | number): Promise<CardViewTravelDto[]> => {
     // apiClient.baseURL уже содержит /api
     const res = await apiClient.get<MaybePaginated<CardViewTravelDto>>(`/user/${userId}/favorite-travels/`);

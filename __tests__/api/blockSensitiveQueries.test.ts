@@ -11,6 +11,7 @@ import {
   applyAuthorBlock,
   getBlockedAuthorIds,
   installBlockedAuthorGuard,
+  invalidateBlockSensitiveQueries,
   isAuthoredByBlocked,
   releaseAuthorBlock,
   resetBlockedAuthorStateForTests,
@@ -123,6 +124,25 @@ describe('stripCommentTree', () => {
   it('returns the same tree without matches', () => {
     const tree = { travel_id: 1, total_count: 1, top_level: [comment(1, 1)], flat: [comment(1, 1)] }
     expect(stripCommentTree(tree, new Set([BLOCKED]))).toBe(tree)
+  })
+})
+
+describe('settings summary block sensitivity (#4464)', () => {
+  it('evicts inactive nonpersisted summaries on block/unblock without guessing author data', () => {
+    const qc = newClient()
+    const favorite = queryKeys.settingsDataSummary('42', 'favorite-travels')
+    const history = queryKeys.settingsDataSummary('42', 'history')
+    const meta = { count: 2, complete: true, ids: [1, 2] }
+    for (const mode of ['block', 'unblock'] as const) {
+      qc.setQueryData(favorite, meta)
+      qc.setQueryData(history, meta)
+      applyAuthorBlock(qc, BLOCKED)
+      expect(qc.getQueryData(favorite)).toBe(meta) // no author ids to strip
+      invalidateBlockSensitiveQueries(qc, mode)
+      expect(qc.getQueryData(favorite)).toBeUndefined()
+      expect(qc.getQueryData(history)).toBeUndefined()
+    }
+    qc.clear()
   })
 })
 

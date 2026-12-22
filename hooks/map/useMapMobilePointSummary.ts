@@ -1,4 +1,5 @@
 import { useCallback, useMemo } from 'react'
+import { ROUTE_CORRIDOR_KM } from '@/constants/mapDefaults'
 import { DEFAULT_RADIUS_KM, formatRadiusLabel, formatRadiusValue } from '@/constants/mapConfig'
 import { translate as i18nT } from '@/i18n'
 import { formatPlaceCountBadge, getPlacesLabel } from '@/components/MapPage/TravelListPanel/helpers'
@@ -21,6 +22,7 @@ interface PointSummaryParams {
     routeSearch?: { retry: () => void }
   } | null
   routeMode: 'radius' | 'route'
+  hasRouteCorridor?: boolean
   sheetState: string
   hasSelectedPlace: boolean
   activePopover: string | null
@@ -34,7 +36,7 @@ interface PointSummaryParams {
 /** Existing mobile summary/chip model, shared by every map engine. */
 export function useMapMobilePointSummary({
   activeRadius, radiusSummary, totalCount, loadedCount, filtersContextProps,
-  routeMode, sheetState, hasSelectedPlace, activePopover,
+  routeMode, hasRouteCorridor = false, sheetState, hasSelectedPlace, activePopover,
   activeFilterItems, onRemoveActiveFilter, onShowAllPlaces, hasActiveFilters,
 }: PointSummaryParams) {
   const radiusKm = Number(activeRadius)
@@ -49,7 +51,9 @@ export function useMapMobilePointSummary({
   const listHeaderSummaryText = useMemo(() => {
     const countLabel = formatPlaceCountBadge(displayCount)
     const hasRadiusContext = currentRadiusKm != null && String(currentRadiusKm).trim() !== ''
-    const summary = radiusSummary && hasRadiusContext
+    const summary = hasRouteCorridor
+      ? i18nT('map:routeList.corridorSummary', { countLabel, placesWord: getPlacesLabel(displayCount), corridor: formatRadiusLabel(ROUTE_CORRIDOR_KM) })
+      : radiusSummary && hasRadiusContext
       ? `${countLabel} ${getPlacesLabel(displayCount)} · ${radiusSummary}`
       : hasRadiusContext
       ? i18nT('map:components.MapPage.MapMobileLayout.value1_km_9e970651', {
@@ -57,7 +61,7 @@ export function useMapMobilePointSummary({
         })
       : `${countLabel} ${getPlacesLabel(displayCount)}`
     return qualifyMapPointCount(summary, totalScope)
-  }, [currentRadiusKm, displayCount, radiusSummary, totalScope])
+  }, [currentRadiusKm, displayCount, radiusSummary, totalScope, hasRouteCorridor])
 
   const onFilterChange = filtersContextProps?.onFilterChange
   const handleRadiusSelect = useCallback(

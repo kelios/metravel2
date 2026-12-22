@@ -792,6 +792,7 @@ export default function ProfileScreen() {
       isSuperuser={isSuperuser}
       {...(isProfileTravelTab(activeTab) ? { onDeletePress: handleDeleteMyTravel, showAuthorModerationFeedback: true } : {})}
       authorFeedbackSlots={authorFeedbackSlots}
+      nameCardActions={isProfileTravelTab(activeTab)}
       viewportWidth={width}
       isDeleting={travelList.removingTravelId === item.id}
     />

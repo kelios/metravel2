@@ -4,6 +4,9 @@
 // (входит в набор, поэтому сегмент всегда подсвечен).
 export const DEFAULT_RADIUS_KM = 50;
 
+/** Half-width of the near-route corridor, in kilometres. */
+export const ROUTE_CORRIDOR_KM = 3;
+
 // Единый Минск-fallback центр карты для случаев «нет реальной геолокации»
 // (permission denied / timeout / SSR). ВАЖНО: это один канонический центр —
 // раньше разные модули использовали два близких, но разных Минск-центра

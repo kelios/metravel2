@@ -5,6 +5,11 @@ let act: typeof import('react').act
 let createElement: typeof import('react').createElement
 let createRoot: typeof import('react-dom/client').createRoot
 let within: typeof import('@testing-library/dom').within
+let fireEvent: typeof import('@testing-library/dom').fireEvent
+let SetPasswordForm: typeof import('@/components/auth/SetPasswordForm').default
+let mockToken: string | null = 'synthetic-reset-token'
+const mockSetNewPassword = jest.fn()
+const login = jest.fn()
 let LoginForm: typeof import('@/components/auth/LoginForm').default
 
 const sendPassword = jest.fn()
@@ -27,19 +32,22 @@ beforeAll(() => {
   jest.doMock('@/components/auth/FacebookAuthFlow', () => () => null)
   jest.doMock('@/context/AuthContext', () => ({
     useAuth: () => ({
-      login: jest.fn(),
+      login,
+      setNewPassword: mockSetNewPassword,
       loginWithGoogle: jest.fn(),
       loginWithApple: jest.fn(),
       sendPassword,
       isAuthenticated: false,
     }),
   }))
+  jest.doMock('@/hooks/useSecretLinkParam', () => ({ useSecretLinkParam: () => mockToken }))
   jest.doMock('expo-router', () => {
     const React = require('react')
     const { Text } = require('react-native')
     return {
       Link: ({ children }: { children: unknown }) => React.createElement(Text, null, children),
       useRouter: () => ({ push, replace, back, canGoBack: () => canGoBack }),
+      useNavigation: () => ({ navigate: jest.fn() }),
       useLocalSearchParams: () => params,
       usePathname: () => '/login',
       useIsFocused: () => true,
@@ -47,8 +55,9 @@ beforeAll(() => {
   })
   ;({ act, createElement } = require('react'))
   ;({ createRoot } = require('react-dom/client'))
-  ;({ within } = require('@testing-library/dom'))
+  ;({ within, fireEvent } = require('@testing-library/dom'))
   LoginForm = require('@/components/auth/LoginForm').default
+  SetPasswordForm = require('@/components/auth/SetPasswordForm').default
 })
 
 describe('login password recovery route', () => {
@@ -127,6 +136,43 @@ describe('login password recovery route', () => {
     expect(password?.getAttribute('autocapitalize')).toBe('none')
     expect(password?.getAttribute('autocorrect')).toBe('off')
     expect(password?.getAttribute('spellcheck')).toBe('false')
+  })
+
+  it('links invalid login fields to errors and focuses first without auth POST (#4467)', async () => {
+    await renderForm()
+    const email = container.querySelector<HTMLInputElement>('input[autocomplete="email"]')!
+    const password = container.querySelector<HTMLInputElement>('input[autocomplete="current-password"]')!
+    await act(async () => { fireEvent.change(email, { target: { value: 'invalid' } }); within(container).getByRole('button', { name: 'Войти', exact: true }).click() })
+    expect(email.getAttribute('aria-invalid')).toBe('true')
+    expect(password.getAttribute('aria-invalid')).toBe('true')
+    expect(document.getElementById(email.getAttribute('aria-describedby')!)?.textContent).toContain('Введите корректный email адрес')
+    expect(document.getElementById(password.getAttribute('aria-describedby')!)?.textContent).toContain('Пароль обязателен')
+    expect(document.activeElement).toBe(email)
+    expect(login).not.toHaveBeenCalled()
+    await act(async () => {
+      fireEvent.change(email, { target: { value: 'synthetic@example.test' } })
+      fireEvent.change(password, { target: { value: 'SyntheticPassword1!' } })
+    })
+    expect(email.getAttribute('aria-invalid')).toBe('false')
+    expect(password.getAttribute('aria-invalid')).toBe('false')
+    expect(login).not.toHaveBeenCalled()
+  })
+
+  it('new password DOM has correct autofill and hides invalid-token fields, then opens recovery without sending (#4459/#4460)', async () => {
+    mockToken = 'synthetic-reset-token'
+    await act(async () => { root.render(createElement(SetPasswordForm)) })
+    const passwordInputs = Array.from(container.querySelectorAll('input[type="password"]'))
+    expect(passwordInputs).toHaveLength(2)
+    expect(container.querySelectorAll('h1')).toHaveLength(1)
+    expect(passwordInputs.map(el => el.getAttribute('autocomplete'))).toEqual(['new-password','new-password'])
+    mockToken = ''
+    await act(async () => { root.render(createElement(SetPasswordForm)) })
+    expect(container.querySelectorAll('input[type="password"]')).toHaveLength(0)
+    expect(container.querySelectorAll('h1')).toHaveLength(1)
+    await act(async () => { within(container).getByRole('button',{name:'Запросить новую ссылку'}).click() })
+    expect(push).toHaveBeenCalledWith('/login?mode=recover')
+    expect(mockSetNewPassword).not.toHaveBeenCalled()
+    expect(sendPassword).not.toHaveBeenCalled()
   })
 
   it('replaces a direct recovery link with login even when the previous page exists', async () => {

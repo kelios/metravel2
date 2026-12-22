@@ -90,6 +90,9 @@ export const BLOCK_SENSITIVE_ENTRIES: readonly SensitiveEntry[] = [
   { key: ['recommendations'] },
   { key: ['favorites'] },
   { key: ['view-history'] },
+  // #4464: серверные счётчики избранного/истории зависят от блокировок,
+  // но метаданные не содержат id авторов — только безопасный refetch.
+  { key: ['settings-data-summary'] },
   { key: ['my-subscriptions'] },
   { key: ['my-subscribers'] },
   { key: ['compact-social-page'], strip: (data, blocked) => stripCollection(data, socialProfileIds, blocked) },

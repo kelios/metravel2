@@ -33,6 +33,7 @@ interface MapPanelProps {
     travelsTotal?: number | null;
     /** First map result set is no longer loading; used only by the web tile startup gate. */
     initialResultsSettled?: boolean;
+    routeResultsConfirmed?: boolean;
     /** Explicit URL target; web renders it even when absent from server results. */
     urlSelectedPlace?: Point | null;
     placeRequestsLayer?: MapPlaceRequestsLayer;
@@ -98,6 +99,7 @@ const MapPanel: React.FC<MapPanelProps> = ({
                                                travelsData,
                                                travelsTotal = null,
                                                initialResultsSettled = true,
+                                               routeResultsConfirmed,
                                                urlSelectedPlace,
                                                placeRequestsLayer,
                                                coordinates,
@@ -232,6 +234,7 @@ const MapPanel: React.FC<MapPanelProps> = ({
                       key={`map-${mapKeyVersion}`}
                       travel={travelProp}
                       initialResultsSettled={initialResultsSettled}
+                      routeResultsConfirmed={routeResultsConfirmed}
                       urlSelectedPlace={urlSelectedPlace}
                       placeRequestsLayer={placeRequestsLayer}
                       coordinates={safeCoordinates}

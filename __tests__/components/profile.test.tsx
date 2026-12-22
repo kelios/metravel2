@@ -544,7 +544,9 @@ describe('ProfileScreen', () => {
 
     // По умолчанию активна вкладка "Уровень"; переключаемся на "Маршруты"
     await fireEvent.press(await findByLabelText('Маршруты: 3'));
-    expect(await findByLabelText(/My Travel 1/)).toBeTruthy();
+    expect(await findByLabelText('Путешествие: My Travel 1. Страны: Польша')).toBeTruthy();
+    // Карточка и её отдельная кнопка имеют разные доступные имена.
+    expect(getByLabelText('Добавить в «Хочу поехать»: My Travel 1')).toBeTruthy();
 
     await fireEvent.press(getByLabelText('Хочу поехать: 1'));
     expect(await findByLabelText(/Fav 1/)).toBeTruthy();
@@ -651,17 +653,17 @@ describe('ProfileScreen', () => {
     await fireEvent.press(await findByLabelText('Статистика профиля'));
     await fireEvent.press((await findAllByLabelText('Были: 3'))[0]);
 
-    expect(await findByLabelText(/My Travel 1/)).toBeTruthy();
-    expect(queryByLabelText(/My Travel 2/)).toBeNull();
-    expect(queryByLabelText(/My Travel 3/)).toBeNull();
+    expect(await findByLabelText('Путешествие: My Travel 1. Страны: Польша')).toBeTruthy();
+    expect(queryByLabelText('Путешествие: My Travel 2. Страны: Литва')).toBeNull();
+    expect(queryByLabelText('Путешествие: My Travel 3')).toBeNull();
 
     // Смена метрики — возврат на "Статистика" и выбор другой метрики.
     await fireEvent.press(getByLabelText('Статистика профиля'));
     await fireEvent.press((await findAllByLabelText('Планируют: 7'))[0]);
 
-    expect(await findByLabelText(/My Travel 1/)).toBeTruthy();
-    expect(await findByLabelText(/My Travel 2/)).toBeTruthy();
-    expect(queryByLabelText(/My Travel 3/)).toBeNull();
+    expect(await findByLabelText('Путешествие: My Travel 1. Страны: Польша')).toBeTruthy();
+    expect(await findByLabelText('Путешествие: My Travel 2. Страны: Литва')).toBeTruthy();
+    expect(queryByLabelText('Путешествие: My Travel 3')).toBeNull();
   });
 
   it('shows first-step CTAs for a zero-progress profile and navigates from them', async () => {

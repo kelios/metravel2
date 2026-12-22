@@ -707,6 +707,12 @@ export const createStyles = (
     minWidth: 0,
   },
 
+  showResultsOnMapLink: {
+    minHeight: DESIGN_TOKENS.touchTarget.minHeight,
+    justifyContent: 'center',
+    alignSelf: 'stretch',
+  },
+
   // ─── Sort control (shared desktop header + compact bar) ───
   sortSelect: {
     minHeight: DESIGN_TOKENS.touchTarget.minHeight,

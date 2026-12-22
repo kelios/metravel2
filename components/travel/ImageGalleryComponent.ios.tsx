@@ -276,17 +276,8 @@ const ImageGalleryComponentIOS: React.FC<ImageGalleryComponentProps> = ({
     }
 
     try {
-      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (status !== 'granted') {
-        void showToast({
-          type: 'info',
-          text1: i18nT('travel:components.travel.ImageGalleryComponent.permissionTitle'),
-          text2: i18nT('travel:components.travel.ImageGalleryComponent.galleryPermissionMessage'),
-          position: 'bottom',
-        });
-        return;
-      }
-
+      // Read only the assets selected in the system picker. A broad library
+      // permission is unnecessary (and blocked by the Android manifest).
       const result = await ImagePicker.launchImageLibraryAsync({
         // expo-image-picker 57: MediaTypeOptions устарел, современный API — массив MediaType.
         mediaTypes: ['images'],

@@ -7,6 +7,7 @@ import { useAuth } from '@/context/AuthContext';
 import { buildLoginHref } from '@/utils/authNavigation';
 import { goBackOrReplace } from '@/utils/backNavigation';
 import EmptyState from '@/components/ui/EmptyState';
+import { Heading } from '@/components/ui/Typography';
 import StandaloneScreen from '@/components/layout/StandaloneScreen';
 import { globalFocusStyles } from '@/styles/globalFocus';
 import { useThemedColors } from '@/hooks/useTheme';
@@ -50,6 +51,7 @@ export default function BlockedUsersScreen() {
     if (!authReady) {
         return (
             <StandaloneScreen style={styles.container}>
+                <Heading level={1} align="center">{i18nT('profile:app.blocked_users.title')}</Heading>
                 <ActivityIndicator color={colors.primaryDark} testID="blocked-users-auth-loading" />
             </StandaloneScreen>
         );
@@ -58,6 +60,7 @@ export default function BlockedUsersScreen() {
     if (!isAuthenticated) {
         return (
             <StandaloneScreen style={styles.container}>
+                <Heading level={1} align="center">{i18nT('profile:app.blocked_users.title')}</Heading>
                 <EmptyState
                     density="full"
                     icon="lock"
@@ -89,7 +92,7 @@ export default function BlockedUsersScreen() {
                     <View style={styles.header}>
                         <View style={styles.headerRow}>
                             <View style={styles.headerTitleBlock}>
-                                <Text style={styles.title}>{i18nT('profile:app.blocked_users.title')}</Text>
+                                <Heading level={1} style={styles.title}>{i18nT('profile:app.blocked_users.title')}</Heading>
                                 <Text style={styles.subtitle}>{i18nT('profile:app.blocked_users.subtitle')}</Text>
                             </View>
                             <Pressable

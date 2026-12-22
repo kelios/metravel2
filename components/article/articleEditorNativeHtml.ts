@@ -1,3 +1,4 @@
+import type { SupportedLocale } from '@/i18n';
 import type { ArticleEditorVariant } from './articleEditor.types';
 import { getNativeToolbarMarkup } from './articleEditorConfig';
 import { QUILL_JS, QUILL_SNOW_CSS } from '@/utils/quillInlineAsset';
@@ -13,6 +14,7 @@ type NativeEditorHtmlParams = {
   textColor: string;
   textSecondaryColor: string;
   variant: ArticleEditorVariant;
+  locale?: SupportedLocale;
 };
 
 export function buildArticleEditorNativeHtml({
@@ -26,8 +28,9 @@ export function buildArticleEditorNativeHtml({
   textColor,
   textSecondaryColor,
   variant,
+  locale,
 }: NativeEditorHtmlParams): string {
-  const toolbarMarkup = getNativeToolbarMarkup(variant);
+  const toolbarMarkup = getNativeToolbarMarkup(variant, locale);
   const compactToolbarCss =
     variant === 'compact'
       ? `
@@ -179,7 +182,7 @@ export function buildArticleEditorNativeHtml({
         var raw = String(value || '').trim().toLowerCase();
         return raw
           .replace(/\\s+/g, '-')
-          .replace(/[^a-z0-9_-]+/g, '-')
+          .replace(/[^\\p{L}\\p{N}_-]+/gu, '-')
           .replace(/-+/g, '-')
           .replace(/^-|-$/g, '');
       } catch (e) {
@@ -187,10 +190,13 @@ export function buildArticleEditorNativeHtml({
       }
     }
 
+    var idFormatRegistered = false;
     try {
       var Parchment = Quill.import('parchment');
-      var IdAttribute = new Parchment.Attributor.Attribute('id', 'id');
+      // Quill 2 exports Attributor itself, not Attributor.Attribute.
+      var IdAttribute = new Parchment.Attributor('id', 'id', { scope: Parchment.Scope.INLINE_ATTRIBUTE });
       Quill.register(IdAttribute, true);
+      idFormatRegistered = true;
     } catch (e) {
     }
 
@@ -220,6 +226,24 @@ export function buildArticleEditorNativeHtml({
         });
       }
     } catch (e) {
+    }
+
+    // Snow replaces the native select with a custom picker. Its generated
+    // actionable children need names, not merely the hidden select's label.
+    var headerPicker = document.querySelector('#toolbar .ql-picker.ql-header');
+    if (headerPicker) {
+      var headerLabel = headerPicker.querySelector('.ql-picker-label');
+      var syncHeaderPickerAccessibility = function() {
+        var label = headerPicker.getAttribute('aria-label');
+        if (headerLabel && label) headerLabel.setAttribute('aria-label', label);
+        Array.from(headerPicker.querySelectorAll('.ql-picker-item')).forEach(function(item) {
+          var name = item.getAttribute('data-label');
+          if (name) item.setAttribute('aria-label', name);
+          item.setAttribute('aria-pressed', String(item.classList.contains('ql-selected')));
+        });
+      };
+      syncHeaderPickerAccessibility();
+      quill.on('editor-change', syncHeaderPickerAccessibility);
     }
 
     quill.clipboard.dangerouslyPasteHTML(0, INITIAL_CONTENT, 'silent');
@@ -269,10 +293,20 @@ export function buildArticleEditorNativeHtml({
 
         if (data.type === 'insert-anchor') {
           var id = normalizeAnchorId(data.id);
-          if (!id) return;
+          var duplicate = Array.from(quill.root.querySelectorAll('[id]')).some(function(node) {
+            return node.getAttribute('id') === id;
+          });
+          if (!id || !idFormatRegistered || duplicate) {
+            window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'anchor-insert-error' }));
+            return;
+          }
           var range = quill.getSelection() || { index: quill.getLength() - 1, length: 0 };
+          quill.history.cutoff();
           quill.clipboard.dangerouslyPasteHTML(range.index, '<span id="' + id + '">&#8203;</span>', 'user');
+          quill.history.cutoff();
           quill.setSelection(range.index + 1, 0);
+          // Keep the anchor as its own target when the user types next to it.
+          quill.format('id', false, 'silent');
         }
       } catch (err) {
         console.error('Error processing message:', err);

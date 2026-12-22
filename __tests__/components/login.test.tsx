@@ -4,6 +4,9 @@ import Login from '@/app/(tabs)/login';
 import { resolveLoginKeyboardAvoidingBehavior } from '@/components/auth/LoginForm';
 import { useAuth } from '@/context/AuthContext';
 
+const mockParams: Record<string,string> = {}
+const mockReplace = jest.fn()
+const mockBack = jest.fn()
 // Mock dependencies
 jest.mock('@/context/AuthContext');
 jest.mock('expo-router', () => {
@@ -13,10 +16,11 @@ jest.mock('expo-router', () => {
   Link: ({ children, asChild, ...props }: any) => asChild ? children : React.createElement(Text, { ...props, accessibilityRole: 'link' }, children),
   useRouter: () => ({
     push: jest.fn(),
-    replace: jest.fn(),
-    back: jest.fn(),
+    replace: mockReplace,
+    back: mockBack,
+    canGoBack: () => true,
   }),
-  useLocalSearchParams: () => ({}),
+  useLocalSearchParams: () => mockParams,
   usePathname: () => '/login',
   useNavigation: () => ({
     reset: jest.fn(),
@@ -116,6 +120,24 @@ describe('Login Component', () => {
     jest.useRealTimers();
     jest.clearAllMocks();
   });
+
+  it('renders direct native recovery mode and cancels safely without requesting mail (#4459)', async () => {
+    const sendPassword=jest.fn()
+    mockParams.mode='recover'
+    mockParams.redirect='/map'
+    ;(useAuth as jest.Mock).mockReturnValue({login:jest.fn(),sendPassword,isAuthenticated:false})
+    try {
+      const ui=await render(<Login />)
+      await ui.findByTestId('password-recovery-step', undefined, {timeout:10000})
+      expect(ui.getByText('Восстановление пароля')).toBeTruthy()
+      expect(ui.queryByPlaceholderText('Пароль')).toBeNull()
+      expect(sendPassword).not.toHaveBeenCalled()
+      await fireEvent.press(ui.getByText('Вернуться ко входу'))
+      expect(mockReplace).toHaveBeenCalledWith('/login?redirect=%2Fmap')
+      expect(mockBack).not.toHaveBeenCalled()
+      expect(sendPassword).not.toHaveBeenCalled()
+    } finally { delete mockParams.mode; delete mockParams.redirect }
+  })
 
   describe('Email Validation', () => {
     it('should show error for invalid email format', async () => {

@@ -80,8 +80,6 @@ function ScopedSettingsScreen({ auth, ownerId }: { auth: ReturnType<typeof useAu
     const {
         clearHistory = async () => {},
         clearFavorites = async () => {},
-        favorites = [],
-        viewHistory = [],
     } = favoritesContext ?? {};
 
     const { profile: fetchedProfile, setProfile, isLoading: profileLoading, loadProfile, fullName: _fullName } = useUserProfile();
@@ -497,8 +495,6 @@ function ScopedSettingsScreen({ auth, ownerId }: { auth: ReturnType<typeof useAu
                     <DataManagementSection
                         styles={styles}
                         colors={colors}
-                        favorites={favorites}
-                        viewHistory={viewHistory}
                         handleClearFavorites={handleClearFavorites}
                         handleClearHistory={handleClearHistory}
                     />

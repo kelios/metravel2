@@ -7,6 +7,7 @@ import { useRouter, useIsFocused } from 'expo-router';
 import { useAuth } from '@/context/AuthContext';
 import { buildLoginHref } from '@/utils/authNavigation';
 import EmptyState from '@/components/ui/EmptyState';
+import { Heading } from '@/components/ui/Typography';
 import StandaloneScreen from '@/components/layout/StandaloneScreen';
 import { globalFocusStyles } from '@/styles/globalFocus';
 import { useThemedColors } from '@/hooks/useTheme';
@@ -41,6 +42,7 @@ export default function SecurityJournalScreen() {
     if (authReady && !isAuthenticated) {
         return (
             <StandaloneScreen style={styles.container}>
+                <Heading level={1} align="center">{i18nT('profile:app.security_journal.zhurnal_bezopasnosti_2276b85a')}</Heading>
                 <EmptyState
                     density="full"
                     icon="shield"
@@ -72,7 +74,7 @@ export default function SecurityJournalScreen() {
                     <View style={styles.header}>
                         <View style={styles.headerRow}>
                             <View style={styles.headerTitleBlock}>
-                                <Text style={styles.title}>{i18nT('profile:app.security_journal.zhurnal_bezopasnosti_2276b85a')}</Text>
+                                <Heading level={1} style={styles.title}>{i18nT('profile:app.security_journal.zhurnal_bezopasnosti_2276b85a')}</Heading>
                                 <Text style={styles.subtitle}>{i18nT('profile:app.security_journal.sobytiya_vashego_akkaunta_3b4dcd0b')}</Text>
                             </View>
                             <Pressable

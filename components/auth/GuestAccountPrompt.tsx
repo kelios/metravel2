@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router'
 
 import AuthBenefits from '@/components/auth/AuthBenefits'
 import Button from '@/components/ui/Button'
+import { Heading } from '@/components/ui/Typography'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme'
 import { translate as i18nT } from '@/i18n'
@@ -16,6 +17,7 @@ type Props = {
   redirect: string
   intent: 'profile' | 'favorites'
   title: string
+  titleLevel?: 1 | 2
   testID?: string
 }
 
@@ -25,7 +27,7 @@ type Props = {
  * одной кнопки: зачем аккаунт (три выгоды) и две кнопки — «Создать аккаунт»
  * первичная, «Войти» вторичная.
  */
-export default function GuestAccountPrompt({ redirect, intent, title, testID = 'guest-account-prompt' }: Props) {
+export default function GuestAccountPrompt({ redirect, intent, title, titleLevel, testID = 'guest-account-prompt' }: Props) {
   const router = useRouter()
   const colors = useThemedColors()
   const styles = useMemo(() => createStyles(colors), [colors])
@@ -41,7 +43,7 @@ export default function GuestAccountPrompt({ redirect, intent, title, testID = '
       style={styles.wrap}
       testID={testID}
     >
-      <Text style={styles.title} accessibilityRole="header">{title}</Text>
+      {titleLevel ? <Heading level={titleLevel} style={styles.title}>{title}</Heading> : <Text style={styles.title} accessibilityRole="header">{title}</Text>}
       <Text style={styles.subtitle}>{i18nT('authStatic:authScreen.guest.subtitle')}</Text>
       <AuthBenefits />
       <View style={styles.actions}>

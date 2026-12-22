@@ -17,6 +17,7 @@ import { CATALOG_FILTER_PANEL_LAYOUT } from '@/components/layout/catalogFilterPa
 import { breakpointLayoutProps } from '@/utils/breakpointLayout'
 import Button from '@/components/ui/Button'
 import Chip from '@/components/ui/Chip'
+import LinkPressable from '@/components/ui/LinkPressable'
 import InstantSEO from '@/components/seo/LazyInstantSEO'
 import { jsonLdScript } from '@/components/seo/jsonLdScript'
 import { useThemedColors } from '@/hooks/useTheme'
@@ -764,9 +765,9 @@ export default function PlacesScreen() {
             ) : null}
             {mobileCompact ? <CatalogEntryLinks current="places" variant="inline" /> : null}
             {viewHref && !mapView ? (
-              <Link href={viewHref} style={{ color: colors.primaryText, textDecorationLine: 'underline' }} testID="places-show-results-on-map">
-                {t('map:screens.tabs.PlacesCatalogMap.showResults')}
-              </Link>
+              <LinkPressable href={viewHref} style={styles.showResultsOnMapLink} testID="places-show-results-on-map">
+                <Text style={{ color: colors.primaryText, textDecorationLine: 'underline' }}>{t('map:screens.tabs.PlacesCatalogMap.showResults')}</Text>
+              </LinkPressable>
             ) : null}
             {resultsContent}
             {isWeb && matchesPlaceRequestsCountry(selectedCountry) ? <ContributionBanner density="compact" campaign={{ source: 'places' }} /> : null}

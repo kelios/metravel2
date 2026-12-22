@@ -87,7 +87,7 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
     const router = useRouter();
     const locale = useLocaleRevision();
 
-    const { user_id, normalizedSearchParam, initialFilter } = useListTravelInitialFilter();
+    const { user_id, normalizedSearchParam, initialFilter, urlSortParam } = useListTravelInitialFilter();
     const routeOriginParams = useLocalSearchParams<{
       from?: string | string[];
       from_lat?: string | string[];
@@ -366,7 +366,7 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
     const { handleFilterSelect, handleSortChange, sortOptions, sortValue } = useCatalogSort({
       enabled: isPublicCatalog,
       hydrationReady,
-      urlSort: typeof initialFilter?.sort === 'string' ? initialFilter.sort : '',
+      urlSort: urlSortParam,
       search: normalizedSearchParam,
       entry: initialFilter,
       sortings: options?.sortings,

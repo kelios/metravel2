@@ -349,6 +349,18 @@ describe('MapPageComponent (Map.web.tsx)', () => {
     )
   }
 
+  it('announces empty corridor only after confirmed results and updates the memoized map', async () => {
+    const route = [[19.94, 50.07], [19.93, 50.05]]
+    const props = { ...defaultProps, mode: 'route', routePoints: route, fullRouteCoords: route, travel: { data: [] } }
+    const { queryByTestId, getByText, rerender } = await renderWithProviders(<MapPageComponent {...props} routeResultsConfirmed={false} />)
+    expect(queryByTestId('no-points-message')).toBeNull()
+    await rerender(<MapPageComponent {...props} routeResultsConfirmed />)
+    expect(queryByTestId('no-points-message')).not.toBeNull()
+    expect(getByText(/Ширина коридора в каждую сторону: 3 км/)).toBeTruthy()
+    await rerender(<MapPageComponent {...props} routeResultsConfirmed={false} />)
+    expect(queryByTestId('no-points-message')).toBeNull()
+  })
+
   it('keeps the web base map on light OSM tiles for every theme', () => {
     // Базовая подложка карты больше не зависит от темы приложения: пользователь
     // хочет обычный (светлый) цвет карты даже в тёмной теме UI.

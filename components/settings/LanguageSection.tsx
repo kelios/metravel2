@@ -1,7 +1,10 @@
 import Feather from '@expo/vector-icons/Feather'
-import { Platform, Pressable, Text, View } from 'react-native'
+import { Platform, Text, View } from 'react-native'
 
 import { translate as i18nT } from '@/i18n'
+import RadioPressable from '@/components/ui/RadioPressable'
+import { handleWebViewRadioGroupKeyDown } from '@/components/ui/SelectionGroup'
+import { webAccessibilityProps } from '@/utils/webProps'
 import { useLocale } from '@/i18n/LocaleProvider'
 import { showLocaleSelectionError } from '@/i18n/languageSelectionFeedback'
 import { getLocaleDisplayCode, getLocaleDisplayName } from '@/i18n/localeLabels'
@@ -40,16 +43,16 @@ export default function LanguageSection({ colors, styles }: LanguageSectionProps
     onPress: () => void
     code?: string
   }) => (
-    <Pressable
+    <RadioPressable
       key={key}
-      onPress={onPress}
+      onSelect={onPress}
       style={({ pressed }) => [
         styles.themeOption,
         selected && styles.themeOptionActive,
         pressed && styles.themeOptionPressed,
       ]}
-      accessibilityRole="radio"
-      accessibilityState={{ selected }}
+      accessibilityState={{ checked: selected }}
+      {...(Platform.OS === 'web' ? webAccessibilityProps({ tabIndex: selected ? 0 : -1 }) : {})}
       accessibilityLabel={label}
       {...Platform.select({ web: { cursor: 'pointer' } })}
     >
@@ -67,7 +70,7 @@ export default function LanguageSection({ colors, styles }: LanguageSectionProps
         <Text style={styles.themeOptionDescription}>{description}</Text>
       </View>
       {selected ? <Feather name="check" size={16} color={colors.primaryDark} /> : null}
-    </Pressable>
+    </RadioPressable>
   )
 
   return (
@@ -85,6 +88,7 @@ export default function LanguageSection({ colors, styles }: LanguageSectionProps
       <View
         style={styles.themeOptions}
         accessibilityRole="radiogroup"
+        onKeyDown={Platform.OS === 'web' ? handleWebViewRadioGroupKeyDown : undefined}
         accessibilityLabel={i18nT('common:language.settingTitle')}
       >
         {renderOption({

@@ -9,6 +9,23 @@ import { TRAVEL_LIST_FILTER_PARAM_KEYS } from '@/utils/travelListPreload'
 const paramsToObject = (params: URLSearchParams) => Object.fromEntries(params.entries())
 
 describe('applyCatalogStateToSearchParams (#3569)', () => {
+  it('normalizes an unknown sort to a non-active explicit relevance reset and removes only sort', () => {
+    const params = new URLSearchParams('sort=INVALID_SORT&countries=2&utm_source=fixture')
+    const filter = buildListTravelInitialFilter(paramsToObject(params))
+    expect(filter).toEqual({ countries: [2], sort: '' })
+    expect(applyCatalogStateToSearchParams(params, { filter: filter ?? {}, search: '' })).toBe(true)
+    expect(paramsToObject(params)).toEqual({ countries: '2', utm_source: 'fixture' })
+    expect(buildListTravelInitialFilter({ sort: 'popular_desc' })).toEqual({ sort: 'popular_desc' })
+    expect(buildListTravelInitialFilter({ sort: 'budget_asc' })).toEqual({ sort: 'budget_asc' })
+    expect(buildListTravelInitialFilter({ sort: ['popular_desc', 'distance'] })).toEqual({ sort: '' })
+  })
+
+  it('rejects unknown writer state rather than keeping it in a shareable URL', () => {
+    const params = new URLSearchParams('sort=INVALID_SORT&utm_source=fixture')
+    expect(applyCatalogStateToSearchParams(params, { filter: { sort: 'INVALID_SORT' }, search: '' })).toBe(true)
+    expect(params.toString()).toBe('utm_source=fixture')
+  })
+
   it('сброс после чипа главной «У воды» стирает категории и сортировку, но не page/utm', () => {
     const params = new URLSearchParams('categoryTravelAddress=84,110,113,193&sort=distance&page=2&utm_source=x')
 

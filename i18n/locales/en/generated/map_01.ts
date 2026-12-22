@@ -165,7 +165,7 @@ export const mapGenerated1 = {
   "components.MapPage.Map.nativeWebView.elevationPrefix": "Elevation: {{value1}} m",
   "components.MapPage.Map.nativeWebView.forestCamping": "Zanocuj w lesie",
   "components.MapPage.Map.mapLinks.koordinaty_value1_b9100be5": "Coordinates: {{value1}}",
-  "components.MapPage.Map.MapWebCanvas.marshrut_postroen_vdol_marshruta_net_dostupn_e78cba4e": "The route has been built. There are no accessible points along the route within a 2 km radius.",
+  "components.MapPage.Map.MapWebCanvas.marshrut_postroen_vdol_marshruta_net_dostupn_e78cba4e": "Route calculated. No available points along the route. Corridor width on each side: {{value1}} km.",
   "components.MapPage.Map.MapWebCanvas.zagruzka_karty_a34fdf7a": "Loading a map",
   "components.MapPage.Map.PlacePopupCard.FullscreenImageViewer.zakryt_foto_58834efa": "Close photo",
   "components.MapPage.Map.PlacePopupCard.FullscreenPopupOverlay.otkryt_foto_na_ves_ekran_b1a08a55": "Open photo in full screen",

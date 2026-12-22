@@ -9,7 +9,7 @@ import type { MapPlaceSearchStatus } from '@/types/mapUi';
 import type { TravelCoords } from '@/types/types';
 import { logError } from '@/utils/logger';
 import { resolveMapRadiusKm } from '@/constants/mapConfig';
-import { MAP_TRAVELS_PER_PAGE } from '@/constants/mapDefaults';
+import { MAP_TRAVELS_PER_PAGE, ROUTE_CORRIDOR_KM } from '@/constants/mapDefaults';
 import { roundMapRadiusAnchorCoordinate } from '@/utils/mapRadiusQuery';
 import { queryKeys } from '@/api/queryKeys';
 import type { Coordinates } from './useMapCoordinates';
@@ -18,18 +18,6 @@ import type { MapFilterValues } from '@/utils/mapFiltersStorage';
 import { useNetworkStatus } from '@/hooks/useNetworkStatus';
 import { offlineCatalog } from '@/services/offline/offlineCatalog';
 import { readAllMapPointsOffline } from '@/services/offline/mapOfflineAdapter';
-
-/**
- * Ширина коридора вдоль построенного маршрута (км в каждую сторону).
- *
- * Раньше коридор считался из фильтра «радиус мест рядом» с clamp 5..20 км: при
- * дефолтном радиусе 50 км это давало коридор 20 км, и вокруг короткого
- * городского маршрута (9 км) выдача покрывала весь экран — визуально это был
- * обычный радиус, а не «места по маршруту». Радиус в режиме маршрута вообще не
- * редактируется (кнопка радиуса в тулбаре скрыта), поэтому коридор фиксирован и
- * узкий: точки должны читаться как «по пути».
- */
-const ROUTE_CORRIDOR_KM = 3;
 
 interface UseMapTravelsParams {
   coordinates: Coordinates | null;
@@ -566,6 +554,11 @@ export function useMapTravels({
   const routeSearchFailed = !usesOfflineIndex && queryParams.mode === 'route' && showRouteData &&
     routeQuery.fetchStatus === 'idle' && Boolean(routeQuery.data?.failed);
 
+  // Only an authoritative completed response for the current route can support
+  // an empty-result announcement; loading, stale placeholders and errors cannot.
+  const routeResultsConfirmed = isConnected && showRouteData && routeQuery.isSuccess
+    && !routeQuery.isPlaceholderData && routeQuery.fetchStatus === 'idle' && !routeQuery.data?.failed;
+
   let radiusSearchStatus: MapPlaceSearchStatus | null = null;
   if (Platform.OS === 'web' && mode === 'radius' && enabledRadius && searchQuery) {
     if (!isConnected) radiusSearchStatus = 'offline';
@@ -583,6 +576,7 @@ export function useMapTravels({
     totalScope,
     radiusSearchStatus,
     routeSearchFailed,
+    routeResultsConfirmed,
     isLoading: usesOfflineIndex ? false : isLoading,
     isFetching: usesOfflineIndex ? false : isFetching,
     isPlaceholderData: usesOfflineIndex ? false : isPlaceholderData,
@@ -599,6 +593,7 @@ export function useMapTravels({
     totalScope,
     radiusSearchStatus,
     routeSearchFailed,
+    routeResultsConfirmed,
     isLoading,
     isFetching,
     isPlaceholderData,

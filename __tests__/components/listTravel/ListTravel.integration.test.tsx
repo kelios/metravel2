@@ -960,6 +960,30 @@ describe('ListTravel Integration Tests', () => {
     expect(window.history.state).toEqual({ source: 'integration-test' });
   });
 
+  it('removes unknown sort from a public deep link without inheriting remembered distance or claiming a filter', async () => {
+    (global as any).__mockPathname = '/search';
+    (global as any).__mockLocalSearchParams = { sort: 'INVALID_SORT' };
+    window.history.replaceState({ from: 'fixture' }, '', '/search?sort=INVALID_SORT&utm_source=test#results');
+    const { rememberCatalogSort, clearRememberedCatalogSort } = jest.requireActual('@/components/listTravel/utils/catalogSort');
+    rememberCatalogSort('distance');
+    try {
+      let latestFilter: Record<string, unknown> = {};
+      const realHook = jest.requireActual('@/components/listTravel/hooks/useListTravelFilters').useListTravelFilters;
+      mockUseListTravelFilters.mockImplementation((...args: any[]) => {
+        const result = realHook(...args);
+        latestFilter = result.filter;
+        return result;
+      });
+      await renderWithProviders(<ListTravel />);
+      await waitFor(() => expect(window.location.search).toBe('?utm_source=test'));
+      expect(window.location.hash).toBe('#results');
+      expect(window.history.state).toEqual({ from: 'fixture' });
+      expect(latestFilter.sort).toBe('');
+      const { getModernFiltersActiveCount } = jest.requireActual('@/components/listTravel/filters/filterSelectionDefaults');
+      expect(getModernFiltersActiveCount(latestFilter)).toBe(0);
+    } finally { clearRememberedCatalogSort(); }
+  });
+
   it('«Сбросить» после чипа главной стирает фильтр из адреса, оставляя чужие параметры (#3569)', async () => {
     (global as any).__mockPathname = '/search';
     (global as any).__mockLocalSearchParams = {

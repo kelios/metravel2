@@ -205,12 +205,18 @@ function TravelListItem({
     countUnicIpView = 0,
   } = travel
 
-  const title = name?.trim() || i18nT('travel:common.untitled')
+  const isDraft = isTravelDraft(travel)
+  const rawTitle = name?.trim() || ''
+  // The backend's generated draft sentinel is not a user-facing name. Do not
+  // rewrite the Travel model, slug, ID or editor navigation.
+  const isUnnamedDraft = isDraft && rawTitle.startsWith('__draft_placeholder__name__-')
+  const title = (!isUnnamedDraft && rawTitle) || i18nT('travel:common.untitled')
+  const actionContext = isUnnamedDraft ? `${title} (#${id})` : title
+  const namedAction = (label: string) => nameCardActions ? `${label}: ${actionContext}` : label
   const views = Number(countUnicIpView) || 0
   const viewsFormatted = formatViewCount(views)
   const showViews = shouldShowViewCount(views, { isOwner: Boolean(renderAuthorFeedback) })
   const travelKey = slug?.trim() || String(id)
-  const isDraft = isTravelDraft(travel)
   // The author sees every publication status as an icon on the card itself;
   // other viewers only ever meet the draft chip (#2836).
   const authorStatus = renderAuthorFeedback ? resolveTravelModerationFeedback(travel).status : undefined
@@ -539,7 +545,7 @@ function TravelListItem({
       testID="admin-actions"
     >
       <CardActionPressable
-        accessibilityLabel={i18nT('travel:components.listTravel.TravelListItem.redaktirovat_2e33442a')}
+        accessibilityLabel={namedAction(i18nT('travel:components.listTravel.TravelListItem.redaktirovat_2e33442a'))}
         title={i18nT('travel:components.listTravel.TravelListItem.redaktirovat_2e33442a')}
         onPress={handleEdit}
         style={[styles.adminBtn, isMobile && styles.adminBtnMobile]}
@@ -552,7 +558,7 @@ function TravelListItem({
         <>
           <View style={[styles.adminDivider, isMobile && styles.adminDividerMobile]} />
           <CardActionPressable
-            accessibilityLabel={isDeleting ? i18nT('travel:components.listTravel.TravelListItem.marshrut_udalyaetsya_0d0bf1c2') : i18nT('common:action.delete')}
+            accessibilityLabel={namedAction(isDeleting ? i18nT('travel:components.listTravel.TravelListItem.marshrut_udalyaetsya_0d0bf1c2') : i18nT('common:action.delete'))}
             title={isDeleting ? i18nT('travel:components.listTravel.TravelListItem.udalyaetsya_6e5041bf') : i18nT('common:action.delete')}
             onPress={handleDelete}
             style={[styles.adminBtn, isMobile && styles.adminBtnMobile]}
@@ -705,6 +711,9 @@ function TravelListItem({
       <Text style={styles.titleInline} numberOfLines={2} ellipsizeMode="tail">
         {title}
       </Text>
+      {isUnnamedDraft && canEdit ? (
+        <Text style={styles.metaTxt} numberOfLines={1}>{i18nT('travel:components.travel.TravelWizardStepBasic.zapolnite_nazvanie_dcc2bb40')}</Text>
+      ) : null}
       <TravelListItemDecisionMeta meta={decisionMeta} styles={styles} iconColor={colors.textSecondary} />
       {secondaryMetaSlot}
     </View>

@@ -127,6 +127,7 @@ export function ProfileTravelGrid({
                       currentUserId={userId}
                       showAuthorModerationFeedback={isOwnTravelTab(activeTab)}
                       authorFeedbackSlots={authorFeedbackSlots}
+                      nameCardActions={isOwnTravelTab(activeTab)}
                       isSuperuser={isSuperuser}
                       onDeletePress={isOwnTravelTab(activeTab) ? handleDeleteMyTravel : undefined}
                       viewportWidth={width}

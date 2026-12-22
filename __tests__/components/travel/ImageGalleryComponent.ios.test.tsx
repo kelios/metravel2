@@ -1,3 +1,4 @@
+import * as ImagePicker from 'expo-image-picker';
 import { render, fireEvent, waitFor, act } from '@testing-library/react-native';
 
 import ImageGalleryComponentIOS from '@/components/travel/ImageGalleryComponent';
@@ -76,6 +77,36 @@ describe('ImageGalleryComponent.ios', () => {
     expect(screen.getByTestId('gallery-ios.camera')).toBeTruthy();
     expect(screen.getByText('Сделать фото')).toBeTruthy();
     expect(screen.queryByText(/Перетащ/)).toBeNull();
+  });
+
+  it.each(['denied', 'limited'])('uses selected photo URI even if broad library access is %s', async (status) => {
+    (ImagePicker.requestMediaLibraryPermissionsAsync as jest.Mock).mockResolvedValueOnce({ status, granted: false });
+    (uploadImage as jest.Mock).mockResolvedValueOnce({ id: 101, url: '/uploads/selected.jpg' });
+    const { getByTestId } = await render(<ImageGalleryComponentIOS collection="gallery" idTravel="123" initialImages={[]} />);
+    await fireEvent.press(getByTestId('gallery-ios.pick'));
+    await waitFor(() => {
+      expect(ImagePicker.requestMediaLibraryPermissionsAsync).not.toHaveBeenCalled();
+      expect(ImagePicker.launchImageLibraryAsync).toHaveBeenCalledTimes(1);
+      expect(uploadImage).toHaveBeenCalledTimes(1);
+    });
+    (ImagePicker.requestMediaLibraryPermissionsAsync as jest.Mock).mockReset().mockResolvedValue({ status: 'granted', granted: true });
+  });
+
+  it('still requires camera permission on the separate camera action', async () => {
+    (ImagePicker.requestCameraPermissionsAsync as jest.Mock).mockResolvedValueOnce({ status: 'denied', granted: false });
+    const { getByTestId } = await render(<ImageGalleryComponentIOS collection="gallery" idTravel="123" initialImages={[]} />);
+    await fireEvent.press(getByTestId('gallery-ios.camera'));
+    await waitFor(() => expect(ImagePicker.requestCameraPermissionsAsync).toHaveBeenCalledTimes(1));
+    expect(ImagePicker.launchCameraAsync).not.toHaveBeenCalled();
+    expect(uploadImage).not.toHaveBeenCalled();
+  });
+
+  it('leaves the gallery unchanged when system picker is cancelled', async () => {
+    (ImagePicker.launchImageLibraryAsync as jest.Mock).mockResolvedValueOnce({ canceled: true, assets: null });
+    const { getByTestId } = await render(<ImageGalleryComponentIOS collection="gallery" idTravel="123" initialImages={[]} />);
+    await fireEvent.press(getByTestId('gallery-ios.pick'));
+    await waitFor(() => expect(ImagePicker.launchImageLibraryAsync).toHaveBeenCalledTimes(1));
+    expect(uploadImage).not.toHaveBeenCalled();
   });
 
   it('calls onChange after uploading images', async () => {

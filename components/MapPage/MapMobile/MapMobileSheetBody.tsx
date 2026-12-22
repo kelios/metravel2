@@ -24,6 +24,7 @@ export interface MapMobileSheetBodyProps {
   isRefreshing?: boolean
   /** Центр радиус-запроса — точка отсчёта расстояний списка без GPS (#2776). */
   coordinates: { latitude: number; longitude: number } | null
+  routeStart?: { latitude: number; longitude: number } | null
   userLocation?: { latitude: number; longitude: number } | null
   transportMode: 'car' | 'bike' | 'foot'
   onToggleFavorite?: (id: string | number) => void
@@ -53,6 +54,7 @@ const MapMobileSheetBodyInner: React.FC<MapMobileSheetBodyProps> = ({
   isLoading,
   isRefreshing,
   coordinates,
+  routeStart,
   userLocation,
   transportMode,
   onToggleFavorite,
@@ -85,6 +87,8 @@ const MapMobileSheetBodyInner: React.FC<MapMobileSheetBodyProps> = ({
         currentRadiusKm={filtersContextProps?.filterValue?.radius ?? null}
         userLocation={userLocation ?? null}
         searchCenter={coordinates}
+        routeStart={routeStart}
+                    routeSearchRetry={filtersContextProps?.routeSearch?.retry}
         transportMode={transportMode}
         onToggleFavorite={onToggleFavorite}
         favorites={favorites}
