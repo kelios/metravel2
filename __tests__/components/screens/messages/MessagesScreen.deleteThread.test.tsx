@@ -4,17 +4,23 @@ import { act, render } from '@testing-library/react-native';
 
 import MessagesScreen from '@/components/screens/messages/MessagesScreen';
 import { i18n } from '@/i18n';
+import type { MessageThread } from '@/api/messages';
 import { showToastMessage } from '@/utils/toast';
 
 const mockRemoveThread = jest.fn<Promise<boolean>, [number | string]>();
 const mockRollback = jest.fn();
 const mockOptimisticRemove = jest.fn(() => mockRollback);
-let mockThreadListProps: { onDeleteThread: (id: number) => Promise<void> | void } | null = null;
+let mockThreadListProps: {
+  onDeleteThread: (id: number) => Promise<void> | void;
+  onSelectThread: (thread: MessageThread) => void;
+} | null = null;
+let mockChatProps: { currentUserId: string | null; conversationKey?: string } | null = null;
+let mockOwnerId: string | null = '1';
 
 jest.mock('@/utils/toast', () => ({ showToastMessage: jest.fn(), showToast: jest.fn() }));
 jest.mock('@/hooks/useWebHydrationGate', () => ({ useWebHydrationGate: () => true }));
 jest.mock('@/context/AuthContext', () => ({
-  useAuth: () => ({ isAuthenticated: true, authReady: true, userId: '1' }),
+  useAuth: () => ({ isAuthenticated: true, authReady: true, userId: mockOwnerId }),
 }));
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: jest.fn(), replace: jest.fn(), back: jest.fn() }),
@@ -66,12 +72,18 @@ jest.mock('@/api/messages', () => ({
 }));
 jest.mock('@/components/messages/ThreadList', () => ({
   __esModule: true,
-  default: (props: { onDeleteThread: (id: number) => Promise<void> | void }) => {
+  default: (props: NonNullable<typeof mockThreadListProps>) => {
     mockThreadListProps = props;
     return null;
   },
 }));
-jest.mock('@/components/messages/ChatView', () => ({ __esModule: true, default: () => null }));
+jest.mock('@/components/messages/ChatView', () => ({
+  __esModule: true,
+  default: (props: NonNullable<typeof mockChatProps>) => {
+    mockChatProps = props;
+    return null;
+  },
+}));
 jest.mock('@/components/messages/NewConversationPicker', () => ({ __esModule: true, default: () => null }));
 jest.mock('@/components/seo/LazyInstantSEO', () => ({ __esModule: true, default: () => null }));
 
@@ -81,6 +93,8 @@ describe('MessagesScreen — удаление диалога', () => {
   beforeEach(async () => {
     jest.clearAllMocks();
     mockThreadListProps = null;
+    mockChatProps = null;
+    mockOwnerId = '1';
     await i18n.changeLanguage('ru');
   });
 
@@ -125,5 +139,57 @@ describe('MessagesScreen — удаление диалога', () => {
     expect(toast).toHaveBeenCalledWith(expect.objectContaining({
       text1: 'Could not delete the conversation. Please try again.',
     }));
+  });
+});
+
+
+// #4687: real MessagesScreen supplies the complete conversation scope to ChatView,
+// including identities that the displayed first peer cannot distinguish.
+describe('MessagesScreen — draft scope', () => {
+  beforeEach(async () => {
+    mockThreadListProps = null;
+    mockChatProps = null;
+    mockOwnerId = '1';
+    await i18n.changeLanguage('ru');
+  });
+
+  const thread = (id: number, participants: number[], trip_id: number | null = null): MessageThread => ({
+    id, participants, trip_id, created_at: null, last_message_created_at: null, unread_count: 0,
+  });
+
+  const select = async (target: MessageThread) => {
+    await act(async () => { mockThreadListProps!.onSelectThread(target); });
+    return mockChatProps!;
+  };
+
+  it('uses the owner and full canonical recipients, with distinct trip scopes (#4687)', async () => {
+    const { rerender } = await render(<MessagesScreen />);
+    const initial = await select(thread(-1, [1, 2]));
+    expect(initial.currentUserId).toBe('1');
+    expect(initial.conversationKey).toBe('[null,[2]]');
+    // Backend resolves a virtual DM to a real ID without changing its recipient.
+    expect((await select(thread(42, [2, 1]))).conversationKey).toBe(initial.conversationKey);
+    const tripA = await select(thread(43, [3, 1, 2], 99));
+    expect(tripA.conversationKey).toBe('[99,[2,3]]');
+    expect((await select(thread(44, [1, 2, 3], 100))).conversationKey).toBe('[100,[2,3]]');
+    expect((await select(thread(45, [1, 2, 4], 99))).conversationKey).toBe('[99,[2,4]]');
+    mockOwnerId = '3';
+    await rerender(<MessagesScreen />);
+    const newOwner = await select(thread(46, [2, 3]));
+    expect(newOwner.currentUserId).toBe('3');
+    expect(newOwner.conversationKey).toBe('[null,[2]]');
+  });
+
+  it('does not render a private chat for authenticated state without an owner (#4687)', async () => {
+    const { rerender, getByText } = await render(<MessagesScreen />);
+    await select(thread(42, [1, 2]));
+    expect(mockChatProps?.currentUserId).toBe('1');
+    mockOwnerId = null;
+    mockChatProps = null;
+    mockThreadListProps = null;
+    await rerender(<MessagesScreen />);
+    expect(mockThreadListProps).toBeNull();
+    expect(mockChatProps).toBeNull();
+    expect(getByText('Войдите в аккаунт')).toBeTruthy();
   });
 });

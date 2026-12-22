@@ -105,6 +105,8 @@ interface ChatViewProps {
   otherUserName: string
   otherUserAvatar?: string | null
   otherUserId?: number | null
+  // The actual recipient set (not just the displayed peer) identifies a conversation.
+  conversationKey?: string
   // Возврат false означает «отправка не удалась»: ChatView вернёт текст в поле
   // ввода, чтобы сообщение не терялось молча.
   onSend: (text: string) => void | boolean | Promise<void | boolean>
@@ -122,7 +124,15 @@ interface ChatViewProps {
   composerDisabledReason?: string | null
 }
 
-function ChatView({
+function ChatView(props: ChatViewProps) {
+  // Clear a draft synchronously by remounting the conversation subtree whenever
+  // its owner or recipients change. A late send failure belongs to the old
+  // instance and cannot restore text into another conversation (#4687).
+  const key = JSON.stringify([props.currentUserId, props.otherUserId ?? null, props.conversationKey ?? null])
+  return <ScopedChatView key={key} {...props} />
+}
+
+function ScopedChatView({
   messages,
   loading,
   sending,

@@ -54,11 +54,12 @@ function MessagesSession() {
     if (!authReady) {
         return <MessagesHydrationFallback />;
     }
-    const ownerId = isAuthenticated ? userId : null;
+    // Fail closed on a malformed/still-restoring authenticated state without an owner.
+    const ownerId = isAuthenticated && userId ? userId : null;
     return (
         <MessagesScreenContent
             key={ownerId ?? 'guest'}
-            isAuthenticated={isAuthenticated}
+            isAuthenticated={ownerId !== null}
             authReady={authReady}
             userId={ownerId}
         />
@@ -476,6 +477,12 @@ function MessagesScreenContent({ isAuthenticated, authReady, userId }: {
             otherUserName={otherUserName}
             otherUserAvatar={otherUserAvatar}
             otherUserId={otherUserId}
+            // A virtual personal thread and its resolved ID share the same
+            // recipient set. Include trip identity for non-personal threads.
+            conversationKey={JSON.stringify([
+                selectedThread.trip_id ?? null,
+                selectedThread.participants.filter((id) => id !== Number(userId)).sort((a, b) => a - b),
+            ])}
             onSend={handleSend}
             onBack={handleBack}
             onLoadMore={loadMore}

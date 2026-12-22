@@ -1,4 +1,4 @@
-import { render as rtlRender, fireEvent, waitFor } from '@testing-library/react-native';
+import { render as rtlRender, fireEvent, waitFor, act } from '@testing-library/react-native';
 import { createQueryWrapper } from '../../helpers/testQueryClient';
 import { StyleSheet } from 'react-native';
 import ChatView from '@/components/messages/ChatView';
@@ -150,6 +150,91 @@ describe('ChatView', () => {
 
         expect(onSend).toHaveBeenCalledWith('Не ушло');
         await waitFor(() => expect(input.props.value).toBe('Не ушло'));
+    });
+
+    it('clears private drafts when either recipient or owner changes (#4687)', async () => {
+        const onSend = jest.fn();
+        const a = { ...defaultProps, otherUserId: 200, onSend };
+        const { getByLabelText, rerender } = await render(<ChatView {...a} />);
+        const input = () => getByLabelText('Поле ввода сообщения');
+        await fireEvent.changeText(input(), 'draft for A');
+        await rerender(<ChatView {...a} otherUserName="Updated name" />);
+        expect(input().props.value).toBe('draft for A');
+
+        await rerender(<ChatView {...a} otherUserId={300} otherUserName="B" />);
+        expect(input().props.value).toBe('');
+        await fireEvent.press(getByLabelText('Отправить сообщение'));
+        expect(onSend).not.toHaveBeenCalled();
+        await fireEvent.changeText(input(), 'draft for B');
+        await rerender(<ChatView {...a} />);
+        expect(input().props.value).toBe(''); // chosen policy: clear, not persist
+
+        await fireEvent.changeText(input(), 'private for owner 100');
+        await rerender(<ChatView {...a} currentUserId="999" />);
+        expect(input().props.value).toBe('');
+        await rerender(<ChatView {...a} />);
+        expect(input().props.value).toBe('');
+    });
+
+    it('clears the draft if the exact recipient set changes, even with the same displayed peer (#4687)', async () => {
+        const a = { ...defaultProps, otherUserId: 200, conversationKey: '[null,[200,300]]' };
+        const { getByLabelText, rerender } = await render(<ChatView {...a} />);
+        const input = () => getByLabelText('Поле ввода сообщения');
+        await fireEvent.changeText(input(), 'private for 200 and 300');
+        await rerender(<ChatView {...a} conversationKey="[null,[200,400]]" />);
+        expect(input().props.value).toBe('');
+    });
+
+    it('preserves a draft across virtual-to-resolved DM props with the same scope (#4687)', async () => {
+        const a = {
+            ...defaultProps, otherUserId: 200, conversationKey: '[null,[200]]', messages: [],
+        };
+        const { getByLabelText, rerender } = await render(<ChatView {...a} />);
+        const input = () => getByLabelText('Поле ввода сообщения');
+        await fireEvent.changeText(input(), 'next message in the same DM');
+        const resolvedSend = jest.fn();
+        await rerender(<ChatView {...a} messages={mockMessages} onSend={resolvedSend} />);
+        expect(input().props.value).toBe('next message in the same DM');
+        await fireEvent.press(getByLabelText('Отправить сообщение'));
+        expect(resolvedSend).toHaveBeenCalledWith('next message in the same DM');
+    });
+
+    it('never restores a late failure into another conversation or a reopened one (#4687)', async () => {
+        let resolve!: (success: boolean) => void;
+        const onSendA = jest.fn(() => new Promise<boolean>((done) => { resolve = done; }));
+        const onSendB = jest.fn();
+        const a = { ...defaultProps, otherUserId: 200, onSend: onSendA };
+        const b = { ...defaultProps, otherUserId: 300, onSend: onSendB };
+        const { getByLabelText, rerender } = await render(<ChatView {...a} />);
+        const input = () => getByLabelText('Поле ввода сообщения');
+        await fireEvent.changeText(input(), 'pending for A');
+        await fireEvent.press(getByLabelText('Отправить сообщение'));
+        expect(onSendA).toHaveBeenCalledWith('pending for A');
+        await rerender(<ChatView {...b} />);
+        expect(input().props.value).toBe('');
+        await act(async () => { resolve(false); });
+        expect(input().props.value).toBe('');
+        await fireEvent.press(getByLabelText('Отправить сообщение'));
+        expect(onSendB).not.toHaveBeenCalled();
+
+        await rerender(<ChatView {...a} />);
+        expect(input().props.value).toBe('');
+    });
+
+    it('discards an old pending failure even after returning to the same scope (#4687)', async () => {
+        let resolve!: (success: boolean) => void;
+        const onSend = jest.fn(() => new Promise<boolean>((done) => { resolve = done; }));
+        const a = { ...defaultProps, otherUserId: 200, onSend };
+        const { getByLabelText, rerender } = await render(<ChatView {...a} />);
+        const input = () => getByLabelText('Поле ввода сообщения');
+        await fireEvent.changeText(input(), 'pending from old screen');
+        await fireEvent.press(getByLabelText('Отправить сообщение'));
+        await rerender(<ChatView {...a} currentUserId="999" />);
+        await rerender(<ChatView {...a} />);
+        await act(async () => { resolve(false); });
+        expect(input().props.value).toBe('');
+        await fireEvent.changeText(input(), 'authorized fresh draft');
+        expect(input().props.value).toBe('authorized fresh draft');
     });
 
     it('keeps the input cleared when onSend succeeds', async () => {
