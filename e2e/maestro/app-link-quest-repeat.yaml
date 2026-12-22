@@ -1,0 +1,56 @@
+appId: by.metravel.app
+---
+- runFlow: launch.yaml
+- tapOn: "Профиль"
+- extendedWaitUntil:
+    visible:
+      id: "guest-account-prompt-login"
+    timeout: 15000
+- stopApp
+- openLink: "https://metravel.by/quests/krakow/krakow-dragon"
+- runFlow: confirm-ios-app-link.yaml
+- extendedWaitUntil:
+    visible: "Квест по Кракову: Вавельский дракон"
+    timeout: 30000
+- assertVisible:
+    id: "quest-route-strip"
+- tapOn:
+    id: "footer-item-quests"
+- extendedWaitUntil:
+    visible: "Все квесты"
+    timeout: 15000
+- openLink: "https://metravel.by/quests/krakow/krakow-dragon"
+- runFlow: confirm-ios-app-link.yaml
+- extendedWaitUntil:
+    visible: "Квест по Кракову: Вавельский дракон"
+    timeout: 30000
+- assertVisible:
+    id: "quest-route-strip"
+- openLink: "https://metravel.by/quests/krakow/krakow-dragon"
+- runFlow: confirm-ios-app-link.yaml
+- extendedWaitUntil:
+    visible: "Квест по Кракову: Вавельский дракон"
+    timeout: 30000
+- assertVisible:
+    id: "quest-route-strip"
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - back
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn: "^Назад$"
+- extendedWaitUntil:
+    visible: "Все квесты"
+    timeout: 15000
+- assertNotVisible:
+    id: "quest-route-strip"
+# Unsupported custom scheme route is rejected by the shared runtime policy.
+- openLink: "metravel://qa-native-unsupported"
+- runFlow: confirm-ios-app-link.yaml
+- assertVisible: "Все квесты"
+- assertNotVisible:
+    id: "quest-route-strip"

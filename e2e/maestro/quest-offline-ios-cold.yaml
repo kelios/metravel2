@@ -1,0 +1,19 @@
+appId: by.metravel.app
+---
+# Only executable once an independently verified isolated network controller is integrated.
+- stopApp
+- openLink: "metravel://quests/krakow/krakow-dragon"
+- runFlow: confirm-ios-app-link.yaml
+- extendedWaitUntil:
+    visible: "Квест по Кракову: Вавельский дракон"
+    timeout: 30000
+- assertVisible:
+    id: "quest-intro-start"
+- assertVisible: "Нет сети. Сохранённые материалы доступны."
+- assertVisible: "Квест сохранён для офлайна"
+- tapOn:
+    id: "quest-intro-start"
+- extendedWaitUntil:
+    visible:
+      id: "quest-step-location"
+    timeout: 30000

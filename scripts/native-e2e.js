@@ -6,7 +6,7 @@ const path = require('node:path')
 const { parseArgs } = require('node:util')
 const { execFileSync } = require('node:child_process')
 const { randomUUID } = require('node:crypto')
-const { FLOW_ROOT, loadManifest, assertJunitPass, runBounded, validateSelection } = require('./native-e2e-lib')
+const { FLOW_ROOT, loadManifest, assertJunitPass, runBounded, validateSelection, assertNonDebuggableAndroid, assertSimulatorFamily, assertScreenshotArtifacts } = require('./native-e2e-lib')
 const { acquireDeviceLock } = require('./native-device-lock')
 const { acquireQualityGateLock, releaseQualityGateLock } = require('./quality-gate-lock')
 
@@ -31,7 +31,7 @@ async function main() {
     version: options.version, build: options.build, declaredApiOrigin: new URL(options['api-url']).origin,
     account: options.account, locale: options.locale, devClient: Boolean(options['dev-client']),
     workspaceSourceCommit: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
-    definitionSha256, startedAt: new Date(started).toISOString(), checks: suite.checks,
+    definitionSha256, startedAt: new Date(started).toISOString(), checks: suite.checks, limitations: suite.limitations || [],
     completeReviewScenes: [], candidateSourceVerified: false, recordingReady: false, flows: [],
   }
   const probe = async (command, args) => {
@@ -56,9 +56,15 @@ async function main() {
       if ((await probe('adb', ['-s', options.device, 'get-state'])).trim() !== 'device') throw new Error('Selected Android device is not ready')
       const info = await probe('adb', ['-s', options.device, 'shell', 'dumpsys', 'package', manifest.appId])
       if (info.match(/versionName=([^\s]+)/)?.[1] !== options.version || info.match(/versionCode=(\d+)/)?.[1] !== options.build) throw new Error('Installed Android version/build does not match the candidate')
+      if (suite.releaseOnly) {
+        assertNonDebuggableAndroid(info)
+        report.buildTypeEvidence = 'installed-android-package-flags-non-debuggable'
+      }
     } else {
       const devices = JSON.parse(await probe('xcrun', ['simctl', 'list', 'devices', 'booted', '--json']))
-      if (!Object.values(devices.devices).flat().some((device) => device.udid === options.device && device.state === 'Booted')) throw new Error('Selected iOS simulator is not booted; physical iOS uses XCTest')
+      const device = Object.values(devices.devices).flat().find((device) => device.udid === options.device && device.state === 'Booted')
+      if (!device) throw new Error('Selected iOS simulator is not booted; physical iOS uses XCTest')
+      assertSimulatorFamily(device, suite)
       const app = (await probe('xcrun', ['simctl', 'get_app_container', options.device, manifest.appId, 'app'])).trim()
       for (const [key, expected] of [['CFBundleShortVersionString', options.version], ['CFBundleVersion', options.build]]) {
         if ((await probe('/usr/libexec/PlistBuddy', ['-c', `Print :${key}`, path.join(app, 'Info.plist')])).trim() !== expected) throw new Error('Installed simulator version/build does not match the candidate')
@@ -74,12 +80,13 @@ async function main() {
       const junit = path.join(flowOut, 'junit.xml')
       const result = await runBounded(maestro, [
         '--device', options.device, 'test', '--format', 'junit', '--output', junit,
-        '--debug-output', flowOut, '-e', `DEV_CLIENT=${options['dev-client'] ? '1' : '0'}`, path.join(FLOW_ROOT, file),
+        '--debug-output', flowOut, ...(suite.requiredScreenshots?.[file] ? ['--test-output-dir', flowOut] : []), '-e', `DEV_CLIENT=${options['dev-client'] ? '1' : '0'}`, path.join(FLOW_ROOT, file),
       ], { timeoutMs: Math.min(remaining, manifest.limits.flowSeconds * 1000), logPath: path.join(flowOut, 'maestro.log'), signal: abort.signal })
       const flow = { file, status: 'fail', exitCode: result.code, timedOut: result.timedOut }
       report.flows.push(flow)
       if (result.code !== 0) throw new Error(`${file} failed (exit ${result.code}); stopped without retry`)
       flow.testCases = assertJunitPass(fs.readFileSync(junit, 'utf8'))
+      if (suite.requiredScreenshots?.[file]) flow.screenshots = assertScreenshotArtifacts(flowOut, suite.requiredScreenshots[file])
       flow.status = 'pass'
     }
     report.status = 'pass'

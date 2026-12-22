@@ -5,7 +5,7 @@ import { mapIncomingAppLinkToHref } from '@/utils/incomingAppLinks';
 import { makeTempDir, runCli } from './cli-test-utils';
 
 const {
-  FLOW_ROOT, loadManifest, assertJunitPass, validateSelection, runBounded,
+  FLOW_ROOT, loadManifest, assertJunitPass, validateSelection, runBounded, assertSimulatorFamily, assertScreenshotArtifacts, assertNonDebuggableAndroid,
 } = require('../../scripts/native-e2e-lib');
 const { acquireDeviceLock, findConflictingNativeProcesses } = require('../../scripts/native-device-lock');
 
@@ -23,8 +23,10 @@ describe('native e2e source and result contract', () => {
     expect(Object.values(manifest.suites).every((suite: any) => suite.completeReviewScenes.length === 0)).toBe(true);
   });
 
-  it('uses only supported OS app links in the tracked Maestro flows', () => {
+  it('uses only supported OS app links except the explicit warm rejection test', () => {
     const appLinks: string[] = [];
+    let negativeLinks = 0;
+    let currentFile = '';
     const collect = (value: unknown): void => {
       if (!value || typeof value !== 'object') return;
       const command = value as Record<string, unknown>;
@@ -32,7 +34,10 @@ describe('native e2e source and result contract', () => {
         const link = typeof command.openLink === 'string'
           ? command.openLink
           : (command.openLink as { link?: string })?.link;
-        if (link?.startsWith('metravel://')) appLinks.push(link);
+        if (link === 'metravel://qa-native-unsupported' && currentFile === 'app-link-quest-repeat.yaml') {
+          negativeLinks += 1;
+          expect(mapIncomingAppLinkToHref(link)).toBeNull();
+        } else if (link?.startsWith('metravel://') || link?.startsWith('https://metravel.by/')) appLinks.push(link);
       }
       Object.values(command).forEach(collect);
     };
@@ -41,10 +46,12 @@ describe('native e2e source and result contract', () => {
     const files = fs.readdirSync(FLOW_ROOT).filter((file) => file.endsWith('.yaml'));
     expect(files).toContain('userpoints-map-entry.yaml');
     for (const file of files) {
+      currentFile = file;
       YAML.parseAllDocuments(fs.readFileSync(path.join(FLOW_ROOT, file), 'utf8'))
         .forEach((doc) => collect(doc.toJSON()));
     }
     expect(appLinks.length).toBeGreaterThan(0);
+    expect(negativeLinks).toBe(1);
     // Auth uses internal UI navigation; OS /login and /registration links are
     // intentionally rejected by the app's existing incoming-link policy.
     expect(appLinks.filter((link) => mapIncomingAppLinkToHref(link) === null)).toEqual([]);
@@ -77,6 +84,47 @@ describe('native e2e source and result contract', () => {
 
   it('accepts an explicit supported selection', () => {
     expect(validateSelection(manifest, valid).account).toBe('guest');
+  });
+
+  it('blocks unimplemented isolation and development release smoke before device selection', () => {
+    expect(() => validateSelection(manifest, { ...valid, suite: 'quest-ios-offline-cold' })).toThrow(/network controller/);
+    expect(() => validateSelection(manifest, { ...valid, suite: 'release-app-links-repeat', 'dev-client': true })).toThrow(/Release-only/);
+    expect(() => validateSelection(manifest, { ...valid, suite: 'release-app-links-repeat' })).toThrow(/signed device artifact/);
+    expect(validateSelection(manifest, { ...valid, platform: 'android', suite: 'release-app-links-repeat' }).releaseOnly).toBe(true);
+  });
+
+  it('requires actual installed Android non-debuggable flag evidence', () => {
+    expect(() => assertNonDebuggableAndroid('versionName=1.0.0\nversionCode=22')).toThrow(/non-debuggable/);
+    expect(() => assertNonDebuggableAndroid('  pkgFlags=[ HAS_CODE DEBUGGABLE ]')).toThrow(/non-debuggable/);
+    expect(() => assertNonDebuggableAndroid('  pkgFlags=[ HAS_CODE ]\n  flags=[ HAS_CODE DEBUGGABLE ]')).toThrow(/non-debuggable/);
+    expect(() => assertNonDebuggableAndroid('  pkgFlags=[ HAS_CODE ALLOW_BACKUP ]')).not.toThrow();
+  });
+
+  it('fails closed on missing or mismatched simulator family', () => {
+    const suite = manifest.suites['ipad-book-settings-rotation'];
+    expect(() => assertSimulatorFamily({ deviceTypeIdentifier: 'com.apple.CoreSimulator.SimDeviceType.iPhone-16' }, suite)).toThrow(/iPad/);
+    expect(() => assertSimulatorFamily({}, suite)).toThrow(/iPad/);
+    expect(() => assertSimulatorFamily({ deviceTypeIdentifier: 'com.apple.CoreSimulator.SimDeviceType.iPad-Pro-13-inch-M4' }, suite)).not.toThrow();
+  });
+
+  it('requires non-empty PNG evidence for every declared screenshot', () => {
+    const root = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'native-e2e-images-'));
+    try {
+      expect(() => assertScreenshotArtifacts(root, ['expected'])).toThrow();
+      fs.writeFileSync(path.join(root, 'expected.png'), 'not a PNG');
+      expect(() => assertScreenshotArtifacts(root, ['expected'])).toThrow(/invalid screenshot/);
+      const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4////fwAJ+wP9KobjigAAAABJRU5ErkJggg==', 'base64');
+      // Correct IHDR and IEND with no image data must fail even with valid CRCs.
+      fs.writeFileSync(path.join(root, 'expected.png'), Buffer.concat([png.subarray(0, 33), png.subarray(-12)]));
+      expect(() => assertScreenshotArtifacts(root, ['expected'])).toThrow(/invalid screenshot/);
+      const corrupted = Buffer.from(png);
+      corrupted[42] ^= 1;
+      fs.writeFileSync(path.join(root, 'expected.png'), corrupted);
+      expect(() => assertScreenshotArtifacts(root, ['expected'])).toThrow(/invalid screenshot/);
+      fs.writeFileSync(path.join(root, 'expected.png'), png);
+      expect(assertScreenshotArtifacts(root, ['expected'])).toBe(1);
+      expect(() => assertScreenshotArtifacts(root, ['expected', 'other'])).toThrow();
+    } finally { fs.rmSync(root, { recursive: true, force: true }); }
   });
 
   it('requires a real successful JUnit testcase', () => {

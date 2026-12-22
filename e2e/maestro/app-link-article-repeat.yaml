@@ -1,0 +1,53 @@
+appId: by.metravel.app
+---
+- runFlow: launch.yaml
+- tapOn: "Профиль"
+- extendedWaitUntil:
+    visible:
+      id: "guest-account-prompt-login"
+    timeout: 15000
+- stopApp
+- openLink: "https://metravel.by/travels/rozhdestvenskie-iarmarki-polshi-2026-krakov-vrotslav-katovitse-gdansk-poznan-varshava-daty-adresa-i-sovety"
+- runFlow: confirm-ios-app-link.yaml
+- extendedWaitUntil:
+    visible:
+      id: "travel-details-hero"
+    timeout: 30000
+- assertVisible:
+    text: "^Вечерний Рынок Вроцлава после дождя: огни ярмарки, ёлка и отражения на брусчатке$"
+- tapOn:
+    id: "footer-item-quests"
+- extendedWaitUntil:
+    visible: "Все квесты"
+    timeout: 15000
+- openLink: "https://metravel.by/travels/rozhdestvenskie-iarmarki-polshi-2026-krakov-vrotslav-katovitse-gdansk-poznan-varshava-daty-adresa-i-sovety"
+- runFlow: confirm-ios-app-link.yaml
+- extendedWaitUntil:
+    visible:
+      id: "travel-details-hero"
+    timeout: 30000
+- assertVisible:
+    text: "^Вечерний Рынок Вроцлава после дождя: огни ярмарки, ёлка и отражения на брусчатке$"
+- openLink: "https://metravel.by/travels/rozhdestvenskie-iarmarki-polshi-2026-krakov-vrotslav-katovitse-gdansk-poznan-varshava-daty-adresa-i-sovety"
+- runFlow: confirm-ios-app-link.yaml
+- extendedWaitUntil:
+    visible:
+      id: "travel-details-hero"
+    timeout: 30000
+- assertVisible:
+    text: "^Вечерний Рынок Вроцлава после дождя: огни ярмарки, ёлка и отражения на брусчатке$"
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - back
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn: "^Назад$"
+- extendedWaitUntil:
+    visible: "Все квесты"
+    timeout: 15000
+- assertNotVisible:
+    id: "travel-details-hero"

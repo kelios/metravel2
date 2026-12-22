@@ -1,0 +1,99 @@
+appId: by.metravel.app
+---
+- runFlow: launch.yaml
+- tapOn: "Профиль"
+- extendedWaitUntil:
+    visible:
+      id: "guest-account-prompt-login"
+    timeout: 15000
+- openLink: "metravel://quests/krakow/krakow-dragon"
+- runFlow: confirm-ios-app-link.yaml
+- extendedWaitUntil:
+    visible: "Квест по Кракову: Вавельский дракон"
+    timeout: 30000
+- assertVisible:
+    id: "quest-intro-start"
+- scrollUntilVisible:
+    element:
+      text: "11 точек на карте"
+    direction: DOWN
+    timeout: 25000
+    centerElement: true
+- assertVisible: "11 точек на карте"
+- tapOn: "Ещё действия"
+- tapOn:
+    id: "quest-menu-print"
+- extendedWaitUntil:
+    visible:
+      text: "^(Параметры печати|Print Options|Print|Сохранить как PDF)$"
+    timeout: 30000
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - back
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          text: "^(Закрыть|Отменить|Close|Cancel)$"
+- extendedWaitUntil:
+    visible: "11 точек на карте"
+    timeout: 15000
+- assertNotVisible:
+    text: "^(Параметры печати|Print Options|Print|Сохранить как PDF)$"
+- tapOn: "Ещё действия"
+- tapOn:
+    id: "quest-menu-print"
+- extendedWaitUntil:
+    visible:
+      text: "^(Параметры печати|Print Options|Print|Сохранить как PDF)$"
+    timeout: 30000
+- pressKey: home
+- launchApp:
+    stopApp: false
+- runFlow:
+    when:
+      visible:
+        text: "^(Параметры печати|Print Options|Print|Сохранить как PDF)$"
+    commands:
+      - runFlow:
+          when:
+            platform: Android
+          commands:
+            - back
+      - runFlow:
+          when:
+            platform: iOS
+          commands:
+            - tapOn:
+                text: "^(Закрыть|Отменить|Close|Cancel)$"
+- extendedWaitUntil:
+    visible: "11 точек на карте"
+    timeout: 15000
+- assertNotVisible:
+    text: "^(Параметры печати|Print Options|Print|Сохранить как PDF)$"
+- tapOn: "Ещё действия"
+- tapOn:
+    id: "quest-menu-print"
+- extendedWaitUntil:
+    visible:
+      text: "^(Параметры печати|Print Options|Print|Сохранить как PDF)$"
+    timeout: 30000
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - back
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          text: "^(Закрыть|Отменить|Close|Cancel)$"
+- extendedWaitUntil:
+    visible: "11 точек на карте"
+    timeout: 15000
+- assertNotVisible:
+    text: "^(Параметры печати|Print Options|Print|Сохранить как PDF)$"

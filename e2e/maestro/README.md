@@ -95,3 +95,36 @@ assertions, never silently switch APIs or remove an assertion.
 See [Maestro test reports](https://docs.maestro.dev/maestro-flows/workspace-management/test-reports-and-artifacts)
 for report formats. The report here is source-controlled runner output, not an
 agent-written claim that a recording is ready.
+
+## Additional native scenario coverage (#4536–4540)
+
+The following suites are source-only until run against the exact installed
+candidate on an isolated guest test device. They are not App Review evidence.
+
+| Suite | Platform | Scope / limit |
+|---|---|---|
+| `quest-catalog-map-ios` | iPhone simulator | Actual accessible markers/cluster expansion, quest intro/trust, Back/close/reopen; three PNG artifacts required |
+| `quest-ios-offline-prepare` | iOS simulator | Save the unstarted Krakow Dragon quest, assert saved indicator; online preparation only |
+| `quest-ios-offline-cold` | iOS simulator | Intentionally blocked before any device action. Maestro's [setAirplaneMode](https://docs.maestro.dev/reference/commands-available/setairplanemode) is an iOS no-op. No isolated network controller is integrated; neither cold offline relaunch nor map fallback is accepted. |
+| `ipad-book-settings-rotation` | iPad simulator | Open public article PDF settings; editable subtitle and focused keyboard, visible Save/Cancel before/after rotation, cancel without export; three PNG artifacts required. No split-view or actual window dimension/safe-area proof. |
+| `release-app-links-repeat` | Android, iOS simulator | Cold/warm repeated exact HTTPS article and quest OS link, Back, rejected custom route. Dev-client explicitly forbidden; Android installed non-debuggable package flags required. iOS release-only runtime is blocked before device access because simulator metadata cannot prove a signed device artifact; signed artifact identity and real browser-origin association require separate QA. Unsupported HTTPS external-browser fallback and native stack-depth instrumentation are still missing. |
+| `quest-native-sheet-cancel` | Android, iOS simulator | Unstarted guest fixture; GPX and print sheet, dismiss, visible 11-point map position, reopen; Home/resume without restart, cancel if open then reopen. Never select share recipient or print action. OS sheet labels must be verified on each runtime. |
+
+Use an already prepared **dedicated** simulator/Android device with RU app
+locale and RU or English OS sheet labels. Do not clear existing guest data.
+For rotation, start in portrait; if the runner fails mid-rotation, restore
+portrait manually before another test. Screenshot checks require bounded regular PNG files with ordered header, nonempty image-data chunks, terminal IEND, dimensions and per-chunk CRC and isolate Maestro output by attempt; they are not
+pixel-level safe-area assertions. A successful limited run does not close
+#4537/#4538 without the missing network/window automation.
+
+For future #4537 runtime support, require a test-only device/network isolation
+controller that independently demonstrates transport loss before killing the app,
+restores connectivity in a finally/abort path, tests same saved package on
+cold deep link with offline indicator and local step/map fallback, then proves
+online recovery. Do not toggle host Wi-Fi, host routes, or use a dummy airplane
+mode flag to produce a pass.
+
+For #4538 split-view, use a real iPad window-resize driver and independently
+record both window widths, focused input, keyboard frame, safe-area/control
+geometry and screenshots in both orientations; the current Maestro runner
+offers no window resizing contract. Cancel without save.
