@@ -13,8 +13,9 @@
  *     которую он не выводит: польское множественное «Niemcy — w Niemczech», «Włochy — we Włoszech»,
  *     «Węgry — na Węgrzech»;
  *   - запись из нескольких слов («United Kingdom», «Republika Czeska», «Новая Зеландия») узнаётся только
- *     целиком и только в названии страны карточки; вопрос называет страну одним словом. Территория со
- *     своим кодом ISO, которую Wikidata отдаёт страной маршрута (Гренландия, остров Мэн, Гонконг), — тоже запись;
+ *     целиком: в названии страны карточки и в вопросе («в Новой Зеландии», «in South Africa», #4205) — её
+ *     слова по отдельности другого места не называют. Территория со своим кодом ISO, которую Wikidata отдаёт
+ *     страной маршрута (Гренландия, остров Мэн, Гонконг), — тоже запись;
  *   - общих слов здесь нет: «Штаты» совпадало бы с «в штате Керала», «Stany» — с «w stanie», «Kingdom» — с
  *     «Kingdom of the Netherlands», «Америка» — часть света.
  *
@@ -101,7 +102,7 @@ export const COUNTRY_NAMES: Readonly<Record<string, readonly string[]>> = {
   LA: ['Лаос', 'Laos'],
   TW: ['Тайвань', 'Tajwan', 'Taiwan', 'Республіка Китай', 'Republika Chińska'],
   HK: ['Гонконг', 'Ганконг', 'Hongkong', 'Hong Kong', 'British Hong Kong'],
-  ZA: ['ЮАР', 'Паўднёва-Афрыканская Рэспубліка', 'Південно-Африканська Республіка', 'Południowa Afryka', 'South Africa'],
+  ZA: ['ЮАР', 'Южная Африка', 'Паўднёвая Афрыка', 'Південна Африка', 'Паўднёва-Афрыканская Рэспубліка', 'Південно-Африканська Республіка', 'Południowa Afryka', 'South Africa'],
   GL: ['Гренландия', 'Грэнландыя', 'Гренландія', 'Grenlandia', 'Greenland'],
   EC: ['Эквадор', 'Еквадор', 'Ekwador', 'Ecuador'],
   PE: ['Перу', 'Peru'],
@@ -113,6 +114,35 @@ export const COUNTRY_NAMES: Readonly<Record<string, readonly string[]>> = {
   TJ: ['Таджикистан', 'Таджыкістан', 'Tadżykistan', 'Tajikistan'],
   AR: ['Аргентина', 'Аргенціна', 'Argentyna', 'Argentina'],
   MY: ['Малайзия', 'Малайзія', 'Malezja', 'Malaysia'],
+}
+
+/**
+ * Прилагательные от названий стран (#4207): «в Итальянских Альпах», «у Швейцарскіх Альпах», «w Tatrach
+ * Polskich», «in the French Alps» — место, уточнённое страной. От названия страны правилом они не выводятся
+ * («Италия — итальянский», «Германия — немецкий», «Włochy — włoski», «Switzerland — Swiss»), поэтому список.
+ * Запись — основы без окончания на RU, BE, UK и PL и английское слово целиком, через пробел. В таблице только
+ * страны, по которым проходят маршруты горных систем индекса мира (сверено по индексу 22.12.2026): у остальных
+ * прилагательное место не сужает — отбор прежний.
+ */
+export const COUNTRY_ADJECTIVES: Readonly<Record<string, string>> = {
+  IT: 'итальянск італьянск італійськ włosk italian',
+  CH: 'швейцарск швейцарськ szwajcarsk swiss',
+  FR: 'французск французьк francusk french',
+  AT: 'австрийск аўстрыйск австрійськ austriack austrian',
+  DE: 'немецк германск нямецк німецьк niemieck german',
+  SI: 'словенск славенск словенськ słoweńsk slovenian',
+  SK: 'словацк славацк словацьк słowack slovak',
+  PL: 'польск польськ polsk polish',
+  CZ: 'чешск чэшск чеськ czesk czech',
+  UA: 'украинск украінск українськ ukraińsk ukrainian',
+  RO: 'румынск румунськ rumuńsk romanian',
+  ES: 'испанск іспанск іспанськ hiszpańsk spanish',
+  US: 'американск амерыканск американськ amerykańsk american',
+  CA: 'канадск канадськ kanadyjsk canadian',
+  NP: 'непальск непальськ nepalsk nepalese',
+  PE: 'перуанск перуанськ peruwiańsk peruvian',
+  CL: 'чилийск чылійск чилійськ chilijsk chilean',
+  EC: 'эквадорск еквадорськ ekwadorsk ecuadorian',
 }
 
 export type Continent = 'europe' | 'asia' | 'africa' | 'north-america' | 'south-america' | 'oceania'
@@ -150,8 +180,11 @@ export const WORLD_NAMES: readonly string[] = ['Мир', 'Свет', 'Світ',
 
 export type ContinentSide = 'north' | 'south' | 'east' | 'west'
 
-/** Уточнение перед названием места или после него: сторона света и «верхний / нижний». */
-export type PlaceQualifier = ContinentSide | 'central' | 'upper' | 'lower'
+/**
+ * Уточнение перед названием места или после него: сторона света, «верхний / нижний» и «новый» (#4205). «Новое»
+ * название — всегда другое место («Новая Шотландия» — не Шотландия), а не часть названного.
+ */
+export type PlaceQualifier = ContinentSide | 'central' | 'upper' | 'lower' | 'new'
 /**
  * Формы уточнений на пяти языках — как после `normalize` разбора (`promptPlace.ts`) («ў» → «у», «ó» → «o», «ł» остаётся): основа
  * прилагательного и его окончание, у английского — слово целиком («Northumberland» уточнением не считается).
@@ -164,6 +197,8 @@ export const QUALIFIER_FORMS: ReadonlyArray<readonly [PlaceQualifier, RegExp]> =
   ['central', /^(?:(?:центральн|цэнтральн|srodkow|centraln)\p{L}{1,3}|central)$/u],
   ['upper', /^(?:(?:верхн|gorn)\p{L}{1,3}|upper)$/u],
   ['lower', /^(?:(?:нижн|ніжн|doln)\p{L}{1,3}|lower)$/u],
+  // Окончания — списком: основа короткая, и под «любые три буквы» попадали города «Новара» и «Новка».
+  ['new', /^(?:нов(?:ы|ыи|ая|ое|ые|ого|ому|ои|ою|ую|ым|ом|ых|ыми|ае|ыя|ага|аму|аи|аю|ымі|а|е|у|о|и|і|ии|іи|ім|их|им|ими)|now(?:y|a|e|i|ego|ej|emu|ym|ych|ymi|o)|new)$/u],
 ]
 
 /**

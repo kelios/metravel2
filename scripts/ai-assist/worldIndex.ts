@@ -64,11 +64,14 @@ const placesOf = (osm: OsmLayerRecord, open: OpenLayerRecord): TrailPlace[] => {
   return [...named, ...mountainPlaces(osm.ranges).filter((place) => !seen.has(place.qid))]
 }
 
-const placeOf = (osm: OsmLayerRecord, open: OpenLayerRecord, borrowed: ReadonlyMap<string, ReadonlySet<string>>): WorldPlace =>
-  gazetteerPlace(
-    placesOf(osm, open).flatMap((place) => ownPlaceNames(place, borrowed)),
+const placeOf = (osm: OsmLayerRecord, open: OpenLayerRecord, borrowed: ReadonlyMap<string, ReadonlySet<string>>): WorldPlace => {
+  const places = placesOf(osm, open)
+  return gazetteerPlace(
+    places.flatMap((place) => ownPlaceNames(place, borrowed)),
     open.countries.flatMap((country) => Object.values(country.names)),
+    places.flatMap((place) => Object.values(place.names)),
   )
+}
 
 const titlesOf = (open: OpenLayerRecord): string[] => titleKeys([...Object.values(open.labels), open.native_title, ...Object.values(open.aliases).flat()])
 

@@ -153,7 +153,8 @@ const TRAVEL_SIGNAL_RE = re(
 /**
  * Слово с большой буквы после предлога; вежливое «у Вас» местом не считается. Предлог в начале
  * фразы пишется с заглавной («В Катовице мы без машины», «По Дрездену…») — это тот же предлог
- * (#3270); флаг `i` сюда нельзя: он снял бы и требование заглавной у названия места.
+ * (#3270); флаг `i` сюда нельзя: он снял бы и требование заглавной у названия места. Английский артикль
+ * между предлогом и названием («in the Pamirs», «from the Alps», #4206) название не отменяет.
  */
 // «Do» с заглавной — ещё и английский вспомогательный глагол: «Do Americans vote for the president?»
 // поездкой не становится. Польское «Do Zakopanego…» в начале фразы остаётся без этого признака.
@@ -161,7 +162,7 @@ const NOT_CAPITALIZED = new Set(['do'])
 const withCapitalized = (prepositions: string): string =>
   prepositions.split('|').flatMap((word) => (NOT_CAPITALIZED.has(word) ? [word] : [word, word[0].toLocaleUpperCase() + word.slice(1)])).join('|')
 const placeAfter = (prepositions: string, flags = 'u'): RegExp =>
-  new RegExp(`(?<![\\p{L}])(?:${withCapitalized(prepositions)})\\s+(?!(?:Вас|Вам|Вами|Ваш\\p{L}*)(?![\\p{L}]))(\\p{Lu}\\p{Ll}{2,})`, flags)
+  new RegExp(`(?<![\\p{L}])(?:${withCapitalized(prepositions)})\\s+(?:[Tt]he\\s+)?(?!(?:Вас|Вам|Вами|Ваш\\p{L}*|The)(?![\\p{L}]))(\\p{Lu}\\p{Ll}{2,})`, flags)
 /** Предлоги места («где», «куда», «откуда») и предлоги темы («о чём») — один список на все правила ниже. */
 const WHERE_PREPOSITIONS = 'в|во|из|по|под|до|около|возле|у|ў|w|we|z|do|pod|in|to|from|near|around'
 const TOPIC_PREPOSITIONS = 'про|пра|о|об|на|nad|na|o|about'

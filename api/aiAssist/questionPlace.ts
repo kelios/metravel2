@@ -32,8 +32,8 @@ const fold = (value: string): string =>
     .replace(/\p{M}+/gu, '')
     .toLowerCase()
 
-/** Название сразу за уточнением: «в Северной Европе» → «Европе», «in Lower Saxony» → «Saxony». */
-const NAME_AFTER_QUALIFIER_RE = /^\s+(\p{Lu}\p{Ll}{2,})/u
+/** Название сразу за уточнением: «в Северной Европе» → «Европе», «in Lower Saxony» → «Saxony», «в Нови-Сад» → «Сад». */
+const NAME_AFTER_QUALIFIER_RE = /^[\s-]+(\p{Lu}\p{Ll}{2,})/u
 
 export type AskedOptions = {
   /** Считать и предлоги темы («про Брест», «about Riga»): вопрос со страницы материала называет место и так. */

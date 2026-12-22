@@ -108,11 +108,19 @@ export type Word = {
   text: string
   capital: boolean
   afterPreposition: boolean
+  /**
+   * Признак «после предлога» дошёл до слова через прилагательное со строчной («в саксонской швейцарии», «в
+   * красивой швейцарии», #4205). Местом такое слово называет только закрытый список (страна, часть света) или
+   * составное название карточки: «по живописным местам» — не город Место.
+   */
+  afterAdjective: boolean
   origin: boolean
   /** Слово стоит после предлога «с кем» (`COMPANION_PREPOSITIONS`); спутник ли оно, решает падеж — `isCompanion`. */
   companion: string | null
   /** Первое слово фразы: заглавная буква там — правило письма, а не признак названия. */
   initial: boolean
+  /** Слово сразу за открывающей кавычкой — начало названия в кавычках: «квест „Тайная Польша“» (#4205). */
+  quoted: boolean
   /** Слово вплотную перед этим — между ними только пробел (`gap: 'space'`) или дефис («Алма-Ата», `gap: 'hyphen'`). */
   before: Word | null
   gap: 'space' | 'hyphen' | null
@@ -138,9 +146,13 @@ export const qualifierOf = (word: string): PlaceQualifier | null => {
   return QUALIFIER_FORMS.find(([, pattern]) => pattern.test(folded))?.[0] ?? null
 }
 
+/** Открывающая кавычка вплотную перед словом: «„Тайная», «"Secret». Закрывающая стоит перед пробелом. */
+export const OPENING_QUOTE_RE = /[«„“"]$/u
+
 export const wordsOf = (value: unknown): Word[] => {
   const words: Word[] = []
   let afterPreposition = false
+  let afterAdjective = false
   let origin = false
   let companion: string | null = null
   // Фразы делятся знаком конца предложения и переводом строки; слова — всем, что не буква и не цифра.
@@ -154,25 +166,35 @@ export const wordsOf = (value: unknown): Word[] => {
       const raw = parts[at]
       if (!raw) continue
       const text = raw.toLowerCase()
+      // Английский артикль — не слово (#4206): «in the Pamirs», «from the Alps» — название стоит после того же
+      // предлога, а заглавная буква за артиклем — уже признак названия, а не начала фразы.
+      if (text === 'the') {
+        initial = false
+        continue
+      }
       let word: Word | null = null
       if (raw.length >= MIN_WORD_LENGTH && !NUMERAL_RE.test(text)) {
         const separator = at >= 2 ? parts[at - 1] : ''
         const gap: Word['gap'] = !previous ? null : /^\s+$/u.test(separator) ? 'space' : separator === '-' ? 'hyphen' : null
-        word = { text, capital: /^\p{Lu}/u.test(raw), afterPreposition, origin, companion, initial, before: gap ? previous : null, gap, after: null }
+        word = { text, capital: /^\p{Lu}/u.test(raw), afterPreposition, afterAdjective, origin, companion, initial, quoted: OPENING_QUOTE_RE.test(separator), before: gap ? previous : null, gap, after: null }
         if (gap === 'space' && previous) previous.after = word
         words.push(word)
       }
       previous = word
       initial = false
-      // Уточнение между предлогом и названием («в нижней саксонии», «из северной италии») предлог не отменяет:
-      // название за ним стоит после того же предлога (#3464).
-      const qualifies: boolean = afterPreposition && qualifierOf(text) !== null
+      // Уточнение между предлогом и названием («в нижней саксонии», «из северной италии», «в новой зеландии»)
+      // предлог не отменяет: название за ним стоит после того же предлога (#3464). То же прилагательное со
+      // строчной («в саксонской швейцарии», «в красивой швейцарии», #4205); слово с заглавной — само название.
+      const adjective: boolean = afterPreposition && qualifierOf(text) === null && word !== null && !word.capital && adjectiveStem(text) !== null
+      const qualifies: boolean = afterPreposition && (adjective || qualifierOf(text) !== null)
+      afterAdjective = qualifies && (afterAdjective || adjective)
       afterPreposition = qualifies || PLACE_PREPOSITIONS.has(text)
       origin = qualifies ? origin : ORIGIN_PREPOSITIONS.has(text)
       companion = COMPANION_PREPOSITIONS.has(text) ? text : null
     }
     // Предлог в конце фразы к следующей не относится.
     afterPreposition = false
+    afterAdjective = false
     origin = false
     companion = null
   }
@@ -186,12 +208,16 @@ export const wordsOf = (value: unknown): Word[] => {
  */
 export const isCaseless = (words: readonly Word[]): boolean => !words.some((word) => word.capital && !word.initial)
 
+/** Польский местный падеж названия на «-a»: последняя согласная чередуется («Praga — w Pradze», «Malta — na Malcie»). */
+const SOFTENED_ENDINGS: Readonly<Record<string, string>> = { ka: 'ce', ga: 'dze', ta: 'cie', da: 'dzie', ra: 'rze', ła: 'le' }
+
 /**
  * Беглая гласная: «Новогрудок» — «в Новогрудке», «Навагрудак» — «па Навагрудку», «Лунинец» — «в
  * Лунинце». У названия на «-ок / -ак / -ек / -ец» вторая основа — без этой гласной.
  */
 const stemsOf = (name: string): string[] => {
-  const fleeting = /^(.{3,})[оаеэ]([кц])$/u.exec(name)
+  // То же по-польски (#4205): «Królewiec» — «w Królewcu», «Nowogródek» — «w Nowogródku», «Sosnowiec» — «z Sosnowca».
+  const fleeting = /^(.{3,}?)(?:[оаеэ]|i?e)([кцkc])$/u.exec(name)
   if (fleeting) return [name, fleeting[1] + fleeting[2]]
   // Украинские чередования (#3369): «Відень — до Відня», «Львів — зі Львова», «Київ — з Києва» (после
   // `normalize` «ї» читается как «і»), «Тернопіль — до Тернополя».
@@ -199,11 +225,12 @@ const stemsOf = (name: string): string[] => {
   if (softFleeting) return [name, `${softFleeting[1]}н`]
   const closed = /^(.{2,})і(в|ль)$/u.exec(name)
   if (closed) return closed[2] === 'в' ? [name, `${closed[1]}ов`, `${closed[1]}ев`, `${closed[1]}єв`] : [name, `${closed[1]}ол`]
-  // Польское чередование «k → c» в местном падеже (#3357): «Polska — w Polsce», «Korsyka — na Korsyce»,
-  // «Wieliczka — w Wieliczce», «Białka — w Białce». Вторая основа — с «c» на месте «k»; только у названий
-  // латиницей на «-ka» («ł» после `normalize` остаётся собой).
-  const softened = /^(\p{Script=Latin}{3,})ka$/u.exec(name)
-  if (softened) return [name, `${softened[1]}ce`]
+  // Польское чередование последней согласной в местном падеже (#3357, #4205): «Polska — w Polsce», «Korsyka —
+  // na Korsyce», «Praga — w Pradze», «Ałma-Ata — w Ałma-Acie», «Kanada — w Kanadzie», «Andora — w Andorze»,
+  // «Wisła — w Wiśle». Вторая основа — форма целиком; только у названий латиницей на «-a» («ł» после
+  // `normalize` остаётся собой). Кириллицей чередование не выводится: «Мальта» совпала бы с «мальцы».
+  const softened = /^(\p{Script=Latin}{2,})(ka|ga|ta|da|ra|ła)$/u.exec(name)
+  if (softened) return [name, softened[1] + SOFTENED_ENDINGS[softened[2]]]
   return [name]
 }
 
@@ -212,7 +239,7 @@ export const namesOf = (values: ReadonlyArray<string | null | undefined> | undef
   const names = new Set<string>()
   for (const value of values ?? []) {
     for (const word of wordsOf(value)) {
-      if (word.capital && !GENERIC_NAME_WORDS.has(word.text)) names.add(word.text)
+      if (word.capital && !GENERIC_NAME_WORDS.has(word.text) && qualifierOf(word.text) !== 'new') names.add(word.text)
     }
   }
   return [...names]
@@ -268,6 +295,8 @@ const notFeminineTail = (stem: string, rest: string): boolean =>
 /** Прилагательное и название края от названия: «Несвижский», «Гродненская», «Навагрудскі», «Гродненщина», «krakowskiego». */
 const ADJECTIVE_ENDING_RE = /^(?:[а-яіїє]{0,2}(?:с|сь|ц|ць|з|зь)к[а-яіїє]{1,3}|[а-яіїє]{0,2}(?:щ|шч)[иы]н[а-яіїє]{1,2}|[a-zł]{0,2}[sc]k[a-zł]{1,4})$/u
 
+const SHIFTED_FORMS: Readonly<Record<string, readonly string[]>> = { та: ['це'], ка: ['цы', 'ці'], га: ['зе', 'зі'] }
+
 /**
  * Слово — форма названия: падежная либо (когда `maxEnding` допускает длинное окончание) прилагательное.
  * От основы совпадает всё или всё, кроме последней буквы («Лида» — «в Лиду»); остаток слова обязан быть
@@ -276,13 +305,16 @@ const ADJECTIVE_ENDING_RE = /^(?:[а-яіїє]{0,2}(?:с|сь|ц|ць|з|зь)к
 export const startsWithName = (word: string, name: string, maxEnding: number): boolean =>
   stemsOf(name).some((stem) => {
     const shared = sharedPrefix(word, stem)
+    // Белорусское и украинское чередование в местном падеже — только сама форма (#4205): «Ялта — у Ялце»,
+    // «Афрыка — у Афрыцы», «Африка — в Африці», «Прага — у Празе, у Празі». «Мальцы» — не Мальта.
+    if (shared === stem.length - 2 && shared >= 2 && SHIFTED_FORMS[stem.slice(-2)]?.some((tail) => word === stem.slice(0, -2) + tail)) return true
     if (shared < Math.max(MIN_WORD_LENGTH, stem.length - 1) || word.length - shared > maxEnding) return false
     // У названия на «-а» падежной формы на «-о» нет: «Лидо» (ресторан в статье о Риге) — не Лида (#3369).
     if (shared === stem.length - 1 && /[аa]$/u.test(stem) && word.length === stem.length && /[оo]$/u.test(word)) return false
     const rest = word.slice(shared)
     if (maxEnding > MAX_ENDING_LENGTH && ADJECTIVE_ENDING_RE.test(rest)) return true
-    // «Cypr — na Cyprze»: польское «r — rz» перед окончанием.
-    if (shared === stem.length) return !notFeminineTail(stem, rest) && (CASE_ENDING_RE.test(rest) || (rest === 'ze' && stem.endsWith('r')))
+    // «Cypr — na Cyprze», «Kaliningrad — w Kaliningradzie»: польские «r — rz», «d — dzi» перед окончанием.
+    if (shared === stem.length) return !notFeminineTail(stem, rest) && (CASE_ENDING_RE.test(rest) || (rest === 'ze' && stem.endsWith('r')) || (rest === 'zie' && stem.endsWith('d')))
     // Последняя буква названия заменена: гласную заменяет окончание, согласную — только чередование.
     if (!REPLACED_LAST_RE.test(stem)) return CONSONANT_SHIFT_RE.test(rest)
     if (stem.endsWith('a') && NOT_FEMININE_LATIN_RE.test(rest)) return false
@@ -353,6 +385,9 @@ export const relates = (modifier: string, name: string): boolean => {
   if (modifier === name) return true
   const stem = adjectiveStem(modifier)
   if (stem && (adjectiveStem(name) === stem || (name.startsWith(stem) && CASE_ENDING_RE.test(name.slice(stem.length))))) return true
+  // Прилагательное на «-ск-» от названия на «-ия / -ia» (#4205): «Саксонской» — «Саксония», «Saksońskiej» — «Saksonia».
+  const base = stem && /^(.{4,})(?:ск|sk)$/u.exec(stem)?.[1]
+  if (base && name.startsWith(base) && /^(?:[иіы]я|[ij]a)$/u.test(name.slice(base.length))) return true
   return startsWithName(modifier, name, MAX_ADJECTIVE_ENDING_LENGTH) || sameNameForm(modifier, name)
 }
 
@@ -369,14 +404,33 @@ const isCompanion = (word: Word, name: string): boolean => {
 }
 
 /**
+ * Название — прилагательное во множественном числе (#4207): «Скалистые (горы)», BE «Скалістыя», UK «Скелясті»,
+ * PL «Skaliste». Его косвенные падежи — «в Скалистых», «у Скалістых», «у Скелястих», «w Skalistych» — окончанием
+ * существительного не читаются, и «в Скалистых горах» место не называло: слово «горы» общее, в газеттир идёт одно
+ * прилагательное. Списки закрытые, как у падежей названия; основа обязана совпасть целиком.
+ */
+const PLURAL_NAME_TAIL_RE = /(?:ые|ие|ыя|ія|і|ie|e)$/u
+const PLURAL_FORM_TAIL_RE = /(?:ыми|ими|ымі|імі|ых|их|іх|ым|им|ім|ymi|imi|ych|ich|ym|im)$/u
+const MIN_PLURAL_STEM_LENGTH = 4
+const isPluralNameForm = (word: string, name: string): boolean => {
+  const tail = PLURAL_NAME_TAIL_RE.exec(name)
+  const form = PLURAL_FORM_TAIL_RE.exec(word)
+  return tail !== null && form !== null && tail.index >= MIN_PLURAL_STEM_LENGTH && tail.index === form.index && word.startsWith(name.slice(0, tail.index))
+}
+
+/**
  * Слово вопроса называет место: падежная форма названия с заглавной буквы или после предлога места.
  * «Гродненская» и «варшавские» (прилагательные со строчной) названием не считаются. `anyLength` — короткое
  * название после предлога читается и со строчной («в азии»): так сверяется только список частей света, где
  * омонимов обычных слов нет.
  */
 export const asksAbout = (word: Word, name: string, anyLength = false): boolean => {
+  // Название-прилагательное во множественном числе — только с заглавной буквы: «в высоких горах», «по высоким
+  // горам» и «po skalistym terenie» со строчной — обычные слова, а не Высокие Татры и не Скалистые горы.
+  const plural = isPluralNameForm(word.text, name)
+  if (plural && word.capital && (!word.initial || word.afterPreposition)) return true
   if (!startsWithName(word.text, name, MAX_ENDING_LENGTH) || isCompanion(word, name)) return false
-  const common = COMMON_WORD_NAMES.has(name)
+  const common = COMMON_WORD_NAMES.has(name) || plural
   // Строчная буква после предлога места («квесты в гродно»); название-омоним обычного слова так не читается.
   if (word.afterPreposition && !common && (anyLength || name.length > SHORT_NAME_LENGTH)) return true
   if (!word.capital) return false

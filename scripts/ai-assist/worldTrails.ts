@@ -25,7 +25,8 @@
  *      Место отправления («из Польши в Альпы») местом вопроса не служит, пока названо другое. Уточнённое
  *      название («в Нижней Саксонии») находит только места с этим уточнением, если такие в газеттире есть.
  *      Составное название («в Саксонской Швейцарии», #3683) — только места с обоими словами; страну, чьим
- *      именем место названо (Швейцария), такой вопрос не называет.
+ *      именем место названо (Швейцария), такой вопрос не называет. «Новое» название («в Новой Шотландии», «in
+ *      New Mexico», #4205) — только место с этим названием целиком; Шотландию и Мексику оно не называет.
  *   3. Условия вопроса сверяет тот же `judgeCard`, что у материалов сайта: длиннее названной границы, вне
  *      расчётного сезона, заметно дольше названного числа дней — карточка в блок не идёт.
  *   4. Порядок: сколько условий совпало, затем смешанный ранг смысловой близости к вопросу и известности
@@ -48,6 +49,7 @@ import {
   namedCountryCodes,
   namedRegion,
   namesCompound,
+  placeCountryAdjectives,
   type PlaceQualifier,
   qualifierOf,
   sameCountryWord,
@@ -228,7 +230,12 @@ export const ownPlaceNames = (place: { qid: string; names: PlaceNames }, borrowe
  * «Południowa Afryka»: «в Южной Америке» находил бы маршруты США). Часть света считается по кодам стран
  * `codes`: их даёт название страны целиком, до разбора на слова («Новая Зеландия», «United States», «ЮАР»).
  */
-export const gazetteerPlace = (places: ReadonlyArray<string | null | undefined>, countries: ReadonlyArray<string | null | undefined>): WorldPlace => {
+export const gazetteerPlace = (
+  places: ReadonlyArray<string | null | undefined>,
+  countries: ReadonlyArray<string | null | undefined>,
+  /** Названия мест как есть, до снятия чужих слов (`ownPlaceNames`): «Новая Шотландия» называет своё место целиком (#4205). */
+  named: ReadonlyArray<string | null | undefined> = places,
+): WorldPlace => {
   const codes = countryCodesOf(countries)
   // Слово названия, которым таблица называет ДРУГУЮ страну (само или прилагательным), словом этой страны не
   // служит (#3464): у Тайваня («Республіка Китай», «Китайская Республика») слова «Китай» и «Китайская»
@@ -241,13 +248,19 @@ export const gazetteerPlace = (places: ReadonlyArray<string | null | undefined>,
   const taken = countryWords.map(fold)
   const ofCountry = (word: string): boolean => taken.some((country) => sameNameForm(country, word) || sameCountryWord(country, word))
   const cities = gazetteerWords(places).filter((word) => !isContinentWord(fold(word)) && !ofCountry(fold(word)))
-  const qualified = qualifiedNames(places, new Set(cities.map(fold)))
+  const words = new Set(cities.map(fold))
+  // Уточнения сторон — по своим словам места; «новые» названия — по названию места и страны как есть
+  // («Новая Шотландия», «Папуа — Новая Гвинея»).
+  const fresh = qualifiedNames([...named, ...countries], words).filter((name) => name.qualifier === 'new')
+  const qualified = [...new Map([...qualifiedNames(places, words), ...fresh].map((name) => [`${name.qualifier} ${name.word}`, name])).values()]
   return { cities, countries: countryWords, codes, ...(qualified.length ? { qualified } : {}) }
 }
 
 /**
  * Уточнённые названия среди мест маршрута (#3464): уточнение («Нижняя», «Lower», «Dolna») стоит рядом со
  * словом газеттира — перед ним или после («Saksonia Dolna»). Слово без уточнения («Саксония») сюда не идёт.
+ * «Новое» название (#4205) — слово сразу за «новый», в газеттире оно или нет: в «Новой Шотландии» слово
+ * «Шотландия» чужое и словом места не служит, а название целиком — её собственное.
  */
 const qualifiedNames = (places: ReadonlyArray<string | null | undefined>, words: ReadonlySet<string>): QualifiedPlaceName[] => {
   const out = new Map<string, QualifiedPlaceName>()
@@ -256,7 +269,10 @@ const qualifiedNames = (places: ReadonlyArray<string | null | undefined>, words:
     tokens.forEach((token, at) => {
       const qualifier = qualifierOf(token)
       if (!qualifier) return
-      for (const word of [tokens[at - 1], tokens[at + 1]]) if (word && words.has(word)) out.set(`${qualifier} ${word}`, { qualifier, word })
+      const fresh = qualifier === 'new'
+      for (const word of fresh ? [tokens[at + 1]] : [tokens[at - 1], tokens[at + 1]]) {
+        if (word && (fresh ? word.length >= 3 && !qualifierOf(word) : words.has(word))) out.set(`${qualifier} ${word}`, { qualifier, word })
+      }
     })
   }
   return [...out.values()]
@@ -399,17 +415,20 @@ export const selectWorldTrails = (query: string | null | undefined, candidates: 
   // Место вопроса — общим разбором (#3464): без месяцев, частей света и «всего мира».
   const asked = askedDestinations(placeText)
   let askedCountries: string[] = []
-  const ofLevel = (level: 'cities' | 'countries'): WorldCandidate[] | null => {
+  const ofLevel = (level: 'cities' | 'countries', text: string = placeText): WorldCandidate[] | null => {
     const countries = level === 'countries'
+    // «Новые» названия места (#4205) передаются разбору записью целиком: слово «новый» в газеттир не идёт.
+    const fresh = (candidate: WorldCandidate): string[] => (candidate.place.qualified ?? []).filter((name) => name.qualifier === 'new').map((name) => `new ${name.word}`)
     const near = candidates.filter(
       (candidate) =>
         candidate.place[level]?.some((word) => heads.has(fold(word).slice(0, 2))) ||
+        fresh(candidate).some((name) => heads.has(name.slice(4, 6))) ||
         (countries && askedCountries.length > 0 && countryCodesOf(candidate.place.countries).some((code) => askedCountries.includes(code))),
     )
     // Названия стран на остальных языках добавляются только настоящим странам: уровень мест ниже страны
     // передаётся тем же полем, и штат Джорджия Грузией стать не должен.
     return near.length
-      ? (matchPlaceSources(placeText, near.map((candidate) => asPlaceSource(candidate, candidate.place[level])), ['countries'], { strict: true, lowercase: true, countryForms: countries })?.map((source) => source.candidate) ?? null)
+      ? (matchPlaceSources(text, near.map((candidate) => asPlaceSource(candidate, [...(candidate.place[level] ?? []), ...fresh(candidate)])), ['countries'], { strict: true, lowercase: true, countryForms: countries })?.map((source) => source.candidate) ?? null)
       : null
   }
   const found = ofLevel('cities')
@@ -417,7 +436,16 @@ export const selectWorldTrails = (query: string | null | undefined, candidates: 
   // маршруты места, у которого есть оба слова, а не все «Швейцарии» газеттира и не страна Швейцария. Правило
   // то же, что у уточнения («в Нижней Саксонии»): составного места в газеттире нет — отбор прежний.
   const whole = found?.filter((candidate) => namesCompound(placeText, candidate.place.cities ?? [])) ?? []
-  const byQualifier = whole.length ? { kept: whole, narrowed: true } : found ? narrowByQualifier(found, placeText) : null
+  // Место уточнено прилагательным страны (#4207): «в Итальянских Альпах» — маршруты Альп, проходящие по Италии,
+  // а не все маршруты Альп. Место берётся без прилагательного: составное место газеттира («Швейцарские Альпы»
+  // записаны у одного маршрута из восемнадцати) — часть того же отбора, а не весь ответ.
+  // Соседнее с прилагательным слово обязано само быть местом газеттира: «в альпах для украинских туристов» и
+  // «in the Alps with American Airlines» — все маршруты Альп, а не Альпы Украины и США.
+  const sides = found ? placeCountryAdjectives(placeText, (head) => ofLevel('cities', `в ${head.capital ? head.text[0].toUpperCase() + head.text.slice(1) : head.text}`) !== null) : null
+  const ofSide = sides?.codes.length
+    ? (ofLevel('cities', withoutTitles(placeText, sides.words)) ?? []).filter((candidate) => candidate.place.codes?.some((code) => sides.codes.includes(code)))
+    : []
+  const byQualifier = whole.length || sides?.codes.length ? { kept: [...new Set([...whole, ...ofSide])], narrowed: true } : found ? narrowByQualifier(found, placeText) : null
   const inPlace = byQualifier?.kept ?? null
   // Место отправления — не место вопроса, пока названо другое (#3464): «из Польши в Альпы» — это Альпы, до
   // правки ответом шли маршруты Польши. Названо одно место отправления («поход из Польши») — оно и есть место.
