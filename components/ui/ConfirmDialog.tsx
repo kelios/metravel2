@@ -3,6 +3,7 @@ import { Dialog, Portal } from '@/ui/paper';
 import { type ViewInstance, Modal, Text, StyleSheet, Platform, ScrollView, View } from 'react-native';
 import type { LayoutChangeEvent, ViewStyle } from 'react-native';
 import Button from '@/components/ui/Button';
+import ButtonGroup from '@/components/ui/ButtonGroup';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { useThemedColors } from '@/hooks/useTheme';
@@ -157,6 +158,34 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
         };
     }, [visible]);
 
+    // Отмена и подтверждение стоят в один ряд на любой ширине: на телефоне делят
+    // его поровну, на широком экране прижаты вправо по ширине подписи.
+    const actions = (
+        <ButtonGroup
+            align="end"
+            fill={isMobile}
+            size={isMobile ? 'sm' : 'md'}
+            style={Platform.OS === 'web' ? undefined : styles.actionGroup}
+        >
+            <Button
+                ref={cancelButtonRef as unknown as React.Ref<ViewInstance>}
+                variant="ghost"
+                label={cancelText}
+                onPress={onClose}
+                testID={cancelTestID}
+                accessibilityLabel={cancelText}
+            />
+            <Button
+                variant="danger"
+                label={confirmText}
+                onPress={confirmDisabled ? undefined : onConfirm}
+                disabled={confirmDisabled}
+                testID={confirmTestID}
+                accessibilityLabel={confirmText}
+            />
+        </ButtonGroup>
+    );
+
     if (Platform.OS === 'web') {
         // Join the RNW modal stack instead of portaling into the parent dialog.
         // A parent DateEditor Modal otherwise stays `active`, keeps its focus
@@ -182,26 +211,7 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
                         </Text>
                         {messageBlock}
 
-                        <View style={[styles.actionContainer, isMobile && styles.actionContainerMobile]}>
-                            <Button
-                                ref={cancelButtonRef as unknown as React.Ref<ViewInstance>}
-                                variant="ghost"
-                                label={cancelText}
-                                onPress={onClose}
-                                fullWidth={isMobile}
-                                testID={cancelTestID}
-                                accessibilityLabel={cancelText}
-                            />
-                            <Button
-                                variant="danger"
-                                label={confirmText}
-                                onPress={confirmDisabled ? undefined : onConfirm}
-                                disabled={confirmDisabled}
-                                fullWidth={isMobile}
-                                testID={confirmTestID}
-                                accessibilityLabel={confirmText}
-                            />
-                        </View>
+                        {actions}
                     </View>
                 </View>
             </View>
@@ -254,25 +264,8 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
                 <Dialog.Content style={styles.dialogContent}>
                     {messageBlock}
                 </Dialog.Content>
-                <Dialog.Actions style={[styles.actionContainer, isMobile && styles.actionContainerMobile]}>
-                    <Button
-                        ref={cancelButtonRef as unknown as React.Ref<ViewInstance>}
-                        variant="ghost"
-                        label={cancelText}
-                        onPress={onClose}
-                        fullWidth={isMobile}
-                        testID={cancelTestID}
-                        accessibilityLabel={cancelText}
-                    />
-                    <Button
-                        variant="danger"
-                        label={confirmText}
-                        onPress={confirmDisabled ? undefined : onConfirm}
-                        disabled={confirmDisabled}
-                        fullWidth={isMobile}
-                        testID={confirmTestID}
-                        accessibilityLabel={confirmText}
-                    />
+                <Dialog.Actions style={styles.dialogActions}>
+                    {actions}
                 </Dialog.Actions>
             </Dialog>
         </Portal>
@@ -493,16 +486,16 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) => StyleSheet.
         flexShrink: 1,
         marginBottom: 20,
     },
-    actionContainer: {
-        flexDirection: 'row',
-        justifyContent: 'flex-end',
-        alignItems: 'center',
-        gap: 12,
+    // Штатные боковые поля Paper (24) на телефоне 320dp оставляли ряду ~216dp: «Отмена» +
+    // «Подтвердить» (231dp по оценке) вставали в две строки. С полем 16 пара помещается.
+    dialogActions: {
+        paddingHorizontal: DESIGN_TOKENS.spacing.md,
     },
-    // ✅ ИСПРАВЛЕНИЕ: Адаптивный контейнер для мобильных
-    actionContainerMobile: {
-        flexDirection: 'column',
-        width: '100%',
-        gap: 8,
+    // Только native: `Dialog.Actions` — ряд, и группе нужна вся его ширина. На web
+    // родитель группы — столбец диалога, где `flexShrink` сжимал бы кнопки по высоте
+    // при длинном сообщении.
+    actionGroup: {
+        flexGrow: 1,
+        flexShrink: 1,
     },
 });

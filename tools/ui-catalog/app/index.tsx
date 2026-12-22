@@ -8,6 +8,7 @@ import { getCatalogFilterPanelGeometry } from '@/components/layout/catalogFilter
 import { NavRow } from '@/components/travel/compactSideBar/parts/NavRow'
 import { createStyles as createSidebarStyles } from '@/components/travel/compactSideBar/styles'
 import Button from '@/components/ui/Button'
+import ButtonGroup from '@/components/ui/ButtonGroup'
 import Chip from '@/components/ui/Chip'
 import EmptyState from '@/components/ui/EmptyState'
 import ErrorDisplay from '@/components/ui/ErrorDisplay'
@@ -60,6 +61,34 @@ export default function CatalogScreen() {
           />
           <Chip label="Выбранный фильтр" selected={selected} onPress={() => setSelected(!selected)} />
         </View>
+
+        <Heading level={2}>Размеры кнопок</Heading>
+        <View style={styles.row}>
+          <Button label="Компактная sm" size="sm" />
+          <Button label="Обычная md" size="md" />
+          <Button label="Крупная lg" size="lg" />
+        </View>
+
+        <Heading level={2}>Группа действий</Heading>
+        <Caption>Две и три кнопки делят ряд; длинная подпись переносится.</Caption>
+        <ButtonGroup testID="catalog-button-group-two">
+          <Button label="Отмена" variant="ghost" />
+          <Button label="Сохранить" />
+        </ButtonGroup>
+        <ButtonGroup testID="catalog-button-group-three">
+          <Button label="Назад" variant="ghost" />
+          <Button label="Сохранить черновик" variant="outline" />
+          <Button label="Опубликовать путешествие" />
+        </ButtonGroup>
+        <Caption>Главная кнопка и иконочная рядом; группа по ширине подписи справа.</Caption>
+        <ButtonGroup>
+          <Button label="Построить маршрут" icon={<Feather name="navigation" size={16} color={colors.textOnPrimary} />} />
+          <Button label="Ещё" variant="outline" iconOnly icon={<Feather name="more-horizontal" size={18} color={colors.text} />} />
+        </ButtonGroup>
+        <ButtonGroup align="end" fill={false}>
+          <Button label="Не сейчас" variant="ghost" />
+          <Button label="Удалить" variant="danger" />
+        </ButtonGroup>
 
         <Heading level={2}>Ссылки</Heading>
         <LinkPressable

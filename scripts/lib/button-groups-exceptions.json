@@ -1,0 +1,18 @@
+{
+  "components/MapPage/MapCitySearchRecovery.tsx": {
+    "groups": 1,
+    "reason": "Не группа действий: кнопка поиска и список найденных городов сменяют друг друга по статусу поиска, варианты городов — столбик выбора из данных шлюза, а не действия экрана."
+  },
+  "components/books/preview/ReadyBookPreview.web.tsx": {
+    "groups": 1,
+    "reason": "Листалка предпросмотра книги: между «Назад» и «Вперёд» стоит поле номера страницы, раскладку задаёт CSS-класс ready-books-controls веб-страницы книги."
+  },
+  "components/trips/planning/TripPlanDescriptionEditor.tsx": {
+    "groups": 1,
+    "reason": "Шапка полноэкранного редактора: «Закрыть» слева, заголовок со счётчиком по центру, «Готово» справа — кнопки разделены заголовком и не образуют ряд действий."
+  },
+  "components/ui/EmptyState.tsx": {
+    "groups": 1,
+    "reason": "Примитив заглушки: ряд из двух и более кнопок в обеих плотностях (compact и full) задаёт реестр components/ui/emptyStateLayout.ts (верен до гидратации через critical CSS), ButtonGroup поверх него дал бы второе определение той же раскладки."
+  }
+}

@@ -12,6 +12,7 @@ import {
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
+import { BUTTON_SIZE_METRICS } from '@/components/ui/buttonGroupLayout';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme';
 import { globalFocusStyles } from '@/styles/globalFocus'; // ИСПРАВЛЕНИЕ: Импорт focus-стилей
@@ -182,7 +183,7 @@ const ButtonComponent = forwardRef<ViewInstance, ButtonProps>(({
           : null}
         {!iconOnly && (
           <Text
-            style={[styles.label, { color: foreground }, labelStyle]}
+            style={[styles.label, labelSizeStyles[size], { color: foreground }, labelStyle]}
             numberOfLines={labelNumberOfLines}
           >
             {label}
@@ -214,7 +215,7 @@ const staticStyles = StyleSheet.create({
     justifyContent: 'center',
     flexDirection: 'row',
     minHeight: Platform.OS === 'android' ? 48 : 44, // AND-26: M3 touch target 48dp on Android
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: BUTTON_SIZE_METRICS.md.paddingHorizontal,
     paddingVertical: spacing.sm,
     gap: spacing.xs,
     ...Platform.select({
@@ -250,7 +251,7 @@ const staticStyles = StyleSheet.create({
     marginLeft: spacing.xs,
   },
   label: {
-    fontSize: DESIGN_TOKENS.typography.sizes.md,
+    fontSize: BUTTON_SIZE_METRICS.md.fontSize,
     fontWeight: '600',
     textAlign: 'center',
     flexShrink: 1,
@@ -293,15 +294,24 @@ const sizeStyles: Record<ButtonSize, ViewStyle> = {
     // (AND-26) вниз до 36dp на всех поверхностях, включая Android. Компактность
     // размера `sm` держат горизонтальные/вертикальные паддинги, а не высота.
     minHeight: Platform.OS === 'android' ? 48 : 44,
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: BUTTON_SIZE_METRICS.sm.paddingHorizontal,
     paddingVertical: spacing.xs,
   },
   md: {},
   lg: {
     minHeight: 52,
-    paddingHorizontal: spacing.xl,
+    paddingHorizontal: BUTTON_SIZE_METRICS.lg.paddingHorizontal,
     paddingVertical: spacing.md,
   },
+};
+
+// Размер различим подписью: до этого `sm` и `md` при одинаковой высоте области
+// нажатия отличались только полями и на экране выглядели одной и той же кнопкой.
+// Поля и кегль шкалы — `BUTTON_SIZE_METRICS`: по ним же `ButtonGroup` считает ширину слова.
+const labelSizeStyles: Record<ButtonSize, TextStyle> = {
+  sm: { fontSize: BUTTON_SIZE_METRICS.sm.fontSize },
+  md: {},
+  lg: {},
 };
 
 const getVariantStyles = (colors: ThemedColors): Record<ButtonVariant, ViewStyle> => {

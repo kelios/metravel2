@@ -68,6 +68,8 @@ const PRE_PUSH_GUARDS = Object.freeze([
     '#2099: поимённый список экранов-владельцев шапки (`SCREEN_HEADER_OWNERS`).'),
   fast('guard:screen-actions', [SOURCE_LINT],
     '#2101: полноширинное «Удалить» и безымянная корзина в теле экрана деталей.'),
+  fast('guard:button-groups', [SOURCE_LINT],
+    'MOBILE-BUTTON-STACK-001: соседние кнопки вне `ui/ButtonGroup` появляются на новом экране, а не в изменённом.'),
   fast('guard:bottom-chrome-inset', [SOURCE_LINT],
     'Нижний отступ под системный хром.'),
   fast('guard:query-retry-policy', [SOURCE_LINT],

@@ -224,6 +224,8 @@ describe('ConfirmDialog in real React Native Web DOM', () => {
     expect(messageArea.textContent).toBe(LONG_MESSAGE)
     expect(messageArea.textContent).not.toContain('Удалить')
     expect(messageArea.textContent).not.toContain('Отмена')
+    // Сжимается только сообщение: ряд кнопок в столбце диалога держит свою высоту.
+    expect(getComputedStyle(action('Удалить').parentElement!).flexShrink).toBe('0')
   })
 
   it('takes a Tab stop only while the message actually overflows', async () => {

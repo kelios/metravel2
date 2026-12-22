@@ -216,6 +216,42 @@ describe('EmptyState', () => {
       expect(flat(circleOf(getByTestId, 'map')).width).toBeGreaterThan(56);
     });
 
+    // MOBILE-BUTTON-STACK-001: пара кнопок `md` с полями 32 и 24 px в `full` не помещалась в
+    // ряд телефона. Группа из двух и более кнопок получает ту же раскладку, что `compact`;
+    // одиночная кнопка `full` остаётся прежней `md`.
+    it('full: две кнопки делят ряд как в compact, одиночная остаётся md', async () => {
+      // Оценка ширины слова учитывает системный масштаб шрифта; в jest он равен 2.
+      const fontScale = jest.spyOn(require('react-native').PixelRatio, 'getFontScale').mockReturnValue(1);
+      const { getByTestId, rerender } = await render(
+        <EmptyState
+          density="full"
+          icon="heart"
+          title="T"
+          action={{ label: 'Найти маршруты', onPress: jest.fn() }}
+          secondaryAction={{ label: 'Популярные маршруты', onPress: jest.fn() }}
+        />
+      );
+      for (const id of ['empty-state-action', 'empty-state-secondary-action']) {
+        const style = flat(getByTestId(id));
+        expect(style).toMatchObject({ flexGrow: 1, flexShrink: 1, flexBasis: 0, paddingHorizontal: 12 });
+        expect(style.minWidth).toBeGreaterThanOrEqual(96);
+      }
+      const row = flat(getByTestId('empty-state-action').parent as any);
+      expect(row).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap' });
+      const total = (flat(getByTestId('empty-state-action')).minWidth as number)
+        + (flat(getByTestId('empty-state-secondary-action')).minWidth as number) + 8;
+      // Ряд телефона 320 px за вычетом полей экрана.
+      expect(total).toBeLessThanOrEqual(288);
+
+      await rerender(
+        <EmptyState density="full" icon="heart" title="T" action={{ label: 'Найти маршруты', onPress: jest.fn() }} />
+      );
+      const single = flat(getByTestId('empty-state-action'));
+      expect(single.paddingHorizontal).toBe(32);
+      expect(single.flexBasis).toBeUndefined();
+      fontScale.mockRestore();
+    });
+
     it('moreActions и собственные testID действий, описание необязательно', async () => {
       const onMore = jest.fn();
       const { getByTestId, queryByText } = await render(
@@ -249,15 +285,28 @@ describe('EmptyState', () => {
     expect(flat(createEmptyStateStyles(colors, 'full', true))).not.toEqual(flat(createEmptyStateStyles(colors, 'full', false)));
   });
 
-  // Кнопки компактной заглушки: узко — столбик, шире планшета — ряд; первый кадр (React
-  // в узком варианте) на широком экране выправляет critical CSS из того же реестра.
+  // Кнопки компактной заглушки стоят в ряд на любой ширине: узко — делят строку поровну
+  // (не уже самого длинного слова подписи), шире планшета — по ширине подписи; первый кадр
+  // (React в узком варианте) на широком экране выправляет critical CSS из того же реестра.
   it('кнопки compact — реестр по ширине и правило critical CSS', () => {
     const { EMPTY_STATE_LAYOUT } = require('@/components/ui/emptyStateLayout');
+    const { createEmptyStateStyles } = require('@/components/ui/EmptyState');
+    const { getThemedColors } = require('@/hooks/useTheme');
     const { breakpointStyle } = require('@/utils/breakpointLayout');
     const { buildCriticalCSS } = require('@/utils/criticalCSSBuilder');
-    expect(breakpointStyle(EMPTY_STATE_LAYOUT, 'compactActions', false)).toMatchObject({ flexDirection: 'column', gap: 8 });
+    expect(breakpointStyle(EMPTY_STATE_LAYOUT, 'compactActions', false)).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap', gap: 8 });
     expect(breakpointStyle(EMPTY_STATE_LAYOUT, 'compactActions', true)).toMatchObject({ flexDirection: 'row', gap: 12 });
+    expect(breakpointStyle(EMPTY_STATE_LAYOUT, 'compactActionItem', false)).toMatchObject({ flexGrow: 1, flexBasis: 0, minWidth: 96 });
+    expect(breakpointStyle(EMPTY_STATE_LAYOUT, 'compactActionItem', true)).toMatchObject({ flexGrow: 0, flexBasis: 'auto' });
+    // Одиночная кнопка блока ряда не получает: длинная подпись обязана переноситься сама.
+    const compact = createEmptyStateStyles(getThemedColors(false), 'compact', true);
+    expect(StyleSheet.flatten(compact.actionButton)).toMatchObject({ flexShrink: 1, paddingHorizontal: 12 });
+    expect(StyleSheet.flatten(compact.secondaryActionButton)).toMatchObject({ flexShrink: 1, paddingHorizontal: 12 });
     expect(buildCriticalCSS()).toContain('[data-bp-layout="emptyState-compactActions"]{flex-direction:row !important');
+    expect(buildCriticalCSS()).toContain('[data-bp-layout="emptyState-compactActionItem"]{flex-grow:0 !important');
+    // Нижняя граница кнопки по слову подписи задана инлайном в узком варианте — на широком
+    // экране её до гидратации обязан снять critical CSS.
+    expect(buildCriticalCSS()).toMatch(/emptyState-compactActionItem"\]\{[^}]*min-width:0(px)? !important/);
   });
 });
 
