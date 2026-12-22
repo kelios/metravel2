@@ -15,7 +15,9 @@
  * Слово с большой буквы после предлога; вежливое «у Вас» местом не считается. Предлог в начале
  * фразы пишется с заглавной («В Катовице мы без машины», «По Дрездену…») — это тот же предлог
  * (#3270); флаг `i` сюда нельзя: он снял бы и требование заглавной у названия места. Английский артикль
- * между предлогом и названием («in the Pamirs», «from the Alps», #4206) название не отменяет.
+ * между предлогом и названием («in the Pamirs», «from the Alps», #4206) название не отменяет. Открывающая
+ * кавычка тоже (#5281): «в «Чешской Швейцарии»» — название после того же предлога; первая группа выражения —
+ * сама кавычка, по ней потребитель решает, считать ли такое название (`PlaceAfterPreposition.quoted`).
  */
 // «Do» с заглавной — ещё и английский вспомогательный глагол: «Do Americans vote for the president?»
 // поездкой не становится. Польское «Do Zakopanego…» в начале фразы остаётся без этого признака.
@@ -23,25 +25,46 @@ const NOT_CAPITALIZED = new Set(['do'])
 const withCapitalized = (prepositions: string): string =>
   prepositions.split('|').flatMap((word) => (NOT_CAPITALIZED.has(word) ? [word] : [word, word[0].toLocaleUpperCase() + word.slice(1)])).join('|')
 const placeAfter = (prepositions: string, flags = 'u'): RegExp =>
-  new RegExp(`(?<![\\p{L}])(?:${withCapitalized(prepositions)})\\s+(?:[Tt]he\\s+)?(?!(?:Вас|Вам|Вами|Ваш\\p{L}*|The)(?![\\p{L}]))(\\p{Lu}\\p{Ll}{2,})`, flags)
+  new RegExp(`(?<![\\p{L}])(?:${withCapitalized(prepositions)})\\s+(?:[Tt]he\\s+)?([«„“"]?)(?!(?:Вас|Вам|Вами|Ваш\\p{L}*|The)(?![\\p{L}]))(\\p{Lu}\\p{Ll}{2,})`, flags)
 /** Предлоги места («где», «куда», «откуда») и предлоги темы («о чём») — один список на все правила ниже. */
 const WHERE_PREPOSITIONS = 'в|во|из|по|под|до|около|возле|у|ў|w|we|z|do|pod|in|to|from|near|around'
 const TOPIC_PREPOSITIONS = 'про|пра|о|об|на|nad|na|o|about'
-/** Где: «в Кракове», «под Гродно», «w Gdańsku», «in Vilnius» — признак поездки. */
-export const PLACE_AFTER_PREPOSITION_RE = placeAfter(WHERE_PREPOSITIONS)
-/**
- * О чём: «А про Брест?», «на Нарочи» — своё место уточнения, но не признак поездки:
- * «анекдот про Лукашенко» поездкой не становится.
- */
-const PLACE_AFTER_TOPIC_PREPOSITION_RE = placeAfter(TOPIC_PREPOSITIONS)
 
-/** Вопрос сам называет место с большой буквы: «А в Бресте?», «А про Брест?», «and in Riga?». */
-export const mentionsPlace = (question: string): boolean =>
-  PLACE_AFTER_PREPOSITION_RE.test(question) || PLACE_AFTER_TOPIC_PREPOSITION_RE.test(question)
+/**
+ * Вопрос сам называет место с большой буквы: «А в Бресте?», «А про Брест?», «and in Riga?». Предлоги темы («про»,
+ * «на») — своё место уточнения, но не признак поездки: «анекдот про Лукашенко» поездкой не становится. Праздник
+ * и учреждение — не место («А на Рождество?» остаётся уточнением прошлого хода, #5281).
+ */
+export const mentionsPlace = (question: string): boolean => namedPlaces(question).length > 0
+
+/** Где: «в Кракове», «под Гродно», «w Gdańsku», «in Vilnius» — признак поездки; праздник, сервис, учреждение и книга — нет. */
+export const namesPlaceAfterPreposition = (question: string): boolean => namedDestinations(question).length > 0
 
 // С заглавной после предлога пишут и праздник («в Рождество», «на Новый год»), и сервис («из Instagram») — местом они не считаются.
-const NOT_A_PLACE_RE = /^(?:рождеств|раство|різдв|нов(?:ый|ы|ий|ого|ага)$|пасх|вялікдз|великд|bo[żz]e|wielkanoc|sylwest|christmas|easter|instagram|google|telegram|youtube|facebook|tiktok)/iu
-const placesAfter = (question: string, prepositions: string): string[] => placesWithPrepositions(question, prepositions).map((place) => place.name)
+const NOT_A_PLACE_RE = new RegExp(
+  `^(?:${[
+    'рождеств', 'раство', 'різдв', 'нов(?:ый|ы|ий|ого|ага)$', 'пасх', 'вялікдз', 'великд', 'bo[żz]e', 'wielkanoc', 'sylwest', 'christmas', 'easter',
+    'instagram', 'google', 'telegram', 'youtube', 'facebook', 'tiktok',
+  ].join('|')})`,
+  'iu',
+)
+// Название места с тем же первым словом (#5281): «в Новый Орлеан», «in Easter Island» — место, «на Новый Год» — праздник.
+const PLACE_LIKE_HOLIDAY_RE = /^(?:Нов\p{Ll}+\s+(?!(?:Год|Рік|Рок)\p{Ll}*)\p{Lu}|(?:Easter|Christmas)\s+Island)/u
+// Учреждение и книга (#5281): «in the Senate», «в Конгрессе», «w Sejmie», «in the Bible», «в Библии» — не место
+// поездки. Запись — формой целиком («на Сенатской площади», «в Конгресс-холле» остаются местом), и только когда
+// за словом не стоит название с заглавной: «in Senate Square», «в Сенате Берлина» — место.
+const INSTITUTION_RE = new RegExp(
+  `^(?:${[
+    '(?:сенат|конгресс?|кангрэс|парламент|коран)(?:а|е|у|ом|ам|і)?$', '(?:сенац|парламенц)[еі]$', '(?:гос)?дум(?:а|е|у|ы|ой|і)$', 'б[иі]бл[иі][яіїюией]$',
+    'sena(?:t|tu|cie|tem)$', 'sejm(?:u|ie|em)?$', 'kongres(?:u|ie|em)?$', 'parlament(?:u|em)?$', 'parlamencie$', 'bibli[aięą]$', 'koran(?:u|ie|em)?$',
+    '(?:senate|congress|parliament|bible|quran|torah)$',
+  ].join('|')})`,
+  'iu',
+)
+// Название в кавычках после предлога чаще не место («в «Пятёрочке»», «в «Игре престолов»»): признаком поездки
+// и своим местом уточнения оно не служит — как до #5281.
+const placesAfter = (question: string, prepositions: string): string[] =>
+  placesWithPrepositions(question, prepositions).filter((place) => !place.quoted).map((place) => place.name)
 
 export type PlaceAfterPreposition = {
   name: string
@@ -49,14 +72,16 @@ export type PlaceAfterPreposition = {
   preposition: string
   /** Позиция сразу за названием: за уточнением («в Северной …», «in Lower …») стоит само название. */
   end: number
+  /** Название стоит за открывающей кавычкой: «в «Чешской Швейцарии»» (#5281). */
+  quoted: boolean
 }
 
 /** Названия после предлогов вместе с предлогом и позицией — основа `namedPlaces`, `namedDestinations` и общего разбора `questionPlace.ts`. */
 export const placesWithPrepositions = (question: string, prepositions: string): PlaceAfterPreposition[] => {
   const text = String(question ?? '')
   return [...text.matchAll(placeAfter(prepositions, 'gu'))]
-    .filter((match) => !NOT_A_PLACE_RE.test(match[1]))
-    .map((match) => ({ name: match[1], preposition: /^\p{L}+/u.exec(match[0])?.[0] ?? '', end: (match.index ?? 0) + match[0].length }))
+    .map((match) => ({ name: match[2], preposition: /^\p{L}+/u.exec(match[0])?.[0] ?? '', end: (match.index ?? 0) + match[0].length, quoted: match[1] !== '' }))
+    .filter((place) => (!NOT_A_PLACE_RE.test(place.name) || PLACE_LIKE_HOLIDAY_RE.test(place.name + text.slice(place.end))) && !(INSTITUTION_RE.test(place.name) && !/^[^\S\n]+\p{Lu}/u.test(text.slice(place.end))))
 }
 
 /**

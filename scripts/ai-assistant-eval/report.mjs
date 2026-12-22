@@ -130,8 +130,10 @@ export function summarize(results, judges = new Map()) {
   const byCheck = new Map()
   let turns = 0
   let passed = 0
+  let degraded = 0
   for (const result of results) {
     for (const [index, turn] of result.turns.entries()) {
+      if (turn.observed?.retrievalDegraded) degraded += 1
       const judge = judges.get(judgeKey(result.id, index))
       const ok = effectivePass(turn, judge)
       turns += 1
@@ -148,7 +150,7 @@ export function summarize(results, judges = new Map()) {
       if (judge?.verdict === 'fail' && turn.eval.pass) byCheck.set('judge_fail', (byCheck.get('judge_fail') ?? 0) + 1)
     }
   }
-  return { turns, passed, byGroup, byLayer, byCheck }
+  return { turns, passed, degraded, byGroup, byLayer, byCheck }
 }
 
 export function renderReport(meta, results, judges = new Map()) {
@@ -166,6 +168,8 @@ export function renderReport(meta, results, judges = new Map()) {
   lines.push(`- Модель: \`${meta.model ?? '?'}\` (${meta.modelUrl}); ${target}; дерево \`${meta.tree ?? '.'}\`, коммит \`${meta.gitSha ?? '?'}\`.`)
   if (meta.dirty?.length) lines.push(`- Незакоммиченные правки в замере: ${meta.dirty.map((item) => `\`${item.trim()}\``).join(', ')}.`)
   lines.push(`- Начало ${meta.startedAt}, длительность ${meta.durationSec ?? '?'} с; вопросов ${results.length}, ходов ${summary.turns}.`)
+  // Лексическая половина подбора (#5281, п.7): ход без неё получает другой набор карточек, и повтор его не воспроизводит.
+  if (summary.degraded) lines.push(`- Подбор без лексической половины (запрос к бэкенду сорвался или не уложился в таймаут): ${summary.degraded} из ${summary.turns} ходов. Набор карточек у них не воспроизводится; для сравнения версий запускайте службу с \`AI_ASSIST_LEXICAL_TIMEOUT_MS=8000\`.`)
   lines.push(`- Судья: ${judges.size ? `${judges.size} вердиктов` : 'не прогнан (задание — judge-task.md)'}.`)
   lines.push(`- ${renderJudgeAgreement(judgeAgreement(results, judges))}`)
   if (!fixedContext) {

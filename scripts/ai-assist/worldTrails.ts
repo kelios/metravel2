@@ -49,6 +49,7 @@ import {
   namedCountryCodes,
   namedRegion,
   namesCompound,
+  namesPlaceByCountryName,
   placeCountryAdjectives,
   type PlaceQualifier,
   qualifierOf,
@@ -479,8 +480,9 @@ export const selectWorldTrails = (query: string | null | undefined, candidates: 
   else {
     // Место, которого газеттир не знает, блок закрывает; место отправления — только когда другого не названо.
     const unknown = asked.some((place) => !place.origin) ? asked.filter((place) => !place.origin) : asked
-    // Страна из общей таблицы названа и со строчной буквы («в беларуси»): её маршрутов в индексе нет.
-    if (unknown.length || askedCountries.length) return namedCards.slice(0, limit)
+    // Страна из общей таблицы названа и со строчной буквы («в беларуси»): её маршрутов в индексе нет. Место,
+    // названное именем страны («в чешской швейцарии», #5281), — тоже место, которого газеттир не знает.
+    if (unknown.length || askedCountries.length || namesPlaceByCountryName(placeText)) return namedCards.slice(0, limit)
     pool = candidates
   }
   if (region) {

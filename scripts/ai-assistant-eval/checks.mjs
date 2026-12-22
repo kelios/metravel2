@@ -473,7 +473,7 @@ export const findSubstitutedCards = ({ question, earlier = '', noPlace = false }
     // вид не назван — условие не нарушено), и назвать его на «пеший квест» не подмена. Квест другого вида —
     // велоквест, автоквест по названию, тем же `questRouteKindOf`, что у отбора, — остаётся неподтверждённым.
     if (questAsked && kind && card.type === 'quest') {
-      const own = questRouteKindOf(null, card.title)
+      const own = card.routeKind ?? questRouteKindOf(null, card.title)
       return own && own !== conditions.route ? `вид «${kind}»` : null
     }
     const why = String(card.why ?? '').toLowerCase()

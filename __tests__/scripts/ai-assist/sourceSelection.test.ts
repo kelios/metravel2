@@ -779,3 +779,216 @@ describe('ярус сайта пуст на вопрос с границей д�
     expect(routes).not.toHaveBeenCalled()
   })
 })
+
+// #5281 п.10: приёмка поезда s29b, локальный стенд 22.12.2026. «Маршрут в Новой Зеландии» клал в подсказку восемь
+// чужих карточек (до поезда — две, по слову «Новой»), «Маршрут до 20 км в Новой Зеландии» — две «подтверждённые»
+// длиной, и модель в одном прогоне написала «вот что есть в Новой Зеландии» про белорусское озеро.
+describe('страна названа, а материалов о ней на сайте нет — ярус сайта честно пуст (#5281)', () => {
+  const SITE = new Set(['BY', 'PL', 'DK', 'JP'])
+  const italy = travel({ id: 12, title: 'О путешествии по Италии с палаткой', country: 'Италия', facts: { number_days: 14 } })
+  const river = travel({ id: 701, title: 'Пеший маршрут вдоль реки Бяла Пшемша', country: 'Польша', facts: { categories: ['Поход'], distance_km: 14 } })
+  const lake = travel({ id: 702, title: 'Веломаршрут 15 км на лесное озеро', country: 'Беларусь', facts: { categories: ['Веломаршрут'], transports: ['Велосипед'], distance_km: 15 } })
+  const almaty = quest({ id: 301, title: 'Квест по Алматы: родина яблок', city: 'Алматы', country: 'Казахстан', facts: { points: 9, duration_min: 120 } })
+  const copenhagen = travel({ id: 703, title: 'Копенгаген и остров Зеландия за три дня', country: 'Дания', snippet: 'Замки Зеландии и белые скалы Мёна', facts: { number_days: 3 } })
+  const kyoto = quest({ id: 302, title: 'Квест по Киото: от Гиона к храму', city: 'Киото', country: 'Япония', facts: { points: 10, duration_min: 150 } })
+  const found = [italy, river, lake, almaty]
+  const promptOf = (question: string, cards: readonly AiSource[], options: Parameters<typeof arrangeSources>[2] = { siteCountries: SITE }) => ids(withoutNearby(arrangeSources(question, cards, options).sources))
+
+  it.each([
+    'Маршрут в Новой Зеландии',
+    'маршрут в новой зеландии',
+    'Што паглядзець у Новай Зеландыі?',
+    'Що подивитися в Новій Зеландії?',
+    'Co zobaczyć w Nowej Zelandii?',
+    'What to see in New Zealand?',
+    'Что посмотреть в Перу?',
+  ])('«%s»: подсказка пуста, найденное — «рядом», признак «материала о месте нет»', (question) => {
+    const { sources, noPlace } = arrangeSources(question, found, { siteCountries: SITE })
+    expect({ question, prompt: ids(withoutNearby(sources)), nearby: groupOf(sources, 'nearby').sort(), noPlace }).toEqual({ question, prompt: [], nearby: ids(found).sort(), noPlace: true })
+    // До правила «ближайшее из того, что есть» шло модели целиком.
+    expect(promptOf(question, found, {}).length).toBe(found.length)
+  })
+
+  it('граница длины: карточки других стран, подтверждённые длиной, ответом не служат; добор статьями — тоже', () => {
+    const question = 'Маршрут до 20 км в Новой Зеландии'
+    expect(promptOf(question, found, {})).toEqual(['t701', 't702'])
+    expect(promptOf(question, found)).toEqual([])
+    const widened = arrangeWithLengthRoutes(question, [almaty], { siteCountries: SITE }, () => [river, lake])
+    expect({ prompt: ids(withoutNearby(widened.sources)), noPlace: widened.noPlace }).toEqual({ prompt: [], noPlace: true })
+  })
+
+  it('слово названия страны в чужом материале её не заменяет: датская Зеландия — не Новая Зеландия', () => {
+    const cards = [copenhagen, italy]
+    const everywhere = { mentions: (source: AiSource) => source === copenhagen }
+    expect(promptOf('Маршрут в Новой Зеландии', cards, { ...everywhere, siteCountries: SITE })).toEqual([])
+    expect(arrangeSources('Маршрут в Новой Зеландии', cards, { ...everywhere, siteCountries: SITE }).noPlace).toBe(true)
+  })
+
+  it('материал страны на сайте есть — правило не действует: карточки страны, а без них — прежнее «ближайшее»', () => {
+    expect(promptOf('Что посмотреть в Японии?', [kyoto, italy])).toEqual(['q302'])
+    // Страна на сайте есть, но подбор её карточек не нашёл: решает прежняя цепочка, а не это правило.
+    expect(promptOf('Что посмотреть в Японии?', found)).toEqual(ids(found))
+    expect(promptOf('Что посмотреть в Дании?', found)).toEqual(ids(found))
+  })
+
+  it('город без материала остаётся с «ближайшим»: его страна неизвестна или есть на сайте', () => {
+    const { sources, noPlace } = arrangeSources('Что посмотреть в Гданьске?', found, { siteCountries: SITE, mentions: () => false })
+    expect({ prompt: ids(withoutNearby(sources)), noPlace }).toEqual({ prompt: ids(found), noPlace: true })
+  })
+
+  it('место вопроса — куда едут: страна после «откуда» считается, только когда другой не названо', () => {
+    // «Из Новой Зеландии в Польшу» — вопрос о Польше.
+    expect(promptOf('Маршрут из Новой Зеландии в Польшу', found)).toEqual(['t701'])
+    // «Из Польши в Новую Зеландию» — о Новой Зеландии, карточки Польши ответом не служат.
+    expect(promptOf('Маршрут из Польши в Новую Зеландию', found)).toEqual([])
+    expect(promptOf('Куда поехать из Новой Зеландии на выходные?', found)).toEqual([])
+  })
+
+  it('едут в город, а страна названа только как «откуда» — правило не действует', () => {
+    expect(promptOf('Лечу из Турции в Гданьск, что посмотреть?', found)).toEqual(ids(found))
+  })
+
+  it('две страны, об одной материал есть — правило не действует', () => {
+    expect(promptOf('Что выбрать: Новую Зеландию или Японию?', found)).toEqual(ids(found))
+  })
+
+  it('исключение («кроме Перу») и слово не о стране правило не включают', () => {
+    expect(promptOf('Куда поехать, кроме Перу?', found)).toEqual(ids(found))
+    expect(promptOf('Новые маршруты и квесты', found)).toEqual(ids(found))
+  })
+
+  it('правило выключено (`siteTier: off`) и план по дням без списка стран — подсказка как до правила', () => {
+    expect(promptOf('Маршрут в Новой Зеландии', found, { siteCountries: SITE, siteTier: 'off' })).toEqual(ids(found))
+  })
+})
+
+describe('ярус сайта: место, уточнённое прилагательным страны (#5281, п.5)', () => {
+  const salzburg = quest({ id: 401, title: 'Quest po Salzburgu', city: 'Зальцбург', country: 'Австрия' })
+  const hallstatt = travel({ id: 402, title: 'Гальштат зимой: озеро и Альпы', country: 'Австрия', snippet: 'Зимний Гальштат в Альпах' })
+  const karpacz = quest({ id: 403, title: 'Quest po Karpaczu', city: 'Карпач', country: 'Польша' })
+  const dolomites = travel({ id: 404, title: 'Доломиты: неделя в Альпах', country: 'Италия', snippet: 'Тропы Доломитовых Альп' })
+  const found = [salzburg, hallstatt, karpacz, dolomites]
+  // Служба сверяет место по всему тексту источника; здесь текст — эта таблица.
+  const TEXT: Record<string, string> = {
+    q401: 'Зальцбург у подножия Альп. Salzburg leży u stóp Alp. Salzburg at the foot of the Alps',
+    t402: 'Гальштат в Альпах. Hallstatt w Alpach. Hallstatt in the Alps',
+    q403: 'Карпач называют воротами в Альпы Силезии. Karpacz — jak w Alpach. Karpacz feels like the Alps',
+    t404: 'Доломитовые Альпы. Dolomity w Alpach. The Dolomites in the Alps',
+  }
+  const options = { mentions: (source: AiSource, places: readonly string[]) => places.some((place) => new RegExp(place.slice(0, 3), 'iu').test(TEXT[ids([source])[0]])) }
+  const promptOf = (question: string) => ids(withoutNearby(arrangeSources(question, found, options).sources))
+
+  it.each([
+    ['Szlak pieszy w Alpach Austriackich', ['q401', 't402']],
+    ['Что посмотреть в Австрийских Альпах?', ['q401', 't402']],
+    ['Что посмотреть в австрийских Альпах?', ['q401', 't402']],
+    ['What to see in the Austrian Alps?', ['q401', 't402']],
+    ['Что посмотреть в Итальянских Альпах?', ['t404']],
+  ])('«%s» — карточки места только названной страны; остальные — «рядом»', (question, expected) => {
+    const { sources } = arrangeSources(question, found, options)
+    expect({ question, prompt: ids(withoutNearby(sources)).sort() }).toEqual({ question, prompt: expected })
+    expect(groupOf(sources, 'nearby').sort()).toEqual(ids(found).filter((id) => !expected.includes(id)).sort())
+  })
+
+  it('место без прилагательного страны — все его карточки; страна, которой среди карточек места нет, отбор не сужает', () => {
+    expect(promptOf('Что посмотреть в Альпах?').sort()).toEqual(['q401', 'q403', 't402', 't404'])
+    expect(promptOf('Что посмотреть во Французских Альпах?').sort()).toEqual(['q401', 'q403', 't402', 't404'])
+  })
+})
+
+describe('ярус сайта: прилагательное страны без названного места отбор не сужает (#5281, п.5)', () => {
+  it('«квесты на польском языке» — не о Польше', () => {
+    const cards = [quest({ id: 405, title: 'Квест по Вильнюсу', city: 'Вильнюс', country: 'Литва' }), quest({ id: 406, title: 'Квест по Гданьску', city: 'Гданьск', country: 'Польша' })]
+    expect(ids(withoutNearby(arrangeSources('Есть ли квесты на польском языке?', cards).sources))).toEqual(['q405', 'q406'])
+  })
+
+  it('«в Итальянских Альпах» — текст об Альпах без слова «итальянские» место упоминает', () => {
+    const { mentionsAnyPlace } = jest.requireActual('@/api/aiAssist/promptPlace') as typeof import('@/api/aiAssist/promptPlace')
+    const dolomites = travel({ id: 407, title: 'Доломиты за неделю', country: 'Италия' })
+    const vienna = travel({ id: 408, title: 'Вена зимой', country: 'Австрия' })
+    const mentions = (source: AiSource, places: readonly string[]) => mentionsAnyPlace(places, source === dolomites ? 'Неделя в Альпах с палаткой' : 'Кофейни Вены')
+    const { sources, noPlace } = arrangeSources('Что посмотреть в Итальянских Альпах?', [vienna, dolomites], { mentions })
+    expect({ prompt: ids(withoutNearby(sources)), noPlace }).toEqual({ prompt: ['t407'], noPlace: false })
+  })
+})
+
+describe('ярус сайта: составное название сверяется целиком (#5281, п.6)', () => {
+  const bastei = travel({ id: 411, title: 'Зимний Дрезден и Бастай', country: 'Германия', snippet: 'Скалы Бастай в Саксонской Швейцарии' })
+  const winter = travel({ id: 412, title: 'Зимний маршрут: Польша, Германия, Чехия', country: 'Германия, Польша, Чехия', snippet: 'День в Саксонской Швейцарии и вечер в Праге' })
+  const dresden = quest({ id: 413, title: 'Квест по Дрездену: шествие князей', city: 'Дрезден', country: 'Германия' })
+  const zurich = quest({ id: 414, title: 'Квест по Цюриху', city: 'Цюрих', country: 'Швейцария' })
+  const found = [bastei, winter, dresden, zurich]
+  const TEXT: Record<string, string> = {
+    t411: 'Мост Бастай — главный вид Саксонской Швейцарии. Саксонскую Швейцарию видно с моста',
+    t412: 'Заехали в Саксонскую Швейцарию, потом в Прагу',
+    q413: 'Саксонская государственная опера, Цвингер и шествие князей. До Швейцарии отсюда далеко',
+    q414: 'Цюрих — крупнейший город Швейцарии',
+  }
+  // Как служба: общий разбор места по всему тексту источника (`mentionsAnyPlace`).
+  const { mentionsAnyPlace } = jest.requireActual('@/api/aiAssist/promptPlace') as typeof import('@/api/aiAssist/promptPlace')
+  const options = { mentions: (source: AiSource, places: readonly string[]) => mentionsAnyPlace(places, TEXT[ids([source])[0]]) }
+
+  it.each(['Что посмотреть в Саксонской Швейцарии?', 'Што паглядзець у Саксонскай Швейцарыі?', 'Что посмотреть в «Саксонской Швейцарии»?'])(
+    '«%s» — квест Дрездена с «Саксонской оперой» в ответ не идёт',
+    (question) => {
+      const { sources, noPlace } = arrangeSources(question, found, options)
+      expect({ question, prompt: ids(withoutNearby(sources)).sort(), nearby: groupOf(sources, 'nearby').sort(), noPlace }).toEqual({
+        question,
+        prompt: ['t411', 't412'],
+        nearby: ['q413', 'q414'],
+        noPlace: false,
+      })
+    },
+  )
+
+  it('одно слово названия по-прежнему сверяется одним словом', () => {
+    expect(ids(withoutNearby(arrangeSources('Что посмотреть в Саксонии?', found, { mentions: (source, places) => mentionsAnyPlace(places, `${TEXT[ids([source])[0]]} Саксония`) }).sources)).length).toBe(4)
+  })
+})
+
+describe('сравнение двух квестов ставит карточки по факту (#5281, п.8)', () => {
+  // Каталог знает город на всех локалях — как место карточки в индексе.
+  const inCity = (source: AiSource, cities: string[]): AiSource => ({ ...source, place: { cities, countries: ['Португалия'] } })
+  const lisbon = inCity(quest({ id: 421, title: 'Lisbon quest: from Alfama to Belém', city: 'Lisbon', country: 'Португалия', facts: { points: 10, duration_min: 170, difficulty: 'medium' } }), ['Лиссабон', 'Lisbon', 'Lizbona'])
+  const porto = inCity(quest({ id: 422, title: 'Porto quest: bridges and azulejo', city: 'Porto', country: 'Португалия', facts: { points: 9, duration_min: 150, difficulty: 'hard' } }), ['Порту', 'Porto'])
+  const way = travel({ id: 423, title: 'Португальский путь вдоль побережья', country: 'Португалия', facts: { number_days: 12 } })
+  const found = [lisbon, way, porto]
+  const tiny = quest({ id: 424, title: 'Sintra quest', city: 'Sintra', country: 'Португалия', facts: { points: 5, duration_min: 60, difficulty: 'easy' } })
+  const arranged = (question: string) => arrangeSources(question, found, { pool: () => [lisbon, porto, tiny] })
+
+  it.each([
+    ['Which is shorter — the Lisbon quest or the Porto quest?', ['q422', 'q421']],
+    ['Какой квест короче — по Лиссабону или по Порту?', ['q422', 'q421']],
+    ['Który quest jest krótszy — po Lizbonie czy po Porto?', ['q422', 'q421']],
+    ['Which quest is longer, Lisbon or Porto?', ['q421', 'q422']],
+    ['Which quest is easier, Lisbon or Porto?', ['q421', 'q422']],
+    ['Which quest is harder, Lisbon or Porto?', ['q422', 'q421']],
+  ])('«%s» — названные квесты по порядку факта, статья — «рядом»', (question, expected) => {
+    const { sources } = arranged(question)
+    expect({ question, prompt: ids(withoutNearby(sources)), nearby: groupOf(sources, 'nearby') }).toEqual({ question, prompt: expected, nearby: ['t423'] })
+  })
+
+  it('первая карточка несёт сам ответ строкой «почему подходит»; квесты каталога, которых вопрос не называл, не добавляются', () => {
+    const { sources } = arranged('Which is shorter — the Lisbon quest or the Porto quest?')
+    expect(sources[0].why).toContain('150')
+    expect(ids(sources)).not.toContain('q424')
+  })
+
+  it('граница времени — условие, а не сравнение; квестов больше трёх или у одного нет факта — порядок прежний', () => {
+    const why = (question: string, cards: readonly AiSource[]) => arrangeSources(question, cards).sources.map((source) => source.why ?? '').join(' ')
+    expect(why('A quest shorter than 3 hours in Portugal', found)).not.toContain('самый')
+    expect(why('Quest in Portugal not longer than 3 hours', found)).not.toContain('самый')
+    const many = [lisbon, porto, tiny, inCity(quest({ id: 425, title: 'Braga quest', city: 'Braga', country: 'Португалия', facts: { duration_min: 90 } }), ['Braga'])]
+    expect(ids(withoutNearby(arrangeSources('Which quest in Portugal is shorter — the bridges or the Alfama one?', many).sources))).toEqual(ids(many))
+    const unknown = inCity(quest({ id: 426, title: 'Porto quest: wine', city: 'Porto', country: 'Португалия' }), ['Порту', 'Porto'])
+    expect(why('Which quest is shorter, Lisbon or Porto?', [lisbon, unknown])).not.toContain('самый')
+  })
+
+  it('«no longer» и вопрос не о квесте сравнением не считаются', () => {
+    for (const question of ['Is the quest no longer available?', 'Shorter route across Portugal']) {
+      const { sources } = arranged(question)
+      // Порядок по длительности не выставлен, строки-ответа «самый…» нет, статья осталась в подсказке.
+      expect({ question, why: sources.map((source) => source.why ?? ''), nearby: groupOf(sources, 'nearby') }).toEqual({ question, why: ['', '', ''], nearby: [] })
+    }
+  })
+})
