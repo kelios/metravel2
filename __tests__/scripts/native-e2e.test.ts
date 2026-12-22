@@ -108,7 +108,7 @@ describe('native e2e source and result contract', () => {
   });
 
   it('requires non-empty PNG evidence for every declared screenshot', () => {
-    const root = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'native-e2e-images-'));
+    const root = makeTempDir('native-e2e-images-');
     try {
       expect(() => assertScreenshotArtifacts(root, ['expected'])).toThrow();
       fs.writeFileSync(path.join(root, 'expected.png'), 'not a PNG');
