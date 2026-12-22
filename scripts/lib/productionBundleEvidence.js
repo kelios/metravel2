@@ -24,23 +24,22 @@ const BROWSER_FILES = new Set(['entry.js', 'app.json', 'app.config.js', 'metro.c
   'scripts/lib/granularChunkMerge.js', 'scripts/lib/scopedModuleIdFactory.js', 'scripts/lib/webChunkMetadataCodec.js', 'scripts/lib/webChunkMetadataRuntime.js',
   'scripts/lib/webMinifierConfig.js', 'scripts/lib/webOutput.js', 'scripts/lib/webRuntimeBrotli.js',
   'scripts/lib/webExpoManifestTransformer.js', 'scripts/lib/webCompilerEnvironment.js', 'scripts/build-web-safe.js'])
-const { COMPILER_ENV_CONTRACT, isSortedUnique, stripAndroidMarker,
+const { COMPILER_ENV_CONTRACT, LEGACY_COMPILER_ENV_CONTRACT, isSortedUnique,
   resolveCompilerEnvironment } = require('./webCompilerEnvironment')
 
 // The canonical wrapper already supplies the exact web export overrides to
 // both invocations. Re-check the actual child launch against the captured run
-// and the same Expo parser before starting export; Expo still owns dotenv
-// loading, so do not inject extra parsed secrets into the child's environment.
+// and the approved dotenv projection before starting export. Pass only the
+// verified in-memory child environment, never serialize its values.
 function verifyCompilerEnvironment(cwd, env) {
-  const childEnv = stripAndroidMarker(env)
-  const resolved = resolveCompilerEnvironment(cwd, childEnv)
+  const resolved = resolveCompilerEnvironment(cwd, env)
   let context, prodEnvFingerprint
   try {
     context = shapeContext(JSON.parse(fs.readFileSync(path.join(cwd, CONTEXT_FILE), 'utf8')))
     prodEnvFingerprint = hash(fs.readFileSync(path.join(cwd, '.env.prod')))
   }
   catch { throw new Error('Canonical web export compiler context unavailable or invalid') }
-  if (context.run_id !== childEnv.BUNDLE_BUDGET_RUN_ID || context.compiler_env_contract !== COMPILER_ENV_CONTRACT
+  if (context.run_id !== env.BUNDLE_BUDGET_RUN_ID || context.compiler_env_contract !== COMPILER_ENV_CONTRACT
       || context.compiled_env_fingerprint !== resolved.fingerprint
       || JSON.stringify(context.compiler_env_keys) !== JSON.stringify(resolved.keys)
       || JSON.stringify(context.dotenv_fingerprints) !== JSON.stringify(resolved.dotenv)
@@ -51,7 +50,7 @@ function verifyCompilerEnvironment(cwd, env) {
     const onlyActual = [...actual].filter(key => !expected.has(key))
     throw new Error(`Canonical web export compiler context mismatch; missing keys: ${onlyExpected.join(', ') || '<none>'}; added keys: ${onlyActual.join(', ') || '<none>'}; compare sanitized compiler names and dotenv digests`)
   }
-  return childEnv
+  return resolved.childEnv
 }
 
 function browserInputFingerprint(cwd, revision = 'HEAD') {
@@ -65,7 +64,7 @@ function browserInputFingerprint(cwd, revision = 'HEAD') {
 }
 
 function captureContext(cwd, envName, env = process.env) {
-  const { effective, keys, fingerprint, dotenv } = resolveCompilerEnvironment(cwd, env)
+  const { effective, childEnv, keys, fingerprint, dotenv } = resolveCompilerEnvironment(cwd, env)
   const commonDir = path.resolve(cwd, git(cwd, ['rev-parse', '--git-common-dir']))
   const canonicalRoot = fs.realpathSync(path.dirname(commonDir))
   const projectRoot = fs.realpathSync(cwd)
@@ -79,7 +78,7 @@ function captureContext(cwd, envName, env = process.env) {
   try {
     publicConfigFingerprint = execFileSync(process.execPath, ['-e',
       'process.stdout.write(require(process.argv[1]).getExpoPublicConfigRevision(process.argv[2]))',
-      require.resolve('./metroCacheInputs'), cwd], { cwd, env: effective, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
+      require.resolve('./metroCacheInputs'), cwd], { cwd, env: childEnv, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
     if (!/^[a-f0-9]{64}$/.test(publicConfigFingerprint)) throw new Error('Invalid config fingerprint')
   } catch { throw new Error('Unable to fingerprint the effective Expo public config') }
   const context = {
@@ -129,7 +128,7 @@ function shapeContext(value) {
   })
   // Legacy receipts lack this pair and remain readable; a current export
   // requires both fields and validates them against its own effective inputs.
-  if (hasCompilerDiagnostics && (value.compiler_env_contract !== COMPILER_ENV_CONTRACT
+  if (hasCompilerDiagnostics && (![COMPILER_ENV_CONTRACT, LEGACY_COMPILER_ENV_CONTRACT].includes(value.compiler_env_contract)
       || !isSortedUnique(value.compiler_env_keys)
       || JSON.stringify(value.public_env_keys) !== JSON.stringify(value.compiler_env_keys.filter(key => key.startsWith('EXPO_PUBLIC_'))))) {
     throw new Error('Invalid compiler environment diagnostics')
@@ -138,7 +137,7 @@ function shapeContext(value) {
     env: 'prod', source_sha: value.source_sha, source_dirty: value.source_dirty,
     browser_input_fingerprint: value.browser_input_fingerprint, layout, flags,
     compiled_env_fingerprint: value.compiled_env_fingerprint,
-    ...(hasCompilerDiagnostics ? { compiler_env_contract: COMPILER_ENV_CONTRACT, compiler_env_keys: value.compiler_env_keys } : {}),
+    ...(hasCompilerDiagnostics ? { compiler_env_contract: value.compiler_env_contract, compiler_env_keys: value.compiler_env_keys } : {}),
     public_env_keys: (value.public_env_keys || []).filter((key) => typeof key === 'string' && /^EXPO_PUBLIC_[A-Z0-9_]+$/.test(key)),
     dotenv_fingerprints: dotenv, prod_env_fingerprint: value.prod_env_fingerprint, budget_fingerprint: value.budget_fingerprint,
     expo_public_config_fingerprint: value.expo_public_config_fingerprint, expo_public_config_source: value.expo_public_config_source,
