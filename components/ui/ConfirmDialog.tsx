@@ -1,6 +1,6 @@
 import React, { useRef, useEffect, useLayoutEffect, useMemo, useState, useCallback } from 'react';
 import { Dialog, Portal } from '@/ui/paper';
-import { type ViewInstance, Dimensions, Modal, Text, StyleSheet, Platform, ScrollView, View } from 'react-native';
+import { type ViewInstance, Modal, Text, StyleSheet, Platform, ScrollView, View } from 'react-native';
 import type { LayoutChangeEvent, ViewStyle } from 'react-native';
 import Button from '@/components/ui/Button';
 import ButtonGroup from '@/components/ui/ButtonGroup';
@@ -46,7 +46,7 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
     const escapeOwnerRef = useRef({});
     const onCloseRef = useRef(onClose);
     onCloseRef.current = onClose;
-    const { width, isPhone, isLargePhone } = useResponsive();
+    const { width, height, isPhone, isLargePhone } = useResponsive();
     const isMobile = isPhoneLayout({ width, isPhone, isLargePhone });
     const colors = useThemedColors();
 
@@ -71,12 +71,13 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
             // внешнего (0,95 × 0,95 ширины и 0,85 от высоты самого диалога):
             // внутренняя панель выходила ниже содержимого, и сообщение сжималось
             // до одной строки внутри «карточки в карточке». Число у обоих слоёв
-            // одно, поэтому `maxWidth` здесь не нужен — потолок уже в ширине.
-            const window = Dimensions.get('window');
+            // одно, поэтому `maxWidth` здесь не нужен — потолок уже в ширине. Оба
+            // размера берём из `useResponsive`: он следит и за сменой одной высоты
+            // окна (разделённый экран), как раньше следил процент.
             return {
                 width: Math.round(isMobile ? width * 0.95 : Math.min(width * 0.9, 380)),
                 // Родитель — absoluteFill-обёртка Paper без собственного отступа.
-                maxHeight: Math.round(window.height * 0.85),
+                maxHeight: Math.round(height * 0.85),
                 // Потолка одного мало: на Android Paper добавляет диалогу
                 // `marginVertical: 44` (Dialog.tsx), и `0.85H + 88` перерастает H на
                 // низких окнах (телефон в альбомной, H≈369dp). Отрицательный запас
@@ -94,7 +95,7 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
             flexShrink: 1,
             ...padding,
         };
-    }, [isMobile, width]);
+    }, [isMobile, width, height]);
 
     // Гейт остановки Tab: `focusable` даёт `tabindex="0"`, а `useFocusTrap`
     // подхватывает всё с tabindex в свой цикл. Безусловный focusable добавил бы

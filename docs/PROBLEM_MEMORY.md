@@ -863,9 +863,11 @@ guard, падающий в CI на попытке обойти этот конт
   панель ниже содержимого, и сжимается единственный сжимаемый блок, сообщение.
   На Android `Surface` однослойный, там проценты работали.
 - Инвариант: в `style` Paper `Surface`/`Dialog` на native — только числа от окна
-  (`Dimensions.get('window')`), без процентных `width` / `maxWidth` / `maxHeight`.
+  из реактивного источника (`useResponsive`: ширина и высота), без процентных
+  `width` / `maxWidth` / `maxHeight`. Разовое чтение `Dimensions.get` не годится:
+  при смене одной высоты окна (разделённый экран) потолок остаётся старым.
 - Постоянный контроль: `__tests__/components/ConfirmDialog.test.tsx` («sizes both
-  native surface layers…»). Приёмка геометрии диалога — замером слоёв на
+  native surface layers…», «follows a height-only window change…»). Приёмка геометрии диалога — замером слоёв на
   симуляторе (`confirm-dialog-surface-outer-layer` против `confirm-dialog-surface`),
   а не только наличием кнопок: #1862 приняли без замера на устройстве.
 - Вход на устройстве без записи на прод: локальный прокси с подставным

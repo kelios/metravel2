@@ -1,4 +1,4 @@
-import { render, fireEvent, within } from '@testing-library/react-native'
+import { act, render, fireEvent, within } from '@testing-library/react-native'
 import { Dimensions, Platform, StyleSheet } from 'react-native'
 import ConfirmDialog from '@/components/ui/ConfirmDialog'
 
@@ -121,6 +121,24 @@ describe('ConfirmDialog', () => {
       for (const key of ['width', 'maxWidth', 'maxHeight', 'height']) {
         expect(typeof layer[key]).not.toBe('string')
       }
+    }
+  })
+
+  // Разделённый экран меняет одну высоту окна: потолок обязан идти за ней, иначе
+  // сообщение снова обрезается при свободном месте или кнопки уходят за край.
+  it('follows a height-only window change on native', async () => {
+    const initial = Dimensions.get('window')
+    const { getByTestId } = await render(<ConfirmDialog {...defaultProps} />)
+    try {
+      await act(async () => {
+        Dimensions.set({ window: { ...initial, height: Math.round(initial.height / 2) } })
+      })
+      expect(flattenStyle(getByTestId('confirm-dialog-surface').props.style).maxHeight)
+        .toBe(Math.round(Math.round(initial.height / 2) * 0.85))
+    } finally {
+      await act(async () => {
+        Dimensions.set({ window: initial })
+      })
     }
   })
 })
