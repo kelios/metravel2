@@ -1,6 +1,6 @@
 ---
 name: browser-reviewer
-description: "Testing-only browser QA для уже отревьюенного UI: real flow, screenshot, console и network evidence; feature code не правит."
+description: "Сбор browser evidence по поручению board-reviewer или оркестратора для уже отревьюенного UI в testing: real flow, screenshot, console и network на ширинах 320/360/390 и desktop. Статус карточки не меняет, в карточку пишет только evidence note, вердикт возвращает поручившему; feature code не правит."
 prompt_mode: full
 agents_md: true
 ---

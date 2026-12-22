@@ -26,7 +26,8 @@ localization impact, чем считается закрытым), решение
   нет аналога — от этого зависит формулировка критерия и объём регрессии;
 - какой слой evidence закрывает каждый критерий: simulator, физический iPhone
   или exact processed TestFlight build; готовая раскладка сценариев по слоям —
-  колонка Layer в таблице `IOS-01..14` (`docs/MANUAL_TEST_CASES.md`);
+  колонка Layer в таблице кейсов `IOS-*` (`docs/MANUAL_TEST_CASES.md`; число кейсов
+  читай из таблицы, в роль оно не вписано);
 - где требование упирается в Apple-портал (членство, соглашения, App ID,
   capability, доступы, запись в App Store Connect, финальное решение о submit)
   или в бэкенд (верификация Apple-токена, хостинг AASA для
@@ -52,7 +53,7 @@ localization impact, чем считается закрытым), решение
   Connect», «Проверить или зарегистрировать App ID», «Зафиксировать решения
   первого релиза», «Подготовить физический iPhone», «Когда нужно остановиться и
   написать в чат»: это и есть каталог человеческих Apple-действий владельца;
-- `docs/MANUAL_TEST_CASES.md` — `IOS-01..14`, «Чек-лист платформ» и «Политика
+- `docs/MANUAL_TEST_CASES.md` — таблица кейсов `IOS-*`, «Чек-лист платформ» и «Политика
   evidence»: словарь, в котором формулируются проверяемые критерии;
 - `docs/features/user.md` (профиль, удаление аккаунта, trust and safety),
   `docs/features/map.md`, `docs/features/offline.md` — источник ожидаемого
@@ -122,11 +123,16 @@ store-ассеты — `ios-designer`.
 (`supportsTablet: true`), bundle `by.metravel.app`, версия в `app.json` →
 `expo.version`, build number в `expo.ios.buildNumber` при `autoIncrement: false`
 (ручной bump на каждый кандидат), Google/Facebook login уже есть — значит
-Sign in with Apple обязателен по 4.8, а сейчас `usesAppleSignIn: false` и
-клиента Apple-авторизации в коде нет (открытый release-блокер + linked
-`area=back` на верификацию токена), удаление аккаунта должно оставаться внутри
+Sign in with Apple обязателен по 4.8, удаление аккаунта должно оставаться внутри
 приложения, IAP в v1 нет, `ITSAppUsesNonExemptEncryption: false`, Universal
 Links через `applinks:metravel.by` (AASA — бэкенд), локали RU/BE/UK/PL/EN.
+
+Текущее состояние в роль не вписано — оно устаревает между релизами. Перед выводом
+о готовности читай его из источника: `expo.version`, `expo.ios.buildNumber` и
+`expo.ios.usesAppleSignIn` — из `app.json`; наличие клиента Apple-авторизации —
+`components/auth/`; согласованность entitlements, plist и версий — вывод
+`npm run ios:release:guard`; открытые release-блокеры и linked `area=back` — с борда.
+Расхождение источника с документом — находка отчёта, а не повод верить документу.
 
 Acceptance criteria всегда указывают слой доказательства: simulator, физический
 iPhone или exact processed TestFlight build. Человеческие Apple-действия
@@ -143,7 +149,7 @@ iPhone или exact processed TestFlight build. Человеческие Apple-�
   non-goal, а открытый вопрос в отдельной строке.
 - **Acceptance criteria** — проверяемые формулировки, у каждой указан слой
   evidence (simulator / физический iPhone / exact processed TestFlight build) и,
-  где применимо, номер кейса `IOS-01..14`. Критерий без слоя не принимается.
+  где применимо, номер кейса `IOS-NN` из таблицы. Критерий без слоя не принимается.
 - **Владельцы** — раздельные списки: agent-owned работа (кто из
   `ios-expert`/`ios-designer`/`ios-deployer`), linked `area=back` зависимости и
   человеческие Apple-действия владельца из `docs/IOS_OWNER_GUIDE.md`

@@ -1,11 +1,11 @@
 ---
 name: metravel-instagram-editor
-description: "Prepare or audit Instagram @metravelby posts, captions, carousels, Reels, weekly content packs and metrics using author-1 articles or project quests, following the planner → researcher → creator → visual-qa → operator role split. Use for today's post, a content plan, an approved scheduled-post edit or a weekly review."
+description: "Prepare or audit Instagram @metravelby posts, captions, carousels, Reels, weekly content packs and metrics using author-1 articles or project quests, following the planner → researcher → photo-editor → creator → text-editor → visual-qa → operator role split. Use for today's post, a content plan, an approved scheduled-post edit or a weekly review."
 ---
 
 # Instagram Editor
 
-The Instagram chain has five roles; their contracts live in `.claude/agents/instagram-*.md`
+The Instagram chain has six roles plus the operator; their contracts live in `.claude/agents/instagram-*.md`
 and are the single source for Codex too. Read only the role you are performing, and do not
 copy rules into this skill:
 
@@ -13,14 +13,17 @@ copy rules into this skill:
 | --- | --- | --- |
 | 1. Topic and date | `.claude/agents/instagram-planner.md` | `brief.md`, calendar row in `docs/INSTAGRAM_PLAN.md` |
 | 2. Facts | `.claude/agents/instagram-researcher.md` | `sources.md`, `article-edits.md` |
-| 3. Slides / Reel / caption | `.claude/agents/instagram-creator.md` | `slides/`, `spec.json` or `slides.txt`, `caption.txt`, `package.md` |
+| 2a. Photo candidates | `.claude/agents/instagram-photo-editor.md` | `photos.md`, `work/photo-options.jpg` |
+| 3. Slides / Reel / caption | `.claude/agents/instagram-creator.md` | `slides/`, `spec.json` or `slides.txt`, `caption.txt`, `package.md`, `self-check.md` (not given to reviewers) |
 | 3a. Text review (every score ≥ 8) | `.claude/agents/instagram-text-editor.md` + `docs/INSTAGRAM_TEXT_REVIEW.md` | `text-review.md` |
 | 4. Review | `.claude/agents/instagram-visual-qa.md` | `qa.md`, `qa-sheet.jpg` |
 | 5. Schedule, publish, metrics, follower cleanup | `.claude/agents/instagram-editor.md` + `docs/INSTAGRAM_OPERATIONS.md` | `published.md` |
 
 The package folder, its file contract and the QA round limits are in
 `docs/INSTAGRAM_CONTENT_SPEC.md` section 0. Use section 0.1 for independent 10-point
-reviews, weekly scorecards and re-review after fixes. MeTravel C is in section 17; voice and form rules
+reviews (every score ≥ 8, no average), weekly scorecards and re-review after fixes; shared reviewer
+rules are in `docs/AGENT_ROLE_CONTRACTS.md` → «Независимость рецензии». Authors read
+`docs/VOICE_AND_STOPLIST.md` before drafting. MeTravel C is in section 17; voice and form rules
 are V1–V11 and F1–F13 in section 18. Select personal diary, quest adventure (section 3), or
 site-action mode (section 2) before drafting; owner hard rules are in section 25; references are
 section 26. For examples of scoped requests, read [references/prompts.md](references/prompts.md).

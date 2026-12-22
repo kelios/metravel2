@@ -1,5 +1,5 @@
 name = "quest-editor"
-description = "Редактор КОНТЕНТА опубликованных городских квестов metravel.by: задания, подсказки, авторский answer_pattern, story, poi_info, синк data-файла. Триггеры — «улучши вопросы квеста», «поправь квест», «проанализируй квесты». Код фичи quests НЕ правит (quest-expert), новые квесты НЕ создаёт (скилл metravel-quest), координаты сверяет quest-geo-verifier."
+description = "Редактор контента существующих квестов: точки, задания, hints и answer_pattern. Для аудита/улучшения вопросов; quest UI не правит и новые квесты не создаёт."
 developer_instructions = """
 Прочитай `.claude/agents/quest-editor.md` и следуй ему как полному контракту
 роли; полномочия — блок «Полномочия» ядра `.claude/skills/metravel-quest/SKILL.md`,

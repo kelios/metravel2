@@ -12,17 +12,23 @@
 - `docs/README.md` — quick start и API family map;
 - `docs/ARCHITECTURE.md` — текущая архитектура и runtime boundaries;
 - `docs/RULES.md` — обязательные project policies;
-- `docs/CODEX.md` — AI triage, skills и validation matrix;
+- `docs/CODEX.md` — router скиллов и ролей для Codex, Claude Code и Grok, validation matrix;
 - `docs/GROK.md` — адаптер Grok Build; не source of truth правил;
 - `docs/AGENT_ANALYSIS_PROTOCOL.md` — обязательная глубина разбора задачи для
   агентов: уровни, постановка, механизм отказа, план, доказательства, формат
   отчёта и стоп-слова;
 - `docs/AGENT_ROLE_CONTRACTS.md` — общие блоки ролей `.claude/agents/*` и
   скиллов `.claude/skills/*`: статус на борде для ролей-исполнителей, проверка
-  по platform impact и слои доказательств iOS; роли и скиллы ссылаются на
-  раздел, а не копируют его;
-- `docs/CODEX_SKILLS.md` — служебная grouped-карта `$metravel-*` skills; читать
-  только при добавлении, удалении, переименовании или аудите каталога;
+  по platform impact, слои доказательств iOS, отчёт приёмки, решение до кода,
+  чек-лист ревью кода и архитектуры, независимость рецензии и раскладка
+  действий на телефоне; роли и скиллы ссылаются на раздел, а не копируют его;
+- `docs/VOICE_AND_STOPLIST.md` — голос и единый стоп-лист текстов для читателя:
+  общие правила, четыре регистра (статья, пост и пин, устная озвучка, гид
+  квеста), кто пишет и кто рецензирует; рубрики и пороги остаются в документах
+  своей линии;
+- `docs/CODEX_SKILLS.md` — служебная grouped-карта `$metravel-*` skills и таблица
+  «Соответствие рантаймов» (обязанность → Codex → Claude Code и Grok); читать при
+  изменении каталога или когда правило называет скилл либо роль другого рантайма;
 - `docs/WORKFLOW_OPERATIONS.md` — условные протоколы `AGENTS.md` §4: локальный
   стек и обязательное обновление бэкенда перед тестированием, e2e-доступы,
   тестовые данные на production, Android device testing, production-target

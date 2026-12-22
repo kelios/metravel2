@@ -20,7 +20,10 @@ inputs возвращай director/test owner до capture, без исслед�
 Операционный бюджет и failed/completed scenes наследуются из checkpoint.
 Не повторяй passing scope при смене агента; trim пустого начала/конца — монтаж.
 
-Purpose-built driver; capture UI — поддерживаемый `cua_repl`. Команда готова
+Purpose-built driver; capture UI — в Codex поддерживаемый `cua_repl`, в Claude
+этого инструмента нет: запись идёт capture-командой из handoff через `Bash`
+(`xcrun simctl io … recordVideo`, `adb shell screenrecord`, XCTest helper).
+Команды в handoff нет — верни его director до capture. Команда готова
 до unlock следующего устройства. Secrets/private cuts/store authority — по
 skill. Выход до 10 строк. Claude `model: sonnet`; Codex dispatch — только
 `docs/CODEX.md` → `Media-agent dispatch`.

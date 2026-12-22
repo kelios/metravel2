@@ -407,7 +407,12 @@ npm run lighthouse:travel:desktop
   efficiency, and contract problems, then re-reviews the full resulting diff
   and reruns relevant code-level validation only. Browser/API runtime, e2e,
   simulator, and device QA remain in `testing`. A findings-only pass is
-  insufficient unless the user explicitly requested a read-only review.
+  insufficient unless the user explicitly requested a read-only review or the
+  diff takes the small-diff route below, where `code-review-gate` returns its
+  findings to the implementer. The shared criteria for every reviewer are
+  `docs/AGENT_ROLE_CONTRACTS.md` → «Чек-лист ревью кода и архитектуры»; an
+  `architecture` finding is returned to the implementer, never patched over by
+  the reviewer, because a reviewer's patch leaves the mechanism in place.
 - Prefer a dedicated `review-auditor` agent for independence; if agent
   delegation is unavailable, apply the same skill in the current agent. The
   reviewer re-reviews its own fixes and must not recursively launch another
@@ -784,7 +789,12 @@ not by the fastest patch that makes the symptom disappear.
 - Design non-trivial work before coding, proportionally to the decision.
   Start with the owning specialist; add analysis, design or architecture roles
   only for unresolved requirements, actual UX work or a distinct boundary/risk
-  decision. Independent review remains mandatory. Record the decision and
+  decision. Two cases are never left to the implementer alone: a level-L task,
+  or any task that adds a shared component, hook, store, query-key family or
+  dependency, goes to `web-architect` before code, and «actual UX work» — a new screen,
+  sheet, dialog or any block with two or more actions — goes to
+  `design-reviewer` before code. The form of the decision is
+  `docs/AGENT_ROLE_CONTRACTS.md` → «Решение до кода». Independent review remains mandatory. Record the decision and
   evidence in the task card; a multi-role ceremony is not an architectural fix.
 - "Minimal diff" in the workflow means no unrelated changes in the same commit;
   it never means choosing the cheaper of two designs. When the architectural

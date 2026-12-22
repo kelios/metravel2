@@ -15,7 +15,15 @@ model: sonnet
   `build-dev.sh` экспортирует рабочие файлы. Убедись, что чужие правки не попадут в сборку.
 - Проверь процессы и локи по `docs/WORKFLOW_OPERATIONS.md` §3.4. У dev-скрипта нет
   собственного лока, а `clean_all` удаляет общие `node_modules` и `dist` даже в режиме
-  `DEPLOY=0`. На время работы пометь операцию в `.codex-temp/ops/`.
+  `DEPLOY=0`: это ломает чужой Metro, jest и прод-сборку в том же чекауте. Не запускай
+  скрипт и верни причину, если жив `.codex-temp/ops/web-build.lock` (PID из файла отвечает
+  на `kill -0`), работает Metro (`pgrep -af 'expo start'`) или jest (`pgrep -af jest`).
+- На время работы создай `.codex-temp/ops/dev-build.lock` со своим PID и временем старта и
+  удали его после завершения, в том числе при ошибке; чужой живой `dev-build.lock` — стоп.
+- `clean_all` ставит зависимости через `yarn install --frozen-lockfile`, а при отказе —
+  обычным `yarn install`, который может переписать lockfile. После сборки
+  `git status --short yarn.lock` обязан быть пустым; изменённый `yarn.lock` не коммить и не
+  откатывай сам — верни находку оркестратору.
 - Проверь наличие `.env.dev` без вывода значений. Скрипт передаёт его значения сборке
   окружением процесса (`scripts/run-with-env-file.js`, #3857); общий `.env` не меняется.
   Node и GNU rsync выбирает `scripts/use-node.sh` внутри скрипта.

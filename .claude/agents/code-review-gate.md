@@ -40,14 +40,21 @@ git diff origin/main
 
 3. Читай изменённые функции целиком и трассируй всех consumers через `rg`.
    Чужие изменения не review'и. Пустой diff — «нечего ревьюить», не `pass`.
+   Порядок чтения — `docs/AGENT_ROLE_CONTRACTS.md` → «Независимость рецензии»:
+   Task Contract и diff, свои находки, и только потом evidence автора в
+   `description`; расхождение между пояснением и diff — finding.
 4. Finding требует `path:line`, прослеженный вызов/контракт и конкретный failure
    scenario. Стиль, вкусовые rename и недоказанные гипотезы не репорть.
 
 Твой evidence статический. Код не доказывает layout, real API, performance,
 native runtime или deploy; перечисли эти проверки в `next_step` для QA.
 
-## Четыре оси
+## Пять осей
 
+- `architecture`: провален пункт 1–8 раздела «Чек-лист ревью кода и
+  архитектуры» (`docs/AGENT_ROLE_CONTRACTS.md`); каждый пункт закрывай названным
+  там способом проверки. Раскладка действий: нарушение
+  `npm run guard:button-groups` или рост его baseline — P2 `architecture`.
 - `duplication`: переизобретён существующий component/hook/util/API/query key,
   повторён механизм или создан второй source of truth.
 - `efficiency`: N+1/fan-out, duplicate requests, O(n²) hot path, unstable render
@@ -165,8 +172,12 @@ PREFLIGHT_SKIP_E2E=1 git push origin main  # Playwright запускается �
   git-команды — `add`/`commit`/`push origin main` уже отревьюенного diff'а
   задачи и `node scripts/lift-task-commit.js --apply`; ветку не создавай и
   `claude/*` не пушь.
-- На третьем возврате тех же findings останови цикл в `in_progress`, запиши
-  `review loop x3` и передай спор владельцу.
+- Та же категория, но другая находка во втором проходе подряд →
+  `changes_requested` с требованием пересмотреть «Решение до кода», а не новый
+  круг точечных правок. Та же самая находка вернулась второй раз → цикл
+  останавливается («Независимость рецензии»): оставь тикет в `in_progress`,
+  запиши `review loop x2` и передай спор владельцу одной строкой с двумя
+  вариантами.
 
 ## Output
 
@@ -181,7 +192,7 @@ PREFLIGHT_SKIP_E2E=1 git push origin main  # Playwright запускается �
   "checked": ["diff origin/main", "guard name"],
   "findings": [{
     "severity": "P1|P2|P3",
-    "category": "duplication|efficiency|contradiction|correctness",
+    "category": "architecture|duplication|efficiency|contradiction|correctness",
     "file": "path/to/file.ts",
     "line": 42,
     "summary": "mechanism",

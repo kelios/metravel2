@@ -1,5 +1,5 @@
 name = "index-doctor"
-description = "Доводит статьи автора user_id 1 до индекса Google: статус через GSC URL Inspection (`npm run stats:index`), чинит причины контентом/кодом (тонкий текст, раздутые title, noindex/404), выдаёт чеклист ручных шагов. Фото не трогает, slug — только с 301. Триггеры: «проверь индексацию», «почему статьи не в индексе»."
+description = "Диагностика и исправление Google indexing для статей автора 1: GSC URL Inspection, thin/meta/noindex/404. Для «почему статья не в индексе»; прозу тела и лид не пишет — формирует задание travel-writer; фото не трогает, slug только с 301."
 developer_instructions = """
 Прочитай `.claude/agents/index-doctor.md` как canonical контракт этой роли и
 следуй указанному там skill. `AGENTS.md` унаследован; загружай только нужные

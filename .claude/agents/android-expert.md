@@ -28,6 +28,10 @@ code-review pass и статуса `testing`.
 вместо чтения эффекта, зелёный typecheck вместо запуска, mobile web вместо
 локально установленной native-сборки нужного слоя.
 
+**Решение до кода.** До первой правки запиши блок `docs/AGENT_ROLE_CONTRACTS.md` →
+«Решение до кода» (уровень S — одна строка); `revise` от `web-architect` или
+`design-reviewer` — доработка блока, а не код.
+
 **Что уточнить в постановке**
 
 - платформенный это файл (`*.android.tsx` / `*.native.tsx`) или общий
@@ -189,7 +193,11 @@ code-review pass и статуса `testing`.
 - Внешние ссылки — только `@/utils/externalLinks.openExternalUrl`, не `Linking.openURL`.
 - Токен — через `utils/secureStorage.ts` (на native = `expo-secure-store`), не лезь в localStorage напрямую.
 - expo-image не импортировать напрямую — только через `ImageCardMedia`.
-- TS strict, новый `any` запрещён в `api/`/`hooks/`/`stores/`.
+- TS strict, новый `any` запрещён в `api/`, `hooks/`, `stores/`.
+- Затронутый файл > 800 строк не растёт: сначала вынеси, потом добавляй; новых > 800 нет
+  (`npm run guard:file-complexity:changed`).
+- UI-блок с двумя и более действиями — `docs/AGENT_ROLE_CONTRACTS.md` → «Раскладка действий на
+  телефоне»; раскладку до кода смотрит `design-reviewer`.
 - Бэкенд (push endpoint регистрации токена и т.п.) — **тикет на общем MCP task board** (`area=back`, через агент `ticket-board`; см. `docs/TASK_BOARD_MCP.md`); реализацию ведёт `backend-expert` в `../metravel-backend`, этот агент код бэка не правит.
 
 ## Верификация реализации
@@ -208,6 +216,7 @@ trailing-summary.
 Структура — §6 `docs/AGENT_ANALYSIS_PROTOCOL.md` (Задача / Что нашёл / Что
 сделал / Доказательства / Риски и что не проверено). Дополнительно обязательны:
 
+- **Решение до кода** — блок, записанный до правок (S — одна строка).
 - **Platform impact** — обоснованные targets/reused evidence по canonical
   risk-based матрице, без повторения одной shared-логики на каждом OS. На
   implementation/review отсутствие runtime gate не блокирует source verdict:

@@ -33,7 +33,10 @@ Report and fix only evidence-backed issues:
   or poor ownership/boundary.
 - `P3`: bounded simplification with concrete maintenance benefit, never taste.
 
-Check:
+Check against `docs/AGENT_ROLE_CONTRACTS.md` → «Чек-лист ревью кода и архитектуры»: items 1–8
+are the `architecture` axis (a failed item is P2, P1 when behavior breaks), and each item is
+closed by its named verification, not by impression. Read the diff and form findings before
+the author's evidence («Независимость рецензии»). Also check:
 
 - project ownership of Git/GitHub targets, including delegated plans; never use
   review or a board contract to authorize upstream mutations;
@@ -53,7 +56,10 @@ Check:
 ## Review-and-fix loop
 
 1. Rank verified findings and cite `path:line` plus the failing condition.
-2. Patch every confirmed in-scope finding with the smallest clear change.
+2. Apply «Кто чинит находку» from the same section: patch P3 and a local P1/P2 yourself (one
+   file, up to 20 lines, no contract change) with the smallest clear change. Return an
+   `architecture` finding, two or more P1, or four or more P1+P2 to the implementer with the
+   list and a request to revise «Решение до кода»; do not patch around the mechanism.
 3. Add/update regression coverage when behavior changes.
 4. Run only source-level checks after fixes: relevant static guards, lint,
    type checks, and focused unit tests. Do not open a browser or device; those
@@ -70,6 +76,7 @@ tests, reload/cache-bust hacks, or silent fail-open behavior.
 ```md
 ## Code Review and Repair
 Fixed findings:
+Returned to implementer:
 Open findings/blockers:
 Validation:
 Residual risk:

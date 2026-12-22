@@ -1,5 +1,5 @@
 name = "backend-expert"
-description = "Диагностирует Django/DRF/PostGIS и выполняет порученные area=back задачи в каноническом backend-репозитории. Для API, моделей, миграций и серверной части спринта."
+description = "Бэкенд MeTravel (Django/DRF/PostGIS): диагностирует API и выполняет порученные area=back задачи в каноническом backend-репозитории. Для багов API, моделей, миграций и серверной части спринта."
 developer_instructions = '''
 Прочитай `.claude/agents/backend-expert.md` как canonical контракт этой роли и
 следуй указанному там skill. `AGENTS.md` унаследован; загружай только нужные

@@ -1,5 +1,5 @@
 name = "ios-reviewer"
-description = "Независимый code-only review-and-fix iOS-изменений MeTravel: Xcode/Expo contracts, entitlements/privacy, auth/storage/links/APNs, i18n/a11y и shared regressions; runtime QA остаётся стадии testing."
+description = "Независимый code-only review-and-fix iOS/shared diff: Expo/Xcode contracts, privacy, auth/storage, links/APNs, i18n/a11y и regressions. Runtime QA выполняет ios-tester в testing."
 developer_instructions = """
 Прочитай `.claude/agents/ios-reviewer.md` как canonical контракт этой роли и
 следуй указанному там skill. `AGENTS.md` унаследован; загружай только нужные

@@ -8,6 +8,8 @@ import path from 'node:path';
 // `.claude/skills` — тест смотрел только роли. Теперь он читает и скиллы.
 // #3472: у отчёта приёмки не было имени и формата — субагентам среда не дала
 // создать `REPORT.md`, оператор приёмки 21.11.2026 писал `RESULTS.txt`.
+// Декабрь 2026: решение до кода, чек-лист ревью, независимость рецензии и
+// раскладка действий — тоже общие разделы; роли кода и ревью держат ссылку.
 
 const SHARED_DOC = 'docs/AGENT_ROLE_CONTRACTS.md';
 const AGENTS_DIR = '.claude/agents';
@@ -19,6 +21,10 @@ const BOARD = 'Статус на борде (WIP-видимость)';
 const PLATFORM = 'Проверка по platform impact';
 const IOS_LAYERS = 'Слои доказательств iOS';
 const ACCEPTANCE_REPORT = 'Отчёт приёмки';
+const DECISION = 'Решение до кода';
+const REVIEW_CHECKLIST = 'Чек-лист ревью кода и архитектуры';
+const REVIEW_INDEPENDENCE = 'Независимость рецензии';
+const ACTION_LAYOUT = 'Раскладка действий на телефоне';
 
 const EXECUTOR_ROLES = [
   'achievements-expert',
@@ -30,13 +36,27 @@ const EXECUTOR_ROLES = [
   'travel-expert',
 ];
 const IOS_ROLES = ['ios-analyst', 'ios-architect', 'ios-designer', 'ios-expert', 'ios-reviewer'];
-const ACCEPTANCE_ROLES = ['board-reviewer', 'browser-reviewer', 'ios-tester'];
-const ROLE_SECTIONS: Record<string, string[]> = {
-  ...Object.fromEntries(EXECUTOR_ROLES.map((role) => [role, [BOARD, PLATFORM]])),
-  'dev-loop': [PLATFORM],
-  ...Object.fromEntries(IOS_ROLES.map((role) => [role, [IOS_LAYERS]])),
-  ...Object.fromEntries(ACCEPTANCE_ROLES.map((role) => [role, [ACCEPTANCE_REPORT]])),
+const ACCEPTANCE_ROLES = ['android-tester', 'board-reviewer', 'browser-reviewer', 'ios-tester'];
+// Пишут код: блок решения появляется в отчёте до первой правки.
+const DECISION_ROLES = [...EXECUTOR_ROLES, 'backend-expert', 'dev-loop', 'ios-expert'];
+// Проверяют код: общий чек-лист и порядок чтения «сначала diff, потом пояснения».
+const CODE_REVIEW_ROLES = ['code-review-gate', 'review-auditor'];
+// Роль входит в несколько групп (`ios-expert`, `dev-loop`) — разделы складываются.
+const ROLE_SECTIONS: Record<string, string[]> = {};
+const requireSections = (roleNames: string[], sections: string[]): void => {
+  for (const role of roleNames) ROLE_SECTIONS[role] = [...(ROLE_SECTIONS[role] ?? []), ...sections];
 };
+requireSections(EXECUTOR_ROLES, [BOARD, PLATFORM]);
+requireSections(['dev-loop'], [PLATFORM]);
+requireSections(IOS_ROLES, [IOS_LAYERS]);
+requireSections(ACCEPTANCE_ROLES, [ACCEPTANCE_REPORT]);
+requireSections(DECISION_ROLES, [DECISION]);
+requireSections(CODE_REVIEW_ROLES, [REVIEW_CHECKLIST, REVIEW_INDEPENDENCE]);
+// Read-only роли решения и рецензии, добавленные в декабре 2026.
+requireSections(['web-architect'], [DECISION]);
+requireSections(['design-reviewer'], [ACTION_LAYOUT, REVIEW_INDEPENDENCE]);
+requireSections(['quest-reviewer'], [REVIEW_INDEPENDENCE]);
+requireSections(['android-tester'], [ACTION_LAYOUT]);
 
 const PLATFORM_SKILLS = [
   'android-native-audit',
@@ -157,7 +177,18 @@ describe('agent role shared blocks (#3277)', () => {
 
   it('keeps the shared sections in one classified document', () => {
     const titles = sectionsOf(doc).map((section) => section.title);
-    expect(titles).toEqual(expect.arrayContaining([BOARD, PLATFORM, IOS_LAYERS, ACCEPTANCE_REPORT]));
+    expect(titles).toEqual(
+      expect.arrayContaining([
+        BOARD,
+        PLATFORM,
+        IOS_LAYERS,
+        ACCEPTANCE_REPORT,
+        DECISION,
+        REVIEW_CHECKLIST,
+        REVIEW_INDEPENDENCE,
+        ACTION_LAYOUT,
+      ])
+    );
     expect(readProjectFile('docs/INDEX.md')).toContain(`\`${SHARED_DOC}\``);
   });
 
@@ -171,6 +202,11 @@ describe('agent role shared blocks (#3277)', () => {
     }
     // Роль называет то же имя файла, а не своё.
     for (const role of ACCEPTANCE_ROLES) expect(roles[role]).toContain('RESULTS.txt');
+  });
+
+  it('names every code-writing role in the pre-code decision section', () => {
+    const decision = sectionsOf(doc).find((section) => section.title === DECISION)?.body ?? '';
+    for (const role of DECISION_ROLES) expect(decision).toContain(`\`${role}\``);
   });
 
   it.each(Object.entries(ROLE_SECTIONS))('%s links to its shared sections', (role, sections) => {

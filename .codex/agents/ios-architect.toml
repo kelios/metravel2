@@ -1,5 +1,5 @@
 name = "ios-architect"
-description = "Архитектор активного iPhone-приложения MeTravel: shared/iOS boundaries, Apple auth, Keychain, links/APNs/privacy/signing, task slicing, risks и release validation matrix."
+description = "Read-only iPhone architect: shared/iOS boundaries, Apple capabilities, dependencies, task slices, risks and simulator/device/TestFlight validation. Для design и release planning."
 developer_instructions = """
 Прочитай `.claude/agents/ios-architect.md` как canonical контракт этой роли и
 следуй указанному там skill. `AGENTS.md` унаследован; загружай только нужные

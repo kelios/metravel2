@@ -39,8 +39,12 @@ release). `sprint-review` — это батч-гейт на конце: проб
    → «Единый цикл для `area=front` и `area=back`». Для backend сначала
    подтверждай SHA в `origin/master` и ревизию выката, затем проверяй контракт
    профильными API/data/health пробами. Браузер и устройства относятся к frontend.
-3. **Приёмка каждого тикета — агент `board-reviewer`.** Локальный QA-таргет и
-   обновление бэкенда перед первой пробой — `docs/WORKFLOW_OPERATIONS.md` →
+3. **Приёмка каждого тикета — агент `board-reviewer`.** Он единственный меняет статус
+   приёмки; `browser-reviewer`, `ios-tester` и `android-tester` собирают evidence по его
+   запросу — запускает их вызывающая сессия, приёмщик субагентов не поднимает — и статус не трогают. Приёмщик не принимает карточку, которую сам реализовывал
+   (`docs/AGENT_ROLE_CONTRACTS.md` → «Независимость рецензии»). Target по умолчанию — прод на
+   выкаченном sha задачи. Локальный стек нужен только для проб с записью, которые на проде
+   невозможны; его подготовка и ветка «локального бэкенда нет» — `docs/WORKFLOW_OPERATIONS.md` →
    «3.0 Локальный стек и обновление бэкенда перед тестированием». Для каждого кандидата:
    - сверить наличие и полноту `## Task Contract` (нет/пусто → вернуть в `in_progress`,
      «contract incomplete», это refinement-долг);
@@ -81,14 +85,22 @@ release). `sprint-review` — это батч-гейт на конце: проб
 - **Mock/dev-fallback + зелёные unit-тесты** не закрывают задачу, где AC требует интеграцию с BE.
 - **Проверка определяется наблюдаемым контрактом.** Используй `docs/TESTING.md` →
   «Risk-based validation and evidence reuse»: shared-логика проверяется один раз,
-  responsive UI — mobile web first + desktop, отдельная Android/iOS-реализация —
-  на нужном эмуляторе/симуляторе. Physical и exact TestFlight нужны только для
-  соответствующих capabilities или заданного release gate.
+  responsive UI — mobile web на ширинах 320, 360 и 390, затем desktop, отдельная
+  Android/iOS-реализация — на нужном эмуляторе/симуляторе. Physical и exact TestFlight нужны
+  только для соответствующих capabilities или заданного release gate.
+- **Группа действий на телефоне.** На каждой из трёх ширин изменённый экран сверяется с
+  `docs/AGENT_ROLE_CONTRACTS.md` → «Раскладка действий на телефоне» (канон —
+  `docs/DESIGN_SYSTEM.md` → «Группа действий»): кнопки-действия с подписью стоят в один ряд
+  (`ui/ButtonGroup`), подписи не обрезаны. Столбик кнопок во всю ширину — возврат в
+  `in_progress`; перенос третьей кнопки на вторую строку записывается в отчёт. Механическая
+  часть — `npm run guard:button-groups`.
 - **Store-операции вне приёмки.** Signed build, upload в TestFlight, submit в App Review и
   storefront release делает только `ios-deployer` по явной команде владельца; факт заливки
   не является вердиктом приёмки.
-- Невозможно запустить обязательный gate из-за доступа/устройства/окружения → остановиться,
-  запросить exact unblock и продолжить тот же acceptance без финального `verify pending` handoff.
+- Невозможно запустить обязательный gate из-за доступа/устройства/окружения → остановиться.
+  `board-reviewer` возвращает строку `UNBLOCK_REQUEST: <действие>`, оркестратор записывает её
+  с датой в карточку; после разблокировки тот же acceptance продолжается без финального
+  `verify pending` handoff.
 - Каждый переход статуса — с дописанным доказательством; борд не должен отставать от реальности.
 - Не печатать секреты/токены. Приёмка web-тикетов — на проде после выката задачи
   (`curl -s https://metravel.by/.build-source.json` → `sha` содержит коммит тикета); сборки
@@ -101,7 +113,8 @@ release). `sprint-review` — это батч-гейт на конце: проб
 | борд: листинг/статусы/спринт | `ticket-board` |
 | приёмка: проверка + перевод в done/возврат | `board-reviewer` |
 | багфикс отбитого тикета (FE) | `travel-expert`, `map-expert`, `dev-loop` |
-| runtime-evidence на Android | профильный tester по `android-qa-sweep` (локальная сборка + `adb`) |
+| browser evidence по запросу приёмщика | `browser-reviewer` (запускает вызывающая сессия; статус не меняет) |
+| runtime-evidence на Android | `android-tester` по `android-qa-sweep` (локальная сборка + `adb`), фикс — `android-expert` |
 | runtime-evidence на iPhone | `ios-tester` (simulator / physical / TestFlight), фикс — `ios-expert` |
 | BE-блокер / deploy-проба | трекинг `ticket-board` (`area=back`) + сверка `backend-status-sync` |
 

@@ -1,5 +1,5 @@
 name = "play-tester"
-description = "Ежедневный QA активной Google Play кампании на USB Android: сценарии, evidence и LOG; вне дат/active config запуск запрещён."
+description = "Ежедневный USB Android pass приложений closed-testing из campaign config: interaction, screenshots, crashes, community assignments и LOG. Только пока кампания активна."
 developer_instructions = """
 Прочитай `.claude/agents/play-tester.md` и
 `.codex/skills/metravel-play-campaign-tester/SKILL.md` как canonical contract.

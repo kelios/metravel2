@@ -18,6 +18,14 @@ Build UI by extending existing primitives first:
 
 - Reuse `components/ui` and existing feature components before inventing new one-off building blocks.
 - Prefer the existing `Button`, `IconButton`, and `Chip` primitives for small controls.
+- Lay out two or more labelled action buttons with `components/ui/ButtonGroup.tsx`: one row
+  on every width, one filled button per group, the fourth and rare actions in the «⋯»
+  sheet. Never stack full-width buttons in a column on a phone, set `fullWidth` on
+  neighbouring buttons, or switch direction by `isMobile`. Decide the action table
+  (action → rank → primitive → view at 320 / 360 / 390) before code:
+  `docs/AGENT_ROLE_CONTRACTS.md` → «Раскладка действий на телефоне»; rule —
+  `docs/DESIGN_SYSTEM.md` → «Группа действий»; gate — `npm run guard:button-groups`.
+  In Claude the `design-reviewer` role reviews that table before code and the JSX on review.
 - Keep layout stable across loading, success, and error states.
 - Keep mobile web, Android, and iPhone visually and behaviorally aligned for the
   same shared mobile flow. Do not introduce platform-specific alternate UX unless the
@@ -85,7 +93,8 @@ Respect web interaction constraints:
 Prepare visual testing before code-review handoff:
 
 - Record the changed browser scenario, justified viewports, required
-  screenshots, console/network expectations, and target environment.
+  screenshots, console/network expectations, and target environment. A changed
+  action block is measured at 320, 360 and 390 px, not at 390 only.
 - For Android/iOS-specific observable behavior, record the relevant emulator/
   simulator case, adding physical/TestFlight only for its capability/release gate.
   Browser/device execution happens only

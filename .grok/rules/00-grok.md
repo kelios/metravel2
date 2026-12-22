@@ -30,8 +30,13 @@ Travel/map/profile/achievements/quests — соответствующий `$metr
 
 Выбирай независимые роли через `spawn_subagent` по `AGENTS.md` §4:
 
+- решение до кода (уровень L, новый общий компонент, хук, стор, зависимость) →
+  `web-architect`; экран или блок с двумя и более действиями → `design-reviewer`
 - code review → `code-review-gate` для малого diff, `review-auditor` перед
   `code-review-gate` для остальных изменений
+- текст для читателя → рецензент своей линии до записи на прод:
+  `travel-article-reviewer`, `instagram-text-editor`, `film-reviewer`, `quest-reviewer`
+- Android-приёмка в `testing` → `android-tester`, iPhone → `ios-tester`
 - frontend-тикет в `testing` → `board-reviewer` для платформ из Task Contract
 - операции борда → `ticket-board`
 - доменный expert, если роль независима
@@ -53,6 +58,8 @@ Travel/map/profile/achievements/quests — соответствующий `$metr
 
 Сначала `search_tool` query `metravel task`. Имена: `metravel-task-board__metravel_task_*`.
 PreToolUse-хуки в `.grok/hooks/` держат контракт карточки и `review → testing`.
+Гейта занятости карточки здесь нет: перед взятием карточки в работу —
+`node .claude/hooks/task-claim.mjs show --task <id>` (`AGENTS.md` §2).
 Если PostToolUse-контекст не дошёл, прочитай карточку. Для backend передай её владельцу backend checkout. Для frontend выбери ревью по §4.6 либо приёмку заявленных платформ по фактическому статусу.
 
 Секреты не печатать.

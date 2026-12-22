@@ -40,9 +40,12 @@ quality-gate lock — в §5 «Validation и handoff».
 выдаёт ложные дефекты фронта («поле не сохраняется», «404 на новом эндпоинте»),
 которые уходят в карточки и съедают проход. Пропуск шага — не экономия времени.
 
-`../metravel-backend` — симлинк на `/Users/juliasavran/Sites/metravel/metravel`,
-это один и тот же checkout: и читаемый агентами исходник, и то, что реально
-запускается локально.
+На машине, где стек установлен, `../metravel-backend` — симлинк на
+`/Users/juliasavran/Sites/metravel/metravel`, это один и тот же checkout: и
+читаемый агентами исходник, и то, что реально запускается локально. Абсолютные
+пути `/Users/juliasavran/Sites/metravel/…` ниже относятся только к такой машине.
+На машине без стека `../metravel-backend` — обычный клон для чтения исходника,
+команды обновления и запуска к ней не применяются — см. «Локального бэкенда нет».
 
 Перед обновлением проверь владельца активной backend-работы и
 `git -C ../metravel-backend status --short --branch`. Если checkout занят или
@@ -98,7 +101,10 @@ node scripts/local-stack-preflight.js --api http://127.0.0.1:8010   # свой �
 
 Он отказывает с кодом причины: `PORT_DOCKER_CONTAINER` — порт опубликован
 docker-контейнером (на маке его слушает проброс colima `ssh`, а не python;
-09.12.2026 на :8000 так стоял `metravel-app-1` из полного compose бэкенда и
+09.12.2026 на :8000 так стоял контейнер приложения из полного compose бэкенда —
+`metravel-app-1` по схеме имён Compose v2, прежнее `metravel_app_1` больше не
+существует; в команды имя не вписывается, его даёт `docker ps` или резолвер
+`scripts/deploy-target.sh` — и
 отвечал 500 `FIELD_ENCRYPTION_KEY …`), `API_NOT_200` с текстом исключения
 Django, `MIGRATIONS_UNAPPLIED` со списком, `BACKEND_BEHIND` (сверка с последним
 `fetch`), `ENV_API_URL` и `ENV_IS_LOCAL_API`. Чужой контейнер без нужды не останавливают: бэкенд с
@@ -151,6 +157,28 @@ EXPO_PUBLIC_IS_LOCAL_API=false
 `SameSite=Lax; Secure`, same-site между `localhost:8081` и `localhost:8000`
 держится. Устройство целится на тот же бэкенд по текущему LAN-IP мака
 (`ipconfig getifaddr en0`) с `EXPO_PUBLIC_IS_LOCAL_API=true`.
+
+#### Локального бэкенда нет
+
+Ветка для машины без стека: нет docker, нет каталога
+`/Users/juliasavran/Sites/metravel/` или `npm run local:preflight` отказал и
+поднять бэкенд в этой сессии нечем. Это штатное состояние второй рабочей
+машины, а не поломка: стек «на всякий случай» не разворачивается.
+
+- **Чтение** идёт против production: напрямую или через локальный read-only
+  прокси к нему — launch-конфиг `Api Proxy 4622` из `.claude/launch.json`
+  (`.claude/prod-server.js`, upstream `https://metravel.by`), фронт запускается с
+  `EXPO_PUBLIC_API_URL=http://localhost:4622`. Evidence note называет target
+  «прод через прокси» и sha из `/.build-source.json`.
+- **Запись запрещена.** Прокси методы не фильтрует — запрет держит исполнитель:
+  никаких сохранений, ответов квеста, жалоб и других продуктовых POST/PUT/DELETE.
+  Счётчик просмотра статьи (`POST …/view/`) в пробе перехватывается, а не
+  отправляется.
+- **Сценарий с записью** на такой машине не `fail` и не дефект карточки: приёмщик
+  возвращает `UNBLOCK_REQUEST: <действие>` (прогнать сценарий на машине со стеком
+  или обратимо на проде данными e2e-аккаунта по §3.1.1), оркестратор пишет эту
+  строку с датой в карточку, приёмка продолжается после ответа. Остальные
+  критерии карточки проверяются на проде в том же проходе.
 
 #### Один Metro на машину, порт 8081
 
@@ -559,14 +587,18 @@ deny → allow → Settings → retry снимают на свежепостав
   evidence: точный URL, viewport/browser/DPR, auth/cache state, число запросов,
   байты, коды ответов и фактический размер выбранного media-варианта; для
   Android — тот же flow и сетевой/byte замер на устройстве, когда Android в scope.
-- После явным образом разрешённого deploy повтори тот же сценарий на живом URL и
+- После выката повтори тот же сценарий на живом URL и
   сравни before/after. Локальная production-сборка, preview с production API,
   unit/e2e с mock media primitive, успешный deploy log и post-build guard не
   являются post-deploy production evidence.
-- Если deploy не входил в разрешённый scope или production ещё не обновлён,
-  не утверждай «исправлено на проде». Если deploy/production probe обязателен
-  для текущей приёмки, остановись и запроси точную deploy authorization или
-  результат владельца; не заканчивай проход parking-статусом. `testing`
+- Пока production не содержит sha задачи (`/.build-source.json`), не утверждай
+  «исправлено на проде». Выкат web-фронтенда — штатный шаг пайплайна после push
+  (`AGENTS.md`, правило владельца 20.09.2026): отдельная deploy authorization не
+  запрашивается, приёмщик возвращает оркестратору запрос на выкат
+  (`frontend-deployer`, `DEPLOY_QUIET=1 scripts/deploy-prod.sh <sha>`, §3.5) и
+  продолжает приёмку после него. Выкат бэкенда идёт по регламенту своей области;
+  store-операции Android/iOS штатным шагом не являются и требуют отдельной
+  команды владельца. Проход не заканчивается parking-статусом: `testing`
   допустим только для записанного exact retest/temporal gate.
 - При прямой приёмке backend-задачи используй только доступные релевантные
   backend source/API/production probes. Client/browser/device evidence относится

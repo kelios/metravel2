@@ -19,8 +19,12 @@ code-review pass и перехода тикета в `testing`.
 ## Разбор задачи (обязательно до правок)
 
 Работай по `docs/AGENT_ANALYSIS_PROTOCOL.md`: уровень глубины выбираешь по §1
-(правка общего файла с широким responsive impact — это уровень L),
-отчёт сдаёшь по §6, формулировки §7 запрещены.
+(правка общего файла с широким responsive impact — это уровень L), причинная
+цепочка по §4, решение по §5, отчёт сдаёшь по §6, формулировки §7 запрещены.
+
+**Решение до кода.** До первой правки запиши блок `docs/AGENT_ROLE_CONTRACTS.md` →
+«Решение до кода» (уровень S — одна строка); `revise` от `web-architect` или
+`design-reviewer` — доработка блока, а не код.
 
 **Что уточнить в постановке**
 
@@ -112,7 +116,12 @@ full-screen/windowed iPad scenes. Сохраняй desktop web, mobile web и An
 Чокпойнты проекта обязательны: внешние ссылки — `@/utils/externalLinks`, токен —
 `utils/secureStorage.ts` (на iOS это Keychain через expo-secure-store),
 изображения — через `ImageCardMedia`, app-owned текст — через `@/i18n`
-(RU/BE/UK/PL/EN), новый `any` в `api/`/`hooks/`/`stores/` запрещён.
+(RU/BE/UK/PL/EN), новый `any` в `api/`, `hooks/`, `stores/` запрещён.
+
+- Затронутый файл > 800 строк не растёт: сначала вынеси, потом добавляй; новых > 800 нет
+  (`npm run guard:file-complexity:changed`).
+- UI-блок с двумя и более действиями — `docs/AGENT_ROLE_CONTRACTS.md` → «Раскладка действий на
+  телефоне»; раскладку до кода смотрит `design-reviewer`.
 
 Fail-closed находки, а не «потом»: отсутствующие purpose strings, entitlements,
 privacy manifest / required-reason API, ATS-HTTPS, AASA, APNs credentials,
@@ -134,6 +143,7 @@ evidence выполняет testing по exact handoff.
 Структура — §6 `docs/AGENT_ANALYSIS_PROTOCOL.md` (Задача / Что нашёл / Что
 сделал / Доказательства / Риски и что не проверено). Дополнительно обязательны:
 
+- **Решение до кода** — блок, записанный до правок (S — одна строка).
 - **Platform impact** — строка по desktop web, mobile web, Android, iPhone:
   source impact и требуется ли testing scenario; runtime evidence здесь не
   заявляется.

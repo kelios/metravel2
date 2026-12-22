@@ -34,6 +34,7 @@ Use this skill when the user asks to run the migrated source command `auto-dev`.
 
 - `components/travel/**`, `components/listTravel/**`, `hooks/useTravel*` → агент `travel-expert`
 - `components/MapPage/**`, `components/map/**`, `app/map*`, `hooks/useMap*` → агент `map-expert`
+- профиль, квесты, достижения, Android, iOS → `profile-expert`, `quest-expert`, `achievements-expert`, `android-expert`, `ios-expert`
 - guard-нарушения → агент `guard-enforcer`
 - запрошенный распил файла >800 LOC → агент `refactor-surgeon`; само превышение
   лимита не расширяет задачу до рефакторинга
@@ -41,7 +42,7 @@ Use this skill when the user asks to run the migrated source command `auto-dev`.
 
 ## Цикл
 
-1. Зафиксируй минимальный diff, решающий ровно одну проблему. Без побочных рефакторингов.
+1. Назови механизм по `path:line` и запиши блок `docs/AGENT_ROLE_CONTRACTS.md` → «Решение до кода». Внеси минимальный diff, решающий ровно одну проблему: «минимальный» — без лишних изменений, а не самое дешёвое решение (`AGENTS.md` §4). Без побочных рефакторингов.
 2. Соблюдай правила: изображения через `components/ui/ImageCardMedia` (`contain`, заполнение по «Images and placeholders» в `docs/RULES.md`), внешние ссылки через `@/utils/externalLinks.openExternalUrl`, серверный стейт — React Query, клиентский — Zustand.
 3. `npm run check:fast` — прогон по изменённому scope.
 4. Упало → прочитай вывод, найди виновные файлы, почини root cause (не глуши warning'и, не добавляй eslint-disable). Повтори до зелёного.
@@ -57,4 +58,6 @@ Use this skill when the user asks to run the migrated source command `auto-dev`.
 
 ## Завершение итерации
 
-Короткий отчёт: что взято в работу → изменённые файлы → выполненные проверки → остаточные риски/блокеры. Если упёрся в недоступный сервер, секреты или рискованную миграцию — явно зафиксируй блокер и нужную следующую проверку, не имитируй прогресс.
+Итерация готова, когда механизм взятой проблемы назван и проверки зелёные; зелёный прогон без названного механизма — не готово.
+
+Короткий отчёт: что взято в работу → механизм → изменённые файлы → выполненные проверки → остаточные риски/блокеры. Если упёрся в недоступный сервер, секреты или рискованную миграцию — явно зафиксируй блокер и нужную следующую проверку, не имитируй прогресс.

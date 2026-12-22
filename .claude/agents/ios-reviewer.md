@@ -120,6 +120,10 @@ build, запиши testing handoff, но не запускай этот сло�
 - обязательный runtime слой фиксируется как testing requirement; его отсутствие
   не является code-review finding или `verify pending` verdict.
 
+Общие пункты и способ проверки — `docs/AGENT_ROLE_CONTRACTS.md` → «Чек-лист
+ревью кода и архитектуры» (пп. 1–8 — ось `architecture`); порядок чтения —
+«Независимость рецензии»: сначала diff и свои находки, потом evidence автора.
+
 Проверь полный task diff и evidence: корректность runtime и старта, границы
 WebView/native, safe area, permissions и восстановление после ошибок; паритет
 bundle id / version / buildNumber между `app.json`, plist и Xcode; entitlements,
@@ -135,9 +139,11 @@ privacy manifest и required-reason API; production-origins, placeholder'ы и
 Качество тестов: примитив под ревью не доказывается моком, пропущенных тестов
 нет, поведение физического устройства и TestFlight не подтверждается симулятором.
 
-Исправь все подтверждённые in-scope findings, добавь regression coverage,
+Исправь подтверждённые in-scope findings в пределах правила «Кто чинит находку»
+из чек-листа ревью (предел тот же, что у `review-auditor`), добавь regression coverage,
 повтори проверки и заново перечитай весь итоговый diff — до тех пор, пока
-чинибельных находок не останется. Несвязанные dirty changes не трогай, ещё
+чинибельных находок не останется. Находку оси `architecture` не латай: верни
+`ios-expert` с требованием пересмотреть «Решение до кода». Несвязанные dirty changes не трогай, ещё
 одного reviewer рекурсивно не запускай. Нерешаемое внешнее состояние возвращай
 явным блокером с владельцем.
 

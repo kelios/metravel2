@@ -1,8 +1,50 @@
 # Codex skills
 
-Служебная карта project skills. Читать её только при добавлении, удалении,
+Служебная карта project skills. Читать её при добавлении, удалении,
 переименовании или аудите каталога; обычная задача выбирает skill из runtime
-catalog по frontmatter `description`.
+catalog по frontmatter `description`. Раздел «Соответствие рантаймов» нужен,
+когда правило называет скилл или роль другого рантайма.
+
+## Соответствие рантаймов
+
+Одна обязанность — три способа её вызвать. Источник процедуры один; остальные
+рантаймы читают его, а не держат копию.
+
+- **Codex** вызывает `$metravel-<имя>` — `.codex/skills/metravel-<имя>/SKILL.md`. Роль
+  Claude доступна ему адаптером `.codex/agents/<роль>.toml`, общий скилл Claude —
+  зеркалом `.agents/skills/<скилл>/`.
+- **Claude Code** вызывает роль через Agent tool (`.claude/agents/<роль>.md`) и скилл
+  через Skill (`.claude/skills/<скилл>/`). `$metravel-<имя>` как Skill ему не виден: он
+  читает файл `.codex/skills/metravel-<имя>/SKILL.md` по пути или берёт роль из той же
+  строки таблицы.
+- **Grok** получает роли из `.grok/agents/` (генерируются из `.claude/agents/`), скиллы —
+  из `.agents/skills/`; детали — `docs/GROK.md`.
+- **Copilot** субагентов не запускает: работает по `.github/copilot-instructions.md` и
+  зеркалу `.github/skills/`.
+
+| Обязанность | Codex | Claude Code и Grok |
+| --- | --- | --- |
+| Оркестрация и пайплайн карточки | `$metravel-codex-orchestrator`, `$metravel-agent-workflow` | основная сессия; скилл `ticket-flow`, команды `/ticket`, `/auto-dev` |
+| Фича, багфикс, рефакторинг | `$metravel-feature-builder`, `$metravel-domain-router`, `$metravel-*-expert`, `$metravel-refactor-surgeon` | роли `travel-expert`, `map-expert`, `profile-expert`, `quest-expert`, `achievements-expert`, `refactor-surgeon`, `dev-loop`; команда `/bugfix` |
+| Решение до кода, архитектура | `$metravel-system-architect` | роль `web-architect`; iPhone — `ios-architect`; сквозной аудит — скилл `review-architecture` |
+| Раскладка и правила UI | `$metravel-ui-guardrails`, `$metravel-design-auditor`, `$metravel-i18n-guardrails` | роль `design-reviewer`; скиллы `metravel-screen-redesign`, `metravel-page-new`, `metravel-design-audit`, `metravel-design-system`, `review-uiux` |
+| Ревью кода | `$metravel-code-reviewer`, `$metravel-security-reviewer` | роли `review-auditor` → `code-review-gate`; команда `/review-gate`; скиллы `review-code`, `review-security` |
+| Тесты и стражи | `$metravel-test-writer`, `$metravel-test-runner`, `$metravel-e2e-runner`, `$metravel-quality-fixer`, `$metravel-release-checks` | роли `test-author`, `guard-enforcer`; команды `/check-fast`, `/preflight`, `/guard-all` |
+| Приёмка web | `$metravel-browser-reviewer`, `$metravel-qa-agent`, `$metravel-sprint-reviewer` | роли `browser-reviewer`, `qa-ux-reviewer`, `board-reviewer`; скилл `sprint-review` |
+| Android | `$metravel-android-developer`, `$metravel-mobile-tester`, `$metravel-android-portable-builder`, `$metravel-google-play-operator` | роли `android-expert`, `android-tester`, `android-publisher`; скиллы `android-qa-sweep`, `android-native-audit`, `android-release` |
+| iPhone | `$metravel-ios-analyst`, `-architect`, `-designer`, `-developer`, `-reviewer`, `-tester`, `-release-operator` | роли `ios-analyst`, `ios-architect`, `ios-designer`, `ios-expert`, `ios-reviewer`, `ios-tester`, `ios-deployer`; скиллы `ios-qa-sweep`, `ios-device-qa`, `ios-release` |
+| Борд | `$metravel-problem-memory` → `$metravel-task-contract` → `$metravel-ticket-board` | роли `problem-memory`, `ticket-board`; скилл `metravel-issue` |
+| Backend | `$metravel-backend-diagnostician` | роли `backend-expert`, `backend-status-sync`; правила — `../metravel-backend/AGENTS.md` |
+| Выкат и прод | `$metravel-devops-agent`, `$metravel-production-smoke` | роли `frontend-deployer`, `dev-deployer`, `prod-smoke`, `site-watcher`, `db-backup`, `prod-job-supervisor` |
+| Статьи автора 1 | `$metravel-article-editor-agent`, `$metravel-seo-index-operator` | скилл `metravel-travel-article`; роли `travel-writer` → `travel-article-reviewer`, `metravel-seo-expert`, `index-doctor`, `stale-facts-detector` |
+| Квесты: контент | `$metravel-quest-writer`, `$metravel-quest-editor`, `$metravel-quest-geo-verifier`, `$metravel-quest-playthrough-reviewer` | скиллы `metravel-quest`, `metravel-quest-finale`, `metravel-quest-geocheck`; роли `quest-editor`, `quest-geo-verifier`, `quest-reviewer`, `quest-translator`, `quest-friction-analyst` |
+| Instagram, Pinterest | `$metravel-instagram-editor`, `$metravel-instagram-visuals` | команда `/instagram`; роли `instagram-planner`, `instagram-researcher`, `instagram-photo-editor`, `instagram-creator`, `instagram-text-editor`, `instagram-visual-qa`, `instagram-editor`; скилл `metravel-pinterest` |
+| Фильмы и рилсы | зеркала `.agents/skills/metravel-travel-film`, `metravel-animated-reels` | те же скиллы; роли `film-screenwriter`, `film-narrator`, `film-reviewer`, `film-editor`, `reel-animator` |
+| Рост, SEO, производительность | `$metravel-growth-analyst`, `$metravel-seo-index-operator`, `$metravel-performance-analyst` | роли `growth-analyst`, `seo-daily`, `topic-scout`, `competitor-watcher`; скиллы `metravel-seo-audit`, `review-performance` |
+| Документы и промпты | `$metravel-docs-maintainer`, `$metravel-prompt-maintainer` | основная сессия по тем же `SKILL.md`, отдельной роли нет |
+
+Обязанности нет в таблице — ищи её в «Семейства» ниже и в списке ролей Agent tool.
+Новая роль или скилл добавляется строкой сюда в том же изменении, что и сам файл.
 
 ## Семейства
 
@@ -101,7 +143,10 @@ triggers и ограничения принадлежат frontmatter/`SKILL.md`
   `npm run sync:copilot-skills:check` (входит в `npm run lint`) и `audit:prompts`.
 - `.claude/agents` — источник ролей; `.codex/agents/*.toml` — короткие adapters
   к matching `.claude/agents/<name>.md`, без отдельной копии role policy.
-  `audit:prompts` проверяет delegation, metadata и существование источника.
+  `audit:prompts` проверяет delegation, metadata, существование источника и
+  совпадение `description` адаптера с ролью. Описание адаптера руками не правят:
+  после правки frontmatter роли —
+  `node .codex/skills/metravel-prompt-maintainer/scripts/sync-codex-agent-descriptions.js`.
   `.grok/agents` генерируется через `node .grok/scripts/sync-agents.mjs` и
   сверяется без записи в `npm run audit:prompts`.
   Аудит также читает описания всех слэш-команд из `.claude/commands/`.

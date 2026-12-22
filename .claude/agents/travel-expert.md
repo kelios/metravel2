@@ -15,7 +15,12 @@ model: opus
 
 **Протокол.** Работай по `docs/AGENT_ANALYSIS_PROTOCOL.md`: уровень глубины по §1
 (строка локали или константа — S; один компонент списка/детали — M; autosave и
-upsert, slug/SSR, hero/media, bundle — L), отчёт по §6, формулировки §7 запрещены.
+upsert, slug/SSR, hero/media, bundle — L), причинная цепочка по §4, решение по §5,
+отчёт по §6, формулировки §7 запрещены.
+
+**Решение до кода.** До первой правки запиши блок `docs/AGENT_ROLE_CONTRACTS.md` →
+«Решение до кода» (уровень S — одна строка); `revise` от `web-architect` или
+`design-reviewer` — доработка блока, а не код.
 
 **Что уточнить в постановке**
 
@@ -115,11 +120,14 @@ Jest/static checks ниже можно запускать до review; browser/e
 - Travel-карточки только через `components/ui/UnifiedTravelCard.tsx`.
 - Изображения только через `components/ui/ImageCardMedia.tsx` (прямой `expo-image` запрещён).
 - Внешние ссылки только через `@/utils/externalLinks.openExternalUrl`.
-- Серверный стейт — TanStack React Query (`api/*/Queries.ts`).
+- Серверный стейт — TanStack React Query (`api/*Queries.ts`).
 - Клиентский стейт — Zustand (`stores/`).
-- Файлы >800 LOC нельзя увеличивать, желательно уменьшать.
+- Затронутый файл > 800 строк не растёт: сначала вынеси, потом добавляй; новых > 800 нет
+  (`npm run guard:file-complexity:changed`).
 - Импорты через `@/`.
-- TS strict, без `any` в `api/` и `hooks/`.
+- TS strict, новый `any` запрещён в `api/`, `hooks/`, `stores/`.
+- UI-блок с двумя и более действиями — `docs/AGENT_ROLE_CONTRACTS.md` → «Раскладка действий на
+  телефоне»; раскладку до кода смотрит `design-reviewer`.
 
 ## Рабочий процесс
 
@@ -127,7 +135,6 @@ Jest/static checks ниже можно запускать до review; browser/e
 2. Проверь есть ли Query-слой и stores, которые это использует — изменение props может сломать их.
 3. Перед большими правками проверь существующие тесты (`__tests__/components/travel/**`, `__tests__/hooks/useTravel*`).
 4. После изменений: `npm run check:fast`. Если цеплял `api/` или типы — `npm run typecheck`.
-5. Если правка затрагивает предел размера файла, сверь текущий результат `npm run guard:file-complexity`.
 
 ## Что не делать
 
@@ -141,6 +148,7 @@ Jest/static checks ниже можно запускать до review; browser/e
 Структура — §6 `docs/AGENT_ANALYSIS_PROTOCOL.md` (Задача / Что нашёл / Что
 сделал / Доказательства / Риски и что не проверено). Дополнительно обязательны:
 
+- **Решение до кода** — блок, записанный до правок (S — одна строка).
 - **Поверхность** — конкретный роут и owner-компонент из таблицы
   `docs/features/travel.md`, а не «travel»; отдельно сказано, какие соседние
   поверхности используют тот же hook/query и почему они не сломаны.

@@ -56,16 +56,16 @@ description: "Ведёт frontend и backend задачи MeTravel от todo д�
 |---|---|
 | task-watcher / manager | агент `ticket-board` (борд: create/list/update/sync) |
 | refinement / BA | оркестратор: уточнить Goal/AC, при нехватке — скилл `metravel-issue` (`ticket-board`) оформит детали; для App Store scope и Apple-требований — `ios-analyst` |
-| architect (мобильный/платформенный scope) | `ios-architect` для iOS/shared границ и плана валидации |
-| designer | `ios-designer` (HIG, safe area, скриншоты стора, паритет трёх поверхностей) |
-| developer (FE) | `travel-expert`, `map-expert`, `metravel-seo-expert`, `refactor-surgeon`, `dev-loop` |
+| architect | `web-architect` — решение до кода для web/shared задач уровня L и задач с новым общим компонентом, хуком, стором или зависимостью; `ios-architect` — iOS/shared границы и план валидации |
+| designer | `design-reviewer` — web/shared: раскладка действий до кода; на review — только если таблицы до кода не было или код от неё отступил; `ios-designer` — HIG, safe area, скриншоты стора, паритет трёх поверхностей |
+| developer (FE) | `travel-expert`, `map-expert`, `profile-expert`, `quest-expert`, `achievements-expert`, `metravel-seo-expert`, `refactor-surgeon`, `dev-loop` |
 | developer (мобильный) | `android-expert` (Android/native), `ios-expert` (iPhone/iOS-платформа) |
 | content / SEO | `travel-writer`, `metravel-seo-expert`, `index-doctor` |
-| tester | `test-author` (Jest unit + Playwright e2e); устройство — `android-expert` (adb) и `ios-tester` (simulator/physical/TestFlight) |
+| tester | `test-author` пишет Jest unit и Playwright e2e на шаге реализации, до review; device QA в `testing` — `android-tester` (эмулятор/USB) и `ios-tester` (simulator/physical/TestFlight) |
 | reviewer (гейт `review → testing`) | агент `code-review-gate` — ОБЯЗАТЕЛЕН, без его вердикта борд не пустит задачу в `testing` |
-| reviewer (до формального гейта) | Для diff за пределами малого — `review-auditor` по AGENTS §4.6. Приёмку видимых web-изменений ведёт `browser-reviewer` в `testing`. |
+| reviewer (до формального гейта) | Для diff за пределами малого — `review-auditor` по AGENTS §4.6, первым. |
 | reviewer (iOS-диффы) | `ios-reviewer` — независимый review-and-fix перед iPhone-тестированием |
-| acceptance (приёмка спринта) | агент `board-reviewer` / skill `/sprint-review` — Done gate → `done` |
+| acceptance (приёмка) | `board-reviewer` / skill `/sprint-review` — единственный владелец статуса в `testing`, ведёт web-приёмку и Done gate → `done`; evidence собирают `browser-reviewer` (web), `android-tester` (Android) и `ios-tester` (iPhone): приёмщик возвращает оркестратору запрос, роль запускает оркестратор; статус они не меняют |
 | releaser | `frontend-deployer` на прод — штатный шаг после push, одна команда `DEPLOY_QUIET=1 scripts/deploy-prod.sh <sha>` (изолированный worktree и общий лок внутри, ≤5 минут); сторы — `android-publisher` (Google Play) и `ios-deployer` (TestFlight/App Store), каждый по отдельной явной команде владельца |
 
 ## Маршрут `area=back`
@@ -89,6 +89,22 @@ handoff до evidence, не создавай deploy-only дубль.
 Ниже — подробности общего выбора и frontend-ветки. Для backend после
 `in_progress` используй его репозиторные шаги выше.
 
+## Порядок web-фронтенда
+
+Порядок один и описан здесь целиком; роль `frontend-deployer` ссылается сюда:
+
+реализация вместе с тестами → `review` → `review-auditor` (diff за пределами малого) →
+`code-review-gate` → вердикт `pass` → commit явными путями →
+`PREFLIGHT_SKIP_E2E=1 git push origin main` → `status=testing` с sha в карточке → выкат
+`frontend-deployer` (`DEPLOY_QUIET=1 scripts/deploy-prod.sh <sha>`) → приёмка `board-reviewer`
+на проде (sha в `.build-source.json`, Done gate) → `done`.
+
+Шаг не начинается раньше предыдущего: без вердикта нет commit, без запушенного sha нет
+выката, без выката нет приёмки. Дефект приёмки возвращает карточку в `in_progress`, и цепочка
+идёт заново с ревью. При нескольких живых сессиях ту же цепочку проходит принимающая сессия
+(`docs/RULES.md` → «Delivery-owner handoff across sessions»); выкат начинается только с готового
+запушенного sha, а не с общего dirty checkout.
+
 ## Шаги
 
 1. **Подключение к борду.** Делегируй `ticket-board`: показать доску (`metravel_task_board`)
@@ -100,19 +116,30 @@ handoff до evidence, не создавай deploy-only дубль.
    - id → `metravel_task_get`.
    - `next` → верхний доступный `status=todo` в запрошенном срезе.
    - свободное описание → дедуп, затем `metravel_task_create`. Выбери `area` по владельцу
-     изменения и префикс по источнику; в `description` запиши Goal/Context/AC и обязательный `Task Contract`
-     из `docs/TASK_BOARD_MCP.md`. При нехватке проверяемых AC или контракта — ОДИН
+     изменения и префикс по источнику; в `description` запиши семь разделов, которые проверяет хук
+     `.claude/hooks/task-quality-gate.mjs` (`## Простыми словами` → `## В чём проблема` →
+     `## Из-за чего возникла` → `## Что должно быть сделано` → `## Что уже сделано` →
+     `## Что блокирует` → `## Как протестировать`), затем `Problem History` и `Task Contract`
+     из `docs/TASK_BOARD_MCP.md`. При нехватке проверяемых критериев или контракта — ОДИН
      компактный уточняющий вопрос пользователю, не выдумывай критерии.
 3. **In progress.** `ticket-board`: `status=in_progress`, `assignee=<агент-исполнитель>`.
    Для `area=back` продолжи по разделу «Маршрут `area=back`». Для `area=front` делегируй реализацию профильному FE-агенту из таблицы. Соблюдай контракты
    `docs/RULES.md` (ImageCardMedia, UnifiedTravelCard, external link policy,
-   React Query/Zustand, TS strict) — в `CLAUDE.md` их нет.
+   React Query/Zustand, TS strict) — в `CLAUDE.md` их нет. Исполнитель до правок пишет блок
+   `docs/AGENT_ROLE_CONTRACTS.md` → «Решение до кода»; задачу уровня L и задачу с новым общим
+   компонентом, хуком, стором или зависимостью до кода смотрит `web-architect`, блок с двумя и
+   более действиями — `design-reviewer`.
+   Тесты на новое поведение (unit и e2e-спеки) пишутся здесь же — исполнителем или
+   `test-author` — и входят в ревьюируемый diff.
 4. **Review — обязательный гейт, запускается сам.** Как только реализация готова и тикет
    переведён в `status=review`, PostToolUse-ветка хука `.claude/hooks/review-gate.mjs` требует
-   немедленно вызвать агента `code-review-gate` — не жди просьбы пользователя и не откладывай
-   на конец сессии (`/review-gate <id>` нужен только для повторного прогона). Он читает diff и
-   ищет дубли существующих компонентов/хуков, неоптимальный код, противоречия правилам проекта
-   и собственным контрактам, регрессии. Вердикт:
+   немедленно запустить ревью — не жди просьбы пользователя и не откладывай на конец сессии
+   (`/review-gate <id>` нужен только для повторного прогона). Маршрут по AGENTS §4.6: diff за
+   пределами малого первым проходит `review-auditor`; его возврат исполнителю отправляет тикет в
+   `in_progress` до гейта. Затем — а для малого diff сразу — `code-review-gate`. Задание
+   ревьюеру не содержит желаемого вердикта (`docs/AGENT_ROLE_CONTRACTS.md` → «Независимость
+   рецензии»). Гейт читает diff по осям общего чек-листа: архитектура, дубли, неоптимальный
+   код, противоречия правилам и контрактам, регрессии. Вердикт:
    - `changes_requested` (любой P1/P2) → агент сам возвращает тикет в `in_progress` с findings в
      `description`; чинит исполнитель, затем ревью прогоняется заново;
    - `pass` (чисто или только P3) → агент записывает вердикт, коммитит diff задачи ЯВНЫМИ
@@ -122,9 +149,7 @@ handoff до evidence, не создавай deploy-only дубль.
 
    Гейт принудительный и в обратную сторону: PreToolUse-ветка того же хука блокирует
    `metravel_task_update(status="testing")`, пока для тикета нет свежего вердикта `pass`; вердикт
-   протухает, если код доправили после ревью. Для diff за пределами малого
-   сначала заверши `review-auditor` по AGENTS §4.6. Видимый сценарий передай
-   `browser-reviewer` на стадии `testing`.
+   протухает, если код доправили после ревью.
 5. **Test / QA — тоже запускается сам.** Переход в `status=testing` (его делает гейт-агент)
    тем же хуком требует продолжить приёмку тем же проходом:
    - сначала выкати запушенный код на прод: `frontend-deployer` с коротким промптом — одна
@@ -133,11 +158,15 @@ handoff до evidence, не создавай deploy-only дубль.
      `docs/WORKFLOW_OPERATIONS.md` §3.5; без ручного preflight, бюджет ≤5 минут). Отдельной команды владельца не нужно (правило
      20.09.2026); EAS и публикацию в стор без явной команды не запускай, dev-стенд — только по
      явному запросу;
-   - делегируй `test-author` unit/e2e на новое поведение; видимые/web-изменения — ОБЯЗАТЕЛЬНО
-     браузерная проверка (Playwright/preview), как требует AGENTS §4 → «UI/layout/interaction»; шаги, где нужен
+   - новых тестов здесь не пишут: это был бы diff после вердикта и push; не хватает теста —
+     карточка возвращается в `in_progress`. Прогоняются тесты, написанные до review (e2e и
+     runtime); видимые/web-изменения — ОБЯЗАТЕЛЬНО браузерная проверка (Playwright/preview),
+     как требует AGENTS §4 → «UI/layout/interaction»; шаги, где нужен
      вход, проверяются сессией e2e-аккаунта 104 через `e2e/prod-probe`
      (`docs/WORKFLOW_OPERATIONS.md` §3.3.2), а не откладываются владельцу;
-   - вызови `board-reviewer` с id тикета: он сверяет, что выкаченный sha (`.build-source.json`)
+   - вызови `board-reviewer` с id тикета — он единственный владелец статуса в `testing`;
+     субагентов он не запускает — на его запрос `browser-reviewer`, `android-tester` или
+     `ios-tester` запускаешь ты и передаёшь ему evidence. Он сверяет, что выкаченный sha (`.build-source.json`)
      содержит коммит тикета, гоняет Done gate реальными пробами на проде и при завершении
      закрывает current acceptance в `done`. Подтверждённый отдельный дефект → `problem-memory`
      + create/reuse связанной bug/task через `ticket-board`; current acceptance не парковать.
@@ -175,7 +204,7 @@ handoff до evidence, не создавай deploy-only дубль.
   берут код из `main`, а не из общего рабочего дерева; вердикт они не ломают. Протокол
   (`PREFLIGHT_SKIP_E2E=1`, запрет `git add -A`, чужой набор в preflight) —
   `docs/TASK_BOARD_MCP.md` → «Коммит и пуш — часть перехода `review → testing`».
-- **Ревью и приёмка — не «по требованию».** Их поднимает статус на борде: `review` → `code-review-gate`,
+- **Ревью и приёмка — не «по требованию».** Их поднимает статус на борде: `review` → `review-auditor` (вне малого diff) и `code-review-gate`,
   `testing` → `board-reviewer`. Оба субагента запускаются автоматически board pipeline;
   «пользователь не просил ревью» не основание оставить тикет висеть в `review`/`testing`.
 - `todo`/`in_progress` означают реальную оставшуюся implementation/refinement/ops работу;

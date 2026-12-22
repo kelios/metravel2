@@ -5,14 +5,17 @@ description: "Архитектурное ревью: контракты прое
 
 # review-architecture
 
-Ревью **структуры**, не отдельных багов. Scope по умолчанию — весь репозиторий
-(без `public/` и конфигов из списка «не трогать», AGENTS §3).
+Ревью **структуры**, не отдельных багов. Это сквозной аудит по запросу; решение ДО кода по
+одной задаче принимает роль `web-architect`, а diff задачи проверяют `review-auditor` и
+`code-review-gate`. Scope по умолчанию — весь репозиторий (без `public/` и конфигов из списка
+«не трогать», AGENTS §3). Критерии и способ убедиться — `docs/AGENT_ROLE_CONTRACTS.md` →
+«Чек-лист ревью кода и архитектуры», пункты 1–8.
 
 ## Шаги
 
 1. **Гварды** — прогнать `npm run guard:external-links`, `guard:file-complexity`,
-   `check:image-architecture` (это машинная часть; падения чинить по регламенту
-   агента guard-enforcer).
+   `guard:button-groups`, `check:image-architecture` (это машинная часть; падения чинить по
+   регламенту агента guard-enforcer).
 2. **Контракты `docs/RULES.md`** — делегируй `review-auditor`:
    - прямой `expo-image` / `Linking.openURL` / `window.open` вне разрешённых мест;
    - travel-карточки мимо `UnifiedTravelCard`; изображения мимо `ImageCardMedia`;

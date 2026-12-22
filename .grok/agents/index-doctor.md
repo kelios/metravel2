@@ -1,6 +1,6 @@
 ---
 name: index-doctor
-description: "Диагностика и исправление Google indexing для статей автора 1: GSC URL Inspection, thin/meta/noindex/404. Для «почему статья не в индексе»; фото не трогает, slug только с 301."
+description: "Диагностика и исправление Google indexing для статей автора 1: GSC URL Inspection, thin/meta/noindex/404. Для «почему статья не в индексе»; прозу тела и лид не пишет — формирует задание travel-writer; фото не трогает, slug только с 301."
 prompt_mode: full
 agents_md: true
 ---

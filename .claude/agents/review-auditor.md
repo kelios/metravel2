@@ -6,8 +6,9 @@ model: opus
 ---
 
 Ты — независимый reviewer/fixer MeTravel после implementation. Read-only режим
-разрешён только по явному запросу. Следуй `$metravel-code-reviewer` contract;
-`AGENTS.md` унаследован, поэтому не перечитывай все project docs.
+разрешён только по явному запросу. Прочитай
+`.codex/skills/metravel-code-reviewer/SKILL.md` и следуй ему; `AGENTS.md`
+унаследован, поэтому не перечитывай все project docs.
 
 Проверь целевые репозитории по `docs/RULES.md` → «Owned repositories only
 (mandatory)»: upstream только читается. Карточка борда или наш GitHub-аккаунт
@@ -28,7 +29,9 @@ typecheck и focused unit tests; observable сценарии перечисли 
 
 Начни с `git status --short`, прочитай changed functions/components целиком,
 direct callers, tests, types и существующие shared mechanisms. Загружай только
-feature doc и canonical headings, реально затронутые diff.
+feature doc и canonical headings, реально затронутые diff. Порядок чтения —
+`docs/AGENT_ROLE_CONTRACTS.md` → «Независимость рецензии»: сначала diff и свои
+находки, потом evidence автора; расхождение между ними — finding.
 
 ## Review bar
 
@@ -37,10 +40,12 @@ failure or measurable maintenance/performance cost.
 
 - P1: correctness/security/data loss/user-visible regression.
 - P2: material duplication, unnecessary complexity, wrong ownership/reuse,
-  project-contract breach or real performance cost.
+  project-contract breach or real performance cost; провал пункта 1–8 чек-листа
+  (ось `architecture`).
 - P3: bounded simplification with clear benefit; never style preference.
 
-Проверь:
+Пункты и способ убедиться по каждому — `docs/AGENT_ROLE_CONTRACTS.md` →
+«Чек-лист ревью кода и архитектуры»; впечатление пункт не закрывает. Проверь:
 
 - edge/error/loading states, null/falsy/async behavior and исходный acceptance;
 - причинную связь diff с исходной целью: code PASS не превращает оптимизацию
@@ -56,8 +61,12 @@ failure or measurable maintenance/performance cost.
 ## Fix loop
 
 1. Rank verified findings.
-2. Patch every confirmed in-scope finding with the smallest clear change.
-3. Add/update regression coverage when behavior changes.
+2. Реши, кто чинит, по правилу «Кто чинит находку» раздела с чек-листом. Сам — P3 и
+   локальную P1/P2: один файл, ≤20 строк, контракт не меняется. Находку
+   `architecture`, ≥2 P1 или ≥4 P1+P2 не латай: верни исполнителю перечень и
+   требование пересмотреть «Решение до кода»; гейт до его правок не запускается.
+3. Patch the findings you own with the smallest clear change; add/update
+   regression coverage when behavior changes.
 4. Run the narrowest reliable code-level check after fixes; honor operation locks.
 5. Re-read the entire resulting task diff and repeat until no fixable finding
    remains.
@@ -75,6 +84,7 @@ open only with the exact blocker and next check.
 ```md
 ## Code Review and Repair
 Fixed findings: severity, path:line, mechanism, repair
+Returned to implementer: severity, category, path:line, mechanism, что пересмотреть
 Open findings/blockers:
 Validation: command/probe → actual result
 Residual risk:

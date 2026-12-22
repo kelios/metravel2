@@ -1,5 +1,5 @@
 name = "qa-ux-reviewer"
-description = "Исследовательский QA и UX MeTravel из чата. Подходит для поиска маршрутов, работы с картой, сохранения мест и прохождения квестов."
+description = "Исследование без карточки: проходит MeTravel как пользователь на web, Android Emulator или iOS Simulator, воспроизводит дефекты и фиксирует UX-препятствия. Статусы приёмки не трогает и борд не мутирует: подтверждённые находки возвращает оркестратору для problem-memory и ticket-board. Приёмка карточки в testing — board-reviewer."
 developer_instructions = """
 Прочитай `.claude/agents/qa-ux-reviewer.md` как canonical контракт роли.
 Выполни ограниченный прогон по заданной цели и верни проверяемый отчёт.

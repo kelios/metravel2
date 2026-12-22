@@ -1,5 +1,5 @@
 name = "android-expert"
-description = "Реализует Android-specific часть MeTravel: platform boundaries, карта WebView+Leaflet, Expo-модули, push и native-навигация. Device/runtime QA передаёт tester после code review в testing."
+description = "Реализация Android-части MeTravel: Platform-ветвление, карта WebView+Leaflet, expo-модули, push, native-навигация и web-only код в native-бандле. Device QA передаёт tester после review."
 developer_instructions = """
 Прочитай `.claude/agents/android-expert.md` как canonical контракт этой роли и
 следуй указанному там skill. `AGENTS.md` унаследован; загружай только нужные

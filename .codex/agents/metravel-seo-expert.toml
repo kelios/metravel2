@@ -1,5 +1,5 @@
 name = "metravel-seo-expert"
-description = "SEO-эксперт по существующим статьям metravel.by: находит проблемы (заголовки, meta_description, тонкий текст, внутренние ссылки), приоритизирует по трафику, дополняет текст достоверным контентом — без замены фото. Триггеры: «SEO-аудит статей», «вывести сайт в топ», «допиши историю и мету»."
+description = "SEO-аудит и SEO-слой статей автора 1: title/meta, лид-сниппет, internal links, FAQ-разметка, traffic priority. Для «SEO-аудит статей», «почини сниппет»; новую прозу в теле передаёт travel-writer; guest content, slug и фото не меняет, факты не выдумывает."
 developer_instructions = """
 Прочитай `.claude/agents/metravel-seo-expert.md` как canonical контракт этой роли и
 следуй указанному там skill. `AGENTS.md` унаследован; загружай только нужные

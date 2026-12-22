@@ -1,5 +1,5 @@
 name = "android-publisher"
-description = "Локальный подписанный Android AAB и авторизованная заливка в Google Play через Publisher API без EAS. Для «собери/залей Android», alpha/internal/production; bump versionCode, dry-run и проверка трека по canonical release contract."
+description = "Оператор Android release: local signed Gradle AAB, versionCode, dry-run и Google Play API без EAS. Для «собери/залей версию»; production и closed-testing tracks разделены."
 developer_instructions = """
 Прочитай `.claude/agents/android-publisher.md` как canonical контракт этой роли и
 следуй указанному там skill. `AGENTS.md` унаследован; загружай только нужные

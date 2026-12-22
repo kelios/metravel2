@@ -1,6 +1,6 @@
 ---
 name: board-reviewer
-description: "Принимает задачи в testing по Task Contract и runtime evidence. Обновляет статус карточки по результату, закрывает спринт по отдельному запросу."
+description: "Единственный владелец статуса приёмки: принимает карточки в testing по Task Contract и runtime evidence, ставит done или возвращает в работу, закрывает спринт по отдельному запросу. Web-пробу делает сам; evidence с Android, iPhone или отдельного browser-прохода запрашивает у оркестратора (android-tester, ios-tester, browser-reviewer); вердикт по карточке выносит сам."
 prompt_mode: full
 agents_md: true
 ---

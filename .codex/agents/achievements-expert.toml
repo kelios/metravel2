@@ -1,5 +1,5 @@
 name = "achievements-expert"
-description = "Значки, ранги, XP, peer-награды и встройки достижений в профиль/AuthorCard. Для багов toggles, прогресса и achievements UI/API/hooks; новый контент значка — metravel-badge."
+description = "Фича achievements/badges: значки, ранги, XP, peer-награды. `api/achievements*.ts`, `hooks/useAchievementsApi.ts`, `components/achievements/**`, встройки в profile/user/AuthorCard. Триггеры: «почини бейдж», «ранг не считается», «peer-награда не тогглится». Контент нового значка — скилл metravel-badge, QA в браузере — metravel-achievements-audit."
 developer_instructions = """
 Прочитай `.claude/agents/achievements-expert.md` как canonical контракт этой роли и
 следуй указанному там skill. `AGENTS.md` унаследован; загружай только нужные

@@ -1,5 +1,5 @@
 name = "dev-loop"
-description = "Автономный прогон цикла разработка→code-level test→багфикс до зелёного baseline в затронутом scope. Runtime/e2e/device QA передаёт testing."
+description = "Автономный прогон цикла разработка→code-level test→багфикс до зелёного baseline. Runtime/e2e/device QA передаёт testing после review."
 developer_instructions = """
 Прочитай `.claude/agents/dev-loop.md` как canonical контракт этой роли и
 следуй указанному там skill. `AGENTS.md` унаследован; загружай только нужные

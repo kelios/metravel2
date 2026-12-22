@@ -47,9 +47,10 @@ Never print, echo, screenshot, or commit tokens. Logs may say `token: present` o
 
 1. Identify by id, URL, slug, or search. `GET` and confirm `userId`.
 2. Snapshot: `scripts/.seo-backups/` via `seo-edit`, or `.codex-temp/articles/<id>/before.json`.
-3. Travel prose → `metravel-travel-article` (enrichment / diary mode / photo folder). Preserve `publish` and `moderation` unless asked.
+3. Travel prose → `metravel-travel-article` (enrichment / diary mode / photo folder). Read `docs/VOICE_AND_STOPLIST.md` before writing. Preserve `publish` and `moderation` unless asked.
+3a. Independent review before any live write of new or changed prose: role `travel-article-reviewer` under `.claude/skills/metravel-travel-article/references/quality-score.md`; an inserted lead, FAQ or paragraph uses its «вставка» mode. Every score ≥ 8, no conditional pass. The authoring session does not score its own text and keeps its self-check in a separate `self-check.md` that the reviewer does not receive (`docs/AGENT_ROLE_CONTRACTS.md` → «Независимость рецензии»).
 4. Sanitize through `utils/articleEditorSanitize.ts` / `utils/sanitizeRichText.ts` when generating HTML. Keep external links sanitizer-compatible.
-5. Dry-run `seo-edit` when writing a live description, then write.
+5. Dry-run `seo-edit` when writing a live description, then write only the reviewed version.
 6. Re-GET: intended fields, image count, no `alt="Изображение"`.
 7. SPA shows API text immediately; crawler HTML updates only after SSG rebuild — say so in the report.
 8. Unexpected publish/type/title/body regression → restore from backup before handoff.
@@ -89,6 +90,7 @@ Return an `Article Edit Report`:
 - fields changed
 - backup location
 - images generated/uploaded, if any
+- independent review: scores, verdict and path to `review-<n>.md`
 - verification performed
 - unresolved blockers or rollback notes
 

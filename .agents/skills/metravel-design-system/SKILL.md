@@ -18,10 +18,9 @@ description: "Дизайн-система: собрать/задокументи
 - `components/ui/Typography.tsx` — `<Heading>` + `HEADING_CONFIG` (fluid размеры).
 - `hooks/useTheme.ts` — `ThemeProvider`, `useThemedColors()`, web CSS-vars `var(--color-*)`,
   `data-theme` на `<html>`.
-- `constants/theme.ts` — legacy `COLORS`/`SPACING` (миграционный, новый код не плодить здесь).
 
-Каталог компонентов: `components/ui/` (Button, Chip, ImageCardMedia, UnifiedTravelCard,
-AnimatedCard, Typography, IconButton, EmptyState, SkeletonLoader, Toggle, SelectionGroup,
+Каталог компонентов: `components/ui/` (Button, ButtonGroup, Chip, ImageCardMedia, UnifiedTravelCard,
+Typography, IconButton, EmptyState, SkeletonLoader, Toggle, SelectionGroup,
 FloatingActionButton, CollapsibleBlock, …), `components/layout/` (ResponsiveContainer,
 ResponsiveStack, CustomHeader, BottomDock, Footer, ConsentBanner, …).
 
@@ -54,7 +53,11 @@ ResponsiveStack, CustomHeader, BottomDock, Footer, ConsentBanner, …).
 
 - Токен — контракт: новые цвета добавляются в `designSystem.ts`/палитру, а не хардкодом в
   компонент. Тема обязательна (light+dark) через `useThemedColors`.
-- Не плодить legacy (`constants/theme.ts`) — новый код на `DESIGN_TOKENS`/`METRICS`.
+- Устаревшие источники (`@/constants/designTokens`, `@/styles/modernRedesign`, `@/constants/airyColors`)
+  не возвращать — новый код на `DESIGN_TOKENS`/`METRICS`; ловит `node scripts/verify-design-system.js`.
+- Две и более кнопок рядом — только `components/ui/ButtonGroup.tsx` (один ряд, `sm`), не
+  собственный контейнер и не `fullWidth` столбиком; гейт `npm run guard:button-groups`,
+  правило — `docs/DESIGN_SYSTEM.md` → «Группа действий (`ui/ButtonGroup`)».
 - Дизайн-систему не расширять «на вкус» без запроса — этот скилл консолидирует и охраняет.
 - Конкретный экран — это `/metravel-screen-redesign`; сквозной визуал-аудит — `/metravel-design-audit`.
 

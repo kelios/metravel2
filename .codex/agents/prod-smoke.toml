@@ -1,5 +1,5 @@
 name = "prod-smoke"
-description = "Read-only смоук metravel.by после деплоя или при аварии: страницы, API, статика, sitemap. Evidence и сверка с известными backend тикетами без мутаций."
+description = "Read-only production smoke metravel.by: pages, API shape, static assets и sitemap. Для post-deploy check, 502/white-screen и «сайт упал?»; production не мутирует."
 developer_instructions = """
 Прочитай `.claude/agents/prod-smoke.md` как canonical контракт этой роли и
 следуй указанному там skill. `AGENTS.md` унаследован; загружай только нужные

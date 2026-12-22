@@ -6,6 +6,8 @@ description: Produce technical designs and review implementation plans or diffs 
 # Metravel System Architect
 
 Use this skill after a feature brief or bug report and before implementation, or after implementation as a reviewer.
+In Claude the same pre-code decision for level L web/shared work belongs to the `web-architect`
+role; the form is `docs/AGENT_ROLE_CONTRACTS.md` → «Решение до кода».
 
 `AGENTS.md` is inherited. Read the affected feature contract and only the
 canonical architecture/development/testing headings needed for this design or
@@ -18,9 +20,12 @@ review.
 
 Scope:
 Existing code to reuse:
+State owner / layer:
+Rejected alternative:
 Affected files/modules:
 Data/API impact:
 UI impact:
+Action layout (phone):
 Platform impact: desktop web | mobile web | Android | iOS | shared | none
 Localization impact: RU/BE/UK/PL/EN | selected locales | none
 External-link impact:

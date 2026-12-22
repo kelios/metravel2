@@ -3,6 +3,7 @@ const { test } = require('node:test')
 const fs = require('node:fs')
 const path = require('node:path')
 const { auditSkillFamily, skillMetadataErrors, codexAgentMetadataErrors, auditCodexAgentFamily } = require('./skill-catalog-validation')
+const { syncDescriptions } = require('./sync-codex-agent-descriptions')
 
 const skill = (name, description = 'Review project prompts.', body = 'Instructions.') =>
   `---\nname: ${name}\ndescription: ${description}\n---\n\n${body}\n`
@@ -146,8 +147,10 @@ test('Codex family checks every adapter and canonical targets without requiring 
   fs.mkdirSync(roles, { recursive: true })
   fs.writeFileSync(path.join(roles, 'example.md'), skill('example'))
   fs.writeFileSync(path.join(family, 'example.toml'), adapter('example', 'Run QA.', 'Read `.claude/agents/example.md`.'))
+  assert.match(auditCodexAgentFamily(family, root).errors[0].message, /adapter description differs from \.claude\/agents\/example\.md/)
+  fs.writeFileSync(path.join(family, 'example.toml'), adapter('example', 'Review project prompts.', 'Read `.claude/agents/example.md`.'))
   assert.deepEqual(auditCodexAgentFamily(family, root), { count: 1, errors: [] })
-  fs.writeFileSync(path.join(family, 'example.toml'), adapter('example', 'Run QA.', 'Read `.claude/agents/example.md` and `.codex/skills/missing/SKILL.md`.'))
+  fs.writeFileSync(path.join(family, 'example.toml'), adapter('example', 'Review project prompts.', 'Read `.claude/agents/example.md` and `.codex/skills/missing/SKILL.md`.'))
   assert.match(auditCodexAgentFamily(family, root).errors[0].message, /missing canonical instruction/)
   fs.writeFileSync(path.join(roles, 'extra.md'), skill('mismatched'))
   const missing = auditCodexAgentFamily(family, root).errors
@@ -161,4 +164,23 @@ test('Codex family checks every adapter and canonical targets without requiring 
   assert.equal(auditCodexAgentFamily(family, root).count, 2)
   assert.ok(auditCodexAgentFamily(family, root).errors.some(({ message }) => /missing canonical role.*orphan/.test(message)))
   assert.match(auditCodexAgentFamily(path.join(family, 'absent'), root).errors[0].message, /missing Codex agent directory/)
+})
+
+test('description sync reports drift in check mode and rewrites only the adapter header', (t) => {
+  const { shared } = fixture(t)
+  const root = path.resolve(shared, '../..')
+  const roles = path.join(root, '.claude/agents')
+  const adapterFile = path.join(root, '.codex/agents/example.toml')
+  fs.mkdirSync(roles, { recursive: true })
+  fs.mkdirSync(path.dirname(adapterFile), { recursive: true })
+  fs.writeFileSync(path.join(roles, 'example.md'), skill('example', "'Costs $& and \"quotes\".'"))
+  const body = 'developer_instructions = """\nRead `.claude/agents/example.md`.\ndescription = "sample"\n"""\n'
+  const stale = `name = "example"\ndescription = "Old."\n${body}`
+  fs.writeFileSync(adapterFile, stale)
+  assert.deepEqual(syncDescriptions(root, { check: true }), ['example'])
+  assert.equal(fs.readFileSync(adapterFile, 'utf8'), stale)
+  assert.deepEqual(syncDescriptions(root), ['example'])
+  assert.equal(fs.readFileSync(adapterFile, 'utf8'), `name = "example"\ndescription = "Costs $& and \\"quotes\\"."\n${body}`)
+  assert.deepEqual(syncDescriptions(root, { check: true }), [])
+  assert.deepEqual(auditCodexAgentFamily(path.dirname(adapterFile), root).errors, [])
 })

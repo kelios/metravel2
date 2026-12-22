@@ -1,5 +1,5 @@
 name = "task-author"
-description = "Оформляет TASK-файлы в `tasks/` строго по шаблону `tasks/000-template.md`: новая задача из сырого описания, обновление статуса/Progress Log, Acceptance Criteria + Gherkin. Код не пишет. Триггеры: «оформи задачу», «создай таск», «обнови статус задачи»."
+description = "Legacy/fallback редактор local tasks/*.md по шаблону. Только при недоступном board или explicit migration; обычное create/update задачи идёт через ticket-board."
 developer_instructions = """
 Прочитай `.claude/agents/task-author.md` как canonical контракт этой роли и
 следуй указанному там skill. `AGENTS.md` унаследован; загружай только нужные

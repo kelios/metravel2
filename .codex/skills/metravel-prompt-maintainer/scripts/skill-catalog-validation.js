@@ -100,6 +100,8 @@ const auditSkillFamily = (root, canonicalRoot, canonicalLabel = '.agents/skills'
   return result
 }
 
+const SYNC_DESCRIPTIONS_SCRIPT = '.codex/skills/metravel-prompt-maintainer/scripts/sync-codex-agent-descriptions.js'
+
 // Agent metadata is deliberately restricted to one-line quoted TOML scalars.
 // Only inspect the header: example snippets in developer_instructions are not metadata.
 const tomlAgentHeader = (source) => source.split(/^developer_instructions\s*=/m)[0]
@@ -183,6 +185,14 @@ const auditCodexAgentFamily = (root, repoRoot) => {
     const canonicalRole = `.claude/agents/${name}.md`
     if (!fs.existsSync(path.join(repoRoot, canonicalRole))) {
       result.errors.push({ file, message: `missing canonical role ${canonicalRole}` })
+    } else {
+      // The adapter description routes Codex to the role. A hand-edited copy drifts:
+      // in December 2026 47 of 74 adapters described a different scope than the role.
+      const role = claudeAgentMetadata(fs.readFileSync(path.join(repoRoot, canonicalRole), 'utf8'), name)
+      const adapterDescription = tomlHeaderScalar(tomlAgentHeader(source), 'description').trim()
+      if (role.description && adapterDescription && adapterDescription !== role.description.trim()) {
+        result.errors.push({ file, message: `adapter description differs from ${canonicalRole}; run node ${SYNC_DESCRIPTIONS_SCRIPT}` })
+      }
     }
     // Required same-role delegation prevents independent policy copies; target existence
     // still cannot prove the semantic correctness of the canonical role itself.
@@ -214,4 +224,4 @@ const auditCodexAgentFamily = (root, repoRoot) => {
   return result
 }
 
-module.exports = { catalogFiles, claudeAgentMetadata, auditSkillFamily, descriptionErrors, skillMetadataErrors, codexAgentMetadataErrors, auditCodexAgentFamily }
+module.exports = { catalogFiles, claudeAgentMetadata, auditSkillFamily, descriptionErrors, skillMetadataErrors, codexAgentMetadataErrors, auditCodexAgentFamily, tomlAgentHeader, tomlHeaderScalar }

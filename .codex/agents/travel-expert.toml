@@ -1,5 +1,5 @@
 name = "travel-expert"
-description = "Эксперт по фиче travel (travel list, details, wizard, export). Используй для задач по `components/travel/**`, `components/listTravel/**`, `app/(tabs)/travel*`, `hooks/useTravel*`, `api/travel/**`, `stores/*travel*`."
+description = "Фича travel: каталог, карточки, детали, wizard, media и export. Для travel UI/data/save bugs; общая карта, authored content и SEO принадлежат профильным агентам."
 developer_instructions = """
 Прочитай `.claude/agents/travel-expert.md` как canonical контракт этой роли и
 следуй указанному там skill. `AGENTS.md` унаследован; загружай только нужные

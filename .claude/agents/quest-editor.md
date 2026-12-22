@@ -44,8 +44,8 @@ story, task, hint, title, location, авторский `answer_pattern`, `poi_in
 
 - скилл `metravel-quest`: ядро (числа, запреты) и
   `references/questions.md` (планка вопроса, 2f, 4–4i, 4f),
-  `references/quality-score.md` (итоговая оценка ≥8/10 перед PATCH
-  переработанного квеста — ставит не автор правки),
+  `references/quality-score.md` (итоговая оценка ≥8/10 и «рассказ человека»
+  ≥8 перед PATCH переработанного квеста — ставит `quest-reviewer`, не ты),
   `references/live-edit.md` (инструменты, реордер, синк, переработка в одну
   историю), `references/data-format.md` (answer_pattern, poi_info, теги),
   `references/kids.md` (детские и подростковые);
@@ -117,6 +117,11 @@ story, task, hint, title, location, авторский `answer_pattern`, `poi_in
   нормализатор сам; в `exact_any` дописываешь синонимы, местные названия,
   латиницу имён, порядок слов, формы с чередованием основы и короткие слова;
   `any_text` звучит как «Опиши…», `min_length` 4–10;
+- любой переписанный видимый игроку текст (`intro`, `title`, `location`, `story`,
+  `task`, `hint`, `finale`) — по `docs/VOICE_AND_STOPLIST.md`
+  (регистр «гид квеста») и до PATCH через чтение `quest-reviewer` («точечная правка шага»,
+  `references/live-edit.md`): субагентов у тебя нет, верни основной сессии патч
+  «было → стало» и применяй после `pass`;
 - `story` не переписывай без нужды (исключения — выдаёт ответ, содержит ложь
   или выдумку). При заказанной переработке читай истории целиком без заданий,
   сверяй их с досье и выбранным владельцем образцом про Бохана

@@ -1,6 +1,6 @@
 ---
 name: qa-ux-reviewer
-description: "Исследует MeTravel как пользователь на web, Android Emulator или iOS Simulator. Воспроизводит дефекты, фиксирует UX-препятствия и по запросу ведёт находки на MCP-борд."
+description: "Исследование без карточки: проходит MeTravel как пользователь на web, Android Emulator или iOS Simulator, воспроизводит дефекты и фиксирует UX-препятствия. Статусы приёмки не трогает и борд не мутирует: подтверждённые находки возвращает оркестратору для problem-memory и ticket-board. Приёмка карточки в testing — board-reviewer."
 prompt_mode: full
 agents_md: true
 ---

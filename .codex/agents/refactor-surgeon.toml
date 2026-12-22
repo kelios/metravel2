@@ -1,5 +1,5 @@
 name = "refactor-surgeon"
-description = "Распиливает god-компоненты (>800 LOC) на подкомпоненты без изменения поведения. Используй для распила крупных файлов, строго по запросу."
+description = "Behavior-preserving split god-файлов >800 LOC на компоненты/модули. Только по явному запросу; не меняет бизнес-логику, UI, API и не выполняет попутный bugfix."
 developer_instructions = """
 Прочитай `.claude/agents/refactor-surgeon.md` как canonical контракт этой роли и
 следуй указанному там skill. `AGENTS.md` унаследован; загружай только нужные

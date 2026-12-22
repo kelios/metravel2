@@ -1,6 +1,9 @@
-# Codex workflow
+# Agent router (Codex, Claude Code, Grok)
 
-Ленивый router для выбора project skills, контекста и проверок. `AGENTS.md`
+Ленивый router для выбора project skills, ролей, контекста и проверок. В таблице
+`$metravel-*` — Codex-скилл, имя без `$` — роль `.claude/agents/` (в Codex и Grok она
+доступна адаптером с тем же именем) или общий скилл `.claude/skills/`. Что читать в
+другом рантайме — `docs/CODEX_SKILLS.md` → «Соответствие рантаймов». `AGENTS.md`
 уже приходит в контекст автоматически; этот файл не нужно читать целиком перед
 обычной задачей.
 
@@ -26,8 +29,10 @@
 | Обычная разработка/bugfix/refactor | domain skill или `$metravel-feature-builder` | UI/i18n/hook/test skills только по diff |
 | Travel/map/profile/achievements/quests | соответствующий `$metravel-*-expert` | `$metravel-domain-router` только при смешанном ownership |
 | Видимый web UI | domain/feature skill | `$metravel-ui-guardrails`; browser QA только после code review в `testing` |
+| Решение до кода: уровень L, новый общий компонент/хук/стор/зависимость, третий рецидив семейства | `web-architect` / `$metravel-system-architect` | форма — `docs/AGENT_ROLE_CONTRACTS.md` → «Решение до кода»; iPhone-границы — `ios-architect` |
+| Экран, лист, диалог или блок с двумя и более действиями | `design-reviewer` до кода; на `review` — если таблицы до кода не было или код от неё отступил | правило — `docs/DESIGN_SYSTEM.md` → «Группа действий»; `npm run guard:button-groups`; ширины 320 / 360 / 390 в `testing` |
 | Разовый code-level check | `$metravel-test-runner` | ближайшая проверка, без runtime в `review` |
-| Ревью diff | `$metravel-code-reviewer` | `review`, только code-level |
+| Ревью diff | `$metravel-code-reviewer` | `review`, только code-level; роли `review-auditor` → `code-review-gate` (малый diff — сразу гейт); критерии — `docs/AGENT_ROLE_CONTRACTS.md` → «Чек-лист ревью кода и архитектуры» |
 | Поиск и воспроизведение дефекта | `$metravel-qa-agent` | исследовательский QA, read-only по умолчанию |
 | Автономный QA-обход по пользовательской цели | `qa-ux-reviewer` | ручной запуск из чата, отчёт или MCP-борд по запросу |
 | Плановые отчёты роста: связность сайта, устаревшие факты, темы, конкуренты | `site-watcher`, `stale-facts-detector`, `topic-scout`, `competitor-watcher` | только чтение; ритм и выход — `docs/GROWTH_PLAN.md` → «Роли по расписанию» |
@@ -35,6 +40,10 @@
 | Запуск или диагностика Playwright | `$metravel-e2e-runner` | для приёмки изменения только `testing`; operation gate |
 | Написание теста / полный цикл качества | `$metravel-test-writer` / `$metravel-quality-fixer` | второй только при запросе полного цикла |
 | Docs/skills/prompts | `$metravel-docs-maintainer` | `$metravel-prompt-maintainer` только для prompt/metadata |
+| Статья автора 1: новая, правка, приём `article-edits.md` | `metravel-travel-article` / `$metravel-article-editor-agent`; роли `travel-writer` → `travel-article-reviewer` | title/meta и сниппет — `metravel-seo-expert`, индексация — `index-doctor`; голос — `docs/VOICE_AND_STOPLIST.md`; гостевые статьи не правятся |
+| Квест: создание, правка текста, финал | `metravel-quest` / `$metravel-quest-writer`; роли `quest-editor`, `quest-geo-verifier`, `quest-reviewer` | перевод — `quest-translator`; отказы ответов — `quest-friction-analyst`; код и движок — `quest-expert` |
+| Instagram и Pinterest @metravelby | команда `/instagram` / `$metravel-instagram-editor`; роли `instagram-planner` → `instagram-researcher` → `instagram-photo-editor` → `instagram-creator` → `instagram-text-editor` → `instagram-visual-qa` | публикация — `instagram-editor` по команде владельца на конкретный пост; пины — `metravel-pinterest` |
+| Travel-фильм и мультяшный рилс | `metravel-travel-film`: `film-screenwriter` → `film-narrator` → `film-reviewer` → `film-editor`; `metravel-animated-reels`: `reel-animator` | каждый текст для зрителя проходит рецензию своей линии до сборки |
 | Готовые книги-фотодневники | `$metravel-travel-book-designer` / `travel-book-designer` для стиля и макета; `$metravel-travel-book-builder` / `travel-book-builder` для сборки PDF | `imagegen` для иллюстраций, `pdf` для авторского контроля макета; текущий состав и формат — `docs/features/travel-memory-books.md` |
 | Наборы/обучение/GGUF metravel-llm | `$metravel-llm-training` / `llm-trainer` (диагностика слоя → подготовка и запуск) | приёмка — `npm run ai:assistant:accept`, независимая оценка — `$metravel-llm-evaluation` / `llm-judge` по слепым заданиям; app/retrieval changes — feature owner |
 | Task board | `$metravel-problem-memory` → `$metravel-task-contract` → `$metravel-ticket-board` | sprint reviewer только для acceptance |
@@ -42,14 +51,14 @@
 | Согласованный scope с независимыми стадиями | `$metravel-agent-workflow` | handoff, отдельно `review` и `testing` |
 | Backend/API diagnosis | `$metravel-backend-diagnostician` | read-only diagnosis and evidence |
 | Backend implementation/review/rollout | `ticket-flow` → backend `backend-change-workflow` | owned backend checkout; `docs/RULES.md` → «Frontend and backend task lifecycle» |
-| Android-specific | `$metravel-android-developer` | mobile tester/local builder/operator по точному stage |
+| Android-specific | `$metravel-android-developer` / `android-expert` | приёмка в `testing` — `android-tester` / `$metravel-mobile-tester`; local builder/operator по точному stage |
 | iPhone-specific | соответствующий iOS analyst/architect/developer/tester | release operator только по exact authorization |
 | Performance/security/growth/SEO | соответствующий analyst/reviewer/operator | implementation skill только если правки разрешены |
 | Запись/монтаж UI evidence | `$metravel-scenario-recorder` или `$metravel-evidence-editor` | tester задаёт сценарий и evidence layer; recorder и editor не выносят QA verdict |
 | Сценарии и запись видео для App Review | `$metravel-app-review-director` | один кандидат, один батч сцен; аккаунты и приватный ввод по `docs/WORKFLOW_OPERATIONS.md` 3.1 |
 | Пакет для Apple App Review | `$metravel-app-review-evidence` | покрытие сцен, manifest, вложение и Reply/Notes; запись/монтаж — recorder/editor, внешние шаги — release operator |
 | iOS build, upload, submit или release | `$metravel-ios-release-operator` | отдельное точное разрешение на каждую стадию |
-| Deploy/release/prod smoke | devops/release operator или production smoke | operation gate и exact target обязательны |
+| Deploy/release/prod smoke | `frontend-deployer` (web prod), `dev-deployer` (dev по запросу), `prod-smoke` / `$metravel-production-smoke`, `$metravel-devops-agent` | operation gate и exact target обязательны; backend выкатывает уполномоченный оператор по `deploy/prod/README.md` |
 | Новая функция/contract/recurring complex bug | OpenSpec explore/propose | прямое «сделай/исправь» разрешает proposal → apply; planning-only остаётся планом |
 
 При делегировании сверяй имя роли с текущим списком Agent tool. Если нужной

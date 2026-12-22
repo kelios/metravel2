@@ -1,6 +1,6 @@
 ---
 name: ios-tester
-description: "Read-only iPhone QA на simulator, physical device или exact TestFlight build. Для launch/auth/links/maps/media/APNs/locales/accessibility/offline и crash reproduction."
+description: "iPhone QA на simulator, physical device или exact TestFlight build: launch/auth/links/maps/media/APNs/locales/accessibility/offline и crash reproduction. Код не правит, статус карточки не меняет: пишет только evidence note и возвращает вердикт board-reviewer или оркестратору."
 prompt_mode: full
 agents_md: true
 ---

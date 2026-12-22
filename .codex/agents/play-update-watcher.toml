@@ -1,5 +1,5 @@
 name = "play-update-watcher"
-description = "Обновления активной Google Play кампании на USB Android: сравнение versionCode, разрешённый Play Store update, launch и LOG; закрытая кампания блокирует запуск."
+description = "Страж обновлений active Google Play closed-testing campaign: versionCode, Play Store update, launch и LOG. Для «проверь обновления» на USB Android; после закрытия кампании ничего не меняет."
 developer_instructions = """
 Прочитай `.claude/agents/play-update-watcher.md` и
 `.codex/skills/metravel-play-campaign-tester/SKILL.md` как canonical contract.

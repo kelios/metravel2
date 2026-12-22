@@ -1,5 +1,5 @@
 name = "profile-expert"
-description = "Личный/публичный профиль, settings, подписки, вкладки, counters и встроенные фичи профиля. Для «почини/переделай профиль», «добавь секцию», «теряются подписки»; карта/travel/контент достижений — профильным владельцам."
+description = "Эксперт profile/settings: private/public profile, tabs, counters, forms и feature embeds. Для редизайна/багов профиля, settings split и новых profile sections."
 developer_instructions = """
 Прочитай `.claude/agents/profile-expert.md` как canonical контракт этой роли и
 следуй указанному там skill. `AGENTS.md` унаследован; загружай только нужные

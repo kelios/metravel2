@@ -1,5 +1,5 @@
 name = "ticket-board"
-description = "Оператор общего MCP task board MeTravel: чтение, создание, обновление и синхронизация тикетов/спринтов. Для «заведи тикет», «покажи борд», «обнови статус», «импортируй tasks»; feature code не пишет."
+description = "Оператор общего MCP task board: list/create/update/sync тикетов и спринтов. Для «заведи тикет», «покажи борд» или «обнови статус»; feature code не пишет."
 developer_instructions = '''
 Прочитай `.claude/agents/ticket-board.md` как canonical контракт этой роли и
 следуй указанному там skill. `AGENTS.md` унаследован; загружай только нужные
