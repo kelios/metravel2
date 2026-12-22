@@ -24,8 +24,8 @@
       "cases": 70
     },
     "scripts/ai-assistant-eval/cases.live.jsonl": {
-      "sha256": "94308d4db14557e947a1ea2b4e466140af989164e7185384716b14349bf6fe60",
-      "cases": 140
+      "sha256": "7de1214c1da5bc13e7473c4ae5d29b1bc3df804be50bd89bb9ad6e9e0c111af3",
+      "cases": 160
     },
     "scripts/ai-assistant-eval/cases.personal.jsonl": {
       "sha256": "431437cb3fd3214f3cf1e35276cc72811bf67bb0fa153803532034ecad3c65d1",

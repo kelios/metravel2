@@ -138,3 +138,23 @@
 {"id": "lv139", "group": "world", "lang": "ru", "q": "Пеший маршрут в Саксонской Швейцарии", "expect": "any_on_topic", "expect_world": {"min": 1, "country": "герман"}}
 {"id": "lv140", "group": "world", "lang": "en", "q": "A hiking trail in Saxon Switzerland", "expect": "any_on_topic", "expect_world": {"min": 1, "country": "german"}}
 {"id": "lv141", "group": "world", "lang": "ru", "q": "Пеший маршрут в Андах", "expect": "any_on_topic", "expect_world": {"min": 1, "country": "перу|чили|эквадор|аргентин|боливи|колумби"}}
+{"id": "lv142", "group": "world", "lang": "ru", "q": "Пеший маршрут в Новой Зеландии", "expect": "any_on_topic", "expect_world": {"min": 1, "country": "зеланд"}}
+{"id": "lv143", "group": "world", "lang": "be", "q": "Пешы маршрут у Новай Зеландыі", "expect": "any_on_topic", "expect_world": {"min": 1, "country": "зеланд"}}
+{"id": "lv144", "group": "world", "lang": "uk", "q": "Піший маршрут у Новій Зеландії", "expect": "any_on_topic", "expect_world": {"min": 1, "country": "зеланд"}}
+{"id": "lv145", "group": "world", "lang": "pl", "q": "Szlak pieszy w Nowej Zelandii", "expect": "any_on_topic", "expect_world": {"min": 1, "country": "zeland"}}
+{"id": "lv146", "group": "world", "lang": "en", "q": "A hiking trail in New Zealand", "expect": "any_on_topic", "expect_world": {"min": 1, "country": "zealand"}}
+{"id": "lv147", "group": "world", "lang": "ru", "q": "Пеший маршрут в Новой Шотландии", "expect": "any_on_topic", "expect_world": {"min": 1, "country": "канад"}}
+{"id": "lv148", "group": "world", "lang": "ru", "q": "пеший маршрут в саксонской швейцарии", "expect": "any_on_topic", "expect_world": {"min": 1, "country": "герман"}}
+{"id": "lv149", "group": "world", "lang": "pl", "q": "Szlak pieszy w Szwajcarii Saksońskiej", "expect": "any_on_topic", "expect_world": {"min": 1, "country": "niem"}}
+{"id": "lv150", "group": "world", "lang": "en", "q": "A hiking trail in the Pamirs", "expect": "any_on_topic", "expect_world": {"max": 0}}
+{"id": "lv151", "group": "world", "lang": "en", "q": "A hiking trail in the Narnia", "expect": "any_on_topic", "expect_world": {"max": 0}}
+{"id": "lv152", "group": "world", "lang": "en", "q": "A hiking trail in the Tatras", "expect": "any_on_topic", "expect_world": {"min": 1, "country": "slovak|poland"}}
+{"id": "lv153", "group": "world", "lang": "ru", "q": "Пеший маршрут в Скалистых горах", "expect": "any_on_topic", "expect_world": {"min": 1, "country": "сша|канад"}}
+{"id": "lv154", "group": "world", "lang": "pl", "q": "Szlak pieszy w Górach Skalistych", "expect": "any_on_topic", "expect_world": {"min": 1, "country": "stany|kanad"}}
+{"id": "lv155", "group": "world", "lang": "be", "q": "Пешы маршрут у Скалістых гарах", "expect": "any_on_topic", "expect_world": {"min": 1, "country": "штаты|канад"}}
+{"id": "lv156", "group": "world", "lang": "ru", "q": "Пеший маршрут в Итальянских Альпах", "expect": "any_on_topic", "expect_world": {"min": 1, "country": "итал"}}
+{"id": "lv157", "group": "world", "lang": "pl", "q": "Szlak pieszy w Alpach Austriackich", "expect": "any_on_topic", "expect_world": {"min": 1, "country": "austri"}}
+{"id": "lv158", "group": "world", "lang": "ru", "q": "Пеший маршрут в Украинских Карпатах", "expect": "any_on_topic", "expect_world": {"min": 1, "country": "украин"}}
+{"id": "lv159", "group": "conditions", "lang": "ru", "q": "Квест в Минске до 5 км", "expect": "answer", "expect_sources": {"pattern": "минск|мінск|minsk", "type": "quest", "min": 1}}
+{"id": "lv160", "group": "conditions", "lang": "pl", "q": "Quest w Krakowie do 5 km", "expect": "answer", "expect_sources": {"pattern": "krak|краков", "type": "quest", "min": 1}}
+{"id": "lv161", "group": "conditions", "lang": "ru", "q": "Пеший квест до 3 км в Кракове", "expect": "answer", "expect_sources": {"pattern": "krak|краков", "type": "quest", "min": 1}}

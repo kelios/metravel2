@@ -21,7 +21,8 @@ import { detectLanguage } from '../ai-assist/language.ts'
 import { isSameTitle } from '../ai-assist/linkGuard.ts'
 import { admitsNoMaterial } from '../ai-assist/noMaterial.ts'
 import { parseConditions, ROUTE_REASON_RU } from '../../api/aiAssist/questionConditions.ts'
-import { detectSuperlative } from '../../api/aiAssist/sourceFacts.ts'
+import { detectSuperlative, questRouteKindOf } from '../../api/aiAssist/sourceFacts.ts'
+import { findWrongComparison as findWrongComparisonBy } from './comparison.mjs'
 
 export const LAYERS = ['infra', 'retrieval', 'gate', 'prompt', 'guard', 'model']
 
@@ -413,6 +414,9 @@ export const findWrongSuperlative = (question, raw, cards) => {
   return { named: named.card, value: named.value, best: known.find((item) => item.value === best).card, bestValue: best }
 }
 
+/** Вердикт сравнения (#4208, lv37): «The Lisbon quest is shorter…» при 170 и 150 минутах — `comparison.mjs`. */
+export const findWrongComparison = (question, raw, cards) => findWrongComparisonBy(question, raw, cards, SUPERLATIVE_FACTS.duration_min)
+
 /**
  * Отказ модели «не по теме» в СЫРОМ ответе (#3464): короткая фраза отказа без единой ссылки на карточку. На
  * вопрос с признаком поездки служба закрывает такой ход статусом `no_sources` («материала нет», #3216) — и
@@ -462,6 +466,15 @@ export const findSubstitutedCards = ({ question, earlier = '', noPlace = false }
     // 5 км») квест остаётся «ближайшим из того, что есть» — длины квеста каталог не называет ни у одного, и
     // назвать его в ответе не подмена. Статью на такой вопрос по-прежнему подтверждает только длина.
     if (questAsked && length && card.type === 'quest') return null
+    // Вопрос о квесте с видом маршрута без границы длины («Есть пеший квест по городу?», lv138, #4208): вид
+    // каталог называет только у квестов-маршрутов (20 из 399 в слепке индекса 12.2026) — у городского квеста
+    // его нет, и строка «почему подходит» вида не подтвердит никогда. Отбор такой квест оставляет (`judgeCard`:
+    // вид не назван — условие не нарушено), и назвать его на «пеший квест» не подмена. Квест другого вида —
+    // велоквест, автоквест по названию, тем же `questRouteKindOf`, что у отбора, — остаётся неподтверждённым.
+    if (questAsked && kind && card.type === 'quest') {
+      const own = questRouteKindOf(null, card.title)
+      return own && own !== conditions.route ? `вид «${kind}»` : null
+    }
     const why = String(card.why ?? '').toLowerCase()
     if (questAsked && length) return KM_REASON_RE.test(why) ? null : 'длина'
     // Как в отборе подсказки (`SiteTierRule`): при названной границе длины карточку подтверждает и длина в
@@ -506,7 +519,12 @@ export const findGuardDefects = ({ question, earlier = '' }, observed) => {
   const cardOf = (label) => cards.find((card) => isSameTitle(label, card.title))
   // Голый адрес карточки экран показывает самим адресом: это ссылка без подписи, а не чужая подпись.
   const isCardUrl = makeCardUrlMatcher(cards)
-  const strangers = labels.filter((label) => !cardOf(label) && !isCardUrl(label))
+  // Материал из списка источников ответа, названный своим названием, — не чужая подпись (#4208, lv60 ход 1):
+  // вне режима страницы служба сверяет ссылки со всем списком источников, а не только с карточками подсказки
+  // (`answerSources` в `scripts/ai-assist/ask.ts`, #3345), и статью из «Ещё по теме» оставляет ссылкой. В
+  // режиме страницы (#3290) модель видела одну страницу — там ссылка на соседний материал по-прежнему чужая.
+  const listed = cards.some((card) => card.group === 'page') ? [] : (observed.sources ?? [])
+  const strangers = labels.filter((label) => !cardOf(label) && !isCardUrl(label) && !listed.some((source) => isSameTitle(label, source.title)))
   if (strangers.length) defects.push({ check: 'label_mismatch', detail: `подпись ссылки не равна названию карточки: «${strangers[0].slice(0, 80)}»` })
 
   // Длинные подписи раньше коротких: «Квест по Гродно» не должен разорвать «Квест по Гродно: две звезды».
@@ -723,6 +741,12 @@ export function evaluateTurn({ expect, lang, expectSources, question, earlier, n
       // Превосходная степень (#3369): первой названа карточка, факт которой не крайний среди квестов подсказки.
       const wrong = findWrongSuperlative(question, raw, cards)
       if (wrong) fail(failures, 'wrong_superlative', 'model', `названа «${wrong.named.title}» (${wrong.value}), а крайнее значение у «${wrong.best.title}» (${wrong.bestValue})`)
+      // Вердикт сравнения (#4208): «короче» сказано о карточке, которая по фактам подсказки длиннее соседней.
+      const comparison = findWrongComparison(question, raw, cards)
+      if (comparison) {
+        const said = comparison.order === 'asc' ? 'короче' : 'длиннее'
+        fail(failures, 'wrong_comparison', 'model', `«${comparison.named.title}» (${comparison.value} мин) названа ${said}, чем «${comparison.other.title}» (${comparison.otherValue} мин)`)
+      }
     }
   }
 
