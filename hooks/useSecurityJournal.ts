@@ -20,7 +20,7 @@ export function useSecurityJournal(enabled = true) {
         queryFn: ({ pageParam }) => fetchSecurityJournal((pageParam as number) ?? 1),
         initialPageParam: 1,
         getNextPageParam: (lastPage) => lastPage.nextPage ?? undefined,
-        enabled: isAuthenticated && enabled,
+        enabled: isAuthenticated && owner !== null && enabled,
         staleTime: 60 * 1000,
         retry: readRetryTwice,
     });
@@ -30,17 +30,23 @@ export function useSecurityJournal(enabled = true) {
         [query.data]
     );
 
+    // A paused first read has no trustworthy history, unlike successful [].
+    const isLoading = !isAuthenticated || owner === null || (query.isPending && !query.isPaused);
+    const isError = query.isError || (query.isPaused && !query.data);
+
     return useMemo(
         () => ({
             entries,
             total: query.data?.pages?.[0]?.count ?? entries.length,
-            isLoading: query.isLoading,
-            isError: query.isError,
+            isLoading,
+            isError,
+            isFetching: query.isFetching,
+            isFetchNextPageError: query.isFetchNextPageError,
             hasNextPage: !!query.hasNextPage,
             isFetchingNextPage: query.isFetchingNextPage,
             fetchNextPage: query.fetchNextPage,
             refetch: query.refetch,
         }),
-        [entries, query.data, query.isLoading, query.isError, query.hasNextPage, query.isFetchingNextPage, query.fetchNextPage, query.refetch]
+        [entries, query.data, isLoading, isError, query.isFetching, query.isFetchNextPageError, query.hasNextPage, query.isFetchingNextPage, query.fetchNextPage, query.refetch]
     );
 }

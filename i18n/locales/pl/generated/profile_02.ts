@@ -137,6 +137,8 @@ export const profileGenerated2 = {
   "components.settings.SecurityJournalList.pokazat_esche_fc5aefec": "Pokaż więcej",
   "components.settings.SecurityJournalList.zdes_budut_otobrazhatsya_sobytiya_bezopasnos_a961da13": "Tutaj będą wyświetlane zdarzenia związane z bezpieczeństwem Twojego konta: loginy, zmiany haseł, linki do sieci społecznościowych.",
   "components.settings.SecurityJournalList.zhurnal_pust_e5b72bba": "Magazyn jest pusty",
+  "components.settings.SecurityJournalList.loadFailed": "Nie udało się wczytać dziennika bezpieczeństwa.",
+  "components.settings.SecurityJournalList.partialLoadFailed": "Nie udało się wczytać wszystkich zdarzeń. Wyświetlono wcześniej wczytane wpisy.",
   "components.settings.StravaSettingsSection.aktivnosti_ce647e33": "Działania",
   "components.settings.StravaSettingsSection.atlet_26905d50": "Sportowiec: {{value1}}",
   "components.settings.StravaSettingsSection.backend_detail_endpoint_poka_ne_vernul_danny_8baf12cc": "Punkt końcowy szczegółów zaplecza nie zwrócił jeszcze danych.",

@@ -137,6 +137,8 @@ export const profileGenerated2 = {
   "components.settings.SecurityJournalList.pokazat_esche_fc5aefec": "Паказаць яшчэ",
   "components.settings.SecurityJournalList.zdes_budut_otobrazhatsya_sobytiya_bezopasnos_a961da13": "Тут будуць адлюстроўвацца падзеі бяспекі вашага акаўнта: уваходы, змена пароля, прывязкі сацсетак.",
   "components.settings.SecurityJournalList.zhurnal_pust_e5b72bba": "Журнал пусты",
+  "components.settings.SecurityJournalList.loadFailed": "Не ўдалося загрузіць журнал бяспекі.",
+  "components.settings.SecurityJournalList.partialLoadFailed": "Не ўдалося загрузіць усе падзеі. Паказаны раней загружаныя запісы.",
   "components.settings.StravaSettingsSection.aktivnosti_ce647e33": "Актыўнасці",
   "components.settings.StravaSettingsSection.atlet_26905d50": "Атлет: {{value1}}",
   "components.settings.StravaSettingsSection.backend_detail_endpoint_poka_ne_vernul_danny_8baf12cc": "Backend detail endpoint пакуль не вярнуў дадзеныя.",

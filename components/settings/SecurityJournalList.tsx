@@ -40,7 +40,8 @@ const formatDate = (raw: string): string => {
 export default function SecurityJournalList() {
     const colors = useThemedColors();
     const styles = useMemo(() => createStyles(colors), [colors]);
-    const { entries, isLoading, hasNextPage, isFetchingNextPage, fetchNextPage } = useSecurityJournal();
+    const { entries, isLoading, isError, isFetching, isFetchNextPageError, hasNextPage, fetchNextPage, refetch } = useSecurityJournal();
+    const retryLabel = i18nT('profile:components.settings.NotificationSettingsSection.retryAction');
     const eventMeta = createEventMeta();
 
     if (isLoading) {
@@ -48,6 +49,18 @@ export default function SecurityJournalList() {
             <View style={styles.loadingBox}>
                 <ActivityIndicator size="small" color={colors.primaryDark} />
             </View>
+        );
+    }
+
+    if (entries.length === 0 && isError) {
+        return (
+            <EmptyState
+                density="compact"
+                variant="error"
+                icon="alert-circle"
+                title={i18nT('profile:components.settings.SecurityJournalList.loadFailed')}
+                action={{ label: retryLabel, onPress: () => void refetch(), loading: isFetching }}
+            />
         );
     }
 
@@ -61,6 +74,8 @@ export default function SecurityJournalList() {
             />
         );
     }
+
+    const actionLabel = isError ? retryLabel : i18nT('profile:components.settings.SecurityJournalList.pokazat_esche_fc5aefec');
 
     return (
         <View style={styles.wrap}>
@@ -81,19 +96,28 @@ export default function SecurityJournalList() {
                 );
             })}
 
-            {hasNextPage ? (
+            {isError ? (
+                <Text accessibilityRole="alert" style={styles.rowMeta}>
+                    {i18nT('profile:components.settings.SecurityJournalList.partialLoadFailed')}
+                </Text>
+            ) : null}
+            {hasNextPage || isError ? (
                 <Pressable
                     style={[styles.loadMore, globalFocusStyles.focusable]}
-                    onPress={() => fetchNextPage()}
-                    disabled={isFetchingNextPage}
+                    onPress={() => {
+                        if (isError && !isFetchNextPageError) void refetch();
+                        else void fetchNextPage({ cancelRefetch: false });
+                    }}
+                    disabled={isFetching}
+                    accessibilityState={{ disabled: isFetching }}
                     accessibilityRole="button"
-                    accessibilityLabel={i18nT('profile:components.settings.SecurityJournalList.pokazat_esche_fc5aefec')}
+                    accessibilityLabel={actionLabel}
                     {...Platform.select({ web: { cursor: 'pointer' } })}
                 >
-                    {isFetchingNextPage ? (
+                    {isFetching ? (
                         <ActivityIndicator size="small" color={colors.primaryDark} />
                     ) : (
-                        <Text style={styles.loadMoreText}>{i18nT('profile:components.settings.SecurityJournalList.pokazat_esche_fc5aefec')}</Text>
+                        <Text style={styles.loadMoreText}>{actionLabel}</Text>
                     )}
                 </Pressable>
             ) : null}
