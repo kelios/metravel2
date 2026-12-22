@@ -131,7 +131,7 @@ describe('ui/ButtonGroup', () => {
   it('counts glyph widths, unbreakable spaces and the system font scale into the lower bound', () => {
     const { buttonGroupItemStyle } = require('@/components/ui/buttonGroupLayout')
     const minWidth = (label: string) =>
-      buttonGroupItemStyle({ label, labelledCount: 2, ownsPadding: true }).minWidth as number
+      buttonGroupItemStyle({ label }, 2, true).minWidth as number
 
     expect(minWidth('Маршруты')).toBeGreaterThanOrEqual(76.1 + 16 + 2)
     // Неразрывный пробел строку не переносит: «10 км» — одно слово.
@@ -156,14 +156,14 @@ describe('ui/ButtonGroup', () => {
     const os = Platform.OS
     Platform.OS = 'web'
     try {
-      expect(buttonGroupItemStyle({ label: 'Зарегистрироваться', labelledCount: 2, ownsPadding: true })).toEqual({
+      expect(buttonGroupItemStyle({ label: 'Зарегистрироваться' }, 2, true)).toEqual({
         flexBasis: BUTTON_MIN_TARGET,
         minWidth: 'min-content',
         paddingLeft: 8,
         paddingRight: 8,
       })
       // Обёртке над кнопкой группа поля не навязывает.
-      expect(buttonGroupItemStyle({ labelledCount: 2, ownsPadding: false })).toEqual({
+      expect(buttonGroupItemStyle({}, 2, false)).toEqual({
         flexBasis: BUTTON_MIN_TARGET,
         minWidth: 'min-content',
       })

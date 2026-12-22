@@ -101,14 +101,7 @@ function ButtonGroup({ children, fill = true, align = 'start', size = 'sm', styl
         const ownStyle = child.props.style;
         const itemSize = (child.props.size as ButtonProps['size']) ?? size;
         const layoutStyle = fill && !iconOnly
-          ? buttonGroupItemStyle({
-              label: typeof child.props.label === 'string' ? child.props.label : undefined,
-              size: itemSize,
-              hasIcon: Boolean(child.props.icon || child.props.trailingIcon),
-              outlined: child.props.variant === 'outline' || child.props.variant === 'danger-outline',
-              labelledCount,
-              ownsPadding: isButton,
-            })
+          ? buttonGroupItemStyle(child.props, labelledCount, isButton, itemSize)
           : null;
         return cloneElement(child, {
           ...(isButton && child.props.size === undefined ? { size } : null),

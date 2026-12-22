@@ -29,7 +29,7 @@ export const BUTTON_MIN_TARGET = Platform.OS === 'android' ? 48 : 44;
  * поле заметно, только когда слово упирается в край; пара кнопок выигрывает 16 px —
  * столько не хватало «Зарегистрироваться / Войти» в карточке на телефоне 320.
  */
-export const BUTTON_GROUP_ITEM_PADDING = DESIGN_TOKENS.spacing.xs;
+const BUTTON_GROUP_ITEM_PADDING = DESIGN_TOKENS.spacing.xs;
 
 type ButtonGroupItemSize = 'sm' | 'md' | 'lg';
 
@@ -118,31 +118,30 @@ function estimateMinWidth(label: string, size: ButtonGroupItemSize, chrome: numb
   return Math.min(BUTTON_GROUP_MAX_ITEM_WIDTH, word + WORD_SLACK + chrome);
 }
 
-type ButtonGroupItemInput = {
-  /** Подпись кнопки. Обёртка над кнопкой подпись группе не отдаёт — тогда `undefined`. */
-  label?: string;
-  size?: ButtonGroupItemSize;
-  hasIcon?: boolean;
-  /** Вариант с рамкой 2 px: `outline`, `danger-outline`. */
-  outlined?: boolean;
-  /** Сколько в группе кнопок с подписью (иконочные не считаются). */
-  labelledCount: number;
-  /** `true` только для самой `ui/Button`: обёртке группа поля не навязывает. */
-  ownsPadding: boolean;
-};
+/**
+ * Пропсы кнопки, от которых зависит её ширина. Их читает сама функция, а не вызывающий:
+ * так группа и заглушка не могут посчитать кнопку иначе, чем её рисует `ui/Button`.
+ * Обёртка над кнопкой подпись группе не отдаёт — тогда `label` не строка.
+ */
+type ButtonGroupItemProps = { label?: unknown; icon?: unknown; trailingIcon?: unknown; variant?: unknown };
 
 /**
  * Стиль кнопки, делящей ряд с соседями: пол ширины, нижняя граница по самому длинному
  * слову и поля. Поля и оценку ширины возвращает одна функция — разойтись они не могут.
+ *
+ * @param labelledCount сколько в группе кнопок с подписью (иконочные не считаются)
+ * @param ownsPadding `true` только для самой `ui/Button`: обёртке группа поля не навязывает
  */
-export function buttonGroupItemStyle({
-  label,
-  size = 'sm',
-  hasIcon = false,
-  outlined = false,
-  labelledCount,
-  ownsPadding,
-}: ButtonGroupItemInput): ViewStyle {
+export function buttonGroupItemStyle(
+  props: ButtonGroupItemProps,
+  labelledCount: number,
+  ownsPadding: boolean,
+  size: ButtonGroupItemSize = 'sm',
+): ViewStyle {
+  const label = typeof props.label === 'string' ? props.label : undefined;
+  const hasIcon = Boolean(props.icon || props.trailingIcon);
+  // Рамка 2 px вместо 1.
+  const outlined = props.variant === 'outline' || props.variant === 'danger-outline';
   const compactPadding = ownsPadding && size === 'sm';
   const paddingHorizontal = compactPadding ? BUTTON_GROUP_ITEM_PADDING : BUTTON_SIZE_METRICS[size].paddingHorizontal;
   // Пол — область нажатия. В группе из четырёх и более действий он шире: ряд из
@@ -157,3 +156,21 @@ export function buttonGroupItemStyle({
   const minWidth = label ? estimateMinWidth(label, size, chrome) : BUTTON_GROUP_MIN_ITEM_WIDTH;
   return { flexBasis, minWidth, ...padding };
 }
+
+/**
+ * Та же кнопка ряда для реестра critical CSS (`utils/breakpointLayout`, группа
+ * `ui/EmptyState`): узко — доля ряда с полями группы (нижнюю границу по слову добавляет
+ * `buttonGroupItemStyle` при рендере), широко — по ширине подписи с полями шкалы `sm`.
+ * Набор ключей в обоих вариантах один: до гидратации desktop получает узкий inline-стиль,
+ * и вернуть ему ширину и поля может только правило critical CSS.
+ */
+export const BUTTON_GROUP_ITEM_BREAKPOINTS = {
+  narrow: {
+    flexGrow: 1, flexShrink: 1, flexBasis: BUTTON_MIN_TARGET, minWidth: BUTTON_MIN_TARGET,
+    paddingLeft: BUTTON_GROUP_ITEM_PADDING, paddingRight: BUTTON_GROUP_ITEM_PADDING,
+  },
+  wide: {
+    flexGrow: 0, flexShrink: 1, flexBasis: 'auto', minWidth: 0,
+    paddingLeft: BUTTON_SIZE_METRICS.sm.paddingHorizontal, paddingRight: BUTTON_SIZE_METRICS.sm.paddingHorizontal,
+  },
+} as const;

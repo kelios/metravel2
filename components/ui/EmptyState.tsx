@@ -93,10 +93,8 @@ function EmptyState({
   // Узкая группа делит ряд поровну, как `ui/ButtonGroup`: кнопка не уже самого длинного
   // слова подписи, боковые поля — группы. На широком экране границу и поля возвращает блок
   // `wide` (и critical CSS до гидратации), поэтому первый кадр совпадает с финальным.
-  const groupItemLayout = (label: string, hasIcon: boolean): ViewStyle | null =>
-    isGroup && !isWideActions
-      ? buttonGroupItemStyle({ label, size: 'sm', hasIcon, labelledCount: actionCount, ownsPadding: true })
-      : null;
+  const groupItemLayout = (label: string, icon: unknown): ViewStyle | null =>
+    isGroup && !isWideActions ? buttonGroupItemStyle({ label, icon }, actionCount, true) : null;
   const actionSize = usesActionRow ? 'sm' : 'md';
   // Поля кнопок `full` рассчитаны на одиночную `md`; в группе — поля шкалы `sm`
   // (узкой группе их дальше сужает `groupItemLayout`).
@@ -194,7 +192,7 @@ function EmptyState({
             icon={renderActionIcon(action.icon, colors.textOnPrimary)}
             loading={action.loading}
             disabled={action.disabled}
-            style={[styles.actionButton, fullGroupItem, action.style, groupItemStyle, groupItemLayout(action.label, Boolean(action.icon))]}
+            style={[styles.actionButton, fullGroupItem, action.style, groupItemStyle, groupItemLayout(action.label, action.icon)]}
             {...groupItemProps}
             accessibilityLabel={action.accessibilityLabel ?? action.label}
             testID={action.testID ?? `${testID}-action`}
@@ -215,7 +213,7 @@ function EmptyState({
               { backgroundColor: colors.primarySoft },
               secondaryAction.style,
               groupItemStyle,
-              groupItemLayout(secondaryAction.label, Boolean(secondaryAction.icon)),
+              groupItemLayout(secondaryAction.label, secondaryAction.icon),
             ]}
             {...groupItemProps}
             accessibilityLabel={secondaryAction.accessibilityLabel ?? secondaryAction.label}
@@ -232,7 +230,7 @@ function EmptyState({
             icon={renderActionIcon(extra.icon, colors.primaryText)}
             loading={extra.loading}
             disabled={extra.disabled}
-            style={[styles.secondaryActionButton, fullGroupItem, extra.style, groupItemStyle, groupItemLayout(extra.label, Boolean(extra.icon))]}
+            style={[styles.secondaryActionButton, fullGroupItem, extra.style, groupItemStyle, groupItemLayout(extra.label, extra.icon)]}
             {...groupItemProps}
             accessibilityLabel={extra.accessibilityLabel ?? extra.label}
             testID={extra.testID ?? `${testID}-more-action-${index}`}
