@@ -1,0 +1,24 @@
+appId: by.metravel.app
+---
+- runFlow: launch.yaml
+- tapOn: "Профиль"
+- extendedWaitUntil:
+    visible:
+      id: "guest-account-prompt-login"
+    timeout: 15000
+- openLink: "metravel://quests/krakow/krakow-dragon"
+- runFlow: confirm-ios-app-link.yaml
+- extendedWaitUntil:
+    visible: "Квест по Кракову: Вавельский дракон"
+    timeout: 30000
+- assertVisible:
+    id: "quest-intro-start"
+- runFlow:
+    when:
+      notVisible: "Квест сохранён для офлайна"
+    commands:
+      - tapOn:
+          id: "quest-header-offline"
+- extendedWaitUntil:
+    visible: "Квест сохранён для офлайна"
+    timeout: 60000

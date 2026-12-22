@@ -1,0 +1,68 @@
+appId: by.metravel.app
+---
+- setOrientation: PORTRAIT
+- runFlow: open-sdk-review-article.yaml
+- scrollUntilVisible:
+    element:
+      id: "travel-details-share"
+    direction: DOWN
+    timeout: 25000
+- tapOn:
+    text: "Показать панель «Поделиться»"
+    optional: true
+- scrollUntilVisible:
+    element:
+      text: "Открыть экспорт в PDF"
+    direction: DOWN
+    timeout: 30000
+- tapOn: "Открыть экспорт в PDF"
+- extendedWaitUntil:
+    visible:
+      id: "book-settings-native"
+    timeout: 15000
+- tapOn:
+    id: "book-settings-advanced"
+- scrollUntilVisible:
+    element:
+      id: "book-settings-subtitle"
+    direction: DOWN
+    timeout: 15000
+- tapOn:
+    id: "book-settings-subtitle"
+- inputText: "QA rotation fixture"
+- assertVisible:
+    id: "book-settings-subtitle"
+    text: ".*QA rotation fixture.*"
+    focused: true
+- assertVisible:
+    id: "book-settings-save"
+    enabled: true
+- assertVisible:
+    id: "book-settings-cancel"
+- takeScreenshot: ipad-portrait-keyboard
+- setOrientation: LANDSCAPE_LEFT
+- assertVisible:
+    id: "book-settings-subtitle"
+    text: ".*QA rotation fixture.*"
+    focused: true
+- assertVisible:
+    id: "book-settings-save"
+    enabled: true
+- assertVisible:
+    id: "book-settings-cancel"
+- takeScreenshot: ipad-landscape-keyboard
+- setOrientation: PORTRAIT
+- assertVisible:
+    id: "book-settings-subtitle"
+    text: ".*QA rotation fixture.*"
+    focused: true
+- assertVisible:
+    id: "book-settings-save"
+    enabled: true
+- assertVisible:
+    id: "book-settings-cancel"
+- takeScreenshot: ipad-return-portrait
+- tapOn:
+    id: "book-settings-cancel"
+- assertNotVisible:
+    id: "book-settings-native"

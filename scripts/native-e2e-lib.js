@@ -3,6 +3,7 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const { createHash } = require('node:crypto')
+const { crc32 } = require('node:zlib')
 const { spawn } = require('node:child_process')
 const YAML = require('yaml')
 const { DOMParser } = require('@xmldom/xmldom')
@@ -46,6 +47,11 @@ function loadManifest(root = FLOW_ROOT) {
     if (!Array.isArray(suite.checks) || !suite.checks.length) throw new Error(`Missing explicit checks: ${name}`)
     // These limited flows prove no complete App Review scene. Never inflate it.
     if (!Array.isArray(suite.completeReviewScenes) || suite.completeReviewScenes.length) throw new Error(`Unreviewed App Review coverage claim: ${name}`)
+    if (suite.iosDeviceFamily && (!['iPhone', 'iPad'].includes(suite.iosDeviceFamily) || !suite.platforms.includes('ios-simulator'))) throw new Error(`Invalid iOS device family: ${name}`)
+    if (suite.runtimeBlockedReason !== undefined && (typeof suite.runtimeBlockedReason !== 'string' || !suite.runtimeBlockedReason.trim())) throw new Error(`Invalid runtime blocker: ${name}`)
+    for (const [file, names] of Object.entries(suite.requiredScreenshots || {})) {
+      if (!suite.flows.includes(file) || !Array.isArray(names) || !names.length || names.some((shot) => !/^[a-z0-9-]+$/.test(shot))) throw new Error(`Invalid screenshot contract: ${name}`)
+    }
     suite.flows.forEach((file) => inspectFlow(file))
   }
   const hash = createHash('sha256').update(JSON.stringify(manifest))
@@ -122,6 +128,9 @@ function runBounded(command, args, { timeoutMs, logPath, env = process.env, sign
 function validateSelection(manifest, options) {
   const suite = manifest.suites[options.suite]
   if (!suite || !suite.platforms.includes(options.platform)) throw new Error('Select a known suite and supported platform')
+  if (suite.runtimeBlockedReason) throw new Error(suite.runtimeBlockedReason)
+  if (suite.releaseOnly && options['dev-client']) throw new Error('Release-only suite cannot run in dev-client mode')
+  if (suite.releaseOnly && options.platform === 'ios-simulator') throw new Error('Release-only iOS acceptance requires verified signed device artifact; simulator version metadata is insufficient')
   if (!options.device || !/^[a-zA-Z0-9_.:-]+$/.test(options.device)) throw new Error('An explicit device identifier is required')
   if (options.account !== suite.account) throw new Error(`Suite requires --account ${suite.account}`)
   if (options.locale !== manifest.locale) throw new Error('Current Maestro selectors require --locale ru; other locales are not covered')
@@ -131,4 +140,65 @@ function validateSelection(manifest, options) {
   return suite
 }
 
-module.exports = { FLOW_ROOT, loadManifest, assertJunitPass, runBounded, validateSelection }
+function assertSimulatorFamily(device, suite) {
+  if (suite.iosDeviceFamily && !device.deviceTypeIdentifier?.startsWith(`com.apple.CoreSimulator.SimDeviceType.${suite.iosDeviceFamily}-`)) {
+    throw new Error(`Suite requires an ${suite.iosDeviceFamily} simulator`)
+  }
+}
+
+function assertNonDebuggableAndroid(info) {
+  // Read only flags from dumpsys package for the selected installed package.
+  // Some Android versions use pkgFlags, others flags. Missing flags or an
+  // explicit debuggable marker in any package flag row is fail-closed.
+  const flags = [...info.matchAll(/^\s*(?:pkgFlags|flags)=\[([^\]\r\n]*)\]\s*$/gm)].map((match) => match[1].trim().split(/\s+/))
+  if (!flags.length || !flags.some((row) => row.includes('HAS_CODE')) || flags.some((row) => row.includes('DEBUGGABLE'))) {
+    throw new Error('Release-only Android smoke requires confirmed non-debuggable installed package flags')
+  }
+}
+
+function isPngArtifact(png) {
+  if (png.length < 45 || png.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a') return false
+  let offset = 8
+  let chunks = 0
+  let idatBytes = 0
+  let idatClosed = false
+  let seenPalette = false
+  let colorType
+  while (offset + 12 <= png.length && ++chunks <= 10000) {
+    const length = png.readUInt32BE(offset)
+    const next = offset + length + 12
+    if (next > png.length) return false
+    const type = png.toString('ascii', offset + 4, offset + 8)
+    if (!/^[A-Za-z]{4}$/.test(type) || crc32(png.subarray(offset + 4, next - 4)) !== png.readUInt32BE(next - 4)) return false
+    if (chunks === 1) {
+      if (type !== 'IHDR' || length !== 13 || !png.readUInt32BE(offset + 8) || !png.readUInt32BE(offset + 12)) return false
+      colorType = png[offset + 17]
+      const allowedDepths = { 0: [1, 2, 4, 8, 16], 2: [8, 16], 3: [1, 2, 4, 8], 4: [8, 16], 6: [8, 16] }
+      if (!allowedDepths[colorType]?.includes(png[offset + 16]) || png[offset + 18] !== 0 || png[offset + 19] !== 0 || png[offset + 20] > 1) return false
+    } else if (type === 'IHDR') return false
+    if (type === 'PLTE') {
+      if (seenPalette || idatBytes || !length || length > 768 || length % 3 || colorType === 0 || colorType === 4) return false
+      seenPalette = true
+    } else if (type === 'IDAT') {
+      if (idatClosed || (colorType === 3 && !seenPalette)) return false
+      idatBytes += length
+    } else if (idatBytes) idatClosed = true
+    if (type === 'IEND') return length === 0 && idatBytes > 0 && next === png.length
+    if (/^[A-Z]/.test(type) && !['IHDR', 'PLTE', 'IDAT'].includes(type)) return false
+    offset = next
+  }
+  return false
+}
+
+function assertScreenshotArtifacts(root, names = []) {
+  for (const name of names) {
+    const file = path.join(root, `${name}.png`)
+    const stat = fs.lstatSync(file)
+    if (!stat.isFile() || stat.size > 64 * 1024 * 1024 || !isPngArtifact(fs.readFileSync(file))) {
+      throw new Error(`Missing or invalid screenshot: ${name}`)
+    }
+  }
+  return names.length
+}
+
+module.exports = { assertNonDebuggableAndroid, assertSimulatorFamily, assertScreenshotArtifacts, FLOW_ROOT, loadManifest, assertJunitPass, runBounded, validateSelection }

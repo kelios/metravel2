@@ -38,6 +38,129 @@
       "flows": ["recommendation-shelves.yaml"],
       "checks": ["favorites and history recommendation shelves visible"],
       "completeReviewScenes": []
+    },
+    "quest-catalog-map-ios": {
+      "platforms": [
+        "ios-simulator"
+      ],
+      "account": "guest",
+      "flows": [
+        "quest-catalog-map-ios.yaml"
+      ],
+      "checks": [
+        "guest guard",
+        "catalogue map opens without the web-only fallback",
+        "one native Back action",
+        "accessible marker opens a quest intro",
+        "map closes and reopens with markers"
+      ],
+      "completeReviewScenes": [],
+      "iosDeviceFamily": "iPhone",
+      "requiredScreenshots": {
+        "quest-catalog-map-ios.yaml": [
+          "ios-catalog-marker",
+          "ios-catalog-intro",
+          "ios-catalog-reopened"
+        ]
+      }
+    },
+    "quest-ios-offline-prepare": {
+      "platforms": [
+        "ios-simulator"
+      ],
+      "account": "guest",
+      "flows": [
+        "quest-offline-ios-prepare.yaml"
+      ],
+      "checks": [
+        "guest fixture and saved offline package indicator"
+      ],
+      "completeReviewScenes": [],
+      "limitations": [
+        "Online preparation only; cannot establish isolated network cold restart."
+      ]
+    },
+    "quest-ios-offline-cold": {
+      "platforms": [
+        "ios-simulator"
+      ],
+      "account": "guest",
+      "flows": [
+        "quest-offline-ios-cold.yaml"
+      ],
+      "checks": [
+        "cold relaunch fixture and local step"
+      ],
+      "completeReviewScenes": [],
+      "runtimeBlockedReason": "No isolated iOS network controller or rollback verification; Maestro setAirplaneMode is an iOS no-op. Map fallback also remains unverified."
+    },
+    "ipad-book-settings-rotation": {
+      "platforms": [
+        "ios-simulator"
+      ],
+      "account": "guest",
+      "flows": [
+        "ipad-book-settings-rotation.yaml"
+      ],
+      "checks": [
+        "focused subtitle and unsaved typed text through portrait/landscape/portrait",
+        "visible enabled save and cancel controls",
+        "cancel without export"
+      ],
+      "completeReviewScenes": [],
+      "iosDeviceFamily": "iPad",
+      "requiredScreenshots": {
+        "ipad-book-settings-rotation.yaml": [
+          "ipad-portrait-keyboard",
+          "ipad-landscape-keyboard",
+          "ipad-return-portrait"
+        ]
+      },
+      "limitations": [
+        "No split-view/window-size automation or measured safe-area geometry; separate real window acceptance required."
+      ]
+    },
+    "release-app-links-repeat": {
+      "platforms": [
+        "android",
+        "ios-simulator"
+      ],
+      "account": "guest",
+      "flows": [
+        "app-link-article-repeat.yaml",
+        "app-link-quest-repeat.yaml"
+      ],
+      "checks": [
+        "cold exact public HTTPS article and quest",
+        "repeat OS delivery to warm process",
+        "single Back returns to catalogue",
+        "unsupported custom URL leaves warm catalogue unchanged"
+      ],
+      "completeReviewScenes": [],
+      "releaseOnly": true,
+      "limitations": [
+        "OS openLink is not an actual browser tap. Android non-debuggable package flags are required, not signature proof. iOS release runtime blocked pending verified signed-device artifact. Store signature, exact native stack depth, unsupported HTTPS external-browser fallback require separate acceptance."
+      ]
+    },
+    "quest-native-sheet-cancel": {
+      "platforms": [
+        "android",
+        "ios-simulator"
+      ],
+      "account": "guest",
+      "flows": [
+        "quest-gpx-cancel.yaml",
+        "quest-print-cancel.yaml"
+      ],
+      "checks": [
+        "guest unstarted fixture",
+        "GPX/print sheet appears, cancel, same visible map point count, reopen",
+        "background and resume without forced restart, cancel if still open, reopen again"
+      ],
+      "completeReviewScenes": [],
+      "limitations": [
+        "OS-specific system sheet accessibility labels must be validated on the exact candidate; no external send or print action."
+      ]
     }
   }
 }

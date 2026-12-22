@@ -1,0 +1,84 @@
+# #3424: каталог карты на native показывает квесты, маркер ведёт на квест,
+# закрытие и повторное открытие сохраняют рабочий экран. Координатных тапов нет.
+# API должен содержать хотя бы один опубликованный квест с координатами.
+appId: by.metravel.app
+---
+- runFlow: launch.yaml
+- tapOn: "Профиль"
+- extendedWaitUntil:
+    visible:
+      id: "guest-account-prompt-login"
+    timeout: 15000
+# Guest guard is checked in Profile, but catalogue must be the map's origin.
+- tapOn:
+    id: "footer-item-quests"
+- extendedWaitUntil:
+    visible: "Все квесты"
+    timeout: 15000
+- openLink: "metravel://quests/map"
+- runFlow: confirm-ios-app-link.yaml
+- extendedWaitUntil:
+    visible:
+      id: "quest-map-native"
+    timeout: 60000
+- assertNotVisible: "Карта доступна в веб-версии"
+- assertVisible: "^Назад$"
+- assertNotVisible:
+    text: "^Назад$"
+    index: 1
+# Глобальный каталог группирует близкие квесты на общем масштабе.
+# Раскрываем кластер, пока нативный маркер «Квест» не станет доступен.
+- extendedWaitUntil:
+    visible: "^(Квест|Кластер:.*)$"
+    timeout: 30000
+- repeat:
+    times: 5
+    commands:
+      - runFlow:
+          when:
+            notVisible: "^Квест$"
+          commands:
+            - tapOn:
+                text: "^Кластер:.*$"
+                index: 0
+- assertVisible: "^Квест$"
+- takeScreenshot: ios-catalog-marker
+- tapOn:
+    text: "^Квест$"
+    index: 0
+- extendedWaitUntil:
+    visible:
+      id: "quest-route-strip"
+    timeout: 30000
+- assertNotVisible:
+    id: "quest-map-native"
+# Trust details are in the intro card footer, below the fold on Android.
+- scrollUntilVisible:
+    element:
+      id: "quest-trust-bar"
+    direction: DOWN
+    timeout: 30000
+    centerElement: true
+- assertVisible:
+    id: "quest-trust-bar"
+- takeScreenshot: ios-catalog-intro
+- tapOn: "^Назад$"
+- extendedWaitUntil:
+    visible:
+      id: "quest-map-native"
+    timeout: 15000
+- tapOn: "^Назад$"
+- extendedWaitUntil:
+    visible: "Все квесты"
+    timeout: 15000
+- openLink: "metravel://quests/map"
+- runFlow: confirm-ios-app-link.yaml
+- extendedWaitUntil:
+    visible:
+      id: "quest-map-native"
+    timeout: 15000
+- assertVisible: "^(Квест|Кластер:.*)$"
+- assertNotVisible:
+    text: "^Назад$"
+    index: 1
+- takeScreenshot: ios-catalog-reopened
