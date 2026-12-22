@@ -44,7 +44,6 @@ export const seoStaticResources = {
   "critical.asset.title": "Службовий файл | MeTravel",
   "critical.asset.description": "Службовий URL MeTravel.",
   "structuredData.home": "Головна",
-  "structuredData.search": "Пошук",
   "structuredData.map": "Карта",
   "structuredData.quests": "Квести",
 } as const

@@ -44,7 +44,6 @@ export const seoStaticResources = {
   "critical.asset.title": "Plik serwisowy | MeTravel",
   "critical.asset.description": "Adres URL usługi MeTravel.",
   "structuredData.home": "Dom",
-  "structuredData.search": "Szukaj",
   "structuredData.map": "Mapa",
   "structuredData.quests": "Questy",
 } as const
