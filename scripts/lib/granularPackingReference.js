@@ -299,7 +299,7 @@ function readBounded(file) {
 
 // Called only by the optional granular production serializer. Invalid capture
 // must not affect packing, budget enforcement or an otherwise valid export.
-function captureSelectedPacking(plan, serializerContext, assets, verified) {
+function captureSelectedPacking(plan, serializerContext, assets, verified, recordedIds) {
   const runId = process.env.BUNDLE_BUDGET_RUN_ID
   if (!runId || !/^[a-f0-9]{32}$/.test(runId)) return
   const root = serializerContext.options.serverRoot ?? serializerContext.options.projectRoot
@@ -322,6 +322,8 @@ function captureSelectedPacking(plan, serializerContext, assets, verified) {
     catch (error) {
       if (error.code !== 'EEXIST' || !readBounded(target).equals(bytes)) invalid('conflicting capture for run')
     }
+    require('./granularNumericIdEvidence').captureNumericIdEvidence({ root, context, serializerContext, plan, assets, graph,
+      graphSha256: createHash('sha256').update(bytes).digest('hex'), recordedIds })
   } catch (error) {
     // Never print underlying path/dependency/code or override the real gate.
     const code = error instanceof CaptureUnavailable && Object.hasOwn(REASONS, error.reason)
@@ -423,4 +425,4 @@ function archivePackingReference(worktree, archive, context, report, exitCode) {
   } catch { return null }
 }
 
-module.exports = { SCHEMA, LIMIT, capturePackingGraph, captureSelectedPacking, archivePackingReference, matchStablePackingGroups, isPackingGraphValid, contextIdentity }
+module.exports = { SCHEMA, LIMIT, capturePackingGraph, captureSelectedPacking, archivePackingReference, matchStablePackingGroups, isPackingGraphValid, contextIdentity, createPathIdentity }

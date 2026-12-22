@@ -1,0 +1,189 @@
+'use strict'
+
+// #5353 evidence only. No allocator replacement, no runtime ID changes, no
+// activation or automatic enrollment from a successful capture.
+const fs = require('node:fs')
+const path = require('node:path')
+const { createHash } = require('node:crypto')
+const { parse } = require('@babel/parser')
+const { isResolvedDependency } = require('@expo/metro/metro/lib/isResolvedDependency')
+const packing = require('./granularPackingReference')
+const SCHEMA = 'granular-numeric-id-evidence-v1'
+const MAX_IDS = 65536
+const MAX_BYTES = 8 * 1024 * 1024
+const MAX_ASSET_BYTES = 64 * 1024 * 1024
+const hash = (bytes) => createHash('sha256').update(bytes).digest('hex')
+const hex = (v, n) => typeof v === 'string' && v.length === n && /^[a-f0-9]+$/.test(v)
+const assert = (condition) => { if (!condition) throw new Error('Unverified numeric ID evidence') }
+const exact = (obj, keys) => obj && typeof obj === 'object' && !Array.isArray(obj)
+  && JSON.stringify(Object.keys(obj).sort()) === JSON.stringify([...keys].sort())
+const equal = (a,b) => JSON.stringify(a) === JSON.stringify(b)
+const numeric = (id) => Number.isSafeInteger(id) && id >= 0 && id < MAX_IDS
+// These scripts are fixed names in the pinned Expo/Metro serializer and the
+// existing webChunkMetadataCodec. Never hash arbitrary relative/weak names.
+const special = new Set(['__prelude__', 'metravel-chunk-metadata', 'expo-chunk-completion'])
+function idFor(roots) {
+  const identity = packing.createPathIdentity(roots.projectRoot, roots.dependencyRoot)
+  return file => special.has(file) ? hash(JSON.stringify([SCHEMA, 'script', file])) : identity(file)
+}
+function describeIds(ids, roots) {
+  assert(ids instanceof Map && ids.size > 0 && ids.size <= MAX_IDS)
+  const identity = idFor(roots)
+  const rows = [...ids].map(([file,id]) => {
+    assert(numeric(id))
+    return { identity: identity(file), id }
+  }).sort((a,b) => a.id - b.id)
+  // Ordinary scoped allocation is contiguous. Aliases may not collapse two
+  // distinct assigned paths even if their physical dependency root is proven.
+  assert(rows.every((row,index) => row.id === index)
+    && new Set(rows.map(row => row.identity)).size === rows.length)
+  return rows
+}
+function expectedDeps(module, ids) {
+  return [...module.dependencies.values()].map(dependency => {
+    if (!isResolvedDependency(dependency)) return null
+    const target = dependency.absolutePath ?? (dependency.data.data.isOptional ? dependency.data.name : undefined)
+    assert(ids.has(target))
+    return ids.get(target)
+  })
+}
+function numericValue(node) {
+  if (node?.type === 'NullLiteral') return null
+  assert(node?.type === 'NumericLiteral' && numeric(node.value))
+  return node.value
+}
+function actualDeps(node, count) {
+  if (node?.type === 'ArrayExpression') {
+    assert(node.elements.length === count)
+    return node.elements.map(numericValue)
+  }
+  assert(node?.type === 'ObjectExpression')
+  const slots = new Map()
+  for (const prop of node.properties) {
+    assert(prop.type === 'ObjectProperty' && !prop.computed)
+    const key = prop.key.type === 'Identifier' ? prop.key.name : String(prop.key.value)
+    if (key === 'paths') continue // async filenames/codec independently verified by #5344
+    assert(/^(?:0|[1-9][0-9]*)$/.test(key) && Number(key) < count && !slots.has(Number(key)))
+    slots.set(Number(key), numericValue(prop.value))
+  }
+  assert(slots.size === count)
+  return Array.from({ length: count }, (_,index) => slots.get(index))
+}
+// Cross-check the sealed allocator against the actual elected JS factory
+// definitions and resolved dependency slots. Parse AST, not digit searches.
+// A source with a different wrapper shape is unavailable, not guessed.
+function verifyEmittedFactories(assets, serializerContext, ids, workerEntries = []) {
+  const pre = new Map(serializerContext.preModules.map(module => [module.path, module]))
+  const modules = new Map([...serializerContext.graph.dependencies.values(), ...pre.values()].map(module => [module.path, module]))
+  const byId = new Map([...modules].flatMap(([file,module]) => ids.has(file) ? [[ids.get(file), module]] : []))
+  const isFactory = module => module?.output?.some(output => output.type.startsWith('js/module'))
+  const assetsJs = assets.filter(asset => asset.type === 'js')
+  assert(assetsJs.length > 0 && assetsJs.length <= 1024)
+  let total = 0
+  let count = 0
+  const emitted = new Set()
+  const applicationEmitted = new Set()
+  const workerPaths = new Set(workerEntries.map(module => module.path))
+  for (const asset of assetsJs) {
+    assert(typeof asset.source === 'string' && Array.isArray(asset.metadata?.modulePaths))
+    total += Buffer.byteLength(asset.source, 'utf8')
+    assert(total <= MAX_ASSET_BYTES)
+    const worker = asset.metadata.modulePaths.some(file => workerPaths.has(file))
+    const expected = new Set()
+    for (const file of asset.metadata.modulePaths) {
+      assert(modules.has(file) && ids.has(file))
+      if (isFactory(modules.get(file))) expected.add(ids.get(file))
+    }
+    const seen = new Set()
+    const check = (node) => {
+      if (node?.type === 'SequenceExpression') { node.expressions.forEach(check); return }
+      if (node?.type !== 'CallExpression' || node.callee?.type !== 'Identifier' || node.callee.name !== '__d') return
+      assert(node.arguments.length === 3 && node.arguments[0]?.type === 'FunctionExpression')
+      const id = numericValue(node.arguments[1])
+      const module = byId.get(id)
+      assert(isFactory(module) && !seen.has(id) && (expected.has(id) || pre.has(module.path)))
+      const deps = expectedDeps(module, ids)
+      assert(equal(actualDeps(node.arguments[2], deps.length), deps))
+      // Sealed worker registries legitimately repeat factories. The main
+      // application must not contain a second definition of an ID.
+      if (!worker) {
+        assert(!applicationEmitted.has(id))
+        applicationEmitted.add(id)
+      }
+      seen.add(id); emitted.add(id); count += 1
+      assert(count <= MAX_IDS * 4)
+    }
+    const ast = parse(asset.source, { sourceType: 'script', attachComment: false })
+    for (const statement of ast.program.body) if (statement.type === 'ExpressionStatement') check(statement.expression)
+    assert([...expected].every(id => seen.has(id)))
+  }
+  assert(emitted.size > 0)
+  return { emittedFactoryCount: count, uniqueFactoryCount: emitted.size }
+}
+
+function fileFor(root,run) {
+  assert(hex(run,32))
+  return path.join(root,'.codex-temp/deploy',`granular-numeric-ids-${run}.json`)
+}
+function invalidate(file) {
+  // A later allocation invalidates the previously sealed scope, not the
+  // export. Delete the receipt or retain a separate invalid marker.
+  try { fs.writeFileSync(file + '.invalid','unavailable\n',{ mode: 0o600, flag:'wx' }) } catch { /* try delete */ }
+  try { fs.unlinkSync(file) } catch { /* marker authoritative if already absent */ }
+}
+function captureNumericIdEvidence({ root, context, serializerContext, plan, assets, graph, graphSha256, recordedIds }) {
+  let target
+  let phase = 'SCOPE'
+  try {
+    target = fileFor(root, context.run_id)
+    assert(!fs.existsSync(target + '.invalid'))
+    const recorded = recordedIds?.()
+    const seal = serializerContext.options.unstable_sealWebIdEvidence
+    assert(typeof seal === 'function')
+    const ids = seal(recorded, () => invalidate(target))
+    assert(ids instanceof Map && hex(graphSha256,64))
+    phase = 'PORTABLE_MAP'
+    const rows = describeIds(ids, { projectRoot: root, dependencyRoot: context.layout.dependency_root })
+    const known = new Set(rows.map(row => row.identity))
+    assert(graph.modules.every(module => known.has(module.id)))
+    phase = 'EMITTED_FACTORIES'
+    const emitted = verifyEmittedFactories(assets, serializerContext, ids, plan.workerEntries)
+    phase = 'SIDECAR'
+    const receipt = { schema: SCHEMA, ...packing.contextIdentity(context), graphSha256, rows, ...emitted }
+    const bytes = Buffer.from(JSON.stringify(receipt) + '\n')
+    assert(bytes.length <= MAX_BYTES && !fs.existsSync(target + '.invalid'))
+    fs.writeFileSync(target, bytes, { mode: 0o600, flag: 'wx' })
+    console.info('[granular-chunks] sealed numeric ID evidence captured')
+  } catch {
+    if (target) invalidate(target)
+    console.warn(`[granular-chunks] sealed numeric ID evidence unavailable: ${phase}`)
+  }
+}
+function archiveNumericIdEvidence(worktree, archive, context, graphReference) {
+  try {
+    const source = fileFor(worktree,context.run_id)
+    assert(!fs.existsSync(source + '.invalid'))
+    const stat = fs.lstatSync(source)
+    assert(stat.isFile() && stat.size <= MAX_BYTES)
+    const bytes = fs.readFileSync(source)
+    assert(bytes.length === stat.size)
+    const record = JSON.parse(bytes)
+    const identity = packing.contextIdentity(context)
+    assert(exact(record,['schema',...Object.keys(identity),'graphSha256','rows','emittedFactoryCount','uniqueFactoryCount'])
+      && record.schema === SCHEMA && Object.entries(identity).every(([key,value]) => record[key] === value)
+      && record.graphSha256 === graphReference.sha256 && Array.isArray(record.rows)
+      && record.rows.length > 0 && record.rows.length <= MAX_IDS
+      && record.rows.every((row,index) => exact(row,['identity','id']) && hex(row.identity,64) && row.id === index)
+      && new Set(record.rows.map(row => row.identity)).size === record.rows.length
+      && Number.isSafeInteger(record.uniqueFactoryCount) && record.uniqueFactoryCount > 0 && record.uniqueFactoryCount <= record.rows.length
+      && Number.isSafeInteger(record.emittedFactoryCount) && record.emittedFactoryCount >= record.uniqueFactoryCount && record.emittedFactoryCount <= MAX_IDS * 4)
+    const graph = JSON.parse(fs.readFileSync(path.join(archive,graphReference.file),'utf8')).graph
+    const identities = new Set(record.rows.map(row => row.identity))
+    assert(packing.isPackingGraphValid(graph) && graph.modules.every(module => identities.has(module.id)))
+    const portable = Buffer.from(JSON.stringify(record) + '\n')
+    const file = 'granular-numeric-id-evidence.json'
+    fs.writeFileSync(path.join(archive,file),portable,{ mode:0o600, flag:'wx' })
+    return { file, bytes: portable.length, sha256:hash(portable) }
+  } catch { return null }
+}
+module.exports = { describeIds, verifyEmittedFactories, captureNumericIdEvidence, archiveNumericIdEvidence }

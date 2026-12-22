@@ -1200,7 +1200,7 @@ async function refineGranularChunkPlan(plan, context, serializePlan) {
   throwIfCancelled(context)
   recorder.seal()
   const finish = (selected, assets, verified = true) => {
-    packingReference.captureSelectedPacking(selected, context, assets, verified)
+    packingReference.captureSelectedPacking(selected, context, assets, verified, () => recorder.snapshotIds())
     return assets
   }
   const frozenPriorities = { priorities: Array.isArray(baseline.priorities) ? Object.freeze([...baseline.priorities]) : baseline.priorities }
@@ -1333,6 +1333,7 @@ function recordedSerialization(context) {
     context: { ...context, options, serializerConfig: config },
     seal() { sealedIds = new Map(ids); sealedValues = new Map(values); sealed = true },
     supported() { return consistent },
+    snapshotIds() { return sealed && consistent ? new Map(sealedIds) : null },
     replayContext(trial) {
       const lookup = function (modulePath, ...args) {
         if (!sealedIds.has(modulePath)) throw invalidCandidate(`Unrecorded module ID path: ${modulePath}`)

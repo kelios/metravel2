@@ -21,7 +21,7 @@ const SAFE_FLAGS = ['NODE_ENV', 'BABEL_ENV', 'EXPO_ENV', 'METRAVEL_WEB_OUTPUT', 
 const SAFE_VALUES = new Set(['production', 'prod', 'server', 'static', 'service', 'true', 'false', '1', '0', ''])
 const BROWSER_ROOTS = ['app', 'components', 'hooks', 'context', 'constants', 'utils', 'i18n', 'api', 'services', 'stores', 'types', 'screens', 'data', 'assets', 'metro-stubs', 'patches']
 const BROWSER_FILES = new Set(['entry.js', 'app.json', 'app.config.js', 'metro.config.js', 'babel.config.js', 'package.json', 'yarn.lock', 'tsconfig.json',
-  'scripts/lib/granularChunkMerge.js', 'scripts/lib/granularPackingReference.js', 'scripts/lib/granularPackingReplayReceipt.js', 'scripts/lib/scopedModuleIdFactory.js', 'scripts/lib/webChunkMetadataCodec.js', 'scripts/lib/webChunkMetadataRuntime.js',
+  'scripts/lib/granularChunkMerge.js', 'scripts/lib/granularPackingReference.js', 'scripts/lib/granularNumericIdEvidence.js', 'scripts/lib/granularPackingReplayReceipt.js', 'scripts/lib/scopedModuleIdFactory.js', 'scripts/lib/webChunkMetadataCodec.js', 'scripts/lib/webChunkMetadataRuntime.js',
   'scripts/lib/webMinifierConfig.js', 'scripts/lib/webOutput.js', 'scripts/lib/webRuntimeBrotli.js',
   'scripts/lib/webExpoManifestTransformer.js', 'scripts/lib/webCompilerEnvironment.js', 'scripts/build-web-safe.js'])
 const { COMPILER_ENV_CONTRACT, LEGACY_COMPILER_ENV_CONTRACT, isSortedUnique,
@@ -327,7 +327,9 @@ function archiveEvidence({ worktree, canonicalRoot, sourceSha, logFile, exitCode
   // a prefix instead of mislabelling it as the hash of the eventual whole log.
   const logPrefix = logFile && fs.existsSync(logFile) ? fs.readFileSync(logFile) : null
   const packingReference = reasons.length === 0 ? require('./granularPackingReference').archivePackingReference(worktree, archive, context, report, exitCode) : null
+  const numericIdEvidence = packingReference ? require('./granularNumericIdEvidence').archiveNumericIdEvidence(worktree, archive, context, packingReference) : null
   const manifest = { schema_version: 1, contract: CONTRACT, source_sha: sourceSha, original_exit_code: Number(exitCode),
+    ...(numericIdEvidence ? { granular_numeric_id_evidence: numericIdEvidence } : {}),
     ...(packingReference ? { granular_packing_reference: packingReference } : {}),
     reference_eligible: reasons.length === 0, reasons, context, files,
     metrics: { entry_full: entry ? { file: entry[0], ...entry[1] } : null, entry_normalized: report?.measurements?.named?.entry ?? null, home_full: home },

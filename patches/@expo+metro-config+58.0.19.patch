@@ -70,7 +70,20 @@ diff --git a/node_modules/@expo/metro-config/build/serializer/withExpoSerializer
 index cfa717d..5305e46 100644
 --- a/node_modules/@expo/metro-config/build/serializer/withExpoSerializers.js
 +++ b/node_modules/@expo/metro-config/build/serializer/withExpoSerializers.js
-@@ -289,7 +289,8 @@ function getDefaultSerializer(config, fallbackSerializer, configOptions = {}) {
+@@ -239,6 +239,12 @@ function getDefaultSerializer(config, fallbackSerializer, configOptions = {}) {
+         const loaderPaths = isLoaderBundle ? getLoaderPaths(graph.dependencies) : new Set();
+         const options = {
+             ...inputOptions,
++            // METRAVEL_WEB_ID_EVIDENCE: use the actual client allocator, never
++            // infer a complete scope from emitted paths or a separate counter.
++            ...context.platform === 'web' && context.environment === 'client' &&
++                typeof inputOptions.createModuleId.unstable_sealWebIdEvidence === 'function' && {
++                    unstable_sealWebIdEvidence: (recorded, invalidate)=>inputOptions.createModuleId.unstable_sealWebIdEvidence(context, recorded, invalidate)
++                },
+             createModuleId: (moduleId, ...props)=>{
+                 // For loader bundles, append `+loader` to modules with `loaderReference`.
+                 // This creates different module IDs from `render.js` for the same source file,
+@@ -289,7 +295,8 @@ function getDefaultSerializer(config, fallbackSerializer, configOptions = {}) {
          };
          const customTransformOptions = graph.transformOptions.customTransformOptions;
          const isLazyBundle = options.includeAsyncPaths;
