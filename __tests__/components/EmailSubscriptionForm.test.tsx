@@ -399,6 +399,30 @@ describe('EmailSubscriptionForm', () => {
             expect(utils.queryByText(/Проверьте почту и подтвердите подписку/)).toBeNull();
         });
 
+        it('a stale input callback cannot reactivate a retired scope even after returning to its owner (#4804)', async () => {
+            mockAuth.isAuthenticated = true;
+            mockAuth.userId = '7';
+            const utils = await renderForm();
+            await fireEvent.changeText(utils.getByLabelText(EMAIL_LABEL), 'a@example.test');
+            await fireEvent.press(utils.getByTestId(checkbox));
+            const staleInput = utils.getByLabelText(EMAIL_LABEL).props;
+            const staleSubmit = staleInput.onSubmitEditing as () => void;
+            const staleChange = staleInput.onChangeText as (text: string) => void;
+
+            await switchAuth({ isAuthenticated: true, userId: '8' });
+            await switchAuth({ isAuthenticated: true, userId: '7' });
+            await act(() => {
+                // A native event captured before unmount must not make the old
+                // scoped recipient active again, including a no-op text event.
+                staleChange('a@example.test');
+                staleSubmit();
+            });
+            expect(mockedSubscribeEmail).not.toHaveBeenCalled();
+            expect(mockedRecordActionConsent).not.toHaveBeenCalled();
+            expect(utils.getByLabelText(EMAIL_LABEL).props.value).toBe('');
+            expect(utils.getByTestId(checkbox).props.accessibilityState.checked).toBe(false);
+        });
+
         it('does not resume a paused guest submission under the new account', async () => {
             onlineManager.setOnline(false);
             try {

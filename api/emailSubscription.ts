@@ -33,13 +33,9 @@ export class NotSubscribedError extends Error {
   }
 }
 
-export const sendQuestToEmail = async (pageUrl: string, beforeFetch?: () => void): Promise<void> => {
+export const sendQuestToEmail = async (pageUrl: string, beforeFetch: () => void): Promise<void> => {
   try {
-    if (beforeFetch) {
-      await apiClient.post<unknown>('/subscribe/send-quest/', { page_url: pageUrl }, undefined, { beforeFetch });
-    } else {
-      await apiClient.post<unknown>('/subscribe/send-quest/', { page_url: pageUrl });
-    }
+    await apiClient.post<unknown>('/subscribe/send-quest/', { page_url: pageUrl }, undefined, { beforeFetch });
   } catch (error) {
     if (error instanceof ApiError) {
       const code = (error.data as { code?: unknown } | undefined)?.code;

@@ -94,10 +94,17 @@ function EmailSubscriptionForm(props: EmailSubscriptionFormProps) {
 type ScopeGuard = () => boolean
 
 function assertCurrent(isCurrent: ScopeGuard) {
-  if (isCurrent()) return
-  const error = new Error('Email subscription scope changed')
-  error.name = 'AbortError'
-  throw error
+  if (!isCurrent()) throw Object.assign(new Error('Email subscription scope changed'), { name: 'AbortError' })
+}
+
+type ScopedOperation<T> = {
+  source: SubscribeSource
+  isCurrent: ScopeGuard
+  run: () => Promise<T>
+}
+function runScoped<T>({ run, isCurrent }: ScopedOperation<T>): Promise<T> {
+  assertCurrent(isCurrent)
+  return run()
 }
 
 function ScopedEmailSubscriptionForm({
@@ -125,16 +132,14 @@ function ScopedEmailSubscriptionForm({
   const [email, setEmail] = useState(() => account?.subscribed ? '' : account?.email ?? '')
   const emailRef = useRef(email)
   const consentRecipientRef = useRef<string | null>(null)
-  const scopeRef = useRef({ active: true, revision: 0 })
+  const scopeRef = useRef<symbol | null>(null)
   useLayoutEffect(() => {
-    const scope = scopeRef.current
-    scope.active = true
-    return () => { scope.active = false; scope.revision += 1 }
+    scopeRef.current = Symbol()
+    return () => { scopeRef.current = null }
   }, [])
 
   const getScopeGuard = (): ScopeGuard => {
-    const scope = scopeRef.current
-    const revision = scope.revision
+    const revision = scopeRef.current
     const sessionGeneration = getAuthSessionGeneration()
     const writeMark = getSessionWriteMark()
     return () => {
@@ -143,7 +148,7 @@ function ScopedEmailSubscriptionForm({
       const currentAccount = accountDelivery && ownerId
         ? queryClient.getQueryData<EmailSubscriptionStatus>(accountStatusKey)
         : undefined
-      return scope.active && scope.revision === revision && currentOwner === ownerId
+      return revision !== null && scopeRef.current === revision && currentOwner === ownerId
         && (currentAccount?.email ?? null) === (account?.email ?? null)
         && getAuthSessionGeneration() === sessionGeneration && getSessionWriteMark() === writeMark
     }
@@ -156,15 +161,12 @@ function ScopedEmailSubscriptionForm({
   const [localError, setLocalError] = useState<string | null>(null)
   // Согласие спрашиваем на каждой отправке и не подставляем ранее данное:
   // предотмеченный чекбокс не является действительным согласием.
-  const [consentChecked, setConsentChecked] = useState(false)
-  const [consentMissing, setConsentMissing] = useState(false)
+  const [consent, setConsent] = useState<'unchecked' | 'checked' | 'missing'>('unchecked')
+  const consentChecked = consent === 'checked'
   const showAccountSend = account?.subscribed === true && Boolean(pageUrl)
 
   const sendMutation = useMutation({
-    mutationFn: ({ page, isCurrent }: { page: string; source: SubscribeSource; isCurrent: ScopeGuard }) => {
-      assertCurrent(isCurrent)
-      return sendQuestToEmail(page, () => assertCurrent(isCurrent))
-    },
+    mutationFn: runScoped<void>,
     onSuccess: (_result, { isCurrent, source: sendSource }) => {
       if (!isCurrent()) return
       queueAnalyticsEvent('quest_email_send', { source: sendSource })
@@ -185,15 +187,7 @@ function ScopedEmailSubscriptionForm({
   })
 
   const mutation = useMutation({
-    mutationFn: ({ recipient, source: submitSource, page, isCurrent }: {
-      recipient: string; source: SubscribeSource; page: string | null; isCurrent: ScopeGuard
-    }) => {
-      assertCurrent(isCurrent)
-      return subscribeEmail(recipient, submitSource, page ?? undefined, {
-        granted: true,
-        version: EMAIL_SUBSCRIPTION_CONSENT.version,
-      })
-    },
+    mutationFn: runScoped<Awaited<ReturnType<typeof subscribeEmail>>>,
     onSuccess: (result, { isCurrent, source: submitSource }) => {
       if (!isCurrent()) return
       queueAnalyticsEvent('email_subscribe', {
@@ -222,10 +216,9 @@ function ScopedEmailSubscriptionForm({
       // зрения: без явного текста отправка выглядит как молчаливый отказ.
       // Причина относится к чекбоксу, поэтому не идёт в ошибку поля email —
       // иначе валидный адрес подсвечивается красным без причины.
-      setConsentMissing(true)
+      setConsent('missing')
       return
     }
-    setConsentMissing(false)
     if (!EMAIL_RE.test(recipient)) {
       if (!web) setLocalError(i18nT('errorsStatic:api.backendErrors.invalidEmail'))
       return
@@ -236,7 +229,13 @@ function ScopedEmailSubscriptionForm({
     const isCurrent = getScopeGuard()
     if (!isCurrent()) return
     void recordActionConsent(EMAIL_SUBSCRIPTION_CONSENT.type, EMAIL_SUBSCRIPTION_CONSENT.version, isCurrent)
-    mutation.mutate({ recipient, source, page: pageUrl, isCurrent })
+    mutation.mutate({
+      source, isCurrent,
+      run: () => subscribeEmail(recipient, source, pageUrl ?? undefined, {
+        granted: true,
+        version: EMAIL_SUBSCRIPTION_CONSENT.version,
+      }),
+    })
   }
 
   const invalidEmailText = web && emailErrorShown && !emailValid
@@ -280,7 +279,10 @@ function ScopedEmailSubscriptionForm({
                   label={i18nT('sharedStatic:subscription.sendQuestButton')}
                   onPress={() => {
                     const isCurrent = getScopeGuard()
-                    if (pageUrl && isCurrent()) sendMutation.mutate({ page: pageUrl, source, isCurrent })
+                    if (pageUrl && isCurrent()) sendMutation.mutate({
+                      source, isCurrent,
+                      run: () => sendQuestToEmail(pageUrl, () => assertCurrent(isCurrent)),
+                    })
                   }}
                   variant="primary"
                   size="md"
@@ -331,10 +333,9 @@ function ScopedEmailSubscriptionForm({
                     onChangeText={(t) => {
                       emailEdited.current = true
                       if (emailRef.current.trim() !== t.trim()) {
-                        scopeRef.current.revision += 1
+                        if (scopeRef.current !== null) scopeRef.current = Symbol()
                         consentRecipientRef.current = null
-                        setConsentChecked(false)
-                        setConsentMissing(false)
+                        setConsent('unchecked')
                         mutation.reset()
                         sendMutation.reset()
                       }
@@ -371,7 +372,7 @@ function ScopedEmailSubscriptionForm({
                   label={i18nT('shared:components.common.EmailSubscriptionForm.podpisatsya_593e3a3e')}
                   onPress={handleSubmit}
                   variant="primary"
-                  size={isMobile ? 'md' : 'md'}
+                  size="md"
                   fullWidth={isMobile}
                   loading={mutation.isPending}
                   disabled={mutation.isPending || !consentChecked || (web && !emailValid)}
@@ -384,15 +385,14 @@ function ScopedEmailSubscriptionForm({
                 checked={consentChecked}
                 onToggle={(next) => {
                   consentRecipientRef.current = next ? emailRef.current.trim() : null
-                  setConsentChecked(next)
-                  if (next) setConsentMissing(false)
+                  setConsent(next ? 'checked' : 'unchecked')
                 }}
                 testID="email-subscribe-consent"
                 accessibilityLabel={i18nT('sharedStatic:subscription.consentA11y')}
               >
                 {i18nT(EMAIL_SUBSCRIPTION_CONSENT.labelKey)}
               </ConsentCheckbox>
-              {consentMissing && (
+              {consent === 'missing' && (
                 <Text style={styles.consentErrorText} accessibilityLiveRegion="polite">
                   {i18nT('sharedStatic:subscription.consentRequired')}
                 </Text>
