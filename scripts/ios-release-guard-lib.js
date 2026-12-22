@@ -11,6 +11,7 @@ const {
   prepareIosSubmitRuntime,
 } = require('./ios-submit-runtime');
 const { pngHeader } = require('./lib/imageSize');
+const { findUndeclaredAiFlags } = require('./lib/nativeReleaseFlags');
 
 const EXPECTED = Object.freeze({
   apnsEnvironment: 'production',
@@ -905,6 +906,10 @@ function validateIosRelease(root = process.cwd(), options = {}) {
     }
     if (profile?.ios?.scheme !== EXPECTED.scheme) {
       fail('IOS_EAS_SCHEME', `${profileName}:${profile?.ios?.scheme}`);
+    }
+    const aiFlags = profileName === 'development' ? [] : findUndeclaredAiFlags(profile?.env || {});
+    if (aiFlags.length) {
+      fail('IOS_EAS_AI_FLAGS', `${profileName}:${aiFlags.join(',')}`);
     }
   }
   if (eas.build?.production?.env?.EXPO_PUBLIC_API_URL !== EXPECTED.productionOrigin ||

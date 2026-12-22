@@ -12,6 +12,11 @@ const {
   findMissingFirebaseGradleWiring,
   resolveGoogleServicesFile,
 } = require('./android-firebase-config')
+const {
+  NATIVE_RELEASE_AI_FLAGS,
+  assertBundleWithoutDisabledAi,
+  assertNativeReleaseAiFlags,
+} = require('./lib/nativeReleaseFlags')
 
 const ROOT_DIR = path.resolve(__dirname, '..')
 const ANDROID_DIR = path.join(ROOT_DIR, 'android')
@@ -44,6 +49,16 @@ const RELEASE_MAPPING_PATH = path.join(
   'mapping',
   'release',
   'mapping.txt',
+)
+const RELEASE_BUNDLE_MAP_PATH = path.join(
+  ANDROID_DIR,
+  'app',
+  'build',
+  'intermediates',
+  'sourcemaps',
+  'react',
+  'release',
+  'index.android.bundle.packager.map',
 )
 
 // The release optimisation contract (R8, resource shrinking, optimised ProGuard
@@ -103,9 +118,17 @@ function createBuildEnvironment(mode, environment = process.env) {
         '.env.prod or .secrets/metravel-android-prod.env is required for a production AAB',
       )
     }
-    buildEnvironment = {
+    const releaseEnvironment = {
       ...buildEnvironment,
       ...parseEnvFile(productionEnvPath),
+    }
+    assertNativeReleaseAiFlags(releaseEnvironment, 'Android')
+    // #5239: Expo CLI would otherwise fill every key missing here from the
+    // checkout's .env and inline it into the bundle.
+    buildEnvironment = {
+      ...releaseEnvironment,
+      ...NATIVE_RELEASE_AI_FLAGS,
+      EXPO_NO_DOTENV: '1',
       NODE_ENV: 'production',
       EXPO_ENV: 'prod',
       EXPO_NO_INTERACTIVE: '1',
@@ -389,7 +412,10 @@ function main() {
   try {
     verifyFacebookAndroidResources(mode, buildEnvironment)
     verifyFirebaseAndroidResources(mode)
-    if (mode === 'production') assertR8Ran()
+    if (mode === 'production') {
+      assertR8Ran()
+      assertBundleWithoutDisabledAi(RELEASE_BUNDLE_MAP_PATH)
+    }
   } catch (error) {
     process.stderr.write(`[android-gradle] ${error.message}\n`)
     process.exit(1)

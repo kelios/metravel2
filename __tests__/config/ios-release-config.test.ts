@@ -720,6 +720,20 @@ process.stdout.write(JSON.stringify({
     });
   });
 
+  it.each(['preview', 'production'])('rejects AI flags in the %s EAS profile (#5239)', profileName => {
+    const testRoot = fixture({
+      'eas.json': value => {
+        const config = JSON.parse(value);
+        config.build[profileName].env = { ...config.build[profileName].env, EXPO_PUBLIC_AI_ASSISTANT: '1' };
+        return JSON.stringify(config);
+      },
+    });
+    expect(validateIosRelease(testRoot)).toContainEqual({
+      code: 'IOS_EAS_AI_FLAGS',
+      detail: `${profileName}:EXPO_PUBLIC_AI_ASSISTANT`,
+    });
+  });
+
   it('fails closed when the managed submit credential lookup targets another bundle', () => {
     const testRoot = fixture({
       'eas.json': value => value.replace(

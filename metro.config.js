@@ -24,6 +24,16 @@ const { URL } = require('url')
 
 const { artifactDirectories, pathPattern } = require('./scripts/lib/artifactDirectories')
 
+// #5239: единственная точка, через которую проходит JS-бандл любого нативного релиза —
+// Gradle, Xcode и EAS. К этому моменту Expo CLI уже дочитал `.env` в process.env.
+const {
+  assertNativeReleaseAiFlags,
+  isNativeReleaseBundleCommand,
+} = require('./scripts/lib/nativeReleaseFlags')
+if (isNativeReleaseBundleCommand(process.argv)) {
+  assertNativeReleaseAiFlags(process.env, 'Native release bundle')
+}
+
 /** @type {import('expo/metro-config').MetroConfig} */
 const config = getDefaultConfig(__dirname)
 config.transformerPath = require.resolve('./scripts/lib/webExpoManifestTransformer')

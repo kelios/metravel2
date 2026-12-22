@@ -165,8 +165,13 @@ npm run android:build:prod
 - commit/source соответствует release.
 
 Для JS/native bundle `.env.prod` загружается как authoritative environment с
-`NODE_ENV=production` и `EXPO_ENV=prod`; локальная `.env.local` не должна
-переопределять production API/config.
+`NODE_ENV=production` и `EXPO_ENV=prod`; локальные `.env` и `.env.local` в релиз
+не попадают (`EXPO_NO_DOTENV=1`).
+
+AI-флаги (`EXPO_PUBLIC_AI_*`) релиза задаёт только `NATIVE_RELEASE_AI_FLAGS` в
+`scripts/lib/nativeReleaseFlags.js`: сейчас все выключены, включение — #2888. Сборка
+падает, если флаг пришёл из env-файла или shell; `metro.config.js` держит то же
+правило для прямого `gradlew bundleRelease`, Xcode Release и EAS (#5239).
 
 ## 6. Safe Google Play flow
 

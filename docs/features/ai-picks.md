@@ -21,6 +21,10 @@
 (`AI_PICKS_URL_INVALID`, `AI_PICKS_LOCAL_URL_IN_PRODUCTION`, `AI_SIMILAR_SOURCE_INVALID`,
 `AI_SIMILAR_SERVICE_WITHOUT_PICKS`). Без флагов ни один запрос к `/ai/*` и к слепку не уходит.
 
+Релизные сборки Android и iOS: все `EXPO_PUBLIC_AI_*` выключены таблицей
+`NATIVE_RELEASE_AI_FLAGS` (`scripts/lib/nativeReleaseFlags.js`), в том числе источник
+`static`, — блока «Похожие» и ассистента в приложениях нет. Включение — #2888 (#5239).
+
 ### «Похожие» без службы: статический слепок (#3292)
 
 Блоки «Похожие статьи» (страница статьи) и «Статьи по городу» (страница квеста) не требуют ни
