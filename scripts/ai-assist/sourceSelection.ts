@@ -278,3 +278,24 @@ export const arrangeSources = (query: string | null | undefined, sources: readon
     noPlace: noPlace && !placeInPool,
   }
 }
+
+/**
+ * Ярус сайта пуст на вопрос с границей длины (#4208, lv108). Длину маршрута несут только статьи, а статьи
+ * лежат в индексе по-русски: на «Піший маршрут до ста кілометрів» ближе всех по вектору квесты на языке
+ * вопроса, подтвердить границу им нечем — и ход закрывался «материала нет» при статьях о маршрутах нужной
+ * длины. Прежде чем сказать «нет», кандидатами встают статьи с известной длиной (`routes` — служба отдаёт
+ * ближайшие к вопросу); место, вид маршрута и саму границу сверяет тот же `arrangeSources`. Вопрос без
+ * границы длины, режим страницы и подсказка, в которой уже есть хоть одна карточка, идут прежним путём —
+ * `routes` не вызывается. Места, о котором у сайта материала нет («Маршрут до 20 км в Нарнии»), добор не
+ * заполняет: длина совпала бы у маршрутов других мест, а честный ответ — пустой ярус.
+ */
+export const arrangeWithLengthRoutes = (query: string | null | undefined, sources: readonly AiSource[], options: ArrangeOptions, routes: () => readonly AiSource[]): Arrangement => {
+  const arranged = arrangeSources(query, sources, options)
+  const lengthNamed = arranged.conditions.maxKm !== undefined || arranged.conditions.minKm !== undefined
+  if (!lengthNamed || options.groups === false || withoutNearby(arranged.sources).length > 0) return arranged
+  const known = new Set(sources.map(keyOf))
+  const extra = routes().filter((source) => !known.has(keyOf(source)))
+  if (!extra.length) return arranged
+  const widened = arrangeSources(query, [...sources, ...extra], options)
+  return widened.noPlace ? arranged : widened
+}

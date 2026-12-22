@@ -1,6 +1,6 @@
 import { selectPromptSources } from '@/scripts/ai-assist/prompt'
 import type { QuestFacts, TravelFacts } from '@/api/aiAssist/sourceFacts'
-import { arrangeSources, isArranged, withoutNearby } from '@/scripts/ai-assist/sourceSelection'
+import { arrangeSources, arrangeWithLengthRoutes, isArranged, withoutNearby } from '@/scripts/ai-assist/sourceSelection'
 import type { AiSource } from '@/api/aiAssist/types'
 
 type TravelInput = { id: number; title: string; country: string; snippet?: string; facts?: Partial<TravelFacts> | null }
@@ -720,5 +720,62 @@ describe('место вопроса для отбора карточек — о�
     const found = arrangeSources('Szlak pieszy w Szkocji', [withSchool, rabka, scotland])
     expect(found.noPlace).toBe(false)
     expect(ids(withoutNearby(found.sources))).toContain('t900')
+  })
+})
+
+describe('ярус сайта пуст на вопрос с границей длины — кандидатами встают статьи с известной длиной (#4208, lv108)', () => {
+  // lv108 «Піший маршрут до ста кілометрів», приёмка 13.12.2026 (3 из 3): подбор отдал восемь квестов на языке
+  // вопроса, длины нет ни у одного — подсказка пуста, ответ «матеріалів поки немає» при статьях о походах.
+  const WALK = ['Поход', 'Хайкинг']
+  const paris = quest({ id: 48, title: 'Квест Парижем: від нульового кілометра', city: 'Париж', country: 'Франция', facts: { points: 12, duration_min: 180 } })
+  const toledo = quest({ id: 367, title: 'Квест по Толедо: три віри одного пагорба', city: 'Толедо', country: 'Испания', facts: { points: 10, duration_min: 150 } })
+  const poznan = quest({ id: 251, title: 'Квест по Познані: Людгарда, відьма з Хвалішева і привиди острова', city: 'Познань', country: 'Польша', facts: { points: 10, duration_min: 150 } })
+  const harz = travel({ id: 544, title: 'Тропа ведьм в Гарце: как пройти Hexenstieg', country: 'Германия', facts: { number_days: 5, categories: WALK, distance_km: 96.6 } })
+  const valley = travel({ id: 601, title: 'Долина Мниковская', country: 'Польша', facts: { number_days: 1, categories: WALK, distance_km: 9.6 } })
+  const mullerthal = travel({ id: 761, title: 'Mullerthal Trail: 112 км по Люксембургу за 6 дней', country: 'Люксембург', facts: { number_days: 6, categories: WALK, distance_km: 112 } })
+  const lakesByBike = travel({ id: 700, title: 'Веломаршрут из Минска по Сарочанским озёрам за день', country: 'Беларусь', facts: { categories: ['Веломаршрут'], transports: ['Велосипед'], distance_km: 48.7 } })
+  const found = [paris, toledo, poznan]
+  const question = 'Піший маршрут до ста кілометрів'
+
+  it('найдены одни квесты: подсказку занимают статьи с длиной в границах, длиннее границы и веломаршрут — «рядом»', () => {
+    expect(withoutNearby(arrangeSources(question, found).sources)).toEqual([])
+    const arranged = arrangeWithLengthRoutes(question, found, {}, () => [harz, valley, mullerthal, lakesByBike])
+    expect(groupOf(arranged.sources, 'match')).toEqual(['t544', 't601'])
+    expect(groupOf(arranged.sources, 'nearby').sort()).toEqual(['q251', 'q367', 'q48', 't700', 't761'])
+    // Строка «почему подходит» несёт саму длину — модель называет её, а не выдумывает.
+    expect(withoutNearby(arranged.sources).map((source) => source.why)).toEqual(['пеший маршрут, 97 км', 'пеший маршрут, 9,6 км'])
+    expect(arranged.noPlace).toBe(false)
+  })
+
+  it('место вопроса сверяет тот же отбор: «у Польшчы» — только маршрут Польши', () => {
+    const arranged = arrangeWithLengthRoutes('Пешы маршрут да дваццаці кіламетраў у Польшчы', found, {}, () => [harz, valley, mullerthal])
+    expect(groupOf(arranged.sources, 'match')).toEqual(['t601'])
+  })
+
+  it('статей нужной длины нет — ярус остаётся честно пустым; повтор найденного не удваивается', () => {
+    const none = arrangeWithLengthRoutes('Пеший маршрут длиннее 300 км', found, {}, () => [harz, valley, mullerthal])
+    expect(withoutNearby(none.sources)).toEqual([])
+    const twice = arrangeWithLengthRoutes(question, [paris, mullerthal], {}, () => [mullerthal, harz])
+    expect(ids(twice.sources).sort()).toEqual(['q48', 't544', 't761'])
+  })
+
+  it('место, о котором материала нет: маршруты других мест его не подменяют — ярус остаётся пустым', () => {
+    for (const asked of ['Маршрут до 20 км в Нарнии', 'A trail under 20 km in the Narnia', 'Пеший маршрут до 20 км в Нарнии']) {
+      const arranged = arrangeWithLengthRoutes(asked, found, {}, () => [harz, valley, mullerthal])
+      expect({ asked, prompt: ids(withoutNearby(arranged.sources)), noPlace: arranged.noPlace }).toEqual({ asked, prompt: [], noPlace: true })
+    }
+  })
+
+  it('вопрос без границы длины, подсказка с карточкой и режим страницы статей не запрашивают', () => {
+    const routes = jest.fn(() => [harz, valley])
+    // Границы длины нет.
+    expect(arrangeWithLengthRoutes('Піший маршрут у Франції', found, {}, routes).sources).toEqual(arrangeSources('Піший маршрут у Франції', found).sources)
+    // Подсказка не пуста: найденная статья границу подтвердила сама.
+    expect(groupOf(arrangeWithLengthRoutes(question, [paris, valley], {}, routes).sources, 'match')).toEqual(['t601'])
+    // Режим страницы (#3290): порядок без групп, карточки уже выбраны.
+    expect(arrangeWithLengthRoutes(question, found, { groups: false }, routes).sources).toEqual(arrangeSources(question, found, { groups: false }).sources)
+    // Правило пустого яруса выключено — подсказка добирается как до #3464.
+    expect(arrangeWithLengthRoutes(question, found, { siteTier: 'off' }, routes).sources).toEqual(arrangeSources(question, found, { siteTier: 'off' }).sources)
+    expect(routes).not.toHaveBeenCalled()
   })
 })

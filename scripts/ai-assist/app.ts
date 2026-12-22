@@ -19,10 +19,11 @@ import http from 'node:http'
 import { type ChunkType, countSources, indexAgeDays } from '../ai-index/format.ts'
 import { AI_MAP_INTENT_DAILY_LIMIT, AI_OFFTOPIC_STRIKES_TO_BLOCK, AI_PAGE_FRAGMENT_CHARS, AI_PAGE_FRAGMENTS, AI_PLAN_DAILY_LIMIT, AI_SOURCES_LIMIT } from '../../api/aiAssist/policy.ts'
 import { matchPlaceSources, mentionsAnyPlace } from '../../api/aiAssist/promptPlace.ts'
+import { referenceHeads, withoutReferences } from './crossReferences.ts'
 import { factsKey, type QuestFacts, questFactsLine, questFactsOf, travelFactsLine } from '../../api/aiAssist/sourceFacts.ts'
 import { judgeCard, parseConditions } from '../../api/aiAssist/questionConditions.ts'
 import { askedDestinations } from '../../api/aiAssist/questionPlace.ts'
-import { arrangeSources, type SiteTierRule } from './sourceSelection.ts'
+import { arrangeSources, arrangeWithLengthRoutes, type SiteTierRule } from './sourceSelection.ts'
 import type { AiSource } from '../../api/aiAssist/types.ts'
 import { asksWhereToGo, demoteSeen, detectOwnPlacesQuestion, seenSourceKeys, visitorCandidateIds } from '../../api/aiAssist/visitorContext.ts'
 import { selectWorldTrails } from './worldTrails.ts'
@@ -358,6 +359,8 @@ export function createApp(deps: AppDeps): http.Server {
    * поэтому карточки локали собираются один раз.
    */
   const poolByLocale = new Map<Locale, AiSource[]>()
+  // Начала заголовков всех материалов — по ним узнаётся ссылка на другой материал в тексте (`crossReferences.ts`).
+  const titleHeads = referenceHeads(index.artifact.chunks.map((chunk) => [`${chunk.type}:${chunk.source_id}`, chunk.title] as const))
   const questPool = (locale: Locale) => (): AiSource[] => {
     let pool = poolByLocale.get(locale)
     if (!pool) {
@@ -382,11 +385,15 @@ export function createApp(deps: AppDeps): http.Server {
     const { chunks } = index.artifact
     const everywhere = index.rowsBySource.get(key) ?? []
     const names = everywhere.flatMap((row) => [chunks[row].title, chunks[row].city, chunks[row].country])
-    if (mentionsAnyPlace(places, [source.title, source.snippet, ...new Set(names)].filter(Boolean).join(' '))) return true
+    if (mentionsAnyPlace(places, [source.title, ...new Set(names)].filter(Boolean).join(' '))) return true
+    // Фраза, которая называет другой материал сайта («Зимний Дрезден и Бастай — … в Саксонской Швейцарии» в
+    // блоке «что рядом» статьи о Люксембурге), — место того материала, а не этого (#4208, lv139).
+    const own = (text: string | null | undefined): boolean => Boolean(text) && mentionsAnyPlace(places, text!) && mentionsAnyPlace(places, withoutReferences(text!, key, titleHeads))
+    if (own(source.snippet)) return true
     const rows = pageRows(index, key, locale)
-    if (rows.some((row) => mentionsAnyPlace(places, index.snippets[row]))) return true
+    if (rows.some((row) => own(index.snippets[row]))) return true
     const { readText } = index
-    return readText ? rows.some((row) => mentionsAnyPlace(places, readText(row) ?? '')) : false
+    return readText ? rows.some((row) => own(readText(row))) : false
   }
 
   /**
@@ -497,7 +504,17 @@ export function createApp(deps: AppDeps): http.Server {
     const found = items.map((item) => toSource(item))
     // «Куда поехать» вошедшему (#3354): уже посещённое и собственные статьи встают после остальных, не выпадая.
     const ordered = visitor && !card && asksWhereToGo(q) ? demoteSeen(found, seenSourceKeys(visitor)) : found
-    const arranged = arrangeSources(q, ordered, { pool: questPool(locale), mentions: mentionsInIndex(locale), groups: !card, focus: deps.promptFocus, siteTier: deps.siteTier })
+    // Ярус сайта пуст на вопрос с границей длины (#4208, lv108): кандидатами встают ближайшие к вопросу статьи
+    // с известной длиной маршрута — `arrangeWithLengthRoutes`.
+    const lengthRoutes = (): AiSource[] =>
+      vectorSources(index, { vector, locale, type: 'travel', limit: index.factsBySource.size })
+        .filter((hit) => {
+          const facts = index.factsBySource.get(`travel:${hit.chunk.source_id}`)
+          return facts?.type === 'travel' && facts.distance_km !== undefined
+        })
+        .slice(0, AI_SOURCES_LIMIT)
+        .map((hit) => toSource(itemForRow(index, hit.index, hit.score)))
+    const arranged = arrangeWithLengthRoutes(q, ordered, { pool: questPool(locale), mentions: mentionsInIndex(locale), groups: !card, focus: deps.promptFocus, siteTier: deps.siteTier }, lengthRoutes)
     // Второй ярус (#3357): маршруты мира — на вопрос о пешем маршруте либо с названием маршрута индекса, не
     // со страницы материала. Вектор запроса тот же, условия вопроса сверяет тот же `judgeCard`; модель этих
     // карточек не видит.

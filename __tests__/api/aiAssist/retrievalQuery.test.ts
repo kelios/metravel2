@@ -24,6 +24,18 @@ describe('aiAssist retrievalQuery: опора уточнений (#2719 → #288
     expect(isFollowUpQuestion('A weekend with kids — where to go?')).toBe(false)
     expect(isFollowUpQuestion('Куда поехать этой зимой с детьми?')).toBe(false)
     expect(isFollowUpQuestion('A co w Gdańsku?')).toBe(true)
+    // #4208 (lv63, ход 1): «оттуда» ссылается на прошлый вопрос на всех языках сайта, польское «A dokąd / A skąd …» —
+    // уточнение, как «A gdzie …». Раньше «A dokąd stamtąd pojechać nad morze?» после вопроса о Риге искалось без города.
+    for (const followUp of ['A dokąd stamtąd pojechać nad morze?', 'A dokąd pojechać nad morze?', 'Dokąd stamtąd pojechać na jeden dzień?', 'A skąd najlepiej zacząć?', 'Куды адтуль з\'ездзіць на дзень?', 'Куди звідти поїхати на день?']) {
+      expect({ followUp, is: isFollowUpQuestion(followUp) }).toEqual({ followUp, is: true })
+    }
+    // Самостоятельный вопрос с теми же словами внутри уточнением не стал.
+    for (const standalone of ['Dokąd pojechać nad morze w lipcu?', 'Skąd wyruszyć na Rysy?', 'A dokąd pojechać z Krakowa na weekend?']) {
+      expect({ standalone, is: isStandaloneQuestion(standalone) }).toEqual({ standalone, is: true })
+    }
+    const riga = 'Wybieramy się do Rygi na cztery dni. Od czego zacząć zwiedzanie?'
+    expect(buildRetrievalQuery('A dokąd stamtąd pojechać nad morze?', riga)).toBe(`${riga} A dokąd stamtąd pojechać nad morze?`)
+    expect(resolveRetrievalAnchor([{ role: 'user', text: riga }, { role: 'assistant', text: '…' }, { role: 'user', text: 'A dokąd stamtąd pojechać nad morze?' }])).toBe(riga)
 
     expect(buildRetrievalQuery('А какой из них подойдёт детям?', previous)).toBe('Какие квесты есть в Гродно? А какой из них подойдёт детям?')
     expect(buildRetrievalQuery('А в Бресте?', previous)).toBe('А в Бресте?')

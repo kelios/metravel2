@@ -1502,6 +1502,60 @@ describe('metravel-assist: POST /ai/ask — условия вопроса (#3289
     expect(anywhere.prompt[0].why).toBe('лёгкий маршрут, без машины: автобус')
   })
 
+  it('lv139 «в Саксонской Швейцарии»: место в блоке «что рядом» — место другого материала: статья с такой ссылкой уходит в nearby (#4208)', async () => {
+    const seeAlso = 'Что рядом и похожие маршруты Тропа ведьм в Гарце: как пройти Hexenstieg — ещё один многодневный лесной маршрут. Зимний Дрезден и Бастай — те же песчаниковые скалы и каменные мосты, но в Саксонской Швейцарии.'
+    const chunks: Spec[] = [
+      { type: 'travel', sourceId: 761, title: 'Mullerthal Trail: 112 км по Люксембургу за 6 дней', text: `пеший маршрут по люксембургу: три кольца через буковые леса и ущелья. ${seeAlso}`, city: 'Эхтернах', country: 'Люксембург' },
+      { type: 'travel', sourceId: 157, title: 'Зимний Дрезден и Бастай: что посмотреть', text: 'пеший маршрут к мосту Бастай: скалы и смотровые площадки в Саксонской Швейцарии', city: 'Ратен', country: 'Германия' },
+      { type: 'travel', sourceId: 544, title: 'Тропа ведьм в Гарце: как пройти Hexenstieg', text: 'пеший маршрут через гарц за пять дней', city: 'Тале', country: 'Германия' },
+    ]
+    const facts: SourceFacts[] = [
+      { type: 'travel', source_id: 761, number_days: 6, months: [9, 10], transports: ['Пешком'] },
+      { type: 'travel', source_id: 157, number_days: 2, months: [1], transports: ['Пешком'] },
+      { type: 'travel', source_id: 544, number_days: 5, months: [9], transports: ['Пешком'] },
+    ]
+    const { prompt, user, inGroup } = await ask('Пеший маршрут в Саксонской Швейцарии', chunks, facts)
+    expect(inGroup('match')).toEqual(['travel:157'])
+    expect(inGroup('nearby').sort()).toEqual(['travel:544', 'travel:761'])
+    expect(prompt.map(keyOf)).toEqual(['travel:157'])
+    expect(user).not.toContain('Mullerthal')
+    expect(user).not.toContain(NO_PLACE_NOTE_RU)
+    // Место, о котором статья пишет сама, находит её по-прежнему — и рядом с тем же блоком ссылок.
+    const own = await ask('Пеший маршрут в Люксембурге', chunks, facts)
+    expect(own.inGroup('match')).toEqual(['travel:761'])
+    // Ссылку выдаёт заголовок материала индекса: названия, которого на сайте нет, фраза ссылкой не делает.
+    const unknown = await ask('Пеший маршрут в Саксонской Швейцарии', chunks.filter((chunk) => chunk.sourceId !== 157), facts)
+    expect(unknown.inGroup('match')).toEqual(['travel:761'])
+  })
+
+  it('lv108 «Піший маршрут до ста кілометрів»: подбор отдал одни квесты — в подсказку встают статьи с длиной в границах (#4208)', async () => {
+    const cities = ['Париж', 'Толедо', 'Единбург', 'Познань', 'Молодечно', 'Гель', 'Барановичі', 'Лунінець']
+    const chunks: Spec[] = [
+      ...cities.map((city, index): Spec => ({ type: 'quest', sourceId: 300 + index, locale: 'uk', title: `Квест містом ${city}`, text: `піший маршрут містом ${city} до ста кілометрів від центру`, city, country: 'Украина' })),
+      { type: 'travel', sourceId: 544, title: 'Тропа ведьм в Гарце: как пройти Hexenstieg', text: 'поход через гарц за пять дней', city: 'Тале', country: 'Германия' },
+      { type: 'travel', sourceId: 761, title: 'Mullerthal Trail: 112 км по Люксембургу за 6 дней', text: 'три кольца через буковые леса и ущелья', city: 'Эхтернах', country: 'Люксембург' },
+      { type: 'travel', sourceId: 568, title: 'Краков: путеводитель по местам', text: 'что посмотреть в кракове за выходные', city: 'Краков', country: 'Польша' },
+    ]
+    const facts: SourceFacts[] = [
+      ...cities.map((_city, index): SourceFacts => ({ type: 'quest', source_id: 300 + index, points: 9, duration_min: 120 })),
+      { type: 'travel', source_id: 544, number_days: 5, categories: ['Поход', 'Хайкинг'], distance_km: 96.6 },
+      { type: 'travel', source_id: 761, number_days: 6, categories: ['Поход', 'Треккинг'], distance_km: 112 },
+      { type: 'travel', source_id: 568, months: [6] },
+    ]
+    const { prompt, sources, foundKeys, inGroup, user } = await ask('Піший маршрут до ста кілометрів', chunks, facts, { locale: 'uk' })
+    // Подбор статей не нашёл: все восемь мест заняли квесты на языке вопроса.
+    expect(foundKeys.every((key) => key.startsWith('quest:'))).toBe(true)
+    expect(prompt.map(keyOf)).toEqual(['travel:544'])
+    expect(inGroup('match')).toEqual(['travel:544'])
+    // Маршрут длиннее границы в подсказку не идёт, найденные квесты — «рядом»; статья без факта длины
+    // кандидатом не становится. Список источников — прежние восемь мест.
+    expect(sources).toHaveLength(8)
+    expect(inGroup('nearby').every((key) => key.startsWith('quest:'))).toBe(true)
+    expect(sources.map(keyOf)).not.toContain('travel:568')
+    expect(user).toContain('Тропа ведьм в Гарце')
+    expect(user).toContain('Длина: 97 км')
+  })
+
   it('место, которого нет ни в одном источнике, — строка «материала о месте нет» перед вопросом; упоминание в тексте за пределами фрагмента карточки её снимает; строка выключается', async () => {
     const question = 'Что посмотреть в Исландии?'
     const chunks: Spec[] = [

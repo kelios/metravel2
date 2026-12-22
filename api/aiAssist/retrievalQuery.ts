@@ -33,11 +33,13 @@ export const detectIntent = (query: string): AiSourceIntent => {
 // местоимение «I want/I'm …» — нет; «there» в «is there / there are» — оборот, а не «там».
 // Польское «A …» (#3277) — уточнение, когда за ним идёт польское служебное слово («A coś dla dziecka?»,
 // «A z psem?», «A który krótszy?»): английский артикль «A quest for kids» уточнением не становится.
+// «Оттуда» есть на всех языках сайта (#4208, lv63): «A dokąd stamtąd pojechać nad morze?» после вопроса о Риге
+// искалось без города — «dokąd» не было среди слов после «A», а «stamtąd», «адтуль» и «звідти» — среди ссылок.
 // Раньше узнавалось только «A co …», и «A coś dla dziecka?» после вопроса о Вроцлаве искалось без города.
 const FOLLOW_UP_START_RE =
-  /^\s*(?:а|и|ещё|еще|і|ще|a(?=\s+(?:co|coś|cos|czy|dla|z|ze|w|we|na|po|do|od|bez|jak|jaki|jaka|jakie|jakiś|jakaś|jakieś|który|która|które|gdzie|kiedy|ile|może|jeśli|gdy|tam|to|ten|ta|te)(?![\p{L}]))|i(?!['’]|\s+(?:am|was|want|need|would|will|wonder|have|had|plan|like|love|think|know|do|did|can|could|should|go|travel|visit)(?![\p{L}]))|and|also|what\s+about|how\s+about)(?![\p{L}])/iu
+  /^\s*(?:а|и|ещё|еще|і|ще|a(?=\s+(?:co|coś|cos|czy|dla|z|ze|w|we|na|po|do|od|bez|jak|jaki|jaka|jakie|jakiś|jakaś|jakieś|który|która|które|gdzie|dok[ąa]d|sk[ąa]d|kiedy|ile|może|jeśli|gdy|tam|to|ten|ta|te)(?![\p{L}]))|i(?!['’]|\s+(?:am|was|want|need|would|will|wonder|have|had|plan|like|love|think|know|do|did|can|could|should|go|travel|visit)(?![\p{L}]))|and|also|what\s+about|how\s+about)(?![\p{L}])/iu
 const FOLLOW_UP_REFERENCE_RE =
-  /(?<![\p{L}])(?:из\s+(?:них|этих)|там|туда|оттуда|эт(?:от|а|о|и|ого|их|ой(?!\s+(?:зимой|весной|летом|осенью|ночью)))|него|неё|нее|них|з\s+(?:іх|них)|туды|туди|z\s+nich|tam|tego|tej|of\s+them|(?<!(?:is|are|was|were)\s+)there(?!\s+(?:is|are|was|were)(?![\p{L}])|['’]s)|those|these)(?![\p{L}])/iu
+  /(?<![\p{L}])(?:из\s+(?:них|этих)|там|туда|оттуда|эт(?:от|а|о|и|ого|их|ой(?!\s+(?:зимой|весной|летом|осенью|ночью)))|него|неё|нее|них|з\s+(?:іх|них)|туды|адтуль|туди|звідти|z\s+nich|tam|stamt[ąa]d|tego|tej|of\s+them|(?<!(?:is|are|was|were)\s+)there(?!\s+(?:is|are|was|were)(?![\p{L}])|['’]s)|those|these)(?![\p{L}])/iu
 
 export const isFollowUpQuestion = (question: string): boolean =>
   FOLLOW_UP_START_RE.test(question) || FOLLOW_UP_REFERENCE_RE.test(question)
