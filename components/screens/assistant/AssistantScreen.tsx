@@ -104,7 +104,12 @@ export default function AssistantScreen({ sourceParam = null }: AssistantScreenP
     router.push('/search')
   }, [router])
 
-  const examples = useMemo(() => (source ? SOURCE_EXAMPLE_KEYS : EXAMPLE_KEYS).map((key) => i18nT(key)), [source])
+  // #5303: статическая оболочка `/assistant` собрана без `?source=` (строка запроса в выборе файла не
+  // участвует), поэтому первый клиентский рендер на web рисует общие примеры, как сервер, а примеры «по
+  // источнику» приходят после гидрации — иначе текст трёх кнопок расходится с разметкой (React #418).
+  // На native параметр навигации известен сразу, разметки сервера там нет.
+  const sourceExamples = source !== null && (Platform.OS !== 'web' || isMounted)
+  const examples = useMemo(() => (sourceExamples ? SOURCE_EXAMPLE_KEYS : EXAMPLE_KEYS).map((key) => i18nT(key)), [sourceExamples])
   const sourceTitle = chat.sourceCard?.title ?? ''
 
   return (

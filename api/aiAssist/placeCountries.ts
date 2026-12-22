@@ -8,7 +8,8 @@
  *
  * Состав — страны каталога квестов (`quests:screens.tabs.QuestsScreen.country.*`) и страны внешнего индекса
  * маршрутов мира (#3357; снимок их названий — `__tests__/fixtures/worldIndexCountries.ts`); тест
- * `promptPlace.test.ts` сверяет таблицу с обоими списками на пяти локалях. Правила записи:
+ * `promptPlace.test.ts` сверяет таблицу с обоими списками на пяти локалях. Третья группа — четыре территории
+ * Европы без материала на сайте и в индексе (#5306, пояснение у самих записей). Правила записи:
  *   - именительный падеж; остальные формы выводит разбор (`stemsOf`). Отдельной записью идёт только форма,
  *     которую он не выводит: польское множественное «Niemcy — w Niemczech», «Włochy — we Włoszech»,
  *     «Węgry — na Węgrzech»;
@@ -120,6 +121,15 @@ export const COUNTRY_NAMES: Readonly<Record<string, readonly string[]>> = {
   TJ: ['Таджикистан', 'Таджыкістан', 'Tadżykistan', 'Tajikistan'],
   AR: ['Аргентина', 'Аргенціна', 'Argentyna', 'Argentina'],
   MY: ['Малайзия', 'Малайзія', 'Malezja', 'Malaysia'],
+  // Территории Европы со своим кодом ISO, о которых спрашивают как о стране, а материала нет ни на сайте, ни в
+  // индексе маршрутов мира (#5306). Запись нужна правилу «страна без материала — ярус сайта честно пуст»
+  // (`arrangeSources`): без неё «Marzą nam się Wyspy Owcze» местом не читалось — предлога места в вопросе нет, — и
+  // в подсказку шли восемь чужих карточек. Список закрытый, тест `promptPlace.test.ts` сверяет его поимённо.
+  // Польское «owczy» в косвенных падежах разбор не выводит («na Wyspach Owczych», «Wyspami Owczymi») — формы записаны.
+  FO: ['Фарерские острова', 'Фарэрскія астравы', 'Фарерські острови', 'Wyspy Owcze', 'Wyspach Owczych', 'Wyspami Owczymi', 'Faroe Islands', 'Фареры', 'Фарэры', 'Фарери', 'Faroes'],
+  SJ: ['Шпицберген', 'Шпіцберген', 'Свальбард', 'Spitsbergen', 'Svalbard'],
+  AX: ['Аландские острова', 'Аландскія астравы', 'Аландські острови', 'Wyspy Alandzkie', 'Åland Islands', 'Аланды', 'Аланди', 'Åland'],
+  GI: ['Гибралтар', 'Гібралтар', 'Gibraltar'],
 }
 
 /**
@@ -165,7 +175,7 @@ export const COUNTRY_ADJECTIVES: Readonly<Record<string, string>> = {
 export const CONTINENT_COUNTRIES: Readonly<Record<Continent, readonly string[]>> = {
   europe: [
     'BY', 'PL', 'UA', 'RU', 'DE', 'FR', 'IT', 'ES', 'CZ', 'SK', 'HU', 'RO', 'LT', 'LV', 'EE', 'MD', 'AT', 'CH', 'NL', 'BE', 'LU', 'FI', 'SE', 'NO', 'DK', 'PT', 'GR',
-    'RS', 'HR', 'SI', 'BA', 'MK', 'AL', 'BG', 'ME', 'GB', 'IE', 'IS', 'MT', 'AD', 'LI', 'MC', 'XK', 'IM',
+    'RS', 'HR', 'SI', 'BA', 'MK', 'AL', 'BG', 'ME', 'GB', 'IE', 'IS', 'MT', 'AD', 'LI', 'MC', 'XK', 'IM', 'FO', 'SJ', 'AX', 'GI',
   ],
   asia: ['TR', 'KZ', 'GE', 'AM', 'AZ', 'CY', 'IL', 'JO', 'LB', 'IR', 'UZ', 'KG', 'TH', 'VN', 'JP', 'KR', 'MN', 'CN', 'IN', 'AE', 'ID', 'NP', 'SG', 'LA', 'TW', 'HK', 'LK', 'TJ', 'MY'],
   africa: ['EG', 'MA', 'ZA', 'TN'],
@@ -181,10 +191,10 @@ export const CONTINENT_COUNTRIES: Readonly<Record<Continent, readonly string[]>>
  * месте, которого газеттир не знает. Стороны Азии и Африки не заведены — маршрутов там единицы.
  */
 export const EUROPE_SIDES: Readonly<Record<ContinentSide, readonly string[]>> = {
-  north: ['DK', 'EE', 'FI', 'IS', 'IE', 'LV', 'LT', 'NO', 'SE', 'GB', 'IM'],
+  north: ['DK', 'EE', 'FI', 'IS', 'IE', 'LV', 'LT', 'NO', 'SE', 'GB', 'IM', 'FO', 'SJ', 'AX'],
   west: ['AT', 'BE', 'FR', 'DE', 'LI', 'LU', 'MC', 'NL', 'CH'],
   east: ['BY', 'BG', 'CZ', 'HU', 'PL', 'MD', 'RO', 'RU', 'SK', 'UA'],
-  south: ['AL', 'AD', 'BA', 'HR', 'GR', 'IT', 'MT', 'ME', 'MK', 'PT', 'RS', 'SI', 'ES', 'XK'],
+  south: ['AL', 'AD', 'BA', 'HR', 'GR', 'IT', 'MT', 'ME', 'MK', 'PT', 'RS', 'SI', 'ES', 'XK', 'GI'],
 }
 
 /** Долгота Красного моря на широте: линия Суэц — Баб-эль-Мандеб, западнее неё — Африка, восточнее — Аравия. */

@@ -39,22 +39,28 @@ function findBlankWindow(samples: ShellSample[]): { from: number; to: number | n
   return { from: samples[gapStart].t, to: back === -1 ? null : samples[back].t };
 }
 
+/** Hydration mismatches the page reports, as thrown errors and as console errors. */
+function collectHydrationErrors(page: import('@playwright/test').Page): string[] {
+  const hydrationErrors: string[] = [];
+  page.on('pageerror', (error) => {
+    const message = String(error?.message ?? error);
+    if (HYDRATION_ERROR.test(message)) hydrationErrors.push(message);
+  });
+  page.on('console', (message) => {
+    if (message.type() !== 'error') return;
+    const text = message.text();
+    if (HYDRATION_ERROR.test(text)) hydrationErrors.push(text);
+  });
+  return hydrationErrors;
+}
+
 test.describe('SSR route hydration', () => {
   test('responsive lazy routes hydrate without replacing their server HTML', async ({ page }) => {
     await page.setViewportSize(runtimeViewport({ width: 1280, height: 800 }));
     await preacceptCookies(page);
     await mockUnavailableApi(page);
 
-    const hydrationErrors: string[] = [];
-    page.on('pageerror', (error) => {
-      const message = String(error?.message ?? error);
-      if (HYDRATION_ERROR.test(message)) hydrationErrors.push(message);
-    });
-    page.on('console', (message) => {
-      if (message.type() !== 'error') return;
-      const text = message.text();
-      if (HYDRATION_ERROR.test(text)) hydrationErrors.push(text);
-    });
+    const hydrationErrors = collectHydrationErrors(page);
 
     for (const route of ['/login', '/registration', '/places',
       '/places?category=Замок', '/places?q=замок', '/places?country=Беларусь', '/roulette', '/advent', '/advent?day=1',
@@ -67,6 +73,32 @@ test.describe('SSR route hydration', () => {
       await page.waitForTimeout(750);
       expect(hydrationErrors, `hydration errors after ${route}`).toEqual([]);
     }
+  });
+
+  // #5303: the static shell of `/assistant` is built without the query, so the page examples of a
+  // contextual entry (`?source=`) replace the general ones only after hydration. The screen exists
+  // only under EXPO_PUBLIC_AI_ASSISTANT; without it the route is "not found" and proves nothing.
+  test('the assistant opened from a page (?source=) hydrates its static shell', async ({ page }) => {
+    await page.setViewportSize(runtimeViewport({ width: 1280, height: 800 }));
+    await preacceptCookies(page);
+    await mockUnavailableApi(page);
+    const hydrationErrors = collectHydrationErrors(page);
+    const live = page.locator('[data-testid="assistant-screen"][data-live="true"]');
+    const examples = page.getByTestId('assistant-example');
+
+    // The general examples, in the language of the build: the static shell of both URLs carries them.
+    await gotoWithRetry(page, '/assistant');
+    const shown = await live.waitFor({ state: 'visible', timeout: 30_000 }).then(() => true, () => false);
+    test.skip(!shown, 'bundle built without EXPO_PUBLIC_AI_ASSISTANT');
+    await expect(examples).toHaveCount(3);
+    const general = await examples.allTextContents();
+
+    await gotoWithRetry(page, '/assistant?source=travel:816');
+    await expect(live).toBeVisible({ timeout: 30_000 });
+    // The page examples arrive in the commit after hydration, so by then a mismatch has been reported.
+    await expect(examples).toHaveCount(3);
+    await expect(examples.first()).not.toHaveText(general[0]);
+    expect(hydrationErrors, 'hydration errors after /assistant?source=travel:816').toEqual([]);
   });
 
   // Regression guard for #1340. The header survived hydration long before this
