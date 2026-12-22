@@ -239,6 +239,9 @@ function mergeIdenticalGroups(groups, reservedOwners) {
 function candidateBefore(a, b) {
   if (a.hardUrgent !== b.hardUrgent) return a.hardUrgent
   if (a.urgent !== b.urgent) return a.urgent
+  // Stable references only express a preference among already admissible
+  // merges, after the existing hard/ordinary request pressure priorities.
+  if ((a.stable === true) !== (b.stable === true)) return a.stable === true
   return a.price !== b.price ? a.price < b.price : a.left !== b.left ? a.left < b.left : a.right < b.right
 }
 
@@ -287,7 +290,7 @@ function popCandidate(heap) {
  * back only with a new quote, after one of its groups has changed. `stats`
  * counts quotes and candidates taken from the heap.
  */
-function mergeGroupsWithinRouteBudget(groups, budgetBytes, stats, isolatedRoutes, requestDeficits, reservedOwners, favorCoverage, hardDeficits = null) {
+function mergeGroupsWithinRouteBudget(groups, budgetBytes, stats, isolatedRoutes, requestDeficits, reservedOwners, favorCoverage, hardDeficits = null, stablePreferences = null) {
   const live = groups.slice()
   const count = live.length
   const routeSlots = count ? live[0].needed.length : 0
@@ -336,8 +339,10 @@ function mergeGroupsWithinRouteBudget(groups, budgetBytes, stats, isolatedRoutes
       added += foreignBytes(merged, route) - foreignBytes(live[left], route) - foreignBytes(live[right], route)
     })
     // Foreign bytes per saved request.
+    const stable = stablePreferences?.get(live[left])
     pushCandidate(heap, {
       ...quotePrice(left, right, added, saved), added, saved, left, right,
+      ...(stable && stable === stablePreferences.get(live[right]) ? { stable: true } : {}),
       leftRevision: revision[left], rightRevision: revision[right], pressureRevision,
     })
     if (stats) stats.quotes += 1
@@ -385,6 +390,8 @@ function mergeGroupsWithinRouteBudget(groups, budgetBytes, stats, isolatedRoutes
       })
       if (changed) pressureRevision += 1
     }
+    const stable = stablePreferences?.get(live[left])
+    if (stable && stable === stablePreferences.get(live[right])) stablePreferences.set(merged, stable)
     live[left] = merged
     live[right] = null
     revision[left] += 1
@@ -407,7 +414,7 @@ function foreignBytesForEntry(group, entry) {
  * `budgetBytes` of factory code it does not reach. A negative budget means
  * identical sets only: this pass does nothing.
  */
-function mergeLazyGroupsWithinForeignBudget(groups, budgetBytes, stats, reservedOwners) {
+function mergeLazyGroupsWithinForeignBudget(groups, budgetBytes, stats, reservedOwners, stablePreferences = null) {
   if (!(budgetBytes >= 0)) return groups
   const lazy = []
   const rest = []
@@ -435,7 +442,9 @@ function mergeLazyGroupsWithinForeignBudget(groups, budgetBytes, stats, reserved
     for (const entry of ownerIndices(merged.ownerEntries)) {
       added += foreignBytesForEntry(merged, entry) - foreignBytesForEntry(live[left], entry) - foreignBytesForEntry(live[right], entry)
     }
-    pushCandidate(heap, { price: added / saved, left, right, leftRevision: revision[left], rightRevision: revision[right] })
+    const stable = stablePreferences?.get(live[left])
+    pushCandidate(heap, { price: added / saved, left, right, leftRevision: revision[left], rightRevision: revision[right],
+      ...(stable && stable === stablePreferences.get(live[right]) ? { stable: true } : {}) })
     if (stats) stats.quotes += 1
   }
   for (let left = 0; left < count; left += 1) {
@@ -458,6 +467,8 @@ function mergeLazyGroupsWithinForeignBudget(groups, budgetBytes, stats, reserved
     for (const [entry, extra] of added) {
       if (entry < foreignByEntry.length) foreignByEntry[entry] += extra
     }
+    const stable = stablePreferences?.get(live[left])
+    if (stable && stable === stablePreferences.get(live[right])) stablePreferences.set(merged, stable)
     live[left] = merged
     live[right] = null
     revision[left] += 1
@@ -531,15 +542,61 @@ function plannedRequestDeficits(chunks, groups, limits, delivery) {
   return deficits.map((value) => Math.max(0, value))
 }
 
+/** Restrict references to complete current post-identical groups, never layouts,
+ * reserved marker chunks, initial/entry facades or partially matching atoms. */
+function stablePreferencesForGroups(groups, match, reservedOwners) {
+  const eligible = new Map()
+  for (const group of groups) {
+    if (group.layoutOwner || reservedOwners.has(group.ownerEntries)) continue
+    const memberIds = group.atoms.flatMap(atom => [...atom.modules].map(module => match.idFor(module.path)))
+    const referenceId = match.byId.get(memberIds[0])
+    if (!referenceId || memberIds.some(id => match.byId.get(id) !== referenceId)) continue
+    let entry = eligible.get(referenceId)
+    if (!entry) eligible.set(referenceId, entry = { groups: [], members: new Set(), owners: 0n })
+    entry.groups.push(group)
+    for (const id of memberIds) entry.members.add(id)
+    entry.owners |= group.ownerEntries
+  }
+  const labels = new WeakMap()
+  const seeds = new Map()
+  for (const [id, eligibleGroup] of eligible) {
+    const reference = match.groups.get(id)
+    if (eligibleGroup.groups.length < 2 || reservedOwners.has(eligibleGroup.owners) ||
+        eligibleGroup.members.size !== reference.members.size || [...eligibleGroup.members].some(member => !reference.members.has(member)) ||
+        JSON.stringify(match.ownerIds(eligibleGroup.owners)) !== JSON.stringify(reference.placement)) continue
+    for (const group of eligibleGroup.groups) labels.set(group, id)
+    seeds.set(id, reference)
+  }
+  if (!seeds.size) return null
+  const score = packed => {
+    let kept = 0
+    const requiredBy = new Map(packed.chunks.map(chunk => [chunk, []]))
+    for (const [file, chunks] of packed.requiredChunksByEntryPath) {
+      const id = match.idFor(file)
+      for (const chunk of chunks) requiredBy.get(chunk).push(id)
+    }
+    for (const chunk of packed.chunks) {
+      const ids = [...chunk.modules].map(module => match.idFor(module.path))
+      const reference = seeds.get(match.byId.get(ids[0]))
+      if (reference && ids.length === reference.members.size && ids.every(id => reference.members.has(id)) &&
+          JSON.stringify(match.ownerIds(chunk.ownerEntries)) === JSON.stringify(reference.placement) &&
+          JSON.stringify(requiredBy.get(chunk).sort()) === JSON.stringify(reference.placement)) kept += 1
+    }
+    return kept
+  }
+  return { labels, score }
+}
+
 /**
  * @param plan result of upstream `computeBitSetChunkPlan`
  * @param context granular strategy context ({ options: { projectRoot, serverRoot } })
  * @param options.routeForeignBudgetBytes foreign shared bytes a route may receive; negative: merge identical sets only
  * @param options.stats optional `{ quotes, candidates }` counters of the budget merge, incremented in place
  * @param options.routeLazyScreens `[route, screen]` path pairs relative to the root (default: ROUTE_EAGER_LAZY_SCREENS)
+ * @param options.stableReference explicit independently verified graph+roots; absent in normal builds until separate activation
  * @returns the plan with `chunks` and `requiredChunksByEntryPath` replaced
  */
-function mergeGranularChunkPlan(plan, context, { routeForeignBudgetBytes = ROUTE_FOREIGN_BUDGET_BYTES, appDir, stats, routeLazyScreens } = {}) {
+function mergeGranularChunkPlan(plan, context, { routeForeignBudgetBytes = ROUTE_FOREIGN_BUDGET_BYTES, appDir, stats, routeLazyScreens, stableReference } = {}) {
   const { entryPoints, rawAtoms, dependentEntriesByModule } = plan
   const root = context?.options?.serverRoot ?? context?.options?.projectRoot ?? process.cwd()
   const entryPaths = entryPoints.map((entry) => entry.module.path)
@@ -640,12 +697,12 @@ function mergeGranularChunkPlan(plan, context, { routeForeignBudgetBytes = ROUTE
   for (const layout of standaloneLayouts) chunks.push(layout.atoms[0])
   const pins = pinnedRoutes.length ? requestLimits(policy, routes, applicationDir) : null
   const limits = plannedRequestLimits(policy, pins)
-  const pack = (favorCoverage, hardFirst = false) => {
+  const pack = (favorCoverage, hardFirst = false, stablePreferences = null) => {
     const result = chunks.slice()
     const deficits = plannedRequestDeficits(chunks, identical, limits, delivery)
     const hardDeficits = hardFirst ? plannedRequestDeficits(chunks, identical, pins, delivery) : null
-    const budgeted = mergeGroupsWithinRouteBudget(identical, routeForeignBudgetBytes, stats, isolatedRoutes, deficits, reservedOwners, favorCoverage, hardDeficits)
-    const withLazy = mergeLazyGroupsWithinForeignBudget(budgeted, routeForeignBudgetBytes, stats, reservedOwners)
+    const budgeted = mergeGroupsWithinRouteBudget(identical, routeForeignBudgetBytes, stats, isolatedRoutes, deficits, reservedOwners, favorCoverage, hardDeficits, stablePreferences)
+    const withLazy = mergeLazyGroupsWithinForeignBudget(budgeted, routeForeignBudgetBytes, stats, reservedOwners, stablePreferences)
     // An anchor is emitted with the layout's unique placement key. Only shared
     // groups need the closing owner-set coalescing.
     const merged = [
@@ -672,6 +729,29 @@ function mergeGranularChunkPlan(plan, context, { routeForeignBudgetBytes = ROUTE
         if (!exceedsPin(hardRetry)) packedChunks = hardRetry
       }
     }
+  }
+  // One bounded extra plan only after ordinary/rescue selection. The graph
+  // is a soft preference, not authority to change request/foreign/payload pins.
+  // Real canonical off/on guards still measure the exact selected output.
+  if (stableReference && pins && routeForeignBudgetBytes >= 0) {
+    try {
+      const match = packingReference.matchStablePackingGroups(plan, stableReference.roots, stableReference.graph)
+      const preference = match && stablePreferencesForGroups(identical, match, reservedOwners)
+      if (preference) {
+        const candidate = pack(false, false, preference.labels)
+        const zero = routes.map(() => 0)
+        const baselineRequests = plannedRequestDeficits(packedChunks, [], zero, delivery)
+        const candidateRequests = plannedRequestDeficits(candidate, [], zero, delivery)
+        const currentPlan = { ...plan, routeLazyScreens: lazyScreens }
+        const baseline = withChunkRequirements(currentPlan, packedChunks)
+        const proposed = withChunkRequirements(currentPlan, candidate)
+        const sameOrFewerEntryRequests = [...proposed.requiredChunksByEntryPath].every(([entry, chunks]) =>
+          chunks.length <= baseline.requiredChunksByEntryPath.get(entry).length)
+        if (candidate.length <= packedChunks.length && sameOrFewerEntryRequests &&
+            candidateRequests.every((count, index) => count <= baselineRequests[index] && count <= pins[index]) &&
+            preference.score(proposed) > preference.score(baseline)) packedChunks = candidate
+      }
+    } catch { /* Optional reference cannot replace a valid ordinary plan. */ }
   }
   packedChunks.sort(byOwners)
 

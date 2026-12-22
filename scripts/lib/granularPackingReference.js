@@ -109,10 +109,10 @@ function createPathIdentity(projectRoot, dependencyRoot) {
   }
 }
 
-function capturePackingGraph(plan, { projectRoot, dependencyRoot }, assets) {
-  if (!Array.isArray(plan?.entryPoints) || !Array.isArray(plan?.rawAtoms) || !Array.isArray(plan?.chunks)
-      || !(plan.dependentEntriesByModule instanceof Map) || !(plan.requiredChunksByEntryPath instanceof Map)) invalid('incomplete plan')
-  if (plan.entryPoints.length > LIMIT.entries || plan.chunks.length > LIMIT.chunks || plan.rawAtoms.length > LIMIT.modules
+function describeRawPackingPlan(plan, { projectRoot, dependencyRoot }) {
+  if (!Array.isArray(plan?.entryPoints) || !Array.isArray(plan?.rawAtoms)
+      || !(plan.dependentEntriesByModule instanceof Map)) invalid('incomplete plan')
+  if (plan.entryPoints.length > LIMIT.entries || plan.rawAtoms.length > LIMIT.modules
       || plan.dependentEntriesByModule.size > LIMIT.modules) invalid('graph exceeds bounds')
   const identity = createPathIdentity(projectRoot, dependencyRoot)
   const entries = plan.entryPoints.map(({ module, kind }) => {
@@ -180,6 +180,13 @@ function capturePackingGraph(plan, { projectRoot, dependencyRoot }, assets) {
     atoms.push(atom)
   }
   if (modules.size !== plan.dependentEntriesByModule.size) invalid('incomplete raw module partition')
+  return { identity, entries, entryIds, initialId, owners, rawOwnersById, modules, moduleIdsByPath, atoms, account }
+}
+
+function capturePackingGraph(plan, roots, assets) {
+  if (!Array.isArray(plan?.chunks) || !(plan.requiredChunksByEntryPath instanceof Map)) invalid('incomplete plan')
+  if (plan.chunks.length > LIMIT.chunks) invalid('graph exceeds bounds')
+  const { identity, entries, entryIds, initialId, owners, rawOwnersById, modules, moduleIdsByPath, atoms, account } = describeRawPackingPlan(plan, roots)
   const chunks = new Set(plan.chunks)
   const requiredBy = new Map(plan.chunks.map((chunk) => [chunk, []]))
   if (chunks.size !== plan.chunks.length || plan.requiredChunksByEntryPath.size !== entries.length) invalid('invalid chunk requirements')
@@ -326,6 +333,75 @@ function captureSelectedPacking(plan, serializerContext, assets, verified) {
   }
 }
 
+
+const exactKeys = (value, keys) => value && typeof value === 'object' && !Array.isArray(value)
+    && JSON.stringify(sorted(Object.keys(value))) === JSON.stringify(sorted(keys))
+
+function isPackingGraphValid(graph) {
+  const hex = (value) => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value)
+  const ids = (value) => Array.isArray(value) && value.every(hex) && new Set(value).size === value.length
+  if (!exactKeys(graph, ['schema', 'entries', 'modules', 'atoms', 'groups']) || graph.schema !== SCHEMA
+      || !Array.isArray(graph.entries) || graph.entries.length > LIMIT.entries
+      || !Array.isArray(graph.modules) || graph.modules.length > LIMIT.modules
+      || !Array.isArray(graph.atoms) || graph.atoms.length > LIMIT.modules
+      || !Array.isArray(graph.groups) || graph.groups.length > LIMIT.chunks
+      || !graph.entries.every(row => exactKeys(row, ['id', 'kind']) && hex(row.id) && ['initial', 'dynamic'].includes(row.kind))
+      || !graph.modules.every(row => exactKeys(row, ['id', 'signature', 'bytes', 'seedable']) && hex(row.id) && hex(row.signature)
+        && Number.isSafeInteger(row.bytes) && row.bytes >= 0 && typeof row.seedable === 'boolean')
+      || !graph.atoms.every(row => exactKeys(row, ['id', 'owners', 'modules']) && hex(row.id) && ids(row.owners) && ids(row.modules))
+      || !graph.groups.every(row => exactKeys(row, ['id', 'placement', 'requiredBy', 'modules', 'serialized'])
+        && hex(row.id) && hex(row.serialized) && ids(row.placement) && ids(row.requiredBy) && ids(row.modules))) return false
+  const entries = new Set(graph.entries.map(row => row.id))
+  const modules = new Map(graph.modules.map(row => [row.id, row.signature]))
+  if (entries.size !== graph.entries.length || modules.size !== graph.modules.length) return false
+  const partition = (rows) => {
+    const members = rows.flatMap(row => row.modules)
+    return members.length === modules.size && new Set(members).size === modules.size && members.every(id => modules.has(id))
+  }
+  if (!partition(graph.atoms) || !partition(graph.groups)
+    || !graph.atoms.every(row => row.owners.every(id => entries.has(id))
+      && row.id === digest('atom', [row.owners, row.modules.map(id => modules.get(id))]))
+    || !graph.groups.every(row => [...row.placement, ...row.requiredBy].every(id => entries.has(id))
+      && row.id === digest('group', [row.placement, row.requiredBy, row.modules]))) return false
+  return true
+}
+
+/** Build an optional preference only from whole unchanged original atoms.
+ * Callers must verify the archived reference receipt/variant separately. A
+ * graph mismatch or unavailable identity must never replace the normal plan.
+ */
+function matchStablePackingGroups(plan, roots, reference) {
+  try {
+    if (!isPackingGraphValid(reference) || Buffer.byteLength(JSON.stringify(reference), 'utf8') > LIMIT.bytes) return null
+    const current = describeRawPackingPlan(plan, roots)
+    const referenceModules = new Map(reference.modules.map(row => [row.id, row]))
+    const referenceAtomByMember = new Map(reference.atoms.flatMap(atom => atom.modules.map(id => [id, atom])))
+    const actualAtomById = new Map(current.atoms.map(atom => [atom.id, atom]))
+    const groups = new Map()
+    const byId = new Map()
+    const sameSet = (left, right) => left.length === right.length && JSON.stringify(sorted(left)) === JSON.stringify(sorted(right))
+    for (const group of reference.groups) {
+      if (group.placement.length < 2 || !sameSet(group.placement, group.requiredBy)) continue
+      const members = new Set(group.modules)
+      const atoms = new Set(group.modules.map(id => referenceAtomByMember.get(id)))
+      if (atoms.size < 2 || atoms.has(undefined)) continue
+      const rawOwners = new Set([...atoms].flatMap(atom => atom.owners))
+      if (!sameSet([...rawOwners], group.placement)) continue
+      // Reject any split of an original raw atom or changed signature, even
+      // if surviving individual factories look unchanged.
+      if ([...atoms].some(atom => atom.modules.some(id => !members.has(id)) || !actualAtomById.has(atom.id))) continue
+      if (group.modules.some(id => !referenceModules.get(id)?.seedable || !current.modules.get(id)?.seedable ||
+          referenceModules.get(id).signature !== current.modules.get(id).signature)) continue
+      groups.set(group.id, { members, placement: group.placement })
+      for (const id of members) byId.set(id, group.id)
+    }
+    if (!groups.size) return null
+    // Only IDs, not path or factory text, leave the matcher; planner uses its
+    // current raw objects, all delivery calculations and constraints unchanged.
+    return { groups, byId, idFor: current.identity, ownerIds: current.owners }
+  } catch { return null }
+}
+
 function archivePackingReference(worktree, archive, context, report, exitCode) {
   if (!context || Number(exitCode) !== 0 || report?.verdict !== 'pass' || report.measurement_status !== 'complete'
       || report.sha !== context.source_sha || report.build_run_id !== context.run_id) return null
@@ -334,37 +410,10 @@ function archivePackingReference(worktree, archive, context, report, exitCode) {
     if (fs.existsSync(`${source}.invalid`)) return null
     const bytes = readBounded(source)
     const record = JSON.parse(bytes)
-    const exactKeys = (value, keys) => value && typeof value === 'object' && !Array.isArray(value)
-      && JSON.stringify(sorted(Object.keys(value))) === JSON.stringify(sorted(keys))
-    const hex = (value) => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value)
-    const ids = (value) => Array.isArray(value) && value.every(hex) && new Set(value).size === value.length
     const expected = contextIdentity(context)
     if (!exactKeys(record, [...Object.keys(expected), 'graph'])
         || Object.entries(expected).some(([key, value]) => record[key] !== value)) return null
-    const graph = record.graph
-    if (!exactKeys(graph, ['schema', 'entries', 'modules', 'atoms', 'groups']) || graph.schema !== SCHEMA
-        || !Array.isArray(graph.entries) || graph.entries.length > LIMIT.entries
-        || !Array.isArray(graph.modules) || graph.modules.length > LIMIT.modules
-        || !Array.isArray(graph.atoms) || graph.atoms.length > LIMIT.modules
-        || !Array.isArray(graph.groups) || graph.groups.length > LIMIT.chunks
-        || !graph.entries.every(row => exactKeys(row, ['id', 'kind']) && hex(row.id) && ['initial', 'dynamic'].includes(row.kind))
-        || !graph.modules.every(row => exactKeys(row, ['id', 'signature', 'bytes', 'seedable']) && hex(row.id) && hex(row.signature)
-          && Number.isSafeInteger(row.bytes) && row.bytes >= 0 && typeof row.seedable === 'boolean')
-        || !graph.atoms.every(row => exactKeys(row, ['id', 'owners', 'modules']) && hex(row.id) && ids(row.owners) && ids(row.modules))
-        || !graph.groups.every(row => exactKeys(row, ['id', 'placement', 'requiredBy', 'modules', 'serialized'])
-          && hex(row.id) && hex(row.serialized) && ids(row.placement) && ids(row.requiredBy) && ids(row.modules))) return null
-    const entries = new Set(graph.entries.map(row => row.id))
-    const modules = new Map(graph.modules.map(row => [row.id, row.signature]))
-    if (entries.size !== graph.entries.length || modules.size !== graph.modules.length) return null
-    const partition = (rows) => {
-      const members = rows.flatMap(row => row.modules)
-      return members.length === modules.size && new Set(members).size === modules.size && members.every(id => modules.has(id))
-    }
-    if (!partition(graph.atoms) || !partition(graph.groups)
-      || !graph.atoms.every(row => row.owners.every(id => entries.has(id))
-        && row.id === digest('atom', [row.owners, row.modules.map(id => modules.get(id))]))
-      || !graph.groups.every(row => [...row.placement, ...row.requiredBy].every(id => entries.has(id))
-        && row.id === digest('group', [row.placement, row.requiredBy, row.modules]))) return null
+    if (!isPackingGraphValid(record.graph)) return null
     const target = 'granular-packing-reference.json'
     // Re-serialize the strictly whitelisted graph, never archive an arbitrary
     // raw sidecar (including unknown fields or trailing bytes).
@@ -374,4 +423,4 @@ function archivePackingReference(worktree, archive, context, report, exitCode) {
   } catch { return null }
 }
 
-module.exports = { SCHEMA, LIMIT, capturePackingGraph, captureSelectedPacking, archivePackingReference }
+module.exports = { SCHEMA, LIMIT, capturePackingGraph, captureSelectedPacking, archivePackingReference, matchStablePackingGroups }

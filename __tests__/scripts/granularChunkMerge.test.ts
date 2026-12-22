@@ -1642,3 +1642,64 @@ describe('request pin of a route that delivers its lazy screen (#3370)', () => {
     await expect(refine(true, broken)).rejects.toThrow('eager.routeVariants')
   })
 })
+
+describe('#5344 explicit stable shared packing preference (not automatically enrolled)', () => {
+  const roots = { projectRoot: ROOT, dependencyRoot: at('node_modules') }
+  // The actual planner only activates hard request pins when the graph
+  // represents a byte-pinned route. Model the production contract here.
+  const policy = { htmlRoutes: true, maxRequests: 12, maxRequestsByRoute: { 'index.html': 5 },
+    maxBrotliKB: 512, tolerancePct: 0, maxBrotliBytesByRoute: { 'index.html': 512 * 1024 } }
+  function input(extra = false, change = false) {
+    const plan = makePlan(
+      [['entry.js', 'initial'], ['app/index.tsx', 'dynamic'], ['lazy/a.ts', 'dynamic'],
+        ['lazy/b.ts', 'dynamic'], ['lazy/c.ts', 'dynamic'], ['lazy/d.ts', 'dynamic']],
+      [
+        [[0], ['entry.js']], [[1], ['app/index.tsx']], [[2], ['lazy/a.ts']], [[3], ['lazy/b.ts']], [[4], ['lazy/c.ts']], [[5], ['lazy/d.ts']],
+        [[2, 3], ['shared/a.ts']], [[2, 4], ['shared/b.ts']], ...(extra ? [[[2, 5], ['shared/c.ts']]] as [number[], string[]][] : []),
+      ],
+    )
+    for (const atom of plan.rawAtoms) for (const module of atom.modules) {
+      Object.assign(module, { dependencies: new Map() })
+      const bytes = module.path === at('shared/a.ts') ? 4000 : module.path === at('shared/b.ts') ? (change ? 3001 : 3000) : 1000
+      setFactory(plan, path.relative(ROOT, module.path), bytes)
+    }
+    return plan
+  }
+  function capture(plan: ReturnType<typeof mergeGranularChunkPlan>) {
+    const { capturePackingGraph } = require('../../scripts/lib/granularPackingReference')
+    const assets = plan.chunks.map((chunk: Atom, i: number) => ({
+      filename: `fixture-${i}.js`, type: 'js', source: [...chunk.modules].map(module => module.output?.[0]?.data?.code).join(';'),
+      metadata: { modulePaths: [...chunk.modules].map(module => module.path), entryChunks: undefined as Record<string, string[]> | undefined },
+    }))
+    const initial = plan.chunks.find((chunk: Atom) => names(chunk).includes('entry.js'))
+    const carrier = assets[plan.chunks.indexOf(initial)]
+    carrier.metadata.entryChunks = Object.fromEntries([...plan.requiredChunksByEntryPath].map(([entry, chunks]: [string, Atom[]]) => [entry, chunks.filter(chunk => chunk !== initial).map(chunk => assets[plan.chunks.indexOf(chunk)].filename)]))
+    return capturePackingGraph(plan, roots, assets)
+  }
+  it('prefers a whole unchanged atom group over a cheaper unrelated merge only within existing limits', async () => {
+    await withPolicy(policy, async () => {
+      const previous = mergeGranularChunkPlan(input(), context, { routeForeignBudgetBytes: 4000 })
+      expect(chunkOf(previous, 'shared/a.ts')).toBe(chunkOf(previous, 'shared/b.ts'))
+      const graph = capture(previous)
+      const normal = mergeGranularChunkPlan(input(true), context, { routeForeignBudgetBytes: 4000 })
+      // B+C costs 4000 foreign factory bytes in total, versus A+C's 5000
+      // and A+B's 7000. The cheaper normal winner leaves A alone.
+      expect(chunkOf(normal, 'shared/b.ts')).toBe(chunkOf(normal, 'shared/c.ts'))
+      expect(chunkOf(normal, 'shared/a.ts')).not.toBe(chunkOf(normal, 'shared/b.ts'))
+      const replay = mergeGranularChunkPlan(input(true), context, { routeForeignBudgetBytes: 4000, stableReference: { roots, graph } })
+      expect(chunkOf(replay, 'shared/a.ts')).toBe(chunkOf(replay, 'shared/b.ts'))
+      expect(chunkOf(replay, 'shared/a.ts')).not.toBe(chunkOf(replay, 'shared/c.ts'))
+      expect(replay.chunks).toHaveLength(normal.chunks.length)
+      for (const [entry, required] of replay.requiredChunksByEntryPath) expect(required.length).toBeLessThanOrEqual(normal.requiredChunksByEntryPath.get(entry).length)
+      const changed = input(true, true)
+      expect(snapshotPlan(mergeGranularChunkPlan(changed, context, { routeForeignBudgetBytes: 4000, stableReference: { roots, graph } })))
+        .toEqual(snapshotPlan(mergeGranularChunkPlan(changed, context, { routeForeignBudgetBytes: 4000 })))
+      const tighter = input(true)
+      expect(snapshotPlan(mergeGranularChunkPlan(tighter, context, { routeForeignBudgetBytes: 2000, stableReference: { roots, graph } })))
+        .toEqual(snapshotPlan(mergeGranularChunkPlan(tighter, context, { routeForeignBudgetBytes: 2000 })))
+      const tampered = { ...graph, groups: graph.groups.map((group: { id: string }) => ({ ...group, id: '0'.repeat(64) })) }
+      expect(snapshotPlan(mergeGranularChunkPlan(input(true), context, { routeForeignBudgetBytes: 4000, stableReference: { roots, graph: tampered } })))
+        .toEqual(snapshotPlan(normal))
+    })
+  })
+})
