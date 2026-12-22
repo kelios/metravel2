@@ -1,20 +1,16 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { makeTempDir, runNodeCli } from './cli-test-utils';
+import { copyScriptWithLocalRequires, makeTempDir, runCli, runNodeCli } from './cli-test-utils';
 
-const ROOT = process.cwd();
-const SCRIPT = path.join(ROOT, 'scripts/upload-quest-media.js');
 let dir: string;
+let sandboxFiles: string[];
 
 beforeEach(() => {
   dir = makeTempDir('quest-media-test-');
-  fs.mkdirSync(path.join(dir, 'scripts/lib'), { recursive: true });
-  fs.copyFileSync(SCRIPT, path.join(dir, 'scripts/upload-quest-media.js'));
-  // one-off-write-mode и cli-contract — выбор режима (#3304): копия скрипта читает их рядом с собой.
-  for (const lib of ['questCoverAspect.js', 'imageSize.js', 'one-off-write-mode.js', 'cli-contract.js']) {
-    fs.copyFileSync(path.join(ROOT, 'scripts/lib', lib), path.join(dir, 'scripts/lib', lib));
-  }
+  // Копия скрипта читает свои модули рядом с собой; их список берётся из его же `require`
+  // (#5289): выбор режима (#3304) и шлюз нагрузки на прод (#5229) приезжают без правки теста.
+  sandboxFiles = copyScriptWithLocalRequires(dir, 'scripts/upload-quest-media.js');
   // Только IHDR: операторский гейт читает размер, содержимое файла не декодирует.
   const png = Buffer.alloc(33);
   Buffer.from('89504e470d0a1a0a', 'hex').copy(png);
@@ -129,4 +125,24 @@ it.each([[['--dry-run']], [[]]])('пробный прогон %j сохраня�
   expect(result.stdout).toContain('Режим: DRY RUN');
   expect(result.stdout).toContain('Файлов: 2');
   expect(result.stdout).toContain('1536');
+});
+
+it('песочница собрана из require скрипта и держит журнал бюджета прода у себя', () => {
+  // #5289: шлюз нагрузки (#5229) приехал в копию без правки списка в тесте.
+  expect(sandboxFiles).toEqual(expect.arrayContaining([
+    'scripts/upload-quest-media.js',
+    'scripts/lib/prodLoadGate.js',
+    'scripts/lib/prodLoadBudget.js',
+    'scripts/lib/prodLoadLedger.js',
+    'scripts/build-lock.js',
+  ]));
+  // Корень журнала у копии — сама песочница (она вне git), а не общий `.codex-temp/ops` машины.
+  const probe = runCli(process.execPath, ['-e',
+    `process.stdout.write(require(${JSON.stringify(path.join(dir, 'scripts/build-lock.js'))}).resolveLockRoot())`]);
+  expect(probe.status).toBe(0);
+  expect(fs.realpathSync(probe.stdout)).toBe(fs.realpathSync(dir));
+  // Прогон идёт на localhost: в бюджет прода он не записывает ничего даже у себя.
+  const result = run('ok');
+  expect(result.status).toBe(0);
+  expect(fs.existsSync(path.join(dir, '.codex-temp/ops/prod-load.json'))).toBe(false);
 });

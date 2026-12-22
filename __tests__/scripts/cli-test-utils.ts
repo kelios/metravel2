@@ -125,6 +125,51 @@ export const makeTempDir = (prefix: string, options: { root?: string } = {}) => 
   return fs.mkdtempSync(path.join(root, prefix));
 };
 
+const LOCAL_REQUIRE = /require\(\s*['"](\.{1,2}\/[^'"]+)['"]\s*\)/g;
+
+const resolveLocalModule = (fromFile: string, specifier: string): string | null => {
+  const base = path.resolve(path.dirname(fromFile), specifier);
+  for (const candidate of [base, `${base}.js`, `${base}.cjs`, `${base}.json`, path.join(base, 'index.js')]) {
+    if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) return candidate;
+  }
+  return null;
+};
+
+/**
+ * Копия скрипта в песочнице вместе со всем, что он подключает по относительному пути.
+ * Список зависимостей читается из `require('./…')` самого скрипта и его модулей, а не
+ * ведётся в тесте руками: новая зависимость скрипта (#5229 → #5289, `./lib/prodLoadGate`)
+ * не ломает тест с `Cannot find module`. Пути сохраняются от корня репозитория.
+ * Возвращает скопированные пути — тест может проверить, что замыкание не пустое.
+ */
+export const copyScriptWithLocalRequires = (
+  sandboxDir: string,
+  scriptPath: string,
+  options: { repoRoot?: string } = {},
+): string[] => {
+  const repoRoot = options.repoRoot ?? process.cwd();
+  const copied: string[] = [];
+  const queue = [path.resolve(repoRoot, scriptPath)];
+  const seen = new Set<string>();
+  while (queue.length > 0) {
+    const file = queue.pop() as string;
+    if (seen.has(file)) continue;
+    seen.add(file);
+    const relative = path.relative(repoRoot, file);
+    if (relative.startsWith('..') || relative.split(path.sep).includes('node_modules')) continue;
+    const target = path.join(sandboxDir, relative);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.copyFileSync(file, target);
+    copied.push(relative.split(path.sep).join('/'));
+    if (file.endsWith('.json')) continue;
+    for (const match of fs.readFileSync(file, 'utf8').matchAll(LOCAL_REQUIRE)) {
+      const resolved = resolveLocalModule(file, match[1]);
+      if (resolved) queue.push(resolved);
+    }
+  }
+  return copied.sort();
+};
+
 export const removeDir = (dirPath: string) => {
   fs.rmSync(dirPath, { recursive: true, force: true });
 };
