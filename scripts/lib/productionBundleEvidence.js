@@ -21,6 +21,10 @@ const BROWSER_FILES = new Set(['entry.js', 'app.json', 'app.config.js', 'metro.c
   'scripts/lib/webExpoManifestTransformer.js'])
 const EXTRA_COMPILER_ENV = new Set(['NODE_ENV', 'BABEL_ENV', 'APP_ENV', 'API_TIMEOUT', 'IS_LOCAL_API', 'PROD_API_URL',
   'META_FACEBOOK_CLIENT_TOKEN', 'CI', 'DISABLE_GH_STUB', 'DISABLE_REANIMATED_STUB', 'ANALYZE_BUNDLE', 'APP_MANIFEST', 'NODE_OPTIONS'])
+// Cache and script locations follow the clone path, the lane only orders requests to
+// prod: none reaches the bundle, and fingerprinting them ties the baseline to one clone.
+const NON_COMPILER_ENV = new Set(['METRAVEL_METRO_CACHE_DIR', 'EXPO_METRO_CACHE_OUTPUT_DIR', 'METRAVEL_PROD_LANE',
+  'METRAVEL_SOURCE_GATE_JS'])
 
 function browserInputFingerprint(cwd, revision = 'HEAD') {
   const rows = git(cwd, ['ls-tree', '-r', revision]).split('\n').filter((row) => {
@@ -44,7 +48,8 @@ function captureContext(cwd, envName, env = process.env) {
   const expectedRoot = path.join(path.dirname(canonicalRoot), 'worktrees', 'deploy-prod')
   const dependencyRoot = fs.realpathSync(path.join(cwd, 'node_modules'))
   const expectedDependencies = fs.realpathSync(path.join(canonicalRoot, 'node_modules'))
-  const compiled = Object.entries(effective).filter(([key]) => key.startsWith('EXPO_') || key.startsWith('METRAVEL_') || EXTRA_COMPILER_ENV.has(key))
+  const compiled = Object.entries(effective).filter(([key]) => !NON_COMPILER_ENV.has(key)
+    && (key.startsWith('EXPO_') || key.startsWith('METRAVEL_') || EXTRA_COMPILER_ENV.has(key)))
     .sort(([a], [b]) => a.localeCompare(b))
   const flags = Object.fromEntries(SAFE_FLAGS.map((key) => [key, effective[key] == null ? '<unset>'
     : SAFE_VALUES.has(effective[key]) ? effective[key] : '<present; fingerprinted>']))

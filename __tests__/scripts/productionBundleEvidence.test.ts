@@ -291,6 +291,16 @@ describe('canonical public bundle evidence', () => {
     } finally { removeDir(f.root) }
   })
 
+  it.each(['METRAVEL_METRO_CACHE_DIR', 'EXPO_METRO_CACHE_OUTPUT_DIR', 'METRAVEL_PROD_LANE', 'METRAVEL_SOURCE_GATE_JS'])('keeps %s out of the compiled environment fingerprint', (name) => {
+    const f = fixture()
+    try {
+      for (const value of ['/clone-a/worktrees/value', '/clone-b/worktrees/value']) {
+        const changed = captureContext(f.worktree, 'prod', { ...SSR_ENV, [name]: value })
+        expect(changed.compiled_env_fingerprint).toBe(f.context.compiled_env_fingerprint)
+      }
+    } finally { removeDir(f.root) }
+  })
+
   it.each(['DISABLE_GH_STUB', 'DISABLE_REANIMATED_STUB', 'ANALYZE_BUNDLE', 'APP_MANIFEST'])('fingerprints the actual %s compiler input', (name) => {
     const f = fixture()
     try {
