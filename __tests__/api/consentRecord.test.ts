@@ -49,6 +49,27 @@ describe('postConsentRecord', () => {
     });
   });
 
+  it('does not send an expired owner/recipient consent (#4804)', async () => {
+    setAuthSessionProbe(() => true);
+    await postConsentRecord('email_subscribe', 'v1', () => false);
+    expect(mockedPost).not.toHaveBeenCalled();
+  });
+
+  it('rechecks consent scope just before transport fetch (#4804)', async () => {
+    setAuthSessionProbe(() => true);
+    let valid = true;
+    let beforeFetch: (() => void) | undefined;
+    mockedPost.mockImplementationOnce(async (_path, _payload, _timeout, options) => {
+      beforeFetch = options.beforeFetch;
+      valid = false; // simulated auth change while transport was reading credentials
+      expect(beforeFetch).toBeDefined();
+      beforeFetch!();
+    });
+    await expect(postConsentRecord('email_subscribe', 'v1', () => valid)).resolves.toBeUndefined();
+    expect(beforeFetch).toBeDefined();
+    expect(() => beforeFetch!()).toThrow('Consent scope changed');
+  });
+
   it.each([401, 404, 0, 500])('вошедшему пользователю не пробрасывает ошибку %s', async (status) => {
     setAuthSessionProbe(() => true);
     mockedPost.mockRejectedValue(new ApiError(status, 'fail'));

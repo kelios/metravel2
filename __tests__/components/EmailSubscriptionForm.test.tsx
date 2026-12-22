@@ -1,6 +1,6 @@
 import React from 'react';
 import { act, render, fireEvent, waitFor } from '@testing-library/react-native';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 jest.mock('@/api/misc', () => ({
     subscribeEmail: jest.fn(),
@@ -10,6 +10,10 @@ const mockAuth = { isAuthenticated: false, userId: null as string | null };
 // Подписка как у настоящего useAuth (стор): смена аккаунта перерисовывает форму
 // без смены пропсов, иначе memo-компонент её не увидит.
 const mockAuthStore = { version: 0, listeners: new Set<() => void>() };
+jest.mock('@/stores/authStore', () => ({
+    useAuthStore: { getState: () => mockAuth },
+    getAuthSessionGeneration: () => mockAuthStore.version,
+}));
 jest.mock('@/context/AuthContext', () => {
     const { useSyncExternalStore } = jest.requireActual('react');
     return {
@@ -67,6 +71,7 @@ import {
     NotSubscribedError,
     sendQuestToEmail,
 } from '@/api/emailSubscription';
+import { queryKeys } from '@/api/queryKeys';
 import { queueAnalyticsEvent } from '@/utils/analytics';
 import { EMAIL_SUBSCRIPTION_CONSENT, recordActionConsent } from '@/utils/actionConsent';
 
@@ -82,11 +87,12 @@ async function renderForm(source = 'quest', pageUrl: string | null = QUEST_URL, 
     const queryClient = new QueryClient({
         defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     });
-    return await render(
+    const utils = await render(
         <QueryClientProvider client={queryClient}>
             <EmailSubscriptionForm source={source} pageUrl={pageUrl} accountDelivery={accountDelivery} />
         </QueryClientProvider>,
     );
+    return { ...utils, queryClient };
 }
 
 async function submitValid(utils: Awaited<ReturnType<typeof renderForm>>) {
@@ -158,6 +164,7 @@ describe('EmailSubscriptionForm', () => {
         expect(mockedRecordActionConsent).toHaveBeenCalledWith(
             EMAIL_SUBSCRIPTION_CONSENT.type,
             EMAIL_SUBSCRIPTION_CONSENT.version,
+            expect.any(Function),
         );
     });
 
@@ -291,6 +298,129 @@ describe('EmailSubscriptionForm', () => {
         );
     });
 
+    describe('#4804 consent ownership', () => {
+        const checkbox = 'email-subscribe-consent';
+
+        it('does not transfer checked consent from one account to another or guest', async () => {
+            mockAuth.isAuthenticated = true;
+            mockAuth.userId = '7';
+            mockedFetchStatus.mockResolvedValue({ subscribed: false, email: 'a@example.test' });
+            const utils = await renderForm('quest', QUEST_URL, true);
+            const input = () => utils.getByLabelText(EMAIL_LABEL);
+            const checked = () => utils.getByTestId(checkbox).props.accessibilityState.checked;
+            await waitFor(() => expect(input().props.value).toBe('a@example.test'));
+            await fireEvent.press(utils.getByTestId(checkbox));
+            expect(checked()).toBe(true);
+            mockedFetchStatus.mockResolvedValue({ subscribed: false, email: 'b@example.test' });
+            await switchAuth({ isAuthenticated: true, userId: '8' });
+            await waitFor(() => expect(input().props.value).toBe('b@example.test'));
+            expect(checked()).toBe(false);
+            await fireEvent(input(), 'submitEditing');
+            expect(mockedSubscribeEmail).not.toHaveBeenCalled();
+            expect(mockedRecordActionConsent).not.toHaveBeenCalled();
+            await fireEvent.press(utils.getByTestId(checkbox));
+            expect(checked()).toBe(true);
+            await switchAuth({ isAuthenticated: false, userId: null });
+            expect(input().props.value).toBe('');
+            expect(checked()).toBe(false);
+        });
+
+        it('clears consent when the recipient changes, but preserves an unchanged address', async () => {
+            const utils = await renderForm();
+            const input = () => utils.getByLabelText(EMAIL_LABEL);
+            const checked = () => utils.getByTestId(checkbox).props.accessibilityState.checked;
+            await fireEvent.changeText(input(), 'a@example.test');
+            await fireEvent.press(utils.getByTestId(checkbox));
+            expect(checked()).toBe(true);
+            await fireEvent.changeText(input(), 'a@example.test');
+            expect(checked()).toBe(true);
+            await fireEvent.changeText(input(), 'b@example.test');
+            expect(checked()).toBe(false);
+            await fireEvent(input(), 'submitEditing');
+            expect(mockedSubscribeEmail).not.toHaveBeenCalled();
+            expect(mockedRecordActionConsent).not.toHaveBeenCalled();
+            await fireEvent.press(utils.getByTestId(checkbox));
+            await fireEvent.press(utils.getByLabelText(SUBMIT_LABEL));
+            await waitFor(() => expect(mockedSubscribeEmail).toHaveBeenCalledWith(
+              'b@example.test', 'quest', QUEST_URL,
+              { granted: true, version: EMAIL_SUBSCRIPTION_CONSENT.version },
+            ));
+        });
+
+        it('clears missing consent error when guest signs in', async () => {
+            const utils = await renderForm('home', null);
+            await fireEvent.changeText(utils.getByLabelText(EMAIL_LABEL), 'guest@example.test');
+            await fireEvent(utils.getByLabelText(EMAIL_LABEL), 'submitEditing');
+            expect(utils.queryByText('Отметьте согласие, чтобы подписаться')).toBeTruthy();
+            await switchAuth({ isAuthenticated: true, userId: '7' });
+            expect(utils.getByLabelText(EMAIL_LABEL).props.value).toBe('');
+            expect(utils.queryByText('Отметьте согласие, чтобы подписаться')).toBeNull();
+        });
+        it('preserves same account address and clears consent when cached address changes', async () => {
+            mockAuth.isAuthenticated = true;
+            mockAuth.userId = '7';
+            mockedFetchStatus.mockResolvedValue({ subscribed: false, email: 'a@example.test' });
+            const utils = await renderForm('quest', QUEST_URL, true);
+            await waitFor(() => expect(utils.getByLabelText(EMAIL_LABEL).props.value).toBe('a@example.test'));
+            await fireEvent.press(utils.getByTestId(checkbox));
+            const checked = () => utils.getByTestId(checkbox).props.accessibilityState.checked;
+            await act(() => utils.queryClient.setQueryData(queryKeys.emailSubscriptionStatus('7'), {
+                subscribed: false, email: 'a@example.test',
+            }));
+            expect(checked()).toBe(true);
+            await act(() => utils.queryClient.setQueryData(queryKeys.emailSubscriptionStatus('7'), {
+                subscribed: false, email: 'b@example.test',
+            }));
+            await waitFor(() => expect(utils.getByLabelText(EMAIL_LABEL).props.value).toBe('b@example.test'));
+            expect(checked()).toBe(false);
+        });
+
+        it('ignores a pending subscribe result and delayed consent guard after owner switch', async () => {
+            mockAuth.isAuthenticated = true;
+            mockAuth.userId = '7';
+            mockedFetchStatus.mockResolvedValue({ subscribed: false, email: 'a@example.test' });
+            let resolve!: (value: { ok: true; status: 'created' }) => void;
+            mockedSubscribeEmail.mockReturnValueOnce(new Promise((done) => { resolve = done; }));
+            const utils = await renderForm('quest', QUEST_URL, true);
+            await waitFor(() => expect(utils.getByLabelText(EMAIL_LABEL).props.value).toBe('a@example.test'));
+            await fireEvent.press(utils.getByTestId(checkbox));
+            await fireEvent.press(utils.getByLabelText(SUBMIT_LABEL));
+            await waitFor(() => expect(mockedSubscribeEmail).toHaveBeenCalledTimes(1));
+            const guard = mockedRecordActionConsent.mock.calls[0][2] as () => boolean;
+            expect(guard()).toBe(true);
+
+            mockedFetchStatus.mockResolvedValue({ subscribed: false, email: 'b@example.test' });
+            await switchAuth({ isAuthenticated: true, userId: '8' });
+            await waitFor(() => expect(utils.getByLabelText(EMAIL_LABEL).props.value).toBe('b@example.test'));
+            expect(guard()).toBe(false);
+            await act(async () => { resolve({ ok: true, status: 'created' }); });
+            expect(utils.getByTestId(checkbox).props.accessibilityState.checked).toBe(false);
+            expect(mockedQueueAnalyticsEvent).not.toHaveBeenCalled();
+            expect(utils.queryByText(/Проверьте почту и подтвердите подписку/)).toBeNull();
+        });
+
+        it('does not resume a paused guest submission under the new account', async () => {
+            onlineManager.setOnline(false);
+            try {
+                const utils = await renderForm();
+                await submitValid(utils);
+                expect(mockedSubscribeEmail).not.toHaveBeenCalled();
+                const guard = mockedRecordActionConsent.mock.calls[0][2] as () => boolean;
+                expect(guard()).toBe(true);
+                await switchAuth({ isAuthenticated: true, userId: '7' });
+                expect(guard()).toBe(false);
+                onlineManager.setOnline(true);
+                await act(async () => { await utils.queryClient.resumePausedMutations(); });
+                expect(mockedSubscribeEmail).not.toHaveBeenCalled();
+                expect(utils.getByLabelText(EMAIL_LABEL).props.value).toBe('');
+                expect(utils.getByTestId(checkbox).props.accessibilityState.checked).toBe(false);
+            } finally {
+                onlineManager.setOnline(true);
+            }
+        });
+
+    });
+
     describe('accountDelivery (#2318)', () => {
         const SEND_LABEL = 'Прислать печатную версию квеста на me@example.com';
 
@@ -319,7 +449,7 @@ describe('EmailSubscriptionForm', () => {
             await waitFor(() =>
                 expect(utils.queryByText('Отправили квест на me@example.com — проверьте почту.')).toBeTruthy(),
             );
-            expect(mockedSendQuest).toHaveBeenCalledWith(QUEST_URL);
+            expect(mockedSendQuest).toHaveBeenCalledWith(QUEST_URL, expect.any(Function));
             expect(mockedSubscribeEmail).not.toHaveBeenCalled();
             expect(mockedQueueAnalyticsEvent).toHaveBeenCalledWith('quest_email_send', { source: 'quest' });
         });
@@ -384,6 +514,28 @@ describe('EmailSubscriptionForm', () => {
             await waitFor(() =>
                 expect(utils.getByLabelText(EMAIL_LABEL).props.value).toBe('other@example.com'),
             );
+        });
+
+        it('does not expose late account-send failure or dispatch into the new owner (#4804)', async () => {
+            mockedFetchStatus.mockResolvedValue({ subscribed: true, email: 'me@example.com' });
+            let reject!: (reason: Error) => void;
+            mockedSendQuest.mockReturnValueOnce(new Promise((_resolve, fail) => { reject = fail; }));
+            const utils = await renderForm('quest', QUEST_URL, true);
+            await fireEvent.press(await waitFor(() => utils.getByLabelText(SEND_LABEL)));
+            await waitFor(() => expect(mockedSendQuest).toHaveBeenCalledTimes(1));
+            const beforeFetch = mockedSendQuest.mock.calls[0][1] as () => void;
+            expect(() => beforeFetch()).not.toThrow();
+            mockedFetchStatus.mockResolvedValue({ subscribed: true, email: 'other@example.com' });
+            await switchAuth({ isAuthenticated: true, userId: '8' });
+            await waitFor(() => expect(utils.getByLabelText('Прислать печатную версию квеста на other@example.com')).toBeTruthy());
+            expect(() => beforeFetch()).toThrow('Email subscription scope changed');
+            await act(async () => { reject(new NotSubscribedError()); });
+            expect(utils.queryByLabelText(EMAIL_LABEL)).toBeNull();
+            expect(utils.queryByText('Подписка не найдена — подпишитесь, и мы пришлём квест.')).toBeNull();
+            expect(utils.queryClient.getQueryData(queryKeys.emailSubscriptionStatus('8'))).toEqual({
+                subscribed: true, email: 'other@example.com',
+            });
+            expect(mockedQueueAnalyticsEvent).not.toHaveBeenCalled();
         });
 
         it('прочая ошибка отправки остаётся у кнопки', async () => {

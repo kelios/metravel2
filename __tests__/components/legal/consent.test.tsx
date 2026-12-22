@@ -59,6 +59,22 @@ describe('actionConsent storage (web)', () => {
     expect(hasActionConsent(store, CONSENT_TYPES.QUEST_START, '2')).toBe(false)
   })
 
+  it('does not persist or track newsletter consent if its scope changes during storage read (#4804)', async () => {
+    let valid = true
+    const pending = recordActionConsent(CONSENT_TYPES.EMAIL_SUBSCRIBE, '1', () => valid)
+    valid = false
+    await pending
+    expect(hasActionConsent(readActionConsentsSync(), CONSENT_TYPES.EMAIL_SUBSCRIBE)).toBe(false)
+    expect(mockPostConsentRecord).not.toHaveBeenCalled()
+  })
+
+  it('passes the captured newsletter scope through to server tracking (#4804)', async () => {
+    const isCurrent = () => true
+    await recordActionConsent(CONSENT_TYPES.EMAIL_SUBSCRIBE, '1', isCurrent)
+    expect(hasActionConsent(readActionConsentsSync(), CONSENT_TYPES.EMAIL_SUBSCRIBE)).toBe(true)
+    expect(mockPostConsentRecord).toHaveBeenCalledWith(CONSENT_TYPES.EMAIL_SUBSCRIBE, '1', isCurrent)
+  })
+
   it('fires non-blocking BE tracking (#435) after local save', async () => {
     await recordActionConsent(CONSENT_TYPES.TRIP_APPLY, '1')
 

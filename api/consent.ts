@@ -33,10 +33,26 @@ const isExpectedConsentError = (error: unknown): boolean =>
 export const postConsentRecord = async (
   consentType: ConsentType,
   version = '1',
+  isCurrent?: () => boolean,
 ): Promise<void> => {
-  if (!appBelievesAuthenticated()) return;
+  if (!appBelievesAuthenticated() || (isCurrent && !isCurrent())) return;
   try {
-    await apiClient.post('/user/consents/', { consent_type: consentType, version });
+    const payload = { consent_type: consentType, version };
+    if (isCurrent) {
+      // The transport can await native credential reads before sending. Recheck
+      // the original owner/recipient at the actual request boundary, not just here.
+      await apiClient.post('/user/consents/', payload, undefined, {
+        beforeFetch: () => {
+          if (!isCurrent()) {
+            const error = new Error('Consent scope changed');
+            error.name = 'AbortError';
+            throw error;
+          }
+        },
+      });
+    } else {
+      await apiClient.post('/user/consents/', payload);
+    }
   } catch (error) {
     if (isExpectedConsentError(error)) return;
     // Непредвиденную ошибку тоже не пробрасываем — трекинг не должен ломать flow.

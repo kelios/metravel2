@@ -121,8 +121,14 @@ export function hasActionConsent(
  * источник правды для UX; серверная запись нужна для аудита/кросс-девайс и
  * никогда не ломает сценарий (см. api/consent.ts — все ошибки проглатываются).
  */
-export async function recordActionConsent(type: ConsentType, version = '1'): Promise<void> {
+export async function recordActionConsent(
+  type: ConsentType,
+  version = '1',
+  isCurrent?: () => boolean,
+): Promise<void> {
+  if (isCurrent && !isCurrent()) return
   const store = await readActionConsentsAsync()
+  if (isCurrent && !isCurrent()) return
   store[type] = { version, date: new Date().toISOString() }
   const serialized = JSON.stringify(store)
   try {
@@ -135,5 +141,9 @@ export async function recordActionConsent(type: ConsentType, version = '1'): Pro
     // ignore — отсутствие хранилища не должно ломать сценарий
   }
   // fire-and-forget: серверный трекинг не блокирует и не валит локальный флоу.
-  void postConsentRecord(type, version)
+  if (isCurrent) {
+    if (isCurrent()) void postConsentRecord(type, version, isCurrent)
+  } else {
+    void postConsentRecord(type, version)
+  }
 }

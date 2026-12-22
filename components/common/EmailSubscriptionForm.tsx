@@ -1,4 +1,4 @@
-import { memo, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { memo, useLayoutEffect, useId, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, Platform, StyleSheet, Text, TextInput, View } from 'react-native'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import Feather from '@expo/vector-icons/Feather'
@@ -20,8 +20,9 @@ import {
 import { queryKeys } from '@/api/queryKeys'
 import { useAuth } from '@/context/AuthContext'
 import { queueAnalyticsEvent } from '@/utils/analytics'
-import { useActionConsent } from '@/hooks/useActionConsent'
-import { EMAIL_SUBSCRIPTION_CONSENT } from '@/utils/actionConsent'
+import { EMAIL_SUBSCRIPTION_CONSENT, recordActionConsent } from '@/utils/actionConsent'
+import { getAuthSessionGeneration, useAuthStore } from '@/stores/authStore'
+import { getSessionWriteMark } from '@/utils/authTokenStore'
 import { webAccessibilityProps } from '@/utils/webProps'
 import { translate as i18nT } from '@/i18n'
 
@@ -66,19 +67,87 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 // с flexWrap на карточке это уводит форму на вторую строку вместо сжатия текста.
 const TEXT_MIN_WIDTH = 260
 
-function EmailSubscriptionForm({
+function EmailSubscriptionForm(props: EmailSubscriptionFormProps) {
+  const { isAuthenticated, userId } = useAuth()
+  const ownerId = isAuthenticated && userId ? userId : null
+  const accountStatusKey = queryKeys.emailSubscriptionStatus(ownerId)
+  const accountStatusEnabled = Boolean(props.accountDelivery && ownerId)
+  const accountStatusQuery = useQuery({
+    queryKey: accountStatusKey,
+    queryFn: fetchEmailSubscriptionStatus,
+    enabled: accountStatusEnabled,
+    staleTime: 5 * 60_000,
+    retry: false,
+  })
+  const account = accountStatusEnabled ? accountStatusQuery.data : undefined
+  // Reset the whole form atomically for a new owner or prefilled account address.
+  // Never key by the editable email; remounting on every keystroke loses focus.
+  return <ScopedEmailSubscriptionForm
+    key={JSON.stringify([ownerId, account?.email ?? null])}
+    {...props}
+    ownerId={ownerId}
+    account={account}
+    accountStatusPending={accountStatusEnabled && accountStatusQuery.isPending}
+  />
+}
+
+type ScopeGuard = () => boolean
+
+function assertCurrent(isCurrent: ScopeGuard) {
+  if (isCurrent()) return
+  const error = new Error('Email subscription scope changed')
+  error.name = 'AbortError'
+  throw error
+}
+
+function ScopedEmailSubscriptionForm({
   source,
   pageUrl,
   title,
   subtitle,
   clientOnly = false,
   accountDelivery = false,
-}: EmailSubscriptionFormProps) {
+  ownerId,
+  account,
+  accountStatusPending,
+}: EmailSubscriptionFormProps & {
+  ownerId: string | null
+  account: EmailSubscriptionStatus | undefined
+  accountStatusPending: boolean
+}) {
   const { isMobile } = useResponsive({ clientOnly })
   const colors = useThemedColors()
   const styles = useMemo(() => createStyles(colors, isMobile), [colors, isMobile])
 
-  const [email, setEmail] = useState('')
+  const queryClient = useQueryClient()
+  const accountStatusKey = queryKeys.emailSubscriptionStatus(ownerId)
+
+  const [email, setEmail] = useState(() => account?.subscribed ? '' : account?.email ?? '')
+  const emailRef = useRef(email)
+  const consentRecipientRef = useRef<string | null>(null)
+  const scopeRef = useRef({ active: true, revision: 0 })
+  useLayoutEffect(() => {
+    const scope = scopeRef.current
+    scope.active = true
+    return () => { scope.active = false; scope.revision += 1 }
+  }, [])
+
+  const getScopeGuard = (): ScopeGuard => {
+    const scope = scopeRef.current
+    const revision = scope.revision
+    const sessionGeneration = getAuthSessionGeneration()
+    const writeMark = getSessionWriteMark()
+    return () => {
+      const current = useAuthStore.getState()
+      const currentOwner = current.isAuthenticated ? current.userId : null
+      const currentAccount = accountDelivery && ownerId
+        ? queryClient.getQueryData<EmailSubscriptionStatus>(accountStatusKey)
+        : undefined
+      return scope.active && scope.revision === revision && currentOwner === ownerId
+        && (currentAccount?.email ?? null) === (account?.email ?? null)
+        && getAuthSessionGeneration() === sessionGeneration && getSessionWriteMark() === writeMark
+    }
+  }
   const [emailErrorShown, setEmailErrorShown] = useState(false)
   const emailEdited = useRef(false)
   const emailErrorId = `${useId()}-newsletter-email-error`
@@ -89,36 +158,26 @@ function EmailSubscriptionForm({
   // предотмеченный чекбокс не является действительным согласием.
   const [consentChecked, setConsentChecked] = useState(false)
   const [consentMissing, setConsentMissing] = useState(false)
-  const { grant: grantConsent } = useActionConsent(
-    EMAIL_SUBSCRIPTION_CONSENT.type,
-    EMAIL_SUBSCRIPTION_CONSENT.version,
-  )
-
-  const { isAuthenticated, userId } = useAuth()
-  const queryClient = useQueryClient()
-  const accountStatusKey = queryKeys.emailSubscriptionStatus(userId ?? null)
-  const accountStatusEnabled = accountDelivery && isAuthenticated
-  const accountStatusQuery = useQuery({
-    queryKey: accountStatusKey,
-    queryFn: fetchEmailSubscriptionStatus,
-    enabled: accountStatusEnabled,
-    staleTime: 5 * 60_000,
-    retry: false,
-  })
-  const account = accountStatusEnabled ? accountStatusQuery.data : undefined
-  // Статус не пришёл (сеть, 5xx) — честный запасной вариант: обычная форма.
-  const accountStatusPending = accountStatusEnabled && accountStatusQuery.isPending
   const showAccountSend = account?.subscribed === true && Boolean(pageUrl)
 
   const sendMutation = useMutation({
-    mutationFn: () => sendQuestToEmail(pageUrl ?? ''),
-    onSuccess: () => {
-      queueAnalyticsEvent('quest_email_send', { source })
+    mutationFn: ({ page, isCurrent }: { page: string; source: SubscribeSource; isCurrent: ScopeGuard }) => {
+      assertCurrent(isCurrent)
+      return sendQuestToEmail(page, () => assertCurrent(isCurrent))
     },
-    onError: (error) => {
-      if (!(error instanceof NotSubscribedError)) return
+    onSuccess: (_result, { isCurrent, source: sendSource }) => {
+      if (!isCurrent()) return
+      queueAnalyticsEvent('quest_email_send', { source: sendSource })
+    },
+    onError: (error, { isCurrent }) => {
+      if (!isCurrent() || !(error instanceof NotSubscribedError)) return
       // Отписался в другой вкладке/письме: возвращаем форму подписки с причиной.
       setLocalError(error.message)
+      const address = account?.email ?? ''
+      if (!emailRef.current && address) {
+        emailRef.current = address
+        setEmail(address)
+      }
       queryClient.setQueryData<EmailSubscriptionStatus>(accountStatusKey, (current) =>
         current ? { ...current, subscribed: false } : current,
       )
@@ -126,15 +185,19 @@ function EmailSubscriptionForm({
   })
 
   const mutation = useMutation({
-    mutationFn: () => {
-      return subscribeEmail(email, source, pageUrl ?? undefined, {
+    mutationFn: ({ recipient, source: submitSource, page, isCurrent }: {
+      recipient: string; source: SubscribeSource; page: string | null; isCurrent: ScopeGuard
+    }) => {
+      assertCurrent(isCurrent)
+      return subscribeEmail(recipient, submitSource, page ?? undefined, {
         granted: true,
         version: EMAIL_SUBSCRIPTION_CONSENT.version,
       })
     },
-    onSuccess: (result) => {
+    onSuccess: (result, { isCurrent, source: submitSource }) => {
+      if (!isCurrent()) return
       queueAnalyticsEvent('email_subscribe', {
-        source,
+        source: submitSource,
         status: result.status,
         ...(result.confirmation_resent !== undefined
           ? { confirmation_resent: result.confirmation_resent }
@@ -142,30 +205,6 @@ function EmailSubscriptionForm({
       })
     },
   })
-
-  // Выход или вход другим аккаунтом без размонтирования экрана: итог отправки,
-  // ошибка и подставленный email прошлого аккаунта новому не достаются.
-  const previousUserIdRef = useRef(userId)
-  const resetSend = sendMutation.reset
-  const resetSubscribe = mutation.reset
-  useEffect(() => {
-    const previousUserId = previousUserIdRef.current
-    previousUserIdRef.current = userId
-    if (previousUserId == null || previousUserId === userId) return
-    resetSend()
-    resetSubscribe()
-    setEmail('')
-    emailEdited.current = false
-    setEmailErrorShown(false)
-    setLocalError(null)
-  }, [resetSend, resetSubscribe, userId])
-
-  // Неподписанному вошедшему подставляем email аккаунта: обычно подписывают его.
-  const accountEmail = account?.email ?? ''
-  const accountSubscribed = account?.subscribed === true
-  useEffect(() => {
-    if (accountEmail && !accountSubscribed) setEmail((current) => current || accountEmail)
-  }, [accountEmail, accountSubscribed])
 
   const succeeded = mutation.isSuccess
   const alreadyExists = mutation.data?.status === 'exists'
@@ -177,7 +216,8 @@ function EmailSubscriptionForm({
   const handleSubmit = () => {
     if (mutation.isPending) return
     if (web) setEmailErrorShown(true)
-    if (!consentChecked) {
+    const recipient = emailRef.current.trim()
+    if (!consentChecked || consentRecipientRef.current !== recipient) {
       // Submit по Enter приходит из поля ввода, где disabled-кнопка вне поля
       // зрения: без явного текста отправка выглядит как молчаливый отказ.
       // Причина относится к чекбоксу, поэтому не идёт в ошибку поля email —
@@ -186,15 +226,17 @@ function EmailSubscriptionForm({
       return
     }
     setConsentMissing(false)
-    if (!emailValid) {
+    if (!EMAIL_RE.test(recipient)) {
       if (!web) setLocalError(i18nT('errorsStatic:api.backendErrors.invalidEmail'))
       return
     }
     setLocalError(null)
     // Фиксируем локальное/user-linked согласие той же версией, которая уходит
     // вместе с email lead. Оба пути запускаются только после явной отметки.
-    void grantConsent()
-    mutation.mutate()
+    const isCurrent = getScopeGuard()
+    if (!isCurrent()) return
+    void recordActionConsent(EMAIL_SUBSCRIPTION_CONSENT.type, EMAIL_SUBSCRIPTION_CONSENT.version, isCurrent)
+    mutation.mutate({ recipient, source, page: pageUrl, isCurrent })
   }
 
   const invalidEmailText = web && emailErrorShown && !emailValid
@@ -236,7 +278,10 @@ function EmailSubscriptionForm({
               <View style={[styles.formCol, isMobile ? styles.formColStacked : styles.formColRow]}>
                 <Button
                   label={i18nT('sharedStatic:subscription.sendQuestButton')}
-                  onPress={() => sendMutation.mutate()}
+                  onPress={() => {
+                    const isCurrent = getScopeGuard()
+                    if (pageUrl && isCurrent()) sendMutation.mutate({ page: pageUrl, source, isCurrent })
+                  }}
                   variant="primary"
                   size="md"
                   fullWidth={isMobile}
@@ -285,9 +330,17 @@ function EmailSubscriptionForm({
                     value={email}
                     onChangeText={(t) => {
                       emailEdited.current = true
+                      if (emailRef.current.trim() !== t.trim()) {
+                        scopeRef.current.revision += 1
+                        consentRecipientRef.current = null
+                        setConsentChecked(false)
+                        setConsentMissing(false)
+                        mutation.reset()
+                        sendMutation.reset()
+                      }
+                      emailRef.current = t
                       setEmail(t)
                       if (localError) setLocalError(null)
-                      if (web && mutation.isError) resetSubscribe()
                     }}
                     onBlur={web ? () => {
                       if (emailEdited.current) setEmailErrorShown(true)
@@ -330,6 +383,7 @@ function EmailSubscriptionForm({
               <ConsentCheckbox
                 checked={consentChecked}
                 onToggle={(next) => {
+                  consentRecipientRef.current = next ? emailRef.current.trim() : null
                   setConsentChecked(next)
                   if (next) setConsentMissing(false)
                 }}
