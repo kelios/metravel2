@@ -84,11 +84,22 @@ function verifyEmittedFactories(assets, serializerContext, ids, workerEntries = 
   const emitted = new Set()
   const applicationEmitted = new Set()
   const workerPaths = new Set(workerEntries.map(module => module.path))
+  assert(workerPaths.size === workerEntries.length)
+  // The pinned serializer materializes one sealed registry per worker
+  // entry (multiple entries may share a registry). A worker entry present
+  // in two assets is ambiguous evidence, not permission for duplicates.
+  const workerAssets = new Set()
+  for (const workerPath of workerPaths) {
+    const matches = assetsJs.filter(asset => Array.isArray(asset.metadata?.modulePaths)
+      && asset.metadata.modulePaths.includes(workerPath))
+    assert(matches.length === 1)
+    workerAssets.add(matches[0])
+  }
   for (const asset of assetsJs) {
     assert(typeof asset.source === 'string' && Array.isArray(asset.metadata?.modulePaths))
     total += Buffer.byteLength(asset.source, 'utf8')
     assert(total <= MAX_ASSET_BYTES)
-    const worker = asset.metadata.modulePaths.some(file => workerPaths.has(file))
+    const worker = workerAssets.has(asset)
     const expected = new Set()
     for (const file of asset.metadata.modulePaths) {
       assert(modules.has(file) && ids.has(file))
@@ -98,12 +109,15 @@ function verifyEmittedFactories(assets, serializerContext, ids, workerEntries = 
     const check = (node) => {
       if (node?.type === 'SequenceExpression') { node.expressions.forEach(check); return }
       if (node?.type !== 'CallExpression' || node.callee?.type !== 'Identifier' || node.callee.name !== '__d') return
-      assert(node.arguments.length === 3 && node.arguments[0]?.type === 'FunctionExpression')
+      assert((node.arguments.length === 2 || node.arguments.length === 3) && node.arguments[0]?.type === 'FunctionExpression')
       const id = numericValue(node.arguments[1])
       const module = byId.get(id)
       assert(isFactory(module) && !seen.has(id) && (expected.has(id) || pre.has(module.path)))
       const deps = expectedDeps(module, ids)
-      assert(equal(actualDeps(node.arguments[2], deps.length), deps))
+      // Pinned non-dev Metro omits an empty dependency map. A two-argument
+      // factory is valid only when the authoritative module has no slots.
+      if (node.arguments.length === 2) assert(deps.length === 0)
+      else assert(equal(actualDeps(node.arguments[2], deps.length), deps))
       // Sealed worker registries legitimately repeat factories. The main
       // application must not contain a second definition of an ID.
       if (!worker) {
