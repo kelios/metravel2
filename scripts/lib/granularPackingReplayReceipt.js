@@ -38,7 +38,7 @@ const contextMatches = (before, current) => [
 // Only the checked-in, independently reviewed receipt can select a reference.
 // The archive stays in the canonical checkout's private retained evidence.
 // A different machine without these exact bytes simply uses the legacy plan.
-function loadReviewedReplay(root, numeric) {
+function loadReviewedReplay(root, numeric, required = false) {
   const descriptorPath = numeric ? NUMERIC_DESCRIPTOR : DESCRIPTOR
   const label = numeric ? 'numeric ID' : 'packing'
   try {
@@ -145,12 +145,14 @@ function loadReviewedReplay(root, numeric) {
       assert(ledgerBytes.length === meta.bytes && hash(ledgerBytes) === meta.sha256)
       const ledger = json(ledgerBytes)
       assert(require('./granularNumericIdEvidence').validateBaselineNumericLedger(ledger, identity, record.graph, row.graph_sha256))
-      console.info('[granular-chunks] reviewed dry stable numeric ID reference verified')
+      console.info(required ? '[granular-chunks] reviewed release stable numeric ID reference verified'
+        : '[granular-chunks] reviewed dry stable numeric ID reference verified')
       return { roots, rows: ledger.rows, referenceSha256: row.numeric_id_sha256, referenceSource: row.source_sha }
     }
     console.info('[granular-chunks] reviewed dry stable packing reference verified')
     return { roots, graph: record.graph }
   } catch {
+    if (required) throw new Error('Required stable numeric reference unavailable')
     // All hard gates still run on the unmodified legacy winner. No guessing
     // graph/receipt, no automatic enrollment or disclosure of private data.
     console.warn(`[granular-chunks] reviewed dry stable ${label} reference unavailable`)
@@ -165,9 +167,9 @@ function loadStablePackingReplay(root) {
 }
 
 function loadStableNumericReplay(root) {
-  if (process.env.BUNDLE_NUMERIC_ID_REPLAY_DRY !== '1' || process.env.BUNDLE_PACKING_REPLAY_DRY
-      || !hex(process.env.BUNDLE_BUDGET_RUN_ID, 32)) return undefined
-  return loadReviewedReplay(root, true)
+  const { mode } = require('./granularNumericReleasePolicy').resolveNumericReplayMode(root)
+  if (mode === 'legacy' || !hex(process.env.BUNDLE_BUDGET_RUN_ID, 32)) return undefined
+  return loadReviewedReplay(root, true, mode === 'stable')
 }
 
 module.exports = { loadStablePackingReplay, loadStableNumericReplay }

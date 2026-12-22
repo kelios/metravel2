@@ -79,7 +79,10 @@ describe('reviewed dry stable packing replay receipt', () => {
     files.set(contextPath, bytes(current))
     reseal()
     jest.spyOn(fs, 'realpathSync').mockImplementation((file: string) => file === path.join(root,'node_modules') ? path.join(canonical,'node_modules') : file)
-    jest.spyOn(fs, 'lstatSync').mockImplementation((file: string) => ({ isFile: () => files.has(file), size: files.get(file)?.length ?? 0 }))
+    jest.spyOn(fs, 'lstatSync').mockImplementation((file: string) => {
+      if (!files.has(file)) throw Object.assign(new Error('fixture absent'), { code: 'ENOENT' })
+      return { isFile: () => true, size: files.get(file)!.length }
+    })
     jest.spyOn(fs, 'readFileSync').mockImplementation((file: string) => {
       if (!files.has(file)) throw new Error('fixture absent')
       return files.get(file)
@@ -88,7 +91,7 @@ describe('reviewed dry stable packing replay receipt', () => {
       if (args[0] === 'rev-parse') return Buffer.from((args[1] === '--git-common-dir' ? path.join(canonical,'.git') : currentSha) + '\n')
       if (args[0] === 'status') return Buffer.alloc(0)
       if (args[0] === 'show') return committed
-      if (args[0] === 'merge-base') return Buffer.alloc(0)
+      if (args[0] === 'merge-base' || args[0] === 'ls-tree') return Buffer.alloc(0)
       throw new Error('unexpected fixture command')
     })
   })

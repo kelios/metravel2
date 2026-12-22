@@ -79,6 +79,23 @@ function die(msg) {
   process.exit(1)
 }
 
+// Optional stable numeric production evidence. This does not change any
+// measured budget or permit a report without the ordinary hard/growth gates.
+let stableNumericPolicy = null
+let stableReleaseEvidence = null
+if (/^[a-f0-9]{32}$/.test(process.env.BUNDLE_BUDGET_RUN_ID || '')) {
+  try {
+    stableNumericPolicy = require('./lib/granularNumericReleasePolicy').readStableNumericPolicy(repoRoot)
+    if (stableNumericPolicy) {
+      if (!FAIL || UPDATE || LOCAL_HARD_CHECK || !args.includes('--report')) throw new Error()
+      stableReleaseEvidence = require('./lib/granularNumericReleaseEvidence')
+    }
+  } catch {
+    die('Required stable numeric budget policy unavailable')
+  }
+}
+const stableHtmlRows = stableNumericPolicy ? new Map() : null
+
 function requireEagerRequestBudget(value, label) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     throw new Error(`${label} must be an object.`)
@@ -457,6 +474,11 @@ let allBrotli = 0
 const measured = files.map((file) => {
   const buf = fs.readFileSync(path.join(jsDir, file))
   const source = sources.get(file)
+  if (stableNumericPolicy) {
+    try { stableReleaseEvidence.assertMeasuredSourceBytes(source, buf) } catch {
+      die('Stable numeric measured source changed during budget check')
+    }
+  }
   let budgetSource
   try { budgetSource = stripLoaderMetadata(source) } catch (error) { die(`${file}: ${error.message}`) }
   const budgetBuf = budgetSource.length === source.length ? buf : Buffer.from(budgetSource)
@@ -944,7 +966,12 @@ if (budget?.eager?.htmlRoutes === true) {
     collectHtmlFiles(htmlDir)
     const candidates = []
     for (const htmlFile of htmlFiles) {
-      const html = fs.readFileSync(htmlFile, 'utf8')
+      const htmlBytes = stableHtmlRows ? fs.readFileSync(htmlFile) : null
+      const html = htmlBytes ? htmlBytes.toString('utf8') : fs.readFileSync(htmlFile, 'utf8')
+      if (stableHtmlRows) {
+        const name = path.relative(htmlDir, htmlFile).split(path.sep).join('/')
+        stableHtmlRows.set(name, stableReleaseEvidence.meta(htmlBytes))
+      }
       const scriptFiles = new Set(
         [...html.matchAll(/<script\b[^>]*\bsrc=["']([^"']+\.js(?:\?[^"']*)?)["']/gi)]
           .map((match) => {
@@ -1226,6 +1253,14 @@ if (report) {
   })
   if (growth) report.growth = growth
   report.verdict = report.errors.length || growth?.status === 'local-hard-check' ? 'error' : breaches.length ? 'fail' : 'pass'
+  if (stableNumericPolicy && report.verdict === 'pass') {
+    try {
+      stableReleaseEvidence.captureMeasuredBudget(repoRoot, stableNumericPolicy, report, measured, stableHtmlRows, htmlDir, jsDir)
+    } catch {
+      report.verdict = 'error'
+      die('Required stable numeric budget evidence unavailable')
+    }
+  }
 }
 
 if (JSON_OUT) {

@@ -535,6 +535,8 @@ deploy_prod() {
     echo "❌ Выкат публикует только SSR-релиз prod (EXPO_PUBLIC_QUEST_WEB_RUNTIME_SSR=true)"
     return 1
   fi
+  # Verify the exact staged client immediately before the first remote mutation.
+  node scripts/lib/granularNumericReleaseEvidence.js "$PWD/dist/$ENV" "$SSR_RELEASE_DIR/client" || return 1
   if ! bash scripts/web-ssr-publication.sh stage "$BUILD_SOURCE_SHA" "$SSR_RELEASE_DIR"; then
     # #2930: без этой строки отказ виден только как общий «web-ssr release
     # refused» хелпера бэкенда, а выкат — как обычное падение сборки.
@@ -801,6 +803,12 @@ fi
 if [[ -n "$MEDIA_CHECKS_PID" ]]; then
   stage "медиа-проверки прода (фон, ждём конца)"
   finish_prod_media_checks
+fi
+
+# Stable allocator activation, if explicitly committed, must bind the actual
+# guarded final client and staged SSR bytes before any deployment mutation.
+if [[ "$ENV" == "prod" && "$DEPLOY" == "0" ]]; then
+  node scripts/lib/granularNumericReleaseEvidence.js "$PWD/dist/$ENV" "$SSR_RELEASE_DIR/client"
 fi
 
 if [[ "$DEPLOY" == "1" ]]; then

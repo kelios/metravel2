@@ -73,7 +73,7 @@ function actualDeps(node, count) {
 // Cross-check the sealed allocator against the actual elected JS factory
 // definitions and resolved dependency slots. Parse AST, not digit searches.
 // A source with a different wrapper shape is unavailable, not guessed.
-function verifyEmittedFactories(assets, serializerContext, ids, workerEntries = []) {
+function verifyEmittedFactories(assets, serializerContext, ids, workerEntries = [], onFactory) {
   const pre = new Map(serializerContext.preModules.map(module => [module.path, module]))
   const modules = new Map([...serializerContext.graph.dependencies.values(), ...pre.values()].map(module => [module.path, module]))
   const byId = new Map([...modules].flatMap(([file,module]) => ids.has(file) ? [[ids.get(file), module]] : []))
@@ -107,6 +107,7 @@ function verifyEmittedFactories(assets, serializerContext, ids, workerEntries = 
       if (isFactory(modules.get(file))) expected.add(ids.get(file))
     }
     const seen = new Set()
+    const factories = onFactory ? [] : null
     const check = (node) => {
       if (node?.type === 'SequenceExpression') { node.expressions.forEach(check); return }
       if (node?.type !== 'CallExpression' || node.callee?.type !== 'Identifier' || node.callee.name !== '__d') return
@@ -125,15 +126,72 @@ function verifyEmittedFactories(assets, serializerContext, ids, workerEntries = 
         assert(!applicationEmitted.has(id))
         applicationEmitted.add(id)
       }
+      factories?.push([id,deps])
       seen.add(id); emitted.add(id); count += 1
       assert(count <= MAX_IDS * 4)
     }
     const ast = parse(asset.source, { sourceType: 'script', attachComment: false })
     for (const statement of ast.program.body) if (statement.type === 'ExpressionStatement') check(statement.expression)
     assert([...expected].every(id => seen.has(id)))
+    onFactory?.(factories)
   }
   assert(emitted.size > 0)
   return { emittedFactoryCount: count, uniqueFactoryCount: emitted.size }
+}
+
+// Compare the authoritative serialized factory/dependency map with the final
+// client export after its ordinary loader-metadata and cache-bust transforms.
+// Ignore only "paths" (already independently guarded), not dependency IDs.
+function factoryFingerprint(groups) {
+  // Renamed assets are allowed, but factories may not move across registry
+  // boundaries. A sorted multiset of nonempty asset digests also retains
+  // duplicate worker registry groups and distinguishes regrouped slots.
+  const digests = groups.filter(group => group.length > 0)
+    .map(group => hash(JSON.stringify(group.map(row => JSON.stringify(row)).sort())))
+  return hash(JSON.stringify(digests.sort()))
+}
+
+function inspectFinalFactories(buffers, liveRows) {
+  const allowed = new Set(liveRows.map(row => row.id))
+  const groups = [], all = new Set()
+  let total = 0, count = 0
+  assert(buffers.length > 0 && buffers.length <= 1024)
+  for (const bytes of buffers) {
+    total += bytes.length
+    assert(total <= MAX_ASSET_BYTES)
+    const seen = new Set(), rows = []
+    const check = node => {
+      if (node?.type === 'SequenceExpression') { node.expressions.forEach(check); return }
+      if (node?.type !== 'CallExpression' || node.callee?.type !== 'Identifier' || node.callee.name !== '__d') return
+      assert([2,3].includes(node.arguments.length) && node.arguments[0]?.type === 'FunctionExpression')
+      const id = numericValue(node.arguments[1])
+      assert(allowed.has(id) && !seen.has(id))
+      const map = node.arguments[2]
+      let deps = []
+      if (node.arguments.length === 3) {
+        const length = map?.type === 'ArrayExpression' ? map.elements.length
+          : map?.type === 'ObjectExpression' ? map.properties.filter(prop => {
+            const key = prop.key?.type === 'Identifier' ? prop.key.name : String(prop.key?.value)
+            return key !== 'paths'
+          }).length : -1
+        assert(length >= 0)
+        deps = actualDeps(map, length)
+      }
+      assert(deps.every(dep => dep === null || allowed.has(dep)))
+      rows.push([id, deps]); all.add(id); seen.add(id)
+      assert(++count <= MAX_IDS * 4)
+    }
+    const ast = parse(bytes.toString('utf8'), { sourceType: 'unambiguous', attachComment: false })
+    for (const statement of ast.program.body) if (statement.type === 'ExpressionStatement') check(statement.expression)
+    groups.push(rows)
+  }
+  assert(all.size > 0)
+  return { emittedFactoryCount: count, uniqueFactoryCount: all.size, factorySha256: factoryFingerprint(groups) }
+}
+
+function emissionFile(root, run) {
+  assert(hex(run,32))
+  return path.join(root,'.codex-temp/deploy',`granular-numeric-emission-${run}.json`)
 }
 
 function validRows(rows) {
@@ -189,10 +247,11 @@ function captureNumericIdEvidence({ root, context, serializerContext, plan, asse
     target = fileFor(root, context.run_id)
     assert(!fs.existsSync(target + '.invalid'))
     const recorded = recordedIds?.()
+    const { mode, policy } = require('./granularNumericReleasePolicy').resolveNumericReplayMode(root)
     const replay = serializerContext.options.unstable_getWebIdReplayEvidence?.(recorded)
     // An explicitly requested but unavailable experiment may use the legacy
     // allocator. Never mislabel that run as a new ordinary anchor capture.
-    if (process.env.BUNDLE_NUMERIC_ID_REPLAY_DRY === '1' && !replay) {
+    if (mode !== 'legacy' && !replay) {
       invalidate(target)
       console.warn('[granular-chunks] requested numeric replay was not primed')
       return
@@ -210,7 +269,9 @@ function captureNumericIdEvidence({ root, context, serializerContext, plan, asse
     const known = new Set(liveRows.map(row => row.identity))
     assert(graph.modules.every(module => known.has(module.id)))
     phase = 'EMITTED_FACTORIES'
-    const emitted = verifyEmittedFactories(assets, serializerContext, ids, plan.workerEntries)
+    const factories = mode === 'stable' ? [] : null
+    const emitted = verifyEmittedFactories(assets, serializerContext, ids, plan.workerEntries,
+      factories ? group => factories.push(group) : undefined)
     phase = 'SIDECAR'
     const identity = packing.contextIdentity(context)
     const receipt = replay
@@ -223,6 +284,12 @@ function captureNumericIdEvidence({ root, context, serializerContext, plan, asse
     const bytes = Buffer.from(JSON.stringify(receipt) + '\n')
     assert(bytes.length <= MAX_BYTES && !fs.existsSync(target + '.invalid'))
     fs.writeFileSync(target, bytes, { mode: 0o600, flag: 'wx' })
+    if (factories) {
+      assert(replay && policy && factories.reduce((count,group) => count + group.length,0) === emitted.emittedFactoryCount)
+      const emission = { schema: 'stable-numeric-emission-v1', ...identity, graphSha256,
+        ledgerSha256: hash(bytes), policySha256: policy.sha256, factorySha256: factoryFingerprint(factories), ...emitted }
+      fs.writeFileSync(emissionFile(root,context.run_id), JSON.stringify(emission) + '\n', { mode: 0o600, flag: 'wx' })
+    }
     console.info(replay ? '[granular-chunks] sealed numeric ID replay evidence captured' : '[granular-chunks] sealed numeric ID evidence captured')
   } catch {
     if (target) invalidate(target)
@@ -249,4 +316,4 @@ function archiveNumericIdEvidence(worktree, archive, context, graphReference) {
     return { file, bytes: portable.length, sha256:hash(portable), ...(replay ? { replay: true } : {}) }
   } catch { return null }
 }
-module.exports = { numericPathIdentity: idFor, describeIds, verifyEmittedFactories, captureNumericIdEvidence, archiveNumericIdEvidence, validateBaselineNumericLedger, validateReplayNumericLedger }
+module.exports = { numericPathIdentity: idFor, describeIds, verifyEmittedFactories, captureNumericIdEvidence, archiveNumericIdEvidence, validateBaselineNumericLedger, validateReplayNumericLedger, inspectFinalFactories, factoryFingerprint, emissionFile }

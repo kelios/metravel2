@@ -151,7 +151,7 @@ on_exit() {
   trap '' INT TERM HUP
   # Preserve only public client evidence, before the fixed worktree disappears.
   # A diagnostic archive failure must never rewrite the build/publication result.
-  if [[ -n "$BUILD_STARTED_AT" && ( "$status" != "0" || "${RETAIN_BUNDLE_EVIDENCE:-0}" == "1" ) ]]; then
+  if [[ -n "$BUILD_STARTED_AT" && ( "$status" != "0" || "${RETAIN_BUNDLE_EVIDENCE:-0}" == "1" || -f "$WT/config/granular-numeric-policy.json" ) ]]; then
     if ! node "$SCRIPT_DIR/lib/productionBundleEvidence.js" archive "$WT" "$MT" "$SHA" "$LOG" "$status" "$BUILD_STARTED_AT"; then
       echo '⚠️ Public bundle evidence unavailable; this attempt cannot establish new byte pins'
     fi

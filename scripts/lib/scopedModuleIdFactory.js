@@ -39,16 +39,21 @@ function createScopedNumericModuleIdFactory() {
     return id
   }
   allocate.unstable_primeWebIds = (context, paths, root) => {
-    if (process.env.BUNDLE_NUMERIC_ID_REPLAY_DRY !== '1' || process.env.BUNDLE_PACKING_REPLAY_DRY
-        || context?.platform !== 'web' || context?.environment !== 'client') return null
+    if (context?.platform !== 'web' || context?.environment !== 'client') return null
+    const { mode } = require('./granularNumericReleasePolicy').resolveNumericReplayMode(root)
+    if (mode === 'legacy') return null
     const scope = 'client\0web'
     if (stableScopes.has(scope) || evidenceObservers.has(scope)) throw new Error('Stable numeric ID scope already sealed or primed')
     // No caller-supplied rows: the fixed canonical loader owns provenance.
     const reference = require('./granularPackingReplayReceipt').loadStableNumericReplay(root)
-    if (!reference) return null
+    if (!reference) {
+      if (mode === 'stable') throw new Error('Required stable numeric reference unavailable')
+      return null
+    }
     const plan = require('./granularStableNumericPlan').prepareStableNumericPlan(
       paths, reference.rows, reference.roots, scopes.get(scope) ?? new Map())
     if (!plan) {
+      if (mode === 'stable') throw new Error('Required stable numeric allocation plan unavailable')
       console.warn('[granular-chunks] stable numeric ID plan unavailable before allocation')
       return null
     }
@@ -57,7 +62,7 @@ function createScopedNumericModuleIdFactory() {
     scopes.set(scope, assignments)
     stableScopes.set(scope, { ...plan, referenceSha256: reference.referenceSha256,
       referenceSource: reference.referenceSource, baselineSize: reference.rows.length })
-    console.info('[granular-chunks] dry stable numeric ID scope primed')
+    console.info(mode === 'stable' ? '[granular-chunks] release stable numeric ID scope primed' : '[granular-chunks] dry stable numeric ID scope primed')
     return new Map(assignments)
   }
   allocate.unstable_getWebIdReplayEvidence = (context, recorded) => {
