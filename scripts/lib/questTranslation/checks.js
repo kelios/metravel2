@@ -22,6 +22,7 @@
 
 const crypto = require('crypto')
 const { findQuestBundleSpoilerLeaks } = require('../questSpoilerGuard')
+const { leadingOrdinal } = require('../questStepTitleNumber')
 const { describeMismatch, findUiLabelMismatches } = require('./uiLabels')
 
 const EXACT_ANSWER_TYPES = new Set(['exact', 'exact_any'])
@@ -358,6 +359,18 @@ function runStructuralChecks({ task, translation, uiLabels = task.ui_labels || [
 
     const labelMismatches = findUiLabelMismatches(sourceStep, step, uiLabels)
     add(id, 'ui_labels', labelMismatches.length ? `${label}: ${labelMismatches.map(describeMismatch).join('; ')}` : '')
+
+    // Номер точки рисует интерфейс (#5271): порядковый префикс в названии перевода
+    // даёт «2 | 2. Bukiet…». Терпим его, только пока он ещё стоит в источнике —
+    // такой шаг краснит `quest:scan-step-numbering`, а срез идёт парой с источником.
+    const ordinal = leadingOrdinal(step.title)
+    add(
+      id,
+      'title_number',
+      ordinal && !leadingOrdinal(sourceStep.title)
+        ? `${label}: название начинается с порядкового номера «${ordinal.prefix.trim()}» — номер точки рисует интерфейс`
+        : '',
+    )
 
     const leak = checkHintLeak(label, sourceStep, step)
     checks.push({ step_id: id, check: 'hint_leak', ok: leak.ok, detail: leak.detail })

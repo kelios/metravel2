@@ -94,6 +94,7 @@ function scanExtraArgs() {
     'scan-quest-anytext-minlen.js': [`--allow-file=${require('./scan-quest-anytext-minlen').ALLOW_PATH}`],
     'scan-quest-city-walk.js': [`--baseline=${require('./scan-quest-city-walk').BASELINE_PATH}`],
     'scan-quest-story-thread.js': [`--baseline=${require('./scan-quest-story-thread').BASELINE_PATH}`],
+    'scan-quest-step-numbering.js': [`--allow-file=${require('./scan-quest-step-numbering').ALLOW_PATH}`],
   }
 }
 

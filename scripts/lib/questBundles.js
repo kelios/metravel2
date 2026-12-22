@@ -54,13 +54,19 @@ async function fetchAllQuestIds(base, userAgent = DEFAULT_USER_AGENT) {
   return rows.filter((quest) => quest?.quest_id).map((quest) => quest.quest_id)
 }
 
-/** Бандлы квестов с API: один `questId` или весь каталог. */
-async function fetchQuestBundles(apiUrl, questId, userAgent = DEFAULT_USER_AGENT) {
+/**
+ * Бандлы квестов с API: один `questId` или весь каталог. `lang` — локаль
+ * перевода (`?lang=`): сервер отдаёт опубликованный перевод, а где его нет —
+ * русский источник (какой текст пришёл, говорит `content_locale` бандла);
+ * без `lang` приходит источник.
+ */
+async function fetchQuestBundles(apiUrl, questId, userAgent = DEFAULT_USER_AGENT, { lang } = {}) {
   const base = apiUrl.replace(/\/+$/, '')
   const ids = questId ? [questId] : await fetchAllQuestIds(base, userAgent)
+  const query = lang ? `?lang=${encodeURIComponent(lang)}` : ''
   const bundles = []
   for (const id of ids) {
-    bundles.push(await fetchJson(`${base}/api/quests/by-quest-id/${encodeURIComponent(id)}/`, { userAgent }))
+    bundles.push(await fetchJson(`${base}/api/quests/by-quest-id/${encodeURIComponent(id)}/${query}`, { userAgent }))
   }
   return bundles
 }

@@ -23,6 +23,7 @@
 //     npm run quest:translate -- city-name --city 1 --locale pl --name Kraków
 //     npm run quest:translate -- fix-ui-labels --locale pl [quest_id…] [--apply]
 //     npm run quest:translate -- fix-phrases --locale pl --dict <словарь.json> [quest_id…] [--emulate-patch | --apply]
+//     npm run quest:translate -- fix-title-numbers --locale pl --patch <патч.json> [quest_id…] [--emulate-patch | --apply]
 //     npm run quest:translations:status -- [--locale pl]
 //
 // Волна «10 квестов × 4 локали» — это 40 пар, и без `sweep` оператор гонял
@@ -42,6 +43,11 @@
 // делает устаревшими ~1100 пар «шаг + локаль». `fix-phrases` переносит правку
 // словарём фраз локали, который один раз проверяет переводчик, и публикует
 // пару без повторной проверки только через гейт `phraseFixes.verifyPhraseFixGate`.
+//
+// Номер точки рисует интерфейс, и из русских названий он убран (#5271:
+// «2. Букет у каменного бортика» → «Букет у каменного бортика»). Переводить
+// заново нечего — `fix-title-numbers` срезает тот же префикс в названии
+// перевода и публикует пару только через гейт `titleNumbers.verifyTitleNumberGate`.
 //
 // Правила перевода и порядок работы — docs/QUEST_TRANSLATION_GUIDE.md.
 
@@ -79,6 +85,12 @@ const {
   verifyPhraseFixGate,
 } = require('./lib/questTranslation/phraseFixes')
 const {
+  loadTitlePatch,
+  planTitleNumberFix,
+  sourceAtTitlePatch,
+  verifyTitleNumberGate,
+} = require('./lib/questTranslation/titleNumbers')
+const {
   DEFAULT_WORK_DIR,
   QUEST_ID_PATTERN,
   ROOT,
@@ -113,9 +125,10 @@ const COMMANDS = {
   'city-name': { required: ['city', 'locale', 'name'], optional: [] },
   'fix-ui-labels': { required: ['locale'], optional: ['apply', 'json'] },
   'fix-phrases': { required: ['locale', 'dict'], optional: ['apply', 'emulate-patch', 'json'] },
+  'fix-title-numbers': { required: ['locale', 'patch'], optional: ['apply', 'emulate-patch', 'json'] },
 }
 // Подкоманды, которые принимают список quest_id операндами.
-const QUEST_LIST_COMMANDS = new Set(['sweep', 'fix-ui-labels', 'fix-phrases'])
+const QUEST_LIST_COMMANDS = new Set(['sweep', 'fix-ui-labels', 'fix-phrases', 'fix-title-numbers'])
 const SHARED_FLAGS = ['api-url', 'token', 'work-dir']
 
 // Состояния пары «квест + локаль» в отчёте `sweep` — в порядке конвейера.
@@ -145,6 +158,7 @@ const USAGE = `Usage:
   node scripts/quest-translate.js city-name --city <id> --locale <код> --name <название>
   node scripts/quest-translate.js fix-ui-labels --locale <код> [<quest_id>…] [--apply] [--json]
   node scripts/quest-translate.js fix-phrases --locale <код> --dict <файл> [<quest_id>…] [--emulate-patch | --apply] [--json]
+  node scripts/quest-translate.js fix-title-numbers --locale <код> --patch <файл> [<quest_id>…] [--emulate-patch | --apply] [--json]
 
 Подкоманды:
   next        следующие квесты без полного перевода и города без названия на локали
@@ -158,6 +172,9 @@ const USAGE = `Usage:
               без --apply только отчёт, публикуется лишь diff из одной подписи
   fix-phrases  принятая правка русского текста → перевод по словарю фраз локали;
               без --apply только отчёт, публикуется лишь пара, прошедшая гейт
+  fix-title-numbers  порядковый номер, убранный из русских названий точек, срезается
+              и в названиях перевода; без --apply только отчёт, публикуется лишь
+              пара, прошедшая гейт
 
 Опции:
   --count <n>          сколько квестов вернуть (next)
@@ -166,9 +183,10 @@ const USAGE = `Usage:
   --publish            опубликовать: только при зелёных структурных и смысловой проверках
   --unpublish          записать черновик поверх опубликованного перевода: игроки вернутся на русский
   --force              переводить и перезаписывать шаги с ручным переводом (origin: human)
-  --apply              fix-ui-labels, fix-phrases: записать исправленные пары (без флага — dry-run)
+  --apply              fix-ui-labels, fix-phrases, fix-title-numbers: записать исправленные пары (без флага — dry-run)
   --dict <файл>        fix-phrases: словарь фраз локали (scripts/lib/questTranslation/phrase-fixes/)
-  --emulate-patch      fix-phrases, dry-run: считать русский патч словаря уже опубликованным
+  --patch <файл>       fix-title-numbers: принятый русский патч названий (формат apply-quest-patches + before.title)
+  --emulate-patch      fix-phrases, fix-title-numbers, dry-run: считать русский патч уже опубликованным
   --api-url <url>      API (по умолчанию https://metravel.by)
   --token <token>      токен администратора; по умолчанию METRAVEL_TOKEN или ~/.metravel_token
   --work-dir <путь>    каталог артефактов (по умолчанию ${DEFAULT_WORK_DIR})
@@ -194,6 +212,7 @@ const CLI_SPEC = {
     unpublish: { type: 'boolean' },
     apply: { type: 'boolean' },
     dict: { type: 'string', valueName: 'путь' },
+    patch: { type: 'string', valueName: 'путь' },
     'emulate-patch': { type: 'boolean' },
     json: { type: 'boolean' },
     'api-url': { type: 'string', default: 'https://metravel.by', stripTrailingSlash: true },
@@ -220,8 +239,8 @@ function resolveInvocation(args) {
     if (!operands.length && !isSet(args.fromNext)) throw new UsageError('sweep: нужен список quest_id или --from-next <n>')
     if (operands.length && isSet(args.order)) throw new UsageError('sweep: --order имеет смысл только с --from-next')
   }
-  if (command === 'fix-phrases' && args.apply && args.emulatePatch) {
-    throw new UsageError('fix-phrases: --emulate-patch только для dry-run — записывать пару по непубликованному источнику нельзя')
+  if ((command === 'fix-phrases' || command === 'fix-title-numbers') && args.apply && args.emulatePatch) {
+    throw new UsageError(`${command}: --emulate-patch только для dry-run — записывать пару по непубликованному источнику нельзя`)
   }
   const bad = operands.find((questId) => !QUEST_ID_PATTERN.test(questId))
   if (bad) throw new UsageError(`${command}: "${bad}" — не quest_id (slug вида krakow-dragon)`)
@@ -1075,6 +1094,138 @@ async function commandFixPhrases(args, api) {
   requireNoBatchFailures(failed, { total: pairs.length, what: 'пар', message: `${failed} из ${pairs.length} пар с ошибкой — см. отчёт` })
 }
 
+/**
+ * Шаги и строка статуса так, как их увидит гейт после публикации русского
+ * патча названий: текущее название обязано совпадать с `before`, подменяется
+ * на `after`, а шаги патча считаются устаревшими.
+ */
+function emulatePublishedTitlePatch({ rawSteps, statusRow, accepted, patchSteps }) {
+  const drift = []
+  const steps = new Map(rawSteps)
+  for (const [stepId, patched] of patchSteps) {
+    const raw = rawSteps.get(stepId)
+    if (!raw) continue
+    if (raw.title !== patched.before) drift.push(`эмуляция: шаг ${patched.step_id} (${stepId}): русское название уже не равно before патча`)
+    steps.set(stepId, { ...raw, title: patched.after })
+  }
+  const have = new Set(accepted.steps.map((step) => step.step_id))
+  const stale = new Set([...(statusRow.stale_step_ids || []), ...[...patchSteps.keys()].filter((id) => have.has(id))])
+  return { drift, rawSteps: steps, statusRow: { ...statusRow, stale_step_ids: [...stale] } }
+}
+
+/** Одна опубликованная пара: где срежется номер и пропускает ли пару гейт. */
+async function planTitleNumberPair({ api, quest, locale, statusRow, sourceLocale, patchSteps, emulate }) {
+  const bundle = await api.getBundle(quest)
+  const accepted = await api.getTranslation(statusRow.id, locale)
+  if (!accepted || accepted.status !== 'published') return { status: FIX.NOT_PUBLISHED, details: ['сервер не отдал опубликованный перевод'] }
+  let rawSteps = rawSourceSteps(bundle)
+  let row = statusRow
+  const details = []
+  if (emulate) {
+    const emulated = emulatePublishedTitlePatch({ rawSteps, statusRow, accepted, patchSteps })
+    details.push(...emulated.drift)
+    rawSteps = emulated.rawSteps
+    row = emulated.statusRow
+  }
+  const plan = planTitleNumberFix({ accepted, patchSteps })
+  // Повторный прогон после записи: номера уже нет, пара актуальна — делать нечего,
+  // отправлять её к переводчику незачем.
+  const patchPublished = [...patchSteps].every(([id, patched]) => rawSteps.get(id)?.title === patched.after)
+  const untouched = !plan.replacements.length && !plan.human.length && !plan.foreign.length
+  if (!emulate && patchPublished && untouched && !isIncomplete(statusRow)) return { status: FIX.CLEAN, details: [] }
+  const source = sourceAtTitlePatch(sourceFromBundle(bundle), patchSteps, 'after')
+  const uiLabels = collectUiLabels({ source, sourceLocale, locale })
+  details.push(...verifyTitleNumberGate({ locale, rawSteps, source, statusRow: row, accepted, patchSteps, plan, uiLabels }))
+  return {
+    status: details.length ? FIX.MANUAL : FIX.FIXABLE,
+    details,
+    steps: [...patchSteps.keys()],
+    replacements: plan.replacements,
+    kept: plan.kept,
+    accepted,
+    candidate: plan.translation,
+  }
+}
+
+async function commandFixTitleNumbers(args, api) {
+  const { sourceLocale } = getQuestContentLocales()
+  const { locale } = args
+  let patch
+  try {
+    patch = loadTitlePatch(args.patch)
+  } catch (error) {
+    throw new UsageError(`--patch ${args.patch}: ${error.message}`)
+  }
+  const operands = [...new Set(args.commands.slice(1))]
+  const foreign = operands.find((quest) => !patch.has(quest))
+  if (foreign) throw new UsageError(`fix-title-numbers: в русском патче нет квеста ${foreign}`)
+  const quests = operands.length ? operands : [...patch.keys()]
+  requireNonEmptySelection(quests, { message: 'fix-title-numbers: русский патч пуст' })
+  const byQuest = new Map((await api.getStatus(locale)).filter((row) => row.locale === locale).map((row) => [row.quest_id, row]))
+
+  const pairs = []
+  for (const quest of quests) {
+    const statusRow = byQuest.get(quest)
+    if (!statusRow || statusRow.state !== 'published') {
+      pairs.push({ quest_id: quest, status: FIX.NOT_PUBLISHED, details: ['перевод не опубликован — не трогается'] })
+      continue
+    }
+    let outcome
+    try {
+      outcome = await planTitleNumberPair({ api, quest, locale, statusRow, sourceLocale, patchSteps: patch.get(quest), emulate: Boolean(args.emulatePatch) })
+      if (args.apply && outcome.status === FIX.FIXABLE) {
+        const evidence = await applyFixPair({
+          api, workDir: args.workDir, quest, locale, questPk: statusRow.id, outcome,
+          evidenceKind: 'title-number-fix', extra: { patch: args.patch, kept_without_number: outcome.kept },
+        })
+        outcome = { ...outcome, status: FIX.FIXED, details: [`опубликован; ${evidence}`] }
+      }
+    } catch (error) {
+      if (!(error instanceof ExpectedFailureError)) throw error
+      outcome = { status: FIX.ERROR, details: [error.message] }
+    }
+    const shown = Object.fromEntries(Object.entries(outcome).filter(([key]) => key !== 'accepted' && key !== 'candidate'))
+    pairs.push({ quest_id: quest, ...shown })
+  }
+
+  const summary = {}
+  for (const name of Object.values(FIX)) {
+    const count = pairs.filter((pair) => pair.status === name).length
+    if (count) summary[name] = count
+  }
+  // Условия гейта (а…д), по которым пары ушли обычным путём.
+  const gate = {}
+  for (const pair of pairs.filter((entry) => entry.status === FIX.MANUAL)) {
+    for (const condition of new Set(pair.details.map((detail) => detail.split(':')[0]))) gate[condition] = (gate[condition] || 0) + 1
+  }
+  const countOf = (key, ...statuses) => pairs.filter((pair) => statuses.includes(pair.status)).reduce((sum, pair) => sum + (pair[key] || []).length, 0)
+  const report = {
+    locale,
+    patch: args.patch,
+    apply: Boolean(args.apply),
+    emulate_patch: Boolean(args.emulatePatch),
+    summary,
+    gate,
+    titles: {
+      stripped: countOf('replacements', FIX.FIXABLE, FIX.FIXED),
+      already_without_number: countOf('kept', FIX.FIXABLE, FIX.FIXED),
+      manual_steps: countOf('steps', FIX.MANUAL),
+    },
+    pairs,
+  }
+  if (args.json) process.stdout.write(`${JSON.stringify(report, null, 2)}\n`)
+  else {
+    console.log(`fix-title-numbers ${locale}${args.apply ? '' : ' (dry-run)'}${args.emulatePatch ? ', русский патч эмулирован' : ''}: пар ${pairs.length}`)
+    for (const pair of pairs.filter((entry) => entry.status !== FIX.FIXABLE)) {
+      console.log(`  ${pair.quest_id}  ${pair.status}${pair.details.length ? `  ${pair.details.slice(0, SWEEP_DETAILS_SHOWN).join('; ')}` : ''}`)
+    }
+    console.log(`Итого: ${Object.entries(summary).map(([status, count]) => `${status} ${count}`).join(', ')}; названий: срезан номер ${report.titles.stripped}, номера не было ${report.titles.already_without_number}, обычным путём шагов ${report.titles.manual_steps}`)
+    if (Object.keys(gate).length) console.log(`Обычным путём по условиям гейта: ${Object.entries(gate).map(([condition, count]) => `${condition} ${count}`).join(', ')}`)
+  }
+  const failed = pairs.filter((pair) => pair.status === FIX.ERROR).length
+  requireNoBatchFailures(failed, { total: pairs.length, what: 'пар', message: `${failed} из ${pairs.length} пар с ошибкой — см. отчёт` })
+}
+
 async function commandCityName(args, api) {
   const name = args.name.trim()
   if (!name) throw new UsageError('--name пуст')
@@ -1095,6 +1246,7 @@ async function run(args, { tokenSources, testFixture } = {}) {
   if (command === 'status') return commandStatus(args, api)
   if (command === 'fix-ui-labels') return commandFixUiLabels(args, api)
   if (command === 'fix-phrases') return commandFixPhrases(args, api)
+  if (command === 'fix-title-numbers') return commandFixTitleNumbers(args, api)
   return commandCityName(args, api)
 }
 

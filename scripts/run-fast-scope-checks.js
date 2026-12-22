@@ -54,6 +54,7 @@ const { BASELINE_PATH: QUEST_COMPOUND_SPELLING_BASELINE_PATH } = require('./scan
 const { BASELINE_PATH: QUEST_POINT_ROLES_BASELINE_PATH } = require('./scan-quest-point-roles')
 const { ALLOW_PATH: QUEST_ANYTEXT_MINLEN_ALLOW_PATH } = require('./scan-quest-anytext-minlen')
 const { BASELINE_PATH: QUEST_CITY_WALK_BASELINE_PATH } = require('./scan-quest-city-walk')
+const { ALLOW_PATH: QUEST_STEP_NUMBERING_ALLOW_PATH } = require('./scan-quest-step-numbering')
 const ESLINT_CACHE_LOCATION = 'node_modules/.cache/eslint/check-fast/.eslintcache'
 const ESLINT_BIN_PATH = path.resolve(process.cwd(), 'node_modules/eslint/bin/eslint.js')
 const MINIMATCH_OPTIONS = Object.freeze({ dot: true })
@@ -451,6 +452,21 @@ const main = () => {
       ], { shell: false })
       if (buttonLabelsStatus !== 0) {
         process.exit(buttonLabelsStatus)
+      }
+
+      // Номер точки рисует интерфейс (#5271): порядковый префикс в названии
+      // («2. Букет у каменного бортика») выходит рядом вторым — «2 | 2. Букет…».
+      // Baseline'а нет: названия вычищены разом, новая находка валит гейт сразу.
+      // Allow-файл держит названия, законно начинающиеся с «12. …», и квесты,
+      // которые в этот момент переписывает другая линия. Полный свип по проду —
+      // `npm run quest:scan-step-numbering` (с `--locale` — переводы).
+      const stepNumberingStatus = runCommand('node', [
+        'scripts/scan-quest-step-numbering.js',
+        `--source=${questDataFile}`,
+        `--allow-file=${QUEST_STEP_NUMBERING_ALLOW_PATH}`,
+      ], { shell: false })
+      if (stepNumberingStatus !== 0) {
+        process.exit(stepNumberingStatus)
       }
     }
 
