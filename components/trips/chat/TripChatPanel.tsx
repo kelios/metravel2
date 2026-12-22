@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -9,8 +9,6 @@ import {
   Text,
   TextInput,
   View,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
 } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 import { onlineManager } from '@tanstack/react-query'
@@ -36,6 +34,7 @@ import {
 } from '@/hooks/useTripChatApi'
 import { translate as i18nT } from '@/i18n'
 import { formatDate } from '@/i18n/format'
+import { captureWebChatAnchor, restoreWebChatAnchor, type WebChatAnchor } from './webScrollAnchor'
 
 
 const IS_WEB = Platform.OS === 'web'
@@ -98,44 +97,88 @@ function ScopedTripChat({ tripId, participants, owner, threadQuery }: Required<T
   const online = useSyncExternalStore(subscribeOnline, readOnline, readOnline)
   const listRef = useRef<FlatList<TripChatMessage>>(null)
   const initialScrollRef = useRef(false)
-  const scrollOffsetRef = useRef(0)
-  const contentHeightRef = useRef(0)
-  const prependRef = useRef<{ firstId: number | undefined; height: number; offset: number } | null>(null)
+  const prependRef = useRef<{ firstId: number; anchor: WebChatAnchor; unsubscribe: () => void } | null>(null)
   const olderRequest = useRef(false)
   const firstId = messages[0]?.id
+
+  const clearPrepend = useCallback(() => {
+    prependRef.current?.unsubscribe()
+    prependRef.current = null
+  }, [])
 
   const loadOlder = useCallback(() => {
     if (!onlineManager.isOnline() || !messagesQuery.hasNextPage || messagesQuery.isFetching || olderRequest.current || accessDenied) return
     olderRequest.current = true
+    clearPrepend()
     if (IS_WEB && firstId !== undefined) {
-      // RNW does not implement native maintainVisibleContentPosition. Measure
-      // the actual inserted content rather than guessing variable bubble heights.
-      prependRef.current = { firstId, height: contentHeightRef.current, offset: scrollOffsetRef.current }
+      const node = listRef.current?.getScrollableNode()
+      const anchor = node && typeof HTMLElement !== 'undefined' && node instanceof HTMLElement
+        ? captureWebChatAnchor(node) : null
+      if (anchor) {
+        const pending = { firstId, anchor, unsubscribe: () => {} }
+        const update = () => {
+          // Follow deliberate scrolling while the request is still in flight.
+          if (prependRef.current !== pending) return
+          const next = captureWebChatAnchor(anchor.list)
+          if (next?.viewport === anchor.viewport) pending.anchor = next
+          else clearPrepend()
+        }
+        const target = anchor.viewport === anchor.list.ownerDocument.scrollingElement
+          ? anchor.list.ownerDocument : anchor.viewport
+        target.addEventListener('scroll', update, { passive: true })
+        pending.unsubscribe = () => target.removeEventListener('scroll', update)
+        prependRef.current = pending
+      }
     }
     void messagesQuery.fetchNextPage({ cancelRefetch: false }).then(result => {
-      if (result.isFetchNextPageError || chronologicalTripChatMessages(result.data)[0]?.id === firstId) prependRef.current = null
-    }).catch(() => { prependRef.current = null }).finally(() => { olderRequest.current = false })
-  }, [accessDenied, firstId, messagesQuery])
+      if (result.isFetchNextPageError || chronologicalTripChatMessages(result.data)[0]?.id === firstId) clearPrepend()
+    }).catch(clearPrepend).finally(() => { olderRequest.current = false })
+  }, [accessDenied, clearPrepend, firstId, messagesQuery])
 
-  const onListScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
-    scrollOffsetRef.current = event.nativeEvent.contentOffset.y
-    const anchor = prependRef.current
-    if (anchor && anchor.firstId === firstId) anchor.offset = scrollOffsetRef.current
-  }, [firstId])
+  const restorePrepend = useCallback(() => {
+    const pending = prependRef.current
+    if (!pending || firstId === undefined || firstId >= pending.firstId) return
+    pending.unsubscribe()
+    if (restoreWebChatAnchor(pending.anchor)) {
+      clearPrepend()
+    } else {
+      // If the virtualized old cell is briefly absent, wait only for current
+      // layout work; never jump back to an old anchor after a later user action.
+      const doc = pending.anchor.list.ownerDocument
+      const win = doc.defaultView
+      if (!win) { clearPrepend(); return }
+      const clearIfPending = () => { if (prependRef.current === pending) clearPrepend() }
+      const frame = win.requestAnimationFrame(() => {
+        if (prependRef.current !== pending) return
+        restoreWebChatAnchor(pending.anchor)
+        clearPrepend()
+      })
+      const events = ['pointerdown', 'wheel', 'touchstart', 'keydown'] as const
+      events.forEach(event => doc.addEventListener(event, clearIfPending, true))
+      pending.unsubscribe = () => {
+        win.cancelAnimationFrame(frame)
+        events.forEach(event => doc.removeEventListener(event, clearIfPending, true))
+      }
+    }
+  }, [firstId, clearPrepend])
+
+  // RNW may be laid out inside the planner's outer ScrollView. The layout
+  // effect measures the old row after reconciliation, before browser paint.
+  // onContentSizeChange also covers delayed virtualized-cell layout.
+  useLayoutEffect(() => {
+    if (accessDenied || firstId === undefined) clearPrepend()
+    else restorePrepend()
+  }, [accessDenied, firstId, clearPrepend, restorePrepend])
+  useLayoutEffect(() => clearPrepend, [clearPrepend])
 
   const onListContentSize = useCallback((_width: number, height: number) => {
-    contentHeightRef.current = height
     if (!initialScrollRef.current && firstId !== undefined && height > 0) {
       initialScrollRef.current = true
       listRef.current?.scrollToEnd({ animated: false })
       return
     }
-    const anchor = prependRef.current
-    if (anchor && firstId !== undefined && firstId < (anchor.firstId ?? 0)) {
-      prependRef.current = null
-      listRef.current?.scrollToOffset({ offset: Math.max(0, anchor.offset + height - anchor.height), animated: false })
-    }
-  }, [firstId])
+    if (IS_WEB) restorePrepend()
+  }, [firstId, restorePrepend])
 
   const activeRef = useRef(true)
   useEffect(() => {
@@ -252,7 +295,8 @@ function ScopedTripChat({ tripId, participants, owner, threadQuery }: Required<T
       // Never use email-like fallback names as chat author identifiers.
       const author = isOwn ? i18nT('trips:components.trips.chat.TripChatPanel.you')
         : name && !name.includes('@') ? name : i18nT('trips:components.trips.chat.TripChatPanel.unknownAuthor')
-      return <ChatMessageRow message={item} isOwn={isOwn} author={author} styles={styles} colors={colors} />
+      const row = <ChatMessageRow message={item} isOwn={isOwn} author={author} styles={styles} colors={colors} />
+      return IS_WEB ? <View testID={`trip-chat-row-${item.id}`}>{row}</View> : row
     },
     [currentUserIdNum, names, styles, colors],
   )
@@ -347,8 +391,6 @@ function ScopedTripChat({ tripId, participants, owner, threadQuery }: Required<T
           renderItem={renderItem}
           contentContainerStyle={styles.messagesList}
           maintainVisibleContentPosition={IS_WEB ? undefined : { minIndexForVisible: 0 }}
-          onScroll={onListScroll}
-          scrollEventThrottle={16}
           onContentSizeChange={onListContentSize}
         />
       )}
