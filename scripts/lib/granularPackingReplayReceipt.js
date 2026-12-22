@@ -8,6 +8,8 @@ const packing = require('./granularPackingReference')
 
 const DESCRIPTOR = 'config/granular-packing-reference.json'
 const SCHEMA = 'reviewed-dry-granular-packing-reference-v1'
+const NUMERIC_DESCRIPTOR = 'config/granular-numeric-reference.json'
+const NUMERIC_SCHEMA = 'reviewed-dry-granular-numeric-reference-v1'
 const hash = (bytes) => createHash('sha256').update(bytes).digest('hex')
 const hex = (v, n) => typeof v === 'string' && v.length === n && /^[a-f0-9]+$/.test(v)
 const assert = (condition) => { if (!condition) throw new Error('Unverified packing reference') }
@@ -36,8 +38,9 @@ const contextMatches = (before, current) => [
 // Only the checked-in, independently reviewed receipt can select a reference.
 // The archive stays in the canonical checkout's private retained evidence.
 // A different machine without these exact bytes simply uses the legacy plan.
-function loadStablePackingReplay(root) {
-  if (process.env.BUNDLE_PACKING_REPLAY_DRY !== '1' || !hex(process.env.BUNDLE_BUDGET_RUN_ID, 32)) return undefined
+function loadReviewedReplay(root, numeric) {
+  const descriptorPath = numeric ? NUMERIC_DESCRIPTOR : DESCRIPTOR
+  const label = numeric ? 'numeric ID' : 'packing'
   try {
     const evidence = require('./productionBundleEvidence')
     root = fs.realpathSync(root)
@@ -58,19 +61,27 @@ function loadStablePackingReplay(root) {
       && git(root, ['status', '--porcelain']).length === 0
       && evidence.browserInputFingerprint(root, current.source_sha) === current.browser_input_fingerprint
       && require('./metroCacheInputs').getToolchainRevision(root) === current.toolchain_fingerprint)
-    const descriptor = read(path.join(root, DESCRIPTOR), 16 * 1024)
-    assert(descriptor.equals(git(root, ['show', `${current.source_sha}:${DESCRIPTOR}`])))
+    const descriptor = read(path.join(root, descriptorPath), 16 * 1024)
+    assert(descriptor.equals(git(root, ['show', `${current.source_sha}:${descriptorPath}`])))
     const receipt = json(descriptor)
-    assert(exact(receipt, ['schema', 'task', 'variants']) && receipt.schema === SCHEMA && receipt.task === 5344
+    assert(exact(receipt, ['schema', 'task', 'variants'])
+      && receipt.schema === (numeric ? NUMERIC_SCHEMA : SCHEMA) && receipt.task === (numeric ? 5353 : 5344)
       && exact(receipt.variants, ['assistant-off', 'assistant-on']))
     const on = current.flags.EXPO_PUBLIC_AI_ASSISTANT === '1'
     const variant = on ? 'assistant-on' : 'assistant-off'
     const row = receipt.variants[variant]
-    assert(exact(row, ['source_sha', 'build_run_id', 'manifest_sha256', 'report_sha256', 'graph_sha256', 'graph_bytes', 'archive'])
-      && hex(row.source_sha, 40) && hex(row.build_run_id, 32)
-      && ['manifest_sha256', 'report_sha256', 'graph_sha256'].every(key => hex(row[key], 64))
-      && Number.isSafeInteger(row.graph_bytes) && row.graph_bytes > 0 && row.graph_bytes <= packing.LIMIT.bytes + 4096
-      && new RegExp(`^${row.source_sha}-[0-9]{8}T[0-9]{9}Z-[0-9]+$`).test(row.archive))
+    const validRow = item => exact(item, ['source_sha', 'build_run_id', 'manifest_sha256', 'report_sha256',
+      'graph_sha256', 'graph_bytes', 'archive', ...(numeric ? ['numeric_id_sha256', 'numeric_id_bytes'] : [])])
+      && hex(item.source_sha, 40) && hex(item.build_run_id, 32)
+      && ['manifest_sha256', 'report_sha256', 'graph_sha256', ...(numeric ? ['numeric_id_sha256'] : [])].every(key => hex(item[key], 64))
+      && Number.isSafeInteger(item.graph_bytes) && item.graph_bytes > 0 && item.graph_bytes <= packing.LIMIT.bytes + 4096
+      && (!numeric || Number.isSafeInteger(item.numeric_id_bytes) && item.numeric_id_bytes > 0 && item.numeric_id_bytes <= 8 * 1024 * 1024)
+      && new RegExp(`^${item.source_sha}-[0-9]{8}T[0-9]{9}Z-[0-9]+$`).test(item.archive)
+    assert(validRow(row))
+    if (numeric) {
+      const pair = Object.values(receipt.variants)
+      assert(pair.every(validRow) && pair[0].source_sha === pair[1].source_sha && pair[0].build_run_id !== pair[1].build_run_id && pair[0].archive !== pair[1].archive)
+    }
     // A previous capture must be a true ancestor, never a parallel checkout.
     git(root, ['merge-base', '--is-ancestor', row.source_sha, current.source_sha])
     const dir = path.join(canonicalRoot, '.codex-temp/deploy/bundle-artifacts', row.archive)
@@ -124,14 +135,39 @@ function loadStablePackingReplay(root) {
     assert(measured.length > 0 && measured.every(([name, sizes]) => safeName(name) && !name.includes('/')
       && manifest.files[`_expo/static/js/web/${name}`]?.raw === sizes.raw))
     assert(files.filter(([name]) => name.startsWith('_expo/static/js/web/')).length === measured.length)
+    const roots = { projectRoot: root, dependencyRoot }
+    if (numeric) {
+      const meta = manifest.granular_numeric_id_evidence
+      assert(!manifest.granular_numeric_replay_evidence && exact(meta, ['file', 'bytes', 'sha256'])
+        && meta.file === 'granular-numeric-id-evidence.json' && meta.bytes === row.numeric_id_bytes
+        && meta.sha256 === row.numeric_id_sha256)
+      const ledgerBytes = read(path.join(dir, meta.file), 8 * 1024 * 1024)
+      assert(ledgerBytes.length === meta.bytes && hash(ledgerBytes) === meta.sha256)
+      const ledger = json(ledgerBytes)
+      assert(require('./granularNumericIdEvidence').validateBaselineNumericLedger(ledger, identity, record.graph, row.graph_sha256))
+      console.info('[granular-chunks] reviewed dry stable numeric ID reference verified')
+      return { roots, rows: ledger.rows, referenceSha256: row.numeric_id_sha256, referenceSource: row.source_sha }
+    }
     console.info('[granular-chunks] reviewed dry stable packing reference verified')
-    return { roots: { projectRoot: root, dependencyRoot }, graph: record.graph }
+    return { roots, graph: record.graph }
   } catch {
     // All hard gates still run on the unmodified legacy winner. No guessing
     // graph/receipt, no automatic enrollment or disclosure of private data.
-    console.warn('[granular-chunks] reviewed dry stable packing reference unavailable')
+    console.warn(`[granular-chunks] reviewed dry stable ${label} reference unavailable`)
     return undefined
   }
 }
 
-module.exports = { loadStablePackingReplay }
+function loadStablePackingReplay(root) {
+  if (process.env.BUNDLE_PACKING_REPLAY_DRY !== '1' || process.env.BUNDLE_NUMERIC_ID_REPLAY_DRY
+      || !hex(process.env.BUNDLE_BUDGET_RUN_ID, 32)) return undefined
+  return loadReviewedReplay(root, false)
+}
+
+function loadStableNumericReplay(root) {
+  if (process.env.BUNDLE_NUMERIC_ID_REPLAY_DRY !== '1' || process.env.BUNDLE_PACKING_REPLAY_DRY
+      || !hex(process.env.BUNDLE_BUDGET_RUN_ID, 32)) return undefined
+  return loadReviewedReplay(root, true)
+}
+
+module.exports = { loadStablePackingReplay, loadStableNumericReplay }

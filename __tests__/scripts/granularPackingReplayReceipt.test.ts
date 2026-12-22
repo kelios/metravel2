@@ -4,6 +4,7 @@ const path = require('node:path')
 const childProcess = require('node:child_process')
 const crypto = require('node:crypto')
 const packing = require('../../scripts/lib/granularPackingReference')
+require('../../scripts/lib/granularNumericIdEvidence')
 const evidence = require('../../scripts/lib/productionBundleEvidence')
 const toolchain = require('../../scripts/lib/metroCacheInputs')
 
@@ -21,7 +22,7 @@ describe('reviewed dry stable packing replay receipt', () => {
   const graphPath = path.join(dir, 'granular-packing-reference.json')
   const hash = (bytes: Buffer) => crypto.createHash('sha256').update(bytes).digest('hex')
   const bytes = (value: unknown) => Buffer.from(JSON.stringify(value) + '\n')
-  const saved = { dry: process.env.BUNDLE_PACKING_REPLAY_DRY, run: process.env.BUNDLE_BUDGET_RUN_ID }
+  const saved = { dry: process.env.BUNDLE_PACKING_REPLAY_DRY, numeric: process.env.BUNDLE_NUMERIC_ID_REPLAY_DRY, run: process.env.BUNDLE_BUDGET_RUN_ID }
   let files: Map<string, Buffer>
   let committed: Buffer
   let before: any, current: any, report: any
@@ -34,6 +35,7 @@ describe('reviewed dry stable packing replay receipt', () => {
   }
   beforeEach(() => {
     process.env.BUNDLE_PACKING_REPLAY_DRY = '1'
+    delete process.env.BUNDLE_NUMERIC_ID_REPLAY_DRY
     process.env.BUNDLE_BUDGET_RUN_ID = currentRun
     files = new Map()
     const flags = { NODE_ENV: 'production', METRAVEL_WEB_OUTPUT: 'server', EXPO_WEB_BUILD_MINIFY: 'true', EXPO_PUBLIC_AI_ASSISTANT: '<unset>' }
@@ -94,11 +96,55 @@ describe('reviewed dry stable packing replay receipt', () => {
     jest.restoreAllMocks()
     if (saved.dry === undefined) delete process.env.BUNDLE_PACKING_REPLAY_DRY
     else process.env.BUNDLE_PACKING_REPLAY_DRY = saved.dry
+    if (saved.numeric === undefined) delete process.env.BUNDLE_NUMERIC_ID_REPLAY_DRY
+    else process.env.BUNDLE_NUMERIC_ID_REPLAY_DRY = saved.numeric
     if (saved.run === undefined) delete process.env.BUNDLE_BUDGET_RUN_ID
     else process.env.BUNDLE_BUDGET_RUN_ID = saved.run
   })
   // Require before installing fs spies: Jest's module loader itself uses fs.
-  const { loadStablePackingReplay } = require('../../scripts/lib/granularPackingReplayReceipt')
+  const { loadStablePackingReplay, loadStableNumericReplay } = require('../../scripts/lib/granularPackingReplayReceipt')
+  function numericReceipt() {
+    delete process.env.BUNDLE_PACKING_REPLAY_DRY
+    process.env.BUNDLE_NUMERIC_ID_REPLAY_DRY = '1'
+    const numericDescriptor = path.join(root,'config/granular-numeric-reference.json')
+    const numericPath = path.join(dir,'granular-numeric-id-evidence.json')
+    const graph = JSON.parse(files.get(graphPath)!.toString()).graph
+    const ledger = { schema:'granular-numeric-id-evidence-v1', ...packing.contextIdentity(before),
+      graphSha256:receipt.variants['assistant-off'].graph_sha256,
+      rows:graph.modules.map((row: { id:string },id:number) => ({ identity:row.id,id })),
+      emittedFactoryCount:1,uniqueFactoryCount:1 }
+    files.set(numericPath,bytes(ledger))
+    manifest.granular_numeric_id_evidence = { file:'granular-numeric-id-evidence.json',
+      bytes:files.get(numericPath)!.length,sha256:hash(files.get(numericPath)!) }
+    files.set(manifestPath,bytes(manifest))
+    const row = { ...receipt.variants['assistant-off'], manifest_sha256:hash(files.get(manifestPath)!),
+      numeric_id_sha256:manifest.granular_numeric_id_evidence.sha256, numeric_id_bytes:manifest.granular_numeric_id_evidence.bytes }
+    const pair = { schema:'reviewed-dry-granular-numeric-reference-v1',task:5353,variants:{
+      'assistant-off':row,
+      'assistant-on':{ ...row, build_run_id:'e'.repeat(32),archive:archive.replace(/-3$/,'-4') },
+    } }
+    files.set(numericDescriptor,bytes(pair))
+    committed=files.get(numericDescriptor)!
+    return { numericPath, numericDescriptor, ledger, pair }
+  }
+  it('numeric replay requires its own paired immutable receipt and exact numeric bytes', () => {
+    const { numericPath,ledger }=numericReceipt()
+    expect(loadStableNumericReplay(root)?.rows).toEqual(ledger.rows)
+    expect(loadStablePackingReplay(root)).toBeUndefined()
+    files.set(numericPath,Buffer.concat([files.get(numericPath)!,Buffer.from(' ')]))
+    expect(loadStableNumericReplay(root)).toBeUndefined()
+  })
+  it('does not use a previous-toolchain ledger or an incomplete other-variant pairing', () => {
+    const { numericDescriptor,pair }=numericReceipt()
+    files.set(contextPath,bytes({ ...current,toolchain_fingerprint:'f'.repeat(64) }))
+    ;(toolchain.getToolchainRevision as jest.Mock).mockReturnValue('f'.repeat(64))
+    expect(loadStableNumericReplay(root)).toBeUndefined()
+    files.set(contextPath,bytes(current))
+    ;(toolchain.getToolchainRevision as jest.Mock).mockReturnValue(before.toolchain_fingerprint)
+    pair.variants['assistant-on'].build_run_id=pair.variants['assistant-off'].build_run_id
+    files.set(numericDescriptor,bytes(pair));committed=files.get(numericDescriptor)!
+    expect(loadStableNumericReplay(root)).toBeUndefined()
+  })
   it('is absent by default without reading any archive', () => {
     delete process.env.BUNDLE_PACKING_REPLAY_DRY
     expect(loadStablePackingReplay(root)).toBeUndefined()

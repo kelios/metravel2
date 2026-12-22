@@ -1203,7 +1203,8 @@ async function refineGranularChunkPlan(plan, context, serializePlan) {
     packingReference.captureSelectedPacking(selected, context, assets, verified, () => recorder.snapshotIds())
     return assets
   }
-  const frozenPriorities = { priorities: Array.isArray(baseline.priorities) ? Object.freeze([...baseline.priorities]) : baseline.priorities }
+  const frozenPriorities = { priorities: Array.isArray(baseline.priorities) ? Object.freeze([...baseline.priorities]) : baseline.priorities,
+    ...(baseline.stableIds instanceof Map ? { stableIds: new Map(baseline.stableIds) } : {}) }
   if (!replaySupported) return finish(null, baseline.assets, 'replay unsupported')
   if (!recorder.supported()) return finish(null, baseline.assets, 'allocator recording inconsistent')
   if (serializationInputSignature(plan, recorder.context) !== before) return finish(null, baseline.assets, 'serialization inputs changed')

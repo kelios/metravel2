@@ -46,6 +46,10 @@ if [[ -n "${BUNDLE_PACKING_REPLAY_DRY:-}" && ( "${BUNDLE_PACKING_REPLAY_DRY}" !=
   echo "❌ Stable packing replay is permitted only for DEPLOY=0" >&2
   exit 1
 fi
+if [[ -n "${BUNDLE_NUMERIC_ID_REPLAY_DRY:-}" && ( "${BUNDLE_NUMERIC_ID_REPLAY_DRY}" != "1" || "${DEPLOY:-1}" != "0" || -n "${BUNDLE_PACKING_REPLAY_DRY:-}" ) ]]; then
+  echo "❌ Stable numeric ID replay is permitted only for DEPLOY=0 without packing replay" >&2
+  exit 1
+fi
 # Кэш трансформов Metro переживает worktree (#2982): путь проекта у выката
 # всегда один и тот же, ключ кэша покрывает каждый вход трансформа
 # (scripts/lib/metroCacheInputs.js), а build-prod.sh сам чистит каталог при

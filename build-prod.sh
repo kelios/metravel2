@@ -7,6 +7,10 @@ if [[ -n "${BUNDLE_PACKING_REPLAY_DRY:-}" && ( "${BUNDLE_PACKING_REPLAY_DRY}" !=
   echo "❌ Stable packing replay is permitted only for DEPLOY=0" >&2
   exit 1
 fi
+if [[ -n "${BUNDLE_NUMERIC_ID_REPLAY_DRY:-}" && ( "${BUNDLE_NUMERIC_ID_REPLAY_DRY}" != "1" || "${DEPLOY:-1}" != "0" || -n "${BUNDLE_PACKING_REPLAY_DRY:-}" ) ]]; then
+  echo "❌ Stable numeric ID replay is permitted only for DEPLOY=0 without packing replay" >&2
+  exit 1
+fi
 
 # Keep the build mutex for the complete build + SEO + deploy lifecycle. The
 # inner invocation and build-web-safe.js inherit MT_BUILD_LOCK_OWNED=1.
@@ -679,6 +683,10 @@ ENV="${ENV:-prod}"
 DEPLOY="${DEPLOY:-1}"
 if [[ -n "${BUNDLE_PACKING_REPLAY_DRY:-}" && ( "${BUNDLE_PACKING_REPLAY_DRY}" != "1" || "$DEPLOY" != "0" ) ]]; then
   echo "❌ Stable packing replay is permitted only for DEPLOY=0" >&2
+  exit 1
+fi
+if [[ -n "${BUNDLE_NUMERIC_ID_REPLAY_DRY:-}" && ( "${BUNDLE_NUMERIC_ID_REPLAY_DRY}" != "1" || "${DEPLOY:-1}" != "0" || -n "${BUNDLE_PACKING_REPLAY_DRY:-}" ) ]]; then
+  echo "❌ Stable numeric ID replay is permitted only for DEPLOY=0 without packing replay" >&2
   exit 1
 fi
 node -e 'require("./scripts/lib/webOutput").resolveWebOutput()'

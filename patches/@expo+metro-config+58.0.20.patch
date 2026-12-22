@@ -114,7 +114,7 @@ index b9788bf..109933e 100644
      return filenames;
  }
 diff --git a/node_modules/@expo/metro-config/build/serializer/chunking/createGranularChunkingStrategy.js b/node_modules/@expo/metro-config/build/serializer/chunking/createGranularChunkingStrategy.js
-index 3037d66..e2c2249 100644
+index 3037d66..a970b0c 100644
 --- a/node_modules/@expo/metro-config/build/serializer/chunking/createGranularChunkingStrategy.js
 +++ b/node_modules/@expo/metro-config/build/serializer/chunking/createGranularChunkingStrategy.js
 @@ -71,11 +71,22 @@ function createGranularChunkingStrategy(context) {
@@ -141,7 +141,7 @@ index 3037d66..e2c2249 100644
              const materializedPlan = materializeChunkPlan(context, strategy, plan);
              const { chunks, entryChunk } = materializedPlan;
              entryPathsByChunk = materializedPlan.entryPathsByChunk;
-@@ -98,8 +109,11 @@ function createGranularChunkingStrategy(context) {
+@@ -98,8 +109,13 @@ function createGranularChunkingStrategy(context) {
                      ...chunks
                  ].filter((chunk)=>chunk !== entryChunk).sort((a, b)=>a.name.localeCompare(b.name, 'en'))
              ]);
@@ -149,25 +149,29 @@ index 3037d66..e2c2249 100644
 -            return (0, _chunkingStrategy.serializeChunksAsync)(orderedChunks, context);
 +            // METRAVEL_GRANULAR_ID_PRIORITIES: select before the first ID request/hash.
 +            const priorities = frozenPriorities ? frozenPriorities.priorities : context.serializerConfig?.unstable_getGranularModuleIdPriorities?.(plan, context);
-+            assignModuleIds(orderedChunks, options.createModuleId, priorities);
++            const stableIds = assignModuleIds(orderedChunks, options.createModuleId, priorities,
++                frozenPriorities?.stableIds, frozenPriorities ? undefined : (paths)=>options.unstable_primeWebIds?.(paths, options.serverRoot ?? options.projectRoot));
 +            const assets = await (0, _chunkingStrategy.serializeChunksAsync)(orderedChunks, context);
-+            return { assets, priorities: Array.isArray(priorities) ? Object.freeze([...priorities]) : priorities };
++            return { assets, priorities: Array.isArray(priorities) ? Object.freeze([...priorities]) : priorities,
++                ...(stableIds ? { stableIds } : {}) };
          },
          getAsyncChunkTargets (chunk) {
              const targets = new Set();
-@@ -259,7 +273,7 @@ function collectWorkerChunks(context, strategy, workerEntries) {
+@@ -259,7 +275,7 @@ function collectWorkerChunks(context, strategy, workerEntries) {
          chunksByEntryPath: workerChunksByEntryPath
      };
  }
 -function assignModuleIds(chunks, createModuleId) {
-+function assignModuleIds(chunks, createModuleId, priorities) {
++function assignModuleIds(chunks, createModuleId, priorities, frozenStableIds, primeStableIds) {
      // Assign module IDs before serialization so chunk order does not determine them.
      // Keep previously assigned module IDs.
      const modulePaths = new Set();
-@@ -274,6 +288,17 @@ function assignModuleIds(chunks, createModuleId) {
+@@ -274,6 +290,34 @@ function assignModuleIds(chunks, createModuleId) {
              }
          }
      }
++    // Validate priority membership even when the experiment changes their
++    // assigned values. The unmodified legacy path below still checks 0..N-1.
 +    if (priorities !== undefined) {
 +        (0, _assert().default)(Array.isArray(priorities), 'Granular module ID priorities must be an array.');
 +        const seen = new Set();
@@ -175,6 +179,21 @@ index 3037d66..e2c2249 100644
 +            (0, _assert().default)(typeof modulePath === 'string' && modulePath.length > 0 && modulePaths.has(modulePath) && !seen.has(modulePath), `Invalid granular module ID priority: ${modulePath}`);
 +            seen.add(modulePath);
 +        }
++    }
++    // METRAVEL_STABLE_NUMERIC_ID_DRY: prepare complete universe before
++    // allocation. A refinement trial can only reuse the frozen exact map.
++    const stableIds = frozenStableIds ?? primeStableIds?.(modulePaths);
++    if (stableIds != null) {
++        (0, _assert().default)(stableIds instanceof Map && stableIds.size === modulePaths.size &&
++            new Set(stableIds.values()).size === stableIds.size, 'Invalid stable numeric ID map.');
++        for (const modulePath of modulePaths){
++            const expected = stableIds.get(modulePath);
++            (0, _assert().default)(Number.isInteger(expected) && expected >= 0 && expected < 65536 &&
++                createModuleId(modulePath) === expected, 'Stable numeric ID universe or allocation differs.');
++        }
++        return stableIds;
++    }
++    if (priorities !== undefined) {
 +        for (const [index, modulePath] of priorities.entries()){
 +            (0, _assert().default)(createModuleId(modulePath) === index, `Granular module ID priority conflicts with earlier allocation: ${modulePath}`);
 +        }
@@ -226,10 +245,10 @@ index ee46661..664b304 100644
      ];
      if (options.dev) {
 diff --git a/node_modules/@expo/metro-config/build/serializer/withExpoSerializers.js b/node_modules/@expo/metro-config/build/serializer/withExpoSerializers.js
-index cfa717d..cae6be2 100644
+index cfa717d..b58b5e8 100644
 --- a/node_modules/@expo/metro-config/build/serializer/withExpoSerializers.js
 +++ b/node_modules/@expo/metro-config/build/serializer/withExpoSerializers.js
-@@ -239,6 +239,12 @@ function getDefaultSerializer(config, fallbackSerializer, configOptions = {}) {
+@@ -239,6 +239,17 @@ function getDefaultSerializer(config, fallbackSerializer, configOptions = {}) {
          const loaderPaths = isLoaderBundle ? getLoaderPaths(graph.dependencies) : new Set();
          const options = {
              ...inputOptions,
@@ -239,10 +258,15 @@ index cfa717d..cae6be2 100644
 +                typeof inputOptions.createModuleId.unstable_sealWebIdEvidence === 'function' && {
 +                    unstable_sealWebIdEvidence: (recorded, invalidate)=>inputOptions.createModuleId.unstable_sealWebIdEvidence(context, recorded, invalidate)
 +                },
++            ...context.platform === 'web' && context.environment === 'client' &&
++                typeof inputOptions.createModuleId.unstable_primeWebIds === 'function' && {
++                    unstable_primeWebIds: (paths, root)=>inputOptions.createModuleId.unstable_primeWebIds(context, paths, root),
++                    unstable_getWebIdReplayEvidence: (recorded)=>inputOptions.createModuleId.unstable_getWebIdReplayEvidence(context, recorded)
++                },
              createModuleId: (moduleId, ...props)=>{
                  // For loader bundles, append `+loader` to modules with `loaderReference`.
                  // This creates different module IDs from `render.js` for the same source file,
-@@ -289,7 +295,8 @@ function getDefaultSerializer(config, fallbackSerializer, configOptions = {}) {
+@@ -289,7 +300,8 @@ function getDefaultSerializer(config, fallbackSerializer, configOptions = {}) {
          };
          const customTransformOptions = graph.transformOptions.customTransformOptions;
          const isLazyBundle = options.includeAsyncPaths;

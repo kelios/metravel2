@@ -9,6 +9,7 @@ const { parse } = require('@babel/parser')
 const { isResolvedDependency } = require('@expo/metro/metro/lib/isResolvedDependency')
 const packing = require('./granularPackingReference')
 const SCHEMA = 'granular-numeric-id-evidence-v1'
+const REPLAY_SCHEMA = 'granular-numeric-id-replay-evidence-v1'
 const MAX_IDS = 65536
 const MAX_BYTES = 8 * 1024 * 1024
 const MAX_ASSET_BYTES = 64 * 1024 * 1024
@@ -135,6 +136,42 @@ function verifyEmittedFactories(assets, serializerContext, ids, workerEntries = 
   return { emittedFactoryCount: count, uniqueFactoryCount: emitted.size }
 }
 
+function validRows(rows) {
+  return Array.isArray(rows) && rows.length > 0 && rows.length <= MAX_IDS
+    && rows.every((row,index) => exact(row,['identity','id']) && hex(row.identity,64) && row.id === index)
+    && new Set(rows.map(row => row.identity)).size === rows.length
+}
+function validCounts(record, maxLive) {
+  return Number.isSafeInteger(record.uniqueFactoryCount) && record.uniqueFactoryCount > 0 && record.uniqueFactoryCount <= maxLive
+    && Number.isSafeInteger(record.emittedFactoryCount) && record.emittedFactoryCount >= record.uniqueFactoryCount
+    && record.emittedFactoryCount <= MAX_IDS * 4
+}
+function validateBaselineNumericLedger(record, identity, graph, graphSha256) {
+  if (!exact(record,['schema',...Object.keys(identity),'graphSha256','rows','emittedFactoryCount','uniqueFactoryCount'])
+      || record.schema !== SCHEMA || !Object.entries(identity).every(([key,value]) => record[key] === value)
+      || record.graphSha256 !== graphSha256 || !validRows(record.rows) || !validCounts(record, record.rows.length)) return false
+  const identities = new Set(record.rows.map(row => row.identity))
+  return packing.isPackingGraphValid(graph) && graph.modules.every(module => identities.has(module.id))
+}
+function validateReplayNumericLedger(record, identity, graph, graphSha256) {
+  if (!exact(record,['schema',...Object.keys(identity),'graphSha256','rows','liveRows','tombstones',
+    'baselineSize','referenceSha256','referenceSource','appendedCount','emittedFactoryCount','uniqueFactoryCount'])
+      || record.schema !== REPLAY_SCHEMA || !Object.entries(identity).every(([key,value]) => record[key] === value)
+      || record.graphSha256 !== graphSha256 || !hex(record.referenceSha256,64) || !hex(record.referenceSource,40)
+      || !validRows(record.rows) || !Number.isSafeInteger(record.baselineSize) || record.baselineSize < 1
+      || !Number.isSafeInteger(record.appendedCount) || record.appendedCount < 0
+      || record.appendedCount > require('./granularStableNumericPlan').MAX_EXPERIMENT_APPEND
+      || record.rows.length !== record.baselineSize + record.appendedCount
+      || !Array.isArray(record.liveRows) || !record.liveRows.length || record.liveRows.length > record.rows.length
+      || !record.liveRows.every((row,index) => exact(row,['identity','id']) && numeric(row.id)
+        && row.identity === record.rows[row.id]?.identity && (index === 0 || record.liveRows[index-1].id < row.id))
+      || !validCounts(record, record.liveRows.length)) return false
+  const liveIds = new Set(record.liveRows.map(row => row.id))
+  const tombstones = record.rows.filter(row => !liveIds.has(row.id)).map(row => row.id)
+  if (!equal(record.tombstones, tombstones) || tombstones.some(id => id >= record.baselineSize)) return false
+  const identities = new Set(record.liveRows.map(row => row.identity))
+  return packing.isPackingGraphValid(graph) && graph.modules.every(module => identities.has(module.id))
+}
 function fileFor(root,run) {
   assert(hex(run,32))
   return path.join(root,'.codex-temp/deploy',`granular-numeric-ids-${run}.json`)
@@ -152,22 +189,41 @@ function captureNumericIdEvidence({ root, context, serializerContext, plan, asse
     target = fileFor(root, context.run_id)
     assert(!fs.existsSync(target + '.invalid'))
     const recorded = recordedIds?.()
+    const replay = serializerContext.options.unstable_getWebIdReplayEvidence?.(recorded)
+    // An explicitly requested but unavailable experiment may use the legacy
+    // allocator. Never mislabel that run as a new ordinary anchor capture.
+    if (process.env.BUNDLE_NUMERIC_ID_REPLAY_DRY === '1' && !replay) {
+      invalidate(target)
+      console.warn('[granular-chunks] requested numeric replay was not primed')
+      return
+    }
     const seal = serializerContext.options.unstable_sealWebIdEvidence
     assert(typeof seal === 'function')
     const ids = seal(recorded, () => invalidate(target))
     assert(ids instanceof Map && hex(graphSha256,64))
     phase = 'PORTABLE_MAP'
-    const rows = describeIds(ids, { projectRoot: root, dependencyRoot: context.layout.dependency_root })
-    const known = new Set(rows.map(row => row.identity))
+    const roots = { projectRoot: root, dependencyRoot: context.layout.dependency_root }
+    const numericIdentity = idFor(roots)
+    const liveRows = replay
+      ? [...ids].map(([file,id]) => ({ identity: numericIdentity(file), id })).sort((a,b) => a.id-b.id)
+      : describeIds(ids, roots)
+    const known = new Set(liveRows.map(row => row.identity))
     assert(graph.modules.every(module => known.has(module.id)))
     phase = 'EMITTED_FACTORIES'
     const emitted = verifyEmittedFactories(assets, serializerContext, ids, plan.workerEntries)
     phase = 'SIDECAR'
-    const receipt = { schema: SCHEMA, ...packing.contextIdentity(context), graphSha256, rows, ...emitted }
+    const identity = packing.contextIdentity(context)
+    const receipt = replay
+      ? { schema: REPLAY_SCHEMA, ...identity, graphSha256, rows: replay.ledgerRows, liveRows,
+          tombstones: replay.tombstones, baselineSize: replay.baselineSize, referenceSha256: replay.referenceSha256,
+          referenceSource: replay.referenceSource, appendedCount: replay.appendedCount, ...emitted }
+      : { schema: SCHEMA, ...identity, graphSha256, rows: liveRows, ...emitted }
+    assert(replay ? validateReplayNumericLedger(receipt, identity, graph, graphSha256)
+      : validateBaselineNumericLedger(receipt, identity, graph, graphSha256))
     const bytes = Buffer.from(JSON.stringify(receipt) + '\n')
     assert(bytes.length <= MAX_BYTES && !fs.existsSync(target + '.invalid'))
     fs.writeFileSync(target, bytes, { mode: 0o600, flag: 'wx' })
-    console.info('[granular-chunks] sealed numeric ID evidence captured')
+    console.info(replay ? '[granular-chunks] sealed numeric ID replay evidence captured' : '[granular-chunks] sealed numeric ID evidence captured')
   } catch {
     if (target) invalidate(target)
     console.warn(`[granular-chunks] sealed numeric ID evidence unavailable: ${phase}`)
@@ -183,21 +239,14 @@ function archiveNumericIdEvidence(worktree, archive, context, graphReference) {
     assert(bytes.length === stat.size)
     const record = JSON.parse(bytes)
     const identity = packing.contextIdentity(context)
-    assert(exact(record,['schema',...Object.keys(identity),'graphSha256','rows','emittedFactoryCount','uniqueFactoryCount'])
-      && record.schema === SCHEMA && Object.entries(identity).every(([key,value]) => record[key] === value)
-      && record.graphSha256 === graphReference.sha256 && Array.isArray(record.rows)
-      && record.rows.length > 0 && record.rows.length <= MAX_IDS
-      && record.rows.every((row,index) => exact(row,['identity','id']) && hex(row.identity,64) && row.id === index)
-      && new Set(record.rows.map(row => row.identity)).size === record.rows.length
-      && Number.isSafeInteger(record.uniqueFactoryCount) && record.uniqueFactoryCount > 0 && record.uniqueFactoryCount <= record.rows.length
-      && Number.isSafeInteger(record.emittedFactoryCount) && record.emittedFactoryCount >= record.uniqueFactoryCount && record.emittedFactoryCount <= MAX_IDS * 4)
     const graph = JSON.parse(fs.readFileSync(path.join(archive,graphReference.file),'utf8')).graph
-    const identities = new Set(record.rows.map(row => row.identity))
-    assert(packing.isPackingGraphValid(graph) && graph.modules.every(module => identities.has(module.id)))
+    const replay = record.schema === REPLAY_SCHEMA
+    assert(replay ? validateReplayNumericLedger(record, identity, graph, graphReference.sha256)
+      : validateBaselineNumericLedger(record, identity, graph, graphReference.sha256))
     const portable = Buffer.from(JSON.stringify(record) + '\n')
-    const file = 'granular-numeric-id-evidence.json'
+    const file = replay ? 'granular-numeric-id-replay-evidence.json' : 'granular-numeric-id-evidence.json'
     fs.writeFileSync(path.join(archive,file),portable,{ mode:0o600, flag:'wx' })
-    return { file, bytes: portable.length, sha256:hash(portable) }
+    return { file, bytes: portable.length, sha256:hash(portable), ...(replay ? { replay: true } : {}) }
   } catch { return null }
 }
-module.exports = { describeIds, verifyEmittedFactories, captureNumericIdEvidence, archiveNumericIdEvidence }
+module.exports = { numericPathIdentity: idFor, describeIds, verifyEmittedFactories, captureNumericIdEvidence, archiveNumericIdEvidence, validateBaselineNumericLedger, validateReplayNumericLedger }

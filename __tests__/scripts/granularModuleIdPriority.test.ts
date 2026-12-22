@@ -6,6 +6,8 @@ import vm from 'node:vm'
 const { createSerializerFromSerialProcessors } = require('@expo/metro-config/build/serializer/withExpoSerializers')
 const { mergeGranularChunkPlan } = require('../../scripts/lib/granularChunkMerge')
 const { createScopedNumericModuleIdFactory } = require('../../scripts/lib/scopedModuleIdFactory')
+const numericLoader = require('../../scripts/lib/granularPackingReplayReceipt')
+const { describeIds } = require('../../scripts/lib/granularNumericIdEvidence')
 const { prepareWebChunkMetadata } = require('../../scripts/lib/webChunkMetadataCodec')
 const { registryFromSources, moduleDependencyMaps } = require('../../scripts/lib/webChunkMetadataArtifact')
 const { parseChunk } = require('../../scripts/lib/webChunkGraph')
@@ -84,13 +86,13 @@ type SerializeOptions = {
   prior?: string[]; worker?: 'sync' | 'async'; platform?: string; environment?: string
   dev?: boolean; lazy?: boolean; dom?: boolean; granular?: boolean; exporting?: boolean
   allocate?: ReturnType<typeof createScopedNumericModuleIdFactory>; loader?: boolean
-  localeValue?: string; lazyForeign?: boolean
+  localeValue?: string; lazyForeign?: boolean; numeric?: boolean
 }
 async function serialize({
   extra = false, shuffle = false, hook = true, priority = selectPriorities, prior = [], worker,
   platform = 'web', environment = 'client', dev = false, lazy = false, dom,
   granular = true, exporting = true, allocate = createScopedNumericModuleIdFactory(), loader = false,
-  localeValue, lazyForeign = false,
+  localeValue, lazyForeign = false, numeric = false,
 }: SerializeOptions = {}) {
   const { modules, preModules } = fixture(extra, worker, localeValue, lazyForeign)
   if (loader) (modules[0].output[0].data as any).loaderReference = 'entry-loader'
@@ -123,6 +125,11 @@ async function serialize({
     processModuleFilter: () => true, getRunModuleStatement: (id: number) => `__r(${id});`,
     serializerOptions: { output: 'static', exporting, splitChunks: true, includeSourceMaps: false },
   }
+  if (numeric) Object.assign(options.createModuleId, {
+    unstable_primeWebIds: allocate.unstable_primeWebIds,
+    unstable_getWebIdReplayEvidence: allocate.unstable_getWebIdReplayEvidence,
+    unstable_sealWebIdEvidence: allocate.unstable_sealWebIdEvidence,
+  })
   // Use Expo's actual export dispatcher so context/eligibility are constructed
   // exactly as graphToSerialAssetsAsync sees them, rather than inventing a hook context.
   const result = await createSerializerFromSerialProcessors(config, [])(at('entry.js'), preModules, graph, options)
@@ -130,6 +137,33 @@ async function serialize({
 }
 
 describe('granular web module ID priorities', () => {
+  it('actual Expo dry numeric hook preserves every old ID across unrelated additions and weak dependencies', async () => {
+    const roots = { projectRoot: ROOT, dependencyRoot: at('node_modules') }
+    const before = await serialize()
+    const rows = describeIds(before.ids,roots)
+    const previous = process.env.BUNDLE_NUMERIC_ID_REPLAY_DRY
+    const mock = jest.spyOn(numericLoader,'loadStableNumericReplay').mockReturnValue({
+      roots, rows, referenceSha256:'2'.repeat(64), referenceSource:'3'.repeat(40),
+    })
+    process.env.BUNDLE_NUMERIC_ID_REPLAY_DRY='1'
+    try {
+      const after = await serialize({ extra:true,numeric:true })
+      expect(mock).toHaveBeenCalledTimes(1)
+      for (const [file,id] of before.ids) expect(after.ids.get(file)).toBe(id)
+      expect(after.ids.get(at('aaa-lazy.js'))).toBeGreaterThanOrEqual(rows.length)
+      expect(after.ids.get(at('middle-lazy.js'))).toBeGreaterThanOrEqual(rows.length)
+      for (const module of after.modules) {
+        const asset = after.assets.find((item:any) => item.metadata.modulePaths.includes(module.path))
+        if (!asset) continue
+        const definition = moduleDependencyMaps(asset.source).find((item:any) => item.id === after.ids.get(module.path))
+        for (const [slot, dependency] of module.dependencies) expect(definition.map[slot]).toBe(after.ids.get(dependency.absolutePath))
+      }
+    } finally {
+      mock.mockRestore()
+      if (previous === undefined) delete process.env.BUNDLE_NUMERIC_ID_REPLAY_DRY
+      else process.env.BUNDLE_NUMERIC_ID_REPLAY_DRY=previous
+    }
+  })
   it('retains protected IDs when only two lazy static leaves are inserted', async () => {
     const before = await serialize()
     const after = await serialize({ extra: true })
