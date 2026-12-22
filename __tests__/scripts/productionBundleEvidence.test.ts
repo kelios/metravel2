@@ -3,7 +3,7 @@ import path from 'node:path'
 import zlib from 'node:zlib'
 import { makeTempDir, removeDir, runCli } from './cli-test-utils'
 
-const { captureContext, archiveEvidence, CONTEXT_FILE, browserInputFingerprint, validateCalibrationReference } = require('../../scripts/lib/productionBundleEvidence')
+const { captureContext, archiveEvidence, CONTEXT_FILE, browserInputFingerprint, validateCalibrationReference, shapeContext, resolveCompilerEnvironment, verifyCompilerEnvironment } = require('../../scripts/lib/productionBundleEvidence')
 const { createReportContext, persistReport } = require('../../scripts/lib/bundleBudgetReport')
 const GIT_ENV = { GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null', GIT_AUTHOR_NAME: 'evidence test', GIT_AUTHOR_EMAIL: 'evidence@test.invalid', GIT_COMMITTER_NAME: 'evidence test', GIT_COMMITTER_EMAIL: 'evidence@test.invalid' }
 const SECRET = 'SYNTHETIC_PRIVATE_VALUE_NEVER_ARCHIVED'
@@ -180,6 +180,13 @@ describe('canonical public bundle evidence', () => {
       commit([transformer])
       const transformed = browserInputFingerprint(f.canonicalRoot)
       expect(transformed).not.toBe(f.context.browser_input_fingerprint)
+      fs.writeFileSync(path.join(f.canonicalRoot, 'scripts/lib/webCompilerEnvironment.js'), '// shared compiler input contract')
+      commit(['scripts/lib/webCompilerEnvironment.js'])
+      const environmentChanged = browserInputFingerprint(f.canonicalRoot)
+      expect(environmentChanged).not.toBe(transformed)
+      fs.writeFileSync(path.join(f.canonicalRoot, 'scripts/build-web-safe.js'), '// actual Expo launcher')
+      commit(['scripts/build-web-safe.js'])
+      expect(browserInputFingerprint(f.canonicalRoot)).not.toBe(environmentChanged)
       fs.writeFileSync(path.join(f.canonicalRoot, 'app/index.tsx'), 'export default 2')
       commit(['app/index.tsx'])
       expect(browserInputFingerprint(f.canonicalRoot)).not.toBe(transformed)
@@ -310,7 +317,7 @@ describe('canonical public bundle evidence', () => {
     } finally { removeDir(f.root) }
   })
 
-  it.each(['METRAVEL_METRO_CACHE_DIR', 'EXPO_METRO_CACHE_OUTPUT_DIR', 'METRAVEL_PROD_LANE', 'METRAVEL_SOURCE_GATE_JS'])('keeps %s out of the compiled environment fingerprint', (name) => {
+  it.each(['METRAVEL_METRO_CACHE_DIR', 'EXPO_METRO_CACHE_OUTPUT_DIR', 'METRAVEL_PROD_LANE', 'METRAVEL_SOURCE_GATE_JS', 'METRAVEL_ANDROID_TOOLCHAIN_CONFIGURED'])('keeps %s out of the compiled environment fingerprint', (name) => {
     const f = fixture()
     try {
       for (const value of ['/clone-a/worktrees/value', '/clone-b/worktrees/value']) {
@@ -333,4 +340,99 @@ describe('canonical public bundle evidence', () => {
       expect(JSON.stringify(changed)).not.toContain(SECRET)
     } finally { removeDir(f.root) }
   })
+
+  it('uses the captured compiler input identity at the actual Expo launch boundary, preserving the real variant', () => {
+    const f = fixture()
+    try {
+      const { getCompilerLaunchEnv } = require('../../scripts/build-web-safe')
+      const flags = { ...SSR_ENV, CI: '1', EXPO_NO_INTERACTIVE: '1', EXPO_PUBLIC_AI_ASSISTANT: '0',
+        EXPO_PUBLIC_NEW_FEATURE: 'controlled', METRAVEL_ANDROID_TOOLCHAIN_CONFIGURED: 'shell-a' }
+      const captured = captureContext(f.worktree, 'prod', flags)
+      const launch = { ...flags, BUNDLE_BUDGET_RUN_ID: captured.run_id, METRAVEL_ANDROID_TOOLCHAIN_CONFIGURED: 'shell-b' }
+      const child = getCompilerLaunchEnv(f.worktree, launch, ['-p', 'web', '-c', '--output-dir', 'isolated-web'])
+      for (const args of [
+        ['-p', 'web', '--dev'], ['--dev=false'], ['--no-minify'], ['--source-maps', 'inline'], ['--api-only'],
+        ['--no-ssg'], ['-p', 'ios'], ['--platform', 'all'], ['another-project'], ['--output-dir', '--dev'],
+        ['-p', 'web', '--platform', 'web'], ['--output-dir', 'one', '--output-dir', 'two'],
+      ]) expect(() => getCompilerLaunchEnv(f.worktree, launch, args)).toThrow('permits only -p web, --clear and --output-dir')
+      expect(child).toMatchObject({ EXPO_PUBLIC_AI_ASSISTANT: '0', EXPO_PUBLIC_NEW_FEATURE: 'controlled', CI: '1' })
+      expect(child).not.toHaveProperty('METRAVEL_ANDROID_TOOLCHAIN_CONFIGURED')
+      // Dotenv stays Expo-owned; never add a private parsed value to command env.
+      expect(child).not.toHaveProperty('META_FACEBOOK_CLIENT_TOKEN')
+      expect(resolveCompilerEnvironment(f.worktree, child).fingerprint).toBe(captured.compiled_env_fingerprint)
+      expect(captured.flags.EXPO_PUBLIC_AI_ASSISTANT).toBe('0')
+      expect(captured.compiler_env_keys).toContain('META_FACEBOOK_CLIENT_TOKEN')
+      expect(captured.compiler_env_keys).toContain('EXPO_PUBLIC_NEW_FEATURE')
+      expect(captured.compiler_env_keys).not.toContain('METRAVEL_ANDROID_TOOLCHAIN_CONFIGURED')
+      expect(JSON.stringify(shapeContext(captured))).not.toContain(SECRET)
+      expect(() => getCompilerLaunchEnv(f.worktree, { ...launch, EXPO_PUBLIC_AI_ASSISTANT: '1' })).toThrow('compiler context mismatch')
+      const omittedFlag = { ...launch, EXPO_PUBLIC_ADDED_FEATURE: '1' }
+      expect(() => getCompilerLaunchEnv(f.worktree, omittedFlag)).toThrow('added keys: EXPO_PUBLIC_ADDED_FEATURE')
+      expect(() => getCompilerLaunchEnv(f.worktree, { ...launch, EXPO_UNKNOWN_COMPILER_SWITCH: SECRET }))
+        .toThrow('Unclassified production web compiler environment variable(s): EXPO_UNKNOWN_COMPILER_SWITCH')
+      expect(() => getCompilerLaunchEnv(f.worktree, { ...launch, METRAVEL_UNKNOWN_SWITCH: SECRET })).toThrow('METRAVEL_UNKNOWN_SWITCH')
+      const assistantOn = captureContext(f.worktree, 'prod', { ...flags, EXPO_PUBLIC_AI_ASSISTANT: '1' })
+      expect(assistantOn.compiled_env_fingerprint).not.toBe(captured.compiled_env_fingerprint)
+      const onChild = getCompilerLaunchEnv(f.worktree, { ...launch, EXPO_PUBLIC_AI_ASSISTANT: '1', BUNDLE_BUDGET_RUN_ID: assistantOn.run_id })
+      expect(onChild.EXPO_PUBLIC_AI_ASSISTANT).toBe('1')
+      expect(resolveCompilerEnvironment(f.worktree, onChild).fingerprint).toBe(assistantOn.compiled_env_fingerprint)
+      expect(() => getCompilerLaunchEnv(f.worktree, launch)).toThrow('compiler context mismatch')
+      // Nonproduction exports are neither enrolled nor subjected to a stale canonical receipt.
+      expect(getCompilerLaunchEnv(f.worktree, { EXPO_UNKNOWN_DEV_SWITCH: 'local' }, ['--dev']))
+        .toHaveProperty('EXPO_UNKNOWN_DEV_SWITCH', 'local')
+    } finally { removeDir(f.root) }
+  })
+
+  it('rejects unknown inputs safely, verifies dotenv digests, and only permits old contexts for historical reads', () => {
+    const f = fixture()
+    try {
+      const contextPath = path.join(f.worktree, CONTEXT_FILE)
+      const env = { ...SSR_ENV, BUNDLE_BUDGET_RUN_ID: f.context.run_id }
+      expect(verifyCompilerEnvironment(f.worktree, env)).toMatchObject(env)
+      const captureError = () => resolveCompilerEnvironment(f.worktree, { ...SSR_ENV, METRAVEL_UNKNOWN_SWITCH: SECRET })
+      try { captureError(); throw new Error('Expected unknown compiler switch rejection') }
+      catch (error) { expect(String(error)).toContain('METRAVEL_UNKNOWN_SWITCH'); expect(String(error)).not.toContain(SECRET) }
+      fs.appendFileSync(path.join(f.worktree, '.env'), '\n# dotenv proof changes even when compiler values remain identical\n')
+      expect(() => verifyCompilerEnvironment(f.worktree, env)).toThrow('compiler context mismatch')
+      fs.copyFileSync(path.join(f.worktree, '.env.prod'), path.join(f.worktree, '.env'))
+      const { compiler_env_contract: _contract, compiler_env_keys: _keys, ...legacy } = f.context
+      expect(shapeContext(legacy)).not.toHaveProperty('compiler_env_keys')
+      expect(shapeContext(legacy).flags).not.toHaveProperty('EXPO_PUBLIC_AI_ASSISTANT')
+      fs.writeFileSync(contextPath, JSON.stringify(legacy))
+      expect(() => verifyCompilerEnvironment(f.worktree, env)).toThrow('compiler context mismatch')
+      for (const change of [
+        { compiler_env_contract: undefined }, { compiler_env_keys: ['META_FACEBOOK_CLIENT_TOKEN', 'META_FACEBOOK_CLIENT_TOKEN'] },
+        { compiler_env_keys: ['METRAVEL_ANDROID_TOOLCHAIN_CONFIGURED'] }, { compiler_env_keys: ['EXPO_PUBLIC_A'], public_env_keys: [] },
+        { compiler_env_keys: ['EXPO_UNKNOWN_PRIVATE_KEY'] },
+      ]) expect(() => shapeContext({ ...f.context, ...change })).toThrow('Invalid compiler environment diagnostics')
+      fs.rmSync(contextPath)
+      expect(() => verifyCompilerEnvironment(f.worktree, env)).toThrow('context unavailable or invalid')
+    } finally { removeDir(f.root) }
+  })
+
+
+  it('refuses inherited Expo loaded/config state that would decouple parsed evidence from actual loading', () => {
+    const f = fixture()
+    try {
+      const expoEnv = require('@expo/env')
+      const file = path.join(f.worktree, '.env')
+      const skipped: Record<string, string> = { __EXPO_ENV_LOADED: '[]' }
+      const skippedResult = expoEnv.loadEnvFiles([file], { systemEnv: skipped, silent: true })
+      expect(skippedResult.result).toBe('skipped')
+      expect(skipped).not.toHaveProperty('META_FACEBOOK_CLIENT_TOKEN')
+      const fresh: Record<string, string> = {}
+      const freshResult = expoEnv.loadEnvFiles([file], { systemEnv: fresh, silent: true })
+      expect(freshResult.result).toBe('loaded')
+      expect(fresh).toHaveProperty('META_FACEBOOK_CLIENT_TOKEN')
+      // The exact preloaded marker, even with no loaded keys, bypasses dotenv.
+      // Both capture and pre-spawn must reject rather than fabricate equivalence.
+      for (const [name, value] of [['__EXPO_ENV_LOADED', '[]'], ['__EXPO_CONFIG_MODE', 'development'], ['__EXPO_ENV_LOADED', '']]) {
+        const env = { ...SSR_ENV, [name]: value }
+        expect(() => captureContext(f.worktree, 'prod', env)).toThrow(`state is not allowed for canonical web export: ${name}`)
+        expect(() => verifyCompilerEnvironment(f.worktree, { ...env, BUNDLE_BUDGET_RUN_ID: f.context.run_id }))
+          .toThrow(`state is not allowed for canonical web export: ${name}`)
+      }
+    } finally { removeDir(f.root) }
+  })
+
 })

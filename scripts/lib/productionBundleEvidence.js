@@ -17,19 +17,42 @@ const git = (cwd, args) => execFileSync('git', args, {
 const SAFE_FLAGS = ['NODE_ENV', 'BABEL_ENV', 'EXPO_ENV', 'METRAVEL_WEB_OUTPUT', 'EXPO_PUBLIC_WEB_RUNTIME_SSR',
   'EXPO_PUBLIC_QUEST_WEB_RUNTIME_SSR', 'EXPO_PUBLIC_RNW_SLIM', 'EXPO_WEB_BUILD_MINIFY', 'EXPO_WEB_BUILD_GENERATE_SOURCE_MAP',
   'EXPO_PUBLIC_AI_SIMILAR_SOURCE', 'EXPO_PUBLIC_QUEST_LOCALE_HUBS', 'EXPO_PUBLIC_IS_LOCAL_API',
-  'EXPO_PUBLIC_E2E_SCREENSHOT_MODE', 'EXPO_PUBLIC_SHOW_DEVTOOLS']
+  'EXPO_PUBLIC_E2E_SCREENSHOT_MODE', 'EXPO_PUBLIC_SHOW_DEVTOOLS', 'EXPO_PUBLIC_AI_ASSISTANT']
 const SAFE_VALUES = new Set(['production', 'prod', 'server', 'static', 'service', 'true', 'false', '1', '0', ''])
 const BROWSER_ROOTS = /^(?:app|components|hooks|context|constants|utils|i18n|api|services|stores|types|screens|data|assets|metro-stubs|patches)\//
 const BROWSER_FILES = new Set(['entry.js', 'app.json', 'app.config.js', 'metro.config.js', 'babel.config.js', 'package.json', 'yarn.lock', 'tsconfig.json',
   'scripts/lib/granularChunkMerge.js', 'scripts/lib/scopedModuleIdFactory.js', 'scripts/lib/webChunkMetadataCodec.js', 'scripts/lib/webChunkMetadataRuntime.js',
   'scripts/lib/webMinifierConfig.js', 'scripts/lib/webOutput.js', 'scripts/lib/webRuntimeBrotli.js',
-  'scripts/lib/webExpoManifestTransformer.js'])
-const EXTRA_COMPILER_ENV = new Set(['NODE_ENV', 'BABEL_ENV', 'APP_ENV', 'API_TIMEOUT', 'IS_LOCAL_API', 'PROD_API_URL',
-  'META_FACEBOOK_CLIENT_TOKEN', 'CI', 'DISABLE_GH_STUB', 'DISABLE_REANIMATED_STUB', 'ANALYZE_BUNDLE', 'APP_MANIFEST', 'NODE_OPTIONS'])
-// Cache and script locations follow the clone path, the lane only orders requests to
-// prod: none reaches the bundle, and fingerprinting them ties the baseline to one clone.
-const NON_COMPILER_ENV = new Set(['METRAVEL_METRO_CACHE_DIR', 'EXPO_METRO_CACHE_OUTPUT_DIR', 'METRAVEL_PROD_LANE',
-  'METRAVEL_SOURCE_GATE_JS'])
+  'scripts/lib/webExpoManifestTransformer.js', 'scripts/lib/webCompilerEnvironment.js', 'scripts/build-web-safe.js'])
+const { COMPILER_ENV_CONTRACT, isSortedUnique, stripAndroidMarker,
+  resolveCompilerEnvironment } = require('./webCompilerEnvironment')
+
+// The canonical wrapper already supplies the exact web export overrides to
+// both invocations. Re-check the actual child launch against the captured run
+// and the same Expo parser before starting export; Expo still owns dotenv
+// loading, so do not inject extra parsed secrets into the child's environment.
+function verifyCompilerEnvironment(cwd, env) {
+  const childEnv = stripAndroidMarker(env)
+  const resolved = resolveCompilerEnvironment(cwd, childEnv)
+  let context, prodEnvFingerprint
+  try {
+    context = shapeContext(JSON.parse(fs.readFileSync(path.join(cwd, CONTEXT_FILE), 'utf8')))
+    prodEnvFingerprint = hash(fs.readFileSync(path.join(cwd, '.env.prod')))
+  }
+  catch { throw new Error('Canonical web export compiler context unavailable or invalid') }
+  if (context.run_id !== childEnv.BUNDLE_BUDGET_RUN_ID || context.compiler_env_contract !== COMPILER_ENV_CONTRACT
+      || context.compiled_env_fingerprint !== resolved.fingerprint
+      || JSON.stringify(context.compiler_env_keys) !== JSON.stringify(resolved.keys)
+      || JSON.stringify(context.dotenv_fingerprints) !== JSON.stringify(resolved.dotenv)
+      || context.prod_env_fingerprint !== prodEnvFingerprint) {
+    const expected = new Set(context.compiler_env_keys || [])
+    const actual = new Set(resolved.keys)
+    const onlyExpected = [...expected].filter(key => !actual.has(key))
+    const onlyActual = [...actual].filter(key => !expected.has(key))
+    throw new Error(`Canonical web export compiler context mismatch; missing keys: ${onlyExpected.join(', ') || '<none>'}; added keys: ${onlyActual.join(', ') || '<none>'}; compare sanitized compiler names and dotenv digests`)
+  }
+  return childEnv
+}
 
 function browserInputFingerprint(cwd, revision = 'HEAD') {
   const rows = git(cwd, ['ls-tree', '-r', revision]).split('\n').filter((row) => {
@@ -42,20 +65,13 @@ function browserInputFingerprint(cwd, revision = 'HEAD') {
 }
 
 function captureContext(cwd, envName, env = process.env) {
-  const expoEnv = require('@expo/env')
-  const effective = { ...env }
-  expoEnv.setNodeEnv('production', { systemEnv: effective })
-  const parsed = expoEnv.parseProjectEnv(cwd, { mode: 'production', systemEnv: effective, silent: true })
-  Object.assign(effective, { ...parsed.env, ...effective })
+  const { effective, keys, fingerprint, dotenv } = resolveCompilerEnvironment(cwd, env)
   const commonDir = path.resolve(cwd, git(cwd, ['rev-parse', '--git-common-dir']))
   const canonicalRoot = fs.realpathSync(path.dirname(commonDir))
   const projectRoot = fs.realpathSync(cwd)
   const expectedRoot = path.join(path.dirname(canonicalRoot), 'worktrees', 'deploy-prod')
   const dependencyRoot = fs.realpathSync(path.join(cwd, 'node_modules'))
   const expectedDependencies = fs.realpathSync(path.join(canonicalRoot, 'node_modules'))
-  const compiled = Object.entries(effective).filter(([key]) => !NON_COMPILER_ENV.has(key)
-    && (key.startsWith('EXPO_') || key.startsWith('METRAVEL_') || EXTRA_COMPILER_ENV.has(key)))
-    .sort(([a], [b]) => a.localeCompare(b))
   const flags = Object.fromEntries(SAFE_FLAGS.map((key) => [key, effective[key] == null ? '<unset>'
     : SAFE_VALUES.has(effective[key]) ? effective[key] : '<present; fingerprinted>']))
   const sourceSha = git(cwd, ['rev-parse', 'HEAD'])
@@ -74,9 +90,9 @@ function captureContext(cwd, envName, env = process.env) {
       expected_project_root: expectedRoot, expected_dependency_root: expectedDependencies,
       canonical: projectRoot === expectedRoot && dependencyRoot === expectedDependencies },
     flags,
-    compiled_env_fingerprint: hash(JSON.stringify(compiled)),
-    public_env_keys: compiled.filter(([key]) => key.startsWith('EXPO_PUBLIC_')).map(([key]) => key),
-    dotenv_fingerprints: parsed.files.map((file) => ({ name: path.basename(file), sha256: hash(fs.readFileSync(file)) })),
+    compiled_env_fingerprint: fingerprint, compiler_env_contract: COMPILER_ENV_CONTRACT, compiler_env_keys: keys,
+    public_env_keys: keys.filter(key => key.startsWith('EXPO_PUBLIC_')),
+    dotenv_fingerprints: dotenv,
     prod_env_fingerprint: hash(fs.readFileSync(path.join(cwd, `.env.${envName}`))),
     budget_fingerprint: hash(fs.readFileSync(path.join(cwd, 'config/bundle-budget.json'))),
     expo_public_config_fingerprint: publicConfigFingerprint,
@@ -103,16 +119,26 @@ function shapeContext(value) {
     layout[key] = value.layout[key]
   }
   layout.canonical = value.layout.canonical === true
-  const flags = Object.fromEntries(SAFE_FLAGS.map((key) => [key, SAFE_VALUES.has(value.flags?.[key])
+  const hasCompilerDiagnostics = Object.hasOwn(value, 'compiler_env_contract') || Object.hasOwn(value, 'compiler_env_keys')
+  const historicalFlags = SAFE_FLAGS.filter(key => key !== 'EXPO_PUBLIC_AI_ASSISTANT')
+  const flags = Object.fromEntries((hasCompilerDiagnostics ? SAFE_FLAGS : historicalFlags).map((key) => [key, SAFE_VALUES.has(value.flags?.[key])
     || ['<unset>', '<present; fingerprinted>'].includes(value.flags?.[key]) ? value.flags[key] : '<present; fingerprinted>']))
   const dotenv = (value.dotenv_fingerprints || []).map((file) => {
     if (!/^\.env(?:\.production(?:\.local)?|\.local)?$/.test(file.name) || !hex(file.sha256, 64)) throw new Error('Invalid dotenv fingerprint')
     return { name: file.name, sha256: file.sha256 }
   })
+  // Legacy receipts lack this pair and remain readable; a current export
+  // requires both fields and validates them against its own effective inputs.
+  if (hasCompilerDiagnostics && (value.compiler_env_contract !== COMPILER_ENV_CONTRACT
+      || !isSortedUnique(value.compiler_env_keys)
+      || JSON.stringify(value.public_env_keys) !== JSON.stringify(value.compiler_env_keys.filter(key => key.startsWith('EXPO_PUBLIC_'))))) {
+    throw new Error('Invalid compiler environment diagnostics')
+  }
   return { schema_version: 1, contract: CONTRACT, run_id: value.run_id, captured_at: value.captured_at,
     env: 'prod', source_sha: value.source_sha, source_dirty: value.source_dirty,
     browser_input_fingerprint: value.browser_input_fingerprint, layout, flags,
     compiled_env_fingerprint: value.compiled_env_fingerprint,
+    ...(hasCompilerDiagnostics ? { compiler_env_contract: COMPILER_ENV_CONTRACT, compiler_env_keys: value.compiler_env_keys } : {}),
     public_env_keys: (value.public_env_keys || []).filter((key) => typeof key === 'string' && /^EXPO_PUBLIC_[A-Z0-9_]+$/.test(key)),
     dotenv_fingerprints: dotenv, prod_env_fingerprint: value.prod_env_fingerprint, budget_fingerprint: value.budget_fingerprint,
     expo_public_config_fingerprint: value.expo_public_config_fingerprint, expo_public_config_source: value.expo_public_config_source,
@@ -282,7 +308,7 @@ function archiveEvidence({ worktree, canonicalRoot, sourceSha, logFile, exitCode
   return target
 }
 
-module.exports = { CONTEXT_FILE, CONTRACT, browserInputFingerprint, captureContext, shapeContext, archiveEvidence, validateCalibrationReference }
+module.exports = { CONTEXT_FILE, CONTRACT, browserInputFingerprint, captureContext, shapeContext, archiveEvidence, validateCalibrationReference, resolveCompilerEnvironment, verifyCompilerEnvironment }
 if (require.main === module) {
   try {
     const [command, ...args] = process.argv.slice(2)

@@ -67,8 +67,47 @@ function fileExists(filePath) {
 }
 
 
+// The canonical production wrapper only passes platform, output path and
+// optional cache clear. Expo's permissive argv also accepts --dev, source
+// maps, --no-minify, positional project roots and more; those are not measured
+// by the production context and must never enter an enrolled launch.
+function assertCanonicalExportArgs(args) {
+  const seen = new Set();
+  const fail = () => { throw new Error('Canonical production web export permits only -p web, --clear and --output-dir'); };
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    let kind;
+    if (arg === '-c' || arg === '--clear') kind = 'clear';
+    else if (arg === '-p' || arg === '--platform') {
+      kind = 'platform';
+      if (args[++i] !== 'web') fail();
+    } else if (arg === '--output-dir') {
+      kind = 'output';
+      const target = args[++i];
+      if (typeof target !== 'string' || !target || target.startsWith('-')) fail();
+    } else fail();
+    if (seen.has(kind)) fail();
+    seen.add(kind);
+  }
+}
+
+function getCompilerLaunchEnv(projectRoot, env = process.env, argv = []) {
+  const launchEnv = {
+    ...env,
+    CI: '1',
+    EXPO_NO_INTERACTIVE: env.EXPO_NO_INTERACTIVE || '1',
+  };
+  // Only the canonical production wrapper captures a run id. Verify the
+  // exact compiler input identity before touching output or starting Metro;
+  // standalone development/nonprod exports keep their existing behavior.
+  if (!launchEnv.BUNDLE_BUDGET_RUN_ID) return launchEnv;
+  assertCanonicalExportArgs(argv);
+  return require('./lib/productionBundleEvidence').verifyCompilerEnvironment(projectRoot, launchEnv);
+}
+
 function main() {
   const outputMode = resolveWebOutput();
+  const childEnv = getCompilerLaunchEnv(rootDir, process.env, process.argv.slice(2));
   // Share the cross-session build mutex with build-web-prod.js. When this
   // wrapper is spawned BY the prod build (which already holds the lock),
   // MT_BUILD_LOCK_OWNED=1 is inherited and acquireBuildLock() is a no-op.
@@ -106,9 +145,7 @@ function main() {
       cwd: rootDir,
       stdio: 'inherit',
       env: {
-        ...process.env,
-        CI: '1',
-        EXPO_NO_INTERACTIVE: process.env.EXPO_NO_INTERACTIVE || '1',
+        ...childEnv,
         ...(isolatedExpoTempDir
           ? {
               TMPDIR: isolatedExpoTempDir,
@@ -235,6 +272,7 @@ function main() {
 
 module.exports = {
   createIsolatedExpoTempDir,
+  getCompilerLaunchEnv,
   getExpoExportArgs,
   getPassthroughArgs,
   hasPlatformFlag,
