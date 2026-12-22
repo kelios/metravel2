@@ -38,6 +38,7 @@ const PERSONAL_KEY_ROOTS = new Set<string>([
   'security',
   'strava',
   'telegram-link',
+  'trip-chat',
   'trip-chat-messages',
   'trip-notifications',
   'user-blocked',
@@ -182,6 +183,7 @@ describe('#1829 владелец в ключах кэша', () => {
       ['stravaActivities', (id: string) => queryKeys.stravaActivities(id, { page: 1 })],
       ['stravaActivity', (id: string) => queryKeys.stravaActivity(id, 7)],
       ['stravaStatus', (id: string) => queryKeys.stravaStatus(id)],
+      ['tripChat', (id: string) => queryKeys.tripChat(id, 7)],
       ['tripChatMessages', (id: string) => queryKeys.tripChatMessages(id, 7)],
       ['tripMyApplications', (id: string) => queryKeys.tripMyApplications(id)],
       ['tripNotifications', (id: string) => queryKeys.tripNotifications(id)],
@@ -242,6 +244,7 @@ describe('#1829 офлайн-персист уносит на диск толь�
       queryKeys.mySubscriptions('A'),
       queryKeys.myTelegramLink('A'),
       queryKeys.achievementsMe('A', 'ru'),
+      queryKeys.tripChat('A', 7),
       queryKeys.tripChatMessages('A', 7),
     ]
 

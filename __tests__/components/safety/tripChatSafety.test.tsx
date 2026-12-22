@@ -5,7 +5,13 @@ import { render as rtlRender } from '@testing-library/react-native'
 
 import { createQueryWrapper } from '../../helpers/testQueryClient'
 
-jest.mock('@/stores/authStore', () => require('../../helpers/contentSafetyMocks').authStoreMock)
+jest.mock('@/stores/authStore', () => {
+  const { authStoreMock, mockAuthState } = require('../../helpers/contentSafetyMocks')
+  return {
+    useAuthStore: Object.assign(authStoreMock.useAuthStore, { getState: () => mockAuthState }),
+    getAuthSessionGeneration: () => 0,
+  }
+})
 jest.mock('@/api/userSafety', () => require('../../helpers/contentSafetyMocks').userSafetyApiMock)
 jest.mock('@/utils/toast', () => ({ showToast: jest.fn(() => Promise.resolve()) }))
 jest.mock('@/api/tripChat', () => ({

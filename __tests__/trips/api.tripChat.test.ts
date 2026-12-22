@@ -4,7 +4,7 @@
 delete process.env.EXPO_PUBLIC_TRIPS_MOCK
 
 jest.mock('@/api/client', () => ({
-  apiClient: { get: jest.fn(), post: jest.fn(), patch: jest.fn() },
+  apiClient: { get: jest.fn(), request: jest.fn(), post: jest.fn(), patch: jest.fn() },
   ApiError: class ApiError extends Error {
     status: number
     constructor(status: number, message?: string) {
@@ -190,6 +190,37 @@ describe('fetchTripChatMessages', () => {
     expect(url).toContain('limit=20')
   })
 
+  it('uses the exclusive descending cursor with guarded cancellable transport', async () => {
+    const request = apiClient.request as jest.MockedFunction<typeof apiClient.request>
+    request.mockResolvedValueOnce([messageDto({ id: 49 })] as never)
+    const controller = new AbortController()
+    const beforeFetch = jest.fn()
+    expect(await fetchTripChatMessages(99, { direction: 'desc', cursor: '50', limit: 50, signal: controller.signal, beforeFetch }))
+      .toEqual([expect.objectContaining({ id: 49, threadId: 99 })])
+    expect(request).toHaveBeenCalledWith('/trip-chats/99/messages/?direction=desc&cursor=50&limit=50',
+      { method: 'GET', signal: controller.signal, beforeFetch })
+    expect(beforeFetch).toHaveBeenCalledTimes(2)
+  })
+
+  it('uses explicit ascending cursor for bounded newer reads, rejects backwards IDs', async () => {
+    mockGet.mockResolvedValueOnce([messageDto({ id: 51 })] as never)
+    expect(await fetchTripChatMessages(99, { direction: 'asc', cursor: '50', limit: 50 }))
+      .toEqual([expect.objectContaining({ id: 51 })])
+    expect(mockGet).toHaveBeenCalledWith('/trip-chats/99/messages/?direction=asc&cursor=50&limit=50')
+    mockGet.mockResolvedValueOnce([messageDto({ id: 49 })] as never)
+    await expect(fetchTripChatMessages(99, { direction: 'asc', cursor: '50' })).rejects.toThrow('Invalid trip chat message page')
+  })
+
+  it('does not report malformed, foreign, hidden or nonexclusive descending pages as empty history', async () => {
+    for (const payload of [null, [messageDto({ thread: 999 })], [messageDto({ is_hidden: true })], [messageDto({ id: 50 })]]) {
+      mockGet.mockResolvedValueOnce(payload as never)
+      await expect(fetchTripChatMessages(99, { direction: 'desc', cursor: '50', limit: 50 })).rejects.toThrow('Invalid trip chat message page')
+    }
+    ;(global as any).__DEV__ = true
+    mockGet.mockRejectedValueOnce(new (ApiError as any)(404))
+    await expect(fetchTripChatMessages(99, { direction: 'desc' })).rejects.toBeInstanceOf(ApiError)
+  })
+
   it('tolerates non-array API response (returns empty)', async () => {
     mockGet.mockResolvedValueOnce(null as never)
     const messages = await fetchTripChatMessages(99)
@@ -342,7 +373,7 @@ describe('fetchTripChat with EXPO_PUBLIC_TRIPS_MOCK=true', () => {
 
   it('returns mock thread without calling apiClient', async () => {
     jest.mock('@/api/client', () => ({
-      apiClient: { get: jest.fn(), post: jest.fn(), patch: jest.fn() },
+      apiClient: { get: jest.fn(), request: jest.fn(), post: jest.fn(), patch: jest.fn() },
       ApiError: class ApiError extends Error {
         status: number
         constructor(status: number, message?: string) {

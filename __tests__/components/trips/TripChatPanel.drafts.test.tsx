@@ -7,6 +7,7 @@ import { queryKeys } from '@/api/queryKeys'
 
 const mockAuth = { isAuthenticated: true, userId: '1' }
 const mockSend = jest.fn()
+const mockRead = jest.fn()
 const mockThreads = jest.fn()
 const mockMessages = jest.fn()
 jest.mock('@/stores/authStore', () => ({
@@ -16,12 +17,15 @@ jest.mock('@/stores/authStore', () => ({
 jest.mock('@/api/userSafety', () => require('../../helpers/contentSafetyMocks').userSafetyApiMock)
 jest.mock('@/api/tripChat', () => ({
   fetchTripChat: (id: number) => mockThreads(id),
-  fetchTripChatMessages: (id: number) => mockMessages(id),
+  fetchTripChatMessages: (id: number, options?: unknown) => mockMessages(id, options),
   sendTripMessage: (input: unknown, beforeFetch?: () => void) => {
     beforeFetch?.()
     return mockSend(input)
   },
-  markTripChatRead: jest.fn(async () => ({})),
+  markTripChatRead: (threadId: number, lastId: number, beforeFetch: () => void) => {
+    beforeFetch()
+    return mockRead(threadId, lastId)
+  },
 }))
 const thread = (id=99, archived=false): TripChatThread => ({
   tripId:id,threadId:id+100,status:archived?'archived':'active',canPost:!archived,participants:[1,2,3],unreadCount:0,
@@ -38,6 +42,7 @@ beforeEach(()=>{
   onlineManager.setOnline(true)
   mockThreads.mockImplementation((id:number)=>Promise.resolve(thread(id)))
   mockMessages.mockResolvedValue([])
+  mockRead.mockImplementation(async (threadId, id) => ({ threadId, lastReadMessageId: id, unreadCount: 0 }))
 })
 afterEach(()=>onlineManager.setOnline(true))
 describe('#4707 group draft preservation',()=>{
@@ -67,7 +72,7 @@ describe('#4707 group draft preservation',()=>{
     await fireEvent.changeText(ui.getByLabelText(inputName),'restricted draft')
     await fireEvent.press(ui.getByLabelText(sendName))
     await waitFor(()=>expect(mockSend).toHaveBeenCalledTimes(1))
-    await act(async()=>{ui.client.setQueryData(queryKeys.tripChat(99),thread(99,true));reject(Object.assign(new Error('archived'),{status:403}))})
+    await act(async()=>{ui.client.setQueryData(queryKeys.tripChat('1',99),thread(99,true));reject(Object.assign(new Error('archived'),{status:403}))})
     await ui.findByText('restricted draft')
     expect(ui.queryByLabelText(sendName)).toBeNull()
     expect(mockSend).toHaveBeenCalledTimes(1)
@@ -83,7 +88,7 @@ describe('#4707 group draft preservation',()=>{
     await fireEvent.changeText(ui.getByLabelText(inputName),'paused restricted draft')
     await fireEvent.press(ui.getByLabelText(sendName))
     await waitFor(()=>expect(ui.client.getMutationCache().getAll()[0].state.isPaused).toBe(true))
-    await act(async()=>{ui.client.setQueryData(queryKeys.tripChat(99),thread(99,true));onlineManager.setOnline(true);await ui.client.resumePausedMutations()})
+    await act(async()=>{ui.client.setQueryData(queryKeys.tripChat('1',99),thread(99,true));onlineManager.setOnline(true);await ui.client.resumePausedMutations()})
     await ui.findByText('paused restricted draft')
     expect(mockSend).not.toHaveBeenCalled()
     expect(ui.queryByLabelText(sendName)).toBeNull()
@@ -102,4 +107,118 @@ describe('#4708 group author attribution',()=>{
     expect(ui.getByText('Автор недоступен')).toBeTruthy()
     expect(ui.queryByText('private@example.test')).toBeNull()
   })
+})
+
+
+describe('#4709 archived group history', () => {
+  it('does not present cached history or a composer after the older page is forbidden', async () => {
+    const rows = Array.from({ length: 50 }, (_, i) => item(120 - i, 2, 'visible ' + (120 - i)))
+    mockMessages.mockResolvedValueOnce(rows).mockRejectedValueOnce(Object.assign(new Error('forbidden'), { status: 403 }))
+    const ui = await setup()
+    await ui.findByTestId('trip-chat-load-older')
+    await fireEvent.press(ui.getByTestId('trip-chat-load-older'))
+    await ui.findByText('Не удалось загрузить чат поездки')
+    expect(ui.queryByTestId('trip-chat-history')).toBeNull()
+    expect(ui.queryByTestId('trip-chat-load-older')).toBeNull()
+    expect(ui.queryByLabelText(sendName)).toBeNull()
+    expect(mockSend).not.toHaveBeenCalled()
+  })
+
+  it('stays visibly offline without queueing an older-page request', async () => {
+    const rows = Array.from({ length: 50 }, (_, i) => item(120 - i, 2, 'visible ' + (120 - i)))
+    mockMessages.mockResolvedValue(rows)
+    const ui = await setup()
+    await ui.findByTestId('trip-chat-load-older')
+    await act(async () => { onlineManager.setOnline(false) })
+    await ui.findByText('Нет соединения. Для загрузки сообщений нужен интернет.')
+    await fireEvent.press(ui.getByTestId('trip-chat-load-older'))
+    expect(mockMessages).toHaveBeenCalledTimes(1)
+    expect(ui.queryByTestId('trip-chat-history')).toBeTruthy()
+  })
+
+  it('loads previous pages only on demand and preserves read-only archive', async () => {
+    mockThreads.mockResolvedValue(thread(99, true))
+    const rows = Array.from({ length: 120 }, (_, i) => item(120 - i, 2, 'row ' + (120 - i)))
+    mockMessages.mockImplementation((_id: number, options: { cursor?: string; limit: number }) =>
+      Promise.resolve(rows.filter(row => !options.cursor || row.id < Number(options.cursor)).slice(0, options.limit)))
+    const ui = await setup()
+    const older = () => ui.getByTestId('trip-chat-load-older')
+    await ui.findByTestId('trip-chat-load-older')
+    expect(mockMessages).toHaveBeenCalledTimes(1)
+    expect(ui.queryByLabelText(sendName)).toBeNull()
+    await fireEvent.press(older())
+    await waitFor(() => expect(mockMessages).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(ui.getByTestId('trip-chat-load-older').props.accessibilityState?.disabled).toBe(false))
+    await fireEvent.press(older())
+    await waitFor(() => expect(mockMessages).toHaveBeenCalledTimes(3))
+    await waitFor(() => expect(ui.queryByTestId('trip-chat-load-older')).toBeNull())
+    expect(mockMessages.mock.calls.map(([, options]) => options.cursor)).toEqual([undefined, '71', '21'])
+    expect(mockSend).not.toHaveBeenCalled()
+  })
+})
+
+
+it('retries a failed mark-read only on explicit refresh, never a render loop', async () => {
+  mockThreads.mockResolvedValue({ ...thread(99), unreadCount: 1 })
+  mockMessages.mockResolvedValueOnce([item(8, 2, 'unread fixture')]).mockResolvedValue([])
+  mockRead.mockRejectedValueOnce(new Error('synthetic read failure'))
+  const ui = await setup()
+  await ui.findByText('Не удалось отметить чат прочитанным. Обновите сообщения для повтора.')
+  expect(mockRead).toHaveBeenCalledTimes(1)
+  expect(mockRead).toHaveBeenLastCalledWith(199, 8)
+  await act(async () => {})
+  expect(mockRead).toHaveBeenCalledTimes(1)
+  await fireEvent.press(ui.getByTestId('trip-chat-refresh-latest'))
+  await waitFor(() => expect(mockRead).toHaveBeenCalledTimes(2))
+  await waitFor(() => expect(ui.queryByText('Не удалось отметить чат прочитанным. Обновите сообщения для повтора.')).toBeNull())
+  expect(mockRead).toHaveBeenLastCalledWith(199, 8)
+})
+
+
+it('marks a new incoming message after initial thread unread count was zero', async () => {
+  mockThreads.mockResolvedValue({ ...thread(99), unreadCount: 0 })
+  mockMessages.mockResolvedValueOnce([item(8, 1, 'already read fixture')])
+    .mockResolvedValueOnce([item(9, 2, 'new incoming fixture')])
+  const ui = await setup()
+  await ui.findByText('already read fixture')
+  expect(mockRead).not.toHaveBeenCalled()
+  await fireEvent.press(ui.getByTestId('trip-chat-refresh-latest'))
+  await ui.findByText('new incoming fixture')
+  await waitFor(() => expect(mockRead).toHaveBeenCalledTimes(1))
+  expect(mockRead).toHaveBeenLastCalledWith(199, 9)
+  await act(async () => {})
+  expect(mockRead).toHaveBeenCalledTimes(1)
+})
+
+it('marks the next incoming ID after a pending mark settles with unread count zero', async () => {
+  mockThreads.mockResolvedValue({ ...thread(99), unreadCount: 1 })
+  mockMessages.mockResolvedValueOnce([item(8, 2, 'first unread fixture')])
+    .mockResolvedValueOnce([item(9, 2, 'arrived during mark fixture')])
+  let settle!: (result: { threadId: number; lastReadMessageId: number; unreadCount: number }) => void
+  mockRead.mockImplementationOnce(() => new Promise(resolve => { settle = resolve }))
+  const ui = await setup()
+  await waitFor(() => expect(mockRead).toHaveBeenCalledWith(199, 8))
+  await fireEvent.press(ui.getByTestId('trip-chat-refresh-latest'))
+  await ui.findByText('arrived during mark fixture')
+  expect(mockRead).toHaveBeenCalledTimes(1)
+  await act(async () => { settle({ threadId: 199, lastReadMessageId: 8, unreadCount: 0 }) })
+  await waitFor(() => expect(mockRead).toHaveBeenCalledTimes(2))
+  expect(mockRead).toHaveBeenLastCalledWith(199, 9)
+})
+
+
+it('acknowledges incoming initial-head messages even if earlier metadata snapshot said unread zero', async () => {
+  mockThreads.mockResolvedValue({ ...thread(99), unreadCount: 0 })
+  let resolveHead!: (items: TripChatMessage[]) => void
+  mockMessages.mockImplementationOnce(() => new Promise<TripChatMessage[]>(resolve => { resolveHead = resolve }))
+  const ui = await setup()
+  await waitFor(() => expect(mockMessages).toHaveBeenCalledTimes(1))
+  expect(mockRead).not.toHaveBeenCalled()
+  // The head arrives after the metadata snapshot, including incoming and own.
+  await act(async () => { resolveHead([item(12, 1, 'own'), item(11, 2, 'late incoming'), item(10, 2, 'older incoming')]) })
+  await ui.findByText('late incoming')
+  await waitFor(() => expect(mockRead).toHaveBeenCalledTimes(1))
+  expect(mockRead).toHaveBeenLastCalledWith(199, 11)
+  await act(async () => {})
+  expect(mockRead).toHaveBeenCalledTimes(1)
 })

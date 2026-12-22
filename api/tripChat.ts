@@ -2,7 +2,7 @@
 // Слой чата участников поездки (Sprint 15 / блок 6, тикеты #418/#422).
 // Production contract verified by board #919:
 //   thread/статус   GET  /api/trips/{trip_id}/chat/
-//   сообщения       GET  /api/trip-chats/{thread_id}/messages/?cursor={cursor}&limit={n}
+//   сообщения       GET  /api/trip-chats/{thread_id}/messages/?direction=desc&cursor={cursor}&limit={n}
 //   отправить       POST /api/trip-chats/{thread_id}/messages/   { text }
 //   пометить чит.   POST /api/trip-chats/{thread_id}/mark-read/  { last_read_message_id? }
 // Когда поездка completed → chat отдаёт status="archived", can_post=false, POST → 403.
@@ -61,7 +61,8 @@ interface TripChatMessageDto {
   thread: number
   sender: number
   text: string
-  created_at: string
+  created_at: string | null
+  is_hidden?: boolean
 }
 
 interface MarkTripChatReadDto {
@@ -86,7 +87,7 @@ const mapMessage = (dto: TripChatMessageDto): TripChatMessage => ({
   threadId: dto.thread,
   senderId: dto.sender,
   text: dto.text,
-  createdAt: dto.created_at,
+  createdAt: dto.created_at ?? '',
 })
 
 const mapMarkRead = (dto: MarkTripChatReadDto): MarkTripChatReadResult => ({
@@ -157,14 +158,25 @@ const seedMockMessages = (threadId: number): TripChatMessage[] => {
 
 // ── Публичные fetch-функции ─────────────────────────────────────────────────
 
-export async function fetchTripChat(tripId: number | string): Promise<TripChatThread> {
+type TripChatReadOptions = { signal?: AbortSignal; beforeFetch?: () => void }
+
+export async function fetchTripChat(tripId: number | string, options?: TripChatReadOptions): Promise<TripChatThread> {
   const tripIdNum = Number(tripId)
+  options?.beforeFetch?.()
   if (USE_MOCK) return mockThread(tripIdNum)
   try {
-    const dto = await apiClient.get<TripChatThreadDto>(`/trips/${tripId}/chat/`)
+    const endpoint = `/trips/${tripId}/chat/`
+    const dto = options
+      ? await apiClient.request<TripChatThreadDto>(endpoint, { method: 'GET', ...options })
+      : await apiClient.get<TripChatThreadDto>(endpoint)
+    options?.beforeFetch?.()
+    if (options && (dto?.trip !== tripIdNum || !Number.isSafeInteger(dto.thread) || dto.thread <= 0
+        || !['planned', 'active', 'archived'].includes(dto.status) || typeof dto.can_post !== 'boolean')) {
+      throw new Error('Invalid trip chat thread')
+    }
     return mapThread(dto)
   } catch (error) {
-    if (shouldFallbackToMock(error)) {
+    if (!options && shouldFallbackToMock(error)) {
       devWarn('[trip-chat] thread → mock fallback')
       return mockThread(tripIdNum)
     }
@@ -172,25 +184,52 @@ export async function fetchTripChat(tripId: number | string): Promise<TripChatTh
   }
 }
 
+type TripChatMessageOptions = TripChatReadOptions & { cursor?: string; limit?: number; direction?: 'asc' | 'desc' }
+
+const mockMessagePage = (threadId: number, options?: TripChatMessageOptions) => {
+  const descending = options?.direction === 'desc'
+  const cursor = options?.cursor ? Number(options.cursor) : undefined
+  return [...seedMockMessages(threadId)]
+    .filter(row => cursor === undefined || (descending ? row.id < cursor : row.id > cursor))
+    .sort((a, b) => descending ? b.id - a.id : a.id - b.id)
+    .slice(0, options?.limit ?? 50)
+}
+
 export async function fetchTripChatMessages(
   threadId: number | string,
-  options?: { cursor?: string; limit?: number },
+  options?: TripChatMessageOptions,
 ): Promise<TripChatMessage[]> {
   const threadIdNum = Number(threadId)
-  if (USE_MOCK) return seedMockMessages(threadIdNum)
+  options?.beforeFetch?.()
+  if (USE_MOCK) return mockMessagePage(threadIdNum, options)
   const params = new URLSearchParams()
+  if (options?.direction) params.set('direction', options.direction)
   if (options?.cursor) params.set('cursor', options.cursor)
   if (options?.limit != null) params.set('limit', String(options.limit))
   const query = params.toString()
   try {
-    const dto = await apiClient.get<TripChatMessageDto[]>(
-      `/trip-chats/${threadId}/messages/${query ? `?${query}` : ''}`,
-    )
+    const endpoint = `/trip-chats/${threadId}/messages/${query ? `?${query}` : ''}`
+    const dto = options?.beforeFetch || options?.signal
+      ? await apiClient.request<TripChatMessageDto[]>(endpoint, { method: 'GET', signal: options.signal, beforeFetch: options.beforeFetch })
+      : await apiClient.get<TripChatMessageDto[]>(endpoint)
+    options?.beforeFetch?.()
+    if (options?.direction) {
+      const descending = options.direction === 'desc'
+      const cursor = options.cursor ? Number(options.cursor) : descending ? Infinity : 0
+      if (!Array.isArray(dto) || dto.length > (options.limit ?? 50) || dto.some(row =>
+        !row || row.thread !== threadIdNum || !Number.isSafeInteger(row.id) || row.id <= 0
+        || (descending ? row.id >= cursor : row.id <= cursor) || !Number.isSafeInteger(row.sender) || row.sender <= 0
+        || typeof row.text !== 'string' || (row.created_at !== null && typeof row.created_at !== 'string')
+        || row.is_hidden === true)) {
+        throw new Error('Invalid trip chat message page')
+      }
+    }
     return (Array.isArray(dto) ? dto : []).map(mapMessage)
   } catch (error) {
-    if (shouldFallbackToMock(error)) {
+    // A real history/authorization failure must not look like fake history.
+    if (options?.direction !== 'desc' && !options?.beforeFetch && !options?.signal && shouldFallbackToMock(error)) {
       devWarn('[trip-chat] messages → mock fallback')
-      return seedMockMessages(threadIdNum)
+      return mockMessagePage(threadIdNum, options)
     }
     throw error
   }
@@ -223,8 +262,7 @@ export async function sendTripMessage(
       : await apiClient.post<TripChatMessageDto>(endpoint, { text: input.text })
     return mapMessage(dto)
   } catch (error) {
-    if (shouldFallbackToMock(error)) {
-      beforeFetch?.()
+    if (!beforeFetch && shouldFallbackToMock(error)) {
       devWarn('[trip-chat] send → mock fallback')
       return mockResult()
     }
@@ -235,7 +273,9 @@ export async function sendTripMessage(
 export async function markTripChatRead(
   threadId: number | string,
   lastReadMessageId?: number,
+  beforeFetch?: () => void,
 ): Promise<MarkTripChatReadResult> {
+  beforeFetch?.()
   const threadIdNum = Number(threadId)
   const mockResult = (): MarkTripChatReadResult => ({
     threadId: threadIdNum,
@@ -244,13 +284,15 @@ export async function markTripChatRead(
   })
   if (USE_MOCK) return mockResult()
   try {
-    const dto = await apiClient.post<MarkTripChatReadDto>(
-      `/trip-chats/${threadId}/mark-read/`,
-      lastReadMessageId != null ? { last_read_message_id: lastReadMessageId } : {},
-    )
+    const endpoint = `/trip-chats/${threadId}/mark-read/`
+    const payload = lastReadMessageId != null ? { last_read_message_id: lastReadMessageId } : {}
+    const dto = beforeFetch
+      ? await apiClient.post<MarkTripChatReadDto>(endpoint, payload, undefined, { beforeFetch })
+      : await apiClient.post<MarkTripChatReadDto>(endpoint, payload)
+    beforeFetch?.()
     return mapMarkRead(dto)
   } catch (error) {
-    if (shouldFallbackToMock(error)) {
+    if (!beforeFetch && shouldFallbackToMock(error)) {
       devWarn('[trip-chat] mark-read → mock fallback')
       return mockResult()
     }

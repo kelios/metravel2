@@ -9,7 +9,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
 jest.mock('@/api/tripChat', () => ({
   fetchTripChat: jest.fn(async () => ({ id: 1, can_post: true })),
-  fetchTripChatMessages: jest.fn(async () => [{ id: 1, text: 'secret' }]),
+  fetchTripChatMessages: jest.fn(async () => [{ id: 1, threadId: 7, senderId: 8, text: 'secret', createdAt: '' }]),
   markTripChatRead: jest.fn(async () => ({})),
   sendTripMessage: jest.fn(async () => ({ id: 2, text: 'sent' })),
 }))
@@ -18,7 +18,8 @@ jest.mock('@/api/tripChat', () => ({
 // собрал бы ключ с `undefined` — состояние, которого в сторе не бывает.
 const authRef = { isAuthenticated: false, userId: null as string | null }
 jest.mock('@/stores/authStore', () => ({
-  useAuthStore: (selector: (state: typeof authRef) => unknown) => selector(authRef),
+  useAuthStore: Object.assign((selector: (state: typeof authRef) => unknown) => selector(authRef), { getState: () => authRef }),
+  getAuthSessionGeneration: () => 0,
 }))
 
 import { useTripChat, useTripChatMessages } from '@/hooks/useTripChatApi'
@@ -53,8 +54,8 @@ describe('useTripChatMessages auth gate (#1829)', () => {
     authRef.userId = '7'
     const { result } = await renderHook(() => useTripChatMessages(7), { wrapper })
 
-    await waitFor(() => expect(result.current.data).toEqual([{ id: 1, text: 'secret' }]))
-    expect(mockMessages).toHaveBeenCalledWith(7)
+    await waitFor(() => expect(result.current.data?.pages[0].items).toEqual([{ id: 1, threadId: 7, senderId: 8, text: 'secret', createdAt: '' }]))
+    expect(mockMessages).toHaveBeenCalledWith(7, expect.objectContaining({ direction: 'desc', limit: 50 }))
   })
 
   // Гейт списка сообщений обязан совпадать с гейтом самого треда: иначе один из
@@ -68,6 +69,6 @@ describe('useTripChatMessages auth gate (#1829)', () => {
     authRef.userId = '7'
     const signedIn = await renderHook(() => useTripChat(7), { wrapper })
     await waitFor(() => expect(signedIn.result.current.data).toBeTruthy())
-    expect(mockThread).toHaveBeenCalledWith(7)
+    expect(mockThread).toHaveBeenCalledWith(7, expect.objectContaining({ signal: expect.anything(), beforeFetch: expect.any(Function) }))
   })
 })

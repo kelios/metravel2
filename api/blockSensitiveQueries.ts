@@ -251,6 +251,9 @@ const findEntry = (queryKey: QueryKey): SensitiveEntry | undefined => {
  * dispatch кэша.
  */
 const advancePastEmptiedPage = (query: Query) => {
+  // A chat retains its explicit server cursor even with zero visible rows.
+  // Older history is user-requested; never auto-scan a private chat.
+  if (query.queryKey[0] === 'trip-chat-messages') return
   if (!isLastPageEmptiedByBlock(query.state.data)) return
   void Promise.resolve().then(() => {
     if (query.state.status !== 'success' || query.state.fetchStatus !== 'idle' || !isLastPageEmptiedByBlock(query.state.data)) return

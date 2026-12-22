@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -9,8 +9,13 @@ import {
   Text,
   TextInput,
   View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
 } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
+import { onlineManager } from '@tanstack/react-query'
+import Button from '@/components/ui/Button'
+import ButtonGroup from '@/components/ui/ButtonGroup'
 
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme'
@@ -23,6 +28,7 @@ import { captureSettingsOwnerScope } from '@/utils/settingsOwnerScope'
 import type { TripParticipant } from '@/api/plannedTrips'
 import type { TripChatMessage, TripChatStatus } from '@/api/tripChat'
 import {
+  chronologicalTripChatMessages,
   useMarkTripChatRead,
   useSendTripMessage,
   useTripChat,
@@ -51,21 +57,16 @@ function formatTime(createdAt: string): string {
   }
 }
 
-function sortByCreatedAsc(messages: TripChatMessage[]): TripChatMessage[] {
-  return [...messages].sort((a, b) => {
-    const da = new Date(a.createdAt).getTime()
-    const db = new Date(b.createdAt).getTime()
-    if (da !== db) return da - db
-    return a.id - b.id
-  })
-}
+const subscribeOnline = (onChange: () => void) => onlineManager.subscribe(onChange)
+const readOnline = () => onlineManager.isOnline()
+const isAccessError = (error: unknown) => [401, 403, 404].includes(Number((error as { status?: unknown } | null)?.status))
 
 type TripChatProps = { tripId: number; participants?: Pick<TripParticipant, 'id' | 'name'>[] }
 
 export function TripChatPanel({ tripId, participants = [] }: TripChatProps) {
   const owner = useAuthStore((s) => s.isAuthenticated ? s.userId : null)
   const threadQuery = useTripChat(tripId)
-  const threadId = threadQuery.data?.threadId ?? null
+  const threadId = owner && !isAccessError(threadQuery.error) ? threadQuery.data?.threadId ?? null : null
   return <ScopedTripChat
     key={JSON.stringify([owner, tripId, threadId])}
     tripId={tripId} participants={participants} owner={owner} threadQuery={threadQuery}
@@ -80,45 +81,135 @@ function ScopedTripChat({ tripId, participants, owner, threadQuery }: Required<T
   const styles = useMemo(() => createStyles(colors), [colors])
   const currentUserIdNum = owner == null ? null : Number(owner)
   const names = useMemo(() => new Map(participants.map(p => [p.id, p.name])), [participants])
-  const thread = threadQuery.data
+  const thread = owner && !isAccessError(threadQuery.error) ? threadQuery.data : undefined
   const threadId = thread?.threadId ?? null
 
   const messagesQuery = useTripChatMessages(threadId)
   const sendMutation = useSendTripMessage()
-  const markRead = useMarkTripChatRead(threadId)
+  const markRead = useMarkTripChatRead(threadId, tripId)
 
   const isArchived = thread?.status === 'archived' || thread?.canPost === false
 
+  const accessDenied = isAccessError(messagesQuery.error)
   const messages = useMemo(
-    () => sortByCreatedAsc(messagesQuery.data ?? []),
-    [messagesQuery.data],
+    () => accessDenied ? [] : chronologicalTripChatMessages(messagesQuery.data),
+    [messagesQuery.data, accessDenied],
   )
+  const online = useSyncExternalStore(subscribeOnline, readOnline, readOnline)
+  const listRef = useRef<FlatList<TripChatMessage>>(null)
+  const initialScrollRef = useRef(false)
+  const scrollOffsetRef = useRef(0)
+  const contentHeightRef = useRef(0)
+  const prependRef = useRef<{ firstId: number | undefined; height: number; offset: number } | null>(null)
+  const olderRequest = useRef(false)
+  const firstId = messages[0]?.id
 
-  // Пометить тред прочитанным после загрузки сообщений (один раз на набор).
-  const lastMarkedRef = useRef<number | null>(null)
-  useEffect(() => {
-    if (!threadId || messages.length === 0) return
-    if (!thread || thread.unreadCount === 0) return
-    const lastId = messages[messages.length - 1]?.id
-    if (lastId == null || lastMarkedRef.current === lastId) return
-    lastMarkedRef.current = lastId
-    markRead.mutate(lastId)
-  }, [threadId, messages, thread, markRead])
+  const loadOlder = useCallback(() => {
+    if (!onlineManager.isOnline() || !messagesQuery.hasNextPage || messagesQuery.isFetching || olderRequest.current || accessDenied) return
+    olderRequest.current = true
+    if (IS_WEB && firstId !== undefined) {
+      // RNW does not implement native maintainVisibleContentPosition. Measure
+      // the actual inserted content rather than guessing variable bubble heights.
+      prependRef.current = { firstId, height: contentHeightRef.current, offset: scrollOffsetRef.current }
+    }
+    void messagesQuery.fetchNextPage({ cancelRefetch: false }).then(result => {
+      if (result.isFetchNextPageError || chronologicalTripChatMessages(result.data)[0]?.id === firstId) prependRef.current = null
+    }).catch(() => { prependRef.current = null }).finally(() => { olderRequest.current = false })
+  }, [accessDenied, firstId, messagesQuery])
 
-  const [text, setText] = useState('')
-  const [sendFailed, setSendFailed] = useState(false)
-  const pendingRef = useRef(false)
+  const onListScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    scrollOffsetRef.current = event.nativeEvent.contentOffset.y
+    const anchor = prependRef.current
+    if (anchor && anchor.firstId === firstId) anchor.offset = scrollOffsetRef.current
+  }, [firstId])
+
+  const onListContentSize = useCallback((_width: number, height: number) => {
+    contentHeightRef.current = height
+    if (!initialScrollRef.current && firstId !== undefined && height > 0) {
+      initialScrollRef.current = true
+      listRef.current?.scrollToEnd({ animated: false })
+      return
+    }
+    const anchor = prependRef.current
+    if (anchor && firstId !== undefined && firstId < (anchor.firstId ?? 0)) {
+      prependRef.current = null
+      listRef.current?.scrollToOffset({ offset: Math.max(0, anchor.offset + height - anchor.height), animated: false })
+    }
+  }, [firstId])
+
   const activeRef = useRef(true)
   useEffect(() => {
     activeRef.current = true
     return () => { activeRef.current = false }
   }, [])
+
+  // Mark-read high water moves only after a confirmed response. A failed
+  // request is suppressed until deliberate refresh/reconnect (no effect loop).
+  const confirmedRead = useRef(0)
+  const pendingRead = useRef<number | null>(null)
+  const failedRead = useRef<number | null>(null)
+  const [markReadFailed, setMarkReadFailed] = useState(false)
+  const [readSettlement, setReadSettlement] = useState(0)
+  const wasOnline = useRef(online)
+  const allowReadRetry = useCallback(() => {
+    failedRead.current = null
+    setMarkReadFailed(false)
+  }, [])
+  useEffect(() => {
+    if (online && !wasOnline.current) allowReadRetry()
+    wasOnline.current = online
+  }, [online, allowReadRetry])
+  useEffect(() => {
+    if (!threadId || !messagesQuery.isSuccess || !thread || !online) return
+    const rawNewest = Number(messagesQuery.data?.pages[0]?.newestCursor)
+    // An accepted local send may sit beyond unread incoming messages. Do not
+    // mark that unsynced interval as read until contiguous newer rows arrive.
+    // unreadCount can be zero even before a just-arrived initial head is
+    // returned. Acknowledging the highest synced incoming ID is idempotent
+    // on the server, so rely on confirmed/failed watermarks instead of a
+    // potentially stale unread-count snapshot. Own-only updates need no mark.
+    const lastId = messages.filter(message =>
+      message.id <= rawNewest && message.senderId !== currentUserIdNum).at(-1)?.id
+    if (pendingRead.current !== null || lastId == null || lastId <= confirmedRead.current
+        || (failedRead.current != null && lastId <= failedRead.current)) return
+    const scope = captureSettingsOwnerScope(owner, () => activeRef.current)
+    if (!scope) return
+    pendingRead.current = lastId
+    void markRead.mutateAsync({ lastReadMessageId: lastId, scope }).then(result => {
+      if (!scope.isCurrent()) return
+      if (result.threadId !== threadId || result.lastReadMessageId == null || result.lastReadMessageId < lastId) {
+        throw new Error('Trip chat read not confirmed')
+      }
+      confirmedRead.current = Math.max(confirmedRead.current, result.lastReadMessageId)
+      failedRead.current = null
+      setMarkReadFailed(false)
+    }).catch(() => {
+      if (scope.isCurrent()) {
+        failedRead.current = lastId
+        setMarkReadFailed(true)
+      }
+    }).finally(() => {
+      pendingRead.current = null
+      // A newer page may have arrived while marking. Re-evaluate only after
+      // settlement; the confirmed/failed watermarks still suppress repetition.
+      if (scope.isCurrent()) setReadSettlement(current => current + 1)
+    })
+  }, [threadId, messages, thread, markRead, owner, online, messagesQuery.isSuccess, messagesQuery.data, markReadFailed, readSettlement, currentUserIdNum])
+
+  const refreshLatest = useCallback(() => {
+    allowReadRetry()
+    void messagesQuery.refreshLatest()
+  }, [allowReadRetry, messagesQuery])
+
+  const [text, setText] = useState('')
+  const [sendFailed, setSendFailed] = useState(false)
+  const pendingRef = useRef(false)
   const lastSentAtRef = useRef(0)
   const sending = sendMutation.isPending || pendingRef.current
-  const canSend = !!owner && !!threadId && !isArchived && text.trim().length > 0 && !sending
+  const canSend = !!owner && !!threadId && !!messagesQuery.data && !accessDenied && !isArchived && text.trim().length > 0 && !sending
 
   const handleSend = useCallback(() => {
-    if (!threadId || isArchived || sending || pendingRef.current) return
+    if (!threadId || !messagesQuery.data || accessDenied || isArchived || sending || pendingRef.current) return
     const trimmed = text.trim()
     if (!trimmed) return
     const scope = captureSettingsOwnerScope(owner, () => activeRef.current)
@@ -141,7 +232,7 @@ function ScopedTripChat({ tripId, participants, owner, threadQuery }: Required<T
         pendingRef.current = false
       }
     })()
-  }, [isArchived, sending, text, sendMutation, owner, threadId, tripId])
+  }, [accessDenied, isArchived, sending, text, sendMutation, owner, threadId, tripId, messagesQuery.data])
 
   const handleKeyPress = useCallback(
     (e: { nativeEvent?: { key?: string; shiftKey?: boolean }; preventDefault?: () => void }) => {
@@ -169,7 +260,7 @@ function ScopedTripChat({ tripId, participants, owner, threadQuery }: Required<T
   const keyExtractor = useCallback((item: TripChatMessage) => String(item.id), [])
 
   // ── Загрузка треда ──
-  if (threadQuery.isLoading) {
+  if (threadQuery.isLoading && online) {
     return (
       <View style={styles.container}>
         <View style={styles.skeletonWrap}>
@@ -181,11 +272,15 @@ function ScopedTripChat({ tripId, participants, owner, threadQuery }: Required<T
     )
   }
 
-  if (threadQuery.isError || !thread) {
+  if (!owner || threadQuery.isError || !thread || accessDenied) {
     return (
       <View style={[styles.container, styles.center]}>
         <Feather name="message-circle" size={28} color={colors.textMuted} />
-        <Text style={styles.stateText}>{i18nT('trips:components.trips.chat.TripChatPanel.ne_udalos_zagruzit_chat_poezdki_53161e42')}</Text>
+        <Text style={styles.stateText} accessibilityRole="alert">{!online
+          ? i18nT('tripsStatic:tripChat.history.offline')
+          : i18nT('trips:components.trips.chat.TripChatPanel.ne_udalos_zagruzit_chat_poezdki_53161e42')}</Text>
+        {!!owner && online ? <Button variant="outline" size="sm" label={i18nT('tripsStatic:tripChat.history.retry')}
+          onPress={() => accessDenied ? refreshLatest() : void threadQuery.refetch()} /> : null}
       </View>
     )
   }
@@ -219,29 +314,62 @@ function ScopedTripChat({ tripId, participants, owner, threadQuery }: Required<T
         </View>
       </View>
 
-      {messagesQuery.isLoading && messages.length === 0 ? (
+      {messagesQuery.isLoading && online && messages.length === 0 ? (
         <View style={styles.skeletonWrap}>
           <SkeletonLoader width="55%" height={36} borderRadius={14} />
           <SkeletonLoader width="70%" height={36} borderRadius={14} style={styles.skeletonRight} />
           <SkeletonLoader width="45%" height={36} borderRadius={14} />
         </View>
+      ) : messages.length === 0 && !messagesQuery.data ? (
+        <View style={[styles.center, styles.emptyWrap]}>
+          <Text style={styles.stateText} accessibilityRole="alert">{!online
+            ? i18nT('tripsStatic:tripChat.history.offline') : i18nT('tripsStatic:tripChat.history.failed')}</Text>
+          {online ? <Button variant="outline" size="sm" label={i18nT('tripsStatic:tripChat.history.retry')}
+            onPress={refreshLatest} /> : null}
+        </View>
       ) : messages.length === 0 ? (
         <View style={[styles.center, styles.emptyWrap]}>
           <Feather name="message-square" size={26} color={colors.textMuted} />
           <Text style={styles.stateText}>
-            {isArchived
-              ? i18nT('trips:components.trips.chat.TripChatPanel.v_etom_chate_ne_bylo_soobscheniy_15d6f4b5')
-              : i18nT('trips:components.trips.chat.TripChatPanel.soobscheniy_poka_net_nachnite_obschenie_8b02574d')}
+            {messagesQuery.hasNextPage
+              ? i18nT('tripsStatic:tripChat.history.noVisible')
+              : isArchived
+                ? i18nT('trips:components.trips.chat.TripChatPanel.v_etom_chate_ne_bylo_soobscheniy_15d6f4b5')
+                : i18nT('trips:components.trips.chat.TripChatPanel.soobscheniy_poka_net_nachnite_obschenie_8b02574d')}
           </Text>
         </View>
       ) : (
         <FlatList
+          ref={listRef}
+          testID="trip-chat-history"
           data={messages}
           keyExtractor={keyExtractor}
           renderItem={renderItem}
           contentContainerStyle={styles.messagesList}
+          maintainVisibleContentPosition={IS_WEB ? undefined : { minIndexForVisible: 0 }}
+          onScroll={onListScroll}
+          scrollEventThrottle={16}
+          onContentSizeChange={onListContentSize}
         />
       )}
+
+      {messagesQuery.data ? (
+        <View style={styles.historyControls}>
+          {!online ? <Text style={styles.stateText}>{i18nT('tripsStatic:tripChat.history.offline')}</Text> : null}
+          {online && messagesQuery.isError ? <Text style={styles.sendError} accessibilityRole="alert">{i18nT('tripsStatic:tripChat.history.failed')}</Text> : null}
+          {markReadFailed ? <Text style={styles.stateText}>{i18nT('tripsStatic:tripChat.history.readFailed')}</Text> : null}
+          <ButtonGroup>
+            {messagesQuery.hasNextPage ? (
+              <Button variant="outline" testID="trip-chat-load-older"
+                label={i18nT(messagesQuery.isFetchNextPageError ? 'tripsStatic:tripChat.history.retry' : 'tripsStatic:tripChat.history.older')}
+                disabled={!online || messagesQuery.isFetching} loading={messagesQuery.isFetchingNextPage} onPress={loadOlder} />
+            ) : null}
+            <Button variant="outline" testID="trip-chat-refresh-latest"
+              label={i18nT(messagesQuery.hasMoreNewer ? 'tripsStatic:tripChat.history.newer' : 'tripsStatic:tripChat.history.refresh')}
+              disabled={!online || messagesQuery.isFetching} loading={messagesQuery.isRefreshingLatest} onPress={refreshLatest} />
+          </ButtonGroup>
+        </View>
+      ) : null}
 
       {sendFailed ? (
         <Text style={styles.sendError} accessibilityRole="alert">
@@ -406,6 +534,7 @@ const createStyles = (colors: ThemedColors) =>
       textAlign: 'center',
       color: colors.textMuted,
     },
+    historyControls: { paddingHorizontal: DESIGN_TOKENS.spacing.md, gap: DESIGN_TOKENS.spacing.xs },
     messagesList: {
       paddingVertical: DESIGN_TOKENS.spacing.sm,
     },

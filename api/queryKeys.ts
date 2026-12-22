@@ -309,7 +309,7 @@ export const queryKeys = {
   ) => ['participant-rating', tripId, userId] as const,
   // Коммуникация участников (Sprint 15 / блок 6)
   myTelegramLink: (userId: string | null) => ['telegram-link', 'me', userId] as const,
-  tripChat: (tripId: string | number | null | undefined) => ['trip-chat', tripId] as const,
+  tripChat: (userId: string | null, tripId: string | number | null | undefined) => ['trip-chat', userId, tripId] as const,
   tripChatAll: () => ['trip-chat'] as const,
   tripChatMessages: (userId: string | null, threadId: string | number | null | undefined) =>
     ['trip-chat-messages', userId, threadId] as const,
