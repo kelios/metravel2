@@ -402,4 +402,20 @@ describe('страж ответа: километры сверяются с дл
     const asked = `${link(harz)} укладывается в 100 км.`
     expect(guardAnswer(asked, [harz, valley], { question }).text).toBe(asked)
   })
+
+  it('граница из вопроса словами на BE/UK/PL — та же опора (#4208, lv109): «да дваццаці кіламетраў» — «20 км» остаётся', () => {
+    // Своя таблица числительных стража знает десятки только на русском и английском: «20 км» в ответе на
+    // белорусский вопрос считалось выдуманным, и предложение с ним вырезалось.
+    for (const [asked, text] of [
+      ['Пешы маршрут да дваццаці кіламетраў у Польшчы', `${link(valley)} — карацей за 20 км.`],
+      ['Піший маршрут до ста кілометрів', `${link(harz)} вкладається у 100 км.`],
+      ['Szlak pieszy do stu kilometrów', `${link(harz)} mieści się w 100 km.`],
+      ['Поход от тридцати до сорока километров', `Походов на 30–40 км здесь нет, ближайший — ${link(harz)}.`],
+    ]) {
+      expect({ asked, guarded: guardAnswer(text, [harz, valley], { question: asked }) }).toMatchObject({ asked, guarded: { text, ungroundedNumbers: 0, droppedDescriptions: 0 } })
+    }
+    // Число, которого нет ни в вопросе, ни в карточке, убирается по-прежнему.
+    const stray = guardAnswer(`Паглядзіце ${link(valley)}. Увесь шлях — 25 км.`, [harz, valley], { question: 'Пешы маршрут да дваццаці кіламетраў у Польшчы' })
+    expect(stray).toMatchObject({ text: `Паглядзіце ${link(valley)}.`, ungroundedNumbers: 1 })
+  })
 })

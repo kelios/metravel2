@@ -283,6 +283,15 @@ const kmNumberOf = (token: string | undefined): number | null => {
 }
 /** «10–15 км», «от 10 до 15 км» — диапазон; число перед единицей — «a 100 km hike», «на 20 км», «20-километровый». */
 const KM_RE = new RegExp(`(?<![\\p{L}\\p{N}.,])${KM_NUM}(?:\\s*(?:[-–—]|до|да|do|to)\\s*${KM_NUM})?[\\s-]*${KM}(?![\\p{L}\\p{N}])`, 'giu')
+/**
+ * Числа километров, названные в тексте цифрой и словом: «да дваццаці кіламетраў» → 20, «до ста кілометрів» →
+ * 100, «do stu kilometrów» → 100, «от 10 до 15 км» → 10 и 15. Тем же разбором, что читает границу длины вопроса:
+ * страж ответа берёт их опорой чисел (#4208, lv109) — своя таблица числительных у него знает десятки только
+ * на русском и английском, и «20 км» в ответе на белорусский вопрос считалось выдуманным.
+ */
+export const namedKilometres = (text: string | null | undefined): number[] =>
+  [...String(text ?? '').matchAll(KM_RE)].flatMap((match) => [kmNumberOf(match[1]), kmNumberOf(match[2])]).filter((value): value is number => value !== null)
+
 const KM_TAIL = '\\s+(?:чем\\s+|за\\s+|ніж\\s+|than\\s+)?$'
 const kmBefore = (...alternatives: string[]): RegExp => new RegExp(`(?<![\\p{L}])(?:${alternatives.join('|')})${KM_TAIL}`, 'iu')
 /** Слова перед числом километров. Порядок проверки — в `kmOf`: отрицание читается раньше голого сравнения. */

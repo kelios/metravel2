@@ -18,7 +18,7 @@
 
 import { tidyText, type WorldLinkSource } from './linkGuard.ts'
 import { asksAboutChildren } from '../../api/aiAssist/questAudience.ts'
-import { parseConditions } from '../../api/aiAssist/questionConditions.ts'
+import { namedKilometres, parseConditions } from '../../api/aiAssist/questionConditions.ts'
 import type { AiSource } from '../../api/aiAssist/types.ts'
 
 
@@ -274,6 +274,11 @@ export const groundingOf = (texts: ReadonlyArray<string | null | undefined>, age
       if (fact.kind === 'points') points.push(fact.value)
       if (fact.kind === 'km') km.push(fact.value)
       if (fact.kind === 'years') years.push((fact as NumberFact).span ?? [fact.value, fact.value])
+    }
+    // Километры словами — разбором условий вопроса (#4208): десятки и сотни на BE/UK/PL знает только он.
+    for (const value of namedKilometres(text)) {
+      exact.add(`km:${value}`)
+      km.push(value)
     }
   }
   return { exact, minutes, points, km, years }

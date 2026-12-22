@@ -1,4 +1,4 @@
-import { judgeCard, parseConditions } from '@/api/aiAssist/questionConditions'
+import { judgeCard, namedKilometres, parseConditions } from '@/api/aiAssist/questionConditions'
 import type { QuestFacts, TravelFacts } from '@/api/aiAssist/sourceFacts'
 
 const quest = (facts: Partial<QuestFacts> = {}) => ({ type: 'quest' as const, facts: { type: 'quest' as const, source_id: 1, ...facts } })
@@ -175,6 +175,22 @@ describe('условия вопроса (#3289): проверка по факт�
     expect(judgeCard(parseConditions('Самый короткий квест в Варшаве'), kids).unfit).toBe(false)
     // Семейный квест — не «только для детей»: остаётся.
     expect(judgeCard(parseConditions('Где погулять с собакой в Варшаве?'), quest({ audience: 'family', pet_friendly: true }))).toMatchObject({ reasons: ['можно с собакой'], unfit: false })
+  })
+})
+
+// #4208 (lv109): числа километров, названные в тексте, — опора чисел стража ответа.
+describe('числа километров текста цифрой и словом (#4208)', () => {
+  it.each([
+    ['Пешы маршрут да дваццаці кіламетраў у Польшчы', [20]],
+    ['Піший маршрут до ста кілометрів', [100]],
+    ['Szlak pieszy do stu kilometrów', [100]],
+    ['A hike under a hundred kilometres', [100]],
+    ['Поход от 10 до 15 км', [10, 15]],
+    ['Маршрут на 9,6 км и ещё один на двадцать пять километров', [9.6, 25]],
+    ['Квест на два часа в Минске', []],
+    ['Пеший маршрут в Польше', []],
+  ])('%s', (text, expected) => {
+    expect(namedKilometres(text)).toEqual(expected)
   })
 })
 
