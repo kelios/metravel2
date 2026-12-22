@@ -202,6 +202,10 @@ for (const width of [390, 1440]) {
       await email.fill(REF_EMAIL)
       await expect(email).toHaveAttribute('aria-invalid', 'false')
       await expect(email).not.toHaveAttribute('aria-describedby', /.+/)
+      // Consent is recipient-scoped (#4804): correcting an address revokes it.
+      await expect(consent).toHaveAttribute('aria-checked', 'false')
+      await expect(submit).toBeDisabled()
+      await activate(consent, mobile)
       await expect(submit).toBeEnabled()
       await activate(consent, mobile)
       await expect(submit).toBeDisabled()
