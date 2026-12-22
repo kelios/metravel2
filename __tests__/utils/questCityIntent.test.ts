@@ -52,8 +52,8 @@ describe('approved RU city walk intent and pilot recommendations', () => {
       { city_id: 61, quest_id: 'baranovichi-dva-goroda', points: 9, duration_min: 140, title: 'Город' },
     ] }
     const mogilev = { segment: 'mogilev', quests: [
-      { city_id: 14, quest_id: 'mogilev-kids-lion-ball', points: 6, duration_min: 50, title: 'Львёнок' },
-      { city_id: 14, quest_id: 'mogilev-stargazer', points: 8, duration_min: 90, title: 'Звездочёт' },
+      { city_id: 14, quest_id: 'mogilev-kids-lion-ball', points: 8, duration_min: 55, title: 'Львёнок' },
+      { city_id: 14, quest_id: 'mogilev-stargazer', points: 11, duration_min: 120, title: 'Звездочёт' },
     ] }
     for (const city of [baranovichi, mogilev]) {
       expect(buildQuestCityFirstChoices(city)).toEqual([])

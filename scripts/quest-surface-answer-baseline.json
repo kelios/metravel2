@@ -472,11 +472,6 @@
       "minsk-loshitsa|4-melnica|task-asks-material|формулировка",
       "minsk-loshitsa|6-magnolia|task-color-word|сохранившееся"
     ],
-    "scripts/mogilev-teens-symbol-code-quest-data.js": [
-      "mogilev-teens-symbol-code|3-red-courtyard|dict-color|красного",
-      "mogilev-teens-symbol-code|3-red-courtyard|dict-color|красный",
-      "mogilev-teens-symbol-code|3-red-courtyard|task-asks-color|формулировка"
-    ],
     "scripts/naples-quest-data.js": [
       "naples-blood-of-san-gennaro|2-chiostro-santa-chiara|dict-material-surface|изразцами",
       "naples-blood-of-san-gennaro|2-chiostro-santa-chiara|dict-material-surface|изразцы",

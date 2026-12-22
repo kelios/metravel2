@@ -67,13 +67,6 @@
     "scripts/gomel-palace-quest-data.js": [
       "intro|gomel-palace||story|крест"
     ],
-    "scripts/gomel-teens-city-blueprint-quest-data.js": [
-      "intro|gomel-teens-city-blueprint||location|гомель",
-      "intro|gomel-teens-city-blueprint||story|гомель",
-      "intro|gomel-teens-city-blueprint||story|город",
-      "intro|gomel-teens-city-blueprint||story|храмы",
-      "quest_title|gomel-teens-city-blueprint||title|гомель"
-    ],
     "scripts/hel-jurata-quest-data.js": [
       "intro|hel-jurata-amber||story|два",
       "intro|hel-jurata-amber||story|дерево"
@@ -151,12 +144,6 @@
     ],
     "scripts/minsk-traktorny-quest-data.js": [
       "intro|minsk-traktorny||story|три"
-    ],
-    "scripts/mogilev-kids-lion-ball-quest-data.js": [
-      "intro|mogilev-kids-lion-ball||story|мяч",
-      "intro|mogilev-kids-lion-ball||story|мячик",
-      "intro|mogilev-kids-lion-ball||title|мяч",
-      "quest_title|mogilev-kids-lion-ball||title|мяч"
     ],
     "scripts/novogrudok-quest-data.js": [
       "intro|novogrudok-crown||story|белая",

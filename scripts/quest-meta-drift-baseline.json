@@ -74,10 +74,6 @@
     "scripts/mogilev-night-watch-quest-data.js": [
       "mogilev-night-watch|tags"
     ],
-    "scripts/mogilev-teens-symbol-code-quest-data.js": [
-      "mogilev-teens-symbol-code|duration_min",
-      "mogilev-teens-symbol-code|tags"
-    ],
     "scripts/shchuchin-quest-data.js": [
       "shchuchin-versal|lat",
       "shchuchin-versal|lng"
