@@ -46,7 +46,7 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
     const escapeOwnerRef = useRef({});
     const onCloseRef = useRef(onClose);
     onCloseRef.current = onClose;
-    const { width, isPhone, isLargePhone } = useResponsive();
+    const { width, height, isPhone, isLargePhone } = useResponsive();
     const isMobile = isPhoneLayout({ width, isPhone, isLargePhone });
     const colors = useThemedColors();
 
@@ -58,21 +58,44 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
     // верх уезжал за край экрана, а блок кнопок — за нижний, и подтвердить или
     // отменить действие было нечем. Высоту режем вьюпортом, переполнение
     // отдаём прокрутке сообщения, кнопки остаются закреплёнными.
-    const dialogSizing = useMemo<ViewStyle>(() => ({
-        width: isMobile ? '95%' : '90%',
-        maxWidth: isMobile ? '95%' : 380,
-        // web: отступ от краёв уже даёт `webBackdrop`; на native родитель —
-        // absoluteFill-обёртка Paper без собственного отступа.
-        maxHeight: Platform.OS === 'web' ? '100%' : '85%',
-        // Процента одного мало: на Android Paper добавляет диалогу
-        // `marginVertical: 44` (Dialog.tsx), и `0.85H + 88` перерастает H на
-        // низких окнах (телефон в альбомной, H≈369dp). Отрицательный запас
-        // Yoga снимает сжатием. На web правка инертна — там бокс уже заперт
-        // `max-height`, и отрицательного запаса не возникает.
-        flexShrink: 1,
-        paddingVertical: isMobile ? 16 : 20,
-        paddingHorizontal: isMobile ? 20 : 24,
-    }), [isMobile]);
+    const dialogSizing = useMemo<ViewStyle>(() => {
+        const padding = {
+            paddingVertical: isMobile ? 16 : 20,
+            paddingHorizontal: isMobile ? 20 : 24,
+        };
+        if (Platform.OS !== 'web') {
+            // Размеры на native — числа от окна, а не проценты. `Surface` из Paper
+            // на iOS рисует диалог двумя слоями и делит наш `style`: `width` и
+            // `flexShrink` достаются внешнему слою, а `maxWidth`, `maxHeight` и
+            // поля — внутреннему. Проценты внутреннего слоя считались уже от
+            // внешнего (0,95 × 0,95 ширины и 0,85 от высоты самого диалога):
+            // внутренняя панель выходила ниже содержимого, и сообщение сжималось
+            // до одной строки внутри «карточки в карточке». Число у обоих слоёв
+            // одно, поэтому `maxWidth` здесь не нужен — потолок уже в ширине. Оба
+            // размера берём из `useResponsive`: он следит и за сменой одной высоты
+            // окна (разделённый экран), как раньше следил процент.
+            return {
+                width: Math.round(isMobile ? width * 0.95 : Math.min(width * 0.9, 380)),
+                // Родитель — absoluteFill-обёртка Paper без собственного отступа.
+                maxHeight: Math.round(height * 0.85),
+                // Потолка одного мало: на Android Paper добавляет диалогу
+                // `marginVertical: 44` (Dialog.tsx), и `0.85H + 88` перерастает H на
+                // низких окнах (телефон в альбомной, H≈369dp). Отрицательный запас
+                // Yoga снимает сжатием.
+                flexShrink: 1,
+                ...padding,
+            };
+        }
+        return {
+            width: isMobile ? '95%' : '90%',
+            maxWidth: isMobile ? '95%' : 380,
+            // Отступ от краёв уже даёт `webBackdrop`; бокс заперт `max-height`,
+            // отрицательного запаса не возникает, и `flexShrink` здесь инертен.
+            maxHeight: '100%',
+            flexShrink: 1,
+            ...padding,
+        };
+    }, [isMobile, width, height]);
 
     // Гейт остановки Tab: `focusable` даёт `tabindex="0"`, а `useFocusTrap`
     // подхватывает всё с tabindex в свой цикл. Безусловный focusable добавил бы
