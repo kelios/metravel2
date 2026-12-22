@@ -235,7 +235,8 @@ export default function ProfileSection({
             </View>
 
             <Button
-                label={profileSaving ? i18nT('profile:components.settings.ProfileSection.sohranenie_3c530238') : i18nT('profile:components.settings.ProfileSection.sohranit_808daff2')}
+                label={i18nT('profile:components.settings.ProfileSection.sohranit_808daff2')}
+                accessibilityLabel={profileSaving ? i18nT('profile:components.settings.ProfileSection.sohranenie_3c530238') : undefined}
                 onPress={handleSaveProfile}
                 disabled={profileSaving || profileLoading || !hasUnsavedChanges}
                 loading={profileSaving}
@@ -383,7 +384,8 @@ export default function ProfileSection({
                                 variant="secondary"
                             />
                             <Button
-                                label={avatarSaving ? i18nT('profile:components.settings.ProfileSection.zagruzka_fd7c25e7') : i18nT('profile:components.settings.ProfileSection.zagruzit_d1c4faba')}
+                                label={i18nT('profile:components.settings.ProfileSection.zagruzit_d1c4faba')}
+                                accessibilityLabel={avatarSaving ? i18nT('profile:components.settings.ProfileSection.zagruzka_fd7c25e7') : undefined}
                                 onPress={() => uploadAvatar()}
                                 disabled={profileLoading || avatarSaving || !avatarFile}
                                 loading={avatarSaving}

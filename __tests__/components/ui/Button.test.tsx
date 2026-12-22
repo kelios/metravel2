@@ -73,6 +73,52 @@ describe('ui/Button', () => {
     })
   })
 
+  // Кнопка, которая при загрузке становилась шире на индикатор, перестраивала тесный ряд
+  // группы в столбик (#5313): размер кнопки от загрузки не зависит.
+  describe('loading keeps the button size', () => {
+    type Json = { type: string; props: { style?: unknown }; children?: (Json | string)[] | null }
+    const opacityOf = (node: { props: { style?: unknown } }) =>
+      (StyleSheet.flatten(node.props.style as never) as { opacity?: number } | undefined)?.opacity
+    /** Узел, внутри которого стоит индикатор загрузки, или `null`, если индикатора нет. */
+    const spinnerHost = (node: Json | string | null): Json | null => {
+      if (!node || typeof node === 'string') return null
+      for (const child of node.children ?? []) {
+        if (typeof child !== 'string' && child.type === 'ActivityIndicator') return node
+        const found = spinnerHost(child)
+        if (found) return found
+      }
+      return null
+    }
+
+    it('without an icon: the label keeps its place under the spinner', async () => {
+      const { getByText, toJSON } = await render(<Button label="Удалить переписку" loading />)
+
+      expect(opacityOf(getByText('Удалить переписку'))).toBe(0)
+      expect(StyleSheet.flatten(spinnerHost(toJSON() as Json)?.props.style as never)).toMatchObject({
+        position: 'absolute', left: 0, right: 0, pointerEvents: 'none',
+      })
+    })
+
+    it('with an icon: the spinner covers the icon slot and the label stays readable', async () => {
+      const { getByText, getByTestId, toJSON } = await render(
+        <Button label="Экспорт" loading icon={<Text testID="icon">i</Text>} trailingIcon={<Text testID="chevron">›</Text>} />,
+      )
+
+      expect(opacityOf(getByText('Экспорт'))).toBeUndefined()
+      // Иконка остаётся в дереве и держит ширину слота; замыкающая иконка видна как была.
+      expect(opacityOf(getByTestId('icon').parent as never)).toBe(0)
+      expect(opacityOf(getByTestId('chevron').parent as never)).toBeUndefined()
+      expect(StyleSheet.flatten(spinnerHost(toJSON() as Json)?.props.style as never)).toMatchObject({ position: 'absolute' })
+    })
+
+    it('idle: no spinner and nothing hidden', async () => {
+      const { getByText, toJSON } = await render(<Button label="Сохранить" />)
+
+      expect(spinnerHost(toJSON() as Json)).toBeNull()
+      expect(opacityOf(getByText('Сохранить'))).toBeUndefined()
+    })
+  })
+
   it('iconOnly: hides the visible label but keeps it as the accessible name', async () => {
     const { queryByText, getByLabelText } = await render(
       <Button

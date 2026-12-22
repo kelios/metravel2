@@ -12,7 +12,7 @@ import {
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
-import { BUTTON_SIZE_METRICS } from '@/components/ui/buttonGroupLayout';
+import { BUTTON_MIN_TARGET, BUTTON_SIZE_METRICS } from '@/components/ui/buttonGroupLayout';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme';
 import { globalFocusStyles } from '@/styles/globalFocus'; // ИСПРАВЛЕНИЕ: Импорт focus-стилей
@@ -129,6 +129,12 @@ const ButtonComponent = forwardRef<ViewInstance, ButtonProps>(({
 
   // Цвет текста/иконки-спиннера по варианту (единый источник для label и ActivityIndicator)
   const foreground = getForegroundColor(variant, colors);
+  // Загрузка не меняет размер кнопки: индикатор встаёт поверх своей иконки, а если
+  // иконки нет — поверх подписи. Кнопка, которая при нажатии становилась шире на
+  // индикатор, перестраивала тесный ряд группы в столбик.
+  const loadingSlot: 'icon' | 'trailing' | 'label' | null = !loading || iconOnly
+    ? null
+    : icon ? 'icon' : trailingIcon ? 'trailing' : 'label';
 
   return (
     <Pressable
@@ -171,26 +177,26 @@ const ButtonComponent = forwardRef<ViewInstance, ButtonProps>(({
       ]}
     >
       <View style={styles.content}>
-        {loading && (
-          <ActivityIndicator
-            size="small"
-            color={foreground}
-            style={iconOnly ? undefined : styles.icon}
-          />
-        )}
-        {!loading && icon && (iconOnly || iconPosition === 'left')
-          ? <View style={iconOnly ? undefined : styles.icon}>{icon}</View>
+        {iconOnly && loading ? <ActivityIndicator size="small" color={foreground} /> : null}
+        {iconOnly && !loading && icon ? <View>{icon}</View> : null}
+        {!iconOnly && icon && iconPosition === 'left'
+          ? <View style={styles.icon}>{loadingSlot === 'icon' ? busySlot(icon, foreground) : icon}</View>
           : null}
         {!iconOnly && (
           <Text
-            style={[styles.label, labelSizeStyles[size], { color: foreground }, labelStyle]}
+            style={[styles.label, labelSizeStyles[size], { color: foreground }, labelStyle, loadingSlot === 'label' && styles.busyHidden]}
             numberOfLines={labelNumberOfLines}
           >
             {label}
           </Text>
         )}
-        {!loading && !iconOnly && icon && iconPosition === 'right' ? <View style={styles.icon}>{icon}</View> : null}
-        {!loading && !iconOnly && trailingIcon ? <View style={styles.trailingIcon}>{trailingIcon}</View> : null}
+        {!iconOnly && icon && iconPosition === 'right'
+          ? <View style={styles.icon}>{loadingSlot === 'icon' ? busySlot(icon, foreground) : icon}</View>
+          : null}
+        {!iconOnly && trailingIcon
+          ? <View style={styles.trailingIcon}>{loadingSlot === 'trailing' ? busySlot(trailingIcon, foreground) : trailingIcon}</View>
+          : null}
+        {loadingSlot === 'label' ? busySpinner(foreground) : null}
       </View>
       {webHint ? (
         // RN-web drops accessibilityHint; an explicitly referenced hidden node
@@ -203,6 +209,21 @@ const ButtonComponent = forwardRef<ViewInstance, ButtonProps>(({
 
 ButtonComponent.displayName = 'Button';
 
+/** Индикатор загрузки поверх содержимого слота: место в раскладке он не занимает. */
+const busySpinner = (color: string) => (
+  <View style={staticStyles.busyOverlay}>
+    <ActivityIndicator size="small" color={color} />
+  </View>
+);
+
+/** Слот иконки во время загрузки: иконка держит размер слота, индикатор — поверх неё. */
+const busySlot = (node: React.ReactNode, color: string) => (
+  <>
+    <View style={staticStyles.busyHidden}>{node}</View>
+    {busySpinner(color)}
+  </>
+);
+
 // Стили визуального «шелла» кнопки не зависят от темы — цвет текста/иконки
 // применяется инлайном через getForegroundColor(), а фон/бордер — через variantStyles.
 const staticStyles = StyleSheet.create({
@@ -214,7 +235,7 @@ const staticStyles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     flexDirection: 'row',
-    minHeight: Platform.OS === 'android' ? 48 : 44, // AND-26: M3 touch target 48dp on Android
+    minHeight: BUTTON_MIN_TARGET, // AND-26: M3 touch target 48dp on Android
     paddingHorizontal: BUTTON_SIZE_METRICS.md.paddingHorizontal,
     paddingVertical: spacing.sm,
     gap: spacing.xs,
@@ -259,10 +280,23 @@ const staticStyles = StyleSheet.create({
   },
   iconOnly: {
     paddingHorizontal: spacing.sm,
-    minWidth: Platform.OS === 'android' ? 48 : 44,
+    minWidth: BUTTON_MIN_TARGET,
   },
   disabled: {
     opacity: 0.5,
+  },
+  busyHidden: {
+    opacity: 0,
+  },
+  busyOverlay: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    pointerEvents: 'none',
   },
   fullWidth: {
     width: '100%',
@@ -293,7 +327,7 @@ const sizeStyles: Record<ButtonSize, ViewStyle> = {
     // `sizeStyles` применяется ПОСЛЕ `styles.base` и перебивал его floor
     // (AND-26) вниз до 36dp на всех поверхностях, включая Android. Компактность
     // размера `sm` держат горизонтальные/вертикальные паддинги, а не высота.
-    minHeight: Platform.OS === 'android' ? 48 : 44,
+    minHeight: BUTTON_MIN_TARGET,
     paddingHorizontal: BUTTON_SIZE_METRICS.sm.paddingHorizontal,
     paddingVertical: spacing.xs,
   },

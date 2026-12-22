@@ -390,7 +390,8 @@ export default function StravaSettingsSection() {
 
             {strava.activitiesQuery.data?.hasMore ? (
               <Button
-                label={strava.activitiesQuery.isFetching ? i18nT('profile:components.settings.StravaSettingsSection.zagruzka_33437c29') : i18nT('profile:components.settings.StravaSettingsSection.zagruzit_esche_a79ab121')}
+                label={i18nT('profile:components.settings.StravaSettingsSection.zagruzit_esche_a79ab121')}
+                accessibilityLabel={strava.activitiesQuery.isFetching ? i18nT('profile:components.settings.StravaSettingsSection.zagruzka_33437c29') : undefined}
                 onPress={strava.loadNextPage}
                 disabled={strava.activitiesQuery.isFetching}
                 loading={strava.activitiesQuery.isFetching}

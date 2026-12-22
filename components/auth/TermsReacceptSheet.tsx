@@ -75,7 +75,8 @@ export default function TermsReacceptSheet({ userId }: TermsReacceptSheetProps) 
                 testID="terms-reaccept-logout"
               />
               <Button
-                label={saving ? i18nT('authStatic:terms.reaccept.saving') : i18nT('authStatic:terms.reaccept.accept')}
+                label={i18nT('authStatic:terms.reaccept.accept')}
+                accessibilityLabel={saving ? i18nT('authStatic:terms.reaccept.saving') : undefined}
                 onPress={handleAccept}
                 disabled={!terms.accepted || saving}
                 loading={saving}

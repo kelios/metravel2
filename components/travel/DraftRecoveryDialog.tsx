@@ -89,10 +89,10 @@ export function DraftRecoveryDialog({
               disabled={isRecovering}
             />
             <Button
-              label={isRecovering ? i18nT('travel:components.travel.DraftRecoveryDialog.vosstanovlenie_9af70ff1') : i18nT('travel:components.travel.DraftRecoveryDialog.prodolzhit_s_chernovika_238fa662')}
+              label={i18nT('travel:components.travel.DraftRecoveryDialog.prodolzhit_s_chernovika_238fa662')}
               variant="primary"
               onPress={onRecover}
-              accessibilityLabel={i18nT('travel:components.travel.DraftRecoveryDialog.prodolzhit_s_lokalnogo_chernovika_4e5e67fc')}
+              accessibilityLabel={isRecovering ? i18nT('travel:components.travel.DraftRecoveryDialog.vosstanovlenie_9af70ff1') : i18nT('travel:components.travel.DraftRecoveryDialog.prodolzhit_s_lokalnogo_chernovika_4e5e67fc')}
               loading={isRecovering}
             />
           </ButtonGroup>
