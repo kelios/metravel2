@@ -667,7 +667,10 @@ if (!fs.existsSync(budgetPath)) {
   )
 }
 
-const budget = JSON.parse(fs.readFileSync(budgetPath, 'utf-8'))
+// Keep the declared policy intact for provenance. Variant resolution below
+// selects effective eager rows for enforcement; those are not a config edit.
+const declaredBudget = JSON.parse(fs.readFileSync(budgetPath, 'utf-8'))
+const budget = { ...declaredBudget }
 try {
   const standardPath = path.join(repoRoot, 'config/bundle-budget.json')
   const canonicalRoot = require('./build-lock').resolveLockRoot(repoRoot)
@@ -1164,7 +1167,7 @@ if (budget.growthPolicy) {
           !assistant.documents.every(document => document.rendered === assistant.emitted && document.initial_script === assistant.emitted)) {
         throw new Error('Unverified assistant variant')
       }
-      growth = evaluateCanonicalGrowth({ root: repoRoot, budget, budgetPath, htmlDir, report,
+      growth = evaluateCanonicalGrowth({ root: repoRoot, budget: declaredBudget, budgetPath, htmlDir, report,
         variant: assistant.emitted ? 'assistant-on' : 'assistant-off',
         current: { 'total.raw': totalRaw, 'total.gzip': totalGzip, 'all.raw': allRaw, 'all.gzip': allGzip, 'all.files': files.length } })
       for (const [metric, row] of Object.entries(growth.metrics)) {

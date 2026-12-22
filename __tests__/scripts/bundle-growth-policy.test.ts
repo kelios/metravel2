@@ -4,7 +4,7 @@ import { makeTempDir, removeDir, runNodeCli } from './cli-test-utils'
 
 const {
   MAINTENANCE, GRANT_CAP, MAX_AGE_MS, hash, measurementFingerprint, extractMetrics,
-  evaluateGrowth, loadReference, validateMeasurement, validateLegacyAggregateBridge, LEGACY_BRIDGE_KIND, POLICY_PATH, assertPolicyBoundary,
+  evaluateGrowth, loadPolicy, loadReference, validateMeasurement, validateLegacyAggregateBridge, LEGACY_BRIDGE_KIND, POLICY_PATH, assertPolicyBoundary,
 } = require('../../scripts/lib/bundleGrowthPolicy')
 const now = Date.parse('2026-12-22T11:00:00Z')
 const h = (n: string) => n.repeat(64)
@@ -85,6 +85,72 @@ describe('bounded cumulative bundle growth (#5279)', () => {
     expect(()=>evaluateGrowth({...args,policy:{...policy,anchors:{...policy.anchors,'assistant-on':{...anchor,legacy_aggregate_breaches:[]}}}})).toThrow('bridge receipt')
     expect(()=>evaluateGrowth({...args,policy:{...policy,anchors:{...policy.anchors,'assistant-on':{...anchor,source_sha:sha('b')}}}})).toThrow('same enrolled off')
     expect(()=>evaluateGrowth({...f,policy:{...f.policy,anchors:{'assistant-off':{...f.anchor,kind:LEGACY_BRIDGE_KIND}}}})).toThrow('provenance')
+  })
+  it('uses the declared source policy for identity while enforcing the active assistant variant rows', () => {
+    const root=path.resolve(__dirname,'../..')
+    const declared=JSON.parse(fs.readFileSync(path.join(root,'config/bundle-budget.json'),'utf8'))
+    const {resolveEagerRoutePolicy}=require('../../scripts/lib/eagerRouteVariants')
+    const selected=resolveEagerRoutePolicy(declared.eager,()=>true)
+    const effective={...declared,eager:selected.policy}
+    const route='(tabs)/assistant.html'
+    expect(selected.active).toHaveLength(1)
+    expect(effective.eager.maxRequestsByRoute[route]).toBe(declared.eager.routeVariants[route].maxRequests)
+    expect(effective.eager.maxBrotliKBByRoute[route]).toBe(declared.eager.routeVariants[route].maxBrotliKB)
+    expect(declared.eager.maxRequestsByRoute[route]).not.toBe(effective.eager.maxRequestsByRoute[route])
+    expect(measurementFingerprint(effective)).not.toBe(measurementFingerprint(declared))
+    const policy=loadPolicy(root), variant='assistant-on', anchor=policy.anchors[variant]
+    const reference=loadReference(root,anchor,variant)
+    const identity={...anchor,measurement_fingerprint:measurementFingerprint(declared)}
+    const args={policy,reference,variant,current:extractMetrics(reference.measurements),identity,
+      isAncestor:(source:string)=>source===anchor.source_sha,now:Date.parse(anchor.generated_at)+1000}
+    expect(evaluateGrowth(args).pass).toBe(true)
+    // The failed canonical 253ad64 run passed the resolved rows to provenance.
+    // Rejecting that altered fingerprint is correct; choose the original config.
+    expect(()=>evaluateGrowth({...args,identity:{...identity,measurement_fingerprint:measurementFingerprint(effective)}}))
+      .toThrow('reference provenance mismatch')
+  })
+  it('passes the declared rows to the real guard provenance boundary, not the resolved on rows', () => {
+    const dir=makeTempDir('bundle-growth-variant-wiring-')
+    try {
+      const root=path.resolve(__dirname,'../..')
+      const js=path.join(dir,'js'), html=path.join(dir,'html'), file=path.join(dir,'budget.json')
+      const preload=path.join(dir,'observe.cjs'), observed=path.join(dir,'observed.json')
+      fs.mkdirSync(js);fs.mkdirSync(html)
+      fs.writeFileSync(path.join(js,'entry-abcdef.js'),'globalThis.boot=true;')
+      fs.writeFileSync(path.join(js,'AssistantScreen-abcdef.js'),'globalThis.screen=true;')
+      fs.writeFileSync(path.join(html,'assistant.html'),'<div data-testid="assistant-screen"></div><script src="/_expo/static/js/web/entry-abcdef.js"></script><script src="/_expo/static/js/web/AssistantScreen-abcdef.js"></script>')
+      const route='(tabs)/assistant.html'
+      const declared={
+        growthPolicy:POLICY_PATH,tolerancePct:0,chunks:{},
+        eager:{htmlRoutes:true,chunks:['entry'],maxRequests:2,maxBrotliKB:10,maxRequestsByRoute:{[route]:1},
+          maxBrotliKBByRoute:{[route]:1},routeVariants:{[route]:{whenEntry:'components/screens/assistant/AssistantScreen.tsx',
+            whenHtml:'data-testid="assistant-screen"',maxRequests:2,maxBrotliKB:2,maxExtraFiles:0}}}
+      }
+      fs.writeFileSync(file,JSON.stringify(declared))
+      // Observe the actual subprocess boundary. A deliberately failing sentinel
+      // ensures the fixture cannot be mistaken for canonical release approval.
+      fs.writeFileSync(preload,`
+        const fs=require('node:fs');
+        const growth=require(${JSON.stringify(path.join(root,'scripts/lib/bundleGrowthPolicy.js'))});
+        growth.evaluateCanonicalGrowth=({budget,variant,current})=>{
+          fs.writeFileSync(${JSON.stringify(observed)},JSON.stringify({budget,variant,current}));
+          throw new Error('Bundle growth policy: fixture provenance observation only');
+        };
+      `)
+      const result=runNodeCli(['scripts/guard-bundle-budget.js','--fail','--json'],{
+        BUNDLE_BUDGET_CONFIG:file,BUNDLE_BUDGET_JS_DIR:js,BUNDLE_BUDGET_HTML_DIR:html,NODE_OPTIONS:`--require=${preload}`
+      })
+      expect(result.status).toBe(1)
+      const output=JSON.parse(result.stdout)
+      expect(output.breaches).toHaveLength(1)
+      expect(output.breaches[0].label).toContain('fixture provenance observation only')
+      expect(output.eagerRouteVariantChoices).toEqual([expect.objectContaining({choice:'with-screen',maxRequests:2,maxBrotliKB:2})])
+      const captured=JSON.parse(fs.readFileSync(observed,'utf8'))
+      expect(captured.variant).toBe('assistant-on')
+      expect(captured.current['all.files']).toBe(2)
+      expect(captured.budget).toEqual(declared)
+      expect(captured.budget.eager.maxRequestsByRoute[route]).toBe(1)
+    } finally {removeDir(dir)}
   })
   it('keeps hard measurement identity while ignoring only old aggregate ceilings', () => {
     expect(measurementFingerprint({ ...budget, total: { maxRawKB: 4, maxGzipKB: 7 }, all: { maxRawKB: 8, maxFiles: 9 }, description: 'new', growthPolicy: POLICY_PATH })).toBe(config)
