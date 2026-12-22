@@ -5,10 +5,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 // Финальный экран тянет достижения, счётчик прохождений и медиа — для проверки
 // политики зачёта (#1443) важно только, показаны ли эти блоки вообще.
 jest.mock('@/components/achievements', () => ({
-  BadgeUnlockToast: () => {
+  BadgeUnlockToast: ({ placement }: { placement?: string }) => {
     const ReactModule = jest.requireActual('react') as typeof React
     const { View } = jest.requireActual('react-native') as typeof import('react-native')
-    return ReactModule.createElement(View, { testID: 'quest-badge-toast' })
+    return ReactModule.createElement(View, { testID: 'quest-badge-toast', accessibilityHint: placement })
   },
 }))
 
@@ -143,7 +143,8 @@ describe('QuestFinalePanel: частичное прохождение (#1443)', 
 
     expect(getByText('Квест завершен!')).toBeTruthy()
     expect(getByTestId('quest-pioneer-block')).toBeTruthy()
-    expect(getByTestId('quest-badge-toast')).toBeTruthy()
+    // #5270: на финале значок стоит в потоке, а не поверх заголовка и «Первопроходца».
+    expect(getByTestId('quest-badge-toast').props.accessibilityHint).toBe('inline')
     // Пропущенные далёкие точки объясняются честной строкой, а не молчанием.
     expect(getByTestId('quest-finale-partial')).toBeTruthy()
     expect(queryByTestId('quest-finale-not-credited')).toBeNull()

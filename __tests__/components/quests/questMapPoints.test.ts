@@ -30,6 +30,10 @@ describe('questMapPoints', () => {
     'Вежа (за бажанням)', 'Tower (optional)', 'Wieża (opcjonalnie)',
     'Punkt opcjonalny', 'Wieża — nieobowiązkowa',
     'Chan Ibrahima — zajazd mistrzów (dla chętnych)',
+    // #5273: реальные названия точки 3 `grodno-kids-zveri` и PL-переводов.
+    'Przekąska, jeśli chcesz: kawiarnia «Какао» (Kakao)',
+    'Snack if you like: «Какао» (Kakao) café',
+    'Akropol — dla chętnych',
   ])('keeps the authored optional marker once: %s', (title) => {
     expect(getQuestPointRoleAnnotation(title, 'optional')).toBeNull();
     expect(formatQuestMapPointTitle({ title, pointRole: 'optional', lat: 0, lng: 0 })).toBe(title);

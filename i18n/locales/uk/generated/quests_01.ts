@@ -318,7 +318,7 @@ export const questsGenerated1 = {
   "components.quests.questWizardStepCard.nextLegNote": "Наступна точка: {{value1}}.",
   "components.quests.questWizardStepCard.apple_maps_7e7eb0fd": "Apple Maps",
   "components.quests.questWizardStepCard.bilety_e9c72fb2": "Квитки",
-  "components.quests.questWizardStepCard.chasy_raboty_64c942b8": "Годинник роботи",
+  "components.quests.questWizardStepCard.chasy_raboty_64c942b8": "Години роботи",
   "components.quests.questWizardStepCard.continueToFinale": "Перейти до фіналу",
   "components.quests.questWizardStepCard.continueToNextStep": "Наступний крок",
   "components.quests.questWizardStepCard.dalee_74add698": "Далі",

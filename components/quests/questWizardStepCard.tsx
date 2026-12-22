@@ -691,14 +691,16 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
           onPress={openDefaultMap}
           accessibilityRole="button"
           accessibilityLabel={i18nT('quests:components.quests.questWizardStepCard.otkryt_v_kartah_value1_6472f175', { value1: step.location })}
-          // Высота строки адреса зависит от длины названия (одна строка или
-          // две), поэтому она не объявлена нигде и статический гард её не
+          // Высота строки адреса зависит от длины названия, поэтому она не объявлена нигде и статический гард её не
           // видит — на устройстве вышло 42,3dp. Задаём таргет явно (#1274).
           style={{ flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44 }}
           hitSlop={6}
         >
           <Feather name="map-pin" size={13} color={colors.brandText} />
-          <QuestContentText style={[styles.location, { flexShrink: 1 }]} numberOfLines={2}>{step.location}</QuestContentText>
+          {/* Без лимита строк (#5268): в парковых квестах это словесный ориентир
+              («…там, где дорожка обходит круглую площадку»), и хвост, обрезанный
+              на телефоне, раскрыть было нечем — нажатие открывает карты. */}
+          <QuestContentText style={[styles.location, { flexShrink: 1 }]} testID="quest-step-location">{step.location}</QuestContentText>
           <Feather name="external-link" size={12} color={colors.brandText} />
         </Pressable>
         {showPointNavigator && (

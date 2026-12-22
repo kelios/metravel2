@@ -107,6 +107,9 @@ const BE_POINT_WORD = /кроп(к|ак|цы)/i
 const PRINT_PROVIDER_KEYS = /^provider(Empty|FontsEmbedded|FontsOutlines|FontsAsk|LoadError)$/
 // «Приложение» — программа на устройстве: BE «дадатак», UK «застосунок».
 const RU_APP_WORD = /(^|[^а-яё])приложени/i
+// «Часы работы», «часов работы»: расписание. «Часы» без «работы» сюда не входят —
+// это могут быть и часы пути.
+const RU_OPENING_HOURS = /(^|[^а-яё])час(ы|ов|ам|ами|ах)\s+работы/i
 
 // Одна шкала сложности на всех поверхностях: бейдж и карточка квеста, попап
 // карты, каталог города, фильтр путешествий. В PL слово согласуется с «poziom»
@@ -410,6 +413,19 @@ const TERMS: Term[] = [
     locales: {
       be: { required: /дадат(ак|к)/i, forbidden: /прыкладанн|праграм/i },
       uk: { required: /застосун(ок|к)/i, forbidden: /додат(ок|к)|програм|застосуванн/i },
+    },
+  },
+  {
+    // #5272: «часы» — омоним. Одиночная подпись «Часы работы» у точки квеста ушла
+    // в прибор: BE «Гадзіннік працы», UK «Годинник роботи».
+    name: '«часы работы» — расписание заведения, не часы-прибор (#5272)',
+    ru: RU_OPENING_HOURS,
+    minEntries: 3,
+    locales: {
+      en: { required: /\bhours\b/i, forbidden: /\b(clock|watch)/i },
+      pl: { required: /godzin/i, forbidden: /zegar/i },
+      be: { required: /гадзін(ы|аў|ам|амі|ах)(?!нік)/i, forbidden: /гадзіннік/i },
+      uk: { required: /годин(и|ам|ами|ах)?(?!ник)/i, forbidden: /годинник/i },
     },
   },
 ]

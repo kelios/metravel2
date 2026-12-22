@@ -604,7 +604,8 @@ export function QuestFinalePanel({
           {questCompleted && questId ? (
             <>
               <QuestPioneerBlock questId={questId} questNumericId={questNumericId} />
-              <BadgeUnlockToast />
+              {/* В потоке, а не поверх: тост закрывал заголовок и «Первопроходца» (#5270). */}
+              <BadgeUnlockToast placement="inline" />
               <QuestFinaleShareAction
                 styles={styles}
                 questId={questId}

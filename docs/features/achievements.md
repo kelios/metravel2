@@ -45,7 +45,7 @@ peer-выдача — только авторизованным и не на с�
 | `app/(tabs)/user/[id].tsx` | резолв userId, пилюля «Достижения» со счётчиком `rank.badgesCount`, ранг для шапки |
 | `components/travel/AuthorCard.tsx` | компактный `RankBar` + топ-3 значка автора статьи, `BadgeDetailSheet` по тапу |
 | `components/travel/details/TravelPeerBadgesSection.tsx` | «Награды от сообщества» под статьёй + «Наградить статью» |
-| `components/quests/questWizardSections.tsx` | `BadgeUnlockToast` в прохождении квеста |
+| `components/quests/questWizardSections.tsx` | `BadgeUnlockToast placement="inline"` на финале квеста |
 | `components/profile/RankProgressCard.tsx`, `ProfileFirstStepsCard.tsx` | карточка уровня и онбординг-карточка, обе принимают `UserRank` |
 
 ## Ключевые компоненты
@@ -96,7 +96,7 @@ BadgeMedal → imageUrl ? ImageCardMedia : BadgeEmblem (SVG)
 | `components/achievements/ActivityProgressionSection.tsx` | 154 | блок линеек + аналитика level-up |
 | `components/achievements/PlaceFirstBadgeToast.tsx` | 145 | unlock-тост первооткрывателя |
 | `components/achievements/RareAwardCard.tsx` | 141 | редкая награда: медаль из `rareAwardToBadge` + шаринг |
-| `components/achievements/BadgeUnlockToast.tsx` | 129 | unlock-тост значка |
+| `components/achievements/BadgeUnlockToast.tsx` | 167 | unlock-тост значка: поверх экрана или в потоке (`placement`) |
 | `components/achievements/CharacterPathChoice.tsx` | 120 | выбор пути (4 ветки) |
 | `components/achievements/AwardsHub.tsx` | 119 | единая карточка «Награды» с 4 под-вкладками |
 | `components/achievements/AwardsTabBar.tsx` | 111 | таб-бар хаба |
@@ -348,7 +348,16 @@ fallback приходят с сервера без клиентского пер
 показаться повторно (осознанное упрощение v1). `PlaceFirstBadgeToast` устроен так же,
 но фильтрует по `isFresh` (бэк ставит флаг для открытых за сутки) и дополнительно
 шлёт `trackPlaceFirstBadgeEarned`. Оба смонтированы в `ProfileScreen` с
-`enabled={activeTab === 'overview'}`; `BadgeUnlockToast` ещё и в мастере квеста.
+`enabled={activeTab === 'overview'}`; `BadgeUnlockToast` ещё и в адвенте и на
+финале квеста.
+
+У `BadgeUnlockToast` два размещения (`placement`, #5270). `overlay` (по
+умолчанию) — тост поверх экрана у верхнего края, для экрана с шапкой наверху:
+профиль, адвент. `inline` — блок в потоке родителя: финал квеста начинается с
+результата («Квест завершен!», «Первопроходец»), и тост поверх закрывал именно
+его. В потоке блок сам не исчезает (пропажа сдвинула бы кнопки под пальцем),
+следующий значок сменяет текущий на месте, тап убирает. Новый экран, у которого
+наверху не шапка, а содержимое, берёт `inline`.
 
 Шеринг: `BadgeDetailSheet` показывает кнопку только при
 `earned && ownerName && userBadgeId != null` и передаёт `achievementId = userBadgeId`

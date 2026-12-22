@@ -1,6 +1,7 @@
 import { toFiniteCoordinate } from '@/utils/webViewBridge';
 import type { QuestPointRole } from '@/utils/questCountModel';
 import { translate as i18nT } from '@/i18n';
+import { hasQuestOptionalTitleMarker } from '@/utils/questOptionalTitleMarker';
 
 export type QuestStepPoint = {
     lat: number;
@@ -78,17 +79,11 @@ export function formatQuestMapPointTitle(
 }
 
 // Authored optional markers remain content authority. Suppress only their
-// duplicate UI annotation, including translated markers and RU content fallback.
-const OPTIONAL_TITLE_MARKER = /по\s+желанию|опционально|па\s+жаданні|за\s+бажанням|\boptional\b|\bopcjonaln(?:ie|y|a|e)\b|nieobowiązkow[aye]/iu;
-// Match the Polish editorial qualifier only as a trailing parenthetical, not prose
-// like “Warsztaty dla chętnych fotografów”.
-const POLISH_OPTIONAL_TITLE_SUFFIX = /\(\s*dla\s+chętnych\s*\)\s*$/iu;
-
+// duplicate UI annotation; the phrase list for all content locales lives in
+// `utils/questOptionalTitleMarker.js` (#5273).
 export function getQuestPointRoleAnnotation(title: string, role?: QuestPointRole): string | null {
     if (!role) return null;
-    const hasOptionalTitleMarker = role === 'optional' &&
-        (OPTIONAL_TITLE_MARKER.test(title) || POLISH_OPTIONAL_TITLE_SUFFIX.test(title));
-    if (hasOptionalTitleMarker) return null;
+    if (role === 'optional' && hasQuestOptionalTitleMarker(title)) return null;
     return getQuestPointRoleLabel(role);
 }
 

@@ -15,25 +15,48 @@ const shownBadgeIds = new Set<number>();
 
 const VISIBLE_MS = 4500;
 
+/**
+ * Где живёт сообщение о значке.
+ *
+ * `overlay` — тост поверх экрана у его верхнего края, сам исчезает. Подходит
+ * экрану, у которого наверху шапка (профиль, адвент).
+ *
+ * `inline` — блок в потоке родителя. Финал квеста начинается с результата
+ * («Квест завершен!», «Первопроходец»), и тост поверх него закрывал ровно то,
+ * ради чего экран открыт (#5270). В потоке блок ничего не перекрывает и сам не
+ * исчезает: пропажа сдвинула бы кнопки под пальцем. Несколько значков сменяют
+ * друг друга на месте; убрать блок можно нажатием.
+ */
+export type BadgeUnlockToastPlacement = 'overlay' | 'inline';
+
 interface Props {
   enabled?: boolean;
+  placement?: BadgeUnlockToastPlacement;
 }
 
-function BadgeUnlockToast({ enabled = true }: Props) {
+function takeNextBadge(recentlyEarned: UserBadge[] | undefined): UserBadge | null {
+  const next = recentlyEarned?.find((ub) => !shownBadgeIds.has(ub.badge.id));
+  if (!next) return null;
+  shownBadgeIds.add(next.badge.id);
+  return next;
+}
+
+function BadgeUnlockToast({ enabled = true, placement = 'overlay' }: Props) {
   const colors = useThemedColors();
   const { data } = useMyAchievements({ enabled });
+  const recentlyEarned = data?.recentlyEarned;
+  const inline = placement === 'inline';
+  // Очередь нужна таймеру только в потоке: рефетч не должен продлевать overlay.
+  const inlineQueue = inline ? recentlyEarned : undefined;
   const [current, setCurrent] = useState<UserBadge | null>(null);
   const opacity = useRef(new Animated.Value(0)).current;
   const translateY = useRef(new Animated.Value(-16)).current;
 
   useEffect(() => {
     if (current) return;
-    const next = data?.recentlyEarned?.find((ub) => !shownBadgeIds.has(ub.badge.id));
-    if (next) {
-      shownBadgeIds.add(next.badge.id);
-      setCurrent(next);
-    }
-  }, [data?.recentlyEarned, current]);
+    const next = takeNextBadge(recentlyEarned);
+    if (next) setCurrent(next);
+  }, [recentlyEarned, current]);
 
   useEffect(() => {
     if (!current) return;
@@ -43,20 +66,27 @@ function BadgeUnlockToast({ enabled = true }: Props) {
     ]).start();
 
     const timer = setTimeout(() => {
+      if (inline) {
+        const next = takeNextBadge(inlineQueue);
+        if (next) setCurrent(next);
+        return;
+      }
       Animated.parallel([
         Animated.timing(opacity, { toValue: 0, duration: 220, useNativeDriver: true }),
         Animated.timing(translateY, { toValue: -16, duration: 220, useNativeDriver: true }),
-      ]).start(() => setCurrent(null));
+      ]).start(() => setCurrent((shown) => (shown === current ? null : shown)));
     }, VISIBLE_MS);
 
     return () => clearTimeout(timer);
-  }, [current, opacity, translateY]);
+  }, [current, inline, inlineQueue, opacity, translateY]);
 
   if (!current) return null;
 
+  // Прерванное угасание тоже зовёт колбэк: убираем только тот значок, который
+  // закрывали, иначе сменивший его следующий пропал бы непоказанным.
   const dismiss = () => {
     Animated.timing(opacity, { toValue: 0, duration: 180, useNativeDriver: true }).start(() =>
-      setCurrent(null),
+      setCurrent((shown) => (shown === current ? null : shown)),
     );
   };
 
@@ -65,10 +95,11 @@ function BadgeUnlockToast({ enabled = true }: Props) {
   return (
     <Animated.View
       pointerEvents="box-none"
-      style={[styles.wrap, { opacity, transform: [{ translateY }] }]}
+      style={inline ? [styles.wrapInline, { opacity }] : [styles.wrap, { opacity, transform: [{ translateY }] }]}
+      testID="badge-unlock-toast"
     >
       <Pressable
-        style={styles.toast}
+        style={inline ? [styles.toast, styles.toastInline] : styles.toast}
         onPress={dismiss}
         accessibilityRole="alert"
         accessibilityLabel={i18nT('achievements:components.achievements.BadgeUnlockToast.novyy_znachok_value1_9fc66015', { value1: current.badge.name })}
@@ -95,6 +126,11 @@ const getStyles = (colors: ReturnType<typeof useThemedColors>) =>
       alignItems: 'center',
       zIndex: DESIGN_TOKENS.zIndex.toast,
     },
+    wrapInline: {
+      alignSelf: 'center',
+      maxWidth: '100%',
+      marginBottom: DESIGN_TOKENS.spacing.sm,
+    },
     toast: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -112,6 +148,8 @@ const getStyles = (colors: ReturnType<typeof useThemedColors>) =>
       shadowRadius: 16,
       elevation: 8,
     },
+    // В потоке блок лежит на карточке финала, а не парит над экраном.
+    toastInline: { shadowOpacity: 0, elevation: 0 },
     textBlock: { flexShrink: 1, minWidth: 0 },
     title: {
       fontSize: DESIGN_TOKENS.typography.sizes.xs,
