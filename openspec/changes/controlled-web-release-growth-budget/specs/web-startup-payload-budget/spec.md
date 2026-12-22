@@ -21,3 +21,8 @@ The canonical web release SHALL enforce exact TOTAL raw/gzip and ALL raw/gzip/fi
 - **WHEN** a feature requires additional allowance
 - **THEN** the reviewed record MUST identify its concrete owner, source/variant, measured before/after reports, affected route/runtime waterfall and exact incremental limits
 - **AND** grant totals stay bounded within the current epoch
+
+#### Scenario: Initial migration of assistant-on legacy aggregate-only failure
+- **WHEN** a reviewed, exact historical canonical assistant-on report failed solely superseded aggregate rows, matched the enrolled off source/config/toolchain and passed all other hard rows
+- **THEN** the one-time receipt MAY enroll its truthful historical measurements without reclassifying the old FAIL
+- **AND** ordinary production and all new-policy release runs MUST still pass their respective verified current hard and growth checks.

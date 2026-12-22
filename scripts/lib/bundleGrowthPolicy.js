@@ -4,7 +4,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const crypto = require('node:crypto')
 const { execFileSync } = require('node:child_process')
-const { readReport } = require('./bundleBudgetReport')
+const { readReport, roundedByteLimit } = require('./bundleBudgetReport')
 const { shapeContext, CONTEXT_FILE, browserInputFingerprint } = require('./productionBundleEvidence')
 
 const POLICY_PATH = 'config/bundle-growth-policy.json'
@@ -71,6 +71,33 @@ function reportVariant(report) {
       || !variant.documents.every(document => document.rendered === variant.emitted && document.initial_script === variant.emitted)) invalid('unverified assistant variant')
   return variant.emitted ? 'assistant-on' : 'assistant-off'
 }
+const LEGACY_BRIDGE_KIND = 'canonical-assistant-probe-legacy-aggregate-bridge'
+const SUPERSEDED_ROWS = Object.freeze({
+  'TOTAL (raw)': 'total.raw', 'TOTAL (gzip)': 'total.gzip',
+  'ALL (raw)': 'all.raw', 'ALL (files)': 'all.files',
+})
+function validateLegacyAggregateBridge(report, variant, oldBudget) {
+  const values = validateMeasurement(report)
+  if (variant !== 'assistant-on' || reportVariant(report) !== variant || report.verdict !== 'fail'
+      || report.growth !== undefined || !Array.isArray(report.breaches) || report.breaches.length === 0) invalid('legacy bridge requires only a failed old-policy assistant-on report')
+  if (oldBudget && Object.hasOwn(oldBudget,'growthPolicy')) invalid('legacy bridge requires the old aggregate policy')
+  const seen = new Set()
+  for (const breach of report.breaches) {
+    const metric = Object.hasOwn(SUPERSEDED_ROWS,breach.label) ? SUPERSEDED_ROWS[breach.label] : null
+    if (!metric || seen.has(metric) || breach.actual !== values[metric] || !nonnegative(breach.limit)
+        || breach.actual <= breach.limit || breach.unit !== (metric === 'all.files' ? 'count' : 'bytes')) invalid('legacy bridge contains a non-superseded, invalid or hard budget breach')
+    if (oldBudget) {
+      const [group, field] = metric.split('.')
+      const configured = oldBudget[group]?.[field === 'files' ? 'maxFiles' : field === 'raw' ? 'maxRawKB' : 'maxGzipKB']
+      const assistantExtra = Object.entries(oldBudget.eager?.routeVariants ?? {}).filter(([route]) => route.endsWith('assistant.html')).reduce((sum,[,row]) => sum + (row.maxExtraFiles ?? 0),0)
+      const historicalLimit = field === 'files' ? configured + assistantExtra
+        : roundedByteLimit(Math.round(configured * (1 + (oldBudget.tolerancePct ?? 0)/100) * 10)/10)
+      if (!Number.isFinite(configured) || historicalLimit !== breach.limit) invalid('legacy bridge limit does not match historical configuration')
+    }
+    seen.add(metric)
+  }
+  return report.breaches
+}
 function validateReceipt(receipt, report, variant, measurement, now) {
   if (!record(receipt) || receipt.source_sha !== report.sha || receipt.run_id !== report.build_run_id
       || receipt.report_toolchain !== report.toolchain.fingerprint || receipt.config_sha256 !== report.config.fingerprint
@@ -78,10 +105,14 @@ function validateReceipt(receipt, report, variant, measurement, now) {
       || reportVariant(report) !== variant || !hex(receipt.manifest_sha256) || !hex(receipt.report_sha256)
       || !hex(receipt.compiled_env_fingerprint) || !hex(receipt.context_toolchain) || !hex(receipt.expo_config_fingerprint)
       || !hex(receipt.source_marker_sha256) || (variant === 'assistant-off' && (!hex(receipt.live_marker_sha256) || !hex(receipt.published_report_sha256) || !hex(receipt.published_context_sha256) || !hex(receipt.published_run_id,32))) || !receipt.reviewed_by?.trim()
-      || receipt.kind !== (variant === 'assistant-off' ? 'verified-production' : 'canonical-assistant-probe')) invalid('reference provenance mismatch')
+      || !(variant === 'assistant-off' ? receipt.kind === 'verified-production'
+        : ['canonical-assistant-probe', LEGACY_BRIDGE_KIND].includes(receipt.kind))) invalid('reference provenance mismatch')
   const stamp = Date.parse(report.generated_at)
   if (!Number.isFinite(stamp) || stamp > now || now - stamp > MAX_AGE_MS || receipt.generated_at !== report.generated_at) invalid('reference expired or future-dated')
-  if (report.verdict !== 'pass' || report.breaches.length !== 0) invalid('reference did not pass its release guard')
+  if (receipt.kind === LEGACY_BRIDGE_KIND) {
+    if (variant !== 'assistant-on' || receipt.reference_original_exit_code !== 1 || !receipt.bridge_reason?.trim()
+        || fingerprint(receipt.legacy_aggregate_breaches) !== fingerprint(validateLegacyAggregateBridge(report,variant))) invalid('invalid reviewed legacy bridge receipt')
+  } else if (report.verdict !== 'pass' || report.breaches.length !== 0) invalid('reference did not pass its release guard')
   return validateMeasurement(report)
 }
 function validatePolicy(policy) {
@@ -95,6 +126,8 @@ function validatePolicy(policy) {
         || Date.parse(anchor.generated_at) >= Date.parse(policy.epoch) + MAX_AGE_MS) invalid('anchor epoch mismatch')
     if (anchor.previous_envelope !== undefined) validateVector(anchor.previous_envelope, 'carried previous envelope')
   }
+  const on = policy.anchors['assistant-on'], off = policy.anchors['assistant-off']
+  if (on?.kind === LEGACY_BRIDGE_KIND && ['source_sha','config_sha256','measurement_fingerprint','report_toolchain','context_toolchain'].some(key => on[key] !== off[key])) invalid('legacy bridge must use the same enrolled off source/config/toolchain')
   if (fingerprint(policy.maintenance) !== fingerprint(MAINTENANCE) || fingerprint(policy.grant_cap) !== fingerprint(GRANT_CAP)) invalid('unreviewed reserve change')
   return policy
 }
@@ -226,7 +259,9 @@ function inspectPortablePolicy(root, budget, now = Date.now()) {
     const reference = loadReference(root, anchor, variant)
     const historicalConfig = execFileSync('git',['show',`${reference.sha}:config/bundle-budget.json`],{cwd:root})
     if (hash(historicalConfig) !== reference.config.fingerprint
+        || (anchor.kind === LEGACY_BRIDGE_KIND && Object.hasOwn(JSON.parse(historicalConfig),'growthPolicy'))
         || measurementFingerprint(JSON.parse(historicalConfig)) !== measurement) invalid('historical config reference mismatch')
+    if (anchor.kind === LEGACY_BRIDGE_KIND) validateLegacyAggregateBridge(reference,variant,JSON.parse(historicalConfig))
     const metrics = validateReceipt(anchor, reference, variant, measurement, now)
     // Validate the ledger even before a new build, without pretending that the
     // old reference is a fresh measurement of current code.
@@ -259,12 +294,13 @@ function evaluateCanonicalGrowth({ root, budget, budgetPath, htmlDir, current, r
   // Git returns trimmed text; validate semantic hard/measurement equivalence
   // and exact historical config identity against the original blob bytes.
   const oldConfigBytes = execFileSync('git', ['show', `${reference.sha}:config/bundle-budget.json`], { cwd: root })
-  if (hash(oldConfigBytes) !== reference.config.fingerprint || measurementFingerprint(JSON.parse(oldConfig)) !== anchor.measurement_fingerprint) invalid('historical config reference mismatch')
+  if (hash(oldConfigBytes) !== reference.config.fingerprint || (anchor.kind === LEGACY_BRIDGE_KIND && Object.hasOwn(JSON.parse(oldConfig),'growthPolicy')) || measurementFingerprint(JSON.parse(oldConfig)) !== anchor.measurement_fingerprint) invalid('historical config reference mismatch')
+  if (anchor.kind === LEGACY_BRIDGE_KIND) validateLegacyAggregateBridge(reference,variant,JSON.parse(oldConfig))
   return evaluateGrowth({ policy, variant, reference, current, identity: {
     measurement_fingerprint: measurementFingerprint(budget), report_toolchain: report.toolchain.fingerprint,
     context_toolchain: context.toolchain_fingerprint, compiled_env_fingerprint: context.compiled_env_fingerprint,
     expo_config_fingerprint: context.expo_public_config_fingerprint,
   }, isAncestor: (sha, target = report.sha) => gitAncestor(root, sha, target), grantProof: grant => readGrantProof(root, grant) })
 }
-module.exports = { POLICY_PATH, METRICS, MAINTENANCE, GRANT_CAP, MAX_AGE_MS, hash, measurementFingerprint, extractMetrics,
+module.exports = { POLICY_PATH, LEGACY_BRIDGE_KIND, validateLegacyAggregateBridge, METRICS, MAINTENANCE, GRANT_CAP, MAX_AGE_MS, hash, measurementFingerprint, extractMetrics,
   assertPolicyBoundary, validatePolicy, validateMeasurement, reportVariant, validateReceipt, evaluateGrowth, loadPolicy, loadReference, inspectPortablePolicy, evaluateCanonicalGrowth }

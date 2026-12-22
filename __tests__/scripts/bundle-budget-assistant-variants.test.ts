@@ -57,6 +57,14 @@ describe('assistant release bundle variants', () => {
     expect(runNodeCli([runner, '--reports', sha, offPath, path.join(root, 'missing.json')]).status).toBe(1)
   })
 
+  it('never counts a historical aggregate-only bridge reference as a current variant release PASS', () => {
+    const off=measure(root,false,false).report
+    const on=measure(root,true,true).report
+    const failed={...on,verdict:'fail',breaches:[{label:'TOTAL (gzip)',actual:100,limit:99,unit:'bytes'}]}
+    expect(()=>checkPair(off.sha,{...off,growth:{pass:true,variant:'assistant-off'}},failed,true)).toThrow('assistant on: bundle budget fail')
+    expect(()=>checkPair(off.sha,{...off,growth:{pass:true,variant:'assistant-off'}},on,true)).toThrow('valid enrolled growth-policy verdict')
+  })
+
   it('rejects a screen rendered in HTML whose chunk is available only through a later import', () => {
     const off = measure(root, false, false)
     const orphan = measure(root, true, false)

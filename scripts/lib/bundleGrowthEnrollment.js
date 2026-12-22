@@ -5,10 +5,10 @@ const path = require('node:path')
 const { execFileSync } = require('node:child_process')
 const { readReport } = require('./bundleBudgetReport')
 const { shapeContext } = require('./productionBundleEvidence')
-const { hash, measurementFingerprint, validateReceipt, reportVariant, POLICY_PATH } = require('./bundleGrowthPolicy')
+const { hash, measurementFingerprint, validateReceipt, reportVariant, POLICY_PATH, LEGACY_BRIDGE_KIND, validateLegacyAggregateBridge } = require('./bundleGrowthPolicy')
 
 const fail = message => { throw new Error(`Bundle growth enrollment: ${message}`) }
-function prepareReference({ root, archive, variant, liveMarkerFile, publishedReportFile, publishedContextFile, reviewedBy, now = Date.now() }) {
+function prepareReference({ root, archive, variant, liveMarkerFile, publishedReportFile, publishedContextFile, reviewedBy, legacyAggregateBridge = false, now = Date.now() }) {
   // Read only: enrollment produces a proposed public-safe receipt. The reviewer
   // separately commits the exact report and receipt; never auto-adopt a build.
   const currentPolicyPath = path.join(root, POLICY_PATH)
@@ -19,17 +19,18 @@ function prepareReference({ root, archive, variant, liveMarkerFile, publishedRep
   const manifest = JSON.parse(manifestBytes)
   const report = readReport(reportPath)
   if (['node','zlib','brotli'].some(key => (process.versions[key] || null) !== report.toolchain.versions[key])) fail('use the recorded canonical Node/zlib/Brotli runtime, not merely the same Node version')
+  const legacyBreaches = legacyAggregateBridge ? validateLegacyAggregateBridge(report,variant) : null
   const reportDigest = hash(fs.readFileSync(reportPath))
   const context = shapeContext(manifest.context)
   if (manifest.schema_version !== 1 || manifest.contract !== context.contract
-      || manifest.reference_eligible !== true || manifest.original_exit_code !== 0 || manifest.reasons.length
+      || manifest.reference_eligible !== true || manifest.original_exit_code !== (legacyAggregateBridge ? 1 : 0) || manifest.reasons.length
       || manifest.report_sha256 !== reportDigest || manifest.source_sha !== report.sha
       || context.run_id !== report.build_run_id || context.source_sha !== report.sha || context.source_dirty
       || context.budget_fingerprint !== report.config.fingerprint || !context.layout.canonical
       || context.flags.NODE_ENV !== 'production' || context.flags.METRAVEL_WEB_OUTPUT !== 'server'
       || context.flags.EXPO_WEB_BUILD_MINIFY !== 'true' || context.flags.EXPO_WEB_BUILD_GENERATE_SOURCE_MAP !== 'false'
       || context.flags.EXPO_PUBLIC_WEB_RUNTIME_SSR !== 'true' || context.flags.EXPO_PUBLIC_QUEST_WEB_RUNTIME_SSR !== 'true'
-      || reportVariant(report) !== variant) fail('artifact provenance is not an eligible canonical passing reference')
+      || reportVariant(report) !== variant) fail('artifact provenance is not an eligible reviewed canonical reference')
   if (Date.parse(report.generated_at) < Date.parse(context.captured_at)) fail('report predates build context')
   const files = Object.entries(manifest.files)
   if (!files.length || files.length > 1024) fail('invalid archive file count')
@@ -90,14 +91,24 @@ function prepareReference({ root, archive, variant, liveMarkerFile, publishedRep
   if (!reviewedBy?.trim()) fail('reviewer required')
   const oldConfig = execFileSync('git', ['show', `${report.sha}:config/bundle-budget.json`], { cwd: root })
   if (hash(oldConfig) !== report.config.fingerprint) fail('source configuration digest mismatch')
+  if (legacyAggregateBridge) {
+    validateLegacyAggregateBridge(report,variant,JSON.parse(oldConfig))
+    const off = currentPolicy?.anchors?.['assistant-off']
+    if (Object.hasOwn(JSON.parse(oldConfig),'growthPolicy') || !off || off.source_sha !== report.sha
+        || off.config_sha256 !== report.config.fingerprint || off.report_toolchain !== report.toolchain.fingerprint
+        || off.context_toolchain !== context.toolchain_fingerprint
+        || off.measurement_fingerprint !== measurementFingerprint(JSON.parse(oldConfig))) fail('legacy bridge must match the enrolled ordinary source/config/toolchain')
+  }
   const receipt = {
     epoch: currentPolicy?.epoch ?? report.generated_at.slice(0,10),
-    kind: variant === 'assistant-off' ? 'verified-production' : 'canonical-assistant-probe', variant,
+    kind: legacyAggregateBridge ? LEGACY_BRIDGE_KIND : variant === 'assistant-off' ? 'verified-production' : 'canonical-assistant-probe', variant,
     source_sha: report.sha, run_id: report.build_run_id, generated_at: report.generated_at, reviewed_by: reviewedBy,
     report_sha256: reportDigest, manifest_sha256: hash(manifestBytes), config_sha256: report.config.fingerprint,
     report_toolchain: report.toolchain.fingerprint, measurement_fingerprint: measurementFingerprint(JSON.parse(oldConfig)),
     context_toolchain: context.toolchain_fingerprint, compiled_env_fingerprint: context.compiled_env_fingerprint,
     expo_config_fingerprint: context.expo_public_config_fingerprint, source_marker_sha256: hash(markerBytes),
+    ...(legacyAggregateBridge ? { reference_original_exit_code: 1, legacy_aggregate_breaches: legacyBreaches,
+      bridge_reason: 'Initial reviewed #5279 migration of superseded aggregate-only failure; all actual hard rows passed' } : {}),
     ...publication,
   }
   validateReceipt(receipt, report, variant, receipt.measurement_fingerprint, now)

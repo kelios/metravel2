@@ -1,0 +1,5399 @@
+{
+  "schema_version": 1,
+  "build_run_id": "d7e41778b14dae3926164b04a72e77bf",
+  "sha": "91ff3385390eae77d0c42ebf8bd4e084d3d42d43",
+  "dirty": false,
+  "generated_at": "2026-12-22T10:59:07.219Z",
+  "config": {
+    "fingerprint": "2119fda0a8768124f0455993c640dbf5b37b77e24fd882b167db61f2b744d5ab"
+  },
+  "toolchain": {
+    "versions": {
+      "node": "22.24.0",
+      "expo": "58.0.21",
+      "metro": "0.87.1",
+      "zlib": "1.4-02826db",
+      "brotli": "1.1.0"
+    },
+    "lockfile": {
+      "name": "yarn.lock",
+      "fingerprint": "3a08b56b502189aa6f28311ae3d54adf671a993413ef2bc2312021a99c6b9308"
+    },
+    "fingerprint": "b3f09aad1222ffd4f14e15c1a131b380b1d5613028a4b4baadcfad7a5ebef6b0"
+  },
+  "measurement_status": "complete",
+  "measurements": {
+    "named": {
+      "AccountMenu": {
+        "raw": 8652,
+        "gzip": 3223,
+        "brotli": 2771,
+        "files": {
+          "AccountMenu-50807248ee405ecb.js": {
+            "raw": 8652,
+            "gzip": 3223,
+            "brotli": 2771
+          }
+        }
+      },
+      "AdventProgressCard": {
+        "raw": 2751,
+        "gzip": 1325,
+        "brotli": 1111,
+        "files": {
+          "AdventProgressCard-1759d381eb9d0629.js": {
+            "raw": 2751,
+            "gzip": 1325,
+            "brotli": 1111
+          }
+        }
+      },
+      "AdventYearInReviewCard": {
+        "raw": 8752,
+        "gzip": 3088,
+        "brotli": 2601,
+        "files": {
+          "AdventYearInReviewCard-a3ff24ab8bd3ce40.js": {
+            "raw": 8752,
+            "gzip": 3088,
+            "brotli": 2601
+          }
+        }
+      },
+      "AppInstallBar": {
+        "raw": 10350,
+        "gzip": 4321,
+        "brotli": 3656,
+        "files": {
+          "AppInstallBar-d3a72375033df99b.js": {
+            "raw": 10350,
+            "gzip": 4321,
+            "brotli": 3656
+          }
+        }
+      },
+      "AppProvidersDeferredRuntime": {
+        "raw": 2573,
+        "gzip": 776,
+        "brotli": 645,
+        "files": {
+          "AppProvidersDeferredRuntime-993048f865e7978f.js": {
+            "raw": 2573,
+            "gzip": 776,
+            "brotli": 645
+          }
+        }
+      },
+      "ArticleEditor": {
+        "raw": 46875,
+        "gzip": 13266,
+        "brotli": 11581,
+        "files": {
+          "ArticleEditor-66de1360e10359b3.js": {
+            "raw": 46875,
+            "gzip": 13266,
+            "brotli": 11581
+          }
+        }
+      },
+      "AssistantScreen": {
+        "raw": 167897,
+        "gzip": 58330,
+        "brotli": 49099,
+        "files": {
+          "AssistantScreen-9eb97fb092d27bf5.js": {
+            "raw": 167897,
+            "gzip": 58330,
+            "brotli": 49099
+          }
+        }
+      },
+      "BelkrajWidget": {
+        "raw": 4489,
+        "gzip": 2164,
+        "brotli": 1825,
+        "files": {
+          "BelkrajWidget-fab4bdeb08c306da.js": {
+            "raw": 4489,
+            "gzip": 2164,
+            "brotli": 1825
+          }
+        }
+      },
+      "BlockRenderer": {
+        "raw": 18650,
+        "gzip": 5272,
+        "brotli": 4568,
+        "files": {
+          "BlockRenderer-ddb1acd2f7c11bc8.js": {
+            "raw": 18650,
+            "gzip": 5272,
+            "brotli": 4568
+          }
+        }
+      },
+      "BookHtmlExportService": {
+        "raw": 10801,
+        "gzip": 3747,
+        "brotli": 3071,
+        "files": {
+          "BookHtmlExportService-033ead7b7e2d9af7.js": {
+            "raw": 10801,
+            "gzip": 3747,
+            "brotli": 3071
+          }
+        }
+      },
+      "ChristmasLogoDecoration": {
+        "raw": 1646,
+        "gzip": 945,
+        "brotli": 808,
+        "files": {
+          "ChristmasLogoDecoration-817f38cea0a1924c.js": {
+            "raw": 1646,
+            "gzip": 945,
+            "brotli": 808
+          }
+        }
+      },
+      "CommentsSection": {
+        "raw": 41036,
+        "gzip": 10432,
+        "brotli": 9029,
+        "files": {
+          "CommentsSection-5eaa1b6f18aca724.js": {
+            "raw": 41036,
+            "gzip": 10432,
+            "brotli": 9029
+          }
+        }
+      },
+      "CommunityRoutesCatalog": {
+        "raw": 3681,
+        "gzip": 1655,
+        "brotli": 1363,
+        "files": {
+          "CommunityRoutesCatalog-799f5bafa1c9911a.js": {
+            "raw": 3681,
+            "gzip": 1655,
+            "brotli": 1363
+          }
+        }
+      },
+      "CompactSideBarTravel": {
+        "raw": 22920,
+        "gzip": 7307,
+        "brotli": 6267,
+        "files": {
+          "CompactSideBarTravel-64b18e575fdd27f1.js": {
+            "raw": 22920,
+            "gzip": 7307,
+            "brotli": 6267
+          }
+        }
+      },
+      "ConsentBanner": {
+        "raw": 6632,
+        "gzip": 2367,
+        "brotli": 1990,
+        "files": {
+          "ConsentBanner-13e2720449d0d8f3.js": {
+            "raw": 6632,
+            "gzip": 2367,
+            "brotli": 1990
+          }
+        }
+      },
+      "EnhancedPdfGenerator": {
+        "raw": 206652,
+        "gzip": 53060,
+        "brotli": 42439,
+        "files": {
+          "EnhancedPdfGenerator-fe942f2130be33d1.js": {
+            "raw": 206652,
+            "gzip": 53060,
+            "brotli": 42439
+          }
+        }
+      },
+      "FiltersPanel": {
+        "raw": 53318,
+        "gzip": 16098,
+        "brotli": 13920,
+        "files": {
+          "FiltersPanel-5581f4f1e296c845.js": {
+            "raw": 53318,
+            "gzip": 16098,
+            "brotli": 13920
+          }
+        }
+      },
+      "Footer": {
+        "raw": 999,
+        "gzip": 602,
+        "brotli": 494,
+        "files": {
+          "Footer-f8041eb29f919347.js": {
+            "raw": 999,
+            "gzip": 602,
+            "brotli": 494
+          }
+        }
+      },
+      "FullBookExportPanel": {
+        "raw": 7219,
+        "gzip": 2702,
+        "brotli": 2221,
+        "files": {
+          "FullBookExportPanel-c88abce7d6860574.js": {
+            "raw": 7219,
+            "gzip": 2702,
+            "brotli": 2221
+          }
+        }
+      },
+      "HeaderContextBar": {
+        "raw": 33283,
+        "gzip": 9243,
+        "brotli": 7942,
+        "files": {
+          "HeaderContextBar-a44f8f6ee0e0cad7.js": {
+            "raw": 33283,
+            "gzip": 9243,
+            "brotli": 7942
+          }
+        }
+      },
+      "HomeAdventPromoSection": {
+        "raw": 6025,
+        "gzip": 2381,
+        "brotli": 2004,
+        "files": {
+          "HomeAdventPromoSection-2bb8e770e9b9e6f9.js": {
+            "raw": 6025,
+            "gzip": 2381,
+            "brotli": 2004
+          }
+        }
+      },
+      "HomeAppPromoSection": {
+        "raw": 4542,
+        "gzip": 1940,
+        "brotli": 1596,
+        "files": {
+          "HomeAppPromoSection-75f3408235fae69f.js": {
+            "raw": 4542,
+            "gzip": 1940,
+            "brotli": 1596
+          }
+        }
+      },
+      "HomeBottomCtaSection": {
+        "raw": 8927,
+        "gzip": 2953,
+        "brotli": 2440,
+        "files": {
+          "HomeBottomCtaSection-f86e7be85e2533ea.js": {
+            "raw": 8927,
+            "gzip": 2953,
+            "brotli": 2440
+          }
+        }
+      },
+      "HomeFAQSection": {
+        "raw": 7556,
+        "gzip": 2932,
+        "brotli": 2438,
+        "files": {
+          "HomeFAQSection-b0b3589f4631b7d8.js": {
+            "raw": 7556,
+            "gzip": 2932,
+            "brotli": 2438
+          }
+        }
+      },
+      "HomeHeroSliderAutoplay": {
+        "raw": 2192,
+        "gzip": 1125,
+        "brotli": 940,
+        "files": {
+          "HomeHeroSliderAutoplay-76de32ed2260ecdd.js": {
+            "raw": 2192,
+            "gzip": 1125,
+            "brotli": 940
+          }
+        }
+      },
+      "HomeInspirationSections": {
+        "raw": 7409,
+        "gzip": 2736,
+        "brotli": 2278,
+        "files": {
+          "HomeInspirationSections-c584ab65a6cacaef.js": {
+            "raw": 7409,
+            "gzip": 2736,
+            "brotli": 2278
+          }
+        }
+      },
+      "HomeQuestsPromoSection": {
+        "raw": 6561,
+        "gzip": 2606,
+        "brotli": 2164,
+        "files": {
+          "HomeQuestsPromoSection-5840465ba9931324.js": {
+            "raw": 6561,
+            "gzip": 2606,
+            "brotli": 2164
+          }
+        }
+      },
+      "HomeWeekendRoutesSection": {
+        "raw": 2616,
+        "gzip": 1365,
+        "brotli": 1123,
+        "files": {
+          "HomeWeekendRoutesSection-4b70a2dca3ced8d2.js": {
+            "raw": 2616,
+            "gzip": 1365,
+            "brotli": 1123
+          }
+        }
+      },
+      "LazyYouTubeSection": {
+        "raw": 3413,
+        "gzip": 1820,
+        "brotli": 1453,
+        "files": {
+          "LazyYouTubeSection-ded20ad7855d7eb0.js": {
+            "raw": 3413,
+            "gzip": 1820,
+            "brotli": 1453
+          }
+        }
+      },
+      "ListTravelBase": {
+        "raw": 133791,
+        "gzip": 39539,
+        "brotli": 32360,
+        "files": {
+          "ListTravelBase-6f6eb69f06dbb27d.js": {
+            "raw": 133791,
+            "gzip": 39539,
+            "brotli": 32360
+          }
+        }
+      },
+      "MapMobileLayout": {
+        "raw": 57370,
+        "gzip": 15882,
+        "brotli": 13580,
+        "files": {
+          "MapMobileLayout-aa62444ad3bf98c5.js": {
+            "raw": 57370,
+            "gzip": 15882,
+            "brotli": 13580
+          }
+        }
+      },
+      "NearTravelList": {
+        "raw": 17369,
+        "gzip": 6266,
+        "brotli": 5398,
+        "files": {
+          "NearTravelList-69bca93afcc64ac9.js": {
+            "raw": 17369,
+            "gzip": 6266,
+            "brotli": 5398
+          }
+        }
+      },
+      "NotFoundRecovery": {
+        "raw": 1968,
+        "gzip": 895,
+        "brotli": 726,
+        "files": {
+          "NotFoundRecovery-006e0268902463cc.js": {
+            "raw": 1968,
+            "gzip": 895,
+            "brotli": 726
+          }
+        }
+      },
+      "PersonalizedRecommendations": {
+        "raw": 13616,
+        "gzip": 3945,
+        "brotli": 3326,
+        "files": {
+          "PersonalizedRecommendations-6841b6e8daf5e546.js": {
+            "raw": 13616,
+            "gzip": 3945,
+            "brotli": 3326
+          }
+        }
+      },
+      "PopularTravelList": {
+        "raw": 7389,
+        "gzip": 2877,
+        "brotli": 2465,
+        "files": {
+          "PopularTravelList-e404dd33f87831df.js": {
+            "raw": 7389,
+            "gzip": 2877,
+            "brotli": 2465
+          }
+        }
+      },
+      "QuestAddressNotFound": {
+        "raw": 595,
+        "gzip": 398,
+        "brotli": 324,
+        "files": {
+          "QuestAddressNotFound-bf0500a3ffc53ec8.js": {
+            "raw": 595,
+            "gzip": 398,
+            "brotli": 324
+          }
+        }
+      },
+      "QuestForCitySection": {
+        "raw": 2881,
+        "gzip": 1236,
+        "brotli": 1096,
+        "files": {
+          "QuestForCitySection-7d2b944e082e568b.js": {
+            "raw": 2881,
+            "gzip": 1236,
+            "brotli": 1096
+          }
+        }
+      },
+      "QuestFullMap": {
+        "raw": 21021,
+        "gzip": 7386,
+        "brotli": 6322,
+        "files": {
+          "QuestFullMap-785542f73b456f8e.js": {
+            "raw": 21021,
+            "gzip": 7386,
+            "brotli": 6322
+          }
+        }
+      },
+      "QuestLocaleHubCatalog": {
+        "raw": 319,
+        "gzip": 242,
+        "brotli": 196,
+        "files": {
+          "QuestLocaleHubCatalog-e225a09e62ff8a8f.js": {
+            "raw": 319,
+            "gzip": 242,
+            "brotli": 196
+          }
+        }
+      },
+      "QuestPublicNavigationProvider": {
+        "raw": 2686,
+        "gzip": 1259,
+        "brotli": 1103,
+        "files": {
+          "QuestPublicNavigationProvider-2c531981aa275fd4.js": {
+            "raw": 2686,
+            "gzip": 1259,
+            "brotli": 1103
+          }
+        }
+      },
+      "QuestReviewPromptBanner": {
+        "raw": 2739,
+        "gzip": 1242,
+        "brotli": 1022,
+        "files": {
+          "QuestReviewPromptBanner-c23a49578fc8a682.js": {
+            "raw": 2739,
+            "gzip": 1242,
+            "brotli": 1022
+          }
+        }
+      },
+      "QuestWizard": {
+        "raw": 238581,
+        "gzip": 70663,
+        "brotli": 57818,
+        "files": {
+          "QuestWizard-a96385425c409de6.js": {
+            "raw": 238581,
+            "gzip": 70663,
+            "brotli": 57818
+          }
+        }
+      },
+      "QuestsCatalogEmptyStates": {
+        "raw": 4291,
+        "gzip": 1903,
+        "brotli": 1537,
+        "files": {
+          "QuestsCatalogEmptyStates-5dcbd6219d5e4ca8.js": {
+            "raw": 4291,
+            "gzip": 1903,
+            "brotli": 1537
+          }
+        }
+      },
+      "QuestsMapSection": {
+        "raw": 4663,
+        "gzip": 2269,
+        "brotli": 1913,
+        "files": {
+          "QuestsMapSection-9f287c71552c7509.js": {
+            "raw": 4663,
+            "gzip": 2269,
+            "brotli": 1913
+          }
+        }
+      },
+      "QuillEditor": {
+        "raw": 17438,
+        "gzip": 4244,
+        "brotli": 3657,
+        "files": {
+          "QuillEditor-f398bcbf5b5b5686.js": {
+            "raw": 17438,
+            "gzip": 4244,
+            "brotli": 3657
+          }
+        }
+      },
+      "ReadyBookContents": {
+        "raw": 35992,
+        "gzip": 7912,
+        "brotli": 6356,
+        "files": {
+          "ReadyBookContents-ca94b8911865820d.js": {
+            "raw": 35992,
+            "gzip": 7912,
+            "brotli": 6356
+          }
+        }
+      },
+      "ReadyBooksLanding": {
+        "raw": 6473,
+        "gzip": 2263,
+        "brotli": 1948,
+        "files": {
+          "ReadyBooksLanding-dc0d8f53a5d75c8d.js": {
+            "raw": 6473,
+            "gzip": 2263,
+            "brotli": 1948
+          }
+        }
+      },
+      "RecommendationsTabs": {
+        "raw": 24634,
+        "gzip": 6319,
+        "brotli": 5456,
+        "files": {
+          "RecommendationsTabs-cf283ee98ca3dd1a.js": {
+            "raw": 24634,
+            "gzip": 6319,
+            "brotli": 5456
+          }
+        }
+      },
+      "RootWebDeferredChrome": {
+        "raw": 2929,
+        "gzip": 1190,
+        "brotli": 1002,
+        "files": {
+          "RootWebDeferredChrome-fd2338bd0c735faf.js": {
+            "raw": 2929,
+            "gzip": 1190,
+            "brotli": 1002
+          }
+        }
+      },
+      "RouteElevationProfile": {
+        "raw": 24456,
+        "gzip": 7123,
+        "brotli": 6321,
+        "files": {
+          "RouteElevationProfile-573a2047c2c54c21.js": {
+            "raw": 24456,
+            "gzip": 7123,
+            "brotli": 6321
+          }
+        }
+      },
+      "SearchAlsoFound": {
+        "raw": 4172,
+        "gzip": 1661,
+        "brotli": 1381,
+        "files": {
+          "SearchAlsoFound-dc99937ecd9ea4f5.js": {
+            "raw": 4172,
+            "gzip": 1661,
+            "brotli": 1381
+          }
+        }
+      },
+      "ShareButtonsPdfExportBridge": {
+        "raw": 2548,
+        "gzip": 1181,
+        "brotli": 1009,
+        "files": {
+          "ShareButtonsPdfExportBridge-c31d1a0532653bf7.js": {
+            "raw": 2548,
+            "gzip": 1181,
+            "brotli": 1009
+          }
+        }
+      },
+      "StableContent": {
+        "raw": 28645,
+        "gzip": 10624,
+        "brotli": 9275,
+        "files": {
+          "StableContent-a91342b29fddd6d1.js": {
+            "raw": 28645,
+            "gzip": 10624,
+            "brotli": 9275
+          }
+        }
+      },
+      "TermsReacceptSheet": {
+        "raw": 3135,
+        "gzip": 1595,
+        "brotli": 1297,
+        "files": {
+          "TermsReacceptSheet-4e43f5acb0c4a31a.js": {
+            "raw": 3135,
+            "gzip": 1595,
+            "brotli": 1297
+          }
+        }
+      },
+      "TravelDataTransformer": {
+        "raw": 9854,
+        "gzip": 3510,
+        "brotli": 2969,
+        "files": {
+          "TravelDataTransformer-ad7e12d928615411.js": {
+            "raw": 9854,
+            "gzip": 3510,
+            "brotli": 2969
+          }
+        }
+      },
+      "TravelDetailsDeferred": {
+        "raw": 43681,
+        "gzip": 13199,
+        "brotli": 11367,
+        "files": {
+          "TravelDetailsDeferred-0e7afe5e8046c634.js": {
+            "raw": 43681,
+            "gzip": 13199,
+            "brotli": 11367
+          }
+        }
+      },
+      "TravelDetailsFooterRuntimeFrame": {
+        "raw": 12846,
+        "gzip": 4161,
+        "brotli": 3503,
+        "files": {
+          "TravelDetailsFooterRuntimeFrame-4aa02c1a4d310fbf.js": {
+            "raw": 12846,
+            "gzip": 4161,
+            "brotli": 3503
+          }
+        }
+      },
+      "TravelDetailsMapSection": {
+        "raw": 49849,
+        "gzip": 15392,
+        "brotli": 13391,
+        "files": {
+          "TravelDetailsMapSection-b4130b75dc2f5004.js": {
+            "raw": 49849,
+            "gzip": 15392,
+            "brotli": 13391
+          }
+        }
+      },
+      "TravelDetailsPostLcpRuntime": {
+        "raw": 1682,
+        "gzip": 810,
+        "brotli": 707,
+        "files": {
+          "TravelDetailsPostLcpRuntime-5b5cea085762a7d6.js": {
+            "raw": 1682,
+            "gzip": 810,
+            "brotli": 707
+          }
+        }
+      },
+      "TravelDetailsSidebarSection": {
+        "raw": 7032,
+        "gzip": 2560,
+        "brotli": 2152,
+        "files": {
+          "TravelDetailsSidebarSection-c209a381ad13f6ad.js": {
+            "raw": 7032,
+            "gzip": 2560,
+            "brotli": 2152
+          }
+        }
+      },
+      "TravelHeroExtras": {
+        "raw": 20121,
+        "gzip": 7101,
+        "brotli": 6095,
+        "files": {
+          "TravelHeroExtras-8c3635172fe1d87a.js": {
+            "raw": 20121,
+            "gzip": 7101,
+            "brotli": 6095
+          }
+        }
+      },
+      "TravelHeroFavoriteToggle": {
+        "raw": 2478,
+        "gzip": 1242,
+        "brotli": 1018,
+        "files": {
+          "TravelHeroFavoriteToggle-6a4b09656902b098.js": {
+            "raw": 2478,
+            "gzip": 1242,
+            "brotli": 1018
+          }
+        }
+      },
+      "TravelHeroInteractiveSlider": {
+        "raw": 1395,
+        "gzip": 732,
+        "brotli": 606,
+        "files": {
+          "TravelHeroInteractiveSlider-83163879e3a82190.js": {
+            "raw": 1395,
+            "gzip": 732,
+            "brotli": 606
+          }
+        }
+      },
+      "TravelMap": {
+        "raw": 17107,
+        "gzip": 6411,
+        "brotli": 5608,
+        "files": {
+          "TravelMap-1d57a1f5707755c3.js": {
+            "raw": 17107,
+            "gzip": 6411,
+            "brotli": 5608
+          }
+        }
+      },
+      "TravelNavigatorMenu": {
+        "raw": 5002,
+        "gzip": 2236,
+        "brotli": 1901,
+        "files": {
+          "TravelNavigatorMenu-b58e5ab6f48143d0.js": {
+            "raw": 5002,
+            "gzip": 2236,
+            "brotli": 1901
+          }
+        }
+      },
+      "TravelOfflineReader": {
+        "raw": 3178,
+        "gzip": 1504,
+        "brotli": 1269,
+        "files": {
+          "TravelOfflineReader-270d9595a7029552.js": {
+            "raw": 3178,
+            "gzip": 1504,
+            "brotli": 1269
+          }
+        }
+      },
+      "TravelRegisterCtaSection": {
+        "raw": 6025,
+        "gzip": 2652,
+        "brotli": 2220,
+        "files": {
+          "TravelRegisterCtaSection-b5e38d1c3766cf87.js": {
+            "raw": 6025,
+            "gzip": 2652,
+            "brotli": 2220
+          }
+        }
+      },
+      "TravelSectionsSheet": {
+        "raw": 7987,
+        "gzip": 2986,
+        "brotli": 2541,
+        "files": {
+          "TravelSectionsSheet-95dc0da640b23284.js": {
+            "raw": 7987,
+            "gzip": 2986,
+            "brotli": 2541
+          }
+        }
+      },
+      "TravelSelectedLinks": {
+        "raw": 2163,
+        "gzip": 1117,
+        "brotli": 925,
+        "files": {
+          "TravelSelectedLinks-f2e2e0aa8c60b4a9.js": {
+            "raw": 2163,
+            "gzip": 1117,
+            "brotli": 925
+          }
+        }
+      },
+      "TravelStickyActions": {
+        "raw": 5372,
+        "gzip": 2287,
+        "brotli": 1906,
+        "files": {
+          "TravelStickyActions-e9de7b33cb0cb32a.js": {
+            "raw": 5372,
+            "gzip": 2287,
+            "brotli": 1906
+          }
+        }
+      },
+      "TripDescriptionDraftPanel": {
+        "raw": 4254,
+        "gzip": 1807,
+        "brotli": 1470,
+        "files": {
+          "TripDescriptionDraftPanel-c3ca19867562c2c4.js": {
+            "raw": 4254,
+            "gzip": 1807,
+            "brotli": 1470
+          }
+        }
+      },
+      "TripGearChecklist": {
+        "raw": 12643,
+        "gzip": 4181,
+        "brotli": 3547,
+        "files": {
+          "TripGearChecklist-e7b2ca39a94539af.js": {
+            "raw": 12643,
+            "gzip": 4181,
+            "brotli": 3547
+          }
+        }
+      },
+      "TripPlanDescriptionEditor": {
+        "raw": 11810,
+        "gzip": 3728,
+        "brotli": 3104,
+        "files": {
+          "TripPlanDescriptionEditor-be57df45100820c7.js": {
+            "raw": 11810,
+            "gzip": 3728,
+            "brotli": 3104
+          }
+        }
+      },
+      "TripPlanPeoplePanel": {
+        "raw": 33237,
+        "gzip": 9232,
+        "brotli": 8004,
+        "files": {
+          "TripPlanPeoplePanel-19134a6ba48a1c96.js": {
+            "raw": 33237,
+            "gzip": 9232,
+            "brotli": 8004
+          }
+        }
+      },
+      "TripRatingPanel": {
+        "raw": 7595,
+        "gzip": 3013,
+        "brotli": 2559,
+        "files": {
+          "TripRatingPanel-4f1b0a83259a1801.js": {
+            "raw": 7595,
+            "gzip": 3013,
+            "brotli": 2559
+          }
+        }
+      },
+      "TripReportForm": {
+        "raw": 9829,
+        "gzip": 3444,
+        "brotli": 2917,
+        "files": {
+          "TripReportForm-83e2126b8066fb0a.js": {
+            "raw": 9829,
+            "gzip": 3444,
+            "brotli": 2917
+          }
+        }
+      },
+      "TripRouteExportMenu": {
+        "raw": 6202,
+        "gzip": 2561,
+        "brotli": 2156,
+        "files": {
+          "TripRouteExportMenu-7fcd33f017bcf54c.js": {
+            "raw": 6202,
+            "gzip": 2561,
+            "brotli": 2156
+          }
+        }
+      },
+      "UpsertTravelRoute": {
+        "raw": 456566,
+        "gzip": 118438,
+        "brotli": 91044,
+        "files": {
+          "UpsertTravelRoute-a266d4061d332806.js": {
+            "raw": 456566,
+            "gzip": 118438,
+            "brotli": 91044
+          }
+        }
+      },
+      "WeatherWidget": {
+        "raw": 7729,
+        "gzip": 3229,
+        "brotli": 2740,
+        "files": {
+          "WeatherWidget-9d247e451c8d64da.js": {
+            "raw": 7729,
+            "gzip": 3229,
+            "brotli": 2740
+          }
+        }
+      },
+      "WebBrowser": {
+        "raw": 8152,
+        "gzip": 2982,
+        "brotli": 2546,
+        "files": {
+          "WebBrowser-a1ccba7598d93ccb.js": {
+            "raw": 8152,
+            "gzip": 2982,
+            "brotli": 2546
+          }
+        }
+      },
+      "WebDropzoneView": {
+        "raw": 5159,
+        "gzip": 2086,
+        "brotli": 1724,
+        "files": {
+          "WebDropzoneView-2b4f8f232908069f.js": {
+            "raw": 5159,
+            "gzip": 2086,
+            "brotli": 1724
+          }
+        }
+      },
+      "WebGalleryDropzoneControls": {
+        "raw": 1257,
+        "gzip": 657,
+        "brotli": 555,
+        "files": {
+          "WebGalleryDropzoneControls-db6753697c6f4c0c.js": {
+            "raw": 1257,
+            "gzip": 657,
+            "brotli": 555
+          }
+        }
+      },
+      "WebMapComponent": {
+        "raw": 50131,
+        "gzip": 14649,
+        "brotli": 12610,
+        "files": {
+          "WebMapComponent-21731cfa515167f0.js": {
+            "raw": 50131,
+            "gzip": 14649,
+            "brotli": 12610
+          }
+        }
+      },
+      "WeeklyHighlights": {
+        "raw": 6474,
+        "gzip": 2584,
+        "brotli": 2165,
+        "files": {
+          "WeeklyHighlights-cf0af6e2e86092a3.js": {
+            "raw": 6474,
+            "gzip": 2584,
+            "brotli": 2165
+          }
+        }
+      },
+      "[...missing]": {
+        "raw": 2767,
+        "gzip": 1132,
+        "brotli": 960,
+        "files": {
+          "[...missing]-3894c84e9146ab27.js": {
+            "raw": 2767,
+            "gzip": 1132,
+            "brotli": 960
+          }
+        }
+      },
+      "[id]": {
+        "raw": 277506,
+        "gzip": 83790,
+        "brotli": 69399,
+        "files": {
+          "[id]-05d216345ed4b0fb.js": {
+            "raw": 21423,
+            "gzip": 7049,
+            "brotli": 5916
+          },
+          "[id]-15064496a5242d23.js": {
+            "raw": 236,
+            "gzip": 204,
+            "brotli": 164
+          },
+          "[id]-4db36bf210f6b4c6.js": {
+            "raw": 23121,
+            "gzip": 7142,
+            "brotli": 5969
+          },
+          "[id]-6677518cdc49fa6e.js": {
+            "raw": 43750,
+            "gzip": 13479,
+            "brotli": 11642
+          },
+          "[id]-840414d9d7fa1937.js": {
+            "raw": 179418,
+            "gzip": 52344,
+            "brotli": 42659
+          },
+          "[id]-8c6e15cffd138283.js": {
+            "raw": 9558,
+            "gzip": 3572,
+            "brotli": 3049
+          }
+        }
+      },
+      "[job_id]": {
+        "raw": 6843,
+        "gzip": 3036,
+        "brotli": 2554,
+        "files": {
+          "[job_id]-aa42d1abdc1e1fd8.js": {
+            "raw": 6843,
+            "gzip": 3036,
+            "brotli": 2554
+          }
+        }
+      },
+      "[param]": {
+        "raw": 133735,
+        "gzip": 40299,
+        "brotli": 33547,
+        "files": {
+          "[param]-3ca2e384afc11bf0.js": {
+            "raw": 277,
+            "gzip": 226,
+            "brotli": 181
+          },
+          "[param]-ad7a976b70568c26.js": {
+            "raw": 133458,
+            "gzip": 40073,
+            "brotli": 33366
+          }
+        }
+      },
+      "[questId]": {
+        "raw": 44542,
+        "gzip": 13868,
+        "brotli": 11875,
+        "files": {
+          "[questId]-44b34f411571bb0e.js": {
+            "raw": 44542,
+            "gzip": 13868,
+            "brotli": 11875
+          }
+        }
+      },
+      "[slug]": {
+        "raw": 167072,
+        "gzip": 49879,
+        "brotli": 42727,
+        "files": {
+          "[slug]-0d996f7a3a2431f4.js": {
+            "raw": 86000,
+            "gzip": 25798,
+            "brotli": 22008
+          },
+          "[slug]-394530b456103fcd.js": {
+            "raw": 417,
+            "gzip": 305,
+            "brotli": 239
+          },
+          "[slug]-40af73a61e37a003.js": {
+            "raw": 80655,
+            "gzip": 23776,
+            "brotli": 20480
+          }
+        }
+      },
+      "[theme]": {
+        "raw": 363,
+        "gzip": 285,
+        "brotli": 227,
+        "files": {
+          "[theme]-a336c804a3a86d04.js": {
+            "raw": 363,
+            "gzip": 285,
+            "brotli": 227
+          }
+        }
+      },
+      "__expo-metro-runtime": {
+        "raw": 25105,
+        "gzip": 11151,
+        "brotli": 9756,
+        "files": {
+          "__expo-metro-runtime-7eebc8a9c175a6a9.js": {
+            "raw": 25105,
+            "gzip": 11151,
+            "brotli": 9756
+          }
+        }
+      },
+      "__shared-03cadf66899891a5": {
+        "raw": 16199,
+        "gzip": 5781,
+        "brotli": 5069,
+        "files": {
+          "__shared-03cadf66899891a5-1cb043962ed818bd.js": {
+            "raw": 16199,
+            "gzip": 5781,
+            "brotli": 5069
+          }
+        }
+      },
+      "__shared-04697761f890bcb4": {
+        "raw": 760,
+        "gzip": 470,
+        "brotli": 375,
+        "files": {
+          "__shared-04697761f890bcb4-4e13341ab518ffef.js": {
+            "raw": 760,
+            "gzip": 470,
+            "brotli": 375
+          }
+        }
+      },
+      "__shared-0c5672fd0f97a62b": {
+        "raw": 117519,
+        "gzip": 33371,
+        "brotli": 29105,
+        "files": {
+          "__shared-0c5672fd0f97a62b-37235cecd71694ff.js": {
+            "raw": 117519,
+            "gzip": 33371,
+            "brotli": 29105
+          }
+        }
+      },
+      "__shared-0eb826d262cb13eb": {
+        "raw": 34156,
+        "gzip": 8612,
+        "brotli": 7368,
+        "files": {
+          "__shared-0eb826d262cb13eb-4ccb0b2c958f3132.js": {
+            "raw": 34156,
+            "gzip": 8612,
+            "brotli": 7368
+          }
+        }
+      },
+      "__shared-10ca055e5f841629": {
+        "raw": 9850,
+        "gzip": 4265,
+        "brotli": 3651,
+        "files": {
+          "__shared-10ca055e5f841629-90891de18d613f82.js": {
+            "raw": 9850,
+            "gzip": 4265,
+            "brotli": 3651
+          }
+        }
+      },
+      "__shared-13af55cf3c1de3b0": {
+        "raw": 5623,
+        "gzip": 2146,
+        "brotli": 1875,
+        "files": {
+          "__shared-13af55cf3c1de3b0-b06151eaadfd06fa.js": {
+            "raw": 5623,
+            "gzip": 2146,
+            "brotli": 1875
+          }
+        }
+      },
+      "__shared-145282af3cb3a8bd": {
+        "raw": 47487,
+        "gzip": 13247,
+        "brotli": 11507,
+        "files": {
+          "__shared-145282af3cb3a8bd-7420428632014b68.js": {
+            "raw": 47487,
+            "gzip": 13247,
+            "brotli": 11507
+          }
+        }
+      },
+      "__shared-14a19b3bcc4d87dd": {
+        "raw": 26441,
+        "gzip": 9762,
+        "brotli": 8594,
+        "files": {
+          "__shared-14a19b3bcc4d87dd-6006f1ac53bd8b94.js": {
+            "raw": 26441,
+            "gzip": 9762,
+            "brotli": 8594
+          }
+        }
+      },
+      "__shared-16f023f58bd98dfe": {
+        "raw": 99558,
+        "gzip": 32372,
+        "brotli": 27934,
+        "files": {
+          "__shared-16f023f58bd98dfe-3901f145f4eae0cb.js": {
+            "raw": 99558,
+            "gzip": 32372,
+            "brotli": 27934
+          }
+        }
+      },
+      "__shared-1809b026fb220094": {
+        "raw": 31309,
+        "gzip": 8664,
+        "brotli": 7498,
+        "files": {
+          "__shared-1809b026fb220094-d10a2a7a36896806.js": {
+            "raw": 31309,
+            "gzip": 8664,
+            "brotli": 7498
+          }
+        }
+      },
+      "__shared-18f6468ec0303dcf": {
+        "raw": 82056,
+        "gzip": 24500,
+        "brotli": 20768,
+        "files": {
+          "__shared-18f6468ec0303dcf-ea7bdd9a9418e60e.js": {
+            "raw": 82056,
+            "gzip": 24500,
+            "brotli": 20768
+          }
+        }
+      },
+      "__shared-19cf9092e36de280": {
+        "raw": 51207,
+        "gzip": 15675,
+        "brotli": 13438,
+        "files": {
+          "__shared-19cf9092e36de280-4008ddcfb5b8623d.js": {
+            "raw": 51207,
+            "gzip": 15675,
+            "brotli": 13438
+          }
+        }
+      },
+      "__shared-1b9a286da66fc0f4": {
+        "raw": 57567,
+        "gzip": 18545,
+        "brotli": 15698,
+        "files": {
+          "__shared-1b9a286da66fc0f4-743e2ec99e35fa96.js": {
+            "raw": 57567,
+            "gzip": 18545,
+            "brotli": 15698
+          }
+        }
+      },
+      "__shared-215511cedee015b4": {
+        "raw": 68046,
+        "gzip": 22702,
+        "brotli": 19915,
+        "files": {
+          "__shared-215511cedee015b4-515a32d18a87b332.js": {
+            "raw": 68046,
+            "gzip": 22702,
+            "brotli": 19915
+          }
+        }
+      },
+      "__shared-219ae088af0e19b0": {
+        "raw": 7511,
+        "gzip": 2421,
+        "brotli": 1980,
+        "files": {
+          "__shared-219ae088af0e19b0-cb2377e35579509f.js": {
+            "raw": 7511,
+            "gzip": 2421,
+            "brotli": 1980
+          }
+        }
+      },
+      "__shared-25285cf82085189c": {
+        "raw": 52795,
+        "gzip": 15754,
+        "brotli": 13619,
+        "files": {
+          "__shared-25285cf82085189c-f2c6c4177cff3ab6.js": {
+            "raw": 52795,
+            "gzip": 15754,
+            "brotli": 13619
+          }
+        }
+      },
+      "__shared-29045037deb97650": {
+        "raw": 5780,
+        "gzip": 2252,
+        "brotli": 1874,
+        "files": {
+          "__shared-29045037deb97650-035ff06dce6a5fae.js": {
+            "raw": 5780,
+            "gzip": 2252,
+            "brotli": 1874
+          }
+        }
+      },
+      "__shared-2fdd33c1f6d97e79": {
+        "raw": 23642,
+        "gzip": 7889,
+        "brotli": 6790,
+        "files": {
+          "__shared-2fdd33c1f6d97e79-c1db8beda46b1d22.js": {
+            "raw": 23642,
+            "gzip": 7889,
+            "brotli": 6790
+          }
+        }
+      },
+      "__shared-329d4e876930e145": {
+        "raw": 52804,
+        "gzip": 14965,
+        "brotli": 13065,
+        "files": {
+          "__shared-329d4e876930e145-f23decaa3880b420.js": {
+            "raw": 52804,
+            "gzip": 14965,
+            "brotli": 13065
+          }
+        }
+      },
+      "__shared-38b4361f121b2896": {
+        "raw": 3101,
+        "gzip": 1525,
+        "brotli": 1265,
+        "files": {
+          "__shared-38b4361f121b2896-9cc05c669bdbe080.js": {
+            "raw": 3101,
+            "gzip": 1525,
+            "brotli": 1265
+          }
+        }
+      },
+      "__shared-39b68764af538804": {
+        "raw": 57701,
+        "gzip": 17573,
+        "brotli": 15261,
+        "files": {
+          "__shared-39b68764af538804-8512f6a8c1dc242d.js": {
+            "raw": 57701,
+            "gzip": 17573,
+            "brotli": 15261
+          }
+        }
+      },
+      "__shared-3e7add189ae9e080": {
+        "raw": 69148,
+        "gzip": 17217,
+        "brotli": 14537,
+        "files": {
+          "__shared-3e7add189ae9e080-3370d0f710f6ded3.js": {
+            "raw": 69148,
+            "gzip": 17217,
+            "brotli": 14537
+          }
+        }
+      },
+      "__shared-40ad121c0285bd35": {
+        "raw": 18017,
+        "gzip": 6293,
+        "brotli": 5336,
+        "files": {
+          "__shared-40ad121c0285bd35-41044201e9b4560a.js": {
+            "raw": 18017,
+            "gzip": 6293,
+            "brotli": 5336
+          }
+        }
+      },
+      "__shared-43a3293b517c904b": {
+        "raw": 15703,
+        "gzip": 5795,
+        "brotli": 4980,
+        "files": {
+          "__shared-43a3293b517c904b-196ba8d6373357bc.js": {
+            "raw": 15703,
+            "gzip": 5795,
+            "brotli": 4980
+          }
+        }
+      },
+      "__shared-448279b6fe195301": {
+        "raw": 14958,
+        "gzip": 5125,
+        "brotli": 4338,
+        "files": {
+          "__shared-448279b6fe195301-deaf241369dd9e48.js": {
+            "raw": 14958,
+            "gzip": 5125,
+            "brotli": 4338
+          }
+        }
+      },
+      "__shared-480f579b64aef825": {
+        "raw": 12664,
+        "gzip": 4390,
+        "brotli": 3883,
+        "files": {
+          "__shared-480f579b64aef825-a3a18bd82288d7b6.js": {
+            "raw": 12664,
+            "gzip": 4390,
+            "brotli": 3883
+          }
+        }
+      },
+      "__shared-4d136a0b344088f0": {
+        "raw": 37377,
+        "gzip": 13854,
+        "brotli": 11974,
+        "files": {
+          "__shared-4d136a0b344088f0-915e274252eedbbe.js": {
+            "raw": 37377,
+            "gzip": 13854,
+            "brotli": 11974
+          }
+        }
+      },
+      "__shared-50e496122465b30c": {
+        "raw": 16154,
+        "gzip": 6234,
+        "brotli": 5339,
+        "files": {
+          "__shared-50e496122465b30c-7764ce5a82abf229.js": {
+            "raw": 16154,
+            "gzip": 6234,
+            "brotli": 5339
+          }
+        }
+      },
+      "__shared-59bc6812cb362b5b": {
+        "raw": 47508,
+        "gzip": 14525,
+        "brotli": 12608,
+        "files": {
+          "__shared-59bc6812cb362b5b-df5ba95355b6b312.js": {
+            "raw": 47508,
+            "gzip": 14525,
+            "brotli": 12608
+          }
+        }
+      },
+      "__shared-5a218683127a899a": {
+        "raw": 66753,
+        "gzip": 20910,
+        "brotli": 18167,
+        "files": {
+          "__shared-5a218683127a899a-3321e1d25ee5108e.js": {
+            "raw": 66753,
+            "gzip": 20910,
+            "brotli": 18167
+          }
+        }
+      },
+      "__shared-5c085272fbe42393": {
+        "raw": 13730,
+        "gzip": 4196,
+        "brotli": 3544,
+        "files": {
+          "__shared-5c085272fbe42393-17e8db5a1d55584a.js": {
+            "raw": 13730,
+            "gzip": 4196,
+            "brotli": 3544
+          }
+        }
+      },
+      "__shared-62ab41197477a020": {
+        "raw": 19624,
+        "gzip": 6277,
+        "brotli": 5546,
+        "files": {
+          "__shared-62ab41197477a020-bee6c420eb96d264.js": {
+            "raw": 19624,
+            "gzip": 6277,
+            "brotli": 5546
+          }
+        }
+      },
+      "__shared-652e0268054acdac": {
+        "raw": 66974,
+        "gzip": 22030,
+        "brotli": 19217,
+        "files": {
+          "__shared-652e0268054acdac-1f74d95a7dd7fedd.js": {
+            "raw": 66974,
+            "gzip": 22030,
+            "brotli": 19217
+          }
+        }
+      },
+      "__shared-67ec61cd08acc29d": {
+        "raw": 168386,
+        "gzip": 48819,
+        "brotli": 40518,
+        "files": {
+          "__shared-67ec61cd08acc29d-32c82a039ff9dba9.js": {
+            "raw": 168386,
+            "gzip": 48819,
+            "brotli": 40518
+          }
+        }
+      },
+      "__shared-7632c4cf59458c10": {
+        "raw": 282,
+        "gzip": 207,
+        "brotli": 178,
+        "files": {
+          "__shared-7632c4cf59458c10-cf0766d92f470a5a.js": {
+            "raw": 282,
+            "gzip": 207,
+            "brotli": 178
+          }
+        }
+      },
+      "__shared-76fbb67c5397af76": {
+        "raw": 16815,
+        "gzip": 4743,
+        "brotli": 4065,
+        "files": {
+          "__shared-76fbb67c5397af76-035a771322313bb8.js": {
+            "raw": 16815,
+            "gzip": 4743,
+            "brotli": 4065
+          }
+        }
+      },
+      "__shared-78db6b4f991bc761": {
+        "raw": 17835,
+        "gzip": 6161,
+        "brotli": 5308,
+        "files": {
+          "__shared-78db6b4f991bc761-4ccf8080839cbf7b.js": {
+            "raw": 17835,
+            "gzip": 6161,
+            "brotli": 5308
+          }
+        }
+      },
+      "__shared-7a31f5a93be34c49": {
+        "raw": 39060,
+        "gzip": 10948,
+        "brotli": 9284,
+        "files": {
+          "__shared-7a31f5a93be34c49-6340656f9b70883e.js": {
+            "raw": 39060,
+            "gzip": 10948,
+            "brotli": 9284
+          }
+        }
+      },
+      "__shared-7b336b7354ff1af0": {
+        "raw": 73112,
+        "gzip": 18803,
+        "brotli": 15955,
+        "files": {
+          "__shared-7b336b7354ff1af0-1a5f5e0d1e8f350f.js": {
+            "raw": 73112,
+            "gzip": 18803,
+            "brotli": 15955
+          }
+        }
+      },
+      "__shared-7d7796e5de36f12b": {
+        "raw": 6822,
+        "gzip": 2948,
+        "brotli": 2539,
+        "files": {
+          "__shared-7d7796e5de36f12b-aeceda20461d818e.js": {
+            "raw": 6822,
+            "gzip": 2948,
+            "brotli": 2539
+          }
+        }
+      },
+      "__shared-7ee2d5285cdc7222": {
+        "raw": 18323,
+        "gzip": 6510,
+        "brotli": 5511,
+        "files": {
+          "__shared-7ee2d5285cdc7222-e248862cb080c796.js": {
+            "raw": 18323,
+            "gzip": 6510,
+            "brotli": 5511
+          }
+        }
+      },
+      "__shared-86e18c412b8243ea": {
+        "raw": 6991,
+        "gzip": 2649,
+        "brotli": 2219,
+        "files": {
+          "__shared-86e18c412b8243ea-5214088e52c0fcb0.js": {
+            "raw": 6991,
+            "gzip": 2649,
+            "brotli": 2219
+          }
+        }
+      },
+      "__shared-89d6ba6320d0732c": {
+        "raw": 3183,
+        "gzip": 1554,
+        "brotli": 1254,
+        "files": {
+          "__shared-89d6ba6320d0732c-7a417724dff62ddd.js": {
+            "raw": 3183,
+            "gzip": 1554,
+            "brotli": 1254
+          }
+        }
+      },
+      "__shared:quests-catalog": {
+        "raw": 47335,
+        "gzip": 15737,
+        "brotli": 13601,
+        "files": {
+          "__shared-8d0dfb3930bc3834-3da0358f543d86e6.js": {
+            "raw": 47335,
+            "gzip": 15737,
+            "brotli": 13601
+          }
+        }
+      },
+      "__shared-921fe4210028fa0e": {
+        "raw": 158346,
+        "gzip": 47143,
+        "brotli": 39600,
+        "files": {
+          "__shared-921fe4210028fa0e-4b4a86844d464092.js": {
+            "raw": 158346,
+            "gzip": 47143,
+            "brotli": 39600
+          }
+        }
+      },
+      "__shared-9248887bc41019bd": {
+        "raw": 149940,
+        "gzip": 57083,
+        "brotli": 49475,
+        "files": {
+          "__shared-9248887bc41019bd-c6d267cc951568d9.js": {
+            "raw": 149940,
+            "gzip": 57083,
+            "brotli": 49475
+          }
+        }
+      },
+      "__shared-92c1062af4026904": {
+        "raw": 24975,
+        "gzip": 8722,
+        "brotli": 7527,
+        "files": {
+          "__shared-92c1062af4026904-60d614b5e34348b0.js": {
+            "raw": 24975,
+            "gzip": 8722,
+            "brotli": 7527
+          }
+        }
+      },
+      "__shared-9f2fede6152bed82": {
+        "raw": 40309,
+        "gzip": 12263,
+        "brotli": 10545,
+        "files": {
+          "__shared-9f2fede6152bed82-84fbfc3c60e301c6.js": {
+            "raw": 40309,
+            "gzip": 12263,
+            "brotli": 10545
+          }
+        }
+      },
+      "__shared-a308a8a60350dd0b": {
+        "raw": 28334,
+        "gzip": 8993,
+        "brotli": 7673,
+        "files": {
+          "__shared-a308a8a60350dd0b-124e5742d3576ea8.js": {
+            "raw": 28334,
+            "gzip": 8993,
+            "brotli": 7673
+          }
+        }
+      },
+      "__shared-a6ef8c25a42917ef": {
+        "raw": 46860,
+        "gzip": 15459,
+        "brotli": 13520,
+        "files": {
+          "__shared-a6ef8c25a42917ef-46d4ca81617fee2d.js": {
+            "raw": 46860,
+            "gzip": 15459,
+            "brotli": 13520
+          }
+        }
+      },
+      "__shared-a9489eba0fc904e7": {
+        "raw": 4596,
+        "gzip": 1312,
+        "brotli": 1125,
+        "files": {
+          "__shared-a9489eba0fc904e7-903f4ee1534b0c29.js": {
+            "raw": 4596,
+            "gzip": 1312,
+            "brotli": 1125
+          }
+        }
+      },
+      "__shared-af47092a7e4f02ff": {
+        "raw": 134103,
+        "gzip": 39128,
+        "brotli": 32752,
+        "files": {
+          "__shared-af47092a7e4f02ff-4034f1ac480f85d7.js": {
+            "raw": 134103,
+            "gzip": 39128,
+            "brotli": 32752
+          }
+        }
+      },
+      "__shared-af79afa09d6df8ab": {
+        "raw": 3634,
+        "gzip": 1515,
+        "brotli": 1289,
+        "files": {
+          "__shared-af79afa09d6df8ab-e06afa0dc54d574a.js": {
+            "raw": 3634,
+            "gzip": 1515,
+            "brotli": 1289
+          }
+        }
+      },
+      "__shared-b1244742e6a84106": {
+        "raw": 17463,
+        "gzip": 6192,
+        "brotli": 5281,
+        "files": {
+          "__shared-b1244742e6a84106-15e5c79df6b8fa9b.js": {
+            "raw": 17463,
+            "gzip": 6192,
+            "brotli": 5281
+          }
+        }
+      },
+      "__shared-b588a95d9b02e3dd": {
+        "raw": 3411,
+        "gzip": 1324,
+        "brotli": 1117,
+        "files": {
+          "__shared-b588a95d9b02e3dd-5757503f14321ddf.js": {
+            "raw": 3411,
+            "gzip": 1324,
+            "brotli": 1117
+          }
+        }
+      },
+      "__shared-b5df5be38049fac5": {
+        "raw": 14131,
+        "gzip": 5433,
+        "brotli": 4786,
+        "files": {
+          "__shared-b5df5be38049fac5-7bf79913a3ff92f2.js": {
+            "raw": 14131,
+            "gzip": 5433,
+            "brotli": 4786
+          }
+        }
+      },
+      "__shared-b8590213b4f33df0": {
+        "raw": 79392,
+        "gzip": 25021,
+        "brotli": 21805,
+        "files": {
+          "__shared-b8590213b4f33df0-cb26e090f5990837.js": {
+            "raw": 79392,
+            "gzip": 25021,
+            "brotli": 21805
+          }
+        }
+      },
+      "__shared-bc331ebbfa1001c3": {
+        "raw": 20654,
+        "gzip": 6857,
+        "brotli": 5800,
+        "files": {
+          "__shared-bc331ebbfa1001c3-dd8628d22a33cd84.js": {
+            "raw": 20654,
+            "gzip": 6857,
+            "brotli": 5800
+          }
+        }
+      },
+      "__shared-bcb8bf9e33dd88cd": {
+        "raw": 16762,
+        "gzip": 5201,
+        "brotli": 4337,
+        "files": {
+          "__shared-bcb8bf9e33dd88cd-6b6ff9331a4972e1.js": {
+            "raw": 16762,
+            "gzip": 5201,
+            "brotli": 4337
+          }
+        }
+      },
+      "__shared-c6deb7678bbe71ab": {
+        "raw": 54780,
+        "gzip": 14986,
+        "brotli": 13071,
+        "files": {
+          "__shared-c6deb7678bbe71ab-d73e676ca6a6f479.js": {
+            "raw": 54780,
+            "gzip": 14986,
+            "brotli": 13071
+          }
+        }
+      },
+      "__shared-c7fb5e44a6acdf6a": {
+        "raw": 9192,
+        "gzip": 3638,
+        "brotli": 3103,
+        "files": {
+          "__shared-c7fb5e44a6acdf6a-b4737ccd2df88dfb.js": {
+            "raw": 9192,
+            "gzip": 3638,
+            "brotli": 3103
+          }
+        }
+      },
+      "__shared-c8ae88a2b4c85a5e": {
+        "raw": 10100,
+        "gzip": 4005,
+        "brotli": 3458,
+        "files": {
+          "__shared-c8ae88a2b4c85a5e-083fc83cabd4d837.js": {
+            "raw": 10100,
+            "gzip": 4005,
+            "brotli": 3458
+          }
+        }
+      },
+      "__shared-c9f3fda2021b47aa": {
+        "raw": 6224,
+        "gzip": 2699,
+        "brotli": 2221,
+        "files": {
+          "__shared-c9f3fda2021b47aa-c1a050c8465703f5.js": {
+            "raw": 6224,
+            "gzip": 2699,
+            "brotli": 2221
+          }
+        }
+      },
+      "__shared-cdb70a5d9a823990": {
+        "raw": 22234,
+        "gzip": 8435,
+        "brotli": 7481,
+        "files": {
+          "__shared-cdb70a5d9a823990-4e30075901b6ea96.js": {
+            "raw": 22234,
+            "gzip": 8435,
+            "brotli": 7481
+          }
+        }
+      },
+      "__shared-cfc6cb84fa1ce65b": {
+        "raw": 29568,
+        "gzip": 11404,
+        "brotli": 9982,
+        "files": {
+          "__shared-cfc6cb84fa1ce65b-49eb0e5dcd287a73.js": {
+            "raw": 29568,
+            "gzip": 11404,
+            "brotli": 9982
+          }
+        }
+      },
+      "__shared-d25047dcdbbc0127": {
+        "raw": 78300,
+        "gzip": 24701,
+        "brotli": 21378,
+        "files": {
+          "__shared-d25047dcdbbc0127-18b387f6aedc2157.js": {
+            "raw": 78300,
+            "gzip": 24701,
+            "brotli": 21378
+          }
+        }
+      },
+      "__shared-d73ed616dbbd6864": {
+        "raw": 6579,
+        "gzip": 2461,
+        "brotli": 2122,
+        "files": {
+          "__shared-d73ed616dbbd6864-3927534790cef4e3.js": {
+            "raw": 6579,
+            "gzip": 2461,
+            "brotli": 2122
+          }
+        }
+      },
+      "__shared-d7af6c56db5516b7": {
+        "raw": 56532,
+        "gzip": 17702,
+        "brotli": 15124,
+        "files": {
+          "__shared-d7af6c56db5516b7-a3a103def178a7c8.js": {
+            "raw": 56532,
+            "gzip": 17702,
+            "brotli": 15124
+          }
+        }
+      },
+      "__shared-daa90f79fadd0191": {
+        "raw": 181490,
+        "gzip": 48715,
+        "brotli": 40509,
+        "files": {
+          "__shared-daa90f79fadd0191-d7ed67170605cb8a.js": {
+            "raw": 181490,
+            "gzip": 48715,
+            "brotli": 40509
+          }
+        }
+      },
+      "__shared-e0f76b7cb0bbc6ff": {
+        "raw": 26748,
+        "gzip": 8965,
+        "brotli": 7747,
+        "files": {
+          "__shared-e0f76b7cb0bbc6ff-105172b7d6d76bd8.js": {
+            "raw": 26748,
+            "gzip": 8965,
+            "brotli": 7747
+          }
+        }
+      },
+      "__shared-e58c715d875a6576": {
+        "raw": 46264,
+        "gzip": 12698,
+        "brotli": 11184,
+        "files": {
+          "__shared-e58c715d875a6576-0a718418d476b63a.js": {
+            "raw": 46264,
+            "gzip": 12698,
+            "brotli": 11184
+          }
+        }
+      },
+      "__shared-e7e09b3cf9ad8a45": {
+        "raw": 177850,
+        "gzip": 52259,
+        "brotli": 43746,
+        "files": {
+          "__shared-e7e09b3cf9ad8a45-46070c03cdc409f6.js": {
+            "raw": 177850,
+            "gzip": 52259,
+            "brotli": 43746
+          }
+        }
+      },
+      "__shared-e978c2938ca49fd8": {
+        "raw": 100416,
+        "gzip": 31493,
+        "brotli": 26882,
+        "files": {
+          "__shared-e978c2938ca49fd8-b047f1354ec30a0c.js": {
+            "raw": 100416,
+            "gzip": 31493,
+            "brotli": 26882
+          }
+        }
+      },
+      "__shared-eaeed9e1fb6a4de9": {
+        "raw": 54028,
+        "gzip": 16301,
+        "brotli": 14095,
+        "files": {
+          "__shared-eaeed9e1fb6a4de9-05722ca1e075ecc9.js": {
+            "raw": 54028,
+            "gzip": 16301,
+            "brotli": 14095
+          }
+        }
+      },
+      "__shared-edcd63562c53c305": {
+        "raw": 24048,
+        "gzip": 6781,
+        "brotli": 5769,
+        "files": {
+          "__shared-edcd63562c53c305-774fe110288e7f90.js": {
+            "raw": 24048,
+            "gzip": 6781,
+            "brotli": 5769
+          }
+        }
+      },
+      "__shared-f00be922723bacfa": {
+        "raw": 26434,
+        "gzip": 8946,
+        "brotli": 7816,
+        "files": {
+          "__shared-f00be922723bacfa-6da7eff29cd405d7.js": {
+            "raw": 26434,
+            "gzip": 8946,
+            "brotli": 7816
+          }
+        }
+      },
+      "__shared-f184d81a791dbb20": {
+        "raw": 27942,
+        "gzip": 10292,
+        "brotli": 8964,
+        "files": {
+          "__shared-f184d81a791dbb20-801f4104f634630a.js": {
+            "raw": 27942,
+            "gzip": 10292,
+            "brotli": 8964
+          }
+        }
+      },
+      "__shared-f592e967e278725c": {
+        "raw": 133906,
+        "gzip": 37579,
+        "brotli": 31493,
+        "files": {
+          "__shared-f592e967e278725c-dbc074de60db475f.js": {
+            "raw": 133906,
+            "gzip": 37579,
+            "brotli": 31493
+          }
+        }
+      },
+      "__shared-f657ab1edafb0d05": {
+        "raw": 6552,
+        "gzip": 2650,
+        "brotli": 2316,
+        "files": {
+          "__shared-f657ab1edafb0d05-2812baae7ca59bf8.js": {
+            "raw": 6552,
+            "gzip": 2650,
+            "brotli": 2316
+          }
+        }
+      },
+      "__shared-fa7ef7adbea81a56": {
+        "raw": 6808,
+        "gzip": 2963,
+        "brotli": 2438,
+        "files": {
+          "__shared-fa7ef7adbea81a56-7c5c8f84263959f5.js": {
+            "raw": 6808,
+            "gzip": 2963,
+            "brotli": 2438
+          }
+        }
+      },
+      "__shared-fc3274b70552ce25": {
+        "raw": 53365,
+        "gzip": 16032,
+        "brotli": 14109,
+        "files": {
+          "__shared-fc3274b70552ce25-72b1cf809c7709a1.js": {
+            "raw": 53365,
+            "gzip": 16032,
+            "brotli": 14109
+          }
+        }
+      },
+      "__shared-fd24d43f76e256f9": {
+        "raw": 19253,
+        "gzip": 6419,
+        "brotli": 5732,
+        "files": {
+          "__shared-fd24d43f76e256f9-693dea38ee133707.js": {
+            "raw": 19253,
+            "gzip": 6419,
+            "brotli": 5732
+          }
+        }
+      },
+      "_layout": {
+        "raw": 600418,
+        "gzip": 168245,
+        "brotli": 135286,
+        "files": {
+          "_layout-300bbb3a6b63ec9f.js": {
+            "raw": 590836,
+            "gzip": 165387,
+            "brotli": 132883
+          },
+          "_layout-795f1b2d4cdb6d0b.js": {
+            "raw": 9582,
+            "gzip": 2858,
+            "brotli": 2403
+          }
+        }
+      },
+      "about": {
+        "raw": 35016,
+        "gzip": 9377,
+        "brotli": 7861,
+        "files": {
+          "about-da7eca967944b18f.js": {
+            "raw": 35016,
+            "gzip": 9377,
+            "brotli": 7861
+          }
+        }
+      },
+      "accountconfirmation": {
+        "raw": 6123,
+        "gzip": 2603,
+        "brotli": 2119,
+        "files": {
+          "accountconfirmation-87ab1da8899d6157.js": {
+            "raw": 6123,
+            "gzip": 2603,
+            "brotli": 2119
+          }
+        }
+      },
+      "advent": {
+        "raw": 119241,
+        "gzip": 31498,
+        "brotli": 25996,
+        "files": {
+          "advent-5282e6ad21006ec0.js": {
+            "raw": 119241,
+            "gzip": 31498,
+            "brotli": 25996
+          }
+        }
+      },
+      "adventShareKit": {
+        "raw": 4910,
+        "gzip": 2189,
+        "brotli": 1927,
+        "files": {
+          "adventShareKit-c21b34fc901c4e12.js": {
+            "raw": 4910,
+            "gzip": 2189,
+            "brotli": 1927
+          }
+        }
+      },
+      "analyticsSessionLanding": {
+        "raw": 934,
+        "gzip": 553,
+        "brotli": 436,
+        "files": {
+          "analyticsSessionLanding-0d929c72b529747a.js": {
+            "raw": 934,
+            "gzip": 553,
+            "brotli": 436
+          }
+        }
+      },
+      "app": {
+        "raw": 11811,
+        "gzip": 4020,
+        "brotli": 3326,
+        "files": {
+          "app-e132e4645ad79538.js": {
+            "raw": 11811,
+            "gzip": 4020,
+            "brotli": 3326
+          }
+        }
+      },
+      "app-stats": {
+        "raw": 40603,
+        "gzip": 10810,
+        "brotli": 9431,
+        "files": {
+          "app-stats-a81a2e179ff3e83d.js": {
+            "raw": 40603,
+            "gzip": 10810,
+            "brotli": 9431
+          }
+        }
+      },
+      "appleAuth": {
+        "raw": 2494,
+        "gzip": 1297,
+        "brotli": 1043,
+        "files": {
+          "appleAuth-950715d69ad95c3e.js": {
+            "raw": 2494,
+            "gzip": 1297,
+            "brotli": 1043
+          }
+        }
+      },
+      "articles": {
+        "raw": 21083,
+        "gzip": 6184,
+        "brotli": 5218,
+        "files": {
+          "articles-ef1792d6443324eb.js": {
+            "raw": 21083,
+            "gzip": 6184,
+            "brotli": 5218
+          }
+        }
+      },
+      "assistant": {
+        "raw": 1029,
+        "gzip": 615,
+        "brotli": 497,
+        "files": {
+          "assistant-d543d84ff488c664.js": {
+            "raw": 1029,
+            "gzip": 615,
+            "brotli": 497
+          }
+        }
+      },
+      "authorDraft": {
+        "raw": 2283,
+        "gzip": 1151,
+        "brotli": 988,
+        "files": {
+          "authorDraft-2eda13e9f93db64e.js": {
+            "raw": 2283,
+            "gzip": 1151,
+            "brotli": 988
+          }
+        }
+      },
+      "be": {
+        "raw": 246,
+        "gzip": 217,
+        "brotli": 165,
+        "files": {
+          "be-4c5647ba08be18b5.js": {
+            "raw": 246,
+            "gzip": 217,
+            "brotli": 165
+          }
+        }
+      },
+      "become-author": {
+        "raw": 7587,
+        "gzip": 3166,
+        "brotli": 2618,
+        "files": {
+          "become-author-70e0fdaa3886bbdb.js": {
+            "raw": 7587,
+            "gzip": 3166,
+            "brotli": 2618
+          }
+        }
+      },
+      "blocked-users": {
+        "raw": 7079,
+        "gzip": 2807,
+        "brotli": 2300,
+        "files": {
+          "blocked-users-df66116c27e56e0b.js": {
+            "raw": 7079,
+            "gzip": 2807,
+            "brotli": 2300
+          }
+        }
+      },
+      "calendar": {
+        "raw": 34081,
+        "gzip": 9585,
+        "brotli": 8295,
+        "files": {
+          "calendar-d71adf91aff31bb5.js": {
+            "raw": 34081,
+            "gzip": 9585,
+            "brotli": 8295
+          }
+        }
+      },
+      "community": {
+        "raw": 779,
+        "gzip": 469,
+        "brotli": 399,
+        "files": {
+          "community-376d1dcdaf870293.js": {
+            "raw": 779,
+            "gzip": 469,
+            "brotli": 399
+          }
+        }
+      },
+      "community-rules": {
+        "raw": 4644,
+        "gzip": 1900,
+        "brotli": 1546,
+        "files": {
+          "community-rules-9b6727d3c1594686.js": {
+            "raw": 4644,
+            "gzip": 1900,
+            "brotli": 1546
+          }
+        }
+      },
+      "confirm": {
+        "raw": 252,
+        "gzip": 215,
+        "brotli": 175,
+        "files": {
+          "confirm-88e49c91790364d5.js": {
+            "raw": 252,
+            "gzip": 215,
+            "brotli": 175
+          }
+        }
+      },
+      "contact": {
+        "raw": 8204,
+        "gzip": 3477,
+        "brotli": 2849,
+        "files": {
+          "contact-242a6c6ba1756efb.js": {
+            "raw": 8204,
+            "gzip": 3477,
+            "brotli": 2849
+          }
+        }
+      },
+      "cookies": {
+        "raw": 7955,
+        "gzip": 3166,
+        "brotli": 2557,
+        "files": {
+          "cookies-fa170d410bbabfb9.js": {
+            "raw": 7955,
+            "gzip": 3166,
+            "brotli": 2557
+          }
+        }
+      },
+      "create": {
+        "raw": 27367,
+        "gzip": 8363,
+        "brotli": 7178,
+        "files": {
+          "create-2399c4e4c570925f.js": {
+            "raw": 27367,
+            "gzip": 8363,
+            "brotli": 7178
+          }
+        }
+      },
+      "disclaimer": {
+        "raw": 5470,
+        "gzip": 2151,
+        "brotli": 1716,
+        "files": {
+          "disclaimer-2f9af99444e2ec58.js": {
+            "raw": 5470,
+            "gzip": 2151,
+            "brotli": 1716
+          }
+        }
+      },
+      "dropzoneVendor": {
+        "raw": 75477,
+        "gzip": 21728,
+        "brotli": 18518,
+        "files": {
+          "dropzoneVendor-375e441805efebd5.js": {
+            "raw": 75477,
+            "gzip": 21728,
+            "brotli": 18518
+          }
+        }
+      },
+      "en": {
+        "raw": 246,
+        "gzip": 217,
+        "brotli": 165,
+        "files": {
+          "en-9dc3949e16550590.js": {
+            "raw": 246,
+            "gzip": 217,
+            "brotli": 165
+          }
+        }
+      },
+      "entry": {
+        "raw": 1084050,
+        "gzip": 282614,
+        "brotli": 227732,
+        "files": {
+          "entry-0cbfe32d8fe22625.js": {
+            "raw": 1084050,
+            "gzip": 282614,
+            "brotli": 227732
+          }
+        }
+      },
+      "error": {
+        "raw": 1715,
+        "gzip": 899,
+        "brotli": 733,
+        "files": {
+          "error-c1d93e6271925174.js": {
+            "raw": 1715,
+            "gzip": 899,
+            "brotli": 733
+          }
+        }
+      },
+      "export": {
+        "raw": 4088,
+        "gzip": 1841,
+        "brotli": 1476,
+        "files": {
+          "export-0464d964d4fad2c1.js": {
+            "raw": 4088,
+            "gzip": 1841,
+            "brotli": 1476
+          }
+        }
+      },
+      "favorites": {
+        "raw": 7596,
+        "gzip": 2924,
+        "brotli": 2463,
+        "files": {
+          "favorites-b5d07d7bd20f358c.js": {
+            "raw": 7596,
+            "gzip": 2924,
+            "brotli": 2463
+          }
+        }
+      },
+      "gameInteractiveModules": {
+        "raw": 23552,
+        "gzip": 9245,
+        "brotli": 7829,
+        "files": {
+          "gameInteractiveModules-e239705e6a89fd69.js": {
+            "raw": 23552,
+            "gzip": 9245,
+            "brotli": 7829
+          }
+        }
+      },
+      "games": {
+        "raw": 27423,
+        "gzip": 8953,
+        "brotli": 7730,
+        "files": {
+          "games-0395b03fd344d359.js": {
+            "raw": 27423,
+            "gzip": 8953,
+            "brotli": 7730
+          }
+        }
+      },
+      "gamesEmbedModules": {
+        "raw": 42598,
+        "gzip": 13848,
+        "brotli": 12007,
+        "files": {
+          "gamesEmbedModules-611e9fc107a99683.js": {
+            "raw": 42598,
+            "gzip": 13848,
+            "brotli": 12007
+          }
+        }
+      },
+      "heic-to": {
+        "raw": 2996579,
+        "gzip": 734575,
+        "brotli": 490146,
+        "files": {
+          "heic-to-ec41f0fd639605ca.js": {
+            "raw": 2996579,
+            "gzip": 734575,
+            "brotli": 490146
+          }
+        }
+      },
+      "help": {
+        "raw": 8906,
+        "gzip": 3520,
+        "brotli": 2920,
+        "files": {
+          "help-81e907a77c74f0b4.js": {
+            "raw": 8906,
+            "gzip": 3520,
+            "brotli": 2920
+          }
+        }
+      },
+      "history": {
+        "raw": 11967,
+        "gzip": 3918,
+        "brotli": 3254,
+        "files": {
+          "history-96d9067db3dce32a.js": {
+            "raw": 11967,
+            "gzip": 3918,
+            "brotli": 3254
+          }
+        }
+      },
+      "homeRouteRailSections": {
+        "raw": 1627,
+        "gzip": 760,
+        "brotli": 592,
+        "files": {
+          "homeRouteRailSections-b00b6011d7b5f818.js": {
+            "raw": 1627,
+            "gzip": 760,
+            "brotli": 592
+          }
+        }
+      },
+      "html2canvas": {
+        "raw": 200057,
+        "gzip": 46793,
+        "brotli": 37561,
+        "files": {
+          "html2canvas-e8b6e13c8de2c14d.js": {
+            "raw": 200057,
+            "gzip": 46793,
+            "brotli": 37561
+          }
+        }
+      },
+      "index:expo-location": {
+        "raw": 12318,
+        "gzip": 3110,
+        "brotli": 2733,
+        "files": {
+          "index-10d4f446784d4ebe.js": {
+            "raw": 12318,
+            "gzip": 3110,
+            "brotli": 2733
+          }
+        }
+      },
+      "index:books": {
+        "raw": 1301,
+        "gzip": 772,
+        "brotli": 620,
+        "files": {
+          "index-25a8a702b6c6e344.js": {
+            "raw": 1301,
+            "gzip": 772,
+            "brotli": 620
+          }
+        }
+      },
+      "index:quests-city": {
+        "raw": 7610,
+        "gzip": 3425,
+        "brotli": 2952,
+        "files": {
+          "index-339e85dc356a2609.js": {
+            "raw": 7610,
+            "gzip": 3425,
+            "brotli": 2952
+          }
+        }
+      },
+      "index:trips": {
+        "raw": 13102,
+        "gzip": 4987,
+        "brotli": 4155,
+        "files": {
+          "index-4380f91b5de85d5c.js": {
+            "raw": 13102,
+            "gzip": 4987,
+            "brotli": 4155
+          }
+        }
+      },
+      "index:home": {
+        "raw": 70028,
+        "gzip": 19803,
+        "brotli": 16969,
+        "files": {
+          "index-5a65aedfac8b88f8.js": {
+            "raw": 70028,
+            "gzip": 19803,
+            "brotli": 16969
+          }
+        }
+      },
+      "index:quests": {
+        "raw": 777,
+        "gzip": 372,
+        "brotli": 304,
+        "files": {
+          "index-a3a52abd96e9cff8.js": {
+            "raw": 777,
+            "gzip": 372,
+            "brotli": 304
+          }
+        }
+      },
+      "index:trips-plan": {
+        "raw": 221,
+        "gzip": 203,
+        "brotli": 159,
+        "files": {
+          "index-af812791acbc677c.js": {
+            "raw": 221,
+            "gzip": 203,
+            "brotli": 159
+          }
+        }
+      },
+      "index:quests-country": {
+        "raw": 7846,
+        "gzip": 3222,
+        "brotli": 2699,
+        "files": {
+          "index-bde01d8c63e1872c.js": {
+            "raw": 7846,
+            "gzip": 3222,
+            "brotli": 2699
+          }
+        }
+      },
+      "leafletVendor": {
+        "raw": 208708,
+        "gzip": 56586,
+        "brotli": 48640,
+        "files": {
+          "leafletVendor-829c7397f82d219d.js": {
+            "raw": 208708,
+            "gzip": 56586,
+            "brotli": 48640
+          }
+        }
+      },
+      "letterboxLiquidGlass": {
+        "raw": 1792,
+        "gzip": 999,
+        "brotli": 901,
+        "files": {
+          "letterboxLiquidGlass-65aea74bfd63355b.js": {
+            "raw": 1792,
+            "gzip": 999,
+            "brotli": 901
+          }
+        }
+      },
+      "lite": {
+        "raw": 45668,
+        "gzip": 14887,
+        "brotli": 13207,
+        "files": {
+          "lite-9b99010f97cfd7bd.js": {
+            "raw": 45668,
+            "gzip": 14887,
+            "brotli": 13207
+          }
+        }
+      },
+      "loadLeafletRuntime": {
+        "raw": 3640,
+        "gzip": 1313,
+        "brotli": 1135,
+        "files": {
+          "loadLeafletRuntime-aa51aef5ce8d622c.js": {
+            "raw": 3640,
+            "gzip": 1313,
+            "brotli": 1135
+          }
+        }
+      },
+      "locale-be": {
+        "raw": 678919,
+        "gzip": 190669,
+        "brotli": 146642,
+        "files": {
+          "locale-be-0235faeea8decbc6.js": {
+            "raw": 678919,
+            "gzip": 190669,
+            "brotli": 146642
+          }
+        }
+      },
+      "locale-en": {
+        "raw": 444579,
+        "gzip": 163198,
+        "brotli": 129838,
+        "files": {
+          "locale-en-482bd4da1a9078a4.js": {
+            "raw": 444579,
+            "gzip": 163198,
+            "brotli": 129838
+          }
+        }
+      },
+      "locale-pl": {
+        "raw": 488065,
+        "gzip": 177210,
+        "brotli": 141552,
+        "files": {
+          "locale-pl-621afb90236dfddd.js": {
+            "raw": 488065,
+            "gzip": 177210,
+            "brotli": 141552
+          }
+        }
+      },
+      "locale-uk": {
+        "raw": 679928,
+        "gzip": 190316,
+        "brotli": 146593,
+        "files": {
+          "locale-uk-865ae281d0279439.js": {
+            "raw": 679928,
+            "gzip": 190316,
+            "brotli": 146593
+          }
+        }
+      },
+      "login": {
+        "raw": 18485,
+        "gzip": 6246,
+        "brotli": 5266,
+        "files": {
+          "login-9b77a5f246103345.js": {
+            "raw": 18485,
+            "gzip": 6246,
+            "brotli": 5266
+          }
+        }
+      },
+      "map": {
+        "raw": 8836,
+        "gzip": 4185,
+        "brotli": 3506,
+        "files": {
+          "map-915adec597db85fb.js": {
+            "raw": 235,
+            "gzip": 204,
+            "brotli": 163
+          },
+          "map-a369881ec044656a.js": {
+            "raw": 5854,
+            "gzip": 2613,
+            "brotli": 2178
+          },
+          "map-b6ea9c7eddeb6fde.js": {
+            "raw": 2747,
+            "gzip": 1368,
+            "brotli": 1165
+          }
+        }
+      },
+      "mapImageGenerator": {
+        "raw": 20853,
+        "gzip": 6987,
+        "brotli": 6054,
+        "files": {
+          "mapImageGenerator-b1d74d94b99dbda1.js": {
+            "raw": 20853,
+            "gzip": 6987,
+            "brotli": 6054
+          }
+        }
+      },
+      "marckFontAdapter": {
+        "raw": 15490,
+        "gzip": 6480,
+        "brotli": 4659,
+        "files": {
+          "marckFontAdapter-38c14cf0b29f4867.js": {
+            "raw": 15490,
+            "gzip": 6480,
+            "brotli": 4659
+          }
+        }
+      },
+      "messages": {
+        "raw": 50346,
+        "gzip": 13656,
+        "brotli": 11650,
+        "files": {
+          "messages-160f47ed67e3714e.js": {
+            "raw": 50346,
+            "gzip": 13656,
+            "brotli": 11650
+          }
+        }
+      },
+      "metravel": {
+        "raw": 1207,
+        "gzip": 799,
+        "brotli": 642,
+        "files": {
+          "metravel-81701067107556d2.js": {
+            "raw": 1207,
+            "gzip": 799,
+            "brotli": 642
+          }
+        }
+      },
+      "more": {
+        "raw": 1736,
+        "gzip": 905,
+        "brotli": 753,
+        "files": {
+          "more-f32dbd4dd2973a9b.js": {
+            "raw": 1736,
+            "gzip": 905,
+            "brotli": 753
+          }
+        }
+      },
+      "my": {
+        "raw": 30478,
+        "gzip": 9252,
+        "brotli": 7830,
+        "files": {
+          "my-16a7cf5b2b7d2425.js": {
+            "raw": 30478,
+            "gzip": 9252,
+            "brotli": 7830
+          }
+        }
+      },
+      "new": {
+        "raw": 236,
+        "gzip": 204,
+        "brotli": 164,
+        "files": {
+          "new-726388b3c505647c.js": {
+            "raw": 236,
+            "gzip": 204,
+            "brotli": 164
+          }
+        }
+      },
+      "offline": {
+        "raw": 13689,
+        "gzip": 4884,
+        "brotli": 4127,
+        "files": {
+          "offline-7308f8c8ac9c6c6e.js": {
+            "raw": 13689,
+            "gzip": 4884,
+            "brotli": 4127
+          }
+        }
+      },
+      "pdfCoverVendor": {
+        "raw": 605498,
+        "gzip": 249924,
+        "brotli": 217906,
+        "files": {
+          "pdfCoverVendor-79edc6a8a48dc4e5.js": {
+            "raw": 605498,
+            "gzip": 249924,
+            "brotli": 217906
+          }
+        }
+      },
+      "performance": {
+        "raw": 729,
+        "gzip": 429,
+        "brotli": 353,
+        "files": {
+          "performance-7873c7435e1ffc52.js": {
+            "raw": 729,
+            "gzip": 429,
+            "brotli": 353
+          }
+        }
+      },
+      "pl": {
+        "raw": 246,
+        "gzip": 217,
+        "brotli": 167,
+        "files": {
+          "pl-f3bf39ffdacca61c.js": {
+            "raw": 246,
+            "gzip": 217,
+            "brotli": 167
+          }
+        }
+      },
+      "places": {
+        "raw": 94951,
+        "gzip": 28136,
+        "brotli": 23917,
+        "files": {
+          "places-1cf0367a7ed2fa77.js": {
+            "raw": 94951,
+            "gzip": 28136,
+            "brotli": 23917
+          }
+        }
+      },
+      "privacy": {
+        "raw": 19008,
+        "gzip": 5698,
+        "brotli": 4733,
+        "files": {
+          "privacy-b7a4df46ed4babb8.js": {
+            "raw": 19008,
+            "gzip": 5698,
+            "brotli": 4733
+          }
+        }
+      },
+      "privacy-settings": {
+        "raw": 8996,
+        "gzip": 3436,
+        "brotli": 2830,
+        "files": {
+          "privacy-settings-4fe636c5a965e9e2.js": {
+            "raw": 8996,
+            "gzip": 3436,
+            "brotli": 2830
+          }
+        }
+      },
+      "profile": {
+        "raw": 233947,
+        "gzip": 80086,
+        "brotli": 65736,
+        "files": {
+          "profile-316447443a384d0d.js": {
+            "raw": 233947,
+            "gzip": 80086,
+            "brotli": 65736
+          }
+        }
+      },
+      "providers": {
+        "raw": 25160,
+        "gzip": 5331,
+        "brotli": 4690,
+        "files": {
+          "providers-d4fd3e17aa9309cf.js": {
+            "raw": 25160,
+            "gzip": 5331,
+            "brotli": 4690
+          }
+        }
+      },
+      "queryClientStaticPrefetch": {
+        "raw": 505,
+        "gzip": 321,
+        "brotli": 260,
+        "files": {
+          "queryClientStaticPrefetch-8aec99ae1fb75793.js": {
+            "raw": 505,
+            "gzip": 321,
+            "brotli": 260
+          }
+        }
+      },
+      "questCatalogGeoModules": {
+        "raw": 3757,
+        "gzip": 1492,
+        "brotli": 1188,
+        "files": {
+          "questCatalogGeoModules-04fe672036764c2e.js": {
+            "raw": 3757,
+            "gzip": 1492,
+            "brotli": 1188
+          }
+        }
+      },
+      "questCatalogNarrowedModules": {
+        "raw": 10829,
+        "gzip": 3791,
+        "brotli": 3165,
+        "files": {
+          "questCatalogNarrowedModules-f94e2742756d7825.js": {
+            "raw": 10829,
+            "gzip": 3791,
+            "brotli": 3165
+          }
+        }
+      },
+      "questCatalogRuntime": {
+        "raw": 8112,
+        "gzip": 3852,
+        "brotli": 3265,
+        "files": {
+          "questCatalogRuntime-3870b23852d34ae3.js": {
+            "raw": 8112,
+            "gzip": 3852,
+            "brotli": 3265
+          }
+        }
+      },
+      "questCityLandingWidgets": {
+        "raw": 17498,
+        "gzip": 6599,
+        "brotli": 5565,
+        "files": {
+          "questCityLandingWidgets-2a354bfa5a89ff4b.js": {
+            "raw": 17498,
+            "gzip": 6599,
+            "brotli": 5565
+          }
+        }
+      },
+      "questCityWalk": {
+        "raw": 8675,
+        "gzip": 3739,
+        "brotli": 3253,
+        "files": {
+          "questCityWalk-8426f59b2bf6d3f2.js": {
+            "raw": 8675,
+            "gzip": 3739,
+            "brotli": 3253
+          }
+        }
+      },
+      "questReviewPromptCheck": {
+        "raw": 645,
+        "gzip": 410,
+        "brotli": 344,
+        "files": {
+          "questReviewPromptCheck-d4db2040a64e8064.js": {
+            "raw": 645,
+            "gzip": 410,
+            "brotli": 344
+          }
+        }
+      },
+      "quill": {
+        "raw": 228716,
+        "gzip": 56937,
+        "brotli": 49250,
+        "files": {
+          "quill-c6a2c78698752bcf.js": {
+            "raw": 228716,
+            "gzip": 56937,
+            "brotli": 49250
+          }
+        }
+      },
+      "register": {
+        "raw": 225,
+        "gzip": 203,
+        "brotli": 157,
+        "files": {
+          "register-7864d70059d336d9.js": {
+            "raw": 225,
+            "gzip": 203,
+            "brotli": 157
+          }
+        }
+      },
+      "registration": {
+        "raw": 24440,
+        "gzip": 7789,
+        "brotli": 6633,
+        "files": {
+          "registration-9d50bc691484acb5.js": {
+            "raw": 24440,
+            "gzip": 7789,
+            "brotli": 6633
+          }
+        }
+      },
+      "rootFirstChromeModules": {
+        "raw": 6071,
+        "gzip": 2680,
+        "brotli": 2229,
+        "files": {
+          "rootFirstChromeModules-05bb500893717af3.js": {
+            "raw": 6071,
+            "gzip": 2680,
+            "brotli": 2229
+          }
+        }
+      },
+      "rootIdleChromeModules": {
+        "raw": 4960,
+        "gzip": 2085,
+        "brotli": 1740,
+        "files": {
+          "rootIdleChromeModules-bc42a4213e91beb0.js": {
+            "raw": 4960,
+            "gzip": 2085,
+            "brotli": 1740
+          }
+        }
+      },
+      "rootIdleRuntimeModules": {
+        "raw": 5805,
+        "gzip": 2270,
+        "brotli": 1962,
+        "files": {
+          "rootIdleRuntimeModules-270f84b549bf0f6c.js": {
+            "raw": 5805,
+            "gzip": 2270,
+            "brotli": 1962
+          }
+        }
+      },
+      "roulette": {
+        "raw": 25801,
+        "gzip": 7961,
+        "brotli": 6897,
+        "files": {
+          "roulette-d7016af54dbedac7.js": {
+            "raw": 25801,
+            "gzip": 7961,
+            "brotli": 6897
+          }
+        }
+      },
+      "routeSkipTarget": {
+        "raw": 957,
+        "gzip": 600,
+        "brotli": 501,
+        "files": {
+          "routeSkipTarget-a786701691bb15ce.js": {
+            "raw": 957,
+            "gzip": 600,
+            "brotli": 501
+          }
+        }
+      },
+      "scenario": {
+        "raw": 19398,
+        "gzip": 5768,
+        "brotli": 4789,
+        "files": {
+          "scenario-96f57868ef01e942.js": {
+            "raw": 19398,
+            "gzip": 5768,
+            "brotli": 4789
+          }
+        }
+      },
+      "search": {
+        "raw": 15859,
+        "gzip": 5397,
+        "brotli": 4540,
+        "files": {
+          "search-58adaed9901aa2c0.js": {
+            "raw": 15859,
+            "gzip": 5397,
+            "brotli": 4540
+          }
+        }
+      },
+      "security-journal": {
+        "raw": 7737,
+        "gzip": 2941,
+        "brotli": 2427,
+        "files": {
+          "security-journal-c8066a323d214da4.js": {
+            "raw": 7737,
+            "gzip": 2941,
+            "brotli": 2427
+          }
+        }
+      },
+      "set-password": {
+        "raw": 5324,
+        "gzip": 2180,
+        "brotli": 1820,
+        "files": {
+          "set-password-177eaaec2048b663.js": {
+            "raw": 5324,
+            "gzip": 2180,
+            "brotli": 1820
+          }
+        }
+      },
+      "settings": {
+        "raw": 84265,
+        "gzip": 20732,
+        "brotli": 17213,
+        "files": {
+          "settings-6b1c751b7276b330.js": {
+            "raw": 84265,
+            "gzip": 20732,
+            "brotli": 17213
+          }
+        }
+      },
+      "siteSearchExtras": {
+        "raw": 650,
+        "gzip": 436,
+        "brotli": 396,
+        "files": {
+          "siteSearchExtras-de6c2ce41a12a737.js": {
+            "raw": 650,
+            "gzip": 436,
+            "brotli": 396
+          }
+        }
+      },
+      "subscriptions": {
+        "raw": 3572,
+        "gzip": 1624,
+        "brotli": 1332,
+        "files": {
+          "subscriptions-afb77c4773806dd5.js": {
+            "raw": 3572,
+            "gzip": 1624,
+            "brotli": 1332
+          }
+        }
+      },
+      "terms": {
+        "raw": 9939,
+        "gzip": 3373,
+        "brotli": 2775,
+        "files": {
+          "terms-7fe07a6f4d12dfde.js": {
+            "raw": 9939,
+            "gzip": 3373,
+            "brotli": 2775
+          }
+        }
+      },
+      "travelAccessibilityModules": {
+        "raw": 3523,
+        "gzip": 1431,
+        "brotli": 1214,
+        "files": {
+          "travelAccessibilityModules-875179dcb03032d1.js": {
+            "raw": 3523,
+            "gzip": 1431,
+            "brotli": 1214
+          }
+        }
+      },
+      "travelOfflineAdapter": {
+        "raw": 6013,
+        "gzip": 2261,
+        "brotli": 2024,
+        "files": {
+          "travelOfflineAdapter-6b243edc358c35d3.js": {
+            "raw": 6013,
+            "gzip": 2261,
+            "brotli": 2024
+          }
+        }
+      },
+      "travelPageDeferredWidgets": {
+        "raw": 27870,
+        "gzip": 9623,
+        "brotli": 8229,
+        "files": {
+          "travelPageDeferredWidgets-0074cd17e92cc9aa.js": {
+            "raw": 27870,
+            "gzip": 9623,
+            "brotli": 8229
+          }
+        }
+      },
+      "travelsby": {
+        "raw": 12388,
+        "gzip": 4626,
+        "brotli": 3968,
+        "files": {
+          "travelsby-817c6efd32b95aab.js": {
+            "raw": 12388,
+            "gzip": 4626,
+            "brotli": 3968
+          }
+        }
+      },
+      "trip-rules": {
+        "raw": 4663,
+        "gzip": 1787,
+        "brotli": 1440,
+        "files": {
+          "trip-rules-d2d268d80ff4865a.js": {
+            "raw": 4663,
+            "gzip": 1787,
+            "brotli": 1440
+          }
+        }
+      },
+      "uk": {
+        "raw": 246,
+        "gzip": 217,
+        "brotli": 166,
+        "files": {
+          "uk-304618e79389fe43.js": {
+            "raw": 246,
+            "gzip": 217,
+            "brotli": 166
+          }
+        }
+      },
+      "unsubscribe": {
+        "raw": 256,
+        "gzip": 217,
+        "brotli": 185,
+        "files": {
+          "unsubscribe-176aa7d81b04f7d8.js": {
+            "raw": 256,
+            "gzip": 217,
+            "brotli": 185
+          }
+        }
+      },
+      "usePdfExportRuntime": {
+        "raw": 7228,
+        "gzip": 2951,
+        "brotli": 2475,
+        "files": {
+          "usePdfExportRuntime-4c47620424a73036.js": {
+            "raw": 7228,
+            "gzip": 2951,
+            "brotli": 2475
+          }
+        }
+      },
+      "userpoints": {
+        "raw": 119044,
+        "gzip": 30624,
+        "brotli": 25613,
+        "files": {
+          "userpoints-49409538964d3067.js": {
+            "raw": 119044,
+            "gzip": 30624,
+            "brotli": 25613
+          }
+        }
+      },
+      "webErrorReporting": {
+        "raw": 5557,
+        "gzip": 2695,
+        "brotli": 2375,
+        "files": {
+          "webErrorReporting-1f64b2b56bc9348f.js": {
+            "raw": 5557,
+            "gzip": 2695,
+            "brotli": 2375
+          }
+        }
+      },
+      "yupVendor": {
+        "raw": 44680,
+        "gzip": 13860,
+        "brotli": 12492,
+        "files": {
+          "yupVendor-efc792975c76aa62.js": {
+            "raw": 44680,
+            "gzip": 13860,
+            "brotli": 12492
+          }
+        }
+      }
+    },
+    "files": {
+      "AccountMenu-50807248ee405ecb.js": {
+        "raw": 8675,
+        "gzip": 3242,
+        "brotli": 2768
+      },
+      "AdventProgressCard-1759d381eb9d0629.js": {
+        "raw": 2774,
+        "gzip": 1341,
+        "brotli": 1126
+      },
+      "AdventYearInReviewCard-a3ff24ab8bd3ce40.js": {
+        "raw": 8775,
+        "gzip": 3107,
+        "brotli": 2616
+      },
+      "AppInstallBar-d3a72375033df99b.js": {
+        "raw": 10373,
+        "gzip": 4339,
+        "brotli": 3673
+      },
+      "AppProvidersDeferredRuntime-993048f865e7978f.js": {
+        "raw": 2609,
+        "gzip": 805,
+        "brotli": 671
+      },
+      "ArticleEditor-66de1360e10359b3.js": {
+        "raw": 46911,
+        "gzip": 13295,
+        "brotli": 11612
+      },
+      "AssistantScreen-9eb97fb092d27bf5.js": {
+        "raw": 167920,
+        "gzip": 58351,
+        "brotli": 49070
+      },
+      "BelkrajWidget-fab4bdeb08c306da.js": {
+        "raw": 4512,
+        "gzip": 2182,
+        "brotli": 1838
+      },
+      "BlockRenderer-ddb1acd2f7c11bc8.js": {
+        "raw": 18673,
+        "gzip": 5291,
+        "brotli": 4599
+      },
+      "BookHtmlExportService-033ead7b7e2d9af7.js": {
+        "raw": 10836,
+        "gzip": 3771,
+        "brotli": 3098
+      },
+      "ChristmasLogoDecoration-817f38cea0a1924c.js": {
+        "raw": 1669,
+        "gzip": 962,
+        "brotli": 804
+      },
+      "CommentsSection-5eaa1b6f18aca724.js": {
+        "raw": 41059,
+        "gzip": 10451,
+        "brotli": 9076
+      },
+      "CommunityRoutesCatalog-799f5bafa1c9911a.js": {
+        "raw": 3704,
+        "gzip": 1672,
+        "brotli": 1381
+      },
+      "CompactSideBarTravel-64b18e575fdd27f1.js": {
+        "raw": 22984,
+        "gzip": 7343,
+        "brotli": 6271
+      },
+      "ConsentBanner-13e2720449d0d8f3.js": {
+        "raw": 6655,
+        "gzip": 2385,
+        "brotli": 2008
+      },
+      "EnhancedPdfGenerator-fe942f2130be33d1.js": {
+        "raw": 206714,
+        "gzip": 53098,
+        "brotli": 42472
+      },
+      "FiltersPanel-5581f4f1e296c845.js": {
+        "raw": 53341,
+        "gzip": 16117,
+        "brotli": 13940
+      },
+      "Footer-f8041eb29f919347.js": {
+        "raw": 1035,
+        "gzip": 627,
+        "brotli": 531
+      },
+      "FullBookExportPanel-c88abce7d6860574.js": {
+        "raw": 7242,
+        "gzip": 2720,
+        "brotli": 2216
+      },
+      "HeaderContextBar-a44f8f6ee0e0cad7.js": {
+        "raw": 33319,
+        "gzip": 9270,
+        "brotli": 7966
+      },
+      "HomeAdventPromoSection-2bb8e770e9b9e6f9.js": {
+        "raw": 6048,
+        "gzip": 2399,
+        "brotli": 2007
+      },
+      "HomeAppPromoSection-75f3408235fae69f.js": {
+        "raw": 4565,
+        "gzip": 1958,
+        "brotli": 1610
+      },
+      "HomeBottomCtaSection-f86e7be85e2533ea.js": {
+        "raw": 8950,
+        "gzip": 2972,
+        "brotli": 2485
+      },
+      "HomeFAQSection-b0b3589f4631b7d8.js": {
+        "raw": 7579,
+        "gzip": 2951,
+        "brotli": 2452
+      },
+      "HomeHeroSliderAutoplay-76de32ed2260ecdd.js": {
+        "raw": 2215,
+        "gzip": 1142,
+        "brotli": 952
+      },
+      "HomeInspirationSections-c584ab65a6cacaef.js": {
+        "raw": 7432,
+        "gzip": 2755,
+        "brotli": 2294
+      },
+      "HomeQuestsPromoSection-5840465ba9931324.js": {
+        "raw": 6584,
+        "gzip": 2625,
+        "brotli": 2182
+      },
+      "HomeWeekendRoutesSection-4b70a2dca3ced8d2.js": {
+        "raw": 2652,
+        "gzip": 1392,
+        "brotli": 1148
+      },
+      "LazyYouTubeSection-ded20ad7855d7eb0.js": {
+        "raw": 3436,
+        "gzip": 1838,
+        "brotli": 1467
+      },
+      "ListTravelBase-6f6eb69f06dbb27d.js": {
+        "raw": 133879,
+        "gzip": 39595,
+        "brotli": 32423
+      },
+      "MapMobileLayout-aa62444ad3bf98c5.js": {
+        "raw": 57393,
+        "gzip": 15902,
+        "brotli": 13613
+      },
+      "NearTravelList-69bca93afcc64ac9.js": {
+        "raw": 17405,
+        "gzip": 6293,
+        "brotli": 5411
+      },
+      "NotFoundRecovery-006e0268902463cc.js": {
+        "raw": 1991,
+        "gzip": 912,
+        "brotli": 749
+      },
+      "PersonalizedRecommendations-6841b6e8daf5e546.js": {
+        "raw": 13639,
+        "gzip": 3964,
+        "brotli": 3345
+      },
+      "PopularTravelList-e404dd33f87831df.js": {
+        "raw": 7412,
+        "gzip": 2895,
+        "brotli": 2485
+      },
+      "QuestAddressNotFound-bf0500a3ffc53ec8.js": {
+        "raw": 618,
+        "gzip": 415,
+        "brotli": 342
+      },
+      "QuestForCitySection-7d2b944e082e568b.js": {
+        "raw": 2904,
+        "gzip": 1254,
+        "brotli": 1110
+      },
+      "QuestFullMap-785542f73b456f8e.js": {
+        "raw": 21057,
+        "gzip": 7413,
+        "brotli": 6320
+      },
+      "QuestLocaleHubCatalog-e225a09e62ff8a8f.js": {
+        "raw": 342,
+        "gzip": 259,
+        "brotli": 216
+      },
+      "QuestPublicNavigationProvider-2c531981aa275fd4.js": {
+        "raw": 2709,
+        "gzip": 1276,
+        "brotli": 1118
+      },
+      "QuestReviewPromptBanner-c23a49578fc8a682.js": {
+        "raw": 2762,
+        "gzip": 1259,
+        "brotli": 1035
+      },
+      "QuestWizard-a96385425c409de6.js": {
+        "raw": 238630,
+        "gzip": 70696,
+        "brotli": 57853
+      },
+      "QuestsCatalogEmptyStates-5dcbd6219d5e4ca8.js": {
+        "raw": 4314,
+        "gzip": 1920,
+        "brotli": 1555
+      },
+      "QuestsMapSection-9f287c71552c7509.js": {
+        "raw": 4686,
+        "gzip": 2288,
+        "brotli": 1935
+      },
+      "QuillEditor-f398bcbf5b5b5686.js": {
+        "raw": 17474,
+        "gzip": 4271,
+        "brotli": 3652
+      },
+      "ReadyBookContents-ca94b8911865820d.js": {
+        "raw": 36015,
+        "gzip": 7934,
+        "brotli": 6373
+      },
+      "ReadyBooksLanding-dc0d8f53a5d75c8d.js": {
+        "raw": 6496,
+        "gzip": 2281,
+        "brotli": 1962
+      },
+      "RecommendationsTabs-cf283ee98ca3dd1a.js": {
+        "raw": 24671,
+        "gzip": 6348,
+        "brotli": 5480
+      },
+      "RootWebDeferredChrome-fd2338bd0c735faf.js": {
+        "raw": 2965,
+        "gzip": 1216,
+        "brotli": 1024
+      },
+      "RouteElevationProfile-573a2047c2c54c21.js": {
+        "raw": 24492,
+        "gzip": 7150,
+        "brotli": 6324
+      },
+      "SearchAlsoFound-dc99937ecd9ea4f5.js": {
+        "raw": 4195,
+        "gzip": 1679,
+        "brotli": 1393
+      },
+      "ShareButtonsPdfExportBridge-c31d1a0532653bf7.js": {
+        "raw": 2584,
+        "gzip": 1207,
+        "brotli": 1034
+      },
+      "StableContent-a91342b29fddd6d1.js": {
+        "raw": 28695,
+        "gzip": 10656,
+        "brotli": 9318
+      },
+      "TermsReacceptSheet-4e43f5acb0c4a31a.js": {
+        "raw": 3158,
+        "gzip": 1613,
+        "brotli": 1297
+      },
+      "TravelDataTransformer-ad7e12d928615411.js": {
+        "raw": 9877,
+        "gzip": 3529,
+        "brotli": 2985
+      },
+      "TravelDetailsDeferred-0e7afe5e8046c634.js": {
+        "raw": 43718,
+        "gzip": 13226,
+        "brotli": 11391
+      },
+      "TravelDetailsFooterRuntimeFrame-4aa02c1a4d310fbf.js": {
+        "raw": 12869,
+        "gzip": 4180,
+        "brotli": 3519
+      },
+      "TravelDetailsMapSection-b4130b75dc2f5004.js": {
+        "raw": 49925,
+        "gzip": 15433,
+        "brotli": 13422
+      },
+      "TravelDetailsPostLcpRuntime-5b5cea085762a7d6.js": {
+        "raw": 1719,
+        "gzip": 836,
+        "brotli": 727
+      },
+      "TravelDetailsSidebarSection-c209a381ad13f6ad.js": {
+        "raw": 7082,
+        "gzip": 2592,
+        "brotli": 2182
+      },
+      "TravelHeroExtras-8c3635172fe1d87a.js": {
+        "raw": 20157,
+        "gzip": 7127,
+        "brotli": 6124
+      },
+      "TravelHeroFavoriteToggle-6a4b09656902b098.js": {
+        "raw": 2501,
+        "gzip": 1260,
+        "brotli": 1027
+      },
+      "TravelHeroInteractiveSlider-83163879e3a82190.js": {
+        "raw": 1418,
+        "gzip": 751,
+        "brotli": 620
+      },
+      "TravelMap-1d57a1f5707755c3.js": {
+        "raw": 17130,
+        "gzip": 6430,
+        "brotli": 5624
+      },
+      "TravelNavigatorMenu-b58e5ab6f48143d0.js": {
+        "raw": 5025,
+        "gzip": 2252,
+        "brotli": 1914
+      },
+      "TravelOfflineReader-270d9595a7029552.js": {
+        "raw": 3201,
+        "gzip": 1521,
+        "brotli": 1285
+      },
+      "TravelRegisterCtaSection-b5e38d1c3766cf87.js": {
+        "raw": 6048,
+        "gzip": 2670,
+        "brotli": 2241
+      },
+      "TravelSectionsSheet-95dc0da640b23284.js": {
+        "raw": 8010,
+        "gzip": 3004,
+        "brotli": 2559
+      },
+      "TravelSelectedLinks-f2e2e0aa8c60b4a9.js": {
+        "raw": 2186,
+        "gzip": 1134,
+        "brotli": 944
+      },
+      "TravelStickyActions-e9de7b33cb0cb32a.js": {
+        "raw": 5395,
+        "gzip": 2306,
+        "brotli": 1927
+      },
+      "TripDescriptionDraftPanel-c3ca19867562c2c4.js": {
+        "raw": 4277,
+        "gzip": 1825,
+        "brotli": 1485
+      },
+      "TripGearChecklist-e7b2ca39a94539af.js": {
+        "raw": 12666,
+        "gzip": 4200,
+        "brotli": 3560
+      },
+      "TripPlanDescriptionEditor-be57df45100820c7.js": {
+        "raw": 11847,
+        "gzip": 3756,
+        "brotli": 3131
+      },
+      "TripPlanPeoplePanel-19134a6ba48a1c96.js": {
+        "raw": 33260,
+        "gzip": 9251,
+        "brotli": 8019
+      },
+      "TripRatingPanel-4f1b0a83259a1801.js": {
+        "raw": 7618,
+        "gzip": 3032,
+        "brotli": 2571
+      },
+      "TripReportForm-83e2126b8066fb0a.js": {
+        "raw": 9852,
+        "gzip": 3463,
+        "brotli": 2932
+      },
+      "TripRouteExportMenu-7fcd33f017bcf54c.js": {
+        "raw": 6225,
+        "gzip": 2579,
+        "brotli": 2148
+      },
+      "UpsertTravelRoute-a266d4061d332806.js": {
+        "raw": 456657,
+        "gzip": 118508,
+        "brotli": 91123
+      },
+      "WeatherWidget-9d247e451c8d64da.js": {
+        "raw": 7752,
+        "gzip": 3247,
+        "brotli": 2764
+      },
+      "WebBrowser-a1ccba7598d93ccb.js": {
+        "raw": 8175,
+        "gzip": 2999,
+        "brotli": 2572
+      },
+      "WebDropzoneView-2b4f8f232908069f.js": {
+        "raw": 5182,
+        "gzip": 2104,
+        "brotli": 1743
+      },
+      "WebGalleryDropzoneControls-db6753697c6f4c0c.js": {
+        "raw": 1280,
+        "gzip": 675,
+        "brotli": 576
+      },
+      "WebMapComponent-21731cfa515167f0.js": {
+        "raw": 50167,
+        "gzip": 14676,
+        "brotli": 12635
+      },
+      "WeeklyHighlights-cf0af6e2e86092a3.js": {
+        "raw": 6497,
+        "gzip": 2602,
+        "brotli": 2184
+      },
+      "[...missing]-3894c84e9146ab27.js": {
+        "raw": 2803,
+        "gzip": 1158,
+        "brotli": 984
+      },
+      "[id]-05d216345ed4b0fb.js": {
+        "raw": 21446,
+        "gzip": 7063,
+        "brotli": 5931
+      },
+      "[id]-15064496a5242d23.js": {
+        "raw": 259,
+        "gzip": 222,
+        "brotli": 178
+      },
+      "[id]-4db36bf210f6b4c6.js": {
+        "raw": 23144,
+        "gzip": 7161,
+        "brotli": 5988
+      },
+      "[id]-6677518cdc49fa6e.js": {
+        "raw": 43773,
+        "gzip": 13497,
+        "brotli": 11702
+      },
+      "[id]-840414d9d7fa1937.js": {
+        "raw": 179494,
+        "gzip": 52399,
+        "brotli": 42802
+      },
+      "[id]-8c6e15cffd138283.js": {
+        "raw": 9581,
+        "gzip": 3590,
+        "brotli": 3069
+      },
+      "[job_id]-aa42d1abdc1e1fd8.js": {
+        "raw": 6866,
+        "gzip": 3055,
+        "brotli": 2579
+      },
+      "[param]-3ca2e384afc11bf0.js": {
+        "raw": 300,
+        "gzip": 244,
+        "brotli": 194
+      },
+      "[param]-ad7a976b70568c26.js": {
+        "raw": 133674,
+        "gzip": 40145,
+        "brotli": 33467
+      },
+      "[questId]-44b34f411571bb0e.js": {
+        "raw": 44578,
+        "gzip": 13894,
+        "brotli": 11897
+      },
+      "[slug]-0d996f7a3a2431f4.js": {
+        "raw": 86078,
+        "gzip": 25847,
+        "brotli": 22022
+      },
+      "[slug]-394530b456103fcd.js": {
+        "raw": 440,
+        "gzip": 322,
+        "brotli": 259
+      },
+      "[slug]-40af73a61e37a003.js": {
+        "raw": 80742,
+        "gzip": 23814,
+        "brotli": 20502
+      },
+      "[theme]-a336c804a3a86d04.js": {
+        "raw": 386,
+        "gzip": 303,
+        "brotli": 240
+      },
+      "__expo-metro-runtime-7eebc8a9c175a6a9.js": {
+        "raw": 25105,
+        "gzip": 11151,
+        "brotli": 9756
+      },
+      "__shared-03cadf66899891a5-1cb043962ed818bd.js": {
+        "raw": 16222,
+        "gzip": 5794,
+        "brotli": 5100
+      },
+      "__shared-04697761f890bcb4-4e13341ab518ffef.js": {
+        "raw": 783,
+        "gzip": 488,
+        "brotli": 392
+      },
+      "__shared-0c5672fd0f97a62b-37235cecd71694ff.js": {
+        "raw": 117554,
+        "gzip": 33397,
+        "brotli": 29120
+      },
+      "__shared-0eb826d262cb13eb-4ccb0b2c958f3132.js": {
+        "raw": 34179,
+        "gzip": 8630,
+        "brotli": 7381
+      },
+      "__shared-10ca055e5f841629-90891de18d613f82.js": {
+        "raw": 9873,
+        "gzip": 4283,
+        "brotli": 3644
+      },
+      "__shared-13af55cf3c1de3b0-b06151eaadfd06fa.js": {
+        "raw": 5646,
+        "gzip": 2165,
+        "brotli": 1894
+      },
+      "__shared-145282af3cb3a8bd-7420428632014b68.js": {
+        "raw": 47510,
+        "gzip": 13264,
+        "brotli": 11548
+      },
+      "__shared-14a19b3bcc4d87dd-6006f1ac53bd8b94.js": {
+        "raw": 26464,
+        "gzip": 9781,
+        "brotli": 8576
+      },
+      "__shared-16f023f58bd98dfe-3901f145f4eae0cb.js": {
+        "raw": 99594,
+        "gzip": 32401,
+        "brotli": 27947
+      },
+      "__shared-1809b026fb220094-d10a2a7a36896806.js": {
+        "raw": 31332,
+        "gzip": 8683,
+        "brotli": 7526
+      },
+      "__shared-18f6468ec0303dcf-ea7bdd9a9418e60e.js": {
+        "raw": 82118,
+        "gzip": 24537,
+        "brotli": 20813
+      },
+      "__shared-19cf9092e36de280-4008ddcfb5b8623d.js": {
+        "raw": 51230,
+        "gzip": 15695,
+        "brotli": 13450
+      },
+      "__shared-1b9a286da66fc0f4-743e2ec99e35fa96.js": {
+        "raw": 57603,
+        "gzip": 18573,
+        "brotli": 15709
+      },
+      "__shared-215511cedee015b4-515a32d18a87b332.js": {
+        "raw": 68082,
+        "gzip": 22732,
+        "brotli": 19928
+      },
+      "__shared-219ae088af0e19b0-cb2377e35579509f.js": {
+        "raw": 7534,
+        "gzip": 2442,
+        "brotli": 2002
+      },
+      "__shared-25285cf82085189c-f2c6c4177cff3ab6.js": {
+        "raw": 52831,
+        "gzip": 15778,
+        "brotli": 13628
+      },
+      "__shared-29045037deb97650-035ff06dce6a5fae.js": {
+        "raw": 5817,
+        "gzip": 2279,
+        "brotli": 1911
+      },
+      "__shared-2fdd33c1f6d97e79-c1db8beda46b1d22.js": {
+        "raw": 23678,
+        "gzip": 7921,
+        "brotli": 6792
+      },
+      "__shared-329d4e876930e145-f23decaa3880b420.js": {
+        "raw": 52840,
+        "gzip": 14992,
+        "brotli": 13086
+      },
+      "__shared-38b4361f121b2896-9cc05c669bdbe080.js": {
+        "raw": 3124,
+        "gzip": 1543,
+        "brotli": 1279
+      },
+      "__shared-39b68764af538804-8512f6a8c1dc242d.js": {
+        "raw": 57737,
+        "gzip": 17600,
+        "brotli": 15296
+      },
+      "__shared-3e7add189ae9e080-3370d0f710f6ded3.js": {
+        "raw": 69171,
+        "gzip": 17237,
+        "brotli": 14515
+      },
+      "__shared-40ad121c0285bd35-41044201e9b4560a.js": {
+        "raw": 18040,
+        "gzip": 6311,
+        "brotli": 5337
+      },
+      "__shared-43a3293b517c904b-196ba8d6373357bc.js": {
+        "raw": 15726,
+        "gzip": 5813,
+        "brotli": 4989
+      },
+      "__shared-448279b6fe195301-deaf241369dd9e48.js": {
+        "raw": 14981,
+        "gzip": 5139,
+        "brotli": 4356
+      },
+      "__shared-480f579b64aef825-a3a18bd82288d7b6.js": {
+        "raw": 12687,
+        "gzip": 4408,
+        "brotli": 3903
+      },
+      "__shared-4d136a0b344088f0-915e274252eedbbe.js": {
+        "raw": 37400,
+        "gzip": 13868,
+        "brotli": 12031
+      },
+      "__shared-50e496122465b30c-7764ce5a82abf229.js": {
+        "raw": 16177,
+        "gzip": 6253,
+        "brotli": 5357
+      },
+      "__shared-59bc6812cb362b5b-df5ba95355b6b312.js": {
+        "raw": 47544,
+        "gzip": 14555,
+        "brotli": 12594
+      },
+      "__shared-5a218683127a899a-3321e1d25ee5108e.js": {
+        "raw": 66789,
+        "gzip": 20934,
+        "brotli": 18186
+      },
+      "__shared-5c085272fbe42393-17e8db5a1d55584a.js": {
+        "raw": 13753,
+        "gzip": 4215,
+        "brotli": 3558
+      },
+      "__shared-62ab41197477a020-bee6c420eb96d264.js": {
+        "raw": 19647,
+        "gzip": 6297,
+        "brotli": 5565
+      },
+      "__shared-652e0268054acdac-1f74d95a7dd7fedd.js": {
+        "raw": 67009,
+        "gzip": 22058,
+        "brotli": 19212
+      },
+      "__shared-67ec61cd08acc29d-32c82a039ff9dba9.js": {
+        "raw": 168422,
+        "gzip": 48847,
+        "brotli": 40615
+      },
+      "__shared-7632c4cf59458c10-cf0766d92f470a5a.js": {
+        "raw": 305,
+        "gzip": 223,
+        "brotli": 177
+      },
+      "__shared-76fbb67c5397af76-035a771322313bb8.js": {
+        "raw": 16838,
+        "gzip": 4761,
+        "brotli": 4084
+      },
+      "__shared-78db6b4f991bc761-4ccf8080839cbf7b.js": {
+        "raw": 17871,
+        "gzip": 6185,
+        "brotli": 5337
+      },
+      "__shared-7a31f5a93be34c49-6340656f9b70883e.js": {
+        "raw": 39083,
+        "gzip": 10971,
+        "brotli": 9292
+      },
+      "__shared-7b336b7354ff1af0-1a5f5e0d1e8f350f.js": {
+        "raw": 73135,
+        "gzip": 18823,
+        "brotli": 15983
+      },
+      "__shared-7d7796e5de36f12b-aeceda20461d818e.js": {
+        "raw": 6845,
+        "gzip": 2966,
+        "brotli": 2553
+      },
+      "__shared-7ee2d5285cdc7222-e248862cb080c796.js": {
+        "raw": 18346,
+        "gzip": 6528,
+        "brotli": 5530
+      },
+      "__shared-86e18c412b8243ea-5214088e52c0fcb0.js": {
+        "raw": 7027,
+        "gzip": 2676,
+        "brotli": 2232
+      },
+      "__shared-89d6ba6320d0732c-7a417724dff62ddd.js": {
+        "raw": 3206,
+        "gzip": 1572,
+        "brotli": 1269
+      },
+      "__shared-8d0dfb3930bc3834-3da0358f543d86e6.js": {
+        "raw": 47453,
+        "gzip": 15784,
+        "brotli": 13610
+      },
+      "__shared-921fe4210028fa0e-4b4a86844d464092.js": {
+        "raw": 158381,
+        "gzip": 47175,
+        "brotli": 39586
+      },
+      "__shared-9248887bc41019bd-c6d267cc951568d9.js": {
+        "raw": 149988,
+        "gzip": 57113,
+        "brotli": 49512
+      },
+      "__shared-92c1062af4026904-60d614b5e34348b0.js": {
+        "raw": 25011,
+        "gzip": 8750,
+        "brotli": 7551
+      },
+      "__shared-9f2fede6152bed82-84fbfc3c60e301c6.js": {
+        "raw": 40332,
+        "gzip": 12283,
+        "brotli": 10539
+      },
+      "__shared-a308a8a60350dd0b-124e5742d3576ea8.js": {
+        "raw": 28357,
+        "gzip": 9010,
+        "brotli": 7713
+      },
+      "__shared-a6ef8c25a42917ef-46d4ca81617fee2d.js": {
+        "raw": 46897,
+        "gzip": 15484,
+        "brotli": 13521
+      },
+      "__shared-a9489eba0fc904e7-903f4ee1534b0c29.js": {
+        "raw": 4619,
+        "gzip": 1331,
+        "brotli": 1131
+      },
+      "__shared-af47092a7e4f02ff-4034f1ac480f85d7.js": {
+        "raw": 134191,
+        "gzip": 39177,
+        "brotli": 32800
+      },
+      "__shared-af79afa09d6df8ab-e06afa0dc54d574a.js": {
+        "raw": 3657,
+        "gzip": 1533,
+        "brotli": 1303
+      },
+      "__shared-b1244742e6a84106-15e5c79df6b8fa9b.js": {
+        "raw": 17486,
+        "gzip": 6211,
+        "brotli": 5320
+      },
+      "__shared-b588a95d9b02e3dd-5757503f14321ddf.js": {
+        "raw": 3434,
+        "gzip": 1342,
+        "brotli": 1133
+      },
+      "__shared-b5df5be38049fac5-7bf79913a3ff92f2.js": {
+        "raw": 14154,
+        "gzip": 5450,
+        "brotli": 4810
+      },
+      "__shared-b8590213b4f33df0-cb26e090f5990837.js": {
+        "raw": 79415,
+        "gzip": 25044,
+        "brotli": 21813
+      },
+      "__shared-bc331ebbfa1001c3-dd8628d22a33cd84.js": {
+        "raw": 20677,
+        "gzip": 6876,
+        "brotli": 5834
+      },
+      "__shared-bcb8bf9e33dd88cd-6b6ff9331a4972e1.js": {
+        "raw": 16785,
+        "gzip": 5221,
+        "brotli": 4359
+      },
+      "__shared-c6deb7678bbe71ab-d73e676ca6a6f479.js": {
+        "raw": 54803,
+        "gzip": 15005,
+        "brotli": 13079
+      },
+      "__shared-c7fb5e44a6acdf6a-b4737ccd2df88dfb.js": {
+        "raw": 9215,
+        "gzip": 3656,
+        "brotli": 3119
+      },
+      "__shared-c8ae88a2b4c85a5e-083fc83cabd4d837.js": {
+        "raw": 10123,
+        "gzip": 4023,
+        "brotli": 3478
+      },
+      "__shared-c9f3fda2021b47aa-c1a050c8465703f5.js": {
+        "raw": 6247,
+        "gzip": 2713,
+        "brotli": 2235
+      },
+      "__shared-cdb70a5d9a823990-4e30075901b6ea96.js": {
+        "raw": 22257,
+        "gzip": 8453,
+        "brotli": 7485
+      },
+      "__shared-cfc6cb84fa1ce65b-49eb0e5dcd287a73.js": {
+        "raw": 29617,
+        "gzip": 11433,
+        "brotli": 10016
+      },
+      "__shared-d25047dcdbbc0127-18b387f6aedc2157.js": {
+        "raw": 78323,
+        "gzip": 24716,
+        "brotli": 21373
+      },
+      "__shared-d73ed616dbbd6864-3927534790cef4e3.js": {
+        "raw": 6602,
+        "gzip": 2479,
+        "brotli": 2135
+      },
+      "__shared-d7af6c56db5516b7-a3a103def178a7c8.js": {
+        "raw": 56555,
+        "gzip": 17720,
+        "brotli": 15149
+      },
+      "__shared-daa90f79fadd0191-d7ed67170605cb8a.js": {
+        "raw": 181513,
+        "gzip": 48732,
+        "brotli": 40571
+      },
+      "__shared-e0f76b7cb0bbc6ff-105172b7d6d76bd8.js": {
+        "raw": 26771,
+        "gzip": 8979,
+        "brotli": 7768
+      },
+      "__shared-e58c715d875a6576-0a718418d476b63a.js": {
+        "raw": 46287,
+        "gzip": 12716,
+        "brotli": 11189
+      },
+      "__shared-e7e09b3cf9ad8a45-46070c03cdc409f6.js": {
+        "raw": 177899,
+        "gzip": 52294,
+        "brotli": 43747
+      },
+      "__shared-e978c2938ca49fd8-b047f1354ec30a0c.js": {
+        "raw": 100494,
+        "gzip": 31537,
+        "brotli": 26912
+      },
+      "__shared-eaeed9e1fb6a4de9-05722ca1e075ecc9.js": {
+        "raw": 54077,
+        "gzip": 16331,
+        "brotli": 14126
+      },
+      "__shared-edcd63562c53c305-774fe110288e7f90.js": {
+        "raw": 24084,
+        "gzip": 6810,
+        "brotli": 5821
+      },
+      "__shared-f00be922723bacfa-6da7eff29cd405d7.js": {
+        "raw": 26457,
+        "gzip": 8964,
+        "brotli": 7806
+      },
+      "__shared-f184d81a791dbb20-801f4104f634630a.js": {
+        "raw": 27965,
+        "gzip": 10311,
+        "brotli": 8945
+      },
+      "__shared-f592e967e278725c-dbc074de60db475f.js": {
+        "raw": 133956,
+        "gzip": 37608,
+        "brotli": 31447
+      },
+      "__shared-f657ab1edafb0d05-2812baae7ca59bf8.js": {
+        "raw": 6575,
+        "gzip": 2669,
+        "brotli": 2335
+      },
+      "__shared-fa7ef7adbea81a56-7c5c8f84263959f5.js": {
+        "raw": 6831,
+        "gzip": 2982,
+        "brotli": 2437
+      },
+      "__shared-fc3274b70552ce25-72b1cf809c7709a1.js": {
+        "raw": 53442,
+        "gzip": 16065,
+        "brotli": 14101
+      },
+      "__shared-fd24d43f76e256f9-693dea38ee133707.js": {
+        "raw": 19276,
+        "gzip": 6439,
+        "brotli": 5752
+      },
+      "_layout-300bbb3a6b63ec9f.js": {
+        "raw": 591070,
+        "gzip": 165504,
+        "brotli": 132988
+      },
+      "_layout-795f1b2d4cdb6d0b.js": {
+        "raw": 9605,
+        "gzip": 2876,
+        "brotli": 2433
+      },
+      "about-da7eca967944b18f.js": {
+        "raw": 35039,
+        "gzip": 9395,
+        "brotli": 7907
+      },
+      "accountconfirmation-87ab1da8899d6157.js": {
+        "raw": 6146,
+        "gzip": 2622,
+        "brotli": 2134
+      },
+      "advent-5282e6ad21006ec0.js": {
+        "raw": 119328,
+        "gzip": 31549,
+        "brotli": 25974
+      },
+      "adventShareKit-c21b34fc901c4e12.js": {
+        "raw": 4933,
+        "gzip": 2207,
+        "brotli": 1950
+      },
+      "analyticsSessionLanding-0d929c72b529747a.js": {
+        "raw": 957,
+        "gzip": 570,
+        "brotli": 453
+      },
+      "app-e132e4645ad79538.js": {
+        "raw": 11834,
+        "gzip": 4039,
+        "brotli": 3338
+      },
+      "app-stats-a81a2e179ff3e83d.js": {
+        "raw": 40626,
+        "gzip": 10828,
+        "brotli": 9462
+      },
+      "appleAuth-950715d69ad95c3e.js": {
+        "raw": 2517,
+        "gzip": 1316,
+        "brotli": 1070
+      },
+      "articles-ef1792d6443324eb.js": {
+        "raw": 21106,
+        "gzip": 6203,
+        "brotli": 5239
+      },
+      "assistant-d543d84ff488c664.js": {
+        "raw": 1066,
+        "gzip": 641,
+        "brotli": 527
+      },
+      "authorDraft-2eda13e9f93db64e.js": {
+        "raw": 2306,
+        "gzip": 1170,
+        "brotli": 1008
+      },
+      "be-4c5647ba08be18b5.js": {
+        "raw": 269,
+        "gzip": 234,
+        "brotli": 188
+      },
+      "become-author-70e0fdaa3886bbdb.js": {
+        "raw": 7610,
+        "gzip": 3183,
+        "brotli": 2609
+      },
+      "blocked-users-df66116c27e56e0b.js": {
+        "raw": 7102,
+        "gzip": 2825,
+        "brotli": 2324
+      },
+      "calendar-d71adf91aff31bb5.js": {
+        "raw": 34104,
+        "gzip": 9604,
+        "brotli": 8313
+      },
+      "community-376d1dcdaf870293.js": {
+        "raw": 816,
+        "gzip": 494,
+        "brotli": 418
+      },
+      "community-rules-9b6727d3c1594686.js": {
+        "raw": 4667,
+        "gzip": 1921,
+        "brotli": 1554
+      },
+      "confirm-88e49c91790364d5.js": {
+        "raw": 275,
+        "gzip": 233,
+        "brotli": 183
+      },
+      "contact-242a6c6ba1756efb.js": {
+        "raw": 8227,
+        "gzip": 3495,
+        "brotli": 2867
+      },
+      "cookies-fa170d410bbabfb9.js": {
+        "raw": 7978,
+        "gzip": 3183,
+        "brotli": 2582
+      },
+      "create-2399c4e4c570925f.js": {
+        "raw": 27403,
+        "gzip": 8385,
+        "brotli": 7163
+      },
+      "disclaimer-2f9af99444e2ec58.js": {
+        "raw": 5493,
+        "gzip": 2171,
+        "brotli": 1743
+      },
+      "dropzoneVendor-375e441805efebd5.js": {
+        "raw": 75500,
+        "gzip": 21746,
+        "brotli": 18553
+      },
+      "en-9dc3949e16550590.js": {
+        "raw": 269,
+        "gzip": 234,
+        "brotli": 188
+      },
+      "entry-0cbfe32d8fe22625.js": {
+        "raw": 1084077,
+        "gzip": 282627,
+        "brotli": 227755
+      },
+      "error-c1d93e6271925174.js": {
+        "raw": 1738,
+        "gzip": 917,
+        "brotli": 747
+      },
+      "export-0464d964d4fad2c1.js": {
+        "raw": 4124,
+        "gzip": 1868,
+        "brotli": 1512
+      },
+      "favorites-b5d07d7bd20f358c.js": {
+        "raw": 7619,
+        "gzip": 2941,
+        "brotli": 2474
+      },
+      "gameInteractiveModules-e239705e6a89fd69.js": {
+        "raw": 23575,
+        "gzip": 9262,
+        "brotli": 7833
+      },
+      "games-0395b03fd344d359.js": {
+        "raw": 27459,
+        "gzip": 8981,
+        "brotli": 7755
+      },
+      "gamesEmbedModules-611e9fc107a99683.js": {
+        "raw": 42635,
+        "gzip": 13878,
+        "brotli": 12021
+      },
+      "heic-to-ec41f0fd639605ca.js": {
+        "raw": 2996602,
+        "gzip": 734594,
+        "brotli": 490023
+      },
+      "help-81e907a77c74f0b4.js": {
+        "raw": 8929,
+        "gzip": 3540,
+        "brotli": 2941
+      },
+      "history-96d9067db3dce32a.js": {
+        "raw": 11990,
+        "gzip": 3937,
+        "brotli": 3277
+      },
+      "homeRouteRailSections-b00b6011d7b5f818.js": {
+        "raw": 1650,
+        "gzip": 781,
+        "brotli": 610
+      },
+      "html2canvas-e8b6e13c8de2c14d.js": {
+        "raw": 200080,
+        "gzip": 46810,
+        "brotli": 37562
+      },
+      "index-10d4f446784d4ebe.js": {
+        "raw": 12341,
+        "gzip": 3129,
+        "brotli": 2755
+      },
+      "index-25a8a702b6c6e344.js": {
+        "raw": 1337,
+        "gzip": 798,
+        "brotli": 637
+      },
+      "index-339e85dc356a2609.js": {
+        "raw": 7659,
+        "gzip": 3456,
+        "brotli": 2981
+      },
+      "index-4380f91b5de85d5c.js": {
+        "raw": 13125,
+        "gzip": 5006,
+        "brotli": 4169
+      },
+      "index-5a65aedfac8b88f8.js": {
+        "raw": 70077,
+        "gzip": 19837,
+        "brotli": 17001
+      },
+      "index-a3a52abd96e9cff8.js": {
+        "raw": 800,
+        "gzip": 392,
+        "brotli": 333
+      },
+      "index-af812791acbc677c.js": {
+        "raw": 244,
+        "gzip": 220,
+        "brotli": 170
+      },
+      "index-bde01d8c63e1872c.js": {
+        "raw": 7883,
+        "gzip": 3249,
+        "brotli": 2724
+      },
+      "leafletVendor-829c7397f82d219d.js": {
+        "raw": 208731,
+        "gzip": 56606,
+        "brotli": 48647
+      },
+      "letterboxLiquidGlass-65aea74bfd63355b.js": {
+        "raw": 1815,
+        "gzip": 1016,
+        "brotli": 916
+      },
+      "lite-9b99010f97cfd7bd.js": {
+        "raw": 45691,
+        "gzip": 14903,
+        "brotli": 13168
+      },
+      "loadLeafletRuntime-aa51aef5ce8d622c.js": {
+        "raw": 3675,
+        "gzip": 1333,
+        "brotli": 1162
+      },
+      "locale-be-0235faeea8decbc6.js": {
+        "raw": 678942,
+        "gzip": 190699,
+        "brotli": 146672
+      },
+      "locale-en-482bd4da1a9078a4.js": {
+        "raw": 444602,
+        "gzip": 163221,
+        "brotli": 129847
+      },
+      "locale-pl-621afb90236dfddd.js": {
+        "raw": 488088,
+        "gzip": 177236,
+        "brotli": 141514
+      },
+      "locale-uk-865ae281d0279439.js": {
+        "raw": 679951,
+        "gzip": 190346,
+        "brotli": 146590
+      },
+      "login-9b77a5f246103345.js": {
+        "raw": 18508,
+        "gzip": 6263,
+        "brotli": 5279
+      },
+      "map-915adec597db85fb.js": {
+        "raw": 258,
+        "gzip": 221,
+        "brotli": 174
+      },
+      "map-a369881ec044656a.js": {
+        "raw": 5890,
+        "gzip": 2638,
+        "brotli": 2195
+      },
+      "map-b6ea9c7eddeb6fde.js": {
+        "raw": 2784,
+        "gzip": 1395,
+        "brotli": 1208
+      },
+      "mapImageGenerator-b1d74d94b99dbda1.js": {
+        "raw": 20902,
+        "gzip": 7020,
+        "brotli": 6083
+      },
+      "marckFontAdapter-38c14cf0b29f4867.js": {
+        "raw": 15513,
+        "gzip": 6497,
+        "brotli": 4702
+      },
+      "messages-160f47ed67e3714e.js": {
+        "raw": 50382,
+        "gzip": 13684,
+        "brotli": 11664
+      },
+      "metravel-81701067107556d2.js": {
+        "raw": 1230,
+        "gzip": 816,
+        "brotli": 658
+      },
+      "more-f32dbd4dd2973a9b.js": {
+        "raw": 1759,
+        "gzip": 922,
+        "brotli": 774
+      },
+      "my-16a7cf5b2b7d2425.js": {
+        "raw": 30501,
+        "gzip": 9271,
+        "brotli": 7842
+      },
+      "new-726388b3c505647c.js": {
+        "raw": 259,
+        "gzip": 222,
+        "brotli": 178
+      },
+      "offline-7308f8c8ac9c6c6e.js": {
+        "raw": 13725,
+        "gzip": 4912,
+        "brotli": 4152
+      },
+      "pdfCoverVendor-79edc6a8a48dc4e5.js": {
+        "raw": 605521,
+        "gzip": 249943,
+        "brotli": 217907
+      },
+      "performance-7873c7435e1ffc52.js": {
+        "raw": 752,
+        "gzip": 446,
+        "brotli": 371
+      },
+      "pl-f3bf39ffdacca61c.js": {
+        "raw": 269,
+        "gzip": 234,
+        "brotli": 183
+      },
+      "places-1cf0367a7ed2fa77.js": {
+        "raw": 95013,
+        "gzip": 28170,
+        "brotli": 23910
+      },
+      "privacy-b7a4df46ed4babb8.js": {
+        "raw": 19031,
+        "gzip": 5722,
+        "brotli": 4741
+      },
+      "privacy-settings-4fe636c5a965e9e2.js": {
+        "raw": 9019,
+        "gzip": 3453,
+        "brotli": 2853
+      },
+      "profile-316447443a384d0d.js": {
+        "raw": 233996,
+        "gzip": 80121,
+        "brotli": 65785
+      },
+      "providers-d4fd3e17aa9309cf.js": {
+        "raw": 25183,
+        "gzip": 5353,
+        "brotli": 4696
+      },
+      "queryClientStaticPrefetch-8aec99ae1fb75793.js": {
+        "raw": 528,
+        "gzip": 338,
+        "brotli": 281
+      },
+      "questCatalogGeoModules-04fe672036764c2e.js": {
+        "raw": 3780,
+        "gzip": 1511,
+        "brotli": 1225
+      },
+      "questCatalogNarrowedModules-f94e2742756d7825.js": {
+        "raw": 10852,
+        "gzip": 3810,
+        "brotli": 3185
+      },
+      "questCatalogRuntime-3870b23852d34ae3.js": {
+        "raw": 8135,
+        "gzip": 3870,
+        "brotli": 3233
+      },
+      "questCityLandingWidgets-2a354bfa5a89ff4b.js": {
+        "raw": 17521,
+        "gzip": 6618,
+        "brotli": 5627
+      },
+      "questCityWalk-8426f59b2bf6d3f2.js": {
+        "raw": 8698,
+        "gzip": 3759,
+        "brotli": 3264
+      },
+      "questReviewPromptCheck-d4db2040a64e8064.js": {
+        "raw": 668,
+        "gzip": 428,
+        "brotli": 356
+      },
+      "quill-c6a2c78698752bcf.js": {
+        "raw": 228739,
+        "gzip": 56963,
+        "brotli": 49294
+      },
+      "register-7864d70059d336d9.js": {
+        "raw": 248,
+        "gzip": 220,
+        "brotli": 166
+      },
+      "registration-9d50bc691484acb5.js": {
+        "raw": 24488,
+        "gzip": 7818,
+        "brotli": 6667
+      },
+      "rootFirstChromeModules-05bb500893717af3.js": {
+        "raw": 6107,
+        "gzip": 2707,
+        "brotli": 2254
+      },
+      "rootIdleChromeModules-bc42a4213e91beb0.js": {
+        "raw": 4983,
+        "gzip": 2102,
+        "brotli": 1756
+      },
+      "rootIdleRuntimeModules-270f84b549bf0f6c.js": {
+        "raw": 5854,
+        "gzip": 2300,
+        "brotli": 1990
+      },
+      "roulette-d7016af54dbedac7.js": {
+        "raw": 25824,
+        "gzip": 7982,
+        "brotli": 6929
+      },
+      "routeSkipTarget-a786701691bb15ce.js": {
+        "raw": 980,
+        "gzip": 618,
+        "brotli": 514
+      },
+      "scenario-96f57868ef01e942.js": {
+        "raw": 19421,
+        "gzip": 5788,
+        "brotli": 4785
+      },
+      "search-58adaed9901aa2c0.js": {
+        "raw": 15908,
+        "gzip": 5429,
+        "brotli": 4541
+      },
+      "security-journal-c8066a323d214da4.js": {
+        "raw": 7760,
+        "gzip": 2958,
+        "brotli": 2444
+      },
+      "set-password-177eaaec2048b663.js": {
+        "raw": 5347,
+        "gzip": 2196,
+        "brotli": 1841
+      },
+      "settings-6b1c751b7276b330.js": {
+        "raw": 84288,
+        "gzip": 20750,
+        "brotli": 17229
+      },
+      "siteSearchExtras-de6c2ce41a12a737.js": {
+        "raw": 673,
+        "gzip": 453,
+        "brotli": 415
+      },
+      "subscriptions-afb77c4773806dd5.js": {
+        "raw": 3595,
+        "gzip": 1643,
+        "brotli": 1343
+      },
+      "terms-7fe07a6f4d12dfde.js": {
+        "raw": 9962,
+        "gzip": 3395,
+        "brotli": 2790
+      },
+      "travelAccessibilityModules-875179dcb03032d1.js": {
+        "raw": 3546,
+        "gzip": 1448,
+        "brotli": 1229
+      },
+      "travelOfflineAdapter-6b243edc358c35d3.js": {
+        "raw": 6048,
+        "gzip": 2287,
+        "brotli": 2051
+      },
+      "travelPageDeferredWidgets-0074cd17e92cc9aa.js": {
+        "raw": 27906,
+        "gzip": 9652,
+        "brotli": 8270
+      },
+      "travelsby-817c6efd32b95aab.js": {
+        "raw": 12411,
+        "gzip": 4645,
+        "brotli": 3956
+      },
+      "trip-rules-d2d268d80ff4865a.js": {
+        "raw": 4686,
+        "gzip": 1807,
+        "brotli": 1458
+      },
+      "uk-304618e79389fe43.js": {
+        "raw": 269,
+        "gzip": 235,
+        "brotli": 183
+      },
+      "unsubscribe-176aa7d81b04f7d8.js": {
+        "raw": 279,
+        "gzip": 235,
+        "brotli": 184
+      },
+      "usePdfExportRuntime-4c47620424a73036.js": {
+        "raw": 7265,
+        "gzip": 2980,
+        "brotli": 2505
+      },
+      "userpoints-49409538964d3067.js": {
+        "raw": 119080,
+        "gzip": 30655,
+        "brotli": 25589
+      },
+      "webErrorReporting-1f64b2b56bc9348f.js": {
+        "raw": 5580,
+        "gzip": 2713,
+        "brotli": 2394
+      },
+      "yupVendor-efc792975c76aa62.js": {
+        "raw": 44703,
+        "gzip": 13879,
+        "brotli": 12455
+      }
+    },
+    "total": {
+      "raw": 14084892,
+      "gzip": 4128480,
+      "brotli": 3344559
+    },
+    "all": {
+      "raw": 16376383,
+      "gzip": 4849873,
+      "brotli": 3909184,
+      "files": 290
+    },
+    "deferred": {
+      "raw": 2291491,
+      "gzip": 721393,
+      "brotli": 564625
+    },
+    "eager": {
+      "status": "complete",
+      "source": "html_routes",
+      "raw": 2919542,
+      "gzip": 829983,
+      "brotli": 688187,
+      "route": "userpoints/index.html",
+      "requests": 27,
+      "requests_route": "userpoints.html",
+      "requests_by_route": {
+        "+not-found.html": {
+          "requests": 4,
+          "limit": 29,
+          "missing_files": []
+        },
+        "[...missing].html": {
+          "requests": 9,
+          "limit": 29,
+          "missing_files": []
+        },
+        "_sitemap.html": {
+          "requests": 3,
+          "limit": 29,
+          "missing_files": []
+        },
+        "about.html": {
+          "requests": 12,
+          "limit": 29,
+          "missing_files": []
+        },
+        "accountconfirmation.html": {
+          "requests": 10,
+          "limit": 29,
+          "missing_files": []
+        },
+        "advent.html": {
+          "requests": 13,
+          "limit": 29,
+          "missing_files": []
+        },
+        "app-stats.html": {
+          "requests": 6,
+          "limit": 29,
+          "missing_files": []
+        },
+        "app.html": {
+          "requests": 7,
+          "limit": 29,
+          "missing_files": []
+        },
+        "article/1.html": {
+          "requests": 15,
+          "limit": 29,
+          "missing_files": []
+        },
+        "article/[id].html": {
+          "requests": 15,
+          "limit": 29,
+          "missing_files": []
+        },
+        "article.html": {
+          "requests": 10,
+          "limit": 29,
+          "missing_files": []
+        },
+        "articles.html": {
+          "requests": 16,
+          "limit": 18,
+          "missing_files": []
+        },
+        "assistant.html": {
+          "requests": 19,
+          "limit": 21,
+          "missing_files": []
+        },
+        "be.html": {
+          "requests": 5,
+          "limit": 29,
+          "missing_files": []
+        },
+        "become-author.html": {
+          "requests": 8,
+          "limit": 29,
+          "missing_files": []
+        },
+        "blocked-users.html": {
+          "requests": 8,
+          "limit": 29,
+          "missing_files": []
+        },
+        "book-exports/[job_id].html": {
+          "requests": 12,
+          "limit": 29,
+          "missing_files": []
+        },
+        "books/[slug].html": {
+          "requests": 11,
+          "limit": 29,
+          "missing_files": []
+        },
+        "books/belarus-by-the-water.html": {
+          "requests": 11,
+          "limit": 29,
+          "missing_files": []
+        },
+        "books/belarus-fantasy.html": {
+          "requests": 11,
+          "limit": 29,
+          "missing_files": []
+        },
+        "books/belarus-follow-the-towers.html": {
+          "requests": 11,
+          "limit": 29,
+          "missing_files": []
+        },
+        "books/belarus-graphic.html": {
+          "requests": 11,
+          "limit": 29,
+          "missing_files": []
+        },
+        "books/belarus-photo.html": {
+          "requests": 11,
+          "limit": 29,
+          "missing_files": []
+        },
+        "books/belarus-quests-1.html": {
+          "requests": 11,
+          "limit": 29,
+          "missing_files": []
+        },
+        "books/belarus.html": {
+          "requests": 11,
+          "limit": 29,
+          "missing_files": []
+        },
+        "books.html": {
+          "requests": 7,
+          "limit": 29,
+          "missing_files": []
+        },
+        "books/krakow-museum-passport.html": {
+          "requests": 11,
+          "limit": 29,
+          "missing_files": []
+        },
+        "books/poland-castles.html": {
+          "requests": 11,
+          "limit": 29,
+          "missing_files": []
+        },
+        "books/poland-fantasy.html": {
+          "requests": 11,
+          "limit": 29,
+          "missing_files": []
+        },
+        "books/poland-graphic.html": {
+          "requests": 11,
+          "limit": 29,
+          "missing_files": []
+        },
+        "books/poland-mountains.html": {
+          "requests": 11,
+          "limit": 29,
+          "missing_files": []
+        },
+        "books/poland-photo.html": {
+          "requests": 11,
+          "limit": 29,
+          "missing_files": []
+        },
+        "books/poland-quests-1.html": {
+          "requests": 11,
+          "limit": 29,
+          "missing_files": []
+        },
+        "books/poland.html": {
+          "requests": 11,
+          "limit": 29,
+          "missing_files": []
+        },
+        "calendar.html": {
+          "requests": 11,
+          "limit": 29,
+          "missing_files": []
+        },
+        "community-rules.html": {
+          "requests": 7,
+          "limit": 29,
+          "missing_files": []
+        },
+        "contact.html": {
+          "requests": 9,
+          "limit": 29,
+          "missing_files": []
+        },
+        "cookies.html": {
+          "requests": 8,
+          "limit": 29,
+          "missing_files": []
+        },
+        "disclaimer.html": {
+          "requests": 7,
+          "limit": 29,
+          "missing_files": []
+        },
+        "en.html": {
+          "requests": 5,
+          "limit": 29,
+          "missing_files": []
+        },
+        "error.html": {
+          "requests": 4,
+          "limit": 29,
+          "missing_files": []
+        },
+        "export.html": {
+          "requests": 10,
+          "limit": 29,
+          "missing_files": []
+        },
+        "favorites.html": {
+          "requests": 14,
+          "limit": 29,
+          "missing_files": []
+        },
+        "games/[slug].html": {
+          "requests": 13,
+          "limit": 29,
+          "missing_files": []
+        },
+        "games.html": {
+          "requests": 12,
+          "limit": 29,
+          "missing_files": []
+        },
+        "history.html": {
+          "requests": 13,
+          "limit": 29,
+          "missing_files": []
+        },
+        "index.html": {
+          "requests": 10,
+          "limit": 15,
+          "missing_files": []
+        },
+        "login.html": {
+          "requests": 10,
+          "limit": 29,
+          "missing_files": []
+        },
+        "map.html": {
+          "requests": 7,
+          "limit": 12,
+          "missing_files": []
+        },
+        "messages.html": {
+          "requests": 15,
+          "limit": 29,
+          "missing_files": []
+        },
+        "metravel.html": {
+          "requests": 6,
+          "limit": 29,
+          "missing_files": []
+        },
+        "more.html": {
+          "requests": 6,
+          "limit": 29,
+          "missing_files": []
+        },
+        "offline.html": {
+          "requests": 8,
+          "limit": 29,
+          "missing_files": []
+        },
+        "pl.html": {
+          "requests": 5,
+          "limit": 29,
+          "missing_files": []
+        },
+        "places/help.html": {
+          "requests": 10,
+          "limit": 29,
+          "missing_files": []
+        },
+        "places.html": {
+          "requests": 22,
+          "limit": 29,
+          "missing_files": []
+        },
+        "privacy.html": {
+          "requests": 7,
+          "limit": 29,
+          "missing_files": []
+        },
+        "privacy-settings.html": {
+          "requests": 7,
+          "limit": 29,
+          "missing_files": []
+        },
+        "profile.html": {
+          "requests": 26,
+          "limit": 28,
+          "missing_files": []
+        },
+        "quests/[city]/[questId].html": {
+          "requests": 26,
+          "limit": 29,
+          "missing_files": []
+        },
+        "quests/[city].html": {
+          "requests": 19,
+          "limit": 29,
+          "missing_files": []
+        },
+        "quests/country/[country].html": {
+          "requests": 16,
+          "limit": 29,
+          "missing_files": []
+        },
+        "quests.html": {
+          "requests": 18,
+          "limit": 19,
+          "missing_files": []
+        },
+        "quests/map.html": {
+          "requests": 22,
+          "limit": 29,
+          "missing_files": []
+        },
+        "quests/scenario.html": {
+          "requests": 17,
+          "limit": 29,
+          "missing_files": []
+        },
+        "quests/theme/[theme].html": {
+          "requests": 5,
+          "limit": 29,
+          "missing_files": []
+        },
+        "register.html": {
+          "requests": 4,
+          "limit": 29,
+          "missing_files": []
+        },
+        "registration.html": {
+          "requests": 13,
+          "limit": 29,
+          "missing_files": []
+        },
+        "roulette.html": {
+          "requests": 22,
+          "limit": 23,
+          "missing_files": []
+        },
+        "search.html": {
+          "requests": 11,
+          "limit": 13,
+          "missing_files": []
+        },
+        "security-journal.html": {
+          "requests": 7,
+          "limit": 29,
+          "missing_files": []
+        },
+        "set-password.html": {
+          "requests": 8,
+          "limit": 29,
+          "missing_files": []
+        },
+        "settings.html": {
+          "requests": 15,
+          "limit": 29,
+          "missing_files": []
+        },
+        "subscribe/confirm.html": {
+          "requests": 8,
+          "limit": 29,
+          "missing_files": []
+        },
+        "subscribe/unsubscribe.html": {
+          "requests": 8,
+          "limit": 29,
+          "missing_files": []
+        },
+        "subscriptions.html": {
+          "requests": 14,
+          "limit": 29,
+          "missing_files": []
+        },
+        "terms.html": {
+          "requests": 7,
+          "limit": 29,
+          "missing_files": []
+        },
+        "travel/[id].html": {
+          "requests": 6,
+          "limit": 29,
+          "missing_files": []
+        },
+        "travel/new.html": {
+          "requests": 6,
+          "limit": 29,
+          "missing_files": []
+        },
+        "travels/[param].html": {
+          "requests": 14,
+          "limit": 20,
+          "missing_files": []
+        },
+        "travelsby.html": {
+          "requests": 9,
+          "limit": 29,
+          "missing_files": []
+        },
+        "trip-rules.html": {
+          "requests": 7,
+          "limit": 29,
+          "missing_files": []
+        },
+        "trips/[id].html": {
+          "requests": 14,
+          "limit": 29,
+          "missing_files": []
+        },
+        "trips/community.html": {
+          "requests": 7,
+          "limit": 29,
+          "missing_files": []
+        },
+        "trips.html": {
+          "requests": 13,
+          "limit": 29,
+          "missing_files": []
+        },
+        "trips/my.html": {
+          "requests": 17,
+          "limit": 29,
+          "missing_files": []
+        },
+        "trips/plan/[id].html": {
+          "requests": 23,
+          "limit": 24,
+          "missing_files": []
+        },
+        "trips/plan/create.html": {
+          "requests": 14,
+          "limit": 29,
+          "missing_files": []
+        },
+        "trips/plan.html": {
+          "requests": 5,
+          "limit": 29,
+          "missing_files": []
+        },
+        "uk.html": {
+          "requests": 5,
+          "limit": 29,
+          "missing_files": []
+        },
+        "user/[id].html": {
+          "requests": 21,
+          "limit": 29,
+          "missing_files": []
+        },
+        "userpoints.html": {
+          "requests": 27,
+          "limit": 29,
+          "missing_files": []
+        }
+      },
+      "route_variants": {
+        "assistant.html": {
+          "chunk": "AssistantScreen",
+          "marker": "data-testid=\"assistant-screen\"",
+          "emitted": true,
+          "documents": [
+            {
+              "rendered": true,
+              "initial_script": true
+            }
+          ]
+        }
+      },
+      "payload_routes": {}
+    }
+  },
+  "verdict": "fail",
+  "breaches": [
+    {
+      "label": "TOTAL (gzip)",
+      "actual": 4128480,
+      "limit": 4079462,
+      "unit": "bytes",
+      "policy": "rounded_kib_0.1",
+      "configured_limit_kib": 3794.1,
+      "checked_limit_kib": 3983.8
+    }
+  ],
+  "errors": []
+}

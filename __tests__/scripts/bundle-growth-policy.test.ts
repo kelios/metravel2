@@ -4,7 +4,7 @@ import { makeTempDir, removeDir, runNodeCli } from './cli-test-utils'
 
 const {
   MAINTENANCE, GRANT_CAP, MAX_AGE_MS, hash, measurementFingerprint, extractMetrics,
-  evaluateGrowth, loadReference, validateMeasurement, POLICY_PATH, assertPolicyBoundary,
+  evaluateGrowth, loadReference, validateMeasurement, validateLegacyAggregateBridge, LEGACY_BRIDGE_KIND, POLICY_PATH, assertPolicyBoundary,
 } = require('../../scripts/lib/bundleGrowthPolicy')
 const now = Date.parse('2026-12-22T11:00:00Z')
 const h = (n: string) => n.repeat(64)
@@ -57,6 +57,34 @@ describe('bounded cumulative bundle growth (#5279)', () => {
     // Small sequential changes cannot replenish the epoch allowance.
     for (const n of [10000, 20000, 30000]) expect(evaluateGrowth({ ...f, current: { ...f.current, 'total.gzip': f.current['total.gzip'] + n } }).pass).toBe(true)
     expect(evaluateGrowth({ ...f, current: { ...f.current, 'total.gzip': f.current['total.gzip'] + 40000 } }).pass).toBe(false)
+  })
+  it('allows only a truthful initial assistant-on legacy aggregate-only bridge', () => {
+    const f=fixture(), reference=makeReport('a',true)
+    const {roundedByteLimit}=require('../../scripts/lib/bundleBudgetReport')
+    const breach={label:'TOTAL (gzip)',actual:reference.measurements.total.gzip,limit:roundedByteLimit(1),unit:'bytes'}
+    const failed={...reference,build_run_id:'b'.repeat(32),verdict:'fail',breaches:[breach]}
+    expect(validateLegacyAggregateBridge(failed,'assistant-on',budget)).toEqual([breach])
+    const anchor={...f.anchor,variant:'assistant-on',kind:LEGACY_BRIDGE_KIND,run_id:failed.build_run_id,
+      compiled_env_fingerprint:h('8'),reference_original_exit_code:1,bridge_reason:'reviewed initial migration',legacy_aggregate_breaches:[breach]}
+    const policy={...f.policy,anchors:{...f.policy.anchors,'assistant-on':anchor}}
+    const args={...f,policy,variant:'assistant-on',reference:failed,current:extractMetrics(failed.measurements),
+      identity:{...f.identity,compiled_env_fingerprint:h('8')}}
+    expect(evaluateGrowth(args).pass).toBe(true)
+    for (const label of ['EAGER (requests, assistant.html)','entry (brotli bytes)','AssistantScreen (gzip)','FORBIDDEN payload','TOTAL (brotli)','ALL (gzip)']) {
+      expect(()=>validateLegacyAggregateBridge({...failed,breaches:[breach,{...breach,label}]},'assistant-on')).toThrow('hard budget breach')
+    }
+    for (const malformed of [
+      {...failed,verdict:'pass'}, {...failed,breaches:[]}, {...failed,errors:['missing']}, {...failed,measurement_status:'incomplete'},
+      {...failed,dirty:true}, {...failed,growth:{pass:false}}, {...failed,breaches:[breach,breach]},
+      {...failed,breaches:[{...breach,actual:1}]}, {...failed,breaches:[{...breach,unit:'count'}]},
+    ]) expect(()=>validateLegacyAggregateBridge(malformed,'assistant-on')).toThrow()
+    expect(()=>validateLegacyAggregateBridge(failed,'assistant-off')).toThrow()
+    expect(()=>validateLegacyAggregateBridge(failed,'assistant-on',{...budget,growthPolicy:POLICY_PATH})).toThrow('old aggregate policy')
+    expect(()=>validateLegacyAggregateBridge(failed,'assistant-on',{...budget,growthPolicy:null})).toThrow('old aggregate policy')
+    expect(()=>validateLegacyAggregateBridge(failed,'assistant-on',{...budget,total:{maxGzipKB:2}})).toThrow('historical configuration')
+    expect(()=>evaluateGrowth({...args,policy:{...policy,anchors:{...policy.anchors,'assistant-on':{...anchor,legacy_aggregate_breaches:[]}}}})).toThrow('bridge receipt')
+    expect(()=>evaluateGrowth({...args,policy:{...policy,anchors:{...policy.anchors,'assistant-on':{...anchor,source_sha:sha('b')}}}})).toThrow('same enrolled off')
+    expect(()=>evaluateGrowth({...f,policy:{...f.policy,anchors:{'assistant-off':{...f.anchor,kind:LEGACY_BRIDGE_KIND}}}})).toThrow('provenance')
   })
   it('keeps hard measurement identity while ignoring only old aggregate ceilings', () => {
     expect(measurementFingerprint({ ...budget, total: { maxRawKB: 4, maxGzipKB: 7 }, all: { maxRawKB: 8, maxFiles: 9 }, description: 'new', growthPolicy: POLICY_PATH })).toBe(config)
@@ -127,6 +155,7 @@ describe('bounded cumulative bundle growth (#5279)', () => {
     const common=['--archive','/private/fixture','--variant','assistant-off','--reviewer','reviewer']
     expect(runNodeCli([cli,...common]).status).toBe(2)
     expect(runNodeCli([cli,...common,'--unknown']).status).toBe(2)
+    expect(runNodeCli([cli,...common,'--legacy-aggregate-bridge']).status).toBe(2)
     const absent=runNodeCli([cli,...common,'--published-marker','missing','--published-report','missing','--published-context','missing'])
     expect(absent.status).toBe(1)
     expect(absent.stdout).toBe('')
