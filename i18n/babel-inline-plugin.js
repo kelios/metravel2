@@ -424,9 +424,9 @@ const buildDeferredCatalogBody = (t, locale, resources) => {
     return keys
   }
   const sharedKeys = scopedKeys(['gamesStatic', 'quests', 'map'])
-  // #4284 shares the pair/object shape for simple game labels, while the
-  // independent string pool can also supply a primitive argument to the factory.
-  const factoryKeys = scopedKeys(['adventStatic', 'gameKitStatic', 'gamesStatic'])
+  // #5275 generalizes the #4284 pair/object factory to every nonplural
+  // record. String pooling remains scoped; each factory call creates fresh
+  // records and preserves Map insertion order, including colliding hashes.
   const frequency = new Map()
   for (const [hash, entry] of entries) {
     if (!sharedKeys.has(hash)) continue
@@ -445,7 +445,7 @@ const buildDeferredCatalogBody = (t, locale, resources) => {
     : t.valueToNode(value)
   const factory = t.identifier('gameEntry')
   const emit = ([hash, entry]) => {
-    if (factoryKeys.has(hash) && !entry.plurals) {
+    if (!entry.plurals) {
       return t.callExpression(t.cloneNode(factory), [t.numericLiteral(hash),
         sharedKeys.has(hash) ? literal(entry.value) : t.valueToNode(entry.value)])
     }
@@ -461,7 +461,7 @@ const buildDeferredCatalogBody = (t, locale, resources) => {
   const body = values.length
     ? [t.variableDeclaration('const', [t.variableDeclarator(pool, t.valueToNode(values))])]
     : []
-  if (entries.some(([hash, entry]) => factoryKeys.has(hash) && !entry.plurals)) {
+  if (entries.some(([, entry]) => !entry.plurals)) {
     const hash = t.identifier('hash'), value = t.identifier('value')
     body.push(t.variableDeclaration('const', [t.variableDeclarator(factory, t.arrowFunctionExpression(
       [hash, value], t.arrayExpression([t.cloneNode(hash), t.objectExpression([t.objectProperty(t.identifier('value'), t.cloneNode(value), false, true)])]),

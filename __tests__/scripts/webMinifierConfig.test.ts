@@ -34,11 +34,11 @@ describe('web production module names', () => {
     expect(JSON.parse(JSON.stringify(web))).toEqual(web)
   })
 
-  it('uses four passes only for stock production web and preserves Metro compression options', () => {
+  it('uses two passes only for stock production web and preserves Metro compression options', () => {
     const compress = Object.freeze({ reduce_funcs: false })
     const transformer = { ...defaults, minifierConfig: { compress } }
-    expect(web.minifierConfig.compress).toEqual({ passes: 4 })
-    expect(applyWebBuildMinifier(transformer, env).minifierConfig.compress).toEqual({ passes: 4, reduce_funcs: false })
+    expect(web.minifierConfig.compress).toEqual({ passes: 2 })
+    expect(applyWebBuildMinifier(transformer, env).minifierConfig.compress).toEqual({ passes: 2, reduce_funcs: false })
     expect(applyWebBuildMinifier(transformer, {})).toBe(transformer)
     const custom = { ...transformer, minifierPath: 'custom' }
     expect(applyWebBuildMinifier(custom, env).minifierConfig.compress).toBe(compress)
