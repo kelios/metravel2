@@ -36,6 +36,8 @@ describe('TravelAccessDecisionSection (web)', () => {
       }))
     })
 
+    const record = accessDecisionTravel().access_decision_v1 as { rules: unknown[] }
+    expect(container.querySelectorAll('[role="list"] > [role="listitem"]')).toHaveLength(record.rules.length)
     const rule = container.querySelector('[data-testid="travel-access-rule-dog-closed"]')!
     const link = rule.querySelector('a')!
     expect(link.getAttribute('href')).toBe('https://www.tanap.sk/zvierata.pdf')

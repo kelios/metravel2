@@ -177,11 +177,11 @@ function TravelAccessDecisionSection({ travel, sectionStyles, onShowStart }: Pro
         ) : null}
       </View>
 
-      <View style={styles.grid} role="list">
+      <View style={styles.grid} {...(isWeb ? { role: 'list' as const } : {})}>
         {rules.map((rule) => (
           <View
             key={`${rule.kind}:${rule.scope}`}
-            role="listitem"
+            {...(isWeb ? { role: 'listitem' as const } : {})}
             style={[styles.cell, styles.rule]}
             testID={`travel-access-rule-${rule.kind}-${rule.state}`}
           >
