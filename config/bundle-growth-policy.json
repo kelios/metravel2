@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "epoch": "2026-12-22",
+  "maintenance": {
+    "total.raw": 131072,
+    "total.gzip": 32768,
+    "all.raw": 131072,
+    "all.gzip": 32768,
+    "all.files": 4
+  },
+  "grant_cap": {
+    "total.raw": 262144,
+    "total.gzip": 65536,
+    "all.raw": 262144,
+    "all.gzip": 65536,
+    "all.files": 8
+  },
+  "anchors": {
+    "assistant-off": {
+      "epoch": "2026-12-22",
+      "kind": "verified-production",
+      "variant": "assistant-off",
+      "source_sha": "91ff3385390eae77d0c42ebf8bd4e084d3d42d43",
+      "run_id": "568ef1b47f9e2abf75a80ae7f9ebe782",
+      "generated_at": "2026-12-22T10:39:01.610Z",
+      "reviewed_by": "MeTravel technical review #5279",
+      "report_sha256": "3964b18f8154622603b622e0d6b48e4e1cfdd1970f738b283ff27f14511301e3",
+      "manifest_sha256": "6efbb6a14040c628e4f01f991ab9b74693a49de23e2ed949de00f3e0e9e89aed",
+      "config_sha256": "2119fda0a8768124f0455993c640dbf5b37b77e24fd882b167db61f2b744d5ab",
+      "report_toolchain": "b3f09aad1222ffd4f14e15c1a131b380b1d5613028a4b4baadcfad7a5ebef6b0",
+      "measurement_fingerprint": "5fa8bca109c946b0dc042df6a74a22d43887db6bc641fb9a976d5678e7ceb3ef",
+      "context_toolchain": "1f3431f993d1ed05ec74f6cccc943bd70f06f001cbfadf83258c46d770d8c2ad",
+      "compiled_env_fingerprint": "40ae1af77213af4f2fd11dc73843de11773f3a96581e29f813e40ea1795e9ea7",
+      "expo_config_fingerprint": "fc93fcc981b0d469db1f7c8576d3fcf9c716a3c6e63b79d89a52077a2d75ca97",
+      "source_marker_sha256": "2db37f863d74b632796a7434c626a0f1938e622e59ba50cc0efdd15ccd2bfac5",
+      "live_marker_sha256": "fca54609591becfc237c8e1b88b94476d542462725d69fbaeed7c2d910219055",
+      "published_report_sha256": "9a5c14eacebce09a00872ea553b2f83987bd11df233dd22617e519062552e38b",
+      "published_context_sha256": "a5775448ae93ae250fd468c30224b67bec5c864501e5f246db9e8ddf6e340bed",
+      "published_run_id": "1f7baf89d0542530ee718d82e899f6e3"
+    }
+  },
+  "grants": []
+}

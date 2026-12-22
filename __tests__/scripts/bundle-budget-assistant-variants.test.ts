@@ -48,6 +48,7 @@ describe('assistant release bundle variants', () => {
     expect([off.status, on.status]).toEqual([0, 0])
     const sha = off.report.sha
     expect(() => checkPair(sha, off.report, on.report)).not.toThrow()
+    expect(() => checkPair(sha, off.report, on.report, true)).toThrow('valid enrolled growth-policy verdict required')
     expect(() => checkPair(sha, off.report, off.report)).toThrow('assistant on')
     expect(() => checkPair(sha, on.report, on.report)).toThrow('assistant off')
     expect(() => checkPair(sha, off.report, { ...on.report, sha: '0'.repeat(40) })).toThrow('expected a clean production build')
@@ -91,7 +92,7 @@ describe('assistant release bundle variants', () => {
     fs.writeFileSync(path.join(scripts, 'deploy-prod.sh'), [
       'set -eu',
       'echo "$1 $DEPLOY ${EXPO_PUBLIC_AI_ASSISTANT:-off}" >> calls',
-      'if [[ ! -e omit || -z "$EXPO_PUBLIC_AI_ASSISTANT" ]]; then',
+      'if [[ ! -e omit || -z "${EXPO_PUBLIC_AI_ASSISTANT:-}" ]]; then',
       '  echo "📊 Bundle budget report: $PWD/${EXPO_PUBLIC_AI_ASSISTANT:-off}.json"',
       'fi',
     ].join('\n'))

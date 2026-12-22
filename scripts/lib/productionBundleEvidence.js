@@ -26,7 +26,8 @@ function browserInputFingerprint(cwd, revision = 'HEAD') {
   const rows = git(cwd, ['ls-tree', '-r', revision]).split('\n').filter((row) => {
     const file = row.split('\t')[1]
     return file && (BROWSER_ROOTS.test(file) || BROWSER_FILES.has(file)
-      || file.startsWith('config/') && file !== 'config/bundle-budget.json')
+      || file.startsWith('config/') && file !== 'config/bundle-budget.json'
+        && file !== 'config/bundle-growth-policy.json' && !file.startsWith('config/bundle-growth/'))
   })
   return hash(rows.join('\n'))
 }

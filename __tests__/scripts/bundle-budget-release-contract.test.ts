@@ -305,6 +305,8 @@ describe('bundle budget release contract', () => {
     ensure(buildIndex >= 0, 'scripts.release:check must run build:web:prod.')
     ensure(eagerGuardIndex >= 0, 'scripts.release:check must run guard:eager-web:fail.')
     ensure(budgetGuardIndex >= 0, 'scripts.release:check must run guard:bundle-budget:fail.')
+    expect(releaseCheck).toContain('guard:bundle-budget:fail --local-hard-check && yarn run guard:bundle-budget:variants')
+    expect(fs.readFileSync(path.join(ROOT,'build-prod.sh'),'utf8')).not.toContain('--local-hard-check')
     ensure(
       buildIndex < eagerGuardIndex && eagerGuardIndex < budgetGuardIndex,
       'scripts.release:check must run eager and bundle budget guards after build:web:prod.',
@@ -505,6 +507,8 @@ describe('bundle budget release contract', () => {
       const mutatedBudgetPath = path.join(tmpDir, 'bundle-budget.json')
       const updatedContractPath = path.join(tmpDir, 'bundle-budget-release-contract.test.ts')
       const mutatedBudget = JSON.parse(JSON.stringify(budget)) as JsonRecord
+      // Deliberately test the historical updater on an un-enrolled fixture.
+      delete mutatedBudget.growthPolicy
       const mutatedEager = requireRecord(mutatedBudget.eager, 'mutated bundle budget.eager')
       const mutatedRouteBudgets = requireRecord(
         mutatedEager.maxRequestsByRoute,
@@ -1717,6 +1721,7 @@ describe('bundle budget release contract', () => {
         // deliberately not a production calibration reference.
         const synthetic = { ...committed }
         delete synthetic.measurementReference
+        delete synthetic.growthPolicy
         const { jsDir, testBudgetPath } = writeFixture(
           tmpDir,
           {

@@ -26,6 +26,7 @@ const { createReportContext, roundedByteLimit } = require('./lib/bundleBudgetRep
 const { registryFromSources, stripCompactChunkMetadata } = require('./lib/webChunkMetadataArtifact')
 const { compressedSizesSync } = require('./lib/compressedSizes')
 const { readRouteVariants, resolveEagerRoutePolicy, variantExtraFiles } = require('./lib/eagerRouteVariants')
+const { evaluateCanonicalGrowth, POLICY_PATH, assertPolicyBoundary } = require('./lib/bundleGrowthPolicy')
 
 const repoRoot = path.join(__dirname, '..')
 const DEFAULT_TOLERANCE_PCT = 5
@@ -67,7 +68,8 @@ const args = process.argv.slice(2)
 const FAIL = args.includes('--fail')
 const JSON_OUT = args.includes('--json')
 const UPDATE = args.includes('--update')
-const report = !UPDATE && (JSON_OUT || args.includes('--report'))
+const LOCAL_HARD_CHECK = args.includes('--local-hard-check')
+const report = !UPDATE && (FAIL || JSON_OUT || args.includes('--report'))
   ? createReportContext({ root: repoRoot, budgetPath, persist: args.includes('--report') })
   : null
 
@@ -543,6 +545,7 @@ if (UPDATE) {
   } catch (error) {
     die(`Cannot update bundle budget: invalid config JSON (${error.message}).`)
   }
+  if (existingBudget.growthPolicy) die('Cannot update reviewed bundle growth policy or hard pins automatically; review explicit evidence instead.')
   for (const [name, row] of Object.entries(existingBudget.chunks || {})) {
     if (row?.brotliJitterBytes && !chunks.has(name)) {
       die(`Cannot update bundle budget: named Brotli budget missing from build: ${name}`)
@@ -665,6 +668,16 @@ if (!fs.existsSync(budgetPath)) {
 }
 
 const budget = JSON.parse(fs.readFileSync(budgetPath, 'utf-8'))
+try {
+  const standardPath = path.join(repoRoot, 'config/bundle-budget.json')
+  const canonicalRoot = require('./build-lock').resolveLockRoot(repoRoot)
+  const expectedRoot = path.join(path.dirname(canonicalRoot),'worktrees','deploy-prod')
+  assertPolicyBoundary({ budget, standardPath, budgetPath, runId: process.env.BUNDLE_BUDGET_RUN_ID,
+    canonicalLayout: fs.realpathSync(repoRoot) === expectedRoot,
+    contextPresent: fs.existsSync(path.join(repoRoot, require('./lib/productionBundleEvidence').CONTEXT_FILE)),
+    policyPresent: fs.existsSync(path.join(repoRoot,POLICY_PATH)), localHardCheck: LOCAL_HARD_CHECK })
+} catch (error) { die(error.message) }
+
 // #3370: a route that delivers a lazy screen is held by the rows of the build it is in. The chunk
 // planner makes the same choice from its plan (scripts/lib/eagerRouteVariants.js); here the fact is
 // the chunk Expo names after the screen's source file, and the screen in the route's HTML: a chunk next
@@ -868,8 +881,10 @@ for (const [name, b] of Object.entries(budget.chunks || {})) {
   }
 }
 if (budget.total) {
-  check('TOTAL (raw)', toKB(totalRaw), budget.total.maxRawKB, tol, totalRaw)
-  check('TOTAL (gzip)', toKB(totalGzip), budget.total.maxGzipKB, tol, totalGzip)
+  if (!budget.growthPolicy) {
+    check('TOTAL (raw)', toKB(totalRaw), budget.total.maxRawKB, tol, totalRaw)
+    check('TOTAL (gzip)', toKB(totalGzip), budget.total.maxGzipKB, tol, totalGzip)
+  }
   check('TOTAL (brotli)', toKB(totalBrotli), budget.total.maxBrotliKB, tol, totalBrotli)
 }
 // #2857: the whole export directory — every file, deferred chunks included.
@@ -878,7 +893,7 @@ if (budget.total) {
 // a release of 15 MB passed while the sealed release on prod held 538 MB. The
 // prod side is measured after the stage by scripts/web-ssr-release-audit.sh;
 // this row keeps the export itself from growing unnoticed.
-if (budget.all) {
+if (budget.all && !budget.growthPolicy) {
   check('ALL (raw)', toKB(allRaw), budget.all.maxRawKB, tol, allRaw)
   // #3680: `all.maxFiles` holds the build without a variant's screen. The build that renders it
   // emits the screen's entry points and the shared files its code is planned into: that many files
@@ -908,6 +923,7 @@ let eagerRequestsPage = null
 const eagerRequestBreaches = new Map()
 const eagerRequestRoutes = new Set()
 const allRouteRequests = new Map()
+const routeDelivery = new Map()
 const eagerRouteBrotli = new Map()
 const payloadRouteCounts = new Map()
 if (budget?.eager?.htmlRoutes === true) {
@@ -963,6 +979,8 @@ if (budget?.eager?.htmlRoutes === true) {
         result.brotli += sizes.brotli
       }
       candidates.push(result)
+      const document = path.relative(htmlDir, htmlFile).split(path.sep).join('/')
+      routeDelivery.set(document, { raw: result.raw, gzip: result.gzip, brotli: result.brotli, requests: result.requests, missing_files: result.missing })
     }
     if (!candidates.length) {
       breaches.push({ label: 'EAGER HTML route scripts missing', missing: true })
@@ -1129,6 +1147,40 @@ if (budget.eager) {
   }
 }
 
+let growth = null
+if (budget.growthPolicy) {
+  const localDiagnostic = LOCAL_HARD_CHECK && !process.env.BUNDLE_BUDGET_RUN_ID
+  if (localDiagnostic) {
+    // The local static release-check image is not the canonical SSR reference.
+    // Its hard row checks still run; the following canonical off/on builds are mandatory.
+    growth = { schema_version: 1, status: 'local-hard-check' }
+  } else {
+    try {
+      if (LOCAL_HARD_CHECK) throw new Error('Production growth checks cannot use local diagnostics')
+      if (!report) throw new Error('Canonical report identity unavailable; run the production wrapper')
+      if (breaches.some(item => item.missing || item.attribution)) throw new Error('Incomplete hard measurement')
+      const assistant = variantDelivery.get('assistant.html')
+      if (assistant?.chunk !== 'AssistantScreen' || !assistant.documents.length ||
+          !assistant.documents.every(document => document.rendered === assistant.emitted && document.initial_script === assistant.emitted)) {
+        throw new Error('Unverified assistant variant')
+      }
+      growth = evaluateCanonicalGrowth({ root: repoRoot, budget, budgetPath, htmlDir, report,
+        variant: assistant.emitted ? 'assistant-on' : 'assistant-off',
+        current: { 'total.raw': totalRaw, 'total.gzip': totalGzip, 'all.raw': allRaw, 'all.gzip': allGzip, 'all.files': files.length } })
+      for (const [metric, row] of Object.entries(growth.metrics)) {
+        if (metric === 'all.files') checkCount(`GROWTH ${metric}`, row.actual, row.limit)
+        else checkBytes(`GROWTH ${metric}`, row.actual, row.limit)
+      }
+    } catch (error) {
+      // The persisted report is portable/public-safe, unlike raw local
+      // exception text (missing files may include absolute paths).
+      const reason = error.message.startsWith('Bundle growth policy:') ? error.message : 'missing or invalid canonical growth evidence'
+      growth = { schema_version: 1, status: 'unavailable', reason }
+      breaches.push({ label: `GROWTH reference unavailable: ${reason}`, missing: true })
+    }
+  }
+}
+
 if (report) {
   const incomplete = breaches.some((breach) => breach.missing || breach.attribution)
   const eagerConfigured = budget?.eager?.htmlRoutes === true || eagerChunkNames.length > 0
@@ -1158,6 +1210,7 @@ if (report) {
       requests: eagerRequestsPage === null ? null : eagerRequests,
       requests_route: eagerRequestsPage,
       requests_by_route: Object.fromEntries(allRouteRequests),
+      bytes_by_document: Object.fromEntries(routeDelivery),
       route_variants: Object.fromEntries(variantDelivery),
       payload_routes: Object.fromEntries(Object.keys(budget?.eager?.payloadRoutes || {}).map((name) => [name, payloadRouteCounts.get(name) || { routes: null, total: null }])),
     },
@@ -1168,7 +1221,8 @@ if (report) {
     limit: breach.forbidden ? 0 : null,
     unit: breach.forbidden ? 'count' : 'unavailable',
   })
-  report.verdict = report.errors.length ? 'error' : breaches.length ? 'fail' : 'pass'
+  if (growth) report.growth = growth
+  report.verdict = report.errors.length || growth?.status === 'local-hard-check' ? 'error' : breaches.length ? 'fail' : 'pass'
 }
 
 if (JSON_OUT) {
@@ -1176,6 +1230,7 @@ if (JSON_OUT) {
     JSON.stringify(
       {
         diagnostic_report: report,
+        growth,
         totalRawKB: toKB(totalRaw),
         totalGzipKB: toKB(totalGzip),
         totalBrotliKB: toKB(totalBrotli),
@@ -1241,7 +1296,7 @@ if (JSON_OUT) {
     console.log(
       `  eager route variant (${variant.route}): ${variant.choice === 'with-screen' ? 'WITH' : 'WITHOUT'} the ${variant.chunk} screen ` +
         `(${variant.reason}) — ceiling ${variant.maxRequests} requests / ${variant.maxBrotliKB} KB brotli` +
-        (variant.maxExtraFiles ? ` / ${variant.maxExtraFiles} files above all.maxFiles` : ''),
+        (!budget.growthPolicy && variant.maxExtraFiles ? ` / ${variant.maxExtraFiles} files above all.maxFiles` : ''),
     )
   }
   for (const [name, bytes] of exactChunkBrotli) {
@@ -1269,6 +1324,15 @@ if (JSON_OUT) {
       `  ${key} (${carriers.join(', ')}): ${sizeLabel(c)} ` +
         `(budget ${row.maxRawKB} / ${row.maxGzipKB} / ${row.maxBrotliKB} KB)`,
     )
+  }
+  if (growth?.metrics) {
+    console.log(`  release growth: ${growth.epoch} / ${growth.variant} / anchor ${growth.anchor_sha}, expires in ${growth.expiry_days} days`)
+    if (growth.expiry_days <= 14) console.warn('  ⚠ Review growth epoch renewal before expiry; consumed reserve is not replenished.')
+    for (const [metric, row] of Object.entries(growth.metrics)) {
+      console.log(`  ${metric}: delta ${row.delta}, remaining ${row.remaining} / limit ${row.limit}${row.warning ? ` ⚠ reserve ${row.warning}` : ''}`)
+    }
+  } else if (growth?.status === 'local-hard-check') {
+    console.log('  Local hard-row check only; canonical growth verdict required before release.')
   }
   for (const { label, bytesLeft } of nearLimits) {
     console.log(`⚠️ near limit: ${label} — ${bytesLeft} B left (under ${NEAR_LIMIT_BYTES} B a Metro ID renumbering alone can flip it)`)

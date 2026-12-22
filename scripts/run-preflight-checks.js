@@ -131,6 +131,38 @@ const main = () => {
       return
     }
 
+    if (!args.dryRun) {
+      const root = path.resolve(__dirname, '..')
+      const budget = JSON.parse(fs.readFileSync(path.join(root,'config/bundle-budget.json'),'utf8'))
+      if (budget.growthPolicy) {
+        const { inspectPortablePolicy } = require('./lib/bundleGrowthPolicy')
+        const summaries = inspectPortablePolicy(root,budget)
+        for (const row of summaries) {
+          console.log(`preflight: growth reference ${row.variant}, ${row.anchor}, expiry in ${row.expiry_days} days`)
+          if (row.expiry_days <= 14) console.warn('preflight: review growth epoch renewal; reserve does not reset.')
+        }
+        // No fresh bundle in this inexpensive preflight; latest canonical report
+        // supplies advisory reserve warnings only, never a current pass.
+        const archive = path.join(require('./build-lock').resolveLockRoot(root),'.codex-temp','deploy')
+        if (fs.existsSync(archive)) {
+          const { readReport } = require('./lib/bundleBudgetReport')
+          const reports = fs.readdirSync(archive).filter(name=>name.startsWith('bundle-budget-v1-') && name.endsWith('.json'))
+            .flatMap(file => {
+              try { return [readReport(path.join(archive,file))] } catch { return [] }
+            }).filter(report => report.growth?.metrics && Date.now() - Date.parse(report.generated_at) <= 30*86400000
+              && Date.parse(report.generated_at) <= Date.now() && summaries.some(row => row.variant === report.growth.variant
+                && row.anchor === report.growth.anchor_sha && row.epoch === report.growth.epoch && row.toolchain === report.toolchain.fingerprint))
+            .sort((a,b) => Date.parse(b.generated_at)-Date.parse(a.generated_at))
+          for (const summary of summaries) {
+            const report = reports.find(item => item.growth.variant === summary.variant)
+            for (const [metric,row] of Object.entries(report?.growth.metrics ?? {})) {
+              if (row.warning) console.warn(`preflight: last canonical measurement ${report.sha.slice(0,9)} ${metric}: ${row.remaining} left; fresh build required.`)
+            }
+          }
+        }
+      }
+    }
+
     const input = resolveChangedFilesInput(args)
     tempInput = createChangedFilesTempInput(input.files)
 

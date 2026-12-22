@@ -1,0 +1,270 @@
+'use strict'
+
+const fs = require('node:fs')
+const path = require('node:path')
+const crypto = require('node:crypto')
+const { execFileSync } = require('node:child_process')
+const { readReport } = require('./bundleBudgetReport')
+const { shapeContext, CONTEXT_FILE, browserInputFingerprint } = require('./productionBundleEvidence')
+
+const POLICY_PATH = 'config/bundle-growth-policy.json'
+const METRICS = ['total.raw', 'total.gzip', 'all.raw', 'all.gzip', 'all.files']
+const MAINTENANCE = Object.freeze({ 'total.raw': 131072, 'total.gzip': 32768, 'all.raw': 131072, 'all.gzip': 32768, 'all.files': 4 })
+const GRANT_CAP = Object.freeze({ 'total.raw': 262144, 'total.gzip': 65536, 'all.raw': 262144, 'all.gzip': 65536, 'all.files': 8 })
+const MAX_AGE_MS = 90 * 24 * 60 * 60 * 1000
+const hash = (value) => crypto.createHash('sha256').update(value).digest('hex')
+const hex = (value, n = 64) => typeof value === 'string' && new RegExp(`^[a-f0-9]{${n}}$`).test(value)
+const record = (value) => !!value && typeof value === 'object' && !Array.isArray(value)
+const nonnegative = (value) => Number.isSafeInteger(value) && value >= 0
+const invalid = (message) => { throw new Error(`Bundle growth policy: ${message}`) }
+const stable = (value) => Array.isArray(value) ? value.map(stable) : record(value)
+  ? Object.fromEntries(Object.keys(value).sort().map(key => [key, stable(value[key])])) : value
+const fingerprint = (value) => hash(JSON.stringify(stable(value)))
+function assertPolicyBoundary({ budget, standardPath, budgetPath, runId, canonicalLayout, contextPresent, policyPresent, localHardCheck }) {
+  // A real canonical wrapper cannot choose a fixture config, nor erase both
+  // the policy pointer and descriptor. Other checkout fixture reports may use
+  // synthetic run IDs to test report/archive contracts without publishing.
+  const canonicalRun = canonicalLayout || contextPresent || (Boolean(runId) && budgetPath === standardPath)
+  if (canonicalRun && budgetPath !== standardPath) invalid('canonical build selected alternate budget config')
+  if ((canonicalRun || (budgetPath === standardPath && policyPresent)) && budget.growthPolicy !== POLICY_PATH) invalid('reviewed growth policy reference is missing')
+  if (canonicalRun && localHardCheck) invalid('canonical build cannot use local hard-only diagnostics')
+}
+function measurementFingerprint(budget) {
+  const projection = { ...budget }
+  delete projection.description
+  delete projection.growthPolicy
+  // Only superseded aggregate caps are excluded from measurement identity.
+  const total = { ...projection.total }, all = { ...projection.all }
+  delete total.maxRawKB
+  delete total.maxGzipKB
+  delete all.maxRawKB
+  delete all.maxFiles
+  projection.total = total
+  projection.all = all
+  return fingerprint(projection)
+}
+const extractMetrics = (sizes) => Object.fromEntries(METRICS.map(key => {
+  const [group, metric] = key.split('.')
+  return [key, sizes?.[group]?.[metric]]
+}))
+function validateVector(value, label) {
+  if (!record(value) || Object.keys(value).length !== METRICS.length
+      || METRICS.some(key => !nonnegative(value[key]))) invalid(`invalid ${label}`)
+  return value
+}
+function validateMeasurement(report) {
+  if (report?.measurement_status !== 'complete' || report?.dirty !== false || !hex(report?.sha, 40)
+      || !hex(report?.build_run_id, 32) || !hex(report?.toolchain?.fingerprint) || !hex(report?.config?.fingerprint)
+      || report?.errors?.length || report.measurements?.eager?.status !== 'complete') invalid('incomplete or dirty reference report')
+  const m = report.measurements
+  validateVector(extractMetrics(m), 'report metrics')
+  if (Object.keys(m.files).length !== m.all.files) invalid('report file count mismatch')
+  for (const key of ['raw', 'gzip', 'brotli']) {
+    if (m.total[key] + m.deferred[key] !== m.all[key] || Object.values(m.files).reduce((sum, item) => sum + item[key], 0) !== m.all[key]) invalid(`report ${key} total mismatch`)
+  }
+  return extractMetrics(m)
+}
+function reportVariant(report) {
+  const variant = report.measurements?.eager?.route_variants?.['assistant.html']
+  if (variant?.chunk !== 'AssistantScreen' || typeof variant.emitted !== 'boolean'
+      || !Array.isArray(variant.documents) || !variant.documents.length
+      || !variant.documents.every(document => document.rendered === variant.emitted && document.initial_script === variant.emitted)) invalid('unverified assistant variant')
+  return variant.emitted ? 'assistant-on' : 'assistant-off'
+}
+function validateReceipt(receipt, report, variant, measurement, now) {
+  if (!record(receipt) || receipt.source_sha !== report.sha || receipt.run_id !== report.build_run_id
+      || receipt.report_toolchain !== report.toolchain.fingerprint || receipt.config_sha256 !== report.config.fingerprint
+      || receipt.measurement_fingerprint !== measurement || receipt.variant !== variant
+      || reportVariant(report) !== variant || !hex(receipt.manifest_sha256) || !hex(receipt.report_sha256)
+      || !hex(receipt.compiled_env_fingerprint) || !hex(receipt.context_toolchain) || !hex(receipt.expo_config_fingerprint)
+      || !hex(receipt.source_marker_sha256) || (variant === 'assistant-off' && (!hex(receipt.live_marker_sha256) || !hex(receipt.published_report_sha256) || !hex(receipt.published_context_sha256) || !hex(receipt.published_run_id,32))) || !receipt.reviewed_by?.trim()
+      || receipt.kind !== (variant === 'assistant-off' ? 'verified-production' : 'canonical-assistant-probe')) invalid('reference provenance mismatch')
+  const stamp = Date.parse(report.generated_at)
+  if (!Number.isFinite(stamp) || stamp > now || now - stamp > MAX_AGE_MS || receipt.generated_at !== report.generated_at) invalid('reference expired or future-dated')
+  if (report.verdict !== 'pass' || report.breaches.length !== 0) invalid('reference did not pass its release guard')
+  return validateMeasurement(report)
+}
+function validatePolicy(policy) {
+  if (!record(policy) || policy.schema_version !== 1 || typeof policy.epoch !== 'string'
+      || !/^\d{4}-\d{2}-\d{2}$/.test(policy.epoch) || !Number.isFinite(Date.parse(policy.epoch)) || !record(policy.anchors) || !Array.isArray(policy.grants)) invalid('invalid policy schema')
+  if (Object.keys(policy.anchors).some(key => !['assistant-off', 'assistant-on'].includes(key))) invalid('unknown anchor variant')
+  if (!policy.anchors['assistant-off']) invalid('no enrolled ordinary production reference')
+  for (const [variant, anchor] of Object.entries(policy.anchors)) {
+    if (!record(anchor) || anchor.variant !== variant || anchor.epoch !== policy.epoch
+        || Date.parse(anchor.generated_at) < Date.parse(policy.epoch)
+        || Date.parse(anchor.generated_at) >= Date.parse(policy.epoch) + MAX_AGE_MS) invalid('anchor epoch mismatch')
+    if (anchor.previous_envelope !== undefined) validateVector(anchor.previous_envelope, 'carried previous envelope')
+  }
+  if (fingerprint(policy.maintenance) !== fingerprint(MAINTENANCE) || fingerprint(policy.grant_cap) !== fingerprint(GRANT_CAP)) invalid('unreviewed reserve change')
+  return policy
+}
+function validateGrant(grant, variant, anchor, isAncestor, proof, now) {
+  if (!record(grant) || grant.variant !== variant || !Number.isSafeInteger(grant.task) || grant.task <= 0
+      || !grant.owner?.trim() || !grant.reviewed_by?.trim() || grant.owner === grant.reviewed_by || !grant.reason?.trim()
+      || !Number.isFinite(Date.parse(grant.reviewed_at)) || Date.parse(grant.reviewed_at) > now
+      || !hex(grant.source_sha, 40) || !isAncestor(grant.source_sha)
+      || grant.measurement_fingerprint !== anchor.measurement_fingerprint
+      || grant.context_toolchain !== anchor.context_toolchain || grant.compiled_env_fingerprint !== anchor.compiled_env_fingerprint
+      || !hex(grant.before_manifest_sha256) || !hex(grant.after_manifest_sha256)
+      || !hex(grant.before_report_sha256) || !hex(grant.after_report_sha256) || grant.before_report_sha256 === grant.after_report_sha256
+      || !hex(grant.runtime_evidence_sha256) || !record(grant.runtime) || grant.runtime.passed !== true
+      || !Array.isArray(grant.runtime.routes) || !grant.runtime.routes.length || grant.runtime.routes.some(route => typeof route !== 'string' || !route.startsWith('/'))
+      || !grant.runtime.scenario?.trim() || !grant.runtime.profile?.trim() || grant.runtime.variant !== variant
+      || !Array.isArray(grant.runtime.hard_checks) || !grant.runtime.hard_checks.length
+      || grant.runtime.hard_checks.some(check => !check.label?.trim() || !Number.isFinite(check.actual) ||
+        !Number.isFinite(check.limit) || check.actual < 0 || check.limit < 0 || check.actual > check.limit)
+      || !record(grant.runtime.before) || !record(grant.runtime.after)
+      || ['before', 'after'].some(phase => ['initial_bytes', 'interaction_bytes', 'asset_bytes', 'requests'].some(key => !nonnegative(grant.runtime[phase][key])))) invalid('invalid reviewed feature grant')
+  const before = validateVector(grant.before, 'grant before'), after = validateVector(grant.after, 'grant after')
+  if (!proof || proof.beforeDigest !== grant.before_report_sha256 || proof.afterDigest !== grant.after_report_sha256
+      || proof.runtimeDigest !== grant.runtime_evidence_sha256 || fingerprint(proof.runtime) !== fingerprint(grant.runtime)
+      || Date.parse(grant.reviewed_at) < Date.parse(proof.after?.generated_at)
+      || grant.runtime.before_sha !== proof.before?.sha || grant.runtime.after_sha !== proof.after?.sha
+      || grant.source_sha !== proof.after?.sha || !isAncestor(proof.before?.sha, proof.after?.sha)
+      || proof.beforeMeasurement !== anchor.measurement_fingerprint || proof.afterMeasurement !== anchor.measurement_fingerprint
+      || reportVariant(proof.before) !== variant || reportVariant(proof.after) !== variant
+      || proof.before.toolchain.fingerprint !== anchor.report_toolchain || proof.after.toolchain.fingerprint !== anchor.report_toolchain
+      || proof.before.verdict !== 'pass' || !['pass','fail'].includes(proof.after.verdict)
+      || proof.after.breaches.some(breach => !breach.label.startsWith('GROWTH '))
+      || fingerprint(validateMeasurement(proof.before)) !== fingerprint(before)
+      || fingerprint(validateMeasurement(proof.after)) !== fingerprint(after)) invalid('feature grant evidence mismatch')
+  const allocation = validateVector(grant.allocation, 'grant allocation')
+  for (const key of METRICS) if (allocation[key] > Math.max(0, after[key] - before[key])) invalid(`grant exceeds measured ${key} delta`)
+  if (!METRICS.some(key => allocation[key] > 0)) invalid('empty grant')
+  return allocation
+}
+function evaluateGrowth({ policy, variant, reference, current, identity, isAncestor, grantProof = () => null, now = Date.now() }) {
+  validatePolicy(policy)
+  const anchor = policy.anchors[variant]
+  if (!anchor || !reference) invalid(`missing enrolled ${variant} reference`)
+  const baseline = validateReceipt(anchor, reference, variant, identity.measurement_fingerprint, now)
+  if (!isAncestor(anchor.source_sha) || identity.report_toolchain !== anchor.report_toolchain
+      || identity.context_toolchain !== anchor.context_toolchain || identity.compiled_env_fingerprint !== anchor.compiled_env_fingerprint
+      || identity.expo_config_fingerprint !== anchor.expo_config_fingerprint) invalid('candidate context or ancestry differs from the enrolled reference')
+  validateVector(current, 'candidate metrics')
+  const grants = Object.fromEntries(METRICS.map(key => [key, 0]))
+  const ids = new Set()
+  for (const grant of policy.grants) {
+    if (!['assistant-off', 'assistant-on'].includes(grant?.variant) || !policy.anchors[grant.variant]) invalid('grant without enrolled variant')
+    const id = `${grant.variant}:${grant.task}`
+    if (ids.has(id)) invalid('duplicate grant')
+    ids.add(id)
+    if (grant.variant !== variant) continue
+    const allocation = validateGrant(grant, variant, anchor, isAncestor, grantProof(grant), now)
+    for (const key of METRICS) {
+      grants[key] += allocation[key]
+      if (!nonnegative(grants[key]) || grants[key] > GRANT_CAP[key]) invalid(`epoch grant cap exceeded for ${key}`)
+    }
+  }
+  const metrics = Object.fromEntries(METRICS.map(key => {
+    // Renewal may carry a smaller previous envelope; do not silently restore
+    // consumed reserve. A new owner-approved increase is a separate review.
+    const uncarried = baseline[key] + MAINTENANCE[key] + grants[key]
+    const limit = anchor.previous_envelope ? Math.min(uncarried, anchor.previous_envelope[key] + grants[key]) : uncarried
+    if (!nonnegative(limit)) invalid('unsafe integer ceiling')
+    const remaining = limit - current[key]
+    return [key, { baseline: baseline[key], actual: current[key], delta: current[key] - baseline[key], reserve: MAINTENANCE[key], granted: grants[key], limit, remaining, ...(anchor.previous_envelope ? { carried: anchor.previous_envelope[key] } : {}),
+      warning: remaining < 0 ? 'exhausted' : remaining <= MAINTENANCE[key] * .1 ? '90%' : remaining <= MAINTENANCE[key] * .3 ? '70%' : null }]
+  }))
+  return { schema_version: 1, epoch: policy.epoch, variant, anchor_sha: anchor.source_sha, expiry_days: Math.ceil((Date.parse(anchor.generated_at) + MAX_AGE_MS - now) / 86400000), metrics, pass: Object.values(metrics).every(row => row.remaining >= 0) }
+}
+function loadPolicy(root) {
+  let policy
+  try { policy = JSON.parse(fs.readFileSync(path.join(root, POLICY_PATH), 'utf8')) }
+  catch { invalid('missing or invalid portable policy descriptor') }
+  return validatePolicy(policy)
+}
+function loadReference(root, anchor, variant) {
+  const file = path.join(root, 'config', 'bundle-growth', `${variant}.json`)
+  if (!fs.existsSync(file)) invalid(`missing portable ${variant} reference report`)
+  if (hash(fs.readFileSync(file)) !== anchor.report_sha256) invalid('reference report digest mismatch')
+  const reference = readReport(file)
+  if (variant === 'assistant-off') {
+    const markerFile = path.join(root,'config','bundle-growth','assistant-off-marker.json')
+    if (!fs.existsSync(markerFile)) invalid('missing portable published source marker')
+    const markerBytes = fs.readFileSync(markerFile)
+    if (hash(markerBytes) !== anchor.live_marker_sha256) invalid('published source marker digest mismatch')
+    let marker
+    try { marker = JSON.parse(markerBytes) } catch { invalid('invalid published source marker') }
+    if (marker.sha !== reference.sha || marker.dirty !== false || marker.deploy !== true || marker.ok !== true) invalid('published source marker does not match canonical reference')
+    const publishedFile = path.join(root,'config','bundle-growth','assistant-off-published.json')
+    if (!fs.existsSync(publishedFile)) invalid('missing portable published report')
+    if (hash(fs.readFileSync(publishedFile)) !== anchor.published_report_sha256) invalid('published report digest mismatch')
+    const published = readReport(publishedFile)
+    if (published.sha !== reference.sha || published.build_run_id !== anchor.published_run_id || published.dirty !== false
+        || published.verdict !== 'pass' || published.measurement_status !== 'complete' || published.breaches.length || published.errors.length
+        || published.config.fingerprint !== reference.config.fingerprint || published.toolchain.fingerprint !== reference.toolchain.fingerprint
+        || fingerprint(published.measurements) !== fingerprint(reference.measurements)) invalid('published report does not match canonical reference')
+  }
+  return reference
+}
+const git = (root, args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
+function gitAncestor(root, sha, head) {
+  try { git(root, ['merge-base', '--is-ancestor', sha, head]); return true } catch { return false }
+}
+function readGrantProof(root, grant) {
+  if (!['assistant-off','assistant-on'].includes(grant.variant) || !Number.isSafeInteger(grant.task) || grant.task <= 0) invalid('invalid evidence path')
+  const dir = path.join(root, 'config', 'bundle-growth', 'grants', `${grant.variant}-${grant.task}`)
+  const before = path.join(dir,'before.json'), after = path.join(dir,'after.json'), runtime = fs.readFileSync(path.join(dir,'runtime.json'))
+  const old = readReport(before), next = readReport(after)
+  const reportMeasurement = report => {
+    const bytes = execFileSync('git', ['show', `${report.sha}:config/bundle-budget.json`], { cwd: root })
+    if (hash(bytes) !== report.config.fingerprint) invalid('feature grant config digest mismatch')
+    return measurementFingerprint(JSON.parse(bytes))
+  }
+  return { before: old, after: next, beforeMeasurement: reportMeasurement(old), afterMeasurement: reportMeasurement(next),
+    runtime: JSON.parse(runtime.toString()),
+    beforeDigest: hash(fs.readFileSync(before)), afterDigest: hash(fs.readFileSync(after)), runtimeDigest: hash(runtime) }
+}
+function inspectPortablePolicy(root, budget, now = Date.now()) {
+  if (budget.growthPolicy !== POLICY_PATH) invalid('unexpected growth policy path')
+  const policy = loadPolicy(root)
+  const head = git(root,['rev-parse','HEAD'])
+  const measurement = measurementFingerprint(budget)
+  const summaries = []
+  for (const [variant, anchor] of Object.entries(policy.anchors)) {
+    const reference = loadReference(root, anchor, variant)
+    const historicalConfig = execFileSync('git',['show',`${reference.sha}:config/bundle-budget.json`],{cwd:root})
+    if (hash(historicalConfig) !== reference.config.fingerprint
+        || measurementFingerprint(JSON.parse(historicalConfig)) !== measurement) invalid('historical config reference mismatch')
+    const metrics = validateReceipt(anchor, reference, variant, measurement, now)
+    // Validate the ledger even before a new build, without pretending that the
+    // old reference is a fresh measurement of current code.
+    const result = evaluateGrowth({ policy, variant, reference, current: metrics, identity: anchor,
+      isAncestor: (sha, target = head) => gitAncestor(root,sha,target), grantProof: grant => readGrantProof(root,grant), now })
+    if (!result.pass) invalid('reference exceeds carried previous envelope')
+    summaries.push({ variant, anchor: anchor.source_sha, epoch: policy.epoch, toolchain: anchor.report_toolchain, expiry_days: result.expiry_days })
+  }
+  return summaries
+}
+function evaluateCanonicalGrowth({ root, budget, budgetPath, htmlDir, current, report, variant }) {
+  if (budget.growthPolicy !== POLICY_PATH || budgetPath !== path.join(root, 'config/bundle-budget.json')) invalid('unexpected growth policy path')
+  const policy = loadPolicy(root)
+  const anchor = policy.anchors[variant]
+  if (!anchor) invalid(`missing enrolled ${variant} reference`)
+  const reference = loadReference(root, anchor, variant)
+  const context = shapeContext(JSON.parse(fs.readFileSync(path.join(root, CONTEXT_FILE), 'utf8')))
+  const marker = JSON.parse(fs.readFileSync(path.join(htmlDir, '.build-source.json'), 'utf8'))
+  if (!context.layout.canonical || fs.realpathSync(root) !== context.layout.expected_project_root
+      || fs.realpathSync(path.join(root,'node_modules')) !== context.layout.expected_dependency_root
+      || context.browser_input_fingerprint !== browserInputFingerprint(root)
+      || context.toolchain_fingerprint !== require('./metroCacheInputs').getToolchainRevision(root)
+      || context.source_dirty || report.dirty !== false || context.source_sha !== report.sha || marker.sha !== report.sha || marker.dirty !== false
+      || !report.build_run_id || context.run_id !== report.build_run_id || context.run_id !== process.env.BUNDLE_BUDGET_RUN_ID
+      || context.budget_fingerprint !== report.config.fingerprint
+      || context.flags.NODE_ENV !== 'production' || context.flags.METRAVEL_WEB_OUTPUT !== 'server'
+      || context.flags.EXPO_WEB_BUILD_MINIFY !== 'true' || context.flags.EXPO_WEB_BUILD_GENERATE_SOURCE_MAP !== 'false'
+      || context.flags.EXPO_PUBLIC_WEB_RUNTIME_SSR !== 'true' || context.flags.EXPO_PUBLIC_QUEST_WEB_RUNTIME_SSR !== 'true') invalid('current build is not the matching clean canonical production export')
+  const oldConfig = git(root, ['show', `${reference.sha}:config/bundle-budget.json`])
+  // Git returns trimmed text; validate semantic hard/measurement equivalence
+  // and exact historical config identity against the original blob bytes.
+  const oldConfigBytes = execFileSync('git', ['show', `${reference.sha}:config/bundle-budget.json`], { cwd: root })
+  if (hash(oldConfigBytes) !== reference.config.fingerprint || measurementFingerprint(JSON.parse(oldConfig)) !== anchor.measurement_fingerprint) invalid('historical config reference mismatch')
+  return evaluateGrowth({ policy, variant, reference, current, identity: {
+    measurement_fingerprint: measurementFingerprint(budget), report_toolchain: report.toolchain.fingerprint,
+    context_toolchain: context.toolchain_fingerprint, compiled_env_fingerprint: context.compiled_env_fingerprint,
+    expo_config_fingerprint: context.expo_public_config_fingerprint,
+  }, isAncestor: (sha, target = report.sha) => gitAncestor(root, sha, target), grantProof: grant => readGrantProof(root, grant) })
+}
+module.exports = { POLICY_PATH, METRICS, MAINTENANCE, GRANT_CAP, MAX_AGE_MS, hash, measurementFingerprint, extractMetrics,
+  assertPolicyBoundary, validatePolicy, validateMeasurement, reportVariant, validateReceipt, evaluateGrowth, loadPolicy, loadReference, inspectPortablePolicy, evaluateCanonicalGrowth }

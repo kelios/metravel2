@@ -23,15 +23,18 @@ function compareReports(before, after) {
     return result
   }
   const previous = numbers(before.measurements, 'measurements')
+  if (before.growth) numbers(before.growth, 'growth', previous)
   const current = numbers(after.measurements, 'measurements')
+  if (after.growth) numbers(after.growth, 'growth', current)
   for (const key of [...new Set([...previous.keys(), ...current.keys()])].sort()) {
     const from = previous.get(key)
     const to = current.get(key)
     const measured = typeof from === 'number' && typeof to === 'number'
     const delta = measured ? `${to - from >= 0 ? '+' : ''}${to - from}` : 'unavailable'
-    const unit = /\.(raw|gzip|brotli)$/.test(key) ? 'bytes' : 'count'
+    const unit = /\.(raw|gzip|brotli)$/.test(key) || /^growth\.metrics\.(total|all)\.(raw|gzip)\./.test(key) ? 'bytes' : 'count'
     lines.push(`${key}: ${from ?? 'unavailable'} -> ${to ?? 'unavailable'}; delta ${delta} ${unit}`)
   }
+  if (before.growth || after.growth) lines.push(`growth identity: ${before.growth?.epoch ?? 'unavailable'}/${before.growth?.variant ?? 'unavailable'} -> ${after.growth?.epoch ?? 'unavailable'}/${after.growth?.variant ?? 'unavailable'}`)
   lines.push(`breaches before: ${JSON.stringify(before.breaches)}`)
   lines.push(`breaches after: ${JSON.stringify(after.breaches)}`)
   return lines.join('\n')

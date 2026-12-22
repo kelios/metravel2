@@ -75,6 +75,63 @@ function fixture() {
   return { root, worktree, canonicalRoot, sourceSha, publicRoot, js, context, report, saveReport, archive }
 }
 
+describe('reviewed bundle growth enrollment', () => {
+  it('recomputes canonical archive and binds distinct deploy receipt without exposing private context', () => {
+    const f=fixture()
+    try {
+      const {prepareReference}=require('../../scripts/lib/bundleGrowthEnrollment')
+      fs.writeFileSync(path.join(f.publicRoot,'assistant.html'),'<script src="/_expo/static/js/web/entry-abcdef.js"></script>')
+      f.report.measurements.eager.route_variants={'assistant.html':{chunk:'AssistantScreen',emitted:false,documents:[{rendered:false,initial_script:false}]}}
+      f.saveReport()
+      const archive=path.dirname(f.archive(0).file)
+      const liveMarkerFile=path.join(f.root,'live-marker.json')
+      fs.writeFileSync(liveMarkerFile,JSON.stringify({sha:f.sourceSha,dirty:false,deploy:true,ok:true}))
+      const publishedReportFile=path.join(f.root,'published.json')
+      const publishedContextFile=path.join(f.root,'context.json')
+      const run_id='a'.repeat(32)
+      fs.writeFileSync(publishedReportFile,JSON.stringify({...f.report,build_run_id:run_id}))
+      fs.writeFileSync(publishedContextFile,JSON.stringify({...f.context,run_id,private_dump:SECRET}))
+      const args={root:f.canonicalRoot,archive,variant:'assistant-off',reviewedBy:'reviewer',liveMarkerFile,publishedReportFile,publishedContextFile}
+      const receipt=prepareReference(args)
+      expect(receipt).toMatchObject({source_sha:f.sourceSha,published_run_id:run_id,kind:'verified-production',reviewed_by:'reviewer'})
+      expect(receipt.run_id).not.toBe(run_id)
+      expect(JSON.stringify(receipt)).not.toContain(SECRET)
+      expect(JSON.stringify(receipt)).not.toContain(f.root)
+      expect(()=>prepareReference({...args,liveMarkerFile:undefined})).toThrow('published marker required')
+      fs.writeFileSync(publishedReportFile,JSON.stringify({...f.report,build_run_id:'b'.repeat(32)}))
+      expect(()=>prepareReference(args)).toThrow('published build differs')
+      fs.writeFileSync(publishedReportFile,JSON.stringify({...f.report,build_run_id:run_id}))
+      fs.writeFileSync(path.join(archive,'client/_expo/static/js/web/entry-abcdef.js'),'tampered')
+      expect(()=>prepareReference(args)).toThrow('archive bytes or hash mismatch')
+      const dir=path.join(f.canonicalRoot,'config/bundle-growth')
+      fs.mkdirSync(dir)
+      fs.copyFileSync(path.join(archive,'budget-report.json'),path.join(dir,'assistant-off.json'))
+      fs.copyFileSync(publishedReportFile,path.join(dir,'assistant-off-published.json'))
+      fs.copyFileSync(liveMarkerFile,path.join(dir,'assistant-off-marker.json'))
+      const {MAINTENANCE,GRANT_CAP,inspectPortablePolicy,POLICY_PATH}=require('../../scripts/lib/bundleGrowthPolicy')
+      fs.writeFileSync(path.join(f.canonicalRoot,POLICY_PATH),JSON.stringify({schema_version:1,epoch:receipt.epoch,maintenance:MAINTENANCE,grant_cap:GRANT_CAP,anchors:{'assistant-off':receipt},grants:[]}))
+      const budget=JSON.parse(fs.readFileSync(path.join(f.canonicalRoot,'config/bundle-budget.json'),'utf8'))
+      expect(inspectPortablePolicy(f.canonicalRoot,{...budget,growthPolicy:POLICY_PATH})).toEqual([
+        expect.objectContaining({variant:'assistant-off',anchor:f.sourceSha})
+      ])
+      expect(()=>prepareReference(args)).toThrow('already enrolled')
+      fs.rmSync(archive,{recursive:true})
+      expect(inspectPortablePolicy(f.canonicalRoot,{...budget,growthPolicy:POLICY_PATH})).toHaveLength(1)
+      const marker=path.join(dir,'assistant-off-marker.json')
+      const tampered=JSON.stringify({sha:'b'.repeat(40),dirty:false,deploy:true,ok:true})
+      fs.writeFileSync(marker,tampered)
+      expect(()=>inspectPortablePolicy(f.canonicalRoot,{...budget,growthPolicy:POLICY_PATH})).toThrow('published source marker digest mismatch')
+      const {hash}=require('../../scripts/lib/bundleGrowthPolicy')
+      const policyFile=path.join(f.canonicalRoot,POLICY_PATH)
+      const policy=JSON.parse(fs.readFileSync(policyFile,'utf8'))
+      policy.anchors['assistant-off'].live_marker_sha256=hash(tampered)
+      fs.writeFileSync(policyFile,JSON.stringify(policy))
+      expect(()=>inspectPortablePolicy(f.canonicalRoot,{...budget,growthPolicy:POLICY_PATH})).toThrow('published source marker does not match')
+
+    } finally {removeDir(f.root)}
+  })
+})
+
 describe('canonical public bundle evidence', () => {
   it.each(['retained-canonical-artifact-report', 'historical-canonical-report-with-parity-proof'])('validates the portable %s descriptor without private baseline files', (kind) => {
     const { reference, budget } = calibration(kind)
@@ -110,10 +167,13 @@ describe('canonical public bundle evidence', () => {
         }
       }
       fs.writeFileSync(path.join(f.canonicalRoot, 'config/bundle-budget.json'), '{"changed":"release policy"}')
+      fs.writeFileSync(path.join(f.canonicalRoot, 'config/bundle-growth-policy.json'), '{"changed":"growth policy"}')
+      fs.mkdirSync(path.join(f.canonicalRoot, 'config/bundle-growth'))
+      fs.writeFileSync(path.join(f.canonicalRoot, 'config/bundle-growth/assistant-off.json'), '{"changed":"release reference"}')
       fs.mkdirSync(path.join(f.canonicalRoot, 'scripts/lib'), { recursive: true })
       fs.writeFileSync(path.join(f.canonicalRoot, 'scripts/guard-bundle-budget.js'), '// release-only guard')
       fs.writeFileSync(path.join(f.canonicalRoot, 'scripts/lib/productionBundleEvidence.js'), '// release-only evidence')
-      commit(['config/bundle-budget.json', 'scripts/guard-bundle-budget.js', 'scripts/lib/productionBundleEvidence.js'])
+      commit(['config/bundle-budget.json','config/bundle-growth-policy.json','config/bundle-growth/assistant-off.json', 'scripts/guard-bundle-budget.js', 'scripts/lib/productionBundleEvidence.js'])
       expect(browserInputFingerprint(f.canonicalRoot)).toBe(f.context.browser_input_fingerprint)
       const transformer = 'scripts/lib/webExpoManifestTransformer.js'
       fs.writeFileSync(path.join(f.canonicalRoot, transformer), '// web build input')

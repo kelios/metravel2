@@ -58,6 +58,25 @@ describe('exact bundle budget reports', () => {
       }
     } finally { removeDir(f.dir) }
   })
+  it('validates additive exact growth diagnostics without reclassifying old reports', () => {
+    const f=fixture()
+    try {
+      const report=JSON.parse(f.run().stdout).diagnostic_report
+      const keys=['total.raw','total.gzip','all.raw','all.gzip','all.files']
+      const metrics=Object.fromEntries(keys.map(key=>{
+        const [group,metric]=key.split('.')
+        const actual=report.measurements[group][metric]
+        return [key,{baseline:actual,actual,delta:0,reserve:100,granted:0,limit:actual+100,remaining:100,warning:null}]
+      }))
+      const growth={schema_version:1,epoch:'2026-12-22',variant:'assistant-off',anchor_sha:report.sha,expiry_days:90,pass:true,metrics}
+      expect(()=>validateReport({...report,growth})).not.toThrow()
+      expect(()=>validateReport({...report,growth:{...growth,status:'unavailable'}})).toThrow('unavailable with pass')
+      expect(()=>validateReport({...report,growth:{...growth,metrics:{...metrics,'all.files':{...metrics['all.files'],remaining:99}}}})).toThrow('growth all.files')
+      expect(()=>validateReport({...report,growth:{...growth,pass:false}})).toThrow('growth verdict')
+      expect(()=>validateReport(report)).not.toThrow()
+    } finally {removeDir(f.dir)}
+  })
+
   it('resolves toolchain versions from the requested root and keeps malformed package fallback', () => {
     const f = fixture()
     try {
@@ -91,6 +110,10 @@ describe('exact bundle budget reports', () => {
         'search.html': { requests: 1, limit: 1, missing_files: [] },
       })
       expect(report.measurements.eager.payload_routes.owner).toEqual({ routes: 2, total: 2 })
+      expect(report.measurements.eager.bytes_by_document).toEqual({
+        'index.html': { ...sizes, requests:1, missing_files:[] },
+        'search.html': { ...sizes, requests:1, missing_files:[] },
+      })
       const [file] = reportFiles(f.archive)
       expect(result.stderr).toContain(file)
       fs.rmSync(path.join(f.dir, 'worktree'), { recursive: true })

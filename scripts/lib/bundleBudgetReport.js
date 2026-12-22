@@ -85,6 +85,33 @@ function validateReport(value) {
     if (breach.basis !== undefined && !['html_scripts_with_loader_metadata', 'configured_chunks_without_loader_metadata', 'full_chunk_with_loader_metadata'].includes(breach.basis)) invalid('breach basis')
   }
   if (value.verdict === 'pass' && (value.breaches.length || value.measurement_status !== 'complete' || value.sha === null || value.dirty === null)) invalid('pass without complete evidence')
+  // #5279: additive, separately versioned growth evidence; historical reports
+  // have no growth section and remain readable with their original verdicts.
+  if (value.growth !== undefined) {
+    const growth = value.growth
+    if (!record(growth) || growth.schema_version !== 1) invalid('growth schema')
+    if (growth.status !== undefined) {
+      if (!['local-hard-check', 'unavailable'].includes(growth.status)
+          || value.verdict === 'pass') invalid('growth unavailable with pass')
+    } else {
+      const keys = ['total.raw', 'total.gzip', 'all.raw', 'all.gzip', 'all.files']
+      if (!['assistant-off','assistant-on'].includes(growth.variant) || typeof growth.epoch !== 'string'
+          || !/^[0-9a-f]{40}$/.test(growth.anchor_sha) || typeof growth.pass !== 'boolean'
+          || !integer(growth.expiry_days) || !record(growth.metrics) || Object.keys(growth.metrics).length !== keys.length) invalid('growth identity')
+      for (const key of keys) {
+        const row = growth.metrics[key]
+        if (!record(row) || !['baseline','actual','reserve','granted','limit'].every(field => integer(row[field]))
+            || !Number.isSafeInteger(row.delta) || !Number.isSafeInteger(row.remaining)
+            || row.delta !== row.actual - row.baseline || (row.carried !== undefined && !integer(row.carried))
+            || row.limit !== (row.carried === undefined ? row.baseline + row.reserve + row.granted : Math.min(row.baseline + row.reserve + row.granted, row.carried + row.granted))
+            || row.remaining !== row.limit - row.actual || ![null,'70%','90%','exhausted'].includes(row.warning)) invalid(`growth ${key}`)
+        const [group, metric] = key.split('.')
+        if (row.actual !== value.measurements?.[group]?.[metric]) invalid(`growth ${key} measurement`)
+      }
+      if (growth.pass !== keys.every(key => growth.metrics[key].remaining >= 0)
+          || (value.verdict === 'pass' && !growth.pass)) invalid('growth verdict')
+    }
+  }
   if (value.measurements === null) {
     if (value.measurement_status !== 'unavailable' || value.verdict !== 'error') invalid('unavailable measurements')
     return value
@@ -120,6 +147,13 @@ function validateReport(value) {
   if (!(eager.requests === null || integer(eager.requests)) || !record(eager.requests_by_route) || !record(eager.payload_routes)) invalid('eager counts')
   for (const item of Object.values(eager.requests_by_route)) {
     if (!record(item) || !integer(item.requests) || !(item.limit === null || integer(item.limit)) || !Array.isArray(item.missing_files) || item.missing_files.some((name) => typeof name !== 'string')) invalid('route requests')
+  }
+  if (eager.bytes_by_document !== undefined) {
+    if (!record(eager.bytes_by_document)) invalid('document delivery')
+    for (const item of Object.values(eager.bytes_by_document)) {
+      sizes(item, 'document delivery')
+      if (!integer(item.requests) || !Array.isArray(item.missing_files) || item.missing_files.some(name => typeof name !== 'string')) invalid('document delivery requests')
+    }
   }
   for (const item of Object.values(eager.payload_routes)) {
     if (!record(item) || !(item.routes === null || integer(item.routes)) || !(item.total === null || integer(item.total))) invalid('payload routes')

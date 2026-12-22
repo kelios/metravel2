@@ -1,0 +1,155 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import { makeTempDir, removeDir, runNodeCli } from './cli-test-utils'
+
+const {
+  MAINTENANCE, GRANT_CAP, MAX_AGE_MS, hash, measurementFingerprint, extractMetrics,
+  evaluateGrowth, loadReference, validateMeasurement, POLICY_PATH, assertPolicyBoundary,
+} = require('../../scripts/lib/bundleGrowthPolicy')
+const now = Date.parse('2026-12-22T11:00:00Z')
+const h = (n: string) => n.repeat(64)
+const sha = (n: string) => n.repeat(40)
+const variant = 'assistant-off'
+const budget = { total: { maxRawKB: 2, maxGzipKB: 1 }, all: { maxRawKB: 3, maxFiles: 2 },
+  eager: { maxRequests: 10 }, chunks: { entry: { maxBrotliBytes: 123 } }, deferredChunks: ['locale-en'] }
+const config = measurementFingerprint(budget)
+const makeReport = (id = 'a', on = false, change = 0) => {
+  const total = { raw: 1000000 + change, gzip: 300000 + change, brotli: 200000 }
+  const deferred = { raw: 100000, gzip: 30000, brotli: 20000 }
+  const all = { raw: total.raw + deferred.raw, gzip: total.gzip + deferred.gzip, brotli: total.brotli + deferred.brotli, files: 2 }
+  return {
+    sha: sha(id), build_run_id: id.repeat(32), dirty: false, generated_at: '2026-12-22T10:00:00.000Z',
+    schema_version: 1, verdict: 'pass', measurement_status: 'complete', errors: [], breaches: [],
+    config: { fingerprint: h('c') }, toolchain: { fingerprint: h('d') },
+    measurements: { total, all, deferred, files: { 'entry-a.js': total, 'locale-en-a.js': deferred },
+      eager: { status: 'complete', route_variants: { 'assistant.html': { chunk: 'AssistantScreen', emitted: on, documents: [{ rendered: on, initial_script: on }] } } } }
+  }
+}
+function fixture() {
+  const reference = makeReport()
+  const anchor = {
+    epoch: '2026-12-22', source_sha: reference.sha, variant, run_id: reference.build_run_id, generated_at: reference.generated_at,
+    kind: 'verified-production', reviewed_by: 'reviewer', report_sha256: h('1'), manifest_sha256: h('2'),
+    config_sha256: reference.config.fingerprint, report_toolchain: reference.toolchain.fingerprint,
+    measurement_fingerprint: config, compiled_env_fingerprint: h('3'), context_toolchain: h('4'),
+    expo_config_fingerprint: h('5'), source_marker_sha256: h('6'), live_marker_sha256: h('7'), published_report_sha256:h('8'), published_context_sha256:h('9'), published_run_id:'b'.repeat(32),
+  }
+  const identity = { measurement_fingerprint: config, report_toolchain: h('d'), context_toolchain: h('4'), compiled_env_fingerprint: h('3'), expo_config_fingerprint: h('5') }
+  const policy = { schema_version: 1, epoch: '2026-12-22', maintenance: MAINTENANCE, grant_cap: GRANT_CAP,
+    anchors: { [variant]: anchor } as Record<string, any>, grants: [] as any[] }
+  const current = extractMetrics(reference.measurements)
+  return { policy, reference, anchor, current, identity, variant, isAncestor: (value: string) => /^[ab]{40}$/.test(value), now }
+}
+describe('bounded cumulative bundle growth (#5279)', () => {
+  it('uses exact independent cumulative envelopes, not legacy ceilings', () => {
+    const f = fixture()
+    expect(evaluateGrowth(f).pass).toBe(true)
+    const actual = { ...f.current, 'total.gzip': f.current['total.gzip'] + 742, 'all.gzip': f.current['all.gzip'] + 742,
+      'total.raw': f.current['total.raw'] + 100000, 'all.raw': f.current['all.raw'] + 100000, 'all.files': 6 }
+    const accepted = evaluateGrowth({ ...f, current: actual })
+    expect(accepted.pass).toBe(true)
+    expect(accepted.metrics['all.files'].warning).toBe('90%')
+    expect(evaluateGrowth({ ...f, current: { ...actual, 'all.files': 7 } }).pass).toBe(false)
+    expect(evaluateGrowth({ ...f, current: { ...actual, 'all.raw': f.current['all.raw'] + 131073 } }).pass).toBe(false)
+    expect(evaluateGrowth({ ...f, current: { ...actual, 'total.gzip': f.current['total.gzip'] + 32769 } }).pass).toBe(false)
+    // Moving payload to deferred cannot hide aggregate growth.
+    expect(evaluateGrowth({ ...f, current: { ...f.current, 'all.gzip': f.current['all.gzip'] + 32769 } }).pass).toBe(false)
+    // Small sequential changes cannot replenish the epoch allowance.
+    for (const n of [10000, 20000, 30000]) expect(evaluateGrowth({ ...f, current: { ...f.current, 'total.gzip': f.current['total.gzip'] + n } }).pass).toBe(true)
+    expect(evaluateGrowth({ ...f, current: { ...f.current, 'total.gzip': f.current['total.gzip'] + 40000 } }).pass).toBe(false)
+  })
+  it('keeps hard measurement identity while ignoring only old aggregate ceilings', () => {
+    expect(measurementFingerprint({ ...budget, total: { maxRawKB: 4, maxGzipKB: 7 }, all: { maxRawKB: 8, maxFiles: 9 }, description: 'new', growthPolicy: POLICY_PATH })).toBe(config)
+    for (const changed of [{ ...budget, eager: { maxRequests: 11 } }, { ...budget, chunks: { entry: { maxBrotliBytes: 124 } } }, { ...budget, deferredChunks: [] }]) {
+      expect(measurementFingerprint(changed)).not.toBe(config)
+    }
+  })
+  it('fails closed on missing, stale, future, malformed or wrong variant/reference/current inputs', () => {
+    const f = fixture()
+    expect(() => evaluateGrowth({ ...f, reference: null })).toThrow()
+    expect(() => evaluateGrowth({ ...f, variant: 'assistant-on' })).toThrow('missing enrolled')
+    expect(() => evaluateGrowth({ ...f, now: now + MAX_AGE_MS })).toThrow('expired')
+    expect(() => evaluateGrowth({ ...f, now: now - 2*60*60*1000 })).toThrow('future-dated')
+    expect(() => evaluateGrowth({ ...f, reference: { ...f.reference, dirty: true } })).toThrow()
+    expect(() => evaluateGrowth({ ...f, reference: { ...f.reference, verdict: 'fail' } })).toThrow()
+    expect(() => evaluateGrowth({ ...f, isAncestor: () => false })).toThrow('ancestry')
+    for (const key of Object.keys(f.identity)) expect(() => evaluateGrowth({ ...f, identity: { ...f.identity, [key]: h('9') } })).toThrow()
+    for (const metric of Object.keys(f.current)) for (const value of [-1, 0.1, Number.MAX_SAFE_INTEGER+1]) {
+      expect(() => evaluateGrowth({ ...f, current: { ...f.current, [metric]: value } })).toThrow('candidate metrics')
+    }
+    const broken = makeReport()
+    broken.measurements.all.files++
+    expect(() => validateMeasurement(broken)).toThrow('file count')
+    expect(() => evaluateGrowth({ ...f, policy: { ...f.policy, maintenance: { ...MAINTENANCE, 'all.files': 500 } } })).toThrow('reserve change')
+  })
+  it('requires independently measured feature evidence, exact allocation and finite cumulative cap', () => {
+    const f = fixture(), before = makeReport(), after = makeReport('b', false, 5000)
+    const runtime = { passed: true, variant, profile:'chromium-mobile cold', before_sha:before.sha, after_sha:after.sha, hard_checks: [{label:'route eager bytes',actual:100,limit:123}], routes: ['/books'], scenario: 'cold route and generate cover',
+      before: { initial_bytes: 100, interaction_bytes: 200, asset_bytes: 50, requests: 2 },
+      after: { initial_bytes: 100, interaction_bytes: 300, asset_bytes: 50, requests: 3 } }
+    const grant = { task: 5279, owner: 'owner', reviewed_by: 'reviewer', reviewed_at:'2026-12-22T10:30:00Z', reason: 'tested feature', variant,
+      source_sha: after.sha, measurement_fingerprint: config, context_toolchain: h('4'), compiled_env_fingerprint: h('3'),
+      before_manifest_sha256: h('1'), after_manifest_sha256: h('2'), before_report_sha256: h('a'), after_report_sha256: h('b'),
+      runtime_evidence_sha256: h('c'), runtime, before: extractMetrics(before.measurements), after: extractMetrics(after.measurements),
+      allocation: { 'total.raw': 5000, 'total.gzip': 5000, 'all.raw': 5000, 'all.gzip': 5000, 'all.files': 0 } }
+    const proof = { before, after, runtime, beforeMeasurement:config, afterMeasurement:config, beforeDigest: h('a'), afterDigest: h('b'), runtimeDigest: h('c') }
+    const policy = { ...f.policy, grants: [grant] }
+    const actual = { ...f.current, 'total.gzip': f.current['total.gzip'] + 35000 }
+    expect(() => evaluateGrowth({ ...f, policy, current: actual })).toThrow('evidence mismatch')
+    expect(evaluateGrowth({ ...f, policy, current: actual, grantProof: () => proof }).pass).toBe(true)
+    expect(() => evaluateGrowth({ ...f, policy: { ...policy, grants: [grant, grant] }, grantProof: () => proof })).toThrow('duplicate grant')
+    expect(() => evaluateGrowth({ ...f, policy: { ...policy, grants: [{ ...grant, allocation: { ...grant.allocation, 'total.gzip': 5001 } }] }, grantProof: () => proof })).toThrow('measured')
+    expect(() => evaluateGrowth({ ...f, policy: { ...policy, grants: Array.from({length: 14}, (_, task) => ({...grant,task: task+1})) }, grantProof: () => proof })).toThrow('epoch grant cap')
+    expect(() => evaluateGrowth({ ...f, policy, grantProof: () => ({ ...proof, runtimeDigest: h('8') }) })).toThrow('evidence mismatch')
+  })
+  it('requires portable report digest, not a local private manifest path', () => {
+    const dir = makeTempDir('bundle-growth-receipt-')
+    try {
+      const file = path.join(dir,'config/bundle-growth/assistant-off.json')
+      fs.mkdirSync(path.dirname(file),{recursive:true})
+      fs.writeFileSync(file, '{}')
+      expect(() => loadReference(dir, { report_sha256: h('1') }, variant)).toThrow('digest mismatch')
+      expect(() => loadReference(dir, { report_sha256: hash('{}') }, variant)).toThrow('unsupported schema')
+    } finally { removeDir(dir) }
+  })
+  it('fails closed even when a canonical build removes both policy files or selects an alternate config', () => {
+    const standardPath = '/repo/config/bundle-budget.json'
+    const canonical = { standardPath, budgetPath:standardPath, runId:'a'.repeat(32),
+      canonicalLayout:true, contextPresent:true, policyPresent:false, localHardCheck:false, budget:{} }
+    expect(()=>assertPolicyBoundary(canonical)).toThrow('reference is missing')
+    expect(()=>assertPolicyBoundary({...canonical,budget:{growthPolicy:POLICY_PATH},budgetPath:'/tmp/fixture.json'})).toThrow('alternate budget')
+    expect(()=>assertPolicyBoundary({...canonical,budget:{growthPolicy:POLICY_PATH},localHardCheck:true})).toThrow('local hard-only')
+    expect(()=>assertPolicyBoundary({...canonical,runId:undefined,budget:{growthPolicy:POLICY_PATH},localHardCheck:true})).toThrow('local hard-only')
+    expect(()=>assertPolicyBoundary({...canonical,budgetPath:'/tmp/fixture.json',canonicalLayout:false,contextPresent:false})).not.toThrow()
+  })
+  it('enrollment CLI rejects unknown/missing evidence flags and never adopts an artifact as a side effect', () => {
+    const cli='scripts/prepare-bundle-growth-reference.js'
+    const common=['--archive','/private/fixture','--variant','assistant-off','--reviewer','reviewer']
+    expect(runNodeCli([cli,...common]).status).toBe(2)
+    expect(runNodeCli([cli,...common,'--unknown']).status).toBe(2)
+    const absent=runNodeCli([cli,...common,'--published-marker','missing','--published-report','missing','--published-context','missing'])
+    expect(absent.status).toBe(1)
+    expect(absent.stdout).toBe('')
+    expect(absent.stderr).not.toContain('/private/fixture')
+  })
+  it('cannot auto-update a growth-controlled config or treat missing canonical evidence as success', () => {
+    const dir = makeTempDir('bundle-growth-guard-')
+    try {
+      const js = path.join(dir,'js'), html = path.join(dir,'html'), file = path.join(dir,'budget.json')
+      fs.mkdirSync(js); fs.mkdirSync(html)
+      fs.writeFileSync(path.join(js,'entry-abcd.js'),'console.log(1)')
+      fs.writeFileSync(path.join(html,'index.html'),'<script src="/_expo/static/js/web/entry-abcd.js"></script>')
+      const body = JSON.stringify({ growthPolicy: POLICY_PATH, tolerancePct:0, chunks:{}, eager:{chunks:['entry'],htmlRoutes:true,maxRequests:1,maxRequestsByRoute:{'index.html':1}} })
+      fs.writeFileSync(file,body)
+      const env = { BUNDLE_BUDGET_CONFIG:file, BUNDLE_BUDGET_JS_DIR:js, BUNDLE_BUDGET_HTML_DIR: html }
+      const update = runNodeCli(['scripts/guard-bundle-budget.js','--update'], env)
+      expect(update.status).not.toBe(0)
+      expect(update.stderr).toContain('Cannot update reviewed bundle growth policy')
+      expect(fs.readFileSync(file,'utf8')).toBe(body)
+      const run = runNodeCli(['scripts/guard-bundle-budget.js','--fail','--json'],env)
+      expect(run.status).toBe(1)
+      expect(JSON.parse(run.stdout).growth.status).toBe('unavailable')
+      expect(JSON.parse(run.stdout).breaches.some((row:any)=>row.label.includes('GROWTH reference unavailable'))).toBe(true)
+    } finally { removeDir(dir) }
+  })
+})

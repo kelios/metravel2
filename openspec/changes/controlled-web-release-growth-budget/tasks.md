@@ -1,0 +1,5 @@
+- [x] Add pure envelope/identity validation and portable proof reader.
+- [x] Integrate actual canonical release guard and versioned diagnostics; prevent automatic update/reset.
+- [ ] Verify reviewed enrollment from eligible artifacts (ordinary and assistant variant independently).
+- [x] Preserve old hard row tests; exercise cumulative growth, false/missing evidence, raw/files and deferred regressions.
+- [ ] Review exact source, canonical dry and runtime performance evidence; verify deployment.

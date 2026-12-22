@@ -1,18 +1,22 @@
 'use strict'
 
 const path = require('node:path')
+const fs = require('node:fs')
 const { execFileSync, spawnSync } = require('node:child_process')
 const { readReport } = require('./lib/bundleBudgetReport')
 
 const root = path.resolve(__dirname, '..')
 
-function checkVariant(report, sha, enabled) {
+function checkVariant(report, sha, enabled, requireGrowth = false) {
   const label = enabled ? 'assistant on' : 'assistant off'
   if (report.sha !== sha || report.dirty !== false || !report.build_run_id) {
     throw new Error(`${label}: expected a clean production build of ${sha}`)
   }
   if (report.verdict !== 'pass' || report.measurement_status !== 'complete' || report.errors.length || report.breaches.length) {
     throw new Error(`${label}: bundle budget ${report.verdict} (${report.breaches.map((item) => item.label).join(', ')})`)
+  }
+  if (requireGrowth && (report.growth?.pass !== true || report.growth.variant !== (enabled ? 'assistant-on' : 'assistant-off'))) {
+    throw new Error(`${label}: valid enrolled growth-policy verdict required`)
   }
   const eager = report.measurements?.eager
   const screen = eager?.route_variants?.['assistant.html']
@@ -24,9 +28,9 @@ function checkVariant(report, sha, enabled) {
   }
 }
 
-function checkPair(sha, off, on) {
-  checkVariant(off, sha, false)
-  checkVariant(on, sha, true)
+function checkPair(sha, off, on, requireGrowth = false) {
+  checkVariant(off, sha, false, requireGrowth)
+  checkVariant(on, sha, true, requireGrowth)
   if (off.build_run_id === on.build_run_id || !off.config.fingerprint || !off.toolchain.fingerprint ||
       off.config.fingerprint !== on.config.fingerprint || off.toolchain.fingerprint !== on.toolchain.fingerprint) {
     throw new Error('Expected two distinct production builds with the same budget configuration and toolchain')
@@ -35,9 +39,15 @@ function checkPair(sha, off, on) {
 
 function buildVariant(sha, enabled) {
   console.log(`Checking ${sha} with assistant ${enabled ? 'on' : 'off'}`)
+  // Production-off baseline uses the absent flag, not an injected empty
+  // environment key. An .env that actually enables the assistant must fail the
+  // off variant assertion rather than compare two unlike compiler contexts.
+  const env = { ...process.env, DEPLOY: '0', DEPLOY_QUIET: '1' }
+  if (enabled) env.EXPO_PUBLIC_AI_ASSISTANT = '1'
+  else delete env.EXPO_PUBLIC_AI_ASSISTANT
   const result = spawnSync('bash', ['scripts/deploy-prod.sh', sha], {
     cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'], maxBuffer: 8 * 1024 * 1024,
-    env: { ...process.env, EXPO_PUBLIC_AI_ASSISTANT: enabled ? '1' : '', DEPLOY: '0', DEPLOY_QUIET: '1' },
+    env,
   })
   if (result.stdout) process.stdout.write(result.stdout)
   if (result.error) throw result.error
@@ -60,7 +70,9 @@ if (require.main === module) {
     const sha = execFileSync('git', ['rev-parse', '--verify', '--end-of-options', revision + '^{commit}'], { cwd: root, encoding: 'utf8' }).trim()
     const off = reports ? readReport(args[2]) : buildVariant(sha, false)
     const on = reports ? readReport(args[3]) : buildVariant(sha, true)
-    checkPair(sha, off, on)
+    const budget = path.join(root, 'config/bundle-budget.json')
+    const requireGrowth = fs.existsSync(budget) && Boolean(JSON.parse(fs.readFileSync(budget,'utf8')).growthPolicy)
+    checkPair(sha, off, on, requireGrowth)
     console.log(`Both assistant bundle variants passed for ${sha}`)
   } catch (error) {
     console.error(error.message)
