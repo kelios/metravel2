@@ -14,7 +14,7 @@ export type CliRunResult = {
 export const runNodeCli = (
   args: string[],
   env: Record<string, string> = {},
-  options: { cwd?: string; input?: string; timeoutMs?: number } = {},
+  options: { cwd?: string; input?: string; timeoutMs?: number; maxBufferBytes?: number } = {},
 ): CliRunResult => {
   // Legacy CLI regression servers use ephemeral loopback ports. Inject the
   // explicit isolated token fixture through a test-only preload; production
@@ -62,10 +62,13 @@ export const DEFAULT_CLI_TIMEOUT_MS = 120_000;
 export const runCli = (
   command: string,
   args: string[],
-  options: { cwd?: string; env?: Record<string, string>; input?: string; timeoutMs?: number } = {},
+  options: { cwd?: string; env?: Record<string, string>; input?: string; timeoutMs?: number; maxBufferBytes?: number } = {},
 ): CliRunResult => {
+  if (options.maxBufferBytes !== undefined && (!Number.isSafeInteger(options.maxBufferBytes) || options.maxBufferBytes <= 0 || options.maxBufferBytes > 32 * 1024 * 1024)) {
+    throw new RangeError('maxBufferBytes must be a positive integer no greater than 32 MiB');
+  }
   if (command === process.execPath && !args.includes('--require') && options.env?.METRAVEL_API && /^http:\/\/(?:127\.0\.0\.1|localhost):\d+/.test(options.env.METRAVEL_API)) {
-    return runNodeCli(args, options.env, { cwd: options.cwd, input: options.input, timeoutMs: options.timeoutMs });
+    return runNodeCli(args, options.env, { cwd: options.cwd, input: options.input, timeoutMs: options.timeoutMs, maxBufferBytes: options.maxBufferBytes });
   }
   const result = spawnSyncWithStdin(command, args, {
     encoding: 'utf8',
@@ -74,6 +77,7 @@ export const runCli = (
     input: options.input,
     stdio: ['pipe', 'pipe', 'pipe'],
     timeout: options.timeoutMs ?? DEFAULT_CLI_TIMEOUT_MS,
+    ...(options.maxBufferBytes === undefined ? {} : { maxBuffer: options.maxBufferBytes }),
     // SIGKILL: процесс, перехвативший SIGTERM, иначе пережил бы таймаут.
     killSignal: 'SIGKILL',
   });

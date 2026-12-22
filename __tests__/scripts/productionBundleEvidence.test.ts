@@ -2,7 +2,6 @@ import fs from 'node:fs'
 import path from 'node:path'
 import zlib from 'node:zlib'
 import { createHash } from 'node:crypto'
-import { execFileSync } from 'node:child_process'
 import { makeTempDir, removeDir, runCli } from './cli-test-utils'
 
 const { captureContext, archiveEvidence, CONTEXT_FILE, browserInputFingerprint, validateCalibrationReference, shapeContext, resolveCompilerEnvironment, verifyCompilerEnvironment } = require('../../scripts/lib/productionBundleEvidence')
@@ -162,10 +161,11 @@ describe('canonical public bundle evidence', () => {
   it('fingerprints only the legacy browser rows even with a Git tree beyond the default buffer', () => {
     const cwd = makeTempDir('browser-tree-fingerprint-')
     try {
-      const git = (args: string[], input?: string) => execFileSync('git', args, {
-        cwd, env: { ...process.env, ...GIT_ENV }, input, encoding: 'utf8', maxBuffer: 4 * 1024 * 1024,
-        stdio: ['pipe', 'pipe', 'pipe'],
-      })
+      const git = (args: string[], input?: string) => {
+        const result = runCli('git', args, { cwd, env: GIT_ENV, input, maxBufferBytes: 4 * 1024 * 1024 })
+        if (result.status !== 0) throw new Error(result.stderr)
+        return result.stdout
+      }
       git(['init', '-q'])
       const blob = git(['hash-object', '-w', '--stdin'], 'synthetic browser input').trim()
       const tree = (entries: string) => git(['mktree'], entries).trim()

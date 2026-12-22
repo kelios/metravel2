@@ -17,6 +17,18 @@ describe('runCli output and exit status', () => {
     });
   });
 
+  it('keeps the default output buffer bounded and permits explicit finite larger fixtures', () => {
+    const size = 1024 * 1024 + 128;
+    const args = ['-e', `process.stdout.write('x'.repeat(${size}))`];
+    const defaultResult = runCli(process.execPath, args);
+    expect(defaultResult.status).not.toBe(0);
+    expect(defaultResult.stderr).toMatch(/ENOBUFS/);
+    const expanded = runCli(process.execPath, args, { maxBufferBytes: 2 * 1024 * 1024 });
+    expect(expanded.status).toBe(0);
+    expect(expanded.stdout.length).toBe(size);
+    expect(() => runCli(process.execPath, args, { maxBufferBytes: Infinity })).toThrow(RangeError);
+  });
+
   it('reports a missing executable as failure', () => {
     expect(runCli('/nonexistent/metravel-cli-test-executable', []).status).toBe(1);
   });
