@@ -675,6 +675,31 @@
           "env": "PROD_API_URL"
         }
       ]
+    },
+    {
+      "task": 5353,
+      "field": "context_toolchain",
+      "variants": [
+        "assistant-off",
+        "assistant-on"
+      ],
+      "from": "b24e5a3dcd4e3140de3b94988b100e5e36a0bc62825323efe7d3ff7928d73ffd",
+      "to": "e797b25903c3240448cd5749134c5b5ecd7d0757171dd90c0c825e1ff895c42a",
+      "base_sha": "245c8529414af235c1b805de1071b679797b130d",
+      "owner": "dot",
+      "reviewed_by": "qa_quest_games",
+      "reviewed_at": "2026-12-22T22:49:26.909Z",
+      "reason": "Align reviewed optional sealed numeric Metro evidence hook and existing patch semantics with the already locked @expo/metro-config 58.0.20; canonical probe failed solely for context_toolchain mismatch, no changed budget caps or grant.",
+      "inputs": [
+        {
+          "path": "patches/@expo+metro-config+58.0.19.patch",
+          "before_sha256": "f0e579e28a65c1003bb5ea14169eb32398d2b7bca54550fcc4d005506b8143db"
+        },
+        {
+          "path": "patches/@expo+metro-config+58.0.20.patch",
+          "before_sha256": null
+        }
+      ]
     }
   ]
 }
