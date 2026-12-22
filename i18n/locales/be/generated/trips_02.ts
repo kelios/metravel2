@@ -23,7 +23,6 @@ export const tripsGenerated2 = {
   "components.trips.PublicTripsCatalog.organizovat_moyu_poezdku_3ee4dcf9": "Арганізаваць маю паездку",
   "components.trips.PublicTripsCatalog.poehali_so_mnoy_8297a10d": "Паехалі са мной",
   "components.trips.PublicTripsCatalog.poisk_po_poezdkam_5627fcb8": "Пошук па паездках",
-  "components.trips.PublicTripsCatalog.poka_net_otkrytyh_poezdok_zaglyanite_pozzhe_fdb683cb": "Пакуль няма адкрытых паездак. Зазірніце пазней.",
   "components.trips.PublicTripsCatalog.publichnye_poezdki_ot_drugih_puteshestvennik_facc5972": "Публічныя паездкі ад іншых падарожнікаў. Знайшлі кампанію па душы - падайце заяўку «Хачу паехаць». Або арганізуйце сваю паездку і знайдзіце спадарожнікаў.",
   "components.trips.PublicTripsCatalog.route_catalog_ideas": "У каталогу маршрутаў — ідэі для самастойных паездак, а не аб’явы пра пошук спадарожнікаў.",
   "components.trips.PublicTripsCatalog.sbrosit_09d93db0": "Скінуць",

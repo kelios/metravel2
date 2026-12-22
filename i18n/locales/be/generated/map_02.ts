@@ -12,7 +12,6 @@ export const mapGenerated2 = {
   "components.MapPage.MapScreenParts.MapScreenDesktop.radius_value1_934e2db6": "Радыус{{value1}}",
   "components.MapPage.MapScreenParts.MapScreenDesktop.razvernut_panel_4e58160a": "Разгарнуць панэль",
   "components.MapPage.MapScreenParts.MapScreenDesktop.sloi_i_nastroyki_karty_ed15c793": "Пласты і наладкі карты",
-  "components.MapPage.MapScreenParts.MapScreenDesktop.spisok_mest_value1_fc47c6bb": "Спіс месцаў ({{value1}})",
   "components.MapPage.MapScreenParts.MapScreenDesktop.spisok_tochek_value1_3daae6f8": "Спіс кропак ({{value1}})",
   "components.MapPage.MapScreenParts.MapScreenDesktop.svernut_panel_2b99d933": "Згарнуць панэль",
   "components.MapPage.MapScreenParts.MapScreenDesktop.zagruzka_filtrov_611549f2": "Загрузка фільтраў…",

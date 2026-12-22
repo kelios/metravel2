@@ -308,7 +308,7 @@ const TERMS: Term[] = [
   {
     name: '«приблизить» — увеличить масштаб',
     ru: RU_ZOOM_IN_WORD,
-    minEntries: 5,
+    minEntries: 4,
     locales: {
       en: { required: /\bzoom in\b/i },
       pl: { required: /powiększ/i },

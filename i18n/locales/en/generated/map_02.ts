@@ -12,7 +12,6 @@ export const mapGenerated2 = {
   "components.MapPage.MapScreenParts.MapScreenDesktop.radius_value1_934e2db6": "Radius{{value1}}",
   "components.MapPage.MapScreenParts.MapScreenDesktop.razvernut_panel_4e58160a": "Expand panel",
   "components.MapPage.MapScreenParts.MapScreenDesktop.sloi_i_nastroyki_karty_ed15c793": "Layers and map settings",
-  "components.MapPage.MapScreenParts.MapScreenDesktop.spisok_mest_value1_fc47c6bb": "List of places ({{value1}})",
   "components.MapPage.MapScreenParts.MapScreenDesktop.spisok_tochek_value1_3daae6f8": "List of points ({{value1}})",
   "components.MapPage.MapScreenParts.MapScreenDesktop.svernut_panel_2b99d933": "Collapse panel",
   "components.MapPage.MapScreenParts.MapScreenDesktop.zagruzka_filtrov_611549f2": "Loading filters...",

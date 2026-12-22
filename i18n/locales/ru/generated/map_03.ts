@@ -117,7 +117,6 @@ export const mapGenerated3 = {
   "components.MapPage.FiltersPanelMapSettings.razvlecheniya_1ed614fb": "Развлечения",
   "components.MapPage.FiltersPanelMapSettings.religiya_07624514": "Религия",
   "components.MapPage.FiltersPanelMapSettings.vidovye_mesta_ed29416a": "Видовые места",
-  "components.MapPage.Map.ClusterLayer.tochka_na_karte_7800c0d7": "Точка на карте",
   "components.MapPage.Map.MapMarkers.mesto_na_karte_f4baa3a3": "Место на карте",
   "components.MapPage.Map.MarkerClusterGroup.tochka_na_karte_13493b1e": "Точка на карте",
   "components.MapPage.Map.PlacePopupCard.constants.marshrut_v_waze_c6bb83a0": "Маршрут в Waze",

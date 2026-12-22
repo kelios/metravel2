@@ -102,7 +102,6 @@ export const questsGenerated1 = {
   "components.quests.QuestFullMap.ne_udalos_postroit_realnyy_peshiy_marshrut_s_433c08de": "It was not possible to build a real walking route. We do not download schematic GeoJSON.",
   "components.quests.QuestFullMap.ne_udalos_sformirovat_izobrazhenie_karty_91b89c4b": "Failed to generate map image",
   "components.quests.QuestFullMap.ne_udalos_sformirovat_izobrazhenie_karty_pop_8f0c211b": "Failed to generate map image. Try GPX or GeoJSON.",
-  "components.quests.QuestFullMap.ne_udalos_zagruzit_dom_to_image_iz_cdn_8179dcf1": "Failed to load dom-to-image from CDN",
   "components.quests.QuestFullMap.net_tochek_marshruta_dlya_karty_bd5c5d99": "No waypoints for map",
   "components.quests.QuestFullMap.otdalit_kartu_1b6a4a22": "Zoom out on the map",
   "components.quests.QuestFullMap.otkroyte_kartu_na_ves_ekran_chtoby_peremesch_a990f545": "Open the map full screen to move it around",

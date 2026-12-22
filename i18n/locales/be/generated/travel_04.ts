@@ -167,7 +167,6 @@ export const travelGenerated4 = {
   "components.travel.TravelWizardStepPublish.snachala_sohranite_puteshestvie_f91c1dce": "Спачатку захавайце падарожжа",
   "components.travel.TravelWizardStepPublish.sohranenie_6ac62247": "Захаванне…",
   "components.travel.TravelWizardStepPublish.sohranenie_ne_udalos_proverte_internet_i_pop_ab095dd2": "Захаванне не ўдалося. Праверце інтэрнэт і паспрабуйце яшчэ раз.",
-  "components.travel.TravelWizardStepPublish.sohranit_chernovik_7d6023b4": "Захаваць чарнавік",
   "components.travel.TravelWizardStepPublish.tekst_dlya_instagram_skopirovan_d5e8c582": "Тэкст для Instagram скапіяваны",
   "components.travel.TravelWizardStepPublish.vy_na_poslednem_shage_mastera_indikator_poka_df37fcf6": "Вы на апошнім кроку майстра. Індыкатар паказвае гатоўнасць да публікацыі: {{value1}}%.",
   "components.travel.TravelWizardStepRoute.bystryy_chernovik_35576f36": "Хуткі чарнавік",

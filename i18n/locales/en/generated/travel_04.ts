@@ -167,7 +167,6 @@ export const travelGenerated4 = {
   "components.travel.TravelWizardStepPublish.snachala_sohranite_puteshestvie_f91c1dce": "Save your trip first",
   "components.travel.TravelWizardStepPublish.sohranenie_6ac62247": "Saving…",
   "components.travel.TravelWizardStepPublish.sohranenie_ne_udalos_proverte_internet_i_pop_ab095dd2": "Save failed. Check the Internet and try again.",
-  "components.travel.TravelWizardStepPublish.sohranit_chernovik_7d6023b4": "Save draft",
   "components.travel.TravelWizardStepPublish.tekst_dlya_instagram_skopirovan_d5e8c582": "Text for Instagram copied",
   "components.travel.TravelWizardStepPublish.vy_na_poslednem_shage_mastera_indikator_poka_df37fcf6": "You are at the last step of the wizard. The indicator shows readiness for publication: {{value1}}%.",
   "components.travel.TravelWizardStepRoute.bystryy_chernovik_35576f36": "Quick draft",

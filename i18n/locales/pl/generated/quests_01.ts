@@ -102,7 +102,6 @@ export const questsGenerated1 = {
   "components.quests.QuestFullMap.ne_udalos_postroit_realnyy_peshiy_marshrut_s_433c08de": "Nie udało się zbudować prawdziwej trasy pieszej. Nie pobieramy schematów GeoJSON.",
   "components.quests.QuestFullMap.ne_udalos_sformirovat_izobrazhenie_karty_91b89c4b": "Nie udało się wygenerować obrazu mapy",
   "components.quests.QuestFullMap.ne_udalos_sformirovat_izobrazhenie_karty_pop_8f0c211b": "Nie udało się wygenerować obrazu mapy. Wypróbuj GPX lub GeoJSON.",
-  "components.quests.QuestFullMap.ne_udalos_zagruzit_dom_to_image_iz_cdn_8179dcf1": "Nie udało się załadować domeny do obrazu z CDN",
   "components.quests.QuestFullMap.net_tochek_marshruta_dlya_karty_bd5c5d99": "Brak punktów orientacyjnych na mapie",
   "components.quests.QuestFullMap.otdalit_kartu_1b6a4a22": "Pomniejsz mapę",
   "components.quests.QuestFullMap.otkroyte_kartu_na_ves_ekran_chtoby_peremesch_a990f545": "Otwórz mapę na pełnym ekranie, aby ją przesuwać",

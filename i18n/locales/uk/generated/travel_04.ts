@@ -167,7 +167,6 @@ export const travelGenerated4 = {
   "components.travel.TravelWizardStepPublish.snachala_sohranite_puteshestvie_f91c1dce": "Спочатку збережіть подорож",
   "components.travel.TravelWizardStepPublish.sohranenie_6ac62247": "Збереження…",
   "components.travel.TravelWizardStepPublish.sohranenie_ne_udalos_proverte_internet_i_pop_ab095dd2": "Збереження не вдалося. Перевірте інтернет та спробуйте ще раз.",
-  "components.travel.TravelWizardStepPublish.sohranit_chernovik_7d6023b4": "Зберегти чернетку",
   "components.travel.TravelWizardStepPublish.tekst_dlya_instagram_skopirovan_d5e8c582": "Текст для Instagram скопійований",
   "components.travel.TravelWizardStepPublish.vy_na_poslednem_shage_mastera_indikator_poka_df37fcf6": "Ви на останньому кроці майстра. Індикатор показує готовність до публікації: {{value1}}%.",
   "components.travel.TravelWizardStepRoute.bystryy_chernovik_35576f36": "Швидка чернетка",

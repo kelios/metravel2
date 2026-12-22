@@ -102,7 +102,6 @@ export const questsGenerated1 = {
   "components.quests.QuestFullMap.ne_udalos_postroit_realnyy_peshiy_marshrut_s_433c08de": "Не вдалося збудувати реальний піший маршрут. Схематичний GeoJSON не скачуємо.",
   "components.quests.QuestFullMap.ne_udalos_sformirovat_izobrazhenie_karty_91b89c4b": "Неможливо сформувати зображення карти",
   "components.quests.QuestFullMap.ne_udalos_sformirovat_izobrazhenie_karty_pop_8f0c211b": "Не вдалося сформувати зображення карти. Спробуйте GPX або GeoJSON.",
-  "components.quests.QuestFullMap.ne_udalos_zagruzit_dom_to_image_iz_cdn_8179dcf1": "Неможливо завантажити dom-to-image з CDN",
   "components.quests.QuestFullMap.net_tochek_marshruta_dlya_karty_bd5c5d99": "Немає точок маршруту для карти",
   "components.quests.QuestFullMap.otdalit_kartu_1b6a4a22": "Віддалити карту",
   "components.quests.QuestFullMap.otkroyte_kartu_na_ves_ekran_chtoby_peremesch_a990f545": "Відкрийте карту на весь екран, щоб перемістити її",
