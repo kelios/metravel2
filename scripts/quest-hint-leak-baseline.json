@@ -82,10 +82,6 @@
       "intro|kazimierz-dolny-kogut||story|замок",
       "intro|kazimierz-dolny-kogut||story|круг"
     ],
-    "scripts/krakow-bike-quest-data.js": [
-      "intro|krakow-bike-pradnik||story|вал",
-      "intro|krakow-bike-pradnik||story|ров"
-    ],
     "scripts/krakow-kazimierz-quest-data.js": [
       "intro|krakow-kazimierz||story|камни",
       "intro|krakow-kazimierz||story|музей"
@@ -148,9 +144,6 @@
     "scripts/novogrudok-quest-data.js": [
       "intro|novogrudok-crown||story|белая",
       "intro|novogrudok-crown||story|бело"
-    ],
-    "scripts/pakocim-voices-quest-data.js": [
-      "intro|pakocim-voices||story|дерево"
     ],
     "scripts/pinsk-quest-data.js": [
       "intro|pinsk-polesie||story|полесье",

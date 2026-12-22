@@ -10,7 +10,7 @@
  * в scripts/generate-quest-finale-videos.js (сверен с прода по тексту финала).
  *
  * node scripts/upload-quest-finales.js [--dry-run | --apply] [--quest-id=...] [--posters-only]
- *   --posters-only — залить только постеры (включая 5 старых квестов с готовым видео)
+ *   --posters-only — залить только постеры (включая старые квесты с готовым видео из EXISTING_VIDEO_QUESTS)
  * Без флага режима — пробный прогон; боевая запись — только `--apply` (#3304).
  */
 

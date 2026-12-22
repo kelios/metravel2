@@ -14,7 +14,7 @@
  *   FFMPEG_PATH=... node scripts/generate-quest-finale-videos.js [--quest-id=...] [--posters-existing]
  *
  * Выход: assets/quests/<dir>/finale.mp4 + poster.jpg (каталог в .gitignore).
- * --posters-existing: для 5 старых квестов с видео извлекает постер из прод-видео.
+ * --posters-existing: для старых квестов из EXISTING_VIDEO_QUESTS извлекает постер из прод-видео.
  */
 
 require('./lib/prodLoadGate');
@@ -434,12 +434,13 @@ const QUESTS = [
     { questId: 'vyborg-castle-legends', dir: 'vyborgCastleLegends', finaleId: 290 },
     { questId: 'krakow-nothing-twice', dir: 'krakowNothingTwice', finaleId: 362 },
     { questId: 'prague-jezulatko', dir: 'pragueJezulatko', finaleId: 399 },
+    // #3941: сюжет переписан, старый ролик 2025 года (вертикальный, с прежними героями) заменён видео из новой обложки
+    { questId: 'pakocim-voices', dir: 'pakocim', finaleId: 2 },
 ];
 
 // Старые квесты с готовым видео — нужен только постер (кадр из видео)
 const EXISTING_VIDEO_QUESTS = [
     { questId: 'krakow-dragon', dir: 'krakowDragon', finaleId: 1 },
-    { questId: 'pakocim-voices', dir: 'pakocim', finaleId: 2 },
     { questId: 'barkovshchina-spirits', dir: 'barkovshchina', finaleId: 3 },
     { questId: 'minsk-cmok', dir: 'minskDragon', finaleId: 4 },
     { questId: 'yerevan-ararat', dir: 'yerevanArarat', finaleId: 5 },

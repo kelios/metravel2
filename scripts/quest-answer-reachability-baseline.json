@@ -86,9 +86,6 @@
     "scripts/kossovo-ruzhany-palaces-quest-data.js": [
       "duplicate_normalized|kossovo-ruzhany-palaces|ruzhany|копьё"
     ],
-    "scripts/krakow-bike-quest-data.js": [
-      "case_form_gap|krakow-bike-tyniec|2-zakrzowek|[\"бирюзовый\",\"бирюзовая\",\"бирюза\",\"изумрудный\",\"изумрудная\",\"лазурный\",\"лазурная\",\"голубой\",\"голубая\",\"сине зеленый\",\"сине зеленая\",\"зелено голубой\",\"аквамарин\",\"аквамариновый\"]"
-    ],
     "scripts/krakow-dragon-quest-data.js": [
       "duplicate_normalized|krakow-dragon|2-mariacki|золочёная корона",
       "duplicate_normalized|krakow-dragon|4-barbakan|белый орёл",
@@ -141,16 +138,6 @@
     "scripts/niedzica-quest-data.js": [
       "duplicate_normalized|niedzica-skarb-inkow|1-spichlerz|бревна",
       "duplicate_normalized|niedzica-skarb-inkow|1-spichlerz|из бревен"
-    ],
-    "scripts/ojcow-quest-data.js": [
-      "duplicate_normalized|ojcow-lokietek|5-zamek-ojcow|железная решетка",
-      "duplicate_normalized|ojcow-lokietek|5-zamek-ojcow|металлическая решетка",
-      "duplicate_normalized|ojcow-lokietek|5-zamek-ojcow|решетка",
-      "duplicate_normalized|ojcow-lokietek|5-zamek-ojcow|решеткой"
-    ],
-    "scripts/pakocim-voices-quest-data.js": [
-      "duplicate_normalized|pakocim-voices|5-hedgehog|ёж",
-      "duplicate_normalized|pakocim-voices|5-hedgehog|ёжик"
     ],
     "scripts/paris-quest-data.js": [
       "duplicate_normalized|paris-point-zero|4-bashnya-s-chasami|флёр де лис",

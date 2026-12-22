@@ -68,7 +68,7 @@ const QUEST_MEDIA = [
     {
         quest_id: 'pakocim-voices', assetsDir: 'pakocim', cover: 'cover.png',
         stepImages: {},
-        finaleVideo: 'prokocim.mp4',
+        finaleVideo: 'finale.mp4', // #3941: ролик 2025 года заменён видео из новой обложки
     },
     {
         quest_id: 'barkovshchina-spirits', assetsDir: 'barkovshchina', cover: 'cover.png',
