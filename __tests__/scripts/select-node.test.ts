@@ -37,7 +37,9 @@ describe('select-node.sh', () => {
     'node -v',
     'exit $status',
   ].join('\n'), 'sh', helper, repositoryRoot], {
-    env: { PATH: pathValue, HOME: fixture, NVM_DIR: path.join(fixture, 'nvm') },
+    // Без пустого списка Homebrew-Node машины с закреплённой версией обошёл бы
+    // фикстурный nvm, когда тесты идут на другой Node 22 (#4766).
+    env: { PATH: pathValue, HOME: fixture, NVM_DIR: path.join(fixture, 'nvm'), METRAVEL_NODE_SYSTEM_PREFIXES: '' },
   });
 
   it('replaces an unsupported Node 20 on PATH with the installed Node 22', () => {

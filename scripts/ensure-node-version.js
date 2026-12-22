@@ -11,6 +11,7 @@ const repoRoot = path.resolve(__dirname, '..')
 const nodeVersionFile = path.join(repoRoot, '.node-version')
 const minimumVersion = '22.13.1'
 const requiredMajor = 22
+const defaultSystemPrefixes = ['/opt/homebrew/opt', '/usr/local/opt']
 
 function parseVersion(rawVersion) {
   const match = String(rawVersion || '').trim().match(/^v?(\d+)\.(\d+)\.(\d+)/)
@@ -50,6 +51,10 @@ function isSupportedVersion(rawVersion) {
  * Directories that may hold a second Node install, newest-looking first.
  * Covers the version managers people actually use plus Homebrew kegs, which is
  * how this workstation gets Node 22 while `node` on PATH is still Node 20.
+ *
+ * `METRAVEL_NODE_SYSTEM_PREFIXES` (PATH-style list) replaces the Homebrew
+ * prefixes; set but empty means none. Tests use it so that their scratch
+ * installs never compete with the Node of the machine they run on (#4766).
  */
 function candidateBinDirs(env = process.env, homeDir = os.homedir()) {
   const dirs = []
@@ -61,7 +66,11 @@ function candidateBinDirs(env = process.env, homeDir = os.homedir()) {
     dirs.push(path.join(homeDir, '.volta', 'bin'))
     dirs.push(...listSubdirBins(path.join(homeDir, '.asdf', 'installs', 'nodejs')))
   }
-  for (const prefix of ['/opt/homebrew/opt', '/usr/local/opt']) {
+  const override = env.METRAVEL_NODE_SYSTEM_PREFIXES
+  const systemPrefixes = override === undefined
+    ? defaultSystemPrefixes
+    : override.split(path.delimiter).filter(Boolean)
+  for (const prefix of systemPrefixes) {
     dirs.push(...listMatchingBins(prefix, /^node(@\d+)?$/))
   }
 

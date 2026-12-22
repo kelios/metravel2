@@ -140,6 +140,18 @@ echo "Exported: dist/dev"
 
   afterEach(() => removeDir(work))
 
+  // HOME and NVM_DIR do not cover the Homebrew kegs: without the empty prefix
+  // list a real Node of this machine outranks the scratch nvm one (#4766).
+  const isolatedSearch = (nvm: string) => ({ HOME: work, NVM_DIR: nvm, METRAVEL_NODE_SYSTEM_PREFIXES: '' })
+
+  it('searches for Node only inside the scratch copy', () => {
+    const result = runCli(process.execPath, ['-e',
+      `process.stdout.write(JSON.stringify(require('./scripts/ensure-node-version.js').candidateBinDirs()))`,
+    ], { cwd: work, env: isolatedSearch(path.join(work, 'nvm')) })
+    expect(result.status).toBe(0)
+    expect((JSON.parse(result.stdout) as string[]).filter(dir => !dir.startsWith(work + path.sep))).toEqual([])
+  })
+
   it.each([
     { crossed: false, alreadySupported: false },
     { crossed: true, alreadySupported: false },
@@ -167,7 +179,7 @@ echo "Exported: dist/dev"
       bash -ec '"${'$'}{METRAVEL_BUILD_RSYNC:-rsync}" --help; printf "child_node=%s\n" "$(node -v)"'
     `], { cwd: work, env: {
       PATH: [original, '/usr/bin', '/bin'].join(path.delimiter),
-      HOME: work, NVM_DIR: nvm, DEPLOY_RSYNC_CANDIDATES: path.join(brewAlias, 'rsync'),
+      ...isolatedSearch(nvm), DEPLOY_RSYNC_CANDIDATES: path.join(brewAlias, 'rsync'),
     } })
     expect(result.stderr).toBe('')
     expect(result.status).toBe(0)
@@ -204,7 +216,7 @@ echo "Exported: dist/dev"
       rsync --help
     `], { cwd: work, env: {
       PATH: [original, '/usr/bin', '/bin'].join(path.delimiter),
-      HOME: work, DEPLOY_RSYNC_CANDIDATES: path.join(brew, 'rsync'),
+      ...isolatedSearch(path.join(work, 'nvm')), DEPLOY_RSYNC_CANDIDATES: path.join(brew, 'rsync'),
       OLD_RSYNC: fs.realpathSync(path.join(brew, 'rsync')), REPLACEMENT: replacement, MISSING: path.join(work, 'missing'),
     } })
     expect(result.stderr).toBe('')

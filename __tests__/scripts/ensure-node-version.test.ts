@@ -69,6 +69,17 @@ describe('candidateBinDirs', () => {
     readdir.mockRestore()
   })
 
+  it('replaces the Homebrew prefixes with METRAVEL_NODE_SYSTEM_PREFIXES, empty meaning none (#4766)', () => {
+    const readdir = jest.spyOn(fs, 'readdirSync').mockImplementation(((dir: string) =>
+      ['/opt/homebrew/opt', '/usr/local/opt', '/scratch/a', '/scratch/b'].includes(String(dir)) ? ['node@22'] : []) as never)
+    const kegs = (value: string) =>
+      candidateBinDirs({ METRAVEL_NODE_SYSTEM_PREFIXES: value }, '/home/u').filter((dir: string) => dir.includes('node@22'))
+
+    expect(kegs(['/scratch/a', '/scratch/b'].join(path.delimiter))).toEqual(['/scratch/a/node@22/bin', '/scratch/b/node@22/bin'])
+    expect(kegs('')).toEqual([])
+    readdir.mockRestore()
+  })
+
   it('survives unreadable directories instead of throwing', () => {
     const readdir = jest.spyOn(fs, 'readdirSync').mockImplementation((() => {
       throw new Error('EACCES')
@@ -135,6 +146,26 @@ describe('findSupportedNodeHint', () => {
       version: `v${pinned}`,
       binDir: '/opt/homebrew/opt/node/bin',
     })
+
+    readdir.mockRestore()
+    exists.mockRestore()
+  })
+
+  // #4766: the machine has the pinned build in a system prefix, a scratch
+  // environment has an older Node 22 in its own nvm.
+  it.each([
+    { env: { NVM_DIR: '/scratch/nvm' }, expected: '/opt/homebrew/opt/node@22/bin' },
+    { env: { NVM_DIR: '/scratch/nvm', METRAVEL_NODE_SYSTEM_PREFIXES: '' }, expected: '/scratch/nvm/versions/node/v22.13.1/bin' },
+  ])('lets the machine pinned build win only when system prefixes are searched (%j)', ({ env, expected }) => {
+    const pinned = fs.readFileSync(path.join(__dirname, '..', '..', '.node-version'), 'utf8').trim()
+    const readdir = mockLayout({ '/scratch/nvm/versions/node': ['v22.13.1'], '/opt/homebrew/opt': ['node@22'] })
+    const exists = jest.spyOn(fs, 'existsSync').mockReturnValue(true)
+    const exec = execFor({
+      '/scratch/nvm/versions/node/v22.13.1/bin': 'v22.13.1\n',
+      '/opt/homebrew/opt/node@22/bin': `v${pinned}\n`,
+    })
+
+    expect(findSupportedNodeHint({ env, homeDir: '/home/u', exec })?.binDir).toBe(expected)
 
     readdir.mockRestore()
     exists.mockRestore()
