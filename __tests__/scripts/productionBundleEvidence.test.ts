@@ -554,6 +554,23 @@ describe('canonical public bundle evidence', () => {
       fs.writeFileSync(path.join(f.worktree, '.env.prod'), source + '\nEXPO_PUBLIC_FIRST=known\nEXPO_PUBLIC_NEW_FEATURE=${EXPO_PUBLIC_FIRST}\n')
       fs.copyFileSync(path.join(f.worktree, '.env.prod'), path.join(f.worktree, '.env'))
       expect(resolveCompilerEnvironment(f.worktree, SSR_ENV).childEnv.EXPO_PUBLIC_NEW_FEATURE).toBe('known')
+      // Actual installed Expo parser gives identical values and expansion for
+      // these two byte-identical non-.local filenames. Production parses only
+      // .env.prod, retaining the .env byte identity as a read-only proof.
+      const expoEnv = require('@expo/env')
+      const working = path.join(f.worktree, '.env')
+      const approved = path.join(f.worktree, '.env.prod')
+      const before = fs.readFileSync(working)
+      const approvedParsed = expoEnv.parseEnvFiles([approved], { systemEnv: { ...SSR_ENV } })
+      const workingParsed = expoEnv.parseEnvFiles([working], { systemEnv: { ...SSR_ENV } })
+      expect(approvedParsed.files).toEqual([approved])
+      expect(workingParsed.files).toEqual([working])
+      expect(approvedParsed.env).toEqual(workingParsed.env)
+      expect(approvedParsed.sensitiveLoadedKeys).toEqual(workingParsed.sensitiveLoadedKeys)
+      expect(approvedParsed.env.EXPO_PUBLIC_NEW_FEATURE).toBe('known')
+      expect(fs.readFileSync(working)).toEqual(before)
+      expect(fs.readFileSync(approved)).toEqual(before)
+      expect(resolveCompilerEnvironment(f.worktree, SSR_ENV).dotenv).toEqual([{ name: '.env', sha256: createHash('sha256').update(before).digest('hex') }])
     } finally { removeDir(f.root) }
   })
 

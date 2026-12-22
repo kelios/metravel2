@@ -150,12 +150,15 @@ function resolveCompilerEnvironment(cwd, env = process.env) {
   if (unsafeReferences.length) namedFailure('Dotenv expansion uses an undeclared or ambiguous input', unsafeReferences)
   let parsed
   try {
-    parsed = expoEnv.parseEnvFiles([workingDotenv], { systemEnv: explicit })
+    // Parse the approved source directly. Both files were proved byte-equal;
+    // Expo treats both as non-.local dotenv inputs. The shared .env never
+    // leaves our explicit read-only checks, and neither file is modified here.
+    parsed = expoEnv.parseEnvFiles([approvedDotenv], { systemEnv: explicit })
     if (!bytes.equals(fs.readFileSync(workingDotenv)) || !approved.equals(fs.readFileSync(approvedDotenv))) {
       throw new Error('Dotenv moved while parsing')
     }
   } catch { throw new Error('Approved production dotenv could not be parsed consistently') }
-  if (parsed.files.length !== 1 || path.basename(parsed.files[0]) !== '.env') throw new Error('Approved dotenv was not parsed')
+  if (parsed.files.length !== 1 || path.basename(parsed.files[0]) !== '.env.prod') throw new Error('Approved dotenv was not parsed')
   assertFreshExpoEnvironment(parsed.env)
   const unknownDotenv = Object.keys(parsed.env).filter(key => !isCompilerKey(key))
   if (unknownDotenv.length) namedFailure('Unclassified production dotenv compiler variable(s)', unknownDotenv)
