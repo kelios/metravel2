@@ -3,6 +3,7 @@ import React, {
     useCallback,
     useEffect,
     useMemo,
+    useLayoutEffect,
     useRef,
     useState,
 } from 'react';
@@ -164,6 +165,16 @@ const WebEditor: React.FC<ArticleEditorProps & { editorRef?: any }> = ({
         url: string;
         dimensions?: { width: number; height: number } | null;
     } | null>(null);
+    const uploadOwnerRef = useRef<object>({});
+    useLayoutEffect(() => {
+        uploadOwnerRef.current = {};
+        setIsImageUploading(false);
+        return () => {
+            uploadOwnerRef.current = {};
+            pendingUploadedImageRef.current = null;
+            pendingDroppedImageRef.current = null;
+        };
+    }, [idTravel]);
     const processingPendingDroppedImageRef = useRef(false);
     const fireChangeRef = useRef<(val: string, selection?: { index: number; length: number } | null, markUserEdited?: boolean) => void>(() => {});
     const openImagePickerRef = useRef<() => void>(() => {});
@@ -213,6 +224,7 @@ const WebEditor: React.FC<ArticleEditorProps & { editorRef?: any }> = ({
                     editor,
                     url: pendingImage.url,
                     dimensions: pendingImage.dimensions,
+                    selection: { index: editor.getSelection()?.index ?? Math.max(0, editor.getLength() - 1), length: 0 },
                     fireChange: fireChangeRef.current,
                 });
                 if (!inserted) pendingUploadedImageRef.current = pendingImage;
@@ -491,11 +503,12 @@ const WebEditor: React.FC<ArticleEditorProps & { editorRef?: any }> = ({
         });
     }, []);
 
-    const insertImage = useCallback((url: string, dimensions?: { width: number; height: number } | null) => {
+    const insertImage = useCallback((url: string, dimensions?: { width: number; height: number } | null, selection?: { index: number; length: number }) => {
         const inserted = insertImageIntoEditor({
             editor: quillRef.current?.getEditor?.(),
             url,
             dimensions,
+            selection,
             fireChange,
         });
         if (!inserted) {
@@ -514,6 +527,7 @@ const WebEditor: React.FC<ArticleEditorProps & { editorRef?: any }> = ({
     }, [idTravel, variant]);
 
     const uploadAndInsert = useCallback(async (file: File) => {
+        const owner = uploadOwnerRef.current;
         await uploadImageAndInsert({
             file,
             idTravel,
@@ -522,15 +536,17 @@ const WebEditor: React.FC<ArticleEditorProps & { editorRef?: any }> = ({
             getEditor: () => quillRef.current?.getEditor?.(),
             insertImage,
             readDimensions: readEditorImageDimensions,
+            isCurrent: () => uploadOwnerRef.current === owner,
         });
     }, [idTravel, insertImage, isAuthenticated, readEditorImageDimensions]);
 
     const openImagePicker = useCallback(() => {
+        const owner = uploadOwnerRef.current;
         openWebImagePicker({
             hasWindow: !!win,
             createInput: () => win!.document.createElement('input'),
             onFile: (file) => {
-                void uploadAndInsert(file);
+                if (uploadOwnerRef.current === owner) void uploadAndInsert(file);
             },
         });
     }, [uploadAndInsert]);

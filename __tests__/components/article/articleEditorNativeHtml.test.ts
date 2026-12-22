@@ -121,3 +121,50 @@ describe('buildArticleEditorNativeHtml', () => {
     }
   })
 })
+
+describe('native delayed photo bridge', () => {
+  it.each(['document', 'window'])('uses the live caret and keeps text on %s host delivery', (target) => {
+    // Execute the generated application script, isolating Quill and the host.
+    // No device, media library, or backend is involved.
+    const { runInNewContext } = require('node:vm')
+    const html = build()
+    const script = html.slice(html.lastIndexOf('<script>') + '<script>'.length, html.lastIndexOf('</script>'))
+    let text = 'ABCDE'
+    let selection = { index: 1, length: 2 }
+    let requestImage!: () => void
+    const postMessage = jest.fn()
+    const listeners: Record<string, (event: { data: string }) => void> = {}
+    const context = {
+      Quill: function () {
+        return {
+          root: { get innerHTML() { return text } },
+          clipboard: { dangerouslyPasteHTML: jest.fn() },
+          on: jest.fn(),
+          getModule: () => ({
+            addHandler: (_name: string, handler: () => void) => { requestImage = handler },
+          }),
+          getSelection: () => selection,
+          getLength: () => text.length + 1,
+          insertEmbed: (index: number) => {
+            text = text.slice(0, index) + '[IMG]' + text.slice(index)
+          },
+          setSelection: (index: number, length: number) => { selection = { index, length } },
+        }
+      },
+      document: { addEventListener: (_event: string, fn: typeof listeners[string]) => { listeners.document = fn } },
+      window: {
+        addEventListener: (_event: string, fn: typeof listeners[string]) => { listeners.window = fn },
+        ReactNativeWebView: { postMessage },
+      },
+    }
+    runInNewContext(script, context)
+    requestImage()
+    expect(postMessage).toHaveBeenCalledWith(JSON.stringify({ type: 'request-image-upload' }))
+    // Typing while host upload is pending changes the selection inside WebView.
+    text = 'xyz' + text
+    selection = { index: 3, length: 0 }
+    listeners[target]({ data: JSON.stringify({ type: 'insert-image', url: 'https://example.com/image.jpg' }) })
+    expect(text).toBe('xyz[IMG]ABCDE')
+    expect(selection).toEqual({ index: 4, length: 0 })
+  })
+})

@@ -58,10 +58,17 @@ const ArticleEditorIOS: React.FC<ArticleEditorProps> = ({
   const [isReady, setIsReady] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [imageUploadRequest, setImageUploadRequest] = useState(0);
+  const handledImageUploadRequestRef = useRef(0);
   const [anchorModalVisible, setAnchorModalVisible] = useState(false);
   const [anchorValue, setAnchorValue] = useState('');
   const standaloneAutosave = autosaveMode === 'standalone' ? onAutosave : undefined;
   const webViewRef = useRef<WebView>(null);
+  const uploadOwnerRef = useRef<object>({});
+  useLayoutEffect(() => {
+    uploadOwnerRef.current = {};
+    setIsUploading(false);
+    return () => { uploadOwnerRef.current = {}; };
+  }, [idTravel]);
   const lastPropContentRef = useRef<string>(content);
   const isUserEditingRef = useRef<boolean>(false);
   const autosaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -243,8 +250,11 @@ const ArticleEditorIOS: React.FC<ArticleEditorProps> = ({
       return;
     }
 
+    const owner = uploadOwnerRef.current;
+    const isCurrent = () => uploadOwnerRef.current === owner;
     try {
       const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!isCurrent()) return;
       if (status !== 'granted') {
         void showToast({
           type: 'info',
@@ -262,6 +272,7 @@ const ArticleEditorIOS: React.FC<ArticleEditorProps> = ({
         quality: 0.8,
       });
 
+      if (!isCurrent()) return;
       if (!result.canceled && result.assets[0]) {
         setIsUploading(true);
         
@@ -280,6 +291,7 @@ const ArticleEditorIOS: React.FC<ArticleEditorProps> = ({
         if (idTravel) formData.append('id', idTravel);
 
         const response = await uploadImage(formData);
+        if (!isCurrent()) return;
         const uploadedUrl = extractArticleEditorUploadUrl(response);
 
         if (uploadedUrl) {
@@ -292,6 +304,7 @@ const ArticleEditorIOS: React.FC<ArticleEditorProps> = ({
         }
       }
     } catch (error) {
+      if (!isCurrent()) return;
       console.error('Image upload error:', error);
       void showToast({
         type: 'error',
@@ -300,12 +313,13 @@ const ArticleEditorIOS: React.FC<ArticleEditorProps> = ({
         position: 'bottom',
       });
     } finally {
-      setIsUploading(false);
+      if (isCurrent()) setIsUploading(false);
     }
   }, [isAuthenticated, idTravel]);
 
   useEffect(() => {
-    if (imageUploadRequest === 0) return;
+    if (imageUploadRequest === handledImageUploadRequestRef.current) return;
+    handledImageUploadRequestRef.current = imageUploadRequest;
     void handleImagePick();
   }, [imageUploadRequest, handleImagePick]);
 

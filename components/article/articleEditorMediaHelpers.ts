@@ -76,15 +76,17 @@ export const insertImageIntoEditor = ({
   url,
   dimensions,
   fireChange,
+  selection,
 }: {
   editor: any
   url: string
   dimensions?: { width: number; height: number } | null
   fireChange: FireChange
+  selection?: ArticleEditorSelection
 }): boolean => {
   if (!editor) return false
 
-  const range = editor.getSelection() || { index: editor.getLength(), length: 0 }
+  const range = selection ?? editor.getSelection() ?? { index: Math.max(0, editor.getLength() - 1), length: 0 }
   const width = Number(dimensions?.width ?? 0)
   const height = Number(dimensions?.height ?? 0)
 
@@ -112,13 +114,15 @@ export const uploadImageAndInsert = async ({
   getEditor,
   insertImage,
   readDimensions,
+  isCurrent = () => true,
 }: {
   file: File
   idTravel?: string
   isAuthenticated: boolean
   setIsImageUploading: (value: boolean) => void
   getEditor: () => any
-  insertImage: (url: string, dimensions?: { width: number; height: number } | null) => void
+  insertImage: (url: string, dimensions?: { width: number; height: number } | null, selection?: ArticleEditorSelection) => void
+  isCurrent?: () => boolean
   readDimensions: (file: File) => Promise<{ width: number; height: number } | null>
 }) => {
   if (!isAuthenticated) {
@@ -143,30 +147,35 @@ export const uploadImageAndInsert = async ({
     })
   }
 
-  const selectionSnapshot = (() => {
+  const originalEditor = getEditor()
+  const originalHtml = originalEditor?.root?.innerHTML
+  const getSelection = (editor: any, focus = false): ArticleEditorSelection | null => {
     try {
-      const editor = getEditor()
-      if (!editor) return null
-      const sel =
-        typeof editor.getSelection === 'function'
-          ? (() => {
-              try {
-                return editor.getSelection(true)
-              } catch {
-                return editor.getSelection()
-              }
-            })()
-          : null
-      if (sel && typeof sel.index === 'number') return sel
+      const selection = editor?.getSelection?.(focus)
+      if (selection && typeof selection.index === 'number' && typeof selection.length === 'number') {
+        return { index: selection.index, length: selection.length }
+      }
     } catch {
-      // noop
+      // Selection may be unavailable while the system picker has focus.
     }
     return null
-  })()
+  }
+  const selectionSnapshot = getSelection(originalEditor, true)
+  let rangeInvalidated = false
+  const onEditorChange = (event: string, value: any) => {
+    // editor-change also observes silent changes (e.g. controlled HTML sync).
+    // Losing focus during the picker is normal, not a new selected range.
+    if (event === 'text-change' || (event === 'selection-change' && value
+      && (value.index !== selectionSnapshot?.index || value.length !== selectionSnapshot?.length))) {
+      rangeInvalidated = true
+    }
+  }
+  originalEditor?.on?.('editor-change', onEditorChange)
 
   try {
     setIsImageUploading(true)
     const uploadFile = await prepareWebImageFileForUpload(file)
+    if (!isCurrent()) return
     const form = new FormData()
     form.append('file', uploadFile)
     form.append('collection', 'description')
@@ -184,16 +193,23 @@ export const uploadImageAndInsert = async ({
       }
       throw new Error('no url in response')
     }
-    if (selectionSnapshot) {
-      try {
-        const editor = getEditor()
-        editor?.setSelection?.(selectionSnapshot, 'silent')
-      } catch {
-        // noop
-      }
-    }
-    insertImage(imageUrl, imageDimensions)
+    if (!isCurrent()) return
+    const editor = getEditor()
+    const liveSelection = getSelection(editor)
+    const unchangedSelection = selectionSnapshot && (!liveSelection
+      || (liveSelection.index === selectionSnapshot.index && liveSelection.length === selectionSnapshot.length))
+    // Only the original document and unchanged range authorize replacing text.
+    // If the user typed or moved the caret, insert at a collapsed live range.
+    const canReplace = !rangeInvalidated && editor === originalEditor && typeof originalHtml === 'string'
+      && editor?.root?.innerHTML === originalHtml && unchangedSelection
+    const selection = editor
+      ? canReplace && selectionSnapshot
+        ? selectionSnapshot
+        : { index: liveSelection?.index ?? Math.max(0, editor.getLength() - 1), length: 0 }
+      : undefined
+    insertImage(imageUrl, imageDimensions, selection)
   } catch (err) {
+    if (!isCurrent()) return
     if (__DEV__) {
       console.error('[ArticleEditor] Image upload failed:', err)
     }
@@ -208,7 +224,8 @@ export const uploadImageAndInsert = async ({
       position: 'bottom',
     })
   } finally {
-    setIsImageUploading(false)
+    originalEditor?.off?.('editor-change', onEditorChange)
+    if (isCurrent()) setIsImageUploading(false)
   }
 }
 

@@ -1,5 +1,5 @@
 // __tests__/components/ArticleEditor.ios.test.tsx
-import { render, fireEvent, waitFor } from '@testing-library/react-native';
+import { render, fireEvent, waitFor, act } from '@testing-library/react-native';
 import { Alert } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { uploadImage } from '@/api/misc';
@@ -298,6 +298,33 @@ describe('ArticleEditor.ios Component', () => {
         url: 'https://example.com/uploaded.jpg',
       }));
     });
+  });
+
+  it('does not send a delayed image to a different article or restart the old request', async () => {
+    let finish!: (value: { url: string }) => void;
+    (uploadImage as jest.Mock).mockImplementationOnce(() => new Promise(resolve => {
+      finish = resolve;
+    }));
+    const { getByTestId, rerender } = await renderComponent({ content: '<p>Article A</p>' });
+    await fireEvent(getByTestId('editor-webview'), 'message', {
+      nativeEvent: { data: JSON.stringify({ type: 'request-image-upload' }) },
+    });
+    await waitFor(() => expect(uploadImage).toHaveBeenCalledTimes(1));
+    await rerender(<ArticleEditor idTravel="456" content="<p>Article B</p>" onChange={mockOnChange} />);
+    await act(async () => { finish({ url: 'https://example.com/old-article.jpg' }); });
+    expect(mockWebViewPostMessage).not.toHaveBeenCalledWith(expect.stringContaining('insert-image'));
+    expect(uploadImage).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not upload or insert on picker cancellation', async () => {
+    (ImagePicker.launchImageLibraryAsync as jest.Mock).mockResolvedValueOnce({ canceled: true, assets: null });
+    const { getByTestId } = await renderComponent();
+    await fireEvent(getByTestId('editor-webview'), 'message', {
+      nativeEvent: { data: JSON.stringify({ type: 'request-image-upload' }) },
+    });
+    await waitFor(() => expect(ImagePicker.launchImageLibraryAsync).toHaveBeenCalled());
+    expect(uploadImage).not.toHaveBeenCalled();
+    expect(mockWebViewPostMessage).not.toHaveBeenCalledWith(expect.stringContaining('insert-image'));
   });
 
   it('should show alert when not authenticated', async () => {
