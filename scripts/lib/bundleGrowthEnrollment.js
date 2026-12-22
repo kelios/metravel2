@@ -5,7 +5,8 @@ const path = require('node:path')
 const { execFileSync } = require('node:child_process')
 const { readReport } = require('./bundleBudgetReport')
 const { shapeContext } = require('./productionBundleEvidence')
-const { hash, measurementFingerprint, validateReceipt, reportVariant, POLICY_PATH, LEGACY_BRIDGE_KIND, validateLegacyAggregateBridge } = require('./bundleGrowthPolicy')
+const { hash, measurementFingerprint, validateReceipt, reportVariant, POLICY_PATH, LEGACY_BRIDGE_KIND, validateLegacyAggregateBridge,
+  loadPolicy, resolveContext, readTransitionProof, TRACKED_INPUTS, changedMustName, namedInputs } = require('./bundleGrowthPolicy')
 
 const fail = message => { throw new Error(`Bundle growth enrollment: ${message}`) }
 function prepareReference({ root, archive, variant, liveMarkerFile, publishedReportFile, publishedContextFile, reviewedBy, legacyAggregateBridge = false, now = Date.now() }) {
@@ -114,4 +115,84 @@ function prepareReference({ root, archive, variant, liveMarkerFile, publishedRep
   validateReceipt(receipt, report, variant, receipt.measurement_fingerprint, now)
   return receipt
 }
-module.exports = { prepareReference }
+const CONTEXT_SOURCE = Object.freeze({ context_toolchain: 'toolchain_fingerprint', compiled_env_fingerprint: 'compiled_env_fingerprint', expo_config_fingerprint: 'expo_public_config_fingerprint' })
+const TRANSITION_BREACH = 'GROWTH reference unavailable: Bundle growth policy: candidate context differs from the enrolled reference ('
+function prepareContextTransitions({ root, archive, task, owner, reviewedBy, reason, base, inputs = [], envNames = [], now = Date.now() }) {
+  // Read only, like prepareReference: prints proposed receipts for a failed
+  // canonical probe; the reviewer commits them to the policy separately.
+  if (!Number.isSafeInteger(task) || task <= 0 || !owner?.trim() || !reviewedBy?.trim() || owner === reviewedBy || !reason?.trim()
+      || !/^[a-f0-9]{40}$/.test(base || '')) fail('task, distinct owner and reviewer, reason and full base commit are required')
+  const policy = loadPolicy(root)
+  const manifest = JSON.parse(fs.readFileSync(path.join(archive, 'manifest.json')))
+  const reportPath = path.join(archive, 'budget-report.json')
+  const report = readReport(reportPath)
+  const context = shapeContext(manifest.context)
+  // The missing transition itself makes the report incomplete; any other archive defect disqualifies the probe.
+  if (manifest.report_sha256 !== hash(fs.readFileSync(reportPath)) || manifest.original_exit_code !== 1
+      || !Array.isArray(manifest.reasons) || manifest.reasons.some(item => item !== 'Complete matching budget report unavailable')) fail('probe archive is damaged or incomplete')
+  if (manifest.schema_version !== 1 || manifest.contract !== context.contract || manifest.source_sha !== report.sha
+      || context.source_sha !== report.sha || context.source_dirty || report.dirty !== false || !context.layout.canonical
+      || context.run_id !== report.build_run_id || context.budget_fingerprint !== report.config.fingerprint || report.errors.length
+      || report.measurements?.eager?.status !== 'complete'
+      || context.flags.NODE_ENV !== 'production' || context.flags.METRAVEL_WEB_OUTPUT !== 'server'
+      || context.flags.EXPO_WEB_BUILD_MINIFY !== 'true' || context.flags.EXPO_WEB_BUILD_GENERATE_SOURCE_MAP !== 'false'
+      || context.flags.EXPO_PUBLIC_WEB_RUNTIME_SSR !== 'true' || context.flags.EXPO_PUBLIC_QUEST_WEB_RUNTIME_SSR !== 'true') fail('artifact is not a clean canonical production probe')
+  // Every hard row passed: the only failure is the missing reviewed transition.
+  if (report.verdict !== 'fail' || report.breaches.length !== 1 || report.breaches[0].unit !== 'unavailable'
+      || !report.breaches[0].label.startsWith(TRANSITION_BREACH)) fail('probe must fail only for the missing reviewed context transition')
+  const variant = reportVariant(report)
+  const isAncestor = (sha, target = report.sha) => {
+    try { execFileSync('git', ['merge-base', '--is-ancestor', sha, target], { cwd: root, stdio: 'ignore' }); return true } catch { return false }
+  }
+  const blob = (sha, file) => {
+    try { return hash(execFileSync('git', ['show', `${sha}:${file}`], { cwd: root, stdio: ['ignore', 'pipe', 'ignore'] })) } catch { return null }
+  }
+  const resolve = (name, transitions) => resolveContext({ policy: { ...policy, context_transitions: transitions }, variant: name, anchor: policy.anchors[name],
+    isAncestor, transitionProof: transition => readTransitionProof(root, transition), now }).effective
+  const current = policy.context_transitions ?? []
+  const effective = resolve(variant, current)
+  const other = variant === 'assistant-off' ? 'assistant-on' : 'assistant-off'
+  const otherEffective = policy.anchors[other] ? resolve(other, current) : null
+  const unused = new Set(inputs)
+  const proposed = []
+  const candidate = { ...Object.fromEntries(Object.entries(CONTEXT_SOURCE).map(([field, source]) => [field, context[source]])), report_toolchain: report.toolchain.fingerprint }
+  let unnamed, earlier
+  try {
+    unnamed = changedMustName(root, base, report.sha).filter(file => !inputs.includes(file))
+    earlier = changedMustName(root, policy.anchors[variant].source_sha, report.sha)
+  } catch { fail('base commit is unavailable') }
+  if (unnamed.length) fail('every changed lockfile and patch must be named with --inputs')
+  // A base chosen after another unreviewed change would hide that change.
+  const named = namedInputs(policy, variant)
+  if (earlier.some(file => !named.has(file) && !inputs.includes(file))) fail('a lockfile or patch changed before --base without a reviewed transition; use an earlier base')
+  for (const field of Object.keys(candidate)) {
+    if (candidate[field] === effective[field]) continue
+    let recorded
+    if (field === 'compiled_env_fingerprint') {
+      if (!envNames.length) fail('compiled environment changed: name the reviewed variables with --env-names')
+      recorded = envNames.map(env => ({ env }))
+    } else {
+      const own = inputs.filter(TRACKED_INPUTS[field])
+      // The public Expo config also reads build variables: with no changed config file it
+      // follows the environment transition prepared from this same probe.
+      const byEnv = field === 'expo_config_fingerprint' && !own.length && envNames.length && candidate.compiled_env_fingerprint !== effective.compiled_env_fingerprint
+      if (!own.length && !byEnv) fail(`${field} changed: name the changed tracked files with --inputs`)
+      recorded = byEnv ? envNames.map(env => ({ env })) : own.map(file => {
+        unused.delete(file)
+        const before = blob(base, file)
+        if (before === blob(report.sha, file)) fail('a named input did not change between the base and the probed commit')
+        return { path: file, before_sha256: before }
+      })
+    }
+    // Patches, lockfile and config files are shared by both variants; the compiled environment and what follows it are not.
+    const shared = field !== 'compiled_env_fingerprint' && !recorded.some(item => item.env) && otherEffective?.[field] === effective[field]
+    proposed.push({ task, field, variants: shared ? ['assistant-off', 'assistant-on'] : [variant], from: effective[field], to: candidate[field],
+      base_sha: base, owner, reviewed_by: reviewedBy, reviewed_at: new Date(now).toISOString(), reason, inputs: recorded })
+  }
+  if (!proposed.length) fail('probe context already matches the reviewed policy')
+  if (unused.size) fail('a named input does not belong to a changed context field')
+  const next = resolve(variant, [...current, ...proposed])
+  if (Object.keys(candidate).some(field => next[field] !== candidate[field])) fail('proposed transitions do not reach the probed context')
+  return proposed
+}
+module.exports = { prepareReference, prepareContextTransitions }

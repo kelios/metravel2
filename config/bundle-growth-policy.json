@@ -70,5 +70,28 @@
       "bridge_reason": "Initial reviewed #5279 migration of superseded aggregate-only failure; all actual hard rows passed"
     }
   },
-  "grants": []
+  "grants": [],
+  "context_transitions": [
+    {
+      "task": 5300,
+      "field": "context_toolchain",
+      "variants": [
+        "assistant-off",
+        "assistant-on"
+      ],
+      "from": "1f3431f993d1ed05ec74f6cccc943bd70f06f001cbfadf83258c46d770d8c2ad",
+      "to": "b24e5a3dcd4e3140de3b94988b100e5e36a0bc62825323efe7d3ff7928d73ffd",
+      "base_sha": "c96f53ab4196ae852a284a6a0c0cb79272ac051b",
+      "owner": "MeTravel fix author #5300",
+      "reviewed_by": "MeTravel technical review #5300",
+      "reviewed_at": "2026-12-22T14:18:13.237Z",
+      "reason": "expo-router 58.0.28: backport of the upstream 58.0.34 fix, imperative router stays bound after Android Activity relaunch",
+      "inputs": [
+        {
+          "path": "patches/expo-router+58.0.28.patch",
+          "before_sha256": "c97a1726b399a51dd8cd8f2f34bc3bda8f35b3ed153fe395430594420e888e7f"
+        }
+      ]
+    }
+  ]
 }

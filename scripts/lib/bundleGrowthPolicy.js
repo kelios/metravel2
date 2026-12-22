@@ -118,6 +118,7 @@ function validateReceipt(receipt, report, variant, measurement, now) {
 function validatePolicy(policy) {
   if (!record(policy) || policy.schema_version !== 1 || typeof policy.epoch !== 'string'
       || !/^\d{4}-\d{2}-\d{2}$/.test(policy.epoch) || !Number.isFinite(Date.parse(policy.epoch)) || !record(policy.anchors) || !Array.isArray(policy.grants)) invalid('invalid policy schema')
+  if (policy.context_transitions !== undefined && !Array.isArray(policy.context_transitions)) invalid('invalid policy schema')
   if (Object.keys(policy.anchors).some(key => !['assistant-off', 'assistant-on'].includes(key))) invalid('unknown anchor variant')
   if (!policy.anchors['assistant-off']) invalid('no enrolled ordinary production reference')
   for (const [variant, anchor] of Object.entries(policy.anchors)) {
@@ -131,13 +132,98 @@ function validatePolicy(policy) {
   if (fingerprint(policy.maintenance) !== fingerprint(MAINTENANCE) || fingerprint(policy.grant_cap) !== fingerprint(GRANT_CAP)) invalid('unreviewed reserve change')
   return policy
 }
-function validateGrant(grant, variant, anchor, isAncestor, proof, now) {
+// Reviewed context transitions (#5300). A change of patches, yarn.lock, the
+// public Expo config or the compiled environment alters the build context, but
+// not the anchor: the envelope stays the anchor's measured baseline plus the
+// epoch reserve and grants, so a transition never returns consumed reserve.
+// The report toolchain also hashes yarn.lock, so a lockfile update is
+// transferable too, but only while the measuring Node/zlib/Brotli are exactly
+// the anchor's: compressed bytes of another compressor are not comparable with
+// the enrolled baseline and need a reviewed renewal of the anchor.
+const CONTEXT_FIELDS = Object.freeze(['report_toolchain', 'context_toolchain', 'compiled_env_fingerprint', 'expo_config_fingerprint'])
+const COMPRESSOR = Object.freeze(['node', 'zlib', 'brotli'])
+const VARIANTS = Object.freeze(['assistant-off', 'assistant-on'])
+const safeInputPath = (value) => typeof value === 'string' && value.length > 0 && value.length <= 256 && !path.isAbsolute(value)
+  && !value.includes('\\') && value.split('/').every(part => part && part !== '.' && part !== '..')
+// Tracked files that can change each fingerprint; a receipt may not cite anything else.
+const TRACKED_INPUTS = Object.freeze({
+  report_toolchain: (file) => file === 'yarn.lock',
+  context_toolchain: (file) => MUST_NAME(file) || file === 'package.json' || /^scripts\/[\w./-]+\.js$/.test(file),
+  expo_config_fingerprint: (file) => file === 'app.json' || file === 'app.config.js',
+})
+// Lockfile and patch changes may not ride along unnamed.
+const MUST_NAME = (file) => file === 'yarn.lock' || /^patches\/[^/]+\.patch$/.test(file)
+// Blob comparison, not `git diff`: rename detection would hide the removed patch.
+function changedMustName(root, from, to) {
+  const blobs = (revision) => new Map(execFileSync('git', ['ls-tree', '-rz', revision, '--', 'yarn.lock', 'patches'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
+    .split('\0').filter(Boolean).map(row => { const [meta, file] = row.split('\t'); return [file, meta.split(' ')[2]] }))
+  const before = blobs(from), after = blobs(to)
+  return [...new Set([...before.keys(), ...after.keys()])].filter(file => MUST_NAME(file) && before.get(file) !== after.get(file)).sort()
+}
+function namedInputs(policy, variant) {
+  return new Set((policy.context_transitions ?? []).filter(item => item.variants.includes(variant)).flatMap(item => item.inputs.map(input => input.path)))
+}
+const ENV_NAME = /^[A-Z][A-Z0-9_]{0,63}$/
+function validateTransition(transition, anchor, isAncestor, proof, now, reviewedEnv = () => false) {
+  if (!record(transition) || !Number.isSafeInteger(transition.task) || transition.task <= 0
+      || !CONTEXT_FIELDS.includes(transition.field)
+      || !hex(transition.from) || !hex(transition.to) || transition.from === transition.to
+      || !hex(transition.base_sha, 40) || !isAncestor(transition.base_sha) || !isAncestor(anchor.source_sha, transition.base_sha)
+      || !transition.owner?.trim() || !transition.reviewed_by?.trim() || transition.owner === transition.reviewed_by || !transition.reason?.trim()
+      || !Number.isFinite(Date.parse(transition.reviewed_at)) || Date.parse(transition.reviewed_at) > now
+      || Date.parse(transition.reviewed_at) < Date.parse(anchor.generated_at)
+      || !Array.isArray(transition.inputs) || !transition.inputs.length) invalid('invalid reviewed context transition')
+  const names = new Set()
+  for (const input of transition.inputs) {
+    if (!record(input) || names.has(input.path ?? input.env)) invalid('invalid reviewed context transition')
+    names.add(input.path ?? input.env)
+    if (transition.field === 'compiled_env_fingerprint') {
+      // Environment values are private: only the reviewed variable names are recorded.
+      if (Object.keys(input).length !== 1 || typeof input.env !== 'string' || !ENV_NAME.test(input.env)) invalid('invalid reviewed context transition')
+      continue
+    }
+    if (transition.field === 'expo_config_fingerprint' && Object.hasOwn(input, 'env')) {
+      // app.config.js reads build variables: such a change has no tracked file, so it is
+      // accepted only next to the reviewed environment transition of the same task naming the variable.
+      if (Object.keys(input).length !== 1 || typeof input.env !== 'string' || !ENV_NAME.test(input.env) || !reviewedEnv(input.env)) invalid('invalid reviewed context transition')
+      continue
+    }
+    if (Object.keys(input).length !== 2 || !safeInputPath(input.path) || !TRACKED_INPUTS[transition.field](input.path)
+        || !(input.before_sha256 === null || hex(input.before_sha256))) invalid('invalid reviewed context transition')
+    // The receipt names the tracked file as it was before the reviewed change.
+    if (!proof || !Object.hasOwn(proof, input.path) || proof[input.path] !== input.before_sha256) invalid('context transition evidence mismatch')
+  }
+}
+function resolveContext({ policy, variant, anchor, isAncestor, transitionProof = () => null, now = Date.now() }) {
+  const effective = Object.fromEntries(CONTEXT_FIELDS.map(field => [field, anchor[field]]))
+  const reviewed = Object.fromEntries(CONTEXT_FIELDS.map(field => [field, new Set([anchor[field]])]))
+  const ids = new Set()
+  for (const transition of policy.context_transitions ?? []) {
+    const id = `${transition?.field}:${transition?.task}:${transition?.from}:${[...(Array.isArray(transition?.variants) ? transition.variants : [])].sort().join(',')}`
+    if (ids.has(id)) invalid('duplicate context transition')
+    ids.add(id)
+    // Shape of the variant list is checked for every receipt, including the ones of the other variant.
+    if (!record(transition) || !Array.isArray(transition.variants) || !transition.variants.length
+        || new Set(transition.variants).size !== transition.variants.length
+        || transition.variants.some(item => !VARIANTS.includes(item))) invalid('invalid reviewed context transition')
+    if (transition.variants.some(item => !policy.anchors[item])) invalid('context transition without enrolled variant')
+    if (!transition.variants.includes(variant)) continue
+    validateTransition(transition, anchor, isAncestor, transitionProof(transition), now, env => policy.context_transitions.some(item => record(item)
+      && item.field === 'compiled_env_fingerprint' && item.task === transition.task && item.base_sha === transition.base_sha
+      && Array.isArray(item.variants) && item.variants.includes(variant) && Array.isArray(item.inputs) && item.inputs.some(named => named?.env === env)))
+    if (transition.from !== effective[transition.field]) invalid('context transition does not continue the reviewed chain')
+    effective[transition.field] = transition.to
+    reviewed[transition.field].add(transition.to)
+  }
+  return { effective, reviewed }
+}
+function validateGrant(grant, variant, anchor, isAncestor, proof, now, reviewed, versions) {
   if (!record(grant) || grant.variant !== variant || !Number.isSafeInteger(grant.task) || grant.task <= 0
       || !grant.owner?.trim() || !grant.reviewed_by?.trim() || grant.owner === grant.reviewed_by || !grant.reason?.trim()
       || !Number.isFinite(Date.parse(grant.reviewed_at)) || Date.parse(grant.reviewed_at) > now
       || !hex(grant.source_sha, 40) || !isAncestor(grant.source_sha)
       || grant.measurement_fingerprint !== anchor.measurement_fingerprint
-      || grant.context_toolchain !== anchor.context_toolchain || grant.compiled_env_fingerprint !== anchor.compiled_env_fingerprint
+      || !reviewed.context_toolchain.has(grant.context_toolchain) || !reviewed.compiled_env_fingerprint.has(grant.compiled_env_fingerprint)
       || !hex(grant.before_manifest_sha256) || !hex(grant.after_manifest_sha256)
       || !hex(grant.before_report_sha256) || !hex(grant.after_report_sha256) || grant.before_report_sha256 === grant.after_report_sha256
       || !hex(grant.runtime_evidence_sha256) || !record(grant.runtime) || grant.runtime.passed !== true
@@ -148,6 +234,9 @@ function validateGrant(grant, variant, anchor, isAncestor, proof, now) {
         !Number.isFinite(check.limit) || check.actual < 0 || check.limit < 0 || check.actual > check.limit)
       || !record(grant.runtime.before) || !record(grant.runtime.after)
       || ['before', 'after'].some(phase => ['initial_bytes', 'interaction_bytes', 'asset_bytes', 'requests'].some(key => !nonnegative(grant.runtime[phase][key])))) invalid('invalid reviewed feature grant')
+  // One toolchain for both sides: a grant pays for the feature, not for a dependency update or another compressor.
+  if (proof && (proof.before?.toolchain?.fingerprint !== proof.after?.toolchain?.fingerprint
+      || [proof.before, proof.after].some(report => COMPRESSOR.some(key => report?.toolchain?.versions?.[key] !== versions?.[key])))) invalid('feature grant evidence mixes toolchains')
   const before = validateVector(grant.before, 'grant before'), after = validateVector(grant.after, 'grant after')
   if (!proof || proof.beforeDigest !== grant.before_report_sha256 || proof.afterDigest !== grant.after_report_sha256
       || proof.runtimeDigest !== grant.runtime_evidence_sha256 || fingerprint(proof.runtime) !== fingerprint(grant.runtime)
@@ -156,7 +245,7 @@ function validateGrant(grant, variant, anchor, isAncestor, proof, now) {
       || grant.source_sha !== proof.after?.sha || !isAncestor(proof.before?.sha, proof.after?.sha)
       || proof.beforeMeasurement !== anchor.measurement_fingerprint || proof.afterMeasurement !== anchor.measurement_fingerprint
       || reportVariant(proof.before) !== variant || reportVariant(proof.after) !== variant
-      || proof.before.toolchain.fingerprint !== anchor.report_toolchain || proof.after.toolchain.fingerprint !== anchor.report_toolchain
+      || !reviewed.report_toolchain.has(proof.before.toolchain.fingerprint) || !reviewed.report_toolchain.has(proof.after.toolchain.fingerprint)
       || proof.before.verdict !== 'pass' || !['pass','fail'].includes(proof.after.verdict)
       || proof.after.breaches.some(breach => !breach.label.startsWith('GROWTH '))
       || fingerprint(validateMeasurement(proof.before)) !== fingerprint(before)
@@ -166,14 +255,21 @@ function validateGrant(grant, variant, anchor, isAncestor, proof, now) {
   if (!METRICS.some(key => allocation[key] > 0)) invalid('empty grant')
   return allocation
 }
-function evaluateGrowth({ policy, variant, reference, current, identity, isAncestor, grantProof = () => null, now = Date.now() }) {
+function evaluateGrowth({ policy, variant, reference, current, identity, isAncestor, grantProof = () => null, transitionProof = () => null, changedInputs = () => [], now = Date.now() }) {
   validatePolicy(policy)
   const anchor = policy.anchors[variant]
   if (!anchor || !reference) invalid(`missing enrolled ${variant} reference`)
   const baseline = validateReceipt(anchor, reference, variant, identity.measurement_fingerprint, now)
-  if (!isAncestor(anchor.source_sha) || identity.report_toolchain !== anchor.report_toolchain
-      || identity.context_toolchain !== anchor.context_toolchain || identity.compiled_env_fingerprint !== anchor.compiled_env_fingerprint
-      || identity.expo_config_fingerprint !== anchor.expo_config_fingerprint) invalid('candidate context or ancestry differs from the enrolled reference')
+  if (!isAncestor(anchor.source_sha)) invalid('candidate ancestry differs from the enrolled reference')
+  // Checked before any receipt: no transition can carry the baseline to another compressor.
+  if (identity.report_toolchain !== anchor.report_toolchain && !COMPRESSOR.every(key => typeof identity.compressor?.[key] === 'string'
+      && identity.compressor[key] === reference.toolchain?.versions?.[key])) invalid('candidate compressor (Node/zlib/Brotli) differs from the enrolled reference; a reviewed anchor renewal is required')
+  const { effective, reviewed } = resolveContext({ policy, variant, anchor, isAncestor, transitionProof, now })
+  const changed = CONTEXT_FIELDS.filter(field => identity[field] !== effective[field])
+  if (changed.length) invalid(`candidate context differs from the enrolled reference (${changed.join(', ')}); a reviewed context transition is required, see docs/WORKFLOW_OPERATIONS.md`)
+  const named = namedInputs(policy, variant)
+  const unnamed = changedInputs(anchor.source_sha).filter(file => !named.has(file))
+  if (unnamed.length) invalid(`changed since the enrolled reference but not named by a reviewed context transition: ${unnamed.join(', ')}`)
   validateVector(current, 'candidate metrics')
   const grants = Object.fromEntries(METRICS.map(key => [key, 0]))
   const ids = new Set()
@@ -183,7 +279,7 @@ function evaluateGrowth({ policy, variant, reference, current, identity, isAnces
     if (ids.has(id)) invalid('duplicate grant')
     ids.add(id)
     if (grant.variant !== variant) continue
-    const allocation = validateGrant(grant, variant, anchor, isAncestor, grantProof(grant), now)
+    const allocation = validateGrant(grant, variant, anchor, isAncestor, grantProof(grant), now, reviewed, reference.toolchain?.versions)
     for (const key of METRICS) {
       grants[key] += allocation[key]
       if (!nonnegative(grants[key]) || grants[key] > GRANT_CAP[key]) invalid(`epoch grant cap exceeded for ${key}`)
@@ -240,6 +336,8 @@ function readGrantProof(root, grant) {
   const dir = path.join(root, 'config', 'bundle-growth', 'grants', `${grant.variant}-${grant.task}`)
   const before = path.join(dir,'before.json'), after = path.join(dir,'after.json'), runtime = fs.readFileSync(path.join(dir,'runtime.json'))
   const old = readReport(before), next = readReport(after)
+  // Reports do not carry the patch set, so the two source commits are compared instead.
+  if (changedMustName(root, old.sha, next.sha).length) invalid('feature grant evidence mixes toolchains')
   const reportMeasurement = report => {
     const bytes = execFileSync('git', ['show', `${report.sha}:config/bundle-budget.json`], { cwd: root })
     if (hash(bytes) !== report.config.fingerprint) invalid('feature grant config digest mismatch')
@@ -248,6 +346,16 @@ function readGrantProof(root, grant) {
   return { before: old, after: next, beforeMeasurement: reportMeasurement(old), afterMeasurement: reportMeasurement(next),
     runtime: JSON.parse(runtime.toString()),
     beforeDigest: hash(fs.readFileSync(before)), afterDigest: hash(fs.readFileSync(after)), runtimeDigest: hash(runtime) }
+}
+function readTransitionProof(root, transition) {
+  if (!Array.isArray(transition?.inputs) || !hex(transition?.base_sha, 40)) return null
+  const proof = {}
+  for (const input of transition.inputs) {
+    if (!safeInputPath(input?.path)) continue
+    try { proof[input.path] = hash(execFileSync('git', ['show', `${transition.base_sha}:${input.path}`], { cwd: root, stdio: ['ignore', 'pipe', 'ignore'] })) }
+    catch { proof[input.path] = null }
+  }
+  return proof
 }
 function inspectPortablePolicy(root, budget, now = Date.now()) {
   if (budget.growthPolicy !== POLICY_PATH) invalid('unexpected growth policy path')
@@ -265,10 +373,14 @@ function inspectPortablePolicy(root, budget, now = Date.now()) {
     const metrics = validateReceipt(anchor, reference, variant, measurement, now)
     // Validate the ledger even before a new build, without pretending that the
     // old reference is a fresh measurement of current code.
-    const result = evaluateGrowth({ policy, variant, reference, current: metrics, identity: anchor,
-      isAncestor: (sha, target = head) => gitAncestor(root,sha,target), grantProof: grant => readGrantProof(root,grant), now })
+    const isAncestor = (sha, target = head) => gitAncestor(root,sha,target)
+    const transitionProof = transition => readTransitionProof(root,transition)
+    // The ledger is checked against its own reviewed context, including transitions.
+    const { effective } = resolveContext({ policy, variant, anchor, isAncestor, transitionProof, now })
+    const result = evaluateGrowth({ policy, variant, reference, current: metrics, identity: { ...anchor, ...effective, compressor: reference.toolchain?.versions },
+      isAncestor, grantProof: grant => readGrantProof(root,grant), transitionProof, now })
     if (!result.pass) invalid('reference exceeds carried previous envelope')
-    summaries.push({ variant, anchor: anchor.source_sha, epoch: policy.epoch, toolchain: anchor.report_toolchain, expiry_days: result.expiry_days })
+    summaries.push({ variant, anchor: anchor.source_sha, epoch: policy.epoch, toolchain: effective.report_toolchain, expiry_days: result.expiry_days })
   }
   return summaries
 }
@@ -297,10 +409,11 @@ function evaluateCanonicalGrowth({ root, budget, budgetPath, htmlDir, current, r
   if (hash(oldConfigBytes) !== reference.config.fingerprint || (anchor.kind === LEGACY_BRIDGE_KIND && Object.hasOwn(JSON.parse(oldConfig),'growthPolicy')) || measurementFingerprint(JSON.parse(oldConfig)) !== anchor.measurement_fingerprint) invalid('historical config reference mismatch')
   if (anchor.kind === LEGACY_BRIDGE_KIND) validateLegacyAggregateBridge(reference,variant,JSON.parse(oldConfig))
   return evaluateGrowth({ policy, variant, reference, current, identity: {
-    measurement_fingerprint: measurementFingerprint(budget), report_toolchain: report.toolchain.fingerprint,
+    measurement_fingerprint: measurementFingerprint(budget), report_toolchain: report.toolchain.fingerprint, compressor: report.toolchain.versions,
     context_toolchain: context.toolchain_fingerprint, compiled_env_fingerprint: context.compiled_env_fingerprint,
     expo_config_fingerprint: context.expo_public_config_fingerprint,
-  }, isAncestor: (sha, target = report.sha) => gitAncestor(root, sha, target), grantProof: grant => readGrantProof(root, grant) })
+  }, isAncestor: (sha, target = report.sha) => gitAncestor(root, sha, target), grantProof: grant => readGrantProof(root, grant),
+  transitionProof: transition => readTransitionProof(root, transition), changedInputs: from => changedMustName(root, from, report.sha) })
 }
-module.exports = { POLICY_PATH, LEGACY_BRIDGE_KIND, validateLegacyAggregateBridge, METRICS, MAINTENANCE, GRANT_CAP, MAX_AGE_MS, hash, measurementFingerprint, extractMetrics,
+module.exports = { POLICY_PATH, LEGACY_BRIDGE_KIND, CONTEXT_FIELDS, TRACKED_INPUTS, changedMustName, namedInputs, resolveContext, readTransitionProof, validateLegacyAggregateBridge, METRICS, MAINTENANCE, GRANT_CAP, MAX_AGE_MS, hash, measurementFingerprint, extractMetrics,
   assertPolicyBoundary, validatePolicy, validateMeasurement, reportVariant, validateReceipt, evaluateGrowth, loadPolicy, loadReference, inspectPortablePolicy, evaluateCanonicalGrowth }
