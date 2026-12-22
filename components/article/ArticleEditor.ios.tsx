@@ -19,6 +19,7 @@ import {
 } from '@/utils/growthFunnelAnalytics';
 import UiIconButton from '@/components/ui/IconButton';
 import Button from '@/components/ui/Button';
+import ButtonGroup from '@/components/ui/ButtonGroup';
 import {
   ARTICLE_EDITOR_DEFAULT_AUTOSAVE_DELAY,
   ARTICLE_EDITOR_NATIVE_EDIT_SETTLE_MS,
@@ -481,12 +482,11 @@ const ArticleEditorIOS: React.FC<ArticleEditorProps> = ({
                 marginBottom: DESIGN_TOKENS.spacing.md,
               }}
             />
-            <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: DESIGN_TOKENS.spacing.sm }}>
+            <ButtonGroup align="end">
               <Button
                 onPress={() => setAnchorModalVisible(false)}
                 label={i18nT('common:action.cancel')}
                 variant="ghost"
-                size="sm"
               />
               <Button
                 onPress={() => {
@@ -505,9 +505,8 @@ const ArticleEditorIOS: React.FC<ArticleEditorProps> = ({
                 }}
                 label={i18nT('shared:components.article.ArticleEditor.vstavit_76329a70')}
                 variant="primary"
-                size="sm"
               />
-            </View>
+            </ButtonGroup>
           </View>
         </View>
         <ModalToastHost visible={anchorModalVisible} />

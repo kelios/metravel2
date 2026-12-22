@@ -7,6 +7,7 @@ import { Suspense, useEffect, useMemo } from 'react'
 import InstantSEO from '@/components/seo/LazyInstantSEO'
 import { NOT_FOUND_NAVIGATION_ID } from '@/components/layout/documentView'
 import Button from '@/components/ui/Button'
+import ButtonGroup from '@/components/ui/ButtonGroup'
 import { Text, View } from '@/components/ui/Themed'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useThemedColors } from '@/hooks/useTheme'
@@ -125,12 +126,18 @@ export function NotFoundContent() {
 
           {isWeb && <NotFoundRecoverySlot part="search" />}
 
-          <Button
-            variant="primary"
-            label={i18nT('shared:app.missing.na_glavnuyu_58d8ad67')}
-            style={styles.ctaButton}
-            onPress={() => router.replace('/')}
-          />
+          <ButtonGroup align="center" style={styles.ctaGroup}>
+            <Button
+              variant="ghost"
+              label={i18nT('shared:app.missing.nazad_50acffff')}
+              onPress={() => goBackOrReplace(router, '/')}
+            />
+            <Button
+              variant="primary"
+              label={i18nT('shared:app.missing.na_glavnuyu_58d8ad67')}
+              onPress={() => router.replace('/')}
+            />
+          </ButtonGroup>
 
           {isWeb && (
             <View
@@ -152,13 +159,6 @@ export function NotFoundContent() {
           )}
 
           {isWeb && <NotFoundRecoverySlot part="routes" />}
-
-          <Button
-            variant="ghost"
-            label={i18nT('shared:app.missing.nazad_50acffff')}
-            style={styles.ctaButtonSecondary}
-            onPress={() => goBackOrReplace(router, '/')}
-          />
         </View>
       </ScrollView>
     </>
@@ -192,13 +192,8 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) => StyleSheet.
     textAlign: 'center',
     maxWidth: 420,
   },
-  ctaButton: {
+  ctaGroup: {
     marginTop: DESIGN_TOKENS.spacing.lg,
-    minWidth: 200,
-  },
-  ctaButtonSecondary: {
-    marginTop: DESIGN_TOKENS.spacing.sm,
-    minWidth: 200,
   },
   catalogueNavigation: {
     marginTop: DESIGN_TOKENS.spacing.sm,

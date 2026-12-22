@@ -9,6 +9,7 @@ import MapIcon from '@/components/MapPage/MapIcon';
 import SegmentedControl from '@/components/MapPage/SegmentedControl';
 
 import Button from '@/components/ui/Button';
+import ButtonGroup from '@/components/ui/ButtonGroup';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import ImageCardMedia from '@/components/ui/ImageCardMedia';
 import MiniCalendar from '@/components/calendar/MiniCalendar';
@@ -523,24 +524,24 @@ export default function PlannedTripScreen() {
                   «⋯»; полноширинных кнопок в теле нет. Desktop: кнопки с подписями. */}
               {trip.isOwner && !headerMobile ? (
                 <View style={styles.ownerActions} {...SCREEN_HEADER_DESKTOP_PROPS}>
-                  <Button
-                    label={i18nT('trips:app.tabs.trips.plan.id.redaktirovat_poezdku_535ddda6')}
-                    variant="secondary"
-                    size="sm"
-                    onPress={handleStartEdit}
-                    icon={<Feather name="edit-2" size={15} color={colors.primaryDark} />}
-                    testID="trip-plan-edit"
-                  />
-                  <Button
-                    label={i18nT('trips:app.tabs.trips.plan.id.udalit_poezdku_32f59a60')}
-                    variant="danger"
-                    size="sm"
-                    onPress={() => setDeleteConfirmVisible(true)}
-                    loading={deleteTrip.isPending}
-                    disabled={deleteTrip.isPending}
-                    icon={<Feather name="trash-2" size={15} color={colors.textOnPrimary} />}
-                    testID="trip-plan-delete"
-                  />
+                  <ButtonGroup>
+                    <Button
+                      label={i18nT('trips:app.tabs.trips.plan.id.redaktirovat_poezdku_535ddda6')}
+                      variant="secondary"
+                      onPress={handleStartEdit}
+                      icon={<Feather name="edit-2" size={15} color={colors.primaryDark} />}
+                      testID="trip-plan-edit"
+                    />
+                    <Button
+                      label={i18nT('trips:app.tabs.trips.plan.id.udalit_poezdku_32f59a60')}
+                      variant="danger"
+                      onPress={() => setDeleteConfirmVisible(true)}
+                      loading={deleteTrip.isPending}
+                      disabled={deleteTrip.isPending}
+                      icon={<Feather name="trash-2" size={15} color={colors.textOnPrimary} />}
+                      testID="trip-plan-delete"
+                    />
+                  </ButtonGroup>
                 </View>
               ) : null}
               {deleteError ? (
@@ -919,24 +920,22 @@ export default function PlannedTripScreen() {
                   </Text>
                 ) : null}
 
-                <View style={styles.editActions}>
+                <ButtonGroup style={styles.editActions}>
+                  <Button
+                    label={i18nT('common:action.close')}
+                    onPress={handleCancelEdit}
+                    variant="ghost"
+                    disabled={updateTrip.isPending || coverUploadPending}
+                    testID="trip-plan-edit-cancel"
+                  />
                   <Button
                     label={i18nT('trips:app.tabs.trips.plan.id.sohranit_izmeneniya_ca17c0aa')}
                     onPress={handleSaveDetails}
                     loading={updateTrip.isPending}
                     disabled={updateTrip.isPending || coverUploadPending}
-                    size="sm"
                     testID="trip-plan-edit-save"
                   />
-                  <Button
-                    label={i18nT('common:action.close')}
-                    onPress={handleCancelEdit}
-                    variant="ghost"
-                    size="sm"
-                    disabled={updateTrip.isPending || coverUploadPending}
-                    testID="trip-plan-edit-cancel"
-                  />
-                </View>
+                </ButtonGroup>
               </View>
             ) : null}
 

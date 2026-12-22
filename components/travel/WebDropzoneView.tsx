@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, View, Text } from 'react-native';
 import type { useDropzone as UseDropzoneHook } from 'react-dropzone';
 import Feather from '@expo/vector-icons/Feather';
 import Button from '@/components/ui/Button';
+import ButtonGroup from '@/components/ui/ButtonGroup';
 import type { useThemedColors } from '@/hooks/useTheme';
 import { WEB_IMAGE_PICK_MAX_MB, WEB_SUPPORTED_UPLOAD_EXTENSIONS } from '@/components/travel/gallery/utils';
 import { translate as i18nT } from '@/i18n';
@@ -149,33 +150,25 @@ export const createWebDropzoneView = (
           data-testid="photo-upload-mobile-camera-input"
           style={{ display: 'none' }}
         />
-        <View style={styles.nativeActions}>
-          <View style={styles.nativeAction}>
-            <Button
-              variant="primary"
-              fullWidth
-              onPress={openFilePicker}
-              disabled={disabled}
-              loading={loading}
-              icon={<Feather name="image" size={16} color={colors.textOnPrimary} />}
-              label={i18nT('travel:components.travel.ImageGalleryComponent.vybrat_iz_galerei_fbf8b2e6')}
-              labelNumberOfLines={2}
-              testID="photo-upload-mobile-gallery-button"
-            />
-          </View>
-          <View style={styles.nativeAction}>
-            <Button
-              variant="outline"
-              fullWidth
-              onPress={() => cameraInputRef.current?.click()}
-              disabled={disabled || loading}
-              icon={<Feather name="camera" size={16} color={colors.text} />}
-              label={i18nT('travel:components.travel.ImageGalleryComponent.sdelat_foto_79fec14d')}
-              labelNumberOfLines={2}
-              testID="photo-upload-mobile-camera-button"
-            />
-          </View>
-        </View>
+        <ButtonGroup>
+          <Button
+            variant="outline"
+            onPress={() => cameraInputRef.current?.click()}
+            disabled={disabled || loading}
+            label={i18nT('travel:components.travel.ImageGalleryComponent.sdelat_foto_79fec14d')}
+            icon={<Feather name="camera" size={16} color={colors.text} />}
+            testID="photo-upload-mobile-camera-button"
+          />
+          <Button
+            variant="primary"
+            onPress={openFilePicker}
+            disabled={disabled}
+            loading={loading}
+            label={i18nT('travel:components.travel.ImageGalleryComponent.vybrat_iz_galerei_fbf8b2e6')}
+            icon={<Feather name="image" size={16} color={colors.textOnPrimary} />}
+            testID="photo-upload-mobile-gallery-button"
+          />
+        </ButtonGroup>
         {loadingState || preview}
         {replaceHint}
         {errorState}

@@ -2,6 +2,7 @@ import React from 'react'
 import { Platform, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import Button from '@/components/ui/Button'
+import ButtonGroup from '@/components/ui/ButtonGroup'
 import LinkPressable from '@/components/ui/LinkPressable'
 import InstantSEO from '@/components/seo/LazyInstantSEO'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
@@ -114,37 +115,34 @@ export function LoadError({ styles, seoBlock, errorMessage, errorStatus, onRetry
         <View style={styles.errorContainer} role="alert">
           <Text style={styles.errorTitle}>{title}</Text>
           <Text style={styles.errorText}>{text}</Text>
-          {offlineMissing ? (
+          <ButtonGroup align="center">
             <Button
-              onPress={onOpenSaved}
-              variant="primary"
-              label={i18nT('offline:openSaved')}
-              accessibilityLabel={i18nT('offline:openSaved')}
+              onPress={onGoHome}
+              variant={notFound ? 'primary' : 'ghost'}
+              label={i18nT('travel:components.travel.details.TravelDetailsErrorStates.na_glavnuyu_c35a9aeb')}
+              accessibilityLabel={i18nT('travel:components.travel.details.TravelDetailsErrorStates.na_glavnuyu_c35a9aeb')}
             />
-          ) : !notFound && (
-            <Button
-              onPress={onRetry}
-              variant="primary"
-              label={i18nT('travel:components.travel.details.TravelDetailsErrorStates.povtorit_5acae0b1')}
-              accessibilityLabel={i18nT('travel:components.travel.details.TravelDetailsErrorStates.povtorit_5acae0b1')}
-            />
-          )}
-          <Button
-            onPress={onGoHome}
-            variant={notFound ? 'primary' : 'ghost'}
-            style={notFound ? undefined : errorGoHomeButtonStyle}
-            label={i18nT('travel:components.travel.details.TravelDetailsErrorStates.na_glavnuyu_c35a9aeb')}
-            accessibilityLabel={i18nT('travel:components.travel.details.TravelDetailsErrorStates.na_glavnuyu_c35a9aeb')}
-          />
+            {offlineMissing ? (
+              <Button
+                onPress={onOpenSaved}
+                variant="primary"
+                label={i18nT('offline:openSaved')}
+                accessibilityLabel={i18nT('offline:openSaved')}
+              />
+            ) : !notFound && (
+              <Button
+                onPress={onRetry}
+                variant="primary"
+                label={i18nT('travel:components.travel.details.TravelDetailsErrorStates.povtorit_5acae0b1')}
+                accessibilityLabel={i18nT('travel:components.travel.details.TravelDetailsErrorStates.povtorit_5acae0b1')}
+              />
+            )}
+          </ButtonGroup>
         </View>
       </SafeAreaView>
     </>
   )
 }
-
-const errorGoHomeButtonStyle = {
-  marginTop: 12,
-} as const
 
 const searchLinkStyle = {
   minHeight: 44,

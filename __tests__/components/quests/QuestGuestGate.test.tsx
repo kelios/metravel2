@@ -1,3 +1,5 @@
+import { StyleSheet } from 'react-native'
+
 import { fireEvent, render } from '@testing-library/react-native'
 
 import QuestGuestGate from '@/components/quests/QuestGuestGate'
@@ -31,6 +33,18 @@ describe('QuestGuestGate', () => {
     expect(login.props.accessibilityRole).toBe('button')
     expect(register.props.accessibilityRole).toBe('button')
     expect(dismiss.props.accessibilityRole).toBe('button')
+  })
+
+  it('ставит действия в один ряд: второстепенное слева, вход справа', async () => {
+    const { getByTestId } = await setup()
+    const row = getByTestId('quest-guest-gate-login').parent
+
+    expect(StyleSheet.flatten(row?.props.style)).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap' })
+    expect(row?.children.map((child) => (typeof child === 'string' ? child : child.props.testID))).toEqual([
+      'quest-guest-gate-dismiss',
+      'quest-guest-gate-register',
+      'quest-guest-gate-login',
+    ])
   })
 
   it('fires the matching callback for each action', async () => {

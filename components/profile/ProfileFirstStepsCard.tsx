@@ -6,6 +6,7 @@ import type { UserRank } from '@/api/achievements'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useThemedColors } from '@/hooks/useTheme'
 import Button from '@/components/ui/Button'
+import ButtonGroup from '@/components/ui/ButtonGroup'
 import { translate as i18nT } from '@/i18n'
 
 
@@ -46,24 +47,20 @@ function ProfileFirstStepsCard({
         <Text style={styles.title}>{i18nT('profile:components.profile.ProfileFirstStepsCard.s_chego_nachat_19b582d7')}</Text>
         <Text style={styles.description}>
           {i18nT('profile:components.profile.ProfileFirstStepsCard.dobavte_pervyy_marshrut_ili_otkroyte_kvest_c_36989c35')}</Text>
-        <View style={styles.actions}>
-          <Button
-            label={i18nT('profile:components.profile.ProfileFirstStepsCard.sozdat_marshrut_cd4cd9b3')}
-            onPress={onCreateRoute}
-            variant="primary"
-            size="sm"
-            icon={<Feather name="map" size={15} color={colors.textOnPrimary} />}
-            accessibilityLabel={i18nT('profile:components.profile.ProfileFirstStepsCard.sozdat_pervyy_marshrut_9e1d0895')}
-          />
+        <ButtonGroup style={styles.actions}>
           <Button
             label={i18nT('profile:components.profile.ProfileFirstStepsCard.nachat_kvest_b9119ff2')}
             onPress={onStartQuest}
             variant="outline"
-            size="sm"
-            icon={<Feather name="flag" size={15} color={colors.primaryDark} />}
             accessibilityLabel={i18nT('profile:components.profile.ProfileFirstStepsCard.nachat_pervyy_kvest_74ad02e8')}
           />
-        </View>
+          <Button
+            label={i18nT('profile:components.profile.ProfileFirstStepsCard.sozdat_marshrut_cd4cd9b3')}
+            onPress={onCreateRoute}
+            variant="primary"
+            accessibilityLabel={i18nT('profile:components.profile.ProfileFirstStepsCard.sozdat_pervyy_marshrut_9e1d0895')}
+          />
+        </ButtonGroup>
       </View>
     </View>
   )
@@ -104,9 +101,6 @@ const getStyles = (colors: ReturnType<typeof useThemedColors>) =>
       color: colors.textMuted,
     },
     actions: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      gap: DESIGN_TOKENS.spacing.xs,
       paddingTop: DESIGN_TOKENS.spacing.xxs,
     },
   })

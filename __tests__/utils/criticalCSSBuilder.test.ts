@@ -12,7 +12,8 @@ describe('contribution banner CSS-first geometry (#3386)', () => {
     const css = buildCriticalCSS()
     for (const layout of Object.values(CONTRIBUTION_BANNER_LAYOUTS)) {
       expect(css).toContain(buildBreakpointLayoutCss(layout))
-      expect(css).toContain(`[data-bp-layout="${layout.scope}-action"]{width:auto !important}`)
+      // Ряд кнопок рисует ButtonGroup: от ширины вьюпорта он не зависит, правила в critical CSS нет.
+      expect(css).not.toContain(`[data-bp-layout="${layout.scope}-action"]`)
     }
     const positions = CONTRIBUTION_CONTAINER_LAYOUTS.map(layout => css.indexOf(buildBreakpointLayoutCss(layout)))
     expect(positions.every(position => position >= 0)).toBe(true)

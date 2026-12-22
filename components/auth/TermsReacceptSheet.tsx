@@ -6,6 +6,7 @@ import { acceptTerms } from '@/api/consent';
 import { queryKeys } from '@/api/queryKeys';
 import AuthTermsGate, { useAuthTermsAcceptance } from '@/components/auth/AuthTermsGate';
 import Button from '@/components/ui/Button';
+import ButtonGroup from '@/components/ui/ButtonGroup';
 import ModalSafeArea from '@/components/ui/ModalSafeArea';
 import { useAuth } from '@/context/AuthContext';
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme';
@@ -65,22 +66,23 @@ export default function TermsReacceptSheet({ userId }: TermsReacceptSheetProps) 
                 {i18nT('authStatic:terms.reaccept.error')}
               </Text>
             ) : null}
-            <Button
-              label={saving ? i18nT('authStatic:terms.reaccept.saving') : i18nT('authStatic:terms.reaccept.accept')}
-              onPress={handleAccept}
-              disabled={!terms.accepted || saving}
-              loading={saving}
-              variant="primary"
-              size="lg"
-              testID="terms-reaccept-accept"
-            />
-            <Button
-              label={i18nT('authStatic:terms.reaccept.logout')}
-              onPress={() => void logout()}
-              disabled={saving}
-              variant="ghost"
-              testID="terms-reaccept-logout"
-            />
+            <ButtonGroup align="end">
+              <Button
+                label={i18nT('authStatic:terms.reaccept.logout')}
+                onPress={() => void logout()}
+                disabled={saving}
+                variant="ghost"
+                testID="terms-reaccept-logout"
+              />
+              <Button
+                label={saving ? i18nT('authStatic:terms.reaccept.saving') : i18nT('authStatic:terms.reaccept.accept')}
+                onPress={handleAccept}
+                disabled={!terms.accepted || saving}
+                loading={saving}
+                variant="primary"
+                testID="terms-reaccept-accept"
+              />
+            </ButtonGroup>
           </View>
         </ScrollView>
       </ModalSafeArea>

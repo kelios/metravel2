@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 
 import Button from '@/components/ui/Button'
+import ButtonGroup from '@/components/ui/ButtonGroup'
 import ConfirmDialog from '@/components/ui/ConfirmDialog'
 import { Body } from '@/components/ui/Typography'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
@@ -165,13 +166,13 @@ export default function GameColoringCanvas({ src, filename }: { src: string; fil
           width: 16, height: 16, borderRadius: '50%', border: `2px solid ${colors.primary}`, backgroundColor: colors.surface,
         }} />}
       </div>
-      {ready && <View style={styles.row}>
-        <Button size="sm" variant="soft" icon={<Feather name="rotate-ccw" size={16} />}
+      {ready && <ButtonGroup>
+        <Button variant="soft" icon={<Feather name="rotate-ccw" size={16} />}
           label={t('gamesStatic:coloringUndo')} disabled={!canUndo} onPress={() => setHistory(previous => previous.length > 1 ? previous.slice(0, -1) : previous)} />
-        <Button size="sm" variant="soft" icon={<Feather name="x-circle" size={16} />}
+        <Button variant="soft" icon={<Feather name="x-circle" size={16} />}
           label={t('gamesStatic:coloringClear')} disabled={paint.size === 0} onPress={() => setConfirm(true)} />
-        <Button size="sm" icon={<Feather name="download" size={16} />} label={t('gamesStatic:coloringSave')} onPress={save} />
-      </View>}
+        <Button icon={<Feather name="download" size={16} />} label={t('gamesStatic:coloringSave')} onPress={save} />
+      </ButtonGroup>}
       {downloadFailed && <Body accessibilityRole="alert">{t('gamesStatic:coloringDownloadError')}</Body>}
       {confirm && <ConfirmDialog visible onClose={() => setConfirm(false)} onConfirm={() => {
         setHistory([new Map()])

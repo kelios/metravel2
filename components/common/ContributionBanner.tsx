@@ -9,6 +9,7 @@ import { useThemedColors, type ThemedColors } from '@/hooks/useTheme'
 import { useAuthStore } from '@/stores/authStore'
 import { ResponsiveContainer } from '@/components/layout'
 import Button from '@/components/ui/Button'
+import ButtonGroup from '@/components/ui/ButtonGroup'
 import LinkPressable from '@/components/ui/LinkPressable'
 import { buildExplicitLoginHref, buildRegistrationHref } from '@/utils/authNavigation'
 import { TRAVEL_NOTE_CREATE_HREF } from '@/utils/travelArticleCreateIntent'
@@ -246,34 +247,25 @@ function ContributionBanner({ variant = 'default', density = 'regular', campaign
                 <Feather name="arrow-right" size={16} color={colors.primaryText} />
               </LinkPressable>
             ) : (
-            <>
-            {!isAuthenticated && (
-              <Button
-                label={i18nT('shared:components.common.ContributionBanner.zaregistrirovatsya_f38770f0')}
-                onPress={handleRegister}
-                variant="primary"
-                size={isCompact ? 'sm' : 'md'}
-                fullWidth={isMobile}
-                icon={<Feather name="user-plus" size={16} color={colors.textOnPrimary} />}
-                iconPosition="left"
-                style={styles.primaryBtn}
-                {...breakpointLayoutProps(layout, 'action')}
-                accessibilityLabel={i18nT('shared:components.common.ContributionBanner.zaregistrirovatsya_i_dobavit_mesto_160382f2')}
-              />
-            )}
-            <Button
-              label={i18nT('shared:components.common.ContributionBanner.dobavit_mesto_fc32c378')}
-              onPress={handleAddPlace}
-              variant={isAuthenticated ? 'primary' : 'outline'}
-              size={isCompact ? 'sm' : 'md'}
-              fullWidth={isMobile}
-              icon={<Feather name="plus" size={16} color={isAuthenticated ? colors.textOnPrimary : colors.primary} />}
-              iconPosition="left"
-              style={isAuthenticated ? styles.primaryBtn : styles.outlineBtn}
-              {...breakpointLayoutProps(layout, 'action')}
-              accessibilityLabel={i18nT('shared:components.common.ContributionBanner.dobavit_mesto_na_kartu_b151a49c')}
-            />
-            </>
+              // Desktop: блок стоит в ряду с текстом, своей ширины у группы нет — кнопки по подписи.
+              <ButtonGroup fill={isMobile}>
+                <Button
+                  label={i18nT('shared:components.common.ContributionBanner.dobavit_mesto_fc32c378')}
+                  onPress={handleAddPlace}
+                  variant={isAuthenticated ? 'primary' : 'outline'}
+                  style={styles.action}
+                  accessibilityLabel={i18nT('shared:components.common.ContributionBanner.dobavit_mesto_na_kartu_b151a49c')}
+                />
+                {!isAuthenticated && (
+                  <Button
+                    label={i18nT('shared:components.common.ContributionBanner.zaregistrirovatsya_f38770f0')}
+                    onPress={handleRegister}
+                    variant="primary"
+                    style={styles.action}
+                    accessibilityLabel={i18nT('shared:components.common.ContributionBanner.zaregistrirovatsya_i_dobavit_mesto_160382f2')}
+                  />
+                )}
+              </ButtonGroup>
             )}
           </View>
         </View>
@@ -350,16 +342,10 @@ const createStyles = (colors: ThemedColors, isMobile: boolean, isCompact: boolea
     },
     buttons: {
       flexShrink: 0,
-      gap: 10,
       ...responsive('buttons'),
     },
-    primaryBtn: {
+    action: {
       borderRadius: DESIGN_TOKENS.radii.pill,
-      ...responsive('action'),
-    },
-    outlineBtn: {
-      borderRadius: DESIGN_TOKENS.radii.pill,
-      ...responsive('action'),
     },
   })
 }

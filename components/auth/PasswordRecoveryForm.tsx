@@ -2,6 +2,7 @@ import { createElement, useEffect, useId, useRef, useState } from 'react'
 import { Platform, StyleSheet, Text, TextInput, type TextInputInstance, View } from 'react-native'
 
 import Button from '@/components/ui/Button'
+import ButtonGroup from '@/components/ui/ButtonGroup'
 import FormFieldWithValidation from '@/components/forms/FormFieldWithValidation'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useThemedColors } from '@/hooks/useTheme'
@@ -122,20 +123,20 @@ export default function PasswordRecoveryForm({ initialEmail, onBack, requestRese
           {outcome.ok ? i18nT('errorsStatic:api.auth.passwordResetRequested') : outcome.message}
         </Text>
       )}
-      <Button
-        label={i18nT('authStatic:passwordRecovery.sendLink')}
-        onPress={() => void requestLink()}
-        loading={busy}
-        disabled={busy || !!outcome?.ok}
-        variant="primary"
-        size="lg"
-      />
-      <Button
-        label={i18nT('authStatic:passwordRecovery.backToLogin')}
-        onPress={onBack}
-        variant="outline"
-        size="md"
-      />
+      <ButtonGroup>
+        <Button
+          label={i18nT('authStatic:passwordRecovery.backToLogin')}
+          onPress={onBack}
+          variant="outline"
+        />
+        <Button
+          label={i18nT('authStatic:passwordRecovery.sendLink')}
+          onPress={() => void requestLink()}
+          loading={busy}
+          disabled={busy || !!outcome?.ok}
+          variant="primary"
+        />
+      </ButtonGroup>
     </View>
   )
 }

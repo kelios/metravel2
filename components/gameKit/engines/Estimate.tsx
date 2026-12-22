@@ -3,6 +3,8 @@ import { type GestureResponderEvent, type LayoutChangeEvent, Pressable, StyleShe
 import Feather from '@expo/vector-icons/Feather'
 
 import Button from '@/components/ui/Button'
+import ButtonGroup from '@/components/ui/ButtonGroup'
+import { useThemedColors } from '@/hooks/useTheme'
 import { formatInteger, formatNumber } from '@/i18n/format'
 import type { EstimateGame } from '../types'
 import { gameEstimateClamp, gameEstimateStars } from '../rules'
@@ -44,6 +46,7 @@ const trackPressX = (event: GestureResponderEvent): number => {
  */
 function Estimate({ game, onComplete }: Props) {
   const { styles, t, prefix, paper, turn } = useGameKit()
+  const colors = useThemedColors()
   const [index, setIndex] = useState(0)
   const { host, locked, answer, advance } = useGameTurn(index)
   const [stars, setStars] = useState<number[]>([])
@@ -155,27 +158,29 @@ function Estimate({ game, onComplete }: Props) {
           )}
         </>
       ) : host ? <ShowAnswerButton onPress={submit} /> : (
-        <View style={styles.columns}>
+        <ButtonGroup align="center">
           <Button
             disabled={locked}
-            style={local.step}
+            iconOnly
             label="−"
+            icon={<Feather name="minus" size={18} color={colors.text} />}
             variant="outline"
             onPress={() => set(value - question.step)}
             accessibilityLabel={t('game.estimate.less')}
             testID={`${prefix}-estimate-minus`}
           />
-          <Button disabled={locked} labelNumberOfLines={2} style={local.submit} label={t('game.estimate.submit')} onPress={submit} testID={`${prefix}-estimate-submit`} />
+          <Button disabled={locked} label={t('game.estimate.submit')} onPress={submit} testID={`${prefix}-estimate-submit`} />
           <Button
             disabled={locked}
-            style={local.step}
+            iconOnly
             label="+"
+            icon={<Feather name="plus" size={18} color={colors.text} />}
             variant="outline"
             onPress={() => set(value + question.step)}
             accessibilityLabel={t('game.estimate.more')}
             testID={`${prefix}-estimate-plus`}
           />
-        </View>
+        </ButtonGroup>
       )}
     </View>
   )
@@ -191,8 +196,6 @@ const local = StyleSheet.create({
   answer: { position: 'absolute', width: 4, height: 28, marginLeft: -2, borderRadius: 2, pointerEvents: 'none' },
   scaleRow: { flexDirection: 'row', justifyContent: 'space-between' },
   starRow: { flexDirection: 'row', gap: 4 },
-  step: { minWidth: 52 },
-  submit: { flex: 1, minWidth: 0 },
 })
 
 export default memo(Estimate)

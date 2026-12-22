@@ -2,6 +2,7 @@ import { Text, TextInput, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 
 import Button from '@/components/ui/Button';
+import ButtonGroup from '@/components/ui/ButtonGroup';
 import type { ThemedColors } from '@/hooks/useTheme';
 import { translate as i18nT } from '@/i18n';
 
@@ -56,29 +57,23 @@ export default function PublishModerationAdminPanel({
                     </Text>
                 )}
             </View>
-            <View style={styles.adminButtons}>
-                <Button
-                    label={i18nT('travel:components.travel.PublishModerationAdminPanel.odobrit_moderatsiyu_9291f287')}
-                    onPress={onApprove}
-                    icon={<Feather name="check-circle" size={20} color={colors.textOnPrimary} />}
-                    variant="primary"
-                    size="md"
-                    style={[styles.adminButton, styles.adminButtonApprove]}
-                    labelStyle={styles.adminButtonText}
-                    accessibilityLabel={i18nT('travel:components.travel.PublishModerationAdminPanel.odobrit_moderatsiyu_9291f287')}
-                />
+            <ButtonGroup style={styles.adminButtons}>
                 <Button
                     label={i18nT('travel:components.travel.PublishModerationAdminPanel.otklonit_09b10036')}
+                    icon={<Feather name="x-circle" size={16} color={colors.textOnPrimary} />}
                     onPress={isReasonMissing ? undefined : onReject}
                     disabled={isReasonMissing}
-                    icon={<Feather name="x-circle" size={20} color={colors.textOnPrimary} />}
                     variant="danger"
-                    size="md"
-                    style={[styles.adminButton, styles.adminButtonReject]}
-                    labelStyle={styles.adminButtonText}
                     accessibilityLabel={i18nT('travel:components.travel.PublishModerationAdminPanel.otklonit_moderatsiyu_bbccc89e')}
                 />
-            </View>
+                <Button
+                    label={i18nT('travel:components.travel.PublishModerationAdminPanel.odobrit_moderatsiyu_9291f287')}
+                    icon={<Feather name="check-circle" size={16} color={colors.textOnPrimary} />}
+                    onPress={onApprove}
+                    variant="primary"
+                    accessibilityLabel={i18nT('travel:components.travel.PublishModerationAdminPanel.odobrit_moderatsiyu_9291f287')}
+                />
+            </ButtonGroup>
         </View>
     );
 }

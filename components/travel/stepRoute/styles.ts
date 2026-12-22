@@ -115,9 +115,6 @@ export const createStyles = (colors: ReturnType<typeof useThemedColors>) => Styl
   manualPhotoRow: {
     marginBottom: DESIGN_TOKENS.spacing.sm,
     gap: DESIGN_TOKENS.spacing.xs,
-    ...(Platform.OS === 'web'
-      ? ({ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' } as any)
-      : null),
   },
   manualHiddenInput: {
     display: 'none',
@@ -184,9 +181,6 @@ export const createStyles = (colors: ReturnType<typeof useThemedColors>) => Styl
   },
   manualPointActionsRow: {
     marginTop: DESIGN_TOKENS.spacing.sm,
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    gap: DESIGN_TOKENS.spacing.sm,
   },
   filtersRow: {
     paddingHorizontal: DESIGN_TOKENS.spacing.md,

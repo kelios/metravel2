@@ -6,6 +6,7 @@ import { asBottomDimension, useFloatingAnchorPx, webFloatingAnchor } from '@/com
 import { useResponsive } from '@/hooks/useResponsive';
 import { useThemedColors } from '@/hooks/useTheme';
 import Button from '@/components/ui/Button';
+import ButtonGroup from '@/components/ui/ButtonGroup';
 import LinkPressable from '@/components/ui/LinkPressable';
 import { readConsent, writeConsent, ConsentState } from '@/utils/consent';
 import { clearAnalyticsIdentity } from '@/utils/analyticsContext';
@@ -196,7 +197,7 @@ function ConsentBanner() {
               </View>
             )}
           </LinkPressable>
-          <View style={[styles.choices, isMobile && styles.choicesMobile]}>
+          <ButtonGroup fill={false} style={styles.choices}>
             <Button
               label={i18nT('navigation:components.layout.ConsentBanner.otklonit_054e0823')}
               onPress={handleNecessaryOnly}
@@ -219,7 +220,7 @@ function ConsentBanner() {
               accessibilityLabel={i18nT('navigation:components.layout.ConsentBanner.prinyat_007a0122')}
               testID="consent-accept"
             />
-          </View>
+          </ButtonGroup>
         </View>
       </View>
     </View>
@@ -318,18 +319,12 @@ const styles = StyleSheet.create({
   buttonsRowMobile: {
     flexWrap: 'wrap',
   },
-  choices: {
-    flexDirection: 'row',
-    alignItems: 'stretch',
-    gap: DESIGN_TOKENS.spacing.xs,
-  },
   // Пара кнопок не сжимается уже своего текста: с базой 176 и `flexShrink: 1`
   // на 360–390 ей доставалось ~200 px, и «Отклонить» ломалось посреди слова
-  // («Отклонит / ь»). База по содержимому: не влезает рядом с «Подробнее» —
-  // ряд (`buttonsRowMobile`, wrap) уносит пару целиком на свою строку.
-  choicesMobile: {
-    flexBasis: 'auto',
-    flexGrow: 1,
+  // («Отклонит / ь»). Ширина по содержимому (`fill={false}`): не влезает рядом с
+  // «Подробнее» — ряд (`buttonsRowMobile`, wrap) уносит пару целиком на свою строку.
+  choices: {
+    alignSelf: 'auto',
     flexShrink: 0,
   },
   button: {
@@ -340,11 +335,7 @@ const styles = StyleSheet.create({
     // bump only these two to a ≥44px tap target without touching the shared sm variant.
     minHeight: 44,
   },
-  // Не `flex: 1` (база 0%): кнопка шириной по тексту, лишнее место делят поровну.
   buttonMobile: {
-    flexBasis: 'auto',
-    flexGrow: 1,
-    flexShrink: 0,
     minWidth: 44,
     paddingHorizontal: DESIGN_TOKENS.spacing.sm,
   },

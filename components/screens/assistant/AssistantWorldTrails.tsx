@@ -4,6 +4,7 @@ import Feather from '@expo/vector-icons/Feather'
 
 import { type AiWorldTrail, type LoadStep, monthRanges, roundAltitude, roundClimb, SAC_GRADE_LABEL } from '@/api/aiAssist/trailFacts'
 import UIButton from '@/components/ui/Button'
+import ButtonGroup from '@/components/ui/ButtonGroup'
 import NavigationLink from '@/components/ui/NavigationLink'
 import type { ThemedColors } from '@/hooks/useTheme'
 import { translate as i18nT } from '@/i18n'
@@ -154,35 +155,31 @@ function AssistantWorldTrailsComponent({ trails, styles, colors, layerUrl }: Pro
       <Text style={styles.worldNote} testID="assistant-world-attribution">
         {i18nT('aiAssistStatic:ask.worldAttribution')}
       </Text>
-      <View style={styles.noticeActions}>
+      {/* Без иконок: с ними «Условия OpenStreetMap» и «Об источниках данных» не делят ряд 360 px
+          (оценка `estimateButtonMinWidth`: 182 + 152 при 328 доступных) и встают столбиком. */}
+      <ButtonGroup>
         <UIButton
           variant="ghost"
-          size="sm"
           label={i18nT('aiAssistStatic:ask.worldLicense')}
-          icon={<Feather name="external-link" size={16} color={colors.primaryText} />}
           onPress={openLicense}
           testID="assistant-world-license"
         />
         {layerUrl ? (
           <UIButton
             variant="ghost"
-            size="sm"
             label={i18nT('aiAssistStatic:ask.worldLayer')}
-            icon={<Feather name="download" size={16} color={colors.primaryText} />}
             onPress={openLayer}
             testID="assistant-world-layer"
           />
         ) : null}
         <UIButton
           variant="ghost"
-          size="sm"
           label={i18nT(detailsOpen ? 'aiAssistStatic:ask.worldAttributionLess' : 'aiAssistStatic:ask.worldAttributionMore')}
           expanded={detailsOpen}
-          icon={<Feather name={detailsOpen ? 'chevron-up' : 'chevron-down'} size={16} color={colors.primaryText} />}
           onPress={toggleDetails}
           testID="assistant-world-attribution-toggle"
         />
-      </View>
+      </ButtonGroup>
       {detailsOpen ? (
         <Text style={styles.worldNote} testID="assistant-world-attribution-details">
           {i18nT('aiAssistStatic:ask.worldAttributionDetails')}

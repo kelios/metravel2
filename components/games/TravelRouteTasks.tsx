@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 
 import Button from '@/components/ui/Button'
+import ButtonGroup from '@/components/ui/ButtonGroup'
 import { Body, Heading } from '@/components/ui/Typography'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useThemedColors } from '@/hooks/useTheme'
@@ -50,10 +51,10 @@ function StopTask({ task, lang, travelId, owner, onDone }: {
       {open && <View style={styles.task}>
         <Heading level={4} lang={lang}>{task.title}</Heading>
         <Body lang={lang}>{task.instruction}</Body>
-        <View style={styles.actions}>
-          <Button label={t('gamesStatic:routeTaskDone')} variant={status === 'done' ? 'soft' : 'primary'} size="sm" onPress={() => updateStatus('done')} />
-          <Button label={t('gamesStatic:skip')} variant={status === 'skipped' ? 'soft' : 'tonal'} size="sm" onPress={() => updateStatus('skipped')} />
-        </View>
+        <ButtonGroup>
+          <Button label={t('gamesStatic:skip')} variant={status === 'skipped' ? 'soft' : 'tonal'} onPress={() => updateStatus('skipped')} />
+          <Button label={t('gamesStatic:routeTaskDone')} variant={status === 'done' ? 'soft' : 'primary'} onPress={() => updateStatus('done')} />
+        </ButtonGroup>
         <Body muted aria-live="polite">
           {status === 'done' && t('gamesStatic:routeTaskDoneStatus')}
           {status === 'skipped' && t('gamesStatic:routeTaskSkippedStatus')}
@@ -164,5 +165,4 @@ const styles = StyleSheet.create({
   stopName: { flex: 1 },
   task: { gap: spacing.sm, paddingBottom: spacing.sm },
   error: { alignItems: 'flex-start', gap: spacing.sm },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
 })

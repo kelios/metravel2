@@ -7,6 +7,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import type { PlannedTrip, RoutePoint } from '@/api/plannedTrips';
 import Button from '@/components/ui/Button';
+import ButtonGroup from '@/components/ui/ButtonGroup';
 import { useUpdateTripRoute } from '@/hooks/usePlannedTripsApi';
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme';
 import { translate as i18nT, translatePlural } from '@/i18n';
@@ -80,24 +81,22 @@ export function TripRouteDraftNotice({ save }: { save: TripRouteDraftSave }) {
   return (
     <View style={styles.failed} testID="trip-create-route-draft-failed" accessibilityLiveRegion="polite">
       <Text style={styles.error}>{i18nT('tripsStatic:tripCreate.routeDraftFailed')}</Text>
-      <View style={styles.actions}>
+      <ButtonGroup>
+        <Button
+          label={i18nT('tripsStatic:tripCreate.routeDraftSkip')}
+          onPress={save.skip}
+          variant="ghost"
+          disabled={save.pending}
+          testID="trip-create-route-draft-skip"
+        />
         <Button
           label={i18nT('tripsStatic:tripCreate.routeDraftRetry')}
           onPress={save.retry}
           loading={save.pending}
           disabled={save.pending}
-          size="sm"
           testID="trip-create-route-draft-retry"
         />
-        <Button
-          label={i18nT('tripsStatic:tripCreate.routeDraftSkip')}
-          onPress={save.skip}
-          variant="ghost"
-          size="sm"
-          disabled={save.pending}
-          testID="trip-create-route-draft-skip"
-        />
-      </View>
+      </ButtonGroup>
     </View>
   );
 }
@@ -107,5 +106,4 @@ const createStyles = (colors: ThemedColors) =>
     hint: { fontSize: 13, color: colors.textSecondary, lineHeight: 18 },
     failed: { gap: 8 },
     error: { color: colors.danger, fontSize: 13, fontWeight: '600', lineHeight: 18 },
-    actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   });

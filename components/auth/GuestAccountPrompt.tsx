@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router'
 
 import AuthBenefits from '@/components/auth/AuthBenefits'
 import Button from '@/components/ui/Button'
+import ButtonGroup from '@/components/ui/ButtonGroup'
 import { Heading } from '@/components/ui/Typography'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme'
@@ -46,7 +47,13 @@ export default function GuestAccountPrompt({ redirect, intent, title, titleLevel
       {titleLevel ? <Heading level={titleLevel} style={styles.title}>{title}</Heading> : <Text style={styles.title} accessibilityRole="header">{title}</Text>}
       <Text style={styles.subtitle}>{i18nT('authStatic:authScreen.guest.subtitle')}</Text>
       <AuthBenefits />
-      <View style={styles.actions}>
+      <ButtonGroup style={styles.actions}>
+        <Button
+          label={i18nT('authStatic:authScreen.guest.signIn')}
+          onPress={() => router.push(buildExplicitLoginHref({ redirect, intent }) as never)}
+          variant="secondary"
+          testID={`${testID}-login`}
+        />
         <Button
           label={i18nT('authStatic:authScreen.guest.createAccount')}
           onPress={() => {
@@ -54,19 +61,9 @@ export default function GuestAccountPrompt({ redirect, intent, title, titleLevel
             router.push(buildRegistrationHref({ redirect, intent }) as never)
           }}
           variant="primary"
-          size="lg"
-          fullWidth
           testID={`${testID}-register`}
         />
-        <Button
-          label={i18nT('authStatic:authScreen.guest.signIn')}
-          onPress={() => router.push(buildExplicitLoginHref({ redirect, intent }) as never)}
-          variant="secondary"
-          size="lg"
-          fullWidth
-          testID={`${testID}-login`}
-        />
-      </View>
+      </ButtonGroup>
     </View>
   )
 }
@@ -93,7 +90,6 @@ const createStyles = (colors: ThemedColors) =>
       lineHeight: 22,
     },
     actions: {
-      gap: DESIGN_TOKENS.spacing.sm,
       marginTop: DESIGN_TOKENS.spacing.sm,
     },
   })

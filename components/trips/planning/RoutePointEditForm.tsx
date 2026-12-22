@@ -14,6 +14,7 @@ import {
 } from '@/components/trips/planning/tripPlanFormatting';
 import { scrollPlannerNodeIntoView } from '@/components/trips/planning/scrollPlannerNodeIntoView';
 import Button from '@/components/ui/Button';
+import ButtonGroup from '@/components/ui/ButtonGroup';
 import type { ThemedColors } from '@/hooks/useTheme';
 import { translate as i18nT } from '@/i18n';
 import { isOvernightPoint } from '@/utils/overnightBooking';
@@ -220,7 +221,13 @@ export default function RoutePointEditForm({
         />
       ) : null}
       {editError ? <Text style={styles.errorText}>{editError}</Text> : null}
-      <View style={styles.editActions}>
+      <ButtonGroup>
+        <Button
+          label={i18nT('common:action.cancel')}
+          onPress={onCancel}
+          variant="ghost"
+          testID="route-builder-edit-cancel"
+        />
         <Button
           label={i18nT('trips:components.trips.planning.RouteBuilder.sohranit_tochku_467b8cde')}
           onPress={onSave}
@@ -228,23 +235,16 @@ export default function RoutePointEditForm({
           disabled={!editName.trim()}
           testID="route-builder-edit-save"
         />
-        <Button
-          label={i18nT('common:action.cancel')}
-          onPress={onCancel}
-          variant="ghost"
-          testID="route-builder-edit-cancel"
-        />
-      </View>
+      </ButtonGroup>
       {/* Перестановка живёт здесь в обеих раскладках: в строке точки рядом с
           названием помещаются только правка и удаление, а на 380px панели даже
           четыре иконки по 44dp оставляли тексту ~90px. Клавиатурный и a11y путь
           того же reorder остался на ручке перетаскивания. */}
-      <View style={styles.editActions}>
+      <ButtonGroup>
         <Button
           label={i18nT('trips:components.trips.planning.RouteBuilder.podnyat_tochku_vyshe_23208202')}
           onPress={() => onMove(editingIndex, -1)}
           variant="ghost"
-          size="sm"
           disabled={editingIndex === 0}
           icon={<Feather name="chevron-up" size={16} color={colors.text} />}
           testID={`route-builder-move-up-${editingIndex}`}
@@ -253,12 +253,11 @@ export default function RoutePointEditForm({
           label={i18nT('trips:components.trips.planning.RouteBuilder.opustit_tochku_nizhe_c1c13a3e')}
           onPress={() => onMove(editingIndex, 1)}
           variant="ghost"
-          size="sm"
           disabled={editingIndex === routeLength - 1}
           icon={<Feather name="chevron-down" size={16} color={colors.text} />}
           testID={`route-builder-move-down-${editingIndex}`}
         />
-      </View>
+      </ButtonGroup>
       {/* Удаление в мобильной раскладке есть только здесь: в строке точки его
           заменил чеврон сворачивания редактора. В `stack` кнопка удаления
           осталась в самой строке — второй такой же в форме быть не должно. */}

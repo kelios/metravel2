@@ -108,6 +108,20 @@ describe('TravelStatusButton — полный режим (default)', () => {
     expect(screen.getByRole('button', { name: 'Добавить в план' })).toBeTruthy()
   })
 
+  // #5313: в доле ряда телефона подпись с датой переносится внутри пилюли, а не выходит за край.
+  it('подпись с датой плана — один сжимаемый текст', async () => {
+    const { StyleSheet } = require('react-native')
+    useAuth.mockReturnValue(makeAuthMock(true, '1'))
+    useTravelStatus.mockReturnValue([currentEntry({ status: 'planned', plannedDate: '2026-05-12' })])
+    await render(<TravelStatusButton {...baseProps} />)
+
+    const [label] = screen.getByRole('button', { name: 'Планирую' }).children.filter(
+      (node) => typeof node !== 'string' && StyleSheet.flatten(node.props.style)?.fontWeight === '600',
+    )
+    expect(label).toHaveTextContent(/^Планирую · 12 мая 2026/)
+    expect(StyleSheet.flatten((label as any).props.style).flexShrink).toBe(1)
+  })
+
   // Ряд действий статьи на desktop: статус — 36 px чип, как соседние офлайн,
   // навигатор и GPX; по умолчанию кнопка остаётся 44 px.
   // #3192: у чипа нажимается прозрачная рамка 44 px — `hitSlop` тач-таргет не

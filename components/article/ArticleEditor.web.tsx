@@ -108,7 +108,6 @@ const WebEditor: React.FC<ArticleEditorProps & { editorRef?: any }> = ({
     const { width } = useResponsive();
     const isMobileChrome = chrome === 'mobile';
     const isCompactViewport = isMobileChrome || (width > 0 && width < 768);
-    const isSmallViewport = width > 0 && width < 480;
     const [html, setHtml] = useState(content);
     const [quillMountKey, setQuillMountKey] = useState(0);
     const [shouldLoadQuill, setShouldLoadQuill] = useState(() => {
@@ -261,8 +260,8 @@ const WebEditor: React.FC<ArticleEditorProps & { editorRef?: any }> = ({
 
     // Динамические стили на основе темы
     const dynamicStyles = useMemo(
-        () => getArticleEditorWebStyles(colors, { isCompactViewport, isSmallViewport }),
-        [colors, isCompactViewport, isSmallViewport]
+        () => getArticleEditorWebStyles(colors, { isCompactViewport }),
+        [colors, isCompactViewport]
     );
 
     useEffect(() => {

@@ -48,13 +48,6 @@ export const createStyles = (colors: ReturnType<typeof useThemedColors>) => Styl
     fontWeight: '800' as any,
     color: colors.text,
   },
-  bulkMapBarActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: DESIGN_TOKENS.spacing.sm,
-    justifyContent: 'flex-end',
-  },
   listContent: {
     paddingBottom: DESIGN_TOKENS.spacing.xl,
   },
@@ -250,9 +243,6 @@ export const createStyles = (colors: ReturnType<typeof useThemedColors>) => Styl
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.backgroundSecondary,
-  },
-  actionsButton: {
-    marginBottom: DESIGN_TOKENS.spacing.sm,
   },
   manualOverlay: {
     flex: 1,

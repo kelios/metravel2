@@ -144,7 +144,7 @@ describe('PointsListHeader — вкладка «Фильтры» (#3134)', () =>
     expect(onResetFilters).toHaveBeenCalledTimes(1)
   })
 
-  it('gives each action row the full width and the 44dp touch floor', async () => {
+  it('keeps the actions in one row with the 44dp touch floor', async () => {
     const { getByTestId } = await renderHeader({ canShowMapSettings: true })
 
     for (const testID of [
@@ -153,7 +153,11 @@ describe('PointsListHeader — вкладка «Фильтры» (#3134)', () =>
       'userpoints-map-settings-toggle',
     ]) {
       const style = StyleSheet.flatten(getByTestId(testID).props.style)
-      expect(style).toMatchObject({ width: '100%', minHeight: 44 })
+      expect(style).toMatchObject({ flexGrow: 1, flexBasis: 0, width: 'auto' })
+      expect(style.minHeight).toBeGreaterThanOrEqual(44)
     }
+    const row = getByTestId('userpoints-actions-open').parent
+    expect(StyleSheet.flatten(row?.props.style)).toMatchObject({ flexDirection: 'row' })
+    expect(getByTestId('userpoints-recommendations-open').parent).toBe(row)
   })
 })

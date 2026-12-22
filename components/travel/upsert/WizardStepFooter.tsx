@@ -5,6 +5,7 @@ import { useFocusEffect } from 'expo-router'
 
 import { asBottomDimension, useNativeBottomChromeOcclusion, useScrollBottomPadding } from '@/components/layout/bottomChromeInset'
 import Button from '@/components/ui/Button'
+import ButtonGroup from '@/components/ui/ButtonGroup'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useResponsive } from '@/hooks/useResponsive'
 import { useSafeAreaInsetsSafe } from '@/hooks/useSafeAreaInsetsSafe'
@@ -112,30 +113,29 @@ export const WizardStepFooter = React.memo(function WizardStepFooter({
       ]}
       testID="travel-wizard.step-footer"
     >
-      {onBack ? (
-        <Button
-          variant="outline"
-          label={i18nT('travel:components.travel.TravelWizardHeader.nazad_e9f56561')}
-          icon={<Feather name="arrow-left" size={16} color={colors.text} />}
-          onPress={onBack}
-          style={styles.backButton}
-          testID="travel-wizard.step-footer.back"
-          accessibilityLabel={i18nT('travel:components.travel.TravelWizardHeader.nazad_e9f56561')}
-        />
-      ) : null}
-
-      {onPrimary && primaryLabel ? (
-        <Button
-          variant="primary"
-          label={compactPrimaryLabel}
-          trailingIcon={<Feather name="arrow-right" size={16} color={colors.textOnPrimary} />}
-          onPress={onPrimary}
-          disabled={primaryDisabled}
-          style={styles.primaryButton}
-          testID={primaryTestID ?? 'travel-wizard.step-footer.primary'}
-          accessibilityLabel={primaryLabel}
-        />
-      ) : null}
+      <ButtonGroup align="end">
+        {onBack ? (
+          <Button
+            variant="outline"
+            label={i18nT('travel:components.travel.TravelWizardHeader.nazad_e9f56561')}
+            icon={<Feather name="arrow-left" size={16} color={colors.text} />}
+            onPress={onBack}
+            testID="travel-wizard.step-footer.back"
+            accessibilityLabel={i18nT('travel:components.travel.TravelWizardHeader.nazad_e9f56561')}
+          />
+        ) : null}
+        {onPrimary && primaryLabel ? (
+          <Button
+            variant="primary"
+            label={compactPrimaryLabel}
+            trailingIcon={<Feather name="arrow-right" size={16} color={colors.textOnPrimary} />}
+            onPress={onPrimary}
+            disabled={primaryDisabled}
+            testID={primaryTestID ?? 'travel-wizard.step-footer.primary'}
+            accessibilityLabel={primaryLabel}
+          />
+        ) : null}
+      </ButtonGroup>
     </View>
   )
 })
@@ -144,17 +144,8 @@ export default WizardStepFooter
 
 const styles = StyleSheet.create({
   container: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: DESIGN_TOKENS.spacing.sm,
     paddingHorizontal: DESIGN_TOKENS.spacing.md,
     paddingTop: DESIGN_TOKENS.spacing.sm,
     borderTopWidth: 1,
-  },
-  backButton: {
-    flexShrink: 0,
-  },
-  primaryButton: {
-    flex: 1,
   },
 })

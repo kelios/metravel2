@@ -5,6 +5,7 @@ import { Platform, StyleSheet, Text, TextInput, View } from 'react-native'
 import { PointListSkeleton } from '@/components/travel/TravelDetailSkeletons'
 import PointList from '@/components/travel/PointList'
 import Button from '@/components/ui/Button'
+import ButtonGroup from '@/components/ui/ButtonGroup'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useThemedColors } from '@/hooks/useTheme'
 import type { Travel } from '@/types/types'
@@ -221,7 +222,6 @@ export const TravelPointsBlock: React.FC<{
         {canExportPoints ? (
           <View style={styles.pointsExportWrap}>
             <View
-              style={styles.pointsExportActions}
               {...(Platform.OS === 'web'
                 ? ({
                     role: 'group',
@@ -230,43 +230,43 @@ export const TravelPointsBlock: React.FC<{
                   } as any)
                 : {})}
             >
-              <Button
-                label={i18nT('travel:components.travel.details.sections.TravelPointsBlock.gpx_560eddf5')}
-                size="sm"
-                variant="secondary"
-                icon={<Feather name="download" size={14} color={colors.text} />}
-                accessibilityLabel={i18nT('travel:components.travel.details.sections.TravelPointsBlock.skachat_vse_tochki_v_gpx_ecbc7d1f')}
-                testID="travel-points-export-gpx"
-                onPress={() => handleExportPoints('gpx')}
-                loading={exportingFormat === 'gpx'}
-                disabled={Boolean(exportingFormat)}
-                style={styles.pointsExportButton}
-                labelStyle={styles.pointsExportButtonText}
-              />
-              <Button
-                label={i18nT('travel:components.travel.details.sections.TravelPointsBlock.kml_ebbe16fa')}
-                size="sm"
-                variant="secondary"
-                icon={<Feather name="download" size={14} color={colors.text} />}
-                accessibilityLabel={i18nT('travel:components.travel.details.sections.TravelPointsBlock.skachat_vse_tochki_v_kml_dlya_organic_maps_i_3f382085')}
-                testID="travel-points-export-kml"
-                onPress={() => handleExportPoints('kml')}
-                loading={exportingFormat === 'kml'}
-                disabled={Boolean(exportingFormat)}
-                style={styles.pointsExportButton}
-                labelStyle={styles.pointsExportButtonText}
-              />
-              {!pointsOnly && <Button
-                label={i18nT('travel:components.travel.details.sections.TravelPointsBlock.google_ebcfc697')}
-                size="sm"
-                variant="secondary"
-                icon={<Feather name="map" size={14} color={colors.text} />}
-                accessibilityLabel={i18nT('travel:components.travel.details.sections.TravelPointsBlock.otkryt_vse_tochki_v_google_maps_67b6c145')}
-                testID="travel-points-open-google"
-                onPress={handleOpenGoogleMaps}
-                style={styles.pointsExportButton}
-                labelStyle={styles.pointsExportButtonText}
-              />}
+              {/* Действия блока прижаты вправо в шапке секции и не растягиваются на её ширину. */}
+              <ButtonGroup align="end" fill={false}>
+                <Button
+                  label={i18nT('travel:components.travel.details.sections.TravelPointsBlock.gpx_560eddf5')}
+                  variant="secondary"
+                  icon={<Feather name="download" size={14} color={colors.text} />}
+                  accessibilityLabel={i18nT('travel:components.travel.details.sections.TravelPointsBlock.skachat_vse_tochki_v_gpx_ecbc7d1f')}
+                  testID="travel-points-export-gpx"
+                  onPress={() => handleExportPoints('gpx')}
+                  loading={exportingFormat === 'gpx'}
+                  disabled={Boolean(exportingFormat)}
+                  style={styles.pointsExportButton}
+                  labelStyle={styles.pointsExportButtonText}
+                />
+                <Button
+                  label={i18nT('travel:components.travel.details.sections.TravelPointsBlock.kml_ebbe16fa')}
+                  variant="secondary"
+                  icon={<Feather name="download" size={14} color={colors.text} />}
+                  accessibilityLabel={i18nT('travel:components.travel.details.sections.TravelPointsBlock.skachat_vse_tochki_v_kml_dlya_organic_maps_i_3f382085')}
+                  testID="travel-points-export-kml"
+                  onPress={() => handleExportPoints('kml')}
+                  loading={exportingFormat === 'kml'}
+                  disabled={Boolean(exportingFormat)}
+                  style={styles.pointsExportButton}
+                  labelStyle={styles.pointsExportButtonText}
+                />
+                {!pointsOnly && <Button
+                  label={i18nT('travel:components.travel.details.sections.TravelPointsBlock.google_ebcfc697')}
+                  variant="secondary"
+                  icon={<Feather name="map" size={14} color={colors.text} />}
+                  accessibilityLabel={i18nT('travel:components.travel.details.sections.TravelPointsBlock.otkryt_vse_tochki_v_google_maps_67b6c145')}
+                  testID="travel-points-open-google"
+                  onPress={handleOpenGoogleMaps}
+                  style={styles.pointsExportButton}
+                  labelStyle={styles.pointsExportButtonText}
+                />}
+              </ButtonGroup>
             </View>
             <Text
               style={styles.pointsExportHint}

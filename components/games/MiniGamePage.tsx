@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'r
 import { StyleSheet, View, type ViewInstance } from 'react-native'
 
 import Button from '@/components/ui/Button'
+import ButtonGroup from '@/components/ui/ButtonGroup'
 import Chip from '@/components/ui/Chip'
 import { Body, Heading } from '@/components/ui/Typography'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
@@ -13,7 +14,7 @@ import { trackGameOpen, type GameSource } from '@/utils/gameAnalytics'
 import { focusView, revealView } from '@/utils/viewFocus'
 import MiniGameRuntime from './MiniGameRuntime'
 import GameFinale from './GameFinale'
-import GameIntro from './GameIntro'
+import GameIntro, { GAME_INTRO_BUTTONS } from './GameIntro'
 import { GameDriverNotice, GamePassPhoneSplash, GamePlayerBadge, GamePlayModeSheet } from './GamePlayModeSheet'
 import GameRoundFrame from './GameRoundFrame'
 import { gameEditionKey, gameProgressKey, type GameActivity } from './gameActivity'
@@ -219,16 +220,16 @@ export default function MiniGamePage(props: PageProps) {
       {!play ? (
         <>
           <GameIntro activity={activity} actions={(
-            <>
-              <Button label={t('gamesStatic:play')} size="sm" testID="mini-play" onPress={() => start(DEFAULT_GAME_PLAY)} />
+            <ButtonGroup style={GAME_INTRO_BUTTONS}>
               {!activity.quietMode && (
-                <>
-                  <Button label={t('gamesStatic:miniTeams')} size="sm" variant="soft" testID="mini-teams"
-                    onPress={() => start({ mode: 'teams', players: 2 })} />
-                  <Button label={t('gamesStatic:howWePlay')} size="sm" variant="soft" onPress={() => setShowSheet(true)} />
-                </>
+                <Button label={t('gamesStatic:howWePlay')} variant="soft" onPress={() => setShowSheet(true)} />
               )}
-            </>
+              {!activity.quietMode && (
+                <Button label={t('gamesStatic:miniTeams')} variant="soft" testID="mini-teams"
+                  onPress={() => start({ mode: 'teams', players: 2 })} />
+              )}
+              <Button label={t('gamesStatic:play')} testID="mini-play" onPress={() => start(DEFAULT_GAME_PLAY)} />
+            </ButtonGroup>
           )} />
           {!activity.quietMode && (
             <View style={styles.row}>

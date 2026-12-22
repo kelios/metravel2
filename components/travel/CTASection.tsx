@@ -15,6 +15,7 @@ import { METRICS } from '@/constants/layout';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { useThemedColors } from '@/hooks/useTheme';
 import Button from '@/components/ui/Button';
+import ButtonGroup from '@/components/ui/ButtonGroup';
 import AskAssistantButton from '@/components/assistant/AskAssistantButton';
 import { useRequireAuth } from '@/hooks/useRequireAuth';
 import { usePlanTripFromSource } from '@/hooks/usePlanTripFromSource';
@@ -126,38 +127,13 @@ function CTASection({ travel, onFavoriteToggle, surface = 'card' }: CTASectionPr
       lineHeight: 18,
     },
     buttonBase: {
-      width: '100%',
       borderRadius: DESIGN_TOKENS.radii.pill,
     },
     planButton: {
-      width: '100%',
       justifyContent: 'center',
     },
-    buttonLabel: {
-      fontSize: 15,
-      fontWeight: '600',
-    },
-    primaryButtonLabel: {
-      fontWeight: '700',
-      color: colors.textOnPrimary,
-    },
-    secondaryButtonLabel: {
-      color: colors.text,
-    },
-    outlineButton: {
-      borderWidth: 1,
-      borderColor: colors.primary,
-      backgroundColor: 'transparent',
-    },
-    favoriteButtonActive: {
-      backgroundColor: colors.primarySoft,
-      borderColor: colors.primary,
-    },
-    favoriteButtonLabel: {
+    outlineButtonLabel: {
       color: colors.primaryText,
-    },
-    buttonLabelMobile: {
-      fontSize: 14,
     },
   }), [colors, isMobile]);
 
@@ -179,25 +155,24 @@ function CTASection({ travel, onFavoriteToggle, surface = 'card' }: CTASectionPr
             <Text style={[styles.subtitle, isMobile && styles.subtitleMobile]}>
               {i18nT('travel:components.travel.CTASection.voydite_ili_zaregistriruytes_chtoby_dobavlya_d198a0d4')}</Text>
           </View>
-          <Button
-            label={i18nT('travel:components.travel.CTASection.voyti_registratsiya_6e7ee291')}
-            onPress={() => {
-              const articlePath = buildTravelPath(travel) ?? '/'
-              router.push(buildExplicitLoginHref({
-                intent: 'create-travel',
-                fallbackRedirect: articlePath,
-              }) as any)
-            }}
-            variant="primary"
-            size="md"
-            fullWidth
-            style={styles.buttonBase}
-            labelStyle={[styles.primaryButtonLabel, isMobile && styles.buttonLabelMobile]}
-            accessibilityLabel={i18nT('travel:components.travel.CTASection.voyti_ili_zaregistrirovatsya_otkroetsya_ekra_8e9d3bcd')}
-            testID="travel-guest-route-auth"
-          />
-          {/* #2897: ассистент не требует входа — гостю кнопка тоже нужна (под флагом). */}
-          <AskAssistantButton source={{ type: 'travel', id: Number(travel.id) }} fullWidth style={styles.buttonBase} />
+          <ButtonGroup>
+            {/* #2897: ассистент не требует входа — гостю кнопка тоже нужна (под флагом). */}
+            <AskAssistantButton source={{ type: 'travel', id: Number(travel.id) }} style={styles.buttonBase} />
+            <Button
+              label={i18nT('travel:components.travel.CTASection.voyti_registratsiya_6e7ee291')}
+              onPress={() => {
+                const articlePath = buildTravelPath(travel) ?? '/'
+                router.push(buildExplicitLoginHref({
+                  intent: 'create-travel',
+                  fallbackRedirect: articlePath,
+                }) as any)
+              }}
+              variant="primary"
+              style={styles.buttonBase}
+              accessibilityLabel={i18nT('travel:components.travel.CTASection.voyti_ili_zaregistrirovatsya_otkroetsya_ekra_8e9d3bcd')}
+              testID="travel-guest-route-auth"
+            />
+          </ButtonGroup>
         </View>
       </View>
     );
@@ -219,76 +194,54 @@ function CTASection({ travel, onFavoriteToggle, surface = 'card' }: CTASectionPr
             {i18nT('travel:components.travel.CTASection.organizuyte_poezdku_po_etomu_marshrutu_dobav_0521974b')}</Text>
         </View>
 
-        <Button
-          label={i18nT('travel:components.travel.CTASection.organizovat_poezdku_po_marshrutu_e7d6c073')}
-          onPress={handlePlanTripFromRoute}
-          variant="primary"
-          size="md"
-          fullWidth
-          icon={<Feather name="calendar" size={18} color={colors.textOnPrimary} />}
-          style={styles.buttonBase}
-          labelStyle={[styles.primaryButtonLabel, isMobile && styles.buttonLabelMobile]}
-          accessibilityLabel={i18nT('travel:components.travel.CTASection.organizovat_poezdku_po_etomu_marshrutu_otkro_4447378e')}
-          testID="travel-plan-trip-cta"
-          ref={plannerImpression.ref}
-        />
+        {/* Две группы, а не одна: `TravelStatusButton` и `AskAssistantButton` — обёртки без
+            `label`, группа не знает их самого длинного слова, и втроём в ряду оно рвалось бы. */}
+        <ButtonGroup>
+          {/* Кнопка "Добавить в план / Мой календарь" */}
+          <TravelStatusButton
+            travelId={travel.id}
+            travelTitle={travel.name}
+            travelUrl={buildTravelPath(travel) ?? ''}
+            travelImageUrl={travel.travel_image_thumb_url}
+            travelCountry={(travel as any).countryName}
+            travelYear={travel.year}
+            travelMonthName={travel.monthName}
+            style={styles.planButton}
+          />
+          <Button
+            label={isFavorite ? i18nT('travel:components.travel.CTASection.v_hochu_poehat_dd8f7eaf') : i18nT('travel:components.travel.CTASection.hochu_poehat_8624541b')}
+            onPress={handleFavorite}
+            variant="outline"
+            icon={<Feather name="heart" size={16} color={colors.primaryDark} />}
+            style={styles.buttonBase}
+            labelStyle={styles.outlineButtonLabel}
+            accessibilityLabel={isFavorite ? i18nT('travel:components.travel.CTASection.udalit_iz_hochu_poehat_8ca67aa0') : i18nT('travel:components.travel.CTASection.dobavit_v_hochu_poehat_1482c944')}
+          />
+        </ButtonGroup>
 
-        <Button
-          label={i18nT('travel:components.travel.CTASection.sozdat_avtorskiy_marshrut_94ab9f46')}
-          onPress={handleCreateTravel}
-          variant="outline"
-          size="md"
-          fullWidth
-          icon={<Feather name="plus-circle" size={18} color={colors.primaryDark} />}
-          style={[styles.buttonBase, styles.outlineButton]}
-          labelStyle={[
-            styles.buttonLabel,
-            styles.favoriteButtonLabel,
-            isMobile && styles.buttonLabelMobile,
-          ]}
-          accessibilityLabel={i18nT('travel:components.travel.CTASection.sozdat_avtorskiy_marshrut_otkroetsya_forma_s_8666f051')}
-        />
-
-        {/* Кнопка "Добавить в план / Мой календарь" */}
-        <TravelStatusButton
-          travelId={travel.id}
-          travelTitle={travel.name}
-          travelUrl={buildTravelPath(travel) ?? ''}
-          travelImageUrl={travel.travel_image_thumb_url}
-          travelCountry={(travel as any).countryName}
-          travelYear={travel.year}
-          travelMonthName={travel.monthName}
-          style={styles.planButton}
-        />
-
-        {/* #2897: «Спросить про этот маршрут» — контекстный вход в ассистента (только под флагом). */}
-        <AskAssistantButton source={{ type: 'travel', id: Number(travel.id) }} fullWidth style={styles.buttonBase} />
-
-        <Button
-          label={isFavorite ? i18nT('travel:components.travel.CTASection.v_hochu_poehat_dd8f7eaf') : i18nT('travel:components.travel.CTASection.hochu_poehat_8624541b')}
-          onPress={handleFavorite}
-          variant="outline"
-          size="md"
-          fullWidth
-          icon={
-            <Feather
-              name="heart"
-              size={18}
-              color={colors.primaryDark}
-            />
-          }
-          style={[
-            styles.buttonBase,
-            styles.outlineButton,
-            isFavorite && styles.favoriteButtonActive,
-          ]}
-          labelStyle={[
-            styles.buttonLabel,
-            styles.favoriteButtonLabel,
-            isMobile && styles.buttonLabelMobile,
-          ]}
-          accessibilityLabel={isFavorite ? i18nT('travel:components.travel.CTASection.udalit_iz_hochu_poehat_8ca67aa0') : i18nT('travel:components.travel.CTASection.dobavit_v_hochu_poehat_1482c944')}
-        />
+        <ButtonGroup>
+          {/* #2897: «Спросить про этот маршрут» — контекстный вход в ассистента (только под флагом). */}
+          <AskAssistantButton source={{ type: 'travel', id: Number(travel.id) }} style={styles.buttonBase} />
+          <Button
+            label={i18nT('travel:components.travel.CTASection.sozdat_avtorskiy_marshrut_94ab9f46')}
+            icon={<Feather name="plus-circle" size={16} color={colors.primaryDark} />}
+            onPress={handleCreateTravel}
+            variant="outline"
+            style={styles.buttonBase}
+            labelStyle={styles.outlineButtonLabel}
+            accessibilityLabel={i18nT('travel:components.travel.CTASection.sozdat_avtorskiy_marshrut_otkroetsya_forma_s_8666f051')}
+          />
+          <Button
+            label={i18nT('travel:components.travel.CTASection.organizovat_poezdku_po_marshrutu_e7d6c073')}
+            icon={<Feather name="calendar" size={16} color={colors.textOnPrimary} />}
+            onPress={handlePlanTripFromRoute}
+            variant="primary"
+            style={styles.buttonBase}
+            accessibilityLabel={i18nT('travel:components.travel.CTASection.organizovat_poezdku_po_etomu_marshrutu_otkro_4447378e')}
+            testID="travel-plan-trip-cta"
+            ref={plannerImpression.ref}
+          />
+        </ButtonGroup>
       </View>
     </View>
   );

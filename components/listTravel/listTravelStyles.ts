@@ -161,16 +161,6 @@ export const createStyles = (colors: ReturnType<typeof useThemedColors>, dockPad
       fontWeight: DESIGN_TOKENS.typography.weights.medium as any,
       textDecorationLine: 'none',
     },
-    exportBarButtons: {
-      flexDirection: 'row',
-      gap: DESIGN_TOKENS.spacing.sm,
-      alignItems: 'center',
-    },
-    exportBarButtonsMobile: {
-      flexDirection: 'column',
-      width: '100%',
-      alignItems: 'stretch',
-    },
     progressWrapper: {
       marginTop: DESIGN_TOKENS.spacing.sm,
     },

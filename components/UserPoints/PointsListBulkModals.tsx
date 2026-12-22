@@ -3,6 +3,7 @@ import { Modal, Pressable, Text, View } from 'react-native';
 import FormFieldWithValidation from '@/components/forms/FormFieldWithValidation';
 import SimpleMultiSelect from '@/components/forms/SimpleMultiSelect';
 import Button from '@/components/ui/Button';
+import ButtonGroup from '@/components/ui/ButtonGroup';
 import { PointStatus, STATUS_LABELS } from '@/types/userPoints';
 import { PointsListStyles } from './types';
 import { translate as i18nT } from '@/i18n'
@@ -67,24 +68,22 @@ export const PointsListBulkModals: React.FC<PointsListBulkModalsProps> = ({
             <Text style={styles.actionsTitle}>{i18nT('map:components.UserPoints.PointsListBulkModals.udalit_tochku_c48d576a')}</Text>
             <Text style={styles.modalSubtext}>{String(pointToDelete?.name ?? '')}</Text>
 
-            <Button
-              label={i18nT('common:action.delete')}
-              onPress={onConfirmPointDelete}
-              disabled={isBulkWorking}
-              loading={isBulkWorking}
-              accessibilityLabel={i18nT('common:action.delete')}
-              fullWidth
-              variant="danger"
-            />
-
-            <Button
-              label={i18nT('common:action.cancel')}
-              onPress={onClosePointDelete}
-              accessibilityLabel={i18nT('common:action.cancel')}
-              fullWidth
-              variant="ghost"
-              style={styles.modalSpacing}
-            />
+            <ButtonGroup align="end" style={styles.modalSpacing}>
+              <Button
+                label={i18nT('common:action.cancel')}
+                onPress={onClosePointDelete}
+                accessibilityLabel={i18nT('common:action.cancel')}
+                variant="ghost"
+              />
+              <Button
+                label={i18nT('common:action.delete')}
+                onPress={onConfirmPointDelete}
+                disabled={isBulkWorking}
+                loading={isBulkWorking}
+                accessibilityLabel={i18nT('common:action.delete')}
+                variant="danger"
+              />
+            </ButtonGroup>
           </View>
         </View>
       </Modal>
@@ -120,23 +119,21 @@ export const PointsListBulkModals: React.FC<PointsListBulkModalsProps> = ({
               />
             </FormFieldWithValidation>
 
-            <Button
-              label={i18nT('map:components.UserPoints.PointsListBulkModals.primenit_51a90795')}
-              onPress={onApplyBulkEdit}
-              disabled={isBulkWorking || selectedCount === 0}
-              loading={isBulkWorking}
-              accessibilityLabel={i18nT('map:components.UserPoints.PointsListBulkModals.primenit_51a90795')}
-              fullWidth
-            />
-
-            <Button
-              label={i18nT('common:action.cancel')}
-              onPress={onCloseBulkEdit}
-              accessibilityLabel={i18nT('common:action.cancel')}
-              fullWidth
-              variant="ghost"
-              style={styles.modalSpacing}
-            />
+            <ButtonGroup align="end" style={styles.modalSpacing}>
+              <Button
+                label={i18nT('common:action.cancel')}
+                onPress={onCloseBulkEdit}
+                accessibilityLabel={i18nT('common:action.cancel')}
+                variant="ghost"
+              />
+              <Button
+                label={i18nT('map:components.UserPoints.PointsListBulkModals.primenit_51a90795')}
+                onPress={onApplyBulkEdit}
+                disabled={isBulkWorking || selectedCount === 0}
+                loading={isBulkWorking}
+                accessibilityLabel={i18nT('map:components.UserPoints.PointsListBulkModals.primenit_51a90795')}
+              />
+            </ButtonGroup>
           </View>
         </View>
       </Modal>
@@ -158,24 +155,22 @@ export const PointsListBulkModals: React.FC<PointsListBulkModalsProps> = ({
             <Text style={styles.actionsTitle}>{i18nT('map:components.UserPoints.PointsListBulkModals.udalit_vybrannye_e97d9bbe')}</Text>
             <Text style={styles.modalSubtext}>{i18nT('map:components.UserPoints.PointsListBulkModals.budut_udaleny_625a665a', { value1: selectedCount })}</Text>
 
-            <Button
-              label={i18nT('common:action.delete')}
-              onPress={onDeleteSelected}
-              disabled={isBulkWorking}
-              loading={isBulkWorking}
-              accessibilityLabel={i18nT('common:action.delete')}
-              fullWidth
-              variant="danger"
-            />
-
-            <Button
-              label={i18nT('common:action.cancel')}
-              onPress={onCloseConfirmDeleteSelected}
-              accessibilityLabel={i18nT('common:action.cancel')}
-              fullWidth
-              variant="ghost"
-              style={styles.modalSpacing}
-            />
+            <ButtonGroup align="end" style={styles.modalSpacing}>
+              <Button
+                label={i18nT('common:action.cancel')}
+                onPress={onCloseConfirmDeleteSelected}
+                accessibilityLabel={i18nT('common:action.cancel')}
+                variant="ghost"
+              />
+              <Button
+                label={i18nT('common:action.delete')}
+                onPress={onDeleteSelected}
+                disabled={isBulkWorking}
+                loading={isBulkWorking}
+                accessibilityLabel={i18nT('common:action.delete')}
+                variant="danger"
+              />
+            </ButtonGroup>
           </View>
         </View>
       </Modal>
@@ -197,24 +192,22 @@ export const PointsListBulkModals: React.FC<PointsListBulkModalsProps> = ({
             <Text style={styles.actionsTitle}>{i18nT('map:components.UserPoints.PointsListBulkModals.udalit_vse_tochki_e0facc9e')}</Text>
             <Text style={styles.modalSubtext}>{i18nT('map:components.UserPoints.PointsListBulkModals.eto_deystvie_nelzya_otmenit_f93bb176')}</Text>
 
-            <Button
-              label={i18nT('map:components.UserPoints.PointsListBulkModals.udalit_vse_faada381')}
-              onPress={onDeleteAll}
-              disabled={isBulkWorking}
-              loading={isBulkWorking}
-              accessibilityLabel={i18nT('map:components.UserPoints.PointsListBulkModals.udalit_vse_faada381')}
-              fullWidth
-              variant="danger"
-            />
-
-            <Button
-              label={i18nT('common:action.cancel')}
-              onPress={onCloseConfirmDeleteAll}
-              accessibilityLabel={i18nT('common:action.cancel')}
-              fullWidth
-              variant="ghost"
-              style={styles.modalSpacing}
-            />
+            <ButtonGroup align="end" style={styles.modalSpacing}>
+              <Button
+                label={i18nT('common:action.cancel')}
+                onPress={onCloseConfirmDeleteAll}
+                accessibilityLabel={i18nT('common:action.cancel')}
+                variant="ghost"
+              />
+              <Button
+                label={i18nT('map:components.UserPoints.PointsListBulkModals.udalit_vse_faada381')}
+                onPress={onDeleteAll}
+                disabled={isBulkWorking}
+                loading={isBulkWorking}
+                accessibilityLabel={i18nT('map:components.UserPoints.PointsListBulkModals.udalit_vse_faada381')}
+                variant="danger"
+              />
+            </ButtonGroup>
           </View>
         </View>
       </Modal>

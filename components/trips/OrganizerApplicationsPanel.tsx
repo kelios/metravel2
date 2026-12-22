@@ -6,6 +6,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 import Feather from '@expo/vector-icons/Feather';
 
 import Button from '@/components/ui/Button';
+import ButtonGroup from '@/components/ui/ButtonGroup';
 import TripStatusBadge from '@/components/trips/TripStatusBadge';
 import type { TripApplication } from '@/api/publicTrips';
 import { useDecideApplication, useTripApplications } from '@/hooks/usePublicTripsApi';
@@ -98,32 +99,29 @@ function ApplicationRow({
       ) : null}
 
       {isDecidable(application) ? (
-        <View style={styles.actions}>
+        <ButtonGroup style={styles.actions}>
           <Button
-            label={i18nT('trips:components.trips.OrganizerApplicationsPanel.prinyat_28ac7eb9')}
-            size="sm"
-            onPress={() => onDecide('approve')}
-            loading={pending}
-            disabled={pending}
-            testID={`trip-application-${application.id}-approve`}
+            label={i18nT('trips:components.trips.OrganizerApplicationsPanel.vopros_626ba9ba')}
+            variant="ghost"
+            icon={<Feather name="message-circle" size={14} color={colors.primaryDark} />}
+            onPress={() => setAskOpen((v) => !v)}
+            testID={`trip-application-${application.id}-ask`}
           />
           <Button
             label={i18nT('trips:components.trips.OrganizerApplicationsPanel.otklonit_19f0ce3e')}
-            size="sm"
             variant="outline"
             onPress={() => onDecide('reject')}
             disabled={pending}
             testID={`trip-application-${application.id}-reject`}
           />
           <Button
-            label={i18nT('trips:components.trips.OrganizerApplicationsPanel.vopros_626ba9ba')}
-            size="sm"
-            variant="ghost"
-            icon={<Feather name="message-circle" size={14} color={colors.primaryDark} />}
-            onPress={() => setAskOpen((v) => !v)}
-            testID={`trip-application-${application.id}-ask`}
+            label={i18nT('trips:components.trips.OrganizerApplicationsPanel.prinyat_28ac7eb9')}
+            onPress={() => onDecide('approve')}
+            loading={pending}
+            disabled={pending}
+            testID={`trip-application-${application.id}-approve`}
           />
-        </View>
+        </ButtonGroup>
       ) : null}
 
       {askOpen ? (
@@ -234,7 +232,7 @@ const createStyles = (colors: ThemedColors) =>
     linkChipText: { fontSize: 12, color: colors.primaryText, flexShrink: 1 },
     unverifiedNote: { flexDirection: 'row', alignItems: 'flex-start', gap: 6 },
     unverifiedNoteText: { flex: 1, fontSize: 11, lineHeight: 15, color: colors.textMuted },
-    actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 2 },
+    actions: { marginTop: 2 },
     askHint: {
       fontSize: 13,
       lineHeight: 18,

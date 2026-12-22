@@ -8,6 +8,7 @@ import Feather from '@expo/vector-icons/Feather';
 
 import type { BookExportV2Counter, BookExportV2Job, BookExportV2JobStatus } from '@/api/bookExportApi';
 import UIButton from '@/components/ui/Button';
+import ButtonGroup from '@/components/ui/ButtonGroup';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import {
   fullBookErrorCode,
@@ -282,14 +283,13 @@ function FullBookJobStatus({ controller, dismissLabel, showErrorCode = false }: 
         </Text>
       ) : null}
 
-      <View style={styles.actions}>
+      <ButtonGroup>
         {downloadable ? (
           <UIButton
             label={i18nT('export:components.export.FullBookExport.download')}
             onPress={controller.download}
             loading={controller.isDownloading}
             disabled={controller.isDownloading}
-            size="sm"
             icon={<Feather name="download" size={15} color={colors.textOnPrimary} />}
           />
         ) : null}
@@ -300,7 +300,6 @@ function FullBookJobStatus({ controller, dismissLabel, showErrorCode = false }: 
             loading={controller.isCancelling}
             disabled={controller.isCancelling || job.status === 'cancel_requested'}
             variant="outline"
-            size="sm"
           />
         ) : null}
         {canRetry ? (
@@ -310,7 +309,6 @@ function FullBookJobStatus({ controller, dismissLabel, showErrorCode = false }: 
             loading={controller.isRetrying}
             disabled={controller.isRetrying}
             variant="outline"
-            size="sm"
           />
         ) : null}
         {!active ? (
@@ -318,10 +316,9 @@ function FullBookJobStatus({ controller, dismissLabel, showErrorCode = false }: 
             label={dismissLabel ?? i18nT('export:components.export.FullBookExport.dismiss')}
             onPress={controller.dismiss}
             variant="ghost"
-            size="sm"
           />
         ) : null}
-      </View>
+      </ButtonGroup>
     </View>
   );
 }

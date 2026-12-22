@@ -3,6 +3,7 @@ import { Modal, Pressable, Text, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 
 import Button from '@/components/ui/Button';
+import ButtonGroup from '@/components/ui/ButtonGroup';
 import { translate as i18nT } from '@/i18n'
 
 
@@ -56,55 +57,49 @@ export const PointsListActionsModal: React.FC<Props> = ({
 
           {exportError ? <Text style={styles.manualErrorText}>{exportError}</Text> : null}
 
-          <Button
-            label={i18nT('map:components.UserPoints.PointsListActionsModal.importirovat_tochki_2bbbff1c')}
-            onPress={onImport}
-            accessibilityLabel={i18nT('map:components.UserPoints.PointsListActionsModal.importirovat_tochki_2bbbff1c')}
-            fullWidth
-            style={styles.actionsButton}
-          />
-
-          <Button
-            label={isExporting ? i18nT('map:components.UserPoints.PointsListActionsModal.eksport_18ea80fc') : i18nT('map:components.UserPoints.PointsListActionsModal.eksportirovat_kml_98dccbc3')}
-            onPress={onExport}
-            accessibilityLabel={i18nT('map:components.UserPoints.PointsListActionsModal.eksportirovat_kml_98dccbc3')}
-            fullWidth
-            loading={isExporting}
-            style={styles.actionsButton}
-          />
-
-          <Button
-            label={i18nT('map:components.UserPoints.PointsListActionsModal.dobavit_vruchnuyu_05015f8e')}
-            onPress={onOpenManualAdd}
-            accessibilityLabel={i18nT('map:components.UserPoints.PointsListActionsModal.dobavit_vruchnuyu_05015f8e')}
-            fullWidth
-            style={styles.actionsButton}
-          />
-
-          <Button
-            label={i18nT('map:components.UserPoints.PointsListActionsModal.vybrat_tochki_11cd887a')}
-            onPress={onStartSelection}
-            accessibilityLabel={i18nT('map:components.UserPoints.PointsListActionsModal.vybrat_tochki_11cd887a')}
-            fullWidth
-            style={styles.actionsButton}
-          />
-
-          <Button
-            label={i18nT('map:components.UserPoints.PointsListActionsModal.udalit_vse_tochki_f78e6889')}
-            onPress={onDeleteAll}
-            accessibilityLabel={i18nT('map:components.UserPoints.PointsListActionsModal.udalit_vse_tochki_f78e6889')}
-            fullWidth
-            variant="danger"
-            style={styles.actionsButton}
-          />
-
-          <Button
-            label={i18nT('common:action.cancel')}
-            onPress={onClose}
-            accessibilityLabel={i18nT('common:action.cancel')}
-            fullWidth
-            variant="ghost"
-          />
+          {/*
+            Не `ActionListSheet`: лист закрывается по нажатию на пункт, а экспорт
+            показывает ход и ошибку в этом же открытом меню.
+          */}
+          <ButtonGroup>
+            <Button
+              label={i18nT('map:components.UserPoints.PointsListActionsModal.importirovat_tochki_2bbbff1c')}
+              onPress={onImport}
+              accessibilityLabel={i18nT('map:components.UserPoints.PointsListActionsModal.importirovat_tochki_2bbbff1c')}
+            />
+            <Button
+              label={isExporting ? i18nT('map:components.UserPoints.PointsListActionsModal.eksport_18ea80fc') : i18nT('map:components.UserPoints.PointsListActionsModal.eksportirovat_kml_98dccbc3')}
+              onPress={onExport}
+              accessibilityLabel={i18nT('map:components.UserPoints.PointsListActionsModal.eksportirovat_kml_98dccbc3')}
+              loading={isExporting}
+            />
+          </ButtonGroup>
+          <ButtonGroup style={styles.modalSpacing}>
+            <Button
+              label={i18nT('map:components.UserPoints.PointsListActionsModal.dobavit_vruchnuyu_05015f8e')}
+              onPress={onOpenManualAdd}
+              accessibilityLabel={i18nT('map:components.UserPoints.PointsListActionsModal.dobavit_vruchnuyu_05015f8e')}
+            />
+            <Button
+              label={i18nT('map:components.UserPoints.PointsListActionsModal.vybrat_tochki_11cd887a')}
+              onPress={onStartSelection}
+              accessibilityLabel={i18nT('map:components.UserPoints.PointsListActionsModal.vybrat_tochki_11cd887a')}
+            />
+          </ButtonGroup>
+          <ButtonGroup style={styles.modalSpacing}>
+            <Button
+              label={i18nT('common:action.cancel')}
+              onPress={onClose}
+              accessibilityLabel={i18nT('common:action.cancel')}
+              variant="ghost"
+            />
+            <Button
+              label={i18nT('map:components.UserPoints.PointsListActionsModal.udalit_vse_tochki_f78e6889')}
+              onPress={onDeleteAll}
+              accessibilityLabel={i18nT('map:components.UserPoints.PointsListActionsModal.udalit_vse_tochki_f78e6889')}
+              variant="danger"
+            />
+          </ButtonGroup>
         </View>
       </View>
     </Modal>

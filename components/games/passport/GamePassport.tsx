@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 
 import Button from '@/components/ui/Button'
+import ButtonGroup from '@/components/ui/ButtonGroup'
 import LinkPressable from '@/components/ui/LinkPressable'
 import { Body, Heading } from '@/components/ui/Typography'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
@@ -49,18 +50,18 @@ function PassportActions({ total }: { total: number }) {
   }
   return (
     <>
-      <View style={styles.row}>
+      <ButtonGroup>
         <Button
-          testID="game-passport-pdf" label={t('gamesStatic:passportBooklet')} variant="soft" size="sm"
+          testID="game-passport-pdf" label={t('gamesStatic:passportBooklet')} variant="soft"
           icon={<Feather name="download" size={16} color={colors.primaryText} aria-hidden />}
           onPress={() => { void download() }}
         />
         <Button
-          testID="game-passport-share" label={t('gamesStatic:passportShare')} variant="soft" size="sm" loading={busy}
+          testID="game-passport-share" label={t('gamesStatic:passportShare')} variant="soft" loading={busy}
           icon={<Feather name="share-2" size={16} color={colors.primaryText} aria-hidden />}
           onPress={() => { void share() }}
         />
-      </View>
+      </ButtonGroup>
       {notice && <Body variant="small" aria-live="polite">{messages[notice]}</Body>}
     </>
   )

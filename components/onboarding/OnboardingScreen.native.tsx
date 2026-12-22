@@ -5,7 +5,6 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import {
-  Pressable,
   StyleSheet,
   Text,
   View,
@@ -14,6 +13,8 @@ import {
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import Feather from '@expo/vector-icons/Feather'
 
+import Button from '@/components/ui/Button'
+import ButtonGroup from '@/components/ui/ButtonGroup'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useThemedColors } from '@/hooks/useTheme'
 import { hapticImpact } from '@/utils/haptics'
@@ -116,35 +117,23 @@ export default function OnboardingScreen() {
           ))}
         </View>
 
-        <Pressable
-          style={styles.primaryButton}
-          onPress={onNext}
-          accessibilityRole="button"
-          accessibilityLabel={isLast ? i18nT('shared:components.onboarding.OnboardingScreen.nachat_f0b6b299') : i18nT('shared:components.onboarding.OnboardingScreen.dalee_4fb75bfb')}
-        >
-          <Text style={styles.primaryButtonText}>
-            {isLast ? i18nT('shared:components.onboarding.OnboardingScreen.nachat_f0b6b299') : i18nT('shared:components.onboarding.OnboardingScreen.dalee_4fb75bfb')}
-          </Text>
-          <Feather
-            name={isLast ? 'check' : 'arrow-right'}
-            size={18}
-            color={colors.textOnPrimary}
+        <ButtonGroup align="center">
+          {!isLast ? (
+            <Button
+              label={i18nT('shared:components.onboarding.OnboardingScreen.propustit_f77c246d')}
+              onPress={onSkip}
+              variant="ghost"
+              accessibilityLabel={i18nT('shared:components.onboarding.OnboardingScreen.propustit_onbording_fe00491b')}
+            />
+          ) : null}
+          <Button
+            label={isLast ? i18nT('shared:components.onboarding.OnboardingScreen.nachat_f0b6b299') : i18nT('shared:components.onboarding.OnboardingScreen.dalee_4fb75bfb')}
+            onPress={onNext}
+            variant="primary"
+            icon={<Feather name={isLast ? 'check' : 'arrow-right'} size={18} color={colors.textOnPrimary} />}
+            iconPosition="right"
           />
-        </Pressable>
-
-        {!isLast ? (
-          <Pressable
-            style={styles.skipButton}
-            onPress={onSkip}
-            accessibilityRole="button"
-            accessibilityLabel={i18nT('shared:components.onboarding.OnboardingScreen.propustit_onbording_fe00491b')}
-            hitSlop={8}
-          >
-            <Text style={styles.skipText}>{i18nT('shared:components.onboarding.OnboardingScreen.propustit_f77c246d')}</Text>
-          </Pressable>
-        ) : (
-          <View style={styles.skipSpacer} />
-        )}
+        </ButtonGroup>
       </View>
     </View>
   )
@@ -205,33 +194,5 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) =>
     dotActive: {
       width: 22,
       backgroundColor: colors.primary,
-    },
-    primaryButton: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: DESIGN_TOKENS.spacing.xs,
-      alignSelf: 'stretch',
-      paddingVertical: DESIGN_TOKENS.spacing.sm,
-      borderRadius: DESIGN_TOKENS.radii.md,
-      backgroundColor: colors.primary,
-      minHeight: DESIGN_TOKENS.touchTarget.minHeight,
-    },
-    primaryButtonText: {
-      ...DESIGN_TOKENS.typography.scale.bodyStrong,
-      color: colors.textOnPrimary,
-    },
-    skipButton: {
-      marginTop: DESIGN_TOKENS.spacing.xs,
-      paddingVertical: DESIGN_TOKENS.spacing.xs,
-      minHeight: DESIGN_TOKENS.touchTarget.minHeight,
-      justifyContent: 'center',
-    },
-    skipText: {
-      ...DESIGN_TOKENS.typography.scale.body,
-      color: colors.textMuted,
-    },
-    skipSpacer: {
-      height: DESIGN_TOKENS.touchTarget.minHeight + DESIGN_TOKENS.spacing.xs,
     },
   })

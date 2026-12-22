@@ -301,24 +301,12 @@ export const createSettingsStyles = (
       height: '100%',
     },
     avatarPickerButtons: {
-      gap: 10,
-      ...Platform.select({
-        web: {
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'flex-start',
-        } as any,
-      }),
+      alignSelf: 'auto',
+      flexShrink: 1,
     },
-    avatarButtonWeb: {
-      minWidth: 160,
-    },
-    avatarAction: {
-      ...Platform.select({
-        web: {
-          width: 180,
-        },
-      }),
+    telegramActions: {
+      gap: 8,
+      alignItems: 'flex-start',
     },
     dangerButton: {
       flexDirection: 'row',
@@ -332,17 +320,6 @@ export const createSettingsStyles = (
       backgroundColor: colors.surface,
     },
     dangerButtonText: {
-      fontSize: 14,
-      fontWeight: '700',
-      color: colors.danger,
-    },
-    // Необратимое действие не должно быть самой заметной кнопкой экрана —
-    // тот же outline-стиль, что у остальных danger-кнопок (Выйти, Очистить…).
-    deleteAccountButton: {
-      borderColor: colors.danger,
-      backgroundColor: colors.surface,
-    },
-    deleteAccountButtonText: {
       fontSize: 14,
       fontWeight: '700',
       color: colors.danger,

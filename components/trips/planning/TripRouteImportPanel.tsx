@@ -5,6 +5,7 @@ import type { PlannedTripRouteFile } from '@/api/plannedTripRoutes';
 import type { RouteGeometry, RoutePoint } from '@/api/plannedTrips';
 import TripRouteImportMap from './TripRouteImportMap';
 import Button from '@/components/ui/Button';
+import ButtonGroup from '@/components/ui/ButtonGroup';
 import { SelectionGroup } from '@/components/ui/SelectionGroup';
 import { DESIGN_COLORS, DESIGN_TOKENS } from '@/constants/designSystem';
 import { formatInteger } from '@/i18n/format';
@@ -403,15 +404,7 @@ function TripRouteImportPanel({
             </Text>
           ) : null}
 
-          <View style={styles.actions}>
-            <Button
-              label={t('tripsStatic:plan.routeImport.replace')}
-              onPress={() => handleApply('replace')}
-              disabled={disabled}
-              variant="primary"
-              labelNumberOfLines={2}
-              testID="trip-route-import-replace"
-            />
+          <ButtonGroup>
             <Button
               label={t('tripsStatic:plan.routeImport.append')}
               onPress={() => handleApply('append')}
@@ -428,7 +421,15 @@ function TripRouteImportPanel({
               labelNumberOfLines={2}
               testID="trip-route-import-original-only"
             />
-          </View>
+            <Button
+              label={t('tripsStatic:plan.routeImport.replace')}
+              onPress={() => handleApply('replace')}
+              disabled={disabled}
+              variant="primary"
+              labelNumberOfLines={2}
+              testID="trip-route-import-replace"
+            />
+          </ButtonGroup>
         </View>
       ) : null}
     </View>
@@ -483,7 +484,6 @@ const createStyles = (colors: ThemedColors) => StyleSheet.create({
   },
   // flex:1 — обязателен: без него Text в row усекается системным ellipsis Android.
   waypointText: { flex: 1, color: colors.text, fontSize: 13, lineHeight: 18 },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: DESIGN_TOKENS.spacing.sm },
 });
 
 export default React.memo(TripRouteImportPanel);

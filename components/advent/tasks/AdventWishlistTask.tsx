@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 
 import Button from '@/components/ui/Button'
+import ButtonGroup from '@/components/ui/ButtonGroup'
 import ImageCardMedia from '@/components/ui/ImageCardMedia'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import type { AdventPaperPalette } from '@/constants/adventVisuals'
@@ -130,14 +131,11 @@ function AdventWishlistTask({ game, onOpenLink }: Props) {
                   {place.country ? <Text style={styles.meta}>{place.country}</Text> : null}
                 </View>
               </View>
-              <View style={own.actions}>
+              <ButtonGroup>
                 <Button
-                  labelNumberOfLines={2}
-                  style={own.action}
                   label={visitedLabel}
                   accessibilityLabel={i18nT('adventStatic:game.wishlist.a11y', { value1: place.title, value2: visitedLabel })}
                   variant={isVisited ? 'soft' : 'outline'}
-                  size="sm"
                   icon={<Feather name={isVisited ? 'flag' : 'plus'} size={14} color={paper.success} />}
                   loading={rowPending && pending.status === 'visited'}
                   disabled={pending !== null || !synced}
@@ -145,19 +143,16 @@ function AdventWishlistTask({ game, onOpenLink }: Props) {
                   testID={`advent-wishlist-visited-${place.travelId}`}
                 />
                 <Button
-                  labelNumberOfLines={2}
-                  style={own.action}
                   label={wishlistLabel}
                   accessibilityLabel={i18nT('adventStatic:game.wishlist.a11y', { value1: place.title, value2: wishlistLabel })}
                   variant={isWished ? 'soft' : 'outline'}
-                  size="sm"
                   icon={<Feather name={isWished ? 'heart' : 'plus'} size={14} color={paper.gold} />}
                   loading={rowPending && pending.status === 'wishlist'}
                   disabled={pending !== null || !synced}
                   onPress={() => void choose(place, 'wishlist')}
                   testID={`advent-wishlist-toggle-${place.travelId}`}
                 />
-              </View>
+              </ButtonGroup>
             </View>
           )
         })}
@@ -217,8 +212,6 @@ const createStyles = (paper: AdventPaperPalette) =>
     },
     image: { width: '100%', height: '100%' },
     body: { flex: 1, minWidth: 0, gap: 2 },
-    actions: { flexDirection: 'row', flexWrap: 'wrap', gap: DESIGN_TOKENS.spacing.xs },
-    action: { flexGrow: 1, flexShrink: 1, flexBasis: 140, maxWidth: '100%' },
     rowButton: { maxWidth: '100%' },
   })
 

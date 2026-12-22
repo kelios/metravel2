@@ -2,6 +2,7 @@ import React,{useCallback,useEffect,useId,useRef,useState} from 'react';
 import Feather from '@expo/vector-icons/Feather';
 import {useFocusEffect} from 'expo-router';
 import Button from '@/components/ui/Button';
+import ButtonGroup from '@/components/ui/ButtonGroup';
 import {DESIGN_TOKENS} from '@/constants/designSystem';
 import {formatNumber,getActiveLocale} from '@/i18n';
 import {useTranslation} from '@/i18n/LocaleProvider';
@@ -147,20 +148,18 @@ export default function CoverPersonalizationEditor({book,profileId}:{book:Publis
       <select value={mode} style={fieldStyle} onChange={event=>{invalidate();setMode(event.target.value as CoverOutputMode);}}>{modes.map(value=><option key={value} value={value}>{value==='read'?t('books:read'):value==='print-shop'?t('books:shop'):t('books:rings')}</option>)}</select>
     </label>
     <p>{t('books:coverNoSewn')}</p>
-    <div className="ready-books-controls">
+    <ButtonGroup style={{marginVertical:DESIGN_TOKENS.spacing.md}}>
       <Button ref={generateButton} label={busy===identity?t('books:coverGenerating'):selectedError?t('books:retry'):t('books:coverGenerate')} disabled={busy===identity||coveragePending||!!glyphWarning} icon={<Feather name="type" size={18} color={colors.bookPageAccent}/>} onPress={()=>void generate()}/>
-      {available&&<>
-        <Button label={t('books:coverPreviewPdf')} variant="outline" icon={<Feather name="eye" size={18} color={colors.bookPageAccent}/>} onPress={()=>{
+      {available&&<Button label={t('books:coverPreviewPdf')} variant="outline" icon={<Feather name="eye" size={18} color={colors.bookPageAccent}/>} onPress={()=>{
           if(currentIdentity.current===available.identity&&currentResult.current===available)setPreviewNotice(!dispatchWebWindow(available.url,{windowFeatures:'noopener,noreferrer'}));
-        }}/>
-        <Button label={t('books:coverDownloadPdf')} icon={<Feather name="download" size={18} color={colors.bookPageAccent}/>} onPress={()=>{
+        }}/>}
+      {available&&<Button label={t('books:coverDownloadPdf')} icon={<Feather name="download" size={18} color={colors.bookPageAccent}/>} onPress={()=>{
           if(currentIdentity.current!==available.identity||currentResult.current!==available)return;
           // The cover text is never sent: the event names only the edition, size and file kind (#2951).
           if(downloadBlobOnWeb(available.blob,`${book.slug}-${book.revision}-${profileId}-${mode}-personal-cover.pdf`))trackReadyBookEvent('ReadyBookCoverDownloaded',book,getActiveLocale(),{profileId,artifactPurpose:mode});
           else setError({identity,code:'COVER_GENERATE'});
-        }}/>
-      </>}
-    </div>
+        }}/>}
+    </ButtonGroup>
     {busy===identity&&<p role="status">{t('books:coverGenerating')}</p>}
     {selectedError&&!glyphWarning&&<p role="alert" id={`${id}-error`}>{errorText}</p>}
     {available&&<p role="status">{t('books:coverReady')}</p>}

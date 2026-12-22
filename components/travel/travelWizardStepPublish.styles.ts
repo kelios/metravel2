@@ -705,12 +705,6 @@ export const createStyles = (colors: ReturnType<typeof useThemedColors>) => Styl
         borderColor: colors.border,
         backgroundColor: colors.success,
     },
-    adminButtonApprove: {
-        backgroundColor: colors.success,
-    },
-    adminButtonReject: {
-        backgroundColor: colors.danger,
-    },
     adminButtonText: {
         fontSize: DESIGN_TOKENS.typography.sizes.md,
         fontWeight: '600',

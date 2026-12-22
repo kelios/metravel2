@@ -7,7 +7,8 @@ import type { BookSettings } from '@/components/export/BookSettingsModal';
 import type { ExportConfig } from '@/types/pdf-export';
 import { usePdfExport } from '@/hooks/usePdfExport';
 import { Caption } from '@/components/ui/Typography';
-import UIButton from '@/components/ui/Button';
+import Button from '@/components/ui/Button';
+import ButtonGroup from '@/components/ui/ButtonGroup';
 import ProgressIndicator from '@/components/ui/ProgressIndicator';
 import BookSettingsModal from '@/components/export/BookSettingsModal';
 import SelectedTravelOrderCard from './SelectedTravelOrderCard';
@@ -297,23 +298,23 @@ function ListTravelExportControls({
             )}
           </View>
 
-          <View style={[asViewStyle(s.exportBarButtons), isMobile ? asViewStyle(s.exportBarButtonsMobile) : null]}>
+          {/* Desktop: группа стоит в ряду рядом со счётчиком, своей ширины у неё нет — кнопки по подписи. */}
+          <ButtonGroup align="end" fill={isMobile}>
             {hasSelection && (
-              <CompactActionLink
+              <Button
                 label={i18nT('travel:components.listTravel.ListTravelExportControls.nastroyki_bd33425d')}
                 onPress={handleOpenSettings}
-                icon="sliders"
-                style={asTextStyle(s.linkButton)}
+                variant="soft"
+                icon={<Feather name="sliders" size={15} color={colors.primaryText} />}
               />
             )}
-            <UIButton
+            <Button
               label={pdfExport.isGenerating ? i18nT('travel:components.listTravel.ListTravelExportControls.generatsiya_value1_d0b1497e', { value1: pdfExport.progress || 0 }) : i18nT('travel:components.listTravel.ListTravelExportControls.sohranit_pdf_b1a871f7')}
               onPress={handleImmediateSave}
               disabled={!hasSelection || pdfExport.isGenerating}
-              size="sm"
-              icon={!pdfExport.isGenerating ? <Feather name="book-open" size={15} color="#fff" /> : undefined}
+              icon={!pdfExport.isGenerating ? <Feather name="book-open" size={15} color={colors.textOnPrimary} /> : undefined}
             />
-          </View>
+          </ButtonGroup>
         </View>
 
         {/* Progress bar */}

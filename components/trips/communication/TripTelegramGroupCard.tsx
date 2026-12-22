@@ -8,6 +8,7 @@ import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 
 import Button from '@/components/ui/Button';
+import ButtonGroup from '@/components/ui/ButtonGroup';
 import { getTelegramGroupUnavailableReason } from '@/api/tripTelegramGroup';
 import {
   useCreateTripTelegramGroup,
@@ -96,12 +97,13 @@ export function TripTelegramGroupCard({ tripId, isOwner }: Props) {
         <Text style={styles.hint}>
           {group?.unavailableReason ?? getTelegramGroupUnavailableReason()}
         </Text>
-        <Button
-          label={i18nT('trips:components.trips.communication.TripTelegramGroupCard.skoro_budet_dostupno_633bd21a')}
-          disabled
-          fullWidth
-          testID="trip-telegram-disabled"
-        />
+        <ButtonGroup>
+          <Button
+            label={i18nT('trips:components.trips.communication.TripTelegramGroupCard.skoro_budet_dostupno_633bd21a')}
+            disabled
+            testID="trip-telegram-disabled"
+          />
+        </ButtonGroup>
         {actionError ? <Text style={styles.error}>{actionError}</Text> : null}
       </View>
     );
@@ -118,14 +120,17 @@ export function TripTelegramGroupCard({ tripId, isOwner }: Props) {
         </View>
         <Text style={styles.hint}>
           {i18nT('trips:components.trips.communication.TripTelegramGroupCard.sozdayte_chat_dlya_uchastnikov_chtoby_soglas_ed38c215')}</Text>
-        <Button
-          label={i18nT('trips:components.trips.communication.TripTelegramGroupCard.sozdat_telegram_gruppu_1e2481b5')}
-          onPress={handleCreate}
-          loading={create.isPending}
-          disabled={create.isPending}
-          fullWidth
-          testID="trip-telegram-create"
-        />
+        {/* Одна кнопка в группе: компактный размер и предел ширины, как у ряда
+            «Открыть группу» / «Пригласить» после создания, а не полоса во всю карточку. */}
+        <ButtonGroup>
+          <Button
+            label={i18nT('trips:components.trips.communication.TripTelegramGroupCard.sozdat_telegram_gruppu_1e2481b5')}
+            onPress={handleCreate}
+            loading={create.isPending}
+            disabled={create.isPending}
+            testID="trip-telegram-create"
+          />
+        </ButtonGroup>
         {actionError ? <Text style={styles.error}>{actionError}</Text> : null}
       </View>
     );
@@ -139,27 +144,25 @@ export function TripTelegramGroupCard({ tripId, isOwner }: Props) {
       </View>
       <Text style={styles.hint}>
         {i18nT('trips:components.trips.communication.TripTelegramGroupCard.gruppa_sozdana_priglasite_uchastnikov_ili_ot_8f4f92ea')}</Text>
-      <View style={styles.actions}>
-        <Button
-          label={i18nT('trips:components.trips.communication.TripTelegramGroupCard.priglasit_v_telegram_5ac41d6a')}
-          onPress={handleInvite}
-          loading={invite.isPending}
-          disabled={invite.isPending}
-          icon={<Feather name="user-plus" size={15} color={colors.textOnPrimary} />}
-          fullWidth
-          testID="trip-telegram-invite"
-        />
+      <ButtonGroup>
         {group?.groupUrl ? (
           <Button
             label={i18nT('trips:components.trips.communication.TripTelegramGroupCard.otkryt_gruppu_88d34fe6')}
             variant="outline"
             onPress={handleOpenGroup}
             icon={<Feather name="external-link" size={15} color={colors.primaryDark} />}
-            fullWidth
             testID="trip-telegram-open"
           />
         ) : null}
-      </View>
+        <Button
+          label={i18nT('trips:components.trips.communication.TripTelegramGroupCard.priglasit_v_telegram_5ac41d6a')}
+          onPress={handleInvite}
+          loading={invite.isPending}
+          disabled={invite.isPending}
+          icon={<Feather name="user-plus" size={15} color={colors.textOnPrimary} />}
+          testID="trip-telegram-invite"
+        />
+      </ButtonGroup>
       {actionError ? <Text style={styles.error}>{actionError}</Text> : null}
     </View>
   );
@@ -178,7 +181,6 @@ const createStyles = (colors: ThemedColors) =>
     header: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     title: { fontSize: 15, fontWeight: '700', color: colors.text },
     hint: { fontSize: 13, lineHeight: 18, color: colors.textSecondary },
-    actions: { gap: 8 },
     error: { fontSize: 13, fontWeight: '600', color: colors.danger },
   });
 

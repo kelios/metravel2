@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Feather from '@expo/vector-icons/Feather'
 
 import Button from '@/components/ui/Button'
+import ButtonGroup from '@/components/ui/ButtonGroup'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useThemedColors } from '@/hooks/useTheme'
 import { translate as i18nT } from '@/i18n'
@@ -72,20 +73,20 @@ export default function AppTelemetryConsentPrompt() {
           <Text style={styles.muted}>{i18nT('common:appTelemetry.consentWhere')}</Text>
         </ScrollView>
         <View style={styles.actions}>
-          <Button
-            label={i18nT('common:appTelemetry.consentAccept')}
-            onPress={() => answer(true)}
-            variant="primary"
-            fullWidth
-            testID="app-telemetry-consent-accept"
-          />
-          <Button
-            label={i18nT('common:appTelemetry.consentDecline')}
-            onPress={() => answer(false)}
-            variant="outline"
-            fullWidth
-            testID="app-telemetry-consent-decline"
-          />
+          <ButtonGroup align="end">
+            <Button
+              label={i18nT('common:appTelemetry.consentDecline')}
+              onPress={() => answer(false)}
+              variant="outline"
+              testID="app-telemetry-consent-decline"
+            />
+            <Button
+              label={i18nT('common:appTelemetry.consentAccept')}
+              onPress={() => answer(true)}
+              variant="primary"
+              testID="app-telemetry-consent-accept"
+            />
+          </ButtonGroup>
           <Button
             label={i18nT('common:appTelemetry.consentPrivacy')}
             onPress={() => router.push(PRIVACY_PATH)}

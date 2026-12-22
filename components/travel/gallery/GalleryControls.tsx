@@ -3,6 +3,7 @@ import React from 'react'
 import { Pressable, Text, View } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 import Button from '@/components/ui/Button'
+import ButtonGroup from '@/components/ui/ButtonGroup'
 import { translate as i18nT } from '@/i18n'
 
 // RNW переносит в DOM только `dataSet`: сырой `data-*` на `View` до страницы не доходит.
@@ -20,7 +21,6 @@ export type GalleryControlsStyles = {
   activeDropzone: any
   dropzoneText: any
   mobileUploadActions: any
-  mobileUploadAction: any
   batchProgressContainer: any
   batchProgressBar: any
   batchProgressFill: any
@@ -131,33 +131,25 @@ export const GalleryControls: React.FC<{
         imagesCount < maxImages ? (
           <>
             <input {...inputProps} />
-            <View style={styles.mobileUploadActions}>
-              <View style={styles.mobileUploadAction}>
-                <Button
-                  variant="primary"
-                  fullWidth
-                  onPress={onSelectFromGallery}
-                  disabled={isSelectBusy ?? isUploading}
-                  loading={isSelectBusy ?? isUploading}
-                  icon={<Feather name="image" size={18} color={colors.textOnPrimary} />}
-                  label={i18nT('travel:components.travel.ImageGalleryComponent.vybrat_iz_galerei_fbf8b2e6')}
-                  labelNumberOfLines={2}
-                  testID="gallery-mobile-pick"
-                />
-              </View>
-              <View style={styles.mobileUploadAction}>
-                <Button
-                  variant="outline"
-                  fullWidth
-                  onPress={onTakePhoto}
-                  disabled={isUploading}
-                  icon={<Feather name="camera" size={18} color={colors.text} />}
-                  label={i18nT('travel:components.travel.ImageGalleryComponent.sdelat_foto_79fec14d')}
-                  labelNumberOfLines={2}
-                  testID="gallery-mobile-camera"
-                />
-              </View>
-            </View>
+            <ButtonGroup style={styles.mobileUploadActions}>
+              <Button
+                variant="outline"
+                onPress={onTakePhoto}
+                disabled={isUploading}
+                label={i18nT('travel:components.travel.ImageGalleryComponent.sdelat_foto_79fec14d')}
+                icon={<Feather name="camera" size={16} color={colors.text} />}
+                testID="gallery-mobile-camera"
+              />
+              <Button
+                variant="primary"
+                onPress={onSelectFromGallery}
+                disabled={isSelectBusy ?? isUploading}
+                loading={isSelectBusy ?? isUploading}
+                label={i18nT('travel:components.travel.ImageGalleryComponent.vybrat_iz_galerei_fbf8b2e6')}
+                icon={<Feather name="image" size={16} color={colors.textOnPrimary} />}
+                testID="gallery-mobile-pick"
+              />
+            </ButtonGroup>
           </>
         ) : null
       ) : (

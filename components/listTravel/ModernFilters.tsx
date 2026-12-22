@@ -17,6 +17,7 @@ import { BREAKPOINTS } from './utils/listTravelConstants';
 import { useResponsiveWidth } from '@/hooks/useResponsive';
 import { resolveListTravelRawWidth } from './listTravelBaseModel';
 import Button from '@/components/ui/Button';
+import ButtonGroup from '@/components/ui/ButtonGroup';
 import { SkeletonLoader } from '@/components/ui/SkeletonLoader';
 
 // Подкомпоненты из filters/
@@ -685,47 +686,22 @@ const ModernFilters: React.FC<ModernFiltersProps> = memo(({
       {/* Apply / Reset Buttons (Mobile: native + web-narrow) — sticky footer вне ScrollView */}
       {shouldShowStickyFooter && (
         <View style={[styles.applyButtonContainer, useSharedWebFilters && styles.applyButtonContainerInSharedWebPanel]} testID="filters-apply-footer">
-          {activeFiltersCount > 0 && (useSharedWebFilters ? (
-            <Button
-              label={clearAllLabel ?? i18nT('travel:components.listTravel.ModernFilters.sbrosit_vse_325adc51')}
-              accessibilityLabel={clearAllLabel ?? i18nT('travel:components.listTravel.ModernFilters.sbrosit_vse_filtry_value1_7c7447fa', { value1: activeFiltersCount })}
-              variant="ghost"
-              onPress={handleClearAll}
-            />
-          ) : (
-            <Pressable
-              style={({ hovered, pressed }) => [
-                styles.resetMobileButton,
-                (hovered || pressed) && styles.resetMobileButtonPressed,
-              ]}
-              onPress={handleClearAll}
-              accessibilityRole="button"
-              accessibilityLabel={clearAllLabel ?? i18nT('travel:components.listTravel.ModernFilters.sbrosit_vse_filtry_value1_7c7447fa', { value1: activeFiltersCount })}
-            >
-              <Text style={styles.resetMobileButtonText}>{clearAllLabel ?? i18nT('travel:components.listTravel.ModernFilters.sbrosit_vse_325adc51')}</Text>
-            </Pressable>
-          ))}
-          {useSharedWebFilters ? (
+          <ButtonGroup align="end">
+            {activeFiltersCount > 0 && (
+              <Button
+                label={clearAllLabel ?? i18nT('travel:components.listTravel.ModernFilters.sbrosit_vse_325adc51')}
+                accessibilityLabel={clearAllLabel ?? i18nT('travel:components.listTravel.ModernFilters.sbrosit_vse_filtry_value1_7c7447fa', { value1: activeFiltersCount })}
+                variant="ghost"
+                onPress={handleClearAll}
+              />
+            )}
             <Button
               testID="filters-apply-button"
               label={applyLabel}
               accessibilityLabel={applyAccessibilityLabel}
               onPress={handleApplyFilters}
             />
-          ) : (
-            <Pressable
-              testID="filters-apply-button"
-              style={({ hovered, pressed }) => [
-                styles.applyButton,
-                (hovered || pressed) && styles.applyButtonPressed,
-              ]}
-              onPress={handleApplyFilters}
-              accessibilityRole="button"
-              accessibilityLabel={applyAccessibilityLabel}
-            >
-              <Text style={styles.applyButtonText}>{applyLabel}</Text>
-            </Pressable>
-          )}
+          </ButtonGroup>
         </View>
       )}
     </View>

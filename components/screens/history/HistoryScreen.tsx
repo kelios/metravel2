@@ -8,6 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '@/context/AuthContext';
 import { useFavorites } from '@/context/FavoritesContext';
 import Button from '@/components/ui/Button';
+import ButtonGroup from '@/components/ui/ButtonGroup';
 import EmptyState from '@/components/ui/EmptyState';
 import TabTravelCard from '@/components/listTravel/TabTravelCard';
 import { confirmAction } from '@/utils/confirmAction';
@@ -182,16 +183,6 @@ export default function HistoryScreen() {
             fontSize: DESIGN_TOKENS.typography.scale.bodySmall.fontSize,
             lineHeight: DESIGN_TOKENS.typography.scale.bodySmall.lineHeight,
             fontWeight: DESIGN_TOKENS.typography.scale.bodyStrong.fontWeight as any,
-        },
-        summaryActions: {
-            flexDirection: 'row',
-            flexWrap: 'wrap',
-            gap: DESIGN_TOKENS.spacing.sm,
-        },
-        summaryActionButton: {
-            flexGrow: 1,
-            flexBasis: 160,
-            minWidth: 160,
         },
     }), [colors]);
 
@@ -368,7 +359,12 @@ export default function HistoryScreen() {
                         ) : null}
                     </View>
 
-                    <View style={styles.summaryActions}>
+                    <ButtonGroup>
+                        <Button
+                            label={i18nT('shared:app.tabs.history.sluchaynyy_marshrut_5309a92b')}
+                            onPress={() => router.push('/roulette')}
+                            variant="outline"
+                        />
                         <Button
                             label={latestHistoryItem ? i18nT('shared:app.tabs.history.prodolzhit_s_poslednego_22c6c480') : i18nT('shared:app.tabs.history.prodolzhit_poisk_9044fea2')}
                             onPress={() =>
@@ -377,17 +373,8 @@ export default function HistoryScreen() {
                                     : router.push('/search')
                             }
                             variant="secondary"
-                            size="md"
-                            style={styles.summaryActionButton}
                         />
-                        <Button
-                            label={i18nT('shared:app.tabs.history.sluchaynyy_marshrut_5309a92b')}
-                            onPress={() => router.push('/roulette')}
-                            variant="outline"
-                            size="md"
-                            style={styles.summaryActionButton}
-                        />
-                    </View>
+                    </ButtonGroup>
                 </View>
             </View>
         ),

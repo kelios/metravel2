@@ -44,7 +44,7 @@ describe('OnboardingScreen native persistence', () => {
     )
     const screen = await renderFreshOnboarding()
 
-    await fireEvent.press(screen.getAllByRole('button')[1])
+    await fireEvent.press(screen.getAllByRole('button')[0])
 
     expect(mockSetItem).toHaveBeenCalledWith('metravel.onboarding.v1', '1')
     expect(screen.getAllByRole('button')).toHaveLength(2)
@@ -63,8 +63,8 @@ describe('OnboardingScreen native persistence', () => {
     )
     const screen = await renderFreshOnboarding()
 
-    await fireEvent.press(screen.getAllByRole('button')[0])
-    await fireEvent.press(screen.getAllByRole('button')[0])
+    await fireEvent.press(screen.getAllByRole('button')[1])
+    await fireEvent.press(screen.getAllByRole('button')[1])
     expect(screen.getAllByRole('button')).toHaveLength(1)
 
     await fireEvent.press(screen.getByRole('button'))
@@ -81,7 +81,7 @@ describe('OnboardingScreen native persistence', () => {
     mockSetItem.mockRejectedValue(new Error('storage unavailable'))
     const screen = await renderFreshOnboarding()
 
-    await fireEvent.press(screen.getAllByRole('button')[1])
+    await fireEvent.press(screen.getAllByRole('button')[0])
 
     await waitFor(() => expect(screen.queryAllByRole('button')).toHaveLength(0))
   })

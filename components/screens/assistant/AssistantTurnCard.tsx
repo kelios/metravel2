@@ -6,6 +6,7 @@ import { useRouter } from 'expo-router'
 import { ASK_FEEDBACK_REASONS, type AskFeedbackReason, type AskFeedbackVote } from '@/api/aiAssist/askProvider'
 import type { AiSource } from '@/api/aiAssist/types'
 import UIButton from '@/components/ui/Button'
+import ButtonGroup from '@/components/ui/ButtonGroup'
 import { webLinkPressProps } from '@/components/ui/webLinkPressProps'
 import type { ThemedColors } from '@/hooks/useTheme'
 import { AI_OFFTOPIC_STRIKES_TO_BLOCK } from '@/api/aiAssist/policy'
@@ -80,22 +81,23 @@ const TurnFeedback = memo(function TurnFeedback({ turn, styles, colors, onRate }
     return (
       <View style={styles.feedbackRow} testID="assistant-feedback">
         <Text style={styles.feedbackLabel}>{i18nT('aiAssistStatic:ask.feedbackQuestion')}</Text>
-        <UIButton
-          variant="tonal"
-          size="sm"
-          label={i18nT('aiAssistStatic:ask.feedbackUp')}
-          icon={<Feather name="thumbs-up" size={16} color={colors.primaryText} />}
-          onPress={up}
-          testID="assistant-feedback-up"
-        />
-        <UIButton
-          variant="tonal"
-          size="sm"
-          label={i18nT('aiAssistStatic:ask.feedbackDown')}
-          icon={<Feather name="thumbs-down" size={16} color={colors.primaryText} />}
-          onPress={down}
-          testID="assistant-feedback-down"
-        />
+        {/* Группа стоит в ряду рядом с вопросом — своей ширины у неё нет, кнопки по подписи. */}
+        <ButtonGroup fill={false}>
+          <UIButton
+            variant="tonal"
+            label={i18nT('aiAssistStatic:ask.feedbackUp')}
+            icon={<Feather name="thumbs-up" size={16} color={colors.primaryText} />}
+            onPress={up}
+            testID="assistant-feedback-up"
+          />
+          <UIButton
+            variant="tonal"
+            label={i18nT('aiAssistStatic:ask.feedbackDown')}
+            icon={<Feather name="thumbs-down" size={16} color={colors.primaryText} />}
+            onPress={down}
+            testID="assistant-feedback-down"
+          />
+        </ButtonGroup>
       </View>
     )
   }
@@ -251,11 +253,10 @@ function AssistantTurnCardComponent({ turn, styles, colors, busy, onRetry, onOpe
         {notice || noticeAction ? (
           <>
             {notice ? <Text style={styles.noticeText}>{notice}</Text> : null}
-            <View style={styles.noticeActions}>
+            <ButtonGroup>
               {noticeAction === 'retry' ? (
                 <UIButton
                   variant="soft"
-                  size="sm"
                   label={i18nT('aiAssistStatic:ask.retry')}
                   onPress={retry}
                   disabled={busy}
@@ -265,13 +266,12 @@ function AssistantTurnCardComponent({ turn, styles, colors, busy, onRetry, onOpe
               {noticeAction === 'catalog' ? (
                 <UIButton
                   variant="soft"
-                  size="sm"
                   label={i18nT('aiAssistStatic:ask.openCatalog')}
                   onPress={onOpenCatalog}
                   testID="assistant-open-catalog"
                 />
               ) : null}
-            </View>
+            </ButtonGroup>
           </>
         ) : null}
 

@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import Button from '@/components/ui/Button';
+import ButtonGroup from '@/components/ui/ButtonGroup';
 import { useIsFocused } from 'expo-router';
 import { Link, useLocalSearchParams, usePathname, useRouter } from 'expo-router';
 
@@ -409,12 +410,7 @@ export default function Login() {
                                             style: { margin: 0, marginBottom: 6, color: colors.text },
                                         }, intentCopy?.title ?? i18nT('authStatic:authScreen.login.title'))}
                                         {intentCopy?.subtitle ? <Text style={styles.subtitle}>{intentCopy.subtitle}</Text> : null}
-                                        <View style={{ gap: DESIGN_TOKENS.spacing.sm }}>
-                                            <Button
-                                                label={i18nT('authStatic:authScreen.guest.signIn')}
-                                                onPress={() => router.replace(buildExplicitLoginHref(authChoiceParams) as never)}
-                                                testID="article-auth-choice-login"
-                                            />
+                                        <ButtonGroup>
                                             <Button
                                                 label={i18nT('authStatic:authScreen.guest.createAccount')}
                                                 variant="outline"
@@ -424,7 +420,12 @@ export default function Login() {
                                                 }}
                                                 testID="article-auth-choice-register"
                                             />
-                                        </View>
+                                            <Button
+                                                label={i18nT('authStatic:authScreen.guest.signIn')}
+                                                onPress={() => router.replace(buildExplicitLoginHref(authChoiceParams) as never)}
+                                                testID="article-auth-choice-login"
+                                            />
+                                        </ButtonGroup>
                                         <AuthEntryCancel redirect={redirect} />
                                     </View>
                                 ) : showPasswordRecovery ? (
@@ -601,7 +602,7 @@ export default function Login() {
                                     disabled={authLocked}
                                     loading={isSubmitting || submitted}
                                     variant="primary"
-                                    size="lg"
+                                    size="md"
                                     style={styles.btn}
                                     accessibilityLabel={i18nT('auth:components.auth.LoginForm.voyti_608953ec')}
                                 />

@@ -1,8 +1,9 @@
 import { memo, useMemo } from 'react'
-import { Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native'
+import { Platform, StyleSheet, type StyleProp, type ViewStyle } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 
 import Button from '@/components/ui/Button'
+import ButtonGroup from '@/components/ui/ButtonGroup'
 import { APP_STORE_LISTING_URLS, type AppStorePlatform } from '@/constants/appStore'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useDeviceStorePlatform } from '@/hooks/useDeviceStorePlatform'
@@ -26,9 +27,8 @@ const STORE_COPY: Record<AppStorePlatform, { label: () => string; a11y: () => st
 
 type Props = {
   source: AppDownloadSource
-  size?: 'md' | 'lg'
-  /** Кнопки во всю ширину колонки (узкие карточки). */
-  fullWidth?: boolean
+  /** Размер кнопок; по умолчанию компактный размер группы (`sm`). */
+  size?: 'sm' | 'md'
   style?: StyleProp<ViewStyle>
   testID?: string
   /** Surface-own click event before the store opens (the shared goal is sent by openAppStoreListing). */
@@ -39,8 +39,11 @@ type Props = {
  * Кнопки витрин приложения: App Store и Google Play. Витрина устройства идёт
  * первой и главной кнопкой, вторая остаётся доступной (iPad с Android-телефоном
  * в кармане, ссылка «для друга»). На десктопе обе кнопки равноправны.
+ *
+ * Пара стоит в один ряд на любой ширине (`ButtonGroup`): столбик из двух кнопок
+ * `lg` во всю ширину занимал на телефоне больше места, чем текст над ним.
  */
-function AppStoreButtons({ source, size = 'lg', fullWidth = false, style, testID = 'app-store-buttons', onStorePress }: Props) {
+function AppStoreButtons({ source, size, style, testID = 'app-store-buttons', onStorePress }: Props) {
   const colors = useThemedColors()
   const devicePlatform = useDeviceStorePlatform()
 
@@ -53,7 +56,7 @@ function AppStoreButtons({ source, size = 'lg', fullWidth = false, style, testID
   }, [devicePlatform])
 
   return (
-    <View testID={testID} style={[styles.row, fullWidth && styles.column, style]}>
+    <ButtonGroup testID={testID} align="center" size={size} style={[styles.row, style]}>
       {stores.map((platform) => {
         const primary = !devicePlatform || platform === devicePlatform
         return (
@@ -74,9 +77,6 @@ function AppStoreButtons({ source, size = 'lg', fullWidth = false, style, testID
               trackAppDownloadClicked({ source, platform })
             }}
             variant={primary ? 'primary' : 'outline'}
-            size={size}
-            fullWidth={fullWidth}
-            style={fullWidth ? undefined : styles.button}
             icon={
               <Feather
                 name={platform === 'ios' ? 'smartphone' : 'download'}
@@ -87,29 +87,13 @@ function AppStoreButtons({ source, size = 'lg', fullWidth = false, style, testID
           />
         )
       })}
-    </View>
+    </ButtonGroup>
   )
 }
 
 const styles = StyleSheet.create({
   row: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'center',
     gap: DESIGN_TOKENS.spacing.sm,
-    width: '100%',
-    maxWidth: 560,
-  },
-  // Подписи витрин разной длины: общая основа держит пару ровной — рядом на
-  // широком экране и друг под другом во всю ширину на телефоне.
-  button: {
-    flexGrow: 1,
-    flexBasis: 240,
-  },
-  column: {
-    flexDirection: 'column',
-    alignSelf: 'stretch',
-    maxWidth: undefined,
   },
 })
 

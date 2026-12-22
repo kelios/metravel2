@@ -1,6 +1,7 @@
 import React from 'react';
 import { Text, View } from 'react-native';
 import Button from '@/components/ui/Button';
+import ButtonGroup from '@/components/ui/ButtonGroup';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { PointsListStyles } from './types';
 import { translate as i18nT } from '@/i18n'
@@ -51,53 +52,51 @@ export const PointsListBulkMapBar: React.FC<PointsListBulkMapBarProps> = ({
               ? i18nT('map:components.UserPoints.PointsListBulkMapBar.vybrano_value1_dc022d4b', { value1: selectedCount })
               : i18nT('map:components.UserPoints.PointsListBulkMapBar.vyberite_tochki_v_spiske_d2006efc')}
         </Text>
-        <View style={styles.bulkMapBarActions}>
+        {/* `fill={false}`: ряд стоит рядом со счётчиком и меряется по подписям. */}
+        <ButtonGroup fill={false} align="end">
           <Button
             label={i18nT('map:components.UserPoints.PointsListBulkMapBar.spisok_41c8b9c5')}
             onPress={onBackToList}
             disabled={isBulkWorking}
-            size="sm"
             variant="secondary"
             accessibilityLabel={i18nT('map:components.UserPoints.PointsListBulkMapBar.nazad_k_spisku_a72b9334')}
           />
 
           {selectedCount > 0 ? (
-            <>
-              <Button
-                label={i18nT('map:components.UserPoints.PointsListBulkMapBar.snyat_575b693f')}
-                onPress={onClearSelection}
-                disabled={isBulkWorking}
-                size="sm"
-                variant="secondary"
-                accessibilityLabel={i18nT('map:components.UserPoints.PointsListBulkMapBar.snyat_575b693f')}
-              />
-              <Button
-                label={i18nT('map:components.UserPoints.PointsListBulkMapBar.izmenit_d066c372')}
-                onPress={onOpenBulkEdit}
-                disabled={isBulkWorking}
-                size="sm"
-                accessibilityLabel={i18nT('map:components.UserPoints.PointsListBulkMapBar.izmenit_d066c372')}
-              />
-              <Button
-                label={i18nT('common:action.delete')}
-                onPress={onOpenDeleteSelected}
-                disabled={isBulkWorking}
-                size="sm"
-                variant="danger"
-                accessibilityLabel={i18nT('map:components.UserPoints.PointsListBulkMapBar.udalit_vybrannye_c4749ebe')}
-              />
-            </>
+            <Button
+              label={i18nT('map:components.UserPoints.PointsListBulkMapBar.snyat_575b693f')}
+              onPress={onClearSelection}
+              disabled={isBulkWorking}
+              variant="secondary"
+              accessibilityLabel={i18nT('map:components.UserPoints.PointsListBulkMapBar.snyat_575b693f')}
+            />
+          ) : null}
+          {selectedCount > 0 ? (
+            <Button
+              label={i18nT('map:components.UserPoints.PointsListBulkMapBar.izmenit_d066c372')}
+              onPress={onOpenBulkEdit}
+              disabled={isBulkWorking}
+              accessibilityLabel={i18nT('map:components.UserPoints.PointsListBulkMapBar.izmenit_d066c372')}
+            />
+          ) : null}
+          {selectedCount > 0 ? (
+            <Button
+              label={i18nT('common:action.delete')}
+              onPress={onOpenDeleteSelected}
+              disabled={isBulkWorking}
+              variant="danger"
+              accessibilityLabel={i18nT('map:components.UserPoints.PointsListBulkMapBar.udalit_vybrannye_c4749ebe')}
+            />
           ) : null}
 
           <Button
             label={i18nT('map:components.UserPoints.PointsListBulkMapBar.gotovo_e773b749')}
             onPress={onDone}
             disabled={isBulkWorking}
-            size="sm"
             variant="secondary"
             accessibilityLabel={i18nT('map:components.UserPoints.PointsListBulkMapBar.gotovo_e773b749')}
           />
-        </View>
+        </ButtonGroup>
       </View>
     </View>
   );

@@ -6,6 +6,7 @@ import { LinearGradient } from 'expo-linear-gradient'
 
 import BottomSheet from '@/components/ui/BottomSheet'
 import Button from '@/components/ui/Button'
+import ButtonGroup from '@/components/ui/ButtonGroup'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { ADVENT_ART_COLORS, type AdventPaperPalette } from '@/constants/adventVisuals'
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme'
@@ -177,10 +178,10 @@ function AdventDoorSheet({ door: rawDoor, isAuthenticated, preview, creditedDays
           ? i18nT('adventStatic:sheet.guest.completionOnly')
           : i18nT(solved ? 'adventStatic:sheet.guest.solvedText' : 'adventStatic:sheet.guest.text')}
       </Text>
-      <View style={styles.buttonRow}>
-        <Button label={i18nT('adventStatic:sheet.guest.login')} onPress={handleLogin} style={styles.pairButton} labelNumberOfLines={2} testID="advent-guest-login" />
-        <Button label={i18nT('adventStatic:sheet.guest.register')} variant="outline" onPress={handleRegister} style={styles.pairButton} labelNumberOfLines={2} testID="advent-guest-register" />
-      </View>
+      <ButtonGroup>
+        <Button label={i18nT('adventStatic:sheet.guest.register')} variant="outline" onPress={handleRegister} testID="advent-guest-register" />
+        <Button label={i18nT('adventStatic:sheet.guest.login')} onPress={handleLogin} testID="advent-guest-login" />
+      </ButtonGroup>
     </View>
   )
 
@@ -271,10 +272,10 @@ function AdventDoorSheet({ door: rawDoor, isAuthenticated, preview, creditedDays
           )
         }
         return (
-          <View style={styles.buttonRow}>
-            <Button label={door.task.ctaLabel ?? i18nT('adventStatic:sheet.openLink')} onPress={handleCta} style={styles.rowButton} labelNumberOfLines={2} testID="advent-task-cta" />
-            <Button label={i18nT('adventStatic:sheet.markDone')} variant="soft" onPress={handleDone} style={styles.rowButton} labelNumberOfLines={2} testID="advent-task-done-button" />
-          </View>
+          <ButtonGroup>
+            <Button label={i18nT('adventStatic:sheet.markDone')} variant="soft" onPress={handleDone} testID="advent-task-done-button" />
+            <Button label={door.task.ctaLabel ?? i18nT('adventStatic:sheet.openLink')} onPress={handleCta} testID="advent-task-cta" />
+          </ButtonGroup>
         )
       default:
         return <Button label={i18nT('adventStatic:sheet.markDone')} variant="soft" onPress={handleDone} style={styles.rowButton} labelNumberOfLines={2} testID="advent-task-done-button" />
@@ -437,13 +438,9 @@ const createStyles = (colors: ThemedColors, paper: AdventPaperPalette) =>
     },
     taskTitleRow: { flexDirection: 'row', alignItems: 'center', gap: DESIGN_TOKENS.spacing.xs },
     taskTitle: { fontSize: 16, lineHeight: 22, fontWeight: '700', color: paper.ink },
-    buttonRow: { flexDirection: 'row', flexWrap: 'wrap', gap: DESIGN_TOKENS.spacing.xs },
     // Кнопка по ширине подписи, но не шире бумаги: длинная подпись переносится,
     // а не выталкивает лист вбок (приёмка #3482, 320–390 px).
     rowButton: { maxWidth: '100%' },
-    // Пара кнопок одной ширины (#3520): общий базис и рост — в одну строку поровну, на узком
-    // экране каждая на всю ширину. Подпись переносится внутри кнопки.
-    pairButton: { flexGrow: 1, flexBasis: 140, maxWidth: '100%' },
     giftLink: { alignSelf: 'flex-start', maxWidth: '100%' },
     ctaRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: DESIGN_TOKENS.spacing.xs },
     wishlistBlock: { gap: DESIGN_TOKENS.spacing.sm },

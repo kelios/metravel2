@@ -65,7 +65,6 @@ const styles = {
   pointsHeaderRow: {},
   sectionHeaderText: {},
   pointsExportWrap: {},
-  pointsExportActions: {},
   pointsExportButton: {},
   pointsExportButtonText: {},
   pointsExportHint: {},

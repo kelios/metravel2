@@ -1,7 +1,9 @@
 import React from 'react'
 import { Platform, Pressable, Text, TextInput, View } from 'react-native'
 
-import { Button } from '@/ui/paper'
+import Button from '@/components/ui/Button'
+import ButtonGroup from '@/components/ui/ButtonGroup'
+import { Button as PaperButton } from '@/ui/paper'
 import { EXIF_IMAGE_INPUT_ACCEPT } from '@/utils/exifGps'
 
 import type { ManualPointPanelProps } from './types'
@@ -30,14 +32,14 @@ export const ManualPointPanel = React.memo(function ManualPointPanel({
   return (
     <>
       <View style={styles.manualPointRow}>
-        <Button
+        <PaperButton
           mode={isVisible ? 'contained' : 'outlined'}
           onPress={onToggle}
           compact
           testID="travel-wizard.step-route.manual.toggle"
           accessibilityLabel={i18nT('travel:components.travel.stepRoute.ManualPointPanel.dobavit_tochku_vruchnuyu_40e63392')}
         >
-          {i18nT('travel:components.travel.stepRoute.ManualPointPanel.dobavit_tochku_vruchnuyu_40e63392')}</Button>
+          {i18nT('travel:components.travel.stepRoute.ManualPointPanel.dobavit_tochku_vruchnuyu_40e63392')}</PaperButton>
       </View>
 
       {isVisible && (
@@ -50,24 +52,24 @@ export const ManualPointPanel = React.memo(function ManualPointPanel({
         >
           {Platform.OS === 'web' && (
             <View style={styles.manualPhotoRow}>
-              <Button
-                mode="outlined"
-                onPress={onPhotoPick}
-                compact
-                testID="travel-wizard.step-route.manual.photo.pick"
-                accessibilityLabel={i18nT('travel:components.travel.stepRoute.ManualPointPanel.opredelit_koordinaty_iz_foto_d6734c3c')}
-              >
-                {i18nT('travel:components.travel.stepRoute.ManualPointPanel.koordinaty_iz_foto_a6c45365')}</Button>
-              {state.photoPreviewUrl ? (
+              <ButtonGroup>
+                {state.photoPreviewUrl ? (
+                  <Button
+                    variant="ghost"
+                    label={i18nT('travel:components.travel.stepRoute.ManualPointPanel.ubrat_foto_6dea5d6d')}
+                    onPress={onClearPhoto}
+                    testID="travel-wizard.step-route.manual.photo.clear"
+                    accessibilityLabel={i18nT('travel:components.travel.stepRoute.ManualPointPanel.ubrat_foto_6dea5d6d')}
+                  />
+                ) : null}
                 <Button
-                  mode="text"
-                  onPress={onClearPhoto}
-                  compact
-                  testID="travel-wizard.step-route.manual.photo.clear"
-                  accessibilityLabel={i18nT('travel:components.travel.stepRoute.ManualPointPanel.ubrat_foto_6dea5d6d')}
-                >
-                  {i18nT('travel:components.travel.stepRoute.ManualPointPanel.ubrat_foto_6dea5d6d')}</Button>
-              ) : null}
+                  variant="outline"
+                  label={i18nT('travel:components.travel.stepRoute.ManualPointPanel.koordinaty_iz_foto_a6c45365')}
+                  onPress={onPhotoPick}
+                  testID="travel-wizard.step-route.manual.photo.pick"
+                  accessibilityLabel={i18nT('travel:components.travel.stepRoute.ManualPointPanel.opredelit_koordinaty_iz_foto_d6734c3c')}
+                />
+              </ButtonGroup>
               <input
                 ref={fileInputRef}
                 type="file"
@@ -143,24 +145,22 @@ export const ManualPointPanel = React.memo(function ManualPointPanel({
             </View>
           </View>
 
-          <View style={styles.manualPointActionsRow}>
+          <ButtonGroup align="end" style={styles.manualPointActionsRow}>
             <Button
-              mode="contained"
-              onPress={onAdd}
-              compact
-              testID="travel-wizard.step-route.manual.add"
-              accessibilityLabel={i18nT('travel:components.travel.stepRoute.ManualPointPanel.dobavit_tochku_9c2004af')}
-            >
-              {i18nT('travel:components.travel.stepRoute.ManualPointPanel.dobavit_307674c7')}</Button>
-            <Button
-              mode="text"
+              variant="ghost"
+              label={i18nT('common:action.cancel')}
               onPress={onCancel}
-              compact
               testID="travel-wizard.step-route.manual.cancel"
               accessibilityLabel={i18nT('common:action.cancel')}
-            >
-              {i18nT('common:action.cancel')}</Button>
-          </View>
+            />
+            <Button
+              variant="primary"
+              label={i18nT('travel:components.travel.stepRoute.ManualPointPanel.dobavit_307674c7')}
+              onPress={onAdd}
+              testID="travel-wizard.step-route.manual.add"
+              accessibilityLabel={i18nT('travel:components.travel.stepRoute.ManualPointPanel.dobavit_tochku_9c2004af')}
+            />
+          </ButtonGroup>
         </View>
       )}
     </>

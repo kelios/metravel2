@@ -8,6 +8,7 @@ import type {
   FacebookCredential,
 } from '@/components/auth/facebookLoginTypes'
 import Button from '@/components/ui/Button'
+import ButtonGroup from '@/components/ui/ButtonGroup'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useThemedColors } from '@/hooks/useTheme'
 import { translate as i18nT } from '@/i18n'
@@ -223,8 +224,9 @@ export default function FacebookAuthFlow({
           label={i18nT('authStatic:facebook.cancelCompletion')}
           onPress={resetCompletion}
           variant="ghost"
+          size="sm"
           disabled={busy}
-          fullWidth
+          style={styles.permissionCancel}
           testID="facebook-permission-cancel"
         />
       </View>
@@ -274,14 +276,6 @@ export default function FacebookAuthFlow({
               testID="facebook-completion-email"
               onSubmitEditing={startCompletion}
             />
-            <Button
-              label={i18nT('authStatic:facebook.sendCode')}
-              onPress={startCompletion}
-              loading={busy}
-              disabled={disabled || busy}
-              fullWidth
-              testID="facebook-completion-send-code"
-            />
           </>
         ) : (
           <>
@@ -304,24 +298,34 @@ export default function FacebookAuthFlow({
               testID="facebook-completion-code"
               onSubmitEditing={confirmCompletion}
             />
+          </>
+        )}
+        <ButtonGroup>
+          <Button
+            label={i18nT('authStatic:facebook.cancelCompletion')}
+            onPress={resetCompletion}
+            variant="ghost"
+            disabled={busy}
+            testID="facebook-completion-cancel"
+          />
+          {verificationSent ? (
             <Button
               label={i18nT('authStatic:facebook.confirmCode')}
               onPress={confirmCompletion}
               loading={busy}
               disabled={disabled || busy}
-              fullWidth
               testID="facebook-completion-confirm"
             />
-          </>
-        )}
-        <Button
-          label={i18nT('authStatic:facebook.cancelCompletion')}
-          onPress={resetCompletion}
-          variant="ghost"
-          disabled={busy}
-          fullWidth
-          testID="facebook-completion-cancel"
-        />
+          ) : (
+            <Button
+              label={i18nT('authStatic:facebook.sendCode')}
+              onPress={startCompletion}
+              loading={busy}
+              disabled={disabled || busy}
+              testID="facebook-completion-send-code"
+            />
+          )}
+        </ButtonGroup>
       </View>
     )
   }
@@ -360,6 +364,9 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) =>
       borderColor: colors.border,
       borderRadius: DESIGN_TOKENS.radii.lg,
       backgroundColor: colors.infoSoft,
+    },
+    permissionCancel: {
+      alignSelf: 'center',
     },
     headingRow: {
       flexDirection: 'row',

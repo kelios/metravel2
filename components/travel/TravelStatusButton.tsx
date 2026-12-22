@@ -326,9 +326,16 @@ export default function TravelStatusButton({
       ...(Platform.OS === 'web' ? { cursor: 'pointer' } as any : {}),
     },
     btnText: {
+      // На native текст в ряду сам не сжимается (`flexShrink: 0`).
+      flexShrink: 1,
       fontSize: 15,
       fontWeight: '600',
       color: colors.primaryText,
+    },
+    btnDate: {
+      fontSize: 13,
+      fontWeight: '400',
+      color: colors.textSecondary,
     },
     // #3192: нажимаемая рамка чипа `sm`. Сама она прозрачна и держит 44 px, а
     // отрицательные поля возвращают ряду действий высоту чипа: соседи по ряду —
@@ -756,12 +763,14 @@ export default function TravelStatusButton({
         size={isSmall ? 16 : 20}
         color={current ? colors.primary : isSmall ? colors.primaryText : colors.textMuted}
       />
-      <Text style={[styles.btnText, isSmall && styles.btnTextSm]}>{mainLabel}</Text>
-      {current && current.status === 'planned' && current.plannedDate && (
-        <Text style={[styles.btnText, { fontWeight: '400', fontSize: 13, color: colors.textSecondary }]}>
-          · {formatPlannedDate(current.plannedDate)}
-        </Text>
-      )}
+      {/* Дата — внутри текста подписи: в доле ряда (`ButtonGroup`) подпись переносится по
+          словам, а два соседних текста на native выходили за край пилюли. */}
+      <Text style={[styles.btnText, isSmall && styles.btnTextSm]}>
+        {mainLabel}
+        {current && current.status === 'planned' && current.plannedDate ? (
+          <Text style={styles.btnDate}>{` · ${formatPlannedDate(current.plannedDate)}`}</Text>
+        ) : null}
+      </Text>
     </>
   )
 

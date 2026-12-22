@@ -3,6 +3,7 @@ import { ActivityIndicator, Text, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 
 import Button from '@/components/ui/Button';
+import ButtonGroup from '@/components/ui/ButtonGroup';
 import { useThemedColors } from '@/hooks/useTheme';
 import { getPlaceLabel } from '@/utils/pluralize';
 import { translate as i18nT } from '@/i18n'
@@ -60,7 +61,7 @@ const FiltersPanelFooter: React.FC<FiltersPanelFooterProps> = ({
   if (showMobileRadiusFooter) {
     return (
       <View style={styles.stickyFooter} testID="filters-panel-footer">
-        <View style={styles.footerButtons}>
+        <ButtonGroup align="end" style={styles.footerButtons}>
           <Button
             label={i18nT('map:components.MapPage.FiltersPanelFooter.sbrosit_0abc4036')}
             testID="filters-reset-button"
@@ -79,7 +80,7 @@ const FiltersPanelFooter: React.FC<FiltersPanelFooterProps> = ({
               style={[styles.ctaButton, styles.ctaPrimary]}
             />
           )}
-        </View>
+        </ButtonGroup>
       </View>
     );
   }
@@ -89,7 +90,7 @@ const FiltersPanelFooter: React.FC<FiltersPanelFooterProps> = ({
       {routeHelperText ? (
         <Text style={styles.helperText}>{routeHelperText}</Text>
       ) : null}
-      <View style={styles.footerButtons}>
+      <ButtonGroup align="end" style={styles.footerButtons}>
         <Button
           label={i18nT('map:components.MapPage.FiltersPanelFooter.sbrosit_0abc4036')}
           testID="filters-reset-button"
@@ -141,7 +142,7 @@ const FiltersPanelFooter: React.FC<FiltersPanelFooterProps> = ({
             ]}
           />
         )}
-      </View>
+      </ButtonGroup>
     </View>
   );
 };

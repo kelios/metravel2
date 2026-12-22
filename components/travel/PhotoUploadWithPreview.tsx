@@ -5,6 +5,7 @@ import * as ImagePicker from 'expo-image-picker';
 import Feather from '@expo/vector-icons/Feather';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import Button from '@/components/ui/Button';
+import ButtonGroup from '@/components/ui/ButtonGroup';
 import ImageCardMedia from '@/components/ui/ImageCardMedia';
 import { useThemedColors } from '@/hooks/useTheme';
 import { useResponsiveWidth } from '@/hooks/useResponsive';
@@ -141,14 +142,24 @@ const PhotoUploadWithPreview: React.FC<PhotoUploadWithPreviewProps> = ({
 
   if (Platform.OS === 'web') {
     // Фолбэк держит ту же высоту, что и реальный вью, пока грузится dropzone-чанк:
-    // на десктопе это зона minHeight 180, на mobile web — два full-width действия
-    // (44/48 dp + gap). Пустой контейнер здесь давал скачок макета на ~180 px.
+    // на десктопе это зона minHeight 180, на mobile web — тот же ряд действий,
+    // выключенный. Пустой контейнер здесь давал скачок макета на ~180 px.
     const dropzoneFallback = isMobileWeb ? (
       <View style={styles.container}>
-        <View style={styles.nativeActions}>
-          <View style={[styles.nativeAction, styles.actionSkeleton]} />
-          <View style={[styles.nativeAction, styles.actionSkeleton]} />
-        </View>
+        <ButtonGroup>
+          <Button
+            variant="outline"
+            disabled
+            label={i18nT('travel:components.travel.ImageGalleryComponent.sdelat_foto_79fec14d')}
+            icon={<Feather name="camera" size={16} color={colors.text} />}
+          />
+          <Button
+            variant="primary"
+            disabled
+            label={i18nT('travel:components.travel.ImageGalleryComponent.vybrat_iz_galerei_fbf8b2e6')}
+            icon={<Feather name="image" size={16} color={colors.textOnPrimary} />}
+          />
+        </ButtonGroup>
       </View>
     ) : (
       <View style={styles.container}>
@@ -184,33 +195,25 @@ const PhotoUploadWithPreview: React.FC<PhotoUploadWithPreviewProps> = ({
   // Native (iOS/Android)
   return (
     <View style={styles.container}>
-      <View style={styles.nativeActions}>
-        <View style={styles.nativeAction}>
-          <Button
-            variant="primary"
-            fullWidth
-            onPress={pickImageFromGallery}
-            disabled={disabled}
-            loading={loading}
-            icon={<Feather name="image" size={16} color={colors.textOnPrimary} />}
-            label={i18nT('travel:components.travel.ImageGalleryComponent.vybrat_iz_galerei_fbf8b2e6')}
-            labelNumberOfLines={2}
-            testID="photo-upload-gallery-button"
-          />
-        </View>
-        <View style={styles.nativeAction}>
-          <Button
-            variant="outline"
-            fullWidth
-            onPress={takePhoto}
-            disabled={disabled || loading}
-            icon={<Feather name="camera" size={16} color={colors.text} />}
-            label={i18nT('travel:components.travel.ImageGalleryComponent.sdelat_foto_79fec14d')}
-            labelNumberOfLines={2}
-            testID="photo-upload-camera-button"
-          />
-        </View>
-      </View>
+      <ButtonGroup>
+        <Button
+          variant="outline"
+          onPress={takePhoto}
+          disabled={disabled || loading}
+          label={i18nT('travel:components.travel.ImageGalleryComponent.sdelat_foto_79fec14d')}
+          icon={<Feather name="camera" size={16} color={colors.text} />}
+          testID="photo-upload-camera-button"
+        />
+        <Button
+          variant="primary"
+          onPress={pickImageFromGallery}
+          disabled={disabled}
+          loading={loading}
+          label={i18nT('travel:components.travel.ImageGalleryComponent.vybrat_iz_galerei_fbf8b2e6')}
+          icon={<Feather name="image" size={16} color={colors.textOnPrimary} />}
+          testID="photo-upload-gallery-button"
+        />
+      </ButtonGroup>
       {currentDisplayUrl ? (
         <View style={styles.nativePreviewContainer}>
           <ImageCardMedia src={currentDisplayUrl} fit="contain" blurBackground loading="lazy" priority="low" style={styles.nativePreviewImage} />
@@ -239,14 +242,9 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>): any => ({
   },
   dropzoneActive: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
   dropzoneDisabled: { opacity: 0.5, cursor: 'not-allowed' },
-  // Скелеты Suspense-фолбэка: держат высоту реального вью, пока грузится
+  // Скелет Suspense-фолбэка: держит высоту реального вью, пока грузится
   // dropzone-чанк. Курсор не «pointer» — кликать пока нечего.
   dropzoneSkeleton: { cursor: 'default' },
-  actionSkeleton: {
-    minHeight: DESIGN_TOKENS.touchTarget.minHeight,
-    borderRadius: DESIGN_TOKENS.radii.md,
-    backgroundColor: colors.backgroundSecondary,
-  },
   loadingContainer: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: DESIGN_TOKENS.spacing.md },
   progressContainer: {
     width: '100%', maxWidth: 200, height: 24, backgroundColor: colors.backgroundSecondary,
@@ -298,8 +296,6 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>): any => ({
     borderTopWidth: 1, borderTopColor: colors.border, minHeight: Platform.OS === 'android' ? 48 : 44,
   },
   nativeRemoveText: { fontSize: 13, color: colors.danger, fontWeight: '500' },
-  nativeActions: { gap: DESIGN_TOKENS.spacing.sm },
-  nativeAction: { width: '100%' },
   mobileWebState: { marginTop: DESIGN_TOKENS.spacing.md },
 });
 

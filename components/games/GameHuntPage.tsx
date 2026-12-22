@@ -3,6 +3,7 @@ import { StyleSheet, TextInput, View, type ViewInstance } from 'react-native'
 
 import { useQuestStepCheck } from '@/components/quests/useQuestStepCheck'
 import Button from '@/components/ui/Button'
+import ButtonGroup from '@/components/ui/ButtonGroup'
 import ImageCardMedia from '@/components/ui/ImageCardMedia'
 import { Body, Heading } from '@/components/ui/Typography'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
@@ -106,14 +107,14 @@ export default function GameHuntPage({ activity, source }: { activity: GameActiv
         style={[styles.input, { borderColor: colors.border, color: colors.text, backgroundColor: colors.surface }]}
         testID="game-hunt-answer"
       />
-      <Button label={t('quests:components.quests.questWizardStepCard.proverit_otvet_76814505')} onPress={check}
-        disabled={!answer.trim() || !!secondsLeft || server.checking || verdict === 'correct'} testID="game-hunt-check" />
+      <ButtonGroup>
+        <Button label={t('quests:components.quests.questWizardStepCard.proverit_otvet_76814505')} onPress={check}
+          disabled={!answer.trim() || !!secondsLeft || server.checking || verdict === 'correct'} testID="game-hunt-check" />
+        {verdict === 'correct' && <Button label={t('gamesStatic:huntNext')} onPress={advance} testID="game-hunt-next" />}
+      </ButtonGroup>
       {!!secondsLeft && <Body aria-live="polite" testID="game-hunt-retry-after">{t('quests:components.quests.questWizardStepCard.serverCheck.wait', { value1: secondsLeft })}</Body>}
       {server.checking && <Body aria-live="polite">{t('gamesStatic:activityLoading')}</Body>}
-      {verdict === 'correct' && <>
-        <Body aria-live="polite">{t('gamesStatic:quizCorrect')}</Body>
-        <Button label={t('gamesStatic:huntNext')} onPress={advance} testID="game-hunt-next" />
-      </>}
+      {verdict === 'correct' && <Body aria-live="polite">{t('gamesStatic:quizCorrect')}</Body>}
       {verdict === 'incorrect' && <Body accessibilityRole="alert">{t('gamesStatic:quizIncorrect')}</Body>}
       {!!server.failure && <Body accessibilityRole="alert">{t('gamesStatic:huntCheckError')}</Body>}
     </View>}

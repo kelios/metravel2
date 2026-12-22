@@ -106,12 +106,12 @@ describe('ContributionBanner first-frame geometry (#3386)', () => {
       expect(container.paddingTop).toBe(wide ? '32px' : '8px')
       expect(buttons.flexDirection).toBe(wide ? 'row' : 'column')
       if (!campaign) {
-        const actions = host.querySelectorAll<HTMLElement>(`[data-bp-layout="${marker}-action"]`)
+        const actions = requiredBlock(host, `${marker}-buttons`).querySelectorAll<HTMLElement>('[role="button"]')
         expect(actions).toHaveLength(2)
-        for (const action of actions) {
-          expect(action.getAttribute('role')).toBe('button')
-          expect(geometry(action, width).width).toBe(wide ? 'auto' : '100%')
-        }
+        // Обе кнопки — в одном ряду на любой ширине, ряд от вьюпорта не зависит.
+        expect(actions[0].parentElement).toBe(actions[1].parentElement)
+        expect(geometry(actions[0].parentElement!, width).flexDirection).toBe('row')
+        for (const action of actions) expect(geometry(action, width).width).toBe('auto')
       }
       return [card.cssText, container.cssText, wrapper.cssText, buttons.cssText]
     }

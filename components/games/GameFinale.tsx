@@ -4,6 +4,7 @@ import type { Ref } from 'react'
 import { StyleSheet, View, type ViewInstance } from 'react-native'
 
 import Button from '@/components/ui/Button'
+import ButtonGroup from '@/components/ui/ButtonGroup'
 import LinkPressable from '@/components/ui/LinkPressable'
 import { Body, Heading } from '@/components/ui/Typography'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
@@ -98,22 +99,24 @@ export default function GameFinale({ activity, title, summary, result, scores, s
       </View>
       {scores && <Scoreboard scores={scores} label={scoreLabel} points={result.kind === 'mini-game'} />}
       {nextStep && <GameNextStepRow step={nextStep} />}
-      <View ref={actionsRef} style={styles.actions}>
-        <Button
-          label={t('gamesStatic:replay')}
-          variant={nextStep ? 'soft' : 'primary'}
-          icon={<Feather name="rotate-ccw" size={16} color={nextStep ? colors.primaryText : colors.textOnPrimary} aria-hidden />}
-          onPress={onReplay}
-        />
-        {!activity.quietMode && (
+      <View ref={actionsRef}>
+        <ButtonGroup>
+          {!activity.quietMode && (
+            <Button
+              label={t('gamesStatic:shareResult')}
+              variant="soft"
+              loading={status === 'busy'}
+              icon={<Feather name="share-2" size={16} color={colors.primaryText} />}
+              onPress={() => { void share() }}
+            />
+          )}
           <Button
-            label={t('gamesStatic:shareResult')}
-            variant="soft"
-            loading={status === 'busy'}
-            icon={<Feather name="share-2" size={16} color={colors.primaryText} />}
-            onPress={() => { void share() }}
+            label={t('gamesStatic:replay')}
+            variant={nextStep ? 'soft' : 'primary'}
+            icon={<Feather name="rotate-ccw" size={16} color={nextStep ? colors.primaryText : colors.textOnPrimary} aria-hidden />}
+            onPress={onReplay}
           />
-        )}
+        </ButtonGroup>
       </View>
       <Body variant="small" muted aria-live="polite">
         {status === 'copied' ? t('gamesStatic:shareCopied') : status === 'failed' ? t('gamesStatic:shareFailed') : ''}
@@ -138,5 +141,4 @@ const styles = StyleSheet.create({
   nextTitle: { fontSize: 18, lineHeight: 24 },
   nextLink: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: spacing.xs, minHeight: 44 },
   scoreRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
 })

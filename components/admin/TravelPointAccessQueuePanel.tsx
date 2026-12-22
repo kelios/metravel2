@@ -18,6 +18,7 @@ import {
 } from '@/api/travelPointAccessReportQueue'
 import AppStatsSection from '@/components/admin/appStats/AppStatsSection'
 import Button from '@/components/ui/Button'
+import ButtonGroup from '@/components/ui/ButtonGroup'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useThemedColors } from '@/hooks/useTheme'
 import { formatDate, formatDateTime, formatInteger, translate as i18nT } from '@/i18n'
@@ -121,13 +122,12 @@ export default function TravelPointAccessQueuePanel() {
         />
       ))}
       {data.previousPage || data.nextPage ? (
-        <View style={styles.actions}>
+        <ButtonGroup>
           {data.previousPage ? (
             <Button
               label={i18nT('appStatsStatic:pointAccess.previousPage')}
               onPress={() => setPage(data.previousPage ?? 1)}
               variant="ghost"
-              size="sm"
               testID="travel-point-access-queue-previous"
             />
           ) : null}
@@ -136,11 +136,10 @@ export default function TravelPointAccessQueuePanel() {
               label={i18nT('appStatsStatic:pointAccess.nextPage')}
               onPress={() => setPage(data.nextPage ?? page)}
               variant="ghost"
-              size="sm"
               testID="travel-point-access-queue-next"
             />
           ) : null}
-        </View>
+        </ButtonGroup>
       ) : null}
     </AppStatsSection>
   )
@@ -190,34 +189,31 @@ function QueueRow({
       <Text style={{ color: colors.textMuted }}>
         {i18nT('appStatsStatic:pointAccess.received', { value1: formatDateTime(row.createdAt) })}
       </Text>
-      <View style={styles.actions}>
+      <ButtonGroup>
         <Button
           label={i18nT('appStatsStatic:pointAccess.openTravel')}
           onPress={travelPath ? () => router.push(travelPath as Parameters<typeof router.push>[0]) : undefined}
           disabled={!travelPath}
           variant="ghost"
-          size="sm"
           testID={`travel-point-access-queue-open-${row.id}`}
-        />
-        <Button
-          label={i18nT('appStatsStatic:pointAccess.markReviewed')}
-          onPress={() => onResolve('reviewed')}
-          variant="primary"
-          size="sm"
-          disabled={disabled}
-          loading={pendingDecision === 'reviewed'}
-          testID={`travel-point-access-queue-reviewed-${row.id}`}
         />
         <Button
           label={i18nT('appStatsStatic:pointAccess.dismiss')}
           onPress={() => onResolve('dismissed')}
           variant="secondary"
-          size="sm"
           disabled={disabled}
           loading={pendingDecision === 'dismissed'}
           testID={`travel-point-access-queue-dismissed-${row.id}`}
         />
-      </View>
+        <Button
+          label={i18nT('appStatsStatic:pointAccess.markReviewed')}
+          onPress={() => onResolve('reviewed')}
+          variant="primary"
+          disabled={disabled}
+          loading={pendingDecision === 'reviewed'}
+          testID={`travel-point-access-queue-reviewed-${row.id}`}
+        />
+      </ButtonGroup>
     </View>
   )
 }
@@ -235,10 +231,5 @@ const styles = StyleSheet.create({
   issue: {
     fontSize: DESIGN_TOKENS.typography.sizes.md,
     fontWeight: '700',
-  },
-  actions: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: DESIGN_TOKENS.spacing.sm,
   },
 })

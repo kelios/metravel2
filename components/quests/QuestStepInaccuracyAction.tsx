@@ -12,6 +12,8 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type Component
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 
+import Button from '@/components/ui/Button'
+import ButtonGroup from '@/components/ui/ButtonGroup'
 import { reportQuestStepInaccuracy } from '@/api/questStepInaccuracy'
 import { useRequireAuth } from '@/hooks/useRequireAuth'
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme'
@@ -47,7 +49,7 @@ function QuestStepInaccuracyAction({
   const intent = Platform.OS === 'web' ? 'quest-point-report' : 'report'
   const { isAuthenticated, authReady, requireAuth } = useRequireAuth({ intent, redirect })
   const confirm = authReady && isAuthenticated && resumeConfirmation
-  const sendButtonRef = useRef<ComponentRef<typeof Pressable>>(null)
+  const sendButtonRef = useRef<ComponentRef<typeof Button>>(null)
   useEffect(() => {
     if (!confirm || Platform.OS !== 'web') return
     const frame = requestAnimationFrame(() => sendButtonRef.current?.focus())
@@ -106,36 +108,48 @@ function QuestStepInaccuracyAction({
           {i18nT('quests:components.quests.questWizardStepCard.inaccuracy.resumeConfirm')}
         </Text>
       )}
-      {!isResolved && (
+      {confirm && !isResolved && (
+        <ButtonGroup>
+          {outcome !== 'sending' && (
+            <Button
+              label={cancelLabel}
+              variant="ghost"
+              onPress={onCancelConfirmation}
+              testID={`${testID}-cancel`}
+            />
+          )}
+          <Button
+            ref={sendButtonRef}
+            label={outcome === 'sending'
+              ? i18nT('quests:components.quests.questWizardStepCard.inaccuracy.sending')
+              : sendLabel}
+            accessibilityLabel={sendLabel}
+            accessibilityHint={i18nT('quests:components.quests.questWizardStepCard.inaccuracy.hint')}
+            loading={outcome === 'sending'}
+            icon={<Feather name="alert-triangle" size={16} color={colors.textOnPrimary} />}
+            onPress={handlePress}
+            testID={`${testID}-button`}
+          />
+        </ButtonGroup>
+      )}
+
+      {!confirm && !isResolved && (
         <Pressable
-          ref={sendButtonRef}
           onPress={handlePress}
           disabled={!authReady || outcome === 'sending'}
           style={styles.button}
           accessibilityRole="button"
           accessibilityState={{ disabled: !authReady || outcome === 'sending', busy: outcome === 'sending' }}
           accessibilityHint={i18nT('quests:components.quests.questWizardStepCard.inaccuracy.hint')}
-          accessibilityLabel={confirm ? sendLabel : actionLabel}
+          accessibilityLabel={actionLabel}
           testID={`${testID}-button`}
         >
           <Feather name="alert-triangle" size={14} color={colors.textMuted} />
           <Text style={styles.buttonText}>
             {outcome === 'sending'
               ? i18nT('quests:components.quests.questWizardStepCard.inaccuracy.sending')
-              : (confirm ? sendLabel : actionLabel)}
+              : actionLabel}
           </Text>
-        </Pressable>
-      )}
-
-      {confirm && !isResolved && outcome !== 'sending' && (
-        <Pressable
-          style={styles.button}
-          accessibilityRole="button"
-          accessibilityLabel={cancelLabel}
-          testID={`${testID}-cancel`}
-          onPress={onCancelConfirmation}
-        >
-          <Text style={styles.buttonText}>{cancelLabel}</Text>
         </Pressable>
       )}
 

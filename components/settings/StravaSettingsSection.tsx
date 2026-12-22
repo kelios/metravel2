@@ -12,6 +12,7 @@ import Feather from '@expo/vector-icons/Feather';
 import { useLocalSearchParams } from 'expo-router';
 
 import Button from '@/components/ui/Button';
+import ButtonGroup from '@/components/ui/ButtonGroup';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { useStravaIntegration } from '@/hooks/useStravaIntegration';
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme';
@@ -240,20 +241,7 @@ export default function StravaSettingsSection() {
             {i18nT('profile:components.settings.StravaSettingsSection.otklyuchit_strava_i_zaprosit_udalenie_lokaln_35d5a4f9', { value1: SUPPORT_EMAIL })}</Text>
         </View>
 
-        <View style={styles.actionsRow}>
-          <Button
-            label={status?.connected
-              ? i18nT('profile:components.settings.StravaSettingsSection.actions.reconnect')
-              : i18nT('profile:components.settings.StravaSettingsSection.actions.connect')}
-            onPress={strava.connect}
-            disabled={connectDisabled}
-            loading={strava.isConnecting}
-            icon={<Feather name="external-link" size={16} color={colors.textOnPrimary} />}
-            style={styles.stravaButton}
-            labelStyle={styles.stravaButtonText}
-            fullWidth={Platform.OS !== 'web'}
-            testID="strava-connect-button"
-          />
+        <ButtonGroup>
           {status?.connected || statusKind === 'missing_scope' || statusKind === 'deauthorized' ? (
             <Button
               label={strava.isDisconnecting ? i18nT('profile:components.settings.StravaSettingsSection.otklyuchenie_aa76be67') : i18nT('profile:components.settings.StravaSettingsSection.otklyuchit_strava_7902eb47')}
@@ -267,7 +255,19 @@ export default function StravaSettingsSection() {
               testID="strava-disconnect-button"
             />
           ) : null}
-        </View>
+          <Button
+            label={status?.connected
+              ? i18nT('profile:components.settings.StravaSettingsSection.actions.reconnect')
+              : i18nT('profile:components.settings.StravaSettingsSection.actions.connect')}
+            onPress={strava.connect}
+            disabled={connectDisabled}
+            loading={strava.isConnecting}
+            icon={<Feather name="external-link" size={16} color={colors.textOnPrimary} />}
+            style={styles.stravaButton}
+            labelStyle={styles.stravaButtonText}
+            testID="strava-connect-button"
+          />
+        </ButtonGroup>
 
         {statusKind === 'backend_config_error' ? (
           <View style={styles.noticeBox}>
@@ -502,27 +502,15 @@ const createStyles = (colors: ThemedColors) =>
       color: colors.textMuted,
       lineHeight: 18,
     },
-    actionsRow: {
-      gap: 10,
-      ...Platform.select({
-        web: {
-          flexDirection: 'row',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-        } as any,
-      }),
-    },
     stravaButton: {
       backgroundColor: colors.strava,
       borderColor: colors.strava,
-      minWidth: 210,
     },
     stravaButtonText: {
       color: colors.textOnPrimary,
     },
     disconnectButton: {
       borderColor: colors.danger,
-      minWidth: 170,
     },
     disconnectLabel: {
       color: colors.danger,

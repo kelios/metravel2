@@ -615,7 +615,8 @@ describe('ModernFilters Component', () => {
 
     const applyButton = screen.getByTestId('filters-apply-button');
     const applyStyle = StyleSheet.flatten(applyButton.props.style);
-    expect(applyStyle.paddingVertical).toBe(12);
+    expect(applyStyle).toMatchObject({ flexGrow: 1, maxWidth: 240 });
+    expect(applyStyle.minHeight).toBeGreaterThanOrEqual(44);
 
     const yearInput = screen.getByDisplayValue('2026');
     const yearStyle = StyleSheet.flatten(yearInput.props.style);

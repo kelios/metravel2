@@ -13,6 +13,7 @@ import {
 import Feather from '@expo/vector-icons/Feather'
 
 import Button from '@/components/ui/Button'
+import ButtonGroup from '@/components/ui/ButtonGroup'
 import IconButton from '@/components/ui/IconButton'
 import ModalSafeArea from '@/components/ui/ModalSafeArea'
 import ModalToastHost from '@/components/ui/ModalToastHost'
@@ -250,12 +251,11 @@ export const PointEditorSheet = React.memo(function PointEditorSheet({
                       value1: address || marker.address || i18nT('map:components.map.EditMarkerModal.etu_tochku_054e1134'),
                     })}
                   </Text>
-                  <View style={styles.removeConfirmActions}>
+                  <ButtonGroup align="end">
                     <Button
                       variant="ghost"
                       label={i18nT('common:action.cancel')}
                       onPress={() => setConfirmingRemove(false)}
-                      fullWidth
                     />
                     <Button
                       variant="danger"
@@ -266,10 +266,9 @@ export const PointEditorSheet = React.memo(function PointEditorSheet({
                         onRemove(index)
                         onClose()
                       }}
-                      fullWidth
                       testID="travel-wizard.point-editor.remove-confirm"
                     />
-                  </View>
+                  </ButtonGroup>
                 </View>
               ) : (
                 <Button
@@ -277,7 +276,8 @@ export const PointEditorSheet = React.memo(function PointEditorSheet({
                   label={i18nT('map:components.map.EditMarkerModal.udalit_tochku_b058b974')}
                   icon={<Feather name="trash-2" size={16} color={colors.danger} />}
                   onPress={() => setConfirmingRemove(true)}
-                  fullWidth
+                  size="sm"
+                  style={styles.removeButton}
                   testID="travel-wizard.point-editor.remove"
                 />
               )}
@@ -299,30 +299,30 @@ export const PointEditorSheet = React.memo(function PointEditorSheet({
               </View>
             ) : null}
             {photoUploading ? (
-              <View style={styles.uploadState} testID="travel-wizard.point-editor.photo-uploading">
-                <View style={styles.uploadStateRow}>
-                  <ActivityIndicator size="small" color={colors.primary} />
-                  <Text style={styles.uploadStateText}>
-                    {i18nT('travel:components.travel.stepRoute.PointEditorSheet.photoUploading')}
-                  </Text>
-                </View>
+              <View style={styles.uploadStateRow} testID="travel-wizard.point-editor.photo-uploading">
+                <ActivityIndicator size="small" color={colors.primary} />
+                <Text style={styles.uploadStateText}>
+                  {i18nT('travel:components.travel.stepRoute.PointEditorSheet.photoUploading')}
+                </Text>
+              </View>
+            ) : null}
+            <ButtonGroup align="end">
+              {photoUploading ? (
                 <Button
                   variant="ghost"
                   label={i18nT('travel:components.travel.stepRoute.PointEditorSheet.cancelPhotoUpload')}
                   onPress={() => cancelPhotoUploadRef.current?.()}
-                  fullWidth
                   testID="travel-wizard.point-editor.cancel-photo-upload"
                 />
-              </View>
-            ) : null}
-            <Button
-              variant="primary"
-              label={i18nT('map:components.map.EditMarkerModal.sohranit_4853bb8f')}
-              onPress={handleSave}
-              disabled={photoUploading}
-              fullWidth
-              testID="travel-wizard.point-editor.save"
-            />
+              ) : null}
+              <Button
+                variant="primary"
+                label={i18nT('map:components.map.EditMarkerModal.sohranit_4853bb8f')}
+                onPress={handleSave}
+                disabled={photoUploading}
+                testID="travel-wizard.point-editor.save"
+              />
+            </ButtonGroup>
           </View>
         </KeyboardAvoidingView>
         <ModalToastHost visible={visible} />
@@ -373,8 +373,12 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) =>
       lineHeight: 20,
       color: colors.danger,
     },
-    uploadState: { gap: DESIGN_TOKENS.spacing.xs, marginBottom: DESIGN_TOKENS.spacing.sm },
-    uploadStateRow: { flexDirection: 'row', alignItems: 'center', gap: DESIGN_TOKENS.spacing.sm },
+    uploadStateRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: DESIGN_TOKENS.spacing.sm,
+      marginBottom: DESIGN_TOKENS.spacing.sm,
+    },
     uploadStateText: {
       flex: 1,
       fontSize: DESIGN_TOKENS.typography.sizes.sm,
@@ -423,6 +427,7 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) =>
       color: colors.textMuted,
       lineHeight: 16,
     },
+    removeButton: { alignSelf: 'flex-start' },
     removeBlock: { marginTop: DESIGN_TOKENS.spacing.md },
     removeConfirm: {
       gap: DESIGN_TOKENS.spacing.sm,
@@ -436,7 +441,6 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) =>
       color: colors.text,
       lineHeight: 20,
     },
-    removeConfirmActions: { gap: DESIGN_TOKENS.spacing.sm },
     footer: {
       padding: DESIGN_TOKENS.spacing.md,
       borderTopWidth: 1,

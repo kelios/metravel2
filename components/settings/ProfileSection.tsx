@@ -3,6 +3,7 @@ import { View, Text, Pressable, Platform, TextInput, ActivityIndicator, Image } 
 import Feather from '@expo/vector-icons/Feather';
 
 import Button from '@/components/ui/Button';
+import ButtonGroup from '@/components/ui/ButtonGroup';
 import { Toggle } from '@/components/ui/Toggle';
 import { globalFocusStyles } from '@/styles/globalFocus';
 import { optimizeImageUrl } from '@/utils/imageOptimization';
@@ -26,7 +27,6 @@ interface MessengerOption {
 interface ProfileSectionProps {
     styles: Styles;
     colors: Colors;
-    isWeb: boolean;
     profile: { avatar?: string | null } | null | undefined;
     profileLoading: boolean;
     loadProfile: () => void;
@@ -76,7 +76,6 @@ interface ProfileSectionProps {
 export default function ProfileSection({
     styles,
     colors,
-    isWeb,
     profile,
     profileLoading,
     loadProfile,
@@ -271,36 +270,32 @@ export default function ProfileSection({
                 />
             </View>
 
-            <Button
-                label={i18nT('profile:components.settings.ProfileSection.sohranit_telegram_feaf26df')}
-                onPress={saveTelegramUsername}
-                disabled={telegramBusy || !telegramUsernameDirty}
-                variant="secondary"
-                fullWidth
-                size="sm"
-            />
-
-            {!telegramVerified ? (
-                <View style={{ gap: 8, marginTop: 8 }}>
+            <View style={styles.telegramActions}>
+                <ButtonGroup>
                     <Button
-                        label={i18nT('profile:components.settings.ProfileSection.avtorizovat_cherez_telegram_7b2606d4')}
-                        onPress={startTelegramAuth}
-                        disabled={telegramBusy}
-                        fullWidth
-                        size="sm"
+                        label={i18nT('profile:components.settings.ProfileSection.sohranit_telegram_feaf26df')}
+                        onPress={saveTelegramUsername}
+                        disabled={telegramBusy || !telegramUsernameDirty}
+                        variant="secondary"
                     />
-                    {telegramAwaitingConfirm ? (
+                    {!telegramVerified ? (
                         <Button
-                            label={i18nT('profile:components.settings.ProfileSection.ya_podtverdil_v_telegram_238debab')}
-                            onPress={confirmTelegramAuth}
+                            label={i18nT('profile:components.settings.ProfileSection.avtorizovat_cherez_telegram_7b2606d4')}
+                            onPress={startTelegramAuth}
                             disabled={telegramBusy}
-                            variant="secondary"
-                            fullWidth
-                            size="sm"
                         />
                     ) : null}
-                </View>
-            ) : null}
+                </ButtonGroup>
+                {!telegramVerified && telegramAwaitingConfirm ? (
+                    <Button
+                        label={i18nT('profile:components.settings.ProfileSection.ya_podtverdil_v_telegram_238debab')}
+                        onPress={confirmTelegramAuth}
+                        disabled={telegramBusy}
+                        variant="secondary"
+                        size="sm"
+                    />
+                ) : null}
+            </View>
 
             <Text style={[styles.subsectionTitle, { marginTop: 16 }]}>{i18nT('profile:components.settings.ProfileSection.predpochitaemyy_messendzher_8ed5608e')}</Text>
             <View
@@ -379,26 +374,21 @@ export default function ProfileSection({
                                 <Feather name="image" size={18} color={colors.textMuted} />
                             )}
                         </View>
-                        <View style={styles.avatarPickerButtons}>
+                        {/* Группа стоит в ряду с превью аватара: кнопки по ширине подписи, остаток ряда пуст. */}
+                        <ButtonGroup fill={false} style={styles.avatarPickerButtons}>
                             <Button
                                 label={i18nT('profile:components.settings.ProfileSection.vybrat_6ed9f43f')}
                                 onPress={pickAvatar}
                                 disabled={profileLoading || avatarSaving}
-                                fullWidth={!isWeb}
                                 variant="secondary"
-                                size="sm"
-                                style={isWeb ? styles.avatarButtonWeb : undefined}
                             />
                             <Button
                                 label={avatarSaving ? i18nT('profile:components.settings.ProfileSection.zagruzka_fd7c25e7') : i18nT('profile:components.settings.ProfileSection.zagruzit_d1c4faba')}
                                 onPress={() => uploadAvatar()}
                                 disabled={profileLoading || avatarSaving || !avatarFile}
                                 loading={avatarSaving}
-                                fullWidth={!isWeb}
-                                size="sm"
-                                style={isWeb ? styles.avatarButtonWeb : undefined}
                             />
-                        </View>
+                        </ButtonGroup>
                     </View>
 
                     {Platform.OS === 'web' ? (

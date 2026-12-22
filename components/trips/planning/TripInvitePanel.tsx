@@ -6,6 +6,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 import Feather from '@expo/vector-icons/Feather';
 
 import Button from '@/components/ui/Button';
+import ButtonGroup from '@/components/ui/ButtonGroup';
 import type { PlannedTrip } from '@/api/plannedTrips';
 import { normalizeProfileName, resolveProfileFullName, type UserProfileDto } from '@/api/user';
 import { useInviteParticipants } from '@/hooks/usePlannedTripsApi';
@@ -156,14 +157,17 @@ function TripInvitePanel({ trip }: Props) {
             <Text style={styles.selectedNames} numberOfLines={2} testID="trip-invite-selected-names">
               {i18nT('trips:components.trips.planning.TripInvitePanel.vybrano_6c0e58ad', { value1: selectedNames.join(', ') })}</Text>
           ) : null}
-          <Button
-            label={i18nT('trips:components.trips.planning.TripInvitePanel.priglasit_vybrannyh_value1_5a89baa2', { value1: selected.length })}
-            onPress={handleInvite}
-            loading={invite.isPending}
-            disabled={invite.isPending || selected.length === 0}
-            fullWidth
-            testID="trip-invite-submit"
-          />
+          {/* Одна кнопка в группе: тот же компактный размер и предел ширины, что у
+              ряда «Поделиться» ниже, а не полоса во всю ширину панели. */}
+          <ButtonGroup>
+            <Button
+              label={i18nT('trips:components.trips.planning.TripInvitePanel.priglasit_vybrannyh_value1_5a89baa2', { value1: selected.length })}
+              onPress={handleInvite}
+              loading={invite.isPending}
+              disabled={invite.isPending || selected.length === 0}
+              testID="trip-invite-submit"
+            />
+          </ButtonGroup>
           {invitedCount != null ? (
             <Text style={styles.success}>{i18nT('trips:components.trips.planning.TripInvitePanel.priglasheno_ddca88d3', { value1: invitedCount })}</Text>
           ) : null}
@@ -174,23 +178,23 @@ function TripInvitePanel({ trip }: Props) {
       )}
 
       <Text style={styles.label}>{i18nT('trips:components.trips.planning.TripInvitePanel.podelitsya_8729d9db')}</Text>
-      <Button
-        label={i18nT('trips:components.trips.planning.TripInvitePanel.podelitsya_8729d9db')}
-        onPress={handleSystemShare}
-        loading={systemSharePending}
-        disabled={systemSharePending || !tripUrl}
-        icon={<Feather name="share-2" size={15} color={colors.textOnPrimary} />}
-        fullWidth
-        testID="trip-invite-share-system"
-      />
-      <Button
-        label={i18nT('trips:components.trips.planning.TripInvitePanel.podelitsya_v_telegram_83041b43')}
-        onPress={handleTelegramShare}
-        variant="outline"
-        disabled={!telegramShareUrl}
-        fullWidth
-        testID="trip-invite-share"
-      />
+      <ButtonGroup>
+        <Button
+          label={i18nT('trips:components.trips.planning.TripInvitePanel.podelitsya_v_telegram_83041b43')}
+          onPress={handleTelegramShare}
+          variant="outline"
+          disabled={!telegramShareUrl}
+          testID="trip-invite-share"
+        />
+        <Button
+          label={i18nT('trips:components.trips.planning.TripInvitePanel.podelitsya_8729d9db')}
+          onPress={handleSystemShare}
+          loading={systemSharePending}
+          disabled={systemSharePending || !tripUrl}
+          icon={<Feather name="share-2" size={15} color={colors.textOnPrimary} />}
+          testID="trip-invite-share-system"
+        />
+      </ButtonGroup>
       {shareError ? <Text style={styles.error}>{shareError}</Text> : null}
       <Text style={styles.url} selectable testID="trip-invite-url">
         {tripUrl}

@@ -13,6 +13,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 
 import Button from '@/components/ui/Button';
+import ButtonGroup from '@/components/ui/ButtonGroup';
 import LaunchCover from '@/components/layout/LaunchCover';
 import {
   isBiometricGateLaunchSettled,
@@ -91,20 +92,19 @@ export default function BiometricGate() {
         <Text style={styles.subtitle}>
           {i18nT('navigation:components.layout.BiometricGate.podtverdite_vhod_s_pomoschyu_biometrii_chtob_3fa03608')}</Text>
 
-        <Button
-          label={i18nT('navigation:components.layout.BiometricGate.razblokirovat_f1634eec')}
-          onPress={() => void runAuth()}
-          variant="primary"
-          icon={<Feather name="unlock" size={18} color={colors.textOnPrimary} />}
-          style={styles.primaryButton}
-        />
-
-        <Button
-          label={i18nT('navigation:components.layout.BiometricGate.vyyti_iz_akkaunta_22641000')}
-          onPress={() => void logout()}
-          variant="ghost"
-          style={styles.secondaryButton}
-        />
+        <ButtonGroup align="center" style={styles.actions}>
+          <Button
+            label={i18nT('navigation:components.layout.BiometricGate.vyyti_iz_akkaunta_22641000')}
+            onPress={() => void logout()}
+            variant="ghost"
+          />
+          <Button
+            label={i18nT('navigation:components.layout.BiometricGate.razblokirovat_f1634eec')}
+            onPress={() => void runAuth()}
+            variant="primary"
+            icon={<Feather name="unlock" size={18} color={colors.textOnPrimary} />}
+          />
+        </ButtonGroup>
       </View>
     </View>
   );
@@ -126,8 +126,7 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) =>
       maxWidth: 360,
       alignItems: 'center',
       gap: 12,
-      padding: 28,
-      borderRadius: 20,
+      paddingVertical: 28,
     },
     title: {
       color: colors.text,
@@ -141,10 +140,7 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) =>
       lineHeight: 22,
       textAlign: 'center',
     },
-    primaryButton: {
+    actions: {
       marginTop: 12,
-    },
-    secondaryButton: {
-      marginTop: 4,
     },
   });

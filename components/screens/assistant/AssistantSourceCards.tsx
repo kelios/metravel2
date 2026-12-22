@@ -1,5 +1,5 @@
 import { memo, useCallback, useMemo } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { View } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 import { useRouter } from 'expo-router'
 
@@ -8,8 +8,8 @@ import type { AiSource } from '@/api/aiAssist/types'
 import { AiPickCard } from '@/components/aiPicks/AiPickCard'
 import TravelStatusButton from '@/components/travel/TravelStatusButton'
 import UIButton from '@/components/ui/Button'
+import ButtonGroup from '@/components/ui/ButtonGroup'
 import CardRail from '@/components/ui/CardRail'
-import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { usePlanTripFromSource } from '@/hooks/usePlanTripFromSource'
 import type { ThemedColors } from '@/hooks/useTheme'
 import { translate as i18nT } from '@/i18n'
@@ -56,12 +56,11 @@ type CardProps = {
   source: AiSource
   slotWidth: number
   colors: ThemedColors
-  styles: ReturnType<typeof createStyles>
   /** Метка на обложке; по умолчанию — «Из ответа». План по дням (#3298) ставит сюда время на материал. */
   markerLabel?: string
 }
 
-const SourceCard = memo(function SourceCard({ source, slotWidth, colors, styles, markerLabel }: CardProps) {
+const SourceCard = memo(function SourceCard({ source, slotWidth, colors, markerLabel }: CardProps) {
   const router = useRouter()
   const { planTrip, plannerImpression } = usePlanTripFromSource('assistant')
   const item = useMemo(() => toPickItem(source), [source])
@@ -97,7 +96,9 @@ const SourceCard = memo(function SourceCard({ source, slotWidth, colors, styles,
         analyticsBlock={ASSISTANT_CARDS_BLOCK}
         testID={`assistant-source-card-${source.type}-${source.source_id}`}
         actionSlot={
-          <View style={styles.actions}>
+          // По ширине подписи: `TravelStatusButton` — пилюля со своей подписью в одну строку,
+          // в равную долю карточки 216–240 px она не сжимается.
+          <ButtonGroup fill={false}>
             {source.type === 'travel' ? (
               <TravelStatusButton
                 travelId={source.source_id}
@@ -113,7 +114,6 @@ const SourceCard = memo(function SourceCard({ source, slotWidth, colors, styles,
                 label={planLabel}
                 accessibilityLabel={`${planLabel}: ${source.title}`}
                 variant="soft"
-                size="sm"
                 icon={<Feather name="calendar" size={16} color={colors.primaryDark} />}
                 onPress={planQuest}
                 testID={`assistant-source-plan-${source.type}-${source.source_id}`}
@@ -125,13 +125,12 @@ const SourceCard = memo(function SourceCard({ source, slotWidth, colors, styles,
                 label={mapLabel}
                 accessibilityLabel={`${mapLabel}: ${source.title}`}
                 variant="tonal"
-                size="sm"
                 icon={<Feather name="map-pin" size={16} color={colors.primaryText} />}
                 onPress={openMap}
                 testID={`assistant-source-map-${source.type}-${source.source_id}`}
               />
             ) : null}
-          </View>
+          </ButtonGroup>
         }
       />
     </View>
@@ -150,26 +149,15 @@ type Props = {
 }
 
 function AssistantSourceCardsComponent({ sources, colors, narrow, markerOf, railTestID = 'assistant-source-cards' }: Props) {
-  const styles = useMemo(() => createStyles(), [])
   if (!sources.length) return null
   const slotWidth = narrow ? SLOT_WIDTH_NARROW : SLOT_WIDTH
   return (
     <CardRail gap={RAIL_GAP} contentPaddingVertical={4} accessibilityLabel={i18nT('aiAssistStatic:ask.sourcesTitle')} testID={railTestID}>
       {sources.map((source) => (
-        <SourceCard key={`${source.type}-${source.source_id}`} source={source} slotWidth={slotWidth} colors={colors} styles={styles} markerLabel={markerOf?.(source)} />
+        <SourceCard key={`${source.type}-${source.source_id}`} source={source} slotWidth={slotWidth} colors={colors} markerLabel={markerOf?.(source)} />
       ))}
     </CardRail>
   )
 }
-
-const createStyles = () =>
-  StyleSheet.create({
-    actions: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      alignItems: 'center',
-      gap: DESIGN_TOKENS.spacing.xs,
-    },
-  })
 
 export const AssistantSourceCards = memo(AssistantSourceCardsComponent)

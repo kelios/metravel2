@@ -9,6 +9,7 @@ import { Text, View } from 'react-native';
 import type { RoutePoint } from '@/api/plannedTrips';
 import { ROUTE_ORDER_MAX_POINTS } from '@/api/routeOrderOptimization';
 import Button from '@/components/ui/Button';
+import ButtonGroup from '@/components/ui/ButtonGroup';
 import type { ThemedColors } from '@/hooks/useTheme';
 import { formatInteger } from '@/i18n/format';
 import { useTranslation } from '@/i18n/LocaleProvider';
@@ -91,22 +92,20 @@ export default function RouteOrderSuggestion({ styles, colors, route, target }: 
               ) : null}
             </View>
           ))}
-          <View style={styles.editActions}>
-            <Button
-              label={t('tripsStatic:plan.orderSuggestion.apply')}
-              onPress={apply}
-              size="sm"
-              icon={<Feather name="check" size={16} color={colors.textOnPrimary} />}
-              testID="route-order-apply"
-            />
+          <ButtonGroup>
             <Button
               label={t('tripsStatic:plan.orderSuggestion.dismiss')}
               onPress={dismiss}
               variant="ghost"
-              size="sm"
               testID="route-order-dismiss"
             />
-          </View>
+            <Button
+              label={t('tripsStatic:plan.orderSuggestion.apply')}
+              onPress={apply}
+              icon={<Feather name="check" size={16} color={colors.textOnPrimary} />}
+              testID="route-order-apply"
+            />
+          </ButtonGroup>
         </View>
       ) : (
         // #2053: в колонке телефона (288–332 px) подпись не влезает в строку —

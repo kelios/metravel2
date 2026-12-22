@@ -4,6 +4,7 @@ import { Platform, StyleSheet, View, type ViewInstance } from 'react-native'
 
 import type { ActionListSheetItem } from '@/components/ui/ActionListSheet'
 import Button from '@/components/ui/Button'
+import ButtonGroup from '@/components/ui/ButtonGroup'
 import { Body, Heading } from '@/components/ui/Typography'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useThemedColors } from '@/hooks/useTheme'
@@ -13,7 +14,7 @@ import { selectGameRecord, useGameProgressStore } from '@/stores/gameProgressSto
 import { trackGameOpen, trackGamePdfDownload, type GameSource } from '@/utils/gameAnalytics'
 import { startGameFileAction } from '@/utils/games/gameFileAction'
 import { focusView, revealView } from '@/utils/viewFocus'
-import GameIntro from './GameIntro'
+import GameIntro, { GAME_INTRO_BUTTONS } from './GameIntro'
 import { GameDriverNotice, GamePlayModeSheet } from './GamePlayModeSheet'
 import GamesPdfButton from './GamesPdfButton'
 import type { GameIconName } from './GamesUi'
@@ -141,21 +142,21 @@ export default function GamePlayPage({ activity, source, nextStep }: {
         <>
           <GameIntro activity={activity} actions={(
             <>
-              <Button
-                label={t('gamesStatic:play')}
-                size="sm"
-                icon={<Feather name="play" size={16} color={colors.textOnPrimary} aria-hidden />}
-                onPress={() => show('round')}
-              />
-              {isQuiz && (
+              <ButtonGroup style={GAME_INTRO_BUTTONS}>
+                {isQuiz && (
+                  <Button
+                    label={t('gamesStatic:howWePlay')}
+                    variant="soft"
+                    icon={<Feather name="sliders" size={16} color={colors.primaryText} aria-hidden />}
+                    onPress={() => setSheetOpen(true)}
+                  />
+                )}
                 <Button
-                  label={t('gamesStatic:howWePlay')}
-                  variant="soft"
-                  size="sm"
-                  icon={<Feather name="sliders" size={16} color={colors.primaryText} aria-hidden />}
-                  onPress={() => setSheetOpen(true)}
+                  label={t('gamesStatic:play')}
+                  icon={<Feather name="play" size={16} color={colors.textOnPrimary} aria-hidden />}
+                  onPress={() => show('round')}
                 />
-              )}
+              </ButtonGroup>
               {printUrl && (
                 <GamesPdfButton
                   url={printUrl}

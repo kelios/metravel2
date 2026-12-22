@@ -11,6 +11,7 @@ import Feather from '@expo/vector-icons/Feather'
 import type { ThemedColors } from '@/hooks/useTheme'
 import UiIconButton from '@/components/ui/IconButton'
 import Button from '@/components/ui/Button'
+import ButtonGroup from '@/components/ui/ButtonGroup'
 import { translate as i18nT } from '@/i18n'
 
 
@@ -161,10 +162,10 @@ export const ArticleEditorAnchorModal = ({
           autoCorrect={false}
           style={dynamicStyles.modalInput}
         />
-        <View style={dynamicStyles.modalActions}>
-          <Button onPress={onCancel} label={i18nT('common:action.cancel')} variant="ghost" size="sm" />
-          <Button onPress={onConfirm} label={i18nT('shared:components.article.ArticleEditorWebChrome.vstavit_db7090ed')} variant="primary" size="sm" />
-        </View>
+        <ButtonGroup align="end">
+          <Button onPress={onCancel} label={i18nT('common:action.cancel')} variant="ghost" />
+          <Button onPress={onConfirm} label={i18nT('shared:components.article.ArticleEditorWebChrome.vstavit_db7090ed')} variant="primary" />
+        </ButtonGroup>
       </View>
     </View>
   </Modal>
@@ -215,10 +216,10 @@ export const ArticleEditorLinkModal = ({
           autoCorrect={false}
           style={dynamicStyles.modalInput}
         />
-        <View style={dynamicStyles.modalActions}>
-          <Button onPress={onCancel} label={i18nT('common:action.cancel')} variant="ghost" size="sm" />
-          <Button onPress={onConfirm} label={i18nT('shared:components.article.ArticleEditorWebChrome.sohranit_59531924')} variant="primary" size="sm" />
-        </View>
+        <ButtonGroup align="end">
+          <Button onPress={onCancel} label={i18nT('common:action.cancel')} variant="ghost" />
+          <Button onPress={onConfirm} label={i18nT('shared:components.article.ArticleEditorWebChrome.sohranit_59531924')} variant="primary" />
+        </ButtonGroup>
       </View>
     </View>
   </Modal>

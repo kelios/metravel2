@@ -268,24 +268,26 @@ function QuizRound({ quiz, title, pool, levels, locale, source, owner, play, nex
             {aloud && !answered && !choicesShown ? (
               <Button label={t('gamesStatic:showChoices')} variant="soft" style={action} onPress={() => setChoicesShown(true)} />
             ) : (
-              <View {...webAccessibilityProps(answered || aloud ? { role: 'list' } : { lang: locale, role: 'group' })} style={styles.choices}>
-                {question.choices.map(choice => answered || aloud ? (
-                  // #4297: после ответа варианты — подписанный итог, а не выключенные кнопки.
-                  <AnsweredChoice
-                    key={choice.id}
-                    label={choice.label}
-                    locale={locale}
-                    correct={answered && choice.id === question.correctChoiceId}
-                    chosen={answered && !aloud && choice.id === round.answer}
-                    size={17 * scale}
-                  />
-                ) : (
-                  <QuizChoice key={choice.id} label={choice.label} size={17 * scale} onPress={() => answer(choice.id)} />
-                ))}
-              </View>
-            )}
-            {aloud && !answered && choicesShown && (
-              <Button label={t('gamesStatic:showAnswer')} style={action} onPress={() => answer(question.correctChoiceId)} />
+              <>
+                <View {...webAccessibilityProps(answered || aloud ? { role: 'list' } : { lang: locale, role: 'group' })} style={styles.choices}>
+                  {question.choices.map(choice => answered || aloud ? (
+                    // #4297: после ответа варианты — подписанный итог, а не выключенные кнопки.
+                    <AnsweredChoice
+                      key={choice.id}
+                      label={choice.label}
+                      locale={locale}
+                      correct={answered && choice.id === question.correctChoiceId}
+                      chosen={answered && !aloud && choice.id === round.answer}
+                      size={17 * scale}
+                    />
+                  ) : (
+                    <QuizChoice key={choice.id} label={choice.label} size={17 * scale} onPress={() => answer(choice.id)} />
+                  ))}
+                </View>
+                {aloud && !answered && (
+                  <Button label={t('gamesStatic:showAnswer')} style={action} onPress={() => answer(question.correctChoiceId)} />
+                )}
+              </>
             )}
             <View aria-live="polite">
               {answered && (

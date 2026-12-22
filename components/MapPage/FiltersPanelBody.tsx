@@ -7,6 +7,7 @@ import FiltersPanelRadiusSection from '@/components/MapPage/FiltersPanelRadiusSe
 import FiltersPanelRouteSection from '@/components/MapPage/FiltersPanelRouteSection'
 import type { RouteAddressDrafts } from '@/components/MapPage/RouteBuilder'
 import Button from '@/components/ui/Button'
+import ButtonGroup from '@/components/ui/ButtonGroup'
 import { createCategoryLabelLookup, getCategoryName, type CategoryOption } from '@/components/MapPage/categoryName'
 import type { RoutePoint } from '@/types/route'
 import type { MapRouteAddressSelect } from '@/context/MapFiltersContext'
@@ -258,27 +259,25 @@ const FiltersPanelBody: React.FC<FiltersPanelBodyProps> = ({
           <Text style={styles.noPointsTitle}>{i18nT('map:components.MapPage.FiltersPanelBody.nichego_ne_nashlos_a38e60b7')}</Text>
           <Text style={styles.noPointsSubtitle}>
             {i18nT('map:components.MapPage.FiltersPanelBody.poprobuyte_uvelichit_radius_ili_sbrosit_filt_bb8091db')}</Text>
-          <View style={styles.noPointsActions}>
-            {nextRadiusOption && (
-              <Button
-                label={i18nT('map:components.MapPage.FiltersPanelBody.uvelichit_do_value1_km_edbb1aa6', { value1: formatRadiusValue(nextRadiusOption.name) })}
-                onPress={() => onFilterChange('radius', nextRadiusOption.id)}
-                accessibilityLabel={i18nT('map:components.MapPage.FiltersPanelBody.uvelichit_radius_do_value1_kilometrov_92dd77b0', { value1: formatRadiusValue(nextRadiusOption.name) })}
-                size="sm"
-                style={styles.ctaButton}
-              />
-            )}
+          <ButtonGroup style={styles.noPointsActions}>
             {hasFilters && (
               <Button
                 label={i18nT('map:components.MapPage.FiltersPanelBody.sbrosit_vse_edfb5473')}
                 onPress={onReset}
                 accessibilityLabel={i18nT('map:components.MapPage.FiltersPanelBody.sbrosit_filtry_f14ca19f')}
-                size="sm"
                 variant="outline"
                 style={styles.ctaButton}
               />
             )}
-          </View>
+            {nextRadiusOption && (
+              <Button
+                label={i18nT('map:components.MapPage.FiltersPanelBody.uvelichit_do_value1_km_edbb1aa6', { value1: formatRadiusValue(nextRadiusOption.name) })}
+                onPress={() => onFilterChange('radius', nextRadiusOption.id)}
+                accessibilityLabel={i18nT('map:components.MapPage.FiltersPanelBody.uvelichit_radius_do_value1_kilometrov_92dd77b0', { value1: formatRadiusValue(nextRadiusOption.name) })}
+                style={styles.ctaButton}
+              />
+            )}
+          </ButtonGroup>
         </View>
       )}
 

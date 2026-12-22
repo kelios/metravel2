@@ -229,7 +229,7 @@ describe.each(['ios', 'android'] as const)('NativeModalFooter на %s (#2229)', 
         const view = await renderFooter({ showPreview })
         expect(view.getAllByRole('button')).toHaveLength(showPreview ? 3 : 2)
         expect(StyleSheet.flatten(view.getByTestId('book-settings-footer').props.style)).toMatchObject({
-          flexDirection: 'column', flexShrink: 0,
+          flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', flexShrink: 0,
         })
         const actions = showPreview ? ['cancel', 'preview', 'save'] as const : ['cancel', 'save'] as const
         for (const action of actions) {
@@ -242,8 +242,8 @@ describe.each(['ios', 'android'] as const)('NativeModalFooter на %s (#2229)', 
               ? button.props.style({ pressed: false, hovered: false })
               : button.props.style,
           )
-          expect(style).toMatchObject({ width: '100%', minHeight: os === 'android' ? 48 : 44 })
-          expect(style.flex).toBeUndefined()
+          // Ряд `ButtonGroup`: равные доли вместо столбика во всю ширину.
+          expect(style).toMatchObject({ width: 'auto', flexGrow: 1, minHeight: os === 'android' ? 48 : 44 })
           expect(style.height).toBeUndefined()
         }
         await view.unmount()

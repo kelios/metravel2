@@ -8,6 +8,7 @@ import {
   ROUTE_POINT_LABEL,
 } from '@/components/trips/planning/tripPlanFormatting';
 import Button from '@/components/ui/Button';
+import ButtonGroup from '@/components/ui/ButtonGroup';
 import ImageCardMedia from '@/components/ui/ImageCardMedia';
 import type { ThemedColors } from '@/hooks/useTheme';
 import { translate as i18nT } from '@/i18n';
@@ -214,7 +215,13 @@ export default function RoutePointAddForm({
       )}
 
       {error ? <Text style={styles.errorText}>{error}</Text> : null}
-      <View style={styles.editActions}>
+      <ButtonGroup>
+        <Button
+          label={i18nT('common:action.cancel')}
+          onPress={onCancel}
+          variant="ghost"
+          testID="route-builder-add-cancel"
+        />
         {type !== 'place' ? (
           <Button
             label={i18nT('trips:components.trips.planning.RouteBuilder.dobavit_tochku_60ab5746')}
@@ -224,13 +231,7 @@ export default function RoutePointAddForm({
             testID="route-builder-add"
           />
         ) : null}
-        <Button
-          label={i18nT('common:action.cancel')}
-          onPress={onCancel}
-          variant="ghost"
-          testID="route-builder-add-cancel"
-        />
-      </View>
+      </ButtonGroup>
     </View>
   );
 }

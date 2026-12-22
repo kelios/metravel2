@@ -6,6 +6,7 @@ import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 
 import Button from '@/components/ui/Button';
+import ButtonGroup from '@/components/ui/ButtonGroup';
 import type { PlannedTrip, TripSuggestion } from '@/api/plannedTrips';
 import {
   ROUTE_POINT_ICON_NAME,
@@ -82,7 +83,14 @@ function TripSuggestionsPanel({ trip }: Props) {
       >
         <Text style={styles.author}>{suggestion.author.name}</Text>
         {renderPoint(suggestion)}
-        <View style={styles.actions}>
+        <ButtonGroup style={styles.actions}>
+          <Button
+            label={i18nT('trips:components.trips.planning.TripSuggestionsPanel.otklonit_6c337a45')}
+            onPress={() => handleDecide(suggestion, 'reject')}
+            variant="outline"
+            disabled={busy}
+            testID={`trip-suggestion-reject-${suggestion.id}`}
+          />
           <Button
             label={i18nT('trips:components.trips.planning.TripSuggestionsPanel.prinyat_9f837465')}
             onPress={() => handleDecide(suggestion, 'approve')}
@@ -91,14 +99,7 @@ function TripSuggestionsPanel({ trip }: Props) {
             disabled={busy}
             testID={`trip-suggestion-approve-${suggestion.id}`}
           />
-          <Button
-            label={i18nT('trips:components.trips.planning.TripSuggestionsPanel.otklonit_6c337a45')}
-            onPress={() => handleDecide(suggestion, 'reject')}
-            variant="outline"
-            disabled={busy}
-            testID={`trip-suggestion-reject-${suggestion.id}`}
-          />
-        </View>
+        </ButtonGroup>
       </View>
     );
   };
@@ -169,7 +170,7 @@ const createStyles = (colors: ThemedColors) =>
     pointName: { fontSize: 15, fontWeight: '600', color: colors.text },
     pointDescription: { fontSize: 13, color: colors.textSecondary, lineHeight: 18 },
     pointCoords: { fontSize: 12, color: colors.textMuted },
-    actions: { flexDirection: 'row', gap: 8, marginTop: 4 },
+    actions: { marginTop: 4 },
     historyHead: {
       flexDirection: 'row',
       alignItems: 'center',

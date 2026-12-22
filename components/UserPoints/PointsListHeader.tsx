@@ -5,6 +5,7 @@ import Feather from '@expo/vector-icons/Feather'
 
 import { PointFilters } from '@/components/UserPoints/PointFilters'
 import Button from '@/components/ui/Button'
+import ButtonGroup from '@/components/ui/ButtonGroup'
 import Chip from '@/components/ui/Chip'
 import { useScreenHeader } from '@/components/layout/ScreenHeaderContext'
 import IconButton from '@/components/ui/IconButton'
@@ -171,45 +172,39 @@ export const PointsListHeader: React.FC<PointsListHeaderProps> = ({
         ) : null}
 
         {/*
-          Действия экрана — один ряд подписанных кнопок во всю ширину на любой
-          платформе (#1414: подпись обязательна, иконки здесь не «говорящие»).
+          Действия экрана — подписанные кнопки с иконкой в один ряд на любой
+          платформе (#1414: подпись обязательна). Кнопка не уже своей подписи:
+          не хватает ряда — она переносится на следующую строку целиком.
         */}
-        <View style={local.actionsGrid}>
-          <IconButton
-            icon={<Feather name="shuffle" size={18} color={colors.text} />}
-            label={recommendationLabel}
-            onPress={onOpenRecommendations}
-            disabled={!canRecommend}
-            active={showingRecommendations}
-            size="sm"
-            testID="userpoints-recommendations-open"
-            showLabel
-            style={local.actionButton}
-          />
-          <Text style={local.actionHint}>{recommendationHint}</Text>
-
-          <IconButton
-            icon={<Feather name="settings" size={18} color={colors.text} />}
-            label={i18nT('map:components.UserPoints.PointsListHeader.upravlenie_tochkami_f2146a1d')}
-            onPress={onOpenActions}
-            size="sm"
-            testID="userpoints-actions-open"
-            showLabel
-            style={local.actionButton}
-          />
-
-          {canShowMapSettings ? (
-            <IconButton
-              icon={<Feather name="sliders" size={18} color={colors.text} />}
-              label={showMapSettings ? i18nT('map:components.UserPoints.PointsListHeader.skryt_nastroyki_karty_10b1129b') : i18nT('map:components.UserPoints.PointsListHeader.pokazat_nastroyki_karty_b3396a43')}
-              onPress={onToggleMapSettings}
-              active={showMapSettings}
-              size="sm"
-              testID="userpoints-map-settings-toggle"
-              showLabel
-              style={local.actionButton}
+        <View style={local.actionsBlock}>
+          <ButtonGroup>
+            <Button
+              label={i18nT('map:components.UserPoints.PointsListHeader.upravlenie_tochkami_f2146a1d')}
+              onPress={onOpenActions}
+              variant="secondary"
+              icon={<Feather name="settings" size={16} color={colors.text} />}
+              testID="userpoints-actions-open"
             />
-          ) : null}
+            {canShowMapSettings ? (
+              <Button
+                label={showMapSettings ? i18nT('map:components.UserPoints.PointsListHeader.skryt_nastroyki_karty_10b1129b') : i18nT('map:components.UserPoints.PointsListHeader.pokazat_nastroyki_karty_b3396a43')}
+                onPress={onToggleMapSettings}
+                variant={showMapSettings ? 'primary' : 'secondary'}
+                icon={<Feather name="sliders" size={16} color={showMapSettings ? colors.textOnPrimary : colors.text} />}
+                expanded={showMapSettings}
+                testID="userpoints-map-settings-toggle"
+              />
+            ) : null}
+            <Button
+              label={recommendationLabel}
+              onPress={onOpenRecommendations}
+              disabled={!canRecommend}
+              variant={showingRecommendations ? 'primary' : 'secondary'}
+              icon={<Feather name="shuffle" size={16} color={showingRecommendations ? colors.textOnPrimary : colors.text} />}
+              testID="userpoints-recommendations-open"
+            />
+          </ButtonGroup>
+          <Text style={local.actionHint}>{recommendationHint}</Text>
         </View>
       </View>
 
@@ -315,27 +310,18 @@ const createLocalStyles = (colors: ReturnType<typeof useThemedColors>) => StyleS
   statValue: {
     fontSize: DESIGN_TOKENS.typography.scale.body.fontSize,
   },
-  actionsGrid: {
-    gap: DESIGN_TOKENS.spacing.sm,
+  actionsBlock: {
+    gap: DESIGN_TOKENS.spacing.xs,
   },
   viewModeControl: {
     minWidth: VIEW_MODE_CONTROL_MIN_WIDTH,
     flexGrow: 1,
     flexShrink: 1,
   },
-  // Раскладка ряда действий одна на всех поверхностях: строка во всю ширину с
-  // иконкой и подписью слева (mobile parity, `docs/RULES.md`). Полная ширина
-  // снимает вопрос обрезания подписи на длинных BE/PL/UK.
-  actionButton: {
-    marginHorizontal: 0,
-    width: '100%',
-    justifyContent: 'flex-start',
-  },
   actionHint: {
     fontSize: DESIGN_TOKENS.typography.scale.caption.fontSize,
     lineHeight: DESIGN_TOKENS.typography.scale.caption.lineHeight,
     color: colors.textMuted,
-    marginTop: -DESIGN_TOKENS.spacing.xxs,
   },
   searchBlock: {
     marginBottom: DESIGN_TOKENS.spacing.sm,

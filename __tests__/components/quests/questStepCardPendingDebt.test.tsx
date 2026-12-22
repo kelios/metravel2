@@ -11,6 +11,7 @@ import { fireEvent, render } from '@testing-library/react-native'
 
 import { QuestStepCard } from '@/components/quests/questWizardStepCard'
 import { createQuestWizardStyles } from '@/components/quests/questWizardStyles'
+import { BUTTON_GROUP_MAX_ITEM_WIDTH } from '@/components/ui/ButtonGroup'
 import { getThemedColors } from '@/constants/designSystem'
 import { buildAnswerChecker } from '@/utils/questAdapters'
 
@@ -79,7 +80,6 @@ describe('QuestStepCard — долг маршрута перед финалом'
     // выход на финал. Строка без переноса вынесла их за карточку и за колонку
     // контента, поверх карты — это и есть разъехавшаяся вёрстка.
     const desktopStyles = createQuestWizardStyles(colors, false, 1280)
-    expect(desktopStyles.farStepActions.flexWrap).toBe('wrap')
 
     const pendingBehind = Array.from({ length: 7 }, (_, i) => ({
       id: `p-${i + 1}`,
@@ -92,8 +92,10 @@ describe('QuestStepCard — долг маршрута перед финалом'
       ...pendingBehind.map((pending) => screen.getByTestId(`quest-step-pending-go-${pending.id}`)),
       screen.getByTestId('quest-step-pending-finish'),
     ]
+    // Раскладку даёт `ButtonGroup`: ряд с переносом, равные доли с потолком ширины.
+    expect(StyleSheet.flatten(buttons[0].parent?.props.style)).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap' })
     buttons.forEach((button) => {
-      expect(StyleSheet.flatten(button.props.style)).toMatchObject({ maxWidth: '100%' })
+      expect(StyleSheet.flatten(button.props.style)).toMatchObject({ flexShrink: 1, maxWidth: BUTTON_GROUP_MAX_ITEM_WIDTH })
     })
   })
 

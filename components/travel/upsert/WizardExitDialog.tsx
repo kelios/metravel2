@@ -2,6 +2,7 @@ import React, { useEffect, useMemo } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 
 import Button from '@/components/ui/Button';
+import ButtonGroup from '@/components/ui/ButtonGroup';
 import { Dialog, Portal } from '@/ui/paper';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { useResponsive } from '@/hooks/useResponsive';
@@ -63,53 +64,37 @@ function WizardExitDialog({
   // Иначе Paper Dialog держал бы в дереве всю разметку на каждом рендере мастера.
   if (!visible) return null;
 
-  // На мобильном кнопки идут колонкой во всю ширину (порядок: основное действие
-  // сверху), на десктопе — в ряд справа. Кнопки рендерятся напрямую в контейнере
-  // действий без лишней вложенной View, иначе Paper Dialog.Actions ломает раскладку.
-  const stayButton = (
-    <Button
-      key="stay"
-      variant="ghost"
-      label={stayLabel}
-      onPress={onStay}
-      fullWidth={isMobile}
-      disabled={isSaving}
-      testID="travel-wizard.exit.stay"
-      accessibilityLabel={stayLabel}
-    />
+  const actions = (
+    <ButtonGroup align="end">
+      <Button
+        variant="ghost"
+        label={stayLabel}
+        onPress={onStay}
+        disabled={isSaving}
+        testID="travel-wizard.exit.stay"
+        accessibilityLabel={stayLabel}
+      />
+      <Button
+        variant="danger"
+        label={discardLabel}
+        onPress={onDiscard}
+        disabled={isSaving}
+        testID="travel-wizard.exit.discard"
+        accessibilityLabel={discardLabel}
+      />
+      {canSave ? (
+        <Button
+          variant="primary"
+          label={saveLabel}
+          onPress={onSaveAndLeave}
+          loading={isSaving}
+          disabled={isSaving}
+          testID="travel-wizard.exit.save"
+          accessibilityLabel={saveLabel}
+        />
+      ) : null}
+    </ButtonGroup>
   );
-  const discardButton = (
-    <Button
-      key="discard"
-      variant="danger"
-      label={discardLabel}
-      onPress={onDiscard}
-      fullWidth={isMobile}
-      disabled={isSaving}
-      testID="travel-wizard.exit.discard"
-      accessibilityLabel={discardLabel}
-    />
-  );
-  const saveButton = canSave ? (
-    <Button
-      key="save"
-      variant="primary"
-      label={saveLabel}
-      onPress={onSaveAndLeave}
-      fullWidth={isMobile}
-      loading={isSaving}
-      disabled={isSaving}
-      testID="travel-wizard.exit.save"
-      accessibilityLabel={saveLabel}
-    />
-  ) : null;
-
-  // Порядок: на мобильном — основное действие («Сохранить и выйти») сверху, затем
-  // «Выйти без сохранения», затем «Остаться». На десктопе — «Остаться» слева,
-  // деструктив и primary справа (стандартный порядок диалога).
-  const buttons = isMobile
-    ? [saveButton, discardButton, stayButton]
-    : [stayButton, discardButton, saveButton];
 
   if (Platform.OS === 'web') {
     const portal = (() => {
@@ -146,9 +131,7 @@ function WizardExitDialog({
           >
             <Text style={styles.dialogTitle}>{title}</Text>
             <Text style={styles.dialogText}>{message}</Text>
-            <View style={[styles.actionContainer, isMobile && styles.actionContainerMobile]}>
-              {buttons}
-            </View>
+            {actions}
           </View>
         </View>
       </View>
@@ -178,9 +161,7 @@ function WizardExitDialog({
         <Dialog.Title style={styles.dialogTitle}>{title}</Dialog.Title>
         <Dialog.Content>
           <Text style={styles.dialogText}>{message}</Text>
-          <View style={[styles.actionContainer, isMobile && styles.actionContainerMobile]}>
-            {buttons}
-          </View>
+          {actions}
         </Dialog.Content>
       </Dialog>
     </Portal>
@@ -226,22 +207,5 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) =>
       color: colors.textMuted,
       marginBottom: DESIGN_TOKENS.spacing.lg,
       lineHeight: 22,
-    },
-    actionContainer: {
-      flexDirection: 'row',
-      justifyContent: 'flex-end',
-      alignItems: 'center',
-      gap: DESIGN_TOKENS.spacing.sm,
-      flexWrap: 'wrap',
-    },
-    actionContainerMobile: {
-      flexDirection: 'column',
-      // nowrap обязателен: базовый actionContainer имеет flexWrap:'wrap' (для
-      // десктопного ряда из 3 кнопок); в колонке с ограниченной высотой это
-      // перекидывало «Остаться» во второй столбец за край экрана.
-      flexWrap: 'nowrap',
-      alignItems: 'stretch',
-      width: '100%',
-      gap: DESIGN_TOKENS.spacing.sm,
     },
   });

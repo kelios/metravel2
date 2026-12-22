@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 
 import Button from '@/components/ui/Button';
+import ButtonGroup from '@/components/ui/ButtonGroup';
 import IconButton from '@/components/ui/IconButton';
 import ModalSafeArea from '@/components/ui/ModalSafeArea';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
@@ -448,21 +449,19 @@ export default function TripPlanDescriptionEditor({
                     {linkError}
                   </Text>
                 ) : null}
-                <View style={styles.dialogActions}>
+                <ButtonGroup align="end">
                   <Button
                     label={t('common:action.cancel')}
                     onPress={closeLinkDialog}
                     variant="ghost"
-                    size="sm"
                     testID="trip-plan-description-link-cancel"
                   />
                   <Button
                     label={t('trips:components.trips.planning.TripPlanDescriptionEditor.insert')}
                     onPress={insertLink}
-                    size="sm"
                     testID="trip-plan-description-link-insert"
                   />
-                </View>
+                </ButtonGroup>
               </Pressable>
             </Pressable>
           </KeyboardAvoidingView>
@@ -628,12 +627,5 @@ const createStyles = (colors: ThemedColors) => StyleSheet.create({
     lineHeight: 19,
     fontWeight: '600',
     color: colors.danger,
-  },
-  dialogActions: {
-    minHeight: 44,
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    flexWrap: 'wrap',
-    gap: DESIGN_TOKENS.spacing.sm,
   },
 });

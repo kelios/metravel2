@@ -342,7 +342,6 @@ function ScopedSettingsScreen({ auth, ownerId }: { auth: ReturnType<typeof useAu
                     <ProfileSection
                         styles={styles}
                         colors={colors}
-                        isWeb={isWeb}
                         profile={profile}
                         profileLoading={profileLoading}
                         loadProfile={loadProfile}

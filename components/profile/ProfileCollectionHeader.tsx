@@ -7,6 +7,7 @@ import { useThemedColors } from '@/hooks/useTheme';
 import { useResponsive } from '@/hooks/useResponsive';
 import { globalFocusStyles } from '@/styles/globalFocus';
 import Button from '@/components/ui/Button';
+import ButtonGroup from '@/components/ui/ButtonGroup';
 import { Body, Heading } from '@/components/ui/Typography';
 import { useIsScreenHeaderMobile } from '@/components/layout/ScreenHeaderContext';
 import { translate as i18nT } from '@/i18n'
@@ -137,10 +138,7 @@ export default function ProfileCollectionHeader({
           fontWeight: '600',
         },
         headerActions: {
-          flexDirection: 'row',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: 12,
+          alignSelf: 'auto',
         },
         title: {
           fontSize: 18,
@@ -225,12 +223,12 @@ export default function ProfileCollectionHeader({
           {!dense && <Body variant="small" muted style={styles.subtitle}>{subtitle}</Body>}
         </View>
 
-        <View style={styles.headerActions}>
+        {/* Действия шапки стоят в ряду с заголовком и не должны отнимать у него ширину. */}
+        <ButtonGroup fill={false} style={styles.headerActions}>
           <Button
             label={i18nT('profile:components.profile.ProfileCollectionHeader.nazad_1a2cc10a')}
             onPress={onBackPress}
             variant="secondary"
-            size="sm"
             icon={<Feather name="arrow-left" size={16} color={colors.primaryDark} />}
             accessibilityLabel={backAccessibilityLabel}
           />
@@ -243,7 +241,7 @@ export default function ProfileCollectionHeader({
               label={clearButtonText}
               onPress={onClearPress}
               variant="ghost"
-              size={compactClear ? 'md' : 'sm'}
+              size={compactClear ? 'md' : undefined}
               iconOnly={compactClear}
               icon={<Feather name="trash-2" size={16} color={colors.danger} />}
               labelStyle={styles.clearLabel}
@@ -251,7 +249,7 @@ export default function ProfileCollectionHeader({
               accessibilityLabel={clearAccessibilityLabel}
             />
           )}
-        </View>
+        </ButtonGroup>
       </View>
     </View>
   );

@@ -18,6 +18,7 @@ import QuestStoryText from './QuestStoryText'
 import Feather from '@expo/vector-icons/Feather'
 
 import Button from '@/components/ui/Button'
+import ButtonGroup from '@/components/ui/ButtonGroup'
 import { Label } from '@/components/ui/Typography'
 import ImageCardMedia from '@/components/ui/ImageCardMedia'
 import QuestStepInaccuracyAction from '@/components/quests/QuestStepInaccuracyAction'
@@ -775,12 +776,11 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
             {i18nT('quests:components.quests.questWizardStepCard.farStep.approach', { value1: legSummaryText(approachLeg) })}
           </Text>
           <Text style={styles.farStepText}>{i18nT('quests:components.quests.questWizardStepCard.farStep.optional')}</Text>
-          <View style={styles.farStepActions}>
+          <ButtonGroup>
             <Button
               label={i18nT('quests:components.quests.questWizardStepCard.farStep.skip')}
               onPress={onSkipFarStep}
               variant="outline"
-              size="md"
               icon={<Feather name="skip-forward" size={16} color={colors.primaryText} />}
               testID="quest-step-far-skip"
             />
@@ -789,12 +789,11 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
                 label={i18nT('quests:components.quests.questWizardStepCard.farStep.finish')}
                 onPress={onFinishHere}
                 variant="primary"
-                size="md"
                 icon={<Feather name="flag" size={16} color={colors.textOnPrimary} />}
                 testID="quest-step-finish-here"
               />
             )}
-          </View>
+          </ButtonGroup>
         </View>
       )}
 
@@ -850,29 +849,25 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
               // действия. Отметка идёт прежним путём ответа-паузы, пропуск —
               // только переход: без ответа, `quest_point_done` и счётчика гостя.
               // У далёкой точки пропуск уже стоит кнопкой в блоке о расстоянии.
-              <View style={styles.farStepActions} testID="quest-step-optional-actions">
-                <Button
-                  label={i18nT('quests:components.quests.questWizardStepCard.optionalStop.markVisited')}
-                  onPress={handleCheck}
-                  disabled={checkDisabled}
-                  variant="primary"
-                  size="md"
-                  style={styles.farStepActionButton}
-                  icon={<Feather name="check" size={16} color={colors.textOnPrimary} />}
-                  testID="quest-step-optional-visit"
-                />
+              <ButtonGroup testID="quest-step-optional-actions">
                 {!showFarStepBlock && (
                   <Button
                     label={i18nT('quests:components.quests.questWizardStepCard.optionalStop.skip')}
                     onPress={onContinue}
                     variant="outline"
-                    size="md"
-                    style={styles.farStepActionButton}
                     icon={<Feather name="skip-forward" size={16} color={colors.primaryText} />}
                     testID="quest-step-optional-skip"
                   />
                 )}
-              </View>
+                <Button
+                  label={i18nT('quests:components.quests.questWizardStepCard.optionalStop.markVisited')}
+                  onPress={handleCheck}
+                  disabled={checkDisabled}
+                  variant="primary"
+                  icon={<Feather name="check" size={16} color={colors.textOnPrimary} />}
+                  testID="quest-step-optional-visit"
+                />
+              </ButtonGroup>
             ) : isPause ? (
               <Pressable style={styles.primaryButton} onPress={handleCheck} disabled={checkDisabled} hitSlop={6} accessibilityRole="button" accessibilityLabel={i18nT('quests:components.quests.questWizardStepCard.dalee_74add698')}>
                 <Text style={styles.buttonText}>{i18nT('quests:components.quests.questWizardStepCard.dalee_74add698')}</Text>
@@ -1057,7 +1052,8 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
             <Text style={styles.farStepText}>
               {i18nT('quests:components.quests.questWizardStepCard.pending.explain')}
             </Text>
-            <View style={styles.farStepActions}>
+            {/* Точек бывает до семи (#1633) — ряд переносится внутри карточки. */}
+            <ButtonGroup>
               {pendingBehind.map((pending) => (
                 <Button
                   key={pending.id}
@@ -1066,8 +1062,6 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
                   })}
                   onPress={() => onGoToStep?.(pending.index)}
                   variant="outline"
-                  size="md"
-                  style={styles.farStepActionButton}
                   icon={<Feather name="corner-up-left" size={16} color={colors.primaryText} />}
                   testID={`quest-step-pending-go-${pending.id}`}
                 />
@@ -1077,13 +1071,11 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
                   label={i18nT('quests:components.quests.questWizardStepCard.farStep.finish')}
                   onPress={onFinishHere}
                   variant="primary"
-                  size="md"
-                  style={styles.farStepActionButton}
                   icon={<Feather name="flag" size={16} color={colors.textOnPrimary} />}
                   testID="quest-step-pending-finish"
                 />
               )}
-            </View>
+            </ButtonGroup>
           </View>
         )}
       </View>
@@ -1105,7 +1097,6 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
                 <Button
                   label={continueLabel}
                   onPress={onContinue}
-                  size="lg"
                   fullWidth
                   trailingIcon={<Feather name="arrow-right" size={20} color={colors.textOnPrimary} />}
                   style={styles.completedContinueButton}

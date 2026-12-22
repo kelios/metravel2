@@ -2,6 +2,7 @@ import React, { useMemo } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 
 import Button from '@/components/ui/Button'
+import ButtonGroup from '@/components/ui/ButtonGroup'
 import { useThemedColors } from '@/hooks/useTheme'
 import { translatePlural, translate as i18nT } from '@/i18n'
 
@@ -39,34 +40,29 @@ export default function QuestGuestGate({
       <Text style={styles.lead}>
         {i18nT('quests:components.quests.QuestGuestGate.ty_proshel_ca229b47', { value1: passedCount, value2: pluralPoints(passedCount) })}</Text>
 
-      <Button
-        variant="primary"
-        fullWidth
-        label={i18nT('quests:components.quests.QuestGuestGate.voyti_5f893cd8')}
-        onPress={onLogin}
-        testID="quest-guest-gate-login"
-        accessibilityLabel={i18nT('quests:components.quests.QuestGuestGate.voyti_chtoby_sohranit_progress_kvesta_a58fb69a')}
-        style={styles.buttonSpacingTop}
-      />
-
-      <Button
-        variant="outline"
-        fullWidth
-        label={i18nT('quests:components.quests.QuestGuestGate.zaregistrirovatsya_84006714')}
-        onPress={onRegister}
-        testID="quest-guest-gate-register"
-        accessibilityLabel={i18nT('quests:components.quests.QuestGuestGate.zaregistrirovatsya_chtoby_sohranit_progress__5164906b')}
-      />
-
-      <Button
-        variant="ghost"
-        fullWidth
-        size="sm"
-        label={i18nT('quests:components.quests.QuestGuestGate.vernutsya_k_proydennym_tochkam_ac57c14e')}
-        onPress={onDismiss}
-        testID="quest-guest-gate-dismiss"
-        accessibilityLabel={i18nT('quests:components.quests.QuestGuestGate.vernutsya_k_proydennym_tochkam_kvesta_8320b119')}
-      />
+      <ButtonGroup>
+        <Button
+          variant="ghost"
+          label={i18nT('quests:components.quests.QuestGuestGate.vernutsya_k_proydennym_tochkam_ac57c14e')}
+          onPress={onDismiss}
+          testID="quest-guest-gate-dismiss"
+          accessibilityLabel={i18nT('quests:components.quests.QuestGuestGate.vernutsya_k_proydennym_tochkam_kvesta_8320b119')}
+        />
+        <Button
+          variant="outline"
+          label={i18nT('quests:components.quests.QuestGuestGate.zaregistrirovatsya_84006714')}
+          onPress={onRegister}
+          testID="quest-guest-gate-register"
+          accessibilityLabel={i18nT('quests:components.quests.QuestGuestGate.zaregistrirovatsya_chtoby_sohranit_progress__5164906b')}
+        />
+        <Button
+          variant="primary"
+          label={i18nT('quests:components.quests.QuestGuestGate.voyti_5f893cd8')}
+          onPress={onLogin}
+          testID="quest-guest-gate-login"
+          accessibilityLabel={i18nT('quests:components.quests.QuestGuestGate.voyti_chtoby_sohranit_progress_kvesta_a58fb69a')}
+        />
+      </ButtonGroup>
     </View>
   )
 }
@@ -98,8 +94,5 @@ const createStyles = (colors: Colors) =>
       color: colors.textMuted,
       fontSize: 15,
       lineHeight: 22,
-    },
-    buttonSpacingTop: {
-      marginTop: 4,
     },
   })

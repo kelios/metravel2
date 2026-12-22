@@ -11,6 +11,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 
 import Feather from '@expo/vector-icons/Feather'
 
 import Button from '@/components/ui/Button'
+import ButtonGroup from '@/components/ui/ButtonGroup'
 import {
   GEAR_CATEGORY_LABEL,
   GEAR_STATUS_LABEL,
@@ -209,23 +210,21 @@ function TripGearChecklist({ trip }: Props) {
           onSubmitEditing={submitDraft}
           testID="trip-gear-add-input"
         />
-        <View style={styles.addFormActions}>
+        <ButtonGroup>
+          <Button
+            label={i18nT('common:action.cancel')}
+            variant="outline"
+            onPress={closeAddForm}
+            testID="trip-gear-add-cancel"
+          />
           <Button
             label={i18nT('trips:components.trips.planning.TripGearChecklist.addSubmit')}
-            size="md"
             onPress={submitDraft}
             disabled={draftTitle.trim().length === 0}
             loading={addItem.isPending}
             testID="trip-gear-add-submit"
           />
-          <Button
-            label={i18nT('common:action.cancel')}
-            variant="outline"
-            size="md"
-            onPress={closeAddForm}
-            testID="trip-gear-add-cancel"
-          />
-        </View>
+        </ButtonGroup>
       </View>
     )
   }
@@ -292,24 +291,22 @@ function TripGearChecklist({ trip }: Props) {
             {i18nT('trips:components.trips.planning.TripGearChecklist.empty')}
           </Text>
           {canWrite ? (
-            <View style={styles.emptyActions}>
-              <Button
-                label={i18nT('trips:components.trips.planning.TripGearChecklist.template')}
-                size="md"
-                loading={applyTemplate.isPending}
-                onPress={() => applyTemplate.mutate({ tripId: trip.id })}
-                testID="trip-gear-template"
-              />
+            <ButtonGroup>
               {addingCategory === null ? (
                 <Button
                   label={i18nT('trips:components.trips.planning.TripGearChecklist.add')}
                   variant="outline"
-                  size="md"
                   onPress={() => openAddForm('other')}
                   testID="trip-gear-add-other"
                 />
               ) : null}
-            </View>
+              <Button
+                label={i18nT('trips:components.trips.planning.TripGearChecklist.template')}
+                loading={applyTemplate.isPending}
+                onPress={() => applyTemplate.mutate({ tripId: trip.id })}
+                testID="trip-gear-template"
+              />
+            </ButtonGroup>
           ) : null}
           {canWrite && addingCategory !== null ? renderAddControl(addingCategory) : null}
         </View>
@@ -410,10 +407,8 @@ const createStyles = (colors: ThemedColors) =>
       backgroundColor: colors.background,
       fontSize: 15,
     },
-    addFormActions: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
     empty: { gap: 10 },
     emptyText: { fontSize: 14, lineHeight: 20, color: colors.textMuted },
-    emptyActions: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
     hint: { fontSize: 13, color: colors.textMuted },
     skeletonBlock: { gap: 8 },
     skeletonRow: {

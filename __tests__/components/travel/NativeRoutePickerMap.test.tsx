@@ -54,7 +54,7 @@ describe('NativeRoutePickerMap', () => {
       nativeEvent: { data: JSON.stringify({ type: 'MAP_READY' }) },
     })
 
-  it('stacks the hint above a full-width primary add action on narrow native screens', async () => {
+  it('stacks the hint above the action row with the primary add action on narrow native screens', async () => {
     const screen = await renderMap()
 
     expect(StyleSheet.flatten(screen.getByTestId('travel-wizard.step-route.native-map-controls').props.style))
@@ -69,7 +69,7 @@ describe('NativeRoutePickerMap', () => {
       : addButton.props.style
 
     expect(StyleSheet.flatten(resolvedAddStyle)).toEqual(expect.objectContaining({
-      flex: 1,
+      flexGrow: 1,
       justifyContent: 'center',
     }))
   })

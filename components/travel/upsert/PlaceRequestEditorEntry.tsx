@@ -7,6 +7,7 @@ import { Heading } from '@/components/ui/Typography'
 import type { PlaceRequest } from '@/api/placeRequests'
 import UpsertTravel from '@/components/travel/UpsertTravel'
 import Button from '@/components/ui/Button'
+import ButtonGroup from '@/components/ui/ButtonGroup'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useAuth } from '@/context/AuthContext'
 import { usePlaceRequest } from '@/hooks/usePlaceRequests'
@@ -35,13 +36,15 @@ export function PlaceRequestEditorUnavailable({ intent, request, failed, onRetry
         {failed ? t('places:contributions.loadError') : request?.status === 'fulfilled'
           ? t('places:contributions.fulfilled') : t('places:contributions.unavailable')}
       </Heading>
-      {onRetry ? <Button label={t('places:contributions.retry')} onPress={onRetry} /> : null}
-      {article ? <Button label={t('places:contributions.readStory')} onPress={() => router.push(article as Href)} /> : null}
-      <Button
-        label={pilotEnabled ? t('places:contributions.backToRequests') : t('navigationStatic:constants.headerNavigation.mesta_809c3d35')}
-        variant="secondary"
-        onPress={() => router.replace((pilotEnabled ? buildPlaceRequestsHref(intent?.source ?? 'places') : '/places') as Href)}
-      />
+      <ButtonGroup align="center">
+        <Button
+          label={pilotEnabled ? t('places:contributions.backToRequests') : t('navigationStatic:constants.headerNavigation.mesta_809c3d35')}
+          variant="secondary"
+          onPress={() => router.replace((pilotEnabled ? buildPlaceRequestsHref(intent?.source ?? 'places') : '/places') as Href)}
+        />
+        {article ? <Button label={t('places:contributions.readStory')} onPress={() => router.push(article as Href)} /> : null}
+        {onRetry ? <Button label={t('places:contributions.retry')} onPress={onRetry} /> : null}
+      </ButtonGroup>
     </View>
   )
 }

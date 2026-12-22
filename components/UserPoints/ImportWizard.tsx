@@ -14,6 +14,7 @@ import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { useThemedColors } from '@/hooks/useTheme';
 import { useQueryOwner } from '@/hooks/useQueryOwner';
 import Button from '@/components/ui/Button';
+import ButtonGroup from '@/components/ui/ButtonGroup';
 import { translate as i18nT, translatePlural, type TranslationKey } from '@/i18n'
 
 
@@ -159,12 +160,14 @@ export const ImportWizard: React.FC<{ onComplete: () => void; onCancel: () => vo
       <Text style={styles.subtitle}>
         {i18nT('map:components.UserPoints.ImportWizard.podderzhivaemye_formaty_eec72024', { value1: 'KML, KMZ, GPX, GeoJSON, JSON (Google Takeout)' })}</Text>
 
-      <Button
-        label={isLoading ? i18nT('map:components.UserPoints.ImportWizard.otkryvaem_3cd3b931') : i18nT('map:components.UserPoints.ImportWizard.import_tochek_0a76b9d2')}
-        onPress={pickDocument}
-        disabled={isLoading}
-        fullWidth
-      />
+      <ButtonGroup>
+        <Button label={i18nT('common:action.cancel')} onPress={onCancel} variant="ghost" />
+        <Button
+          label={isLoading ? i18nT('map:components.UserPoints.ImportWizard.otkryvaem_3cd3b931') : i18nT('map:components.UserPoints.ImportWizard.import_tochek_0a76b9d2')}
+          onPress={pickDocument}
+          disabled={isLoading}
+        />
+      </ButtonGroup>
 
       {file ? (
         <Text style={[styles.subtitle, { marginTop: DESIGN_TOKENS.spacing.md }]}>{i18nT('map:components.UserPoints.ImportWizard.vybran_eb1f6ef5', { value1: file.name })}</Text>
@@ -172,14 +175,6 @@ export const ImportWizard: React.FC<{ onComplete: () => void; onCancel: () => vo
 
       {isLoading && <ActivityIndicator size="large" style={styles.loader} />}
       {!!error && <Text style={styles.errorText}>{error}</Text>}
-
-      <Button
-        label={i18nT('common:action.cancel')}
-        onPress={onCancel}
-        variant="ghost"
-        fullWidth
-        style={styles.cancelButton}
-      />
     </View>
   );
 
@@ -226,20 +221,18 @@ export const ImportWizard: React.FC<{ onComplete: () => void; onCancel: () => vo
 
       {!!error && <Text style={styles.errorText}>{error}</Text>}
 
-      <View style={styles.buttonRow}>
+      <ButtonGroup style={styles.buttonRow}>
         <Button
           label={i18nT('map:components.UserPoints.ImportWizard.nazad_ec1e4298')}
           onPress={() => setStep('intro')}
           variant="secondary"
-          style={styles.buttonFlex}
         />
         <Button
           label={isLoading ? i18nT('map:components.UserPoints.ImportWizard.import_749459c8') : i18nT('map:components.UserPoints.ImportWizard.importirovat_0ee7724f')}
           onPress={handleImport}
           disabled={isLoading}
-          style={styles.buttonFlex}
         />
-      </View>
+      </ButtonGroup>
     </View>
   );
 
@@ -264,7 +257,9 @@ export const ImportWizard: React.FC<{ onComplete: () => void; onCancel: () => vo
         <Text style={styles.errorText}>{i18nT('map:components.UserPoints.ImportWizard.oshibki_a939e151', { value1: importResult.errors.length })}</Text>
       ) : null}
 
-      <Button label={i18nT('map:components.UserPoints.ImportWizard.gotovo_4585c81e')} onPress={onComplete} fullWidth />
+      <ButtonGroup size="md">
+        <Button label={i18nT('map:components.UserPoints.ImportWizard.gotovo_4585c81e')} onPress={onComplete} />
+      </ButtonGroup>
     </View>
   );
 
@@ -362,15 +357,7 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) => StyleSheet.
     marginTop: DESIGN_TOKENS.spacing.md,
   },
   buttonRow: {
-    flexDirection: 'row',
-    gap: DESIGN_TOKENS.spacing.md,
     marginTop: DESIGN_TOKENS.spacing.lg,
-  },
-  buttonFlex: {
-    flex: 1,
-  },
-  cancelButton: {
-    marginTop: DESIGN_TOKENS.spacing.md,
   },
   uploadButton: {
     padding: DESIGN_TOKENS.spacing.xl,

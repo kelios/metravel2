@@ -35,12 +35,7 @@ export const getFooterStyles = ({ colors, isMobile, bottomDockReserve }: Filters
           }),
     },
     footerButtons: {
-      flexDirection: 'row',
-      gap: isMobile ? 8 : 10,
-      justifyContent: 'flex-end',
-      alignItems: 'stretch',
       paddingHorizontal: isMobile ? 10 : 0,
-      paddingBottom: 0,
     },
     mobileFooterSummary: {
       paddingHorizontal: isMobile ? 8 : 0,
@@ -72,7 +67,6 @@ export const getFooterStyles = ({ colors, isMobile, bottomDockReserve }: Filters
       paddingVertical: isMobile ? 9 : 12,
       paddingHorizontal: isMobile ? 14 : 18,
       borderRadius: CONTROL_RADIUS,
-      flex: 1,
       gap: 6,
       ...(Platform.OS === 'web'
         ? ({

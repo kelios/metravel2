@@ -4,6 +4,7 @@ import Feather from '@expo/vector-icons/Feather';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { useThemedColors } from '@/hooks/useTheme';
 import Button from '@/components/ui/Button';
+import ButtonGroup from '@/components/ui/ButtonGroup';
 import { formatDate, formatRelativeTime, translate as i18nT } from '@/i18n'
 
 
@@ -79,29 +80,22 @@ export function DraftRecoveryDialog({
               {i18nT('travel:components.travel.DraftRecoveryDialog.esli_puteshestvie_uzhe_sohranili_vybirayte_s_e5584f3b')}</Text>
           </View>
 
-          <View style={styles.actions}>
+          <ButtonGroup align="end">
             <Button
               label={i18nT('travel:components.travel.DraftRecoveryDialog.otkryt_sohranennuyu_a08fba4f')}
               variant="outline"
-              size="md"
-              fullWidth
-              icon={<Feather name="file" size={16} color={colors.text} />}
               onPress={onDiscard}
               accessibilityLabel={i18nT('travel:components.travel.DraftRecoveryDialog.otkryt_sohranennuyu_versiyu_ad039b1a')}
               disabled={isRecovering}
             />
-
             <Button
               label={isRecovering ? i18nT('travel:components.travel.DraftRecoveryDialog.vosstanovlenie_9af70ff1') : i18nT('travel:components.travel.DraftRecoveryDialog.prodolzhit_s_chernovika_238fa662')}
               variant="primary"
-              size="md"
-              fullWidth
-              icon={<Feather name="refresh-cw" size={16} color={colors.textOnPrimary} />}
               onPress={onRecover}
               accessibilityLabel={i18nT('travel:components.travel.DraftRecoveryDialog.prodolzhit_s_lokalnogo_chernovika_4e5e67fc')}
               loading={isRecovering}
             />
-          </View>
+          </ButtonGroup>
         </View>
       </View>
     </Modal>
@@ -115,12 +109,12 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) =>
       backgroundColor: colors.overlay,
       justifyContent: 'center',
       alignItems: 'center',
-      padding: DESIGN_TOKENS.spacing.lg,
+      padding: DESIGN_TOKENS.spacing.md,
     },
     dialog: {
       backgroundColor: colors.surface,
       borderRadius: DESIGN_TOKENS.radii.lg,
-      padding: DESIGN_TOKENS.spacing.xl,
+      padding: DESIGN_TOKENS.spacing.lg,
       maxWidth: 460,
       width: '100%',
       alignItems: 'center',
@@ -168,11 +162,6 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) =>
       fontSize: DESIGN_TOKENS.typography.sizes.sm,
       color: colors.text,
       lineHeight: 20,
-    },
-    actions: {
-      flexDirection: 'column',
-      gap: DESIGN_TOKENS.spacing.sm,
-      width: '100%',
     },
   });
 

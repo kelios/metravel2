@@ -140,14 +140,6 @@ export const createTravelDetailsSectionHeaderStyles = (colors: ThemedColors) => 
     gap: DESIGN_TOKENS.spacing.xxs,
     flexShrink: 1,
   },
-  pointsExportActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: DESIGN_TOKENS.spacing.xs,
-    flexWrap: 'wrap',
-    justifyContent: 'flex-end',
-    flexShrink: 0,
-  },
   pointsExportButton: {
     minHeight: 44,
     paddingHorizontal: DESIGN_TOKENS.spacing.sm,

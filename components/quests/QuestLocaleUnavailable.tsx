@@ -20,6 +20,7 @@ export default function QuestLocaleUnavailable({ projection, temporary, onRetry 
     root: { padding: DESIGN_TOKENS.spacing.lg, gap: DESIGN_TOKENS.spacing.md, maxWidth: 720 },
     title: { color: colors.text, fontSize: 24, fontWeight: '700' },
     text: { color: colors.textMuted, fontSize: 16, lineHeight: 24 },
+    retry: { alignSelf: 'flex-start' },
     link: { minHeight: 44, justifyContent: 'center', paddingVertical: DESIGN_TOKENS.spacing.sm },
     linkText: { color: colors.primaryText, fontSize: 16 },
   }), [colors]);
@@ -34,7 +35,7 @@ export default function QuestLocaleUnavailable({ projection, temporary, onRetry 
       <Text style={styles.text}>
         {temporary ? t('quests:localeServing.temporaryDescription') : t('quests:localeServing.unavailableDescription')}
       </Text>
-      <Button label={t('quests:localeServing.retry')} onPress={onRetry} />
+      <Button label={t('quests:localeServing.retry')} onPress={onRetry} style={styles.retry} />
       {projection?.ru_source_path && (
         <LinkPressable href={projection.ru_source_path as Href} style={styles.link}>
           <Text style={styles.linkText}>{t('quests:localeServing.ruSource')}</Text>

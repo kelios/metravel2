@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 
 import Button from '@/components/ui/Button'
+import ButtonGroup from '@/components/ui/ButtonGroup'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { formatInteger } from '@/i18n/format'
 import type { TrueFalseGame } from '../types'
@@ -75,11 +76,9 @@ function TrueFalse({ game, onComplete }: Props) {
       </View>
       {answer === null && host && <ShowAnswerButton onPress={() => reply(item.isTrue)} />}
       {answer === null && !host && (
-        <View style={styles.columns}>
+        <ButtonGroup>
           <Button
             disabled={locked}
-            style={local.choice}
-            labelNumberOfLines={2}
             label={t('game.truefalse.true')}
             variant="outline"
             onPress={() => reply(true)}
@@ -87,14 +86,12 @@ function TrueFalse({ game, onComplete }: Props) {
           />
           <Button
             disabled={locked}
-            style={local.choice}
-            labelNumberOfLines={2}
             label={t('game.truefalse.false')}
             variant="outline"
             onPress={() => reply(false)}
             testID={`${prefix}-truefalse-false`}
           />
-        </View>
+        </ButtonGroup>
       )}
       {answer !== null && (
         <>
@@ -128,7 +125,6 @@ function TrueFalse({ game, onComplete }: Props) {
 const local = StyleSheet.create({
   card: { paddingVertical: DESIGN_TOKENS.spacing.sm },
   statement: { fontSize: 15, lineHeight: 22, fontWeight: '600' },
-  choice: { flex: 1, minWidth: 0 },
   verdictRow: { flexDirection: 'row', alignItems: 'center', gap: DESIGN_TOKENS.spacing.xs },
   score: { fontSize: 18, fontWeight: '700' },
 })

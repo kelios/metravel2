@@ -31,6 +31,7 @@ import {
   type TravelPointAccessReportFailure,
 } from '@/api/travelPointAccessReports'
 import Button from '@/components/ui/Button'
+import ButtonGroup from '@/components/ui/ButtonGroup'
 import RadioPressable from '@/components/ui/RadioPressable'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useFocusTrap } from '@/hooks/useFocusTrap'
@@ -325,57 +326,50 @@ export default function TravelPointAccessReportDialog({
                   {errorText}
                 </Text>
               ) : null}
-              <View style={styles.actions}>
+              <ButtonGroup align="end">
+                {step === 'sent' ? null : (
+                  <Button
+                    label={step === 'confirm'
+                      ? i18nT('travel:components.travel.details.pointAccessReport.back')
+                      : i18nT('common:action.cancel')}
+                    onPress={step === 'confirm' ? () => setStep('form') : handleClose}
+                    variant="ghost"
+                    disabled={sending}
+                    testID={step === 'confirm' ? 'travel-point-access-report-back' : 'travel-point-access-report-cancel'}
+                  />
+                )}
                 {step === 'sent' ? (
                   <Button
                     label={i18nT('common:action.close')}
                     onPress={handleClose}
                     variant="primary"
-                    size="md"
                     testID="travel-point-access-report-done"
                   />
+                ) : step === 'confirm' && failure === 'auth' ? (
+                  <Button
+                    label={i18nT('travel:components.travel.details.pointAccessReport.login')}
+                    onPress={onLoginRequired}
+                    variant="primary"
+                    testID="travel-point-access-report-login"
+                  />
+                ) : step === 'confirm' ? (
+                  <Button
+                    label={i18nT('travel:components.travel.details.pointAccessReport.send')}
+                    onPress={handleSend}
+                    variant="primary"
+                    loading={sending}
+                    disabled={sending || failure === 'not_found'}
+                    testID="travel-point-access-report-send"
+                  />
                 ) : (
-                  <>
-                    <Button
-                      label={step === 'confirm'
-                        ? i18nT('travel:components.travel.details.pointAccessReport.back')
-                        : i18nT('common:action.cancel')}
-                      onPress={step === 'confirm' ? () => setStep('form') : handleClose}
-                      variant="ghost"
-                      size="md"
-                      disabled={sending}
-                      testID={step === 'confirm' ? 'travel-point-access-report-back' : 'travel-point-access-report-cancel'}
-                    />
-                    {step === 'confirm' && failure === 'auth' ? (
-                      <Button
-                        label={i18nT('travel:components.travel.details.pointAccessReport.login')}
-                        onPress={onLoginRequired}
-                        variant="primary"
-                        size="md"
-                        testID="travel-point-access-report-login"
-                      />
-                    ) : step === 'confirm' ? (
-                      <Button
-                        label={i18nT('travel:components.travel.details.pointAccessReport.send')}
-                        onPress={handleSend}
-                        variant="primary"
-                        size="md"
-                        loading={sending}
-                        disabled={sending || failure === 'not_found'}
-                        testID="travel-point-access-report-send"
-                      />
-                    ) : (
-                      <Button
-                        label={i18nT('travel:components.travel.details.pointAccessReport.review')}
-                        onPress={handleReview}
-                        variant="primary"
-                        size="md"
-                        testID="travel-point-access-report-review"
-                      />
-                    )}
-                  </>
+                  <Button
+                    label={i18nT('travel:components.travel.details.pointAccessReport.review')}
+                    onPress={handleReview}
+                    variant="primary"
+                    testID="travel-point-access-report-review"
+                  />
                 )}
-              </View>
+              </ButtonGroup>
             </View>
           </View>
         </View>
@@ -505,12 +499,5 @@ const createStyles = (colors: ThemedColors) =>
     error: {
       color: colors.danger,
       fontSize: 13,
-    },
-    actions: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'flex-end',
-      flexWrap: 'wrap',
-      gap: spacing.sm,
     },
   })

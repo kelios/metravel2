@@ -57,8 +57,6 @@ export default function QuestAppOffer({ placement }: { placement: QuestAppOfferP
       <Text style={styles.description}>{t('sharedStatic:appHandoff.signal.quest_start.description')}</Text>
       <AppStoreButtons
         source={placement}
-        size="md"
-        fullWidth
         testID={`quest-app-offer-${placement}-stores`}
         onStorePress={(store) => { void sendAnalyticsEvent('QuestAppOffer_Click', { platform: store, placement }) }}
       />

@@ -4,6 +4,8 @@ import Feather from '@expo/vector-icons/Feather'
 import QuestContentText from './QuestContentText'
 import { QuestPageColumns } from './QuestPageColumns'
 
+import Button, { type ButtonProps } from '@/components/ui/Button'
+import ButtonGroup from '@/components/ui/ButtonGroup'
 import ImageCardMedia from '@/components/ui/ImageCardMedia'
 import ShareQuestResultSheet, {
   type QuestResultShareSubject,
@@ -353,26 +355,19 @@ function QuestFinaleFeedback({
 
 /** Возврат к точкам: одна кнопка и для недособранного финала, и для частичного прохождения. */
 function QuestFinaleContinueButton({
-  styles,
   onContinue,
   testID,
+  variant,
+  size,
+  style,
 }: {
-  styles: any
   onContinue?: () => void
   testID?: string
-}) {
+} & Pick<ButtonProps, 'variant' | 'size' | 'style'>) {
   if (!onContinue) return null
   const label = i18nT('quests:components.quests.questWizardSections.prodolzhit_kvest_4cc1b452')
   return (
-    <Pressable
-      style={styles.primaryButton}
-      onPress={onContinue}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      testID={testID}
-    >
-      <Text style={styles.buttonText}>{label}</Text>
-    </Pressable>
+    <Button label={label} onPress={onContinue} variant={variant} size={size} style={style} testID={testID} />
   )
 }
 
@@ -417,19 +412,15 @@ function QuestFinaleShareAction({
   const label = i18nT('questShareStatic:finaleShare.button')
   return (
     <View style={styles.finaleShareButton} testID="quest-finale-actions">
-      <Pressable
-        style={styles.primaryButton}
-        onPress={() => setShareVisible(true)}
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        testID="quest-finale-share"
-      >
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Feather name="share-2" size={18} color={colors.textOnPrimary} />
-          <Text style={styles.buttonText}>{label}</Text>
-        </View>
-      </Pressable>
-      <QuestFinaleInviteAction questId={questId} questTitle={questTitle} cityId={cityId} />
+      <ButtonGroup align="center">
+        <QuestFinaleInviteAction questId={questId} questTitle={questTitle} cityId={cityId} />
+        <Button
+          label={label}
+          onPress={() => setShareVisible(true)}
+          icon={<Feather name="share-2" size={16} color={colors.textOnPrimary} />}
+          testID="quest-finale-share"
+        />
+      </ButtonGroup>
       <ShareQuestResultSheet
         visible={shareVisible}
         onClose={() => setShareVisible(false)}
@@ -548,16 +539,14 @@ export function QuestFinalePanel({
                   ? i18nT('quests:components.quests.questWizardSections.completionRejected')
                   : i18nT('quests:components.quests.questWizardSections.completionPending')}
               </Text>
-              <Pressable
-                style={styles.primaryButton}
-                onPress={onRetryCompletion}
-                accessibilityRole="button"
-                accessibilityLabel={i18nT('quests:components.quests.questWizardSections.retryCompletion')}
-                testID="quest-finale-retry"
-              >
-                <Text style={styles.buttonText}>{i18nT('quests:components.quests.questWizardSections.retryCompletion')}</Text>
-              </Pressable>
-              <QuestFinaleContinueButton styles={styles} onContinue={onContinue} />
+              <ButtonGroup align="center">
+                {onContinue ? <QuestFinaleContinueButton onContinue={onContinue} variant="outline" size="sm" /> : null}
+                <Button
+                  label={i18nT('quests:components.quests.questWizardSections.retryCompletion')}
+                  onPress={onRetryCompletion}
+                  testID="quest-finale-retry"
+                />
+              </ButtonGroup>
             </>
           )}
         </View>
@@ -725,7 +714,6 @@ export function QuestFinalePanel({
               как только на них появятся ответы. */}
           {!questCompleted && (
             <QuestFinaleContinueButton
-              styles={styles}
               onContinue={onContinue}
               testID="quest-finale-continue-partial"
             />
@@ -735,7 +723,7 @@ export function QuestFinalePanel({
         <>
           <Text style={[styles.completionText, { opacity: 0.8 }]}>
             {i18nT('quests:components.quests.questWizardSections.chtoby_otkryt_priz_i_video_zavershite_vse_sh_fd0438f8', { value1: completedCount, value2: stepsCount })}</Text>
-          {guestGate ?? <QuestFinaleContinueButton styles={styles} onContinue={onContinue} />}
+          {guestGate ?? <QuestFinaleContinueButton onContinue={onContinue} />}
         </>
       )}
     </View>

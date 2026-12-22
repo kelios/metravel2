@@ -9,7 +9,7 @@ import { useCallback } from 'react'
 import Feather from '@expo/vector-icons/Feather'
 import * as Clipboard from 'expo-clipboard'
 
-import Button from '@/components/ui/Button'
+import Button, { type ButtonProps } from '@/components/ui/Button'
 import { useThemedColors } from '@/hooks/useTheme'
 import { useQuestVersionNavigation } from '@/hooks/useQuestVersionNavigation'
 import { translate as i18nT } from '@/i18n'
@@ -22,9 +22,11 @@ type Props = {
   questId: string
   questTitle: string
   cityId?: string
+  /** Раскладка ряда: `ButtonGroup` передаёт её обёртке через `style`. */
+  style?: ButtonProps['style']
 }
 
-export default function QuestFinaleInviteAction({ questId, questTitle, cityId }: Props) {
+export default function QuestFinaleInviteAction({ questId, questTitle, cityId, style }: Props) {
   const colors = useThemedColors()
 
   const projection = useQuestVersionNavigation()?.projection ?? null
@@ -52,7 +54,9 @@ export default function QuestFinaleInviteAction({ questId, questTitle, cityId }:
     <Button
       label={i18nT('questShareStatic:finaleInvite.button')}
       variant="outline"
-      icon={<Feather name="user-plus" size={18} color={colors.text} />}
+      size="sm"
+      style={style}
+      icon={<Feather name="user-plus" size={16} color={colors.text} />}
       onPress={() => { void handlePress() }}
       testID="quest-finale-invite"
     />

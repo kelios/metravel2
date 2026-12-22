@@ -158,7 +158,6 @@ export const createStyles = (colors: ThemedColors) =>
       padding: 0,
       backgroundColor: 'transparent',
     },
-    editActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
     // Опасное действие отделено от «Сохранить»/«Отмена»: удаление точки не
     // должно стоять вплотную к кнопке, которую жмут чаще всего.
     editDangerRow: {

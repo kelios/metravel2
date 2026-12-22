@@ -4,6 +4,7 @@ import Feather from '@expo/vector-icons/Feather'
 import { useRouter } from 'expo-router'
 
 import Button from '@/components/ui/Button'
+import ButtonGroup from '@/components/ui/ButtonGroup'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useTrackedImpression } from '@/hooks/useTrackedImpression'
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme'
@@ -70,26 +71,22 @@ function ArticleNextStepSection({ articleId }: ArticleNextStepSectionProps) {
           </Text>
         </View>
       </View>
-      <View style={styles.actions}>
-        <Button
-          label={i18nT('shared:components.article.ArticleNextStepSection.openMap')}
-          onPress={() => openDestination('map')}
-          variant="primary"
-          size="md"
-          fullWidth
-          icon={<Feather name="map" size={16} color={colors.textOnPrimary} />}
-          accessibilityLabel={i18nT('shared:components.article.ArticleNextStepSection.openMapAccessibility')}
-        />
+      <ButtonGroup>
         <Button
           label={i18nT('shared:components.article.ArticleNextStepSection.openQuests')}
+          icon={<Feather name="navigation" size={16} color={colors.primary} />}
           onPress={() => openDestination('quests')}
           variant="outline"
-          size="md"
-          fullWidth
-          icon={<Feather name="navigation" size={16} color={colors.primary} />}
           accessibilityLabel={i18nT('shared:components.article.ArticleNextStepSection.openQuestsAccessibility')}
         />
-      </View>
+        <Button
+          label={i18nT('shared:components.article.ArticleNextStepSection.openMap')}
+          icon={<Feather name="map" size={16} color={colors.textOnPrimary} />}
+          onPress={() => openDestination('map')}
+          variant="primary"
+          accessibilityLabel={i18nT('shared:components.article.ArticleNextStepSection.openMapAccessibility')}
+        />
+      </ButtonGroup>
     </View>
   )
 }
@@ -136,11 +133,6 @@ const createStyles = (colors: ThemedColors) =>
       color: colors.textSecondary,
       fontSize: DESIGN_TOKENS.typography.sizes.md,
       lineHeight: 21,
-    },
-    actions: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      gap: DESIGN_TOKENS.spacing.sm,
     },
   })
 

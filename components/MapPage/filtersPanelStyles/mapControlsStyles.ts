@@ -6,9 +6,6 @@ export const getMapControlsStyles = ({ colors }: FiltersPanelStyleContext) =>
   ({
     mapControlsRow: {
       flexDirection: 'row',
-      flexWrap: 'nowrap',
-      gap: 6,
-      alignItems: 'center',
       marginTop: 6,
     },
     mapLayersSection: {

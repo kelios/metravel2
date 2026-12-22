@@ -8,8 +8,8 @@ import {
     Platform,
 } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
-import { Button } from '@/ui/paper';
-import ButtonBase from '@/components/ui/Button';
+import Button from '@/components/ui/Button';
+import ButtonGroup from '@/components/ui/ButtonGroup';
 
 import MultiSelectField from '@/components/forms/MultiSelectField';
 import CheckboxComponent from '@/components/forms/CheckboxComponent';
@@ -20,7 +20,6 @@ import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { useThemedColors } from '@/hooks/useTheme'; // ✅ РЕДИЗАЙН: Темная тема
 import { useResponsive } from '@/hooks/useResponsive';
 import { normalizeHttpOrInternalUrl, openExternalUrlInNewTab } from '@/utils/externalLinks';
-import { webLinkPressProps } from '@/components/ui/webLinkPressProps';
 import { normalizeUpsertFilterDictionaries } from '@/api/filterDictionaries';
 import { loadExplicitTravelStatus, parseTravelStatusDateParts, useTravelStatus, setTravelStatus } from '@/stores/travelStatusStore';
 import { useAuthStore } from '@/stores/authStore';
@@ -145,8 +144,8 @@ const FiltersUpsertComponent: React.FC<FiltersComponentProps> = ({
     }, [form?.slug]);
 
     // #3511: «Предпросмотр» ведёт на страницу маршрута — на web это настоящая
-    // `<a href target=_blank>` на тот же канонический адрес metravel.by, что открывал
-    // openExternalUrlInNewTab; на native — прежний openPreview (экран приложения).
+    // `<a href target=_blank>` на канонический адрес metravel.by, клик по ней и нажатие
+    // на native открывает openPreview.
     const previewHref = useMemo(() => {
         const path = buildTravelPath(form?.slug, { encode: false });
         return path ? normalizeHttpOrInternalUrl(path) : '';
@@ -217,7 +216,7 @@ const FiltersUpsertComponent: React.FC<FiltersComponentProps> = ({
     return (
         <View style={styles.container}>
             {onClose && isMobile && (
-                <ButtonBase
+                <Button
                     label={i18nT('travel:components.travel.FiltersUpsertComponent.x_c2692853')}
                     onPress={() => onClose()}
                     variant="ghost"
@@ -228,36 +227,27 @@ const FiltersUpsertComponent: React.FC<FiltersComponentProps> = ({
                 />
             )}
 
-            {showSaveButton && (
-                <Button
-                    mode="contained"
-                    icon={({ size, color }) => <Feather name="save" size={size} color={color} />}
-                    onPress={onSave}
-                    style={styles.saveButton}
-                    accessibilityRole="button"
-                    accessibilityLabel={i18nT('travel:components.travel.FiltersUpsertComponent.sohranit_izmeneniya_573b2df9')}
-                >
-                    {i18nT('travel:components.travel.FiltersUpsertComponent.sohranit_cffd4fdc')}</Button>
-            )}
-
-            {showPreviewButton && form.slug && previewHref ? (
-                <Button
-                    mode="outlined"
-                    icon={({ size, color }) => <Feather name="external-link" size={size} color={color} />}
-                    // Шим paper на web отдаёт `...rest` в Pressable (RNW рисует `<a href>`),
-                    // на native помощник возвращает только onPress; типы шима href не знают.
-                    {...(webLinkPressProps({
-                        href: previewHref,
-                        external: true,
-                        openNative: () => openPreview(),
-                    }) as object)}
-                    style={styles.floatingIconButton}
-                    accessibilityRole="link"
-                    accessibilityLabel={i18nT('travel:components.travel.FiltersUpsertComponent.otkryt_predprosmotr_marshruta_414a7689')}
-                >
-                    {i18nT('travel:components.travel.FiltersUpsertComponent.predprosmotr_675c70ff')}</Button>
-            ) : null}
-
+            <ButtonGroup style={styles.actions}>
+                {showPreviewButton && form.slug && previewHref ? (
+                    <Button
+                        variant="outline"
+                        label={i18nT('travel:components.travel.FiltersUpsertComponent.predprosmotr_675c70ff')}
+                        icon={<Feather name="external-link" size={16} color={colors.text} />}
+                        href={previewHref}
+                        onPress={openPreview}
+                        accessibilityLabel={i18nT('travel:components.travel.FiltersUpsertComponent.otkryt_predprosmotr_marshruta_414a7689')}
+                    />
+                ) : null}
+                {showSaveButton && (
+                    <Button
+                        variant="primary"
+                        label={i18nT('travel:components.travel.FiltersUpsertComponent.sohranit_cffd4fdc')}
+                        icon={<Feather name="save" size={16} color={colors.textOnPrimary} />}
+                        onPress={onSave}
+                        accessibilityLabel={i18nT('travel:components.travel.FiltersUpsertComponent.sohranit_izmeneniya_573b2df9')}
+                    />
+                )}
+            </ButtonGroup>
 
             {showPublishControls && (
                 <>
@@ -515,20 +505,7 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) => StyleSheet.
         lineHeight: 12,
     },
 
-    saveButton: {
-        backgroundColor: colors.primary, // ✅ ДИЗАЙН: Динамический цвет фона
-        borderRadius: 12,
-        marginBottom: 12,
-    },
-    floatingIconButton: {
-        // 44 — минимальный тач-таргет; подпись делает кнопку шире в любом случае,
-        // так что видимого изменения нет, а гейт видит кнопку с #1748.
-        minWidth: 44,
-        borderRadius: 20,
-        justifyContent: 'center',
-        alignItems: 'center',
-        backgroundColor: colors.surface, // ✅ ДИЗАЙН: Динамический цвет фона
-        elevation: 3,
+    actions: {
         marginBottom: 12,
     },
 });

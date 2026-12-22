@@ -5,7 +5,6 @@ import type { ThemedColors } from '@/hooks/useTheme'
 
 type ArticleEditorWebStyleOptions = {
   isCompactViewport: boolean
-  isSmallViewport: boolean
 }
 
 export const getArticleEditorWebStyles = (
@@ -159,11 +158,5 @@ export const getArticleEditorWebStyles = (
       color: colors.text,
       backgroundColor: colors.surface,
       marginBottom: DESIGN_TOKENS.spacing.md,
-    },
-    modalActions: {
-      flexDirection: options.isSmallViewport ? 'column-reverse' as const : 'row' as const,
-      justifyContent: 'flex-end' as const,
-      alignItems: options.isSmallViewport ? 'stretch' as const : 'center' as const,
-      gap: DESIGN_TOKENS.spacing.sm,
     },
   })

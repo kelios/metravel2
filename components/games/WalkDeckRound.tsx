@@ -1,9 +1,10 @@
 import Feather from '@expo/vector-icons/Feather'
 import { useRef } from 'react'
-import { StyleSheet, View, useWindowDimensions, type ViewInstance } from 'react-native'
+import { StyleSheet, View, type ViewInstance } from 'react-native'
 
 import type { ActionListSheetItem } from '@/components/ui/ActionListSheet'
 import Button from '@/components/ui/Button'
+import ButtonGroup from '@/components/ui/ButtonGroup'
 import { Body, Heading } from '@/components/ui/Typography'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useThemedColors } from '@/hooks/useTheme'
@@ -25,8 +26,6 @@ import { useWalkCards } from './useGameActivities'
 import { useRevealGameAction } from './useRevealGameAction'
 
 const { radii, spacing } = DESIGN_TOKENS
-/** С этой ширины действия раунда стоят компактно слева, на телефоне — делят строку под пальцем. */
-const WIDE_LAYOUT = 768
 
 type DeckRoundProps = {
   deck: GameActivity
@@ -43,8 +42,6 @@ function WalkRoundPanel({ cards, deck, goal, owner, source, nextStep, onExit, me
 }) {
   const { t } = useTranslation()
   const colors = useThemedColors()
-  const { width } = useWindowDimensions()
-  const grow = width >= WIDE_LAYOUT ? null : styles.grow
   const ordinaryCardCount = cards.length - 1
   const edition = gameEditionKey(deck)
   const [round, setRound, recordCompletion] = useGameSession(
@@ -127,23 +124,25 @@ function WalkRoundPanel({ cards, deck, goal, owner, source, nextStep, onExit, me
             <Heading level={2} lang={deck.contentLocale} style={styles.cardTitle}>{card.title}</Heading>
             <Body variant="large" lang={deck.contentLocale}>{card.body}</Body>
           </View>
-          <View ref={actionsRef} style={styles.actions}>
-            {round.phase === 'cards' && <>
-              <Button
-                label={t('gamesStatic:complete')}
-                icon={<Feather name="check" size={16} color={colors.textOnPrimary} aria-hidden />}
-                onPress={() => advance('complete')}
-                style={grow}
-              />
-              <Button label={t('gamesStatic:skip')} variant="soft" onPress={() => advance('skip')} style={grow} />
-              <Button label={t('gamesStatic:earlyFinish')} variant="ghost" size="sm" onPress={() => advance('finish')} />
-            </>}
-            {round.phase === 'finale' && <>
-              <Button label={t('gamesStatic:done')} onPress={() => advance('finish')} style={grow} />
-              {canResumeWalkRound(round, goal) && (
-                <Button label={t('gamesStatic:returnToCards')} variant="soft" onPress={() => advance('resume')} style={grow} />
-              )}
-            </>}
+          <View ref={actionsRef}>
+            {round.phase === 'cards' ? (
+              <ButtonGroup>
+                <Button label={t('gamesStatic:earlyFinish')} variant="ghost" onPress={() => advance('finish')} />
+                <Button label={t('gamesStatic:skip')} variant="soft" onPress={() => advance('skip')} />
+                <Button
+                  label={t('gamesStatic:complete')}
+                  icon={<Feather name="check" size={16} color={colors.textOnPrimary} aria-hidden />}
+                  onPress={() => advance('complete')}
+                />
+              </ButtonGroup>
+            ) : (
+              <ButtonGroup>
+                {canResumeWalkRound(round, goal) && (
+                  <Button label={t('gamesStatic:returnToCards')} variant="soft" onPress={() => advance('resume')} />
+                )}
+                <Button label={t('gamesStatic:done')} onPress={() => advance('finish')} />
+              </ButtonGroup>
+            )}
           </View>
         </>
       )}
@@ -175,5 +174,4 @@ const styles = StyleSheet.create({
   card: { gap: spacing.sm, borderRadius: radii.lg, borderWidth: 1, padding: spacing.lg },
   cardTitle: { fontSize: 24, lineHeight: 30 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
-  grow: { flexGrow: 1 },
 })

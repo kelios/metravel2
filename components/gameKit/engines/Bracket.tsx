@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 
 import Button from '@/components/ui/Button'
+import ButtonGroup from '@/components/ui/ButtonGroup'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { formatInteger } from '@/i18n/format'
 import type { BracketGame } from '../types'
@@ -54,27 +55,23 @@ function Bracket({ game, onComplete, onOpenLink }: Props) {
       <View style={styles.wrap} testID={`${prefix}-bracket-result`}>
         <Medal title={entry.label} caption={t('game.bracket.winner')} />
         {entry.note ? <Text style={styles.softText}>{entry.note}</Text> : null}
-        {entry.link ? (
-          <Button
-            labelNumberOfLines={2}
-            style={styles.button}
-            label={t('game.bracket.read')}
-            variant="outline"
-            size="sm"
-            onPress={() => onOpenLink(entry.link as string)}
-            testID={`${prefix}-bracket-link`}
-          />
-        ) : null}
         <GameResult kind="bracket" />
-        <Button
-          labelNumberOfLines={2}
-          style={styles.button}
-          label={t('game.bracket.again')}
-          variant="ghost"
-          size="sm"
-          onPress={restart}
-          testID={`${prefix}-bracket-again`}
-        />
+        <ButtonGroup>
+          <Button
+            label={t('game.bracket.again')}
+            variant="ghost"
+            onPress={restart}
+            testID={`${prefix}-bracket-again`}
+          />
+          {entry.link ? (
+            <Button
+              label={t('game.bracket.read')}
+              variant="outline"
+              onPress={() => onOpenLink(entry.link as string)}
+              testID={`${prefix}-bracket-link`}
+            />
+          ) : null}
+        </ButtonGroup>
       </View>
     )
   }

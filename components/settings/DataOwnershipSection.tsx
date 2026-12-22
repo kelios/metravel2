@@ -1,10 +1,10 @@
 import { useMemo } from 'react';
-import { View, Text, Pressable, Platform, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import { useThemedColors } from '@/hooks/useTheme';
-import { globalFocusStyles } from '@/styles/globalFocus';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import Button from '@/components/ui/Button';
+import ButtonGroup from '@/components/ui/ButtonGroup';
 import { useDataOwnership } from '@/hooks/useDataOwnership';
 import { translate as i18nT } from '@/i18n'
 
@@ -41,29 +41,25 @@ export default function DataOwnershipSection() {
                 </View>
             </View>
 
-            <Button
-                label={isExporting ? i18nT('profile:components.settings.DataOwnershipSection.zaprashivaem_c12db78a') : i18nT('profile:components.settings.DataOwnershipSection.eksportirovat_moi_dannye_5dbf40a3')}
-                onPress={exportData}
-                loading={isExporting}
-                disabled={isExporting}
-                variant="secondary"
-                fullWidth
-                size="md"
-                icon={<Feather name="download" size={16} color={colors.primaryDark} />}
-            />
+            <ButtonGroup>
+                <Button
+                    label={isRevokingConsents ? i18nT('profile:components.settings.DataOwnershipSection.otzyvaem_cc9508e0') : i18nT('profile:components.settings.DataOwnershipSection.otozvat_soglasiya_a71fe389')}
+                    onPress={revokeConsents}
+                    disabled={isRevokingConsents}
+                    variant="secondary"
+                    accessibilityLabel={i18nT('profile:components.settings.DataOwnershipSection.otozvat_soglasiya_a71fe389')}
+                />
+                <Button
+                    label={isExporting ? i18nT('profile:components.settings.DataOwnershipSection.zaprashivaem_c12db78a') : i18nT('profile:components.settings.DataOwnershipSection.eksportirovat_moi_dannye_5dbf40a3')}
+                    onPress={exportData}
+                    loading={isExporting}
+                    disabled={isExporting}
+                    variant="secondary"
+                    icon={<Feather name="download" size={16} color={colors.primaryDark} />}
+                />
+            </ButtonGroup>
 
             <View style={styles.divider} />
-
-            <Button
-                variant="danger-outline"
-                fullWidth
-                onPress={deleteMessages}
-                loading={isDeletingMessages}
-                disabled={isDeletingMessages}
-                label={i18nT('profile:components.settings.DataOwnershipSection.udalit_perepisku_eb5f6cf8')}
-                accessibilityLabel={i18nT('profile:components.settings.DataOwnershipSection.udalit_perepisku_eb5f6cf8')}
-                icon={<Feather name="message-square" size={18} color={colors.danger} />}
-            />
 
             {/*
               * Кнопка зовёт `DELETE /user/data/authored-content/`: ручка удаляет все
@@ -71,33 +67,28 @@ export default function DataOwnershipSection() {
               * последствие, а не «маршруты»; сноска отделяет действие от сохранённых
               * маршрутов, которые чистятся на экране «Хочу поехать».
               */}
-            <Button
-                variant="danger-outline"
-                fullWidth
-                onPress={deleteTravels}
-                loading={isDeletingTravels}
-                disabled={isDeletingTravels}
-                label={i18nT('profile:components.settings.DataOwnershipSection.deleteTravelsLabel')}
-                accessibilityLabel={i18nT('profile:components.settings.DataOwnershipSection.deleteTravelsLabel')}
-                icon={<Feather name="trash-2" size={18} color={colors.danger} />}
-            />
+            <ButtonGroup>
+                <Button
+                    variant="danger-outline"
+                    onPress={deleteMessages}
+                    loading={isDeletingMessages}
+                    disabled={isDeletingMessages}
+                    label={i18nT('profile:components.settings.DataOwnershipSection.udalit_perepisku_eb5f6cf8')}
+                    accessibilityLabel={i18nT('profile:components.settings.DataOwnershipSection.udalit_perepisku_eb5f6cf8')}
+                />
+                <Button
+                    variant="danger-outline"
+                    onPress={deleteTravels}
+                    loading={isDeletingTravels}
+                    disabled={isDeletingTravels}
+                    label={i18nT('profile:components.settings.DataOwnershipSection.deleteTravelsLabel')}
+                    accessibilityLabel={i18nT('profile:components.settings.DataOwnershipSection.deleteTravelsLabel')}
+                    icon={<Feather name="trash-2" size={18} color={colors.danger} />}
+                />
+            </ButtonGroup>
             <Text style={styles.actionHint}>
                 {i18nT('profile:components.settings.DataOwnershipSection.deleteTravelsHint')}
             </Text>
-
-            <Pressable
-                style={[styles.subtleButton, globalFocusStyles.focusable]}
-                onPress={revokeConsents}
-                disabled={isRevokingConsents}
-                accessibilityRole="button"
-                accessibilityLabel={i18nT('profile:components.settings.DataOwnershipSection.otozvat_soglasiya_a71fe389')}
-                {...Platform.select({ web: { cursor: 'pointer' } })}
-            >
-                <Feather name="shield-off" size={18} color={colors.textMuted} />
-                <Text style={styles.subtleButtonText}>
-                    {isRevokingConsents ? i18nT('profile:components.settings.DataOwnershipSection.otzyvaem_cc9508e0') : i18nT('profile:components.settings.DataOwnershipSection.otozvat_soglasiya_a71fe389')}
-                </Text>
-            </Pressable>
         </View>
     );
 }
@@ -126,16 +117,4 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) =>
         cardMeta: { marginTop: 2, fontSize: 12, color: colors.textMuted },
         actionHint: { marginTop: -4, fontSize: 12, lineHeight: 16, color: colors.textMuted },
         divider: { height: 1, backgroundColor: colors.border, marginVertical: 2 },
-        subtleButton: {
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 10,
-            paddingVertical: 12,
-            borderRadius: DESIGN_TOKENS.radii.sm,
-            borderWidth: 1,
-            borderColor: colors.border,
-            backgroundColor: colors.surface,
-        },
-        subtleButtonText: { fontSize: 14, fontWeight: '600', color: colors.textMuted },
     });

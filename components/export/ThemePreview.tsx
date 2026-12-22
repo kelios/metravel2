@@ -1,6 +1,8 @@
 import { useId, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, Pressable, ScrollView, Platform, Modal } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
+import Button from '@/components/ui/Button';
+import ButtonGroup from '@/components/ui/ButtonGroup';
 import { useThemedColors } from '@/hooks/useTheme';
 import { usePdfPremium } from '@/hooks/usePdfPremium';
 import { isPremiumTheme } from '@/services/pdf-export/themes/themeTiers';
@@ -457,16 +459,18 @@ function PaywallSheet({ theme, styles, onClose, onUnlock }: PaywallSheetProps) {
               ? i18nT('export:components.export.ThemePreview.tema_value1_dostupna_v_premium_versii_knigi_fe088940', { value1: theme.name })
               : i18nT('export:components.export.ThemePreview.eta_tema_dostupna_v_premium_versii_knigi_57c65b28')}
           </Text>
-          <Pressable
-            style={styles.paywallCta}
-            onPress={() => theme && onUnlock(theme.id)}
-            accessibilityRole="button"
-          >
-            <Text style={styles.paywallCtaText}>{i18nT('export:components.export.ThemePreview.otkryt_premium_252532ee')}</Text>
-          </Pressable>
-          <Pressable style={styles.paywallDismiss} onPress={onClose} accessibilityRole="button">
-            <Text style={styles.paywallDismissText}>{i18nT('export:components.export.ThemePreview.ne_seychas_0537f0db')}</Text>
-          </Pressable>
+          <ButtonGroup align="center">
+            <Button
+              label={i18nT('export:components.export.ThemePreview.ne_seychas_0537f0db')}
+              variant="ghost"
+              onPress={onClose}
+            />
+            <Button
+              label={i18nT('export:components.export.ThemePreview.otkryt_premium_252532ee')}
+              variant="primary"
+              onPress={() => theme && onUnlock(theme.id)}
+            />
+          </ButtonGroup>
         </View>
       </View>
     </Modal>
@@ -771,26 +775,5 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) => StyleSheet.
     lineHeight: 20,
     textAlign: 'center',
     marginBottom: 20,
-  },
-  paywallCta: {
-    alignSelf: 'stretch',
-    backgroundColor: colors.primary,
-    borderRadius: 12,
-    paddingVertical: 12,
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  paywallCtaText: {
-    color: colors.textOnPrimary,
-    fontSize: 15,
-    fontWeight: '600',
-  },
-  paywallDismiss: {
-    paddingVertical: 8,
-    alignItems: 'center',
-  },
-  paywallDismissText: {
-    color: colors.textTertiary,
-    fontSize: 13,
   },
 });

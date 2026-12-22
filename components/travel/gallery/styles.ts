@@ -287,12 +287,7 @@ export const createGalleryStyles = (
       fontSize: DESIGN_TOKENS.typography.sizes.sm,
     },
     mobileUploadActions: {
-      width: '100%',
-      gap: DESIGN_TOKENS.spacing.sm,
       marginBottom: DESIGN_TOKENS.spacing.lg,
-    },
-    mobileUploadAction: {
-      width: '100%',
     },
     emptyGalleryContainer: {
       paddingVertical: DESIGN_TOKENS.spacing.xxl * 2,

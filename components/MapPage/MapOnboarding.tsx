@@ -8,6 +8,7 @@ import { useThemedColors, type ThemedColors } from '@/hooks/useTheme'
 import { useFocusTrap } from '@/hooks/useFocusTrap'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import Button from '@/components/ui/Button'
+import ButtonGroup from '@/components/ui/ButtonGroup'
 import IconButton from '@/components/ui/IconButton'
 import { translate as i18nT } from '@/i18n'
 import { webAccessibilityProps } from '@/utils/webProps'
@@ -557,22 +558,21 @@ export const MapOnboarding: React.FC<MapOnboardingProps> = ({
             ))}
           </View>
 
-          <View style={styles.actions}>
+          {/* `fill={false}`: группа делит строку с точками шагов и меряется по подписям. */}
+          <ButtonGroup fill={false} style={styles.actions}>
             <Button
               label={i18nT('map:components.MapPage.MapOnboarding.propustit_511c8d6e')}
               onPress={handleComplete}
               variant="ghost"
-              size="sm"
               testID="onboarding-skip"
             />
             <Button
               label={isLastStep ? i18nT('map:components.MapPage.MapOnboarding.gotovo_bf48fa72') : i18nT('map:components.MapPage.MapOnboarding.dalee_c24ac17e')}
               onPress={handleNext}
               variant="primary"
-              size="sm"
               testID="onboarding-next"
             />
-          </View>
+          </ButtonGroup>
         </View>
       </View>
     </View>
@@ -645,7 +645,7 @@ const getStyles = (colors: ThemedColors) =>
     stepsIndicator: { flexDirection: 'row', gap: 4, flexShrink: 0 },
     stepDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.border },
     stepDotActive: { backgroundColor: colors.primary, width: 16 },
-    actions: { flexDirection: 'row', gap: 8, flexShrink: 0 },
+    actions: { flexShrink: 0 },
   })
 
 export default React.memo(MapOnboarding)

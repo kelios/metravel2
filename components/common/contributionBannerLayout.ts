@@ -31,11 +31,11 @@ const bannerLayout = (density: Density) => {
         narrow: { ...FLEX_NONE, width: '100%' },
         wide: { flexGrow: 1, flexShrink: 1, flexBasis: '0%', width: 'auto' },
       },
+      // Место блока действий в карточке. Сам ряд кнопок рисует ButtonGroup и от ширины не зависит.
       buttons: {
         narrow: { width: '100%', flexDirection: 'column', alignItems: 'stretch' },
         wide: { width: 'auto', flexDirection: 'row', alignItems: 'center' },
       },
-      action: { narrow: { width: '100%' }, wide: { width: 'auto' } },
       title: {
         narrow: { fontSize: compact ? 14 : 15, ...(compact ? { lineHeight: 18 } : null) },
         wide: { fontSize: compact ? 16 : 17, ...(compact ? { lineHeight: 20 } : null) },

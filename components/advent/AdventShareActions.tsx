@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 
 import Button from '@/components/ui/Button'
+import ButtonGroup from '@/components/ui/ButtonGroup'
 import { ADVENT_ART_COLORS } from '@/constants/adventVisuals'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useThemedColors } from '@/hooks/useTheme'
@@ -56,19 +57,10 @@ function AdventShareActions({ status, canDownload, onShare, onDownload, shareLab
   const busy = status === 'busy'
   return (
     <View style={styles.wrap}>
-      <View style={styles.row}>
-        <Button
-          label={shareLabel ?? i18nT('adventStatic:share.share')}
-          size="sm"
-          onPress={onShare}
-          disabled={busy}
-          icon={<Feather name="share-2" size={16} color={colors.textOnPrimary} />}
-          testID={`${testIDPrefix}-share`}
-        />
+      <ButtonGroup>
         {canDownload ? (
           <Button
             label={i18nT('adventStatic:share.download')}
-            size="sm"
             variant="outline"
             onPress={onDownload}
             disabled={busy}
@@ -78,7 +70,14 @@ function AdventShareActions({ status, canDownload, onShare, onDownload, shareLab
             testID={`${testIDPrefix}-download`}
           />
         ) : null}
-      </View>
+        <Button
+          label={shareLabel ?? i18nT('adventStatic:share.share')}
+          onPress={onShare}
+          disabled={busy}
+          icon={<Feather name="share-2" size={16} color={colors.textOnPrimary} />}
+          testID={`${testIDPrefix}-share`}
+        />
+      </ButtonGroup>
       {status === 'copied' || status === 'failed' ? (
         <Text
           style={[styles.status, { color: status === 'failed' ? toneColors.failed : toneColors.status }]}
@@ -94,7 +93,6 @@ function AdventShareActions({ status, canDownload, onShare, onDownload, shareLab
 
 const styles = StyleSheet.create({
   wrap: { gap: DESIGN_TOKENS.spacing.xs },
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: DESIGN_TOKENS.spacing.xs },
   status: { fontSize: 13, lineHeight: 18 },
 })
 

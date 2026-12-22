@@ -4,6 +4,7 @@ import Feather from '@expo/vector-icons/Feather'
 import { useRouter } from 'expo-router'
 
 import Button from '@/components/ui/Button'
+import ButtonGroup from '@/components/ui/ButtonGroup'
 import { useAuth } from '@/context/AuthContext'
 import { useFavoriteToggle } from '@/hooks/useFavoriteToggle'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
@@ -138,28 +139,24 @@ function ArticleActivationCtaSection({ article, redirectPath }: ArticleActivatio
         <Text style={styles.subtitle}>
           {i18nT('shared:components.article.ArticleActivationCtaSection.vernites_k_state_pozzhe_ili_dobavte_svoe_mes_d10e4e6f')}</Text>
       </View>
-      <View style={styles.actions}>
-        <Button
-          label={favoriteSaved ? i18nT('shared:components.article.ArticleActivationCtaSection.statya_sohranena_ad5e0f8d') : i18nT('shared:components.article.ArticleActivationCtaSection.sohranit_statyu_57b0ac99')}
-          onPress={handleSaveArticle}
-          variant="primary"
-          size="md"
-          loading={isSaving}
-          disabled={favoriteSaved}
-          fullWidth
-          icon={<Feather name={favoriteSaved ? 'check' : 'heart'} size={16} color={colors.textOnPrimary} />}
-          accessibilityLabel={favoriteSaved ? i18nT('shared:components.article.ArticleActivationCtaSection.statya_uzhe_sohranena_bda1afd8') : i18nT('shared:components.article.ArticleActivationCtaSection.sohranit_statyu_v_izbrannoe_0655dcc5')}
-        />
+      <ButtonGroup>
         <Button
           label={i18nT('shared:components.article.ArticleActivationCtaSection.openMap')}
           onPress={handleOpenMap}
           variant="outline"
-          size="md"
-          fullWidth
           icon={<Feather name="map" size={16} color={colors.primary} />}
           accessibilityLabel={i18nT('shared:components.article.ArticleActivationCtaSection.openMapAccessibility')}
         />
-      </View>
+        <Button
+          label={favoriteSaved ? i18nT('shared:components.article.ArticleActivationCtaSection.statya_sohranena_ad5e0f8d') : i18nT('shared:components.article.ArticleActivationCtaSection.sohranit_statyu_57b0ac99')}
+          onPress={handleSaveArticle}
+          variant="primary"
+          loading={isSaving}
+          disabled={favoriteSaved}
+          icon={<Feather name={favoriteSaved ? 'check' : 'heart'} size={16} color={colors.textOnPrimary} />}
+          accessibilityLabel={favoriteSaved ? i18nT('shared:components.article.ArticleActivationCtaSection.statya_uzhe_sohranena_bda1afd8') : i18nT('shared:components.article.ArticleActivationCtaSection.sohranit_statyu_v_izbrannoe_0655dcc5')}
+        />
+      </ButtonGroup>
     </View>
   )
 }
@@ -199,11 +196,6 @@ const createStyles = (colors: ThemedColors) =>
       color: colors.textSecondary,
       fontSize: DESIGN_TOKENS.typography.sizes.md,
       lineHeight: 22,
-    },
-    actions: {
-      flexDirection: 'row',
-      gap: DESIGN_TOKENS.spacing.sm,
-      flexWrap: 'wrap',
     },
   })
 

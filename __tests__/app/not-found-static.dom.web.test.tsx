@@ -144,13 +144,13 @@ it('renders the route search and three popular home routes into the exported 404
       expect(frame).not.toBeNull();
       expect(frame?.childElementCount).toBe(1);
     });
-    // Пять прежних действий и их порядок: поиск выше «На главную», маршруты ниже каталога.
+    // Пять прежних действий и их порядок: поиск выше ряда «Назад» + «На главную», маршруты ниже каталога.
     const text=host.textContent??'';
     const order=[
+      translate('shared:app.missing.nazad_50acffff'),
       translate('shared:app.missing.na_glavnuyu_58d8ad67'),
       translate('books:back'),
       BOOK_IMAGES[0].title,
-      translate('shared:app.missing.nazad_50acffff'),
     ].map((label)=>text.indexOf(label));
     expect(order.every((position)=>position>=0)).toBe(true);
     expect([...order].sort((a,b)=>a-b)).toEqual(order);

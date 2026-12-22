@@ -10,6 +10,7 @@ import { sendAnalyticsEvent } from '@/utils/analytics'
 import { ResponsiveContainer } from '@/components/layout'
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme'
 import Button from '@/components/ui/Button'
+import ButtonGroup from '@/components/ui/ButtonGroup'
 import { buildLoginHref } from '@/utils/authNavigation'
 import { translate as i18nT } from '@/i18n'
 import { useTranslation } from '@/i18n/LocaleProvider'
@@ -125,35 +126,29 @@ function HomeFinalCTA({ travelsCount }: HomeFinalCTAProps) {
 
           <Text style={styles.subtitle}>{copy.subtitle}</Text>
 
-          <View style={styles.buttonsContainer}>
-            <Button
-              onPress={handleAction}
-              label={copy.button}
-              variant="primary"
-              size="lg"
-              fullWidth={isMobile}
-              icon={<Feather name="arrow-right" size={18} color={colors.textOnPrimary} />}
-              iconPosition="right"
-              style={styles.primaryButton}
-              labelStyle={styles.primaryButtonText}
-              hoverStyle={styles.primaryButtonHover}
-              pressedStyle={styles.primaryButtonHover}
-              accessibilityLabel={copy.button}
-            />
+          <ButtonGroup align="center" style={styles.buttonsContainer}>
             <Button
               onPress={handleOpenSearch}
               label={i18nT('home:components.home.HomeFinalCTA.smotret_marshruty_59ba4955')}
               variant="secondary"
-              size="lg"
-              fullWidth={isMobile}
-              icon={<Feather name="compass" size={18} color={colors.text} />}
+              icon={<Feather name="compass" size={16} color={colors.text} />}
               style={styles.secondaryButton}
-              labelStyle={styles.secondaryButtonText}
               hoverStyle={styles.secondaryButtonHover}
               pressedStyle={styles.secondaryButtonHover}
               accessibilityLabel={i18nT('home:components.home.HomeFinalCTA.smotret_marshruty_59ba4955')}
             />
-          </View>
+            <Button
+              onPress={handleAction}
+              label={copy.button}
+              icon={<Feather name="arrow-right" size={16} color={colors.textOnPrimary} />}
+              iconPosition="right"
+              variant="primary"
+              style={styles.primaryButton}
+              hoverStyle={styles.primaryButtonHover}
+              pressedStyle={styles.primaryButtonHover}
+              accessibilityLabel={copy.button}
+            />
+          </ButtonGroup>
 
           <View style={styles.trustBadgesRow} accessibilityRole="list">
             {TRUST_BADGES.map((badge) => (
@@ -272,20 +267,9 @@ const createStyles = (colors: ThemedColors, isMobile: boolean) =>
       letterSpacing: 0.1,
     },
     buttonsContainer: {
-      flexDirection: isMobile ? 'column' : 'row',
-      alignItems: 'center',
-      gap: isMobile ? 10 : 14,
-      width: '100%',
-      justifyContent: 'center',
-      flexWrap: isMobile ? 'nowrap' : 'wrap',
       marginTop: 4,
     },
     primaryButton: {
-      paddingHorizontal: isMobile ? 22 : 32,
-      paddingVertical: isMobile ? 12 : 14,
-      minHeight: isMobile ? 46 : 48,
-      borderRadius: DESIGN_TOKENS.radii.md,
-      maxWidth: '100%',
       ...Platform.select({
         web: {
           boxShadow: colors.boxShadows.light,
@@ -302,21 +286,10 @@ const createStyles = (colors: ThemedColors, isMobile: boolean) =>
         },
       }),
     },
-    primaryButtonText: {
-      fontSize: 15,
-      fontWeight: '600',
-      color: colors.textOnPrimary,
-      letterSpacing: 0,
-    },
     secondaryButton: {
-      paddingHorizontal: isMobile ? 20 : 28,
-      paddingVertical: isMobile ? 12 : 14,
-      minHeight: isMobile ? 46 : 48,
-      borderRadius: DESIGN_TOKENS.radii.md,
       backgroundColor: colors.surface,
       borderWidth: 1.5,
       borderColor: colors.border,
-      maxWidth: '100%',
       ...Platform.select({ web: { transition: 'all 0.22s cubic-bezier(0.4, 0, 0.2, 1)' } }),
     },
     secondaryButtonHover: {
@@ -326,7 +299,6 @@ const createStyles = (colors: ThemedColors, isMobile: boolean) =>
         web: { transform: 'translateY(-1px)', boxShadow: colors.boxShadows.light },
       }),
     },
-    secondaryButtonText: { fontSize: 15, fontWeight: '600', color: colors.text },
     trustBadgesRow: {
       flexDirection: 'row',
       alignItems: 'center',

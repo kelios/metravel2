@@ -3,6 +3,7 @@ import { Text, View } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 import { resetPasswordLinkApi } from '@/api/auth'
 import Button from '@/components/ui/Button'
+import ButtonGroup from '@/components/ui/ButtonGroup'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useThemedColors } from '@/hooks/useTheme'
 import { translate as i18nT } from '@/i18n'
@@ -50,17 +51,19 @@ export default function RegistrationInbox({ email, onLogin, onChangeEmail }: Pro
       </Text>
       <Text style={{ color: colors.text }}>{i18nT('auth:registrationInbox.body')}</Text>
       <Button label={i18nT('auth:components.auth.RegistrationForm.voyti_4b1b46b3')}
-        size="lg" onPress={onLogin} testID="registration-inbox-login" />
+        onPress={onLogin} testID="registration-inbox-login" />
       <Text style={{ color: colors.textSecondary }}>{i18nT('auth:registrationInbox.help')}</Text>
-      <Button label={i18nT('auth:registrationInbox.resend')} variant="outline" size="lg"
-        onPress={resend} disabled={sending || cooldown} loading={sending} testID="registration-inbox-resend" />
+      <ButtonGroup>
+        <Button variant="ghost" label={i18nT('auth:registrationInbox.change')}
+          disabled={sending} onPress={onChangeEmail} />
+        <Button label={i18nT('auth:registrationInbox.resend')} variant="outline"
+          onPress={resend} disabled={sending || cooldown} loading={sending} testID="registration-inbox-resend" />
+      </ButtonGroup>
       {result && (
         <Text accessibilityLiveRegion="polite" style={{ color: result.ok ? colors.text : colors.danger }}>
           {result.ok ? i18nT('errorsStatic:api.auth.passwordResetRequested') : result.message}
         </Text>
       )}
-      <Button variant="ghost" label={i18nT('auth:registrationInbox.change')}
-        disabled={sending} onPress={onChangeEmail} />
     </View>
   )
 }

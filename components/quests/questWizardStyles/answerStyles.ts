@@ -12,16 +12,16 @@ export const createAnswerStyles = (colors: QuestColors, isMobile: boolean, _scre
         letterSpacing: -0.3,
     },
     // Поле и кнопка отправки — одной высоты: на desktop 44 (floor тач-таргета,
-    // #1274), на телефоне прежние 52. Отступ под полем даёт сам ряд: свой
+    // #1274), на телефоне 48. Отступ под полем даёт сам ряд: свой
     // `marginBottom` у поля сдвигал кнопку-стрелку вверх на 4px от центра поля.
     input: {
         backgroundColor: colors.backgroundSecondary,
         borderRadius: isMobile ? 14 : 12,
         paddingHorizontal: isMobile ? SPACING.lg : SPACING.md,
-        paddingVertical: isMobile ? 14 : SPACING.sm,
+        paddingVertical: isMobile ? SPACING.ms : SPACING.sm,
         fontSize: Math.round(16 * fontScale),
         color: colors.text,
-        minHeight: isMobile ? 52 : 44,
+        minHeight: isMobile ? 48 : 44,
         borderWidth: 0,
         // Фокус поля показывает общее правило `input:focus-visible` в `app/global.css`;
         // ключ-псевдокласс в стиле react-native-web компилирует в битое правило (#2036).
@@ -71,9 +71,9 @@ export const createAnswerStyles = (colors: QuestColors, isMobile: boolean, _scre
 
     primaryButton: {
         paddingHorizontal: isMobile ? SPACING.xl : SPACING.lg,
-        paddingVertical: isMobile ? 14 : SPACING.sm,
+        paddingVertical: isMobile ? SPACING.ms : SPACING.sm,
         borderRadius: isMobile ? 14 : 12,
-        minHeight: isMobile ? 52 : 44,
+        minHeight: isMobile ? 48 : 44,
         justifyContent: 'center',
         alignItems: 'center',
         ...globalFocusStyles.focusable,
@@ -98,8 +98,8 @@ export const createAnswerStyles = (colors: QuestColors, isMobile: boolean, _scre
     freeTextInputRow: { flexDirection: 'column', alignItems: 'stretch', gap: SPACING.md },
     freeTextAnswerLabel: { marginBottom: SPACING.xs },
     checkButton: {
-        width: isMobile ? 52 : 44,
-        height: isMobile ? 52 : 44,
+        width: isMobile ? 48 : 44,
+        height: isMobile ? 48 : 44,
         borderRadius: isMobile ? 14 : 12,
         justifyContent: 'center',
         alignItems: 'center',

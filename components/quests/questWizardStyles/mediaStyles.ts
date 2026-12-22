@@ -8,11 +8,12 @@ export const createMediaStyles = (colors: QuestColors, isMobile: boolean, screen
     overlayText: { color: colors.textOnDark, fontSize: 12, fontWeight: '600' },
 
     startButton: {
-        padding: SPACING.lg,
-        borderRadius: 16,
+        paddingHorizontal: SPACING.lg,
+        paddingVertical: SPACING.sm,
+        borderRadius: 14,
         alignItems: 'center',
         alignSelf: 'stretch',
-        minHeight: 56,
+        minHeight: 48,
         justifyContent: 'center',
         ...Platform.select({
             web: {
@@ -26,7 +27,7 @@ export const createMediaStyles = (colors: QuestColors, isMobile: boolean, screen
     },
     startButtonText: {
         color: colors.textOnPrimary,
-        fontSize: 18,
+        fontSize: 16,
         fontWeight: '800',
         letterSpacing: -0.3,
     },

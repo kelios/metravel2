@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { Text, View } from 'react-native'
 
 import Button from '@/components/ui/Button'
+import ButtonGroup from '@/components/ui/ButtonGroup'
 import Chip from '@/components/ui/Chip'
 import { Toggle } from '@/components/ui/Toggle'
 import SwitchPressable from '@/components/ui/SwitchPressable'
@@ -223,14 +224,13 @@ const FiltersPanelMapSettings: React.FC<FiltersPanelMapSettingsProps> = ({
       )}
 
       {showMapControls && mode === 'route' && (
-        <View style={styles.mapControlsRow}>
+        <ButtonGroup style={styles.mapControlsRow}>
           <Button
             label={i18nT('map:components.MapPage.FiltersPanelMapSettings.gpx_83a98f34')}
             icon={<MapIcon name="download" size={18} color={colors.text} />}
             onPress={() => safeMapUiCall(mapUiApi?.exportGpx)}
             disabled={!mapUiApi || !canBuildRoute || !canExportRoute}
             accessibilityLabel={i18nT('map:components.MapPage.FiltersPanelMapSettings.skachat_marshrut_v_formate_gpx_08329a73')}
-            size="sm"
             variant="secondary"
           />
           <Button
@@ -239,10 +239,9 @@ const FiltersPanelMapSettings: React.FC<FiltersPanelMapSettingsProps> = ({
             onPress={() => safeMapUiCall(mapUiApi?.exportKml)}
             disabled={!mapUiApi || !canBuildRoute || !canExportRoute}
             accessibilityLabel={i18nT('map:components.MapPage.FiltersPanelMapSettings.skachat_marshrut_v_formate_kml_54e7c65c')}
-            size="sm"
             variant="secondary"
           />
-        </View>
+        </ButtonGroup>
       )}
 
       {shouldShowBaseLayerSelector && (

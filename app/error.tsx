@@ -4,6 +4,7 @@ import { StyleSheet } from 'react-native'
 
 import StandaloneScreen from '@/components/layout/StandaloneScreen'
 import Button from '@/components/ui/Button'
+import ButtonGroup from '@/components/ui/ButtonGroup'
 import { Text, View } from '@/components/ui/Themed'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useThemedColors } from '@/hooks/useTheme'
@@ -33,20 +34,18 @@ export default function ErrorScreen({ error, retry }: ErrorScreenProps) {
 
           <Text style={styles.subtitle}>{message}</Text>
 
-          <Button
-            variant="primary"
-            label={i18nT('errors:app.error.poprobovat_snova_86f28e83')}
-            onPress={retry}
-            style={styles.ctaButton}
-          />
-
-          <Button
-            variant="ghost"
-            label={i18nT('errors:app.error.na_glavnuyu_cdb90635')}
-            onPress={() => router.replace('/')}
-            style={styles.ctaButtonSecondary}
-          />
-
+          <ButtonGroup align="center" style={styles.actions}>
+            <Button
+              variant="ghost"
+              label={i18nT('errors:app.error.na_glavnuyu_cdb90635')}
+              onPress={() => router.replace('/')}
+            />
+            <Button
+              variant="primary"
+              label={i18nT('errors:app.error.poprobovat_snova_86f28e83')}
+              onPress={retry}
+            />
+          </ButtonGroup>
         </View>
       </StandaloneScreen>
     </>
@@ -74,13 +73,8 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) => StyleSheet.
     textAlign: 'center',
     maxWidth: 520,
   },
-  ctaButton: {
+  actions: {
     marginTop: DESIGN_TOKENS.spacing.lg,
-    minWidth: 220,
-  },
-  ctaButtonSecondary: {
-    marginTop: DESIGN_TOKENS.spacing.sm,
-    minWidth: 220,
   },
 })
 

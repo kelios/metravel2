@@ -6,6 +6,7 @@ import React, { useMemo } from 'react'
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native'
 
 import Button from '@/components/ui/Button'
+import ButtonGroup from '@/components/ui/ButtonGroup'
 import Chip from '@/components/ui/Chip'
 import { Toggle } from '@/components/ui/Toggle'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
@@ -149,14 +150,12 @@ export function NativeModalFooter({
   const { styles } = useNativePartStyles()
   const blocked = isSaving || hasErrors
   return (
-    <View style={styles.footer} testID="book-settings-footer">
+    <ButtonGroup align="end" style={styles.footer} testID="book-settings-footer">
       <Button
         label={i18nT('common:action.cancel')}
         variant="outline"
         onPress={onClose}
-        fullWidth
         labelNumberOfLines={0}
-        labelStyle={styles.footerLabel}
         style={styles.footerButton}
         testID="book-settings-cancel"
       />
@@ -167,9 +166,7 @@ export function NativeModalFooter({
           variant="outline"
           onPress={onPreview}
           disabled={blocked}
-          fullWidth
           labelNumberOfLines={0}
-          labelStyle={styles.footerLabel}
           style={styles.footerButton}
           testID="book-settings-preview"
         />
@@ -185,13 +182,11 @@ export function NativeModalFooter({
         onPress={onSave}
         disabled={blocked}
         loading={isSaving}
-        fullWidth
         labelNumberOfLines={0}
-        labelStyle={styles.footerLabel}
         style={styles.footerButton}
         testID="book-settings-save"
       />
-    </View>
+    </ButtonGroup>
   )
 }
 
@@ -230,17 +225,15 @@ const createStyles = (colors: Colors) =>
     switchTitle: { fontSize: 15, fontWeight: '600', color: colors.text },
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
     footer: {
-      // The iPad pageSheet can also be narrow: intrinsic stacked actions keep
-      // translated labels readable without relying on the screen width.
-      flexDirection: 'column',
+      // Ряд действий раскладывает `ButtonGroup`: подпись, которая не помещается в
+      // долю узкого листа (в т.ч. iPad pageSheet), переносится на вторую строку.
       flexShrink: 0,
-      gap: DESIGN_TOKENS.spacing.xs,
       paddingHorizontal: DESIGN_TOKENS.spacing.md,
       paddingVertical: DESIGN_TOKENS.spacing.sm,
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: colors.border,
       backgroundColor: colors.surface,
     },
+    // Область нажатия 44/48dp считается при отрисовке, а не при загрузке модуля.
     footerButton: { minHeight: Platform.OS === 'android' ? 48 : 44 },
-    footerLabel: { textAlign: 'center' },
   })

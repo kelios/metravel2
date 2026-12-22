@@ -5,6 +5,7 @@ import { Platform, Pressable, StyleSheet, View, type ViewInstance, type TextInst
 
 import type { PlaceRequest } from '@/api/placeRequests'
 import Button from '@/components/ui/Button'
+import ButtonGroup from '@/components/ui/ButtonGroup'
 import ImageCardMedia from '@/components/ui/ImageCardMedia'
 import { Body, Caption, Heading } from '@/components/ui/Typography'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
@@ -189,34 +190,29 @@ export default function PlaceRequestCard({
             </View>
           ) : null}
         </View>
-        <View style={styles.actions}>
+        <ButtonGroup style={styles.actions}>
+          {isOpen && source !== 'map' ? (
+            <Button
+              label={viewMapLabel}
+              accessibilityLabel={`${viewMapLabel}: ${name}`}
+              onPress={openMap}
+              variant="secondary"
+            />
+          ) : null}
           {isOpen ? (
-            <>
-              <Button
-                label={writeArticleLabel}
-                accessibilityLabel={`${writeArticleLabel}: ${name}`}
-                onPress={openEditor}
-                style={styles.actionButton}
-              />
-              {source !== 'map' && (
-                <Button
-                  label={viewMapLabel}
-                  accessibilityLabel={`${viewMapLabel}: ${name}`}
-                  onPress={openMap}
-                  variant="secondary"
-                  style={styles.actionButton}
-                />
-              )}
-            </>
+            <Button
+              label={writeArticleLabel}
+              accessibilityLabel={`${writeArticleLabel}: ${name}`}
+              onPress={openEditor}
+            />
           ) : status === 'fulfilled' && publicTravelUrl ? (
             <Button
               label={readStoryLabel}
               accessibilityLabel={`${readStoryLabel}: ${name}`}
               onPress={() => router.push(publicTravelUrl as Href)}
-              style={styles.actionButton}
             />
           ) : null}
-        </View>
+        </ButtonGroup>
       </View>
     </View>
   )
@@ -258,12 +254,5 @@ const styles = StyleSheet.create({
   credit: { marginTop: DESIGN_TOKENS.spacing.xs, gap: DESIGN_TOKENS.spacing.xxs },
   creditLinks: { flexDirection: 'row', flexWrap: 'wrap', gap: DESIGN_TOKENS.spacing.md },
   creditLink: { minHeight: DESIGN_TOKENS.touchTarget.minHeight, justifyContent: 'center' },
-  actions: {
-    marginTop: 'auto',
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: DESIGN_TOKENS.spacing.sm,
-  },
-  actionButton: { maxWidth: '100%', flexShrink: 1 },
+  actions: { marginTop: 'auto' },
 })

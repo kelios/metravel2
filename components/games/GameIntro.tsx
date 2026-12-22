@@ -76,6 +76,12 @@ export function GameCover({ activity, ratio = 3 / 2 }: { activity: GameActivity;
   )
 }
 
+/**
+ * Группа кнопок в ряду действий страницы занятия. Ряд чужой, своей ширины у группы в нём нет:
+ * база 280 отдаёт ей строку на телефоне (PDF переносится ниже), на широком экране PDF стоит рядом.
+ */
+export const GAME_INTRO_BUTTONS: ViewStyle = { flexGrow: 1, flexBasis: 280, minWidth: 0 }
+
 const CONDITION_ICONS: Record<GameConditionKind, GameIconName> = { age: 'smile', players: 'users', minutes: 'clock' }
 
 /**

@@ -76,13 +76,7 @@ export const createStyles = (
     summaryPillTextWarning: { color: colors.warningDark },
     description: { fontSize: PLANNER_DESCRIPTION_FONT_SIZE, color: colors.text, lineHeight: 21, marginTop: 4 },
     descriptionLink: { color: colors.primaryDark, fontWeight: '700' },
-    ownerActions: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      flexWrap: 'wrap',
-      gap: 8,
-      marginTop: 8,
-    },
+    ownerActions: { marginTop: 8 },
     deleteError: { fontSize: 13, lineHeight: 18, color: colors.danger, fontWeight: '600' },
     editPanel: {
       gap: 8,
@@ -171,7 +165,7 @@ export const createStyles = (
       color: colors.primaryText,
       textAlign: 'right',
     },
-    editActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
+    editActions: { marginTop: 4 },
     editError: { fontSize: 13, lineHeight: 18, color: colors.danger, fontWeight: '600' },
     tabBar: {
       flexDirection: 'row',

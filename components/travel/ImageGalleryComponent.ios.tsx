@@ -13,6 +13,7 @@ import * as ImagePicker from 'expo-image-picker';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { confirmAction } from '@/utils/confirmAction';
 import Button from '@/components/ui/Button';
+import ButtonGroup from '@/components/ui/ButtonGroup';
 import ImageCardMedia from '@/components/ui/ImageCardMedia';
 import { ShimmerOverlay } from '@/components/ui/ShimmerOverlay';
 import { uploadImage, deleteImage } from '@/api/misc';
@@ -465,32 +466,27 @@ const ImageGalleryComponentIOS: React.FC<ImageGalleryComponentProps> = ({
       </View>
 
       {images.length < maxImages && (
-        <View style={styles.buttonContainer}>
+        <ButtonGroup style={styles.buttonContainer}>
+          <Button
+            onPress={handleTakePhoto}
+            variant="outline"
+            disabled={isUploading}
+            testID="gallery-ios.camera"
+            accessibilityLabel={i18nT('travel:components.travel.ImageGalleryComponent.sdelat_foto_79fec14d')}
+            label={i18nT('travel:components.travel.ImageGalleryComponent.sdelat_foto_79fec14d')}
+            icon={<Feather name="camera" size={16} color={colors.text} />}
+          />
           <Button
             onPress={handlePickImages}
             variant="primary"
-            fullWidth
             disabled={isUploading}
             loading={isUploading}
             testID="gallery-ios.pick"
             accessibilityLabel={i18nT('travel:components.travel.ImageGalleryComponent.vybrat_iz_galerei_fbf8b2e6')}
-            icon={<Feather name="image" size={18} color={colors.textOnPrimary} />}
             label={i18nT('travel:components.travel.ImageGalleryComponent.vybrat_iz_galerei_fbf8b2e6')}
-            labelNumberOfLines={2}
+            icon={<Feather name="image" size={16} color={colors.textOnPrimary} />}
           />
-
-          <Button
-            onPress={handleTakePhoto}
-            variant="outline"
-            fullWidth
-            disabled={isUploading}
-            testID="gallery-ios.camera"
-            accessibilityLabel={i18nT('travel:components.travel.ImageGalleryComponent.sdelat_foto_79fec14d')}
-            icon={<Feather name="camera" size={18} color={colors.text} />}
-            label={i18nT('travel:components.travel.ImageGalleryComponent.sdelat_foto_79fec14d')}
-            labelNumberOfLines={2}
-          />
-        </View>
+        </ButtonGroup>
       )}
 
       {images.length > 0 && !isInitialLoading ? (
@@ -677,7 +673,6 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
   },
   buttonContainer: {
-    gap: DESIGN_TOKENS.spacing.md,
     marginBottom: DESIGN_TOKENS.spacing.lg,
   },
   batchActionsRow: {

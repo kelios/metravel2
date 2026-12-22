@@ -658,7 +658,7 @@ export default function RegisterForm() {
                                     disabled={authLocked || coolingDown}
                                     loading={isSubmitting || submitted}
                                     variant="primary"
-                                    size="lg"
+                                    size="md"
                                     style={styles.btn}
                                     accessibilityLabel={i18nT('auth:components.auth.RegistrationForm.zaregistrirovatsya_3ca6aeb7')}
                                 />

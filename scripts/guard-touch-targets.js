@@ -109,6 +109,9 @@ const INTERACTIVE_ELEMENTS = new Set([
   'UIButton',
   // Обёртка над `Button`, отдающая `style` дальше (#1748).
   'AdminGrantRareAward',
+  // #5313: «Позвать друга» в финале квеста — обёртка над `Button`; `style` ей передаёт
+  // `ButtonGroup`, чтобы кнопка встала в общий ряд.
+  'QuestFinaleInviteAction',
   // #2897: «Спросить про этот маршрут/квест» — обёртка над `UIButton` с пробросом `style`.
   'AskAssistantButton',
 ])

@@ -15,6 +15,7 @@ import ImageCardMedia from '@/components/ui/ImageCardMedia'
 import { normalizeAvatarUrl } from '@/utils/mediaUrl'
 import { routes } from '@/utils/routes'
 import Button from '@/components/ui/Button'
+import ButtonGroup from '@/components/ui/ButtonGroup'
 import { webLinkPressProps } from '@/components/ui/webLinkPressProps'
 import SubscribeButton from '@/components/ui/SubscribeButton'
 import { getTravelLabel } from '@/utils/pluralize'
@@ -300,7 +301,8 @@ function AuthorCard({ travel, onViewAuthorTravels }: AuthorCardProps) {
             )}
 
             {showActionsRow && (
-              <View style={styles.authorActionsRow}>
+              // В карточке автора действия по ширине подписи: растянутые на всю карточку спорили бы с именем.
+              <ButtonGroup fill={false} style={styles.authorActionsRow}>
                 {canSubscribe && (
                   <SubscribeButton
                     targetUserId={userId!}
@@ -313,7 +315,6 @@ function AuthorCard({ travel, onViewAuthorTravels }: AuthorCardProps) {
                 {!isOwnTravel && (
                   <Button
                     variant="soft"
-                    size={isMobile ? 'md' : 'sm'}
                     iconOnly={isMobile}
                     icon={<Feather name="mail" size={15} color={colors.primaryText} />}
                     label={i18nT('travel:components.travel.AuthorCard.napisat_85d7a13d')}
@@ -324,14 +325,13 @@ function AuthorCard({ travel, onViewAuthorTravels }: AuthorCardProps) {
 
                 <Button
                   variant="secondary"
-                  size={isMobile ? 'md' : 'sm'}
                   iconOnly={isMobile}
                   icon={<Feather name="map" size={15} color={colors.text} />}
                   label={i18nT('travel:components.travel.AuthorCard.vse_puteshestviya_12f54fe6')}
                   accessibilityLabel={i18nT('travel:components.travel.AuthorCard.vse_puteshestviya_avtora_c1a08fb2')}
                   onPress={handleViewAuthorTravels}
                 />
-              </View>
+              </ButtonGroup>
             )}
 
             {socials.length > 0 && (
@@ -519,10 +519,6 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) =>
       gap: DESIGN_TOKENS.spacing.sm,
     },
     authorActionsRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      flexWrap: 'wrap',
-      gap: DESIGN_TOKENS.spacing.sm,
       marginTop: 2,
     },
     subscribeButton: { flexShrink: 1 },

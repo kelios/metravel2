@@ -78,8 +78,6 @@ export const FeaturesSection: React.FC<Props> = ({ isWide }) => {
           {Platform.OS === 'web' && (
             <AppStoreButtons
               source="about_page"
-              size="md"
-              fullWidth
               testID="about-store-buttons"
               style={styles.featureCta}
             />

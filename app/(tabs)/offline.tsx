@@ -4,6 +4,7 @@ import Feather from '@expo/vector-icons/Feather';
 import { Stack, type Href, useIsFocused, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Button from '@/components/ui/Button';
+import ButtonGroup from '@/components/ui/ButtonGroup';
 import Chip from '@/components/ui/Chip';
 import EmptyState from '@/components/ui/EmptyState';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
@@ -209,52 +210,49 @@ export default function OfflineLibraryScreen() {
                 })}
               </Text>
               {renderPhotoSummary(item)}
-              <View style={styles.actions}>
+              <ButtonGroup style={styles.actions}>
                 {item.status === 'ready' ? (
-                  <>
-                    <Button
-                      {...itemAction(item.type === 'travel' && travelReaderState === 'failed' ? t('offline:retry') : t('offline:open'), item.title)}
-                      variant="secondary"
-                      size="sm"
-                      loading={item.type === 'travel' && travelReaderState === 'loading'}
-                      onPress={() => {
-                        if (item.type === 'travel' && travelReaderState !== 'ready') {
-                          if (travelReaderState === 'failed') void prepareTravelReader();
-                          return;
-                        }
-                        router.push(item.route as Href);
-                      }}
-                      icon={<Feather name="arrow-right" size={16} color={colors.primaryDark} />}
-                    />
-                    <Button
-                      {...itemAction(t('offline:update'), item.title)}
-                      variant="ghost"
-                      size="sm"
-                      onPress={() => router.push(item.route as Href)}
-                    />
-                    <Button
-                      {...itemAction(item.pinned ? t('offline:unpin') : t('offline:pin'), item.title)}
-                      variant="ghost"
-                      size="sm"
-                      onPress={() => setPinned(item.key, !item.pinned)}
-                    />
-                  </>
+                  <Button
+                    {...itemAction(item.type === 'travel' && travelReaderState === 'failed' ? t('offline:retry') : t('offline:open'), item.title)}
+                    variant="secondary"
+                    loading={item.type === 'travel' && travelReaderState === 'loading'}
+                    onPress={() => {
+                      if (item.type === 'travel' && travelReaderState !== 'ready') {
+                        if (travelReaderState === 'failed') void prepareTravelReader();
+                        return;
+                      }
+                      router.push(item.route as Href);
+                    }}
+                    icon={<Feather name="arrow-right" size={16} color={colors.primaryDark} />}
+                  />
                 ) : (
                   <Button
                     {...itemAction(t('offline:retry'), item.title)}
                     variant="secondary"
-                    size="sm"
                     onPress={() => router.push(item.route as Href)}
                     icon={<Feather name="refresh-cw" size={16} color={colors.primaryDark} />}
                   />
                 )}
+                {item.status === 'ready' ? (
+                  <Button
+                    {...itemAction(t('offline:update'), item.title)}
+                    variant="ghost"
+                    onPress={() => router.push(item.route as Href)}
+                  />
+                ) : null}
+                {item.status === 'ready' ? (
+                  <Button
+                    {...itemAction(item.pinned ? t('offline:unpin') : t('offline:pin'), item.title)}
+                    variant="ghost"
+                    onPress={() => setPinned(item.key, !item.pinned)}
+                  />
+                ) : null}
                 <Button
                   {...itemAction(t('offline:remove'), item.title)}
                   variant="danger-outline"
-                  size="sm"
                   onPress={() => handleRemove(item)}
                 />
-              </View>
+              </ButtonGroup>
             </View>
           </View>
         ))}
@@ -288,33 +286,30 @@ export default function OfflineLibraryScreen() {
                     total: formatInteger(operation.total),
                   })}
               </Text>
-              <View style={styles.actions}>
+              <ButtonGroup style={styles.actions}>
                 {operation.status === 'failed' ? (
-                  <>
-                    <Button
-                      {...itemAction(t('offline:retry'), operation.title)}
-                      variant="secondary"
-                      size="sm"
-                      onPress={() => {
-                        void retryOperation(operation.key).catch(() => undefined);
-                      }}
-                    />
-                    <Button
-                      {...itemAction(t('offline:remove'), operation.title)}
-                      variant="danger-outline"
-                      size="sm"
-                      onPress={() => clearOperation(operation.key)}
-                    />
-                  </>
+                  <Button
+                    {...itemAction(t('offline:retry'), operation.title)}
+                    variant="secondary"
+                    onPress={() => {
+                      void retryOperation(operation.key).catch(() => undefined);
+                    }}
+                  />
                 ) : (
                   <Button
                     {...itemAction(t('offline:cancel'), operation.title)}
                     variant="ghost"
-                    size="sm"
                     onPress={() => cancelOperation(operation.key)}
                   />
                 )}
-              </View>
+                {operation.status === 'failed' ? (
+                  <Button
+                    {...itemAction(t('offline:remove'), operation.title)}
+                    variant="danger-outline"
+                    onPress={() => clearOperation(operation.key)}
+                  />
+                ) : null}
+              </ButtonGroup>
             </View>
           </View>
         ))}
@@ -465,7 +460,7 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) => StyleSheet.
   cardBody: { flex: 1, minWidth: 0, gap: 3 },
   cardTitle: { color: colors.text, fontSize: 16, fontWeight: '700' },
   cardMeta: { color: colors.textMuted, fontSize: 12 },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
+  actions: { marginTop: 8 },
 });
 
 // #2740: head статического HTML объявляет маршрут (Expo SDK 58 пишет его из

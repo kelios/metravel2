@@ -4,6 +4,7 @@ import { Stack, useRouter } from 'expo-router'
 
 import InstantSEO from '@/components/seo/LazyInstantSEO'
 import Button from '@/components/ui/Button'
+import ButtonGroup from '@/components/ui/ButtonGroup'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useBreakpoints } from '@/hooks/useResponsive'
 import { useThemedColors } from '@/hooks/useTheme'
@@ -84,13 +85,7 @@ export default function QuestNotFoundScreen({ kind, segment, quests, styles }: P
           <Text style={local.lead}>
             {i18nT('quests:components.quests.QuestNotFoundScreen.lead', { value1: segment })}
           </Text>
-          <View style={local.actions}>
-            <Button
-              variant="primary"
-              label={i18nT('quests:components.quests.QuestNotFoundScreen.allQuests')}
-              onPress={() => router.replace(QUEST_LIST_ROUTE)}
-              testID="quest-not-found-catalog"
-            />
+          <ButtonGroup>
             {hasCountryLanding ? (
               <Button
                 variant="outline"
@@ -99,7 +94,13 @@ export default function QuestNotFoundScreen({ kind, segment, quests, styles }: P
                 testID="quest-not-found-country"
               />
             ) : null}
-          </View>
+            <Button
+              variant="primary"
+              label={i18nT('quests:components.quests.QuestNotFoundScreen.allQuests')}
+              onPress={() => router.replace(QUEST_LIST_ROUTE)}
+              testID="quest-not-found-catalog"
+            />
+          </ButtonGroup>
         </View>
         {popular.length > 0 ? (
           <View style={local.block} testID="quest-not-found-popular">
@@ -130,10 +131,5 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) => StyleSheet.
     fontSize: 15,
     lineHeight: 22,
     color: colors.textMuted,
-  },
-  actions: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
   },
 })

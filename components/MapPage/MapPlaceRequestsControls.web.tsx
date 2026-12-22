@@ -7,6 +7,7 @@ import PlaceRequestCard from '@/components/places/PlaceRequestCard'
 import WeatherLegend from '@/components/MapPage/WeatherLegend'
 import BottomSheet from '@/components/ui/BottomSheet'
 import Button from '@/components/ui/Button'
+import ButtonGroup from '@/components/ui/ButtonGroup'
 import { Body } from '@/components/ui/Typography'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import type { MapPlaceRequestsState } from '@/hooks/map/useMapPlaceRequests'
@@ -61,10 +62,7 @@ export function MapPlaceRequestsControls({ state, isMobile, weatherOverlays }: {
   const content = (
     <View style={styles.content}>
       {isLoading ? <Body muted {...statusFocusProps}>{t('places:contributions.loading')}</Body> : hasError ? (
-        <>
-          <Body {...statusFocusProps}>{t('places:contributions.loadError')}</Body>
-          <Button label={t('places:contributions.retry')} onPress={() => { void retry() }} />
-        </>
+        <Body {...statusFocusProps}>{t('places:contributions.loadError')}</Body>
       ) : isList ? (
         <>
           <Body muted>{t('places:contributions.map.legend')}</Body>
@@ -80,27 +78,32 @@ export function MapPlaceRequestsControls({ state, isMobile, weatherOverlays }: {
       ) : (
         <Body {...statusFocusProps}>{t('places:contributions.unavailable')}</Body>
       )}
-      {isList ? (
-        <Button label={t('places:contributions.backToRequests')} variant="ghost" onPress={() => {
-          // The map mutates its anchor with replaceState, so read the actual
-          // current query rather than a potentially stale router render.
-          const query = new URLSearchParams(typeof window === 'undefined' ? '' : window.location.search)
-          const ids = query.getAll('place_request_id')
-          const regions = query.getAll('place_request_region')
-          const id = ids.length === 1 ? normalizePlaceRequestId(ids[0]) : null
-          const region = regions.length === 1 ? normalizePlaceRequestRegion(regions[0]) : null
-          // The selected list filter can differ from the invitation's region
-          // when an invitation's shared details are opened from that filter.
-          const hasRequest = id && layer.markers.some((marker) =>
-            normalizePlaceRequestId(marker.id) === id && marker.status === 'open')
-          const knownRegion = region && (PLACE_REQUEST_REGIONS.some((known) => known === region)
-            || layer.markers.some((marker) => marker.region === region))
-          state.close()
-          router.push(buildPlaceRequestsHref('map', { region: hasRequest && knownRegion ? region : null }) as Href)
-        }} />
-      ) : (
-        <Button label={t('places:contributions.map.list')} variant="ghost" onPress={openList} />
-      )}
+      <ButtonGroup>
+        {isList ? (
+          <Button label={t('places:contributions.backToRequests')} variant="ghost" onPress={() => {
+            // The map mutates its anchor with replaceState, so read the actual
+            // current query rather than a potentially stale router render.
+            const query = new URLSearchParams(typeof window === 'undefined' ? '' : window.location.search)
+            const ids = query.getAll('place_request_id')
+            const regions = query.getAll('place_request_region')
+            const id = ids.length === 1 ? normalizePlaceRequestId(ids[0]) : null
+            const region = regions.length === 1 ? normalizePlaceRequestRegion(regions[0]) : null
+            // The selected list filter can differ from the invitation's region
+            // when an invitation's shared details are opened from that filter.
+            const hasRequest = id && layer.markers.some((marker) =>
+              normalizePlaceRequestId(marker.id) === id && marker.status === 'open')
+            const knownRegion = region && (PLACE_REQUEST_REGIONS.some((known) => known === region)
+              || layer.markers.some((marker) => marker.region === region))
+            state.close()
+            router.push(buildPlaceRequestsHref('map', { region: hasRequest && knownRegion ? region : null }) as Href)
+          }} />
+        ) : (
+          <Button label={t('places:contributions.map.list')} variant="ghost" onPress={openList} />
+        )}
+        {!isLoading && hasError ? (
+          <Button label={t('places:contributions.retry')} onPress={() => { void retry() }} />
+        ) : null}
+      </ButtonGroup>
     </View>
   )
 

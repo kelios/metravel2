@@ -3,6 +3,7 @@ import { ActivityIndicator, StyleSheet, Text, useWindowDimensions, View } from '
 import { WebView } from 'react-native-webview'
 import Feather from '@expo/vector-icons/Feather'
 import Button from '@/components/ui/Button'
+import ButtonGroup from '@/components/ui/ButtonGroup'
 
 import { buildBirdMarkerHtml } from '@/components/MapPage/Map/mapMarkerStyles'
 import { DEFAULT_CENTER } from '@/components/MapPage/Map/travelMapGeometry'
@@ -205,21 +206,21 @@ export const NativeRoutePickerMap = React.memo(
         <Text style={[styles.hint, { color: colors.textMuted }]}>
           {i18nT('travel:components.travel.stepRoute.NativeRoutePickerMap.hint')}
         </Text>
-        <View style={styles.actionsRow}>
-          {/* #1723 — обе кнопки ряда из общего примитива Button: заливка, тач-таргет,
+        <ButtonGroup>
+          {/* Подпись несёт только «Добавить точку», геолокация — иконка: два ряда
+              кнопок снова вытолкнули бы карту из видимой полосы шага (#1722).
+              #1723 — обе кнопки ряда из общего примитива Button: заливка, тач-таргет,
               disabled/pressed и спиннер приходят из дизайн-системы, а не
               переписываются здесь. Контракты тестов #1722 (testID,
-              accessibilityState.disabled до MAP_READY, hint, одна строка подписи,
-              flex: 1) сохранены. */}
+              accessibilityState.disabled до MAP_READY, hint, одна строка подписи)
+              сохранены; долю ряда даёт ButtonGroup. */}
           <Button
             label={i18nT('travel:components.travel.stepRoute.NativeRoutePickerMap.addPoint')}
             onPress={addPointAtCenter}
             disabled={!isMapReady}
-            size="sm"
             icon={<Feather name="plus" size={16} color={colors.textOnPrimary} />}
             accessibilityHint={i18nT('travel:components.travel.stepRoute.NativeRoutePickerMap.addPointHint')}
             testID="travel-wizard.step-route.add-point"
-            style={styles.addButton}
             labelStyle={styles.addLabel}
             labelNumberOfLines={1}
           />
@@ -228,13 +229,12 @@ export const NativeRoutePickerMap = React.memo(
             onPress={handleMyLocation}
             loading={isLocating}
             variant="outline"
-            size="sm"
             iconOnly
             icon={<Feather name="crosshair" size={18} color={colors.primaryDark} />}
             accessibilityLabel={i18nT('travel:components.travel.stepRoute.NativeRoutePickerMap.myLocation')}
             testID="travel-wizard.step-route.my-location"
           />
-        </View>
+        </ButtonGroup>
       </View>
 
       <View style={[styles.mapBox, { height: mapHeight }]} testID="travel-wizard.step-route.native-map-canvas">
@@ -299,19 +299,6 @@ const styles = StyleSheet.create({
     width: '100%',
     fontSize: DESIGN_TOKENS.typography.sizes.sm,
     lineHeight: 18,
-  },
-  // Действия в один ряд: подпись несёт только основное «Добавить точку», а
-  // геолокация ужата до иконки — два ряда кнопок по 48 пт снова вытолкнули бы
-  // карту из видимой полосы шага, ради чего всё и переносилось (#1722).
-  actionsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: DESIGN_TOKENS.spacing.sm,
-  },
-  // Только доля ряда: заливка, паддинги, минимальная высота и состояния — у
-  // Button (`size="sm"` уже даёт paddingHorizontal spacing.md).
-  addButton: {
-    flex: 1,
   },
   addLabel: {
     fontSize: DESIGN_TOKENS.typography.sizes.sm,

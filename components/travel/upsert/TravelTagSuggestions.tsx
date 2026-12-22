@@ -18,6 +18,7 @@ import Feather from '@expo/vector-icons/Feather'
 import { AI_TAG_SUGGEST_FIELDS, type AiTagSuggestField } from '@/constants/aiFormPolicy'
 import { isEmptyTagSuggestions } from '@/api/aiTagSuggestions'
 import UIButton from '@/components/ui/Button'
+import ButtonGroup from '@/components/ui/ButtonGroup'
 import Chip from '@/components/ui/Chip'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useThemedColors } from '@/hooks/useTheme'
@@ -130,17 +131,16 @@ function TravelTagSuggestions({ description, formData, filters, onApply, testID 
           </View>
         </View>
       ))}
-      <View style={styles.actions}>
+      <ButtonGroup style={styles.actions}>
         <UIButton
           label={i18nT('aiPicksStatic:tags.acceptAll')}
           variant="soft"
-          size="sm"
           icon={<Feather name="check" size={16} color={colors.primaryText} />}
           onPress={acceptAll}
           testID={`${testID}-accept-all`}
         />
-        <UIButton label={i18nT('aiPicksStatic:tags.dismiss')} variant="ghost" size="sm" onPress={dismiss} testID={`${testID}-dismiss`} />
-      </View>
+        <UIButton label={i18nT('aiPicksStatic:tags.dismiss')} variant="ghost" onPress={dismiss} testID={`${testID}-dismiss`} />
+      </ButtonGroup>
     </View>
   )
 }
@@ -187,9 +187,6 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) =>
       gap: DESIGN_TOKENS.spacing.xs,
     },
     actions: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      gap: DESIGN_TOKENS.spacing.sm,
       marginTop: DESIGN_TOKENS.spacing.xs,
     },
   })

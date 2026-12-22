@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native'
 
 import Button from '@/components/ui/Button'
+import ButtonGroup from '@/components/ui/ButtonGroup'
 import { Body } from '@/components/ui/Typography'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useThemedColors } from '@/hooks/useTheme'
@@ -92,22 +93,28 @@ export default function GamesPdfButton({ url, label, variant, accessibilityLabel
   }
 
   const ink = variant === 'ghost' ? colors.text : variant === 'soft' ? colors.primaryText : colors.textOnPrimary
+  const fileButton = (
+    <Button
+      label={actionLabel}
+      accessibilityLabel={name}
+      disabled={status === 'busy'}
+      variant={variant}
+      size="sm"
+      icon={<Feather name={native ? 'share' : 'download'} size={16} color={ink} />}
+      onPress={() => { void download() }}
+      testID={testID}
+    />
+  )
   return (
     <View>
-      <Button
-        label={actionLabel}
-        accessibilityLabel={name}
-        disabled={status === 'busy'}
-        variant={variant}
-        size="sm"
-        icon={<Feather name={native ? 'share' : 'download'} size={16} color={ink} />}
-        onPress={() => { void download() }}
-        testID={testID}
-      />
-      {canPrint && (
-        <Button label={printLabel} accessibilityLabel={nativeName(printLabel)} variant="soft" size="sm"
-          disabled={status === 'busy'} onPress={() => { void print() }} />
-      )}
+      {canPrint ? (
+        // Ширина по подписи: кнопка PDF стоит в чужом ряду и своей ширины не имеет.
+        <ButtonGroup fill={false}>
+          <Button label={printLabel} accessibilityLabel={nativeName(printLabel)} variant="soft"
+            disabled={status === 'busy'} onPress={() => { void print() }} />
+          {fileButton}
+        </ButtonGroup>
+      ) : fileButton}
       {status === 'failed' && <Body accessibilityRole="alert">{errorMessage}</Body>}
       {/* #4297: браузер качает файл без смены экрана — подтверждение объявляется рядом с кнопкой. */}
       <Body variant="small" muted aria-live="polite">{status === 'started' ? successMessage : ''}</Body>

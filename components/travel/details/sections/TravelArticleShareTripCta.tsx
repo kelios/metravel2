@@ -3,6 +3,7 @@ import { Platform, StyleSheet, View } from 'react-native'
 import { useRouter } from 'expo-router'
 
 import Button from '@/components/ui/Button'
+import ButtonGroup from '@/components/ui/ButtonGroup'
 import { TravelDetailsDeferredTransition } from '@/components/travel/details/TravelDetailsDeferredTransition'
 import { resolveTravelAuthorId } from '@/utils/travelAuthorProfile'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
@@ -25,9 +26,8 @@ type TravelArticleShareTripCtaProps = {
 
 function TravelArticleShareTripActions({
   travel,
-  isMobile,
   authState,
-}: TravelArticleShareTripCtaProps & { authState: GrowthAuthState | null }) {
+}: Pick<TravelArticleShareTripCtaProps, 'travel'> & { authState: GrowthAuthState | null }) {
   const hidden = authState === null
   const router = useRouter()
   const { t } = useTranslation()
@@ -72,33 +72,29 @@ function TravelArticleShareTripActions({
     <View
       ref={hidden ? undefined : impression.ref}
       onLayout={hidden ? undefined : impression.onLayout}
-      style={[styles.container, !isMobile && styles.containerRow, hidden && styles.hidden]}
+      style={[styles.container, hidden && styles.hidden]}
       pointerEvents={hidden ? 'none' : undefined}
       aria-hidden={hidden || undefined}
       testID={hidden ? undefined : 'travel-article-share-trip'}
     >
-      <Button
-        disabled={hidden}
-        label={label}
-        accessibilityLabel={label}
-        onPress={handleNotePress}
-        variant="soft"
-        fullWidth={isMobile}
-        labelNumberOfLines={0}
-        style={styles.button}
-        testID={hidden ? undefined : 'travel-article-share-trip-button'}
-      />
-      <Button
-        disabled={hidden}
-        label={fullLabel}
-        accessibilityLabel={fullLabel}
-        onPress={handleFullPress}
-        variant="ghost"
-        fullWidth={isMobile}
-        labelNumberOfLines={0}
-        style={styles.button}
-        testID={hidden ? undefined : 'travel-article-share-trip-full-button'}
-      />
+      <ButtonGroup>
+        <Button
+          disabled={hidden}
+          label={fullLabel}
+          accessibilityLabel={fullLabel}
+          onPress={handleFullPress}
+          variant="ghost"
+          testID={hidden ? undefined : 'travel-article-share-trip-full-button'}
+        />
+        <Button
+          disabled={hidden}
+          label={label}
+          accessibilityLabel={label}
+          onPress={handleNotePress}
+          variant="soft"
+          testID={hidden ? undefined : 'travel-article-share-trip-button'}
+        />
+      </ButtonGroup>
     </View>
   )
 }
@@ -115,13 +111,13 @@ export const TravelArticleShareTripCta = memo(function TravelArticleShareTripCta
   const showActions = authReady && (!isAuthenticated || Boolean(userId?.trim())) && !isOwner
   const authState = isAuthenticated ? 'authenticated' : 'guest'
   const actions = showActions ? (
-    <TravelArticleShareTripActions key={`${travel.id}:${authState}`} travel={travel} isMobile={isMobile} authState={authState} />
+    <TravelArticleShareTripActions key={`${travel.id}:${authState}`} travel={travel} authState={authState} />
   ) : null
   if (Platform.OS !== 'web') return actions
 
   // Keep the reader's position when a late owner check releases the reserved row.
   const reserve = isOwner ? null : (
-    <TravelArticleShareTripActions travel={travel} isMobile={isMobile} authState={null} />
+    <TravelArticleShareTripActions travel={travel} authState={null} />
   )
   return (
     <TravelDetailsDeferredTransition
@@ -141,20 +137,10 @@ export const TravelArticleShareTripCta = memo(function TravelArticleShareTripCta
 const styles = StyleSheet.create({
   container: {
     width: '100%',
-    gap: DESIGN_TOKENS.spacing.xs,
     marginTop: DESIGN_TOKENS.spacing.sm,
     marginBottom: DESIGN_TOKENS.spacing.sm,
   },
-  containerRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-  },
   hidden: { opacity: 0 },
-  button: {
-    alignSelf: 'flex-start',
-    maxWidth: '100%',
-  },
 })
 
 export default TravelArticleShareTripCta

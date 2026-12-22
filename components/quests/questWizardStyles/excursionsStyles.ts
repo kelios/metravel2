@@ -127,10 +127,10 @@ export const createExcursionsStyles = (colors: QuestColors, isMobile: boolean, s
     },
     // Кнопки «Поделиться» и «Позвать друга» (#3230) стоят между значком/заголовком
     // и видео: без своих отступов они прилипали к карточке «Первопроходец» и к
-    // кадру видео. Колонка растягивает обе кнопки на ширину более длинной.
+    // кадру видео. Во всю ширину колонки финала, чтобы ряд кнопок делил её поровну.
     finaleShareButton: {
+        alignSelf: 'stretch',
         marginTop: SPACING.sm,
         marginBottom: isMobile ? SPACING.lg : SPACING.xl,
-        gap: SPACING.sm,
     },
 } as const);

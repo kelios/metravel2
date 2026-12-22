@@ -3,6 +3,7 @@ import { View, Text, Image, StyleSheet, ActivityIndicator, Platform } from 'reac
 import Feather from '@expo/vector-icons/Feather'
 
 import Button from '@/components/ui/Button'
+import ButtonGroup from '@/components/ui/ButtonGroup'
 import { useThemedColors } from '@/hooks/useTheme'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { confirmAction } from '@/utils/confirmAction'
@@ -137,26 +138,25 @@ export function ContactRequestsInbox() {
                 </Text>
                 <Text style={styles.rowMeta}>{i18nT('profile:components.profile.ContactRequestsInbox.hochet_videt_vashi_kontakty_3aa09ce8')}</Text>
               </View>
-              <View style={styles.actions}>
-                <Button
-                  label={i18nT('profile:components.profile.ContactRequestsInbox.podtverdit_4699baef')}
-                  size="sm"
-                  variant="primary"
-                  loading={isPending}
-                  onPress={() => handleGrant(request)}
-                  accessibilityLabel={i18nT('profile:components.profile.ContactRequestsInbox.podtverdit_zayavku_ot_value1_4f146e3e', { value1: request.requester.name })}
-                  testID={`contact-request-grant-${request.id}`}
-                />
+              {/* Кнопки строки запроса стоят справа от имени: по ширине подписи, имя забирает остаток. */}
+              <ButtonGroup fill={false} align="end" style={styles.actions}>
                 <Button
                   label={i18nT('profile:components.profile.ContactRequestsInbox.otklonit_341e2192')}
-                  size="sm"
                   variant="ghost"
                   loading={isPending}
                   onPress={() => handleDecline(request)}
                   accessibilityLabel={i18nT('profile:components.profile.ContactRequestsInbox.otklonit_zayavku_ot_value1_5c80952a', { value1: request.requester.name })}
                   testID={`contact-request-decline-${request.id}`}
                 />
-              </View>
+                <Button
+                  label={i18nT('profile:components.profile.ContactRequestsInbox.podtverdit_4699baef')}
+                  variant="primary"
+                  loading={isPending}
+                  onPress={() => handleGrant(request)}
+                  accessibilityLabel={i18nT('profile:components.profile.ContactRequestsInbox.podtverdit_zayavku_ot_value1_4f146e3e', { value1: request.requester.name })}
+                  testID={`contact-request-grant-${request.id}`}
+                />
+              </ButtonGroup>
             </View>
           ))}
         </View>
@@ -227,5 +227,5 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) =>
     rowText: { flex: 1, minWidth: 120, gap: 2 },
     rowName: { fontSize: 14, fontWeight: '600', color: colors.text },
     rowMeta: { fontSize: 12, color: colors.textMuted },
-    actions: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
+    actions: { alignSelf: 'auto' },
   })
