@@ -172,16 +172,6 @@
       "grodno-gorodnitsa|8-muzey-gorodnicy|dict-material-surface|черепицей",
       "grodno-gorodnitsa|8-muzey-gorodnicy|dict-material-surface|черепицы"
     ],
-    "scripts/grodno-royal-quest-data.js": [
-      "grodno-royal|kalozha|dict-material-surface|из кирпича",
-      "grodno-royal|kalozha|dict-material-surface|кирпич",
-      "grodno-royal|kalozha|dict-material-surface|кирпича",
-      "grodno-royal|kalozha|dict-material-surface|кирпичь",
-      "grodno-royal|kalozha|dict-material-surface|плинфа",
-      "grodno-royal|kalozha|dict-material-surface|плінфа",
-      "grodno-royal|kalozha|task-asks-material|формулировка",
-      "grodno-royal|synagogue|task-color-word|синагоги"
-    ],
     "scripts/hel-fishermen-quest-data.js": [
       "hel-fishermen|hel-muzeum-rybolowstwa|dict-color|красный кирпич",
       "hel-fishermen|hel-muzeum-rybolowstwa|dict-material-surface|brick",
@@ -564,15 +554,6 @@
       "paris-point-zero|9-kolonny-burena|dict-color|черный и белый",
       "paris-point-zero|9-kolonny-burena|dict-color|черный с белым",
       "paris-point-zero|9-kolonny-burena|task-asks-color|формулировка"
-    ],
-    "scripts/polotsk-ancient-quest-data.js": [
-      "polotsk-ancient|bogoyavlensky|dict-color|белая",
-      "polotsk-ancient|bogoyavlensky|dict-color|белого",
-      "polotsk-ancient|bogoyavlensky|dict-color|белоснежный",
-      "polotsk-ancient|bogoyavlensky|dict-color|белые",
-      "polotsk-ancient|bogoyavlensky|dict-color|белый",
-      "polotsk-ancient|bogoyavlensky|dict-color|белым",
-      "polotsk-ancient|bogoyavlensky|dict-color|белён"
     ],
     "scripts/poznan-goats-quest-data.js": [
       "poznan-goats|fara|dict-color|czerwone",

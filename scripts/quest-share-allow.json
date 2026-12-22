@@ -112,17 +112,6 @@
       },
       "reason": "Поезд 8 (1f5120c79): залит исключением по доле."
     },
-    "gomel-soviet": {
-      "verdict": "exception",
-      "card": "#3780",
-      "decided": "2026-12-08",
-      "measured": {
-        "steps": 8,
-        "checkable": 4,
-        "freeText": 2
-      },
-      "reason": "Поезд 8 (1f5120c79): залит исключением по доле."
-    },
     "jaworzno-grodek": {
       "verdict": "history",
       "card": "#3797",

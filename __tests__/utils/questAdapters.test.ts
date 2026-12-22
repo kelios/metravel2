@@ -144,7 +144,7 @@ describe('questAdapters', () => {
       expect(bullets('и 6')).toBe(false);
     });
 
-    it('current steps 136 and 372 keep their plate-word and free-text answer contracts', () => {
+    it('current steps 136 and 372 keep their plate-word and facade-detail answer contracts', () => {
       const fortress = require('@/scripts/brest-fortress-quest-data.js') as Array<{
         steps: Array<{ step_id: string; answer_pattern: { type: string; value: string } }>;
       }>;
@@ -164,12 +164,10 @@ describe('questAdapters', () => {
       expect(plateWord('2')).toBe(false);
       expect(plateWord('пехотный')).toBe(false);
       expect(plateWord('')).toBe(false);
-      expect(shops.answer_pattern.type).toBe('any_text');
-      expect(shopCheck('кафэ і магазіны')).toBe(true);
-      expect(shopCheck('магазіны')).toBe(true);
-      expect(shopCheck('За витринами работают кафе и магазины')).toBe(true);
-      expect(shopCheck('дома')).toBe(true);
-      ['', '   ', 'дом', '!!!!'].forEach(answer => expect(shopCheck(answer)).toBe(false));
+      // Шаг переписан 22.12 (#3940): деталь под крышей дома № 10, а не свободный ответ о витринах.
+      expect(shops.answer_pattern.type).toBe('exact_any');
+      ['ключи', 'На ключи', 'два ключа', 'на старые ключи'].forEach(answer => expect(shopCheck(answer)).toBe(true));
+      ['', '   ', 'кафе и магазины', 'колёса', 'змеи'].forEach(answer => expect(shopCheck(answer)).toBe(false));
     });
 
     it('range: checks number in range', () => {
@@ -186,16 +184,18 @@ describe('questAdapters', () => {
       expect(check('15')).toBe(false);
     });
 
-    it('Polotsk Sofia accepts the same tower count in digits and words', () => {
+    it('Polotsk Sofia accepts the handshake on the nameless shield in RU, BE and EN', () => {
       const quests = require('@/scripts/polotsk-ancient-quest-data.js') as Array<{
         steps: Array<{ step_id: string; answer_pattern: { type: string; value: string } }>;
       }>;
       const sofia = quests[0].steps.find((step) => step.step_id === 'sofia')!;
       const check = buildAnswerChecker(sofia.answer_pattern.type, sofia.answer_pattern.value);
 
-      ['2', 'два', 'две', 'дзве', 'дві', 'dwa', 'dwie', 'two'].forEach((answer) =>
+      // Шаг переписан 22.12 (#3940): рисунок на крайнем щите у собора, а не счёт башен.
+      expect(sofia.answer_pattern.type).toBe('exact_any');
+      ['рукопожатие', 'Две руки', 'сцепленные руки', 'дзве рукі', 'поціск рук', 'handshake', 'two hands'].forEach((answer) =>
         expect({ answer, accepted: check(answer) }).toEqual({ answer, accepted: true }));
-      ['3', 'три', 'второй', '2.5', '2abc', 'два три', 'два или три'].forEach((answer) =>
+      ['', '2', 'два', 'крест', 'корона', 'Евфросиния'].forEach((answer) =>
         expect({ answer, accepted: check(answer) }).toEqual({ answer, accepted: false }));
     });
 

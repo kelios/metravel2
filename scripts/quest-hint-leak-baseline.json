@@ -67,9 +67,6 @@
     "scripts/gomel-palace-quest-data.js": [
       "intro|gomel-palace||story|крест"
     ],
-    "scripts/gomel-soviet-quest-data.js": [
-      "intro|gomel-soviet||story|купал"
-    ],
     "scripts/gomel-teens-city-blueprint-quest-data.js": [
       "intro|gomel-teens-city-blueprint||location|гомель",
       "intro|gomel-teens-city-blueprint||story|гомель",
@@ -176,10 +173,6 @@
       "intro|pinsk-polesie||story|полесья",
       "quest_title|pinsk-polesie||title|полесье",
       "quest_title|pinsk-polesie||title|полесья"
-    ],
-    "scripts/polotsk-ancient-quest-data.js": [
-      "intro|polotsk-ancient||story|белая",
-      "quest_title|polotsk-ancient||title|белая"
     ],
     "scripts/porto-quest-data.js": [
       "intro|porto-port-wine||story|дом"
