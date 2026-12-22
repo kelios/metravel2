@@ -7,6 +7,7 @@ import { getThemedColors } from '@/constants/designSystem'
 import { setActiveQueryClient } from '@/api/activeQueryClient'
 import { apiClient } from '@/api/client'
 import { queryKeys } from '@/api/queryKeys'
+import { invalidateBlockSensitiveQueries } from '@/api/blockSensitiveQueries'
 
 const mockFavorites = jest.fn()
 const mockHistory = jest.fn()
@@ -103,6 +104,28 @@ describe('#4464 cold and warm collection counters',()=>{
     await waitFor(()=>expect(mockFavorites.mock.calls.filter(([owner])=>owner==='43')).toHaveLength(2))
     await ui.findByText('2 шт.')
     expect(ui.queryByText(/На сервере: 61/)).toBeNull()
+  })
+  it('refetches both mounted counters on block and never re-adds hidden stale travel ids', async()=>{
+    mockFavorites.mockResolvedValue(dto(3))
+    mockHistory.mockResolvedValue(dto(5))
+    const client=new QueryClient({defaultOptions:{queries:{retry:false}}})
+    client.setQueryData(queryKeys.viewHistory('42'), [{id:5,type:'travel',title:'synthetic old history'}])
+    setActiveQueryClient(client)
+    const ui=await render(makeUI(),{wrapper:({children})=><QueryClientProvider client={client}>{children}</QueryClientProvider>})
+    await ui.findByText('3 шт.'); await ui.findByText('5 шт.')
+    let finishFavorites!:(rows:unknown[])=>void, finishHistory!:(rows:unknown[])=>void
+    mockFavorites.mockReturnValueOnce(new Promise(resolve=>{finishFavorites=resolve}))
+    mockHistory.mockReturnValueOnce(new Promise(resolve=>{finishHistory=resolve}))
+    await act(async()=>invalidateBlockSensitiveQueries(client,'block'))
+    await waitFor(()=>expect(mockFavorites).toHaveBeenCalledTimes(2))
+    await waitFor(()=>expect(mockHistory).toHaveBeenCalledTimes(2))
+    expect(ui.queryByText('0 шт.')).toBeNull()
+    await act(async()=>{finishFavorites(dto(2));finishHistory(dto(4))})
+    await ui.findByText('2 шт.')
+    await ui.findByText('На сервере: 4 (локальные могут не учитываться)')
+    expect(ui.queryByText('5 шт.')).toBeNull()
+    expect(clearFavorites).not.toHaveBeenCalled()
+    expect(clearHistory).not.toHaveBeenCalled()
   })
   it('rejects malformed or contradictory metadata rather than claiming empty', async()=>{
     mockFavorites.mockResolvedValue({count:65,next:null,results:[]})

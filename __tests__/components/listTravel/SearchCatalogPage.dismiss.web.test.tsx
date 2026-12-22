@@ -6,6 +6,7 @@ import { ThemeProvider } from '@/hooks/useTheme';
 import { AuthContext, createAuthFallbackValue } from '@/context/authContextBase';
 import { createRootRegistry } from '../../helpers/rawRootLifecycle';
 import { getOnlyHost, queryHost } from '../../helpers/hostQueries';
+import { resetRememberedCatalogSortForTests } from '@/components/listTravel/utils/catalogSort';
 
 /**
  * #3335 (дефект приёмки): поиск, фильтры и сортировка каталога живут в состоянии
@@ -153,6 +154,7 @@ const typeSearch = async (text: string) => {
 
 beforeEach(() => {
   Platform.OS = 'web';
+  resetRememberedCatalogSortForTests();
   mockCanonicals.length = 0;
   mockDataInputs.length = 0;
   document.body.innerHTML = SERVER_NAV;
@@ -190,7 +192,8 @@ it('drops the pointer and the page canonical after a search typed into the catal
 it.each([
   ['countries', [3]],
   ['categories', [1]],
-  ['sort', 'new'],
+  // A real visible server sort preset; obsolete 'new' is not a sort.
+  ['sort', 'popular_desc'],
   ['year', '2024'],
   ['moderation', 0],
 ])('drops the pointer and the page canonical after the %s filter changes', async (field, value) => {
@@ -201,7 +204,22 @@ it.each([
 
   expect(pointer()).toBeNull();
   expect(lastCanonical()).toBe('https://metravel.by/search');
+  if (field === 'sort') {
+    expect(new URLSearchParams(window.location.search).get('sort')).toBe('popular_desc');
+    expect(mockDataInputs.at(-1)).toMatchObject({ queryParams: { sort: 'popular_desc' } });
+    expect(mockDataInputs.at(-1)).not.toMatchObject({ numberedCatalogPage: 2 });
+  }
   await act(async () => mockResetFilters());
   expect(pointer()).toBeNull();
   expect(lastCanonical()).toBe('https://metravel.by/search');
+});
+
+it('normalizes an unsupported sort without treating a no-op as a page-changing filter', async () => {
+  await renderSearchPage();
+  await act(async () => mockOnSelect('sort', 'new'));
+  expect(pointerLinks()).toEqual(['/travels/statya-13', '/search', '/search?page=3']);
+  expect(lastCanonical()).toBe('https://metravel.by/search?page=2');
+  expect(new URLSearchParams(window.location.search).get('sort')).toBeNull();
+  expect(mockDataInputs.at(-1)).not.toMatchObject({ queryParams: { sort: 'new' } });
+  expect(mockDataInputs.at(-1)).toMatchObject({ numberedCatalogPage: 2 });
 });

@@ -72,12 +72,14 @@ export default function DataManagementSection({
     const countLabel = (query: typeof favorites, local: { type: string; id: string | number }[]) => {
         if (!owner || query.isError || query.isPaused) return i18nT('sharedStatic:profileTabs.countUnavailable');
         if (query.isFetching || !query.data) return i18nT('profile:components.settings.ProfileSection.zagruzka_fd7c25e7');
-        if (!query.data.complete) return i18nT('profile:components.settings.DataManagementSection.serverCount', { value1: query.data.count });
-        const identities = new Set([
-            ...query.data.ids.map(id => `travel:${id}`),
-            ...local.map(item => `${item.type}:${String(item.id)}`),
-        ]);
-        return i18nT('profile:components.settings.DataManagementSection.sht_345a19d5', { value1: identities.size });
+        const ids = new Set(query.data.ids.map(id => `travel:${id}`));
+        // A local row absent on a complete server page may be a local-only
+        // entry OR a server entry now hidden by an author block. Without
+        // author/source metadata we cannot claim an exact combined count.
+        if (!query.data.complete || local.some(item => !ids.has(`${item.type}:${String(item.id)}`))) {
+            return i18nT('profile:components.settings.DataManagementSection.serverCount', { value1: query.data.count });
+        }
+        return i18nT('profile:components.settings.DataManagementSection.sht_345a19d5', { value1: query.data.count });
     };
     const clearAndRefresh = (clear: () => void | Promise<void>, query: typeof favorites) => async () => {
         const scope = captureSettingsOwnerScope(owner);
