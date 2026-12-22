@@ -4,7 +4,8 @@ import { readRetryTwice } from '@/utils/queryRetryPolicy';
 // Серверный стейт — только через React Query. Все мутации инвалидируют
 // queryKeys.myTelegramLink(owner), чтобы статус верификации/мессенджера переподтянулся.
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
+import { hashKey, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import {
   confirmTelegramAuth,
@@ -25,7 +26,8 @@ const STALE_TIME = 5 * 60 * 1000;
 /** Текущая привязка Telegram (только для авторизованного). */
 export function useMyTelegramLink() {
   const owner = useQueryOwner();
-  return useQuery<TelegramLink>({
+  const qc = useQueryClient();
+  const query = useQuery<TelegramLink>({
     queryKey: queryKeys.myTelegramLink(owner),
     queryFn: () => {
       const scope = captureSettingsOwnerScope(owner);
@@ -36,6 +38,29 @@ export function useMyTelegramLink() {
     staleTime: STALE_TIME,
     retry: readRetryTwice,
   });
+  const { refetch } = query;
+  useEffect(() => {
+    if (!owner) return;
+    let active = true;
+    const cache = qc.getQueryCache();
+    const key = queryKeys.myTelegramLink(owner);
+    // The second identity cleanup can remove the new owner's query while its
+    // observer is already mounted. Rebuild only this missing, current-owner
+    // read after the removal batch; never keep old private data or undo the sweep.
+    const recover = () => {
+      if (!active || !captureSettingsOwnerScope(owner) || cache.find({ queryKey: key, exact: true })) return;
+      void refetch();
+    };
+    const hash = hashKey(key);
+    const unsubscribe = cache.subscribe((event) => {
+      if (event.type === 'removed' && event.query.queryHash === hash) {
+        void Promise.resolve().then(recover);
+      }
+    });
+    recover(); // a removal may already have happened before this effect mounted
+    return () => { active = false; unsubscribe(); };
+  }, [owner, qc, refetch]);
+  return query;
 }
 
 /** Обновление username/предпочитаемого мессенджера. */

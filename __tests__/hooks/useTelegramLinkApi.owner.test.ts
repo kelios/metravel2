@@ -1,12 +1,15 @@
+import { useLayoutEffect } from 'react'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { onlineManager } from '@tanstack/react-query'
-import { useUpdateTelegramLink, useConfirmTelegramAuth, useStartTelegramAuth } from '@/hooks/useTelegramLinkApi'
+import { useMyTelegramLink, useUpdateTelegramLink, useConfirmTelegramAuth, useStartTelegramAuth } from '@/hooks/useTelegramLinkApi'
 import { captureSettingsOwnerScope } from '@/utils/settingsOwnerScope'
 import { queryKeys } from '@/api/queryKeys'
+import { dropQueryCacheForIdentityChange } from '@/api/identityQueryCache'
 import { createQueryWrapper } from '../helpers/testQueryClient'
 
 let mockOwner: string | null = '42'
 let mockGeneration = 0
+const mockReadTransport = jest.fn()
 const mockPatchTransport = jest.fn()
 const mockStartTransport = jest.fn()
 const mockConfirmTransport = jest.fn()
@@ -16,7 +19,10 @@ jest.mock('@/stores/authStore', () => ({
 }))
 jest.mock('@/hooks/useQueryOwner', () => ({ useQueryOwner: () => mockOwner }))
 jest.mock('@/api/telegramLink', () => ({
-  fetchMyTelegramLink: jest.fn(),
+  fetchMyTelegramLink: (beforeFetch: () => void) => {
+    beforeFetch()
+    return mockReadTransport(mockOwner)
+  },
   updateTelegramLink: (input: unknown, beforeFetch: () => void) => {
     beforeFetch()
     return mockPatchTransport(input)
@@ -94,5 +100,81 @@ describe('#4807 Telegram mutations', () => {
     }) })
     expect(queryClient.getQueryData(queryKeys.myTelegramLink('42'))).toEqual(link('a-original'))
     expect(queryClient.getQueryData(queryKeys.myTelegramLink('43'))).toEqual(link('b-draft'))
+  })
+})
+
+
+describe('#4807 Telegram owner read recovery after identity cache sweep', () => {
+  beforeEach(() => {
+    jest.clearAllMocks()
+    mockReadTransport.mockReset()
+    mockOwner = '42'
+    mockGeneration = 0
+  })
+
+  it('rebuilds the B observer removed by the second identity sweep, not the old A query', async () => {
+    const { queryClient, Wrapper } = createQueryWrapper()
+    mockReadTransport.mockResolvedValueOnce(link('a-original'))
+    const { result, rerender } = renderHook(useMyTelegramLink, { wrapper: Wrapper })
+    await waitFor(() => expect(result.current.data).toEqual(link('a-original')))
+
+    let releaseSweep!: () => void
+    const delayedCredentials = new Promise<void>(resolve => { releaseSweep = resolve })
+    let cleanup!: Promise<void>
+    let resolveOldB!: (value: ReturnType<typeof link>) => void
+    mockReadTransport
+      .mockReturnValueOnce(new Promise(resolve => { resolveOldB = resolve }))
+      .mockResolvedValueOnce(link('b-original'))
+    act(() => {
+      switchOwner('43')
+      cleanup = dropQueryCacheForIdentityChange(queryClient, () => mockOwner === '43', delayedCredentials)
+      rerender()
+    })
+    await waitFor(() => expect(mockReadTransport.mock.calls.map(([owner]) => owner)).toEqual(['42', '43']))
+    expect(queryClient.getQueryCache().find({ queryKey: queryKeys.myTelegramLink('43'), exact: true })?.getObserversCount()).toBe(1)
+    await act(async () => { releaseSweep(); await cleanup; resolveOldB(link('b-orphaned')) })
+    await waitFor(() => expect(result.current.data).toEqual(link('b-original')))
+    expect(queryClient.getQueryData(queryKeys.myTelegramLink('43'))).toEqual(link('b-original'))
+    expect(queryClient.getQueryData(queryKeys.myTelegramLink('42'))).toBeUndefined()
+    expect(mockReadTransport.mock.calls.map(([owner]) => owner)).toEqual(['42', '43', '43'])
+  })
+
+  it('recovers when the current query was removed before the passive listener mounted', async () => {
+    const { queryClient, Wrapper } = createQueryWrapper()
+    mockReadTransport.mockResolvedValue(link('a-original'))
+    const { result } = renderHook(() => {
+      const query = useMyTelegramLink()
+      useLayoutEffect(() => {
+        queryClient.removeQueries({ queryKey: queryKeys.myTelegramLink('42'), exact: true })
+      }, [])
+      return query
+    }, { wrapper: Wrapper })
+    await waitFor(() => expect(result.current.data).toEqual(link('a-original')))
+    expect(queryClient.getQueryData(queryKeys.myTelegramLink('42'))).toEqual(link('a-original'))
+  })
+
+  it('never restores an old or guest query after owner change or unmount', async () => {
+    const { queryClient, Wrapper } = createQueryWrapper()
+    mockReadTransport.mockResolvedValue(link('a-original'))
+    const { rerender, unmount } = renderHook(useMyTelegramLink, { wrapper: Wrapper })
+    await waitFor(() => expect(mockReadTransport).toHaveBeenCalledTimes(1))
+    act(() => {
+      queryClient.removeQueries({ queryKey: queryKeys.myTelegramLink('42'), exact: true })
+      switchOwner(null)
+      rerender()
+    })
+    await act(async () => {})
+    expect(mockReadTransport.mock.calls.map(([owner]) => owner)).toEqual(['42'])
+    expect(queryClient.getQueryData(queryKeys.myTelegramLink('42'))).toBeUndefined()
+    switchOwner('43')
+    rerender()
+    await waitFor(() => expect(mockReadTransport).toHaveBeenCalledTimes(2))
+    act(() => {
+      queryClient.removeQueries({ queryKey: queryKeys.myTelegramLink('43'), exact: true })
+      unmount()
+    })
+    await act(async () => {})
+    expect(mockReadTransport.mock.calls.map(([owner]) => owner)).toEqual(['42', '43'])
+    expect(queryClient.getQueryData(queryKeys.myTelegramLink('43'))).toBeUndefined()
   })
 })
