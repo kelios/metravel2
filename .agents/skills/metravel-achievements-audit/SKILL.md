@@ -40,7 +40,10 @@ end-to-end на web (и совместима с native). Чинит найден
 
 ### Unlock-тост (`BadgeUnlockToast`)
 - На `recentlyEarned` (за 24ч) появляется тост «Новый значок!» на ~4.5с,
-  анимация входа/выхода, не повторяется в сессии (`shownBadgeIds`).
+  анимация входа/выхода. О значке говорится один раз: отметка постоянная, по
+  пользователю (`utils/awardToastSeen.ts`, #5291) — перезагрузка, финал другого
+  квеста и профиль в те же сутки тост не повторяют. Для повторной проверки
+  очисти ключ `metravel:awardToastSeen:v1:<id>` в хранилище.
 - В mock проверяется через `MOCK_MY_ACHIEVEMENTS.recentlyEarned`.
 
 ### Peer-награды (`PeerBadgeGiveButton`/`PeerBadgePickerSheet`/`PeerBadgeReceivedRow`)

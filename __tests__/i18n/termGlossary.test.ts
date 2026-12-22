@@ -110,6 +110,7 @@ const RU_APP_WORD = /(^|[^а-яё])приложени/i
 // «Часы работы», «часов работы»: расписание. «Часы» без «работы» сюда не входят —
 // это могут быть и часы пути.
 const RU_OPENING_HOURS = /(^|[^а-яё])час(ы|ов|ам|ами|ах)\s+работы/i
+const RU_BADGE_WORD = /(^|[^а-яё])знач(ок|ка|ку|ком|ке|ки|ков|кам|ками|ках)(?![а-яё])/i
 
 // Одна шкала сложности на всех поверхностях: бейдж и карточка квеста, попап
 // карты, каталог города, фильтр путешествий. В PL слово согласуется с «poziom»
@@ -428,6 +429,19 @@ const TERMS: Term[] = [
       uk: { required: /годин(и|ам|ами|ах)?(?!ник)/i, forbidden: /годинник/i },
     },
   },
+  {
+    // #5282: «значок» — награда, а не пиктограмма интерфейса. Тост на финале
+    // квеста в EN писал «New icon!», в PL «Nowa ikona!».
+    name: '«значок» — награда: EN badge, PL odznaka, не иконка (#5282)',
+    ru: RU_BADGE_WORD,
+    minEntries: 20,
+    locales: {
+      en: { required: /\bbadges?\b/i, forbidden: /\bicons?\b/i },
+      pl: { required: /odznak/i, forbidden: /ikon/i },
+      be: { required: /знач(ок|к)/i, forbidden: /іконк|піктаграм/i },
+      uk: { required: /знач(ок|к)/i, forbidden: /іконк|піктограм/i },
+    },
+  },
 ]
 
 type Bundle = Record<string, Record<string, unknown>>
@@ -527,6 +541,15 @@ describe('глоссарий терминов интерфейса (#2180, #2188
     })
     expect(violations).toEqual([])
   })
+})
+
+// #5282: видимая кнопка «Выдать» и имя той же кнопки для скринридера — два ключа;
+// в PL второй остался «Problem» (от английского «Issue»), когда первый исправили.
+it.each(['ru', 'be', 'uk', 'pl', 'en'] as const)('names the badge grant action the same on screen and for a screen reader: %s', (locale) => {
+  const achievements = resources[locale].achievements as Record<string, string>
+  const key = 'components.achievements.PeerBadgePickerSheet'
+  expect(achievements[`${key}.actions.grant`]).toBe(achievements[`${key}.vydat_73b97b21`])
+  expect(achievements[`${key}.actions.revoke`]).not.toMatch(/pick up/i)
 })
 
 it.each(['ru', 'be', 'uk', 'pl', 'en'] as const)('uses the same wishlist name in common feedback and travel buttons: %s', (locale) => {

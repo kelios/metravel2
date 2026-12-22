@@ -249,7 +249,7 @@ export const profileGenerated2 = {
   "components.settings.PrivacySettingsMatrix.content.social.title": "Контакти та соцмережі",
   "components.settings.PrivacySettingsMatrix.content.social.meta": "Хто бачить ваші посилання на соцмережі",
   "components.settings.PrivacySettingsMatrix.content.achievements.title": "Досягнення",
-  "components.settings.PrivacySettingsMatrix.content.achievements.meta": "Хто бачить ваші піктограми та рівень",
+  "components.settings.PrivacySettingsMatrix.content.achievements.meta": "Хто бачить ваші значки та рівень",
   "components.settings.PrivacySettingsMatrix.content.visitedPlaces.title": "Відвідані місця",
   "components.settings.PrivacySettingsMatrix.content.visitedPlaces.meta": "Хто бачить карту ваших відвідувань",
   "components.settings.PrivacySettingsMatrix.audience.all": "Всі",

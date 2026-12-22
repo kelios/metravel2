@@ -1,4 +1,6 @@
-/* global module */
+/* global module, require */
+
+const { questPoiPriceKind } = require('./questPoiPrice');
 
 // Разбор и безопасный отбор авторского текста квеста. Модуль общий для
 // SSR-проекции (`scripts/lib/questWebProjection.js`, `questSpoilerGuard.js`) и
@@ -302,11 +304,13 @@ function selectQuestSafeSentences(story, answerLiterals, options = {}) {
 
 /** Практическая справка о точке: только заполненные поля, без пустых подписей. */
 function defaultQuestPointFactLabel(kind, value) {
-  return kind === 'hours' ? `Часы работы: ${value}` : `Билет: ${value}`;
+  if (kind === 'hours') return `Часы работы: ${value}`;
+  return kind === 'ticket' ? `Билет: ${value}` : `Цена: ${value}`;
 }
 
 // `formatFact(kind, value)` — локализованная подпись факта для языковой
-// SSG-страницы (#2365); без него остаётся прежняя русская подпись.
+// SSG-страницы (#2365); без него остаётся прежняя русская подпись. `kind` цены —
+// `ticket` у музея и `price` у остальных мест (#5290, `utils/questPoiPrice.js`).
 function buildQuestPointFacts(poiInfo, formatFact = defaultQuestPointFactLabel) {
   const poi = parseQuestJsonField(poiInfo, null);
   if (!poi || typeof poi !== 'object') return [];
@@ -314,7 +318,7 @@ function buildQuestPointFacts(poiInfo, formatFact = defaultQuestPointFactLabel) 
   const hours = String(poi.opening_hours || poi.openingHours || '').trim();
   const price = String(poi.ticket_price || poi.ticketPrice || '').trim();
   if (hours) facts.push(formatFact('hours', hours));
-  if (price) facts.push(formatFact('ticket', price));
+  if (price) facts.push(formatFact(questPoiPriceKind(poi), price));
   return facts;
 }
 

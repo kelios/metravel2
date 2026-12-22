@@ -191,8 +191,8 @@ async function main() {
   for (let index = 0; index < args.length; index++) {
     const key = args[index];
     if (key === '--write') {if (write) throw new Error('Duplicate --write'); write = true; continue;}
-    const names = {'--catalog': 'catalogPath', '--selection': 'selectionPath', '--collection': 'collectionPath', '--source-root': 'sourceRoot'};
-    if (!names[key] || !args[index + 1] || args[index + 1].startsWith('--') || names[key] in options) throw new Error('Use [--write] [--catalog file] [--selection file] [--collection file] [--source-root directory]');
+    const names = {'--catalog': 'catalogPath', '--selection': 'selectionPath', '--rights': 'rightsPath', '--collection': 'collectionPath', '--source-root': 'sourceRoot'};
+    if (!names[key] || !args[index + 1] || args[index + 1].startsWith('--') || names[key] in options) throw new Error('Use [--write] [--catalog file] [--selection file] [--rights file] [--collection file] [--source-root directory]');
     options[names[key]] = args[++index];
   }
   const {books} = await loadCountryQuestBookSources(options);

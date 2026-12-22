@@ -231,7 +231,7 @@ export const travelGenerated1 = {
   "components.travel.AuthorCard.vse_puteshestviya_12f54fe6": "Wszystkie wycieczki",
   "components.travel.AuthorCard.vse_puteshestviya_avtora_c1a08fb2": "Wszystkie podróże autora",
   "components.travel.AuthorCard.youtube_4c46f92a": "YouTube",
-  "components.travel.AuthorCard.znachki_avtora_19b1ed31": "Ikony autora",
+  "components.travel.AuthorCard.znachki_avtora_19b1ed31": "Odznaki autora",
   "components.travel.CommentForm.napisat_kommentariy_a7fcfc3e": "Napisz komentarz...",
   "components.travel.CommentForm.otmenit_74db5ada": "Anuluj",
   "components.travel.CommentForm.otpravit_kommentariy_6c9d6765": "Opublikuj komentarz",

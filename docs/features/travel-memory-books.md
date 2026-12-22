@@ -441,7 +441,7 @@ contents index differs from the current publication».
 | Фотостиль (#2854) | `data/travelBooks/{by,pl}/photo-evidence.json` | `source-ready-book.mjs` / `source-ready-book-photos.mjs` |
 | Графика и фэнтези (#2855/#2856) | `data/travelBooks/{by,pl}/{graphic,fantasy}-evidence.json`, `styles/{graphic,fantasy}/approval.json`; шрифт графики — `styles/graphic/font-provenance.json` | `scripts/books/load-illustrated-edition.mjs` (дополнительно сверяет снимок `artwork-provenance.json`) |
 | Тематические серии (#2809) | `data/travelBooks/series/*-sources.json` | `scripts/books/source-series-book.mjs` |
-| Квестовые тома (#2808) | `data/travelBooks/quests/cover-provenance.json`, `quests/*-volume-1-provenance.json` | `scripts/books/build-quest-books.mjs` |
+| Квестовые тома (#2808) | `data/travelBooks/quests/cover-provenance.json`, `quests/*-volume-1-provenance.json` | `scripts/books/build-quest-books.mjs`; до сборки — сверка снимка со сайтом `scripts/books/quest-book-freshness.mjs --deep` (#5267, `data/travelBooks/quests/README.md` → «Свежесть снимка и следующая редакция») |
 | Шрифты рендера | `data/travelBooks/assets/fonts/**` (OFL, `cormorant-garamond/provenance.json`); Noto — `docs/design/travel-memory-books-v1/assets/provenance.json` | хеши в сборщиках |
 | Прототип A2–B1: 26 изображений (24 места + 2 обложки) | `data/travelBooks/rights.json`, **legacy** | только `media-check.mjs --legacy` и `media.test.ts` |
 

@@ -39,6 +39,7 @@ import { formatTravelTime } from '@/utils/travelTime'
 import { translate as i18nT, translatePlural } from '@/i18n'
 import { formatInteger } from '@/i18n/format'
 import type { QuestPointRole } from '@/utils/questCountModel'
+import { questPoiPriceKind } from '@/utils/questPoiPrice'
 import { SCREEN_CONTENT_FIRST_PROPS } from '@/utils/screenContentMarker'
 import { headingLevel1Props } from '@/utils/webProps'
 
@@ -527,7 +528,8 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
     return [
       poiInfo.isMuseum ? { key: 'type', label: i18nT('quests:components.quests.questWizardStepCard.tip_bbadeb50'), value: i18nT('quests:components.quests.questWizardStepCard.poiType.museum') } : null,
       poiInfo.openingHours ? { key: 'hours', label: i18nT('quests:components.quests.questWizardStepCard.chasy_raboty_64c942b8'), value: poiInfo.openingHours } : null,
-      poiInfo.ticketPrice ? { key: 'price', label: i18nT('quests:components.quests.questWizardStepCard.bilety_e9c72fb2'), value: poiInfo.ticketPrice } : null,
+      // «Билеты» — только музею; у кафе-привала цена подписана нейтрально (#5290).
+      poiInfo.ticketPrice ? { key: 'price', label: questPoiPriceKind(poiInfo) === 'ticket' ? i18nT('quests:components.quests.questWizardStepCard.bilety_e9c72fb2') : i18nT('quests:components.quests.questWizardStepCard.poiPrice'), value: poiInfo.ticketPrice } : null,
     ].filter((row): row is { key: string; label: string; value: string } => Boolean(row))
   }, [step.poiInfo])
   const showVisitorInfo = visitorInfoRows.length > 0 || Boolean(visitorWebsiteUrl)

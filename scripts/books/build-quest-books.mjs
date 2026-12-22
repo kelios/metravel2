@@ -9,6 +9,7 @@ import {loadCountryQuestBookSources} from './source-quest-books.mjs';
 import {editionCopySha256, loadCoverPersonalizationSource} from './source-ready-book.mjs';
 import {loadReadyBookCompiler,renderPhysicalEdition} from './render-ready-book.mjs';
 import {buildQuestBookMaps} from './quest-maps.mjs';
+import {assertQuestBookSnapshotFresh} from './quest-book-freshness.mjs';
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 
 /** Keep the recorded implementation choice explicit; never manufacture an approval or answer key. */
@@ -20,14 +21,19 @@ export async function loadQuestBookEnding(file='data/travelBooks/quests/ending.j
 }
 
 /** Country/editorial adapter only; existing compiler creates PDF, covers, imposition and controls. */
-export async function buildCountryQuestBooks({output='.codex-temp/books-quests/production',python='.codex-temp/books-production/venv/bin/python',endingPath}={}){
+export async function buildCountryQuestBooks({output='.codex-temp/books-quests/production',python='.codex-temp/books-production/venv/bin/python',endingPath,freshnessReceiptPath,staleSnapshotReason,dataDir='data/travelBooks/quests',sourceRoot='.codex-temp/books-quests'}={}){
   const ending=await loadQuestBookEnding(endingPath);
+  // #5267: сборщик в сеть не ходит и устаревший снимок собрал бы без ошибок. Сборка идёт
+  // только по свежей квитанции `quest-book-freshness.mjs --deep` для этой редакции снимка.
+  // Пересборка изданной редакции как есть — только с причиной: `--stale-snapshot-reason "<зачем>"`.
+  const snapshot=await assertQuestBookSnapshotFresh({...(freshnessReceiptPath?{receiptPath:freshnessReceiptPath}:{}),catalogPath:path.join(dataDir,'catalog.json'),staleReason:staleSnapshotReason});
+  if(snapshot.acceptedStaleReason)console.error(`quest-books: сборка из устаревшего снимка от ${snapshot.snapshotDate} (расходятся ${snapshot.staleQuests} квестов) — ${snapshot.acceptedStaleReason}`);
   const scratch=await realpath('.codex-temp');
   await mkdir(path.join(scratch,'ops'),{recursive:true});
   const marker=path.join(scratch,'ops/books-f1-authoring.lock');
   await writeFile(marker,JSON.stringify({pid:process.pid,operation:'country quest book authoring',started:new Date().toISOString()})+'\n',{flag:'wx'});
   try{
-  const sources=await loadCountryQuestBookSources();
+  const sources=await loadCountryQuestBookSources({catalogPath:path.join(dataDir,'catalog.json'),selectionPath:path.join(dataDir,'selection.json'),rightsPath:path.join(dataDir,'cover-provenance.json'),collectionPath:path.join(sourceRoot,'source-collection.json'),sourceRoot});
   output=path.resolve(output);
   if(!output.startsWith(scratch+path.sep))throw new Error('Quest production output must remain in ignored storage');
   await mkdir(output,{recursive:true});
@@ -72,11 +78,11 @@ export async function buildCountryQuestBooks({output='.codex-temp/books-quests/p
   }finally{await browser?.close();}
   const index={schemaVersion:1,kind:'quests',status:'production-intermediate',publishable:false,color:'RGB',providerAcceptance:'unverified',books};
   await writeFile(path.join(output,'production-index.json'),JSON.stringify(index,null,2)+'\n');
-  return {books:books.length,quests:books.map(book=>book.stopCount),bodyPages:books.map(book=>book.bodyPageCount),output};
+  return {books:books.length,quests:books.map(book=>book.stopCount),bodyPages:books.map(book=>book.bodyPageCount),output,snapshot:{status:snapshot.status,checkedAt:snapshot.checkedAt,...(snapshot.acceptedStaleReason?{acceptedStaleReason:snapshot.acceptedStaleReason}:{})}};
   }finally{await rm(marker,{force:true});}
 }
 async function main(){
-  const options={};for(let i=2;i<process.argv.length;i++){const key={'--output':'output','--python':'python','--ending':'endingPath'}[process.argv[i]];if(!key||!process.argv[i+1]||process.argv[i+1].startsWith('--')||key in options)throw new Error('Use [--output DIR] [--python PATH] [--ending DECISION_JSON]');options[key]=process.argv[++i];}
+  const options={};for(let i=2;i<process.argv.length;i++){const key={'--output':'output','--python':'python','--ending':'endingPath','--stale-snapshot-reason':'staleSnapshotReason','--data-dir':'dataDir','--source-root':'sourceRoot'}[process.argv[i]];if(!key||!process.argv[i+1]||process.argv[i+1].startsWith('--')||key in options)throw new Error('Use [--output DIR] [--python PATH] [--ending DECISION_JSON] [--stale-snapshot-reason TEXT] [--data-dir DIR] [--source-root DIR]');options[key]=process.argv[++i];}
   console.log(JSON.stringify(await buildCountryQuestBooks(options)));
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){

@@ -5,13 +5,12 @@ import Feather from '@expo/vector-icons/Feather';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { useThemedColors } from '@/hooks/useTheme';
 import { useMyPlaceFirstBadges } from '@/hooks/useGamification';
+import { useSeenAwards } from '@/hooks/useSeenAwards';
 import { trackPlaceFirstBadgeEarned } from '@/utils/gamificationAnalytics';
 import type { PlaceFirstBadge } from '@/api/gamification';
+import { placeFirstAwardKey } from '@/utils/awardToastSeen';
 import { translate as i18nT } from '@/i18n'
 
-
-// Места, по которым тост уже показан в этой сессии — без повторов при рефетче.
-const shownIds = new Set<number>();
 
 const VISIBLE_MS = 4500;
 
@@ -23,15 +22,18 @@ interface Props {
 function PlaceFirstBadgeToast({ enabled = true }: Props) {
   const colors = useThemedColors();
   const { data } = useMyPlaceFirstBadges({ enabled });
+  // `isFresh` — «недавнее», а не «новое»: без постоянной отметки тост и событие
+  // аналитики повторялись бы при каждой перезагрузке (#5291).
+  const seen = useSeenAwards();
   const [current, setCurrent] = useState<PlaceFirstBadge | null>(null);
   const opacity = useRef(new Animated.Value(0)).current;
   const translateY = useRef(new Animated.Value(-16)).current;
 
   useEffect(() => {
-    if (current) return;
-    const next = data?.find((b) => b.isFresh && !shownIds.has(b.id));
+    if (current || !seen) return;
+    const next = data?.find((b) => b.isFresh && !seen.has(placeFirstAwardKey(b.id)));
     if (next) {
-      shownIds.add(next.id);
+      seen.add(placeFirstAwardKey(next.id));
       setCurrent(next);
       trackPlaceFirstBadgeEarned({
         placeId: next.placeId,
@@ -39,7 +41,7 @@ function PlaceFirstBadgeToast({ enabled = true }: Props) {
         date: next.discoveredAt,
       });
     }
-  }, [data, current]);
+  }, [data, current, seen]);
 
   useEffect(() => {
     if (!current) return;

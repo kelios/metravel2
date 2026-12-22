@@ -4,14 +4,12 @@ import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { useThemedColors } from '@/hooks/useTheme';
 import { useMyAchievements } from '@/hooks/useAchievementsApi';
+import { useSeenAwards } from '@/hooks/useSeenAwards';
 import type { UserBadge } from '@/api/achievements';
 import BadgeMedal from '@/components/achievements/BadgeMedal';
+import { badgeAwardKey, type SeenAwards } from '@/utils/awardToastSeen';
 import { translate as i18nT } from '@/i18n'
 
-
-// Значки, по которым тост уже показан в этой сессии — чтобы не дёргать повторно
-// при рефетче/навигации. Сброс на полной перезагрузке (приемлемо для v1).
-const shownBadgeIds = new Set<number>();
 
 const VISIBLE_MS = 4500;
 
@@ -34,10 +32,14 @@ interface Props {
   placement?: BadgeUnlockToastPlacement;
 }
 
-function takeNextBadge(recentlyEarned: UserBadge[] | undefined): UserBadge | null {
-  const next = recentlyEarned?.find((ub) => !shownBadgeIds.has(ub.badge.id));
+// `recentlyEarned` — всё выданное за сутки, а не «новое»: о значке говорим один раз
+// на пользователя и устройство (#5291). Пока память показанного не прочитана
+// (`seen === null`), молчим: лучше не сказать, чем объявить уже выданный значок.
+function takeNextBadge(recentlyEarned: UserBadge[] | undefined, seen: SeenAwards | null): UserBadge | null {
+  if (!seen) return null;
+  const next = recentlyEarned?.find((ub) => !seen.has(badgeAwardKey(ub.badge.id, ub.earnedAt)));
   if (!next) return null;
-  shownBadgeIds.add(next.badge.id);
+  seen.add(badgeAwardKey(next.badge.id, next.earnedAt));
   return next;
 }
 
@@ -45,6 +47,7 @@ function BadgeUnlockToast({ enabled = true, placement = 'overlay' }: Props) {
   const colors = useThemedColors();
   const { data } = useMyAchievements({ enabled });
   const recentlyEarned = data?.recentlyEarned;
+  const seen = useSeenAwards();
   const inline = placement === 'inline';
   // Очередь нужна таймеру только в потоке: рефетч не должен продлевать overlay.
   const inlineQueue = inline ? recentlyEarned : undefined;
@@ -54,9 +57,9 @@ function BadgeUnlockToast({ enabled = true, placement = 'overlay' }: Props) {
 
   useEffect(() => {
     if (current) return;
-    const next = takeNextBadge(recentlyEarned);
+    const next = takeNextBadge(recentlyEarned, seen);
     if (next) setCurrent(next);
-  }, [recentlyEarned, current]);
+  }, [recentlyEarned, current, seen]);
 
   useEffect(() => {
     if (!current) return;
@@ -67,7 +70,7 @@ function BadgeUnlockToast({ enabled = true, placement = 'overlay' }: Props) {
 
     const timer = setTimeout(() => {
       if (inline) {
-        const next = takeNextBadge(inlineQueue);
+        const next = takeNextBadge(inlineQueue, seen);
         if (next) setCurrent(next);
         return;
       }
@@ -78,7 +81,7 @@ function BadgeUnlockToast({ enabled = true, placement = 'overlay' }: Props) {
     }, VISIBLE_MS);
 
     return () => clearTimeout(timer);
-  }, [current, inline, inlineQueue, opacity, translateY]);
+  }, [current, inline, inlineQueue, opacity, seen, translateY]);
 
   if (!current) return null;
 

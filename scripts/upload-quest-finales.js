@@ -15,6 +15,7 @@
  */
 
 const { rethrowTerminalAuthError, createToolSession, TokenError, formatTokenError  } = require('./lib/metravel-tool-session');
+const { describeWriteOutcome, writeMediaWithOutcome } = require('./lib/questMediaWriteOutcome');
 const fs = require('fs');
 const path = require('path');
 const { QUESTS, EXISTING_VIDEO_QUESTS, ASSETS_DIR } = require('./generate-quest-finale-videos.js');
@@ -58,12 +59,30 @@ async function verifyFinale(questId) {
     return b.finale || null;
 }
 
+// Поле формы → поле финала в ответе чтения: по нему видно, сменился ли файл.
+const FINALE_URL_FIELDS = { video: 'video_url', poster: 'poster_url' };
+
+/**
+ * Одна запись финала и её фактический исход (#5266): адреса файлов читаются до
+ * и после PATCH. Таймаут ответа — не отказ: сервер мог уже принять тело, и
+ * повторять PATCH автоматически нельзя.
+ */
+async function uploadFinale(q, files, { patch = patchFinale, read = verifyFinale, ...confirm } = {}) {
+    return writeMediaWithOutcome({
+        readState: () => read(q.questId),
+        write: () => patch(q.finaleId, files),
+        fields: Object.keys(files).map((field) => FINALE_URL_FIELDS[field]),
+        ...confirm,
+    });
+}
+
 async function main() {
     console.log(`🚀 Upload quest finales → ${API_BASE} (${isDryRun ? 'DRY RUN' : 'LIVE'})\n`);
 
     const targets = postersOnly
         ? [...QUESTS, ...EXISTING_VIDEO_QUESTS]
         : QUESTS;
+    let failed = 0;
 
     for (const q of targets) {
         if (ONLY_QUEST_ID && q.questId !== ONLY_QUEST_ID) continue;
@@ -87,18 +106,21 @@ async function main() {
         }
 
         try {
-            await patchFinale(q.finaleId, files);
-            const finale = await verifyFinale(q.questId);
-            const ok = (!files.video || !!(finale && finale.video_url)) && (!files.poster || !!(finale && finale.poster_url));
-            console.log(`${ok ? '✅' : '❌'} ${q.questId}: ${desc}${ok ? '' : ' — finale не обновился!'}`);
+            const outcome = await uploadFinale(q, files);
+            const line = `${q.questId}: ${desc} — ${describeWriteOutcome(outcome)}`;
+            if (outcome.outcome === 'written') console.log(`✅ ${line}`);
+            else { failed += 1; console.error(`${outcome.outcome === 'unknown' ? '⚠️ ' : '❌'} ${line}`); }
         } catch (e) {
           rethrowTerminalAuthError(e);
+            failed += 1;
             console.error(`❌ ${q.questId}: ${formatTokenError(e)}`);
         }
     }
 
-    console.log('\n✅ Done');
+    // Незаписанный или непроверенный файл — отказ прогона, а не строка в логе.
+    if (failed) { process.exitCode = 1; console.error(`\n❌ Не подтверждено записей: ${failed}`); }
+    else console.log('\n✅ Done');
 }
 
 if (require.main === module) main().catch(e => { console.error('Fatal:', formatTokenError(e)); process.exit(1); });
-module.exports = { patchFinale, verifyFinale, main };
+module.exports = { patchFinale, verifyFinale, uploadFinale, main };

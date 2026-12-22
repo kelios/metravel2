@@ -22,6 +22,7 @@ import type {
   QuestCityLandingGroup,
 } from '@/utils/questCityAlias'
 import type { QuestCityWalkModel, QuestCityWalkRoute } from '@/utils/questCityWalk'
+import { questPoiPriceKind } from '@/utils/questPoiPrice'
 
 type Props = {
   city: QuestCityLandingGroup<QuestMeta>
@@ -144,7 +145,12 @@ export default function QuestCityLandingSections({ city, nearbyCities, walk, cit
               ) : null}
               {place.ticketPrice ? (
                 <QuestEditorialText style={styles.note}>
-                  {t('quests:app.tabs.quests.city.index.walkTicket', { value1: place.ticketPrice })}
+                  {t(
+                    questPoiPriceKind(place) === 'ticket'
+                      ? 'quests:app.tabs.quests.city.index.walkTicket'
+                      : 'quests:app.tabs.quests.city.index.walkPrice',
+                    { value1: place.ticketPrice },
+                  )}
                 </QuestEditorialText>
               ) : null}
             </View>

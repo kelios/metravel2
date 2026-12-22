@@ -144,6 +144,7 @@ export const questsGenerated2 = {
   "app.tabs.quests.city.index.walkLead": "Точки маршрутів — справжні місця міста. Нижче — нотатки про них із самих квестів: що це за місця і чим вони цікаві. Завдань і відповідей тут немає.",
   "app.tabs.quests.city.index.walkOpeningHours": "Години роботи: {{value1}}",
   "app.tabs.quests.city.index.walkTicket": "Квиток: {{value1}}",
+  "app.tabs.quests.city.index.walkPrice": "Ціна: {{value1}}",
   "app.tabs.quests.city.index.helWalking": "Пішки",
   "app.tabs.quests.city.index.helDriving": "Автомобілем, фініш пішки",
   "app.tabs.quests.city.index.helDrivingDetails": "Це автомобільний квест на цілий день: між зупинками потрібне авто. У Хелі залиште його на парковці й пройдіть останні три точки пішки.",

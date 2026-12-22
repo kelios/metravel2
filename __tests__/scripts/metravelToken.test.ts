@@ -790,3 +790,48 @@ it('different timezone and locale children identify the same live owner and pres
     await Promise.allSettled(children.map(({ finished }) => finished))
   }
 }, 15000)
+
+// #5266: запрос с файлами ждёт дольше обычного — 15 секунд не хватало обложке и
+// финальному видео, и таймер рвал соединение уже после приёма тела сервером.
+describe('request timeout: multipart upload vs ordinary request (#5266)', () => {
+  const never = () => new Promise(() => undefined)
+  const slowSession = (options: Record<string, unknown>) => {
+    const fetchImpl = jest.fn(async (url: string, init: any) => {
+      if (me(url)) return response(200, { id: 104 })
+      return init.method === 'PATCH' ? never() : response(200, {})
+    })
+    return { fetchImpl, auth: session(fetchImpl, { sources: [{ kind: 'value', value: 'valid' }], ...options }) }
+  }
+  const form = () => {
+    const body = new FormData()
+    body.append('video', new File(['fixture-video'], 'finale.mp4', { type: 'video/mp4' }))
+    return body
+  }
+
+  it('multipart uses its own longer limit; a JSON write keeps the ordinary one', async () => {
+    const { auth } = slowSession({ timeoutMs: 40, uploadTimeoutMs: 400 })
+
+    const jsonStarted = Date.now()
+    await expect(auth.request('/api/quest-finales/7/', { method: 'PATCH', json: { text: 'x' } })).rejects.toMatchObject({ reason: 'timeout' })
+    const jsonElapsed = Date.now() - jsonStarted
+
+    const uploadStarted = Date.now()
+    await expect(auth.request('/api/quest-finales/7/', { method: 'PATCH', body: form() })).rejects.toMatchObject({ reason: 'timeout' })
+    const uploadElapsed = Date.now() - uploadStarted
+
+    expect(jsonElapsed).toBeLessThan(300)
+    expect(uploadElapsed).toBeGreaterThanOrEqual(380)
+  })
+
+  it('caps: ordinary 15 s, upload 5 min; the upload limit never leaks into token verification', async () => {
+    const calls: Array<{ url: string; startedAt: number }> = []
+    const fetchImpl = jest.fn(async (url: string) => { calls.push({ url, startedAt: Date.now() }); return me(url) ? never() : response(200, {}) })
+    const auth = session(fetchImpl, { sources: [{ kind: 'value', value: 'valid' }], refreshPolicy: 'never', timeoutMs: 40, uploadTimeoutMs: 5000 })
+
+    const started = Date.now()
+    await expect(auth.request('/api/quest-finales/7/', { method: 'PATCH', body: form() })).rejects.toMatchObject({ reason: 'timeout', operation: 'request' })
+    // Проверка токена зависла: отказ пришёл по обычному пределу, а не по пределу загрузки.
+    expect(Date.now() - started).toBeLessThan(1000)
+    expect(calls.map((call) => call.url.replace('https://token.test', ''))).toEqual(['/api/user/me/'])
+  })
+})

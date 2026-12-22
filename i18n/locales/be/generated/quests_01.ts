@@ -318,6 +318,7 @@ export const questsGenerated1 = {
   "components.quests.questWizardStepCard.nextLegNote": "Наступная кропка: {{value1}}.",
   "components.quests.questWizardStepCard.apple_maps_7e7eb0fd": "Apple Maps",
   "components.quests.questWizardStepCard.bilety_e9c72fb2": "Квіткі",
+  "components.quests.questWizardStepCard.poiPrice": "Цана",
   "components.quests.questWizardStepCard.chasy_raboty_64c942b8": "Гадзіны працы",
   "components.quests.questWizardStepCard.continueToFinale": "Перайсці да фіналу",
   "components.quests.questWizardStepCard.continueToNextStep": "Наступны крок",

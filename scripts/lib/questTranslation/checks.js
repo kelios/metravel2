@@ -23,6 +23,7 @@
 const crypto = require('crypto')
 const { findQuestBundleSpoilerLeaks } = require('../questSpoilerGuard')
 const { leadingOrdinal } = require('../questStepTitleNumber')
+const { hasQuestOptionalTitleMarker } = require('../../../utils/questOptionalTitleMarker')
 const { describeMismatch, findUiLabelMismatches } = require('./uiLabels')
 
 const EXACT_ANSWER_TYPES = new Set(['exact', 'exact_any'])
@@ -226,6 +227,31 @@ function checkHintLeak(label, sourceStep, step) {
     : { ok: false, detail: `${label}: подсказка выдаёт ответ «${leaked[0]}»` }
 }
 
+// Роли, при которых плашку «Точка по желанию» интерфейс не рисует: пометка в
+// названии такой точки — обычные слова. Пустая роль (API не разметил точку или
+// задание собрано до #5282) остаётся под проверкой: бэкенд выводит `optional`
+// сам, и дубль появился бы без нового перевода.
+const NON_OPTIONAL_ROLES = new Set(['start', 'required', 'final'])
+
+/**
+ * Пометка «по желанию» в названии точки переживает перевод (#5282).
+ *
+ * Интерфейс прячет плашку роли, только если пометку в названии узнаёт
+ * `hasQuestOptionalTitleMarker` — та же функция, что и в приложении
+ * (`components/quests/questMapPoints.ts`). Новая формулировка переводчика
+ * («na życzenie», «at will») вернула бы двойную пометку: слова в названии и
+ * плашку рядом (#2319, #4030, #5273).
+ */
+function checkOptionalMarker(label, sourceStep, step) {
+  if (NON_OPTIONAL_ROLES.has(sourceStep.point_role)) return ''
+  if (!hasQuestOptionalTitleMarker(sourceStep.title) || hasQuestOptionalTitleMarker(step.title)) return ''
+  return (
+    `${label}: в русском названии есть пометка «по желанию», в переводе «${asText(step.title)}» она не распознана — ` +
+    'интерфейс добавит плашку роли второй пометкой. Используйте формулировку из utils/questOptionalTitleMarker.js ' +
+    'или добавьте туда новую вместе с тестом'
+  )
+}
+
 function checkKeptStep(label, existingStep, step) {
   const changed = [...STEP_FIELDS, 'origin'].filter((field) => asText(existingStep[field]) !== asText(step[field]))
   const sameVariants = JSON.stringify(existingStep.answer_variants || []) === JSON.stringify(step.answer_variants)
@@ -371,6 +397,8 @@ function runStructuralChecks({ task, translation, uiLabels = task.ui_labels || [
         ? `${label}: название начинается с порядкового номера «${ordinal.prefix.trim()}» — номер точки рисует интерфейс`
         : '',
     )
+
+    add(id, 'optional_marker', checkOptionalMarker(label, sourceStep, step))
 
     const leak = checkHintLeak(label, sourceStep, step)
     checks.push({ step_id: id, check: 'hint_leak', ok: leak.ok, detail: leak.detail })

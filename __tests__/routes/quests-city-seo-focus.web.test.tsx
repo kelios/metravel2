@@ -30,6 +30,7 @@ const WALK_MODEL = {
       sentences: ['Площадь спроектировал Микеланджело, и это его единственный градостроительный проект.'],
       openingHours: '',
       ticketPrice: '',
+      isMuseum: false,
     },
   ],
   otherPlaces: [],

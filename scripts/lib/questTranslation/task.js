@@ -139,6 +139,9 @@ function sourceStepFromBundle(step) {
     step_id: step.id,
     slug: step.step_id,
     is_intro: Boolean(step.is_intro),
+    // Роль точки нужна проверке пометки «по желанию» (`optional_marker`, #5282);
+    // в отпечаток источника она не входит — вердикты прежних переводов в силе.
+    point_role: step.is_intro ? 'start' : typeof step.point_role === 'string' ? step.point_role : '',
     title: step.title || '',
     location: step.location || '',
     story: step.story || '',

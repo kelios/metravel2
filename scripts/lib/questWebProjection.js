@@ -5,7 +5,7 @@ const { buildQuestCityLandingMeta, buildQuestSeoMetadata, buildBrandedSeoTitle, 
 const { hasQuestCityWalkIntent } = require('../../utils/questCityIntentSeo');
 const { buildQuestCityFirstChoices, QUEST_CITY_WALK_LEAD,
   QUEST_CITY_FIRST_CHOICE_HEADING, QUEST_CITY_FIRST_CHOICE_CTA } = require('../../utils/questCityIntent');
-const { getQuestIntro, getQuestSteps } = require('../../utils/questStoryText');
+const { buildQuestPointFacts, getQuestIntro, getQuestSteps } = require('../../utils/questStoryText');
 const { buildQuestCityAliasMap, buildQuestCityLandingGroups, findNearbyQuestCityGroups, questRouteKey } = require('../../utils/questCityAlias');
 const { buildQuestCountryLandingGroups, questCountryHubIndexVerdict, questCountryLandingIsLinkable, questIsoCountryCode } = require('../../utils/questCountryLanding');
 const { buildQuestCityWalkModel } = require('../../utils/questCityWalk');
@@ -23,6 +23,12 @@ const { buildQuestCityPicker, questCityPickerFacts, questCityPickerTitle, questC
 const { formatQuestDurationMinutes } = require('../../utils/durationFormat');
 
 const ORIGIN = 'https://metravel.by';
+// Подпись факта точки по его виду; `ticket` — музей, `price` — остальные места (#5290).
+const QUEST_POINT_FACT_KEYS = {
+  hours: 'quests:app.tabs.quests.city.index.walkOpeningHours',
+  ticket: 'quests:app.tabs.quests.city.index.walkTicket',
+  price: 'quests:app.tabs.quests.city.index.walkPrice',
+};
 const LOCALES = ['ru', 'be', 'uk', 'pl', 'en'];
 const FALLBACK_IMAGE = ORIGIN + '/og-home.jpg';
 const hash = (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
@@ -73,8 +79,7 @@ function buildDetail(quest, bundle, route, record, locale, city, snapshot, ssg) 
     ...(translated ? { translate: ssg.t, translatePlural: ssg.tp, locale: ssg.languageTag } : {}) });
   const path = buildQuestLocalePath(Number(route.cityId), route.questId, locale);
   const intro = introModel({ ...quest, city_name: cityName }, bundle, ssg);
-  const digest = buildQuestRouteDigest(bundle, (kind, value) => ssg.t(
-    kind === 'hours' ? 'quests:app.tabs.quests.city.index.walkOpeningHours' : 'quests:app.tabs.quests.city.index.walkTicket', { value1: value }));
+  const digest = buildQuestRouteDigest(bundle, (kind, value) => ssg.t(QUEST_POINT_FACT_KEYS[kind], { value1: value }));
   const sections = [];
   if (digest.length) sections.push(detailSection('route', ssg.t('seoSsg:questDetail.routeHeading'), [ssg.t('seoSsg:questDetail.routeLead')],
     digest.map((point) => item(point.location ? `${point.title} — ${point.location}` : point.title,
@@ -161,7 +166,7 @@ function buildCity(city, bundles, travels, countries, ssg, metaInputs) {
   if (walk.places.length) sections.push(section(`Что увидите по дороге: ${name}`, [
     'Точки маршрутов — реальные места города. Ниже — заметки о них из самих квестов: что это за места и чем они интересны. Заданий и ответов здесь нет.',
   ], walk.places.map((place) => item(place.location ? `${place.title} — ${place.location}` : place.title, null,
-    place.sentences.join(' '), [place.openingHours && `Часы работы: ${place.openingHours}`, place.ticketPrice && `Билет: ${place.ticketPrice}`].filter(Boolean).join(' · ')))));
+    place.sentences.join(' '), buildQuestPointFacts(place).join(' · ')))));
   if (walk.routes.length) sections.push(section('Как устроены маршруты', walk.routes.map((route) => {
     const difficulty = { easy: 'лёгкая', medium: 'средняя', hard: 'сложная' }[route.difficulty];
     const duration = formatQuestDuration(route.durationMin, ssg);

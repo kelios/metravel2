@@ -61,6 +61,7 @@ const WALK = {
       sentences: ['Площадь перестроил Микеланджело, и это его единственный градостроительный проект.'],
       openingHours: 'вт–вс 09:30–19:30',
       ticketPrice: '16 евро',
+      isMuseum: true,
     },
   ],
   otherPlaces: ['Римский форум'],
@@ -81,6 +82,15 @@ const WALK = {
 }
 
 describe('QuestCityLandingSections', () => {
+  // #5290: «Билет» — только музею; у кафе с заполненной ценой подпись нейтральная.
+  it('подписывает цену кафе «Цена», а не «Билет»', async () => {
+    const cafe = { ...WALK.places[0], title: 'Пышечная', location: '', ticketPrice: 'оплата по меню', isMuseum: false }
+    await render(<QuestCityLandingSections city={CITY} nearbyCities={[]} walk={{ ...WALK, places: [cafe] }} />)
+
+    expect(screen.getByText('Цена: оплата по меню')).toBeTruthy()
+    expect(screen.queryByText('Билет: оплата по меню')).toBeNull()
+  })
+
   it('показывает заметки о местах и структуру маршрута теми же фразами, что и SSG', async () => {
     await render(<QuestCityLandingSections city={CITY} nearbyCities={[]} walk={WALK} />)
 

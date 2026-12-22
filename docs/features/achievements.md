@@ -94,9 +94,9 @@ BadgeMedal → imageUrl ? ImageCardMedia : BadgeEmblem (SVG)
 | `components/achievements/PlaceFirstBadgeCard.tsx` | 159 | карточка первооткрытого места (views/saves/visits) |
 | `components/achievements/RankBar.tsx` | 157 | уровень/титул + XP-полоса, три режима `max|progress|unknown` |
 | `components/achievements/ActivityProgressionSection.tsx` | 154 | блок линеек + аналитика level-up |
-| `components/achievements/PlaceFirstBadgeToast.tsx` | 145 | unlock-тост первооткрывателя |
+| `components/achievements/PlaceFirstBadgeToast.tsx` | 147 | unlock-тост первооткрывателя |
 | `components/achievements/RareAwardCard.tsx` | 141 | редкая награда: медаль из `rareAwardToBadge` + шаринг |
-| `components/achievements/BadgeUnlockToast.tsx` | 167 | unlock-тост значка: поверх экрана или в потоке (`placement`) |
+| `components/achievements/BadgeUnlockToast.tsx` | 170 | unlock-тост значка: поверх экрана или в потоке (`placement`) |
 | `components/achievements/CharacterPathChoice.tsx` | 120 | выбор пути (4 ветки) |
 | `components/achievements/AwardsHub.tsx` | 119 | единая карточка «Награды» с 4 под-вкладками |
 | `components/achievements/AwardsTabBar.tsx` | 111 | таб-бар хаба |
@@ -128,7 +128,9 @@ BadgeMedal → imageUrl ? ImageCardMedia : BadgeEmblem (SVG)
 | `api/gamificationMock.ts` | 193 | моки place-first / прогрессии / персонажа |
 | `hooks/useAchievementsApi.ts` | 278 | React Query хуки badges/peer/rare + мутации |
 | `hooks/useGamification.ts` | 258 | хуки place-first/прогрессии/персонажа + засев кэшей |
+| `hooks/useSeenAwards.ts` | 32 | память показанных наград текущего пользователя (`null`, пока не прочитана) |
 | `utils/achievementShare.ts` | 65 | UTM-ссылки шаринга (`buildShareLink`, `buildShareUtm`) |
+| `utils/awardToastSeen.ts` | 88 | постоянная отметка «о награде сказано» для unlock-тостов (#5291) |
 | `utils/gamificationAnalytics.ts` | 102 | 7 трекеров без PII |
 
 ## Модель данных
@@ -342,14 +344,23 @@ fallback приходят с сервера без клиентского пер
 Выдача значков — целиком бэкенд (`AchievementEngine`, см. `docs/ACHIEVEMENTS_DESIGN.md` §4).
 Фронт узнаёт о новых значках через `recently_earned` в `/achievements/me/`.
 
-`BadgeUnlockToast`: берёт первый элемент `recentlyEarned`, которого нет в
-модульном `Set<number> shownBadgeIds`, показывает 4500 мс с fade+spring, тап
-закрывает. Сет живёт в памяти модуля — при полной перезагрузке страницы тост может
-показаться повторно (осознанное упрощение v1). `PlaceFirstBadgeToast` устроен так же,
-но фильтрует по `isFresh` (бэк ставит флаг для открытых за сутки) и дополнительно
-шлёт `trackPlaceFirstBadgeEarned`. Оба смонтированы в `ProfileScreen` с
-`enabled={activeTab === 'overview'}`; `BadgeUnlockToast` ещё и в адвенте и на
-финале квеста.
+`BadgeUnlockToast`: берёт первый элемент `recentlyEarned`, о котором игроку ещё
+не сказано, показывает 4500 мс с fade+spring, тап закрывает. `recently_earned` —
+это всё выданное за сутки, а не «новое», поэтому отметка «сказано» постоянная
+(#5291): `utils/awardToastSeen.ts` хранит её в AsyncStorage по ключу пользователя
+(`metravel:awardToastSeen:v1:<userId>`), ключ выдачи — значок и дата `earnedAt`
+(повторная выдача объявляется заново), записи старше недели отбрасываются.
+Память читает `hooks/useSeenAwards.ts`; пока она не прочитана или пользователь
+неизвестен, тост молчит. Хранилище недоступно — остаётся память процесса, и
+повтор возможен после перезагрузки. Отметка локальная: на втором устройстве в
+те же сутки тост покажется ещё раз, как и в уже открытой второй вкладке — она
+прочитала память до отметки первой. `PlaceFirstBadgeToast` пользуется той же
+памятью, фильтрует по `isFresh` и дополнительно шлёт `trackPlaceFirstBadgeEarned` —
+тоже один раз. Бэкенд поле `is_fresh` в `place-badges` сейчас не отдаёт (в его коде
+поля нет), поэтому на живых данных этот тост не появляется. Оба смонтированы
+в `ProfileScreen` с `enabled={activeTab === 'overview'}`; `BadgeUnlockToast` ещё и
+в адвенте и на финале квеста. Новый тост о награде берёт ту же память, а не
+заводит свой набор «показанных» в модуле.
 
 У `BadgeUnlockToast` два размещения (`placement`, #5270). `overlay` (по
 умолчанию) — тост поверх экрана у верхнего края, для экрана с шапкой наверху:
@@ -444,6 +455,9 @@ Locked-значок: `opacity 0.5` + скрим + бейдж-замок в уг�
   `ProgressionLineBar.test.tsx`, `RareAwardCard.test.tsx`,
   `AdminGrantRareAward.test.tsx`, `CharacterProfileCard.test.tsx`,
   `ShareBadgeSheet.test.tsx`, `ShareCardPreview.test.tsx`, `AwardsHub.test.tsx`.
+- Unlock-тосты: `BadgeUnlockToast.test.tsx` и `PlaceFirstBadgeToast.test.tsx` в
+  `__tests__/components/achievements/`, память показанного —
+  `__tests__/utils/awardToastSeen.test.ts`.
 - Встройки: `__tests__/components/travel/AuthorCard.achievements.test.tsx`,
   `__tests__/components/profile/RankProgressCard.test.tsx`,
   `__tests__/api/user.mapProfileRank.test.ts`.
@@ -454,7 +468,7 @@ Locked-значок: `opacity 0.5` + скрим + бейдж-замок в уг�
   `guard:external-links` (шеринг), `guard:touch-targets`.
 
 Не покрыто автотестами: rollback оптимистичного peer-toggle против живого сервера,
-поведение `PlaceFirstBadgeToast`, реальный `createShareCard` против бэка.
+реальный `createShareCard` против бэка.
 
 ## Известные ловушки
 
@@ -511,8 +525,8 @@ Locked-значок: `opacity 0.5` + скрим + бейдж-замок в уг�
    состояние не проверено.
 3. **Приходят ли `rare_awards` / `character` / `progression_lines` top-level в
    каждом прод-ответе** или fallback-запросы регулярно срабатывают.
-4. **Реально ли включён `is_fresh` у place-first бейджей на бэке** — от него зависит
-   единственный триггер `PlaceFirstBadgeToast`.
+4. **Нужен ли `is_fresh` у place-first бейджей.** Бэкенд поле не отдаёт, а это
+   единственный триггер `PlaceFirstBadgeToast`: тост и его событие не срабатывают.
 5. **Обновление `/achievements/me/` после публикации статьи или лайка.**
    Для pioneer-квеста и award mutations есть all-locale invalidation; остальные
    действия всё ещё зависят от `staleTime` 5 минут и кэша бэка (`ACH-CACHE-001`).

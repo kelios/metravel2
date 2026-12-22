@@ -7,6 +7,7 @@ export type QuestCityWalkPlace = {
   sentences: string[]
   openingHours: string
   ticketPrice: string
+  isMuseum: boolean
 }
 
 export type QuestCityWalkRoute = {

@@ -143,7 +143,8 @@ Jest/static checks ниже можно запускать до review; browser/e
   режим «unknown» когда `nextLevelMinPoints=null`.
 - `AchievementsSection` (свой профиль) / `UserAchievementsSection` (чужой).
 - `AchievementsGalleryModal` — шит со всеми значками по категориям.
-- `BadgeUnlockToast` — тост на `recentlyEarned` (24ч), сессионный анти-повтор.
+- `BadgeUnlockToast` — тост на `recentlyEarned` (24ч); анти-повтор постоянный, по
+  пользователю (`hooks/useSeenAwards.ts` → `utils/awardToastSeen.ts`, #5291).
 - `PeerBadgeGiveButton` + `PeerBadgePickerSheet` — выдача peer-наград.
 - `PeerBadgeReceivedRow` — ряд полученных peer-значков со счётчиком.
 - `badgeVisuals.ts` — `TIER_VISUALS` (ring/highlight/shade + русский лейбл),

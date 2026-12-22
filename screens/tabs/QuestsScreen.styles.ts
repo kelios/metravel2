@@ -692,11 +692,12 @@ export function getStyles(colors: ThemedColors, screenWidth: number, screenHeigh
             fontSize: badgeFontSize,
             fontWeight: '600',
         },
-        // Бейдж тематической подборки (#2377) — тот же стек, свой цвет.
+        // Бейдж тематической подборки (#2377): левый нижний угол кадра, вне правого
+        // стека статусов (#5287) — верх и середина обложки остаются открытыми.
         questCardThemeBadge: {
             position: 'absolute',
-            top: spacing.sm,
-            right: spacing.sm,
+            bottom: spacing.sm,
+            left: spacing.sm,
             backgroundColor: 'rgba(94, 53, 177, 0.95)',
             paddingHorizontal: spacing.sm,
             paddingVertical: 4,
@@ -705,9 +706,8 @@ export function getStyles(colors: ThemedColors, screenWidth: number, screenHeigh
             alignItems: 'center',
             gap: 4,
             zIndex: 6,
-            // Четвёртый бейдж правого стека с самой длинной подписью: ширина
-            // ограничена, чтобы не наехать на левый бейдж и кнопку «Играть».
-            maxWidth: '55%',
+            // Самая длинная подпись карточки: одна строка, не шире кадра с полями.
+            maxWidth: '85%',
             ...questCardBikeBadgeWebStyle,
         },
         questCardThemeText: {

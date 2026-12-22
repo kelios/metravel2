@@ -419,6 +419,28 @@ describe('QuestCard', () => {
         expect(free.queryByTestId('quest-card-ticket-krakow-dragon')).toBeNull();
     });
 
+    // #5287: подборка не входит в правый стек статусов — карточка не сдвигает её
+    // вниз под сложность, возраст, «Вело» и билет, место задаёт один стиль.
+    it('keeps the theme badge out of the right status stack (#5287)', async () => {
+        const marked = { questCardThemeBadge: { marker: 'theme-badge' } };
+        const stackStyles = new Proxy(marked, {
+            get: (target, key) => (key in target ? target[key as keyof typeof target] : {}),
+        });
+        const { getByTestId } = await renderWithQueryClient(
+            <QuestCard
+                styles={stackStyles as never}
+                cardWidth={340}
+                cityId="krakow"
+                quest={makeQuest({ tags: ['detective', 'kids', 'bike'], difficulty: 'easy' })}
+            />,
+        );
+        const badge = getByTestId('quest-card-theme-krakow-dragon');
+        const style = StyleSheet.flatten(badge.props.style) as Record<string, unknown>;
+        expect(style.marker).toBe('theme-badge');
+        expect(style.top).toBeUndefined();
+        expect(style.right).toBeUndefined();
+    });
+
     it('passes a resized proxy cover URL to native image instead of the full-size original', async () => {
         (Platform as { OS: string }).OS = 'android';
         const prevApiUrl = process.env.EXPO_PUBLIC_API_URL;

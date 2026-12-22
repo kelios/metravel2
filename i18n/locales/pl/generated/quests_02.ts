@@ -144,6 +144,7 @@ export const questsGenerated2 = {
   "app.tabs.quests.city.index.walkLead": "Punkty tras to prawdziwe miejsca w mieście. Poniżej notatki o nich z samych questów: co to za miejsca i czym są ciekawe. Zadań ani odpowiedzi tu nie ma.",
   "app.tabs.quests.city.index.walkOpeningHours": "Godziny otwarcia: {{value1}}",
   "app.tabs.quests.city.index.walkTicket": "Bilet: {{value1}}",
+  "app.tabs.quests.city.index.walkPrice": "Cena: {{value1}}",
   "app.tabs.quests.city.index.helWalking": "Pieszo",
   "app.tabs.quests.city.index.helDriving": "Samochodem z pieszym finałem",
   "app.tabs.quests.city.index.helDrivingDetails": "To całodniowy quest samochodowy: między przystankami potrzebujesz auta. W Helu zostaw je na parkingu i przejdź trzy ostatnie punkty pieszo.",

@@ -231,7 +231,7 @@ export const travelGenerated1 = {
   "components.travel.AuthorCard.vse_puteshestviya_12f54fe6": "All trips",
   "components.travel.AuthorCard.vse_puteshestviya_avtora_c1a08fb2": "All the author's travels",
   "components.travel.AuthorCard.youtube_4c46f92a": "YouTube",
-  "components.travel.AuthorCard.znachki_avtora_19b1ed31": "Author icons",
+  "components.travel.AuthorCard.znachki_avtora_19b1ed31": "Author badges",
   "components.travel.CommentForm.napisat_kommentariy_a7fcfc3e": "Write a comment...",
   "components.travel.CommentForm.otmenit_74db5ada": "Cancel",
   "components.travel.CommentForm.otpravit_kommentariy_6c9d6765": "Post a comment",

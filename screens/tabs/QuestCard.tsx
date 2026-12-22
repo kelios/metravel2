@@ -380,15 +380,11 @@ function QuestCard({
                     </View>
                 )}
 
+                {/* Подборка — не статус квеста и самая длинная подпись: в правом стеке
+                    она вставала вторым рядом на полкадра и закрывала главный объект
+                    обложки (#5287). Её место — левый нижний угол кадра, вне стеков. */}
                 {theme && (
-                    <View
-                        style={[
-                            styles.questCardThemeBadge,
-                            // Тот же правый стек бейджей: ниже сложности, возраста, «Вело» и билета.
-                            { top: 8 + (difficultyInfo ? 36 : 0) + (ageBadgeLabel ? 36 : 0) + (isBike ? 36 : 0) + (needsTicket ? 36 : 0) },
-                        ]}
-                        testID={`quest-card-theme-${quest.id}`}
-                    >
+                    <View style={styles.questCardThemeBadge} testID={`quest-card-theme-${quest.id}`}>
                         <NavigationIcon name={theme.icon} size={12} color={colors.textOnDark} />
                         <Text style={styles.questCardThemeText} numberOfLines={1}>
                             {theme.label}

@@ -144,6 +144,7 @@ export const questsGenerated2 = {
   "app.tabs.quests.city.index.walkLead": "Route stops are real places in the city. Below are notes about them taken from the quests themselves: what these places are and why they are interesting. No tasks or answers here.",
   "app.tabs.quests.city.index.walkOpeningHours": "Opening hours: {{value1}}",
   "app.tabs.quests.city.index.walkTicket": "Ticket: {{value1}}",
+  "app.tabs.quests.city.index.walkPrice": "Price: {{value1}}",
   "app.tabs.quests.city.index.helWalking": "On foot",
   "app.tabs.quests.city.index.helDriving": "By car, finishing on foot",
   "app.tabs.quests.city.index.helDrivingDetails": "This is a full-day driving quest: you need a car between stops. Park in Hel and walk to the last three stops.",

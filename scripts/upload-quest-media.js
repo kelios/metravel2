@@ -20,6 +20,7 @@ const fs = require('fs');
 const path = require('path');
 
 const { describeQuestCoverVerdict, inspectQuestCover } = require('./lib/questCoverAspect');
+const { describeWriteOutcome, writeMediaWithOutcome } = require('./lib/questMediaWriteOutcome');
 
 const args = process.argv.slice(2);
 const { isDryRun } = require('./lib/one-off-write-mode').resolveOneOffWriteMode(args, { script: __filename, valueFlags: ['api-url', 'token'] });
@@ -117,7 +118,7 @@ async function uploadFile(url, fieldName, filePath, extraFields = {}) {
 
     if (!response.ok) {
         const text = await response.text();
-        throw new Error(`HTTP ${response.status}: ${text}`);
+        throw Object.assign(new Error(`HTTP ${response.status}: ${text}`), { status: response.status });
     }
 
     return response.json();
@@ -281,17 +282,22 @@ async function main() {
                 // Пробуем загрузить cover через multipart PATCH
                 if (coverAllowed) {
                     try {
-                        await uploadFile(
-                            `${API_BASE}/api/quests/${questDbId}/`,
-                            'cover_image',
-                            coverPath
-                        );
-                        const updated = await fetchQuestBundle(quest.quest_id);
-                        if (typeof updated.cover_url !== 'string' || !updated.cover_url.trim()
-                            || updated.cover_url === bundle.cover_url) {
-                            throw new Error('после PATCH cover_url отсутствует или не изменился; загрузка не подтверждена');
+                        // #5266: PATCH уходит один раз; исход — по смене `cover_url`, в том
+                        // числе когда ответа не дождались, а сервер файл уже принял.
+                        const outcome = await writeMediaWithOutcome({
+                            before: { cover_url: bundle.cover_url },
+                            readState: () => fetchQuestBundle(quest.quest_id),
+                            write: () => uploadFile(
+                                `${API_BASE}/api/quests/${questDbId}/`,
+                                'cover_image',
+                                coverPath
+                            ),
+                            fields: ['cover_url'],
+                        });
+                        if (outcome.outcome !== 'written') {
+                            throw new Error(`загрузка не подтверждена — ${describeWriteOutcome(outcome)}`);
                         }
-                        console.log(`  ✅ cover загружен`);
+                        console.log(`  ✅ cover загружен${outcome.timedOut ? ` — ${describeWriteOutcome(outcome)}` : ''}`);
                     } catch (err) {
                         reportFailure(quest.quest_id, 'cover', err.message);
                     }

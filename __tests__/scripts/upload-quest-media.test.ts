@@ -49,6 +49,13 @@ function run(mode: string, args: string[] = ['--apply']) {
       if (method === 'PATCH') {
         if (mode === 'patch-fails' && url.includes('/101/')) return fail(400);
         const id = url.includes('/101/') ? 101 : 102;
+        // #5266: ответа не дождались. В одном случае сервер файл принял, в другом — нет.
+        if (mode === 'timeout-lost') throw Object.assign(new Error('timeout'), { name: 'TimeoutError' });
+        if (mode === 'gateway-written') { saved.set(id, true); return fail(504); }
+        if (mode === 'timeout-written') {
+          saved.set(id, true);
+          throw Object.assign(new TypeError('fetch failed'), { cause: { code: 'UND_ERR_HEADERS_TIMEOUT' } });
+        }
         if (fields.includes('cover_image') && mode !== 'ignored') saved.set(id, true);
         // Ответ PATCH намеренно не содержит cover_url — так устроен write serializer.
         return ok({ id, cover_image: '/stored.png' });
@@ -61,7 +68,7 @@ function run(mode: string, args: string[] = ['--apply']) {
     };
   `);
   const result = runNodeCli(['--require', preload, path.join(dir, 'scripts/upload-quest-media.js'),
-    '--api-url=http://localhost:8000', ...args]);
+    '--api-url=http://localhost:8000', ...args], { QUEST_MEDIA_CONFIRM_DELAY_MS: '0' });
   return { ...result, calls: JSON.parse(fs.readFileSync(path.join(dir, 'calls.json'), 'utf8')) };
 }
 
@@ -83,6 +90,28 @@ it.each(['ignored', 'empty', 'readback-fails'])('не выдаёт успех, �
   expect(result.stdout).not.toContain('✅ cover загружен');
   expect(result.stdout).not.toContain('альтернативный подход');
   expect(result.stderr).toContain('Не подтверждено загрузок: 2');
+});
+
+// #5266: таймаут ответа — не отказ записи. Исход говорит контрольное чтение, PATCH не повторяется.
+it.each(['timeout-written', 'gateway-written'])('таймаут ответа, запись прошла: «записано» по смене cover_url и ни одного повторного PATCH: %s', (mode) => {
+  const result = run(mode);
+  expect(result.status).toBe(0);
+  expect(result.stdout.match(/✅ cover загружен — ответ не получен, но запись прошла/g)).toHaveLength(2);
+  expect(result.stdout).toContain('Повторно не загружать');
+  expect(result.calls.map((call: { method: string }) => call.method)).toEqual([
+    'GET', 'PATCH', 'GET', 'GET', 'PATCH', 'GET',
+  ]);
+});
+
+it('таймаут ответа, запись не прошла: «не записано» после трёх контрольных чтений, PATCH один', () => {
+  const result = run('timeout-lost');
+  expect(result.status).toBe(1);
+  expect(result.stdout).not.toContain('✅ cover загружен');
+  expect(result.stderr).toContain('запись не прошла: адреса файлов прежние (cover_url), контрольных чтений: 3');
+  expect(result.stderr).toContain('Не подтверждено загрузок: 2');
+  expect(result.calls.map((call: { method: string }) => call.method)).toEqual([
+    'GET', 'PATCH', 'GET', 'GET', 'GET', 'GET', 'PATCH', 'GET', 'GET', 'GET',
+  ]);
 });
 
 it('продолжает следующий квест после отказа PATCH, сохраняя ошибочный exit code', () => {

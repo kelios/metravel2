@@ -117,6 +117,11 @@ function createTokenSession(options = {}) {
   const verifiedIdentities = new Set()
   const family = `${origin}|qa104|${path.resolve(homeDir)}`
   const timeoutMs = Math.min(15000, options.timeoutMs || 15000)
+  // Запрос с файлами (multipart) ждёт дольше: обложка или финальное видео на
+  // 2–3 МБ по медленному каналу не укладывались в 15 секунд, и таймер рвал
+  // соединение уже после приёма тела сервером (#5266). Проверка токена, вход и
+  // обычные запросы остаются на прежнем пределе.
+  const uploadTimeoutMs = Math.min(300000, options.uploadTimeoutMs || 120000)
   const refreshTimeoutMs = Math.min(40000, options.refreshTimeoutMs || 40000)
 
   async function verify(token, deadline) {
@@ -215,7 +220,7 @@ function createTokenSession(options = {}) {
       }
       const response = await trustedRequest(origin, endpoint, {
         method, headers: { ...headers, Authorization: `Token ${token}` }, body: frozen.bytes, signal: init.signal,
-      }, { fixture, timeoutMs })
+      }, { fixture, timeoutMs: /^multipart\/form-data/i.test(frozen.contentType || '') ? uploadTimeoutMs : timeoutMs })
       if (response.status !== 401) return response
       rejected.add(token); verified.delete(token); current = null
       if (attempt || !canRefresh) throw new TokenError('authentication', { operation: 'request', status: 401 })

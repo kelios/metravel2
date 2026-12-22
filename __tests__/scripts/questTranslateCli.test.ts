@@ -321,8 +321,8 @@ describe('check', () => {
   it('зелёный перевод: отчёт по каждому шагу, checks в файле, задание проверяющему', async () => {
     await prepareAndTranslate()
     await cli(['check', ...QUEST])
-    expect(logged()).toMatch(/ok\s+шаг «intro»: 9\/9/)
-    expect(logged()).toMatch(/ok\s+шаг «1-gate»: 9\/9/)
+    expect(logged()).toMatch(/ok\s+шаг «intro»: 10\/10/)
+    expect(logged()).toMatch(/ok\s+шаг «1-gate»: 10\/10/)
     expect(logged()).toContain('без её вердикта публикация закрыта')
     expect(readArtifact('.json').checks.every((entry: Json) => entry.ok)).toBe(true)
     expect(readArtifact('.review-task.json').translation_sha256).toBe(

@@ -269,6 +269,8 @@ function buildQuestCityWalkModel(quests, bundles, options = {}) {
         sentences: hidden ? [] : questPointWalkSentences(step, sentenceLimit, questAnswers),
         openingHours: poi.openingHours,
         ticketPrice: poi.ticketPrice,
+        // По типу места строка цены подписана «Билет» или «Цена» (#5290).
+        isMuseum: poi.isMuseum,
       });
     }
 

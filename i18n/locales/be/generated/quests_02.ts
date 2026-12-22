@@ -144,6 +144,7 @@ export const questsGenerated2 = {
   "app.tabs.quests.city.index.walkLead": "Кропкі маршрутаў — рэальныя мясціны горада. Ніжэй — нататкі пра іх з саміх квэстаў: што гэта за мясціны і чым яны цікавыя. Заданняў і адказаў тут няма.",
   "app.tabs.quests.city.index.walkOpeningHours": "Гадзіны працы: {{value1}}",
   "app.tabs.quests.city.index.walkTicket": "Білет: {{value1}}",
+  "app.tabs.quests.city.index.walkPrice": "Цана: {{value1}}",
   "app.tabs.quests.city.index.helWalking": "Пешшу",
   "app.tabs.quests.city.index.helDriving": "На аўтамабілі, фініш пешшу",
   "app.tabs.quests.city.index.helDrivingDetails": "Гэта аўтамабільны квэст на цэлы дзень: паміж прыпынкамі патрэбны аўтамабіль. У Хэлі пакіньце яго на стаянцы і прайдзіце апошнія тры кропкі пешшу.",

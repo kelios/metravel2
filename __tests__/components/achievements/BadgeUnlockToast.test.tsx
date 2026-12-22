@@ -6,11 +6,18 @@
  * «Первопроходец», то есть результат, ради которого открыт экран.
  */
 import { Animated, StyleSheet } from 'react-native'
+import AsyncStorage from '@react-native-async-storage/async-storage'
 import { act, fireEvent, render } from '@testing-library/react-native'
 
 import Toast from '@/components/achievements/BadgeUnlockToast'
+import { __resetSeenAwardsMemoryForTests } from '@/utils/awardToastSeen'
 
 const mockUseMyAchievements = jest.fn()
+const mockOwner = jest.fn<string | null, []>()
+
+jest.mock('@/hooks/useQueryOwner', () => ({
+  useQueryOwner: () => mockOwner(),
+}))
 
 jest.mock('@/hooks/useAchievementsApi', () => ({
   useMyAchievements: (...args: unknown[]) => mockUseMyAchievements(...args),
@@ -18,8 +25,8 @@ jest.mock('@/hooks/useAchievementsApi', () => ({
 
 jest.mock('@/components/achievements/BadgeMedal', () => () => null)
 
-// Показанные значки модуль помнит до перезагрузки: у каждого теста свои id.
-const badge = (id: number, name: string) => ({ badge: { id, name }, earnedAt: '2026-12-22T09:00:00Z' })
+// Показанные значки помнит хранилище пользователя: у каждого теста свои id.
+const badge = (id: number, name: string, earnedAt = '2026-12-22T09:00:00Z') => ({ badge: { id, name }, earnedAt })
 
 const flat = (node: { props: { style?: unknown } }) => StyleSheet.flatten(node.props.style as never) as Record<string, unknown>
 
@@ -27,6 +34,8 @@ describe('BadgeUnlockToast placement (#5270)', () => {
   beforeEach(() => {
     jest.useFakeTimers()
     mockUseMyAchievements.mockReset()
+    mockOwner.mockReset()
+    mockOwner.mockReturnValue('104')
   })
 
   afterEach(() => {
@@ -124,5 +133,94 @@ describe('BadgeUnlockToast placement (#5270)', () => {
     const view = await render(<Toast placement="inline" />)
 
     expect(view.queryByTestId('badge-unlock-toast')).toBeNull()
+  })
+
+  // Сервер держит значок в `recentlyEarned` сутки. «Перезагрузка страницы» в тесте —
+  // пустая память процесса при том же хранилище.
+  describe('значок объявляется один раз (#5291)', () => {
+    const reload = () => __resetSeenAwardsMemoryForTests()
+
+    it('значок выдан сейчас → тост есть', async () => {
+      mockUseMyAchievements.mockReturnValue({ data: { recentlyEarned: [badge(20, 'Городская серия')] } })
+      const view = await render(<Toast placement="inline" />)
+
+      expect(view.getByText('Городская серия')).toBeTruthy()
+    })
+
+    it('значок уже показан → после перезагрузки на финале другого квеста тоста нет', async () => {
+      mockUseMyAchievements.mockReturnValue({ data: { recentlyEarned: [badge(21, 'Городская серия')] } })
+      const first = await render(<Toast placement="inline" />)
+      expect(first.getByText('Городская серия')).toBeTruthy()
+      await first.unmount()
+
+      reload()
+      const second = await render(<Toast placement="inline" />)
+      expect(second.queryByTestId('badge-unlock-toast')).toBeNull()
+
+      reload()
+      const profile = await render(<Toast />)
+      expect(profile.queryByTestId('badge-unlock-toast')).toBeNull()
+    })
+
+    it('тот же значок, выданный заново, — новое событие', async () => {
+      mockUseMyAchievements.mockReturnValue({ data: { recentlyEarned: [badge(22, 'Адвент')] } })
+      const first = await render(<Toast placement="inline" />)
+      expect(first.getByText('Адвент')).toBeTruthy()
+      await first.unmount()
+
+      reload()
+      mockUseMyAchievements.mockReturnValue({
+        data: { recentlyEarned: [badge(22, 'Адвент', '2026-12-23T09:00:00Z')] },
+      })
+      const second = await render(<Toast placement="inline" />)
+      expect(second.getByText('Адвент')).toBeTruthy()
+    })
+
+    it('показанное одному пользователю не скрывает значок другого на том же устройстве', async () => {
+      mockUseMyAchievements.mockReturnValue({ data: { recentlyEarned: [badge(23, 'Два региона')] } })
+      const first = await render(<Toast />)
+      expect(first.getByText('Два региона')).toBeTruthy()
+      await first.unmount()
+
+      reload()
+      mockOwner.mockReturnValue('1')
+      const second = await render(<Toast />)
+      expect(second.getByText('Два региона')).toBeTruthy()
+    })
+
+    it('ушёл до смены значка → непоказанный значок остаётся новым', async () => {
+      mockUseMyAchievements.mockReturnValue({
+        data: { recentlyEarned: [badge(25, 'Два региона'), badge(26, 'Первый квест')] },
+      })
+      const first = await render(<Toast placement="inline" />)
+      expect(first.getByText('Два региона')).toBeTruthy()
+      await first.unmount()
+
+      reload()
+      const second = await render(<Toast />)
+      expect(second.getByText('Первый квест')).toBeTruthy()
+    })
+
+    it('память ещё читается → тоста нет, прочитана → новый значок объявлен', async () => {
+      reload()
+      let finishRead: (raw: string | null) => void = () => {}
+      jest.mocked(AsyncStorage.getItem).mockImplementationOnce(
+        () => new Promise((resolve) => { finishRead = resolve }),
+      )
+      mockUseMyAchievements.mockReturnValue({ data: { recentlyEarned: [badge(27, 'Два региона')] } })
+      const view = await render(<Toast placement="inline" />)
+      expect(view.queryByTestId('badge-unlock-toast')).toBeNull()
+
+      await act(async () => { finishRead(null) })
+      expect(view.getByText('Два региона')).toBeTruthy()
+    })
+
+    it('пользователь не известен → тоста нет', async () => {
+      mockOwner.mockReturnValue(null)
+      mockUseMyAchievements.mockReturnValue({ data: { recentlyEarned: [badge(24, 'Два региона')] } })
+      const view = await render(<Toast placement="inline" />)
+
+      expect(view.queryByTestId('badge-unlock-toast')).toBeNull()
+    })
   })
 })

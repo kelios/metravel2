@@ -318,6 +318,7 @@ export const questsGenerated1 = {
   "components.quests.questWizardStepCard.nextLegNote": "Następny punkt: {{value1}}.",
   "components.quests.questWizardStepCard.apple_maps_7e7eb0fd": "Apple Maps",
   "components.quests.questWizardStepCard.bilety_e9c72fb2": "Bilety",
+  "components.quests.questWizardStepCard.poiPrice": "Cena",
   "components.quests.questWizardStepCard.chasy_raboty_64c942b8": "Godziny otwarcia",
   "components.quests.questWizardStepCard.continueToFinale": "Przejdź do finału",
   "components.quests.questWizardStepCard.continueToNextStep": "Następny krok",
