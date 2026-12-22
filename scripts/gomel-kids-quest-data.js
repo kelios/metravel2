@@ -82,8 +82,9 @@ module.exports = [
                 point_role: 'optional',
                 poi_info: {
                     is_museum: false,
-                    opening_hours: 'ежедневно до 21:00 (Яндекс Карты, 22.12.2026)',
+                    opening_hours: 'ежедневно до 21:00',
                     ticket_price: 'вход свободный, оплата по меню',
+                    website: 'https://yandex.by/maps/org/pyshechnaya/238220455981/',
                 },
             },
             {
