@@ -40,9 +40,11 @@ const toPointId = (value: unknown): number | null => {
 
 /** Адрес возврата после входа: текущая статья плюс точка, диалог которой открыть. */
 export function buildAccessReportReturnPath(path: string, pointId: number): string {
-  const url = new URL(normalizeInternalAuthRedirect(path), 'https://metravel.by')
-  url.searchParams.set(RETURN_PARAM, String(pointId))
-  return url.pathname + url.search + url.hash
+  const [beforeHash, ...hash] = normalizeInternalAuthRedirect(path).split('#')
+  const [pathname, ...search] = beforeHash.split('?')
+  const params = new URLSearchParams(search.join('?'))
+  params.set(RETURN_PARAM, String(pointId))
+  return [`${pathname}?${params}`, ...hash].join('#')
 }
 
 /** Web: действие точки — пункт «⋯» карточки или кнопка строки списка. */

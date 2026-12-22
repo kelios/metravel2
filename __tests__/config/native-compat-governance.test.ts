@@ -315,7 +315,8 @@ describe('Native compatibility governance (docs/NATIVE_COMPAT_RULES.md)', () => 
   it('правило 4: web-роль listitem не передаётся в View без Platform-гейта', () => {
     // Прямой JSX-атрибут role="listitem" валит Android; допустим только
     // условный спред вида Platform.OS === 'web' ? ({ role: 'listitem' }) : {}.
-    const directAttr = /\brole=["']listitem["']/;
+    // `webAccessibilityProps` — только подсказка типов, платформу он не проверяет.
+    const directAttr = /\brole=["']listitem["']|webAccessibilityProps\(\{[^}]*\brole: ["']listitem["']/;
     const offenders: string[] = [];
     for (const file of sourceFiles) {
       if (/\.web\.(ts|tsx)$/.test(file)) continue;

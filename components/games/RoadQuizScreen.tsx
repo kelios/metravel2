@@ -1,7 +1,7 @@
 import Feather from '@expo/vector-icons/Feather'
 import type { Href } from 'expo-router'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Pressable, StyleSheet, Text, View, useWindowDimensions, type ViewInstance } from 'react-native'
+import { Platform, Pressable, StyleSheet, Text, View, useWindowDimensions, type ViewInstance } from 'react-native'
 
 import type { ActionListSheetItem } from '@/components/ui/ActionListSheet'
 import Button from '@/components/ui/Button'
@@ -63,7 +63,7 @@ function AnsweredChoice({ label, locale, correct, chosen, size }: {
   const marks = [chosen && t('gamesStatic:quizYourAnswer'), correct && t('gamesStatic:quizRightAnswer')].filter(Boolean).join(' · ')
 
   return (
-    <View {...webAccessibilityProps({ role: 'listitem' })} style={[styles.choice, tone]}>
+    <View {...(Platform.OS === 'web' ? { role: 'listitem' as const } : {})} style={[styles.choice, tone]}>
       {correct || chosen
         ? <Feather name={correct ? 'check-circle' : 'x-circle'} size={20} color={correct ? colors.success : colors.danger} aria-hidden />
         : <View aria-hidden style={[styles.choiceMark, { borderColor: colors.borderStrong }]} />}
