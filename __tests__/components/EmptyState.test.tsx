@@ -233,8 +233,9 @@ describe('EmptyState', () => {
       );
       for (const id of ['empty-state-action', 'empty-state-secondary-action']) {
         const style = flat(getByTestId(id));
-        expect(style).toMatchObject({ flexGrow: 1, flexShrink: 1, flexBasis: 0, paddingHorizontal: 12 });
-        expect(style.minWidth).toBeGreaterThanOrEqual(96);
+        // Узкая группа: пол — область нажатия, поля группы 8 поверх полей шкалы `sm`.
+        expect(style).toMatchObject({ flexGrow: 1, flexShrink: 1, flexBasis: 44, paddingLeft: 8, paddingRight: 8 });
+        expect(style.minWidth).toBeGreaterThan(44);
       }
       const row = flat(getByTestId('empty-state-action').parent as any);
       expect(row).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap' });
@@ -296,8 +297,8 @@ describe('EmptyState', () => {
     const { buildCriticalCSS } = require('@/utils/criticalCSSBuilder');
     expect(breakpointStyle(EMPTY_STATE_LAYOUT, 'compactActions', false)).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap', gap: 8 });
     expect(breakpointStyle(EMPTY_STATE_LAYOUT, 'compactActions', true)).toMatchObject({ flexDirection: 'row', gap: 12 });
-    expect(breakpointStyle(EMPTY_STATE_LAYOUT, 'compactActionItem', false)).toMatchObject({ flexGrow: 1, flexBasis: 0, minWidth: 96 });
-    expect(breakpointStyle(EMPTY_STATE_LAYOUT, 'compactActionItem', true)).toMatchObject({ flexGrow: 0, flexBasis: 'auto' });
+    expect(breakpointStyle(EMPTY_STATE_LAYOUT, 'compactActionItem', false)).toMatchObject({ flexGrow: 1, flexBasis: 44, paddingLeft: 8, paddingRight: 8 });
+    expect(breakpointStyle(EMPTY_STATE_LAYOUT, 'compactActionItem', true)).toMatchObject({ flexGrow: 0, flexBasis: 'auto', paddingLeft: 12, paddingRight: 12 });
     // Одиночная кнопка блока ряда не получает: длинная подпись обязана переноситься сама.
     const compact = createEmptyStateStyles(getThemedColors(false), 'compact', true);
     expect(StyleSheet.flatten(compact.actionButton)).toMatchObject({ flexShrink: 1, paddingHorizontal: 12 });
@@ -307,6 +308,8 @@ describe('EmptyState', () => {
     // Нижняя граница кнопки по слову подписи задана инлайном в узком варианте — на широком
     // экране её до гидратации обязан снять critical CSS.
     expect(buildCriticalCSS()).toMatch(/emptyState-compactActionItem"\]\{[^}]*min-width:0(px)? !important/);
+    // То же с полями: узкий inline-стиль даёт 8, на широком экране кнопка обязана получить 12 с первого кадра.
+    expect(buildCriticalCSS()).toMatch(/emptyState-compactActionItem"\]\{[^}]*padding-left:12px !important;[^}]*padding-right:12px !important/);
   });
 });
 

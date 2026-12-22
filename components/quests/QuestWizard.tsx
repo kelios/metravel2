@@ -1131,6 +1131,7 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
                                 onLogin={() => onGuestLogin?.()}
                                 onRegister={() => onGuestRegister?.()}
                                 onDismiss={() => { setShowFinaleOnly(false); handleGuestGateDismiss(); }}
+                                embedded
                                 testID="quest-finale-guest-gate"
                             />
                         ) : undefined}

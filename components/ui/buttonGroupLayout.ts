@@ -1,22 +1,35 @@
-import { PixelRatio } from 'react-native'
+import { PixelRatio, Platform, type ViewStyle } from 'react-native'
 
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 
 /**
- * Минимальная ширина кнопки в ряду действий (`ui/ButtonGroup`, компактная заглушка
- * `ui/EmptyState`) — оценка ширины самого длинного слова подписи с полями и иконкой.
+ * Раскладка кнопки в ряду действий (`ui/ButtonGroup`, группа `ui/EmptyState`).
  *
- * Зачем оценка. Кнопки ряда делят его поровну (`flexBasis: 0`), а подпись переносится
- * по словам. Без нижней границы в узкой доле слово рвётся посередине («Зарегистри-
- * роваться» в трети ряда телефона); с границей «по всей подписи» (`flexBasis: 'auto'`)
- * две длинные подписи не помещаются в ряд и снова встают столбиком. Нужна граница
- * «не уже самого длинного слова» — `min-content`. В Yoga её нет, а измерять текст до
- * первого кадра нельзя (кадр до гидратации обязан совпасть с финальным), поэтому
- * ширина слова считается от числа знаков и системного масштаба шрифта (на web он 1). Оценка с запасом: ошибка в большую сторону
- * раньше переносит кнопку на следующую строку, в меньшую — рвёт слово.
+ * Кнопки ряда делят его поровну, подпись переносится по словам. Слово при этом не
+ * рвётся: кнопка не бывает уже самого длинного слова своей подписи. Когда сумма таких
+ * минимумов с зазорами больше ряда, лишняя кнопка переносится на следующую строку
+ * целиком — это решает `max(flexBasis, minWidth)` и в CSS, и в Yoga.
+ *
+ * - web: `minWidth: min-content` — точную ширину слова с полями и иконкой считает
+ *   браузер. Это константа стиля: первый кадр до гидратации совпадает с финальным;
+ * - native: в Yoga `min-content` нет, а измерять текст до первого кадра нельзя, поэтому
+ *   ширина слова считается по таблице ширин знаков системного шрифта.
+ *
+ * Оценка по общему коэффициенту на знак (#5313, первый заход) завышала ширину на
+ * 8–14 %: «Зарегистрироваться» получало 188 px при настоящих 173, пара с «Войти» не
+ * помещалась в ряд телефона и вставала столбиком.
  */
-export const BUTTON_GROUP_MIN_ITEM_WIDTH = 96;
 export const BUTTON_GROUP_MAX_ITEM_WIDTH = 240;
+/** Пол ширины кнопки в группе из четырёх и более действий и у обёртки без известной подписи. */
+export const BUTTON_GROUP_MIN_ITEM_WIDTH = 96;
+/** Область нажатия кнопки: 44 (HIG, web), 48dp на Android (Material 3). */
+export const BUTTON_MIN_TARGET = Platform.OS === 'android' ? 48 : 44;
+/**
+ * Боковое поле кнопки `sm`, когда она делит ряд с соседями. Ряд делится поровну, поэтому
+ * поле заметно, только когда слово упирается в край; пара кнопок выигрывает 16 px —
+ * столько не хватало «Зарегистрироваться / Войти» в карточке на телефоне 320.
+ */
+export const BUTTON_GROUP_ITEM_PADDING = DESIGN_TOKENS.spacing.xs;
 
 type ButtonGroupItemSize = 'sm' | 'md' | 'lg';
 
@@ -32,37 +45,115 @@ export const BUTTON_SIZE_METRICS: Record<ButtonGroupItemSize, { fontSize: number
   lg: { fontSize: DESIGN_TOKENS.typography.sizes.md, paddingHorizontal: DESIGN_TOKENS.spacing.xl },
 };
 
-/** Самая толстая рамка кнопки (`outline`), с двух сторон. */
-const BORDER_CHROME = 4;
-
-/** Ширина знака полужирной подписи в долях кегля: обычные и широкие буквы («Маршруты» по средней рвалось). */
-const CHAR_WIDTH_RATIO = 0.62;
-const WIDE_CHAR_WIDTH_RATIO = 0.86;
-const WIDE_CHAR = /[жмфшщыюmw…]/i;
-/** Остаток погрешности: слова сплошь из «п», «о», «н» и заглавной буквы. */
-const WORD_SLACK = 3;
-/** Иконка 16–18 px, её правое поле и промежуток до подписи. */
+/** Рамка кнопки с двух сторон: 1 px у всех вариантов, 2 px у `outline` и `danger-outline`. */
+const BORDER_CHROME = 2;
+const OUTLINED_BORDER_CHROME = 4;
+/** Иконка 16–18 px, её поле и промежуток до подписи — как у настоящей кнопки на web. */
 const ICON_SLOT_WIDTH = 34;
+/** Округление ширины слова и долей пикселя при раскладке. */
+const WORD_SLACK = 2;
 
-const wordWidthRatio = (word: string): number =>
-  [...word].reduce((sum, char) => sum + (WIDE_CHAR.test(char) ? WIDE_CHAR_WIDTH_RATIO : CHAR_WIDTH_RATIO), 0);
+/**
+ * Ширина знака полужирной подписи в долях кегля. Снято с настоящей кнопки (SF, 600,
+ * 14 px; RU/BE/UK/PL/EN) и округлено вверх до 0,025: оценка слова шире настоящей на
+ * 0,5–4 % (в среднем 2 %) и покрывает Roboto, который на тех же словах уже (139 против
+ * 146 px у «Зарегистрироваться»). Ошибка вниз рвёт слово посередине, вверх — раньше
+ * переносит кнопку: при запасе 5 % пара «Зарегистрироваться / Войти» уже не помещалась
+ * в ряд 246 px. Незнакомый знак считается самым широким.
+ */
+const GLYPH_WIDTH_CLASSES: ReadonlyArray<readonly [number, string]> = [
+  [0.275, 'ijlії'],
+  [0.3, 'I'],
+  [0.325, '\',./:;ІЇ'],
+  [0.35, '!ł'],
+  [0.4, 'ft'],
+  [0.425, '()r'],
+  [0.475, '-гґ'],
+  [0.5, '1'],
+  [0.525, 'т'],
+  [0.55, '"?szśźżзь'],
+  [0.575, 'JackvxyąćŁвкхэя'],
+  [0.6, 'FLeoóęГаелсучъёєўҐ'],
+  [0.625, '27EghnpquĘńЁЕбийноп–'],
+  [0.65, '+35PTbdЎЗТУрц'],
+  [0.675, '04689BRSZŚŹŻБРЬд'],
+  [0.7, 'KVY«»ВКЯ'],
+  [0.725, '&ACXĄĆАХЧ'],
+  [0.75, 'DGNUŃЄЛСЪЭ'],
+  [0.775, 'HOQÓИЙНП'],
+  [0.8, 'ДОЦмфы'],
+  [0.825, 'w'],
+  [0.85, 'жю'],
+  [0.875, 'Фш'],
+  [0.9, 'MМщ—…'],
+  [0.925, '@m'],
+  [0.95, 'Ы'],
+  [1, '%WШ'],
+  [1.025, 'ЖЩ'],
+  [1.05, 'Ю'],
+];
+const UNKNOWN_GLYPH_WIDTH = 1.2;
 
+let glyphWidths: Map<string, number> | null = null;
+const glyphWidth = (char: string): number => {
+  if (!glyphWidths) {
+    glyphWidths = new Map();
+    for (const [width, chars] of GLYPH_WIDTH_CLASSES) for (const glyph of chars) glyphWidths.set(glyph, width);
+  }
+  return glyphWidths.get(char) ?? UNKNOWN_GLYPH_WIDTH;
+};
+
+const wordWidthRatio = (word: string): number => [...word].reduce((sum, char) => sum + glyphWidth(char), 0);
+
+/**
+ * Самое длинное неразрывное слово подписи. Делят только обычные пробелы и косая черта
+ * (она остаётся в конце своего слова); неразрывный пробел строку не переносит, поэтому
+ * слова по обе стороны от него считаются одним.
+ */
 const longestWordRatio = (label: string): number =>
-  Math.max(...label.split(/[\s\u00A0/]+/).map(wordWidthRatio));
+  Math.max(...label.replace(/\//g, '/ ').split(/[ \t\r\n]+/).map(wordWidthRatio));
 
-export function estimateButtonMinWidth({
-  label,
-  size = 'sm',
-  hasIcon = false,
-}: {
+function estimateMinWidth(label: string, size: ButtonGroupItemSize, chrome: number): number {
+  const word = Math.ceil(longestWordRatio(label) * BUTTON_SIZE_METRICS[size].fontSize * PixelRatio.getFontScale());
+  return Math.min(BUTTON_GROUP_MAX_ITEM_WIDTH, word + WORD_SLACK + chrome);
+}
+
+type ButtonGroupItemInput = {
+  /** Подпись кнопки. Обёртка над кнопкой подпись группе не отдаёт — тогда `undefined`. */
   label?: string;
   size?: ButtonGroupItemSize;
   hasIcon?: boolean;
-}): number {
-  if (!label) return BUTTON_GROUP_MIN_ITEM_WIDTH;
-  const { fontSize, paddingHorizontal } = BUTTON_SIZE_METRICS[size];
-  const chrome = paddingHorizontal * 2 + BORDER_CHROME;
-  const word = Math.ceil(longestWordRatio(label) * fontSize * PixelRatio.getFontScale()) + WORD_SLACK;
-  const estimate = word + chrome + (hasIcon ? ICON_SLOT_WIDTH : 0);
-  return Math.min(BUTTON_GROUP_MAX_ITEM_WIDTH, Math.max(BUTTON_GROUP_MIN_ITEM_WIDTH, estimate));
+  /** Вариант с рамкой 2 px: `outline`, `danger-outline`. */
+  outlined?: boolean;
+  /** Сколько в группе кнопок с подписью (иконочные не считаются). */
+  labelledCount: number;
+  /** `true` только для самой `ui/Button`: обёртке группа поля не навязывает. */
+  ownsPadding: boolean;
+};
+
+/**
+ * Стиль кнопки, делящей ряд с соседями: пол ширины, нижняя граница по самому длинному
+ * слову и поля. Поля и оценку ширины возвращает одна функция — разойтись они не могут.
+ */
+export function buttonGroupItemStyle({
+  label,
+  size = 'sm',
+  hasIcon = false,
+  outlined = false,
+  labelledCount,
+  ownsPadding,
+}: ButtonGroupItemInput): ViewStyle {
+  const compactPadding = ownsPadding && size === 'sm';
+  const paddingHorizontal = compactPadding ? BUTTON_GROUP_ITEM_PADDING : BUTTON_SIZE_METRICS[size].paddingHorizontal;
+  // Пол — область нажатия. В группе из четырёх и более действий он шире: ряд из
+  // четырёх кнопок по одному слову на телефоне не читается, часть должна перенестись.
+  const flexBasis = labelledCount >= 4 ? BUTTON_GROUP_MIN_ITEM_WIDTH : BUTTON_MIN_TARGET;
+  const padding = compactPadding ? { paddingLeft: paddingHorizontal, paddingRight: paddingHorizontal } : null;
+  if (Platform.OS === 'web') {
+    // `DimensionValue` ключевого слова не знает; react-native-web отдаёт его в CSS как есть.
+    return { flexBasis, minWidth: 'min-content' as unknown as number, ...padding };
+  }
+  const chrome = paddingHorizontal * 2 + (outlined ? OUTLINED_BORDER_CHROME : BORDER_CHROME) + (hasIcon ? ICON_SLOT_WIDTH : 0);
+  const minWidth = label ? estimateMinWidth(label, size, chrome) : BUTTON_GROUP_MIN_ITEM_WIDTH;
+  return { flexBasis, minWidth, ...padding };
 }

@@ -153,7 +153,7 @@ describe('PointsListHeader — вкладка «Фильтры» (#3134)', () =>
       'userpoints-map-settings-toggle',
     ]) {
       const style = StyleSheet.flatten(getByTestId(testID).props.style)
-      expect(style).toMatchObject({ flexGrow: 1, flexBasis: 0, width: 'auto' })
+      expect(style).toMatchObject({ flexGrow: 1, flexBasis: 44, width: 'auto' })
       expect(style.minHeight).toBeGreaterThanOrEqual(44)
     }
     const row = getByTestId('userpoints-actions-open').parent

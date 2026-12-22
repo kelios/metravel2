@@ -10,7 +10,7 @@ import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { useResponsive } from '@/hooks/useResponsive';
 import { useThemedColors } from '@/hooks/useTheme';
 import Button from '@/components/ui/Button';
-import { estimateButtonMinWidth } from '@/components/ui/buttonGroupLayout';
+import { BUTTON_MIN_TARGET, buttonGroupItemStyle } from '@/components/ui/buttonGroupLayout';
 import { Heading } from '@/components/ui/Typography';
 import type { HeadingLevel } from '@/components/ui/headingLayout';
 import { translate as i18nT } from '@/i18n'
@@ -90,16 +90,16 @@ function EmptyState({
     ? (breakpointStyle(EMPTY_STATE_LAYOUT, 'compactActionItem', isWideActions) as ViewStyle)
     : null;
   const groupItemProps = isGroup ? breakpointLayoutProps(EMPTY_STATE_LAYOUT, 'compactActionItem') : null;
-  // Узкая группа делит ряд поровну; слово подписи при этом не рвётся — кнопка не уже
-  // самого длинного слова. На широком экране границу снимает блок `wide` (и critical CSS
-  // до гидратации), поэтому первый кадр совпадает с финальным.
-  const groupItemMinWidth = (label: string, hasIcon: boolean): ViewStyle | null =>
+  // Узкая группа делит ряд поровну, как `ui/ButtonGroup`: кнопка не уже самого длинного
+  // слова подписи, боковые поля — группы. На широком экране границу и поля возвращает блок
+  // `wide` (и critical CSS до гидратации), поэтому первый кадр совпадает с финальным.
+  const groupItemLayout = (label: string, hasIcon: boolean): ViewStyle | null =>
     isGroup && !isWideActions
-      ? { minWidth: estimateButtonMinWidth({ label, size: 'sm', hasIcon }) }
+      ? buttonGroupItemStyle({ label, size: 'sm', hasIcon, labelledCount: actionCount, ownsPadding: true })
       : null;
   const actionSize = usesActionRow ? 'sm' : 'md';
-  // Поля кнопок `full` рассчитаны на одиночную `md`; в группе — поля шкалы `sm`, иначе
-  // оценка ширины слова не сходится с настоящей кнопкой.
+  // Поля кнопок `full` рассчитаны на одиночную `md`; в группе — поля шкалы `sm`
+  // (узкой группе их дальше сужает `groupItemLayout`).
   const fullGroupItem = isGroup && !isCompact ? FULL_GROUP_ITEM : null;
   const styles = useMemo(
     () => createEmptyStateStyles(colors, density, isMobileLayout),
@@ -194,7 +194,7 @@ function EmptyState({
             icon={renderActionIcon(action.icon, colors.textOnPrimary)}
             loading={action.loading}
             disabled={action.disabled}
-            style={[styles.actionButton, fullGroupItem, action.style, groupItemStyle, groupItemMinWidth(action.label, Boolean(action.icon))]}
+            style={[styles.actionButton, fullGroupItem, action.style, groupItemStyle, groupItemLayout(action.label, Boolean(action.icon))]}
             {...groupItemProps}
             accessibilityLabel={action.accessibilityLabel ?? action.label}
             testID={action.testID ?? `${testID}-action`}
@@ -215,7 +215,7 @@ function EmptyState({
               { backgroundColor: colors.primarySoft },
               secondaryAction.style,
               groupItemStyle,
-              groupItemMinWidth(secondaryAction.label, Boolean(secondaryAction.icon)),
+              groupItemLayout(secondaryAction.label, Boolean(secondaryAction.icon)),
             ]}
             {...groupItemProps}
             accessibilityLabel={secondaryAction.accessibilityLabel ?? secondaryAction.label}
@@ -232,7 +232,7 @@ function EmptyState({
             icon={renderActionIcon(extra.icon, colors.primaryText)}
             loading={extra.loading}
             disabled={extra.disabled}
-            style={[styles.secondaryActionButton, fullGroupItem, extra.style, groupItemStyle, groupItemMinWidth(extra.label, Boolean(extra.icon))]}
+            style={[styles.secondaryActionButton, fullGroupItem, extra.style, groupItemStyle, groupItemLayout(extra.label, Boolean(extra.icon))]}
             {...groupItemProps}
             accessibilityLabel={extra.accessibilityLabel ?? extra.label}
             testID={extra.testID ?? `${testID}-more-action-${index}`}
@@ -330,7 +330,8 @@ const fullStyleSpec = (
     backgroundColor: 'transparent',
     // ✅ УЛУЧШЕНИЕ: Убрана граница, используется только цвет текста
     borderRadius: DESIGN_TOKENS.radii.pill, // pill — единый радиус кнопок по всему приложению
-    minHeight: 44, // ✅ ИСПРАВЛЕНИЕ: Минимальная высота для touch-целей
+    // Область нажатия, как у самой `ui/Button`: 44 здесь перебивало 48dp Android.
+    minHeight: BUTTON_MIN_TARGET,
     // Отклик на наведение даёт сам `Button` (`hovered` → фон `primarySoft` варианта
     // `ghost`); ключ-псевдокласс здесь был мёртв — RNW компилирует его в битое правило (#2036).
     ...Platform.select({
@@ -417,7 +418,7 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>, isMobile: bool
 // кнопок (ряд: узко — равные доли, шире — по подписи) задаёт `emptyStateLayout.ts`, верная с первого кадра.
 const COMPACT_ICON_SIZE = 28;
 const COMPACT_CIRCLE = 56;
-const COMPACT_ACTION_MIN_HEIGHT = Platform.OS === 'android' ? 48 : 44;
+const COMPACT_ACTION_MIN_HEIGHT = BUTTON_MIN_TARGET;
 /** Кнопка группы в плотности `full`: поля шкалы `sm` вместо полей одиночной `md`. */
 const FULL_GROUP_ITEM: ViewStyle = {
   paddingHorizontal: DESIGN_TOKENS.spacing.sm,
@@ -459,9 +460,8 @@ const createCompactStyles = (colors: ReturnType<typeof useThemedColors>) => {
       maxWidth: 400,
     },
     // Компактная кнопка: поля сняты до шкалы `sm`, иначе в половине ряда телефона
-    // подписи не остаётся места (64 px полей из 175); от них же считает нижнюю границу
-    // `estimateButtonMinWidth`. `flexShrink` — чтобы длинная подпись одиночной кнопки
-    // переносилась, а не выходила за ряд.
+    // подписи не остаётся места (64 px полей из 175). `flexShrink` — чтобы длинная
+    // подпись одиночной кнопки переносилась, а не выходила за ряд.
     actionButton: {
       ...full.actionButton,
       paddingHorizontal: DESIGN_TOKENS.spacing.sm,

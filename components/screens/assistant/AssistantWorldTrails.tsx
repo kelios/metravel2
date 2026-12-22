@@ -156,7 +156,7 @@ function AssistantWorldTrailsComponent({ trails, styles, colors, layerUrl }: Pro
         {i18nT('aiAssistStatic:ask.worldAttribution')}
       </Text>
       {/* Без иконок: с ними «Условия OpenStreetMap» и «Об источниках данных» не делят ряд 360 px
-          (оценка `estimateButtonMinWidth`: 182 + 152 при 328 доступных) и встают столбиком. */}
+          (самые длинные слова с иконками шире 328 доступных) и встают столбиком. */}
       <ButtonGroup>
         <UIButton
           variant="ghost"

@@ -16,6 +16,11 @@ interface QuestGuestGateProps {
   onRegister: () => void
   /** Мягкий гейт: гость может закрыть и вернуться к пройденным точкам. */
   onDismiss: () => void
+  /**
+   * Гейт стоит внутри панели финала, у которой свои поля: внешний отступ карточки
+   * снят, иначе на телефоне 320 паре кнопок не хватает ширины ряда.
+   */
+  embedded?: boolean
   testID?: string
 }
 
@@ -29,25 +34,33 @@ export default function QuestGuestGate({
   onLogin,
   onRegister,
   onDismiss,
+  embedded = false,
   testID,
 }: QuestGuestGateProps) {
   const colors = useThemedColors()
   const styles = useMemo(() => createStyles(colors), [colors])
 
   return (
-    <View style={styles.card} testID={testID}>
+    <View style={[styles.card, embedded && styles.cardEmbedded]} testID={testID}>
       <Text style={styles.title}>{i18nT('quests:components.quests.QuestGuestGate.sohranim_tvoy_progress_b99df14f')}</Text>
       <Text style={styles.lead}>
         {i18nT('quests:components.quests.QuestGuestGate.ty_proshel_ca229b47', { value1: passedCount, value2: pluralPoints(passedCount) })}</Text>
 
+      {/*
+        Три подписи в ряд на телефоне не помещаются («Вернуться к пройденным точкам» +
+        «Зарегистрироваться» + «Войти» шире ряда на любой ширине до 390): редкое действие
+        стоит отдельной строкой по ширине подписи, пара «регистрация / вход» — в группе.
+      */}
+      <Button
+        variant="ghost"
+        size="sm"
+        label={i18nT('quests:components.quests.QuestGuestGate.vernutsya_k_proydennym_tochkam_ac57c14e')}
+        onPress={onDismiss}
+        testID="quest-guest-gate-dismiss"
+        accessibilityLabel={i18nT('quests:components.quests.QuestGuestGate.vernutsya_k_proydennym_tochkam_kvesta_8320b119')}
+        style={styles.dismiss}
+      />
       <ButtonGroup>
-        <Button
-          variant="ghost"
-          label={i18nT('quests:components.quests.QuestGuestGate.vernutsya_k_proydennym_tochkam_ac57c14e')}
-          onPress={onDismiss}
-          testID="quest-guest-gate-dismiss"
-          accessibilityLabel={i18nT('quests:components.quests.QuestGuestGate.vernutsya_k_proydennym_tochkam_kvesta_8320b119')}
-        />
         <Button
           variant="outline"
           label={i18nT('quests:components.quests.QuestGuestGate.zaregistrirovatsya_84006714')}
@@ -85,6 +98,9 @@ const createStyles = (colors: Colors) =>
       width: '100%',
       alignSelf: 'center',
     },
+    cardEmbedded: {
+      margin: 0,
+    },
     title: {
       color: colors.text,
       fontSize: 20,
@@ -94,5 +110,9 @@ const createStyles = (colors: Colors) =>
       color: colors.textMuted,
       fontSize: 15,
       lineHeight: 22,
+    },
+    dismiss: {
+      alignSelf: 'flex-start',
+      maxWidth: '100%',
     },
   })

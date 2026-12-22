@@ -72,7 +72,7 @@ const EXCEPTIONS = {
 }
 
 // #2115: guard видит ВСЕ поверхности удаления, а не только экраны деталей. Корзина
-// или `variant="danger"` вне `ACTION_SCREENS` допустимы только поимённо, с видом:
+// или `variant="danger"` / `"danger-outline"` вне `ACTION_SCREENS` допустимы только поимённо, с видом:
 //  row      — действие над одной строкой списка (подпись + подтверждение у строки);
 //  bulk     — массовое действие над выбранным в списке;
 //  editor   — кнопка внутри открытого редактора/листа объекта (подписана текстом);
@@ -83,6 +83,7 @@ const EXCEPTIONS = {
 const SURFACE_KINDS = new Set(['row', 'bulk', 'editor', 'sheet', 'settings', 'dialog'])
 const DELETE_SURFACES = {
   'app/(tabs)/favorites.tsx': ['row', 'удалить одну запись «Хочу поехать» из строки; «Очистить» — пункт «⋯» с destructive'],
+  'app/(tabs)/offline.tsx': ['row', 'убрать офлайн-копию из строки списка (confirmAction) и снять неудавшуюся операцию из очереди'],
   'components/UserPoints/PointsListActionsModal.tsx': ['sheet', 'пункт листа действий над точкой'],
   'components/UserPoints/PointsListBulkMapBar.tsx': ['bulk', 'удалить выбранные точки из панели выбора'],
   'components/UserPoints/PointsListBulkModals.tsx': ['dialog', 'кнопки диалогов подтверждения массовых действий'],
@@ -98,6 +99,7 @@ const DELETE_SURFACES = {
   'components/profile/ProfileCollectionHeader.tsx': ['row', 'desktop: очистить коллекцию в шапке коллекции, с подтверждением'],
   'components/screens/history/HistoryScreen.tsx': ['row', '«Очистить историю» — пункт «⋯» с destructive'],
   'components/screens/profile/ProfileHeaderSection.tsx': ['row', 'очистить список активной вкладки профиля, с подтверждением'],
+  'components/settings/AccountSection.tsx': ['settings', 'удаление аккаунта и выход в разделе аккаунта, подписанные кнопки с подтверждением'],
   'components/settings/DataManagementSection.tsx': ['settings', 'массовая очистка избранного/истории в разделе данных, с подтверждением'],
   'components/settings/DataOwnershipSection.tsx': ['settings', 'удаление своих маршрутов/переписки: пояснение и двухшаговое подтверждение'],
   'components/travel/CommentItem.tsx': ['row', 'удалить комментарий в его меню, ConfirmDialog'],
@@ -113,6 +115,7 @@ const DELETE_SURFACES = {
   'components/travel/upsert/WizardExitDialog.tsx': ['dialog', 'кнопка диалога выхода без сохранения'],
   'components/trips/planning/RoutePointEditForm.tsx': ['editor', 'удалить точку в форме правки (черновик маршрута до «Сохранить»)'],
   'components/trips/planning/RoutePointRow.tsx': ['row', 'удалить точку из списка маршрута (черновик до «Сохранить»)'],
+  'components/trips/planning/SavedRouteRetryButton.tsx': ['row', 'не удаление: «Повторить» построение маршрута в цвете ошибки рядом с её текстом'],
   'components/trips/planning/TripPlanCard.tsx': ['row', 'удалить поездку из списка «Мои поездки», confirmAction'],
   'components/trips/planning/TripPlanRouteMap.tsx': ['sheet', 'удалить точку в поповере карты (черновик до «Сохранить»)'],
   'components/trips/planning/TripRouteStoredFiles.tsx': ['row', 'удалить сохранённый оригинал файла, ConfirmDialog'],
@@ -123,7 +126,7 @@ const SCAN_DIRS = ['app', 'components', 'screens']
 const SOURCE_FILE = /\.(tsx?|jsx?)$/
 
 const DESKTOP_MARKER = 'SCREEN_HEADER_DESKTOP_PROPS'
-const DANGER_BUTTON = /variant\s*=\s*["']danger["']/
+const DANGER_BUTTON = /variant\s*=\s*["']danger(?:-outline)?["']/
 const TRASH_ICON = /["']trash(?:-2)?["']/
 // Потребитель пункта «⋯»: `overflow` шапки, `menuActions` карточки или `ActionListSheet`.
 // Пункт с `destructive`, который уходит только в ряд чипов, ничего не делает (P2 #2101).

@@ -3,6 +3,7 @@ import { PixelRatio, Pressable, StyleSheet, Text, type StyleProp, type ViewStyle
 
 import Button from '@/components/ui/Button'
 import ButtonGroup, { BUTTON_GROUP_MAX_ITEM_WIDTH, BUTTON_GROUP_MIN_ITEM_WIDTH } from '@/components/ui/ButtonGroup'
+import { BUTTON_MIN_TARGET } from '@/components/ui/buttonGroupLayout'
 import IconButton from '@/components/ui/IconButton'
 
 const flat = (style: StyleProp<ViewStyle>) => StyleSheet.flatten(style) as ViewStyle
@@ -30,7 +31,7 @@ describe('ui/ButtonGroup', () => {
     })
   })
 
-  it('shares the row equally, each button between a readable minimum and a cap that keeps desktop buttons compact', async () => {
+  it('shares the row equally: a touch-target floor, a word-wide minimum and a cap that keeps desktop buttons compact', async () => {
     const { getByRole } = await render(
       <ButtonGroup>
         <Button label="Отмена" variant="ghost" />
@@ -43,11 +44,11 @@ describe('ui/ButtonGroup', () => {
       expect(style).toMatchObject({
         flexGrow: 1,
         flexShrink: 1,
-        flexBasis: 0,
+        flexBasis: BUTTON_MIN_TARGET,
         maxWidth: BUTTON_GROUP_MAX_ITEM_WIDTH,
       })
-      expect(style.minWidth).toBeGreaterThanOrEqual(BUTTON_GROUP_MIN_ITEM_WIDTH)
-      expect(style.minWidth).toBeLessThan(BUTTON_GROUP_MAX_ITEM_WIDTH)
+      expect(style.minWidth).toBeGreaterThan(BUTTON_MIN_TARGET)
+      expect(style.minWidth).toBeLessThan(BUTTON_GROUP_MAX_ITEM_WIDTH / 2)
     }
   })
 
@@ -63,23 +64,109 @@ describe('ui/ButtonGroup', () => {
       </ButtonGroup>,
     )
     const minWidth = (name: string) => flat(getByRole('button', { name }).props.style).minWidth as number
+    // Настоящая ширина слова полужирным 14 px (SF, замер с прода) + поля группы 8 + рамка 1.
+    const real = (word: number) => word + 16 + 2
 
-    expect(minWidth('Войти')).toBe(BUTTON_GROUP_MIN_ITEM_WIDTH)
-    // 18 знаков × 14 px × 0,62 + запас 3 + поля с рамкой 28.
-    expect(minWidth('Зарегистрироваться')).toBe(Math.ceil(18 * 14 * 0.62) + 3 + 28)
+    expect(minWidth('Войти')).toBeGreaterThanOrEqual(real(42.7))
+    expect(minWidth('Зарегистрироваться')).toBeGreaterThanOrEqual(real(146.1))
     // Считается слово «Организовать» (12 знаков), а не вся подпись; иконка добавляет свой слот.
-    expect(minWidth('Организовать поездку с друзьями')).toBe(Math.ceil(12 * 14 * 0.62) + 3 + 28 + 34)
-    // Три таких кнопки помещаются в ряд 358 px только по словам: вся подпись третьей шире ряда.
     expect(minWidth('Организовать поездку с друзьями')).toBeLessThan(180)
+    expect(minWidth('Организовать поездку с друзьями')).toBeGreaterThan(minWidth('Войти') + 34)
   })
 
-  // «Маршруты» полужирным 14 px — 78 px: средняя ширина знака давала 70 и рвала слово.
-  it('counts wide letters and the system font scale into the lower bound', () => {
-    const { estimateButtonMinWidth } = require('@/components/ui/buttonGroupLayout')
-    expect(estimateButtonMinWidth({ label: 'Маршруты' })).toBeGreaterThanOrEqual(78 + 28)
-    const regular = estimateButtonMinWidth({ label: 'Подтвердить' })
+  // #5313, приёмка первого захода: оценка по общему коэффициенту давала «Зарегистрироваться»
+  // 188 px при настоящих 173, пара с «Войти» (96) не помещалась в карточку телефона и
+  // вставала столбиком на 320, 360 и 390. Запас оценки — не больше 7 % ширины слова.
+  it('keeps the word estimate tight enough for a pair to share a phone row', async () => {
+    const { getByRole } = await render(
+      <ButtonGroup>
+        <Button label="Зарегистрироваться" variant="outline" />
+        <Button label="Войти" />
+      </ButtonGroup>,
+    )
+    const minWidth = (name: string) => flat(getByRole('button', { name }).props.style).minWidth as number
+    const gap = 8
+
+    expect(minWidth('Зарегистрироваться')).toBeLessThanOrEqual(Math.ceil(146.1 * 1.07) + 16 + 4 + 2)
+    // Гейт квеста на телефоне 320: ряд 246 px; заглушка «Создать маршрут» на Android 320: 272.
+    expect(minWidth('Зарегистрироваться') + gap + minWidth('Войти')).toBeLessThanOrEqual(246)
+  })
+
+  it('gives sm buttons of a filling group the compact side padding and leaves other sizes alone', async () => {
+    const { getByRole } = await render(
+      <ButtonGroup>
+        <Button label="Отмена" variant="ghost" />
+        <Button label="Сохранить" size="md" />
+      </ButtonGroup>,
+    )
+
+    expect(flat(getByRole('button', { name: 'Отмена' }).props.style)).toMatchObject({ paddingLeft: 8, paddingRight: 8 })
+    const md = flat(getByRole('button', { name: 'Сохранить' }).props.style)
+    expect(md.paddingLeft).toBeUndefined()
+    expect(md.paddingHorizontal).toBe(24)
+
+    const byLabel = await render(
+      <ButtonGroup fill={false}>
+        <Button label="Назад" variant="ghost" />
+        <Button label="Далее" />
+      </ButtonGroup>,
+    )
+    expect(flat(byLabel.getByRole('button', { name: 'Далее' }).props.style).paddingLeft).toBeUndefined()
+  })
+
+  it('keeps the 96 px floor for groups of four and more actions', async () => {
+    const { getByRole } = await render(
+      <ButtonGroup>
+        <Button label="Да" />
+        <Button label="Нет" />
+        <Button label="Позже" />
+        <Button label="Никогда" />
+      </ButtonGroup>,
+    )
+
+    expect(flat(getByRole('button', { name: 'Да' }).props.style).flexBasis).toBe(BUTTON_GROUP_MIN_ITEM_WIDTH)
+  })
+
+  // «Маршруты» полужирным 14 px — 76 px: средняя ширина знака давала 70 и рвала слово.
+  it('counts glyph widths, unbreakable spaces and the system font scale into the lower bound', () => {
+    const { buttonGroupItemStyle } = require('@/components/ui/buttonGroupLayout')
+    const minWidth = (label: string) =>
+      buttonGroupItemStyle({ label, labelledCount: 2, ownsPadding: true }).minWidth as number
+
+    expect(minWidth('Маршруты')).toBeGreaterThanOrEqual(76.1 + 16 + 2)
+    // Неразрывный пробел строку не переносит: «10 км» — одно слово.
+    expect(minWidth('До 10\u00A0км')).toBeGreaterThan(minWidth('До 10 км'))
+    // Косая черта переносит, но остаётся в конце своего слова.
+    expect(minWidth('GPX/KML')).toBeLessThan(minWidth('GPXKML'))
+    expect(minWidth('GPX/KML')).toBeGreaterThan(minWidth('GPX'))
+    // Незнакомый знак считается самым широким.
+    expect(minWidth('日本語')).toBeGreaterThan(minWidth('жжж'))
+
+    const regular = minWidth('Подтвердить')
     fontScale.mockReturnValue(1.5)
-    expect(estimateButtonMinWidth({ label: 'Подтвердить' })).toBeGreaterThan(regular * 1.3)
+    expect(minWidth('Подтвердить')).toBeGreaterThan(regular * 1.3)
+  })
+
+  it('leaves the minimum to the browser on web: min-content is exact and known before hydration', () => {
+    const { buttonGroupItemStyle } = require('@/components/ui/buttonGroupLayout')
+    const { Platform } = require('react-native')
+    const os = Platform.OS
+    Platform.OS = 'web'
+    try {
+      expect(buttonGroupItemStyle({ label: 'Зарегистрироваться', labelledCount: 2, ownsPadding: true })).toEqual({
+        flexBasis: BUTTON_MIN_TARGET,
+        minWidth: 'min-content',
+        paddingLeft: 8,
+        paddingRight: 8,
+      })
+      // Обёртке над кнопкой группа поля не навязывает.
+      expect(buttonGroupItemStyle({ labelledCount: 2, ownsPadding: false })).toEqual({
+        flexBasis: BUTTON_MIN_TARGET,
+        minWidth: 'min-content',
+      })
+    } finally {
+      Platform.OS = os
+    }
   })
 
   it('neutralises fullWidth: a full-width button would push its neighbour to the next line', async () => {
@@ -154,7 +241,10 @@ describe('ui/ButtonGroup', () => {
       </ButtonGroup>,
     )
 
-    expect(flat(getByTestId('custom').props.style)).toMatchObject({ opacity: 1, flexGrow: 1, flexBasis: 0 })
+    // Обёртка подпись группе не отдаёт: на native её минимум — 96, поля группа не трогает.
+    const custom = flat(getByTestId('custom').props.style)
+    expect(custom).toMatchObject({ opacity: 1, flexGrow: 1, flexBasis: BUTTON_MIN_TARGET, minWidth: BUTTON_GROUP_MIN_ITEM_WIDTH })
+    expect(custom.paddingLeft).toBeUndefined()
   })
 
   it('lays out buttons inside a fragment as its own items', async () => {

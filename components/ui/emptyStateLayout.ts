@@ -1,4 +1,4 @@
-import { BUTTON_GROUP_MIN_ITEM_WIDTH } from '@/components/ui/buttonGroupLayout'
+import { BUTTON_GROUP_ITEM_PADDING, BUTTON_MIN_TARGET, BUTTON_SIZE_METRICS } from '@/components/ui/buttonGroupLayout'
 import { METRICS } from '@/constants/layout'
 import { defineBreakpointLayout } from '@/utils/breakpointLayout'
 
@@ -39,12 +39,20 @@ export const EMPTY_STATE_LAYOUT = defineBreakpointLayout({
       },
     },
     // Кнопка в группе из двух и более — как в `ui/ButtonGroup`: узко кнопки делят ряд
-    // поровну, но не уже самого длинного слова подписи (нижнюю границу по подписи ставит
-    // `EmptyState` через `estimateButtonMinWidth`); широко — по ширине подписи.
-    // Одиночная кнопка этот блок не получает и остаётся по ширине подписи.
+    // поровну, но не уже самого длинного слова подписи, с полями группы (пол, нижнюю
+    // границу и поля уточняет `EmptyState` через `buttonGroupItemStyle`); широко — по
+    // ширине подписи с обычными полями `sm`. Поля названы в обоих вариантах: до
+    // гидратации desktop получает узкий inline-стиль, и вернуть ему 12 может только
+    // critical CSS. Одиночная кнопка этот блок не получает и остаётся по ширине подписи.
     compactActionItem: {
-      narrow: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: BUTTON_GROUP_MIN_ITEM_WIDTH },
-      wide: { flexGrow: 0, flexShrink: 1, flexBasis: 'auto', minWidth: 0 },
+      narrow: {
+        flexGrow: 1, flexShrink: 1, flexBasis: BUTTON_MIN_TARGET, minWidth: BUTTON_MIN_TARGET,
+        paddingLeft: BUTTON_GROUP_ITEM_PADDING, paddingRight: BUTTON_GROUP_ITEM_PADDING,
+      },
+      wide: {
+        flexGrow: 0, flexShrink: 1, flexBasis: 'auto', minWidth: 0,
+        paddingLeft: BUTTON_SIZE_METRICS.sm.paddingHorizontal, paddingRight: BUTTON_SIZE_METRICS.sm.paddingHorizontal,
+      },
     },
   },
 })

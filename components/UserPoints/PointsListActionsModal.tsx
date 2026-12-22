@@ -61,29 +61,37 @@ export const PointsListActionsModal: React.FC<Props> = ({
             Не `ActionListSheet`: лист закрывается по нажатию на пункт, а экспорт
             показывает ход и ошибку в этом же открытом меню.
           */}
+          {/*
+            Пары подобраны по длине подписей: «Импортировать точки» рядом с «Экспортировать KML»
+            не помещались в ряд телефона 320–360 ни в одной кириллической локали. Главное
+            действие листа одно — импорт; остальные спокойные.
+          */}
           <ButtonGroup>
+            <Button
+              label={i18nT('map:components.UserPoints.PointsListActionsModal.dobavit_vruchnuyu_05015f8e')}
+              onPress={onOpenManualAdd}
+              accessibilityLabel={i18nT('map:components.UserPoints.PointsListActionsModal.dobavit_vruchnuyu_05015f8e')}
+              variant="secondary"
+            />
             <Button
               label={i18nT('map:components.UserPoints.PointsListActionsModal.importirovat_tochki_2bbbff1c')}
               onPress={onImport}
               accessibilityLabel={i18nT('map:components.UserPoints.PointsListActionsModal.importirovat_tochki_2bbbff1c')}
             />
-            <Button
-              label={isExporting ? i18nT('map:components.UserPoints.PointsListActionsModal.eksport_18ea80fc') : i18nT('map:components.UserPoints.PointsListActionsModal.eksportirovat_kml_98dccbc3')}
-              onPress={onExport}
-              accessibilityLabel={i18nT('map:components.UserPoints.PointsListActionsModal.eksportirovat_kml_98dccbc3')}
-              loading={isExporting}
-            />
           </ButtonGroup>
           <ButtonGroup style={styles.modalSpacing}>
-            <Button
-              label={i18nT('map:components.UserPoints.PointsListActionsModal.dobavit_vruchnuyu_05015f8e')}
-              onPress={onOpenManualAdd}
-              accessibilityLabel={i18nT('map:components.UserPoints.PointsListActionsModal.dobavit_vruchnuyu_05015f8e')}
-            />
             <Button
               label={i18nT('map:components.UserPoints.PointsListActionsModal.vybrat_tochki_11cd887a')}
               onPress={onStartSelection}
               accessibilityLabel={i18nT('map:components.UserPoints.PointsListActionsModal.vybrat_tochki_11cd887a')}
+              variant="secondary"
+            />
+            <Button
+              label={i18nT('map:components.UserPoints.PointsListActionsModal.eksportirovat_kml_98dccbc3')}
+              onPress={onExport}
+              accessibilityLabel={isExporting ? i18nT('map:components.UserPoints.PointsListActionsModal.eksport_18ea80fc') : i18nT('map:components.UserPoints.PointsListActionsModal.eksportirovat_kml_98dccbc3')}
+              loading={isExporting}
+              variant="secondary"
             />
           </ButtonGroup>
           <ButtonGroup style={styles.modalSpacing}>
@@ -97,7 +105,7 @@ export const PointsListActionsModal: React.FC<Props> = ({
               label={i18nT('map:components.UserPoints.PointsListActionsModal.udalit_vse_tochki_f78e6889')}
               onPress={onDeleteAll}
               accessibilityLabel={i18nT('map:components.UserPoints.PointsListActionsModal.udalit_vse_tochki_f78e6889')}
-              variant="danger"
+              variant="danger-outline"
             />
           </ButtonGroup>
         </View>

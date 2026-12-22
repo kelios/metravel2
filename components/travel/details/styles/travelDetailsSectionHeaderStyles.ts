@@ -141,7 +141,8 @@ export const createTravelDetailsSectionHeaderStyles = (colors: ThemedColors) => 
     flexShrink: 1,
   },
   pointsExportButton: {
-    minHeight: 44,
+    // Область нажатия кнопки: 44 здесь перебивало 48dp Android.
+    minHeight: Platform.OS === 'android' ? 48 : 44,
     paddingHorizontal: DESIGN_TOKENS.spacing.sm,
     paddingVertical: DESIGN_TOKENS.spacing.xs,
     borderColor: colors.borderLight,

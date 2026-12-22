@@ -41,21 +41,26 @@ export default function DataOwnershipSection() {
                 </View>
             </View>
 
+            {/*
+              * Пары без иконок: подпись называет действие сама, а с иконкой ряд не
+              * помещался на телефоне 320 ни в одной из пяти локалей.
+              */}
             <ButtonGroup>
                 <Button
-                    label={isRevokingConsents ? i18nT('profile:components.settings.DataOwnershipSection.otzyvaem_cc9508e0') : i18nT('profile:components.settings.DataOwnershipSection.otozvat_soglasiya_a71fe389')}
+                    label={i18nT('profile:components.settings.DataOwnershipSection.otozvat_soglasiya_a71fe389')}
                     onPress={revokeConsents}
+                    loading={isRevokingConsents}
                     disabled={isRevokingConsents}
                     variant="secondary"
-                    accessibilityLabel={i18nT('profile:components.settings.DataOwnershipSection.otozvat_soglasiya_a71fe389')}
+                    accessibilityLabel={isRevokingConsents ? i18nT('profile:components.settings.DataOwnershipSection.otzyvaem_cc9508e0') : i18nT('profile:components.settings.DataOwnershipSection.otozvat_soglasiya_a71fe389')}
                 />
                 <Button
-                    label={isExporting ? i18nT('profile:components.settings.DataOwnershipSection.zaprashivaem_c12db78a') : i18nT('profile:components.settings.DataOwnershipSection.eksportirovat_moi_dannye_5dbf40a3')}
+                    label={i18nT('profile:components.settings.DataOwnershipSection.eksportirovat_moi_dannye_5dbf40a3')}
+                    accessibilityLabel={isExporting ? i18nT('profile:components.settings.DataOwnershipSection.zaprashivaem_c12db78a') : undefined}
                     onPress={exportData}
                     loading={isExporting}
                     disabled={isExporting}
                     variant="secondary"
-                    icon={<Feather name="download" size={16} color={colors.primaryDark} />}
                 />
             </ButtonGroup>
 
@@ -83,7 +88,6 @@ export default function DataOwnershipSection() {
                     disabled={isDeletingTravels}
                     label={i18nT('profile:components.settings.DataOwnershipSection.deleteTravelsLabel')}
                     accessibilityLabel={i18nT('profile:components.settings.DataOwnershipSection.deleteTravelsLabel')}
-                    icon={<Feather name="trash-2" size={18} color={colors.danger} />}
                 />
             </ButtonGroup>
             <Text style={styles.actionHint}>

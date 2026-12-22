@@ -3,7 +3,7 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import Button, { type ButtonProps } from '@/components/ui/Button';
 import IconButton from '@/components/ui/IconButton';
-import { BUTTON_GROUP_MAX_ITEM_WIDTH, estimateButtonMinWidth } from '@/components/ui/buttonGroupLayout';
+import { BUTTON_GROUP_MAX_ITEM_WIDTH, buttonGroupItemStyle } from '@/components/ui/buttonGroupLayout';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 
 type ButtonGroupAlign = 'start' | 'center' | 'end';
@@ -15,7 +15,7 @@ type ButtonGroupProps = {
    * Кнопки делят ряд поровну (по умолчанию), но каждая не шире
    * `BUTTON_GROUP_MAX_ITEM_WIDTH` и не уже самого длинного слова своей подписи: на
    * телефоне две кнопки занимают строку целиком, на широком экране не превращаются
-   * в полосы. `false` — строго по ширине подписи.
+   * в полосы. `false` — строго по ширине подписи, с обычными полями кнопки.
    */
   fill?: boolean;
   /** Куда прижата группа, когда кнопки не заполняют ряд. По умолчанию — к началу. */
@@ -38,9 +38,14 @@ type ButtonGroupProps = {
  * - кнопки делят ряд поровну, длинная подпись переносится на вторую строку по
  *   границе слов, соседние кнопки выравниваются по высоте; многоточия нет;
  * - слово не рвётся: кнопка не бывает уже самого длинного слова своей подписи
- *   (оценка — `buttonGroupLayout.ts`). Не хватает ряда — лишняя кнопка переносится
- *   на следующую строку целиком. Граница «по всей подписи» (`flexBasis: 'auto'`)
- *   не годится: две длинные подписи не помещались в ряд и вставали столбиком;
+ *   (`buttonGroupLayout.ts`: на web — `min-content`, на native — расчёт по ширинам
+ *   знаков). Пока самые длинные слова помещаются в ряд, кнопки стоят рядом; не
+ *   помещаются — лишняя кнопка переносится на следующую строку целиком. Граница
+ *   «по всей подписи» (`flexBasis: 'auto'`) не годится: две длинные подписи не
+ *   помещались в ряд и вставали столбиком;
+ * - кнопка `sm` в заполняющей группе получает боковые поля 8 вместо 12: пара
+ *   выигрывает 16 px ширины ряда. `labelNumberOfLines={1}` у кнопки группы не ставят —
+ *   на web её минимальной шириной становится вся подпись;
  * - иконочная кнопка (`iconOnly` или `ui/IconButton`) сохраняет свой размер 44/48
  *   и не растягивается: «Сохранить» + «⋯» — одна широкая кнопка и квадрат рядом;
  * - высота области нажатия остаётся 44/48dp — компактность даёт ряд, доля ширины
@@ -85,6 +90,7 @@ function collectItems(children: React.ReactNode, keyPrefix = ''): GroupItem[] {
 function ButtonGroup({ children, fill = true, align = 'start', size = 'sm', style, testID }: ButtonGroupProps) {
   const items = collectItems(children);
   if (items.length === 0) return null;
+  const labelledCount = items.reduce((count, child) => count + (isIconOnlyChild(child) ? 0 : 1), 0);
 
   return (
     <View testID={testID} style={[styles.row, alignStyles[align], style]}>
@@ -94,14 +100,15 @@ function ButtonGroup({ children, fill = true, align = 'start', size = 'sm', styl
         const isButton = child.type === Button;
         const ownStyle = child.props.style;
         const itemSize = (child.props.size as ButtonProps['size']) ?? size;
-        const minWidthStyle = fill && !iconOnly
-          ? {
-              minWidth: estimateButtonMinWidth({
-                label: typeof child.props.label === 'string' ? child.props.label : undefined,
-                size: itemSize,
-                hasIcon: Boolean(child.props.icon || child.props.trailingIcon),
-              }),
-            }
+        const layoutStyle = fill && !iconOnly
+          ? buttonGroupItemStyle({
+              label: typeof child.props.label === 'string' ? child.props.label : undefined,
+              size: itemSize,
+              hasIcon: Boolean(child.props.icon || child.props.trailingIcon),
+              outlined: child.props.variant === 'outline' || child.props.variant === 'danger-outline',
+              labelledCount,
+              ownsPadding: isButton,
+            })
           : null;
         return cloneElement(child, {
           ...(isButton && child.props.size === undefined ? { size } : null),
@@ -110,8 +117,8 @@ function ButtonGroup({ children, fill = true, align = 'start', size = 'sm', styl
           ...(isButton ? { fullWidth: false } : null),
           // `Pressable` принимает стиль-функцию; массив с функцией внутри он не раскроет.
           style: typeof ownStyle === 'function'
-            ? (state: unknown) => [(ownStyle as (s: unknown) => StyleProp<ViewStyle>)(state), itemStyle, minWidthStyle]
-            : [ownStyle as StyleProp<ViewStyle>, itemStyle, minWidthStyle],
+            ? (state: unknown) => [(ownStyle as (s: unknown) => StyleProp<ViewStyle>)(state), itemStyle, layoutStyle]
+            : [ownStyle as StyleProp<ViewStyle>, itemStyle, layoutStyle],
         });
       })}
     </View>
@@ -127,11 +134,11 @@ const styles = StyleSheet.create({
     alignSelf: 'stretch',
     maxWidth: '100%',
   },
-  // `minWidth` каждой кнопки — оценка её самого длинного слова, задаётся при рендере.
+  // Пол (`flexBasis`), нижнюю границу по самому длинному слову (`minWidth`) и поля
+  // добавляет `buttonGroupItemStyle` при рендере.
   fillItem: {
     flexGrow: 1,
     flexShrink: 1,
-    flexBasis: 0,
     maxWidth: BUTTON_GROUP_MAX_ITEM_WIDTH,
     width: 'auto',
   },

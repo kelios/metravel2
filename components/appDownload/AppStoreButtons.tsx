@@ -1,13 +1,10 @@
 import { memo, useMemo } from 'react'
-import { Platform, StyleSheet, type StyleProp, type ViewStyle } from 'react-native'
-import Feather from '@expo/vector-icons/Feather'
+import { Platform, type StyleProp, type ViewStyle } from 'react-native'
 
 import Button from '@/components/ui/Button'
 import ButtonGroup from '@/components/ui/ButtonGroup'
 import { APP_STORE_LISTING_URLS, type AppStorePlatform } from '@/constants/appStore'
-import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useDeviceStorePlatform } from '@/hooks/useDeviceStorePlatform'
-import { useThemedColors } from '@/hooks/useTheme'
 import { translate as i18nT } from '@/i18n'
 import { trackAppDownloadClicked, type AppDownloadSource } from '@/utils/growthFunnelAnalytics'
 import { openAppStoreListing } from '@/utils/openAppStoreListing'
@@ -44,7 +41,6 @@ type Props = {
  * `lg` во всю ширину занимал на телефоне больше места, чем текст над ним.
  */
 function AppStoreButtons({ source, size, style, testID = 'app-store-buttons', onStorePress }: Props) {
-  const colors = useThemedColors()
   const devicePlatform = useDeviceStorePlatform()
 
   const stores = useMemo<AppStorePlatform[]>(() => {
@@ -56,7 +52,7 @@ function AppStoreButtons({ source, size, style, testID = 'app-store-buttons', on
   }, [devicePlatform])
 
   return (
-    <ButtonGroup testID={testID} align="center" size={size} style={[styles.row, style]}>
+    <ButtonGroup testID={testID} align="center" size={size} style={style}>
       {stores.map((platform) => {
         const primary = !devicePlatform || platform === devicePlatform
         return (
@@ -76,25 +72,14 @@ function AppStoreButtons({ source, size, style, testID = 'app-store-buttons', on
               onStorePress?.(platform)
               trackAppDownloadClicked({ source, platform })
             }}
+            // Без иконки: подпись уже называет магазин, а с иконкой пара не помещалась
+            // в ряд на 320 ни в одной локали («Завантажити з Google Play» — и на 390).
             variant={primary ? 'primary' : 'outline'}
-            icon={
-              <Feather
-                name={platform === 'ios' ? 'smartphone' : 'download'}
-                size={18}
-                color={primary ? colors.textOnPrimary : colors.text}
-              />
-            }
           />
         )
       })}
     </ButtonGroup>
   )
 }
-
-const styles = StyleSheet.create({
-  row: {
-    gap: DESIGN_TOKENS.spacing.sm,
-  },
-})
 
 export default memo(AppStoreButtons)
