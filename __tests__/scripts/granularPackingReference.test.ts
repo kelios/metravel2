@@ -66,6 +66,33 @@ describe('granular packing reference capture', () => {
     extra.carrier.metadata.entryChunks!['/fixture/root/unknown-entry.ts'] = [extra.assets[0].filename]
     expect(() => capturePackingGraph(extra.plan, extra.roots, extra.assets)).toThrow('serialized entry mapping key set differs')
   })
+  it('hashes only known compiler virtual IDs and excludes them from replay seeds', () => {
+    const withVirtualModule = (fixture: ReturnType<typeof makeGraph>, identity: string) => {
+      const module = fixture.plan.rawAtoms.flatMap(atom => [...atom.modules]).find(mod => mod.path.endsWith('vendor/index.js'))!
+      const previousPath = module.path
+      module.path = identity
+      for (const atom of fixture.plan.rawAtoms) for (const source of atom.modules) {
+        for (const edge of source.dependencies.values()) if (edge.absolutePath === previousPath) edge.absolutePath = identity
+      }
+      for (const asset of fixture.assets) asset.metadata.modulePaths = asset.metadata.modulePaths.map(file => file === previousPath ? identity : file)
+      return fixture
+    }
+    const virtual = '\0shim:react-native-web/dist/exports/BackHandler/index.js'
+    const a = withVirtualModule(makeGraph('/fixture/a'), virtual), b = withVirtualModule(makeGraph('/fixture/b', true), virtual)
+    const captured = capturePackingGraph(a.plan, a.roots, a.assets)
+    expect(captured).toEqual(capturePackingGraph(b.plan, b.roots, b.assets))
+    // Initial and both dynamic entries are not seedable; the fourth is virtual.
+    expect(captured.modules.filter((row: { seedable: boolean }) => !row.seedable)).toHaveLength(4)
+    expect(JSON.stringify(captured)).not.toContain('BackHandler')
+    for (const value of ['\0weak:123', '\0node:fs', '\0shim:../../private', '\0shim:unknown.js']) {
+      const invalid = withVirtualModule(makeGraph('/fixture/root'), value)
+      expect(() => capturePackingGraph(invalid.plan, invalid.roots, invalid.assets)).toThrow('unknown virtual module identity')
+    }
+    const relative = withVirtualModule(makeGraph('/fixture/root'), '__arbitrary__')
+    expect(() => capturePackingGraph(relative.plan, relative.roots, relative.assets)).toThrow('relative module path')
+    const embedded = withVirtualModule(makeGraph('/fixture/root'), '/fixture/root/embedded\0nul.js')
+    expect(() => capturePackingGraph(embedded.plan, embedded.roots, embedded.assets)).toThrow('embedded null in module path')
+  })
   it('allows unknown-only assets outside the application mapping but rejects references to them', () => {
     const a = makeGraph('/fixture/root')
     const before = capturePackingGraph(a.plan, a.roots, a.assets)
