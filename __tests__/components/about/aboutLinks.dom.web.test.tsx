@@ -76,6 +76,22 @@ describe('about page links carry a real href (#3511)', () => {
     expect(mockPush).toHaveBeenCalledWith('/map')
   })
 
+  // #5313: ссылки не `ui/Button`, поэтому страж групп кнопок этой пары не видит.
+  it('hero CTAs share one ButtonGroup row on a phone', async () => {
+    await renderInto(createElement(HeroBanner, { isWide: false }))
+    const links = Array.from(container.querySelectorAll('a[href]'))
+    expect(links).toHaveLength(2)
+    expect(links[0].parentElement).toBe(links[1].parentElement)
+    for (const link of links) {
+      const css = getComputedStyle(link)
+      expect(css.flexGrow).toBe('1')
+      expect(css.flexBasis).toBe('44px')
+      expect(css.maxWidth).toBe('240px')
+      expect(css.paddingLeft).toBe('12px')
+      expect(link.querySelector('svg')).toBeNull()
+    }
+  })
+
   it('stats and categories cells are anchors to the same routes onPress used', async () => {
     await renderInto(createElement(StatsBanner, { isWide: true }))
     expect(linksWithoutHref()).toEqual([])
