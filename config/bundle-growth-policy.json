@@ -142,6 +142,290 @@
           "env": "METRAVEL_PROD_LANE"
         }
       ]
+    },
+    {
+      "task": 5322,
+      "field": "compiled_env_fingerprint",
+      "variants": [
+        "assistant-off"
+      ],
+      "from": "ce182453ae138b273108afd8de728ee8fabb07369c6b9976f5185c4b591da618",
+      "to": "6f51ac15f5093583dd2dbf8c0d1a71c271ee8c7a92a72fa4d9b917c0ac9bb917",
+      "base_sha": "f1e2f2e09e98ef247147a8cd75f2282e3f4a45cd",
+      "owner": "dot",
+      "reviewed_by": "qa_mobile_native",
+      "reviewed_at": "2026-12-22T17:39:28.042Z",
+      "reason": "Reviewed deterministic web compiler input contract v2: byte-identical approved prod dotenv, explicit canonical SSR mode and variant, measured declared compiler projection, reject unreviewed ambient overrides and bootstrap, strip unrelated shell and Android setup marker. Names describe the reviewed projection, not an asserted historical changed-value list. Actual canonical probe fails only missing compiled environment transition; toolchain/config/measurement unchanged, no anchor or reserve change.",
+      "inputs": [
+        {
+          "env": "API_TIMEOUT"
+        },
+        {
+          "env": "APP_ENV"
+        },
+        {
+          "env": "CI"
+        },
+        {
+          "env": "EXPO_ENV"
+        },
+        {
+          "env": "EXPO_NO_INTERACTIVE"
+        },
+        {
+          "env": "EXPO_NO_METRO_LAZY"
+        },
+        {
+          "env": "EXPO_PUBLIC_AI_ASSISTANT"
+        },
+        {
+          "env": "EXPO_PUBLIC_AI_SIMILAR_SOURCE"
+        },
+        {
+          "env": "EXPO_PUBLIC_API_URL"
+        },
+        {
+          "env": "EXPO_PUBLIC_APPLE_WEB_CLIENT_ID"
+        },
+        {
+          "env": "EXPO_PUBLIC_APPLE_WEB_REDIRECT_URI"
+        },
+        {
+          "env": "EXPO_PUBLIC_FACEBOOK_LOGIN_ENABLED"
+        },
+        {
+          "env": "EXPO_PUBLIC_FORCE_OSRM"
+        },
+        {
+          "env": "EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID"
+        },
+        {
+          "env": "EXPO_PUBLIC_GOOGLE_CLIENT_ID"
+        },
+        {
+          "env": "EXPO_PUBLIC_GOOGLE_GA4"
+        },
+        {
+          "env": "EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID"
+        },
+        {
+          "env": "EXPO_PUBLIC_INSTAGRAM_PUBLISH_ACCOUNTS"
+        },
+        {
+          "env": "EXPO_PUBLIC_IS_LOCAL_API"
+        },
+        {
+          "env": "EXPO_PUBLIC_META_API_VERSION"
+        },
+        {
+          "env": "EXPO_PUBLIC_META_APP_ID"
+        },
+        {
+          "env": "EXPO_PUBLIC_METRIKA_ID"
+        },
+        {
+          "env": "EXPO_PUBLIC_ORS_API_KEY"
+        },
+        {
+          "env": "EXPO_PUBLIC_OWM_API_KEY"
+        },
+        {
+          "env": "EXPO_PUBLIC_QUEST_LOCALE_HUBS"
+        },
+        {
+          "env": "EXPO_PUBLIC_QUEST_WEB_RUNTIME_SSR"
+        },
+        {
+          "env": "EXPO_PUBLIC_RNW_SLIM"
+        },
+        {
+          "env": "EXPO_PUBLIC_TELEGRAM_DISCUSSION_URL"
+        },
+        {
+          "env": "EXPO_PUBLIC_WEB_RUNTIME_SSR"
+        },
+        {
+          "env": "EXPO_PUBLIC_YANDEX_WEBVISOR"
+        },
+        {
+          "env": "EXPO_WEB_BUILD_GENERATE_SOURCE_MAP"
+        },
+        {
+          "env": "EXPO_WEB_BUILD_MINIFY"
+        },
+        {
+          "env": "IS_LOCAL_API"
+        },
+        {
+          "env": "JEST_WORKER_ID"
+        },
+        {
+          "env": "META_FACEBOOK_CLIENT_TOKEN"
+        },
+        {
+          "env": "METRAVEL_ANDROID_TOOLCHAIN_CONFIGURED"
+        },
+        {
+          "env": "METRAVEL_SOURCE_GATE_JS"
+        },
+        {
+          "env": "METRAVEL_WEB_OUTPUT"
+        },
+        {
+          "env": "NODE_ENV"
+        },
+        {
+          "env": "NODE_OPTIONS"
+        },
+        {
+          "env": "NODE_PATH"
+        },
+        {
+          "env": "PROD_API_URL"
+        }
+      ]
+    },
+    {
+      "task": 5322,
+      "field": "compiled_env_fingerprint",
+      "variants": [
+        "assistant-on"
+      ],
+      "from": "fa4da5270cd79581118f6596f076fd021f9d37a16fc842a89a80c0d6b7e61b5b",
+      "to": "167281d715b565c9d86bde9bad62590c894f7123d9e27f3baf6c8d36fd5ddb9b",
+      "base_sha": "f1e2f2e09e98ef247147a8cd75f2282e3f4a45cd",
+      "owner": "dot",
+      "reviewed_by": "qa_mobile_native",
+      "reviewed_at": "2026-12-22T17:39:28.881Z",
+      "reason": "Reviewed deterministic web compiler input contract v2: byte-identical approved prod dotenv, explicit canonical SSR mode and variant, measured declared compiler projection, reject unreviewed ambient overrides and bootstrap, strip unrelated shell and Android setup marker. Names describe the reviewed projection, not an asserted historical changed-value list. Actual canonical probe fails only missing compiled environment transition; toolchain/config/measurement unchanged, no anchor or reserve change.",
+      "inputs": [
+        {
+          "env": "API_TIMEOUT"
+        },
+        {
+          "env": "APP_ENV"
+        },
+        {
+          "env": "CI"
+        },
+        {
+          "env": "EXPO_ENV"
+        },
+        {
+          "env": "EXPO_NO_INTERACTIVE"
+        },
+        {
+          "env": "EXPO_NO_METRO_LAZY"
+        },
+        {
+          "env": "EXPO_PUBLIC_AI_ASSISTANT"
+        },
+        {
+          "env": "EXPO_PUBLIC_AI_SIMILAR_SOURCE"
+        },
+        {
+          "env": "EXPO_PUBLIC_API_URL"
+        },
+        {
+          "env": "EXPO_PUBLIC_APPLE_WEB_CLIENT_ID"
+        },
+        {
+          "env": "EXPO_PUBLIC_APPLE_WEB_REDIRECT_URI"
+        },
+        {
+          "env": "EXPO_PUBLIC_FACEBOOK_LOGIN_ENABLED"
+        },
+        {
+          "env": "EXPO_PUBLIC_FORCE_OSRM"
+        },
+        {
+          "env": "EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID"
+        },
+        {
+          "env": "EXPO_PUBLIC_GOOGLE_CLIENT_ID"
+        },
+        {
+          "env": "EXPO_PUBLIC_GOOGLE_GA4"
+        },
+        {
+          "env": "EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID"
+        },
+        {
+          "env": "EXPO_PUBLIC_INSTAGRAM_PUBLISH_ACCOUNTS"
+        },
+        {
+          "env": "EXPO_PUBLIC_IS_LOCAL_API"
+        },
+        {
+          "env": "EXPO_PUBLIC_META_API_VERSION"
+        },
+        {
+          "env": "EXPO_PUBLIC_META_APP_ID"
+        },
+        {
+          "env": "EXPO_PUBLIC_METRIKA_ID"
+        },
+        {
+          "env": "EXPO_PUBLIC_ORS_API_KEY"
+        },
+        {
+          "env": "EXPO_PUBLIC_OWM_API_KEY"
+        },
+        {
+          "env": "EXPO_PUBLIC_QUEST_LOCALE_HUBS"
+        },
+        {
+          "env": "EXPO_PUBLIC_QUEST_WEB_RUNTIME_SSR"
+        },
+        {
+          "env": "EXPO_PUBLIC_RNW_SLIM"
+        },
+        {
+          "env": "EXPO_PUBLIC_TELEGRAM_DISCUSSION_URL"
+        },
+        {
+          "env": "EXPO_PUBLIC_WEB_RUNTIME_SSR"
+        },
+        {
+          "env": "EXPO_PUBLIC_YANDEX_WEBVISOR"
+        },
+        {
+          "env": "EXPO_WEB_BUILD_GENERATE_SOURCE_MAP"
+        },
+        {
+          "env": "EXPO_WEB_BUILD_MINIFY"
+        },
+        {
+          "env": "IS_LOCAL_API"
+        },
+        {
+          "env": "JEST_WORKER_ID"
+        },
+        {
+          "env": "META_FACEBOOK_CLIENT_TOKEN"
+        },
+        {
+          "env": "METRAVEL_ANDROID_TOOLCHAIN_CONFIGURED"
+        },
+        {
+          "env": "METRAVEL_SOURCE_GATE_JS"
+        },
+        {
+          "env": "METRAVEL_WEB_OUTPUT"
+        },
+        {
+          "env": "NODE_ENV"
+        },
+        {
+          "env": "NODE_OPTIONS"
+        },
+        {
+          "env": "NODE_PATH"
+        },
+        {
+          "env": "PROD_API_URL"
+        }
+      ]
     }
   ]
 }
