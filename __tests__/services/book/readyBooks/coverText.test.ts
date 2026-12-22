@@ -87,6 +87,40 @@ it.each(Object.keys(regions))('stamps real vector text into the %s template and 
     expect(actual).not.toContain('�');
   }
 });
+it('the shipped standalone browser PDF vendor preserves the real personalized cover byte-for-byte (#5275)', async () => {
+  const vendorPath=path.resolve(path.dirname(require.resolve('@cantoo/pdf-lib')),'../dist/pdf-lib.esm.min.js');
+  const source=readFileSync(vendorPath,'utf8');
+  // Evaluate the ESM distribution as a CommonJS module, matching Metro's module boundary.
+  const js=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+  const vendor:Record<string,unknown>={};
+  new Function('exports','require',js)(vendor,()=>{throw new Error('Standalone PDF vendor retained a dependency')});
+  const load=jest.spyOn(vendor.PDFDocument as typeof PDFDocument,'load');
+  try {
+    const references=await Promise.all(Object.values(regions).map(async spec=>{
+      const bytes=await template(spec);
+      const text='Cafe\u0301 — Łódź, Іўе, Київ, «успаміны»';
+      const input={templateBytes:bytes,fontBytes,text,maxCharacters:120,textRegion:spec.region,expectedPageCount:spec.count,widthMm:spec.widthMm,heightMm:spec.heightMm};
+      return {spec,bytes,text,input,regular:await createPersonalizedCoverPdf(input)};
+    }));
+    expect(load).not.toHaveBeenCalled();
+    await jest.isolateModulesAsync(async()=>{
+      jest.doMock('@/services/book/readyBooks/pdfCoverVendor',()=>vendor);
+      const browser=await import('@/services/book/readyBooks/coverText');
+      for(const {spec,bytes,text,input,regular} of references) {
+        const standalone=await browser.createPersonalizedCoverPdf(input);
+        expect(Buffer.from(standalone).equals(Buffer.from(regular))).toBe(true);
+        const decoded=await PDFDocument.load(standalone);
+        expect(decoded.getPageCount()).toBe(spec.count);
+        expect(stampedText(decoded,streams(await PDFDocument.load(bytes),0))).toBe(text.normalize('NFC'));
+      }
+    });
+    expect(load).toHaveBeenCalledTimes(Object.keys(regions).length);
+  } finally {
+    load.mockRestore();
+    jest.dontMock('@/services/book/readyBooks/pdfCoverVendor');
+  }
+});
+
 it('counts NFC Unicode code points, keeps the whole title and rejects empty or over-limit text',()=>{
   expect(normalizeCoverText(' e\u0301 '.trim().repeat(120),120)).toBe('é'.repeat(120));
   expect(()=>normalizeCoverText('  ',120)).toThrow('COVER_TEXT_EMPTY');

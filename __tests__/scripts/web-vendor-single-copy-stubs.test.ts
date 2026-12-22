@@ -55,6 +55,44 @@ describe('web vendor single-copy stubs (#4403)', () => {
   const pdfLibColors = path.join(PDF_LIB_DIR, 'es', 'api', 'colors.js')
   const culoriStub = path.join(ROOT, CULORI_STUB_REL)
 
+  describe('pdf cover standalone production browser build (#5275)', () => {
+    const owner = path.join(ROOT, 'services/book/readyBooks/pdfCoverVendor.ts')
+    const standalone = path.join(path.dirname(require.resolve('@cantoo/pdf-lib')), '../dist/pdf-lib.esm.min.js')
+    const browser = { ...ctxFrom(owner), dev: false }
+
+    it('uses the pinned distribution only for the cover vendor in production web client exports', () => {
+      expect(resolveRequest(browser, '@cantoo/pdf-lib', 'web').filePath).toBe(standalone)
+      expect(fs.existsSync(standalone)).toBe(true)
+      expect(resolveRequest({ ...browser, dev: true }, '@cantoo/pdf-lib', 'web').filePath).toBe('ORIG:@cantoo/pdf-lib')
+      for (const environment of ['node', 'react-server']) {
+        const server = { ...browser, customResolverOptions: { environment } }
+        expect(resolveRequest(server, '@cantoo/pdf-lib', 'web').filePath).toBe('ORIG:@cantoo/pdf-lib')
+      }
+      for (const platform of ['ios', 'android']) {
+        expect(resolveRequest(browser, '@cantoo/pdf-lib', platform).filePath).toBe('ORIG:@cantoo/pdf-lib')
+      }
+      expect(resolveRequest({ ...browser, originModulePath: path.join(ROOT, 'utils/other.ts') }, '@cantoo/pdf-lib', 'web').filePath)
+        .toBe('ORIG:@cantoo/pdf-lib')
+    })
+
+    it('exposes the same complete public export set without external imports', () => {
+      const result = runNodeModule(`
+        import { createRequire } from 'node:module'
+        import { readFileSync } from 'node:fs'
+        const require = createRequire(${JSON.stringify(path.join(ROOT, 'package.json'))})
+        const source = readFileSync(${JSON.stringify(standalone)}, 'utf8')
+        const standalone = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'))
+        console.log(JSON.stringify({
+          regular: Object.keys(require('@cantoo/pdf-lib')).sort(),
+          standalone: Object.keys(standalone).sort()
+        }))
+      `)
+      expect(result.regular).toContain('PDFDocument')
+      expect(result.regular).toContain('rgb')
+      expect(result.standalone).toEqual(result.regular)
+    })
+  })
+
   describe('pdf-lib culori stub', () => {
     it('routes only pdf-lib’s own web culori import to the stub', () => {
       expect(resolveRequest(ctxFrom(pdfLibColors), 'culori', 'web').filePath).toBe(culoriStub)

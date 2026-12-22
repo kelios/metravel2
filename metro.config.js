@@ -165,6 +165,10 @@ const SANITIZE_DOM_SERIALIZER_ENTITIES_ESCAPE = require.resolve('entities/escape
   paths: [SANITIZE_DOM_SERIALIZER_DIR],
 })
 const PDF_LIB_SOURCE_DIR_RE = /[\\/]node_modules[\\/]@cantoo[\\/]pdf-lib[\\/]/
+// #5275: the pinned package ships a complete, pre-rolled ESM browser build.
+// Keep its public API but avoid hundreds of separate Metro module wrappers.
+const PDF_COVER_VENDOR = path.resolve(__dirname, 'services/book/readyBooks/pdfCoverVendor.ts')
+const PDF_LIB_STANDALONE_ESM = path.resolve(path.dirname(require.resolve('@cantoo/pdf-lib')), '../dist/pdf-lib.esm.min.js')
 const PDF_LIB_CULORI_STUB = path.resolve(__dirname, 'metro-stubs/pdf-lib-culori.js')
 const CULORI_DIR = path.dirname(require.resolve('culori/package.json'))
 const WEB_SINGLE_COPY_PACKAGES = new Map([
@@ -195,6 +199,10 @@ config.resolver.resolveRequest = ((orig) => {
     const resolverEnvironment = context.customResolverOptions?.environment
     const isWebServerEnvironment =
       resolverEnvironment === 'node' || resolverEnvironment === 'react-server'
+    if (platform === 'web' && !isWebServerEnvironment && context.dev === false
+        && moduleName === '@cantoo/pdf-lib' && context.originModulePath === PDF_COVER_VENDOR) {
+      return { filePath: PDF_LIB_STANDALONE_ESM, type: 'sourceFile' }
+    }
     // Decode compact export metadata at async use, while Expo keeps loading/readiness semantics.
     const asyncRequireAdapter = path.resolve(__dirname, 'metro-stubs/expoAsyncRequire.web.js')
     if (platform === 'web' && !isWebServerEnvironment
