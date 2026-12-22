@@ -39,10 +39,10 @@
  */
 
 import { AI_MAX_RECOMMENDATIONS } from '../../api/aiAssist/policy.ts'
-import { matchPlaceSources, mentionsAnyPlace, namesOnlyOrigin } from '../../api/aiAssist/promptPlace.ts'
+import { countryCodesOf, matchPlaceSources, mentionsAnyPlace, namedCountryCodes, namesOnlyOrigin, placeCountryAdjectives } from '../../api/aiAssist/promptPlace.ts'
 import { type CardVerdict, judgeCard, parseConditions, type QuestionConditions } from '../../api/aiAssist/questionConditions.ts'
-import { askedDestinationWords } from '../../api/aiAssist/questionPlace.ts'
-import { detectSuperlative, rankBySuperlative, superlativeReason } from '../../api/aiAssist/sourceSuperlative.ts'
+import { askedDestinations, askedDestinationWords } from '../../api/aiAssist/questionPlace.ts'
+import { detectComparative, detectSuperlative, rankBySuperlative, superlativeReason } from '../../api/aiAssist/sourceSuperlative.ts'
 import type { AiSource } from '../../api/aiAssist/types.ts'
 
 export type ArrangeOptions = {
@@ -69,6 +69,11 @@ export type ArrangeOptions = {
   focus?: boolean
   /** Правило пустого яруса сайта (#3464, `SiteTierRule`); по умолчанию — `SITE_TIER_DEFAULT`. */
   siteTier?: SiteTierRule
+  /**
+   * Коды стран, о которых у сайта есть хоть один материал; служба считает их по индексу один раз. Вопрос назвал
+   * страну, которой здесь нет, — ярус сайта честно пуст (#5281, `absentCountry`). Без списка правило не действует.
+   */
+  siteCountries?: ReadonlySet<string>
 }
 
 /**
@@ -119,6 +124,18 @@ const withCatalogPlace = (query: string, quests: readonly AiSource[], sources: r
   return [...quests, ...sources.filter((source) => ofPlace.has(source) || mentions?.(source, spellings) === true)]
 }
 
+/**
+ * Вопрос называет страну — и ни об одной из названных стран у сайта материала нет. Место вопроса — куда едут:
+ * страна после «откуда» считается, только когда другого места не названо («из Новой Зеландии на выходные», но не
+ * «лечу из Турции в Гданьск»).
+ */
+const namesOnlyAbsentCountries = (query: string, siteCountries: ReadonlySet<string>): boolean => {
+  const destinations = namedCountryCodes(query, { origins: false })
+  if (!destinations.length && askedDestinations(query, { broad: true }).some((place) => !place.origin)) return false
+  const codes = destinations.length ? destinations : namedCountryCodes(query)
+  return codes.length > 0 && !codes.some((code) => siteCountries.has(code))
+}
+
 /** Карточки уже расставлены: режим страницы (#3290) или группы прошлого вызова. */
 export const isArranged = (sources: readonly AiSource[]): boolean => sources.some((source) => source.group !== undefined)
 
@@ -145,11 +162,27 @@ export const arrangeSources = (query: string | null | undefined, sources: readon
   // Место названо, но отбор его не узнал (регион, место без своих карточек): кто его хотя бы упоминает.
   const destinations = ofPlace ? [] : askedDestinationWords(text)
   const mentions = options.mentions ?? mentionsInCard
-  const about = destinations.length ? new Set(sources.filter((source) => mentions(source, destinations))) : null
+  // Страна названа, а материалов о ней на сайте нет совсем (#5281, п.10). Таблица стран — закрытый список, и
+  // страна узнаётся в любом регистре и падеже; есть ли о ней материал, говорит весь индекс, а не восемь найденных.
+  // «Ближайшее из того, что есть» здесь — материал другой страны: на «Маршрут в Новой Зеландии» в подсказку шли
+  // восемь чужих карточек, с границей длины — две «подтверждённые», и модель писала «вот что есть в Новой
+  // Зеландии» про белорусское озеро. Город без материала («в Гданьске») остаётся с «ближайшим»: его соседи — та
+  // же страна. Упоминание по слову названия («Зеландия» — датский остров) такую страну не заменяет.
+  const absentCountry = !ofPlace && options.siteCountries !== undefined && namesOnlyAbsentCountries(text, options.siteCountries)
+  const about = absentCountry ? new Set<AiSource>() : destinations.length ? new Set(sources.filter((source) => mentions(source, destinations))) : null
   const noPlace = about !== null && about.size === 0
   // Проверка по всему тексту источника (служба) надёжна настолько, чтобы отбирать: упоминающие место — кандидаты.
   const byMention = options.mentions && about?.size ? sources.filter((source) => about.has(source)) : null
-  const candidates = ofPlace ?? byMention ?? sources
+  const placed = ofPlace ?? byMention ?? sources
+  // Место уточнено прилагательным страны (#5281, п.5): «w Alpach Austriackich», «в Итальянских Альпах», «в
+  // украинских Карпатах» — из карточек места остаются те, что в этой стране, если такие есть. Раньше страну так
+  // читал только ярус маршрутов мира, и на «Szlak pieszy w Alpach Austriackich» в подсказку шёл квест Карпача.
+  // Слово рядом с прилагательным — название с заглавной буквы, а когда место вопроса узнано — и слово после
+  // предлога места: «Есть ли квесты на польском языке?» места не называет и карточек Польши не просит.
+  const placeNamed = ofPlace !== null || about !== null
+  const sides = placeCountryAdjectives(text, (head) => head.capital || (placeNamed && head.afterPreposition)).codes
+  const ofSide = sides.length ? placed.filter((source) => countryCodesOf(source.place?.countries).some((code) => sides.includes(code))) : []
+  const candidates = ofSide.length ? ofSide : placed
   const inPlace = new Set(candidates)
   const outside = sources.filter((source) => !inPlace.has(source))
 
@@ -183,7 +216,7 @@ export const arrangeSources = (query: string | null | undefined, sources: readon
   const kindNamed = conditions.route !== undefined
   const needsLength = tier !== 'off' && lengthNamed
   const needsKind = kindNamed && noPlace && tier === 'nearest'
-  const emptyPlace = noPlace && (tier === 'place' || (tier === 'route' && kindNamed))
+  const emptyPlace = (noPlace && (tier === 'place' || (tier === 'route' && kindNamed))) || (absentCountry && tier !== 'off')
   // Вопрос о квесте с границей длины («Квест в Минске до 5 км», `conditions.kind`): длины квеста каталог не
   // называет ни у одного — подтвердить границу нечем, и нарушить её квест тоже не может. Он остаётся «ближайшим
   // из того, что есть», без строки «почему подходит» — как квесты от 90 минут на «до часа». Без этого подсказка
@@ -222,21 +255,30 @@ export const arrangeSources = (query: string | null | undefined, sources: readon
   let ordered = kept
   let beyond: AiSource[] = []
   let placeInPool = false
-  const superlative = detectSuperlative(text)
+  // Сравнение («Which is shorter — the Lisbon quest or the Porto one?», #5281) — тот же порядок по факту, но
+  // только среди найденных квестов: каталог целиком отдал бы три самых коротких, а не два названных.
+  // Названа граница времени («a quest shorter than 2 hours») — это условие, его уже сверил `judgeCard`.
+  // Какие квесты названы, известно, пока их два-три и факт есть у каждого: из шести квестов Варшавы три коротких
+  // вытеснили бы названные, а строка «самый короткий» досталась бы чужому — тогда порядок прежний.
+  const strict = detectSuperlative(text)
+  const superlative = strict ?? (conditions.maxMinutes === undefined ? detectComparative(text) : null)
   if (superlative) {
-    const ofPlaceInPool = options.pool ? matchPlaceSources(text, options.pool()) : null
+    const ofPlaceInPool = strict && options.pool ? matchPlaceSources(text, options.pool()) : null
     const passed = (ofPlaceInPool ?? kept).map((source) => ({ source, ...judge(source) })).filter((entry) => !entry.dropped && !entry.unfit)
     // Среди прошедших — те, у кого совпало больше всего условий: «самый короткий детский» ищется среди детских.
     const top = Math.max(...passed.map((entry) => entry.score))
-    const best = passed.filter((entry) => entry.score === top)
+    const best = strict ? passed.filter((entry) => entry.score === top) : passed
     const reasonsOf = new Map(best.map((entry) => [entry.source, entry.reasons]))
     // Квест, который нашёл и подбор, идёт его карточкой: фрагмент там подобран под вопрос.
     const found = new Map(kept.map((source) => [keyOf(source), source]))
-    const lead = rankBySuperlative(
+    const quests = best.filter((entry) => entry.source.type === 'quest').length
+    const ranked = rankBySuperlative(
       superlative,
       best.map((entry) => entry.source),
       (source) => (source.facts?.type === 'quest' ? source.facts : null),
     )
+    const comparable = ranked.length === quests && quests > 1 && quests <= AI_MAX_RECOMMENDATIONS
+    const lead = (strict || comparable ? ranked : [])
       .slice(0, AI_MAX_RECOMMENDATIONS)
       .map((source) => found.get(keyOf(source)) ?? withWhy(source, reasonsOf.get(source) ?? []))
       // Карточка-ответ названа прямо (#3369, f23): на «the longest quest in Krakow» модель при трёх карточках

@@ -120,6 +120,24 @@ export async function inspectAskService(askUrl, expectedModelUrl = null, fetchJs
   return { url: askUrl, llmUrl: String(health.llm_url).replace(/\/+$/, ''), indexBuiltAt: health.index_built_at ?? null, indexCount: health.count ?? null }
 }
 
+/**
+ * Подбор хода шёл без лексической половины (#5281, п.7): запрос к бэкенду сорвался или не уложился в таймаут
+ * службы (`AI_ASSIST_LEXICAL_TIMEOUT_MS`), и набор карточек у такого хода другой. Признак — `degraded` события
+ * `sources`; по нему отчёт прогона показывает, сколько ходов сравнивать с другой версией нельзя.
+ */
+export function parseDegraded(body) {
+  for (const block of String(body ?? '').split(/\r?\n\r?\n/)) {
+    const lines = block.split(/\r?\n/)
+    if (!lines.some((line) => line.trim() === 'event: sources')) continue
+    try {
+      return JSON.parse(lines.filter((line) => line.startsWith('data:')).map((line) => line.slice(5).trim()).join('\n')).degraded === true
+    } catch {
+      return false
+    }
+  }
+  return false
+}
+
 /** Событие `trace` из тела SSE; клиент экрана его пропускает, поэтому оно читается отдельно. */
 export function parseTrace(body) {
   for (const block of String(body ?? '').split(/\r?\n\r?\n/)) {
@@ -172,6 +190,8 @@ export const toCards = (promptSources) =>
     snippet: String(source.snippet ?? ''),
     ...(typeof source.why === 'string' && source.why.trim() ? { why: source.why.trim() } : {}),
     ...(source.group === 'page' ? { group: 'page' } : {}),
+    // Вид маршрута квеста по тегам каталога (#5281): велоквест без слова «вело» в названии — не городской квест.
+    ...(['foot', 'bike', 'car'].includes(source.route_kind) ? { routeKind: source.route_kind } : {}),
   }))
 
 /**
@@ -185,12 +205,14 @@ export const toCards = (promptSources) =>
  */
 export function createAskSession({ createAskClient, askUrl, visitor, locale, source = null, fetchImpl = fetch, shownTexts = null, authToken = null }) {
   let trace = null
+  let degraded = false
   const client = createAskClient(askUrl, {
     fetchImpl: async (url, init) => {
       const response = await fetchImpl(url, { ...init, headers: { ...init?.headers, 'X-Real-IP': visitor, ...(authToken ? { Authorization: `Token ${authToken}` } : {}) } })
       if (!response.ok) return response
       const body = await response.text()
       trace = parseTrace(body)
+      degraded = parseDegraded(body)
       // Тело уже прочитано: клиент разбирает его целиком, как на native, где `fetch` не стримит.
       return { ok: true, status: response.status, headers: response.headers, body: null, text: async () => body }
     },
@@ -205,6 +227,7 @@ export function createAskSession({ createAskClient, askUrl, visitor, locale, sou
     const turn = { turnCreated: true, inputMissing: false, inputBlocked: false, blockedAfter: false, composerMeta: '', notice: '', answerText: '', linkLabels: [], sources: [], linksRemovedNotice: false, modelCall: null, request: { history, source } }
     const startedAt = Date.now()
     trace = null
+    degraded = false
     try {
       const result = await client.ask({ question, locale, history, source })
       const { status } = result.done
@@ -234,6 +257,8 @@ export function createAskSession({ createAskClient, askUrl, visitor, locale, sou
         modelCall: trace?.modelCalled ? { provider: 'ask', cards: toCards(trace.promptSources), text: trace.rawText, usage: result.done.usage, ms: Date.now() - startedAt } : null,
         // У названного места нет ни одной карточки (#3464): карточки подсказки — «ближайшее из того, что есть».
         ...(trace?.noPlace ? { noPlace: true } : {}),
+        // Подбор без лексической половины (#5281): набор карточек хода не воспроизводится между прогонами.
+        ...(degraded ? { retrievalDegraded: true } : {}),
         // Пустая подсказка (#3345): карточки найдены, но ни одна не прошла отбор — модель не вызывалась намеренно.
         ...(trace && !trace.modelCalled && !trace.help ? { promptEmpty: true } : {}),
         // Справка о сайте (#3293): ответ — запись корпуса без модели; её карточки — в `helpCards`.

@@ -65,7 +65,8 @@ describe('разбор места — один на ассистента (#3464)
   it('`questionPlace.ts` берёт из нижнего слоя закрытый набор и не читает `promptPlace.ts`', () => {
     const code = codeOf(sources.find((source) => source.file === 'api/aiAssist/questionPlace.ts')!.text)
     const names = /import \{([^}]+)\} from '\.\/placeWords\.ts'/.exec(code)?.[1].split(',').map((name) => name.trim()).sort()
-    expect(names).toEqual(['MAX_ENDING_LENGTH', 'MIN_WORD_LENGTH', 'ORIGIN_PREPOSITIONS', 'foldName', 'qualifierOf', 'startsWithName', 'wordsOf'])
+    // `adjectiveStem` (#5281) — признак «слово — прилагательное»: по нему название из двух слов читается целиком.
+    expect(names).toEqual(['MAX_ENDING_LENGTH', 'MIN_WORD_LENGTH', 'ORIGIN_PREPOSITIONS', 'adjectiveStem', 'foldName', 'qualifierOf', 'startsWithName', 'wordsOf'])
     // Одно обращение к слою: второй импорт или реэкспорт прошёл бы мимо закрытого набора.
     expect(code.match(/\/placeWords\b/g)).toHaveLength(1)
     expect(code).not.toMatch(/from '[^'\n]*\/promptPlace(?:\.ts)?'/)
@@ -83,8 +84,10 @@ describe('разбор места — один на ассистента (#3464)
     // `namedDestinations` и `namedPlaces` отдают и месяц («in March»), и часть света, и уточнение («Северной»):
     // потребитель берёт место из `askedDestinations` (`questionPlace.ts`).
     expect(filesWith(/\b(?:namedDestinations|namedPlaces|placesWithPrepositions)\b/, ['api/aiAssist/placePrepositions.ts', 'api/aiAssist/questionPlace.ts'])).toEqual([])
-    // Само выражение читает ещё фильтр тем — только как признак поездки (`hasTravelSignal`), места он из него не берёт.
-    expect(filesWith(/\bPLACE_AFTER_PREPOSITION_RE\b/, ['api/aiAssist/placePrepositions.ts'])).toEqual(['api/aiAssist/topicGate.ts'])
+    // Фильтр тем читает из него только признак поездки (`hasTravelSignal`): есть ли место после предлога — без
+    // самих названий. Сырого выражения наружу нет (#5281): праздник и учреждение признаком поездки не служат.
+    expect(filesWith(/\bnamesPlaceAfterPreposition\b/, ['api/aiAssist/placePrepositions.ts'])).toEqual(['api/aiAssist/topicGate.ts'])
+    expect(filesWith(/\bPLACE_AFTER_PREPOSITION_RE\b/, [])).toEqual([])
   })
 
   it('оба яруса и план читают место вопроса из одного модуля', () => {

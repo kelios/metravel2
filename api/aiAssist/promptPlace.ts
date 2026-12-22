@@ -80,7 +80,8 @@ type PlaceMode = {
   countryForms: boolean
 }
 
-const GENERIC_ADJECTIVE_STEMS = new Set([...[...GENERIC_NAME_WORDS].flatMap((word) => adjectiveStem(word) ?? []), 'вялік', 'стар', 'нов'])
+// Обычные прилагательные на «-ск-» (#5281): «в сельской беларуси» — та же страна, а не другое место.
+const GENERIC_ADJECTIVE_STEMS = new Set([...[...GENERIC_NAME_WORDS].flatMap((word) => adjectiveStem(word) ?? []), 'вялік', 'стар', 'нов', 'сельск', 'городск', 'детск', 'морск', 'советск'])
 
 type WordShape = Pick<Word, 'text' | 'capital' | 'initial'> & Partial<Pick<Word, 'quoted'>>
 
@@ -119,7 +120,9 @@ type Modifier = { word: Word; strong: boolean }
  * «Новый» перед названием (#4205) — всегда другое место: «Новая Шотландия» — не Шотландия, «New Mexico» — не
  * Мексика. Со строчной при заглавных в вопросе («в новой Польше») это обычное прилагательное.
  * `caseless` — вопрос набран без заглавных: регистр соседа ничего не говорит, и кандидатом служит слово со
- * строчной — кириллицей только прилагательное от названия («в саксонской швейцарии», но не «в красивой»).
+ * строчной — кириллицей только прилагательное от названия («в саксонской швейцарии», но не «в красивой»); такое
+ * прилагательное там — признак составного названия, как заглавная в остальных вопросах (#5281): «в чешской
+ * швейцарии» — не Швейцария.
  */
 const modifiersOf = (word: Word, caseless = false): Modifier[] => {
   const out: Modifier[] = []
@@ -127,8 +130,9 @@ const modifiersOf = (word: Word, caseless = false): Modifier[] => {
   const before = word.gap === 'space' ? word.before : null
   if (word.before && qualifierOf(word.before.text) === 'new') {
     if (word.before.capital || caseless) out.push({ word: word.before, strong: true })
-  } else if (before && isNamePart(shape(before)) && (before.capital || !isCyrillic(before.text) || RELATIONAL_RE.test(adjectiveStem(before.text) ?? ''))) {
-    out.push({ word: before, strong: isNameAdjective(before) })
+  } else if (before && isNamePart(shape(before))) {
+    const relational = RELATIONAL_RE.test(adjectiveStem(before.text) ?? '')
+    if (before.capital || !isCyrillic(before.text) || relational) out.push({ word: before, strong: isNameAdjective(before) || (caseless && relational) })
   }
   const after = word.after
   // «w Polsce Szklarska Poręba»: прилагательное в именительном падеже перед своим существительным начинает
@@ -250,7 +254,14 @@ const isOtherPlaceAdjective = (country: string, adjective: string): boolean => {
   const code = countryCodeOfWord(country)
   return !(code !== null && (COUNTRY_NAME_PARTS_BY_CODE.get(code) ?? []).some((part) => relates(adjective, part)))
 }
-const namesOtherPlace = (word: Word): boolean => modifiersOf(word).some((modifier) => modifier.strong && isOtherPlaceAdjective(word.text, modifier.word.text))
+const namesOtherPlace = (word: Word, caseless = false): boolean => modifiersOf(word, caseless).some((modifier) => modifier.strong && isOtherPlaceAdjective(word.text, modifier.word.text))
+
+/** Вопрос называет место именем страны с чужим прилагательным («в Чешской Швейцарии», «в чешской швейцарии»): сама страна не названа, место — другое. */
+export const namesPlaceByCountryName = (query: string | null | undefined): boolean => {
+  const words = wordsOf(String(query ?? ''))
+  const lower = isCaseless(words)
+  return words.some((word) => (word.capital || word.afterPreposition) && countryCodeOfWord(word.text) !== null && namesOtherPlace(word, lower))
+}
 
 /**
  * Коды стран по названиям карточки — точным совпадением с таблицей: значение целиком («Южная Корея»,
@@ -351,6 +362,12 @@ export const namedCountryCodes = (query: string | null | undefined, options: { o
 const COUNTRY_BY_ADJECTIVE = new Map<string, string>()
 for (const [code, forms] of Object.entries(COUNTRY_ADJECTIVES)) for (const form of forms.split(' ')) COUNTRY_BY_ADJECTIVE.set(foldName(form), code)
 
+/** Код страны по её прилагательному («итальянских», «włoskich», «Italian»). «Szlaki Polski» — сама страна в родительном падеже, а не прилагательное. */
+const countryOfAdjective = (text: string): string | null => {
+  const stem = adjectiveStem(text)
+  return stem && countryCodeOfWord(text) !== null ? null : (COUNTRY_BY_ADJECTIVE.get(stem ?? text) ?? null)
+}
+
 /**
  * Страны, чьим прилагательным уточнено названное место (#4207): «в Итальянских Альпах», «в итальянских
  * Альпах», «у Швейцарскіх Альпах», «in the French Alps», «w Tatrach Polskich» — Италия, Швейцария, Франция,
@@ -366,11 +383,9 @@ export const placeCountryAdjectives = (query: string | null | undefined, isPlace
   const caseless = isCaseless(words)
   const found = new Map<string, string>()
   words.forEach((word, at) => {
-    const stem = adjectiveStem(word.text)
-    const code = COUNTRY_BY_ADJECTIVE.get(stem ?? word.text)
-    // «Szlaki Polski» — сама страна в родительном падеже, а не прилагательное.
-    if (!code || (stem && countryCodeOfWord(word.text) !== null)) return
-    const heads = stem && !isCyrillic(word.text) ? [words[at + 1], words[at - 1]] : [words[at + 1]]
+    const code = countryOfAdjective(word.text)
+    if (!code) return
+    const heads = adjectiveStem(word.text) && !isCyrillic(word.text) ? [words[at + 1], words[at - 1]] : [words[at + 1]]
     if (heads.some((head) => head && (head.capital || caseless) && countryCodeOfWord(head.text) === null && isPlace(head))) found.set(word.text, code)
   })
   return { codes: [...new Set(found.values())], words: [...found.keys()] }
@@ -565,7 +580,12 @@ const namedPlacesOf = (query: string, sources: ReadonlyArray<Pick<AiSource, 'pla
     // входит в название самой страны («в Арабских Эмиратах» — ОАЭ).
     const binds = (modifier: Modifier, head: Word, name: string): boolean => {
       // «Новое» название — другое место, есть его карточка или нет (#4205): «в Новой Шотландии» — не Шотландия.
-      if (qualifierOf(modifier.word.text) === 'new') return true
+      // Первым словом фразы заглавная у «New» — правило письма (#5281): «New Lisbon quests» — новые квесты
+      // Лиссабона. Там оно часть названия, только когда такое название несёт карточка («New Mexico hiking trails»)
+      // или за ним страна («New Guinea»: не Гвинея).
+      if (qualifierOf(modifier.word.text) === 'new') {
+        return !modifier.word.initial || countryCodeOfWord(head.text) !== null || sources.some((source) => carriesCompound(source, name, [modifier.word.text], level, mode))
+      }
       if (!isOtherPlaceAdjective(head.text, modifier.word.text)) return false
       if (sources.some((source) => carriesCompound(source, name, [modifier.word.text], level, mode))) return true
       if (!modifier.strong || countryCodeOfWord(head.text) === null) return false
@@ -576,8 +596,9 @@ const namedPlacesOf = (query: string, sources: ReadonlyArray<Pick<AiSource, 'pla
       const asking = asked.filter((word) => asksName(word, name))
       const ties = asking.map((word) => modifiersOf(word, lower).filter((modifier) => binds(modifier, word, name)))
       // Слово после прилагательного со строчной («в саксонской швейцарии») называет место, только когда оно
-      // страна из таблицы или вместе с прилагательным — составное название карточки (#4205).
-      const kept = asking.map((word, at) => !word.afterAdjective || word.capital || ties[at].length > 0 || countryCodeOfWord(word.text) !== null)
+      // страна из таблицы или вместе с прилагательным — составное название карточки (#4205). Прилагательное
+      // страны место не отменяет, а уточняет (#5281): «в итальянских альпах» — Альпы, как «в Итальянских Альпах».
+      const kept = asking.map((word, at) => !word.afterAdjective || word.capital || ties[at].length > 0 || countryCodeOfWord(word.text) !== null || (word.before !== null && countryOfAdjective(word.before.text) !== null))
       const by = asking.filter((_, at) => kept[at])
       if (!by.length) continue
       askers.set(name, by)
@@ -716,15 +737,22 @@ const namedAfterCountry = (text: string, start: number, end: number): boolean =>
  * (`mentions`): «мира» и «миру» в тексте — обычные слова.
  */
 export const mentionsAnyPlace = (places: readonly string[], text: string): boolean => {
-  const direct = places.map(foldWord).filter((name) => name.length >= MIN_WORD_LENGTH)
+  const value = String(text ?? '')
+  // Составное название («Саксонской Швейцарии», «Карловых Варах», #5281) — оба слова вплотную, каждое в любом
+  // падеже; второе слово — страна («Саксонскай Швейцарыі» в русском тексте) — сверяется по таблице стран.
+  const pairs = places.map((place) => foldWord(place).split(' ')).filter((pair) => pair.length === 2)
+  const sameHead = (a: string, b: string): boolean => formOfStems(a, formStems(b)) || formOfStems(b, formStems(a)) || (countryCodeOfWord(a) !== null && countryCodeOfWord(a) === countryCodeOfWord(b))
+  if (pairs.length && [...value.matchAll(/(\p{L}+)[^\S\n]+(?=(\p{L}+))/gu)].some((match) => pairs.some(([first, second]) => (relates(first, foldWord(match[1])) || relates(foldWord(match[1]), first)) && sameHead(foldWord(match[2]), second)))) return true
+  // Прилагательное страны и «старый» место уточняют, а не называют: «в Итальянских Альпах» — и текст об Альпах, «в Старом Таллине» — о Таллине.
+  const heads = pairs.filter(([first, second]) => countryCodeOfWord(second) === null && (countryOfAdjective(first) !== null || adjectiveStem(first) === 'стар')).map(([, second]) => second)
+  const direct = [...places.map(foldWord).filter((name) => !name.includes(' ')), ...heads].filter((name) => name.length >= MIN_WORD_LENGTH)
   if (!direct.length) return false
   // Место названо вторым именем («в Питер»), а текст — названием каталога («Санкт-Петербург»), и наоборот (#3683).
   const asked = [...new Set(direct.flatMap((name) => [name, ...otherSpellings(name)]))]
   // Страна названа на языке вопроса («w Polsce»), а текст — на своём («Польша»): сверяются все её названия —
   // от именительного падежа таблицы, без угадывания основы («po polsku» упоминанием Польши не станет).
   const countries = [...new Set(asked.flatMap((name) => COUNTRY_WORDS_BY_CODE.get(countryCodeOfWord(name) ?? '') ?? []))]
-  const forms = asked.filter((name) => countryCodeOfWord(name) === null).map((name) => ({ name, stems: formStems(name), short: name.length <= SHORT_NAME_LENGTH + 1 }))
-  const value = String(text ?? '')
+  const forms = asked.filter((name) => countryCodeOfWord(name) === null).map((name) => ({ name, stems: formStems(name), short: name.length <= SHORT_NAME_LENGTH + 1 || heads.includes(name) }))
   const seen = new Map<string, 'form' | 'country' | null>()
   for (const match of value.matchAll(/\p{L}+/gu)) {
     const raw = match[0]

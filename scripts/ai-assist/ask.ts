@@ -455,7 +455,12 @@ export function createAskHandler(deps: AskDeps): AskHandler {
     const visitorTitles = visitorBlockFor(visitor, promptSources, now) ? visitorTitlesOutside(visitor, page ? promptSources : sources) : []
     // Контур оценки (#3286) видит их в событии `trace` — вместе со строкой «почему подходит».
     const tracedSources = deps.evalTrace
-      ? promptSources.map((source) => ({ ...withoutPlace(source), ...(source.why && deps.promptHints?.whyFits !== false ? { why: source.why } : {}) }))
+      ? promptSources.map((source) => ({
+          ...withoutPlace(source),
+          ...(source.why && deps.promptHints?.whyFits !== false ? { why: source.why } : {}),
+          // Вид маршрута квеста по тегам каталога (#5281, п.8): в названии его может не быть, а оценщик читает название.
+          ...(source.facts?.type === 'quest' && source.facts.route ? { route_kind: source.facts.route } : {}),
+        }))
       : null
     // Ссылки ответа: в режиме страницы модель видела только страницу — адрес соседнего материала она
     // могла лишь выдумать; в обычном режиме годится любая карточка списка источников.

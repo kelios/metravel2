@@ -908,6 +908,27 @@ describe('metravel-assist: POST /ai/ask — ответ по теме', () => {
     }
   })
 
+  it('#5281: событие trace несёт вид маршрута квеста по тегам каталога — и только у квеста с таким тегом', async () => {
+    const chunks: Spec[] = [
+      ...FIXTURE_CHUNKS,
+      // В названии нет слова «вело»: вид маршрута знает только тег каталога.
+      { type: 'quest', sourceId: 7, title: 'Вдоль Мухавца: от порта к крепости', text: 'квест брест мухавец порт крепость набережная', city: 'Брест', tags: ['bike'] },
+    ]
+    const facts: SourceFacts[] = [{ type: 'quest', source_id: 7, points: 9, duration_min: 120, route: 'bike' }]
+    const { server } = makeServer({ generator: fakeGenerator(() => 'Загляните в [Квест по Бресту](https://metravel.by/quests/2)'), chunks, facts, evalTrace: true })
+    await listen(server)
+    try {
+      const reply = await post(server, '/ai/ask', { q: 'Какие квесты есть в Бресте?', locale: 'ru' })
+      const cards = reply.events.find((event) => event.event === 'trace')!.data.prompt_sources as { type: string; source_id: string; route_kind?: string }[]
+      expect(cards.find((card) => card.type === 'quest' && card.source_id === '7')).toMatchObject({ route_kind: 'bike' })
+      expect(cards.filter((card) => !(card.type === 'quest' && card.source_id === '7')).every((card) => card.route_kind === undefined)).toBe(true)
+      // Посетителю поле не уходит: список источников — без служебных полей.
+      expect((reply.events[0].data.sources as object[]).every((source) => !('route_kind' in source) && !('facts' in source))).toBe(true)
+    } finally {
+      await close(server)
+    }
+  })
+
   it('#3286: с AI_ASSIST_EVAL_TRACE поток несёт перед done событие trace — карточки подсказки и сырой ответ до стража; без флага события нет', async () => {
     const prompts: string[] = []
     const answer = 'Загляните в [Квест по Бресту](https://metravel.by/quests/2) и на https://evil.example/x'
@@ -1557,7 +1578,8 @@ describe('metravel-assist: POST /ai/ask — условия вопроса (#3289
   })
 
   it('место, которого нет ни в одном источнике, — строка «материала о месте нет» перед вопросом; упоминание в тексте за пределами фрагмента карточки её снимает; строка выключается', async () => {
-    const question = 'Что посмотреть в Исландии?'
+    // Город без материала: страну, о которой у сайта нет ничего, служба отдаёт пустой подсказкой (#5281, тест ниже).
+    const question = 'Что посмотреть в Рейкьявике?'
     const chunks: Spec[] = [
       { type: 'travel', sourceId: 816, title: 'Ярмарки Польши', text: 'что посмотреть на рождественских ярмарках', city: 'Краков' },
       { type: 'travel', sourceId: 761, title: 'Ойцувский парк', text: 'что посмотреть: замки скалы пещеры', city: 'Ойцув' },
@@ -1570,12 +1592,29 @@ describe('metravel-assist: POST /ai/ask — условия вопроса (#3289
     expect(off.user).not.toContain(NO_PLACE_NOTE_RU)
     expect(off.user).toBe(missing.user.replace(`${NO_PLACE_NOTE_RU}\n\n`, ''))
 
-    // Слово «Исландии» стоит дальше 120 знаков фрагмента карточки, но в тексте источника оно есть.
-    const tail = `${'что посмотреть на севере: водопады гейзеры ледники и чёрные пляжи, '.repeat(2)}всё это мы видели в Исландии`
-    expect(tail.indexOf('Исландии')).toBeGreaterThan(ASK_FRAGMENT_CHARS.travel)
+    // Слово «Рейкьявике» стоит дальше 120 знаков фрагмента карточки, но в тексте источника оно есть.
+    const tail = `${'что посмотреть на севере: водопады гейзеры ледники и чёрные пляжи, '.repeat(2)}всё это мы видели в Рейкьявике`
+    expect(tail.indexOf('Рейкьявике')).toBeGreaterThan(ASK_FRAGMENT_CHARS.travel)
     const mentioned = await ask(question, [...chunks, { type: 'travel', sourceId: 900, title: 'Северные острова', text: tail, city: 'Вик' }], [])
-    expect(mentioned.sources.find((source) => source.source_id === '900')?.snippet).not.toContain('Исландии')
+    expect(mentioned.sources.find((source) => source.source_id === '900')?.snippet).not.toContain('Рейкьявике')
     expect(mentioned.user).not.toContain(NO_PLACE_NOTE_RU)
+  })
+
+  it('страна названа, а материалов о ней в индексе нет — подсказка пуста, модель не вызывается; страна с материалом отвечает как раньше (#5281)', async () => {
+    const chunks: Spec[] = [
+      { type: 'travel', sourceId: 816, title: 'Ярмарки Польши', text: 'маршрут по рождественским ярмаркам: что посмотреть', city: 'Краков', country: 'Польша' },
+      { type: 'travel', sourceId: 761, title: 'Ойцувский парк', text: 'маршрут на день: замки скалы пещеры', city: 'Ойцув', country: 'Польша' },
+      { type: 'travel', sourceId: 502, title: 'Свитязь: озеро и лес', text: 'маршрут вокруг озера 12 км', city: 'Новогрудок', country: 'Беларусь' },
+    ]
+    for (const question of ['Маршрут в Новой Зеландии', 'маршрут в новой зеландии', 'Что посмотреть в Исландии?', 'What to see in New Zealand?']) {
+      const absent = await ask(question, chunks, [])
+      expect({ question, prompt: absent.prompt, user: absent.user }).toEqual({ question, prompt: [], user: undefined })
+      expect(absent.sources.length).toBeGreaterThan(0)
+      expect(absent.sources.every((source) => source.group === 'nearby')).toBe(true)
+    }
+    // Страна, о которой материал есть, — прежний отбор по месту.
+    const present = await ask('Маршрут в Польше', chunks, [])
+    expect(present.prompt.map(keyOf).sort()).toEqual(['travel:761', 'travel:816'])
   })
 
   it('числовое условие: квест длиннее названного времени — nearby; квест без длительности в каталоге остаётся в подсказке', async () => {

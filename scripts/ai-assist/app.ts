@@ -18,7 +18,7 @@ import http from 'node:http'
 
 import { type ChunkType, countSources, indexAgeDays } from '../ai-index/format.ts'
 import { AI_MAP_INTENT_DAILY_LIMIT, AI_OFFTOPIC_STRIKES_TO_BLOCK, AI_PAGE_FRAGMENT_CHARS, AI_PAGE_FRAGMENTS, AI_PLAN_DAILY_LIMIT, AI_SOURCES_LIMIT } from '../../api/aiAssist/policy.ts'
-import { matchPlaceSources, mentionsAnyPlace } from '../../api/aiAssist/promptPlace.ts'
+import { countryCodesOf, matchPlaceSources, mentionsAnyPlace } from '../../api/aiAssist/promptPlace.ts'
 import { referenceHeads, withoutReferences } from './crossReferences.ts'
 import { factsKey, type QuestFacts, questFactsLine, questFactsOf, travelFactsLine } from '../../api/aiAssist/sourceFacts.ts'
 import { judgeCard, parseConditions } from '../../api/aiAssist/questionConditions.ts'
@@ -360,6 +360,9 @@ export function createApp(deps: AppDeps): http.Server {
    * условия среди них выбирает общая цепочка (`arrangeSources`). Индекс за жизнь процесса не меняется,
    * поэтому карточки локали собираются один раз.
    */
+  // Страны, о которых у сайта есть материал, — по всем статьям и квестам индекса (#5281): вопрос о стране, которой
+  // здесь нет, ярус сайта закрывает честно пустым (`arrangeSources`, `siteCountries`).
+  const siteCountries = new Set(countryCodesOf([...new Set(index.artifact.chunks.filter((chunk) => chunk.type !== 'help').map((chunk) => chunk.country))]))
   const poolByLocale = new Map<Locale, AiSource[]>()
   // Начала заголовков всех материалов — по ним узнаётся ссылка на другой материал в тексте (`crossReferences.ts`).
   const titleHeads = referenceHeads(index.artifact.chunks.map((chunk) => [`${chunk.type}:${chunk.source_id}`, chunk.title] as const))
@@ -481,7 +484,7 @@ export function createApp(deps: AppDeps): http.Server {
       })
       .slice(0, AI_SOURCES_LIMIT)
     if (!cards.length) return null
-    const arranged = arrangeSources(q, cards, { mentions: mentionsInIndex(locale), focus: deps.promptFocus, siteTier: deps.siteTier })
+    const arranged = arrangeSources(q, cards, { mentions: mentionsInIndex(locale), focus: deps.promptFocus, siteTier: deps.siteTier, siteCountries })
     return { sources: arranged.sources, degraded: false, page: null, noPlace: arranged.noPlace }
   }
 
@@ -516,7 +519,7 @@ export function createApp(deps: AppDeps): http.Server {
         })
         .slice(0, AI_SOURCES_LIMIT)
         .map((hit) => toSource(itemForRow(index, hit.index, hit.score)))
-    const arranged = arrangeWithLengthRoutes(q, ordered, { pool: questPool(locale), mentions: mentionsInIndex(locale), groups: !card, focus: deps.promptFocus, siteTier: deps.siteTier }, lengthRoutes)
+    const arranged = arrangeWithLengthRoutes(q, ordered, { pool: questPool(locale), mentions: mentionsInIndex(locale), groups: !card, focus: deps.promptFocus, siteTier: deps.siteTier, siteCountries }, lengthRoutes)
     // Второй ярус (#3357): маршруты мира — на вопрос о пешем маршруте либо с названием маршрута индекса, не
     // со страницы материала. Вектор запроса тот же, условия вопроса сверяет тот же `judgeCard`; модель этих
     // карточек не видит.

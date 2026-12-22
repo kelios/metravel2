@@ -24,11 +24,14 @@
 
 import { DESTINATION_PREPOSITIONS, PLACE_OR_TOPIC_PREPOSITIONS, placesWithPrepositions } from './placePrepositions.ts'
 import { CONTINENT_NAMES, type PlaceQualifier, WORLD_NAMES } from './placeRegions.ts'
-import { foldName, MAX_ENDING_LENGTH, MIN_WORD_LENGTH, ORIGIN_PREPOSITIONS, qualifierOf, startsWithName, wordsOf } from './placeWords.ts'
+import { adjectiveStem, foldName, MAX_ENDING_LENGTH, MIN_WORD_LENGTH, ORIGIN_PREPOSITIONS, qualifierOf, startsWithName, wordsOf } from './placeWords.ts'
 import { namesMonth } from './questionTime.ts'
 
 export type AskedDestination = {
-  /** Название как в вопросе, в его падеже: «Шотландии», «Szkocji», «Саксонии». */
+  /**
+   * Название как в вопросе, в его падеже: «Шотландии», «Szkocji», «Саксонии». Составное — оба слова через
+   * пробел («Саксонской Швейцарии», #5281): по одному прилагательному место в тексте не ищется.
+   */
   word: string
   /** Слово стоит после предлога «откуда»: «из Польши в Альпы» — место вопроса не оно, пока названо другое. */
   origin: boolean
@@ -73,6 +76,15 @@ export const namesOriginOnly = (query: string | null | undefined): boolean => {
 
 /** Название сразу за уточнением: «в Северной Европе» → «Европе», «in Lower Saxony» → «Saxony», «в Нови-Сад» → «Сад». */
 const NAME_AFTER_QUALIFIER_RE = /^[\s-]+(\p{Lu}\p{Ll}{2,})/u
+/** Название сразу за прилагательным через пробел: «в Саксонской Швейцарии» → «Швейцарии». */
+const NAME_AFTER_ADJECTIVE_RE = /^[^\S\n]+(\p{Lu}\p{Ll}{2,})/u
+/**
+ * Падеж существительного, который `adjectiveStem` читает прилагательным: «в Минске», «в Карелии», «из Смоленска», «z
+ * Gdańska», «у Мінску», «под Минском». Слово за ним — другое название («Есть ли в Минске Макдональдс?»), а не
+ * продолжение этого. Украинское «у Саксонську Швейцарію» — прилагательное: окончание то же, что у названия.
+ * Сверяется «предлог слово название», как в вопросе.
+ */
+const NOUN_BEFORE_NAME_RE = /\s(?:\p{L}*(?:[сцз](?:ке|ь?ка)|ии|[scz]ka)\s|\p{L}*[сцз]ь?ку\s\p{L}*[^ую]$)|^под\s\p{L}*[ое]м\s/iu
 
 export type AskedOptions = {
   /** Считать и предлоги темы («про Брест», «about Riga»): вопрос со страницы материала называет место и так. */
@@ -84,18 +96,27 @@ export type AskedOptions = {
 /**
  * Места, названные в вопросе словом с заглавной буквы после предлога места, — без того, что местом не
  * является: месяца и сезона, части света и «всего мира». Уточнение («Северной», «Lower») заменяется названием
- * за ним и остаётся признаком `qualifier`; уточнение без названия за ним местом не считается.
+ * за ним и остаётся признаком `qualifier`; уточнение без названия за ним местом не считается. Название в
+ * кавычках («Пеший маршрут в «Чешской Швейцарии»», #5281) — место вопроса, как без кавычек: неизвестное место
+ * закрывает блок маршрутов мира, а не отдаёт весь индекс. С предлогами темы (`topic`, режим страницы) оно не
+ * читается: «расскажи о «Ночи музеев»» со страницы не уводит.
  */
 export const askedDestinations = (question: string | null | undefined, options: AskedOptions = {}): AskedDestination[] => {
   const text = String(question ?? '')
   const out: AskedDestination[] = []
   for (const place of placesWithPrepositions(text, options.topic ? PLACE_OR_TOPIC_PREPOSITIONS : DESTINATION_PREPOSITIONS)) {
+    if (place.quoted && options.topic) continue
     const qualifier = qualifierOf(place.name)
     const word = qualifier ? NAME_AFTER_QUALIFIER_RE.exec(text.slice(place.end))?.[1] : place.name
     if (!word || namesMonth(word)) continue
     const folded = fold(word)
     if (!options.broad && (isContinentWord(folded) || isWorldWord(folded))) continue
-    out.push({ word, origin: isOriginPreposition(place.preposition), qualifier })
+    // Прилагательное с заглавной и название с заглавной вплотную за ним — одно составное название (#5281, п.6):
+    // «в Саксонской Швейцарии», «в Карловых Варах». По одному слову «Саксонской» местом считался квест Дрездена
+    // с «Саксонской государственной оперой».
+    const next = !qualifier && adjectiveStem(folded) !== null ? NAME_AFTER_ADJECTIVE_RE.exec(text.slice(place.end))?.[1] : undefined
+    const compound = next !== undefined && qualifierOf(next) === null && !NOUN_BEFORE_NAME_RE.test(`${place.preposition} ${word} ${next}`)
+    out.push({ word: compound ? `${word} ${next}` : word, origin: isOriginPreposition(place.preposition), qualifier })
   }
   return out
 }

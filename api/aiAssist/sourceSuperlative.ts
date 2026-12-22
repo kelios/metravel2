@@ -80,6 +80,28 @@ export const detectSuperlative = (query: string): Superlative | null => {
   return found.field === 'points' || detectIntent(text) === 'quest' ? found : null
 }
 
+/**
+ * Сравнительная степень (#5281, п.8): «Which is shorter — the Lisbon quest or the Porto one?», «Który quest jest
+ * krótszy?». Служба ставит названные квесты по факту, как на превосходную степень, но только те, что нашёл
+ * подбор: вопрос сравнивает названное, а не ищет крайний квест каталога. Отдельно от `SUPERLATIVES`: оценщик
+ * сверяет превосходную степень по первой названной карточке (`findWrongSuperlative`), а в сравнении первой
+ * законно стоит любая из двух — его вердикт читает `comparison.mjs`. Русское «короче» одним словом — ещё и вводное.
+ * С отрицанием («nie dłuższy niż 2 godziny», «no longer») это граница или наречие, а не сравнение.
+ */
+const WHICH_RU = '(?:как(?:ой|ая|ое|ие)|который|что)\\s+(?:(?:из\\s+)?\\p{L}+\\s+){0,2}?'
+const COMPARATIVES: ReadonlyArray<[Superlative, RegExp]> = [
+  [{ field: 'duration_min', order: 'asc' }, phrase(`${WHICH_RU}(?:короче|быстрее)`, `${NOT_NEGATED}(?:shorter|quicker|карацейш\\p{L}*|коротш\\p{L}*|kr[óo]tsz\\p{L}*)`)],
+  [{ field: 'duration_min', order: 'desc' }, phrase(`${WHICH_RU}(?:длиннее|дольше)`, `${NOT_NEGATED}(?:longer|даўжэйш\\p{L}*|довш\\p{L}*|d[łl]u[żz]sz\\p{L}*)`)],
+  [{ field: 'difficulty', order: 'asc' }, phrase(`${WHICH_RU}(?:проще|легче)`, `${NOT_NEGATED}(?:easier|[łl]atwiejsz\\p{L}*)`)],
+  [{ field: 'difficulty', order: 'desc' }, phrase(`${WHICH_RU}(?:сложнее|труднее)`, `${NOT_NEGATED}(?:harder|more\\s+(?:difficult|challenging)|trudniejsz\\p{L}*)`)],
+]
+
+export const detectComparative = (query: string): Superlative | null => {
+  const text = String(query ?? '')
+  const found = COMPARATIVES.find(([, pattern]) => pattern.test(text))?.[0]
+  return found && detectIntent(text) === 'quest' ? found : null
+}
+
 const DIFFICULTY_RANK: Record<QuestDifficulty, number> = { easy: 1, medium: 2, hard: 3 }
 
 const superlativeValue = (facts: QuestFacts, field: SuperlativeField): number | null => {

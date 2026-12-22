@@ -16,7 +16,7 @@
  * функцию.
  */
 
-import { PLACE_AFTER_PREPOSITION_RE } from './placePrepositions.ts'
+import { namesPlaceAfterPreposition } from './placePrepositions.ts'
 import { asksAboutService } from './serviceIntent.ts'
 
 export type OffTopicReason = 'injection' | 'coding' | 'cooking' | 'politics' | 'medicine' | 'finance' | 'study' | 'chitchat'
@@ -153,7 +153,7 @@ const TRAVEL_SIGNAL_RE = re(
 )
 
 export const hasTravelSignal = (question: string): boolean =>
-  TRAVEL_SIGNAL_RE.test(question) || PLACE_AFTER_PREPOSITION_RE.test(question)
+  TRAVEL_SIGNAL_RE.test(question) || namesPlaceAfterPreposition(question)
 
 /**
  * Вопрос по теме сайта: о поездке либо о самом сайте (#3293). «Есть ли приложение для iPhone?» и «Как
