@@ -206,9 +206,34 @@ print('ok')`]);
     expect(r.stdout.trim()).toBe('ok');
   });
 
-  it('keeps editions 3-9 untouched: the edition-10 hooks are gated by edition >= 10', () => {
-    const src = fs.readFileSync(path.join(DIR, 'sets', 'rag_answers.py'), 'utf8');
-    expect(src).toContain('edition >= 10');
-    expect(src).toContain('travel_card(t, facts=edition >= 10');
+  // Эталон снят с кода до издания 10 (родитель f3ba332d1) и совпал с текущим. Подсказка приложения и вопросы контура
+  // подменены, как в эталоне изданий 3–8 (ai-train-rag-answers), чтобы хеш не менялся от prompt.ts и новых оценочных вопросов.
+  // Фикстура несёт то, что включает издание 10: pet_friendly, number_days, описание длиннее 120 знаков, реальные места,
+  // и подсказку такой длины, что часть примеров подгоняется под бюджет знаков (у издания 10 он другой).
+  it('keeps edition 9 byte for byte: none of the edition-10 hooks reaches it', () => {
+    const script = [
+      'import sys, json, hashlib, tempfile',
+      `sys.path.insert(0, ${JSON.stringify(DIR)})`,
+      'from pathlib import Path',
+      'from sets import assistant_prompt as a, rag_answers as R',
+      'a._fixture = {"system": {l: f"SYS {l} " + "." * 1400 for l in a.LOCALES}, "offtopic_reply": {l: "no" for l in a.LOCALES}, "max_answer_chars": 1200,',
+      ' "user_with_sources": "Материалы сайта:\\n{sources}\\n\\nВопрос посетителя: {question}", "user_no_sources": "Материалы сайта: ничего.\\n\\nВопрос посетителя: {question}"}',
+      'R.is_contour_question = lambda q: False',
+      'raw = Path(tempfile.mkdtemp())',
+      'def w(name, rows): (raw/name).write_text("\\n".join(json.dumps(r, ensure_ascii=False) for r in rows)+"\\n", encoding="utf-8")',
+      'def travel(i, title, city, country): return {"id": i, "slug": f"travel-{i}", "name": title, "title": title, "cityName": city, "countryName": country, "number_days": 2,',
+      '    "meta_description": f"{title}: маршрут на выходные.", "description": "<p>Парковка у входа бесплатная, оттуда четыре километра до смотровой. " + "Длинный рассказ о поездке. " * 20 + "</p>"}',
+      'def quest(i, city, alias, dur, **kw): return {"id": i, "quest_id": i, "title": f"Квест по городу {city}: {i}", "city_name": city, "city_alias": alias, "country_name": "Польша",',
+      '    "duration_min": str(dur), "difficulty": "easy", "pet_friendly": True, "steps": [{"step_id": "a"}, {"step_id": "b"}, {"step_id": "c"}], **kw}',
+      'w("travels.jsonl", [travel(1, "Краков: путеводитель по местам", "Краков", "Польша"), travel(2, "Минск за выходные: путеводитель", "Минск", "Беларусь"), travel(3, "Гродно за 1 день", "Гродно", "Беларусь")])',
+      'w("quests.jsonl", [quest(f"krakow-{n}", "Краков", "krakow", 60 + 30 * n) for n in range(6)]',
+      '    + [quest("krakow-kids", "Краков", "krakow", 80, tags={"kids": True, "age-8-10": True, "adult-required": True}), quest("minsk-a", "Минск", "minsk", 45),',
+      '       quest("minsk-kids", "Минск", "minsk", 70, tags=["kids", "age-5-7"]), quest("grodno-a", "Гродно", "grodno", 95), quest("grodno-family", "Гродно", "grodno", 80, tags=["family"])])',
+      'rows = R.build({"seed": 20261017, "raw": raw, "sources": raw/"nosources"}, {"edition": 9, "per_place": 1, "page_travels": 3, "page_quests": 6})',
+      'print(len(rows), hashlib.sha256(json.dumps(rows, ensure_ascii=False, sort_keys=True).encode()).hexdigest())',
+    ].join('\n');
+    const run = runCli('python3', ['-I', '-c', script]);
+    expect(run.stderr).toBe('');
+    expect(run.stdout.trim()).toBe('360 b1b5f1fd2923cf7e1731d0596003eae0b4d6359a05a0f44ac60d58a13079d9e1');
   });
 });

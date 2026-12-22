@@ -89,20 +89,89 @@ print('ok')`);
     expect(r.stdout.trim()).toBe('ok');
   });
 
-  it('check_resume refuses a resume file the model cannot take whole and a frozen weight missing from it', () => {
-    const r = py(`t.check_resume({'a', 'b'}, {'a'}, {'a', 'b'})
-for args in (({'a'}, {'a'}, {'a', 'zz'}), ({'a', 'b'}, {'a', 'b'}, {'a'})):
+  // Подделки model и mx: install() проверяется без mlx и GPU, параметры — плоский словарь «имя → значение».
+  const FAKES = `import types
+mlx = types.ModuleType('mlx'); utils = types.ModuleType('mlx.utils')
+utils.tree_flatten = lambda tree: list(tree.items())
+sys.modules.update({'mlx': mlx, 'mlx.utils': utils})
+name = lambda i, ab: 'layers.%d.self_attn.q_proj.lora_%s' % (i, ab)
+class Layer:
+    frozen = False
+    def freeze(self): self.frozen = True
+class Model:
+    def __init__(self): self.layers = [Layer() for _ in range(8)]
+    def parameters(self):
+        return {**{name(i, ab): 'line%d%s' % (i, ab) for i in range(2, 8) for ab in 'ab'}, 'layers.7.weight': 'base'}
+    def trainable_parameters(self):
+        return {k: v for k, v in self.parameters().items() if 'lora_' in k and not self.layers[t.layer_of(k)].frozen}
+class MX:
+    def __init__(self, file_keys): self.files, self.disk, self.save_safetensors = file_keys, {}, self.write
+    def load(self, path): return dict.fromkeys(self.files)
+    def write(self, path, weights, metadata=None): self.disk[path] = dict(weights)
+def refused(call):
     try:
-        t.check_resume(*args)
-    except ValueError:
-        continue
-    raise SystemExit('accepted ' + repr(args))
+        call()
+    except ValueError as error:
+        return str(error)
+    raise SystemExit('accepted')
+`;
+
+  it('install() freezes the first layers and every saved adapter holds the frozen weights of the line', () => {
+    const r = py(`${FAKES}
+model = Model(); mx = MX([name(i, ab) for i in range(2, 8) for ab in 'ab'])
+assert t.install(model, mx, 3, 6, 'line.safetensors') == [2, 3, 4]
+assert [i for i, l in enumerate(model.layers) if l.frozen] == [2, 3, 4]
+trained = {k: 'new' for k in model.trainable_parameters()}
+assert sorted({t.layer_of(k) for k in trained}) == [5, 6, 7]
+mx.save_safetensors('step', list(trained.items()))
+saved = mx.disk['step']
+assert set(saved) == set(mx.files), sorted(saved)
+assert saved[name(2, 'a')] == 'line2a' and saved[name(7, 'b')] == 'new'
+refused(lambda: mx.save_safetensors('bad', {**trained, name(3, 'a'): 'trained'}))
+assert 'bad' not in mx.disk
+print('ok')`);
+    expect(r.stderr).toBe('');
+    expect(r.stdout.trim().split('\n').pop()).toBe('ok');
+  });
+
+  it('install() refuses an extra trainable parameter on a frozen layer and a resume file that does not match', () => {
+    const r = py(`${FAKES}
+keys = [name(i, ab) for i in range(2, 8) for ab in 'ab']
+class Leaky(Model):
+    def trainable_parameters(self):
+        return {**super().trainable_parameters(), name(3, 'a'): 'still trainable'}
+mx = MX(keys)
+assert 'freezing failed' in refused(lambda: t.install(Leaky(), mx, 3, 6, 'line'))
+assert mx.save_safetensors == mx.write, 'a refused install must not wrap saving'
+assert 'dropped' in refused(lambda: t.install(Model(), MX(keys + [name(1, 'a')]), 3, 6, 'line'))
+assert 'not in resume_adapter_file' in refused(lambda: t.install(Model(), MX(keys[2:]), 3, 6, 'line'))
+assert 'needs resume_adapter_file' in refused(lambda: t.install(Model(), MX(keys), 3, 6, None))
 print('ok')`);
     expect(r.stderr).toBe('');
     expect(r.stdout.trim()).toBe('ok');
   });
 
-  it('is wired in: prepare_training_data.py launches it for trainable_layers and mlx_lm still loads the resume file with strict=False (the reason for the wrapper)', () => {
+  // mlx_lm предпочитает флаг значению yaml, а проверки читают yaml — отказ до импорта mlx и загрузки модели.
+  it.each([
+    [['--num-layers', '3'], '--num-layers'],
+    [['--num-l=3'], '--num-layers'],
+    [['--resume-adapter-file', 'other.safetensors'], '--resume-adapter-file'],
+    [['--trainable-layers=1'], '--trainable-layers'],
+  ])('refuses the recipe given as a flag: %j', (flags, named) => {
+    const r = runCli('python3', ['-I', path.join(DIR, 'train_lora.py'), '-c', path.join(DIR, 'lora-qwen3.5-4b-v11.yaml'), ...flags]);
+    expect(r.status).toBe(1);
+    expect(r.stderr.trim()).toBe(`train_lora.py: ${named} cannot be a command-line flag; set it in the config (-c), which the checks read`);
+  });
+
+  it('lets the other mlx_lm flags through and finds the config in every spelling', () => {
+    const r = py(`for argv in (['-c', 'a.yaml', '--train', '--iters', '12', '--adapter-path', 'p'], ['--config=a.yaml'], ['-ca.yaml']):
+    assert t.config_path(argv) == 'a.yaml', argv
+print('ok')`);
+    expect(r.stderr).toBe('');
+    expect(r.stdout.trim()).toBe('ok');
+  });
+
+  it('v10 config and prepare_training_data.py name the wrapper (source check, not a launch)', () => {
     const fs = require('fs');
     const prep = fs.readFileSync(path.join(DIR, 'prepare_training_data.py'), 'utf8');
     expect(prep).toContain('train_lora.py');

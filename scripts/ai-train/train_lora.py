@@ -20,15 +20,17 @@ same first examples with a fresh warmup, not a continuation; to finish an interr
 checkpoint step (README: «Продолжение после падения»), or restart the run from the adapter of the line.
 
 Usage (train.sh reaches it through prepare_training_data.py when the config has `trainable_layers`):
-  python scripts/ai-train/train_lora.py -c <config.yaml> [mlx_lm lora args]
+  python scripts/ai-train/train_lora.py -c <config.yaml> [mlx_lm lora args, except the recipe: --num-layers, --resume-adapter-file]
 """
 from __future__ import annotations
 
+import argparse
 import re
 import sys
 from pathlib import Path
 
 LAYER_RE = re.compile(r"(?:^|\.)layers\.(\d+)\.")
+RECIPE_FLAGS = ("--num-layers", "--resume-adapter-file", "--trainable-layers")
 
 
 def layer_of(key: str) -> int | None:
@@ -125,27 +127,43 @@ def shifted(schedule, start: int):
     return lambda step: schedule(step + start)
 
 
-def config_value(argv: list[str], key: str):
+def config_path(argv: list[str]) -> str | None:
+    """The config of the run; refuses the recipe given as flags. mlx_lm prefers a flag over the yaml, while check_counts, check_resume
+    and install read the yaml, so the checks would describe another run than the trained one. Parsed with argparse like mlx_lm does,
+    so `--flag=value`, abbreviations (`--num-l`) and `--config=` are seen too."""
+    parser = argparse.ArgumentParser(prog="train_lora.py", add_help=False)
+    parser.add_argument("-c", "--config")
+    parser.add_argument("--train", action="store_true")  # mlx_lm's own flag, not an abbreviation of --trainable-layers
+    for flag in RECIPE_FLAGS:
+        parser.add_argument(flag)
+    args, _ = parser.parse_known_args(argv)
+    given = [flag for flag in RECIPE_FLAGS if getattr(args, flag[2:].replace("-", "_")) is not None]
+    if given:
+        raise SystemExit(f"train_lora.py: {', '.join(given)} cannot be a command-line flag; set it in the config (-c), which the checks read")
+    return args.config
+
+
+def config_value(path: str | None, key: str):
     import yaml
 
-    for flag, value in zip(argv, argv[1:]):
-        if flag in ("-c", "--config"):
-            return (yaml.safe_load(Path(value).read_text(encoding="utf-8")) or {}).get(key)
-    return None
+    if path is None:
+        return None
+    return (yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}).get(key)
 
 
 def main() -> None:
+    argv = sys.argv[1:]
+    config = config_path(argv)  # first: a refusal needs neither mlx nor the model
     import mlx.core as mx
     import mlx_lm.lora as lora
 
-    argv = sys.argv[1:]
-    trainable = config_value(argv, "trainable_layers")
-    num_layers = config_value(argv, "num_layers")
-    resume = config_value(argv, "resume_adapter_file")
+    trainable = config_value(config, "trainable_layers")
+    num_layers = config_value(config, "num_layers")
+    resume = config_value(config, "resume_adapter_file")
     if trainable is None:
         raise SystemExit("train_lora.py: the config has no trainable_layers; run `python -m mlx_lm lora` instead")
     check_counts(num_layers, trainable)
-    start = check_start_step(config_value(argv, "start_step"))
+    start = check_start_step(config_value(config, "start_step"))
     if start and not resume:
         raise SystemExit("train_lora.py: start_step needs resume_adapter_file (the checkpoint to continue from)")
     train = lora.train

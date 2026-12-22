@@ -59,6 +59,18 @@ answers, the layer and the evidence for it. The coordinator or an independent
 reviewer confirms it **before** preparation starts; preparation and launch are
 a separate stage of the same task.
 
+## After training, before acceptance (mandatory)
+
+On the exported candidate, before `ai:assistant:accept`:
+
+1. **Regression probe**: every id of the list, three repeats, raw answers. The
+   list is in `scripts/ai-train/README.md` → «После обучения и до приёмки»; each
+   no-go appends its new defects to it.
+2. **Personal slice against the product model**:
+   `scripts/ai-assistant-eval/cases.personal.jsonl` ×3 on both, commands in the
+   same README section. Acceptance does not include it and it needs
+   `AI_ASSIST_EVAL_PROFILE_TOKEN`; no go verdict without it.
+
 ## Prepare and review
 
 - Freeze source/cache, base model/tokenizer, starting adapter, code, config and
