@@ -1,8 +1,8 @@
 import fs from 'fs'
 import path from 'path'
 
-// Каталоги be/uk/pl/en уходят в веб-сборку целиком, поэтому ключ без вызова
-// остаётся в весе релиза навсегда (#4356). Хеш в конце ключа уникален: если его
+// Каталоги be/uk/pl/en уходят в веб-сборку целиком, поэтому читатель качает и
+// ключ без единого вызова (#4356). Хеш в конце ключа уникален: если его
 // нет ни в одном исходнике, ключ никто не читает — в том числе динамически.
 const ROOT = path.resolve(__dirname, '../..')
 const CATALOG = 'i18n/locales/ru/generated'
@@ -28,11 +28,13 @@ describe('hashed translation keys', () => {
     for (const source of SOURCE_DIRS.flatMap(readSources)) {
       for (const hash of source.match(/(?<![0-9a-f])[0-9a-f]{8}(?![0-9a-f])/g) ?? []) referenced.add(hash)
     }
-    const unused = fs.readdirSync(path.join(ROOT, CATALOG)).flatMap((file) =>
+    const keys = fs.readdirSync(path.join(ROOT, CATALOG)).flatMap((file) =>
       [...fs.readFileSync(path.join(ROOT, CATALOG, file), 'utf8').matchAll(
         /^\s*"([^"]+_([0-9a-f]{8})(?:_(?:zero|one|two|few|many|other))?)":/gm,
-      )].filter(([, , hash]) => !referenced.has(hash)).map(([, key]) => key),
+      )],
     )
-    expect(unused).toEqual([])
+    // Нижняя граница: смена формата каталога не должна сделать проверку пустой.
+    expect(keys.length).toBeGreaterThan(1000)
+    expect(keys.filter(([, , hash]) => !referenced.has(hash)).map(([, key]) => key)).toEqual([])
   })
 })

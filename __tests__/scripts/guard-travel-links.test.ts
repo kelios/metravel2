@@ -217,7 +217,6 @@ describe('guard-travel-links', () => {
       'services/offline/travelOfflineAdapter.ts',
       'utils/questTravelLinks.js',
       'utils/routePaths.ts',
-      'utils/travelDetailsSecure.ts',
       'utils/travelLinkGraph.js',
     ])
   })

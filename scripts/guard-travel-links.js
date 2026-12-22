@@ -38,7 +38,6 @@ const AD_HOC_BUILDER_BASELINE = new Map([
   ['public/travel-hero-preload-v2.js', 'инлайн-прелоад вне бандла: импорт модулей недоступен'],
   ['utils/travelLinkGraph.js', 'CommonJS-генератор публикации: бэкенд сверяет путь побайтно с `/travels/<slug>`'],
   ['utils/questTravelLinks.js', 'CommonJS-генератор публикации, общий с node-скриптами'],
-  ['utils/travelDetailsSecure.ts', 'абсолютный адрес для JSON-LD, slug уже проверен выше по коду'],
   ['services/offline/travelOfflineAdapter.ts', 'ключ офлайн-маршрута, не ссылка в разметке'],
 ])
 
