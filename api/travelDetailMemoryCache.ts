@@ -4,8 +4,10 @@
 import type { Travel } from '@/types/types';
 import { useAuthStore } from '@/stores/authStore';
 
-const travelCache = new Map<number, Travel>();
-const travelSlugCache = new Map<string, Travel>();
+type CachedTravel = { travel: Travel; expiresAt: number };
+
+const travelCache = new Map<number, CachedTravel>();
+const travelSlugCache = new Map<string, CachedTravel>();
 
 /**
  * The caches hold at most this many public payloads (insertion order, oldest
@@ -15,12 +17,27 @@ const travelSlugCache = new Map<string, Travel>();
  */
 const GUEST_TRAVEL_CACHE_LIMIT = 50;
 
+/**
+ * Same as `staleTime` of the detail query: a refetch of an article React Query
+ * already calls stale must reach the server. Without it a withdrawn or expired
+ * `access_decision_v1` (#4356) lived until the tab or the app process ended.
+ */
+export const GUEST_TRAVEL_CACHE_TTL_MS = 10 * 60_000;
+
 export const getSlugCacheKey = (slug: string): string =>
     String(slug || '').replace(/^\/+/, '').trim();
 
-const remember = <K>(cache: Map<K, Travel>, key: K, travel: Travel): void => {
+const recall = <K>(cache: Map<K, CachedTravel>, key: K): Travel | undefined => {
+    const entry = cache.get(key);
+    if (!entry) return undefined;
+    if (entry.expiresAt > Date.now()) return entry.travel;
+    cache.delete(key);
+    return undefined;
+};
+
+const remember = <K>(cache: Map<K, CachedTravel>, key: K, travel: Travel): void => {
     if (cache.has(key)) cache.delete(key);
-    cache.set(key, travel);
+    cache.set(key, { travel, expiresAt: Date.now() + GUEST_TRAVEL_CACHE_TTL_MS });
     if (cache.size <= GUEST_TRAVEL_CACHE_LIMIT) return;
     for (const oldestKey of cache.keys()) {
         cache.delete(oldestKey);
@@ -29,8 +46,8 @@ const remember = <K>(cache: Map<K, Travel>, key: K, travel: Travel): void => {
 };
 
 export const guestTravelMemoryCache = {
-    getById: (id: number): Travel | undefined => travelCache.get(id),
-    getBySlugKey: (slugKey: string): Travel | undefined => travelSlugCache.get(slugKey),
+    getById: (id: number): Travel | undefined => recall(travelCache, id),
+    getBySlugKey: (slugKey: string): Travel | undefined => recall(travelSlugCache, slugKey),
     rememberById: (id: number, travel: Travel): void => remember(travelCache, id, travel),
     rememberBySlugKey: (slugKey: string, travel: Travel): void =>
         remember(travelSlugCache, slugKey, travel),

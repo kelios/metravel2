@@ -13,6 +13,7 @@ jest.mock('@/utils/publicStaleCache', () => ({
 }));
 
 import { apiClient } from '@/api/client';
+import { GUEST_TRAVEL_CACHE_TTL_MS } from '@/api/travelDetailMemoryCache';
 import { fetchTravel, fetchTravelBySlug } from '@/api/travelDetailsQueries';
 import { resetAuthStoreForTests, useAuthStore } from '@/stores/authStore';
 import { savePublicStalePayload } from '@/utils/publicStaleCache';
@@ -78,6 +79,34 @@ describe('travelDetailsQueries guest memory cache (API-3)', () => {
     useAuthStore.setState({ authReady: true, isAuthenticated: true, userId: '2' });
     await fetchTravel(202);
     expect(mockGet).toHaveBeenCalledTimes(3);
+  });
+
+  it('asks the server again once the memory copy is as old as the query stale time (#4356)', async () => {
+    const now = jest.spyOn(Date, 'now');
+    try {
+      const start = 1_800_000_000_000;
+      now.mockReturnValue(start);
+      await fetchTravel(505);
+      now.mockReturnValue(start + GUEST_TRAVEL_CACHE_TTL_MS - 1);
+      await fetchTravel(505);
+      expect(mockGet).toHaveBeenCalledTimes(1);
+      now.mockReturnValue(start + GUEST_TRAVEL_CACHE_TTL_MS);
+      await fetchTravel(505);
+      expect(mockGet).toHaveBeenCalledTimes(2);
+    } finally {
+      now.mockRestore();
+    }
+  });
+
+  it('returns the access record but never keeps it in the last-known-good copy (#4356)', async () => {
+    const save = savePublicStalePayload as jest.Mock;
+    save.mockClear();
+    mockGet.mockResolvedValueOnce({ ...travelPayload(404), access_decision_v1: { schema_version: 1 } });
+
+    await expect(fetchTravel(404)).resolves.toMatchObject({ access_decision_v1: { schema_version: 1 } });
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(save.mock.calls[0][1]).toMatchObject({ id: 404, name: 'Travel 404' });
+    expect(save.mock.calls[0][1]).not.toHaveProperty('access_decision_v1');
   });
 
   it('keeps the shared slug transport alive for remaining observers', async () => {

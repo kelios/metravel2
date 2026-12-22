@@ -231,6 +231,8 @@ export function isBlankOrDraftPlaceholderText(value: string): boolean {
  */
 export function normalizeDraftPlaceholders(payload: TravelFormData): TravelFormData {
     const normalized: TravelFormData = { ...payload };
+    // Ответ сохранения тоже несёт запись о доступе (#4356). Ею владеет сервер, в форме и черновике её нет.
+    delete (normalized as TravelFormData & { access_decision_v1?: unknown }).access_decision_v1;
     const stringFields: Array<keyof TravelFormData> = [
         'minus', 'plus', 'recommendation', 'description', 'youtube_link',
     ];

@@ -283,6 +283,12 @@ describe('travelFormNormalization', () => {
       expect(result.minus).toBe('');
     });
 
+    it('drops the server-owned access record of a save response (#4356)', () => {
+      const saved = { name: 'Saved', access_decision_v1: { schema_version: 1 } } as any;
+      expect(normalizeDraftPlaceholders(saved)).not.toHaveProperty('access_decision_v1');
+      expect(saved).toHaveProperty('access_decision_v1');
+    });
+
     it('hides generated draft name placeholders from UI', () => {
       const result = normalizeDraftPlaceholders({
         name: `${DRAFT_PLACEHOLDER_PREFIX}name__abc123`,

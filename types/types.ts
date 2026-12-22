@@ -209,6 +209,8 @@ export type Travel = TravelModerationMetadata & {
     content_updated_at?: string | null
     /** Optional authoritative language of the returned authored title/body, not the app locale. */
     content_locale?: string | null
+    /** Проверенные сведения о доступе (#4414). Недоверенный JSON: читать через `readTravelAccessDecision`. */
+    access_decision_v1?: unknown
     publish?: boolean | number | null
     moderation?: boolean | number | null
     publication_status?: TravelPublicationStatus | (string & {}) | null

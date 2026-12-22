@@ -89,6 +89,11 @@ describe('typed public offline content snapshots', () => {
     expect(await readTravelOffline(travelFixture.slug!)).toMatchObject({ activities: [] });
   });
 
+  it('keeps the expiring access record out of the travel package (#4356)', () => {
+    const online = { ...travelFixture, access_decision_v1: { schema_version: 1 } } as Travel;
+    expect(JSON.stringify(buildTravelOfflineSnapshot(online))).not.toContain('access_decision_v1');
+  });
+
   describe.each([
     {
       type: 'travel' as const,

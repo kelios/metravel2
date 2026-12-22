@@ -12,6 +12,7 @@ import { useTravelDetailsStyles } from '../TravelDetailsStyles'
 import { useTravelDetailsMapSectionContentModel } from '../hooks/useTravelDetailsMapSectionContentModel'
 import { useTravelDetailsMapSectionModel } from '../hooks/useTravelDetailsMapSectionModel'
 import ExcursionsSection from './ExcursionsSection'
+import TravelAccessDecisionSection from './TravelAccessDecisionSection'
 import TravelRouteMapBlock from './TravelRouteMapBlock'
 import TravelWeatherBlock from './TravelWeatherBlock'
 import TravelPointsBlock from './TravelPointsBlock'
@@ -78,6 +79,16 @@ export const TravelDetailsMapSection: React.FC<{
   return (
     <>
       <DataFreshnessNotice style={{ marginBottom: 12 }} />
+
+      {/* #4356: поле приходит только с фоновым запросом браузера (в SSR его нет),
+          поэтому блок может встать в уже показанную секцию. */}
+      <TravelDetailsMeasuredFlow testID="travel-access-decision-transition" isMobile={isMobile}>
+        <TravelAccessDecisionSection
+          travel={travel}
+          sectionStyles={styles}
+          onShowStart={handlePointCardPress}
+        />
+      </TravelDetailsMeasuredFlow>
 
       <TravelDetailsMeasuredFlow
         testID="travel-details-excursions-transition"

@@ -1,7 +1,8 @@
 import { createRef } from 'react'
-import { act, render } from '@testing-library/react-native'
+import { act, fireEvent, render, screen } from '@testing-library/react-native'
 
 import type { Travel } from '@/types/types'
+import { accessDecisionTravel } from '@/__tests__/fixtures/travelAccessDecision'
 import { TravelDetailsMapSection } from '@/components/travel/details/sections/TravelDetailsMapSection'
 
 const mockExcursionsSection = jest.fn((_props: any) => null)
@@ -246,5 +247,29 @@ describe('TravelDetailsMapSection', () => {
       }),
     )
     expect(queryByTestId('shared-map-place-bottom-card')).toBeNull()
+  })
+
+  it('shows the access record and focuses its start point on the map (#4356)', async () => {
+    const anchors = Object.fromEntries([
+      'gallery', 'video', 'description', 'recommendation', 'plus', 'minus',
+      'map', 'points', 'near', 'popular', 'excursions', 'comments',
+    ].map((key) => [key, createRef()])) as any
+    const section = (travel: Travel) => (
+      <TravelDetailsMapSection
+        travel={travel}
+        anchors={anchors}
+        canRenderHeavy
+        scrollToMapSection={jest.fn()}
+        forceOpenKey="map"
+      />
+    )
+
+    const { rerender } = await render(section(accessDecisionTravel()))
+    expect(screen.getByTestId('travel-access-decision')).toBeTruthy()
+    await fireEvent.press(screen.getByTestId('travel-access-decision-show-start'))
+    expect(mockHandlePointCardPress).toHaveBeenCalledWith({ id: 16977, coord: '49.13,20.22' })
+
+    await rerender(section(accessDecisionTravel(null)))
+    expect(screen.queryByTestId('travel-access-decision')).toBeNull()
   })
 })

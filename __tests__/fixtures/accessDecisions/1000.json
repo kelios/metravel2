@@ -1,0 +1,139 @@
+{
+  "schema_version": 1,
+  "id": "travel-1000-point-16977-v1",
+  "scope": "Пешком или фуникулёром из Старого Смоковца на Hrebienok и по Veľká Studená dolina до Zbojnícka chata. Возвращение лесом до Tatranská Lomnica не покрыто.",
+  "start": {
+    "point_id": 16977,
+    "display_name": "Старый Смоковец: станция и старт тропы / Starý Smokovec",
+    "evidence": {
+      "basis": "personal",
+      "as_of": null,
+      "source_label": "Наша поездка",
+      "source_url": "https://metravel.by/travels/zboinitskaia-khata-v-vysokikh-tatrakh-marshrut-iz-starogo-smokovtsa-cherez-bolshuiu-studenuiu-dolinu-i-ozera-1",
+      "note": "Начало маршрута — станция Starý Smokovec, сюда от Tatranská Lomnica и Попрада идёт электричка TEŽ."
+    }
+  },
+  "arrival": {
+    "mode": "rail",
+    "claim": "Электричкой TEŽ до станции Starý Smokovec. Мы из отеля в Tatranská Lomnica дошли до поезда пешком и доехали на нём до начала маршрута.",
+    "evidence": {
+      "basis": "personal",
+      "as_of": null,
+      "source_label": "Наша поездка",
+      "source_url": "https://metravel.by/travels/zboinitskaia-khata-v-vysokikh-tatrakh-marshrut-iz-starogo-smokovtsa-cherez-bolshuiu-studenuiu-dolinu-i-ozera-1",
+      "note": "Из отеля вышли пешком и доехали на электричке TEŽ из Tatranská Lomnica в Starý Smokovec."
+    }
+  },
+  "visit": {
+    "date": "2026-08",
+    "precision": "month",
+    "scope_note": "Наш поход из Старого Смоковца к Zbojnícka chata и обратно через лес в Tatranská Lomnica. Собака оставалась в апартаментах.",
+    "source_url": "https://metravel.by/travels/zboinitskaia-khata-v-vysokikh-tatrakh-marshrut-iz-starogo-smokovtsa-cherez-bolshuiu-studenuiu-dolinu-i-ozera-1"
+  },
+  "rules": [
+    {
+      "kind": "dog",
+      "scope": "Тропа № 2907 по Veľká Studená dolina: от Hrebienok до седла Prielom, включая путь к Zbojnícka chata",
+      "state": "closed",
+      "claim": "С животными на эту тропу нельзя: участок входит в официальный перечень троп TANAP, закрытых для посетителей с животными.",
+      "evidence": {
+        "basis": "official",
+        "as_of": "2026-12-21",
+        "source_label": "TANAP: перечень троп, закрытых для животных (приложение 5 к правилам посещения)",
+        "source_url": "https://www.tanap.sk/wp-content/uploads/turisticke-chodniky-bez-sprievodu-zvierat.pdf",
+        "note": "В перечне: Veľká Studená dolina, синяя тропа № 2907 от Hrebienok до седла Prielom."
+      }
+    },
+    {
+      "kind": "dog",
+      "scope": "Ночёвка в Zbojnícka chata",
+      "state": "closed",
+      "claim": "Пребывание в хате с собакой невозможно.",
+      "evidence": {
+        "basis": "official",
+        "as_of": "2026-12-21",
+        "source_label": "Zbojnícka chata: проживание",
+        "source_url": "https://zbojnickachata.sk/ubytovanie/",
+        "note": "Оператор хаты пишет, что пребывание с собакой невозможно."
+      }
+    },
+    {
+      "kind": "dog",
+      "scope": "Фуникулёр Starý Smokovec – Hrebienok",
+      "state": "restricted",
+      "claim": "Небольшая собака может ехать с хозяином в наморднике-корзине и на поводке, для неё есть отдельный билет. Условия для крупных собак на странице не описаны.",
+      "evidence": {
+        "basis": "official",
+        "as_of": "2026-12-21",
+        "source_label": "Vysoké Tatry (vt.sk): тарифы канатных дорог",
+        "source_url": "https://www.vt.sk/en/price-lists/cableways-pricing",
+        "note": "Маленькая собака может ехать с хозяином в наморднике-корзине и на поводке; билет для собаки на участке Starý Smokovec – Hrebienok — 6 евро."
+      }
+    },
+    {
+      "kind": "season",
+      "scope": "Тропа от Hrebienok до Zbojnícka chata",
+      "state": "restricted",
+      "claim": "По данным хаты подход возможен и зимой и весной: на лыжах, снегоступах или пешком в кошках.",
+      "evidence": {
+        "basis": "official",
+        "as_of": "2026-12-21",
+        "source_label": "Zbojnícka chata: доступ к хате",
+        "source_url": "https://zbojnickachata.sk/pristup-na-chatu-lokacia/",
+        "note": "Подход из Hrebienok возможен почти в любых условиях, лучше с июня по октябрь; зимой и весной на лыжах, снегоступах или пешком в кошках."
+      }
+    },
+    {
+      "kind": "season",
+      "scope": "Переходы выше хаты: на Priečne sedlo и на седло Prielom",
+      "state": "closed",
+      "claim": "Закрыты ежегодно с 1 ноября по 31 мая, то есть и сейчас, в декабре.",
+      "evidence": {
+        "basis": "official",
+        "as_of": "2026-12-21",
+        "source_label": "TANAP: перечень троп с сезонным закрытием (приложение 3 к правилам посещения)",
+        "source_url": "https://www.tanap.sk/wp-content/uploads/TZCH_uzavera_zoznam.pdf",
+        "note": "С 1 ноября по 31 мая закрыты жёлтая тропа № 8860 от Zbojnícka chata на Priečne sedlo и синяя № 2907 от хаты до седла Prielom."
+      }
+    },
+    {
+      "kind": "ticket",
+      "scope": "Фуникулёр Starý Smokovec – Hrebienok",
+      "state": "restricted",
+      "claim": "Подъём на фуникулёре платный, это отдельный билет. Актуальную цену смотрите в прайсе оператора.",
+      "evidence": {
+        "basis": "official",
+        "as_of": "2026-12-21",
+        "source_label": "Vysoké Tatry (vt.sk): тарифы канатных дорог",
+        "source_url": "https://www.vt.sk/en/price-lists/cableways-pricing",
+        "note": "На странице тарифов есть платные билеты для участка Starý Smokovec – Hrebienok, в кассе в Старом Смоковце."
+      }
+    },
+    {
+      "kind": "ticket",
+      "scope": "Вход в TANAP и пешая тропа",
+      "state": "unknown",
+      "claim": null,
+      "evidence": {
+        "basis": "unknown",
+        "as_of": null,
+        "source_label": null,
+        "source_url": null,
+        "note": "На проверенных страницах TANAP о пешей туристике и животных нет сведений о плате за вход или об её отсутствии."
+      }
+    },
+    {
+      "kind": "access",
+      "scope": "Тропы TANAP за пределами населённых пунктов",
+      "state": "restricted",
+      "claim": "Пешком по парку можно ходить только в светлое время суток. Исключение — приход по тропе на хату или в отель с ночёвкой: после заката кратчайшим путём.",
+      "evidence": {
+        "basis": "official",
+        "as_of": "2026-12-21",
+        "source_label": "TANAP: пешая туристика",
+        "source_url": "https://www.tanap.sk/pesia-turistika/",
+        "note": "Пешая туристика разрешена днём, кроме прихода на хату или в отель для ночёвки; после заката — по кратчайшему маршруту."
+      }
+    }
+  ]
+}

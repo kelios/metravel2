@@ -217,7 +217,9 @@ const readStaleTravelDetail = async (endpoint: string): Promise<Travel | null> =
 };
 
 const saveStaleTravelDetail = async (endpoint: string, travel: Travel): Promise<void> => {
-    await savePublicStalePayload(endpoint, travel, { method: 'GET' });
+    // Сведения о доступе (#4356) имеют срок свежести, который знает только сервер.
+    const { access_decision_v1: _accessDecision, ...durable } = travel;
+    await savePublicStalePayload(endpoint, durable, { method: 'GET' });
 };
 
 // Canonical backend resolver for exact, redirected, and fuzzy travel slugs.

@@ -1,0 +1,152 @@
+{
+  "schema_version": 1,
+  "id": "travel-422-point-14186-v1",
+  "scope": "Только Тынецкое аббатство (точка 14186): территория, музей, экскурсии, костёл и переправа из Пекар. Дворец в Пекарах, Добчице и Горце эти правила не покрывают.",
+  "start": {
+    "point_id": 14186,
+    "display_name": "Бенедиктинское аббатство в Тынце / Opactwo Benedyktynów w Tyńcu",
+    "evidence": {
+      "basis": "official",
+      "as_of": "2026-12-21",
+      "source_label": "Opactwo Benedyktynów w Tyńcu — контакты и проезд",
+      "source_url": "https://opactwotynieckie.pl/kontakt-i-dojazd/",
+      "note": "Указаны название аббатства и адрес: ul. Benedyktyńska 37, Краков."
+    }
+  },
+  "arrival": {
+    "mode": "bus",
+    "claim": "Городским автобусом из Кракова: линия 112 от остановки Rondo Grunwaldzkie или линия 203 от Czerwone Maki P+R. Расписание на свою дату проверьте отдельно.",
+    "evidence": {
+      "basis": "official",
+      "as_of": "2026-12-21",
+      "source_label": "Fundacja Chronić Dobro — вопросы о музее",
+      "source_url": "https://www.chronicdobro.org/faq-czyli-typowe-pytania-do-muzeum/",
+      "note": "В Тынец ходят автобусы 112 (от Rondo Grunwaldzkie) и 203 (от Czerwone Maki P+R)."
+    }
+  },
+  "visit": {
+    "date": "2021-10",
+    "precision": "month",
+    "scope_note": "Месяц поездки по данным статьи. Личным посещением не подтверждаются нынешние правила, часы и цены; посещение экспозиции музея статья не утверждает.",
+    "source_url": "https://metravel.by/travels/dvorets-v-pekarakh-i-zamok-v-dobchitse-marshrut"
+  },
+  "rules": [
+    {
+      "kind": "dog",
+      "scope": "Территория аббатства, двор, музей и костёл",
+      "state": "unknown",
+      "claim": null,
+      "evidence": {
+        "basis": "unknown",
+        "as_of": null,
+        "source_label": null,
+        "source_url": null,
+        "note": "На проверенных страницах аббатства и музея правил о собаках не найдено."
+      }
+    },
+    {
+      "kind": "access",
+      "scope": "Помещения аббатства (галереи, капитулярий, романский резерват)",
+      "state": "restricted",
+      "claim": "Осмотр аббатства — только с экскурсоводом.",
+      "evidence": {
+        "basis": "official",
+        "as_of": "2026-12-21",
+        "source_label": "Fundacja Chronić Dobro — вопросы о музее",
+        "source_url": "https://www.chronicdobro.org/faq-czyli-typowe-pytania-do-muzeum/",
+        "note": "Осмотр Тынецкого опатства проводится только с гидом; на странице экскурсий сказано, что групповая бронь может занять час."
+      }
+    },
+    {
+      "kind": "access",
+      "scope": "Барочный монастырский костёл",
+      "state": "restricted",
+      "claim": "Осмотр костёла на экскурсии возможен по мере возможности: доступ зависит от богослужений и распорядка молитв монахов.",
+      "evidence": {
+        "basis": "official",
+        "as_of": "2026-12-21",
+        "source_label": "Fundacja Chronić Dobro — осмотр Опатства",
+        "source_url": "https://www.chronicdobro.org/zwiedzanie-opactwa/",
+        "note": "Доступность костёла зависит от расписания богослужений и дневного плана молитв."
+      }
+    },
+    {
+      "kind": "access",
+      "scope": "Внешний двор аббатства без экскурсии",
+      "state": "unknown",
+      "claim": null,
+      "evidence": {
+        "basis": "unknown",
+        "as_of": null,
+        "source_label": null,
+        "source_url": null,
+        "note": "Часы и условия прохода во двор на проверенных страницах не указаны."
+      }
+    },
+    {
+      "kind": "season",
+      "scope": "Музей аббатства: часы работы",
+      "state": "allowed",
+      "claim": "Работает и зимой. Ноябрь–март: пн–пт 9:30–17:00, сб и вс 10:00–16:00. Апрель–октябрь: пн–пт 9:30–17:00, сб 10:00–17:00, вс 11:00–18:00. Последний вход за 15 минут до закрытия. Праздничные дни уточняйте.",
+      "evidence": {
+        "basis": "official",
+        "as_of": "2026-12-21",
+        "source_label": "Fundacja Chronić Dobro — Музей Опатства в Тынце",
+        "source_url": "https://www.chronicdobro.org/muzeum/",
+        "note": "Опубликованы часы на апрель–октябрь и ноябрь–март, последний вход за 15 минут до закрытия."
+      }
+    },
+    {
+      "kind": "season",
+      "scope": "Экскурсии по аббатству: расписание",
+      "state": "allowed",
+      "claim": "Ноябрь–март: пн–пт в 10, 11, 12, 14, 15 и 16 часов; сб в 10, 11, 12, 14 и 15; вс в 14 и 15. С апреля по октябрь расписание другое. Праздничные дни уточняйте.",
+      "evidence": {
+        "basis": "official",
+        "as_of": "2026-12-21",
+        "source_label": "Fundacja Chronić Dobro — осмотр Опатства",
+        "source_url": "https://www.chronicdobro.org/zwiedzanie-opactwa/",
+        "note": "Отдельные часы экскурсий для апреля–октября и ноября–марта."
+      }
+    },
+    {
+      "kind": "season",
+      "scope": "Сезонная переправа через Вислу Пекары — Тынец",
+      "state": "unknown",
+      "claim": null,
+      "evidence": {
+        "basis": "unknown",
+        "as_of": null,
+        "source_label": null,
+        "source_url": null,
+        "note": "Официальной страницы оператора с сезоном и расписанием переправы не найдено."
+      }
+    },
+    {
+      "kind": "ticket",
+      "scope": "Музей аббатства без экскурсии",
+      "state": "restricted",
+      "claim": "Вход платный: обычный билет 15 zł, льготный 10 zł. С билетом на экскурсию музей входит бесплатно.",
+      "evidence": {
+        "basis": "official",
+        "as_of": "2026-12-21",
+        "source_label": "Fundacja Chronić Dobro — Музей Опатства в Тынце",
+        "source_url": "https://www.chronicdobro.org/muzeum/",
+        "note": "Normalny 15 zł, Ulgowy 10 zł; при покупке экскурсии вход в музей бесплатный."
+      }
+    },
+    {
+      "kind": "ticket",
+      "scope": "Экскурсия по аббатству с гидом",
+      "state": "restricted",
+      "claim": "Платно. Экскурсия на польском: обычный 30 zł, льготный 20 zł, семейный 70 zł; на английском: 50 / 40 / 100 zł. Вход в музей включён.",
+      "evidence": {
+        "basis": "official",
+        "as_of": "2026-12-21",
+        "source_label": "Fundacja Chronić Dobro — осмотр Опатства",
+        "source_url": "https://www.chronicdobro.org/zwiedzanie-opactwa/",
+        "note": "Normalny 30 zł, Ulgowy 20 zł, Rodzinny 70 zł; музей включён в цену."
+      }
+    }
+  ]
+}
