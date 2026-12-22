@@ -30,7 +30,8 @@
 
 import { PLACE_NAME_GROUPS } from './placeAliases.ts'
 import { LANDMARK_RE, VIEW_BEFORE_RE, VIEW_WINDOW_CHARS } from './placeContextWords.ts'
-import { type Continent, CONTINENT_COUNTRIES, CONTINENT_NAMES, type ContinentSide, COUNTRY_ADJECTIVES, COUNTRY_NAMES, EUROPE_SIDES, type PlaceQualifier, WORLD_NAMES } from './placeCountries.ts'
+import { CONTINENT_COUNTRIES, COUNTRY_ADJECTIVES, COUNTRY_NAMES, EUROPE_SIDES } from './placeCountries.ts'
+import type { Continent, ContinentSide, PlaceQualifier } from './placeRegions.ts'
 import {
   adjectiveStem,
   asksAbout,
@@ -48,7 +49,6 @@ import {
   normalize,
   NUMERAL_RE,
   OPENING_QUOTE_RE,
-  ORIGIN_PREPOSITIONS,
   PLACE_PREPOSITIONS,
   qualifierOf,
   relates,
@@ -57,6 +57,7 @@ import {
   type Word,
   wordsOf,
 } from './placeWords.ts'
+import { CONTINENT_FORMS } from './questionPlace.ts'
 import type { AiSource } from './types'
 
 export type { PlaceQualifier }
@@ -379,8 +380,6 @@ const CONTINENT_BY_COUNTRY = new Map<string, Continent>()
 for (const [continent, codes] of Object.entries(CONTINENT_COUNTRIES) as Array<[Continent, readonly string[]]>) {
   for (const code of codes) CONTINENT_BY_COUNTRY.set(code, continent)
 }
-const CONTINENT_FORMS = CONTINENT_NAMES.map(([continents, names]) => ({ continents, names: names.map(foldName) }))
-const WORLD_FORMS = WORLD_NAMES.map(foldName)
 
 type RegionSide = ContinentSide | 'central'
 const isRegionSide = (qualifier: PlaceQualifier | null): qualifier is RegionSide => qualifier !== null && qualifier !== 'upper' && qualifier !== 'lower' && qualifier !== 'new'
@@ -390,16 +389,6 @@ const isRegionSide = (qualifier: PlaceQualifier | null): qualifier is RegionSide
  * Пустой список — страну определить нельзя: под отбор по части света такая карточка не проходит.
  */
 export const continentsOfCodes = (codes: readonly string[]): Continent[] => [...new Set(codes.flatMap((code) => CONTINENT_BY_COUNTRY.get(code) ?? []))]
-
-/** Слово — название части света в любом падеже («europie», «азии», «америки»); как после `foldWord`. */
-export const isContinentWord = (word: string): boolean =>
-  word.length >= MIN_WORD_LENGTH && CONTINENT_FORMS.some(({ names }) => names.some((name) => startsWithName(word, name, MAX_ENDING_LENGTH)))
-
-/**
- * Слово — «весь мир» в любом падеже («мире», «свеце», «świecie», «world»); как после `foldWord`. Список
- * закрытый: «Миргород» и «Светлогорск» миром не считаются.
- */
-export const isWorldWord = (word: string): boolean => word.length >= MIN_WORD_LENGTH && WORLD_FORMS.some((name) => startsWithName(word, name, MAX_ENDING_LENGTH))
 
 /**
  * Части света, названные в вопросе (#3357); `null` — не названа. Слово с заглавной буквы либо после
@@ -625,18 +614,6 @@ export const namesOnlyOrigin = (query: string | null | undefined, sources: Reado
 }
 
 /**
- * Вопрос называет место только как точку отправления — по форме слов, без карточек: «маршрут на выходные из
- * Минска», «plan a weekend trip from Minsk», «z Krakowa na weekend». Место отправления — слово с заглавной
- * буквы после предлога «откуда»; названо и другое место после предлога («из Минска в Вильнюс») — это маршрут
- * туда, а не вопрос «куда поехать из X». Вопрос без заглавных букв так не читается: без карточек не отличить
- * «из минска» от «на выходные».
- */
-export const namesOriginOnly = (query: string | null | undefined): boolean => {
-  const named = wordsOf(query).filter((word) => word.capital && word.afterPreposition)
-  return named.length > 0 && named.every((word) => word.origin)
-}
-
-/**
  * Карточки места, названного в запросе; `null` — место не названо, его карточек нет или названо
  * исключение («кроме Минска»). Порядок карточек сохраняется. Что делать без места, решает вызывающий —
  * цепочка `arrangeSources` (`sourceSelection.ts`): подбор как есть, отбор по упоминанию, сортировка по фактам.
@@ -705,9 +682,6 @@ export const withoutPlace = <T extends AiSource>(source: T): Omit<T, 'place' | '
 }
 
 const foldWord = (value: string): string => normalize(value).toLowerCase()
-
-/** Предлог «откуда» («из», «з», «from») — как в разборе места вопроса; слово в любом регистре. */
-export const isOriginPreposition = (word: string): boolean => ORIGIN_PREPOSITIONS.has(foldWord(word))
 
 const NEIGHBOUR_WINDOW_CHARS = 48
 const SENTENCE_START_RE = /(?:^|[.!?…:;]|\n)[\s«"“(]*$/u

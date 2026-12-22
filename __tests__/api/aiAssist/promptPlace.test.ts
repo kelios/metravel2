@@ -1,5 +1,6 @@
 import { CONTINENT_COUNTRIES, COUNTRY_NAMES } from '@/api/aiAssist/placeCountries'
-import { continentsOfCodes, countryCodeOfWord, countryCodesOf, isContinentWord, matchPlaceSources, mentionsAnyPlace, namedContinents, namedCountryCodes, namesPlaceAfterFrom, sameCountryWord, withoutPlace } from '@/api/aiAssist/promptPlace'
+import { continentsOfCodes, countryCodeOfWord, countryCodesOf, matchPlaceSources, mentionsAnyPlace, namedContinents, namedCountryCodes, namesPlaceAfterFrom, sameCountryWord, withoutPlace } from '@/api/aiAssist/promptPlace'
+import { isContinentWord } from '@/api/aiAssist/questionPlace'
 import { arrangeSources, withoutNearby } from '@/scripts/ai-assist/sourceSelection'
 import type { AiSource } from '@/api/aiAssist/types'
 import { questsGenerated2 as questsBe } from '@/i18n/locales/be/generated/quests_02'

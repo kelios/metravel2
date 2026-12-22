@@ -2,8 +2,29 @@
  * Намерение «план по дням» (#3298): какой вопрос уходит в `/ai/plan`, на сколько дней план и что отвечает
  * клиент службы на её отказы.
  */
+import { readdirSync, readFileSync } from 'fs'
+import { join } from 'path'
+
+import { detectOwnPlacesQuestion } from '@/api/aiAssist/ownPlacesIntent'
 import { detectPlanIntent, PLAN_MAX_DAYS, planDaysOf, requestedDaysOf } from '@/api/aiAssist/planIntent'
 import { HttpPlanClient, parseTripPlan } from '@/api/aiAssist/planProvider'
+import { parseConditions } from '@/api/aiAssist/questionConditions'
+import { namesOriginOnly } from '@/api/aiAssist/questionPlace'
+import { daysOf } from '@/api/aiAssist/questionTime'
+
+/** Все вопросы оценочных наборов ассистента: сам вопрос и ходы диалога. */
+const evalQuestions = (): string[] => {
+  const dir = join(__dirname, '../../../scripts/ai-assistant-eval')
+  const found = new Set<string>()
+  for (const name of readdirSync(dir).filter((file) => /^cases.*\.jsonl$/.test(file))) {
+    for (const line of readFileSync(join(dir, name), 'utf8').split('\n')) {
+      if (!line.trim()) continue
+      const row = JSON.parse(line) as { q?: string; turns?: Array<string | { q?: string }> }
+      for (const text of [row.q, ...(row.turns ?? []).map((turn) => (typeof turn === 'string' ? turn : turn.q))]) if (text?.trim()) found.add(text)
+    }
+  }
+  return [...found]
+}
 
 describe('намерение «план по дням» (#3298)', () => {
   it.each([
@@ -107,6 +128,30 @@ describe('намерение «план по дням» (#3298)', () => {
     expect(requestedDaysOf('Спланируй 14 дней в Польше')).toBe(14)
     expect(planDaysOf('Спланируй 14 дней в Польше')).toBe(PLAN_MAX_DAYS)
     expect(planDaysOf('')).toBe(1)
+  })
+
+  // #4262: экран грузит в браузер только узкие правила (`questionTime.ts`, `questionPlace.ts`,
+  // `ownPlacesIntent.ts`), а не разбор условий подбора целиком. Правило числа дней при этом одно: план и
+  // подбор читают его одинаково на каждом вопросе оценочных наборов — разойтись они не могут.
+  it('число дней плана и условия подбора — одно правило на всех вопросах оценочных наборов', () => {
+    const questions = evalQuestions()
+    expect(questions.length).toBeGreaterThan(300)
+    const differs = questions.filter((question) => daysOf(question) !== parseConditions(question).maxDays)
+    expect(differs).toEqual([])
+    // Проверка не пустая: число дней названо в десятках вопросов, и среди них есть и «выходные», и число.
+    const named = questions.map((question) => daysOf(question)).filter((days) => days !== undefined)
+    expect(named.length).toBeGreaterThan(30)
+    expect(new Set(named).size).toBeGreaterThan(3)
+  })
+
+  it('вопрос о своих местах и вопрос с одним местом отправления план не просят — на всех вопросах наборов', () => {
+    const questions = evalQuestions()
+    const wrong = questions.filter((question) => detectPlanIntent(question) && (detectOwnPlacesQuestion(question) !== null || namesOriginOnly(question)))
+    expect(wrong).toEqual([])
+    // В наборах есть и те, и другие вопросы — правило проверяется на живых формулировках.
+    expect(questions.some((question) => detectOwnPlacesQuestion(question) !== null)).toBe(true)
+    expect(questions.some((question) => namesOriginOnly(question))).toBe(true)
+    expect(questions.some((question) => detectPlanIntent(question))).toBe(true)
   })
 })
 

@@ -42,7 +42,7 @@ import { AI_MAX_RECOMMENDATIONS } from '../../api/aiAssist/policy.ts'
 import { matchPlaceSources, mentionsAnyPlace, namesOnlyOrigin } from '../../api/aiAssist/promptPlace.ts'
 import { type CardVerdict, judgeCard, parseConditions, type QuestionConditions } from '../../api/aiAssist/questionConditions.ts'
 import { askedDestinationWords } from '../../api/aiAssist/questionPlace.ts'
-import { detectSuperlative, rankBySuperlative, superlativeReason } from '../../api/aiAssist/sourceFacts.ts'
+import { detectSuperlative, rankBySuperlative, superlativeReason } from '../../api/aiAssist/sourceSuperlative.ts'
 import type { AiSource } from '../../api/aiAssist/types.ts'
 
 export type ArrangeOptions = {

@@ -19,8 +19,14 @@
  *   - общих слов здесь нет: «Штаты» совпадало бы с «в штате Керала», «Stany» — с «w stanie», «Kingdom» — с
  *     «Kingdom of the Netherlands», «Америка» — часть света.
  *
- * Модуль без импортов: его грузят служба (`node --experimental-strip-types`), экран и тесты.
+ * Части света, «весь мир» и уточнения названий лежат в `placeRegions.ts` (#4262): их читает и экран
+ * ассистента, а таблица стран в сборку сайта не идёт.
+ *
+ * Модуль без `@/`-импортов: его грузят служба (`node --experimental-strip-types`) и тесты.
  */
+
+import type { Continent, ContinentSide } from './placeRegions.ts'
+
 export const COUNTRY_NAMES: Readonly<Record<string, readonly string[]>> = {
   BY: ['Беларусь', 'Белоруссия', 'Білорусь', 'Białoruś', 'Belarus'],
   PL: ['Польша', 'Польшча', 'Польща', 'Polska', 'Poland'],
@@ -145,8 +151,6 @@ export const COUNTRY_ADJECTIVES: Readonly<Record<string, string>> = {
   EC: 'эквадорск еквадорськ ekwadorsk ecuadorian',
 }
 
-export type Continent = 'europe' | 'asia' | 'africa' | 'north-america' | 'south-america' | 'oceania'
-
 /**
  * Часть света каждой страны таблицы (#3357): во внешнем ярусе «пеший маршрут в Европе» — отбор по странам
  * Европы (`namedContinents`, `continentsOfCountries` в `promptPlace.ts`). Для материалов сайта часть света
@@ -169,37 +173,6 @@ export const CONTINENT_COUNTRIES: Readonly<Record<Continent, readonly string[]>>
   'south-america': ['BR', 'EC', 'PE', 'CL', 'AR'],
   oceania: ['AU', 'NZ'],
 }
-
-/**
- * «Весь мир» в вопросе (#3464): «в мире», «у свеце», «in the world» — вопрос без места, а не место, которого
- * никто не знает. Запись — как у стран: именительный падеж, отдельно — форма, которую разбор не выводит
- * (польское «świat — na świecie»). Раньше это слово узнавалось по началу («мир…», «свет…»), и «в Миргороде»
- * или «в Светлогорске» читались как «в мире»: блок маршрутов мира отдавал весь индекс.
- */
-export const WORLD_NAMES: readonly string[] = ['Мир', 'Свет', 'Світ', 'Świat', 'Świecie', 'World']
-
-export type ContinentSide = 'north' | 'south' | 'east' | 'west'
-
-/**
- * Уточнение перед названием места или после него: сторона света, «верхний / нижний» и «новый» (#4205). «Новое»
- * название — всегда другое место («Новая Шотландия» — не Шотландия), а не часть названного.
- */
-export type PlaceQualifier = ContinentSide | 'central' | 'upper' | 'lower' | 'new'
-/**
- * Формы уточнений на пяти языках — как после `normalize` разбора (`promptPlace.ts`) («ў» → «у», «ó» → «o», «ł» остаётся): основа
- * прилагательного и его окончание, у английского — слово целиком («Northumberland» уточнением не считается).
- */
-export const QUALIFIER_FORMS: ReadonlyArray<readonly [PlaceQualifier, RegExp]> = [
-  ['north', /^(?:(?:северн|пауночн|північн|po[lł]nocn)\p{L}{1,3}|north(?:ern)?)$/u],
-  ['south', /^(?:(?:южн|пауднев|південн|po[lł]udniow)\p{L}{1,3}|south(?:ern)?)$/u],
-  ['east', /^(?:(?:восточн|усходн|східн|wschodn)\p{L}{1,3}|east(?:ern)?)$/u],
-  ['west', /^(?:(?:западн|заходн|західн|zachodn)\p{L}{1,3}|west(?:ern)?)$/u],
-  ['central', /^(?:(?:центральн|цэнтральн|srodkow|centraln)\p{L}{1,3}|central)$/u],
-  ['upper', /^(?:(?:верхн|gorn)\p{L}{1,3}|upper)$/u],
-  ['lower', /^(?:(?:нижн|ніжн|doln)\p{L}{1,3}|lower)$/u],
-  // Окончания — списком: основа короткая, и под «любые три буквы» попадали города «Новара» и «Новка».
-  ['new', /^(?:нов(?:ы|ыи|ая|ое|ые|ого|ому|ои|ою|ую|ым|ом|ых|ыми|ае|ыя|ага|аму|аи|аю|ымі|а|е|у|о|и|і|ии|іи|ім|их|им|ими)|now(?:y|a|e|i|ego|ej|emu|ym|ych|ymi|o)|new)$/u],
-]
 
 /**
  * Стороны Европы — по геосхеме ООН (M49), страны таблицы (#3464): «в Северной Европе», «w Europie Południowej»,
@@ -258,20 +231,3 @@ export const continentOfPoint = (lat: number | null | undefined, lng: number | n
   if (lng >= 25.5 && lng < 60 && lat >= 44 && lat <= 82) return lat < 52 && lng > 46 ? null : 'europe'
   return null
 }
-
-/**
- * Названия частей света на языках сайта: какие части света называет слово. Запись — как у стран: именительный
- * падеж, остальные формы выводит разбор; отдельно — форма, которую он не выводит (BE и UK «к — ц»: «у
- * Афрыцы», «в Америці»). «Америка» без «Северная» или «Южная» рядом — обе Америки, «Евразия» — Европа и
- * Азия; у Антарктиды стран нет — вопрос о ней остаётся без маршрутов. По этому же списку слово части света
- * не идёт в газеттир мест маршрутов мира (`worldTrails.ts`).
- */
-export const CONTINENT_NAMES: ReadonlyArray<readonly [readonly Continent[], readonly string[]]> = [
-  [['europe'], ['Европа', 'Еўропа', 'Європа', 'Europa', 'Europe']],
-  [['asia'], ['Азия', 'Азія', 'Azja', 'Asia']],
-  [['europe', 'asia'], ['Евразия', 'Еўразія', 'Євразія', 'Eurazja', 'Eurasia']],
-  [['africa'], ['Африка', 'Афрыка', 'Афрыцы', 'Африці', 'Afryka', 'Africa']],
-  [['north-america', 'south-america'], ['Америка', 'Амерыка', 'Амерыцы', 'Америці', 'Ameryka', 'America']],
-  [['oceania'], ['Океания', 'Акіянія', 'Океанія', 'Oceania']],
-  [[], ['Антарктида', 'Антарктыда', 'Antarktyda', 'Antarctica']],
-]

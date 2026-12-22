@@ -6,9 +6,10 @@
  * артикля. Здесь — правила разбора на RU/BE/UK/PL/EN: что называет страну целиком, что — другое место, какие
  * польские формы узнаются и что остаётся как было.
  */
+import { mentionsPlace } from '@/api/aiAssist/placePrepositions'
 import { matchPlaceSources, mentionsAnyPlace, namedCountryCodes, namedRegion } from '@/api/aiAssist/promptPlace'
 import { askedDestinations, askedDestinationWords } from '@/api/aiAssist/questionPlace'
-import { hasTravelSignal, mentionsPlace } from '@/api/aiAssist/topicGate'
+import { hasTravelSignal } from '@/api/aiAssist/topicGate'
 import type { AiSource } from '@/api/aiAssist/types'
 
 const card = (id: string, cities: string[], countries: string[], type: AiSource['type'] = 'quest', title = '', snippet = ''): AiSource => ({

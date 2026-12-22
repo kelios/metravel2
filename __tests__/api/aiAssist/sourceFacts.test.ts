@@ -2,20 +2,18 @@ import path from 'path'
 
 import { questToSource, travelToSource } from '@/api/aiAssist/sourceCard'
 import {
-  detectSuperlative,
   factsKey,
   formatKm,
   questFactsLine,
   questFactsOf,
   questRouteKindOf,
-  rankBySuperlative,
   routeKindOf,
   routeLengthKm,
-  superlativeReason,
   travelFactsLine,
   travelFactsOf,
   type QuestFacts,
 } from '@/api/aiAssist/sourceFacts'
+import { detectSuperlative, rankBySuperlative, superlativeReason } from '@/api/aiAssist/sourceSuperlative'
 import { enabledQuestTags } from '@/utils/questTags'
 
 import { runCli } from '../../scripts/cli-test-utils'

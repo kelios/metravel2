@@ -21,7 +21,8 @@ import { detectLanguage } from '../ai-assist/language.ts'
 import { isSameTitle } from '../ai-assist/linkGuard.ts'
 import { admitsNoMaterial } from '../ai-assist/noMaterial.ts'
 import { parseConditions, ROUTE_REASON_RU } from '../../api/aiAssist/questionConditions.ts'
-import { detectSuperlative, questRouteKindOf } from '../../api/aiAssist/sourceFacts.ts'
+import { questRouteKindOf } from '../../api/aiAssist/sourceFacts.ts'
+import { detectSuperlative } from '../../api/aiAssist/sourceSuperlative.ts'
 import { findWrongComparison as findWrongComparisonBy } from './comparison.mjs'
 
 export const LAYERS = ['infra', 'retrieval', 'gate', 'prompt', 'guard', 'model']

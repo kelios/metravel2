@@ -7,12 +7,12 @@ import { join } from 'path'
 
 import { guardAnswer } from '@/scripts/ai-assist/answerGuard'
 import { buildAssistantMessages, buildSystemPrompt, visitorBlockFor } from '@/scripts/ai-assist/prompt'
+import { detectOwnPlacesQuestion } from '@/api/aiAssist/ownPlacesIntent'
 import type { AiSource } from '@/api/aiAssist/types'
 import {
   asksWhereToGo,
   cleanVisitorName,
   demoteSeen,
-  detectOwnPlacesQuestion,
   estimateTokens,
   formatVisitorBlock,
   hasVisitorData,

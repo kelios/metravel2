@@ -1,7 +1,7 @@
 /**
  * Место назначения вопроса — один разбор для материалов сайта и маршрутов мира (#3464).
  *
- * «Слово с заглавной буквы после предлога места» (`topicGate.ts`) — сырой сигнал: в него попадают месяц
+ * «Слово с заглавной буквы после предлога места» (`placePrepositions.ts`) — сырой сигнал: в него попадают месяц
  * («in March», «in June»), часть света («в Европе» — у сайта местом не служит, у маршрутов мира отбирает по
  * странам), «весь мир» и уточнение перед названием («в Северной Европе», «в Нижней Саксонии»: место — слово
  * за уточнением). Раньше каждый потребитель отсеивал своё: отбор карточек сайта (`sourceSelection.ts`) —
@@ -9,13 +9,23 @@
  * слов `BROAD_PLACE_RE`, по которому «в Миргороде» и «в Светлогорске» читались как «в мире», а «in March»
  * закрывал блок. Здесь это одно правило, и оба яруса и план по дням читают место вопроса отсюда.
  *
- * Формы слов разбирает `promptPlace.ts` (закрытый список окончаний), месяц — `questionConditions.ts`.
+ * Формы слов разбирает нижний слой `placeWords.ts` (закрытый список окончаний, `startsWithName`), месяц —
+ * `questionTime.ts`, слова после предлога — `placePrepositions.ts`.
+ *
+ * Модуль идёт в браузер вместе с экраном ассистента (#4262): экран сам решает, вопрос это или просьба о
+ * плане (`planIntent.ts`), и для этого ему нужно место вопроса — но не страны, газеттир и карточки. Поэтому
+ * здесь только то, что разбор знает о вопросе без карточек, а `promptPlace.ts` (место против карточек и
+ * стран) модуль не читает: наоборот, тот берёт отсюда формы частей света. Вторым разбором это не становится —
+ * сверка слова с названием остаётся в `placeWords.ts`; страж `__tests__/api/aiAssist/placeParsingGuard.test.ts`
+ * держит оба условия, состав сборки сайта — `__tests__/api/aiAssist/clientGraph.test.ts`.
+ *
  * Модуль без `@/`-импортов: службу грузит `node --experimental-strip-types`.
  */
 
-import { isContinentWord, isOriginPreposition, isWorldWord, type PlaceQualifier, qualifierOf } from './promptPlace.ts'
-import { namesMonth } from './questionConditions.ts'
-import { DESTINATION_PREPOSITIONS, PLACE_OR_TOPIC_PREPOSITIONS, placesWithPrepositions } from './topicGate.ts'
+import { DESTINATION_PREPOSITIONS, PLACE_OR_TOPIC_PREPOSITIONS, placesWithPrepositions } from './placePrepositions.ts'
+import { CONTINENT_NAMES, type PlaceQualifier, WORLD_NAMES } from './placeRegions.ts'
+import { foldName, MAX_ENDING_LENGTH, MIN_WORD_LENGTH, ORIGIN_PREPOSITIONS, qualifierOf, startsWithName, wordsOf } from './placeWords.ts'
+import { namesMonth } from './questionTime.ts'
 
 export type AskedDestination = {
   /** Название как в вопросе, в его падеже: «Шотландии», «Szkocji», «Саксонии». */
@@ -31,6 +41,35 @@ const fold = (value: string): string =>
     .normalize('NFD')
     .replace(/\p{M}+/gu, '')
     .toLowerCase()
+
+/** Формы названий частей света — одна таблица для слова вопроса и для стороны части света (`namedRegion`, `promptPlace.ts`). */
+export const CONTINENT_FORMS = CONTINENT_NAMES.map(([continents, names]) => ({ continents, names: names.map(foldName) }))
+const WORLD_FORMS = WORLD_NAMES.map(foldName)
+
+/** Слово — название части света в любом падеже («europie», «азии», «америки»); как после `fold`. */
+export const isContinentWord = (word: string): boolean =>
+  word.length >= MIN_WORD_LENGTH && CONTINENT_FORMS.some(({ names }) => names.some((name) => startsWithName(word, name, MAX_ENDING_LENGTH)))
+
+/**
+ * Слово — «весь мир» в любом падеже («мире», «свеце», «świecie», «world»); как после `fold`. Список
+ * закрытый: «Миргород» и «Светлогорск» миром не считаются.
+ */
+export const isWorldWord = (word: string): boolean => word.length >= MIN_WORD_LENGTH && WORLD_FORMS.some((name) => startsWithName(word, name, MAX_ENDING_LENGTH))
+
+/** Предлог «откуда» («из», «з», «from») — как в разборе слов вопроса (`wordsOf`); слово в любом регистре. */
+export const isOriginPreposition = (word: string): boolean => ORIGIN_PREPOSITIONS.has(fold(word))
+
+/**
+ * Вопрос называет место только как точку отправления — по форме слов, без карточек: «маршрут на выходные из
+ * Минска», «plan a weekend trip from Minsk», «z Krakowa na weekend». Место отправления — слово с заглавной
+ * буквы после предлога «откуда»; названо и другое место после предлога («из Минска в Вильнюс») — это маршрут
+ * туда, а не вопрос «куда поехать из X». Вопрос без заглавных букв так не читается: без карточек не отличить
+ * «из минска» от «на выходные».
+ */
+export const namesOriginOnly = (query: string | null | undefined): boolean => {
+  const named = wordsOf(query).filter((word) => word.capital && word.afterPreposition)
+  return named.length > 0 && named.every((word) => word.origin)
+}
 
 /** Название сразу за уточнением: «в Северной Европе» → «Европе», «in Lower Saxony» → «Saxony», «в Нови-Сад» → «Сад». */
 const NAME_AFTER_QUALIFIER_RE = /^[\s-]+(\p{Lu}\p{Ll}{2,})/u

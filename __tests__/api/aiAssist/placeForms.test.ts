@@ -6,13 +6,11 @@
  * Здесь — каждая форма на RU/BE/UK/PL/EN: что считается одним названием, а что — нет; тот же общий разбор
  * для «всего мира», уточнений («Северная», «Нижняя»), сторон Европы и места назначения вопроса.
  */
-import { CONTINENT_COUNTRIES, continentOfPoint, EUROPE_SIDES, WORLD_NAMES } from '@/api/aiAssist/placeCountries'
+import { CONTINENT_COUNTRIES, continentOfPoint, EUROPE_SIDES } from '@/api/aiAssist/placeCountries'
+import { WORLD_NAMES } from '@/api/aiAssist/placeRegions'
 import {
   countryCodeOfNameWord,
   countryCodesOf,
-  isContinentWord,
-  isOriginPreposition,
-  isWorldWord,
   mentionsAnyPlace,
   namedContinents,
   namedCountryCodes,
@@ -20,8 +18,8 @@ import {
   qualifierOf,
   sameNameForm,
 } from '@/api/aiAssist/promptPlace'
-import { namesMonth } from '@/api/aiAssist/questionConditions'
-import { askedDestinations, askedDestinationWords } from '@/api/aiAssist/questionPlace'
+import { askedDestinations, askedDestinationWords, isContinentWord, isOriginPreposition, isWorldWord } from '@/api/aiAssist/questionPlace'
+import { namesMonth } from '@/api/aiAssist/questionTime'
 
 const fold = (value: string): string =>
   value

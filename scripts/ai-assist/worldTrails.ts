@@ -13,7 +13,7 @@
  *      режиме: место называет слово с заглавной буквы, а в вопросе без заглавных («пеший маршрут в
  *      шотландии») — слово после предлога места. Страна узнаётся на любом из пяти языков и в любом падеже
  *      («w Niemczech», «in Poland») по таблице `placeCountries.ts`. Общий список предлогов места
- *      (`topicGate.ts`) не расширяется: «на выходные» и «на два дня» местом не становятся.
+ *      (`placePrepositions.ts`) не расширяется: «на выходные» и «на два дня» местом не становятся.
  *      Вопрос называет место, которого газеттир не знает («в Беларуси», «в беларуси»), — блока нет: чужие
  *      маршруты на вопрос о конкретном месте не показываются. Что в вопросе место, а что нет (месяц, часть
  *      света, «весь мир», уточнение «Северной …»), читает общий разбор `askedDestinations`
@@ -37,13 +37,13 @@
  */
 
 import { AI_MAX_RECOMMENDATIONS } from '../../api/aiAssist/policy.ts'
-import { type Continent, continentOfPoint } from '../../api/aiAssist/placeCountries.ts'
+import { continentOfPoint } from '../../api/aiAssist/placeCountries.ts'
+import type { Continent } from '../../api/aiAssist/placeRegions.ts'
 import {
   continentsOfCodes,
   countryCodeOfNameWord,
   countryCodeOfWord,
   countryCodesOf,
-  isContinentWord,
   isPlaceForm,
   matchPlaceSources,
   namedCountryCodes,
@@ -56,7 +56,7 @@ import {
   sameNameForm,
 } from '../../api/aiAssist/promptPlace.ts'
 import { judgeCard, parseConditions, type QuestionConditions } from '../../api/aiAssist/questionConditions.ts'
-import { askedDestinations } from '../../api/aiAssist/questionPlace.ts'
+import { askedDestinations, isContinentWord } from '../../api/aiAssist/questionPlace.ts'
 import type { AiWorldTrail } from '../../api/aiAssist/trailFacts.ts'
 import type { AiSource, AiSourcePlace } from '../../api/aiAssist/types.ts'
 

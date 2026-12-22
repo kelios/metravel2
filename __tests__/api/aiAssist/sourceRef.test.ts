@@ -2,8 +2,9 @@
  * #2897: ссылка на страницу-источник ассистента — общий модуль экрана, клиента `ask`
  * и сервера `/ai/ask`; формат параметра роута задаёт `utils/aiAssistantConfig.ts`.
  */
-import { formatSourceRef, leavesPage, leftPageSources, pageSources, parseSourceRef } from '@/api/aiAssist/sourceRef'
-import { namedDestinations, namedPlaces } from '@/api/aiAssist/topicGate'
+import { leavesPage, leftPageSources, pageSources } from '@/api/aiAssist/pageSources'
+import { namedDestinations, namedPlaces } from '@/api/aiAssist/placePrepositions'
+import { formatSourceRef, parseSourceRef } from '@/api/aiAssist/sourceRef'
 import type { AiSource } from '@/api/aiAssist/types'
 import { buildAssistantSourceHref } from '@/utils/aiAssistantConfig'
 

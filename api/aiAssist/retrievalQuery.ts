@@ -8,7 +8,7 @@
  */
 
 // Явное расширение: модуль грузит и `node --experimental-strip-types` (служба), которому без него не найти файл.
-import { mentionsPlace } from './topicGate.ts'
+import { mentionsPlace } from './placePrepositions.ts'
 import type { AiHistoryItem, AiSourceType } from './types'
 
 export type AiSourceIntent = AiSourceType | null

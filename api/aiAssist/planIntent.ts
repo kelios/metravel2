@@ -15,23 +15,21 @@
  * которой названо только место отправления («маршрут на выходные из Минска», «составь план на два дня из
  * Кракова») — это тоже выбор места: план собирается по месту, куда едут, а не откуда.
  *
- * Число дней читает тот же разбор условий, что у подбора (`parseConditions`): «два дня», «на 3 дня»,
- * «на выходные» — 2, «на неделю» — 7; не названо — 1. Модель число дней не выбирает.
+ * Число дней читает то же правило, что у разбора условий подбора (`daysOf`, `questionTime.ts`): «два дня»,
+ * «на 3 дня», «на выходные» — 2, «на неделю» — 7; не названо — 1. Модель число дней не выбирает.
  *
- * Модуль общий для экрана и службы, без `@/`-импортов.
+ * Модуль общий для экрана и службы, без `@/`-импортов. Экран грузит его в браузер, поэтому он читает только
+ * узкие модули правил (`questionTime.ts`, `questionPlace.ts`, `ownPlacesIntent.ts`), а не разбор условий,
+ * газеттир стран и сводку посетителя целиком (#4262, страж `__tests__/api/aiAssist/clientGraph.test.ts`).
  */
 
-import { namesOriginOnly } from './promptPlace.ts'
-import { parseConditions } from './questionConditions.ts'
-import { askedDestinations } from './questionPlace.ts'
-import { detectOwnPlacesQuestion } from './visitorContext.ts'
+import { detectOwnPlacesQuestion, wordBounded as word } from './ownPlacesIntent.ts'
+import { askedDestinations, namesOriginOnly } from './questionPlace.ts'
+import { daysOf } from './questionTime.ts'
 
 /** Больше дней в одном плане не бывает: материалов одного места на большее не хватает. */
 export const PLAN_MAX_DAYS = 7
 
-const WORD_START = '(?<![\\p{L}\\p{N}])'
-const WORD_END = '(?![\\p{L}\\p{N}])'
-const word = (pattern: string): string => `${WORD_START}(?:${pattern})${WORD_END}`
 const any = (...patterns: string[]): RegExp => new RegExp(patterns.join('|'), 'iu')
 /** До трёх слов между частями фразы: «составь мне подробный план». */
 const GAP = "(?:[\\p{L}\\p{N}'’-]+\\s+){0,3}?"
@@ -86,7 +84,7 @@ const EN_WORD_DAY_RE = new RegExp(word(`(${Object.keys(EN_DAY_WORDS).join('|')})
 /** Сколько дней назвал посетитель (без потолка плана); не назвал — 1. */
 export const requestedDaysOf = (question: string | null | undefined): number => {
   const text = String(question ?? '')
-  const days = parseConditions(text).maxDays
+  const days = daysOf(text)
   if (Number.isInteger(days) && (days as number) >= 1) return days as number
   const worded = EN_WORD_DAY_RE.exec(text)
   if (worded) return EN_DAY_WORDS[worded[1].toLowerCase()]
@@ -124,7 +122,7 @@ export const detectPlanIntent = (question: string | null | undefined): boolean =
   if (namesOriginOnly(text)) return false
   if (PLAN_VERB_RE.test(text) || PLAN_NOUN_RE.test(text)) return true
   // Названо число дней (не «выходные»): план, если спрошено, что посмотреть, либо названо место.
-  const days = parseConditions(text).maxDays ?? (EN_WORD_DAY_RE.test(text) ? requestedDaysOf(text) : undefined)
+  const days = daysOf(text) ?? (EN_WORD_DAY_RE.test(text) ? requestedDaysOf(text) : undefined)
   if (days === undefined || days < 2 || SPAN_WORD_RE.test(text)) return false
   if (WHAT_TO_SEE_RE.test(text)) return true
   // Короткая фраза без вопроса: «На 3 дня в Вильнюс», «Краков на два дня».

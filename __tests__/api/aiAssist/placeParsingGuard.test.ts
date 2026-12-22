@@ -1,9 +1,10 @@
 /**
  * Страж от второй реализации разбора места (#3464).
  *
- * Место вопроса и место в тексте карточки разбирает один код: `promptPlace.ts` со своим нижним слоем
- * `placeWords.ts` (слова вопроса и закрытый список окончаний, `startsWithName`; слой вынесен в #3683, читает
- * его только `promptPlace.ts`), таблицы `placeCountries.ts` и место назначения вопроса `questionPlace.ts`. Дважды рядом
+ * Место вопроса и место в тексте карточки разбирает один код: нижний слой `placeWords.ts` (слова вопроса и
+ * закрытый список окончаний, `startsWithName`; слой вынесен в #3683) и два его читателя — `questionPlace.ts`
+ * (место самого вопроса без карточек: идёт в браузер с экраном ассистента, #4262) и `promptPlace.ts` (место
+ * против карточек и стран: только служба); таблицы — `placeRegions.ts` и `placeCountries.ts`. Дважды рядом
  * заводили «лёгкое» сравнение — и оба раза оно ошибалось на живых вопросах:
  *   - `samePlaceWord` сравнивал два слова по общему началу: «szkołę» = «Szkocji», «Кубани» = «Куба» (lv132);
  *   - `BROAD_PLACE_RE` узнавал часть света и «мир» по началу слова: «в Миргороде» = «в мире».
@@ -29,7 +30,7 @@ const filesWith = (pattern: RegExp, except: readonly string[] = []): string[] =>
 describe('разбор места — один на ассистента (#3464)', () => {
   it('исходники ассистента найдены', () => {
     expect(sources.length).toBeGreaterThan(60)
-    expect(sources.map((source) => source.file)).toEqual(expect.arrayContaining(['api/aiAssist/promptPlace.ts', 'api/aiAssist/placeWords.ts', 'api/aiAssist/questionPlace.ts', 'scripts/ai-assist/worldTrails.ts', 'scripts/ai-assist/sourceSelection.ts']))
+    expect(sources.map((source) => source.file)).toEqual(expect.arrayContaining(['api/aiAssist/promptPlace.ts', 'api/aiAssist/placeWords.ts', 'api/aiAssist/placeRegions.ts', 'api/aiAssist/placePrepositions.ts', 'api/aiAssist/questionPlace.ts', 'api/aiAssist/pageSources.ts', 'scripts/ai-assist/worldTrails.ts', 'scripts/ai-assist/sourceSelection.ts']))
   })
 
   it('удалённых сравнений по началу слова нет: `samePlaceWord`, `BROAD_PLACE_RE`, `isContinentSide`', () => {
@@ -50,29 +51,44 @@ describe('разбор места — один на ассистента (#3464)
   })
 
   // #3683: разбор разложен на два файла по слоям — это по-прежнему одна реализация.
-  it('нижний слой разбора — один: его функции объявлены только в `placeWords.ts`, а читает его только `promptPlace.ts`', () => {
+  it('нижний слой разбора — один: его функции объявлены только в `placeWords.ts`, а читают его только `promptPlace.ts` и `questionPlace.ts`', () => {
     expect(filesWith(/\bconst (?:startsWithName|stemsOf|formStems|formOfStems|adjectiveStem|sharedPrefix) =/)).toEqual(['api/aiAssist/placeWords.ts'])
-    // Потребители берут место через экспорт `promptPlace.ts`: свой разбор из слов и окончаний слоя не собрать.
-    expect(filesWith(/from '[^'\n]*\/placeWords(?:\.ts)?'/, ['api/aiAssist/promptPlace.ts'])).toEqual([])
+    // Потребители берут место через экспорт этих двух модулей: свой разбор из слов и окончаний слоя не собрать.
+    expect(filesWith(/from '[^'\n]*\/placeWords(?:\.ts)?'/, ['api/aiAssist/promptPlace.ts', 'api/aiAssist/questionPlace.ts'])).toEqual([])
     // Слой ничего не знает о карточках и странах: из модулей зоны он читает только таблицу уточнений.
     const imports = codeOf(sources.find((source) => source.file === 'api/aiAssist/placeWords.ts')!.text).match(/from '[^']+'/g)
-    expect(imports).toEqual(["from './placeCountries.ts'"])
+    expect(imports).toEqual(["from './placeRegions.ts'"])
+  })
+
+  // #4262: место вопроса вынесено из `promptPlace.ts`, чтобы экран не грузил газеттир стран. Это не второй разбор:
+  // модуль берёт из слоя закрытый набор имён и сам формы слов не сверяет.
+  it('`questionPlace.ts` берёт из нижнего слоя закрытый набор и не читает `promptPlace.ts`', () => {
+    const code = codeOf(sources.find((source) => source.file === 'api/aiAssist/questionPlace.ts')!.text)
+    const names = /import \{([^}]+)\} from '\.\/placeWords\.ts'/.exec(code)?.[1].split(',').map((name) => name.trim()).sort()
+    expect(names).toEqual(['MAX_ENDING_LENGTH', 'MIN_WORD_LENGTH', 'ORIGIN_PREPOSITIONS', 'foldName', 'qualifierOf', 'startsWithName', 'wordsOf'])
+    // Одно обращение к слою: второй импорт или реэкспорт прошёл бы мимо закрытого набора.
+    expect(code.match(/\/placeWords\b/g)).toHaveLength(1)
+    expect(code).not.toMatch(/from '[^'\n]*\/promptPlace(?:\.ts)?'/)
+    // Правила места вопроса объявлены один раз — здесь; `promptPlace.ts` своих копий не держит.
+    expect(filesWith(/\bconst (?:isContinentWord|isWorldWord|isOriginPreposition|namesOriginOnly|askedDestinations|CONTINENT_FORMS|WORLD_FORMS) =/)).toEqual(['api/aiAssist/questionPlace.ts'])
   })
 
   it('часть света и «весь мир» узнаются по таблице, а не выражением с началами слов', () => {
-    // Два начала названий частей света или «мира» в одном выражении — второй словарь мимо `placeCountries.ts`.
+    // Два начала названий частей света или «мира» в одном выражении — второй словарь мимо `placeRegions.ts`.
     const stems = /(?:европ|еўроп|europ)[^\n]{0,80}(?:ази|азі|asia|azj|африк|afri)|(?:мир\||world\|)[^\n]{0,40}(?:свет|світ|świat|swiat)/iu
-    expect(filesWith(stems, ['api/aiAssist/placeCountries.ts'])).toEqual([])
+    expect(filesWith(stems, ['api/aiAssist/placeRegions.ts'])).toEqual([])
   })
 
   it('сырой список слов после предлога читает только общий разбор места вопроса', () => {
     // `namedDestinations` и `namedPlaces` отдают и месяц («in March»), и часть света, и уточнение («Северной»):
     // потребитель берёт место из `askedDestinations` (`questionPlace.ts`).
-    expect(filesWith(/\b(?:namedDestinations|namedPlaces|placesWithPrepositions)\b/, ['api/aiAssist/topicGate.ts', 'api/aiAssist/questionPlace.ts'])).toEqual([])
+    expect(filesWith(/\b(?:namedDestinations|namedPlaces|placesWithPrepositions)\b/, ['api/aiAssist/placePrepositions.ts', 'api/aiAssist/questionPlace.ts'])).toEqual([])
+    // Само выражение читает ещё фильтр тем — только как признак поездки (`hasTravelSignal`), места он из него не берёт.
+    expect(filesWith(/\bPLACE_AFTER_PREPOSITION_RE\b/, ['api/aiAssist/placePrepositions.ts'])).toEqual(['api/aiAssist/topicGate.ts'])
   })
 
   it('оба яруса и план читают место вопроса из одного модуля', () => {
-    for (const file of ['scripts/ai-assist/sourceSelection.ts', 'scripts/ai-assist/worldTrails.ts', 'scripts/ai-assist/app.ts', 'api/aiAssist/planIntent.ts', 'api/aiAssist/sourceRef.ts']) {
+    for (const file of ['scripts/ai-assist/sourceSelection.ts', 'scripts/ai-assist/worldTrails.ts', 'scripts/ai-assist/app.ts', 'api/aiAssist/planIntent.ts', 'api/aiAssist/pageSources.ts']) {
       const code = codeOf(sources.find((source) => source.file === file)!.text)
       expect({ file, shared: /from '(?:\.\.\/\.\.\/api\/aiAssist|\.)\/questionPlace\.ts'/.test(code) }).toEqual({ file, shared: true })
     }
