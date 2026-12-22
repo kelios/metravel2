@@ -92,6 +92,56 @@
           "before_sha256": "c97a1726b399a51dd8cd8f2f34bc3bda8f35b3ed153fe395430594420e888e7f"
         }
       ]
+    },
+    {
+      "task": 5315,
+      "field": "compiled_env_fingerprint",
+      "variants": [
+        "assistant-off"
+      ],
+      "from": "40ae1af77213af4f2fd11dc73843de11773f3a96581e29f813e40ea1795e9ea7",
+      "to": "ce182453ae138b273108afd8de728ee8fabb07369c6b9976f5185c4b591da618",
+      "base_sha": "f4b459ac740798844a0c497c42b9db131c1093ca",
+      "owner": "MeTravel fix author #5315",
+      "reviewed_by": "MeTravel technical review #5315",
+      "reviewed_at": "2026-12-22T15:52:41.453Z",
+      "reason": "cache directories and the prod request lane follow the clone path and deploy mode, never the bundle bytes; excluded from the compiled environment fingerprint so the enrolled reference is reachable from any clone",
+      "inputs": [
+        {
+          "env": "METRAVEL_METRO_CACHE_DIR"
+        },
+        {
+          "env": "EXPO_METRO_CACHE_OUTPUT_DIR"
+        },
+        {
+          "env": "METRAVEL_PROD_LANE"
+        }
+      ]
+    },
+    {
+      "task": 5315,
+      "field": "compiled_env_fingerprint",
+      "variants": [
+        "assistant-on"
+      ],
+      "from": "0cc66ebe9c8f3d8ff85a7e3cf20b7b3f3de51e2ef3b020a68270fbf875d15172",
+      "to": "fa4da5270cd79581118f6596f076fd021f9d37a16fc842a89a80c0d6b7e61b5b",
+      "base_sha": "f4b459ac740798844a0c497c42b9db131c1093ca",
+      "owner": "MeTravel fix author #5315",
+      "reviewed_by": "MeTravel technical review #5315",
+      "reviewed_at": "2026-12-22T15:52:42.160Z",
+      "reason": "cache directories and the prod request lane follow the clone path and deploy mode, never the bundle bytes; excluded from the compiled environment fingerprint so the enrolled reference is reachable from any clone",
+      "inputs": [
+        {
+          "env": "METRAVEL_METRO_CACHE_DIR"
+        },
+        {
+          "env": "EXPO_METRO_CACHE_OUTPUT_DIR"
+        },
+        {
+          "env": "METRAVEL_PROD_LANE"
+        }
+      ]
     }
   ]
 }
