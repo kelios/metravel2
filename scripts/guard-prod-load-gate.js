@@ -96,13 +96,17 @@ function networkPrimitive(file, source) {
   // Вызов ищем вне строк, имена модулей — в строках.
   const calls = maskSource(source, { literals: true })
   const code = maskSource(source)
+  // Имя модуля или команды — это литерал целиком. Слово в кавычках внутри другой строки
+  // (вариант ответа "curl" или "got" в JSON-строке данных квеста) остаётся её текстом:
+  // в чтении с закрытыми литералами такая кавычка стёрта, а граница литерала сохранена.
+  const namesLiteral = (pattern) => [...code.matchAll(pattern)].some((match) => calls[match.index] === code[match.index])
   return (
     /(?<![.\w$])fetch\s*\(/.test(calls) ||
     /(?:=|\?\?|\|\||:)\s*(?:globalThis\.)?fetch\b(?!\s*\.)/.test(calls) ||
     /globalThis\.fetch\b/.test(calls) ||
-    /['"](?:undici|axios|got|node-fetch)['"]/.test(code) ||
-    /['"]curl['"]/.test(code) ||
-    (/['"](?:node:)?https?['"]/.test(code) &&
+    namesLiteral(/['"](?:undici|axios|got|node-fetch)['"]/g) ||
+    namesLiteral(/['"]curl['"]/g) ||
+    (namesLiteral(/['"](?:node:)?https?['"]/g) &&
       (/\.(?:get|request)\s*\(/.test(code) || /\{[^}]*\b(?:get|request)\b[^}]*\}\s*(?:=\s*require\(|from\s*)['"](?:node:)?https?['"]/.test(code)))
   )
 }

@@ -436,6 +436,11 @@ const QUESTS = [
     { questId: 'prague-jezulatko', dir: 'pragueJezulatko', finaleId: 399 },
     // #3941: сюжет переписан, старый ролик 2025 года (вертикальный, с прежними героями) заменён видео из новой обложки
     { questId: 'pakocim-voices', dir: 'pakocim', finaleId: 2 },
+    // Волна H7 (#3758): finaleId сверен по тексту финала 22.12.2026.
+    { questId: 'vagharshapat-boy-who-sang', dir: 'vagharshapatBoyWhoSang', finaleId: 412 },
+    { questId: 'gori-castelli-album', dir: 'goriCastelliAlbum', finaleId: 413 },
+    { questId: 'borjomi-tchaikovsky-escape', dir: 'borjomiTchaikovskyEscape', finaleId: 414 },
+    { questId: 'telavi-lesya-letters', dir: 'telaviLesyaLetters', finaleId: 415 },
 ];
 
 // Старые квесты с готовым видео — нужен только постер (кадр из видео)

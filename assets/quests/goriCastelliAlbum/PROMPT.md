@@ -1,0 +1,8 @@
+# Гори. Кого забыл Кастелли
+
+```text
+Use case: editorial illustration for a walking story in Gori, Georgia, about completing a 17th-century drawing of the town that has almost no townspeople in it.
+Asset type: landscape quest cover, 1536x1024, 3:2, full bleed.
+Warm mixed-media travel illustration: sepia iron-gall ink lines and light brown wash on aged laid paper merging into living watercolour. Gori Fortress seen from the low town: a broad oval citadel of pale ochre stone walls with a few squat towers running along the crest of a steep grassy hill, dry golden-green slopes, soft blue ridges of the Lesser Caucasus behind, low tiled roofs and small brick houses at the foot. The left half of the view is still an antique ink drawing on paper; towards the right it gradually fills with late-afternoon colour. In the lower right corner a translucent sheet of tracing paper overlaps the drawing, its corner slightly curled, with a wooden pencil lying on it and four or five tiny faceless ink silhouettes only just sketched on the empty street. Calm, curious, inviting mood; terracotta, ochre, sage, dusty blue, fine irregular hand-inked line.
+Constraints: output file cover.png, landscape 3:2, central action safe in a wide 16:9 crop. Leave clear sky at the top left for a future title. No lettering, numbers, logos, watermarks, flags or real portraits; no people in close-up. Do not show close views of gates, doors, door handles, lanterns, balconies, windows, wreaths, brick ornament, triangular brick window hoods, weathervanes or rooftop arrows, wrought-iron scrollwork, door canopies, diamond-mesh railings, arched door glass, or patterned ceramic tiles. No invented spires, minarets or extra castles.
+```

@@ -39,6 +39,15 @@ describe('guard-prod-load-gate', () => {
     })).toEqual([])
   })
 
+  it('слово в кавычках внутри строки данных — не имя модуля и не команда', () => {
+    // Словарь ответов квеста хранится JSON-строкой: "curl" и "got" в ней — варианты ответа игрока.
+    expect(rules({
+      'scripts/x-quest-data.js': `module.exports = [{ value: '["завиток","curl","got","axios","http"]', hint: "скажи 'curl'" }]`,
+      'scripts/y-quest-data.js': 'module.exports = [{ value: `["curl","https"]`, get: (x) => x.get(1) }]',
+    })).toEqual([])
+    expect(rules({ 'scripts/new.js': `const note = '["curl"]'; run("curl", ['-fsS', url])` })).toEqual(['ungated_network scripts/new.js'])
+  })
+
   it('комментарий и типовой импорт подключением не считаются', () => {
     expect(rules({
       'scripts/a.js': "// require('./lib/prodLoadGate')\nfetch(u)",

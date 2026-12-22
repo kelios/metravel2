@@ -1,0 +1,8 @@
+# Вагаршапат. Мальчик, который запел вместо ответа
+
+```text
+Use case: editorial illustration for a walking quest about a boy singer who arrives in Etchmiadzin, Armenia, in the autumn of 1881.
+Asset type: landscape quest cover, 1536x1024, 3:2, full bleed, output cover.png.
+Paper-grained travel lithograph, warm apricot and terracotta tuff stone, deep plum shadows, clear pale turquoise sky. Main subject: Saint Gayane church in Vagharshapat seen from the front left at a distance, a 7th-century Armenian domed basilica of reddish-brown tuff with a low triple-arched portico across the entrance, plain walls, a drum with narrow windows and one pointed conical dome with a simple cross. A stone path leads towards it between autumn trees with gold leaves. On the path, seen from behind and small in the frame, one boy in a plain dark 19th-century coat and cap holds a small cloth bundle and lifts his face to the church. A soft ribbon of golden leaves rises from him on the wind and curls like a melody, without musical notes. The faint snowy double peak of Mount Ararat on the horizon.
+Constraints: landscape 3:2, central action safe in a wide 16:9 crop. Leave clear sky top left for a future title. No lettering, numbers, plaques, inscriptions, logos, watermarks, flags or musical notation. No faces or people close up. The portico has exactly three arches. All leaves are plain ovals, never star-shaped. Do not show fountains, memorial springs, carved cross-stones, riders, animals, birds, eagles, ladles, bowls, pomegranates, fruit, stars, rosettes or bell towers with ornament. No extra domes, no modern buildings or vehicles.
+```
