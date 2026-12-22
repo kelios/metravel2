@@ -12,41 +12,68 @@ import { globalFocusStyles } from '@/styles/globalFocus'
 import type { GameSource } from '@/utils/gameAnalytics'
 import { printHtml } from '@/utils/printHtml'
 import { SITE_CANONICAL_ORIGIN } from '@/utils/routePaths'
-import { useGameProgressStore } from '@/stores/gameProgressStore'
 import { useGameProgressOwner } from './useGameProgressOwner'
+import { useGameSession } from './useGameSession'
 import { gameEditionKey, gameProgressKey, type GameActivity } from './gameActivity'
 import GameIntro from './GameIntro'
 import GamesPdfButton from './GamesPdfButton'
-import { hasRoadBingoLine, parseRoadBingo, ROAD_BINGO_WIDTH } from './roadBingo'
+import { hasRoadBingoLine, parseRoadBingo, roadBingoMarks, restoreRoadBingoRound, startRoadBingoRound, ROAD_BINGO_WIDTH, type RoadBingoCard, type RoadBingoRound } from './roadBingo'
 import { BINGO_PICTOGRAM } from './roadBingoPictograms'
 import { roadBingoPrintHtml } from './roadBingoPrint'
 
 const { radii, spacing, touchTarget } = DESIGN_TOKENS
 
+type BingoProps = { activity: GameActivity; source: GameSource; cards: RoadBingoCard[] }
+
 export default function GameRoadBingoPage({ activity, source }: { activity: GameActivity; source: GameSource }) {
   const { t } = useTranslation()
-  const colors = useThemedColors()
   const owner = useGameProgressOwner()
   const cards = useMemo(() => parseRoadBingo(activity.payload), [activity.payload])
-  const [selectedId, setSelectedId] = useState<string>()
-  const [marks, setMarks] = useState<Record<string, ReadonlySet<number>>>({})
+  if (!cards) return <Body accessibilityRole="alert">{t('gamesStatic:loadError')}</Body>
+  const scope = { owner, key: gameProgressKey(activity), edition: gameEditionKey(activity) }
+  // Keep the first render (including SSR) deterministic; until auth and local
+  // hydration are ready, don't allow moves that might enter the wrong account.
+  return owner
+    ? <ConnectedBingo key={JSON.stringify([owner, scope.key, scope.edition])} {...{ activity, source, cards, owner }} />
+    : <BingoBoard {...{ activity, source, cards }} round={startRoadBingoRound(cards)} />
+}
+
+function ConnectedBingo({ owner, activity, source, cards }: BingoProps & { owner: string }) {
+  const [round, setRound, complete] = useGameSession(
+    { owner, key: gameProgressKey(activity), edition: gameEditionKey(activity) },
+    stored => restoreRoadBingoRound(stored, cards),
+    () => startRoadBingoRound(cards),
+  )
+
+  function toggle(id: string, index: number) {
+    let completed = false
+    setRound(previous => {
+      const updated = new Set(roadBingoMarks(previous, id))
+      const wonBefore = hasRoadBingoLine(updated)
+      if (updated.has(index)) updated.delete(index)
+      else updated.add(index)
+      completed = !wonBefore && hasRoadBingoLine(updated)
+      return { ...previous, marks: { ...previous.marks, [id]: [...updated] } }
+    })
+    if (completed) complete(null)
+  }
+
+  return <BingoBoard {...{ activity, source, cards, round }}
+    select={id => setRound(previous => previous.selectedId === id ? previous : { ...previous, selectedId: id })}
+    toggle={toggle} />
+}
+
+function BingoBoard({ activity, source, cards, round, select, toggle }: BingoProps & {
+  round: RoadBingoRound; select?: (id: string) => void; toggle?: (id: string, index: number) => void
+}) {
+  const { t } = useTranslation()
+  const colors = useThemedColors()
   const [printFailed, setPrintFailed] = useState(false)
-  const card = cards?.find(entry => entry.id === selectedId) ?? cards?.[0]
-  if (!card || !cards) return <Body accessibilityRole="alert">{t('gamesStatic:loadError')}</Body>
-  const marked = marks[card.id] ?? new Set<number>()
+  const card = cards.find(entry => entry.id === round.selectedId) ?? cards[0]
+  const marked = new Set(roadBingoMarks(round, card.id))
   const won = hasRoadBingoLine(marked)
   const instructions = t('gamesStatic:bingoInstructions')
   const safety = t('gamesStatic:bingoSafety')
-
-  function toggle(id: string, index: number) {
-    const updated = new Set(marks[id])
-    if (updated.has(index)) updated.delete(index)
-    else updated.add(index)
-    setMarks({ ...marks, [id]: updated })
-    if (owner && !won && hasRoadBingoLine(updated)) {
-      useGameProgressStore.getState().completeGame(owner, gameProgressKey(activity), gameEditionKey(activity), null, new Date().toISOString())
-    }
-  }
 
   return (
     <View style={styles.stack}>
@@ -57,7 +84,7 @@ export default function GameRoadBingoPage({ activity, source }: { activity: Game
       <View style={styles.actions}>
         {cards.map(entry => (
           <Chip key={entry.id} label={entry.title} selected={entry.id === card.id}
-            webPressableProps={{ 'aria-pressed': entry.id === card.id }} onPress={() => setSelectedId(entry.id)} />
+            webPressableProps={{ 'aria-pressed': entry.id === card.id }} disabled={!select} onPress={() => select?.(entry.id)} />
         ))}
       </View>
       <View style={styles.board} testID="road-bingo-grid">
@@ -68,7 +95,7 @@ export default function GameRoadBingoPage({ activity, source }: { activity: Game
               const selected = marked.has(index)
               return (
                 <Pressable key={index} accessibilityLabel={cell.text} accessibilityRole="button"
-                  accessibilityState={{ selected }} aria-pressed={selected} onPress={() => toggle(card.id, index)}
+                  accessibilityState={{ selected, disabled: !toggle }} disabled={!toggle} aria-pressed={selected} onPress={() => toggle?.(card.id, index)}
                   style={[styles.cell, globalFocusStyles.focusable, { borderColor: selected ? colors.primary : colors.border,
                     backgroundColor: selected ? colors.primarySoft : colors.surface }]}>
                   {card.age === '3-5' && (

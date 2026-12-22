@@ -9,7 +9,7 @@
 // одну запись.
 
 import React from 'react'
-import { fireEvent, render, waitFor } from '@testing-library/react-native'
+import { fireEvent, render, waitFor, within } from '@testing-library/react-native'
 
 const mockReplace = jest.fn()
 const mockConfirmAccount = jest.fn()
@@ -52,6 +52,7 @@ jest.mock('@/hooks/useTheme', () => ({
     text: '#111',
     primary: '#f60',
     primaryDark: '#c50',
+    textOnPrimary: '#fff',
     dangerDark: '#c00',
     success: '#0a0',
     shadows: { medium: {} },
@@ -120,6 +121,56 @@ describe('accountconfirmation → auth state', () => {
     expect(mockReplace).not.toHaveBeenCalled()
     expect(useAuthStore.getState().isAuthenticated).toBe(isAuthenticated)
     if (isAuthenticated) expect(useAuthStore.getState().userId).toBe('42')
+  })
+
+  it.each(['', 'expired-synthetic-hash'])('invalid link offers credential-verified resend guidance without automatic requests (#4478)', async hash => {
+    mockRouteHash = hash
+    if (hash) mockConfirmAccount.mockResolvedValueOnce({ invalidLink: true })
+    const screen = await render(<AccountConfirmation />)
+    if (hash) await fireEvent.press(await screen.findByText(translate('authStatic:accountConfirmation.confirmAndSignIn')))
+    expect(await screen.findByText(translate('authStatic:accountConfirmation.expiredLinkHelp'))).toBeTruthy()
+    const actions = within(screen.getByTestId('activation-error-actions')).getAllByRole('button')
+    expect(actions.map(action => action.props.accessibilityLabel)).toEqual([
+      translate('authStatic:accountConfirmation.loginToRenew'),
+      translate('auth:app.tabs.accountconfirmation.na_glavnuyu_80e75d20'),
+    ])
+    await fireEvent.press(screen.getByTestId('activation-help-login'))
+    expect(mockReplace).toHaveBeenLastCalledWith('/login')
+    expect(mockConfirmAccount).toHaveBeenCalledTimes(hash ? 1 : 0)
+    expect(useAuthStore.getState().isAuthenticated).toBe(false)
+  })
+
+  it('expired-link action group still returns home without activating any account', async () => {
+    mockRouteHash = ''
+    const screen = await render(<AccountConfirmation />)
+    const home = within(screen.getByTestId('activation-error-actions')).getByRole('button', {
+      name: translate('auth:app.tabs.accountconfirmation.na_glavnuyu_80e75d20'),
+    })
+    await fireEvent.press(home)
+    expect(mockReplace).toHaveBeenLastCalledWith('/')
+    expect(mockConfirmAccount).not.toHaveBeenCalled()
+  })
+
+  it.each([{}, { non_field_errors: ['unknown'] }, { detail: 'untrusted server error' }])(
+    'unknown/malformed response does not mislabel link expiry or offer renewal (#4478)', async response => {
+      mockConfirmAccount.mockResolvedValueOnce(response)
+      const screen=await render(<AccountConfirmation />)
+      await fireEvent.press(await screen.findByText(translate('authStatic:accountConfirmation.confirmAndSignIn')))
+      await screen.findByText(translate('authStatic:accountConfirmation.failed', { details: '' }).trim())
+      expect(screen.queryByTestId('activation-help-login')).toBeNull()
+      expect(screen.queryByTestId('activation-error-actions')).toBeNull()
+      expect(mockConfirmAccount).toHaveBeenCalledTimes(1)
+      expect(mockReplace).not.toHaveBeenCalled()
+      expect(useAuthStore.getState().isAuthenticated).toBe(false)
+    },
+  )
+  it('503 service failure stays neutral without claiming the hash expired', async () => {
+    mockConfirmAccount.mockRejectedValueOnce(new Error('synthetic unavailable'))
+    const screen=await render(<AccountConfirmation/>)
+    await fireEvent.press(await screen.findByText(translate('authStatic:accountConfirmation.confirmAndSignIn')))
+    await screen.findByText(translate('authStatic:accountConfirmation.error',{details:'synthetic unavailable'}))
+    expect(screen.queryByTestId('activation-help-login')).toBeNull()
+    expect(mockReplace).not.toHaveBeenCalled()
   })
 
   // #4237: подтверждение ссылки ограничено 5 попытками в минуту. Отказ по

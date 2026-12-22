@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, StyleSheet, ActivityIndicator, Image } from 'react-native';
-import { Button, Card } from '@/ui/paper';
+import { Button as PaperButton, Card } from '@/ui/paper';
+import Button from '@/components/ui/Button';
+import ButtonGroup from '@/components/ui/ButtonGroup';
 import { Heading } from '@/components/ui/Typography';
 import { useIsFocused, useRouter } from 'expo-router';
 import { confirmAccount } from '@/api/auth';
@@ -27,7 +29,7 @@ export default function AccountConfirmation() {
     const [loading, setLoading] = useState(false);
     // `passwordSetupToken` — исход 202 (#4242): ссылка активации уже израсходована,
     // поэтому токен установки пароля держим, пока пользователь не перешёл к форме.
-    const [result, setResult] = useState<{ hash: string; error: string | null; passwordSetupToken?: string } | null>(null);
+    const [result, setResult] = useState<{ hash: string; error: string | null; passwordSetupToken?: string; invalidLink?: boolean } | null>(null);
     const isFocused = useIsFocused();
     const colors = useThemedColors();
     const styles = useMemo(() => createStyles(colors), [colors]);
@@ -94,7 +96,10 @@ export default function AccountConfirmation() {
             if (!response.userToken || confirmedUserId == null || String(confirmedUserId).trim() === '') {
                 setResult({
                     hash: approvedHash,
-                    error: t('authStatic:accountConfirmation.failed', { details: response.non_field_errors?.[0] ?? '' }),
+                    error: response.invalidLink === true
+                        ? t('auth:app.tabs.accountconfirmation.ssylka_podtverzhdeniya_nedeystvitelna_ili_us_529ee053')
+                        : t('authStatic:accountConfirmation.failed', { details: '' }),
+                    invalidLink: response.invalidLink === true,
                 });
                 return;
             }
@@ -137,6 +142,7 @@ export default function AccountConfirmation() {
     const currentError = hash === ''
         ? t('auth:app.tabs.accountconfirmation.ssylka_podtverzhdeniya_nedeystvitelna_ili_us_529ee053')
         : hash === result?.hash ? result.error : null;
+    const needsActivationHelp = hash === '' || (hash === result?.hash && result.invalidLink === true);
     const pendingPasswordSetupToken = hash === result?.hash ? result.passwordSetupToken : undefined;
 
     return (
@@ -164,37 +170,57 @@ export default function AccountConfirmation() {
                     ) : currentError ? (
                         <View>
                             <Text style={styles.errorText}>{currentError}</Text>
-                            <Button
-                                mode="contained"
-                                onPress={() => router.replace('/')}
-                                style={styles.button}
-                                contentStyle={styles.buttonContent}
-                            >
-                                {t('auth:app.tabs.accountconfirmation.na_glavnuyu_80e75d20')}</Button>
+                            {needsActivationHelp ? (
+                                <>
+                                    <Text style={styles.confirmationText}>{t('authStatic:accountConfirmation.expiredLinkHelp')}</Text>
+                                    <ButtonGroup align="center" testID="activation-error-actions">
+                                        <Button
+                                            variant="secondary"
+                                            label={t('authStatic:accountConfirmation.loginToRenew')}
+                                            onPress={() => router.replace('/login')}
+                                            testID="activation-help-login"
+                                        />
+                                        <Button
+                                            variant="primary"
+                                            label={t('auth:app.tabs.accountconfirmation.na_glavnuyu_80e75d20')}
+                                            onPress={() => router.replace('/')}
+                                        />
+                                    </ButtonGroup>
+                                </>
+                            ) : (
+                                <PaperButton
+                                    mode="contained"
+                                    onPress={() => router.replace('/')}
+                                    style={styles.button}
+                                    contentStyle={styles.buttonContent}
+                                >
+                                    {t('auth:app.tabs.accountconfirmation.na_glavnuyu_80e75d20')}
+                                </PaperButton>
+                            )}
                         </View>
                     ) : hash && hash !== result?.hash ? (
                         <View>
                             <Text style={styles.confirmationText}>{t('authStatic:accountConfirmation.signInNotice')}</Text>
-                            <Button
+                            <PaperButton
                                 mode="contained"
                                 onPress={() => void confirm(hash)}
                                 style={styles.button}
                                 contentStyle={styles.buttonContent}
                             >
                                 {t('authStatic:accountConfirmation.confirmAndSignIn')}
-                            </Button>
+                            </PaperButton>
                         </View>
                     ) : pendingPasswordSetupToken ? (
                         <View>
                             <Text style={styles.confirmationText}>{t('authStatic:accountConfirmation.passwordSetupRequired')}</Text>
-                            <Button
+                            <PaperButton
                                 mode="contained"
                                 onPress={() => openPasswordSetup(pendingPasswordSetupToken)}
                                 style={styles.button}
                                 contentStyle={styles.buttonContent}
                             >
                                 {t('authStatic:accountConfirmation.setPassword')}
-                            </Button>
+                            </PaperButton>
                         </View>
                     ) : (
                         <Text style={styles.successText}>{t('auth:app.tabs.accountconfirmation.uchetnaya_zapis_uspeshno_podtverzhdena_cf1db801')}</Text>

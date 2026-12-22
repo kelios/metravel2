@@ -1,6 +1,6 @@
 import QRCode from 'qrcode'
 
-import { hasRoadBingoLine, parseRoadBingo, ROAD_BINGO_LINES } from '@/components/games/roadBingo'
+import { hasRoadBingoLine, parseRoadBingo, restoreRoadBingoRound, ROAD_BINGO_LINES } from '@/components/games/roadBingo'
 import { roadBingoPrintHtml } from '@/components/games/roadBingoPrint'
 
 const validCard = {
@@ -54,4 +54,12 @@ it('encodes the same bare canonical address printed beside the QR', () => {
   } finally {
     encode.mockRestore()
   }
+})
+
+it('restores only known card ids and valid unique cell indices from persisted JSON', () => {
+  const cards = parseRoadBingo(release)!
+  expect(restoreRoadBingoRound({ selectedId: 'missing', marks: {
+    'test-card': [0, 0, 15, 16, -1, 1.5, '2'], missing: [3],
+  } }, cards)).toEqual({ selectedId: 'test-card', marks: { 'test-card': [0, 15] } })
+  expect(restoreRoadBingoRound({ selectedId: 'test-card', marks: true }, cards)).toBeNull()
 })

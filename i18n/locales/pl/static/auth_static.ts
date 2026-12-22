@@ -45,6 +45,8 @@ export const authStaticResources = {
   "accountConfirmation.failed": "Nie udało się zweryfikować konta. {{details}}",
   "accountConfirmation.error": "Wystąpił błąd podczas potwierdzania konta. {{details}}",
   "accountConfirmation.signInNotice": "Jeśli przejdziesz dalej, potwierdzisz adres e-mail. W przeglądarce, w której nastąpiła rejestracja, od razu zalogujesz się na to konto, a inne zalogowane konto zostanie przełączone. Jeśli rejestracja odbyła się w innej przeglądarce lub w aplikacji, trzeba będzie ustawić hasło.",
+  "accountConfirmation.expiredLinkHelp": "Spróbuj zalogować się przy użyciu tego samego adresu e-mail i hasła. Jeśli konto nie zostało jeszcze aktywowane, a link wygasł, po sprawdzeniu hasła system wyśle nowy link. Nie musisz rejestrować się ponownie.",
+  "accountConfirmation.loginToRenew": "Przejdź do logowania",
   "accountConfirmation.passwordSetupRequired": "Aby dokończyć potwierdzanie, ustaw hasło: link otwarto w innym miejscu niż to, w którym nastąpiła rejestracja, a hasło z rejestracji już nie działa. Link do tego wysłaliśmy też e-mailem.",
   "accountConfirmation.setPassword": "Ustaw hasło",
   "accountConfirmation.confirmAndSignIn": "Potwierdź e-mail i zaloguj się",

@@ -420,6 +420,30 @@ describe('src/api/auth.ts auth/password API', () => {
       expect(setStorageBatch).not.toHaveBeenCalled();
     });
 
+    it.each([
+      {code:'activation_token_expired',detail:'expired'},
+      {non_field_errors:['Не корректное значение ключа активации или данный ключ отсутсвует в системе ']},
+      {detail:'Не корректное значение ключа активации или данный ключ отсуттсвует в системе'},
+    ])('classifies genuine 400 activation denial as invalidLink without writing auth', async body => {
+      mockedFetchWithTimeout.mockResolvedValueOnce({ok:false,status:400} as any);
+      mockedSafeJsonParse.mockResolvedValueOnce(body);
+      await expect(confirmAccount('activation-hash')).resolves.toEqual({invalidLink:true});
+      expect(setSecureItem).not.toHaveBeenCalled();
+      expect(setStorageBatch).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [503, {}], [503,{code:'activation_token_expired'}], [500,{userToken:'synthetic-invalid',userId:1}],
+      [403,{detail:'account disabled'}], [400,{}], [400,{detail:'unknown error'}],
+      [200,{}], [202,{code:'password_setup_required'}],
+    ])('HTTP %s unknown/malformed response never claims invalid link or installs credentials', async (status,body) => {
+      mockedFetchWithTimeout.mockResolvedValueOnce({ok:Number(status)<300,status} as any);
+      mockedSafeJsonParse.mockResolvedValueOnce(body);
+      await expect(confirmAccount('activation-hash')).rejects.toThrow();
+      expect(setSecureItem).not.toHaveBeenCalled();
+      expect(setStorageBatch).not.toHaveBeenCalled();
+    });
+
     it('persists non-secret identity metadata for web cookie-session reload', async () => {
       Object.defineProperty(Platform, 'OS', { configurable: true, value: 'web' });
       mockedFetchWithTimeout.mockResolvedValueOnce({ ok: true, status: 200 } as any);

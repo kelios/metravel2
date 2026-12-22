@@ -53,3 +53,30 @@ export const ROAD_BINGO_LINES: readonly (readonly number[])[] = [
 export function hasRoadBingoLine(marked: ReadonlySet<number>): boolean {
   return ROAD_BINGO_LINES.some(line => line.every(cell => marked.has(cell)))
 }
+
+/** JSON-safe draft, scoped by the shared game owner and edition store. */
+export type RoadBingoRound = {
+  selectedId: string
+  marks: Record<string, number[]>
+}
+
+export const startRoadBingoRound = (cards: readonly RoadBingoCard[]): RoadBingoRound =>
+  ({ selectedId: cards[0].id, marks: {} })
+
+export function roadBingoMarks(round: RoadBingoRound, id: string): number[] {
+  return Array.isArray(round.marks[id]) ? round.marks[id] : []
+}
+
+export function restoreRoadBingoRound(stored: unknown, cards: readonly RoadBingoCard[]): RoadBingoRound | null {
+  const raw = record(stored)
+  const rawMarks = record(raw?.marks)
+  if (!raw || !rawMarks) return null
+  const selectedId = cards.find(card => card.id === raw.selectedId)?.id ?? cards[0].id
+  const marks = Object.fromEntries(cards.flatMap(card => {
+    const indices = rawMarks[card.id]
+    if (!Array.isArray(indices)) return []
+    return [[card.id, [...new Set(indices.filter((index): index is number =>
+      typeof index === 'number' && Number.isInteger(index) && index >= 0 && index < SIZE))]]]
+  }))
+  return { selectedId, marks }
+}

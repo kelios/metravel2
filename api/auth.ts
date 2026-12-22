@@ -515,6 +515,8 @@ export type AccountConfirmationResponse = {
     detail?: string;
     password_reset_token?: string;
     non_field_errors?: string[];
+    /** Verified HTTP 400 activation-link rejection, not a generic service failure. */
+    invalidLink?: true;
 };
 
 export const confirmAccount = async (hash: string): Promise<AccountConfirmationResponse> => {
@@ -533,6 +535,29 @@ export const confirmAccount = async (hash: string): Promise<AccountConfirmationR
         }
 
         const jsonResponse = await safeJsonParse<AccountConfirmationResponse>(response, {});
+        const invalidActivationKey = (value: unknown) =>
+            typeof value === 'string' && ['Не корректное значение ключа активации или данный ключ отсутсвует в системе',
+                'Не корректное значение ключа активации или данный ключ отсуттсвует в системе'].includes(value.trim());
+        if (response.status === 400 && (
+            jsonResponse?.code === 'activation_token_expired'
+            || invalidActivationKey(jsonResponse?.detail)
+            || (Array.isArray(jsonResponse?.non_field_errors) && jsonResponse.non_field_errors.some(invalidActivationKey))
+        )) {
+            return { invalidLink: true };
+        }
+        // Never install credentials or label a valid link expired based on an
+        // upstream error body, malformed response or missing success fields.
+        if (!response.ok || !jsonResponse || typeof jsonResponse !== 'object' || Array.isArray(jsonResponse)) {
+            throw new Error(i18nT('errorsStatic:api.auth.confirmationFailed'));
+        }
+        if (response.status === 202) {
+            if (jsonResponse.code === 'password_setup_required' && typeof jsonResponse.password_reset_token === 'string'
+                && jsonResponse.password_reset_token.trim()) return jsonResponse;
+            throw new Error(i18nT('errorsStatic:api.auth.confirmationFailed'));
+        }
+        if (response.status !== 200 || typeof jsonResponse.userToken !== 'string' || !jsonResponse.userToken.trim()) {
+            throw new Error(i18nT('errorsStatic:api.auth.confirmationFailed'));
+        }
 
         if (jsonResponse.userToken) {
             const userId = jsonResponse.userId;

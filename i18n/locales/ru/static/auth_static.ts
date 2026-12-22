@@ -45,6 +45,8 @@ export const authStaticResources = {
   "accountConfirmation.failed": "Не удалось подтвердить учетную запись. {{details}}",
   "accountConfirmation.error": "Произошла ошибка при подтверждении учетной записи. {{details}}",
   "accountConfirmation.signInNotice": "Продолжая, вы подтвердите email. В браузере, где вы регистрировались, вы сразу войдёте в этот аккаунт, и вход в другой аккаунт сменится. Если регистрация была в другом браузере или в приложении, понадобится задать пароль.",
+  "accountConfirmation.expiredLinkHelp": "Попробуйте войти с тем же email и паролем. Если аккаунт ещё не активирован и ссылка просрочена, после проверки пароля система отправит новую ссылку. Повторно регистрироваться не нужно.",
+  "accountConfirmation.loginToRenew": "Перейти ко входу",
   "accountConfirmation.passwordSetupRequired": "Чтобы завершить подтверждение, задайте пароль: ссылка открыта не там, где вы регистрировались, и пароль из регистрации больше не действует. Ссылка для этого также отправлена на почту.",
   "accountConfirmation.setPassword": "Задать пароль",
   "accountConfirmation.confirmAndSignIn": "Подтвердить email и войти",

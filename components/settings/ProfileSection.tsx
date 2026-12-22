@@ -344,6 +344,7 @@ export default function ProfileSection({
                     </View>
                     <Toggle
                         value={emailNotifyComments}
+                        accessibilityLabel={i18nT('profile:components.settings.ProfileSection.pisma_o_novyh_kommentariyah_k_vashim_puteshe_72c8e644')}
                         onValueChange={handleEmailNotifyCommentsChange}
                         disabled={profileLoading || profileSaving}
                     />
@@ -355,6 +356,7 @@ export default function ProfileSection({
                     </View>
                     <Toggle
                         value={emailNotifyMessages}
+                        accessibilityLabel={i18nT('profile:components.settings.ProfileSection.pisma_o_novyh_lichnyh_soobscheniyah_538480ab')}
                         onValueChange={handleEmailNotifyMessagesChange}
                         disabled={profileLoading || profileSaving}
                     />

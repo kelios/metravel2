@@ -220,4 +220,22 @@ describe('radio activation in real React Native Web DOM', () => {
     expect(change).toHaveBeenCalledWith('whatsapp');
   });
 
+
+  it('email notification switches have distinct names independent of checked state (#4496)', async () => {
+    const colors=getThemedColors(false),styles=createSettingsStyles(colors),changeComments=jest.fn(),changeMessages=jest.fn();
+    const props = { colors,styles,isWeb:true,profile:null,firstName:'',lastName:'',youtube:'',instagram:'',twitter:'',vk:'',
+      telegramUsername:'',messengerOptions:[],emailNotifyComments:false,emailNotifyMessages:true,
+      handleEmailNotifyCommentsChange:changeComments,handleEmailNotifyMessagesChange:changeMessages,
+    } as unknown as Parameters<typeof ProfileSection>[0];
+    await render(createElement(ProfileSection,props));
+    const switches=Array.from(container.querySelectorAll<HTMLElement>('[role="switch"]'));
+    expect(switches).toHaveLength(2);
+    expect(switches[0].getAttribute('aria-label')).toContain('kommentariyah');
+    expect(switches[1].getAttribute('aria-label')).toContain('soobscheniy');
+    expect(switches.map(el=>el.getAttribute('aria-checked'))).toEqual(['false','true']);
+    switches[0].focus();expect(changeComments).not.toHaveBeenCalled();
+    await act(async()=>switches[0].click());
+    expect(changeComments).toHaveBeenCalledWith(true);expect(changeMessages).not.toHaveBeenCalled();
+  });
+
 });

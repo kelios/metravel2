@@ -45,6 +45,8 @@ export const authStaticResources = {
   "accountConfirmation.failed": "Failed to verify account. {{details}}",
   "accountConfirmation.error": "An error occurred while confirming your account. {{details}}",
   "accountConfirmation.signInNotice": "Continuing confirms your email. In the browser you registered in, you will be signed in to this account right away, replacing any other signed-in account. If you registered in another browser or in the app, you will need to set a password.",
+  "accountConfirmation.expiredLinkHelp": "Try signing in with the same email and password. If the account is still inactive and the link has expired, a new link will be sent after the password is verified. You do not need to register again.",
+  "accountConfirmation.loginToRenew": "Go to sign in",
   "accountConfirmation.passwordSetupRequired": "To finish confirming, set a password: this link was opened somewhere other than where you registered, and the password from registration no longer works. A link for this has also been sent to your email.",
   "accountConfirmation.setPassword": "Set password",
   "accountConfirmation.confirmAndSignIn": "Confirm email and sign in",
