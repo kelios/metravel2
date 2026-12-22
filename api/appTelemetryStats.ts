@@ -1,5 +1,5 @@
 // Админская статистика приложения (#2843). Контракт ответа — #2842:
-// GET /api/app-telemetry/stats/?from&to&platform&app_version, только is_superuser.
+// GET /api/app-telemetry/stats/?from&to&platform&app_version&build_number, только is_superuser.
 
 import { apiClient } from '@/api/client'
 
@@ -7,13 +7,18 @@ export const APP_STATS_PERIODS = [7, 30, 90] as const
 
 export type AppStatsPeriod = (typeof APP_STATS_PERIODS)[number]
 
-export type AppTelemetryStatsPlatform = '' | 'android' | 'ios'
+export type AppTelemetryStatsPlatform = '' | 'android' | 'ios' | 'web'
 
 export type AppTelemetryStatsQuery = {
   from: string
   to: string
   platform: AppTelemetryStatsPlatform
   appVersion: string
+  /**
+   * Номер сборки: versionName у двух сборок может совпадать (Android 26 и 28 —
+   * обе «1.0.7»), и фильтр версии их не различает.
+   */
+  buildNumber: string
   /** Симуляторы, эмуляторы и QA-фикстуры; по умолчанию сервер их не считает (#2977). */
   includeTest: boolean
 }
@@ -46,8 +51,18 @@ export type AppTelemetryTopCrash = {
   first_seen: string
   last_seen: string
   app_versions: string[]
+  /** Пусто, если сервер ещё не отдаёт разбивку по платформам и сборкам. */
+  platforms: string[]
+  build_numbers: string[]
   message: string
   stack: string
+}
+
+export type AppTelemetryBuildRow = {
+  platform: string
+  app_version: string
+  build_number: string
+  sessions: number
 }
 
 export type AppTelemetryFunnelStep = {
@@ -65,6 +80,8 @@ export type AppTelemetryStats = {
   crash_free: AppTelemetryCrashFreeRow[]
   top_crashes: AppTelemetryTopCrash[]
   funnel: AppTelemetryFunnelStep[]
+  /** `null` — сервер без списка сборок: фильтр сборки на экране не показываем. */
+  builds: AppTelemetryBuildRow[] | null
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -120,6 +137,9 @@ const crashFreeOf = (value: unknown): AppTelemetryCrashFreeRow | null => {
   }
 }
 
+const stringsOf = (value: unknown): string[] =>
+  Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : []
+
 const crashOf = (value: unknown): AppTelemetryTopCrash | null => {
   if (!isRecord(value)) return null
   const signature = textOf(value.signature)
@@ -130,6 +150,8 @@ const crashOf = (value: unknown): AppTelemetryTopCrash | null => {
   const message = textOf(value.message)
   const stack = textOf(value.stack)
   const versions = Array.isArray(value.app_versions) ? value.app_versions.filter((item): item is string => typeof item === 'string') : null
+  const platforms = stringsOf(value.platforms)
+  const buildNumbers = stringsOf(value.build_numbers)
   if (!signature || count == null || installs == null || !firstSeen || !lastSeen || message == null || stack == null || !versions) return null
   return {
     signature,
@@ -138,9 +160,21 @@ const crashOf = (value: unknown): AppTelemetryTopCrash | null => {
     first_seen: firstSeen,
     last_seen: lastSeen,
     app_versions: versions,
+    platforms,
+    build_numbers: buildNumbers,
     message,
     stack,
   }
+}
+
+const buildOf = (value: unknown): AppTelemetryBuildRow | null => {
+  if (!isRecord(value)) return null
+  const platform = textOf(value.platform)
+  const appVersion = textOf(value.app_version)
+  const buildNumber = textOf(value.build_number)
+  const sessions = countOf(value.sessions)
+  if (!platform || !appVersion || !buildNumber || sessions == null) return null
+  return { platform, app_version: appVersion, build_number: buildNumber, sessions }
 }
 
 const listOf = <T>(value: unknown, map: (item: unknown) => T | null): T[] | null => {
@@ -171,10 +205,12 @@ export function parseAppTelemetryStats(payload: unknown): AppTelemetryStats {
   const d1 = retentionOf(payload.retention.d1)
   const d7 = retentionOf(payload.retention.d7)
   const d30 = retentionOf(payload.retention.d30)
-  if (!days || !crashFree || !topCrashes || !funnel || !d1 || !d7 || !d30) {
+  // Ключа нет у сервера до выката фильтра сборок; битый список — ошибка ответа.
+  const builds = payload.builds === undefined ? null : listOf(payload.builds, buildOf)
+  if (!days || !crashFree || !topCrashes || !funnel || !d1 || !d7 || !d30 || (payload.builds !== undefined && !builds)) {
     throw new Error('Invalid app telemetry stats')
   }
-  return { days, retention: { d1, d7, d30 }, crash_free: crashFree, top_crashes: topCrashes, funnel }
+  return { days, retention: { d1, d7, d30 }, crash_free: crashFree, top_crashes: topCrashes, funnel, builds }
 }
 
 export function isAppTelemetryStatsEmpty(stats: AppTelemetryStats): boolean {
@@ -192,6 +228,7 @@ export function buildAppTelemetryStatsPath(query: AppTelemetryStatsQuery): strin
   params.set('to', query.to)
   if (query.platform) params.set('platform', query.platform)
   if (query.appVersion) params.set('app_version', query.appVersion)
+  if (query.buildNumber) params.set('build_number', query.buildNumber)
   if (query.includeTest) params.set('include_test', '1')
   return `/app-telemetry/stats/?${params.toString()}`
 }

@@ -4,6 +4,7 @@ import { formatDate, formatDateTime, formatInteger, formatNumber } from '@/i18n/
 export const appStatsPlatformLabel = (platform: string): string => {
   if (platform === 'android') return i18nT('appStatsStatic:filters.platformAndroid')
   if (platform === 'ios') return i18nT('appStatsStatic:filters.platformIos')
+  if (platform === 'web') return i18nT('appStatsStatic:filters.platformWeb')
   return platform
 }
 

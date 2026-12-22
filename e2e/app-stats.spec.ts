@@ -95,6 +95,7 @@ test.describe('статистика приложения для админист
     await expect(page.getByTestId('app-stats-days')).toBeVisible()
     expect(statsUrls.length).toBeGreaterThan(0)
     expect(statsUrls.every((url) => !url.includes('include_test'))).toBe(true)
+    await page.getByTestId('app-stats-filters-toggle').click()
     await page.getByTestId('app-stats-source-all').click()
     await expect.poll(() => statsUrls.some((url) => url.includes('include_test=1'))).toBe(true)
     await expectNoHorizontalScroll(page)

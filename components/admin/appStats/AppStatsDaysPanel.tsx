@@ -13,29 +13,41 @@ type Props = {
   days: readonly AppTelemetryStatsDay[]
 }
 
+/**
+ * График по дням: день — одна строка с двумя полосами, свежие сверху. Прежний
+ * вид отдавал дню шесть строк, и месяц занимал несколько экранов.
+ */
 export default function AppStatsDaysPanel({ days }: Props) {
   const colors = useThemedColors()
   const maxNew = Math.max(0, ...days.map((day) => day.new_installs))
   const maxActive = Math.max(0, ...days.map((day) => day.active_installs))
+  const newLabel = i18nT('appStatsStatic:days.newInstalls')
+  const activeLabel = i18nT('appStatsStatic:days.active')
+  const sessionsLabel = i18nT('appStatsStatic:days.sessions')
+  const ordered = [...days].sort((left, right) => right.date.localeCompare(left.date))
   return (
     <AppStatsSection testID="app-stats-days" title={i18nT('appStatsStatic:sections.days')}>
-      {days.map((day) => (
-        <View key={day.date} style={[styles.row, { borderColor: colors.border }]}>
+      <View style={styles.legend}>
+        <Legend color={colors.primary} label={newLabel} />
+        <Legend color={colors.accent} label={activeLabel} />
+      </View>
+      {ordered.map((day) => (
+        <View
+          key={day.date}
+          testID={`app-stats-day-${day.date}`}
+          accessible
+          // Роль нужна web: без неё aria-label у div не читается, а числа строки без подписей.
+          accessibilityRole="image"
+          accessibilityLabel={`${appStatsDayLabel(day.date)} — ${newLabel}: ${appStatsCount(day.new_installs)}, ${activeLabel}: ${appStatsCount(day.active_installs)}, ${sessionsLabel}: ${appStatsCount(day.sessions)}`}
+          style={[styles.row, { borderColor: colors.border }]}
+        >
           <Text style={[styles.date, { color: colors.text }]}>{appStatsDayLabel(day.date)}</Text>
-          <Metric
-            label={i18nT('appStatsStatic:days.newInstalls')}
-            value={day.new_installs}
-            ratio={meterRatio(day.new_installs, maxNew)}
-            color={colors.primary}
-          />
-          <Metric
-            label={i18nT('appStatsStatic:days.active')}
-            value={day.active_installs}
-            ratio={meterRatio(day.active_installs, maxActive)}
-            color={colors.accent}
-          />
+          <View style={styles.bars}>
+            <Bar value={day.new_installs} ratio={meterRatio(day.new_installs, maxNew)} color={colors.primary} label={newLabel} />
+            <Bar value={day.active_installs} ratio={meterRatio(day.active_installs, maxActive)} color={colors.accent} label={activeLabel} />
+          </View>
           <Text style={[styles.sessions, { color: colors.textMuted }]}>
-            {i18nT('appStatsStatic:days.sessions')}: {appStatsCount(day.sessions)}
+            {sessionsLabel}: {appStatsCount(day.sessions)}
           </Text>
         </View>
       ))}
@@ -43,36 +55,86 @@ export default function AppStatsDaysPanel({ days }: Props) {
   )
 }
 
-function Metric({ label, value, ratio, color }: { label: string; value: number; ratio: number; color: string }) {
+function Legend({ color, label }: { color: string; label: string }) {
   const colors = useThemedColors()
-  const text = `${label}: ${appStatsCount(value)}`
   return (
-    <View style={styles.metric}>
-      <Text style={[styles.metricLabel, { color: colors.text }]}>{text}</Text>
-      <AppStatsMeter ratio={ratio} color={color} label={text} />
+    <View style={styles.legendItem}>
+      <View style={[styles.legendDot, { backgroundColor: color }]} />
+      <Text style={[styles.legendLabel, { color: colors.textMuted }]}>{label}</Text>
+    </View>
+  )
+}
+
+function Bar({ value, ratio, color, label }: { value: number; ratio: number; color: string; label: string }) {
+  const colors = useThemedColors()
+  return (
+    <View style={styles.bar}>
+      <View style={styles.barTrack}>
+        <AppStatsMeter ratio={ratio} color={color} label={`${label}: ${appStatsCount(value)}`} />
+      </View>
+      <Text style={[styles.barValue, { color: colors.text }]}>{appStatsCount(value)}</Text>
     </View>
   )
 }
 
 const styles = StyleSheet.create({
+  legend: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: DESIGN_TOKENS.spacing.md,
+  },
+  legendItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: DESIGN_TOKENS.spacing.xxs,
+  },
+  legendDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+  },
+  legendLabel: {
+    fontSize: DESIGN_TOKENS.typography.sizes.sm,
+  },
   row: {
-    gap: DESIGN_TOKENS.spacing.xs,
-    paddingBottom: DESIGN_TOKENS.spacing.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: DESIGN_TOKENS.spacing.sm,
+    paddingVertical: DESIGN_TOKENS.spacing.xs,
     borderBottomWidth: StyleSheet.hairlineWidth,
     width: '100%',
   },
   date: {
-    fontSize: DESIGN_TOKENS.typography.sizes.md,
+    width: 64,
+    fontSize: DESIGN_TOKENS.typography.sizes.sm,
     fontWeight: '700',
   },
-  metric: {
+  bars: {
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 0,
+    minWidth: 0,
     gap: DESIGN_TOKENS.spacing.xxs,
-    width: '100%',
   },
-  metricLabel: {
+  bar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: DESIGN_TOKENS.spacing.xs,
+  },
+  barTrack: {
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 0,
+    minWidth: 0,
+  },
+  barValue: {
+    width: 36,
     fontSize: DESIGN_TOKENS.typography.sizes.sm,
+    textAlign: 'right',
   },
   sessions: {
+    width: 96,
     fontSize: DESIGN_TOKENS.typography.sizes.sm,
+    textAlign: 'right',
   },
 })

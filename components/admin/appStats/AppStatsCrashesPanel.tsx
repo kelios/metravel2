@@ -7,7 +7,7 @@ import { useThemedColors } from '@/hooks/useTheme'
 import { translate as i18nT } from '@/i18n'
 
 import AppStatsSection from './AppStatsSection'
-import { appStatsCount, appStatsDateTimeLabel } from './appStatsLabels'
+import { appStatsCount, appStatsDateTimeLabel, appStatsPlatformLabel } from './appStatsLabels'
 
 type Props = {
   crashes: readonly AppTelemetryTopCrash[]
@@ -22,35 +22,58 @@ export default function AppStatsCrashesPanel({ crashes }: Props) {
         <Text style={{ color: colors.textMuted }}>{i18nT('appStatsStatic:crashes.empty')}</Text>
       ) : (
         crashes.map((crash, index) => {
-          const open = openSignature === crash.signature
+          // Нештатное завершение приходит без стека: раскрывать нечего.
+          const hasStack = crash.stack.trim() !== ''
+          const open = hasStack && openSignature === crash.signature
+          const details = (
+            <>
+              <Text style={[styles.message, webWrap, { color: colors.text }]}>{crash.message}</Text>
+              <Text style={[styles.meta, webWrap, { color: colors.textMuted }]}>
+                {i18nT('appStatsStatic:crashes.count')}: {appStatsCount(crash.count)}
+                {' · '}
+                {i18nT('appStatsStatic:crashes.installs')}: {appStatsCount(crash.installs_affected)}
+              </Text>
+              {crash.platforms.length > 0 ? (
+                <Text style={[styles.meta, webWrap, { color: colors.textMuted }]}>
+                  {i18nT('appStatsStatic:crashes.platforms')}: {crash.platforms.map(appStatsPlatformLabel).join(', ')}
+                </Text>
+              ) : null}
+              <Text style={[styles.meta, webWrap, { color: colors.textMuted }]}>
+                {i18nT('appStatsStatic:crashes.versions')}: {crash.app_versions.join(', ') || '—'}
+                {crash.build_numbers.length > 0
+                  ? ` · ${i18nT('appStatsStatic:crashes.builds')}: ${crash.build_numbers.join(', ')}`
+                  : ''}
+              </Text>
+              <Text style={[styles.meta, webWrap, { color: colors.textMuted }]}>
+                {i18nT('appStatsStatic:crashes.firstSeen')}: {appStatsDateTimeLabel(crash.first_seen)}
+                {' · '}
+                {i18nT('appStatsStatic:crashes.lastSeen')}: {appStatsDateTimeLabel(crash.last_seen)}
+              </Text>
+            </>
+          )
           return (
             <View key={crash.signature} style={[styles.row, { borderColor: colors.border }]}>
-              <Pressable
-                testID={`app-stats-crash-${index}`}
-                accessibilityRole="button"
-                accessibilityState={{ expanded: open }}
-                accessibilityLabel={open ? i18nT('appStatsStatic:crashes.hideStack') : i18nT('appStatsStatic:crashes.showStack')}
-                onPress={() => setOpenSignature(open ? null : crash.signature)}
-                style={styles.summary}
-              >
-                <Text style={[styles.message, webWrap, { color: colors.text }]}>{crash.message}</Text>
-                <Text style={[styles.meta, webWrap, { color: colors.textMuted }]}>
-                  {i18nT('appStatsStatic:crashes.count')}: {appStatsCount(crash.count)}
-                  {' · '}
-                  {i18nT('appStatsStatic:crashes.installs')}: {appStatsCount(crash.installs_affected)}
-                </Text>
-                <Text style={[styles.meta, webWrap, { color: colors.textMuted }]}>
-                  {i18nT('appStatsStatic:crashes.versions')}: {crash.app_versions.join(', ') || '—'}
-                </Text>
-                <Text style={[styles.meta, webWrap, { color: colors.textMuted }]}>
-                  {i18nT('appStatsStatic:crashes.firstSeen')}: {appStatsDateTimeLabel(crash.first_seen)}
-                  {' · '}
-                  {i18nT('appStatsStatic:crashes.lastSeen')}: {appStatsDateTimeLabel(crash.last_seen)}
-                </Text>
-                <Text style={[styles.toggle, { color: colors.primaryText }]}>
-                  {open ? i18nT('appStatsStatic:crashes.hideStack') : i18nT('appStatsStatic:crashes.showStack')}
-                </Text>
-              </Pressable>
+              {hasStack ? (
+                <Pressable
+                  testID={`app-stats-crash-${index}`}
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: open }}
+                  aria-expanded={open}
+                  accessibilityLabel={`${crash.message}. ${i18nT(open ? 'appStatsStatic:crashes.hideStack' : 'appStatsStatic:crashes.showStack')}`}
+                  onPress={() => setOpenSignature(open ? null : crash.signature)}
+                  style={styles.summary}
+                >
+                  {details}
+                  <Text style={[styles.toggle, { color: colors.primaryText }]}>
+                    {open ? i18nT('appStatsStatic:crashes.hideStack') : i18nT('appStatsStatic:crashes.showStack')}
+                  </Text>
+                </Pressable>
+              ) : (
+                <View testID={`app-stats-crash-${index}`} style={styles.summary}>
+                  {details}
+                  <Text style={[styles.meta, { color: colors.textMuted }]}>{i18nT('appStatsStatic:crashes.noStack')}</Text>
+                </View>
+              )}
               {open ? (
                 <ScrollView
                   testID={`app-stats-crash-stack-${index}`}

@@ -52,6 +52,7 @@ describe('app telemetry stats (#2843)', () => {
       to: '2026-10-28',
       platform: '',
       appVersion: '',
+      buildNumber: '',
       includeTest: false,
     })).toBe('/app-telemetry/stats/?from=2026-10-01&to=2026-10-28')
     expect(buildAppTelemetryStatsPath({
@@ -59,8 +60,17 @@ describe('app telemetry stats (#2843)', () => {
       to: '2026-10-28',
       platform: 'ios',
       appVersion: '1.2.3',
+      buildNumber: '',
       includeTest: true,
     })).toBe('/app-telemetry/stats/?from=2026-10-01&to=2026-10-28&platform=ios&app_version=1.2.3&include_test=1')
+    expect(buildAppTelemetryStatsPath({
+      from: '2026-10-01',
+      to: '2026-10-28',
+      platform: 'web',
+      appVersion: '1.0.7',
+      buildNumber: '28',
+      includeTest: false,
+    })).toBe('/app-telemetry/stats/?from=2026-10-01&to=2026-10-28&platform=web&app_version=1.0.7&build_number=28')
   })
 
   it('считает включительное UTC-окно 7, 30 и 90 дней', () => {
@@ -88,13 +98,43 @@ describe('app telemetry stats (#2843)', () => {
     expect(isAppTelemetryStatsEmpty(empty)).toBe(true)
   })
 
+  it('без списка сборок от сервера фильтр сборки выключен, разбивка падений пуста', () => {
+    const stats = parseAppTelemetryStats(payload)
+    expect(stats.builds).toBeNull()
+    expect(stats.top_crashes[0].platforms).toEqual([])
+    expect(stats.top_crashes[0].build_numbers).toEqual([])
+  })
+
+  it('разбирает сборки и разбивку падений по платформам и сборкам', () => {
+    const stats = parseAppTelemetryStats({
+      ...payload,
+      builds: [
+        { platform: 'android', app_version: '1.0.7', build_number: '26', sessions: 4 },
+        { platform: 'android', app_version: '1.0.7', build_number: '28', sessions: '3' },
+      ],
+      top_crashes: [{ ...payload.top_crashes[0], platforms: ['android'], build_numbers: ['26', '28'] }],
+    })
+    expect(stats.builds).toEqual([
+      { platform: 'android', app_version: '1.0.7', build_number: '26', sessions: 4 },
+      { platform: 'android', app_version: '1.0.7', build_number: '28', sessions: 3 },
+    ])
+    expect(stats.top_crashes[0].platforms).toEqual(['android'])
+    expect(stats.top_crashes[0].build_numbers).toEqual(['26', '28'])
+    expect(parseAppTelemetryStats({ ...payload, builds: [] }).builds).toEqual([])
+  })
+
+  it('отклоняет битый список сборок', () => {
+    expect(() => parseAppTelemetryStats({ ...payload, builds: [{ platform: 'android' }] })).toThrow(/Invalid app telemetry stats/)
+    expect(() => parseAppTelemetryStats({ ...payload, builds: 'none' })).toThrow(/Invalid app telemetry stats/)
+  })
+
   it('отклоняет ответ без удержания', () => {
     expect(() => parseAppTelemetryStats({ ...payload, retention: {} })).toThrow(/Invalid app telemetry stats/)
   })
 
   it('запрашивает статистику и разбирает тело', async () => {
     ;(apiClient.get as jest.Mock).mockResolvedValue(payload)
-    const query = { from: '2026-10-22', to: '2026-10-28', platform: 'android' as const, appVersion: '', includeTest: false }
+    const query = { from: '2026-10-22', to: '2026-10-28', platform: 'android' as const, appVersion: '', buildNumber: '', includeTest: false }
     await expect(fetchAppTelemetryStats(query)).resolves.toMatchObject({
       days: [{ new_installs: 2 }],
     })
