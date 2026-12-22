@@ -168,11 +168,11 @@ export const PointsListManualModal: React.FC<PointsListManualModalProps> = ({
 
           <View style={styles.manualFooter}>
             <Button
-              label={isSavingManual ? i18nT('map:components.UserPoints.PointsListManualModal.sohranenie_e92faf5d') : i18nT('map:components.UserPoints.PointsListManualModal.sohranit_22439821')}
+              label={i18nT('map:components.UserPoints.PointsListManualModal.sohranit_22439821')}
               onPress={onSave}
               disabled={isSavingManual}
               loading={isSavingManual}
-              accessibilityLabel={i18nT('map:components.UserPoints.PointsListManualModal.sohranit_tochku_4307406d')}
+              accessibilityLabel={isSavingManual ? i18nT('map:components.UserPoints.PointsListManualModal.sohranenie_e92faf5d') : i18nT('map:components.UserPoints.PointsListManualModal.sohranit_tochku_4307406d')}
               fullWidth
             />
           </View>

@@ -271,7 +271,9 @@ describe.each(['ios', 'android'] as const)('NativeModalFooter на %s (#2229)', 
     const view = await renderFooter({ isSaving: true })
     const user = userEvent.setup()
     const save = view.getByTestId('book-settings-save')
-    const label = within(save).getByText(translate('profile:components.export.BookSettingsModal_parts.sozdanie_14bbb42e'))
+    const label = within(save).getByText(translate('profile:components.export.BookSettingsModal_parts.sohranit_pdf_513469e1'))
+    // Подпись держит ширину кнопки, ход операции уходит в доступное имя (#5313).
+    expect(save.props.accessibilityLabel).toBe(translate('profile:components.export.BookSettingsModal_parts.sozdanie_14bbb42e'))
     expect(save.props.accessibilityState).toMatchObject({ busy: true, disabled: true })
     expect(label.props.numberOfLines).toBe(0)
     expect(view.getByTestId('book-settings-preview').props.accessibilityState.disabled).toBe(true)

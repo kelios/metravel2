@@ -136,6 +136,9 @@ describe('ui/ButtonGroup', () => {
     expect(minWidth('Маршруты')).toBeGreaterThanOrEqual(76.1 + 16 + 2)
     // Неразрывный пробел строку не переносит: «10 км» — одно слово.
     expect(minWidth('До 10\u00A0км')).toBeGreaterThan(minWidth('До 10 км'))
+    // Апостроф и неразрывный пробел узкие: их ширина не берётся как у незнакомого знака.
+    expect(minWidth('аб’яву')).toBe(minWidth("аб'яву"))
+    expect(minWidth('10\u00A0км')).toBeLessThan(minWidth('10жкм'))
     // Косая черта переносит, но остаётся в конце своего слова.
     expect(minWidth('GPX/KML')).toBeLessThan(minWidth('GPXKML'))
     expect(minWidth('GPX/KML')).toBeGreaterThan(minWidth('GPX'))

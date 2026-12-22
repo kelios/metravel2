@@ -375,7 +375,7 @@ describe('Login Component', () => {
       const mockLogin = jest.fn(
         () => new Promise((resolve) => setTimeout(() => resolve(true), 100))
       );
-      const { getByPlaceholderText, getByText } = await renderLogin(mockLogin);
+      const { getByPlaceholderText, getByText, getByLabelText } = await renderLogin(mockLogin);
 
       const emailInput = getByPlaceholderText('Email');
       const passwordInput = getByPlaceholderText('Пароль');
@@ -385,7 +385,7 @@ describe('Login Component', () => {
       await fireEvent.press(getByText('Войти'));
 
       await waitFor(() => {
-        expect(getByText('Подождите…')).toBeTruthy();
+        expect(getByLabelText('Подождите…')).toBeTruthy();
       });
     });
   });
@@ -410,17 +410,17 @@ describe('Login Component', () => {
       };
       (useAuth as jest.Mock).mockImplementation(() => authValue);
 
-      const { getByPlaceholderText, findByPlaceholderText, getByTestId, getByText, rerender } =
+      const { getByPlaceholderText, findByPlaceholderText, getByTestId, getByText, getByLabelText, rerender } =
         await render(<Login />);
       await findByPlaceholderText('Email', undefined, { timeout: 10000 });
       await fireEvent.press(getByTestId('auth-terms-gate-checkbox'));
 
-      // 1) Successful login latches `submitted` -> button shows "Подождите…".
+      // 1) Successful login latches `submitted` -> button is announced as "Подождите…".
       await fireEvent.changeText(getByPlaceholderText('Email'), 'test@example.com');
       await fireEvent.changeText(getByPlaceholderText('Пароль'), 'password123');
       await fireEvent.press(getByText('Войти'));
       await waitFor(() => expect(mockLogin).toHaveBeenCalled());
-      await waitFor(() => expect(getByText('Подождите…')).toBeTruthy());
+      await waitFor(() => expect(getByLabelText('Подождите…')).toBeTruthy());
 
       // 2) Emulate the auth-state transition across logout: the screen stays
       //    mounted (native tab), auth flips authenticated -> unauthenticated.
@@ -431,7 +431,7 @@ describe('Login Component', () => {
 
       // 3) The focus/unauth effect must clear the `submitted` latch so a
       //    second login can proceed — button is back to "Войти", not stuck.
-      await waitFor(() => expect(getByText('Войти')).toBeTruthy());
+      await waitFor(() => expect(getByLabelText('Войти')).toBeTruthy());
     });
   });
 

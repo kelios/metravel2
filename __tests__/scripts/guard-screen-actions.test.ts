@@ -128,7 +128,15 @@ describe('guard-screen-actions (#2101)', () => {
     it('новая корзина вне ACTION_SCREENS и без записи реестра — нарушение', () => {
       const root = makeRoot({ 'components/new/NewScreen.tsx': `<Feather name="trash-2" />\n` })
       const findings = scanDeleteSurfaces(root)
-      expect(findings).toEqual([expect.stringContaining('components/new/NewScreen.tsx: корзина или variant="danger" без решения')])
+      expect(findings).toEqual([expect.stringContaining('components/new/NewScreen.tsx: корзина или variant="danger" / "danger-outline" без решения')])
+    })
+
+    // #5313: корзину с кнопки группы снимают ради одного ряда — удаление узнаётся по варианту.
+    it('кнопка variant="danger-outline" без корзины и без записи реестра — нарушение', () => {
+      const root = makeRoot({ 'components/new/NewScreen.tsx': `<Button label="Удалить" variant="danger-outline" />\n` })
+      expect(scanDeleteSurfaces(root)).toEqual([expect.stringContaining('components/new/NewScreen.tsx')])
+      expect(scanSource('components/trips/PublicTripDetail.tsx', `<Button label="Удалить" variant="danger-outline" />`))
+        .toContainEqual(expect.stringContaining('PublicTripDetail.tsx:1: Button variant="danger"'))
     })
 
     it('запись реестра без находки — устарела', () => {

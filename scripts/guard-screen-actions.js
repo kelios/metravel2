@@ -187,7 +187,7 @@ function scanSource(rel, source) {
     if (/^\s*(\/\/|\*|\/\*)/.test(line)) return
     const inDesktopBlock = hasNear(lines, index, 20, 0, (l) => l.includes(DESKTOP_MARKER))
     if (DANGER_BUTTON.test(line) && !inDesktopBlock && !exception) {
-      findings.push(`${rel}:${index + 1}: Button variant="danger" в теле экрана — удаление это пункт «⋯» (destructive) + ConfirmDialog; на desktop блок помечают ${DESKTOP_MARKER}`)
+      findings.push(`${rel}:${index + 1}: Button variant="danger" / "danger-outline" в теле экрана — удаление это пункт «⋯» (destructive) + ConfirmDialog; на desktop блок помечают ${DESKTOP_MARKER}`)
     }
     if (TRASH_ICON.test(line) && !inDesktopBlock && !exception && !isEffectiveDestructiveItem(source, offset)) {
       findings.push(`${rel}:${index + 1}: иконка корзины вне пункта «⋯» с destructive — безымянное удаление в теле экрана запрещено`)
@@ -229,7 +229,7 @@ function scanDeleteSurfaces(rootDir) {
   }
   for (const rel of withSurface) {
     if (!ACTION_SCREENS.includes(rel) && !DELETE_SURFACES[rel]) {
-      findings.push(`${rel}: корзина или variant="danger" без решения — экран объекта в ACTION_SCREENS (правило #2101) или строка DELETE_SURFACES с видом и причиной`)
+      findings.push(`${rel}: корзина или variant="danger" / "danger-outline" без решения — экран объекта в ACTION_SCREENS (правило #2101) или строка DELETE_SURFACES с видом и причиной`)
     }
   }
   for (const [rel, entry] of Object.entries(DELETE_SURFACES)) {

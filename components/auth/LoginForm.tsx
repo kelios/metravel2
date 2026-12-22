@@ -597,14 +597,14 @@ export default function Login() {
                                 </FormFieldWithValidation>
 
                                 <Button
-                                    label={isSubmitting || submitted ? i18nT('auth:components.auth.LoginForm.podozhdite_113cf4cf') : i18nT('auth:components.auth.LoginForm.voyti_608953ec')}
+                                    label={i18nT('auth:components.auth.LoginForm.voyti_608953ec')}
                                     onPress={() => handleSubmit()}
                                     disabled={authLocked}
                                     loading={isSubmitting || submitted}
                                     variant="primary"
                                     size="md"
                                     style={styles.btn}
-                                    accessibilityLabel={i18nT('auth:components.auth.LoginForm.voyti_608953ec')}
+                                    accessibilityLabel={isSubmitting || submitted ? i18nT('auth:components.auth.LoginForm.podozhdite_113cf4cf') : i18nT('auth:components.auth.LoginForm.voyti_608953ec')}
                                 />
 
                                 <Pressable

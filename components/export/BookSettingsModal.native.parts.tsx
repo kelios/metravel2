@@ -172,12 +172,12 @@ export function NativeModalFooter({
         />
       ) : null}
       <Button
-        label={
+        label={i18nT('profile:components.export.BookSettingsModal_parts.sohranit_pdf_513469e1')}
+        accessibilityLabel={
           isSaving
             ? i18nT('profile:components.export.BookSettingsModal_parts.sozdanie_14bbb42e')
-            : i18nT('profile:components.export.BookSettingsModal_parts.sohranit_pdf_513469e1')
+            : i18nT('profile:components.export.BookSettingsModal_parts.sohranit_i_sozdat_pdf_48d80cbb')
         }
-        accessibilityLabel={i18nT('profile:components.export.BookSettingsModal_parts.sohranit_i_sozdat_pdf_48d80cbb')}
         variant="primary"
         onPress={onSave}
         disabled={blocked}

@@ -653,14 +653,14 @@ export default function RegisterForm() {
 
                                 {/* ---------- button ---------- */}
                                 <Button
-                                    label={isSubmitting || submitted ? i18nT('auth:components.auth.RegistrationForm.podozhdite_c6f74920') : i18nT('auth:components.auth.RegistrationForm.zaregistrirovatsya_3ca6aeb7')}
+                                    label={i18nT('auth:components.auth.RegistrationForm.zaregistrirovatsya_3ca6aeb7')}
                                     onPress={() => handleSubmit()}
                                     disabled={authLocked || coolingDown}
                                     loading={isSubmitting || submitted}
                                     variant="primary"
                                     size="md"
                                     style={styles.btn}
-                                    accessibilityLabel={i18nT('auth:components.auth.RegistrationForm.zaregistrirovatsya_3ca6aeb7')}
+                                    accessibilityLabel={isSubmitting || submitted ? i18nT('auth:components.auth.RegistrationForm.podozhdite_c6f74920') : i18nT('auth:components.auth.RegistrationForm.zaregistrirovatsya_3ca6aeb7')}
                                 />
 
                                 <View style={styles.loginContainer}>

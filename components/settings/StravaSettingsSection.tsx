@@ -244,7 +244,8 @@ export default function StravaSettingsSection() {
         <ButtonGroup>
           {status?.connected || statusKind === 'missing_scope' || statusKind === 'deauthorized' ? (
             <Button
-              label={strava.isDisconnecting ? i18nT('profile:components.settings.StravaSettingsSection.otklyuchenie_aa76be67') : i18nT('profile:components.settings.StravaSettingsSection.otklyuchit_strava_7902eb47')}
+              label={i18nT('profile:components.settings.StravaSettingsSection.otklyuchit_strava_7902eb47')}
+              accessibilityLabel={strava.isDisconnecting ? i18nT('profile:components.settings.StravaSettingsSection.otklyuchenie_aa76be67') : undefined}
               onPress={strava.disconnect}
               disabled={strava.isDisconnecting}
               loading={strava.isDisconnecting}

@@ -64,7 +64,7 @@ const WORD_SLACK = 2;
 const GLYPH_WIDTH_CLASSES: ReadonlyArray<readonly [number, string]> = [
   [0.275, 'ijlії'],
   [0.3, 'I'],
-  [0.325, '\',./:;ІЇ'],
+  [0.325, '\',./:;ІЇ’ʼ\u00A0'],
   [0.35, '!ł'],
   [0.4, 'ft'],
   [0.425, '()r'],
