@@ -1,0 +1,210 @@
+{
+  "passed": true,
+  "routes": [
+    "/games",
+    "/search",
+    "/quests",
+    "/books/belarus"
+  ],
+  "scenario": "Fresh anonymous cold route; choose existing car-game chip, open search filters, choose children quest category, open book preview and navigate page. Decoded browser JS and other asset response bytes counted across initial/interaction windows; no user writes.",
+  "profile": "Chromium mobile 390×844, fresh per-route context, canonical retained artifact with anonymous live read-only API/assets, decoded response-body bytes, fixed 1.4s initial/1.8s interaction windows",
+  "variant": "assistant-on",
+  "before_sha": "244581c560e75ea4411008184d4b960deff254b9",
+  "after_sha": "9857a4eefa1484cca338e9e8f55bba045943dcfd",
+  "before": {
+    "initial_bytes": 13717584,
+    "interaction_bytes": 171269,
+    "asset_bytes": 3991033,
+    "requests": 299
+  },
+  "after": {
+    "initial_bytes": 13156024,
+    "interaction_bytes": 154507,
+    "asset_bytes": 3991093,
+    "requests": 296
+  },
+  "hard_checks": [
+    {
+      "label": "Canonical protected eager requests: games.html",
+      "actual": 13,
+      "limit": 29
+    },
+    {
+      "label": "Canonical protected eager requests: search.html",
+      "actual": 11,
+      "limit": 13
+    },
+    {
+      "label": "Canonical protected eager requests: quests.html",
+      "actual": 17,
+      "limit": 19
+    },
+    {
+      "label": "Canonical protected eager requests: books/belarus.html",
+      "actual": 12,
+      "limit": 29
+    },
+    {
+      "label": "Canonical protected eager requests: index.html",
+      "actual": 10,
+      "limit": 15
+    },
+    {
+      "label": "Canonical protected eager requests: articles.html",
+      "actual": 17,
+      "limit": 18
+    },
+    {
+      "label": "Canonical protected eager requests: profile.html",
+      "actual": 27,
+      "limit": 28
+    },
+    {
+      "label": "Canonical protected eager requests: trips/plan/[id].html",
+      "actual": 24,
+      "limit": 24
+    },
+    {
+      "label": "Canonical named quests-catalog gzip bytes",
+      "actual": 15752,
+      "limit": 16230
+    },
+    {
+      "label": "Canonical named quests-catalog brotli bytes",
+      "actual": 13607,
+      "limit": 13772
+    },
+    {
+      "label": "Canonical non-growth budget breaches",
+      "actual": 0,
+      "limit": 0
+    },
+    {
+      "label": "Actual Chromium missing archive scripts or uncaught page errors",
+      "actual": 0,
+      "limit": 0
+    },
+    {
+      "label": "Actual Chromium failed comparable interactions",
+      "actual": 0,
+      "limit": 0
+    }
+  ],
+  "diagnostics": {
+    "delta": {
+      "initial_bytes": -561560,
+      "interaction_bytes": -16762,
+      "asset_bytes": 60,
+      "requests": -3
+    },
+    "before_routes": [
+      {
+        "route": "/games",
+        "action": "choose existing car-travel catalog chip",
+        "initial_bytes": 3142974,
+        "interaction_bytes": 0,
+        "asset_bytes": 1270051,
+        "requests": 64,
+        "script_requests": 47,
+        "blocked_non_read": 0,
+        "actions": 1,
+        "missing_archived_script": [],
+        "page_errors": []
+      },
+      {
+        "route": "/search",
+        "action": "open search filter panel",
+        "initial_bytes": 4081964,
+        "interaction_bytes": 0,
+        "asset_bytes": 602712,
+        "requests": 83,
+        "script_requests": 66,
+        "blocked_non_read": 0,
+        "actions": 1,
+        "missing_archived_script": [],
+        "page_errors": []
+      },
+      {
+        "route": "/books/belarus",
+        "action": "open published book preview and navigate page",
+        "initial_bytes": 3173964,
+        "interaction_bytes": 31525,
+        "asset_bytes": 826849,
+        "requests": 67,
+        "script_requests": 49,
+        "blocked_non_read": 0,
+        "actions": 1,
+        "missing_archived_script": [],
+        "page_errors": []
+      },
+      {
+        "route": "/quests",
+        "action": "select existing children quest category",
+        "initial_bytes": 3318682,
+        "interaction_bytes": 139744,
+        "asset_bytes": 1291421,
+        "requests": 85,
+        "script_requests": 56,
+        "blocked_non_read": 0,
+        "actions": 1,
+        "missing_archived_script": [],
+        "page_errors": []
+      }
+    ],
+    "after_routes": [
+      {
+        "route": "/games",
+        "action": "choose existing car-travel catalog chip",
+        "initial_bytes": 3031755,
+        "interaction_bytes": 0,
+        "asset_bytes": 1270051,
+        "requests": 63,
+        "script_requests": 46,
+        "blocked_non_read": 0,
+        "actions": 1,
+        "missing_archived_script": [],
+        "page_errors": []
+      },
+      {
+        "route": "/search",
+        "action": "open search filter panel",
+        "initial_bytes": 3998172,
+        "interaction_bytes": 0,
+        "asset_bytes": 602712,
+        "requests": 84,
+        "script_requests": 67,
+        "blocked_non_read": 0,
+        "actions": 1,
+        "missing_archived_script": [],
+        "page_errors": []
+      },
+      {
+        "route": "/quests",
+        "action": "select existing children quest category",
+        "initial_bytes": 3013458,
+        "interaction_bytes": 122982,
+        "asset_bytes": 1291451,
+        "requests": 83,
+        "script_requests": 54,
+        "blocked_non_read": 0,
+        "actions": 1,
+        "missing_archived_script": [],
+        "page_errors": []
+      },
+      {
+        "route": "/books/belarus",
+        "action": "open published book preview and navigate page",
+        "initial_bytes": 3112639,
+        "interaction_bytes": 31525,
+        "asset_bytes": 826879,
+        "requests": 66,
+        "script_requests": 48,
+        "blocked_non_read": 0,
+        "actions": 1,
+        "missing_archived_script": [],
+        "page_errors": []
+      }
+    ],
+    "measurement": "Actual retained canonical archive JS/HTML/CSS replay using same anonymous live read-only public API/assets; no actual deployment during proof."
+  }
+}
