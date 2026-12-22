@@ -396,7 +396,7 @@ describe('aiAssist promptPlace: общий разбор места на пяти
     const codes = Object.keys(questsRu).filter((key) => key.startsWith(prefix)).map((key) => key.slice(prefix.length))
     // Таблица — страны сайта и страны внешнего индекса маршрутов мира (#3357), без записей «на всякий случай».
     const world = WORLD_INDEX_COUNTRIES.flatMap((country) => (country.code ? [country.code] : []))
-    // #5306: территории Европы со своим кодом ISO без материала на сайте и в индексе — закрытый список; запись
+    // #5306: территории Европы со своим кодом ISO без материала на сайте и вне стран индекса — закрытый список; запись
     // нужна, чтобы вопрос о них закрывал ярус сайта честно пустым (`absentTerritories.test.ts`).
     const territories = ['FO', 'SJ', 'AX', 'GI']
     expect(territories.filter((code) => codes.includes(code) || world.includes(code))).toEqual([])
