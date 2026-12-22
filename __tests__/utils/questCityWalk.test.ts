@@ -169,13 +169,21 @@ describe('buildQuestCityWalkModel', () => {
     ])
   })
 
-  it('снимает номер точки и значок из названия места', () => {
+  it('снимает значок из названия места', () => {
     const model = buildQuestCityWalkModel(
       [QUEST],
-      new Map([['minsk-center', bundle([step({ title: '7. ☕ Кофейня на углу' })])]]),
+      new Map([['minsk-center', bundle([step({ title: '☕ Кофейня на углу' })])]]),
     )
 
     expect(model.places[0].title).toBe('Кофейня на углу')
+  })
+
+  // Порядкового номера в названии нет (#5271, его не пускает скан), поэтому число
+  // в начале — часть названия, и срезать его нельзя.
+  it.each(['61 метр и опоры', '1812 год', '12. Апостолов'])('число в начале названия «%s» остаётся', (title) => {
+    const model = buildQuestCityWalkModel([QUEST], new Map([['minsk-center', bundle([step({ title })])]]))
+
+    expect(model.places[0].title).toBe(title)
   })
 
   it('выбрасывает точки-заглушки, у которых название повторяется внутри квеста', () => {
@@ -185,8 +193,8 @@ describe('buildQuestCityWalkModel', () => {
         [
           'minsk-center',
           bundle([
-            step({ step_id: 'a', title: '1. Герой', location: 'Скульптура у входа' }),
-            step({ step_id: 'b', title: '2. Герой', location: 'Скульптура у парка' }),
+            step({ step_id: 'a', title: 'Герой', location: 'Скульптура у входа' }),
+            step({ step_id: 'b', title: 'Герой', location: 'Скульптура у парка' }),
             step({ step_id: 'c', title: 'Ратуша', location: 'Площадь Свободы' }),
           ]),
         ],
