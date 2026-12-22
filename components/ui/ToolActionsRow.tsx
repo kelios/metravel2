@@ -2,6 +2,7 @@ import React, { memo } from 'react';
 import { Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import Button, { type ButtonProps } from '@/components/ui/Button';
+import { buttonGroupItemStyle } from '@/components/ui/buttonGroupLayout';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { useResponsive } from '@/hooks/useResponsive';
 
@@ -43,6 +44,12 @@ type ToolActionsRowProps = {
    * Кнопки делят ширину ряда: одна занимает его целиком, две — поровну. Это
    * раскладка блока, где действия — главное содержимое (блок «Файл маршрута»,
    * #2053), а не ряд инструментов рядом с полем.
+   *
+   * Нижняя граница кнопки — самое длинное слово подписи, тем же расчётом, что у
+   * `ui/ButtonGroup` (`buttonGroupLayout.ts`): подпись переносится по словам внутри
+   * кнопки, а кнопка уходит на следующую строку, только когда в ряд не помещаются
+   * сами слова. Граница «по всей подписи» ставила «Скачать GPX» и «Скачать KML»
+   * столбиком во всю ширину на телефоне 320 (#5313).
    */
   fill?: boolean;
 };
@@ -81,18 +88,25 @@ function ToolActionsRow({ actions, size = 'sm', style, compact, fill = false }: 
       {visibleActions.map((action) => {
         const compactLabelled = isCompact && !!action.compactLabel;
         const iconOnly = isCompact && !compactLabelled;
+        const shownLabel = compactLabelled ? (action.compactLabel as string) : action.label;
+        const variant = action.variant ?? 'outline';
+        const fillLayout = fill && !iconOnly
+          ? buttonGroupItemStyle({ label: shownLabel, icon: action.icon, variant }, visibleActions.length, true, size)
+          : null;
         return (
           <Button
             key={action.key}
             size={size}
-            variant={action.variant ?? 'outline'}
-            label={compactLabelled ? (action.compactLabel as string) : action.label}
+            variant={variant}
+            label={shownLabel}
             // Полное название действия остаётся именем кнопки для VoiceOver и
             // TalkBack даже тогда, когда видимая подпись сокращена до «GPX».
             accessibilityLabel={action.label}
             icon={action.icon}
             iconOnly={iconOnly}
-            labelNumberOfLines={2}
+            // В заполняющем ряду число строк не ограничено: предел в две строки на web
+            // включает обрезку многоточием, а нижняя граница по слову её не допускает.
+            labelNumberOfLines={fill ? undefined : 2}
             loading={action.loading}
             disabled={action.disabled}
             onPress={action.onPress}
@@ -104,6 +118,7 @@ function ToolActionsRow({ actions, size = 'sm', style, compact, fill = false }: 
                   ? styles.compactLabelledButton
                   : styles.button,
               fill && styles.fillButton,
+              fillLayout,
             ]}
           />
         );
@@ -149,9 +164,11 @@ const styles = StyleSheet.create({
     minHeight: Platform.OS === 'android' ? 48 : DESIGN_TOKENS.touchTarget.minHeight,
   },
   // Ширину кнопки задаёт ряд, поэтому горизонтальный паддинг минимальный: место
-  // остаётся подписи, и две кнопки дольше помещаются в одну строку.
+  // остаётся подписи, и две кнопки дольше помещаются в одну строку. Пол доли и
+  // нижнюю границу по слову добавляет `buttonGroupItemStyle` при рендере.
   fillButton: {
     flexGrow: 1,
+    flexShrink: 1,
     paddingHorizontal: DESIGN_TOKENS.spacing.xs,
   },
 });

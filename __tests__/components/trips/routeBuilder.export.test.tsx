@@ -159,9 +159,11 @@ describe('RouteBuilder route download', () => {
 
     const importButton = block.getByTestId('trip-route-import-picker')
     expect(within(importButton).getByText('Загрузить трек (GPX/KML)')).toBeTruthy()
+    // #5313: кнопка заполняющего ряда сжимается до самого длинного слова подписи,
+    // а не держит всю подпись одной строкой — иначе пара встаёт столбиком на 320.
     expect(StyleSheet.flatten(importButton.props.style)).toMatchObject({
       flexGrow: 1,
-      flexShrink: 0,
+      flexShrink: 1,
     })
 
     const gpx = block.getByTestId('trip-route-export-gpx')
@@ -172,7 +174,7 @@ describe('RouteBuilder route download', () => {
     expect(block.queryByText('GPX')).toBeNull()
     // Один вариант и одинаковое растяжение — одинаковые кнопки.
     const gpxStyle = StyleSheet.flatten(gpx.props.style)
-    expect(gpxStyle).toMatchObject({ flexGrow: 1, flexShrink: 0 })
+    expect(gpxStyle).toMatchObject({ flexGrow: 1, flexShrink: 1 })
     expect(StyleSheet.flatten(kml.props.style)).toEqual(gpxStyle)
   })
 

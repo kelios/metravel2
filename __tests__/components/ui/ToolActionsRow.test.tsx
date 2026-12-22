@@ -1,7 +1,8 @@
 import { fireEvent, render } from '@testing-library/react-native'
-import { StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native'
+import { PixelRatio, StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native'
 
 import ToolActionsRow, { type ToolAction } from '@/components/ui/ToolActionsRow'
+import { BUTTON_MIN_TARGET } from '@/components/ui/buttonGroupLayout'
 
 let mockResponsive: { isHydrated: boolean; isMobile: boolean } = {
   isHydrated: true,
@@ -228,6 +229,8 @@ describe('ui/ToolActionsRow', () => {
 
     it('stretches fill buttons across the row with their full labels on a phone', async () => {
       mockResponsive = { isHydrated: true, isMobile: true }
+      // Jest-окружение RN отдаёт масштаб шрифта 2; ширины ниже — для обычного масштаба.
+      const fontScale = jest.spyOn(PixelRatio, 'getFontScale').mockReturnValue(1)
       const { getByLabelText, getByText, queryByText, toJSON } = await render(
         <ToolActionsRow actions={exportActions().slice(0, 2)} compact={false} fill />,
       )
@@ -235,10 +238,28 @@ describe('ui/ToolActionsRow', () => {
       expect(getByText('Скачать GPX')).toBeTruthy()
       expect(queryByText('GPX')).toBeNull()
       const gpx = StyleSheet.flatten(getByLabelText('Скачать GPX').props.style)
-      expect(gpx).toMatchObject({ flexGrow: 1, flexShrink: 0, maxWidth: '100%' })
+      // #5313: доли ряда равные, нижняя граница — самое длинное слово подписи, а не вся
+      // подпись. С границей «по всей подписи» пара вставала столбиком на телефоне 320.
+      expect(gpx).toMatchObject({ flexGrow: 1, flexShrink: 1, flexBasis: BUTTON_MIN_TARGET, maxWidth: '100%' })
+      expect(gpx.minWidth).toBeGreaterThanOrEqual(BUTTON_MIN_TARGET)
+      // «Скачать» + иконка + поля 8: кнопка заметно уже половины ряда 262 px телефона 320.
+      expect(gpx.minWidth).toBeLessThanOrEqual(127)
       // Равные по смыслу кнопки — один стиль: одинаковое растяжение и вариант.
       expect(StyleSheet.flatten(getByLabelText('Скачать KML').props.style)).toEqual(gpx)
       expect(rowStyle(toJSON()).flexWrap).toBe('wrap')
+      // Число строк подписи не ограничено: ограничение на web включает обрезку многоточием.
+      expect(getByText('Скачать GPX').props.numberOfLines).toBeUndefined()
+      fontScale.mockRestore()
+    })
+
+    it('keeps a single fill button as wide as the row', async () => {
+      const { getByLabelText } = await render(
+        <ToolActionsRow actions={exportActions().slice(0, 1)} compact={false} fill />,
+      )
+      expect(StyleSheet.flatten(getByLabelText('Скачать GPX').props.style)).toMatchObject({
+        flexGrow: 1,
+        maxWidth: '100%',
+      })
     })
   })
 })

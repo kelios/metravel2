@@ -53,6 +53,20 @@ describe('QuestGuestGate', () => {
     expect(StyleSheet.flatten(dismiss.props.style).width).toBeUndefined()
   })
 
+  // Финал квеста — уже карточка с полями: вложенная рамка гейта отнимала у ряда 42 px, и на
+  // телефоне 320 пара «регистрация / вход» вставала столбиком (#5313, приёмка второго захода).
+  it('embedded: без своей рамки, полей и внешних отступов — ряд кнопок во всю ширину панели', async () => {
+    const { getByTestId } = await render(
+      <QuestGuestGate passedCount={3} onLogin={jest.fn()} onRegister={jest.fn()} onDismiss={jest.fn()} embedded testID="gate" />,
+    )
+    expect(StyleSheet.flatten(getByTestId('gate').props.style)).toMatchObject({ margin: 0, padding: 0, borderWidth: 0 })
+
+    const standalone = await render(
+      <QuestGuestGate passedCount={3} onLogin={jest.fn()} onRegister={jest.fn()} onDismiss={jest.fn()} testID="card" />,
+    )
+    expect(StyleSheet.flatten(standalone.getByTestId('card').props.style)).toMatchObject({ margin: 16, padding: 20, borderWidth: 1 })
+  })
+
   it('fires the matching callback for each action', async () => {
     const { getByTestId, onLogin, onRegister, onDismiss } = await setup()
 

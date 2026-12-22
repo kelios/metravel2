@@ -78,9 +78,11 @@ describe('TripRouteFilePicker native adapter', () => {
       />,
     );
 
+    // #5313: заполняющая кнопка растягивается на ряд и сжимается до самого длинного слова.
     expect(StyleSheet.flatten(getByTestId('trip-route-import-picker').props.style)).toMatchObject({
       flexGrow: 1,
-      flexShrink: 0,
+      flexShrink: 1,
+      maxWidth: '100%',
     });
   });
 

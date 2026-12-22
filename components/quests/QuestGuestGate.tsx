@@ -98,8 +98,14 @@ const createStyles = (colors: Colors) =>
       width: '100%',
       alignSelf: 'center',
     },
+    // Внутри панели финала гейт — не вложенная карточка: фон, поля и скругление уже даёт
+    // панель. Своя рамка с полями отнимала у ряда кнопок 42 px, и на телефоне 320 пара
+    // «регистрация / вход» (нужно 246 px) вставала столбиком в ряду 214 px.
     cardEmbedded: {
       margin: 0,
+      padding: 0,
+      borderWidth: 0,
+      backgroundColor: 'transparent',
     },
     title: {
       color: colors.text,

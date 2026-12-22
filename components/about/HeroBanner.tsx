@@ -8,6 +8,7 @@ import { globalFocusStyles } from '@/styles/globalFocus';
 import { useThemedColors } from '@/hooks/useTheme';
 import { translate as i18nT } from '@/i18n'
 import { webLinkPressProps } from '@/components/ui/webLinkPressProps'
+import ButtonGroup from '@/components/ui/ButtonGroup'
 import { breakpointLayoutProps, breakpointStyle } from '@/utils/breakpointLayout'
 import { ABOUT_LAYOUT } from './aboutLayout'
 
@@ -47,7 +48,13 @@ export const HeroBanner: React.FC<Props> = ({ isWide }) => {
           ))}
         </View>
 
-        <View style={styles.ctaRow}>
+        {/*
+          Пара ссылок стоит в общем ряду `ui/ButtonGroup`: доли поровну, подпись переносится
+          по словам. С полями 24 и иконками ссылки были шире ряда и на телефоне 320–390
+          вставали столбиком (#5313); иконки сняты — с ними пара не помещается на 320.
+          Это ссылки `<a href>`, а не `ui/Button`: у кнопки нет внутреннего адреса.
+        */}
+        <ButtonGroup style={styles.ctaRow}>
           <Pressable
             {...webLinkPressProps({ href: '/search', navigate: () => router.push('/search' as any) })}
             accessibilityRole="link"
@@ -60,7 +67,6 @@ export const HeroBanner: React.FC<Props> = ({ isWide }) => {
             ]}
           >
             <Text style={styles.ctaPrimaryText}>{i18nT('home:components.about.HeroBanner.smotret_marshruty_376caa32')}</Text>
-            <Feather name="arrow-right" size={16} color={colors.textOnPrimary} />
           </Pressable>
           <Pressable
             {...webLinkPressProps({ href: '/map', navigate: () => router.push('/map' as any) })}
@@ -73,10 +79,9 @@ export const HeroBanner: React.FC<Props> = ({ isWide }) => {
               globalFocusStyles.focusable,
             ]}
           >
-            <Feather name="map" size={16} color={colors.primaryDark} />
             <Text style={styles.ctaSecondaryText}>{i18nT('home:components.about.HeroBanner.otkryt_kartu_dea4b129')}</Text>
           </Pressable>
-        </View>
+        </ButtonGroup>
       </View>
 
       <View
@@ -182,15 +187,12 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) =>
       color: colors.text,
     },
     ctaRow: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      gap: DESIGN_TOKENS.spacing.sm,
       marginTop: DESIGN_TOKENS.spacing.sm,
     },
     ctaPrimary: {
       minHeight: DESIGN_TOKENS.touchTarget.minHeight,
-      paddingHorizontal: DESIGN_TOKENS.spacing.lg,
-      paddingVertical: DESIGN_TOKENS.spacing.sm,
+      paddingHorizontal: DESIGN_TOKENS.spacing.sm,
+      paddingVertical: DESIGN_TOKENS.spacing.xs,
       borderRadius: DESIGN_TOKENS.radii.pill,
       backgroundColor: colors.primary,
       flexDirection: 'row',
@@ -207,8 +209,8 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) =>
     },
     ctaSecondary: {
       minHeight: DESIGN_TOKENS.touchTarget.minHeight,
-      paddingHorizontal: DESIGN_TOKENS.spacing.lg,
-      paddingVertical: DESIGN_TOKENS.spacing.sm,
+      paddingHorizontal: DESIGN_TOKENS.spacing.sm,
+      paddingVertical: DESIGN_TOKENS.spacing.xs,
       borderRadius: DESIGN_TOKENS.radii.pill,
       backgroundColor: colors.surface,
       borderWidth: 1,
@@ -233,13 +235,19 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) =>
       opacity: 0.88,
       transform: [{ scale: 0.98 }],
     },
+    // `flexShrink` и выравнивание по центру: на native подпись в ряду без них не
+    // переносится, а выходит за кнопку.
     ctaPrimaryText: {
       ...DESIGN_TOKENS.typography.scale.bodyStrong,
       color: colors.textOnPrimary,
+      flexShrink: 1,
+      textAlign: 'center',
     },
     ctaSecondaryText: {
       ...DESIGN_TOKENS.typography.scale.bodyStrong,
       color: colors.primaryText,
+      flexShrink: 1,
+      textAlign: 'center',
     },
     visual: {
       borderRadius: DESIGN_TOKENS.radii.lg,

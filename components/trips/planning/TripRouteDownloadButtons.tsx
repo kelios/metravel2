@@ -66,12 +66,16 @@ function TripRouteDownloadButtons({
   // («Поделиться GPX») уходит в accessibilityLabel. Подпись не сжимается: не
   // хватает ширины — ряд переносит кнопку (#2053). Вариант у обоих скачиваний
   // один: по смыслу это одно и то же действие над разными форматами.
+  // В заполняющем ряду (`fill`) подпись полная, и иконка `download` её только
+  // повторяет: с иконкой пара «Спампаваць GPX / Спампаваць KML» не помещалась в ряд
+  // на телефоне 320 и вставала столбиком (#5313) — там кнопки без иконки.
+  const icon = fill ? null : <Feather name="download" size={16} color={colors.primaryDark} />;
   const actions: ToolAction[] = [
     {
       key: 'gpx',
       label: isWeb ? i18nT('trips:components.trips.planning.TripRouteExportMenu.skachat_gpx_cc6c1a54') : i18nT('trips:components.trips.planning.TripRouteExportMenu.podelitsya_gpx_f240186b'),
       compactLabel: i18nT('tripsStatic:route.exportFormatGpx'),
-      icon: <Feather name="download" size={16} color={colors.primaryDark} />,
+      icon,
       onPress: () => void saveExport('gpx'),
       disabled: disabled || exportingAction !== null,
       loading: exportingAction === 'gpx',
@@ -81,7 +85,7 @@ function TripRouteDownloadButtons({
       key: 'kml',
       label: isWeb ? i18nT('trips:components.trips.planning.TripRouteExportMenu.skachat_kml_30f6a059') : i18nT('trips:components.trips.planning.TripRouteExportMenu.podelitsya_kml_5f084c27'),
       compactLabel: i18nT('tripsStatic:route.exportFormatKml'),
-      icon: <Feather name="download" size={16} color={colors.primaryDark} />,
+      icon,
       onPress: () => void saveExport('kml'),
       disabled: disabled || exportingAction !== null,
       loading: exportingAction === 'kml',
