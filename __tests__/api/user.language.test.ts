@@ -2,7 +2,7 @@ import { apiClient } from '@/api/client';
 import { fetchUserProfile, updateUserProfile, type UserProfileDto } from '@/api/user';
 import type { SupportedLocale } from '@/i18n/config';
 
-jest.mock('@/api/client', () => ({ apiClient: { get: jest.fn(), put: jest.fn() } }));
+jest.mock('@/api/client', () => ({ apiClient: { get: jest.fn(), put: jest.fn(), request: jest.fn() } }));
 jest.mock('@/api/achievements', () => ({ mapRank: jest.fn() }));
 
 const profile: UserProfileDto = {
@@ -56,3 +56,21 @@ describe('owner profile language contract', () => {
     expect(putProfile).toHaveBeenCalledWith('/user/42/profile/update/', { first_name: 'Updated' });
   });
 });
+
+it('uses a transport-bound owner guard and preserves profile PUT payload (#4807)', async () => {
+  const request = jest.mocked(apiClient.request)
+  let current = true
+  const guard = () => {
+    if (!current) throw Object.assign(new Error('Settings owner changed'), { name: 'AbortError' })
+  }
+  request.mockImplementationOnce(async (_path, options) => {
+    current = false
+    options?.beforeFetch?.()
+    return profile as never
+  })
+  await expect(updateUserProfile('42', { first_name: 'Synthetic' }, guard)).rejects.toThrow('Settings owner changed')
+  expect(request).toHaveBeenCalledWith('/user/42/profile/update/', {
+    method: 'PUT', body: JSON.stringify({ first_name: 'Synthetic' }), beforeFetch: guard,
+  })
+  expect(putProfile).not.toHaveBeenCalled()
+})

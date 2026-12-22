@@ -17,19 +17,22 @@ import {
 } from '@/api/telegramLink';
 
 import { queryKeys } from '@/api/queryKeys';
-import { useAuthStore } from '@/stores/authStore';
+import { captureSettingsOwnerScope, type SettingsOwnerScope } from '@/utils/settingsOwnerScope';
 import { useQueryOwner } from '@/hooks/useQueryOwner';
 
 const STALE_TIME = 5 * 60 * 1000;
 
 /** Текущая привязка Telegram (только для авторизованного). */
 export function useMyTelegramLink() {
-  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const owner = useQueryOwner();
   return useQuery<TelegramLink>({
     queryKey: queryKeys.myTelegramLink(owner),
-    queryFn: fetchMyTelegramLink,
-    enabled: isAuthenticated,
+    queryFn: () => {
+      const scope = captureSettingsOwnerScope(owner);
+      if (!scope) throw Object.assign(new Error('Settings owner changed'), { name: 'AbortError' });
+      return fetchMyTelegramLink(scope.beforeFetch);
+    },
+    enabled: owner !== null,
     staleTime: STALE_TIME,
     retry: readRetryTwice,
   });
@@ -39,19 +42,24 @@ export function useMyTelegramLink() {
 export function useUpdateTelegramLink() {
   const qc = useQueryClient();
   const owner = useQueryOwner();
-  return useMutation<TelegramLink, unknown, UpdateTelegramLinkInput>({
-    mutationFn: updateTelegramLink,
-    onSuccess: (link) => {
-      qc.setQueryData<TelegramLink>(queryKeys.myTelegramLink(owner), link);
-      void qc.invalidateQueries({ queryKey: queryKeys.myTelegramLink(owner) });
+  return useMutation<TelegramLink, unknown, { input: UpdateTelegramLinkInput; scope: SettingsOwnerScope }>({
+    mutationKey: [...queryKeys.myTelegramLink(owner), 'update'],
+    mutationFn: ({ input, scope }) => updateTelegramLink(input, scope.beforeFetch),
+    onSuccess: (link, { scope }) => {
+      if (!scope.isCurrent()) return;
+      const key = queryKeys.myTelegramLink(scope.owner);
+      qc.setQueryData<TelegramLink>(key, link);
+      void qc.invalidateQueries({ queryKey: key });
     },
   });
 }
 
 /** Старт авторизации: BE отдаёт deeplink на t.me-бота. */
 export function useStartTelegramAuth() {
-  return useMutation<TelegramAuthStart, unknown, void>({
-    mutationFn: startTelegramAuth,
+  const owner = useQueryOwner();
+  return useMutation<TelegramAuthStart, unknown, SettingsOwnerScope>({
+    mutationKey: [...queryKeys.myTelegramLink(owner), 'start'],
+    mutationFn: (scope) => startTelegramAuth(scope.beforeFetch),
   });
 }
 
@@ -59,10 +67,11 @@ export function useStartTelegramAuth() {
 export function useConfirmTelegramAuth() {
   const qc = useQueryClient();
   const owner = useQueryOwner();
-  return useMutation<{ telegramVerified: true }, unknown, string>({
-    mutationFn: confirmTelegramAuth,
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: queryKeys.myTelegramLink(owner) });
+  return useMutation<{ telegramVerified: true }, unknown, { token: string; scope: SettingsOwnerScope }>({
+    mutationKey: [...queryKeys.myTelegramLink(owner), 'confirm'],
+    mutationFn: ({ token, scope }) => confirmTelegramAuth(token, scope.beforeFetch),
+    onSuccess: (_result, { scope }) => {
+      if (scope.isCurrent()) void qc.invalidateQueries({ queryKey: queryKeys.myTelegramLink(scope.owner) });
     },
   });
 }

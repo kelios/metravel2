@@ -38,7 +38,17 @@ jest.mock('@/hooks/useAvatarUpload', () => ({
   useAvatarUpload: () => ({ avatarFile: null, avatarPreviewUrl: null, setAvatarPreviewUrl: jest.fn(), isUploading: false }),
 }))
 jest.mock('@/hooks/useBiometricAuth', () => ({ useBiometricAuth: () => ({ isAvailable: false, isEnrolled: false }) }))
-jest.mock('@/hooks/useSettingsProfileForm', () => ({ useSettingsProfileForm: () => ({}) }))
+let mockFormToken: symbol | null = null
+let mockFormOwner: string | null | undefined
+jest.mock('@/hooks/useSettingsProfileForm', () => ({
+  useSettingsProfileForm: ({ userId }: { userId: string | null }) => {
+    const { useState } = jest.requireActual('react')
+    const [instance] = useState(() => Symbol())
+    mockFormToken = instance
+    mockFormOwner = userId
+    return {}
+  },
+}))
 jest.mock('@/api/user', () => ({ deleteCurrentUserAccount: jest.fn() }))
 jest.mock('@/components/seo/LazyInstantSEO', () => ({ __esModule: true, default: () => null }))
 
@@ -140,6 +150,36 @@ describe('гостевые «Настройки» приложения (#3530)',
       expect(screen.getByTestId(testID)).toBeTruthy()
     }
     expect(screen.getAllByTestId('app-telemetry-toggle')).toHaveLength(1)
+  })
+  it('keys the form subtree by the authenticated owner, not ordinary renders (#4807)', async () => {
+    Object.assign(mockAuth, { isAuthenticated: true, username: 'Synthetic A', userId: '7' })
+    const screen = await render(<SettingsScreen />)
+    const a = mockFormToken
+    expect(mockFormOwner).toBe('7')
+    Object.assign(mockAuth, { username: 'Updated A' })
+    await screen.rerender(<SettingsScreen />)
+    expect(mockFormToken).toBe(a)
+
+    Object.assign(mockAuth, { userId: '8', username: 'Synthetic B' })
+    await screen.rerender(<SettingsScreen />)
+    expect(mockFormOwner).toBe('8')
+    expect(mockFormToken).not.toBe(a)
+    const b = mockFormToken
+
+    Object.assign(mockAuth, { isAuthenticated: true, userId: null })
+    await screen.rerender(<SettingsScreen />)
+    expect(mockFormOwner).toBeNull()
+    expect(screen.queryByTestId('section-profile')).toBeNull()
+    expect(mockFormToken).not.toBe(b)
+    Object.assign(mockAuth, { isAuthenticated: false, userId: null })
+    await screen.rerender(<SettingsScreen />)
+    expect(screen.queryByTestId('section-profile')).toBeNull()
+
+    Object.assign(mockAuth, { isAuthenticated: true, userId: '7' })
+    await screen.rerender(<SettingsScreen />)
+    expect(mockFormOwner).toBe('7')
+    expect(screen.getByTestId('section-profile')).toBeTruthy()
+    expect(mockFormToken).not.toBe(a)
   })
   it.each(['ios', 'android'] as const)('signed-in %s settings open the actual offline library route', async (os) => {
     Platform.OS = os

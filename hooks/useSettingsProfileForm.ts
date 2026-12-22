@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   normalizeProfileName,
   updateUserProfile,
@@ -15,6 +15,7 @@ import {
   useUpdateTelegramLink,
 } from '@/hooks/useTelegramLinkApi';
 import type { useUserProfile } from '@/hooks/useUserProfile';
+import { captureSettingsOwnerScope } from '@/utils/settingsOwnerScope';
 import { translate as i18nT } from '@/i18n'
 
 
@@ -31,10 +32,12 @@ interface UseSettingsProfileFormArgs {
 export function useSettingsProfileForm({
   userId,
   username,
-  profile,
+  profile: fetchedProfile,
   setProfile,
   setAvatarPreviewUrl,
 }: UseSettingsProfileFormArgs) {
+  // A stale query result cannot hydrate the draft of a different owner.
+  const profile = userId && fetchedProfile && String(fetchedProfile.user) === userId ? fetchedProfile : null;
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [youtube, setYoutube] = useState('');
@@ -45,6 +48,9 @@ export function useSettingsProfileForm({
   const [emailNotifyMessages, setEmailNotifyMessages] = useState(false);
   const [profileSaving, setProfileSaving] = useState(false);
   const mountedRef = useRef(true);
+  const ownerRef = useRef(userId);
+  const scopeToken = useMemo(() => ({ owner: userId }), [userId]);
+  const activeToken = useRef<typeof scopeToken | null>(null);
   // Монотонный счётчик сохранений: после await коммитит только последнее,
   // чтобы поздний ответ saveProfile/saveEmailNotifications не затирал другую секцию.
   const saveSeqRef = useRef(0);
@@ -58,10 +64,44 @@ export function useSettingsProfileForm({
   const emailNotifyCommentsRef = useRef(false);
   const emailNotifyMessagesRef = useRef(false);
 
-  useEffect(() => {
+  const [telegramUsername, setTelegramUsername] = useState('');
+  const [pendingAuthToken, setPendingAuthToken] = useState<string | null>(null);
+  const telegramHydratedRef = useRef(false);
+
+  useLayoutEffect(() => {
     mountedRef.current = true;
-    return () => { mountedRef.current = false; };
-  }, []);
+    activeToken.current = scopeToken;
+    return () => { mountedRef.current = false; activeToken.current = null; };
+  }, [scopeToken]);
+
+  // The screen also keys its private subtree by owner. This reset protects the
+  // hook itself if it stays mounted with changed props.
+  useLayoutEffect(() => {
+    if (ownerRef.current === userId) return;
+    ownerRef.current = userId;
+    saveSeqRef.current += 1;
+    hydratedRef.current = false;
+    telegramHydratedRef.current = false;
+    hasUnsavedChangesRef.current = false;
+    setFirstName('');
+    setLastName('');
+    setYoutube('');
+    setInstagram('');
+    setTwitter('');
+    setVk('');
+    setEmailNotifyComments(false);
+    setEmailNotifyMessages(false);
+    setProfileSaving(false);
+    setTelegramUsername('');
+    setPendingAuthToken(null);
+    setAvatarPreviewUrl('');
+  }, [userId, setAvatarPreviewUrl]);
+
+  const captureScope = useCallback(() =>
+    captureSettingsOwnerScope(userId, () =>
+      mountedRef.current && activeToken.current === scopeToken,
+    ),
+  [scopeToken, userId]);
 
   useEffect(() => {
     if (!profile) return;
@@ -81,7 +121,7 @@ export function useSettingsProfileForm({
     setEmailNotifyComments(Boolean(profile.email_notify_comments));
     setEmailNotifyMessages(Boolean(profile.email_notify_messages));
     hydratedRef.current = true;
-  }, [profile, setAvatarPreviewUrl]);
+  }, [profile, userId, setAvatarPreviewUrl]);
 
   const derivedDisplayName = useMemo(() => {
     const first = normalizeProfileName(firstName);
@@ -112,7 +152,8 @@ export function useSettingsProfileForm({
   emailNotifyMessagesRef.current = emailNotifyMessages;
 
   const saveProfile = useCallback(async () => {
-    if (!userId) return;
+    const scope = captureScope();
+    if (!scope || !profile) return;
     const seq = ++saveSeqRef.current;
     setProfileSaving(true);
     try {
@@ -126,24 +167,25 @@ export function useSettingsProfileForm({
         email_notify_comments: emailNotifyComments,
         email_notify_messages: emailNotifyMessages,
       };
-      const saved = await updateUserProfile(userId, payload);
+      const saved = await updateUserProfile(scope.owner, payload, scope.beforeFetch);
       // Вытеснено более новым сохранением или unmount — не коммитим (иначе устаревший
       // ответ затрёт другую секцию).
-      if (!mountedRef.current || seq !== saveSeqRef.current) return;
+      if (!scope.isCurrent() || seq !== saveSeqRef.current) return;
       setProfile(saved, Object.keys(payload) as (keyof UpdateUserProfilePayload)[]);
       showToast({ type: 'success', text1: i18nT('profile:hooks.useSettingsProfileForm.profil_obnovlen_cf1dea9c'), visibilityTime: 3000 });
     } catch (error) {
-      if (!mountedRef.current || seq !== saveSeqRef.current) return;
+      if (!scope.isCurrent() || seq !== saveSeqRef.current) return;
       const message = error instanceof ApiError ? error.message : i18nT('profile:hooks.useSettingsProfileForm.ne_udalos_obnovit_profil_71aacb1a');
       showToast({ type: 'error', text1: i18nT('profile:hooks.useSettingsProfileForm.oshibka_d3c70bab'), text2: message, visibilityTime: 4000 });
     } finally {
       if (mountedRef.current && seq === saveSeqRef.current) setProfileSaving(false);
     }
-  }, [emailNotifyComments, emailNotifyMessages, firstName, instagram, lastName, setProfile, twitter, userId, vk, youtube]);
+  }, [captureScope, emailNotifyComments, emailNotifyMessages, firstName, instagram, lastName, profile, setProfile, twitter, vk, youtube]);
 
   const saveEmailNotifications = useCallback(
     async (nextComments: boolean, nextMessages: boolean) => {
-      if (!userId) return;
+      const scope = captureScope();
+      if (!scope || !profile) return;
       setEmailNotifyComments(nextComments);
       setEmailNotifyMessages(nextMessages);
       const seq = ++saveSeqRef.current;
@@ -153,12 +195,12 @@ export function useSettingsProfileForm({
           email_notify_comments: nextComments,
           email_notify_messages: nextMessages,
         };
-        const saved = await updateUserProfile(userId, payload);
-        if (!mountedRef.current || seq !== saveSeqRef.current) return;
+        const saved = await updateUserProfile(scope.owner, payload, scope.beforeFetch);
+        if (!scope.isCurrent() || seq !== saveSeqRef.current) return;
         setProfile(saved, Object.keys(payload) as (keyof UpdateUserProfilePayload)[]);
         showToast({ type: 'success', text1: i18nT('profile:hooks.useSettingsProfileForm.nastroyki_uvedomleniy_sohraneny_9c74887c'), visibilityTime: 2000 });
       } catch (error) {
-        if (!mountedRef.current || seq !== saveSeqRef.current) return;
+        if (!scope.isCurrent() || seq !== saveSeqRef.current) return;
         setEmailNotifyComments(Boolean(profile?.email_notify_comments));
         setEmailNotifyMessages(Boolean(profile?.email_notify_messages));
         const message = error instanceof ApiError ? error.message : i18nT('profile:hooks.useSettingsProfileForm.ne_udalos_obnovit_nastroyki_uvedomleniy_ad5d8355');
@@ -167,7 +209,7 @@ export function useSettingsProfileForm({
         if (mountedRef.current && seq === saveSeqRef.current) setProfileSaving(false);
       }
     },
-    [profile?.email_notify_comments, profile?.email_notify_messages, setProfile, userId],
+    [captureScope, profile, setProfile],
   );
 
   const handleEmailNotifyCommentsChange = useCallback(
@@ -191,18 +233,13 @@ export function useSettingsProfileForm({
   const startTelegram = useStartTelegramAuth();
   const confirmTelegram = useConfirmTelegramAuth();
 
-  const [telegramUsername, setTelegramUsername] = useState('');
-  // Токен из последнего deeplink (?start=<token>) для шага подтверждения.
-  const [pendingAuthToken, setPendingAuthToken] = useState<string | null>(null);
-  const telegramHydratedRef = useRef(false);
-
   useEffect(() => {
-    if (!telegramLink) return;
+    if (!userId || !telegramLink) return;
     // Не затираем несохранённый ввод пользователя после первичной гидрации.
     if (telegramHydratedRef.current) return;
     setTelegramUsername(telegramLink.telegramUsername ?? '');
     telegramHydratedRef.current = true;
-  }, [telegramLink]);
+  }, [telegramLink, userId]);
 
   const telegramVerified = telegramLink?.telegramVerified ?? false;
   const preferredMessenger: PreferredMessenger | null = telegramLink?.preferredMessenger ?? null;
@@ -219,22 +256,29 @@ export function useSettingsProfileForm({
     confirmTelegram.isPending;
 
   const saveTelegramUsername = useCallback(() => {
+    const scope = captureScope();
+    if (!scope) return;
     updateTelegram.mutate(
-      { telegramUsername },
+      { input: { telegramUsername }, scope },
       {
-        onSuccess: () =>
-          showToast({ type: 'success', text1: i18nT('profile:hooks.useSettingsProfileForm.telegram_sohranen_2f6d1b99'), visibilityTime: 2000 }),
+        onSuccess: () => {
+          if (scope.isCurrent()) showToast({ type: 'success', text1: i18nT('profile:hooks.useSettingsProfileForm.telegram_sohranen_2f6d1b99'), visibilityTime: 2000 });
+        },
         onError: (error) => {
+          if (!scope.isCurrent()) return;
           const message = error instanceof ApiError ? error.message : i18nT('profile:hooks.useSettingsProfileForm.ne_udalos_sohranit_telegram_6a429442');
           showToast({ type: 'error', text1: i18nT('profile:hooks.useSettingsProfileForm.oshibka_d3c70bab'), text2: message, visibilityTime: 4000 });
         },
       },
     );
-  }, [telegramUsername, updateTelegram]);
+  }, [captureScope, telegramUsername, updateTelegram]);
 
   const startTelegramAuth = useCallback(() => {
-    startTelegram.mutate(undefined, {
+    const scope = captureScope();
+    if (!scope) return;
+    startTelegram.mutate(scope, {
       onSuccess: async ({ deeplink }) => {
+        if (!scope.isCurrent()) return;
         // Достаём токен из ?start=<token> для последующего confirm.
         let token: string | null = null;
         try {
@@ -247,33 +291,39 @@ export function useSettingsProfileForm({
         await openExternalUrl(deeplink);
       },
       onError: (error) => {
+        if (!scope.isCurrent()) return;
         const message = error instanceof ApiError ? error.message : i18nT('profile:hooks.useSettingsProfileForm.ne_udalos_otkryt_telegram_40f00994');
         showToast({ type: 'error', text1: i18nT('profile:hooks.useSettingsProfileForm.oshibka_d3c70bab'), text2: message, visibilityTime: 4000 });
       },
     });
-  }, [startTelegram]);
+  }, [captureScope, startTelegram]);
 
   const confirmTelegramAuth = useCallback(() => {
-    if (!pendingAuthToken) return;
-    confirmTelegram.mutate(pendingAuthToken, {
+    const scope = captureScope();
+    if (!pendingAuthToken || !scope) return;
+    confirmTelegram.mutate({ token: pendingAuthToken, scope }, {
       onSuccess: () => {
+        if (!scope.isCurrent()) return;
         setPendingAuthToken(null);
         showToast({ type: 'success', text1: i18nT('profile:hooks.useSettingsProfileForm.telegram_podtverzhden_b62c389d'), visibilityTime: 2000 });
       },
       onError: (error) => {
+        if (!scope.isCurrent()) return;
         const message = error instanceof ApiError ? error.message : i18nT('profile:hooks.useSettingsProfileForm.ne_udalos_podtverdit_telegram_37c42e4b');
         showToast({ type: 'error', text1: i18nT('profile:hooks.useSettingsProfileForm.oshibka_d3c70bab'), text2: message, visibilityTime: 4000 });
       },
     });
-  }, [confirmTelegram, pendingAuthToken]);
+  }, [captureScope, confirmTelegram, pendingAuthToken]);
 
   const changePreferredMessenger = useCallback(
     (next: PreferredMessenger) => {
-      if (next === preferredMessenger) return;
+      const scope = captureScope();
+      if (next === preferredMessenger || !scope) return;
       updateTelegram.mutate(
-        { preferredMessenger: next },
+        { input: { preferredMessenger: next }, scope },
         {
           onError: (error) => {
+            if (!scope.isCurrent()) return;
             const message =
               error instanceof ApiError ? error.message : i18nT('profile:hooks.useSettingsProfileForm.ne_udalos_sohranit_messendzher_51f6dc54');
             showToast({ type: 'error', text1: i18nT('profile:hooks.useSettingsProfileForm.oshibka_d3c70bab'), text2: message, visibilityTime: 4000 });
@@ -281,7 +331,7 @@ export function useSettingsProfileForm({
         },
       );
     },
-    [preferredMessenger, updateTelegram],
+    [captureScope, preferredMessenger, updateTelegram],
   );
 
   return {

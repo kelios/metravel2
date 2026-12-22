@@ -218,9 +218,13 @@ export const fetchUserCountryProgress = async (
 
 export const updateUserProfile = async (
     userId: string | number,
-    payload: UpdateUserProfilePayload
+    payload: UpdateUserProfilePayload,
+    beforeFetch?: () => void,
 ): Promise<UserProfileDto> => {
-    const res = await apiClient.put<UserProfileDto>(`/user/${userId}/profile/update/`, payload);
+    const endpoint = `/user/${userId}/profile/update/`;
+    const res = beforeFetch
+        ? await apiClient.request<UserProfileDto>(endpoint, { method: 'PUT', body: JSON.stringify(payload), beforeFetch })
+        : await apiClient.put<UserProfileDto>(endpoint, payload);
     return normalizeProfile(res);
 };
 

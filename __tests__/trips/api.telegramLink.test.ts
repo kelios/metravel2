@@ -4,7 +4,7 @@
 delete process.env.EXPO_PUBLIC_TRIPS_MOCK
 
 jest.mock('@/api/client', () => ({
-  apiClient: { get: jest.fn(), post: jest.fn(), patch: jest.fn() },
+  apiClient: { get: jest.fn(), post: jest.fn(), patch: jest.fn(), request: jest.fn() },
   ApiError: class ApiError extends Error {
     status: number
     constructor(status: number, message?: string) {
@@ -279,7 +279,7 @@ describe('fetchMyTelegramLink with USE_MOCK flag', () => {
   it('returns mock without calling apiClient when USE_MOCK=true', async () => {
     // Re-require so USE_MOCK is evaluated fresh
     jest.mock('@/api/client', () => ({
-      apiClient: { get: jest.fn(), post: jest.fn(), patch: jest.fn() },
+      apiClient: { get: jest.fn(), post: jest.fn(), patch: jest.fn(), request: jest.fn() },
       ApiError: class ApiError extends Error {
         status: number
         constructor(status: number, message?: string) {
@@ -328,5 +328,60 @@ describe('updateTelegramLink mock state persistence', () => {
     await updateTelegramLink({ telegramUsername: 'brandnewuser' })
     const link = await fetchMyTelegramLink()
     expect(link.telegramVerified).toBe(false)
+  })
+})
+
+describe('#4807 Telegram transport guard', () => {
+  beforeEach(() => {
+    jest.clearAllMocks()
+    ;(global as any).__DEV__ = false
+  })
+
+  it('reenforces current owner after request credential acquisition for GET and PATCH', async () => {
+    const mockRequest = jest.mocked(apiClient.request)
+    let current = true
+    const beforeFetch = () => { if (!current) throw Object.assign(new Error('Settings owner changed'), { name: 'AbortError' }) }
+    mockRequest.mockImplementationOnce(async (_path, options) => {
+      current = false
+      options?.beforeFetch?.()
+      return telegramLinkDto() as never
+    })
+    await expect(fetchMyTelegramLink(beforeFetch)).rejects.toThrow('Settings owner changed')
+    expect(mockRequest).toHaveBeenCalledWith('/user/me/telegram/', { method: 'GET', beforeFetch })
+    current = true
+    mockRequest.mockImplementationOnce(async (_path, options) => {
+      current = false
+      options?.beforeFetch?.()
+      return telegramLinkDto() as never
+    })
+    await expect(updateTelegramLink({ telegramUsername: 'synthetic-a' }, beforeFetch)).rejects.toThrow('Settings owner changed')
+    expect(mockRequest).toHaveBeenLastCalledWith('/user/me/telegram/', {
+      method: 'PATCH', body: JSON.stringify({ telegram_username: 'synthetic-a' }), beforeFetch,
+    })
+    expect(mockGet).not.toHaveBeenCalled()
+    expect(mockPatch).not.toHaveBeenCalled()
+  })
+
+  it('passes beforeFetch into auth start and confirm and refuses obsolete queued calls', async () => {
+    let current = true
+    const beforeFetch = () => { if (!current) throw Object.assign(new Error('Settings owner changed'), { name: 'AbortError' }) }
+    mockPost.mockImplementationOnce(async (_path, _data, _timeout, options) => {
+      current = false
+      options?.beforeFetch?.()
+      return {} as never
+    })
+    await expect(startTelegramAuth(beforeFetch)).rejects.toThrow('Settings owner changed')
+    expect(mockPost).toHaveBeenCalledWith('/user/me/telegram/auth/start/', undefined, undefined, { beforeFetch })
+    current = true
+    mockPost.mockImplementationOnce(async (_path, _data, _timeout, options) => {
+      current = false
+      options?.beforeFetch?.()
+      return {} as never
+    })
+    await expect(confirmTelegramAuth('synthetic-a', beforeFetch)).rejects.toThrow('Settings owner changed')
+    expect(mockPost).toHaveBeenLastCalledWith('/user/me/telegram/auth/confirm/', { token: 'synthetic-a' }, undefined, { beforeFetch })
+    mockPost.mockClear()
+    await expect(confirmTelegramAuth('synthetic-a', beforeFetch)).rejects.toThrow('Settings owner changed')
+    expect(mockPost).not.toHaveBeenCalled()
   })
 })

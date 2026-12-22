@@ -53,12 +53,21 @@ import { SCREEN_CONTENT_FIRST_PROPS } from '@/utils/screenContentMarker'
 const STRAVA_SETTINGS_ENABLED = false;
 
 export default function SettingsScreen() {
+    const auth = useAuth();
+    const ownerId = auth.isAuthenticated && auth.userId ? auth.userId : null;
+    // Private form, Telegram and avatar state must be retired on identity change.
+    return <ScopedSettingsScreen key={ownerId ?? 'guest'} auth={auth} ownerId={ownerId} />;
+}
+
+function ScopedSettingsScreen({ auth, ownerId }: { auth: ReturnType<typeof useAuth>; ownerId: string | null }) {
     // Android: hardware Back возвращает на предыдущий экран (Профиль), а не
     // сбрасывает Tab-навигатор на главную. Хук гейтит по Platform.OS === 'android'.
     useAndroidBackHandler();
     const router = useRouter();
     const isFocused = useIsFocused();
-    const { isAuthenticated, authReady, logout, username, userId } = useAuth();
+    const { authReady, logout, username } = auth;
+    const userId = ownerId;
+    const isAuthenticated = ownerId !== null;
     const isWeb = Platform.OS === 'web';
     const header = useScreenHeader({ title: i18nT('profile:app.tabs.settings.nastroyki_bc351c51') });
     const favoritesContext = useFavorites();
@@ -75,7 +84,8 @@ export default function SettingsScreen() {
         viewHistory = [],
     } = favoritesContext ?? {};
 
-    const { profile, setProfile, isLoading: profileLoading, loadProfile, fullName: _fullName } = useUserProfile();
+    const { profile: fetchedProfile, setProfile, isLoading: profileLoading, loadProfile, fullName: _fullName } = useUserProfile();
+    const profile = userId && fetchedProfile && String(fetchedProfile.user) === userId ? fetchedProfile : null;
     const {
         avatarFile,
         avatarPreviewUrl,

@@ -9,6 +9,8 @@
  */
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { useSettingsProfileForm } from '@/hooks/useSettingsProfileForm'
+import { showToast } from '@/utils/toast'
+import { openExternalUrl } from '@/utils/externalLinks'
 import { updateUserProfile } from '@/api/user'
 import { createQueryWrapper } from '../helpers/testQueryClient'
 
@@ -36,6 +38,23 @@ jest.mock('@/api/user', () => ({
   },
 }))
 
+let mockOwner: string | null = '42'
+let mockGeneration = 0
+const mockTelegram = { telegramUsername: 'a-synthetic', telegramVerified: false, preferredMessenger: null as null | 'telegram' }
+const mockTelegramMutate = jest.fn()
+const mockStartTelegram = jest.fn()
+const mockConfirmTelegram = jest.fn()
+jest.mock('@/stores/authStore', () => ({
+  useAuthStore: { getState: () => ({ isAuthenticated: mockOwner !== null, userId: mockOwner }) },
+  getAuthSessionGeneration: () => mockGeneration,
+}))
+jest.mock('@/hooks/useTelegramLinkApi', () => ({
+  useMyTelegramLink: () => ({ data: mockOwner ? mockTelegram : undefined, isLoading: false }),
+  useUpdateTelegramLink: () => ({ mutate: mockTelegramMutate, isPending: false }),
+  useStartTelegramAuth: () => ({ mutate: mockStartTelegram, isPending: false }),
+  useConfirmTelegramAuth: () => ({ mutate: mockConfirmTelegram, isPending: false }),
+}))
+jest.mock('@/utils/externalLinks', () => ({ openExternalUrl: jest.fn().mockResolvedValue(true) }))
 jest.mock('@/utils/toast', () => ({
   showToast: jest.fn(),
 }))
@@ -210,7 +229,7 @@ describe('useSettingsProfileForm — mutation field ownership (#2691)', () => {
       vk: 'https://vk.com/test',
       email_notify_comments: true,
       email_notify_messages: false,
-    })
+    }, expect.any(Function))
     expect(args.setProfile).toHaveBeenCalledWith(saved, [
       'first_name', 'last_name', 'youtube', 'instagram', 'twitter', 'vk',
       'email_notify_comments', 'email_notify_messages',
@@ -231,9 +250,121 @@ describe('useSettingsProfileForm — mutation field ownership (#2691)', () => {
     expect(updateUserProfile).toHaveBeenCalledWith('42', {
       email_notify_comments: false,
       email_notify_messages: false,
-    })
+    }, expect.any(Function))
     expect(args.setProfile).toHaveBeenCalledWith(saved, [
       'email_notify_comments', 'email_notify_messages',
     ])
+  })
+})
+
+
+describe('#4807 profile form owner scope', () => {
+  const changeOwner = (owner: string | null) => { mockOwner = owner; mockGeneration += 1 }
+  beforeEach(() => {
+    jest.clearAllMocks()
+    mockOwner = '42'
+    mockGeneration = 0
+    mockTelegram.telegramUsername = 'a-synthetic'
+  })
+  afterEach(() => { mockOwner = '42'; mockGeneration = 0 })
+
+  it('clears private text and Telegram draft on A to B and guest', async () => {
+    const a = makeArgs({ first_name: 'Synthetic A' })
+    const { result, rerender } = renderHook((props: ReturnType<typeof makeArgs>) => useSettingsProfileForm(props), { initialProps: a, ...withQueryClient() })
+    expect(result.current.firstName).toBe('Synthetic A')
+    act(() => {
+      result.current.setFirstName('Draft A')
+      result.current.setTelegramUsername('draft-a')
+    })
+    changeOwner('43')
+    mockTelegram.telegramUsername = 'b-synthetic'
+    const b = { ...a, userId: '43', profile: makeProfile({ user: 43, first_name: 'Synthetic B' }) }
+    rerender(b)
+    expect(result.current.firstName).toBe('Synthetic B')
+    expect(result.current.telegramUsername).toBe('b-synthetic')
+    expect(result.current.hasUnsavedChanges).toBe(false)
+    expect(result.current.telegramUsernameDirty).toBe(false)
+    changeOwner(null)
+    rerender({ ...a, userId: null, profile: null } as unknown as typeof a)
+    expect(result.current.firstName).toBe('')
+    expect(result.current.telegramUsername).toBe('')
+    changeOwner('42')
+    mockTelegram.telegramUsername = 'a-synthetic'
+    rerender(a)
+    expect(result.current.firstName).toBe('Synthetic A')
+    expect(result.current.telegramUsername).toBe('a-synthetic')
+  })
+
+  it('rejects a stale A handler after returning to A and does not hydrate B with A response', async () => {
+    const a = makeArgs({ first_name: 'Synthetic A' })
+    const { result, rerender } = renderHook((props: ReturnType<typeof makeArgs>) => useSettingsProfileForm(props), { initialProps: a, ...withQueryClient() })
+    act(() => result.current.setFirstName('Draft A'))
+    const stale = result.current.saveProfile
+    changeOwner('43')
+    rerender({ ...a, userId: '43' }) // cached A response must not be used by B
+    expect(result.current.firstName).toBe('')
+    await act(async () => { await result.current.saveProfile() })
+    expect(updateUserProfile).not.toHaveBeenCalled()
+    changeOwner('42')
+    rerender(a)
+    expect(result.current.firstName).toBe('Synthetic A')
+    await act(async () => { await stale() })
+    expect(updateUserProfile).not.toHaveBeenCalled()
+  })
+
+  it('drops a pending Telegram token/link callback and previous owner update on switching', async () => {
+    const a = makeArgs()
+    const { result, rerender } = renderHook((props: ReturnType<typeof makeArgs>) => useSettingsProfileForm(props), { initialProps: a, ...withQueryClient() })
+    act(() => {
+      result.current.setTelegramUsername('draft-a')
+    })
+    act(() => {
+      result.current.saveTelegramUsername()
+      result.current.startTelegramAuth()
+    })
+    const [update, updateCallbacks] = mockTelegramMutate.mock.calls[0]
+    const [startScope, startCallbacks] = mockStartTelegram.mock.calls[0]
+    expect(update.input).toEqual({ telegramUsername: 'draft-a' })
+    expect(update.scope.owner).toBe('42')
+    expect(startScope.isCurrent()).toBe(true)
+    changeOwner('43')
+    mockTelegram.telegramUsername = 'b-synthetic'
+    rerender({ ...a, userId: '43', profile: makeProfile({ user: 43 }) })
+    expect(update.scope.isCurrent()).toBe(false)
+    expect(() => startScope.beforeFetch()).toThrow('Settings owner changed')
+    await act(async () => {
+      updateCallbacks.onSuccess()
+      await startCallbacks.onSuccess({ deeplink: 'https://t.me/metravel_bot?start=synthetic-a' })
+    })
+    expect(openExternalUrl).not.toHaveBeenCalled()
+    expect(showToast).not.toHaveBeenCalled()
+    expect(result.current.telegramAwaitingConfirm).toBe(false)
+    expect(result.current.telegramUsername).toBe('b-synthetic')
+    act(() => result.current.confirmTelegramAuth())
+    expect(mockConfirmTelegram).not.toHaveBeenCalled()
+  })
+
+  it('does not apply pending A result or toast after switching to B', async () => {
+    const a = makeArgs({ first_name: 'Synthetic A' })
+    const { result, rerender } = renderHook((props: ReturnType<typeof makeArgs>) => useSettingsProfileForm(props), { initialProps: a, ...withQueryClient() })
+    let resolve!: (value: ReturnType<typeof makeProfile>) => void
+    jest.mocked(updateUserProfile).mockReturnValueOnce(new Promise((done) => { resolve = done }))
+    act(() => result.current.setFirstName('Draft A'))
+    let pending!: Promise<void>
+    act(() => { pending = result.current.saveProfile() })
+    expect(result.current.profileSaving).toBe(true)
+    const beforeFetch = jest.mocked(updateUserProfile).mock.calls[0][2]!
+    expect(() => beforeFetch()).not.toThrow()
+    changeOwner('43')
+    mockTelegram.telegramUsername = 'b-synthetic'
+    const b = { ...makeArgs({ user: 43, first_name: 'Synthetic B' }), userId: '43' }
+    rerender(b)
+    expect(result.current.profileSaving).toBe(false)
+    expect(() => beforeFetch()).toThrow('Settings owner changed')
+    expect(result.current.firstName).toBe('Synthetic B')
+    await act(async () => { resolve(makeProfile({ first_name: 'Draft A' })); await pending })
+    expect(a.setProfile).not.toHaveBeenCalled()
+    expect(b.setProfile).not.toHaveBeenCalled()
+    expect(showToast).not.toHaveBeenCalled()
   })
 })

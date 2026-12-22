@@ -89,13 +89,17 @@ const normalizeUsername = (raw?: string | null): string | null => {
 
 // ── Публичные fetch/мутации ──────────────────────────────────────────────────
 
-export async function fetchMyTelegramLink(): Promise<TelegramLink> {
+export async function fetchMyTelegramLink(beforeFetch?: () => void): Promise<TelegramLink> {
+  beforeFetch?.();
   if (USE_MOCK) return mapLink(mockState);
   try {
-    const dto = await apiClient.get<TelegramLinkDto>('/user/me/telegram/');
+    const dto = beforeFetch
+      ? await apiClient.request<TelegramLinkDto>('/user/me/telegram/', { method: 'GET', beforeFetch })
+      : await apiClient.get<TelegramLinkDto>('/user/me/telegram/');
     return mapLink(dto);
   } catch (error) {
     if (shouldFallbackToMock(error)) {
+      beforeFetch?.();
       devWarn('[telegram-link] get → mock fallback');
       return mapLink(mockState);
     }
@@ -105,7 +109,9 @@ export async function fetchMyTelegramLink(): Promise<TelegramLink> {
 
 export async function updateTelegramLink(
   input: UpdateTelegramLinkInput,
+  beforeFetch?: () => void,
 ): Promise<TelegramLink> {
+  beforeFetch?.();
   const body: { telegram_username?: string | null; preferred_messenger?: PreferredMessenger | null } = {};
   if ('telegramUsername' in input) body.telegram_username = normalizeUsername(input.telegramUsername);
   if ('preferredMessenger' in input) body.preferred_messenger = input.preferredMessenger ?? null;
@@ -127,10 +133,13 @@ export async function updateTelegramLink(
 
   if (USE_MOCK) return applyMock();
   try {
-    const dto = await apiClient.patch<TelegramLinkDto>('/user/me/telegram/', body);
+    const dto = beforeFetch
+      ? await apiClient.request<TelegramLinkDto>('/user/me/telegram/', { method: 'PATCH', body: JSON.stringify(body), beforeFetch })
+      : await apiClient.patch<TelegramLinkDto>('/user/me/telegram/', body);
     return mapLink(dto);
   } catch (error) {
     if (shouldFallbackToMock(error)) {
+      beforeFetch?.();
       devWarn('[telegram-link] update → mock fallback');
       return applyMock();
     }
@@ -138,7 +147,8 @@ export async function updateTelegramLink(
   }
 }
 
-export async function startTelegramAuth(): Promise<TelegramAuthStart> {
+export async function startTelegramAuth(beforeFetch?: () => void): Promise<TelegramAuthStart> {
+  beforeFetch?.();
   const mockResult = (): TelegramAuthStart => ({
     // Детерминированный мок-deeplink: проходит allowlist openExternalUrl.
     deeplink: `https://t.me/metravel_bot?start=mock-${Date.now()}`,
@@ -146,10 +156,13 @@ export async function startTelegramAuth(): Promise<TelegramAuthStart> {
   });
   if (USE_MOCK) return mockResult();
   try {
-    const dto = await apiClient.post<TelegramAuthStartDto>('/user/me/telegram/auth/start/');
+    const dto = beforeFetch
+      ? await apiClient.post<TelegramAuthStartDto>('/user/me/telegram/auth/start/', undefined, undefined, { beforeFetch })
+      : await apiClient.post<TelegramAuthStartDto>('/user/me/telegram/auth/start/');
     return { deeplink: dto.deeplink, expiresAt: dto.expires_at };
   } catch (error) {
     if (shouldFallbackToMock(error)) {
+      beforeFetch?.();
       devWarn('[telegram-link] auth start → mock fallback');
       return mockResult();
     }
@@ -157,7 +170,8 @@ export async function startTelegramAuth(): Promise<TelegramAuthStart> {
   }
 }
 
-export async function confirmTelegramAuth(token: string): Promise<{ telegramVerified: true }> {
+export async function confirmTelegramAuth(token: string, beforeFetch?: () => void): Promise<{ telegramVerified: true }> {
+  beforeFetch?.();
   const applyMock = (): { telegramVerified: true } => {
     mockState.telegram_verified = true;
     if (!mockState.telegram_user_id) mockState.telegram_user_id = `mock-${Date.now()}`;
@@ -165,13 +179,15 @@ export async function confirmTelegramAuth(token: string): Promise<{ telegramVeri
   };
   if (USE_MOCK) return applyMock();
   try {
-    await apiClient.post<TelegramAuthConfirmDto>(
-      '/user/me/telegram/auth/confirm/',
-      { token },
-    );
+    if (beforeFetch) {
+      await apiClient.post<TelegramAuthConfirmDto>('/user/me/telegram/auth/confirm/', { token }, undefined, { beforeFetch });
+    } else {
+      await apiClient.post<TelegramAuthConfirmDto>('/user/me/telegram/auth/confirm/', { token });
+    }
     return { telegramVerified: true };
   } catch (error) {
     if (shouldFallbackToMock(error)) {
+      beforeFetch?.();
       devWarn('[telegram-link] auth confirm → mock fallback');
       return applyMock();
     }
