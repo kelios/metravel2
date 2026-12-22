@@ -253,6 +253,8 @@ export const profileGenerated2 = {
   "components.settings.PrivacySettingsMatrix.audience.registered": "Зарегистр.",
   "components.settings.PrivacySettingsMatrix.audience.followers": "Подписчики",
   "components.settings.PrivacySettingsMatrix.audience.onlyMe": "Только я",
+  "components.settings.PrivacySettingsMatrix.loadFailed": "Не удалось загрузить настройки приватности. Повторите попытку.",
+  "components.settings.PrivacySettingsMatrix.refreshFailed": "Не удалось обновить настройки приватности. Показаны последние загруженные значения.",
   "components.settings.SecurityJournalList.events.login": "Вход в аккаунт",
   "components.settings.SecurityJournalList.events.logout": "Выход из аккаунта",
   "components.settings.SecurityJournalList.events.passwordChange": "Смена пароля",

@@ -75,9 +75,13 @@ export const fetchPrivacySettings = async (): Promise<PrivacySettingsDto> => {
 };
 
 export const updatePrivacySettings = async (
-    payload: Partial<PrivacySettingsDto>
+    payload: Partial<PrivacySettingsDto>,
+    beforeFetch?: () => void,
 ): Promise<PrivacySettingsDto> => {
-    const res = await apiClient.put<Partial<PrivacySettingsDto>>('/user/privacy-settings/', payload);
+    beforeFetch?.();
+    const res = beforeFetch
+        ? await apiClient.request<Partial<PrivacySettingsDto>>('/user/privacy-settings/', { method: 'PUT', body: JSON.stringify(payload), beforeFetch })
+        : await apiClient.put<Partial<PrivacySettingsDto>>('/user/privacy-settings/', payload);
     return normalizePrivacySettings(res);
 };
 

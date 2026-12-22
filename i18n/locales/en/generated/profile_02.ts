@@ -253,6 +253,8 @@ export const profileGenerated2 = {
   "components.settings.PrivacySettingsMatrix.audience.registered": "Register",
   "components.settings.PrivacySettingsMatrix.audience.followers": "Subscribers",
   "components.settings.PrivacySettingsMatrix.audience.onlyMe": "Just me",
+  "components.settings.PrivacySettingsMatrix.loadFailed": "Could not load privacy settings. Please try again.",
+  "components.settings.PrivacySettingsMatrix.refreshFailed": "Could not refresh privacy settings. Showing the last loaded values.",
   "components.settings.SecurityJournalList.events.login": "Login",
   "components.settings.SecurityJournalList.events.logout": "Logout",
   "components.settings.SecurityJournalList.events.passwordChange": "Change password",

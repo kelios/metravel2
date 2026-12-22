@@ -3,7 +3,7 @@
 // Covers the proposed BE contract + FE-forward graceful degradation (404 → safe defaults).
 
 jest.mock('@/api/client', () => ({
-  apiClient: { get: jest.fn(), put: jest.fn(), post: jest.fn(), delete: jest.fn() },
+  apiClient: { get: jest.fn(), put: jest.fn(), post: jest.fn(), delete: jest.fn(), request: jest.fn() },
   ApiError: class ApiError extends Error {
     status: number
     constructor(status: number, message?: string) {
@@ -77,6 +77,22 @@ describe('privacy settings', () => {
     expect(res.routes).toBe('followers')
     expect(res.trips).toBe(PRIVACY_SETTINGS_DEFAULTS.trips)
   })
+
+  it('binds a supplied owner guard at the actual request boundary', async () => {
+    const guard = jest.fn()
+    const mockRequest = apiClient.request as jest.MockedFunction<typeof apiClient.request>
+    mockRequest.mockImplementationOnce(async (_path, options) => {
+      options?.beforeFetch?.()
+      return { trips: 'only_me' } as any
+    })
+    await updatePrivacySettings({ trips: 'only_me' }, guard)
+    expect(mockRequest).toHaveBeenCalledWith('/user/privacy-settings/', {
+      method: 'PUT', body: JSON.stringify({ trips: 'only_me' }), beforeFetch: guard,
+    })
+    expect(guard).toHaveBeenCalledTimes(2)
+    expect(mockPut).not.toHaveBeenCalled()
+  })
+
 })
 
 describe('security journal', () => {

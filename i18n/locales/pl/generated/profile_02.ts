@@ -253,6 +253,8 @@ export const profileGenerated2 = {
   "components.settings.PrivacySettingsMatrix.audience.registered": "Zarejestruj się",
   "components.settings.PrivacySettingsMatrix.audience.followers": "Abonenci",
   "components.settings.PrivacySettingsMatrix.audience.onlyMe": "Tylko ja",
+  "components.settings.PrivacySettingsMatrix.loadFailed": "Nie udało się wczytać ustawień prywatności. Spróbuj ponownie.",
+  "components.settings.PrivacySettingsMatrix.refreshFailed": "Nie udało się odświeżyć ustawień prywatności. Wyświetlono ostatnio wczytane wartości.",
   "components.settings.SecurityJournalList.events.login": "Zaloguj się",
   "components.settings.SecurityJournalList.events.logout": "Wyloguj się",
   "components.settings.SecurityJournalList.events.passwordChange": "Zmień hasło",

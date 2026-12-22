@@ -37,7 +37,7 @@ type Props = {
 export default function PrivacySettingsMatrix({ showHeading = false }: Props) {
     const colors = useThemedColors();
     const styles = useMemo(() => createStyles(colors), [colors]);
-    const { settings, isLoading, isSaving, setAudience } = usePrivacySettings();
+    const { settings, isLoading, isError, isSaving, setAudience, refetch } = usePrivacySettings();
     const contentLabels = createContentLabels();
     const audienceLabels = createAudienceLabels();
 
@@ -49,13 +49,36 @@ export default function PrivacySettingsMatrix({ showHeading = false }: Props) {
         );
     }
 
+    const loadNotice = (!settings || isError) ? (
+        <View style={styles.card}>
+            <Text style={styles.intro} accessibilityRole="alert">
+                {i18nT(settings
+                    ? 'profile:components.settings.PrivacySettingsMatrix.refreshFailed'
+                    : 'profile:components.settings.PrivacySettingsMatrix.loadFailed')}
+            </Text>
+            <Pressable
+                style={[styles.segment, globalFocusStyles.focusable]}
+                onPress={() => void refetch()}
+                accessibilityRole="button"
+                disabled={isSaving}
+                accessibilityState={{ disabled: isSaving }}
+            >
+                <Text style={styles.segmentText}>{i18nT('profile:components.settings.NotificationSettingsSection.retryAction')}</Text>
+            </Pressable>
+        </View>
+    ) : null;
+
     return (
         <View style={styles.wrap}>
             {showHeading ? <Text style={styles.heading}>{i18nT('profile:components.settings.PrivacySettingsMatrix.nastroyki_privatnosti_e8b8f4f1')}</Text> : null}
-            <Text style={styles.intro}>
-                {i18nT('profile:components.settings.PrivacySettingsMatrix.vyberite_kto_mozhet_videt_raznye_tipy_vasheg_d9566b1a')}</Text>
+            {loadNotice}
+            {settings ? (
+                <Text style={styles.intro}>
+                    {i18nT('profile:components.settings.PrivacySettingsMatrix.vyberite_kto_mozhet_videt_raznye_tipy_vasheg_d9566b1a')}
+                </Text>
+            ) : null}
 
-            {PRIVACY_CONTENT_TYPES.map((contentType) => {
+            {settings && PRIVACY_CONTENT_TYPES.map((contentType) => {
                 const meta = contentLabels[contentType];
                 const selected = settings[contentType];
                 return (

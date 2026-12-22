@@ -253,6 +253,8 @@ export const profileGenerated2 = {
   "components.settings.PrivacySettingsMatrix.audience.registered": "Зарэгістраваць.",
   "components.settings.PrivacySettingsMatrix.audience.followers": "Падпісчыкі",
   "components.settings.PrivacySettingsMatrix.audience.onlyMe": "Толькі я",
+  "components.settings.PrivacySettingsMatrix.loadFailed": "Не ўдалося загрузіць налады прыватнасці. Паўтарыце спробу.",
+  "components.settings.PrivacySettingsMatrix.refreshFailed": "Не ўдалося абнавіць налады прыватнасці. Паказаны апошнія загружаныя значэнні.",
   "components.settings.SecurityJournalList.events.login": "Уваход у рахунак",
   "components.settings.SecurityJournalList.events.logout": "Выхад з акаўнта",
   "components.settings.SecurityJournalList.events.passwordChange": "Змена пароля",
