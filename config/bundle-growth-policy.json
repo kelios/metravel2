@@ -700,6 +700,27 @@
           "before_sha256": null
         }
       ]
+    },
+    {
+      "task": 5353,
+      "field": "context_toolchain",
+      "variants": [
+        "assistant-off",
+        "assistant-on"
+      ],
+      "from": "e797b25903c3240448cd5749134c5b5ecd7d0757171dd90c0c825e1ff895c42a",
+      "to": "2acf30680a36fb1f8cb984e308045c8dc31a2f29d5e27b4b036d081ddc6bc578",
+      "base_sha": "46583e2c7fbf9012b975bac5306f3041da581ad9",
+      "owner": "dot",
+      "reviewed_by": "qa_account_accessibility",
+      "reviewed_at": "2026-12-22T23:34:08.279Z",
+      "reason": "Reviewed default-disabled stable numeric allocator activation on exact dd81c2b; only tracked toolchain input is the reviewed Expo Metro 58.0.20 patch. Actual installed scope 216/216 tests passed, canonical assistant-off probe passed every hard budget row and failed solely on missing reviewed context_toolchain transition; exact dual-lock rollback restored the prior installed bytes. Receipt changes context provenance only, with existing anchors, growth and hard caps unchanged; no experimental deployment authorization.",
+      "inputs": [
+        {
+          "path": "patches/@expo+metro-config+58.0.20.patch",
+          "before_sha256": "68277cfcb02fa21c750701861bda4944f3646cb8fbf949bc3ead2b6544a96daf"
+        }
+      ]
     }
   ]
 }
