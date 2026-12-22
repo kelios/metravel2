@@ -238,7 +238,7 @@ function archiveEvidence({ worktree, canonicalRoot, sourceSha, logFile, exitCode
   }
   const entry = Object.entries(report?.measurements?.files || {}).find(([file]) => /^entry-.*\.js$/.test(file))
   function routeEvidence(route) {
-    if (!files[route] || !report) return null
+    if (!files[route] || !report?.measurements?.files) return null
     const html = fs.readFileSync(path.join(archive, 'client', route), 'utf8')
     const scripts = [...new Set([...html.matchAll(/<script\b[^>]*\bsrc=["']([^"']+\.js(?:\?[^"']*)?)["']/gi)]
       .map((match) => path.basename(new URL(match[1], 'https://bundle.invalid').pathname)))]

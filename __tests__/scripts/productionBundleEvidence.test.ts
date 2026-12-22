@@ -227,6 +227,22 @@ describe('canonical public bundle evidence', () => {
     } finally { removeDir(f.root) }
   })
 
+  it('archives an early canonical guard refusal with null measurements as ineligible, preserving the original report/exit', () => {
+    const f=fixture()
+    try {
+      Object.assign(f.report,{verdict:'error',measurement_status:'unavailable',measurements:null,errors:['reviewed growth policy reference is missing']})
+      f.saveReport()
+      const {file,value}=f.archive(1)
+      expect(value).toMatchObject({reference_eligible:false,original_exit_code:1,
+        reasons:expect.arrayContaining(['Complete matching budget report unavailable','Home script measurement incomplete']),
+        metrics:{entry_full:null,entry_normalized:null,home_full:null}})
+      expect(value.files['_expo/static/js/web/entry-abcdef.js']).toBeDefined()
+      expect(JSON.parse(fs.readFileSync(path.join(path.dirname(file),'budget-report.json'),'utf8'))).toMatchObject({
+        verdict:'error',measurement_status:'unavailable',measurements:null,errors:['reviewed growth policy reference is missing']
+      })
+    } finally {removeDir(f.root)}
+  })
+
   it.each(['run', 'time', 'config'])('rejects a same-SHA stale/mismatched %s report', (kind) => {
     const f = fixture()
     try {

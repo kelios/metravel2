@@ -18,6 +18,7 @@ import { liveOriginEnv } from './remote-deploy-test-utils'
 const { resolveLockRoot } = require('@/scripts/build-lock')
 
 const DEPLOY_SCRIPT = path.resolve(process.cwd(), 'scripts/deploy-prod.sh')
+const LEGACY_BUDGET_GUARD_SHA = '91ff3385390eae77d0c42ebf8bd4e084d3d42d43'
 const SSR_CAPABILITY = '{"schema_version":2,"available":true,"enabled":true,"quest_web":{"schema_version":2,"builder_schema":2,"refresh_max_age_seconds":10}}'
 
 const GIT_ENV = {
@@ -114,7 +115,7 @@ function writeFile(filePath: string, content: string, mode?: number): void {
   if (mode) fs.chmodSync(filePath, mode)
 }
 
-function makeFixture(): Fixture {
+function makeFixture({ historicalBudgetGuard = false } = {}): Fixture {
   const root = fs.realpathSync(makeTempDir('metravel-deploy-prod-'))
   const origin = path.join(root, 'origin.git')
   const repo = path.join(root, 'repo')
@@ -125,11 +126,19 @@ function makeFixture(): Fixture {
   fs.mkdirSync(path.join(repo, 'scripts'), { recursive: true })
   fs.copyFileSync(DEPLOY_SCRIPT, path.join(repo, 'scripts/deploy-prod.sh'))
   // assert-deployable-source.js is the shipped live-revision gate (#3207).
-  for (const script of ['assert-deployable-source.js', 'lib/buildStamp.js', 'lib/live-build-source.js', 'guard-bundle-budget.js', 'ensure-node-version.js', 'build-lock.js', 'run-with-build-lock.js', 'run-with-deploy-worktree-lock.py', 'lib/bundleBudgetReport.js', 'lib/compressedSizes.js', 'lib/eagerRouteVariants.js',
+  for (const script of ['assert-deployable-source.js', 'lib/buildStamp.js', 'lib/live-build-source.js', 'guard-bundle-budget.js', 'ensure-node-version.js', 'build-lock.js', 'run-with-build-lock.js', 'run-with-deploy-worktree-lock.py', 'lib/bundleBudgetReport.js', 'lib/bundleGrowthPolicy.js', 'lib/compressedSizes.js', 'lib/eagerRouteVariants.js',
     'lib/webChunkMetadataArtifact.js', 'lib/webChunkMetadataCodec.js', 'lib/webChunkMetadataRuntime.js', 'lib/webRuntimeBrotli.js', 'lib/productionBundleEvidence.js', 'lib/installedPatches.js', 'lib/metroCacheInputs.js', 'lib/webOutput.js', 'lib/mkpath-rsync.sh']) {
     const target = path.join(repo, 'scripts', script)
     fs.mkdirSync(path.dirname(target), { recursive: true })
     fs.copyFileSync(path.join(process.cwd(), 'scripts', script), target)
+  }
+  if (historicalBudgetGuard) {
+    // These archive-retention scenarios replay the real pre-#5279 legacy
+    // guard, not a bypass of today's canonical growth-policy requirement. The
+    // fixed 91ff reference must not follow later policy renewals.
+    const source = runFixtureCli(process.cwd(),'git',['show',`${LEGACY_BUDGET_GUARD_SHA}:scripts/guard-bundle-budget.js`])
+    if (source.status !== 0 || !source.stdout) throw new Error('Legacy budget guard source unavailable')
+    fs.writeFileSync(path.join(repo,'scripts/guard-bundle-budget.js'),source.stdout)
   }
   fs.chmodSync(path.join(repo, 'scripts/deploy-prod.sh'), 0o755)
   writeFile(path.join(repo, 'scripts/web-ssr-publication.sh'), CAPABILITY_STUB)
@@ -228,8 +237,8 @@ describe('scripts/deploy-prod.sh', () => {
     return { file, value: JSON.parse(fs.readFileSync(file, 'utf8')) }
   }
 
-  it('keeps measurement and publishing on one fixed owned root/shared dependencies across different SHAs', () => {
-    const fixture = makeFixture()
+  it('keeps historical measurement and publishing on one fixed owned root/shared dependencies across different SHAs', () => {
+    const fixture = makeFixture({ historicalBudgetGuard: true })
     try {
       const live = git(fixture.repo, ['rev-parse', 'HEAD'])
       const deployEnv = addDeployStubs(fixture)
@@ -267,6 +276,38 @@ describe('scripts/deploy-prod.sh', () => {
     } finally { removeDir(fixture.root) }
   })
 
+  it('rejects a current canonical export without an enrolled growth policy and cannot retain it as an eligible reference', () => {
+    const fixture = makeFixture()
+    try {
+      const sha=git(fixture.repo,['rev-parse','HEAD'])
+      const result=runDeploy(fixture,[sha],{
+        METRAVEL_WEB_OUTPUT:'server',EXPO_PUBLIC_WEB_RUNTIME_SSR:'true',EXPO_PUBLIC_QUEST_WEB_RUNTIME_SSR:'true',
+        STUB_PUBLIC_EVIDENCE:'1',RETAIN_BUNDLE_EVIDENCE:'1'
+      })
+      expect(result.status).toBe(1)
+      expect(result.stdout+result.stderr).toContain('reviewed growth policy reference is missing')
+      const {value,file}=retainedManifest(fixture,sha)
+      expect(value.original_exit_code).toBe(1)
+      expect(value.reference_eligible).toBe(false)
+      expect(value.reasons).toContain('Complete matching budget report unavailable')
+      expect(value.metrics.home_full).toBeNull()
+      expect(JSON.parse(fs.readFileSync(path.join(path.dirname(file),'budget-report.json'),'utf8'))).toMatchObject({
+        verdict:'error',measurement_status:'unavailable',measurements:null
+      })
+      expect(fs.existsSync(fixture.worktree)).toBe(false)
+    } finally {removeDir(fixture.root)}
+  })
+
+  it('rejects a current canonical wrapper selecting a fixture budget instead of the committed policy', () => {
+    const fixture=makeFixture()
+    try {
+      const result=runDeploy(fixture,[],{STUB_BUNDLE_GUARD:'1',STUB_BUNDLE_MAX:'1'})
+      expect(result.status).toBe(1)
+      expect(result.stdout+result.stderr).toContain('canonical build selected alternate budget config')
+      expect(fs.existsSync(fixture.worktree)).toBe(false)
+    } finally {removeDir(fixture.root)}
+  })
+
   it('checks the requested revision using the current operator before capability or build', () => {
     const fixture = makeFixture()
     try {
@@ -300,8 +341,8 @@ describe('scripts/deploy-prod.sh', () => {
     } finally { removeDir(fixture.root) }
   })
 
-  it('retains a complete real budget failure by default before cleanup and preserves exit 1', () => {
-    const fixture = makeFixture()
+  it('retains a complete real historical budget failure by default before cleanup and preserves exit 1', () => {
+    const fixture = makeFixture({ historicalBudgetGuard: true })
     try {
       writeFile(path.join(fixture.repo, 'config/bundle-budget.json'), '{"tolerancePct":0,"chunks":{"entry":{"maxRawKB":10,"maxBrotliBytes":0}},"eager":{"chunks":["entry"],"htmlRoutes":true}}')
       git(fixture.repo, ['add', 'config/bundle-budget.json'])
@@ -768,9 +809,9 @@ describe('scripts/deploy-prod.sh', () => {
   })
 
   it.each([{ max: '1', status: 0, verdict: 'pass' }, { max: '0.1', status: 1, verdict: 'fail' }])(
-    'retains the real $verdict guard report outside its cleaned worktree',
+    'retains the real historical $verdict guard report outside its cleaned worktree',
     ({ max, status, verdict }) => {
-      const fixture = makeFixture()
+      const fixture = makeFixture({ historicalBudgetGuard: true })
       try {
         const sha = git(fixture.repo, ['rev-parse', 'HEAD'])
         const result = runDeploy(fixture, [], { STUB_BUNDLE_GUARD: '1', STUB_BUNDLE_MAX: max, DEPLOY_QUIET: '1' })
