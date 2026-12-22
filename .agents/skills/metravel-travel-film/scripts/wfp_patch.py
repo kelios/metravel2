@@ -26,6 +26,17 @@ python3 wfp_patch.py <вход.wfp> <выход.wfp> <правки.json>
       копии — HEVC без поворота, исходник может быть H.264 4:2:2 или MOV телефона с поворотом.
       Запись медиатеки без клипов на таймлайне тоже переводится (копия лежала в медиатеке про запас).
       Кеш mediainfo.db не трогается: Filmora прочитает файл заново.
+      "clips": [{"track": 7, "start": 1687.03}] — перевести только эти клипы: у нового файла свои ресурс и запись
+      медиатеки, остальные клипы и звук остаются на исходнике. Так ставится короткая копия размытия на один отрезок
+      длинного файла (копия с момента 440 с исходника — offset -440).
+  {"op": "slip",  "track": 11, "start": 976.6, "src_in": 190.47}
+      клип стоит на месте, меняется только момент исходника: окошко рассказчика ставится на те слова, что звучат
+      (владелица сдвинула перебивку вместе с окошком — губы ушли от речи на 4–13 с, s3 v23, 22.12).
+  {"op": "trim",  "track": 2, "start": 1734.4, "end": 1748.37}
+      конец клипа раньше (музыка длиннее картинки = чёрный хвост в экспорте). Только укорачивает.
+  {"op": "remove", "track": 13, "start": 804.77, "name": "место Хельская коса"}
+      убрать клип с дорожки (плашка осталась после удалённой перебивки). name — подстрока имени файла, сверка обязательна;
+      на главной дорожке видео не применять: останется дыра.
 Времена — секунды таймлайна. Номера дорожек — как у filmora_edl.py (индекс в trackInfos).
 В конце печатается, что сделано; правка, не нашедшая клип, — ошибка, файл не пишется.
 """
@@ -40,6 +51,7 @@ import sys
 import unicodedata
 import uuid
 import zipfile
+from urllib.parse import unquote
 
 U = 1e7
 FPS = 30.0
@@ -197,6 +209,45 @@ def duck(tl, e, extra_map, log):
     log.append(f"duck дорожка {e['track']} {t0:.1f}–{t1:.1f} с: {d:+.1f} дБ на {a:.1f}–{b:.1f} с, кусков {len(new)}")
 
 
+def set_src(c, a, b):
+    """Отрезок исходника клипа [a, b] с: in/out и такие же offset/offsetEnd скорости."""
+    c["inPoint"], c["outPoint"] = tk(a), tk(b)
+    if isinstance(c.get("speed"), dict):
+        c["speed"]["offset"], c["speed"]["offsetEnd"] = round(a, 7), round(b, 7)
+
+
+def slip(tl, e, log):
+    _, c = find_clip(tl, e["track"], e["start"])
+    was, new, length = c["inPoint"] / U, float(e["src_in"]), (c["outPoint"] - c["inPoint"]) / U
+    if new < 0:
+        raise SystemExit(f"slip {e['start']}: src_in меньше нуля")
+    path = "/" + unquote(c["filename"]).split(":", 1)[-1].lstrip("/")
+    dur = float(probe(path)["fmt"].get("duration") or 0)
+    if new + length > dur + 1.0 / FPS:
+        raise SystemExit(f"slip {e['start']}: {new + length:.2f} с дальше конца файла ({dur:.2f} с)")
+    set_src(c, new, new + length)
+    log.append(f"slip дорожка {e['track']} {e['start']:.1f} с: исходник с {was:.2f} → {new:.2f} с")
+
+
+def trim(tl, e, log):
+    _, c = find_clip(tl, e["track"], e["start"])
+    t0, t1, b = c["tlBegin"] / U, c["tlEnd"] / U, snap(e["end"])
+    if not t0 < b < t1:
+        raise SystemExit(f"trim {e['start']}: новый конец {b:.2f} вне клипа {t0:.2f}–{t1:.2f}")
+    set_src(c, c["inPoint"] / U, c["outPoint"] / U - (t1 - b))
+    c["tlEnd"] = tk(b)
+    log.append(f"trim дорожка {e['track']} {t0:.1f} с: конец {t1:.2f} → {b:.2f} с")
+
+
+def remove(tl, e, log):
+    cl, c = find_clip(tl, e["track"], e["start"])
+    name = os.path.basename(unquote(c["filename"]))
+    if unicodedata.normalize("NFC", e["name"]) not in unicodedata.normalize("NFC", name):
+        raise SystemExit(f"remove {e['start']}: на дорожке {e['track']} стоит «{name}», а не «{e['name']}»")
+    cl.remove(c)
+    log.append(f"remove дорожка {e['track']} {c['tlBegin'] / U:.1f}–{c['tlEnd'] / U:.1f} с: {name}")
+
+
 def norm(p):
     return unicodedata.normalize("NFC", p.replace("file:/", "/", 1)).lstrip("/")
 
@@ -224,6 +275,20 @@ FOURCC = {"h264": 875967048, "hevc": 1129727304}           # vidStreamInfo.fourC
 ROT = {0: 0, -90: 1, 270: 1, -180: 2, 180: 2, 90: 3, -270: 3}   # поворот дисплея → код Filmora
 
 
+def clone_source(doc, medias, old, new, made):
+    """Свои ресурс и запись медиатеки для файла new по образцу old (relink с clips). Уже есть — не дублирует."""
+    if not any(isinstance(r, dict) and norm(r.get("filename", "")) == norm(new) for r in doc["resources"]):
+        r = copy.deepcopy(next(r for r in doc["resources"] if isinstance(r, dict) and norm(r.get("filename", "")) == norm(old)))
+        r["sourceUuid"], r["filename"] = str(uuid.uuid4()), file_url(new)
+        doc["resources"].append(r)
+    items = medias["media_items"]
+    if not any(isinstance(i, dict) and norm(i.get("download_url", "")) == norm(new) for i in items.values()):
+        i = copy.deepcopy(next(i for i in items.values() if isinstance(i, dict) and norm(i.get("download_url", "")) == norm(old)))
+        i["id"], i["download_url"] = dashed_id(), new
+        items[i["id"]] = i
+        made.append(i)
+
+
 def relink(doc, tl, medias, extra, e, log):
     old, new = e["from"], e["to"]
     off = float(e.get("offset", 0.0) or 0.0)
@@ -231,10 +296,18 @@ def relink(doc, tl, medias, extra, e, log):
         raise SystemExit(f"нет файла {new}")
     pr = probe(new)
     new_dur = float(pr["fmt"].get("duration") or 0)
+    only, only_items = None, []
+    if e.get("clips"):
+        only = [find_clip(tl, q["track"], q["start"])[1] for q in e["clips"]]
+        for c in only:
+            if norm(c.get("filename", "")) != norm(old):
+                raise SystemExit(f"relink {c['tlBegin'] / U:.1f} с: стоит {os.path.basename(unquote(c['filename']))}, а не {os.path.basename(old)}")
+        clone_source(doc, medias, old, new, only_items)
+    fresh = new if only else old                          # чьё описание пересчитать: своей копии или подменённого файла
     n, moved = 0, []
     for tr in tl["trackInfos"]:
         for c in tr.get("clipList", []):
-            if norm(c.get("filename", "")) == norm(old):
+            if norm(c.get("filename", "")) == norm(old) and (only is None or any(c is q for q in only)):
                 moved.append(c)
                 if off:                                   # копия-окно → исходник: тот же момент, время со сдвигом окна
                     a, b = c["inPoint"] / U + off, c["outPoint"] / U + off
@@ -283,14 +356,14 @@ def relink(doc, tl, medias, extra, e, log):
             if gid and gid in cmap:
                 cmap[gid]["mediaId"] = item_new["id"]
         txt = enc(medias["media_structure"]) + enc(cmap) if "media_structure" in medias else enc(cmap)
-        for k in [k for k, it in medias["media_items"].items() if isinstance(it, dict) and norm(it.get("download_url", "")) == norm(old)]:
+        for k in [k for k, it in medias["media_items"].items() if only is None and isinstance(it, dict) and norm(it.get("download_url", "")) == norm(old)]:
             if k not in txt:                               # запись копии больше никто не держит — убрать
                 del medias["media_items"][k]
     ext = os.path.splitext(new)[1].lower()
     donor = next((r for r in doc.get("resources") or [] if isinstance(r, dict)
                   and os.path.splitext(r.get("filename", ""))[1].lower() == ext), None)
     for r in doc.get("resources") or []:
-        if isinstance(r, dict) and norm(r.get("filename", "")) == norm(old):
+        if isinstance(r, dict) and norm(r.get("filename", "")) == norm(fresh):
             r["filename"] = file_url(new)  # sourceUuid остаётся: клипы ссылаются на ресурс по нему
             r["mediaLength"] = round(float(fm.get("duration", 0)) * U)
             if fm.get("bit_rate"):
@@ -319,15 +392,16 @@ def relink(doc, tl, medias, extra, e, log):
     dur = new_dur
     hit = 1 if item_new is not None else 0
     for it in medias["media_items"].values():
-        if isinstance(it, dict) and norm(it.get("download_url", "")) == norm(old):
+        if isinstance(it, dict) and (any(it is q for q in only_items) if only else norm(it.get("download_url", "")) == norm(old)):
             it.update(download_url=new, name=os.path.splitext(os.path.basename(new))[0], src_md5=md5,
                       media_length=round(dur * 1000) * 10_000)
             hit += 1
     if n == 0 and hit == 0:
         raise SystemExit(f"в проекте нет клипов и записей медиатеки файла {old}")
-    log.append(f"relink {os.path.basename(old)} → {os.path.basename(new)}" + (f" +{off:g} с" if off else "")
-               + f": клипов {n}" + (", ресурс исходника из проекта" if res_new is not None else "")
-               + (", запись медиатеки исходника из проекта" if item_new is not None else f", записей медиатеки {hit}"))
+    log.append(f"relink {os.path.basename(old)} → {os.path.basename(new)}" + (f" {off:+g} с" if off else "")
+               + f": клипов {n}" + (" — только они, остальные на исходнике" if only else
+                                    (", ресурс исходника из проекта" if res_new is not None else "")
+                                    + (", запись медиатеки исходника из проекта" if item_new is not None else f", записей медиатеки {hit}")))
 
 
 def main():
@@ -358,6 +432,12 @@ def main():
                 log.append(f"gain дорожка {e['track']} {e['start']:.1f} с: {g:+.1f} → {g + float(e['db']):+.1f} дБ")
         elif e["op"] == "duck":
             duck(tl, e, extra_map, log)
+        elif e["op"] == "slip":
+            slip(tl, e, log)
+        elif e["op"] == "trim":
+            trim(tl, e, log)
+        elif e["op"] == "remove":
+            remove(tl, e, log)
         elif e["op"] == "relink":
             relink(doc, tl, medias, extra, e, log)
         else:
