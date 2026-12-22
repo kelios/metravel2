@@ -1,5 +1,5 @@
 import { render, fireEvent, within } from '@testing-library/react-native'
-import { Platform, StyleSheet } from 'react-native'
+import { Dimensions, Platform, StyleSheet } from 'react-native'
 import ConfirmDialog from '@/components/ui/ConfirmDialog'
 
 const originalPlatform = Platform.OS
@@ -92,7 +92,8 @@ describe('ConfirmDialog', () => {
     )
 
     // Paper вешает наш `style` на surface внутри своей Modal-обёртки.
-    expect(flattenStyle(getByTestId('confirm-dialog-surface').props.style).maxHeight).toBe('85%')
+    expect(flattenStyle(getByTestId('confirm-dialog-surface').props.style).maxHeight)
+      .toBe(Math.round(Dimensions.get('window').height * 0.85))
     expect(flattenStyle(getByTestId('confirm-dialog-message').props.style).flexShrink).toBe(1)
     expect(within(getByTestId('confirm-dialog-message')).getByText(LONG_MESSAGE)).toBeTruthy()
     expect(within(getByTestId('confirm-dialog-message')).queryByText('Удалить')).toBeNull()
@@ -100,6 +101,27 @@ describe('ConfirmDialog', () => {
     // Кнопки по-прежнему смонтированы и кликабельны при любой длине сообщения.
     await fireEvent.press(getByText('Удалить'))
     expect(defaultProps.onConfirm).toHaveBeenCalledTimes(1)
+  })
+
+  // Paper на iOS рисует диалог двумя слоями: ширина достаётся внешнему, потолки —
+  // внутреннему. Процент внутреннего слоя считался бы от внешнего, панель выходила
+  // ниже содержимого, и сообщение сжималось до одной строки.
+  it('sizes both native surface layers with window numbers, not percentages', async () => {
+    const { getByTestId } = await render(<ConfirmDialog {...defaultProps} />)
+    const window = Dimensions.get('window')
+    const outer = flattenStyle(getByTestId('confirm-dialog-surface-outer-layer').props.style)
+    const inner = flattenStyle(getByTestId('confirm-dialog-surface').props.style)
+
+    expect(typeof outer.width).toBe('number')
+    expect(outer.width as number).toBeGreaterThan(0)
+    expect(outer.width as number).toBeLessThanOrEqual(window.width)
+    expect(inner.maxHeight).toBe(Math.round(window.height * 0.85))
+    expect(inner.maxWidth).toBeUndefined()
+    for (const layer of [outer, inner]) {
+      for (const key of ['width', 'maxWidth', 'maxHeight', 'height']) {
+        expect(typeof layer[key]).not.toBe('string')
+      }
+    }
   })
 })
 
