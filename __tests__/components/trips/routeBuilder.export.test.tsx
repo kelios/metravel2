@@ -172,6 +172,10 @@ describe('RouteBuilder route download', () => {
     expect(within(gpx).getByText('Поделиться GPX')).toBeTruthy()
     expect(within(kml).getByText('Поделиться KML')).toBeTruthy()
     expect(block.queryByText('GPX')).toBeNull()
+    // #5313: внутри кнопки только подпись — с иконкой пара не помещается в ряд на 320 (BE).
+    for (const button of [gpx, kml]) {
+      expect((button.children[0] as typeof gpx).children).toHaveLength(1)
+    }
     // Один вариант и одинаковое растяжение — одинаковые кнопки.
     const gpxStyle = StyleSheet.flatten(gpx.props.style)
     expect(gpxStyle).toMatchObject({ flexGrow: 1, flexShrink: 1 })
