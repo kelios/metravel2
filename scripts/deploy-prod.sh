@@ -42,6 +42,10 @@ fi
 
 TARGET="${1:-origin/main}"
 DEPLOY="${DEPLOY:-1}"
+if [[ -n "${BUNDLE_PACKING_REPLAY_DRY:-}" && ( "${BUNDLE_PACKING_REPLAY_DRY}" != "1" || "$DEPLOY" != "0" ) ]]; then
+  echo "❌ Stable packing replay is permitted only for DEPLOY=0" >&2
+  exit 1
+fi
 # Кэш трансформов Metro переживает worktree (#2982): путь проекта у выката
 # всегда один и тот же, ключ кэша покрывает каждый вход трансформа
 # (scripts/lib/metroCacheInputs.js), а build-prod.sh сам чистит каталог при

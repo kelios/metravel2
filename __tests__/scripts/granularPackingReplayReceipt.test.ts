@@ -1,0 +1,152 @@
+/** @jest-environment node */
+const fs = require('node:fs')
+const path = require('node:path')
+const childProcess = require('node:child_process')
+const crypto = require('node:crypto')
+const packing = require('../../scripts/lib/granularPackingReference')
+const evidence = require('../../scripts/lib/productionBundleEvidence')
+const toolchain = require('../../scripts/lib/metroCacheInputs')
+
+describe('reviewed dry stable packing replay receipt', () => {
+  const root = '/fixture/canon/worktrees/deploy-prod'
+  const canonical = '/fixture/canon/project'
+  const sha = 'a'.repeat(40), currentSha = 'b'.repeat(40)
+  const run = 'c'.repeat(32), currentRun = 'd'.repeat(32)
+  const archive = sha + '-20261222T123456789Z-3'
+  const dir = path.join(canonical, '.codex-temp/deploy/bundle-artifacts', archive)
+  const descriptor = path.join(root, 'config/granular-packing-reference.json')
+  const manifestPath = path.join(dir, 'manifest.json')
+  const contextPath = path.join(root, evidence.CONTEXT_FILE)
+  const reportPath = path.join(dir, 'budget-report.json')
+  const graphPath = path.join(dir, 'granular-packing-reference.json')
+  const hash = (bytes: Buffer) => crypto.createHash('sha256').update(bytes).digest('hex')
+  const bytes = (value: unknown) => Buffer.from(JSON.stringify(value) + '\n')
+  const saved = { dry: process.env.BUNDLE_PACKING_REPLAY_DRY, run: process.env.BUNDLE_BUDGET_RUN_ID }
+  let files: Map<string, Buffer>
+  let committed: Buffer
+  let before: any, current: any, report: any
+  let manifest: any, receipt: any
+  const reseal = () => {
+    files.set(manifestPath, bytes(manifest))
+    receipt.variants['assistant-off'].manifest_sha256 = hash(files.get(manifestPath)!)
+    files.set(descriptor, bytes(receipt))
+    committed = files.get(descriptor)!
+  }
+  beforeEach(() => {
+    process.env.BUNDLE_PACKING_REPLAY_DRY = '1'
+    process.env.BUNDLE_BUDGET_RUN_ID = currentRun
+    files = new Map()
+    const flags = { NODE_ENV: 'production', METRAVEL_WEB_OUTPUT: 'server', EXPO_WEB_BUILD_MINIFY: 'true', EXPO_PUBLIC_AI_ASSISTANT: '<unset>' }
+    // Real context validation has its own fixtures. Here the boundary consumes
+    // an already shaped context; all archive bytes and their digests are real.
+    before = { contract: evidence.CONTRACT, source_sha: sha, run_id: run, source_dirty: false,
+      layout: { canonical: true }, node: process.version, flags,
+      browser_input_fingerprint: '1'.repeat(64), compiled_env_fingerprint: '2'.repeat(64),
+      prod_env_fingerprint: '3'.repeat(64), compiler_env_contract: 'test',
+      budget_fingerprint: '4'.repeat(64), toolchain_fingerprint: '5'.repeat(64), expo_public_config_fingerprint: '6'.repeat(64) }
+    current = { ...before, source_sha: currentSha, run_id: currentRun,
+      layout: { canonical: true, project_root: root, canonical_root: canonical, dependency_root: path.join(canonical,'node_modules'),
+        expected_project_root: root, expected_dependency_root: path.join(canonical,'node_modules') } }
+    jest.spyOn(evidence, 'shapeContext').mockImplementation((value: unknown) => value)
+    jest.spyOn(evidence, 'browserInputFingerprint').mockReturnValue(before.browser_input_fingerprint)
+    jest.spyOn(toolchain, 'getToolchainRevision').mockReturnValue(before.toolchain_fingerprint)
+    const mod = { path: root + '/index.js', dependencies: new Map(), output: [{ type: 'js/module', data: { code: 'factory' } }] }
+    const group = { ownerEntries: 1n, modules: new Set([mod]) }
+    const graph = packing.capturePackingGraph({ entryPoints: [{ module: mod, kind: 'initial' }],
+      rawAtoms: [group], chunks: [group], dependentEntriesByModule: new Map([[mod, 1n]]),
+      requiredChunksByEntryPath: new Map([[mod.path, [group]]]) }, { projectRoot: root, dependencyRoot: current.layout.dependency_root },
+      [{ type: 'js', filename: 'entry.js', source: 'factory', metadata: { modulePaths: [mod.path], entryChunks: { [mod.path]: [] } } }])
+    const graphBytes = bytes({ ...packing.contextIdentity(before), graph })
+    files.set(graphPath, graphBytes)
+    const marker = bytes({ sha, dirty: false })
+    const script = Buffer.from('script')
+    files.set(path.join(dir, 'client/.build-source.json'), marker)
+    files.set(path.join(dir, 'client/_expo/static/js/web/entry.js'), script)
+    report = { sha, build_run_id: run, dirty: false, measurement_status: 'complete', verdict: 'pass',
+      errors: [], breaches: [], growth: { pass: true, variant: 'assistant-off' }, config: { fingerprint: before.budget_fingerprint },
+      measurements: { files: { 'entry.js': { raw: script.length } },
+        eager: { route_variants: { 'assistant.html': { emitted: false, documents: [{ rendered: false, initial_script: false }] } } } } }
+    files.set(reportPath, bytes(report))
+    manifest = { reference_eligible: true, original_exit_code: 0, reasons: [], source_sha: sha, context: before,
+      report_sha256: hash(files.get(reportPath)!), granular_packing_reference: { file: 'granular-packing-reference.json', bytes: graphBytes.length, sha256: hash(graphBytes) },
+      files: { '.build-source.json': { raw: marker.length, sha256: hash(marker) },
+        '_expo/static/js/web/entry.js': { raw: script.length, sha256: hash(script) } } }
+    receipt = { schema: 'reviewed-dry-granular-packing-reference-v1', task: 5344, variants: { 'assistant-off': {
+      source_sha: sha, build_run_id: run, manifest_sha256: '', report_sha256: manifest.report_sha256,
+      graph_sha256: hash(graphBytes), graph_bytes: graphBytes.length, archive }, 'assistant-on': {} } }
+    files.set(contextPath, bytes(current))
+    reseal()
+    jest.spyOn(fs, 'realpathSync').mockImplementation((file: string) => file === path.join(root,'node_modules') ? path.join(canonical,'node_modules') : file)
+    jest.spyOn(fs, 'lstatSync').mockImplementation((file: string) => ({ isFile: () => files.has(file), size: files.get(file)?.length ?? 0 }))
+    jest.spyOn(fs, 'readFileSync').mockImplementation((file: string) => {
+      if (!files.has(file)) throw new Error('fixture absent')
+      return files.get(file)
+    })
+    jest.spyOn(childProcess, 'execFileSync').mockImplementation((_git: string, args: string[]) => {
+      if (args[0] === 'rev-parse') return Buffer.from((args[1] === '--git-common-dir' ? path.join(canonical,'.git') : currentSha) + '\n')
+      if (args[0] === 'status') return Buffer.alloc(0)
+      if (args[0] === 'show') return committed
+      if (args[0] === 'merge-base') return Buffer.alloc(0)
+      throw new Error('unexpected fixture command')
+    })
+  })
+  afterEach(() => {
+    jest.restoreAllMocks()
+    if (saved.dry === undefined) delete process.env.BUNDLE_PACKING_REPLAY_DRY
+    else process.env.BUNDLE_PACKING_REPLAY_DRY = saved.dry
+    if (saved.run === undefined) delete process.env.BUNDLE_BUDGET_RUN_ID
+    else process.env.BUNDLE_BUDGET_RUN_ID = saved.run
+  })
+  // Require before installing fs spies: Jest's module loader itself uses fs.
+  const { loadStablePackingReplay } = require('../../scripts/lib/granularPackingReplayReceipt')
+  it('is absent by default without reading any archive', () => {
+    delete process.env.BUNDLE_PACKING_REPLAY_DRY
+    expect(loadStablePackingReplay(root)).toBeUndefined()
+    expect(fs.readFileSync).not.toHaveBeenCalled()
+  })
+  it('loads only the exact committed, complete canonical matching archive', () => {
+    expect(loadStablePackingReplay(root)?.graph.schema).toBe(packing.SCHEMA)
+  })
+  it.each(['descriptor', 'graph', 'report', 'client'])('rejects tampered %s bytes', (part: string) => {
+    const candidates: Record<string, string> = { descriptor, graph: graphPath, report: reportPath, client: path.join(dir, 'client/_expo/static/js/web/entry.js') }
+    const file = candidates[part]
+    files.set(file, Buffer.concat([files.get(file)!, Buffer.from(' ')]))
+    expect(loadStablePackingReplay(root)).toBeUndefined()
+  })
+  it('rejects unrelated source even with intact receipt', () => {
+    const original = (childProcess.execFileSync as jest.Mock).getMockImplementation()!
+    ;(childProcess.execFileSync as jest.Mock).mockImplementation((...args: [string, string[]]) => {
+      if (args[1][0] === 'merge-base') throw new Error('not ancestor')
+      return original(...args)
+    })
+    expect(loadStablePackingReplay(root)).toBeUndefined()
+  })
+  it('rejects a forged canonical root, stale source fingerprint or toolchain', () => {
+    files.set(contextPath, bytes({ ...current, layout: { ...current.layout, canonical_root: '/external' } }))
+    expect(loadStablePackingReplay(root)).toBeUndefined()
+    files.set(contextPath, bytes({ ...current, browser_input_fingerprint: '0'.repeat(64) }))
+    expect(loadStablePackingReplay(root)).toBeUndefined()
+    files.set(contextPath, bytes(current))
+    ;(toolchain.getToolchainRevision as jest.Mock).mockReturnValue('0'.repeat(64))
+    expect(loadStablePackingReplay(root)).toBeUndefined()
+  })
+  it('rejects live dirty checkout despite clean private context', () => {
+    const original = (childProcess.execFileSync as jest.Mock).getMockImplementation()!
+    ;(childProcess.execFileSync as jest.Mock).mockImplementation((...args: [string, string[]]) => {
+      if (args[1][0] === 'status') return Buffer.from(' M metro.config.js\n')
+      return original(...args)
+    })
+    expect(loadStablePackingReplay(root)).toBeUndefined()
+  })
+  it('rejects current variant/environment drift and failed historical report', () => {
+    files.set(contextPath, bytes({ ...current, compiled_env_fingerprint: '0'.repeat(64) }))
+    expect(loadStablePackingReplay(root)).toBeUndefined()
+    files.set(contextPath, bytes(current))
+    report.verdict = 'fail'
+    files.set(reportPath, bytes(report))
+    manifest.report_sha256 = hash(files.get(reportPath)!)
+    receipt.variants['assistant-off'].report_sha256 = manifest.report_sha256
+    reseal()
+    expect(loadStablePackingReplay(root)).toBeUndefined()
+  })
+})

@@ -1,0 +1,24 @@
+{
+  "schema": "reviewed-dry-granular-packing-reference-v1",
+  "task": 5344,
+  "variants": {
+    "assistant-off": {
+      "source_sha": "892ac00597505734492e76d1340f903cefe7ac0a",
+      "build_run_id": "217886f3573243c304e2d66f397b5973",
+      "report_sha256": "7f352ddddac257a0e77044e3c6b60dd30836fdc21bb734767eaa367785a1fac5",
+      "manifest_sha256": "9a0e2e013648ab2a65f84f3f7609f49aa6daf36709f76a479b06b25884e3821a",
+      "graph_sha256": "612ced6a4873916f6b8528b10b0e33b53762064abc5eee6c61575e2d900e43aa",
+      "graph_bytes": 3386394,
+      "archive": "892ac00597505734492e76d1340f903cefe7ac0a-20261222T221316406Z-16875"
+    },
+    "assistant-on": {
+      "source_sha": "892ac00597505734492e76d1340f903cefe7ac0a",
+      "build_run_id": "833d4344f7edf05915c0849594ff5e8e",
+      "report_sha256": "cd2e82fca6907d9bde7ebd73b59a73271f6aaa7b371b49a509d5dbfef9bca936",
+      "manifest_sha256": "45d714f1f1016779d7deb4b2062930cc7e858e12093a5dfb7399627b2e8ee9f0",
+      "graph_sha256": "31d479c993dbe5d2781f4a9f1ddc0a6c4859ee336fe26e1ec136386a1b07261e",
+      "graph_bytes": 3408026,
+      "archive": "892ac00597505734492e76d1340f903cefe7ac0a-20261222T221427228Z-32245"
+    }
+  }
+}

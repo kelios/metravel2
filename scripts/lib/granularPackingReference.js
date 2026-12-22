@@ -423,4 +423,4 @@ function archivePackingReference(worktree, archive, context, report, exitCode) {
   } catch { return null }
 }
 
-module.exports = { SCHEMA, LIMIT, capturePackingGraph, captureSelectedPacking, archivePackingReference, matchStablePackingGroups }
+module.exports = { SCHEMA, LIMIT, capturePackingGraph, captureSelectedPacking, archivePackingReference, matchStablePackingGroups, isPackingGraphValid, contextIdentity }

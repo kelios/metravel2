@@ -1,6 +1,12 @@
 #!/bin/bash
 set -Eeuo pipefail
 IFS=$'\n\t'
+# #5344: opt-in experiment only under the normal canonical dry wrapper.
+# Never publish a replay experiment through this release command.
+if [[ -n "${BUNDLE_PACKING_REPLAY_DRY:-}" && ( "${BUNDLE_PACKING_REPLAY_DRY}" != "1" || "${DEPLOY:-1}" != "0" ) ]]; then
+  echo "❌ Stable packing replay is permitted only for DEPLOY=0" >&2
+  exit 1
+fi
 
 # Keep the build mutex for the complete build + SEO + deploy lifecycle. The
 # inner invocation and build-web-safe.js inherit MT_BUILD_LOCK_OWNED=1.
@@ -671,6 +677,10 @@ for arg in "$@"; do
 done
 ENV="${ENV:-prod}"
 DEPLOY="${DEPLOY:-1}"
+if [[ -n "${BUNDLE_PACKING_REPLAY_DRY:-}" && ( "${BUNDLE_PACKING_REPLAY_DRY}" != "1" || "$DEPLOY" != "0" ) ]]; then
+  echo "❌ Stable packing replay is permitted only for DEPLOY=0" >&2
+  exit 1
+fi
 node -e 'require("./scripts/lib/webOutput").resolveWebOutput()'
 if [[ "${EXPO_PUBLIC_QUEST_WEB_RUNTIME_SSR:-false}" == "true" ]]; then SSR_CODE_RELEASE=1; fi
 if [[ "$SSR_CODE_RELEASE" == "1" && "$ENV" != "prod" ]]; then

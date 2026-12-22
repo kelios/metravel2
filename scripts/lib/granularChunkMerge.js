@@ -733,6 +733,9 @@ function mergeGranularChunkPlan(plan, context, { routeForeignBudgetBytes = ROUTE
   // One bounded extra plan only after ordinary/rescue selection. The graph
   // is a soft preference, not authority to change request/foreign/payload pins.
   // Real canonical off/on guards still measure the exact selected output.
+  if (stableReference === undefined && process.env.BUNDLE_PACKING_REPLAY_DRY === '1') {
+    stableReference = require('./granularPackingReplayReceipt').loadStablePackingReplay(root)
+  }
   if (stableReference && pins && routeForeignBudgetBytes >= 0) {
     try {
       const match = packingReference.matchStablePackingGroups(plan, stableReference.roots, stableReference.graph)
@@ -749,7 +752,10 @@ function mergeGranularChunkPlan(plan, context, { routeForeignBudgetBytes = ROUTE
           chunks.length <= baseline.requiredChunksByEntryPath.get(entry).length)
         if (candidate.length <= packedChunks.length && sameOrFewerEntryRequests &&
             candidateRequests.every((count, index) => count <= baselineRequests[index] && count <= pins[index]) &&
-            preference.score(proposed) > preference.score(baseline)) packedChunks = candidate
+            preference.score(proposed) > preference.score(baseline)) {
+          packedChunks = candidate
+          if (process.env.BUNDLE_PACKING_REPLAY_DRY === '1') console.info('[granular-chunks] dry stable packing candidate selected')
+        }
       }
     } catch { /* Optional reference cannot replace a valid ordinary plan. */ }
   }
