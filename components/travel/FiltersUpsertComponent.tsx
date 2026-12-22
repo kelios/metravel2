@@ -22,7 +22,7 @@ import { useResponsive } from '@/hooks/useResponsive';
 import { normalizeHttpOrInternalUrl, openExternalUrlInNewTab } from '@/utils/externalLinks';
 import { webLinkPressProps } from '@/components/ui/webLinkPressProps';
 import { normalizeUpsertFilterDictionaries } from '@/api/filterDictionaries';
-import { parseTravelStatusDateParts, useTravelStatus, setTravelStatus } from '@/stores/travelStatusStore';
+import { loadExplicitTravelStatus, parseTravelStatusDateParts, useTravelStatus, setTravelStatus } from '@/stores/travelStatusStore';
 import { useAuthStore } from '@/stores/authStore';
 import { translate as i18nT } from '@/i18n'
 import { isPhoneLayout } from '@/utils/phoneLayout';
@@ -116,15 +116,19 @@ const FiltersUpsertComponent: React.FC<FiltersComponentProps> = ({
         ? travelStatusEntries.find((e) => String(e.id) === String(form.id))
         : undefined;
 
+    // useTravelStatus только читает кэш. Без этой загрузки поле «Дата, когда
+    // был(а)» пустовало, пока автор не откроет календарь или профиль.
+    const editedTravelId = formData?.id;
     useEffect(() => {
-        if (!formData?.id) return;
-        if (formData.visitedDate) return;
-        const currentVisitedDate = currentCalendarStatus?.status === 'visited'
-            ? currentCalendarStatus.visitedDate
-            : undefined;
-        if (!currentVisitedDate) return;
-        handleFieldChange('visitedDate', currentVisitedDate);
-    }, [currentCalendarStatus?.status, currentCalendarStatus?.visitedDate, formData?.id, formData?.visitedDate, handleFieldChange]);
+        if (!editedTravelId || !showAdditionalFields) return;
+        void loadExplicitTravelStatus(userId);
+    }, [editedTravelId, showAdditionalFields, userId]);
+
+    // Дата только показывается, в форму не пишется: иначе открытие шага
+    // запускало бы автосохранение всей статьи без правок автора.
+    const savedVisitedDate = currentCalendarStatus?.status === 'visited'
+        ? currentCalendarStatus.visitedDate ?? ''
+        : '';
 
     const openPreview = useCallback(() => {
         const url = buildTravelPath(form?.slug, { encode: false });
@@ -169,7 +173,9 @@ const FiltersUpsertComponent: React.FC<FiltersComponentProps> = ({
     const handleVisitedDateChange = useCallback((value: string) => {
         const normalized = value.trim();
         handleFieldChange('visitedDate', normalized);
-        if (!form?.id || !parseTravelStatusDateParts(normalized)) return;
+        // Пустое поле снимает сохранённую дату; отметка «был» остаётся.
+        const clearsSavedDate = !normalized && Boolean(savedVisitedDate);
+        if (!form?.id || (!clearsSavedDate && !parseTravelStatusDateParts(normalized))) return;
         void setTravelStatus(
             {
                 id: form.id,
@@ -185,14 +191,14 @@ const FiltersUpsertComponent: React.FC<FiltersComponentProps> = ({
                 country: travelDataOld?.countryName || undefined,
                 city: travelDataOld?.cityName || undefined,
                 status: 'visited',
-                visitedDate: normalized,
+                visitedDate: normalized || undefined,
                 travelYear: form.year,
                 travelMonth: form.month,
                 travelMonthName: travelDataOld?.monthName,
             },
             userId
         );
-    }, [form?.id, form?.name, form?.slug, form?.travel_image_thumb_url, form?.travel_image_thumb_small_url, form?.year, form?.month, handleFieldChange, travelDataOld, userId]);
+    }, [form?.id, form?.name, form?.slug, form?.travel_image_thumb_url, form?.travel_image_thumb_small_url, form?.year, form?.month, handleFieldChange, savedVisitedDate, travelDataOld, userId]);
 
     if (isLoading) {
         return (
@@ -412,7 +418,7 @@ const FiltersUpsertComponent: React.FC<FiltersComponentProps> = ({
     }
 
     function renderVisitedDateInput() {
-        const value = String(form.visitedDate ?? '');
+        const value = String(form.visitedDate || savedVisitedDate);
 
         return (
             <View style={styles.inputGroup}>

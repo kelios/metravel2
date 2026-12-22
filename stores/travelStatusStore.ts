@@ -395,6 +395,82 @@ const writeEntries = (userId: string | null, entries: TravelStatusEntry[]): void
   getActiveQueryClient()?.setQueryData(queryKeys.travelStatus(userId), entries)
 }
 
+// Локальные изменения, о которых ответ сервера может ещё не знать. GET, начатый
+// до изменения или во время его отправки, не должен затирать свежую запись.
+type StatusMutations = {
+  seq: number
+  lastById: Map<string, number>
+  pendingById: Map<string, number>
+  // Последнее известное серверное значение записи, пока её изменение в пути:
+  // к нему откатывается неудачная отправка.
+  confirmedById: Map<string, { entry: TravelStatusEntry | null; seq: number }>
+}
+const mutationsByUser = new Map<string, StatusMutations>()
+
+const getMutations = (userId: string | null): StatusMutations => {
+  const key = String(userId)
+  let mutations = mutationsByUser.get(key)
+  if (!mutations) {
+    mutations = { seq: 0, lastById: new Map(), pendingById: new Map(), confirmedById: new Map() }
+    mutationsByUser.set(key, mutations)
+  }
+  return mutations
+}
+
+/** Записывает статус (или удаление) в кэш и на сервер; при ошибке откатывает только эту запись. */
+const mutateEntry = async (
+  userId: string | null,
+  id: string | number,
+  nextEntry: TravelStatusEntry | null,
+  sync: () => Promise<void>,
+): Promise<void> => {
+  const key = String(id)
+  const mutations = getMutations(userId)
+  const token = ++mutations.seq
+  mutations.lastById.set(key, token)
+  mutations.pendingById.set(key, (mutations.pendingById.get(key) ?? 0) + 1)
+
+  const replaceEntry = (entry: TravelStatusEntry | null) => {
+    const others = readEntries(userId).filter((e) => String(e.id) !== key)
+    writeEntries(userId, entry ? [...others, entry] : others)
+  }
+  if (!mutations.confirmedById.has(key)) {
+    mutations.confirmedById.set(key, { entry: getTravelStatus(userId, id) ?? null, seq: 0 })
+  }
+  replaceEntry(nextEntry)
+  try {
+    await sync()
+    mutations.confirmedById.set(key, { entry: nextEntry, seq: ++mutations.seq })
+  } catch (error) {
+    if (mutations.lastById.get(key) === token) replaceEntry(mutations.confirmedById.get(key)?.entry ?? null)
+    throw error
+  } finally {
+    const pending = (mutations.pendingById.get(key) ?? 1) - 1
+    if (pending > 0) mutations.pendingById.set(key, pending)
+    else {
+      mutations.pendingById.delete(key)
+      mutations.confirmedById.delete(key)
+    }
+    // Более новое изменение той же записи сохраняет свой номер.
+    if (mutations.lastById.get(key) === token) mutations.lastById.set(key, ++mutations.seq)
+  }
+}
+
+/** Пишет загруженное с сервера, сохраняя записи, изменённые после `startedAt`. */
+const writeLoadedEntries = (userId: string, entries: TravelStatusEntry[], startedAt: number): void => {
+  const { lastById, pendingById, confirmedById } = getMutations(userId)
+  pendingById.forEach((_count, key) => {
+    if ((confirmedById.get(key)?.seq ?? 0) > startedAt) return
+    confirmedById.set(key, { entry: entries.find((entry) => String(entry.id) === key) ?? null, seq: startedAt })
+  })
+  const changedLocally = ({ id }: TravelStatusEntry) =>
+    pendingById.has(String(id)) || (lastById.get(String(id)) ?? 0) > startedAt
+  writeEntries(userId, [
+    ...entries.filter((entry) => !changedLocally(entry)),
+    ...readEntries(userId).filter(changedLocally),
+  ])
+}
+
 /** Реактивное чтение статусов текущего пользователя (гость = null отдельный ключ). */
 export function useTravelStatus(): TravelStatusEntry[] {
   const { userId } = useAuth((auth) => ({ userId: auth.userId }))
@@ -419,21 +495,15 @@ export async function setTravelStatus(
   entry: Omit<TravelStatusEntry, 'addedAt'>,
   userId: string | null,
 ): Promise<void> {
-  const previous = readEntries(userId)
-  const existing = previous.find((e) => String(e.id) === String(entry.id))
+  const existing = getTravelStatus(userId, entry.id)
   const newEntry: TravelStatusEntry = normalizeStatusDates({
     ...entry,
     isAuthoredTravel: entry.isAuthoredTravel ?? existing?.isAuthoredTravel,
     addedAt: existing?.addedAt ?? Date.now(),
   })
-  writeEntries(userId, [
-    ...previous.filter((e) => String(e.id) !== String(entry.id)),
-    newEntry,
-  ])
   try {
-    await syncStatusToServer(newEntry, userId)
+    await mutateEntry(userId, entry.id, newEntry, () => syncStatusToServer(newEntry, userId))
   } catch (error) {
-    writeEntries(userId, previous)
     devError('Ошибка сохранения статуса путешествия:', error)
     throw error
   }
@@ -444,14 +514,42 @@ export async function removeTravelStatus(
   id: string | number,
   userId: string | null,
 ): Promise<void> {
-  const previous = readEntries(userId)
-  writeEntries(userId, previous.filter((e) => String(e.id) !== String(id)))
   try {
-    await syncRemoveStatusFromServer(id, userId)
+    await mutateEntry(userId, id, null, () => syncRemoveStatusFromServer(id, userId))
   } catch (error) {
-    writeEntries(userId, previous)
     devError('Ошибка удаления статуса путешествия:', error)
     throw error
+  }
+}
+
+const fetchExplicitTravelStatusEntries = async (userId: string): Promise<TravelStatusEntry[]> => {
+  const { fetchUserTravelStatuses } = await getUserApi()
+  return (await fetchUserTravelStatuses(userId, { perPage: 9999 }))
+    .map(normalizeServerStatusEntry)
+    .filter((item): item is TravelStatusEntry => item !== null)
+}
+
+/**
+ * Лёгкая догрузка для редактора статьи: только явные статусы, одним запросом,
+ * без постраничного чтения всех авторских путешествий. Авторские записи из кэша
+ * сохраняются; при сбое кэш остаётся как был.
+ */
+export async function loadExplicitTravelStatus(userId: string | null): Promise<void> {
+  if (!userId || !getActiveQueryClient()) return
+  const startedAt = getMutations(userId).seq
+  try {
+    const explicitEntries = await fetchExplicitTravelStatusEntries(userId)
+    const explicitIds = new Set(explicitEntries.map((entry) => String(entry.id)))
+    // Дата у авторской записи приходит из явного статуса. Сервер его больше не
+    // отдаёт (удалён на другом устройстве) — дата из кэша устарела.
+    const authoredEntries = readEntries(userId)
+      .filter((entry) => entry.isAuthoredTravel)
+      .map((entry) => explicitIds.has(String(entry.id))
+        ? entry
+        : { ...entry, plannedDate: undefined, visitedDate: undefined, wishlistDate: undefined })
+    writeLoadedEntries(userId, mergeStatusAndAuthoredEntries(explicitEntries, authoredEntries), startedAt)
+  } catch (error) {
+    devWarn('Не удалось загрузить статусы путешествий для редактора:', error)
   }
 }
 
@@ -472,14 +570,12 @@ export async function loadTravelStatus(userId: string | null): Promise<boolean> 
   if (!getActiveQueryClient()) return false
 
   // Фолбэк явных статусов — текущий кэш (как локальные в старом loadLocal).
+  const startedAt = getMutations(userId).seq
   const cachedEntries = readEntries(userId)
   let explicitEntries: TravelStatusEntry[] = cachedEntries
   let explicitFromServer = false
   try {
-    const { fetchUserTravelStatuses } = await getUserApi()
-    explicitEntries = (await fetchUserTravelStatuses(userId, { perPage: 9999 }))
-      .map(normalizeServerStatusEntry)
-      .filter((item): item is TravelStatusEntry => item !== null)
+    explicitEntries = await fetchExplicitTravelStatusEntries(userId)
     explicitFromServer = true
   } catch (error) {
     devWarn('Не удалось синхронизировать явные статусы путешествий с сервером:', error)
@@ -497,6 +593,6 @@ export async function loadTravelStatus(userId: string | null): Promise<boolean> 
     devWarn('Не удалось загрузить авторские путешествия для календаря:', error)
   }
 
-  writeEntries(userId, mergeStatusAndAuthoredEntries(explicitEntries, authoredEntries))
+  writeLoadedEntries(userId, mergeStatusAndAuthoredEntries(explicitEntries, authoredEntries), startedAt)
   return explicitFromServer
 }

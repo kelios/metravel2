@@ -46,6 +46,7 @@ import {
   setTravelStatus,
   removeTravelStatus,
   loadTravelStatus,
+  loadExplicitTravelStatus,
   getTravelStatusCalendarDate,
   parseTravelStatusDateParts,
 } from '@/stores/travelStatusStore'
@@ -491,6 +492,77 @@ describe('loadTravelStatus', () => {
     expect(entriesOf('77')).toEqual([
       expect.objectContaining({ id: 5, title: 'Локальный поход', status: 'visited' }),
     ])
+  })
+})
+
+describe('загрузка статусов и одновременные изменения', () => {
+  const serverItem = (id: number, visitedDate: string) => ({
+    travel_id: id, status: 'visited', planned_date: null, visited_date: visitedDate,
+    added_at: '2026-05-20T10:00:00Z', updated_at: null,
+    travel: { id, name: `Travel ${id}`, slug: `t-${id}`, url: `/travels/t-${id}`, travel_image_thumb_url: '', countryName: '' },
+  })
+  const dateOf = (id: number) => entriesOf('7').find((e) => e.id === id)?.visitedDate
+
+  it.each([
+    ['loadExplicitTravelStatus', loadExplicitTravelStatus],
+    ['loadTravelStatus', loadTravelStatus],
+  ])('%s: ответ, начатый до ввода даты, не затирает новую дату', async (_name, load) => {
+    let respond: (items: unknown[]) => void = () => {}
+    fetchUserTravelStatuses.mockReturnValueOnce(new Promise((resolve) => { respond = resolve }))
+    const loading = load('7')
+    await setTravelStatus(makeEntry(1, 'visited', { visitedDate: '2026-05-02' }), '7')
+    respond([serverItem(1, '2026-03-14'), serverItem(2, '2026-04-01')])
+    await loading
+    expect(dateOf(1)).toBe('2026-05-02')
+    expect(dateOf(2)).toBe('2026-04-01')
+  })
+
+  it('загрузка во время отправки не затирает дату, ошибка отправки откатывает только её', async () => {
+    let fail: (error: Error) => void = () => {}
+    upsertUserTravelStatus.mockReturnValueOnce(new Promise((_resolve, reject) => { fail = reject }))
+    const saving = setTravelStatus(makeEntry(1, 'visited', { visitedDate: '2026-05-02' }), '7')
+    fetchUserTravelStatuses.mockResolvedValueOnce([serverItem(2, '2026-04-01')])
+    await loadExplicitTravelStatus('7')
+    expect(dateOf(1)).toBe('2026-05-02')
+    fail(new Error('500'))
+    await expect(saving).rejects.toThrow('500')
+    expect(entriesOf('7').map((e) => e.id)).toEqual([2])
+  })
+
+  it('две ошибки подряд возвращают последнюю сохранённую дату', async () => {
+    await setTravelStatus(makeEntry(1, 'visited', { visitedDate: '2026-03-14' }), '7')
+    const fails: Array<(error: Error) => void> = []
+    const pendingPost = () => new Promise((_resolve, reject) => { fails.push(reject) })
+    upsertUserTravelStatus.mockImplementationOnce(pendingPost).mockImplementationOnce(pendingPost)
+    const first = setTravelStatus(makeEntry(1, 'visited', { visitedDate: '2026-05-01' }), '7')
+    const second = setTravelStatus(makeEntry(1, 'visited', { visitedDate: '2026-05-02' }), '7')
+    const settled = Promise.allSettled([first, second])
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    fails.forEach((fail) => fail(new Error('500')))
+    await settled
+    expect(dateOf(1)).toBe('2026-03-14')
+  })
+
+  it('ошибка отправки возвращает дату, загруженную за это время', async () => {
+    let fail: (error: Error) => void = () => {}
+    upsertUserTravelStatus.mockReturnValueOnce(new Promise((_resolve, reject) => { fail = reject }))
+    fetchUserTravelStatuses.mockResolvedValueOnce([serverItem(1, '2026-03-14')])
+    const loading = loadExplicitTravelStatus('7')
+    const saving = setTravelStatus(makeEntry(1, 'visited', { visitedDate: '2026-05-02' }), '7')
+    await loading
+    expect(dateOf(1)).toBe('2026-05-02')
+    fail(new Error('500'))
+    await expect(saving).rejects.toThrow('500')
+    expect(dateOf(1)).toBe('2026-03-14')
+  })
+
+  it('убирает дату своей статьи, если сервер больше не отдаёт статус', async () => {
+    qc.setQueryData(queryKeys.travelStatus('7'), [
+      { ...makeEntry(1, 'visited', { visitedDate: '2026-03-14', isAuthoredTravel: true }), addedAt: 1 },
+    ])
+    await loadExplicitTravelStatus('7')
+    expect(entriesOf('7')).toHaveLength(1)
+    expect(dateOf(1)).toBeUndefined()
   })
 })
 
