@@ -21,6 +21,7 @@ import { type AiWorldTrail, type LoadStep, type SacScale, WORLD_CARD_TYPE, WORLD
 import { sha256Hex, writeJsonl } from '../format.ts'
 import type { AscentParams } from './elevation.ts'
 import { EFFORT_THRESHOLDS } from './effort.ts'
+import { MOUNTAIN_SYSTEMS, type MountainSourceId } from './mountains.ts'
 import { writeJson } from './net.ts'
 import { SEASON_ALTITUDE_QUANTILE, SEASON_PARAMS, type SeasonParams } from './season.ts'
 import { CARD_LOCALES, type CardLocale, type TrailPlace } from './wikidata.ts'
@@ -65,8 +66,9 @@ export interface OsmLayerRecord {
   tag_distance_km?: number
   /**
    * Горные системы маршрута (#3684): идентификаторы из `mountains.ts`. Привязка считается по геометрии — доля
-   * маршрута внутри контура системы (Natural Earth) не меньше `MOUNTAIN_MIN_SHARE`; свойства Wikidata называют
-   * горы не у каждого маршрута. Поля нет — маршрут не лежит большей частью ни в одной системе перечня.
+   * маршрута внутри контура системы (Natural Earth либо GMBA, #5305) не меньше `MOUNTAIN_MIN_SHARE`; свойства
+   * Wikidata называют горы не у каждого маршрута. Поля нет — маршрут не лежит большей частью ни в одной системе
+   * перечня.
    */
   ranges?: string[]
 }
@@ -133,8 +135,12 @@ export interface WorldSource {
   file?: string
 }
 
-/** Источник контуров горных систем в манифесте: обязателен, когда слой OSM несёт привязку `ranges`. */
-export const MOUNTAIN_SOURCE_ID = 'natural-earth'
+/**
+ * Источники контуров горных систем в манифесте (`MOUNTAIN_SOURCES`, `mountains.ts`): источник обязателен, когда
+ * слой OSM несёт привязку `ranges` к системе, чей контур взят из него.
+ */
+export const MOUNTAIN_SOURCE_ID: MountainSourceId = 'natural-earth'
+export const GMBA_SOURCE_ID: MountainSourceId = 'gmba'
 
 /** Источники внешнего индекса: лицензия и строка атрибуции каждого. Запреты — раздел 8 отчёта об источниках. */
 export const WORLD_SOURCES: readonly WorldSource[] = [
@@ -154,6 +160,17 @@ export const WORLD_SOURCES: readonly WorldSource[] = [
     license_url: 'https://www.naturalearthdata.com/about/terms-of-use/',
     attribution: 'Made with Natural Earth',
     // Не поле карточки: контур горной системы, по которому маршрут привязан к ней в слое OSM (`ranges`).
+    fields: ['ranges'],
+  },
+  {
+    id: GMBA_SOURCE_ID,
+    name: 'GMBA Mountain Inventory v2',
+    license: 'CC BY 4.0',
+    license_url: 'https://creativecommons.org/licenses/by/4.0/',
+    // CC BY 4.0, п. 3(a): авторы, набор, ссылка на него и на лицензию, пометка об изменении.
+    attribution:
+      'Mountain range outlines (Tatras, Vosges Mountains, Ore Mountains): Snethlage, M.A., Geschke, J., Spehn, E.M., Ranipeta, A., Yoccoz, N.G., Körner, Ch., Jetz, W., Fischer, M. & Urbach, D. GMBA Mountain Inventory v2. GMBA-EarthEnv. https://doi.org/10.48601/earthenv-t9k2-1407 (2022), CC BY 4.0; coordinates rounded to 0.001°',
+    // Тоже не поле карточки: контуры систем, которых в Natural Earth нет в годном виде (#5305).
     fields: ['ranges'],
   },
   {
@@ -325,7 +342,7 @@ export interface WorldManifest {
     ascent: AscentParams
     season: SeasonParams & { altitude_quantile: number }
     effort: typeof EFFORT_THRESHOLDS
-    /** Привязка к горным системам (#3684): порог доли, перечень систем и отпечаток слоя-источника контуров. */
+    /** Привязка к горным системам (#3684): порог доли, перечень систем и отпечатки слоёв-источников контуров. */
     mountains?: MountainParams
   }
   sources: readonly WorldSource[]
@@ -336,7 +353,8 @@ const jsonlSha = (rows: readonly unknown[]): string => sha256Hex(rows.map((row) 
 export interface MountainParams {
   min_share: number
   systems: string[]
-  source_sha256: string
+  /** Источники контуров (#5305): отпечаток слоя и системы, взятые из него. */
+  sources: Array<{ id: MountainSourceId; source_sha256: string; systems: string[] }>
 }
 
 export interface WorldIndexInput {
@@ -401,10 +419,19 @@ export function verifyWorldIndex(distDir: string): string[] {
     const body = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : ''
     const count = body.split('\n').filter((line) => line.trim()).length
     if (count !== layer.count) problems.push(`${layer.file}: ${count} строк, в манифесте ${layer.count}`)
-    if (sha256Hex(body) !== layer.sha256) problems.push(`${layer.file}: sha256 не совпадает с манифестом`)
-    // Привязка к горным системам посчитана по контурам стороннего источника: без него в манифесте слой не принимается.
-    if (layer.file === OSM_LAYER_FILE && body.includes('"ranges":') && !(manifest.sources ?? []).some((source) => source.id === MOUNTAIN_SOURCE_ID)) {
-      problems.push(`${layer.file} несёт привязку к горным системам, а источника ${MOUNTAIN_SOURCE_ID} в манифесте нет`)
+    const intact = sha256Hex(body) === layer.sha256
+    if (!intact) problems.push(`${layer.file}: sha256 не совпадает с манифестом`)
+    // Привязка к горным системам посчитана по контурам сторонних источников: без источника системы, названной
+    // в слое, слой не принимается. Незнакомый идентификатор (слой собран другим перечнем) источника не называет —
+    // тогда, как и раньше, нужен хотя бы Natural Earth. Испорченный слой уже отвергнут по отпечатку и не
+    // разбирается: оборванная строка JSON сорвала бы проверку вместо списка её замечаний.
+    if (intact && layer.file === OSM_LAYER_FILE && body.includes('"ranges":')) {
+      const bound = new Set(body.split('\n').filter((line) => line.includes('"ranges":')).flatMap((line) => (JSON.parse(line) as OsmLayerRecord).ranges ?? []))
+      const needed = new Set<string>(MOUNTAIN_SYSTEMS.filter((system) => bound.has(system.id)).map((system) => system.source))
+      if (!needed.size) needed.add(MOUNTAIN_SOURCE_ID)
+      for (const id of needed) {
+        if (!(manifest.sources ?? []).some((source) => source.id === id)) problems.push(`${layer.file} несёт привязку к горным системам, а источника ${id} в манифесте нет`)
+      }
     }
   }
   if (manifest.model) {

@@ -20,7 +20,7 @@ import { asksWorld, loadWorldIndex, worldCandidates } from '@/scripts/ai-assist/
 import { selectWorldTrails } from '@/scripts/ai-assist/worldTrails'
 import { OSM_LAYER_FILE } from '@/scripts/ai-index/world/cards'
 
-import { WORLD_FIXTURE_MODEL, WORLD_OSM_LAYER, writeWorldFixture } from '../../fixtures/worldTrails'
+import { WORLD_FIXTURE_MODEL, WORLD_OPEN_LAYER, WORLD_OSM_LAYER, writeWorldFixture } from '../../fixtures/worldTrails'
 import { makeTempDir } from '../cli-test-utils'
 import { fakeEmbedQuery, FIXTURE_CHUNKS, loadFixtureIndex, MODEL, type Spec, writeFixtureIndex } from './fixture'
 
@@ -385,6 +385,23 @@ describe('metravel-assist: загрузка внешнего индекса (#33
     expect(select(bound, 'Пеший маршрут в Швейцарии', 'ru')).toEqual(select(WORLD_OSM_LAYER, 'Пеший маршрут в Швейцарии', 'ru'))
     expect(select(bound, 'Пеший маршрут в Шотландии', 'ru')).toEqual(['Q965998'])
     expect(select(bound, 'Пеший маршрут в Карпатах', 'ru')).toEqual([])
+  })
+
+  it('две записи Wikidata об одном отношении OSM — один маршрут: в ответе остаётся та, что выше по порядку (#5305)', () => {
+    // «Татранская магистраль» и «маршрут 0930» в индексе мира указывают на одно отношение: после привязки
+    // к Татрам по контуру вопрос «в Татрах» показывал один и тот же маршрут дважды.
+    const twin = { ...WORLD_OSM_LAYER.find((record) => record.source_id === 'Q361659')!, source_id: 'Q999002', ranges: ['alps'] }
+    const osm = [...WORLD_OSM_LAYER.map((record) => (record.source_id === 'Q361659' ? { ...record, ranges: ['alps'] } : record)), twin]
+    const own = WORLD_OPEN_LAYER.find((record) => record.source_id === 'Q361659')!
+    const open = [...WORLD_OPEN_LAYER, { ...own, source_id: 'Q999002', labels: { en: 'Trail 0930' }, sitelinks: 1, places: [] }]
+    const index = loadWorldIndex(writeWorldFixture(makeTempDir('ai-world-'), { osm, open }), { expectedModel: WORLD_FIXTURE_MODEL })
+    const candidates = worldCandidates(index, new Float32Array(index.dim).fill(0.35), 'en')
+    expect(candidates.filter((candidate) => candidate.relation === 20990994).map((candidate) => candidate.card.source_id)).toEqual(['Q361659', 'Q999002'])
+    expect(selectWorldTrails('Hiking trail in the Alps', candidates, 10).map((trail) => trail.source_id).sort()).toEqual(['Q24777', 'Q361659'])
+    // Вопрос называет менее известную запись по имени — остаётся она, а пропускается известная.
+    expect(selectWorldTrails('Hiking Trail 0930 in the Alps', candidates, 10).map((trail) => trail.source_id)).toEqual(['Q999002', 'Q24777'])
+    // Без известной записи остаётся вторая: маршрут из ответа не пропадает.
+    expect(selectWorldTrails('Hiking trail in the Alps', candidates.filter((candidate) => candidate.card.source_id !== 'Q361659'), 10).map((trail) => trail.source_id).sort()).toEqual(['Q24777', 'Q999002'])
   })
 
   it('модель векторов обязана совпадать с моделью службы; индекс без векторов и с подменённым слоем не грузится', () => {

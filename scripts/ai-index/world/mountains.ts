@@ -6,33 +6,45 @@
  * Goetheweg, Via Alpina. Геометрия у каждого маршрута индекса есть, поэтому принадлежность горной системе
  * считается при сборке: доля точек маршрута внутри контура системы.
  *
- * Контур — Natural Earth, слой «Geography Regions Polygons» 1:10m (общественное достояние): в репозитории
- * лежит выжимка нужных систем `mountain-systems.json` (`build.ts mountains --source <файл слоя>`), сборка
- * индекса сеть за ним не трогает. Названия систем на пяти языках сайта — метки элементов Wikidata (CC0),
- * записаны здесь: в выжимке и в слое OSM остаётся только идентификатор системы.
+ * Контуры — из двух источников (`MOUNTAIN_SOURCES`): Natural Earth, слой «Geography Regions Polygons» 1:10m
+ * (общественное достояние), и GMBA Mountain Inventory v2 (CC BY 4.0) — для систем, чей контур в Natural Earth
+ * шире гор или в стороне от них (#5305). В репозитории лежит выжимка нужных систем `mountain-systems.json`
+ * (`build.ts mountains --source <слой Natural Earth> --gmba <шейп-файл GMBA>`), сборка индекса сеть за ней не
+ * трогает. Названия систем на пяти языках сайта — метки элементов Wikidata (CC0), записаны здесь: в выжимке и
+ * в слое OSM остаётся только идентификатор системы.
  */
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import type { Point } from './geo.ts'
+import type { ShapeRecord } from './shapefile.ts'
 import type { CardLocale, TrailPlace } from './wikidata.ts'
+
+/** Источники контуров: идентификатор — он же идентификатор источника в манифесте индекса (`WORLD_SOURCES`). */
+export const MOUNTAIN_SOURCES = ['natural-earth', 'gmba'] as const
+export type MountainSourceId = (typeof MOUNTAIN_SOURCES)[number]
 
 export interface MountainSystem {
   /** Идентификатор системы в слое OSM (`ranges`) и в выжимке контуров. */
   id: string
   /** Элемент Wikidata системы: тот же, каким её называет слой Wikidata, — место в газеттире одно. */
   qid: string
-  /** Название объекта в слое Natural Earth (`NAME`, класс `Range/mtn`). */
+  /** Откуда взят контур системы. */
+  source: MountainSourceId
+  /** Название объекта в источнике: `NAME` класса `Range/mtn` слоя Natural Earth либо `MapName` набора GMBA. */
   source_name: string
+  /** Номер объекта в наборе GMBA (`GMBA_V2_ID`): по нему объект берётся, название только сверяется. */
+  gmba_id?: number
   names: Record<CardLocale, string>
 }
 
 /**
  * Системы, чей контур в источнике сверен с маршрутами индекса (замер 13.12.2026, 771 маршрут): внутри лежат
- * маршруты именно этой системы. Не взяты:
+ * маршруты именно этой системы. Из Natural Earth не взяты:
  *   - «Tatra Mts.», «Vosges», «Erzgebirge» — контур источника шире или в стороне от гор: в «Татрах» целиком
- *     лежит Главный Бескидский маршрут, в «Вогезах» — тропы Пфальцского Леса, в «Рудных горах» — Фихтель;
+ *     лежит Главный Бескидский маршрут, в «Вогезах» — тропы Пфальцского Леса, в «Рудных горах» — Фихтель.
+ *     Контуры этих трёх систем — из GMBA (ниже);
  *   - «Южные Альпы» Новой Зеландии и «Австралийские Альпы»: слово «Альпы» стоит в них на всех языках, и
  *     вопрос «в Альпах» находил бы их маршруты;
  *   - системы с названием-прилагательным («Скалистые горы», «Скандинавские горы», «Динарское нагорье»): до
@@ -40,23 +52,26 @@ export interface MountainSystem {
  *     «Скалистых гор» находятся по месту слоя Wikidata (7 из 7 на RU/BE/UK/PL/EN); контуры этих систем с
  *     маршрутами индекса не сверялись — до такой сверки в список не взяты.
  *
- * Замена контуров Татр, Вогезов и Рудных гор на GMBA Mountain Inventory v2 (#4207, проверено 22.12.2026):
- * лицензия набора — CC BY 4.0 (правообладатель — Global Mountain Biodiversity Assessment, DOI
- * 10.48601/earthenv-t9k2-1407), для выжимки с атрибуцией подходит. Данные не взяты: архив на data.earthenv.org
- * автоматическому клиенту не отдаётся (403), загрузка вручную — действие владельца. До неё эти три системы
- * остаются местами по словам слоя Wikidata: «в Татрах» — 2 маршрута, «в Вогезах» — 2, «в Рудных горах» — 3;
- * Главный Бескидский маршрут в «Татры» не попадает, потому что контура Татр в выжимке нет.
+ * Татры, Вогезы и Рудные горы — из GMBA Mountain Inventory v2 (#5305; Snethlage et al., 2022, DOI
+ * 10.48601/earthenv-t9k2-1407, CC BY 4.0 — так указано на странице набора earthenv.org/mountains и в записи
+ * DOI): объекты «Tatras» (уровень над Западными и Восточными Татрами), «Vosges Mountains» и «Ore Mountains».
+ * Контур Татр кончается южнее Подгалья, Вогезов — южнее Савернского прохода, Рудных гор — восточнее Фогтланда:
+ * Главный Бескидский маршрут, тропы Пфальцского Леса и Фихтель в них не попадают (тест контуров). Татры лежат
+ * внутри Карпат: маршрут в Татрах привязан к обеим системам.
  */
 export const MOUNTAIN_SYSTEMS: readonly MountainSystem[] = [
-  { id: 'alps', qid: 'Q1286', source_name: 'ALPS', names: { ru: 'Альпы', be: 'Альпы', uk: 'Альпи', pl: 'Alpy', en: 'Alps' } },
-  { id: 'carpathians', qid: 'Q1288', source_name: 'CARPATHIAN MOUNTAINS', names: { ru: 'Карпаты', be: 'Карпаты', uk: 'Карпати', pl: 'Karpaty', en: 'Carpathians' } },
-  { id: 'pyrenees', qid: 'Q12431', source_name: 'PYRENEES', names: { ru: 'Пиренеи', be: 'Пірэнеі', uk: 'Піренеї', pl: 'Pireneje', en: 'Pyrenees' } },
-  { id: 'apennines', qid: 'Q1285', source_name: 'APPENNINI', names: { ru: 'Апеннины', be: 'Апеніны', uk: 'Апенніни', pl: 'Apeniny', en: 'Apennines' } },
-  { id: 'sudetes', qid: 'Q152131', source_name: 'Sudetes Mts.', names: { ru: 'Судеты', be: 'Судэты', uk: 'Судети', pl: 'Sudety', en: 'Sudetes' } },
-  { id: 'harz', qid: 'Q4186', source_name: 'Harz', names: { ru: 'Гарц', be: 'Гарц', uk: 'Гарц', pl: 'Harz', en: 'Harz' } },
-  { id: 'himalayas', qid: 'Q5451', source_name: 'HIMALAYAS', names: { ru: 'Гималаи', be: 'Гімалаі', uk: 'Гімалаї', pl: 'Himalaje', en: 'Himalayas' } },
-  { id: 'andes', qid: 'Q5456', source_name: 'ANDES', names: { ru: 'Анды', be: 'Анды', uk: 'Анди', pl: 'Andy', en: 'Andes' } },
-  { id: 'appalachians', qid: 'Q93332', source_name: 'APPALACHIAN MTS.', names: { ru: 'Аппалачи', be: 'Апалачы', uk: 'Аппалачі', pl: 'Appalachy', en: 'Appalachians' } },
+  { id: 'alps', qid: 'Q1286', source: 'natural-earth', source_name: 'ALPS', names: { ru: 'Альпы', be: 'Альпы', uk: 'Альпи', pl: 'Alpy', en: 'Alps' } },
+  { id: 'carpathians', qid: 'Q1288', source: 'natural-earth', source_name: 'CARPATHIAN MOUNTAINS', names: { ru: 'Карпаты', be: 'Карпаты', uk: 'Карпати', pl: 'Karpaty', en: 'Carpathians' } },
+  { id: 'pyrenees', qid: 'Q12431', source: 'natural-earth', source_name: 'PYRENEES', names: { ru: 'Пиренеи', be: 'Пірэнеі', uk: 'Піренеї', pl: 'Pireneje', en: 'Pyrenees' } },
+  { id: 'apennines', qid: 'Q1285', source: 'natural-earth', source_name: 'APPENNINI', names: { ru: 'Апеннины', be: 'Апеніны', uk: 'Апенніни', pl: 'Apeniny', en: 'Apennines' } },
+  { id: 'sudetes', qid: 'Q152131', source: 'natural-earth', source_name: 'Sudetes Mts.', names: { ru: 'Судеты', be: 'Судэты', uk: 'Судети', pl: 'Sudety', en: 'Sudetes' } },
+  { id: 'harz', qid: 'Q4186', source: 'natural-earth', source_name: 'Harz', names: { ru: 'Гарц', be: 'Гарц', uk: 'Гарц', pl: 'Harz', en: 'Harz' } },
+  { id: 'himalayas', qid: 'Q5451', source: 'natural-earth', source_name: 'HIMALAYAS', names: { ru: 'Гималаи', be: 'Гімалаі', uk: 'Гімалаї', pl: 'Himalaje', en: 'Himalayas' } },
+  { id: 'andes', qid: 'Q5456', source: 'natural-earth', source_name: 'ANDES', names: { ru: 'Анды', be: 'Анды', uk: 'Анди', pl: 'Andy', en: 'Andes' } },
+  { id: 'appalachians', qid: 'Q93332', source: 'natural-earth', source_name: 'APPALACHIAN MTS.', names: { ru: 'Аппалачи', be: 'Апалачы', uk: 'Аппалачі', pl: 'Appalachy', en: 'Appalachians' } },
+  { id: 'tatras', qid: 'Q194263', source: 'gmba', source_name: 'Tatras', gmba_id: 12707, names: { ru: 'Татры', be: 'Татры', uk: 'Татри', pl: 'Tatry', en: 'Tatra Mountains' } },
+  { id: 'vosges', qid: 'Q187843', source: 'gmba', source_name: 'Vosges Mountains', gmba_id: 12042, names: { ru: 'Вогезы', be: 'Вагезы', uk: 'Воґези', pl: 'Wogezy', en: 'Vosges Mountains' } },
+  { id: 'erzgebirge', qid: 'Q4198', source: 'gmba', source_name: 'Ore Mountains', gmba_id: 12458, names: { ru: 'Рудные горы', be: 'Рудныя горы', uk: 'Рудні гори', pl: 'Rudawy', en: 'Ore Mountains' } },
 ]
 
 /** Контур системы: многоугольники из колец `[долгота, широта]`; первое кольцо — внешнее, остальные — вырезы. */
@@ -65,8 +80,9 @@ export interface MountainContour {
   polygons: number[][][][]
 }
 
-/** Выжимка контуров и её происхождение: по этим полям сборка пишет источник и лицензию в манифест. */
-export interface MountainContourFile {
+/** Происхождение контуров одного источника: слой, его отпечаток, лицензия и системы, взятые из него. */
+export interface MountainContourSource {
+  id: MountainSourceId
   source: string
   source_url: string
   source_file: string
@@ -74,12 +90,18 @@ export interface MountainContourFile {
   license: string
   license_url: string
   extracted_at: string
+  systems: string[]
+}
+
+/** Выжимка контуров и её происхождение: по этим полям сборка пишет источники и отпечатки в манифест. */
+export interface MountainContourFile {
+  sources: MountainContourSource[]
   systems: MountainContour[]
 }
 
 export const MOUNTAIN_CONTOURS_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), 'mountain-systems.json')
 
-/** Знаков после запятой в координатах выжимки: 0,001° — около ста метров, сам слой 1:10m грубее. */
+/** Знаков после запятой в координатах выжимки: 0,001° — около ста метров; слой 1:10m Natural Earth грубее, а контур GMBA этим округлением упрощён. */
 export const CONTOUR_DECIMALS = 3
 
 /**
@@ -103,35 +125,61 @@ interface GeoFeature {
 
 const roundTo = (value: number, decimals: number): number => Math.round(value * 10 ** decimals) / 10 ** decimals
 
+/** Кольца выжимки: координаты округлены до `CONTOUR_DECIMALS`, соседние точки, совпавшие после округления, слиты. */
+const roundPolygon = (polygon: readonly (readonly (readonly number[])[])[]): number[][][] =>
+  polygon.map((ring) => {
+    const out: number[][] = []
+    for (const [lon, lat] of ring) {
+      const point = [roundTo(lon, CONTOUR_DECIMALS), roundTo(lat, CONTOUR_DECIMALS)]
+      const last = out[out.length - 1]
+      if (!last || last[0] !== point[0] || last[1] !== point[1]) out.push(point)
+    }
+    return out
+  })
+
+/** Системы перечня, чей контур берётся из источника. */
+export const systemsOfSource = (source: MountainSourceId, systems: readonly MountainSystem[] = MOUNTAIN_SYSTEMS): MountainSystem[] => systems.filter((system) => system.source === source)
+
 /**
  * Выжимка контуров из слоя Natural Earth: объекты класса `Range/mtn` с названием системы. Соседние точки,
  * совпавшие после округления, сливаются; объекта с названием нет — ошибка, а не пустой контур.
  */
-export function extractContours(features: readonly GeoFeature[], systems: readonly MountainSystem[] = MOUNTAIN_SYSTEMS): MountainContour[] {
+export function extractContours(features: readonly GeoFeature[], systems: readonly MountainSystem[] = systemsOfSource('natural-earth')): MountainContour[] {
   return systems.map((system) => {
     const polygons: number[][][][] = []
     for (const feature of features) {
       if (feature.properties?.FEATURECLA !== 'Range/mtn' || feature.properties?.NAME !== system.source_name) continue
       const { type, coordinates } = feature.geometry ?? {}
       const own = type === 'Polygon' ? [coordinates as number[][][]] : type === 'MultiPolygon' ? (coordinates as number[][][][]) : []
-      for (const polygon of own) {
-        polygons.push(
-          polygon.map((ring) => {
-            const out: number[][] = []
-            for (const [lon, lat] of ring) {
-              const point = [roundTo(lon, CONTOUR_DECIMALS), roundTo(lat, CONTOUR_DECIMALS)]
-              const last = out[out.length - 1]
-              if (!last || last[0] !== point[0] || last[1] !== point[1]) out.push(point)
-            }
-            return out
-          }),
-        )
-      }
+      for (const polygon of own) polygons.push(roundPolygon(polygon))
     }
     if (!polygons.length) throw new Error(`в слое Natural Earth нет горной системы «${system.source_name}» (${system.id})`)
     return { id: system.id, polygons }
   })
 }
+
+/** Поля таблицы атрибутов набора GMBA: номер объекта и его название на карте. */
+export const GMBA_ID_FIELD = 'GMBA_V2_ID'
+const GMBA_NAME_FIELD = 'MapName'
+
+/**
+ * Выжимка контуров из набора GMBA Mountain Inventory v2: объект берётся по номеру `GMBA_V2_ID`, а название
+ * `MapName` сверяется с перечнем — номер, под которым в другой версии набора лежит другой объект, даёт ошибку,
+ * а не чужой контур. Записи — из шейп-файла (`readShapefilePolygons`), координаты округляются так же.
+ */
+export function extractGmbaContours(records: readonly ShapeRecord[], systems: readonly MountainSystem[] = systemsOfSource('gmba')): MountainContour[] {
+  return systems.map((system) => {
+    const own = records.filter((record) => record.attributes[GMBA_ID_FIELD] === String(system.gmba_id))
+    if (!own.length) throw new Error(`в наборе GMBA нет горной системы «${system.source_name}» (${system.id}, ${GMBA_ID_FIELD} ${system.gmba_id})`)
+    const stranger = own.find((record) => record.attributes[GMBA_NAME_FIELD] !== system.source_name)
+    if (stranger) throw new Error(`набор GMBA: под номером ${system.gmba_id} лежит «${stranger.attributes[GMBA_NAME_FIELD]}», а не «${system.source_name}» (${system.id})`)
+    const polygons = own.flatMap((record) => record.polygons.map(roundPolygon))
+    if (!polygons.length) throw new Error(`набор GMBA: у горной системы «${system.source_name}» (${system.id}) нет контура`)
+    return { id: system.id, polygons }
+  })
+}
+
+const sameList = (left: readonly string[], right: readonly string[]): boolean => left.length === right.length && left.every((value, index) => value === right[index])
 
 export function loadMountainContours(file: string = MOUNTAIN_CONTOURS_FILE): MountainContourFile {
   const data = JSON.parse(fs.readFileSync(file, 'utf8')) as MountainContourFile
@@ -139,7 +187,26 @@ export function loadMountainContours(file: string = MOUNTAIN_CONTOURS_FILE): Mou
   const missing = MOUNTAIN_SYSTEMS.filter((system) => !data.systems.some((contour) => contour.id === system.id)).map((system) => system.id)
   const extra = data.systems.filter((contour) => !known.has(contour.id)).map((contour) => contour.id)
   if (missing.length || extra.length) throw new Error(`${file} расходится с перечнем горных систем: нет контура — ${missing.join(', ') || 'нет'}; лишний контур — ${extra.join(', ') || 'нет'}`)
+  // Источник каждой системы записан дважды — в перечне и в выжимке: расхождение значит, что контур взят не оттуда.
+  for (const source of MOUNTAIN_SOURCES) {
+    const expected = systemsOfSource(source).map((system) => system.id)
+    const own = (data.sources ?? []).filter((entry) => entry.id === source)
+    if (!expected.length && !own.length) continue
+    if (own.length !== 1 || !sameList(own[0].systems ?? [], expected)) throw new Error(`${file}: источник ${source} расходится с перечнем горных систем — в перечне ${expected.join(', ') || 'нет'}, в выжимке ${own.map((entry) => (entry.systems ?? []).join(', ')).join(' | ') || 'нет'}`)
+  }
+  const stray = (data.sources ?? []).filter((entry) => !(MOUNTAIN_SOURCES as readonly string[]).includes(entry.id)).map((entry) => entry.id)
+  if (stray.length) throw new Error(`${file}: незнакомый источник контуров — ${stray.join(', ')}`)
   return data
+}
+
+/**
+ * Текст файла выжимки. Кольца системы — одной строкой: файл читается глазами и даёт короткий diff при смене
+ * одной системы; происхождение источников — обычным отступом.
+ */
+export function serializeContourFile(file: MountainContourFile): string {
+  const head = JSON.stringify({ sources: file.sources }, null, 2).replace(/\n}$/, '')
+  const lines = file.systems.map((system) => `    {"id": ${JSON.stringify(system.id)}, "polygons": ${JSON.stringify(system.polygons)}}`)
+  return `${head},\n  "systems": [\n${lines.join(',\n')}\n  ]\n}\n`
 }
 
 /** Точка внутри кольца (правило чётности пересечений луча). Координаты кольца — `[долгота, широта]`. */

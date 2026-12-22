@@ -581,7 +581,7 @@ describe('внешний индекс маршрутов: карточка, сл
     expect(manifest.chunks).toBe(3)
     expect(manifest.layers.osm.file).toBe(OSM_LAYER_FILE)
     expect(manifest.layers.wikidata.file).toBe(OPEN_LAYER_FILE)
-    expect(manifest.sources.map((source) => source.id)).toEqual(['osm', 'natural-earth', 'wikidata', 'copernicus-dem', 'nasa-power', 'wikipedia'])
+    expect(manifest.sources.map((source) => source.id)).toEqual(['osm', 'natural-earth', 'gmba', 'wikidata', 'copernicus-dem', 'nasa-power', 'wikipedia'])
     expect(manifest.sources.find((source) => source.id === 'osm')).toMatchObject({ license: 'ODbL 1.0', attribution: '© OpenStreetMap contributors', file: OSM_LAYER_FILE })
     expect(manifest.params.ascent.thresholdM).toBe(20)
     expect(verifyWorldIndex(dist)).toEqual([])

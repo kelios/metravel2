@@ -11,8 +11,8 @@ You may copy, distribute and adapt it as long as you credit OpenStreetMap
 contributors and keep the result under the same licence.
 
 Состав / Contents
-- Одна строка JSON на маршрут: 771 маршрут, сборка 2026-12-13.
-  One JSON line per route: 771 routes, built 2026-12-13.
+- Одна строка JSON на маршрут: 771 маршрут, сборка 2026-12-22.
+  One JSON line per route: 771 routes, built 2026-12-22.
 - osm_relation — идентификатор отношения OpenStreetMap (route=hiking|foot).
 - distance_km, loop, lat, lng, grade (sac_scale) — посчитаны по геометрии и
   тегам OpenStreetMap / computed from OpenStreetMap geometry and tags.
@@ -30,11 +30,19 @@ contributors and keep the result under the same licence.
   climate normals: NASA Langley Research Center (LaRC) POWER Project.
 - ranges — горные системы, внутри контура которых лежит не меньше половины
   длины геометрии маршрута (alps, carpathians, pyrenees, apennines, sudetes,
-  harz, himalayas, andes, appalachians) / mountain systems whose outline
-  contains at least half of the route geometry. Контуры / outlines: Natural
+  harz, himalayas, andes, appalachians, tatras, vosges, erzgebirge) / mountain
+  systems whose outline contains at least half of the route geometry.
+  Контуры alps … appalachians / outlines of alps … appalachians: Natural
   Earth, Geography Regions Polygons 1:10m — общественное достояние / public
   domain (https://www.naturalearthdata.com/about/terms-of-use/). Made with
   Natural Earth.
+  Контуры tatras, vosges, erzgebirge / outlines of tatras, vosges, erzgebirge:
+  Snethlage, M.A., Geschke, J., Spehn, E.M., Ranipeta, A., Yoccoz, N.G.,
+  Körner, Ch., Jetz, W., Fischer, M. & Urbach, D. GMBA Mountain Inventory v2.
+  GMBA-EarthEnv. https://doi.org/10.48601/earthenv-t9k2-1407 — лицензия /
+  licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+  Изменения: взяты три объекта набора, координаты округлены до 0,001° /
+  changes: three features extracted, coordinates rounded to 0.001°.
 - source_id — идентификатор элемента Wikidata (CC0) / Wikidata item id (CC0).
 
 Опубликовано / Published by: https://metravel.by

@@ -126,7 +126,7 @@ export function worldCandidates(index: WorldIndex, vector: ArrayLike<number>, lo
     }
     const { lat, lng } = trail.osm
     const point = typeof lat === 'number' && typeof lng === 'number' ? { point: { lat, lng } } : {}
-    out.push({ card, similarity, fame: trail.open.sitelinks, place: trail.place, titles: trail.titles, ...point })
+    out.push({ card, similarity, fame: trail.open.sitelinks, place: trail.place, titles: trail.titles, relation: trail.osm.osm_relation, ...point })
   }
   return out
 }

@@ -77,6 +77,11 @@ export type WorldCandidate = {
   titles: readonly string[]
   /** Точка маршрута из слоя OpenStreetMap: по ней считается часть света там, где граница однозначна (#3464). */
   point?: { lat: number; lng: number }
+  /**
+   * Отношение OpenStreetMap, по которому посчитан маршрут. Две записи Wikidata об одном отношении («Татранская
+   * магистраль» и «маршрут 0930») — один маршрут на местности: в ответ идёт та, что выше по порядку (#5305).
+   */
+  relation?: number
 }
 
 /** Уточнённое название места: «Нижняя Саксония» — `lower` и слово газеттира «саксония» (как после `fold`). */
@@ -503,5 +508,15 @@ export const selectWorldTrails = (query: string | null | undefined, candidates: 
   const rest = passed
     .sort((a, b) => b.verdict.score - a.verdict.score || blended(b) - blended(a) || a.candidate.card.source_id.localeCompare(b.candidate.card.source_id, 'en', { numeric: true }))
     .map((entry) => entry.candidate.card)
-  return [...namedCards, ...rest].slice(0, limit)
+  // Один маршрут на местности — одна строка ответа: вторая запись о том же отношении OSM пропускается.
+  const relationOf = new Map(candidates.map((candidate) => [candidate.card, candidate.relation]))
+  const shown = new Set<number>()
+  const once = (card: AiWorldTrail): boolean => {
+    const relation = relationOf.get(card)
+    if (relation === undefined) return true
+    if (shown.has(relation)) return false
+    shown.add(relation)
+    return true
+  }
+  return [...namedCards, ...rest].filter(once).slice(0, limit)
 }

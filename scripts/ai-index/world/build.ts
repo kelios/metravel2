@@ -10,9 +10,11 @@
  *              По умолчанию — эталоны и --sample 30; полная сборка — только с явным --all
  *   embed    — chunks.jsonl → vectors.f16 той же моделью, что у индекса сайта (--model)
  *   manifest — проверка артефакта: лицензии и атрибуции источников, отпечатки слоёв
- *   mountains — выжимка контуров горных систем из слоя Natural Earth «Geography Regions Polygons» 1:10m
- *              (--source <ne_10m_geography_regions_polys.geojson>) → scripts/ai-index/world/mountain-systems.json;
- *              нужна, когда меняется перечень систем: сборка индекса читает готовую выжимку и сеть не трогает
+ *   mountains — выжимка контуров горных систем → scripts/ai-index/world/mountain-systems.json: из слоя Natural
+ *              Earth «Geography Regions Polygons» 1:10m (--source <ne_10m_geography_regions_polys.geojson>) и из
+ *              набора GMBA Mountain Inventory v2 (--gmba <GMBA_Inventory_v2.0_standard.shp>, рядом его .dbf и
+ *              .shx). Источник без своего флага остаётся как в выжимке. Нужна, когда меняется перечень систем:
+ *              сборка индекса читает готовую выжимку и сеть не трогает
  *
  * Опции: --out <dir> (.codex-temp/3357), --dist <dir> (<out>/dist), --dem glo30|glo90 (glo30),
  *        --sample <n>, --ids Q24777,Q965998, --all, --model <ключ>, --dem-cache-gb <n> (4),
@@ -41,11 +43,26 @@ import {
   writeWorldIndex,
 } from './cards.ts'
 import { DEM_PRODUCTS, DemReader, pruneDemCache } from './dem.ts'
-import { extractContours, loadMountainContours, MOUNTAIN_CONTOURS_FILE, MOUNTAIN_MIN_SHARE, type MountainContourFile } from './mountains.ts'
+import {
+  extractContours,
+  extractGmbaContours,
+  GMBA_ID_FIELD,
+  loadMountainContours,
+  MOUNTAIN_CONTOURS_FILE,
+  MOUNTAIN_MIN_SHARE,
+  MOUNTAIN_SOURCES,
+  MOUNTAIN_SYSTEMS,
+  type MountainContour,
+  type MountainContourSource,
+  type MountainSourceId,
+  serializeContourFile,
+  systemsOfSource,
+} from './mountains.ts'
 import { NetworkError, newStats, OfflineError, readJson, sleep, writeJson } from './net.ts'
 import { fetchTaggedRelations, OVERPASS_ENDPOINT } from './overpass.ts'
 import { ASCENT_PARAMS, candidatesToTry, joinList, lengthMismatch, type ListEntry, processTrail, referenceLengthKm, toOpenRecord, type TrailResult, withoutAscent } from './pipeline.ts'
 import { ascentCalibrated, checkReference, REFERENCE_TRAILS, type ReferenceVerdict } from './references.ts'
+import { readShapefilePolygons } from './shapefile.ts'
 import { type ClassMember, fetchClassMembers, fetchEntities, fetchPlaceEntities, parseEntity, resolvePlaces, TRAIL_CLASSES, TRAIL_PROPS } from './wikidata.ts'
 
 const log = (line: string) => console.error(line)
@@ -362,7 +379,11 @@ async function runBuild(paths: Paths, flags: Record<string, string | boolean>): 
     open,
     dem: DEM_PRODUCTS[product].label,
     ascent: ASCENT_PARAMS[product],
-    mountains: { min_share: MOUNTAIN_MIN_SHARE, systems: contours.systems.map((system) => system.id), source_sha256: contours.source_sha256 },
+    mountains: {
+      min_share: MOUNTAIN_MIN_SHARE,
+      systems: contours.systems.map((system) => system.id),
+      sources: contours.sources.map((source) => ({ id: source.id, source_sha256: source.source_sha256, systems: source.systems })),
+    },
   })
   writeJson(path.join(paths.work, 'build-summary.json'), { summary, manifest: { trails: manifest.trails, chunks: manifest.chunks } })
   console.log(JSON.stringify({ ...summary, written: { trails: manifest.trails, chunks: manifest.chunks, dist: paths.dist } }, null, 2))
@@ -389,26 +410,72 @@ async function runEmbed(paths: Paths, flags: Record<string, string | boolean>): 
 
 /** Слой Natural Earth, из которого берутся контуры: файл репозитория nvkelso/natural-earth-vector. */
 const MOUNTAIN_SOURCE_FILE = 'geojson/ne_10m_geography_regions_polys.geojson'
+/** Архив набора GMBA Mountain Inventory v2 (стандартный охват): в нём шейп-файл, который читает выжимка. */
+const GMBA_ARCHIVE_URL = 'https://data.earthenv.org/mountains/standard/GMBA_Inventory_v2.0_standard.zip'
 
-function runMountains(flags: Record<string, string | boolean>): number {
-  if (typeof flags.source !== 'string') throw new Error(`нужен --source <файл слоя Natural Earth ${MOUNTAIN_SOURCE_FILE}>`)
-  const body = fs.readFileSync(flags.source)
-  const systems = extractContours((JSON.parse(body.toString('utf8')) as { features: Parameters<typeof extractContours>[0] }).features)
-  const file: MountainContourFile = {
+type SourceOrigin = Omit<MountainContourSource, 'id' | 'systems' | 'source_sha256' | 'extracted_at'>
+
+const MOUNTAIN_ORIGINS: Record<MountainSourceId, SourceOrigin> = {
+  'natural-earth': {
     source: 'Natural Earth — Geography Regions Polygons, 1:10m (ne_10m_geography_regions_polys), объекты класса Range/mtn',
     source_url: 'https://www.naturalearthdata.com/downloads/10m-physical-vectors/10m-physical-labels/',
     source_file: `https://github.com/nvkelso/natural-earth-vector/blob/master/${MOUNTAIN_SOURCE_FILE}`,
-    source_sha256: sha256Hex(body),
     license: 'Public domain',
     license_url: 'https://www.naturalearthdata.com/about/terms-of-use/',
-    extracted_at: new Date().toISOString().slice(0, 10),
-    systems,
+  },
+  gmba: {
+    source: `GMBA Mountain Inventory v2 (Snethlage et al., 2022), стандартный охват: файл GMBA_Inventory_v2.0_standard.shp архива, объекты по номеру ${GMBA_ID_FIELD}; отпечаток — файла .shp`,
+    source_url: 'https://doi.org/10.48601/earthenv-t9k2-1407',
+    source_file: GMBA_ARCHIVE_URL,
+    license: 'CC BY 4.0',
+    license_url: 'https://creativecommons.org/licenses/by/4.0/',
+  },
+}
+
+/** Контуры источника из файла, переданного флагом: слой Natural Earth — GeoJSON, набор GMBA — шейп-файл. */
+function extractSource(id: MountainSourceId, sourceFile: string): { contours: MountainContour[]; sha256: string } {
+  const body = fs.readFileSync(sourceFile)
+  if (id === 'gmba') {
+    const systems = systemsOfSource('gmba')
+    return { contours: extractGmbaContours(readShapefilePolygons(sourceFile, { field: GMBA_ID_FIELD, values: systems.map((system) => String(system.gmba_id)) }), systems), sha256: sha256Hex(body) }
   }
-  // Кольцо — одной строкой: файл читается глазами и даёт короткий diff при смене одной системы.
-  const lines = systems.map((system) => `    {"id": ${JSON.stringify(system.id)}, "polygons": ${JSON.stringify(system.polygons)}}`)
-  const head = JSON.stringify({ ...file, systems: [] }, null, 2).replace(/\n {2}"systems": \[\]\n}$/, '')
-  fs.writeFileSync(MOUNTAIN_CONTOURS_FILE, `${head}\n  "systems": [\n${lines.join(',\n')}\n  ]\n}\n`)
-  console.log(JSON.stringify({ file: MOUNTAIN_CONTOURS_FILE, systems: systems.map((system) => ({ id: system.id, polygons: system.polygons.length, points: system.polygons.flat(2).length })), source_sha256: file.source_sha256 }, null, 2))
+  return { contours: extractContours((JSON.parse(body.toString('utf8')) as { features: Parameters<typeof extractContours>[0] }).features), sha256: sha256Hex(body) }
+}
+
+function runMountains(flags: Record<string, string | boolean>): number {
+  const given: Partial<Record<MountainSourceId, string>> = {
+    ...(typeof flags.source === 'string' ? { 'natural-earth': flags.source } : {}),
+    ...(typeof flags.gmba === 'string' ? { gmba: flags.gmba } : {}),
+  }
+  if (!Object.keys(given).length) throw new Error(`нужен --source <файл слоя Natural Earth ${MOUNTAIN_SOURCE_FILE}> и/или --gmba <GMBA_Inventory_v2.0_standard.shp>`)
+  // Источник без флага остаётся как в выжимке: его слой для смены систем другого источника не нужен.
+  const current = fs.existsSync(MOUNTAIN_CONTOURS_FILE) ? (JSON.parse(fs.readFileSync(MOUNTAIN_CONTOURS_FILE, 'utf8')) as { sources?: MountainContourSource[]; systems?: MountainContour[] }) : {}
+  const today = new Date().toISOString().slice(0, 10)
+  const sources: MountainContourSource[] = []
+  const contours = new Map<string, MountainContour>()
+  for (const id of MOUNTAIN_SOURCES) {
+    const systems = systemsOfSource(id).map((system) => system.id)
+    if (!systems.length) continue
+    const file = given[id]
+    if (file) {
+      const extracted = extractSource(id, file)
+      extracted.contours.forEach((contour) => contours.set(contour.id, contour))
+      sources.push({ id, ...MOUNTAIN_ORIGINS[id], source_sha256: extracted.sha256, extracted_at: today, systems })
+      continue
+    }
+    const kept = (current.sources ?? []).find((source) => source.id === id)
+    const keptContours = systems.map((system) => (current.systems ?? []).find((contour) => contour.id === system))
+    if (!kept || kept.systems.join() !== systems.join() || keptContours.some((contour) => !contour)) {
+      throw new Error(`в выжимке нет контуров источника ${id} для систем ${systems.join(', ')}: нужен его файл (${id === 'gmba' ? '--gmba' : '--source'})`)
+    }
+    keptContours.forEach((contour) => contours.set(contour!.id, contour!))
+    sources.push(kept)
+  }
+  const systems = MOUNTAIN_SYSTEMS.map((system) => contours.get(system.id)!)
+  fs.writeFileSync(MOUNTAIN_CONTOURS_FILE, serializeContourFile({ sources, systems }))
+  // Проверка записанного тем же чтением, что у сборки: перечень, источники и системы согласованы.
+  loadMountainContours()
+  console.log(JSON.stringify({ file: MOUNTAIN_CONTOURS_FILE, bytes: fs.statSync(MOUNTAIN_CONTOURS_FILE).size, systems: systems.map((system) => ({ id: system.id, polygons: system.polygons.length, points: system.polygons.flat(2).length })), sources: sources.map(({ id, source_sha256, extracted_at }) => ({ id, source_sha256, extracted_at })) }, null, 2))
   return 0
 }
 

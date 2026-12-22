@@ -759,6 +759,12 @@ describe('маршруты мира: подбор второго яруса', ()
     for (const record of bound) expect((record.ranges as string[]).every((id) => systems.has(id)) && (record.ranges as string[]).length > 0).toBe(true)
     for (const id of new Set(bound.flatMap((record) => record.ranges as string[]))) expect(terms).toContain(id)
     expect(terms).toContain('Natural Earth')
+    // #5305: система из набора GMBA в слое — в условиях его атрибуция (CC BY 4.0): авторы, DOI, лицензия, изменения.
+    const gmba = new Set(MOUNTAIN_SYSTEMS.filter((system) => system.source === 'gmba').map((system) => system.id))
+    expect(bound.some((record) => (record.ranges as string[]).some((id) => gmba.has(id)))).toBe(true)
+    for (const required of ['GMBA Mountain Inventory v2', 'Snethlage', 'https://doi.org/10.48601/earthenv-t9k2-1407', 'CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/', 'coordinates rounded to 0.001°']) {
+      expect(terms).toContain(required)
+    }
     for (const required of ['Open Database License (ODbL) 1.0', 'https://opendatacommons.org/licenses/odbl/1-0/', '© OpenStreetMap contributors', 'https://www.openstreetmap.org/copyright', 'Copernicus WorldDEM-30', 'POWER Project', `${records.length} `]) {
       expect(terms).toContain(required)
     }
