@@ -31,6 +31,8 @@ export interface TravelRouteUploadInput {
 export interface ParsedRoutePoint {
   coord: string;
   elevation?: number | null;
+  /** Explicit recording segment boundary before this point. */
+  gapBefore?: boolean;
 }
 
 export interface RouteElevationSample {

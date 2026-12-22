@@ -2,6 +2,7 @@
 // ✅ АРХИТЕКТУРА: Чистые функции нормализации данных формы путешествия
 // Извлечены из hooks/useTravelFormData.ts для независимого тестирования и переиспользования
 
+import { hasValidRouteCoordinates, normalizedPointCategoryIds, positiveIntegerId } from './travelReadiness';
 import { resolveTravelPublicationStatus } from '@/utils/travelPublicationStatus';
 import type { TravelFormData } from '@/types/types';
 
@@ -59,27 +60,26 @@ export function isEmptyImageValue(value: unknown): boolean {
     return value.trim().length === 0;
 }
 
-/**
- * Нормализует координату в строку с 6 знаками после запятой
- */
-function normalizeCoord(value: any): string {
-    const num = typeof value === 'number' ? value : Number(value);
-    if (Number.isFinite(num)) return num.toFixed(6);
-    return String(value ?? '');
-}
-
-// Допуск сопоставления координат (~1.1 м): сервер может вернуть lat/lng с иной
-// точностью/округлением, чем локальный float из EXIF, поэтому строгое равенство
-// llKey недостаточно для маркеров без id (новая точка «из фото»).
+// A server round trip may change EXIF coordinate precision by ~1 metre.
 const COORD_MATCH_TOLERANCE = 1e-5;
 
-function toFiniteNumber(value: unknown): number | null {
-    const num = typeof value === 'number' ? value : Number(value);
-    return Number.isFinite(num) ? num : null;
+type MatchMarker = { id?: unknown; lat?: unknown; lng?: unknown; address?: unknown } | null;
+
+function markerDistance(a: MatchMarker, b: MatchMarker): number {
+    if (!hasValidRouteCoordinates(a) || !hasValidRouteCoordinates(b)) return Infinity;
+    return Math.abs(Number(a?.lat) - Number(b?.lat)) + Math.abs(Number(a?.lng) - Number(b?.lng));
+}
+
+function markerAddress(marker: MatchMarker): string {
+    return typeof marker?.address === 'string'
+        ? marker.address.trim().slice(0, MAX_POINT_ADDRESS_LENGTH).replace(/\s+/g, ' ').toLowerCase()
+        : '';
 }
 
 /**
- * Объединяет серверные маркеры с текущими, сохраняя локальные изображения
+ * Merge one-to-one: reserve existing IDs first, then identify new points by
+ * address and tolerant coordinates. Ambiguous coincident points must not lend
+ * their photo to an arbitrary server ID.
  */
 export function mergeMarkersPreserveImages(
     serverMarkers: any[],
@@ -88,58 +88,47 @@ export function mergeMarkersPreserveImages(
     if (!Array.isArray(serverMarkers) || serverMarkers.length === 0) return currentMarkers;
     if (!Array.isArray(currentMarkers) || currentMarkers.length === 0) return serverMarkers;
 
-    const makeIdKey = (m: any) => {
-        const idRaw = m?.id != null ? String(m.id) : '';
-        const id = idRaw && idRaw !== 'null' && idRaw !== 'undefined' ? idRaw : '';
-        return id ? `id:${id}` : '';
-    };
+    const matches = new Map<number, number>();
+    const matchedCurrent = new Set<number>();
 
-    const makeLlKey = (m: any) => {
-        const lat = normalizeCoord(m?.lat);
-        const lng = normalizeCoord(m?.lng);
-        return `ll:${lat},${lng}`;
-    };
-
-    const currentById = new Map<string, any>();
-    const currentByLl = new Map<string, any>();
-    currentMarkers.forEach(m => {
-        const idKey = makeIdKey(m);
-        if (idKey) currentById.set(idKey, m);
-        currentByLl.set(makeLlKey(m), m);
-    });
-
-    // Подбор по координатам с допуском — для новых точек (id==null), когда сервер
-    // вернул чуть иначе округлённые lat/lng и строгий llKey не совпал.
-    const findCurrentByApproxCoords = (m: any): any => {
-        const lat = toFiniteNumber(m?.lat);
-        const lng = toFiniteNumber(m?.lng);
-        if (lat == null || lng == null) return null;
-        let best: any = null;
-        let bestDist = Infinity;
-        currentMarkers.forEach(c => {
-            const cLat = toFiniteNumber(c?.lat);
-            const cLng = toFiniteNumber(c?.lng);
-            if (cLat == null || cLng == null) return;
-            const dist = Math.abs(cLat - lat) + Math.abs(cLng - lng);
-            if (dist <= COORD_MATCH_TOLERANCE && dist < bestDist) {
-                best = c;
-                bestDist = dist;
-            }
+    // Reserve only mutually unique pairs within each priority level before
+    // considering a weaker identity. In particular a later server row with an
+    // existing ID cannot lose its local image to an earlier new server row.
+    const matchUnique = (compatible: (server: MatchMarker, current: MatchMarker) => boolean) => {
+        const candidates = new Map<number, number[]>();
+        const claims = new Map<number, number>();
+        serverMarkers.forEach((server, serverIndex) => {
+            if (matches.has(serverIndex)) return;
+            const available: number[] = [];
+            currentMarkers.forEach((current, currentIndex) => {
+                if (matchedCurrent.has(currentIndex) || !compatible(server, current)) return;
+                available.push(currentIndex);
+                claims.set(currentIndex, (claims.get(currentIndex) ?? 0) + 1);
+            });
+            candidates.set(serverIndex, available);
         });
-        return best;
+        candidates.forEach((available, serverIndex) => {
+            if (available.length !== 1 || claims.get(available[0]) !== 1) return;
+            matches.set(serverIndex, available[0]);
+            matchedCurrent.add(available[0]);
+        });
     };
 
-    const matchedCurrent = new Set<any>();
-    const merged = serverMarkers.map(m => {
-        const idKey = makeIdKey(m);
-        const llKey = makeLlKey(m);
-        const current =
-            (idKey ? currentById.get(idKey) : null) ??
-            currentByLl.get(llKey) ??
-            findCurrentByApproxCoords(m);
-        if (!current) return m;
-        matchedCurrent.add(current);
+    matchUnique((server, current) => {
+        const id = positiveIntegerId(server?.id);
+        return id !== null && id === positiveIntegerId(current?.id);
+    });
+    const newPointAtSameLocation = (server: MatchMarker, current: MatchMarker) =>
+        current != null && !positiveIntegerId(current.id) && markerDistance(server, current) <= COORD_MATCH_TOLERANCE;
+    matchUnique((server, current) => newPointAtSameLocation(server, current)
+        && Boolean(markerAddress(server)) && markerAddress(server) === markerAddress(current));
+    matchUnique((server, current) => newPointAtSameLocation(server, current)
+        && (!markerAddress(server) || !markerAddress(current) || markerAddress(server) === markerAddress(current)));
 
+    const merged = serverMarkers.map((m, serverIndex) => {
+        const currentIndex = matches.get(serverIndex);
+        if (currentIndex === undefined) return m;
+        const current = currentMarkers[currentIndex];
         const currentImage = current?.image;
         if (typeof currentImage === 'string' && isLocalPreviewUrl(currentImage)) {
             return { ...m, image: currentImage };
@@ -159,7 +148,7 @@ export function mergeMarkersPreserveImages(
     // категории/фото, добавленная уже после старта запроса автосейва), не должны
     // теряться: иначе устаревший ответ затирает свежедобавленные точки. Дописываем
     // несопоставленные current-маркеры в хвост.
-    const unmatchedCurrent = currentMarkers.filter(c => !matchedCurrent.has(c));
+    const unmatchedCurrent = currentMarkers.filter((_marker, index) => !matchedCurrent.has(index));
     return unmatchedCurrent.length > 0 ? [...merged, ...unmatchedCurrent] : merged;
 }
 
@@ -399,9 +388,7 @@ export function normalizeMarkersForSave(markers: any[]): any[] {
         const { image, id, address, ...rest } = m ?? {};
         const hasImageKey = m != null && typeof m === 'object' && 'image' in m;
         const imageValue = typeof image === 'string' ? image.trim() : '';
-        const categories = Array.isArray(m?.categories)
-            ? m.categories.map((c: any) => Number(c)).filter((n: number) => Number.isFinite(n))
-            : [];
+        const categories = normalizedPointCategoryIds(m?.categories);
 
         const normalized: Record<string, unknown> = {
             ...rest,
@@ -529,10 +516,9 @@ export function normalizeGalleryImageIdsForSave(gallery: any[] | undefined): num
     return gallery
         .map((item: any) => {
             const rawId = item?.id;
-            const parsed = typeof rawId === 'number' ? rawId : Number(rawId);
-            return Number.isFinite(parsed) ? parsed : null;
+            return positiveIntegerId(rawId);
         })
-        .filter((value): value is number => Number.isFinite(value));
+        .filter((value): value is number => value !== null);
 }
 
 /**

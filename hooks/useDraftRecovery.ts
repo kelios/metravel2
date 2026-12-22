@@ -65,6 +65,7 @@ function stripUndefinedDeep(value: unknown, ancestors = new WeakSet<object>()): 
 const DRAFT_TEXT_FIELDS = [
   'name',
   'description',
+  'meta_description',
   'plus',
   'minus',
   'recommendation',
@@ -125,43 +126,61 @@ const comparableCoord = (value: unknown): number | undefined => {
   return Number.isFinite(num) ? Math.round(num * 1e6) / 1e6 : undefined;
 };
 
-// Маркер сравниваем по сути (позиция/адрес/категории). id меняется при
-// rehydrate после сейва, image гуляет между blob-превью/fallback-обложкой/CDN —
-// их различие не означает пользовательскую правку.
-function comparableMarkers(value: unknown): unknown[] | undefined {
+// IDs assigned by the server, transient local previews and the article cover
+// fallback are not author-owned point-image identities. Persisted point images
+// and country IDs are editable and must participate in recovery.
+const TRANSIENT_POINT_IMAGE = Symbol('transient-point-image');
+
+type ComparableMarker = {
+  lat?: number;
+  lng?: number;
+  address?: string;
+  categories?: string[];
+  country?: string;
+  image?: string | typeof TRANSIENT_POINT_IMAGE;
+};
+
+function comparableCountry(value: unknown): string | undefined {
+  const raw = value && typeof value === 'object' ? (value as Record<string, unknown>).id : value;
+  const id = Number(raw);
+  return Number.isSafeInteger(id) && id > 0 ? String(id) : undefined;
+}
+
+function comparableMarkers(value: unknown, cover: Set<string>): ComparableMarker[] | undefined {
   if (!Array.isArray(value)) return undefined;
   const markers = value
     .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object')
-    .map((marker) => ({
-      lat: comparableCoord(marker.lat),
-      lng: comparableCoord(marker.lng),
-      address: comparableText(marker.address),
-      categories: comparableIdList(marker.categories),
-    }));
+    .map((marker): ComparableMarker => {
+      const image = typeof marker.image === 'string' ? marker.image.trim() : '';
+      const normalizedImage = image ? stripUrlOrigin(image) : undefined;
+      return {
+        lat: comparableCoord(marker.lat),
+        lng: comparableCoord(marker.lng),
+        address: comparableText(marker.address),
+        categories: comparableIdList(marker.categories),
+        country: comparableCountry(marker.country_id ?? marker.country),
+        image: isTransientLocalUrl(image) ? TRANSIENT_POINT_IMAGE : normalizedImage && !cover.has(normalizedImage) ? normalizedImage : undefined,
+      };
+    });
   return markers.length > 0 ? markers : undefined;
 }
 
-// Галерея: стабильная идентичность — id, иначе URL без origin (GET и upsert
-// могут отдавать разные варианты хоста/миниатюр). blob:/data: превью не
-// переживают перезагрузку — игнорируем.
-function comparableGallery(value: unknown): string[] | undefined {
+// Order and caption are author edits, independent of server thumb/origin noise.
+function comparableGallery(value: unknown): Array<{ identity: string; caption?: string }> | undefined {
   if (!Array.isArray(value)) return undefined;
-  const items = value
-    .map((item) => {
-      if (item == null) return null;
-      if (typeof item === 'string') {
-        return isTransientLocalUrl(item) ? null : stripUrlOrigin(item);
-      }
-      if (typeof item === 'object') {
-        const rec = item as Record<string, unknown>;
-        if (rec.id != null) return String(rec.id);
-        const url = typeof rec.url === 'string' ? rec.url : null;
-        return url && !isTransientLocalUrl(url) ? stripUrlOrigin(url) : null;
-      }
-      return null;
-    })
-    .filter((id): id is string => Boolean(id))
-    .sort();
+  const items = value.flatMap((item) => {
+    if (typeof item === 'string') {
+      const url = comparableCover(item);
+      return url ? [{ identity: url, caption: undefined }] : [];
+    }
+    if (item && typeof item === 'object') {
+      const rec = item as Record<string, unknown>;
+      const url = comparableCover(rec.url);
+      const identity = comparableText(rec.id) ?? url;
+      return identity ? [{ identity, caption: comparableText(rec.caption) }] : [];
+    }
+    return [];
+  });
   return items.length > 0 ? items : undefined;
 }
 
@@ -190,7 +209,9 @@ export function extractDraftComparable(data: unknown): Record<string, unknown> {
     if (normalized !== undefined) result[field] = normalized;
   }
 
-  const markers = comparableMarkers(rec.coordsMeTravel);
+  const coverCandidates = new Set([comparableCover(rec.travel_image_thumb_url), comparableCover(rec.travel_image_thumb_small_url)]
+    .filter((candidate): candidate is string => Boolean(candidate)));
+  const markers = comparableMarkers(rec.coordsMeTravel, coverCandidates);
   if (markers !== undefined) result.coordsMeTravel = markers;
 
   const gallery = comparableGallery(rec.gallery);
@@ -205,7 +226,23 @@ export function extractDraftComparable(data: unknown): Record<string, unknown> {
 }
 
 function areDraftsEquivalent(left: unknown, right: unknown): boolean {
-  return isEqual(extractDraftComparable(left), extractDraftComparable(right));
+  const leftComparable = extractDraftComparable(left);
+  const rightComparable = extractDraftComparable(right);
+  const leftMarkers = leftComparable.coordsMeTravel as ComparableMarker[] | undefined;
+  const rightMarkers = rightComparable.coordsMeTravel as ComparableMarker[] | undefined;
+  // A local preview cannot be restored after a reload; do not turn its server
+  // replacement into a phantom draft. A durable URL or explicit removal still
+  // compares normally when neither side is transient.
+  if (leftMarkers && rightMarkers && leftMarkers.length === rightMarkers.length) {
+    leftMarkers.forEach((marker, index) => {
+      const other = rightMarkers[index];
+      if (marker.image === TRANSIENT_POINT_IMAGE || other.image === TRANSIENT_POINT_IMAGE) {
+        marker.image = undefined;
+        other.image = undefined;
+      }
+    });
+  }
+  return isEqual(leftComparable, rightComparable);
 }
 
 const DRAFT_STORAGE_KEY = 'metravel_travel_draft';

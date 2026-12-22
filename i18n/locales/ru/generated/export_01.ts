@@ -129,6 +129,8 @@ export const exportGenerated1 = {
   "services.pdf_export.TravelDataTransformer.slishkom_mnogo_teksta_v_vybrannyh_puteshestv_ccae281b_many": "Слишком много текста в выбранных путешествиях ({{count}} символов). Максимум {{value2}} символов для одного экспорта.",
   "services.pdf_export.TravelDataTransformer.slishkom_mnogo_teksta_v_vybrannyh_puteshestv_ccae281b_other": "Слишком много текста в выбранных путешествиях ({{count}} символов). Максимум {{value2}} символов для одного экспорта.",
   "utils.routeExport.save.sohranit_fayl_marshruta_39cdf9d4": "Сохранить файл маршрута",
+  "utils.routeExport.reducedTrack": "Количество точек трека уменьшено: {{original}} → {{exported}}. Начало и конец сохранены.",
+  "utils.routeExport.skippedInvalidPoints": "Пропущено точек с некорректными координатами: {{count}}",
   "utils.travelPointsExport.istochnik_value1_93c005d7": "Источник: {{value1}}",
   "utils.travelPointsExport.tochki_marshruta_iz_metravel_value1_75577000": "Точки маршрута из MeTravel: {{value1}}",
   "components.export.checklist.clothing.label": "Одежда",

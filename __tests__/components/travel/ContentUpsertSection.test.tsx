@@ -1,6 +1,9 @@
 import React from 'react'
 import { fireEvent, render, within } from '@testing-library/react-native'
 import { ScrollView, StyleSheet } from 'react-native'
+import * as Clipboard from 'expo-clipboard'
+import { uploadImage } from '@/api/misc'
+import { showToast } from '@/utils/toast'
 
 // Make React.lazy render synchronously: instead of suspending on the dynamic
 // import, eagerly require the (mocked) module and render its default export.
@@ -105,7 +108,17 @@ jest.mock('react-native-safe-area-context', () => ({
 
 jest.mock('expo-document-picker', () => ({ getDocumentAsync: jest.fn() }))
 jest.mock('expo-file-system', () => ({ readAsStringAsync: jest.fn() }))
-jest.mock('expo-clipboard', () => ({ getStringAsync: jest.fn() }))
+jest.mock('expo-clipboard', () => ({
+  getStringAsync: jest.fn(),
+  hasImageAsync: jest.fn(),
+  getImageAsync: jest.fn(),
+}))
+jest.mock('@/api/misc', () => ({ uploadImage: jest.fn() }))
+jest.mock('@/utils/fileTransfer', () => ({
+  readUriAsText: jest.fn(),
+  resolveCacheDirectory: () => 'file:///synthetic-cache/',
+  writeAsStringAsync: jest.fn(async () => undefined),
+}))
 jest.mock('@/utils/toast', () => ({ ...jest.requireActual('@/utils/toast'), showToast: jest.fn() }))
 
 const baseFormData: TravelFormData = {
@@ -324,7 +337,73 @@ describe('ContentUpsertSection — derived display logic', () => {
     expect(getByTestId('travel-wizard.basic.description.mobile-input').props.value).toBe('синий берег')
   })
 
+  it('reports an image upload failure without pasting unrelated clipboard text', async () => {
+    jest.clearAllMocks()
+    ;(Clipboard.hasImageAsync as jest.Mock).mockResolvedValueOnce(true)
+    ;(Clipboard.getImageAsync as jest.Mock).mockResolvedValueOnce({ data: 'data:image/png;base64,c3ludGhldGlj' })
+    ;(Clipboard.getStringAsync as jest.Mock).mockResolvedValue('CLIPBOARD TEXT')
+    ;(uploadImage as jest.Mock).mockRejectedValueOnce(new Error('503'))
+    const setFormData = jest.fn()
+    const { getByTestId } = await render(<ContentUpsertSection formData={{ ...baseFormData, description: '<p>Initial</p>' }} setFormData={setFormData} />)
+    await fireEvent.press(getByTestId('travel-wizard.basic.description.paste'))
+    expect(uploadImage).toHaveBeenCalledTimes(1)
+    expect(Clipboard.getStringAsync).not.toHaveBeenCalled()
+    expect(setFormData).not.toHaveBeenCalled()
+    expect(showToast).toHaveBeenCalledWith(expect.objectContaining({ type: 'error', text2: '503' }))
+  })
+
+  it('falls back to available text when reading the image clipboard is denied', async () => {
+    jest.clearAllMocks()
+    ;(Clipboard.hasImageAsync as jest.Mock).mockRejectedValueOnce(new Error('denied'))
+    ;(Clipboard.getStringAsync as jest.Mock).mockResolvedValueOnce('TEXT ONLY')
+    let committed = { ...baseFormData, description: '<p>Initial</p>' }
+    const setFormData = jest.fn((update: (previous: TravelFormData) => TravelFormData) => {
+      committed = update(committed) as typeof committed
+    })
+    const { getByTestId } = await render(<ContentUpsertSection formData={committed} setFormData={setFormData} />)
+    await fireEvent.press(getByTestId('travel-wizard.basic.description.paste'))
+    expect(Clipboard.getStringAsync).toHaveBeenCalledTimes(1)
+    expect(uploadImage).not.toHaveBeenCalled()
+    expect(committed.description).toContain('TEXT ONLY')
+    expect(showToast).toHaveBeenCalledWith(expect.objectContaining({ type: 'success' }))
+  })
+
+  it('inserts a successful clipboard image exactly once without reading text', async () => {
+    jest.clearAllMocks()
+    ;(Clipboard.hasImageAsync as jest.Mock).mockResolvedValueOnce(true)
+    ;(Clipboard.getImageAsync as jest.Mock).mockResolvedValueOnce({ data: 'data:image/png;base64,c3ludGhldGlj' })
+    ;(uploadImage as jest.Mock).mockResolvedValueOnce({ url: 'https://example.com/synthetic.png' })
+    let committed = { ...baseFormData, description: '<p>Initial</p>' }
+    const setFormData = jest.fn((update: (previous: TravelFormData) => TravelFormData) => {
+      committed = update(committed) as typeof committed
+    })
+    const { getByTestId } = await render(<ContentUpsertSection formData={committed} setFormData={setFormData} />)
+    await fireEvent.press(getByTestId('travel-wizard.basic.description.paste'))
+    expect(uploadImage).toHaveBeenCalledTimes(1)
+    expect(Clipboard.getStringAsync).not.toHaveBeenCalled()
+    expect(committed.description).toBe('<p>Initial</p><p><img src="https://example.com/synthetic.png" alt="" /></p>')
+    expect(showToast).toHaveBeenCalledWith(expect.objectContaining({ type: 'success' }))
+  })
+
+  it('preserves escaped symbols, paragraph breaks and line breaks when editing simple mobile HTML', async () => {
+    const useResponsive = require('@/hooks/useResponsive').useResponsive as jest.Mock
+    useResponsive.mockReturnValue({ isHydrated: true, isMobile: true })
+    let committed = { ...baseFormData, description: '<p>A &amp; B &#x1F680;</p><p>C<br/>D&nbsp;E</p>' }
+    const setFormData = jest.fn((update: (previous: TravelFormData) => TravelFormData) => {
+      committed = update(committed) as typeof committed
+    })
+    const { getByTestId } = await render(<ContentUpsertSection formData={committed} setFormData={setFormData} />)
+    const input = getByTestId('travel-wizard.basic.description.mobile-input')
+    expect(input.props.value).toBe('A & B 🚀\n\nC\nD\u00a0E')
+    await fireEvent.changeText(input, input.props.value + '!')
+    expect(committed.description).toBe('<p>A &amp; B 🚀</p><p>C<br/>D\u00a0E!</p>')
+  })
+
   it.each([
+    '<p><span id="day-2">&#8203;</span>Якорь</p>',
+    '<p>A &copy; B</p>',
+    '<p>A<br/><br/>B</p>',
+    '<p style="text-align:center">По центру</p>',
     '<p class="ql-align-center">По центру</p>',
     '<p><span class="ql-font-serif">Другой шрифт</span></p>',
     '<p><span class="ql-size-large">Крупный</span></p>',

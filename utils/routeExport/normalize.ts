@@ -1,24 +1,42 @@
-import type { LngLat } from './types';
+import type { LngLat, RouteExportInput } from './types';
+import { translate as i18nT } from '@/i18n';
+import { parseRouteCoordinate } from '@/utils/routeCoordinate';
 
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 
 export const normalizeLngLat = (p: unknown): LngLat | null => {
-  if (!Array.isArray(p) || p.length < 2) return null;
-  const lng = Number(p[0]);
-  const lat = Number(p[1]);
-  if (!Number.isFinite(lng) || !Number.isFinite(lat)) return null;
+  if (!Array.isArray(p) || p.length !== 2) return null;
+  const lng = parseRouteCoordinate(p[0]);
+  const lat = parseRouteCoordinate(p[1]);
+  if (lng === null || lat === null) return null;
   if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return null;
   return [lng, lat];
 };
+
+export const skippedCoordinateNotice = (count: number): string =>
+  count > 0 ? i18nT('export:utils.routeExport.skippedInvalidPoints', { count }) : '';
+
+export const exportWarnings = (input: RouteExportInput, trackStats?: { originalPointCount: number; track: LngLat[] }): string => {
+  const count = (input.skippedInvalidPoints ?? 0)
+    + (Array.isArray(input.track) ? input.track : []).filter(point => !normalizeLngLat(point)).length
+    + (Array.isArray(input.waypoints) ? input.waypoints : []).filter(point => !normalizeLngLat(point?.coordinates)).length;
+  const simplified = trackStats && trackStats.originalPointCount > trackStats.track.length
+    ? i18nT('export:utils.routeExport.reducedTrack', { original: trackStats.originalPointCount, exported: trackStats.track.length })
+    : '';
+  return [skippedCoordinateNotice(count), simplified].filter(Boolean).join('\n');
+};
+
+export const exportDescription = (input: RouteExportInput, trackStats?: { originalPointCount: number; track: LngLat[] }): string =>
+  [input.description, exportWarnings(input, trackStats)].filter(Boolean).join('\n');
 
 export const roundCoord = (n: number, precision = 6) => {
   const f = Math.pow(10, precision);
   return Math.round(n * f) / f;
 };
 
-export const normalizeTrack = (track: unknown, opts?: { maxPoints?: number; precision?: number }) => {
+export const normalizeTrackWithStats = (track: unknown, opts?: { maxPoints?: number; precision?: number }) => {
   const precision = opts?.precision ?? 6;
-  const maxPoints = opts?.maxPoints ?? 20000;
+  const maxPoints = Math.max(2, Math.floor(opts?.maxPoints ?? 20000));
 
   const input = Array.isArray(track) ? track : [];
   const out: LngLat[] = [];
@@ -35,12 +53,17 @@ export const normalizeTrack = (track: unknown, opts?: { maxPoints?: number; prec
 
     out.push(rounded);
     last = rounded;
-
-    if (out.length >= maxPoints) break;
   }
 
-  return out;
+  // Sample the entire extent, including both endpoints, instead of cutting the tail.
+  // The file description discloses reduced point density.
+  const sampled = out.length <= maxPoints ? out : Array.from({ length: maxPoints }, (_, i) =>
+    out[Math.round(i * (out.length - 1) / (maxPoints - 1))]);
+  return { track: sampled, originalPointCount: out.length };
 };
+
+export const normalizeTrack = (track: unknown, opts?: { maxPoints?: number; precision?: number }) =>
+  normalizeTrackWithStats(track, opts).track;
 
 export const normalizeWaypoints = (waypoints: unknown, opts?: { precision?: number }) => {
   const precision = opts?.precision ?? 6;

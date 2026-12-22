@@ -146,6 +146,37 @@ describe('useDraftRecovery', () => {
     expect(stored).toBeNull();
   });
 
+  it.each([
+    ['SEO', { meta_description: 'changed snippet' }],
+    ['caption', { gallery: [{ id: 1, url: '/gallery/a.jpg', caption: 'changed caption' }, { id: 2, url: '/gallery/b.jpg' }] }],
+    ['gallery order', { gallery: [{ id: 2, url: '/gallery/b.jpg' }, { id: 1, url: '/gallery/a.jpg', caption: 'first caption' }] }],
+    ['point image', { coordsMeTravel: [{ lat: 1, lng: 2, address: 'fixture', categories: [1], country: 3, image: '/address-image/new.jpg' }] }],
+    ['point country', { coordsMeTravel: [{ lat: 1, lng: 2, address: 'fixture', categories: [1], country: 4, image: '/address-image/old.jpg' }] }],
+    ['point image removal', { coordsMeTravel: [{ lat: 1, lng: 2, address: 'fixture', categories: [1], country: 3, image: null }] }],
+  ])('offers recovery for an unsaved %s-only change', async (_label, change) => {
+    const server = { name: 'fixture article', meta_description: 'old snippet',
+      gallery: [{ id: 1, url: '/gallery/a.jpg', caption: 'first caption' }, { id: 2, url: '/gallery/b.jpg' }],
+      coordsMeTravel: [{ lat: 1, lng: 2, address: 'fixture', categories: [1], country: 3, image: '/address-image/old.jpg' }] };
+    await AsyncStorage.setItem(draftKey, JSON.stringify({ data: { ...server, ...(change as object) }, timestamp: Date.now() - 60_000 }));
+    const { result } = await renderHook(() => useDraftRecovery({ ownerId, travelId, isNew: false, enabled: true, currentData: server as any }));
+    await waitFor(() => expect(result.current.hasPendingDraft).toBe(true));
+    expect(await AsyncStorage.getItem(draftKey)).not.toBeNull();
+  });
+
+  it('does not recover server-equivalent durable image aliases, captions and country IDs', async () => {
+    const base = { name: 'fixture article', meta_description: 'snippet', travel_image_thumb_url: '/travel-image/cover.jpg',
+      gallery: [{ id: 1, url: '/gallery/a.jpg', caption: 'caption' }],
+      coordsMeTravel: [{ lat: 1, lng: 2, address: 'fixture', categories: [1], country: 3, image: '/address-image/a.jpg' },
+        { lat: 2, lng: 3, address: 'fixture two', categories: [1], country: null, image: '/travel-image/cover.jpg' }] };
+    await AsyncStorage.setItem(draftKey, JSON.stringify({ data: base, timestamp: Date.now() - 60_000 }));
+    const server = { ...base, gallery: [{ id: '1', url: 'https://fixture.invalid/gallery/a-thumb.jpg', caption: 'caption' }],
+      coordsMeTravel: [{ ...base.coordsMeTravel[0], country: '3', image: 'https://fixture.invalid/address-image/a.jpg' },
+        { ...base.coordsMeTravel[1], country: 0, image: null }] };
+    const { result } = await renderHook(() => useDraftRecovery({ ownerId, travelId, isNew: false, enabled: true, currentData: server as any }));
+    await waitFor(async () => expect(await AsyncStorage.getItem(draftKey)).toBeNull());
+    expect(result.current.hasPendingDraft).toBe(false);
+  });
+
   it('auto-removes phantom draft that differs only by server-echo noise (false recovery dialog, #board)', async () => {
     // Реальный сценарий: после успешного сейва rehydrate маркеров перезаписал
     // черновик = те же данные, но в форме upsert-ответа (другие id/image у точек,

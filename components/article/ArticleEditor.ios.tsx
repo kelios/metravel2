@@ -21,7 +21,7 @@ import UiIconButton from '@/components/ui/IconButton';
 import Button from '@/components/ui/Button';
 import {
   ARTICLE_EDITOR_DEFAULT_AUTOSAVE_DELAY,
-  ARTICLE_EDITOR_NATIVE_MESSAGE_DEBOUNCE_MS,
+  ARTICLE_EDITOR_NATIVE_EDIT_SETTLE_MS,
   extractArticleEditorUploadUrl,
   sanitizeArticleEditorNativeContent,
 } from './articleEditorConfig';
@@ -51,10 +51,12 @@ const ArticleEditorIOS: React.FC<ArticleEditorProps> = ({
   }, []);
 
   const [html, setHtml] = useState(() => sanitizeForEditor(content));
-  const initialEditorContentRef = useRef<string | null>(null);
-  if (initialEditorContentRef.current === null) {
-    initialEditorContentRef.current = sanitizeForEditor(content);
-  }
+  // Keep the last host-owned draft independently of the WebView process.
+  const latestEditorContentRef = useRef(html);
+  const [rendererGeneration, setRendererGeneration] = useState(0);
+  const rendererGenerationRef = useRef(0);
+  const [rendererUnavailable, setRendererUnavailable] = useState(false);
+  const rendererUnavailableRef = useRef(false);
   const [isReady, setIsReady] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [imageUploadRequest, setImageUploadRequest] = useState(0);
@@ -72,18 +74,27 @@ const ArticleEditorIOS: React.FC<ArticleEditorProps> = ({
   const lastPropContentRef = useRef<string>(content);
   const isUserEditingRef = useRef<boolean>(false);
   const autosaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pendingContentUpdateRef = useRef<string | null>(null);
   const { isAuthenticated } = useAuth();
-  const debouncedOnChange = useDebounce((nextHtml: string) => {
-    onChange(nextHtml);
+  // Only release the external-prop settling guard after a quiet period.
+  // Never defer delivery of the user's data to the form owner.
+  const settleEditing = useDebounce(() => {
     isUserEditingRef.current = false;
-  }, ARTICLE_EDITOR_NATIVE_MESSAGE_DEBOUNCE_MS);
+  }, ARTICLE_EDITOR_NATIVE_EDIT_SETTLE_MS);
+  const mountedOwnerRef = useRef<{ idTravel?: string } | null>(null);
+  useLayoutEffect(() => {
+    mountedOwnerRef.current = { idTravel };
+    return () => {
+      mountedOwnerRef.current = null;
+      settleEditing.cancel();
+      isUserEditingRef.current = false;
+      if (autosaveTimer.current) {
+        clearTimeout(autosaveTimer.current);
+        autosaveTimer.current = null;
+      }
+    };
+  }, [idTravel, settleEditing]);
 
   const safePlaceholder = useMemo(() => serializeForInlineScript(placeholder), [placeholder]);
-  const safeInitialContent = useMemo(
-    () => serializeForInlineScript(initialEditorContentRef.current ?? ''),
-    [],
-  );
 
   useEffect(() => {
     trackArticleEditorViewed({
@@ -116,18 +127,21 @@ const ArticleEditorIOS: React.FC<ArticleEditorProps> = ({
   }, [idTravel, standaloneAutosave, variant]);
 
   // Quill HTML template with dynamic theme colors
-  const quillHTML = useMemo(() => buildArticleEditorNativeHtml({
+  const { quillHTML, sourceSeed, sourceGeneration } = useMemo(() => {
+    const sourceSeed = latestEditorContentRef.current;
+    return { sourceSeed, sourceGeneration: rendererGeneration, quillHTML: buildArticleEditorNativeHtml({
     borderColor: colors.border,
     codeBackgroundColor: colors.backgroundTertiary,
     linkColor: colors.primaryText,
     placeholder: safePlaceholder,
-    initialContent: safeInitialContent,
+    initialContent: serializeForInlineScript(sourceSeed),
     surfaceColor: colors.surface,
     surfaceElevatedColor: colors.surfaceElevated,
     textColor: colors.text,
     textSecondaryColor: colors.textSecondary,
     variant,
-  }), [
+    }) };
+  }, [
     colors.backgroundTertiary,
     colors.border,
     colors.primaryText,
@@ -135,7 +149,7 @@ const ArticleEditorIOS: React.FC<ArticleEditorProps> = ({
     colors.surfaceElevated,
     colors.text,
     colors.textSecondary,
-    safeInitialContent,
+    rendererGeneration,
     safePlaceholder,
     variant,
   ]);
@@ -144,40 +158,47 @@ const ArticleEditorIOS: React.FC<ArticleEditorProps> = ({
 
   // Обработка сообщений от WebView
   const handleMessage = useCallback((event: any) => {
+    if (!mountedOwnerRef.current || mountedOwnerRef.current.idTravel !== idTravel
+      || rendererUnavailableRef.current || rendererGenerationRef.current !== rendererGeneration) return;
     try {
       const data = JSON.parse(event.nativeEvent.data);
       
       if (data.type === 'ready') {
-        setIsReady(true);
-        // Если есть отложенное обновление контента, применяем его
-        if (pendingContentUpdateRef.current !== null) {
-          const pendingContent = pendingContentUpdateRef.current;
-          pendingContentUpdateRef.current = null;
-          webViewRef.current?.postMessage(JSON.stringify({
-            type: 'set-content',
-            html: pendingContent
-          }));
+        // A system reload can reuse the original source HTML. Restore the
+        // latest snapshot, not an earlier queued prop or the mount-time value.
+        const latest = latestEditorContentRef.current;
+        if (latest !== sourceSeed) {
+          webViewRef.current?.postMessage(JSON.stringify({ type: 'set-content', html: latest }));
         }
+        setIsReady(true);
       }
-      
+
       if (data.type === 'content-change' && data.source === 'user') {
-        const newHtml = typeof data.html === 'string' ? data.html : '';
+        if (typeof data.html !== 'string') return;
+        const newHtml = data.html;
+        if (newHtml === lastPropContentRef.current) return;
         
         // Отмечаем, что пользователь редактирует
         isUserEditingRef.current = true;
         lastPropContentRef.current = newHtml;
         
         // Обновляем локальное состояние без санитизации (доверяем Quill)
+        latestEditorContentRef.current = newHtml;
         setHtml(newHtml);
-        debouncedOnChange(newHtml);
+        settleEditing();
+        // The wizard's owner updates its current draft ref synchronously.
+        // Deliver before Next/Save/close can consume it or unmount this editor.
+        onChange(newHtml);
         
         // Автосохранение
         if (standaloneAutosave) {
           if (autosaveTimer.current) {
             clearTimeout(autosaveTimer.current);
           }
+          const owner = mountedOwnerRef.current;
           autosaveTimer.current = setTimeout(() => {
-            handleTrackedAutosave(newHtml);
+            autosaveTimer.current = null;
+            if (owner && mountedOwnerRef.current === owner) handleTrackedAutosave(newHtml);
           }, autosaveDelay);
         }
       }
@@ -188,7 +209,7 @@ const ArticleEditorIOS: React.FC<ArticleEditorProps> = ({
     } catch (error) {
       console.error('Error parsing WebView message:', error);
     }
-  }, [autosaveDelay, debouncedOnChange, handleTrackedAutosave, standaloneAutosave]);
+  }, [autosaveDelay, handleTrackedAutosave, idTravel, onChange, rendererGeneration, settleEditing, sourceSeed, standaloneAutosave]);
 
   // Обновление контента при изменении prop (только внешние изменения)
   useLayoutEffect(() => {
@@ -215,6 +236,7 @@ const ArticleEditorIOS: React.FC<ArticleEditorProps> = ({
       return;
     }
     
+    latestEditorContentRef.current = cleaned;
     setHtml(cleaned);
     
     // Обновляем WebView если готов
@@ -223,19 +245,23 @@ const ArticleEditorIOS: React.FC<ArticleEditorProps> = ({
         type: 'set-content',
         html: cleaned
       }));
-    } else {
-      // Сохраняем для применения после готовности
-      pendingContentUpdateRef.current = cleaned;
     }
   }, [content, html, isReady, sanitizeForEditor]);
 
-  // Очистка таймеров при размонтировании
-  useEffect(() => {
-    return () => {
-      if (autosaveTimer.current) {
-        clearTimeout(autosaveTimer.current);
-      }
-    };
+  const handleRendererCrash = useCallback(() => {
+    rendererUnavailableRef.current = true;
+    setRendererUnavailable(true);
+    setIsReady(false);
+    // A renderer that has died cannot receive an in-flight image command.
+    uploadOwnerRef.current = {};
+    setIsUploading(false);
+  }, []);
+
+  const retryRenderer = useCallback(() => {
+    rendererGenerationRef.current += 1;
+    setRendererGeneration(rendererGenerationRef.current);
+    rendererUnavailableRef.current = false;
+    setRendererUnavailable(false);
   }, []);
 
   // Загрузка изображения
@@ -376,10 +402,26 @@ const ArticleEditorIOS: React.FC<ArticleEditorProps> = ({
 
       {/* WebView с Quill редактором */}
       <View style={[styles.editorContainer, variant === 'compact' && styles.editorContainerCompact]}>
-        <WebView
+        {rendererUnavailable ? (
+          <View style={styles.loading}>
+            <Text style={[styles.loadingText, { color: colors.textSecondary }]}>
+              {i18nT('errors:components.ui.ErrorDisplay.chto_to_poshlo_ne_tak_ebbcd2c7')}
+            </Text>
+            <Button
+              label={i18nT('errors:components.ui.ErrorDisplay.poprobovat_snova_ec1a8f2c')}
+              onPress={retryRenderer}
+              variant="primary"
+              size="sm"
+            />
+          </View>
+        ) : <WebView
+          key={sourceGeneration}
           ref={webViewRef}
           source={webViewSource}
           onMessage={handleMessage}
+          onLoadStart={() => setIsReady(false)}
+          onContentProcessDidTerminate={handleRendererCrash}
+          onRenderProcessGone={handleRendererCrash}
           style={[
             styles.webView,
             variant === 'compact' && styles.webViewCompact,
@@ -401,7 +443,7 @@ const ArticleEditorIOS: React.FC<ArticleEditorProps> = ({
               <Text style={[styles.loadingText, { color: colors.textMuted }]}>{i18nT('shared:components.article.ArticleEditor.zagruzka_redaktora_597c7bce')}</Text>
             </View>
           )}
-        />
+        />}
       </View>
 
       <Modal

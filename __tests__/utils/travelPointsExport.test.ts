@@ -5,6 +5,14 @@ import {
 } from '@/utils/travelPointsExport';
 
 describe('travelPointsExport', () => {
+  it('rejects missing and malformed coordinate fields, keeping actual zero', () => {
+    expect(getExportableTravelPointWaypoints([
+      { coord: '50,' }, { coord: ',20' }, { coord: '20,50,extra' },
+      { coord: [null, ' '] }, { coord: [false, 0] }, { lat: ' ', lng: 20 },
+      { coord: '0,0', name: 'Zero' }, { coord: [50, 20], name: 'Control' },
+    ]).map(w => w.coordinates)).toEqual([[0, 0], [20, 50]]);
+  });
+
   it('normalizes travel address points into export waypoints', () => {
     const waypoints = getExportableTravelPointWaypoints([
       {

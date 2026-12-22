@@ -137,7 +137,7 @@ describe('ArticleEditor.ios Component', () => {
     expect(getByLabelText('Добавить изображение')).toBeTruthy();
   });
 
-  it('should handle content changes from WebView with debouncing', async () => {
+  it('should deliver content changes from WebView immediately', async () => {
     const { getByTestId } = await renderComponent();
 
     const webView = getByTestId('editor-webview');
@@ -153,10 +153,89 @@ describe('ArticleEditor.ios Component', () => {
       },
     });
 
-    // onChange should be debounced (300ms)
+    // The form owner receives content immediately.
     await waitFor(() => {
       expect(mockOnChange).toHaveBeenCalledWith('<p>Updated content</p>');
     }, { timeout: 500 });
+  });
+
+  it.each(['Next', 'Save', 'Back'])('delivers the last input to the form before immediate %s', async (action) => {
+    jest.useFakeTimers();
+    // The wizard's setFormData updates its current value ref synchronously.
+    // Model that ownership boundary, then immediately snapshot/remove editor.
+    let formHtml = '<p>Initial</p>';
+    const onChange = jest.fn((html: string) => { formHtml = html; });
+    const { getByTestId, unmount } = await render(
+      <ArticleEditor idTravel="123" content={formHtml} onChange={onChange} />,
+    );
+    await fireEvent(getByTestId('editor-webview'), 'message', {
+      nativeEvent: { data: JSON.stringify({ type: 'content-change', html: '<p>Initial!</p>', source: 'user' }) },
+    });
+    const savedOrNextDraft = { action, description: formHtml };
+    await unmount();
+    jest.advanceTimersByTime(1000);
+    expect(savedOrNextDraft.description).toBe('<p>Initial!</p>');
+    expect(onChange).toHaveBeenCalledTimes(1);
+    jest.useRealTimers();
+  });
+
+  it('cancels a pending standalone network save on discard and ignores a late bridge message', async () => {
+    jest.useFakeTimers();
+    const { getByTestId, unmount } = await renderComponent({ autosaveDelay: 500 });
+    const handler = getByTestId('editor-webview').props.onMessage;
+    const message = (html: string) => ({ nativeEvent: { data: JSON.stringify({ type: 'content-change', html, source: 'user' }) } });
+    await fireEvent(getByTestId('editor-webview'), 'message', message('<p>Discard me</p>'));
+    await unmount();
+    mockOnChange.mockClear();
+    await act(async () => { handler(message('<p>Late discarded content</p>')); });
+    jest.advanceTimersByTime(1000);
+    expect(mockOnChange).not.toHaveBeenCalled();
+    expect(mockOnAutosave).not.toHaveBeenCalled();
+    jest.useRealTimers();
+  });
+
+  it('cancels a pending standalone save when the owning article changes', async () => {
+    jest.useFakeTimers();
+    const { getByTestId, rerender } = await renderComponent({ autosaveDelay: 500 });
+    await fireEvent(getByTestId('editor-webview'), 'message', {
+      nativeEvent: { data: JSON.stringify({ type: 'content-change', html: '<p>Old owner</p>', source: 'user' }) },
+    });
+    const oldHandler = getByTestId('editor-webview').props.onMessage;
+    const newAutosave = jest.fn();
+    await rerender(<ArticleEditor idTravel="456" content="<p>New owner</p>" onChange={mockOnChange}
+      autosaveMode="standalone" onAutosave={newAutosave} autosaveDelay={500} />);
+    mockOnChange.mockClear();
+    await act(async () => { oldHandler({ nativeEvent: { data: JSON.stringify({
+      type: 'content-change', html: '<p>Late old owner</p>', source: 'user',
+    }) } }); });
+    jest.advanceTimersByTime(1000);
+    expect(mockOnChange).not.toHaveBeenCalled();
+    expect(mockOnAutosave).not.toHaveBeenCalled();
+    expect(newAutosave).not.toHaveBeenCalled();
+    jest.useRealTimers();
+  });
+
+  it('delivers every latest input immediately but persists only the final standalone content at the debounce boundary', async () => {
+    jest.useFakeTimers();
+    const { getByTestId } = await renderComponent({ autosaveDelay: 500 });
+    const editor = getByTestId('editor-webview');
+    for (const html of ['<p>A</p>', '<p>AB</p>', '<p>ABC</p>']) {
+      await fireEvent(editor, 'message', {
+        nativeEvent: { data: JSON.stringify({ type: 'content-change', html, source: 'user' }) },
+      });
+      expect(mockOnChange).toHaveBeenLastCalledWith(html);
+      jest.advanceTimersByTime(20);
+    }
+    expect(mockOnAutosave).not.toHaveBeenCalled();
+    // A repeated bridge message is not a new edit or a second save.
+    await fireEvent(editor, 'message', {
+      nativeEvent: { data: JSON.stringify({ type: 'content-change', html: '<p>ABC</p>', source: 'user' }) },
+    });
+    expect(mockOnChange).toHaveBeenCalledTimes(3);
+    await act(async () => { jest.advanceTimersByTime(500); });
+    expect(mockOnAutosave).toHaveBeenCalledTimes(1);
+    expect(mockOnAutosave).toHaveBeenCalledWith('<p>ABC</p>');
+    jest.useRealTimers();
   });
 
   it('should keep the native WebView source stable when parent echoes typed content', async () => {
@@ -198,6 +277,37 @@ describe('ArticleEditor.ios Component', () => {
     );
 
     expect(getByTestId('editor-webview').props.source).toBe(initialSource);
+  });
+
+  it('restores the latest local content when the WebView reloads', async () => {
+    const { getByTestId } = await renderComponent({ content: '<p>Initial</p>' });
+    const webView = getByTestId('editor-webview');
+    await fireEvent(webView, 'message', { nativeEvent: { data: JSON.stringify({ type: 'ready' }) } });
+    await fireEvent(webView, 'message', {
+      nativeEvent: { data: JSON.stringify({ type: 'content-change', html: '<p>Newest draft</p>', source: 'user' }) },
+    });
+    mockWebViewPostMessage.mockClear();
+    await fireEvent(webView, 'loadStart', { nativeEvent: {} });
+    await fireEvent(webView, 'message', { nativeEvent: { data: JSON.stringify({ type: 'ready' }) } });
+    expect(mockWebViewPostMessage).toHaveBeenCalledWith(JSON.stringify({
+      type: 'set-content', html: '<p>Newest draft</p>',
+    }));
+    expect(mockOnChange).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['contentProcessDidTerminate', 'renderProcessGone'])('offers a retry with latest draft after %s', async (eventName) => {
+    const { getByTestId, getByLabelText, queryByTestId } = await renderComponent({ content: '<p>Initial</p>' });
+    const webView = getByTestId('editor-webview');
+    await fireEvent(webView, 'message', {
+      nativeEvent: { data: JSON.stringify({ type: 'content-change', html: '<p>Draft after restart</p>', source: 'user' }) },
+    });
+    await fireEvent(webView, eventName, { nativeEvent: {} });
+    expect(queryByTestId('editor-webview')).toBeNull();
+    await fireEvent.press(getByLabelText('Попробовать снова'));
+    const restored = getByTestId('editor-webview');
+    expect(restored.props.source.html.includes('Draft after restart')).toBe(true);
+    await fireEvent(restored, 'message', { nativeEvent: { data: JSON.stringify({ type: 'ready' }) } });
+    expect(mockOnChange).toHaveBeenCalledTimes(1);
   });
 
   it('should include anchor insertion snippet in the editor HTML template', async () => {
@@ -437,13 +547,13 @@ describe('ArticleEditor.ios Component', () => {
       },
     });
 
-    // Advance timers to trigger debounced onChange
+    // Advancing timers must not alter already delivered input
     jest.advanceTimersByTime(300);
 
     // Avoid waitFor under fake timers.
     expect(mockOnChange).toHaveBeenCalledWith('<p>Hello</p>');
 
-    // Only the final content should be passed to onChange (debounced)
+    // The latest delivered value must be the final content
     const lastCall = mockOnChange.mock.calls[mockOnChange.mock.calls.length - 1];
     expect(lastCall[0]).toBe('<p>Hello</p>');
 

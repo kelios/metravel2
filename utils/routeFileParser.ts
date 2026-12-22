@@ -1,4 +1,5 @@
 import type { ParsedRoutePoint, ParsedRoutePreview, RouteElevationSample } from '@/types/travelRoutes';
+import { parseRouteCoordinate } from '@/utils/routeCoordinate';
 import { haversineMeters } from '@/utils/geoDistance';
 import { parseRouteFileXml } from '@/utils/routeFileXmlDocument';
 
@@ -69,10 +70,11 @@ const normalizeElevation = (value: unknown): number | null => {
 };
 
 const parseCoordPair = (coord: string): { lat: number; lng: number } | null => {
-  const [latStr, lngStr] = String(coord).split(',');
-  const lat = Number(latStr);
-  const lng = Number(lngStr);
-  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  const parts = String(coord).split(',');
+  if (parts.length !== 2) return null;
+  const lat = parseRouteCoordinate(parts[0]);
+  const lng = parseRouteCoordinate(parts[1]);
+  if (lat === null || lng === null || toCoord(lat, lng) === null) return null;
   return { lat, lng };
 };
 
@@ -93,7 +95,7 @@ const teleportThresholdMeters = (linePoints: ParsedRoutePoint[]): number => {
   let prevCoord = parseCoordPair(linePoints[0]?.coord ?? '');
   for (let i = 1; i < linePoints.length; i += 1) {
     const currentCoord = parseCoordPair(linePoints[i].coord);
-    if (currentCoord && prevCoord) {
+    if (currentCoord && prevCoord && !linePoints[i].gapBefore) {
       legs.push(distanceMeters(prevCoord, currentCoord));
     }
     if (currentCoord) prevCoord = currentCoord;
@@ -111,7 +113,7 @@ export const calculateRouteDistanceKm = (linePoints: ParsedRoutePoint[]): number
 
   for (let i = 1; i < linePoints.length; i += 1) {
     const currentCoord = parseCoordPair(linePoints[i].coord);
-    if (currentCoord && prevCoord) {
+    if (currentCoord && prevCoord && !linePoints[i].gapBefore) {
       const legMeters = distanceMeters(prevCoord, currentCoord);
       if (legMeters <= teleportMeters) {
         totalDistanceM += legMeters;
@@ -138,7 +140,7 @@ export const splitRouteLineSegments = (linePoints: ParsedRoutePoint[]): ParsedRo
     const point = linePoints[i];
     const currentCoord = parseCoordPair(point.coord);
     if (!currentCoord) continue;
-    if (prevCoord && distanceMeters(prevCoord, currentCoord) > teleportMeters) {
+    if (point.gapBefore || (prevCoord && distanceMeters(prevCoord, currentCoord) > teleportMeters)) {
       if (current.length > 0) segments.push(current);
       current = [];
     }
@@ -165,7 +167,8 @@ export const buildElevationProfile = (linePoints: ParsedRoutePoint[]): RouteElev
   for (let i = 0; i < linePoints.length; i += 1) {
     const current = linePoints[i];
     const currentCoord = parseCoordPair(current.coord);
-    if (currentCoord && prevCoord) {
+    if (current.gapBefore) pendingGap = true;
+    else if (currentCoord && prevCoord) {
       const legMeters = distanceMeters(prevCoord, currentCoord);
       if (legMeters <= teleportMeters) {
         totalDistanceM += legMeters;
@@ -194,9 +197,12 @@ const parseKmlCoordinatesChunk = (raw: string): ParsedRoutePoint[] => {
     .trim()
     .split(/\s+/)
     .map((part) => {
-      const [lngStr, latStr, eleStr] = part.split(',');
-      const lng = Number(lngStr);
-      const lat = Number(latStr);
+      const parts = part.split(',');
+      if (parts.length < 2 || parts.length > 3) return null;
+      const [lngStr, latStr, eleStr] = parts;
+      const lng = parseRouteCoordinate(lngStr);
+      const lat = parseRouteCoordinate(latStr);
+      if (lng === null || lat === null) return null;
       const coord = toCoord(lat, lng);
       const elevation = normalizeElevation(eleStr);
       if (!coord) return null;
@@ -214,14 +220,14 @@ const compactConsecutivePoints = (items: ParsedRoutePoint[]): ParsedRoutePoint[]
 
     const elevation = normalizeElevation(item.elevation);
     const last = out[out.length - 1];
-    if (last && last.coord === key) {
+    if (last && last.coord === key && !item.gapBefore) {
       if (!Number.isFinite(last.elevation as number) && Number.isFinite(elevation as number)) {
         last.elevation = elevation;
       }
       continue;
     }
 
-    out.push(Number.isFinite(elevation as number) ? { coord: key, elevation } : { coord: key });
+    out.push({ coord: key, ...(Number.isFinite(elevation as number) ? { elevation } : {}), ...(item.gapBefore ? { gapBefore: true } : {}) });
   }
 
   return out;
@@ -256,7 +262,9 @@ const coordFromGpxElement = (element: Element): string | null => {
   if (latText == null || lngText == null || !latText.trim() || !lngText.trim()) {
     return null;
   }
-  return toCoord(Number(latText), Number(lngText));
+  const lat = parseRouteCoordinate(latText);
+  const lng = parseRouteCoordinate(lngText);
+  return lat === null || lng === null ? null : toCoord(lat, lng);
 };
 
 const mergeNamedRouteFilePoint = (
@@ -370,7 +378,12 @@ const parseGpxPointsFromElementNodes = (nodes: Element[]): ParsedRoutePoint[] =>
 
 const extractGpxLines = (document: Document): ParsedRoutePoint[][] => {
   const trackLines = getElementsByLocalName(document, 'trk')
-    .map((trackNode) => parseGpxPointsFromElementNodes(getElementsByLocalName(trackNode, 'trkpt')))
+    .flatMap((trackNode) => {
+      const segments = getElementsByLocalName(trackNode, 'trkseg');
+      // Keep explicitly separated recordings independent, regardless of spatial gap.
+      return (segments.length ? segments : [trackNode])
+        .map(segment => parseGpxPointsFromElementNodes(getElementsByLocalName(segment, 'trkpt')));
+    })
     .filter((line) => line.length > 0);
   if (trackLines.length > 0) return trackLines;
 
@@ -435,7 +448,11 @@ export const parseRouteFilePreview = (text: string, ext?: string): ParsedRoutePr
     return previews[0];
   }
 
-  const linePoints = compactConsecutivePoints(previews.flatMap((preview) => preview.linePoints));
+  const linePoints = compactConsecutivePoints(previews.flatMap((preview, index) =>
+    preview.linePoints.map((point, pointIndex) => index > 0 && pointIndex === 0
+      ? { ...point, gapBefore: true }
+      : point)));
+
   return {
     linePoints,
     elevationProfile: buildElevationProfile(linePoints),
@@ -453,7 +470,7 @@ export const parseRouteFileToPoints = (text: string, ext?: string): ParsedRouteP
 // re-download of the source file.
 export const sanitizeRoutePreview = (preview: ParsedRoutePreview): ParsedRoutePreview => {
   const linePoints = Array.isArray(preview?.linePoints) ? preview.linePoints : [];
-  if (linePoints.length < 2) return preview;
+  if (linePoints.length < 2 || linePoints.some(point => point.gapBefore)) return preview;
 
   const segments = splitRouteLineSegments(linePoints);
   const totalPoints = segments.reduce((sum, segment) => sum + segment.length, 0);

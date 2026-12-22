@@ -63,10 +63,8 @@ describe('buildOriginalTrackGeometry', () => {
     expect(track.sourcePointCount).toBe(4);
   });
 
-  // #1847 — тот же фальшивый перегон приезжает и внутри ОДНОГО `<trk>`: парсер
-  // собирает все `<trkpt>` трека подряд, не разделяя `<trkseg>`, поэтому пауза
-  // записи между двумя кольцами похода приходит сюда обычным разрывом в списке
-  // точек. Разрез по границе `<trk>` такой файл не спасает.
+  // #4603: preserve the declared recording segments in the parser before
+  // reaching the original-track builder; no distance heuristic is required.
   it('breaks the line on a recording gap inside a single track', () => {
     const ring = (lat: number, lng: number): string =>
       Array.from({ length: 10 }, (_, index) =>
@@ -79,7 +77,7 @@ describe('buildOriginalTrackGeometry', () => {
       + `</trk></gpx>`;
 
     const previews = parseRouteFilePreviews(gpx, 'gpx');
-    expect(previews).toHaveLength(1);
+    expect(previews).toHaveLength(2);
 
     const track = buildOriginalTrackGeometry(previews)!;
 

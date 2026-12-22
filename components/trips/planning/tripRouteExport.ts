@@ -16,6 +16,7 @@ import {
   type RouteExportInput,
   type RouteWaypoint,
 } from '@/utils/routeExport';
+import { normalizeLngLat } from '@/utils/routeExport/normalize';
 import { trackRouteExported } from '@/utils/tripAnalytics';
 import { translate as i18nT } from '@/i18n';
 import { hasUsableRouteGeometry } from './tripRoutePreview';
@@ -26,13 +27,11 @@ export const isTripRouteExportApproximate = (trip: PlannedTrip): boolean =>
   !hasUsableRouteGeometry(trip.routeGeometry) || isRouteApproximate(trip.routingState);
 
 export const buildTripRouteExportInput = (trip: PlannedTrip): RouteExportInput => {
-  const withCoords = trip.route.filter((p) => p.coordinates);
-  const waypoints: RouteWaypoint[] = withCoords.map((p) => ({
-    name: p.name,
-    description: p.description ?? undefined,
-    coordinates: p.coordinates as [number, number],
-  }));
-  const waypointTrack = withCoords.map((p) => p.coordinates as [number, number]);
+  const waypoints: RouteWaypoint[] = trip.route.flatMap((p) => {
+    const coordinates = normalizeLngLat(p.coordinates);
+    return coordinates ? [{ name: p.name, description: p.description ?? undefined, coordinates }] : [];
+  });
+  const waypointTrack = waypoints.map((p) => p.coordinates);
   const routedTrack = hasUsableRouteGeometry(trip.routeGeometry) ? trip.routeGeometry : null;
   const approximate = isTripRouteExportApproximate(trip);
   return {
@@ -41,6 +40,7 @@ export const buildTripRouteExportInput = (trip: PlannedTrip): RouteExportInput =
       ? i18nT('trips:components.trips.planning.TripRouteExportMenu.marshrut_eksportirovan_kak_priblizitelnyy_pr_d492205e')
       : trip.description || undefined,
     waypoints,
+    skippedInvalidPoints: trip.route.length - waypoints.length,
     track: routedTrack ?? waypointTrack,
   };
 };

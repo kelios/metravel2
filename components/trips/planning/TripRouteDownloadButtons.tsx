@@ -12,6 +12,7 @@ import type { PlannedTripRouteFile } from '@/api/plannedTripRoutes';
 import type { TripRouteExportController } from '@/components/trips/planning/tripRouteExport';
 import TripRouteStoredFiles from '@/components/trips/planning/TripRouteStoredFiles';
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme';
+import { exportWarnings, normalizeTrackWithStats } from '@/utils/routeExport/normalize';
 import { translate as i18nT } from '@/i18n';
 
 interface Props {
@@ -56,6 +57,7 @@ function TripRouteDownloadButtons({
 
   const { disabled, exportingAction, exportError, saveExport } = controller;
   const isWeb = Platform.OS === 'web';
+  const warning = useMemo(() => exportWarnings(controller.input, normalizeTrackWithStats(controller.input.track)), [controller.input]);
 
   // #1414 (TestFlight 1.0.5 (8)): на телефоне все три действия рисовались одной
   // и той же иконкой `download` без подписи — «иконки непонятные что они
@@ -99,6 +101,7 @@ function TripRouteDownloadButtons({
         </Text>
       ) : null}
 
+      {warning ? <Text style={styles.warning} accessibilityLiveRegion="polite">{warning}</Text> : null}
       <ToolActionsRow actions={actions} compact={fill ? false : undefined} fill={fill} />
 
       {/* Оригиналов может быть несколько (#2069): у каждого своя карточка с

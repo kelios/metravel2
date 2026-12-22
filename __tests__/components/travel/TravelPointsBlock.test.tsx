@@ -134,6 +134,20 @@ describe('TravelPointsBlock', () => {
     expect(file.content).toContain('https://metravel.by/travels/gomel-route');
   });
 
+  it('discloses skipped invalid coordinates and exports genuine zero', async () => {
+    const view = await render(<TravelPointsBlock
+      anchors={{ points: createRef() } as any}
+      handlePointCardPress={jest.fn()}
+      styles={styles}
+      travel={{ ...travel, travelAddress: [{ coord: '50,' }, { coord: '0,0', address: 'Zero' }] }}
+    />);
+    expect(view.getByText('Пропущено точек с некорректными координатами: 1')).toBeTruthy();
+    await fireEvent.press(view.getByLabelText('Скачать все точки в GPX'));
+    await waitFor(() => expect(saveRouteExportFile).toHaveBeenCalledTimes(1));
+    expect(saveRouteExportFile.mock.calls[0][0].content).toContain('<wpt lat="0" lon="0">');
+    expect(saveRouteExportFile.mock.calls[0][0].content).toContain('Пропущено точек с некорректными координатами: 1');
+  });
+
   it('passes the article id into PointList so saved points carry tags.travelId (#1963)', async () => {
     await render(
       <TravelPointsBlock

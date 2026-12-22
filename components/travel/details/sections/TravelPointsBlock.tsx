@@ -10,6 +10,7 @@ import { useThemedColors } from '@/hooks/useTheme'
 import type { Travel } from '@/types/types'
 import type { TravelMapPointId } from '@/components/MapPage/Map/travelMapSelection'
 import { openExternalUrlInNewTab } from '@/utils/externalLinks'
+import { skippedCoordinateNotice } from '@/utils/routeExport/normalize'
 import { buildKml, saveRouteExportFile } from '@/utils/routeExport'
 import { showToast } from '@/utils/toast'
 import { isTravelPointCollection } from '@/utils/travelPointCollection'
@@ -148,6 +149,7 @@ export const TravelPointsBlock: React.FC<{
     [travel.travelAddress],
   )
   const hasTravelAddressPoints = Array.isArray(travel.travelAddress) && travel.travelAddress.length > 0
+  const skippedCount = (travel.travelAddress?.length ?? 0) - exportableWaypoints.length
   const canExportPoints = exportableWaypoints.length > 0
   const pointsOnly = Platform.OS === 'web' && isTravelPointCollection(travel)
 
@@ -276,6 +278,11 @@ export const TravelPointsBlock: React.FC<{
           </View>
         ) : null}
       </View>
+      {skippedCount > 0 && (
+        <Text style={styles.pointsExportHint} accessibilityLiveRegion="polite">
+          {skippedCoordinateNotice(skippedCount)}
+        </Text>
+      )}
       <View style={SECTION_CONTENT_MARGIN_STYLE}>
         <Suspense fallback={<PointListFallback />}>
           <PointList

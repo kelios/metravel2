@@ -52,3 +52,15 @@ describe('useTravelPublishChecklist: SEO-описание (#2885)', () => {
     expect(spaces.item?.ok).toBe(false)
   })
 })
+
+
+it('keeps readiness and moderation issues consistent for corrupted recovered route and gallery', async () => {
+  const { result } = await renderHook(() => useTravelPublishChecklist({ ...base,
+    coordsMeTravel: [null], gallery: [null, { id: '', url: '' }], travel_image_thumb_small_url: '  ',
+  } as unknown as TravelFormData));
+  for (const key of ['route', 'photos']) {
+    expect(result.current.requiredChecklist.find(entry => entry.key === key)?.ok).toBe(false);
+    expect(result.current.checklist.find(entry => entry.key === key)?.ok).toBe(false);
+    expect(result.current.moderationIssuesByKey.has(key)).toBe(true);
+  }
+});

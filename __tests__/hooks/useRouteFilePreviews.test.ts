@@ -127,6 +127,21 @@ describe('useRouteFilePreviews', () => {
     } finally { await act(async () => { await i18n.changeLanguage('ru') }) }
   })
 
+  it('uses explicit source segments instead of a flattened server preview', async () => {
+    const lines = [
+      [{ coord: '50,20' }, { coord: '50.001,20' }],
+      [{ coord: '50.007,20' }, { coord: '50.008,20' }],
+    ];
+    useTravelRouteFiles.mockReturnValue({
+      data: [{ id: 77, original_name: 'route.gpx', ext: 'gpx', preview: { linePoints: lines.flat(), elevationProfile: [] } }],
+      isLoading: false, isFetching: false,
+    });
+    downloadTravelRouteFileBlob.mockResolvedValue({ text: '<gpx/>' });
+    parseRouteFileGeometry.mockReturnValue({ hasIndependentPoints: false, lines, points: [] });
+    const { result } = await renderHook(() => useRouteFilePreviews({ travelId: 88, canRenderHeavy: true, shouldRender: true, shouldForceRenderMap: false }));
+    await waitFor(() => expect(result.current.routePreviewItems.map(item => item.preview.linePoints)).toEqual(lines));
+  });
+
   it('reports loading while route files request is still in flight', async () => {
     useTravelRouteFiles.mockReturnValue({
       data: [],

@@ -130,7 +130,9 @@ describe('fetchMyPlannedTrips backend route_summary mapping', () => {
           },
           route_geometry: [
             [27.56, 53.9],
+            [null, ' '],
             [27.1, 53.55],
+            [27.1, 53.55, 9],
             [26.69, 53.22],
           ],
           route_summary: {

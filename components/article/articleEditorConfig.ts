@@ -6,7 +6,7 @@ import { safeGetYoutubeId } from '@/utils/travelMedia';
 import type { ArticleEditorVariant } from './articleEditor.types';
 
 export const ARTICLE_EDITOR_CHANGE_DEBOUNCE_MS = 250;
-export const ARTICLE_EDITOR_NATIVE_MESSAGE_DEBOUNCE_MS = 300;
+export const ARTICLE_EDITOR_NATIVE_EDIT_SETTLE_MS = 300;
 export const ARTICLE_EDITOR_DEFAULT_AUTOSAVE_DELAY = 5000;
 
 const QUILL_SHARED_MODULES = {

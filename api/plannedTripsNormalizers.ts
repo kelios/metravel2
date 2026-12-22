@@ -1,6 +1,7 @@
 import { translate as i18nT } from '@/i18n';
 import { useAuthStore } from '@/stores/authStore';
 import { decodeEncodedPolyline } from '@/utils/encodedPolyline';
+import { normalizeLngLat } from '@/utils/routeExport/normalize';
 import { buildElevationProfile } from '@/utils/routeFileParser';
 import { parseTripDateTime } from '@/utils/tripDateTime';
 import { isOvernightPoint, overnightBookingFromBe } from '@/utils/overnightBooking';
@@ -340,19 +341,14 @@ const normalizeRouteGeometry = (value: unknown): RouteGeometry | null => {
   if (!Array.isArray(value)) return null;
   const points: RouteGeometry = [];
   for (const item of value) {
-    if (!Array.isArray(item) || item.length < 2) continue;
-    const lng = Number(item[0]);
-    const lat = Number(item[1]);
-    if (!Number.isFinite(lng) || !Number.isFinite(lat)) continue;
-    if (lat < -90 || lat > 90 || lng < -180 || lng > 180) continue;
-    points.push([lng, lat]);
+    const coordinates = normalizeLngLat(item);
+    if (coordinates) points.push(coordinates);
   }
   return points.length >= 2 ? points : null;
 };
 
 const mapPlannedPoint = (point: BeRoutePoint, index: number): RoutePoint => {
-  const lat = toOptionalNum(point.lat);
-  const lng = toOptionalNum(point.lng);
+  const coordinates = normalizeLngLat([point.lng, point.lat]);
   const placeId = toOptionalNum(point.place_id);
   const title = typeof point.title === 'string' ? point.title.trim() : '';
   const type = placeId != null ? 'place' : pointTypeFromBe(point.point_type);
@@ -363,7 +359,7 @@ const mapPlannedPoint = (point: BeRoutePoint, index: number): RoutePoint => {
       title ||
       i18nT('errorsStatic:api.plannedTrips.routePointFallback', { index: index + 1 }),
     description: point.description || null,
-    coordinates: lat != null && lng != null ? [lng, lat] : null,
+    coordinates,
     placeId,
     // #1843: бронь принадлежит только ночёвке. Поля, пришедшие у точки другого
     // типа, домен не принимает — иначе смена типа оставляла бы в маршруте

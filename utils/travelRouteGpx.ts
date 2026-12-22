@@ -25,12 +25,14 @@ export const buildTravelRouteGpx = (
 ): RouteExportResult => {
   const name = normalizeText(travel.name) || 'MeTravel route'
   const path = buildTravelPath(travel)
+  const waypoints = getTravelRouteWaypoints(travel.travelAddress)
   const result = buildGpx({
     name,
     sourceName: 'MeTravel',
     sourceUrl: path ? buildCanonicalUrl(path) : undefined,
     author: normalizeText(travel.userName) || undefined,
-    waypoints: getTravelRouteWaypoints(travel.travelAddress),
+    waypoints,
+    skippedInvalidPoints: (Array.isArray(travel.travelAddress) ? travel.travelAddress.length : 0) - waypoints.length,
     includeRoute: !isTravelPointCollection(travel),
     time: options.time,
   })

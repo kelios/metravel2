@@ -129,6 +129,8 @@ export const exportGenerated1 = {
   "services.pdf_export.TravelDataTransformer.slishkom_mnogo_teksta_v_vybrannyh_puteshestv_ccae281b_many": "W wybranych podróżach jest za dużo tekstu ({{count}} znaków). Maksymalnie {{value2}} znaków na eksport.",
   "services.pdf_export.TravelDataTransformer.slishkom_mnogo_teksta_v_vybrannyh_puteshestv_ccae281b_other": "W wybranych podróżach jest za dużo tekstu ({{count}} znaków). Maksymalnie {{value2}} znaków na eksport.",
   "utils.routeExport.save.sohranit_fayl_marshruta_39cdf9d4": "Zapisz plik trasy",
+  "utils.routeExport.reducedTrack": "Zmniejszono liczbę punktów śladu: {{original}} → {{exported}}. Początek i koniec zachowano.",
+  "utils.routeExport.skippedInvalidPoints": "Pominięte punkty z nieprawidłowymi współrzędnymi: {{count}}",
   "utils.travelPointsExport.istochnik_value1_93c005d7": "Źródło: {{value1}}",
   "utils.travelPointsExport.tochki_marshruta_iz_metravel_value1_75577000": "Punkty trasy z MeTravel: {{value1}}",
   "components.export.checklist.clothing.label": "Ubrania",

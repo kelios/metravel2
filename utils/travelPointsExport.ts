@@ -1,6 +1,8 @@
 import type { RouteExportInput, RouteWaypoint } from '@/utils/routeExport';
 import type { Travel } from '@/types/types';
 import { translate as i18nT } from '@/i18n'
+import { parseRouteCoordinate } from '@/utils/routeCoordinate';
+import { normalizeLngLat } from '@/utils/routeExport/normalize';
 
 
 const parsePointCoord = (point: any): [number, number] | null => {
@@ -14,23 +16,15 @@ const parsePointCoord = (point: any): [number, number] | null => {
 
   if (raw == null) return null;
 
-  if (Array.isArray(raw) && raw.length >= 2) {
-    const first = Number(raw[0]);
-    const second = Number(raw[1]);
-    if (!Number.isFinite(first) || !Number.isFinite(second)) return null;
-    const looksLikeLngLat = Math.abs(first) > 90 && Math.abs(second) <= 90;
-    const lat = looksLikeLngLat ? second : first;
-    const lng = looksLikeLngLat ? first : second;
-    if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return null;
-    return [lng, lat];
-  }
-
-  const [latStr, lngStr] = String(raw).replace(/;/g, ',').split(',').map((part) => part.trim());
-  const lat = Number(latStr);
-  const lng = Number(lngStr);
-  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
-  if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return null;
-  return [lng, lat];
+  const parts = Array.isArray(raw) ? raw : typeof raw === 'string'
+    ? raw.replace(/;/g, ',').split(',')
+    : [];
+  if (parts.length !== 2) return null;
+  const first = parseRouteCoordinate(parts[0]);
+  const second = parseRouteCoordinate(parts[1]);
+  if (first === null || second === null) return null;
+  const looksLikeLngLat = Array.isArray(raw) && Math.abs(first) > 90 && Math.abs(second) <= 90;
+  return normalizeLngLat(looksLikeLngLat ? [first, second] : [second, first]);
 };
 
 const normalizeText = (value: unknown) => String(value ?? '').replace(/\s+/g, ' ').trim();
@@ -94,21 +88,25 @@ export const buildTravelPointsExportInput = (travel: Travel): RouteExportInput =
     sourceUrl ? i18nT('export:utils.travelPointsExport.istochnik_value1_93c005d7', { value1: sourceUrl }) : '',
   ].filter(Boolean);
 
+  const points = Array.isArray(travel.travelAddress) ? travel.travelAddress : [];
+  const waypoints = getExportableTravelPointWaypoints(points);
   return {
     name: `${travelName} points`,
     description: sourceLines.join('\n'),
     sourceName: travelName,
     sourceUrl: sourceUrl || undefined,
-    waypoints: getExportableTravelPointWaypoints((travel as any)?.travelAddress),
+    waypoints,
+    skippedInvalidPoints: points.length - waypoints.length,
   };
 };
 
 export const buildGoogleMapsDirectionsUrl = (waypoints: RouteWaypoint[]): string | null => {
   if (!Array.isArray(waypoints) || waypoints.length === 0) return null;
 
-  const path = waypoints
-    .map((waypoint) => {
-      const [lng, lat] = waypoint.coordinates;
+  const coordinates = waypoints.map(waypoint => normalizeLngLat(waypoint.coordinates)).filter((point): point is [number, number] => point !== null);
+  if (!coordinates.length) return null;
+  const path = coordinates
+    .map(([lng, lat]) => {
       return `${encodeURIComponent(String(lat))},${encodeURIComponent(String(lng))}`;
     })
     .join('/');

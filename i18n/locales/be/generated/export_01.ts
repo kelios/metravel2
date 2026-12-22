@@ -129,6 +129,8 @@ export const exportGenerated1 = {
   "services.pdf_export.TravelDataTransformer.slishkom_mnogo_teksta_v_vybrannyh_puteshestv_ccae281b_many": "Занадта шмат тэксту ў выбраных падарожжах ({{count}} знакаў). Максімум {{value2}} знакаў для аднаго экспарту.",
   "services.pdf_export.TravelDataTransformer.slishkom_mnogo_teksta_v_vybrannyh_puteshestv_ccae281b_other": "Занадта шмат тэксту ў выбраных падарожжах ({{count}} знакаў). Максімум {{value2}} знакаў для аднаго экспарту.",
   "utils.routeExport.save.sohranit_fayl_marshruta_39cdf9d4": "Захаваць файл маршруту",
+  "utils.routeExport.reducedTrack": "Колькасць кропак трэка паменшана: {{original}} → {{exported}}. Пачатак і канец захаваны.",
+  "utils.routeExport.skippedInvalidPoints": "Прапушчана кропак з некарэктнымі каардынатамі: {{count}}",
   "utils.travelPointsExport.istochnik_value1_93c005d7": "Крыніца: {{value1}}",
   "utils.travelPointsExport.tochki_marshruta_iz_metravel_value1_75577000": "Кропкі маршруту з MeTravel: {{value1}}",
   "components.export.checklist.clothing.label": "Адзенне",

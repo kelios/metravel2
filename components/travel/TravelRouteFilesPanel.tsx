@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { type ViewInstance, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 
@@ -43,7 +43,13 @@ const isSupportedRoute = (file: TravelRouteFile): boolean => SUPPORTED_EXTENSION
 const getRouteFileExt = (fileName: string): string =>
   String(fileName.split('.').pop() ?? '').toLowerCase();
 
-export default function TravelRouteFilesPanel({
+export default function TravelRouteFilesPanel(props: Props) {
+  // Route rows and pending interactions belong to exactly one article. A keyed
+  // child clears them during reconciliation, before a new article can be painted.
+  return <ScopedRouteFilesPanel key={props.travelId ? `travel:${props.travelId}` : 'draft'} {...props} />;
+}
+
+function ScopedRouteFilesPanel({
   travelId,
   allowUpload = false,
   title = i18nT('travel:components.travel.TravelRouteFilesPanel.fayly_marshruta_gpx_kml_0eba46c6'),
@@ -55,7 +61,7 @@ export default function TravelRouteFilesPanel({
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   const [routes, setRoutes] = useState<TravelRouteFile[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(Boolean(travelId));
   const [isUploading, setIsUploading] = useState(false);
   const [isDraggingRouteFile, setIsDraggingRouteFile] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -64,9 +70,27 @@ export default function TravelRouteFilesPanel({
   const containerRef = useRef<ViewInstance | null>(null);
   const lastPreviewRouteIdRef = useRef<number | null>(null);
 
+  const mountedRef = useRef(false);
+  const listGenerationRef = useRef(0);
+  const previewGenerationRef = useRef(0);
+  const invalidateRequests = useCallback(() => {
+    ++listGenerationRef.current;
+    ++previewGenerationRef.current;
+  }, []);
+  useLayoutEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      invalidateRequests();
+    };
+  }, [invalidateRequests]);
+
   const canManage = Boolean(allowUpload && travelId);
 
   const loadRoutes = useCallback(async () => {
+    if (!mountedRef.current) return;
+    const generation = ++listGenerationRef.current;
+    const isCurrent = () => mountedRef.current && listGenerationRef.current === generation;
     if (!travelId) {
       setRoutes([]);
       onRoutesChange?.([]);
@@ -80,14 +104,17 @@ export default function TravelRouteFilesPanel({
 
     try {
       const loaded = await listTravelRouteFiles(travelId);
+      if (!isCurrent()) return;
       setRoutes(loaded);
       onRoutesChange?.(loaded);
     } catch (err) {
+      if (!isCurrent()) return;
+      setRoutes([]);
       const message = err instanceof Error ? err.message : i18nT('travel:components.travel.TravelRouteFilesPanel.ne_udalos_zagruzit_fayly_marshruta_cad65a51');
       setError(message);
       onRoutesChange?.([]);
     } finally {
-      setIsLoading(false);
+      if (isCurrent()) setIsLoading(false);
     }
   }, [travelId, onPreviewPointsChange, onPreviewDataChange, onRoutesChange]);
 
@@ -97,14 +124,18 @@ export default function TravelRouteFilesPanel({
 
   const loadPreviewPoints = useCallback(
     async (file: TravelRouteFile) => {
-      if (!travelId || (!onPreviewPointsChange && !onPreviewDataChange) || !isSupportedRoute(file)) return;
+      if (!mountedRef.current || !travelId || (!onPreviewPointsChange && !onPreviewDataChange) || !isSupportedRoute(file)) return;
 
+      const generation = ++previewGenerationRef.current;
+      const isCurrent = () => mountedRef.current && previewGenerationRef.current === generation;
       try {
         const response = await downloadTravelRouteFileBlob(travelId, file.id);
+        if (!isCurrent()) return;
         const parsed = parseRouteFilePreview(response.text, resolveFileExt(file));
         onPreviewPointsChange?.(parsed.linePoints);
         onPreviewDataChange?.(parsed);
       } catch {
+        if (!isCurrent()) return;
         onPreviewPointsChange?.([]);
         onPreviewDataChange?.({ linePoints: [], elevationProfile: [] });
       }
@@ -117,6 +148,7 @@ export default function TravelRouteFilesPanel({
 
     const previewCandidate = routes.find(isSupportedRoute) ?? null;
     if (!previewCandidate) {
+      ++previewGenerationRef.current;
       lastPreviewRouteIdRef.current = null;
       onPreviewPointsChange?.([]);
       onPreviewDataChange?.({ linePoints: [], elevationProfile: [] });
@@ -133,13 +165,14 @@ export default function TravelRouteFilesPanel({
 
   const handleUpload = useCallback(
     async (file: File | { uri: string; name: string; type?: string } | null) => {
-      if (!travelId || !file) return;
+      if (!mountedRef.current || !travelId || !file) return;
 
       setIsUploading(true);
       setError(null);
 
       try {
         const uploaded = await uploadTravelRouteFile(travelId, file);
+        if (!mountedRef.current) return;
         if (uploaded) {
           setRoutes((currentRoutes) => {
             return [
@@ -150,10 +183,11 @@ export default function TravelRouteFilesPanel({
         }
         await loadRoutes();
       } catch (err) {
+        if (!mountedRef.current) return;
         const message = err instanceof Error ? err.message : i18nT('travel:components.travel.TravelRouteFilesPanel.ne_udalos_zagruzit_fayl_marshruta_8385750e');
         setError(message);
       } finally {
-        setIsUploading(false);
+        if (mountedRef.current) setIsUploading(false);
       }
     },
     [travelId, loadRoutes],
@@ -161,7 +195,7 @@ export default function TravelRouteFilesPanel({
 
   const handleWebFileSelected = useCallback(
     async (file: File | null) => {
-      if (!file) return;
+      if (!mountedRef.current || !file) return;
 
       const ext = getRouteFileExt(file.name);
       if (!SUPPORTED_EXTENSIONS.has(ext)) {
@@ -181,7 +215,7 @@ export default function TravelRouteFilesPanel({
       multiple: false,
     });
 
-    if (result.canceled || !result.assets?.length) return;
+    if (!mountedRef.current || result.canceled || !result.assets?.length) return;
     const picked = result.assets[0];
     const name = String(picked.name ?? 'route-file').trim();
     const ext = name.split('.').pop()?.toLowerCase();
@@ -283,23 +317,24 @@ export default function TravelRouteFilesPanel({
 
   const handleDownload = useCallback(
     async (file: TravelRouteFile) => {
-      if (!travelId) return;
+      if (!mountedRef.current || !travelId || isLoading) return;
 
       try {
         const started = await downloadTravelRouteFile(travelId, file);
-        if (!started) {
+        if (mountedRef.current && !started) {
           setError(i18nT('travel:components.travel.TravelRouteFilesPanel.ne_udalos_skachat_fayl_marshruta_97eb29cc'));
         }
       } catch {
-        setError(i18nT('travel:components.travel.TravelRouteFilesPanel.ne_udalos_skachat_fayl_marshruta_97eb29cc'));
+        if (mountedRef.current) setError(i18nT('travel:components.travel.TravelRouteFilesPanel.ne_udalos_skachat_fayl_marshruta_97eb29cc'));
       }
     },
-    [travelId],
+    [travelId, isLoading],
   );
 
   const handleDelete = useCallback(
     async (file: TravelRouteFile) => {
-      if (!travelId || !canManage) return;
+      if (!mountedRef.current || !travelId || !canManage || isLoading) return;
+      const generation = listGenerationRef.current;
       const confirmed = await confirmAction({
         title: i18nT('travel:components.travel.TravelRouteFilesPanel.confirmDeleteTitle'),
         message: i18nT('travel:components.travel.TravelRouteFilesPanel.confirmDeleteMessage', {
@@ -308,17 +343,18 @@ export default function TravelRouteFilesPanel({
         confirmText: i18nT('common:action.delete'),
         cancelText: i18nT('common:action.cancel'),
       });
-      if (!confirmed) return;
+      if (!confirmed || !mountedRef.current || listGenerationRef.current !== generation) return;
       setError(null);
       try {
         await deleteTravelRouteFile(travelId, file.id);
         await loadRoutes();
       } catch (err) {
+        if (!mountedRef.current) return;
         const message = err instanceof Error ? err.message : i18nT('travel:components.travel.TravelRouteFilesPanel.ne_udalos_udalit_fayl_2b28b42b');
         setError(message);
       }
     },
-    [travelId, canManage, loadRoutes],
+    [travelId, canManage, isLoading, loadRoutes],
   );
 
   return (
@@ -369,7 +405,7 @@ export default function TravelRouteFilesPanel({
         <Text style={styles.hint}>{i18nT('travel:components.travel.TravelRouteFilesPanel.fayly_marshruta_poka_ne_dobavleny_1d5acd17')}</Text>
       ) : null}
 
-      {routes.map((file) => {
+      {!isLoading && routes.map((file) => {
         const ext = resolveFileExt(file).toUpperCase();
         const canPreview = isSupportedRoute(file) && Boolean(onPreviewPointsChange);
 

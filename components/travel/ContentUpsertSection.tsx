@@ -18,6 +18,7 @@ import { useSoftKeyboardInset } from '@/hooks/useSoftKeyboardInset';
 import { showToast } from '@/utils/toast';
 import ModalToastHost from '@/components/ui/ModalToastHost';
 import { createContentUpsertStyles } from './contentUpsertStyles';
+import { readMobileDescription } from './mobileDescriptionText';
 import { WIZARD_KEYBOARD_BEHAVIOR } from '@/components/travel/upsert/wizardKeyboard';
 import { getFormatLocale, translate as i18nT, translatePlural } from '@/i18n'
 
@@ -95,26 +96,13 @@ const ContentUpsertSection: React.FC<ContentUpsertSectionProps> = ({
         ],
     );
 
-    const descriptionPlainText = useMemo(() => {
-        const raw = formData.description ?? '';
-        return String(raw)
-            .replace(/<[^>]*>/g, ' ')
-            .replace(/&nbsp;/gi, ' ')
-            .replace(/\s+/g, ' ')
-            .trim();
-    }, [formData.description]);
-
-    const descriptionPlainLength = descriptionPlainText.length;
-    // «Богатое» описание — содержит форматирование, картинки или iframe. Инлайн-поле на
-    // мобиле показывает только плоский текст; если пользователь начнёт в нём печатать,
-    // plainTextToHtml перезапишет весь HTML и уничтожит форматирование/фото. Поэтому
-    // при богатом описании инлайн-поле переводим в режим просмотра, а правку отдаём
-    // только расширенному редактору (он сохраняет HTML целиком).
-    const isRichDescription = useMemo(() => {
-        const raw = String(formData.description ?? '');
-        return /<(img|iframe|video|source|figure|table|blockquote|strong|b|em|i|u|s|ul|ol|li|a|h[1-6])[\s/>]/i.test(raw) ||
-            /<(p|span)\b[^>]*\bclass\s*=\s*["'][^"']*\bql-(align|font|size|indent)-/i.test(raw);
-    }, [formData.description]);
+    const { text: descriptionPlainText, rich: isRichDescription } = useMemo(
+        () => readMobileDescription(formData.description),
+        [formData.description],
+    );
+    const descriptionPlainLength = descriptionPlainText.replace(/\s+/g, ' ').trim().length;
+    // The inline input is available only for descriptions that can survive
+    // conversion back to HTML. Anchors, attributes and other markup stay rich.
     const [mobileDescriptionDraft, setMobileDescriptionDraft] = useState(descriptionPlainText);
     const isMobileDescriptionFocusedRef = useRef(false);
 
@@ -257,46 +245,43 @@ const ContentUpsertSection: React.FC<ContentUpsertSectionProps> = ({
     const pasteDescriptionText = useCallback(async () => {
         setIsPastingDescriptionText(true);
         try {
-            // 1) Сначала пытаемся вставить КАРТИНКУ из буфера (скриншот и т.п.).
+            // Clipboard permission/read failures may fall back to text. Once an
+            // image has been read, file preparation or upload failure must
+            // report an error instead of silently inserting different content.
             if (Platform.OS === 'web') {
                 type WebClipboardItem = { types: string[]; getType: (type: string) => Promise<Blob> };
                 type WebClipboard = { read?: () => Promise<WebClipboardItem[]> };
                 const navClipboard = (typeof navigator !== 'undefined'
                     ? (navigator as unknown as { clipboard?: WebClipboard }).clipboard
                     : null);
-                if (navClipboard?.read) {
-                    try {
-                        const items = await navClipboard.read();
-                        for (const item of items) {
-                            const imgType: string | undefined = (item.types || []).find((t: string) => t.startsWith('image/'));
-                            if (imgType) {
-                                const blob = await item.getType(imgType);
-                                const ext = (imgType.split('/')[1] || 'png').replace('jpeg', 'jpg');
-                                const file = new File([blob], `pasted-${Date.now()}.${ext}`, { type: blob.type || imgType });
-                                await insertPastedImage(file);
-                                return;
-                            }
-                        }
-                    } catch {
-                        // нет прав/картинки — падаем на текстовую вставку ниже
+                const items = await navClipboard?.read?.().catch(() => []) ?? [];
+                for (const item of items) {
+                    const imgType = (item.types || []).find((t: string) => t.startsWith('image/'));
+                    if (imgType) {
+                        const blob = await item.getType(imgType);
+                        const ext = (imgType.split('/')[1] || 'png').replace('jpeg', 'jpg');
+                        const file = new File([blob], `pasted-${Date.now()}.${ext}`, { type: blob.type || imgType });
+                        await insertPastedImage(file);
+                        return;
                     }
                 }
             } else {
+                let dataUri = '';
                 try {
                     const hasImage = await Clipboard.hasImageAsync?.();
                     if (hasImage) {
                         const img = await Clipboard.getImageAsync({ format: 'png' });
-                        const dataUri = img?.data ?? '';
-                        if (dataUri) {
-                            const base64 = dataUri.includes(',') ? dataUri.split(',')[1] : dataUri;
-                            const fileUri = `${resolveCacheDirectory(false)}pasted-${Date.now()}.png`;
-                            await writeAsStringAsync(fileUri, base64, { encoding: 'base64' });
-                            await insertPastedImage({ uri: fileUri, name: 'pasted.png', type: 'image/png' });
-                            return;
-                        }
+                        dataUri = img?.data ?? '';
                     }
                 } catch {
-                    // не удалось получить картинку — текстовая вставка ниже
+                    // Permission or clipboard read failed, not image upload.
+                }
+                if (dataUri) {
+                    const base64 = dataUri.includes(',') ? dataUri.split(',')[1] : dataUri;
+                    const fileUri = `${resolveCacheDirectory(false)}pasted-${Date.now()}.png`;
+                    await writeAsStringAsync(fileUri, base64, { encoding: 'base64' });
+                    await insertPastedImage({ uri: fileUri, name: 'pasted.png', type: 'image/png' });
+                    return;
                 }
             }
 

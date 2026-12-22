@@ -6,6 +6,7 @@ import {
   Keyboard,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -107,8 +108,7 @@ interface ChatViewProps {
   otherUserId?: number | null
   // The actual recipient set (not just the displayed peer) identifies a conversation.
   conversationKey?: string
-  // Возврат false означает «отправка не удалась»: ChatView вернёт текст в поле
-  // ввода, чтобы сообщение не терялось молча.
+  // false/rejection: restore the failed draft without overwriting newer input.
   onSend: (text: string) => void | boolean | Promise<void | boolean>
   onBack: () => void
   onLoadMore?: () => void
@@ -212,28 +212,66 @@ function ScopedChatView({
         : insets.bottom + DESIGN_TOKENS.spacing.sm
 
   const [text, setText] = useState('')
+  const textRef = useRef('')
+  const setDraft = useCallback((value: string) => {
+    textRef.current = value
+    setText(value)
+  }, [])
+  const [failedDraft, setFailedDraft] = useState<string | null>(null)
+  const failedDraftRef = useRef<string | null>(null)
+  const keepFailedDraft = useCallback((value: string | null) => {
+    failedDraftRef.current = value
+    setFailedDraft(value)
+  }, [])
+  const [pending, setPending] = useState(false)
+  const pendingRef = useRef(false)
   const lastSentAtRef = useRef(0)
   const currentUserIdNum = useMemo(() => {
     const n = Number(currentUserId)
     return Number.isFinite(n) ? n : null
   }, [currentUserId])
 
-  const handleSend = useCallback(() => {
-    if (sending) return
-    const trimmed = text.trim()
-    if (!trimmed) return
-    const now = Date.now()
-    if (now - lastSentAtRef.current < SEND_COOLDOWN_MS) return
-    lastSentAtRef.current = now
-    setText('')
-    // Поле очищаем оптимистично, но при неудаче возвращаем текст обратно
-    // (если пользователь ещё не начал набирать новое сообщение).
-    void Promise.resolve(onSend(trimmed)).then((ok) => {
-      if (ok === false) {
-        setText((current) => (current.length > 0 ? current : trimmed))
+  const send = useCallback((draft: string, retry: boolean) => {
+    if (sending || pendingRef.current || composerDisabledReason) return
+    if (!retry) {
+      if (failedDraftRef.current) return
+      const now = Date.now()
+      if (now - lastSentAtRef.current < SEND_COOLDOWN_MS) return
+      lastSentAtRef.current = now
+    }
+    pendingRef.current = true
+    setPending(true)
+    if (!retry) setDraft('')
+    void (async () => {
+      let ok = false
+      try {
+        ok = (await onSend(draft)) !== false
+      } catch {
+        // A rejected transport is also a failed draft, not a lost message.
       }
-    })
-  }, [text, onSend, sending])
+      if (retry) {
+        if (ok) keepFailedDraft(null)
+      } else if (!ok) {
+        if (textRef.current.length > 0) keepFailedDraft(draft)
+        else setDraft(draft)
+      }
+      pendingRef.current = false
+      setPending(false)
+    })()
+  }, [onSend, sending, composerDisabledReason, setDraft, keepFailedDraft])
+
+  const handleSend = useCallback(() => {
+    const draft = textRef.current.trim()
+    if (draft) send(draft, false)
+  }, [send])
+
+  const retryFailed = useCallback(() => {
+    if (failedDraftRef.current) send(failedDraftRef.current, true)
+  }, [send])
+
+  const discardFailed = useCallback(() => {
+    if (!pendingRef.current) keepFailedDraft(null)
+  }, [keepFailedDraft])
 
   const handleKeyPress = useCallback(
     (e: any) => {
@@ -275,7 +313,8 @@ function ScopedChatView({
     [],
   )
 
-  const canSend = text.trim().length > 0 && !sending
+  const busy = sending || pending
+  const canSend = text.trim().length > 0 && !busy && !failedDraft
 
   return (
     <View style={styles.container}>
@@ -327,6 +366,35 @@ function ScopedChatView({
         </Text>
       ) : null}
 
+      {failedDraft && !composerDisabledReason ? (
+        <View style={styles.failedDraftBox} testID="message-failed-draft">
+          <Text style={styles.failedDraftTitle} accessibilityLiveRegion="polite">
+            {i18nT('messages:components.messages.ChatView.failedDraft')}
+          </Text>
+          <ScrollView style={styles.failedDraftScroll} nestedScrollEnabled>
+            <Text style={styles.failedDraftText}>{failedDraft}</Text>
+          </ScrollView>
+          <View style={styles.failedDraftActions}>
+            <IconButton
+              icon={<Feather name="rotate-cw" size={16} color={colors.primaryDark} />}
+              label={i18nT('messages:components.messages.ChatView.retryFailedDraft')}
+              showLabel
+              disabled={busy}
+              onPress={retryFailed}
+              size="sm"
+            />
+            <IconButton
+              icon={<Feather name="x" size={16} color={colors.textMuted} />}
+              label={i18nT('messages:components.messages.ChatView.discardFailedDraft')}
+              showLabel
+              disabled={busy}
+              onPress={discardFailed}
+              size="sm"
+            />
+          </View>
+        </View>
+      ) : null}
+
       {composerDisabledReason ? (
         <View
           testID="message-composer-disabled"
@@ -345,11 +413,11 @@ function ScopedChatView({
           styles={styles}
           colors={colors}
           text={text}
-          onChangeText={setText}
+          onChangeText={setDraft}
           onSend={handleSend}
           onKeyPress={handleKeyPress}
           canSend={canSend}
-          sending={sending}
+          sending={busy}
           bottomInset={composerBottomInset}
         />
       )}
@@ -677,6 +745,16 @@ const createStyles = (colors: ThemedColors) =>
       color: colors.danger,
       backgroundColor: colors.dangerSoft,
     },
+    failedDraftBox: {
+      paddingHorizontal: DESIGN_TOKENS.spacing.md,
+      paddingVertical: DESIGN_TOKENS.spacing.xs,
+      gap: DESIGN_TOKENS.spacing.xs,
+      backgroundColor: colors.dangerSoft,
+    },
+    failedDraftTitle: { fontSize: DESIGN_TOKENS.typography.sizes.sm, color: colors.danger },
+    failedDraftScroll: { maxHeight: 100 },
+    failedDraftText: { fontSize: DESIGN_TOKENS.typography.sizes.sm, color: colors.text },
+    failedDraftActions: { flexDirection: 'row', flexWrap: 'wrap', gap: DESIGN_TOKENS.spacing.xs },
     composerDisabled: {
       alignItems: 'center',
       justifyContent: 'center',

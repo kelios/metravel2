@@ -1,12 +1,13 @@
 import type { RouteExportInput, RouteExportResult } from './types';
-import { escapeXml, isoNow, normalizeTrack, normalizeWaypoints, safeFileBaseName } from './normalize';
+import { escapeXml, exportDescription, isoNow, normalizeTrackWithStats, normalizeWaypoints, safeFileBaseName } from './normalize';
 
 // GPX 1.1
 export const buildGpx = (input: RouteExportInput): RouteExportResult => {
   const name = input.name?.trim() || 'MeTravel route';
   const time = input.time || isoNow();
 
-  const track = normalizeTrack(input.track);
+  const trackStats = normalizeTrackWithStats(input.track);
+  const { track } = trackStats;
   const waypoints = normalizeWaypoints(input.waypoints);
 
   const base = safeFileBaseName(input.name || 'metravel-route');
@@ -40,7 +41,8 @@ ${waypoints
     .map(([lng, lat]) => `        <trkpt lat="${lat}" lon="${lng}"></trkpt>`)
     .join('\n');
 
-  const descXml = input.description ? `  <desc>${escapeXml(input.description)}</desc>\n` : '';
+  const description = exportDescription(input, trackStats);
+  const descXml = description ? `  <desc>${escapeXml(description)}</desc>\n` : '';
   const trackXml = track.length >= 2
     ? `  <trk>
     <name>${escapeXml(name)}</name>

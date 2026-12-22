@@ -4,6 +4,7 @@ import {
   FlatList,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -18,6 +19,8 @@ import ContentSafetyActions from '@/components/safety/ContentSafetyActions'
 import HiddenContentGate from '@/components/safety/HiddenContentGate'
 import { makeContentRef } from '@/types/contentSafety'
 import { useAuthStore } from '@/stores/authStore'
+import { captureSettingsOwnerScope } from '@/utils/settingsOwnerScope'
+import type { TripParticipant } from '@/api/plannedTrips'
 import type { TripChatMessage, TripChatStatus } from '@/api/tripChat'
 import {
   useMarkTripChatRead,
@@ -57,21 +60,31 @@ function sortByCreatedAsc(messages: TripChatMessage[]): TripChatMessage[] {
   })
 }
 
-export function TripChatPanel({ tripId }: { tripId: number }) {
+type TripChatProps = { tripId: number; participants?: Pick<TripParticipant, 'id' | 'name'>[] }
+
+export function TripChatPanel({ tripId, participants = [] }: TripChatProps) {
+  const owner = useAuthStore((s) => s.isAuthenticated ? s.userId : null)
+  const threadQuery = useTripChat(tripId)
+  const threadId = threadQuery.data?.threadId ?? null
+  return <ScopedTripChat
+    key={JSON.stringify([owner, tripId, threadId])}
+    tripId={tripId} participants={participants} owner={owner} threadQuery={threadQuery}
+  />
+}
+
+function ScopedTripChat({ tripId, participants, owner, threadQuery }: Required<TripChatProps> & {
+  owner: string | null
+  threadQuery: ReturnType<typeof useTripChat>
+}) {
   const colors = useThemedColors()
   const styles = useMemo(() => createStyles(colors), [colors])
-  const currentUserId = useAuthStore((s) => s.userId)
-  const currentUserIdNum = useMemo(() => {
-    const n = Number(currentUserId)
-    return Number.isFinite(n) ? n : null
-  }, [currentUserId])
-
-  const threadQuery = useTripChat(tripId)
+  const currentUserIdNum = owner == null ? null : Number(owner)
+  const names = useMemo(() => new Map(participants.map(p => [p.id, p.name])), [participants])
   const thread = threadQuery.data
   const threadId = thread?.threadId ?? null
 
   const messagesQuery = useTripChatMessages(threadId)
-  const sendMutation = useSendTripMessage(threadId)
+  const sendMutation = useSendTripMessage()
   const markRead = useMarkTripChatRead(threadId)
 
   const isArchived = thread?.status === 'archived' || thread?.canPost === false
@@ -93,21 +106,42 @@ export function TripChatPanel({ tripId }: { tripId: number }) {
   }, [threadId, messages, thread, markRead])
 
   const [text, setText] = useState('')
+  const [sendFailed, setSendFailed] = useState(false)
+  const pendingRef = useRef(false)
+  const activeRef = useRef(true)
+  useEffect(() => {
+    activeRef.current = true
+    return () => { activeRef.current = false }
+  }, [])
   const lastSentAtRef = useRef(0)
-  const sending = sendMutation.isPending
-
-  const canSend = !isArchived && text.trim().length > 0 && !sending
+  const sending = sendMutation.isPending || pendingRef.current
+  const canSend = !!owner && !!threadId && !isArchived && text.trim().length > 0 && !sending
 
   const handleSend = useCallback(() => {
-    if (isArchived || sending) return
+    if (!threadId || isArchived || sending || pendingRef.current) return
     const trimmed = text.trim()
     if (!trimmed) return
+    const scope = captureSettingsOwnerScope(owner, () => activeRef.current)
+    if (!scope) return
     const now = Date.now()
     if (now - lastSentAtRef.current < SEND_COOLDOWN_MS) return
     lastSentAtRef.current = now
-    setText('')
-    sendMutation.mutate(trimmed)
-  }, [isArchived, sending, text, sendMutation])
+    pendingRef.current = true
+    setSendFailed(false)
+    void (async () => {
+      try {
+        await sendMutation.mutateAsync({ text: trimmed, threadId, tripId, scope })
+        if (scope.isCurrent()) setText(current => current.trim() === trimmed ? '' : current)
+      } catch {
+        if (scope.isCurrent()) {
+          setSendFailed(true)
+          lastSentAtRef.current = 0
+        }
+      } finally {
+        pendingRef.current = false
+      }
+    })()
+  }, [isArchived, sending, text, sendMutation, owner, threadId, tripId])
 
   const handleKeyPress = useCallback(
     (e: { nativeEvent?: { key?: string; shiftKey?: boolean }; preventDefault?: () => void }) => {
@@ -122,9 +156,14 @@ export function TripChatPanel({ tripId }: { tripId: number }) {
   const renderItem = useCallback(
     ({ item }: { item: TripChatMessage }) => {
       const isOwn = currentUserIdNum != null && item.senderId === currentUserIdNum
-      return <ChatMessageRow message={item} isOwn={isOwn} styles={styles} colors={colors} />
+      const name = names.get(item.senderId)?.trim()
+      // The authorized participant roster is already displayed on this page.
+      // Never use email-like fallback names as chat author identifiers.
+      const author = isOwn ? i18nT('trips:components.trips.chat.TripChatPanel.you')
+        : name && !name.includes('@') ? name : i18nT('trips:components.trips.chat.TripChatPanel.unknownAuthor')
+      return <ChatMessageRow message={item} isOwn={isOwn} author={author} styles={styles} colors={colors} />
     },
-    [currentUserIdNum, styles, colors],
+    [currentUserIdNum, names, styles, colors],
   )
 
   const keyExtractor = useCallback((item: TripChatMessage) => String(item.id), [])
@@ -204,6 +243,16 @@ export function TripChatPanel({ tripId }: { tripId: number }) {
         />
       )}
 
+      {sendFailed ? (
+        <Text style={styles.sendError} accessibilityRole="alert">
+          {i18nT('trips:components.trips.chat.TripChatPanel.sendFailed')}
+        </Text>
+      ) : null}
+      {isArchived && text ? (
+        <ScrollView style={styles.archivedDraft}>
+          <Text style={styles.stateText} selectable>{text}</Text>
+        </ScrollView>
+      ) : null}
       {isArchived ? (
         <View style={styles.archiveBanner}>
           <Feather name="archive" size={16} color={colors.textSecondary} />
@@ -215,6 +264,7 @@ export function TripChatPanel({ tripId }: { tripId: number }) {
             style={styles.input}
             value={text}
             onChangeText={setText}
+            editable={!sending}
             placeholder={i18nT('trips:components.trips.chat.TripChatPanel.napisat_soobschenie_d943bae5')}
             placeholderTextColor={colors.textMuted}
             multiline
@@ -253,11 +303,13 @@ type Styles = ReturnType<typeof createStyles>
 function ChatMessageRow({
   message,
   isOwn,
+  author,
   styles,
   colors,
 }: {
   message: TripChatMessage
   isOwn: boolean
+  author: string
   styles: Styles
   colors: ThemedColors
 }) {
@@ -276,6 +328,7 @@ function ChatMessageRow({
           : [styles.bubbleOther, { backgroundColor: colors.surface, borderColor: colors.borderLight }],
       ]}
     >
+      <Text style={[styles.author, { color: isOwn ? colors.textInverse : colors.textSecondary }]}>{author}</Text>
       <Text
         style={[styles.bubbleText, { color: isOwn ? colors.textInverse : colors.text }]}
         selectable
@@ -377,6 +430,7 @@ const createStyles = (colors: ThemedColors) =>
       marginHorizontal: DESIGN_TOKENS.spacing.md,
       marginBottom: DESIGN_TOKENS.spacing.sm,
     },
+    author: { fontSize: 12, fontWeight: '600' },
     bubbleText: {
       fontSize: 15,
       lineHeight: 21,
@@ -387,6 +441,8 @@ const createStyles = (colors: ThemedColors) =>
       marginTop: 4,
       textAlign: 'right',
     },
+    sendError: { paddingHorizontal: DESIGN_TOKENS.spacing.md, color: colors.danger },
+    archivedDraft: { maxHeight: 100, paddingHorizontal: DESIGN_TOKENS.spacing.md },
     inputContainer: {
       flexDirection: 'row',
       alignItems: 'flex-end',

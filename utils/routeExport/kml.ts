@@ -1,12 +1,13 @@
 import type { RouteExportInput, RouteExportResult } from './types';
-import { escapeXml, isoNow, normalizeTrack, normalizeWaypoints, safeFileBaseName } from './normalize';
+import { escapeXml, exportDescription, isoNow, normalizeTrackWithStats, normalizeWaypoints, safeFileBaseName } from './normalize';
 
 // KML 2.2
 export const buildKml = (input: RouteExportInput): RouteExportResult => {
   const name = input.name?.trim() || 'MeTravel route';
   const time = input.time || isoNow();
 
-  const track = normalizeTrack(input.track);
+  const trackStats = normalizeTrackWithStats(input.track);
+  const { track } = trackStats;
   const waypoints = normalizeWaypoints(input.waypoints);
 
   const base = safeFileBaseName(input.name || 'metravel-route');
@@ -39,7 +40,7 @@ ${wDesc}        <Point>
     </Placemark>`
     : '';
 
-  const desc = input.description ? escapeXml(input.description) : '';
+  const desc = escapeXml(exportDescription(input, trackStats));
 
   const content = `<?xml version="1.0" encoding="UTF-8"?>
 <kml xmlns="http://www.opengis.net/kml/2.2">

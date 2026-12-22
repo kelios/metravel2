@@ -20,6 +20,8 @@ export interface RouteExportInput {
   includeRoute?: boolean;
   /** Route track coordinates in legacy Metravel format: [lng, lat] */
   track?: LngLat[];
+  /** Invalid source points removed before building the export input. */
+  skippedInvalidPoints?: number;
   /** Optional waypoints (start/end or standalone points) */
   waypoints?: RouteWaypoint[];
   /** ISO datetime string; defaults to now */

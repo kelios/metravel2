@@ -129,6 +129,8 @@ export const exportGenerated1 = {
   "services.pdf_export.TravelDataTransformer.slishkom_mnogo_teksta_v_vybrannyh_puteshestv_ccae281b_many": "There is too much text in the selected trips ({{count}} characters). Maximum {{value2}} characters per export.",
   "services.pdf_export.TravelDataTransformer.slishkom_mnogo_teksta_v_vybrannyh_puteshestv_ccae281b_other": "There is too much text in the selected trips ({{count}} characters). Maximum {{value2}} characters per export.",
   "utils.routeExport.save.sohranit_fayl_marshruta_39cdf9d4": "Save route file",
+  "utils.routeExport.reducedTrack": "Track point count reduced: {{original}} → {{exported}}. Start and finish preserved.",
+  "utils.routeExport.skippedInvalidPoints": "Points skipped due to invalid coordinates: {{count}}",
   "utils.travelPointsExport.istochnik_value1_93c005d7": "Source: {{value1}}",
   "utils.travelPointsExport.tochki_marshruta_iz_metravel_value1_75577000": "Waypoints from MeTravel: {{value1}}",
   "components.export.checklist.clothing.label": "Clothes",

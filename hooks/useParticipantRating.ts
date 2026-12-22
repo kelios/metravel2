@@ -14,6 +14,7 @@ import {
 } from '@/api/participantRating'
 
 import { queryKeys } from '@/api/queryKeys'
+import type { SettingsOwnerScope } from '@/utils/settingsOwnerScope'
 
 export function useMyParticipantRating(
   tripId: number | null | undefined,
@@ -30,12 +31,17 @@ export function useMyParticipantRating(
 
 export function useRateParticipant() {
   const qc = useQueryClient()
-  return useMutation<void, unknown, SubmitParticipantRatingInput>({
-    mutationFn: rateParticipant,
-    onSuccess: (_res, input) => {
-      void qc.invalidateQueries({
-        queryKey: queryKeys.participantRating(input.tripId, input.userId),
-      })
+  return useMutation<void, unknown, SubmitParticipantRatingInput & { scope: SettingsOwnerScope }>({
+    mutationFn: ({ scope, ...input }) => rateParticipant(input, scope.beforeFetch),
+    onSuccess: async (_res, input) => {
+      if (!input.scope.isCurrent()) return
+      const key = queryKeys.participantRating(input.tripId, input.userId)
+      await qc.cancelQueries({ queryKey: key, exact: true })
+      if (!input.scope.isCurrent()) return
+      // Only a successful POST is confirmation. Keep its normalized values
+      // visible until the authoritative refetch completes.
+      qc.setQueryData<ParticipantRating>(key, { rating: input.rating, review: input.review?.trim() || null })
+      void qc.invalidateQueries({ queryKey: key, exact: true })
       void qc.invalidateQueries({ queryKey: queryKeys.userProfile(input.userId) })
     },
   })

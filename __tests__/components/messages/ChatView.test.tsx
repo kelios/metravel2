@@ -152,6 +152,66 @@ describe('ChatView', () => {
         await waitFor(() => expect(input.props.value).toBe('Не ушло'));
     });
 
+    it('keeps failed first text separately while preserving the next typed draft (#4688)', async () => {
+        let finishFirst!: (ok: boolean) => void;
+        let finishRetry!: (ok: boolean) => void;
+        const onSend = jest.fn()
+            .mockImplementationOnce(() => new Promise<boolean>(resolve => { finishFirst = resolve; }))
+            .mockImplementationOnce(() => new Promise<boolean>(resolve => { finishRetry = resolve; }));
+        const { getByLabelText, getByText, queryByText } = await render(<ChatView {...defaultProps} onSend={onSend} />);
+        const input = () => getByLabelText('Поле ввода сообщения');
+        await fireEvent.changeText(input(), 'first unsent message');
+        await fireEvent.press(getByLabelText('Отправить сообщение'));
+        await fireEvent.changeText(input(), 'second typed message');
+        await act(async () => { finishFirst(false); });
+        expect(input().props.value).toBe('second typed message');
+        expect(getByText('first unsent message')).toBeTruthy();
+        expect(onSend).toHaveBeenCalledTimes(1);
+        await fireEvent.press(getByLabelText('Отправить сообщение'));
+        expect(onSend).toHaveBeenCalledTimes(1);
+        await fireEvent.press(getByLabelText('Повторить отправку'));
+        await fireEvent.press(getByLabelText('Повторить отправку'));
+        expect(onSend).toHaveBeenCalledTimes(2);
+        expect(onSend).toHaveBeenLastCalledWith('first unsent message');
+        expect(input().props.value).toBe('second typed message');
+        await act(async () => { finishRetry(true); });
+        expect(queryByText('first unsent message')).toBeNull();
+        expect(input().props.value).toBe('second typed message');
+    });
+
+    it('rejected send retains both drafts; explicit discard only removes the failed one (#4688)', async () => {
+        let reject!: (error: Error) => void;
+        const onSend = jest.fn(() => new Promise<boolean>((_resolve, fail) => { reject = fail; }));
+        const { getByLabelText, getByText, queryByText } = await render(<ChatView {...defaultProps} onSend={onSend} />);
+        const input = () => getByLabelText('Поле ввода сообщения');
+        await fireEvent.changeText(input(), 'first failed');
+        await fireEvent.press(getByLabelText('Отправить сообщение'));
+        await fireEvent.changeText(input(), 'second draft');
+        await act(async () => { reject(new Error('synthetic send failure')); });
+        expect(getByText('first failed')).toBeTruthy();
+        await fireEvent.press(getByLabelText('Удалить неотправленный черновик'));
+        expect(queryByText('first failed')).toBeNull();
+        expect(input().props.value).toBe('second draft');
+    });
+
+    it('keeps retry failures locally and clears the separate draft on recipient change (#4687/#4688)', async () => {
+        let finish!: (ok: boolean) => void;
+        const onSend = jest.fn().mockImplementationOnce(() => new Promise<boolean>(resolve => { finish = resolve; })).mockResolvedValue(false);
+        const a = { ...defaultProps, otherUserId: 200, onSend };
+        const { getByLabelText, getByText, queryByText, rerender } = await render(<ChatView {...a} />);
+        const input = () => getByLabelText('Поле ввода сообщения');
+        await fireEvent.changeText(input(), 'private unsent A');
+        await fireEvent.press(getByLabelText('Отправить сообщение'));
+        await fireEvent.changeText(input(), 'new private A');
+        await act(async () => { finish(false); });
+        await fireEvent.press(getByLabelText('Повторить отправку'));
+        await waitFor(() => expect(getByText('private unsent A')).toBeTruthy());
+        expect(input().props.value).toBe('new private A');
+        await rerender(<ChatView {...a} otherUserId={300} />);
+        expect(queryByText('private unsent A')).toBeNull();
+        expect(input().props.value).toBe('');
+    });
+
     it('clears private drafts when either recipient or owner changes (#4687)', async () => {
         const onSend = jest.fn();
         const a = { ...defaultProps, otherUserId: 200, onSend };

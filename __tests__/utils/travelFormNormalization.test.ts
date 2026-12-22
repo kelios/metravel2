@@ -173,6 +173,39 @@ describe('travelFormNormalization', () => {
       expect(merged.some(m => m.lat === 53.95 && m.lng === 27.6)).toBe(true);
     });
 
+    it.each([false, true])('rehydrates coincident points once by address even with reversed server order=%s', (reversed) => {
+      const a = { id: null, lat: 50, lng: 30, address: 'Fixture A', image: 'blob:fixture-a' };
+      const b = { id: null, lat: 50, lng: 30, address: 'Fixture B', image: 'blob:fixture-b' };
+      const c = { id: null, lat: 50, lng: 30, address: 'Fixture C (new)', image: 'blob:fixture-c' };
+      const server = [{ ...a, id: 7, image: '' }, { ...b, id: 8, image: '' }];
+      const merged = mergeMarkersPreserveImages(reversed ? [...server].reverse() : server, [a, b, c]);
+      expect(merged).toHaveLength(3);
+      expect(merged.find(m => m.id === 7)?.image).toBe('blob:fixture-a');
+      expect(merged.find(m => m.id === 8)?.image).toBe('blob:fixture-b');
+      expect(merged.filter(m => m.id === null)).toEqual([c]);
+      expect(new Set(merged.map(m => m.image)).size).toBe(3);
+    });
+
+    it('reserves an existing ID match before matching a newly created point at the same coordinates', () => {
+      const old = { id: 8, lat: 50, lng: 30, address: 'Fixture B', image: 'blob:fixture-b' };
+      const fresh = { id: null, lat: 50, lng: 30, address: 'Fixture A', image: 'blob:fixture-a' };
+      const merged = mergeMarkersPreserveImages([{ ...fresh, id: 7, image: '' }, { ...old, image: '' }], [fresh, old]);
+      expect(merged.map(m => [m.id, m.image])).toEqual([[7, 'blob:fixture-a'], [8, 'blob:fixture-b']]);
+    });
+
+    it('does not borrow a photo from a different existing ID or guess an ambiguous same-address match', () => {
+      const existing = { id: 9, lat: 50, lng: 30, address: 'Fixture', image: 'blob:other-existing' };
+      const server = [{ ...existing, id: 7, image: '' }];
+      const merged = mergeMarkersPreserveImages(server, [existing]);
+      expect(merged[0].image).toBe('');
+      expect(merged[1]).toEqual(existing);
+      const a = { ...existing, id: null, image: 'blob:fixture-a' };
+      const b = { ...existing, id: null, image: 'blob:fixture-b' };
+      const ambiguous = mergeMarkersPreserveImages(server, [a, b]);
+      expect(ambiguous[0].image).toBe('');
+      expect(ambiguous.slice(1)).toEqual([a, b]);
+    });
+
     it('does not duplicate a new marker that the server response already echoed', () => {
       const current = [{ id: null, lat: 53.95, lng: 27.6, image: null, categories: [] }];
       const server = [{ id: 99, lat: 53.95, lng: 27.6, image: null }];
@@ -369,6 +402,11 @@ describe('travelFormNormalization', () => {
       const markers = [{ lat: 50, lng: 30, categories: ['1', '2', 'abc'] }];
       const result = normalizeMarkersForSave(markers);
       expect(result[0].categories).toEqual([1, 2]);
+    });
+
+    it('does not coerce empty or malformed category IDs to zero', () => {
+      const result = normalizeMarkersForSave([{ lat: 0, lng: 0, categories: ['', null, false, '0', '-1', '1.5', '7', 8] }]);
+      expect(result[0].categories).toEqual([7, 8]);
     });
 
     it('keeps id=null for new markers in existing route payloads', () => {

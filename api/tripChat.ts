@@ -200,7 +200,9 @@ export async function fetchTripChatMessages(
 
 export async function sendTripMessage(
   input: SendTripMessageInput,
+  beforeFetch?: () => void,
 ): Promise<TripChatMessage> {
+  beforeFetch?.()
   const threadIdNum = Number(input.threadId)
   const mockResult = (): TripChatMessage => {
     const msg: TripChatMessage = {
@@ -215,13 +217,14 @@ export async function sendTripMessage(
   }
   if (USE_MOCK) return mockResult()
   try {
-    const dto = await apiClient.post<TripChatMessageDto>(
-      `/trip-chats/${input.threadId}/messages/`,
-      { text: input.text },
-    )
+    const endpoint = `/trip-chats/${input.threadId}/messages/`
+    const dto = beforeFetch
+      ? await apiClient.post<TripChatMessageDto>(endpoint, { text: input.text }, undefined, { beforeFetch })
+      : await apiClient.post<TripChatMessageDto>(endpoint, { text: input.text })
     return mapMessage(dto)
   } catch (error) {
     if (shouldFallbackToMock(error)) {
+      beforeFetch?.()
       devWarn('[trip-chat] send → mock fallback')
       return mockResult()
     }

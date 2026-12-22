@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import type { TravelFormData } from '@/types/types';
-import { getModerationIssues, getPointsWithoutCategories, type ModerationIssue } from '@/utils/formValidation';
+import { getModerationIssues, getPointsWithoutCategories, validateMarkers, type ModerationIssue } from '@/utils/formValidation';
+import { hasSelection, isDurableGalleryItem, isDurableImageUrl } from '@/utils/travelReadiness';
 import { getQualityScore } from '@/utils/travelWizardValidation';
 import { translate as i18nT, translatePlural } from '@/i18n'
 import { formatPhotos } from '@/utils/pluralize'
@@ -50,6 +51,8 @@ export const useTravelPublishChecklist = (formData: TravelFormData) => {
     return Array.isArray(gallery) ? gallery : [];
   }, [formData.gallery]);
 
+  const validGalleryCount = useMemo(() => galleryItems.filter(isDurableGalleryItem).length, [galleryItems]);
+
   // Бэк отклоняет отправку на модерацию, если хотя бы у одной точки нет категории
   // (upsert_travel_service.py `_validate_coordinate_categories_for_moderation`).
   // Показываем это в чек-листе ДО нажатия кнопки, а не 400-й в ответе.
@@ -75,11 +78,11 @@ export const useTravelPublishChecklist = (formData: TravelFormData) => {
     }
     const hasName = !!formData.name && formData.name.trim().length >= 3;
     const hasDescription = !!formData.description && formData.description.trim().length >= 50;
-    const hasCountries = Array.isArray(formData.countries) && formData.countries.length > 0;
-    const hasCategories = Array.isArray(formData.categories) && formData.categories.length > 0;
-    const hasRoute = routePoints.length > 0;
-    const hasCover = !!formData.travel_image_thumb_small_url;
-    const hasPhotos = hasCover || galleryItems.length > 0;
+    const hasCountries = hasSelection(formData.countries);
+    const hasCategories = hasSelection(formData.categories);
+    const hasRoute = validateMarkers(routePoints) === null;
+    const hasCover = isDurableImageUrl(formData.travel_image_thumb_small_url);
+    const hasPhotos = hasCover || validGalleryCount > 0;
 
     return [
       { key: 'name', label: i18nT('travel:components.travel.useTravelPublishChecklist.nazvanie_marshruta_3f5fd620'), detail: i18nT('travel:components.travel.useTravelPublishChecklist.minimum_3_simvola_6627ac3c'), ok: hasName, required: true },
@@ -96,10 +99,10 @@ export const useTravelPublishChecklist = (formData: TravelFormData) => {
     formData.description,
     formData.name,
     formData.travel_image_thumb_small_url,
-    galleryItems.length,
+    validGalleryCount,
     isNote,
     noteIssues,
-    routePoints.length,
+    routePoints,
     uncategorizedPointsCount,
   ]);
 
@@ -112,27 +115,27 @@ export const useTravelPublishChecklist = (formData: TravelFormData) => {
     const hasMinus = !!formData.minus && formData.minus.trim().length >= 10;
     const hasRecommendation = !!formData.recommendation && formData.recommendation.trim().length >= 10;
     const hasVideo = !!formData.youtube_link && formData.youtube_link.trim().length > 0;
-    const hasGallery3 = galleryItems.length >= 3;
+    const hasGallery3 = validGalleryCount >= 3;
 
     return [
       { key: 'plus', label: i18nT('travel:components.travel.useTravelPublishChecklist.plyusy_marshruta_b9d8d4b4'), detail: i18nT('travel:components.travel.useTravelPublishChecklist.opishite_preimuschestva_shag_4_1567b1f1'), benefit: i18nT('travel:components.travel.useTravelPublishChecklist.povyshaet_doverie_chitateley_a07f4e63'), ok: hasPlus },
       { key: 'minus', label: i18nT('travel:components.travel.useTravelPublishChecklist.minusy_marshruta_f083b6fd'), detail: i18nT('travel:components.travel.useTravelPublishChecklist.ukazhite_nedostatki_shag_4_dfc31708'), benefit: i18nT('travel:components.travel.useTravelPublishChecklist.pomogaet_prinyat_reshenie_171de921'), ok: hasMinus },
       { key: 'recommendation', label: i18nT('travel:components.travel.useTravelPublishChecklist.rekomendatsii_i_layfhaki_8f5cef9b'), detail: i18nT('travel:components.travel.useTravelPublishChecklist.podelites_sovetami_shag_4_76eecab2'), benefit: i18nT('travel:components.travel.useTravelPublishChecklist.uvelichivaet_tsennost_marshruta_ee350669'), ok: hasRecommendation },
-      { key: 'gallery3', label: i18nT('travel:components.travel.useTravelPublishChecklist.minimum_3_foto_v_galeree_7ea4c6df'), detail: i18nT('travel:components.travel.useTravelPublishChecklist.seychas_value1_foto_shag_3_9d2ca97a', { value1: formatPhotos(galleryItems.length) }), benefit: i18nT('travel:components.travel.useTravelPublishChecklist.marshruty_s_foto_poluchayut_bolshe_prosmotro_d11e6185'), ok: hasGallery3 },
+      { key: 'gallery3', label: i18nT('travel:components.travel.useTravelPublishChecklist.minimum_3_foto_v_galeree_7ea4c6df'), detail: i18nT('travel:components.travel.useTravelPublishChecklist.seychas_value1_foto_shag_3_9d2ca97a', { value1: formatPhotos(validGalleryCount) }), benefit: i18nT('travel:components.travel.useTravelPublishChecklist.marshruty_s_foto_poluchayut_bolshe_prosmotro_d11e6185'), ok: hasGallery3 },
       { key: 'video', label: i18nT('travel:components.travel.useTravelPublishChecklist.video_o_puteshestvii_7045907e'), detail: i18nT('travel:components.travel.useTravelPublishChecklist.youtube_ssylka_shag_3_01055795'), benefit: i18nT('travel:components.travel.useTravelPublishChecklist.video_povyshaet_vovlechennost_7ca45a3f'), ok: hasVideo },
       { key: 'meta_description', label: i18nT('travel:components.travel.useTravelPublishChecklist.seoDescription'), detail: i18nT('travel:components.travel.useTravelPublishChecklist.seoDescriptionDetail', { value1: TRAVEL_META_DESCRIPTION_MAX_LENGTH, value2: TRAVEL_WIZARD_PUBLISH_STEP }), benefit: i18nT('travel:components.travel.useTravelPublishChecklist.seoDescriptionBenefit'), ok: hasMetaDescription },
     ];
-  }, [formData.plus, formData.minus, formData.recommendation, formData.youtube_link, galleryItems.length, hasMetaDescription]);
+  }, [formData.plus, formData.minus, formData.recommendation, formData.youtube_link, validGalleryCount, hasMetaDescription]);
 
   const checklist = useMemo<ChecklistItem[]>(() => {
     if (isNote) return requiredChecklist;
     const hasName = !!formData.name && formData.name.trim().length > 0;
     const hasDescription = !!formData.description && formData.description.trim().length > 0;
-    const hasCountries = Array.isArray(formData.countries) && formData.countries.length > 0;
-    const hasCategories = Array.isArray(formData.categories) && formData.categories.length > 0;
-    const hasRoute = routePoints.length > 0;
-    const hasCover = !!formData.travel_image_thumb_small_url;
-    const hasPhotos = hasCover || galleryItems.length > 0;
+    const hasCountries = hasSelection(formData.countries);
+    const hasCategories = hasSelection(formData.categories);
+    const hasRoute = validateMarkers(routePoints) === null;
+    const hasCover = isDurableImageUrl(formData.travel_image_thumb_small_url);
+    const hasPhotos = hasCover || validGalleryCount > 0;
 
     return [
       { key: 'name', label: i18nT('travel:components.travel.useTravelPublishChecklist.nazvanie_marshruta_ne_menee_3_simvolov_10548c4e'), ok: hasName },
@@ -149,10 +152,10 @@ export const useTravelPublishChecklist = (formData: TravelFormData) => {
     formData.description,
     formData.name,
     formData.travel_image_thumb_small_url,
-    galleryItems.length,
+    validGalleryCount,
     isNote,
     requiredChecklist,
-    routePoints.length,
+    routePoints,
     uncategorizedPointsCount,
   ]);
 

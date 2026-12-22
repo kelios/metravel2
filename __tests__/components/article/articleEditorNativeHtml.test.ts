@@ -168,3 +168,42 @@ describe('native delayed photo bridge', () => {
     expect(selection).toEqual({ index: 4, length: 0 })
   })
 })
+
+describe('native last input bridge', () => {
+  it('posts the final user content synchronously before immediate host navigation', () => {
+    const { runInNewContext } = require('node:vm')
+    const html = build()
+    const script = html.slice(html.lastIndexOf('<script>') + '<script>'.length, html.lastIndexOf('</script>'))
+    let content = '<p>ABC</p>'
+    let textChange!: (delta: unknown, oldDelta: unknown, source: string) => void
+    const postMessage = jest.fn()
+    const timers = new Map<number, () => void>()
+    let nextTimer = 1
+    runInNewContext(script, {
+      Quill: function () {
+        return {
+          root: { get innerHTML() { return content } },
+          clipboard: { dangerouslyPasteHTML: jest.fn() },
+          on: (_event: string, handler: typeof textChange) => { textChange = handler },
+          getModule: () => null,
+        }
+      },
+      document: { addEventListener: jest.fn() },
+      window: { addEventListener: jest.fn(), ReactNativeWebView: { postMessage } },
+      setTimeout: (callback: () => void) => { const id = nextTimer++; timers.set(id, callback); return id },
+      clearTimeout: (id: number) => timers.delete(id),
+    })
+    content = '<p>ABCD</p>'
+    textChange({}, {}, 'user')
+    content = '<p>ABCDE</p>'
+    textChange({}, {}, 'user')
+    // Native screen closes immediately; pending JS timers don't get to run.
+    expect(postMessage).toHaveBeenLastCalledWith(JSON.stringify({
+      type: 'content-change', html: '<p>ABCDE</p>', source: 'user',
+    }))
+    expect(timers.size).toBe(0)
+    postMessage.mockClear()
+    textChange({}, {}, 'api')
+    expect(postMessage).not.toHaveBeenCalled()
+  })
+})

@@ -39,7 +39,7 @@ export const extractRouteStops = (input: RouteExportInput): LngLat[] => {
   const waypoints = normalizeWaypoints(input.waypoints);
   if (waypoints.length) return waypoints.map((w) => w.coordinates);
 
-  const track = normalizeTrack(input.track);
+  const track = normalizeTrack(input.track, { maxPoints: 2 });
   if (track.length >= 2) return [track[0], track[track.length - 1]];
   if (track.length === 1) return [track[0]];
   return [];

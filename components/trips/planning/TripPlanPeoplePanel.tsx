@@ -18,7 +18,7 @@ export default function TripPlanPeoplePanel({ trip }: { trip: PlannedTrip }) {
       <TripSuggestPointForm trip={trip} />
       <TripSuggestionsPanel trip={trip} />
       <TripTelegramGroupCard tripId={trip.id} isOwner={trip.isOwner} />
-      <TripChatPanel tripId={trip.id} />
+      <TripChatPanel tripId={trip.id} participants={trip.participants} />
     </>
   )
 }

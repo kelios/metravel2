@@ -109,7 +109,7 @@ describe('travel wizard validation', () => {
         countries: ['1'],
         categories: ['city'],
         coordsMeTravel: [{ lat: 1, lng: 2, categories: [7] }],
-        gallery: ['img'],
+        gallery: ['/gallery/img.jpg'],
         travel_image_thumb_small_url: null,
       } as any, []);
 
@@ -130,7 +130,7 @@ describe('travel wizard validation', () => {
           { lat: 1, lng: 2, categories: [7], address: 'Rynek 5 \u00b7 Бытом \u00b7 Польша' },
           { lat: 3, lng: 4, categories: [], address: 'Zabrzańska 5 \u00b7 Бытом \u00b7 Польша' },
         ],
-        gallery: ['img'],
+        gallery: ['/gallery/img.jpg'],
         travel_image_thumb_small_url: null,
       } as any, []);
 
@@ -146,7 +146,7 @@ describe('travel wizard validation', () => {
         countries: ['1'],
         categories: ['city'],
         coordsMeTravel: [],
-        gallery: ['img'],
+        gallery: ['/gallery/img.jpg'],
         travel_image_thumb_small_url: null,
       } as any, []);
 
@@ -165,6 +165,29 @@ describe('travel wizard validation', () => {
       } as any, []);
 
       expect(withCoverOnly).not.toContain('Фото или обложка');
+    });
+  });
+
+  describe('structural moderation readiness', () => {
+    const base = { name: 'Fixture trip', description: 'x'.repeat(60), countries: ['1'], categories: ['2'],
+      coordsMeTravel: [{ lat: 1, lng: 2, categories: [7] }], gallery: ['/gallery/fixture.jpg'] };
+    it.each([null, {}, { lat: null, lng: 2 }, { lat: ' ', lng: 2 }, { lat: 91, lng: 2 }, { lat: 1, lng: 181 }, { lat: Infinity, lng: 2 }])('rejects invalid route element %j', (point) => {
+      const issues = getModerationIssues({ ...base, coordsMeTravel: [point] });
+      expect(issues.map(issue => issue.key)).toContain('route');
+      expect(issues.find(issue => issue.key === 'route')?.anchorId).toBe('markers-list-root');
+    });
+    it('does not count invalid media or category placeholders and does not block draft navigation', () => {
+      const invalid = { ...base, countries: [null, ''], categories: ['', 0], coordsMeTravel: [{ lat: 1, lng: 2, categories: [null, '', 0, 'bad'] }],
+        gallery: [null, {}, { id: '', url: '' }, 'blob:https://fixture.invalid/dead'], travel_image_thumb_small_url: '   ' } as any;
+      expect(getModerationIssues(invalid).map(issue => issue.key)).toEqual(expect.arrayContaining(['countries', 'categories', 'pointCategories', 'photos']));
+      expect(validateStep(2, invalid).isValid).toBe(true);
+      expect(validateStep(3, invalid).isValid).toBe(true);
+    });
+    it('accepts zero coordinates with actual numeric IDs and durable media', () => {
+      expect(getModerationIssues({ ...base, coordsMeTravel: [{ lat: 0, lng: '0', categories: ['7'] }], gallery: [{ id: 12, url: '/gallery/12/img.jpg' }] })).toEqual([]);
+    });
+    it('fails a mixed route containing a valid point plus a damaged point', () => {
+      expect(getModerationIssues({ ...base, coordsMeTravel: [...base.coordsMeTravel, null] }).map(issue => issue.key)).toContain('route');
     });
   });
 

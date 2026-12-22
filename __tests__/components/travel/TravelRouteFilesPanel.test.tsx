@@ -1,8 +1,9 @@
-import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { Platform } from 'react-native';
 
 import TravelRouteFilesPanel from '@/components/travel/TravelRouteFilesPanel';
-import { listTravelRouteFiles, uploadTravelRouteFile } from '@/api/travelRoutes';
+import { confirmAction } from '@/utils/confirmAction';
+import { deleteTravelRouteFile, listTravelRouteFiles, uploadTravelRouteFile } from '@/api/travelRoutes';
 
 const ORIGINAL_PLATFORM_OS = Platform.OS;
 
@@ -46,6 +47,8 @@ jest.mock('@/api/travelRoutes', () => ({
     ext: 'gpx',
   })),
 }));
+
+jest.mock('@/utils/confirmAction', () => ({ confirmAction: jest.fn() }));
 
 jest.mock('@/utils/travelRouteDownload', () => ({
   downloadTravelRouteFile: jest.fn(),
@@ -120,5 +123,76 @@ describe('TravelRouteFilesPanel drag-and-drop', () => {
       expect(screen.getByText('Поддерживаются только файлы .gpx и .kml')).toBeTruthy();
     });
     expect(uploadTravelRouteFile).not.toHaveBeenCalled();
+  });
+});
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason: Error) => void;
+  const promise = new Promise<T>((res, rej) => { resolve = res; reject = rej; });
+  return { promise, resolve, reject };
+}
+const routeA = { id: 11, original_name: 'fixture-A.gpx', ext: 'gpx' };
+const routeB = { id: 22, original_name: 'fixture-B.gpx', ext: 'gpx' };
+
+describe('TravelRouteFilesPanel travel ownership', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    (listTravelRouteFiles as jest.Mock).mockReset();
+  });
+  it('ignores a previous travel response arriving after the current travel response', async () => {
+    const a = deferred<typeof routeA[]>();
+    const b = deferred<typeof routeB[]>();
+    (listTravelRouteFiles as jest.Mock).mockReturnValueOnce(a.promise).mockReturnValueOnce(b.promise);
+    const onRoutesChange = jest.fn();
+    const screen = await render(<TravelRouteFilesPanel travelId={1} allowUpload onRoutesChange={onRoutesChange} />);
+    await screen.rerender(<TravelRouteFilesPanel travelId={2} allowUpload onRoutesChange={onRoutesChange} />);
+    await act(async () => b.resolve([routeB]));
+    expect(screen.getByText('fixture-B.gpx')).toBeTruthy();
+    await act(async () => a.resolve([routeA]));
+    expect(screen.queryByText('fixture-A.gpx')).toBeNull();
+    expect(screen.getByText('fixture-B.gpx')).toBeTruthy();
+    expect(onRoutesChange).not.toHaveBeenCalledWith([routeA]);
+    expect(deleteTravelRouteFile).not.toHaveBeenCalled();
+  });
+  it('hides prior loaded rows immediately and ignores a late rejected request', async () => {
+    const b = deferred<typeof routeB[]>();
+    const c = deferred<typeof routeA[]>();
+    (listTravelRouteFiles as jest.Mock).mockResolvedValueOnce([routeA]).mockReturnValueOnce(b.promise).mockReturnValueOnce(c.promise);
+    const screen = await render(<TravelRouteFilesPanel travelId={1} allowUpload />);
+    expect(await screen.findByText('fixture-A.gpx')).toBeTruthy();
+    await screen.rerender(<TravelRouteFilesPanel travelId={2} allowUpload />);
+    expect(screen.queryByText('fixture-A.gpx')).toBeNull();
+    expect(screen.queryByText('Удалить')).toBeNull();
+    await screen.rerender(<TravelRouteFilesPanel travelId={3} allowUpload />);
+    await act(async () => c.resolve([routeA]));
+    await act(async () => b.reject(new Error('fixture-late-error')));
+    expect(screen.queryByText('fixture-late-error')).toBeNull();
+    expect(screen.getByText('fixture-A.gpx')).toBeTruthy();
+  });
+  it('cancels the old confirmation after a travel switch and permits deleting the current fixture', async () => {
+    const confirmation = deferred<boolean>();
+    (confirmAction as jest.Mock).mockReturnValueOnce(confirmation.promise).mockResolvedValueOnce(true);
+    (listTravelRouteFiles as jest.Mock).mockResolvedValueOnce([routeA]).mockResolvedValueOnce([routeB]).mockResolvedValueOnce([]);
+    const screen = await render(<TravelRouteFilesPanel travelId={1} allowUpload />);
+    expect(await screen.findByText('fixture-A.gpx')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Удалить'));
+    await screen.rerender(<TravelRouteFilesPanel travelId={2} allowUpload />);
+    await act(async () => confirmation.resolve(true));
+    expect(deleteTravelRouteFile).not.toHaveBeenCalled();
+    expect(await screen.findByText('fixture-B.gpx')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Удалить'));
+    await waitFor(() => expect(deleteTravelRouteFile).toHaveBeenCalledWith(2, 22));
+    expect(deleteTravelRouteFile).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(screen.queryByText('fixture-B.gpx')).toBeNull());
+  });
+  it('does not publish a response after unmount', async () => {
+    const a = deferred<typeof routeA[]>();
+    (listTravelRouteFiles as jest.Mock).mockReturnValueOnce(a.promise);
+    const onRoutesChange = jest.fn();
+    const screen = await render(<TravelRouteFilesPanel travelId={1} onRoutesChange={onRoutesChange} />);
+    await screen.unmount();
+    await act(async () => a.resolve([routeA]));
+    expect(onRoutesChange).not.toHaveBeenCalledWith([routeA]);
   });
 });

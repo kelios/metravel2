@@ -9,6 +9,7 @@ import type { ParticipantRatingValue } from '@/api/participantRating'
 import { ApiError } from '@/api/client'
 import { useMyParticipantRating, useRateParticipant } from '@/hooks/useParticipantRating'
 import { useAuthStore } from '@/stores/authStore'
+import { captureSettingsOwnerScope } from '@/utils/settingsOwnerScope'
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme'
 import { translate as i18nT } from '@/i18n'
 
@@ -20,18 +21,20 @@ interface Props {
 const REVIEW_MAX = 1000
 
 interface RowProps {
+  owner: string
   tripId: number
   participant: TripParticipant
   colors: ThemedColors
   styles: ReturnType<typeof createStyles>
 }
 
-function ParticipantRatingRow({ tripId, participant, colors, styles }: RowProps) {
+function ParticipantRatingRow({ owner, tripId, participant, colors, styles }: RowProps) {
   const ratingQuery = useMyParticipantRating(tripId, participant.id)
   const rateMutation = useRateParticipant()
   const [review, setReview] = useState('')
   const [reviewDirty, setReviewDirty] = useState(false)
 
+  const canEdit = ratingQuery.data !== undefined && !ratingQuery.isFetching && !ratingQuery.isError && !rateMutation.isPending
   const currentRating = ratingQuery.data?.rating ?? null
   const reviewValue = reviewDirty ? review : ratingQuery.data?.review ?? ''
   const visibleError = ratingQuery.error ?? rateMutation.error
@@ -51,11 +54,18 @@ function ParticipantRatingRow({ tripId, participant, colors, styles }: RowProps)
     : null
 
   const submit = (rating: ParticipantRatingValue, reviewText: string) => {
+    if (!canEdit) return
+    const scope = captureSettingsOwnerScope(owner)
+    if (!scope) return
     rateMutation.mutate({
+      scope,
       tripId,
       userId: participant.id,
       rating,
       review: reviewText,
+    }, {
+      // The confirmed cache is updated by the mutation hook before this fires.
+      onSuccess: () => { if (scope.isCurrent()) setReviewDirty(false) },
     })
   }
 
@@ -66,7 +76,6 @@ function ParticipantRatingRow({ tripId, participant, colors, styles }: RowProps)
   const handleSaveReview = () => {
     if (!currentRating) return
     submit(currentRating, reviewValue)
-    setReviewDirty(false)
   }
 
   return (
@@ -84,7 +93,7 @@ function ParticipantRatingRow({ tripId, participant, colors, styles }: RowProps)
         rating={currentRating}
         userRating={currentRating}
         interactive
-        disabled={ratingQuery.isFetching || ratingQuery.isError || rateMutation.isPending}
+        disabled={!canEdit}
         onRate={handleRate}
         size="medium"
         testID={`participant-stars-${participant.id}`}
@@ -100,7 +109,7 @@ function ParticipantRatingRow({ tripId, participant, colors, styles }: RowProps)
         placeholderTextColor={colors.textMuted}
         multiline
         style={styles.reviewInput}
-        editable={!!currentRating && !ratingQuery.isError && !rateMutation.isPending}
+        editable={!!currentRating && canEdit}
         testID={`participant-review-${participant.id}`}
       />
       {errorMessage ? (
@@ -132,6 +141,8 @@ function ParticipantRatingRow({ tripId, participant, colors, styles }: RowProps)
         <Pressable
           style={styles.saveReview}
           onPress={handleSaveReview}
+          disabled={!canEdit}
+          accessibilityState={{ disabled: !canEdit }}
           accessibilityRole="button"
           accessibilityLabel={i18nT('trips:components.trips.planning.TripRatingPanel.sohranit_otzyv_ob_uchastnike_value1_f42331b5', { value1: participant.name })}
         >
@@ -139,7 +150,7 @@ function ParticipantRatingRow({ tripId, participant, colors, styles }: RowProps)
           <Text style={styles.saveReviewText}>{i18nT('trips:components.trips.planning.TripRatingPanel.sohranit_otzyv_d0515f64')}</Text>
         </Pressable>
       ) : null}
-      {currentRating && !reviewDirty ? (
+      {currentRating && !reviewDirty && !visibleError && !rateMutation.isPending ? (
         <View style={styles.savedRow}>
           <Feather name="check" size={14} color={colors.primaryDark} />
           <Text style={styles.savedText}>{i18nT('trips:components.trips.planning.TripRatingPanel.otsenka_sohranena_5aa9762f')}</Text>
@@ -157,18 +168,17 @@ function TripRatingPanel({ trip }: Props) {
   const me = currentUserId != null ? Number(currentUserId) : null
 
   // Участвую ли я в этой поездке (организатор или участник).
-  const amParticipant =
+  const amParticipant = me != null && (
     trip.isOwner ||
     trip.myRsvp != null ||
-    (me != null && trip.participants.some((p) => p.id === me))
-
-  // Оценивать можно всех соучастников, кроме себя.
-  const rateable = useMemo(
-    () => trip.participants.filter((p) => (me == null ? p.id !== 0 : p.id !== me)),
-    [trip.participants, me],
+    trip.participants.some((p) => p.id === me)
   )
 
-  if (trip.status !== 'completed' || !amParticipant || rateable.length === 0) {
+  // Actual completed-trip attendees can differ from RSVP. The participant
+  // rating GET/403 is authoritative; never enable a row before that read.
+  const rateable = trip.participants.filter((p) => p.id !== me)
+
+  if (trip.status !== 'completed' || !currentUserId || !amParticipant || rateable.length === 0) {
     return null
   }
 
@@ -182,7 +192,8 @@ function TripRatingPanel({ trip }: Props) {
         {i18nT('trips:components.trips.planning.TripRatingPanel.poezdka_zavershena_postavte_otsenku_uchastni_fac6685e')}</Text>
       {rateable.map((p) => (
         <ParticipantRatingRow
-          key={p.id}
+          key={JSON.stringify([currentUserId, trip.id, p.id])}
+          owner={currentUserId}
           tripId={trip.id}
           participant={p}
           colors={colors}

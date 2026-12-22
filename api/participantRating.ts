@@ -50,7 +50,9 @@ function assertValidRating(rating: number): asserts rating is ParticipantRatingV
  */
 export async function rateParticipant(
   input: SubmitParticipantRatingInput,
+  beforeFetch?: () => void,
 ): Promise<void> {
+  beforeFetch?.()
   assertValidRating(input.rating)
   const review = input.review?.trim() || null
 
@@ -65,10 +67,9 @@ export async function rateParticipant(
   const body: { rating: number; review?: string } = { rating: input.rating }
   if (review) body.review = review
   try {
-    await apiClient.post<unknown>(
-      `/trips/${input.tripId}/participants/${input.userId}/rate/`,
-      body,
-    )
+    const endpoint = `/trips/${input.tripId}/participants/${input.userId}/rate/`
+    if (beforeFetch) await apiClient.post<unknown>(endpoint, body, undefined, { beforeFetch })
+    else await apiClient.post<unknown>(endpoint, body)
   } catch (error) {
     devError('Error rating trip participant:', error)
     throw error

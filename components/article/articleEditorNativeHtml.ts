@@ -224,19 +224,15 @@ export function buildArticleEditorNativeHtml({
 
     quill.clipboard.dangerouslyPasteHTML(0, INITIAL_CONTENT, 'silent');
 
-    var changeTimer = null;
+    // Send user edits before the native host can close the editor or advance
+    // the wizard. Persistence is debounced by the owning form, not this bridge.
     quill.on('text-change', function(delta, oldDelta, source) {
       if (source !== 'user') return;
-
-      clearTimeout(changeTimer);
-      changeTimer = setTimeout(function() {
-        var html = quill.root.innerHTML;
-        window.ReactNativeWebView.postMessage(JSON.stringify({
-          type: 'content-change',
-          html: html,
-          source: source
-        }));
-      }, 150);
+      window.ReactNativeWebView.postMessage(JSON.stringify({
+        type: 'content-change',
+        html: quill.root.innerHTML,
+        source: source
+      }));
     });
 
     function handleHostMessage(e) {

@@ -34,6 +34,28 @@ const buildContaminatedPreview = () => {
 };
 
 describe('routeFileParser', () => {
+  it('rejects empty or malformed KML coordinates in markers and lines, preserving genuine zero', () => {
+    const geometry = parseRouteFileGeometry(
+      '<kml><Placemark><name>Broken</name><Point><coordinates>,50</coordinates></Point></Placemark><Placemark><name>Zero</name><Point><coordinates>0,0</coordinates></Point></Placemark><LineString><coordinates>,50 20, 20,NaN 1,2,3,4 0,0 1,2</coordinates></LineString></kml>',
+      'kml',
+    );
+    expect(geometry.points).toEqual([{ name: 'Zero', coord: '0,0' }]);
+    expect(geometry.lines).toEqual([[{ coord: '0,0' }, { coord: '2,1' }]]);
+    expect(parseRouteFileGeometry('<kml><Point><coordinates> ,50 </coordinates></Point></kml>', 'kml').hasIndependentPoints).toBe(false);
+  });
+
+  it('preserves explicit GPX segment boundaries below the teleport threshold', () => {
+    const gpx = '<gpx><trk><trkseg><trkpt lat="50" lon="20"><ele>100</ele></trkpt><trkpt lat="50.001" lon="20"><ele>101</ele></trkpt></trkseg><trkseg><trkpt lat="50.007" lon="20"><ele>200</ele></trkpt><trkpt lat="50.008" lon="20"><ele>201</ele></trkpt></trkseg></trk></gpx>';
+    const previews = parseRouteFilePreviews(gpx, 'gpx');
+    expect(previews.map(p => p.linePoints.length)).toEqual([2, 2]);
+    const combined = parseRouteFilePreview(gpx, 'gpx');
+    expect(splitRouteLineSegments(combined.linePoints).map(s => s.length)).toEqual([2, 2]);
+    expect(calculateRouteDistanceKm(combined.linePoints)).toBeCloseTo(previews.reduce((sum, p) => sum + calculateRouteDistanceKm(p.linePoints), 0), 6);
+    expect(combined.elevationProfile[2].gapBefore).toBe(true);
+    expect(combined.elevationProfile[2].distanceKm).toBeCloseTo(combined.elevationProfile[1].distanceKm, 6);
+    expect(sanitizeRoutePreview(combined)).toEqual(combined);
+  });
+
   it('keeps all 78 KML Point Placemarks as markers without inventing a line', () => {
     const geometry = parseRouteFileGeometry(POINT_ONLY_KML_78, 'kml');
 

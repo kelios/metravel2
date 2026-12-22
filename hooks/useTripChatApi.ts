@@ -20,6 +20,7 @@ import {
 import { queryKeys } from '@/api/queryKeys'
 import { useAuthStore } from '@/stores/authStore'
 import { useQueryOwner } from '@/hooks/useQueryOwner'
+import type { SettingsOwnerScope } from '@/utils/settingsOwnerScope'
 
 const STALE_TIME = 60 * 1000
 
@@ -54,26 +55,28 @@ export function useTripChatMessages(threadId: string | number | null | undefined
   })
 }
 
-/** Отправка сообщения в тред. */
-export function useSendTripMessage(threadId: string | number | null | undefined) {
+/** Отправка сообщения только в захваченный разрешённый тред. */
+type ScopedTripSend = SendTripMessageInput & { tripId: number; scope: SettingsOwnerScope }
+
+export function useSendTripMessage() {
   const qc = useQueryClient()
-  const owner = useQueryOwner()
-  return useMutation<TripChatMessage, unknown, string>({
-    mutationFn: (text: string) => {
-      const input: SendTripMessageInput = { threadId: Number(threadId), text }
-      return sendTripMessage(input)
-    },
-    onSuccess: (message) => {
-      // Дописать сообщение в кэш сразу, затем синхронизироваться с сервером.
-      qc.setQueryData<TripChatMessage[]>(
-        queryKeys.tripChatMessages(owner, threadId),
-        (old) => {
-          const list = old ?? []
-          if (list.some((m) => m.id === message.id)) return list
-          return [...list, message]
-        },
-      )
-      void qc.invalidateQueries({ queryKey: queryKeys.tripChatMessages(owner, threadId) })
+  return useMutation<TripChatMessage, unknown, ScopedTripSend>({
+    mutationFn: ({ text, threadId, tripId, scope }) => sendTripMessage({ text, threadId }, () => {
+      scope.beforeFetch()
+      const thread = qc.getQueryData<TripChatThread>(queryKeys.tripChat(tripId))
+      if (thread?.threadId !== threadId || !thread.canPost || thread.status === 'archived') {
+        throw new Error('Trip chat cannot post')
+      }
+    }),
+    onSuccess: (message, { scope, threadId }) => {
+      if (!scope.isCurrent()) return
+      const key = queryKeys.tripChatMessages(scope.owner, threadId)
+      qc.setQueryData<TripChatMessage[]>(key, (old) => {
+        const list = old ?? []
+        if (list.some((m) => m.id === message.id)) return list
+        return [...list, message]
+      })
+      void qc.invalidateQueries({ queryKey: key })
     },
   })
 }

@@ -37,6 +37,11 @@ const routePoint = (
 });
 
 describe('prepareTripRouteImport', () => {
+  it('shows an empty import failure when all KML line coordinates are incomplete', () => {
+    const result = prepareTripRouteImport({ fileName: 'broken.kml', text: '<kml><LineString><coordinates>,50 20,</coordinates></LineString></kml>' });
+    expect(result).toEqual(createTripRouteImportFailure('empty'));
+  });
+
   it('returns route statistics, bounded display geometry, and named waypoints', () => {
     const result = prepareTripRouteImport({
       fileName: 'route.GPX',

@@ -1,4 +1,5 @@
 import { translate as i18nT } from '@/i18n'
+import { hasSelection, hasValidRouteCoordinates, isDurableGalleryItem, isDurableImageUrl, normalizedPointCategoryIds } from './travelReadiness';
 // utils/formValidation.ts
 // ✅ УЛУЧШЕНИЕ: Утилиты для валидации формы создания путешествия
 
@@ -142,7 +143,7 @@ export function getPointsWithoutCategories(
     if (!marker || typeof marker !== 'object') return;
     const record = marker as Record<string, unknown>;
     const categories = record.categories;
-    const hasCategories = Array.isArray(categories) && categories.length > 0;
+    const hasCategories = normalizedPointCategoryIds(categories).length > 0;
     if (hasCategories) return;
 
     const rawAddress = typeof record.address === 'string' ? record.address.trim() : '';
@@ -227,7 +228,7 @@ export function getModerationIssues(
   if (markersError) {
     missing.push({
       key: 'route',
-      label: i18nT('errors:utils.formValidation.marshrut_minimum_odna_tochka_4def96d5'),
+      label: markersSource.length > 0 ? markersError.message : i18nT('errors:utils.formValidation.marshrut_minimum_odna_tochka_4def96d5'),
       targetStep: 2,
       anchorId: 'markers-list-root',
     });
@@ -251,9 +252,8 @@ export function getModerationIssues(
     });
   }
 
-  const gallery = (formData.gallery ?? []) as unknown[];
-  const hasCover = !!(formData.travel_image_thumb_small_url && formData.travel_image_thumb_small_url.trim().length > 0);
-  const hasPhotos = hasCover || gallery.length > 0;
+  const gallery = Array.isArray(formData.gallery) ? formData.gallery : [];
+  const hasPhotos = isDurableImageUrl(formData.travel_image_thumb_small_url) || gallery.some(isDurableGalleryItem);
   if (!hasPhotos) {
     missing.push({
       key: 'photos',
@@ -289,7 +289,7 @@ export function validateDescription(description: string | undefined | null): Val
  * Валидация стран
  */
 export function validateCountries(countries: string[] | undefined | null): ValidationError | null {
-  if (!countries || countries.length === 0) {
+  if (!hasSelection(countries)) {
     return {
       field: 'countries',
       message: i18nT('errors:utils.formValidation.vyberite_hotya_by_odnu_stranu_6d706075'),
@@ -302,7 +302,7 @@ export function validateCountries(countries: string[] | undefined | null): Valid
  * Валидация категорий
  */
 export function validateCategories(categories: string[] | undefined | null): ValidationError | null {
-  if (!categories || categories.length === 0) {
+  if (!hasSelection(categories)) {
     return {
       field: 'categories',
       message: i18nT('errors:utils.formValidation.vyberite_hotya_by_odnu_kategoriyu_87ec77b6'),
@@ -315,11 +315,15 @@ export function validateCategories(categories: string[] | undefined | null): Val
  * Валидация точек маршрута
  */
 export function validateMarkers(markers: unknown[] | undefined | null): ValidationError | null {
-  if (!markers || markers.length === 0) {
+  if (!Array.isArray(markers) || markers.length === 0) {
     return {
       field: 'coordsMeTravel',
       message: i18nT('errors:utils.formValidation.dobavte_hotya_by_odnu_tochku_marshruta_na_ka_baf962d7'),
     };
+  }
+  const invalidIndex = Array.from(markers).findIndex(marker => !hasValidRouteCoordinates(marker));
+  if (invalidIndex >= 0) {
+    return { field: 'coordsMeTravel', message: i18nT('shared:utils.routeValidator.tochka_value1_imeet_nekorrektnye_koordinaty_1164d491', { value1: invalidIndex + 1 }) };
   }
   return null;
 }

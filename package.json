@@ -68,7 +68,7 @@
     "ci:workflow:contract:validate:json": "node scripts/validate-ci-smoke-workflow-contract.js --json",
     "ci:workflow:contract:summarize": "node scripts/summarize-ci-smoke-workflow-contract-validation.js --file test-results/ci-smoke-workflow-contract-validation.json",
     "validator:error-codes:docs:check": "node scripts/validate-validator-error-codes-doc-table.js --file docs/TESTING.md",
-    "test:ci": "npm run check:image-architecture && jest --ci --runInBand --reporters=default --testLocationInResults --json --outputFile=jest-results.json | tee jest-full.log",
+    "test:ci": "npm run check:image-architecture && node scripts/run-jest-ci.js",
     "test:coverage": "node scripts/run-with-quality-gate-lock.js test:coverage -- jest --coverage --runInBand",
     "test:coverage:export-settings": "node scripts/run-with-quality-gate-lock.js test:coverage:export-settings -- jest --coverage --runInBand --watchAll=false --coverageReporters=text --coverageReporters=text-summary --collectCoverageFrom=\"components/export/BookSettingsModal*.{ts,tsx}\" __tests__/components/export/BookSettingsModal.test.tsx __tests__/components/export/BookSettingsModal.premium.test.ts",
     "typecheck": "tsc --noEmit",
