@@ -10,7 +10,7 @@ import {
     TextInput,
     View,
 } from 'react-native';
-import type { ListRenderItemInfo, NativeScrollEvent, NativeSyntheticEvent, TextInputInstance } from 'react-native';
+import type { ListRenderItemInfo, NativeScrollEvent, NativeSyntheticEvent, ScrollViewInstance, TextInputInstance } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 
 import { useQuestGridCardWidth } from '@/hooks/useQuestCatalogResponsiveModel';
@@ -28,6 +28,7 @@ import { pluralizeCities, pluralizeCompletions, pluralizeCountries, pluralizePla
 import { countQuestCatalogScale, isCatalogCompletionsPublic, isCatalogPlayersPublic } from '@/utils/questPublicStatsPolicy';
 import QuestsSortChips, { EMPTY_SORT_ORDERS } from './QuestsSortChips';
 import { countQuestCatalogConditions, type QuestCatalogConditionsModel } from './questCatalogResults';
+import { useQuestCatalogScrollReset } from './useQuestCatalogScrollReset';
 
 import { translate as i18nT } from '@/i18n'
 import { SCREEN_CONTENT_FIRST_PROPS } from '@/utils/screenContentMarker'
@@ -253,17 +254,19 @@ function QuestsContentPanel({
     // сама выборка, а не ссылка на массив: новый массив того же набора и порядка
     // окно не схлопывает. Сортировка в ключе с #4371: окно сверх бюджета раскрыто
     // кнопкой, и новый порядок начинается с первой порции.
-    const catalogSelectionKey = [
+    const catalogConditionsKey = [
         placeId ?? '',
         selectedCityId ?? '',
         appliedSearchTerm ?? searchQuery,
         isMapAreaActive ? 'area' : '',
         activeSortOrder,
-        questsAll.length,
     ].join('|');
+    const catalogSelectionKey = `${catalogConditionsKey}|${questsAll.length}`;
     useEffect(() => {
         setVisibleCount(QUEST_GRID_PAGE_SIZE);
     }, [catalogSelectionKey]);
+    // Прокрутку сбрасывают условия выдачи без её длины: догрузка данных читателя не двигает.
+    const contentScrollRef = useQuestCatalogScrollReset<ScrollViewInstance>(catalogConditionsKey);
 
     const visibleQuests = useMemo(
         () => (questsAll.length <= visibleCount ? questsAll : questsAll.slice(0, visibleCount)),
@@ -684,6 +687,7 @@ function QuestsContentPanel({
 
     return (
         <ScrollView
+            ref={contentScrollRef}
             style={styles.content}
             contentContainerStyle={{ flexGrow: 1 }}
             showsVerticalScrollIndicator={false}
