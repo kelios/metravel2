@@ -236,6 +236,7 @@ function mergeIdenticalGroups(groups, reservedOwners) {
  * order (left index, then right), the order a full scan of the pairs gives.
  */
 function candidateBefore(a, b) {
+  if (a.hardUrgent !== b.hardUrgent) return a.hardUrgent
   if (a.urgent !== b.urgent) return a.urgent
   return a.price !== b.price ? a.price < b.price : a.left !== b.left ? a.left < b.left : a.right < b.right
 }
@@ -285,7 +286,7 @@ function popCandidate(heap) {
  * back only with a new quote, after one of its groups has changed. `stats`
  * counts quotes and candidates taken from the heap.
  */
-function mergeGroupsWithinRouteBudget(groups, budgetBytes, stats, isolatedRoutes, requestDeficits, reservedOwners, favorCoverage) {
+function mergeGroupsWithinRouteBudget(groups, budgetBytes, stats, isolatedRoutes, requestDeficits, reservedOwners, favorCoverage, hardDeficits = null) {
   const live = groups.slice()
   const count = live.length
   const routeSlots = count ? live[0].needed.length : 0
@@ -298,9 +299,12 @@ function mergeGroupsWithinRouteBudget(groups, budgetBytes, stats, isolatedRoutes
   let pressureRevision = 0
   const quotePrice = (left, right, added, saved) => {
     let pressureRelief = 0
+    let hardRelief = 0
     if (requestDeficits) {
       forEachBit(live[left].routes, (route) => {
-        if (hasBit(live[right].routes, route) && requestDeficits[route] > 0) {
+        if (!hasBit(live[right].routes, route)) return
+        if (hardDeficits?.[route] > 0) hardRelief += 2 * hardDeficits[route] - 1
+        if (requestDeficits[route] > 0) {
           // Removing one request reduces the squared deficit by 2D - 1.
           pressureRelief += 2 * requestDeficits[route] - 1
         }
@@ -308,8 +312,11 @@ function mergeGroupsWithinRouteBudget(groups, budgetBytes, stats, isolatedRoutes
     }
     // On retry, prefer relieving a deficit with a merge that also saves
     // requests on many other routes before their byte allowances fill up.
-    const benefit = favorCoverage && pressureRelief ? saved * pressureRelief : saved + pressureRelief
-    return { price: added / benefit, urgent: pressureRelief > 0 }
+    // The final rescue is lexicographic: any hard deficit comes before
+    // reserve-only pressure. Price its benefit independently, so savings on
+    // already-fitting routes cannot exhaust the remaining foreign allowance.
+    const benefit = hardRelief || (favorCoverage && pressureRelief ? saved * pressureRelief : saved + pressureRelief)
+    return { price: added / benefit, urgent: pressureRelief > 0, hardUrgent: hardRelief > 0 }
   }
   const quote = (a, b) => {
     const left = Math.min(a, b)
@@ -345,7 +352,7 @@ function mergeGroupsWithinRouteBudget(groups, budgetBytes, stats, isolatedRoutes
       // Request deficits only shrink, so old pressure prices are optimistic.
       // Refresh the heap head while it ranks ahead of the current quotes.
       const current = quotePrice(left, right, candidate.added, candidate.saved)
-      if (current.price !== candidate.price || current.urgent !== candidate.urgent) {
+      if (current.price !== candidate.price || current.urgent !== candidate.urgent || current.hardUrgent !== candidate.hardUrgent) {
         pushCandidate(heap, { ...candidate, ...current, pressureRevision })
         continue
       }
@@ -365,7 +372,12 @@ function mergeGroupsWithinRouteBudget(groups, budgetBytes, stats, isolatedRoutes
     if (requestDeficits) {
       let changed = false
       forEachBit(live[left].routes, (route) => {
-        if (requestDeficits[route] > 0 && hasBit(live[right].routes, route)) {
+        if (!hasBit(live[right].routes, route)) return
+        if (hardDeficits?.[route] > 0) {
+          hardDeficits[route] -= 1
+          changed = true
+        }
+        if (requestDeficits[route] > 0) {
           requestDeficits[route] -= 1
           changed = true
         }
@@ -627,10 +639,11 @@ function mergeGranularChunkPlan(plan, context, { routeForeignBudgetBytes = ROUTE
   for (const layout of standaloneLayouts) chunks.push(layout.atoms[0])
   const pins = pinnedRoutes.length ? requestLimits(policy, routes, applicationDir) : null
   const limits = plannedRequestLimits(policy, pins)
-  const pack = (favorCoverage) => {
+  const pack = (favorCoverage, hardFirst = false) => {
     const result = chunks.slice()
     const deficits = plannedRequestDeficits(chunks, identical, limits, delivery)
-    const budgeted = mergeGroupsWithinRouteBudget(identical, routeForeignBudgetBytes, stats, isolatedRoutes, deficits, reservedOwners, favorCoverage)
+    const hardDeficits = hardFirst ? plannedRequestDeficits(chunks, identical, pins, delivery) : null
+    const budgeted = mergeGroupsWithinRouteBudget(identical, routeForeignBudgetBytes, stats, isolatedRoutes, deficits, reservedOwners, favorCoverage, hardDeficits)
     const withLazy = mergeLazyGroupsWithinForeignBudget(budgeted, routeForeignBudgetBytes, stats, reservedOwners)
     // An anchor is emitted with the layout's unique placement key. Only shared
     // groups need the closing owner-set coalescing.
@@ -645,13 +658,18 @@ function mergeGranularChunkPlan(plan, context, { routeForeignBudgetBytes = ROUTE
     return packTinySharedChunks(result, entryPathSet, delivery, isolatedRoutes, reservedOwners)
   }
   let packedChunks = pack(false)
-  // #4258: one bounded retry, only above a hard pin. Both attempts plan
-  // with the same reserve. Keep the original unless every route now fits.
+  // #4258/#5297: bounded retries only above a hard pin. Every attempt uses
+  // the existing foreign-byte and reserve limits. Keep the original unless
+  // every route fits the actual hard pin; ordinary plans stay unchanged.
   if (pins) {
     const exceedsPin = (packed) => plannedRequestDeficits(packed, [], pins, delivery).some((value) => value > 0)
     if (exceedsPin(packedChunks)) {
       const retry = pack(true)
       if (!exceedsPin(retry)) packedChunks = retry
+      else {
+        const hardRetry = pack(true, true)
+        if (!exceedsPin(hardRetry)) packedChunks = hardRetry
+      }
     }
   }
   packedChunks.sort(byOwners)

@@ -521,6 +521,50 @@ describe('byte-pinned route isolation (#3527)', () => {
     }
   })
 
+  it('rescues two hard pins without spending foreign bytes on reserve-only coverage (#5297)', async () => {
+    const routes = ['index', 'pinned', 'other', 'left', 'middle', 'right', 'tail', 'unrelated']
+    const plan = makePlan(
+      [['entry.js', 'initial'], ...routes.map((route): [string, 'dynamic'] => [`app/${route}.tsx`, 'dynamic'])],
+      [
+        [[0], ['entry.js']],
+        ...routes.map((route, i): [number[], string[]] => [[i + 1], [`app/${route}.tsx`]]),
+        [[2, 3, 4, 5, 6], ['a.ts']],
+        [[2, 3, 7], ['b.ts']],
+        [[3, 4, 5, 6], ['c.ts']],
+      ],
+    )
+    setFactory(plan, 'a.ts', 3000)
+    setFactory(plan, 'b.ts', 4000)
+    setFactory(plan, 'c.ts', 9000)
+    const merge = (pinned: number, other: number, index = 6, input = plan) => withPolicy({
+      ...policy, requestPinReserve: 2,
+      maxRequestsByRoute: { 'index.html': index, 'pinned.html': pinned, 'other.html': other,
+        'left.html': 5, 'middle.html': 5, 'right.html': 5 },
+    }, async () => mergeGranularChunkPlan(input, context, { routeForeignBudgetBytes: 10000 }))
+
+    // A+C costs 9 KB, relieves one actual deficit and three reserve-only
+    // routes. Both normal strategies (and pricing reserve pressure alone)
+    // prefer it to the 15 KB A+B merge. A+B relieves two hard deficits;
+    // C cannot then join within the 10 KB allowance on tail.
+    const rescued = await merge(4, 5)
+    expect(chunkOf(rescued, 'a.ts')).toBe(chunkOf(rescued, 'b.ts'))
+    expect(chunkOf(rescued, 'a.ts')).not.toBe(chunkOf(rescued, 'c.ts'))
+    expect(rescued.requiredChunksByEntryPath.get(at('app/pinned.tsx'))).toHaveLength(2)
+    expect(rescued.requiredChunksByEntryPath.get(at('app/other.tsx'))).toHaveLength(3)
+    expect(rescued.requiredChunksByEntryPath.get(at('app/unrelated.tsx')).flatMap(names)).toEqual(['app/unrelated.tsx'])
+    const foreign = foreignByRoute(plan, rescued)
+    for (const route of ['index', 'pinned', 'other', 'unrelated']) expect(foreign.get(`app/${route}.tsx`)).toBe(0)
+    for (const bytes of foreign.values()) expect(bytes).toBeLessThanOrEqual(10000)
+    const reordered = { ...plan, rawAtoms: [...plan.rawAtoms].reverse() }
+    expect(snapshotPlan(await merge(4, 5, 6, reordered))).toEqual(snapshotPlan(rescued))
+    // Already-fitting first plan and impossible isolated pin retain their
+    // original grouping, never a partial rescue with a remaining hard breach.
+    for (const unchanged of [await merge(5, 6), await merge(4, 5, 2)]) {
+      expect(chunkOf(unchanged, 'a.ts')).toBe(chunkOf(unchanged, 'c.ts'))
+      expect(chunkOf(unchanged, 'a.ts')).not.toBe(chunkOf(unchanged, 'b.ts'))
+    }
+  })
+
   // #3534: the plan aims at pin - eager.requestPinReserve, so raising every pin by the
   // reserve keeps the planned chunks and leaves the guard that many requests for merge noise.
   it('plans against the pin minus requestPinReserve: pins + reserve give the plan of the bare pins', async () => {
