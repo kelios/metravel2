@@ -235,6 +235,8 @@ if ! node -e 'require(process.argv[1]).resolveDeployWebOutput(JSON.parse(process
   echo '❌ Backend SSR: capability не разрешает production SSR — сборка не начата' | tee -a "$LOG"
   exit 1
 fi
+# #5229: сборка, живые проверки и сторож выката идут впереди фоновых обходов прода.
+export METRAVEL_PROD_LANE=deploy
 export METRAVEL_WEB_OUTPUT=server EXPO_PUBLIC_WEB_RUNTIME_SSR=true EXPO_PUBLIC_QUEST_WEB_RUNTIME_SSR=true
 echo "✅ Backend SSR готов: одинаковые входы production export (DEPLOY=$DEPLOY)" | tee -a "$LOG"
 BUILD_STARTED_AT="$(date +%s)"

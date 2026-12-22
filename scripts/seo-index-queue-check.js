@@ -34,6 +34,7 @@
 //   node scripts/seo-index-queue-check.js --fix           # переписать протухшие 301
 //   node scripts/seo-index-queue-check.js --batch 11 --out batch.txt
 //   node scripts/seo-index-queue-check.js --json
+require('./lib/prodLoadGate')
 const fs = require('fs')
 const path = require('path')
 const https = require('https')

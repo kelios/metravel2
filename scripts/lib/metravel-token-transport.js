@@ -4,6 +4,7 @@ const http = require('node:http')
 const https = require('node:https')
 const crypto = require('node:crypto')
 const { TokenError, containsControl } = require('./metravel-token-errors')
+const { ADMITTED, admitProdRequest } = require('./prodLoadGate')
 const MAX_RESPONSE_BYTES = 16 * 1024 * 1024
 const PRODUCTION_ORIGIN = 'https://metravel.by'
 const LOCAL_ORIGIN = 'http://localhost:8000'
@@ -73,6 +74,8 @@ function nativeTransport(url, init, timeoutMs, allowRedirectStatus = false) {
       method: init.method, headers: init.headers, rejectUnauthorized: true,
       // No agent with caller-controlled TLS policy or implicit redirect handling.
       agent: false,
+      // trustedRequest already took the production budget slot (#5229).
+      [ADMITTED]: true,
     }, (response) => {
       if (!allowRedirectStatus && response.statusCode >= 300 && response.statusCode < 400) {
         fail('redirect'); response.destroy(); request.destroy(); return
@@ -112,7 +115,12 @@ function nativeTransport(url, init, timeoutMs, allowRedirectStatus = false) {
 async function trustedRequest(origin, endpoint, init = {}, { fixture, timeoutMs = 15000, allowRedirectStatus = false } = {}) {
   const url = endpointUrl(origin, endpoint)
   if (!(timeoutMs > 0)) throw new TokenError('timeout')
-  if (!fixture || !fixture.fetchImpl) return nativeTransport(url, init, timeoutMs, allowRedirectStatus)
+  if (!fixture || !fixture.fetchImpl) {
+    // The slot is awaited before nativeTransport starts its own timer: a queue
+    // behind another crawl must not surface as a production timeout (#5229).
+    const release = await admitProdRequest(url, init.method)
+    try { return await nativeTransport(url, init, timeoutMs, allowRedirectStatus) } finally { release() }
+  }
   // Explicit test-only transport remains bounded and receives the same boundary
   // settings. Production callers cannot supply their own transport callback.
   const controller = new AbortController()

@@ -12,6 +12,7 @@
  * Без флага режима — пробный прогон; боевая запись — только `--apply` (#3304).
  */
 
+require('./lib/prodLoadGate');
 const fs = require('fs');
 const path = require('path');
 

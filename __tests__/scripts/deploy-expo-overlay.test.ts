@@ -256,17 +256,34 @@ describe('normal deploy Expo overlay retention', () => {
   // overlay of previous chunk generations ships inside the SSR release
   // (scripts/prepare-web-ssr.js) and runs at the backend `stage` step with the
   // limits scripts/web-ssr-publication.sh passes, not in a frontend remote payload.
-  it('runs prod media checks during the export and waits for them before post-processing', () => {
+  it('runs prod media checks from the export on and waits for them before publication', () => {
     const source = readCanonicalDeploy()
     // Prod media checks read the API and media routes, not the released HTML,
-    // so they run in the background during the export (#2013); shell post-processing
-    // waits for them so paced walks of the prod API never overlap (#1966).
+    // so they run in the background from the export on (#2013). Local steps after it
+    // share the machine-wide budget (#5229), so only the publication waits for them.
     const mediaStart = source.indexOf('\n  start_prod_media_checks\n')
     expect(mediaStart).toBeGreaterThan(-1)
     expect(mediaStart).toBeLessThan(source.indexOf('\nbuild_env "$ENV"\n'))
-    expect(source.indexOf('\n  finish_prod_media_checks\n')).toBeLessThan(
-      source.indexOf('\nnode scripts/postprocess-route-shells.js'),
-    )
+    const mediaEnd = source.indexOf('\n  finish_prod_media_checks\n')
+    expect(mediaEnd).toBeGreaterThan(source.indexOf('\nnode scripts/precompress-static-assets.js'))
+    expect(mediaEnd).toBeLessThan(source.indexOf('deploy_prod "$ENV"'))
+    // Release checks go ahead of background crawls; a refused check is not a clean one.
+    expect(source.indexOf('export METRAVEL_PROD_LANE=deploy')).toBeLessThan(mediaStart)
+    expect(source).toMatch(/report_prod_check\(\) \{\n {2}if \[\[ "\$1" == "75" \]\]/)
+    expect(source.match(/\|\| report_prod_check "\$\?"/g)).toHaveLength(3)
+    // The publication never hangs on them: the wait is bounded and an unfinished run is named.
+    const finish = source.slice(source.indexOf('MEDIA_CHECKS_WAIT_SECONDS='), source.indexOf('\n# .env общий'))
+    const run = runCli('bash', ['-c', `set -Eeuo pipefail; IFS=$'\\n\\t'
+MEDIA_CHECKS_LOG="$(mktemp)"; MEDIA_CHECKS_WAIT_SECONDS=1
+${finish}
+( sleep 30 || true; echo second-check-started ) >"$MEDIA_CHECKS_LOG" 2>&1 &
+MEDIA_CHECKS_PID=$!
+finish_prod_media_checks
+echo "pid=[$MEDIA_CHECKS_PID]"`], { timeoutMs: 15000 })
+    expect(run.status).toBe(0)
+    expect(run.stdout).toContain('НЕ ЗАКОНЧЕНЫ за 1 с')
+    expect(run.stdout).not.toContain('second-check-started')
+    expect(run.stdout).toContain('pid=[]')
     expect(source.indexOf('node scripts/post-deploy-seo-check.js')).toBeGreaterThan(
       source.indexOf('deploy_prod "$ENV"'),
     )

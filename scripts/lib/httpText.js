@@ -25,6 +25,7 @@
  * error and fails loudly.
  */
 
+require('./prodLoadGate')
 const zlib = require('zlib')
 
 /** Encodings this module can actually decompress — what clients may advertise */

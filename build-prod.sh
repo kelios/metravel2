@@ -83,27 +83,51 @@ print_stage_report() {
   echo "⏱  Итого: ${SECONDS} с"
 }
 
+# #5229: код 75 — общий бюджет запросов к проду занят и проверка не выполнялась
+# (scripts/lib/prodLoadGate.js). Это не замечания и не «чисто».
+report_prod_check() {
+  if [[ "$1" == "75" ]]; then
+    echo "⚠️  Проверка прода НЕ ВЫПОЛНЕНА: общий бюджет запросов исчерпан или журнал недоступен — повтори позже: node scripts/prod-load-gate-cli.js --status"
+  else
+    echo "⚠️  $2"
+  fi
+}
+
 # Медиа-проверки прода — в фоне экспорта. Они смотрят не выкатываемый
 # фронтенд, а медиа из прод-API: `post-deploy-media-check.js` сверяет вес, кэш и
 # ресайз по URL из `/api/travels/` и `/api/quests/` (#1195),
 # `audit-article-body-media.js` щупает картинки тел статей (#1834, #1088).
 # Выкат их результата не меняет, а в хвосте выката они добавляли 75 с. Экспорт
-# грузит локальный CPU, эти проверки — сеть. Перед публикацией ждём их конца
-# (#1966). Вердикт, как и прежде, сборку не валит.
+# грузит локальный CPU, эти проверки — сеть. Конца ждём перед публикацией:
+# запросы локальных этапов после экспорта делят с ними темп через
+# scripts/lib/prodLoadGate.js (#5229). Вердикт, как и прежде, сборку не валит.
 start_prod_media_checks() {
   MEDIA_CHECKS_LOG="$(mktemp -t metravel-media-checks 2>/dev/null || mktemp /tmp/metravel-media-checks.XXXXXX)"
   (
     node scripts/post-deploy-media-check.js --url https://metravel.by \
-      || echo "⚠️  Проверка медиа-контракта прода нашла замечания — посмотри: npm run test:media:postdeploy:verbose"
+      || report_prod_check "$?" "Проверка медиа-контракта прода нашла замечания — посмотри: npm run test:media:postdeploy:verbose"
     node scripts/audit-article-body-media.js --url https://metravel.by \
-      || echo "⚠️  В телах статей есть битые или осиротевшие картинки — посмотри: npm run test:media:body -- --verbose"
+      || report_prod_check "$?" "В телах статей есть битые или осиротевшие картинки — посмотри: npm run test:media:body -- --verbose"
   ) >"$MEDIA_CHECKS_LOG" 2>&1 &
   MEDIA_CHECKS_PID=$!
 }
 
+# Публикация ждёт проверки не дольше этого срока (#5229): холодные картинки и
+# чужие запросы в общем бюджете могут растянуть их, а результат выкат не меняет.
+MEDIA_CHECKS_WAIT_SECONDS="${MEDIA_CHECKS_WAIT_SECONDS:-120}"
+
 finish_prod_media_checks() {
   [[ -n "$MEDIA_CHECKS_PID" ]] || return 0
-  wait "$MEDIA_CHECKS_PID" || true
+  local deadline=$((SECONDS + MEDIA_CHECKS_WAIT_SECONDS))
+  while kill -0 "$MEDIA_CHECKS_PID" 2>/dev/null && ((SECONDS < deadline)); do
+    sleep 1
+  done
+  if kill -0 "$MEDIA_CHECKS_PID" 2>/dev/null; then
+    stop_prod_media_checks
+    echo "⚠️  Медиа-проверки прода НЕ ЗАКОНЧЕНЫ за ${MEDIA_CHECKS_WAIT_SECONDS} с ожидания и остановлены — повтори позже: npm run test:media:postdeploy:verbose и npm run test:media:body -- --verbose"
+  else
+    wait "$MEDIA_CHECKS_PID" || true
+  fi
   MEDIA_CHECKS_PID=''
   echo "Медиа-проверки прода (фоновый этап):"
   cat "$MEDIA_CHECKS_LOG"
@@ -113,8 +137,13 @@ finish_prod_media_checks() {
 
 stop_prod_media_checks() {
   [[ -n "${MEDIA_CHECKS_PID:-}" ]] || return 0
-  pkill -P "$MEDIA_CHECKS_PID" 2>/dev/null || true
+  local child
+  # Сначала сама подоболочка: иначе после смерти первой проверки она запустит вторую.
+  child="$(pgrep -P "$MEDIA_CHECKS_PID" 2>/dev/null || true)"
   kill "$MEDIA_CHECKS_PID" 2>/dev/null || true
+  if [[ -n "$child" ]]; then
+    kill $child 2>/dev/null || true
+  fi
   MEDIA_CHECKS_PID=''
 }
 
@@ -661,6 +690,10 @@ if [[ "$SOURCE_ALREADY_LIVE" == "1" ]]; then
   exit 0
 fi
 open_planned_load_window
+if [[ "$ENV" == "prod" ]]; then
+  # #5229: проверки выката важнее фоновых обходов прода и не стоят за ними.
+  export METRAVEL_PROD_LANE=deploy
+fi
 
 echo "🔁 Старт сборки..."
 stage "зависимости"
@@ -682,10 +715,6 @@ stage "замыкание чанков"
 echo "Проверка замыкания чанков..."
 node scripts/guard-chunk-closure.js "dist/$ENV"
 
-if [[ -n "$MEDIA_CHECKS_PID" ]]; then
-  stage "медиа-проверки прода (фон, ждём конца)"
-  finish_prod_media_checks
-fi
 stage "постобработка оболочек маршрутов"
 # Тела статей, квестов, городов и стран рендерит SSR loader; здесь только
 # head статических маршрутов, /article/<id>, fallback-шаблоны и chunk guard.
@@ -751,6 +780,11 @@ if [[ "$SSR_CODE_RELEASE" == "1" ]]; then
   rsync -aH "dist/$ENV/" "$SSR_RELEASE_DIR/client/"
 fi
 
+if [[ -n "$MEDIA_CHECKS_PID" ]]; then
+  stage "медиа-проверки прода (фон, ждём конца)"
+  finish_prod_media_checks
+fi
+
 if [[ "$DEPLOY" == "1" ]]; then
   stage "выкат: заливка и печать релиза"
   node scripts/precompress-static-assets.js --verify "dist/$ENV"
@@ -765,7 +799,7 @@ if [[ "$DEPLOY" == "1" ]]; then
     # Проверки медиа прода (#1195, #1834, #1088) выкатываемый HTML не читают и
     # прошли в фоне — см. start_prod_media_checks.
     node scripts/post-deploy-seo-check.js --url https://metravel.by --limit 30 \
-      || echo "⚠️  Пост-деплой SEO-проверка нашла замечания — посмотри: npm run test:seo:postdeploy:verbose"
+      || report_prod_check "$?" "Пост-деплой SEO-проверка нашла замечания — посмотри: npm run test:seo:postdeploy:verbose"
   fi
 fi
 

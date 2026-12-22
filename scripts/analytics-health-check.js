@@ -12,6 +12,7 @@
 //   .secrets/yandex-metrika-token
 //   .secrets/yandex-metrika-token.txt
 
+require('./lib/prodLoadGate')
 const { getAccessToken } = require('./lib/google-token')
 const { readOptionalSecretToken } = require('./lib/yandex-token')
 const { readCatalog } = require('./lib/metrics-summary-sources')
@@ -275,10 +276,13 @@ async function pullMetrika(args, startDate, endDate) {
 
 async function probeUrl(url, label, headers, metrikaId) {
   const started = Date.now()
-  const controller = new AbortController()
-  const timeout = setTimeout(() => controller.abort(), 20000)
   try {
-    const res = await fetch(url, { redirect: 'follow', headers, signal: controller.signal })
+    const res = await fetch(url, {
+      redirect: 'follow',
+      headers,
+      // Не свой setTimeout: ожидание общего бюджета прода не должно съедать срок (#5229).
+      signal: AbortSignal.timeout(20000),
+    })
     const text = await res.text()
     const title = normalizeText(matchOne(text, /<title[^>]*>([\s\S]*?)<\/title>/i))
     const canonical =
@@ -313,8 +317,6 @@ async function probeUrl(url, label, headers, metrikaId) {
     }
   } catch (error) {
     return { label, url, ok: false, error: error.message, ms: Date.now() - started }
-  } finally {
-    clearTimeout(timeout)
   }
 }
 

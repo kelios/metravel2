@@ -17,6 +17,7 @@
  * --posters-existing: для 5 старых квестов с видео извлекает постер из прод-видео.
  */
 
+require('./lib/prodLoadGate');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');

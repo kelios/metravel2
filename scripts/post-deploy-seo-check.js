@@ -20,6 +20,7 @@
  * Exit codes: 0 = clean, 1 = errors found, 2 = bad invocation.
  */
 
+require('./lib/prodLoadGate')
 const https = require('https')
 const http = require('http')
 

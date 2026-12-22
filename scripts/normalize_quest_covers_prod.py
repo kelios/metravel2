@@ -66,6 +66,10 @@ import urllib.request
 import uuid
 from pathlib import Path
 
+# Каждый запрос к проду берёт место в общем бюджете машины (#5229).
+sys.path.insert(0, str(Path(__file__).resolve().parent / 'lib'))
+import prod_load_gate  # noqa: E402,F401
+
 try:
     from PIL import Image, ImageOps
 except ImportError:  # pragma: no cover - зависимость окружения, не проекта

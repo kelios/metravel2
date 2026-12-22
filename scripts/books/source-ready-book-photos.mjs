@@ -4,6 +4,7 @@
 // script downloads the largest published variant of each photo, records SHA-256
 // and real pixel dimensions, and groups the candidates by article and point.
 // Usage: node scripts/books/source-ready-book-photos.mjs by pl [--force]
+import '../lib/prodLoadGate.js';
 import {createHash} from 'node:crypto';
 import {mkdir, readFile, writeFile, stat} from 'node:fs/promises';
 import path from 'node:path';

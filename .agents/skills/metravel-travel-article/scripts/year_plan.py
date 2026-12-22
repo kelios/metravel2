@@ -47,6 +47,10 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+# Каждый запрос к проду берёт место в общем бюджете машины (#5229).
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../../scripts/lib"))
+import prod_load_gate  # noqa: E402,F401
+
 API = "https://metravel.by/api"
 UA = "metravel-year-plan/1.0"
 PHOTO_EXT = (".jpg", ".jpeg", ".heic")

@@ -17,6 +17,7 @@
  * как его ставит nginx): дневной лимит и блок «не по теме» одного вопроса не срезают остальные.
  */
 
+import '../lib/prodLoadGate.js'
 import nodeModule from 'node:module'
 
 import { normalizeUrl } from './checks.mjs'

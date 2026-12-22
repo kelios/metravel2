@@ -11,6 +11,7 @@
 // (на quest 32 шаг `3-pobeda` игроки вводят `33` — сумму цифр без свёртки).
 // Добавить такое в словарь значит засчитывать нерешённую задачу.
 
+require('./lib/prodLoadGate')
 const fs = require('fs')
 const path = require('path')
 
@@ -472,24 +473,19 @@ function readStaffToken(rootDir) {
 }
 
 async function apiGet(baseUrl, endpoint, token) {
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
-  try {
-    const response = await fetch(`${baseUrl}${endpoint}`, {
-      headers: { Authorization: `Token ${token}`, Accept: 'application/json' },
-      signal: controller.signal,
-    })
-    const text = await response.text()
-    if (!response.ok) {
-      const detail = text.trim().startsWith('{') ? text.trim() : `HTTP ${response.status}`
-      const error = new Error(`GET ${endpoint} -> ${response.status} ${detail.slice(0, 200)}`)
-      error.status = response.status
-      throw error
-    }
-    return JSON.parse(text)
-  } finally {
-    clearTimeout(timer)
+  const response = await fetch(`${baseUrl}${endpoint}`, {
+    headers: { Authorization: `Token ${token}`, Accept: 'application/json' },
+    // Не свой setTimeout: ожидание общего бюджета прода не должно съедать срок (#5229).
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  })
+  const text = await response.text()
+  if (!response.ok) {
+    const detail = text.trim().startsWith('{') ? text.trim() : `HTTP ${response.status}`
+    const error = new Error(`GET ${endpoint} -> ${response.status} ${detail.slice(0, 200)}`)
+    error.status = response.status
+    throw error
   }
+  return JSON.parse(text)
 }
 
 /** `--quest` принимает и числовой PK, и строковый quest_id. */

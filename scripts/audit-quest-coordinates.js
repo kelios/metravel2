@@ -10,6 +10,8 @@
  * correct stand point or object geometry before patching backend data.
  */
 
+require('./lib/prodLoadGate');
+
 const DEFAULT_API_URL = 'https://metravel.by';
 const DEFAULT_THRESHOLD_METERS = 80;
 const USER_AGENT = 'metravel-quest-coordinate-audit/1.0';

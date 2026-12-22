@@ -5,6 +5,7 @@
  * у квестов API не отдаёт updated_at, поэтому детали перечитываются всегда, а запись на диск
  * идёт только при изменении содержимого (sha256 ответа).
  */
+import '../lib/prodLoadGate.js'
 import fs from 'node:fs'
 import path from 'node:path'
 import { QUEST_LOCALES } from '../../utils/questLocaleRouting.js'

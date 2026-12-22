@@ -16,6 +16,7 @@
  * User-Agent so such a burst is attributable in the prod access log.
  */
 
+require('./prodLoadGate')
 const https = require('https')
 const http = require('http')
 

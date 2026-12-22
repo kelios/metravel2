@@ -30,6 +30,10 @@ CLI:
 """
 import os, sys, json, re, glob, math, subprocess, urllib.request, urllib.error, urllib.parse, pathlib, time, datetime, hashlib, io, html as _html
 
+# Каждый запрос к проду берёт место в общем бюджете машины (#5229).
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[4] / "scripts/lib"))
+import prod_load_gate  # noqa: E402,F401
+
 BASE = os.environ.get("METRAVEL_API", "https://metravel.by/api")
 
 class _NoAuthRedirect(urllib.request.HTTPRedirectHandler):

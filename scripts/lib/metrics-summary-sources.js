@@ -1,5 +1,6 @@
 'use strict'
 
+require('./prodLoadGate')
 const { getAccessToken } = require('./google-token')
 const { query } = require('../fetch-gsc-stats')
 const { runReport, allRows } = require('../fetch-ga4-stats')

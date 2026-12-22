@@ -33,6 +33,7 @@
  * «не оценено», а итог — «приёмка неполная».
  */
 
+import '../lib/prodLoadGate.js'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import fs from 'node:fs'

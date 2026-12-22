@@ -88,6 +88,8 @@ const PRE_PUSH_GUARDS = Object.freeze([
     '23.11: render_plan.py не компилировался на системном python3 3.9 (f-строка 3.12) — рендер фильма падал у всех серий.'),
   fast('guard:prod-write-mode', [SOURCE_FAST],
     '#3304: скрипт, пишущий на прод, не пишет без `--apply`; нарушение приносит новый файл-копия.'),
+  fast('guard:prod-load-gate', [SOURCE_FAST],
+    '#5229: новый обходчик прода приходит новым файлом и ходит мимо общего бюджета запросов.'),
 
   // ── Стадия pre-push: остаток `npm run lint` и `governance:verify` ──
   prePush('guard:metravel-token', [SOURCE_LINT], 'Токен борда не попадает в tracked-файлы.'),

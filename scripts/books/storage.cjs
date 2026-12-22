@@ -8,6 +8,7 @@
 // Storage holds only the files of the current editions — what the site offers
 // to download or shows — and `prune` removes everything else (owner's rules,
 // 03.11.2026): no previous revisions, no working material.
+require('../lib/prodLoadGate');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const {createHash, createHmac} = require('node:crypto');

@@ -24,6 +24,10 @@ import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
+# Каждый запрос к проду берёт место в общем бюджете машины (#5229).
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
+import prod_load_gate  # noqa: E402,F401
+
 API = "https://metravel.by/api"
 UA = "metravel-ai-train/0.1 (+https://metravel.by)"
 TRAVEL_FIELDS = (

@@ -16,6 +16,7 @@
  * вызывающий: модуль ESM, а этот файл подключают и Jest, и Node без флагов.
  */
 
+require('./prodLoadGate')
 const fs = require('fs')
 const path = require('path')
 

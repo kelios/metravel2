@@ -1,3 +1,4 @@
+import '../lib/prodLoadGate.js';
 import {createHash} from 'node:crypto';
 import {readFile,writeFile,mkdir,realpath,lstat} from 'node:fs/promises';
 import path from 'node:path';

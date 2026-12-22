@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /** Fixed-context model evaluation. Run with `npm run ai:assistant:quality`: the script loads the app's TypeScript modules through scripts/lib/ts-runtime.mjs (Node 20 and 22). */
+import '../lib/prodLoadGate.js'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import fs from 'node:fs'

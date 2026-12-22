@@ -32,6 +32,10 @@ import tempfile
 import urllib.request
 from pathlib import Path
 
+# Каждый запрос к проду берёт место в общем бюджете машины (#5229).
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
+import prod_load_gate  # noqa: E402,F401
+
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 W, H, FPS = 1080, 1920, 30

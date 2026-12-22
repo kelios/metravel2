@@ -29,6 +29,44 @@ const PROD_LOAD_CEILINGS = Object.freeze({
   api: 4,
 })
 
+// --- Общий бюджет на машину (#5229) -----------------------------------------
+// Числа читает журнал `prodLoadLedger.js`: он один на все worktree, поэтому
+// предел общий для всех одновременно идущих скриптов, а не для каждого.
+
+/**
+ * Скользящий час, запросов. Один выкат — около 1 050 (аудит тел статей 466
+ * деталей + 392 HEAD, медиа-проверка ~95, SEO ~35, сторож ~42, живые проверки).
+ * Фону отдано 6 000, поэтому выкату всегда остаётся не меньше 4 000 — три
+ * полных комплекта проверок в час даже при выбранной доле фона.
+ */
+const PROD_LOAD_HOURLY = Object.freeze({ total: 10000, background: 6000 })
+
+/**
+ * Минимальный шаг между стартами, мс: `deploy` — проверки выката, `background` —
+ * всё остальное. API и страницы выката держат прежние 8 запросов/с (#1966).
+ * Готовая производная картинки отдаётся nginx из кэша, поэтому её шаг короче;
+ * холодную сдерживает PROD_COLD_MEDIA.
+ */
+const PROD_LOAD_INTERVAL_MS = Object.freeze({
+  deploy: Object.freeze({ page: 125, media: 50 }),
+  background: Object.freeze({ page: 250, media: 250 }),
+})
+
+/**
+ * Картинки: не больше двух запросов в полёте на всю машину. Холодную генерацию
+ * заранее не отличить, её видно по времени: ответ дольше `slowMs` останавливает
+ * следующие запросы картинок на `pauseMs`. Замер 22.12.2026: медиана холодной
+ * генерации под обходом 3,7 с, p95 9,8 с.
+ */
+const PROD_COLD_MEDIA = Object.freeze({ maxInFlight: 2, slowMs: 1000, pauseMs: 1000, leaseMs: 90000 })
+
+/**
+ * Тяжёлый обход — процесс, сделавший больше `heavyAfter` запросов. Он обязан
+ * держать единственное место обходчика. Держатель без запросов дольше `idleMs`
+ * место теряет. Проверка выката ждёт место или бюджет не дольше `deployWaitMs`.
+ */
+const PROD_CRAWL = Object.freeze({ heavyAfter: 100, idleMs: 120000, deployWaitMs: 60000 })
+
 /** Прод ли это: потолок применяется только к нему. */
 function isProductionOrigin(origin) {
   try {
@@ -54,4 +92,12 @@ function prodSafeConcurrency(origin, requested, kind) {
   return isProductionOrigin(origin) ? Math.min(value, ceiling) : value
 }
 
-module.exports = { PROD_LOAD_CEILINGS, isProductionOrigin, prodSafeConcurrency }
+module.exports = {
+  PROD_COLD_MEDIA,
+  PROD_CRAWL,
+  PROD_LOAD_CEILINGS,
+  PROD_LOAD_HOURLY,
+  PROD_LOAD_INTERVAL_MS,
+  isProductionOrigin,
+  prodSafeConcurrency,
+}

@@ -16,6 +16,8 @@
  * the "worth a detour" places); unnamed/no-wiki ones are filtered or de-ranked.
  */
 
+require('./lib/prodLoadGate');
+
 const DEFAULT_API_URL = 'https://metravel.by';
 const DEFAULT_RADIUS_M = 180;
 const OVERPASS_URL = 'https://overpass-api.de/api/interpreter';
