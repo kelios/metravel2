@@ -15,6 +15,7 @@ import MapWebPlacesLayer from './MapWebPlacesLayer'
 import type { ServerClusterZoomPayload } from './ServerClusterLayer'
 import type { MapClustersFilters } from '@/api/map'
 import { translate as i18nT } from '@/i18n'
+import { formatInteger } from '@/i18n/format'
 
 
 type ReactLeafletNS = typeof import('react-leaflet')
@@ -106,7 +107,7 @@ export const NoPointsMessage: React.FC = () => (
     accessible
     accessibilityRole="text"
   >
-    <Text>{i18nT('map:components.MapPage.Map.MapWebCanvas.marshrut_postroen_vdol_marshruta_net_dostupn_e78cba4e', { value1: ROUTE_CORRIDOR_KM })}</Text>
+    <Text>{i18nT('map:components.MapPage.Map.MapWebCanvas.marshrut_postroen_vdol_marshruta_net_dostupn_e78cba4e', { value1: formatInteger(ROUTE_CORRIDOR_KM) })}</Text>
   </View>
 )
 
