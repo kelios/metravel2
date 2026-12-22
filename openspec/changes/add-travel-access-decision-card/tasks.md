@@ -6,4 +6,4 @@
 
 ## 2. Testing
 
-- [ ] 2.1 Turn on the backend flag, deploy both parts, check all eight routes on production at 390 and 1440 px, two locales, keyboard and source links.
+- [x] 2.1 Turn on the backend flag, deploy both parts, check all eight routes on production at 390 and 1440 px, two locales, keyboard and source links.
