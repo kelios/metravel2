@@ -535,15 +535,44 @@ describe('useAvailableUsers', () => {
     expect(result.current.users).toEqual([]);
   });
 
-  it('handles non-array response', async () => {
+  it('reports malformed non-array response as error', async () => {
     mockFetchAvailableUsers.mockResolvedValueOnce(null);
 
     const { result } = await renderHook(() => useAvailableUsers(true));
 
     await waitFor(() => expect(result.current.loading).toBe(false));
-
+    expect(result.current.error).toBe(true);
     expect(result.current.users).toEqual([]);
   });
+
+  it('keeps waiting, failed and successful empty distinct on retry', async () => {
+    let reject!: (error: Error) => void;
+    mockFetchAvailableUsers.mockImplementationOnce(() => new Promise((_res, rej) => { reject = rej; }));
+    const { result } = await renderHook(() => useAvailableUsers(true));
+    expect(result.current.loading).toBe(true);
+    expect(result.current.error).toBe(false);
+    await act(async () => reject(new Error('synthetic offline')));
+    expect(result.current.loading).toBe(false);
+    expect(result.current.error).toBe(true);
+    mockFetchAvailableUsers.mockResolvedValueOnce([]);
+    await act(async () => { await result.current.refresh(); });
+    expect(result.current.loading).toBe(false);
+    expect(result.current.error).toBe(false);
+    expect(result.current.users).toEqual([]);
+  });
+
+  it('cancels the old request when disabled and does not restore its users', async () => {
+    let resolve!: (value: (typeof USER_1)[]) => void;
+    mockFetchAvailableUsers.mockImplementationOnce(() => new Promise(res => { resolve = res; }));
+    const { result, rerender } = await renderHook(({ enabled }) => useAvailableUsers(enabled), { initialProps: { enabled: true } });
+    const signal = mockFetchAvailableUsers.mock.calls[0][0] as AbortSignal;
+    await rerender({ enabled: false });
+    expect(signal.aborted).toBe(true);
+    await act(async () => resolve([USER_1]));
+    expect(result.current.users).toEqual([]);
+    expect(result.current.error).toBe(false);
+  });
+
 });
 
 describe('useThreadByUser', () => {

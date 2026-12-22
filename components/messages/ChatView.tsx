@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -273,16 +273,6 @@ function ScopedChatView({
     if (!pendingRef.current) keepFailedDraft(null)
   }, [keepFailedDraft])
 
-  const handleKeyPress = useCallback(
-    (e: any) => {
-      if (IS_WEB && e.nativeEvent?.key === 'Enter' && !e.nativeEvent?.shiftKey) {
-        e.preventDefault?.()
-        handleSend()
-      }
-    },
-    [handleSend],
-  )
-
   const handleOpenProfile = useCallback(() => {
     if (otherUserId) router.push(routes.user(otherUserId))
   }, [otherUserId, router])
@@ -415,7 +405,6 @@ function ScopedChatView({
           text={text}
           onChangeText={setDraft}
           onSend={handleSend}
-          onKeyPress={handleKeyPress}
           canSend={canSend}
           sending={busy}
           bottomInset={composerBottomInset}
@@ -598,7 +587,6 @@ function ChatComposer({
   text,
   onChangeText,
   onSend,
-  onKeyPress,
   canSend,
   sending,
   bottomInset,
@@ -608,11 +596,42 @@ function ChatComposer({
   text: string
   onChangeText: (v: string) => void
   onSend: () => void
-  onKeyPress: (e: any) => void
   canSend: boolean
   sending: boolean
   bottomInset: number | string
 }) {
+  const inputRef = useRef<ComponentRef<typeof TextInput>>(null)
+  const composing = useRef(false)
+  useEffect(() => {
+    if (!IS_WEB) return
+    // React Native Web does not forward composition props to the textarea.
+    // Listen on this composer only; native keyboards keep their normal behavior.
+    const input = inputRef.current
+    if (!(input instanceof HTMLElement)) return
+    const start = () => { composing.current = true }
+    const end = () => { composing.current = false }
+    input.addEventListener('compositionstart', start)
+    input.addEventListener('compositionend', end)
+    input.addEventListener('blur', end)
+    return () => {
+      input.removeEventListener('compositionstart', start)
+      input.removeEventListener('compositionend', end)
+      input.removeEventListener('blur', end)
+      end()
+    }
+  }, [])
+
+  const handleKeyPress = useCallback((event: {
+    nativeEvent?: { key?: string; shiftKey?: boolean; isComposing?: boolean; keyCode?: number }
+    preventDefault?: () => void
+  }) => {
+    const key = event.nativeEvent
+    if (!IS_WEB || key?.key !== 'Enter' || key.shiftKey
+      || composing.current || key.isComposing || key.keyCode === 229) return
+    event.preventDefault?.()
+    onSend()
+  }, [onSend])
+
   const sendButtonStyle = useCallback(
     ({ pressed }: { pressed: boolean }) => [
       styles.sendButton,
@@ -633,6 +652,7 @@ function ChatComposer({
       ]}
     >
       <TextInput
+        ref={inputRef}
         style={styles.input}
         value={text}
         onChangeText={onChangeText}
@@ -640,7 +660,7 @@ function ChatComposer({
         placeholderTextColor={colors.textMuted}
         multiline
         maxLength={MAX_MESSAGE_LENGTH}
-        onKeyPress={onKeyPress}
+        onKeyPress={handleKeyPress}
         accessibilityLabel={i18nT('messages:components.messages.ChatView.pole_vvoda_soobscheniya_ad55b6dc')}
       />
       <Pressable

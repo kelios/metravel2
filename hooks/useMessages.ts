@@ -510,23 +510,49 @@ export function useDeleteThread() {
 
 export function useAvailableUsers(enabled: boolean = true) {
     const [users, setUsers] = useState<MessagingUser[]>([]);
-    const [loading, setLoading] = useState(false);
+    const [loading, setLoading] = useState(enabled);
+    const [error, setError] = useState(false);
+    const requestRef = useRef<AbortController | null>(null);
 
     const load = useCallback(async () => {
+        if (!enabled) return;
+        requestRef.current?.abort();
+        const request = new AbortController();
+        requestRef.current = request;
         setLoading(true);
+        setError(false);
         try {
-            const data = await fetchAvailableUsers();
-            setUsers(Array.isArray(data) ? data : []);
+            const data = await fetchAvailableUsers(request.signal);
+            if (!Array.isArray(data)) throw new Error('Invalid available users payload');
+            if (!request.signal.aborted) setUsers(data);
         } catch (e: unknown) {
-            devError('useAvailableUsers error:', e);
+            if (!request.signal.aborted) {
+                devError('useAvailableUsers error:', e);
+                setUsers([]);
+                setError(true);
+            }
         } finally {
-            setLoading(false);
+            if (requestRef.current === request) {
+                requestRef.current = null;
+                setLoading(false);
+            }
         }
-    }, []);
+    }, [enabled]);
 
-    useEffect(() => { if (enabled) load(); }, [enabled, load]);
+    useEffect(() => {
+        if (enabled) void load();
+        else {
+            setUsers([]);
+            setLoading(false);
+            setError(false);
+        }
+        return () => {
+            requestRef.current?.abort();
+            requestRef.current = null;
+        };
+    }, [enabled, load]);
 
-    return { users, loading, refresh: load };
+    return { users: enabled ? users : [], loading: enabled && loading, error: enabled && error, refresh: load };
 }
 
 // ---- useThreadByUser ----

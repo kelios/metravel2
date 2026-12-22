@@ -85,7 +85,9 @@ export const ContactForm: React.FC<ContactFormProps> = ({
 }) => {
   const styles = useAboutStyles();
   const colors = useThemedColors();
+  const nameErrorId = `${formId}-name-error`;
   const emailErrorId = `${formId}-email-error`;
+  const messageErrorId = `${formId}-message-error`;
   return (
   <View style={styles.contactSection}>
     <View style={styles.contactHeader}>
@@ -131,6 +133,7 @@ export const ContactForm: React.FC<ContactFormProps> = ({
       )}
 
       <TextInput
+        {...(Platform.OS === 'web' && invalidName ? { 'aria-invalid': true, 'aria-describedby': nameErrorId } : {})}
         style={[
           styles.input,
           invalidName && styles.inputErr,
@@ -149,9 +152,13 @@ export const ContactForm: React.FC<ContactFormProps> = ({
         onBlur={onBlurName}
         onSubmitEditing={onSubmitEditingEmail}
       />
-      {invalidName && (
-        <View style={styles.errorContainer}>
-          <Text style={styles.fieldErr}>{i18nT('home:components.about.ContactForm.ukazhite_imya_111e75b0')}</Text>
+      {(Platform.OS === 'web' || invalidName) && (
+        <View
+          style={invalidName ? styles.errorContainer : undefined}
+          testID="contact-name-error"
+          {...(Platform.OS === 'web' ? { id: nameErrorId, 'aria-live': 'polite' as const } : {})}
+        >
+          {invalidName && <Text style={styles.fieldErr}>{i18nT('home:components.about.ContactForm.ukazhite_imya_111e75b0')}</Text>}
         </View>
       )}
 
@@ -190,6 +197,7 @@ export const ContactForm: React.FC<ContactFormProps> = ({
 
       <TextInput
         ref={messageRef}
+        {...(Platform.OS === 'web' && invalidMessage ? { 'aria-invalid': true, 'aria-describedby': messageErrorId } : {})}
         style={[
           styles.input,
           styles.message,
@@ -215,9 +223,13 @@ export const ContactForm: React.FC<ContactFormProps> = ({
       {Platform.OS === 'web' ? (
         <Text style={styles.helperText}>{i18nT('home:components.about.ContactForm.shift_enter_novaya_stroka_enter_otpravit_web_26a15cc6')}</Text>
       ) : null}
-      {invalidMessage && (
-        <View style={styles.errorContainer}>
-          <Text style={styles.fieldErr}>{i18nT('home:components.about.ContactForm.napishite_soobschenie_6a0a05bf')}</Text>
+      {(Platform.OS === 'web' || invalidMessage) && (
+        <View
+          style={invalidMessage ? styles.errorContainer : undefined}
+          testID="contact-message-error"
+          {...(Platform.OS === 'web' ? { id: messageErrorId, 'aria-live': 'polite' as const } : {})}
+        >
+          {invalidMessage && <Text style={styles.fieldErr}>{i18nT('home:components.about.ContactForm.napishite_soobschenie_6a0a05bf')}</Text>}
         </View>
       )}
 

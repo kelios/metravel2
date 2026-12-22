@@ -25,6 +25,8 @@ export const messagesGenerated1 = {
   "components.messages.MessageBubble.soobschenie_bf2d70a6": "Паведамленне",
   "components.messages.MessageBubble.udalit_soobschenie_db3677e9": "Выдаліць паведамленне",
   "components.messages.MessageBubble.vy_uvereny_chto_hotite_udalit_eto_soobscheni_85438546": "Вы ўпэўненыя, што жадаеце выдаліць гэтае паведамленне?",
+  "components.messages.NewConversationPicker.loadingUsers": "Загружаем карыстальнікаў…",
+  "components.messages.NewConversationPicker.loadUsersFailed": "Не ўдалося загрузіць карыстальнікаў",
   "components.messages.NewConversationPicker.napisat_value1_31a6ac35": "Напісаць {{value1}}",
   "components.messages.NewConversationPicker.nazad_k_spisku_dialogov_2c9eba60": "Назад да спісу дыялогаў",
   "components.messages.NewConversationPicker.net_dostupnyh_polzovateley_2254ce0f": "Няма даступных карыстальнікаў",

@@ -6,7 +6,7 @@
 // queryKeys.favorites(userId) + persistQueryClient (whitelist 'favorites', #1015).
 // Так убирается «параллельный движок» без изменения поведения фичи.
 
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, type QueryClient, type QueryFunctionContext } from '@tanstack/react-query';
 import { useAuth } from '@/context/AuthContext';
 import { queryKeys } from '@/api/queryKeys';
 import { getActiveQueryClient } from '@/api/activeQueryClient';
@@ -15,6 +15,7 @@ import { clearUserFavorites, fetchUserFavoriteTravels } from '@/api/user';
 import { isValidFavoriteId } from '@/utils/favoritesCleanup';
 import { isNotFoundError } from '@/api/clientErrors';
 import { normalizeServerTravelCards } from '@/utils/normalizeServerTravelItem';
+import { captureSettingsOwnerScope, type SettingsOwnerScope } from '@/utils/settingsOwnerScope';
 
 export type FavoriteItem = {
   id: string | number;
@@ -80,10 +81,23 @@ export const mergeServerTravelFavorites = (
  * queryFn избранного: авторизованному — актуальный серверный список travel
  * плюс сохранённые локальные article favorites; гостю — текущий локальный кэш.
  */
+// A persisted/optimistic cache is not proof every server page was loaded.
+// This in-memory mark is tied to the same QueryClient and session credential.
+const verifiedCollections = new WeakMap<QueryClient, Map<string, SettingsOwnerScope>>();
+
 export const favoritesQueryFn =
-  (userId: string | null) => async (): Promise<FavoriteItem[]> => {
+  (userId: string | null) => async ({ signal, client }: QueryFunctionContext): Promise<FavoriteItem[]> => {
     if (!userId) return readFavorites(null);
-    const serverTravels = toFavoriteItems(await fetchUserFavoriteTravels(userId));
+    const scope = captureSettingsOwnerScope(userId, () => !signal.aborted);
+    if (!scope) throw Object.assign(new Error('Favorite collection owner changed'), { name: 'AbortError' });
+    const serverTravels = toFavoriteItems(await fetchUserFavoriteTravels(userId, scope.beforeFetch, signal));
+    scope.beforeFetch();
+    // Do not retain the fetch-specific signal in verification of the session.
+    const verifiedScope = captureSettingsOwnerScope(userId);
+    if (!verifiedScope) throw Object.assign(new Error('Favorite collection owner changed'), { name: 'AbortError' });
+    const owners = verifiedCollections.get(client) ?? new Map<string, SettingsOwnerScope>();
+    owners.set(userId, verifiedScope);
+    verifiedCollections.set(client, owners);
     return mergeServerTravelFavorites(readFavorites(userId), serverTravels);
   };
 
@@ -129,15 +143,19 @@ export const isFavoriteInCache = (
 const favoritesStaleTime = 5 * 60 * 1000;
 
 /** On-demand collection reader; the other consumers remain cache-only. */
-export function useFavoritesCollection(active: boolean) {
+export function useFavoritesCollection(active: boolean, verifyOnMount = false) {
   const { authReady, isAuthenticated, userId } = useAuth();
   const ownerId = authReady && isAuthenticated ? userId : null;
-  return useQuery({
+  const query = useQuery({
     queryKey: queryKeys.favorites(ownerId),
     queryFn: favoritesQueryFn(ownerId),
     enabled: active && Boolean(ownerId),
     staleTime: favoritesStaleTime,
+    refetchOnMount: verifyOnMount ? 'always' : true,
   });
+  const client = getActiveQueryClient();
+  const verified = Boolean(ownerId && client && verifiedCollections.get(client)?.get(ownerId)?.isCurrent());
+  return { ...query, isComplete: verified && query.isSuccess && query.fetchStatus === 'idle' };
 }
 
 export async function ensureFavoritesServerData(userId: string | null): Promise<void> {

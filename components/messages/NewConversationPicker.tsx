@@ -1,6 +1,7 @@
 import { memo, useCallback, useMemo, useState } from 'react';
 import {
     View,
+    ActivityIndicator,
     Text,
     StyleSheet,
     Pressable,
@@ -10,6 +11,7 @@ import {
     Platform,
 } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
+import Button from '@/components/ui/Button';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme';
 import { optimizeImageUrl } from '@/utils/imageOptimization';
@@ -21,6 +23,8 @@ import { translate as i18nT } from '@/i18n'
 interface NewConversationPickerProps {
     users: MessagingUser[];
     loading: boolean;
+    error?: boolean;
+    onRetry?: () => void;
     onSelectUser: (userId: number) => void;
     onClose: () => void;
 }
@@ -28,6 +32,8 @@ interface NewConversationPickerProps {
 function NewConversationPicker({
     users,
     loading,
+    error,
+    onRetry,
     onSelectUser,
     onClose,
 }: NewConversationPickerProps) {
@@ -110,7 +116,21 @@ function NewConversationPicker({
                 )}
             </View>
 
-            {filteredUsers.length === 0 && !loading ? (
+            {loading ? (
+                <View style={styles.emptyContainer}>
+                    <ActivityIndicator color={colors.primary} accessibilityLabel={i18nT('messages:components.messages.NewConversationPicker.loadingUsers')} />
+                    <Text style={[styles.emptyText, { color: colors.textSecondary }]} accessibilityLiveRegion="polite">
+                        {i18nT('messages:components.messages.NewConversationPicker.loadingUsers')}
+                    </Text>
+                </View>
+            ) : error ? (
+                <View style={styles.emptyContainer}>
+                    <Text style={[styles.emptyText, { color: colors.textSecondary }]} accessibilityRole="alert">
+                        {i18nT('messages:components.messages.NewConversationPicker.loadUsersFailed')}
+                    </Text>
+                    {onRetry ? <Button label={i18nT('sharedStatic:errors.retry')} onPress={onRetry} variant="outline" /> : null}
+                </View>
+            ) : filteredUsers.length === 0 ? (
                 <View style={styles.emptyContainer}>
                     <Feather name="users" size={40} color={colors.textMuted} />
                     <Text style={[styles.emptyText, { color: colors.textSecondary }]}>

@@ -53,6 +53,50 @@ describe('ThreadList', () => {
         jest.clearAllMocks();
     });
 
+    it.each(['ru', 'be', 'uk', 'pl', 'en'])('filters real unread dialogs and resets with locale %s', async locale => {
+        await act(async () => { await i18n.changeLanguage(locale); });
+        try {
+            const read = { ...mockThreads[0], unread_count: 0 };
+            const unread = { ...mockThreads[1], unread_count: 3 };
+            const orphan = { ...mockThreads[0], id: 4, participants: [1], unread_count: 1, last_message_created_at: '2024-06-01T10:00:00Z' };
+            const select = jest.fn();
+            const deletion = jest.fn();
+            const view = await render(<ThreadList {...defaultProps} threads={[read, unread, orphan]} onSelectThread={select} onDeleteThread={deletion} />);
+            const all = i18n.t('sharedStatic:messages.threadFilter.all');
+            const unreadLabel = i18n.t('sharedStatic:messages.threadFilter.unread');
+            await fireEvent.press(view.getByRole('button', { name: `${unreadLabel} (2)` }));
+            expect(view.queryByTestId('thread-item-1')).toBeNull();
+            expect(view.getByTestId('thread-item-2')).toBeTruthy();
+            expect(view.getByTestId('thread-item-4')).toBeTruthy();
+            await fireEvent.changeText(view.getByLabelText(i18n.t('messages:components.messages.ThreadList.poisk_dialogov_8088fbb1')), 'Мария');
+            expect(view.queryByTestId('thread-item-4')).toBeNull();
+            expect(view.getByTestId('thread-item-2')).toBeTruthy();
+            await view.rerender(<ThreadList {...defaultProps} threads={[read, { ...unread, unread_count: 0 }]} onSelectThread={select} onDeleteThread={deletion} />);
+            expect(view.getByRole('button', { name: `${unreadLabel} (0)` })).toBeTruthy();
+            expect(view.queryByTestId('thread-item-2')).toBeNull();
+            await fireEvent.press(view.getByRole('button', { name: i18n.t('sharedStatic:messages.threadFilter.reset') }));
+            expect(view.getByRole('button', { name: `${all} (2)` })).toBeTruthy();
+            expect(view.getByTestId('thread-item-1')).toBeTruthy();
+            expect(view.getByTestId('thread-item-2')).toBeTruthy();
+            expect(view.queryByTestId('thread-item-4')).toBeNull();
+            expect(select).not.toHaveBeenCalled();
+            expect(deletion).not.toHaveBeenCalled();
+            await view.unmount();
+        } finally { await act(async () => { await i18n.changeLanguage('ru'); }); }
+    });
+
+    it.each([{ loading: true, error: null }, { loading: false, error: 'failure' }])('hides unknown zero counts on cold loading/error', async state => {
+        const view = await render(<ThreadList {...defaultProps} threads={[]} {...state} />);
+        const all = i18n.t('sharedStatic:messages.threadFilter.all');
+        const unread = i18n.t('sharedStatic:messages.threadFilter.unread');
+        expect(view.getByRole('button', { name: all })).toBeTruthy();
+        expect(view.getByRole('button', { name: unread })).toBeTruthy();
+        expect(view.queryByRole('button', { name: `${all} (0)` })).toBeNull();
+        await view.rerender(<ThreadList {...defaultProps} threads={[]} />);
+        expect(view.getByRole('button', { name: `${all} (0)` })).toBeTruthy();
+        expect(view.getByRole('button', { name: `${unread} (0)` })).toBeTruthy();
+    });
+
     it('renders thread list with participant names', async () => {
         const { getByText } = await render(<ThreadList {...defaultProps} />);
         expect(getByText('Иван Петров')).toBeTruthy();

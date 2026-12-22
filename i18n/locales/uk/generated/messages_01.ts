@@ -25,6 +25,8 @@ export const messagesGenerated1 = {
   "components.messages.MessageBubble.soobschenie_bf2d70a6": "Повідомлення",
   "components.messages.MessageBubble.udalit_soobschenie_db3677e9": "Видалити повідомлення",
   "components.messages.MessageBubble.vy_uvereny_chto_hotite_udalit_eto_soobscheni_85438546": "Ви впевнені, що хочете видалити це повідомлення?",
+  "components.messages.NewConversationPicker.loadingUsers": "Завантажуємо користувачів…",
+  "components.messages.NewConversationPicker.loadUsersFailed": "Не вдалося завантажити користувачів",
   "components.messages.NewConversationPicker.napisat_value1_31a6ac35": "Написати {{value1}}",
   "components.messages.NewConversationPicker.nazad_k_spisku_dialogov_2c9eba60": "Назад до списку діалогів",
   "components.messages.NewConversationPicker.net_dostupnyh_polzovateley_2254ce0f": "Немає доступних користувачів",

@@ -25,6 +25,8 @@ export const messagesGenerated1 = {
   "components.messages.MessageBubble.soobschenie_bf2d70a6": "Message",
   "components.messages.MessageBubble.udalit_soobschenie_db3677e9": "Delete message",
   "components.messages.MessageBubble.vy_uvereny_chto_hotite_udalit_eto_soobscheni_85438546": "Are you sure you want to delete this message?",
+  "components.messages.NewConversationPicker.loadingUsers": "Loading users…",
+  "components.messages.NewConversationPicker.loadUsersFailed": "Could not load users",
   "components.messages.NewConversationPicker.napisat_value1_31a6ac35": "Write {{value1}}",
   "components.messages.NewConversationPicker.nazad_k_spisku_dialogov_2c9eba60": "Back to list of dialogues",
   "components.messages.NewConversationPicker.net_dostupnyh_polzovateley_2254ce0f": "No users available",

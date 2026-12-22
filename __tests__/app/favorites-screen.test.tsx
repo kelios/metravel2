@@ -1,6 +1,7 @@
 import React from 'react';
 import { render, act, fireEvent } from '@testing-library/react-native';
 import { Platform } from 'react-native';
+import { i18n } from '@/i18n';
 
 import FavoritesScreen from '@/app/(tabs)/favorites';
 import { resetScreenHeaderForTests, useActiveScreenHeader } from '@/components/layout/ScreenHeaderContext';
@@ -16,6 +17,7 @@ const mockBack = jest.fn();
 const mockReplace = jest.fn();
 const mockCanGoBack = jest.fn(() => true);
 const mockRefreshFavoritesFromServer = jest.fn();
+const mockCollectionStatus = jest.fn();
 
 jest.mock('@/context/AuthContext', () => ({
   useAuth: () => mockUseAuth(),
@@ -30,7 +32,7 @@ jest.mock('@/hooks/useRequireAuth', () => ({
 }));
 
 jest.mock('@/hooks/useFavoritesData', () => ({
-  refreshFavoritesFromServer: (...args: unknown[]) => mockRefreshFavoritesFromServer(...args),
+  useFavoritesCollection: () => ({ data: mockUseFavorites().favorites, refetch: mockRefreshFavoritesFromServer, ...mockCollectionStatus() }),
 }));
 
 jest.mock('expo-router', () => ({
@@ -106,6 +108,7 @@ describe('FavoritesScreen', () => {
     mockPush.mockClear();
     mockBack.mockClear();
     mockRefreshFavoritesFromServer.mockReset();
+    mockCollectionStatus.mockReturnValue({ isComplete: true, isFetching: false });
 
     mockUseAuth.mockReturnValue({ isAuthenticated: true, authReady: true, userId: '104' });
     mockUseFavorites.mockReturnValue({
@@ -154,6 +157,80 @@ describe('FavoritesScreen', () => {
       expect(contentHeadings).toHaveLength(1);
     }
     expect(view.getAllByRole('header').some(node => node.props['aria-level'] === 2)).toBe(true);
+  });
+
+  it.each(['ru', 'be', 'uk', 'pl', 'en'])('localizes saved search in %s', async locale => {
+    await act(async () => { await i18n.changeLanguage(locale); });
+    try {
+      mockUseFavorites.mockReturnValue({ favorites: [{ id: 1, title: 'Fixture', type: 'travel', url: '/travels/fixture' }] });
+      const screen = await render(<FavoritesScreen />);
+      await act(async () => { jest.advanceTimersByTime(350); });
+      const label = i18n.t('sharedStatic:favorites.searchPlaceholder');
+      expect(label).not.toContain('favorites.searchPlaceholder');
+      await fireEvent.changeText(screen.getByLabelText(label), 'missing');
+      expect(screen.getByText(i18n.t('shared:components.forms.SimpleMultiSelect.nichego_ne_naydeno_488dcd8f'))).toBeTruthy();
+      await screen.unmount();
+    } finally { await act(async () => { await i18n.changeLanguage('ru'); }); }
+  });
+
+  it('searches all 50 saved fixtures by Cyrillic title and diacritic-insensitive country, then resets without mutation', async () => {
+    setPlatform('web');
+    const clearFavorites = jest.fn();
+    const fixtures = Array.from({ length: 50 }, (_, index) => ({ id: index + 1, type: 'travel', title: `Fixture ${index + 1}`, country: 'Belarus', url: `/travels/fixture-${index + 1}` }));
+    fixtures[48] = { ...fixtures[48], title: 'Белавежская пушча', country: 'Belarus' };
+    fixtures[49] = { ...fixtures[49], title: 'Łódź fixture', country: 'Polska' };
+    mockUseFavorites.mockReturnValue({ favorites: fixtures, clearFavorites });
+    const screen = await render(<FavoritesScreen />);
+    await act(async () => { jest.advanceTimersByTime(350); });
+    const input = screen.getByLabelText('Поиск по названию и стране');
+    expect(screen.getAllByTestId(/tab-travel-card-/)).toHaveLength(50);
+    await fireEvent.changeText(input, 'БЕЛАВЕЖСКАЯ');
+    expect(screen.getAllByTestId(/tab-travel-card-/)).toHaveLength(1);
+    expect(screen.getByTestId('tab-travel-card-49')).toBeTruthy();
+    await fireEvent.changeText(input, 'lodz');
+    expect(screen.getAllByTestId(/tab-travel-card-/)).toHaveLength(1);
+    expect(screen.getByTestId('tab-travel-card-50')).toBeTruthy();
+    await fireEvent.changeText(input, 'POLSKA');
+    expect(screen.getByTestId('tab-travel-card-50')).toBeTruthy();
+    await fireEvent.changeText(input, 'missing-fixture');
+    expect(screen.getByText('Ничего не найдено')).toBeTruthy();
+    expect(screen.queryAllByTestId(/tab-travel-card-/)).toHaveLength(0);
+    await fireEvent.press(screen.getByLabelText('Очистить поиск'));
+    expect(screen.getAllByTestId(/tab-travel-card-/)).toHaveLength(50);
+    expect(clearFavorites).not.toHaveBeenCalled();
+    expect(fixtures).toHaveLength(50);
+  });
+
+  it('never calls an unverified empty cache an empty collection; shows retry after failure', async () => {
+    mockCollectionStatus.mockReturnValue({ isComplete: false, isFetching: true });
+    const view = await render(<FavoritesScreen />);
+    await act(async () => { jest.advanceTimersByTime(600); });
+    expect(view.queryByText('В «Хочу поехать» пока пусто')).toBeNull();
+    mockCollectionStatus.mockReturnValue({ isComplete: false, isFetching: false });
+    await view.rerender(<FavoritesScreen />);
+    expect(view.getByText('Не удалось загрузить весь список')).toBeTruthy();
+    await fireEvent.press(view.getByText('Повторить'));
+    expect(mockRefreshFavoritesFromServer).toHaveBeenCalledTimes(1);
+    expect(view.queryByText('В «Хочу поехать» пока пусто')).toBeNull();
+    mockCollectionStatus.mockReturnValue({ isComplete: true, isFetching: false });
+    await view.rerender(<FavoritesScreen />);
+    expect(view.getByText('В «Хочу поехать» пока пусто')).toBeTruthy();
+  });
+
+  it('labels cached results and withholds definitive search misses until all pages arrive', async () => {
+    mockUseFavorites.mockReturnValue({ favorites: [{ id: 1, title: 'Cached', type: 'travel', url: '/travels/1' }] });
+    mockCollectionStatus.mockReturnValue({ isComplete: false, isFetching: true });
+    const view = await render(<FavoritesScreen />);
+    expect(view.getByText('Показаны только ранее загруженные маршруты. Результаты поиска могут быть неполными.')).toBeTruthy();
+    await fireEvent.changeText(view.getByLabelText('Поиск по названию и стране'), 'no cached match');
+    expect(view.queryByText('Ничего не найдено')).toBeNull();
+    mockCollectionStatus.mockReturnValue({ isComplete: false, isFetching: false });
+    await view.rerender(<FavoritesScreen />);
+    expect(view.queryByText('Ничего не найдено')).toBeNull();
+    expect(view.getByText('Повторить')).toBeTruthy();
+    mockCollectionStatus.mockReturnValue({ isComplete: true, isFetching: false });
+    await view.rerender(<FavoritesScreen />);
+    expect(view.getByText('Ничего не найдено')).toBeTruthy();
   });
 
   it('shows empty state when favorites are empty', async () => {
@@ -301,7 +378,7 @@ describe('FavoritesScreen', () => {
       await list.onRefresh();
     });
 
-    expect(mockRefreshFavoritesFromServer).toHaveBeenCalledWith('104');
+    expect(mockRefreshFavoritesFromServer).toHaveBeenCalledTimes(1);
     expect(latestListProps().refreshing).toBe(false);
   });
 });

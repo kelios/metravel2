@@ -3,7 +3,6 @@ import { API_BASE_URL, DEFAULT_TIMEOUT, TOKEN_KEY } from '@/api/apiConfig';
 import { getSecureItem } from '@/utils/secureStorage';
 import { fetchWithTimeout } from '@/utils/fetchWithTimeout';
 import { safeJsonParse } from '@/utils/safeJsonParse';
-import { unwrapList } from '@/api/clientResponse';
 import { getApiRequestCredentials, shouldUseStoredAuthToken } from '@/utils/authPlatform';
 import { getCsrfHeader } from '@/utils/csrf';
 import { normalizeProfileName, resolveProfileFullName } from '@/utils/profileName';
@@ -265,11 +264,20 @@ type RawAvailableUsers =
     | null
     | undefined;
 
-const normalizeAvailableUsers = (raw: RawAvailableUsers): MessagingUser[] =>
-    unwrapList<MessagingUser>(raw);
+const normalizeAvailableUsers = (raw: RawAvailableUsers): MessagingUser[] => {
+    const list = Array.isArray(raw) ? raw
+        : Array.isArray(raw?.results) ? raw.results
+            : Array.isArray(raw?.data) ? raw.data : null;
+    if (!list || !list.every((entry) => {
+        if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return false;
+        const id = getMessagingUserId(entry);
+        return Number.isSafeInteger(id) && id > 0;
+    })) throw new Error('Invalid available users payload');
+    return list;
+};
 
-export const fetchAvailableUsers = async (): Promise<MessagingUser[]> => {
-    const raw = await messagingFetch<RawAvailableUsers>('/message-threads/available-users/');
+export const fetchAvailableUsers = async (signal?: AbortSignal): Promise<MessagingUser[]> => {
+    const raw = await messagingFetch<RawAvailableUsers>('/message-threads/available-users/', { signal });
     return normalizeAvailableUsers(raw);
 };
 

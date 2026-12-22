@@ -195,6 +195,50 @@ describe('SubscriptionsScreen', () => {
         expect(emptyText).toBeTruthy();
     });
 
+    it('labels incomplete search, retries a failed next page, and finds a third-page match', async () => {
+        let fail = true;
+        const row = (user: number, name: string) => ({
+            ...compactRow(SUBSCRIPTION_AUTHOR_FIXTURE),
+            profile: { user, display_name: name, avatar_url: null },
+        });
+        mockedFetchCompactSocialPage.mockImplementation(async (kind, page) => {
+            if (kind !== 'subscriptions') return { count: 0, hasNext: false, results: [] };
+            if (page === 2 && fail) { fail = false; throw new Error('synthetic 503'); }
+            return { count: 100, hasNext: page < 3, results: [row(page, page === 3 ? 'Needle author' : 'Other author ' + page)] };
+        });
+        const ui = await render(<SubscriptionsScreen />, { wrapper: createQueryWrapper().Wrapper });
+        await ui.findByText('Other author 1');
+        await fireEvent.changeText(ui.getByLabelText('Поиск по подпискам'), 'Needle');
+        expect(ui.getByText('Поиск выполняется только по загруженным пользователям. Загрузите ещё, чтобы продолжить поиск.')).toBeTruthy();
+        expect(ui.queryByText('Ничего не найдено')).toBeNull();
+        await fireEvent.press(ui.getByRole('button', { name: 'Показать ещё' }));
+        await ui.findByText('Не удалось загрузить следующую часть списка.');
+        expect(ui.queryByText('Ничего не найдено')).toBeNull();
+        await fireEvent.press(ui.getByRole('button', { name: 'Повторить' }));
+        await ui.findByRole('button', { name: 'Показать ещё' });
+        await fireEvent.press(ui.getByRole('button', { name: 'Показать ещё' }));
+        await ui.findByText('Needle author');
+        expect(ui.queryByText('Поиск выполняется только по загруженным пользователям. Загрузите ещё, чтобы продолжить поиск.')).toBeNull();
+    });
+
+    it('retains independent search text when switching between subscriptions and subscribers', async () => {
+        setupPages([compactRow(SUBSCRIPTION_AUTHOR_FIXTURE)], [compactRow(SUBSCRIBER_FIXTURE)]);
+        const ui = await render(<SubscriptionsScreen />, { wrapper: createQueryWrapper().Wrapper });
+        await ui.findByText('Иван Петров');
+        const search = () => ui.getByLabelText('Поиск по подпискам');
+        await fireEvent.changeText(search(), 'Иван');
+        await fireEvent.press(ui.getByLabelText('Подписчики'));
+        await ui.findByText('Мария Сидорова');
+        expect(search().props.value).toBe('');
+        await fireEvent.changeText(search(), 'Мария');
+        await fireEvent.press(ui.getByLabelText('Подписки'));
+        expect(search().props.value).toBe('Иван');
+        await fireEvent.press(ui.getByLabelText('Очистить поиск'));
+        expect(search().props.value).toBe('');
+        await fireEvent.press(ui.getByLabelText('Подписчики'));
+        expect(search().props.value).toBe('Мария');
+    });
+
     it('opens travel by explicit url, then falls back to slug and id routes', async () => {
         setupPages([{
             ...compactRow(SUBSCRIPTION_AUTHOR_FIXTURE),

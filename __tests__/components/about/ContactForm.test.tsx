@@ -110,6 +110,52 @@ describe('ContactForm honeypot boundary', () => {
     expect(liveRegion()?.props['aria-live']).toBe('polite')
   })
 
+  it('associates name and message errors with unique live regions and clears only the corrected field', async () => {
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: 'web' })
+    const { getByPlaceholderText, getByTestId, queryByText, rerender } = await render(
+      <ContactForm {...props} invalidName invalidEmail invalidMessage />,
+    )
+    const fields = [
+      ['name', 'imya_8ff1243b', 'ukazhite_imya_111e75b0'],
+      ['email', 'email_9d826bfd', 'nevernyy_e_mail_31ba55fd'],
+      ['message', 'soobschenie_a7b64c0e', 'napishite_soobschenie_6a0a05bf'],
+    ] as const
+    const field = (key: string) => getByPlaceholderText(`home:components.about.ContactForm.${key}`)
+    const region = (key: string) => getByTestId(`contact-${key}-error`)
+    const ids = fields.map(([key, placeholder, error]) => {
+      const input = field(placeholder)
+      expect(input.props['aria-invalid']).toBe(true)
+      expect(input.props['aria-describedby']).toBe(region(key).props.id)
+      expect(region(key).props['aria-live']).toBe('polite')
+      expect(region(key)).toHaveTextContent(`home:components.about.ContactForm.${error}`)
+      return region(key).props.id
+    })
+    expect(new Set(ids).size).toBe(3)
+
+    await fireEvent(field(fields[0][1]), 'blur')
+    expect(props.onBlurName).toHaveBeenCalled()
+    await fireEvent.changeText(field(fields[0][1]), 'QA visitor')
+    expect(props.onChangeName).toHaveBeenCalledWith('QA visitor')
+    await rerender(<ContactForm {...props} name="QA visitor" invalidEmail invalidMessage />)
+    expect(field(fields[0][1]).props['aria-invalid']).toBeUndefined()
+    expect(field(fields[0][1]).props['aria-describedby']).toBeUndefined()
+    expect(queryByText(`home:components.about.ContactForm.${fields[0][2]}`)).toBeNull()
+    expect(region('name').props['aria-live']).toBe('polite')
+    expect(field(fields[2][1]).props['aria-invalid']).toBe(true)
+
+    await fireEvent(field(fields[2][1]), 'blur')
+    expect(props.onBlurMessage).toHaveBeenCalled()
+    await fireEvent.changeText(field(fields[2][1]), 'QA message')
+    expect(props.onChangeMessage).toHaveBeenCalledWith('QA message')
+    await rerender(<ContactForm {...props} name="QA visitor" message="QA message" invalidEmail />)
+    expect(field(fields[2][1]).props['aria-invalid']).toBeUndefined()
+    expect(field(fields[2][1]).props['aria-describedby']).toBeUndefined()
+    expect(queryByText(`home:components.about.ContactForm.${fields[2][2]}`)).toBeNull()
+    expect(region('message').props['aria-live']).toBe('polite')
+    expect(field(fields[1][1]).props['aria-invalid']).toBe(true)
+    expect(props.onSubmit).not.toHaveBeenCalled()
+  })
+
   it.each(['web', 'ios', 'android'])('shows the keyboard shortcut hint only on web (%s)', async (os) => {
     Object.defineProperty(Platform, 'OS', { configurable: true, value: os })
 

@@ -88,6 +88,20 @@ describe('NewConversationPicker', () => {
         expect(getByText('Пользователи не найдены')).toBeTruthy();
     });
 
+    it('shows loading then failed retry, never a false empty list', async () => {
+        const onRetry = jest.fn();
+        const ui = await render(<NewConversationPicker {...defaultProps} users={[]} loading onRetry={onRetry} />);
+        expect(ui.getByText('Загружаем пользователей…')).toBeTruthy();
+        expect(ui.queryByText('Нет доступных пользователей')).toBeNull();
+        await ui.rerender(<NewConversationPicker {...defaultProps} users={[]} loading={false} error onRetry={onRetry} />);
+        expect(ui.getByRole('alert')).toHaveTextContent('Не удалось загрузить пользователей');
+        expect(ui.queryByText('Нет доступных пользователей')).toBeNull();
+        await fireEvent.press(ui.getByRole('button', { name: 'Повторить' }));
+        expect(onRetry).toHaveBeenCalledTimes(1);
+        await ui.rerender(<NewConversationPicker {...defaultProps} users={[]} loading={false} />);
+        expect(ui.getByText('Нет доступных пользователей')).toBeTruthy();
+    });
+
     it('shows empty state when no users available', async () => {
         const { getByText } = await render(
             <NewConversationPicker {...defaultProps} users={[]} />

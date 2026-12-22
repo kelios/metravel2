@@ -338,10 +338,48 @@ export async function fetchUserDataSummary(
     return { count: envelope.count, complete: envelope.next === null, ids };
 }
 
-export const fetchUserFavoriteTravels = async (userId: string | number): Promise<CardViewTravelDto[]> => {
-    // apiClient.baseURL уже содержит /api
-    const res = await apiClient.get<MaybePaginated<CardViewTravelDto>>(`/user/${userId}/favorite-travels/`);
-    return unwrapList(res);
+export const fetchUserFavoriteTravels = async (
+    userId: string | number,
+    beforeFetch: () => void,
+    signal: AbortSignal,
+): Promise<CardViewTravelDto[]> => {
+    // All pages must belong to one authenticated owner/session. Never follow
+    // external pagination URLs or accept a malformed page as an empty list.
+    const result: CardViewTravelDto[] = [];
+    const seen = new Set<number>();
+    let expectedCount: number | undefined;
+    const assertScope = () => {
+        if (signal.aborted) throw Object.assign(new Error('Favorite collection cancelled'), { name: 'AbortError' });
+        beforeFetch();
+    };
+    for (let page = 1; page <= 100; page += 1) {
+        assertScope();
+        const payload = await apiClient.request<unknown>(`/user/${userId}/favorite-travels/?perPage=100&page=${page}`, {
+            method: 'GET', beforeFetch: assertScope, signal,
+        });
+        assertScope();
+        const isLegacy = Array.isArray(payload);
+        const envelope = isLegacy
+            ? { count: payload.length, results: payload, next: null }
+            : payload as { count?: unknown; results?: unknown; next?: unknown } | null;
+        if (!envelope || !Array.isArray(envelope.results)
+            || typeof envelope.count !== 'number' || !Number.isSafeInteger(envelope.count)
+            || envelope.count < 0 || (envelope.next !== null && (typeof envelope.next !== 'string' || !envelope.next.trim()))
+            || (page > 1 && isLegacy)) throw new Error('Invalid favorite collection page');
+        if (expectedCount !== undefined && expectedCount !== envelope.count) throw new Error('Favorite collection changed during pagination');
+        expectedCount = envelope.count;
+        for (const row of envelope.results) {
+            if (!row || !Number.isSafeInteger(row.id) || row.id <= 0 || seen.has(row.id)) throw new Error('Invalid favorite collection identity');
+            seen.add(row.id);
+            result.push(row);
+        }
+        if (envelope.next === null) {
+            if (result.length !== expectedCount) throw new Error('Incomplete favorite collection');
+            return result;
+        }
+        if (!envelope.results.length || result.length >= expectedCount) throw new Error('Invalid favorite collection pagination');
+    }
+    throw new Error('Favorite collection pagination exceeded its limit');
 };
 
 export const fetchUserHistory = async (userId: string | number): Promise<CardViewTravelDto[]> => {

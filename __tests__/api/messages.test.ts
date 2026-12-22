@@ -196,11 +196,24 @@ describe('Messages API', () => {
             expect(result).toEqual(users);
         });
 
-        it('should return [] for an unexpected non-array payload', async () => {
+        it.each([null, 'user', {}, { id: 0 }, { id: -1 }, { id: 1.5 },
+            { id: Number.MAX_SAFE_INTEGER + 1 }, { id: 1, user: 0 }, { id: '1' }])(
+            'rejects malformed recipient %j without silently dropping it', async (entry) => {
+                mockedFetch.mockResolvedValueOnce(mockResponse({ results: [{ id: 1, avatar: null }, entry] }));
+                await expect(fetchAvailableUsers()).rejects.toThrow('Invalid available users payload');
+            },
+        );
+
+        it('accepts legacy id-only and explicit user identity without coercion', async () => {
+            const users = [{ id: 9, avatar: null }, { id: 7, user: 12, avatar: null }, { id: 11, user: null, avatar: null }];
+            mockedFetch.mockResolvedValueOnce(mockResponse(users));
+            await expect(fetchAvailableUsers()).resolves.toEqual(users);
+        });
+
+        it('rejects malformed success payload instead of claiming no users', async () => {
             mockedFetch.mockResolvedValueOnce(mockResponse({ foo: 'bar' }));
 
-            const result = await fetchAvailableUsers();
-            expect(result).toEqual([]);
+            await expect(fetchAvailableUsers()).rejects.toThrow('Invalid available users payload');
         });
     });
 

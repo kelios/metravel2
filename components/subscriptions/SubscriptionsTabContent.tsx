@@ -78,7 +78,9 @@ export default function SubscriptionsTabContent({
 }: SubscriptionsTabContentProps) {
   const colors = useThemedColors();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const [search, setSearch] = useState('');
+  const [searches, setSearches] = useState<Record<SubscriptionTab, string>>({ subscriptions: '', subscribers: '' });
+  const search = searches[activeTab];
+  const setSearch = (value: string) => setSearches(current => ({ ...current, [activeTab]: value }));
 
   const filteredAuthors = useMemo(() => {
     if (!search.trim()) return authors;
@@ -152,7 +154,7 @@ export default function SubscriptionsTabContent({
   );
 
   const renderSubscriptionsTab = () => {
-    if (authors.length === 0) {
+    if (authors.length === 0 && !activePage.canLoadMore) {
       return (
         <View {...SCREEN_CONTENT_FIRST_PROPS}>
           <EmptyState
@@ -187,7 +189,7 @@ export default function SubscriptionsTabContent({
             />
           ))}
         </View>
-        {filteredAuthors.length === 0 && search.trim() && !activePage.canLoadMore ? (
+        {filteredAuthors.length === 0 && search.trim() && !activePage.canLoadMore && !activePage.hasError ? (
           <View style={styles.noResults}>
             <Text style={[styles.noResultsText, { color: colors.textMuted }]}>{i18nT('shared:components.subscriptions.SubscriptionsTabContent.nichego_ne_naydeno_bf51f155')}</Text>
           </View>
@@ -197,7 +199,7 @@ export default function SubscriptionsTabContent({
   };
 
   const renderSubscribersTab = () => {
-    if (subscribers.length === 0) {
+    if (subscribers.length === 0 && !activePage.canLoadMore) {
       return (
         <EmptyState
           density="compact"
@@ -225,7 +227,7 @@ export default function SubscriptionsTabContent({
             onOpenProfile={onOpenProfile}
           />
         ))}
-        {filteredSubscribers.length === 0 && search.trim() && !activePage.canLoadMore ? (
+        {filteredSubscribers.length === 0 && search.trim() && !activePage.canLoadMore && !activePage.hasError ? (
           <View style={styles.noResults}>
             <Text style={[styles.noResultsText, { color: colors.textMuted }]}>{i18nT('shared:components.subscriptions.SubscriptionsTabContent.nichego_ne_naydeno_bf51f155')}</Text>
           </View>
@@ -249,7 +251,19 @@ export default function SubscriptionsTabContent({
           action={{ label: retryLabel, onPress: activePage.retry }}
         />
       ) : isSubscriptions ? renderSubscriptionsTab() : renderSubscribersTab()}
-      {hasRows && (activePage.canLoadMore || activePage.hasError) ? (
+      {!isActiveLoading && search.trim() && activePage.canLoadMore ? (
+        <View style={styles.noResults}>
+          <Text style={[styles.noResultsText, { color: colors.textMuted }]} accessibilityLiveRegion="polite">
+            {i18nT('shared:components.subscriptions.SubscriptionsTabContent.partialSearch')}
+          </Text>
+        </View>
+      ) : null}
+      {!isActiveLoading && hasRows && activePage.hasError ? (
+        <Text style={[styles.noResultsText, { color: colors.textMuted }]} accessibilityRole="alert">
+          {i18nT('shared:components.subscriptions.SubscriptionsTabContent.nextPageFailed')}
+        </Text>
+      ) : null}
+      {((!activePage.hasError && activePage.canLoadMore) || (hasRows && activePage.hasError)) ? (
         <Button
           label={activePage.hasError ? retryLabel : i18nT('profile:components.profile.ProfileEngagementDetailList.loadMore')}
           onPress={activePage.hasError ? activePage.retry : activePage.loadMore}

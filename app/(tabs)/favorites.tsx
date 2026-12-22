@@ -1,6 +1,6 @@
-import { useCallback, useMemo, useState, useEffect } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import GuestAccountPrompt from '@/components/auth/GuestAccountPrompt';
-import { View, StyleSheet, Pressable, Platform, ScrollView } from 'react-native';
+import { View, StyleSheet, Pressable, Platform, ScrollView, TextInput } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import { useRouter } from 'expo-router';
 import { FlashList } from '@shopify/flash-list';
@@ -28,9 +28,12 @@ import { useScreenHeader } from '@/components/layout/ScreenHeaderContext'
 import ContributionBanner from '@/components/common/ContributionBanner';
 import { translate as i18nT } from '@/i18n'
 import { SCREEN_CONTENT_FIRST_PROPS } from '@/utils/screenContentMarker'
-import { refreshFavoritesFromServer } from '@/hooks/useFavoritesData';
+import { useFavoritesCollection } from '@/hooks/useFavoritesData';
 import { isPhoneLayout } from '@/utils/phoneLayout';
 import { staticRouteMetadata } from '@/utils/seoRoutes/routeMetadata';
+import { filterSavedCollection } from '@/utils/collectionSearch';
+import { searchInputAccessibilityProps } from '@/utils/webProps';
+import { DESIGN_TOKENS } from '@/constants/designSystem';
 
 
 export default function FavoritesScreen() {
@@ -38,10 +41,15 @@ export default function FavoritesScreen() {
     const canonical = buildCanonicalUrl('/favorites');
     const { width } = useResponsive();
     const { isAuthenticated, authReady, userId } = useAuth();
-    const { favorites, clearFavorites, ensureServerData } = useFavorites() as any;
+    const { clearFavorites } = useFavorites();
+    const collection = useFavoritesCollection(authReady && isAuthenticated, true);
+    const { data: favorites, refetch } = collection;
     const { toggle: toggleFavorite } = useFavoriteToggle();
     const colors = useThemedColors();
-    const [isLoading, setIsLoading] = useState(true);
+    const [searchState, setSearchState] = useState({ owner: userId, text: '' });
+    const search = searchState.owner === userId ? searchState.text : '';
+    if (searchState.owner !== userId) setSearchState({ owner: userId, text: '' });
+    const setSearch = (text: string) => setSearchState({ owner: userId, text });
 
     // AND-14: Pull-to-Refresh
     const [refreshing, setRefreshing] = useState(false);
@@ -50,14 +58,14 @@ export default function FavoritesScreen() {
         setRefreshing(true);
         try {
             if (isAuthenticated && userId) {
-                await refreshFavoritesFromServer(userId);
+                await refetch();
             }
         } catch {
             // React Query сохраняет предыдущий кэш; экран остаётся рабочим офлайн.
         } finally {
             setRefreshing(false);
         }
-    }, [isAuthenticated, refreshing, userId]);
+    }, [isAuthenticated, refreshing, userId, refetch]);
 
     const handleBackToProfile = useCallback(() => {
         goBackOrReplace(router, '/profile');
@@ -73,6 +81,21 @@ export default function FavoritesScreen() {
             paddingBottom: 24,
             paddingTop: 12,
         },
+        searchBar: {
+            marginHorizontal: 16,
+            marginTop: 8,
+            minHeight: 44,
+            flexDirection: 'row',
+            alignItems: 'center',
+            paddingLeft: 12,
+            borderWidth: 1,
+            borderColor: colors.border,
+            borderRadius: DESIGN_TOKENS.radii.md,
+            backgroundColor: colors.surface,
+            gap: 8,
+        },
+        searchInput: { flex: 1, minWidth: 0, minHeight: 44, color: colors.text, paddingVertical: 8 },
+        clearSearch: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
         cardsGrid: {
             width: '100%',
             flexDirection: 'row',
@@ -113,22 +136,6 @@ export default function FavoritesScreen() {
             borderColor: colors.borderLight,
         },
     }), [colors]);
-
-    useEffect(() => {
-        const timer = setTimeout(() => setIsLoading(false), 300);
-        return () => clearTimeout(timer);
-    }, [favorites]);
-
-    // #994: favorites мигрированы на React Query. Раньше их наполнял boot
-    // loadServerCached (мирор); теперь экран сам лениво догружает серверный
-    // список (ensureFavoritesServerData дедуплит по staleTime). persist из #1015
-    // отдаёт кэш прошлой сессии сразу, этот фетч обновляет его.
-    useEffect(() => {
-        if (!authReady || !isAuthenticated || typeof ensureServerData !== 'function') return;
-        ensureServerData('favorites').catch(() => {
-            // пустой список — валидный fallback, ошибку не эскалируем
-        });
-    }, [authReady, isAuthenticated, ensureServerData]);
 
     const handleClearAll = useCallback(async () => {
         try {
@@ -190,6 +197,7 @@ export default function FavoritesScreen() {
     })();
 
     const data = useMemo(() => (Array.isArray(favorites) ? favorites : []), [favorites]);
+    const filteredData = useMemo(() => filterSavedCollection(data, search), [data, search]);
 
     const seoBlock = (
         <InstantSEO
@@ -233,7 +241,7 @@ export default function FavoritesScreen() {
         );
     }
 
-    if (isLoading) {
+    if (data.length === 0 && !collection.isComplete && collection.isFetching) {
         return (
             <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
                 {seoBlock}
@@ -245,6 +253,26 @@ export default function FavoritesScreen() {
                         </View>
                     ))}
                 </View>
+            </SafeAreaView>
+        );
+    }
+
+    const collectionStatus = !collection.isComplete ? (
+        <EmptyState density="compact" icon={collection.isFetching ? 'refresh-cw' : 'alert-circle'}
+            title={i18nT(collection.isFetching ? 'sharedStatic:favorites.loadingAll' : 'sharedStatic:favorites.loadIncomplete')}
+            description={data.length ? i18nT('sharedStatic:favorites.cachedOnly') : undefined}
+            variant={collection.isFetching ? 'default' : 'error'}
+            action={collection.isFetching ? undefined : {
+                label: i18nT('sharedStatic:favorites.retry'), onPress: () => void refetch(),
+            }} />
+    ) : null;
+
+    if (data.length === 0 && !collection.isComplete) {
+        return (
+            <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
+                {seoBlock}
+                <ProfileCollectionHeader titleLevel={1} title={i18nT('shared:app.tabs.favorites.hochu_poehat_d89b6117')} onBackPress={handleBackToProfile} />
+                <View {...SCREEN_CONTENT_FIRST_PROPS}>{collectionStatus}</View>
             </SafeAreaView>
         );
     }
@@ -275,6 +303,12 @@ export default function FavoritesScreen() {
         );
     }
 
+    const searchLabel = i18nT('sharedStatic:favorites.searchPlaceholder');
+    const clearSearchLabel = i18nT('shared:components.forms.SimpleMultiSelect.clearSearch');
+    const noMatches = collection.isComplete ? (
+        <EmptyState density="compact" icon="search" title={i18nT('shared:components.forms.SimpleMultiSelect.nichego_ne_naydeno_488dcd8f')}
+            action={{ label: i18nT('sharedStatic:publicProfileTravels.resetSearch'), onPress: () => setSearch('') }} />
+    ) : null;
     const removeFavoriteLabel = i18nT('shared:app.tabs.favorites.udalit_iz_hochu_poehat_4f301763');
 
     return (
@@ -289,6 +323,16 @@ export default function FavoritesScreen() {
                 clearAccessibilityLabel={clearLabel}
             />
 
+            {collectionStatus}
+            <View style={styles.searchBar}>
+                <Feather name="search" size={17} color={colors.textMuted} />
+                <TextInput {...searchInputAccessibilityProps()} accessibilityLabel={searchLabel} placeholder={searchLabel}
+                    placeholderTextColor={colors.textMuted} style={styles.searchInput} value={search} onChangeText={setSearch} />
+                {search ? <Pressable accessibilityRole="button" accessibilityLabel={clearSearchLabel}
+                    style={[styles.clearSearch, globalFocusStyles.focusable]} onPress={() => setSearch('')}>
+                    <Feather name="x" size={18} color={colors.textMuted} />
+                </Pressable> : null}
+            </View>
             {Platform.OS === 'web' ? (
                 <ScrollView
                     style={webTouchScrollStyle}
@@ -298,7 +342,7 @@ export default function FavoritesScreen() {
                         style={[styles.cardsGrid, { gap: gapSize, rowGap: gapSize, columnGap: gapSize }]}
                         {...SCREEN_CONTENT_FIRST_PROPS}
                     >
-                        {data.map((item: any) => {
+                        {filteredData.map((item: any) => {
                             const title = cleanTravelTitle(item.title, item.country ?? item.countryName);
                             const cols = Math.max(1, numColumns);
                             const calcWidth = cols > 1
@@ -349,11 +393,13 @@ export default function FavoritesScreen() {
                             );
                         })}
                     </View>
+                    {filteredData.length === 0 ? noMatches : null}
                     <ContributionBanner variant="favorites" />
                 </ScrollView>
             ) : (
                 <FlashList
-                    data={data}
+                    data={filteredData}
+                    ListEmptyComponent={noMatches}
                     keyExtractor={(item: any) => `${item.type || 'travel'}-${item.id}`}
                     numColumns={numColumns}
                     key={numColumns}

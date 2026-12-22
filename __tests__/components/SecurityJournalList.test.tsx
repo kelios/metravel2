@@ -6,6 +6,8 @@ import SecurityJournalList from '@/components/settings/SecurityJournalList'
 import { queryKeys } from '@/api/queryKeys'
 
 const mockFetch = jest.fn()
+const mockPush = jest.fn()
+jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }))
 jest.mock('@/api/privacy', () => ({
   fetchSecurityJournal: (page: number) => mockFetch(page),
 }))
@@ -111,4 +113,64 @@ describe('#4690 security journal load states', () => {
     expect(ui.queryByText(partialError)).toBeNull()
     expect(mockFetch).toHaveBeenLastCalledWith(1)
   })
+
+  it('shows friendly device details and discloses raw agent only on explicit expand (#4481)', async () => {
+    const android = 'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 Chrome/123.0.0.0 Mobile Safari/537.36'
+    const desktop = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36'
+    const unknown = 'synthetic-unknown-agent'
+    mockFetch.mockResolvedValue(page([
+      { ...first, id:'device-1',user_agent:android,device:android,ip_address:'192.0.2.1' },
+      { ...second, id:'device-2',user_agent:desktop,device:desktop },
+      { ...second, id:'device-3',user_agent:unknown,device:unknown },
+    ]))
+    const ui=await setup()
+    await ui.findByText('Мобильное устройство · Android · Chrome · 192.0.2.1')
+    expect(ui.getByText('Компьютер · Windows · Chrome')).toBeTruthy()
+    expect(ui.getByText('Неизвестное устройство')).toBeTruthy()
+    expect(ui.queryByText(android)).toBeNull();expect(ui.queryByText(unknown)).toBeNull()
+    await fireEvent.press(ui.getAllByRole('button',{name:'Технические сведения'})[0])
+    expect(ui.getByText(android)).toBeTruthy()
+    expect(ui.queryByText(unknown)).toBeNull()
+    await fireEvent.press(ui.getByRole('button',{name:'Скрыть технические сведения'}))
+    expect(ui.queryByText(android)).toBeNull()
+  })
+
+  it('filters only explicitly loaded events and preserves pagination through 55 entries (#4482)', async () => {
+    const eventRows=(start:number,n:number,type: SecurityJournalEntryDto['event_type'],days:number)=>
+      Array.from({length:n},(_,i)=>({...first,id:start+i,event_type:type,created_at:new Date(Date.now()-days*86400000).toISOString(),ip_address:'192.0.2.'+(start+i)}))
+    const pages = [eventRows(1,20,'logout',1),eventRows(21,20,'login',4),eventRows(41,15,'login',40)]
+    mockFetch.mockImplementation((n:number)=>Promise.resolve({results:pages[n-1],count:55,nextPage:n<3?n+1:null}))
+    const ui=await setup()
+    await ui.findByText('192.0.2.1')
+    expect(ui.getByText('Поиск и фильтры применяются к загруженным событиям (20 из 55). Чтобы искать дальше, загрузите ещё события.')).toBeTruthy()
+    await fireEvent.press(ui.getByRole('button',{name:'Фильтры и поиск'}))
+    await fireEvent.press(ui.getByRole('radio',{name:'Вход в аккаунт'}))
+    expect(ui.getByText('Среди загруженных событий ничего не найдено.')).toBeTruthy()
+    await fireEvent.press(ui.getByRole('radio',{name:'Последние 7 дней'}))
+    await fireEvent.press(ui.getByRole('button',{name:'Показать ещё'}))
+    await ui.findByText('192.0.2.21')
+    expect(ui.queryByText('192.0.2.1')).toBeNull()
+    await fireEvent.press(ui.getByRole('button',{name:'Показать ещё'}))
+    await ui.findByText('Поиск и фильтры применяются к загруженным событиям (55 из 55). Чтобы искать дальше, загрузите ещё события.')
+    expect(ui.queryByText('192.0.2.41')).toBeNull()
+    await fireEvent.changeText(ui.getByLabelText('Поиск по загруженным событиям'),'192.0.2.22')
+    expect(ui.getByText('192.0.2.22')).toBeTruthy()
+    expect(ui.queryByText('192.0.2.21')).toBeNull()
+    await fireEvent.press(ui.getByRole('button',{name:'Сбросить фильтры'}))
+    expect(ui.getByText('192.0.2.1')).toBeTruthy()
+    expect(ui.getByText('192.0.2.55')).toBeTruthy()
+    expect(mockFetch.mock.calls.map(([n])=>n)).toEqual([1,2,3])
+  })
+
+  it('offers intentional navigation to recovery for unknown sign-in, no account mutations (#4484)', async () => {
+    mockPush.mockClear()
+    mockFetch.mockResolvedValue(page([first]))
+    const ui=await setup()
+    await ui.findByText('Не узнаёте вход?')
+    expect(ui.getByText('Запросите смену пароля. Переход не меняет пароль и не завершает сеансы.')).toBeTruthy()
+    await fireEvent.press(ui.getByRole('button',{name:'Восстановление пароля'}))
+    expect(mockPush).toHaveBeenCalledWith('/login?mode=recover')
+    expect(mockFetch).toHaveBeenCalledTimes(1)
+  })
+
 })

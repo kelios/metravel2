@@ -243,6 +243,8 @@ export const sharedGenerated1 = {
   "components.subscriptions.SubscriptionsTabContent.authorNoun_many": "authors",
   "components.subscriptions.SubscriptionsTabContent.authorNoun_other": "authors",
   "components.subscriptions.SubscriptionsTabContent.nayti_puteshestviya_1951ac15": "Find travel",
+  "components.subscriptions.SubscriptionsTabContent.partialSearch": "Search covers loaded users only. Load more to continue searching.",
+  "components.subscriptions.SubscriptionsTabContent.nextPageFailed": "Could not load the next part of the list.",
   "components.subscriptions.SubscriptionsTabContent.nichego_ne_naydeno_bf51f155": "Nothing found",
   "components.subscriptions.SubscriptionsTabContent.ochistit_poisk_8fa83cac": "Clear search",
   "components.subscriptions.SubscriptionsTabContent.subscriberNoun": "subscribers",

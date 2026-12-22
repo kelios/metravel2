@@ -243,6 +243,8 @@ export const sharedGenerated1 = {
   "components.subscriptions.SubscriptionsTabContent.authorNoun_many": "autorów",
   "components.subscriptions.SubscriptionsTabContent.authorNoun_other": "autorów",
   "components.subscriptions.SubscriptionsTabContent.nayti_puteshestviya_1951ac15": "Znajdź podróż",
+  "components.subscriptions.SubscriptionsTabContent.partialSearch": "Wyszukiwanie obejmuje tylko wczytanych użytkowników. Wczytaj więcej, aby kontynuować wyszukiwanie.",
+  "components.subscriptions.SubscriptionsTabContent.nextPageFailed": "Nie udało się wczytać kolejnej części listy.",
   "components.subscriptions.SubscriptionsTabContent.nichego_ne_naydeno_bf51f155": "Nic nie znaleziono",
   "components.subscriptions.SubscriptionsTabContent.ochistit_poisk_8fa83cac": "Wyczyść wyszukiwanie",
   "components.subscriptions.SubscriptionsTabContent.subscriberNoun": "subskrybentów",

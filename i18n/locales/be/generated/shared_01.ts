@@ -243,6 +243,8 @@ export const sharedGenerated1 = {
   "components.subscriptions.SubscriptionsTabContent.authorNoun_many": "аўтараў",
   "components.subscriptions.SubscriptionsTabContent.authorNoun_other": "аўтараў",
   "components.subscriptions.SubscriptionsTabContent.nayti_puteshestviya_1951ac15": "Знайсці падарожжа",
+  "components.subscriptions.SubscriptionsTabContent.partialSearch": "Пошук толькі па загружаных карыстальніках. Загрузіце яшчэ, каб працягнуць пошук.",
+  "components.subscriptions.SubscriptionsTabContent.nextPageFailed": "Не ўдалося загрузіць наступную частку спіса.",
   "components.subscriptions.SubscriptionsTabContent.nichego_ne_naydeno_bf51f155": "Нічога не знойдзена",
   "components.subscriptions.SubscriptionsTabContent.ochistit_poisk_8fa83cac": "Ачысціць пошук",
   "components.subscriptions.SubscriptionsTabContent.subscriberNoun": "падпісчыкаў",

@@ -18,6 +18,13 @@ jest.mock('@/api/user', () => ({
 
 const authRef = { authReady: true, isAuthenticated: true, userId: 'user-1' as string | null };
 jest.mock('@/context/AuthContext', () => ({ useAuth: () => authRef }));
+let mockCredentialMark = 0;
+jest.mock('@/stores/authStore', () => ({ ...jest.requireActual('@/stores/authStore'),
+  useAuthStore: Object.assign(jest.fn(), { getState: () => authRef }),
+  getAuthSessionGeneration: () => 0,
+}));
+jest.mock('@/utils/authTokenStore', () => ({ ...jest.requireActual('@/utils/authTokenStore'), getSessionWriteMark: () => mockCredentialMark }));
+
 
 import {
   useFavoritesData,
@@ -53,7 +60,8 @@ beforeEach(() => {
   jest.clearAllMocks();
   authRef.authReady = true;
   authRef.isAuthenticated = true;
-  authRef.userId = 'user-1';
+  authRef.userId = '104';
+  mockCredentialMark = 0;
   qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   setActiveQueryClient(qc);
 });
@@ -73,7 +81,7 @@ describe('addFavorite (authenticated travel)', () => {
     );
 
     expect(mockMark).toHaveBeenCalledWith(514);
-    expect(mockFetch).toHaveBeenCalledWith('104');
+    expect(mockFetch).toHaveBeenCalledWith('104', expect.any(Function), expect.anything());
     expect(isFavoriteInCache('104', 514, 'travel')).toBe(true);
     expect(isFavoriteInCache('104', 'article-1', 'article')).toBe(true);
   });
@@ -103,7 +111,7 @@ describe('removeFavorite (authenticated travel)', () => {
     await removeFavorite(514, 'travel', { isAuthenticated: true, userId: '104' });
 
     expect(mockUnmark).toHaveBeenCalledWith(514);
-    expect(mockFetch).toHaveBeenCalledWith('104');
+    expect(mockFetch).toHaveBeenCalledWith('104', expect.any(Function), expect.anything());
     expect(isFavoriteInCache('104', 514, 'travel')).toBe(false);
   });
 
@@ -219,6 +227,7 @@ describe('identity-isolation + clear', () => {
       { id: 7, type: 'travel', title: 'Same', url: '/travels/7' },
       { isAuthenticated: true, userId: 'user-1' },
     );
+    authRef.userId = 'user-2';
     const second = addFavorite(
       { id: 7, type: 'travel', title: 'Same', url: '/travels/7' },
       { isAuthenticated: true, userId: 'user-2' },
@@ -252,6 +261,7 @@ describe('identity-isolation + clear', () => {
 
 describe('ensureFavoritesServerData', () => {
   it('fetches server favorites once within the stale window', async () => {
+    authRef.userId = 'user-1';
     mockFetch.mockResolvedValue([serverDto(1)] as any);
     await ensureFavoritesServerData('user-1');
     await ensureFavoritesServerData('user-1');
@@ -265,6 +275,7 @@ describe('ensureFavoritesServerData', () => {
   });
 
   it('force refreshes even when the query is still fresh', async () => {
+    authRef.userId = 'user-1';
     mockFetch.mockResolvedValue([serverDto(1)] as any);
     await ensureFavoritesServerData('user-1');
     await refreshFavoritesFromServer('user-1');
@@ -297,6 +308,7 @@ describe('profile favorites collection (#4123)', () => {
   const wrapper = ({ children }: React.PropsWithChildren) => <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
 
   it('only reads active authenticated collections and deduplicates standalone ensure', async () => {
+    authRef.userId = 'user-1';
     authRef.isAuthenticated = false;
     const { result, rerender } = await renderHook(({ active }) => useFavoritesCollection(active), { wrapper, initialProps: { active: true } });
     expect(mockFetch).not.toHaveBeenCalled(); // stale userId while guest
@@ -319,11 +331,50 @@ describe('profile favorites collection (#4123)', () => {
     expect(mockFetch).toHaveBeenCalledTimes(1);
   });
 
+  it('requires a complete fresh fetch on mount even with a recently cached empty array', async () => {
+    authRef.userId = 'user-1';
+    qc.setQueryData(queryKeys.favorites('user-1'), []);
+    let finish!: (value: any) => void;
+    mockFetch.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    const { result } = await renderHook(() => useFavoritesCollection(true, true), { wrapper });
+    await waitFor(() => expect(mockFetch).toHaveBeenCalledTimes(1));
+    expect(result.current.data).toEqual([]);
+    expect(result.current.isComplete).toBe(false);
+    await act(async () => { finish([serverDto(1)]); });
+    await waitFor(() => expect(result.current.isComplete).toBe(true));
+    expect(result.current.data?.map(item => item.id)).toEqual([1]);
+    mockFetch.mockRejectedValueOnce(new Error('page 2 failed'));
+    await act(async () => { await result.current.refetch(); });
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(result.current.isComplete).toBe(false);
+    expect(result.current.data?.map(item => item.id)).toEqual([1]);
+  });
+
+  it('invalidates an in-flight same-owner credential rotation and does not mark its cache complete', async () => {
+    authRef.userId = 'user-1';
+    let finish!: (value: any) => void;
+    let beforeFetch!: () => void;
+    mockFetch.mockImplementationOnce((_owner, guard) => {
+      beforeFetch = guard;
+      return new Promise(resolve => { finish = resolve; });
+    });
+    const { result } = await renderHook(() => useFavoritesCollection(true, true), { wrapper });
+    await waitFor(() => expect(mockFetch).toHaveBeenCalledTimes(1));
+    expect(result.current.isComplete).toBe(false);
+    mockCredentialMark += 1;
+    expect(beforeFetch).toThrow('Settings owner changed');
+    await act(async () => { finish([serverDto(81)]); });
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(result.current.isComplete).toBe(false);
+    expect(result.current.data).toBeUndefined();
+  });
+
   it('does not expose late user A results after switching to B and retries only B', async () => {
+    authRef.userId = 'user-1';
     let finishA!: (value: any) => void;
     mockFetch.mockImplementationOnce(() => new Promise(resolve => { finishA = resolve; }));
     const { result, rerender } = await renderHook(() => useFavoritesCollection(true), { wrapper });
-    await waitFor(() => expect(mockFetch).toHaveBeenCalledWith('user-1'));
+    await waitFor(() => expect(mockFetch).toHaveBeenCalledWith('user-1', expect.any(Function), expect.anything()));
     authRef.userId = 'user-2';
     mockFetch.mockRejectedValueOnce(new Error('B unavailable'));
     await rerender({});

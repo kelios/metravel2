@@ -5,6 +5,7 @@ import Feather from '@expo/vector-icons/Feather';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme';
 import Button from '@/components/ui/Button';
+import Chip from '@/components/ui/Chip';
 import EmptyState from '@/components/ui/EmptyState';
 import IconButton from '@/components/ui/IconButton';
 import { canDeleteMessageThread, isOrphanedMessageThread, type MessageThread } from '@/api/messages';
@@ -56,6 +57,10 @@ function ThreadList({
     const parsedUserId = currentUserId ? Number(currentUserId) : NaN;
     const currentUserIdNum = Number.isSafeInteger(parsedUserId) && parsedUserId > 0 ? parsedUserId : null;
     const [search, setSearch] = useState('');
+    const [unreadOnly, setUnreadOnly] = useState(false);
+    const unreadActive = Boolean(showSearch && unreadOnly);
+    const countsKnown = threads.length > 0 || (!loading && !error);
+    const unreadThreadCount = useMemo(() => threads.filter(thread => (thread.unread_count ?? 0) > 0).length, [threads]);
     const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
 
     // #2127: удаление диалога спрашивает подтверждение. Web — встроенная строка
@@ -137,13 +142,13 @@ function ThreadList({
     );
 
     const filteredThreads = useMemo(() => {
-        if (!search.trim()) return threads;
         const q = search.trim().toLowerCase();
+        if (!q && !unreadActive) return threads;
         return threads.filter((t) => {
-            const name = getOtherParticipantName(t).toLowerCase();
-            return name.includes(q);
+            if (unreadActive && !(t.unread_count > 0)) return false;
+            return !q || getOtherParticipantName(t).toLowerCase().includes(q);
         });
-    }, [threads, search, getOtherParticipantName]);
+    }, [threads, search, getOtherParticipantName, unreadActive]);
 
     const renderItem = useCallback(
         ({ item }: { item: MessageThread }) => (
@@ -240,7 +245,7 @@ function ThreadList({
                 />
             </View>
         );
-    } else if (threads.length === 0) {
+    } else if (threads.length === 0 && !unreadActive) {
         content = (
             <View style={styles.emptyWrap}>
                 <EmptyState
@@ -262,7 +267,7 @@ function ThreadList({
         content = (
             <FlatList
                 data={filteredThreads}
-                extraData={[search, confirmDeleteId]}
+                extraData={[search, confirmDeleteId, unreadActive]}
                 keyExtractor={(item) => String(item.id)}
                 renderItem={renderItem}
                 style={styles.listScroll}
@@ -270,13 +275,14 @@ function ThreadList({
                 refreshing={loading}
                 onRefresh={onRefresh}
                 ListEmptyComponent={
-                    (search.trim() ? (
+                    (search.trim() || unreadActive ? (
                         <EmptyState
                             density="compact"
                             variant="search"
                             icon="search"
-                            title={i18nT('messages:components.messages.ThreadList.nichego_ne_naydeno_86511b0f')}
-                            description={i18nT('messages:components.messages.ThreadList.poprobuyte_izmenit_zapros_dc40a3c8')}
+                            title={unreadActive && !search.trim() ? i18nT('sharedStatic:messages.threadFilter.emptyUnread') : i18nT('messages:components.messages.ThreadList.nichego_ne_naydeno_86511b0f')}
+                            description={search.trim() ? i18nT('messages:components.messages.ThreadList.poprobuyte_izmenit_zapros_dc40a3c8') : undefined}
+                            action={unreadActive ? { label: i18nT('sharedStatic:messages.threadFilter.reset'), onPress: () => { setUnreadOnly(false); setSearch(''); setConfirmDeleteId(null); } } : undefined}
                             testID="thread-list-search-empty"
                         />
                     ) : null) as React.ComponentProps<typeof FlatList>['ListEmptyComponent']
@@ -288,6 +294,14 @@ function ThreadList({
     return (
         <View style={styles.panel}>
             {panelHeader}
+            {showSearch ? (
+                <View style={styles.threadFilters} testID="thread-list-filters">
+                    <Chip label={`${i18nT('sharedStatic:messages.threadFilter.all')}${countsKnown ? ` (${threads.length})` : ''}`}
+                        selected={!unreadActive} onPress={() => { setUnreadOnly(false); setConfirmDeleteId(null); }} />
+                    <Chip label={`${i18nT('sharedStatic:messages.threadFilter.unread')}${countsKnown ? ` (${unreadThreadCount})` : ''}`}
+                        selected={unreadActive} onPress={() => { setUnreadOnly(true); setConfirmDeleteId(null); }} />
+                </View>
+            ) : null}
             {content}
         </View>
     );
@@ -325,6 +339,13 @@ const createStyles = (_colors: ThemedColors) =>
             gap: DESIGN_TOKENS.spacing.xs,
             marginHorizontal: DESIGN_TOKENS.spacing.sm,
             marginTop: DESIGN_TOKENS.spacing.sm,
+            marginBottom: DESIGN_TOKENS.spacing.xs,
+        },
+        threadFilters: {
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            gap: DESIGN_TOKENS.spacing.xs,
+            marginHorizontal: DESIGN_TOKENS.spacing.sm,
             marginBottom: DESIGN_TOKENS.spacing.xs,
         },
         panelHeaderSpacer: {

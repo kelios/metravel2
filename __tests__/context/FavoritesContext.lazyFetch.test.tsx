@@ -11,6 +11,11 @@ jest.unmock('@/context/FavoritesContext')
 jest.mock('@/context/AuthContext', () => ({
   useAuth: jest.fn(),
 }))
+jest.mock('@/stores/authStore', () => ({ ...jest.requireActual('@/stores/authStore'),
+  useAuthStore: Object.assign(jest.fn(), { getState: () => ({ isAuthenticated: true, userId: '1' }) }),
+  getAuthSessionGeneration: () => 0,
+}))
+
 
 jest.mock('@/api/user', () => ({
   fetchUserFavoriteTravels: jest.fn(async () => []),
@@ -73,7 +78,7 @@ describe('FavoritesContext lazy server fetching', () => {
 
     await waitFor(() => {
       expect(apiUser.fetchUserFavoriteTravels).toHaveBeenCalledTimes(1)
-      expect(apiUser.fetchUserFavoriteTravels).toHaveBeenCalledWith('1')
+      expect(apiUser.fetchUserFavoriteTravels).toHaveBeenCalledWith('1', expect.any(Function), expect.anything())
     })
 
     // Other endpoints still not called

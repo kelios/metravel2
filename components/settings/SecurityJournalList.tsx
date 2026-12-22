@@ -1,12 +1,17 @@
-import { useMemo } from 'react';
-import { View, Text, Pressable, Platform, StyleSheet, ActivityIndicator } from 'react-native';
+import { useMemo, useState } from 'react';
+import { View, Text, Pressable, Platform, StyleSheet, ActivityIndicator, TextInput } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import { useThemedColors } from '@/hooks/useTheme';
 import { globalFocusStyles } from '@/styles/globalFocus';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import EmptyState from '@/components/ui/EmptyState';
 import { useSecurityJournal } from '@/hooks/useSecurityJournal';
-import type { SecurityJournalEventType } from '@/api/privacy';
+import type { SecurityJournalEntryDto, SecurityJournalEventType } from '@/api/privacy';
+import { useRouter } from 'expo-router';
+import { useQueryOwner } from '@/hooks/useQueryOwner';
+import Button from '@/components/ui/Button';
+import { SelectionGroup } from '@/components/ui/SelectionGroup';
+import { loginScreenHref } from '@/utils/loginRecoveryRoute';
 import { formatDate as formatLocalizedDate, translate as i18nT } from '@/i18n'
 
 
@@ -37,12 +42,94 @@ const formatDate = (raw: string): string => {
     }
 };
 
+// User agents are hints supplied by the client, not verified device identities.
+function agentSummary(raw: string): string {
+    const os = /Android/i.test(raw) ? 'Android'
+        : /iPhone|iPad|iPod/i.test(raw) ? 'iOS'
+        : /Windows/i.test(raw) ? 'Windows'
+        : /Macintosh|Mac OS X/i.test(raw) ? 'macOS'
+        : /Linux/i.test(raw) ? 'Linux' : '';
+    const browser = /Edg(?:A|iOS)?\//i.test(raw) ? 'Edge'
+        : /OPR\/|Opera/i.test(raw) ? 'Opera'
+        : /SamsungBrowser/i.test(raw) ? 'Samsung Internet'
+        : /Chrome|CriOS|Chromium/i.test(raw) ? 'Chrome'
+        : /Firefox|FxiOS/i.test(raw) ? 'Firefox'
+        : /Safari/i.test(raw) ? 'Safari' : '';
+    const device = /iPad|Tablet/i.test(raw) ? i18nT('profile:components.settings.SecurityJournalList.deviceTablet')
+        : /iPhone|Android.*Mobile|Mobile/i.test(raw) ? i18nT('profile:components.settings.SecurityJournalList.deviceMobile')
+        : /okhttp|CFNetwork/i.test(raw) ? i18nT('profile:components.settings.SecurityJournalList.deviceApp')
+        : /Android/i.test(raw) ? i18nT('profile:components.settings.SecurityJournalList.deviceMobile')
+        : os ? i18nT('profile:components.settings.SecurityJournalList.deviceComputer') : '';
+    return [device, os, browser].filter(Boolean).join(' · ')
+        || i18nT('profile:components.settings.SecurityJournalList.deviceUnknown');
+}
+
+function JournalRow({ entry, meta, colors, styles }: {
+    entry: SecurityJournalEntryDto;
+    meta: ReturnType<typeof createEventMeta>[SecurityJournalEventType];
+    colors: ReturnType<typeof useThemedColors>;
+    styles: ReturnType<typeof createStyles>;
+}) {
+    const [expanded, setExpanded] = useState(false);
+    const raw = entry.user_agent?.trim() || entry.device?.trim() || '';
+    const details = [raw ? agentSummary(raw) : '', entry.ip_address].filter(Boolean).join(' · ');
+    const detailsLabel = i18nT(expanded ? 'profile:components.settings.SecurityJournalList.hideTechnical' : 'profile:components.settings.SecurityJournalList.showTechnical');
+    return (
+        <View style={styles.row}>
+            <View style={styles.rowIcon}>
+                <Feather name={meta.icon} size={16} color={colors.primaryDark} />
+            </View>
+            <View style={styles.rowText}>
+                <Text style={styles.rowTitle}>{meta.label}</Text>
+                <Text style={styles.rowMeta}>{formatDate(entry.created_at)}</Text>
+                {details ? <Text style={styles.rowMeta}>{details}</Text> : null}
+                {raw ? (
+                    <>
+                        <Pressable
+                            style={[styles.technicalButton, globalFocusStyles.focusable]}
+                            onPress={() => setExpanded(value => !value)}
+                            accessibilityRole="button"
+                            accessibilityState={{ expanded }}
+                            aria-expanded={expanded}
+                        >
+                            <Text style={styles.loadMoreText}>{detailsLabel}</Text>
+                        </Pressable>
+                        {expanded ? <Text style={styles.rowMeta} selectable>{raw}</Text> : null}
+                    </>
+                ) : null}
+            </View>
+        </View>
+    );
+}
+
 export default function SecurityJournalList() {
+    const owner = useQueryOwner();
+    return <ScopedSecurityJournalList key={owner ?? 'guest'} />;
+}
+
+function ScopedSecurityJournalList() {
     const colors = useThemedColors();
     const styles = useMemo(() => createStyles(colors), [colors]);
-    const { entries, isLoading, isError, isFetching, isFetchNextPageError, hasNextPage, fetchNextPage, refetch } = useSecurityJournal();
+    const { entries, total, isLoading, isError, isFetching, isFetchNextPageError, hasNextPage, fetchNextPage, refetch } = useSecurityJournal();
     const retryLabel = i18nT('profile:components.settings.NotificationSettingsSection.retryAction');
     const eventMeta = createEventMeta();
+    const router = useRouter();
+    const [filtersOpen, setFiltersOpen] = useState(false);
+    const [period, setPeriod] = useState<'all' | '7' | '30'>('all');
+    const [eventType, setEventType] = useState<SecurityJournalEventType | 'all'>('all');
+    const [search, setSearch] = useState('');
+    const needle = search.trim().toLowerCase();
+    const since = period === 'all' ? null : Date.now() - Number(period) * 86400000;
+    const filtered = entries.filter(entry => {
+        if (eventType !== 'all' && eventType !== entry.event_type) return false;
+        const timestamp = Date.parse(entry.created_at);
+        if (since !== null && (!Number.isFinite(timestamp) || timestamp < since)) return false;
+        if (!needle) return true;
+        const raw = entry.user_agent?.trim() || entry.device?.trim() || '';
+        return [eventMeta[entry.event_type]?.label, raw ? agentSummary(raw) : '', entry.ip_address, formatDate(entry.created_at)]
+            .some(value => value?.toLowerCase().includes(needle));
+    });
+    const filteredActive = period !== 'all' || eventType !== 'all' || needle !== '';
 
     if (isLoading) {
         return (
@@ -79,22 +166,78 @@ export default function SecurityJournalList() {
 
     return (
         <View style={styles.wrap}>
-            {entries.map((entry) => {
-                const meta = eventMeta[entry.event_type] ?? eventMeta.other;
-                const details = [entry.device, entry.ip_address].filter(Boolean).join(' · ');
-                return (
-                    <View key={String(entry.id)} style={styles.row}>
-                        <View style={styles.rowIcon}>
-                            <Feather name={meta.icon} size={16} color={colors.primaryDark} />
-                        </View>
-                        <View style={styles.rowText}>
-                            <Text style={styles.rowTitle}>{meta.label}</Text>
-                            <Text style={styles.rowMeta}>{formatDate(entry.created_at)}</Text>
-                            {details ? <Text style={styles.rowMeta}>{details}</Text> : null}
-                        </View>
-                    </View>
-                );
-            })}
+            {entries.some(entry => entry.event_type === 'login') ? (
+                <View style={styles.helpBox}>
+                    <Text style={styles.rowTitle}>{i18nT('profile:components.settings.SecurityJournalList.unfamiliarLogin')}</Text>
+                    <Text style={styles.rowMeta}>{i18nT('profile:components.settings.SecurityJournalList.unfamiliarLoginHelp')}</Text>
+                    <Button
+                        label={i18nT('authStatic:passwordRecovery.title')}
+                        onPress={() => router.push(loginScreenHref({}, true) as never)}
+                        variant="outline"
+                        size="sm"
+                    />
+                </View>
+            ) : null}
+            <View style={styles.helpBox}>
+                <Text style={styles.rowMeta}>
+                    {i18nT('profile:components.settings.SecurityJournalList.loadedFilterScope', { value1: entries.length, value2: total })}
+                </Text>
+                <Pressable
+                    style={[styles.technicalButton, globalFocusStyles.focusable]}
+                    onPress={() => setFiltersOpen(value => !value)}
+                    accessibilityRole="button"
+                    accessibilityState={{ expanded: filtersOpen }}
+                    aria-expanded={filtersOpen}
+                >
+                    <Text style={styles.loadMoreText}>{i18nT('profile:components.settings.SecurityJournalList.filters')}</Text>
+                </Pressable>
+                {filtersOpen ? <>
+                <Text nativeID="security-journal-period" style={styles.rowTitle}>{i18nT('profile:components.settings.SecurityJournalList.period')}</Text>
+                <SelectionGroup
+                    value={period}
+                    onChange={setPeriod}
+                    webLabelledBy="security-journal-period"
+                    options={[
+                        { value: 'all', label: i18nT('profile:components.settings.SecurityJournalList.allTime') },
+                        { value: '7', label: i18nT('profile:components.settings.SecurityJournalList.lastWeek') },
+                        { value: '30', label: i18nT('profile:components.settings.SecurityJournalList.lastMonth') },
+                    ]}
+                />
+                <Text nativeID="security-journal-event-type" style={styles.rowTitle}>{i18nT('profile:components.settings.SecurityJournalList.eventType')}</Text>
+                <SelectionGroup<SecurityJournalEventType | 'all'>
+                    value={eventType}
+                    onChange={setEventType}
+                    webLabelledBy="security-journal-event-type"
+                    options={[
+                        { value: 'all', label: i18nT('profile:components.settings.SecurityJournalList.allEvents') },
+                        ...Object.entries(eventMeta).map(([value, meta]) => ({ value: value as SecurityJournalEventType, label: meta.label })),
+                    ]}
+                />
+                <TextInput
+                    value={search}
+                    onChangeText={setSearch}
+                    style={styles.search}
+                    autoCapitalize="none"
+                    placeholder={i18nT('profile:components.settings.SecurityJournalList.search')}
+                    accessibilityLabel={i18nT('profile:components.settings.SecurityJournalList.search')}
+                    placeholderTextColor={colors.textMuted}
+                />
+                {filteredActive ? (
+                    <Button
+                        label={i18nT('profile:components.settings.SecurityJournalList.resetFilters')}
+                        onPress={() => { setPeriod('all'); setEventType('all'); setSearch(''); }}
+                        variant="outline"
+                        size="sm"
+                    />
+                ) : null}
+                </> : null}
+            </View>
+            {filtered.map(entry => (
+                <JournalRow key={String(entry.id)} entry={entry} meta={eventMeta[entry.event_type] ?? eventMeta.other} styles={styles} colors={colors} />
+            ))}
+            {filtered.length === 0 ? (
+                <Text style={styles.rowMeta}>{i18nT('profile:components.settings.SecurityJournalList.noFilteredEvents')}</Text>
+            ) : null}
 
             {isError ? (
                 <Text accessibilityRole="alert" style={styles.rowMeta}>
@@ -147,7 +290,10 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) =>
             alignItems: 'center',
             justifyContent: 'center',
         },
-        rowText: { flex: 1 },
+        rowText: { flex: 1, minWidth: 0 },
+        helpBox: { gap: 8, padding: 12, borderWidth: 1, borderColor: colors.border, borderRadius: DESIGN_TOKENS.radii.md, backgroundColor: colors.surface },
+        search: { minHeight: 44, paddingHorizontal: 12, borderWidth: 1, borderColor: colors.border, borderRadius: DESIGN_TOKENS.radii.sm, color: colors.text },
+        technicalButton: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
         rowTitle: { fontSize: 14, fontWeight: '600', color: colors.text },
         rowMeta: { marginTop: 2, fontSize: 12, color: colors.textMuted },
         loadMore: {

@@ -122,7 +122,7 @@ function MessagesScreenContent({ isAuthenticated, authReady, userId }: {
     const { remove: removeMessage } = useDeleteMessage();
     const { remove: removeThread } = useDeleteThread();
     const { mark: markRead } = useMarkThreadRead();
-    const { users } = useAvailableUsers(canFetch);
+    const { users, loading: usersLoading, error: usersError, refresh: refreshUsers } = useAvailableUsers(canFetch);
 
     const { otherUserId, mergedNames, mergedAvatars, otherUserName, otherUserAvatar } = useThreadResolution({
         threads,
@@ -446,7 +446,9 @@ function MessagesScreenContent({ isAuthenticated, authReady, userId }: {
             {showPicker && !isDesktop ? (
                 <NewConversationPicker
                     users={users}
-                    loading={false}
+                    loading={usersLoading}
+                    error={usersError}
+                    onRetry={refreshUsers}
                     onSelectUser={handlePickUser}
                     onClose={handlePickerClose}
                 />
@@ -539,7 +541,9 @@ function MessagesScreenContent({ isAuthenticated, authReady, userId }: {
                             {showPicker ? (
                                 <NewConversationPicker
                                     users={users}
-                                    loading={false}
+                                    loading={usersLoading}
+                                    error={usersError}
+                                    onRetry={refreshUsers}
                                     onSelectUser={handlePickUser}
                                     onClose={handlePickerClose}
                                 />
@@ -568,7 +572,9 @@ function MessagesScreenContent({ isAuthenticated, authReady, userId }: {
             {showPicker ? (
                 <NewConversationPicker
                     users={users}
-                    loading={false}
+                    loading={usersLoading}
+                    error={usersError}
+                    onRetry={refreshUsers}
                     onSelectUser={handlePickUser}
                     onClose={handlePickerClose}
                 />
