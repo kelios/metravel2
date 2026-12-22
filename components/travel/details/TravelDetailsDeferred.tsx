@@ -24,6 +24,7 @@ import { useAuthStore } from '@/stores/authStore'
 import { shouldShowTravelDetailsDesktopSidebar } from './travelDetailsCriticalShellModel'
 import { connectedDOMView } from './travelDetailsDeferredGeometry'
 import { RouteElevationProfileReserve } from './sections/RouteElevationProfileReserve'
+import { TravelAccessDecisionReserve } from './sections/TravelAccessDecisionReserve'
 import {
   TRAVEL_DETAILS_FOOTER_RESERVE_HEIGHT,
   TravelDetailsDeferredTransition,
@@ -155,6 +156,7 @@ export const TravelDeferredSections: React.FC<{
   const mapPlaceholder = <>
     <MapSectionSkeleton />
     <RouteElevationProfileReserve count={travel.route_track_files_count} />
+    <TravelAccessDecisionReserve decision={travel.access_decision_v1} isMobile={isMobile} />
   </>
   const shouldLoadSidebarSection = shouldLoadSidebar || shouldForceLoadSidebarSection(forceOpenKey)
   const shouldLoadCommentsSection = shouldLoadComments || forceOpenKey === 'comments'

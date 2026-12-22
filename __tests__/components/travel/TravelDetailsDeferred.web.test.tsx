@@ -1,3 +1,5 @@
+import tatry from '@/__tests__/fixtures/accessDecisions/1000.json'
+import tyniec from '@/__tests__/fixtures/accessDecisions/422.json'
 import { Suspense, createContext, type ReactNode } from 'react';
 import { render as renderTree, act } from '@testing-library/react-native'
 import type { RenderResult } from '@testing-library/react-native'
@@ -680,6 +682,29 @@ describe('TravelDeferredSections (web author defer)', () => {
       expect(props.renderNavigationAtEnd).toBeUndefined()
       expect(output).not.toContain(marker)
     }
+  })
+
+  // #4356: реальные блоки — 2509 px (9 правил) на 390 px и 1037 px (8 правил) на 1440 px.
+  it.each([
+    [true, tyniec, 2520],
+    [false, tatry, 920],
+    [true, undefined, null],
+    [true, { rules: 'broken' }, null],
+  ])('reserves the access block before the map module (mobile=%s)', async (isMobile, decision, height) => {
+    const { TravelDeferredSections } = require('@/components/travel/details/TravelDetailsDeferred.tsx')
+    const anchors: any = Object.fromEntries(['comments', 'description', 'excursions', 'gallery', 'map', 'minus',
+      'near', 'plus', 'points', 'popular', 'recommendation', 'video'].map(key => [key, { current: null }]))
+    const transitions = new Map<string, CapturedProps>()
+    await renderTree(
+      <mockTransitionScope.Provider value={transitions}>
+        <TravelDeferredSections travel={{ id: 4356, gallery: [], access_decision_v1: decision } as any}
+          isMobile={isMobile} forceOpenKey={null} anchors={anchors} scrollToMapSection={jest.fn()} />
+      </mockTransitionScope.Provider>,
+    )
+    const placeholder = await renderTree(<>{transitions.get('travel-details-map-transition')!.placeholder}</>)
+    const reserve = placeholder.queryByTestId('travel-access-decision-reserve', { includeHiddenElements: true })
+    if (height) expect(reserve).toHaveStyle({ height })
+    else expect(reserve).toBeNull()
   })
 
   it.each([undefined, 0, 2])('reserves profiles before the map module, retaining navigation anchors (count=%s)', async count => {
