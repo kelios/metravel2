@@ -95,6 +95,9 @@ jest.mock('@/utils/toast', () => ({
   showToastMessage: jest.fn(async () => undefined),
 }));
 
+jest.mock('@/api/travelDetailsQueries', () => ({ fetchTravel: jest.fn() }));
+const fetchTravelMock = jest.requireMock('@/api/travelDetailsQueries').fetchTravel as jest.Mock;
+
 jest.mock('@/api/misc', () => {
   const uploadImageMock = jest.fn(async () => ({ id: 'uploaded-1', url: '/uploaded.jpg' }));
   const deleteImageMock = jest.fn(async () => undefined);
@@ -183,6 +186,7 @@ describe('ImageGalleryComponent.web', () => {
 
   beforeEach(() => {
     jest.useRealTimers();
+    fetchTravelMock.mockReset();
     uploadImageMock.mockClear();
     deleteImageMock.mockClear();
     reorderGalleryMock.mockClear();
@@ -457,6 +461,159 @@ describe('ImageGalleryComponent.web', () => {
       const imgs = _hostContainer2.queryAll(node => node.type === "Image", { includeSelf: true });
       expect(imgs.length).toBeGreaterThan(0);
     });
+  });
+
+  it('does not reinsert a confirmed deleted pending photo and cleans its exact returned server id', async () => {
+    let finish!: (value: any) => void;
+    uploadImageMock.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    const onChange = jest.fn();
+    const { getByTestId, getAllByTestId, queryAllByTestId, rerender } = await renderSafe(
+      <ImageGalleryComponent collection="gallery" idTravel="42" initialImages={[]} maxImages={5} onChange={onChange} />,
+    );
+    await runDropNoWait([new File(['data'], 'cancel-4760.jpg', { type: 'image/jpeg' })]);
+    await waitFor(() => expect(uploadImageMock).toHaveBeenCalledTimes(1));
+    await fireEvent.press(getAllByTestId('delete-image-button')[0]);
+    await fireEvent.press(getByTestId('confirm-delete'));
+    expect(deleteImageMock).not.toHaveBeenCalled();
+    await act(async () => { finish({ id: '901', url: '/uploads/cancel-4760.jpg' }); });
+    await waitFor(() => expect(deleteImageMock).toHaveBeenCalledWith('901'));
+    expect(queryAllByTestId('gallery-image')).toHaveLength(0);
+    expect(onChange.mock.calls.flat(2)).not.toContainEqual(expect.objectContaining({ id: '901' }));
+    // A stale parent response cannot resurrect the cancelled upload.
+    await rerender(<ImageGalleryComponent collection="gallery" idTravel="42"
+      initialImages={[{ id: '901', url: '/uploads/cancel-4760.jpg' }]} maxImages={5} onChange={onChange} />);
+    expect(queryAllByTestId('gallery-image')).toHaveLength(0);
+  });
+
+  it('does not delete an existing distinct tile when a cancelled duplicate upload returns its id', async () => {
+    let finish!: (value: any) => void;
+    uploadImageMock.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    const { getByTestId, getAllByTestId, queryAllByTestId } = await renderSafe(
+      <ImageGalleryComponent collection="gallery" idTravel="42"
+        initialImages={[{ id: '902', url: 'https://example.com/existing-4760.jpg' }]} maxImages={5} />,
+    );
+    await runDropNoWait([new File(['data'], 'duplicate-4760.jpg', { type: 'image/jpeg' })]);
+    await waitFor(() => expect(uploadImageMock).toHaveBeenCalledTimes(1));
+    await fireEvent.press(getAllByTestId('delete-image-button').at(-1)!);
+    await fireEvent.press(getByTestId('confirm-delete'));
+    await act(async () => { finish({ id: '902', url: 'https://example.com/existing-4760.jpg' }); });
+    expect(deleteImageMock).not.toHaveBeenCalled();
+    expect(queryAllByTestId('gallery-caption-input-902')).toHaveLength(1);
+  });
+
+  it('does not guess a backend id or resurrect a cancelled upload on an unknown response', async () => {
+    let finish!: (value: any) => void;
+    uploadImageMock.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    const { showToast } = jest.requireMock('@/utils/toast') as { showToast: jest.Mock };
+    showToast.mockClear();
+    const { getByTestId, getAllByTestId, queryAllByTestId } = await renderSafe(
+      <ImageGalleryComponent collection="gallery" idTravel="42" initialImages={[]} maxImages={5} />,
+    );
+    await runDropNoWait([new File(['data'], 'unknown-4760.jpg', { type: 'image/jpeg' })]);
+    await waitFor(() => expect(uploadImageMock).toHaveBeenCalledTimes(1));
+    await fireEvent.press(getAllByTestId('delete-image-button')[0]);
+    await fireEvent.press(getByTestId('confirm-delete'));
+    await act(async () => { finish({ url: '/gallery/42/unknown.jpg' }); });
+    expect(deleteImageMock).not.toHaveBeenCalled();
+    expect(queryAllByTestId('gallery-image')).toHaveLength(0);
+    expect(showToast).toHaveBeenCalledWith(expect.objectContaining({ type: 'error' }));
+  });
+
+  it('reports failed cleanup and does not resurrect from the upload response', async () => {
+    let finish!: (value: any) => void;
+    uploadImageMock.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    deleteImageMock.mockRejectedValueOnce(new Error('503'));
+    const { showToast } = jest.requireMock('@/utils/toast') as { showToast: jest.Mock };
+    showToast.mockClear();
+    const { getByTestId, getAllByTestId, queryAllByTestId } = await renderSafe(
+      <ImageGalleryComponent collection="gallery" idTravel="42" initialImages={[]} maxImages={5} />,
+    );
+    await runDropNoWait([new File(['data'], 'failure-4760.jpg', { type: 'image/jpeg' })]);
+    await waitFor(() => expect(uploadImageMock).toHaveBeenCalledTimes(1));
+    await fireEvent.press(getAllByTestId('delete-image-button')[0]);
+    await fireEvent.press(getByTestId('confirm-delete'));
+    await act(async () => { finish({ id: '903', url: '/uploads/failure-4760.jpg' }); });
+    expect(deleteImageMock).toHaveBeenCalledWith('903');
+    expect(queryAllByTestId('gallery-image')).toHaveLength(0);
+    expect(showToast).toHaveBeenCalledWith(expect.objectContaining({ type: 'error' }));
+  });
+
+  it('reconciles an unknown cancelled upload against the fresh server list without deleting or overwriting local captions', async () => {
+    let reject!: (error: Error) => void;
+    uploadImageMock.mockImplementationOnce(() => new Promise((_resolve, fail) => { reject = fail; }));
+    const onChange = jest.fn();
+    fetchTravelMock.mockResolvedValueOnce({ id: 42, gallery: [
+      { id: 904, url: 'https://example.com/existing-4760-reconcile.jpg', caption: 'old server caption' },
+      { id: 905, url: 'https://example.com/unknown-4760-reconcile.jpg', caption: 'server record' },
+    ] });
+    const { getByTestId, getAllByTestId, queryAllByTestId } = await renderSafe(
+      <ImageGalleryComponent collection="gallery" idTravel="42" initialImages={[{ id: '904', url: 'https://example.com/existing-4760-reconcile.jpg', caption: 'unsaved local caption' }]} onChange={onChange} />,
+    );
+    await runDropNoWait([new File(['data'], 'timeout-4760.jpg', { type: 'image/jpeg' })]);
+    await waitFor(() => expect(uploadImageMock).toHaveBeenCalledTimes(1));
+    await fireEvent.press(getAllByTestId('delete-image-button').at(-1)!);
+    await fireEvent.press(getByTestId('confirm-delete'));
+    await act(async () => { reject(new Error('upload timed out')); });
+    expect(queryAllByTestId('gallery-caption-input-905')).toHaveLength(0);
+    await fireEvent.press(getByTestId('gallery-refresh-unknown'));
+    await waitFor(() => expect(fetchTravelMock).toHaveBeenCalledWith(42, expect.objectContaining({ forceRefresh: true, signal: expect.anything() })));
+    await waitFor(() => expect(queryAllByTestId('gallery-caption-input-905')).toHaveLength(1));
+    expect(onChange).toHaveBeenLastCalledWith(expect.arrayContaining([
+      expect.objectContaining({ id: '904', caption: 'unsaved local caption' }),
+      expect.objectContaining({ id: '905', caption: 'server record' }),
+    ]));
+    expect(deleteImageMock).not.toHaveBeenCalled();
+  });
+
+  it('offers retry on a failed authoritative read and retains a confirmed cleanup result only when the server lists it', async () => {
+    let finish!: (value: any) => void;
+    uploadImageMock.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    deleteImageMock.mockRejectedValueOnce(new Error('503'));
+    fetchTravelMock.mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce({ id: 42, gallery: [] });
+    const { getByTestId, getAllByTestId, queryAllByTestId, queryByTestId } = await renderSafe(
+      <ImageGalleryComponent collection="gallery" idTravel="42" initialImages={[]} />,
+    );
+    await runDropNoWait([new File(['data'], 'cleanup-retry-4760.jpg', { type: 'image/jpeg' })]);
+    await waitFor(() => expect(uploadImageMock).toHaveBeenCalledTimes(1));
+    await fireEvent.press(getAllByTestId('delete-image-button')[0]);
+    await fireEvent.press(getByTestId('confirm-delete'));
+    await act(async () => { finish({ id: '907', url: '/uploads/cleanup-retry-4760.jpg' }); });
+    await fireEvent.press(getByTestId('gallery-refresh-unknown'));
+    await waitFor(() => expect(fetchTravelMock).toHaveBeenCalledTimes(1));
+    expect(queryByTestId('gallery-refresh-unknown')).toBeTruthy();
+    await fireEvent.press(getByTestId('gallery-refresh-unknown'));
+    await waitFor(() => expect(fetchTravelMock).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(queryByTestId('gallery-refresh-unknown')).toBeNull());
+    expect(queryAllByTestId('gallery-caption-input-907')).toHaveLength(0);
+    expect(deleteImageMock).toHaveBeenCalledTimes(1);
+    expect(deleteImageMock).toHaveBeenCalledWith('907');
+  });
+
+  it('ignores a delayed authoritative gallery refresh after changing article owner', async () => {
+    let reject!: (error: Error) => void;
+    let finishRefresh!: (value: any) => void;
+    uploadImageMock.mockImplementationOnce(() => new Promise((_resolve, fail) => { reject = fail; }));
+    fetchTravelMock.mockImplementationOnce(() => new Promise(resolve => { finishRefresh = resolve; }));
+    const onChange = jest.fn();
+    const { getByTestId, getAllByTestId, queryAllByTestId, rerender } = await renderSafe(
+      <ImageGalleryComponent collection="gallery" idTravel="42" initialImages={[]} onChange={onChange} />,
+    );
+    await runDropNoWait([new File(['data'], 'stale-4760.jpg', { type: 'image/jpeg' })]);
+    await waitFor(() => expect(uploadImageMock).toHaveBeenCalledTimes(1));
+    await fireEvent.press(getAllByTestId('delete-image-button')[0]);
+    await fireEvent.press(getByTestId('confirm-delete'));
+    await act(async () => { reject(new Error('503')); });
+    await fireEvent.press(getByTestId('gallery-refresh-unknown'));
+    await waitFor(() => expect(fetchTravelMock).toHaveBeenCalledTimes(1));
+    const signal = fetchTravelMock.mock.calls[0][1].signal as AbortSignal;
+    await rerender(<ImageGalleryComponent collection="gallery" idTravel="43" initialImages={[{ id: '906', url: 'https://example.com/other-4760.jpg' }]} onChange={onChange} />);
+    expect(signal.aborted).toBe(true);
+    await act(async () => { finishRefresh({ id: 42, gallery: [{ id: 905, url: 'https://example.com/stale-4760.jpg' }] }); });
+    expect(queryAllByTestId('gallery-caption-input-905')).toHaveLength(0);
+    expect(queryAllByTestId('gallery-caption-input-906')).toHaveLength(1);
+    expect(onChange.mock.calls.flat(2)).not.toContainEqual(expect.objectContaining({ id: '905' }));
+    expect(deleteImageMock).not.toHaveBeenCalled();
   });
 
   it('normalizes private IP https media URLs on localhost by forcing http', async () => {

@@ -9,6 +9,7 @@ import { ProfileStatPills } from '@/components/profile/ProfileStatPills';
 import { i18n } from '@/i18n';
 
 let mockAuthorId = '7';
+let mockProfileError: unknown = null;
 let mockSearch: string | undefined;
 const mockRouteListeners = new Set<() => void>();
 const mockReadSearch = () => mockSearch;
@@ -16,6 +17,9 @@ const mockSubscribeSearch = (listener: () => void) => {
   mockRouteListeners.add(listener);
   return () => { mockRouteListeners.delete(listener); };
 };
+const mockCanGoBack = jest.fn(() => false);
+const mockBack = jest.fn();
+const mockReplace = jest.fn();
 const mockSetParams = jest.fn(({ q }: { q?: string }) => {
   mockSearch = q;
   mockRouteListeners.forEach((listener) => listener());
@@ -28,7 +32,7 @@ jest.mock('expo-router', () => {
       key: `profile-${mockAuthorId}`,
       params: { q: useSyncExternalStore(mockSubscribeSearch, mockReadSearch) },
     }),
-    useRouter: () => ({ push: jest.fn(), back: jest.fn(), setParams: mockSetParams }),
+    useRouter: () => ({ push: jest.fn(), back: mockBack, canGoBack: mockCanGoBack, replace: mockReplace, setParams: mockSetParams }),
     useIsFocused: () => true,
   };
 });
@@ -41,7 +45,7 @@ jest.mock('@/hooks/useResponsive', () => ({
 }));
 jest.mock('@/hooks/useHydrationReady', () => ({ useHydrationReady: () => true }));
 jest.mock('@/hooks/useUserProfileCached', () => ({
-  useUserProfileCached: () => ({ profile: {}, isLoading: false, fullName: `Author ${mockAuthorId}` }),
+  useUserProfileCached: () => ({ profile: mockProfileError ? null : {}, isLoading: false, error: mockProfileError, fullName: `Author ${mockAuthorId}` }),
 }));
 jest.mock('@/context/AuthContext', () => ({ useAuth: () => ({ userId: '1' }) }));
 jest.mock('@/hooks/useAchievementsApi', () => ({ useUserAchievements: () => ({}) }));
@@ -85,9 +89,13 @@ describe('public author route count readiness (#2335)', () => {
   let client: QueryClient;
   beforeEach(() => {
     mockAuthorId = '7';
+    mockProfileError = null;
     mockSearch = undefined;
     mockSetParams.mockClear();
-    mockFetchTravels.mockReset();
+    mockFetchTravels.mockReset().mockResolvedValue({ data: [], total: 0 });
+    mockCanGoBack.mockReturnValue(false);
+    mockBack.mockClear();
+    mockReplace.mockClear();
     client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   });
   afterEach(() => client.clear());
@@ -107,6 +115,43 @@ describe('public author route count readiness (#2335)', () => {
       await view.unmount();
       await act(async () => { await i18n.changeLanguage('ru'); });
     }
+  });
+
+  it.each(['ru', 'be', 'uk', 'pl', 'en'])('localizes a missing public profile in %s without exposing server diagnostics', async locale => {
+    mockProfileError = Object.assign(new Error('No User matches the given query.'), { status: 404 });
+    await act(async () => { await i18n.changeLanguage(locale); });
+    try {
+      const view = await render(screen());
+      expect(view.getByText(i18n.t('errors:utils.networkErrorHandler.zaprashivaemyy_resurs_ne_nayden_859798c3'))).toBeTruthy();
+      expect(view.queryByText('No User matches the given query.')).toBeNull();
+      expect(view.getByText(i18n.t('auth:app.tabs.user.id.nazad_84ede616'))).toBeTruthy();
+    } finally { await act(async () => { await i18n.changeLanguage('ru'); }); }
+  });
+
+  it.each([
+    [Object.assign(new Error('fixture network diagnostic'), { status: 0 }), 'errors:utils.networkErrorHandler.net_podklyucheniya_k_internetu_proverte_vash_76b1a868'],
+    [Object.assign(new Error('fixture server diagnostic'), { status: 503 }), 'errors:utils.networkErrorHandler.oshibka_servera_pozhaluysta_poprobuyte_pozzh_bec5b04f'],
+  ])('distinguishes network/server failures without exposing diagnostics', async (error, key) => {
+    mockProfileError = error;
+    const view = await render(screen());
+    expect(view.getByText(i18n.t(key))).toBeTruthy();
+    expect(view.queryByText(error.message)).toBeNull();
+  });
+
+  it('leads directly opened missing profiles to the catalog, and otherwise back', async () => {
+    mockProfileError = Object.assign(new Error('fixture'), { status: 404 });
+    const view = await render(screen());
+    await fireEvent.press(view.getByText('Назад'));
+    expect(mockReplace).toHaveBeenCalledWith('/search');
+    mockCanGoBack.mockReturnValue(true);
+    await fireEvent.press(view.getByText('Назад'));
+    expect(mockBack).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['abc', '0', '-1', '1.5'])('treats %s as an invalid profile identifier', async id => {
+    mockAuthorId = id;
+    const view = await render(screen());
+    expect(view.getByText(i18n.t('auth:app.tabs.user.id.nekorrektnyy_id_polzovatelya_ebab8a55'))).toBeTruthy();
   });
 
   it('keeps a ready profile navigable while its independent routes request is pending', async () => {

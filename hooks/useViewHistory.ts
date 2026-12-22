@@ -103,6 +103,18 @@ export function useViewHistory(subscribed = true): ViewHistoryItem[] {
   return data ?? EMPTY;
 }
 
+/** On-demand collection reader; elsewhere history remains cache-only. */
+export function useViewHistoryCollection(active: boolean) {
+  const { authReady, isAuthenticated, userId } = useAuth();
+  const ownerId = authReady && isAuthenticated ? userId : null;
+  return useQuery({
+    queryKey: queryKeys.viewHistory(ownerId),
+    queryFn: viewHistoryQueryFn(ownerId),
+    enabled: active && Boolean(ownerId),
+    staleTime: 5 * 60 * 1000,
+  });
+}
+
 /** Локальная запись просмотра (без серверной мутации — как в старом сторе). */
 export async function addViewHistoryItem(
   userId: string | null,

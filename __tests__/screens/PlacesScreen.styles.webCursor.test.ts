@@ -28,6 +28,13 @@ afterAll(() => {
 })
 
 describe('PlacesScreen web-only styles', () => {
+  it('reserves the full result-map link row as a 44px touch target', () => {
+    const web = flatten(stylesFor('web').showResultsOnMapLink)
+    const native = flatten(stylesFor('android').showResultsOnMapLink)
+    expect(web).toMatchObject({ minHeight: 44, justifyContent: 'center', alignSelf: 'stretch' })
+    expect(native).toMatchObject({ minHeight: 44, justifyContent: 'center', alignSelf: 'stretch' })
+  })
+
   it('ставит курсор-указатель на кнопке сброса в вебе', () => {
     const styles = stylesFor('web')
 

@@ -28,6 +28,7 @@ export type ProfileCollectionBreadcrumb = {
  */
 type Props = {
   title: string;
+  titleLevel?: 1 | 2;
   subtitle?: string;
   onBackPress: () => void;
   breadcrumbs?: ProfileCollectionBreadcrumb[];
@@ -53,6 +54,7 @@ type Props = {
 
 export default function ProfileCollectionHeader({
   title,
+  titleLevel = 2,
   subtitle = i18nT('profile:components.profile.ProfileCollectionHeader.profil_17d20d76'),
   onBackPress,
   breadcrumbs,
@@ -219,7 +221,7 @@ export default function ProfileCollectionHeader({
 
       <View style={styles.headerRow}>
         <View style={styles.headerTitleBlock}>
-          <Heading level={2} style={styles.title}>{title}</Heading>
+          <Heading level={titleLevel} style={styles.title}>{title}</Heading>
           {!dense && <Body variant="small" muted style={styles.subtitle}>{subtitle}</Body>}
         </View>
 

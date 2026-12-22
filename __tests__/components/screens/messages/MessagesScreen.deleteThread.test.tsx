@@ -181,7 +181,8 @@ describe('MessagesScreen — draft scope', () => {
   });
 
   it('does not render a private chat for authenticated state without an owner (#4687)', async () => {
-    const { rerender, getByText } = await render(<MessagesScreen />);
+    const { rerender, getByText, getAllByRole } = await render(<MessagesScreen />);
+    expect(getAllByRole('header').filter(node => node.props['aria-level'] === 1)).toHaveLength(1);
     await select(thread(42, [1, 2]));
     expect(mockChatProps?.currentUserId).toBe('1');
     mockOwnerId = null;
@@ -191,5 +192,6 @@ describe('MessagesScreen — draft scope', () => {
     expect(mockThreadListProps).toBeNull();
     expect(mockChatProps).toBeNull();
     expect(getByText('Войдите в аккаунт')).toBeTruthy();
+    expect(getAllByRole('header').filter(node => node.props['aria-level'] === 1)).toHaveLength(1);
   });
 });

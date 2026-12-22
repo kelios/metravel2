@@ -23,6 +23,7 @@ import EmptyState from '@/components/ui/EmptyState';
 import { useCommunityTrips } from '@/hooks/usePlannedTripsApi';
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme';
 import { translate as i18nT } from '@/i18n'
+import { headingLevel1Props, webAccessibilityProps } from '@/utils/webProps'
 
 
 interface Props {
@@ -52,12 +53,14 @@ function CommunityRoutesCatalog({ initialTransport }: Props) {
 
   return (
     <View style={styles.wrap} testID="community-routes">
-      <Text style={styles.heading}>{i18nT('trips:components.trips.planning.CommunityRoutesCatalog.marshruty_soobschestva_6c6daddb')}</Text>
+      <Text style={styles.heading} {...headingLevel1Props()}>{i18nT('trips:components.trips.planning.CommunityRoutesCatalog.marshruty_soobschestva_6c6daddb')}</Text>
       <Text style={styles.subtitle}>
         {i18nT('trips:components.trips.planning.CommunityRoutesCatalog.gotovye_marshruty_opublikovannye_puteshestve_a7db6ef1')}</Text>
 
       <View style={styles.chips}>
         <Pressable
+          accessibilityRole="button"
+          {...(Platform.OS === 'web' ? webAccessibilityProps({ 'aria-pressed': transport === null }) : { accessibilityState: { selected: transport === null } })}
           onPress={() => setTransport(null)}
           style={[styles.chip, transport === null && styles.chipActive]}
           testID="community-filter-transport-all"
@@ -74,6 +77,8 @@ function CommunityRoutesCatalog({ initialTransport }: Props) {
           return (
             <Pressable
               key={option}
+              accessibilityRole="button"
+              {...(Platform.OS === 'web' ? webAccessibilityProps({ 'aria-pressed': active }) : { accessibilityState: { selected: active } })}
               onPress={() => setTransport(option)}
               style={[styles.chip, active && styles.chipActive]}
               testID={`community-filter-transport-${option}`}

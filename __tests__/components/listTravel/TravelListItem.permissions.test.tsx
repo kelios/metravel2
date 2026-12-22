@@ -1,5 +1,6 @@
 import React from 'react';
-import { render } from '@testing-library/react-native';
+import { act, render } from '@testing-library/react-native';
+import { i18n } from '@/i18n';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider } from '@/context/AuthContext';
 import { FavoritesProvider } from '@/context/FavoritesProvider';
@@ -65,6 +66,33 @@ const renderItem = async (props: Partial<React.ComponentProps<typeof TravelListI
 };
 
 describe('TravelListItem permissions', () => {
+  it.each(['ru', 'be', 'uk', 'pl', 'en'])('shows human-readable draft title and contextual actions in %s', async locale => {
+    await act(async () => { await i18n.changeLanguage(locale); });
+    try {
+      const sentinel = '__draft_placeholder__name__-fixture';
+      const deletion = jest.fn();
+      const screen = await renderItem({ travel: { ...baseTravel, id: 21, slug: 'fixture-draft', name: sentinel, publication_status: 'draft' },
+        currentUserId: '42', onDeletePress: deletion, nameCardActions: true });
+      const title = i18n.t('travel:common.untitled');
+      expect(screen.getByText(title)).toBeTruthy();
+      expect(screen.queryByText(sentinel)).toBeNull();
+      expect(screen.getByText(i18n.t('travel:components.travel.TravelWizardStepBasic.zapolnite_nazvanie_dcc2bb40'))).toBeTruthy();
+      expect(screen.getByRole('button', { name: `${i18n.t('common:action.delete')}: ${title} (#21)` })).toBeTruthy();
+      expect(screen.getByRole('button', { name: `${i18n.t('travel:components.listTravel.TravelListItem.redaktirovat_2e33442a')}: ${title} (#21)` })).toBeTruthy();
+      expect(deletion).not.toHaveBeenCalled();
+      await screen.unmount();
+    } finally { await act(async () => { await i18n.changeLanguage('ru'); }); }
+  });
+
+  it('retains a normal draft title, and names its actions without performing deletion', async () => {
+    const deletion = jest.fn();
+    const screen = await renderItem({ travel: { ...baseTravel, name: 'Named fixture', publication_status: 'draft' }, currentUserId: '42', onDeletePress: deletion, nameCardActions: true });
+    expect(screen.getByText('Named fixture')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Удалить: Named fixture' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Редактировать: Named fixture' })).toBeTruthy();
+    expect(deletion).not.toHaveBeenCalled();
+  });
+
   it('does not show edit/delete buttons for guest (no currentUserId)', async () => {
     const { queryByLabelText } = await renderItem({ currentUserId: null, isSuperuser: false });
 

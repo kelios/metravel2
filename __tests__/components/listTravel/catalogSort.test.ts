@@ -48,12 +48,14 @@ describe('catalog sort params (#2903)', () => {
     expect(normalizeCatalogSortValue(RELEVANCE_SORT_ID)).toBe('')
     expect(normalizeCatalogSortValue(' distance ')).toBe(DISTANCE_SORT_ID)
     expect(normalizeCatalogSortValue(undefined)).toBe('')
+    expect(normalizeCatalogSortValue('INVALID_SORT')).toBe('')
   })
 
   it('marks relevance active for an empty sort only where the option exists', () => {
     expect(resolveActiveSortId('', ['distance', 'relevance', 'newest'], 'newest')).toBe('relevance')
     expect(resolveActiveSortId('', ['newest', 'oldest'], 'newest')).toBe('newest')
     expect(resolveActiveSortId('distance', ['distance', 'relevance'], 'newest')).toBe('distance')
+    expect(resolveActiveSortId('INVALID_SORT', ['distance', 'relevance', 'newest'], 'distance')).toBe('relevance')
   })
 
   it('remembers the explicit choice for the session, but text search keeps relevance by default', () => {

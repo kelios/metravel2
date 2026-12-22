@@ -122,6 +122,7 @@ const MapPageComponent: React.FC<Props> = (props) => {
   const {
     travel = { data: [] },
     initialResultsSettled = true,
+    routeResultsConfirmed = false,
     urlSelectedPlace,
     coordinates,
     // Intentionally NOT defaulted: trust is explicit and undefined fails closed.
@@ -744,7 +745,7 @@ const MapPageComponent: React.FC<Props> = (props) => {
   }, [circleCenter, coordinates, mode, radius, safeCenter])
 
   const noPointsAlongRoute =
-    mode === 'route' && Array.isArray(routePoints) && routePoints.length >= 2 && travelData.length === 0
+    mode === 'route' && routeResultsConfirmed && travelData.length === 0
 
   const { mapPaneWidth } = useMapWebLayoutEffects({
     wrapperRef,
@@ -1036,6 +1037,7 @@ export const arePropsEqual = (prevProps: Props, nextProps: Props): boolean => {
   if (prevProps.categoryFilterUnresolved !== nextProps.categoryFilterUnresolved) return false
   if (prevProps.pointSetViewportKey !== nextProps.pointSetViewportKey) return false
   if (prevProps.initialResultsSettled !== nextProps.initialResultsSettled) return false
+  if (prevProps.routeResultsConfirmed !== nextProps.routeResultsConfirmed) return false
   if (prevProps.urlSelectedPlace !== nextProps.urlSelectedPlace) return false
   if (prevProps.placeRequestsLayer !== nextProps.placeRequestsLayer) return false
 

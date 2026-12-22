@@ -16,6 +16,8 @@ export interface MapProps {
    * Native adapters ignore this optional prop.
    */
   initialResultsSettled?: boolean;
+  /** Successful, current, settled near-route search (not a failed empty response). */
+  routeResultsConfirmed?: boolean;
   /** Explicit URL target of the main web map, independent from search results. */
   urlSelectedPlace?: Point | null;
   placeRequestsLayer?: MapPlaceRequestsLayer;

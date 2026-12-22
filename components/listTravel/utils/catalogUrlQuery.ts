@@ -8,6 +8,8 @@
  * Чужие параметры (`page`, utm и т.п.) не трогаются.
  */
 
+import { normalizeCatalogSortValue } from './catalogSort'
+
 type CatalogUrlArrayKey =
   | 'categories'
   | 'categoryTravelAddress'
@@ -85,7 +87,7 @@ export function applyCatalogStateToSearchParams(params: URLSearchParams, state: 
     changed = setOrDelete(params, key, serializeList(state.filter[key])) || changed
   }
 
-  const sort = typeof state.filter.sort === 'string' ? state.filter.sort.trim() : ''
+  const sort = normalizeCatalogSortValue(state.filter.sort)
   changed = setOrDelete(params, 'sort', sort) || changed
   const year = typeof state.filter.year === 'string' ? state.filter.year.trim() : ''
   changed = setOrDelete(params, 'year', year) || changed

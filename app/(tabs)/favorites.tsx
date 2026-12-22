@@ -205,6 +205,7 @@ export default function FavoritesScreen() {
         return (
             <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
                 {seoBlock}
+                <ProfileCollectionHeader titleLevel={1} title={i18nT('shared:app.tabs.favorites.hochu_poehat_d89b6117')} onBackPress={handleBackToProfile} />
                 <View style={styles.listContent}>
                     {Array.from({ length: 3 }).map((_, index) => (
                         <View key={index} style={styles.cardWrap}>
@@ -220,11 +221,12 @@ export default function FavoritesScreen() {
         return (
             <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
                 {seoBlock}
-                <ProfileCollectionHeader title={i18nT('shared:app.tabs.favorites.hochu_poehat_d89b6117')} onBackPress={handleBackToProfile} />
+                <ProfileCollectionHeader titleLevel={1} title={i18nT('shared:app.tabs.favorites.hochu_poehat_d89b6117')} onBackPress={handleBackToProfile} />
                 {/* #2898: выгоды аккаунта и две кнопки вместо «Войдите» + «Войти». */}
                 <GuestAccountPrompt
                     redirect="/favorites"
                     intent="favorites"
+                    titleLevel={2}
                     title={i18nT('authStatic:authScreen.guest.favorites.title')}
                 />
             </SafeAreaView>
@@ -235,7 +237,7 @@ export default function FavoritesScreen() {
         return (
             <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
                 {seoBlock}
-                <ProfileCollectionHeader title={i18nT('shared:app.tabs.favorites.hochu_poehat_d89b6117')} onBackPress={handleBackToProfile} />
+                <ProfileCollectionHeader titleLevel={1} title={i18nT('shared:app.tabs.favorites.hochu_poehat_d89b6117')} onBackPress={handleBackToProfile} />
                 <View style={styles.listContent}>
                     {Array.from({ length: 3 }).map((_, index) => (
                         <View key={index} style={styles.cardWrap}>
@@ -251,7 +253,7 @@ export default function FavoritesScreen() {
         return (
             <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
                 {seoBlock}
-                <ProfileCollectionHeader title={i18nT('shared:app.tabs.favorites.hochu_poehat_d89b6117')} onBackPress={handleBackToProfile} />
+                <ProfileCollectionHeader titleLevel={1} title={i18nT('shared:app.tabs.favorites.hochu_poehat_d89b6117')} onBackPress={handleBackToProfile} />
                 <View {...SCREEN_CONTENT_FIRST_PROPS}>
                     <EmptyState
                         density="full"
@@ -279,6 +281,7 @@ export default function FavoritesScreen() {
         <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
             {seoBlock}
             <ProfileCollectionHeader
+                titleLevel={1}
                 title={i18nT('shared:app.tabs.favorites.hochu_poehat_d89b6117')}
                 onBackPress={handleBackToProfile}
                 showClearButton={canClear}

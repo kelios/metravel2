@@ -165,7 +165,7 @@ export const mapGenerated1 = {
   "components.MapPage.Map.nativeWebView.elevationPrefix": "Вышыня: {{value1}} м",
   "components.MapPage.Map.nativeWebView.forestCamping": "Zanocuj w lesie",
   "components.MapPage.Map.mapLinks.koordinaty_value1_b9100be5": "Каардынаты: {{value1}}",
-  "components.MapPage.Map.MapWebCanvas.marshrut_postroen_vdol_marshruta_net_dostupn_e78cba4e": "Маршрут пабудаваны. Уздоўж маршруту няма даступных кропак у радыусе 2 км.",
+  "components.MapPage.Map.MapWebCanvas.marshrut_postroen_vdol_marshruta_net_dostupn_e78cba4e": "Маршрут пабудаваны. Уздоўж маршруту няма даступных кропак. Шырыня калідора ў кожны бок: {{value1}} км.",
   "components.MapPage.Map.MapWebCanvas.zagruzka_karty_a34fdf7a": "Загрузка карты",
   "components.MapPage.Map.PlacePopupCard.FullscreenImageViewer.zakryt_foto_58834efa": "Зачыніць фота",
   "components.MapPage.Map.PlacePopupCard.FullscreenPopupOverlay.otkryt_foto_na_ves_ekran_b1a08a55": "Адкрыць фота на ўвесь экран",

@@ -1,5 +1,5 @@
 // app/login.tsx (или соответствующий путь)
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
     type TextInputInstance,
     type ViewInstance,
@@ -47,10 +47,11 @@ import { useHydrationReady } from '@/hooks/useHydrationReady';
 import { webTouchScrollStyle } from '@/utils';
 import { buildExplicitLoginHref, buildRegistrationHref, isArticleSaveAuthChoice, readAuthEntryRedirect, resolvePostAuthPath } from '@/utils/authNavigation';
 import { goBackOrReplace } from '@/utils/backNavigation';
-import { isLoginRecoveryMode, loginHrefWithRecoveryMode } from '@/utils/loginRecoveryRoute';
+import { isLoginRecoveryMode, loginHrefWithRecoveryMode, loginScreenHref } from '@/utils/loginRecoveryRoute';
 import { translate as i18nT } from '@/i18n'
 import { getUserFriendlyNetworkError, isNetworkError } from '@/utils/networkErrorHandler';
 import { authFailureText } from '@/utils/authFailure';
+import { webAccessibilityProps } from '@/utils/webProps';
 
 
 // A client navigation can show the choice on the first frame; a direct load
@@ -90,7 +91,17 @@ export default function Login() {
     const [googleBusy, setGoogleBusy] = useState(false);
     const [facebookBusy, setFacebookBusy] = useState(false);
     const [appleBusy, setAppleBusy] = useState(false);
+    const emailRef = useRef<TextInputInstance>(null);
     const passwordRef = useRef<TextInputInstance>(null);
+    const [invalidField, setInvalidField] = useState<{ name: keyof LoginFormValues } | null>(null);
+    const web = Platform.OS === 'web';
+    const onInvalidSubmit = useCallback((fieldErrors: Partial<Record<keyof LoginFormValues, string>>) => {
+        const name = fieldErrors.email ? 'email' : fieldErrors.password ? 'password' : null;
+        if (name) setInvalidField({ name });
+    }, []);
+    useEffect(() => {
+        if (invalidField) (invalidField.name === 'email' ? emailRef : passwordRef).current?.focus();
+    }, [invalidField]);
     const forgotPasswordRef = useRef<ViewInstance>(null);
     const restoreForgotFocus = useRef(false);
     const openedRecoveryFromLogin = useRef(false);
@@ -121,7 +132,7 @@ export default function Login() {
     const hydrationReady = useHydrationReady();
     // Адрес — источник шага: push даёт отдельную запись истории (refresh и Back),
     // а не локальный флаг, который F5 стирает.
-    const recoveryRequested = Platform.OS === 'web' && isLoginRecoveryMode(mode);
+    const recoveryRequested = isLoginRecoveryMode(mode);
     const showPasswordRecovery = recoveryRequested && hydrationReady;
     useEffect(() => {
         if (!showPasswordRecovery) openedRecoveryFromLogin.current = false;
@@ -139,7 +150,9 @@ export default function Login() {
     const closePasswordRecovery = () => {
         restoreForgotFocus.current = true;
         const search = typeof window !== 'undefined' ? window.location.search : '';
-        const href = loginHrefWithRecoveryMode(search, false);
+        const href = Platform.OS === 'web'
+            ? loginHrefWithRecoveryMode(search, false)
+            : loginScreenHref({ redirect, intent, subject, choose }, false);
         if (openedRecoveryFromLogin.current) goBackOrReplace(router, href);
         else router.replace(href as Parameters<typeof router.replace>[0]);
     };
@@ -335,7 +348,12 @@ export default function Login() {
         initialValues: { email: '', password: '' },
         validationSchema: loginSchema,
         onSubmit: handleLogin,
+        onInvalidSubmit: web ? onInvalidSubmit : undefined,
+        revalidateInvalidOnChange: web,
     });
+    const emailError = touched.email ? errors.email : undefined;
+    const passwordError = touched.password ? errors.password : undefined;
+    const webFieldIds = web && isFocused ? { email: 'login-email-error', password: 'login-password-error' } : undefined;
 
     const title = recoveryRequested
         ? `${i18nT('authStatic:passwordRecovery.title')} | MeTravel`
@@ -409,7 +427,7 @@ export default function Login() {
                                         </View>
                                         <AuthEntryCancel redirect={redirect} />
                                     </View>
-                                ) : showPasswordRecovery && Platform.OS === 'web' ? (
+                                ) : showPasswordRecovery ? (
                                     <PasswordRecoveryForm
                                         initialEmail={values.email}
                                         requestReset={sendPassword}
@@ -492,10 +510,17 @@ export default function Login() {
                                 {/* ---------- email + password ---------- */}
                                 <FormFieldWithValidation
                                     label={i18nT('auth:components.auth.LoginForm.email_c5e1625d')}
-                                    error={touched.email && errors.email ? errors.email : null}
+                                    error={emailError}
+                                    errorId={webFieldIds?.email}
                                     required
                                 >
                                     <TextInput
+                                        ref={emailRef}
+                                        {...(web ? webAccessibilityProps({
+                                            'aria-label': i18nT('auth:components.auth.LoginForm.email_c5e1625d'),
+                                            'aria-invalid': !!emailError,
+                                            'aria-describedby': emailError ? webFieldIds?.email : undefined,
+                                        }) : {})}
                                         style={[
                                             styles.input,
                                             touched.email && errors.email && styles.inputError,
@@ -521,12 +546,18 @@ export default function Login() {
 
                                 <FormFieldWithValidation
                                     label={i18nT('auth:components.auth.LoginForm.parol_288eb6a9')}
-                                    error={touched.password && errors.password ? errors.password : null}
+                                    error={passwordError}
+                                    errorId={webFieldIds?.password}
                                     required
                                 >
                                     <View style={styles.passwordContainer}>
                                         <TextInput
                                             ref={passwordRef}
+                                            {...(web ? webAccessibilityProps({
+                                                'aria-label': i18nT('auth:components.auth.LoginForm.parol_288eb6a9'),
+                                                'aria-invalid': !!passwordError,
+                                                'aria-describedby': passwordError ? webFieldIds?.password : undefined,
+                                            }) : {})}
                                             style={[
                                                 styles.input,
                                                 styles.passwordInput,

@@ -141,6 +141,23 @@ describe('TravelListPanel (right list on map page)', () => {
     expect(queryByTestId('empty-back-to-map')).toBeNull();
   });
 
+  it('uses the route start on desktop and reports route search failures without a false empty state', async () => {
+    const routeStart = { latitude: 50, longitude: 19 }
+    const searchCenter = { latitude: 53.9, longitude: 27.56 }
+    const retry = jest.fn()
+    const { getByText, getByTestId, queryByTestId, rerender } = await render(
+      <TravelListPanel travelsData={travelsData} buildRouteTo={jest.fn()} routeStart={routeStart}
+        searchCenter={searchCenter} currentRadiusKm="50" />,
+    )
+    expect(getByText('Вдоль маршрута')).toBeTruthy()
+    expect(getByText(/Коридор: 3 км/)).toBeTruthy()
+    expect(mockAddressListItem.mock.calls[0][0].distanceOrigin).toEqual({ ...routeStart, kind: 'routeStart' })
+    await rerender(<TravelListPanel travelsData={[]} buildRouteTo={jest.fn()} routeStart={routeStart} routeSearchRetry={retry} />)
+    expect(queryByTestId('travel-list-empty')).toBeNull()
+    await fireEvent.press(getByTestId('travel-list-route-search-retry'))
+    expect(retry).toHaveBeenCalledTimes(1)
+  });
+
   it('renders AddressListItem for each travel', async () => {
     const noop = () => {};
 

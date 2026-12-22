@@ -16,6 +16,7 @@ type MapScreenMobileProps = {
   isFetching: boolean
   isPlaceholderData: boolean
   coordinates: any
+  routeStart?: { latitude: number; longitude: number } | null
   radiusSummary?: string
   transportMode: any
   buildRouteTo: (item: any) => void
@@ -59,6 +60,7 @@ export function MapScreenMobile({
   isFetching,
   isPlaceholderData,
   coordinates,
+  routeStart,
   radiusSummary,
   transportMode,
   buildRouteTo,
@@ -117,6 +119,7 @@ export function MapScreenMobile({
           isLoading={loading || isFetching}
           isRefreshing={isFetching && isPlaceholderData}
           coordinates={coordinates}
+          routeStart={routeStart}
           radiusSummary={radiusSummary}
           transportMode={transportMode}
           buildRouteTo={buildRouteTo}

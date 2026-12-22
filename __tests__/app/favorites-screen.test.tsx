@@ -140,6 +140,22 @@ describe('FavoritesScreen', () => {
     expect(getByText('Войти')).toBeTruthy();
   });
 
+  it.each([390, 1440])('guest favorites has exactly one route heading owner at %ipx (#4461)', async width => {
+    setPlatform('web');
+    (global as any).__mockResponsive = { width };
+    mockUseAuth.mockReturnValue({ isAuthenticated: false, authReady: true });
+    const view = await render(<><FavoritesScreen /><ActiveHeaderProbe /></>);
+    const contentHeadings = view.queryAllByRole('header').filter(node => node.props['aria-level'] === 1);
+    // Mobile's active-header probe is the real header's config, not an actual h1.
+    if (width === 390) {
+      expect(contentHeadings).toHaveLength(0);
+      expect(view.getByTestId('active-header-title').props.children).toBe('Хочу поехать');
+    } else {
+      expect(contentHeadings).toHaveLength(1);
+    }
+    expect(view.getAllByRole('header').some(node => node.props['aria-level'] === 2)).toBe(true);
+  });
+
   it('shows empty state when favorites are empty', async () => {
     const utils = await render(<FavoritesScreen />);
 

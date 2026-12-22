@@ -10,6 +10,7 @@ import { fetchWithTimeout } from '@/utils/fetchWithTimeout';
 
 const mockSetNewPassword = jest.fn();
 const mockNavigate = jest.fn();
+const mockPush = jest.fn();
 let mockToken: string | null = 'reset-token';
 
 jest.mock('@/context/AuthContext', () => ({
@@ -25,6 +26,7 @@ jest.mock('@/components/seo/LazyInstantSEO', () => () => null);
 jest.mock('expo-router', () => ({
   useNavigation: () => ({ navigate: mockNavigate }),
   useIsFocused: () => true,
+  useRouter: () => ({ push: mockPush }),
 }));
 
 jest.mock('@/utils/fetchWithTimeout', () => ({
@@ -84,7 +86,7 @@ describe('SetPasswordForm — причина отказа из слоя api (#21
 // её быть не должно.
 describe('SetPasswordForm — недействительная ссылка (#2177)', () => {
   const SERVER_MARKER = 'server-detail-marker-2177';
-  const GO_TO_LOGIN = 'Перейти ко входу';
+  const GO_TO_LOGIN = 'Запросить новую ссылку';
 
   const serverRejects = (status: number, body: unknown) => {
     mockedFetchWithTimeout.mockResolvedValueOnce({ ok: false, status, text: async () => JSON.stringify(body) } as any);
@@ -102,12 +104,14 @@ describe('SetPasswordForm — недействительная ссылка (#21
     const view = await submit();
 
     expect(
-      await view.findByText('Ссылка недействительна или устарела. Запросите новую: на экране входа нажмите «Забыли пароль?»'),
+      await view.findByText('Ссылка недействительна или устарела'),
     ).toBeTruthy();
     expect(view.queryByText(new RegExp(SERVER_MARKER))).toBeNull();
 
+    expect(view.queryByPlaceholderText('Новый пароль')).toBeNull();
+    expect(view.queryByPlaceholderText('Подтвердите пароль')).toBeNull();
     await fireEvent.press(view.getByLabelText(GO_TO_LOGIN));
-    expect(mockNavigate).toHaveBeenCalledWith('login');
+    expect(mockPush).toHaveBeenCalledWith('/login?mode=recover');
   });
 
   // #4232/#4237: сервер проверяет пароль Django validate_password. Ссылка цела,
@@ -118,6 +122,8 @@ describe('SetPasswordForm — недействительная ссылка (#21
     const view = await submit();
 
     expect(await view.findByText('Пароль не соответствует требованиям')).toBeTruthy();
+    expect(view.getByPlaceholderText('Новый пароль').props.autoComplete).toBe('new-password');
+    expect(view.getByPlaceholderText('Подтвердите пароль').props.autoComplete).toBe('new-password');
     expect(view.queryByLabelText(GO_TO_LOGIN)).toBeNull();
     expect(view.queryByText(new RegExp(SERVER_MARKER))).toBeNull();
   });
@@ -135,8 +141,10 @@ describe('SetPasswordForm — недействительная ссылка (#21
     const view = await render(<SetPasswordForm />);
 
     expect(view.getByText('Ссылка недействительна или устарела')).toBeTruthy();
+    expect(view.queryByPlaceholderText('Новый пароль')).toBeNull();
+    expect(view.queryByPlaceholderText('Подтвердите пароль')).toBeNull();
     await fireEvent.press(view.getByLabelText(GO_TO_LOGIN));
-    expect(mockNavigate).toHaveBeenCalledWith('login');
+    expect(mockPush).toHaveBeenCalledWith('/login?mode=recover');
   });
 
   it('до гидратации токен ещё не прочитан (#2178) — ни текста про ссылку, ни кнопки', async () => {

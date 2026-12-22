@@ -12,6 +12,7 @@ import ThreadList from '@/components/messages/ThreadList';
 import ChatView from '@/components/messages/ChatView';
 import NewConversationPicker from '@/components/messages/NewConversationPicker';
 import EmptyState from '@/components/ui/EmptyState';
+import { Heading } from '@/components/ui/Typography';
 import { useThemedColors } from '@/hooks/useTheme';
 import { useResponsive } from '@/hooks/useResponsive';
 import { buildCanonicalUrl } from '@/utils/seo';
@@ -410,6 +411,7 @@ function MessagesScreenContent({ isAuthenticated, authReady, userId }: {
                         />
                     </React.Suspense>
                 )}
+                <Heading level={1} align="center">{i18nT('messages:app.tabs.messages.lichnye_soobscheniya_18511fc1')}</Heading>
                 <EmptyState
                     density="full"
                     icon="log-in"
@@ -530,6 +532,7 @@ function MessagesScreenContent({ isAuthenticated, authReady, userId }: {
             >
                 <View testID="messages-desktop-shell" style={styles.desktopContainer}>
                     {seoBlock}
+                    <Heading level={1} style={styles.pageHeading}>{i18nT('messages:app.tabs.messages.lichnye_soobscheniya_18511fc1')}</Heading>
                     <View style={[styles.desktopInner, { borderColor: colors.borderLight }]}>
                         {sidebar}
                         <View style={[styles.chatArea, { borderColor: colors.borderLight }]}>
@@ -561,6 +564,7 @@ function MessagesScreenContent({ isAuthenticated, authReady, userId }: {
             ]}
         >
             {seoBlock}
+            <Heading level={1} style={styles.pageHeading}>{i18nT('messages:app.tabs.messages.lichnye_soobscheniya_18511fc1')}</Heading>
             {showPicker ? (
                 <NewConversationPicker
                     users={users}

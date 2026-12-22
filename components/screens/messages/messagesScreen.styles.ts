@@ -2,6 +2,7 @@ import { StyleSheet, Platform } from 'react-native';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 
 export const styles = StyleSheet.create({
+    pageHeading: { position: 'absolute', width: 1, height: 1, overflow: 'hidden', opacity: 0 },
     mobileContainer: {
         flex: 1,
         minHeight: 0,

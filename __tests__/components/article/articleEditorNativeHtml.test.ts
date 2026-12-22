@@ -151,7 +151,7 @@ describe('native delayed photo bridge', () => {
           setSelection: (index: number, length: number) => { selection = { index, length } },
         }
       },
-      document: { addEventListener: (_event: string, fn: typeof listeners[string]) => { listeners.document = fn } },
+      document: { querySelector: () => null, addEventListener: (_event: string, fn: typeof listeners[string]) => { listeners.document = fn } },
       window: {
         addEventListener: (_event: string, fn: typeof listeners[string]) => { listeners.window = fn },
         ReactNativeWebView: { postMessage },
@@ -188,7 +188,7 @@ describe('native last input bridge', () => {
           getModule: () => null,
         }
       },
-      document: { addEventListener: jest.fn() },
+      document: { querySelector: () => null, addEventListener: jest.fn() },
       window: { addEventListener: jest.fn(), ReactNativeWebView: { postMessage } },
       setTimeout: (callback: () => void) => { const id = nextTimer++; timers.set(id, callback); return id },
       clearTimeout: (id: number) => timers.delete(id),

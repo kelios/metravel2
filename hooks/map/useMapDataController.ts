@@ -122,6 +122,7 @@ interface UseMapDataControllerResult {
   retryPlaceSearch: () => void;
   /** Поиск мест вдоль построенного маршрута упал; повтор — `refetchMapData`. */
   routeSearchFailed: boolean;
+  routeResultsConfirmed: boolean;
   /** #3567: `originName` — подпись города отправления для `source === 'origin'`. */
   radiusQuery: { radius: MapFilterValues['radius']; source: MapAnchorSource; originName?: string };
 }
@@ -187,6 +188,7 @@ export function useMapDataController(
     totalScope,
     radiusSearchStatus,
     routeSearchFailed,
+    routeResultsConfirmed,
     isLoading: loading,
     isFetching,
     isPlaceholderData,
@@ -267,6 +269,7 @@ export function useMapDataController(
     placeSearchStatus,
     retryPlaceSearch,
     routeSearchFailed,
+    routeResultsConfirmed: routeResultsConfirmed && !isDebouncingFilters,
     radiusQuery: {
       radius: debouncedFilterValues.radius,
       source: scopeAnchor.source,
@@ -291,6 +294,7 @@ export function useMapDataController(
     placeSearchStatus,
     retryPlaceSearch,
     routeSearchFailed,
+    routeResultsConfirmed,
     debouncedFilterValues.radius,
     hidePreviousRadius,
     unresolvedInvitation,

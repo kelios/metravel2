@@ -34,7 +34,8 @@ import {
 import { getWebCardWidth } from './AddressListItem/utils'
 import { resolveListDistanceOrigin, useNearbyPlacesOrder } from './TravelListPanel/nearbyOrder'
 import { translate as i18nT } from '@/i18n'
-import { formatRadiusValue } from '@/constants/mapConfig'
+import { ROUTE_CORRIDOR_KM } from '@/constants/mapDefaults'
+import { formatRadiusLabel, formatRadiusValue } from '@/constants/mapConfig'
 import { createCategoryLabelLookup, type CategoryOption } from './categoryName'
 import { qualifyMapPointCount, type MapPointCountScope } from '@/utils/mapPointCount'
 
@@ -65,6 +66,8 @@ type Props = {
   userLocation?: { latitude: number; longitude: number } | null
   /** Центр радиус-запроса: точка отсчёта расстояний, пока GPS неизвестен (#2776). */
   searchCenter?: { latitude: number; longitude: number } | null
+  routeStart?: { latitude: number; longitude: number } | null
+  routeSearchRetry?: () => void
   transportMode?: 'car' | 'bike' | 'foot'
   onToggleFavorite?: (id: string | number) => void
   favorites?: Set<string | number>
@@ -88,6 +91,8 @@ const TravelListPanel: React.FC<Props> = ({
   isRefreshing = false,
   userLocation,
   searchCenter,
+  routeStart,
+  routeSearchRetry,
   transportMode = 'car',
   onToggleFavorite,
   favorites = EMPTY_FAVORITES,
@@ -120,8 +125,8 @@ const TravelListPanel: React.FC<Props> = ({
   // #2776: расстояние у каждой карточки и порядок «ближе — выше, служебные
   // точки — после целей» (TravelListPanel/nearbyOrder.ts).
   const distanceOrigin = useMemo(
-    () => resolveListDistanceOrigin(userLocation, searchCenter),
-    [userLocation, searchCenter],
+    () => resolveListDistanceOrigin(userLocation, searchCenter, routeStart),
+    [userLocation, searchCenter, routeStart],
   )
   const orderedTravelsData = useNearbyPlacesOrder(travelsData, distanceOrigin, getTravelItemKey)
 
@@ -175,9 +180,9 @@ const TravelListPanel: React.FC<Props> = ({
   const footer = useMemo(() => {
     if (compactPreview) return null
     if (isLoading) return skeletonCards
-    if (!hasMore) return <Text style={styles.endText}>{i18nT('map:components.MapPage.TravelListPanel.eto_vse_mesta_poblizosti_202d27f3')}</Text>
+    if (!hasMore && !routeStart) return <Text style={styles.endText}>{i18nT('map:components.MapPage.TravelListPanel.eto_vse_mesta_poblizosti_202d27f3')}</Text>
     return null
-  }, [compactPreview, hasMore, isLoading, skeletonCards, styles.endText])
+  }, [compactPreview, hasMore, isLoading, routeStart, skeletonCards, styles.endText])
 
   // Карточки списка имеют детерминированную ширину: на web — getWebCardWidth
   // (capped, центрируется), на native растягиваются на всю ширину минус
@@ -193,7 +198,7 @@ const TravelListPanel: React.FC<Props> = ({
   )
 
   const listHeader = useMemo(() => {
-    if (!isMobile || !travelsData.length) return null
+    if ((!isMobile && !routeStart) || !travelsData.length) return null
     if (compactPreview) return null
     if (!showMobileSummary) return null
 
@@ -211,10 +216,10 @@ const TravelListPanel: React.FC<Props> = ({
       >
         <View style={styles.listHeaderTitleRow}>
           <Text pointerEvents="none" style={styles.listHeaderTitle}>
-            {i18nT('map:components.MapPage.TravelListPanel.mesta_ryadom_a41e7282')}</Text>
+            {routeStart ? i18nT('map:routeList.title') : i18nT('map:components.MapPage.TravelListPanel.mesta_ryadom_a41e7282')}</Text>
           <View pointerEvents="none" style={styles.listHeaderCountChip}>
             <Text style={styles.listHeaderCountChipText}>
-              {qualifyMapPointCount(hasRadiusContext ? i18nT('map:components.MapPage.TravelListPanel.value1_km_ff41a766', { value1: placesCountLabel, value2: placesWord, value3: formatRadiusValue(currentRadiusKm) }) : `${placesCountLabel} ${placesWord}`, totalScope ?? (totalCount == null ? 'loaded' : 'radius'))}
+              {qualifyMapPointCount(routeStart ? i18nT('map:routeList.corridorSummary', { countLabel: placesCountLabel, placesWord, corridor: formatRadiusLabel(ROUTE_CORRIDOR_KM) }) : hasRadiusContext ? i18nT('map:components.MapPage.TravelListPanel.value1_km_ff41a766', { value1: placesCountLabel, value2: placesWord, value3: formatRadiusValue(currentRadiusKm) }) : `${placesCountLabel} ${placesWord}`, totalScope ?? (totalCount == null ? 'loaded' : 'radius'))}
             </Text>
           </View>
           {onOpenFilters && (
@@ -238,7 +243,7 @@ const TravelListPanel: React.FC<Props> = ({
           {i18nT('map:components.MapPage.TravelListPanel.nazhmite_na_kartochku_chtoby_sfokusirovat_ka_9ec94a60')}</Text>
       </View>
     )
-  }, [compactPreview, currentRadiusKm, headerWidthStyle, isMobile, onOpenFilters, showMobileSummary, styles, themeColors, totalCount, totalScope, travelsData.length])
+  }, [compactPreview, currentRadiusKm, routeStart, headerWidthStyle, isMobile, onOpenFilters, showMobileSummary, styles, themeColors, totalCount, totalScope, travelsData.length])
 
   const refreshControl = useMemo(
     () =>
@@ -255,6 +260,11 @@ const TravelListPanel: React.FC<Props> = ({
 
   if (!travelsData || travelsData.length === 0) {
     if (isLoading) return skeletonCards
+    if (routeStart && routeSearchRetry) return (
+      <EmptyState density="compact" variant="error" icon="map-pin" testID="travel-list-route-search-error"
+        title={i18nT('map:placeSearch.error')}
+        action={{ label: i18nT('map:placeSearch.retry'), onPress: routeSearchRetry, testID: 'travel-list-route-search-retry' }} />
+    )
     const moreActions: EmptyStateAction[] = []
     if (onOpenFilters) {
       moreActions.push({
@@ -270,7 +280,7 @@ const TravelListPanel: React.FC<Props> = ({
         testID: 'empty-back-to-map',
       })
     }
-    const hasActions = Boolean(onExpandRadius || onResetFilters || moreActions.length > 0)
+    const hasActions = Boolean((!routeStart && onExpandRadius) || onResetFilters || moreActions.length > 0)
     return (
       <EmptyState
         density="compact"
@@ -284,7 +294,7 @@ const TravelListPanel: React.FC<Props> = ({
             : i18nT('map:components.MapPage.TravelListPanel.EmptyState.v_etoy_oblasti_net_mest_po_tekuschim_filtram_4a50e9a9')
         }
         action={
-          onExpandRadius
+          !routeStart && onExpandRadius
             ? {
                 label: i18nT('map:components.MapPage.TravelListPanel.EmptyState.uvelichit_radius_poiska_527c2df0'),
                 onPress: onExpandRadius,

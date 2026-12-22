@@ -49,6 +49,7 @@ export const MapMobileLayout: React.FC<MapMobileLayoutProps> = ({
   isLoading,
   isRefreshing,
   coordinates,
+  routeStart,
   radiusSummary,
   transportMode,
   buildRouteTo,
@@ -535,7 +536,7 @@ export const MapMobileLayout: React.FC<MapMobileLayoutProps> = ({
     showAllPlacesButton, routeSearchRetry,
   } = useMapMobilePointSummary({
     activeRadius, radiusSummary, totalCount, loadedCount: travelsData.length, filtersContextProps,
-    routeMode, sheetState, hasSelectedPlace, activePopover, activeFilterItems,
+    routeMode, hasRouteCorridor: Boolean(routeStart), sheetState, hasSelectedPlace, activePopover, activeFilterItems,
     onRemoveActiveFilter, onShowAllPlaces, hasActiveFilters,
   })
   const filtersLoadingFallback = useMemo(
@@ -573,7 +574,7 @@ export const MapMobileLayout: React.FC<MapMobileLayoutProps> = ({
                 отдаёт заголовку всю ширину ряда при любом масштабе шрифта. */}
             <View style={styles.sheetListTitleBlock}>
               <RNText style={styles.sheetListTitle} numberOfLines={1}>
-                {i18nT('map:components.MapPage.MapMobileLayout.mesta_ryadom_ef2216b7')}
+                {routeStart ? i18nT('map:routeList.title') : i18nT('map:components.MapPage.MapMobileLayout.mesta_ryadom_ef2216b7')}
               </RNText>
               <RNText style={styles.sheetListSummaryText} numberOfLines={2}>
                 {listHeaderSummaryText}
@@ -620,6 +621,7 @@ export const MapMobileLayout: React.FC<MapMobileLayoutProps> = ({
           isLoading={isLoading}
           isRefreshing={isRefreshing}
           coordinates={coordinates}
+          routeStart={routeStart}
           userLocation={userLocation}
           transportMode={transportMode}
           onToggleFavorite={onToggleFavorite}

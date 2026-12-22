@@ -84,6 +84,19 @@ describe('TravelListItem DOM hover boundary with a portal', () => {
     })
   }
 
+  it('never exposes a draft sentinel in a clickable link and preserves its route ID', async () => {
+    const deletion = jest.fn();
+    await renderItem({ travel: { ...travel, id: 42, name: '__draft_placeholder__name__-fixture' }, nameCardActions: true, onDeletePress: deletion });
+    const anchor = node('[data-testid="travel-card-link"]');
+    expect(anchor.getAttribute('href')).toContain('/travel/42');
+    expect(anchor.getAttribute('aria-label')).toContain('Без названия');
+    expect(anchor.getAttribute('aria-label')).not.toContain('__draft_placeholder__');
+    expect(container.textContent).toContain('Заполните название');
+    expect(node('[aria-label="Удалить: Без названия (#42)"]')).toBeTruthy();
+    expect(node('[aria-label="Редактировать: Без названия (#42)"]')).toBeTruthy();
+    expect(deletion).not.toHaveBeenCalled();
+  });
+
   it('names the link and individual badges, and removes stale badges on recycling', async () => {
     await renderItem({ travel: { ...travel, companions: [4, 5, 9, 10] } })
     const anchor = node('[data-testid="travel-card-link"]')

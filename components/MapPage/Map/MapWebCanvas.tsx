@@ -1,3 +1,4 @@
+import { ROUTE_CORRIDOR_KM } from '@/constants/mapDefaults'
 import type { RouteResultPublisher } from '@/types/route';
 import React, { useCallback, useEffect, useMemo, useRef } from 'react'
 import { ActivityIndicator, Platform, Text, View } from 'react-native'
@@ -105,7 +106,7 @@ export const NoPointsMessage: React.FC = () => (
     accessible
     accessibilityRole="text"
   >
-    <Text>{i18nT('map:components.MapPage.Map.MapWebCanvas.marshrut_postroen_vdol_marshruta_net_dostupn_e78cba4e')}</Text>
+    <Text>{i18nT('map:components.MapPage.Map.MapWebCanvas.marshrut_postroen_vdol_marshruta_net_dostupn_e78cba4e', { value1: ROUTE_CORRIDOR_KM })}</Text>
   </View>
 )
 

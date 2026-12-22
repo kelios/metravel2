@@ -5,6 +5,7 @@ import {
   buildListTravelInitialFilter,
   normalizeListTravelParam,
 } from '../listTravelBaseModel'
+import { RELEVANCE_SORT_ID } from '../utils/catalogSort'
 
 export function useListTravelInitialFilter() {
   const params = useLocalSearchParams<{
@@ -110,5 +111,8 @@ export function useListTravelInitialFilter() {
     pSort,
   ]);
 
-  return { user_id, normalizedSearchParam, initialFilter };
+  // Retain explicit URL provenance for the remembered-sort policy, even when
+  // the invalid value is normalized to an empty (relevance) filter.
+  const urlSortParam = pSort === undefined ? '' : normalizeListTravelParam(pSort)?.trim() || RELEVANCE_SORT_ID;
+  return { user_id, normalizedSearchParam, initialFilter, urlSortParam };
 }

@@ -310,6 +310,15 @@ describe('ArticleEditor.ios Component', () => {
     expect(mockOnChange).toHaveBeenCalledTimes(1);
   });
 
+  it('reports an anchor rejection from WebView instead of silently succeeding', async () => {
+    const { getByTestId } = await renderComponent();
+    await fireEvent(getByTestId('editor-webview'), 'message', {
+      nativeEvent: { data: JSON.stringify({ type: 'anchor-insert-error' }) },
+    });
+    expect(showToast).toHaveBeenCalledWith(expect.objectContaining({ type: 'error' }));
+    expect(mockOnChange).not.toHaveBeenCalled();
+  });
+
   it('should include anchor insertion snippet in the editor HTML template', async () => {
     const { getByTestId } = await renderComponent();
 
@@ -385,7 +394,7 @@ describe('ArticleEditor.ios Component', () => {
     jest.useRealTimers();
   });
 
-  it('should request permission and upload an image when WebView requests it', async () => {
+  it('opens the system picker without a broad photo-library permission request', async () => {
     const { getByTestId } = await renderComponent();
     const webView = getByTestId('editor-webview');
 
@@ -396,7 +405,7 @@ describe('ArticleEditor.ios Component', () => {
     });
 
     await waitFor(() => {
-      expect(ImagePicker.requestMediaLibraryPermissionsAsync as jest.Mock).toHaveBeenCalled();
+      expect(ImagePicker.requestMediaLibraryPermissionsAsync as jest.Mock).not.toHaveBeenCalled();
       expect(ImagePicker.launchImageLibraryAsync as jest.Mock).toHaveBeenCalledWith({
         mediaTypes: ['images'],
         allowsEditing: true,
@@ -455,27 +464,24 @@ describe('ArticleEditor.ios Component', () => {
     });
   });
 
-  it('should handle permission denial gracefully', async () => {
+  it.each(['denied', 'limited'])('uploads the system-selected photo when broad access is %s', async (status) => {
     (ImagePicker.requestMediaLibraryPermissionsAsync as jest.Mock).mockResolvedValueOnce({
-      status: 'denied',
-      granted: false,
-      canAskAgain: true,
+      status,
+      granted: status === 'limited',
+      canAskAgain: false,
       expires: 'never',
     });
     const { getByTestId } = await renderComponent();
-
     await fireEvent(getByTestId('editor-webview'), 'message', {
-      nativeEvent: {
-        data: JSON.stringify({ type: 'request-image-upload' }),
-      },
+      nativeEvent: { data: JSON.stringify({ type: 'request-image-upload' }) },
     });
-
     await waitFor(() => {
-      expect(showToast).toHaveBeenCalledTimes(1);
-      expect(Alert.alert).not.toHaveBeenCalled();
-      expect(ImagePicker.launchImageLibraryAsync as jest.Mock).not.toHaveBeenCalled();
-      expect(uploadImage as jest.Mock).not.toHaveBeenCalled();
+      expect(ImagePicker.requestMediaLibraryPermissionsAsync).not.toHaveBeenCalled();
+      expect(ImagePicker.launchImageLibraryAsync).toHaveBeenCalledTimes(1);
+      expect(uploadImage).toHaveBeenCalledTimes(1);
+      expect(mockWebViewPostMessage).toHaveBeenCalledWith(expect.stringContaining('insert-image'));
     });
+    (ImagePicker.requestMediaLibraryPermissionsAsync as jest.Mock).mockReset().mockResolvedValue({ status: 'granted', granted: true });
   });
 
   it('should handle upload error gracefully', async () => {

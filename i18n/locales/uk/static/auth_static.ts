@@ -85,6 +85,7 @@ export const authStaticResources = {
   "registration.passwordRequirements": "Не менше 8 символів, зокрема велика й мала латинські літери та цифра.",
   "password.changeFailed": "Помилка при зміні пароля",
   "password.goToLogin": "Перейти до входу",
+  "password.requestNewLink": "Запросити нове посилання",
   "utils.registrationPasswordStrength.silnyy_ac37343d": "Сильний",
   "utils.registrationPasswordStrength.slabyy_14e7800f": "Слабкий",
   "utils.registrationPasswordStrength.sredniy_5f9e23d5": "Середній",

@@ -10,6 +10,9 @@ import type { useThemedColors } from '@/hooks/useTheme';
 import type { createSettingsStyles } from '@/components/screens/settings/settings.styles';
 import type { PreferredMessenger } from '@/api/telegramLink';
 import { translate as i18nT } from '@/i18n'
+import RadioPressable from '@/components/ui/RadioPressable'
+import { handleWebViewRadioGroupKeyDown } from '@/components/ui/SelectionGroup'
+import { webAccessibilityProps } from '@/utils/webProps'
 
 
 type Colors = ReturnType<typeof useThemedColors>;
@@ -182,6 +185,8 @@ export default function ProfileSection({
                     <Text style={styles.fieldLabel}>{i18nT('profile:components.settings.ProfileSection.youtube_29434c67')}</Text>
                     <TextInput
                         value={youtube}
+                        accessibilityLabel={i18nT('profile:components.settings.ProfileSection.youtube_29434c67')}
+                        autoComplete="url"
                         onChangeText={setYoutube}
                         style={styles.input}
                         placeholder={i18nT('profile:components.settings.ProfileSection.ssylka_20804010')}
@@ -193,6 +198,8 @@ export default function ProfileSection({
                     <Text style={styles.fieldLabel}>{i18nT('profile:components.settings.ProfileSection.instagram_d26e2d37')}</Text>
                     <TextInput
                         value={instagram}
+                        accessibilityLabel={i18nT('profile:components.settings.ProfileSection.instagram_d26e2d37')}
+                        autoComplete="url"
                         onChangeText={setInstagram}
                         style={styles.input}
                         placeholder={i18nT('profile:components.settings.ProfileSection.ssylka_20804010')}
@@ -204,6 +211,8 @@ export default function ProfileSection({
                     <Text style={styles.fieldLabel}>{i18nT('profile:components.settings.ProfileSection.twitter_8c8cc55b')}</Text>
                     <TextInput
                         value={twitter}
+                        accessibilityLabel={i18nT('profile:components.settings.ProfileSection.twitter_8c8cc55b')}
+                        autoComplete="url"
                         onChangeText={setTwitter}
                         style={styles.input}
                         placeholder={i18nT('profile:components.settings.ProfileSection.ssylka_20804010')}
@@ -215,6 +224,8 @@ export default function ProfileSection({
                     <Text style={styles.fieldLabel}>{i18nT('profile:components.settings.ProfileSection.vk_97b4803e')}</Text>
                     <TextInput
                         value={vk}
+                        accessibilityLabel={i18nT('profile:components.settings.ProfileSection.vk_97b4803e')}
+                        autoComplete="url"
                         onChangeText={setVk}
                         style={styles.input}
                         placeholder={i18nT('profile:components.settings.ProfileSection.ssylka_20804010')}
@@ -295,22 +306,23 @@ export default function ProfileSection({
             <View
                 style={styles.themeOptions}
                 accessibilityRole="radiogroup"
+                onKeyDown={Platform.OS === 'web' ? handleWebViewRadioGroupKeyDown : undefined}
                 accessibilityLabel={i18nT('profile:components.settings.ProfileSection.predpochitaemyy_messendzher_8ed5608e')}
             >
-                {messengerOptions.map((option) => {
+                {messengerOptions.map((option, index) => {
                     const isSelected = preferredMessenger === option.value;
                     return (
-                        <Pressable
+                        <RadioPressable
                             key={option.value}
-                            onPress={() => changePreferredMessenger(option.value)}
+                            onSelect={() => changePreferredMessenger(option.value)}
                             disabled={telegramBusy}
                             style={({ pressed }) => [
                                 styles.themeOption,
                                 isSelected && styles.themeOptionActive,
                                 pressed && styles.themeOptionPressed,
                             ]}
-                            accessibilityRole="radio"
-                            accessibilityState={{ selected: isSelected }}
+                            accessibilityState={{ checked: isSelected, disabled: telegramBusy }}
+                            {...(Platform.OS === 'web' ? webAccessibilityProps({ tabIndex: !telegramBusy && (isSelected || (preferredMessenger == null && index === 0)) ? 0 : -1 }) : {})}
                             accessibilityLabel={option.label}
                             {...Platform.select({ web: { cursor: 'pointer' } })}
                         >
@@ -320,7 +332,7 @@ export default function ProfileSection({
                             {isSelected ? (
                                 <Feather name="check" size={16} color={colors.primaryDark} />
                             ) : null}
-                        </Pressable>
+                        </RadioPressable>
                     );
                 })}
             </View>

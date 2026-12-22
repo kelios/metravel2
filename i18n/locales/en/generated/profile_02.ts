@@ -89,6 +89,7 @@ export const profileGenerated2 = {
   "components.settings.DataManagementSection.ochistit_hochu_poehat_cdf8d757": "Clear \"I want to go\"",
   "components.settings.DataManagementSection.ochistit_istoriyu_45d708bd": "Clear history",
   "components.settings.DataManagementSection.ochistit_istoriyu_prosmotrov_6649b434": "Clear browsing history",
+  "components.settings.DataManagementSection.serverCount": "On server: {{value1}} (local items may not be included)",
   "components.settings.DataManagementSection.sht_345a19d5": "{{value1}} pcs.",
   "components.settings.DataOwnershipSection.eksport_i_udalenie_vashih_dannyh_4ea20ef6": "Export and delete your data",
   "components.settings.DataOwnershipSection.eksportirovat_moi_dannye_5dbf40a3": "Export my data",

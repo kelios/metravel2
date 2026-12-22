@@ -165,7 +165,7 @@ export const mapGenerated1 = {
   "components.MapPage.Map.nativeWebView.elevationPrefix": "Wysokość: {{value1}} m",
   "components.MapPage.Map.nativeWebView.forestCamping": "Zanocuj w lesie",
   "components.MapPage.Map.mapLinks.koordinaty_value1_b9100be5": "Współrzędne: {{value1}}",
-  "components.MapPage.Map.MapWebCanvas.marshrut_postroen_vdol_marshruta_net_dostupn_e78cba4e": "Trasa została zbudowana. Na trasie w promieniu 2 km nie ma dostępnych punktów.",
+  "components.MapPage.Map.MapWebCanvas.marshrut_postroen_vdol_marshruta_net_dostupn_e78cba4e": "Trasa została wyznaczona. Brak dostępnych punktów wzdłuż trasy. Szerokość korytarza w każdą stronę: {{value1}} km.",
   "components.MapPage.Map.MapWebCanvas.zagruzka_karty_a34fdf7a": "Ładowanie mapy",
   "components.MapPage.Map.PlacePopupCard.FullscreenImageViewer.zakryt_foto_58834efa": "Zamknij zdjęcie",
   "components.MapPage.Map.PlacePopupCard.FullscreenPopupOverlay.otkryt_foto_na_ves_ekran_b1a08a55": "Otwórz zdjęcie na pełnym ekranie",

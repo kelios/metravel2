@@ -370,6 +370,7 @@ export function useMapController({
     placeSearchStatus,
     retryPlaceSearch,
     routeSearchFailed,
+    routeResultsConfirmed,
   } = dataController;
 
   const categorySelection = useMemo(
@@ -603,6 +604,7 @@ export function useMapController({
       // the view to the loaded points only when they are the whole result set.
       travelsTotal: travelsTotalForFit,
       initialResultsSettled,
+      routeResultsConfirmed,
       coordinates: mapPanelCoordinates,
       coordinatesAreFallback: mapPanelCoordinatesAreFallback,
       userLocation,
@@ -639,6 +641,7 @@ export function useMapController({
       viewingInvitation,
       travelsTotalForFit,
       initialResultsSettled,
+      routeResultsConfirmed,
       mapPanelCoordinates,
       mapPanelCoordinatesAreFallback,
       routePoints,

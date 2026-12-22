@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, StyleSheet, ActivityIndicator, Image } from 'react-native';
 import { Button, Card } from '@/ui/paper';
+import { Heading } from '@/components/ui/Typography';
 import { useIsFocused, useRouter } from 'expo-router';
 import { confirmAccount } from '@/api/auth';
 import { useAuth } from '@/context/AuthContext';
@@ -157,6 +158,7 @@ export default function AccountConfirmation() {
             <View style={styles.backgroundScrim} />
             <View style={styles.contentContainer}>
                 <Card style={styles.card}>
+                    <Heading level={1} align="center" style={{ marginBottom: 12 }}>{t('auth:app.tabs.accountconfirmation.podtverzhdenie_uchetnoy_zapisi_0b22626c')}</Heading>
                     {hash === null || loading ? (
                         <ActivityIndicator size="large" color={colors.primaryDark} />
                     ) : currentError ? (

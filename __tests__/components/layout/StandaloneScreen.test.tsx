@@ -63,11 +63,13 @@ describe('StandaloneScreen — верхний край экранов вне о�
     useAuth.mockReturnValue({ isAuthenticated: false, authReady: true, userId: null })
     const guest = await render(<Screen />)
     expect(safeAreaEdges()).toEqual([['top', 'left', 'right', 'bottom']])
+    expect(screen.getAllByRole('header').filter(node => node.props['aria-level'] === 1)).toHaveLength(1)
     await guest.unmount()
 
     useAuth.mockReturnValue({ isAuthenticated: true, authReady: true, userId: '1' })
     await render(<Screen />)
     expect(safeAreaEdges()).toEqual([['top', 'left', 'right', 'bottom']])
+    expect(screen.getAllByRole('header').filter(node => node.props['aria-level'] === 1)).toHaveLength(1)
   })
 
   it('экран ошибки без шапки тоже лежит в контейнере', async () => {

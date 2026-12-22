@@ -17,10 +17,19 @@ export const CATALOG_PROXIMITY_SORT_IDS = [DISTANCE_SORT_ID, RELEVANCE_SORT_ID] 
 
 export type DistanceSortOrigin = { lat: number; lng: number }
 
+// Keep legacy supported server presets too: a pasted old link remains valid.
+// This mirrors TravelsCommonViewMixin.SORT_PRESETS in the backend.
+const SERVER_SORT_IDS = new Set([
+  'newest', 'oldest', 'popular_desc', 'popular_asc', 'updated_desc', 'updated_asc',
+  'created_desc', 'created_asc', 'name_asc', 'name_desc', 'year_desc', 'year_asc',
+  'budget_desc', 'budget_asc', 'days_desc', 'days_asc', 'people_desc', 'people_asc',
+  'rating_desc', 'rating_asc', DISTANCE_SORT_ID,
+])
+
 /** Клиентский id «По релевантности» в фильтр не пишется: это сброс `sort`. */
 export const normalizeCatalogSortValue = (value: unknown): string => {
   const id = typeof value === 'string' ? value.trim() : ''
-  return id === RELEVANCE_SORT_ID ? '' : id
+  return SERVER_SORT_IDS.has(id) ? id : ''
 }
 
 /**
@@ -70,12 +79,12 @@ export function readRememberedCatalogSort(): string | null {
   if (storage) {
     try {
       const stored = storage.getItem(SESSION_KEY)
-      if (stored !== null) return stored
+      if (stored !== null) return normalizeCatalogSortValue(stored)
     } catch {
       // хранилище недоступно — остаётся память процесса
     }
   }
-  return memorySort
+  return memorySort === null ? null : normalizeCatalogSortValue(memorySort)
 }
 
 export function rememberCatalogSort(value: unknown): void {
@@ -124,7 +133,7 @@ export function resolveActiveSortId(
   optionIds: readonly string[],
   fallback: string,
 ): string {
-  const id = typeof value === 'string' ? value.trim() : ''
+  const id = normalizeCatalogSortValue(value)
   if (id) return id
   return optionIds.includes(RELEVANCE_SORT_ID) ? RELEVANCE_SORT_ID : fallback
 }

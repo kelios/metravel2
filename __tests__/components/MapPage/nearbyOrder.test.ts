@@ -29,6 +29,17 @@ describe('nearby list origin (#2776)', () => {
     expect(resolveListDistanceOrigin(null, null)).toBeNull()
   })
 
+  it('uses the Krakow route start rather than a Minsk search center or GPS', () => {
+    const krakow = { latitude: 50.068, longitude: 19.947 }
+    const route = resolveListDistanceOrigin(MINSK, MINSK, krakow)
+    expect(route).toEqual({ ...krakow, kind: 'routeStart' })
+    expect(formatDistanceFromOrigin('1 км', 'routeStart')).toBe('1 км от начала маршрута')
+    const near = { id: 1, lat: 50.067, lng: 19.947 }
+    const far = { id: 2, lat: 50.02, lng: 19.96 }
+    expect(sortNearbyPlaces([far, near], route)).toEqual([near, far])
+    expect(resolveListDistanceOrigin(null, MINSK, null)).toEqual({ ...MINSK, kind: 'searchCenter' })
+  })
+
   it('names the origin inside one localized phrase', () => {
     expect(formatDistanceFromOrigin('12 км', 'user')).toBe('12 км от вас')
     expect(formatDistanceFromOrigin('12 км', 'searchCenter')).toBe('12 км от центра поиска')

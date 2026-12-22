@@ -69,6 +69,7 @@ type MapScreenDesktopProps = {
   currentRadius: string | number
   /** Центр радиус-запроса — точка отсчёта расстояний списка без GPS (#2776). */
   coordinates: any
+  routeStart?: { latitude: number; longitude: number } | null
   userLocation?: { latitude: number; longitude: number } | null
   transportMode: any
   isConnected: boolean
@@ -126,6 +127,7 @@ export function MapScreenDesktopChrome({
   travelsCount,
   currentRadius,
   coordinates,
+  routeStart,
   userLocation,
   transportMode,
   panelHeading,
@@ -347,6 +349,8 @@ export function MapScreenDesktopChrome({
                      currentRadiusKm={currentRadius}
                     userLocation={userLocation ?? null}
                     searchCenter={coordinates}
+                    routeStart={routeStart}
+                    routeSearchRetry={filtersPanelProps?.contextValue?.routeSearch?.retry}
                     transportMode={transportMode}
                     onResetFilters={handleClearAllFilters}
                     onExpandRadius={handleExpandRadius}

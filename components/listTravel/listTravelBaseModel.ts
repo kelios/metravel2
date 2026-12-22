@@ -7,6 +7,7 @@ import { BREAKPOINTS } from './utils/listTravelConstants'
 import type { FilterState } from './utils/listTravelTypes'
 import { isQuickFilterDuration } from './utils/quickFilters'
 import { normalizeCatalogYear } from './utils/catalogYear'
+import { normalizeCatalogSortValue } from './utils/catalogSort'
 
 export function buildCardsGridDynamicStyle(cardsGridStyle: ViewStyle, gapSize: number): ViewStyle[] {
   const styleArray: ViewStyle[] = [cardsGridStyle]
@@ -191,7 +192,8 @@ export function buildListTravelInitialFilter(params: SearchParams) {
   if (categories) filter.categories = parseIdOrNameList(categories)
   if (overNightsStay) filter.over_nights_stay = overNightsStay.split(',').map(Number).filter(Boolean)
   if (categoryTravelAddress) filter.categoryTravelAddress = parseIdOrNameList(categoryTravelAddress)
-  if (sort) filter.sort = sort
+  // Explicit invalid/relevance links reset an existing sort without adding an active condition.
+  if (params.sort !== undefined) filter.sort = normalizeCatalogSortValue(sort)
   if (companions) filter.companions = companions.split(',').map(Number).filter(Boolean)
   if (complexity) filter.complexity = complexity.split(',').map(Number).filter(Boolean)
   if (month) filter.month = month.split(',').map(Number).filter(Boolean)

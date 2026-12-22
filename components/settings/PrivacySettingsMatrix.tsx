@@ -12,6 +12,9 @@ import {
     type PrivacyAudience,
 } from '@/api/privacy';
 import { translate as i18nT } from '@/i18n'
+import RadioPressable from '@/components/ui/RadioPressable'
+import { handleWebViewRadioGroupKeyDown } from '@/components/ui/SelectionGroup'
+import { webAccessibilityProps } from '@/utils/webProps'
 
 
 const createContentLabels = (): Record<PrivacyContentType, { title: string; meta: string; icon: keyof typeof Feather.glyphMap }> => ({
@@ -96,29 +99,30 @@ export default function PrivacySettingsMatrix({ showHeading = false }: Props) {
                         <View
                             style={styles.segmentRow}
                             accessibilityRole="radiogroup"
+                            onKeyDown={Platform.OS === 'web' ? handleWebViewRadioGroupKeyDown : undefined}
                             accessibilityLabel={i18nT('profile:components.settings.PrivacySettingsMatrix.auditoriya_value1_14cb181a', { value1: meta.title })}
                         >
                             {PRIVACY_AUDIENCES.map((audience) => {
                                 const isActive = selected === audience;
                                 return (
-                                    <Pressable
+                                    <RadioPressable
                                         key={audience}
-                                        onPress={() => setAudience(contentType, audience)}
+                                        onSelect={() => setAudience(contentType, audience)}
                                         disabled={isSaving}
                                         style={[
                                             styles.segment,
                                             isActive && styles.segmentActive,
                                             globalFocusStyles.focusable,
                                         ]}
-                                        accessibilityRole="radio"
-                                        accessibilityState={{ selected: isActive, disabled: isSaving }}
+                                        accessibilityState={{ checked: isActive, disabled: isSaving }}
+                                        {...(Platform.OS === 'web' ? webAccessibilityProps({ tabIndex: isActive && !isSaving ? 0 : -1 }) : {})}
                                         accessibilityLabel={audienceLabels[audience]}
                                         {...Platform.select({ web: { cursor: 'pointer' } })}
                                     >
                                         <Text style={[styles.segmentText, isActive && styles.segmentTextActive]}>
                                             {audienceLabels[audience]}
                                         </Text>
-                                    </Pressable>
+                                    </RadioPressable>
                                 );
                             })}
                         </View>
