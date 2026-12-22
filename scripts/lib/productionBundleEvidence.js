@@ -19,7 +19,7 @@ const SAFE_FLAGS = ['NODE_ENV', 'BABEL_ENV', 'EXPO_ENV', 'METRAVEL_WEB_OUTPUT', 
   'EXPO_PUBLIC_AI_SIMILAR_SOURCE', 'EXPO_PUBLIC_QUEST_LOCALE_HUBS', 'EXPO_PUBLIC_IS_LOCAL_API',
   'EXPO_PUBLIC_E2E_SCREENSHOT_MODE', 'EXPO_PUBLIC_SHOW_DEVTOOLS', 'EXPO_PUBLIC_AI_ASSISTANT']
 const SAFE_VALUES = new Set(['production', 'prod', 'server', 'static', 'service', 'true', 'false', '1', '0', ''])
-const BROWSER_ROOTS = /^(?:app|components|hooks|context|constants|utils|i18n|api|services|stores|types|screens|data|assets|metro-stubs|patches)\//
+const BROWSER_ROOTS = ['app', 'components', 'hooks', 'context', 'constants', 'utils', 'i18n', 'api', 'services', 'stores', 'types', 'screens', 'data', 'assets', 'metro-stubs', 'patches']
 const BROWSER_FILES = new Set(['entry.js', 'app.json', 'app.config.js', 'metro.config.js', 'babel.config.js', 'package.json', 'yarn.lock', 'tsconfig.json',
   'scripts/lib/granularChunkMerge.js', 'scripts/lib/scopedModuleIdFactory.js', 'scripts/lib/webChunkMetadataCodec.js', 'scripts/lib/webChunkMetadataRuntime.js',
   'scripts/lib/webMinifierConfig.js', 'scripts/lib/webOutput.js', 'scripts/lib/webRuntimeBrotli.js',
@@ -54,9 +54,39 @@ function verifyCompilerEnvironment(cwd, env) {
 }
 
 function browserInputFingerprint(cwd, revision = 'HEAD') {
-  const rows = git(cwd, ['ls-tree', '-r', revision]).split('\n').filter((row) => {
+  // Select only the existing browser input roots/files. Do not pipe the whole
+  // growing Git tree through Node's default 1 MiB synchronous output buffer.
+  // Keep the original ls-tree text format, traversal order and final filter:
+  // pathspec can also match a file at a root or a subtree at an exact file path.
+  const readTree = (paths, recursive = true) => {
+    try {
+      return execFileSync('git', ['ls-tree', ...(recursive ? ['-r'] : []), revision, '--', ...paths], {
+        cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 32 * 1024 * 1024,
+      })
+    } catch { throw new Error('Unable to read complete Git browser input tree') }
+  }
+  // Include scripts as a root, not just its exact whitelisted files: the old
+  // complete-tree trim() could turn a globally final trailing-space filename
+  // into an exact whitelisted script path. Keep the final whitelist unchanged.
+  const inputPrefixes = [...new Set([...BROWSER_FILES].map(file => file.split('/')[0]))]
+  let output = readTree([...BROWSER_ROOTS, ...inputPrefixes, 'config'])
+  // A root-level exact filename with literal trailing whitespace is not in the
+  // narrowed pathspec either. A cheap nonrecursive root listing detects this
+  // possible historical edge without listing unrelated documentation trees.
+  const rootRows = readTree([], false).split('\n')
+  const possibleTrimmedRootFile = rootRows.some(row => {
     const file = row.split('\t')[1]
-    return file && (BROWSER_ROOTS.test(file) || BROWSER_FILES.has(file)
+    return file && file.trimEnd() !== file && BROWSER_FILES.has(file.trimEnd())
+  })
+  // Historical trim() applied to the last row of the complete tree. If Git
+  // emits literal trailing whitespace at the end of our narrowed output, or
+  // an exact root name could have been omitted, only the full tree can prove
+  // the exact legacy behavior. Rare fallback is likewise bounded, fail closed.
+  const lastRow = output.replace(/\n$/, '').split('\n').pop() || ''
+  if (possibleTrimmedRootFile || lastRow.trimEnd() !== lastRow) output = readTree([])
+  const rows = output.trim().split('\n').filter((row) => {
+    const file = row.split('\t')[1]
+    return file && (BROWSER_ROOTS.some(root => file.startsWith(`${root}/`)) || BROWSER_FILES.has(file)
       || file.startsWith('config/') && file !== 'config/bundle-budget.json'
         && file !== 'config/bundle-growth-policy.json' && !file.startsWith('config/bundle-growth/'))
   })

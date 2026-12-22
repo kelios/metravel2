@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import zlib from 'node:zlib'
 import { createHash } from 'node:crypto'
+import { execFileSync } from 'node:child_process'
 import { makeTempDir, removeDir, runCli } from './cli-test-utils'
 
 const { captureContext, archiveEvidence, CONTEXT_FILE, browserInputFingerprint, validateCalibrationReference, shapeContext, resolveCompilerEnvironment, verifyCompilerEnvironment } = require('../../scripts/lib/productionBundleEvidence')
@@ -156,6 +157,65 @@ describe('canonical public bundle evidence', () => {
     const { reference, budget } = calibration('historical-canonical-report-with-parity-proof')
     reference[field] = field === 'raw_artifacts_retained' ? true : null
     expect(() => validateCalibrationReference(reference, budget)).toThrow('Invalid canonical bundle calibration reference')
+  })
+
+  it('fingerprints only the legacy browser rows even with a Git tree beyond the default buffer', () => {
+    const cwd = makeTempDir('browser-tree-fingerprint-')
+    try {
+      const git = (args: string[], input?: string) => execFileSync('git', args, {
+        cwd, env: { ...process.env, ...GIT_ENV }, input, encoding: 'utf8', maxBuffer: 4 * 1024 * 1024,
+        stdio: ['pipe', 'pipe', 'pipe'],
+      })
+      git(['init', '-q'])
+      const blob = git(['hash-object', '-w', '--stdin'], 'synthetic browser input').trim()
+      const tree = (entries: string) => git(['mktree'], entries).trim()
+      const entry = (name: string) => `100644 blob ${blob}\t${name}\n`
+      const subtree = (name: string, id: string) => `040000 tree ${id}\t${name}\n`
+      const app = tree(entry('index.tsx') + entry('quoted-ü.tsx'))
+      const growth = tree(entry('assistant-off.json'))
+      const config = tree(entry('bundle-budget.json') + entry('bundle-growth-policy.json') + subtree('bundle-growth', growth) + entry('actual.json'))
+      const scripts = tree(subtree('lib', tree(entry('webCompilerEnvironment.js') + entry('webCompilerEnvironment.js.bak'))) + entry('build-web-safe.js'))
+      const browser = subtree('app', app) + subtree('config', config) + subtree('scripts', scripts)
+        + entry('package.json') + entry('package.json.bak') + entry('apps') + entry('assets')
+      const small = tree(browser)
+      // Same exact original filter as the historical implementation, including
+      // Git's quoted filenames, order, and release-only config exclusions.
+      const legacy = (revision: string) => createHash('sha256').update(git(['ls-tree', '-r', revision]).trim().split('\n').filter(row => {
+        const file = row.split('\t')[1]
+        return file && (/^(?:app|components|hooks|context|constants|utils|i18n|api|services|stores|types|screens|data|assets|metro-stubs|patches)\//.test(file)
+          || ['entry.js', 'app.json', 'app.config.js', 'metro.config.js', 'babel.config.js', 'package.json', 'yarn.lock', 'tsconfig.json',
+            'scripts/lib/granularChunkMerge.js', 'scripts/lib/scopedModuleIdFactory.js', 'scripts/lib/webChunkMetadataCodec.js', 'scripts/lib/webChunkMetadataRuntime.js',
+            'scripts/lib/webMinifierConfig.js', 'scripts/lib/webOutput.js', 'scripts/lib/webRuntimeBrotli.js',
+            'scripts/lib/webExpoManifestTransformer.js', 'scripts/lib/webCompilerEnvironment.js', 'scripts/build-web-safe.js'].includes(file)
+          || file.startsWith('config/') && file !== 'config/bundle-budget.json' && file !== 'config/bundle-growth-policy.json' && !file.startsWith('config/bundle-growth/'))
+      }).join('\n')).digest('hex')
+      const expected = legacy(small)
+      expect(browserInputFingerprint(cwd, small)).toBe(expected)
+      const docs = tree(Array.from({ length: 18000 }, (_, i) => entry(`document-${String(i).padStart(5, '0')}.md`)).join(''))
+      const large = tree(browser + subtree('docs', docs))
+      expect(Buffer.byteLength(git(['ls-tree', '-r', large]))).toBeGreaterThan(1024 * 1024)
+      expect(browserInputFingerprint(cwd, large)).toBe(expected)
+      expect(browserInputFingerprint(cwd, large)).toBe(legacy(large))
+      // A trailing-space filename was trimmed only if it was the last row of
+      // the entire tree. Adding unrelated later paths must retain that behavior.
+      const tail = subtree('utils', tree(entry('tail.ts ')))
+      for (const revision of [tree(browser + tail), tree(browser + tail + entry('zzz.txt'))]) {
+        expect(browserInputFingerprint(cwd, revision)).toBe(legacy(revision))
+      }
+      // Exact-file pathspec must not make a globally last literal trailing
+      // space invisible: old trim() turned it into a whitelisted exact name.
+      // When an unrelated path follows it, old trim() excluded it instead.
+      const exactTail = entry('yarn.lock ')
+      const nestedExactTail = subtree('scripts', tree(subtree('lib', tree(entry('webCompilerEnvironment.js ')))))
+      for (const ending of [exactTail, nestedExactTail]) {
+        const last = tree(ending)
+        const notLast = tree(ending + entry('zzz.txt'))
+        expect(legacy(last)).not.toBe(legacy(notLast))
+        expect(browserInputFingerprint(cwd, last)).toBe(legacy(last))
+        expect(browserInputFingerprint(cwd, notLast)).toBe(legacy(notLast))
+      }
+      expect(() => browserInputFingerprint(cwd, 'unavailable-revision')).toThrow('Unable to read complete Git browser input tree')
+    } finally { removeDir(cwd) }
   })
 
   it('excludes release policy files from browser inputs while still tracking application changes', () => {
