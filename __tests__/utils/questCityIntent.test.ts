@@ -5,7 +5,7 @@ import { buildQuestCityLandingMeta, encodedAttributeLength } from '@/utils/quest
 const pilot = {
   segment: 'gomel',
   quests: [
-    { city_id: 19, quest_id: 'gomel-kids-lost-playbill', points: 6, duration_min: 50, title: 'Афиша' },
+    { city_id: 19, quest_id: 'gomel-kids-lost-playbill', points: 7, duration_min: 45, title: 'Афиша' },
     { city_id: 19, quest_id: 'gomel-palace', points: 10, duration_min: 90, title: 'Дворец' },
   ],
 }
@@ -42,7 +42,7 @@ describe('approved RU city walk intent and pilot recommendations', () => {
   it('links only matched facts and paths, hiding the whole block if catalog facts drift', () => {
     const choices = buildQuestCityFirstChoices(pilot)
     expect(choices.map(({ path }) => path)).toEqual(['/quests/19/gomel-kids-lost-playbill', '/quests/19/gomel-palace'])
-    expect(choices[0].label).toContain('6 точек, около 50 минут')
+    expect(choices[0].label).toContain('7 точек, около 45 минут')
     expect(buildQuestCityFirstChoices({ ...pilot, quests: [{ ...pilot.quests[0], duration_min: 51 }, pilot.quests[1]] })).toEqual([])
   })
 

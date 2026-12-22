@@ -158,9 +158,6 @@
       "intro|mogilev-kids-lion-ball||title|мяч",
       "quest_title|mogilev-kids-lion-ball||title|мяч"
     ],
-    "scripts/mogilev-kids-quest-data.js": [
-      "intro|mogilev-kids-mogislav||story|башня"
-    ],
     "scripts/novogrudok-quest-data.js": [
       "intro|novogrudok-crown||story|белая",
       "intro|novogrudok-crown||story|бело"

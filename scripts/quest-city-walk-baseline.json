@@ -5,12 +5,6 @@
     "scripts/bielsko-biala-quest-data.js": [
       "bielsko-biala-cartoon-vienna"
     ],
-    "scripts/gomel-kids-lost-playbill-quest-data.js": [
-      "gomel-kids-lost-playbill"
-    ],
-    "scripts/gomel-kids-quest-data.js": [
-      "gomel-kids-park-secrets"
-    ],
     "scripts/gomel-teens-city-blueprint-quest-data.js": [
       "gomel-teens-city-blueprint"
     ],
@@ -19,9 +13,6 @@
     ],
     "scripts/minsk-kids-zvezdochka-quest-data.js": [
       "minsk-kids-zvezdochka"
-    ],
-    "scripts/mogilev-kids-quest-data.js": [
-      "mogilev-kids-mogislav"
     ],
     "scripts/vitebsk-kids-living-drawing-quest-data.js": [
       "vitebsk-kids-living-drawing"

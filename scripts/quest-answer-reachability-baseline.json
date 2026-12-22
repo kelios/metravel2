@@ -65,9 +65,6 @@
     "scripts/golshany-quest-data.js": [
       "duplicate_normalized|golshany-black-monk|8-melnitsa-golshanka|брёвна"
     ],
-    "scripts/gomel-kids-lost-playbill-quest-data.js": [
-      "duplicate_normalized|gomel-kids-lost-playbill|3-girl-and-dog|пес"
-    ],
     "scripts/gomel-teens-city-blueprint-quest-data.js": [
       "duplicate_normalized|gomel-teens-city-blueprint|7-orlov-bank|орел"
     ],

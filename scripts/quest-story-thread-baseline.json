@@ -26,9 +26,6 @@
     "scripts/kutaisi-quest-data.js": [
       "kutaisi-golden-age|2-teatr-meskhishvili|filler"
     ],
-    "scripts/mogilev-kids-quest-data.js": [
-      "mogilev-kids-mogislav|2-smotrovaya|same-object"
-    ],
     "scripts/ogulin-quest-data.js": [
       "ogulin-grad-bajki|5-dulin-ponor|filler"
     ],
