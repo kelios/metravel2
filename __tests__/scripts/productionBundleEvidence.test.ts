@@ -310,7 +310,7 @@ describe('canonical public bundle evidence', () => {
       const plan = { entryPoints: [{ module, kind: 'initial' }], rawAtoms: [atom], chunks: [atom],
         dependentEntriesByModule: new Map([[module, 1n]]), requiredChunksByEntryPath: new Map([[module.path, [atom]]]) }
       const assets = [{ type: 'js', filename: 'entry-abcdef.js', source: 'SYNTHETIC_FACTORY_BODY_NEVER_ARCHIVED',
-        metadata: { modulePaths: [module.path], entryChunks: { [module.path]: ['entry-abcdef.js'] } } }]
+        metadata: { modulePaths: [module.path], entryChunks: { [module.path]: [] } } }]
       const context = { options: { projectRoot: f.worktree } }
       captureSelectedPacking(plan, context, assets, true)
       const archived = f.archive(0)
@@ -330,6 +330,30 @@ describe('canonical public bundle evidence', () => {
       expect(conflicting.reference_eligible).toBe(true)
       expect(conflicting).not.toHaveProperty('granular_packing_reference')
     } finally {
+      if (previous === undefined) delete process.env.BUNDLE_BUDGET_RUN_ID
+      else process.env.BUNDLE_BUDGET_RUN_ID = previous
+      removeDir(f.root)
+    }
+  })
+
+  it('reports a fixed capture reason without leaking arbitrary exception messages', () => {
+    const f = fixture()
+    const previous = process.env.BUNDLE_BUDGET_RUN_ID
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+    try {
+      process.env.BUNDLE_BUDGET_RUN_ID = f.context.run_id
+      const { captureSelectedPacking } = require('../../scripts/lib/granularPackingReference')
+      const context = { options: { projectRoot: f.worktree } }
+      captureSelectedPacking(null, context, [], 'allocator recording inconsistent')
+      expect(warn).toHaveBeenLastCalledWith('[granular-chunks] selected packing reference unavailable: ALLOCATOR_RECORDING_INCONSISTENT')
+      // Even if a caller accidentally supplies a free-form reason later, only
+      // the allowlisted code is observable. A valid capture remains unavailable.
+      captureSelectedPacking(null, context, [], SECRET)
+      expect(warn).toHaveBeenLastCalledWith('[granular-chunks] selected packing reference unavailable: UNEXPECTED_CAPTURE_FAILURE')
+      expect(JSON.stringify(warn.mock.calls)).not.toContain(SECRET)
+      expect(f.archive(0).value).not.toHaveProperty('granular_packing_reference')
+    } finally {
+      warn.mockRestore()
       if (previous === undefined) delete process.env.BUNDLE_BUDGET_RUN_ID
       else process.env.BUNDLE_BUDGET_RUN_ID = previous
       removeDir(f.root)

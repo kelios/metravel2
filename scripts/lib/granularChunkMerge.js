@@ -1118,7 +1118,9 @@ async function refineGranularChunkPlan(plan, context, serializePlan) {
     return assets
   }
   const frozenPriorities = { priorities: Array.isArray(baseline.priorities) ? Object.freeze([...baseline.priorities]) : baseline.priorities }
-  if (!replaySupported || !recorder.supported() || serializationInputSignature(plan, recorder.context) !== before) return finish(null, baseline.assets, false)
+  if (!replaySupported) return finish(null, baseline.assets, 'replay unsupported')
+  if (!recorder.supported()) return finish(null, baseline.assets, 'allocator recording inconsistent')
+  if (serializationInputSignature(plan, recorder.context) !== before) return finish(null, baseline.assets, 'serialization inputs changed')
   const root = context.options.serverRoot ?? context.options.projectRoot
   const budget = readBundleBudget(root)
   // #3370: a route that delivers a lazy screen is priced by the rows of the build it is in -

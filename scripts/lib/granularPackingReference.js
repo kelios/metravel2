@@ -12,7 +12,60 @@ const LIMIT = Object.freeze({ entries: 1024, modules: 50000, chunks: 1024, bytes
 const compare = (a, b) => a < b ? -1 : a > b ? 1 : 0
 const sorted = (values) => [...values].sort(compare)
 const digest = (domain, value) => createHash('sha256').update(JSON.stringify([SCHEMA, domain, value])).digest('hex')
-const invalid = (reason) => { throw new Error(`Granular packing capture unavailable: ${reason}`) }
+const REASONS = Object.freeze({
+  'allocator recording inconsistent': 'ALLOCATOR_RECORDING_INCONSISTENT',
+  'ambiguous serialized membership': 'AMBIGUOUS_SERIALIZED_MEMBERSHIP',
+  'conflicting capture for run': 'CONFLICTING_CAPTURE_FOR_RUN',
+  'duplicate entry identity': 'DUPLICATE_ENTRY_IDENTITY',
+  'duplicate or excessive modules': 'DUPLICATE_OR_EXCESSIVE_MODULES',
+  'duplicate placement': 'DUPLICATE_PLACEMENT',
+  'encoded graph exceeds bounds': 'ENCODED_GRAPH_EXCEEDS_BOUNDS',
+  'graph exceeds bounds': 'GRAPH_EXCEEDS_BOUNDS',
+  'incomplete final module partition': 'INCOMPLETE_FINAL_MODULE_PARTITION',
+  'incomplete plan': 'INCOMPLETE_PLAN',
+  'incomplete planned requirements': 'INCOMPLETE_PLANNED_REQUIREMENTS',
+  'incomplete raw module partition': 'INCOMPLETE_RAW_MODULE_PARTITION',
+  'initial entry count differs': 'INITIAL_ENTRY_COUNT_DIFFERS',
+  'initial group unavailable': 'INITIAL_GROUP_UNAVAILABLE',
+  'invalid chunk': 'INVALID_CHUNK',
+  'invalid chunk requirements': 'INVALID_CHUNK_REQUIREMENTS',
+  'invalid dependency descriptor': 'INVALID_DEPENDENCY_DESCRIPTOR',
+  'invalid dependency metadata': 'INVALID_DEPENDENCY_METADATA',
+  'invalid final module partition': 'INVALID_FINAL_MODULE_PARTITION',
+  'invalid logical roots': 'INVALID_LOGICAL_ROOTS',
+  'invalid owner bits': 'INVALID_OWNER_BITS',
+  'invalid raw atom': 'INVALID_RAW_ATOM',
+  'invalid run identity': 'INVALID_RUN_IDENTITY',
+  'invalid serialized identity': 'INVALID_SERIALIZED_IDENTITY',
+  'invalid sidecar file': 'INVALID_SIDECAR_FILE',
+  'missing actual module graph or factories': 'MISSING_ACTUAL_MODULE_GRAPH_OR_FACTORIES',
+  'mixed planned and unknown serialized modules': 'MIXED_PLANNED_AND_UNKNOWN_SERIALIZED_MODULES',
+  'module or dependency outside declared roots': 'MODULE_OR_DEPENDENCY_OUTSIDE_DECLARED_ROOTS',
+  'non-portable module path': 'NON_PORTABLE_MODULE_PATH',
+  'raw owner mismatch': 'RAW_OWNER_MISMATCH',
+  'replay unsupported': 'REPLAY_UNSUPPORTED',
+  'serialization inputs changed': 'SERIALIZATION_INPUTS_CHANGED',
+  'serialization inputs not proven unchanged': 'SERIALIZATION_INPUTS_NOT_PROVEN_UNCHANGED',
+  'serialized delivery differs': 'SERIALIZED_DELIVERY_DIFFERS',
+  'serialized entry mapping key set differs': 'SERIALIZED_ENTRY_MAPPING_KEY_SET_DIFFERS',
+  'serialized entry mapping unavailable': 'SERIALIZED_ENTRY_MAPPING_UNAVAILABLE',
+  'serialized entry requirement differs': 'SERIALIZED_ENTRY_REQUIREMENT_DIFFERS',
+  'serialized group count differs': 'SERIALIZED_GROUP_COUNT_DIFFERS',
+  'serialized initial carrier differs': 'SERIALIZED_INITIAL_CARRIER_DIFFERS',
+  'serialized module membership unavailable': 'SERIALIZED_MODULE_MEMBERSHIP_UNAVAILABLE',
+  'serialized module partition differs': 'SERIALIZED_MODULE_PARTITION_DIFFERS',
+  'unknown entry kind': 'UNKNOWN_ENTRY_KIND',
+  'unknown or duplicate requirement': 'UNKNOWN_OR_DUPLICATE_REQUIREMENT',
+  'unknown required chunk': 'UNKNOWN_REQUIRED_CHUNK',
+  'unsupported transformed factory': 'UNSUPPORTED_TRANSFORMED_FACTORY',
+})
+class CaptureUnavailable extends Error {
+  constructor(reason) {
+    super(`Granular packing capture unavailable: ${reason}`)
+    this.reason = reason
+  }
+}
+const invalid = (reason) => { throw new CaptureUnavailable(reason) }
 
 function relativeWithin(root, file) {
   const relative = path.relative(root, file)
@@ -45,6 +98,9 @@ function capturePackingGraph(plan, { projectRoot, dependencyRoot }, assets) {
     if (kind !== 'initial' && kind !== 'dynamic') invalid('unknown entry kind')
     return { id: identity(module.path), kind }
   })
+  const initialEntries = entries.filter(entry => entry.kind === 'initial')
+  if (initialEntries.length !== 1) invalid('initial entry count differs')
+  const initialId = initialEntries[0].id
   const entryIds = new Set(entries.map(({ id }) => id))
   if (entries.length !== entryIds.size) invalid('duplicate entry identity')
   const owners = (bits) => {
@@ -136,6 +192,9 @@ function capturePackingGraph(plan, { projectRoot, dependencyRoot }, assets) {
     return group
   })
   if (seen.size !== modules.size) invalid('incomplete final module partition')
+  const initialGroups = groups.filter(group => group.placement.includes(initialId))
+  if (initialGroups.length !== 1 || initialGroups[0].placement.length !== 1 || !initialGroups[0].modules.includes(initialId)) invalid('initial group unavailable')
+  const initialGroup = initialGroups[0]
   // Match elected groups against the actual serializer metadata, without
   // inspecting minified source or assuming current owner-key filenames.
   const js = assets.filter((asset) => asset.type === 'js')
@@ -160,17 +219,25 @@ function capturePackingGraph(plan, { projectRoot, dependencyRoot }, assets) {
     actual.set(key, asset)
   }
   if (actual.size !== groups.length) invalid('serialized group count differs')
+  // Expo builds entryChunks from materialized application atoms before it
+  // adds runtime/worker chunks; unknown-only assets cannot satisfy this map.
+  const plannedFilenames = new Set([...actual.values()].map(asset => asset.filename))
   const actualRequirements = new Map()
   for (const entry of plan.entryPoints) {
     const files = mapping[entry.module.path]
-    if (!Array.isArray(files) || files.some(file => !filenames.has(file)) || new Set(files).size !== files.length) invalid('serialized entry requirement differs')
+    if (!Array.isArray(files) || files.some(file => !plannedFilenames.has(file)) || new Set(files).size !== files.length) invalid('serialized entry requirement differs')
     actualRequirements.set(identity(entry.module.path), new Set(files))
   }
   for (const group of groups) {
     const asset = actual.get(digest('members', group.modules))
     if (!asset) invalid('serialized module partition differs')
     const actualOwners = sorted([...actualRequirements].flatMap(([id, files]) => files.has(asset.filename) ? [id] : []))
-    if (JSON.stringify(actualOwners) !== JSON.stringify(group.requiredBy)) invalid('serialized delivery differs')
+    // Expo58 assignEntryChunkRequirements removes entryChunk (initial)
+    // from every async mapping. Its modules are supplied unconditionally by
+    // the initial metadata carrier, not by these per-entry async files.
+    if ((group === initialGroup) !== (asset === carriers[0])) invalid('serialized initial carrier differs')
+    const expectedOwners = group === initialGroup ? [] : group.requiredBy
+    if (JSON.stringify(actualOwners) !== JSON.stringify(expectedOwners)) invalid('serialized delivery differs')
     // Serializer output is subsequently transformed by page-shell generation.
     // Keep an opaque digest of what was actually emitted at this stage, not
     // claim equality to postprocessor file bytes.
@@ -217,6 +284,7 @@ function captureSelectedPacking(plan, serializerContext, assets, verified) {
         || context.flags.METRAVEL_WEB_OUTPUT !== 'server'
         || context.flags.NODE_ENV !== 'production' || context.flags.EXPO_WEB_BUILD_MINIFY !== 'true') return
     target = sidecarPath(root, runId)
+    if (typeof verified === 'string') invalid(verified)
     if (!verified || !plan) invalid('serialization inputs not proven unchanged')
     if (fs.existsSync(`${target}.invalid`)) return
     const graph = capturePackingGraph(plan, { projectRoot: root, dependencyRoot: context.layout.dependency_root }, assets)
@@ -226,12 +294,14 @@ function captureSelectedPacking(plan, serializerContext, assets, verified) {
     catch (error) {
       if (error.code !== 'EEXIST' || !readBounded(target).equals(bytes)) invalid('conflicting capture for run')
     }
-  } catch {
+  } catch (error) {
     // Never print underlying path/dependency/code or override the real gate.
+    const code = error instanceof CaptureUnavailable && Object.hasOwn(REASONS, error.reason)
+      ? REASONS[error.reason] : 'UNEXPECTED_CAPTURE_FAILURE'
     if (target) {
       try { fs.writeFileSync(`${target}.invalid`, 'unavailable\n', { mode: 0o600, flag: 'wx' }) } catch { /* optional diagnostic */ }
     }
-    console.warn('[granular-chunks] selected packing reference unavailable')
+    console.warn(`[granular-chunks] selected packing reference unavailable: ${code}`)
   }
 }
 
