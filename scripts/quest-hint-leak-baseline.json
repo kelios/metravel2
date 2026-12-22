@@ -37,14 +37,6 @@
       "intro|brest-lantern||title|фонари",
       "quest_title|brest-lantern||title|фонари"
     ],
-    "scripts/brest-kids-garden-song-quest-data.js": [
-      "intro|brest-kids-garden-song||location|городской сад",
-      "intro|brest-kids-garden-song||location|сад",
-      "intro|brest-kids-garden-song||story|воробья",
-      "intro|brest-kids-garden-song||story|сад",
-      "intro|brest-kids-garden-song||task|сад",
-      "quest_title|brest-kids-garden-song||title|сад"
-    ],
     "scripts/chisinau-quest-data.js": [
       "intro|chisinau-white-stone||story|льва"
     ],

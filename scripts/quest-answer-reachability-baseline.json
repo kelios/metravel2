@@ -217,9 +217,6 @@
     "scripts/vitebsk-kids-living-drawing-quest-data.js": [
       "duplicate_normalized|vitebsk-kids-living-drawing|4-clockwork-dog|пес"
     ],
-    "scripts/vitebsk-kids-quest-data.js": [
-      "duplicate_normalized|vitebsk-kids-skazki|2-tsvetochnitsa|василек"
-    ],
     "scripts/vlora-quest-data.js": [
       "duplicate_normalized|vlora-independence|1-flag-square|двуглавый орёл",
       "duplicate_normalized|vlora-independence|1-flag-square|орёл"

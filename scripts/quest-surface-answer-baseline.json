@@ -773,9 +773,6 @@
     "scripts/vitebsk-kids-living-drawing-quest-data.js": [
       "vitebsk-kids-living-drawing|2-dream-guardian|task-asks-color|формулировка"
     ],
-    "scripts/vitebsk-kids-quest-data.js": [
-      "vitebsk-kids-skazki|2-tsvetochnitsa|task-asks-color|формулировка"
-    ],
     "scripts/warsaw-kids-quest-data.js": [
       "warsaw-kids-bazyliszek|4-gnojna-gora|dict-color|бело красный",
       "warsaw-kids-bazyliszek|4-gnojna-gora|dict-color|белокрасный",
