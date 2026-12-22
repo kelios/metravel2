@@ -53,7 +53,48 @@ export function restoreWebChatAnchor(anchor: WebChatAnchor): boolean {
   const delta = row.getBoundingClientRect().top - visibleBounds(viewport).top - anchor.offset
   if (Math.abs(delta) > 0.5) {
     // Explicit instant movement also avoids inheriting a smooth-scroll style.
-    viewport.scrollTo({ top: viewport.scrollTop + delta, behavior: 'instant' })
+    // RNW ScrollView installs its own scrollTo({ x, y, animated }) on
+    // the host element. Use the standard DOM scroll method instead.
+    if (typeof viewport.scroll === 'function') {
+      viewport.scroll({ top: viewport.scrollTop + delta, left: viewport.scrollLeft, behavior: 'instant' })
+    } else {
+      viewport.scrollTop += delta
+    }
   }
-  return true
+  // The target may be clamped while more trailing cells are still mounting.
+  // Only an achieved offset counts as settled, not merely a present row.
+  return Math.abs(row.getBoundingClientRect().top - visibleBounds(viewport).top - anchor.offset) <= 1
+}
+
+/** RNW renders newly indexed cells in batches after the React commit. */
+export function settleWebChatAnchor(anchor: WebChatAnchor, done: () => void): () => void {
+  const doc = anchor.list.ownerDocument
+  const win = doc.defaultView
+  if (!win) { done(); return () => {} }
+  let frame = 0
+  let stopped = false
+  let stableFrames = 0
+  // The RNW default cell batch period is 50 ms; several batches may be
+  // needed after a 50-row prepend. Bound retries to this one transition.
+  const deadline = win.performance.now() + 750
+  const events = ['pointerdown', 'wheel', 'touchstart', 'keydown'] as const
+  const stop = () => {
+    stopped = true
+    win.cancelAnimationFrame(frame)
+    events.forEach(event => doc.removeEventListener(event, finish, true))
+  }
+  const finish = () => { if (!stopped) { stop(); done() } }
+  const attempt = () => {
+    if (stopped) return
+    if (!anchor.list.isConnected || !anchor.viewport.isConnected || win.performance.now() >= deadline) {
+      finish()
+      return
+    }
+    stableFrames = restoreWebChatAnchor(anchor) ? stableFrames + 1 : 0
+    if (stableFrames >= 2) finish()
+    else frame = win.requestAnimationFrame(attempt)
+  }
+  events.forEach(event => doc.addEventListener(event, finish, true))
+  frame = win.requestAnimationFrame(attempt)
+  return stop
 }

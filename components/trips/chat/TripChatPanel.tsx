@@ -34,7 +34,7 @@ import {
 } from '@/hooks/useTripChatApi'
 import { translate as i18nT } from '@/i18n'
 import { formatDate } from '@/i18n/format'
-import { captureWebChatAnchor, restoreWebChatAnchor, type WebChatAnchor } from './webScrollAnchor'
+import { captureWebChatAnchor, restoreWebChatAnchor, settleWebChatAnchor, type WebChatAnchor } from './webScrollAnchor'
 
 
 const IS_WEB = Platform.OS === 'web'
@@ -97,7 +97,7 @@ function ScopedTripChat({ tripId, participants, owner, threadQuery }: Required<T
   const online = useSyncExternalStore(subscribeOnline, readOnline, readOnline)
   const listRef = useRef<FlatList<TripChatMessage>>(null)
   const initialScrollRef = useRef(false)
-  const prependRef = useRef<{ firstId: number; anchor: WebChatAnchor; unsubscribe: () => void } | null>(null)
+  const prependRef = useRef<{ firstId: number; anchor: WebChatAnchor; settling?: boolean; unsubscribe: () => void } | null>(null)
   const olderRequest = useRef(false)
   const firstId = messages[0]?.id
 
@@ -115,7 +115,7 @@ function ScopedTripChat({ tripId, participants, owner, threadQuery }: Required<T
       const anchor = node && typeof HTMLElement !== 'undefined' && node instanceof HTMLElement
         ? captureWebChatAnchor(node) : null
       if (anchor) {
-        const pending = { firstId, anchor, unsubscribe: () => {} }
+        const pending = { firstId, anchor, settling: false, unsubscribe: () => {} }
         const update = () => {
           // Follow deliberate scrolling while the request is still in flight.
           if (prependRef.current !== pending) return
@@ -138,28 +138,14 @@ function ScopedTripChat({ tripId, participants, owner, threadQuery }: Required<T
   const restorePrepend = useCallback(() => {
     const pending = prependRef.current
     if (!pending || firstId === undefined || firstId >= pending.firstId) return
+    if (pending.settling) return
     pending.unsubscribe()
-    if (restoreWebChatAnchor(pending.anchor)) {
-      clearPrepend()
-    } else {
-      // If the virtualized old cell is briefly absent, wait only for current
-      // layout work; never jump back to an old anchor after a later user action.
-      const doc = pending.anchor.list.ownerDocument
-      const win = doc.defaultView
-      if (!win) { clearPrepend(); return }
-      const clearIfPending = () => { if (prependRef.current === pending) clearPrepend() }
-      const frame = win.requestAnimationFrame(() => {
-        if (prependRef.current !== pending) return
-        restoreWebChatAnchor(pending.anchor)
-        clearPrepend()
-      })
-      const events = ['pointerdown', 'wheel', 'touchstart', 'keydown'] as const
-      events.forEach(event => doc.addEventListener(event, clearIfPending, true))
-      pending.unsubscribe = () => {
-        win.cancelAnimationFrame(frame)
-        events.forEach(event => doc.removeEventListener(event, clearIfPending, true))
-      }
-    }
+    pending.settling = true
+    // Reconcile before paint and allow bounded cell batches to finish.
+    restoreWebChatAnchor(pending.anchor)
+    pending.unsubscribe = settleWebChatAnchor(pending.anchor, () => {
+      if (prependRef.current === pending) clearPrepend()
+    })
   }, [firstId, clearPrepend])
 
   // RNW may be laid out inside the planner's outer ScrollView. The layout
