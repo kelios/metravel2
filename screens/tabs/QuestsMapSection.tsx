@@ -167,7 +167,7 @@ export default function QuestsMapSection({
     <>
       {dataLoaded && selectedCityId === NEARBY_ID && !userLoc && !activeMapAreaCenter && (
         <View style={styles.geoBanner} testID="quests-geo-banner">
-          <Feather name="map-pin" size={13} color={colors.warning} />
+          <Feather name="map-pin" size={14} color={colors.warning} />
           <Text style={styles.geoBannerText}>
             {i18nT('quests:screens.tabs.QuestsContentPanel.geolokatsiya_otklyuchena_pokazyvaem_vse_kves_48d7a8ae')}
           </Text>
@@ -187,7 +187,7 @@ export default function QuestsMapSection({
               accessibilityLabel={i18nT('quests:screens.tabs.QuestsContentPanel.iskat_v_etoy_oblasti_2dbf958f')}
               testID="quests-map-search-area"
             >
-              <Feather name="search" size={15} color={colors.textOnPrimary} />
+              <Feather name="search" size={16} color={colors.textOnPrimary} />
               <Text style={styles.mapSearchAreaBtnText}>
                 {i18nT('quests:screens.tabs.QuestsContentPanel.iskat_v_etoy_oblasti_2dbf958f')}
               </Text>

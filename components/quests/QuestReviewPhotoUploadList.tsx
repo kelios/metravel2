@@ -102,7 +102,7 @@ function QuestReviewPhotoUploadList({
                   accessibilityLabel={i18nT('quests:components.quests.QuestReviewPhotoUploadList.retryA11y', { value1: item.name })}
                   testID={`${testID}-retry-${item.key}`}
                 >
-                  <Feather name="refresh-cw" size={13} color={colors.primaryText} />
+                  <Feather name="refresh-cw" size={14} color={colors.primaryText} />
                   <Text style={styles.retryText}>{i18nT('quests:components.quests.QuestReviewPhotoUploadList.retry')}</Text>
                 </Pressable>
               )}

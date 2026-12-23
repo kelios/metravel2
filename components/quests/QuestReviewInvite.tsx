@@ -150,7 +150,7 @@ export const QuestReviewInviteButton = memo(function QuestReviewInviteButton({
       accessibilityLabel={ctaLabel}
       testID={testID}
     >
-      <Feather name="star" size={13} color={colors.primaryDark} />
+      <Feather name="star" size={14} color={colors.primaryDark} />
       <Text style={styles.ctaText}>{ctaLabel}</Text>
     </Pressable>
   )
@@ -175,7 +175,7 @@ export const QuestReviewPhotoStatus = memo(function QuestReviewPhotoStatus({
     >
       <Feather
         name={status.isActive ? 'upload-cloud' : 'alert-circle'}
-        size={13}
+        size={14}
         color={status.isActive ? colors.primaryDark : colors.danger}
       />
       <Text style={styles.ctaText}>{status.label}</Text>

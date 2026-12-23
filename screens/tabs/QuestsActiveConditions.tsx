@@ -43,7 +43,7 @@ export default function QuestsActiveConditions({ model, styles, colors }: {
                         testID={`quests-condition-${condition.key}`}
                     >
                         <Text style={styles.resetFiltersChipText} numberOfLines={1}>{condition.label}</Text>
-                        <Feather name="x" size={13} color={colors.primary} />
+                        <Feather name="x" size={14} color={colors.primary} />
                     </Pressable>
                 ))}
             </ScrollView>

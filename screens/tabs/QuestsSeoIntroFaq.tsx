@@ -89,7 +89,7 @@ function FaqCard({
         <View style={[styles.toggleWrap, isOpen && styles.toggleWrapOpen]}>
           <Feather
             name={isOpen ? 'minus' : 'plus'}
-            size={15}
+            size={16}
             color={isOpen ? colors.textOnPrimary : colors.textMuted}
           />
         </View>
@@ -175,7 +175,7 @@ function QuestsSeoIntroFaq({
             <View style={styles.eyebrow} testID="quests-seo-eyebrow">
               <Feather
                 name="compass"
-                size={13}
+                size={14}
                 color={colors.primaryDark}
                 aria-hidden
               />

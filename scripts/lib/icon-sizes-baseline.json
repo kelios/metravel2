@@ -1,7 +1,4 @@
 {
-  "app/(tabs)/quests/[city]/[questId].tsx": {
-    "13": 1
-  },
   "components/MapPage/Map/MapControls.tsx": {
     "22": 1
   },
@@ -80,54 +77,14 @@
   "components/profile/AdventProgressCard.tsx": {
     "22": 1
   },
-  "components/quests/QuestCompletionBadge.tsx": {
-    "13": 2,
-    "15": 1
-  },
-  "components/quests/QuestContentLocaleNotice.tsx": {
-    "13": 1
-  },
-  "components/quests/QuestForCityCard.tsx": {
-    "13": 1
-  },
-  "components/quests/QuestFullMap.tsx": {
-    "13": 1
-  },
-  "components/quests/QuestLandingLayout.tsx": {
-    "13": 1,
-    "17": 1
-  },
   "components/quests/QuestPioneerBlock.tsx": {
     "30": 1
-  },
-  "components/quests/QuestPointNavigator.native.tsx": {
-    "13": 2,
-    "15": 2
-  },
-  "components/quests/QuestProgressPendingNotice.tsx": {
-    "13": 1
-  },
-  "components/quests/QuestReviewInvite.tsx": {
-    "13": 2
-  },
-  "components/quests/QuestReviewPhotoUploadList.tsx": {
-    "13": 1
   },
   "components/quests/QuestRouteStrip.tsx": {
     "10": 1
   },
-  "components/quests/QuestTrustBar.tsx": {
-    "13": 2
-  },
   "components/quests/questWizardNavigation.tsx": {
     "26": 1
-  },
-  "components/quests/questWizardShell.tsx": {
-    "13": 2,
-    "15": 1
-  },
-  "components/quests/questWizardStepCard.tsx": {
-    "13": 1
   },
   "components/screens/profile/ProfileWorldMapTab.tsx": {
     "22": 1
@@ -155,35 +112,5 @@
   },
   "components/ui/CardRail.tsx": {
     "22": 1
-  },
-  "screens/tabs/QuestCard.tsx": {
-    "13": 6
-  },
-  "screens/tabs/QuestScenarioScreen.tsx": {
-    "13": 1
-  },
-  "screens/tabs/QuestsActiveConditions.tsx": {
-    "13": 1
-  },
-  "screens/tabs/QuestsContentPanel.tsx": {
-    "13": 1
-  },
-  "screens/tabs/QuestsGeoMessage.tsx": {
-    "13": 2
-  },
-  "screens/tabs/QuestsMapSection.tsx": {
-    "13": 1,
-    "15": 1
-  },
-  "screens/tabs/QuestsMobileToolbar.tsx": {
-    "13": 6,
-    "17": 2
-  },
-  "screens/tabs/QuestsSeoIntroFaq.tsx": {
-    "13": 1,
-    "15": 1
-  },
-  "screens/tabs/QuestsSortChips.tsx": {
-    "13": 1
   }
 }

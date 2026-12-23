@@ -28,13 +28,13 @@ export default function QuestsGeoMessage({ message, failed, usesFilterDrawer, st
                 <View style={styles.geoFallbackActions} testID="quests-geo-fallback">
                     <Pressable style={styles.resetFiltersChip} onPress={onFocusSearch} accessibilityRole="button"
                         hitSlop={8} testID="quests-geo-fallback-search">
-                        <Feather name="search" size={13} color={colors.primary} />
+                        <Feather name="search" size={14} color={colors.primary} />
                         <Text style={styles.resetFiltersChipText}>{i18nT('quests:screens.tabs.QuestsContentPanel.geoFallbackSearch')}</Text>
                     </Pressable>
                     {usesFilterDrawer ? (
                         <Pressable style={styles.resetFiltersChip} onPress={onOpenFilterDrawer} accessibilityRole="button"
                             hitSlop={8} testID="quests-geo-fallback-city">
-                            <Feather name="map-pin" size={13} color={colors.primary} />
+                            <Feather name="map-pin" size={14} color={colors.primary} />
                             <Text style={styles.resetFiltersChipText}>{i18nT('quests:screens.tabs.QuestsContentPanel.vybrat_gorod_0bc4253e')}</Text>
                         </Pressable>
                     ) : null}

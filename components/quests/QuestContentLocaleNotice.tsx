@@ -62,7 +62,7 @@ export default function QuestContentLocaleNotice({ contentLocale, compact = fals
       style={[styles.chip, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}
       testID="quest-content-locale-notice"
     >
-      <Feather name="globe" size={13} color={colors.textMuted} />
+      <Feather name="globe" size={14} color={colors.textMuted} />
       <Text style={[styles.chipText, { color: colors.textMuted }]} numberOfLines={compact ? 1 : undefined}>
         {compact ? shortLabel : label}
       </Text>

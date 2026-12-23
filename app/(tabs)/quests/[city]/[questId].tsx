@@ -218,7 +218,7 @@ export default function QuestByIdScreen({ route, publicProjection, publicStructu
       >
         <Feather
           name={showAggregate ? 'star' : 'message-circle'}
-          size={13}
+          size={14}
           color={showAggregate ? colors.warning : colors.textMuted}
         />
         <Text style={styles.metaChipText}>{showAggregate ? avg : ratingMeta.ratingCount}</Text>

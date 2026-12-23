@@ -431,7 +431,7 @@ function QuestsContentPanel({
                         hitSlop={8}
                         testID="quests-reset-filters"
                     >
-                        <Feather name="x" size={13} color={colors.primary} />
+                        <Feather name="x" size={14} color={colors.primary} />
                         <Text style={styles.resetFiltersChipText}>{i18nT('quests:screens.tabs.QuestsContentPanel.vse_kvesty_1c003efd')}</Text>
                     </Pressable>
                 )}

@@ -298,7 +298,7 @@ export function QuestLandingHeader({
             paddingVertical: 5,
           }}
         >
-          <Feather name={eyebrowIcon} size={13} color={colors.primaryDark} aria-hidden />
+          <Feather name={eyebrowIcon} size={14} color={colors.primaryDark} aria-hidden />
           <Text style={{ fontSize: 11, fontWeight: '700', color: colors.primaryText, letterSpacing: 0.6, textTransform: 'uppercase' }}>
             {eyebrow}
           </Text>
@@ -513,7 +513,7 @@ export function QuestLandingCityLinks({
                 <QuestEditorialText style={styles.linkName}>{link.name}</QuestEditorialText>
                 <Text style={styles.linkMeta}>{link.meta}</Text>
               </View>
-              <Feather name="arrow-right" size={17} color={colors.primary} aria-hidden />
+              <Feather name="arrow-right" size={18} color={colors.primary} aria-hidden />
             </View>
           )}
         </LinkPressable>

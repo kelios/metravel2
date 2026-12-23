@@ -53,7 +53,7 @@ export default function QuestProgressPendingNotice({ questId, compact = false }:
       style={[styles.chip, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}
       testID="quest-progress-pending"
     >
-      <Feather name="upload-cloud" size={13} color={colors.textMuted} />
+      <Feather name="upload-cloud" size={14} color={colors.textMuted} />
       <Text style={[styles.chipText, { color: colors.textMuted }]} numberOfLines={compact ? 1 : undefined}>
         {compact ? i18nT('quests:components.quests.QuestProgressPendingNotice.pendingDeliveryShort') : label}
       </Text>

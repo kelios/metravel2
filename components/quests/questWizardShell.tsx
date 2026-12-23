@@ -142,7 +142,7 @@ function QuestActionButton({
   baseStyle,
   showLabel,
   textStyle,
-  iconSize = 15,
+  iconSize = 16,
 }: QuestActionButtonProps) {
   const anchorRef = useRef<ViewInstance>(null)
   const [hovered, setHovered] = useState(false)
@@ -406,7 +406,7 @@ export function QuestCompactSidebar(props: QuestCompactSidebarProps) {
             showLabel={!iconOnlyActions}
             textStyle={styles.resetText}
             hitSlop={12}
-            iconSize={13}
+            iconSize={14}
           />
         </View>
       </View>
@@ -718,7 +718,7 @@ export function QuestHeaderPanel(props: QuestHeaderPanelProps) {
               showLabel={showActionLabels}
               textStyle={styles.resetText}
               hitSlop={12}
-              iconSize={13}
+              iconSize={14}
             />
           </View>
         </View>

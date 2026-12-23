@@ -78,7 +78,7 @@ function QuestsSortChips({
                     <>
                         <Feather
                             name={isActive ? 'check' : chip.icon}
-                            size={13}
+                            size={14}
                             color={isActive ? colors.textOnPrimary : colors.primary}
                             accessible={false}
                             aria-hidden

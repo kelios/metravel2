@@ -233,7 +233,7 @@ function QuestPointNavigatorImpl({ targetLat, targetLng, colors }: QuestPointNav
           minHeight: 44,
         }}
       >
-        <Feather name="settings" size={13} color={muted} />
+        <Feather name="settings" size={14} color={muted} />
         <Text style={{ color: muted, fontSize: 12 }}>{i18nT('quests:components.quests.QuestPointNavigator.vklyuchit_geolokatsiyu_v_nastroykah_1b97d230')}</Text>
       </Pressable>
     )
@@ -258,7 +258,7 @@ function QuestPointNavigatorImpl({ targetLat, targetLng, colors }: QuestPointNav
           minHeight: 44,
         }}
       >
-        <Feather name="compass" size={13} color={muted} />
+        <Feather name="compass" size={14} color={muted} />
         <Text style={{ color: muted, fontSize: 12 }}>
           {i18nT('quests:components.quests.QuestPointNavigator.pokazat_strelku_i_rasstoyanie_do_tochki_ce6414fd')}</Text>
       </Pressable>
@@ -290,13 +290,13 @@ function QuestPointNavigatorImpl({ targetLat, targetLng, colors }: QuestPointNav
     >
       {arrived ? (
         <>
-          <Feather name="check-circle" size={15} color={success} />
+          <Feather name="check-circle" size={16} color={success} />
           <Text style={{ color: success, fontSize: 13, fontWeight: '600' }}>{i18nT('quests:components.quests.QuestPointNavigator.vy_na_meste_9edf4197')}</Text>
         </>
       ) : (
         <>
           <Animated.View style={{ transform: [{ rotate }] }}>
-            <Feather name="navigation" size={15} color={arrow} />
+            <Feather name="navigation" size={16} color={arrow} />
           </Animated.View>
           <Text style={{ color: arrow, fontSize: 13, fontWeight: '600' }}>
             {distanceM != null ? formatDistanceMeters(distanceM) : '…'}

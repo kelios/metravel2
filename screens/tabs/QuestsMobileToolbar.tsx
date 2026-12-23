@@ -87,7 +87,7 @@ export function QuestFilterToolbarActions({ styles, colors, viewMode, onToggleVi
                 ref={webTitleRef(viewLabel)}
                 testID="quests-toggle-view-mode"
             >
-                <Feather name={viewMode === 'map' ? 'list' : 'map'} size={17} color={viewMode === 'map' ? colors.textOnPrimary : colors.text} />
+                <Feather name={viewMode === 'map' ? 'list' : 'map'} size={18} color={viewMode === 'map' ? colors.textOnPrimary : colors.text} />
             </Pressable>
             <Pressable
                 style={styles.headerIconBtn}
@@ -97,7 +97,7 @@ export function QuestFilterToolbarActions({ styles, colors, viewMode, onToggleVi
                 ref={webTitleRef(filtersLabel)}
                 testID="quests-open-filters"
             >
-                <Feather name="filter" size={17} color={colors.text} />
+                <Feather name="filter" size={18} color={colors.text} />
             </Pressable>
         </View>
     );
@@ -202,7 +202,7 @@ function QuestsMobileToolbar({
                 {showResetChip && (
                     <ToolbarChip
                         styles={styles}
-                        icon={<Feather name="x" size={13} color={colors.primary} />}
+                        icon={<Feather name="x" size={14} color={colors.primary} />}
                         label={i18nT('quests:screens.tabs.QuestsContentPanel.vse_kvesty_1c003efd')}
                         onPress={onResetFilters}
                         accessibilityLabel={i18nT('quests:screens.tabs.QuestsContentPanel.sbrosit_filtry_i_pokazat_vse_kvesty_79d935b0')}
@@ -212,7 +212,7 @@ function QuestsMobileToolbar({
                 <ToolbarChip
                     styles={styles}
                     active={kidsActive}
-                    icon={<Feather name="smile" size={13} color={chipIconColor(kidsActive)} />}
+                    icon={<Feather name="smile" size={14} color={chipIconColor(kidsActive)} />}
                     label={i18nT('quests:screens.tabs.QuestsSidebar.dlya_detey_1655148c')}
                     onPress={onShowKids}
                     accessibilityLabel={i18nT('quests:screens.tabs.QuestsContentPanel.pokazat_kvesty_dlya_detey_dd437d45')}
@@ -221,7 +221,7 @@ function QuestsMobileToolbar({
                 <ToolbarChip
                     styles={styles}
                     active={bikeActive}
-                    icon={<NavigationIcon name="bike" size={13} color={chipIconColor(bikeActive)} />}
+                    icon={<NavigationIcon name="bike" size={14} color={chipIconColor(bikeActive)} />}
                     label={i18nT('quests:screens.tabs.QuestsSidebar.veloLabel')}
                     onPress={onShowBike}
                     accessibilityLabel={i18nT('quests:screens.tabs.QuestsContentPanel.veloShowA11y')}
@@ -235,7 +235,7 @@ function QuestsMobileToolbar({
                         testID="quests-print-scenario-shortcut"
                     >
                         <View style={styles.sortChip}>
-                            <Feather name="printer" size={13} color={colors.primary} />
+                            <Feather name="printer" size={14} color={colors.primary} />
                             <Text style={styles.sortChipText}>
                                 {i18nT('quests:components.quests.questWizardShell.pechat_76bdeffe')}
                             </Text>
@@ -249,7 +249,7 @@ function QuestsMobileToolbar({
                             key={entry.selectionId}
                             styles={styles}
                             active={active}
-                            icon={<NavigationIcon name={entry.icon} size={13} color={chipIconColor(active)} />}
+                            icon={<NavigationIcon name={entry.icon} size={14} color={chipIconColor(active)} />}
                             label={entry.label}
                             onPress={() => {
                                 // No query, coordinates, or visitor identifiers. Existing analytics consent gate.
@@ -265,7 +265,7 @@ function QuestsMobileToolbar({
                     styles={styles}
                     active={nearbyActive}
                     disabled={geoRequesting}
-                    icon={<Feather name="navigation" size={13} color={chipIconColor(nearbyActive)} />}
+                    icon={<Feather name="navigation" size={14} color={chipIconColor(nearbyActive)} />}
                     label={i18nT('quests:screens.tabs.QuestsSidebar.ryadom_so_mnoy_28d9b150')}
                     onPress={onShowNearby}
                     accessibilityLabel={geoRequesting ? i18nT('quests:screens.tabs.QuestsContentPanel.ischem_kvesty_ryadom_so_mnoy_f5a72f30') : i18nT('quests:screens.tabs.QuestsContentPanel.pokazat_kvesty_ryadom_so_mnoy_d7a7ee55')}

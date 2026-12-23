@@ -431,7 +431,7 @@ function QuestCard({
                         style={styles.questCardDetailsItem}
                         pointerEvents="none"
                     >
-                        <Feather name="map-pin" size={13} color={colors.textMuted} />
+                        <Feather name="map-pin" size={14} color={colors.textMuted} />
                         <Text style={styles.questCardDetailsText}>{pointsText}</Text>
                     </View>
                     {durationText !== '' && (
@@ -439,7 +439,7 @@ function QuestCard({
                             style={styles.questCardDetailsItem}
                             pointerEvents="none"
                         >
-                            <Feather name="clock" size={13} color={colors.textMuted} />
+                            <Feather name="clock" size={14} color={colors.textMuted} />
                             <Text style={styles.questCardDetailsText}>{durationText}</Text>
                         </View>
                     )}
@@ -449,7 +449,7 @@ function QuestCard({
                             pointerEvents="none"
                             testID={`quest-card-rating-${quest.id}`}
                         >
-                            <Feather name="star" size={13} color={colors.textMuted} />
+                            <Feather name="star" size={14} color={colors.textMuted} />
                             <Text style={styles.questCardDetailsText}>
                                 {formatRatingValue(quest.ratingAvg ?? 0)}
                             </Text>
@@ -470,7 +470,7 @@ function QuestCard({
                             hitSlop={6}
                             pointerEvents="auto"
                         >
-                            <Feather name="message-circle" size={13} color={colors.textMuted} />
+                            <Feather name="message-circle" size={14} color={colors.textMuted} />
                             <Text style={styles.questCardDetailsText}>{quest.ratingCount}</Text>
                         </Pressable>
                     )}
@@ -480,7 +480,7 @@ function QuestCard({
                             pointerEvents="none"
                             testID={`quest-card-completions-${quest.id}`}
                         >
-                            <Feather name="check-circle" size={13} color={colors.textMuted} />
+                            <Feather name="check-circle" size={14} color={colors.textMuted} />
                             {/* В приложении на чипе — число (узкий ряд), но скринридер
                                 читает полную фразу «Пройдено N раз». */}
                             <Text
@@ -506,7 +506,7 @@ function QuestCard({
                         pointerEvents="none"
                         testID={`quest-card-be-first-${quest.id}`}
                     >
-                        <Feather name="flag" size={13} color={colors.textMuted} />
+                        <Feather name="flag" size={14} color={colors.textMuted} />
                         <Text style={styles.questCardPioneerText} numberOfLines={1}>
                             {i18nT('quests:screens.tabs.QuestCard.beFirst')}</Text>
                     </View>

@@ -699,7 +699,7 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
           style={{ flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44 }}
           hitSlop={6}
         >
-          <Feather name="map-pin" size={13} color={colors.brandText} />
+          <Feather name="map-pin" size={14} color={colors.brandText} />
           {/* Без лимита строк (#5268): в парковых квестах это словесный ориентир
               («…там, где дорожка обходит круглую площадку»), и хвост, обрезанный
               на телефоне, раскрыть было нечем — нажатие открывает карты. */}

@@ -311,7 +311,7 @@ export default function QuestScenarioScreen() {
             paddingVertical: 5,
           }}
         >
-          <Feather name="printer" size={13} color={colors.primaryDark} aria-hidden />
+          <Feather name="printer" size={14} color={colors.primaryDark} aria-hidden />
           <Text
             style={{
               fontSize: 11,

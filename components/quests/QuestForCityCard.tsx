@@ -250,7 +250,7 @@ export function QuestForCityCard({
               <View key={chip.key} style={styles.chipGroup} testID={`quest-card-meta-${chip.key}`}>
                 {i > 0 && <View style={styles.dot} />}
                 <View style={styles.chip}>
-                  <NavigationIcon name={chip.icon} size={13} color={colors.textMuted} />
+                  <NavigationIcon name={chip.icon} size={14} color={colors.textMuted} />
                   <Text style={styles.chipText} numberOfLines={1}>
                     {chip.label}
                   </Text>

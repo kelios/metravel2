@@ -27,7 +27,7 @@ function CardBadge({ isCompleted, completionsCount }: QuestCompletionBadgeProps)
             { backgroundColor: colors.successSoft, borderColor: colors.success },
           ]}
         >
-          <Feather name="check-circle" size={13} color={colors.success} />
+          <Feather name="check-circle" size={14} color={colors.success} />
           <Text style={[styles.badgeText, { color: colors.successDark }]}>{i18nT('quests:components.quests.QuestCompletionBadge.proyden_e3667f0a')}</Text>
         </View>
       ) : null}
@@ -55,7 +55,7 @@ function DetailBadge({ isCompleted, completionsCount }: QuestCompletionBadgeProp
             { backgroundColor: colors.successSoft, borderColor: colors.success },
           ]}
         >
-          <Feather name="check-circle" size={15} color={colors.success} />
+          <Feather name="check-circle" size={16} color={colors.success} />
         </View>
       ) : null}
 
@@ -65,7 +65,7 @@ function DetailBadge({ isCompleted, completionsCount }: QuestCompletionBadgeProp
           accessibilityLabel={formatCompletions(completionsCount)}
           style={[styles.detailChip, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}
         >
-          <Feather name="flag" size={13} color={colors.textMuted} />
+          <Feather name="flag" size={14} color={colors.textMuted} />
           <Text style={[styles.detailChipText, { color: colors.textMuted }]}>{completionsCount}</Text>
         </View>
       ) : null}

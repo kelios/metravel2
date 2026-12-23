@@ -54,7 +54,7 @@ type FactProps = {
 function QuestTrustFact({ styles, icon, color, text }: FactProps) {
   return (
     <View style={styles.fact}>
-      <Feather name={icon} size={13} color={color} />
+      <Feather name={icon} size={14} color={color} />
       <Text style={styles.factText}>{text}</Text>
     </View>
   )
@@ -120,7 +120,7 @@ function QuestTrustBar({ pointsCount = 0, countModel, questTitle, questId, cityI
         }
         testID="quest-ai-disclosure-toggle"
       >
-        <Feather name="info" size={13} color={colors.textMuted} />
+        <Feather name="info" size={14} color={colors.textMuted} />
         <Text style={styles.disclosureShort}>
           {i18nT('quests:components.quests.QuestTrustBar.aiShort')}
         </Text>

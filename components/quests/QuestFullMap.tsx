@@ -894,7 +894,7 @@ function QuestFullMap({
                                                         accessibilityLabel={i18nT('quests:components.quests.QuestFullMap.otkryt_tochku_v_value1_067707f1', { value1: NAVIGATION_ACTION_LABELS[provider.kind] })}
                                                     >
                                                         <View style={[styles.popupNavIcon, { backgroundColor: visual.tintBg }]}>
-                                                            <Feather name={visual.icon} size={13} color={visual.iconColor} />
+                                                            <Feather name={visual.icon} size={14} color={visual.iconColor} />
                                                         </View>
                                                         <Text style={styles.popupNavChipText} numberOfLines={1}>
                                                             {label}
