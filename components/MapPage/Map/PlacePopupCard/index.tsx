@@ -595,7 +595,7 @@ const PlacePopupCard: React.FC<Props> = ({
             <View style={styles.heroCaptionChipsRow} pointerEvents="box-none">
               {!!categoryLabel && (
                 <View style={styles.heroCaptionChip}>
-                  <Feather name="tag" size={11} color={colors.textOnDark} />
+                  <Feather name="tag" size={12} color={colors.textOnDark} />
                   <Text style={styles.heroCaptionChipText} numberOfLines={1}>
                     {categoryLabel}
                   </Text>
@@ -603,7 +603,7 @@ const PlacePopupCard: React.FC<Props> = ({
               )}
               {(isDrivingLoading || hasDrivingInfo) && (
                 <View testID="popup-driving-info" style={styles.heroCaptionChip}>
-                  <Feather name="navigation" size={11} color={colors.textOnDark} />
+                  <Feather name="navigation" size={12} color={colors.textOnDark} />
                   {isDrivingLoading ? (
                     <ActivityIndicator size="small" color={colors.textOnDark} />
                   ) : (
@@ -648,7 +648,7 @@ const PlacePopupCard: React.FC<Props> = ({
                       style={({ pressed }) => [styles.heroCaptionIconTouchFrame, pressed && styles.iconActionBtnPressed]}
                     >
                       <View style={styles.heroCaptionIconBtn}>
-                        <Feather name="copy" size={13} color={colors.textOnDark} />
+                        <Feather name="copy" size={14} color={colors.textOnDark} />
                       </View>
                     </CardActionPressable>
                   ) : null}
@@ -669,7 +669,7 @@ const PlacePopupCard: React.FC<Props> = ({
                   ]}
                 >
                   <View style={styles.heroCaptionIconBtn}>
-                    <Feather name="send" size={13} color={colors.textOnDark} />
+                    <Feather name="send" size={14} color={colors.textOnDark} />
                   </View>
                 </CardActionPressable>
               ) : null}
@@ -756,7 +756,7 @@ const PlacePopupCard: React.FC<Props> = ({
         <View style={styles.metaActionsRow}>
           {hasCoord ? (
             <View style={styles.coordRow}>
-              <Feather name="map-pin" size={13} color={colors.textMuted} style={{ flexShrink: 0 } as any} />
+              <Feather name="map-pin" size={14} color={colors.textMuted} style={{ flexShrink: 0 } as any} />
               <Text style={styles.coordText} numberOfLines={1} selectable>{displayCoord}</Text>
               {onCopyCoord ? (
                 <CardActionPressable
@@ -767,7 +767,7 @@ const PlacePopupCard: React.FC<Props> = ({
                   style={({ pressed }) => [styles.coordCopyTouchFrame, pressed && styles.iconActionBtnPressed]}
                 >
                   <View style={styles.coordCopyButton}>
-                    <Feather name="copy" size={13} color={colors.textMuted} />
+                    <Feather name="copy" size={14} color={colors.textMuted} />
                   </View>
                 </CardActionPressable>
               ) : null}
@@ -800,7 +800,7 @@ const PlacePopupCard: React.FC<Props> = ({
               pressed && styles.primaryActionBtnPressed,
             ]}
           >
-            <Feather name={primaryAction.icon} size={15} color={colors.textOnPrimary ?? colors.textOnDark} />
+            <Feather name={primaryAction.icon} size={16} color={colors.textOnPrimary ?? colors.textOnDark} />
             <Text style={styles.primaryActionText} numberOfLines={1}>{primaryAction.label}</Text>
           </CardActionPressable>
         ) : (
@@ -818,7 +818,7 @@ const PlacePopupCard: React.FC<Props> = ({
                     style={({ pressed }) => [styles.iconActionBtn, pressed && styles.iconActionBtnPressed]}
                   >
                     <View style={[styles.iconActionBubble, styles.iconActionBubblePrimary]}>
-                      <Feather name={primaryAction.icon} size={19} color={colors.textOnPrimary ?? colors.textOnDark} />
+                      <Feather name={primaryAction.icon} size={20} color={colors.textOnPrimary ?? colors.textOnDark} />
                     </View>
                     <View style={styles.iconActionLabelRow}>
                       <Text style={styles.iconActionLabel} numberOfLines={1}>{primaryIconActionLabel}</Text>
@@ -846,7 +846,7 @@ const PlacePopupCard: React.FC<Props> = ({
                     <View style={[styles.iconActionBubble, styles.iconActionBubblePrimary]}>
                       <Feather
                         name={routeEndpointAction.kind === 'start' ? 'play-circle' : 'flag'}
-                        size={19}
+                        size={20}
                         color={colors.textOnPrimary ?? colors.textOnDark}
                       />
                     </View>
@@ -890,7 +890,7 @@ const PlacePopupCard: React.FC<Props> = ({
                   style={({ pressed }) => [styles.iconActionBtn, pressed && styles.iconActionBtnPressed]}
                 >
                   <View style={styles.iconActionBubble}>
-                    <Feather name="book-open" size={19} color={colors.primaryDark} />
+                    <Feather name="book-open" size={20} color={colors.primaryDark} />
                   </View>
                   <View style={styles.iconActionLabelRow}>
                     <Text style={styles.iconActionLabel} numberOfLines={2}>{i18nT('map:components.MapPage.Map.PlacePopupCard.index.chitat_statyu_840cc19c')}</Text>
@@ -908,7 +908,7 @@ const PlacePopupCard: React.FC<Props> = ({
                   style={({ pressed }) => [styles.iconActionBtn, pressed && styles.iconActionBtnPressed]}
                 >
                   <View style={styles.iconActionBubble}>
-                    <Feather name={action.icon} size={19} color={colors.text} />
+                    <Feather name={action.icon} size={20} color={colors.text} />
                   </View>
                   <View style={styles.iconActionLabelRow}>
                     <Text style={styles.iconActionLabel} numberOfLines={1}>{action.label}</Text>
@@ -933,13 +933,13 @@ const PlacePopupCard: React.FC<Props> = ({
                 >
                   <View style={[styles.iconActionBubble, navExpanded && styles.iconActionBubbleActive]}>
                     {/* #842: единая иконка «Навигация» (компас) — как в PointNavigationMenu и на карточках. */}
-                    <Feather name={SEMANTIC_ACTION_ICON.navigationMenu} size={19} color={colors.text} />
+                    <Feather name={SEMANTIC_ACTION_ICON.navigationMenu} size={20} color={colors.text} />
                     {/* Индикатор «ещё» живёт в пузыре на всех раскладках (#3131): в строке
                         подписи он отнимал ширину у равной колонки, и в desktop-попапе
                         с пятью действиями «Навигация» резалась до «Навига…». */}
                     <Feather
                       name={useNavSheet || !isBottomCardLayout ? 'more-horizontal' : navExpanded ? 'chevron-up' : 'chevron-down'}
-                      size={11}
+                      size={12}
                       color={colors.textMuted}
                       style={{ position: 'absolute', right: 6, bottom: 5 } as any}
                     />
@@ -966,7 +966,7 @@ const PlacePopupCard: React.FC<Props> = ({
                       style={({ pressed }) => [styles.navGridItem, pressed && styles.iconActionBtnPressed]}
                     >
                       <View style={[styles.iconActionBubble, { backgroundColor: action.tintBg, borderColor: action.tintBg }]}>
-                        <Feather name={action.icon} size={19} color={action.iconColor} />
+                        <Feather name={action.icon} size={20} color={action.iconColor} />
                       </View>
                       <Text style={styles.iconActionLabel} numberOfLines={isBottomCardLayout ? 2 : 1}>
                         {action.label}
