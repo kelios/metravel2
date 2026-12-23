@@ -446,6 +446,7 @@ const QUESTS = [
     { questId: 'bar-king-nikola-olive', dir: 'barKingNikolaOlive', finaleId: 421 },
     { questId: 'plovdiv-seven-hills-stonemason', dir: 'plovdivSevenHillsStonemason', finaleId: 430 },
     { questId: 'cetinje-operetta-cast', dir: 'cetinjeOperettaCast', finaleId: 435 },
+    { questId: 'herceg-novi-stairs-city', dir: 'hercegNoviStairsCity', finaleId: 436 },
     // Волна H11 (#3762): finaleId сверен по тексту финала 22–23.12.2026.
     { questId: 'danang-tourane-ledger', dir: 'danangTouraneLedger', finaleId: 418 },
     { questId: 'hochiminh-saigon-post-office', dir: 'hochiminhSaigonPostOffice', finaleId: 420 },
