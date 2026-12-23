@@ -458,6 +458,14 @@ const QUESTS = [
     { questId: 'marmaris-castle-old-town', dir: 'marmarisCastleOldTown', finaleId: 425 },
     { questId: 'kusadasi-bird-island-harbour', dir: 'kusadasiBirdIslandHarbour', finaleId: 428 },
     { questId: 'trabzon-proofreader-walk', dir: 'trabzonProofreaderWalk', finaleId: 434 },
+    // Волна H12 (#3763): finaleId сверен по тексту финала 23.12.2026.
+    { questId: 'leipzig-karamzin-student', dir: 'leipzigKaramzinStudent', finaleId: 426 },
+    { questId: 'baden-baden-fifty-thalers', dir: 'badenBadenFiftyThalers', finaleId: 427 },
+    { questId: 'potsdam-alexandrowka-dutch-quarter', dir: 'potsdamAlexandrowkaDutchQuarter', finaleId: 429 },
+    { questId: 'frankfurt-odyssey-old-town', dir: 'frankfurtOdysseyOldTown', finaleId: 431 },
+    // Волна H13 (#3764): finaleId сверен по тексту финала 23.12.2026.
+    { questId: 'ulan-bator-song-monuments', dir: 'ulanBatorSongMonuments', finaleId: 432 },
+    { questId: 'havana-vieja-passersby', dir: 'havanaViejaPassersby', finaleId: 433 },
 ];
 
 // Старые квесты с готовым видео — нужен только постер (кадр из видео)

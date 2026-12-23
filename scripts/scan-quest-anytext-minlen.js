@@ -17,6 +17,12 @@
  * (`utils/questAdapters.ts`: длина нормализованного ввода ≥ `min_length`),
  * дефект целиком в данных, и ни один другой скан `min_length` не читает.
  *
+ * Второй класс того же поля (#3763, 23.12.2026): порог записан мимо `value` —
+ * `{ type: 'any_text', value: '', min_length: 4 }`. Фронт и бэкенд читают
+ * `min_length` только внутри `value`, поэтому шаг молча принимал один символ,
+ * а все сканы видели порог 1 и молчали. Такой шаг — находка всегда, allow-файл
+ * её не вычитает: правка одна — `value: JSON.stringify({ min_length })`.
+ *
  * Что скан ловит: шаг `any_text`, чьё задание просит короткий ответ («назови»,
  * «одним словом», «в паре слов») ИЛИ чья подсказка — голое перечисление, и в
  * задании/подсказке через запятую или «или» перечислен вариант из одного-двух
@@ -161,6 +167,26 @@ function freeTextMinLength(answerPattern) {
 }
 
 /**
+ * Порог, записанный мимо `value`: у `any_text` есть свой ключ `min_length`, а
+ * в `value` его нет. Рантайм такой порог не читает — возвращается заявленное
+ * число, иначе `null`.
+ */
+function misplacedMinLength(answerPattern) {
+  if (!answerPattern || answerPattern.type !== 'any_text') return null
+  if (!Object.prototype.hasOwnProperty.call(answerPattern, 'min_length')) return null
+  let inValue = null
+  try {
+    const parsed = typeof answerPattern.value === 'string'
+      ? JSON.parse(answerPattern.value || '{}')
+      : (answerPattern.value || {})
+    inValue = parsed?.min_length ?? null
+  } catch {
+    inValue = null
+  }
+  return inValue === null ? answerPattern.min_length : null
+}
+
+/**
  * Элементы одного предложения: части через запятую/«или»/«и»/тире/двоеточие
  * из одного-двух слов, только буквы. Вводная первого элемента с императивом
  * («Обрати внимание на позу») даёт вариант хвостом без предлога; обломок
@@ -243,6 +269,15 @@ function hasBareEnumeration(hint) {
 /** Вердикт по одному шагу: `null`, если шаг вне класса или порог не выше перечисленного. */
 function inspectStep(step) {
   if (step.is_intro) return null
+  const misplaced = misplacedMinLength(step.answer_pattern)
+  if (misplaced !== null) {
+    return {
+      min_length: freeTextMinLength(step.answer_pattern),
+      scope: 'min-length-outside-value',
+      declared_min_length: misplaced,
+      items: [],
+    }
+  }
   const minLength = freeTextMinLength(step.answer_pattern)
   // Порог 1–2 не отсекает ни одного настоящего слова.
   if (minLength === null || minLength <= 2) return null
@@ -292,6 +327,9 @@ function scanQuests(quests) {
 // ===================== Allow-файл =====================
 
 function findingKeys(finding) {
+  // Без ключей находка не бывает известной: вердикт allow-файла — про слова
+  // шага, а порог мимо `value` — ошибка формы, обоснования у неё нет.
+  if (finding.scope === 'min-length-outside-value') return []
   return [`${finding.quest_id}|${finding.step_id}`]
 }
 
@@ -386,20 +424,22 @@ async function main() {
     console.log(`Скан min_length свободных шагов: ${source} — ${quests.length} квестов, ${scanned.scannedSteps} шагов`)
     for (const f of findings) {
       console.log(`\n  [quest ${f.quest_db_id ?? '?'}] ${f.quest_id} / шаг ${f.step_db_id ?? '?'} ${f.step_id}`)
-      console.log(`    any_text min_length=${f.min_length} (${f.scope}) — короче порога: ${formatItems(f.items)}`)
+      console.log(f.scope === 'min-length-outside-value'
+        ? `    any_text: min_length=${f.declared_min_length} записан мимо value — рантайм берёт порог ${f.min_length}; нужно value: JSON.stringify({ min_length: ${f.declared_min_length} })`
+        : `    any_text min_length=${f.min_length} (${f.scope}) — короче порога: ${formatItems(f.items)}`)
       console.log(`    ${f.task}`)
     }
     if (knownFindings.length) {
       console.log(`\nУчтено allow-файлом (оставлено с обоснованием): ${knownFindings.length}`)
     }
     console.log(findings.length
-      ? `\nСвободных шагов с порогом выше перечисленного: ${findings.length}`
-      : '\nСвободных шагов с порогом выше перечисленного нет.')
+      ? `\nСвободных шагов с порогом выше перечисленного или мимо value: ${findings.length}`
+      : '\nСвободных шагов с порогом выше перечисленного или мимо value нет.')
   }
 
   requireNoBatchFailures(findings.length, {
     total: Math.max(findings.length, quests.length),
-    message: `свободных шагов с порогом выше перечисленного: ${findings.length}`,
+    message: `свободных шагов с порогом выше перечисленного или мимо value: ${findings.length}`,
   })
 }
 
@@ -409,6 +449,7 @@ module.exports = {
   ASK_RE,
   MULTI_RE,
   freeTextMinLength,
+  misplacedMinLength,
   enumeratedItems,
   hasBareEnumeration,
   inspectStep,

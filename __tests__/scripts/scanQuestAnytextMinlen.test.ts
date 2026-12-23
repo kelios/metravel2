@@ -6,6 +6,7 @@ const {
   ASK_RE,
   MULTI_RE,
   freeTextMinLength,
+  misplacedMinLength,
   enumeratedItems,
   hasBareEnumeration,
   inspectStep,
@@ -106,6 +107,25 @@ describe('scan-quest-anytext-minlen: критерий', () => {
   })
 })
 
+describe('scan-quest-anytext-minlen: порог мимо value (#3763)', () => {
+  const misplaced = { type: 'any_text', value: '', min_length: 4 }
+
+  it('min_length рядом с value, а не внутри — находка при любом тексте задания', () => {
+    expect(misplacedMinLength(misplaced)).toBe(4)
+    // Рантайм такой порог не читает: шаг принимает один символ.
+    expect(freeTextMinLength(misplaced)).toBe(1)
+    const verdict = inspectStep(step({ task: 'Напиши, что тебя здесь удивило.', answer_pattern: misplaced }))
+    expect(verdict).toMatchObject({ scope: 'min-length-outside-value', declared_min_length: 4, min_length: 1 })
+  })
+
+  it('порог внутри value и не any_text — не находка', () => {
+    expect(misplacedMinLength(anyText(4))).toBeNull()
+    expect(misplacedMinLength({ type: 'any_text', value: JSON.stringify({ min_length: 4 }), min_length: 4 })).toBeNull()
+    expect(misplacedMinLength({ type: 'exact', value: '1867', min_length: 4 })).toBeNull()
+    expect(inspectStep(step({ task: 'Напиши, что тебя здесь удивило.', answer_pattern: anyText(4) }))).toBeNull()
+  })
+})
+
 describe('scan-quest-anytext-minlen: allow-файл', () => {
   it('ключ — quest_id|step_id, allow-файл вычитает известные шаги', () => {
     const quests = [
@@ -118,5 +138,14 @@ describe('scan-quest-anytext-minlen: allow-файл', () => {
     const split = splitByBaseline(findings, ['brest-lantern|4-alleya-fonarey'], findingKeys)
     expect(split.fresh).toHaveLength(0)
     expect(split.known).toHaveLength(1)
+  })
+
+  it('порог мимо value остаётся находкой и у шага из allow-файла', () => {
+    const { findings } = scanQuests([
+      { id: 51, quest_id: 'brest-lantern', steps: [step({ answer_pattern: { type: 'any_text', value: '', min_length: 4 } })] },
+    ])
+    const split = splitByBaseline(findings, ['brest-lantern|4-alleya-fonarey'], findingKeys)
+    expect(split.fresh).toHaveLength(1)
+    expect(split.known).toHaveLength(0)
   })
 })

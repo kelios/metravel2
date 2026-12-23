@@ -1,0 +1,8 @@
+# Лейпциг: студент на пять дней
+
+```text
+Use case: editorial illustration for a walking story in Leipzig, Germany, about a young Russian traveller of July 1789 who had only five days in the city where he had dreamed of studying.
+Asset type: landscape quest cover, 1536x1024, 3:2, full bleed.
+Warm mixed-media travel illustration: fine sepia ink line and soft watercolour on textured cream paper. Left of centre, seen from behind at a middle distance, a young traveller in a late-18th-century brown travelling coat and low hat walks along a park path with a small worn leather case and a bundle of loose letter sheets under his arm. A few sheets lift off in the breeze and turn into a gentle trail of blank paper leading toward the old town. Ahead of him, in the centre, stands the Thomaskirche with its very steep tiled roof and single octagonal white tower with a dark cupola; low gabled houses and old linden trees frame the path. Late golden light, first lamps glowing, calm, curious, slightly wistful mood. Palette of ochre, brick red, sage, dusty blue and cream.
+Constraints: output file cover.png, landscape 3:2, central action safe in a wide 16:9 crop. Main figure on the left or in the centre; keep the upper right corner quiet, open sky only, because interface badges cover it. No lettering, numbers, logos, watermarks, flags or real portraits; no people in close-up; letter sheets stay blank. Do not show any monuments, statues, winged figures, musical instruments, relief slabs, portrait medallions, bonnets, plaques, house numbers, obelisks, urns with children or shop signs. No modern cars or trams. No invented extra church towers.
+```

@@ -1,0 +1,8 @@
+# Баден-Баден. Пятьдесят талеров
+
+```text
+Use case: editorial illustration for a walking story in Baden-Baden about a 19th-century summer resort where visiting writers kept borrowing money from each other, and one old debt that was finally repaid.
+Asset type: landscape quest cover, 1536x1024, 3:2, full bleed.
+Warm mixed-media travel illustration, fine sepia ink line with watercolour. Left and centre: a park bench of dark cast iron and wood on a gravel path beside the narrow stream Oos; on the bench lie a small worn leather pocket ledger, open and with blank cream pages, a grey top hat and a short stack of old silver coins. Behind the bench, in the middle distance and slightly left of centre, the long pale Neoclassical arcade of the Trinkhalle with its row of tall Corinthian columns and broad central steps, seen from outside across the lawn; its back wall stays in soft warm shadow. Old plane trees with bare branches, low winter-afternoon sun, wooded Black Forest hills fading to blue behind. Two tiny faceless figures in 1860s coats walk away from each other along the path. Calm, slightly ironic, inviting mood; cream, honey, moss green, dusty blue, a touch of claret.
+Constraints: output file cover.png, landscape 3:2, central action safe in a wide 16:9 crop. Keep the upper right corner simple (sky and branches only), because interface badges cover it; main objects stay left and centre. No lettering, numbers, logos, watermarks, flags or portraits; no people in close-up. Do not show wall paintings inside the arcade, horses or riders, busts, statues, plaques, coats of arms, bronze hands, balls or spheres, roulette wheels, a drawing of a house, or a church mosaic. No invented towers or castles.
+```
