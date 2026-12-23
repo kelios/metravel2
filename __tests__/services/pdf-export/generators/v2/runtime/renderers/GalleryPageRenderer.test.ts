@@ -85,6 +85,53 @@ describe('RuntimeGalleryRenderer', () => {
     expect(page).toContain('Нормандия')
   })
 
+  it('keeps the second Polaroid row and every caption inside one A4 page (#5405)', () => {
+    const photos = [
+      { url: 'https://metravel.by/gallery/polaroid-1.jpg', caption: '02 Łąka i śnieg', aspect: 1.4 },
+      { url: 'https://metravel.by/gallery/polaroid-2.jpg', caption: 'Доўгі беларускі подпіс каля возера', aspect: 0.72 },
+      { url: 'https://metravel.by/gallery/polaroid-3.jpg', caption: 'Довгий український підпис біля стежки', aspect: 1.8 },
+      { url: 'https://metravel.by/gallery/polaroid-4.jpg', caption: 'A longer English caption of the lakeshore path', aspect: 0.66 },
+    ]
+    const renderer = makeRenderer(
+      Object.fromEntries(photos.map((photo) => [photo.url, photo.aspect])),
+      { galleryLayout: 'polaroid', showCaptions: true, captionPosition: 'bottom' },
+    )
+    const pages = renderer.renderPages({ id: 1, name: 'Trip', gallery: photos } as any, 5)
+    const availableMm = 285 - 25 * 2 - 14 - 16 - 4
+    const contentWidthMm = 210 - 25 * 2
+
+    expect(pages).toHaveLength(1)
+    const page = pages[0]
+    photos.forEach((photo, index) => {
+      expect(page.indexOf(photo.url)).toBeGreaterThan(-1)
+      if (index > 0) expect(page.indexOf(photos[index - 1].url)).toBeLessThan(page.indexOf(photo.url))
+      expect(page).toContain(photo.caption)
+    })
+    expect(page).toContain('object-fit: contain')
+    expect(page).toContain('rotate(-2.5deg)')
+    const imageHeights = [...page.matchAll(/width: 100%; height: ([0-9.]+)mm/g)].map((match) => Number(match[1]))
+    const captionHeights = [...page.matchAll(/height: ([0-9.]+)mm;\n\s*display: flex;/g)].map((match) => Number(match[1]))
+    expect(imageHeights).toHaveLength(4)
+    expect(captionHeights).toHaveLength(4)
+    const rows = 2
+    const gapMm = 6
+    const columnWidth = (contentWidthMm - gapMm) / 2
+    const card = 1.5 + imageHeights[0] + Math.max(...captionHeights)
+    const radians = (2.5 * Math.PI) / 180
+    const rowMm = card * Math.cos(radians) + columnWidth * Math.sin(radians)
+    expect(rows * rowMm + gapMm).toBeLessThanOrEqual(availableMm + 0.2)
+    expect(imageHeights[0]).toBeLessThan(97)
+  })
+
+  it('does not reflow collage while fitting Polaroid (#5405)', () => {
+    const gallery = [URL1, URL2, 'https://metravel.by/gallery/photo-3.jpg', 'https://metravel.by/gallery/photo-4.jpg']
+      .map((url) => ({ url, caption: 'Кадр' }))
+    const page = renderPage(makeRenderer(undefined, { galleryLayout: 'collage' }), gallery)
+    expect(page).toContain('height: 97mm')
+    expect(page).toContain('height: 200mm')
+    expect(page).not.toContain('rotate(-2.5deg)')
+  })
+
   it.each(['grid', 'collage', 'polaroid', 'slideshow'])('worker %s retains complete captions and pinned photo ordinals', (galleryLayout) => {
     const caption = 'FULL_CAPTION '.repeat(38).padEnd(500, 'x')
     const renderer = makeRenderer(undefined, { galleryLayout, galleryPhotosPerPage: 0, galleryColumns: 4, showCaptions: true, captionPosition: 'bottom' })

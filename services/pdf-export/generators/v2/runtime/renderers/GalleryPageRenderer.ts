@@ -1,6 +1,7 @@
 import type { TravelForBook } from '@/types/pdf-export'
 import type { GalleryLayout } from '@/types/pdf-gallery'
 import {pickBestRowPartition} from './justifiedGalleryPartition'
+import {fitPolaroidImageHeightMm, polaroidCaptionBlockMm} from './polaroidPrintFit'
 import {resolveGalleryLayoutPolicy} from '../galleryLayoutPolicy'
 import { calculateOptimalColumns } from '@/types/pdf-gallery'
 import { escapeHtml, type RuntimeRenderContext, buildRunningHeader, getImageFilterStyle } from './renderHelpers'
@@ -180,6 +181,7 @@ export class RuntimeGalleryRenderer {
             photosPerPage,
             gapMm,
             availableContentHeightMm,
+            contentWidthMm,
             globalStartIndex,
             showCaptions,
           })
@@ -365,6 +367,7 @@ export class RuntimeGalleryRenderer {
     photosPerPage: number
     gapMm: number
     availableContentHeightMm: number
+    contentWidthMm: number
     globalStartIndex: number
     showCaptions: boolean
   }): string {
@@ -376,6 +379,7 @@ export class RuntimeGalleryRenderer {
       photosPerPage,
       gapMm,
       availableContentHeightMm,
+      contentWidthMm,
       globalStartIndex,
       showCaptions,
     } = params
@@ -416,9 +420,29 @@ export class RuntimeGalleryRenderer {
               : pagePhotos.length <= 6
                 ? 110
                 : 95
+    const polaroidLabels = pagePhotos.map((photo, index) => (
+      showCaptions && photo.caption
+        ? photo.caption
+        : i18nT('export:services.pdf_export.generators.v2.runtime.renderers.GalleryPageRenderer.foto_value1_dddeabe9', { value1: globalStartIndex + index + 1 })
+    ))
+    const columnWidthMm = (contentWidthMm - gapMm * Math.max(0, columns - 1)) / Math.max(columns, 1)
+    const polaroidCaptionMm = layout === 'polaroid'
+      ? polaroidCaptionBlockMm(polaroidLabels, columnWidthMm)
+      : 0
     const workerCaptionReserve = this.portionContext && (layout === 'polaroid' || showCaptions) ? CAPTION_BLOCK_MM : 0
-    const cardHeightMm = Math.min(targetCardHeightMm, maxCardHeightMm - workerCaptionReserve)
-    const singleCardHeightMm = Math.min(210, availableContentHeightMm - workerCaptionReserve)
+    const fittedPolaroidHeight = layout === 'polaroid'
+      ? fitPolaroidImageHeightMm({
+          rows: estimatedRows,
+          columns,
+          availableContentHeightMm,
+          contentWidthMm,
+          gapMm,
+          captionMm: polaroidCaptionMm,
+          targetImageHeightMm: targetCardHeightMm,
+        })
+      : null
+    const cardHeightMm = fittedPolaroidHeight ?? Math.min(targetCardHeightMm, maxCardHeightMm - workerCaptionReserve)
+    const singleCardHeightMm = fittedPolaroidHeight ?? Math.min(210, availableContentHeightMm - workerCaptionReserve)
     const imageHeight = `${cardHeightMm}mm`
     const singleImageHeight = `${singleCardHeightMm}mm`
 
@@ -444,7 +468,7 @@ export class RuntimeGalleryRenderer {
         const collageHeroHeightMm = cardHeightMm * 2 + gapMm
         const resolvedHeight = collageHero ? `${collageHeroHeightMm}mm` : imageHeight
         const isSingle = pagePhotos.length === 1
-        const imgHeightStyle = `height: ${isSingle ? singleImageHeight : resolvedHeight};`
+        const imgHeightStyle = `height: ${layout === 'polaroid' ? imageHeight : (isSingle ? singleImageHeight : resolvedHeight)};`
 
         const borderRadiusValue = this.increaseBorderRadius(this.ctx.theme.blocks.borderRadius, 2)
 
@@ -463,23 +487,26 @@ export class RuntimeGalleryRenderer {
           ">${globalIndex + 1}</span>
         `
 
-        const polaroidCaptionText = showCaptions && photo.caption ? photo.caption : i18nT('export:services.pdf_export.generators.v2.runtime.renderers.GalleryPageRenderer.foto_value1_dddeabe9', { value1: globalIndex + 1 })
+        const polaroidCaptionText = polaroidLabels[index]
         const polaroidCaption = this.portionContext
           ? layout === 'polaroid'
             ? this.renderCompleteCaption(polaroidCaptionText, globalIndex, showCaptions && !!photo.caption)
             : showCaptions && photo.caption ? this.renderCompleteCaption(photo.caption, globalIndex) : ''
           : layout === 'polaroid' ? `
           <div style="
-            height: 8mm;
+            height: ${polaroidCaptionMm}mm;
             display: flex;
             align-items: center;
             justify-content: center;
+            min-width: 0;
             overflow: hidden;
             font-size: 8pt;
+            line-height: 1.35;
+            text-align: center;
             color: ${colors.textSecondary || '#666'};
             font-family: ${this.ctx.theme.typography.bodyFont};
             font-weight: 500;
-          ">${escapeHtml(polaroidCaptionText)}</div>
+          "><span style="display: block; width: 100%; overflow-wrap: anywhere; white-space: normal;">${escapeHtml(polaroidCaptionText)}</span></div>
         ` : ''
 
         return `
