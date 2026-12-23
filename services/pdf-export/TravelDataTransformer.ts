@@ -141,7 +141,7 @@ export class TravelDataTransformer {
       iterations++;
     }
 
-    // Удаляем определения CSS-переменных (они ломают html2canvas)
+    // Удаляем определения CSS-переменных из автономного экспортируемого HTML
     const withoutVariables = withoutReactComponents
       .replace(/--[\w-]+\s*:[^;{}]+;?/gi, '')
       .replace(/:root\s*\{[^}]*\}/gi, '');

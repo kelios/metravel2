@@ -1,9 +1,10 @@
 const mockGenerateCanvasMapSnapshot = jest.fn(async () => '');
+const mockGenerateLeafletRouteSnapshot = jest.fn(async () => null);
 
 jest.mock('@/utils/mapImageGenerator', () => ({
   generateCanvasMapSnapshot: mockGenerateCanvasMapSnapshot,
   generateStaticMapUrl: jest.fn(async () => ''),
-  generateLeafletRouteSnapshot: jest.fn(async () => ''),
+  generateLeafletRouteSnapshot: mockGenerateLeafletRouteSnapshot,
 }));
 
 const mockOpenPendingBookPreviewWindow = jest.fn(() => ({}));
@@ -168,6 +169,29 @@ describe('QuestPrintable', () => {
         fitPaddingFactor: 1.08,
       }),
     );
+  });
+
+  it('prints the own closed route SVG when both raster layers refuse capture', async () => {
+    const coords = [[50, 19], [50.01, 19.02], [50.02, 19.01]];
+    await generatePrintableQuest({
+      title: 'Closed route B',
+      closeLoop: true,
+      steps: coords.map(([lat, lng], index) => ({
+        id: String(index + 1), title: 'Stop ' + (index + 1),
+        location: 'Place ' + (index + 1), story: '', task: '',
+        answer: () => true, lat, lng, mapsUrl: '',
+      })),
+    });
+    expect(mockGenerateCanvasMapSnapshot).toHaveBeenCalledTimes(1);
+    expect(mockGenerateLeafletRouteSnapshot).toHaveBeenCalledWith(
+      expect.arrayContaining(coords.map(([lat, lng]) => expect.objectContaining({ lat, lng }))),
+      expect.objectContaining({ routeLine: [...coords, coords[0]] }),
+    );
+    const html = mockOpenBookPreviewWindow.mock.calls[0][0];
+    expect(html).toContain('class="map-svg"');
+    expect(html).not.toContain('class="map-image"');
+    expect(html).toContain('Stop 1');
+    expect(html).toContain('Stop 3');
   });
 
   // #2102: попап заблокирован — выходим с 'unavailable' до canvas-карты и тайлов.

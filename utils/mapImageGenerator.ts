@@ -2,7 +2,6 @@
 // New code should import from '@/utils/mapSnapshot' directly.
 export {
   generateStaticMapUrl,
-  generateMapImageFromDOM,
   fetchImageAsDataUri,
   generateCanvasMapSnapshot,
   generateLeafletRouteSnapshot,

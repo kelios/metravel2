@@ -36,7 +36,13 @@ describe('pre-commit scope isolation', () => {
     fs.mkdirSync(parent, { recursive: true });
     fixture = path.join(parent, `pre-commit-test-${process.pid}-${Math.random().toString(16).slice(2)}`);
     fs.mkdirSync(fixture);
-    git('init', '-q');
+    // Exercise the new main-branch ownership guard regardless of the host's
+    // init.defaultBranch. A local bare remote makes the free/occupied release
+    // state deterministic, without any access to a real origin.
+    git('init', '-q', '--initial-branch=main');
+    const remote = path.join(fixture, '.git/release-origin.git');
+    git('init', '--bare', '-q', remote);
+    git('remote', 'add', 'origin', remote);
     git('config', 'user.name', 'Hook fixture');
     git('config', 'user.email', 'hook@example.invalid');
     writeTextFile(path.join(fixture, '.gitignore'), '.codex-temp/\nbin/\nhooks/\nprobe/\nscripts/\ninvocation.json\n');
@@ -142,8 +148,9 @@ if (process.env.HOOK_TEST_RUN_FAST === 'true') {
       fs.mkdirSync(path.join(fixture, 'hooks'), { recursive: true });
       fs.copyFileSync(hook, path.join(fixture, 'hooks/pre-commit'));
       fs.chmodSync(path.join(fixture, 'hooks/pre-commit'), 0o755);
-      // The hook selects Node 22 through helpers next to it, as in githooks/.
-      for (const file of ['scripts/lib/select-node.sh', 'scripts/ensure-node-version.js']) {
+      // The hook checks release ownership on main, then selects Node 22
+      // through its real neighboring helpers, as in githooks/.
+      for (const file of ['scripts/lib/release-owner.sh', 'scripts/lib/select-node.sh', 'scripts/ensure-node-version.js']) {
         fs.mkdirSync(path.dirname(path.join(fixture, file)), { recursive: true });
         fs.copyFileSync(path.join(repositoryRoot, file), path.join(fixture, file));
       }
@@ -189,6 +196,19 @@ if (process.env.HOOK_TEST_RUN_FAST === 'true') {
       expect(observed.gitVariables).toEqual([]);
       expect(committedFiles(fixture)).toEqual(['foreign.ts', 'owned.ts']);
       expectCleanup();
+    });
+
+    it('refuses a main-branch commit while another worktree owns the local synthetic release remote', () => {
+      // Only a fixture-local bare repository is configured as origin.
+      git('-c', 'core.hooksPath=/dev/null', 'push', '-q', 'origin', 'HEAD:refs/release/owner');
+      const before = git('rev-parse', 'HEAD').stdout.trim();
+      writeTextFile(path.join(fixture, 'owned.ts'), 'blocked by release owner\n');
+
+      const result = commitThroughHook(fixture, '-m', 'must not commit', '--', 'owned.ts');
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain('commit на main делает только релизная сессия');
+      expect(git('rev-parse', 'HEAD').stdout.trim()).toBe(before);
+      expect(fs.existsSync(path.join(fixture, 'invocation.json'))).toBe(false);
     });
 
     it('keeps GIT_DIR of a linked checkout away from checks and the live repository config', () => {

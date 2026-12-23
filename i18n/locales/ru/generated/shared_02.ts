@@ -214,7 +214,6 @@ export const sharedGenerated2 = {
   "utils.instagramRichText.publikatsiya_v_instagram_8649a906": "Публикация в Instagram",
   "utils.instagramRichText.reel_v_instagram_1a623c64": "Reel в Instagram",
   "utils.instagramRichText.video_v_instagram_1ad9e318": "Видео в Instagram",
-  "utils.mapSnapshot.domCapture.karta_ne_dostupna_dlya_eksporta_bbc16c8e": "Карта не доступна для экспорта",
   "utils.mapWebOverlays.osmCampingOverlay.kemping_37890f3f": "Кемпинг",
   "utils.mapWebOverlays.osmCampingOverlay.lesnoy_domik_8c7ccf82": "Лесной домик",
   "utils.mapWebOverlays.osmCampingOverlay.mesto_pod_palatku_14d849c7": "Место под палатку",

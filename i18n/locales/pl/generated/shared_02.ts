@@ -214,7 +214,6 @@ export const sharedGenerated2 = {
   "utils.instagramRichText.publikatsiya_v_instagram_8649a906": "Publikowanie na Instagramie",
   "utils.instagramRichText.reel_v_instagram_1a623c64": "Rolka na Instagramie",
   "utils.instagramRichText.video_v_instagram_1ad9e318": "Film na Instagramie",
-  "utils.mapSnapshot.domCapture.karta_ne_dostupna_dlya_eksporta_bbc16c8e": "Mapa nie jest dostępna do eksportu",
   "utils.mapWebOverlays.osmCampingOverlay.kemping_37890f3f": "Kemping",
   "utils.mapWebOverlays.osmCampingOverlay.lesnoy_domik_8c7ccf82": "Leśny dom",
   "utils.mapWebOverlays.osmCampingOverlay.mesto_pod_palatku_14d849c7": "Miejsce na namiot",

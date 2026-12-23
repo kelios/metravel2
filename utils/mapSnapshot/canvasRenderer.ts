@@ -23,7 +23,7 @@ const MAP_COLORS = {
 
 /**
  * Генерирует карту маршрута напрямую на Canvas.
- * Загружает тайлы, рисует маршрут и маркеры — без html2canvas.
+ * Загружает тайлы, рисует маршрут и маркеры напрямую на Canvas.
  * Самый надёжный метод для PDF-экспорта.
  */
 export async function generateCanvasMapSnapshot(

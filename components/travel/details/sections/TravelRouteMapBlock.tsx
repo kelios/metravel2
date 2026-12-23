@@ -133,7 +133,6 @@ export const TravelRouteMapBlock: React.FC<{
         ? {
             nativeID: 'map',
             tabIndex: -1 as const,
-            dataSet: { mapForPdf: '1' },
           }
         : {})}
     >

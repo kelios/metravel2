@@ -237,7 +237,7 @@ describe('travel section anchors in the real React Native Web DOM (#2024)', () =
     for (const key of navigationKeys) {
       expect(container.querySelector(`[data-section-key="${key}"]`)).toBe(anchors[key as keyof AnchorsMap].current)
     }
-    expect(container.querySelector('[data-map-for-pdf="1"]')).not.toBeNull()
+    expect(container.querySelector('[data-map-for-pdf="1"]')).toBeNull()
     // Web CSS owns membership before the width store resolves. The author hero
     // slot is always marked; the additional deferred mobile author is marked too.
     expect(Boolean(container.querySelector('[data-travel-mobile-insights="true"]'))).toBe(isMobile)

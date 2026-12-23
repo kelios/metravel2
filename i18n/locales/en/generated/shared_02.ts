@@ -214,7 +214,6 @@ export const sharedGenerated2 = {
   "utils.instagramRichText.publikatsiya_v_instagram_8649a906": "Posting on Instagram",
   "utils.instagramRichText.reel_v_instagram_1a623c64": "Reel on Instagram",
   "utils.instagramRichText.video_v_instagram_1ad9e318": "Video on Instagram",
-  "utils.mapSnapshot.domCapture.karta_ne_dostupna_dlya_eksporta_bbc16c8e": "Map is not available for export",
   "utils.mapWebOverlays.osmCampingOverlay.kemping_37890f3f": "Camping",
   "utils.mapWebOverlays.osmCampingOverlay.lesnoy_domik_8c7ccf82": "Forest house",
   "utils.mapWebOverlays.osmCampingOverlay.mesto_pod_palatku_14d849c7": "Place for a tent",

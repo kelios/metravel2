@@ -11,7 +11,8 @@ import {
   filterValidCoords,
   filterValidRouteLine,
 } from './shared'
-import { generateMapImageFromDOM, isImageMostlyBlank } from './domCapture'
+import { isImageMostlyBlank } from './domCapture'
+import { captureOwnedLeafletRaster, normalizeOwnedDarkTilePane } from './leafletRasterCompositor'
 
 const inFlightSnapshots = new Map<string, Promise<string | null>>()
 const completedSnapshots = new Map<string, { image: string; bytes: number }>()
@@ -32,23 +33,29 @@ function rememberSnapshot(key: string, image: string) {
   }
 }
 
+// The route is stable, but the live CSS can change the tile-pane filter and
+// theme colors. Keep in-flight and completed entries separated by appearance.
+function snapshotAppearanceKey(): string {
+  return JSON.stringify([document.documentElement.dataset.theme ?? '', window.innerWidth>=768,
+    Boolean(document.getElementById('metravel-leaflet-overrides'))])
+}
+
 function buildCacheKey(
   points: { lat: number; lng: number; label?: string }[],
   routeLine: Array<[number, number]>,
-  options: { width: number; height: number; zoom: number; maxFitZoom: number; showLabels: boolean },
+  options: { width: number; height: number; zoom: number; maxFitZoom: number; showLabels: boolean; appearance: string },
 ): string {
-  const normalizedPoints = points
-    .map((p) => {
-      const label = typeof p.label === 'string' ? p.label.trim() : ''
-      return `${normalizeCoordPair(p.lat, p.lng)},${label}`
-    })
-    .join('|')
-
-  const normalizedRouteLine = routeLine
-    .map(([lat, lng]) => normalizeCoordPair(lat, lng))
-    .join('|')
-
-  return `${options.width}x${options.height}@${options.zoom}-${options.maxFitZoom}:labels=${options.showLabels}:p=${normalizedPoints}:r=${normalizedRouteLine}`
+  // Keep the existing coordinate precision and label normalization, but
+  // encode each field separately: label punctuation cannot become a point.
+  const normalizedPoints = points.map((p) => [
+    normalizeCoordPair(p.lat, p.lng),
+    typeof p.label === 'string' ? p.label.trim() : '',
+  ])
+  const normalizedRouteLine = routeLine.map(([lat, lng]) => normalizeCoordPair(lat, lng))
+  return JSON.stringify([
+    String(options.width), String(options.height), String(options.zoom), String(options.maxFitZoom), options.showLabels, options.appearance,
+    normalizedPoints, normalizedRouteLine,
+  ])
 }
 
 function escapeHtml(value: string): string {
@@ -342,7 +349,7 @@ function buildMarkerIconHtml(
 }
 
 /**
- * Генерирует снимок маршрута с помощью Leaflet + html2canvas
+ * Генерирует снимок маршрута из собственного offscreen Leaflet-контейнера
  */
 export async function generateLeafletRouteSnapshot(
   points: { lat: number; lng: number; label?: string }[],
@@ -365,20 +372,14 @@ export async function generateLeafletRouteSnapshot(
   const showLabels = options.showLabels ?? true
   const routeLine = options.routeLine ?? []
 
-  // Пробуем захватить уже отрендеренную карту
-  const mapSection = document.querySelector('[data-map-for-pdf="1"]') as HTMLElement | null
-  const existingLeafletEl = mapSection?.querySelector('.leaflet-container') as HTMLElement | null
-  if (showLabels && existingLeafletEl && existingLeafletEl.clientWidth > 0 && existingLeafletEl.clientHeight > 0) {
-    const domCapture = await generateMapImageFromDOM(
-      existingLeafletEl,
-      existingLeafletEl.clientWidth,
-      existingLeafletEl.clientHeight,
-      true,
-    )
-    if (domCapture) return domCapture
-  }
-
-  const cacheKey = buildCacheKey(points, routeLine, { width, height, zoom, maxFitZoom, showLabels })
+  // A printable route is defined solely by the supplied points and line.
+  // Never reuse a live map: it can belong to another travel or viewport.
+  // The runtime may install Leaflet overrides on first load. Bind the key
+  // only after that shared loader has settled, not to the pre-load CSS.
+  const L: any = await ensureLeaflet()
+  if (!L) return null
+  const appearance = snapshotAppearanceKey()
+  const cacheKey = buildCacheKey(points, routeLine, { width, height, zoom, maxFitZoom, showLabels, appearance })
   const cached = completedSnapshots.get(cacheKey)
   if (cached) {
     completedSnapshots.delete(cacheKey)
@@ -389,9 +390,6 @@ export async function generateLeafletRouteSnapshot(
   if (inFlight) return inFlight
 
   const task = (async (): Promise<string | null> => {
-    const L: any = await ensureLeaflet()
-    if (!L) return null
-
     const container = document.createElement('div')
     container.style.position = 'absolute'
     container.style.left = '-10000px'
@@ -418,6 +416,7 @@ export async function generateLeafletRouteSnapshot(
     const centerLng = viewCoords.reduce((sum, p) => sum + p.lng, 0) / viewCoords.length
 
     let map: any | null = null
+    let dataUrl: string | null = null
 
     try {
       map = L.map(container, {
@@ -435,7 +434,7 @@ export async function generateLeafletRouteSnapshot(
         maxZoom: OSM_PROXY_MAX_ZOOM,
       }).addTo(map)
 
-      // html2canvas cannot preserve a clickable attribution link inside a PNG.
+      // A PNG cannot preserve a clickable attribution link.
       // Render the required visible provider text in the exported image and keep
       // the canonical linked HTML in the source for one shared wording contract.
       const snapshotAttribution = document.createElement('div')
@@ -555,12 +554,15 @@ export async function generateLeafletRouteSnapshot(
 
       if (loadedTiles === 0 && tileImages.length > 0) {
         if (typeof console !== 'undefined') {
-          console.warn('[MAP_SNAPSHOT] No tiles loaded, skipping html2canvas capture')
+          console.warn('[MAP_SNAPSHOT] No tiles loaded, skipping owned capture')
         }
         return null
       }
 
-      const dataUrl = await generateMapImageFromDOM(container, width, height)
+      // This exact element was created for this invocation; never discover
+      // an owner via a selector, ID, or arbitrary DOM input.
+      if(snapshotAppearanceKey()!==appearance||!normalizeOwnedDarkTilePane(container,container,width,height))return null
+      dataUrl = captureOwnedLeafletRaster(container, width, height, container)
 
       if (dataUrl && !dataUrl.startsWith('data:image/svg')) {
         const isBlank = await isImageMostlyBlank(dataUrl, width, height)
@@ -572,24 +574,28 @@ export async function generateLeafletRouteSnapshot(
         }
       }
 
-      return dataUrl
     } catch (error) {
       if (typeof console !== 'undefined') {
         console.error('[MAP_SNAPSHOT] generateLeafletRouteSnapshot error', error)
       }
       return null
     } finally {
-      if (map && typeof map.remove === 'function') {
-        map.remove()
-      }
-      if (container.parentNode) {
-        container.parentNode.removeChild(container)
+      try {
+        if (map && typeof map.remove === 'function') map.remove()
+      } catch {
+        // A failed teardown must neither leak the offscreen DOM nor cache a
+        // successful-looking raster whose lifecycle did not complete.
+        dataUrl = null
+      } finally {
+        if (container.parentNode) container.parentNode.removeChild(container)
       }
     }
+    return dataUrl
   })()
 
   const wrapped = task
     .then((result) => {
+      if (snapshotAppearanceKey()!==appearance)return null
       if (result) rememberSnapshot(cacheKey, result)
       return result
     })

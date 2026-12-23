@@ -13,44 +13,51 @@ export function ensureLeafletSnapshotStyles(): void {
   if (typeof document === 'undefined') return
   if (document.getElementById('metravel-leaflet-snapshot-styles')) return
 
+  // The reserved id namespace is assigned only to generated offscreen
+  // snapshots, and Leaflet adds the root class on initialization. Keep every
+  // supplemental rule inside that root; :where preserves existing selector
+  // specificity rather than overriding the pinned Leaflet stylesheet.
+  const scope = ':where([id^="metravel-map-snapshot-"].leaflet-container)'
   const style = document.createElement('style')
   style.id = 'metravel-leaflet-snapshot-styles'
   style.textContent = `
-    .leaflet-container {
+    .leaflet-container:where([id^="metravel-map-snapshot-"]) {
       overflow: hidden;
       background: ${DESIGN_TOKENS.colors.backgroundSecondary};
       outline: 0;
       position: relative;
       font-family: sans-serif;
     }
-    .leaflet-pane,
-    .leaflet-tile,
-    .leaflet-marker-icon,
-    .leaflet-marker-shadow,
-    .leaflet-tile-container,
-    .leaflet-pane > svg,
-    .leaflet-pane > canvas,
-    .leaflet-zoom-box,
-    .leaflet-image-layer,
-    .leaflet-layer {
+    ${scope} .leaflet-pane,
+    ${scope} .leaflet-tile,
+    ${scope} .leaflet-marker-icon,
+    ${scope} .leaflet-marker-shadow,
+    ${scope} .leaflet-tile-container,
+    ${scope} .leaflet-pane > svg,
+    ${scope} .leaflet-pane > canvas,
+    ${scope} .leaflet-zoom-box,
+    ${scope} .leaflet-image-layer,
+    ${scope} .leaflet-layer {
       position: absolute;
       left: 0;
       top: 0;
     }
-    .leaflet-pane > svg,
-    .leaflet-pane > canvas {
+    /* The owned route SVG has concrete intrinsic dimensions and its
+       absolute pane is zero-sized. Retain the other owned sizing rules. */
+    ${scope} .leaflet-pane > svg:where(:not(.leaflet-overlay-pane > svg)),
+    ${scope} .leaflet-pane > canvas {
       width: 100%;
       height: 100%;
     }
-    .leaflet-tile-container {
+    ${scope} .leaflet-tile-container {
       pointer-events: none;
     }
-    .leaflet-marker-icon,
-    .leaflet-marker-shadow {
+    ${scope} .leaflet-marker-icon,
+    ${scope} .leaflet-marker-shadow {
       display: block;
     }
-    .leaflet-control-container,
-    .leaflet-attribution-flag {
+    ${scope} .leaflet-control-container,
+    ${scope} .leaflet-attribution-flag {
       display: none !important;
     }
   `
