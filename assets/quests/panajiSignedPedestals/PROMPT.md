@@ -1,0 +1,8 @@
+# Панаджи. Кто подписал постаменты
+
+```text
+Use case: editorial illustration for a walking story in Panaji, Goa, India, about old monuments and the ordinary people who paid for them.
+Asset type: landscape quest cover, 1536x1024, 3:2, full bleed.
+Warm mixed-media travel illustration, gouache and watercolour with a fine irregular ink line. Left of centre, the main subject: a weathered stone pedestal with nothing on top, standing among tropical shrubs in a riverside garden, a few fallen leaves and one fresh orange hibiscus lying on its bare upper ledge. Its front face is plain worn stone in soft shade. Behind it, a quiet lane of low Goan houses with tiled roofs, deep verandas and painted walls in ochre, brick red and indigo; between palms a strip of the wide Mandovi river with a small flat ferry in late-afternoon light. Long warm shadows, humid golden air, curious and calm mood; terracotta, ochre, leaf green, dusty blue.
+Constraints: output file cover.png, landscape 3:2, central action safe in a wide 16:9 crop. Keep the upper right corner simple: only sky and palm leaves, because interface badges cover it. No lettering, inscriptions, numbers, logos, watermarks, flags, real portraits or people in close-up. Do not show: a shrine by a well or roosters, a bust on a column, the hypnotist statue, the church facade or its staircase, a tiled garden plaque, a portrait mural or artist signature, a domed pavilion with an urn, a memorial cross, blue tile panels, a giant over the sea, a bust in a hall. No readable words, in particular none of: natividade, reconhecida, cidades, carolina, valiant, nomenclature, goeza. No invented landmarks.
+```

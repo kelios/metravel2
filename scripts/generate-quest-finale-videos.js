@@ -445,6 +445,10 @@ const QUESTS = [
     { questId: 'varna-sea-garden', dir: 'varnaSeaGarden', finaleId: 416 },
     { questId: 'bar-king-nikola-olive', dir: 'barKingNikolaOlive', finaleId: 421 },
     { questId: 'plovdiv-seven-hills-stonemason', dir: 'plovdivSevenHillsStonemason', finaleId: 430 },
+    // Волна H11 (#3762): finaleId сверен по тексту финала 22–23.12.2026.
+    { questId: 'danang-tourane-ledger', dir: 'danangTouraneLedger', finaleId: 418 },
+    { questId: 'hochiminh-saigon-post-office', dir: 'hochiminhSaigonPostOffice', finaleId: 420 },
+    { questId: 'panaji-signed-pedestals', dir: 'panajiSignedPedestals', finaleId: 424 },
 ];
 
 // Старые квесты с готовым видео — нужен только постер (кадр из видео)
