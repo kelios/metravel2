@@ -8,17 +8,28 @@ const mockCheck = jest.fn()
 const mockReport = jest.fn()
 const mockStart = jest.fn()
 const mockComplete = jest.fn()
+const mockApproaches = jest.fn(() => new Promise(() => undefined))
+const mockOpenExternal = jest.fn()
 
 jest.mock('@/utils/viewFocus', () => ({ focusView: jest.fn(), revealView: jest.fn() }))
 jest.mock('@/api/questAnswerCheck', () => ({ ...jest.requireActual('@/api/questAnswerCheck'), checkQuestStepAnswer: (...args: unknown[]) => mockCheck(...args) }))
 jest.mock('@/utils/gameAnalytics', () => ({ ...jest.requireActual('@/utils/gameAnalytics'), trackGameStart: (...args: unknown[]) => mockStart(...args), trackGameComplete: (...args: unknown[]) => mockComplete(...args) }))
-jest.mock('@/components/games/gameActivityApi', () => ({ reportGameActivityEvent: (...args: unknown[]) => mockReport(...args) }))
+jest.mock('@/components/games/gameActivityApi', () => ({
+  reportGameActivityEvent: (...args: unknown[]) => mockReport(...args),
+  fetchHuntApproaches: (...args: unknown[]) => mockApproaches(...args),
+}))
+jest.mock('@/utils/externalLinks', () => ({
+  ...jest.requireActual('@/utils/externalLinks'),
+  openExternalUrl: (...args: unknown[]) => mockOpenExternal(...args),
+}))
 jest.mock('@/components/games/GameIntro', () => ({ __esModule: true, default: ({ children }: { children: React.ReactNode }) => require('react').createElement('section', null, children) }))
 jest.mock('@/components/games/GamesPdfButton', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/components/ui/ImageCardMedia', () => ({ __esModule: true, default: ({ src, alt }: { src: string; alt: string }) => require('react').createElement('img', { src, alt }) }))
 jest.mock('@/i18n/LocaleProvider', () => ({
   ...jest.requireActual('@/i18n/LocaleProvider'),
-  useTranslation: () => ({ t: (key: string) => key }),
+  useTranslation: () => ({
+    t: (key: string, params?: Record<string, unknown>) => (params ? `${key} ${Object.values(params).join(' ')}` : key),
+  }),
 }))
 
 beforeAll(() => {
@@ -35,6 +46,8 @@ afterEach(() => {
   mockReport.mockReset()
   mockStart.mockReset()
   mockComplete.mockReset()
+  mockApproaches.mockReset().mockImplementation(() => new Promise(() => undefined))
+  mockOpenExternal.mockReset().mockResolvedValue(true)
   jest.useRealTimers()
 })
 
@@ -101,4 +114,44 @@ it.each([[3, 3], [undefined, 60]])('honors server 429 retry delay %s (fallback %
   expect(mockCheck).toHaveBeenLastCalledWith(125, 'Уточнение кладки', expect.any(AbortSignal))
   expect(screen.getByText('gamesStatic:quizCorrect')).toBeTruthy()
   expect(mockStart).toHaveBeenCalledTimes(1)
+})
+
+const routeBinding = { targetType: 'quest' as const, targetId: 'grodno-kolozha', label: 'Коложская', questCityId: 12, travelSlug: null }
+
+it('links the related quest when the verified approach list is empty and never asks for the device location', async () => {
+  const { render, screen, fireEvent } = testDom
+  const geolocation = jest.fn()
+  Object.defineProperty(global.navigator, 'geolocation', { configurable: true, value: { getCurrentPosition: geolocation } })
+  mockApproaches.mockResolvedValue({ hunt_approaches: { schema_version: 1, items: [] } })
+  render(createElement(GameHuntPage, { activity: { ...activity, bindings: [routeBinding] }, source: 'direct' }))
+  fireEvent.click(screen.getByText('gamesStatic:huntStart'))
+  expect(await screen.findByTestId('game-hunt-route')).toBeTruthy()
+  expect(screen.getByTestId('game-hunt-route').textContent).toContain('Коложская')
+  expect(screen.queryByTestId('game-hunt-approach')).toBeNull()
+  expect(mockApproaches).toHaveBeenCalledWith('hunt-grodno-kolozha', expect.any(String), expect.any(AbortSignal))
+  expect(geolocation).not.toHaveBeenCalled()
+  expect(mockOpenExternal).not.toHaveBeenCalled()
+})
+
+it('shows only the verified exterior point for that detail and opens a pin, not the hidden answer', async () => {
+  const { render, screen, fireEvent } = testDom
+  const geolocation = jest.fn()
+  Object.defineProperty(global.navigator, 'geolocation', { configurable: true, value: { getCurrentPosition: geolocation } })
+  mockApproaches.mockResolvedValue({
+    hunt_approaches: { schema_version: 1, items: [{ detail_id: 'wall', latitude: 50.11, longitude: 20.12 }] },
+  })
+  render(createElement(GameHuntPage, {
+    activity: { ...activity, bindings: [routeBinding] },
+    source: 'direct',
+  }))
+  fireEvent.click(screen.getByText('gamesStatic:huntStart'))
+  const coordinates = await screen.findByTestId('game-hunt-approach-coordinates')
+  expect(coordinates.textContent).toMatch(/50[,.]11/)
+  expect(coordinates.textContent).toMatch(/20[,.]12/)
+  expect(screen.queryByTestId('game-hunt-route')).toBeNull()
+  fireEvent.click(screen.getByTestId('game-hunt-approach-open'))
+  expect(mockOpenExternal).toHaveBeenCalledWith(expect.stringContaining('50.11'), { allowedProtocols: ['http:', 'https:'] })
+  expect(String(mockOpenExternal.mock.calls[0][0])).toContain('20.12')
+  expect(String(mockOpenExternal.mock.calls[0][0])).not.toMatch(/yandexnavi|geo:|navigate=yes/)
+  expect(geolocation).not.toHaveBeenCalled()
 })
