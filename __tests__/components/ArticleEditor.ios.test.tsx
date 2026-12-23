@@ -6,7 +6,19 @@ import { uploadImage } from '@/api/misc';
 import { showToast } from '@/utils/toast';
 
 const mockWebViewPostMessage = jest.fn();
+const mockWebViewMounts = { count: 0 };
 let mockIsAuthenticated = true;
+
+jest.mock('@/hooks/useTheme', () => {
+  const { getThemedColors } = require('@/constants/designSystem');
+  const state = { colors: getThemedColors(false) };
+  return {
+    useThemedColors: () => state.colors,
+    __setThemedColors: (colors: ReturnType<typeof getThemedColors>) => {
+      state.colors = colors;
+    },
+  };
+});
 
 // Mock WebView
 jest.mock('react-native-webview', () => {
@@ -15,6 +27,9 @@ jest.mock('react-native-webview', () => {
   
   return {
     WebView: React.forwardRef((props: any, ref: any) => {
+      React.useEffect(() => {
+        mockWebViewMounts.count += 1;
+      }, []);
       React.useImperativeHandle(ref, () => ({
         postMessage: mockWebViewPostMessage,
       }));
@@ -351,6 +366,47 @@ describe('ArticleEditor.ios Component', () => {
       const lastArg = mockOnChange.mock.calls[mockOnChange.mock.calls.length - 1]?.[0] as string;
       expect(lastArg).toContain('id="day-3"');
     });
+  });
+
+  it('does not persist a Quill cursor span from the editor', async () => {
+    const { getByTestId } = await renderComponent();
+    await fireEvent(getByTestId('editor-webview'), 'message', {
+      nativeEvent: {
+        data: JSON.stringify({
+          type: 'content-change',
+          html: '<p>Text<span class="ql-cursor">\uFEFF</span></p>',
+          source: 'user',
+        }),
+      },
+    });
+    await waitFor(() => {
+      expect(mockOnChange).toHaveBeenCalledWith('<p>Text</p>');
+    });
+  });
+
+  it('reloads the open editor with the unsaved draft when the theme changes', async () => {
+    const { getThemedColors } = require('@/constants/designSystem');
+    const theme = require('@/hooks/useTheme');
+    const { getByTestId, rerender } = await renderComponent({ content: '<p>Initial</p>' });
+    const before = mockWebViewMounts.count;
+    await fireEvent(getByTestId('editor-webview'), 'message', {
+      nativeEvent: { data: JSON.stringify({ type: 'content-change', html: '<p>Unsaved draft</p>', source: 'user' }) },
+    });
+    theme.__setThemedColors(getThemedColors(true));
+    await rerender(
+      <ArticleEditor
+        content="<p>Unsaved draft</p>"
+        onChange={mockOnChange}
+        autosaveMode="standalone"
+        onAutosave={mockOnAutosave}
+        idTravel="123"
+      />,
+    );
+    const html = String(getByTestId('editor-webview').props.source.html);
+    expect(mockWebViewMounts.count).toBeGreaterThan(before);
+    expect(html).toContain('Unsaved draft');
+    expect(html).toContain(getThemedColors(true).surface);
+    expect(html).not.toContain(`background: ${getThemedColors(false).surface}`);
   });
 
   it('should handle ready message from WebView', async () => {

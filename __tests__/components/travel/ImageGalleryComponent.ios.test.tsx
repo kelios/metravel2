@@ -161,6 +161,7 @@ describe('ImageGalleryComponent.ios', () => {
       ]);
     });
 
+    expect(getByTestId('gallery-ios.delete:123').props.accessibilityLabel).toBe('Удалить фото');
     // Delete server image: should call delete API and remove from list
     await fireEvent.press(getByTestId('gallery-ios.delete:123'));
     await waitFor(() => {

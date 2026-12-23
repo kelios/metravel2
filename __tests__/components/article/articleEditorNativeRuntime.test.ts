@@ -34,7 +34,7 @@ describe('bundled native Quill anchor bridge', () => {
       send(target, { type: 'insert-anchor', id: 'day-1' })
       expect(root.querySelectorAll('#day-1')).toHaveLength(1)
       expect(root.querySelectorAll('#existing')).toHaveLength(1)
-      expect(messages.some(message => message.type === 'content-change' && message.html.includes('id="day-1"'))).toBe(true)
+      expect(messages.some(message => message.type === 'content-change' && message.html.includes('id="day-1"') && !message.html.includes('ql-cursor'))).toBe(true)
       const html = root.innerHTML
       send(target, { type: 'insert-anchor', id: 'day-1' })
       expect(root.querySelectorAll('#day-1')).toHaveLength(1)
