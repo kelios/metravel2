@@ -441,6 +441,10 @@ const QUESTS = [
     { questId: 'gori-castelli-album', dir: 'goriCastelliAlbum', finaleId: 413 },
     { questId: 'borjomi-tchaikovsky-escape', dir: 'borjomiTchaikovskyEscape', finaleId: 414 },
     { questId: 'telavi-lesya-letters', dir: 'telaviLesyaLetters', finaleId: 415 },
+    // Волна H10 (#3761): finaleId сверен по тексту финала 23.12.2026.
+    { questId: 'varna-sea-garden', dir: 'varnaSeaGarden', finaleId: 416 },
+    { questId: 'bar-king-nikola-olive', dir: 'barKingNikolaOlive', finaleId: 421 },
+    { questId: 'plovdiv-seven-hills-stonemason', dir: 'plovdivSevenHillsStonemason', finaleId: 430 },
 ];
 
 // Старые квесты с готовым видео — нужен только постер (кадр из видео)
