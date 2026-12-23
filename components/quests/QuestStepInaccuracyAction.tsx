@@ -120,10 +120,10 @@ function QuestStepInaccuracyAction({
           )}
           <Button
             ref={sendButtonRef}
-            label={outcome === 'sending'
+            label={sendLabel}
+            accessibilityLabel={outcome === 'sending'
               ? i18nT('quests:components.quests.questWizardStepCard.inaccuracy.sending')
               : sendLabel}
-            accessibilityLabel={sendLabel}
             accessibilityHint={i18nT('quests:components.quests.questWizardStepCard.inaccuracy.hint')}
             loading={outcome === 'sending'}
             icon={<Feather name="alert-triangle" size={16} color={colors.textOnPrimary} />}

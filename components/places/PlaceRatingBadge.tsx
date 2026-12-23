@@ -120,7 +120,8 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) =>
     star: {
       fontSize: 13,
       lineHeight: 15,
-      color: colors.warning,
+      // Плашка всегда тёмная, warning светлой темы на ней пропадает (#5408).
+      color: colors.ratingStarOnScrim,
     },
     value: {
       fontSize: 12,

@@ -160,7 +160,6 @@ export function HomeInspirationSection({
     data: travelData = {},
     error,
     isError,
-    isFetching,
     isLoading,
     isPending,
     refetch,
@@ -321,7 +320,8 @@ export function HomeInspirationSection({
           />
           <View style={styles.errorFallbackActions}>
             <Button
-              label={isFetching ? i18nT('home:components.home.HomeInspirationSection.obnovlyaem_95ce25b5') : i18nT('home:components.home.HomeInspirationSection.otkryt_katalog_2dac5825')}
+              // isFetching — повтор подборки, не операция этой кнопки: она открывает каталог.
+              label={i18nT('home:components.home.HomeInspirationSection.otkryt_katalog_2dac5825')}
               onPress={handleViewMore}
               accessibilityLabel={i18nT('home:components.home.HomeInspirationSection.otkryt_katalog_marshrutov_bez_etoy_podborki_fdd3388b')}
               icon={<Feather name="compass" size={16} color={colors.text} />}

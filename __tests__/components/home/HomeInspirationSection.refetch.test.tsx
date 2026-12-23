@@ -74,4 +74,28 @@ describe('HomeInspirationSection query config (#738)', () => {
     await view.rerender(React.cloneElement(ui))
     expect(mockUseQuery.mock.lastCall?.[0].queryKey).toEqual(['home-new-travels', null])
   })
+
+  it('does not rename the catalog button while the collection refetches', async () => {
+    mockUseQuery.mockReturnValue({
+      data: {},
+      isError: true,
+      isFetching: true,
+      isLoading: false,
+      error: new Error('offline'),
+      refetch: jest.fn(),
+    } as never)
+
+    const view = await render(
+      <HomeInspirationSection
+        title="Популярное"
+        queryKey="home-popular-travels"
+        fetchFn={async () => ({ items: [] })}
+      />
+    )
+
+    expect(view.getByText('Открыть каталог')).toBeTruthy()
+    expect(view.queryByText('Обновляем...')).toBeNull()
+    const button = view.getByLabelText('Открыть каталог маршрутов без этой подборки')
+    expect(button.props.accessibilityState?.busy).not.toBe(true)
+  })
 })

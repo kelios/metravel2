@@ -843,6 +843,13 @@ export function getThemedColors(isDark: boolean, season: SeasonalThemeId | null 
       isDark,
       seasonal,
     ),
+    ratingStarOnScrim: themedColor(
+      'ratingStarOnScrim',
+      MODERN_MATTE_PALETTE.ratingStarOnScrim,
+      MODERN_MATTE_PALETTE_DARK.ratingStarOnScrim,
+      isDark,
+      seasonal,
+    ),
 
     danger: themedColor(
       'danger',

@@ -162,7 +162,10 @@ export const createWizardHeaderStyles = (colors: ReturnType<typeof useThemedColo
         alignItems: 'center',
         gap: DESIGN_TOKENS.spacing.xs,
         paddingHorizontal: DESIGN_TOKENS.spacing.sm,
-        minHeight: 44,
+        // На 1280 «Назад» был 44, основное действие 48: текст с иконкой выше
+        // пустой minHeight. Общий пол выравнивает ряд, область нажатия не меньше.
+        minHeight: 48,
+        alignSelf: 'stretch',
         borderRadius: DESIGN_TOKENS.radii.pill,
         borderWidth: 1,
     },
@@ -200,9 +203,9 @@ export const createWizardHeaderStyles = (colors: ReturnType<typeof useThemedColo
         alignItems: 'center',
         gap: 6,
         // `height` здесь был мёртвым: и в CSS, и в Yoga `minHeight` перебивает
-        // его вверх, так что кнопка всегда была 44dp. Оставлять нельзя — гард
-        // читает объявленный размер, а не итоговый.
-        minHeight: 44,
+        // его вверх. Пол 48 — как у основного действия в том же ряду (#5348).
+        minHeight: 48,
+        alignSelf: 'stretch',
         paddingHorizontal: 10,
         borderRadius: DESIGN_TOKENS.radii.pill,
         backgroundColor: colors.surfaceMuted,
@@ -446,7 +449,7 @@ export const createWizardHeaderStyles = (colors: ReturnType<typeof useThemedColo
     belowProgressRow: {
         marginTop: DESIGN_TOKENS.spacing.xs,
         flexDirection: 'row',
-        alignItems: 'center',
+        alignItems: 'stretch',
         justifyContent: 'space-between',
         gap: DESIGN_TOKENS.spacing.md,
     },
@@ -459,7 +462,7 @@ export const createWizardHeaderStyles = (colors: ReturnType<typeof useThemedColo
     },
     belowProgressRight: {
         flexDirection: 'row',
-        alignItems: 'center',
+        alignItems: 'stretch',
         justifyContent: 'flex-end',
         flexShrink: 0,
     },

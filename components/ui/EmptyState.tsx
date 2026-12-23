@@ -242,6 +242,12 @@ function EmptyState({
   );
 }
 
+// #5406, семья NATIVE-TEXT-MEASURE-001: на Android 320 dp заголовок «У вас пока нет
+// точек» рисуется шире, чем его измерили. Коробка остаётся в одну строку, слово
+// «точек» срезается без многоточия; на 360 dp строка уже входит. Запас 96%
+// заставляет замер перенести строку раньше отрисовки.
+const TITLE_INK_RESERVE = '96%' as const;
+
 const fullStyleSpec = (
   colors: ReturnType<typeof useThemedColors>,
   isMobile: boolean,
@@ -284,6 +290,7 @@ const fullStyleSpec = (
     marginBottom: 16,
     textAlign: 'center',
     letterSpacing: -0.5,
+    maxWidth: TITLE_INK_RESERVE,
   },
   description: {
     fontSize: Platform.select({
@@ -449,6 +456,7 @@ const createCompactStyles = (colors: ReturnType<typeof useThemedColors>) => {
       fontWeight: '700',
       marginBottom: 6,
       textAlign: 'center',
+      maxWidth: TITLE_INK_RESERVE,
     },
     description: {
       fontSize: 14,

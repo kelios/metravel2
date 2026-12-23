@@ -99,6 +99,7 @@ html.app-hydrated [data-screen-boundary]:has([data-testid="home-hero-cta-row"]) 
   --color-warningDark: #6d6240;
   --color-warningLight: #f5f3f0;
   --color-warningSoft: rgba(125, 114, 80, 0.08);
+  --color-ratingStarOnScrim: #fceeba;
   --color-danger: #9a6363;
   --color-dangerDark: #8a5353;
   --color-dangerLight: #f5f0f0;
@@ -197,6 +198,7 @@ html[data-theme="dark"] {
   --color-warningDark: #b5a88a;
   --color-warningLight: #33302a;
   --color-warningSoft: rgba(197, 184, 154, 0.12);
+  --color-ratingStarOnScrim: #fceeba;
   --color-danger: #e0a8a8;
   --color-dangerDark: #b89090;
   --color-dangerLight: #332a2a;
@@ -286,6 +288,7 @@ html[data-theme="dark"] {
 	    --color-warningDark: #b5a88a;
 	    --color-warningLight: #33302a;
 	    --color-warningSoft: rgba(197, 184, 154, 0.12);
+	    --color-ratingStarOnScrim: #fceeba;
     --color-danger: #e0a8a8;
     --color-dangerDark: #b89090;
     --color-dangerLight: #332a2a;

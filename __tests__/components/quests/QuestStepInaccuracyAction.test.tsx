@@ -103,6 +103,20 @@ describe('QuestStepInaccuracyAction', () => {
     await waitFor(() => expect(mockReport).toHaveBeenCalledWith(903))
   })
 
+  it('keeps the send label while the report is in flight and moves progress to the accessible name', async () => {
+    const view = await render(<QuestStepInaccuracyAction stepNumericId={903} resumeConfirmation />)
+    let busy = false
+    mockReport.mockImplementation(() => new Promise((resolve) => {
+      setTimeout(() => {
+        busy = Boolean(view.queryByText('Отправить отметку'))
+          && view.getByLabelText('Отправляем…').props.accessibilityState?.busy === true
+        resolve({ stepId: 903, created: true, reportCount: 1, needsReview: false })
+      }, 0)
+    }))
+    await fireEvent.press(view.getByTestId('quest-step-inaccuracy-button'))
+    expect(busy).toBe(true)
+  })
+
   it('reports a network failure without breaking the run and allows a retry', async () => {
     mockReport.mockRejectedValueOnce(new Error('network'))
 
