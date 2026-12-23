@@ -95,6 +95,28 @@ export const COUNTRY_NAME_KEYS: Record<string, TranslationKey> = {
     TJ: 'quests:screens.tabs.QuestsScreen.country.TJ',
     AR: 'quests:screens.tabs.QuestsScreen.country.AR',
     MY: 'quests:screens.tabs.QuestsScreen.country.MY',
+    // #5432: missing countries for the 200 new Sprint 39 quests.
+    BH: 'quests:screens.tabs.QuestsScreen.country.BH',
+    CO: 'quests:screens.tabs.QuestsScreen.country.CO',
+    CR: 'quests:screens.tabs.QuestsScreen.country.CR',
+    DO: 'quests:screens.tabs.QuestsScreen.country.DO',
+    EC: 'quests:screens.tabs.QuestsScreen.country.EC',
+    GT: 'quests:screens.tabs.QuestsScreen.country.GT',
+    KE: 'quests:screens.tabs.QuestsScreen.country.KE',
+    KH: 'quests:screens.tabs.QuestsScreen.country.KH',
+    LA: 'quests:screens.tabs.QuestsScreen.country.LA',
+    NP: 'quests:screens.tabs.QuestsScreen.country.NP',
+    NZ: 'quests:screens.tabs.QuestsScreen.country.NZ',
+    PA: 'quests:screens.tabs.QuestsScreen.country.PA',
+    PE: 'quests:screens.tabs.QuestsScreen.country.PE',
+    PH: 'quests:screens.tabs.QuestsScreen.country.PH',
+    PR: 'quests:screens.tabs.QuestsScreen.country.PR',
+    QA: 'quests:screens.tabs.QuestsScreen.country.QA',
+    SG: 'quests:screens.tabs.QuestsScreen.country.SG',
+    TW: 'quests:screens.tabs.QuestsScreen.country.TW',
+    TZ: 'quests:screens.tabs.QuestsScreen.country.TZ',
+    UY: 'quests:screens.tabs.QuestsScreen.country.UY',
+    ZA: 'quests:screens.tabs.QuestsScreen.country.ZA',
 };
 
 export const getQuestCountryName = (

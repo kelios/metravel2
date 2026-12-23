@@ -109,7 +109,7 @@ export const COUNTRY_NAMES: Readonly<Record<string, readonly string[]>> = {
   LA: ['Лаос', 'Laos'],
   TW: ['Тайвань', 'Tajwan', 'Taiwan', 'Республіка Китай', 'Republika Chińska'],
   HK: ['Гонконг', 'Ганконг', 'Hongkong', 'Hong Kong', 'British Hong Kong'],
-  ZA: ['ЮАР', 'Южная Африка', 'Паўднёвая Афрыка', 'Південна Африка', 'Паўднёва-Афрыканская Рэспубліка', 'Південно-Африканська Республіка', 'Południowa Afryka', 'South Africa'],
+  ZA: ['ЮАР', 'Южная Африка', 'Паўднёвая Афрыка', 'Південна Африка', 'Паўднёва-Афрыканская Рэспубліка', 'Південно-Африканська Республіка', 'Południowa Afryka', 'South Africa', 'Южно-Африканская Республика', 'Republika Południowej Afryki'],
   GL: ['Гренландия', 'Грэнландыя', 'Гренландія', 'Grenlandia', 'Greenland'],
   EC: ['Эквадор', 'Еквадор', 'Ekwador', 'Ecuador'],
   PE: ['Перу', 'Peru'],
@@ -121,6 +121,20 @@ export const COUNTRY_NAMES: Readonly<Record<string, readonly string[]>> = {
   TJ: ['Таджикистан', 'Таджыкістан', 'Tadżykistan', 'Tajikistan'],
   AR: ['Аргентина', 'Аргенціна', 'Argentyna', 'Argentina'],
   MY: ['Малайзия', 'Малайзія', 'Malezja', 'Malaysia'],
+  // #5432: country names required by the Sprint 39 quest import contract.
+  BH: ['Бахрейн', 'Бахрэйн', 'Bahrajn', 'Bahrain'],
+  CO: ['Колумбия', 'Калумбія', 'Колумбія', 'Kolumbia', 'Colombia'],
+  CR: ['Коста-Рика', 'Коста-Рыка', 'Kostaryka', 'Costa Rica'],
+  DO: ['Доминиканская Республика', 'Дамініканская Рэспубліка', 'Домініканська Республіка', 'Dominikana', 'Dominican Republic'],
+  GT: ['Гватемала', 'Гватэмала', 'Gwatemala', 'Guatemala'],
+  KE: ['Кения', 'Кенія', 'Kenia', 'Kenya'],
+  KH: ['Камбоджа', 'Kambodża', 'Cambodia'],
+  PA: ['Панама', 'Panama'],
+  PH: ['Филиппины', 'Філіпіны', 'Філіппіни', 'Filipiny', 'Philippines'],
+  PR: ['Пуэрто-Рико', 'Пуэрта-Рыка', 'Пуерто-Рико', 'Portoryko', 'Puerto Rico'],
+  QA: ['Катар', 'Katar', 'Qatar'],
+  TZ: ['Танзания', 'Танзанія', 'Tanzania'],
+  UY: ['Уругвай', 'Urugwaj', 'Uruguay'],
   // Территории Европы со своим кодом ISO, о которых спрашивают как о стране, а материала на сайте нет и среди
   // стран индекса маршрутов мира их кода нет (#5306; маршрут в Гибралтаре индекс знает по названию места, страна
   // его записи — Великобритания). Запись нужна правилу «страна без материала — ярус сайта честно пуст»
@@ -178,10 +192,10 @@ export const CONTINENT_COUNTRIES: Readonly<Record<Continent, readonly string[]>>
     'BY', 'PL', 'UA', 'RU', 'DE', 'FR', 'IT', 'ES', 'CZ', 'SK', 'HU', 'RO', 'LT', 'LV', 'EE', 'MD', 'AT', 'CH', 'NL', 'BE', 'LU', 'FI', 'SE', 'NO', 'DK', 'PT', 'GR',
     'RS', 'HR', 'SI', 'BA', 'MK', 'AL', 'BG', 'ME', 'GB', 'IE', 'IS', 'MT', 'AD', 'LI', 'MC', 'XK', 'IM', 'FO', 'SJ', 'AX', 'GI',
   ],
-  asia: ['TR', 'KZ', 'GE', 'AM', 'AZ', 'CY', 'IL', 'JO', 'LB', 'IR', 'UZ', 'KG', 'TH', 'VN', 'JP', 'KR', 'MN', 'CN', 'IN', 'AE', 'ID', 'NP', 'SG', 'LA', 'TW', 'HK', 'LK', 'TJ', 'MY'],
-  africa: ['EG', 'MA', 'ZA', 'TN'],
-  'north-america': ['US', 'CA', 'MX', 'CU', 'GL'],
-  'south-america': ['BR', 'EC', 'PE', 'CL', 'AR'],
+  asia: ['TR', 'KZ', 'GE', 'AM', 'AZ', 'CY', 'IL', 'JO', 'LB', 'IR', 'UZ', 'KG', 'TH', 'VN', 'JP', 'KR', 'MN', 'CN', 'IN', 'AE', 'ID', 'NP', 'SG', 'LA', 'TW', 'HK', 'LK', 'TJ', 'MY', 'BH', 'KH', 'PH', 'QA'],
+  africa: ['EG', 'MA', 'ZA', 'TN', 'KE', 'TZ'],
+  'north-america': ['US', 'CA', 'MX', 'CU', 'GL', 'CR', 'DO', 'GT', 'PA', 'PR'],
+  'south-america': ['BR', 'EC', 'PE', 'CL', 'AR', 'CO', 'UY'],
   oceania: ['AU', 'NZ'],
 }
 
