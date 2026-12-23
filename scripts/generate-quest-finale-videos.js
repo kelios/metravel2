@@ -449,6 +449,10 @@ const QUESTS = [
     { questId: 'danang-tourane-ledger', dir: 'danangTouraneLedger', finaleId: 418 },
     { questId: 'hochiminh-saigon-post-office', dir: 'hochiminhSaigonPostOffice', finaleId: 420 },
     { questId: 'panaji-signed-pedestals', dir: 'panajiSignedPedestals', finaleId: 424 },
+    // Волна H9 (#3760): finaleId сверен по тексту финала 22–23.12.2026.
+    { questId: 'sharjah-fort-from-memory', dir: 'sharjahFortFromMemory', finaleId: 417 },
+    { questId: 'luxor-sphinx-avenue', dir: 'luxorSphinxAvenue', finaleId: 422 },
+    { questId: 'dubai-deira-merchant-chest', dir: 'dubaiDeiraMerchantChest', finaleId: 423 },
 ];
 
 // Старые квесты с готовым видео — нужен только постер (кадр из видео)
