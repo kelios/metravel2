@@ -28,6 +28,40 @@ type ConfirmDialogProps = {
 
 const activeWebConfirmDialogs: object[] = [];
 
+// Две строки предупреждения. Ниже этой высоты flex забирал всё у сообщения,
+// и прокручивать было нечего (#5361). Обычное короткое сообщение после замера
+// садится по тексту и пустую строку не держит.
+export const CONFIRM_DIALOG_MESSAGE_LINE_HEIGHT = 22
+export const CONFIRM_DIALOG_MESSAGE_MIN_HEIGHT = CONFIRM_DIALOG_MESSAGE_LINE_HEIGHT * 2
+// Низкое окно приёмки: Android 360, web 130–150, iPad ~486. Выше — прежние поля.
+export const CONFIRM_DIALOG_SHORT_WINDOW_HEIGHT = 520
+
+export const confirmDialogUsesShortChrome = (windowHeight: number) =>
+  windowHeight > 0 && windowHeight <= CONFIRM_DIALOG_SHORT_WINDOW_HEIGHT
+
+export const confirmDialogMessageFloor = (contentHeight: number) => {
+  if (contentHeight <= 0) return CONFIRM_DIALOG_MESSAGE_MIN_HEIGHT
+  return Math.min(contentHeight, CONFIRM_DIALOG_MESSAGE_MIN_HEIGHT)
+}
+
+type ConfirmDialogChrome = {
+  paddingVertical: number
+  titleMarginBottom: number
+  messageMarginBottom: number
+  contentPaddingBottom: number
+}
+
+export const confirmDialogChrome = (short: boolean, isMobile: boolean): ConfirmDialogChrome => (
+  short
+    ? { paddingVertical: 4, titleMarginBottom: 0, messageMarginBottom: 0, contentPaddingBottom: 0 }
+    : {
+      paddingVertical: isMobile ? 16 : 20,
+      titleMarginBottom: 8,
+      messageMarginBottom: 20,
+      contentPaddingBottom: 24,
+    }
+)
+
 // ✅ FIX: Убрали forwardRef, так как Dialog не поддерживает ref напрямую
 const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
                                           visible,
@@ -58,9 +92,13 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
     // верх уезжал за край экрана, а блок кнопок — за нижний, и подтвердить или
     // отменить действие было нечем. Высоту режем вьюпортом, переполнение
     // отдаём прокрутке сообщения, кнопки остаются закреплёнными.
+    const shortChrome = confirmDialogUsesShortChrome(height)
+    const chrome = confirmDialogChrome(shortChrome, isMobile)
+    const [messageContentHeight, setMessageContentHeight] = useState(0)
+    const messageFloor = confirmDialogMessageFloor(messageContentHeight)
     const dialogSizing = useMemo<ViewStyle>(() => {
         const padding = {
-            paddingVertical: isMobile ? 16 : 20,
+            paddingVertical: chrome.paddingVertical,
             paddingHorizontal: isMobile ? 20 : 24,
         };
         if (Platform.OS !== 'web') {
@@ -95,7 +133,7 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
             flexShrink: 1,
             ...padding,
         };
-    }, [isMobile, width, height]);
+    }, [chrome.paddingVertical, isMobile, width, height]);
 
     // Гейт остановки Tab: `focusable` даёт `tabindex="0"`, а `useFocusTrap`
     // подхватывает всё с tabindex в свой цикл. Безусловный focusable добавил бы
@@ -115,15 +153,19 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
         messageViewportRef.current = event.nativeEvent.layout.height;
         syncMessageOverflow();
     }, [syncMessageOverflow]);
-    const handleMessageContentSize = useCallback((_width: number, height: number) => {
-        messageContentRef.current = height;
+    const handleMessageContentSize = useCallback((_width: number, contentHeight: number) => {
+        messageContentRef.current = contentHeight;
+        setMessageContentHeight((current) => (current === contentHeight ? current : contentHeight));
         syncMessageOverflow();
     }, [syncMessageOverflow]);
 
     const messageBlock = (
         <ScrollView
             testID="confirm-dialog-message"
-            style={styles.messageScroll}
+            style={[
+                styles.messageScroll,
+                { minHeight: messageFloor, marginBottom: chrome.messageMarginBottom },
+            ]}
             onLayout={handleMessageLayout}
             onContentSizeChange={handleMessageContentSize}
             focusable={messageOverflows}
@@ -223,7 +265,7 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
                         style={[styles.dialog, dialogSizing]}
                     >
                         <Text
-                            style={styles.dialogTitle}
+                            style={[styles.dialogTitle, { marginBottom: chrome.titleMarginBottom }]}
                             {...Platform.select({
                                 web: webAccessibilityProps({
                                     id: 'dialog-title',
@@ -275,7 +317,7 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
                 })}
             >
                 <Dialog.Title 
-                    style={styles.dialogTitle}
+                    style={[styles.dialogTitle, { marginBottom: chrome.titleMarginBottom }]}
                     {...Platform.select({
                         web: webAccessibilityProps({
                             id: 'dialog-title',
@@ -284,7 +326,7 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
                 >
                     {title}
                 </Dialog.Title>
-                <Dialog.Content style={styles.dialogContent}>
+                <Dialog.Content style={[styles.dialogContent, { minHeight: messageFloor, paddingBottom: chrome.contentPaddingBottom }]}>
                     {messageBlock}
                 </Dialog.Content>
                 <Dialog.Actions style={styles.dialogActions}>
@@ -490,14 +532,16 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) => StyleSheet.
         fontWeight: '600',
         fontSize: 18,
         color: colors.text,
-        marginBottom: 8,
     },
     dialogText: {
         fontSize: 16,
+        lineHeight: CONFIRM_DIALOG_MESSAGE_LINE_HEIGHT,
         color: colors.textMuted,
     },
     // Единственный сжимаемый блок диалога: заголовок и кнопки держат свою
     // высоту (`flexShrink: 0` по умолчанию в RN), переполнение уходит сюда.
+    // Нижняя граница — у сообщения (`minHeight`), не здесь: иначе короткая
+    // строка раздувает Paper-обёртку.
     dialogContent: {
         flexShrink: 1,
     },
@@ -507,7 +551,6 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) => StyleSheet.
     // сжать текст ему нечем.
     messageScroll: {
         flexShrink: 1,
-        marginBottom: 20,
     },
     // Штатные боковые поля Paper (24) на телефоне 320dp оставляли ряду ~216dp: «Отмена» +
     // «Подтвердить» (231dp по оценке) вставали в две строки. С полем 16 пара помещается.

@@ -1,6 +1,11 @@
 import { act, render, fireEvent, within } from '@testing-library/react-native'
 import { Dimensions, Platform, StyleSheet } from 'react-native'
-import ConfirmDialog from '@/components/ui/ConfirmDialog'
+import ConfirmDialog, {
+  CONFIRM_DIALOG_MESSAGE_MIN_HEIGHT,
+  confirmDialogChrome,
+  confirmDialogMessageFloor,
+  confirmDialogUsesShortChrome,
+} from '@/components/ui/ConfirmDialog'
 
 const originalPlatform = Platform.OS
 
@@ -126,6 +131,47 @@ describe('ConfirmDialog', () => {
 
   // Разделённый экран меняет одну высоту окна: потолок обязан идти за ней, иначе
   // сообщение снова обрезается при свободном месте или кнопки уходят за край.
+  it('keeps a two-line message floor in a short window without moving the buttons into the scroll', async () => {
+    expect(confirmDialogUsesShortChrome(360)).toBe(true)
+    expect(confirmDialogUsesShortChrome(486)).toBe(true)
+    expect(confirmDialogUsesShortChrome(150)).toBe(true)
+    expect(confirmDialogUsesShortChrome(844)).toBe(false)
+    expect(confirmDialogMessageFloor(0)).toBe(CONFIRM_DIALOG_MESSAGE_MIN_HEIGHT)
+    expect(confirmDialogMessageFloor(22)).toBe(22)
+    expect(confirmDialogMessageFloor(400)).toBe(CONFIRM_DIALOG_MESSAGE_MIN_HEIGHT)
+    expect(confirmDialogChrome(false, true)).toMatchObject({ paddingVertical: 16, messageMarginBottom: 20 })
+    expect(confirmDialogChrome(true, true)).toMatchObject({
+      paddingVertical: 4,
+      titleMarginBottom: 0,
+      messageMarginBottom: 0,
+      contentPaddingBottom: 0,
+    })
+
+    const initial = Dimensions.get('window')
+    const { getByTestId, getByText } = await render(
+      <ConfirmDialog {...defaultProps} message={LONG_MESSAGE} />
+    )
+    try {
+      await act(async () => {
+        Dimensions.set({ window: { ...initial, width: 800, height: 360 } })
+      })
+      const message = flattenStyle(getByTestId('confirm-dialog-message').props.style)
+      const surface = flattenStyle(getByTestId('confirm-dialog-surface').props.style)
+      expect(surface.maxHeight).toBe(Math.round(360 * 0.85))
+      expect(surface.paddingVertical).toBe(4)
+      expect(message.flexShrink).toBe(1)
+      expect(message.minHeight).toBe(CONFIRM_DIALOG_MESSAGE_MIN_HEIGHT)
+      expect(message.marginBottom).toBe(0)
+      expect(within(getByTestId('confirm-dialog-message')).queryByText('Отмена')).toBeNull()
+      await fireEvent.press(getByText('Отмена'))
+      expect(defaultProps.onClose).toHaveBeenCalledTimes(1)
+    } finally {
+      await act(async () => {
+        Dimensions.set({ window: initial })
+      })
+    }
+  })
+
   it('follows a height-only window change on native', async () => {
     const initial = Dimensions.get('window')
     const { getByTestId } = await render(<ConfirmDialog {...defaultProps} />)
@@ -266,6 +312,7 @@ describe('ConfirmDialog in real React Native Web DOM', () => {
     expect(messageArea.textContent).not.toContain('Отмена')
     // Сжимается только сообщение: ряд кнопок в столбце диалога держит свою высоту.
     expect(getComputedStyle(action('Удалить').parentElement!).flexShrink).toBe('0')
+    expect(getComputedStyle(messageArea).minHeight).toBe(`${CONFIRM_DIALOG_MESSAGE_MIN_HEIGHT}px`)
   })
 
   it('takes a Tab stop only while the message actually overflows', async () => {
