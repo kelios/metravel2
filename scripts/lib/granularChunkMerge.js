@@ -886,28 +886,35 @@ function packTinySharedChunks(chunks, entryPathSet, delivery, isolatedRoutes, re
 let verifiedPlannerBudget = null
 function readBundleBudget(root) {
   const budgetPath = 'config/bundle-budget.json'
-  const receiptPath = 'config/reviewed-performance-budget-migration.json'
+  const migrationPath = 'config/reviewed-performance-budget-migration.json'
+  const pinPath = 'config/reviewed-planner-budget-reference.json'
   const file = path.join(root, budgetPath)
   const currentBudget = () => fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null
   // Match resolveNumericReplayMode: ordinary dev/native exports and clones
   // need neither archived release evidence nor a clean committed source.
   // Canonical prepublication still independently requires the real run proof.
   if (!/^[a-f0-9]{32}$/.test(process.env.BUNDLE_BUDGET_RUN_ID||'')) return currentBudget()
-  const receiptFile = path.join(root, receiptPath)
   const fail = () => { throw new Error('Unverified reviewed planner budget') }
   const stat = filename => {
     try { return fs.lstatSync(filename) }
     catch (error) { if (error.code === 'ENOENT') return null; throw error }
   }
-  const localReceipt = stat(receiptFile)
   const hasGit = Boolean(stat(path.join(root, '.git')))
   const git = args => require('node:child_process').execFileSync('git', args,
     {cwd:root,stdio:['ignore','pipe','pipe'],maxBuffer:32*1024*1024})
   // Non-Git synthetic/local fixtures and ordinary builds without a receipt
   // retain the established direct/current budget behavior.
-  const trackedReceipt = hasGit ? git(['ls-tree','-z','HEAD','--',receiptPath]) : Buffer.alloc(0)
-  if (!trackedReceipt.length && !localReceipt) return currentBudget()
-  if (!hasGit || !localReceipt?.isFile() || !/^100644 blob [a-f0-9]{40}\tconfig\/reviewed-performance-budget-migration\.json\0$/.test(trackedReceipt.toString('utf8'))) fail()
+  const candidates = [migrationPath,pinPath].map(relative=>({
+    relative, file:path.join(root,relative),
+    tracked:hasGit ? git(['ls-tree','-z','HEAD','--',relative]) : Buffer.alloc(0),
+  })).filter(item=>item.tracked.length || stat(item.file))
+  if (!candidates.length) return currentBudget()
+  // The temporary migration and durable producer preference are mutually
+  // exclusive. A new measured migration must be reviewed separately.
+  if (!hasGit || candidates.length!==1) fail()
+  const {relative:receiptPath,file:receiptFile,tracked:trackedReceipt}=candidates[0]
+  if (!stat(receiptFile)?.isFile() || !/^100644 blob [a-f0-9]{40}\t[^\0]+\0$/.test(trackedReceipt.toString('utf8'))
+    || !trackedReceipt.toString('utf8').endsWith(`\t${receiptPath}\0`)) fail()
   const readTracked = (filename, relative, max) => {
     const info = stat(filename)
     if (!info?.isFile() || info.size<=0 || info.size>max || fs.realpathSync(filename)!==path.resolve(filename)) fail()
@@ -924,18 +931,42 @@ function readBundleBudget(root) {
   // Full immutable archived measurement/source-binding proof once per
   // process/root/revision. Each subsequent planner/refinement/provenance
   // read still compares on-disk config + receipt with exact tracked bytes.
-  const cacheKey=JSON.stringify([fs.realpathSync(root),revision,receiptHash,currentHash])
+  const cacheKey=JSON.stringify([fs.realpathSync(root),revision,receiptHash,currentHash,process.env.BUNDLE_BUDGET_RUN_ID,process.env.EXPO_PUBLIC_AI_ASSISTANT])
   // A cached archive proof never authorizes a dirty/replaced source tree.
   // The committed clean policy/reference gate runs on EVERY canonical read.
   const release=require('./granularNumericReleasePolicy')
   if (!release.readStableNumericPolicy(root)) fail()
   if (verifiedPlannerBudget?.key!==cacheKey) {
-    const verified=require('./reviewedPerformanceBudgetMigration').readReviewedMigration(root,revision)
-    if (!verified || verified.sha256!==receiptHash || verified.newFingerprint!==currentHash) fail()
-    const receipt=JSON.parse(receiptBytes.toString('utf8'))
+    const migration=require('./reviewedPerformanceBudgetMigration')
+    let receipt=JSON.parse(receiptBytes.toString('utf8'))
+    let source=revision, migrationHash=receiptHash
+    if (receiptPath===pinPath) {
+      // Only a historically published, fully verified lineage member may
+      // retain its already measured producer objective. The current hard
+      // budget must still be exactly that accepted migration's new budget.
+      const fields=['schema','accepted_source_sha','migration_sha256','planner_budget_sha256','accepted_budget_sha256']
+      if (!receipt || typeof receipt!=='object' || Array.isArray(receipt)
+        || Object.keys(receipt).sort().join(',')!==fields.sort().join(',')
+        || receipt.schema!=='reviewed-producer-planner-budget-reference-v1'
+        || !/^[a-f0-9]{40}$/.test(receipt.accepted_source_sha)
+        || !['migration_sha256','planner_budget_sha256','accepted_budget_sha256'].every(key=>/^[a-f0-9]{64}$/.test(receipt[key]))
+        || receipt.accepted_budget_sha256!==currentHash) fail()
+      source=receipt.accepted_source_sha
+      migrationHash=receipt.migration_sha256
+      const reference=require('./granularPackingReplayReceipt').loadStableNumericReplay(root)
+      if (!reference?.acceptedReleaseShas?.includes(source)) fail()
+      const historicalBytes=git(['show',`${source}:${migrationPath}`])
+      if (digest(historicalBytes)!==migrationHash) fail()
+      const historical=JSON.parse(historicalBytes.toString('utf8'))
+      if (receipt.planner_budget_sha256!==historical.old_budget_sha256
+        || receipt.accepted_budget_sha256!==historical.new_budget_sha256) fail()
+      receipt=historical
+    }
+    const verified=migration.readReviewedMigration(root,source)
+    if (!verified || verified.sha256!==migrationHash || verified.newFingerprint!==currentHash) fail()
     if (!/^[a-f0-9]{40}$/.test(receipt.base_sha)) fail()
     const oldBytes=git(['show',`${receipt.base_sha}:${budgetPath}`])
-    if (digest(oldBytes)!==verified.oldFingerprint) fail()
+    if (digest(oldBytes)!==verified.oldFingerprint || (receiptPath===pinPath && digest(oldBytes)!==receipt.old_budget_sha256)) fail()
     verifiedPlannerBudget={key:cacheKey,oldBytes}
   }
   return JSON.parse(verifiedPlannerBudget.oldBytes.toString('utf8'))
