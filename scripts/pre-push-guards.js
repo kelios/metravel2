@@ -70,6 +70,8 @@ const PRE_PUSH_GUARDS = Object.freeze([
     '#2101: полноширинное «Удалить» и безымянная корзина в теле экрана деталей.'),
   fast('guard:button-groups', [SOURCE_LINT],
     'MOBILE-BUTTON-STACK-001: соседние кнопки вне `ui/ButtonGroup` появляются на новом экране, а не в изменённом.'),
+  fast('guard:icon-sizes', [SOURCE_LINT],
+    'DESIGN-TOKENS-ICON-THEME-DRIFT-001: размер значка вне шкалы появляется на новом экране, а не в изменённом.'),
   fast('guard:bottom-chrome-inset', [SOURCE_LINT],
     'Нижний отступ под системный хром.'),
   fast('guard:query-retry-policy', [SOURCE_LINT],

@@ -455,7 +455,7 @@ export default function PlannedTripScreen() {
                 <View style={styles.metaChip}>
                   <MapIcon
                     name={TRANSPORT_ICON_NAME[trip.transport]}
-                    size={13}
+                    size={14}
                     color={colors.textSecondary}
                   />
                   <Text style={styles.metaChipText}>{TRANSPORT_LABEL[trip.transport]}</Text>

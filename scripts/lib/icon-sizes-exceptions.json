@@ -1,0 +1,6 @@
+{
+  "components/ui/EmptyState.tsx": {
+    "sizes": { "96": 1 },
+    "reason": "Иллюстрация полноэкранного пустого состояния (density=full): значок 96 — норма компонента, записана в docs/DESIGN_SYSTEM.md → «Empty states»."
+  }
+}

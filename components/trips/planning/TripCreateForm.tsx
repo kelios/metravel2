@@ -654,7 +654,7 @@ function TripCreateForm({ onCreated, initialValues, routeDraft, plannerEntryId }
               >
                 <MapIcon
                   name={TRANSPORT_ICON_NAME[option]}
-                  size={13}
+                  size={14}
                   color={active ? colors.primary : colors.textSecondary}
                 />
                 <Text

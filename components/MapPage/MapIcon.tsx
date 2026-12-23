@@ -3,10 +3,11 @@ import { type TextStyle } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { mapIconName } from '@/components/MapPage/mapIconName';
+import type { IconSize } from '@/constants/iconSizes';
 
 type MapIconProps = {
   name: string;
-  size: number;
+  size: IconSize;
   color: string;
   style?: TextStyle;
 };

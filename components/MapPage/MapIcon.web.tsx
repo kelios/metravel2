@@ -3,10 +3,11 @@ import Feather from '@expo/vector-icons/Feather'
 import type { TextStyle } from 'react-native'
 
 import { mapIconName } from '@/components/MapPage/mapIconName'
+import type { IconSize } from '@/constants/iconSizes'
 
 type MapIconProps = {
   name: string
-  size: number
+  size: IconSize
   color: string
   style?: TextStyle
 }

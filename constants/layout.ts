@@ -137,13 +137,4 @@ export const LAYOUT = {
     medium: 44,
     large: 56,
   },
-  
-  // Standard icon sizes
-  iconSizes: {
-    xs: 16,
-    s: 20,
-    m: 24,
-    l: 32,
-    xl: 40,
-  },
 } as const;

@@ -96,7 +96,7 @@ function TripPlanCard({
       <View style={styles.metaRow}>
         <MapIcon
           name={TRANSPORT_ICON_NAME[trip.transport]}
-          size={13}
+          size={14}
           color={colors.textSecondary}
         />
         <Text style={styles.meta}>

@@ -52,7 +52,7 @@ export default function RouteArrivalModeField({ styles, colors, draft }: Props) 
               {mode ? (
                 <MapIcon
                   name={ARRIVAL_MODE_ICON_NAME[mode]}
-                  size={13}
+                  size={14}
                   color={active ? colors.textOnPrimary : colors.textSecondary}
                 />
               ) : null}
