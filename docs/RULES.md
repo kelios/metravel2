@@ -631,6 +631,20 @@ npx serve dist/prod -l 3000 -s
   HTTP status. `guard:query-retry-policy`, in `lint` and `check:fast`, rejects
   numeric positive overrides and predicates/aliases outside the common owner,
   with an empty exception baseline. Mutation/progress-queue retry is separate.
+- An early tap or scroll never hydrates the page inside its own event (#3467). React hydrates the
+  root and every Suspense boundary on the path of a discrete event synchronously,
+  inside the handler; the cost grows with the app, so trimming that path alone
+  does not hold the 200 ms INP limit. `utils/hydrationTapShield.js`, inlined in
+  `app/+html.tsx` right after the app markup, listens on `#root` ahead of React.
+  While the target is still server markup it withholds the whole gesture and
+  replays the tap once, in its own task after the next paint. Form fields,
+  keyboard input, modified clicks and external links bypass or keep the native
+  path; an unknown React structure means no shield. The predicate mirrors
+  react-dom internals: after a React upgrade
+  `__tests__/utils/hydrationTapShield.web.test.tsx` must stay green on the real
+  react-dom. Keep `e2e/hydration-tap-shield.spec.ts` as the browser guard. A new
+  control that acts on something other than touch, mouse or `click` events needs
+  its own early-tap case there.
 - Do not treat Expo/Metro dev-network counts as production truth.
   - `localhost:8081/8082` may show extra `*.bundle?platform=web&dev=true...` requests that do not exist in `dist/prod`.
   - Real request-count, chunk-count, and Lighthouse decisions must be made from `npm run build:web:prod` or from the real production URL.

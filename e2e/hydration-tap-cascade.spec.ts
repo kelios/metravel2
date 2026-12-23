@@ -83,13 +83,15 @@ test.describe('@perf hydration: tap does not hydrate the whole page (#3467)', ()
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
 
     await page.goto('/about', { waitUntil: 'domcontentloaded' });
-    const header = await page.locator('[data-testid="main-header"]').first().boundingBox();
-    expect(header, 'server-rendered header is present before hydration').not.toBeNull();
-    // Только pointerdown: дефект живёт в его обработчике, а click по ссылке шапки увёл бы со страницы.
-    await page.mouse.move(header!.x + header!.width / 2, header!.y + Math.min(20, header!.height / 2));
-    await page.mouse.down();
+    // Событие синтетическое: настоящее нажатие до React не доходит — его держит щит
+    // (utils/hydrationTapShield.js), и страж каскада зеленел бы вхолостую. Только
+    // pointerdown: click по ссылке шапки увёл бы со страницы.
+    const sent = await page.evaluate(() => {
+      const header = document.querySelector('[data-testid="main-header"]');
+      return header?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true, cancelable: true, isPrimary: true }));
+    });
+    expect(sent, 'server-rendered header is present before hydration').toBe(true);
     await page.waitForFunction(() => (window as any).__tapCascade?.pendingAfter === 0, null, { timeout: 30_000 });
-    await page.mouse.up();
 
     const stats: CascadeStats = await page.evaluate(() => (window as any).__tapCascade);
     test.info().annotations.push({ type: 'hydration', description: JSON.stringify(stats) });

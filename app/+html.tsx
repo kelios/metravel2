@@ -8,6 +8,7 @@ import { getSeasonalThemeBootScript } from '@/utils/seasonalThemeBootScript';
 import { getAnalyticsInlineScript } from '@/utils/analyticsInlineScript';
 import { ANALYTICS_ORIGINS, WEB_RESOURCE_HINTS } from '@/utils/webResourceHints';
 import { stringifyJsonLd } from '@/utils/jsonLd';
+import { buildSiteStructuredData } from '@/utils/siteStructuredData';
 import { buildCriticalCSS } from '@/utils/criticalCSSBuilder';
 import { getRootVisibilityGateCss, getTravelRouteClassScript } from '@/utils/htmlShell';
 import {
@@ -16,6 +17,7 @@ import {
 } from '@/utils/questCatalogSelection';
 import { buildMapHeadBootstrapScript } from '@/utils/mapHeadBootstrap';
 import { CHUNK_RELOAD_SCRIPT_ID, getChunkReloadBootstrapScript } from '@/utils/chunkReloadGuard';
+import { HYDRATION_TAP_SHIELD_SCRIPT_ID, getHydrationTapShieldScript } from '@/utils/hydrationTapShield';
 import { buildUnknownCityNotFoundHydrationScript } from '@/utils/unknownCityNotFoundHydration';
 import { getMapSeoDescription, getMapSeoTitle } from '@/constants/mapSeo';
 import { isLikelySelfProxyApiUrl, resolveApiBaseUrl } from '@/utils/resolveApiBaseUrl';
@@ -25,7 +27,6 @@ import {
   TRAVEL_LIST_PRELOAD_GLOBAL,
   TRAVEL_LIST_PRELOAD_TIMEOUT_MS,
 } from '@/utils/travelListPreload';
-import { METRAVEL_SOCIAL_LINKS } from '@/constants/socialLinks';
 import { PER_PAGE } from '@/components/listTravel/utils/listTravelConstants';
 import { SEARCH_CATALOG_PAGE_SIZE, SEARCH_CATALOG_PAGE_PATTERN } from '@/components/listTravel/searchCatalogPage'
 import { translate as i18nT } from '@/i18n'
@@ -629,59 +630,7 @@ export default function Root({ children }: { children: React.ReactNode }) {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: stringifyJsonLd({
-            '@context': 'https://schema.org',
-            '@graph': [
-              {
-                '@type': 'Organization',
-                '@id': 'https://metravel.by/#organization',
-                name: 'MeTravel',
-                url: 'https://metravel.by',
-                logo: {
-                  '@type': 'ImageObject',
-                  // #1612: /assets/icons/ is closed by robots.txt `Disallow`, so a
-                  // crawler-inaccessible logo URL failed schema validation even
-                  // though the file itself answered 200. apple-touch-icon.png is
-                  // the same MeTravel mark at the public root (not under any
-                  // Disallow rule) and is already deployed for the home-screen icon.
-                  url: 'https://metravel.by/apple-touch-icon.png',
-                },
-                sameAs: [
-                  METRAVEL_SOCIAL_LINKS.facebook,
-                  METRAVEL_SOCIAL_LINKS.instagram,
-                  METRAVEL_SOCIAL_LINKS.tiktok,
-                  METRAVEL_SOCIAL_LINKS.youtube,
-                ],
-              },
-              {
-                '@type': 'WebSite',
-                '@id': 'https://metravel.by/#website',
-                url: 'https://metravel.by',
-                name: 'MeTravel',
-                description: i18nT('seo:app.html.marshruty_zametki_i_foto_puteshestviy_po_bel_d49ad49f'),
-                publisher: { '@id': 'https://metravel.by/#organization' },
-                inLanguage: locale.htmlLang,
-                potentialAction: {
-                  '@type': 'SearchAction',
-                  target: {
-                    '@type': 'EntryPoint',
-                    urlTemplate: 'https://metravel.by/search?search={search_term_string}',
-                  },
-                  'query-input': 'required name=search_term_string',
-                },
-              },
-              {
-                '@type': 'Service',
-                '@id': 'https://metravel.by/#service',
-                name: 'MeTravel',
-                serviceType: i18nT('seo:app.html.platforma_dlya_poiska_i_publikatsii_marshrut_17ed22d3'),
-                url: 'https://metravel.by',
-                provider: { '@id': 'https://metravel.by/#organization' },
-                areaServed: 'Worldwide',
-                inLanguage: locale.htmlLang,
-              },
-            ],
-          }),
+          __html: stringifyJsonLd(buildSiteStructuredData(locale.htmlLang)),
         }}
       />
 
@@ -779,6 +728,12 @@ export default function Root({ children }: { children: React.ReactNode }) {
     ) : null}
 
     {children}
+
+    {/* #3467: до entry-бандла — слушатели щита должны встать на #root раньше React. */}
+    <script
+      id={HYDRATION_TAP_SHIELD_SCRIPT_ID}
+      dangerouslySetInnerHTML={{ __html: getHydrationTapShieldScript() }}
+    />
 
     {/* #2170: шрифт иконок — после разметки приложения, чтобы LCP-картинка
         первого экрана уже была в DOM и скрипт мог её дождаться. */}
