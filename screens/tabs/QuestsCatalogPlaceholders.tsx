@@ -114,9 +114,9 @@ const placeholderStyles = StyleSheet.create({
     ghostChip: {
         borderColor: 'transparent',
     },
-    // Иконка чипа: Feather 13 px.
+    // Слот равен значку настоящего чипа (`QuestsSortChips`): 14 px.
     ghostIcon: {
-        width: 13,
-        height: 13,
+        width: 14,
+        height: 14,
     },
 });

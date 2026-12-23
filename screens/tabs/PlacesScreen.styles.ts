@@ -581,8 +581,8 @@ export const createStyles = (
     flexShrink: 0,
   },
   categorySearchIconSlot: {
-    width: 15,
-    height: 15,
+    width: 16,
+    height: 16,
     marginRight: DESIGN_TOKENS.spacing.xs,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
