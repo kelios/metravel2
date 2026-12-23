@@ -721,6 +721,56 @@
           "before_sha256": "68277cfcb02fa21c750701861bda4944f3646cb8fbf949bc3ead2b6544a96daf"
         }
       ]
+    },
+    {
+      "task": 5400,
+      "field": "report_toolchain",
+      "variants": [
+        "assistant-off",
+        "assistant-on"
+      ],
+      "from": "b3f09aad1222ffd4f14e15c1a131b380b1d5613028a4b4baadcfad7a5ebef6b0",
+      "to": "ce0d36ea061054ca5d797e0e10ae233fa326b84073c9e2f17b0d4ab1c8719712",
+      "base_sha": "de594105095e47247ff6a0e6dc5c622204f9b979",
+      "owner": "dot-release",
+      "reviewed_by": "qa_ci_security",
+      "reviewed_at": "2026-12-23T17:52:45Z",
+      "reason": "Exact #5400 unified frozen Yarn dependency repair; accepted high/critical zero and same Node/zlib/Brotli, Expo and Metro, prior anchors and grants unchanged.",
+      "inputs": [
+        {
+          "path": "yarn.lock",
+          "before_sha256": "3a08b56b502189aa6f28311ae3d54adf671a993413ef2bc2312021a99c6b9308"
+        }
+      ]
+    },
+    {
+      "task": 5400,
+      "field": "context_toolchain",
+      "variants": [
+        "assistant-off",
+        "assistant-on"
+      ],
+      "from": "2acf30680a36fb1f8cb984e308045c8dc31a2f29d5e27b4b036d081ddc6bc578",
+      "to": "6bea7e1b234e4679887f7b6dcc18a900d7c810d6bd5ded5e1800f99c9d330653",
+      "base_sha": "de594105095e47247ff6a0e6dc5c622204f9b979",
+      "owner": "dot-release",
+      "reviewed_by": "qa_ci_security",
+      "reviewed_at": "2026-12-23T17:52:45Z",
+      "reason": "Exact #5400 unified frozen Yarn dependency repair; accepted high/critical zero and same Node/zlib/Brotli, Expo and Metro, prior anchors and grants unchanged.",
+      "inputs": [
+        {
+          "path": "package.json",
+          "before_sha256": "eca9b0d6e6d188f6fe44acdcc8ecde129ea7df282c0ef9695941ecdbc38b8244"
+        },
+        {
+          "path": "yarn.lock",
+          "before_sha256": "3a08b56b502189aa6f28311ae3d54adf671a993413ef2bc2312021a99c6b9308"
+        },
+        {
+          "path": "patches/tr46+3.0.0.patch",
+          "before_sha256": "da8c57de3668fec023a52caf60c004af53a03ed349e5433234ab36bba923b0ee"
+        }
+      ]
     }
   ]
 }

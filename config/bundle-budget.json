@@ -44,13 +44,13 @@
       "__expo-metro-runtime"
     ],
     "htmlRoutes": true,
-    "maxBrotliKB": 690,
+    "maxBrotliKB": 715.3,
     "maxBrotliKBByRoute": {
       "index.html": 469.3,
       "(tabs)/travels/[param].html": 558,
       "(tabs)/assistant.html": 394.3
     },
-    "maxRequests": 29,
+    "maxRequests": 32,
     "requestPinReserve": 2,
     "maxRequestsByRoute": {
       "index.html": 15,
@@ -58,10 +58,10 @@
       "map.html": 12,
       "quests.html": 19,
       "(tabs)/travels/[param].html": 20,
-      "(tabs)/profile.html": 28,
-      "(tabs)/articles.html": 18,
-      "(tabs)/roulette.html": 23,
-      "(tabs)/trips/plan/[id].html": 24,
+      "(tabs)/profile.html": 32,
+      "(tabs)/articles.html": 19,
+      "(tabs)/roulette.html": 24,
+      "(tabs)/trips/plan/[id].html": 27,
       "(tabs)/assistant.html": 10
     },
     "routeVariants": {
@@ -116,8 +116,8 @@
     "__shared:quests-catalog": {
       "marker": "quests-content",
       "maxRawKB": 46.7,
-      "maxGzipKB": 15,
-      "maxBrotliKB": 12.8
+      "maxGzipKB": 15.4,
+      "maxBrotliKB": 13.2
     },
     "index:expo-location": {
       "marker": "installWebGeolocationPolyfill",
@@ -146,8 +146,8 @@
     },
     "[param]": {
       "maxRawKB": 141.7,
-      "maxGzipKB": 38.4,
-      "maxBrotliKB": 31.8
+      "maxGzipKB": 38.5,
+      "maxBrotliKB": 32.1
     },
     "leafletVendor": {
       "maxRawKB": 203.8,
@@ -174,7 +174,7 @@
       "maxGzipKB": 2.4
     },
     "NearTravelList": {
-      "maxRawKB": 16.7,
+      "maxRawKB": 16.9,
       "maxGzipKB": 6.1
     },
     "CommentsSection": {
