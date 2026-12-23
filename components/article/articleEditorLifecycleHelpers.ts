@@ -1,5 +1,6 @@
 import { sanitizeArticleEditorHtml } from '@/utils/articleEditorSanitize'
 import { hasQuillRenderableContent } from './articleEditorQuillHelpers'
+import { preserveArticleStructure } from './articleEditorQuillStructure'
 
 type Selection = { index: number; length: number }
 
@@ -145,7 +146,7 @@ export const syncInitialQuillContent = ({
   refs.lastSanitizedForceSyncRef.current = { raw: next, clean }
 
   editor.setText?.('', 'silent')
-  editor.clipboard?.dangerouslyPasteHTML?.(0, clean, 'silent')
+  editor.clipboard?.dangerouslyPasteHTML?.(0, preserveArticleStructure(clean), 'silent')
   editor.setSelection?.(0, 0, 'silent')
   refs.lastForceSyncedContentRef.current = next
 }

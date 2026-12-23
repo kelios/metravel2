@@ -16,6 +16,7 @@ import {
   serializeQuillContent,
   setGeneratedImageAlt,
 } from './articleEditorQuillHelpers'
+import { ensureArticleQuillFormats, preserveArticleStructure } from './articleEditorQuillStructure'
 
 export { serializeQuillContent } from './articleEditorQuillHelpers'
 
@@ -418,20 +419,7 @@ const loadQuill = () => {
   return quillLoadPromise
 }
 
-let idAttributeRegistered = false
-const ensureIdAttributeRegistered = (Quill: any) => {
-  if (idAttributeRegistered) return
-  idAttributeRegistered = true
-  try {
-    const Parchment = Quill.import('parchment')
-    const IdAttribute = new (Parchment as any).Attributor.Attribute('id', 'id', {
-      scope: (Parchment as any).Scope.INLINE,
-    })
-    Quill.register(IdAttribute, true)
-  } catch (e) {
-    void e
-  }
-}
+
 
 const QUILL_PICKER_ACCESSIBLE_NAMES: Record<string, string> = {
   'ql-font': 'Font',
@@ -558,7 +546,7 @@ const QuillEditorWeb = forwardRef(function QuillEditorWeb(props: Props, ref: any
     loadQuill()
       .then((Quill) => {
         if (cancelled) return
-        ensureIdAttributeRegistered(Quill)
+        ensureArticleQuillFormats(Quill)
         ensurePresentationImageRegistered(Quill)
 
         const quill = new Quill(containerEl, {
@@ -616,7 +604,7 @@ const QuillEditorWeb = forwardRef(function QuillEditorWeb(props: Props, ref: any
         const initial = initialValueRef.current
         lastHtmlRef.current = initial
         try {
-          quill.clipboard?.dangerouslyPasteHTML?.(initial, 'silent')
+          quill.clipboard?.dangerouslyPasteHTML?.(preserveArticleStructure(initial), 'silent')
         } catch {
           try {
             // #3262: запасная ветка минует разбор Quill — в DOM только рубеж.
@@ -684,8 +672,10 @@ const QuillEditorWeb = forwardRef(function QuillEditorWeb(props: Props, ref: any
   useEffect(() => {
     const quill = quillRef.current
     if (!quill) return
-    const next = typeof value === 'string' ? value : ''
-    if (next === lastHtmlRef.current) return
+    const raw = typeof value === 'string' ? value : ''
+    const next = preserveArticleStructure(raw)
+    // The parent echoes serialized HTML (`<br>`, not the internal soft-break span).
+    if (next === lastHtmlRef.current || raw === lastHtmlRef.current || raw === lastContentRef.current) return
 
     isApplyingValueRef.current = true
     try {

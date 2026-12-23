@@ -5,6 +5,7 @@ import type { ArticleEditorSelection } from './articleEditor.types'
 import { translate as i18nT } from '@/i18n'
 import { showToast } from '@/utils/toast'
 import { sanitizeArticleEditorHtml } from '@/utils/articleEditorSanitize'
+import { restoreInlineBreaks } from './articleEditorQuillStructure'
 
 const generatedImageAlts = new WeakMap<HTMLImageElement, string>()
 
@@ -30,7 +31,7 @@ export const clearGeneratedImageAlt = (image: HTMLImageElement): void => {
 // callbacks, toolbar helpers and HTML/manual-save reads share this boundary.
 export const serializeQuillContent = (root: HTMLElement | null | undefined): string => {
   if (!root) return ''
-  const html = String(root.innerHTML ?? '')
+  const html = restoreInlineBreaks(String(root.innerHTML ?? ''))
   if (typeof root.querySelectorAll !== 'function') return html
   const images = Array.from(root.querySelectorAll<HTMLImageElement>('img'))
   const generated = images.map(hasGeneratedImageAlt)
@@ -40,7 +41,7 @@ export const serializeQuillContent = (root: HTMLElement | null | undefined): str
   generated.forEach((isGenerated, index) => {
     if (isGenerated) cloneImages[index]?.removeAttribute('alt')
   })
-  return clone.innerHTML
+  return restoreInlineBreaks(clone.innerHTML)
 }
 
 
