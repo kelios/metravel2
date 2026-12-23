@@ -79,13 +79,18 @@ describe('language selection surfaces', () => {
     expect(localeState.setLocale).toHaveBeenCalledWith('uk')
   })
 
-  // #5350: слот меньше глифа обрезает значок на native.
-  it.each(['globe', 'chevron-down'])('keeps the fixed slot of %s equal to the icon', async (name) => {
+  // #5350: слот меньше глифа обрезает значок на native; сами слоты (17 и 15) —
+  // часть фиксированной ширины шапки, поэтому значок шкалы берётся не крупнее слота.
+  it.each([
+    ['globe', 17],
+    ['chevron-down', 15],
+  ])('keeps the %s icon inside its fixed %d px slot', async (name, slotSize) => {
     const { getByTestId } = await render(<LanguageSwitcher />)
     const icon = getByTestId(`feather-${name}`, { includeHiddenElements: true })
     const slot = StyleSheet.flatten(icon.parent?.props.style)
 
-    expect(slot).toMatchObject({ width: icon.props.size, height: icon.props.size })
+    expect(slot).toMatchObject({ width: slotSize, height: slotSize })
+    expect(icon.props.size).toBeLessThanOrEqual(slotSize)
   })
 
   it('persists an intentional selection of the current language, including retry', async () => {

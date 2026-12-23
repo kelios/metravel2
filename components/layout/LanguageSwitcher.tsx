@@ -61,7 +61,7 @@ export default function LanguageSwitcher({ compact = false }: LanguageSwitcherPr
               загрузки их ширина другая — бокс переключателя прыгал 74 -> 86 и
               двигал соседей. Фиксированные слоты держат ширину с первого кадра. */}
           <View style={styles.globeSlot}>
-            <Feather name="globe" size={18} color={colors.textMuted} />
+            <Feather name="globe" size={16} color={colors.textMuted} />
           </View>
           <Text style={styles.code} numberOfLines={1}>
             {getLocaleDisplayCode(locale)}
@@ -70,7 +70,7 @@ export default function LanguageSwitcher({ compact = false }: LanguageSwitcherPr
             <View style={styles.chevronSlot} {...webChevronSlotProps()}>
               <Feather
                 name={visible ? 'chevron-up' : 'chevron-down'}
-                size={16}
+                size={14}
                 color={colors.textMuted}
               />
             </View>
@@ -104,16 +104,18 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) =>
       minWidth: 54,
       paddingHorizontal: 8,
     },
+    // Слоты 17 и 15 — часть фиксированной ширины шапки (customHeaderStyles.ts):
+    // значки шкалы 16 и 14 помещаются в них, ширина переключателя не меняется.
     globeSlot: {
-      width: 18,
-      height: 18,
+      width: 17,
+      height: 17,
       alignItems: 'center',
       justifyContent: 'center',
       flexShrink: 0,
     },
     chevronSlot: {
-      width: 16,
-      height: 16,
+      width: 15,
+      height: 15,
       alignItems: 'center',
       justifyContent: 'center',
       flexShrink: 0,
