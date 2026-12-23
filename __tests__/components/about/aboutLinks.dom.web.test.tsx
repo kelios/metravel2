@@ -88,6 +88,7 @@ describe('about page links carry a real href (#3511)', () => {
       expect(css.flexBasis).toBe('44px')
       expect(css.maxWidth).toBe('240px')
       expect(css.paddingLeft).toBe('12px')
+      expect(css.minWidth).toBe('0px')
       expect(link.querySelector('svg')).toBeNull()
     }
   })

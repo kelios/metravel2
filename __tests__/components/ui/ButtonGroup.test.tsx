@@ -44,12 +44,14 @@ describe('ui/ButtonGroup', () => {
       expect(style).toMatchObject({
         flexGrow: 1,
         flexShrink: 1,
-        flexBasis: BUTTON_MIN_TARGET,
         maxWidth: BUTTON_GROUP_MAX_ITEM_WIDTH,
       })
+      expect(style.flexBasis).toBeGreaterThanOrEqual(BUTTON_MIN_TARGET)
       expect(style.minWidth).toBeGreaterThan(BUTTON_MIN_TARGET)
       expect(style.minWidth).toBeLessThan(BUTTON_GROUP_MAX_ITEM_WIDTH / 2)
     }
+    expect(flat(getByRole('button', { name: 'Сохранить' }).props.style).flexBasis)
+      .toBeGreaterThan(flat(getByRole('button', { name: 'Отмена' }).props.style).flexBasis as number)
   })
 
   // Доля ряда уже самого длинного слова рвала его посередине («Зарегистри-роваться»
@@ -145,6 +147,17 @@ describe('ui/ButtonGroup', () => {
     // Незнакомый знак считается самым широким.
     expect(minWidth('日本語')).toBeGreaterThan(minWidth('жжж'))
 
+    // #5348: доля длинной подписи шире короткой и на 320 (ряд ~252) обе остаются
+    // в двух строках, а не в трёх.
+    const longBasis = buttonGroupItemStyle({ label: 'Удалить все мои путешествия' }, 2, true).flexBasis as number
+    const shortBasis = buttonGroupItemStyle({ label: 'Удалить переписку' }, 2, true).flexBasis as number
+    const pointsBasis = buttonGroupItemStyle({ label: 'Usuń wszystkie punkty' }, 2, true).flexBasis as number
+    const cancelBasis = buttonGroupItemStyle({ label: 'Anuluj' }, 2, true).flexBasis as number
+    expect(longBasis).toBeGreaterThan(shortBasis)
+    expect(pointsBasis).toBeGreaterThan(cancelBasis)
+    expect(longBasis + 8 + shortBasis).toBeLessThanOrEqual(252)
+    expect(pointsBasis + 8 + cancelBasis).toBeLessThanOrEqual(252)
+
     const regular = minWidth('Подтвердить')
     fontScale.mockReturnValue(1.5)
     expect(minWidth('Подтвердить')).toBeGreaterThan(regular * 1.3)
@@ -156,16 +169,17 @@ describe('ui/ButtonGroup', () => {
     const os = Platform.OS
     Platform.OS = 'web'
     try {
-      expect(buttonGroupItemStyle({ label: 'Зарегистрироваться' }, 2, true)).toEqual({
-        flexBasis: BUTTON_MIN_TARGET,
+      const registered = buttonGroupItemStyle({ label: 'Зарегистрироваться' }, 2, true)
+      expect(registered).toMatchObject({
         minWidth: 'min-content',
         paddingLeft: 8,
         paddingRight: 8,
       })
-      // Обёртке над кнопкой группа поля не навязывает.
+      expect(registered.flexBasis).toBeGreaterThan(BUTTON_MIN_TARGET)
+      // Ссылка без подписи-пропа (баннер /about): min-content равен всей фразе.
       expect(buttonGroupItemStyle({}, 2, false)).toEqual({
         flexBasis: BUTTON_MIN_TARGET,
-        minWidth: 'min-content',
+        minWidth: 0,
       })
     } finally {
       Platform.OS = os

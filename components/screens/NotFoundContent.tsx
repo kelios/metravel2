@@ -22,6 +22,9 @@ import {
   UNKNOWN_CITY_NOT_FOUND_ELEMENT_ID,
 } from '@/utils/unknownCityNotFoundHydration'
 
+// #5348: это не группа действий. Действия экрана — «Назад» и «На главную»
+// в `ButtonGroup` выше. Три ссылки ниже — каталожная навигация (`role="navigation"`,
+// обычный переход документом), правило ряда кнопок их не называет. Столбик остаётся.
 const catalogueLinks = [
   { href: '/search', label: 'navigationStatic:constants.headerNavigation.marshruty_a87bf12a' },
   { href: '/quests', label: 'navigationStatic:breadcrumb.quests' },

@@ -241,12 +241,14 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) =>
       ...DESIGN_TOKENS.typography.scale.bodyStrong,
       color: colors.textOnPrimary,
       flexShrink: 1,
+      minWidth: 0,
       textAlign: 'center',
     },
     ctaSecondaryText: {
       ...DESIGN_TOKENS.typography.scale.bodyStrong,
       color: colors.primaryText,
       flexShrink: 1,
+      minWidth: 0,
       textAlign: 'center',
     },
     visual: {
