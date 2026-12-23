@@ -20,6 +20,10 @@ type GalleryImage = Record<string, any>;
 
 const noop = () => {};
 
+// Счётчик кадра стоит слева (left 12 + плашка). Ряд кнопок не заходит в эту полосу,
+// иначе на 320 «Все фото» накрывает «1/9» (#5410).
+const GALLERY_COUNTER_LANE_PX = 96;
+
 const ABSOLUTE_FILL_STYLE = {
   position: 'absolute',
   top: 0,
@@ -155,16 +159,18 @@ export default function TravelHeroInteractiveSlider({
         skipFirstSlideImage={skipFirstSlideImage}
       />
       {controlsVisible && (galleryImages.length>1 || link) && <div
-        style={{position:'absolute',top:12,right:12,zIndex:DESIGN_TOKENS.zIndex.fixed,display:'flex',gap:6,alignItems:'center'}}>
+        data-testid="gallery-overlay-actions"
+        style={{position:'absolute',top:12,right:12,zIndex:DESIGN_TOKENS.zIndex.fixed,display:'flex',gap:6,alignItems:'center',justifyContent:'flex-end',
+          ...(isMobile ? {maxWidth:`calc(100% - ${GALLERY_COUNTER_LANE_PX}px)`,flexWrap:'wrap'} : null)}}>
         {galleryImages.length>1 && <button type="button" aria-label={t('travel:photoGallery.openIndex')}
           onClick={()=>setGridOpen(true)}
           style={{display:'inline-flex',alignItems:'center',justifyContent:'center',gap:6,minHeight:44,minWidth:44,
-            padding:'0 10px',background:colors.overlay,color:colors.textOnDark,border:0,borderRadius:DESIGN_TOKENS.radii.md,
+            padding:isMobile ? 0 : '0 10px',background:colors.overlay,color:colors.textOnDark,border:0,borderRadius:DESIGN_TOKENS.radii.md,
             fontSize:14,fontWeight:600,cursor:'pointer'}}>
           <Feather name="grid" size={16} color={colors.textOnDark} aria-hidden />
-          {t('travel:photoGallery.allPhotos')}
+          {isMobile ? null : t('travel:photoGallery.allPhotos')}
         </button>}
-        {link && <PhotoLinkButton key={link} href={link}/>}
+        {link && <PhotoLinkButton key={link} href={link} compact={isMobile}/>}
       </div>}
     </View>
     {gridOpen && <Suspense fallback={null}><PhotoIndexGrid images={galleryImages} currentIndex={currentIndex}

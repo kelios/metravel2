@@ -98,6 +98,27 @@ it.each(['ru','be','uk','pl','en'])('localizes the explicit gallery controls in 
   } finally {await act(async()=>{await i18n.changeLanguage('ru')})}
 })
 
+it('keeps the counter lane clear on a narrow article by using icon-only gallery controls', () => {
+  render(<TravelHeroInteractiveSlider {...props} isMobile />)
+  const actions = screen.getByTestId('gallery-overlay-actions')
+  expect(actions.style.maxWidth).toBe('calc(100% - 96px)')
+  expect(actions.style.flexWrap).toBe('wrap')
+  const index = screen.getByRole('button', { name: 'Открыть список фотографий' })
+  expect(index.textContent).not.toContain('Все фото')
+  expect(index.style.padding).toBe('0px')
+  const link = screen.getByRole('button', { name: 'Копировать ссылку на выбранное фото' })
+  expect(link.textContent).not.toContain('Ссылка на фото')
+  expect(link.style.minWidth).toBe('44px')
+})
+
+it('keeps gallery control labels beside the counter on a wide article', () => {
+  render(<TravelHeroInteractiveSlider {...props} isMobile={false} />)
+  const actions = screen.getByTestId('gallery-overlay-actions')
+  expect(actions.style.maxWidth).toBe('')
+  expect(screen.getByRole('button', { name: 'Открыть список фотографий' }).textContent).toContain('Все фото')
+  expect(screen.getByRole('button', { name: 'Копировать ссылку на выбранное фото' }).textContent).toContain('Ссылка на фото')
+})
+
 it('does not make the filtered fullscreen copy eligible when the original gallery contains a duplicate ID with no URL',async()=>{
   mockFullscreen.mockClear()
   render(<TravelHeroInteractiveSlider {...props} galleryImages={[
