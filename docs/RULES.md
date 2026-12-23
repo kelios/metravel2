@@ -165,24 +165,24 @@
   - check the current branch before editing;
   - do not create or switch to another branch unless the user gives a new explicit instruction;
   - if the current branch is not `main`, stop before making changes and ask how to proceed;
-  - exception — harness-created auto-worktrees (`.claude/worktrees/*`, branch
-    `claude/*` or detached HEAD): working there is allowed, but the work must
-    not stay there. When the task is done, port the changes to the primary
-    checkout, commit them on `main`, and leave no commits on the worktree
-    branch that are absent from `main`. A review verdict recorded in such a
+  - exception — a task's own worktree (harness `.claude/worktrees/*` on `claude/*`,
+    or a detached `git worktree add --detach`): this is the normal place for a task, but the work must
+    not stay there. When the task is done, submit it to the release queue
+    («Delivery-owner handoff across sessions»); do not port it to the primary
+    checkout and never push the worktree branch. A review verdict recorded in such a
     worktree stays valid there: the `review → testing` hook looks for the task
     verdict in every worktree of the repository and fingerprints the tree it
     was recorded in; a `pass` from another worktree counts only once the
     reviewed content matches `origin/main` (#3472, `docs/TASK_BOARD_MCP.md`).
 - Commit and push the task diff before a board task moves to `testing`. Backend
   uses its own commit/review workflow and `master`. The frontend
-  `review → testing` gate is a `pass` verdict **plus** the reviewed diff committed and
-  pushed to `main`, in this order: record the verdict → `git add <task paths>` →
-  `git commit` → `PREFLIGHT_SKIP_E2E=1 git push origin main` → `status=testing`. Full
+  `review → testing` gate is a `pass` verdict **plus** the reviewed diff in `main`. The
+  task session records the verdict and runs `release-queue.js submit`; the release session
+  commits, pushes and sets `status=testing` («Delivery-owner handoff across sessions»). Full
   protocol, escape hatches and exceptions: `docs/TASK_BOARD_MCP.md` → «Коммит и пуш —
   часть перехода `review → testing`». Binding invariants:
-  - stage explicit task paths. `git add -A` and a pathless `git commit` are forbidden in
-    this shared checkout: they sweep other sessions' unfinished files and ship them past
+  - task sessions do not commit on `main`. `git add -A` and a pathless `git commit` are forbidden
+    in the shared checkout: they sweep other sessions' unfinished files and ship them past
     their own review gate;
   - `pre-commit` passes only staged paths to `check:fast` through an ignored temporary
     manifest. The runner keeps its global guards; another session's unstaged/untracked
@@ -199,12 +199,12 @@
   and the parallel-deploy check live in the script, budget ≤5 minutes —
   `docs/WORKFLOW_OPERATIONS.md` §3.4–3.5) → acceptance on production (`board-reviewer`:
   `.build-source.json` sha contains the task commit, Done gate probed against
-  `https://metravel.by`) → `done`; a confirmed defect returns the task to `in_progress` and
-  the cycle repeats. Backend follows the same stages with its own operator and
+  `https://metravel.by`) → `done`; a confirmed defect returns the task to `todo` with a
+  comment and the cycle repeats. Backend follows the same stages with its own operator and
   API/data acceptance. Store releases, the dev host and `needs_human` stay outside
   this chain. Protocol: `docs/TASK_BOARD_MCP.md` → «Выкат и приёмка на проде — часть перехода
-  `testing → done`». With multiple live sessions, apply the delivery-owner handoff
-  below: the pipeline remains mandatory, but one receiving session completes it.
+  `testing → done`». The release session deploys and the acceptance session
+  tests: «Delivery-owner handoff across sessions» below.
 - Protected project/release files (`eas.json`, `app.json`, `.github/workflows/`, `nginx/`, `plugins/`, `public/robots.txt`, `public/sitemap.xml`, `entry.js`) require an explicit user request that puts the file or its behavior in scope. Do not change them as incidental cleanup.
 - Changes to `scripts/` within an assigned task do not require separate owner approval (owner instruction, 07.10.2026). Apply the same mandatory review, validation and operation gates as for other task-owned source files; authorization to edit a script does not authorize an otherwise gated external operation.
 - Before deploying to production, validate the local code in production-like conditions:
@@ -245,7 +245,7 @@ npm run test:run
   - QA that creates complaints or moderation requests must complete the cleanup
     and notification checks in [«Уборка тестовых жалоб и модерационных заявок»](./WORKFLOW_OPERATIONS.md#уборка-тестовых-жалоб-и-модерационных-заявок)
     before reporting completion;
-  - implementation and code-review agents verify source and automated code-level checks, then hand the reviewed/pushed diff to `testing`; a delivery-owner handoff may transfer unfinished checks and publication to the receiving session without advancing status; the testing/acceptance agent verifies observable behavior end-to-end and never reports the task `done` while required QA is pending;
+  - implementation and code-review agents verify source and automated code-level checks, then submit the reviewed diff to the release queue; the card stays in `review` until the release session pushes it and sets `testing`; the testing/acceptance agent verifies observable behavior end-to-end and never reports the task `done` while required QA is pending;
   - code review never opens a browser, simulator, or physical device and never uses runtime evidence as its verdict; it records the exact testing scenario in the handoff instead;
   - **never offload browser verification to the user.** Asking the user to scroll, hard-refresh, open devtools, run a console snippet, take a screenshot, or "tell me what you see" is NOT verification — it is offloading, and it is forbidden as a substitute for doing it yourself. The user reporting a bug is the input; confirming the fix in a browser is your job, not theirs;
   - if the preview/dev server is flaky (crashes, slow bundling, route redirects, transient API timeouts), restart it, wait, re-navigate, or retry until verification actually completes — instability is not an acceptable reason to skip verification;
@@ -354,7 +354,7 @@ npm run test:run
   - `blocked_by` is only a concrete unresolved hard dependency that prevents the work
     itself — never an incomplete Done gate, a pending reviewer, or missing access;
   - `testing` is never a parking outcome after an attempted acceptance: pass → `done`;
-    the ticket's own unfinished work → `todo`/`in_progress`; a separate confirmed defect →
+    the ticket's own unfinished work → `todo` with a comment; a separate confirmed defect →
     a linked ticket after the Problem Memory preflight. Missing access, device or gate
     result stops the turn with a concrete unblock request and the same pass resumes;
   - do not create new local `tasks/*.md` files as the normal workflow; they are only a
@@ -696,42 +696,100 @@ npx serve dist/prod -l 3000 -s
 
 ### Delivery-owner handoff across sessions
 
-Owner rule, 2026-11-02: when several sessions are active, finished development
-goes to the session preparing the active or next frontend release. The developer
-does not wait for its quality/deploy slot or for publication and acceptance.
-The receiving delivery session owns **all remaining checks and release work**.
-This changes ownership, not the required quality gates or their order.
+Owner rule, 2026-12-23: **one release session owns every frontend commit on
+`main`, push and production deploy, on both machines.** Task sessions implement,
+check and pass review, then hand the result over. Queue and guard:
+`scripts/release-queue.js`. The backend repository keeps its own Git workflow.
 
-1. Freeze the finished task-owned source and name the receiving live session.
-   An uncommitted diff is a valid transfer: do not wait for full tests, a review
-   gate, commit hooks or push merely to make the handoff possible. Known in-scope
-   implementation defects must be fixed or explicitly declared unfinished.
-2. Save a compact handoff in ignored `.codex-temp/handoff/`: task IDs and original
-   acceptance criteria; exact owned paths and content hashes or pushed commits;
-   platform/localization impact; actual check commands/results/logs; interrupted,
-   failed, skipped and unrun checks; review findings and every remaining gate;
-   target and precise QA/Done scenarios. Preserve unrelated dirty work.
-3. Send that artifact to the delivery session and register it in the shared
-   release queue. The receiver acknowledges ownership, accepts the pending
-   checks and records the next action; update board ownership/claims together.
-   Status stays honest: unfinished review/publication is not `testing`, and
-   `done` still requires actual acceptance. A handoff is never a PASS.
-4. After acceptance, the sender releases its claim and closes. It does not
-   remain open waiting for checks, deploy, screenshots, QA or Done. No second
-   owner permission is needed for this normal frontend handoff. If no session
-   accepts, report the exact missing owner; do not silently drop the work.
-5. The receiver completes or delegates remaining static/unit/full checks and
-   independent review, formal gate, explicit-path commit/push, testing, canonical
-   deployment, required runtime QA and final board outcome. Reuse compatible
-   evidence; keep source review and runtime testing at their existing stages.
-   It may deliver several accepted trains in one release while keeping their
-   ownership, source manifests and acceptance evidence distinct.
-6. Consolidate ready commits into one release. Publish only a reviewed, pushed
-   SHA containing every accepted change, through the isolated canonical deploy.
-   An already-running build cannot acquire later dirty files or commits; put
-   those in the next ready release rather than claiming they were included or
-   starting a competing build. Never bypass locks/guards or infer store/backend
-   mutation authority from this frontend handoff.
+**Task session**
+
+1. Work in your own worktree (harness worktree, or `git worktree add --detach
+   <dir> origin/main`), never in the shared checkout: it holds other sessions'
+   edits. Draft commits in that worktree are allowed; they never reach `main`.
+2. Finish checks and independent review there and record the `pass` verdict with
+   `--paths-file`. The submitted content is exactly the reviewed file set.
+3. Hand over; the card stays in `review`:
+
+   ```bash
+   node scripts/release-queue.js submit <name> --tasks <id,id> --message "<type>(<scope>): <what> (#<id>)"
+   # no board card: --no-task --paths-file <list>; anything outside docs/**/*.md
+   # also needs an independent review and --reviewer <role>
+   ```
+
+   The repository is public and so is the handoff. Put acceptance scenarios and
+   remaining risks in the card, never secrets or private data in the message.
+4. Write the handoff name in the card, release the claim and close. Do not wait
+   for push, deploy or acceptance. Need another edit first: repeat review and
+   submit with `--replace`.
+
+**Release session**
+
+1. Start from `list` and the board: together they show everything handed over,
+   running and in progress. Own a separate clean worktree and take the role:
+   `claim --label <imac|macbook>`. It must run on the machine that holds the numeric-policy
+   archives (`docs/GRANULAR_NUMERIC_RELEASE.md`). `--takeover` only when the
+   previous release session is known to be closed; `release` before handing the
+   role over. Before `claim` and after every pushed batch, both machines bring their
+   shared checkout to `origin/main` (`git merge --ff-only origin/main`): Git hooks and
+   the rules new sessions read come from there.
+2. Batch: `list` → `take <name>` for each handoff, then `npm run check:fast` over
+   the taken paths. A code conflict or red check returns the card to
+   `todo` with the exact reason in a comment, because its session is already closed;
+   remove its commit from the batch and the entry from the queue (`drop <name>`). The
+   release session does not write feature code. A conflict only in `docs/*.md` is merged by hand: `take <name> --resolve`.
+3. Rebind the numeric policy as the last commit of the batch, then
+   `PREFLIGHT_SKIP_E2E=1 git push origin HEAD:main`.
+4. `done <name>` for each handoff: it records the review verdict for the pushed
+   content and removes the queue entry. If a later handoff of the same batch undid the
+   change, `done` refuses: `drop <name>` and return the card to `todo`. Immediately move its cards to `testing`
+   with the commit sha.
+5. Deploy the batch once from this worktree (`frontend-deployer`). Changes with no
+   web runtime effect (quest data, docs) wait for the next batch; their content is
+   accepted through the API.
+6. Tell the acceptance session which cards and sha are live; do not test or close
+   them here. The queue lives on origin, so a new release session continues from
+   `list` after a restart.
+
+**Acceptance session**
+
+One session tests and closes frontend cards for both machines. Its queue is the
+`testing` column of the shared board, so it also continues after a restart.
+
+1. Take cards whose commit is contained in the live `.build-source.json` sha (quest
+   and article content is checked through the API); the others wait for the release
+   session. `board-reviewer` runs the Done gate; device and browser evidence comes
+   from the tester roles this session starts.
+2. All gates green → `done` with evidence.
+3. Defect or unfinished scope → `todo`, never `in_progress`: nobody is working on it.
+   Add to the card description a dated comment «Возврат с приёмки»: what was checked,
+   expected and actual result, how to reproduce, live sha. Any task session may take
+   the card, continues from `origin/main` and submits a new handoff.
+4. The acceptance session does not edit code, commit, push or deploy.
+
+**Enforcement.** `refs/release/owner` on origin names the owner. While it exists,
+`pre-push` rejects a push to `main`, `pre-commit` rejects a commit on branch
+`main`, and `deploy-prod.sh` rejects publication from any other worktree. An
+unreachable origin rejects push and deploy. This is coordination, not a security
+boundary: `--no-verify`, `SKIP_PREFLIGHT` or a direct `build-prod.sh` run to get
+around it is forbidden. Without the ref the guard is off; a missing owner is a
+reason to start the release session, not to push from a task session. Emergency
+off switch, owner's command only: `git push origin :refs/release/owner`.
+
+**One view of production for both machines.** `list` shows the release owner, what
+currently occupies production and the queue; any agent (Claude, Codex, Grok) runs
+it on either machine. `deploy-prod.sh` marks production busy for its whole run and
+waits up to 15 minutes while another operation holds it. Before an operation that a
+web deploy would disturb (backend rollout, server restart, long production job):
+
+```bash
+node scripts/release-queue.js busy --wait --message "<what is running>"   # public text
+# … the operation …
+node scripts/release-queue.js idle
+```
+
+`idle --takeover` is only for a mark left by an operation confirmed dead.
+
+Store builds, backend rollout and server writes keep their own gates.
 
 ### Outcome-bound scope and effort
 

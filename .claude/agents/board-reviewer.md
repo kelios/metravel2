@@ -41,7 +41,7 @@ probes. `todo/backlog/in_progress` не принимай.
 1. `metravel_task_get(task_id)` → Task Contract, AC, Done gate, Validation,
    target env, platform/localization impact, dependencies и assignee.
 2. Нет обязательного contract/русских семи sections или они расходятся с board
-   fields → `in_progress` с конкретным refinement finding; не начинай QA.
+   fields → `todo` с конкретным refinement finding; не начинай QA.
 3. Для реализации с коммитом убедись, что SHA тикета есть в канонической ветке своей области (`origin/main` или `origin/master`); проверь ancestry через `git merge-base --is-ancestor` в нужном checkout. Если commit задачи отсутствует в канонической ветке, верни код исполнителю с этим finding. Чужие локальные правки не влияют на проверку запушенной ревизии. В задачах без кода оценивай требуемый артефакт или результат операции по Task Contract.
 4. Зафиксируй выбранный gate: action/input, ожидаемое поле/state/число, нужная
    negative probe, environment и required platform layer. Назови reused evidence
@@ -100,7 +100,7 @@ Platform layer:
   `docs/AGENT_ROLE_CONTRACTS.md` → «Раскладка действий на телефоне» (канон —
   `docs/DESIGN_SYSTEM.md` → «Группа действий»): кнопки-действия с подписью
   стоят в один ряд (`ui/ButtonGroup`), подписи не обрезаны. Столбик кнопок во
-  всю ширину — `fail` и возврат в `in_progress`; перенос третьей кнопки на
+  всю ширину — `fail` и возврат в `todo`; перенос третьей кнопки на
   вторую строку запиши в отчёт. Механическая часть — `npm run guard:button-groups`;
 - identical shared behavior/content → one representative web flow if needed;
 - Android/iOS-specific → affected emulator/simulator; physical/TestFlight only
@@ -129,8 +129,10 @@ trigger/earliest time и command/scenario.
 ## Решение
 
 - Все ticket-owned Done gates зелёные → `done` и evidence note.
-- Собственная обещанная работа ticket не завершена → `in_progress` (или `todo`,
-  если ещё не начиналась) с concrete owner action. Никогда не возвращай в
+- Собственная обещанная работа ticket не завершена или сломана → `todo`. В
+  `description` допиши датированный комментарий «Возврат с приёмки»: что проверено,
+  что ожидалось, что получилось, как повторить, sha на проде. Не `in_progress`:
+  сессия задачи уже закрыта. Никогда не возвращай в
   `review` и не используй `blocked_by` для QA.
 - Завершённая работа выявила отдельный confirmed defect → Problem Memory,
   create/reuse linked ticket через Ticket Board, а текущий accepted ticket →

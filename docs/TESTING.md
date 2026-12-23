@@ -142,7 +142,7 @@ evidence remain neither `PASS` nor a reason to bypass operation locks.
   platform-specific client integration is accepted in a linked `area=front`
   task.
 - A failed in-scope check that requires implementation work returns the task to
-  `in_progress`/`todo` with the concrete defect. A validation-only gap does not.
+  `todo` with the concrete defect in a comment. A validation-only gap does not.
   A still-running temporal gate, such as a 72-hour observation window, remains
   in `testing`. Irrelevant or out-of-scope device evidence does not block
   `done`; if every in-scope check passes and no work remains, close the task.
@@ -394,7 +394,7 @@ Use the same changed-file selective rules locally before a full run:
 Before/during `review`, use only type/static checks, guards, and Jest commands.
 `check:e2e:changed` and the e2e portion of `check:preflight` run only in
 `testing`. The `review → testing` push is the one exception for the wrapper:
-`PREFLIGHT_SKIP_E2E=1 git push origin main` keeps its static/unit/guard portion
+`PREFLIGHT_SKIP_E2E=1 git push origin HEAD:main` (release session) keeps its static/unit/guard portion
 and suppresses Playwright.
 
 - `npm run typecheck`

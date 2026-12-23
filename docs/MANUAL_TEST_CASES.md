@@ -636,7 +636,7 @@ hardware/signing/production behavior.
 каждому. 4.8 доказывают IOS-03 и `ios:artifact:audit`, 5.1.1(v) — IOS-13,
 1.2 — IOS-17, 5.1.2(i) — IOS-18.
 
-Любой release-blocking fail возвращает implementation task в `in_progress`.
+Любой release-blocking fail возвращает implementation task в `todo` с комментарием.
 Если дефект найден в уже загруженном/processed TestFlight candidate,
 после фикса нужен новый увеличенный build number и полный candidate
 gate; simulator/local-device fail до upload сам по себе build number не
@@ -661,7 +661,7 @@ Simulator evidence не заменяет physical Apple device/TestFlight там
 Если обязательное устройство/сессия недоступны, приёмка останавливается и агент
 просит конкретный unlock/connect/login, затем продолжает тот же сценарий; это не
 финальный QA-verdict и не причина парковать задачу в `testing`. После
-прогона pass → `done`; незавершённая собственная работа → `todo`/`in_progress`;
+прогона pass → `done`; незавершённая собственная работа → `todo` с комментарием;
 отдельный подтверждённый дефект → новая/reused связанная карточка после Problem
 Memory. `testing` сохраняется только для точного retest/temporal gate с
 параметром, порогом, текущим значением и trigger. Out-of-scope device evidence

@@ -16,15 +16,13 @@ section when that stage requires it.
 
 ## Receiving work from another session
 
-Apply `docs/RULES.md` → «Delivery-owner handoff across sessions». A delivery
-session accepts frozen task paths/commits, acceptance criteria and raw check
-states, including uncommitted implementation and unfinished checks. Acknowledge
-ownership so the development session can close; do not send it back to wait for
-your queue. Complete or delegate the remaining source checks/review and formal
-gate, explicit-path commit/push, testing transition, canonical deploy, runtime
-acceptance and board outcome. Reuse compatible evidence and consolidate ready
-commits into one release. Never build a sender's dirty tree or label transferred,
-interrupted or skipped work PASS. Keep source review separate from runtime QA.
+Apply `docs/RULES.md` → «Delivery-owner handoff across sessions». Commit on
+`main`, push and production deploy run only from the release worktree that holds
+the owner role in `scripts/release-queue.js`. Reviewed handoffs come from its
+queue; the release session batches them, pushes, moves cards to `testing`,
+deploys once and delegates acceptance. A handoff without a `pass` verdict, a code
+conflict or a red check returns to its card. Never build a sender's dirty tree or
+label transferred, interrupted or skipped work PASS.
 
 ## Environment Gate
 

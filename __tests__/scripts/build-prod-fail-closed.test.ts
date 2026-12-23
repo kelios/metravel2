@@ -139,6 +139,8 @@ describe('build-prod.sh unconfirmed release (#3210)', () => {
       path.join(work, 'scripts/verify-live-deployment-ssr.js'),
       'process.exit(Number(process.env.STUB_LIVE_EXIT || 0))\n',
     )
+    // The numeric release proof before `stage` (#5353) has its own suite; here it always passes.
+    fs.writeFileSync(path.join(work, 'scripts/lib/granularNumericReleaseEvidence.js'), '')
     // The live-revision check before the switch (#3307): stdout is the value
     // for `--expect-current`, the exit code is the verdict.
     fs.writeFileSync(

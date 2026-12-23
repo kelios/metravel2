@@ -141,6 +141,9 @@ describe('lift-task-commit in the review gate role', () => {
     expect(role).toContain('node scripts/lift-task-commit.js --apply');
     // Разрешённые mutating-команды роли перечислены закрытым списком: скрипт в нём.
     expect(role).toMatch(/Единственные разрешённые mutating\s+git-команды[^.]*lift-task-commit\.js --apply/);
+    // В main коммитит и пушит только релизная сессия: роль сдаёт diff в её очередь.
+    expect(role).toContain('node scripts/release-queue.js submit <имя> --tasks <id>');
+    expect(role).not.toContain('git push origin main');
     expect(role).toMatch(/`git stash`, `rebase`, `reset`, `cherry-pick`[\s\S]{0,80}не используй/);
     // Обходы стражей 22.11.2026: `--no-verify` запрещён, `SKIP_PREFLIGHT=1` — с названной карточкой.
     expect(role).toMatch(/`--no-verify` у `git commit` и `git push` запрещён всегда/);

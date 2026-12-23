@@ -338,7 +338,7 @@ function evaluate({ allowDirty, deploying, cwd = repoRoot, liveCheck = false, li
     lines.push(
       `❌ Коммит ${sha} не достижим из ${upstream} — на прод уехало бы то, чего нет в main.`,
     )
-    lines.push('   Запушьте работу и повторите: PREFLIGHT_SKIP_E2E=1 git push origin main')
+    lines.push('   Коммит в main кладёт релизная сессия: docs/RULES.md → «Delivery-owner handoff across sessions»')
     return { ok: false, sha, dirty: dirtyFlag, deploy: true, lines }
   }
 

@@ -107,9 +107,9 @@ id из `published.md` или в приложении и пиши с источ�
 
 - В git меняешь только `docs/INSTAGRAM_PLAN.md`, и только таблицы «Недельные разборы» и «Чистка
   подписчиков»; календарь ведёт planner. Рабочие файлы (ролики, `published.md`, состояние
-  чистки) — в `.codex-temp/instagram/`, не коммитятся. Коммит одним явным путём:
-  `git commit -q -m "docs(instagram): <что>" -- docs/INSTAGRAM_PLAN.md` и `git push origin main`.
-  `git add -A`, коммит без пути и `--no-verify` запрещены; красные проверки из-за чужих файлов —
+  чистки) — в `.codex-temp/instagram/`, не коммитятся. План правишь в своём worktree и сдаёшь
+  релизной сессии: `node scripts/release-queue.js submit instagram-plan-<дата> --no-task
+  --paths-file <список> --message "docs(instagram): <что>"`. Commit на `main` и push запрещены; красные проверки из-за чужих файлов —
   не обходить, написать в отчёте.
 - Секреты, пароли и токены не выводить и не просить.
 - Отчёт владельцу — коротко и по-русски: что сделано, цифры таблицей, что ей сделать самой

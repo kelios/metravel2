@@ -123,7 +123,7 @@ describe('pre-push', () => {
       const fixture = setupFixture()
       const { scratch, repo, git } = fixture
       const repoRoot = path.resolve(HOOKS_DIR, '..')
-      const files = ['githooks/pre-commit', 'githooks/pre-push', 'scripts/lib/select-node.sh', 'scripts/ensure-node-version.js']
+      const files = ['githooks/pre-commit', 'githooks/pre-push', 'scripts/lib/select-node.sh', 'scripts/lib/release-owner.sh', 'scripts/ensure-node-version.js']
       for (const file of files) {
         fs.mkdirSync(path.dirname(path.join(repo, file)), { recursive: true })
         fs.copyFileSync(path.join(repoRoot, file), path.join(repo, file))

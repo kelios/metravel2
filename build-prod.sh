@@ -310,6 +310,13 @@ assert_deployable_source() {
     here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
     gate_js="$here/scripts/assert-deployable-source.js"
   fi
+  # Владельца релиза проверяет deploy-prod.sh, но его старая копия в необновлённом
+  # чекауте о нём не знает и собирает эту ревизию. Поэтому проверка есть и здесь.
+  if [[ "$deploying" == "1" && "${MT_RELEASE_OWNER_CHECKED:-0}" != "1" ]]; then
+    # shellcheck source=scripts/lib/release-owner.sh
+    source "$(dirname "$gate_js")/lib/release-owner.sh"
+    metravel_require_release_owner origin "$(pwd)" "выкат на прод" || return 1
+  fi
   # #3207: выкат дополнительно сверяется с живой ревизией прода. Код 3 —
   # «эта ревизия уже выкачена»: не ошибка, но собирать и публиковать нечего.
   local gate_status=0

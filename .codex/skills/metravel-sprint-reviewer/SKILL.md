@@ -67,8 +67,8 @@ contract, and only the acceptance/status/evidence headings from
    frontend task, not to a backend Done gate.
 5. Append evidence to the task description without erasing prior history.
 6. Finish each started acceptance with a decision. Passing task → `done`.
-   Unfinished work promised by the current ticket → `todo`, or `in_progress`
-   only when that work actually starts. A separate confirmed defect → run
+   Unfinished or broken work promised by the current ticket → `todo` with a dated
+   «Возврат с приёмки» comment, never `in_progress`: the task session is closed. A separate confirmed defect → run
    `$metravel-problem-memory`, create/reuse a linked task, and do not park the
    accepted ticket. Keep `testing` only for an exact repeated measurement or
    temporal gate with parameter, threshold, current value, trigger/earliest

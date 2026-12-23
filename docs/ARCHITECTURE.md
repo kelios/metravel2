@@ -1048,7 +1048,7 @@ Mock и наличие frontend adapter не являются production proof.
 `testing` не является parking-статусом: там остаётся только активная QA или
 exact retest/temporal gate с параметром, порогом, текущим значением и trigger.
 Pass закрывает текущую задачу; незавершённая собственная работа возвращает её в
-`in_progress`/`todo`; отдельный подтверждённый дефект получает новую/reused
+`todo` с комментарием; отдельный подтверждённый дефект получает новую/reused
 связанную карточку после Problem Memory. Missing access/device требует живого
 unblock-запроса и продолжения проверки, а irrelevant/out-of-scope device
 evidence не блокирует `done`.

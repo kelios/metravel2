@@ -47,11 +47,10 @@ already authorizes necessary proposal → apply; planning-only stays planning.
 
 ## Authority and handoff
 
-When another live session owns the active/next frontend release, use
-`docs/RULES.md` → «Delivery-owner handoff across sessions»: transfer finished
-source and every remaining check, receive acceptance, and close the sending
-session without waiting for delivery. The receiver completes the pipeline and
-reports the actual release/QA outcome; a handoff is not task completion.
+The single release session owns commit on `main`, push and deploy
+(`docs/RULES.md` → «Delivery-owner handoff across sessions»). Submit the reviewed
+result through `scripts/release-queue.js` and close; the release session reports
+the actual release/QA outcome. A handoff is not task completion.
 
 Inherited repository ownership, frontend/backend boundaries, operation locks,
 review/testing separation and exact store-stage gates remain binding. Honor

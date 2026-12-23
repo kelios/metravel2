@@ -53,8 +53,8 @@ board mutation.
      race with a parallel content edit, cache, or undeployed static;
    - `reuse`: the same work is already open; append evidence to that task;
    - `reopen`: the same confirmed root cause or previously accepted invariant
-     failed again; move the canonical task back to `in_progress` and append a
-     dated Recurrence Log entry;
+     failed again; move the canonical task back to `todo` (`in_progress` only when
+     this session starts the work now) and append a dated Recurrence Log entry;
    - `create-linked`: the symptom family matches but the confirmed root cause or
      corrective owner differs; create one task related to the canonical chain;
    - `create-new`: no material historical match exists.

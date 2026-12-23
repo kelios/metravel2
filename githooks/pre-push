@@ -9,15 +9,44 @@ set -eu
 # `ba2735838` проверен старым pre-push, `changed-files=0`). Новая версия этого
 # блока начинает действовать только после обновления основного чекаута — меняй
 # его лишь при поломке самой передачи. Хуки — POSIX sh: запуск через `sh` не
-# зависит от бита исполнения; `exec` сохраняет stdin (ref'ы pre-push) и код выхода.
+# зависит от бита исполнения; stdin (ref'ы pre-push) и код выхода передаются дальше.
 # CDPATH заставил бы `cd` к относительному $(dirname "$0") печатать путь в сравнение.
 unset CDPATH
+
+# Строки пушимых ref'ов забираем до любых дочерних процессов, чтобы ни один из
+# них не прочитал stdin хука. Ручной запуск с терминала stdin не передаёт.
+push_refs=""
+if [ ! -t 0 ]; then
+  push_refs=$(cat)
+fi
+
+# Push в main — только из релизного worktree, пока у релиза есть владелец
+# (docs/RULES.md → «Delivery-owner handoff across sessions»). Проверка стоит до передачи запуска и до
+# SKIP_PREFLIGHT: иначе её обходил бы любой worktree со старой копией хука.
+case "$push_refs" in
+  *" refs/heads/main "*)
+    . "$(cd "$(dirname "$0")/.." && pwd)/scripts/lib/release-owner.sh"
+    metravel_require_release_owner "${1:-origin}" . "push в main" || exit 1
+    ;;
+esac
+
+# Передачи и метки релизной сессии (scripts/release-queue.js) в main не попадают,
+# полный preflight пройдёт на push пачки. Тоже до передачи запуска: старая копия
+# хука в worktree этих ref'ов не знает и гоняла бы preflight на каждой передаче.
+if [ -n "$push_refs" ] \
+  && ! printf '%s\n' "$push_refs" | grep -qvE ' refs/(handoff|release)/[^ ]+ [0-9a-f]+$'; then
+  echo "githook(pre-push): release queue refs only — no preflight"
+  exit 0
+fi
+
 hook_tree=$(git rev-parse --show-toplevel 2>/dev/null || :)
 hook_name=$(basename "$0")
 if [ -n "$hook_tree" ] && [ -f "$hook_tree/githooks/$hook_name" ] \
   && [ "$(cd "$hook_tree/githooks" && pwd -P)" != "$(cd "$(dirname "$0")" && pwd -P)" ]; then
   echo "githook($hook_name): running $hook_tree/githooks/$hook_name"
-  exec sh "$hook_tree/githooks/$hook_name" "$@"
+  hook_status=0
+  printf '%s\n' "$push_refs" | sh "$hook_tree/githooks/$hook_name" "$@" || hook_status=$?
+  exit "$hook_status"
 fi
 
 # Escape hatch: `SKIP_PREFLIGHT=1 git push` bypasses the hook entirely.
@@ -25,14 +54,6 @@ fi
 if [ "${SKIP_PREFLIGHT:-0}" = "1" ]; then
   echo "githook(pre-push): SKIP_PREFLIGHT=1 — skipping preflight checks"
   exit 0
-fi
-
-# Строки пушимых ref'ов (см. выбор scope ниже) забираем до любых дочерних
-# процессов, чтобы ни один из них не прочитал stdin хука. Ручной запуск с
-# терминала stdin не передаёт.
-push_refs=""
-if [ ! -t 0 ]; then
-  push_refs=$(cat)
 fi
 
 # Node 22 из проекта, а не первый попавшийся в PATH (scripts/lib/select-node.sh).

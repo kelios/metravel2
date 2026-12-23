@@ -12,6 +12,19 @@ set -eu
 # зависит от бита исполнения; `exec` сохраняет stdin (ref'ы pre-push) и код выхода.
 # CDPATH заставил бы `cd` к относительному $(dirname "$0") печатать путь в сравнение.
 unset CDPATH
+
+# Commit на ветке main — только у релизной сессии (docs/RULES.md → «Delivery-owner
+# handoff across sessions»). Черновые коммиты в своём worktree (detached HEAD или ветка) можно.
+# Без сети не блокируем: в main такой коммит всё равно не пустит pre-push.
+if [ "$(git symbolic-ref --quiet HEAD || :)" = refs/heads/main ]; then
+  . "$(cd "$(dirname "$0")/.." && pwd)/scripts/lib/release-owner.sh"
+  if [ "$(metravel_release_owner_state origin .)" = unknown ]; then
+    echo "githook(pre-commit): origin не ответил, владелец релиза не проверен" >&2
+  else
+    metravel_require_release_owner origin . "commit на main" || exit 1
+  fi
+fi
+
 hook_tree=$(git rev-parse --show-toplevel 2>/dev/null || :)
 hook_name=$(basename "$0")
 if [ -n "$hook_tree" ] && [ -f "$hook_tree/githooks/$hook_name" ] \

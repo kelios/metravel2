@@ -122,7 +122,7 @@ Done gate:
   starting or continuing. Missing access/QA/runtime/production evidence is not
   a final status: request the exact unblock action and resume acceptance. Keep
   `testing` only for active QA or a fully specified retest/temporal gate; failed
-  checks route unfinished owned work to `todo`/`in_progress`, or a separate
+  checks route unfinished owned work to `todo` with a comment, or a separate
   confirmed defect to a new/reused linked task after Problem Memory.
 - Do not move a task to `done` unless the `Done gate` evidence exists. An active
   shared gate gives `validation delegated: active gate pid/name` coordination
@@ -150,7 +150,7 @@ Done gate:
 - If board status says BE is done but runtime contract probes fail after FE implementation is
   complete, run Problem Memory and create/reuse a separate BE/deploy task. Close
   accepted complete FE work instead of parking it in `testing`; return FE to
-  `todo`/`in_progress` only if its own promised implementation is incomplete.
+  `todo` with a comment only if its own promised implementation is incomplete.
   Use `blocked_by` only when the missing contract prevents remaining FE
   implementation work from starting or continuing.
 - Keep secrets out of contract text and logs.

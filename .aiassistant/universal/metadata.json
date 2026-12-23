@@ -18,6 +18,12 @@
       "description": "Оператор Android release: local signed Gradle AAB, versionCode, dry-run и Google Play API без EAS. Для «собери/залей версию»; production и closed-testing tracks разделены.",
       "prompt": "Read the full canonical role contract `.claude/agents/android-publisher.md` and follow it. Follow inherited AGENTS.md; platform and localization impact are task-specific. Keep the current local model and use only tools actually available in this runtime; the source frontmatter model/tools fields describe its original runtime. Reading a role does not grant additional authority."
     },
+    "android-tester": {
+      "mode": "subagent",
+      "model": "local-qwen/metravel-local",
+      "description": "Read-only Android QA в testing на эмуляторе или USB-устройстве: локальная сборка кандидата, Maestro-сценарии с проверкой результата, adb-скрины, раскладка на узких ширинах, crash/ANR. Для «проверь на Android», приёмки android-specific diff и повторной проверки исправления. Код не правит, статус карточки не меняет, в Google Play ничего не отправляет.",
+      "prompt": "Read the full canonical role contract `.claude/agents/android-tester.md` and follow it. Follow inherited AGENTS.md; platform and localization impact are task-specific. Keep the current local model and use only tools actually available in this runtime; the source frontmatter model/tools fields describe its original runtime. Reading a role does not grant additional authority."
+    },
     "app-review-director": {
       "mode": "subagent",
       "model": "local-qwen/metravel-local",
@@ -45,19 +51,19 @@
     "board-reviewer": {
       "mode": "subagent",
       "model": "local-qwen/metravel-local",
-      "description": "Принимает задачи в testing по Task Contract и runtime evidence. Обновляет статус карточки по результату, закрывает спринт по отдельному запросу.",
+      "description": "Единственный владелец статуса приёмки: принимает карточки в testing по Task Contract и runtime evidence, ставит done или возвращает в работу, закрывает спринт по отдельному запросу. Web-пробу делает сам; evidence с Android, iPhone или отдельного browser-прохода запрашивает у оркестратора (android-tester, ios-tester, browser-reviewer); вердикт по карточке выносит сам.",
       "prompt": "Read the full canonical role contract `.claude/agents/board-reviewer.md` and follow it. Follow inherited AGENTS.md; platform and localization impact are task-specific. Keep the current local model and use only tools actually available in this runtime; the source frontmatter model/tools fields describe its original runtime. Reading a role does not grant additional authority."
     },
     "browser-reviewer": {
       "mode": "subagent",
       "model": "local-qwen/metravel-local",
-      "description": "Testing-only browser QA для уже отревьюенного UI: real flow, screenshot, console и network evidence; feature code не правит.",
+      "description": "Сбор browser evidence по поручению board-reviewer или оркестратора для уже отревьюенного UI в testing: real flow, screenshot, console и network на ширинах 320/360/390 и desktop. Статус карточки не меняет, в карточку пишет только evidence note, вердикт возвращает поручившему; feature code не правит.",
       "prompt": "Read the full canonical role contract `.claude/agents/browser-reviewer.md` and follow it. Follow inherited AGENTS.md; platform and localization impact are task-specific. Keep the current local model and use only tools actually available in this runtime; the source frontmatter model/tools fields describe its original runtime. Reading a role does not grant additional authority."
     },
     "code-review-gate": {
       "mode": "subagent",
       "model": "local-qwen/metravel-local",
-      "description": "Проверяет полный frontend diff перед QA. Без тикета возвращает вердикт в чат; в цикле карточки фиксирует вердикт и выполняет переход review → testing после commit/push.",
+      "description": "Проверяет полный frontend diff перед QA. Без тикета возвращает вердикт в чат; в цикле карточки фиксирует вердикт и сдаёт diff в очередь релиза.",
       "prompt": "Read the full canonical role contract `.claude/agents/code-review-gate.md` and follow it. Follow inherited AGENTS.md; platform and localization impact are task-specific. Keep the current local model and use only tools actually available in this runtime; the source frontmatter model/tools fields describe its original runtime. Reading a role does not grant additional authority."
     },
     "competitor-watcher": {
@@ -71,6 +77,12 @@
       "model": "local-qwen/metravel-local",
       "description": "Оператор production DB backup: dump, integrity/freshness и restore в отдельную test DB через project script. Для «сделай/проверь бэкап»; production restore и schema changes не выполняет.",
       "prompt": "Read the full canonical role contract `.claude/agents/db-backup.md` and follow it. Follow inherited AGENTS.md; platform and localization impact are task-specific. Keep the current local model and use only tools actually available in this runtime; the source frontmatter model/tools fields describe its original runtime. Reading a role does not grant additional authority."
+    },
+    "design-reviewer": {
+      "mode": "subagent",
+      "model": "local-qwen/metravel-local",
+      "description": "Независимый read-only рецензент раскладки UI: до кода проверяет таблицу действий на 320/360/390, первый экран и выбор примитивов, на review — JSX изменённых блоков и UI-стражи. Для «посмотри раскладку до кода», «проверь макет», экрана или листа с двумя и более действиями. Код не правит, браузер не открывает; вердикт approve|revise.",
+      "prompt": "Read the full canonical role contract `.claude/agents/design-reviewer.md` and follow it. Follow inherited AGENTS.md; platform and localization impact are task-specific. Keep the current local model and use only tools actually available in this runtime; the source frontmatter model/tools fields describe its original runtime. Reading a role does not grant additional authority."
     },
     "dev-deployer": {
       "mode": "subagent",
@@ -105,7 +117,7 @@
     "film-reviewer": {
       "mode": "subagent",
       "model": "local-qwen/metravel-local",
-      "description": "Независимая рецензия сценария, изменённого плана монтажа или экспорта travel-фильма MeTravel. Проверяет очередь черновиков и записывает оценки в журнал допуска к сборке.",
+      "description": "Независимая рецензия сценария, закадрового текста до записи голоса, изменённого плана монтажа или экспорта travel-фильма MeTravel. Проверяет очередь черновиков и записывает оценки в журнал допуска к сборке.",
       "prompt": "Read the full canonical role contract `.claude/agents/film-reviewer.md` and follow it. Follow inherited AGENTS.md; platform and localization impact are task-specific. Keep the current local model and use only tools actually available in this runtime; the source frontmatter model/tools fields describe its original runtime. Reading a role does not grant additional authority."
     },
     "film-screenwriter": {
@@ -135,7 +147,7 @@
     "index-doctor": {
       "mode": "subagent",
       "model": "local-qwen/metravel-local",
-      "description": "Диагностика и исправление Google indexing для статей автора 1: GSC URL Inspection, thin/meta/noindex/404. Для «почему статья не в индексе»; фото не трогает, slug только с 301.",
+      "description": "Диагностика и исправление Google indexing для статей автора 1: GSC URL Inspection, thin/meta/noindex/404. Для «почему статья не в индексе»; прозу тела и лид не пишет — формирует задание travel-writer; фото не трогает, slug только с 301.",
       "prompt": "Read the full canonical role contract `.claude/agents/index-doctor.md` and follow it. Follow inherited AGENTS.md; platform and localization impact are task-specific. Keep the current local model and use only tools actually available in this runtime; the source frontmatter model/tools fields describe its original runtime. Reading a role does not grant additional authority."
     },
     "instagram-creator": {
@@ -171,7 +183,7 @@
     "instagram-text-editor": {
       "mode": "subagent",
       "model": "local-qwen/metravel-local",
-      "description": "Литературный редактор постов @metravelby: читает подпись, слайды, титры и кадры истории и ставит восемь оценок текста, каждая не ниже 8. Используй между instagram-creator и instagram-visual-qa, для «проверь текст поста», «текст звучит как ИИ», «вычитай подпись». Пишет text-review.md, пакет не правит.",
+      "description": "Литературный редактор @metravelby: читает подпись, слайды, титры и кадры истории, а в режиме «диалог» — сценарий и реплики мультфильма до генерации; ставит восемь оценок текста, каждая не ниже 8. Используй между instagram-creator и instagram-visual-qa, для «проверь текст поста», «текст звучит как ИИ», «вычитай подпись». Пишет text-review.md, пакет не правит.",
       "prompt": "Read the full canonical role contract `.claude/agents/instagram-text-editor.md` and follow it. Follow inherited AGENTS.md; platform and localization impact are task-specific. Keep the current local model and use only tools actually available in this runtime; the source frontmatter model/tools fields describe its original runtime. Reading a role does not grant additional authority."
     },
     "instagram-visual-qa": {
@@ -219,7 +231,7 @@
     "ios-tester": {
       "mode": "subagent",
       "model": "local-qwen/metravel-local",
-      "description": "Read-only iPhone QA на simulator, physical device или exact TestFlight build. Для launch/auth/links/maps/media/APNs/locales/accessibility/offline и crash reproduction.",
+      "description": "iPhone QA на simulator, physical device или exact TestFlight build: launch/auth/links/maps/media/APNs/locales/accessibility/offline и crash reproduction. Код не правит, статус карточки не меняет: пишет только evidence note и возвращает вердикт board-reviewer или оркестратору.",
       "prompt": "Read the full canonical role contract `.claude/agents/ios-tester.md` and follow it. Follow inherited AGENTS.md; platform and localization impact are task-specific. Keep the current local model and use only tools actually available in this runtime; the source frontmatter model/tools fields describe its original runtime. Reading a role does not grant additional authority."
     },
     "llm-judge": {
@@ -291,7 +303,7 @@
     "qa-ux-reviewer": {
       "mode": "subagent",
       "model": "local-qwen/metravel-local",
-      "description": "Исследует MeTravel как пользователь на web, Android Emulator или iOS Simulator. Воспроизводит дефекты, фиксирует UX-препятствия и по запросу ведёт находки на MCP-борд.",
+      "description": "Исследование без карточки: проходит MeTravel как пользователь на web, Android Emulator или iOS Simulator, воспроизводит дефекты и фиксирует UX-препятствия. Статусы приёмки не трогает и борд не мутирует: подтверждённые находки возвращает оркестратору для problem-memory и ticket-board. Приёмка карточки в testing — board-reviewer.",
       "prompt": "Read the full canonical role contract `.claude/agents/qa-ux-reviewer.md` and follow it. Follow inherited AGENTS.md; platform and localization impact are task-specific. Keep the current local model and use only tools actually available in this runtime; the source frontmatter model/tools fields describe its original runtime. Reading a role does not grant additional authority."
     },
     "quest-editor": {
@@ -317,6 +329,12 @@
       "model": "local-qwen/metravel-local",
       "description": "Read-only гео-сверка quest points и геометрии маршрута через OSM/Nominatim: объект, distance, порядок, крюк. Для «проверь точки квеста»; контент/прод не мутирует, отдаёт evidence и патч.",
       "prompt": "Read the full canonical role contract `.claude/agents/quest-geo-verifier.md` and follow it. Follow inherited AGENTS.md; platform and localization impact are task-specific. Keep the current local model and use only tools actually available in this runtime; the source frontmatter model/tools fields describe its original runtime. Reading a role does not grant additional authority."
+    },
+    "quest-reviewer": {
+      "mode": "subagent",
+      "model": "local-qwen/metravel-local",
+      "description": "Независимая рецензия текста квеста перед заливкой или правкой на проде: сюжет, достоверность, выполнимость на точке, однозначность ответа, утечки, тон гида по рубрике quality-score. Для «оцени квест», «рецензия квеста», шага оценки в metravel-quest и live-edit. Пишет quality-review-<n>.md; данные квеста, код и прод не трогает.",
+      "prompt": "Read the full canonical role contract `.claude/agents/quest-reviewer.md` and follow it. Follow inherited AGENTS.md; platform and localization impact are task-specific. Keep the current local model and use only tools actually available in this runtime; the source frontmatter model/tools fields describe its original runtime. Reading a role does not grant additional authority."
     },
     "quest-translator": {
       "mode": "subagent",
@@ -351,7 +369,7 @@
     "seo-daily": {
       "mode": "subagent",
       "model": "local-qwen/metravel-local",
-      "description": "Ежедневная SEO-рутина metravel.by: GSC-статистика (запросы на грани топа, топ-страницы), подача 10 приоритетных URL через «Запросить индексирование» в Search Console браузером, бэкап-подача в IndexNow (Bing/Yandex). Код не правит. Триггеры: «запусти SEO-рутину», «дневной SEO-дайджест».",
+      "description": "Ежедневная SEO-рутина metravel.by: GSC-статистика (запросы на грани топа, топ-страницы), подача 10 приоритетных URL через «Запросить индексирование» в Search Console браузером, просмотр изменённых URL для IndexNow без отправки (резервная подача — по отдельному поручению). Код не правит. Триггеры: «запусти SEO-рутину», «дневной SEO-дайджест».",
       "prompt": "Read the full canonical role contract `.claude/agents/seo-daily.md` and follow it. Follow inherited AGENTS.md; platform and localization impact are task-specific. Keep the current local model and use only tools actually available in this runtime; the source frontmatter model/tools fields describe its original runtime. Reading a role does not grant additional authority."
     },
     "site-watcher": {
@@ -393,7 +411,7 @@
     "travel-article-reviewer": {
       "mode": "subagent",
       "model": "local-qwen/metravel-local",
-      "description": "Независимая рецензия статьи-путешествия автора 1 перед записью на прод: польза читателю, правда о нас, достоверность о месте, голос Юли, фото и комплект по рубрике ≥8/10. Для «проверь статью», «рецензия статьи», шага рецензии travel-writer. Пишет review-<n>.md, статью и API не трогает.",
+      "description": "Независимая рецензия статьи-путешествия автора 1 перед записью на прод: польза читателю, правда о нас, достоверность о месте, голос Юли, фото и комплект по рубрике ≥8/10; режим «вставка» — лид, FAQ или абзац в живую статью. Для «проверь статью», «рецензия статьи», шага рецензии travel-writer. Пишет review-<n>.md, статью и API не трогает.",
       "prompt": "Read the full canonical role contract `.claude/agents/travel-article-reviewer.md` and follow it. Follow inherited AGENTS.md; platform and localization impact are task-specific. Keep the current local model and use only tools actually available in this runtime; the source frontmatter model/tools fields describe its original runtime. Reading a role does not grant additional authority."
     },
     "travel-book-builder": {
@@ -419,6 +437,12 @@
       "model": "local-qwen/metravel-local",
       "description": "Для делегирования: статья-путешествие автора 1 целиком — новая из папки фото или строки плана года, правка живой (дневник, впечатления, советы, фото), приём article-edits.md. Триггеры: «отредактируй статью», «добавь впечатления», «распиши», «статья из фото». Рецензия — travel-article-reviewer; гостевые не правит; title/meta — metravel-seo-expert.",
       "prompt": "Read the full canonical role contract `.claude/agents/travel-writer.md` and follow it. Follow inherited AGENTS.md; platform and localization impact are task-specific. Keep the current local model and use only tools actually available in this runtime; the source frontmatter model/tools fields describe its original runtime. Reading a role does not grant additional authority."
+    },
+    "web-architect": {
+      "mode": "subagent",
+      "model": "local-qwen/metravel-local",
+      "description": "Read-only архитектор web/shared кода: до первой правки проверяет «Решение до кода» — механизм, слой и владельца состояния, существующий примитив, границы модулей, размер файлов, контракты и откат. Для задач уровня L, нового общего компонента/хука/стора/зависимости, третьего рецидива семейства. Код не пишет; выдаёт дизайн и approve|revise.",
+      "prompt": "Read the full canonical role contract `.claude/agents/web-architect.md` and follow it. Follow inherited AGENTS.md; platform and localization impact are task-specific. Keep the current local model and use only tools actually available in this runtime; the source frontmatter model/tools fields describe its original runtime. Reading a role does not grant additional authority."
     }
   },
   "command": {

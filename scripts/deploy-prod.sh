@@ -65,6 +65,7 @@ LOG=''
 STARTED_AT=$SECONDS
 BUILD_STARTED_AT=''
 WORKTREE_CLEANUP=0
+PROD_BUSY=0
 
 remove_worktree() {
   local listing registered=0 owner='' common
@@ -159,6 +160,10 @@ on_exit() {
   if [[ "$WORKTREE_CLEANUP" == "1" ]]; then
     remove_worktree 2>&1 | tee -a "$LOG" || true
   fi
+  if [[ "$PROD_BUSY" == "1" ]]; then
+    (cd "$SCRIPT_DIR" && node release-queue.js idle) 2>&1 | tee -a "$LOG" ||
+      echo '⚠️ Занятость прода не снята, проверь: node scripts/release-queue.js list'
+  fi
   # Итог — и в консоль, и последней строкой лога: падение до сборки, после неё
   # или по сигналу (130/143/129) иначе по логам не отличить (#2942). Лог без
   # этой строки значит SIGKILL.
@@ -190,6 +195,23 @@ echo "🚀 Прод-выкат $SHORT из ${WT} (DEPLOY=$DEPLOY)" | tee "$LOG"
 # было. Сверка идёт до worktree и SSH: отказ и «уже выкачено» ничего не стоят.
 # Ту же проверку повторяет гейт build-prod.sh — для его прямого запуска.
 if [[ "$DEPLOY" == "1" ]]; then
+  # Публикует только релизная сессия, пока у релиза есть владелец. Смотрим дерево,
+  # из которого позвали скрипт: $MT — общий чекаут, метки владельца там нет.
+  # shellcheck source=scripts/lib/release-owner.sh
+  source "$SCRIPT_DIR/lib/release-owner.sh"
+  if ! metravel_require_release_owner origin "$SCRIPT_DIR" "выкат на прод" 2>&1 | tee -a "$LOG"; then
+    exit 1
+  fi
+  export MT_RELEASE_OWNER_CHECKED=1
+  # Одна занятость прода на обе машины: второй выкат и операции на сервере ждут.
+  # Берём до сверки с живой ревизией: пока ждали, она могла смениться. Флаг — до
+  # вызова: сигнал во время ожидания bash обработает после него, метка уже стоит.
+  PROD_BUSY=1
+  if ! (cd "$SCRIPT_DIR" && node release-queue.js busy --wait --message "выкат web $SHORT") 2>&1 | tee -a "$LOG"; then
+    PROD_BUSY=0
+    echo "❌ Выкат $SHORT отклонён до сборки — прод не менялся" | tee -a "$LOG"
+    exit 1
+  fi
   live_status=0
   node "$SCRIPT_DIR/assert-deployable-source.js" --live-check-only "$SHA" --cwd "$MT" 2>&1 | tee -a "$LOG" || live_status=$?
   if [[ "$live_status" == "3" ]]; then

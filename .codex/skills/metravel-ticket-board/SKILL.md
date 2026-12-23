@@ -96,7 +96,7 @@ Never use `blocked_by` merely because review/testing has not happened, productio
 evidence is pending, a Done gate is incomplete, or validation failed. Missing
 access/device/gate output is not a parking verdict: request the exact unblock
 action and resume acceptance. After a completed pass use `done`; return
-unfinished ticket-owned work to `todo`/`in_progress`; route a separate confirmed
+unfinished ticket-owned work to `todo` with a comment; route a separate confirmed
 defect through Problem Memory to a new/reused linked task.
 
 For `area=back`, do not return a completed implementation to `todo` because a

@@ -506,7 +506,7 @@ function denyReason(taskId, result) {
     'Что сделать (по порядку):',
     `1. Проверь область карточки. Для back используй backend-change-workflow в backend-репозитории. Для frontend передай diff #${taskId} на независимое ревью по AGENTS.md §4.6: для малого diff — ${REVIEWER_AGENT}, иначе сначала review-auditor, затем ${REVIEWER_AGENT}.`,
     '2. Если вердикт `changes_requested` — сначала исправь findings (дубли, неоптимальный код, нарушения правил проекта), задача остаётся/возвращается в `in_progress`.',
-    `3. После \`pass\` агент сам запишет вердикт, закоммитит и запушит diff задачи в \`main\`, и только потом переведёт задачу в \`${GUARDED_STATUS}\` — повторять этот вызов вручную не нужно.`,
+    `3. После \`pass\` сдай diff: \`node scripts/release-queue.js submit <имя> --tasks ${taskId} --message "…"\`. Commit, push и перевод в \`${GUARDED_STATUS}\` делает релизная сессия (docs/RULES.md → «Delivery-owner handoff across sessions»); вердикт на запушенный код переносит её команда \`done\`.`,
   ];
   if (result.code === 'changes_requested' && Array.isArray(result.verdict?.blocking)) {
     lines.push('', 'Незакрытые findings:');
@@ -522,7 +522,7 @@ function autoReviewDirective(taskId, result) {
       `АВТО-ГЕЙТ БОРДА: задача #${taskId} в \`${REVIEW_STATUS}\`, и свежий вердикт \`pass\` агента \`${REVIEWER_AGENT}\` для текущего diff'а уже есть${result.tree ? ` (в рабочем дереве ${result.tree})` : ''}.`,
       '',
       `1. Если задачу вернули в \`${REVIEW_STATUS}\` не из-за кода (неполный Task Contract, описание не по правилу, замечание приёмки) — сначала закрой причину возврата.`,
-      `2. Затем закоммить и запушь diff задачи в \`main\` (\`git add <пути задачи>\` → \`git commit --only -- <пути задачи>\` → \`git push origin main\`; \`git add -A\` в общем чекауте запрещён) и только после этого переведи задачу в \`${GUARDED_STATUS}\` (\`metravel_task_update\`) — повторное ревью того же diff'а не нужно.`,
+      `2. Затем сдай diff в очередь релиза: \`node scripts/release-queue.js submit <имя> --tasks ${taskId} --message "…"\`. Задача остаётся в \`${REVIEW_STATUS}\`; commit, push и \`${GUARDED_STATUS}\` делает релизная сессия — повторное ревью того же diff'а не нужно.`,
     ].join('\n');
   }
   return [
@@ -532,7 +532,7 @@ function autoReviewDirective(taskId, result) {
     'Сделай это СЛЕДУЮЩИМ действием:',
     `1. Передай id #${taskId}, список путей задачи для \`record --paths-file\` и результаты проверок независимому ревьюеру. Примени AGENTS.md §4.6: малый diff проверяет ${REVIEWER_AGENT}; для остальных сначала review-auditor, после исправлений — ${REVIEWER_AGENT}.`,
     `2. Вердикт \`changes_requested\` → агент сам вернёт задачу в \`in_progress\` с findings. Почини их и снова поставь \`${REVIEW_STATUS}\` — ревью прогонится заново автоматически.`,
-    `3. Вердикт \`pass\` → агент сам запишет вердикт, закоммитит и запушит diff задачи в \`main\` (\`git add <пути задачи>\` → \`git commit --only -- <пути задачи>\` → \`git push origin main\`) и только потом переведёт задачу в \`${GUARDED_STATUS}\`. Коммит и push отпечаток ревью не ломают. Руками статус не двигай: PreToolUse-гейт всё равно откажет.`,
+    `3. Вердикт \`pass\` → агент сам запишет вердикт и сдаст diff в очередь релиза (\`node scripts/release-queue.js submit\`). Задача остаётся в \`${REVIEW_STATUS}\`: commit, push и перевод в \`${GUARDED_STATUS}\` делает релизная сессия.`,
     `4. Задачу без своего diff'а (код уже закоммичен и задеплоен, чужой scope в дереве) не гоняй через агента: отметь это в тикете и закрывай по факту приёмки.`,
   ].join('\n');
 }
@@ -540,11 +540,11 @@ function autoReviewDirective(taskId, result) {
 /** Директива оркестратору после того, как задача реально оказалась в `testing`. */
 function autoAcceptanceDirective(taskId, area) {
   const platformStep = area === 'front'
-    ? 'Прочитай Platform impact и Done gate в Task Contract. Если требуется web, передай SHA агенту frontend-deployer по docs/WORKFLOW_OPERATIONS.md §3.5 и сверь выкаченную ревизию. Для native-only задачи сразу переходи к проверке указанного устройства.'
+    ? 'Прочитай Platform impact и Done gate в Task Contract. Если требуется web, релизная сессия передаёт SHA пачки агенту frontend-deployer по docs/WORKFLOW_OPERATIONS.md §3.5 и сверяет выкаченную ревизию. Для native-only задачи выкат не нужен: сессия приёмки проверяет указанное устройство.'
     : `Проверь SHA сборки и сценарий ${area} на устройстве или эмуляторе, указанном в Task Contract.`;
   return [
     `Задача #${taskId} в testing. ${platformStep}`,
-    `Передай карточку и целевую среду агенту ${ACCEPTANCE_AGENT}. Запиши evidence по каждой затронутой платформе. При выполненном Done gate приёмщик закрывает карточку, при дефекте возвращает её исполнителю.`,
+    `Приёмку ведёт отдельная сессия приёмки (docs/RULES.md → «Delivery-owner handoff across sessions»): она передаёт карточку и целевую среду агенту ${ACCEPTANCE_AGENT}. Запиши evidence по каждой затронутой платформе. При выполненном Done gate приёмщик закрывает карточку, при дефекте возвращает её в todo с комментарием «Возврат с приёмки».`,
     'EAS, публикация в стор и dev-стенд требуют явной команды для соответствующего этапа.',
   ].join('\n');
 }

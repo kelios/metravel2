@@ -111,7 +111,7 @@
     "code-review-gate": {
       "mode": "subagent",
       "model": "local-qwen/metravel-local",
-      "description": "Проверяет полный frontend diff перед QA. Без тикета возвращает вердикт в чат; в цикле карточки фиксирует вердикт и выполняет переход review → testing после commit/push.",
+      "description": "Проверяет полный frontend diff перед QA. Без тикета возвращает вердикт в чат; в цикле карточки фиксирует вердикт и сдаёт diff в очередь релиза.",
       "prompt": "Read the full canonical role contract `.claude/agents/code-review-gate.md` and follow it. Follow inherited AGENTS.md; platform and localization impact are task-specific. Keep the current local model and use only tools actually available in this runtime; the source frontmatter model/tools fields describe its original runtime. Reading a role does not grant additional authority."
     },
     "competitor-watcher": {

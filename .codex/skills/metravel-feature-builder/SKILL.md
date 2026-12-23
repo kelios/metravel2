@@ -76,16 +76,14 @@ Follow these repo-specific rules while building features:
   and use `i18n/format.ts` instead of hardcoded locale formatting. Do not
   client-translate API/editorial content without a separate data contract.
 
-With multiple live sessions, finish implementation and transfer the frozen
-task diff to the active or next delivery owner under `docs/RULES.md` →
-«Delivery-owner handoff across sessions». Pass completed evidence and every
-remaining check/gate; do not wait for another session's quality/deploy queue or
-keep the development chat alive until publication. The receiving session owns
-remaining validation, review gates, explicit-path publication and acceptance.
-Uncommitted source is a valid handoff, never a deployable release or a PASS.
+Hand the finished work over under `docs/RULES.md` → «Delivery-owner handoff
+across sessions»: work in your own worktree, pass checks and independent review,
+then `node scripts/release-queue.js submit`. Do not commit on `main`, push,
+deploy, or keep the session open until publication; the release session owns those
+steps.
 
-When retaining delivery ownership, choose code-level validation by scope after
-each finished logical block and before code review:
+Choose code-level validation by scope after each finished logical block and before
+code review:
 
 - Pick the tier from the `AGENTS.md` check ladder (targeted / `npm run check:fast` → selective lint+tests → `npm run lint` and `npm run test:run`).
 - Need to inspect the scope before running checks: use `npm run check:fast:dry` or `npm run check:changed:dry` — these two are not in `AGENTS.md`.
@@ -104,11 +102,9 @@ task-owned diff. Pass the original task, changed paths, and static/unit/guard
 evidence to the independent review route in `AGENTS.md` §4.6. A small diff goes
 through `code-review-gate`; the implementer fixes findings and reruns the gate. For other
 changes, `review-auditor` fixes confirmed findings and reruns code-level checks before
-`code-review-gate`. After pass/push/status=`testing`, route observable browser,
-API, simulator, and device scenarios to QA. Do not include or rewrite unrelated
+`code-review-gate`. After `pass`, submit to the release queue and write the observable
+browser, API, simulator, and device scenarios in the card for the acceptance session. Do not include or rewrite unrelated
 dirty worktree changes.
-Under an accepted delivery-owner handoff these remaining duties belong to the
-receiving session; they do not require the development session to stay open.
 
 Avoid dev-environment false positives:
 

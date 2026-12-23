@@ -7,6 +7,6 @@ description: "Независимое код-ревью frontend-задачи п�
 Аргументы `$ARGUMENTS` определяют результат:
 
 - Без ID проверь текущий diff, включая незакоммиченные и новые файлы, и верни замечания и вердикт в чат.
-- При наличии ID прочитай карточку и Task Contract. Backend-карточку передай владельцу backend checkout. Во фронтенде `changes_requested` возвращает карточку в `in_progress` с findings. После `pass` зафиксируй только проверенные пути и запиши SHA после push по разделу «Коммит и пуш — часть перехода `review → testing`» в `docs/TASK_BOARD_MCP.md`. В `testing` агент `board-reviewer` проверяет платформы и среду из Task Contract.
+- При наличии ID прочитай карточку и Task Contract. Backend-карточку передай владельцу backend checkout. Во фронтенде `changes_requested` возвращает карточку в `in_progress` с findings. После `pass` сдай проверенные пути в очередь релиза (`node scripts/release-queue.js submit`); commit, push и `testing` с SHA делает релизная сессия по разделу «Коммит и пуш — часть перехода `review → testing`» в `docs/TASK_BOARD_MCP.md`. В `testing` агент `board-reviewer` проверяет платформы и среду из Task Contract.
 
 Повторный запуск нужен после правки проверенного кода или истечения вердикта. Состояние гейта для карточки показывает `node .claude/hooks/review-gate.mjs show --task <id>`.

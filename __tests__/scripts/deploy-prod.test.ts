@@ -12,7 +12,7 @@ import fs from 'fs'
 import path from 'path'
 import crypto from 'crypto'
 
-import { makeTempDir, removeDir, runIsolatedCli } from './cli-test-utils'
+import { copyScriptWithLocalRequires, makeTempDir, removeDir, runIsolatedCli } from './cli-test-utils'
 import { liveOriginEnv } from './remote-deploy-test-utils'
 
 const { resolveLockRoot } = require('@/scripts/build-lock')
@@ -127,13 +127,14 @@ function makeFixture({ historicalBudgetGuard = false } = {}): Fixture {
   fs.copyFileSync(DEPLOY_SCRIPT, path.join(repo, 'scripts/deploy-prod.sh'))
   // assert-deployable-source.js is the shipped live-revision gate (#3207).
   for (const script of ['assert-deployable-source.js', 'lib/buildStamp.js', 'lib/live-build-source.js', 'guard-bundle-budget.js', 'ensure-node-version.js', 'build-lock.js', 'run-with-build-lock.js', 'run-with-deploy-worktree-lock.py', 'lib/bundleBudgetReport.js', 'lib/bundleGrowthPolicy.js', 'lib/compressedSizes.js', 'lib/eagerRouteVariants.js',
-    'lib/webChunkMetadataArtifact.js', 'lib/webChunkMetadataCodec.js', 'lib/webChunkMetadataReplay.js', 'lib/webChunkMetadataRuntime.js', 'lib/webRuntimeBrotli.js', 'lib/productionBundleEvidence.js', 'lib/webCompilerEnvironment.js', 'lib/installedPatches.js', 'lib/metroCacheInputs.js', 'lib/webOutput.js', 'lib/mkpath-rsync.sh',
+    'lib/webChunkMetadataArtifact.js', 'lib/webChunkMetadataCodec.js', 'lib/webChunkMetadataReplay.js', 'lib/webChunkMetadataRuntime.js', 'lib/webRuntimeBrotli.js', 'lib/productionBundleEvidence.js', 'lib/webCompilerEnvironment.js', 'lib/installedPatches.js', 'lib/metroCacheInputs.js', 'lib/webOutput.js', 'lib/mkpath-rsync.sh', 'lib/release-owner.sh',
     'lib/granularPackingReference.js', 'lib/granularNumericIdEvidence.js', 'lib/granularStableNumericPlan.js',
     'lib/granularNumericReleasePolicy.js', 'lib/granularNumericReleaseEvidence.js', 'lib/granularPackingReplayReceipt.js']) {
     const target = path.join(repo, 'scripts', script)
     fs.mkdirSync(path.dirname(target), { recursive: true })
     fs.copyFileSync(path.join(process.cwd(), 'scripts', script), target)
   }
+  copyScriptWithLocalRequires(repo, 'scripts/release-queue.js')
   if (historicalBudgetGuard) {
     // These archive-retention scenarios replay the real pre-#5279 legacy
     // guard, not a bypass of today's canonical growth-policy requirement. The
@@ -515,6 +516,29 @@ describe('scripts/deploy-prod.sh', () => {
       expect(result.stdout).not.toContain('stub live check')
       expect(result.stdout).toContain('Backend SSR')
       expect(fs.existsSync(fixture.worktree)).toBe(false)
+    } finally { removeDir(fixture.root) }
+  })
+
+  it('publishes only from the worktree that owns the release while an owner exists', () => {
+    const fixture = makeFixture()
+    try {
+      const live = git(fixture.repo, ['rev-parse', 'HEAD'])
+      const deployEnv = { ...addDeployStubs(fixture), ...liveOriginEnv(fixture.root, live) }
+      const owner = git(fixture.repo, ['rev-parse', 'HEAD'])
+      git(fixture.repo, ['push', '-q', 'origin', 'HEAD:refs/release/owner'])
+
+      const refused = runDeploy(fixture, [], deployEnv)
+      expect(refused.status).toBe(1)
+      expect(refused.stdout).toContain('выкат на прод делает только релизная сессия')
+      expect(fs.existsSync(fixture.stubOut)).toBe(false)
+
+      git(fixture.repo, ['update-ref', 'refs/worktree/release-owner', owner])
+      const published = runDeploy(fixture, [], deployEnv)
+      expect(published.stdout).not.toContain('делает только релизная сессия')
+      expect(readStubOut(fixture)).toMatchObject({ head: owner, deploy: '1' })
+      // На время выката прод отмечен занятым для обеих машин, после — свободен.
+      expect(published.stdout).toContain('прод занят: выкат web')
+      expect(git(fixture.repo, ['ls-remote', 'origin', 'refs/release/busy'])).toBe('')
     } finally { removeDir(fixture.root) }
   })
 
