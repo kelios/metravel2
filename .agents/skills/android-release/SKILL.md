@@ -83,9 +83,21 @@ description: "Регламент релиза Android: bump → гейт → л�
 8. Сначала `npm run android:prebuild` применяет release-плагин к каталогу Android. Затем `npm run android:release:check` — Android doctor, общие проверки типов и
    безопасности, Jest-контракты Android и native. Список тестов доступен через
    `npm run android:release:check -- --list`. USB и проверка AAB остаются отдельными гейтами.
+   Принимается только фактический `[native-release-check] android: PASS`;
+   `quality-gate-lock: SKIPPED`/занятый lock = BLOCKED/Not tested, не PASS.
+   Нельзя переходить к submit по одному лишь коду завершения команды.
 9. `npm run android:build:prod` → подписанный
    `android/app/build/outputs/bundle/release/app-release.aab`. Проверить package,
    `versionCode`/`versionName` против `app.json` и подпись upload key.
+9a. До любого submit (включая dry-run) обязательный `AND-USB-15a` на
+   standalone release APK/APKS, полученном из точного финального AAB, без Metro:
+   изменение системной конфигурации с доказанным пересозданием Activity при
+   прежнем PID и без process death/start (либо неизменное время запуска
+   процесса), навигация после возврата и восстановления настройки, logcat
+   без FATAL/imperative router error. Home, force-stop или поворот без
+   lifecycle-доказательства не засчитывать; отсутствие доказательства
+   блокирует PASS. Только QA-устройство/эмулятор, без изменения персональных
+   системных настроек без отдельного согласия.
 
 ## Фаза 4 — публикация
 

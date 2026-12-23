@@ -91,6 +91,11 @@ Read-only проверки (`ios:environment:check`, `ios:release:guard`, инс
    больше последнего использованного в App Store Connect).
 3. **Гейт.** `npm run ios:release:check` — до зелёного. Он включает `ios:release:guard`. Красное чинит
    `ios-expert`, а не ослабление гейта.
+   Принимается только фактический `[native-release-check] ios: PASS` с
+   результатами дочерних проверок. Занятый lock / `quality-gate-lock: SKIPPED`
+   = BLOCKED/Not tested (exit 73), не PASS; по одному коду завершения
+   не переходить к сборке или submit. Проверки финального IPA и устройства
+   остаются отдельными обязательными гейтами.
 4. **Контент релиза.** `ios-analyst` подтверждает метаданные и privacy-ответы,
    `ios-designer` — иконку, splash и скриншоты. Открытые блокеры комплаенса
    закрываются до сборки кандидата, а не после.

@@ -42,6 +42,17 @@ try {
 } catch (error) {
   if (isQualityGateBusyError(error)) {
     console.log(formatQualityGateSkipMessage(error))
+    // Publication requires these exact release gates to actually execute.
+    // Ordinary concurrent QA commands retain their existing neutral SKIPPED result.
+    const mandatoryReleaseChecks = new Map([
+      ['android:release:check', 'Android'],
+      ['ios:release:check', 'iOS'],
+      ['release:check', 'Aggregate'],
+    ])
+    if (mandatoryReleaseChecks.has(name)) {
+      console.error(`quality-gate-lock: BLOCKED — ${mandatoryReleaseChecks.get(name)} release check did not run; do not submit.`)
+      process.exit(73)
+    }
     process.exit(0)
   }
   console.error(`quality-gate-lock: BLOCKED — ${String(error?.message || error)}`)

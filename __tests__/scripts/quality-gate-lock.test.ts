@@ -131,6 +131,25 @@ describe('quality-gate-lock', () => {
     expect(result.stdout).toContain('do not wait, poll, or rerun this command')
   })
 
+  it.each([
+    ['android:release:check', 'Android'],
+    ['ios:release:check', 'iOS'],
+    ['release:check', 'Aggregate'],
+  ])('fails closed if mandatory %s is skipped by a busy lock', (name, label) => {
+    const wrapperPath = require.resolve('@/scripts/run-with-quality-gate-lock')
+    ensureGateHeld()
+    const result = runNodeCli(
+      [wrapperPath, name, '--', process.execPath, '-e', 'console.log("unexpected-child-start");process.exit(41)'],
+      gateChildEnv()
+    )
+    expect(result.status).toBe(73)
+    expect(result.stdout).toContain('quality-gate-lock: SKIPPED')
+    expect(result.stderr).toContain('quality-gate-lock: BLOCKED')
+    expect(result.stderr).toContain(`${label} release check did not run`)
+    expect(result.stdout).not.toContain('unexpected-child-start')
+    expect(result.stdout).not.toContain('[native-release-check]')
+  })
+
   // Вызывающий процесс может сам быть обязательным шагом (#3837): нейтральный
   // режим дочернего процесса не зависит от его MT_QUALITY_GATE_BUSY_EXIT_CODE.
   it.each([
