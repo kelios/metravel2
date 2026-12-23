@@ -79,4 +79,40 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       await context.close()
     }
   })
+  test(`@smoke legal contents disclosure has real expanded state and fragment navigation at ${viewport.width}px (#4640)`, async ({ browser, baseURL }) => {
+    const context = await browser.newContext({ baseURL, ...viewportProfile(viewport, mobile) })
+    try {
+      const page = await context.newPage()
+      await page.addInitScript(consent => {
+        localStorage.setItem('@metravel/locale-preference:v1', JSON.stringify({ version: 1, mode: 'explicit', locale: 'pl' }))
+        localStorage.setItem('metravel_consent_v1', consent)
+      }, CONSENT)
+      for (const [path, headKey] of [['/terms', 'legal-terms'], ['/privacy', 'privacy-policy']] as const) {
+        await page.goto(path, { waitUntil: 'domcontentloaded' })
+        await expect(page.locator('html')).toHaveClass(/\bapp-hydrated\b/)
+        const doc = page.getByTestId('legal-document').filter({ visible: true })
+        const toggle = doc.getByTestId('legal-toc-toggle')
+        const activate = async (control: typeof toggle) => {
+          if (mobile) await control.tap()
+          else { await control.focus(); await page.keyboard.press('Enter') }
+        }
+        await expect(toggle).toHaveRole('button')
+        await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+        const anchor = `legal-${headKey}-section-2`
+        const link = doc.getByTestId(`legal-toc-${anchor}`)
+        const heading = doc.locator(`h2[id="${anchor}"]`)
+        await expect(link).toHaveCount(0)
+        await activate(toggle)
+        await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+        await expect(link).toHaveAttribute('href', `#${anchor}`)
+        await activate(link)
+        await expect(page).toHaveURL(url => url.pathname === path && url.hash === `#${anchor}`)
+        await expect(heading).toBeFocused()
+        await expect(heading).toBeInViewport()
+        await activate(toggle)
+        await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+        await expect(link).toHaveCount(0)
+      }
+    } finally { await context.close() }
+  })
 }

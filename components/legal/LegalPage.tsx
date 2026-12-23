@@ -7,6 +7,7 @@ import LinkPressable from '@/components/ui/LinkPressable'
 import { useScrollBottomPadding } from '@/components/layout/bottomChromeInset'
 import { useThemedColors } from '@/hooks/useTheme'
 import { webTouchScrollStyle } from '@/utils'
+import { webAccessibilityProps } from '@/utils/webProps'
 import { translate as i18nT } from '@/i18n'
 import { useLocaleRevision } from '@/i18n/useLocaleRevision'
 import { formatLegalEffectiveDate } from './formatLegalEffectiveDate'
@@ -184,6 +185,7 @@ export default function LegalPage({
         {headings.length >= 2 ? (
           <View style={styles.toc}>
             <Pressable onPress={() => setTocOpen(value => !value)} accessibilityRole="button" accessibilityState={{ expanded: tocOpen }}
+              {...(Platform.OS === 'web' ? webAccessibilityProps({ 'aria-expanded': tocOpen }) : {})}
               testID="legal-toc-toggle" style={styles.tocControl}>
               <Text style={{ color: colors.primaryDark, fontWeight: '600' }}>{i18nT('legal:toc.heading')}</Text>
             </Pressable>
