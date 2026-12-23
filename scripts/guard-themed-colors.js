@@ -22,17 +22,29 @@
  * Классификация выводится из самого источника, а не из списка имён, поэтому
  * гейт сам ужесточается: как только у токена появится расходящийся тематический
  * аналог, его прежние прямые чтения станут нарушениями поверх baseline.
+ *
+ * Три выхода из-под правила, и ни один не бессрочный «долг»:
+ * - `shadowColor` (см. `SHADOW_COLOR_PROPERTY`) — тень обязана оставаться тёмной;
+ * - явное исключение в `scripts/lib/themed-colors-exceptions.json` — точный путь
+ *   файла, вид и причина (см. `EXCEPTION_KINDS`);
+ * - baseline `scripts/themed-colors-baseline.json` — долг миграции по файлам. Он
+ *   только убывает: чтение сверх записи, запись больше фактического счёта (долг
+ *   снят молча) и запись на исчезнувший файл одинаково роняют гейт, а `--update`
+ *   отказывается поднять счёт.
  */
 
 const fs = require('node:fs')
 const path = require('node:path')
 const ts = require('typescript')
 
-const CONTRACT_VERSION = 1
-// `utils/` в области намеренно: `utils/passwordStrength.ts` возвращает цвет
-// прямо в RN-индикатор `components/forms/PasswordStrengthIndicator.tsx`, то есть
-// на тематическую поверхность — тот же дефект, просто не в `components/`.
-const SCAN_DIRS = Object.freeze(['app', 'components', 'hooks', 'utils'])
+// v2 (#5350): `shadowColor` и файлы-исключения в счёт не входят, область шире —
+// baseline, снятый прежним гейтом, с этим несопоставим.
+const CONTRACT_VERSION = 2
+// `utils/` в области намеренно: модуль оттуда отдаёт цвет прямо на тематическую
+// RN-поверхность (так `utils/registrationPasswordStrength.ts` красил индикатор
+// пароля в `components/auth/RegistrationForm.tsx`) — тот же дефект, просто не в
+// `components/`. `screens/` — те же экраны, что `app/`, только вне роутера.
+const SCAN_DIRS = Object.freeze(['app', 'components', 'hooks', 'screens', 'utils'])
 const SOURCE_EXTENSIONS = new Set(['.js', '.jsx', '.ts', '.tsx'])
 
 // Каталог дизайн-системы принадлежит репозиторию, а не сканируемому дереву:
@@ -50,6 +62,30 @@ const TEST_FILE_SUFFIX = /\.(?:test|spec)\.(?:js|jsx|ts|tsx)$/
 const THEMED = 'themed'
 const THEME_INVARIANT = 'theme-invariant'
 const NO_THEMED_COUNTERPART = 'no-themed-counterpart'
+const SHADOW_COLOR = 'shadow-color'
+
+// Чтение токена значением именно свойства `shadowColor` — не нарушение. Тень
+// рисуется тёмной в обеих темах: `shadowColor: DESIGN_TOKENS.colors.text` даёт
+// на native тёмный литерал светлой палитры, и это как раз нужный цвет. Перевод
+// на `useThemedColors().text` сделал бы тень в тёмной теме светлой (`text` там
+// светлый) — свечение вместо тени. Любое другое свойство с тем же токеном
+// (`backgroundColor`, `color`, `borderColor`) остаётся нарушением.
+const SHADOW_COLOR_PROPERTY = 'shadowColor'
+
+// Явные исключения: точный путь файла → `{ kind, reason }`. В отличие от
+// baseline это не долг, а утверждение о файле, поэтому у каждого вида своё
+// проверяемое условие, а причина обязательна.
+const EXCEPTIONS_FILE = 'scripts/lib/themed-colors-exceptions.json'
+// Чтения файла исполняются только в web DOM (Leaflet, `document`, React DOM):
+// токен там — живая CSS-переменная, которую есть чем разрешить. Проверяемый
+// признак — файл не импортирует `react-native`: модуль, рисующий RN-поверхность,
+// под этот вид не подходит по определению.
+const WEB_DOM = 'web-dom'
+// Палитра маркера карты, вшитая в HTML-строку: строка уходит и в web DOM, и в
+// native WebView, тема карты приходит параметром вызова, а токен — умолчание.
+const HTML_MARKER = 'html-marker'
+const EXCEPTION_KINDS = new Set([WEB_DOM, HTML_MARKER])
+const REACT_NATIVE_MODULE = /^react-native(?:\/|$)/
 
 const parseSource = (filePath, content) =>
   ts.createSourceFile(filePath, String(content), ts.ScriptTarget.Latest, true, getScriptKind(filePath))
@@ -304,6 +340,29 @@ const bindingElementKey = (element) => {
   return ts.isIdentifier(element.name) ? element.name.text : null
 }
 
+/**
+ * Выражение стоит значением свойства `shadowColor` (сквозь скобки, `as` и `!`).
+ * Тернарный оператор и `??` сюда не входят намеренно: ветвление по теме — уже
+ * не «тень всегда тёмная», и его должен видеть гейт.
+ */
+const isShadowColorValue = (expression) => {
+  let current = expression
+  let { parent } = current
+  while (
+    parent &&
+    (ts.isParenthesizedExpression(parent) || ts.isAsExpression(parent) || ts.isNonNullExpression(parent))
+  ) {
+    current = parent
+    parent = current.parent
+  }
+  return (
+    Boolean(parent) &&
+    ts.isPropertyAssignment(parent) &&
+    parent.initializer === current &&
+    propertyName(parent) === SHADOW_COLOR_PROPERTY
+  )
+}
+
 const collectTokenReads = (content, filePath, classification) => {
   const sourceFile = parseSource(filePath, content)
   const { direct, namespaces } = collectDesignTokenBindings(sourceFile)
@@ -326,14 +385,17 @@ const collectTokenReads = (content, filePath, classification) => {
     )
   }
 
-  const pushRead = (node, token) => {
+  // `valueNode` — выражение чтения целиком (`DESIGN_TOKENS.colors.text`), по
+  // его месту в дереве определяется, значение ли это `shadowColor`.
+  const pushRead = (node, token, valueNode = node) => {
     const { line } = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile))
+    const tokenClass = classifyToken(token, classification)
     reads.push({
       line: line + 1,
       // Динамический доступ и деструктуризация скрывают имя: без него чтение
       // считается тематическим, иначе гейт обходится одной переменной.
       token: token ?? '<dynamic>',
-      classification: classifyToken(token, classification),
+      classification: tokenClass === THEMED && isShadowColorValue(valueNode) ? SHADOW_COLOR : tokenClass,
     })
   }
 
@@ -366,7 +428,7 @@ const collectTokenReads = (content, filePath, classification) => {
         colorsAliases.add(parent.name.text)
       }
 
-      pushRead(node, token)
+      pushRead(node, token, token === null ? node : parent)
     } else if (
       ts.isPropertyAccessExpression(node) &&
       ts.isIdentifier(node.expression) &&
@@ -407,6 +469,36 @@ const collectTokenReads = (content, filePath, classification) => {
   return reads
 }
 
+/**
+ * Файл тянет `react-native` в рантайме: `import`, `export … from`, `require()`
+ * или `import()`. `import type` стирается компилятором и модуль RN-модулем не
+ * делает.
+ */
+const importsReactNative = (content, filePath) => {
+  const sourceFile = parseSource(filePath, content)
+  let found = false
+
+  const isReactNative = (specifier) =>
+    Boolean(specifier) && ts.isStringLiteralLike(specifier) && REACT_NATIVE_MODULE.test(specifier.text)
+
+  const visit = (node) => {
+    if (found) return
+    if (ts.isImportDeclaration(node)) {
+      if (!node.importClause?.isTypeOnly && isReactNative(node.moduleSpecifier)) found = true
+    } else if (ts.isExportDeclaration(node)) {
+      if (!node.isTypeOnly && isReactNative(node.moduleSpecifier)) found = true
+    } else if (ts.isCallExpression(node)) {
+      const isRequire = ts.isIdentifier(node.expression) && node.expression.text === 'require'
+      const isDynamicImport = node.expression.kind === ts.SyntaxKind.ImportKeyword
+      if ((isRequire || isDynamicImport) && isReactNative(node.arguments[0])) found = true
+    }
+    if (!found) ts.forEachChild(node, visit)
+  }
+  visit(sourceFile)
+
+  return found
+}
+
 const isScannedFile = (relativePath) =>
   SOURCE_EXTENSIONS.has(path.extname(relativePath).toLowerCase()) &&
   !WEB_ONLY_FILE.test(relativePath) &&
@@ -436,7 +528,7 @@ const collectSourceFiles = (root) => {
 
 const scanThemedColors = (root, classification) => {
   const files = {}
-  const exempt = { [THEME_INVARIANT]: 0, [NO_THEMED_COUNTERPART]: 0 }
+  const exempt = { [THEME_INVARIANT]: 0, [NO_THEMED_COUNTERPART]: 0, [SHADOW_COLOR]: 0 }
   let occurrences = 0
 
   for (const relativePath of collectSourceFiles(root)) {
@@ -457,25 +549,44 @@ const scanThemedColors = (root, classification) => {
   }
 }
 
-const createBaseline = (scan) => ({
-  contractVersion: CONTRACT_VERSION,
-  scope: [...SCAN_DIRS],
-  totals: { files: scan.totals.files, occurrences: scan.totals.occurrences },
-  files: Object.fromEntries(
-    Object.entries(scan.files).map(([file, violations]) => [file, violations.length]),
-  ),
-})
+const hasException = (exceptions, file) => Object.hasOwn(exceptions ?? {}, file)
 
-const compareToBaseline = (scan, baseline) => {
+/** Долг миграции: тематические чтения файлов, не закрытых явным исключением. */
+const collectDebt = (scan, exceptions = {}) =>
+  Object.fromEntries(
+    Object.entries(scan.files)
+      .filter(([file]) => !hasException(exceptions, file))
+      .map(([file, reads]) => [file, reads.length]),
+  )
+
+const createBaseline = (scan, exceptions = {}) => {
+  const files = collectDebt(scan, exceptions)
+  return {
+    contractVersion: CONTRACT_VERSION,
+    scope: [...SCAN_DIRS],
+    totals: {
+      files: Object.keys(files).length,
+      occurrences: Object.values(files).reduce((sum, count) => sum + count, 0),
+    },
+    files,
+  }
+}
+
+const assertBaselineContract = (baseline) => {
   if (baseline?.contractVersion !== CONTRACT_VERSION) {
     throw new Error(`unsupported baseline contractVersion=${String(baseline?.contractVersion)}`)
   }
   if (JSON.stringify(baseline.scope) !== JSON.stringify([...SCAN_DIRS])) {
     throw new Error('baseline scope does not match the guard scope')
   }
+}
+
+const compareToBaseline = (scan, baseline, exceptions = {}) => {
+  assertBaselineContract(baseline)
 
   const violations = []
   for (const [file, reads] of Object.entries(scan.files)) {
+    if (hasException(exceptions, file)) continue
     const allowed = Number(baseline.files?.[file] ?? 0)
     if (reads.length <= allowed) continue
     violations.push({
@@ -489,10 +600,115 @@ const compareToBaseline = (scan, baseline) => {
   return violations.sort((left, right) => left.file.localeCompare(right.file))
 }
 
+/**
+ * Записи baseline, которые больше не описывают код. Сравнение «не больше
+ * записанного» пропускало снятый долг молча: файл удалили или вычистили, а
+ * запись оставалась и разрешала вернуть в него столько же чтений.
+ */
+const findStaleBaselineEntries = (scan, baseline, exceptions = {}) => {
+  assertBaselineContract(baseline)
+
+  const problems = []
+  const recordedFiles = Object.entries(baseline.files ?? {})
+  for (const [file, recorded] of recordedFiles) {
+    if (!Number.isInteger(recorded) || recorded < 1) {
+      problems.push(`${file}: baseline record must be a positive integer, got ${JSON.stringify(recorded)}.`)
+      continue
+    }
+    if (hasException(exceptions, file)) {
+      problems.push(`${file}: listed both in the baseline and in the exceptions — remove the baseline record.`)
+      continue
+    }
+    const current = scan.files[file]?.length ?? 0
+    if (current < recorded) {
+      problems.push(
+        `${file}: baseline records ${recorded} direct read(s), the code has ${current} — ` +
+        'the debt is paid, lower or remove the record (npm run guard:themed-colors:update).',
+      )
+    }
+  }
+
+  const recordedTotal = recordedFiles.reduce((sum, [, count]) => sum + (Number.isInteger(count) ? count : 0), 0)
+  if (baseline.totals?.files !== recordedFiles.length || baseline.totals?.occurrences !== recordedTotal) {
+    problems.push(
+      `baseline totals ${JSON.stringify(baseline.totals ?? null)} do not match its records ` +
+      `(${recordedTotal} read(s) in ${recordedFiles.length} file(s)).`,
+    )
+  }
+
+  return problems
+}
+
+/**
+ * Явное исключение обязано оставаться правдой: известный вид, непустая причина,
+ * файл с чтениями (иначе запись мертва) и — для `web-dom` — без `react-native`.
+ * `readFile(relativePath)` возвращает исходник или `null`, если файла нет.
+ */
+const validateExceptions = (scan, exceptions = {}, readFile = () => null) => {
+  const problems = []
+  for (const [file, entry] of Object.entries(exceptions)) {
+    const kind = entry?.kind
+    if (!EXCEPTION_KINDS.has(kind)) {
+      problems.push(`${file}: unknown exception kind ${JSON.stringify(kind ?? null)} (known: ${[...EXCEPTION_KINDS].join(', ')}).`)
+    }
+    if (typeof entry?.reason !== 'string' || !entry.reason.trim()) {
+      problems.push(`${file}: an exception needs a non-empty reason.`)
+    }
+    if (!scan.files[file]) {
+      problems.push(`${file}: an exception for a file without direct themed reads — remove the record.`)
+      continue
+    }
+    if (kind === WEB_DOM) {
+      const content = readFile(file)
+      if (content !== null && importsReactNative(content, file)) {
+        problems.push(
+          `${file}: a ${WEB_DOM} exception, but the file imports react-native — ` +
+          'it renders an RN surface, read the color through useThemedColors().',
+        )
+      }
+    }
+  }
+  return problems
+}
+
+const summarizeExceptions = (scan, exceptions = {}) => {
+  const summary = {}
+  for (const [file, entry] of Object.entries(exceptions)) {
+    const kind = String(entry?.kind)
+    summary[kind] ??= { files: 0, occurrences: 0 }
+    summary[kind].files += 1
+    summary[kind].occurrences += scan.files[file]?.length ?? 0
+  }
+  return summary
+}
+
+const evaluateGuard = (scan, { baseline, exceptions = {}, readFile } = {}) => ({
+  violations: compareToBaseline(scan, baseline, exceptions),
+  problems: [
+    ...findStaleBaselineEntries(scan, baseline, exceptions),
+    ...validateExceptions(scan, exceptions, readFile),
+  ],
+})
+
+/**
+ * `--update` снимает долг, а не принимает новый: счёт файла не растёт и новый
+ * файл не появляется. Baseline другого контракта или области несопоставим —
+ * его обновление переснимает счёт целиком.
+ */
+const findBaselineGrowth = (next, previous) => {
+  if (!previous || previous.contractVersion !== next.contractVersion) return []
+  if (JSON.stringify(previous.scope) !== JSON.stringify(next.scope)) return []
+
+  return Object.entries(next.files)
+    .filter(([file, count]) => count > Number(previous.files?.[file] ?? 0))
+    .map(([file, count]) => `${file}: ${Number(previous.files?.[file] ?? 0)} -> ${count}`)
+}
+
 const parseArgs = (argv) => {
   const args = {
     root: process.cwd(),
     baseline: 'scripts/themed-colors-baseline.json',
+    exceptions: EXCEPTIONS_FILE,
     update: false,
     json: false,
   }
@@ -505,6 +721,9 @@ const parseArgs = (argv) => {
     } else if (token === '--baseline' && argv[index + 1]) {
       args.baseline = argv[index + 1]
       index += 1
+    } else if (token === '--exceptions' && argv[index + 1]) {
+      args.exceptions = argv[index + 1]
+      index += 1
     } else if (token === '--update') {
       args.update = true
     } else if (token === '--json') {
@@ -515,16 +734,31 @@ const parseArgs = (argv) => {
   return args
 }
 
-const resolveBaselinePath = (root, requestedPath) =>
+const resolveFromRoot = (root, requestedPath) =>
   path.isAbsolute(requestedPath) ? requestedPath : path.resolve(root, requestedPath)
 
+const readJsonIfExists = (filePath) =>
+  fs.existsSync(filePath) ? JSON.parse(fs.readFileSync(filePath, 'utf8')) : null
+
 const run = (args = parseArgs([])) => {
-  const baselinePath = resolveBaselinePath(args.root, args.baseline)
+  const baselinePath = resolveFromRoot(args.root, args.baseline)
+  // Отсутствующий файл исключений — пустой список: чтения, которые он закрывал,
+  // тут же становятся нарушениями поверх baseline.
+  const exceptions = readJsonIfExists(resolveFromRoot(args.root, args.exceptions ?? EXCEPTIONS_FILE)) ?? {}
   const { classification, counterparts } = loadCatalog()
   const scan = scanThemedColors(args.root, classification)
 
   if (args.update) {
-    const baseline = createBaseline(scan)
+    const baseline = createBaseline(scan, exceptions)
+    const growth = findBaselineGrowth(baseline, readJsonIfExists(baselinePath))
+    if (growth.length > 0) {
+      process.stderr.write(
+        'Themed-colors baseline update refused: the baseline only goes down.\n' +
+        `${growth.map((line) => `- ${line}\n`).join('')}` +
+        'Read the color through `useThemedColors()` instead of recording new debt.\n',
+      )
+      return 1
+    }
     fs.mkdirSync(path.dirname(baselinePath), { recursive: true })
     fs.writeFileSync(baselinePath, `${JSON.stringify(baseline, null, 2)}\n`, 'utf8')
     process.stdout.write(`Themed-colors baseline updated: ${path.relative(args.root, baselinePath)}.\n`)
@@ -538,22 +772,43 @@ const run = (args = parseArgs([])) => {
   }
 
   const baseline = JSON.parse(fs.readFileSync(baselinePath, 'utf8'))
-  const violations = compareToBaseline(scan, baseline)
+  const readFile = (relativePath) => {
+    const absolutePath = path.join(args.root, relativePath)
+    return fs.existsSync(absolutePath) ? fs.readFileSync(absolutePath, 'utf8') : null
+  }
+  const { violations, problems } = evaluateGuard(scan, { baseline, exceptions, readFile })
+  const debt = createBaseline(scan, exceptions).totals
+  const exceptionSummary = summarizeExceptions(scan, exceptions)
+  const passed = violations.length === 0 && problems.length === 0
 
   if (args.json) {
     process.stdout.write(`${JSON.stringify({
       contractVersion: CONTRACT_VERSION,
       totals: scan.totals,
+      debt,
+      exceptions: exceptionSummary,
       violationCount: violations.length,
       violations,
+      problemCount: problems.length,
+      problems,
     }, null, 2)}\n`)
-  } else if (violations.length === 0) {
+    return passed ? 0 : 1
+  }
+
+  if (passed) {
+    const exceptionLine = Object.entries(exceptionSummary)
+      .map(([kind, { files, occurrences }]) => `${occurrences} ${kind} in ${files} file(s)`)
+      .join(', ')
     process.stdout.write(
-      `Themed-colors guard passed. baseline=${scan.totals.occurrences} direct read(s) ` +
-      `in ${scan.totals.files} file(s); exempt: ${scan.totals.exempt[THEME_INVARIANT]} theme-invariant, ` +
-      `${scan.totals.exempt[NO_THEMED_COUNTERPART]} without a themed counterpart.\n`,
+      `Themed-colors guard passed. baseline=${debt.occurrences} direct read(s) ` +
+      `in ${debt.files} file(s); exempt: ${scan.totals.exempt[THEME_INVARIANT]} theme-invariant, ` +
+      `${scan.totals.exempt[NO_THEMED_COUNTERPART]} without a themed counterpart, ` +
+      `${scan.totals.exempt[SHADOW_COLOR]} shadowColor; exceptions: ${exceptionLine || 'none'}.\n`,
     )
-  } else {
+    return 0
+  }
+
+  if (violations.length > 0) {
     process.stderr.write(`Themed-colors guard found ${violations.length} file(s) over baseline:\n`)
     for (const violation of violations) {
       process.stderr.write(`- ${violation.file} baseline=${violation.baseline} current=${violation.current}\n`)
@@ -572,7 +827,16 @@ const run = (args = parseArgs([])) => {
     )
   }
 
-  return violations.length === 0 ? 0 : 1
+  if (problems.length > 0) {
+    process.stderr.write(`Themed-colors guard found ${problems.length} stale or invalid record(s):\n`)
+    for (const problem of problems) process.stderr.write(`- ${problem}\n`)
+    process.stderr.write(
+      `Records live in ${args.baseline} (migration debt, only goes down) and ` +
+      `${args.exceptions ?? EXCEPTIONS_FILE} (exact file, kind, reason).\n`,
+    )
+  }
+
+  return 1
 }
 
 if (require.main === module) {
@@ -586,18 +850,28 @@ if (require.main === module) {
 
 module.exports = {
   CONTRACT_VERSION,
+  EXCEPTIONS_FILE,
+  EXCEPTION_KINDS,
+  HTML_MARKER,
   NO_THEMED_COUNTERPART,
   SCAN_DIRS,
+  SHADOW_COLOR,
   THEMED,
   THEME_INVARIANT,
+  WEB_DOM,
   classifyToken,
   collectSourceFiles,
   collectTokenReads,
   compareToBaseline,
   createBaseline,
+  evaluateGuard,
+  findBaselineGrowth,
+  findStaleBaselineEntries,
+  importsReactNative,
   isScannedFile,
   loadCatalog,
   parseArgs,
   run,
   scanThemedColors,
+  validateExceptions,
 }

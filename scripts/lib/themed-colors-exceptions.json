@@ -1,0 +1,38 @@
+{
+  "components/layout/NewVersionPrompt.tsx": {
+    "kind": "web-dom",
+    "reason": "Баннер «доступна новая версия» рисует DOM-элементы (<div>, <button>) и подключается только из components/layout/rootRuntimeComponents.web.tsx через RootWebDeferredChrome; токен уходит в CSSProperties, где var(--color-…) живая."
+  },
+  "components/MapPage/Map/mapMarkerStyles.ts": {
+    "kind": "html-marker",
+    "reason": "Умолчания палитры маркеров и кластеров (DEFAULT_MARKER_*), вшитые в HTML-строки divIcon: строка уходит и в web DOM, и в native WebView, hook здесь вызвать негде; цвета темы карты вызывающий код передаёт параметрами (accentColor, isDark)."
+  },
+  "components/MapPage/Map/MarkerClusterGroup.tsx": {
+    "kind": "web-dom",
+    "reason": "Leaflet-кластеры на react-dom createPortal; импортируется только из TravelMap.web.tsx и MapWebPlacesLayer → MapWebCanvas → Map.web.tsx. Цвета значка кластера уходят в HTML divIcon внутри DOM."
+  },
+  "components/MapPage/Map/useLeafletIcons.ts": {
+    "kind": "web-dom",
+    "reason": "Строит L.divIcon из экземпляра Leaflet; импортируется только из TravelMap.web.tsx и Map.web.tsx."
+  },
+  "utils/mapSnapshot/leafletSnapshot.ts": {
+    "kind": "web-dom",
+    "reason": "Снимок маршрута для PDF через Leaflet в скрытом DOM-контейнере: generateLeafletRouteSnapshot возвращает null без document/window, цвета уходят в HTML значка и L.polyline."
+  },
+  "utils/mapSnapshot/shared.ts": {
+    "kind": "web-dom",
+    "reason": "Единственное чтение — фон .leaflet-container в <style>, который ensureLeafletSnapshotStyles вставляет в document.head; без document функция выходит сразу."
+  },
+  "utils/mapWebOverlays/osmFeaturesOverlay.ts": {
+    "kind": "web-dom",
+    "reason": "Слой OSM-объектов поверх веб-карты: цвета уходят в L.circleMarker и HTML попапа. Вызывается только из useMapInstance после выхода по Platform.OS !== 'web'; на native модуль загружается, но чтения не исполняются."
+  },
+  "utils/mapWebOverlays/osmPoiOverlay.ts": {
+    "kind": "web-dom",
+    "reason": "Слой достопримечательностей поверх веб-карты: цвета уходят в L.circleMarker и HTML попапа. Вызывается из TravelMap.web.tsx и из useMapInstance после выхода по Platform.OS !== 'web'; на native чтения не исполняются."
+  },
+  "utils/mapWebOverlays/osmRoutesOverlay.ts": {
+    "kind": "web-dom",
+    "reason": "Слой туристических маршрутов поверх веб-карты: цвет линии уходит в L.polyline. Вызывается только из useMapInstance после выхода по Platform.OS !== 'web'; на native чтения не исполняются."
+  }
+}
