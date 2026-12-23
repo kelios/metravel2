@@ -114,6 +114,11 @@ poi_info: {
 
 - аудитория: `kids`, `teens`, `family`, `age-5-7`, `age-8-10`, `age-11-14`,
   `adult-required`, `adult-recommended` (`pet_friendly` — поле meta);
+- для кого, ровно один у взрослого квеста: `first-visit` (впервые в городе,
+  главные достопримечательности), `for-locals` (местным и вернувшимся),
+  `city-event` (событие или рекорд города) — ядро `SKILL.md` → «Главное в
+  квесте». У старых квестов тега нет: их очередь определи по точкам, тег
+  поставь при ближайшей переработке. Сложный квест с загадками — `difficulty: 'hard'` и `logic`/`puzzle`;
 - прогулка: `public-walk`, `public-park-walk`, `public-art-walk`;
 - жанр: `legend`, `myth`, `mystic`, `detective`, `fairytale`, `story`,
   `history`, `memorial`, `memory`;
