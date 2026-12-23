@@ -1,0 +1,7 @@
+{
+  "schema": "reviewed-stable-numeric-release-v1",
+  "task": 5353,
+  "mode": "stable",
+  "release_tree_sha256": "9b84bd6b65e23cf98d462eff1ce51229f29b27eb8dde6dc9ec206e6e4709d8d2",
+  "reference_sha256": "9d6f0f71df60ef1c4a2c69139987f4cbbee94a0c75b11f3130f735941afedc81"
+}
