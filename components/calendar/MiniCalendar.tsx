@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, Pressable, Platform, useWindowDimensions } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 import { useThemedColors } from '@/hooks/useTheme'
@@ -91,22 +91,9 @@ export default function MiniCalendar({
     new Date(year, month, 0).getDate(),
   [year, month])
 
-  const shiftMonth = useCallback((delta: -1 | 1) => {
-    const shifted = new Date(year, month - 1 + delta, 1)
-    const nextYear = shifted.getFullYear()
-    const nextMonthNumber = shifted.getMonth() + 1
-    setYear(nextYear)
-    setMonth(nextMonthNumber)
-    onMonthChange?.(`${nextYear}-${String(nextMonthNumber).padStart(2, '0')}`)
-  }, [month, onMonthChange, year])
-
-  const prevMonth = useCallback(() => shiftMonth(-1), [shiftMonth])
-  const nextMonth = useCallback(() => shiftMonth(1), [shiftMonth])
-
-  const goToCurrentMonth = () => {
-    const now = new Date()
-    const nextYear = now.getFullYear()
-    const nextMonthNumber = now.getMonth() + 1
+  const updateMonth = (date: Date) => {
+    const nextYear = date.getFullYear()
+    const nextMonthNumber = date.getMonth() + 1
     setYear(nextYear)
     setMonth(nextMonthNumber)
     onMonthChange?.(`${nextYear}-${String(nextMonthNumber).padStart(2, '0')}`)
@@ -267,7 +254,7 @@ export default function MiniCalendar({
       <View style={styles.header}>
         <Pressable
           style={[styles.navBtn, globalFocusStyles.focusable]}
-          onPress={prevMonth}
+          onPress={() => updateMonth(new Date(year, month - 2, 1))}
           accessibilityRole="button"
           accessibilityLabel={i18nT('calendar:components.calendar.MiniCalendar.predyduschiy_mesyats_eee6533d')}
         >
@@ -278,7 +265,7 @@ export default function MiniCalendar({
         </Text>
         <Pressable
           style={[styles.navBtn, globalFocusStyles.focusable]}
-          onPress={nextMonth}
+          onPress={() => updateMonth(new Date(year, month, 1))}
           accessibilityRole="button"
           accessibilityLabel={i18nT('calendar:components.calendar.MiniCalendar.sleduyuschiy_mesyats_116fbea3')}
         >
@@ -288,7 +275,7 @@ export default function MiniCalendar({
       {showTodayAction ? (
         <Pressable
           style={[styles.todayAction, globalFocusStyles.focusable]}
-          onPress={goToCurrentMonth}
+          onPress={() => updateMonth(new Date())}
           accessibilityRole="button"
           testID="calendar-current-month"
         >

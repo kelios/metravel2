@@ -138,7 +138,9 @@ describe('MiniCalendar', () => {
     const onMonthChange = jest.fn(), onDayPress = jest.fn()
     const view = await render(<MiniCalendar entries={[makeEntry('2020-01-15')]} focusDate="2020-01-15" selectedDate="2020-01-15" onDayPress={onDayPress} onMonthChange={onMonthChange} showTodayAction />)
     await fireEvent.press(view.getByTestId('calendar-current-month'))
+    expect(onMonthChange).toHaveBeenCalledTimes(1)
     expect(onMonthChange).toHaveBeenCalledWith(`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2, '0')}`)
+    expect(view.getByTestId(`mini-calendar-day-${now.getFullYear()}-${String(now.getMonth()+1).padStart(2, '0')}-01`)).toBeTruthy()
     expect(onDayPress).not.toHaveBeenCalled()
   })
 
@@ -209,13 +211,13 @@ describe('MiniCalendar', () => {
       expect(onMonthChange).not.toHaveBeenCalled()
 
       await fireEvent.press(getByLabelText('Следующий месяц'))
-      expect(onMonthChange).toHaveBeenLastCalledWith('2027-01')
+      expect(onMonthChange.mock.calls).toEqual([['2027-01']])
 
       await rerender(<MiniCalendar entries={[]} focusDate="2027-01-01" onMonthChange={onMonthChange} />)
+      expect(onMonthChange).toHaveBeenCalledTimes(1)
       await fireEvent.press(getByLabelText('Предыдущий месяц'))
       await fireEvent.press(getByLabelText('Предыдущий месяц'))
-      expect(onMonthChange).toHaveBeenLastCalledWith('2026-11')
-      expect(onMonthChange).toHaveBeenCalledTimes(3)
+      expect(onMonthChange.mock.calls).toEqual([['2027-01'], ['2026-12'], ['2026-11']])
     })
   })
 
