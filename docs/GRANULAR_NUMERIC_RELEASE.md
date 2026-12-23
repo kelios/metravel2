@@ -34,3 +34,12 @@ archives and exact context, and verify an explicit stable-policy canonical dry
 pair. Subsequent ledgers/lineage or reference renewal require separate review;
 never replace an earlier ledger simply to accept changed allocations. No
 current production configuration is changed.
+
+The existing allowlisted standalone `travel-hero-preload-v2.js` is copied
+from tracked public source outside Metro. Its exact source and both final
+client bytes are independently bound (64 KiB maximum). It is not a Metro
+factory or previously measured Metro chunk. No other unmeasured executable
+or unexpected compressed standalone variant is permitted. The ordinary
+precompress step emits only under `_expo/static`; no standalone Brotli/Gzip
+copy is expected. Failures report a fixed safe proof-phase code only, never
+a local path, rejected bytes, or private input.
