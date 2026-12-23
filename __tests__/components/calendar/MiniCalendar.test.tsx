@@ -1,4 +1,4 @@
-import { Platform, StyleSheet } from 'react-native'
+import { Platform, StyleSheet, useWindowDimensions } from 'react-native'
 import { render, fireEvent, waitFor } from '@testing-library/react-native'
 import MiniCalendar from '@/components/calendar/MiniCalendar'
 import { formatDate } from '@/i18n/format'
@@ -91,6 +91,38 @@ describe('MiniCalendar', () => {
       }
       expect(StyleSheet.flatten(view.getByLabelText(formatDayMonth(now.getFullYear(), now.getMonth(), 1)).props.style))
         .toMatchObject({ width: 44, height: 44 })
+    })
+
+    it.each([[320, 320], [390, 390], [1440, 360]])('fits seven independent 44dp day targets at viewport %i (#4645)', async (viewportWidth, paneWidth) => {
+      const dimensions = jest.mocked(useWindowDimensions)
+      const originalDimensions = dimensions.getMockImplementation()!
+      dimensions.mockReturnValue({
+        width: viewportWidth, height: 844, scale: 1, fontScale: 1,
+      })
+      try {
+        const { getByTestId, getByText } = await render(<MiniCalendar entries={[]} focusDate="2027-01-01" />)
+        const day = getByTestId('mini-calendar-day-2027-01-15')
+        const ancestors = []
+        for (let node = day.parent; node; node = node.parent) {
+          ancestors.push(StyleSheet.flatten(node.props.style))
+        }
+        const cell = ancestors.find(style => style?.width === `${100 / 7}%`)
+        const grid = ancestors.find(style => style?.flexWrap === 'wrap')
+        const container = ancestors.find(style => style?.marginHorizontal !== undefined && style?.borderWidth === 1)
+        expect(cell).toBeDefined()
+        expect(grid).toBeDefined()
+        expect(container).toBeDefined()
+        const usableWidth = paneWidth - 2 * (container.marginHorizontal + container.borderWidth + grid.paddingHorizontal)
+        expect(usableWidth / 7).toBeGreaterThanOrEqual(44)
+        expect(StyleSheet.flatten(day.props.style)).toMatchObject({ width: 44, height: 44 })
+        expect(StyleSheet.flatten(getByText('Пн').parent?.props.style).paddingHorizontal).toBe(grid.paddingHorizontal)
+        if (viewportWidth >= 390) {
+          expect(container.marginHorizontal).toBe(16)
+          expect(grid.paddingHorizontal).toBe(8)
+        }
+      } finally {
+        dimensions.mockImplementation(originalDimensions)
+      }
     })
 
     it('рендерит строку с названиями дней недели (Пн–Вс)', async () => {

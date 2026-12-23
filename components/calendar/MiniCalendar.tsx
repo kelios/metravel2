@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { View, Text, StyleSheet, Pressable, Platform } from 'react-native'
+import { View, Text, StyleSheet, Pressable, Platform, useWindowDimensions } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 import { useThemedColors } from '@/hooks/useTheme'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
@@ -48,6 +48,8 @@ export default function MiniCalendar({
   accentSoftColor,
 }: Props) {
   const colors = useThemedColors()
+  // Seven 44dp targets need 308dp; below 360dp reclaim the decorative gutters.
+  const compactGrid = useWindowDimensions().width < 360
   const markColor = accentColor ?? colors.primary
   const markSoftColor = accentSoftColor ?? colors.primaryLight
   const today = new Date()
@@ -126,7 +128,7 @@ export default function MiniCalendar({
       borderWidth: 1,
       borderColor: colors.borderLight,
       overflow: 'hidden',
-      marginHorizontal: 16,
+      marginHorizontal: compactGrid ? 0 : 16,
       marginBottom: 12,
       ...(Platform.OS === 'web'
         ? {
@@ -174,7 +176,7 @@ export default function MiniCalendar({
     },
     dayNamesRow: {
       flexDirection: 'row',
-      paddingHorizontal: 8,
+      paddingHorizontal: compactGrid ? 4 : 8,
       paddingTop: 8,
       paddingBottom: 4,
     },
@@ -188,7 +190,7 @@ export default function MiniCalendar({
     grid: {
       flexDirection: 'row',
       flexWrap: 'wrap',
-      paddingHorizontal: 8,
+      paddingHorizontal: compactGrid ? 4 : 8,
       paddingBottom: 12,
     },
     cell: {
@@ -247,7 +249,7 @@ export default function MiniCalendar({
       borderRadius: 2,
       backgroundColor: markColor,
     },
-  }), [colors, markColor, markSoftColor])
+  }), [colors, markColor, markSoftColor, compactGrid])
 
   // Build grid cells
   const cells: Array<{ day: number | null }> = useMemo(() => {
