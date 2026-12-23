@@ -7,7 +7,7 @@
     "development": {
       "developmentClient": true,
       "distribution": "internal",
-      "node": "22.13.1",
+      "node": "22.24.0",
       "ios": {
         "image": "macos-tahoe-26.6-xcode-27.2",
         "scheme": "metravel",
@@ -17,7 +17,7 @@
     },
     "preview": {
       "distribution": "internal",
-      "node": "22.13.1",
+      "node": "22.24.0",
       "ios": {
         "image": "macos-tahoe-26.6-xcode-27.2",
         "scheme": "metravel",
@@ -27,7 +27,7 @@
     },
     "production": {
       "distribution": "store",
-      "node": "22.13.1",
+      "node": "22.24.0",
       "environment": "production",
       "autoIncrement": false,
       "env": {

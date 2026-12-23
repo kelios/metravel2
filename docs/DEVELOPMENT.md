@@ -27,6 +27,8 @@ Homebrew-Node линкует системный zlib 1.2.12 вместо вст�
 коммит дал 4 081 543 B gzip на одном Mac и 4 066 306 B на другом. Если рантайм
 отличается от закреплённого, `ensure-node-version.js` и `guard:bundle-budget`
 печатают предупреждение — такой вердикт бюджета не сравнивают с другой машиной.
+Профили EAS также закрепляют точный Node из `.node-version`; iOS release guard
+проверяет совпадение для development, preview и production.
 
 ## Start
 

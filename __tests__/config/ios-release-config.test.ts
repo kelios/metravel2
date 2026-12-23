@@ -101,6 +101,7 @@ function fixture(changes: FixtureChanges): string {
     'app.json',
     'app.config.js',
     'eas.json',
+    '.node-version',
     'package.json',
     'yarn.lock',
     'scripts/ios-build.sh',
@@ -222,6 +223,69 @@ process.stdout.write(JSON.stringify({
   it('keeps Expo, EAS, Xcode, plist, privacy, entitlement, and assets in parity', () => {
     expect(EXPECTED.easImage).toBe('macos-tahoe-26.6-xcode-27.2');
     expect(validateIosRelease(root)).toEqual([]);
+  });
+
+  it('keeps all EAS Node profiles on the exact repository runtime pin', () => {
+    const pin = fs.readFileSync(path.join(root, '.node-version'), 'utf8').trim();
+    const eas = JSON.parse(fs.readFileSync(path.join(root, 'eas.json'), 'utf8'));
+    expect(pin).toMatch(/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/);
+    expect(['development', 'preview', 'production'].map(profile => eas.build[profile].node))
+      .toEqual([pin, pin, pin]);
+  });
+
+  it('rejects stale, ranged and missing EAS Node pins independently', () => {
+    const pin = fs.readFileSync(path.join(root, '.node-version'), 'utf8').trim();
+    const testRoot = fixture({
+      'eas.json': value => {
+        const eas = JSON.parse(value);
+        eas.build.development.node = '22.13.1';
+        eas.build.preview.node = '^22';
+        delete eas.build.production.node;
+        return JSON.stringify(eas);
+      },
+    });
+    expect(validateIosRelease(testRoot).filter((error: { code: string }) =>
+      error.code === 'IOS_EAS_NODE_VERSION')).toEqual([
+      { code: 'IOS_EAS_NODE_VERSION', detail: `development:22.13.1, expected ${pin} (.node-version)` },
+      { code: 'IOS_EAS_NODE_VERSION', detail: `preview:^22, expected ${pin} (.node-version)` },
+      { code: 'IOS_EAS_NODE_VERSION', detail: `production:undefined, expected ${pin} (.node-version)` },
+    ]);
+  });
+
+  it('validates future EAS Node pins against the fixture repository, not a hardcoded version', () => {
+    const future = '22.99.0';
+    const testRoot = fixture({
+      '.node-version': () => future,
+      'eas.json': value => {
+        const eas = JSON.parse(value);
+        for (const profile of ['development', 'preview', 'production']) eas.build[profile].node = future;
+        return JSON.stringify(eas);
+      },
+    });
+    expect(validateIosRelease(testRoot).filter((error: { code: string }) =>
+      error.code.startsWith('IOS_EAS_NODE'))).toEqual([]);
+  });
+
+  it('fails closed when the EAS Node source pin is missing or not an exact version', () => {
+    for (const invalidPin of ['22.x', '22.024.0']) {
+      const invalid = fixture({
+        '.node-version': () => invalidPin,
+        'eas.json': value => {
+          const eas = JSON.parse(value);
+          for (const profile of ['development', 'preview', 'production']) eas.build[profile].node = invalidPin;
+          return JSON.stringify(eas);
+        },
+      });
+      // Agreement is insufficient if the canonical pin itself is invalid.
+      expect(validateIosRelease(invalid)).toEqual(expect.arrayContaining([
+        { code: 'IOS_EAS_NODE_PIN', detail: '.node-version must specify an exact Node version' },
+      ]));
+    }
+    const missing = fixture({});
+    fs.unlinkSync(path.join(missing, '.node-version'));
+    expect(validateIosRelease(missing)).toEqual([
+      { code: 'IOS_RELEASE_CONFIG_PARSE', detail: expect.stringContaining('.node-version') },
+    ]);
   });
 
   it.each([true, false])('rejects removed Expo newArchEnabled=%s', enabled => {

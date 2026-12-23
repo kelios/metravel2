@@ -636,11 +636,13 @@ function validateIosRelease(root = process.cwd(), options = {}) {
   let app;
   let eas;
   let pods;
+  let pinnedNodeVersion;
 
   try {
     app = readJson(root, 'app.json').expo;
     eas = readJson(root, 'eas.json');
     pods = readJson(root, 'ios/Podfile.properties.json');
+    pinnedNodeVersion = read(root, '.node-version').trim();
   } catch (error) {
     return [{ code: 'IOS_RELEASE_CONFIG_PARSE', detail: error.message }];
   }
@@ -896,10 +898,13 @@ function validateIosRelease(root = process.cwd(), options = {}) {
   if (eas.cli?.appVersionSource !== 'local') {
     fail('IOS_APP_VERSION_SOURCE', String(eas.cli?.appVersionSource));
   }
+  if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(pinnedNodeVersion)) {
+    fail('IOS_EAS_NODE_PIN', '.node-version must specify an exact Node version');
+  }
   for (const profileName of ['development', 'preview', 'production']) {
     const profile = eas.build?.[profileName];
-    if (profile?.node !== '22.13.1') {
-      fail('IOS_EAS_NODE_VERSION', `${profileName}:${profile?.node}`);
+    if (profile?.node !== pinnedNodeVersion) {
+      fail('IOS_EAS_NODE_VERSION', `${profileName}:${profile?.node}, expected ${pinnedNodeVersion} (.node-version)`);
     }
     if (profile?.ios?.image !== EXPECTED.easImage) {
       fail('IOS_EAS_IMAGE', `${profileName}:${profile?.ios?.image}`);
