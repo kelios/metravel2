@@ -30,9 +30,10 @@ describe('make-carousel: тип photo', () => {
       'import sys, json',
       'sys.path.insert(0, sys.argv[1])',
       'from carousel_ef import smooth_mask',
+      'def pixels(image): return [image.getpixel((x, y)) for y in range(image.height) for x in range(image.width)]',
       'full = smooth_mask((3, 8), 2, 4)',
       'print(json.dumps([full.mode, full.size, [full.getpixel((x, y)) for y in range(8) for x in (0, 2)],',
-      '  list(smooth_mask((1, 8), 2, 4, 0.62).getdata()), list(smooth_mask((1, 3), -5, 1).getdata()), list(smooth_mask((1, 3), 9, 1).getdata())]))',
+      '  pixels(smooth_mask((1, 8), 2, 4, 0.62)), pixels(smooth_mask((1, 3), -5, 1)), pixels(smooth_mask((1, 3), 9, 1))]))',
     ].join('\n'), path.dirname(SCRIPT)])
     expect(run.stderr).toBe('')
     const rows = [0, 0, 0, 39, 127, 215, 255, 255]
