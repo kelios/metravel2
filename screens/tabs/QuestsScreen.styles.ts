@@ -232,6 +232,9 @@ export function getStyles(colors: ThemedColors, screenWidth: number, screenHeigh
             rowGap: spacing.xxs,
             flexShrink: 1,
             minWidth: 0,
+            // Ряд счётчика забирает оставшуюся ширину шапки, чтобы чип сортировки
+            // стоял у правого края и не ехал за длиной строки (#5412, высота — #3870).
+            ...(isWebDesktop && { flexGrow: 1 }),
             ...(isWideDesktop && !isOneRowHeader && stackedTitleBlock),
         },
         filteredContentTitleBlock: stackedTitleBlock,
@@ -330,9 +333,13 @@ export function getStyles(colors: ThemedColors, screenWidth: number, screenHeigh
             // Desktop: ряд счётчика не переносится — его высота не зависит от длины
             // текста, который приходит позже заглушки (прохождения, игроки; #3870).
             flexWrap: isWebDesktop ? 'nowrap' : 'wrap',
-            ...(isWebDesktop && { flexShrink: 1, minWidth: 0, maxWidth: '100%' }),
+            ...(isWebDesktop && { flexGrow: 1, flexShrink: 1, alignSelf: 'stretch', minWidth: 0, maxWidth: '100%' }),
             // Keep the header height stable while the quest count is loading.
             minHeight: 20,
+        },
+        // Чип у правого края ряда: длина «N квестов · игроки» его не сдвигает (#5412).
+        sortChipSlot: {
+            ...(isWebDesktop && { marginLeft: 'auto', flexShrink: 0 }),
         },
         resetFiltersChip: headerChip,
         resetFiltersChipText: headerChipText,

@@ -2,6 +2,7 @@ import { memo, useMemo, useState } from 'react';
 import { Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 
+import { useScrollBottomPadding } from '@/components/layout/bottomChromeInset';
 import NavigationIcon from '@/components/layout/NavigationIcon';
 import CatalogFilterCloseButton from '@/components/layout/CatalogFilterCloseButton';
 import type { NavigationIconName } from '@/constants/navigationIcons';
@@ -251,6 +252,10 @@ function QuestsSidebar({
 }: QuestsSidebarProps) {
     const styles = useMemo(() => getQuestsSidebarStyles(colors, screenWidth), [colors, screenWidth]);
     const { overlay: isMobile } = getQuestCatalogSidebarGeometry(screenWidth);
+    // На native панель доходит до низа экрана, и док лежит поверх списка.
+    // На web низ панели уже `var(--mt-dock-h)`, второй резерв был бы двойным (#5402).
+    const dockScrollPadding = useScrollBottomPadding(spacingMd);
+    const listBottomPadding = Platform.OS !== 'web' && isMobile ? dockScrollPadding : spacingMd;
     const iconSize = isMobile ? 16 : 18;
     const hasCountryGroups = citiesByCountry.length > 0;
     const isNearbySelected = selectedCityId === nearbyId;
@@ -368,8 +373,9 @@ function QuestsSidebar({
 
             <ScrollView
                 style={styles.sidebarScroll}
-                contentContainerStyle={{ paddingBottom: spacingMd }}
+                contentContainerStyle={{ paddingBottom: listBottomPadding }}
                 showsVerticalScrollIndicator
+                testID="quests-sidebar-scroll"
             >
                 {(reviewedQuestCount > 0 || isReviewedSelected) && (
                     <SidebarFilterRow

@@ -74,11 +74,13 @@ export const QuestsCountPlaceholder = memo(function QuestsCountPlaceholder({
                 {pluralizeQuest(count && count > 0 ? count : 100)}
             </Text>
             {withSortChip && (
-                <View style={[styles.sortChip, placeholderStyles.ghostChip]} aria-hidden testID="quests-sort-placeholder">
-                    <View style={placeholderStyles.ghostIcon} />
-                    <Text style={[styles.sortChipText, placeholderStyles.ghostText]}>
-                        {i18nT('quests:screens.tabs.QuestsContentPanel.popularSortLabel')}
-                    </Text>
+                <View style={styles.sortChipSlot} testID="quests-sort-slot">
+                    <View style={[styles.sortChip, placeholderStyles.ghostChip]} aria-hidden testID="quests-sort-placeholder">
+                        <View style={placeholderStyles.ghostIcon} />
+                        <Text style={[styles.sortChipText, placeholderStyles.ghostText]}>
+                            {i18nT('quests:screens.tabs.QuestsContentPanel.popularSortLabel')}
+                        </Text>
+                    </View>
                 </View>
             )}
         </>

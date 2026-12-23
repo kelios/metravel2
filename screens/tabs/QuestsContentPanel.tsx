@@ -1,5 +1,5 @@
 import { searchInputAccessibilityProps } from '@/utils/webProps'
-import { Suspense, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Component, Suspense, memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
     ActivityIndicator,
     FlatList,
@@ -41,13 +41,63 @@ const QuestsCatalogEmptyStates = lazyWithRetry(() => import('./QuestsCatalogEmpt
 // Ряд условий и сообщение о местоположении появляются только после действия
 // посетителя (ссылки с условиями, запроса геолокации) — тоже ленивыми чанками.
 // Ряд условий грузится одним чанком с заголовком и записью адреса суженного каталога
-// (questCatalogNarrowedModules), сообщение — с запросом позиции (questCatalogGeoModules).
+// (questCatalogNarrowedModules). Сообщение о позиции — из гео-чанка, но отказ этого
+// чанка показывает запасной текст из каталога, а не роняет экран (#5416).
 const QuestsActiveConditions = lazyWithRetry(() =>
     Promise.resolve(import('./questCatalogNarrowedModules')).then((m) => ({ default: m.QuestsActiveConditions })));
 const QuestsKidsGamesLine = lazyWithRetry(() =>
     Promise.resolve(import('./questCatalogNarrowedModules')).then((m) => ({ default: m.QuestsKidsGamesLine })));
 const QuestsGeoMessage = lazyWithRetry(() =>
     Promise.resolve(import('./questCatalogGeoModules')).then((m) => ({ default: m.QuestsGeoMessage })));
+
+/** Запасной текст, когда `questCatalogGeoModules` не загрузился. Тот же ключ, что у `QuestsGeoMessage`. */
+function QuestGeoFailureNotice({
+    message, failed, usesFilterDrawer, styles, colors, onFocusSearch, onOpenFilterDrawer,
+}: {
+    message: string;
+    failed: boolean;
+    usesFilterDrawer: boolean;
+    styles: Record<string, any>;
+    colors: { primary: string };
+    onFocusSearch: () => void;
+    onOpenFilterDrawer: () => void;
+}) {
+    return (
+        <View style={styles.nearbyCtaBlock}>
+            <Text style={styles.geoMessageText} testID="quests-geo-message">
+                {message || i18nT('quests:screens.tabs.QuestsScreen.ne_udalos_opredelit_mestopolozhenie_proverte_34451827')}
+            </Text>
+            {failed ? (
+                <View style={styles.geoFallbackActions} testID="quests-geo-fallback">
+                    <Pressable style={styles.resetFiltersChip} onPress={onFocusSearch} accessibilityRole="button"
+                        hitSlop={8} testID="quests-geo-fallback-search">
+                        <Feather name="search" size={14} color={colors.primary} />
+                        <Text style={styles.resetFiltersChipText}>{i18nT('quests:screens.tabs.QuestsContentPanel.geoFallbackSearch')}</Text>
+                    </Pressable>
+                    {usesFilterDrawer ? (
+                        <Pressable style={styles.resetFiltersChip} onPress={onOpenFilterDrawer} accessibilityRole="button"
+                            hitSlop={8} testID="quests-geo-fallback-city">
+                            <Feather name="map-pin" size={14} color={colors.primary} />
+                            <Text style={styles.resetFiltersChipText}>{i18nT('quests:screens.tabs.QuestsContentPanel.vybrat_gorod_0bc4253e')}</Text>
+                        </Pressable>
+                    ) : null}
+                </View>
+            ) : null}
+        </View>
+    );
+}
+
+class QuestGeoChunkBoundary extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
+    state = { failed: false };
+
+    static getDerivedStateFromError() {
+        return { failed: true };
+    }
+
+    render() {
+        return this.state.failed ? this.props.fallback : this.props.children;
+    }
+}
 // #4371: «Показать ещё» живёт под первой порцией сетки и нужна после действия
 // посетителя — кнопка, событие аналитики и перенос фокуса едут ленивым чанком. Чанк
 // общий с пустыми состояниями: отдельный файл вышел бы за потолок `total.maxFiles`.
@@ -425,7 +475,9 @@ function QuestsContentPanel({
                         <Text style={styles.resetFiltersChipText}>{i18nT('quests:screens.tabs.QuestsContentPanel.vse_kvesty_1c003efd')}</Text>
                     </Pressable>
                 )}
-                {!isMobile && sortChips}
+                {!isMobile && sortChips ? (
+                    <View style={styles.sortChipSlot} testID="quests-sort-slot">{sortChips}</View>
+                ) : null}
             </View>
         </View>
     );
@@ -510,11 +562,24 @@ function QuestsContentPanel({
         </Suspense>
     ) : null;
 
+    const geoFailureNotice = (
+        <QuestGeoFailureNotice
+            message={geoMessage ?? ''}
+            failed={geoFailed}
+            usesFilterDrawer={Boolean(usesFilterDrawer)}
+            styles={styles}
+            colors={colors}
+            onFocusSearch={focusSearch}
+            onOpenFilterDrawer={onOpenFilterDrawer}
+        />
+    );
     const geoMessageBlock = geoMessage || geoFailed ? (
-        <Suspense fallback={null}>
-            <QuestsGeoMessage message={geoMessage ?? ''} failed={geoFailed} usesFilterDrawer={usesFilterDrawer} styles={styles}
-                colors={colors} onFocusSearch={focusSearch} onOpenFilterDrawer={onOpenFilterDrawer} />
-        </Suspense>
+        <QuestGeoChunkBoundary fallback={geoFailureNotice}>
+            <Suspense fallback={null}>
+                <QuestsGeoMessage message={geoMessage ?? ''} failed={geoFailed} usesFilterDrawer={usesFilterDrawer} styles={styles}
+                    colors={colors} onFocusSearch={focusSearch} onOpenFilterDrawer={onOpenFilterDrawer} />
+            </Suspense>
+        </QuestGeoChunkBoundary>
     ) : null;
 
     // Сетка web и native FlatList используют одни пустые/загрузочные состояния.

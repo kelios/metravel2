@@ -339,7 +339,41 @@ type QuestMapCenterCity = {
 };
 
 const BOUNDS_EPSILON = 0.000001;
+const WORLD_LONGITUDE = 360;
 const DEFAULT_QUEST_MAP_CENTER: QuestMapCenter = { latitude: 53.9, longitude: 27.56 };
+
+/**
+ * Leaflet `getBounds()` at a zoom where the pane is wider than one world
+ * (quest catalog at 1440, floor zoom 2: 1024px = 360°) reports longitudes
+ * outside ±180. A span of a full world is the whole longitude; a shorter
+ * unwrapped span is shifted back into ±180, crossing the antimeridian when
+ * it must. Anything else stays invalid so the caller can fall back.
+ */
+export function canonicalizeMapViewportBounds(
+    bounds: MapViewportBounds | null | undefined,
+): MapViewportBounds | null {
+    if (!bounds) return null;
+    const { south, west, north, east } = bounds;
+    if (![south, west, north, east].every(Number.isFinite)) return null;
+    if (south < -90 || north > 90 || south > north) return null;
+
+    const rawSpan = east - west;
+    const span = rawSpan >= 0 ? rawSpan : rawSpan + WORLD_LONGITUDE;
+    if (span >= WORLD_LONGITUDE - BOUNDS_EPSILON) {
+        return { south, west: -180, north, east: 180 };
+    }
+    if (rawSpan < 0) {
+        if (west < -180 || west > 180 || east < -180 || east > 180) return null;
+        return { south, west, north, east };
+    }
+
+    const wrappedWest = ((west + 180) % WORLD_LONGITUDE + WORLD_LONGITUDE) % WORLD_LONGITUDE - 180;
+    const wrappedEast = wrappedWest + span;
+    if (wrappedEast > 180) {
+        return { south, west: wrappedWest, north, east: wrappedEast - WORLD_LONGITUDE };
+    }
+    return { south, west: wrappedWest, north, east: wrappedEast };
+}
 
 export function isValidMapViewportBounds(bounds: MapViewportBounds | null | undefined): bounds is MapViewportBounds {
     if (!bounds) return false;
@@ -364,17 +398,18 @@ export function isCoordinateInMapViewport(
     lng: number,
     bounds: MapViewportBounds | null | undefined,
 ): boolean {
-    if (!isValidMapViewportBounds(bounds)) return false;
+    const normalized = canonicalizeMapViewportBounds(bounds);
+    if (!normalized) return false;
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) return false;
 
-    const withinLat = lat >= bounds.south - BOUNDS_EPSILON && lat <= bounds.north + BOUNDS_EPSILON;
+    const withinLat = lat >= normalized.south - BOUNDS_EPSILON && lat <= normalized.north + BOUNDS_EPSILON;
     if (!withinLat) return false;
 
-    if (bounds.west <= bounds.east) {
-        return lng >= bounds.west - BOUNDS_EPSILON && lng <= bounds.east + BOUNDS_EPSILON;
+    if (normalized.west <= normalized.east) {
+        return lng >= normalized.west - BOUNDS_EPSILON && lng <= normalized.east + BOUNDS_EPSILON;
     }
 
-    return lng >= bounds.west - BOUNDS_EPSILON || lng <= bounds.east + BOUNDS_EPSILON;
+    return lng >= normalized.west - BOUNDS_EPSILON || lng <= normalized.east + BOUNDS_EPSILON;
 }
 
 export function filterQuestsByMapSearchArea<T extends { lat: number; lng: number }>(
@@ -389,8 +424,10 @@ export function filterQuestsByMapSearchArea<T extends { lat: number; lng: number
             _distanceKm: haversineKm(area.latitude, area.longitude, quest.lat, quest.lng),
         }));
 
-    const filtered = isValidMapViewportBounds(area.bbox)
-        ? withDistance.filter((quest) => isCoordinateInMapViewport(quest.lat, quest.lng, area.bbox))
+    // Шире мира — вся долгота, а не молчаливый радиус вокруг центра (#5415).
+    const viewport = canonicalizeMapViewportBounds(area.bbox);
+    const filtered = viewport
+        ? withDistance.filter((quest) => isCoordinateInMapViewport(quest.lat, quest.lng, viewport))
         : withDistance.filter((quest) => quest._distanceKm <= fallbackRadiusKm);
 
     return filtered.sort((a, b) => a._distanceKm - b._distanceKm);

@@ -7,6 +7,7 @@ import {
   filterNearbyQuests,
   filterQuestsByMapSearchArea,
   getQuestCountryName,
+  canonicalizeMapViewportBounds,
   isCoordinateInMapViewport,
   isKidsQuest,
   isBikeQuest,
@@ -298,6 +299,52 @@ describe('QuestsScreen helpers', () => {
     );
 
     expect(result.map((quest) => quest.id)).toEqual(['near']);
+  });
+
+  // Карта каталога на 1440: высота ~620px даёт пол zoom 2 (мир = 1024px).
+  // Колонка контента шире мира (≈1048px) → span ≈ 368°. Leaflet отдаёт
+  // долготы за ±180 (центр 27.56 → west ≈ -157, east ≈ 212). Раньше такие
+  // границы отвергались и поиск падал в радиус 30 км — «0 квестов».
+  it('treats a viewport wider than the world as the full longitude, not a radius', () => {
+    const worldPx = 256 * 2 ** 2;
+    const panePx = 1048;
+    const span = (panePx / worldPx) * 360;
+    const centerLng = 27.56;
+    const bbox = {
+      south: 35,
+      west: centerLng - span / 2,
+      north: 62,
+      east: centerLng + span / 2,
+    };
+    expect(span).toBeGreaterThan(360);
+    expect(bbox.east).toBeGreaterThan(180);
+    expect(canonicalizeMapViewportBounds(bbox)).toEqual({ south: 35, west: -180, north: 62, east: 180 });
+
+    const quests = [
+      { id: 'minsk', lat: 53.9, lng: 27.56 },
+      { id: 'lisbon', lat: 38.72, lng: -9.14 },
+      { id: 'too-north', lat: 70, lng: 27.56 },
+    ];
+    const result = filterQuestsByMapSearchArea(
+      quests,
+      { latitude: 50, longitude: 10, bbox },
+      30,
+    );
+
+    expect(result.map((quest) => quest.id)).toEqual(['minsk', 'lisbon']);
+    expect(filterQuestsByMapSearchArea(quests, { latitude: 50, longitude: 10 }, 30)).toEqual([]);
+  });
+
+  it('normalizes an unwrapped antimeridian span instead of dropping it', () => {
+    expect(canonicalizeMapViewportBounds({ south: 0, west: 170, north: 20, east: 190 })).toEqual({
+      south: 0,
+      west: 170,
+      north: 20,
+      east: -170,
+    });
+    expect(isCoordinateInMapViewport(10, 179.5, { south: 0, west: 170, north: 20, east: 190 })).toBe(true);
+    expect(isCoordinateInMapViewport(10, -179.5, { south: 0, west: 170, north: 20, east: 190 })).toBe(true);
+    expect(isCoordinateInMapViewport(10, 0, { south: 0, west: 170, north: 20, east: 190 })).toBe(false);
   });
 
   it('supports viewports that cross the antimeridian', () => {

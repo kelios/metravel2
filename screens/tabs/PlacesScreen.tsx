@@ -1,5 +1,5 @@
 import { searchInputAccessibilityProps, webAccessibilityProps, webViewKeyboardProps } from '@/utils/webProps'
-import React, { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import {
   Platform,
   Pressable,
@@ -20,6 +20,7 @@ import Chip from '@/components/ui/Chip'
 import LinkPressable from '@/components/ui/LinkPressable'
 import InstantSEO from '@/components/seo/LazyInstantSEO'
 import { jsonLdScript } from '@/components/seo/jsonLdScript'
+import { useAndroidBackHandler } from '@/hooks/useAndroidBackHandler'
 import { useThemedColors } from '@/hooks/useTheme'
 import { useResponsiveWidth } from '@/hooks/useResponsive'
 import { buildCanonicalUrl, buildOgImageUrl, DEFAULT_OG_IMAGE_PATH, getSiteBaseUrl } from '@/utils/seo'
@@ -52,6 +53,17 @@ import { toPlacesCatalogMapMarker } from '@/utils/placesCatalogMapMarker'
 import PlacesCountryMenu, { PlacesScopeStatus } from './PlacesCountryMenu'
 import PlacesSortMenu from './PlacesSortMenu'
 
+
+// #5433: тот же дефект, что у панели квестов — «Назад» закрывает фильтры, а не экран.
+function PlacesFiltersBack({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const dismiss = useCallback(() => {
+    if (!open) return false
+    onClose()
+    return true
+  }, [open, onClose])
+  useAndroidBackHandler(dismiss)
+  return null
+}
 
 const DepartureOriginPicker = React.lazy(() => import('@/components/listTravel/DepartureOriginPicker'))
 const DepartureOriginSync = React.lazy(() =>
@@ -382,6 +394,7 @@ export default function PlacesScreen() {
 
   const [layoutTop, setLayoutTop] = React.useState(0)
   const [mainTop, setMainTop] = React.useState(0)
+  const closePlacesFilters = useCallback(() => setFiltersOpen(false), [setFiltersOpen])
   let resultsContent: React.ReactNode
   if (resultsStatus === 'loading') {
     resultsContent = <SkeletonGrid styles={styles} isCompact={isSingleColumn} isWide={isWide} />
@@ -880,6 +893,9 @@ export default function PlacesScreen() {
 
   return (
     <View style={styles.screen}>
+      {Platform.OS === 'android' ? (
+        <PlacesFiltersBack open={isCompact && filtersOpen} onClose={closePlacesFilters} />
+      ) : null}
       {originSync ? <React.Suspense fallback={null}><DepartureOriginSync {...originSync} /></React.Suspense> : null}
       {Platform.OS === 'web' && isFocused ? (
         <InstantSEO
