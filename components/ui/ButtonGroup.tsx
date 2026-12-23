@@ -1,5 +1,5 @@
-import React, { Children, Fragment, cloneElement, isValidElement, memo } from 'react';
-import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import React, { Children, Fragment, cloneElement, isValidElement, memo, useEffect, useState } from 'react';
+import { AccessibilityInfo, Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import Button, { type ButtonProps } from '@/components/ui/Button';
 import IconButton from '@/components/ui/IconButton';
@@ -57,7 +57,9 @@ type ButtonGroupProps = {
  * `style` либо поставь `fill={false}`.
  *
  * Ребёнок-обёртка над кнопкой получает раскладку через свой проп `style`; `size` и
- * снятие `fullWidth` группа передаёт только самой `ui/Button`.
+ * снятие `fullWidth` группа передаёт только самой `ui/Button`. Подпись обёртки без
+ * пропа `label` — `groupLabel` (кегль, если не шкала кнопки, — `groupFontSize`):
+ * на native нижняя граница считается по слову, масштабу и iOS «Жирный текст».
  *
  * Порядок кнопок задаёт вызывающий: второстепенное действие слева, главное справа.
  * Гейт — `npm run guard:button-groups`: соседние `<Button>` вне группы не проходят.
@@ -87,7 +89,27 @@ function collectItems(children: React.ReactNode, keyPrefix = ''): GroupItem[] {
   return items;
 }
 
+/** iOS «Жирный текст». До ответа системы считаем обычное начертание: первый кадр не ждёт ОС. */
+function useIosBoldText(): boolean {
+  const [enabled, setEnabled] = useState(false);
+  useEffect(() => {
+    if (Platform.OS !== 'ios') return undefined;
+    let alive = true;
+    const apply = (value: boolean) => {
+      if (alive) setEnabled(value);
+    };
+    AccessibilityInfo.isBoldTextEnabled?.().then((value) => apply(!!value)).catch(() => undefined);
+    const subscription = AccessibilityInfo.addEventListener?.('boldTextChanged', (value: boolean) => apply(!!value));
+    return () => {
+      alive = false;
+      subscription?.remove?.();
+    };
+  }, []);
+  return enabled;
+}
+
 function ButtonGroup({ children, fill = true, align = 'start', size = 'sm', style, testID }: ButtonGroupProps) {
+  const boldText = useIosBoldText();
   const items = collectItems(children);
   if (items.length === 0) return null;
   const labelledCount = items.reduce((count, child) => count + (isIconOnlyChild(child) ? 0 : 1), 0);
@@ -101,7 +123,7 @@ function ButtonGroup({ children, fill = true, align = 'start', size = 'sm', styl
         const ownStyle = child.props.style;
         const itemSize = (child.props.size as ButtonProps['size']) ?? size;
         const layoutStyle = fill && !iconOnly
-          ? buttonGroupItemStyle(child.props, labelledCount, isButton, itemSize)
+          ? buttonGroupItemStyle(child.props, labelledCount, isButton, itemSize, boldText)
           : null;
         return cloneElement(child, {
           ...(isButton && child.props.size === undefined ? { size } : null),

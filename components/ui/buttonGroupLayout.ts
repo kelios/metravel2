@@ -23,6 +23,12 @@ import { buttonLabelGlyphWidth } from '@/constants/buttonLabelGlyphWidths'
 export const BUTTON_GROUP_MAX_ITEM_WIDTH = 240;
 /** Пол ширины кнопки в группе из четырёх и более действий и у обёртки без известной подписи. */
 export const BUTTON_GROUP_MIN_ITEM_WIDTH = 96;
+/**
+ * iOS «Жирный текст»: системный шрифт шире полужирного 600, по которому снята таблица.
+ * Замер гейта квеста — «Зарегистрироваться» 153 → 155 pt (#5345). 2 % покрывает замер
+ * и не действует при обычном начертании.
+ */
+export const IOS_BOLD_TEXT_WIDTH_FACTOR = 1.02;
 /** Область нажатия кнопки: 44 (HIG, web), 48dp на Android (Material 3). */
 export const BUTTON_MIN_TARGET = Platform.OS === 'android' ? 48 : 44;
 /**
@@ -66,17 +72,30 @@ const labelWidthRatio = (label: string): number => [...label].reduce((sum, char)
 const longestWordRatio = (label: string): number =>
   Math.max(...label.replace(/\//g, '/ ').split(/[ \t\r\n]+/).map(wordWidthRatio));
 
-function estimateMinWidth(label: string, size: ButtonGroupItemSize, chrome: number): number {
-  const word = Math.ceil(longestWordRatio(label) * BUTTON_SIZE_METRICS[size].fontSize * PixelRatio.getFontScale());
+function estimateMinWidth(label: string, fontSize: number, chrome: number, fontScale: number): number {
+  const word = Math.ceil(longestWordRatio(label) * fontSize * fontScale);
   return Math.min(BUTTON_GROUP_MAX_ITEM_WIDTH, word + WORD_SLACK + chrome);
+}
+
+function nativeFontScale(boldText: boolean): number {
+  const bold = boldText && Platform.OS === 'ios' ? IOS_BOLD_TEXT_WIDTH_FACTOR : 1;
+  return PixelRatio.getFontScale() * bold;
 }
 
 /**
  * Пропсы кнопки, от которых зависит её ширина. Их читает сама функция, а не вызывающий:
  * так группа и заглушка не могут посчитать кнопку иначе, чем её рисует `ui/Button`.
- * Обёртка над кнопкой подпись группе не отдаёт — тогда `label` не строка.
+ * Обёртка без пропа `label` передаёт подпись через `groupLabel` (и кегль через
+ * `groupFontSize`, если он не равен шкале кнопки). Без обоих полей пол — 96.
  */
-type ButtonGroupItemProps = { label?: unknown; icon?: unknown; trailingIcon?: unknown; variant?: unknown };
+type ButtonGroupItemProps = {
+  label?: unknown;
+  groupLabel?: unknown;
+  groupFontSize?: unknown;
+  icon?: unknown;
+  trailingIcon?: unknown;
+  variant?: unknown;
+};
 
 /**
  * Стиль кнопки, делящей ряд с соседями: пол ширины, нижняя граница по самому длинному
@@ -90,8 +109,14 @@ export function buttonGroupItemStyle(
   labelledCount: number,
   ownsPadding: boolean,
   size: ButtonGroupItemSize = 'sm',
+  boldText = false,
 ): ViewStyle {
   const label = typeof props.label === 'string' ? props.label : undefined;
+  const wrappedLabel = label ? undefined : (typeof props.groupLabel === 'string' ? props.groupLabel : undefined);
+  const caption = label ?? wrappedLabel;
+  const captionFontSize = wrappedLabel && typeof props.groupFontSize === 'number' && props.groupFontSize > 0
+    ? props.groupFontSize
+    : BUTTON_SIZE_METRICS[size].fontSize;
   const hasIcon = Boolean(props.icon || props.trailingIcon);
   // Рамка 2 px вместо 1.
   const outlined = props.variant === 'outline' || props.variant === 'danger-outline';
@@ -104,12 +129,16 @@ export function buttonGroupItemStyle(
   // Равная доля на 320 оставляла «Удалить все мои путешествия» и «Usuń wszystkie
   // punkty» в три строки. Ниже самого длинного слова кнопка не сожмётся: это
   // по-прежнему `minWidth`.
-  const twoLineBasis = label
+  // Web считает долю только по пропу `label`: подпись обёртки меняет native, не CSS.
+  const basisLabel = Platform.OS === 'web' ? label : caption;
+  const basisFontSize = Platform.OS === 'web' ? BUTTON_SIZE_METRICS[size].fontSize : captionFontSize;
+  const basisScale = Platform.OS === 'web' ? PixelRatio.getFontScale() : nativeFontScale(boldText);
+  const twoLineBasis = basisLabel
     ? Math.min(
       BUTTON_GROUP_MAX_ITEM_WIDTH,
       Math.max(
         flexFloor,
-        Math.ceil(Math.max(longestWordRatio(label), labelWidthRatio(label) / 2) * BUTTON_SIZE_METRICS[size].fontSize * PixelRatio.getFontScale())
+        Math.ceil(Math.max(longestWordRatio(basisLabel), labelWidthRatio(basisLabel) / 2) * basisFontSize * basisScale)
           + paddingHorizontal * 2,
       ),
     )
@@ -126,7 +155,9 @@ export function buttonGroupItemStyle(
     };
   }
   const chrome = paddingHorizontal * 2 + (outlined ? OUTLINED_BORDER_CHROME : BORDER_CHROME) + (hasIcon ? ICON_SLOT_WIDTH : 0);
-  const minWidth = label ? estimateMinWidth(label, size, chrome) : BUTTON_GROUP_MIN_ITEM_WIDTH;
+  const minWidth = caption
+    ? estimateMinWidth(caption, captionFontSize, chrome, nativeFontScale(boldText))
+    : BUTTON_GROUP_MIN_ITEM_WIDTH;
   return { flexBasis: twoLineBasis, minWidth, ...padding };
 }
 

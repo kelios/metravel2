@@ -1,5 +1,6 @@
+import type { ComponentProps } from 'react'
 import { render } from '@testing-library/react-native'
-import { PixelRatio, Pressable, StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native'
+import { PixelRatio, Platform, Pressable, StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native'
 
 import Button from '@/components/ui/Button'
 import ButtonGroup, { BUTTON_GROUP_MAX_ITEM_WIDTH, BUTTON_GROUP_MIN_ITEM_WIDTH } from '@/components/ui/ButtonGroup'
@@ -176,8 +177,13 @@ describe('ui/ButtonGroup', () => {
         paddingRight: 8,
       })
       expect(registered.flexBasis).toBeGreaterThan(BUTTON_MIN_TARGET)
-      // Ссылка без подписи-пропа (баннер /about): min-content равен всей фразе.
+      // Ссылка без пропа `label` (баннер /about): `groupLabel` web не меняет.
+      // min-content равен всей фразе, поэтому нижняя граница остаётся 0.
       expect(buttonGroupItemStyle({}, 2, false)).toEqual({
+        flexBasis: BUTTON_MIN_TARGET,
+        minWidth: 0,
+      })
+      expect(buttonGroupItemStyle({ groupLabel: 'Смотреть маршруты', groupFontSize: 15 }, 2, false)).toEqual({
         flexBasis: BUTTON_MIN_TARGET,
         minWidth: 0,
       })
@@ -258,10 +264,55 @@ describe('ui/ButtonGroup', () => {
       </ButtonGroup>,
     )
 
-    // Обёртка подпись группе не отдаёт: на native её минимум — 96, поля группа не трогает.
+    // Обёртка без `groupLabel`: на native её минимум — 96, поля группа не трогает.
     const custom = flat(getByTestId('custom').props.style)
     expect(custom).toMatchObject({ opacity: 1, flexGrow: 1, flexBasis: BUTTON_MIN_TARGET, minWidth: BUTTON_GROUP_MIN_ITEM_WIDTH })
     expect(custom.paddingLeft).toBeUndefined()
+  })
+
+  it('sizes a wrapper from groupLabel at font scale 1.3 and widens iOS bold text', async () => {
+    const { buttonGroupItemStyle, IOS_BOLD_TEXT_WIDTH_FACTOR } = require('@/components/ui/buttonGroupLayout')
+    fontScale.mockReturnValue(1.3)
+    const scaled = buttonGroupItemStyle(
+      { groupLabel: 'Смотреть маршруты', groupFontSize: 15 },
+      2,
+      false,
+    ).minWidth as number
+    expect(scaled).toBeGreaterThan(BUTTON_GROUP_MIN_ITEM_WIDTH)
+    fontScale.mockReturnValue(1)
+    const atOne = buttonGroupItemStyle(
+      { groupLabel: 'Смотреть маршруты', groupFontSize: 15 },
+      2,
+      false,
+    ).minWidth as number
+    fontScale.mockReturnValue(1.3)
+    expect(scaled).toBeGreaterThan(atOne)
+
+    const linkProps = {
+      testID: 'link',
+      groupLabel: 'Смотреть маршруты',
+      groupFontSize: 15,
+    } as ComponentProps<typeof Pressable>
+    const { getByTestId } = await render(
+      <ButtonGroup>
+        <Pressable {...linkProps} />
+        <Pressable {...({ groupLabel: 'Открыть карту', groupFontSize: 15 } as ComponentProps<typeof Pressable>)} />
+      </ButtonGroup>,
+    )
+    expect(flat(getByTestId('link').props.style).minWidth).toBeGreaterThan(BUTTON_GROUP_MIN_ITEM_WIDTH)
+
+    fontScale.mockReturnValue(1)
+    const regular = buttonGroupItemStyle({ label: 'Зарегистрироваться' }, 2, true).minWidth as number
+    const bold = buttonGroupItemStyle({ label: 'Зарегистрироваться' }, 2, true, 'sm', true).minWidth as number
+    expect(IOS_BOLD_TEXT_WIDTH_FACTOR).toBeGreaterThanOrEqual(155 / 153)
+    expect(bold).toBeGreaterThan(regular)
+    const os = Platform.OS
+    Platform.OS = 'android'
+    try {
+      expect(buttonGroupItemStyle({ label: 'Зарегистрироваться' }, 2, true, 'sm', true).minWidth).toBe(regular)
+    } finally {
+      Platform.OS = os
+    }
   })
 
   it('lays out buttons inside a fragment as its own items', async () => {

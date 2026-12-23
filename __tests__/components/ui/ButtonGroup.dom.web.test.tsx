@@ -52,12 +52,32 @@ const cssValue = (element: HTMLElement, property: string): string | undefined =>
 it('gives each filling button a min-content lower bound, the touch floor and the compact padding', () => {
   const buttons = renderGroup()
   expect(buttons).toHaveLength(2)
+  // Доля ряда — две строки подписи (#5348), не пол касания 44.
+  expect(buttons.map((button) => cssValue(button, 'flex-basis'))).toEqual(['166px', '60px'])
   for (const button of buttons) {
     expect(cssValue(button, 'min-width')).toBe('min-content')
-    expect(cssValue(button, 'flex-basis')).toBe('44px')
     expect(cssValue(button, 'max-width')).toBe('240px')
     expect(cssValue(button, 'padding-left')).toBe('8px')
     expect(cssValue(button, 'padding-right')).toBe('8px')
+  }
+})
+
+it('keeps a wrapped link off min-content: groupLabel does not change the web branch', () => {
+  const { Pressable } = require('react-native')
+  const host = document.createElement('div')
+  host.innerHTML = renderToStaticMarkup(
+    createElement(
+      ButtonGroup,
+      null,
+      createElement(Pressable, { groupLabel: 'Смотреть маршруты', groupFontSize: 15, accessibilityRole: 'link' }),
+      createElement(Pressable, { groupLabel: 'Открыть карту', groupFontSize: 15, accessibilityRole: 'link' }),
+    ),
+  )
+  const links = [...host.querySelectorAll<HTMLElement>('[role="link"]')]
+  expect(links).toHaveLength(2)
+  for (const link of links) {
+    expect(cssValue(link, 'min-width')).toBe('0px')
+    expect(cssValue(link, 'flex-basis')).toBe('44px')
   }
 })
 

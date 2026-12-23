@@ -1,5 +1,5 @@
 import React from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View, type PressableProps } from 'react-native';
 import { useRouter } from 'expo-router';
 import Feather from '@expo/vector-icons/Feather';
 
@@ -22,6 +22,20 @@ const PILL_ITEMS = [
   { icon: 'camera', get label() { return i18nT('homeStatic:components.about.HeroBanner.zhivye_foto_84703ec1') } },
   { icon: 'users', get label() { return i18nT('homeStatic:components.about.HeroBanner.soobschestvo_0284571c') } },
 ] as const;
+
+const LINK_FONT_SIZE = DESIGN_TOKENS.typography.scale.bodyStrong.fontSize;
+
+/**
+ * Ссылка баннера. `groupLabel` читает `ButtonGroup` до рендера: у `Pressable` нет
+ * пропа `label`, а на native без подписи пол ширины — 96 и слово рвётся (#5345).
+ * На сам `Pressable` проп не уходит.
+ */
+function HeroCta({ groupLabel: _groupLabel, groupFontSize: _groupFontSize, ...props }: PressableProps & {
+  groupLabel: string
+  groupFontSize: number
+}) {
+  return <Pressable {...props} />;
+}
 
 export const HeroBanner: React.FC<Props> = ({ isWide }) => {
   const router = useRouter();
@@ -55,7 +69,9 @@ export const HeroBanner: React.FC<Props> = ({ isWide }) => {
           Это ссылки `<a href>`, а не `ui/Button`: у кнопки нет внутреннего адреса.
         */}
         <ButtonGroup style={styles.ctaRow}>
-          <Pressable
+          <HeroCta
+            groupLabel={i18nT('home:components.about.HeroBanner.smotret_marshruty_376caa32')}
+            groupFontSize={LINK_FONT_SIZE}
             {...webLinkPressProps({ href: '/search', navigate: () => router.push('/search' as any) })}
             accessibilityRole="link"
             accessibilityLabel={i18nT('home:components.about.HeroBanner.smotret_marshruty_376caa32')}
@@ -67,8 +83,10 @@ export const HeroBanner: React.FC<Props> = ({ isWide }) => {
             ]}
           >
             <Text style={styles.ctaPrimaryText}>{i18nT('home:components.about.HeroBanner.smotret_marshruty_376caa32')}</Text>
-          </Pressable>
-          <Pressable
+          </HeroCta>
+          <HeroCta
+            groupLabel={i18nT('home:components.about.HeroBanner.otkryt_kartu_dea4b129')}
+            groupFontSize={LINK_FONT_SIZE}
             {...webLinkPressProps({ href: '/map', navigate: () => router.push('/map' as any) })}
             accessibilityRole="link"
             accessibilityLabel={i18nT('home:components.about.HeroBanner.otkryt_kartu_dea4b129')}
@@ -80,7 +98,7 @@ export const HeroBanner: React.FC<Props> = ({ isWide }) => {
             ]}
           >
             <Text style={styles.ctaSecondaryText}>{i18nT('home:components.about.HeroBanner.otkryt_kartu_dea4b129')}</Text>
-          </Pressable>
+          </HeroCta>
         </ButtonGroup>
       </View>
 
