@@ -5,6 +5,7 @@ import { Travel, TravelMedia } from '@/types/types';
 import { isPrivateOrLocalHost } from '@/utils/mediaUrl';
 import { indexTravelMedia } from '@/utils/mediaPlaceholderIndex';
 import { buildTravelPath, normalizeRouteSegment } from '@/utils/routePaths';
+import { readTravelTripDate } from '@/utils/travelTripDate';
 
 export type MyTravelsItem = Record<string, unknown>;
 export type MyTravelsPayload =
@@ -436,6 +437,10 @@ export const normalizeTravelItem = (input: unknown): Travel => {
             out.gallery = sortGalleryByDeclaredOrder(normalizedGallery, declaredGalleryOrder);
         }
     }
+
+    const tripDate = readTravelTripDate(t.trip_date);
+    if (tripDate) out.trip_date = tripDate;
+    else delete out.trip_date;
 
     return out as Travel;
 };

@@ -87,6 +87,10 @@ function extractTravelDetailContentFields(detail) {
     contentFields.monthName = detail.monthName;
   }
 
+  if (typeof detail?.trip_date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(detail.trip_date)) {
+    contentFields.trip_date = detail.trip_date;
+  }
+
   if (typeof detail?.year !== 'undefined' && detail.year !== null && detail.year !== '') {
     contentFields.year = detail.year;
   }

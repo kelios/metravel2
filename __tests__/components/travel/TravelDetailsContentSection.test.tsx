@@ -190,6 +190,42 @@ describe('TravelDetailsContentSection', () => {
     if (!monthName) expect(screen.queryByText(/Месяц поездки:/)).toBeNull()
   })
 
+  it('shows the exact trip date before the text and the month with its year otherwise (#5308)', async () => {
+    const view = await render(
+      <TravelDetailsContentSection
+        travel={createTravel({ trip_date: '2026-03-14', monthName: 'Март', year: '2026' })}
+        isMobile
+        forceOpenKey={null}
+        anchors={createAnchors()}
+      />,
+      { wrapper: withQueryClient() },
+    )
+    expect(screen.getByText('Дата поездки: 14 марта 2026 г. · ~1 мин чтения')).toBeTruthy()
+    expect(screen.queryByText(/Месяц поездки/)).toBeNull()
+
+    await view.rerender(
+      <TravelDetailsContentSection
+        travel={createTravel({ monthName: 'Март', year: '2026' })}
+        isMobile
+        forceOpenKey={null}
+        anchors={createAnchors()}
+      />,
+    )
+    expect(screen.getByText('Месяц поездки: Март 2026 · ~1 мин чтения')).toBeTruthy()
+
+    await view.rerender(
+      <TravelDetailsContentSection
+        travel={createTravel({ monthName: '', year: '2026', created_at: '2026-03-14T06:00:00Z' })}
+        isMobile
+        forceOpenKey={null}
+        anchors={createAnchors()}
+      />,
+    )
+    expect(screen.getByText('2026 · ~1 мин чтения')).toBeTruthy()
+    expect(screen.queryByText(/Дата поездки/)).toBeNull()
+    expect(screen.queryByText(/Месяц поездки/)).toBeNull()
+  })
+
   // #2904: the article card sits right under the h1 and the hero, so it must not
   // repeat the travel name or the cover image — its heading is «Описание маршрута».
   it('titles the article card «Описание маршрута» without repeating the h1 or the cover', async () => {

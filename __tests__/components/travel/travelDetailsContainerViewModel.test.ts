@@ -80,6 +80,12 @@ describe('getTravelDetailsSeoViewModel', () => {
     expect(seo.readyTitle).toBe('Прогулка по Минску | MeTravel');
     expect(seo.canonicalUrl).toBe('https://metravel.by/travels/minsk-fixture');
     expect(travel.description).toBe(raw.description);
+    const { extractTravelDetailContentFields } = require('@/scripts/lib/travelDetail');
+    expect(extractTravelDetailContentFields({ ...raw, trip_date: '2026-03-14', monthName: 'Март' })).toMatchObject({
+      trip_date: '2026-03-14',
+      monthName: 'Март',
+    });
+    expect(extractTravelDetailContentFields({ trip_date: '2026-03-14T06:00:00Z' }).trip_date).toBeUndefined();
   });
 
   it.each([null, '', '<p></p>', 'Короткое описание', 123])('preserves the existing loaded body fallback for invalid stored meta %p', meta => {

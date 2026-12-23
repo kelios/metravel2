@@ -169,6 +169,11 @@ export type Travel = TravelModerationMetadata & {
     authorProfileLinkable?: boolean
     year: string
     monthName: string
+    /**
+     * Author's visit day on the public article (#5307). `YYYY-MM-DD` or null;
+     * a missing field is the same as null. Not `created_at`.
+     */
+    trip_date?: string | null
     /** Calendar month tags selected for the route. */
     month?: readonly number[]
     number_days: number

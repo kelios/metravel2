@@ -13,6 +13,14 @@
 import { normalizeTravelItem } from '@/api/travelsNormalize';
 
 describe('normalizeTravelItem', () => {
+  it('keeps a calendar trip_date and drops a date-time or an invalid day (#5308)', () => {
+    expect(normalizeTravelItem({ id: 620, trip_date: '2026-03-14' }).trip_date).toBe('2026-03-14');
+    expect(normalizeTravelItem({ id: 620, trip_date: ' 2026-03-14 ' }).trip_date).toBe('2026-03-14');
+    expect(normalizeTravelItem({ id: 620, trip_date: null }).trip_date).toBeUndefined();
+    expect(normalizeTravelItem({ id: 620, trip_date: '2026-03-14T06:00:00Z' }).trip_date).toBeUndefined();
+    expect(normalizeTravelItem({ id: 620, created_at: '2026-03-14T06:00:00Z' }).trip_date).toBeUndefined();
+  });
+
   it.each([0, 1, 10])('preserves detail route track-file count %s', count => {
     expect(normalizeTravelItem({ id: 544, route_track_files_count: count }).route_track_files_count).toBe(count);
   });

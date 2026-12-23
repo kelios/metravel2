@@ -3,7 +3,8 @@ import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { resolveTravelAuthorName } from '@/components/listTravel/travelListItemHelpers'
 import type { Travel } from '@/types/types'
 import type { SupportedLocale } from '@/i18n/config'
-import { travelCountryLabel, travelMonthLabel } from '@/utils/travelReferenceLabels'
+import { travelArticleWhen } from '@/utils/travelArticleWhen'
+import { travelCountryLabel } from '@/utils/travelReferenceLabels'
 import { formatDays } from '@/utils/pluralize'
 
 /**
@@ -166,10 +167,7 @@ ${SCREEN}="favorite"]{flex:0 0 auto;display:flex;justify-content:flex-end;min-wi
  */
 export function buildTravelFirstScreenMetaParts(travel: Travel, locale: SupportedLocale = 'ru'): { author: string; details: string } {
   const author = String(resolveTravelAuthorName(travel, travel.userName) ?? '').trim()
-  const when = [travelMonthLabel(travel.monthName, locale), travel.year != null ? String(travel.year) : '']
-    .map((part) => String(part ?? '').trim())
-    .filter(Boolean)
-    .join(' ')
+  const when = travelArticleWhen(travel, locale).text
   const days = formatDays(travel.number_days != null ? Number(travel.number_days) : null)
   const details = [when, days, travelCountryLabel(travel.countryName, travel.countryCode, locale)]
     .map((part) => String(part ?? '').trim())

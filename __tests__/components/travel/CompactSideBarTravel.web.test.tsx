@@ -277,6 +277,13 @@ describe('CompactSideBarTravel - Web', () => {
       expect(screen.getByText(/2022/i)).toBeTruthy();
     });
 
+    it('показывает точный день поездки вместо месяца (#5308)', async () => {
+      await render(<CompactSideBarTravel {...defaultProps} travel={{ ...mockTravel, trip_date: '2026-03-14', monthName: 'Март', year: '2026' }} />);
+
+      expect(screen.getByText('14 марта 2026 г.')).toBeTruthy();
+      expect(screen.queryByText(/Март 2026/)).toBeNull();
+    });
+
     it('должен показывать количество просмотров', async () => {
       await render(<CompactSideBarTravel {...defaultProps} />);
 

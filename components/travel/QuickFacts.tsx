@@ -14,7 +14,8 @@ import { METRICS } from '@/constants/layout';
 import { useThemedColors } from '@/hooks/useTheme';
 import { translate as i18nT } from '@/i18n'
 import { useLocaleRevision } from '@/i18n/useLocaleRevision'
-import { travelCountryLabel, travelMonthLabel } from '@/utils/travelReferenceLabels'
+import { travelArticleWhen } from '@/utils/travelArticleWhen'
+import { travelCountryLabel } from '@/utils/travelReferenceLabels'
 import { formatDays } from '@/utils/pluralize'
 import { getTravelQuickFactCategories } from './travelQuickFactCategories'
 import { usePointListCategoryDictionaryModel } from './hooks/usePointListCategoryDictionaryModel'
@@ -70,8 +71,6 @@ function QuickFacts({ travel, onCategoryPress, filterCategoriesById = false, onI
 
   // Извлекаем данные о путешествии
   const locale = useLocaleRevision();
-  const monthName = travelMonthLabel(travel.monthName || '', locale);
-  const year = travel && (travel as any).year != null ? String((travel as any).year) : '';
   const numberDays = travel && (travel as any).number_days != null 
     ? Number((travel as any).number_days) 
     : null;
@@ -96,8 +95,7 @@ function QuickFacts({ travel, onCategoryPress, filterCategoriesById = false, onI
     return () => clearTimeout(timeout);
   }, [initialDictionarySettled, onInitialDictionaryReady]);
 
-  // Форматируем дату
-  const whenLine = [monthName, year].filter(Boolean).join(' ');
+  const whenLine = travelArticleWhen(travel, locale).text;
   
   // Форматируем длительность
   const daysText = numberDays != null && Number.isFinite(numberDays)

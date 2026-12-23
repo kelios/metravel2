@@ -153,6 +153,16 @@ describe('travel mobile first screen contract (#2904)', () => {
       expect(buildTravelFirstScreenMeta(travel({ number_days: 5 }))).toBe('Юля · Октябрь 2019 · 5 дней · Беларусь')
     })
 
+    it('uses the exact trip day instead of the month when trip_date is set (#5308)', () => {
+      expect(buildTravelFirstScreenMeta(travel({
+        trip_date: '2026-03-14',
+        monthName: 'Март',
+        year: '2026',
+        countryName: 'Польша',
+      }))).toBe('Юля · 14 марта 2026 г. · 1 день · Польша')
+      expect(buildTravelFirstScreenMeta(travel({ monthName: 'Март', year: '2026' }))).toBe('Юля · Март 2026 · 1 день · Беларусь')
+    })
+
     it('skips missing parts without leaving separators', () => {
       expect(
         buildTravelFirstScreenMeta(travel({ monthName: '', year: '', number_days: 0 as any })),

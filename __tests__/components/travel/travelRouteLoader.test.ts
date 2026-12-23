@@ -1,5 +1,6 @@
 import type { ImmutableRequest } from 'expo-server'
 import { loadTravelRoute, projectTravelLoaderPayload, renderCalendarDate, resolveTravelLoaderSegment } from '@/components/travel/details/travelRouteLoader'
+import { travelArticleWhen } from '@/utils/travelArticleWhen'
 import { setResponseHeaders } from 'expo-server'
 import { getTravelGoogleRouteMode } from '@/utils/travelNavigatorLinks'
 
@@ -329,6 +330,24 @@ describe('travel route loader', () => {
     expect(dated.travel.published_at).toBe('2026-11-02T21:37:00Z')
     expect(dated.travel.published_at_estimated).toBe(false)
     expect(dated.travel.created_at).toBe('2017-02-01T12:00:00Z')
+    const withTripDate = projectTravelLoaderPayload({
+      ...article,
+      trip_date: '2026-03-14',
+      monthName: 'Март',
+      year: 2026,
+      created_at: '2020-01-01T00:00:00Z',
+    }, 'demo')
+    expect(withTripDate.travel.trip_date).toBe('2026-03-14')
+    expect(travelArticleWhen(withTripDate.travel, 'ru')).toEqual({ kind: 'date', text: '14 марта 2026 г.' })
+    const withoutTripDate = projectTravelLoaderPayload({
+      ...article,
+      monthName: 'Март',
+      year: 2026,
+      created_at: '2026-03-14T06:00:00Z',
+      trip_date: '2026-03-14T06:00:00Z',
+    }, 'demo')
+    expect(withoutTripDate.travel).not.toHaveProperty('trip_date')
+    expect(travelArticleWhen(withoutTripDate.travel, 'ru')).toEqual({ kind: 'month', text: 'Март 2026' })
     expect(result.mediaPartial).toBe(true)
     expect(result.serverDescriptionSanitized).toBe(true)
     expect(JSON.stringify(result).length).toBeLessThan(JSON.stringify(raw).length / 10)
