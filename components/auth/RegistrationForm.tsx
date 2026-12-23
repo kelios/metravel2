@@ -51,6 +51,7 @@ import { resolveAuthIntentCopy } from '@/utils/authIntentCopy';
 import { usePreferAppleSignIn } from '@/hooks/usePreferAppleSignIn';
 import { useHydrationReady } from '@/hooks/useHydrationReady';
 import { webTouchScrollStyle } from '@/utils';
+import { resolveLoginKeyboardAvoidingBehavior } from '@/components/auth/LoginForm';
 import { webAccessibilityProps } from '@/utils/webProps';
 import { buildExplicitLoginHref, readAuthEntryRedirect, resolvePostAuthPath } from '@/utils/authNavigation';
 import { translate as i18nT } from '@/i18n'
@@ -410,8 +411,9 @@ export default function RegisterForm() {
             ) : null}
 
             <KeyboardAvoidingView
+                testID="registration-keyboard-avoiding-view"
                 style={{ flex: 1, backgroundColor: colors.backgroundSecondary }}
-                behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+                behavior={resolveLoginKeyboardAvoidingBehavior(Platform.OS)}
             >
                 {Platform.OS === 'web' && !isMobile && (
                     <Image
@@ -420,7 +422,13 @@ export default function RegisterForm() {
                         resizeMode="cover"
                     />
                 )}
-                <ScrollView style={webTouchScrollStyle} contentContainerStyle={{ flexGrow: 1 }}>
+                <ScrollView
+                    testID="registration-scroll-view"
+                    style={[webTouchScrollStyle, Platform.OS === 'web' ? null : { flex: 1 }]}
+                    contentContainerStyle={{ flexGrow: 1, ...(Platform.OS === 'ios' ? { justifyContent: 'flex-start' as const } : null) }}
+                    keyboardShouldPersistTaps="handled"
+                    automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
+                >
                     <View style={styles.bg}>
                         <View style={styles.center}>
                             <View style={styles.card}>
