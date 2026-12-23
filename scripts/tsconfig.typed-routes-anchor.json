@@ -1,0 +1,11 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true
+  },
+  "include": [
+    "../.expo/types/**/*.ts",
+    "../__tests__/scripts/fixtures/typed-routes-legacy-anchor-href.ts"
+  ],
+  "exclude": ["node_modules"]
+}

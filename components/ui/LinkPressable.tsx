@@ -11,13 +11,20 @@ import { Link, router, type Href, type LinkProps } from 'expo-router'
 
 export type LinkPressEvent = Parameters<NonNullable<LinkProps['onPress']>>[0]
 
+// In-page anchors (`#section`) are not typed routes. Generated `Href` rejects
+// them (#5413). The extra member is the precise anchor type, not `any`.
+type InPageAnchorHref = `#${string}`
+
 type LinkPressableProps = Omit<PressableProps, 'onPress' | 'style'> & {
-  href: Href
+  href: Href | InPageAnchorHref
   documentLink?: boolean
   onPress?: (event: LinkPressEvent) => void
   style?: StyleProp<ViewStyle>
   ref?: React.Ref<React.ComponentRef<typeof Pressable>>
 }
+
+const isInPageAnchor = (href: Href | InPageAnchorHref): href is InPageAnchorHref =>
+  typeof href === 'string' && href.startsWith('#')
 
 type ClickLike = {
   button?: number | null
@@ -61,6 +68,13 @@ export default function LinkPressable({
   children,
   ...rest
 }: LinkPressableProps) {
+  const pressableStyle = StyleSheet.flatten(style)
+  // An in-page anchor is a document fragment, not an Expo route.
+  if (isInPageAnchor(href)) {
+    const linkProps = { href }
+    return <Pressable {...rest} {...linkProps} accessibilityRole={accessibilityRole} style={pressableStyle}>{children}</Pressable>
+  }
+
   const handleWebPress = (event: LinkPressEvent) => {
     onPress?.(event)
     if (!shouldHandleLinkClick(event)) return
@@ -68,7 +82,6 @@ export default function LinkPressable({
     router.push(href)
   }
 
-  const pressableStyle = StyleSheet.flatten(style)
   // Static files need the browser's real document navigation, not an Expo route.
   if (Platform.OS === 'web' && documentLink && typeof href === 'string') {
     const linkProps = { href }

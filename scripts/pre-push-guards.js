@@ -123,6 +123,8 @@ const PRE_PUSH_GUARDS = Object.freeze([
   prePush('test:governance', [SOURCE_GOVERNANCE], 'Jest-контракты governance; сюда же входит тест этого списка.'),
   prePush('typecheck', [SOURCE_TYPECHECK],
     '`tsc --noEmit`: до #3371 не запускался до push нигде (только `release:check`), а Jest через babel ошибки типов пропускает.'),
+  prePush('typecheck:typed-routes', [SOURCE_TYPECHECK],
+    '#5413: чистый чекаут не видит `.expo/types/router.d.ts`, и якорный `Href` краснеет только после Metro. Проверка генерирует типы и гоняет `tsc` с ними и без них.'),
   Object.freeze({
     id: 'eslint',
     command: 'eslint . --max-warnings=0',
