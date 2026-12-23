@@ -31,6 +31,7 @@ import { buildQuestLocalePath } from '@/utils/questLocaleRouting';
 import { translate as i18nT, translatePlural } from '@/i18n'
 import { formatDistance } from '@/utils/distanceCalculator'
 import { formatQuestDuration } from '@/utils/travelTime'
+import { verifiedRouteFacts } from '@/utils/questVerifiedRoute'
 import { formatRatingValue } from '@/utils/ratingHelpers'
 import { hasPublicQuestRating } from '@/api/questRating'
 import { buildQuestPath } from '@/utils/routePaths'
@@ -92,6 +93,7 @@ function QuestCard({
     const [reviewsOpen, setReviewsOpen] = useState(false);
 
     const durationText = formatQuestDuration(quest.durationMin);
+    const routeFacts = verifiedRouteFacts(quest.verifiedRoute);
     const pointsText = pluralizePoints(quest.points ?? 0);
     const difficultyInfo = getDifficultyInfo(quest.difficulty);
     const ageCategory = quest.ageCategory ?? getQuestAgeCategory(quest.tags);
@@ -492,6 +494,14 @@ function QuestCard({
                         </View>
                     )}
                 </View>
+                {routeFacts.length > 0 && (
+                    <Text
+                        style={styles.questCardDetailsText}
+                        testID={`quest-card-verified-route-${quest.id}`}
+                    >
+                        {routeFacts.join(' · ')}
+                    </Text>
+                )}
 
                 {showCompletions && quest.firstCompleter && (
                     <View style={styles.questCardPioneerRow} pointerEvents="none">

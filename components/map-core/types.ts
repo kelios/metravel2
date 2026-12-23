@@ -86,6 +86,8 @@ export interface LegacyMapPoint {
     tags?: string[];
     petFriendly?: boolean;
     cover?: string;
+    /** Confirmed length and obstacles. Empty when nothing is verified. */
+    verifiedRouteSummary?: string;
   };
 }
 

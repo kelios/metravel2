@@ -101,7 +101,7 @@ describe('api/quests', () => {
   });
 
   describe('fetchQuestsList', () => {
-    const CATALOG = '/quests/?compact=1&lang=ru&page_size=1000';
+    const CATALOG = '/quests/?compact=1&verified_route=1&lang=ru&page_size=1000';
     const NEXT = 'https://metravel.by/api/quests/?compact=1&page=2&page_size=1000';
     const NEXT3 = 'https://metravel.by/api/quests/?compact=1&page=3&page_size=1000';
 

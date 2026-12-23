@@ -311,6 +311,7 @@ export type MapPoint = {
         tags?: string[];
         petFriendly?: boolean;
         cover?: string;
+        verifiedRouteSummary?: string;
     };
 };
 

@@ -1,0 +1,18 @@
+export const questRouteStaticResources = {
+  section: 'Verified route',
+  lengthLabel: 'Length',
+  lengthTo5: 'Up to 5 km',
+  lengthFrom20: 'From 20 km',
+  modeLabel: 'How you travel',
+  modeWalk: 'On foot',
+  modeBike: 'By bicycle',
+  modeMixed: 'On foot and by bicycle',
+  obstaclesLabel: 'Obstacles',
+  stairsYes: 'Has stairs',
+  stairsNo: 'No stairs',
+  steepYes: 'Steep slope',
+  steepNo: 'No steep slope',
+  stepFreeYes: 'Step-free',
+  stepFreeNo: 'Has steps',
+  distanceWithMode: '{{distance}} · {{mode}}',
+} as const

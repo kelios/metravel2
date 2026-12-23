@@ -10,6 +10,7 @@ import { gamesStaticResources } from './games_static'
 import { homeStaticResources } from './home_static'
 import { legalStaticResources } from './legal_static'
 import { navigationStaticResources } from './navigation_static'
+import { questRouteStaticResources } from './quest_route_static'
 import { questShareStaticResources } from './quest_share_static'
 import { seoStaticResources } from './seo_static'
 import { sharedStaticResources } from './shared_static'
@@ -28,6 +29,7 @@ export const staticResources = {
   homeStatic: homeStaticResources,
   legalStatic: legalStaticResources,
   navigationStatic: navigationStaticResources,
+  questRouteStatic: questRouteStaticResources,
   questShareStatic: questShareStaticResources,
   seoStatic: seoStaticResources,
   sharedStatic: sharedStaticResources,

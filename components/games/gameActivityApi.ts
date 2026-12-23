@@ -39,6 +39,16 @@ export async function fetchGameActivity(slug: string, lang: string, signal?: Abo
 }
 
 /**
+ * Opt-in exterior points (`?hunt_approaches=1`). The body is not parsed here and
+ * is not written into the activity cache: the response is `no-store`.
+ */
+export async function fetchHuntApproaches(slug: string, lang: string, signal?: AbortSignal): Promise<unknown> {
+  if (!GAME_SLUG_PATTERN.test(slug)) return null
+  const query = new URLSearchParams({ lang, hunt_approaches: '1' })
+  return apiClient.get<unknown>(`/games/activities/${slug}/?${query}`, GAMES_API_TIMEOUT_MS, { skipAuth: true, signal })
+}
+
+/**
  * Занятия для статьи, точки, места, квеста, города или поездки. Контекст поездки — единственное
  * чтение, которое зависит от доступа: запрос идёт с сессией пользователя.
  */
