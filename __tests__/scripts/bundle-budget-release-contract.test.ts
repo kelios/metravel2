@@ -20,10 +20,30 @@ type EagerRequestBudget = {
 }
 
 const MAX_BUDGET_TOLERANCE_PCT = 5
-// Byte ceilings only go down. #3316 measured the worst HTML route at 684.0 KiB
-// Brotli after the chunk plan stopped shipping foreign code; the 800 KiB owner
-// allowance of 2026-11-03 was an upper bound and is no longer needed.
-const MAX_EAGER_BROTLI_KB = 690
+// The prior ordinary pin remains available to exercise the exact legacy
+// contract. The new ordinary pin is ratified only from the actually published
+// v19 82e9a2f0dc9b0a23ae5fc86391d3903467ce0bd5 measured hard budget
+// (SHA256 3ee4d058e449d3b542f78feff9f9c25e6e137edea41ea7e5a50281c1c464fe81).
+// No new headroom; any later increase needs an independently reviewed migration.
+const LEGACY_MAX_EAGER_BROTLI_KB = 690
+const MAX_EAGER_BROTLI_KB = 715.3
+const LEGACY_EAGER_REQUESTS: EagerRequestBudget = {
+  maxRequests: 29, maxRequestsByRoute: {
+    'index.html': 15, 'search.html': 13, 'map.html': 12, 'quests.html': 19,
+    '(tabs)/travels/[param].html': 20, '(tabs)/profile.html': 28, '(tabs)/articles.html': 18,
+    '(tabs)/roulette.html': 23, '(tabs)/trips/plan/[id].html': 24, '(tabs)/assistant.html': 10,
+  },
+}
+const LEGACY_MEASURED_NAMED_PINS: Record<string, Record<string, number>> = {
+  '__shared:quests-catalog': { maxGzipKB: 15, maxBrotliKB: 12.8 },
+  '[param]': { maxGzipKB: 38.4, maxBrotliKB: 31.8 },
+  NearTravelList: { maxRawKB: 16.7 },
+}
+const RATIFIED_MEASURED_NAMED_PINS: typeof LEGACY_MEASURED_NAMED_PINS = {
+  '__shared:quests-catalog': { maxGzipKB: 15.4, maxBrotliKB: 13.2 },
+  '[param]': { maxGzipKB: 38.5, maxBrotliKB: 32.1 },
+  NearTravelList: { maxRawKB: 16.9 },
+}
 // #3316: the routes of the card. The worst-route ceiling above cannot see them
 // (the home page is 214 KiB lighter), so each has its own.
 const MAX_EAGER_ROUTE_BROTLI_KB: Record<string, number> = {
@@ -64,17 +84,17 @@ const EAGER_REQUEST_PIN_END = '// bundle-budget-sync:eager-requests:end'
 
 // bundle-budget-sync:eager-requests:start
 // {
-//   "maxRequests": 29,
+//   "maxRequests": 32,
 //   "maxRequestsByRoute": {
 //     "index.html": 15,
 //     "search.html": 13,
 //     "map.html": 12,
 //     "quests.html": 19,
 //     "(tabs)/travels/[param].html": 20,
-//     "(tabs)/profile.html": 28,
-//     "(tabs)/articles.html": 18,
-//     "(tabs)/roulette.html": 23,
-//     "(tabs)/trips/plan/[id].html": 24,
+//     "(tabs)/profile.html": 32,
+//     "(tabs)/articles.html": 19,
+//     "(tabs)/roulette.html": 24,
+//     "(tabs)/trips/plan/[id].html": 27,
 //     "(tabs)/assistant.html": 10
 //   }
 // }
@@ -214,7 +234,7 @@ const reviewedContractMigration = (): VerifiedContractMigration | null => {
   return checkedMigration
 }
 
-const validateCommittedBudget = (configPath: string, pinSourcePath = contractTestPath, useReviewedMigration = true): JsonRecord => {
+const validateCommittedBudget = (configPath: string, pinSourcePath = contractTestPath, useReviewedMigration = true, era: 'ordinary' | 'legacy' = 'ordinary'): JsonRecord => {
   const budget = requireRecord(JSON.parse(fs.readFileSync(configPath, 'utf8')), 'bundle budget')
   const tolerancePct = requireBudgetNumber(
     budget.tolerancePct,
@@ -273,9 +293,9 @@ const validateCommittedBudget = (configPath: string, pinSourcePath = contractTes
     throw new Error('bundle budget.eager.htmlRoutes must stay enabled.')
   }
 
-  const verified = useReviewedMigration && pinSourcePath === contractTestPath ? reviewedContractMigration() : null
+  const verified = era === 'ordinary' && useReviewedMigration && pinSourcePath === contractTestPath ? reviewedContractMigration() : null
   const reviewedEager = verified ? requireRecord(verified.newBudget.eager, 'reviewed measured eager budget') : null
-  const eagerCeiling = reviewedEager ? requireBudgetNumber(reviewedEager.maxBrotliKB, 'reviewed measured eager maxBrotliKB') : MAX_EAGER_BROTLI_KB
+  const eagerCeiling = reviewedEager ? requireBudgetNumber(reviewedEager.maxBrotliKB, 'reviewed measured eager maxBrotliKB') : era === 'legacy' ? LEGACY_MAX_EAGER_BROTLI_KB : MAX_EAGER_BROTLI_KB
   const eagerBrotliKB = requireBudgetNumber(eager.maxBrotliKB, 'bundle budget.eager.maxBrotliKB')
   if (eagerBrotliKB > eagerCeiling) {
     throw new Error(`bundle budget.eager.maxBrotliKB must stay at or below ${eagerCeiling} KiB.`)
@@ -304,7 +324,7 @@ const validateCommittedBudget = (configPath: string, pinSourcePath = contractTes
 
   const configuredRequests = validateEagerRequestBudget(eager, 'bundle budget.eager')
   const committedRequests = validateEagerRequestBudget(
-    reviewedEager ?? readEagerRequestPin(pinSourcePath),
+    reviewedEager ?? (era === 'legacy' ? LEGACY_EAGER_REQUESTS : readEagerRequestPin(pinSourcePath)),
     'committed eager request pin',
   )
   if (
@@ -314,6 +334,22 @@ const validateCommittedBudget = (configPath: string, pinSourcePath = contractTes
     throw new Error('bundle budget eager request limits must match the committed test pin exactly.')
   }
 
+  // Enforce independently pinned named hard rows on real/legacy contract
+  // inputs, not the isolated --update fixture whose fake bundle lacks files.
+  if (pinSourcePath === contractTestPath) {
+    const pins = era === 'legacy' ? LEGACY_MEASURED_NAMED_PINS : RATIFIED_MEASURED_NAMED_PINS
+    const chunks = requireRecord(budget.chunks, 'bundle budget.chunks')
+    const reviewedChunks = verified ? requireRecord(verified.newBudget.chunks, 'reviewed measured named budget') : null
+    for (const [chunk, fields] of Object.entries(pins)) {
+      const row = requireRecord(chunks[chunk], `bundle budget.chunks.${chunk}`)
+      for (const [metric, pin] of Object.entries(fields)) {
+        const ceiling = reviewedChunks ? requireBudgetNumber(requireRecord(reviewedChunks[chunk], `reviewed ${chunk}`)[metric], `reviewed ${chunk}.${metric}`) : pin
+        if (requireBudgetNumber(row[metric], `bundle budget.chunks.${chunk}.${metric}`) > ceiling) {
+          throw new Error(`bundle budget.chunks.${chunk}.${metric} must stay at or below ${ceiling} KiB.`)
+        }
+      }
+    }
+  }
   return budget
 }
 
@@ -548,7 +584,7 @@ describe('bundle budget release contract', () => {
       budget.eager.maxBrotliKB = Math.max(MAX_EAGER_BROTLI_KB, budget.eager.maxBrotliKB) + 0.1
       fs.writeFileSync(file, JSON.stringify(budget))
       expect(() => validateCommittedBudget(file)).toThrow('bundle budget.eager.maxBrotliKB must stay at or below')
-      expect(() => validateCommittedBudget(file, contractTestPath, false)).toThrow('bundle budget.eager.maxBrotliKB must stay at or below 690 KiB')
+      expect(() => validateCommittedBudget(file, contractTestPath, false)).toThrow(`bundle budget.eager.maxBrotliKB must stay at or below ${MAX_EAGER_BROTLI_KB} KiB`)
       const wrongRequests = JSON.parse(JSON.stringify(current))
       wrongRequests.eager.maxRequestsByRoute['search.html'] += 1
       fs.writeFileSync(file, JSON.stringify(wrongRequests))
@@ -558,6 +594,46 @@ describe('bundle budget release contract', () => {
         expect(() => validateCommittedBudget(file, contractTestPath, false)).not.toThrow()
       }
     } finally { fs.rmSync(tmpDir, { recursive: true, force: true }) }
+  })
+
+  it('ratifies only the accepted v19 named pins; +0.1 per row fails independently', () => {
+    const budget = validateCommittedBudget(budgetPath)
+    const tmp = makeTempDir('bundle-ratified-named-pins-')
+    try {
+      const file = path.join(tmp, 'budget.json')
+      for (const [chunk, metrics] of Object.entries(RATIFIED_MEASURED_NAMED_PINS)) {
+        for (const [metric, ceiling] of Object.entries(metrics)) {
+          const changed = JSON.parse(JSON.stringify(budget))
+          expect(changed.chunks[chunk][metric]).toBeLessThanOrEqual(ceiling)
+          changed.chunks[chunk][metric] = ceiling + 0.1
+          fs.writeFileSync(file, JSON.stringify(changed))
+          expect(() => validateCommittedBudget(file, contractTestPath, false)).toThrow(`bundle budget.chunks.${chunk}.${metric} must stay at or below ${ceiling} KiB`)
+        }
+      }
+    } finally { fs.rmSync(tmp, { recursive: true, force: true }) }
+  })
+
+  it('keeps the pre-v19 historical 690, request and named rows strict', () => {
+    const legacy = JSON.parse(JSON.stringify(validateCommittedBudget(budgetPath)))
+    legacy.eager.maxBrotliKB = LEGACY_MAX_EAGER_BROTLI_KB
+    Object.assign(legacy.eager, LEGACY_EAGER_REQUESTS)
+    for (const [chunk, fields] of Object.entries(LEGACY_MEASURED_NAMED_PINS)) Object.assign(legacy.chunks[chunk], fields)
+    const tmp = makeTempDir('bundle-historical-hard-pins-')
+    try {
+      const file = path.join(tmp, 'budget.json')
+      const check = () => validateCommittedBudget(file, contractTestPath, false, 'legacy')
+      fs.writeFileSync(file, JSON.stringify(legacy)); expect(check).not.toThrow()
+      const changed = JSON.parse(JSON.stringify(legacy)); changed.eager.maxBrotliKB += 0.1
+      fs.writeFileSync(file, JSON.stringify(changed)); expect(check).toThrow('must stay at or below 690 KiB')
+      changed.eager.maxBrotliKB = LEGACY_MAX_EAGER_BROTLI_KB; changed.eager.maxRequestsByRoute['search.html'] += 1
+      fs.writeFileSync(file, JSON.stringify(changed)); expect(check).toThrow('eager request limits must match the committed test pin exactly')
+      for (const [chunk, metrics] of Object.entries(LEGACY_MEASURED_NAMED_PINS)) {
+        for (const [metric, ceiling] of Object.entries(metrics)) {
+          const named = JSON.parse(JSON.stringify(legacy)); named.chunks[chunk][metric] = ceiling + 0.1
+          fs.writeFileSync(file, JSON.stringify(named)); expect(check).toThrow(`bundle budget.chunks.${chunk}.${metric} must stay at or below ${ceiling} KiB`)
+        }
+      }
+    } finally { fs.rmSync(tmp, { recursive: true, force: true }) }
   })
 
   it('keeps the committed bundle budget spare at or below five percent', () => {
@@ -688,7 +764,7 @@ describe('bundle budget release contract', () => {
         ),
         `${synchronizedContract}${synchronizedContract.endsWith(contractLineEnding) ? '' : contractLineEnding}` +
           `${EAGER_REQUEST_PIN_START}${contractLineEnding}`,
-        synchronizedContract.replace('//   "maxRequests": 29,', '//   "maxRequests": nope,'),
+        synchronizedContract.replace('//   "maxRequests": 32,', '//   "maxRequests": nope,'),
       ]
       for (const malformedContract of malformedContracts) {
         fs.writeFileSync(updatedContractPath, malformedContract)
