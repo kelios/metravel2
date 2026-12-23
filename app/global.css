@@ -948,8 +948,16 @@ html.app-hydrated [data-testid="quests-grid-skeleton"] ~ [data-quests-seo-slot="
     min-width: 0;
   }
 
+  /* Чип сортировки у правого края ряда и до гидратации: длина счётчика его не сдвигает (#5412). */
   [data-testid="quests-count-row"] {
+    align-self: stretch;
+    width: 100%;
     min-height: 28px !important;
+  }
+
+  [data-testid="quests-sort-slot"] {
+    margin-left: auto;
+    flex-shrink: 0;
   }
 
   /* Срез каталога — ряд заголовка двухэтажный до и после монтирования desktop-шапки:

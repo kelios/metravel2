@@ -475,7 +475,9 @@ function QuestsContentPanel({
                         <Text style={styles.resetFiltersChipText}>{i18nT('quests:screens.tabs.QuestsContentPanel.vse_kvesty_1c003efd')}</Text>
                     </Pressable>
                 )}
-                {!isMobile && sortChips}
+                {!isMobile && sortChips ? (
+                    <View style={styles.sortChipSlot} testID="quests-sort-slot">{sortChips}</View>
+                ) : null}
             </View>
         </View>
     );
