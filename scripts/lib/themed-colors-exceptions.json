@@ -25,7 +25,7 @@
   },
   "utils/mapWebOverlays/osmFeaturesOverlay.ts": {
     "kind": "web-dom",
-    "reason": "Слой OSM-объектов поверх веб-карты: цвета уходят в L.circleMarker и HTML попапа. Вызывается только из useMapInstance после выхода по Platform.OS !== 'web'; на native модуль загружается, но чтения не исполняются."
+    "reason": "Слой OSM-объектов поверх веб-карты: цвета уходят в L.circleMarker и HTML попапа. Вызывается только из useMapInstance после выхода по Platform.OS !== 'web'; на native модуль загружается и вычисляет умолчание defaultOpts.color, но слой не создаётся и цвет никуда не попадает."
   },
   "utils/mapWebOverlays/osmPoiOverlay.ts": {
     "kind": "web-dom",
