@@ -20,7 +20,6 @@ import {
 } from './printable/utils';
 import {
     buildPrintableCanvasMapDataUrl,
-    buildPrintableLeafletMapDataUrl,
     buildPrintableMapSvg,
 } from './printable/map';
 import {
@@ -83,7 +82,7 @@ async function buildPrintableQuestHtml({ title, steps, intro, coverUrl, questUrl
     const coverLead = extractCoverLead(intro?.story);
     const siteQr = questUrl ? qrUrl(questUrl, QR_SITE) : '';
     const mapCanvasDataUrl = await buildPrintableCanvasMapDataUrl(mapPoints, closeLoop);
-    const mapStaticUrl = mapCanvasDataUrl || await buildPrintableLeafletMapDataUrl(mapPoints, closeLoop);
+    const mapStaticUrl = mapCanvasDataUrl;
     const mapSvg = buildPrintableMapSvg(mapPoints, closeLoop);
     const locale = resolvePrintableLocale(intro, steps);
     // #2473: текст квеста — с языком цитат-вывесок, как на экране (`QuestContentText`) и в SSG.

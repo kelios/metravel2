@@ -318,7 +318,6 @@
     "expo-video": "~58.0.13",
     "expo-web-browser": "~58.0.7",
     "heic-to": "^1.5.2",
-    "html2canvas": "^1.4.1",
     "htmlparser2": "10.1.0",
     "i18next": "26.3.6",
     "image-size": "2.0.4",

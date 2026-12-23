@@ -8,7 +8,6 @@ jest.mock('qrcode', () => ({
 
 jest.mock('@/utils/mapImageGenerator', () => ({
   generateCanvasMapSnapshot: jest.fn(() => Promise.resolve('canvas-snapshot')),
-  generateLeafletRouteSnapshot: jest.fn(() => Promise.resolve('leaflet-snapshot')),
   generateStaticMapUrl: jest.fn(() => 'https://staticmap.example.com/mock'),
   fetchImageAsDataUri: jest.fn(() => Promise.resolve(null)),
 }))

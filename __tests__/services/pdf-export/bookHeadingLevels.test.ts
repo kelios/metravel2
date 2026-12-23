@@ -17,7 +17,7 @@ import {
   resolveHeadingStyle,
   resolveSectionHeadingLevel,
 } from '@/services/pdf-export/themes/headingLevels'
-import { generateCanvasMapSnapshot, generateLeafletRouteSnapshot } from '@/utils/mapImageGenerator'
+import { generateCanvasMapSnapshot } from '@/utils/mapImageGenerator'
 
 import { RICH_TEXT_FIELDS, loadRealTravelFixtures, toTravel } from '../../fixtures/pdfBook/corpus'
 
@@ -35,7 +35,6 @@ jest.mock('qrcode', () => ({
 
 jest.mock('@/utils/mapImageGenerator', () => ({
   generateCanvasMapSnapshot: jest.fn(),
-  generateLeafletRouteSnapshot: jest.fn(),
 }))
 
 jest.mock('@/api/travelRoutes', () => ({
@@ -100,7 +99,6 @@ describe('PDF-книга: уровни заголовков в текстовы�
 
   beforeEach(() => {
     ;(generateCanvasMapSnapshot as jest.Mock).mockReset().mockResolvedValue(null)
-    ;(generateLeafletRouteSnapshot as jest.Mock).mockReset().mockResolvedValue(null)
   })
 
   it('список блоков книги с заголовками автора совпадает с rich-text полями путешествия', () => {

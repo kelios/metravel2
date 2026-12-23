@@ -15,14 +15,6 @@
     "kind": "web-dom",
     "reason": "Строит L.divIcon из экземпляра Leaflet; импортируется только из TravelMap.web.tsx и Map.web.tsx."
   },
-  "utils/mapSnapshot/leafletSnapshot.ts": {
-    "kind": "web-dom",
-    "reason": "Снимок маршрута для PDF через Leaflet в скрытом DOM-контейнере: generateLeafletRouteSnapshot возвращает null без document/window, цвета уходят в HTML значка и L.polyline."
-  },
-  "utils/mapSnapshot/shared.ts": {
-    "kind": "web-dom",
-    "reason": "Единственное чтение — фон .leaflet-container в <style>, который ensureLeafletSnapshotStyles вставляет в document.head; без document функция выходит сразу."
-  },
   "utils/mapWebOverlays/osmFeaturesOverlay.ts": {
     "kind": "web-dom",
     "reason": "Слой OSM-объектов поверх веб-карты: цвета уходят в L.circleMarker и HTML попапа. Вызывается только из useMapInstance после выхода по Platform.OS !== 'web'; на native модуль загружается и вычисляет умолчание defaultOpts.color, но слой не создаётся и цвет никуда не попадает."

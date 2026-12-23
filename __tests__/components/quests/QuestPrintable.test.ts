@@ -171,7 +171,7 @@ describe('QuestPrintable', () => {
     );
   });
 
-  it('prints the own closed route SVG when both raster layers refuse capture', async () => {
+  it('prints the route SVG immediately when the canvas snapshot is empty', async () => {
     const coords = [[50, 19], [50.01, 19.02], [50.02, 19.01]];
     await generatePrintableQuest({
       title: 'Closed route B',
@@ -183,10 +183,7 @@ describe('QuestPrintable', () => {
       })),
     });
     expect(mockGenerateCanvasMapSnapshot).toHaveBeenCalledTimes(1);
-    expect(mockGenerateLeafletRouteSnapshot).toHaveBeenCalledWith(
-      expect.arrayContaining(coords.map(([lat, lng]) => expect.objectContaining({ lat, lng }))),
-      expect.objectContaining({ routeLine: [...coords, coords[0]] }),
-    );
+    expect(mockGenerateLeafletRouteSnapshot).not.toHaveBeenCalled();
     const html = mockOpenBookPreviewWindow.mock.calls[0][0];
     expect(html).toContain('class="map-svg"');
     expect(html).not.toContain('class="map-image"');

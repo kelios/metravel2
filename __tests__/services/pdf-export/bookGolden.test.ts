@@ -16,7 +16,7 @@ import { buildInitialSettings } from '@/components/export/BookSettingsModal.help
 import { buildDefaultSettingsForTravel } from '@/components/travel/hooks/useSingleTravelExport'
 import { BookHtmlExportService } from '@/services/book/BookHtmlExportService'
 import { ContentParser } from '@/services/pdf-export/parsers/ContentParser'
-import { generateCanvasMapSnapshot, generateLeafletRouteSnapshot } from '@/utils/mapImageGenerator'
+import { generateCanvasMapSnapshot } from '@/utils/mapImageGenerator'
 
 import {
   PDF_BOOK_GOLDEN_DIR,
@@ -43,7 +43,6 @@ jest.mock('qrcode', () => ({
 
 jest.mock('@/utils/mapImageGenerator', () => ({
   generateCanvasMapSnapshot: jest.fn(),
-  generateLeafletRouteSnapshot: jest.fn(),
 }))
 
 jest.mock('@/api/travelRoutes', () => ({
@@ -55,7 +54,6 @@ const FIXED_NOW = new Date('2026-10-01T12:00:00.000Z')
 const MAP_SNAPSHOT = 'data:image/png;base64,MAP-SNAPSHOT'
 
 const mockCanvasSnapshot = generateCanvasMapSnapshot as jest.Mock
-const mockLeafletSnapshot = generateLeafletRouteSnapshot as jest.Mock
 
 const parseGolden = (group: string) => path.join(PDF_BOOK_GOLDEN_DIR, 'parse', `${group}.json`)
 const bookGolden = (name: string) => path.join(PDF_BOOK_GOLDEN_DIR, 'book', `${name}.html`)
@@ -92,7 +90,6 @@ describe('эталоны PDF-книги (web)', () => {
     domParserSpy = jest.spyOn(DOMParser.prototype, 'parseFromString')
     jest.spyOn(Math, 'random').mockReturnValue(0.42)
     mockCanvasSnapshot.mockReset().mockResolvedValue(MAP_SNAPSHOT)
-    mockLeafletSnapshot.mockReset().mockResolvedValue(null)
   })
 
   afterEach(() => {

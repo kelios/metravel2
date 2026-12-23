@@ -59,7 +59,7 @@ export class RuntimeMapRenderer {
               background: ${colors.surfaceAlt};
             ">
               ${data.snapshotDataUrl
-                ? `<img src="${data.snapshotDataUrl}" alt="${i18nT("export:services.pdf_export.generators.v2.runtime.renderers.MapPageRenderer.img_src_value1_alt_karta_marshruta_style_wid_d6bdc117.text01")}" style="width: 100%; height: 100%; object-fit: cover; display: block; filter: saturate(1.15) contrast(1.05);" />`
+                ? `<img src="${data.snapshotDataUrl}" alt="${i18nT("export:services.pdf_export.generators.v2.runtime.renderers.MapPageRenderer.img_src_value1_alt_karta_marshruta_style_wid_d6bdc117.text01")}" style="width: 100%; height: 100%; object-fit: contain; object-position: center; background: ${colors.surfaceAlt}; display: block; filter: saturate(1.15) contrast(1.05);" />`
                 : data.mapSvg
               }
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" style="

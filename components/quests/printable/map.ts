@@ -3,7 +3,6 @@ import {
   MAP_IMAGE_FIT_PADDING_FACTOR,
   MAP_IMAGE_MAX_ZOOM,
   MAP_IMAGE_WIDTH,
-  MAP_IMAGE_ZOOM,
   MAP_VIEWBOX_HEIGHT,
   MAP_VIEWBOX_WIDTH,
   PRINT_COLORS,
@@ -47,31 +46,6 @@ export async function buildPrintableCanvasMapDataUrl(points: PrintableMapPoint[]
         height: MAP_IMAGE_HEIGHT,
         maxZoom: MAP_IMAGE_MAX_ZOOM,
         fitPaddingFactor: MAP_IMAGE_FIT_PADDING_FACTOR,
-        routeLine: buildRouteLine(points, closeLoop),
-      },
-    );
-    return snapshot || '';
-  } catch {
-    return '';
-  }
-}
-
-export async function buildPrintableLeafletMapDataUrl(points: PrintableMapPoint[], closeLoop?: boolean): Promise<string> {
-  if (!points.length) return '';
-
-  try {
-    const { generateLeafletRouteSnapshot } = await loadMapImageGenerator();
-    const snapshot = await generateLeafletRouteSnapshot(
-      points.map((point) => ({
-        lat: point.lat,
-        lng: point.lng,
-        label: i18nT('quests:components.quests.printable.map.value1_value2_895a1ab3', { value1: point.num, value2: point.location }),
-      })),
-      {
-        width: MAP_IMAGE_WIDTH,
-        height: MAP_IMAGE_HEIGHT,
-        zoom: MAP_IMAGE_ZOOM,
-        maxFitZoom: MAP_IMAGE_MAX_ZOOM,
         routeLine: buildRouteLine(points, closeLoop),
       },
     );
