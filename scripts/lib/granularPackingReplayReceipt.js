@@ -170,8 +170,20 @@ function loadReviewedReplay(root, numeric, required = false) {
 }
 
 function loadStablePackingReplay(root) {
-  if (process.env.BUNDLE_PACKING_REPLAY_DRY !== '1' || process.env.BUNDLE_NUMERIC_ID_REPLAY_DRY
-      || !hex(process.env.BUNDLE_BUDGET_RUN_ID, 32)) return undefined
+  if (!hex(process.env.BUNDLE_BUDGET_RUN_ID, 32)) return undefined
+  const { mode } = require('./granularNumericReleasePolicy').resolveNumericReplayMode(root)
+  if (mode === 'stable') {
+    // Stable releases already require the reviewed accepted numeric lineage.
+    // Reuse its exact selected variant graph, never a separate dry receipt.
+    // Required reference errors remain fatal; the preference is optional only
+    // after that reference has been successfully verified.
+    const reference = loadReviewedReplay(root, true, true)
+    const selected = reference?.packingReference
+    assert(selected && selected.referenceSource === reference.referenceSource
+      && hex(selected.graphSha256, 64) && packing.isPackingGraphValid(selected.graph))
+    return selected
+  }
+  if (process.env.BUNDLE_PACKING_REPLAY_DRY !== '1' || process.env.BUNDLE_NUMERIC_ID_REPLAY_DRY) return undefined
   return loadReviewedReplay(root, false)
 }
 

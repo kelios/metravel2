@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import vm from 'node:vm'
 import { transformSync, transformFromAstSync, types as t } from '@babel/core'
 import ts from 'typescript'
 
@@ -35,6 +36,25 @@ const evaluateRoot = (code: string, locale: string): Map<number, { value: string
   return result[`${locale}Catalog`] as ReturnType<typeof evaluateRoot>
 }
 
+const packedParts = (code: string) => {
+  const ast = ts.createSourceFile('catalog.ts', code, ts.ScriptTarget.Latest, true)
+  const declarations = ast.statements.flatMap(node => ts.isVariableStatement(node) ? [...node.declarationList.declarations] : [])
+  const root = declarations.find(node => ts.isIdentifier(node.name) && /^[a-z]{2}Catalog$/.test(node.name.text))
+  const call = root?.initializer
+  if (!call || !ts.isCallExpression(call) || !ts.isIdentifier(call.expression) || call.expression.text !== 'unpackDeferredCatalog' || call.arguments.length !== 2) throw new Error('Expected packed catalog')
+  const [encoded, values] = call.arguments
+  if (!ts.isStringLiteral(encoded) || !ts.isArrayLiteralExpression(values)) throw new Error('Expected literal packed data')
+  const bytes = Buffer.from(encoded.text, 'base64')
+  expect(bytes.length).toBe(values.elements.length * 4)
+  return { encoded, values, ast, hashes: Array.from({ length: values.elements.length }, (_, i) => bytes.readUInt32LE(i * 4)) }
+}
+const packedValueSource = (code: string, key: string) => {
+  const { hashes, values, ast } = packedParts(code)
+  const index = hashes.indexOf(hashTranslationKey(key))
+  if (index < 0) throw new Error('Missing packed key')
+  return values.elements[index].getText(ast)
+}
+
 type CatalogEntry = { value: string; plurals?: Record<string, string> }
 const RUNTIME_CATEGORIES = ['zero', 'one', 'two', 'few', 'many', 'other'] as const
 // What translate.web.ts renders for an entry: `forms[category] ?? forms.other ?? value`.
@@ -65,26 +85,25 @@ describe('production web locale catalog compilation', () => {
     expect(Object.entries(ordered).map(([namespace, entries]) => [namespace, Object.entries(entries)]))
       .toEqual(Object.entries(actualResources).map(([namespace, entries]) => [namespace, Object.entries(entries)]))
     const code = transformRoot(locale)
-    expect(code).toContain('const gameEntry =')
-    expect(code).toContain(`gameEntry(${hashTranslationKey('gameKitStatic:game.match.lead')},`)
-    const emittedAst = ts.createSourceFile('catalog.ts', code, ts.ScriptTarget.Latest, true)
-    expect(emittedAst.statements.some(ts.isImportDeclaration)).toBe(false)
+    expect(code).toContain('function unpackDeferredCatalog(')
+    const { ast, hashes } = packedParts(code)
+    expect(ast.statements.some(ts.isImportDeclaration)).toBe(false)
     expect(code).not.toContain('compileLocaleCatalog')
     const expected = compileLocaleCatalog(actualResources)
-    const factoryHashes: number[] = []
-    const collectFactoryCalls = (node: ts.Node) => {
-      if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'gameEntry') {
-        expect(node.arguments).toHaveLength(2)
-        const hash = node.arguments[0]
-        if (!ts.isNumericLiteral(hash)) throw new Error('Expected literal catalog hash')
-        factoryHashes.push(Number(hash.text))
-      }
-      ts.forEachChild(node, collectFactoryCalls)
-    }
-    collectFactoryCalls(emittedAst)
-    expect(factoryHashes).toEqual([...expected].filter(([, entry]) => !entry.plurals).map(([hash]) => hash))
+    expect(hashes).toEqual([...expected.keys()])
+    expect(hashes.some(hash => hash > 0x7fffffff)).toBe(true)
     const emitted = evaluateRoot(code, locale)
     expectSameRuntimeCatalog(emitted, expected, locale)
+    expect(new Set(emitted.values()).size).toBe(emitted.size)
+    const plurals = [...emitted.values()].flatMap(entry => entry.plurals ? [entry.plurals] : [])
+    expect(new Set(plurals).size).toBe(plurals.length)
+    // Same restricted standard VM globals as the static-shell boot catalog evaluator,
+    // no Node Buffer, browser atob, runtime import, or extra network dependency.
+    const sandbox: { exports: Record<string, unknown> } = { exports: {} }
+    const js = ts.transpileModule(code, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
+    vm.runInNewContext(js, sandbox, { timeout: 10000 })
+    const sandboxMap = sandbox.exports[`${locale}Catalog`] as ReturnType<typeof evaluateRoot>
+    expect(JSON.stringify([...sandboxMap])).toBe(JSON.stringify([...emitted]))
     for (const [namespace, entries] of Object.entries(actualResources)) {
       for (const [key, value] of Object.entries(entries)) {
         expect(emitted.get(hashTranslationKey(`${namespace}:${key}`))?.value).toBe(value)
@@ -155,7 +174,7 @@ describe('production web locale catalog compilation', () => {
     expect(onlyCommon.split(value)).toHaveLength(3)
   })
 
-  it('uses the entry factory for all namespaces without expanding pooling or sharing records', () => {
+  it('packs entries for all namespaces without expanding pooling or sharing records', () => {
     const value = 'A long repeated primitive for actual game and map labels.'
     const source = { gamesStatic: { first: value, second: value, noun: value, noun_other: 'many' },
       gameKitStatic: { first: value }, adventStatic: { first: value }, map: { first: value },
@@ -163,13 +182,13 @@ describe('production web locale catalog compilation', () => {
     const code = emit('en', source)
     const map = evaluateRoot(code, 'en')
     expect([...map]).toEqual([...compileLocaleCatalog(source)])
-    expect(code).toContain(`gameEntry(${hashTranslationKey('gamesStatic:first')}, sharedText[0])`)
-    expect(code).toContain(`gameEntry(${hashTranslationKey('gameKitStatic:first')}, "${value}")`)
-    expect(code).toContain(`gameEntry(${hashTranslationKey('map:first')}, sharedText[0])`)
-    expect(code).toContain(`gameEntry(${hashTranslationKey('common:first')}, "${value}")`)
-    expect(code).toContain(`gameEntry(${hashTranslationKey('travel:first')}, "${value}")`)
-    expect(code).not.toContain(`gameEntry(${hashTranslationKey('gamesStatic:noun')},`)
-    expect(code).not.toContain(`gameEntry(${hashTranslationKey('common:noun')},`)
+    expect(packedValueSource(code, 'gamesStatic:first')).toBe('sharedText[0]')
+    expect(packedValueSource(code, 'gameKitStatic:first')).toBe(`"${value}"`)
+    expect(packedValueSource(code, 'map:first')).toBe('sharedText[0]')
+    expect(packedValueSource(code, 'common:first')).toBe(`"${value}"`)
+    expect(packedValueSource(code, 'travel:first')).toBe(`"${value}"`)
+    expect(packedValueSource(code, 'gamesStatic:noun')).toContain('plurals:')
+    expect(packedValueSource(code, 'common:noun')).toContain('plurals:')
     const first = map.get(hashTranslationKey('gamesStatic:first'))!
     const others = ['gamesStatic:second', 'gameKitStatic:first', 'adventStatic:first', 'map:first',
       'common:first', 'travel:first'].map(key => map.get(hashTranslationKey(key))!)
@@ -191,8 +210,22 @@ describe('production web locale catalog compilation', () => {
       'gamesStatic:other': { key: value + ' Last value.' } }
     const code = emit('en', source)
     expect(code.split(value)).toHaveLength(3) // scoped shared copy + unscoped colliding entry
-    expect(code).toContain(`gameEntry(${hashTranslationKey('gamesStatic:other:key')}, "${value} Last value.")`)
+    expect(packedValueSource(code, 'gamesStatic:other:key')).toBe(`"${value} Last value."`)
     expect([...evaluateRoot(code, 'en')]).toEqual([...compileLocaleCatalog(source)])
+  })
+
+  it('rejects malformed length, alphabet, padding and duplicate packed keys in the emitted decoder', () => {
+    const code = emit('en', { common: { a: 'first', b: 'second' } })
+    const { encoded, hashes } = packedParts(code)
+    const raw = Buffer.alloc(8)
+    raw.writeUInt32LE(hashes[0], 0)
+    raw.writeUInt32LE(hashes[0], 4)
+    const replaceEncoded = (value: string) => code.slice(0, encoded.getStart()) + JSON.stringify(value) + code.slice(encoded.getEnd())
+    const invalidPaddingBits = encoded.text.slice(0, -2) + 'B=' // 8-byte payload ends with one '='; low two pad bits must be zero
+    for (const bad of [encoded.text.slice(1), '!' + encoded.text.slice(1), invalidPaddingBits, raw.toString('base64')]) {
+      expect(() => evaluateRoot(replaceEncoded(bad), 'en')).toThrow('Invalid packed catalog')
+    }
+    expect([...evaluateRoot(emit('en', {}), 'en')]).toEqual([])
   })
 
   it.each([

@@ -1,38 +1,38 @@
 {
   "schema": "reviewed-stable-numeric-lineage-v2",
   "task": 5353,
-  "release_sha": "bad917cc298ceb1019b3a5be75e549b8497bbc2a",
-  "previous_reference_sha256": "9d6f0f71df60ef1c4a2c69139987f4cbbee94a0c75b11f3130f735941afedc81",
-  "published_marker_sha256": "04ada5bafad9f31880dab88ba079f9e0885b54b6c006f3b22cf9903d57a8e107",
-  "published_log_name": "prod-bad917cc2-20261223T004546Z.log",
+  "release_sha": "787b48b6836324e8b9a533438e5f696baa7c43d7",
+  "previous_reference_sha256": "af7fe4a060534ec86f1002dbb991291b02d0d16095c6b9f794b481784916cb5c",
+  "published_marker_sha256": "b4b4b856cae4d855722dd58b616acc353f971b2662bc56b69f3e052217b40d8e",
+  "published_log_name": "prod-787b48b68-20261223T012049Z.log",
   "variants": {
     "assistant-off": {
-      "source_sha": "bad917cc298ceb1019b3a5be75e549b8497bbc2a",
-      "build_run_id": "2690fbecd8cabc8c2ba9655e1cca6cbd",
-      "manifest_sha256": "173b3bd7c681c6f1abaffdef1007572f7925231fc4c116fb9455a5b4e4cee698",
-      "report_sha256": "51677db1dffe8f103d2b019f152cb1c8bc67013a3aadf7a7020c6e403cbc98b2",
-      "graph_sha256": "3b1dfeec104962febb6065098880d9af29f9fbea04b55cb9834dd790fb87cb84",
+      "source_sha": "787b48b6836324e8b9a533438e5f696baa7c43d7",
+      "build_run_id": "8f1d398e72c80e39e380060ab25c6bca",
+      "manifest_sha256": "5531efd68ba241046f159f172bcb686a957953a2e8213a93e914646869c1f940",
+      "report_sha256": "11f9388157738d70fdc651c1a53a3c734c34b92d4cab6c9965072ecadc0b4b93",
+      "graph_sha256": "51ae556e01c2f5618f52c231831d075ed08a9a2265f5c8c187fd02f94f983adf",
       "graph_bytes": 3387024,
-      "numeric_id_sha256": "0e4ecb752d32c1a8845f530f29c064b0d0ca926a00d6c674a1ed77ec87fdd139",
+      "numeric_id_sha256": "865fef91cf212d0d4f61a4b7e998281b3d204363ac30a4866af4c047daf2770b",
       "numeric_id_bytes": 725941,
-      "archive": "bad917cc298ceb1019b3a5be75e549b8497bbc2a-20261223T005028718Z-22383",
-      "prepublication_sha256": "b50cd9e740a0c577b0884b83417e5ff24fb32edf7ef080be8a8a57ab8e93f9bb",
-      "budget_sha256": "4014daca4d7fd6b261c2c9f68033f3158d8b9ea2c1b45fad044086cfd4cccb39",
-      "emission_sha256": "f182de7326d48e89d4df2522f149a5b4c49e51817b335a7067aa0c555bee49ec"
+      "archive": "787b48b6836324e8b9a533438e5f696baa7c43d7-20261223T012555567Z-97992",
+      "prepublication_sha256": "e27b2b860b0bcfb4332b83de9b5fdf045e254a6a819cbe9c84a9573f1135b538",
+      "budget_sha256": "b84950319900ab51b7d0a6678c178ed3a368f80c0a9e2ca7140b336b9fc576a2",
+      "emission_sha256": "7982f39612871ac8083f8cec8a36ca2789fb99949cc2928ab011d560e46cb8e1"
     },
     "assistant-on": {
-      "source_sha": "bad917cc298ceb1019b3a5be75e549b8497bbc2a",
-      "build_run_id": "39c92845239a04a7e686a0340edbdbfd",
-      "manifest_sha256": "176b15ec7a496dcf3579ce28b3e6f4683cc82bbcab23a01f0693d6e678a381cc",
-      "report_sha256": "fc58aa505ccf1cbc6088891d66ebb95caaaad4df36b324331a6d27c00d295d38",
-      "graph_sha256": "07033d40a9491579f25625c3be97a0403a3003042dd981552d8a59ab577e5d70",
+      "source_sha": "787b48b6836324e8b9a533438e5f696baa7c43d7",
+      "build_run_id": "4396809e7ea09eb29c06c2a06a9dd829",
+      "manifest_sha256": "5cd769b46ec0a3f4d3dcf3fc51a0e17ccd4a20c85dc61f0a2741d0e4a585e719",
+      "report_sha256": "7f11fdf939b33d3ebf52a413f589450997ed7dc776de5ffdd98d27905b12ae7f",
+      "graph_sha256": "857291abb05730722d0f551956ea95c78c909b3e299d3157b25530a06ccf1fe6",
       "graph_bytes": 3408656,
-      "numeric_id_sha256": "ca0868d363c1988f5cf4e26492716c28bb032593514c9d395eb9bbe6a334ceee",
+      "numeric_id_sha256": "bb7748e8f285555dce348df8d69bb1bb906617e5ca3d1853dbfed532c82df0fb",
       "numeric_id_bytes": 732780,
-      "archive": "bad917cc298ceb1019b3a5be75e549b8497bbc2a-20261223T003956182Z-65006",
-      "prepublication_sha256": "61b72049d4b16e785d86930d52a4f57be147887d88ba43a5973db7c7767dfbf2",
-      "budget_sha256": "62ad1f1d9bce727a5a9f1d007628148012aa4aa85745e332cf7369e49df4df38",
-      "emission_sha256": "60b077d038ba2dfb5f8c55dc97c17cdb86af69280f7a2041ee51691ff5cd7c32"
+      "archive": "787b48b6836324e8b9a533438e5f696baa7c43d7-20261223T011558985Z-73320",
+      "prepublication_sha256": "603b576cb0c84af6465e91909e39f7da8d6225be547fe0c40e131241edca07ef",
+      "budget_sha256": "9597e2fa5a2e993989e9ce148a7821166c91486f70a407dd37f02d67ef36263f",
+      "emission_sha256": "563b971f641f5bfeb5500de8b2e184fc8a6986227734436c28b998b14d928955"
     }
   }
 }

@@ -593,7 +593,7 @@ function stablePreferencesForGroups(groups, match, reservedOwners) {
  * @param options.routeForeignBudgetBytes foreign shared bytes a route may receive; negative: merge identical sets only
  * @param options.stats optional `{ quotes, candidates }` counters of the budget merge, incremented in place
  * @param options.routeLazyScreens `[route, screen]` path pairs relative to the root (default: ROUTE_EAGER_LAZY_SCREENS)
- * @param options.stableReference explicit independently verified graph+roots; absent in normal builds until separate activation
+ * @param options.stableReference explicit independently verified graph+roots for tests; canonical stable releases load from accepted numeric lineage
  * @returns the plan with `chunks` and `requiredChunksByEntryPath` replaced
  */
 function mergeGranularChunkPlan(plan, context, { routeForeignBudgetBytes = ROUTE_FOREIGN_BUDGET_BYTES, appDir, stats, routeLazyScreens, stableReference } = {}) {
@@ -733,7 +733,10 @@ function mergeGranularChunkPlan(plan, context, { routeForeignBudgetBytes = ROUTE
   // One bounded extra plan only after ordinary/rescue selection. The graph
   // is a soft preference, not authority to change request/foreign/payload pins.
   // Real canonical off/on guards still measure the exact selected output.
-  if (stableReference === undefined && process.env.BUNDLE_PACKING_REPLAY_DRY === '1') {
+  if (stableReference === undefined) {
+    // The loader is inert outside a canonical run. A committed stable numeric
+    // release obtains its packing preference from the same verified lineage;
+    // no ambient dry flag or independent packing descriptor is needed.
     stableReference = require('./granularPackingReplayReceipt').loadStablePackingReplay(root)
   }
   if (stableReference && pins && routeForeignBudgetBytes >= 0) {
@@ -741,9 +744,13 @@ function mergeGranularChunkPlan(plan, context, { routeForeignBudgetBytes = ROUTE
       const match = packingReference.matchStablePackingGroups(plan, stableReference.roots, stableReference.graph)
       const preference = match && stablePreferencesForGroups(identical, match, reservedOwners)
       if (preference) {
-        const candidate = pack(false, false, preference.labels)
         const zero = routes.map(() => 0)
         const baselineRequests = plannedRequestDeficits(packedChunks, [], zero, delivery)
+        const hardPressure = baselineRequests.some((count, index) => count > pins[index])
+        // One additional bounded attempt, prioritizing hard deficits if the
+        // ordinary/rescue plans still exceed them. Never spend extra foreign
+        // bytes or relax the per-entry/request checks below.
+        const candidate = pack(hardPressure, hardPressure, preference.labels)
         const candidateRequests = plannedRequestDeficits(candidate, [], zero, delivery)
         const currentPlan = { ...plan, routeLazyScreens: lazyScreens }
         const baseline = withChunkRequirements(currentPlan, packedChunks)
@@ -754,7 +761,9 @@ function mergeGranularChunkPlan(plan, context, { routeForeignBudgetBytes = ROUTE
             candidateRequests.every((count, index) => count <= baselineRequests[index] && count <= pins[index]) &&
             preference.score(proposed) > preference.score(baseline)) {
           packedChunks = candidate
-          if (process.env.BUNDLE_PACKING_REPLAY_DRY === '1') console.info('[granular-chunks] dry stable packing candidate selected')
+          console.info(process.env.BUNDLE_PACKING_REPLAY_DRY === '1'
+            ? '[granular-chunks] dry stable packing candidate selected'
+            : '[granular-chunks] reviewed stable packing preference selected')
         }
       }
     } catch { /* Optional reference cannot replace a valid ordinary plan. */ }

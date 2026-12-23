@@ -210,7 +210,7 @@ function artifact(root,canonicalRoot,row,variant,prior,replay,fullClient,descrip
   assert(measured.length > 0 && measured.every(([name,sizes]) => safeName(name) && !name.includes('/')
     && manifest.files[JS_PREFIX+name]?.raw === sizes.raw)
     && files.filter(([name]) => name.startsWith(JS_PREFIX)).length === measured.length)
-  return { row,ledger,context }
+  return { row,ledger,context,graph:graph.graph }
 }
 // A policy commit is only a candidate, not an accepted production release.
 // Bind the exact reviewed first accepted tip and the two known predecessor
@@ -286,6 +286,9 @@ function verifyNumericLineage({root,canonicalRoot,current,receipt,roots}) {
   // dotenv/budget contract, but its assistant flag and effective env differ.
   for (const item of Object.values(previous)) for (const key of ['node','toolchain_fingerprint','prod_env_fingerprint','budget_fingerprint'])
     assert(item.context[key] === current[key])
-  return { roots,rows:selected.ledger.rows,referenceSha256:selected.row.numeric_id_sha256,referenceSource:selected.row.source_sha }
+  return { roots,rows:selected.ledger.rows,referenceSha256:selected.row.numeric_id_sha256,referenceSource:selected.row.source_sha,
+    // The chosen variant's graph was already bound to the accepted immutable
+    // ledger, actual client bytes, report and publication proof above.
+    packingReference: { roots,graph:selected.graph,referenceSource:selected.row.source_sha,graphSha256:selected.row.graph_sha256 } }
 }
 module.exports = { SCHEMA, FIRST_ACCEPTED_SHA, FIRST_UNBOUND_SHA, FIRST_PREPUBLICATION_SHA, immutablePrefix, descriptorShape, verifyFirstAccepted, verifySkippedUnbound, verifyNumericLineage }

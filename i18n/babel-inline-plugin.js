@@ -4,6 +4,7 @@ const fs = require('fs')
 const path = require('path')
 const ts = require('typescript')
 const crypto = require('crypto')
+const { parse } = require('@babel/parser')
 const { compileLocaleCatalog, hashTranslationKey } = require('./catalogCompiler')
 
 const cache = new Map()
@@ -409,6 +410,56 @@ const pruneUnreachablePlurals = (locale, entry) => {
   return { value: entry.value, plurals }
 }
 
+// Pack the existing unsigned Map keys in their exact insertion order. Each
+// locale keeps its own vector, so no extra shared chunk/request is introduced.
+const encodeDeferredCatalogHashes = (entries) => {
+  const bytes = Buffer.alloc(entries.length * 4)
+  for (let index = 0; index < entries.length; index++) {
+    const hash = entries[index][0]
+    if (!Number.isInteger(hash) || hash < 0 || hash > 0xffffffff) throw new Error('Invalid deferred catalog hash')
+    bytes.writeUInt32LE(hash, index * 4)
+  }
+  return bytes.toString('base64')
+}
+
+// Emitted verbatim into each production-web deferred module. A small local
+// decoder, not a browser-global atob or a runtime dependency: the existing
+// post-export boot-subset VM has neither Buffer nor atob. No translation or
+// record sharing is introduced, and every key is recovered unsigned.
+function unpackDeferredCatalog(encoded, values) {
+  const bytes = values.length * 4
+  const padding = (3 - bytes % 3) % 3
+  const end = encoded.length - padding
+  if (encoded.length !== Math.ceil(bytes / 3) * 4 || encoded.slice(end) !== '='.repeat(padding)) {
+    throw new Error('Invalid packed catalog length')
+  }
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
+  const result = new Map()
+  let bits = 0, acc = 0, word = 0, written = 0, row = 0
+  for (let index = 0; index < end; index++) {
+    const digit = alphabet.indexOf(encoded[index])
+    if (digit < 0) throw new Error('Invalid packed catalog digit')
+    acc = (acc << 6) | digit
+    bits += 6
+    if (bits >= 8) {
+      bits -= 8
+      word |= ((acc >>> bits) & 255) << ((written % 4) * 8)
+      written++
+      if (written % 4 === 0) {
+        const hash = word >>> 0
+        if (row >= values.length || result.has(hash)) throw new Error('Invalid packed catalog key')
+        const value = values[row++]
+        result.set(hash, typeof value === 'string' ? { value } : value)
+        word = 0
+      }
+    }
+    // Retain only the not-yet-consumed bits and verify canonical padding below.
+    acc &= (1 << bits) - 1
+  }
+  if (written !== bytes || row !== values.length || acc !== 0) throw new Error('Invalid packed catalog data')
+  return result
+}
+
 // Game, quest and map labels (including explicit plural suffixes) often carry
 // identical copy. Share immutable repeated strings in the deferred module
 // while preserving the exact Map order and every independent plural object.
@@ -443,32 +494,28 @@ const buildDeferredCatalogBody = (t, locale, resources) => {
   const literal = (value) => indices.has(value)
     ? t.memberExpression(t.cloneNode(pool), t.numericLiteral(indices.get(value)), true)
     : t.valueToNode(value)
-  const factory = t.identifier('gameEntry')
   const emit = ([hash, entry]) => {
-    if (!entry.plurals) {
-      return t.callExpression(t.cloneNode(factory), [t.numericLiteral(hash),
-        sharedKeys.has(hash) ? literal(entry.value) : t.valueToNode(entry.value)])
-    }
+    if (!entry.plurals) return sharedKeys.has(hash) ? literal(entry.value) : t.valueToNode(entry.value)
     if (!sharedKeys.has(hash) || ![entry.value, ...Object.values(entry.plurals || {})].some(value => indices.has(value))) {
-      return t.valueToNode([hash, entry])
+      return t.valueToNode(entry)
     }
-    const fields = [t.objectProperty(t.identifier('value'), literal(entry.value))]
-    if (entry.plurals) fields.push(t.objectProperty(t.identifier('plurals'), t.objectExpression(
-      Object.entries(entry.plurals).map(([key, value]) => t.objectProperty(t.identifier(key), literal(value))),
-    )))
-    return t.arrayExpression([t.numericLiteral(hash), t.objectExpression(fields)])
+    return t.objectExpression([
+      t.objectProperty(t.identifier('value'), literal(entry.value)),
+      t.objectProperty(t.identifier('plurals'), t.objectExpression(
+        Object.entries(entry.plurals).map(([key, value]) => t.objectProperty(t.identifier(key), literal(value))),
+      )),
+    ])
   }
   const body = values.length
     ? [t.variableDeclaration('const', [t.variableDeclarator(pool, t.valueToNode(values))])]
     : []
-  if (entries.some(([, entry]) => !entry.plurals)) {
-    const hash = t.identifier('hash'), value = t.identifier('value')
-    body.push(t.variableDeclaration('const', [t.variableDeclarator(factory, t.arrowFunctionExpression(
-      [hash, value], t.arrayExpression([t.cloneNode(hash), t.objectExpression([t.objectProperty(t.identifier('value'), t.cloneNode(value), false, true)])]),
-    ))]))
-  }
+  // The decoder body is fixed compiler-owned source, not a resource string.
+  // Reparse it as a new AST per transform so Babel/Metro may minify normally.
+  body.push(...parse(unpackDeferredCatalog.toString()).program.body)
   body.push(t.exportNamedDeclaration(t.variableDeclaration('const', [t.variableDeclarator(
-    t.identifier(`${locale}Catalog`), t.newExpression(t.identifier('Map'), [t.arrayExpression(entries.map(emit))]),
+    t.identifier(`${locale}Catalog`), t.callExpression(t.identifier('unpackDeferredCatalog'), [
+      t.stringLiteral(encodeDeferredCatalogHashes(entries)), t.arrayExpression(entries.map(emit)),
+    ]),
   )])))
   return body
 }

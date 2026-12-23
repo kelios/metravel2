@@ -5,7 +5,8 @@ const childProcess = require('node:child_process')
 const crypto = require('node:crypto')
 const packing = require('../../scripts/lib/granularPackingReference')
 require('../../scripts/lib/granularNumericIdEvidence')
-require('../../scripts/lib/granularNumericReleasePolicy')
+const releasePolicy = require('../../scripts/lib/granularNumericReleasePolicy')
+const lineage = require('../../scripts/lib/granularNumericLineage')
 const evidence = require('../../scripts/lib/productionBundleEvidence')
 const toolchain = require('../../scripts/lib/metroCacheInputs')
 
@@ -149,6 +150,30 @@ describe('reviewed dry stable packing replay receipt', () => {
     files.set(numericDescriptor,bytes(pair));committed=files.get(numericDescriptor)!
     expect(loadStableNumericReplay(root)).toBeUndefined()
   })
+  it('uses the required selected numeric-lineage graph without either dry flag', () => {
+    const { numericDescriptor,pair,ledger }=numericReceipt()
+    delete process.env.BUNDLE_NUMERIC_ID_REPLAY_DRY
+    const receipt = { ...pair, schema:lineage.SCHEMA }
+    files.set(numericDescriptor,bytes(receipt));committed=files.get(numericDescriptor)!
+    const graph = JSON.parse(files.get(graphPath)!.toString()).graph
+    const packingReference = { roots: { projectRoot:root,dependencyRoot:current.layout.dependency_root },
+      graph,referenceSource:sha,graphSha256:pair.variants['assistant-off'].graph_sha256 }
+    jest.spyOn(releasePolicy,'resolveNumericReplayMode').mockReturnValue({mode:'stable'})
+    const verify = jest.spyOn(lineage,'verifyNumericLineage').mockReturnValue({
+      roots:packingReference.roots,rows:ledger.rows,referenceSource:sha,packingReference,
+    })
+    expect(loadStablePackingReplay(root)).toEqual(packingReference)
+    expect(verify).toHaveBeenCalledWith({root,canonicalRoot:canonical,current,receipt,roots:packingReference.roots})
+    expect(process.env.BUNDLE_PACKING_REPLAY_DRY).toBeUndefined()
+    expect(process.env.BUNDLE_NUMERIC_ID_REPLAY_DRY).toBeUndefined()
+    verify.mockImplementationOnce(() => { throw new Error('invalid accepted variant proof') })
+    expect(() => loadStablePackingReplay(root)).toThrow('Required stable numeric reference unavailable')
+    verify.mockReturnValueOnce({referenceSource:sha,packingReference:{ ...packingReference,graph:null }})
+    expect(() => loadStablePackingReplay(root)).toThrow('Unverified packing reference')
+    verify.mockReturnValueOnce({referenceSource:sha,packingReference:{ ...packingReference,referenceSource:'f'.repeat(40) }})
+    expect(() => loadStablePackingReplay(root)).toThrow('Unverified packing reference')
+  })
+
   it('is absent by default without reading any archive', () => {
     delete process.env.BUNDLE_PACKING_REPLAY_DRY
     expect(loadStablePackingReplay(root)).toBeUndefined()

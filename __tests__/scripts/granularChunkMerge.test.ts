@@ -1643,7 +1643,7 @@ describe('request pin of a route that delivers its lazy screen (#3370)', () => {
   })
 })
 
-describe('#5344 explicit stable shared packing preference (not automatically enrolled)', () => {
+describe('#5344 reviewed stable shared packing preference', () => {
   const roots = { projectRoot: ROOT, dependencyRoot: at('node_modules') }
   // The actual planner only activates hard request pins when the graph
   // represents a byte-pinned route. Model the production contract here.
@@ -1702,4 +1702,37 @@ describe('#5344 explicit stable shared packing preference (not automatically enr
         .toEqual(snapshotPlan(normal))
     })
   })
+  it('selects the same reviewed plan through the canonical loader without an injected reference', async () => {
+    await withPolicy(policy, async () => {
+      const previous = mergeGranularChunkPlan(input(), context, { routeForeignBudgetBytes: 4000, stableReference: undefined })
+      const graph = capture(previous)
+      const loader = require('../../scripts/lib/granularPackingReplayReceipt')
+      const load = jest.spyOn(loader, 'loadStablePackingReplay').mockReturnValue({ roots, graph })
+      try {
+        const automatic = mergeGranularChunkPlan(input(true), context, { routeForeignBudgetBytes: 4000 })
+        const explicit = mergeGranularChunkPlan(input(true), context, { routeForeignBudgetBytes: 4000, stableReference: { roots, graph } })
+        expect(snapshotPlan(automatic)).toEqual(snapshotPlan(explicit))
+        expect(chunkOf(automatic, 'shared/a.ts')).toBe(chunkOf(automatic, 'shared/b.ts'))
+        expect(load).toHaveBeenCalledTimes(1)
+        expect(load).toHaveBeenCalledWith(ROOT)
+        load.mockImplementationOnce(() => { throw new Error('Required stable numeric reference unavailable') })
+        expect(() => mergeGranularChunkPlan(input(true), context, { routeForeignBudgetBytes: 4000 }))
+          .toThrow('Required stable numeric reference unavailable')
+      } finally { load.mockRestore() }
+    })
+  })
+
+  it('never replaces an impossible hard-pin plan with a preference that still breaches it', async () => {
+    const graph = await withPolicy(policy, async () => capture(
+      mergeGranularChunkPlan(input(), context, { routeForeignBudgetBytes: 4000 })))
+    // The isolated app index route requires the initial runtime and its own
+    // facade; a one-request hard limit cannot be rescued by merging lazy atoms.
+    const impossible = { ...policy, maxRequestsByRoute: { 'index.html': 1 } }
+    await withPolicy(impossible, async () => {
+      const ordinary = mergeGranularChunkPlan(input(true), context, { routeForeignBudgetBytes: 4000 })
+      const attempted = mergeGranularChunkPlan(input(true), context, { routeForeignBudgetBytes: 4000, stableReference: { roots, graph } })
+      expect(snapshotPlan(attempted)).toEqual(snapshotPlan(ordinary))
+    })
+  })
+
 })
