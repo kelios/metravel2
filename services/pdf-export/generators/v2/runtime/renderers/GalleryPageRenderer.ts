@@ -2,6 +2,12 @@ import type { TravelForBook } from '@/types/pdf-export'
 import type { GalleryLayout } from '@/types/pdf-gallery'
 import {pickBestRowPartition} from './justifiedGalleryPartition'
 import {fitPolaroidImageHeightMm, polaroidCaptionBlockMm} from './polaroidPrintFit'
+import {
+  gridCaptionTextMm,
+  layoutReadableCaptionPage,
+  legacyCaptionGridFits,
+  splitReadableCaptionPages,
+} from './captionGridFit'
 import {resolveGalleryLayoutPolicy} from '../galleryLayoutPolicy'
 import { calculateOptimalColumns } from '@/types/pdf-gallery'
 import { escapeHtml, type RuntimeRenderContext, buildRunningHeader, getImageFilterStyle } from './renderHelpers'
@@ -35,6 +41,7 @@ export interface RuntimeGalleryPortionContext {
 export class RuntimeGalleryRenderer {
   private imageAspects: Map<string, number> = new Map()
   private portionContext?: RuntimeGalleryPortionContext
+  private captionGridExpanded = false
 
   constructor(private ctx: RuntimeRenderContext) {}
 
@@ -87,19 +94,28 @@ export class RuntimeGalleryRenderer {
     )
     const contentWidthMm = Math.max(100, PAGE_WIDTH_MM - pagePaddingMm * 2)
 
-    const chunks: GalleryPagePhoto[][] = []
-    for (let start = 0; start < photos.length; start += photosPerPage) {
-      chunks.push(photos.slice(start, start + photosPerPage))
-    }
+    const plans = this.planCaptionAwarePages({
+      photos,
+      layout,
+      showCaptions,
+      photosPerPage,
+      contentWidthMm,
+      contentHeightMm: availableContentHeightMm,
+      gapMm,
+    })
 
+    this.captionGridExpanded = plans.some((plan) => plan.fullCaptions)
     const totalPhotos = portionContext?.totalPhotos ?? photos.length
     const useFramedGrid = layout === 'collage' || layout === 'polaroid'
 
-    return chunks.map((pagePhotos, pageIndex) => {
+    let photoCursor = portionContext?.startIndex ?? 0
+    return plans.map((plan, pageIndex) => {
+      const pagePhotos = plan.photos
       const pageNumber = startPageNumber + pageIndex
       const isFirstGalleryPage = pageIndex === 0 && (portionContext?.startIndex ?? 0) === 0
 
-      const globalStartIndex = (portionContext?.startIndex ?? 0) + pageIndex * photosPerPage
+      const globalStartIndex = photoCursor
+      photoCursor += pagePhotos.length
       const rangeStart = globalStartIndex + 1
       const rangeEnd = Math.min(globalStartIndex + pagePhotos.length, totalPhotos)
 
@@ -192,6 +208,7 @@ export class RuntimeGalleryRenderer {
             gapMm,
             globalStartIndex,
             showCaptions,
+            fullCaptions: plan.fullCaptions,
           })
 
       return `
@@ -222,9 +239,13 @@ export class RuntimeGalleryRenderer {
     gapMm: number
     globalStartIndex: number
     showCaptions: boolean
+    fullCaptions?: boolean
   }): string {
-    const { pagePhotos, contentWidthMm, contentHeightMm, gapMm, globalStartIndex, showCaptions } = params
-    const { rows, rowHeights } = pickBestRowPartition(
+    const { pagePhotos, contentWidthMm, contentHeightMm, gapMm, globalStartIndex, showCaptions, fullCaptions } = params
+    const readable = fullCaptions
+      ? layoutReadableCaptionPage(pagePhotos, contentWidthMm, contentHeightMm, gapMm)
+      : null
+    const { rows, rowHeights } = readable ?? pickBestRowPartition(
       pagePhotos,
       contentWidthMm,
       contentHeightMm,
@@ -241,7 +262,7 @@ export class RuntimeGalleryRenderer {
           .map((photo) => {
             const globalIndex = globalStartIndex + photoOffset
             photoOffset += 1
-            return this.renderJustifiedPhoto(photo, photo.aspect * rowHeightMm, rowHeightMm, globalIndex, showCaptions)
+            return this.renderJustifiedPhoto(photo, photo.aspect * rowHeightMm, rowHeightMm, globalIndex, showCaptions, fullCaptions)
           })
           .join('')
         const marginBottom = rowIndex === rows.length - 1 ? 0 : gapMm
@@ -274,12 +295,26 @@ export class RuntimeGalleryRenderer {
     widthMm: number,
     heightMm: number,
     globalIndex: number,
-    showCaptions: boolean
+    showCaptions: boolean,
+    fullCaptions?: boolean,
   ): string {
     const { colors } = this.ctx.theme
     const borderRadiusValue = this.increaseBorderRadius(this.ctx.theme.blocks.borderRadius, 2)
     const caption = showCaptions ? photo.caption : undefined
-    const captionHtml = caption
+    const fullCaptionHtml = caption && fullCaptions && !this.portionContext ? `
+        <figcaption class="gallery-caption-full" style="
+          min-height: ${gridCaptionTextMm(caption, widthMm).toFixed(2)}mm;
+          margin-top: ${CAPTION_GAP_MM}mm;
+          overflow: visible;
+          overflow-wrap: anywhere;
+          white-space: normal;
+          font-size: 7.5pt;
+          line-height: 1.3;
+          text-align: center;
+          color: ${colors.textSecondary || '#666'};
+          font-family: ${this.ctx.theme.typography.bodyFont};
+        ">${escapeHtml(caption)}</figcaption>` : ''
+    const captionHtml = fullCaptionHtml || (caption
       ? this.portionContext ? this.renderCompleteCaption(caption, globalIndex) : `
         <figcaption style="
           height: ${CAPTION_BLOCK_MM - CAPTION_GAP_MM}mm;
@@ -291,7 +326,7 @@ export class RuntimeGalleryRenderer {
           color: ${colors.textSecondary || '#666'};
           font-family: ${this.ctx.theme.typography.bodyFont};
         ">${escapeHtml(caption)}</figcaption>`
-      : ''
+      : '')
 
     return `
       <figure class="gallery-photo-frame" style="margin: 0; width: ${widthMm.toFixed(2)}mm; flex: 0 0 auto; min-width: 0;${this.portionContext ? ' position: relative;' : ''}">${this.portionContext && this.ctx.settings?.captionPosition === 'top' ? `\n        ${captionHtml}` : ''}
@@ -557,6 +592,50 @@ export class RuntimeGalleryRenderer {
       .join('')
 
     return `<div style="${gridContainerStyle}">${itemsHtml}</div>`
+  }
+
+  private planCaptionAwarePages(input: {
+    photos: GalleryPagePhoto[]
+    layout: GalleryLayout
+    showCaptions: boolean
+    photosPerPage: number
+    contentWidthMm: number
+    contentHeightMm: number
+    gapMm: number
+  }): Array<{ photos: GalleryPagePhoto[]; fullCaptions: boolean }> {
+    const chunks: GalleryPagePhoto[][] = []
+    const pageSize = Math.max(1, input.photosPerPage)
+    for (let start = 0; start < input.photos.length; start += pageSize) {
+      chunks.push(input.photos.slice(start, start + pageSize))
+    }
+    const legacy = chunks.map((pagePhotos) => ({ photos: pagePhotos, fullCaptions: false }))
+    if (input.layout !== 'grid' || !input.showCaptions || !input.photos.some((photo) => photo.caption?.trim())) {
+      return legacy
+    }
+    let expanded = false
+    const plans: Array<{ photos: GalleryPagePhoto[]; fullCaptions: boolean }> = []
+    for (const chunk of chunks) {
+      if (legacyCaptionGridFits(chunk, input.contentWidthMm, input.contentHeightMm, input.gapMm)) {
+        plans.push({ photos: chunk, fullCaptions: false })
+        continue
+      }
+      expanded = true
+      for (const page of splitReadableCaptionPages(chunk, input.contentWidthMm, input.contentHeightMm, input.gapMm)) {
+        plans.push({ photos: page.rows.flat(), fullCaptions: true })
+      }
+    }
+    return expanded ? plans : legacy
+  }
+
+  /** Page count for the TOC when a caption-bearing grid no longer matches the legacy chunking. */
+  captionGridPageCount(travel: TravelForBook): number | null {
+    const settings = this.ctx.settings
+    const layout = settings?.galleryLayout || 'grid'
+    if (layout !== 'grid' || settings?.showCaptions === false || settings?.captionPosition === 'none') return null
+    const captioned = (travel.gallery || []).some((item) => typeof item !== 'string' && !!item?.caption?.trim())
+    if (!captioned) return null
+    const pages = this.renderPages(travel, 1)
+    return this.captionGridExpanded ? pages.length : null
   }
 
   private parseMm(value: string | undefined, fallback: number): number {

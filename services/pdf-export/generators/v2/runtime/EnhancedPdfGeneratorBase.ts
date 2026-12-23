@@ -534,6 +534,7 @@ export class EnhancedPdfGeneratorBase {
       mapRoutes,
       getGalleryPhotosPerPage: (layout, totalPhotos, currentSettings) =>
         resolveGalleryLayoutPolicy(currentSettings,{mode:'toc-count',layout,totalPhotos}).photosPerPage,
+      countGalleryPages: (travel) => this.galleryRenderer.captionGridPageCount(travel),
     });
   }
 

@@ -83,8 +83,9 @@ export function buildTravelMeta(params: {
     totalPhotos: number,
     settings: BookSettings
   ) => number;
+  countGalleryPages?: (travel: TravelForBook) => number | null;
 }): TravelSectionMeta[] {
-  const { travels, settings, getGalleryPhotosPerPage, mapRoutes } = params;
+  const { travels, settings, getGalleryPhotosPerPage, mapRoutes, countGalleryPages } = params;
   const useSeparators = travels.length >= 3;
 
   // 1) Предварительный pass: вычисляем hasMap/locations, чтобы понять,
@@ -104,19 +105,23 @@ export function buildTravelMeta(params: {
       })
       .filter((url): url is string => !!url && url.trim().length > 0);
     const hasGallery = Boolean(settings.includeGallery && galleryPhotos.length);
-    const galleryPageCount = hasGallery
-      ? Math.max(
-          1,
-          Math.ceil(
-            galleryPhotos.length /
-              getGalleryPhotosPerPage(
-                (settings.galleryLayout || 'grid') as GalleryLayout,
-                galleryPhotos.length,
-                settings
-              )
+    const legacyGalleryPages = Math.max(
+      1,
+      Math.ceil(
+        galleryPhotos.length /
+          getGalleryPhotosPerPage(
+            (settings.galleryLayout || 'grid') as GalleryLayout,
+            galleryPhotos.length,
+            settings
           )
-        )
-      : 0;
+      )
+    )
+    const countedGalleryPages = hasGallery ? countGalleryPages?.(travel) : null
+    const galleryPageCount = !hasGallery
+      ? 0
+      : countedGalleryPages == null || countedGalleryPages === legacyGalleryPages
+        ? legacyGalleryPages
+        : countedGalleryPages
     const hasMap = Boolean(settings.includeMap && locations.length);
     return { travel, locations, hasGallery, hasMap, galleryPageCount };
   });
