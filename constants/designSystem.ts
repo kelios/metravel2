@@ -708,6 +708,9 @@ export function getThemedColors(isDark: boolean, season: SeasonalThemeId | null 
       isDark,
       seasonal,
     ),
+    // Status icon on the quest-map toolbar. The polyline keeps
+    // DESIGN_COLORS.questMap.route so light tiles do not change.
+    routeStatus: isDark ? '#0d9488' : DESIGN_COLORS.questMap.route,
     surfaceAlpha40: themedColorAlphaHex(
       'surface',
       MODERN_MATTE_PALETTE.surface,

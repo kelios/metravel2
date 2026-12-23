@@ -705,7 +705,7 @@ function QuestFullMap({
                 <Feather
                     name={pointsOnly ? 'map-pin' : routeGeometry.status === 'loading' ? 'loader' : routeIsRouted ? 'navigation' : 'alert-triangle'}
                     size={14}
-                    color={pointsOnly || routeIsRouted ? DESIGN_COLORS.questMap.route : routeGeometry.status === 'loading' ? colors.textMuted : colors.warningDark}
+                    color={pointsOnly || routeIsRouted ? colors.routeStatus : routeGeometry.status === 'loading' ? colors.textMuted : colors.warningDark}
                 />
                 <Text style={styles.routeStatusText} numberOfLines={2}>
                     {routeStatusText}
