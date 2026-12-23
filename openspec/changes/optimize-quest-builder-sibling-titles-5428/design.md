@@ -1,0 +1,7 @@
+## Design
+
+The existing builder decodes a private JSON bundle whenever a lazy property is read. Each detail page can read up to six sibling bundles only for their title. Keep all existing upfront validation and own detail reads. For an eligible sibling, memoize only a standalone UTF-16 title copy of at most 1024 code units, with at most 500 entries per locale. A standalone encoding round-trip prevents retaining a full private source string. An unusual/missing title keeps the original read behavior; no private bundle object is retained. The memo dies at the locale boundary. The original exact published/complete and locale fallback decisions remain in place. The already validated identity index is checked against the strict original city/slug comparison. City groups and their title ordering stay identical; sorting is performed once for detail links.
+
+## Measurement and acceptance
+
+Compare exact pinned packaged builders with identical regular-file synthetic input and the original 128 MiB heap and 1 MiB semi-space on Node 22.24.0. Validate full NDJSON byte parity, malformed unused input refusal, missing/unpublished/incomplete locale behavior, and full cohort scoring and spoiler regression. Compare CPU, elapsed time and RSS; separately label highly dense alias-collapse stress and explicit distinct-city production-shaped fixtures. This is diagnostic evidence on macOS and not a production Linux CPU claim. Production worker watcher/guest validation remains required; no budget or warning threshold changes. #5293 incremental architecture remains separate.

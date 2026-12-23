@@ -1,5 +1,5 @@
 const path = require('node:path');
-const { assertDistinctCityLandingMeta, assertPublicPageWithinBound, buildQuestWebProjection, MAX_PUBLIC_PAGE_BYTES, publicPageText } = require('@/scripts/lib/questWebProjection');
+const { assertDistinctCityLandingMeta, assertPublicPageWithinBound, buildQuestWebProjection, projectQuestWeb, MAX_PUBLIC_PAGE_BYTES, publicPageText } = require('@/scripts/lib/questWebProjection');
 const { loadSsgCatalogs } = require('@/i18n/babel-inline-plugin');
 const { scoreQuestPageLevel } = require('@/scripts/lib/questPageDepth');
 const { buildQuestCityLandingMeta } = require('@/utils/questSeo');
@@ -18,6 +18,59 @@ describe('immutable public quest projection', () => {
       expect(serialized).not.toContain(field);
     }
     expect(result.pages.find((page: { kind: string }) => page.kind === 'country').quality.indexable).toBe(false);
+  });
+
+  it('reuses only short sibling titles within the exact published locale without skipping full detail reads (#5428)', () => {
+    const source = questPrivateSnapshot();
+    const baseKey = '7/fixture-city-walk';
+    const names = ['Альфа', 'Бета', 'Гамма', 'Дельта', 'Эпсилон'];
+    const longTitle = 'x'.repeat(1025);
+    for (const [index, title] of names.entries()) {
+      const slug = `fixture-sibling-${index}`, key = `7/${slug}`;
+      source.catalog.push({ ...source.catalog[0], id: 100 + index, quest_id: slug, title });
+      const receipt = JSON.parse(JSON.stringify(source.source_snapshot.quests[0]));
+      receipt.quest_pk = 100 + index; receipt.quest_slug = slug;
+      if (index === 0) receipt.locales.pl.published = false;
+      if (index === 1) receipt.locales.pl.complete = false;
+      source.source_snapshot.quests.push(receipt);
+      for (const locale of questPublicLocales) {
+        const bundle = JSON.parse(JSON.stringify(source.bundles[locale][baseKey]));
+        bundle.id = 100 + index; bundle.quest_id = slug;
+        bundle.title = locale === 'ru' ? title : locale === 'en' && index === 4 ? longTitle : `${locale} title ${index}`;
+        bundle.steps.forEach((step: { story: string }) => {
+          step.story = step.story.replace(/[a-z]/g, (letter) => String.fromCharCode(97 + (letter.charCodeAt(0) - 97 + index + 1) % 26));
+        });
+        (source.bundles[locale] as Record<string, unknown>)[key] = bundle;
+      }
+    }
+    const expected = buildQuestWebProjection(source, catalogs);
+    const reads = new Map<string, number>(), pages: unknown[] = [];
+    const discovery = projectQuestWeb({ header: source, bundles: (locale: typeof questPublicLocales[number]) => {
+      const bundles = {};
+      for (const [key, bundle] of Object.entries(source.bundles[locale])) {
+        Object.defineProperty(bundles, key, { enumerable: true, get: () => {
+          const countKey = `${locale}:${key}`;
+          reads.set(countKey, (reads.get(countKey) ?? 0) + 1);
+          return JSON.parse(JSON.stringify(bundle));
+        } });
+      }
+      return bundles;
+    } }, catalogs, (page: unknown) => pages.push(page));
+    expect({ schema_version: 2, pages, discovery }).toEqual(expected);
+    for (const locale of ['be', 'uk', 'pl', 'en'] as const) {
+      for (const key of Object.keys(source.bundles[locale])) {
+        const count = reads.get(`${locale}:${key}`) ?? 0;
+        if (locale === 'pl' && ['7/fixture-sibling-0', '7/fixture-sibling-1'].includes(key)) expect(count).toBe(0);
+        else if (locale === 'en' && key === '7/fixture-sibling-4') expect(count).toBeGreaterThan(2); // over-budget titles retain old reads
+        else expect(count).toBe(key === baseKey ? 1 : 2); // warmed sibling still gets its own full detail read
+      }
+    }
+    const links = (locale: string) => expected.pages.find((entry: { kind: string; locale: string; quest_slug: string }) =>
+      entry.kind === 'detail' && entry.locale === locale && entry.quest_slug === 'fixture-city-walk').page.sections.find((part: { kind: string }) => part.kind === 'quest-links').items.slice(1);
+    expect(links('pl').map((entry: { title: string; lang: string | null }) => [entry.title, entry.lang])).toEqual([
+      ['Альфа', 'ru'], ['Бета', 'ru'], ['pl title 2', null], ['pl title 3', null], ['pl title 4', null],
+    ]);
+    expect(links('en').map((entry: { title: string }) => entry.title)).toEqual(['en title 0', 'en title 1', 'en title 2', 'en title 3', longTitle]);
   });
 
   // #4364: город без названия на локали приходит по-русски и давал title
