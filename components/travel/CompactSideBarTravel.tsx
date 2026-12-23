@@ -50,7 +50,7 @@ import { NavRow } from './compactSideBar/parts/NavRow'
 import { WeatherPlaceholder } from './compactSideBar/parts/WeatherPlaceholder'
 import { WidgetFallback } from './compactSideBar/parts/WidgetFallback'
 import { useLocaleRevision } from '@/i18n/useLocaleRevision'
-import { travelMonthLabel } from '@/utils/travelReferenceLabels'
+import { travelArticleWhen } from '@/utils/travelArticleWhen'
 import { translate as i18nT } from '@/i18n'
 import { showToast } from '@/utils/toast'
 import { resolveTravelAuthorId } from '@/utils/travelAuthorProfile'
@@ -158,10 +158,7 @@ function CompactSideBarTravel({
   )
 
   const userName = (travel as any).userName || ''
-  const whenLine = [travelMonthLabel(travel.monthName || '', useLocaleRevision()), (travel as any).year ?? '']
-    .map((v) => (v == null ? '' : String(v)))
-    .filter(Boolean)
-    .join(' ')
+  const whenLine = travelArticleWhen(travel, useLocaleRevision()).text
   const views = parseViews(travel)
 
   // #2127: одно сообщение на обе платформы — тост вместо блокирующего window.alert на web.

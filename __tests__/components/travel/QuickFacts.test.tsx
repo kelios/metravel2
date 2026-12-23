@@ -80,6 +80,12 @@ describe('QuickFacts', () => {
     expect(getByLabelText('С ребёнком')).toBeTruthy()
   })
 
+  it('shows the exact trip date instead of the month (#5308)', async () => {
+    const view = await render(<QuickFacts travel={{ ...baseTravel, trip_date: '2026-03-14' }} />)
+    expect(view.getByText('14 марта 2026 г.')).toBeTruthy()
+    expect(view.queryByText('Март 2024')).toBeNull()
+  })
+
   it('shows localized reference facts after an English UI switch', async () => {
     const view = await render(<QuickFacts travel={{ ...baseTravel, countryCode: 'pl' }} />)
     expect(view.getByText('Март 2024')).toBeTruthy()

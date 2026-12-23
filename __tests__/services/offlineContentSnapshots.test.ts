@@ -175,6 +175,8 @@ describe('typed public offline content snapshots', () => {
       imageUrl: 'https://metravel.by/point.jpg',
     })]);
     expect(JSON.stringify(snapshot)).not.toContain('must not persist');
+    expect(buildTravelOfflineSnapshot({ ...travelFixture, trip_date: '2026-03-14' }).trip_date).toBe('2026-03-14');
+    expect(buildTravelOfflineSnapshot({ ...travelFixture, trip_date: '2026-03-14T00:00:00Z' }).trip_date).toBeUndefined();
     expect(buildTravelAssetSources(snapshot).map((item) => item.id)).toEqual([
       'https://metravel.by/cover.jpg',
       'https://metravel.by/point.jpg',

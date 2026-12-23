@@ -8,7 +8,7 @@ import { useTravelDetailsStyles } from '../TravelDetailsStyles'
 import { CollapsibleSection } from './CollapsibleSection'
 import { resolveTravelAuthoredLocale } from '../travelAuthoredLocale'
 import { useLocaleRevision } from '@/i18n/useLocaleRevision'
-import { travelMonthLabel } from '@/utils/travelReferenceLabels'
+import { travelArticleWhen } from '@/utils/travelArticleWhen'
 import { getLocaleDisplayName } from '@/i18n/localeLabels'
 import type { SupportedLocale } from '@/i18n/config'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
@@ -123,7 +123,7 @@ export const TravelDetailsContentSection: React.FC<{
   const travelId = travel.id
   const handleInTripUnavailable = useCallback(() => setInTripUnavailableFor(travelId), [travelId])
   const [showPeerBadgePrompt, setShowPeerBadgePrompt] = useState(false)
-  const travelMonth = travelMonthLabel(travel.monthName, useLocaleRevision())
+  const visitWhen = travelArticleWhen(travel, useLocaleRevision())
   useEffect(() => {
     setShowPeerBadgePrompt(true)
   }, [])
@@ -162,6 +162,13 @@ export const TravelDetailsContentSection: React.FC<{
     publish,
     travel,
   })
+  const visitLine = visitWhen.kind === 'date'
+    ? i18nT('travel:components.travel.details.sections.TravelDetailsContentSection.tripDateAndReadingTime', { date: visitWhen.text, readingTime: readingTimeLabel })
+    : visitWhen.kind === 'month'
+      ? i18nT('travel:components.travel.details.sections.TravelDetailsContentSection.tripMonthAndReadingTime', { month: visitWhen.text, readingTime: readingTimeLabel })
+      : visitWhen.kind === 'year'
+        ? i18nT('travel:components.travel.details.sections.TravelDetailsContentSection.tripYearAndReadingTime', { year: visitWhen.text, readingTime: readingTimeLabel })
+        : readingTimeLabel
 
   const setVideoSectionRef = useCallback(
     (node: unknown) => {
@@ -197,9 +204,7 @@ export const TravelDetailsContentSection: React.FC<{
             <View style={styles.descriptionContainer}>
               <View style={styles.descriptionIntroWrapper}>
                 <Text style={styles.descriptionIntroText}>
-                  {travelMonth
-                    ? i18nT('travel:components.travel.details.sections.TravelDetailsContentSection.tripMonthAndReadingTime', { month: travelMonth, readingTime: readingTimeLabel })
-                    : readingTimeLabel}
+                  {visitLine}
                 </Text>
                 <TravelUpdatedLine travel={travel} style={styles.descriptionIntroText} />
                 {contentLocale && <TravelContentLocaleNotice locale={contentLocale} style={styles.descriptionIntroText} />}
