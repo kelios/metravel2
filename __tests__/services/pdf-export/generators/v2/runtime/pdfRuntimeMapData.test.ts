@@ -31,7 +31,6 @@ const buildParams = () => ({
   calculateRouteDistanceFromPreview: () => 12.64,
   generateLocationQRCodes: async () => [],
   buildLocationCards: () => [],
-  getLeafletRouteSnapshot: async () => async () => null,
 })
 
 describe('#1468 подпись загруженного трека в PDF идёт по нормам локали', () => {

@@ -1,7 +1,7 @@
 import { EnhancedPdfGenerator } from '@/services/pdf-export/generators/EnhancedPdfGenerator'
 import type { TravelForBook } from '@/types/pdf-export'
 import type { BookSettings } from '@/components/export/BookSettingsModal'
-import { generateCanvasMapSnapshot, generateLeafletRouteSnapshot } from '@/utils/mapImageGenerator'
+import { generateCanvasMapSnapshot } from '@/utils/mapImageGenerator'
 import {
   buildMapPlaceholder,
   buildRouteSvg,
@@ -15,7 +15,6 @@ jest.mock('qrcode', () => ({
 
 jest.mock('@/utils/mapImageGenerator', () => ({
   generateCanvasMapSnapshot: jest.fn(() => Promise.resolve('canvas-snapshot')),
-  generateLeafletRouteSnapshot: jest.fn(() => Promise.resolve('leaflet-snapshot')),
   generateStaticMapUrl: jest.fn(() => 'https://staticmap.example.com/mock'),
   fetchImageAsDataUri: jest.fn(() => Promise.resolve(null)),
 }))
@@ -134,18 +133,16 @@ describe('EnhancedPdfGenerator helpers', () => {
     )
   })
 
-  it('falls back to leaflet when canvas snapshot is unavailable', async () => {
+  it('returns the route SVG immediately when the canvas snapshot is empty', async () => {
     ;(generateCanvasMapSnapshot as jest.Mock).mockResolvedValueOnce(null)
 
     const locations = normalizeLocations(travelA)
     const mapPage = await generator.renderMapPage(travelA, locations, 4)
 
-    expect(mapPage).toContain('leaflet-snapshot')
+    expect(mapPage).toContain('viewBox="0 0 100 60"')
+    expect(mapPage).not.toContain('leaflet-snapshot')
+    expect(mapPage).not.toContain('canvas-snapshot')
     expect(mapPage).not.toContain('Недостаточно данных')
-    expect(generateLeafletRouteSnapshot).toHaveBeenCalledWith(
-      [{ lat: 53.9, lng: 27.56, label: 'Минск, Беларусь' }],
-      expect.objectContaining({ showLabels: false }),
-    )
   })
 
   it('renders long separator titles without aggressive word breaking', () => {

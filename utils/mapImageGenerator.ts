@@ -4,5 +4,4 @@ export {
   generateStaticMapUrl,
   fetchImageAsDataUri,
   generateCanvasMapSnapshot,
-  generateLeafletRouteSnapshot,
 } from '@/utils/mapSnapshot'

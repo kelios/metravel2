@@ -361,7 +361,6 @@ export class EnhancedPdfGeneratorBase {
       calculateRouteDistanceFromPreview: (preview) => this.calculateRouteDistanceFromPreview(preview),
       generateLocationQRCodes: (mapLocations) => this.generateLocationQRCodes(mapLocations),
       buildLocationCards: (mapLocations, qrCodes) => this.buildLocationCards(mapLocations, qrCodes, portionContext),
-      getLeafletRouteSnapshot: () => this.getLeafletRouteSnapshot(),
     });
 
     return this.mapRenderer.render({
@@ -759,10 +758,5 @@ export class EnhancedPdfGeneratorBase {
     const mod = await import('qrcode');
     const QRCode = (mod as any).default ?? mod;
     return QRCode as any;
-  }
-
-  private async getLeafletRouteSnapshot(): Promise<typeof import('@/utils/mapImageGenerator').generateLeafletRouteSnapshot> {
-    const mod = await import('@/utils/mapImageGenerator');
-    return mod.generateLeafletRouteSnapshot;
   }
 }

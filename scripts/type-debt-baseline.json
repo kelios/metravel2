@@ -2982,13 +2982,6 @@
       "tsExpectError": 0,
       "eslintDisable": 0
     },
-    "utils/mapSnapshot/leafletSnapshot.ts": {
-      "styleCast": 0,
-      "logicCast": 1,
-      "tsIgnore": 0,
-      "tsExpectError": 0,
-      "eslintDisable": 0
-    },
     "utils/mapSnapshot/shared.ts": {
       "styleCast": 0,
       "logicCast": 2,

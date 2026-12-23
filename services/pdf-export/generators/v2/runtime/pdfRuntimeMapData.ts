@@ -17,12 +17,6 @@ type BuildPdfMapRuntimeDataParams = {
   calculateRouteDistanceFromPreview: (preview: ParsedRoutePreview) => number
   generateLocationQRCodes: (locations: NormalizedLocation[]) => Promise<string[]>
   buildLocationCards: (locations: NormalizedLocation[], qrCodes: string[]) => string[]
-  getLeafletRouteSnapshot: () => Promise<
-    (
-      points: Array<{ lat: number; lng: number; label?: string }>,
-      options: { width: number; height: number; routeLine?: RouteLineCoord[]; showLabels?: boolean }
-    ) => Promise<string | null>
-  >
 }
 
 export type PdfMapRuntimeData = {
@@ -104,7 +98,6 @@ export async function buildPdfMapRuntimeData({
   calculateRouteDistanceFromPreview,
   generateLocationQRCodes,
   buildLocationCards,
-  getLeafletRouteSnapshot,
 }: BuildPdfMapRuntimeDataParams): Promise<PdfMapRuntimeData> {
   const pointsWithCoords = locations.filter(
     (location) => typeof location.lat === 'number' && typeof location.lng === 'number'
@@ -128,20 +121,6 @@ export async function buildPdfMapRuntimeData({
     try {
       const { generateCanvasMapSnapshot } = await import('@/utils/mapImageGenerator')
       snapshotDataUrl = await generateCanvasMapSnapshot(mapPoints, {
-        width: 1600,
-        height: 1040,
-        routeLine: mapRouteOpts,
-        showLabels: false,
-      })
-    } catch {
-      snapshotDataUrl = null
-    }
-  }
-
-  if (!snapshotDataUrl && (mapPoints.length || hasRouteLineForMap)) {
-    try {
-      const generateLeafletRouteSnapshot = await getLeafletRouteSnapshot()
-      snapshotDataUrl = await generateLeafletRouteSnapshot(mapPoints, {
         width: 1600,
         height: 1040,
         routeLine: mapRouteOpts,

@@ -16,7 +16,7 @@ recorded by the delivery owner after the complete task diff is ready.
 | --- | --- |
 | `metro-stubs/Map.ios.js` | No resolver or import references. The active map renderers are `components/MapPage/Map.web.tsx`, `.ios.tsx` and `.android.tsx`. |
 | `metro-stubs/MaterialCommunityIcons.js` | No resolver or import references. Its Feather substitution was unrelated to active icon resolution; the stale RULES example was corrected. |
-| `metro-stubs/html2canvas.js` | No resolver or import references. Map snapshots use the real package, so its dependency remains. |
+| `metro-stubs/html2canvas.js` | No resolver or import references. The `html2canvas` dependency is gone; an empty canvas snapshot falls back to the route SVG. |
 | `metro-stubs/react-native-webview.js` | No resolver or import references. Native article/map/quest adapters retain the real WebView package. |
 
 Only these four orphan rows were removed from ADR 0003. Active stubs and
