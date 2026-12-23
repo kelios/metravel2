@@ -1,6 +1,6 @@
 import React, { memo, useCallback, useMemo, useRef, useState } from 'react';
 import { type ViewInstance, Pressable, StyleSheet, View, Platform, Text, type StyleProp, type ViewStyle } from 'react-native';
-import { DESIGN_TOKENS, getThemedShadows } from '@/constants/designSystem';
+import { DESIGN_TOKENS, getThemedShadows, NATIVE_SHADOW_COLOR } from '@/constants/designSystem';
 import { globalFocusStyles } from '@/styles/globalFocus'; // ✅ ИСПРАВЛЕНИЕ: Импорт focus-стилей
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme';
 import ActionTooltip from '@/components/ui/ActionTooltip';
@@ -201,7 +201,7 @@ const getStyles = (colors: ThemedColors) => {
       gap: 6,
       paddingHorizontal: spacing.sm,
       marginHorizontal: spacing.xs / 2,
-      shadowColor: colors.text,
+      shadowColor: NATIVE_SHADOW_COLOR,
       shadowOpacity: 0.08,
       shadowOffset: { width: 0, height: 2 },
       shadowRadius: 6,
@@ -223,7 +223,7 @@ const getStyles = (colors: ThemedColors) => {
       alignItems: 'center',
       justifyContent: 'center',
       marginHorizontal: spacing.xs / 2,
-      shadowColor: colors.text,
+      shadowColor: NATIVE_SHADOW_COLOR,
       shadowOpacity: 0.08,
       shadowOffset: { width: 0, height: 2 },
       shadowRadius: 6,

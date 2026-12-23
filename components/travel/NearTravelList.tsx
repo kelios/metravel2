@@ -30,7 +30,7 @@ import {
 } from '@/components/travel/NearTravelListSkeleton';
 import { getTravelDetailsListColumnWidth } from '@/components/travel/utils/travelDetailsListLayout';
 import { METRICS } from '@/constants/layout';
-import { DESIGN_TOKENS } from '@/constants/designSystem';
+import { DESIGN_TOKENS, NATIVE_SHADOW_COLOR } from '@/constants/designSystem';
 import { useThemedColors } from '@/hooks/useTheme';
 import Button from '@/components/ui/Button';
 import CardRail from '@/components/ui/CardRail';
@@ -335,7 +335,7 @@ const NearTravelList: React.FC<NearTravelListProps> = memo(
         paddingHorizontal: DESIGN_TOKENS.spacing.md,
         paddingVertical: 12,
         borderRadius: DESIGN_TOKENS.radii.md,
-        shadowColor: colors.text,
+        shadowColor: NATIVE_SHADOW_COLOR,
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.1,
         shadowRadius: 4,

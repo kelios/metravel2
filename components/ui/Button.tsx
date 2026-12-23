@@ -13,7 +13,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { BUTTON_MIN_TARGET, BUTTON_SIZE_METRICS } from '@/components/ui/buttonGroupLayout';
-import { DESIGN_TOKENS, getThemedShadows } from '@/constants/designSystem';
+import { DESIGN_TOKENS, getThemedShadows, NATIVE_SHADOW_COLOR } from '@/constants/designSystem';
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme';
 import { globalFocusStyles } from '@/styles/globalFocus'; // ИСПРАВЛЕНИЕ: Импорт focus-стилей
 import { shouldHandleLinkClick, type LinkPressEvent } from '@/components/ui/LinkPressable';
@@ -356,7 +356,7 @@ const getVariantStyles = (colors: ThemedColors): Record<ButtonVariant, ViewStyle
           boxShadow: boxShadows.medium,
         },
         default: {
-          shadowColor: colors.text,
+          shadowColor: NATIVE_SHADOW_COLOR,
           shadowOpacity: 0.12,
           shadowOffset: { width: 0, height: 2 },
           shadowRadius: 8,
@@ -371,7 +371,7 @@ const getVariantStyles = (colors: ThemedColors): Record<ButtonVariant, ViewStyle
           boxShadow: boxShadows.light,
         },
         default: {
-          shadowColor: colors.text,
+          shadowColor: NATIVE_SHADOW_COLOR,
           shadowOpacity: 0.08,
           shadowOffset: { width: 0, height: 2 },
           shadowRadius: 6,
@@ -390,7 +390,7 @@ const getVariantStyles = (colors: ThemedColors): Record<ButtonVariant, ViewStyle
           boxShadow: boxShadows.medium,
         },
         default: {
-          shadowColor: colors.text,
+          shadowColor: NATIVE_SHADOW_COLOR,
           shadowOpacity: 0.12,
           shadowOffset: { width: 0, height: 2 },
           shadowRadius: 8,

@@ -7,7 +7,7 @@ import { useRouter } from 'expo-router';
 import { useAuth } from '@/context/AuthContext';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { METRICS } from '@/constants/layout';
-import { DESIGN_TOKENS } from '@/constants/designSystem';
+import { DESIGN_TOKENS, NATIVE_SHADOW_COLOR } from '@/constants/designSystem';
 import TabTravelCard from '@/components/listTravel/TabTravelCard';
 import Button from '@/components/ui/Button';
 import { useThemedColors } from '@/hooks/useTheme';
@@ -554,7 +554,7 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) => StyleSheet.
         backgroundColor: colors.surface,
         borderRadius: 16,
         overflow: 'hidden',
-        shadowColor: colors.text,
+        shadowColor: NATIVE_SHADOW_COLOR,
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.08,
         shadowRadius: 8,
@@ -608,7 +608,7 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) => StyleSheet.
         backgroundColor: colors.surface,
         borderRadius: 14,
         padding: 6,
-        shadowColor: colors.text,
+        shadowColor: NATIVE_SHADOW_COLOR,
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.06,
         shadowRadius: 6,

@@ -16,7 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import ContentSafetyActions from '@/components/safety/ContentSafetyActions';
 import ModalToastHost from '@/components/ui/ModalToastHost';
 import ZoomableGalleryImage from '@/components/travel/ZoomableGalleryImage';
-import { DESIGN_TOKENS } from '@/constants/designSystem';
+import { DESIGN_TOKENS, NATIVE_SHADOW_COLOR } from '@/constants/designSystem';
 import { useThemedColors } from '@/hooks/useTheme';
 import { makeContentRef } from '@/types/contentSafety';
 import { translate as i18nT } from '@/i18n'
@@ -272,7 +272,7 @@ export default function FullscreenGallery({
               {
                 bottom: insets.bottom + (images.length > 1 ? 60 : 16),
                 backgroundColor: colors.overlay,
-                shadowColor: colors.text,
+                shadowColor: NATIVE_SHADOW_COLOR,
               },
             ]}
             testID="travel-fullscreen-gallery-caption"

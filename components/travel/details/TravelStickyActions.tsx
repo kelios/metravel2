@@ -16,7 +16,7 @@ import {
 } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import * as Clipboard from 'expo-clipboard';
-import { DESIGN_TOKENS } from '@/constants/designSystem';
+import { DESIGN_TOKENS, NATIVE_SHADOW_COLOR } from '@/constants/designSystem';
 import { asBottomDimension, useScrollBottomPadding } from '@/components/layout/bottomChromeInset';
 import { useThemedColors } from '@/hooks/useTheme';
 import { useFavoriteToggle } from '@/hooks/useFavoriteToggle';
@@ -265,7 +265,7 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) =>
           backgroundColor: colors.surfaceMuted,
         } as any,
         default: {
-          shadowColor: colors.text,
+          shadowColor: NATIVE_SHADOW_COLOR,
           shadowOffset: { width: 0, height: 4 },
           shadowOpacity: 0.12,
           shadowRadius: 16,
