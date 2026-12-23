@@ -8,18 +8,8 @@
     "utils"
   ],
   "totals": {
-    "files": 9,
-    "occurrences": 26
+    "files": 0,
+    "occurrences": 0
   },
-  "files": {
-    "components/home/homeHeroStyles/sliderMediaStyles.ts": 1,
-    "components/home/homeHeroStyles/typographyStyles.ts": 9,
-    "components/MapPage/Map/MapWebCanvas.tsx": 1,
-    "components/MapPage/Map/nativeMapHtml.ts": 1,
-    "components/MapPage/Map/PlacePopupCard/FullscreenPopupOverlay.tsx": 2,
-    "components/MapPage/Map/RouteLineLayer.tsx": 1,
-    "components/UserPoints/PointsListManualModal.tsx": 3,
-    "utils/passwordStrength.ts": 5,
-    "utils/registrationPasswordStrength.ts": 3
-  }
+  "files": {}
 }

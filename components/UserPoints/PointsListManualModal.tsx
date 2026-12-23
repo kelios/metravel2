@@ -5,6 +5,7 @@ import SimpleMultiSelect from '@/components/forms/SimpleMultiSelect';
 import Button from '@/components/ui/Button';
 import ColorChip from '@/components/ui/ColorChip';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
+import { useThemedColors } from '@/hooks/useTheme';
 import { MANUAL_COLOR_CHIP_SIZE } from './PointsList.styles';
 import { PointsListStyles } from './types';
 import { translate as i18nT } from '@/i18n'
@@ -60,6 +61,7 @@ export const PointsListManualModal: React.FC<PointsListManualModalProps> = ({
   isSavingManual,
   onSave,
 }) => {
+  const colors = useThemedColors();
   const numericKeyboardType = Platform.OS === 'ios' || Platform.OS === 'android' ? 'numeric' : (undefined as any);
 
   return (
@@ -95,7 +97,7 @@ export const PointsListManualModal: React.FC<PointsListManualModalProps> = ({
                 value={manualName}
                 onChangeText={onChangeName}
                 placeholder={i18nT('map:components.UserPoints.PointsListManualModal.naprimer_lyubimoe_kafe_e519b0f8')}
-                placeholderTextColor={DESIGN_TOKENS.colors.textMuted}
+                placeholderTextColor={colors.textMuted}
               />
             </FormFieldWithValidation>
 
@@ -107,7 +109,7 @@ export const PointsListManualModal: React.FC<PointsListManualModalProps> = ({
                     value={manualLat}
                     onChangeText={onChangeLat}
                     placeholder="50.000000"
-                    placeholderTextColor={DESIGN_TOKENS.colors.textMuted}
+                    placeholderTextColor={colors.textMuted}
                     keyboardType={numericKeyboardType}
                   />
                 </FormFieldWithValidation>
@@ -119,7 +121,7 @@ export const PointsListManualModal: React.FC<PointsListManualModalProps> = ({
                     value={manualLng}
                     onChangeText={onChangeLng}
                     placeholder="20.000000"
-                    placeholderTextColor={DESIGN_TOKENS.colors.textMuted}
+                    placeholderTextColor={colors.textMuted}
                     keyboardType={numericKeyboardType}
                   />
                 </FormFieldWithValidation>

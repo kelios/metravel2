@@ -634,7 +634,7 @@ export default function RegisterForm() {
                                                         styles.strengthBarFill,
                                                         {
                                                             width: passwordStrengthMeta.width,
-                                                            backgroundColor: passwordStrengthMeta.color,
+                                                            backgroundColor: colors[passwordStrengthMeta.colorToken],
                                                         },
                                                     ]}
                                                 />
@@ -642,7 +642,7 @@ export default function RegisterForm() {
                                             <Text
                                                 style={[
                                                     styles.strengthLabel,
-                                                    { color: passwordStrengthMeta.color },
+                                                    { color: colors[passwordStrengthMeta.colorToken] },
                                                 ]}
                                             >
                                                 {passwordStrengthMeta.label}

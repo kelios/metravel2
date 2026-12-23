@@ -106,7 +106,7 @@ const FullscreenPopupOverlay: React.FC<{
           flex: '0 0 70%',
           maxHeight: '70%',
           minHeight: '58%',
-          backgroundColor: String(colors.backgroundSecondary ?? DESIGN_TOKENS.colors.backgroundSecondary),
+          backgroundColor: colors.backgroundSecondary,
           overflow: 'hidden',
         }}
       >
@@ -147,7 +147,7 @@ const FullscreenPopupOverlay: React.FC<{
             style={{
               width: '100%',
               height: '100%',
-              backgroundColor: String(colors.backgroundSecondary ?? DESIGN_TOKENS.colors.backgroundSecondary),
+              backgroundColor: colors.backgroundSecondary,
             }}
           />
         )}

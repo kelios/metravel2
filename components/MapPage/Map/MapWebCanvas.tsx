@@ -3,7 +3,7 @@ import type { RouteResultPublisher } from '@/types/route';
 import React, { useCallback, useEffect, useMemo, useRef } from 'react'
 import { ActivityIndicator, Platform, Text, View } from 'react-native'
 
-import { DESIGN_TOKENS } from '@/constants/designSystem'
+import type { ThemedColors } from '@/hooks/useTheme'
 
 import MapRoute from './MapRoute'
 import RoutingMachine from '../RoutingMachine'
@@ -142,7 +142,7 @@ export const createStableMapEventsHook = (useMapEventsImpl: (handlers: any) => a
 type MapWebLeafletCanvasProps = {
   rl: ReactLeafletNS
   L: any
-  colors: any
+  colors: ThemedColors
   mode: any
   canRenderMap: boolean
   hasValidReactLeafletHooks: boolean
@@ -391,7 +391,7 @@ const MapWebLeafletCanvasComponent: React.FC<MapWebLeafletCanvasProps> = ({
           <Polyline
             positions={routeLineLatLngObjects as any}
             pathOptions={{
-              color: (colors as any).primary || DESIGN_TOKENS.colors.primary,
+              color: colors.primary,
               weight: 6,
               opacity: 1,
               lineJoin: 'round',

@@ -7,6 +7,7 @@ import type { HeroStyleContext } from './context'
 
 export const createSliderMediaStyles = (ctx: HeroStyleContext) => {
   const {
+    colors,
     isMobile,
     showSideSlider,
     sliderHeight,
@@ -24,7 +25,7 @@ export const createSliderMediaStyles = (ctx: HeroStyleContext) => {
       minHeight: hasBookLayout ? 0 : sliderHeight,
       borderRadius: isMobile ? 4 : 8,
       overflow: 'hidden',
-      backgroundColor: DESIGN_TOKENS.colors.overlay,
+      backgroundColor: colors.overlay,
       borderWidth: 0,
       ...Platform.select({
         web: showSideSlider

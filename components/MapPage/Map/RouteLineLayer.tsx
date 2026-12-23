@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react'
 
-import { DESIGN_COLORS, DESIGN_TOKENS } from '@/constants/designSystem'
+import { DESIGN_COLORS } from '@/constants/designSystem'
 import type { ThemedColors } from '@/hooks/useTheme'
 
 import { ensureMapPane } from './ensureMapPane'
@@ -88,7 +88,7 @@ const RouteLineLayer: React.FC<RouteLineLayerProps> = ({
 
       const halo = L.polyline(latlngs, {
         ...baseOpts,
-        color: colors.surface || DESIGN_TOKENS.colors.surface,
+        color: colors.surface,
         className: 'metravel-route-line-halo',
       })
 

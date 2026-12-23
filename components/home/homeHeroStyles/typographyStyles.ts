@@ -143,7 +143,7 @@ export const createTypographyStyles = (ctx: HeroStyleContext) => {
       paddingHorizontal: useDenseBookNotes ? 7 : 10,
       paddingVertical: useDenseBookNotes ? 5 : 7,
       borderRadius: DESIGN_TOKENS.radii.pill,
-      backgroundColor: DESIGN_TOKENS.colors.surfaceAlpha40,
+      backgroundColor: colors.surfaceAlpha40,
       borderWidth: 1,
       borderColor: warmBorder,
       ...Platform.select({
@@ -157,7 +157,7 @@ export const createTypographyStyles = (ctx: HeroStyleContext) => {
     },
     pageNoteHover: {
       backgroundColor: warmBgSoft,
-      borderColor: DESIGN_TOKENS.colors.brandAlpha40,
+      borderColor: colors.brandAlpha40,
       ...Platform.select({
         web: {
           transform: 'translateY(-1px)',
@@ -165,11 +165,11 @@ export const createTypographyStyles = (ctx: HeroStyleContext) => {
       }),
     },
     pageNoteActive: {
-      backgroundColor: DESIGN_TOKENS.colors.brand,
-      borderColor: DESIGN_TOKENS.colors.brand,
+      backgroundColor: colors.brand,
+      borderColor: colors.brand,
       ...Platform.select({
         web: {
-          boxShadow: `0 6px 16px ${DESIGN_TOKENS.colors.brandAlpha30}`,
+          boxShadow: `0 6px 16px ${colors.brandAlpha30}`,
         } as any,
       }),
     },
@@ -179,10 +179,10 @@ export const createTypographyStyles = (ctx: HeroStyleContext) => {
       borderRadius: useDenseBookNotes ? 9 : 11,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: DESIGN_TOKENS.colors.brandAlpha30,
+      backgroundColor: colors.brandAlpha30,
     },
     pageNoteIconActive: {
-      backgroundColor: DESIGN_TOKENS.colors.overlayLight,
+      backgroundColor: colors.overlayLight,
     },
     pageNoteTextWrap: {
       gap: 0,
@@ -200,7 +200,7 @@ export const createTypographyStyles = (ctx: HeroStyleContext) => {
       lineHeight: 16,
     },
     pageNoteTextActive: {
-      color: DESIGN_TOKENS.colors.textOnPrimary,
+      color: colors.textOnPrimary,
     },
     pageNoteMeta: {
       color: inkSubtle,
@@ -210,7 +210,7 @@ export const createTypographyStyles = (ctx: HeroStyleContext) => {
       ...Platform.select({ web: { fontFamily: sansSerif } as any }),
     },
     pageNoteMetaActive: {
-      color: DESIGN_TOKENS.colors.textOnPrimary,
+      color: colors.textOnPrimary,
       opacity: 0.86,
     },
   } as const

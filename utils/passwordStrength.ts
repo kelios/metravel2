@@ -1,7 +1,6 @@
 // src/utils/passwordStrength.ts
 // ✅ Утилита для проверки силы пароля
 
-import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { translate as i18nT } from '@/i18n'
 
 
@@ -94,25 +93,6 @@ export function getPasswordStrengthLabel(score: number): string {
       return i18nT('auth:utils.passwordStrength.silnyy_2a67b36c');
     default:
       return i18nT('auth:utils.passwordStrength.ochen_slabyy_7fa58b46');
-  }
-}
-
-/**
- * Получает цвет для индикатора силы пароля
- */
-export function getPasswordStrengthColor(score: number): string {
-  switch (score) {
-    case 0:
-    case 1:
-      return DESIGN_TOKENS.colors.danger;
-    case 2:
-      return DESIGN_TOKENS.colors.warning;
-    case 3:
-      return DESIGN_TOKENS.colors.accent;
-    case 4:
-      return DESIGN_TOKENS.colors.success;
-    default:
-      return DESIGN_TOKENS.colors.textMuted;
   }
 }
 

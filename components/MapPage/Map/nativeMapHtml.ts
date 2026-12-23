@@ -1,4 +1,4 @@
-import { DESIGN_COLORS, DESIGN_TOKENS } from '@/constants/designSystem';
+import { DESIGN_COLORS } from '@/constants/designSystem';
 import {
   getActiveOverlayLayers,
   getThemedBaseAttribution,
@@ -366,7 +366,7 @@ ${buildInvalidateSchedulerScript({
         }
 
         const ROUTE_COLOR = ${serializeForInlineScript(DESIGN_COLORS.routeLine)};
-        const ROUTE_WARNING = ${serializeForInlineScript(themeColors.warningDark || themeColors.warning || DESIGN_TOKENS.colors.warning)};
+        const ROUTE_WARNING = ${serializeForInlineScript(themeColors.warningDark || themeColors.warning)};
         const ROUTE_SURFACE = ${serializeForInlineScript(themeColors.surface)};
         const ROUTE_START = ${serializeForInlineScript(themeColors.success || themeColors.primary)};
         // #1496 — цвет оригинального (неупрощённого) трека из загруженного файла.

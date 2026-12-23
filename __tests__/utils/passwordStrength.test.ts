@@ -2,10 +2,8 @@
 import { 
   checkPasswordStrength, 
   getPasswordStrengthLabel, 
-  getPasswordStrengthColor,
   meetsMinimumRequirements 
 } from '@/utils/passwordStrength';
-import { DESIGN_TOKENS } from '@/constants/designSystem';
 
 describe('passwordStrength', () => {
   describe('checkPasswordStrength', () => {
@@ -62,17 +60,6 @@ describe('passwordStrength', () => {
 
     it('should return "Сильный" for score 4', () => {
       expect(getPasswordStrengthLabel(4)).toBe('Сильный');
-    });
-  });
-
-  describe('getPasswordStrengthColor', () => {
-    it('should return red for weak passwords', () => {
-      expect(getPasswordStrengthColor(0)).toBe(DESIGN_TOKENS.colors.danger);
-      expect(getPasswordStrengthColor(1)).toBe(DESIGN_TOKENS.colors.danger);
-    });
-
-    it('should return green for strong passwords', () => {
-      expect(getPasswordStrengthColor(4)).toBe(DESIGN_TOKENS.colors.success);
     });
   });
 
