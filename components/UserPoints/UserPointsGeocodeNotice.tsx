@@ -3,6 +3,7 @@ import { ActivityIndicator, StyleSheet, Text, View } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 
 import { addressSearchFailureText } from '@/components/MapPage/addressSearchPresentation'
+import { asBottomDimension } from '@/components/layout/bottomChromeInset'
 import Button from '@/components/ui/Button'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme'
@@ -12,6 +13,8 @@ import type { UserPointsGeocodeState } from './useUserPointsGeocode'
 
 type Props = {
   geocode: Pick<UserPointsGeocodeState, 'query' | 'status' | 'canLookup' | 'failure' | 'coolingDown' | 'request' | 'retry'>
+  /** Нижняя граница оверлея над доком (`useScrollBottomPadding`). */
+  bottomInset?: number | string
 }
 
 /**
@@ -20,15 +23,25 @@ type Props = {
  * здесь же — «ищем», «не нашли» и отказ шлюза с повтором. Без отказа с повтором
  * лимит читался бы как «ничего не найдено».
  */
-export function UserPointsGeocodeNotice({ geocode }: Props) {
+export function UserPointsGeocodeNotice({ geocode, bottomInset = 0 }: Props) {
   const colors = useThemedColors()
   const styles = useMemo(() => createStyles(colors), [colors])
   const { query, status, canLookup, failure } = geocode
 
   if (status === 'found' || (status === 'idle' && !canLookup)) return null
 
+  const frame = (node: React.ReactNode) => (
+    <View
+      pointerEvents="box-none"
+      testID="userpoints-geocode-safe"
+      style={[styles.safe, { bottom: asBottomDimension(bottomInset) }]}
+    >
+      {node}
+    </View>
+  )
+
   if (status === 'idle') {
-    return (
+    return frame(
       <View style={[styles.root, styles.neutral]} testID="userpoints-geocode-prompt">
         <Button
           testID="userpoints-geocode-request"
@@ -43,24 +56,24 @@ export function UserPointsGeocodeNotice({ geocode }: Props) {
   }
 
   if (status === 'pending') {
-    return (
+    return frame(
       <View style={[styles.root, styles.neutral]} testID="userpoints-geocode-pending" accessibilityLiveRegion="polite">
         <ActivityIndicator size="small" color={colors.primaryDark} />
         <Text style={styles.text}>{i18nT('map:addressSearch.mapLookup.pending', { query })}</Text>
-      </View>
+      </View>,
     )
   }
 
   if (status === 'empty') {
-    return (
+    return frame(
       <View style={[styles.root, styles.neutral]} testID="userpoints-geocode-empty" accessibilityLiveRegion="polite">
         <Feather name="info" size={16} color={colors.textMuted} />
         <Text style={styles.text}>{i18nT('map:addressSearch.mapLookup.empty', { query })}</Text>
-      </View>
+      </View>,
     )
   }
 
-  return (
+  return frame(
     <View style={[styles.root, styles.warning]} testID="userpoints-geocode-failure" accessibilityLiveRegion="polite">
       <Feather name="alert-circle" size={16} color={colors.warning} />
       <Text style={styles.text}>{addressSearchFailureText(failure ?? 'unavailable')}</Text>
@@ -72,12 +85,18 @@ export function UserPointsGeocodeNotice({ geocode }: Props) {
         onPress={geocode.retry}
         disabled={geocode.coolingDown}
       />
-    </View>
+    </View>,
   )
 }
 
 const createStyles = (colors: ThemedColors) =>
   StyleSheet.create({
+    safe: {
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      right: 0,
+    },
     root: {
       position: 'absolute',
       top: DESIGN_TOKENS.spacing.md,

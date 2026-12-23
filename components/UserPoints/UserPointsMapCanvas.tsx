@@ -3,7 +3,9 @@ import { View } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 
 import { UserPointsMap } from '@/components/UserPoints/UserPointsMap'
+import { asBottomDimension, useScrollBottomPadding } from '@/components/layout/bottomChromeInset'
 import IconButton from '@/components/ui/IconButton'
+import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { translate as i18nT } from '@/i18n'
 import type { MapUiApi } from '@/types/mapUi'
 import type { ImportedPoint } from '@/types/userPoints'
@@ -53,31 +55,36 @@ export const UserPointsMapCanvas: React.FC<Props> = ({
   onPointEdit,
   onPointDelete,
   onMapUiApiReady,
-}) => (
-  <View style={styles.mapInner} {...SCREEN_CONTENT_FIRST_PROPS}>
-    <UserPointsMap
-      points={points}
-      center={currentLocation ?? undefined}
-      searchMarker={searchMarker}
-      routeLines={routeLines}
-      onMapPress={onMapPress}
-      onEditPoint={onPointEdit}
-      onDeletePoint={onPointDelete}
-      pendingMarker={pendingMarker}
-      pendingMarkerColor={pendingMarkerColor}
-      activePointId={activePointId ?? undefined}
-      onPointPress={onMapPointPress}
-      onMapUiApiReady={onMapUiApiReady}
-    />
+}) => {
+  // #5407: карта уходит под нижнюю панель. Зазор — extra хелпера, высота панели — не константа.
+  const locateBottom = useScrollBottomPadding(DESIGN_TOKENS.spacing.lg)
+  const overlayBottom = useScrollBottomPadding(0)
+  return (
+    <View style={styles.mapInner} {...SCREEN_CONTENT_FIRST_PROPS}>
+      <UserPointsMap
+        points={points}
+        center={currentLocation ?? undefined}
+        searchMarker={searchMarker}
+        routeLines={routeLines}
+        onMapPress={onMapPress}
+        onEditPoint={onPointEdit}
+        onDeletePoint={onPointDelete}
+        pendingMarker={pendingMarker}
+        pendingMarkerColor={pendingMarkerColor}
+        activePointId={activePointId ?? undefined}
+        onPointPress={onMapPointPress}
+        onMapUiApiReady={onMapUiApiReady}
+      />
 
-    <IconButton
-      icon={<Feather name="crosshair" size={20} color={colors.text} />}
-      label={i18nT('map:components.UserPoints.PointsListGrid.moe_mestopolozhenie_852e92f2')}
-      onPress={onLocateMe}
-      disabled={isLocating}
-      style={[styles.locateFab, isLocating && styles.locateFabDisabled]}
-    />
+      <IconButton
+        icon={<Feather name="crosshair" size={20} color={colors.text} />}
+        label={i18nT('map:components.UserPoints.PointsListGrid.moe_mestopolozhenie_852e92f2')}
+        onPress={onLocateMe}
+        disabled={isLocating}
+        style={[styles.locateFab, { bottom: asBottomDimension(locateBottom) }, isLocating && styles.locateFabDisabled]}
+      />
 
-    {geocode ? <UserPointsGeocodeNotice geocode={geocode} /> : null}
-  </View>
-)
+      {geocode ? <UserPointsGeocodeNotice geocode={geocode} bottomInset={overlayBottom} /> : null}
+    </View>
+  )
+}

@@ -181,7 +181,6 @@ export const createStyles = (colors: ReturnType<typeof useThemedColors>) => Styl
   locateFab: {
     position: 'absolute',
     right: DESIGN_TOKENS.spacing.lg,
-    bottom: DESIGN_TOKENS.spacing.lg,
     width: 44,
     height: 44,
     borderRadius: DESIGN_TOKENS.radii.pill,

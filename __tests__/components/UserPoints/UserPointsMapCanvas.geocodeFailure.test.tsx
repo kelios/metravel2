@@ -1,7 +1,13 @@
 import React from 'react'
+import { StyleSheet } from 'react-native'
 import { fireEvent, render } from '@testing-library/react-native'
 
 import type { UserPointsGeocodeState } from '@/components/UserPoints/useUserPointsGeocode'
+
+jest.mock('@/components/layout/bottomChromeInset', () => ({
+  useScrollBottomPadding: (extra = 0) => 80 + extra,
+  asBottomDimension: (value: number) => value,
+}))
 
 jest.mock('@/components/UserPoints/UserPointsMap', () => {
   const { View } = require('react-native')
@@ -73,6 +79,18 @@ describe('UserPointsMapCanvas: поиск места на карте', () => {
     )
     await fireEvent.press(cooling.getByTestId('userpoints-geocode-retry'))
     expect(coolingRetry).not.toHaveBeenCalled()
+  })
+
+  it('кнопка «Моё местоположение» и плашка поиска стоят над доком, а не на spacing.lg', async () => {
+    const { DESIGN_TOKENS } = require('@/constants/designSystem')
+    const view = await render(<UserPointsMapCanvas {...props(geocodeState())} />)
+    const locate = view.getByLabelText('map:components.UserPoints.PointsListGrid.moe_mestopolozhenie_852e92f2')
+    const locateStyle = StyleSheet.flatten(
+      typeof locate.props.style === 'function' ? locate.props.style({ pressed: false }) : locate.props.style,
+    )
+    expect(locateStyle.bottom).toBe(80 + DESIGN_TOKENS.spacing.lg)
+    expect(locateStyle.bottom).toBeGreaterThan(DESIGN_TOKENS.spacing.lg)
+    expect(StyleSheet.flatten(view.getByTestId('userpoints-geocode-safe').props.style).bottom).toBe(80)
   })
 
   it('найдено, нечего искать или без геокода — плашки нет', async () => {
