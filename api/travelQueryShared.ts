@@ -1,3 +1,4 @@
+import { CATALOG_RADIUS_KEYS } from '@/utils/catalogCityRadius';
 import { Platform } from 'react-native';
 import { Travel } from '@/types/types';
 import { expandCatalogSearchQuery } from '@/utils/catalogSearchAliases';
@@ -263,3 +264,53 @@ export const applyPublishModeration = (
         }
     }
 };
+
+export type TravelWherePolicy = 'list' | 'facets' | 'random';
+const TRAVEL_WHERE_ARRAY_FIELDS = [
+    'countries', 'categories', 'transports', 'companions', 'complexity', 'month',
+    'over_nights_stay', 'categoryTravelAddress',
+] as const;
+const TRAVEL_WHERE_HANDLED = new Set<string>([
+    ...TRAVEL_WHERE_ARRAY_FIELDS, 'year', 'moderation', 'publish', 'publication_status',
+    'includeDrafts', ...TRAVEL_SORT_QUERY_KEYS, ...CATALOG_RADIUS_KEYS, 'include_match_reason',
+]);
+
+/** Compile only the wire where object. Query auth, sort, error, pagination and
+ * relaxation remain endpoint-specific. Insertion order is deliberate: the
+ * serialized URL also identifies the static preload/cache entry. */
+export function compileTravelWhere(
+    source: Record<string, unknown> | null | undefined,
+    policy: TravelWherePolicy,
+): Record<string, unknown> {
+    const where: Record<string, unknown> = {};
+    const isUserScoped = source?.user_id !== undefined && source?.user_id !== null;
+    if (policy !== 'random' && isUserScoped) {
+        if (source?.moderation !== undefined) where.moderation = source.moderation;
+        if (source?.publish !== undefined) where.publish = source.publish;
+    } else {
+        applyPublishModeration(where, source, { publish: 1, moderation: 1 });
+    }
+    for (const field of TRAVEL_WHERE_ARRAY_FIELDS) {
+        const normalized = normalizeNumericFilterArray(source?.[field]);
+        if (normalized.length > 0) where[field] = normalized;
+    }
+    if (source?.year !== undefined && source?.year !== null) {
+        const year = String(source.year).trim();
+        if (year !== '') where.year = year;
+    }
+    if (policy === 'random') {
+        // Never carry a contradictory unpublished/pending owner filter to the
+        // public random endpoint. Preserve a matching explicit published status.
+        if (where.publication_status !== 'published') delete where.publication_status;
+        where.moderation = 1;
+        where.publish = 1;
+        return where;
+    }
+    for (const [key, value] of Object.entries(source ?? {})) {
+        if (TRAVEL_WHERE_HANDLED.has(key)) continue;
+        if (value === undefined || value === null || value === '') continue;
+        if (Array.isArray(value) && value.length === 0) continue;
+        where[key] = value;
+    }
+    return where;
+}

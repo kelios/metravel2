@@ -1,4 +1,5 @@
 import { translate as i18nT } from '@/i18n'
+import { allowsAuthTransitionRequest, authTransitionAbort, getAuthTransitionRevision, isAuthTransitionBlocked, type AuthRequestPurpose } from '@/utils/authTransition';
 // src/utils/fetchWithTimeout.ts
 // ✅ Общая утилита для fetch с таймаутом
 
@@ -19,7 +20,7 @@ function createTimeoutError(timeout: number): Error {
     return err;
 }
 
-export type FetchRetryPolicy = { retry?: boolean };
+export type FetchRetryPolicy = { retry?: boolean; authPurpose?: AuthRequestPurpose };
 
 async function fetchWithTimeoutLifecycle<Result>(
     url: string,
@@ -28,6 +29,24 @@ async function fetchWithTimeoutLifecycle<Result>(
     consume: (response: Response) => Result | Promise<Result>,
     policy: FetchRetryPolicy = {}
 ): Promise<Result> {
+    const transitionRevision = getAuthTransitionRevision();
+    const method = options.method ?? 'GET';
+    // All current first-party credential-capable API adapters either explicitly
+    // include web cookies or attach a native Authorization header. Default
+    // same-origin /api fetches may carry cookies too. Truly anonymous calls
+    // explicitly omit credentials and must not be made private by this guard.
+    const headers = options.headers;
+    const hasAuthorization = typeof Headers === 'function' && headers instanceof Headers
+        ? headers.has('authorization') : Array.isArray(headers)
+            ? headers.some(([key]) => key.toLowerCase() === 'authorization')
+            : Boolean(headers && Object.keys(headers).some(key => key.toLowerCase() === 'authorization'));
+    let apiPath = false;
+    try { apiPath = new URL(url, 'https://local.invalid').pathname.startsWith('/api/'); } catch { /* malformed URL falls through to fetch */ }
+    const credentialBearing = options.credentials === 'include' || hasAuthorization || (apiPath && options.credentials !== 'omit');
+    const assertAuthDispatch = () => {
+        if (!credentialBearing || allowsAuthTransitionRequest(policy.authPurpose, url, method)) return;
+        if (isAuthTransitionBlocked() || transitionRevision !== getAuthTransitionRevision()) throw authTransitionAbort();
+    };
     const createAbortError = (): Error => {
         if (typeof DOMException !== 'undefined') {
             return new DOMException('Aborted', 'AbortError') as unknown as Error;
@@ -75,6 +94,7 @@ async function fetchWithTimeoutLifecycle<Result>(
     }
 
     const runFetch = async (): Promise<Response> => {
+        assertAuthDispatch();
         if (externalSignal?.aborted || controller.signal.aborted) {
             throw createAbortError();
         }
@@ -89,8 +109,11 @@ async function fetchWithTimeoutLifecycle<Result>(
         if (policy.retry !== false && response.status === 502 && shouldRetryLocalApiProxy502(url, options)) {
             response = await runFetch();
         }
+        assertAuthDispatch();
         // Keep the same deadline and external abort listener until this consumer finishes.
-        return await consume(response);
+        const result = await consume(response);
+        assertAuthDispatch();
+        return result;
     } catch (error: unknown) {
         const errObj = error as { code?: string; message?: string; name?: string } | null;
         const isPrematureCloseError =
@@ -121,6 +144,7 @@ async function fetchWithTimeoutLifecycle<Result>(
             throw err;
         }
         if (errObj?.name === 'AbortError') {
+            if ((error as { authTransitionCanceled?: boolean } | null)?.authTransitionCanceled) throw error;
             // Если отмена произошла из-за внешнего signal, пробрасываем оригинальную ошибку
             if (externalSignal?.aborted) {
                 throw error;

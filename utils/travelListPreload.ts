@@ -72,7 +72,14 @@ export const TRAVEL_LIST_FILTER_PARAM_KEYS = [
   'category_travel_address',
   'category__travel__address',
   'duration',
+  'duration_range',
+  'has_verified_track',
+  'content_locale',
+  'content__locale',
   'without_car',
+  'max_distance_km',
+  'max__distance__km',
+  'from', 'from_lat', 'from_lng', 'from__lat', 'from__lng',
 ]
 
 export type TravelListPreloadEntry = {

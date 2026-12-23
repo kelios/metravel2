@@ -25,6 +25,8 @@ export type ActionErrorFeedback = { message: string; description?: string }
 export type ActionFeedbackOptions<T = unknown> = {
   /** Ключ действия: повторное касание с тем же ключом во время commit игнорируется. */
   key?: string
+  /** Optional owner/action lease: retired operations must not notify a new viewer. */
+  isCurrent?: () => boolean
   optimistic?: () => void
   commit: () => Promise<T> | T
   rollback?: (error: unknown) => void
@@ -94,14 +96,17 @@ export function useActionFeedback() {
   }, [])
 
   const runUndo = useCallback(
-    async (undo: ActionUndo, error: ActionFeedbackOptions['error']) => {
+    async (undo: ActionUndo, error: ActionFeedbackOptions['error'], isCurrent?: () => boolean) => {
+      if (isCurrent && !isCurrent()) return
       hapticImpact('light')
       undo.optimistic?.()
       try {
         await undo.commit()
       } catch (cause) {
-        undo.rollback?.()
-        showError(error, cause)
+        if (!isCurrent || isCurrent()) {
+          undo.rollback?.()
+          showError(error, cause)
+        }
       }
     },
     [showError],
@@ -110,7 +115,7 @@ export function useActionFeedback() {
   const run = useCallback(
     async <T,>(options: ActionFeedbackOptions<T>): Promise<ActionResult<T>> => {
       const key = options.key ?? DEFAULT_KEY
-      if (inFlightRef.current.has(key)) return { status: 'busy' }
+      if (inFlightRef.current.has(key) || (options.isCurrent && !options.isCurrent())) return { status: 'busy' }
       inFlightRef.current.add(key)
       bump(1)
 
@@ -120,7 +125,7 @@ export function useActionFeedback() {
       try {
         const value = await options.commit()
         const success = options.success
-        if (success) {
+        if (success && (!options.isCurrent || options.isCurrent())) {
           const undo = success.undo
           void showToast({
             type: success.type ?? 'success',
@@ -131,7 +136,7 @@ export function useActionFeedback() {
             action: undo
               ? {
                   label: i18nT('common:feedback.undo'),
-                  onPress: () => void runUndo(undo, options.error),
+                  onPress: () => void runUndo(undo, options.error, options.isCurrent),
                 }
               : undefined,
           })
@@ -139,8 +144,10 @@ export function useActionFeedback() {
         }
         return { status: 'success', value }
       } catch (error) {
-        options.rollback?.(error)
-        showError(options.error, error)
+        if (!options.isCurrent || options.isCurrent()) {
+          options.rollback?.(error)
+          showError(options.error, error)
+        }
         return { status: 'error', error }
       } finally {
         inFlightRef.current.delete(key)

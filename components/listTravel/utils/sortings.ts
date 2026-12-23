@@ -1,5 +1,5 @@
 import { createCollator, translate as i18nT } from '@/i18n'
-import { CATALOG_PROXIMITY_SORT_IDS } from './catalogSort'
+import { CATALOG_PROXIMITY_SORT_IDS, CONTENT_UPDATED_SORT_ID } from './catalogSort'
 
 const SORTING_NAME_MAP: Record<string, string> = {
   // #2903: клиентские варианты публичного каталога (см. ./catalogSort).
@@ -10,6 +10,7 @@ const SORTING_NAME_MAP: Record<string, string> = {
   get popular_desc() { return i18nT('travel:components.listTravel.sortings.popularDesc') },
   get popular_asc() { return i18nT('travel:components.listTravel.sortings.popularAsc') },
   get updated_desc() { return i18nT('travel:components.listTravel.sortings.updatedDesc') },
+  get content_updated_desc() { return i18nT('travel:components.listTravel.sortings.contentUpdatedDesc') },
   get created_desc() { return i18nT('travel:components.listTravel.sortings.createdDesc') },
   get created_asc() { return i18nT('travel:components.listTravel.sortings.createdAsc') },
   get name_asc() { return i18nT('travel:components.listTravel.sortings.nameAsc') },
@@ -42,6 +43,7 @@ const SORTING_ORDER: string[] = [
   'relevance',
   'newest',
   'oldest',
+  CONTENT_UPDATED_SORT_ID,
   'popular_desc',
   'popular_asc',
   'rating_desc',
@@ -154,7 +156,10 @@ export const getCatalogHeaderSortingOptions = (
   { includeProximity = false }: { includeProximity?: boolean } = {},
 ) => {
   const options = mergeCatalogHeaderSortingOptions(sortings);
-  return includeProximity ? buildSortingOptions(withCatalogProximitySortings(options)) : options;
+  // #5323 is a mandatory deployed prerequisite. Show the public sort even while
+  // mobile filter options are lazy or a prior dictionary is still cached.
+  return includeProximity ? buildSortingOptions(withCatalogProximitySortings(withCatalogContentSort(options)))
+    : options.filter(option => option.id !== CONTENT_UPDATED_SORT_ID);
 };
 
 /**
@@ -169,3 +174,10 @@ export const withCatalogProximitySortings = <T extends { id?: unknown; name?: un
   const extra = CATALOG_PROXIMITY_SORT_IDS.filter((id) => !known.has(id)).map((id) => ({ id }))
   return [...extra, ...sortings]
 }
+
+/** Only public catalogue consumers get the new server-supported content order;
+ * keeping it out of own/export filters preserves their independent contracts. */
+export const withCatalogContentSort = <T extends { id?: unknown; name?: unknown }>(
+  sortings: readonly T[] = [],
+): Array<T | { id: string }> => sortings.some(option => String(option?.id ?? '').trim() === CONTENT_UPDATED_SORT_ID)
+  ? [...sortings] : [...sortings, { id: CONTENT_UPDATED_SORT_ID }]

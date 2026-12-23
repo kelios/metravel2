@@ -106,3 +106,46 @@ it('does not notify the profile during a newly loaded card QueryObserver render'
     unsubscribe();
   }
 });
+
+it('keeps a committed refresh alive when a speculative profile render suspends and is abandoned', async () => {
+  let resolveFirstPage!: (payload: Payload) => void;
+  const firstPage = new Promise<Payload>(resolve => { resolveFirstPage = resolve; });
+  mockFetchMyTravels.mockReturnValueOnce(firstPage);
+  const never = new Promise<void>(() => {});
+  let speculativeRender = false;
+  let committed: ReturnType<typeof useMyTravels> | undefined;
+  function Fixture({ profile }: { profile: string }) {
+    const model = useMyTravels({ userId: profile, perPage: 20, includeDrafts: true, probeDraftsCount: false });
+    React.useLayoutEffect(() => { committed = model; });
+    if (profile === 'u-2') {
+      speculativeRender = true;
+      throw never;
+    }
+    return <section data-profile={profile} aria-busy={model.isLoading} />;
+  }
+  const render = (profile: string) => root.render(
+    <QueryClientProvider client={client}>
+      <React.Suspense fallback={<div>Pending profile</div>}><Fixture profile={profile} /></React.Suspense>
+    </QueryClientProvider>,
+  );
+
+  await act(async () => { render('u-1'); });
+  const a = committed!;
+  let refresh!: Promise<void>;
+  await act(async () => { refresh = a.load(); });
+  expect(mockFetchMyTravels).toHaveBeenCalledTimes(1);
+
+  await act(async () => { React.startTransition(() => render('u-2')); });
+  expect(speculativeRender).toBe(true);
+  expect(container.querySelector('[data-profile="u-1"]')).not.toBeNull();
+  // The pending profile never committed, so A retains the same active refresh.
+  expect(a.load()).toBe(refresh);
+  await act(async () => { render('u-1'); });
+  await act(async () => {
+    resolveFirstPage({ data: [{ id: 1, name: 'Route', slug: 'route', url: '/travels/route' }], total: 1 } as Payload);
+    await refresh;
+  });
+  expect(mockFetchMyTravels).toHaveBeenCalledTimes(1);
+  expect(committed?.myTravels.map(travel => travel.id)).toEqual([1]);
+  expect(committed?.isLoading).toBe(false);
+});

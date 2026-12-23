@@ -2,11 +2,12 @@ import { Platform, View, Text, Linking } from 'react-native';
 import { render, fireEvent, waitFor } from '@testing-library/react-native';
 import { restoreWindowStubs, stubWindowProperty } from '../../helpers/windowStubs';
 
-import { createRef } from 'react';
+import { createRef, type ComponentProps } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { i18n } from '@/i18n';
 import { TravelPointsBlock } from '@/components/travel/details/sections/TravelPointsBlock';
 import PointListRow from '@/components/travel/PointListRow';
+import { resetAuthStoreForTests, useAuthStore } from '@/stores/authStore';
 
 const mockUnifiedCard = jest.fn((props: any) => (
   <View testID="unified-card-mock">
@@ -87,7 +88,7 @@ const basePoint = {
   travelImageThumbUrl: 'https://example.com/img.jpg',
   categoryName: 'Category',
   description: 'desc',
-};
+} satisfies ComponentProps<typeof PointList>['points'][number];
 
 const rowStyles = {
   listRow: {},
@@ -487,26 +488,36 @@ describe('PointList (web coordinates list uses popup template)', () => {
 
   it('sends photo in payload when adding point to user points', async () => {
     const prevOs = Platform.OS;
-    (Platform as any).OS = 'web';
+    Platform.OS = 'web';
+    resetAuthStoreForTests();
+    useAuthStore.setState({ authReady: true, isAuthenticated: true, userId: '7' });
+    try {
+      const mockCreatePoint = require('@/api/userPoints').userPointsApi.createPoint as jest.Mock;
+      mockCreatePoint.mockClear();
+      mockCreatePoint.mockImplementationOnce(async (_payload, beforeFetch) => {
+        beforeFetch();
+        return { id: 1 };
+      });
 
-    const mockCreatePoint = require('@/api/userPoints').userPointsApi.createPoint as jest.Mock;
-    mockCreatePoint.mockClear();
+      const { getAllByLabelText, unmount } = await render(
+        <PointList points={[basePoint]} baseUrl="https://example.com/travel-page" travelName="T" />
+      );
 
-    const { getAllByLabelText } = await render(
-      <PointList points={[basePoint as any]} baseUrl="https://example.com/travel-page" travelName="T" />
-    );
+      // ♥ на фото точки = сохранить её в «Мои точки» (08.11.2026).
+      const addButtons = getAllByLabelText('Сохранить в «Мои точки»: Test address');
+      await fireEvent.press(addButtons[0]);
 
-    // ♥ на фото точки = сохранить её в «Мои точки» (08.11.2026).
-    const addButtons = getAllByLabelText('Сохранить в «Мои точки»: Test address');
-    await fireEvent.press(addButtons[0]);
+      await waitFor(() => {
+        expect(mockCreatePoint).toHaveBeenCalledTimes(1);
+      });
 
-    await waitFor(() => {
-      expect(mockCreatePoint).toHaveBeenCalledTimes(1);
-    });
-
-    const payload = mockCreatePoint.mock.calls[0][0];
-    expect(payload.photo).toBe(basePoint.travelImageThumbUrl);
-
-    (Platform as any).OS = prevOs;
+      expect(mockCreatePoint).toHaveBeenCalledWith(expect.objectContaining({
+        photo: basePoint.travelImageThumbUrl, latitude: 50, longitude: 20,
+      }), expect.any(Function));
+      await unmount();
+    } finally {
+      resetAuthStoreForTests();
+      Platform.OS = prevOs;
+    }
   });
 });

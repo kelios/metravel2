@@ -12,7 +12,7 @@ import { getMapLinkPopupKey } from '@/utils/mapPopupIdentity';
 import { normalizeRelatedTravelId } from '@/utils/relatedTravel';
 import { replaceWebUrlQuery } from '@/utils/webUrlQuery';
 import { useAuthStore } from '@/stores/authStore';
-import { catalogMarkerViewerKey, useCatalogMarkerViewer } from './useCatalogMarkerViewer';
+import { catalogMarkerViewerKey, PENDING_MARKER_VIEWER, useCatalogMarkerViewer } from './useCatalogMarkerViewer';
 import { readMapUrlState, type MapUrlState } from './useMapUrlStateSync';
 import { isCanonicalNumericId } from '@/utils/canonicalNumericId';
 
@@ -71,7 +71,7 @@ export function useMapUrlAnchors(): MapUrlAnchors {
   const hasLegacyCoordinates = routeParams.lat !== undefined || routeParams.lng !== undefined;
   const lookupId = !placeRequestId && !hasLegacyCoordinates && isCanonicalNumericId(pointId)
     ? pointId : null;
-  const lookup = useMemo(() => lookupId && hasResolvedViewer ? { id: lookupId, viewer, userId } : null,
+  const lookup = useMemo(() => lookupId && hasResolvedViewer && viewer !== PENDING_MARKER_VIEWER ? { id: lookupId, viewer, userId } : null,
     [hasResolvedViewer, lookupId, userId, viewer]);
   const [resolved, setResolved] = useState<{ lookup: NonNullable<typeof lookup>; locale: typeof locale; params: Record<string, string>; placeId: MapPoint['placeId'] | null } | null>(null);
   const rewrittenAlias = useRef<{ from: string; to: string } | null>(null);

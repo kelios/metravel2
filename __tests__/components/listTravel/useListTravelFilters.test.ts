@@ -313,3 +313,57 @@ describe('useListTravelFilters', () => {
     expect(result.current.queryParams).not.toHaveProperty('lng');
   });
 });
+
+
+describe('strict catalog city radius', () => {
+  it('binds an explicit city, aligns distance sorting and clears the limit without GPS fallback', async () => {
+    const { result } = await setup({
+      radiusEnabled: true,
+      selectedRadiusCity: { name: 'Kraków', lat: 50.061431, lng: 19.936581 },
+      distanceOrigin: { lat: 1.23, lng: 4.56 },
+    });
+    await act(() => result.current.onSelect('sort', 'distance'));
+    expect(result.current.queryParams).toMatchObject({ lat: 1.23, lng: 4.56 });
+    await act(() => result.current.onSelect('max_distance_km', '50'));
+    expect(result.current.queryParams).toMatchObject({
+      max_distance_km: '50', from: 'Kraków', from_lat: '50.06143', from_lng: '19.93658',
+      lat: '50.06143', lng: '19.93658',
+    });
+    expect(result.current.queryParams).not.toHaveProperty('radius_origin');
+    await act(() => result.current.onSelect('max_distance_km', undefined));
+    expect(result.current.filter).not.toHaveProperty('radius_origin');
+    expect(result.current.queryParams).not.toHaveProperty('max_distance_km');
+    expect(result.current.queryParams).toMatchObject({ lat: 1.23, lng: 4.56 });
+    expect(result.current.queryParams).not.toHaveProperty('from');
+  });
+  it('does not turn a GPS sort origin or owner list into an explicit radius', async () => {
+    const { result } = await setup({ radiusEnabled: true, distanceOrigin: { lat: 1.23, lng: 4.56 } });
+    await act(() => result.current.onSelect('max_distance_km', '100'));
+    expect(result.current.queryParams).not.toHaveProperty('max_distance_km');
+    const owned = await setup({ isMeTravel: true, userId: '42', radiusEnabled: false,
+      selectedRadiusCity: { name: 'Kraków', lat: 50, lng: 19 } });
+    await act(() => owned.result.current.onSelect('max_distance_km', '100'));
+    expect(owned.result.current.queryParams).not.toHaveProperty('max_distance_km');
+  });
+});
+
+
+it('retires the exact bound limit when the shared departure city changes or clears outside the picker', async () => {
+  const first = { name: 'Kraków', lat: 50, lng: 19 };
+  const second = { name: 'Warsaw', lat: 52, lng: 21 };
+  const cityProps = { selectedRadiusCity: first as typeof first | null };
+  const { result, rerender } = await renderHook(
+    ({ selectedRadiusCity }: typeof cityProps) => useListTravelFilters({
+      isMeTravel: false, isExport: false, isTravelBy: false, userId: null,
+      radiusEnabled: true, selectedRadiusCity,
+    }), { initialProps: cityProps });
+  await act(() => result.current.onSelect('max_distance_km', '50'));
+  expect(result.current.queryParams).toMatchObject({ max_distance_km: '50', from: 'Kraków' });
+  await rerender({ selectedRadiusCity: second });
+  expect(result.current.queryParams).not.toHaveProperty('max_distance_km');
+  await act(() => result.current.onSelect('max_distance_km', '100'));
+  expect(result.current.queryParams).toMatchObject({ max_distance_km: '100', from: 'Warsaw' });
+  await rerender({ selectedRadiusCity: null });
+  expect(result.current.queryParams).not.toHaveProperty('max_distance_km');
+  expect(result.current.filter).not.toHaveProperty('radius_origin');
+});

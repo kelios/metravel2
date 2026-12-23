@@ -65,6 +65,7 @@ jest.mock('expo-router', () => {
 });
 
 import EmailSubscriptionForm from '@/components/common/EmailSubscriptionForm';
+import { beginAuthPublication, resetAuthTransitionForTests } from '@/utils/authTransition';
 import { subscribeEmail } from '@/api/misc';
 import {
     fetchEmailSubscriptionStatus,
@@ -107,9 +108,20 @@ const SUBMIT_LABEL = 'Подписаться на рассылку новых м
 describe('EmailSubscriptionForm', () => {
     beforeEach(() => {
         jest.clearAllMocks();
+        resetAuthTransitionForTests();
         mockAuth.isAuthenticated = false;
         mockAuth.userId = null;
         mockedSubscribeEmail.mockResolvedValue({ ok: true, status: 'created' });
+    });
+
+    it('#5357 does not capture consent or subscribe a recipient during credential publication', async () => {
+        const utils = await renderForm();
+        const publication = beginAuthPublication();
+        try {
+            await submitValid(utils);
+            expect(mockedRecordActionConsent).not.toHaveBeenCalled();
+            expect(mockedSubscribeEmail).not.toHaveBeenCalled();
+        } finally { publication!.finish(true); }
     });
 
     it('не отправляет подписку, пока согласие не отмечено', async () => {

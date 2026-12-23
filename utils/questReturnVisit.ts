@@ -185,8 +185,9 @@ export async function markQuestReturnReminderScheduled(
   await updateQuestFinishRecord(record, { reminderScheduledAt: scheduledAt })
 }
 
-export async function clearQuestFinishRecord(ownerId: string): Promise<void> {
+export async function clearQuestFinishRecord(ownerId: string, current = () => true): Promise<void> {
   await serializeFinishRecordWrite(async () => {
+    if (!current()) return
     try {
       await AsyncStorage.removeItem(questFinishRecordKey(ownerId))
     } catch (error) {

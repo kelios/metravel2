@@ -1,5 +1,6 @@
 import { render, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { resetAuthStoreForTests, useAuthStore } from '@/stores/authStore';
 
 jest.setTimeout(15000);
 
@@ -73,8 +74,10 @@ jest.mock('@/api/userPoints', () => {
       getPoints,
       // #3161: модель читает пины одним запросом (делегируем в getPoints) и
       // полные карточки окном по ids.
-      getAllPins: jest.fn(async (filters?: unknown) => {
+      getAllPins: jest.fn(async (filters?: unknown, beforeFetch?: () => void) => {
+        beforeFetch?.();
         const items = await getPoints(filters);
+        beforeFetch?.();
         return Array.isArray(items) ? items : [];
       }),
       getPointsByIds: jest.fn(async () => []),
@@ -120,6 +123,8 @@ describe('PointsList (manual create)', () => {
     // Ensure this suite runs with real timers so @testing-library's async utils work.
     jest.useRealTimers();
     jest.clearAllMocks();
+    resetAuthStoreForTests();
+    useAuthStore.setState({authReady:true,isAuthenticated:true,userId:'7'});
     mockPointsListGridProps.length = 0;
     mockGetPoints.mockResolvedValue([]);
     mockCreatePoint.mockResolvedValue({
@@ -231,7 +236,7 @@ describe('PointsList (manual create)', () => {
         updated_at: new Date(0).toISOString(),
       },
     ]);
-    mockPurgePoints.mockResolvedValue({ deleted: 1 });
+    mockPurgePoints.mockImplementationOnce(async (beforeFetch) => { beforeFetch(); return { deleted: 1 }; });
 
     await renderWithClient();
 
@@ -252,6 +257,7 @@ describe('PointsList (manual create)', () => {
 
     await waitFor(() => {
       expect(mockPurgePoints).toHaveBeenCalledTimes(1);
+      expect(mockPurgePoints).toHaveBeenCalledWith(expect.any(Function));
     });
   });
 });

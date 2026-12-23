@@ -4,7 +4,7 @@
  */
 import React from 'react'
 import { Text } from 'react-native'
-import { render, waitFor } from '@testing-library/react-native'
+import { act, render, waitFor } from '@testing-library/react-native'
 
 const mockSendAnalyticsEvent = jest.fn()
 jest.mock('@/utils/analytics', () => ({
@@ -16,6 +16,9 @@ jest.mock('@/services/questReturnReminder', () => ({
 }))
 
 import AsyncStorage from '@react-native-async-storage/async-storage'
+
+import { resetAuthStoreForTests, useAuthStore } from '@/stores/authStore'
+import { beginAuthPublication } from '@/utils/authTransition'
 
 import { useQuestReturnVisit } from '@/hooks/useQuestReturnVisit'
 import { questFinishRecordKey, RETURN_VISIT_WINDOW_MS } from '@/utils/questReturnVisit'
@@ -33,18 +36,55 @@ const writeRecord = (record: Record<string, unknown>) =>
 
 describe('useQuestReturnVisit', () => {
   beforeEach(async () => {
+    resetAuthStoreForTests()
     mockSendAnalyticsEvent.mockReset()
     await AsyncStorage.clear()
+    jest.mocked(AsyncStorage.getItem).mockClear()
+    jest.mocked(AsyncStorage.removeItem).mockClear()
+    // These are already booted, known guest visits, not unresolved boot.
+    useAuthStore.setState({ authReady: true })
+    expect(useAuthStore.getState()).toMatchObject({ authReady: true, isAuthenticated: false, userId: null })
     jest.spyOn(Date, 'now').mockReturnValue(NOW)
   })
 
   afterEach(() => {
+    resetAuthStoreForTests()
     jest.restoreAllMocks()
+  })
+
+  it('does not read or report a masked guest until boot and publication settle', async () => {
+    useAuthStore.setState({ authReady: false })
+    await writeRecord({ questId: 'minsk-loshitsa', cityId: '4', finishedAt: NOW - 5 * DAY })
+    const view = await render(<Probe />)
+    const guestKey = questFinishRecordKey('guest')
+    expect(AsyncStorage.getItem).not.toHaveBeenCalledWith(guestKey)
+    expect(mockSendAnalyticsEvent).not.toHaveBeenCalled()
+
+    const holder: { publication?: ReturnType<typeof beginAuthPublication> } = {}
+    await act(async () => { holder.publication = beginAuthPublication() })
+    const publication = holder.publication
+    if (!publication) throw new Error('fixture publication lease unavailable')
+    try {
+      await act(async () => { useAuthStore.setState({ authReady: true }) })
+      expect(AsyncStorage.getItem).not.toHaveBeenCalledWith(guestKey)
+      expect(mockSendAnalyticsEvent).not.toHaveBeenCalled()
+      // Only a settled guest scope may consume the retained guest record.
+      await act(async () => { publication.finish(true) })
+      await waitFor(() => expect(mockSendAnalyticsEvent).toHaveBeenCalledTimes(1))
+      expect(AsyncStorage.getItem).toHaveBeenCalledWith(guestKey)
+      await waitFor(async () => {
+        const stored = JSON.parse((await AsyncStorage.getItem(guestKey)) as string)
+        expect(stored.returnReported).toBe(true)
+      })
+    } finally {
+      await act(async () => { publication.finish(false) })
+      await view.unmount()
+    }
   })
 
   it('молчит, когда завершённых квестов не было', async () => {
     await render(<Probe />)
-    await waitFor(() => expect(AsyncStorage.getItem).toHaveBeenCalled())
+    await waitFor(() => expect(AsyncStorage.getItem).toHaveBeenCalledWith(questFinishRecordKey('guest')))
     expect(mockSendAnalyticsEvent).not.toHaveBeenCalled()
   })
 
@@ -60,13 +100,16 @@ describe('useQuestReturnVisit', () => {
       days_since_finish: 5,
     })
 
-    const stored = JSON.parse((await AsyncStorage.getItem(questFinishRecordKey('guest'))) as string)
-    expect(stored.returnReported).toBe(true)
+    await waitFor(async () => {
+      const stored = JSON.parse((await AsyncStorage.getItem(questFinishRecordKey('guest'))) as string)
+      expect(stored.returnReported).toBe(true)
+    })
 
     // Второй заход по той же записи события уже не даёт.
     mockSendAnalyticsEvent.mockClear()
+    jest.mocked(AsyncStorage.getItem).mockClear()
     await render(<Probe />)
-    await waitFor(() => expect(AsyncStorage.getItem).toHaveBeenCalled())
+    await waitFor(() => expect(AsyncStorage.getItem).toHaveBeenCalledWith(questFinishRecordKey('guest')))
     expect(mockSendAnalyticsEvent).not.toHaveBeenCalled()
   })
 

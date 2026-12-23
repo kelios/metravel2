@@ -29,6 +29,7 @@ export function getModernFiltersActiveCount(
   const keys = new Set([...Object.keys(selected), ...Object.keys(defaults)]);
   let count = 0;
   for (const key of keys) {
+    if (key === 'radius_origin') continue;
     const value = selected[key];
     const defaultValue = defaults[key];
     if (Array.isArray(value) || Array.isArray(defaultValue)) {

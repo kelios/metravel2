@@ -107,7 +107,7 @@ export const appleAuthApi = async (
             ...getApiRequestCredentials(),
             headers: { 'Content-Type': 'application/json', ...getCsrfHeader() },
             body: JSON.stringify(withTermsVersion(body, termsVersion)),
-        }, DEFAULT_TIMEOUT);
+        }, DEFAULT_TIMEOUT, { retry: false, authPurpose: 'issuance' });
 
         const json = await safeJsonParse<AppleAuthResponse>(response, {});
         if (!response.ok) {

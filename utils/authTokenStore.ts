@@ -24,6 +24,7 @@
 // возвращает false, и запись отсекается до очереди. Очистка ключей проходит на
 // обеих платформах (на web она вычищает легаси-значения прошлых сборок).
 
+import { holdAuthCredentialWrite, isAuthPublicationInProgress, resetAuthTransitionForTests } from '@/utils/authTransition';
 import { setSecureItem, getSecureItem, removeSecureItems } from '@/utils/secureStorage';
 import {
     ACCESS_TOKEN_STORAGE_KEY as ACCESS_TOKEN_KEY,
@@ -66,10 +67,26 @@ type SessionWriteOptions = {
      * записи она устарела — на диске уже другая сессия, и запись пропускается.
      */
     expectedMark?: number;
+    /** Optional guard rechecked inside the serialized credential queue. */
+    isCurrent?: () => boolean;
 };
 
 /** Снимок текущего состояния диска для in-flight операции входа/ротации. */
 export const getSessionWriteMark = (): number => sessionMark;
+
+// Non-secret identity notifications. Observers must never change a credential
+// write's outcome; they receive no token values or account information.
+const sessionWriteListeners = new Set<() => void>();
+export const subscribeSessionWriteMark = (listener: () => void): (() => void) => {
+    sessionWriteListeners.add(listener);
+    return () => { sessionWriteListeners.delete(listener); };
+};
+const advanceSessionWriteMark = (): void => {
+    sessionMark += 1;
+    for (const listener of [...sessionWriteListeners]) {
+        try { listener(); } catch { /* presentation observer must not break auth */ }
+    }
+};
 
 const writeTokenPair = async (
     token: string,
@@ -115,12 +132,17 @@ export const persistSessionTokens = async (
 ): Promise<SessionTokenWriteResult> => {
     if (!shouldUseStoredAuthToken() || !token) return 'skipped';
     return enqueue(async () => {
-        if (options.expectedMark !== undefined && options.expectedMark !== sessionMark) {
+        if ((options.expectedMark !== undefined && options.expectedMark !== sessionMark) || (options.isCurrent && !options.isCurrent())) {
             return 'superseded';
         }
-        await writeTokenPair(token, refresh, { clearMissingRefresh: true });
-        sessionMark += 1;
-        return 'written';
+        const release = holdAuthCredentialWrite();
+        let complete = false;
+        try {
+            await writeTokenPair(token, refresh, { clearMissingRefresh: true });
+            advanceSessionWriteMark();
+            complete = isAuthPublicationInProgress();
+            return 'written';
+        } finally { release(complete); }
     });
 };
 
@@ -135,11 +157,16 @@ export const persistRotatedSessionTokens = async (
 ): Promise<SessionTokenWriteResult> => {
     if (!shouldUseStoredAuthToken() || !token) return 'skipped';
     return enqueue(async () => {
-        if (options.expectedMark !== undefined && options.expectedMark !== sessionMark) {
+        if ((options.expectedMark !== undefined && options.expectedMark !== sessionMark) || (options.isCurrent && !options.isCurrent())) {
             return 'superseded';
         }
-        await writeTokenPair(token, refresh, { clearMissingRefresh: false });
-        return 'written';
+        const release = holdAuthCredentialWrite();
+        let complete = false;
+        try {
+            await writeTokenPair(token, refresh, { clearMissingRefresh: false });
+            complete = true;
+            return 'written';
+        } finally { release(complete); }
     });
 };
 
@@ -159,12 +186,19 @@ export const readRefreshTokenForRotation = async (): Promise<{
     });
 
 /** Снять креды сессии (logout, откат, подтверждённая невалидность токена). */
-export const clearSessionTokens = async (): Promise<void> => {
-    await enqueue(async () => {
+export const clearSessionTokens = async (current = () => true): Promise<boolean> => {
+    return enqueue(async () => {
+        if (!current()) return false;
         // Метку двигаем до удаления: даже если очистка сорвётся, in-flight вход
         // уже не должен считать свои креды актуальными.
-        sessionMark += 1;
-        await removeSecureItems(SESSION_TOKEN_KEYS);
+        const release = holdAuthCredentialWrite();
+        let complete = false;
+        try {
+            advanceSessionWriteMark();
+            await removeSecureItems(SESSION_TOKEN_KEYS);
+            complete = true;
+            return true;
+        } finally { release(complete); }
     });
 };
 
@@ -172,4 +206,5 @@ export const clearSessionTokens = async (): Promise<void> => {
 export const __resetSessionTokenWritesForTests = (): void => {
     writeQueue = Promise.resolve();
     sessionMark = 0;
+    resetAuthTransitionForTests();
 };

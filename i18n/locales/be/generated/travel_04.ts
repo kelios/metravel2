@@ -296,6 +296,7 @@ export const travelGenerated4 = {
   "components.listTravel.sortings.popularDesc": "Папулярныя ↓",
   "components.listTravel.sortings.popularAsc": "Папулярныя ↑",
   "components.listTravel.sortings.updatedDesc": "Абноўлены ↓",
+  "components.listTravel.sortings.contentUpdatedDesc": "Нядаўна абноўлены змест",
   "components.listTravel.sortings.createdDesc": "Дададзены ↓",
   "components.listTravel.sortings.createdAsc": "Дададзены ↑",
   "components.listTravel.sortings.nameAsc": "Назва А→Я",

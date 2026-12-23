@@ -72,12 +72,18 @@ export default function TravelListItemDecisionMeta({ meta, styles, iconColor }: 
 }
 
 function MatchedPoint({ meta, styles, iconColor }: Props) {
-  if (!meta.match) return null
+  if (!meta.match && !meta.searchMatchReason) return null
   return (
-    <View style={styles.matchedPointRow} testID="matched-point-meta">
-      <Feather name="map-pin" size={14} color={iconColor} aria-hidden />
-      <Text style={[styles.decisionMeta, styles.matchedPointName]} numberOfLines={1}>{meta.match.label}</Text>
-      {meta.match.more ? <Text style={styles.decisionMeta}>{meta.match.more}</Text> : null}
-    </View>
+    <>
+      {meta.match && <View style={styles.matchedPointRow} testID="matched-point-meta">
+        <Feather name="map-pin" size={14} color={iconColor} aria-hidden />
+        <Text style={[styles.decisionMeta, styles.matchedPointName]} numberOfLines={1}>{meta.match.label}</Text>
+        {meta.match.more ? <Text style={styles.decisionMeta}>{meta.match.more}</Text> : null}
+      </View>}
+      {meta.searchMatchReason && <View style={styles.matchedPointRow} testID="catalog-match-reason">
+        <Feather name="search" size={14} color={iconColor} aria-hidden />
+        <Text style={[styles.decisionMeta, styles.matchedPointName]} numberOfLines={1} ref={webTitleRef(meta.searchMatchReason)}>{meta.searchMatchReason}</Text>
+      </View>}
+    </>
   )
 }

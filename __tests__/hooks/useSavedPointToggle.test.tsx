@@ -11,6 +11,7 @@ import { queryKeys } from '@/api/queryKeys';
 import type { ImportedPoint } from '@/types/userPoints';
 import { fetchWithTimeout } from '@/utils/fetchWithTimeout';
 import { readSecureItem } from '@/utils/secureStorage';
+import { beginAuthPublication, resetAuthTransitionForTests } from '@/utils/authTransition';
 
 jest.mock('@/utils/fetchWithTimeout', () => ({
   ...jest.requireActual('@/utils/fetchWithTimeout'),
@@ -41,6 +42,7 @@ let mockUserId = OWNER;
 jest.mock('@/stores/authStore', () => {
   const getState = () => ({ isAuthenticated: mockIsAuthenticated, userId: mockUserId });
   return {
+    getAuthSessionGeneration: () => 1,
     useAuthStore: Object.assign((selector: (state: ReturnType<typeof getState>) => unknown) =>
       selector(getState()), { getState }),
   };
@@ -382,8 +384,18 @@ describe('useSavedPointToggle — optimistic toggle', () => {
   it('retries the map save once without stale category IDs and replaces the optimistic point', async () => {
     mockedApi.getAllPins.mockResolvedValue([]);
     mockedApi.createPoint
-      .mockRejectedValueOnce(buildDetailedApiError(400, 'Bad Request', '{"categoryIds":["Неизвестные категории: [123]."]}'))
-      .mockResolvedValueOnce(makePoint({ id: 777 }));
+      .mockImplementationOnce(async (_payload, beforeFetch) => {
+        expect(beforeFetch).toEqual(expect.any(Function));
+        if (!beforeFetch) throw new Error('Missing scoped beforeFetch guard');
+        beforeFetch();
+        throw buildDetailedApiError(400, 'Bad Request', '{"categoryIds":["Неизвестные категории: [123]."]}');
+      })
+      .mockImplementationOnce(async (_payload, beforeFetch) => {
+        expect(beforeFetch).toEqual(expect.any(Function));
+        if (!beforeFetch) throw new Error('Missing scoped beforeFetch guard');
+        beforeFetch();
+        return makePoint({ id: 777 });
+      });
 
     const { result } = await renderHook(() => useSavedPointToggle({ coord: COORD }), { wrapper });
     await waitFor(() => expect(result.current.isReady).toBe(true));
@@ -394,10 +406,11 @@ describe('useSavedPointToggle — optimistic toggle', () => {
     });
 
     expect(mockedApi.createPoint.mock.calls).toEqual([
-      [{ ...point, categoryIds: ['123'] }],
+      [{ ...point, categoryIds: ['123'] }, expect.any(Function)],
       [point, expect.any(Function)],
     ]);
     await waitFor(() => expect(result.current.savedPointId).toBe(777));
+    expect((queryClient.getQueryData<ImportedPoint[]>(queryKeys.userPointsAll(OWNER)) ?? []).map(item => item.id)).toEqual([777]);
   });
 
   it('does not send the retry if the owner changes while the API client reads credentials', async () => {
@@ -476,13 +489,44 @@ describe('useSavedPointToggle — optimistic toggle', () => {
 
     // Оптимистично снято сразу.
     await waitFor(() => expect(result.current.isSaved).toBe(false));
-    expect(mockedApi.deletePoint).toHaveBeenCalledWith(42);
+    expect(mockedApi.deletePoint).toHaveBeenCalledWith(42, expect.any(Function));
 
     await act(async () => {
       removed.resolve(undefined);
       await pending;
     });
     expect(result.current.isSaved).toBe(false);
+  });
+
+  it.each(['different owner', 'same owner publication'])('does not invalidate or refetch on a delayed DELETE failure after %s', async mode => {
+    mockedApi.getAllPins.mockResolvedValue([makePoint()]);
+    const failed = deferred<unknown>();
+    mockedApi.deletePoint.mockImplementationOnce(async (_id, guard) => {
+      guard!();
+      return failed.promise as Promise<void>;
+    });
+    const invalidate = jest.spyOn(queryClient, 'invalidateQueries');
+    const { result } = await renderHook(() => useSavedPointToggle({ coord: COORD }), { wrapper });
+    await waitFor(() => expect(result.current.isSaved).toBe(true));
+    let pending!: Promise<unknown>;
+    await act(async () => {
+      pending = result.current.removeSaved().catch(error => error);
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(mockedApi.deletePoint).toHaveBeenCalledTimes(1));
+    expect(queryClient.getQueryData(queryKeys.userPointsAll(OWNER))).toEqual([]);
+    const current = result.current.isActionCurrent;
+    if (mode === 'different owner') mockUserId = '8';
+    else { const publication = beginAuthPublication()!; publication.finish(true); }
+    expect(current()).toBe(false);
+    await act(async () => {
+      failed.reject(new Error('late DELETE failure'));
+      expect(await pending).toEqual(expect.any(Error));
+    });
+    expect(invalidate).not.toHaveBeenCalled();
+    expect(mockedApi.getAllPins).toHaveBeenCalledTimes(1);
+    expect(queryClient.getQueryData(queryKeys.userPointsAll(OWNER))).toEqual([]);
+    expect(queryClient.getQueryData(queryKeys.userPointsAll('8'))).toBeUndefined();
   });
 
   it('resyncs (point returns) when removeSaved fails', async () => {
@@ -500,4 +544,22 @@ describe('useSavedPointToggle — optimistic toggle', () => {
     // Инвалидация вернёт точку из (замоканного) сервера.
     await waitFor(() => expect(result.current.isSaved).toBe(true));
   });
+});
+
+
+test('5357 unverified saved-point action cannot fetch or create with an ambient token', async () => {
+  const publication = beginAuthPublication()!;
+  const client = new QueryClient({defaultOptions:{queries:{retry:false}}});
+  const wrapper = ({children}: React.PropsWithChildren) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  mockIsAuthenticated = false;
+  mockUserId = '';
+  mockedApi.getAllPins.mockClear(); mockedApi.createPoint.mockClear(); mockedApi.deletePoint.mockClear();
+  try {
+    const view = await renderHook(()=>useSavedPointToggle({coord:COORD}),{wrapper});
+    await act(async()=> { await view.result.current.createPoint({latitude:COORD.lat,longitude:COORD.lng}); await view.result.current.removeSaved(); });
+    expect(mockedApi.getAllPins).not.toHaveBeenCalled();
+    expect(mockedApi.createPoint).not.toHaveBeenCalled();
+    expect(mockedApi.deletePoint).not.toHaveBeenCalled();
+    view.unmount();
+  } finally { publication.finish(false);resetAuthTransitionForTests();mockIsAuthenticated=true;mockUserId=OWNER;client.clear(); }
 });

@@ -23,7 +23,7 @@ it.each([502, 503])('login HTTP %i retains exactly one retry, then returns its s
   expect(transport).toHaveBeenCalledTimes(2);
   expect(transport).toHaveBeenLastCalledWith(expect.stringContaining('/user/login/'), expect.objectContaining({
     method: 'POST', body: JSON.stringify({ email: 'fixture@example.test', password: 'password' }),
-  }), expect.any(Number));
+  }), expect.any(Number), { retry: false, authPurpose: 'issuance' });
 });
 
 it.each([400, 401, 403, 408, 429, 500, 504])('login HTTP %i settles after one call despite misleading body text', async (status) => {
@@ -50,6 +50,7 @@ it('reports a rejected logout request to the session store', async () => {
     expect.stringContaining('/user/logout/'),
     expect.objectContaining({ method: 'POST' }),
     expect.any(Number),
+    { retry: false, authPurpose: 'logout-cleanup' },
   );
 });
 

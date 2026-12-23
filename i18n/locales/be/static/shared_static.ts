@@ -1,4 +1,5 @@
 export const sharedStaticResources = {
+  "authScope.ownerMismatch": "Акаўнт змяніўся. Дзеянне не выканана.",
   "newsCatalog.singleResult": "1 вынік",
   "newsCatalog.guidesLink": "Даведнікі і маршруты",
   "appDownload.page.offlineHeading": "Перад паездкай: што даступна афлайн",

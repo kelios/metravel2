@@ -23,6 +23,7 @@ import { queueAnalyticsEvent } from '@/utils/analytics'
 import { EMAIL_SUBSCRIPTION_CONSENT, recordActionConsent } from '@/utils/actionConsent'
 import { getAuthSessionGeneration, useAuthStore } from '@/stores/authStore'
 import { getSessionWriteMark } from '@/utils/authTokenStore'
+import { isAuthTransitionBlocked } from '@/utils/authTransition'
 import { webAccessibilityProps } from '@/utils/webProps'
 import { translate as i18nT } from '@/i18n'
 
@@ -148,7 +149,7 @@ function ScopedEmailSubscriptionForm({
       const currentAccount = accountDelivery && ownerId
         ? queryClient.getQueryData<EmailSubscriptionStatus>(accountStatusKey)
         : undefined
-      return revision !== null && scopeRef.current === revision && currentOwner === ownerId
+      return !isAuthTransitionBlocked() && revision !== null && scopeRef.current === revision && currentOwner === ownerId
         && (currentAccount?.email ?? null) === (account?.email ?? null)
         && getAuthSessionGeneration() === sessionGeneration && getSessionWriteMark() === writeMark
     }

@@ -21,16 +21,19 @@ export const fetchUploadWithTransientRetry = async (
     endpoint: string,
     init: RequestInit,
     timeout: number,
-    retries: number = UPLOAD_TRANSIENT_RETRIES
+    retries: number = UPLOAD_TRANSIENT_RETRIES,
+    beforeDispatch?: () => void,
 ): Promise<Response> => {
     let attempt = 0;
 
     while (true) {
+        beforeDispatch?.();
         const response = await fetchWithTimeout(
             `${baseURL}${endpoint}`,
             { ...init, ...getApiRequestCredentials() },
             timeout,
         );
+        beforeDispatch?.();
         const shouldRetry =
             attempt < retries && !response.ok && isTransientUploadStatus(response.status);
 
@@ -81,6 +84,7 @@ export type XhrUploadRequest = {
     idleTimeoutMs?: number;
     /** Доля отправленного тела, 0–1 (не проценты). */
     onProgress?: (fraction: number) => void;
+    beforeDispatch?: () => void;
 };
 
 export type XhrUploadResponse = {
@@ -172,6 +176,7 @@ export const sendXhrUpload = (request: XhrUploadRequest): Promise<XhrUploadRespo
         xhr.onerror = () => fail('network');
         xhr.onabort = () => fail('network');
 
+        request.beforeDispatch?.();
         arm(request.responseTimeoutMs, 'response_timeout');
         xhr.send(request.formData);
     });
@@ -183,7 +188,9 @@ export const sendXhrUploadWithTransientRetry = async (
 ): Promise<XhrUploadResponse> => {
     let attempt = 0;
     while (true) {
+        request.beforeDispatch?.();
         const response = await sendXhrUpload(request);
+        request.beforeDispatch?.();
         if (attempt >= retries || !isTransientUploadStatus(response.status)) return response;
         attempt += 1;
         if (UPLOAD_RETRY_DELAY_MS > 0) await wait(UPLOAD_RETRY_DELAY_MS);

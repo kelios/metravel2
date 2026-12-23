@@ -2,8 +2,10 @@ import React from 'react';
 import { render, waitFor, act } from '@testing-library/react-native';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { resetAuthStoreForTests } from '@/stores/authStore';
+import { __resetSessionTokenWritesForTests } from '@/utils/authTokenStore';
+import { isAuthTransitionBlocked, needsAuthIdentityProof, isAuthPublicationInProgress } from '@/utils/authTransition';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { loginApi, logoutApi, resetPasswordLinkApi, setNewPasswordApi } from '@/api/auth';
+import { loginApi, logoutApi, resetPasswordLinkApi, setNewPasswordApi, fetchAuthSessionIdentityApi } from '@/api/auth';
 import { Alert, Platform } from 'react-native';
 import { getSecureItem, readSecureItem, setSecureItem, removeSecureItems } from '@/utils/secureStorage';
 import { translate as i18nT } from '@/i18n';
@@ -22,6 +24,13 @@ jest.mock('@/api/auth', () => ({
   logoutApi: jest.fn(),
   resetPasswordLinkApi: jest.fn(),
   setNewPasswordApi: jest.fn(),
+  fetchAuthSessionIdentityApi: jest.fn(),
+}));
+
+jest.mock('@/services/nativeLogoutPush', () => ({
+  unregisterNativePushBeforeLogout: jest.fn(async () => undefined),
+  cancelNativeQuestReminders: jest.fn(async () => undefined),
+  cancelNativeQuestReturnReminder: jest.fn(async () => undefined),
 }));
 
 jest.mock('@/utils/secureStorage', () => {
@@ -66,9 +75,27 @@ const TestComponent: React.FC<{ onContext?: (ctx: any) => void }> = ({ onContext
 };
 
 describe('AuthContext', () => {
+  const originalOS = Platform.OS;
   beforeEach(() => {
     jest.clearAllMocks();
+    for (const mock of [fetchAuthSessionIdentityApi, getSecureItem, readSecureItem, getStorageBatch,
+      setSecureItem, removeSecureItems, setStorageBatch, removeStorageBatch,
+      fetchUserProfile, loginApi, logoutApi, resetPasswordLinkApi, setNewPasswordApi]) {
+      (mock as jest.Mock).mockReset();
+    }
+    Object.defineProperty(Platform, 'OS', { value: 'ios', configurable: true });
+    __resetSessionTokenWritesForTests();
     resetAuthStoreForTests();
+    // Require explicit authoritative identity proof in every positive case.
+    (fetchAuthSessionIdentityApi as jest.Mock).mockRejectedValue(new Error('fixture identity unavailable'));
+    (getSecureItem as jest.Mock).mockResolvedValue(null);
+    (getStorageBatch as jest.Mock).mockResolvedValue({});
+    (setSecureItem as jest.Mock).mockResolvedValue(undefined);
+    (removeSecureItems as jest.Mock).mockResolvedValue(undefined);
+    (setStorageBatch as jest.Mock).mockResolvedValue(undefined);
+    (removeStorageBatch as jest.Mock).mockResolvedValue(undefined);
+    (fetchUserProfile as jest.Mock).mockResolvedValue(null);
+    (showToast as jest.Mock).mockResolvedValue(undefined);
     (AsyncStorage as any).__reset?.();
     (readSecureItem as jest.Mock).mockImplementation(async (...args: unknown[]) => {
       try {
@@ -77,6 +104,10 @@ describe('AuthContext', () => {
         return { value: null, unavailable: true };
       }
     });
+  });
+
+  afterEach(() => {
+    Object.defineProperty(Platform, 'OS', { value: originalOS, configurable: true });
   });
 
   const createDeferred = <T,>() => {
@@ -152,6 +183,7 @@ describe('AuthContext', () => {
       isSuperuser: 'true',
     });
 
+    (fetchAuthSessionIdentityApi as jest.Mock).mockResolvedValueOnce('42');
     // Avatar missing from storage → background fetch will be triggered
     (fetchUserProfile as jest.Mock).mockResolvedValueOnce({
       id: 1,
@@ -174,7 +206,10 @@ describe('AuthContext', () => {
       expect(contextValue.userId).toBe('42');
       expect(contextValue.username).toBe('John');
       expect(contextValue.isSuperuser).toBe(true);
+      expect(contextValue.authReady).toBe(true);
+      expect(isAuthTransitionBlocked()).toBe(false);
     });
+    expect(fetchAuthSessionIdentityApi).toHaveBeenCalledTimes(1);
 
     // Avatar missing from storage → fetchUserProfile called in background
     await waitFor(() => {
@@ -222,10 +257,19 @@ describe('AuthContext', () => {
     );
 
     await waitFor(() => {
-      expect(contextValue.isAuthenticated).toBe(true);
-      expect(contextValue.userId).toBe('7');
-      expect(contextValue.username).toBe('Julia');
+      expect(contextValue.authReady).toBe(true);
+      expect(isAuthPublicationInProgress()).toBe(false);
+      expect(needsAuthIdentityProof()).toBe(true);
+      expect(isAuthTransitionBlocked()).toBe(true);
+      expect(contextValue.isAuthenticated).toBe(false);
+      expect(contextValue.userId).toBeNull();
+      expect(contextValue.username).toBe('');
+      expect(contextValue.userAvatar).toBeNull();
     });
+    expect(fetchAuthSessionIdentityApi).not.toHaveBeenCalled();
+    expect(fetchUserProfile).not.toHaveBeenCalled();
+    expect(removeStorageBatch).not.toHaveBeenCalled();
+    expect(removeSecureItems).not.toHaveBeenCalled();
     // #2127: сообщение — тостом, не Alert (на web Alert.alert пуст).
     expect(alertSpy).not.toHaveBeenCalled();
     expect(showToast).toHaveBeenCalledWith(
@@ -235,6 +279,21 @@ describe('AuthContext', () => {
         text2: i18nT('errorsStatic:api.client.sessionExpired'),
       }),
     );
+    // Recovery proves the actual owner before exposing the retained metadata.
+    (getSecureItem as jest.Mock).mockResolvedValueOnce('token-recovered');
+    (getStorageBatch as jest.Mock).mockResolvedValueOnce({
+      userId: '7', userName: 'Julia', isSuperuser: 'false', userAvatar: 'https://img/avatar.jpg',
+    });
+    (fetchAuthSessionIdentityApi as jest.Mock).mockResolvedValueOnce('7');
+    (fetchUserProfile as jest.Mock).mockResolvedValueOnce({ first_name: 'Julia', avatar: 'https://img/avatar.jpg' });
+    await act(async () => { await contextValue.checkAuthentication(); });
+    await waitFor(() => {
+      expect(isAuthTransitionBlocked()).toBe(false);
+      expect(contextValue.isAuthenticated).toBe(true);
+      expect(contextValue.userId).toBe('7');
+      expect(contextValue.username).toBe('Julia');
+    });
+    expect(fetchAuthSessionIdentityApi).toHaveBeenCalledTimes(1);
     alertSpy.mockRestore();
   });
 
@@ -250,16 +309,7 @@ describe('AuthContext', () => {
       },
     });
 
-    // First call: background avatar fetch from checkAuthentication (no avatar in storage)
-    (fetchUserProfile as jest.Mock).mockResolvedValueOnce({
-      id: 78,
-      first_name: 'User Name',
-      last_name: '',
-      avatar: null,
-      user: 7,
-    });
-
-    // Second call: login fetches profile
+    // Begin from a settled native guest; login fetches the profile using its publication permit.
     (fetchUserProfile as jest.Mock).mockResolvedValueOnce({
       id: 78,
       first_name: 'Юлия',
@@ -272,12 +322,8 @@ describe('AuthContext', () => {
       user: 7,
     });
 
-    (getSecureItem as jest.Mock).mockResolvedValueOnce('token-123');
-    (getStorageBatch as jest.Mock).mockResolvedValueOnce({
-      userId: '7',
-      userName: 'User Name',
-      isSuperuser: 'true',
-    });
+    (getSecureItem as jest.Mock).mockResolvedValueOnce(null);
+    (getStorageBatch as jest.Mock).mockResolvedValueOnce({});
 
     let contextValue: any;
 
@@ -288,7 +334,9 @@ describe('AuthContext', () => {
     );
 
     await waitFor(() => {
-      expect(contextValue).toBeDefined();
+      expect(contextValue.authReady).toBe(true);
+      expect(contextValue.isAuthenticated).toBe(false);
+      expect(isAuthTransitionBlocked()).toBe(false);
     });
 
     await act(async () => {
@@ -298,7 +346,9 @@ describe('AuthContext', () => {
 
     expect(setSecureItem).toHaveBeenCalledWith('userToken', 'token-123');
 
-    expect(fetchUserProfile).toHaveBeenCalledWith('7');
+    expect(fetchUserProfile).toHaveBeenCalledTimes(1);
+    expect(fetchUserProfile).toHaveBeenCalledWith('7', expect.objectContaining({ kind: 'owner-publication', owner: '7' }));
+    expect(isAuthTransitionBlocked()).toBe(false);
     expect(setStorageBatch).toHaveBeenLastCalledWith([
       ['userId', '7'],
       ['userName', 'Юлия'],
@@ -321,6 +371,7 @@ describe('AuthContext', () => {
       isSuperuser: 'false',
       userAvatar: 'https://example.com/avatar.webp?X-Amz-Expires=3600',
     });
+    (fetchAuthSessionIdentityApi as jest.Mock).mockResolvedValueOnce('7');
     (fetchUserProfile as jest.Mock).mockResolvedValueOnce({
       avatar: 'https://example.com/avatar.webp?X-Amz-Expires=3600',
     });
@@ -338,7 +389,8 @@ describe('AuthContext', () => {
       expect(contextValue.username).toBe('Юлия');
     });
 
-    expect(fetchUserProfile).toHaveBeenCalledWith('7');
+    expect(fetchAuthSessionIdentityApi).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(fetchUserProfile).toHaveBeenCalledWith('7'));
   });
 
   it('login failure keeps unauthenticated', async () => {
@@ -348,6 +400,7 @@ describe('AuthContext', () => {
       reason: 'rejected',
       message: 'Неверный email или пароль',
     });
+    (fetchAuthSessionIdentityApi as jest.Mock).mockResolvedValueOnce(null);
     (getSecureItem as jest.Mock).mockResolvedValueOnce(null);
     (getStorageBatch as jest.Mock).mockResolvedValueOnce({});
 
@@ -360,7 +413,8 @@ describe('AuthContext', () => {
     );
 
     await waitFor(() => {
-      expect(contextValue).toBeDefined();
+      expect(contextValue.authReady).toBe(true);
+      expect(isAuthTransitionBlocked()).toBe(false);
     });
 
     await act(async () => {
@@ -381,6 +435,7 @@ describe('AuthContext', () => {
       isSuperuser: 'true',
     });
 
+    (fetchAuthSessionIdentityApi as jest.Mock).mockResolvedValueOnce('7');
     (logoutApi as jest.Mock).mockRejectedValueOnce(new Error('network error'));
 
     let contextValue: any;
@@ -392,7 +447,10 @@ describe('AuthContext', () => {
     );
 
     await waitFor(() => {
-      expect(contextValue).toBeDefined();
+      expect(contextValue.authReady).toBe(true);
+      expect(contextValue.isAuthenticated).toBe(true);
+      expect(contextValue.userId).toBe('7');
+      expect(isAuthTransitionBlocked()).toBe(false);
     });
 
     await act(async () => {
@@ -414,22 +472,33 @@ describe('AuthContext', () => {
     (getSecureItem as jest.Mock).mockReturnValueOnce(tokenDeferred.promise);
     (getStorageBatch as jest.Mock).mockReturnValueOnce(storageDeferred.promise);
     (logoutApi as jest.Mock).mockResolvedValueOnce(undefined);
+    (fetchAuthSessionIdentityApi as jest.Mock).mockResolvedValueOnce(null);
 
     let contextValue: any;
+    const publishedOwners: Array<string | null> = [];
 
     await render(
       <AuthProvider>
-        <TestComponent onContext={(ctx) => { contextValue = ctx; }} />
+        <TestComponent onContext={(ctx) => { contextValue = ctx; publishedOwners.push(ctx.userId); }} />
       </AuthProvider>
     );
 
     await waitFor(() => {
       expect(contextValue).toBeDefined();
+      expect(readSecureItem).toHaveBeenCalledTimes(1);
+      expect(getStorageBatch).toHaveBeenCalledTimes(1);
+      expect(isAuthPublicationInProgress()).toBe(true);
     });
 
+    // Logout retires this boot epoch immediately, then waits for the current
+    // publication to settle. Don't await it before resolving the deferred read.
+    let pendingLogout!: Promise<boolean>;
     await act(async () => {
-      await contextValue.logout();
+      pendingLogout = contextValue.logout();
+      await Promise.resolve();
     });
+    expect(isAuthTransitionBlocked()).toBe(true);
+    expect(logoutApi).not.toHaveBeenCalled();
 
     await act(async () => {
       tokenDeferred.resolve('token-123');
@@ -439,7 +508,7 @@ describe('AuthContext', () => {
         isSuperuser: 'true',
         userAvatar: null,
       });
-      await Promise.resolve();
+      expect(await pendingLogout).toBe(true);
     });
 
     await waitFor(() => {
@@ -447,7 +516,11 @@ describe('AuthContext', () => {
       expect(contextValue.userId).toBeNull();
       expect(contextValue.username).toBe('');
       expect(contextValue.isSuperuser).toBe(false);
+      expect(isAuthTransitionBlocked()).toBe(false);
     });
+    expect(logoutApi).toHaveBeenCalledTimes(1);
+    expect(fetchUserProfile).not.toHaveBeenCalled();
+    expect(publishedOwners.every(owner => owner === null)).toBe(true);
   });
 
   it('sendPassword returns success outcome from api', async () => {
@@ -464,11 +537,13 @@ describe('AuthContext', () => {
     );
 
     await waitFor(() => {
-      expect(contextValue).toBeDefined();
+      expect(contextValue.authReady).toBe(true);
+      expect(isAuthTransitionBlocked()).toBe(false);
     });
 
     const outcome = await contextValue.sendPassword('user@example.com');
     expect(outcome).toEqual({ ok: true, message: 'OK' });
+    expect(resetPasswordLinkApi).toHaveBeenCalledWith('user@example.com');
   });
 
   it('sendPassword returns fallback failure on error', async () => {
@@ -485,11 +560,13 @@ describe('AuthContext', () => {
     );
 
     await waitFor(() => {
-      expect(contextValue).toBeDefined();
+      expect(contextValue.authReady).toBe(true);
+      expect(isAuthTransitionBlocked()).toBe(false);
     });
 
     const outcome = await contextValue.sendPassword('user@example.com');
     expect(outcome).toEqual({ ok: false, reason: 'unknown', message: 'Произошла ошибка. Попробуйте ещё раз.' });
+    expect(resetPasswordLinkApi).toHaveBeenCalledWith('user@example.com');
   });
 
   it('setNewPassword proxies to api', async () => {
@@ -506,7 +583,8 @@ describe('AuthContext', () => {
     );
 
     await waitFor(() => {
-      expect(contextValue).toBeDefined();
+      expect(contextValue.authReady).toBe(true);
+      expect(isAuthTransitionBlocked()).toBe(false);
     });
 
     const result = await contextValue.setNewPassword('token', 'newpass');

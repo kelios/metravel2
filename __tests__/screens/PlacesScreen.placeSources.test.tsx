@@ -15,7 +15,7 @@ jest.mock('@/utils/fetchWithTimeout', () => ({
   fetchWithTimeout: (...args: unknown[]) => mockFetchWithTimeout(...args),
 }))
 jest.mock('@/hooks/map/useSavedPointToggle', () => ({
-  useSavedPointToggle: () => ({ isSaved: false, isReady: true }),
+  useSavedPointToggle: () => ({ isSaved: false, isReady: true, isActionCurrent: () => true }),
 }))
 jest.mock('@/components/books/ReadyBookRelatedLink', () => ({
   useReadyBookAction: () => null,

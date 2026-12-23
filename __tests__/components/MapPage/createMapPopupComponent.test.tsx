@@ -117,7 +117,7 @@ describe('createMapPopupComponent saved-points readiness', () => {
   it('blocks the save handler and shows loading until the collection becomes trusted', async () => {
     mockUseSavedPointToggle.mockReturnValue({
       isSaved: false,
-      isReady: false,
+      isReady: false, isActionCurrent: () => true,
       removeSaved,
       createPoint,
     });
@@ -143,7 +143,7 @@ describe('createMapPopupComponent saved-points readiness', () => {
 
     mockUseSavedPointToggle.mockReturnValue({
       isSaved: false,
-      isReady: true,
+      isReady: true, isActionCurrent: () => true,
       removeSaved,
       createPoint,
     });
@@ -170,7 +170,7 @@ describe('createMapPopupComponent saved-points readiness', () => {
     const raw = '332 · Soblówka · Силезское воеводство · Живецкий повят · Польша';
     mockUseSavedPointToggle.mockReturnValue({
       isSaved: false,
-      isReady: true,
+      isReady: true, isActionCurrent: () => true,
       removeSaved,
       createPoint,
     });
@@ -204,7 +204,7 @@ describe('createMapPopupComponent saved-points readiness', () => {
     [{ category: 1 }, ['1']],
     [{ category: 'Walking' }, undefined],
   ])('passes writable category IDs from the map point %p', async (categoryFields, categoryIds) => {
-    mockUseSavedPointToggle.mockReturnValue({ isSaved: false, isReady: true, removeSaved, createPoint });
+    mockUseSavedPointToggle.mockReturnValue({ isSaved: false, isReady: true, isActionCurrent: () => true, removeSaved, createPoint });
     const Popup = createMapPopupComponent({ userLocation: null, colors: {}, themeContextValue: {} });
 
     await React.act(() => {
@@ -254,7 +254,7 @@ describe('createMapPopupComponent related travel id (#1960)', () => {
     jest.clearAllMocks();
     mockUseSavedPointToggle.mockReturnValue({
       isSaved: false,
-      isReady: true,
+      isReady: true, isActionCurrent: () => true,
       removeSaved: jest.fn(),
       createPoint: jest.fn(),
     });
@@ -357,7 +357,7 @@ describe('createMapPopupComponent open article on native', () => {
     Object.defineProperty(Platform, 'OS', { configurable: true, value: 'ios' });
     mockUseSavedPointToggle.mockReturnValue({
       isSaved: false,
-      isReady: true,
+      isReady: true, isActionCurrent: () => true,
       removeSaved: jest.fn(),
       createPoint: jest.fn(),
     });
@@ -403,7 +403,7 @@ describe('quest map popup opens the quest page without starting it (#4048)', () 
   it('uses the open action for both labels, closes the popup and preserves the Vienna quest route', async () => {
     jest.clearAllMocks();
     mockUseSavedPointToggle.mockReturnValue({
-      isSaved: false, isReady: true, removeSaved: jest.fn(), createPoint: jest.fn(),
+      isSaved: false, isReady: true, isActionCurrent: () => true, removeSaved: jest.fn(), createPoint: jest.fn(),
     });
     const Popup = createMapPopupComponent({ userLocation: null, colors: {}, themeContextValue: {} });
     const order: string[] = [];
@@ -446,7 +446,7 @@ describe('quest map popup opens the quest page without starting it (#4048)', () 
 
 
 it('#2482 passes language rendering only to quest popups', async () => {
-  mockUseSavedPointToggle.mockReturnValue({ isSaved: false, isReady: true, removeSaved: jest.fn(), createPoint: jest.fn() });
+  mockUseSavedPointToggle.mockReturnValue({ isSaved: false, isReady: true, isActionCurrent: () => true, removeSaved: jest.fn(), createPoint: jest.fn() });
   const Popup = createMapPopupComponent({ userLocation: null, colors: {}, themeContextValue: {} });
   let tree: any;
   await React.act(() => {
@@ -479,7 +479,7 @@ describe('createMapPopupComponent route endpoint action', () => {
     mockRouteState.points = [];
     mockRouteState.setEndpoint.mockImplementation(() => ({ ok: true }));
     mockRouteState.canSetEndpoint.mockImplementation(() => true);
-    mockUseSavedPointToggle.mockReturnValue({ isSaved: false, isReady: true, removeSaved: jest.fn(), createPoint: jest.fn() });
+    mockUseSavedPointToggle.mockReturnValue({ isSaved: false, isReady: true, isActionCurrent: () => true, removeSaved: jest.fn(), createPoint: jest.fn() });
   });
 
   afterAll(() => {
@@ -562,7 +562,7 @@ describe('embedded article marker captions', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     Object.defineProperty(Platform, 'OS', { configurable: true, value: 'web' });
-    mockUseSavedPointToggle.mockReturnValue({ isSaved: false, isReady: true, removeSaved: jest.fn(), createPoint: jest.fn() });
+    mockUseSavedPointToggle.mockReturnValue({ isSaved: false, isReady: true, isActionCurrent: () => true, removeSaved: jest.fn(), createPoint: jest.fn() });
     mockFetchExactMapPointSource.mockResolvedValue(exact);
   });
 

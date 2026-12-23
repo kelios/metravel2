@@ -9,7 +9,7 @@ import { renderHook as renderQueryHook, act, waitFor } from '@testing-library/re
 
 let mockQueryOwner: string | null = 'u-1';
 jest.mock('@/hooks/useQueryOwner', () => ({ useQueryOwner: () => mockQueryOwner }));
-jest.mock('@/stores/authStore', () => ({ useAuthStore: { getState: () => ({ isAuthenticated: Boolean(mockQueryOwner), userId: mockQueryOwner }) } }));
+jest.mock('@/stores/authStore', () => ({ getAuthSessionGeneration: () => 1, useAuthStore: { getState: () => ({ authReady: true, isAuthenticated: Boolean(mockQueryOwner), userId: mockQueryOwner }) } }));
 
 jest.mock('@/api/travelsApi', () => ({
   fetchMyTravels: jest.fn(),

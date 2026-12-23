@@ -36,6 +36,8 @@ const hasSameRenderedTravelSnapshot = (prev: Travel, next: Travel) => {
         p.month === n.month &&
         p.companions === n.companions &&
         p.number_days === n.number_days &&
+        p.content_locale === n.content_locale &&
+        p.has_verified_track === n.has_verified_track &&
         p.countryName === n.countryName &&
         p.userName === n.userName &&
         p.countUnicIpView === n.countUnicIpView &&

@@ -334,7 +334,7 @@ export const createMapPopupComponent = ({
     // #334 — saved-state for the place ♥ (save THIS point to «Мои точки», 08.11.2026).
     // Reads the user's collection (shared `userPointsAll` cache) and matches by
     // coordinates so the ♥ is filled and a second tap removes the point (toggle).
-    const { isSaved, isReady: isSavedPointsReady, removeSaved, createPoint } = useSavedPointToggle({
+    const { isSaved, isReady: isSavedPointsReady, isActionCurrent, removeSaved, createPoint } = useSavedPointToggle({
       coord: normalizedCoord,
       enabled: isAuthenticated,
     });
@@ -520,7 +520,7 @@ export const createMapPopupComponent = ({
         notify(i18nT('map:components.MapPage.Map.createMapPopupComponent.voydite_chtoby_sohranit_tochku_17cbe5b6'));
         return;
       }
-      if (!isSavedPointsReady) return;
+      if (!isSavedPointsReady || !isActionCurrent()) return;
       if (isAdding) return;
       if (!normalizedCoord) {
         notify(i18nT('map:components.MapPage.Map.createMapPopupComponent.ne_udalos_raspoznat_koordinaty_706f0bec'));
@@ -534,6 +534,7 @@ export const createMapPopupComponent = ({
         try {
           await run({
             key: 'save-point',
+            isCurrent: isActionCurrent,
             commit: () => removeSaved(),
             success: { message: i18nT('map:components.MapPage.Map.createMapPopupComponent.tochka_ubrana_iz_moih_tochek_577546f5') },
             error: { message: i18nT('map:components.MapPage.Map.createMapPopupComponent.ne_udalos_ubrat_tochku_110b4219') },
@@ -579,6 +580,7 @@ export const createMapPopupComponent = ({
         // чтобы понять про un-save (toggle, #334).
         await run({
           key: 'save-point',
+          isCurrent: isActionCurrent,
           commit: () => createPoint(payload),
           success: { message: i18nT('map:components.MapPage.Map.createMapPopupComponent.tochka_dobavlena_v_moi_tochki_9a63cfc3') },
           error: { message: i18nT('map:components.MapPage.Map.createMapPopupComponent.ne_udalos_sohranit_tochku_99188f48') },
@@ -590,6 +592,7 @@ export const createMapPopupComponent = ({
       authReady,
       isAuthenticated,
       isSavedPointsReady,
+      isActionCurrent,
       isAdding,
       notify,
       run,

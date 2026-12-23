@@ -6,8 +6,9 @@ import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook as renderQueryHook, act, waitFor } from '@testing-library/react-native';
 
+jest.mock('@/utils/secureStorage', () => ({ ...jest.requireActual('@/utils/secureStorage'), removeSecureItems: jest.fn(async () => undefined) }));
 jest.mock('@/hooks/useQueryOwner', () => ({ useQueryOwner: () => 'u-1' }));
-jest.mock('@/stores/authStore', () => ({ useAuthStore: { getState: () => ({ isAuthenticated: Boolean('u-1'), userId: 'u-1' }) } }));
+jest.mock('@/stores/authStore', () => ({ getAuthSessionGeneration: () => 1, useAuthStore: { getState: () => ({ authReady: true, isAuthenticated: Boolean('u-1'), userId: 'u-1' }) } }));
 
 jest.mock('@/api/travelsApi', () => ({
   fetchMyTravels: jest.fn(),
@@ -21,6 +22,8 @@ jest.mock('@/utils/toast', () => ({
 jest.mock('@/utils/confirmAction', () => ({ confirmAction: jest.fn() }));
 
 import { useMyTravels } from '@/hooks/useMyTravels';
+import { clearSessionTokens } from '@/utils/authTokenStore';
+import { beginAuthPublication, resetAuthTransitionForTests } from '@/utils/authTransition';
 import { deleteTravel, fetchMyTravels } from '@/api/travelsApi';
 import { confirmAction } from '@/utils/confirmAction';
 import { queryKeys } from '@/api/queryKeys';
@@ -46,6 +49,7 @@ const page = (ids: number[], total: number, publicationStatus = 'published') => 
 });
 
 beforeEach(() => {
+  resetAuthTransitionForTests();
   jest.clearAllMocks();
 });
 
@@ -257,6 +261,41 @@ describe('useMyTravels — разбивка опубликованных и че
     } finally { log.mockRestore(); }
   });
 
+  it('restores local presentation after same-owner credential change before fetch, without rewriting authoritative cache', async () => {
+    mockFetchMyTravels.mockImplementation(async params =>
+      isDraftCountRequest(params) ? page([1], 1, 'draft')
+        : { data: [{ id: 1, name: 'Draft', slug: 'draft', publication_status: 'draft' },
+          { id: 2, name: 'Published', slug: 'pub', publication_status: 'published' }], total: 2 });
+    mockConfirmAction.mockResolvedValue(true);
+    let release!: () => void;
+    const dispatch = jest.fn();
+    mockDeleteTravel.mockImplementationOnce(async (_id, beforeFetch) => {
+      await new Promise<void>(resolve => { release = resolve; });
+      beforeFetch();
+      dispatch();
+      return null;
+    });
+    const { result } = await renderHook(() => useMyTravels({ userId: 'u-1', perPage: 20, includeDrafts: true }));
+    await act(async () => { await result.current.load(); });
+    const client = [...queryClients].at(-1)!;
+    const key = queryKeys.authorTravels('u-1', 'u-1', { perPage: 20, includeDrafts: true });
+    const stored = client.getQueryData(key);
+    let removing!: Promise<boolean>;
+    await act(() => { removing = result.current.remove(1); });
+    await waitFor(() => expect(result.current.myTravels.map(t => t.id)).toEqual([2]));
+    expect(result.current.publicationCounts).toEqual({ published: 1, drafts: 0 });
+    expect(client.getQueryData(key)).toBe(stored);
+    await act(async () => { await clearSessionTokens(); });
+    expect(result.current.myTravels.map(t => t.id)).toEqual([1, 2]);
+    expect(result.current.publicationCounts).toEqual({ published: 1, drafts: 1 });
+    expect(result.current.removingTravelId).toBeNull();
+    await act(async () => { release(); await expect(removing).resolves.toBe(false); });
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(result.current.myTravels.map(t => t.id)).toEqual([1, 2]);
+    expect(result.current.publicationCounts).toEqual({ published: 1, drafts: 1 });
+    expect(client.getQueryData(key)).toBe(stored);
+  });
+
   it('не возвращает старый отказ после DELETE503, если новый GET подтвердил те же оптимистичные данные', async () => {
     let serverConfirmsGone = false;
     const privateReason = 'Private rejected route must stay gone';
@@ -293,15 +332,17 @@ describe('useMyTravels — разбивка опубликованных и че
     const client = [...queryClients].at(-1)!;
     const key = queryKeys.authorTravels('u-1', 'u-1', { perPage: 20, includeDrafts: true });
     const originQuery = client.getQueryCache().find({ queryKey: key, exact: true })!;
-    const optimisticData = client.getQueryData(key);
-    const optimisticUpdateCount = originQuery.state.dataUpdateCount;
+    const originalData = client.getQueryData(key);
+    expect(JSON.stringify(originalData)).toContain(privateReason);
+    const originalUpdateCount = originQuery.state.dataUpdateCount;
     serverConfirmsGone = true;
-    // A real successful refetch returns a semantically identical page. TanStack
-    // retains its reference through structural sharing, while confirmation advances.
+    // A real successful refetch matches the local overlay; the durable cache
+    // now advances from its original authoritative data.
     await act(async () => { await invalidateTravelCollections(client, 'u-1'); });
     expect(client.getQueryCache().find({ queryKey: key, exact: true })).toBe(originQuery);
-    expect(client.getQueryData(key)).toBe(optimisticData);
-    expect(originQuery.state.dataUpdateCount).toBeGreaterThan(optimisticUpdateCount);
+    const confirmedData = client.getQueryData(key);
+    expect(confirmedData).not.toBe(originalData);
+    expect(originQuery.state.dataUpdateCount).toBeGreaterThan(originalUpdateCount);
     expect(result.current.error).toBeNull();
 
     const log = jest.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -316,7 +357,7 @@ describe('useMyTravels — разбивка опубликованных и че
       expect(result.current.engagementSummary?.favoritesCount).toBe(7);
       expect(onTotalChange).toHaveBeenLastCalledWith(1);
       expect(result.current.removingTravelId).toBeNull();
-      expect(client.getQueryData(key)).toBe(optimisticData);
+      expect(client.getQueryData(key)).toBe(confirmedData);
       expect(JSON.stringify(client.getQueryData(key))).not.toContain(privateReason);
       expect(mockDeleteTravel).toHaveBeenCalledTimes(1);
     } finally { log.mockRestore(); }
@@ -442,9 +483,9 @@ describe('#2669 — author-block publication counts', () => {
       await act(() => { removing = result.current.remove(2); });
       await waitFor(() => expect(mockDeleteTravel).toHaveBeenCalledTimes(1));
       const key = queryKeys.authorTravels('u-1', '1', { perPage: 2, includeDrafts: true });
-      const optimistic = client.getQueryData<{ pages: Array<{ total: number; draftsCount: number | null }> }>(key)!;
-      expect(optimistic.pages.map(value => value.total)).toEqual([5, 3, 5]);
-      expect(optimistic.pages[0].draftsCount).toBe(3);
+      const stored = client.getQueryData<{ pages: Array<{ total: number; draftsCount: number | null }> }>(key)!;
+      expect(stored.pages.map(value => value.total)).toEqual([6, 4, 6]);
+      expect(stored.pages[0].draftsCount).toBe(4);
       expect(result.current.publicationCounts).toEqual({ published: 2, drafts: 1 });
       await act(async () => {
         if (outcome === '403') rejectDelete(Object.assign(new Error('Forbidden'), { status: 403 }));
@@ -476,4 +517,33 @@ const renderHook: typeof renderQueryHook = async (callback, options) => {
 afterEach(() => {
   for (const client of queryClients) client.clear();
   queryClients.clear();
+});
+
+
+test('#5357 hides private author rows and blocks pre-dispatch/late result while owner transition is active', async () => {
+  let finishPage!: (payload: Awaited<ReturnType<typeof fetchMyTravels>>) => void;
+  let staleDispatch: (() => void) | undefined;
+  mockFetchMyTravels.mockImplementation(async params => {
+    if (params.page === 2) {
+      staleDispatch = params.beforeFetch;
+      return new Promise(resolve => { finishPage = resolve; });
+    }
+    return page([1, 2], 4) as Awaited<ReturnType<typeof fetchMyTravels>>;
+  });
+  const { result } = await renderHook(() => useMyTravels({ userId: 'u-1', perPage: 2, includeDrafts: true, probeDraftsCount: false }));
+  await act(async () => { await result.current.load(); });
+  expect(result.current.myTravels.map(t => t.id)).toEqual([1, 2]);
+  let more!: Promise<void>;
+  await act(async () => { more = result.current.loadMore(); await Promise.resolve(); });
+  await waitFor(() => expect(staleDispatch).toBeDefined());
+  let publication!: NonNullable<ReturnType<typeof beginAuthPublication>>;
+  await act(() => { publication = beginAuthPublication()!; });
+  expect(result.current.myTravels).toEqual([]);
+  expect(result.current.publicationCounts).toBeNull();
+  expect(result.current.hasMore).toBe(false);
+  expect(() => staleDispatch!()).toThrow('Author collection session changed');
+  await act(async () => { finishPage(page([3, 4], 4) as Awaited<ReturnType<typeof fetchMyTravels>>); await more; });
+  expect(result.current.myTravels).toEqual([]);
+  await act(() => publication.finish(true));
+  await waitFor(() => expect(result.current.myTravels.map(t => t.id)).toEqual([1, 2]));
 });
