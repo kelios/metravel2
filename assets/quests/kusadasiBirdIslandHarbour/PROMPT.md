@@ -1,0 +1,8 @@
+# Кушадасы. Опись подарков
+
+```text
+Use case: editorial illustration for a walking story in Kusadasi, Turkey, about making an inventory of gifts that people left to a harbour town.
+Asset type: landscape quest cover, 1536x1024, 3:2, full bleed.
+Warm mixed-media travel illustration: living watercolour with fine irregular hand-inked line on textured paper. Late golden afternoon over the Aegean. In the middle distance, centre-left to centre, the small fortress islet of Guvercinada: a low pine-covered rock ringed by a pale ochre crenellated curtain wall, one squat square keep rising above the pines, joined to the shore by a long low stone causeway that leads the eye in from the lower right. A couple of small wooden fishing boats rest on calm turquoise water; faint blue hills of Samos on the horizon. In the lower left foreground, on a sun-warmed stone parapet, lies an open blank notebook with a pencil and a sprig of bougainvillea, pages completely empty. Calm, curious, inviting mood; ochre, terracotta, turquoise, dusty blue, touches of magenta.
+Constraints: output file cover.png, landscape 3:2, central action safe in a wide 16:9 crop. Leave clear quiet sky at the top left for a future title; keep the top right corner free of important details. No lettering, numbers, logos, watermarks, flags or real portraits; no people in close-up. Do not show marble statues, musicians, violins or bows, books held by figures, benches with figures, fish sculptures, fountains, blue-and-white tiles, carved rosettes, garlands, mosque doorways, plaques or stone slabs, or carved heads in masonry. No minarets on the island, no invented towers or extra castles, no large cruise ships.
+```

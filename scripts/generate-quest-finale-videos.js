@@ -453,6 +453,11 @@ const QUESTS = [
     { questId: 'sharjah-fort-from-memory', dir: 'sharjahFortFromMemory', finaleId: 417 },
     { questId: 'luxor-sphinx-avenue', dir: 'luxorSphinxAvenue', finaleId: 422 },
     { questId: 'dubai-deira-merchant-chest', dir: 'dubaiDeiraMerchantChest', finaleId: 423 },
+    // Волна H8 (#3759): finaleId сверен по тексту финала 22–23.12.2026.
+    { questId: 'fethiye-telmessos-tombs', dir: 'fethiyeTelmessosTombs', finaleId: 419 },
+    { questId: 'marmaris-castle-old-town', dir: 'marmarisCastleOldTown', finaleId: 425 },
+    { questId: 'kusadasi-bird-island-harbour', dir: 'kusadasiBirdIslandHarbour', finaleId: 428 },
+    { questId: 'trabzon-proofreader-walk', dir: 'trabzonProofreaderWalk', finaleId: 434 },
 ];
 
 // Старые квесты с готовым видео — нужен только постер (кадр из видео)

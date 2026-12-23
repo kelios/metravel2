@@ -1,0 +1,8 @@
+# Трабзон. Корректор городских надписей
+
+```text
+Use case: editorial illustration for a walking story in Trabzon, Turkey, about a traveller who proofreads the signs a city has written about itself.
+Asset type: landscape quest cover, 1536x1024, 3:2, full bleed.
+Warm mixed-media travel illustration: living watercolour with fine irregular hand-inked line on textured paper. Soft clear morning after rain on the Black Sea coast. In the middle distance, centre-left to centre, the old upper town of Trabzon: a massive square grey stone tower of the medieval city wall with simple crenellations beside a stone bridge over a deep green wooded valley, and behind it a few white Ottoman timber-framed houses with dark brown window frames and red tiled roofs stepping up the slope. Lush green hills behind, a thin band of sea on the horizon at the left. In the lower left foreground, on a damp stone parapet, lies an open blank notebook with completely empty pages, a red pencil across it and a small tulip-shaped glass of tea. Curious, calm, gently humorous mood; moss green, warm grey stone, brick red, cream, misty blue.
+Constraints: output file cover.png, landscape 3:2, central action safe in a wide 16:9 crop. Leave clear quiet sky at the top left for a future title; keep the top right corner free of important details. No lettering, numbers, logos, watermarks, flags or real portraits; no people in close-up, at most two tiny distant figures. Do not show plaques, steles or signs, statues, turbans, balconies with a seated man, sundials, clocks or astronomical instruments, football cups or bronze reliefs, red gates or metal doors, churches or crosses. No Hagia Sophia, no Sumela monastery, no invented castles, no cruise ships.
+```

@@ -1,0 +1,8 @@
+# Фетхие. Дом, который ставят заново
+
+```text
+Use case: editorial illustration for a walking story in Fethiye, Turkey, about a harbour town that rebuilt its houses after an earthquake while ancient stone houses stayed where they were.
+Asset type: landscape quest cover, 1536x1024, 3:2, full bleed.
+Warm mixed-media travel illustration: fine irregular hand-inked line and living watercolour. In the lower centre a single free-standing ancient Lycian stone tomb of weathered grey-gold limestone on a tall base, with a steep pointed-arch lid like an upturned boat, standing calmly in the middle of a small town street that parts and flows around it. Behind it low white houses with terracotta roofs and bougainvillea step down to a calm turquoise bay with a few small wooden boats; on the right a wooded limestone cliff with small distant temple-like facades cut into the rock, kept below the upper third. The outlines of a few newer houses are only pencilled in, as if still being drawn. Soft early-morning light, a thin line of sunrise over the bay. Calm, curious, hopeful mood; limestone gold, terracotta, turquoise, sage, dusty rose.
+Constraints: output file cover.png, landscape 3:2, central action safe in a wide 16:9 crop. Leave clear sky at the top left for a future title and keep the top right corner quiet, with no main subject there. No lettering, numbers, logos, watermarks, flags, road signs or real portraits; no people in close-up; no ruins shown as disaster, no collapsing houses. Do not show: a stack of giant books, statues or monuments, a girl with a torch or a book, a musician or stringed instrument, information boards or plaques, an infinity symbol, banquet or battle reliefs, Roman soldiers, columns or eagles in the foreground.
+```
