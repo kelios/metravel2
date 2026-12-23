@@ -6,6 +6,7 @@ const childProcess = require('node:child_process')
 const { createHash } = require('node:crypto')
 const POLICY = 'config/granular-numeric-policy.json'
 const REFERENCE = 'config/granular-numeric-reference.json'
+const ASYNC_DESCRIPTOR_EXPERIMENT = 'config/granular-async-descriptor-experiment.json'
 const SCHEMA = 'reviewed-stable-numeric-release-v1'
 const hash = bytes => createHash('sha256').update(bytes).digest('hex')
 const hex = (value, n) => typeof value === 'string' && value.length === n && /^[a-f0-9]+$/.test(value)
@@ -77,6 +78,25 @@ function validateCommittedPolicyAt(root, revision) {
   return result
 }
 
+// The experiment file is itself covered by the existing full-tree policy
+// fingerprint (only POLICY is excluded). Read the exact committed revision,
+// never an ambient flag, draft filesystem config or historical source flag.
+// Call only after validateCommittedPolicyAt has verified this revision.
+function readCommittedAsyncDescriptorExperiment(root, revision, binding) {
+  assert(hex(revision,40) && binding.bound === true)
+  const tracked = git(root,['ls-tree','-z',revision,'--',ASYNC_DESCRIPTOR_EXPERIMENT])
+  if (!tracked.length) return false
+  assert(/^100644 blob [a-f0-9]{40}\tconfig\/granular-async-descriptor-experiment\.json\0$/.test(tracked.toString('utf8')))
+  const bytes = git(root,['show',`${revision}:${ASYNC_DESCRIPTOR_EXPERIMENT}`])
+  assert(bytes.length > 0 && bytes.length <= 1024)
+  const value = JSON.parse(bytes.toString('utf8'))
+  assert(exact(value,['schema','task','mode','reference_sha256'])
+    && value.schema === 'reviewed-async-descriptor-experiment-v1' && value.task === 5380
+    && value.mode === 'stable-descriptor-slots'
+    && value.reference_sha256 === hash(binding.referenceBytes))
+  return true
+}
+
 function readStableNumericPolicy(root) {
   try {
     root = fs.realpathSync(root)
@@ -128,4 +148,4 @@ function resolveNumericReplayMode(root) {
   return { mode: 'legacy' }
 }
 
-module.exports = { POLICY, REFERENCE, SCHEMA, MAX_LINEAGE_RELEASES, policyHistory, readCommittedPolicyAt, validateCommittedPolicyAt, fingerprintReleaseTree, readStableNumericPolicy, resolveNumericReplayMode }
+module.exports = { POLICY, REFERENCE, ASYNC_DESCRIPTOR_EXPERIMENT, readCommittedAsyncDescriptorExperiment, SCHEMA, MAX_LINEAGE_RELEASES, policyHistory, readCommittedPolicyAt, validateCommittedPolicyAt, fingerprintReleaseTree, readStableNumericPolicy, resolveNumericReplayMode }

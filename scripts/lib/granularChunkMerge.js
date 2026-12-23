@@ -27,6 +27,7 @@ const { createHash } = require('node:crypto')
 const path = require('path')
 const { resolveEagerRoutePolicy } = require('./eagerRouteVariants')
 const packingReference = require('./granularPackingReference')
+const asyncDescriptorReplay = require('./webChunkMetadataReplay')
 
 // #3316: the ceiling of foreign factory bytes one HTML route may receive from
 // merged shared files. Until then groups merged on route-set similarity alone
@@ -770,7 +771,7 @@ function mergeGranularChunkPlan(plan, context, { routeForeignBudgetBytes = ROUTE
   }
   packedChunks.sort(byOwners)
 
-  return withChunkRequirements({ ...plan, routeLazyScreens: lazyScreens }, packedChunks)
+  return asyncDescriptorReplay.rememberPlan(withChunkRequirements({ ...plan, routeLazyScreens: lazyScreens }, packedChunks), stableReference)
 }
 
 /** Measure only registered module factories, never scripts or raw source files. */
@@ -1205,7 +1206,8 @@ async function refineGranularChunkPlan(plan, context, serializePlan) {
   const replaySupported = supportsReplay(context)
   const snapshot = replaySupported ? cloneSerializationInputs(plan, context) : null
   const before = replaySupported ? serializationInputSignature(plan, context) : null
-  const baseline = await serializePlan(plan, recorder.context)
+  const descriptorReference = asyncDescriptorReplay.replayForPlan(plan)
+  const baseline = await asyncDescriptorReplay.serializeWithReplay(plan, recorder.context, undefined, descriptorReference, serializePlan)
   throwIfCancelled(context)
   recorder.seal()
   const finish = (selected, assets, verified = true) => {
@@ -1265,7 +1267,7 @@ async function refineGranularChunkPlan(plan, context, serializePlan) {
     let score
     let rows
     try {
-      result = await serializePlan(trial.plan, trialContext, frozenPriorities)
+      result = await asyncDescriptorReplay.serializeWithReplay(trial.plan, trialContext, frozenPriorities, descriptorReference, serializePlan)
       throwIfCancelled(context)
       const measured = measureEagerAssets(result.assets, state, cache)
       // A cut may not buy bytes with a request the route's target does not have:

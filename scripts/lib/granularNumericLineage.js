@@ -77,7 +77,26 @@ function descriptorShape(receipt,replay) {
   assert(rows[0].source_sha === rows[1].source_sha && rows[0].build_run_id !== rows[1].build_run_id
     && rows[0].archive !== rows[1].archive && (!replay || rows[0].source_sha === receipt.release_sha))
 }
-function artifact(root,canonicalRoot,row,variant,prior,replay,fullClient,descriptor) {
+function verifyAcceptedFactories(actual, jsNames, ledger, emission, graph, descriptorExperiment) {
+  let jsFiles
+  let factories
+  if (descriptorExperiment) {
+    jsFiles = []
+    factories = numeric.inspectFinalFactories(actual,ledger.liveRows, ids => {
+      const index = jsFiles.length
+      jsFiles.push({name:jsNames[index],bytes:actual[index],ids})
+    })
+    assert(jsFiles.length === actual.length && jsNames.length === actual.length)
+  } else {
+    factories = numeric.inspectFinalFactories(actual,ledger.liveRows)
+  }
+  assert(factories.factorySha256 === emission.factorySha256 && factories.emittedFactoryCount === emission.emittedFactoryCount
+    && factories.uniqueFactoryCount === emission.uniqueFactoryCount)
+  if (descriptorExperiment) return require('./webChunkMetadataReplay').acceptedReference(jsFiles,graph,ledger.liveRows)
+  return undefined
+}
+
+function artifact(root,canonicalRoot,row,variant,prior,replay,fullClient,descriptor,descriptorExperiment = false) {
   const evidence = require('./productionBundleEvidence')
   const proof = require('./granularNumericReleaseEvidence')
   const dir = path.join(canonicalRoot,'.codex-temp/deploy/bundle-artifacts',row.archive)
@@ -114,7 +133,7 @@ function artifact(root,canonicalRoot,row,variant,prior,replay,fullClient,descrip
   assert(ledgerBytes.length === row.numeric_id_bytes && (replay
     ? numeric.validateReplayNumericLedger(ledger,identity,graph.graph,row.graph_sha256)
     : numeric.validateBaselineNumericLedger(ledger,identity,graph.graph,row.graph_sha256)))
-  let budget
+  let budget, descriptorReference
   if (replay) {
     assert(prior && ledger.referenceSource === prior.row.source_sha && ledger.referenceSha256 === prior.row.numeric_id_sha256
       && ledger.baselineSize === prior.ledger.rows.length)
@@ -163,15 +182,13 @@ function artifact(root,canonicalRoot,row,variant,prior,replay,fullClient,descrip
       && budget.variant === variant && budget.policySha256 === policyHash && budget.reportSha256 === row.report_sha256)
     proof.validateFileRows(budget.files,report)
     if (fullClient) {
-      const actual = []
+      const actual = [], jsNames = []
       for (const [name,meta] of Object.entries(budget.files)) {
         const bytes = read(path.join(dir,'client',name),meta.raw)
         assert(bytes.length === meta.raw && hash(bytes) === meta.sha256)
-        if (name.startsWith(JS_PREFIX)) actual.push(bytes)
+        if (name.startsWith(JS_PREFIX)) { actual.push(bytes); if (descriptorExperiment) jsNames.push(name) }
       }
-      const factories = numeric.inspectFinalFactories(actual,ledger.liveRows)
-      assert(factories.factorySha256 === emission.factorySha256 && factories.emittedFactoryCount === emission.emittedFactoryCount
-        && factories.uniqueFactoryCount === emission.uniqueFactoryCount)
+      descriptorReference = verifyAcceptedFactories(actual,jsNames,ledger,emission,graph.graph,descriptorExperiment)
     }
   }
   // Old links retain exact ledger/graph/report/proof chain. Rehash every raw
@@ -210,7 +227,7 @@ function artifact(root,canonicalRoot,row,variant,prior,replay,fullClient,descrip
   assert(measured.length > 0 && measured.every(([name,sizes]) => safeName(name) && !name.includes('/')
     && manifest.files[JS_PREFIX+name]?.raw === sizes.raw)
     && files.filter(([name]) => name.startsWith(JS_PREFIX)).length === measured.length)
-  return { row,ledger,context,graph:graph.graph }
+  return { row,ledger,context,graph:graph.graph,descriptorReference }
 }
 // A policy commit is only a candidate, not an accepted production release.
 // Bind the exact reviewed first accepted tip and the two known predecessor
@@ -249,6 +266,7 @@ function verifyNumericLineage({root,canonicalRoot,current,receipt,roots}) {
   let currentIndex = 0
   let currentBinding = releasePolicy.validateCommittedPolicyAt(root,current.source_sha)
   assert(equal(json(currentBinding.referenceBytes),receipt))
+  const descriptorExperiment = releasePolicy.readCommittedAsyncDescriptorExperiment(root,current.source_sha,currentBinding)
   while (currentDescriptor.schema === SCHEMA) {
     descriptorShape(currentDescriptor,true)
     const previousSha = currentDescriptor.release_sha
@@ -276,12 +294,12 @@ function verifyNumericLineage({root,canonicalRoot,current,receipt,roots}) {
   ]))
   for (const link of chain.reverse()) {
     previous = Object.fromEntries(VARIANTS.map(variant => [
-      variant,artifact(root,canonicalRoot,link.variants[variant],variant,previous[variant],true,link === receipt,link),
+      variant,artifact(root,canonicalRoot,link.variants[variant],variant,previous[variant],true,link === receipt,link,descriptorExperiment && link === receipt),
     ]))
   }
   const variant = current.flags.EXPO_PUBLIC_AI_ASSISTANT === '1' ? 'assistant-on' : 'assistant-off'
   const selected = previous[variant]
-  assert(contextMatches(selected.context,current))
+  assert(contextMatches(selected.context,current) && (!descriptorExperiment || selected.descriptorReference))
   // The other variant is fully proved too, under the same dependency/approved
   // dotenv/budget contract, but its assistant flag and effective env differ.
   for (const item of Object.values(previous)) for (const key of ['node','toolchain_fingerprint','prod_env_fingerprint','budget_fingerprint'])
@@ -289,6 +307,7 @@ function verifyNumericLineage({root,canonicalRoot,current,receipt,roots}) {
   return { roots,rows:selected.ledger.rows,referenceSha256:selected.row.numeric_id_sha256,referenceSource:selected.row.source_sha,
     // The chosen variant's graph was already bound to the accepted immutable
     // ledger, actual client bytes, report and publication proof above.
-    packingReference: { roots,graph:selected.graph,referenceSource:selected.row.source_sha,graphSha256:selected.row.graph_sha256 } }
+    packingReference: { roots,graph:selected.graph,referenceSource:selected.row.source_sha,graphSha256:selected.row.graph_sha256,
+      ...(descriptorExperiment ? { descriptorReference:selected.descriptorReference } : {}) } }
 }
-module.exports = { SCHEMA, FIRST_ACCEPTED_SHA, FIRST_UNBOUND_SHA, FIRST_PREPUBLICATION_SHA, immutablePrefix, descriptorShape, verifyFirstAccepted, verifySkippedUnbound, verifyNumericLineage }
+module.exports = { verifyAcceptedFactories, SCHEMA, FIRST_ACCEPTED_SHA, FIRST_UNBOUND_SHA, FIRST_PREPUBLICATION_SHA, immutablePrefix, descriptorShape, verifyFirstAccepted, verifySkippedUnbound, verifyNumericLineage }

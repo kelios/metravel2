@@ -191,6 +191,25 @@ describe('canonical public bundle evidence', () => {
       }).join('\n')).digest('hex')
       const expected = legacy(small)
       expect(browserInputFingerprint(cwd, small)).toBe(expected)
+      // New serializer input is exact-path tracked, not a prefix or missing
+      // placeholder. Historical revisions without this file retain precisely
+      // their old digest; editing its bytes changes the current digest.
+      const replay = 'webChunkMetadataReplay.js'
+      const scriptsWith = (libEntries: string) => subtree('scripts',
+        tree(subtree('lib', tree(entry('webCompilerEnvironment.js') + entry('webCompilerEnvironment.js.bak') + libEntries))
+          + entry('build-web-safe.js')))
+      const browserWithoutScripts = subtree('app', app) + subtree('config', config)
+        + entry('package.json') + entry('package.json.bak') + entry('apps') + entry('assets')
+      const withReplay = tree(browserWithoutScripts + scriptsWith(entry(replay)))
+      const withUnknown = tree(browserWithoutScripts + scriptsWith(entry(replay + '.bak') + entry('unreviewed.js')))
+      const replayBlob = git(['hash-object', '-w', '--stdin'], 'different exact serializer input').trim()
+      const changedReplay = tree(browserWithoutScripts + scriptsWith(`100644 blob ${replayBlob}\t${replay}\n`))
+      const withReplayAndUnknown = tree(browserWithoutScripts + scriptsWith(entry(replay) + entry(replay + '.bak') + entry('unreviewed.js')))
+      expect(browserInputFingerprint(cwd, withUnknown)).toBe(expected)
+      expect(browserInputFingerprint(cwd, withReplay)).not.toBe(expected)
+      expect(browserInputFingerprint(cwd, changedReplay)).not.toBe(browserInputFingerprint(cwd, withReplay))
+      expect(browserInputFingerprint(cwd, withReplayAndUnknown)).toBe(browserInputFingerprint(cwd, withReplay))
+      expect(browserInputFingerprint(cwd, small)).toBe(expected)
       const docs = tree(Array.from({ length: 18000 }, (_, i) => entry(`document-${String(i).padStart(5, '0')}.md`)).join(''))
       const large = tree(browser + subtree('docs', docs))
       expect(Buffer.byteLength(git(['ls-tree', '-r', large]))).toBeGreaterThan(1024 * 1024)

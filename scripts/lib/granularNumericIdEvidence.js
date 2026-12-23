@@ -151,7 +151,7 @@ function factoryFingerprint(groups) {
   return hash(JSON.stringify(digests.sort()))
 }
 
-function inspectFinalFactories(buffers, liveRows) {
+function inspectFinalFactories(buffers, liveRows, onGroup) {
   const allowed = new Set(liveRows.map(row => row.id))
   const groups = [], all = new Set()
   let total = 0, count = 0
@@ -183,6 +183,7 @@ function inspectFinalFactories(buffers, liveRows) {
     }
     const ast = parse(bytes.toString('utf8'), { sourceType: 'unambiguous', attachComment: false })
     for (const statement of ast.program.body) if (statement.type === 'ExpressionStatement') check(statement.expression)
+    onGroup?.(rows.map(row => row[0]))
     groups.push(rows)
   }
   assert(all.size > 0)

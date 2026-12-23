@@ -127,7 +127,7 @@ function makeFixture({ historicalBudgetGuard = false } = {}): Fixture {
   fs.copyFileSync(DEPLOY_SCRIPT, path.join(repo, 'scripts/deploy-prod.sh'))
   // assert-deployable-source.js is the shipped live-revision gate (#3207).
   for (const script of ['assert-deployable-source.js', 'lib/buildStamp.js', 'lib/live-build-source.js', 'guard-bundle-budget.js', 'ensure-node-version.js', 'build-lock.js', 'run-with-build-lock.js', 'run-with-deploy-worktree-lock.py', 'lib/bundleBudgetReport.js', 'lib/bundleGrowthPolicy.js', 'lib/compressedSizes.js', 'lib/eagerRouteVariants.js',
-    'lib/webChunkMetadataArtifact.js', 'lib/webChunkMetadataCodec.js', 'lib/webChunkMetadataRuntime.js', 'lib/webRuntimeBrotli.js', 'lib/productionBundleEvidence.js', 'lib/webCompilerEnvironment.js', 'lib/installedPatches.js', 'lib/metroCacheInputs.js', 'lib/webOutput.js', 'lib/mkpath-rsync.sh',
+    'lib/webChunkMetadataArtifact.js', 'lib/webChunkMetadataCodec.js', 'lib/webChunkMetadataReplay.js', 'lib/webChunkMetadataRuntime.js', 'lib/webRuntimeBrotli.js', 'lib/productionBundleEvidence.js', 'lib/webCompilerEnvironment.js', 'lib/installedPatches.js', 'lib/metroCacheInputs.js', 'lib/webOutput.js', 'lib/mkpath-rsync.sh',
     'lib/granularPackingReference.js', 'lib/granularNumericIdEvidence.js', 'lib/granularStableNumericPlan.js',
     'lib/granularNumericReleasePolicy.js', 'lib/granularNumericReleaseEvidence.js', 'lib/granularPackingReplayReceipt.js']) {
     const target = path.join(repo, 'scripts', script)

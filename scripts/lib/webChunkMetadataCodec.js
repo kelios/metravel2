@@ -4,6 +4,7 @@ const path = require('node:path')
 const CountingSet = require('@expo/metro/metro/lib/CountingSet').default
 const { VERSION, REGISTRY_KEY, TABLE_MARKER, validateRegistry, expandPaths } = require('./webChunkMetadataRuntime')
 const { DIGEST_PREFIX } = require('./webRuntimeBrotli')
+const { descriptorOrder, replayForContext } = require('./webChunkMetadataReplay')
 
 // Versioned private symbol is repeated in every async chunk, like Metro's __d/__r.
 const COMPLETION_KEY = '__mtc1'
@@ -74,7 +75,7 @@ function virtualScript(code) {
 }
 
 /** Intern exact maps of module ID -> ordered target-chunk arrays. */
-function createCodec(records, targetKey, prefix = '') {
+function createCodec(records, targetKey, prefix = '', replay) {
   const targets = [...new Set(records.flatMap(({ paths }) => Object.values(paths).flat()))]
     .sort((a, b) => targetKey(a).localeCompare(targetKey(b), 'en'))
   const fileIds = new Map(targets.map((target, id) => [target, id]))
@@ -84,7 +85,20 @@ function createCodec(records, targetKey, prefix = '') {
   const mapOf = (record) => Object.fromEntries(Object.entries(record.paths)
     .sort(([a], [b]) => Number(a) - Number(b))
     .map(([id, files]) => [id, closureIds.get(JSON.stringify(files.map((target) => fileIds.get(target))))]))
-  const mapKeys = [...new Set(records.map((record) => JSON.stringify(mapOf(record))))].sort()
+  let mapKeys = [...new Set(records.map((record) => JSON.stringify(mapOf(record))))].sort()
+  if (replay) {
+    if (replay.reference.prefix !== prefix) throw new Error('Invalid stable async descriptor reference')
+    const semantics = new Map()
+    for (const record of records) {
+      const key = JSON.stringify(mapOf(record)), meaning = replay.semanticMap(record)
+      if (semantics.has(key) && semantics.get(key) !== meaning) throw new Error('Invalid stable async descriptor reference')
+      semantics.set(key,meaning)
+    }
+    const ordered = descriptorOrder(mapKeys, semantics, replay.reference)
+    mapKeys = ordered.keys
+    console.info('[granular-chunks] async descriptor slots retained:', ordered.retained,
+      'out of range:', ordered.outOfRange, 'unsupported:', ordered.unsupported, 'total:', mapKeys.length)
+  }
   const mapIds = new Map(mapKeys.map((key, id) => [key, id]))
   const recordIds = new Map(records.map((record) => [record, mapIds.get(JSON.stringify(mapOf(record)))]))
   const table = (fileName) => ({
@@ -119,6 +133,7 @@ function prepareWebChunkMetadata(chunks, context, chunksByPath) {
   const { getBaseUrlOption } = require('@expo/metro-config/build/serializer/chunking/Chunk')
   const baseUrl = getBaseUrlOption(context.graph, context.options)
   const prefix = context.options.globalPrefix ?? ''
+  const replay = replayForContext(context)
   const targetKey = (target) => target.name.startsWith('/__shared-') ? target.name.slice(1)
     : path.relative(context.options.projectRoot, target.name).replace(/\\/g, '/')
   // Placeholder filenames are data only; upstream still computes every real URL.
@@ -134,7 +149,7 @@ function prepareWebChunkMetadata(chunks, context, chunksByPath) {
     const modules = new Map()
     const legacyTargets = new Set()
     for (const module of [...chunk.deps].sort((a, b) => a.path.localeCompare(b.path, 'en'))) {
-      const paths = {}
+      const paths = {}, pathIdentities = {}
       let legacy = false
       const moduleTargets = new Set()
       for (const dependency of module.dependencies.values()) {
@@ -149,14 +164,22 @@ function prepareWebChunkMetadata(chunks, context, chunksByPath) {
           moduleTargets.add(target)
           return target
         })
-        if (!legacy) paths[context.options.createModuleId(dependency.absolutePath)] = targets
+        if (!legacy) {
+          const id = context.options.createModuleId(dependency.absolutePath)
+          paths[id] = targets
+          if (replay) {
+            const identity = replay.identity(dependency.absolutePath)
+            if (pathIdentities[id] && pathIdentities[id] !== identity) throw new Error('Invalid stable async descriptor reference')
+            pathIdentities[id] = identity
+          }
+        }
       }
       if (legacy) {
         for (const target of moduleTargets) legacyTargets.add(target)
         continue
       }
       if (!Object.keys(paths).length) continue
-      const record = { chunk, module, paths }
+      const record = { chunk, module, paths, pathIdentities }
       records.push(record)
       modules.set(module, record)
     }
@@ -164,7 +187,7 @@ function prepareWebChunkMetadata(chunks, context, chunksByPath) {
     directHashTargets.set(chunk, legacyTargets)
   }
   if (!records.length) return
-  const codec = createCodec(records, targetKey, prefix)
+  const codec = createCodec(records, targetKey, prefix, replay)
   const completion = `globalThis[${JSON.stringify(`${prefix}${COMPLETION_KEY}`)}]();`
   const tables = new WeakMap()
   const getTable = (filenames) => {
