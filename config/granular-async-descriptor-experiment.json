@@ -2,5 +2,5 @@
   "schema": "reviewed-async-descriptor-experiment-v1",
   "task": 5380,
   "mode": "stable-descriptor-slots",
-  "reference_sha256": "30538155b9e7e8c8015270c940f2b4986fa45417b89c8a54ab7cea58692ad7da"
+  "reference_sha256": "4acab39239668ffbbbcbfc21f8ea67b8e3776f7f8388720db62e12268565c810"
 }
