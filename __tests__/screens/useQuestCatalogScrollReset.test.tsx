@@ -1,7 +1,7 @@
 // Новая выборка каталога открывается с первой карточки: после длинного списка
 // срез страны из трёх квестов показывал только последнюю (прокрутка оставалась прежней).
 import React from 'react'
-import { Platform, ScrollView } from 'react-native'
+import { FlatList, Platform, ScrollView } from 'react-native'
 import { render, renderHook, screen } from '@testing-library/react-native'
 
 jest.mock('@/hooks/useQuestPlayersCount', () => ({ useQuestPlayersCount: () => null }))
@@ -41,6 +41,32 @@ describe('useQuestCatalogScrollReset', () => {
     const hook = await mount('country:JP', target)
     await hook.rerender({ selectionKey: 'country:JP' })
     expect(target.scrollTo).not.toHaveBeenCalled()
+  })
+})
+
+describe('useQuestCatalogScrollReset on the phone list in the app', () => {
+  type ListTarget = { scrollToOffset: jest.Mock }
+
+  const mountList = async (initialKey: string, target: ListTarget) => renderHook(
+    ({ selectionKey }: { selectionKey: string }) => {
+      const ref = useQuestCatalogScrollReset<ListTarget>(selectionKey)
+      ref.current = target
+      return ref
+    },
+    { initialProps: { selectionKey: initialKey } },
+  )
+
+  it('returns the list to its start when the selection changes', async () => {
+    const target = { scrollToOffset: jest.fn() }
+    const hook = await mountList('country:BY', target)
+    expect(target.scrollToOffset).not.toHaveBeenCalled()
+
+    await hook.rerender({ selectionKey: 'country:JP' })
+    expect(target.scrollToOffset).toHaveBeenCalledTimes(1)
+    expect(target.scrollToOffset).toHaveBeenCalledWith({ offset: 0, animated: false })
+
+    await hook.rerender({ selectionKey: 'country:JP' })
+    expect(target.scrollToOffset).toHaveBeenCalledTimes(1)
   })
 })
 
@@ -129,5 +155,39 @@ describe('QuestsContentPanel scroll on selection change', () => {
     await view.rerender(<QuestsContentPanel {...baseProps} selectedCityId="country:JP" selectedCityName="Япония" />)
     expect(scrollTo).toHaveBeenCalledWith({ y: 0, animated: false })
     scrollTo.mockRestore()
+  })
+
+  // Телефон в приложении: выдача — виртуализированный список, а не ScrollView.
+  it('returns the phone list to its start for a new place, search or order', async () => {
+    const scrollToOffset = jest.spyOn(FlatList.prototype, 'scrollToOffset').mockImplementation(() => {})
+    const phoneProps = { ...baseProps, viewMode: 'list' as const, isMobile: true }
+    const view = await render(<QuestsContentPanel {...phoneProps} />)
+    await screen.findByTestId('quests-virtualized-list')
+    expect(scrollToOffset).not.toHaveBeenCalled()
+
+    await view.rerender(<QuestsContentPanel {...phoneProps} geoRequesting />)
+    expect(scrollToOffset).not.toHaveBeenCalled()
+
+    await view.rerender(<QuestsContentPanel {...phoneProps} selectedCityId="country:JP" selectedCityName="Япония" />)
+    expect(scrollToOffset).toHaveBeenCalledTimes(1)
+    expect(scrollToOffset).toHaveBeenLastCalledWith({ offset: 0, animated: false })
+
+    await view.rerender(
+      <QuestsContentPanel {...phoneProps} selectedCityId="country:JP" selectedCityName="Япония" searchQuery="tokyo" appliedSearchTerm="tokyo" />,
+    )
+    expect(scrollToOffset).toHaveBeenCalledTimes(2)
+
+    await view.rerender(
+      <QuestsContentPanel
+        {...phoneProps}
+        selectedCityId="country:JP"
+        selectedCityName="Япония"
+        searchQuery="tokyo"
+        appliedSearchTerm="tokyo"
+        activeSortOrder="popular"
+      />,
+    )
+    expect(scrollToOffset).toHaveBeenCalledTimes(3)
+    scrollToOffset.mockRestore()
   })
 })

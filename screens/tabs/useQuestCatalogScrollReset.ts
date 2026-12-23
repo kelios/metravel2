@@ -5,10 +5,17 @@ import { scrollOwnerBy } from '@/hooks/useWebScrollDelegation';
 
 const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
-type ScrollToTopTarget = {
+type ScrollViewTarget = {
     scrollTo: (options: { y: number; animated: boolean }) => void;
     getScrollableNode?: () => unknown;
 };
+
+/** Телефонный список каталога в приложении: у `FlatList` нет `scrollTo`. */
+type ListTarget = {
+    scrollToOffset: (options: { offset: number; animated: boolean }) => void;
+};
+
+type ScrollToTopTarget = ScrollViewTarget | ListTarget;
 
 /**
  * На web у колонки каталога стоит `scroll-behavior: smooth`, и он действует на
@@ -17,14 +24,22 @@ type ScrollToTopTarget = {
  * `scrollOwnerBy`, присваивание `scrollTop` со снятым на время smooth.
  */
 function scrollCatalogToTop(target: ScrollToTopTarget): void {
+    // Условие по платформе стоит прямо в `if`: web-сборка выбрасывает ветку целиком,
+    // и чанк каталога на сайте не растёт.
+    if (Platform.OS !== 'web' && 'scrollToOffset' in target) {
+        target.scrollToOffset({ offset: 0, animated: false });
+        return;
+    }
+    // Список приложения обработан выше, на web его нет — дальше только `ScrollView`.
+    // Тип приводится на месте: промежуточная переменная осталась бы в web-чанке.
     if (Platform.OS === 'web' && typeof HTMLElement !== 'undefined') {
-        const node = target.getScrollableNode?.();
+        const node = (target as ScrollViewTarget).getScrollableNode?.();
         if (node instanceof HTMLElement) {
             scrollOwnerBy(node, -node.scrollTop);
             return;
         }
     }
-    target.scrollTo({ y: 0, animated: false });
+    (target as ScrollViewTarget).scrollTo({ y: 0, animated: false });
 }
 
 /**

@@ -145,6 +145,8 @@ type QuestsNativeListProps = {
     header: React.ReactElement;
     footer: React.ReactElement;
     empty: React.ReactElement;
+    /** Условия выдачи: при их смене список возвращается к началу. */
+    scrollResetKey: string;
 };
 
 const questKeyExtractor = (quest: QuestListItem) => String(quest.id);
@@ -155,7 +157,8 @@ const questKeyExtractor = (quest: QuestListItem) => String(quest.id);
  * оставались в стартовом чанке каталога мёртвым кодом — хук нельзя вызвать по
  * условию, компонент можно не смонтировать, и сборка web его выбрасывает.
  */
-function QuestsNativeList({ styles, data, getQuestCityId, nearby, approximateDistance, cardWidth, onQuestOpen, header, footer, empty }: QuestsNativeListProps) {
+function QuestsNativeList({ styles, data, getQuestCityId, nearby, approximateDistance, cardWidth, onQuestOpen, header, footer, empty, scrollResetKey }: QuestsNativeListProps) {
+    const listRef = useQuestCatalogScrollReset<FlatList<QuestListItem>>(scrollResetKey);
     const renderQuestItem = useCallback(({ item: quest, index }: ListRenderItemInfo<QuestListItem>) => (
         <View style={styles.questVirtualizedItem}>
             <QuestCard
@@ -174,6 +177,7 @@ function QuestsNativeList({ styles, data, getQuestCityId, nearby, approximateDis
 
     return (
         <FlatList
+            ref={listRef}
             data={data}
             keyExtractor={questKeyExtractor}
             renderItem={renderQuestItem}
@@ -671,6 +675,7 @@ function QuestsContentPanel({
                     }
                     footer={<>{seoIntroSlot}{seoFaqSlot}{searchActive ? null : footerSlot}</>}
                     empty={listEmptyContent}
+                    scrollResetKey={catalogConditionsKey}
                 />
             </View>
         );
