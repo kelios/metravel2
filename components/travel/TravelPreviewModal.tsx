@@ -110,7 +110,7 @@ const TravelPreviewModal: React.FC<TravelPreviewModalProps> = ({
                         </Pressable>
                     </View>
 
-                    <ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent}>
+                    <ScrollView testID="travel-preview-scroll" style={styles.scrollView} contentContainerStyle={styles.scrollContent}>
                         <View style={styles.previewCard}>
                             {coverImage ? (
                                 <ImageCardMedia
@@ -229,8 +229,13 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) => StyleSheet.
         borderWidth: StyleSheet.hairlineWidth,
         borderColor: colors.borderLight,
     },
+    // #5350: окно растёт по содержимому до `maxHeight`; `flex: 1` (flexBasis 0) у
+    // списка на native (Yoga) схлопывает его в ноль — тот же случай, что в окне
+    // «Добавить точку вручную».
     scrollView: {
-        flex: 1,
+        flexGrow: 0,
+        flexShrink: 1,
+        flexBasis: 'auto',
     },
     scrollContent: {
         padding: DESIGN_TOKENS.spacing.lg,

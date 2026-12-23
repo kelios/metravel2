@@ -139,7 +139,7 @@ export const CollapsibleSection: React.FC<CollapsibleSectionProps> = memo(
           </View>
           <View style={styles.sectionHeaderRight}>
             {badgeLabel && <Text style={styles.sectionHeaderBadge}>{badgeLabel}</Text>}
-            <Icon name={open ? 'chevron-up' : 'chevron-down'} size={18} />
+            <Icon name={open ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textMuted} />
           </View>
         </CardActionPressable>
         {open ? <View style={CONTENT_MARGIN_STYLE}>{safeChildren}</View> : null}

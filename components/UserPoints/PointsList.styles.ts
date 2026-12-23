@@ -287,8 +287,13 @@ export const createStyles = (colors: ReturnType<typeof useThemedColors>) => Styl
     color: colors.text,
     flex: 1,
   },
+  // #5350: у окна только `maxHeight` (высота по содержимому). `flex: 1` у списка
+  // даёт `flexBasis: 0`, и на native (Yoga) он схлопывался в ноль — форма
+  // оставалась без полей. Высота по содержимому, сжатие — до потолка окна.
   manualScroll: {
-    flex: 1,
+    flexGrow: 0,
+    flexShrink: 1,
+    flexBasis: 'auto',
   },
   manualScrollContent: {
     padding: DESIGN_TOKENS.spacing.md,
