@@ -105,6 +105,8 @@ const PRE_PUSH_GUARDS = Object.freeze([
   prePush('guard:web-automation', [SOURCE_LINT], 'Признак автоматизации читается из одного места.'),
   prePush('guard:text-row-sizing', [SOURCE_LINT, SOURCE_GOVERNANCE], 'NATIVE-TEXT-ROW-001.'),
   prePush('guard:themed-colors', [SOURCE_LINT], 'Цвет тематической поверхности — через `useThemedColors()`.'),
+  prePush('guard:native-shadow-color', [SOURCE_LINT],
+    '#5396: native `shadowColor` берётся из `NATIVE_SHADOW_COLOR`, а не из тематического `colors.text`.'),
   prePush('guard:primary-text-color', [SOURCE_LINT], '#4372: `primary` — заливка; цвет текста и ссылок — `primaryText`.'),
   prePush('guard:tab-roles', [SOURCE_LINT], 'Роли вкладок.'),
   prePush('guard:link-role-href', [SOURCE_LINT], 'Роль «ссылка» без href (#3500).'),
