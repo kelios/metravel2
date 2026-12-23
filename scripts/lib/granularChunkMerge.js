@@ -588,6 +588,53 @@ function stablePreferencesForGroups(groups, match, reservedOwners) {
   return { labels, score }
 }
 
+// Shared exact planner route inputs; not the distinct refinement/HTML metric.
+function plannerRouteInputs(root, entryPaths, applicationDir, lazyScreens) {
+  const { coverage, words, routes } = createRouteCoverage(entryPaths, applicationDir)
+  const budget = readBundleBudget(root)
+  const resolved = resolveEagerRoutes(budget, root, new Set(entryPaths))
+  const policy = resolved?.policy
+  const bytePinned = bytePinnedRouteKeys(policy)
+  const variantHeld = new Set((resolved?.active ?? []).map((variant) => requestRouteKey(variant.route)))
+  const pinnedRoutes = routes.flatMap((route, index) => bytePinned.has(sourceRouteKey(route, applicationDir)) ? [index] : [])
+  const deliveryCoverage = pinnedRoutes.length ? eagerRouteCoverage(coverage, lazyScreens) : coverage
+  return { coverage, words, routes, budget, policy, variantHeld, pinnedRoutes, deliveryCoverage }
+}
+
+// Only called from the actual selected serializer capture. This records the
+// exact planned-request unit, not estimated final HTML requests.
+function selectedPlannerRouteRows(plan, root, dependencyRoot) {
+  const entryPaths = plan.entryPoints.map(entry => entry.module.path)
+  const applicationDir = path.join(root, 'app')
+  const lazyScreens = plan.routeLazyScreens ?? resolveRouteLazyScreens(root)
+  const { coverage, words, routes, policy, pinnedRoutes, deliveryCoverage } = plannerRouteInputs(root, entryPaths, applicationDir, lazyScreens)
+  const pins = pinnedRoutes.length ? requestLimits(policy, routes, applicationDir) : null
+  if (!pins || routes.length > 1024 || entryPaths.length > 1024 || routes.length * (entryPaths.length + lazyScreens.length) > 500000) throw Error('Eager planning provenance unavailable')
+  const identity = packingReference.createPathIdentity(root, dependencyRoot)
+  const indices = new Set(entryPaths)
+  let initialOwners = 0n
+  plan.entryPoints.forEach((entry,index) => { if (entry.kind === 'initial') initialOwners |= 1n << BigInt(index) })
+  const counts = plannedRequestDeficits(plan.chunks, [], routes.map(() => 0), {
+    dependentEntriesByModule: plan.dependentEntriesByModule, initialOwners,
+    coverageByEntry: entryPaths.map(entry => deliveryCoverage.get(entry)), words,
+  })
+  const pairs = values => values.map(pair => pair.map(identity)).sort((a,b) => JSON.stringify(a) < JSON.stringify(b) ? -1 : JSON.stringify(a) > JSON.stringify(b) ? 1 : 0)
+  const aliases = entryPaths.flatMap(entry => {
+    const fallback = webFallbackPath(entry)
+    return entry.startsWith(applicationDir + path.sep) && fallback !== entry && indices.has(fallback) ? [[fallback,entry]] : []
+  })
+  return routes.map((route,index) => {
+    const source = entryPaths.filter(entry => hasBit(coverage.get(entry),index))
+    const delivered = entryPaths.filter(entry => hasBit(deliveryCoverage.get(entry),index))
+    const deliveredSet = new Set(delivered)
+    return { id:identity(route),key:sourceRouteKey(route,applicationDir),source_entries:source.map(identity).sort(),
+      delivery_entries:delivered.map(identity).sort(),layout_entries:source.filter(entry=>LAYOUT_FILE.test(path.basename(entry))).map(identity).sort(),
+      shadowed_aliases:pairs(aliases.filter(pair=>pair.some(entry=>deliveredSet.has(entry)))),
+      lazy_links:pairs(lazyScreens.filter(pair=>pair.every(entry=>indices.has(entry)) && pair.some(entry=>deliveredSet.has(entry)))),
+      planner_requests:counts[index],hard_pin:pins[index] }
+  }).sort((a,b)=>a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
+}
+
 /**
  * @param plan result of upstream `computeBitSetChunkPlan`
  * @param context granular strategy context ({ options: { projectRoot, serverRoot } })
@@ -603,15 +650,9 @@ function mergeGranularChunkPlan(plan, context, { routeForeignBudgetBytes = ROUTE
   const entryPaths = entryPoints.map((entry) => entry.module.path)
   const entryPathSet = new Set(entryPaths)
   const applicationDir = appDir ?? path.join(root, 'app')
-  const { coverage, words, routes } = createRouteCoverage(entryPaths, applicationDir)
   const lazyScreens = resolveRouteLazyScreens(root, routeLazyScreens)
-  const budget = readBundleBudget(root)
-  const resolved = resolveEagerRoutes(budget, root, entryPathSet)
-  const policy = resolved?.policy
+  const { words, routes, budget, policy, variantHeld, pinnedRoutes, deliveryCoverage } = plannerRouteInputs(root, entryPaths, applicationDir, lazyScreens)
   const sharedChunkMarkers = readSharedChunkMarkers(budget)
-  const bytePinned = bytePinnedRouteKeys(policy)
-  const variantHeld = new Set((resolved?.active ?? []).map((variant) => requestRouteKey(variant.route)))
-  const pinnedRoutes = routes.flatMap((route, index) => bytePinned.has(sourceRouteKey(route, applicationDir)) ? [index] : [])
   // #3680: a byte-pinned route takes no foreign factories (#3527) - except a route held by an
   // active variant. That route delivers a whole lazy screen, and the screen shares its code with
   // the rest of the site: with the route isolated, none of that shared code may merge with a
@@ -621,7 +662,6 @@ function mergeGranularChunkPlan(plan, context, { routeForeignBudgetBytes = ROUTE
   // its planning target). Such a route is priced as an ordinary one: the shared-byte allowance
   // and the request pressure against its variant pin. Its byte row stays with the guard.
   const isolatedRoutes = new Set(pinnedRoutes.filter((index) => !variantHeld.has(sourceRouteKey(routes[index], applicationDir))))
-  const deliveryCoverage = pinnedRoutes.length ? eagerRouteCoverage(coverage, lazyScreens) : coverage
   const coverageByEntry = entryPaths.map((entry) => deliveryCoverage.get(entry))
   const entryIndex = new Map(entryPaths.map((entryPath, index) => [entryPath, index]))
   const webAliases = entryPaths.flatMap((entryPath, index) => {
@@ -1211,7 +1251,11 @@ async function refineGranularChunkPlan(plan, context, serializePlan) {
   throwIfCancelled(context)
   recorder.seal()
   const finish = (selected, assets, verified = true) => {
-    packingReference.captureSelectedPacking(selected, context, assets, verified, () => recorder.snapshotIds())
+    packingReference.captureSelectedPacking(selected, context, assets, verified, () => recorder.snapshotIds(),
+      ({root,context:captured,graph,graphSha256}) => require('./granularEagerProvenance').captureSelected({
+        root,context:captured,graph,graphSha256,
+        routes:() => selectedPlannerRouteRows(selected,root,captured.layout.dependency_root),
+      }))
     return assets
   }
   const frozenPriorities = { priorities: Array.isArray(baseline.priorities) ? Object.freeze([...baseline.priorities]) : baseline.priorities,
@@ -1480,5 +1524,5 @@ mergeGranularChunkPlan.refine = refineGranularChunkPlan
 
 module.exports = {
   mergeGranularChunkPlan, createRouteCoverage, ROUTE_FOREIGN_BUDGET_BYTES, ROUTE_EAGER_LAZY_SCREENS,
-  refineGranularChunkPlan, recordedSerialization, cloneSerializationInputs,
+  refineGranularChunkPlan, recordedSerialization, cloneSerializationInputs, selectedPlannerRouteRows,
 }

@@ -21,7 +21,7 @@ const SAFE_FLAGS = ['NODE_ENV', 'BABEL_ENV', 'EXPO_ENV', 'METRAVEL_WEB_OUTPUT', 
 const SAFE_VALUES = new Set(['production', 'prod', 'server', 'static', 'service', 'true', 'false', '1', '0', ''])
 const BROWSER_ROOTS = ['app', 'components', 'hooks', 'context', 'constants', 'utils', 'i18n', 'api', 'services', 'stores', 'types', 'screens', 'data', 'assets', 'metro-stubs', 'patches']
 const BROWSER_FILES = new Set(['entry.js', 'app.json', 'app.config.js', 'metro.config.js', 'babel.config.js', 'package.json', 'yarn.lock', 'tsconfig.json',
-  'scripts/lib/granularChunkMerge.js', 'scripts/lib/granularPackingReference.js', 'scripts/lib/granularNumericIdEvidence.js', 'scripts/lib/granularStableNumericPlan.js', 'scripts/lib/granularNumericReleasePolicy.js', 'scripts/lib/granularNumericReleaseEvidence.js', 'scripts/lib/granularNumericLineage.js', 'scripts/lib/granularNumericPublicationProof.js', 'scripts/lib/granularPackingReplayReceipt.js', 'scripts/lib/scopedModuleIdFactory.js', 'scripts/lib/webChunkMetadataCodec.js', 'scripts/lib/webChunkMetadataReplay.js', 'scripts/lib/webChunkMetadataRuntime.js',
+  'scripts/lib/granularChunkMerge.js', 'scripts/lib/granularPackingReference.js', 'scripts/lib/granularEagerProvenance.js', 'scripts/lib/granularNumericIdEvidence.js', 'scripts/lib/granularStableNumericPlan.js', 'scripts/lib/granularNumericReleasePolicy.js', 'scripts/lib/granularNumericReleaseEvidence.js', 'scripts/lib/granularNumericLineage.js', 'scripts/lib/granularNumericPublicationProof.js', 'scripts/lib/granularPackingReplayReceipt.js', 'scripts/lib/scopedModuleIdFactory.js', 'scripts/lib/webChunkMetadataCodec.js', 'scripts/lib/webChunkMetadataReplay.js', 'scripts/lib/webChunkMetadataRuntime.js',
   'scripts/lib/webMinifierConfig.js', 'scripts/lib/webOutput.js', 'scripts/lib/webRuntimeBrotli.js',
   'scripts/lib/webExpoManifestTransformer.js', 'scripts/lib/webCompilerEnvironment.js', 'scripts/build-web-safe.js'])
 const { COMPILER_ENV_CONTRACT, LEGACY_COMPILER_ENV_CONTRACT, isSortedUnique,
@@ -334,6 +334,14 @@ function archiveEvidence({ worktree, canonicalRoot, sourceSha, logFile, exitCode
     ? require('./granularNumericReleaseEvidence').archiveStableNumericReleaseEvidence(
       worktree,archive,context,report,packingReference,numericIdEvidence,exitCode,files)
     : null
+  let eagerProvenance = null
+  if (stableNumericEvidence) {
+    try {
+      eagerProvenance = require('./granularEagerProvenance').archiveSelected({
+        worktree,archive,context,report,packingReference,stableNumericEvidence,files,exitCode,
+      })
+    } catch { /* Optional evidence, including loader failure, must not invalidate an ordinary archive. */ }
+  }
   // Capture only normalized publication evidence from actual DEPLOY=1
   // with successful stage, publication, finalization and live verification.
   // Dry runs deliberately have no accepted-publication receipt.
@@ -355,6 +363,7 @@ function archiveEvidence({ worktree, canonicalRoot, sourceSha, logFile, exitCode
       ? { granular_numeric_replay_evidence: { file: numericIdEvidence.file, bytes: numericIdEvidence.bytes, sha256: numericIdEvidence.sha256 } }
       : numericIdEvidence ? { granular_numeric_id_evidence: numericIdEvidence } : {}),
     ...(packingReference ? { granular_packing_reference: packingReference } : {}),
+    ...(eagerProvenance ? { granular_eager_provenance: eagerProvenance } : {}),
     ...(stableNumericEvidence ? { stable_numeric_release_evidence: stableNumericEvidence } : {}),
     ...(stableNumericPublication ? { stable_numeric_publication: stableNumericPublication } : {}),
     reference_eligible: reasons.length === 0, reasons, context, files,

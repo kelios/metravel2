@@ -299,7 +299,7 @@ function readBounded(file) {
 
 // Called only by the optional granular production serializer. Invalid capture
 // must not affect packing, budget enforcement or an otherwise valid export.
-function captureSelectedPacking(plan, serializerContext, assets, verified, recordedIds) {
+function captureSelectedPacking(plan, serializerContext, assets, verified, recordedIds, captureEager) {
   const runId = process.env.BUNDLE_BUDGET_RUN_ID
   if (!runId || !/^[a-f0-9]{32}$/.test(runId)) return
   const root = serializerContext.options.serverRoot ?? serializerContext.options.projectRoot
@@ -324,6 +324,10 @@ function captureSelectedPacking(plan, serializerContext, assets, verified, recor
     }
     require('./granularNumericIdEvidence').captureNumericIdEvidence({ root, context, serializerContext, plan, assets, graph,
       graphSha256: createHash('sha256').update(bytes).digest('hex'), recordedIds })
+    // Optional evidence only. A capture failure must never invalidate the
+    // original numeric/packing receipt or modify actual selected assets.
+    try { captureEager?.({root,context,graph,graphSha256:createHash('sha256').update(bytes).digest('hex')}) }
+    catch { console.warn('[granular-chunks] selected eager provenance unavailable') }
   } catch (error) {
     // Never print underlying path/dependency/code or override the real gate.
     const code = error instanceof CaptureUnavailable && Object.hasOwn(REASONS, error.reason)
