@@ -251,6 +251,15 @@ export function buildArticleEditorNativeHtml({
       quill.on('editor-change', syncHeaderPickerAccessibility);
     }
 
+    // Quill drops an inline node with no character, so an empty id span never
+    // reaches publish. A zero-width space is the same anchor the insert button writes.
+    function keepEmptyAnchors(html) {
+      return String(html || '').replace(
+        new RegExp('<span\\\\b([^>]*\\\\bid\\\\s*=\\\\s*(["\\'])[^"\\']+\\\\2[^>]*)>\\\\s*</span>', 'gi'),
+        '<span$1>&#8203;</span>',
+      );
+    }
+
     function htmlForHost() {
       var root = quill.root;
       var html = String(root && root.innerHTML || '');
@@ -265,7 +274,7 @@ export function buildArticleEditorNativeHtml({
       return clone.innerHTML;
     }
 
-    quill.clipboard.dangerouslyPasteHTML(0, INITIAL_CONTENT, 'silent');
+    quill.clipboard.dangerouslyPasteHTML(0, keepEmptyAnchors(INITIAL_CONTENT), 'silent');
 
     // Send user edits before the native host can close the editor or advance
     // the wizard. Persistence is debounced by the owning form, not this bridge.
@@ -285,7 +294,7 @@ export function buildArticleEditorNativeHtml({
         if (data.type === 'set-content') {
           var selection = quill.getSelection();
           quill.setText('', 'silent');
-          quill.clipboard.dangerouslyPasteHTML(0, data.html, 'api');
+          quill.clipboard.dangerouslyPasteHTML(0, keepEmptyAnchors(data.html), 'api');
           var pastedCursors = quill.root.querySelectorAll('.ql-cursor');
           for (var cursorIndex = 0; cursorIndex < pastedCursors.length; cursorIndex++) {
             var pastedCursor = pastedCursors[cursorIndex];

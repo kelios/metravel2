@@ -43,7 +43,7 @@ describe('buildArticleEditorNativeHtml', () => {
     const html = build('compact')
 
     const clearIndex = html.indexOf("quill.setText('', 'silent');")
-    const pasteIndex = html.indexOf("quill.clipboard.dangerouslyPasteHTML(0, data.html, 'api');")
+    const pasteIndex = html.indexOf("quill.clipboard.dangerouslyPasteHTML(0, keepEmptyAnchors(data.html), 'api');")
 
     expect(clearIndex).toBeGreaterThan(-1)
     expect(pasteIndex).toBeGreaterThan(clearIndex)
