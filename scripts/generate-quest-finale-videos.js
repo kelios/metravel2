@@ -471,6 +471,11 @@ const QUESTS = [
     // Волна H13 (#3764): finaleId сверен по тексту финала 23.12.2026.
     { questId: 'ulan-bator-song-monuments', dir: 'ulanBatorSongMonuments', finaleId: 432 },
     { questId: 'havana-vieja-passersby', dir: 'havanaViejaPassersby', finaleId: 433 },
+    // Волна H15 (#3770): finaleId сверен по тексту финала 23.12.2026.
+    { questId: 'malacca-dutch-square-a-famosa', dir: 'malaccaDutchSquareAFamosa', finaleId: 445 },
+    { questId: 'sydney-rocks-harbour', dir: 'sydneyRocksHarbour', finaleId: 448 },
+    { questId: 'kuala-lumpur-merdeka-two-rivers', dir: 'kualaLumpurMerdekaTwoRivers', finaleId: 447 },
+    { questId: 'melbourne-flinders-arcades', dir: 'melbourneFlindersArcades', finaleId: 446 },
     // Волна H14 (#3769): finaleId сверен по тексту финала 23.12.2026.
     { questId: 'quebec-golden-dog', dir: 'quebecGoldenDog', finaleId: 437 },
     { questId: 'mexico-city-wandering-statues', dir: 'mexicoCityWanderingStatues', finaleId: 440 },

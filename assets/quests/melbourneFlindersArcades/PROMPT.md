@@ -1,0 +1,10 @@
+# Мельбурн. Кто подписал чудесный город
+
+```text
+Use case: editorial illustration for a first-visit walking story in central Melbourne, Australia, about the 1880s boom, the crash that followed, and the names that outlived the money.
+Asset type: landscape quest cover, 1536x1024, 3:2, full bleed.
+Warm mixed-media travel illustration, matte gouache over fine irregular hand-inked line, slight paper grain. Early summer evening at the corner of Flinders Street and Swanston Street: the long Edwardian railway station with warm ochre-yellow walls, brick-red bands and a weathered green copper dome above a big arched entrance, placed left of centre. A classic cream-and-green Melbourne tram glides past on wet-looking tracks in the lower middle. On the far right, lower than the dome and slightly hazy, the plain silhouettes of sandstone cathedral spires. In the foreground, seen from behind and small, one walker with a light backpack holds a folded paper map; a few loose blank ledger pages drift from the left edge and dissolve into the evening air. Warm golden windows, long soft shadows, dusty teal and peach sky. Curious, inviting, slightly playful mood; palette of ochre, copper green, brick red, cream and dusty blue.
+Composition: the top of the dome stays at least 15% below the upper edge; the upper right third is calm empty sky; nothing important in the bottom 10%; main objects remain safe in a wide 16:9 crop.
+Constraints: output file cover.png, landscape 3:2. No lettering, numbers, logos, watermarks, flags or readable signs anywhere, including the tram, the station, the pages and the map. No people in close-up, no real portraits, no invented towers.
+Do not show: inscribed stones or plaques, any clock with a name or writing on it, two carved wooden giants, geometric faceted or tiled modern facades, a statue of a captain or sailors, boats or ships, a bronze tree, children sculptures, lizards or other small animals, bronze men in suits, neckties, a man with a sword, wild beasts, engraved wall panels.
+```

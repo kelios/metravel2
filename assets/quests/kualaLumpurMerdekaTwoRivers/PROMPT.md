@@ -1,0 +1,8 @@
+# Куала-Лумпур: письмо с чужой буквой
+
+```text
+Use case: editorial illustration for a walking story in Kuala Lumpur about delivering an old letter to a city whose name everybody spells differently.
+Asset type: landscape quest cover, 1536x1024, 3:2, full bleed.
+Warm mixed-media travel illustration, gouache and fine irregular ink line. The meeting of two shallow tropical rivers seen from a low footbridge in soft morning light: on the wooded point between them stands a low mosque of red-and-cream banded brick with small pale domes and slim minarets, coconut palms around it. Behind and to the left, the long arcaded colonial palace with copper onion domes and a tall clock tower, placed left of centre. In the near foreground at lower left an old cream envelope lies on the stone parapet, its corner lifted by the wind, blotted by a few raindrops, with a blank red wax seal and no writing. Light rain clouds are opening over the hills, the wet stone reflects peach and turquoise. Curious, calm, inviting mood; terracotta, cream, copper, palm green, river jade.
+Constraints: output file cover.png, landscape 3:2, central action safe in a wide 16:9 crop. Main subject on the left and in the centre; upper right corner is calm empty sky. Top of the clock tower no higher than 15% from the upper edge, nothing important in the bottom 10%. Clock face without numerals. No lettering, numbers, logos, watermarks, stamps with text, flags or portraits; no people in close-up. Do not show: horses or any temple gate tower, street signs or street gates, a market facade, sun or ray ornament on a door, information boards, newspapers, foundation stones or plaques, milestones or white posts. No modern skyscrapers in the foreground, no invented extra minarets.
+```
