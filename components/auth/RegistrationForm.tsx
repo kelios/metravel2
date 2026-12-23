@@ -447,8 +447,22 @@ export default function RegisterForm() {
                                     {intentCopy?.subtitle ?? i18nT('authStatic:authScreen.register.subtitle')}
                                 </Text>
 
-                                {/* ---------- value proposition ---------- */}
-                                <AuthBenefits />
+                                <View style={styles.loginContainer}>
+                                    <Text style={styles.loginText}>{i18nT('auth:components.auth.RegistrationForm.uzhe_est_akkaunt_3eaf8790')}</Text>
+                                    <Pressable
+                                        style={[styles.loginTarget, globalFocusStyles.focusable]}
+                                        testID="registration-existing-account"
+                                        onPress={() => router.push(loginHref as never)}
+                                        // On web the pre-rendered button has no navigator yet.
+                                        // Don't offer a click that silently drops the user's only action.
+                                        disabled={busy || (web && !hydrationReady)}
+                                        accessibilityRole="button"
+                                        accessibilityLabel={i18nT('auth:components.auth.RegistrationForm.voyti_v_akkaunt_c9c50168')}
+                                    >
+                                        <Text style={styles.loginLink}>{i18nT('auth:components.auth.RegistrationForm.voyti_4b1b46b3')}</Text>
+                                    </Pressable>
+                                </View>
+
 
                                 {generalMsg.text !== '' && (
                                     <Text
@@ -663,18 +677,9 @@ export default function RegisterForm() {
                                     accessibilityLabel={isSubmitting || submitted ? i18nT('auth:components.auth.RegistrationForm.podozhdite_c6f74920') : i18nT('auth:components.auth.RegistrationForm.zaregistrirovatsya_3ca6aeb7')}
                                 />
 
-                                <View style={styles.loginContainer}>
-                                    <Text style={styles.loginText}>{i18nT('auth:components.auth.RegistrationForm.uzhe_est_akkaunt_3eaf8790')}</Text>
-                                    <Pressable
-                                        onPress={() => router.push(loginHref as never)}
-                                        // On web the pre-rendered button has no navigator yet.
-                                        // Don't offer a click that silently drops the user's only action.
-                                        disabled={busy || (web && !hydrationReady)}
-                                        accessibilityRole="button"
-                                        accessibilityLabel={i18nT('auth:components.auth.RegistrationForm.voyti_v_akkaunt_c9c50168')}
-                                    >
-                                        <Text style={styles.loginLink}>{i18nT('auth:components.auth.RegistrationForm.voyti_4b1b46b3')}</Text>
-                                    </Pressable>
+                                {/* Keep email and social registration above the nonessential introduction. */}
+                                <View testID="registration-benefits-after-form" style={styles.postFormBenefits}>
+                                    <AuthBenefits />
                                 </View>
                                 {hydrationReady ? <AuthEntryCancel redirect={redirect} disabled={busy} /> : null}
                                 </>}
@@ -851,11 +856,16 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) => StyleSheet.
         columnGap: 4,
         justifyContent: 'center',
         alignItems: 'center',
-        marginTop: 16,
-        paddingTop: 16,
-        borderTopWidth: 1,
-        borderTopColor: colors.border,
+        marginBottom: 8,
     },
+    loginTarget: {
+        minWidth: 44,
+        minHeight: 44,
+        paddingHorizontal: 8,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    postFormBenefits: { marginTop: DESIGN_TOKENS.spacing.lg },
     loginText: {
         fontSize: 14,
         color: colors.textMuted,

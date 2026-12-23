@@ -56,6 +56,13 @@ export const createSettingsStyles = (
       paddingBottom: 24,
       gap: 14,
     },
+    quickLinks: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+    quickLink: {
+      minHeight: Platform.OS === 'android' ? 48 : 44, minWidth: Platform.OS === 'android' ? 48 : 44, justifyContent: 'center', alignItems: 'center',
+      paddingHorizontal: 10, borderWidth: 1, borderColor: colors.border,
+      borderRadius: DESIGN_TOKENS.radii.sm, backgroundColor: colors.surface,
+    },
+    quickLinkText: { fontSize: 13, fontWeight: '600', color: colors.primaryDark },
     sectionTitle: {
       fontSize: 14,
       lineHeight: 20,

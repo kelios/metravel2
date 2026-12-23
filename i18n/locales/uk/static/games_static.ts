@@ -277,6 +277,7 @@ export const gamesStaticResources = {
   kitReturn: "Повернути",
   kitReturnA11y: "Повернути в набір: {{title}}",
   kitChecklistItem: "Роздрукувати розмальовки, взяти олівці",
+  kitChecklistPrintMaterials: "Роздрукувати матеріали дорожніх ігор",
   kitAddToChecklist: "Додати до чек-листа: «{{item}}»",
   kitAddedToChecklist: "У чек-листі: «{{item}}»",
   kitAddError: "Не вдалося додати пункт. Спробуйте ще раз.",

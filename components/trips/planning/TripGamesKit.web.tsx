@@ -66,6 +66,7 @@ function TripGamesKitBody({ tripKey, trip, context, styles }: {
   const unavailable = result.status === 'ready' && (result.failed || !kit.available)
 
   const listed = useMemo(() => [...kit.route, ...kit.universal], [kit])
+  const hasPrintableColoring = listed.some(activity => activity.kind === 'coloring' && Boolean(activity.printUrl) && !removed.includes(tripKitKey(activity)))
   const kinds = useMemo(() => [...new Set(listed.map((activity) => activity.kind))], [listed])
   const slot = useMemo<GameSlotRef>(() => ({
     placement: 'trip_kit',
@@ -190,7 +191,7 @@ function TripGamesKitBody({ tripKey, trip, context, styles }: {
 
       {kit.totals.sheets > 0 ? (
         <Suspense fallback={null}>
-          <TripKitChecklistAction trip={trip} />
+          <TripKitChecklistAction key={`${trip.id}:${hasPrintableColoring}`} trip={trip} hasPrintableColoring={hasPrintableColoring} />
         </Suspense>
       ) : null}
 

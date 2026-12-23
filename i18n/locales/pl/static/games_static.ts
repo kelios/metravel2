@@ -277,6 +277,7 @@ export const gamesStaticResources = {
   kitReturn: "Przywróć",
   kitReturnA11y: "Przywróć do zestawu: {{title}}",
   kitChecklistItem: "Wydrukować kolorowanki, wziąć kredki",
+  kitChecklistPrintMaterials: "Wydrukować materiały do gier w podróży",
   kitAddToChecklist: "Dodaj do listy: „{{item}}”",
   kitAddedToChecklist: "Na liście: „{{item}}”",
   kitAddError: "Nie udało się dodać pozycji. Spróbuj ponownie.",

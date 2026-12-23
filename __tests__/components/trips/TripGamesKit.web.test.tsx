@@ -166,6 +166,23 @@ describe('the road trip kit in the planner (#4282)', () => {
     expect(screen.queryByTestId('trip-games-kit-add-checklist')).toBeNull()
   })
 
+  it('suggests only actual printable game materials when no coloring sheet is included', async () => {
+    const printableDeck = { ...deck, print_url: sheet.print_url, print_locale: 'ru' }
+    mockApiGet.mockResolvedValue({
+      count: 1, quiet: false, results: [{ ...printableDeck, match_level: 'universal', match_target_id: '' }],
+    })
+    await renderKit()
+    const action = await screen.findByTestId('trip-games-kit-add-checklist')
+    expect(screen.queryByText(/Распечатать раскраски, взять карандаши/)).toBeNull()
+    await fireEvent.press(action)
+    await fireEvent.press(action)
+    expect(mockAdd).toHaveBeenCalledTimes(1)
+    expect(mockAdd).toHaveBeenCalledWith(
+      { tripId: 77, title: 'Распечатать материалы дорожных игр', category: 'other' },
+      expect.any(Object),
+    )
+  })
+
   it('gives a participant no checklist button', async () => {
     mockApiGet.mockResolvedValue({ count: 1, quiet: false, results: [{ ...sheet, match_level: 'point', match_target_id: '5' }] })
     await renderKit({ ...trip, isOwner: false } as PlannedTrip)

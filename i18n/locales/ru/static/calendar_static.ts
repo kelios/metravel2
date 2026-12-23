@@ -1,4 +1,5 @@
 export const calendarStaticResources = {
+  "currentMonth": "Текущий месяц",
   "empty.visited.action": "Найти путешествия",
   "empty.planned.action": "Найти маршрут",
   "empty.wishlist.action": "Найти маршруты",

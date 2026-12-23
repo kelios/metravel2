@@ -459,6 +459,7 @@ export default function CalendarScreen() {
             <MiniCalendar
               entries={calendarEntries}
               keyboardNavigation
+              showTodayAction
               onDayPress={handleDayPress}
               onMonthChange={handleMonthChange}
               selectedDate={selectedDate}

@@ -66,6 +66,7 @@ import type { PlannedTrip, TripTransport, TripVisibility } from '@/api/plannedTr
 import { ApiError } from '@/api/clientErrors';
 import { translate as i18nT } from '@/i18n'
 import { SCREEN_CONTENT_FIRST_PROPS } from '@/utils/screenContentMarker'
+import { readWebUrlQuery, replaceWebUrlQuery } from '@/utils/webUrlQuery';
 import { SCREEN_HEADER_DESKTOP_PROPS } from '@/utils/webProps'
 import { getTabA11yProps, getTabListA11yProps } from '@/utils/a11yTabRoles';
 import { useTranslation } from '@/i18n/LocaleProvider';
@@ -158,7 +159,7 @@ export default function PlannedTripScreen() {
   );
   const showRouteExportMenu = shouldRenderTripRouteExportMenu(Platform.OS);
   const router = useRouter();
-  const params = useLocalSearchParams<{ id?: string; edit?: string }>();
+  const params = useLocalSearchParams<{ id?: string; edit?: string; section?: string | string[] }>();
   const tripId = Number(params.id);
   const [deleteConfirmVisible, setDeleteConfirmVisible] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -173,6 +174,38 @@ export default function PlannedTripScreen() {
   const [editEndDatePickerVisible, setEditEndDatePickerVisible] = useState(false);
   const [coverUploadPending, setCoverUploadPending] = useState(false);
   const [activeTab, setActiveTab] = useState<PlannerTabKey>('route');
+  const sectionParam = typeof params.section === 'string' ? params.section : undefined;
+  const isCurrentWebPlanner = useCallback(() =>
+    Platform.OS === 'web' && typeof window !== 'undefined'
+    && Number.isSafeInteger(tripId)
+    && window.location.pathname.replace(/\/$/, '') === `/trips/plan/${tripId}`, [tripId]);
+  useEffect(() => {
+    const readTab = (value: string | undefined) => PLANNER_TABS.find(tab => tab.key === value)?.key ?? 'route';
+    if (Platform.OS !== 'web' || typeof window === 'undefined') {
+      setActiveTab(readTab(sectionParam));
+      return;
+    }
+    const sync = () => {
+      if (!isCurrentWebPlanner()) return;
+      const values = readWebUrlQuery()?.getAll('section') ?? [];
+      const value = values.length === 1 ? values[0] : undefined;
+      const next = readTab(value);
+      setActiveTab(next);
+      if (values.length > 0 && next === 'route') replaceWebUrlQuery({ section: null });
+    };
+    sync();
+    const frame = window.requestAnimationFrame(sync);
+    const onPopState = sync;
+    window.addEventListener('popstate', onPopState);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener('popstate', onPopState);
+    };
+  }, [tripId, sectionParam, isCurrentWebPlanner]);
+  const selectTab = useCallback((tab: PlannerTabKey) => {
+    setActiveTab(tab);
+    if (isCurrentWebPlanner()) replaceWebUrlQuery({ section: tab === 'route' ? null : tab });
+  }, [isCurrentWebPlanner]);
   const [liveRouteDisplay, setLiveRouteDisplay] = useState<(
     RouteBuilderDisplayState & { tripId: number }
   ) | null>(null);
@@ -408,7 +441,7 @@ export default function PlannedTripScreen() {
           trip={trip}
           onEdit={handleStartEdit}
           onDelete={() => setDeleteConfirmVisible(true)}
-          onShowExport={() => setActiveTab('export')}
+          onShowExport={() => selectTab('export')}
           onActionError={setActionError}
         />
       ) : null}
@@ -948,7 +981,7 @@ export default function PlannedTripScreen() {
                     key={tabItem.key}
                     {...getTabA11yProps(active)}
                     accessibilityLabel={tabLabel(tabItem, trip.status)}
-                    onPress={() => setActiveTab(tabItem.key)}
+                    onPress={() => selectTab(tabItem.key)}
                     style={[styles.tab, active && styles.tabActive]}
                     testID={`trip-plan-tab-${tabItem.key}`}
                   >

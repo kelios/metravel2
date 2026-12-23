@@ -277,6 +277,7 @@ export const gamesStaticResources = {
   kitReturn: "Add back",
   kitReturnA11y: "Add back to the kit: {{title}}",
   kitChecklistItem: "Print coloring pages, pack pencils",
+  kitChecklistPrintMaterials: "Print travel game materials",
   kitAddToChecklist: "Add to checklist: “{{item}}”",
   kitAddedToChecklist: "On the checklist: “{{item}}”",
   kitAddError: "Couldn't add the item. Please try again.",

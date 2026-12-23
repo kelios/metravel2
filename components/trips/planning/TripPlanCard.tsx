@@ -123,7 +123,7 @@ function TripPlanCard({
         </View>
         <View style={styles.cardActions} testID={`trip-plan-card-actions-${trip.id}`}>
           <CardActionPressable
-            accessibilityLabel={hasOwnerActions ? i18nT('trips:components.trips.planning.TripPlanCard.upravlyat_poezdkoy_80d7b0d2') : i18nT('trips:components.trips.planning.TripPlanCard.otkryt_poezdku_4ed54163')}
+            accessibilityLabel={i18nT('sharedStatic:cardAction.accessibleName', { action: hasOwnerActions ? i18nT('trips:components.trips.planning.TripPlanCard.upravlyat_poezdkoy_80d7b0d2') : i18nT('trips:components.trips.planning.TripPlanCard.otkryt_poezdku_4ed54163'), name: trip.title })}
             title={hasOwnerActions ? i18nT('trips:components.trips.planning.TripPlanCard.upravlyat_poezdkoy_80d7b0d2') : i18nT('trips:components.trips.planning.TripPlanCard.otkryt_poezdku_4ed54163')}
             onPress={handleOpen}
             style={({ pressed }) => [styles.manageButton, pressed && styles.manageButtonPressed]}
@@ -137,7 +137,7 @@ function TripPlanCard({
           </CardActionPressable>
           {onEditPress ? (
             <CardActionPressable
-              accessibilityLabel={i18nT('trips:components.trips.planning.TripPlanCard.redaktirovat_poezdku_548d7f17')}
+              accessibilityLabel={i18nT('sharedStatic:cardAction.accessibleName', { action: i18nT('trips:components.trips.planning.TripPlanCard.redaktirovat_poezdku_548d7f17'), name: trip.title })}
               title={i18nT('trips:components.trips.planning.TripPlanCard.redaktirovat_poezdku_548d7f17')}
               onPress={() => onEditPress(trip)}
               style={({ pressed }) => [styles.iconButton, pressed && styles.iconButtonPressed]}
@@ -149,7 +149,7 @@ function TripPlanCard({
           ) : null}
           {onDeletePress ? (
             <CardActionPressable
-              accessibilityLabel={i18nT('trips:components.trips.planning.TripPlanCard.udalit_poezdku_33c7dfe4')}
+              accessibilityLabel={i18nT('sharedStatic:cardAction.accessibleName', { action: i18nT('trips:components.trips.planning.TripPlanCard.udalit_poezdku_33c7dfe4'), name: trip.title })}
               title={i18nT('trips:components.trips.planning.TripPlanCard.udalit_poezdku_33c7dfe4')}
               onPress={() => onDeletePress(trip)}
               style={({ pressed }) => [

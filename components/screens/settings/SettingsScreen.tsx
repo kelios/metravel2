@@ -1,5 +1,5 @@
-import { useCallback, useMemo, useState } from 'react';
-import { View, Platform, ScrollView } from 'react-native';
+import { useCallback, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { View, Platform, ScrollView, Pressable, Text, type LayoutChangeEvent } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import { useRouter, type Href } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -9,6 +9,7 @@ import { buildLoginHref } from '@/utils/authNavigation';
 import { useFavorites } from '@/context/FavoritesContext';
 import EmptyState from '@/components/ui/EmptyState';
 import ScreenHeader from '@/components/ui/ScreenHeader';
+import { globalFocusStyles } from '@/styles/globalFocus';
 import { Heading } from '@/components/ui/Typography';
 import { useScreenHeader } from '@/components/layout/ScreenHeaderContext';
 import { confirmAction } from '@/utils/confirmAction';
@@ -76,6 +77,34 @@ function ScopedSettingsScreen({ auth, ownerId }: { auth: ReturnType<typeof useAu
     const colors = useThemedColors();
     const dockPadding = useScrollBottomPadding(DESIGN_TOKENS.spacing.xxxl);
     const styles = useMemo(() => createSettingsStyles(colors, dockPadding), [colors, dockPadding]);
+    const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+    const offsets = useRef<Partial<Record<'page' | 'section' | 'language' | 'theme' | 'privacy' | 'data', number>>>({});
+    const sections = [
+        ['language', i18nT('common:language.settingTitle')],
+        ['theme', i18nT('profile:app.tabs.settings.tema_920e1112')],
+        ['privacy', i18nT('profile:app.tabs.settings.privatnost_i_dannye_1e79e641')],
+        ['data', i18nT('profile:app.tabs.settings.dannye_f2b03773')],
+    ] as const;
+    type SectionKey = (typeof sections)[number][0];
+    const recordOffset = (key: 'page' | 'section' | SectionKey) => (event: LayoutChangeEvent) => {
+        offsets.current[key] = event.nativeEvent.layout.y;
+    };
+    const jumpToSection = (key: SectionKey) => {
+        const { page, section, [key]: target } = offsets.current;
+        if (page === undefined || section === undefined || target === undefined) return;
+        scrollRef.current?.scrollTo({ y: Math.max(0, page + section + target - 8), animated: false });
+        if (isWeb && isFocused && typeof document !== 'undefined') {
+            document.getElementById(`settings-section-${key}`)?.focus({ preventScroll: true });
+        }
+    };
+    const sectionHeading = (key: SectionKey, label: string) => (
+        <View onLayout={recordOffset(key)} testID={`settings-anchor-${key}`}
+            nativeID={isFocused ? `settings-section-${key}` : undefined}
+            {...(isWeb ? { tabIndex: -1 as const } : null)}>
+            <Heading level={2} style={styles.sectionTitle}>{label}</Heading>
+        </View>
+    );
+
     const appVersionInfo = useMemo(() => getAppVersionInfo(), []);
     const {
         clearHistory = async () => {},
@@ -332,11 +361,20 @@ function ScopedSettingsScreen({ auth, ownerId }: { auth: ReturnType<typeof useAu
                     robots="noindex, nofollow"
                 />
             )}
-            <ScrollView style={webTouchScrollStyle} contentContainerStyle={styles.scrollContent}>
-                <View style={styles.pageContainer}>
+            <ScrollView ref={scrollRef} style={webTouchScrollStyle} contentContainerStyle={styles.scrollContent}>
+                <View style={styles.pageContainer} onLayout={recordOffset('page')} testID="settings-anchor-page">
                     {isWeb ? <ScreenHeader header={header} /> : null}
 
-                    <View style={styles.section} {...SCREEN_CONTENT_FIRST_PROPS}>
+                    <View style={styles.section} onLayout={recordOffset('section')} testID="settings-anchor-section" {...SCREEN_CONTENT_FIRST_PROPS}>
+                    <View style={styles.quickLinks} testID="settings-quick-links">
+                        {sections.map(([key, label]) => (
+                            <Pressable key={key} style={[styles.quickLink, globalFocusStyles.focusable]}
+                                onPress={() => jumpToSection(key)} accessibilityRole="button"
+                                accessibilityLabel={label} testID={`settings-jump-${key}`}>
+                                <Text style={styles.quickLinkText}>{label}</Text>
+                            </Pressable>
+                        ))}
+                    </View>
                     <Heading level={2} style={styles.sectionTitle}>{i18nT('profile:app.tabs.settings.profil_e0a36973')}</Heading>
 
                     <ProfileSection
@@ -388,7 +426,7 @@ function ScopedSettingsScreen({ auth, ownerId }: { auth: ReturnType<typeof useAu
                         webFileInputRef={webFileInputRef}
                     />
 
-                    <Heading level={2} style={styles.sectionTitle}>{i18nT('common:language.settingTitle')}</Heading>
+                    {sectionHeading('language', i18nT('common:language.settingTitle'))}
 
                     <LanguageSection styles={styles} colors={colors} />
 
@@ -398,7 +436,7 @@ function ScopedSettingsScreen({ auth, ownerId }: { auth: ReturnType<typeof useAu
 
                     <NotificationSettingsSection styles={styles} colors={colors} />
 
-                    <Heading level={2} style={styles.sectionTitle}>{i18nT('profile:app.tabs.settings.tema_920e1112')}</Heading>
+                    {sectionHeading('theme', i18nT('profile:app.tabs.settings.tema_920e1112'))}
 
                     <ThemeSection
                         styles={styles}
@@ -443,7 +481,7 @@ function ScopedSettingsScreen({ auth, ownerId }: { auth: ReturnType<typeof useAu
                         onPress={() => router.push('/messages' as any)}
                     />
 
-                    <Heading level={2} style={styles.sectionTitle}>{i18nT('profile:app.tabs.settings.privatnost_i_dannye_1e79e641')}</Heading>
+                    {sectionHeading('privacy', i18nT('profile:app.tabs.settings.privatnost_i_dannye_1e79e641'))}
 
                     {isWeb ? null : <AppTelemetrySection styles={styles} colors={colors} />}
 
@@ -489,7 +527,7 @@ function ScopedSettingsScreen({ auth, ownerId }: { auth: ReturnType<typeof useAu
                         handleDeleteAccount={handleDeleteAccount}
                     />
 
-                    <Heading level={2} style={styles.sectionTitle}>{i18nT('profile:app.tabs.settings.dannye_f2b03773')}</Heading>
+                    {sectionHeading('data', i18nT('profile:app.tabs.settings.dannye_f2b03773'))}
 
                     <DataManagementSection
                         styles={styles}

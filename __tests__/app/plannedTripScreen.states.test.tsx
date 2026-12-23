@@ -661,6 +661,35 @@ describe('PlannedTripScreen — planner states', () => {
     expect(queryByTestId('trip-plan-panel-route')).toBeNull();
   });
 
+  it.each(['people', 'export', 'more', 'invalid'])('restores planner section %s after web re-entry and ignores invalid values', async (section) => {
+    const originalUrl = window.location.href;
+    const originalState = window.history.state;
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: 'web' });
+    try {
+      window.history.replaceState(originalState, '', `/trips/plan/8001?section=${section}&utm_source=qa#route`);
+      mockTrip(makeTrip());
+      const screen = await renderScreen();
+      const expected = section === 'invalid' ? 'route' : section;
+      expect(screen.getByTestId(`trip-plan-tab-${expected}`).props.accessibilityState?.selected).toBe(true);
+      await fireEvent.press(screen.getByTestId('trip-plan-tab-export'));
+      expect(new URL(window.location.href).searchParams.get('section')).toBe('export');
+      expect(new URL(window.location.href).searchParams.get('utm_source')).toBe('qa');
+      expect(window.location.hash).toBe('#route');
+      await screen.unmount();
+      const reopened = await renderScreen();
+      expect(reopened.getByTestId('trip-plan-tab-export').props.accessibilityState?.selected).toBe(true);
+      await act(async () => {
+        window.history.replaceState(originalState, '', '/trips/plan/8001');
+        window.dispatchEvent(new window.Event('popstate'));
+      });
+      expect(reopened.getByTestId('trip-plan-tab-route').props.accessibilityState?.selected).toBe(true);
+      await reopened.unmount();
+    } finally {
+      window.history.replaceState(originalState, '', originalUrl);
+      Object.defineProperty(Platform, 'OS', { configurable: true, value: originalOS });
+    }
+  });
+
   it('#2059 widens only the route workspace to 1 200 px on desktop ≥ 1280', async () => {
     mockTrip(makeTrip());
     const narrow = await renderScreen();

@@ -86,6 +86,31 @@ describe('thread list in the real React Native Web DOM (#2264, #2267)', () => {
     expect(container.querySelectorAll('input[role="searchbox"]')).toHaveLength(0);
   });
 
+  it('announces exactly one current conversation while retaining separate deletion controls', async () => {
+    const onSelectThread = jest.fn()
+    await render({ selectedThreadId: 10, onSelectThread })
+    const row = (id: number) => byTestId(`thread-item-${id}`)!
+    const main = (id: number) => row(id).querySelector<HTMLElement>('[role="button"]')!
+    expect(main(10).getAttribute('aria-current')).toBe('true')
+    expect(main(11).getAttribute('aria-current')).toBeNull()
+    main(11).focus()
+    const target = main(11)
+    expect(document.activeElement).toBe(target)
+    expect(target).toBeInstanceOf(HTMLButtonElement)
+    await act(async () => {
+      const allowed = target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+      target.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', bubbles: true, cancelable: true }))
+      expect(allowed).toBe(true)
+      // JSDOM does not synthesize the native HTML button's default Enter click.
+      if (allowed && target instanceof HTMLButtonElement) target.click()
+    })
+    expect(onSelectThread).toHaveBeenCalledWith(threads[1])
+    await render({ selectedThreadId: 11, onSelectThread })
+    expect(main(10).getAttribute('aria-current')).toBeNull()
+    expect(main(11).getAttribute('aria-current')).toBe('true')
+    expect(row(11).querySelectorAll('[role="button"]')).toHaveLength(2)
+  })
+
   it('gives the name its own line: the only sibling is the meta line with the date and the badge', async () => {
     await render()
 

@@ -5,7 +5,7 @@
 // берёт кнопку ленивым импортом уже загруженного на той же вкладке чанка — без общей группы
 // и без лишнего файла сборки.
 import Feather from '@expo/vector-icons/Feather'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 
 import type { PlannedTrip } from '@/api/plannedTrips'
@@ -20,15 +20,16 @@ import { translate as i18nT } from '@/i18n'
  * Кнопка — только по нажатию и только у владельца: писать в чек-лист может он один (#1839).
  * Пункт уже есть — кнопки нет, вместо неё пометка.
  */
-export default function TripKitChecklistAction({ trip }: { trip: PlannedTrip }) {
+export default function TripKitChecklistAction({ trip, hasPrintableColoring }: { trip: PlannedTrip; hasPrintableColoring: boolean }) {
   const colors = useThemedColors()
   const canWrite = trip.isOwner
   const gear = useTripGear(trip.id, canWrite)
   const addItem = useAddTripGearItem()
   const [failed, setFailed] = useState(false)
+  const addingRef = useRef(false)
   if (!canWrite || !gear.data) return null
 
-  const item = i18nT('gamesStatic:kitChecklistItem')
+  const item = i18nT(hasPrintableColoring ? 'gamesStatic:kitChecklistItem' : 'gamesStatic:kitChecklistPrintMaterials')
   const added = gear.data.some((entry) => entry.title.trim().toLocaleLowerCase() === item.toLocaleLowerCase())
   if (added) {
     return <Body variant="small" muted testID="trip-games-kit-checklist-added">{i18nT('gamesStatic:kitAddedToChecklist', { item })}</Body>
@@ -43,8 +44,13 @@ export default function TripKitChecklistAction({ trip }: { trip: PlannedTrip }) 
         disabled={addItem.isPending}
         icon={<Feather name="check-square" size={16} color={colors.primaryText} />}
         onPress={() => {
+          if (addingRef.current || addItem.isPending || added) return
+          addingRef.current = true
           setFailed(false)
-          addItem.mutate({ tripId: trip.id, title: item, category: 'other' }, { onError: () => setFailed(true) })
+          addItem.mutate({ tripId: trip.id, title: item, category: 'other' }, {
+            onError: () => setFailed(true),
+            onSettled: () => { addingRef.current = false },
+          })
         }}
         testID="trip-games-kit-add-checklist"
       />

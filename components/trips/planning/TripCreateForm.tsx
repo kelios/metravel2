@@ -54,7 +54,16 @@ const TRANSPORT_OPTIONS: TripTransport[] = ['car', 'bike', 'foot', 'public', 'mi
 const VISIBILITY_OPTIONS: TripVisibility[] = ['public', 'private'];
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const isValidSeats = (value: string | undefined) => {
+  const raw = value?.trim() ?? '';
+  return /^\d+$/.test(raw) && Number(raw) >= 1 && Number(raw) <= 50;
+};
 const TIME_RE = /^\d{2}:\d{2}$/;
+const isValidStartTime = (value: string | undefined) => {
+  const raw = value?.trim() ?? '';
+  // Validate clock fields through the shared trip parser independently of date/DST.
+  return !raw || (TIME_RE.test(raw) && parseTripDateTime(`2000-01-01T${raw}:00Z`) !== null);
+};
 export const formatTripCreateDisplayDate = formatTripDisplayDate;
 
 interface FormValues {
@@ -115,19 +124,14 @@ const createSchema = async () => {
   startTime: yup
     .string()
     .trim()
-    .test('valid-time', i18nT('tripsStatic:tripCreate.validation.startTimeFormat'), (value) =>
-      !value ? true : TIME_RE.test(value),
-    ),
+    .test('valid-time', i18nT('tripsStatic:tripCreate.validation.startTimeFormat'), isValidStartTime),
   transport: yup.string().oneOf(TRANSPORT_OPTIONS).required(),
   visibility: yup.string().oneOf(VISIBILITY_OPTIONS).required(),
   seatsTotal: yup
     .string()
     .trim()
     .required(i18nT('tripsStatic:tripCreate.validation.seatsRequired'))
-    .test('valid-seats', i18nT('tripsStatic:tripCreate.validation.seatsRange'), (value) => {
-      const n = Number(value);
-      return Number.isInteger(n) && n >= 1 && n <= 50;
-    }),
+    .test('valid-seats', i18nT('tripsStatic:tripCreate.validation.seatsRange'), isValidSeats),
   startPointName: yup.string().trim(),
   createTelegramGroup: yup.boolean().default(false),
   startLat: yup
@@ -453,7 +457,18 @@ function TripCreateForm({ onCreated, initialValues, routeDraft, plannerEntryId }
             accessibilityLabel={i18nT('trips:components.trips.planning.TripCreateForm.vremya_po_zhelaniyu_681acf37')}
             accessibilityLabelledBy={labelId + "-startTime"}
             value={values.startTime}
-            onChangeText={(t) => setField('startTime', t)}
+            onChangeText={(t) => {
+              setField('startTime', t);
+              if (errors.startTime && isValidStartTime(t)) setErrors(current => ({ ...current, startTime: undefined }));
+            }}
+            onBlur={() => setErrors(current => ({
+              ...current, startTime: isValidStartTime(values.startTime) ? undefined : i18nT('tripsStatic:tripCreate.validation.startTimeFormat'),
+            }))}
+            accessibilityHint={Platform.OS === 'web' ? undefined : errors.startTime}
+            {...(Platform.OS === 'web' ? webAccessibilityProps({
+              'aria-invalid': Boolean(errors.startTime),
+              'aria-describedby': errors.startTime ? labelId + '-time-error' : undefined,
+            }) : {})}
             placeholder={i18nT('trips:components.trips.planning.TripCreateForm.naprimer_08_00_536b52a7')}
             placeholderTextColor={colors.textMuted}
             autoCapitalize="none"
@@ -461,7 +476,7 @@ function TripCreateForm({ onCreated, initialValues, routeDraft, plannerEntryId }
             testID="trip-create-start-time"
           />
           {errors.startTime ? (
-            <Text style={styles.error}>{errors.startTime}</Text>
+            <Text style={styles.error} nativeID={labelId + '-time-error'} accessibilityRole="alert" accessibilityLiveRegion="polite" testID="trip-create-time-error">{errors.startTime}</Text>
           ) : null}
         </View>
       </View>
@@ -708,7 +723,20 @@ function TripCreateForm({ onCreated, initialValues, routeDraft, plannerEntryId }
         accessibilityLabel={i18nT('trips:components.trips.planning.TripCreateForm.chislo_mest_d9075ef5')}
         accessibilityLabelledBy={labelId + "-seatsTotal"}
         value={values.seatsTotal}
-        onChangeText={(t) => setField('seatsTotal', t.replace(/[^0-9]/g, ''))}
+        onChangeText={(t) => {
+          setField('seatsTotal', t);
+          if (errors.seatsTotal && isValidSeats(t)) setErrors(current => ({ ...current, seatsTotal: undefined }));
+        }}
+        onBlur={() => {
+          const message = !values.seatsTotal.trim() ? i18nT('tripsStatic:tripCreate.validation.seatsRequired')
+            : !isValidSeats(values.seatsTotal) ? i18nT('tripsStatic:tripCreate.validation.seatsRange') : undefined;
+          setErrors(current => ({ ...current, seatsTotal: message }));
+        }}
+        accessibilityHint={Platform.OS === 'web' ? undefined : errors.seatsTotal}
+        {...(Platform.OS === 'web' ? webAccessibilityProps({
+          'aria-invalid': Boolean(errors.seatsTotal),
+          'aria-describedby': errors.seatsTotal ? labelId + '-seats-error' : undefined,
+        }) : {})}
         placeholder="4"
         placeholderTextColor={colors.textMuted}
         keyboardType="number-pad"
@@ -716,7 +744,7 @@ function TripCreateForm({ onCreated, initialValues, routeDraft, plannerEntryId }
         testID="trip-create-seats"
       />
       {errors.seatsTotal ? (
-        <Text style={styles.error}>{errors.seatsTotal}</Text>
+        <Text style={styles.error} nativeID={labelId + '-seats-error'} accessibilityRole="alert" accessibilityLiveRegion="polite" testID="trip-create-seats-error">{errors.seatsTotal}</Text>
       ) : null}
 
       <Text nativeID={labelId + "-startPointName"} style={styles.label}>{i18nT('trips:components.trips.planning.TripCreateForm.tochka_starta_po_zhelaniyu_f2b51d15')}</Text>
