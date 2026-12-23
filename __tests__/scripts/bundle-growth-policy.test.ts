@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { makeTempDir, removeDir, runNodeCli } from './cli-test-utils'
+import { makeTempDir, removeDir, runNodeCli, runIsolatedGit } from './cli-test-utils'
 
 const {
   MAINTENANCE, GRANT_CAP, MAX_AGE_MS, hash, measurementFingerprint, extractMetrics,
@@ -106,7 +106,16 @@ describe('bounded cumulative bundle growth (#5279)', () => {
   })
   it('uses the declared source policy for identity while enforcing the active assistant variant rows', () => {
     const root=path.resolve(__dirname,'../..')
-    const declared=JSON.parse(fs.readFileSync(path.join(root,'config/bundle-budget.json'),'utf8'))
+    // This is the enrolled anchor's own identity test, not a candidate
+    // migration test. Once a reviewed release migration changes the declared
+    // candidate budget, reading the working-tree config here would compare
+    // two different eras and correctly fail provenance. Read the actual
+    // anchor's immutable declared policy, not its resolved variant rows.
+    const policy={...loadPolicy(root),context_transitions:[],grants:[]}, variant='assistant-on', anchor=policy.anchors[variant]
+    const recorded=runIsolatedGit(['show',`${anchor.source_sha}:config/bundle-budget.json`],root)
+    expect(recorded.status).toBe(0)
+    const declared=JSON.parse(recorded.stdout)
+    expect(measurementFingerprint(declared)).toBe(anchor.measurement_fingerprint)
     const {resolveEagerRoutePolicy}=require('../../scripts/lib/eagerRouteVariants')
     const selected=resolveEagerRoutePolicy(declared.eager,()=>true)
     const effective={...declared,eager:selected.policy}
@@ -119,7 +128,6 @@ describe('bounded cumulative bundle growth (#5279)', () => {
     // The identity under test is the anchor's own: reviewed context transitions (#5300) have their own suite.
     // This anchor-local identity exercise intentionally excludes later grants
     // and transitions: their real ancestry/proof is covered by grant tests.
-    const policy={...loadPolicy(root),context_transitions:[],grants:[]}, variant='assistant-on', anchor=policy.anchors[variant]
     const reference=loadReference(root,anchor,variant)
     const identity={...anchor,measurement_fingerprint:measurementFingerprint(declared)}
     const args={policy,reference,variant,current:extractMetrics(reference.measurements),identity,

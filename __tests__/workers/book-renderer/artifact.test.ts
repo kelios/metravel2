@@ -100,14 +100,21 @@ describe('versioned Node book renderer artifact', () => {
     expect(fs.readFileSync(path.join(artifact.outDir, metadata.licenses[0]), 'utf8')).toContain('MIT')
     expect(fs.readFileSync(path.join(artifact.outDir, metadata.licenses[1]), 'utf8')).toContain('Redistribution')
     const originalRead = fs.readFileSync
-    const parser = path.join(ROOT, 'node_modules/htmlparser2/src/Parser.ts')
+    // The artifact builder resolves installed package roots through realpath.
+    // Linked release worktrees may share node_modules via a directory symlink.
+    const parser = fs.realpathSync(path.join(ROOT, 'node_modules/htmlparser2/src/Parser.ts'))
+    let alteredReads = 0
     const spy = jest.spyOn(fs, 'readFileSync').mockImplementation(((file: fs.PathOrFileDescriptor, ...args: unknown[]) => {
-      if (String(file) === parser) return Buffer.from('changed upstream source')
+      if (String(file) === parser) {
+        alteredReads += 1
+        return Buffer.from('changed upstream source')
+      }
       return (originalRead as (...values: unknown[]) => unknown)(file, ...args)
     }) as typeof fs.readFileSync)
     try {
       expect(() => buildBookRenderer({ root: ROOT, entry, outDir: path.join(scratch, 'changed-upstream') }))
         .toThrow('HTML checkpoint upstream source changed')
+      expect(alteredReads).toBe(1)
       expect(fs.existsSync(path.join(scratch, 'changed-upstream/renderer-manifest.json'))).toBe(false)
     } finally { spy.mockRestore() }
   })

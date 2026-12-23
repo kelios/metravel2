@@ -1,9 +1,11 @@
 const fs = require('fs')
 const path = require('path')
 const { ensure } = require('./policy-test-utils')
-const { makeTempDir, runNodeCli } = require('./cli-test-utils')
+const { makeTempDir, runNodeCli, runIsolatedGit } = require('./cli-test-utils')
 const { readRouteVariants, variantChunkName } = require('../../scripts/lib/eagerRouteVariants')
 const { ROUTE_EAGER_LAZY_SCREENS } = require('../../scripts/lib/granularChunkMerge')
+const { createHash } = require('node:crypto')
+const { FILE: MIGRATION_RECEIPT, readReviewedMigration } = require('../../scripts/lib/reviewedPerformanceBudgetMigration')
 
 const ROOT = path.resolve(process.cwd())
 const packageJsonPath = path.join(ROOT, 'package.json')
@@ -178,7 +180,41 @@ const normalizedRequestBudget = (budget: EagerRequestBudget) => ({
   maxRequestsByRoute: Object.fromEntries(Object.entries(budget.maxRequestsByRoute).sort(([a], [b]) => a.localeCompare(b))),
 })
 
-const validateCommittedBudget = (configPath: string, pinSourcePath = contractTestPath): JsonRecord => {
+// The literal pins below are the ordinary-release contract. The one reviewed
+// measured migration is not a permanent update to these constants: accept its
+// pins only after the actual committed source, old/new budget bytes and both
+// immutable archived ordinary measurements have passed the production proof.
+// Never infer authorization from a filesystem JSON file or a raised budget.
+type VerifiedContractMigration = { oldBudget: JsonRecord; newBudget: JsonRecord; oldFingerprint: string; newFingerprint: string; sha256: string }
+let checkedMigration: VerifiedContractMigration | null | undefined
+const reviewedContractMigration = (): VerifiedContractMigration | null => {
+  if (checkedMigration !== undefined) return checkedMigration
+  const receiptPath = path.join(ROOT, MIGRATION_RECEIPT)
+  const tracked = runIsolatedGit(['ls-tree', '-z', 'HEAD', '--', MIGRATION_RECEIPT], ROOT)
+  ensure(tracked.status === 0, 'Unable to inspect committed performance migration.')
+  let local = false
+  try { const stat = fs.lstatSync(receiptPath); ensure(stat.isFile() && fs.realpathSync(receiptPath) === path.resolve(receiptPath), 'Invalid performance migration receipt file.'); local = true }
+  catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error }
+  if (!tracked.stdout.length && !local) { checkedMigration = null; return null }
+  ensure(tracked.stdout.length > 0 && local, 'Performance migration receipt must be committed and present.')
+  const revision = runIsolatedGit(['rev-parse', 'HEAD'], ROOT)
+  ensure(revision.status === 0 && /^[a-f0-9]{40}$/.test(revision.stdout.trim()), 'Invalid performance migration revision.')
+  const verified = readReviewedMigration(ROOT, revision.stdout.trim()) as VerifiedContractMigration | null
+  if (!verified) throw new Error('Unverified performance migration.')
+  const hash = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex')
+  ensure(hash(fs.readFileSync(receiptPath)) === verified.sha256 && hash(fs.readFileSync(budgetPath)) === verified.newFingerprint,
+    'Performance migration receipt/config does not match the verified committed bytes.')
+  const oldEager = requireRecord(verified.oldBudget.eager, 'reviewed previous eager budget')
+  const oldRequests = validateEagerRequestBudget(oldEager, 'reviewed previous eager budget')
+  const literalRequests = validateEagerRequestBudget(readEagerRequestPin(contractTestPath), 'committed eager request pin')
+  ensure(requireBudgetNumber(oldEager.maxBrotliKB, 'reviewed previous eager maxBrotliKB') <= MAX_EAGER_BROTLI_KB &&
+    JSON.stringify(normalizedRequestBudget(oldRequests)) === JSON.stringify(normalizedRequestBudget(literalRequests)),
+    'Reviewed migration must start from the literal previous eager contract.')
+  checkedMigration = verified
+  return checkedMigration
+}
+
+const validateCommittedBudget = (configPath: string, pinSourcePath = contractTestPath, useReviewedMigration = true): JsonRecord => {
   const budget = requireRecord(JSON.parse(fs.readFileSync(configPath, 'utf8')), 'bundle budget')
   const tolerancePct = requireBudgetNumber(
     budget.tolerancePct,
@@ -237,9 +273,12 @@ const validateCommittedBudget = (configPath: string, pinSourcePath = contractTes
     throw new Error('bundle budget.eager.htmlRoutes must stay enabled.')
   }
 
+  const verified = useReviewedMigration && pinSourcePath === contractTestPath ? reviewedContractMigration() : null
+  const reviewedEager = verified ? requireRecord(verified.newBudget.eager, 'reviewed measured eager budget') : null
+  const eagerCeiling = reviewedEager ? requireBudgetNumber(reviewedEager.maxBrotliKB, 'reviewed measured eager maxBrotliKB') : MAX_EAGER_BROTLI_KB
   const eagerBrotliKB = requireBudgetNumber(eager.maxBrotliKB, 'bundle budget.eager.maxBrotliKB')
-  if (eagerBrotliKB > MAX_EAGER_BROTLI_KB) {
-    throw new Error(`bundle budget.eager.maxBrotliKB must stay at or below ${MAX_EAGER_BROTLI_KB} KiB.`)
+  if (eagerBrotliKB > eagerCeiling) {
+    throw new Error(`bundle budget.eager.maxBrotliKB must stay at or below ${eagerCeiling} KiB.`)
   }
   const routeBrotli = requireRecord(eager.maxBrotliKBByRoute, 'bundle budget.eager.maxBrotliKBByRoute')
   for (const [route, ceiling] of Object.entries(MAX_EAGER_ROUTE_BROTLI_KB)) {
@@ -265,7 +304,7 @@ const validateCommittedBudget = (configPath: string, pinSourcePath = contractTes
 
   const configuredRequests = validateEagerRequestBudget(eager, 'bundle budget.eager')
   const committedRequests = validateEagerRequestBudget(
-    readEagerRequestPin(pinSourcePath),
+    reviewedEager ?? readEagerRequestPin(pinSourcePath),
     'committed eager request pin',
   )
   if (
@@ -499,8 +538,33 @@ describe('bundle budget release contract', () => {
     } finally { fs.rmSync(tmpDir, { recursive: true, force: true }) }
   })
 
+  it('never accepts a larger eager/request ceiling from a budget file alone, including after a reviewed migration', () => {
+    const current = validateCommittedBudget(budgetPath)
+    const verified = reviewedContractMigration()
+    const tmpDir = makeTempDir('bundle-reviewed-only-pin-')
+    try {
+      const file = path.join(tmpDir, 'budget.json')
+      const budget = JSON.parse(JSON.stringify(current))
+      budget.eager.maxBrotliKB = Math.max(MAX_EAGER_BROTLI_KB, budget.eager.maxBrotliKB) + 0.1
+      fs.writeFileSync(file, JSON.stringify(budget))
+      expect(() => validateCommittedBudget(file)).toThrow('bundle budget.eager.maxBrotliKB must stay at or below')
+      expect(() => validateCommittedBudget(file, contractTestPath, false)).toThrow('bundle budget.eager.maxBrotliKB must stay at or below 690 KiB')
+      const wrongRequests = JSON.parse(JSON.stringify(current))
+      wrongRequests.eager.maxRequestsByRoute['search.html'] += 1
+      fs.writeFileSync(file, JSON.stringify(wrongRequests))
+      expect(() => validateCommittedBudget(file)).toThrow('eager request limits must match the committed test pin exactly')
+      if (verified) {
+        fs.writeFileSync(file, JSON.stringify(verified.oldBudget))
+        expect(() => validateCommittedBudget(file, contractTestPath, false)).not.toThrow()
+      }
+    } finally { fs.rmSync(tmpDir, { recursive: true, force: true }) }
+  })
+
   it('keeps the committed bundle budget spare at or below five percent', () => {
-    const budget = validateCommittedBudget(budgetPath)
+    const currentBudget = validateCommittedBudget(budgetPath)
+    // The historical updater fixture exercises the ordinary literal pins,
+    // never a reviewed migration receipt or an enrolled production config.
+    const budget = reviewedContractMigration()?.oldBudget ?? currentBudget
     const tmpDir = makeTempDir('metravel-bundle-budget-contract-')
     try {
       const jsDir = path.join(tmpDir, 'js')
@@ -534,7 +598,7 @@ describe('bundle budget release contract', () => {
         fs.chmodSync(updatedContractPath, 0o600)
       }
 
-      expect(() => validateCommittedBudget(mutatedBudgetPath)).toThrow(
+      expect(() => validateCommittedBudget(mutatedBudgetPath, contractTestPath, false)).toThrow(
         'bundle budget eager request limits must match the committed test pin exactly.',
       )
 
@@ -561,7 +625,7 @@ describe('bundle budget release contract', () => {
       const updatedAll = requireRecord(updatedBudget.all, 'updated bundle budget.all')
       expect(updatedAll.maxRawKB).toBeGreaterThanOrEqual(4)
       expect(updatedAll.maxFiles).toBe(Object.keys(updatedBudget.chunks).length)
-      expect(() => validateCommittedBudget(mutatedBudgetPath, updatedContractPath)).not.toThrow()
+      expect(() => validateCommittedBudget(mutatedBudgetPath, updatedContractPath, false)).not.toThrow()
 
       const synchronizedConfig = fs.readFileSync(mutatedBudgetPath, 'utf8')
       const synchronizedContract = fs.readFileSync(updatedContractPath, 'utf8')
