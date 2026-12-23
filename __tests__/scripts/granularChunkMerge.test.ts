@@ -1736,3 +1736,90 @@ describe('#5344 reviewed stable shared packing preference', () => {
   })
 
 })
+
+describe('verified sibling migration freezes planner budget, not the guard budget', () => {
+  const { makeTempDir, removeDir, runIsolatedCli }=require('./cli-test-utils')
+  const crypto=require('node:crypto')
+  const { readPlannerBundleBudget }=require('../../scripts/lib/granularChunkMerge')
+  const migration=require('../../scripts/lib/reviewedPerformanceBudgetMigration')
+  const policy=require('../../scripts/lib/granularNumericReleasePolicy')
+  const hash=(b:Buffer)=>crypto.createHash('sha256').update(b).digest('hex')
+  const old=Buffer.from(JSON.stringify({eager:{maxRequests:29,maxBrotliKB:690}}))
+  const next=Buffer.from(JSON.stringify({eager:{maxRequests:32,maxBrotliKB:715.3}}))
+  const config='config/bundle-budget.json', receipt='config/reviewed-performance-budget-migration.json'
+  let root:string
+  let base:string
+  let git:(...args:string[])=>string
+  let previousRunId:string|undefined
+  beforeEach(()=>{
+    previousRunId=process.env.BUNDLE_BUDGET_RUN_ID
+    process.env.BUNDLE_BUDGET_RUN_ID='a'.repeat(32)
+    root=makeTempDir('planner-reviewed-budget-')
+    // macOS /var is a symlink; the production regular-file policy deliberately
+    // compares canonical paths, so the fixture uses the real directory too.
+    root=fs.realpathSync(root)
+    const gitEnv={GIT_CONFIG_GLOBAL:'/dev/null',GIT_CONFIG_SYSTEM:'/dev/null',GIT_AUTHOR_NAME:'planner fixture',GIT_AUTHOR_EMAIL:'fixture@example.invalid',GIT_COMMITTER_NAME:'planner fixture',GIT_COMMITTER_EMAIL:'fixture@example.invalid'}
+    git=(...args:string[])=>{const result=runIsolatedCli('git',args,root,gitEnv);if(result.status!==0)throw new Error(result.stderr);return result.stdout.trim()}
+    git('init','-q');fs.mkdirSync(path.join(root,'config'));fs.writeFileSync(path.join(root,config),old)
+    git('add','.');git('commit','-qm','ordinary fixture');base=git('rev-parse','HEAD')
+  })
+  afterEach(()=>{
+    jest.restoreAllMocks()
+    if(previousRunId===undefined)delete process.env.BUNDLE_BUDGET_RUN_ID
+    else process.env.BUNDLE_BUDGET_RUN_ID=previousRunId
+    removeDir(root)
+  })
+  function activate(){
+    const body=Buffer.from(JSON.stringify({base_sha:base}))
+    fs.writeFileSync(path.join(root,receipt),body);fs.writeFileSync(path.join(root,config),next)
+    git('add','.');git('commit','-qm','migration fixture')
+    const checkPolicy=jest.spyOn(policy,'readStableNumericPolicy').mockImplementation(()=>{
+      if(git('status','--porcelain'))throw new Error('dirty source rejected')
+      return {mode:'stable'}
+    })
+    const verify=jest.spyOn(migration,'readReviewedMigration').mockReturnValue({sha256:hash(body),oldFingerprint:hash(old),newFingerprint:hash(next)})
+    return {body,verify,checkPolicy}
+  }
+  it('ordinary stays current, verified migration uses old planner inputs and leaves actual new guard bytes intact',()=>{
+    expect(readPlannerBundleBudget(root)).toEqual(JSON.parse(old.toString()))
+    const {verify,checkPolicy}=activate()
+    const selected=readPlannerBundleBudget(root)
+    expect(selected).toEqual(JSON.parse(old.toString()))
+    selected.eager.maxRequests=999
+    expect(readPlannerBundleBudget(root)).toEqual(JSON.parse(old.toString()))
+    expect(verify).toHaveBeenCalledTimes(1)
+    expect(checkPolicy).toHaveBeenCalledTimes(2)
+    fs.writeFileSync(path.join(root,'unrelated.txt'),'dirty after cache')
+    expect(()=>readPlannerBundleBudget(root)).toThrow('dirty source rejected')
+    fs.unlinkSync(path.join(root,'unrelated.txt'))
+    expect(fs.readFileSync(path.join(root,config))).toEqual(next)
+    fs.writeFileSync(path.join(root,config),old)
+    expect(()=>readPlannerBundleBudget(root)).toThrow('Unverified reviewed planner budget')
+  })
+  it('dev/native clone with tracked receipt still plans with current config without historical archives',()=>{
+    const {verify,checkPolicy}=activate()
+    verify.mockImplementation(()=>{throw new Error('archive absent')})
+    delete process.env.BUNDLE_BUDGET_RUN_ID
+    fs.writeFileSync(path.join(root,'unrelated.txt'),'ordinary dirty dev')
+    expect(readPlannerBundleBudget(root)).toEqual(JSON.parse(next.toString()))
+    expect(verify).not.toHaveBeenCalled()
+    expect(checkPolicy).not.toHaveBeenCalled()
+  })
+  it('does not silently use altered, missing, untracked or invalid receipt as a budget override',()=>{
+    fs.writeFileSync(path.join(root,receipt),'untracked')
+    expect(()=>readPlannerBundleBudget(root)).toThrow('Unverified reviewed planner budget')
+    fs.unlinkSync(path.join(root,receipt))
+    const {body,verify}=activate()
+    verify.mockImplementation(()=>{throw new Error('archive proof rejected')})
+    expect(()=>readPlannerBundleBudget(root)).toThrow('archive proof rejected')
+    fs.writeFileSync(path.join(root,receipt),'changed')
+    expect(()=>readPlannerBundleBudget(root)).toThrow('Unverified reviewed planner budget')
+    fs.unlinkSync(path.join(root,receipt))
+    expect(()=>readPlannerBundleBudget(root)).toThrow('Unverified reviewed planner budget')
+    fs.writeFileSync(path.join(root,receipt),body)
+    verify.mockReturnValue(null)
+    expect(()=>readPlannerBundleBudget(root)).toThrow('Unverified reviewed planner budget')
+    verify.mockReturnValue({sha256:hash(body),oldFingerprint:hash(next),newFingerprint:hash(next)})
+    expect(()=>readPlannerBundleBudget(root)).toThrow('Unverified reviewed planner budget')
+  })
+})
