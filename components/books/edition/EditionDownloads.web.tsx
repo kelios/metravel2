@@ -1,8 +1,9 @@
 import React,{useId} from 'react';
 import {bookArtifactFilename} from '@/services/book/readyBooks/artifactFilename';
 import type {PublishedArtifact,PublishedBook} from '@/services/book/readyBooks/publication';
+import {formatNumber} from '@/i18n';
 import {useBookCopy,type bookT} from '../bookCopy';
-import {artifactSheetsPhrase,describeArtifact,formatArtifactSize,visibleArtifacts} from '../bookArtifacts';
+import {artifactSheetsPhrase,bookAssemblyPaper,describeArtifact,formatArtifactSize,visibleArtifacts} from '../bookArtifacts';
 import {EditionAccordion,EditionIcon} from './EditionParts.web';
 import {pageCountPhrase} from './editionModel';
 
@@ -37,6 +38,7 @@ export default function EditionDownloads({book,profileId,details,coverUri,versio
   const all=book.artifacts.filter(file=>file.profileId===profileId);
   const find=(purpose:PublishedArtifact['purpose'],component:PublishedArtifact['component'])=>files.find(file=>file.purpose===purpose&&file.component===component);
   const body=find('read','body');
+  const paper={rings:bookAssemblyPaper(all,'home-rings'),sewn:bookAssemblyPaper(all,'home-sewn')};
   const cover=find('read','cover');
   const stickers=files.filter(file=>file.purpose==='stickers');
   const deduplicated=(component:'body'|'cover')=>all.some(file=>file.purpose==='print-shop'&&file.component===component)&&!find('print-shop',component);
@@ -76,6 +78,11 @@ export default function EditionDownloads({book,profileId,details,coverUri,versio
       <p className="rbe-small">{t('printNotCertified')}</p>
       {groups.map(group=><EditionAccordion key={group.key} icon="printer" title={t(group.title)} hint={t(group.hint)} summaryId={`${printSectionId}-${group.key}`}>
         <div className="rbe-files-group">
+        {(group.key==='rings'||group.key==='sewn')&&paper[group.key]&&<div className="rbe-small">
+          <p>{t(paper[group.key]!.coverSheets===null?'paperBodyOnly':'paperTotal',{total:formatNumber(paper[group.key]!.total),body:formatNumber(paper[group.key]!.bodySheets),cover:formatNumber(paper[group.key]!.coverSheets??0)})}</p>
+          {paper[group.key]!.controls>0&&<p>{t('paperControls',{count:formatNumber(paper[group.key]!.controls)})}</p>}
+          {stickers.length>0&&<p>{t('paperStickers',{options:stickers.map(file=>`${t(file.variant==='no-background'?'noBackground':'color')}: ${artifactSheetsPhrase(file,t)}`).join(' · ')})}</p>}
+        </div>}
         {group.notes.map(note=><p key={note} className="rbe-small">{note}</p>)}
         {group.files.length>0&&<ul className="rbe-files">{group.files.map(file=><li key={file.id}>
           <span><b>{fileLabel(file,t,bothAssemblies)}</b> · {fileFacts(file,t)}</span>

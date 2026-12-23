@@ -35,6 +35,18 @@ export function artifactSheetsPhrase(file:Pick<PublishedArtifact,'purpose'|'page
   return paper.duplex?t('sheetDuplex',params):`${t('sheetCount',params)} A4`;
 }
 
+/** Aggregate only this assembly's actual published sheets: a sewn body has no
+ * sewn cover in this catalog, and neither control nor alternative sticker file
+ * belongs in the required body/cover total. */
+export function bookAssemblyPaper(files:readonly PublishedArtifact[],mode:'home-rings'|'home-sewn'){
+  const body=files.find(file=>file.purpose===mode&&file.component==='body');
+  const cover=files.find(file=>file.purpose===mode&&file.component==='cover');
+  if(!body)return null;
+  const bodySheets=artifactSheets(body)!.sheets,coverSheets=cover?artifactSheets(cover)!.sheets:null;
+  const controls=files.filter(file=>file.purpose==='control'&&file.controlFor===mode).reduce((sum,file)=>sum+artifactSheets(file)!.sheets,0);
+  return {bodySheets,coverSheets,total:bodySheets+(coverSheets??0),controls};
+}
+
 /** One string serves both the visible file line and the download link's accessible name (#2951). */
 export function describeArtifact(file:PublishedArtifact,t:typeof bookT){
   return [

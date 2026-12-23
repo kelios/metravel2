@@ -1,6 +1,8 @@
 import React from 'react';
 import {render,fireEvent,screen} from '@testing-library/react';
 import ReadyBookPreview from '@/components/books/preview/ReadyBookPreview.web';
+import {makeBookPageLink,parseBookPageLink} from '@/services/book/readyBooks/pageLink';
+import {readBookReadingPosition,saveBookReadingPosition} from '@/services/book/readyBooks/readingPosition';
 import {publishedFixture} from '../../services/book/readyBooks/publicationFixtures';
 jest.mock('@/components/ui/Button',()=>({__esModule:true,default:jest.requireActual<typeof import('react')>('react').forwardRef<HTMLButtonElement,{label:string;onPress:()=>void;disabled?:boolean}>(({label,onPress,disabled},ref)=><button ref={ref} disabled={disabled} onClick={onPress}>{label}</button>)}));
 jest.mock('@/components/books/bookCopy',()=>({useBookCopy:()=>((key:string,params?:Record<string,string>)=>key==='previewAtStop'&&params?`${params.title}:${params.page}`:key==='previewPageRange'&&params?`${params.min}–${params.max}`:key)}));
@@ -134,4 +136,47 @@ it('names only the enlarged scroll area and lets its arrow keys scroll without c
   expect(close).toHaveBeenCalledTimes(1);
   fireEvent.change(screen.getByLabelText('zoom'),{target:{value:'1'}});
   expect(viewport()).toBeNull();
+});
+
+it('remembers only by consent, restores exact edition and part, preserves explicit stop and resets (#4612)',()=>{
+  localStorage.clear();const book=publishedFixture(),profileId='album-a5';
+  let ui=render(<ReadyBookPreview book={book} profileId={profileId} onClose={jest.fn()}/>);
+  fireEvent.change(screen.getByRole('spinbutton'),{target:{value:'13'}});
+  expect(localStorage.length).toBe(0);
+  fireEvent.click(screen.getByRole('checkbox',{name:'rememberPage'}));
+  fireEvent.change(screen.getByRole('combobox',{name:'previewSection'}),{target:{value:'cover'}});
+  fireEvent.change(screen.getByRole('spinbutton'),{target:{value:'3'}});ui.unmount();
+  ui=render(<ReadyBookPreview book={book} profileId={profileId} onClose={jest.fn()}/>);
+  expect(screen.getByRole('combobox',{name:'previewSection'})).toHaveProperty('value','cover');
+  expect(screen.getByRole('spinbutton')).toHaveProperty('value','3');
+  fireEvent.change(screen.getByRole('combobox',{name:'previewSection'}),{target:{value:'body'}});
+  expect(screen.getByRole('spinbutton')).toHaveProperty('value','13');ui.unmount();
+  const stop=book.stops[0];ui=render(<ReadyBookPreview book={book} profileId={profileId} stop={stop} onClose={jest.fn()}/>);
+  expect(screen.getByRole('spinbutton')).toHaveProperty('value',String(stop.page));ui.unmount();
+  ui=render(<ReadyBookPreview book={book} profileId={profileId} onClose={jest.fn()}/>);
+  fireEvent.click(screen.getByRole('button',{name:'startFirstPage'}));expect(screen.getByRole('spinbutton')).toHaveProperty('value','1');
+  fireEvent.click(screen.getByRole('checkbox',{name:'rememberPage'}));expect(localStorage.length).toBe(0);ui.unmount();localStorage.clear();
+});
+
+it('does not restore a position to a different profile or published revision',()=>{
+  localStorage.clear();const book=publishedFixture();
+  expect(saveBookReadingPosition(book,'album-a5',{component:'body',body:13,cover:1})).toBe(true);
+  expect(readBookReadingPosition(book,'pocket-150x100')).toBeNull();
+  expect(readBookReadingPosition({...book,revision:'different-revision'},'album-a5')).toBeNull();
+  localStorage.clear();
+});
+
+it('shares a clean canonical page link, rejects malformed links and honors it before resume (#4613)',()=>{
+  localStorage.clear();const book=publishedFixture(),profileId='album-a5';
+  const url=new URL(makeBookPageLink(book,profileId,{component:'body',page:13}));
+  expect(url.pathname).toBe(`/books/${book.slug}`);
+  const parse=(page:unknown,part:unknown='body',rev:unknown=book.revision)=>parseBookPageLink(book,profileId,part,page,rev);
+  expect(parse(url.searchParams.get('page'),url.searchParams.get('part'),url.searchParams.get('rev'))).toEqual({component:'body',page:13});
+  for(const value of ['0','6.5','13x','99999999999999999999',['13']])expect(parse(value)).toBeNull();
+  expect(parse('13','unknown')).toBeNull();expect(parse('13','body','other')).toBeNull();
+  saveBookReadingPosition(book,profileId,{component:'cover',body:3,cover:2});
+  const ui=render(<ReadyBookPreview book={book} profileId={profileId} position={{component:'body',page:13}} onClose={jest.fn()}/>);
+  expect(screen.getByRole('spinbutton')).toHaveProperty('value','13');
+  expect(screen.getByRole('combobox',{name:'previewSection'})).toHaveProperty('value','body');
+  ui.unmount();localStorage.clear();
 });

@@ -1,8 +1,11 @@
 import React,{useEffect,useId,useRef,useState} from 'react';
 import type { ViewInstance } from 'react-native';
 import Button from '@/components/ui/Button';
+import ButtonGroup from '@/components/ui/ButtonGroup';
 import type {PublishedBook} from '@/services/book/readyBooks/publication';
 import {bookPreview,previewWindow} from '@/services/book/readyBooks/preview';
+import {makeBookPageLink,type BookPageLink} from '@/services/book/readyBooks/pageLink';
+import {readBookReadingPosition,saveBookReadingPosition,clearBookReadingPosition} from '@/services/book/readyBooks/readingPosition';
 import {formatNumber} from '@/i18n';
 import {useBookCopy} from '../bookCopy';
 
@@ -23,11 +26,25 @@ function StopCaption({text,title,lang}:{text:string,title:string,lang:string}){
   return after===undefined?<>{text}</>:<>{before}<span lang={lang}>{title}</span>{after}</>;
 }
 /** `stop` opens the body on that place's page and names it (a place link of the catalogue, #3617). */
-export default function ReadyBookPreview({book,profileId,stop,onClose}:{book:PublishedBook,profileId:string,stop?:PublishedBook['stops'][number],onClose:()=>void}){
+export default function ReadyBookPreview({book,profileId,stop,position,onClose}:{book:PublishedBook,profileId:string,stop?:PublishedBook['stops'][number],position?:BookPageLink,onClose:()=>void}){
   const bookT=useBookCopy();
-  const [positions,setPositions]=useState({body:stop?.page??1,cover:1}),[scale,setScale]=useState(1);
-  const [component,setComponent]=useState<'body'|'cover'>('body');
+  const [positions,setPositions]=useState({body:stop?.page??(position?.component==='body'?position.page:1),cover:position?.component==='cover'?position.page:1}),[scale,setScale]=useState(1);
+  const [component,setComponent]=useState<'body'|'cover'>(stop?'body':position?.component??'body');
+  const [remember,setRemember]=useState(false),[storageError,setStorageError]=useState(false);
+  useEffect(()=>{
+    const saved=readBookReadingPosition(book,profileId);
+    setRemember(saved!==null);setStorageError(false);
+    if(saved&&!stop&&!position){setComponent(saved.component);setPositions({body:saved.body,cover:saved.cover});}
+  },[book,profileId,stop,position]);
+  const persist=(next:typeof positions,part:typeof component)=>{
+    if(remember&&!saveBookReadingPosition(book,profileId,{...next,component:part}))setStorageError(true);
+  };
   const page=positions[component];
+  const [linkFeedback,setLinkFeedback]=useState<'copied'|'manual'|null>(null);
+  const pageUrl=makeBookPageLink(book,profileId,{component,page});
+  const currentPageUrl=useRef(pageUrl);currentPageUrl.current=pageUrl;
+  const copyPageUrl=async()=>{try{await navigator.clipboard.writeText(pageUrl);if(currentPageUrl.current===pageUrl)setLinkFeedback('copied');}catch{if(currentPageUrl.current===pageUrl)setLinkFeedback('manual');}};
+  useEffect(()=>setLinkFeedback(null),[pageUrl]);
   const [pageDraft,setPageDraft]=useState<string|null>(null);
   const [pageInvalid,setPageInvalid]=useState(false);
   const rangeId=useId(),scrollHintId=useId();
@@ -35,7 +52,7 @@ export default function ReadyBookPreview({book,profileId,stop,onClose}:{book:Pub
   const clearPageDraft=()=>{setPageDraft(null);setPageInvalid(false);};
   const setPage=(value:number)=>{
     clearPageDraft();
-    setPositions(prior=>({...prior,[component]:value}));
+    const next={...positions,[component]:value};setPositions(next);persist(next,component);
   };
   const [spread,setSpread]=useState(false);
   const title=useRef<HTMLHeadingElement>(null);
@@ -77,8 +94,20 @@ export default function ReadyBookPreview({book,profileId,stop,onClose}:{book:Pub
     <p>{formatNumber(profile.widthMm)} × {formatNumber(profile.heightMm)} {bookT('millimeters')} · {bookT('language')}</p>
     {stop&&<p><strong><StopCaption text={bookT('previewAtStop',{title:STOP_SLOT,page:formatNumber(stop.page)})} title={stop.title} lang={book.contentLocale}/></strong></p>}
     <Button label={bookT('close')} onPress={onClose}/>
+    <label><input type="checkbox" checked={remember} onChange={event=>{
+      const checked=event.currentTarget.checked;
+      const success=checked?saveBookReadingPosition(book,profileId,{...positions,component}):clearBookReadingPosition(book,profileId);
+      setStorageError(!success);if(success)setRemember(checked);
+    }}/>{bookT('rememberPage')}</label>
+    <ButtonGroup fill={false}>
+      {remember&&<Button label={bookT('startFirstPage')} variant="ghost" onPress={()=>{clearPageDraft();const next={body:1,cover:1};setPositions(next);setComponent('body');persist(next,'body');}}/>}
+      <Button label={bookT('pageLink')} variant="ghost" onPress={()=>void copyPageUrl()}/>
+    </ButtonGroup>
+    {storageError&&<span role="status">{bookT('rememberPageError')}</span>}
+    {linkFeedback==='copied'&&<span role="status">{bookT('pageLinkCopied')}</span>}
+    {linkFeedback==='manual'&&<label>{bookT('pageLinkManual')}<input readOnly value={pageUrl} onFocus={event=>event.currentTarget.select()}/></label>}
     <div className="ready-books-controls">
-      <label>{bookT('previewSection')}<select value={component} onChange={event=>{clearPageDraft();setComponent(event.target.value as 'body'|'cover');}}><option value="body">{bookT('bodyTab')}</option><option value="cover">{bookT('coverTab')}</option></select></label>
+      <label>{bookT('previewSection')}<select value={component} onChange={event=>{clearPageDraft();const part=event.target.value as 'body'|'cover';setComponent(part);persist(positions,part);}}><option value="body">{bookT('bodyTab')}</option><option value="cover">{bookT('coverTab')}</option></select></label>
       <Button ref={previousButton} label={bookT('previous')} disabled={pages[0]===1} onPress={()=>move(spread?-2:-1)}/>
       <label>{bookT('page')}<input ref={pageInput} type="number" min={1} max={pageCount} value={pageDraft??page}
         aria-invalid={pageInvalid||undefined} aria-describedby={pageInvalid?rangeId:undefined}
@@ -94,6 +123,6 @@ export default function ReadyBookPreview({book,profileId,stop,onClose}:{book:Pub
     <div ref={enlargedViewport} tabIndex={scale>1?0:undefined} role={scale>1?'region':undefined}
       aria-label={scale>1?bookT('previewEnlargedPage'):undefined} aria-describedby={scale>1?scrollHintId:undefined}
       style={{overflowX:'auto'}}><div className="ready-books-pages" style={{width:`${scale*100}%`}}>{pages.map(number=>{const item=preview.pages[number-1];return <PreviewPage key={`${profileId}:${component}:${number}`} uri={item.uri} alt={item.alt} ratio={profile.widthMm/profile.heightMm}/>;})}</div></div>
-    <details><summary>{bookT('contents')}</summary><ol lang={book.contentLocale}>{book.stops.map(item=><li key={item.id}><Button variant="ghost" fullWidth labelNumberOfLines={3} label={`${formatNumber(item.page)} · ${item.title}`} onPress={()=>{clearPageDraft();setComponent('body');setPositions(prior=>({...prior,body:item.page}));title.current?.focus();}}/></li>)}</ol></details>
+    <details><summary>{bookT('contents')}</summary><ol lang={book.contentLocale}>{book.stops.map(item=><li key={item.id}><Button variant="ghost" fullWidth labelNumberOfLines={3} label={`${formatNumber(item.page)} · ${item.title}`} onPress={()=>{clearPageDraft();setComponent('body');const next={...positions,body:item.page};setPositions(next);persist(next,'body');title.current?.focus();}}/></li>)}</ol></details>
   </section>;
 }
