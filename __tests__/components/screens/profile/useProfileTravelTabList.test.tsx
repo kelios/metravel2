@@ -6,8 +6,8 @@ import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook as renderQueryHook, waitFor } from '@testing-library/react-native';
 
-jest.mock('@/hooks/useQueryOwner', () => ({ useQueryOwner: () => 'u-1' }));
-jest.mock('@/stores/authStore', () => ({ useAuthStore: { getState: () => ({ isAuthenticated: Boolean('u-1'), userId: 'u-1' }) } }));
+jest.mock('@/hooks/useQueryOwner', () => ({ useQueryOwner: () => '1' }));
+jest.mock('@/stores/authStore', () => ({ getAuthSessionGeneration: () => 1, useAuthStore: { getState: () => ({ authReady: true, isAuthenticated: Boolean('1'), userId: '1' }) } }));
 
 jest.mock('@/api/travelsApi', () => ({
   fetchMyTravels: jest.fn(),
@@ -67,7 +67,7 @@ const renderTabList = async (activeTab: string, allTravels: UseMyTravelsResult, 
     ({ tab }: { tab: string }) =>
       useProfileTravelTabList({
         activeTab: tab as any,
-        userId: 'u-1',
+        userId: '1',
         perPage: 20,
         allTravels,
         onAfterRemove,
@@ -190,7 +190,13 @@ describe('useProfileTravelTabList', () => {
     const allTravels = createAllTravels();
     const onAfterRemove = jest.fn();
     mockConfirmAction.mockResolvedValue(true);
-    mockDeleteTravel.mockResolvedValue(undefined as any);
+    mockDeleteTravel.mockImplementationOnce(async (_id, scope) => {
+      // The mock sits at the transport boundary; run the actual captured
+      // beforeFetch guard while this owner's operation is still current.
+      expect(scope).toEqual(expect.objectContaining({ owner: '1', isCurrent: expect.any(Function), beforeFetch: expect.any(Function) }));
+      scope.beforeFetch();
+      return null;
+    });
 
     const { result } = await renderTabList('draftTravels', allTravels, onAfterRemove);
     await act(async () => {});
@@ -199,7 +205,10 @@ describe('useProfileTravelTabList', () => {
       await result.current.remove(10);
     });
 
-    expect(mockDeleteTravel).toHaveBeenCalledWith(10);
+    expect(mockDeleteTravel).toHaveBeenCalledTimes(1);
+    expect(mockDeleteTravel).toHaveBeenCalledWith(10, expect.objectContaining({
+      owner: '1', isCurrent: expect.any(Function), beforeFetch: expect.any(Function),
+    }));
     expect(onAfterRemove).toHaveBeenCalledTimes(1);
     // Удаление на вкладке общего списка общий список и перечитывает — второй раз незачем.
     expect(allTravels.remove).not.toHaveBeenCalled();
@@ -234,7 +243,7 @@ describe('useProfileTravelTabList', () => {
     expect(result.current.travels).toEqual([]);
     await rerender({ tab: 'travels' });
     published = true;
-    await act(async () => { await invalidateTravelCollections([...queryClients].at(-1)!, 'u-1'); });
+    await act(async () => { await invalidateTravelCollections([...queryClients].at(-1)!, '1'); });
     const readsAfterInvalidation = mockFetchMyTravels.mock.calls.length;
     await rerender({ tab: 'draftTravels' });
     await waitFor(() => expect(result.current.isLoading).toBe(false));
@@ -255,7 +264,7 @@ describe('useProfileTravelTabList', () => {
     const { result, rerender } = await renderTabList('draftTravels', createAllTravels());
     await waitFor(() => expect(result.current.travels).toHaveLength(1));
     status = 'published';
-    await act(async () => { await invalidateTravelCollections([...queryClients].at(-1)!, 'u-1'); });
+    await act(async () => { await invalidateTravelCollections([...queryClients].at(-1)!, '1'); });
     await waitFor(() => expect(result.current.travels).toEqual([]));
     expect(mockFetchMyTravels.mock.calls.filter(([p]) => p.publicationStatus?.includes('published'))).toHaveLength(0);
     await rerender({ tab: 'publishedTravels' });

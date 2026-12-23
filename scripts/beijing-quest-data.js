@@ -17,7 +17,7 @@ module.exports = [
             lng: 116.386,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'citywalk', 'architecture', 'unesco', 'tower', 'lake', 'food'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'architecture', 'unesco', 'tower', 'lake', 'food'],
         },
         storage_key: 'quest_beijing_drum_bell_hutongs_v1',
         intro: {

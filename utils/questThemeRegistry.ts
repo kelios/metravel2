@@ -3,7 +3,10 @@ import { SEASONAL_THEMES, getSeasonalThemeByCalendar, type SeasonalThemeId } fro
 import type { SeasonalMonthDay } from '@/utils/seasonalCalendarCore';
 import { TICKET_REQUIRED_QUEST_TAG_SLUGS } from '@/utils/questTags';
 
-export type QuestThemeId = 'halloween' | 'christmas' | 'legends' | 'detective' | 'fairytale' | 'ticket';
+export type QuestThemeId =
+    | 'halloween' | 'christmas'
+    | 'first-visit' | 'for-locals' | 'city-event'
+    | 'legends' | 'detective' | 'fairytale' | 'puzzle' | 'ticket';
 
 export type QuestThemeDefinition = {
     id: QuestThemeId;
@@ -25,14 +28,18 @@ export type QuestThemeDefinition = {
     /**
      * `false` — подборка только фильтрует каталог, а подпись темы на карточке
      * не ставит: у признака свой бейдж («Нужен билет», #3822), и второй с тем
-     * же смыслом занял бы место в стеке.
+     * же смыслом занял бы место в стеке. Подборки «для кого» тоже без подписи:
+     * такой тег несёт каждый взрослый квест, и бейдж встал бы на все кадры.
      */
     cardBadge?: false;
+    /** Жанр или формат, а не «для кого»: в сайдбаре — в свёрнутой группе. */
+    secondary?: true;
     readonly labelKey: string;
 };
 
 // Порядок реестра = порядок показа: сезонные темы впереди вечных, чтобы в свой
 // сезон подборка стояла первой и в сайдбаре, и среди чипов, и в выборе бейджа.
+// За сезоном — «для кого квест» (один тег на взрослый квест), потом жанр и формат.
 const QUEST_THEMES: readonly QuestThemeDefinition[] = [
     {
         id: 'halloween',
@@ -51,22 +58,54 @@ const QUEST_THEMES: readonly QuestThemeDefinition[] = [
         labelKey: 'quests:utils.questThemes.christmas',
     },
     {
+        id: 'first-visit',
+        tags: ['first-visit'],
+        icon: 'camera',
+        cardBadge: false,
+        labelKey: 'quests:utils.questThemes.firstVisit',
+    },
+    {
+        id: 'for-locals',
+        tags: ['for-locals'],
+        icon: 'home',
+        cardBadge: false,
+        labelKey: 'quests:utils.questThemes.forLocals',
+    },
+    {
+        id: 'city-event',
+        tags: ['city-event'],
+        icon: 'award',
+        cardBadge: false,
+        labelKey: 'quests:utils.questThemes.cityEvent',
+    },
+    {
         id: 'legends',
         tags: ['mystic', 'myth', 'mystery', 'ghost'],
         icon: 'feather',
+        secondary: true,
         labelKey: 'quests:utils.questThemes.legends',
     },
     {
         id: 'detective',
         tags: ['detective'],
         icon: 'search',
+        secondary: true,
         labelKey: 'quests:utils.questThemes.detective',
     },
     {
         id: 'fairytale',
         tags: ['fairytale'],
         icon: 'book-open',
+        secondary: true,
         labelKey: 'quests:utils.questThemes.fairytale',
+    },
+    {
+        id: 'puzzle',
+        tags: ['logic', 'puzzle'],
+        icon: 'key',
+        cardBadge: false,
+        secondary: true,
+        labelKey: 'quests:utils.questThemes.puzzle',
     },
     // #3822: квесты на территории замка или музея по билету. Подборка нужна
     // тому, кто едет ради такой прогулки; кто платить не хочет, видит бейдж.
@@ -75,6 +114,7 @@ const QUEST_THEMES: readonly QuestThemeDefinition[] = [
         tags: TICKET_REQUIRED_QUEST_TAG_SLUGS,
         icon: 'credit-card',
         cardBadge: false,
+        secondary: true,
         labelKey: 'quests:utils.questThemes.ticket',
     },
 ];

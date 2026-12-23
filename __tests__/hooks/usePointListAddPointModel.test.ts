@@ -3,7 +3,9 @@ import { renderHook, act, waitFor } from '@testing-library/react-native';
 import { usePointListAddPointModel } from '@/components/travel/hooks/usePointListAddPointModel';
 import { ApiError } from '@/api/clientErrors';
 import { queryKeys } from '@/api/queryKeys';
-import { useAuthStore } from '@/stores/authStore';
+import { resetAuthStoreForTests, useAuthStore } from '@/stores/authStore';
+import { beginAuthPublication } from '@/utils/authTransition';
+import { PointStatus, type UserPointPin } from '@/types/userPoints';
 
 // #1831: ключ коллекции точек несёт владельца. `useAuth` здесь замокан, а
 // владельца хук берёт из стора — без него набор проверял бы гостевой ключ.
@@ -55,11 +57,13 @@ describe('usePointListAddPointModel', () => {
     mockGetQueryData.mockReturnValue([]);
     mockUseAuth.mockReset();
     mockUseAuth.mockReturnValue({ isAuthenticated: true, authReady: true });
+    resetAuthStoreForTests();
     useAuthStore.setState({ authReady: true, isAuthenticated: true, userId: OWNER });
   });
 
   it('shows auth toast when user is not authenticated', async () => {
     mockUseAuth.mockReturnValue({ isAuthenticated: false, authReady: true });
+    useAuthStore.setState({ authReady: true, isAuthenticated: false, userId: null });
 
     const { result } = await renderHook(() =>
       usePointListAddPointModel({
@@ -90,7 +94,7 @@ describe('usePointListAddPointModel', () => {
   // 08.11.2026: ♥ точки маршрута — toggle. Уже сохранённая точка снимается по id
   // найденной записи «Моих точек», а не подтверждается тостом «уже в Мои точки».
   it('removes an already saved point instead of creating a duplicate', async () => {
-    mockDeletePoint.mockResolvedValue(undefined);
+    mockDeletePoint.mockImplementationOnce(async (_id, beforeFetch) => { beforeFetch(); });
     mockGetQueryData.mockReturnValue([{ id: 42, latitude: 53.9, longitude: 27.56 }]);
     const findSavedPoint = jest.fn(() => ({ id: 42, latitude: 53.9, longitude: 27.56 }) as any);
 
@@ -109,7 +113,7 @@ describe('usePointListAddPointModel', () => {
     });
 
     expect(findSavedPoint).toHaveBeenCalledWith('53.9,27.56');
-    expect(mockDeletePoint).toHaveBeenCalledWith(42);
+    expect(mockDeletePoint).toHaveBeenCalledWith(42, expect.any(Function));
     expect(mockCreatePoint).not.toHaveBeenCalled();
     // Оптимистично убрана из общего кэша `userPointsAll` владельца.
     const [key, updater] = mockSetQueryData.mock.calls[0];
@@ -148,7 +152,7 @@ describe('usePointListAddPointModel', () => {
   });
 
   it('падает на рефетч коллекции, когда сервер не вернул координаты новой точки', async () => {
-    mockCreatePoint.mockResolvedValue({ id: 11 });
+    mockCreatePoint.mockImplementationOnce(async (_payload, beforeFetch) => { beforeFetch(); return { id: 11 }; });
 
     const { result } = await renderHook(() =>
       usePointListAddPointModel({
@@ -196,7 +200,7 @@ describe('usePointListAddPointModel', () => {
           articleUrl: 'https://example.com/article',
           travelName: 'Маршрут',
         },
-      })
+      }), expect.any(Function)
     );
 
     expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: queryKeys.userPointsAll(OWNER) });
@@ -355,5 +359,76 @@ describe('usePointListAddPointModel', () => {
       travelName: 'Черновик',
     });
     expect(mockCreatePoint.mock.calls[0][0].tags).not.toHaveProperty('travelId');
+  });
+
+  it.each(['different owner', 'same owner publication'])('rejects a retained point action after %s changes the rendered session', async (change) => {
+    const { result } = await renderHook(() => usePointListAddPointModel({
+      categoryIdToName: new Map(), categoryNameToIds: new Map(),
+    }));
+    const retained = result.current.handleAddPoint;
+    await act(async () => {
+      if (change === 'different owner') useAuthStore.setState({ userId: '8' });
+      else { const publication = beginAuthPublication()!; publication.finish(true); }
+    });
+    await act(async () => {
+      await retained({ id: '1', address: 'Synthetic', coord: '50,20' });
+    });
+    expect(mockCreatePoint).not.toHaveBeenCalled();
+    expect(mockDeletePoint).not.toHaveBeenCalled();
+    expect(mockSetQueryData).not.toHaveBeenCalled();
+  });
+
+  it('does not populate the retired owner cache or announce success when creation finishes after an owner switch', async () => {
+    let release!: (value: unknown) => void;
+    mockCreatePoint.mockImplementationOnce((_payload, beforeFetch) => {
+      beforeFetch();
+      return new Promise(resolve => { release = resolve; });
+    });
+    const { result } = await renderHook(() => usePointListAddPointModel({
+      categoryIdToName: new Map(), categoryNameToIds: new Map(),
+    }));
+    let pending!: Promise<void>;
+    await act(async () => {
+      pending = result.current.handleAddPoint({ id: '1', address: 'Synthetic', coord: '50,20' });
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(mockCreatePoint).toHaveBeenCalledTimes(1));
+    await act(async () => {
+      useAuthStore.setState({ userId: '8' });
+      release({ id: 31, latitude: 50, longitude: 20 });
+      await pending;
+    });
+    expect(mockSetQueryData).not.toHaveBeenCalled();
+    expect(mockInvalidateQueries).not.toHaveBeenCalled();
+    expect(mockShowToast).not.toHaveBeenCalled();
+  });
+
+  it.each(['different owner','same owner publication'])('suppresses feedback and invalidation on a delayed DELETE failure after %s', async mode => {
+    const row: UserPointPin = { id: 42, latitude: 50, longitude: 20, color: '#ff922b', status: PointStatus.PLANNING };
+    mockGetQueryData.mockReturnValue([row]);
+    let fail!: (error: Error) => void;
+    mockDeletePoint.mockImplementationOnce((_id, beforeFetch) => {
+      beforeFetch();
+      return new Promise((_resolve, reject) => { fail = reject; });
+    });
+    const { result } = await renderHook(() => usePointListAddPointModel({
+      categoryIdToName: new Map(), categoryNameToIds: new Map(), findSavedPoint: () => row,
+    }));
+    let pending!: Promise<void>;
+    await act(async () => {
+      pending = result.current.handleAddPoint({ id: '1', address: 'Synthetic', coord: '50,20' });
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(mockDeletePoint).toHaveBeenCalledTimes(1));
+    expect(mockSetQueryData).toHaveBeenCalledTimes(1); // only initial optimistic remove
+    await act(async () => {
+      if (mode === 'different owner') useAuthStore.setState({ userId: '8' });
+      else { const publication = beginAuthPublication()!; publication.finish(true); }
+      fail(new Error('late delete failure'));
+      await pending;
+    });
+    expect(mockSetQueryData).toHaveBeenCalledTimes(1);
+    expect(mockInvalidateQueries).not.toHaveBeenCalled();
+    expect(mockShowToast).not.toHaveBeenCalled();
   });
 });

@@ -17,7 +17,7 @@ module.exports = [
             lng: 15.23203,
             duration_min: 110,
             difficulty: 'easy',
-            tags: ['christmas', 'story', 'citywalk', 'culture', 'family'],
+            tags: ['for-locals', 'christmas', 'story', 'citywalk', 'culture', 'family'],
             pet_friendly: true,
         },
         storage_key: 'quest_gorzow_winter_mosaic_v1',

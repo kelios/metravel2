@@ -19,7 +19,7 @@ module.exports = [
             lng: 19.78004,
             duration_min: 360,
             difficulty: 'medium',
-            tags: ['legend', 'nature', 'forest', 'castle', 'hiking'],
+            tags: ['first-visit', 'legend', 'nature', 'forest', 'castle', 'hiking'],
             pet_friendly: true,
         },
         storage_key: 'quest_ojcow_lokietek_v1',

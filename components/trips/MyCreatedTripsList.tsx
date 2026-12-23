@@ -32,6 +32,8 @@ import { showToastMessage } from '@/utils/toast';
 import { translate as i18nT } from '@/i18n'
 import { SCREEN_CONTENT_FIRST_PROPS } from '@/utils/screenContentMarker'
 import { createCollator, getFormatLocale } from '@/i18n/format'
+import { useLocalCalendarDate } from '@/hooks/useLocalCalendarDate';
+import { parseTripDateTime } from '@/utils/tripDateTime';
 import { useAuthedQuerySettled } from '@/hooks/useAuthedQuerySettled';
 
 
@@ -39,12 +41,14 @@ type MyTripFilters = {
   status: TripPlanStatus | null;
   transport: TripTransport | null;
   region: string | null;
+  period: 'past' | null;
 };
 
 const EMPTY_FILTERS: MyTripFilters = {
   status: null,
   transport: null,
   region: null,
+  period: null,
 };
 
 const STATUS_ORDER: TripPlanStatus[] = ['planning', 'active', 'completed'];
@@ -54,6 +58,16 @@ type Props = {
   role?: 'organized' | 'participating';
 };
 
+/** A date is past only after the final calendar day, and never changes status. */
+export function isPastUnfinishedTrip(trip: Pick<PlannedTrip, 'status' | 'startDate' | 'endDate'>, today: Date): boolean {
+  if (trip.status === 'completed') return false;
+  const start = parseTripDateTime(trip.startDate);
+  const end = trip.endDate ? parseTripDateTime(trip.endDate) : start;
+  if (!start || !end || end.date < start.date) return false;
+  const day = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  return end.date < day;
+}
+
 function MyCreatedTripsList({ role = 'organized' }: Props) {
   const colors = useThemedColors();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -61,6 +75,7 @@ function MyCreatedTripsList({ role = 'organized' }: Props) {
   const { isDesktop } = useResponsive();
   const [searchQuery, setSearchQuery] = useState('');
   const [filters, setFilters] = useState<MyTripFilters>(EMPTY_FILTERS);
+  const today = useLocalCalendarDate();
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const plannedTripsQuery = useMyPlannedTrips();
   const { data, isError, refetch } = plannedTripsQuery;
@@ -88,6 +103,7 @@ function MyCreatedTripsList({ role = 'organized' }: Props) {
     () =>
       matchingTrips.filter((trip) => {
         if (filters.status && trip.status !== filters.status) return false;
+        if (filters.period === 'past' && !isPastUnfinishedTrip(trip, today)) return false;
         if (filters.transport && trip.transport !== filters.transport) return false;
         if (filters.region && trip.region !== filters.region) return false;
         if (!normalizedSearch) return true;
@@ -97,7 +113,7 @@ function MyCreatedTripsList({ role = 'organized' }: Props) {
           .toLocaleLowerCase(getFormatLocale())
           .includes(normalizedSearch);
       }),
-    [matchingTrips, filters, normalizedSearch],
+    [matchingTrips, filters, normalizedSearch, today],
   );
   const activeFiltersCount = Object.values(filters).filter(Boolean).length;
   const hasActiveControls = activeFiltersCount > 0 || normalizedSearch.length > 0;
@@ -253,6 +269,14 @@ function MyCreatedTripsList({ role = 'organized' }: Props) {
         }))}
         selected={filters.status}
         onSelect={(value) => updateFilter('status', value as TripPlanStatus)}
+        colors={colors}
+        styles={styles}
+      />
+      <FilterGroup
+        title={i18nT('trips:components.trips.MyCreatedTripsList.period')}
+        options={[{ value: 'past', label: i18nT('trips:components.trips.MyCreatedTripsList.pastUnfinished') }]}
+        selected={filters.period}
+        onSelect={() => updateFilter('period', 'past')}
         colors={colors}
         styles={styles}
       />

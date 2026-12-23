@@ -19,7 +19,7 @@ module.exports = [
             lng: 22.569429,
             duration_min: 100,
             difficulty: 'easy',
-            tags: ['halloween', 'mystic', 'legend', 'history', 'citywalk'],
+            tags: ['for-locals', 'halloween', 'mystic', 'legend', 'history', 'citywalk'],
             pet_friendly: true,
         },
         storage_key: 'quest_lublin_misfortune_stone_v1',

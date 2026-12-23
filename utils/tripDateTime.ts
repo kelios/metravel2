@@ -11,6 +11,7 @@
 
 import { translate as i18nT } from '@/i18n'
 import { formatDate } from '@/i18n/format'
+import type { SupportedLocale } from '@/i18n'
 
 export interface TripDateTime {
   /** Календарный день устройства, `YYYY-MM-DD`. Готов для date-input и пикера. */
@@ -318,4 +319,21 @@ function serializeTripMoment(
   const sign = offsetMinutes < 0 ? '-' : '+'
   const abs = Math.abs(offsetMinutes)
   return `${parsed.date}T${parsed.time}:00${sign}${pad2(Math.floor(abs / 60))}:${pad2(abs % 60)}`
+}
+
+
+/** Chat message timestamps use the same domain date owner; keep full dates across year boundaries. */
+export function tripChatDateLabel(createdAt: string, locale: SupportedLocale, timeZone?: string) {
+  const date = new Date(createdAt)
+  if (Number.isNaN(date.getTime())) return { dayKey: '', day: '', full: '' }
+  try {
+    const day = formatDate(date, { year: 'numeric', month: 'long', day: 'numeric', timeZone }, locale)
+    const full = formatDate(date, { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone }, locale)
+    // The full date (year included) in this single locale/zone is a unique group
+    // key. No relative 'today' label or UTC day mixed with local message time.
+    return { dayKey: day, day, full }
+  } catch {
+    const iso = date.toISOString()
+    return { dayKey: iso.slice(0, 10), day: iso.slice(0, 10), full: iso }
+  }
 }

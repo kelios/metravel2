@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { MapRadiusCategoryFacets } from '@/utils/mapRadiusCategoryFacets';
+import { useCallback, useMemo, useRef } from 'react';
 import { Platform } from 'react-native';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { catalogMarkerViewerKey, PENDING_MARKER_VIEWER, useCatalogMarkerViewer } from './useCatalogMarkerViewer';
 import { fetchTravelsForMap, fetchTravelsNearRoute } from '@/api/map';
 import { buildTravelQueryParams } from '@/utils/filterQuery';
 import { filterMapPointsByCategory, resolveMapCategorySelection } from '@/utils/mapCategorySelection';
@@ -9,15 +11,15 @@ import type { MapPlaceSearchStatus } from '@/types/mapUi';
 import type { TravelCoords } from '@/types/types';
 import { logError } from '@/utils/logger';
 import { resolveMapRadiusKm } from '@/constants/mapConfig';
-import { MAP_TRAVELS_PER_PAGE, ROUTE_CORRIDOR_KM } from '@/constants/mapDefaults';
+import { MAP_TRAVELS_PER_PAGE, normalizeRouteCorridorMeters } from '@/constants/mapDefaults';
 import { roundMapRadiusAnchorCoordinate } from '@/utils/mapRadiusQuery';
 import { queryKeys } from '@/api/queryKeys';
 import type { Coordinates } from './useMapCoordinates';
 import type { FiltersData } from './useMapFilters';
 import type { MapFilterValues } from '@/utils/mapFiltersStorage';
 import { useNetworkStatus } from '@/hooks/useNetworkStatus';
-import { offlineCatalog } from '@/services/offline/offlineCatalog';
-import { readAllMapPointsOffline } from '@/services/offline/mapOfflineAdapter';
+import { useRouteStore } from '@/stores/routeStore';
+import { useOfflineMapIndex } from './useOfflineMapIndex';
 
 interface UseMapTravelsParams {
   coordinates: Coordinates | null;
@@ -188,25 +190,9 @@ export function useMapTravels({
   isFocused,
 }: UseMapTravelsParams) {
   const { isConnected } = useNetworkStatus();
-  const [offlineMapPoints, setOfflineMapPoints] = useState<TravelCoords[] | null>(null);
-
-  useEffect(() => {
-    if (isConnected) {
-      setOfflineMapPoints(null);
-      return undefined;
-    }
-    let cancelled = false;
-    const refreshOfflinePoints = async () => {
-      const points = await readAllMapPointsOffline();
-      if (!cancelled) setOfflineMapPoints(points);
-    };
-    void refreshOfflinePoints();
-    const unsubscribe = offlineCatalog.subscribe(() => void refreshOfflinePoints());
-    return () => {
-      cancelled = true;
-      unsubscribe();
-    };
-  }, [isConnected]);
+  const facetViewer = useCatalogMarkerViewer();
+  const corridorMeters = useRouteStore(state => normalizeRouteCorridorMeters(state.routeCorridorMeters));
+  const offlineMapPoints = useOfflineMapIndex(isConnected);
 
   /**
    * Пока маршрут НЕ построен (меньше 2 точек), корридорный запрос
@@ -293,7 +279,7 @@ export function useMapTravels({
         lng: roundMapRadiusAnchorCoordinate(coordinates?.longitude),
         radius: String(resolveMapRadiusKm(filterValues.radius)),
         mode: dataMode,
-        ...(dataMode === 'route' ? { routeKey: routeSignature } : {}),
+        ...(dataMode === 'route' ? { routeKey: routeSignature, corridorMeters } : {}),
         filtersKey: JSON.stringify(backendFilters),
         query: searchQuery,
       };
@@ -306,6 +292,7 @@ export function useMapTravels({
       filterValues.radius,
       dataMode,
       routeSignature,
+      corridorMeters,
       backendFilters,
       searchQuery,
     ]
@@ -316,7 +303,7 @@ export function useMapTravels({
     [queryParams.filtersKey]
   );
 
-  const enabledRadius = isEnabled && queryParams.mode === 'radius';
+  const enabledRadius = isEnabled && queryParams.mode === 'radius' && facetViewer !== PENDING_MARKER_VIEWER;
   const enabledRoute = isEnabled && queryParams.mode === 'route' && !!queryParams.routeKey;
   // Данные показываем по валидному входу, а не по фокусу: см. hasActiveInput.
   const showRadiusData = hasActiveInput && queryParams.mode === 'radius';
@@ -325,7 +312,7 @@ export function useMapTravels({
    // Страница — обычный объект {items,total}. Раньше total хранился как non-enumerable
    // свойство на массиве, но structural-sharing TanStack Query его не копирует →
    // в getNextPageParam total терялся и пагинация падала на длину-fallback.
-   type TravelCoordsPage = { items: TravelCoords[]; total?: number; searchFailed?: true };
+   type TravelCoordsPage = { items: TravelCoords[]; total?: number; categoryFacets?: MapRadiusCategoryFacets; searchFailed?: true };
    const getTotalFromResult = (value: unknown): number | undefined => {
      if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
      const total = (value as { __total?: unknown }).__total;
@@ -333,7 +320,7 @@ export function useMapTravels({
    };
 
   const radiusQuery = useInfiniteQuery<TravelCoordsPage>({
-    queryKey: queryKeys.travelsForMap(queryParams, MAP_TRAVELS_PER_PAGE),
+    queryKey: queryKeys.travelsForMap({ ...queryParams, facetViewer }, MAP_TRAVELS_PER_PAGE),
     enabled: enabledRadius,
     initialPageParam: 0,
     queryFn: async ({ pageParam, signal }) => {
@@ -365,7 +352,9 @@ export function useMapTravels({
       const values = Array.isArray(result)
         ? result
         : Object.values((typeof result === 'object' && result !== null ? result : {}) as Record<string, unknown>);
-      return { items: values as TravelCoords[], total };
+      const categoryFacets = page === 0 && result && !Array.isArray(result) && facetViewer === catalogMarkerViewerKey()
+        ? (result as unknown as { __categoryFacets?: MapRadiusCategoryFacets }).__categoryFacets : undefined;
+      return { items: values as TravelCoords[], total, categoryFacets };
     },
     getNextPageParam: (lastPage, allPages) => {
       const items = lastPage?.items;
@@ -383,7 +372,12 @@ export function useMapTravels({
     },
     staleTime: 2 * 60 * 1000,
     gcTime: 10 * 60 * 1000,
-    placeholderData: (previousData) => previousData,
+    placeholderData: (previousData, previousQuery) => {
+      // Preserve same-viewer radius transitions only. The new viewer-scoped key
+      // must not show the previous account's loaded points/counts as placeholder.
+      const prior = previousQuery?.queryKey[1] as { facetViewer?: unknown } | undefined;
+      return prior?.facetViewer === facetViewer ? previousData : undefined;
+    },
     retry: false,
     refetchOnWindowFocus: false,
     refetchOnMount: false,
@@ -411,7 +405,7 @@ export function useMapTravels({
 
       let result: unknown;
       try {
-        result = await fetchTravelsNearRoute(coords, ROUTE_CORRIDOR_KM, { signal, throwOnError: true });
+        result = await fetchTravelsNearRoute(coords, normalizeRouteCorridorMeters(queryParams.corridorMeters) / 1000, { signal, throwOnError: true });
       } catch (error) {
         if (signal.aborted || (error instanceof Error && error.name === 'AbortError')) throw error;
         return { items: [], failed: true };
@@ -423,7 +417,7 @@ export function useMapTravels({
     },
     staleTime: 2 * 60 * 1000,
     gcTime: 10 * 60 * 1000,
-    placeholderData: (previousData) => previousData,
+    // A changed corridor or route is a new result set; do not relabel old markers/counts.
     retry: false,
     refetchOnWindowFocus: false,
     refetchOnMount: false,
@@ -550,6 +544,13 @@ export function useMapTravels({
   const totalScope: MapPointCountScope = usesOfflineIndex || isClientCategoryFilter || queryParams.mode !== 'radius' ||
     typeof radiusQuery.data?.pages?.[0]?.total !== 'number' ? 'loaded' : 'radius';
 
+  // First page alone carries the complete self-excluding facet snapshot.
+  // Never label placeholder/old, route, offline or client-only filters as complete.
+  const categoryFacets = facetViewer !== PENDING_MARKER_VIEWER && mode === 'radius' && isConnected && showRadiusData && !usesOfflineIndex && !isClientCategoryFilter &&
+    !radiusQuery.isPlaceholderData && (radiusQuery.isSuccess || radiusQuery.isFetchingNextPage) &&
+    (!radiusQuery.isFetching || radiusQuery.isFetchingNextPage) && !radiusQuery.data?.pages?.[0]?.searchFailed
+      ? radiusQuery.data?.pages?.[0]?.categoryFacets : undefined;
+
   // Пока идёт повторный запрос, прежний сбой не показываем: кнопка «Повторить» сменяется загрузкой.
   const routeSearchFailed = !usesOfflineIndex && queryParams.mode === 'route' && showRouteData &&
     routeQuery.fetchStatus === 'idle' && Boolean(routeQuery.data?.failed);
@@ -574,6 +575,7 @@ export function useMapTravels({
     filteredTravelsData,
     total,
     totalScope,
+    categoryFacets,
     radiusSearchStatus,
     routeSearchFailed,
     routeResultsConfirmed,
@@ -591,6 +593,7 @@ export function useMapTravels({
     filteredTravelsData,
     total,
     totalScope,
+    categoryFacets,
     radiusSearchStatus,
     routeSearchFailed,
     routeResultsConfirmed,

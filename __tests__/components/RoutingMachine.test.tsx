@@ -1,6 +1,13 @@
 import { render, waitFor } from '@testing-library/react-native';
 import RoutingMachine from '../../components/MapPage/RoutingMachine';
 
+// These fixtures exercise routing/geometry, not quota pacing; the dedicated
+// rateLimitDeferral suite uses the real always-active production policy.
+jest.mock('@/utils/routeRequestLimiter', () => {
+  const actual = jest.requireActual('@/utils/routeRequestLimiter');
+  return { ...actual, routeRequestLimiter: new actual.RouteRequestLimiter({ active: false }) };
+});
+
 // Mock fetch
 global.fetch = jest.fn();
 
@@ -23,7 +30,7 @@ describe('RoutingMachine', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     (global.fetch as jest.Mock).mockClear();
-    // Clear route cache to prevent rate limiting in tests
+    // Clear cached geometry between scenarios (quota policy is explicitly isolated above)
     const { routeCache } = require('@/utils/routeCache');
     routeCache.clear();
   });
@@ -250,8 +257,9 @@ describe('RoutingMachine', () => {
     const prevNodeEnv = process.env.NODE_ENV;
     (process.env as any).NODE_ENV = 'development';
 
-    const { routeCache } = require('@/utils/routeCache');
-    jest.spyOn(routeCache, 'canMakeRequest').mockReturnValue(true);
+    const { routeRequestLimiter } = require('@/utils/routeRequestLimiter');
+    jest.spyOn(routeRequestLimiter, 'isRequestLimiterActive').mockReturnValue(true);
+    jest.spyOn(routeRequestLimiter, 'canMakeRequest').mockReturnValue(true);
 
     const abortSpy = jest.fn();
     const mockAbortController = {
@@ -301,7 +309,8 @@ describe('RoutingMachine', () => {
       });
     }
 
-    ;(routeCache.canMakeRequest as jest.Mock).mockRestore?.();
+    ;(routeRequestLimiter.canMakeRequest as jest.Mock).mockRestore?.();
+    ;(routeRequestLimiter.isRequestLimiterActive as jest.Mock).mockRestore?.();
     (process.env as any).NODE_ENV = prevNodeEnv;
   });
 });

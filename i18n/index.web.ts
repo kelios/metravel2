@@ -19,6 +19,7 @@ export {
   formatList,
   formatNumber,
   formatRelativeTime,
+  formatRetryWait,
   getActiveLocale,
   getActiveLocaleDefinition,
   getFormatLocale,

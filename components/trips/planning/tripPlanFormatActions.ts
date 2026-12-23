@@ -7,6 +7,8 @@
 // Строки выделения: `## ` заголовок дня, `- ` пункт, `1. ` нумерованный пункт.
 // Внутри строки: `**жирный**`, `_курсив_`. Повторное нажатие снимает разметку.
 
+import { matchTripPlanLinePrefix, tokenizeTripPlanLine, type TripPlanLineAction as LineAction, type ParsedTripPlanLine as ParsedLine } from './tripPlanLineGrammar';
+
 export type TripPlanFormatAction = 'heading' | 'bullet' | 'ordered' | 'bold' | 'italic'
 
 export interface TripPlanTextSelection {
@@ -19,23 +21,12 @@ export interface TripPlanFormatResult {
   selection: TripPlanTextSelection
 }
 
-type LineAction = 'heading' | 'bullet' | 'ordered'
 type InlineAction = 'bold' | 'italic'
 
 // Маркеры, которые разбирает `tripPlanRichText.ts`. Первый — тот, что ставит
 // кнопка; курсив в тексте с `_` (snake_case, адрес) ставится через `*`, иначе
 // тело `_…_` оборвалось бы на первом подчёркивании.
 const INLINE_MARKERS: Record<InlineAction, readonly string[]> = { bold: ['**'], italic: ['_', '*'] }
-
-// Те же префиксы, что разбирает `tripPlanRichText.ts`: `#`–`###`, `-`/`•`/`*`,
-// `1.`/`1)`. `**жирный**` в начале строки пунктом не считается — после `*`
-// обязателен пробел.
-const LINE_PREFIX: Record<LineAction, RegExp> = {
-  heading: /^#{1,3}\s+/,
-  bullet: /^[-•*]\s+/,
-  ordered: /^\d{1,3}[.)]\s+/,
-}
-const LINE_ACTIONS = Object.keys(LINE_PREFIX) as LineAction[]
 
 // Слово под курсором: буквы, цифры и апострофы внутри слова («О’Коннор»).
 const WORD_CHAR = /[\p{L}\p{N}'’]/u
@@ -71,30 +62,6 @@ export const clampTripPlanSelection = (
 const lineStartOf = (value: string, index: number): number =>
   index === 0 ? 0 : value.lastIndexOf('\n', index - 1) + 1
 
-const matchLinePrefix = (body: string): { kind: LineAction; prefix: string } | null => {
-  for (const kind of LINE_ACTIONS) {
-    const prefix = LINE_PREFIX[kind].exec(body)?.[0]
-    if (prefix) return { kind, prefix }
-  }
-  return null
-}
-
-interface ParsedLine {
-  indent: string
-  kind: LineAction | null
-  prefix: string
-  content: string
-}
-
-const parseLine = (line: string): ParsedLine => {
-  const indent = /^\s*/.exec(line)?.[0] ?? ''
-  const body = line.slice(indent.length)
-  const match = matchLinePrefix(body)
-  return match
-    ? { indent, kind: match.kind, prefix: match.prefix, content: body.slice(match.prefix.length) }
-    : { indent, kind: null, prefix: '', content: body }
-}
-
 const linePrefixFor = (action: LineAction, ordinal: number): string =>
   action === 'heading' ? '## ' : action === 'bullet' ? '- ' : `${ordinal}. `
 
@@ -107,7 +74,7 @@ function applyLineFormat(value: string, selection: TripPlanTextSelection, action
   const blockEndIndex = value.indexOf('\n', Math.max(endAnchor, blockStart))
   const blockEnd = blockEndIndex === -1 ? value.length : blockEndIndex
 
-  const lines = value.slice(blockStart, blockEnd).split('\n').map(parseLine)
+  const lines = value.slice(blockStart, blockEnd).split('\n').map(tokenizeTripPlanLine)
   const isTarget = (line: ParsedLine) => line.kind !== null || line.content.trim().length > 0
   // Пустая строка под курсором тоже получает маркер: так начинают новый список.
   const targets = lines.some(isTarget) ? lines.filter(isTarget) : lines
@@ -230,7 +197,7 @@ const stripInnerStyle = (core: string, action: InlineAction): string =>
 const splitSegment = (text: string, atLineStart: boolean): InlineSegment => {
   const indent = /^\s*/.exec(text)?.[0] ?? ''
   let rest = text.slice(indent.length)
-  const linePrefix = atLineStart ? matchLinePrefix(rest)?.prefix ?? '' : ''
+  const linePrefix = atLineStart ? matchTripPlanLinePrefix(rest)?.prefix ?? '' : ''
   rest = rest.slice(linePrefix.length)
   const trail = /\s*$/.exec(rest)?.[0] ?? ''
   return { lead: `${indent}${linePrefix}`, core: rest.slice(0, rest.length - trail.length), trail }

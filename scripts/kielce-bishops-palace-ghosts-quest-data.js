@@ -17,7 +17,7 @@ module.exports = [
             lng: 20.6359428,
             duration_min: 110,
             difficulty: 'easy',
-            tags: ['halloween', 'mystic', 'legend', 'history', 'citywalk', 'palace', 'sculpture'],
+            tags: ['first-visit', 'halloween', 'mystic', 'legend', 'history', 'citywalk', 'palace', 'sculpture'],
             pet_friendly: true,
         },
         storage_key: 'quest_kielce_bishops_palace_ghosts_v1',

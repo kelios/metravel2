@@ -1,7 +1,7 @@
 // hooks/useCommentsData.ts
 // E12: Data + thread logic extracted from CommentsSection.tsx
 
-import { useState, useCallback, useMemo, useRef } from 'react';
+import { useState, useCallback, useMemo, useRef, useLayoutEffect } from 'react';
 import { usePathname, useRouter, type Href } from 'expo-router';
 import {
   useTravelComments,
@@ -21,15 +21,38 @@ import {
   getCommentParentChain,
 } from './comments/commentThreadModel';
 
+type CommentComposerMode =
+  | { kind: 'new' }
+  | { kind: 'reply'; target: TravelComment }
+  | { kind: 'edit'; target: TravelComment };
+
+const NEW_COMMENT: CommentComposerMode = { kind: 'new' };
+
 export function useCommentsData(travelId: number, options?: { enabled?: boolean }) {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, userId } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
   const isEnabled = options?.enabled ?? true;
 
-  const [replyTo, setReplyTo] = useState<TravelComment | null>(null);
-  const [editComment, setEditComment] = useState<TravelComment | null>(null);
-  const [expandedThreads, setExpandedThreads] = useState<Set<number>>(new Set());
+  const scope = useMemo(() => ({ travelId, owner: isAuthenticated ? userId : null }), [travelId, isAuthenticated, userId]);
+  const activeScope = useRef<typeof scope | null>(null);
+  useLayoutEffect(() => {
+    activeScope.current = scope;
+    return () => { if (activeScope.current === scope) activeScope.current = null; };
+  }, [scope]);
+  const [composer, setComposer] = useState(() => ({ scope, mode: NEW_COMMENT }));
+  const [threadState, setThreadState] = useState(() => ({ scope, ids: new Set<number>() }));
+  if (composer.scope !== scope) setComposer({ scope, mode: NEW_COMMENT });
+  if (threadState.scope !== scope) setThreadState({ scope, ids: new Set<number>() });
+  const mode = composer.scope === scope ? composer.mode : NEW_COMMENT;
+  const expandedThreads = threadState.scope === scope ? threadState.ids : new Set<number>();
+  const replyTo = mode.kind === 'reply' ? mode.target : null;
+  const editComment = mode.kind === 'edit' ? mode.target : null;
+  const setExpandedThreads = useCallback((update: Set<number> | ((ids: Set<number>) => Set<number>)) => {
+    setThreadState(prev => prev.scope === scope
+      ? { scope, ids: typeof update === 'function' ? update(prev.ids) : update }
+      : prev);
+  }, [scope]);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const didWarnAllSubThread = useRef(false);
   const mainThreadId: number | undefined = undefined;
@@ -106,38 +129,36 @@ export function useCommentsData(travelId: number, options?: { enabled?: boolean 
   }, [refetchComments]);
 
   const handleSubmitComment = useCallback(async (text: string) => {
-    if (editComment) {
-      await updateComment.mutateAsync({ commentId: editComment.id, data: { text } });
-      setEditComment(null);
-      return;
-    }
-    if (replyTo) {
+    if (activeScope.current !== scope || !isAuthenticated) return;
+    if (mode.kind === 'edit') {
+      await updateComment.mutateAsync({ commentId: mode.target.id, data: { text } });
+    } else if (mode.kind === 'reply') {
+      const topLevelId = findTopLevelAncestor(mode.target.id);
       await replyToComment.mutateAsync({
-        commentId: replyTo.id,
-        data: { text, thread_id: replyTo.thread, travel_id: travelId },
+        commentId: mode.target.id,
+        data: { text, thread_id: mode.target.thread, travel_id: travelId },
       });
-      const topLevelId = findTopLevelAncestor(replyTo.id);
-      if (topLevelId != null) {
-        setExpandedThreads((prev) => {
-          if (prev.has(topLevelId)) return prev;
-          const next = new Set(prev);
-          next.add(topLevelId);
-          return next;
-        });
+      if (activeScope.current === scope && topLevelId != null) {
+        setExpandedThreads(prev => prev.has(topLevelId) ? prev : new Set([...prev, topLevelId]));
       }
-      setReplyTo(null);
-      return;
+    } else {
+      await createComment.mutateAsync({ text, travel_id: travelId });
     }
-    await createComment.mutateAsync({
-      text,
-      travel_id: travelId,
-    });
-  }, [travelId, replyTo, editComment, createComment, updateComment, replyToComment, findTopLevelAncestor]);
+    if (activeScope.current === scope) {
+      setComposer(prev => prev.scope === scope && prev.mode === mode ? { scope, mode: NEW_COMMENT } : prev);
+    }
+  }, [scope, isAuthenticated, travelId, mode, createComment, updateComment, replyToComment, findTopLevelAncestor, setExpandedThreads]);
 
-  const handleReply = useCallback((comment: TravelComment) => { setReplyTo(comment); setEditComment(null); }, []);
-  const handleEdit = useCallback((comment: TravelComment) => { setEditComment(comment); setReplyTo(null); }, []);
-  const handleCancelReply = useCallback(() => setReplyTo(null), []);
-  const handleCancelEdit = useCallback(() => setEditComment(null), []);
+  const setMode = useCallback((next: CommentComposerMode) => {
+    if (activeScope.current === scope) setComposer({ scope, mode: next });
+  }, [scope]);
+  const handleReply = useCallback((comment: TravelComment) => setMode({ kind: 'reply', target: comment }), [setMode]);
+  const handleEdit = useCallback((comment: TravelComment) => setMode({ kind: 'edit', target: comment }), [setMode]);
+  const cancelMode = useCallback((kind: 'reply' | 'edit') => {
+    setComposer(prev => prev.scope === scope && prev.mode.kind === kind ? { scope, mode: NEW_COMMENT } : prev);
+  }, [scope]);
+  const handleCancelReply = useCallback(() => cancelMode('reply'), [cancelMode]);
+  const handleCancelEdit = useCallback(() => cancelMode('edit'), [cancelMode]);
 
   const toggleThread = useCallback((commentId: number) => {
     setExpandedThreads((prev) => {
@@ -145,14 +166,14 @@ export function useCommentsData(travelId: number, options?: { enabled?: boolean 
       s.has(commentId) ? s.delete(commentId) : s.add(commentId);
       return s;
     });
-  }, []);
+  }, [setExpandedThreads]);
 
   const expandAllThreads = useCallback(() => {
     const ids = topLevel.filter((c) => replies[c.id]?.length > 0).map((c) => c.id);
     setExpandedThreads(new Set(ids));
-  }, [topLevel, replies]);
+  }, [topLevel, replies, setExpandedThreads]);
 
-  const collapseAllThreads = useCallback(() => setExpandedThreads(new Set()), []);
+  const collapseAllThreads = useCallback(() => setExpandedThreads(new Set()), [setExpandedThreads]);
 
   const handleLoginPress = useCallback(() => {
     sendAnalyticsEvent('AuthCtaClicked', { source: 'comments', intent: 'comment', travelId });
@@ -162,6 +183,7 @@ export function useCommentsData(travelId: number, options?: { enabled?: boolean 
 
   return {
     isAuthenticated,
+    composerKey: JSON.stringify([travelId, scope.owner, mode.kind, mode.kind === 'new' ? null : mode.target.id]),
     comments,
     topLevel,
     replies,

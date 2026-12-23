@@ -16,7 +16,7 @@ module.exports = [
             lng: 14.424186,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['legend', 'myth', 'citywalk', 'history', 'architecture', 'river'],
+            tags: ['for-locals', 'legend', 'myth', 'citywalk', 'history', 'architecture', 'river'],
             pet_friendly: true,
         },
         storage_key: 'quest_prague_vysehrad_libuse_v1',

@@ -1,4 +1,6 @@
 import { act, fireEvent, render } from '@testing-library/react-native'
+import { Platform } from 'react-native'
+import { adventLocalDraftKey } from '@/components/advent/tasks/useAdventLocalDraft'
 
 import AdventScratchTask from '@/components/advent/tasks/AdventScratchTask'
 import AdventYearCardTask from '@/components/advent/tasks/AdventYearCardTask'
@@ -100,6 +102,49 @@ describe('компоненты #3554', () => {
     expect(onOpenLink).toHaveBeenCalledWith('/travel/new?mode=note')
   })
 
+  it('#4653 keeps partial and final postcard choices by guest/year/region with no extra completion', async () => {
+    const original = Platform.OS
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: 'web' })
+    const key = adventLocalDraftKey('guest', 2026, 22, 'BY', 'yearcard')
+    const otherOwner = adventLocalDraftKey('u123', 2026, 22, 'BY', 'yearcard')
+    const otherRegion = adventLocalDraftKey('guest', 2026, 22, 'PL', 'yearcard')
+    const onComplete = jest.fn()
+    const page = (draftKey = key, alreadyCompleted = false) => <AdventYearCardTask game={yearcard}
+      guest draftKey={draftKey} alreadyCompleted={alreadyCompleted} onComplete={onComplete}
+      onOpenLink={jest.fn()} share={share} />
+    try {
+      localStorage.removeItem(key); localStorage.removeItem(otherOwner); localStorage.removeItem(otherRegion)
+      const first = await render(page())
+      await first.findByText('Время')
+      await fireEvent.press(first.getByTestId('advent-yearcard-option-0'))
+      expect(onComplete).not.toHaveBeenCalled()
+      await first.unmount()
+      const resumed = await render(page())
+      await resumed.findByText('Место')
+      await fireEvent.press(resumed.getByTestId('advent-yearcard-option-1'))
+      expect(onComplete).toHaveBeenCalledTimes(1)
+      const subtitle = resumed.getByTestId('game-share').props.children
+      expect(subtitle).toBe('Мой год|Зимой · Озёра')
+      await resumed.unmount()
+      const completed = await render(page(key, true))
+      expect((await completed.findByTestId('game-share')).props.children).toBe(subtitle)
+      expect(onComplete).toHaveBeenCalledTimes(1)
+      await completed.unmount()
+      for (const alternate of [otherOwner, otherRegion]) {
+        const isolated = await render(page(alternate, true))
+        await isolated.findByText('Время')
+        expect(isolated.queryByTestId('advent-yearcard-card')).toBeNull()
+        await fireEvent.press(isolated.getByTestId('advent-yearcard-option-1'))
+        await fireEvent.press(isolated.getByTestId('advent-yearcard-option-0'))
+        expect(onComplete).toHaveBeenCalledTimes(1)
+        await isolated.unmount()
+      }
+    } finally {
+      localStorage.removeItem(key); localStorage.removeItem(otherOwner); localStorage.removeItem(otherRegion)
+      Object.defineProperty(Platform, 'OS', { configurable: true, value: original })
+    }
+  })
+
   it('итоги года: зачёт по шерингу карточки — один раз', async () => {
     const onComplete = jest.fn()
     const screen = await render(<AdventYearShareTask onComplete={onComplete} share={share} />)
@@ -108,7 +153,8 @@ describe('компоненты #3554', () => {
     await fireEvent.press(screen.getByTestId('yir-share'))
     await act(async () => mockYearDone?.('shared'))
     expect(onComplete).toHaveBeenCalledTimes(1)
-    expect(screen.getByText('Итоги отправлены — дверца засчитана!')).toBeTruthy()
+    expect(screen.getByText('Дверца засчитана!')).toBeTruthy()
+    expect(screen.queryByText(/отправлены/)).toBeNull()
   })
 
   it('итоги года: пустой год засчитывает сразу и не говорит «отправлены»', async () => {

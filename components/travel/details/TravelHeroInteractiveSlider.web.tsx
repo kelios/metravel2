@@ -1,4 +1,5 @@
 import type { Travel } from '@/types/types';
+import type { SupportedLocale } from '@/i18n/config';
 import { View } from 'react-native';
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import Feather from '@expo/vector-icons/Feather';
@@ -52,6 +53,7 @@ export default function TravelHeroInteractiveSlider({
   onCloseFullscreen,
   safetyAuthorId,
   authorName,
+  authoredLocale,
 }: {
   galleryImages: GalleryImage[];
   photoArticle?: Pick<Travel, 'slug' | 'publication_status' | 'publish' | 'moderation'>;
@@ -73,6 +75,7 @@ export default function TravelHeroInteractiveSlider({
   /** Автор травела — автор его фото для жалобы в fullscreen (#2133). */
   safetyAuthorId?: number | string | null;
   authorName?: string | null;
+  authoredLocale?: SupportedLocale;
 }) {
   const { t } = useTranslation();
   const colors = useThemedColors();
@@ -184,6 +187,7 @@ export default function TravelHeroInteractiveSlider({
       onClose={onCloseFullscreen ?? noop}
       safetyAuthorId={safetyAuthorId}
       authorName={authorName}
+      authoredLocale={authoredLocale}
     />
     </>
   );

@@ -11,6 +11,7 @@ import {EditionAccordion,EditionIcon,scrollToAnchor} from './edition/EditionPart
 import CatalogueBackLink from './catalog/CatalogueBackLink.web';
 import {officialMuseumUrls} from './krakowMuseumOfficialSources';
 import {pageCountPhrase} from './edition/editionModel';
+import {useMuseumVisitMarks} from './useMuseumVisitMarks.web';
 
 const [readingFile,...printFiles]=[
   ['read','museumRead','museumReadHint'],
@@ -27,6 +28,8 @@ export default function MuseumPassportDetails({passport}:{passport:MuseumPasspor
   const t=useBookCopy();
   const searchId=useId();
   const [query,setQuery]=useState('');
+  const marks=useMuseumVisitMarks(passport);
+  const [confirmClear,setConfirmClear]=useState(false);
   const searchInput=useRef<HTMLInputElement>(null);
   const restoreSearchFocus=useRef(false);
   useLayoutEffect(()=>{
@@ -42,6 +45,7 @@ export default function MuseumPassportDetails({passport}:{passport:MuseumPasspor
     <span className="rbe-route-n">{formatNumber(museum.number)}</span>
     <div className="rbe-route-t">
       <a className="rbe-link" href={`${passport.read.uri}#page=${museum.page}`} onClick={previewOpened} lang="pl">{museum.title}</a>
+      {marks.ready&&<label><input type="checkbox" checked={marks.visited.has(museum.number)} onChange={event=>{setConfirmClear(false);marks.change(museum.number,event.currentTarget.checked);}}/>{t('museumVisited')} · <span lang="pl">{museum.title}</span></label>}
       {official&&<div><a className="rbe-link" href={official}>{t('museumOfficialSource')}<span className="rbe-sr"> · <span lang="pl">{museum.title}</span></span></a></div>}
     </div>
     <span className="rbe-route-p">{t('routePage',{page:formatNumber(museum.page)})}</span>
@@ -91,6 +95,12 @@ export default function MuseumPassportDetails({passport}:{passport:MuseumPasspor
       <section className="rbe-block" aria-labelledby="museum-contents-title">
         <h2 id="museum-contents-title">{t('contents')}</h2>
         <p className="rbe-lead">{t('museumAccessNote')}</p>
+        {marks.ready&&<div>
+          <p>{t('museumMarksLocal')}</p>
+          <p role="status">{t('museumMarksCount',{count:formatNumber(marks.visited.size),total:formatNumber(passport.museumCount)})}</p>
+          {marks.error&&<p role="alert">{t('museumMarksError')}</p>}
+          {confirmClear?<div><p>{t('museumMarksConfirm')}</p><button className="rbe-btn rbe-btn-outline rbe-btn-sm" type="button" onClick={()=>{marks.clear();setConfirmClear(false);}}>{t('museumMarksClear')}</button><button className="rbe-btn rbe-btn-outline rbe-btn-sm" type="button" onClick={()=>setConfirmClear(false)}>{t('bookPackCancel')}</button></div>:<button className="rbe-btn rbe-btn-outline rbe-btn-sm" type="button" disabled={!marks.visited.size} onClick={()=>setConfirmClear(true)}>{t('museumMarksReset')}</button>}
+        </div>}
         <ol className="rbe-route">{contents(passport.museums.slice(0,12))}</ol>
         {passport.museums.length>12&&<EditionAccordion title={t('museumShowAll',{count:formatNumber(passport.museumCount)})}>
           <label htmlFor={searchId}>{t('museumSearch')}</label>

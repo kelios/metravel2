@@ -65,6 +65,13 @@ describe('native seasonal palettes', () => {
     })
   })
 
+  it.each([false, true])('uses AA primary text contrast on base news/author surfaces (dark=%s)', isDark => {
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: 'ios' })
+    const colors = getThemedColors(isDark)
+    expect(contrast(colors.primaryText, colors.background)).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(colors.primaryText, colors.surface)).toBeGreaterThanOrEqual(4.5)
+  })
+
   it.each([false, true])('keeps existing web CSS variables/fallbacks for every season (dark=%s)', isDark => {
     Object.defineProperty(Platform, 'OS', { configurable: true, value: 'web' })
     for (const theme of SEASONAL_THEMES) {

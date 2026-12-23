@@ -1,3 +1,4 @@
+import {normalizeAnchorId,isCanonicalAnchorId} from '@/utils/htmlUtils'
 import { buildArticleEditorNativeHtml } from '@/components/article/articleEditorNativeHtml'
 
 const { JSDOM } = require('jsdom')
@@ -108,5 +109,41 @@ describe('bundled native toolbar accessibility', () => {
     const { dom } = fixture('compact', locale)
     try { expect(dom.window.document.querySelector('#toolbar .ql-bold').getAttribute('aria-label')).toBe(bold) }
     finally { dom.window.close() }
+  })
+})
+
+describe('Unicode anchor host/bridge contract (#5069)',()=>{
+  it.each([
+    ['  День  № 2 ','день-2'],
+    [' Zażółć   GĘŚLĄ jaźń! ','zażółć-gęślą-jaźń'],
+    [' Stop -- 3 _ East ','stop-3-_-east'],
+    ['東京  123','東京-123'],
+    ['...',''],
+  ])('normalizes %s once in the host, inserts only a canonical unique anchor', (raw,expected)=>{
+    expect(normalizeAnchorId(raw)).toBe(expected)
+    const {dom,root,messages,send}=fixture()
+    try{
+      const normalized=normalizeAnchorId(raw)
+      expect(isCanonicalAnchorId(normalized)).toBe(Boolean(expected))
+      send('document',{type:'insert-anchor',id:normalized})
+      if(expected){
+        expect(Array.from(root.querySelectorAll('[id]')).some((node:any)=>node.id===expected)).toBe(true)
+        send('window',{type:'insert-anchor',id:normalizeAnchorId(raw)})
+        expect(Array.from(root.querySelectorAll('[id]')).filter((node:any)=>node.id===expected)).toHaveLength(1)
+      }
+      expect(messages.some(message=>message.type==='anchor-insert-error')).toBe(true)
+      expect(root.querySelectorAll('#existing')).toHaveLength(1)
+    }finally{dom.window.close()}
+  })
+  it('rejects malformed or noncanonical bridge values instead of injecting HTML, and leaves persisted anchors unchanged',()=>{
+    const {dom,root,messages,send}=fixture()
+    try{
+      send('window',{type:'set-content',html:'<p>Text <span id="Legacy_ID">old</span></p>'})
+      const before=root.innerHTML
+      for(const id of [' A ','a--b','"><img src=x>',42,null])send('document',{type:'insert-anchor',id})
+      expect(root.innerHTML).toBe(before)
+      expect(root.querySelectorAll('#Legacy_ID')).toHaveLength(1)
+      expect(messages.filter(message=>message.type==='anchor-insert-error')).toHaveLength(5)
+    }finally{dom.window.close()}
   })
 })

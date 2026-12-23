@@ -18,7 +18,7 @@ module.exports = [
             lng: -4.025316,
             duration_min: 180,
             difficulty: 'medium',
-            tags: ['history', 'legend', 'citywalk', 'public-walk', 'architecture', 'religion', 'unesco', 'food'],
+            tags: ['first-visit', 'history', 'legend', 'citywalk', 'public-walk', 'architecture', 'religion', 'unesco', 'food'],
             pet_friendly: true,
         },
         storage_key: 'quest_toledo_three_cultures_v1',

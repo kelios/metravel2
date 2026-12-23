@@ -29,7 +29,7 @@ module.exports = [
             lng: 24.9815,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['history', 'citywalk', 'architecture', 'culture', 'palace', 'memory'],
+            tags: ['first-visit', 'history', 'citywalk', 'architecture', 'culture', 'legend'],
         },
         storage_key: 'quest_zheludok_palace_v1',
         intro: {

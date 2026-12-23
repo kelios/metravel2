@@ -1,3 +1,4 @@
+import { parseFiniteNumericDto } from '@/utils/finiteNumeric';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { programmaticMapMoveRemainingMs } from '@/components/MapPage/Map/programmaticMoveSignal';
 import {
@@ -24,10 +25,7 @@ type LeafletMapLike = {
   off?: (event: string, handler: () => void) => void;
 };
 
-const toFiniteNumber = (value: unknown): number | null => {
-  const next = Number(value);
-  return Number.isFinite(next) ? next : null;
-};
+const toFiniteNumber = parseFiniteNumericDto;
 
 export const readMapViewportSnapshot = (
   map: LeafletMapLike | null | undefined,

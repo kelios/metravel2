@@ -61,20 +61,11 @@ const WEB_SUPPORTED_UPLOAD_TYPES = new Set([
   'image/heif-sequence',
 ])
 
-// #1148: dropzone-хук и accept-карта живут в WebGalleryDropzoneControls,
-// который грузится через React.lazy. Вендор приходит из dropzoneVendor —
-// единственной точки sync-импорта react-dropzone (канон #765/leafletVendor):
-// прямой sync-импорт здесь или в WebDropzoneView делал вендора достижимым из
-// двух async-чанков, и Metro хойстил его обратно в web-__common.
-// safeLazy вместо сырого React.lazy: переживает транзиентный отказ Metro
-// async-require при гидратации, иначе контролы остались бы пустыми.
-const WebGalleryDropzoneControls = safeLazy(async () => {
-  const [vendor, mod] = await Promise.all([
-    import('@/utils/dropzoneVendor'),
-    import('./WebGalleryDropzoneControls'),
-  ])
-  return { default: mod.createWebGalleryDropzoneControls(vendor.useDropzone) }
-}, 'WebGalleryDropzoneControls', { retries: 2 })
+// #1148: the sole deferred dropzone entry supplies the bound web control.
+// The lazy boundary and retry count remain unchanged.
+const WebGalleryDropzoneControls = safeLazy(async () => ({
+  default: (await import('@/utils/dropzoneVendor')).WebGalleryDropzoneControls,
+}), 'WebGalleryDropzoneControls', { retries: 2 })
 
 const createRejectedGalleryItem = (
   file: File,

@@ -1,4 +1,5 @@
 export const messagesGenerated1 = {
+  "components.messages.ChatView.inputLimit": "Засталося {{remaining}} з {{limit}}",
   "app.tabs.messages.dlya_dostupa_k_soobscheniyam_neobhodimo_avto_df1d2208": "Для доступу да паведамленняў неабходна аўтарызавацца",
   "app.tabs.messages.lichnye_soobscheniya_18511fc1": "Асабістыя паведамленні",
   "app.tabs.messages.polzovatel_3baf520c": "Карыстальнік",
@@ -11,6 +12,7 @@ export const messagesGenerated1 = {
   "components.messages.ChatView.nazad_k_spisku_dialogov_292f1be1": "Назад да спісу дыялогаў",
   "components.messages.ChatView.otpravit_soobschenie_a91ab20b": "Адправіць паведамленне",
   "components.messages.ChatView.pole_vvoda_soobscheniya_ad55b6dc": "Поле ўводу паведамлення",
+  "components.messages.ChatView.historyLoadFailed": "Не ўдалося загрузіць гісторыю паведамленняў.",
   "components.messages.ChatView.failedDraft": "Неадпраўлены чарнавік. Паўтарыце адпраўку або выдаліце яго перад наступным паведамленнем.",
   "components.messages.ChatView.retryFailedDraft": "Паўтарыць адпраўку",
   "components.messages.ChatView.discardFailedDraft": "Выдаліць неадпраўлены чарнавік",
@@ -18,6 +20,9 @@ export const messagesGenerated1 = {
   "components.messages.ChatView.segodnya_df282097": "Сёння",
   "components.messages.ChatView.udalit_dialog_a1169aef": "Выдаліць дыялог",
   "components.messages.ChatView.vchera_c41c414f": "Учора",
+  "components.messages.MessageBubble.copySucceeded": "Тэкст скапіраваны",
+  "components.messages.MessageBubble.copyFailed": "Не ўдалося скапіяваць. Паспрабуйце вылучыць тэкст уручную.",
+  "components.messages.MessageBubble.openActions": "Дзеянні з паведамленнем",
   "components.messages.MessageBubble.kopirovat_649f5a88": "Капіяваць",
   "components.messages.MessageBubble.kopirovat_tekst_3a304b34": "Капіяваць тэкст",
   "components.messages.MessageBubble.otmena_udaleniya_soobscheniya_5b6b0d34": "Адмена выдалення паведамлення",

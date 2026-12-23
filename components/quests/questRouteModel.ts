@@ -43,6 +43,9 @@ export type QuestRouteRow = {
   /** «Обязательная точка · пройдена» — вторая строка строки листа. */
   detail: string
   visual: QuestStepVisual
+  role:QuestPointRole|null
+  done:boolean
+  postponed:boolean
   accessibilityLabel: string
 }
 
@@ -119,16 +122,10 @@ export function buildQuestRouteModel(input: BuildQuestRouteModelInput): QuestRou
 
   allSteps.forEach((step, stepIndex) => {
     const kind: QuestStepNavKind = isIntroStep(step) ? 'intro' : 'point'
-    const state: QuestStepNavState = resolveQuestStepNavState(
-      resolveQuestStepNavFlags({
-        stepId: step.id,
-        index: stepIndex,
-        currentIndex,
-        answers,
-        postponedStepIds,
-        showFinaleOnly,
-      }),
-    )
+    const flags=resolveQuestStepNavFlags({
+      stepId:step.id,index:stepIndex,currentIndex,answers,postponedStepIds,showFinaleOnly,
+    })
+    const state: QuestStepNavState = resolveQuestStepNavState(flags)
     const number = pointNumber(stepIndex)
     const role = step.pointRole ?? null
     const visual = resolveQuestStepVisualState({ state, kind, role, index: number, total, colors })
@@ -148,7 +145,7 @@ export function buildQuestRouteModel(input: BuildQuestRouteModelInput): QuestRou
         stateWord: questStepStateWord(state, kind),
         roleLabel,
         baseLabel,
-        visual,
+        visual,role,done:flags.done,postponed:flags.pending,
       }),
     )
   })
@@ -165,7 +162,7 @@ export function buildQuestRouteModel(input: BuildQuestRouteModelInput): QuestRou
       stateWord: questStepStateWord(finaleState, 'finale'),
       roleLabel: null,
       baseLabel: finaleVisual.accessibilityLabel,
-      visual: finaleVisual,
+      visual: finaleVisual,role:null,done:false,postponed:false,
     }),
   )
 
@@ -181,7 +178,7 @@ function buildRow({
   stateWord,
   roleLabel,
   baseLabel,
-  visual,
+  visual,role,done,postponed,
 }: {
   key: string
   kind: QuestStepNavKind
@@ -192,6 +189,9 @@ function buildRow({
   roleLabel: string | null
   baseLabel: string
   visual: QuestStepVisual
+  role:QuestPointRole|null
+  done:boolean
+  postponed:boolean
 }): QuestRouteRow {
   const detail = roleLabel
     ? i18nT('quests:components.quests.questRoute.rowDetail', { role: roleLabel, state: stateWord })
@@ -199,5 +199,16 @@ function buildRow({
   // Строка старта и финала уже называется «Старт квеста»/«Финал» — без повтора.
   let label = kind === 'point' ? i18nT('quests:components.quests.questStepState.withTitle', { title, label: baseLabel }) : baseLabel
   if (roleLabel) label = i18nT('quests:components.quests.questRoute.withRole', { label, role: roleLabel })
-  return { key, kind, stepIndex, numberLabel, title, detail, visual, accessibilityLabel: label }
+  return { key, kind, stepIndex, numberLabel, title, detail, visual,role,done,postponed,accessibilityLabel: label }
+}
+
+export type QuestRouteFilter='all'|'remaining'|'postponed'|'optional'
+/** Keep start/finale navigation, original route order and actual flags even when the current marker masks a postponed/done state. */
+export function filterQuestRouteRows(rows:readonly QuestRouteRow[],filter:QuestRouteFilter):QuestRouteRow[]{
+ return rows.filter(row=>{
+  if(filter==='all'||row.kind!=='point')return true
+  if(filter==='postponed')return row.postponed
+  if(filter==='optional')return row.role==='optional'
+  return !row.done&&row.role!=='optional'
+ })
 }

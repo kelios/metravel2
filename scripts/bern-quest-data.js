@@ -16,7 +16,7 @@ module.exports = [
             lng: 7.4522,
             duration_min: 100,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'citywalk', 'sculpture', 'architecture', 'tower', 'unesco', 'animals', 'religion', 'river', 'food'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'sculpture', 'architecture', 'tower', 'unesco', 'animals', 'religion', 'river', 'food'],
             pet_friendly: true,
         },
         storage_key: 'quest_bern_zytglogge_bear_v1',

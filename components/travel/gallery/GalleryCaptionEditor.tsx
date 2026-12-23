@@ -1,5 +1,5 @@
-import { useCallback, useRef, useState } from 'react'
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { AccessibilityInfo, ActivityIndicator, Platform, Pressable, StyleSheet, Text, TextInput, type TextInputInstance, View } from 'react-native'
 
 import { updateGalleryCaption } from '@/api/misc'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
@@ -24,15 +24,18 @@ export function GalleryCaptionEditor({
 }: GalleryCaptionEditorProps) {
   const colors = useThemedColors()
   const styles = createStyles(colors)
+  const inputRef = useRef<TextInputInstance | null>(null)
   const persistedCaptionRef = useRef(String(caption ?? '').trim())
   const currentCaptionRef = useRef(caption)
   const requestVersionRef = useRef(0)
   const [status, setStatus] = useState<SaveStatus>('idle')
+  const savingRef = useRef(false)
+  useEffect(() => () => { requestVersionRef.current += 1 }, [])
 
   currentCaptionRef.current = caption
 
   const persistCaption = useCallback(async () => {
-    if (disabled || !/^\d+$/.test(imageId)) return
+    if (disabled || savingRef.current || !/^\d+$/.test(imageId)) return
 
     const normalizedCaption = String(currentCaptionRef.current ?? '').trim().slice(0, 500)
     if (normalizedCaption === persistedCaptionRef.current) {
@@ -44,6 +47,7 @@ export function GalleryCaptionEditor({
 
     const requestVersion = requestVersionRef.current + 1
     requestVersionRef.current = requestVersion
+    savingRef.current = true
     setStatus('saving')
 
     try {
@@ -65,6 +69,8 @@ export function GalleryCaptionEditor({
       if (requestVersion === requestVersionRef.current) {
         setStatus('error')
       }
+    } finally {
+      if (requestVersion === requestVersionRef.current) savingRef.current = false
     }
   }, [disabled, imageId, onCaptionChange])
 
@@ -75,29 +81,47 @@ export function GalleryCaptionEditor({
     setStatus('idle')
   }, [onCaptionChange])
 
-  const statusContent = status === 'saving' ? (
-    <View style={styles.statusRow} testID={`gallery-caption-saving-${imageId}`}>
-      <ActivityIndicator size="small" color={colors.primary} />
-      <Text style={styles.helperText}>{i18nT('travel:components.travel.gallery.GalleryCaptionEditor.sohranyaem_4b4b5e54')}</Text>
+  const statusMessage = status === 'saving'
+    ? i18nT('travel:components.travel.gallery.GalleryCaptionEditor.sohranyaem_4b4b5e54')
+    : status === 'saved'
+      ? i18nT('travel:components.travel.gallery.GalleryCaptionEditor.sohraneno_3163b9b6')
+      : status === 'error'
+        ? i18nT('travel:components.travel.gallery.GalleryCaptionEditor.ne_sohraneno_povtorit_b0393149')
+        : ''
+  // TalkBack/RNW use a persistent live region; VoiceOver requires an explicit
+  // announcement. Neither path observes the character counter.
+  const previousStatusRef = useRef<SaveStatus>('idle')
+  useEffect(() => {
+    if (previousStatusRef.current === status) return
+    previousStatusRef.current = status
+    if (Platform.OS === 'ios' && statusMessage) AccessibilityInfo.announceForAccessibility(statusMessage)
+  }, [status, statusMessage])
+
+  const statusContent = (
+    <View style={styles.statusRow}>
+      {status === 'saving' ? <ActivityIndicator size="small" color={colors.primary} accessible={false} /> : null}
+      <Text accessibilityLiveRegion={Platform.OS === 'ios' ? 'none' : 'polite'}
+        style={status === 'saved' ? styles.savedText : status === 'error' ? styles.errorText : styles.helperText}
+        testID={`gallery-caption-status-${imageId}`}>
+        {statusMessage}
+      </Text>
+      {status === 'error' ? (
+        <Pressable accessibilityRole="button" disabled={disabled}
+          style={styles.retryButton}
+          accessibilityLabel={i18nT('travel:components.travel.gallery.GalleryCaptionEditor.povtorit_sohranenie_podpisi_00534e9d')}
+          onPress={() => { inputRef.current?.focus(); void persistCaption() }}
+          testID={`gallery-caption-retry-${imageId}`}>
+          <Text style={styles.helperText}>{i18nT('travel:components.travel.gallery.GalleryCaptionEditor.povtorit_sohranenie_podpisi_00534e9d')}</Text>
+        </Pressable>
+      ) : null}
+      {status === 'idle' ? <Text style={styles.helperText}>{caption.length}/500</Text> : null}
     </View>
-  ) : status === 'saved' ? (
-    <Text style={styles.savedText} testID={`gallery-caption-saved-${imageId}`}>{i18nT('travel:components.travel.gallery.GalleryCaptionEditor.sohraneno_3163b9b6')}</Text>
-  ) : status === 'error' ? (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={i18nT('travel:components.travel.gallery.GalleryCaptionEditor.povtorit_sohranenie_podpisi_00534e9d')}
-      onPress={() => void persistCaption()}
-      testID={`gallery-caption-retry-${imageId}`}
-    >
-      <Text style={styles.errorText}>{i18nT('travel:components.travel.gallery.GalleryCaptionEditor.ne_sohraneno_povtorit_b0393149')}</Text>
-    </Pressable>
-  ) : (
-    <Text style={styles.helperText}>{caption.length}/500</Text>
   )
 
   return (
     <View style={styles.container}>
       <TextInput
+        ref={inputRef}
         value={caption}
         onChangeText={handleChangeText}
         onBlur={() => void persistCaption()}
@@ -144,7 +168,9 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) => StyleSheet.
     flexDirection: 'row',
     alignItems: 'center',
     gap: DESIGN_TOKENS.spacing.xxs,
+    flexWrap: 'wrap',
   },
+  retryButton: { minHeight: 44, justifyContent: 'center', paddingHorizontal: DESIGN_TOKENS.spacing.sm },
   helperText: {
     color: colors.textMuted,
     fontSize: DESIGN_TOKENS.typography.sizes.xs,

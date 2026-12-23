@@ -1,4 +1,5 @@
 import React from 'react';
+import { wrapLongitude } from '@/utils/circularLongitude';
 
 /**
  * Служебные компоненты web-карты «Моих точек» внутри `MapContainer` react-leaflet
@@ -163,3 +164,41 @@ export const WebMapCenterReporter = ({
 
   return null;
 };
+
+/** Optional for a map task: Leaflet already supports arrow-key panning and
+ * +/- zoom. Expose that focusable surface by name, and read the actual
+ * center at confirmation time (not a potentially stale moveend snapshot). */
+export function WebMapKeyboardCenterPicker({ useMap, label, onReady }: {
+  useMap: () => { getCenter: () => { lat: number; lng: number }; getContainer: () => HTMLElement };
+  label: string;
+  onReady: (readCenter: (() => { lat: number; lng: number } | null) | null) => void;
+}) {
+  const map = useMap();
+  React.useEffect(() => {
+    if (!map) return;
+    const container = map.getContainer();
+    const previousLabel = container.getAttribute('aria-label');
+    const previousRole = container.getAttribute('role');
+    container.setAttribute('aria-label', label);
+    container.setAttribute('role', 'region');
+    let active = true;
+    onReady(() => {
+      if (!active || !container.isConnected) return null;
+      try {
+        const { lat, lng } = map.getCenter();
+        return Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng: wrapLongitude(lng) } : null;
+      } catch {
+        return null;
+      }
+    });
+    return () => {
+      active = false;
+      onReady(null);
+      if (previousLabel === null) container.removeAttribute('aria-label');
+      else container.setAttribute('aria-label', previousLabel);
+      if (previousRole === null) container.removeAttribute('role');
+      else container.setAttribute('role', previousRole);
+    };
+  }, [map, label, onReady]);
+  return null;
+}

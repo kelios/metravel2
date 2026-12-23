@@ -21,7 +21,7 @@ module.exports = [
             lng: 14.39825,
             duration_min: 180,
             difficulty: 'medium',
-            tags: ['citywalk', 'public-walk', 'history', 'architecture', 'legend', 'tower', 'castle', 'river', 'unesco'],
+            tags: ['first-visit', 'citywalk', 'public-walk', 'history', 'architecture', 'legend', 'tower', 'castle', 'river', 'unesco'],
             pet_friendly: true,
         },
         storage_key: 'quest_prague_old_town_v1',

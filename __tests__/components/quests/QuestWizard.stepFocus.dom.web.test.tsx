@@ -199,3 +199,15 @@ describe('QuestWizard web focus after moving between points (#3720)', () => {
     }
   })
 })
+
+it.each([{ tags: [] }, { tags: ['ticket-required'] }])('optional preparation does not gate quest start for $tags', async ({ tags }) => {
+  const { host, unmount } = await mountWizard({ tags })
+  try {
+    await activate(byTestId(host, 'quest-preparation-toggle')!)
+    await activate(byTestId(host, 'quest-preparation-water')!)
+    expect(byTestId(host, 'quest-preparation-water')?.getAttribute('aria-checked')).toBe('true')
+    expect(byTestId(host, 'quest-preparation-charge')?.getAttribute('aria-checked')).toBe('false')
+    await activate(byTestId(host, 'quest-intro-start')!)
+    expect(titleOf(host, 'Punkt stolica')).not.toBeNull()
+  } finally { await unmount() }
+})

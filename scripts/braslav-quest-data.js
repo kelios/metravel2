@@ -18,7 +18,7 @@ module.exports = [
             lng: 27.0418,
             duration_min: 130,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'citywalk', 'lake', 'architecture'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'lake', 'architecture'],
             pet_friendly: true,
         },
         storage_key: 'quest_braslav_mezh_ozyor_v1',

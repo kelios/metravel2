@@ -110,6 +110,7 @@ function captureMeasuredBudget(root,policy,report,measured,htmlRows,htmlDir,jsDi
   root = fs.realpathSync(root)
   const context = contextOf(root)
   const variant = assertReport(report,context)
+  require('./reviewedPerformanceBudgetMigration').verifyRecordedMigration(root,context.source_sha,report.growth)
   assert(htmlDir === path.join(root,'dist/prod') && jsDir === path.join(htmlDir,JS_PREFIX.slice(0,-1)))
   const files = Object.fromEntries(htmlRows)
   for (const {file,buf} of measured) {
@@ -259,6 +260,7 @@ function verifyStableRelease(root,dist,stage) {
     phase = 'REPORT'
     const report = readBoundReport(context,budget.reportSha256)
     assert(budget.variant === assertReport(report,context))
+    require('./reviewedPerformanceBudgetMigration').verifyRecordedMigration(root,context.source_sha,report.growth)
     validateFileRows(budget.files,report)
     phase = 'SOURCE_MARKER'
     const marker = json(read(path.join(stage,'.build-source.json'),4096))
@@ -295,6 +297,7 @@ function archiveStableNumericReleaseEvidence(worktree,archive,context,report,gra
     const policy = readStableNumericPolicy(worktree)
     if (!policy) return null // Explicit dry experiments are not published lineage.
     const variant = assertReport(report,context)
+  require('./reviewedPerformanceBudgetMigration').verifyRecordedMigration(worktree,context.source_sha,report.growth)
     const numeric = require('./granularNumericIdEvidence')
     const receiptBytes = read(path.join(context.layout.canonical_root,'.codex-temp/deploy',
       `stable-numeric-prepublication-${context.run_id}.json`),16*1024)

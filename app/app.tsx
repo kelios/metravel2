@@ -91,6 +91,19 @@ function AppDownloadScreen() {
 
           <View style={styles.ctaWrap}>
             <AppStoreButtons source="app_page" testID="app-page-store-buttons" />
+            {Platform.OS === 'web' && isWide ? (
+              <View style={styles.storeQr} testID="app-page-store-qr">
+                {(['ios', 'android'] as const).map(platform => (
+                  <View key={platform} style={styles.storeQrItem}>
+                    <Image source={{ uri: `/assets/images/app-store-${platform}-qr.svg` }} style={styles.storeQrImage}
+                      accessibilityLabel={platform === 'ios' ? i18nT('sharedStatic:appDownload.page.scanIos') : i18nT('sharedStatic:appDownload.page.scanAndroid')}
+                      testID={`app-page-store-qr-${platform}`} />
+                    <Caption color={colors.textMuted} align="center">{platform === 'ios'
+                      ? i18nT('sharedStatic:appDownload.appStore.label') : i18nT('sharedStatic:appDownload.googlePlay.label')}</Caption>
+                  </View>
+                ))}
+              </View>
+            ) : null}
             <Caption align="center" color={colors.textMuted} style={styles.platformNote}>
               {i18nT('sharedStatic:appDownload.page.platformNote')}</Caption>
           </View>
@@ -179,7 +192,12 @@ function AppDownloadScreen() {
             ))}
           </View>
 
-          <View style={styles.ctaWrap}>
+          <View style={styles.ctaWrap} testID="app-page-manual-update">
+            <Heading level={3} align="center" color={colors.text}>
+              {i18nT('sharedStatic:appDownload.page.manualUpdateTitle')}
+            </Heading>
+            <Body color={colors.textMuted}>{i18nT('sharedStatic:appDownload.page.manualUpdateVersion')}</Body>
+            <Body color={colors.textMuted}>{i18nT('sharedStatic:appDownload.page.manualUpdateInstructions')}</Body>
             <AppStoreButtons source="app_page" testID="app-page-store-buttons-bottom" />
           </View>
         </View>
@@ -226,6 +244,9 @@ const createStyles = (colors: ThemedColors) => {
       maxWidth: 560,
       marginTop: spacing.xs,
     },
+    storeQr: { flexDirection: 'row', justifyContent: 'center', gap: 20, marginVertical: 8 },
+    storeQrItem: { alignItems: 'center', gap: 4 },
+    storeQrImage: { width: 144, height: 144 },
     ctaWrap: {
       alignSelf: 'stretch' as const,
       alignItems: 'center' as const,

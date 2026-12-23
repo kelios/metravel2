@@ -21,6 +21,7 @@ export type LiveUserPosition = {
 }
 
 let currentPosition: LiveUserPosition | null = null
+let navigationFix: (LiveUserPosition & { accuracy?: number | null }) | null = null
 let lastFixReceivedAt = 0
 const listeners = new Set<(position: LiveUserPosition | null) => void>()
 
@@ -49,7 +50,7 @@ export function getLiveUserPositionFixAt(): number {
 export function publishLiveUserPosition(position: LiveUserPosition | null): void {
   currentPosition = position
   // Доступ к позиции потеряли — свежести больше нет, счётчик обнуляем.
-  if (position === null) lastFixReceivedAt = 0
+  if (position === null) { lastFixReceivedAt = 0; navigationFix = null }
   listeners.forEach((listener) => {
     try {
       listener(position)
@@ -60,6 +61,12 @@ export function publishLiveUserPosition(position: LiveUserPosition | null): void
 }
 
 /** Самая свежая известная позиция (или null, если её нет/потеряли доступ). */
+/** Latest accepted GPS fix for explicit local navigation; no persistence or render subscription. */
+export function recordLiveNavigationFix(position: LiveUserPosition & { accuracy?: number | null }): void {
+  navigationFix = position
+}
+export function getLiveNavigationFix() { return navigationFix }
+
 export function getLiveUserPosition(): LiveUserPosition | null {
   return currentPosition
 }
@@ -76,6 +83,7 @@ export function subscribeLiveUserPosition(
 /** Только для тестов: сброс модульного состояния между кейсами. */
 export function resetLiveUserPosition(): void {
   currentPosition = null
+  navigationFix = null
   lastFixReceivedAt = 0
   listeners.clear()
 }

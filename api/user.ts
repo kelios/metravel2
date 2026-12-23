@@ -205,8 +205,11 @@ const normalizeProfile = (profile: UserProfileDto): UserProfileDto => ({
 });
 
 // NOTE: apiClient.baseURL already includes `/api`, so endpoints here must be without it
-export const fetchUserProfile = async (userId: string | number): Promise<UserProfileDto> => {
-    const res = await apiClient.get<UserProfileDto>(`/user/${userId}/profile/`, LONG_TIMEOUT);
+export const fetchUserProfile = async (userId: string | number, authPublication?: import('@/utils/authTransition').AuthPublicationPermit): Promise<UserProfileDto> => {
+    const endpoint = `/user/${userId}/profile/`;
+    const res = authPublication
+        ? await apiClient.request<UserProfileDto>(endpoint, { method: 'GET', authPublication }, LONG_TIMEOUT)
+        : await apiClient.get<UserProfileDto>(endpoint, LONG_TIMEOUT);
     return normalizeProfile(res);
 };
 

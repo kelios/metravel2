@@ -8,19 +8,15 @@
 // fallbacks are development-only and must never mask production failures.
 
 import { apiClient, ApiError } from '@/api/client';
+import type { SettingsOwnerScope } from '@/utils/settingsOwnerScope';
+import { expectedOwnerHeaders } from '@/api/expectedOwnerRequest';
 import { resolveDevMockFlag } from '@/utils/devMockFlags';
 import { devWarn } from '@/utils/logger';
 import { serializeTripEnd, serializeTripStart } from '@/utils/tripDateTime';
 import { overnightBookingPayload } from '@/utils/overnightBooking';
 import { dayNumberPayload } from '@/utils/routePointDay';
 import { arrivalModePayload } from '@/utils/routePointArrivalMode';
-import { translate as i18nT } from '@/i18n';
-import {
-  MOCK_PLANNED_TRIPS,
-  MOCK_ROUTE_TEMPLATES,
-  MOCK_TRIP_SUGGESTIONS,
-  cloneTrip,
-} from '@/api/plannedTripsMock';
+import type { PlannedTripRepository, DevPlannedTripRepository } from '@/api/plannedTripRepository';
 import type {
   CommunityTripDto,
   Paginated,
@@ -45,410 +41,63 @@ import type {
   CreateTripInput,
   DecideSuggestionInput,
   InviteInput,
-  PlannedTrip,
   RoutePoint,
-  RouteTemplate,
   RsvpInput,
   SubmitReportInput,
   SuggestPointInput,
-  SuggestionStatus,
-  TripRouteElevation,
-  TripSuggestion,
   UpdateRouteInput,
   UpdateTripBikeTypeInput,
   UpdateTripInput,
   UpdateTripTransportInput,
 } from '@/api/plannedTripsTypes';
 
-// ── Мок-фолбэк ───────────────────────────────────────────────────────────────
-
+// Resolve the switch before any call, including an invalid production configuration.
 const USE_MOCK = resolveDevMockFlag({
   name: 'EXPO_PUBLIC_TRIPS_MOCK',
   value: process.env.EXPO_PUBLIC_TRIPS_MOCK,
 });
 
-const shouldFallbackToMock = (error: unknown): boolean => {
-  if (USE_MOCK) return true;
-  if (!__DEV__) return false;
-  return error instanceof ApiError && [0, 404, 501].includes(error.status);
+let devRepository: Promise<DevPlannedTripRepository> | undefined;
+const getDevRepository = () => {
+  if (!__DEV__ && process.env.NODE_ENV !== 'test') throw new Error('Dev trip repository is not available');
+  // No fixture state or mock module initialized in production.
+  return devRepository ??= Promise.resolve(import('@/api/plannedTripsMockRepository'))
+    .then(({ createDevPlannedTripRepository }) => createDevPlannedTripRepository())
+    .catch(error => { devRepository = undefined; throw error; });
 };
 
-// In-memory мок-стор: мутации в DEV видны до перезагрузки страницы.
-const hasDevFixtures = __DEV__ || process.env.NODE_ENV === 'test';
-const mockStore: PlannedTrip[] = hasDevFixtures ? MOCK_PLANNED_TRIPS.map(cloneTrip) : [];
-const mockSuggestions: TripSuggestion[] = hasDevFixtures ? MOCK_TRIP_SUGGESTIONS.map((s) => ({
-  ...s,
-  point: { ...s.point },
-})) : [];
-let mockIdSeq = 9000;
+const shouldFallbackToMock = (error: unknown): boolean =>
+  __DEV__ && error instanceof ApiError && [0, 404, 501].includes(error.status);
 
-const findMock = (tripId: number | string): PlannedTrip | undefined =>
-  mockStore.find((t) => String(t.id) === String(tripId));
-
-// Геометрия, сводка и routingState описывают один конкретный расчёт. После
-// правки точек/транспорта/велопрофиля мок не умеет перестроить его и обязан
-// сбросить все три поля вместе, иначе UI показывает старую дорогу как новую.
-const clearMockRouteCalculation = (trip: PlannedTrip): void => {
-  trip.routeGeometry = null;
-  trip.routeSummary = null;
-  trip.routingState = null;
+type Fallback<T> = {
+  label: string;
+  // Some endpoints used a fixture only if the corresponding trip existed.
+  preserveMissingError?: boolean;
+  run?: (repo: DevPlannedTripRepository) => Promise<T>;
 };
-
-const matchesCommunity = (
-  trip: PlannedTrip,
-  filters?: CommunityTripsFilters,
-): boolean => {
-  if (!trip.publishedToCommunity) return false;
-  if (!filters) return true;
-  if (filters.transport && trip.transport !== filters.transport) return false;
-  if (filters.region && trip.region !== filters.region) return false;
-  const dist = trip.routeSummary?.distanceKm ?? 0;
-  if (filters.minDistanceKm != null && dist < filters.minDistanceKm) return false;
-  if (filters.maxDistanceKm != null && dist > filters.maxDistanceKm) return false;
-  return true;
-};
-
-// ── Fetch ─────────────────────────────────────────────────────────────────────
-
-/** Поездки, где текущий пользователь организатор или участник (bare array). */
-export async function fetchMyPlannedTrips(): Promise<PlannedTrip[]> {
-  if (USE_MOCK) return mockStore.map(cloneTrip);
-  try {
-    const res = await apiClient.get<PlannedTripDto[]>('/trips/planned/me/');
-    return unwrap(res).map(mapTrip);
-  } catch (error) {
-    if (shouldFallbackToMock(error)) {
-      devWarn('[planned-trips] my trips → mock fallback');
-      return mockStore.map(cloneTrip);
-    }
-    throw error;
-  }
-}
-export async function fetchPlannedTrip(
-  tripId: number | string,
-): Promise<PlannedTrip> {
-  if (USE_MOCK) {
-    const trip = findMock(tripId);
-    if (!trip) throw new ApiError(404, 'Trip not found');
-    return cloneTrip(trip);
-  }
-  try {
-    const dto = await apiClient.get<PlannedTripDto>(`/trips/planned/${tripId}/`);
-    return mapTrip(dto);
-  } catch (error) {
-    if (shouldFallbackToMock(error)) {
-      const trip = findMock(tripId);
-      if (trip) {
-        devWarn('[planned-trips] detail → mock fallback');
-        return cloneTrip(trip);
-      }
-    }
-    throw error;
-  }
-}
-/** Каталог опубликованных маршрутов сообщества (public-trips community_route). */
-export async function fetchCommunityTrips(
-  filters?: CommunityTripsFilters,
-): Promise<PlannedTrip[]> {
-  if (USE_MOCK) {
-    return mockStore.filter((t) => matchesCommunity(t, filters)).map(cloneTrip);
-  }
-  try {
-    const params = new URLSearchParams({ content_type: 'community_route' });
-    if (filters?.transport)
-      params.set('transport_mode', transportToBe(filters.transport));
-    if (filters?.region) params.set('region', filters.region);
-    // С сессией (#2134): бэк исключает поездки заблокированных организаторов только
-    // для вошедшего (`trips/views.py:1539`); 401 apiClient сам повторяет без токена.
-    const res = await apiClient.get<Paginated<CommunityTripDto>>(
-      `/public-trips/?${params.toString()}`,
-    );
-    return unwrap(res).map(mapCommunityTrip);
-  } catch (error) {
-    if (shouldFallbackToMock(error)) {
-      devWarn('[planned-trips] community → mock fallback');
-      return mockStore.filter((t) => matchesCommunity(t, filters)).map(cloneTrip);
-    }
-    throw error;
-  }
-}
-
-// Высоты не мокаются: выдуманный профиль неотличим от настоящего, поэтому в
-// mock-режиме и на маршруте без ORS-полилинии график просто не показывается.
-const unavailableRouteElevation = (): TripRouteElevation => ({
-  status: 'unavailable',
-  provider: 'unknown',
-  ascentM: null,
-  descentM: null,
-  preview: null,
-  geometry: null,
-  calculatedAt: null,
-});
-
-/** Кэшированная сводка маршрута: высоты и 3D-полилиния появляются после ORS-расчёта. */
-export async function fetchTripRouteElevation(
-  tripId: number | string,
-): Promise<TripRouteElevation> {
-  if (USE_MOCK) return unavailableRouteElevation();
-  const dto = await apiClient.get<TripRouteSummaryDto>(
-    `/trips/${tripId}/route-summary/`,
-  );
-  return mapTripRouteElevation(dto);
-}
-
-/**
- * Пересчёт сводки через ORS с запросом высот (только владелец). Нужен потому, что
- * сохранение маршрута кладёт сводку без ascent/descent и без полилинии.
- */
-export async function refreshTripRouteElevation(
-  tripId: number | string,
-): Promise<TripRouteElevation> {
-  if (USE_MOCK) return unavailableRouteElevation();
-  const dto = await apiClient.post<TripRouteSummaryDto>(
-    `/trips/${tripId}/route-summary/`,
-    { provider: 'ors', force_refresh: true },
-  );
-  return mapTripRouteElevation(dto);
-}
-
-export async function fetchRouteTemplates(): Promise<RouteTemplate[]> {
-  if (USE_MOCK) return MOCK_ROUTE_TEMPLATES;
-  try {
-    const res = await apiClient.get<RouteTemplateDto[]>(
-      '/trips/route-templates/',
-    );
-    return unwrap(res).map(mapTemplate);
-  } catch (error) {
-    if (shouldFallbackToMock(error)) {
-      devWarn('[planned-trips] templates → mock fallback');
-      return MOCK_ROUTE_TEMPLATES;
-    }
-    throw error;
-  }
-}
-
-export async function fetchTripSuggestions(
-  tripId: number | string,
-): Promise<TripSuggestion[]> {
-  if (USE_MOCK) {
-    return mockSuggestions.filter((s) => String(s.tripId) === String(tripId));
-  }
-  try {
-    const res = await apiClient.get<Paginated<TripSuggestionDto>>(
-      `/trip-route-suggestions/?trip=${tripId}`,
-    );
-    return unwrap(res).map(mapSuggestion);
-  } catch (error) {
-    if (shouldFallbackToMock(error)) {
-      devWarn('[planned-trips] suggestions → mock fallback');
-      return mockSuggestions.filter((s) => String(s.tripId) === String(tripId));
-    }
-    throw error;
-  }
-}
-
-// ── Мутации ─────────────────────────────────────────────────────────────────
 
 /**
  * #1838: конец сериализуется относительно уже собранного старта, а не сырого
  * поля формы — у поездки на одну дату конец обязан совпасть со стартом
  * моментом, иначе бэкенд отвергнет `end_at < start_at`.
  */
-const endDatePayload = (
-  endDate: string | null | undefined,
-  startPayload: string,
-): string | null => {
-  const end = endDate?.trim();
-  return end ? serializeTripEnd(end, startPayload) : null;
-};
+type TripCommonInput = Pick<CreateTripInput,
+  'title' | 'description' | 'startDate' | 'endDate' | 'startTime' | 'visibility' | 'seatsTotal' | 'transport'>;
 
-const buildMockTrip = (input: CreateTripInput): PlannedTrip => {
-  mockIdSeq += 1;
+const serializeTripCommonFields = (input: TripCommonInput) => {
+  const startPayload = serializeTripStart(input.startDate, input.startTime);
+  const end = input.endDate?.trim();
   return {
-    id: mockIdSeq,
-    slug: String(mockIdSeq),
     title: input.title,
     description: input.description,
-    startDate: input.startDate,
-    endDate: input.endDate?.trim() || null,
-    startTime: input.startTime,
-    transport: input.transport,
-    bikeType: 'regular',
-    visibility: input.visibility,
-    seatsTotal: input.seatsTotal,
-    startPoint: input.startPoint,
-    status: 'planning',
-    organizer: { id: 0, name: i18nT('errorsStatic:api.plannedTrips.currentUser'), avatarUrl: null },
-    route: input.startPoint ? [input.startPoint] : [],
-    routeGeometry: null,
-    routeSummary: null,
-    routingState: null,
-    participants: [
-      { id: 0, name: i18nT('errorsStatic:api.plannedTrips.currentUser'), avatarUrl: null, rsvp: 'going', role: 'organizer' },
-    ],
-    coverUrl: null,
-    region: input.startPoint?.name ?? '',
-    publishedToCommunity: false,
-    report: null,
-    isOwner: true,
-    myRsvp: 'going',
-    createdAt: new Date().toISOString(),
+    start_date: startPayload,
+    // Both create omission and explicit update clearing mean one date.
+    end_date: end ? serializeTripEnd(end, startPayload) : null,
+    is_public: input.visibility === 'public',
+    max_participants: input.seatsTotal,
+    transport_mode: transportToBe(input.transport),
   };
 };
-
-export async function createTrip(input: CreateTripInput): Promise<PlannedTrip> {
-  const coords = input.startPoint?.coordinates ?? null;
-  const startPayload = serializeTripStart(input.startDate, input.startTime);
-  const body = {
-    title: input.title,
-    description: input.description,
-    start_date: startPayload,
-    // #1838: конец шлётся всегда — null означает «поездка на одну дату», и
-    // пропуск поля не отличался бы от «конец не меняли».
-    end_date: endDatePayload(input.endDate, startPayload),
-    status: 'planned',
-    is_public: input.visibility === 'public',
-    max_participants: input.seatsTotal,
-    transport_mode: transportToBe(input.transport),
-    start_point_name: input.startPoint?.name ?? '',
-    start_lat: coords ? coords[1] : null,
-    start_lng: coords ? coords[0] : null,
-    create_telegram_group: input.createTelegramGroup ?? false,
-  };
-  if (USE_MOCK) {
-    const trip = buildMockTrip(input);
-    mockStore.unshift(trip);
-    return cloneTrip(trip);
-  }
-  try {
-    const dto = await apiClient.post<PlannedTripDto>('/trips/planned/', body);
-    return mapTrip(dto);
-  } catch (error) {
-    if (shouldFallbackToMock(error)) {
-      devWarn('[planned-trips] create → mock fallback');
-      const trip = buildMockTrip(input);
-      mockStore.unshift(trip);
-      return cloneTrip(trip);
-    }
-    throw error;
-  }
-}
-
-export async function updatePlannedTrip(input: UpdateTripInput): Promise<PlannedTrip> {
-  const startPayload = serializeTripStart(input.startDate, input.startTime);
-  const body = {
-    title: input.title,
-    description: input.description,
-    start_date: startPayload,
-    end_date: endDatePayload(input.endDate, startPayload),
-    is_public: input.visibility === 'public',
-    max_participants: input.seatsTotal,
-    transport_mode: transportToBe(input.transport),
-    cover_url: input.coverUrl,
-  };
-
-  if (USE_MOCK) {
-    const trip = findMock(input.tripId);
-    if (!trip) throw new ApiError(404, 'Trip not found');
-    const transportChanged = trip.transport !== input.transport;
-    trip.title = input.title;
-    trip.description = input.description;
-    trip.startDate = input.startDate;
-    trip.endDate = input.endDate?.trim() || null;
-    trip.startTime = input.startTime;
-    trip.transport = input.transport;
-    trip.visibility = input.visibility;
-    trip.seatsTotal = input.seatsTotal;
-    trip.coverUrl = input.coverUrl;
-    if (transportChanged) clearMockRouteCalculation(trip);
-    return cloneTrip(trip);
-  }
-
-  try {
-    const dto = await apiClient.patch<PlannedTripDto>(
-      `/trips/planned/${input.tripId}/`,
-      body,
-    );
-    return mapTrip(dto);
-  } catch (error) {
-    if (shouldFallbackToMock(error)) {
-      devWarn('[planned-trips] update → mock fallback');
-      const trip = findMock(input.tripId);
-      if (trip) {
-        const transportChanged = trip.transport !== input.transport;
-        trip.title = input.title;
-        trip.description = input.description;
-        trip.startDate = input.startDate;
-        trip.endDate = input.endDate?.trim() || null;
-        trip.startTime = input.startTime;
-        trip.transport = input.transport;
-        trip.visibility = input.visibility;
-        trip.seatsTotal = input.seatsTotal;
-        trip.coverUrl = input.coverUrl;
-        if (transportChanged) clearMockRouteCalculation(trip);
-        return cloneTrip(trip);
-      }
-    }
-    throw error;
-  }
-}
-
-export async function updatePlannedTripTransport(
-  input: UpdateTripTransportInput,
-): Promise<PlannedTrip> {
-  if (USE_MOCK) {
-    const trip = findMock(input.tripId);
-    if (!trip) throw new ApiError(404, 'Trip not found');
-    const transportChanged = trip.transport !== input.transport;
-    trip.transport = input.transport;
-    if (transportChanged) clearMockRouteCalculation(trip);
-    return cloneTrip(trip);
-  }
-
-  const dto = await apiClient.patch<PlannedTripDto>(
-    `/trips/planned/${input.tripId}/`,
-    { transport_mode: transportToBe(input.transport) },
-  );
-  return mapTrip(dto);
-}
-
-// Тип велосипеда меняет профиль ORS на бэке: маршрут перестраивается тем же
-// PATCH, отдельный rebuild-запрос не нужен.
-export async function updatePlannedTripBikeType(
-  input: UpdateTripBikeTypeInput,
-): Promise<PlannedTrip> {
-  if (USE_MOCK) {
-    const trip = findMock(input.tripId);
-    if (!trip) throw new ApiError(404, 'Trip not found');
-    const bikeTypeChanged = trip.bikeType !== input.bikeType;
-    trip.bikeType = input.bikeType;
-    if (bikeTypeChanged) clearMockRouteCalculation(trip);
-    return cloneTrip(trip);
-  }
-
-  const dto = await apiClient.patch<PlannedTripDto>(
-    `/trips/planned/${input.tripId}/`,
-    { bike_type: input.bikeType },
-  );
-  return mapTrip(dto);
-}
-
-export async function deletePlannedTrip(tripId: number | string): Promise<{ id: number }> {
-  if (USE_MOCK) {
-    const index = mockStore.findIndex((trip) => String(trip.id) === String(tripId));
-    if (index < 0) throw new ApiError(404, 'Trip not found');
-    const [removed] = mockStore.splice(index, 1);
-    for (let i = mockSuggestions.length - 1; i >= 0; i -= 1) {
-      if (String(mockSuggestions[i].tripId) === String(tripId)) {
-        mockSuggestions.splice(i, 1);
-      }
-    }
-    return { id: removed.id };
-  }
-
-  await apiClient.delete<null>(`/trips/${tripId}/`);
-  return { id: Number(tripId) };
-}
 
 /**
  * Полный PUT маршрута атомарный: поле точки, которого нет в payload, бэкенд
@@ -469,17 +118,70 @@ export const ROUTE_POINT_PUT_KEYS = {
   arrivalMode: ['arrival_mode'],
 } as const satisfies Record<keyof RoutePoint, readonly string[]>;
 
-export async function updateTripRoute(input: UpdateRouteInput): Promise<PlannedTrip> {
-  if (USE_MOCK) {
-    const trip = findMock(input.tripId);
-    if (!trip) throw new ApiError(404, 'Trip not found');
-    trip.route = input.route;
-    // Движка маршрутизации у мока нет, а старый расчёт описывает уже другие
-    // точки: честнее отдать пустые поля до живого превью (#1490).
-    clearMockRouteCalculation(trip);
-    return cloneTrip(trip);
-  }
-  try {
+const remoteRepository: PlannedTripRepository = {
+  async fetchMyPlannedTrips() {
+    const res = await apiClient.get<PlannedTripDto[]>('/trips/planned/me/');
+    return unwrap(res).map(mapTrip);
+  },
+  async fetchPlannedTrip(tripId) {
+    const dto = await apiClient.get<PlannedTripDto>(`/trips/planned/${tripId}/`);
+    return mapTrip(dto);
+  },
+  async fetchCommunityTrips(filters) {
+    const params = new URLSearchParams({ content_type: 'community_route' });
+    if (filters?.transport) params.set('transport_mode', transportToBe(filters.transport));
+    if (filters?.region) params.set('region', filters.region);
+    // Session is required to exclude blocked authors (#2134), as before.
+    const res = await apiClient.get<Paginated<CommunityTripDto>>(`/public-trips/?${params.toString()}`);
+    return unwrap(res).map(mapCommunityTrip);
+  },
+  async fetchTripRouteElevation(tripId) {
+    const dto = await apiClient.get<TripRouteSummaryDto>(`/trips/${tripId}/route-summary/`);
+    return mapTripRouteElevation(dto);
+  },
+  async refreshTripRouteElevation(tripId) {
+    const dto = await apiClient.post<TripRouteSummaryDto>(`/trips/${tripId}/route-summary/`, { provider: 'ors', force_refresh: true });
+    return mapTripRouteElevation(dto);
+  },
+  async fetchRouteTemplates() {
+    const res = await apiClient.get<RouteTemplateDto[]>('/trips/route-templates/');
+    return unwrap(res).map(mapTemplate);
+  },
+  async fetchTripSuggestions(tripId) {
+    const res = await apiClient.get<Paginated<TripSuggestionDto>>(`/trip-route-suggestions/?trip=${tripId}`);
+    return unwrap(res).map(mapSuggestion);
+  },
+  async createTrip(input) {
+    const coords = input.startPoint?.coordinates ?? null;
+    const body = {
+      ...serializeTripCommonFields(input),
+      status: 'planned',
+      start_point_name: input.startPoint?.name ?? '',
+      start_lat: coords ? coords[1] : null,
+      start_lng: coords ? coords[0] : null,
+      create_telegram_group: input.createTelegramGroup ?? false,
+    };
+    const dto = await apiClient.post<PlannedTripDto>('/trips/planned/', body);
+    return mapTrip(dto);
+  },
+  async updatePlannedTrip(input) {
+    const body = { ...serializeTripCommonFields(input), cover_url: input.coverUrl };
+    const dto = await apiClient.patch<PlannedTripDto>(`/trips/planned/${input.tripId}/`, body);
+    return mapTrip(dto);
+  },
+  async updatePlannedTripTransport(input) {
+    const dto = await apiClient.patch<PlannedTripDto>(`/trips/planned/${input.tripId}/`, { transport_mode: transportToBe(input.transport) });
+    return mapTrip(dto);
+  },
+  async updatePlannedTripBikeType(input) {
+    const dto = await apiClient.patch<PlannedTripDto>(`/trips/planned/${input.tripId}/`, { bike_type: input.bikeType });
+    return mapTrip(dto);
+  },
+  async deletePlannedTrip(tripId) {
+    await apiClient.delete<null>(`/trips/${tripId}/`);
+    return { id: Number(tripId) };
+  },
+  async updateTripRoute(input) {
     // #1303: порядок нумеруется с единицы. Развёрнутый бэкенд подставляет вместо
     // falsy `order: 0` собственный номер (`order or index + 1`), поэтому первая
     // точка получала тот же order, что и вторая, и весь PUT падал на
@@ -508,158 +210,51 @@ export async function updateTripRoute(input: UpdateRouteInput): Promise<PlannedT
       { points },
     );
     return mapTrip(dto);
-  } catch (error) {
-    if (shouldFallbackToMock(error)) {
-      devWarn('[planned-trips] route → mock fallback');
-      const trip = findMock(input.tripId);
-      if (trip) {
-        trip.route = input.route;
-        clearMockRouteCalculation(trip);
-        return cloneTrip(trip);
-      }
-    }
-    throw error;
-  }
-}
-
-export async function setRsvp(input: RsvpInput): Promise<PlannedTrip> {
-  if (USE_MOCK) {
-    const trip = findMock(input.tripId);
-    if (!trip) throw new ApiError(404, 'Trip not found');
-    trip.myRsvp = input.rsvp;
-    const me = trip.participants.find((p) => p.id === 0);
-    if (me) me.rsvp = input.rsvp;
-    else
-      trip.participants.push({
-        id: 0,
-        name: i18nT('errorsStatic:api.plannedTrips.currentUser'),
-        avatarUrl: null,
-        rsvp: input.rsvp,
-        role: 'participant',
-      });
-    return cloneTrip(trip);
-  }
-  try {
+  },
+  async setRsvp(input) {
     const status = input.rsvp === 'declined' ? 'declined' : 'accepted';
     await apiClient.post(`/trips/planned/${input.tripId}/rsvp/`, { status });
     return fetchPlannedTrip(input.tripId);
-  } catch (error) {
-    if (shouldFallbackToMock(error)) {
-      devWarn('[planned-trips] rsvp → mock fallback');
-      const trip = findMock(input.tripId);
-      if (trip) {
-        trip.myRsvp = input.rsvp;
-        return cloneTrip(trip);
-      }
-    }
-    throw error;
-  }
-}
-
-export async function inviteParticipants(input: InviteInput): Promise<{ invited: number }> {
-  if (USE_MOCK) return { invited: input.userIds.length };
-  try {
-    const res = await apiClient.post<{ invited?: number }>(
+  },
+  async inviteParticipants(input, scope) {
+    // No fallback or fake success when the server omits acknowledgement.
+    scope.beforeFetch();
+    const res = await apiClient.request<{ invited?: number }>(
       `/trips/planned/${input.tripId}/invite/`,
-      { user_ids: input.userIds },
+      { method: 'POST', body: JSON.stringify({ user_ids: input.userIds }),
+        beforeFetch: scope.beforeFetch, scopedMutation: true, headers: expectedOwnerHeaders(scope.owner) },
     );
-    return { invited: res?.invited ?? input.userIds.length };
-  } catch (error) {
-    if (!shouldFallbackToMock(error)) throw error;
-    devWarn('[planned-trips] invite → mock fallback');
-  }
-  return { invited: input.userIds.length };
-}
-
-export async function suggestPoint(input: SuggestPointInput): Promise<TripSuggestion> {
-  const mockResult = (): TripSuggestion => {
-    mockIdSeq += 1;
-    const suggestion: TripSuggestion = {
-      id: mockIdSeq,
-      tripId: input.tripId,
-      author: { id: 0, name: i18nT('errorsStatic:api.plannedTrips.currentUser'), avatarUrl: null },
-      point: { id: `s-${mockIdSeq}`, ...input.point },
-      status: 'pending',
-      createdAt: new Date().toISOString(),
-    };
-    mockSuggestions.unshift(suggestion);
-    return suggestion;
-  };
-  if (USE_MOCK) return mockResult();
-  try {
-    const coords = input.point.coordinates ?? null;
-    const dto = await apiClient.post<TripSuggestionDto>(
-      '/trip-route-suggestions/',
-      {
-        trip: input.tripId,
-        point_type: pointTypeToBe(input.point.type),
-        travel: input.point.placeId,
-        title: input.point.name,
-        description: input.point.description ?? '',
-        lat: coords ? coords[1] : null,
-        lng: coords ? coords[0] : null,
-      },
-    );
-    return mapSuggestion(dto);
-  } catch (error) {
-    if (shouldFallbackToMock(error)) {
-      devWarn('[planned-trips] suggest → mock fallback');
-      return mockResult();
+    scope.beforeFetch();
+    if (typeof res?.invited !== 'number' || !Number.isInteger(res.invited)
+      || res.invited < 0 || res.invited > input.userIds.length) {
+      throw new Error('Invalid invitation acknowledgement');
     }
-    throw error;
-  }
-}
-
-export async function decideSuggestion(
-  input: DecideSuggestionInput,
-): Promise<{ id: number; status: SuggestionStatus }> {
-  const status: SuggestionStatus =
-    input.decision === 'approve' ? 'approved' : 'rejected';
-  if (USE_MOCK) {
-    const s = mockSuggestions.find((x) => x.id === input.suggestionId);
-    if (s) s.status = status;
-    return { id: input.suggestionId, status };
-  }
-  try {
-    await apiClient.patch(`/trip-route-suggestions/${input.suggestionId}/`, {
-      status,
-      rejection_reason: '',
+    return { invited: res.invited };
+  },
+  async suggestPoint(input) {
+    const coords = input.point.coordinates ?? null;
+    const dto = await apiClient.post<TripSuggestionDto>('/trip-route-suggestions/', {
+      trip: input.tripId,
+      point_type: pointTypeToBe(input.point.type),
+      travel: input.point.placeId,
+      title: input.point.name,
+      description: input.point.description ?? '',
+      lat: coords ? coords[1] : null,
+      lng: coords ? coords[0] : null,
     });
-  } catch (error) {
-    if (!shouldFallbackToMock(error)) throw error;
-    devWarn('[planned-trips] decide-suggestion → mock fallback');
-    const s = mockSuggestions.find((x) => x.id === input.suggestionId);
-    if (s) s.status = status;
-  }
-  return { id: input.suggestionId, status };
-}
-
-export async function submitTripReport(input: SubmitReportInput): Promise<PlannedTrip> {
-  const applyMock = (): PlannedTrip => {
-    const trip = findMock(input.tripId);
-    if (!trip) throw new ApiError(404, 'Trip not found');
-    trip.status = 'completed';
-    trip.publishedToCommunity = input.publishToCommunity;
-    trip.report = {
+    return mapSuggestion(dto);
+  },
+  async decideSuggestion(input) {
+    const status = input.decision === 'approve' ? 'approved' : 'rejected';
+    await apiClient.patch(`/trip-route-suggestions/${input.suggestionId}/`, { status, rejection_reason: '' });
+    return { id: input.suggestionId, status };
+  },
+  async submitTripReport(input) {
+    const report = await apiClient.post<TripReportDto>(`/trips/${input.tripId}/complete/`, {
       summary: input.summary,
-      photoUrls: input.photoUrls,
-      gpxUrl: input.gpxUrl,
-      visitedPlaceIds: input.visitedPlaceIds,
-      published: input.publishToCommunity,
-      publishedAt: input.publishToCommunity ? new Date().toISOString() : null,
-    };
-    return cloneTrip(trip);
-  };
-  if (USE_MOCK) return applyMock();
-  try {
-    const report = await apiClient.post<TripReportDto>(
-      `/trips/${input.tripId}/complete/`,
-      {
-        summary: input.summary,
-        visited_place_ids: input.visitedPlaceIds,
-        publish_to_catalog: input.publishToCommunity,
-      },
-    );
+      visited_place_ids: input.visitedPlaceIds,
+      publish_to_catalog: input.publishToCommunity,
+    });
     const trip = await fetchPlannedTrip(input.tripId);
     const published = !!report.published_route;
     return {
@@ -670,16 +265,75 @@ export async function submitTripReport(input: SubmitReportInput): Promise<Planne
         summary: report.summary ?? input.summary,
         photoUrls: [],
         gpxUrl: report.published_route?.url ?? null,
-        visitedPlaceIds: (report.visited_places ?? []).map((v) => v.id),
+        visitedPlaceIds: (report.visited_places ?? []).map(v => v.id),
         published,
         publishedAt: report.published_at ?? null,
       },
     };
+  },
+};
+
+/** Preserve the historical per-endpoint fallback matrix; production always propagates the actual failure. */
+async function run<T>(
+  operation: (repo: PlannedTripRepository) => Promise<T>,
+  fallback?: Fallback<T>,
+): Promise<T> {
+  if (USE_MOCK) return operation(await getDevRepository());
+  try {
+    return await operation(remoteRepository);
   } catch (error) {
-    if (shouldFallbackToMock(error)) {
-      devWarn('[planned-trips] report → mock fallback');
-      return applyMock();
+    if (!fallback || !shouldFallbackToMock(error)) throw error;
+    const repo = await getDevRepository();
+    try {
+      const result = await (fallback.run ?? operation)(repo);
+      devWarn(`[planned-trips] ${fallback.label} → mock fallback`);
+      return result;
+    } catch (mockError) {
+      if (fallback.preserveMissingError && mockError instanceof ApiError && mockError.status === 404) throw error;
+      throw mockError;
     }
-    throw error;
   }
 }
+
+export const fetchMyPlannedTrips = () => run(repo => repo.fetchMyPlannedTrips(), { label: 'my trips' });
+export const fetchPlannedTrip = (tripId: number | string) =>
+  run(repo => repo.fetchPlannedTrip(tripId), { label: 'detail', preserveMissingError: true });
+export const fetchCommunityTrips = (filters?: CommunityTripsFilters) =>
+  run(repo => repo.fetchCommunityTrips(filters), { label: 'community' });
+
+// Elevation is not fabricated, and these real endpoints never fall back.
+export const fetchTripRouteElevation = (tripId: number | string) => run(repo => repo.fetchTripRouteElevation(tripId));
+export const refreshTripRouteElevation = (tripId: number | string) => run(repo => repo.refreshTripRouteElevation(tripId));
+export const fetchRouteTemplates = () => run(repo => repo.fetchRouteTemplates(), { label: 'templates' });
+export const fetchTripSuggestions = (tripId: number | string) =>
+  run(repo => repo.fetchTripSuggestions(tripId), { label: 'suggestions' });
+
+export async function createTrip(input: CreateTripInput) {
+  // Date validation preceded even explicit mock writes in the previous adapter.
+  if (USE_MOCK) serializeTripCommonFields(input);
+  return run(repo => repo.createTrip(input), { label: 'create' });
+}
+export async function updatePlannedTrip(input: UpdateTripInput) {
+  if (USE_MOCK) serializeTripCommonFields(input);
+  return run(repo => repo.updatePlannedTrip(input), { label: 'update', preserveMissingError: true });
+}
+export const updatePlannedTripTransport = (input: UpdateTripTransportInput) => run(repo => repo.updatePlannedTripTransport(input));
+export const updatePlannedTripBikeType = (input: UpdateTripBikeTypeInput) => run(repo => repo.updatePlannedTripBikeType(input));
+export const deletePlannedTrip = (tripId: number | string) => run(repo => repo.deletePlannedTrip(tripId));
+export const updateTripRoute = (input: UpdateRouteInput) =>
+  run(repo => repo.updateTripRoute(input), { label: 'route', preserveMissingError: true });
+export const setRsvp = (input: RsvpInput) =>
+  run(repo => repo.setRsvp(input), { label: 'rsvp', preserveMissingError: true, run: repo => repo.setRsvpFallback(input) });
+export const inviteParticipants = async (input: InviteInput, scope: SettingsOwnerScope) => {
+  scope.beforeFetch();
+  const result = await run(repo => {
+    scope.beforeFetch();
+    return repo.inviteParticipants(input, scope);
+  });
+  scope.beforeFetch();
+  return result;
+};
+export const suggestPoint = (input: SuggestPointInput) => run(repo => repo.suggestPoint(input), { label: 'suggest' });
+export const decideSuggestion = (input: DecideSuggestionInput) =>
+  run(repo => repo.decideSuggestion(input), { label: 'decide-suggestion' });
+export const submitTripReport = (input: SubmitReportInput) => run(repo => repo.submitTripReport(input), { label: 'report' });

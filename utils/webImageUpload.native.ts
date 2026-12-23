@@ -1,21 +1,8 @@
 import { translate as i18nT } from '@/i18n';
 
-const HEIC_MIME_TYPES = new Set([
-  'image/heic',
-  'image/heif',
-  'image/heic-sequence',
-  'image/heif-sequence',
-]);
+export { isHeicLikeFile } from './heicLikeFile';
 
-const HEIC_EXTENSIONS = ['.heic', '.heif', '.heics', '.heifs'];
 
-export function isHeicLikeFile(file: File): boolean {
-  const normalizedType = String(file?.type || '').trim().toLowerCase();
-  if (HEIC_MIME_TYPES.has(normalizedType)) return true;
-
-  const normalizedName = String(file?.name || '').trim().toLowerCase();
-  return HEIC_EXTENSIONS.some((extension) => normalizedName.endsWith(extension));
-}
 
 export class HeicConversionError extends Error {
   constructor(cause?: unknown) {

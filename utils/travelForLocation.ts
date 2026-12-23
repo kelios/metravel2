@@ -1,3 +1,4 @@
+import type { NearLocationQuery } from '@/api/nearLocationQuery'
 // Подбор travel-статей под локацию (город/страна/координаты) — для обратной
 // перелинковки квест → travel того же города/рядом. Зеркало questForLocation.ts.
 import { normalize } from '@/utils/questAdapters'
@@ -5,13 +6,7 @@ import { parseTravelCoords } from '@/utils/questForLocation'
 import { haversineKm } from '@/utils/geoDistance'
 import type { Travel } from '@/types/types'
 
-export type TravelLocationQuery = {
-  cityName?: string | null
-  countryName?: string | null
-  countryCode?: string | null
-  /** координаты точек квеста — матчинг travel по близости */
-  coords?: Array<{ lat: number; lng: number }>
-}
+export type TravelLocationQuery = NearLocationQuery
 
 function minPairDistanceKm(
   a: Array<{ lat: number; lng: number }>,

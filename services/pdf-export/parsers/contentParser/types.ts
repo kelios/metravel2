@@ -1,3 +1,4 @@
+import type {PdfImageGalleryLayout,SingleImageLayoutId} from '@/utils/richTextImageLayoutContract';
 export type ContentBlockType =
   | 'heading'
   | 'paragraph'
@@ -67,7 +68,7 @@ export interface ImageBlock extends ContentBlock {
   caption?: string;
   width?: number;
   height?: number;
-  layout?: 'single-wide' | 'float-left' | 'float-right';
+  layout?: SingleImageLayoutId;
 }
 
 /**
@@ -83,26 +84,7 @@ export interface ImageGalleryBlock extends ContentBlock {
     height?: number;
   }>;
   columns?: number;
-  layout?:
-    | 'stack-landscape'
-    | 'pair-portraits'
-    | 'pair-mixed'
-    | 'pair-balanced'
-    | 'row-2-balanced'
-    | 'row-2-landscape'
-    | 'row-2-portrait'
-    | 'row-2-mixed'
-    | 'quilt-3'
-    | 'quilt-4'
-    | 'pair-grid'
-    | 'column-portraits'
-    | 'editorial-grid'
-    | 'grid-default'
-    | 'grid-portrait'
-    | 'grid-mixed'
-    | 'grid-mixed-reverse'
-    | 'grid-balanced'
-    | 'grid-quilt';
+  layout?: PdfImageGalleryLayout;
 }
 
 /**

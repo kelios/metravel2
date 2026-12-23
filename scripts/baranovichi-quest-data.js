@@ -21,7 +21,7 @@ module.exports = [
             lng: 26.018,
             duration_min: 140,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'citywalk', 'railway', 'architecture', 'culture'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'railway', 'architecture', 'culture'],
             pet_friendly: true,
         },
         storage_key: 'quest_baranovichi_dva_goroda_v1',

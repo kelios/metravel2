@@ -25,6 +25,7 @@ import { usePointsViewModel } from './usePointsViewModel';
 import { PointsListHeader } from './PointsListHeader';
 import { PointsListEmptyState } from './PointsListEmptyState';
 import { getPointsPresetLabel, POINTS_PRESETS } from './pointsListLogic';
+import { isValidLatLng } from '@/utils/coordinateValidator';
 import { getUserPointsCenter } from './userPointsMapData';
 
 import { PointsListGrid } from './PointsListGrid'
@@ -146,6 +147,7 @@ export const PointsList: React.FC<PointsListProps> = ({ onImportPress }) => {
     availableCategoryOptions,
     availableColors,
     manualColorOptions,
+    presetCandidatePoints,
     filteredPoints,
   } = usePointsDataModel({
     filters,
@@ -217,6 +219,9 @@ export const PointsList: React.FC<PointsListProps> = ({ onImportPress }) => {
   const deletion = usePointsDeletePoint({ queryClient, setIsBulkWorking });
   const { requestDeletePoint } = deletion;
 
+  const radiusNeedsCenter = filters.radiusKm != null && !isValidLatLng(currentLocation);
+  const appliedFilters = useMemo(() => radiusNeedsCenter ? { ...filters, radiusKm: null } : filters,
+    [filters, radiusNeedsCenter]);
   const {
     visibleFilteredPoints,
     hasActiveFilters,
@@ -224,12 +229,13 @@ export const PointsList: React.FC<PointsListProps> = ({ onImportPress }) => {
     handleOpenRecommendations,
   } = usePointsViewModel({
     filteredPoints: filteredPoints as unknown as Record<string, unknown>[],
+    presetCandidatePoints: presetCandidatePoints as unknown as Record<string, unknown>[],
     showingRecommendations,
     recommendedPointIds,
     activePreset,
     resolveCategoryIdsByNames,
     activePresetId,
-    filters,
+    filters: appliedFilters,
     searchQuery,
     categoryIdToName,
     statusLabels: STATUS_LABELS as Record<string, string>,
@@ -243,7 +249,6 @@ export const PointsList: React.FC<PointsListProps> = ({ onImportPress }) => {
   }, [handleShowPointOnMap]);
 
   const { handleRemoveFilterChip } = usePointsFilterChipActions({
-    availableCategoryOptions,
     filters,
     setFilters,
     setSearchQuery,
@@ -258,7 +263,7 @@ export const PointsList: React.FC<PointsListProps> = ({ onImportPress }) => {
   const handleFilterChangeWithLocation = useCallback(
     (next: Parameters<typeof handleFilterChange>[0]) => {
       handleFilterChange(next);
-      if (!currentLocation && !isLocating && next.radiusKm != null && next.radiusKm !== filters.radiusKm) {
+      if (!isValidLatLng(currentLocation) && !isLocating && next.radiusKm != null && next.radiusKm !== filters.radiusKm) {
         void locateMe();
       }
     },
@@ -298,6 +303,9 @@ export const PointsList: React.FC<PointsListProps> = ({ onImportPress }) => {
       onSearch={handleSearch}
       filters={filters}
       onFilterChange={handleFilterChangeWithLocation}
+      radiusNeedsCenter={radiusNeedsCenter}
+      radiusLocating={isLocating}
+      onRetryRadiusLocation={locateMe}
       presets={presetOptions}
       activePresetId={activePresetId}
       onPresetChange={handlePresetChange}

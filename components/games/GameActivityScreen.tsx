@@ -27,13 +27,15 @@ import GameRouteTasksPage from './GameRouteTasksPage'
 import GameWorksheetPage from './GameWorksheetPage'
 import MiniGamePage from './MiniGamePage'
 import type { GameActivity } from './gameActivity'
+import { isColoringSheet, pinnedColoringContext } from './gameColoringNextStep'
 import { parseGameEntry, type GameEntry } from './gameActivityAddress'
-import { reportGameActivityEvent } from './gameActivityApi'
+import { reportGameActivityEvent, type GameActivityContext } from './gameActivityApi'
 import type { GameActivityLoaderPayload } from './gameActivityRouteLoader'
 import { gameActivitySeo } from './gameActivitySeo'
 import { gameActivityTitle } from './gameActivityText'
-import { pickGameNextStep } from './gameNextStep'
+import { nextStepPublicContext, pickGameNextStep } from './gameNextStep'
 import { useGameActivityPage } from './useGameActivityPage'
+import { useGameActivitiesFor } from './useGameActivities'
 
 const { spacing } = DESIGN_TOKENS
 
@@ -53,13 +55,27 @@ function GameNotFound() {
   )
 }
 
-function GameActivityBody({ activity, entry, catalog }: {
-  activity: GameActivity; entry: GameEntry | null; catalog: GameActivity[] | undefined
+function GameActivityBody({ activity, entry, catalog, recommendationOnline, recommendationActivity, recommendationMetadataPending }: {
+  activity: GameActivity; entry: GameEntry | null; catalog: GameActivity[] | undefined; recommendationOnline: boolean; recommendationActivity: GameActivity | null; recommendationMetadataPending: boolean
 }) {
   // Источник входа: из адреса (каталог, статья), иначе по `referrer` загрузки документа.
   const { t } = useTranslation()
   const [source] = useState<GameSource>(() => entry?.source ?? gameEntrySource())
-  const nextStep = useMemo(() => pickGameNextStep(activity, entry, catalog), [activity, entry, catalog])
+  const recommendationSource = isColoringSheet(activity) && recommendationActivity ? recommendationActivity : activity
+  const contextCandidate = useMemo(() => recommendationOnline && recommendationActivity
+    ? nextStepPublicContext(recommendationSource, entry) : null, [recommendationSource, entry, recommendationOnline, recommendationActivity])
+  // A list/manifest shortcut must not trigger a speculative request. Lock the
+  // first known public detail context for this page; a later metadata change
+  // falls back to the catalog instead of issuing another contextual query.
+  const contextRef = useRef<GameActivityContext | null>(null)
+  const context = pinnedColoringContext(contextCandidate, contextRef.current)
+  if (context && !contextRef.current) contextRef.current = context
+  const contextualGames = useGameActivitiesFor(context)
+  const related = context && !contextualGames.isError ? contextualGames.data?.activities : undefined
+  const recommendationPending = recommendationMetadataPending
+    || Boolean(context && contextualGames.isPending && !contextualGames.isError && contextualGames.fetchStatus !== 'paused')
+  const nextStep = useMemo(() => pickGameNextStep(recommendationSource, entry, catalog, related, recommendationPending),
+    [recommendationSource, entry, catalog, related, recommendationPending])
   const seo = gameActivitySeo(activity)
   // Одно открытие на показ страницы: уточнение записи каталогом его не повторяет (тело с `key` занятия).
   const opened = useRef(false)
@@ -106,7 +122,7 @@ export default function GameActivityScreen({ slug, loaderData }: { slug: unknown
   const colors = useThemedColors()
   const { from, travel } = useLocalSearchParams<{ from?: string; travel?: string }>()
   const entry = useMemo(() => parseGameEntry(from, travel), [from, travel])
-  const { state, catalog, refetch } = useGameActivityPage(slug, loaderData)
+  const { state, catalog, refetch, recommendationOnline, recommendationActivity, recommendationMetadataPending } = useGameActivityPage(slug, loaderData)
   const activity = state.status === 'found' ? state.activity : null
   // Заголовок шапки не зависит от сырого сегмента адреса: оболочка `games/[slug].html` и клиент
   // рисуют одно и то же (#4391). Крошка «Игры › <название>» читает его же (#4392).
@@ -132,7 +148,7 @@ export default function GameActivityScreen({ slug, loaderData }: { slug: unknown
           )}
           {state.status === 'needs_network' && <Body accessibilityRole="alert">{t('offline:gamesNeedNetwork')}</Body>}
           {state.status === 'not_found' && <GameNotFound />}
-          {activity && <GameActivityBody key={activity.id} activity={activity} entry={entry} catalog={catalog} />}
+          {activity && <GameActivityBody key={activity.id} activity={activity} entry={entry} catalog={catalog} recommendationOnline={recommendationOnline} recommendationActivity={recommendationActivity} recommendationMetadataPending={recommendationMetadataPending} />}
           {showContentLanguageNote && <Body variant="small" muted>{t('gamesStatic:languageNote')}</Body>}
         </ResponsiveContainer>
       </ScrollView>

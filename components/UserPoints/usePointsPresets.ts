@@ -32,9 +32,8 @@ export const usePointsPresets = ({
 
   const handlePresetChange = useCallback(
     (nextPresetId: string | null) => {
-      setActivePresetId(nextPresetId);
-
       if (!nextPresetId) {
+        setActivePresetId(null);
         const prev = presetPrevCategoryIdsRef.current;
         presetPrevCategoryIdsRef.current = null;
         if (prev) {
@@ -46,7 +45,11 @@ export const usePointsPresets = ({
       const preset = POINTS_PRESETS.find((p) => p.id === nextPresetId);
       if (!preset) return;
 
-      presetPrevCategoryIdsRef.current = (filtersCategoryIds ?? []).slice();
+      // Keep the manual snapshot from before the first preset, not the previous preset.
+      if (presetPrevCategoryIdsRef.current === null) {
+        presetPrevCategoryIdsRef.current = (filtersCategoryIds ?? []).slice();
+      }
+      setActivePresetId(nextPresetId);
       const baseIds = resolveCategoryIdsByNames(preset.baseCategoryNames);
       setFilters((f) => ({ ...f, categoryIds: baseIds, page: 1 }));
     },

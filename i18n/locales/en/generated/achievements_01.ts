@@ -1,4 +1,15 @@
 export const achievementsGenerated1 = {
+  "rareAward.expandReason": "Show full reason",
+  "rareAward.collapseReason": "Collapse reason",
+
+  "badgeGallery.all": "All",
+  "badgeGallery.earned": "Earned",
+  "badgeGallery.locked": "Not yet earned",
+  "badgeGallery.search": "Find a badge",
+  "badgeGallery.reset": "Reset filters",
+  "badgeGallery.count": "Badges: {{total}}",
+  "badgeGallery.empty": "No matching badges.",
+
   "contributionIdentity.authorShort": "Author",
   "contributionIdentity.detailsLabel": "Open the “{{name}}” badge",
   "components.achievements.AchievementsGalleryModal.dostizheniya_b8ede63f": "Achievements",

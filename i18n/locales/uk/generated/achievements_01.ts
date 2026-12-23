@@ -1,4 +1,15 @@
 export const achievementsGenerated1 = {
+  "rareAward.expandReason": "Показати повну причину",
+  "rareAward.collapseReason": "Згорнути причину",
+
+  "badgeGallery.all": "Усі",
+  "badgeGallery.earned": "Отримані",
+  "badgeGallery.locked": "Ще не отримані",
+  "badgeGallery.search": "Знайти нагороду",
+  "badgeGallery.reset": "Скинути фільтри",
+  "badgeGallery.count": "Нагород: {{total}}",
+  "badgeGallery.empty": "Немає відповідних нагород.",
+
   "contributionIdentity.authorShort": "Автор",
   "contributionIdentity.detailsLabel": "Відкрити нагороду «{{name}}»",
   "components.achievements.AchievementsGalleryModal.dostizheniya_b8ede63f": "Досягнення",

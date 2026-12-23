@@ -14,6 +14,8 @@ export interface ParsedRouteFileGeometry {
   hasIndependentPoints: boolean;
   points: NamedRouteFilePoint[];
   lines: ParsedRoutePoint[][];
+  /** Legacy server previews cannot establish geometry for the gx extension. */
+  requiresSourcePreview?: true;
 }
 
 export type RouteFileMetadataResult =
@@ -227,7 +229,7 @@ const compactConsecutivePoints = (items: ParsedRoutePoint[]): ParsedRoutePoint[]
       continue;
     }
 
-    out.push({ coord: key, ...(Number.isFinite(elevation as number) ? { elevation } : {}), ...(item.gapBefore ? { gapBefore: true } : {}) });
+    out.push({ coord: key, ...(Number.isFinite(elevation as number) ? { elevation } : {}), ...(item.recordedAt ? { recordedAt: item.recordedAt } : {}), ...(item.gapBefore ? { gapBefore: true } : {}) });
   }
 
   return out;
@@ -385,11 +387,54 @@ const extractGpxLines = (document: Document): ParsedRoutePoint[][] => {
         .map(segment => parseGpxPointsFromElementNodes(getElementsByLocalName(segment, 'trkpt')));
     })
     .filter((line) => line.length > 0);
-  if (trackLines.length > 0) return trackLines;
-
-  return getElementsByLocalName(document, 'rte')
+  const routeLines = getElementsByLocalName(document, 'rte')
     .map((routeNode) => parseGpxPointsFromElementNodes(getElementsByLocalName(routeNode, 'rtept')))
     .filter((line) => line.length > 0);
+
+  if (!trackLines.length) return routeLines;
+
+  // A route may be a separate planned path, not another representation of the
+  // recording. Suppress only identical ordered geometry; matching endpoints or
+  // a similar name alone would discard legitimately distinct routes.
+  const trackSignatures = new Set(trackLines.map(line => JSON.stringify(line.map(point => point.coord))));
+  return [...trackLines, ...routeLines.filter(line =>
+    !trackSignatures.has(JSON.stringify(line.map(point => point.coord))))];
+};
+
+const GX_KML_NAMESPACE = 'http://www.google.com/kml/ext/2.2';
+const KML_NAMESPACE = 'http://www.opengis.net/kml/2.2';
+
+const gxTrackElements = (document: Document): Element[] =>
+  Array.from(document.getElementsByTagNameNS(GX_KML_NAMESPACE, 'Track'));
+
+// A gx:Track uses indexed <when> and <gx:coord> lists. A blank coord is
+// deliberately legal (missing sample); do not bridge that recording gap or
+// reassign a later time to an earlier point. Original uploaded XML is untouched.
+const extractGxTrackLines = (track: Element): ParsedRoutePoint[][] => {
+  const coordinates = Array.from(track.getElementsByTagNameNS(GX_KML_NAMESPACE, 'coord'));
+  const times = Array.from(track.getElementsByTagNameNS(KML_NAMESPACE, 'when'));
+  const lines: ParsedRoutePoint[][] = [];
+  let segment: ParsedRoutePoint[] = [];
+  const flush = () => {
+    const compacted = compactConsecutivePoints(segment);
+    if (compacted.length >= 2) lines.push(compacted);
+    segment = [];
+  };
+  coordinates.forEach((element, index) => {
+    const parts = String(element.textContent ?? '').trim().split(/\s+/);
+    const lng = parseRouteCoordinate(parts[0]);
+    const lat = parseRouteCoordinate(parts[1]);
+    const elevation = parts.length === 3 ? parseRouteCoordinate(parts[2]) : null;
+    const coord = lng === null || lat === null ? null : toCoord(lat, lng);
+    if (parts.length !== 3 || !coord || elevation === null) {
+      flush();
+      return;
+    }
+    const recordedAt = times.length === coordinates.length ? String(times[index].textContent ?? '').trim() : '';
+    segment.push({ coord, elevation, ...(recordedAt ? { recordedAt } : {}) });
+  });
+  flush();
+  return lines;
 };
 
 const extractKmlLines = (document: Document): ParsedRoutePoint[][] => {
@@ -404,7 +449,7 @@ const extractKmlLines = (document: Document): ParsedRoutePoint[][] => {
     }
   }
 
-  return lines;
+  return [...lines, ...gxTrackElements(document).flatMap(extractGxTrackLines)];
 };
 
 export const parseRouteFileGeometry = (text: string, ext?: string): ParsedRouteFileGeometry => {
@@ -420,6 +465,7 @@ export const parseRouteFileGeometry = (text: string, ext?: string): ParsedRouteF
         : hasKmlIndependentPoints(document),
     points: format === 'gpx' ? extractGpxNamedPoints(document) : extractKmlNamedPoints(document),
     lines: format === 'gpx' ? extractGpxLines(document) : extractKmlLines(document),
+    ...(format === 'kml' && gxTrackElements(document).length ? { requiresSourcePreview: true as const } : {}),
   };
 };
 

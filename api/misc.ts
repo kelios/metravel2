@@ -1,3 +1,4 @@
+import { isTransportCancellation as isAbortError } from '@/utils/transportErrors';
 import type { FilterCountryOption, FilterDictionaries, TravelFormData } from '@/types/types';
 import { devError } from '@/utils/logger';
 import { safeJsonParse } from '@/utils/safeJsonParse';
@@ -8,9 +9,10 @@ import { validateAIMessage, validateImageFile } from '@/utils/aiValidation';
 import { fetchWithTimeout } from '@/utils/fetchWithTimeout';
 import { getSecureItem } from '@/utils/secureStorage';
 import { apiClient } from '@/api/client';
+import { captureCatalogMatchScope } from '@/utils/catalogMatchScope';
+import { authTransitionAbort } from '@/utils/authTransition';
 import { ApiError } from '@/api/client';
-import { Platform } from 'react-native';
-import { resolveApiBaseUrl } from '@/utils/resolveApiBaseUrl';
+import { getApiOriginConfig } from '@/api/apiOriginConfig';
 import { validateReadyForModeration } from '@/utils/travelWizardValidation';
 import {
   ACCESS_TOKEN_STORAGE_KEY,
@@ -24,22 +26,7 @@ import { isBlankTravelContent } from '@/utils/travelFormNormalization';
 import { buildTravelPublicationWrite, requireTravelPublicationStatus, type TravelPublicationCommand } from '@/utils/travelPublicationStatus';
 import type { TravelContentSaveField } from '@/utils/travelContentSaveDelta';
 
-const isLocalApi = String(process.env.EXPO_PUBLIC_IS_LOCAL_API || '').toLowerCase() === 'true';
-const isE2E = String(process.env.EXPO_PUBLIC_E2E || '').toLowerCase() === 'true';
-const rawApiUrl = resolveApiBaseUrl({
-  platformOS: Platform.OS,
-  envApiUrl: process.env.EXPO_PUBLIC_API_URL,
-  prodApiUrl: process.env.PROD_API_URL,
-  nodeEnv: process.env.NODE_ENV,
-  isLocalApi,
-  isE2E,
-  windowOrigin: Platform.OS === 'web' && typeof window !== 'undefined' ? window.location?.origin : null,
-  windowHostname: Platform.OS === 'web' && typeof window !== 'undefined' ? window.location?.hostname : null,
-});
-if (!rawApiUrl) {
-  throw new Error('EXPO_PUBLIC_API_URL is not defined. Please set this environment variable.');
-}
-const URLAPI = rawApiUrl;
+const { baseUrl: URLAPI } = getApiOriginConfig();
 
 const DEFAULT_TIMEOUT = 10000;
 const LONG_TIMEOUT = 30000;
@@ -82,7 +69,6 @@ const EMPTY_FILTER_DICTIONARIES: FilterDictionaries = {
   transports: [],
 };
 
-const isAbortError = (error: unknown): boolean => error instanceof Error && error.name === 'AbortError';
 const getErrorMessage = (error: unknown, fallback: string): string =>
   error instanceof Error && typeof error.message === 'string' && error.message.trim().length > 0
     ? error.message
@@ -460,16 +446,33 @@ export const deleteTravelMainImage = async (travelId: string | number) => {
   );
 };
 
+/** Captured owner/view lifetime. onDispatch is a notification, not a guard. */
+export type ImageUploadScope = { isCurrent: () => boolean; onDispatch?: () => void };
 export const uploadImage = async (
   data: FormData,
   /** Доля отправленного тела 0–1 (не проценты); на web включает XHR-ветку со сторожем простоя. */
   onProgress?: (fraction: number) => void,
+  scope?: ImageUploadScope,
 ): Promise<{
   data?: { url?: string };
   url?: string;
   [key: string]: unknown;
 }> => {
+  // Capture before the first asynchronous credential read. No guest or
+  // unresolved owner is eligible for a scoped upload.
+  const ownerScope = scope ? (() => {
+    if (!scope.isCurrent()) throw authTransitionAbort();
+    const captured = captureCatalogMatchScope();
+    if (!captured.owner) throw authTransitionAbort();
+    return captured;
+  })() : null;
+  const requireCurrentScope = () => {
+    if (scope && !scope.isCurrent()) throw authTransitionAbort();
+    ownerScope?.assertCurrent();
+  };
+  requireCurrentScope();
   await requireAuthCredential();
+  requireCurrentScope();
 
   if (typeof File !== 'undefined' && data instanceof FormData) {
     const file = data.get('file');
@@ -483,7 +486,13 @@ export const uploadImage = async (
 
   // Use apiClient upload helper so 401 triggers refresh+retry.
   // AND-15: Pass onProgress for XHR-based progress tracking.
-  const result = await apiClient.uploadFormDataWithProgress<unknown>('/upload', data, onProgress, 'POST', UPLOAD_TIMEOUT);
+  const result = scope && ownerScope?.owner
+    ? await apiClient.uploadFormDataWithProgress<unknown>('/upload', data, onProgress, 'POST', UPLOAD_TIMEOUT, {
+        retryTransient: false, retryAuth: false, expectedOwner: ownerScope.owner,
+        assertCurrent: requireCurrentScope, beforeDispatch: scope.onDispatch,
+      })
+    : await apiClient.uploadFormDataWithProgress<unknown>('/upload', data, onProgress, 'POST', UPLOAD_TIMEOUT);
+  requireCurrentScope();
   if (typeof result === 'string') {
     const rawText = result.trim();
     if (!rawText) return { ok: true };

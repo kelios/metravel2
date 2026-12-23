@@ -20,7 +20,7 @@ module.exports = [
             lng: 23.68938,
             duration_min: 120,
             difficulty: 'easy',
-            tags: ['christmas', 'culture', 'citywalk', 'religion', 'family'],
+            tags: ['for-locals', 'christmas', 'culture', 'citywalk', 'religion', 'family'],
             pet_friendly: true,
         },
         storage_key: 'quest_brest_winter_candle_v1',

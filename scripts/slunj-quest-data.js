@@ -13,7 +13,7 @@ module.exports = [
             lng: 15.586,
             duration_min: 120,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'citywalk', 'river', 'nature', 'culture'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'river', 'nature', 'culture'],
             pet_friendly: true,
         },
         storage_key: 'quest_slunj_rastoke_selo_na_slapovima_v1',

@@ -1,6 +1,7 @@
 import React from 'react'
 import { render } from '@testing-library/react-native'
-import QuestIntroSummary from '@/components/quests/QuestIntroSummary'
+import QuestIntroSummary, { QuestIntroAge } from '@/components/quests/QuestIntroSummary'
+import { getQuestAgeBadgeLabel, getQuestAgeCategory } from '@/utils/questAudience'
 import type { QuestRouteGeometryState } from '@/components/quests/useQuestRouteGeometry'
 
 const route = (patch: Partial<QuestRouteGeometryState> = {}): QuestRouteGeometryState => ({
@@ -49,4 +50,23 @@ describe('quest introduction summary (#3065)', () => {
     expect(view.queryByText('4,5 км')).toBeNull()
     expect(view.getAllByText('Нет данных')).toHaveLength(2)
   })
+})
+
+
+it('uses exactly the catalog age recommendation on both intro presentations and never invents age', async () => {
+  const props = { pointsCount: 5, routeComplete: true, route: route(), durationMin: 90, difficulty: 'medium' as const }
+  const summary = await render(<QuestIntroSummary {...props} tags={['kids', 'age-8-10']} />)
+  for (const tags of [['kids', 'age-8-10'], ['teens', 'age-11-14'], ['kids']]) {
+    await summary.rerender(<QuestIntroSummary {...props} tags={tags} />)
+    const expected = getQuestAgeBadgeLabel(getQuestAgeCategory(tags))!
+    expect(summary.getByText('Рекомендуемый возраст')).toBeTruthy()
+    expect(summary.getByText(expected)).toBeTruthy()
+    const compact = await render(<QuestIntroAge tags={tags} />)
+    expect(compact.getByText(expected)).toBeTruthy()
+    await compact.unmount()
+  }
+  await summary.rerender(<QuestIntroSummary {...props} tags={['history']} />)
+  expect(summary.queryByText('Рекомендуемый возраст')).toBeNull()
+  const compact = await render(<QuestIntroAge tags={undefined} />)
+  expect(compact.queryByTestId('quest-intro-native-age')).toBeNull()
 })

@@ -38,7 +38,7 @@ jest.mock('@/utils/analytics', () => ({
 }))
 jest.mock('@/i18n/LocaleProvider', () => ({
   ...jest.requireActual('@/i18n/LocaleProvider'),
-  useTranslation: () => ({ t: (key: string) => key }),
+  useTranslation: () => ({ t: (key: string, values?: { done?: string; goal?: string }) => key === 'gamesStatic:progress' ? `${key} ${values?.done}/${values?.goal}` : key }),
 }))
 
 const deck = manifestToGameActivities({
@@ -66,7 +66,9 @@ beforeAll(() => {
 })
 
 beforeEach(() => {
+  require('@/utils/authTransition').resetAuthTransitionForTests()
   progressStore.setState({ byOwner: {} })
+  onComplete.mockClear()
   scrolled = []
   original = HTMLElement.prototype.scrollIntoView
   HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) {
@@ -88,6 +90,40 @@ const round = (props: RoundProps = {}) => createElement(WalkDeckRound, {
   deck, source: 'catalog', nextStep: null, onExit, menu: [], onComplete, ...props,
 })
 
+it('undoes a skip after remount and counts the returned card exactly once', () => {
+  const { render, screen, fireEvent } = testDom
+  const tree = render(round())
+  const first = screen.getByTestId('walk-game-active-card').textContent
+  fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:skip' }))
+  expect(progressStore.getState().byOwner.guest.activities['deck:kids'].round).toMatchObject({ cursor: 1, completed: 0, undoableSkip: true })
+  tree.unmount()
+  render(round())
+  fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:undoWalkSkip' }))
+  expect(screen.getByTestId('walk-game-active-card').textContent).toBe(first)
+  expect(screen.queryByRole('button', { name: 'gamesStatic:undoWalkSkip' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:complete' }))
+  expect(progressStore.getState().byOwner.guest.activities['deck:kids'].round).toMatchObject({ cursor: 1, completed: 1, undoableSkip: false })
+  expect(onComplete).not.toHaveBeenCalled()
+})
+
+it.each([0, 3, 5])('shows the factual %i/5 count on the finale and uses neutral partial completion only when needed', completed => {
+  const { render, screen, fireEvent } = testDom
+  render(round())
+  for (let index = 0; index < completed; index++) fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:complete' }))
+  if (completed < 5) fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:earlyFinish' }))
+  expect(screen.getByTestId('walk-game-finale-count').textContent).toContain(`${completed}/5`)
+  if (completed < 5) {
+    expect(screen.getByTestId('walk-game-partial-note')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'gamesStatic:done' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:walkFinishNow' }))
+  } else {
+    expect(screen.queryByTestId('walk-game-partial-note')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:done' }))
+  }
+  expect(progressStore.getState().byOwner.guest.activities['deck:kids']).toMatchObject({ status: 'completed', bestScore: completed })
+  expect(onComplete).toHaveBeenCalledTimes(1)
+})
+
 it('keeps the deck actions in view after every move, the finale included (#4295)', () => {
   const { render, screen, fireEvent } = testDom
   render(round())
@@ -100,9 +136,9 @@ it('keeps the deck actions in view after every move, the finale included (#4295)
 
   fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:earlyFinish' }))
   expect(scrolled).toHaveLength(2)
-  expect(scrolled[1]).toContain('gamesStatic:done')
+  expect(scrolled[1]).toContain('gamesStatic:walkFinishNow')
 
-  fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:done' }))
+  fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:walkFinishNow' }))
   expect(scrolled).toHaveLength(3)
   expect(scrolled[2]).toContain('gamesStatic:replay')
   expect(onComplete).toHaveBeenCalledTimes(1)
@@ -132,13 +168,45 @@ it('asks before restarting a started deck round from the round menu (#4297)', as
   expect(progressStore.getState().byOwner.guest.activities['deck:kids'].round).toMatchObject({ cursor: 0, completed: 0 })
 })
 
+it('does not expose a guest round during unresolved credential publication', () => {
+  const { render, screen, fireEvent, act } = testDom
+  render(round())
+  fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:complete' }))
+  const before = progressStore.getState().byOwner.guest.activities['deck:kids'].round
+  let publication: ReturnType<typeof import('@/utils/authTransition').beginAuthPublication>
+  act(() => { publication = require('@/utils/authTransition').beginAuthPublication() })
+  expect(screen.queryByTestId('walk-game-active-card')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'gamesStatic:complete' })).toBeNull()
+  expect(progressStore.getState().byOwner.guest.activities['deck:kids'].round).toEqual(before)
+  act(() => publication!.finish(true))
+  expect(screen.getByRole('button', { name: 'gamesStatic:complete' })).toBeTruthy()
+  expect(progressStore.getState().byOwner.guest.activities['deck:kids'].round).toEqual(before)
+})
+
+it('ignores a delayed restart confirmation after leaving and reopening the same deck', async () => {
+  const { render, screen, fireEvent, act } = testDom
+  const first = render(round())
+  fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:complete' }))
+  let confirm!: (value: boolean) => void
+  mockConfirm.mockImplementationOnce(() => new Promise<boolean>(resolve => { confirm = resolve }))
+  fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:roundMenu' }))
+  fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:restartRound' }))
+  first.unmount()
+  render(round())
+  fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:complete' }))
+  const before = progressStore.getState().byOwner.guest.activities['deck:kids'].round
+  await act(async () => { confirm(true) })
+  expect(progressStore.getState().byOwner.guest.activities['deck:kids'].round).toEqual(before)
+  expect(before).toMatchObject({ cursor: 2, completed: 2 })
+})
+
 it('reports the deck round funnel with the entry source (#4265)', () => {
   mockAnalytics.mockReset()
   const { render, screen, fireEvent } = testDom
   render(round())
   fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:complete' }))
   fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:earlyFinish' }))
-  fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:done' }))
+  fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:walkFinishNow' }))
 
   // `game_open` колоды шлёт страница занятия при старте раунда, не сам раунд.
   expect(mockAnalytics.mock.calls.map(([name]) => name)).toEqual(['game_start', 'game_complete'])
@@ -183,7 +251,7 @@ it('records the finished deck with its best score and shows the finale (#4274, #
   render(round())
   fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:complete' }))
   fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:earlyFinish' }))
-  fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:done' }))
+  fireEvent.click(screen.getByRole('button', { name: 'gamesStatic:walkFinishNow' }))
   expect(progressStore.getState().byOwner.guest.activities['deck:kids']).toMatchObject({
     edition: deck.payloadUrl, status: 'completed', bestScore: 1,
   })

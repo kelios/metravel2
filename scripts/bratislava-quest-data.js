@@ -29,7 +29,7 @@ module.exports = [
             lng: 17.106763,
             duration_min: 130,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'citywalk', 'architecture', 'sculpture', 'culture'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'architecture', 'sculpture', 'culture'],
             pet_friendly: true,
         },
         storage_key: 'quest_bratislava_coronation_crown_v1',

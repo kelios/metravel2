@@ -1,3 +1,5 @@
+import { classifyApiEndpoint } from '@/utils/apiEndpointClassification';
+import { getRuntimeConfigDiagnosticsCore } from '@/utils/runtimeConfigContract';
 import {
   TEST_API_BASE_URL,
   isLoopbackApiUrl,
@@ -154,5 +156,39 @@ describe('resolveApiBaseUrl helpers', () => {
     expect(isLoopbackApiUrl('http://127.0.0.1:8086')).toBe(true);
     expect(isLoopbackApiUrl('http://localhost:8000/api')).toBe(true);
     expect(isLoopbackApiUrl('https://metravel.by/api')).toBe(false);
+  });
+});
+
+
+describe('shared API endpoint classification #5238', () => {
+  it.each([8081, 8082, 8085, 19006])('uses one classifier for Metro port %s with explicit platform policy', port => {
+    const endpoint = `http://localhost:${port}`;
+    const env = { EXPO_PUBLIC_API_URL: endpoint };
+    expect(classifyApiEndpoint(new URL(endpoint))).toBe('metro-self-proxy');
+    expect(isLikelySelfProxyApiUrl(endpoint)).toBe(true);
+    expect(isLoopbackApiUrl(endpoint)).toBe(true);
+    const hasWarning = (platformOS: string, local = false) => getRuntimeConfigDiagnosticsCore({ ...env, EXPO_PUBLIC_IS_LOCAL_API: String(local) }, { platformOS })
+      .some(diagnostic => diagnostic.code === 'API_URL_SELF_PROXY');
+    expect(hasWarning('web')).toBe(true);
+    expect(hasWarning('android')).toBe(false);
+    expect(hasWarning('ios', true)).toBe(true);
+    expect(resolveApiBaseUrl({ platformOS: 'web', envApiUrl: endpoint, windowOrigin: 'https://site.test', windowHostname: 'site.test' })).toBe('https://site.test/api');
+    expect(resolveApiBaseUrl({ platformOS: 'ios', envApiUrl: endpoint, prodApiUrl: 'https://site.test' })).toBe('https://site.test/api');
+    expect(resolveApiBaseUrl({ platformOS: 'android', envApiUrl: endpoint, isLocalApi: true })).toBe(`${endpoint}/api`);
+  });
+
+  it('distinguishes legitimate local ports, malformed and nonlocal URLs without changing the existing IPv6 contract', () => {
+    expect(classifyApiEndpoint({ hostname: '::1', port: '8081' })).toBe('metro-self-proxy');
+    expect(classifyApiEndpoint({ hostname: '::1', port: '8000' })).toBe('loopback');
+    const bracketed = 'http://[::1]:8081';
+    // URL.hostname itself may include brackets. Both previous consumers
+    // matched literal ::1 only; this refactor preserves that behavior.
+    const expected = new URL(bracketed).hostname === '::1';
+    expect(isLikelySelfProxyApiUrl(bracketed)).toBe(expected);
+    expect(getRuntimeConfigDiagnosticsCore({ EXPO_PUBLIC_API_URL: bracketed }, { platformOS: 'web' }).some(d => d.code === 'API_URL_SELF_PROXY')).toBe(expected);
+    expect(classifyApiEndpoint(new URL('http://127.0.0.1:8000'))).toBe('loopback');
+    expect(classifyApiEndpoint(new URL('https://site.test:8081'))).toBe('other');
+    expect(classifyApiEndpoint(null)).toBe('other');
+    expect(isLikelySelfProxyApiUrl('not an absolute URL')).toBe(false);
   });
 });

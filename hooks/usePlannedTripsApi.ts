@@ -52,6 +52,7 @@ import {
 import { queryKeys } from '@/api/queryKeys';
 import { trackPlannerCreateFailed, trackPlannerFirstSavedPoint, trackPlannerTripCreated } from '@/utils/tripPlannerAnalytics';
 import { useQueryOwner } from '@/hooks/useQueryOwner';
+import type { SettingsOwnerScope } from '@/utils/settingsOwnerScope';
 import { useAuthStore } from '@/stores/authStore';
 import {
   trackTripCreated,
@@ -312,10 +313,11 @@ export function useSetRsvp() {
 }
 
 export function useInviteParticipants() {
-  return useMutation<{ invited: number }, unknown, InviteInput>({
-    mutationFn: inviteParticipants,
+  return useMutation<{ invited: number }, unknown, InviteInput & { scope: SettingsOwnerScope }>({
+    mutationFn: ({ scope, ...input }) => inviteParticipants(input, scope),
+    retry: false,
     onSuccess: (res, input) => {
-      trackTripInviteSent(input.tripId, res.invited);
+      if (input.scope.isCurrent()) trackTripInviteSent(input.tripId, res.invited);
     },
   });
 }

@@ -1,3 +1,7 @@
+import { catalogRadiusLabel } from '@/utils/catalogCityRadiusLabels'
+import { verifiedTrackOptions } from '@/utils/catalogVerifiedTrackLabels'
+import { durationRangeOptions } from '@/utils/catalogDurationRangeLabels'
+import { contentLocaleFilterOptions } from '@/utils/contentLocaleFilter'
 import type { InfiniteData, QueryClient } from '@tanstack/react-query'
 import type { Travel } from '@/types/types'
 import { queryKeys } from '@/api/queryKeys'
@@ -267,20 +271,31 @@ export const summarizeFilterValues = (
   return optionsOverride.includeTitle === false ? suffix : `${title}: ${suffix}`
 }
 
-export const buildActiveConditionChips = ({
+const CHIP_FILTER_KEYS = [
+  'countries', 'categories', 'categoryTravelAddress', 'transports', 'companions', 'complexity',
+  'month', 'over_nights_stay', 'content_locale', 'duration_range', 'has_verified_track', 'duration', 'without_car', 'year', 'draftsOnly', 'publishedOnly',
+  'allAuthorsUnpublishedOnly', 'max_distance_km', 'radius_origin',
+] as const satisfies readonly (keyof FilterState)[]
+const CHIP_OPTION_KEYS = ['countries', 'categories', 'categoryTravelAddress', 'transports',
+  'companions', 'complexity', 'month', 'over_nights_stay'] as const satisfies readonly (keyof FilterOptions)[]
+
+type ChipFilterInput = Pick<FilterState, typeof CHIP_FILTER_KEYS[number]>
+type ChipOptionInput = Pick<FilterOptions, typeof CHIP_OPTION_KEYS[number]>
+type ChipDescriptorInput = { debSearch: string; filter: ChipFilterInput; options?: ChipOptionInput; locale: unknown }
+type ActiveConditionDescriptor = Omit<ActiveConditionChip, 'onRemove'> & {
+  remove: { key: string; value?: unknown }
+}
+
+const selectDescriptors = ({
   debSearch,
   filter,
   options,
-  onSelect,
-  setSearch,
 }: {
   debSearch: string
-  filter: FilterState
-  options?: FilterOptions
-  onSelect: (key: string, value: unknown) => void
-  setSearch: (value: string) => void
-}): ActiveConditionChip[] => {
-  const chips: ActiveConditionChip[] = []
+  filter: ChipFilterInput
+  options?: ChipOptionInput
+}): ActiveConditionDescriptor[] => {
+  const chips: ActiveConditionDescriptor[] = []
   const addArrayChip = (
     key: keyof FilterState,
     title: string,
@@ -293,7 +308,7 @@ export const buildActiveConditionChips = ({
     chips.push({
       key: String(key),
       label,
-      onRemove: () => onSelect(String(key), undefined),
+      remove: { key: String(key) },
     })
   }
 
@@ -301,7 +316,7 @@ export const buildActiveConditionChips = ({
     chips.push({
       key: 'search',
       label: i18nT('travel:components.listTravel.ListTravelBase_helpers.poisk_value1_698bdda2', { value1: debSearch.trim() }),
-      onRemove: () => setSearch(''),
+      remove: { key: 'search' },
     })
   }
 
@@ -317,6 +332,11 @@ export const buildActiveConditionChips = ({
   addArrayChip('companions', i18nT('travel:components.listTravel.ListTravelBase_helpers.sputniki_0b9def2a'), filter.companions, options?.companions)
   addArrayChip('complexity', i18nT('travel:components.listTravel.ListTravelBase_helpers.slozhnost_91d3c863'), filter.complexity, options?.complexity)
   addArrayChip('month', i18nT('travel:components.listTravel.ListTravelBase_helpers.mesyats_4afe8979'), filter.month, options?.month)
+  if (filter.max_distance_km && filter.radius_origin) chips.push({ key: 'max_distance_km', label: catalogRadiusLabel(filter.max_distance_km), remove: { key: 'max_distance_km' } })
+  const trackOption = verifiedTrackOptions().find(option => option.id === filter.has_verified_track)
+  if (trackOption) chips.push({key:'has_verified_track',label:trackOption.name,remove:{key:'has_verified_track'}})
+  addArrayChip('duration_range', i18nT('travel:components.listTravel.utils.filterGroups.durationRange'), filter.duration_range, durationRangeOptions())
+  addArrayChip('content_locale', i18nT('travel:components.listTravel.utils.filterGroups.contentLanguage'), filter.content_locale, contentLocaleFilterOptions())
   addArrayChip('over_nights_stay', i18nT('travel:components.listTravel.ListTravelBase_helpers.nochleg_7fd93f36'), filter.over_nights_stay, options?.over_nights_stay)
 
   // #3576: условия быстрых чипов называются так же, как сами чипы.
@@ -327,7 +347,7 @@ export const buildActiveConditionChips = ({
       key: `duration:${duration}`,
       filterKey: 'duration',
       label: getQuickFilterLabel(duration),
-      onRemove: () => onSelect('duration', remaining.length ? remaining : undefined),
+      remove: { key: 'duration', value: remaining.length ? remaining : undefined },
     })
   }
 
@@ -335,7 +355,7 @@ export const buildActiveConditionChips = ({
     chips.push({
       key: 'without_car',
       label: getQuickFilterLabel('without_car'),
-      onRemove: () => onSelect('without_car', undefined),
+      remove: { key: 'without_car' },
     })
   }
 
@@ -343,7 +363,7 @@ export const buildActiveConditionChips = ({
     chips.push({
       key: 'year',
       label: i18nT('travel:components.listTravel.ListTravelBase_helpers.god_value1_cd0926cd', { value1: filter.year }),
-      onRemove: () => onSelect('year', undefined),
+      remove: { key: 'year' },
     })
   }
 
@@ -351,7 +371,7 @@ export const buildActiveConditionChips = ({
     chips.push({
       key: 'draftsOnly',
       label: i18nT('travel:components.listTravel.ListTravelBase_helpers.chernoviki_18f19ca2'),
-      onRemove: () => onSelect('draftsOnly', undefined),
+      remove: { key: 'draftsOnly' },
     })
   }
 
@@ -359,7 +379,7 @@ export const buildActiveConditionChips = ({
     chips.push({
       key: 'publishedOnly',
       label: i18nT('travel:components.listTravel.ListTravelBase_helpers.opublikovannye_b91561a1'),
-      onRemove: () => onSelect('publishedOnly', undefined),
+      remove: { key: 'publishedOnly' },
     })
   }
 
@@ -367,12 +387,51 @@ export const buildActiveConditionChips = ({
     chips.push({
       key: 'allAuthorsUnpublishedOnly',
       label: i18nT('travel:components.listTravel.ModernFilters.status.allAuthorsUnpublishedOnly'),
-      onRemove: () => onSelect('allAuthorsUnpublishedOnly', undefined),
+      remove: { key: 'allAuthorsUnpublishedOnly' },
     })
   }
 
   return chips
 }
+
+/** One memoized selector per mounted list: inert changes to sort/moderation or
+ * wrapper identity cannot invalidate descriptors. Full hook dependencies remain
+ * declared, so no captured option/filter field is silently stale. */
+export function createActiveConditionSelector() {
+  let previous: ChipDescriptorInput | undefined
+  let descriptors: ActiveConditionDescriptor[] = []
+  return (input: ChipDescriptorInput): ActiveConditionDescriptor[] => {
+    if (previous && previous.debSearch === input.debSearch && previous.locale === input.locale &&
+        CHIP_FILTER_KEYS.every(key => previous?.filter[key] === input.filter[key]) &&
+        CHIP_OPTION_KEYS.every(key => previous?.options?.[key] === input.options?.[key])) {
+      return descriptors
+    }
+    previous = input
+    descriptors = selectDescriptors(input)
+    return descriptors
+  }
+}
+
+export function attachActiveConditionActions(
+  descriptors: readonly ActiveConditionDescriptor[],
+  onSelect: (key: string, value: unknown) => void,
+  setSearch: (value: string) => void,
+): ActiveConditionChip[] {
+  return descriptors.map(({ remove, ...chip }) => ({
+    ...chip,
+    onRemove: () => remove.key === 'search' ? setSearch('') : onSelect(remove.key, remove.value),
+  }))
+}
+
+/** Compatibility wrapper for non-hook callers. UI attaches current actions
+ * separately to the memoized immutable descriptors. */
+export const buildActiveConditionChips = ({ onSelect, setSearch, ...input }: {
+  debSearch: string
+  filter: FilterState
+  options?: FilterOptions
+  onSelect: (key: string, value: unknown) => void
+  setSearch: (value: string) => void
+}): ActiveConditionChip[] => attachActiveConditionActions(selectDescriptors(input), onSelect, setSearch)
 
 export const buildEmptyStateMessage = ({
   showEmptyState,
@@ -439,6 +498,10 @@ export const buildEmptyStateMessage = ({
   if (Array.isArray(filter.complexity) && filter.complexity.length > 0) activeFilters.push(i18nT('travel:components.listTravel.ListTravelBase_helpers.slozhnost_86555384'))
   if (Array.isArray(filter.month) && filter.month.length > 0) activeFilters.push(i18nT('travel:components.listTravel.ListTravelBase_helpers.mesyats_91f374e2'))
   if (Array.isArray(filter.over_nights_stay) && filter.over_nights_stay.length > 0) activeFilters.push(i18nT('travel:components.listTravel.ListTravelBase_helpers.nochleg_26da5f51'))
+  if (filter.max_distance_km && filter.radius_origin) activeFilters.push(catalogRadiusLabel(filter.max_distance_km))
+  if (filter.has_verified_track) activeFilters.push(i18nT('travel:components.listTravel.utils.filterGroups.verifiedTrack'))
+  if (filter.duration_range?.length) activeFilters.push(i18nT('travel:components.listTravel.utils.filterGroups.durationRange'))
+  if (filter.content_locale?.length) activeFilters.push(i18nT('travel:components.listTravel.utils.filterGroups.contentLanguage'))
   if (filter.year) activeFilters.push(i18nT('travel:components.listTravel.ListTravelBase_helpers.god_value1_779486da', { value1: filter.year }))
   if (filter.draftsOnly === true) activeFilters.push(i18nT('travel:components.listTravel.ListTravelBase_helpers.chernoviki_f3bb503d'))
   if (filter.publishedOnly === true) activeFilters.push(i18nT('travel:components.listTravel.ListTravelBase_helpers.opublikovannye_2c3a77ca'))
@@ -511,7 +574,7 @@ export const buildSearchAnalyticsFilters = (
   filter: FilterState,
 ): { filtersKey: string; hasFilters: boolean } => {
   // Порядок выдачи и его точка отсчёта (#2903) — не фильтр: смена сортировки не новый поиск.
-  const { sort: _sort, lat: _lat, lng: _lng, ...params } = queryParams
+  const { sort: _sort, lat: _lat, lng: _lng, from: _city, from_lat: _cityLat, from_lng: _cityLng, ...params } = queryParams
   return {
     filtersKey: JSON.stringify(params),
     hasFilters: getModernFiltersActiveCount({ ...filter, sort: undefined }) > 0,

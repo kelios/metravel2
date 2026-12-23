@@ -263,7 +263,7 @@ export const sharedGenerated2 = {
   "utils.routeValidator.dobavte_minimum_2_tochki_dlya_postroeniya_ma_452331ce": "Додайте мінімум 2 точки для побудови маршруту",
   "utils.routeValidator.dostignuto_maksimalnoe_kolichestvo_tochek_va_877de0cc": "Досягнуто максимальну кількість точок ({{value1}})",
   "utils.routeValidator.maksimalnoe_kolichestvo_tochek_value1_b74f0b85": "Максимальна кількість точок: {{value1}}",
-  "utils.routeValidator.marshrut_mozhet_peresekat_granitsu_belarusi_d4c365cc": "Маршрут може перетинати кордон Білорусі",
+  "utils.routeValidator.marshrut_mozhet_peresekat_granitsu_belarusi_d4c365cc": "За приблизним контуром точки розташовані по різні боки кордону Білорусі. Перетин кордону маршрутом не перевірено.",
   "utils.routeValidator.tochka_slishkom_blizko_k_value1_value2_m_9383282b": "Точка надто близько до \"{{value1}}\" ({{value2}} м)",
   "utils.routeValidator.tochka_value1_imeet_nekorrektnye_koordinaty_1164d491": "Точка {{value1}} має некоректні координати",
   "utils.routeValidator.tochki_value1_i_value2_slishkom_blizko_value_b5a84d9d": "Точки \"{{value1}}\" і \"{{value2}}\" надто близько ({{value3}} м)",
@@ -308,4 +308,5 @@ export const sharedGenerated2 = {
   "screens.tabs.questsShared.countriesCount_few": "{{value1}} країни",
   "screens.tabs.questsShared.countriesCount_many": "{{value1}} країн",
   "screens.tabs.questsShared.countriesCount_other": "{{value1}} країн",
+  "utils.routeValidator.routeTooLong": "Маршрут надто довгий ({{distance}}). Максимум: {{maximum}}",
 } as const

@@ -1,7 +1,11 @@
 import React from 'react'
-import { fireEvent, render, within } from '@testing-library/react-native'
-import { ScrollView, StyleSheet } from 'react-native'
+import { fireEvent, render, within, waitFor, act } from '@testing-library/react-native'
+import { Platform, ScrollView, StyleSheet } from 'react-native'
 import * as Clipboard from 'expo-clipboard'
+import * as DocumentPicker from 'expo-document-picker'
+import { getInfoAsync } from 'expo-file-system/legacy'
+jest.mock('expo-file-system/legacy', () => ({ getInfoAsync: jest.fn(async () => ({exists:true,isDirectory:false,size:32})) }))
+import { readUriAsText, writeAsStringAsync, deleteAsync } from '@/utils/fileTransfer'
 import { uploadImage } from '@/api/misc'
 import { showToast } from '@/utils/toast'
 
@@ -64,14 +68,21 @@ jest.mock('@/components/forms/TextInputComponent', () => (props: any) => {
   )
 })
 
+const mockDictationStart = jest.fn()
+const mockDictationStop = jest.fn()
+const mockDictationBind = jest.fn()
+let mockDictationSupported = false
+let mockDictationErrorCode: string | null = null
 jest.mock('@/hooks/useWebSpeechDictation', () => ({
   useWebSpeechDictation: () => ({
-    isSupported: false,
+    isSupported: mockDictationSupported,
     isListening: false,
     interimText: '',
-    start: jest.fn(),
-    stop: jest.fn(),
-    bindFinalTextHandler: jest.fn(),
+    errorCode: mockDictationErrorCode,
+    error: mockDictationErrorCode ? 'provider raw error' : null,
+    start: mockDictationStart,
+    stop: mockDictationStop,
+    bindFinalTextHandler: mockDictationBind,
   }),
 }))
 
@@ -118,6 +129,7 @@ jest.mock('@/utils/fileTransfer', () => ({
   readUriAsText: jest.fn(),
   resolveCacheDirectory: () => 'file:///synthetic-cache/',
   writeAsStringAsync: jest.fn(async () => undefined),
+  deleteAsync: jest.fn(async () => undefined),
 }))
 jest.mock('@/utils/toast', () => ({ ...jest.requireActual('@/utils/toast'), showToast: jest.fn() }))
 
@@ -350,6 +362,8 @@ describe('ContentUpsertSection — derived display logic', () => {
     expect(Clipboard.getStringAsync).not.toHaveBeenCalled()
     expect(setFormData).not.toHaveBeenCalled()
     expect(showToast).toHaveBeenCalledWith(expect.objectContaining({ type: 'error', text2: '503' }))
+    expect(deleteAsync).toHaveBeenCalledTimes(1)
+    expect(deleteAsync).toHaveBeenCalledWith(jest.mocked(writeAsStringAsync).mock.calls[0][0],{idempotent:true})
   })
 
   it('falls back to available text when reading the image clipboard is denied', async () => {
@@ -382,6 +396,8 @@ describe('ContentUpsertSection — derived display logic', () => {
     expect(uploadImage).toHaveBeenCalledTimes(1)
     expect(Clipboard.getStringAsync).not.toHaveBeenCalled()
     expect(committed.description).toBe('<p>Initial</p><p><img src="https://example.com/synthetic.png" alt="" /></p>')
+    expect(deleteAsync).toHaveBeenCalledTimes(1)
+    expect(deleteAsync).toHaveBeenCalledWith(jest.mocked(writeAsStringAsync).mock.calls[0][0],{idempotent:true})
     expect(showToast).toHaveBeenCalledWith(expect.objectContaining({ type: 'success' }))
   })
 
@@ -500,3 +516,79 @@ describe('ContentUpsertSection — derived display logic', () => {
     expect(keyboardFrameStyle.paddingBottom).toBe(320)
   })
 })
+
+it('rejects a disguised binary import without changing the existing description (#4837)',async()=>{
+  const setFormData=jest.fn();
+  jest.mocked(DocumentPicker.getDocumentAsync).mockResolvedValueOnce({canceled:false,assets:[{uri:'file:///disguised.txt',name:'disguised.txt',mimeType:'text/plain',size:32}]} as never);
+  jest.mocked(getInfoAsync).mockResolvedValueOnce({exists:true,isDirectory:false,size:32} as never);
+  jest.mocked(readUriAsText).mockResolvedValueOnce('\u0000PNG\ufffd');
+  const ui=await render(<ContentUpsertSection formData={{...baseFormData,description:'<p>Original</p>'}} setFormData={setFormData}/>);
+  await fireEvent.press(ui.getByTestId('travel-wizard.basic.description.import'));
+  expect(setFormData).not.toHaveBeenCalled();
+  expect(showToast).toHaveBeenCalledWith(expect.objectContaining({type:'error'}));
+});
+
+it('cleans only its own temporary pasted PNG after a delayed upload settles, even after unmount (#4839)',async()=>{
+  jest.clearAllMocks();
+  jest.mocked(Clipboard.hasImageAsync).mockResolvedValueOnce(true);
+  jest.mocked(Clipboard.getImageAsync).mockResolvedValueOnce({data:'data:image/png;base64,c3ludGhldGlj'} as never);
+  let finish!:(value:unknown)=>void;
+  jest.mocked(uploadImage).mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve as typeof finish;}) as never);
+  const setFormData=jest.fn();const ui=await render(<ContentUpsertSection formData={{...baseFormData}} setFormData={setFormData}/>);
+  // RNTL returns the actual handler promise. Keep the upload pending until unmount.
+  const pendingPress=fireEvent.press(ui.getByTestId('travel-wizard.basic.description.paste'));
+  await waitFor(()=>expect(uploadImage).toHaveBeenCalledTimes(1));
+  const uri=jest.mocked(writeAsStringAsync).mock.calls[0][0];expect(deleteAsync).not.toHaveBeenCalled();
+  await ui.unmount();await act(async()=>finish({url:'https://example.com/a.png'}));
+  await pendingPress;
+  await waitFor(()=>expect(deleteAsync).toHaveBeenCalledWith(uri,{idempotent:true}));
+  expect(deleteAsync).toHaveBeenCalledTimes(1);expect(setFormData).not.toHaveBeenCalled();
+});
+
+it.each([
+  ['not-allowed', /Доступ к микрофону заблокирован/],
+  ['network', /Диктовка потеряла соединение/],
+  ['no-speech', /Речь не распознана/],
+])('explains %s after explicit dictation, preserves committed text and never auto-restarts (#4840)', async (code, expected) => {
+  const os = Platform.OS
+  Object.defineProperty(Platform, 'OS', { configurable: true, value: 'web' })
+  mockDictationSupported = true
+  mockDictationErrorCode = null
+  mockDictationStart.mockClear()
+  mockDictationBind.mockClear()
+  let committed = { ...baseFormData, description: '<p>Initial</p>' }
+  const setFormData = jest.fn((update: (prev: TravelFormData) => TravelFormData) => { committed = update(committed) })
+  try {
+    const ui = await render(<ContentUpsertSection formData={committed} setFormData={setFormData} />)
+    expect(mockDictationStart).not.toHaveBeenCalled()
+    await fireEvent.press(ui.getByTestId('travel-wizard.basic.description.dictate'))
+    expect(mockDictationStart).toHaveBeenCalledTimes(1)
+    const handler = mockDictationBind.mock.calls.at(-1)?.[0]
+    await act(async () => handler('confirmed word'))
+    expect(committed.description).toContain('confirmed word')
+    mockDictationErrorCode = code as string
+    await ui.rerender(<ContentUpsertSection formData={committed} setFormData={setFormData} />)
+    expect(ui.getByText(expected as RegExp)).toBeTruthy()
+    expect(ui.queryByText('provider raw error')).toBeNull()
+    expect(committed.description).toContain('confirmed word')
+    expect(mockDictationStart).toHaveBeenCalledTimes(1)
+    await fireEvent.press(ui.getByTestId('travel-wizard.basic.description.dictate'))
+    expect(mockDictationStart).toHaveBeenCalledTimes(2)
+    ui.unmount()
+  } finally {
+    mockDictationSupported = false
+    mockDictationErrorCode = null
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: os })
+  }
+})
+
+it('checks actual cached size before reading even when picker reports a tiny file (#4837)', async()=>{
+  jest.clearAllMocks();
+  jest.mocked(DocumentPicker.getDocumentAsync).mockResolvedValueOnce({canceled:false,assets:[{uri:'file:///oversize.txt',name:'oversize.txt',mimeType:'text/plain',size:32}]} as never);
+  jest.mocked(getInfoAsync).mockResolvedValueOnce({exists:true,isDirectory:false,size:1024*1024+1} as never);
+  const setFormData=jest.fn();const ui=await render(<ContentUpsertSection formData={{...baseFormData,description:'<p>Original</p>'}} setFormData={setFormData}/>);
+  await fireEvent.press(ui.getByTestId('travel-wizard.basic.description.import'));
+  expect(getInfoAsync).toHaveBeenCalledWith('file:///oversize.txt');
+  expect(readUriAsText).not.toHaveBeenCalled();
+  expect(setFormData).not.toHaveBeenCalled();
+});

@@ -16,7 +16,7 @@ module.exports = [
             lng: 24.3564,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['history', 'legend', 'citywalk', 'park', 'architecture', 'religion', 'river'],
+            tags: ['first-visit', 'history', 'legend', 'citywalk', 'park', 'architecture', 'religion', 'river'],
             pet_friendly: true,
         },
         storage_key: 'quest_kobrin_suvorov_park_v1',

@@ -21,6 +21,22 @@ const readOverlay = (locale: string): AdventCampaignOverlay =>
 
 const config = getAdventCampaign()
 
+describe('day 19 absolute year-review opening date', () => {
+  it.each(['ru', 'be', 'uk', 'pl', 'en'] as const)('uses the absolute date for %s', locale => {
+    const merged = applyAdventOverlay(config, locale === 'ru' ? null : readOverlay(locale))
+    const gift = merged.doors.find(door => door.day === 19)?.gift.text
+    expect(gift).toContain('24')
+    expect(gift).not.toMatch(/five days|пять дней|пяць дзён|п’ять днів|pięć dni/i)
+  })
+  it('repairs only the stale 2026 server phrase without mutating its config', () => {
+    const old = { ...config, doors: config.doors.map(door => door.day === 19
+      ? { ...door, gift: { ...door.gift, text: 'Через пять дней откроются ваши «Итоги года»' } }
+      : door) }
+    expect(applyAdventOverlay(old, null).doors.find(door => door.day === 19)?.gift.text).toBe('24 декабря открываются ваши «Итоги года»')
+    expect(old.doors.find(door => door.day === 19)?.gift.text).toContain('Через пять дней')
+  })
+})
+
 describe('applyAdventOverlay', () => {
   it('без накладки возвращает тот же конфиг', () => {
     expect(applyAdventOverlay(config, null)).toBe(config)

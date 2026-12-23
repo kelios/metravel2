@@ -99,6 +99,20 @@ describe('AdventScreen (#2861)', () => {
     expect(wide.queryByTestId('advent-dock-bar')).toBeNull()
   })
 
+  it('lists only opened unfinished tasks, never a completed, future or unopened door, and opens the selected day', async () => {
+    mockAuth = { isAuthenticated: false, userId: '7', authReady: true }
+    useAdventProgressStore.setState({ byOwner: { guest: {
+      opened: { '2': '2026-12-02', '3': '2026-12-03', '4': '2026-12-04' },
+      tasksDone: { '3': '2026-12-03' },
+    } } })
+    const view = await renderAt(new Date(2026, 11, 5, 12))
+    expect(view.getByTestId('advent-unfinished-2')).toBeTruthy()
+    expect(view.getByTestId('advent-unfinished-4')).toBeTruthy()
+    for (const day of [3, 5, 6, 24]) expect(view.queryByTestId(`advent-unfinished-${day}`)).toBeNull()
+    await fireEvent.press(view.getByTestId('advent-unfinished-4'))
+    expect(await view.findByTestId('advent-door-sheet-4')).toBeTruthy()
+  })
+
   it('collapses the dock into a bar with a sheet on phones', async () => {
     mockWidth = 390
     const phone = await renderAt(new Date(2026, 11, 3, 12))
@@ -531,6 +545,56 @@ describe('AdventScreen (#2861)', () => {
       expect(useAdventProgressStore.getState().byOwner.u7.opened['1']).toBe('2026-12-01')
     } finally {
       expoRouter.useLocalSearchParams = original
+    }
+  })
+
+  it.each([23, 24])('future link %i shows the opening date without recording progress, then opens after the date', async day => {
+    const platform = Platform.OS, savedUrl = window.location.href, savedState = window.history.state
+    ;(Platform as { OS: string }).OS = 'web'
+    mockWidth = 390
+    mockAuth = { isAuthenticated: false, userId: '7', authReady: true }
+    window.history.replaceState({}, '', `/advent?day=${day}`)
+    try {
+      const first = await renderAt(new Date(2026, 11, 22, 12))
+      expect(await first.findByTestId('advent-future-link')).toBeTruthy()
+      expect(first.getByText(`Дверца ${day} откроется ${day} декабря.`)).toBeTruthy()
+      expect(first.queryByTestId(`advent-door-sheet-${day}`)).toBeNull()
+      expect(useAdventProgressStore.getState().byOwner.guest?.opened?.[String(day)]).toBeUndefined()
+      expect(first.getByTestId('advent-future-today')).toBeTruthy()
+      await first.unmount()
+      const later = await renderAt(new Date(2026, 11, day, 12))
+      expect(await later.findByTestId(`advent-door-sheet-${day}`)).toBeTruthy()
+      expect(later.queryByTestId('advent-future-link')).toBeNull()
+      await later.unmount()
+    } finally {
+      ;(Platform as { OS: string }).OS = platform
+      window.history.replaceState(savedState, '', savedUrl)
+    }
+  })
+
+  it('a restored locked history entry does not open or credit itself at midnight', async () => {
+    const platform = Platform.OS, savedUrl = window.location.href, savedState = window.history.state
+    ;(Platform as { OS: string }).OS = 'web'
+    window.history.replaceState({}, '', '/advent')
+    try {
+      const view = await renderAt(new Date(2026, 11, 22, 12))
+      await act(async () => {
+        window.history.replaceState({}, '', '/advent?day=23')
+        window.dispatchEvent(new PopStateEvent('popstate'))
+      })
+      expect(await view.findByTestId('advent-future-link')).toBeTruthy()
+      await act(async () => {
+        jest.setSystemTime(new Date(2026, 11, 23, 12))
+        window.dispatchEvent(new Event('focus'))
+      })
+      await waitFor(() => expect(view.queryByTestId('advent-future-link')).toBeNull())
+      expect(view.queryByTestId('advent-door-sheet-23')).toBeNull()
+      expect(useAdventProgressStore.getState().byOwner.u7?.opened?.['23']).toBeUndefined()
+      expect(useAdventProgressStore.getState().byOwner.u7?.tasksDone?.['23']).toBeUndefined()
+      await view.unmount()
+    } finally {
+      ;(Platform as { OS: string }).OS = platform
+      window.history.replaceState(savedState, '', savedUrl)
     }
   })
 

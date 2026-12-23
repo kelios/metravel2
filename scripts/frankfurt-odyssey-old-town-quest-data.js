@@ -13,7 +13,7 @@ module.exports = [
             lng: 8.681292,
             duration_min: 120,
             difficulty: 'easy',
-            tags: ['citywalk', 'public-walk', 'history', 'story', 'architecture', 'culture', 'river', 'food'],
+            tags: ['first-visit', 'citywalk', 'public-walk', 'history', 'story', 'architecture', 'culture', 'river', 'food'],
             pet_friendly: true,
         },
         storage_key: 'quest_frankfurt_odyssey_old_town_v1',

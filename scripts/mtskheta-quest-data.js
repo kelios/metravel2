@@ -16,7 +16,7 @@ module.exports = [
             lng: 44.7208,
             duration_min: 120,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'citywalk', 'architecture', 'religion', 'unesco', 'river'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'architecture', 'religion', 'unesco', 'river'],
             pet_friendly: false,
         },
         storage_key: 'quest_mtskheta_svetitskhoveli_v1',

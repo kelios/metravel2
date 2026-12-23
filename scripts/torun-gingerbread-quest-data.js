@@ -20,7 +20,7 @@ module.exports = [
             lng: 18.6029,
             duration_min: 120,
             difficulty: 'easy',
-            tags: ['christmas', 'culture', 'citywalk', 'food', 'family'],
+            tags: ['first-visit', 'christmas', 'culture', 'citywalk', 'food', 'family'],
             pet_friendly: true,
         },
         storage_key: 'quest_torun_gingerbread_v1',

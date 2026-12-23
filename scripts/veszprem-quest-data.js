@@ -19,7 +19,7 @@ module.exports = [
             lng: 17.908947,
             duration_min: 120,
             difficulty: 'easy',
-            tags: ['citywalk', 'legend', 'history', 'castle', 'architecture', 'culture', 'food'],
+            tags: ['first-visit', 'citywalk', 'legend', 'history', 'castle', 'architecture', 'culture', 'food'],
             pet_friendly: true,
         },
         storage_key: 'quest_veszprem_queens_castle_v1',

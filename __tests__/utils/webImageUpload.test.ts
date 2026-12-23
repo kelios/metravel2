@@ -1,3 +1,5 @@
+import { detectHeicLike } from '@/utils/heicLikeFile';
+import { isHeicLikeFile as nativeIsHeicLikeFile } from '@/utils/webImageUpload.native';
 import {
   compressWebRasterImage,
   isHeicLikeFile,
@@ -29,6 +31,25 @@ describe('webImageUpload', () => {
     expect(isHeicLikeFile(new File(['a'], 'iphone.heic', { type: 'image/heic' }))).toBe(true);
     expect(isHeicLikeFile(new File(['a'], 'iphone.heif', { type: '' }))).toBe(true);
     expect(isHeicLikeFile(new File(['a'], 'photo.jpg', { type: 'image/jpeg' }))).toBe(false);
+  });
+
+  it.each([
+    [' phone.HEIC ', '', true],
+    [' photo.HEiF ', ' application/octet-stream ', true],
+    ['burst.HEICS', 'image/jpeg', true],
+    ['burst.heifs', '', true],
+    ['photo.bin', ' IMAGE/HEIC ', true],
+    ['photo.bin', ' IMAGE/HEIF-SEQUENCE ', true],
+    ['photo.bin', ' IMAGE/HEIC-SEQUENCE ', true],
+    ['photo.JPEG', ' image/jpeg ', false],
+    ['photo.heic.jpg', 'image/jpeg', false],
+    ['photo.heic?foo', 'application/octet-stream', false],
+    ['', '', false],
+  ])('uses one metadata contract on both adapters: %s %s', (name, type, expected) => {
+    const file = { name, type } as File;
+    expect(detectHeicLike(name, type)).toBe(expected);
+    expect(isHeicLikeFile(file)).toBe(expected);
+    expect(nativeIsHeicLikeFile(file)).toBe(expected);
   });
 
   it('converts HEIC to JPEG file for upload', async () => {

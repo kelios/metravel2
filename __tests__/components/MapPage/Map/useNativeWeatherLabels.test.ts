@@ -36,6 +36,7 @@ describe('useNativeWeatherLabels', () => {
     const inject = jest.fn();
     const containerSizeRef = { current: { width: 390, height: 844 } };
     const hook = await renderHook(() => useNativeWeatherLabels({ injectMapCommand: inject, containerSizeRef }));
+    hook.result.current.onRendererReady();
     const patchCommands = () => inject.mock.calls.map(([script]) => String(script)).filter((s) => s.includes('__metravelSetWeatherLabels'));
     return { inject, hook, patchCommands };
   };
@@ -75,8 +76,67 @@ describe('useNativeWeatherLabels', () => {
     await flush();
     const calls = fetchMock.mock.calls.length;
     const commands = patchCommands().length;
+    hook.result.current.onRendererReset();
     hook.result.current.onRendererReady();
+    hook.result.current.onViewport(VIEWPORT);
     expect(patchCommands()).toHaveLength(commands + 1);
+    expect(fetchMock).toHaveBeenCalledTimes(calls);
+  });
+
+  it('publishes only matching renderer acknowledgement and clears on disable/reload', async () => {
+    const { hook, patchCommands } = await setup();
+    hook.result.current.onViewport(VIEWPORT);
+    hook.result.current.onOverlayToggle('weather-temp-labels',true);
+    await flush(); await flush();
+    const revision=Number(/,(\d+)\)$/.exec(patchCommands().at(-1)!)?.[1]);
+    expect(revision).toBeGreaterThan(0);
+    const provenance={knownCount:1,unknownCount:0,earliest:1766000000,latest:1766000000};
+    const reader=hook.result.current.weatherProvenance;
+    expect(reader.getSnapshot().knownCount).toBe(0);
+    hook.result.current.onRendererProvenance(revision-1,provenance);
+    expect(reader.getSnapshot().knownCount).toBe(0);
+    hook.result.current.onRendererProvenance(revision,provenance);
+    expect(reader.getSnapshot()).toEqual(provenance);
+    hook.result.current.onRendererReset();
+    hook.result.current.onRendererProvenance(revision,provenance);
+    expect(reader.getSnapshot().knownCount).toBe(0);
+    hook.result.current.onOverlayToggle('weather-temp-labels',false);
+    expect(reader.getSnapshot().knownCount).toBe(0);
+  });
+
+  it('ignores pre-move and pre-reload acknowledgements until the current settled revision, without provider refetch', async () => {
+    const { hook, patchCommands } = await setup();
+    const api = hook.result.current;
+    api.onViewport(VIEWPORT);
+    api.onOverlayToggle('weather-temp-labels',true);
+    await flush(); await flush();
+    const calls = fetchMock.mock.calls.length;
+    const latestRevision=()=>Number(/,(\d+)\)$/.exec(patchCommands().at(-1)!)?.[1]);
+    const first = latestRevision();
+    const provenance={knownCount:1,unknownCount:0,earliest:1766000000,latest:1766000000};
+    api.onRendererProvenance(first,provenance);
+    expect(api.weatherProvenance.getSnapshot()).toEqual(provenance);
+    api.onViewport(null);
+    api.onRendererProvenance(first,provenance);
+    expect(api.weatherProvenance.getSnapshot().knownCount).toBe(0);
+    api.onViewport(VIEWPORT);
+    const second = latestRevision();
+    expect(second).toBeGreaterThan(first);
+    api.onRendererProvenance(first,provenance);
+    expect(api.weatherProvenance.getSnapshot().knownCount).toBe(0);
+    api.onRendererProvenance(second,provenance);
+    expect(api.weatherProvenance.getSnapshot()).toEqual(provenance);
+    api.onRendererReset();
+    api.onRendererReady();
+    api.onRendererProvenance(second,provenance);
+    expect(api.weatherProvenance.getSnapshot().knownCount).toBe(0);
+    api.onViewport(VIEWPORT);
+    const third = latestRevision();
+    expect(third).toBeGreaterThan(second);
+    api.onRendererReady(); // duplicate READY/onLoadEnd for the same document
+    expect(latestRevision()).toBe(third);
+    api.onRendererProvenance(third,provenance);
+    expect(api.weatherProvenance.getSnapshot()).toEqual(provenance);
     expect(fetchMock).toHaveBeenCalledTimes(calls);
   });
 

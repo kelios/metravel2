@@ -182,6 +182,20 @@ describe('OfflineSaveControl', () => {
     await waitFor(() => expect(onSave).toHaveBeenCalledWith(true));
   });
 
+  it('restarts an interrupted download with its photo preference only after explicit click (#4522)', async () => {
+    mockUseOfflineCatalog.mockReturnValue({
+      ...baseCatalogState,
+      operations: [{ key: 'travel:42', type: 'travel', sourceId: '42', status: 'failed',
+        errorCode: 'OFFLINE_OPERATION_INTERRUPTED', resumeIncludePhotos: true }],
+    });
+    const { onSave } = await renderControl();
+    expect(screen.getByText('offline:downloadInterrupted')).toBeTruthy();
+    expect(onSave).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId('offline-save-chip'));
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith(true));
+    expect(mockRetryOperation).not.toHaveBeenCalled();
+  });
+
   it('предлагает сохранить и передаёт выбор «с фото» наружу', async () => {
     const { onSave } = await renderControl();
 

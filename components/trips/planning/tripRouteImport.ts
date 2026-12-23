@@ -131,6 +131,7 @@ const parsedCoord = (coord: string): [number, number] | null => {
 
 const cloneParsedPoint = (point: ParsedRoutePoint): ParsedRoutePoint => ({
   coord: point.coord,
+  ...(point.recordedAt ? { recordedAt: point.recordedAt } : {}),
   ...(Number.isFinite(point.elevation as number) ? { elevation: Number(point.elevation) } : {}),
 });
 

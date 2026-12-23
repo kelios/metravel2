@@ -8,6 +8,7 @@ import {readWebUrlQuery,replaceWebUrlQuery} from '@/utils/webUrlQuery';
 import {catalogueEmptyExits,offeredCatalogueThemes,parseCatalogueQuery,selectCatalogueResults} from './catalogFilters';
 import {CATALOGUE_COUNTRIES,catalogueHref,catalogueQueryParams,type CatalogueFilter} from './catalogueLocation';
 import {useBookCopy} from '../bookCopy';
+import PrintLaterShelf from './PrintLaterShelf.web';
 import {EditionIcon,useEditionLink} from '../edition/EditionParts.web';
 import {pageCountPhrase,promiseText,stopCountPhrase} from '../edition/editionModel';
 type CatalogBook=(typeof readyBooks)[number];
@@ -62,6 +63,7 @@ export default function ReadyBooksCatalogContent(){
   // Nothing to show even without conditions: the editions are still being prepared.
   const nothingPublished=count===0&&selectCatalogueResults(SOURCES,{theme:'all',country:'all'}).count===0;
   return <>
+    <PrintLaterShelf/>
     <fieldset className="rbc-themes" ref={themeGroup}><legend className="rbe-small">{bookT('theme')}</legend>
       {themes.map(value=><label key={value} className="rbc-theme"><input type="radio" name="book-theme" value={value} checked={theme===value} onChange={()=>apply({theme:value,country})}/><span>{bookT(THEMES[value])}</span></label>)}
     </fieldset>

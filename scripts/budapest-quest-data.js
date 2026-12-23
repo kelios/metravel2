@@ -15,7 +15,7 @@ module.exports = [
             lng: 19.0465,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['history', 'citywalk', 'culture', 'legend', 'architecture'],
+            tags: ['first-visit', 'history', 'citywalk', 'culture', 'legend', 'architecture'],
             pet_friendly: true,
         },
         storage_key: 'quest_budapest_two_cities_v1',

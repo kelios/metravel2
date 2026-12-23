@@ -1,7 +1,8 @@
-import { memo, useCallback, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useMemo, useRef } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 
 import Button from '@/components/ui/Button'
+import ButtonGroup from '@/components/ui/ButtonGroup'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { formatInteger } from '@/i18n/format'
 import { translate as i18nT } from '@/i18n'
@@ -10,6 +11,7 @@ import AdventCelebration from '../AdventCelebration'
 import AdventGameShare, { type AdventGameShareContext } from './AdventGameShare'
 import { useAdventPaper } from '../useAdventPaper'
 import { createAdventGameStyles } from './adventGameStyles'
+import { useAdventLocalDraft } from './useAdventLocalDraft'
 
 type Props = {
   game: AdventYearCardGame
@@ -18,6 +20,8 @@ type Props = {
   onComplete: () => void
   onOpenLink: (link: string) => void
   share: AdventGameShareContext
+  draftKey?: string
+  alreadyCompleted?: boolean
 }
 
 /**
@@ -25,28 +29,34 @@ type Props = {
  * Итог — открытка из ответов, её можно отправить картинкой. Засчитывается, когда
  * отвечены все вопросы; ссылка зовёт написать заметку о поездке.
  */
-function AdventYearCardTask({ game, xp, guest = false, onComplete, onOpenLink, share }: Props) {
+function AdventYearCardTask({ game, xp, guest = false, onComplete, onOpenLink, share, draftKey, alreadyCompleted }: Props) {
   const paper = useAdventPaper()
   const styles = useMemo(() => createAdventGameStyles(paper), [paper])
-  const [answers, setAnswers] = useState<string[]>([])
+  const signature = JSON.stringify(game.prompts)
+  const draft = useAdventLocalDraft<number[]>(draftKey, signature, [], raw => {
+    if (!Array.isArray(raw) || raw.length > game.prompts.length
+      || !raw.every((index, question) => Number.isSafeInteger(index) && index >= 0
+        && index < game.prompts[question].options.length)) return null
+    return raw
+  })
+  const answers = draft.value
   const completed = useRef(false)
   const prompt = game.prompts[answers.length]
   const done = answers.length >= game.prompts.length
+  const answer = useCallback((index: number) => {
+    if (!draft.ready || completed.current || answers.length >= game.prompts.length
+      || !game.prompts[answers.length].options[index]) return
+    const next = [...answers, index]
+    if (!draft.save(next)) return
+    if (next.length === game.prompts.length) {
+      completed.current = true
+      if (!alreadyCompleted) onComplete()
+    }
+  }, [answers, draft, game.prompts, alreadyCompleted, onComplete])
 
-  const answer = useCallback(
-    (option: string) => {
-      if (answers.length >= game.prompts.length) return
-      const next = [...answers, option]
-      setAnswers(next)
-      if (next.length === game.prompts.length && !completed.current) {
-        completed.current = true
-        onComplete()
-      }
-    },
-    [answers, game.prompts.length, onComplete],
-  )
+  const lines = game.prompts.map((item, index) => ({ prompt: item.prompt, answer: item.options[answers[index]] ?? '' }))
 
-  const lines = game.prompts.map((item, index) => ({ prompt: item.prompt, answer: answers[index] ?? '' }))
+  if (!draft.ready) return <Text style={styles.meta}>{i18nT('adventStatic:game.draftLoading')}</Text>
 
   if (done) {
     return (
@@ -60,10 +70,32 @@ function AdventYearCardTask({ game, xp, guest = false, onComplete, onOpenLink, s
             </View>
           ))}
         </View>
+        <ButtonGroup>
+          {game.link ? (
+            <Button
+              labelNumberOfLines={2}
+              style={styles.button}
+              label={game.linkLabel ?? i18nT('adventStatic:sheet.openLink')}
+              variant="outline"
+              size="sm"
+              onPress={() => onOpenLink(game.link as string)}
+              testID="advent-yearcard-link"
+            />
+          ) : null}
+          {!alreadyCompleted && !completed.current && draftKey ? (
+            <Button label={i18nT('adventStatic:sheet.markDone')} onPress={() => {
+              if (completed.current) return
+              completed.current = true
+              onComplete()
+            }} />
+          ) : null}
+        </ButtonGroup>
         <AdventCelebration
           testID="advent-yearcard-celebration"
-          text={guest ? i18nT('adventStatic:game.yearcard.doneGuest') : i18nT('adventStatic:game.yearcard.done')}
-          xp={xp}
+          text={!alreadyCompleted && !completed.current && draftKey
+            ? i18nT('adventStatic:game.yearcard.restored')
+            : guest ? i18nT('adventStatic:game.yearcard.doneGuest') : i18nT('adventStatic:game.yearcard.done')}
+          xp={alreadyCompleted || !completed.current ? undefined : xp}
         />
         <AdventGameShare
           {...share}
@@ -75,17 +107,6 @@ function AdventYearCardTask({ game, xp, guest = false, onComplete, onOpenLink, s
           filename={`metravel-otkrytka-${share.year}.png`}
           testIDPrefix="advent-yearcard"
         />
-        {game.link ? (
-          <Button
-            labelNumberOfLines={2}
-            style={styles.button}
-            label={game.linkLabel ?? i18nT('adventStatic:sheet.openLink')}
-            variant="outline"
-            size="sm"
-            onPress={() => onOpenLink(game.link as string)}
-            testID="advent-yearcard-link"
-          />
-        ) : null}
       </View>
     )
   }
@@ -102,7 +123,7 @@ function AdventYearCardTask({ game, xp, guest = false, onComplete, onOpenLink, s
         {prompt.options.map((option, index) => (
           <Pressable
             key={`${answers.length}-${index}`}
-            onPress={() => answer(option)}
+            onPress={() => answer(index)}
             accessibilityRole="button"
             accessibilityLabel={option}
             style={styles.card}

@@ -16,7 +16,7 @@ module.exports = [
             lng: 8.2398,
             duration_min: 165,
             difficulty: 'easy',
-            tags: ['citywalk', 'public-walk', 'history', 'legend', 'story', 'culture', 'sculpture', 'park', 'food', 'adult-recommended'],
+            tags: ['first-visit', 'citywalk', 'public-walk', 'history', 'legend', 'story', 'culture', 'sculpture', 'park', 'food', 'adult-recommended'],
             pet_friendly: false,
         },
         storage_key: 'quest_baden_baden_fifty_thalers_v1',

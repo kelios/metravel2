@@ -92,6 +92,9 @@ describe('PDF-книга без браузерных глобалов в общ�
   it('браузерные файлы — только платформенные *.web.ts', () => {
     expect(webFiles).toEqual([
       'services/book/bookPrintChrome.web.ts',
+      'services/book/readyBooks/printLater.web.ts',
+      'services/book/readyBooks/screenPdf.web.ts',
+      'services/book/readyBooks/selectedStickers.web.ts',
       'services/pdf-export/parsers/contentParser/htmlTree.web.ts',
     ]);
     // Web-разбор — действительно браузерный: иначе страж охранял бы пустое место.

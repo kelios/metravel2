@@ -50,6 +50,15 @@ describe('Messages API', () => {
     });
 
     describe('fetchMessageThreads', () => {
+        it('scoped inbox refuses owner mismatch without replay', async () => {
+            mockedFetch.mockResolvedValueOnce(mockResponse({code:'session_owner_mismatch'}, 409));
+            await expect(fetchMessageThreads(undefined, jest.fn(), '104')).rejects.toMatchObject({status:409});
+            expect(mockedFetch).toHaveBeenCalledTimes(1);
+            expect(mockedFetch).toHaveBeenCalledWith(expect.stringContaining('/message-threads/'),
+                expect.objectContaining({headers:expect.objectContaining({'X-MeTravel-Expected-Owner':'104'})}),
+                expect.any(Number), {retry:false});
+        });
+
         it('retains own/other/deleted/null/absent preview fields from JSON (#2266)', async () => {
             const base: MessageThread = {
                 id: 1, participants: [1, 2], created_at: null,
@@ -295,6 +304,17 @@ describe('Messages API', () => {
             expect(result).toEqual(expectedData);
         });
 
+        it('scoped mark-read sends exact owner, refuses mismatch and never retries', async () => {
+            const guard = jest.fn();
+            mockedFetch.mockResolvedValueOnce(mockResponse({ code: 'session_owner_mismatch' }, 409));
+            await expect(markThreadRead(7, undefined, guard, '104')).rejects.toMatchObject({ status: 409 });
+            expect(mockedFetch).toHaveBeenCalledTimes(1);
+            expect(mockedFetch).toHaveBeenCalledWith(expect.stringContaining('/message-threads/7/mark-read/'),
+                expect.objectContaining({ method: 'POST', headers: expect.objectContaining({ 'X-MeTravel-Expected-Owner': '104' }) }),
+                expect.any(Number), { retry: false });
+            expect(guard).toHaveBeenCalled();
+        });
+
         it('should expose 401 instead of faking a read receipt', async () => {
             mockedFetch.mockResolvedValueOnce(mockResponse({ detail: 'Unauthorized' }, 401));
 
@@ -481,5 +501,34 @@ describe('Messages API', () => {
             expect(searchText).toContain('ivan-travel');
             expect(searchText).toContain('vanya');
         });
+    });
+});
+
+
+describe('#4696 scoped history transport', () => {
+    it('checks after deferred native token resolution and never sends winner credentials', async () => {
+        let settle!: (token: string) => void;
+        mockedGetSecureItem.mockReset().mockImplementationOnce(() => new Promise(resolve => { settle = resolve; }));
+        mockedFetch.mockClear();
+        mockedGetCsrfHeader.mockReturnValue({});
+        let current = true;
+        const beforeFetch = () => { if (!current) throw Object.assign(new Error('stale owner'), { name: 'AbortError' }); };
+        const pending = fetchMessageChanges(5, null, new AbortController().signal, beforeFetch, '7');
+        current = false;
+        settle('winner-token');
+        await expect(pending).rejects.toThrow('stale owner');
+        expect(mockedFetch).not.toHaveBeenCalled();
+    });
+    it('does not publish decoded body after scope retirement and disables automatic transport retry', async () => {
+        mockedGetSecureItem.mockReset().mockResolvedValue('test-token');
+        let current = true;
+        const beforeFetch = () => { if (!current) throw Object.assign(new Error('stale owner'), { name: 'AbortError' }); };
+        const response = mockResponse({ count: 0, results: [] });
+        (response.json as jest.Mock).mockImplementationOnce(async () => { current = false; return { count: 0, results: [] }; });
+        (response.text as jest.Mock).mockImplementationOnce(async () => { current = false; return '{"count":0,"results":[]}'; });
+        mockedFetch.mockReset().mockResolvedValueOnce(response);
+        await expect(fetchMessages(5, 1, 50, new AbortController().signal, beforeFetch, '7')).rejects.toThrow('stale owner');
+        expect(mockedFetch.mock.calls[0][3]).toEqual({ retry: false });
+        expect(mockedFetch.mock.calls[0][1]?.headers).toHaveProperty('X-MeTravel-Expected-Owner','7');
     });
 });

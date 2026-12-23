@@ -23,7 +23,7 @@ module.exports = [
             lng: 33.04788,
             duration_min: 120,
             difficulty: 'easy',
-            tags: ['detective', 'story', 'citywalk', 'public-walk', 'culture', 'urbanism'],
+            tags: ['for-locals', 'detective', 'story', 'citywalk', 'public-walk', 'culture', 'urbanism'],
         },
         storage_key: 'quest_limassol_white_paint_v1',
         intro: {

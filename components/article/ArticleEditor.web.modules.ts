@@ -4,20 +4,14 @@ type Range = { index: number; length: number } | null
 
 export function buildArticleEditorQuillModules({
   variant,
-  tmpStoredRange,
-  tmpStoredLinkQuill,
   fireChangeRef,
   openImagePickerRef,
-  setLinkValue,
-  setLinkModalVisible,
+  openLinkDialog,
 }: {
   variant: string
-  tmpStoredRange: { current: Range }
-  tmpStoredLinkQuill: { current: any }
   fireChangeRef: { current: (val: string) => void }
   openImagePickerRef: { current: () => void }
-  setLinkValue: (value: string) => void
-  setLinkModalVisible: (visible: boolean) => void
+  openLinkDialog: (editor: any, selection: Range, value: string) => void
 }): any {
   const base = getQuillModulesForVariant(variant as any)
   const container = (base as any).toolbar
@@ -52,9 +46,6 @@ export function buildArticleEditorQuillModules({
             }
           }
 
-          tmpStoredRange.current = selection
-          tmpStoredLinkQuill.current = quill
-
           let existing = ''
           try {
             const fmt = selection ? quill.getFormat(selection) : quill.getFormat()
@@ -63,8 +54,7 @@ export function buildArticleEditorQuillModules({
             existing = ''
           }
 
-          setLinkValue(existing)
-          setLinkModalVisible(true)
+          openLinkDialog(quill, selection, existing)
         },
         image: function () {
           openImagePickerRef.current()

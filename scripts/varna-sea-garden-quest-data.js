@@ -12,7 +12,7 @@ module.exports = [
             lng: 27.92002,
             duration_min: 110,
             difficulty: 'medium',
-            tags: ['story', 'history', 'citywalk', 'park', 'public-walk', 'sea', 'sculpture']
+            tags: ['for-locals', 'story', 'history', 'citywalk', 'park', 'public-walk', 'sea', 'sculpture']
         },
         storage_key: 'quest_varna_sea_garden_v1',
         intro: {

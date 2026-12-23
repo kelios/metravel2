@@ -12,7 +12,7 @@ module.exports = [
             lng: 49.8352,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'citywalk', 'architecture', 'culture', 'unesco', 'tower'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'architecture', 'culture', 'unesco', 'tower'],
             pet_friendly: false,
         },
         storage_key: 'quest_baku_icheri_sheher_v1',

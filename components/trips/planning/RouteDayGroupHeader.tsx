@@ -9,7 +9,7 @@
 // #2056: над точкой, до которой добираются переездом, — плашка переезда (§6).
 import React, { useMemo } from 'react'
 import Feather from '@expo/vector-icons/Feather'
-import { Pressable, Text, View } from 'react-native'
+import { Platform, Pressable, Text, View, type ViewInstance } from 'react-native'
 
 import type { RouteDayGroup } from '@/components/trips/planning/routePointDays'
 import {
@@ -45,6 +45,7 @@ interface HeaderProps {
   expanded?: boolean
   onToggle?: (group: RouteDayGroup) => void
   onShowOnMap?: (group: RouteDayGroup) => void
+  anchorRef?: (node: ViewInstance | null) => void
 }
 
 export function RouteDayGroups({
@@ -55,6 +56,7 @@ export function RouteDayGroups({
   renderPoint,
   pointSlot,
   collapse,
+  registerDayAnchor,
 }: {
   route: readonly RoutePoint[]
   startDate: string | null | undefined
@@ -67,6 +69,7 @@ export function RouteDayGroups({
   ) => React.ReactNode
   pointSlot?: (index: number) => React.ReactNode | undefined
   collapse?: RouteDayCollapseView | null
+  registerDayAnchor?: (key: string, node: ViewInstance | null) => void
 }) {
   const transfers = useMemo(() => transfersByPointIndex(route), [route])
   // Плашка — соседний ребёнок списка, как заголовок дня: `onLayout.y` строк
@@ -102,6 +105,7 @@ export function RouteDayGroups({
             expanded={expanded}
             onToggle={collapse?.onToggle}
             onShowOnMap={onMap}
+            anchorRef={registerDayAnchor ? node => registerDayAnchor(key, node) : undefined}
           />,
           ...(expanded === false
             ? []
@@ -124,6 +128,7 @@ export default function RouteDayGroupHeader({
   expanded,
   onToggle,
   onShowOnMap,
+  anchorRef,
 }: HeaderProps) {
   const distanceKm = dayGroupDistanceKm(route, group.indices)
   const distanceLabel = formatDistance(distanceKm)
@@ -158,6 +163,8 @@ export default function RouteDayGroupHeader({
   if (expanded == null || !onToggle) {
     return (
       <View
+        ref={anchorRef}
+        {...(Platform.OS === 'web' && anchorRef ? { tabIndex: -1 as const } : {})}
         style={styles.dayGroupHeader}
         accessibilityRole="header"
         accessibilityLabel={accessibilityLabel}
@@ -171,6 +178,8 @@ export default function RouteDayGroupHeader({
 
   return (
     <View
+      ref={anchorRef}
+      {...(Platform.OS === 'web' && anchorRef ? { tabIndex: -1 as const } : {})}
       style={styles.dayGroupHeaderRow}
       accessibilityRole="header"
       testID={`route-builder-day-group-${testSuffix}`}

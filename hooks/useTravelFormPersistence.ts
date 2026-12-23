@@ -9,15 +9,12 @@ import { useFormState } from '@/hooks/useFormState';
 import { useImprovedAutoSave } from '@/hooks/useImprovedAutoSave';
 import {
   getEmptyFormData,
-  syncCountriesFromMarkers,
   cleanEmptyFields,
   normalizeTravelId,
-  stripMarkerCoverFallbacks,
 } from '@/utils/travelFormUtils';
 import {
   ensureRequiredDraftFields,
   normalizeDraftPlaceholders,
-  keepCurrentField,
   normalizeNullableStrings,
   normalizeMarkersForSave,
   normalizeGalleryForSave,
@@ -25,9 +22,8 @@ import {
   sanitizeCoverUrl,
   filterAllowedKeys,
   mergeOverridePreservingUserInput,
-  isLocalPreviewUrl,
 } from '@/utils/travelFormNormalization';
-import { findUnusedMarkerIndex, mergeSavedMarkersIntoLive } from '@/utils/travelMarkerSaveResponse';
+import { findUnusedMarkerIndex } from '@/utils/travelMarkerSaveResponse';
 import { readTravelModerationMetadata, requireTravelPublicationStatus, resolveTravelPublicationStatus } from '@/utils/travelPublicationStatus';
 import { applySmartImageLayout } from '@/utils/richTextImageLayout';
 import {
@@ -46,7 +42,7 @@ import {
   type RichTextSnapshot,
 } from '@/utils/travelTextLossGuard';
 import { confirmDanglingPointImagesIfNeeded } from '@/utils/travelBodyPointImageGuard';
-import { mergeGalleryPreserveCurrentCaptions } from '@/utils/galleryEntryModel';
+import { reconcileTravelSaveResponse } from '@/utils/reconcileTravelSaveResponse';
 import {
   invalidateTravelCollections,
   invalidateTravelDetails,
@@ -79,30 +75,6 @@ const getLocalizedSaveErrorDetails = (
   return localizeBackendFieldError(rawDetails)
 }
 
-const SERVER_OWNED_SAVE_RESPONSE_FIELDS = new Set<keyof TravelFormData>([
-  'id',
-  'slug',
-  'gallery',
-  'coordsMeTravel',
-  'travel_image_thumb_url',
-  'travel_image_thumb_small_url',
-  'thumbs200ForCollectionArr',
-  'travelImageThumbUrlArr',
-  'travelImageThumbUrArr',
-  'travelImageAddress',
-  'countryIds',
-  'travelAddressIds',
-  'travelAddressCity',
-  'travelAddressCountry',
-  'travelAddressAdress',
-  'travelAddressCategory',
-  'categoriesIds',
-  'publish',
-  'moderation',
-  'publication_status', 'moderation_decision', 'moderation_decision_reason', 'moderation_decided_at',
-]);
-const LOCAL_EDITING_STATE_FIELDS = new Set<keyof TravelFormData>(['name', 'description', 'plus', 'minus', 'recommendation', 'youtube_link']);
-
 /**
  * Несёт ли аргумент `handleManualSave` реальные данные формы.
  *
@@ -121,22 +93,6 @@ function isFormDataOverride(value: unknown): value is TravelFormData {
   if ('nativeEvent' in candidate || 'preventDefault' in candidate) return false;
   return Object.keys(candidate).some((key) => key in getEmptyFormData(null));
 }
-
-const preserveFieldsEditedAfterDispatch = (
-  savedData: TravelFormData,
-  currentData: TravelFormData,
-  sourceData?: TravelFormData,
-): TravelFormData => {
-  if (!sourceData) return savedData;
-
-  const mergedData = { ...savedData };
-  (Object.keys(currentData) as Array<keyof TravelFormData>).forEach((key) => {
-    if (SERVER_OWNED_SAVE_RESPONSE_FIELDS.has(key)) return;
-    if (isEqual(currentData[key], sourceData[key]) && !LOCAL_EDITING_STATE_FIELDS.has(key)) return;
-    Reflect.set(mergedData, key, currentData[key]);
-  });
-  return mergedData;
-};
 
 /**
  * Общая обвязка отмены для обоих контрактов сохранения (полного и узкого).
@@ -185,48 +141,6 @@ async function runWithSaveAbortController<T>(
     }
   }
 }
-
-const restoreSourcePreviewAfterCoverFallback = (
-  markers: MarkerData[],
-  liveMarkers: MarkerData[],
-  sourceMarkers: MarkerData[],
-  coverCandidates: Array<string | null | undefined>,
-): MarkerData[] => {
-  const coverUrls = new Set(
-    coverCandidates
-      .map((value) => (typeof value === 'string' ? value.trim() : ''))
-      .filter(Boolean),
-  );
-  if (coverUrls.size === 0 || sourceMarkers.length === 0) return markers;
-
-  const usedLiveIndexes = new Set<number>();
-  const usedSourceIndexes = new Set<number>();
-  return markers.map((marker) => {
-    const liveIndex = findUnusedMarkerIndex(
-      liveMarkers,
-      usedLiveIndexes,
-      marker,
-    );
-    if (liveIndex >= 0) usedLiveIndexes.add(liveIndex);
-    const sourceIndex = findUnusedMarkerIndex(
-      sourceMarkers,
-      usedSourceIndexes,
-      marker,
-    );
-    if (sourceIndex >= 0) usedSourceIndexes.add(sourceIndex);
-
-    if (marker.image) return marker;
-    const liveMarker = liveIndex >= 0 ? liveMarkers[liveIndex] : undefined;
-    const liveImage = typeof liveMarker?.image === 'string'
-      ? liveMarker.image.trim()
-      : '';
-    if (!coverUrls.has(liveImage)) return marker;
-
-    const sourceImage = sourceIndex >= 0 ? sourceMarkers[sourceIndex].image : null;
-    if (!isLocalPreviewUrl(sourceImage)) return marker;
-    return { ...marker, image: sourceImage };
-  });
-};
 
 const mergeRehydratedMarkerIdsIntoLive = (
   refreshedMarkers: MarkerData[],
@@ -526,112 +440,14 @@ export function useTravelFormPersistence(params: UseTravelFormPersistenceParams)
 
       const epoch = ++applyEpochRef.current;
 
-      let normalizedSavedData = normalizeDraftPlaceholders({
-        ...savedData, ...readTravelModerationMetadata(savedData),
-        publication_status: savedData.publication_status !== undefined
-          ? savedData.publication_status
-          : resolveTravelPublicationStatus(savedData),
-      });
-      // `sourceData` is the snapshot that started this request. The live ref can
-      // already contain another point by the time the response arrives, so it is
-      // the only safe merge target. Using the request snapshot here made a stale
-      // upsert response remove every point added while that request was in flight.
+      // The response can arrive after more edits; capture the live merge target now.
       const currentDataSnapshot =
         (formDataRef.current as TravelFormData) ??
         (formState.data as TravelFormData) ??
         (sourceData as TravelFormData);
-      if (options?.preserveEditingState) {
-        normalizedSavedData = preserveFieldsEditedAfterDispatch(
-          normalizedSavedData,
-          currentDataSnapshot,
-          sourceData,
-        );
-      }
-      const hadId = normalizeTravelId(currentDataSnapshot.id) != null;
-      const hasId = normalizeTravelId(normalizedSavedData.id) != null;
-
-      // If backend returns placeholders/empty strings for rich text fields, don't wipe user input.
-      const kf = (key: keyof TravelFormData, mode: Parameters<typeof keepCurrentField>[3]) =>
-        keepCurrentField(normalizedSavedData, currentDataSnapshot, key, mode);
-
-      (['description', 'plus', 'minus', 'recommendation', 'youtube_link'] as const).forEach(k => {
-        kf(k, 'emptyString');
-        kf(k, 'nil');
-      });
-      kf('name', 'nil');
-      kf('name', 'emptyString');
-      kf('visitedDate', 'nil');
-      kf('visitedDate', 'emptyString');
-
-      // If backend returns empty arrays for filter fields, don't wipe user selections.
-      (['categories', 'transports', 'complexity', 'companions', 'over_nights_stay', 'month'] as const).forEach(k => {
-        kf(k, 'emptyArray');
-      });
-
-      // Preserve local preview images for cover/gallery while server hasn't produced permanent URLs yet.
-      kf('travel_image_thumb_url', 'missingImageUrl');
-      kf('travel_image_thumb_small_url', 'missingImageUrl');
-
-      // If user explicitly deleted cover (set to null) but server returned old URL, keep null.
-      if (currentDataSnapshot.travel_image_thumb_url == null && normalizedSavedData.travel_image_thumb_url != null) {
-        normalizedSavedData.travel_image_thumb_url = null;
-      }
-      if (currentDataSnapshot.travel_image_thumb_small_url == null && normalizedSavedData.travel_image_thumb_small_url != null) {
-        normalizedSavedData.travel_image_thumb_small_url = null;
-      }
-
-      kf('gallery', 'emptyArray');
-      kf('gallery', 'nilArray');
-      normalizedSavedData.gallery = mergeGalleryPreserveCurrentCaptions(
-        normalizedSavedData.gallery,
-        formDataRef.current?.gallery ?? currentDataSnapshot.gallery,
-        sourceData?.gallery,
-      ) as TravelFormData['gallery'];
-
-      const markersFromResponse = Array.isArray(normalizedSavedData.coordsMeTravel)
-        ? (normalizedSavedData.coordsMeTravel as MarkerData[])
-        : [];
-      const currentMarkers = Array.isArray(currentDataSnapshot.coordsMeTravel)
-        ? (currentDataSnapshot.coordsMeTravel as MarkerData[])
-        : [];
-      const sourceMarkers = Array.isArray(sourceData?.coordsMeTravel)
-        ? (sourceData.coordsMeTravel as MarkerData[])
-        : [];
-      const markerCoverCandidates = [
-        normalizedSavedData.travel_image_thumb_url ?? null,
-        normalizedSavedData.travel_image_thumb_small_url ?? null,
-      ];
-      // Если бэкенд не вернул точки (например, черновик без coords в ответе), сохраняем локальные маркеры.
-      const effectiveMarkersRaw = markersFromResponse.length > 0
-        ? mergeSavedMarkersIntoLive(markersFromResponse, currentMarkers, sourceData ? sourceMarkers : undefined)
-        : currentMarkers;
-      const effectiveMarkers = restoreSourcePreviewAfterCoverFallback(
-        stripMarkerCoverFallbacks(
-          effectiveMarkersRaw as MarkerData[],
-          markerCoverCandidates,
-        ),
-        currentMarkers,
-        sourceMarkers,
-        markerCoverCandidates,
-      );
-      const syncedCountries = syncCountriesFromMarkers(effectiveMarkers, normalizedSavedData.countries || []);
-
-      const finalData = {
-        ...normalizedSavedData,
-        countries: syncedCountries,
-        coordsMeTravel: effectiveMarkers,
-      };
-      const persistedBaselineData =
-        sourceData && !isEqual({ ...currentDataSnapshot, ...readTravelModerationMetadata(currentDataSnapshot) }, { ...sourceData, ...readTravelModerationMetadata(sourceData) })
-          ? { ...sourceData, ...readTravelModerationMetadata(finalData), publication_status: finalData.publication_status }
-          : finalData;
-
+      const { finalData, persistedBaselineData, effectiveMarkers, markersFromResponse, shouldSkipFormReset } =
+        reconcileTravelSaveResponse(sourceData, currentDataSnapshot, savedData, options);
       confirmedSaveBaselineRef.current = persistedBaselineData;
-      const shouldSkipFormReset =
-        options?.preserveEditingState === true &&
-        hadId &&
-        hasId &&
-        isEqual(finalData, currentDataSnapshot);
 
       if (shouldSkipFormReset) {
         formDataRef.current = currentDataSnapshot;

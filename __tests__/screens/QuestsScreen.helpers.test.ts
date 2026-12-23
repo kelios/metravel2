@@ -15,6 +15,14 @@ import {
   resolveStoredQuestCatalogSelection,
 } from '@/screens/tabs/QuestsScreen.helpers';
 
+import { haversineKm } from '@/utils/geo';
+
+jest.mock('@/utils/geo', () => ({
+  ...jest.requireActual('@/utils/geo'),
+  haversineKm: jest.fn(jest.requireActual('@/utils/geo').haversineKm),
+}));
+const mockHaversine = jest.mocked(haversineKm);
+
 describe('QuestsScreen helpers', () => {
   it('maps quest country codes shown in the catalog to country names', () => {
     expect(getQuestCountryName('DE')).toBe('Германия');
@@ -148,6 +156,64 @@ describe('QuestsScreen helpers', () => {
     expect(result.map((quest) => quest.id)).toEqual(['near', 'far']);
     expect(result.every((quest) => Number.isFinite(quest._distanceKm))).toBe(true);
     expect(filterNearbyQuests(quests, null, 30)).toEqual([]);
+  });
+
+  describe('one-pass nearby catalog parity (#5354)', () => {
+    type Fixture = { id: string; lat: number; lng: number; payload?: string };
+    type Origin = { lat: number; lng: number } | null;
+    // Characterization of the old implementation: calculate on every finite
+    // row, clone every finite row, discard out-of-radius rows, stable sort.
+    const reference = (rows: Fixture[], origin: Origin, radius: number) => {
+      if (!origin || !Number.isFinite(origin.lat) || !Number.isFinite(origin.lng) ||
+          !Number.isFinite(radius) || radius < 0) return [];
+      return rows.filter(q => Number.isFinite(q.lat) && Number.isFinite(q.lng))
+        .map(q => ({ ...q, _distanceKm: haversineKm(origin.lat, origin.lng, q.lat, q.lng) }))
+        .filter(q => q._distanceKm <= radius).sort((a, b) => a._distanceKm - b._distanceKm);
+    };
+    const fixtures: Fixture[] = [
+      { id: 'zero', lat: 0, lng: 0 }, { id: 'tie-a', lat: 0, lng: 0.1 }, { id: 'tie-b', lat: 0, lng: -0.1 },
+      { id: 'east', lat: 0, lng: 179.99 }, { id: 'west', lat: 0, lng: -179.99 },
+      { id: 'pole-a', lat: 89.99, lng: 0 }, { id: 'pole-b', lat: 89.99, lng: 180 },
+      { id: 'nan', lat: NaN, lng: 0 }, { id: 'infinite', lat: 0, lng: Infinity },
+    ];
+    it.each([
+      [null, 30], [{ lat: NaN, lng: 0 }, 30], [{ lat: 0, lng: Infinity }, 30],
+      [{ lat: 0, lng: 0 }, -1], [{ lat: 0, lng: 0 }, NaN], [{ lat: 0, lng: 0 }, Infinity],
+      [{ lat: 0, lng: 0 }, 0], [{ lat: 0, lng: 0 }, 30], [{ lat: 0, lng: 179.99 }, 30],
+      [{ lat: 89.99, lng: 0 }, 30], [{ lat: 0, lng: 0 }, 22000],
+    ] as Array<[Origin, number]>)('exact ordered result and distance parity for origin %j, radius %s', (origin, radius) => {
+      const rows = fixtures.map(row => Object.freeze({ ...row }));
+      const frozenSnapshot = rows.map(row => ({ ...row }));
+      mockHaversine.mockClear();
+      const old = reference(rows, origin, radius);
+      const oldCalls = mockHaversine.mock.calls.length;
+      mockHaversine.mockClear();
+      const actual = filterNearbyQuests(rows, origin, radius);
+      expect(actual).toEqual(old);
+      expect(mockHaversine).toHaveBeenCalledTimes(oldCalls);
+      expect(rows).toEqual(frozenSnapshot);
+    });
+    it('clones only accepted rows in a representative large fixture, retaining exact distance work and result', () => {
+      let clones = 0;
+      const origin = { lat: 50, lng: 19 };
+      const rows: Fixture[] = Array.from({ length: 2000 }, (_, i) => ({
+        id: `row-${i}`, lat: i < 10 ? 50 + i / 10000 : -40 + i / 10000, lng: 19,
+        get payload() { clones++; return 'synthetic'; },
+      }));
+      mockHaversine.mockClear();
+      const old = reference(rows, origin, 30);
+      const oldCalls = mockHaversine.mock.calls.length;
+      const oldClones = clones;
+      clones = 0;
+      mockHaversine.mockClear();
+      const actual = filterNearbyQuests(rows, origin, 30);
+      expect(old).toHaveLength(10);
+      expect(actual).toEqual(old);
+      expect(oldCalls).toBe(2000);
+      expect(mockHaversine).toHaveBeenCalledTimes(2000);
+      expect(oldClones).toBe(2000);
+      expect(clones).toBe(10);
+    });
   });
 
   describe('isKidsQuest', () => {

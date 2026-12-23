@@ -14,6 +14,7 @@ module.exports = [
             duration_min: 75,
             difficulty: 'medium',
             tags: [
+                'for-locals',
                 'story',
                 'history',
                 'sculpture',

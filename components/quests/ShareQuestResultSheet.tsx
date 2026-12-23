@@ -242,10 +242,15 @@ function ShareQuestResultSheet({ visible, onClose, subject }: Props) {
         'metravel-quest-story.png',
         t('questShareStatic:finaleShare.channel.instagram'),
       );
-      if (shared) fireClick('instagram');
+      if (shared) {
+        fireClick('instagram');
+      } else {
+        showToast({ type: 'error', text1: t('questShareStatic:finaleShare.imageShareFailed'), visibilityTime: 2500 });
+      }
     } catch (error: any) {
       if (error?.name !== 'AbortError') {
         devWarn('[ShareQuestResultSheet] instagram share failed', error);
+        showToast({ type: 'error', text1: t('questShareStatic:finaleShare.imageShareFailed'), visibilityTime: 2500 });
       }
     }
   }, [card, subject, fireClick, t]);

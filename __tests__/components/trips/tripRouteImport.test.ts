@@ -75,6 +75,19 @@ describe('prepareTripRouteImport', () => {
     expect(result.data.routes[1].preview.linePoints[0].coord).toBe('53.1,24.7');
   });
 
+  it('prepares recorded gx:Track geometry and source data through the real import entry point', () => {
+    const text = '<kml xmlns="http://www.opengis.net/kml/2.2" xmlns:gx="http://www.google.com/kml/ext/2.2"><gx:Track><when>2026-01-01T10:00:00Z</when><when>2026-01-01T10:01:00Z</when><gx:coord>19 50 200</gx:coord><gx:coord>19.01 50.01 210</gx:coord></gx:Track></kml>';
+    const result = prepareTripRouteImport({ fileName: 'recording.kml', text });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.routes).toHaveLength(1);
+    expect(result.data.routes[0].displayLinePoints).toEqual([
+      { coord: '50,19', elevation: 200, recordedAt: '2026-01-01T10:00:00Z' },
+      { coord: '50.01,19.01', elevation: 210, recordedAt: '2026-01-01T10:01:00Z' },
+    ]);
+    expect(prepareTripRouteImport({ fileName: 'empty.kml', text: '<kml xmlns:gx="http://www.google.com/kml/ext/2.2"><gx:Track><gx:coord/></gx:Track></kml>' })).toEqual(createTripRouteImportFailure('empty'));
+  });
+
   it('supports KML line geometry and Point metadata without treating Points as routes', () => {
     const result = prepareTripRouteImport({ fileName: 'route.kml', text: KML_WITH_NAMED_POINTS });
 

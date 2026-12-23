@@ -20,7 +20,7 @@ module.exports = [
             lng: 44.005139,
             duration_min: 150,
             difficulty: 'medium',
-            tags: ['legend', 'history', 'citywalk', 'castle', 'tower', 'river', 'sculpture', 'architecture', 'religion', 'food'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'castle', 'tower', 'river', 'sculpture', 'architecture', 'religion', 'food'],
             pet_friendly: true,
         },
         storage_key: 'quest_nizhny_novgorod_koromyslova_v1',

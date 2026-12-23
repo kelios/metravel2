@@ -3,6 +3,7 @@ import {
     QUEST_CATALOG_VIEW_PARAM, parseCountrySelectionId, parseQuestCatalogSelection, parseThemeSelectionId,
     type QuestCatalogViewMode,
 } from './questCatalogSelection';
+import type { QuestCatalogFacets } from './questCatalogFacets';
 
 /**
  * #3606: запись состояния каталога в адрес. Отдельный модуль от чтения
@@ -17,7 +18,7 @@ const SLUG_BY_SLICE = Object.fromEntries(Object.entries(QUEST_CATALOG_SLICE_BY_S
 
 /** Параметры адреса для текущего состояния каталога; пустые условия не пишутся. */
 export function buildQuestCatalogUrlParams(state: {
-    selectionId: string; search: string; viewMode: QuestCatalogViewMode;
+    selectionId: string; search: string; viewMode: QuestCatalogViewMode; facets?: QuestCatalogFacets;
 }): Record<string, string> {
     const result: Record<string, string> = {};
     const search = state.search.trim().slice(0, QUEST_CATALOG_SEARCH_MAX_LENGTH);
@@ -29,6 +30,8 @@ export function buildQuestCatalogUrlParams(state: {
     const theme = parseThemeSelectionId(slice);
     if (theme) result.theme = theme;
     else if (slice && SLUG_BY_SLICE[slice]) result.slice = SLUG_BY_SLICE[slice];
+    if (state.facets?.dog) result.dog = '1';
+    if (state.facets?.walkMinutes) result.walk = String(state.facets.walkMinutes);
     if (state.viewMode === 'map') result[QUEST_CATALOG_VIEW_PARAM] = 'map';
     return result;
 }

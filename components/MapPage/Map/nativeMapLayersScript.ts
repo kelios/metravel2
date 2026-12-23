@@ -69,13 +69,14 @@ ${buildNativeCatalogPointClusterScript()}
         function __metravelMarkerSig(point) {
           return String(point.coord) + '|' + String(point.categoryName || '') + '|' +
             String(point.sourceCount == null ? 1 : point.sourceCount) + '|' +
-            (point.id == null ? '' : String(point.id));
+            (point.id == null ? '' : String(point.id)) +
+            (typeof point.displayLongitude === 'number' ? '|' + String(point.displayLongitude) : '');
         }
         function __metravelPointLatLng(point) {
           if (!point || !point.coord) return null;
           const parts = String(point.coord).split(',').map(Number);
           if (!isFinite(parts[0]) || !isFinite(parts[1])) return null;
-          return [parts[0], parts[1]];
+          return [parts[0], typeof point.displayLongitude === 'number' && isFinite(point.displayLongitude) ? point.displayLongitude : parts[1]];
         }
 
         // points приходит уже сгруппированным по местам (#1573): один элемент —
@@ -210,7 +211,7 @@ ${buildNativeCatalogPointClusterScript()}
           if (!point || !point.coord) return false;
           const key = __metravelMarkerKey(point);
           if (!__metravelMarkerDesired[key]) __metravelMarkerDesiredCount += 1;
-          __metravelMarkerDesired[key] = { sig: __metravelMarkerSig(point), latLng: __metravelPointLatLng(point) };
+          __metravelMarkerDesired[key] = { sig: __metravelMarkerSig(point), latLng: __metravelPointLatLng(point), displayWorld: typeof point.displayLongitude === 'number' };
           if (!__metravelMarkerQueued[key]) __metravelMarkerQueue.push(key);
           __metravelMarkerQueued[key] = point;
           return true;
@@ -290,7 +291,9 @@ ${buildNativeCatalogPointClusterScript()}
           const bounds = L.latLngBounds();
           // #1773 — границы считаем числовым проходом (без DOM), чтобы fitBounds
           // работал сразу, ещё до отрисовки самих маркеров.
+          window.__metravelPersonalWrap = false;
           for (var key in __metravelMarkerDesired) {
+            if (__metravelMarkerDesired[key].displayWorld) window.__metravelPersonalWrap = true;
             const latLng = __metravelMarkerDesired[key].latLng;
             if (latLng) bounds.extend(latLng);
           }

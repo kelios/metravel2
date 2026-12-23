@@ -19,7 +19,7 @@ module.exports = [
             lng: -6.258950,
             duration_min: 120,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'citywalk', 'public-walk', 'music', 'sculpture', 'river', 'food'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'public-walk', 'music', 'sculpture', 'river', 'food'],
             pet_friendly: true,
         },
         storage_key: 'quest_dublin_molly_malone_v1',

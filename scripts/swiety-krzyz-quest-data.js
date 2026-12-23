@@ -18,7 +18,7 @@ module.exports = [
             lng: 21.0534,
             duration_min: 210,
             difficulty: 'medium',
-            tags: ['legend', 'nature', 'mountain', 'history', 'forest'],
+            tags: ['first-visit', 'legend', 'nature', 'mountain', 'history', 'forest'],
             pet_friendly: false,
         },
         storage_key: 'quest_swiety_krzyz_lysa_gora_v1',

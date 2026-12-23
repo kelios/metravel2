@@ -16,7 +16,7 @@ module.exports = [
             lng: 139.7967,
             duration_min: 120,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'citywalk', 'religion', 'culture', 'river', 'food'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'religion', 'culture', 'river', 'food'],
             pet_friendly: false,
         },
         storage_key: 'quest_tokyo_asakusa_kannon_v1',

@@ -6,6 +6,9 @@ import type { RoutePoint, RouteData, TransportMode, RouteCalculationResult } fro
 import type { LatLng } from '@/types/coordinates';
 import { RouteValidator } from '@/utils/routeValidator';
 import { MAP_ROUTE_STORAGE_KEY } from '@/utils/mapStartupStorage';
+import type { TripBikeType } from '@/api/plannedTripsTypes';
+import { isTripBikeType, normalizeMapBikeType, routingGeometryKey } from '@/utils/bikeRoutingProfile';
+import { DEFAULT_ROUTE_CORRIDOR_METERS, isRouteCorridorMeters, normalizeRouteCorridorMeters, type RouteCorridorMeters } from '@/constants/mapDefaults';
 
 /** Итог попытки поставить точку маршрута: отказ несёт текст причины от валидатора. */
 export type RoutePointResult = { ok: true } | { ok: false; error: string };
@@ -46,6 +49,10 @@ interface RouteState {
   // Mode
   mode: 'radius' | 'route';
   transportMode: TransportMode;
+  bikeType: TripBikeType;
+  setBikeType: (type: TripBikeType) => void;
+  routeCorridorMeters: RouteCorridorMeters;
+  setRouteCorridorMeters: (meters: RouteCorridorMeters) => void;
   
   // Points
   points: RoutePoint[];
@@ -93,15 +100,27 @@ interface RouteState {
   getWaypoints: () => RoutePoint[];
 }
 
-const currentRouteKey = (state: Pick<RouteState, 'points' | 'transportMode'>) =>
-  state.points.length >= 2
-    ? `${state.transportMode}-${state.points.map(p => `${p.coordinates.lng},${p.coordinates.lat}`).join('|')}`
-    : '';
+const currentRouteKey = (state: Pick<RouteState, 'points' | 'transportMode' | 'bikeType'>) =>
+  routingGeometryKey(state.transportMode, state.points.map(p => [p.coordinates.lng, p.coordinates.lat]),
+    normalizeMapBikeType(state.bikeType));
 
 export const selectBuiltWalk = (state: RouteState): RouteData | null =>
   state.mode === 'route' && state.transportMode === 'foot' && state.points.length === 2 &&
   !state.error && !state.isBuilding && state.route?.isOptimal && !state.route.error &&
   state.routeKey === currentRouteKey(state) ? state.route : null;
+
+/** V2 accepts only a current 2-point route with provider and mode provenance. */
+export const selectBuiltModeShare = (state: RouteState): RouteData | null =>
+  state.points.length === 2 && state.route?.verifiedOrsMode === state.transportMode
+    ? selectDownloadableMapRoute(state) : null;
+
+/** A successful current routed geometry, not selected stops or an estimated fallback. */
+export const selectDownloadableMapRoute = (state: RouteState): RouteData | null =>
+  state.mode === 'route' && state.points.length >= 2 && !state.error && !state.isBuilding &&
+  state.route?.isOptimal && !state.route.error && state.routeKey === currentRouteKey(state) &&
+  Number.isFinite(state.route.distance) && state.route.distance > 0 && Array.isArray(state.route.coordinates) && state.route.coordinates.length >= 2 &&
+  state.route.coordinates.every(point => !!point && Number.isFinite(point.lat) && Number.isFinite(point.lng) &&
+    Math.abs(point.lat) <= 90 && Math.abs(point.lng) <= 180) ? state.route : null;
 
 export const useRouteStore = create<RouteState>()(
   persist(
@@ -109,6 +128,14 @@ export const useRouteStore = create<RouteState>()(
       // Initial state
       mode: 'radius',
       transportMode: 'car',
+      bikeType: 'regular',
+      setBikeType: (bikeType) => {
+        const state = get();
+        if (!isTripBikeType(bikeType) || bikeType === state.bikeType) return;
+        set(state.transportMode === 'bike' ? { bikeType, route: null, routeKey: null, error: null } : { bikeType });
+      },
+      routeCorridorMeters: DEFAULT_ROUTE_CORRIDOR_METERS,
+      setRouteCorridorMeters: (meters) => { if (isRouteCorridorMeters(meters)) set({ routeCorridorMeters: meters }); },
       points: [],
       route: null,
       routeKey: null,
@@ -302,6 +329,8 @@ export const useRouteStore = create<RouteState>()(
             distance: result.distance,
             duration: result.duration,
             isOptimal: result.isOptimal,
+            ...(result.isOptimal && !result.error && result.verifiedOrsMode === state.transportMode
+              ? { verifiedOrsMode: result.verifiedOrsMode } : {}),
             error: result.error ?? undefined,
             ...(healthy ? { elevationGain: state.route?.elevationGain, elevationLoss: state.route?.elevationLoss } : {}),
           },
@@ -333,8 +362,11 @@ export const useRouteStore = create<RouteState>()(
     {
       name: MAP_ROUTE_STORAGE_KEY,
       storage: createJSONStorage(() => {
-        if (Platform.OS === 'web' && typeof localStorage !== 'undefined') {
-          return localStorage;
+        if (Platform.OS === 'web') {
+          // Web coordinates are handled only by the owner-aware map draft lifecycle.
+          // Discard the old unscoped persistence; never assign it to a new viewer.
+          try { if (typeof localStorage !== 'undefined') localStorage.removeItem(MAP_ROUTE_STORAGE_KEY); } catch { /* unavailable */ }
+          return { getItem: () => null, setItem: () => undefined, removeItem: () => undefined };
         }
         return AsyncStorage;
       }),
@@ -344,6 +376,7 @@ export const useRouteStore = create<RouteState>()(
       // transportMode и points сохраняем — построенный маршрут не теряется.
       partialize: (state) => ({
         transportMode: state.transportMode,
+        bikeType: state.bikeType,
         points: state.points,
       }),
       // Форсим mode='radius' при рехидрации, чтобы и у существующих пользователей
@@ -352,6 +385,8 @@ export const useRouteStore = create<RouteState>()(
         ...current,
         ...(persisted as Partial<RouteState>),
         mode: 'radius' as const,
+        bikeType: normalizeMapBikeType((persisted as Partial<RouteState>)?.bikeType),
+        routeCorridorMeters: normalizeRouteCorridorMeters((persisted as Partial<RouteState>)?.routeCorridorMeters),
       }),
     }
   )

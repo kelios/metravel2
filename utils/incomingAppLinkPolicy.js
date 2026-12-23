@@ -59,12 +59,39 @@ function hasAsciiControlCharacter(
   });
 }
 
+// More than one layer may be decoded by native routing and a screen's own
+// slug normalization. Inspect every layer before classifying a path as a route
+// OR an external fallback. Do not change the returned URL's spelling.
+function isSafeDecodedPathSegment(segment) {
+  let current = segment;
+  const maxDecodes = 4;
+  for (let depth = 0; depth <= maxDecodes; depth += 1) {
+    if (
+      current === '.' ||
+      current === '..' ||
+      current.includes('/') ||
+      current.includes('\\') ||
+      hasAsciiControlCharacter(current)
+    ) return false;
+    if (!/%[0-9a-f]{2}/i.test(current)) return true;
+    // An unusually deep nested escape is ambiguous, not a valid slug.
+    if (depth === maxDecodes) return false;
+    try {
+      current = decodeURIComponent(current);
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
 function isSafeRawPath(path) {
   return (
     !hasAsciiControlCharacter(path, true) &&
     !path.includes('\\') &&
     !DOT_PATH_SEGMENT.test(path) &&
-    !ENCODED_PATH_SEPARATOR.test(path)
+    !ENCODED_PATH_SEPARATOR.test(path) &&
+    path.split('/').every(isSafeDecodedPathSegment)
   );
 }
 
@@ -75,11 +102,7 @@ function isSafeDynamicSegment(segment) {
     const decoded = decodeURIComponent(segment);
     return (
       decoded.length > 0 &&
-      decoded !== '.' &&
-      decoded !== '..' &&
-      !decoded.includes('/') &&
-      !decoded.includes('\\') &&
-      !hasAsciiControlCharacter(decoded)
+      isSafeDecodedPathSegment(decoded)
     );
   } catch {
     return false;
@@ -169,6 +192,13 @@ function isAndroidAppLinkPath(pathname) {
 const isPositiveIntegerSegment = (segment) =>
   /^[1-9]\d*$/.test(segment);
 
+// Only one terminal separator is canonicalized, after raw path checks.
+function normalizeSingleTrailingSlash(pathname) {
+  return pathname.length > 1 && pathname.endsWith('/') && !pathname.includes('//')
+    ? pathname.slice(0, -1)
+    : pathname;
+}
+
 function isSupportedRoute(
   pathname,
   source,
@@ -224,6 +254,31 @@ function isSupportedRoute(
   return false;
 }
 
+// These are the section anchors rendered by the native travel detail screen.
+const NATIVE_TRAVEL_SECTIONS = new Set([
+  'gallery', 'video', 'description', 'recommendation', 'plus', 'minus',
+  'map', 'points', 'near', 'popular', 'similar', 'excursions', 'comments',
+]);
+
+function routeSearchWithSection(pathname, search, hash) {
+  if (!pathname.startsWith('/travels/') || !hash) return search;
+  let section;
+  try {
+    section = decodeURIComponent(hash.slice(1)).toLowerCase();
+  } catch {
+    return search;
+  }
+  if (!NATIVE_TRAVEL_SECTIONS.has(section)) return search;
+
+  // Android's Intent URL already owns the #Intent delimiter, and cold/warm
+  // Expo routing is query-param aware. Transport only a known section as a
+  // reserved parameter, without re-encoding unrelated tracking parameters.
+  const parts = search.slice(1).split('&').filter(Boolean).filter((part) =>
+    decodeURIComponent(part.split('=')[0].replace(/\+/g, ' ')) !== 'nativeSection');
+  parts.push(`nativeSection=${section}`);
+  return `?${parts.join('&')}`;
+}
+
 function classifyIncomingAppLink(url) {
   const ignore = Object.freeze({ kind: 'ignore' });
   if (
@@ -274,11 +329,12 @@ function classifyIncomingAppLink(url) {
       return ignore;
     }
 
-    const gamePath = normalizeNativeGamePath(pathname);
+    const routePath = normalizeSingleTrailingSlash(pathname);
+    const gamePath = normalizeNativeGamePath(routePath);
     if (gamePath) return { kind: 'route', href: `${gamePath}${parsed.search}` };
 
-    if (isSupportedRoute(pathname, source)) {
-      return { kind: 'route', href: `${pathname}${parsed.search}` };
+    if (isSupportedRoute(routePath, source)) {
+      return { kind: 'route', href: `${routePath}${routeSearchWithSection(routePath, parsed.search, parsed.hash)}` };
     }
 
     // #3104: безопасная https-ссылка на сайт без экрана в приложении. ОС отдала
@@ -306,7 +362,8 @@ function classifyIncomingAppLink(url) {
  * Неподдерживаемый вход возвращает null, чтобы warm-ссылка не сбивала текущий
  * экран; что с ним делать дальше (внешний браузер или ничего), решает
  * `classifyIncomingAppLink`.
- * Native hash navigation is intentionally excluded; the path and query are preserved.
+ * Only supported travel section fragments are transported as a nativeSection query.
+ * Other fragments remain excluded; unrelated path and query are preserved.
  */
 function mapIncomingAppLinkToHref(url) {
   const decision = classifyIncomingAppLink(url);
@@ -329,15 +386,16 @@ function mapRelativeNotificationRoute(value) {
 
   try {
     const parsed = new URL(value, `https://${TRUSTED_HTTPS_HOST}`);
-    const gamePath = normalizeNativeGamePath(parsed.pathname);
+    const routePath = normalizeSingleTrailingSlash(parsed.pathname);
+    const gamePath = normalizeNativeGamePath(routePath);
     if (
       parsed.origin !== `https://${TRUSTED_HTTPS_HOST}` ||
       !isSafePreservedSearch(parsed.search) ||
-      (!gamePath && !isSupportedRoute(parsed.pathname, 'notification'))
+      (!gamePath && !isSupportedRoute(routePath, 'notification'))
     ) {
       return null;
     }
-    return `${gamePath ?? parsed.pathname}${parsed.search}`;
+    return `${gamePath ?? routePath}${routeSearchWithSection(routePath, parsed.search, parsed.hash)}`;
   } catch {
     return null;
   }

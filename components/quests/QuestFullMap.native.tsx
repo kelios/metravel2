@@ -21,7 +21,8 @@ import * as Sharing from 'expo-sharing';
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme';
 import { useAndroidBackHandler } from '@/hooks/useAndroidBackHandler';
 import { buildQuestOfflineMapGeoJSON, buildQuestOfflineMapGpx } from './questOfflineMapExport';
-import { buildQuestRouteGeometry, closeQuestRouteLoop, type QuestRouteMode } from './questRouteGeometry';
+import { buildQuestRouteGeometry, type QuestRouteMode } from './questRouteGeometry';
+import { questPointsOnlyExportFields, resolveQuestMapExportFields } from './questExportTrackResolver';
 import { questPointsMapStatus, type QuestMapRouteMode } from './questMapPresentation';
 import { hasRoutedQuestTrack, useQuestRouteGeometry, type QuestRouteGeometryState } from './useQuestRouteGeometry';
 import { saveAndShareQuestMapPng } from './questNativeMapPng';
@@ -318,20 +319,10 @@ function QuestFullMap({
         };
     }, []);
 
-    const resolveRoutedTrackForExport = async () => {
-        if (pointsOnly) return null;
-        if (routeIsRouted) return routeGeometry.track;
-
-        const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 15000);
-        try {
-            const routePoints = closeLoop ? closeQuestRouteLoop(points) : points;
-            const result = await buildQuestRouteGeometry(routePoints, { signal: controller.signal, routeMode: geometryMode });
-            return result.source === 'routed' && result.track.length >= 2 ? result.track : null;
-        } finally {
-            clearTimeout(timeout);
-        }
-    };
+    const resolveExportFields = () => resolveQuestMapExportFields({
+        steps: points, pointsOnly, closeLoop, routeMode: geometryMode,
+        currentTrack: routeGeometry.track, currentSource: routeGeometry.source, walkTailTrack,
+    }, buildQuestRouteGeometry);
 
     const shareAsGPX = async () => {
         try {
@@ -339,8 +330,7 @@ function QuestFullMap({
                 const gpxFile = buildQuestOfflineMapGpx({
                     title,
                     steps: points,
-                    routeTrack: walkTailTrack && walkTailTrack.length >= 2 ? [...walkTailTrack] : undefined,
-                    routeSource: walkTailTrack && walkTailTrack.length >= 2 ? 'routed' : undefined,
+                    ...questPointsOnlyExportFields(walkTailTrack),
                     pointsOnly: true,
                 });
                 const cacheDir = FileSystem.cacheDirectory ?? '';
@@ -354,7 +344,8 @@ function QuestFullMap({
                 }
                 return;
             }
-            const routedTrack = await resolveRoutedTrackForExport();
+            const fields = await resolveExportFields();
+            const routedTrack = fields?.routeTrack;
             if (!routedTrack) {
                 notifyExportError(i18nT('quests:components.quests.QuestFullMap.eksport_gpx_5b594fb6'), routeMode === 'bike' ? i18nT('quests:components.quests.QuestFullMap.routeStatus.bikeBuildFailed') : i18nT('quests:components.quests.QuestFullMap.ne_udalos_postroit_realnyy_peshiy_marshrut_s_01a5921d'));
                 return;
@@ -385,8 +376,7 @@ function QuestFullMap({
                     buildQuestOfflineMapGeoJSON({
                         title,
                         steps: points,
-                        routeTrack: walkTailTrack && walkTailTrack.length >= 2 ? [...walkTailTrack] : undefined,
-                        routeSource: walkTailTrack && walkTailTrack.length >= 2 ? 'routed' : undefined,
+                        ...questPointsOnlyExportFields(walkTailTrack),
                         pointsOnly: true,
                     }),
                 );
@@ -398,7 +388,8 @@ function QuestFullMap({
                 }
                 return;
             }
-            const routedTrack = await resolveRoutedTrackForExport();
+            const fields = await resolveExportFields();
+            const routedTrack = fields?.routeTrack;
             if (!routedTrack) {
                 notifyExportError(i18nT('quests:components.quests.QuestFullMap.eksport_geojson_2369b67f'), routeMode === 'bike' ? i18nT('quests:components.quests.QuestFullMap.routeStatus.bikeBuildFailed') : i18nT('quests:components.quests.QuestFullMap.ne_udalos_postroit_realnyy_peshiy_marshrut_s_433c08de'));
                 return;

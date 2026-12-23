@@ -392,6 +392,7 @@ export default function PlacesScreen() {
     />
   ) : null
 
+  const [compactRows, setCompactRows] = React.useState(false)
   const [layoutTop, setLayoutTop] = React.useState(0)
   const [mainTop, setMainTop] = React.useState(0)
   const closePlacesFilters = useCallback(() => setFiltersOpen(false), [setFiltersOpen])
@@ -450,9 +451,10 @@ export default function PlacesScreen() {
   } else {
     resultsContent = (
       <PlacesWindowedGrid
-        key={JSON.stringify([selectedCategories, selectedCountry, appliedQuery, sortMode])}
+        key={JSON.stringify([selectedCategories, selectedCountry, appliedQuery, sortMode, compactRows])}
         places={visiblePlaces}
-        columns={isSingleColumn ? 1 : isWide ? wideColumns : 2}
+        columns={compactRows || isSingleColumn ? 1 : isWide ? wideColumns : 2}
+        compactRows={compactRows}
         parentTop={layoutTop + mainTop}
         styles={styles}
         onOpenMap={openOnMap}
@@ -782,6 +784,10 @@ export default function PlacesScreen() {
                 <Text style={{ color: colors.primaryText, textDecorationLine: 'underline' }}>{t('map:screens.tabs.PlacesCatalogMap.showResults')}</Text>
               </LinkPressable>
             ) : null}
+            {!mapView && visiblePlaces.length > 0 && (
+              <Button variant="secondary" size="sm" label={compactRows ? i18nT('map:placesDensity.photos') : i18nT('map:placesDensity.compact')}
+                onPress={() => setCompactRows(value => !value)} testID="places-density-toggle"/>
+            )}
             {resultsContent}
             {isWeb && matchesPlaceRequestsCountry(selectedCountry) ? <ContributionBanner density="compact" campaign={{ source: 'places' }} /> : null}
           </View>

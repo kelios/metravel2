@@ -27,7 +27,12 @@ import ProfileCollectionHeader from '@/components/profile/ProfileCollectionHeade
 import { useIsScreenHeaderMobile, useScreenHeader } from '@/components/layout/ScreenHeaderContext';
 import { goBackOrReplace } from '@/utils/backNavigation';
 import ContributionBanner from '@/components/common/ContributionBanner';
-import { refreshViewHistory, type ViewHistoryItem } from '@/hooks/useViewHistory';
+import { normalizeServerHistory, refreshViewHistory, type ViewHistoryItem } from '@/hooks/useViewHistory';
+import HistoryFilters, { EMPTY_HISTORY_FILTER } from './HistoryFilters';
+import { useFilteredViewHistory } from '@/hooks/useFilteredViewHistory';
+import { type HistoryFilter } from '@/api/viewHistoryPage';
+import { getAuthSessionGeneration } from '@/stores/authStore';
+import { getSessionWriteMark } from '@/utils/authTokenStore';
 import { translatePlural, translate as i18nT } from '@/i18n'
 import { SCREEN_HEADER_DESKTOP_PROPS } from '@/utils/webProps'
 import { SCREEN_CONTENT_FIRST_PROPS } from '@/utils/screenContentMarker'
@@ -43,6 +48,17 @@ export default function HistoryScreen() {
     const [isInitialSyncing, setIsInitialSyncing] = useState(false);
 
     const [refreshing, setRefreshing] = useState(false);
+    const filterOwner = authReady && isAuthenticated && userId ? `${userId}:${getAuthSessionGeneration()}:${getSessionWriteMark()}` : '';
+    const [filters, setFilters] = useState<{ owner: string; draft: HistoryFilter; applied: HistoryFilter | null; page: number; revision: number }>(
+        { owner: '', draft: EMPTY_HISTORY_FILTER, applied: null, page: 1, revision: 0 });
+    const scopedFilters = filters.owner === filterOwner ? filters : { owner: filterOwner, draft: EMPTY_HISTORY_FILTER, applied: null, page: 1, revision: 0 };
+    const filterResult = useFilteredViewHistory(filterOwner && isFocused ? String(userId) : null, scopedFilters.applied, scopedFilters.page, scopedFilters.revision);
+    const filteredRows = useMemo(() => normalizeServerHistory(filterResult.data?.rows), [filterResult.data]);
+    const resetFilters = () => setFilters({ owner: filterOwner, draft: EMPTY_HISTORY_FILTER, applied: null, page: 1, revision: scopedFilters.revision + 1 });
+    const renderFilters = () => <HistoryFilters key={filterOwner} draft={scopedFilters.draft}
+        onDraft={draft => setFilters({ ...scopedFilters, draft })}
+        onApply={applied => setFilters({ ...scopedFilters, applied, page: 1, revision: scopedFilters.revision + 1 })}
+        onReset={resetFilters} />;
     const data = useMemo<ViewHistoryItem[]>(() => (Array.isArray(viewHistory) ? viewHistory : []), [viewHistory]);
     const latestHistoryItem = data[0] ?? null;
     const latestHistoryTitle = latestHistoryItem
@@ -235,7 +251,8 @@ export default function HistoryScreen() {
             const isLastColumn = numColumns <= 1 || columnIndex === numColumns - 1;
             const paddingLeft = numColumns > 1 ? (isFirstColumn ? 0 : columnGap / 2) : 0;
             const paddingRight = numColumns > 1 ? (isLastColumn ? 0 : columnGap / 2) : 0;
-            const viewedLabel = formatRelativeTime(item.viewedAt);
+            const viewedLabel = !isAuthenticated || item.type === 'article' || item.viewedAtSource
+                ? formatRelativeTime(item.viewedAt) : '';
 
             // Web: explicit per-column width inside a flex-wrap container.
             // Native: FlashList already lays out columns, so fill the cell.
@@ -279,7 +296,7 @@ export default function HistoryScreen() {
                 </View>
             );
         },
-        [colors.overlay, colors.textMuted, colors.textOnDark, columnGap, handleOpen, numColumns, styles]
+        [colors.overlay, colors.textMuted, colors.textOnDark, columnGap, handleOpen, isAuthenticated, numColumns, styles]
     );
 
     const handleClear = useCallback(async () => {
@@ -294,7 +311,8 @@ export default function HistoryScreen() {
         if (!confirmed) return;
 
         await clearHistory();
-    }, [clearHistory]);
+        setFilters(previous => previous.owner === filterOwner ? ({ ...previous, applied: null, draft: EMPTY_HISTORY_FILTER, page: 1, revision: previous.revision + 1 }) : previous);
+    }, [clearHistory, filterOwner]);
 
     const isHeaderMobile = useIsScreenHeaderMobile();
     const canClear = typeof clearHistory === 'function' && data.length > 0;
@@ -388,6 +406,7 @@ export default function HistoryScreen() {
             <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
                 {renderHeader(false)}
                 <View style={styles.gridContent}>
+                    {authReady && isAuthenticated ? renderFilters() : null}
                     {Array.from({ length: numColumns > 1 ? numColumns * 2 : 3 }).map((_, index) => (
                         <View key={index} style={styles.gridItem}>
                             <SkeletonLoader width="100%" height={280} borderRadius={12} style={styles.card} />
@@ -429,11 +448,42 @@ export default function HistoryScreen() {
         );
     }
 
+    if (scopedFilters.applied) {
+        return (
+            <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
+                {isFocused && <InstantSEO headKey="history" title={i18nT('shared:app.tabs.history.vy_smotreli_metravel_b6568942')}
+                    description={i18nT('shared:app.tabs.history.istoriya_prosmotrennyh_puteshestviy_af016f88')}
+                    canonical={buildCanonicalUrl('/history')} robots="noindex, nofollow" />}
+                {renderHeader(canClear)}
+                <ScrollView style={webTouchScrollStyle} contentContainerStyle={styles.gridContent}>
+                    {renderFilters()}
+                    {filterResult.loading ? <Text style={styles.summaryDescription} accessibilityLiveRegion="polite">{i18nT('sharedStatic:history.filter.loading')}</Text>
+                        : filterResult.error ? <EmptyState density="compact" icon="clock" title={i18nT('sharedStatic:history.filter.error')}
+                            action={{ label: i18nT('sharedStatic:history.filter.retry'), onPress: () => setFilters({ ...scopedFilters, revision: scopedFilters.revision + 1 }) }}
+                            secondaryAction={scopedFilters.page > 1 ? { label: i18nT('sharedStatic:history.filter.previous'),
+                                onPress: () => setFilters({ ...scopedFilters, page: scopedFilters.page - 1 }) } : undefined} />
+                        : filterResult.data ? <>
+                            <Text style={styles.summaryDescription} accessibilityLiveRegion="polite">{i18nT('sharedStatic:history.filter.count', { count: filterResult.data.count })}</Text>
+                            {filteredRows.length ? <View style={styles.webGrid} {...SCREEN_CONTENT_FIRST_PROPS}>{filteredRows.map(renderCard)}</View>
+                                : <EmptyState density="compact" icon="search" title={i18nT('sharedStatic:history.filter.empty')} />}
+                            {(scopedFilters.page > 1 || filterResult.data.hasNext) && <ButtonGroup>
+                                <Button label={i18nT('sharedStatic:history.filter.previous')} variant="outline" disabled={scopedFilters.page <= 1}
+                                    onPress={() => setFilters({ ...scopedFilters, page: scopedFilters.page - 1 })} />
+                                <Button label={i18nT('sharedStatic:history.filter.next')} disabled={!filterResult.data.hasNext}
+                                    onPress={() => setFilters({ ...scopedFilters, page: scopedFilters.page + 1 })} />
+                            </ButtonGroup>}
+                        </> : null}
+                </ScrollView>
+            </SafeAreaView>
+        );
+    }
+
     if (isLoading) {
         return (
             <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
                 {renderHeader(false)}
                 <View style={styles.gridContent}>
+                    {authReady && isAuthenticated ? renderFilters() : null}
                     {Array.from({ length: numColumns > 1 ? numColumns * 2 : 3 }).map((_, index) => (
                         <View key={index} style={styles.gridItem}>
                             <SkeletonLoader width="100%" height={280} borderRadius={12} style={styles.card} />
@@ -448,7 +498,9 @@ export default function HistoryScreen() {
         return (
             <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
                 {renderHeader(false)}
-                <View {...SCREEN_CONTENT_FIRST_PROPS}>
+                <ScrollView style={webTouchScrollStyle} contentContainerStyle={styles.gridContent}>
+                    {renderFilters()}
+                    <View {...SCREEN_CONTENT_FIRST_PROPS}>
                     <EmptyState
                         density="compact"
                         icon="clock"
@@ -464,7 +516,8 @@ export default function HistoryScreen() {
                             onPress: () => router.push('/roulette'),
                         }}
                     />
-                </View>
+                    </View>
+                </ScrollView>
             </SafeAreaView>
         );
     }
@@ -487,6 +540,7 @@ export default function HistoryScreen() {
                     style={webTouchScrollStyle}
                     contentContainerStyle={styles.gridContent}
                 >
+                    {renderFilters()}
                     {renderHistorySummary()}
                     <View style={styles.webGrid} {...SCREEN_CONTENT_FIRST_PROPS}>
                         {data.map((item, index) => renderCard(item, index))}
@@ -504,7 +558,7 @@ export default function HistoryScreen() {
                     drawDistance={500}
                     refreshing={refreshing}
                     onRefresh={onRefresh}
-                    ListHeaderComponent={renderHistorySummary}
+                    ListHeaderComponent={<>{renderFilters()}{renderHistorySummary()}</>}
                     renderItem={({ item, index }: { item: ViewHistoryItem; index: number }) =>
                         renderCard(item, index)
                     }

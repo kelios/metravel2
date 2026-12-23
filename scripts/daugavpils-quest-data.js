@@ -17,7 +17,7 @@ module.exports = [
             lng: 26.5161,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['history', 'story', 'citywalk', 'architecture', 'religion', 'art', 'river', 'food'],
+            tags: ['first-visit', 'history', 'story', 'citywalk', 'architecture', 'religion', 'art', 'river', 'food'],
             pet_friendly: true,
         },
         storage_key: 'quest_daugavpils_fortress_rothko_v1',

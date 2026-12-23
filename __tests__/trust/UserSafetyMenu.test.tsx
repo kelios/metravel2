@@ -24,8 +24,10 @@ const CapturedModal = React.forwardRef((props: Record<string, unknown>, ref: unk
 mockReactNative.Modal = CapturedModal
 
 jest.mock('@/stores/authStore', () => ({
-  useAuthStore: (selector: (s: { isAuthenticated: boolean; userId: string }) => unknown) =>
-    selector({ isAuthenticated: true, userId: '1' }),
+  useAuthStore: Object.assign((selector: (s: { authReady: boolean; isAuthenticated: boolean; userId: string }) => unknown) =>
+    selector({ authReady:true, isAuthenticated: true, userId: '1' }),
+    {getState:()=>({authReady:true,isAuthenticated:true,userId:'1'}),subscribe:()=>()=>{}}),
+  getAuthSessionGeneration: ()=>1,
 }))
 
 jest.mock('@/api/userSafety', () => ({

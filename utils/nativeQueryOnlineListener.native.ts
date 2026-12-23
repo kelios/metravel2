@@ -1,7 +1,8 @@
 import { AppState } from 'react-native';
-import type { AppStateStatus } from 'react-native';
 import { devLog } from '@/utils/logger';
 import type { QueryNetworkState } from '@/utils/queryOnlineManager';
+import { NetworkRecoveryController, type NativeNetworkRefreshResult } from './networkRecoveryController';
+export type { NativeNetworkRefreshResult } from './networkRecoveryController';
 
 interface NetInfoLike {
   fetch: () => Promise<QueryNetworkState>;
@@ -11,14 +12,13 @@ interface NetInfoLike {
 }
 
 type SetOnline = (online: boolean) => void;
-type RefreshReason = 'foreground' | 'retry';
+let activeManualRefresh: (() => Promise<NativeNetworkRefreshResult>) | null = null;
 
-// Recheck while the app believes it is offline: 2s, 4s, 8s … capped at 60s,
-// at most 10 refreshes per offline episode (~6 min). Every return to `active`
-// refreshes immediately and resets the budget.
-const RECHECK_BASE_DELAY_MS = 2_000;
-const RECHECK_MAX_DELAY_MS = 60_000;
-const RECHECK_MAX_ATTEMPTS = 10;
+/** A user gesture joins the same listener's single native refresh, never resets its retry budget. */
+export function requestNativeNetworkRefresh(): Promise<NativeNetworkRefreshResult> {
+  return activeManualRefresh?.() ?? Promise.resolve('unavailable');
+}
+
 const NETWORK_DIAGNOSTICS_TAG = '[NET-DIAG]';
 
 /**
@@ -38,14 +38,6 @@ function logNetworkDiagnostic(event: string, payload?: Record<string, unknown>):
     return;
   }
   console.error(line);
-}
-
-function describeNetworkState(state: QueryNetworkState): Record<string, unknown> {
-  return {
-    type: state.type ?? null,
-    isConnected: state.isConnected ?? null,
-    isInternetReachable: state.isInternetReachable ?? null,
-  };
 }
 
 function readAppState(): string | null {
@@ -76,124 +68,45 @@ export function setupNativeQueryOnlineListener(
     return undefined;
   }
 
-  let disposed = false;
-  let online = false;
-  let appState = readAppState();
-  let recheckTimer: ReturnType<typeof setTimeout> | null = null;
-  let recheckAttempts = 0;
-  let lastEventSnapshot = '';
+  const controller = new NetworkRecoveryController({
+    setOnline,
+    isOnline,
+    refresh: typeof NetInfo.refresh === 'function' ? () => NetInfo.refresh!() : undefined,
+    schedule: (delayMs, callback) => {
+      const timer = setTimeout(callback, delayMs);
+      return () => clearTimeout(timer);
+    },
+    diagnostic: logNetworkDiagnostic,
+  }, readAppState());
 
-  const stopRecheck = (reason: string) => {
-    if (recheckTimer === null) return;
-    clearTimeout(recheckTimer);
-    recheckTimer = null;
-    logNetworkDiagnostic('recheck-stop', { reason, attempts: recheckAttempts });
-  };
-
-  const applyState = (state: QueryNetworkState) => {
-    if (disposed) return;
-    const nextOnline = isOnline(state);
-    if (nextOnline !== online) {
-      online = nextOnline;
-      logNetworkDiagnostic('online-manager', { online: nextOnline });
-    }
-    setOnline(nextOnline);
-    if (nextOnline) {
-      recheckAttempts = 0;
-      stopRecheck('online');
-      return;
-    }
-    scheduleRecheck();
-  };
-
-  const runRefresh = (reason: RefreshReason) => {
-    if (disposed || typeof NetInfo.refresh !== 'function') return;
-    logNetworkDiagnostic('refresh', { reason, attempt: recheckAttempts });
-    NetInfo.refresh()
-      .then((state) => {
-        if (disposed) return;
-        logNetworkDiagnostic('refresh-result', { reason, ...describeNetworkState(state) });
-        // NetInfo already fans the result out to its subscribers; applying it here
-        // again is idempotent and keeps recovery independent of that fan-out.
-        applyState(state);
-      })
-      .catch((error: unknown) => {
-        if (disposed) return;
-        logNetworkDiagnostic('refresh-error', {
-          reason,
-          message: error instanceof Error ? error.message : String(error),
-        });
-        scheduleRecheck();
-      });
-  };
-
-  function scheduleRecheck() {
-    if (disposed || online || recheckTimer !== null) return;
-    if (appState !== 'active' || typeof NetInfo.refresh !== 'function') return;
-    if (recheckAttempts >= RECHECK_MAX_ATTEMPTS) return;
-
-    const delayMs = Math.min(RECHECK_BASE_DELAY_MS * 2 ** recheckAttempts, RECHECK_MAX_DELAY_MS);
-    logNetworkDiagnostic('recheck-scheduled', { attempt: recheckAttempts + 1, delayMs });
-    recheckTimer = setTimeout(() => {
-      recheckTimer = null;
-      if (disposed || online || appState !== 'active') return;
-      recheckAttempts += 1;
-      if (recheckAttempts >= RECHECK_MAX_ATTEMPTS) {
-        logNetworkDiagnostic('recheck-exhausted', { attempts: recheckAttempts });
-      }
-      runRefresh('retry');
-    }, delayMs);
-  }
-
-  const handleAppStateChange = (nextAppState: AppStateStatus) => {
-    if (disposed || nextAppState === appState) return;
-    logNetworkDiagnostic('appstate', { from: appState, to: nextAppState, online });
-    appState = nextAppState;
-    if (nextAppState === 'active') {
-      recheckAttempts = 0;
-      runRefresh('foreground');
-      return;
-    }
-    stopRecheck(nextAppState);
-  };
-
-  let unsubscribeNetInfo: () => void;
+  let unsubscribeNetInfo: (() => void) | undefined;
   try {
-    unsubscribeNetInfo = NetInfo.addEventListener((state) => {
-      if (disposed) return;
-      const snapshot = describeNetworkState(state);
-      const serialized = JSON.stringify(snapshot);
-      if (serialized !== lastEventSnapshot) {
-        lastEventSnapshot = serialized;
-        logNetworkDiagnostic('netinfo', snapshot);
-      }
-      applyState(state);
-    });
-
-    void NetInfo.fetch()
-      .then((state) => {
-        if (disposed) return;
-        logNetworkDiagnostic('netinfo-initial', { ...describeNetworkState(state), appState });
-        applyState(state);
-      })
-      .catch(() => {
-        if (disposed) return;
-        online = true;
-        stopRecheck('fetch-error');
-        setOnline(true);
-      });
+    unsubscribeNetInfo = NetInfo.addEventListener((state) => controller.observe(state));
   } catch {
+    controller.dispose();
+    unsubscribeNetInfo?.();
     setOnline(true);
     return undefined;
   }
 
-  const appStateSubscription = AppState.addEventListener('change', handleAppStateChange);
+  // A working subscription may already have delivered an authoritative offline
+  // event. A synchronously throwing initial fetch follows the same policy as
+  // a rejected Promise; it must not tear down that listener or resume requests.
+  try {
+    void NetInfo.fetch().then((state) => controller.initialResult(state))
+      .catch(() => controller.initialFailure());
+  } catch {
+    controller.initialFailure();
+  }
+
+  const appStateSubscription = AppState.addEventListener('change', (state) => controller.appStateChanged(state));
+  const manualRefresh = () => controller.refresh('manual');
+  activeManualRefresh = manualRefresh;
 
   return () => {
-    disposed = true;
-    if (recheckTimer !== null) clearTimeout(recheckTimer);
-    recheckTimer = null;
-    unsubscribeNetInfo();
+    controller.dispose();
+    if (activeManualRefresh === manualRefresh) activeManualRefresh = null;
+    unsubscribeNetInfo?.();
     appStateSubscription?.remove();
   };
 }

@@ -36,7 +36,7 @@ import { PointStatus } from '@/types/userPoints'
 import { buildLoginHref } from '@/utils/authNavigation'
 import { getCatalogPlaceTitleParts, type CatalogPlaceMapSource } from '@/utils/catalogPlaceNavigation'
 import { openExternalUrlInNewTab } from '@/utils/externalLinks'
-import { type CatalogPlace } from '@/utils/placesCatalog'
+import { catalogLocalityLabel, type CatalogPlace } from '@/utils/placesCatalog'
 import { normalizeRelatedTravelRoute } from '@/utils/relatedTravel'
 import { showToast } from '@/utils/toast'
 
@@ -313,8 +313,9 @@ export const PlaceCard = React.memo(function PlaceCard({
         announceRatingVotes
         actionContextName={cardTitle}
         badges={[
-          ...(addressBadge ? [addressBadge] : []),
+          catalogLocalityLabel(place),
           ...(place.country ? [place.country] : []),
+          ...(addressBadge ? [addressBadge] : []),
         ]}
         ratingSlot={
           showRating || hasDiscussion ? (
@@ -351,6 +352,7 @@ export const PlaceCard = React.memo(function PlaceCard({
         onCardPress={() => onOpenMap(place, mapSource)}
         primaryActionAccessibilityLabel={i18nT('map:screens.tabs.PlacesScreen_parts.openPlaceOnMap', { name: cardTitle })}
         mapActions={mapActions}
+        preferNavigator={!!normalizedCoord && Math.abs(normalizedCoord.lat) <= 90 && Math.abs(normalizedCoord.lng) <= 180 && /^\s*[+-]?(?:\d+(?:\.\d*)?|\.\d+)\s*[,;]\s*[+-]?(?:\d+(?:\.\d*)?|\.\d+)\s*$/.test(String(place.coord ?? ''))}
         // #2778: в ряду ≤3 плиток — одна основная, «Сохранить», «Навигация». Тап по
         // карточке и фото уже открывает карту, поэтому видимой остаётся
         // «Прочитать» (единственный путь к статье), а «На карте» — пункт листа.

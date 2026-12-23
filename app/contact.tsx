@@ -12,6 +12,7 @@ import { SocialSection } from '@/components/about/SocialSection'
 import { useIsScreenHeaderMobile, useScreenHeader } from '@/components/layout/ScreenHeaderContext'
 import CustomHeader from '@/components/layout/CustomHeader'
 import { submitContactFeedback } from '@/utils/contactFeedback'
+import { formatContactFeedbackMessage, type ContactTopic } from '@/utils/contactFeedbackTopic'
 import { useIsFocused } from 'expo-router'
 import { useResponsive } from '@/hooks/useResponsive'
 import { useLocalizedNavHref } from '@/hooks/useLocalizedNavHref'
@@ -66,6 +67,7 @@ function ContactScreen() {
 
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
+  const [topic, setTopic] = useState<ContactTopic>('none')
   const [message, setMessage] = useState('')
   const [agree, setAgree] = useState(false)
   const [hp, setHp] = useState('')
@@ -88,6 +90,7 @@ function ContactScreen() {
   const clearForm = useCallback(() => {
     setName('')
     setEmail('')
+    setTopic('none')
     setMessage('')
     setAgree(false)
     setTouched({})
@@ -117,7 +120,7 @@ function ContactScreen() {
     try {
       sendingRef.current = true
       setSending(true)
-      const result = await submitContactFeedback(name.trim(), email.trim(), message.trim())
+      const result = await submitContactFeedback(name.trim(), email.trim(), formatContactFeedbackMessage(message, topic))
       if (mountedRef.current) {
         setResp({ text: result, error: false })
         clearForm()
@@ -142,7 +145,7 @@ function ContactScreen() {
       sendingRef.current = false
       if (mountedRef.current) setSending(false)
     }
-  }, [agree, clearForm, email, hp, message, name])
+  }, [agree, clearForm, email, hp, message, name, topic])
 
   const handleWebKeyPress = useCallback((event: any) => {
     if (Platform.OS !== 'web') return
@@ -274,6 +277,8 @@ function ContactScreen() {
                       name={name}
                       email={email}
                       message={message}
+                      topic={topic}
+                      onChangeTopic={setTopic}
                       onChangeName={setName}
                       onChangeEmail={setEmail}
                       onChangeMessage={setMessage}

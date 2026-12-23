@@ -10,7 +10,7 @@ module.exports = [
             lng: 26.473133,
             duration_min: 90,
             difficulty: "medium",
-            tags: ["castle","unesco","history","citywalk"],
+            tags: ["first-visit","castle","unesco","history","citywalk"],
             pet_friendly: true,
         },
         storage_key: "quest_mir_castle_v1",

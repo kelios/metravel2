@@ -159,3 +159,24 @@ describe('Map radius summary', () => {
     expect(onSelect).toHaveBeenCalledWith(optionId)
   })
 })
+
+it('#4507 applies a custom whole radius only on confirmation and preserves presets', async () => {
+  const onSelect = jest.fn(), onRequestClose = jest.fn()
+  const view = await render(<MapMobileRadiusPopover colors={getThemedColors(false)} top={10}
+    options={[{ id: '25', name: '25' }, { id: '50', name: '50' }]} currentValue="25"
+    onSelect={onSelect} onRequestClose={onRequestClose} />)
+  const input = view.getByTestId('map-custom-radius-input')
+  const apply = view.getByTestId('map-custom-radius-apply')
+  for (const invalid of ['', '0', '-1', '35.5', '501', '3e1']) {
+    await fireEvent.changeText(input, invalid)
+    await fireEvent.press(apply)
+    expect(onSelect).not.toHaveBeenCalled()
+    expect(view.getByText('Введите целое число от 1 до 500 км.')).toBeTruthy()
+  }
+  await fireEvent.changeText(input, '35')
+  expect(onSelect).not.toHaveBeenCalled()
+  await fireEvent.press(apply)
+  expect(onSelect).toHaveBeenCalledWith('35')
+  expect(onRequestClose).toHaveBeenCalledTimes(1)
+  expect(view.getByTestId('map-mobile-radius-option-50')).toBeTruthy()
+})

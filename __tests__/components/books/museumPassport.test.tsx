@@ -135,3 +135,21 @@ it('matches only rechecked website sources to real passport rows',()=>{
   expect(officialMuseumUrls.has('Muzeum Banksy')).toBe(false);
   expect(officialMuseumUrls.has('MICET – Muzeum Interaktywne')).toBe(false);
 });
+
+it('stores explicit museum marks only in this browser, restores and resets with confirmation (#4619)',()=>{
+  localStorage.clear();const passport=museumPassportFixture();
+  let ui=render(<MuseumPassportDetails passport={passport}/>);
+  expect(localStorage.length).toBe(0);
+  const mark=(index:number)=>screen.getByRole('checkbox',{name:`${translate('books:museumVisited')} · ${passport.museums[index].title}`});
+  const before=jest.mocked(trackReadyBookEvent).mock.calls.length;
+  fireEvent.click(mark(0));fireEvent.click(mark(1));
+  expect(jest.mocked(trackReadyBookEvent).mock.calls.length).toBe(before);
+  expect(screen.getByText(translate('books:museumMarksCount',{count:'2',total:String(passport.museumCount)}))).toBeTruthy();
+  ui.unmount();ui=render(<MuseumPassportDetails passport={passport}/>);
+  expect(mark(0)).toHaveProperty('checked',true);expect(mark(1)).toHaveProperty('checked',true);
+  fireEvent.click(screen.getByRole('button',{name:translate('books:museumMarksReset')}));
+  expect(mark(0)).toHaveProperty('checked',true);
+  fireEvent.click(screen.getByRole('button',{name:translate('books:museumMarksClear')}));
+  expect(mark(0)).toHaveProperty('checked',false);expect(localStorage.length).toBe(0);
+  ui.unmount();localStorage.clear();
+});

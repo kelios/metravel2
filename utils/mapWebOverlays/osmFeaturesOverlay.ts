@@ -1,9 +1,8 @@
-import type { BBox, OverpassFeatureFilterInput } from '@/utils/overpass';
+import { readOverlayViewport, capOverlayViewport, overlayViewportKey } from './viewportGeometry';
+import type { OverpassFeatureFilterInput } from '@/utils/overpass';
 import {
-  bboxAreaKm2,
   buildOsmFeaturesOverpassQL,
   DEFAULT_OVERPASS_ENDPOINT,
-  normalizeBBox,
   overpassToPoints,
   type OSMPointFeature,
 } from '@/utils/overpass';
@@ -70,42 +69,7 @@ export const attachOsmFeaturesOverlay = (
   let backoffMs = 0;
   let started = false;
 
-  const makeBBox = (): BBox | null => {
-    try {
-      const b = map.getBounds?.();
-      if (!b) return null;
-      const sw = b.getSouthWest?.();
-      const ne = b.getNorthEast?.();
-      if (!sw || !ne) return null;
-      if (!Number.isFinite(sw.lat) || !Number.isFinite(sw.lng) || !Number.isFinite(ne.lat) || !Number.isFinite(ne.lng)) {
-        return null;
-      }
-      return { south: sw.lat, west: sw.lng, north: ne.lat, east: ne.lng };
-    } catch {
-      return null;
-    }
-  };
 
-  const shrinkBBoxToMaxArea = (bbox: BBox, maxAreaKm2: number): BBox => {
-    const area = bboxAreaKm2(bbox);
-    if (!(area > maxAreaKm2)) return bbox;
-    const factor = Math.sqrt(maxAreaKm2 / area);
-    const centerLat = (bbox.north + bbox.south) / 2;
-    const centerLng = (bbox.east + bbox.west) / 2;
-    const halfLat = Math.abs(bbox.north - bbox.south) / 2;
-    const halfLng = Math.abs(bbox.east - bbox.west) / 2;
-    return {
-      south: centerLat - halfLat * factor,
-      west: centerLng - halfLng * factor,
-      north: centerLat + halfLat * factor,
-      east: centerLng + halfLng * factor,
-    };
-  };
-
-  const keyFromBBox = (bbox: BBox) => {
-    const r = (n: number) => Math.round(n * 100) / 100;
-    return `${r(bbox.south)}|${r(bbox.west)}|${r(bbox.north)}|${r(bbox.east)}`;
-  };
 
   const renderPoints = (points: OSMPointFeature[]) => {
     layerGroup.clearLayers();
@@ -157,11 +121,12 @@ export const attachOsmFeaturesOverlay = (
     const now = Date.now();
     if (now < nextAllowedAt) return;
 
-    const rawBBox = makeBBox();
+    const rawBBox = readOverlayViewport(map);
     if (!rawBBox) return;
-    const bbox = shrinkBBoxToMaxArea(normalizeBBox(rawBBox), options.maxAreaKm2);
+    const bbox = capOverlayViewport(rawBBox, options.maxAreaKm2, 'normalize');
+    if (!bbox) return;
 
-    const key = keyFromBBox(bbox);
+    const key = overlayViewportKey(bbox);
     if (key === lastKey) return;
     lastKey = key;
 

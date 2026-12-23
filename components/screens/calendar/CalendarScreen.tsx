@@ -25,6 +25,7 @@ import ProfileCollectionHeader, {
   type ProfileCollectionBreadcrumb,
 } from '@/components/profile/ProfileCollectionHeader'
 import MiniCalendar from '@/components/calendar/MiniCalendar'
+import PlannedCalendarExport from '@/components/screens/calendar/PlannedCalendarExport'
 import { useThemedColors } from '@/hooks/useTheme'
 import { buildExplicitLoginHref } from '@/utils/authNavigation'
 import { confirmAction } from '@/utils/confirmAction'
@@ -459,6 +460,7 @@ export default function CalendarScreen() {
             <MiniCalendar
               entries={calendarEntries}
               keyboardNavigation
+              showTodayAction
               onDayPress={handleDayPress}
               onMonthChange={handleMonthChange}
               selectedDate={selectedDate}
@@ -476,6 +478,8 @@ export default function CalendarScreen() {
           </View>
 
           <View style={[styles.listContent, styles.listPane]}>
+            {activeTab === 'planned' && userId ? <PlannedCalendarExport
+              key={`${userId}:${selectedDate ?? ''}`} owner={userId} entries={visibleEntries} /> : null}
             {visibleEntries.length === 0 ? (
               isDateFilteredEmpty ? (
                 <EmptyState

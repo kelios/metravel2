@@ -3,6 +3,8 @@
 // Если фильтр уедет из where, ответ вернёт ВСЕ маршруты автора и счётчик соврёт молча.
 
 import { fetchMyTravels } from '@/api/travelsApi';
+import { Platform } from 'react-native';
+import { getSecureItem } from '@/utils/secureStorage';
 import { DRAFT_PUBLICATION_STATUSES } from '@/utils/travelPublicationStatus';
 
 jest.mock('@/utils/fetchWithTimeout', () => ({
@@ -64,4 +66,22 @@ describe('fetchMyTravels — фильтр по статусу публикаци
     const { where } = lastWhere();
     expect(where).toEqual({ user_id: 7 });
   });
+});
+
+
+test('#5357 private author dispatch rechecks the captured session after async token read', async () => {
+  const original = Platform.OS;
+  Platform.OS = 'ios';
+  let release!: (value: string) => void;
+  let current = true;
+  jest.mocked(getSecureItem).mockReturnValueOnce(new Promise(resolve => { release = resolve; }));
+  fetchWithTimeout.mockClear();
+  try {
+    const request = fetchMyTravels({ user_id: 7, includeDrafts: true, throwOnError: true,
+      beforeFetch: () => { if (!current) throw Object.assign(new Error('stale fixture'), { name: 'AbortError' }); } });
+    current = false;
+    release('fixture-new-token');
+    await expect(request).rejects.toMatchObject({ name: 'AbortError' });
+    expect(fetchWithTimeout).not.toHaveBeenCalled();
+  } finally { Platform.OS = original; }
 });

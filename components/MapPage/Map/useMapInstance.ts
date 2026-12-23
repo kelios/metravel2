@@ -1,5 +1,6 @@
+import { createWeatherProvenanceStore } from '@/utils/mapWeatherProvenance';
 // useMapInstance.ts - Hook for managing map instance and layers
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { Platform } from 'react-native';
 import {
   getActiveOverlayLayers,
@@ -86,6 +87,7 @@ export function useMapInstance({
   const leafletOverlayLayersRef = useRef<Map<string, any>>(new Map());
   const leafletControlRef: LeafletControlRef = useRef<unknown>(null);
   const hasInitializedLayersRef = useRef(false);
+  const weatherProvenanceStore = useMemo(createWeatherProvenanceStore, []);
 
   useEffect(() => {
     if (Platform.OS !== 'web') return;
@@ -332,6 +334,7 @@ export function useMapInstance({
             minZoom: tempLabelsDef.minZoom,
             getInsets: () => readMapWeatherLabelInsets(0),
             attribution: tempLabelsDef.attribution,
+            onProvenance: weatherProvenanceStore.publish,
           });
           leafletOverlayLayersRef.current.set(tempLabelsDef.id, tempLabelsController.layer);
           overlays[tempLabelsDef.title] = tempLabelsController.layer;
@@ -469,7 +472,7 @@ export function useMapInstance({
       lastCleanup = undefined;
       cleanup();
     };
-  }, [map, L, manageBaseLayer, layerStartupReady]);
+  }, [map, L, manageBaseLayer, layerStartupReady, weatherProvenanceStore]);
 
   // Базовая подложка карты всегда светлая (OSM-прокси) и не реагирует на смену
   // темы приложения — отдельный theme-swap-эффект для подложки больше не нужен.
@@ -478,5 +481,6 @@ export function useMapInstance({
     leafletBaseLayerRef,
     leafletOverlayLayersRef,
     leafletControlRef,
+    weatherProvenance: weatherProvenanceStore.reader,
   };
 }

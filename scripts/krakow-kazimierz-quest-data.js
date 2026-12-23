@@ -16,7 +16,7 @@ module.exports = [
             lng: 19.944618,
             duration_min: 120,
             difficulty: "easy",
-            tags: ["legend", "detective", "culture", "history", "citywalk", "food"],
+            tags: ["first-visit", "legend", "detective", "culture", "history", "citywalk", "food"],
             pet_friendly: true,
         },
         storage_key: "quest_krakow_kazimierz_v1",

@@ -1,3 +1,4 @@
+import QuestPreparationChecklist from './QuestPreparationChecklist';
 // components/quests/QuestWizard.tsx
 import React, {
     useCallback,
@@ -17,6 +18,8 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { generatePrintableQuest } from './QuestPrintable';
+import QuestPrintOptionsSheet from './QuestPrintOptionsSheet';
+import type { QuestPrintFormat } from '@/utils/questPrintOptions';
 import QuestTrustBar from './QuestTrustBar';
 import { isLoopQuest, isTicketRequiredQuest } from '@/utils/questAudience';
 import {
@@ -56,7 +59,7 @@ import {
 } from './questWizardHelpers';
 import { exportQuestOfflineMap, getQuestOfflineMapPoints, openQuestOfflineMapInApp } from './questOfflineMapExport';
 import { buildQuestFarStepModel, questMedianLegMeters } from './questStepDistance';
-import QuestIntroSummary from './QuestIntroSummary';
+import QuestIntroSummary, { QuestIntroAge } from './QuestIntroSummary';
 import QuestGamesSlot from './QuestGamesSlot';
 import { questSlotPlacement } from '@/components/games/slot/slotPlacement';
 import QuestIntroCover from './QuestIntroCover';
@@ -258,6 +261,8 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
         requiredSteps,
         pendingSteps,
         requiredCount,
+        displayTotal,
+        displayCompleted,
         progress,
         questFinished,
         completionEligible,
@@ -760,9 +765,12 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
         onFinaleVideoRetry,
     });
 
-    const handlePrintDownload = useCallback(() => {
+    const [printOptionsOpen, setPrintOptionsOpen] = useState(false);
+    const handlePrintDownload = useCallback(() => setPrintOptionsOpen(true), []);
+    const printSelectedFormat = useCallback((format: QuestPrintFormat) => {
+        setPrintOptionsOpen(false);
         const questUrl = printQuestUrl ?? publicQuestUrl;
-        generatePrintableQuest({ title, steps, intro, coverUrl, questUrl, finaleText: finale?.text, closeLoop: closeLoopRoute, countryCode: city?.countryCode })
+        generatePrintableQuest({ title, steps, intro, coverUrl, questUrl, finaleText: finale?.text, closeLoop: closeLoopRoute, countryCode: city?.countryCode, format })
             .then((result) => {
                 if (result === 'unavailable') notifyQuest(i18nT('common:print.unavailable'));
             })
@@ -945,6 +953,7 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
     // Гостевой гейт и финал стартовую карточку не показывают.
     const introTrustBar = useMemo(() => (
         <>
+            <QuestPreparationChecklist key={questId ?? storageKey} tags={tags} />
             <QuestTrustBar
                 countModel={resolvedCountModel}
                 questTitle={title}
@@ -954,7 +963,7 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
             />
             <QuestAppOffer placement="quest_intro" />
         </>
-    ), [cityId, questId, questNumericId, resolvedCountModel, title]);
+    ), [cityId, questId, questNumericId, resolvedCountModel, title, storageKey, tags]);
     const webOfflineTabHint = Platform.OS === 'web' && introActive && offlineQuestState !== 'done' ? (
         <Text style={[styles.section, styles.legNote]} testID="quest-offline-web-tab-hint">
             {t('quests:components.quests.QuestWizard.webOfflineTabHint')}
@@ -1044,8 +1053,8 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
                                         height={isMobile ? QUEST_INTRO_COVER_HEIGHT.mobile : undefined} />
                                 ) : undefined}
                                 introSummarySlot={Platform.OS === 'web' ? (
-                                    <QuestIntroSummary durationMin={durationMin} difficulty={difficulty} metaLoading={summaryMetaLoading} routeLoading={!routeMode} routeComplete={completeRoute} route={sharedRoute} pointsCount={resolvedCountModel.total} ticketRequired={isTicketRequiredQuest(tags)} distanceMode={routeMode === 'points' ? (hasRoutedWalk ? 'split' : 'points') : 'routed'} walkMeters={walkTailMeters} />
-                                ) : undefined}
+                                    <QuestIntroSummary durationMin={durationMin} difficulty={difficulty} metaLoading={summaryMetaLoading} routeLoading={!routeMode} routeComplete={completeRoute} route={sharedRoute} pointsCount={resolvedCountModel.total} tags={tags} ticketRequired={isTicketRequiredQuest(tags)} distanceMode={routeMode === 'points' ? (hasRoutedWalk ? 'split' : 'points') : 'routed'} walkMeters={walkTailMeters} />
+                                ) : <QuestIntroAge tags={tags} />}
                                 introOfflineHintSlot={showHintInIntroCard ? webOfflineTabHint : undefined}
                                 onPrintIntro={showIntroPrint && Platform.OS === 'web' && isPrintAvailable() ? handlePrintDownload : undefined}
                                 guestFreeSteps={Platform.OS === 'web' && guestMode ? guestFreeSteps : undefined}
@@ -1158,8 +1167,8 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
             styles={styles}
             title={title}
             progress={progress}
-            completedCount={completedSteps.length}
-            stepsCount={requiredCount}
+            completedCount={displayCompleted}
+            stepsCount={displayTotal}
             countModel={resolvedCountModel}
             allSteps={allSteps}
             answers={answers}
@@ -1210,8 +1219,8 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
                                     styles={styles}
                                     title={title}
                                     progress={progress}
-                                    completedCount={completedSteps.length}
-                                    stepsCount={requiredCount}
+                                    completedCount={displayCompleted}
+                                    stepsCount={displayTotal}
                                     countModel={resolvedCountModel}
                                     allSteps={allSteps}
                                     answers={answers}
@@ -1263,6 +1272,7 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
                         </View>
                     </KeyboardAvoidingView>
                 </SafeAreaView>
+                {printOptionsOpen && <QuestPrintOptionsSheet onClose={() => setPrintOptionsOpen(false)} onPrint={printSelectedFormat} />}
                 <QuestFontScaleSheet visible={fontScaleSheetOpen} onClose={closeFontScaleSheet} />
                 {introSharing.manualUrl && (
                     <QuestManualLinkSheet url={introSharing.manualUrl} onClose={introSharing.closeManualLink} />

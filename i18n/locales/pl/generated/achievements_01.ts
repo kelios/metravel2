@@ -1,4 +1,15 @@
 export const achievementsGenerated1 = {
+  "rareAward.expandReason": "Pokaż pełne uzasadnienie",
+  "rareAward.collapseReason": "Zwiń uzasadnienie",
+
+  "badgeGallery.all": "Wszystkie",
+  "badgeGallery.earned": "Zdobyte",
+  "badgeGallery.locked": "Jeszcze niezdobyte",
+  "badgeGallery.search": "Znajdź odznakę",
+  "badgeGallery.reset": "Wyczyść filtry",
+  "badgeGallery.count": "Odznaki: {{total}}",
+  "badgeGallery.empty": "Brak pasujących odznak.",
+
   "contributionIdentity.authorShort": "Autor",
   "contributionIdentity.detailsLabel": "Otwórz odznakę „{{name}}”",
   "components.achievements.AchievementsGalleryModal.dostizheniya_b8ede63f": "Osiągnięcia",

@@ -16,7 +16,7 @@ module.exports = [
             lng: 17.189806,
             duration_min: 170,
             difficulty: 'easy',
-            tags: ['citywalk', 'legend', 'history', 'lake', 'spring', 'culture', 'food', 'wine'],
+            tags: ['first-visit', 'citywalk', 'legend', 'history', 'lake', 'spring', 'culture', 'food', 'wine'],
             pet_friendly: true,
         },
         storage_key: 'quest_heviz_warm_lake_v1',

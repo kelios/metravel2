@@ -18,7 +18,7 @@ module.exports = [
             lng: 11.0773,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'citywalk', 'architecture', 'sculpture', 'castle', 'art', 'food'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'architecture', 'sculpture', 'castle', 'art', 'food'],
             pet_friendly: true,
         },
         storage_key: 'quest_nuremberg_schoener_brunnen_ring_v1',

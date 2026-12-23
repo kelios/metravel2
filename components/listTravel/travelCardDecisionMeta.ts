@@ -1,5 +1,6 @@
 import { translate as i18nT } from '@/i18n'
 import { formatDate, formatList, formatNumber } from '@/i18n/format'
+import { readCatalogMatchReason } from '@/utils/catalogMatchReason'
 import type { TravelMatchedPoint } from '@/types/types'
 import { calculateDistance, formatDistance } from '@/utils/distanceCalculator'
 import { formatDays } from '@/utils/pluralize'
@@ -32,6 +33,7 @@ export type TravelCardDecisionMeta = {
   months: string | null
   line: string | null
   match: { label: string; more: string | null } | null
+  searchMatchReason?: string | null
 }
 
 const isFiniteCoord = (lat: number, lng: number): boolean =>
@@ -98,6 +100,7 @@ export function buildTravelCardDecisionMeta(input: {
   lng?: unknown
   origin?: CardDistanceOrigin | null
   matchedPoints?: readonly TravelMatchedPoint[]
+  matchReason?: unknown
 }): TravelCardDecisionMeta {
   const duration = readTravelCardDuration(input.numberDays)
   const anchor = readTravelCardAnchor(input)
@@ -119,5 +122,15 @@ export function buildTravelCardDecisionMeta(input: {
   const distanceBasisShort = distanceBasis
     ? i18nT('travel:components.listTravel.travelCardDecisionMeta.distanceToFirstSavedPointShort')
     : null
-  return { duration, distance, distanceValue, distanceBasis, distanceBasisShort, months, line, match }
+  const reason = readCatalogMatchReason(input.matchReason)
+  const searchMatchReason = reason?.kind === 'title'
+    ? i18nT('travel:components.listTravel.catalogMatchReason.title')
+    : reason?.kind === 'point'
+      ? i18nT('travel:components.listTravel.catalogMatchReason.point', { name: reason.point_name }) : null
+  // When category and text identify exactly the same point, keep the old +N
+  // category summary but render one labelled row, not duplicate the name.
+  if (match && reason?.kind === 'point' && points[0]?.id === reason.point_id && name?.trim() === reason.point_name) {
+    return { duration, distance, distanceValue, distanceBasis, distanceBasisShort, months, line, match: { ...match, label: searchMatchReason ?? match.label } }
+  }
+  return { duration, distance, distanceValue, distanceBasis, distanceBasisShort, months, line, match, ...(searchMatchReason ? { searchMatchReason } : {}) }
 }

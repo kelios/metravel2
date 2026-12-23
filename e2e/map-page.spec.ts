@@ -1204,47 +1204,36 @@ test.describe('@smoke Map Page (/map) - smoke e2e', () => {
     await expect(page.getByTestId('filters-panel-footer')).toBeVisible();
   });
 
-  // #2252 — «Фильтры» меняют только режим: две точки маршрута остаются в
-  // сторе и в persist (`route-storage`), переживают перезагрузку и снова видны
-  // во вкладке «Маршрут».
-  test('desktop: «Фильтры» tab keeps the built route (#2252)', async ({ page }) => {
+  // #4730: guest draft is opt-in and stays in this tab, never legacy localStorage.
+  test('desktop: restore a remembered guest route only after Continue and keep it across filters (#2252/#4730)', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.addInitScript(() => {
-      // Только первый заход: перезагрузка обязана прочитать то, что оставило приложение.
-      if (window.localStorage.getItem('route-storage')) return;
-      window.localStorage.setItem(
-        'route-storage',
-        JSON.stringify({
-          state: {
-            transportMode: 'car',
-            points: [
-              { id: 's', coordinates: { lat: 53.9006, lng: 27.559 }, address: 'Start', type: 'start', timestamp: 1 },
-              { id: 'e', coordinates: { lat: 53.9154, lng: 27.5461 }, address: 'End', type: 'end', timestamp: 2 },
-            ],
-          },
-          version: 0,
-        }),
-      );
+      if (window.sessionStorage.getItem('mt-route-fixture-seeded')) return;
+      window.sessionStorage.setItem('mt-route-fixture-seeded', '1');
+      const points = [
+        { id: 's', coordinates: { lat: 53.9006, lng: 27.559 }, address: 'Start', type: 'start', timestamp: 1 },
+        { id: 'e', coordinates: { lat: 53.9154, lng: 27.5461 }, address: 'End', type: 'end', timestamp: 2 },
+      ];
+      window.localStorage.setItem('route-storage', JSON.stringify({ state: { points }, version: 0 }));
+      window.sessionStorage.setItem('map-route-draft-v1', JSON.stringify({ owner: 'guest', transportMode: 'car', savedAt: Date.now(), points }));
     });
-    const persistedPointCount = () =>
-      page.evaluate(() => {
-        const raw = window.localStorage.getItem('route-storage');
-        const points = raw ? JSON.parse(raw)?.state?.points : null;
-        return Array.isArray(points) ? points.length : 0;
-      });
-
     await gotoMapWithRecovery(page);
-    await expect(page.getByTestId('filters-panel')).toBeVisible({ timeout: 60_000 });
-
-    await page.getByTestId('map-panel-tab-route').click({ timeout: 60_000 });
+    await expect(page.getByTestId('map-route-draft-continue')).toBeVisible({ timeout: 60_000 });
+    expect(await page.evaluate(() => window.localStorage.getItem('route-storage'))).toBeNull();
+    await page.getByTestId('map-route-draft-continue').click();
     await expect(page.getByTestId('route-builder')).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId('map-route-draft-save')).toBeVisible();
     await page.getByTestId('map-panel-tab-filters').click();
     await expect(page.getByTestId('map-panel-tab-filters')).toHaveAttribute('aria-selected', 'true');
-    expect(await persistedPointCount()).toBe(2);
-
+    await page.getByTestId('map-panel-tab-route').click();
+    await page.getByTestId('map-route-draft-save').click();
+    await page.reload();
+    await expect(page.getByTestId('map-route-draft-continue')).toBeVisible({ timeout: 60_000 });
+    await page.getByTestId('map-route-draft-reset').click();
+    expect(await page.evaluate(() => window.sessionStorage.getItem('map-route-draft-v1'))).toBeNull();
     await page.reload();
     await expect(page.getByTestId('filters-panel')).toBeVisible({ timeout: 60_000 });
-    expect(await persistedPointCount()).toBe(2);
+    await expect(page.getByTestId('map-route-draft-continue')).toHaveCount(0);
   });
 
   test('desktop: route polyline is visible after entering start/end coordinates', async ({ page }, testInfo) => {

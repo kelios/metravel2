@@ -1,5 +1,8 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
-import { routeCache, ROUTE_MIN_REQUEST_INTERVAL_MS } from '@/utils/routeCache'
+import { routeCache } from '@/utils/routeCache'
+import type { TripBikeType } from '@/api/plannedTripsTypes'
+import { routeProfileKey } from '@/utils/bikeRoutingProfile'
+import { routeRequestLimiter, ROUTE_MIN_REQUEST_INTERVAL_MS } from '@/utils/routeRequestLimiter'
 import { orsDirections } from '@/api/external/ors'
 import { osrmRoute } from '@/api/external/osrm'
 import { fetchValhallaRouteGeometry, type ValhallaRoutingResult } from '@/api/external/valhallaRouting'
@@ -60,6 +63,7 @@ interface RoutingState {
     routeKey: string
     rebuildRevision: number
     isOptimal: boolean
+    verifiedOrsMode?: 'car' | 'bike' | 'foot'
 }
 
 
@@ -68,7 +72,10 @@ export const useRouting = (
     transportMode: 'car' | 'bike' | 'foot',
     ORS_API_KEY: string | undefined,
     rebuildRevision = 0,
+    bikeType?: TripBikeType,
 ) => {
+    const explicitBikeProfile = transportMode === 'bike' && bikeType !== undefined
+    const profileKey = routeProfileKey(transportMode, bikeType)
     const isTestEnv = typeof process !== 'undefined' && (process.env as any)?.NODE_ENV === 'test'
     const [state, setState] = useState<RoutingState>({
         loading: false,
@@ -103,7 +110,7 @@ export const useRouting = (
 
     const hasTwoPoints = Array.isArray(routePoints) && routePoints.length >= 2
     const routeKey = hasTwoPoints 
-        ? `${transportMode}-${routePointsKey}`
+        ? `${profileKey}-${routePointsKey}`
         : null
     const hasTwoPointsRef = useRef(hasTwoPoints)
     useEffect(() => {
@@ -132,7 +139,7 @@ export const useRouting = (
         const res = await serverRoute(
             points.map(([lng, lat]) => ({ lat, lng })),
             mode,
-            { signal },
+            { signal, ...(mode === 'bike' && bikeType !== undefined ? { bikeType } : {}) },
         )
 
         if (!res.ok) {
@@ -153,7 +160,8 @@ export const useRouting = (
         // the client fallback chain on either explicit degradation signal,
         // while keeping compatibility with older successful responses that did
         // not include `is_optimal` yet.
-        if (data?.provider === 'direct' || data?.is_optimal === false) {
+        if (data?.provider === 'direct' || data?.is_optimal === false ||
+            (mode === 'bike' && bikeType !== undefined && data?.provider !== 'ors')) {
             throw createRoutingError(
                 typeof data?.fallback_reason === 'string' && data.fallback_reason
                     ? data.fallback_reason
@@ -167,8 +175,11 @@ export const useRouting = (
             distance: Number(data.distance_m) || 0,
             duration: Number(data.duration_s) || 0,
             isOptimal: true,
+            ...(data.provider === 'ors' && data.is_optimal === true &&
+              Number.isFinite(data.distance_m) && data.distance_m > 0 &&
+              Number.isFinite(data.duration_s) && data.duration_s > 0 ? { verifiedOrsMode: mode } : {}),
         }
-    }, [])
+    }, [bikeType])
 
     const fetchORS = useCallback(async (
         points: [number, number][],
@@ -200,7 +211,7 @@ export const useRouting = (
                         body.radiuses = buildRadiuses(radius, coordinates.length, failingIndex)
                     }
 
-                    const res = await orsDirections(getORSProfile(mode) as any, body, apiKey, { signal })
+                    const res = await orsDirections(getORSProfile(mode, bikeType), body, apiKey, { signal })
 
                     if (!res.ok) {
                         const errorText = await res.text().catch(() => '')
@@ -257,6 +268,8 @@ export const useRouting = (
                         distance: summary?.distance || 0,
                         duration: summary?.duration || 0,
                         isOptimal: true,
+                        ...(Number.isFinite(summary?.distance) && summary.distance > 0 &&
+                          Number.isFinite(summary?.duration) && summary.duration > 0 ? { verifiedOrsMode: mode } : {}),
                     }
                 }, ORS_RETRY_ATTEMPTS, ORS_RETRY_BASE_DELAY_MS)
             } catch (e: any) {
@@ -272,7 +285,7 @@ export const useRouting = (
         }
 
         throw lastError || new Error(i18nT('map:components.MapPage.useRouting.oshibka_ors_a4508f9b'))
-    }, [ORS_API_KEY])
+    }, [ORS_API_KEY, bikeType])
 
     const fetchOSRM = useCallback(async (
         points: [number, number][],
@@ -297,7 +310,7 @@ export const useRouting = (
                 distance += haversineMeters(coords[i - 1], coords[i])
             }
             // Кэшируем мок, чтобы повторные вызовы не давали новые ссылки массива
-            routeCache.set(points, transportMode, coords, distance, estimateDurationSeconds(distance, mode))
+            routeCache.set(points, profileKey, coords, distance, estimateDurationSeconds(distance, mode))
             return {
                 coords,
                 distance,
@@ -346,7 +359,7 @@ export const useRouting = (
             duration: route.duration || 0,
             isOptimal: true,
         }
-    }, [isTestEnv, transportMode])
+    }, [isTestEnv, profileKey])
 
     // Бесплатный routing через Valhalla (Mapzen/Mapbox альтернатива)
     // Используем публичный инстанс valhalla.openstreetmap.de
@@ -429,7 +442,7 @@ export const useRouting = (
         // поэтому используем его как ПЕРВИЧНЫЙ источник независимо от lastRouteKeyRef.
         // (lastRouteKeyRef присваивается только внутри отложенного fetchRoute, и завязка на него
         // приводила к лишним запросам к лимитированному ORS на валидном кэше нового routeKey.)
-        const cached = routeCache.get(routePointsRef.current, transportMode)
+        const cached = routeCache.get(routePointsRef.current, profileKey)
         if (cached && !forcedRebuild) {
             // Помечаем routeKey как обработанный и фиксируем его, чтобы отложенный
             // fetchRoute из этого же прохода считался stale и не дублировал запрос.
@@ -443,6 +456,7 @@ export const useRouting = (
                 coords: cached.coords,
                 errorCode: null,
                 routeKey, rebuildRevision, isOptimal: true,
+                verifiedOrsMode: cached.verifiedOrsMode,
             })
             // routeKey уже включает transportMode, поэтому безопасно не перестраивать маршрут повторно.
             return
@@ -492,7 +506,7 @@ export const useRouting = (
                     })
                 })
                 // Record request even if stale-check would skip UI updates; it still counts towards rate limiting.
-                routeCache.recordRequest()
+                routeRequestLimiter.recordRequest()
 
                 // `EXPO_PUBLIC_FORCE_OSRM` historically existed to force OSRM for driving in dev.
                 // For bike/foot the public OSRM profile isn't reliable; if we have an ORS key,
@@ -533,20 +547,21 @@ export const useRouting = (
 
                 // 2) Fallback: Valhalla for bike/foot (mode-aware).
                 // On web it might fail due to CORS; in that case we still fall back further.
-                if (!result && transportMode !== 'car') {
+                if (!result && !explicitBikeProfile && transportMode !== 'car') {
                     result = await attempt('Valhalla', () =>
                         fetchValhalla(currentPoints, transportMode, abortController.signal)
                     )
                 }
 
                 // A driving route must never be cached or shared as a walk (#4050).
-                if (!result && (transportMode === 'car' || (isWeb && transportMode === 'bike'))) {
+                if (!result && !explicitBikeProfile && (transportMode === 'car' || (isWeb && transportMode === 'bike'))) {
                     result = await attempt('OSRM', () =>
                         fetchOSRM(currentPoints, 'car', abortController.signal)
                     )
                 }
 
                 if (!result) {
+                    if (explicitBikeProfile) throw createRoutingError(i18nT('map:bikeProfile.unavailable'), getRoutingErrorCode(lastError) ?? 'provider_unavailable')
                     throw lastError || new Error(i18nT('map:components.MapPage.useRouting.ne_udalos_postroit_marshrut_2d05f3d6'))
                 }
 
@@ -560,7 +575,7 @@ export const useRouting = (
                 const duration = result.duration || estimateDurationSeconds(result.distance, transportMode)
                 if (isStale()) return
 
-                routeCache.set(currentPoints, transportMode, result.coords, result.distance, duration)
+                routeCache.set(currentPoints, profileKey, result.coords, result.distance, duration, result.verifiedOrsMode)
 
                 commitIfCurrent(() => {
                     setState({
@@ -571,6 +586,7 @@ export const useRouting = (
                         coords: result.coords,
                         errorCode: null,
                         routeKey, rebuildRevision, isOptimal: true,
+                        verifiedOrsMode: result.verifiedOrsMode,
                     })
                 })
             } catch (primaryError: any) {
@@ -622,9 +638,9 @@ export const useRouting = (
         // isOptimal=false, never cached) until the scheduled retry. One timer at
         // a time in rateLimitTimerRef; cleanup/unmount clear it and abort.
         const debounceMs = isTestEnv ? 0 : ROUTE_DEBOUNCE_MS
-        const limiterActive = routeCache.isRequestLimiterActive()
+        const limiterActive = routeRequestLimiter.isRequestLimiterActive()
         const deferUntilAllowed = () => {
-            const waitTime = routeCache.getTimeUntilNextRequest()
+            const waitTime = routeRequestLimiter.getTimeUntilNextRequest()
             if (waitTime > ROUTE_MIN_REQUEST_INTERVAL_MS) {
                 const directDistance = calculateDirectDistance(currentPoints)
                 setState({
@@ -642,14 +658,14 @@ export const useRouting = (
         const runWhenAllowed = () => {
             rateLimitTimerRef.current = null
             if (abortController.signal.aborted) return
-            if (limiterActive && !routeCache.canMakeRequest()) {
+            if (limiterActive && !routeRequestLimiter.canMakeRequest()) {
                 deferUntilAllowed()
                 return
             }
             void fetchRoute()
         }
 
-        if (limiterActive && !routeCache.canMakeRequest()) {
+        if (limiterActive && !routeRequestLimiter.canMakeRequest()) {
             deferUntilAllowed()
         } else {
             // Slight debounce to coalesce quick successive changes (clicks, swap, etc.)
@@ -667,7 +683,7 @@ export const useRouting = (
                 // noop
             }
         }
-    }, [hasTwoPoints, routePointsKey, routeKey, rebuildRevision, transportMode, ORS_API_KEY, calculateDirectDistance, fetchServerRoute, fetchORS, fetchOSRM, fetchValhalla, forceOsrm, isTestEnv])
+    }, [hasTwoPoints, routePointsKey, routeKey, rebuildRevision, transportMode, profileKey, explicitBikeProfile, ORS_API_KEY, calculateDirectDistance, fetchServerRoute, fetchORS, fetchOSRM, fetchValhalla, forceOsrm, isTestEnv])
 
     useEffect(() => {
         return () => {

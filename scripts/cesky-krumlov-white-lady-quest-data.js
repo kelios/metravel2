@@ -13,7 +13,7 @@ module.exports = [
             lng: 14.3171,
             duration_min: 165,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'citywalk', 'castle', 'architecture', 'unesco'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'castle', 'architecture', 'unesco'],
             pet_friendly: true,
         },
         storage_key: 'quest_cesky_krumlov_white_lady_v1',

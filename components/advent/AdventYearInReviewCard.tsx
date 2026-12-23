@@ -28,7 +28,7 @@ type Props = {
 }
 
 const MAX_COUNTRY_CHIPS = 8
-const PLAN_ROUTE = '/trips'
+const PLAN_ROUTE = '/trips/plan/create'
 
 type StatTile = AdventCardStat & { icon: keyof typeof Feather.glyphMap; key: string }
 

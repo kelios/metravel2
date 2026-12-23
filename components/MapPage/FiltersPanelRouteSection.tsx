@@ -8,6 +8,10 @@ import IconButton from '@/components/ui/IconButton'
 import RouteBuilder, { type RouteAddressDrafts } from '@/components/MapPage/RouteBuilder'
 import RoutingStatus from '@/components/MapPage/RoutingStatus'
 import WalkShare from './WalkShare'
+import RouteModeShare from './RouteModeShare'
+import MapRoutePlanTransfer from './MapRoutePlanTransfer'
+import MapRouteCorridorControl from './MapRouteCorridorControl'
+import MapBikeProfileControl from './MapBikeProfileControl'
 import RouteStepBlock from '@/components/MapPage/RouteStepBlock'
 import SegmentedControl from '@/components/MapPage/SegmentedControl'
 import ValidationMessage from '@/components/MapPage/ValidationMessage'
@@ -189,6 +193,7 @@ const FiltersPanelRouteSection: React.FC<FiltersPanelRouteSectionProps> = ({
           tone="subtle"
           iconOnly={isMobile}
         />
+        {transportMode === 'bike' && <MapBikeProfileControl disabled={hasAddressDraft} />}
       </RouteStepBlock>
 
       <RouteStepBlock
@@ -295,10 +300,16 @@ const FiltersPanelRouteSection: React.FC<FiltersPanelRouteSectionProps> = ({
               compact
             />
           </View>
+          {!routingLoading && !routingError && !isEstimated && validation.valid &&
+            <MapRoutePlanTransfer points={routePoints} transport={transportMode}/>}
           {transportMode === 'foot' && routePoints.length === 2 && !routingLoading && !routingError &&
             !isEstimated && validation.valid && <WalkShare points={routePoints} />}
+          {(transportMode === 'car' || transportMode === 'bike') && routePoints.length === 2 && !routingLoading && !routingError &&
+            !isEstimated && validation.valid && <RouteModeShare points={routePoints} mode={transportMode} />}
         </RouteStepBlock>
       )}
+
+      {mode === 'route' && <MapRouteCorridorControl disabled={hasAddressDraft} />}
 
       {mode === 'route' && routeSearch && (
         <View testID="route-places-search-error">

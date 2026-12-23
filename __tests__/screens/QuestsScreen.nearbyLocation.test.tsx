@@ -16,6 +16,13 @@ import type { QuestMeta } from '@/utils/questAdapters';
 type ContentProps = ComponentProps<typeof QuestsContentPanel>;
 let mockContentProps: ContentProps;
 const mockRequestLocation = jest.fn();
+const mockNearbyCalls = jest.fn();
+jest.mock('@/screens/tabs/QuestsScreen.helpers', () => {
+    const actual = jest.requireActual('@/screens/tabs/QuestsScreen.helpers');
+    return { ...actual, filterNearbyQuests: (...args: unknown[]) => {
+        mockNearbyCalls(...args); return actual.filterNearbyQuests(...args);
+    } };
+});
 
 let mockSearchParams: Record<string, string> = {};
 jest.mock('expo-router', () => ({ useLocalSearchParams: () => mockSearchParams, useIsFocused: () => true }));
@@ -66,14 +73,16 @@ const mockQuests: QuestMeta[] = [{
 const DENIED = 'Геолокация запрещена. Показываем весь каталог, пока доступ не разрешён.';
 
 const askNearby = async () => {
-    await render(<QuestsScreen />);
+    const view = await render(<QuestsScreen />);
     await waitFor(() => expect(mockContentProps.selectedCityId).toBe(ALL_QUESTS_ID));
     await act(async () => { mockContentProps.onShowNearby(); });
+    return view;
 };
 
 beforeEach(async () => {
     (Platform as { OS: string }).OS = 'web';
     mockRequestLocation.mockReset();
+    mockNearbyCalls.mockClear();
     mockSearchParams = {};
     await AsyncStorage.clear();
     jest.spyOn(console, 'warn').mockImplementation(() => {});
@@ -93,6 +102,22 @@ it('keeps «nearby» with the player position once it is granted', async () => {
     expect(mockContentProps.geoMessage).toBe('Высокая точность местоположения.');
     expect(mockContentProps.geoFailed).toBe(false);
     expect(mockContentProps.geoRequesting).toBe(false);
+});
+
+it('reuses one actual nearby pass for the displayed result and sidebar count (#5354)', async () => {
+    const location = { lat: 53.91, lng: 27.57, accuracyMeters: 5 };
+    mockRequestLocation.mockResolvedValue({ coords: location });
+    const view = await askNearby();
+    await waitFor(() => expect(mockContentProps.userLoc).toEqual(location));
+    expect(mockContentProps.placeId).toBe(NEARBY_ID);
+    expect(mockContentProps.questsAll.map(q => q.id)).toEqual(['minsk-center']);
+    await waitFor(() => expect(view.getByTestId('quests-sidebar-nearby-button').props.accessibilityLabel).toContain('1 квест'));
+    expect(mockNearbyCalls.mock.calls.filter(([, loc]) => loc != null)).toHaveLength(1);
+    // A slice selection changes the intersection, not the geospatial pass.
+    await act(async () => { mockContentProps.onShowKids?.(); });
+    await waitFor(() => expect(mockContentProps.sliceId).toBe(KIDS_FILTER_ID));
+    expect(mockContentProps.questsAll).toHaveLength(0);
+    expect(mockNearbyCalls.mock.calls.filter(([, loc]) => loc != null)).toHaveLength(1);
 });
 
 it('keeps the accuracy hint for «nearby» combined with a slice (#3605)', async () => {

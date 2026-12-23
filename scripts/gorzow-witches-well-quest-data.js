@@ -17,7 +17,7 @@ module.exports = [
             lng: 15.24025,
             duration_min: 120,
             difficulty: 'easy',
-            tags: ['halloween', 'mystic', 'legend', 'history', 'citywalk', 'river', 'sculpture'],
+            tags: ['first-visit', 'halloween', 'mystic', 'legend', 'history', 'citywalk', 'river', 'sculpture'],
             pet_friendly: true,
         },
         storage_key: 'quest_gorzow_witches_well_v1',

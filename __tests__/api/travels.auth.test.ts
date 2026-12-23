@@ -9,8 +9,10 @@ import {
   setNewPasswordApi,
   startFacebookEmailCompletionApi,
   validateWebCookieSessionApi,
+  fetchAuthSessionIdentityApi,
 } from '@/api/auth';
 import { Alert, Platform } from 'react-native';
+import { beginAuthPublication, resetAuthTransitionForTests } from '@/utils/authTransition';
 import { i18n } from '@/i18n';
 import { fetchStatusWithTimeout, fetchWithTimeout } from '@/utils/fetchWithTimeout';
 import { validatePassword } from '@/utils/aiValidation';
@@ -45,6 +47,7 @@ jest.mock('@/utils/logger', () => ({
 
 jest.mock('@/utils/secureStorage', () => ({
   setSecureItem: jest.fn(),
+  readSecureItem: jest.fn(),
   removeSecureItems: jest.fn(),
 }));
 
@@ -58,6 +61,13 @@ const mockedFetchWithTimeout = fetchWithTimeout as jest.MockedFunction<typeof fe
 const mockedSafeJsonParse = safeJsonParse as jest.MockedFunction<typeof safeJsonParse>;
 const mockedValidatePassword = validatePassword as jest.MockedFunction<typeof validatePassword>;
 
+async function confirmFixture(hash: string) {
+  const publication = beginAuthPublication();
+  if (!publication) throw new Error('test publication busy');
+  try { return await confirmAccount(hash, publication.isCurrent); }
+  finally { publication.finish(false); }
+}
+
 describe('src/api/auth.ts auth/password API', () => {
   // #1944: Alert следим спаем, а не фабрикой мока модуля: `Alert.alert` в
   // тестовом окружении — обычная функция, и `not.toHaveBeenCalled()` по ней
@@ -66,6 +76,7 @@ describe('src/api/auth.ts auth/password API', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    resetAuthTransitionForTests();
     alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     Object.defineProperty(Platform, 'OS', { configurable: true, value: 'ios' });
   });
@@ -114,6 +125,22 @@ describe('src/api/auth.ts auth/password API', () => {
       await expect(validateWebCookieSessionApi()).resolves.toBe(false);
       expect(mockedFetchStatusWithTimeout).not.toHaveBeenCalled();
       expect(mockedFetchWithTimeout).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('#5357 authoritative private principal', () => {
+    it('does not infer identity merely from a valid cookie or public metadata', async () => {
+      Object.defineProperty(Platform, 'OS', { configurable: true, value: 'web' });
+      mockedFetchWithTimeout.mockResolvedValueOnce({ status: 200, ok: true } as Response);
+      mockedSafeJsonParse.mockResolvedValueOnce({ id: 2 });
+      await expect(fetchAuthSessionIdentityApi()).resolves.toBe('2');
+      expect(mockedFetchWithTimeout).toHaveBeenCalledWith(expect.stringMatching(/\/user\/me\/$/), expect.objectContaining({ method: 'GET', credentials: 'include', cache: 'no-store' }), expect.any(Number), { retry: false, authPurpose: 'identity-proof' });
+      expect(mockedFetchStatusWithTimeout).not.toHaveBeenCalled();
+      mockedFetchWithTimeout.mockResolvedValueOnce({ status: 200, ok: true } as Response);
+      mockedSafeJsonParse.mockResolvedValueOnce({ user: 'wrong field' });
+      await expect(fetchAuthSessionIdentityApi()).rejects.toThrow('Session identity verification failed');
+      mockedFetchWithTimeout.mockResolvedValueOnce({ status: 401, ok: false } as Response);
+      await expect(fetchAuthSessionIdentityApi()).resolves.toBeNull();
     });
   });
 
@@ -408,7 +435,7 @@ describe('src/api/auth.ts auth/password API', () => {
         headers: { get: (name: string) => (name.toLowerCase() === 'retry-after' ? '30' : null) },
       } as any);
 
-      const attempt = confirmAccount('activation-hash');
+      const attempt = confirmFixture('activation-hash');
 
       await expect(attempt).rejects.toMatchObject({
         status: 429,
@@ -427,7 +454,7 @@ describe('src/api/auth.ts auth/password API', () => {
     ])('classifies genuine 400 activation denial as invalidLink without writing auth', async body => {
       mockedFetchWithTimeout.mockResolvedValueOnce({ok:false,status:400} as any);
       mockedSafeJsonParse.mockResolvedValueOnce(body);
-      await expect(confirmAccount('activation-hash')).resolves.toEqual({invalidLink:true});
+      await expect(confirmFixture('activation-hash')).resolves.toEqual({invalidLink:true});
       expect(setSecureItem).not.toHaveBeenCalled();
       expect(setStorageBatch).not.toHaveBeenCalled();
     });
@@ -439,7 +466,7 @@ describe('src/api/auth.ts auth/password API', () => {
     ])('HTTP %s unknown/malformed response never claims invalid link or installs credentials', async (status,body) => {
       mockedFetchWithTimeout.mockResolvedValueOnce({ok:Number(status)<300,status} as any);
       mockedSafeJsonParse.mockResolvedValueOnce(body);
-      await expect(confirmAccount('activation-hash')).rejects.toThrow();
+      await expect(confirmFixture('activation-hash')).rejects.toThrow();
       expect(setSecureItem).not.toHaveBeenCalled();
       expect(setStorageBatch).not.toHaveBeenCalled();
     });
@@ -452,8 +479,10 @@ describe('src/api/auth.ts auth/password API', () => {
         userName: 'Pending User',
         userId: 42,
       } as any);
+      mockedFetchWithTimeout.mockResolvedValueOnce({ ok: true, status: 200 } as Response);
+      mockedSafeJsonParse.mockResolvedValueOnce({ id: 42 });
 
-      await expect(confirmAccount('activation-hash')).resolves.toMatchObject({ userId: 42 });
+      await expect(confirmFixture('activation-hash')).resolves.toMatchObject({ userId: 42 });
 
       expect(mockedFetchWithTimeout).toHaveBeenCalledWith(
         expect.stringContaining('/user/confirm-registration/'),
@@ -463,6 +492,7 @@ describe('src/api/auth.ts auth/password API', () => {
           body: JSON.stringify({ hash: 'activation-hash' }),
         }),
         expect.any(Number),
+        { retry: false, authPurpose: 'issuance' },
       );
       // #1462: пишем ту же тройку ключей, что и обычный вход, и снимаем аватар
       // предыдущего аккаунта — иначе `checkAuthentication` восстановит чужой.
@@ -484,7 +514,7 @@ describe('src/api/auth.ts auth/password API', () => {
         userId: '73',
       } as any);
 
-      await confirmAccount('activation-hash');
+      await confirmFixture('activation-hash');
 
       expect(setSecureItem).toHaveBeenNthCalledWith(1, 'userToken', 'native-token');
       expect(setSecureItem).toHaveBeenNthCalledWith(2, 'refreshToken', 'native-refresh');
@@ -505,7 +535,7 @@ describe('src/api/auth.ts auth/password API', () => {
         password_reset_token: 'reset-token-1',
       } as any);
 
-      await expect(confirmAccount('activation-hash')).resolves.toEqual({
+      await expect(confirmFixture('activation-hash')).resolves.toEqual({
         code: 'password_setup_required',
         detail: 'Set a password',
         password_reset_token: 'reset-token-1',
@@ -523,7 +553,7 @@ describe('src/api/auth.ts auth/password API', () => {
         userName: 'Incomplete User',
       } as any);
 
-      await expect(confirmAccount('activation-hash')).rejects.toThrow();
+      await expect(confirmFixture('activation-hash')).rejects.toThrow();
 
       expect(setSecureItem).not.toHaveBeenCalled();
       expect(setStorageBatch).not.toHaveBeenCalled();
@@ -553,6 +583,7 @@ describe('src/api/auth.ts auth/password API', () => {
           body: JSON.stringify({ id_token: 'google-id-token' }),
         }),
         expect.any(Number),
+        { retry: false, authPurpose: 'issuance' },
       );
     });
 
@@ -646,6 +677,7 @@ describe('src/api/auth.ts auth/password API', () => {
           body: JSON.stringify({ access_token: 'short-lived-user-token' }),
         }),
         expect.any(Number),
+        { retry: false, authPurpose: 'issuance' },
       );
     });
 
@@ -678,6 +710,7 @@ describe('src/api/auth.ts auth/password API', () => {
           }),
         }),
         expect.any(Number),
+        { retry: false, authPurpose: 'issuance' },
       );
     });
 
@@ -804,6 +837,7 @@ describe('src/api/auth.ts auth/password API', () => {
           body: JSON.stringify({ completion_handle: 'opaque-handle', code: '123456' }),
         }),
         expect.any(Number),
+        { retry: false, authPurpose: 'issuance' },
       );
     });
 

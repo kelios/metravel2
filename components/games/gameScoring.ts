@@ -12,6 +12,7 @@ export function initialMiniGameScore(): MiniGameScore {
 
 type ScoreAction = { team: Team; attempt: number } & (
   | { type: 'bet'; stake: number }
+  | { type: 'revise'; stake: number }
   | { type: 'answer'; correct: boolean }
 )
 
@@ -22,9 +23,9 @@ export function updateMiniGameScore(score: MiniGameScore, action: ScoreAction): 
   const current = score[team]
   if (current.attempt !== attempt) return score
 
-  if (action.type === 'bet') {
+  if (action.type === 'bet' || action.type === 'revise') {
     const { stake } = action
-    if (current.stake !== null || (stake !== 1 && stake !== 2 && stake !== 3)) return score
+    if ((action.type === 'bet' ? current.stake !== null : current.stake === null) || (stake !== 1 && stake !== 2 && stake !== 3)) return score
     return { ...score, [team]: { ...current, stake } }
   }
 

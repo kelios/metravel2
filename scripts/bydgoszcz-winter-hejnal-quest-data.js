@@ -19,7 +19,7 @@ module.exports = [
             lng: 17.9978,
             duration_min: 90,
             difficulty: 'easy',
-            tags: ['christmas', 'culture', 'citywalk', 'religion', 'music', 'river', 'family'],
+            tags: ['for-locals', 'christmas', 'culture', 'citywalk', 'religion', 'music', 'river', 'family'],
             pet_friendly: true,
         },
         storage_key: 'quest_bydgoszcz_winter_hejnal_v1',

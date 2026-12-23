@@ -66,6 +66,11 @@ export const getStyles = (colors: ThemedColors) =>
       minHeight: 0,
       width: '100%',
     },
+    nearbyCompactRow: {
+      width: '100%', minHeight: 62, paddingHorizontal: 10, paddingVertical: 6,
+      marginBottom: 4, borderRadius: 10, borderWidth: StyleSheet.hairlineWidth,
+      borderColor: colors.borderLight, backgroundColor: colors.surface, justifyContent: 'center',
+    },
     compactPreviewCard: {
       width: '100%',
       minHeight: 76,

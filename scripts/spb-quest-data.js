@@ -20,7 +20,7 @@ module.exports = [
             lng: 30.322,
             duration_min: 200,
             difficulty: 'medium',
-            tags: ['legend', 'history', 'citywalk', 'architecture', 'culture'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'architecture', 'culture'],
             pet_friendly: true,
         },
         storage_key: 'quest_spb_guardians_v1',

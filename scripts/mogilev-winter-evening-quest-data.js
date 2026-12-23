@@ -17,7 +17,7 @@ module.exports = [
             lng: 30.3459,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['christmas', 'culture', 'legend', 'citywalk', 'religion', 'family'],
+            tags: ['first-visit', 'christmas', 'culture', 'legend', 'citywalk', 'religion', 'family'],
             pet_friendly: true,
         },
         storage_key: 'quest_mogilev_winter_evening_v1',

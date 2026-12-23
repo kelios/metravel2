@@ -1,6 +1,6 @@
 import { gameQueryKeys } from '@/components/games/gameQueryKeys'
 import { parseColoringSheets, parseGamesMediaManifest, parseRoadQuiz, parseRouteTasks, parseWalkCards } from '@/components/games/gamesMedia'
-import { matchRouteTaskStops } from '@/components/games/routeTaskStops'
+import { matchRouteTaskStops, countRouteTaskStops } from '@/components/games/routeTaskStops'
 
 const revision = 'belarus-poland-01-059f92c4b3de'
 const root = `/travel-games-media/${revision}`
@@ -218,6 +218,29 @@ describe('games media publication contract', () => {
       { ...routeTasks[1], stopName: 'Мирский замок' },
     ])
     expect(matchRouteTaskStops(tasks, [])).toEqual([])
+  })
+
+  it('retains exact article coordinate pairs and refuses malformed or ambiguous map targets (#4570)', () => {
+    const tasks = parseRouteTasks(routePack, route)
+    const points = [
+      { id: 5247, name: '', address: 'Synthetic Mir', coord: '53.45,26.47' },
+      { id: 5246, name: 'Synthetic Nesvizh', coord: '53.22,26.69' },
+      { id: 999, name: 'Synthetic Nesvizh', coord: '0,0' },
+    ]
+    const valid = matchRouteTaskStops(tasks, points)
+    expect(valid.map(stop => stop.coordinate)).toEqual(['53.22,26.69','53.45,26.47'])
+    for (const coord of ['', ',26.69', '53.22,', '91,26.69', '53.22,181', '53.22,26.69,3', '53x,26.69', '0,0']) {
+      const invalid = matchRouteTaskStops(tasks, [{...points[1], coord}, points[0]])
+      expect(invalid[0].coordinate).toBeUndefined()
+      expect(invalid[1].coordinate).toBe('53.45,26.47')
+    }
+    expect(matchRouteTaskStops(tasks,[...points,{...points[1],coord:'53.3,26.8'}])[0].coordinate).toBeUndefined()
+  })
+
+  it('summarizes only the matched unique task IDs for the current article and current owner (#4569)', () => {
+    const tasks = parseRouteTasks(routePack, route)
+    const stops = matchRouteTaskStops(tasks, [{id:5246,name:'Synthetic Nesvizh'},{id:5247,name:'Synthetic Mir'}])
+    expect(countRouteTaskStops(stops, 201, {['201:'+tasks[0].id]:'done', ['202:'+tasks[1].id]:'skipped'})).toEqual({done:1,skipped:0,remaining:1})
   })
 
   it('separates route task cache keys by edition URL, ID and article ID', () => {

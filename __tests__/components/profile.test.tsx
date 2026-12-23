@@ -3,6 +3,8 @@ import { act, render, fireEvent, waitFor } from '@testing-library/react-native';
 import { PaperProvider } from 'react-native-paper';
 import { NativeMenuAccessibilityProvider, NativeMenuBackground } from '@/components/ui/NativeMenuAccessibilityScope';
 import { useAuth } from '@/context/AuthContext';
+import { useAuthStore } from '@/stores/authStore';
+import { resetAuthTransitionForTests } from '@/utils/authTransition';
 import { useFavorites } from '@/context/FavoritesContext';
 import InstantSEO from '@/components/seo/LazyInstantSEO';
 import type { MyAchievements, UserRank } from '@/api/achievements';
@@ -234,7 +236,15 @@ const makeAchievements = (rankOverrides: Partial<UserRank> = {}): MyAchievements
 });
 
 const setupAuth = (overrides?: Partial<ReturnType<typeof useAuth>>) => {
-  mockUseAuth.mockReturnValue(createAuthValue(overrides));
+  const auth = createAuthValue(overrides);
+  // The actual author query reads the verified store, not only the mocked
+  // AuthContext. Give both the same synthetic settled identity.
+  const owner = auth.isAuthenticated ? auth.userId : null;
+  mockUseAuth.mockReturnValue({ ...auth, userId: owner });
+  useAuthStore.setState({
+    authReady: auth.authReady, isAuthenticated: auth.isAuthenticated, userId: owner,
+    username: auth.isAuthenticated ? auth.username : '', isSuperuser: auth.isAuthenticated && auth.isSuperuser,
+  });
 };
 
 const setupFavorites = (favoritesLen = 2, historyLen = 5) => {
@@ -247,7 +257,9 @@ const setupFavorites = (favoritesLen = 2, historyLen = 5) => {
 };
 
 describe('ProfileScreen', () => {
+  const priorAuth = useAuthStore.getState();
   beforeEach(() => {
+    resetAuthTransitionForTests();
     jest.clearAllMocks();
     resetExpoRouterMocks();
     resetTravelsApiMocks();
@@ -323,6 +335,11 @@ describe('ProfileScreen', () => {
     mockTravelStatusEntries = [];
   });
 
+  afterEach(() => {
+    resetAuthTransitionForTests();
+    useAuthStore.setState(priorAuth);
+  });
+
   const renderProfile = async () => {
     return await render(
       <NativeMenuAccessibilityProvider>
@@ -391,8 +408,9 @@ describe('ProfileScreen', () => {
     expect((await findAllByLabelText('Были: 3')).length).toBeGreaterThan(0);
     expect((await findAllByLabelText('Планируют: 7')).length).toBeGreaterThan(0);
     expect(mockFetchMyTravels).toHaveBeenCalledWith(
-      expect.objectContaining({ user_id: '123', includeDrafts: true })
+      expect.objectContaining({ user_id: '123', includeDrafts: true, beforeFetch: expect.any(Function) })
     );
+    expect(useAuthStore.getState()).toMatchObject({ authReady: true, isAuthenticated: true, userId: '123' });
   });
 
   it('shows draft travels as regular cards in profile routes', async () => {

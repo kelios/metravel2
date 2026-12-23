@@ -17,7 +17,7 @@ module.exports = [
             lng: 15.50074,
             duration_min: 90,
             difficulty: 'easy',
-            tags: ['christmas', 'culture', 'citywalk', 'religion', 'family'],
+            tags: ['for-locals', 'christmas', 'culture', 'citywalk', 'religion', 'family'],
             pet_friendly: true,
         },
         storage_key: 'quest_zielona_gora_winter_tables_v1',

@@ -19,6 +19,20 @@ export function resolveCacheDirectory(pathsFallback = false): string {
   return pathsFallback ? pathsCacheUri() : '';
 }
 
+export async function createDirectoryAsync(uri: string): Promise<void> {
+  await FileSystem.makeDirectoryAsync(uri, { intermediates: false });
+}
+
+export async function inspectCacheEntry(uri: string): Promise<{ exists: boolean; isDirectory: boolean; modifiedMs: number | null }> {
+  const info = await FileSystem.getInfoAsync(uri);
+  return { exists: info.exists, isDirectory: info.exists && info.isDirectory,
+    modifiedMs: info.exists && typeof info.modificationTime === 'number' && Number.isFinite(info.modificationTime) ? info.modificationTime * 1000 : null };
+}
+
+export async function listCacheDirectory(uri: string): Promise<string[]> {
+  return FileSystem.readDirectoryAsync(uri);
+}
+
 export async function writeAsStringAsync(
   uri: string,
   contents: string,
@@ -76,6 +90,15 @@ export async function shareRemoteImageOnNative(
   const fileUri = `${directory}${fileName}`;
   await deleteAsync(fileUri, { idempotent: true }).catch(() => undefined);
   const downloaded = await downloadAsync(imageUrl, fileUri);
+  if (downloaded.status < 200 || downloaded.status >= 300 || !Number.isFinite(downloaded.status)) {
+    await deleteAsync(fileUri, { idempotent: true }).catch(() => undefined);
+    return false;
+  }
+  const info = await FileSystem.getInfoAsync(downloaded.uri);
+  if (!info.exists || info.isDirectory || !Number.isFinite(info.size) || info.size <= 0) {
+    await deleteAsync(fileUri, { idempotent: true }).catch(() => undefined);
+    return false;
+  }
   await shareAsync(downloaded.uri, {
     mimeType: 'image/png',
     dialogTitle,

@@ -40,6 +40,8 @@ let finaleStatuses: Map<string, string>
 let bundlePatch: Json
 let requests: string[]
 let identityRequests: string[]
+let beforeTranslationGet: ((count: number) => void) | null
+let translationGets: number
 let uploadRefusal: { status: number; raw?: string; json?: Json } | null
 let QUESTS: typeof BASE_QUESTS
 
@@ -109,6 +111,7 @@ const handle = (req: any, res: any, body: Json | null) => {
   if (!match) return sendJson(res, 404, { detail: 'Not found.' })
   const key = `${match[1]}:${match[2]}`
   if (req.method === 'GET') {
+    beforeTranslationGet?.(++translationGets)
     const row = translations.get(key)
     if (!row) return sendJson(res, 404, { detail: 'Translation not found.' })
     return sendJson(res, 200, {
@@ -157,6 +160,8 @@ beforeEach(() => {
   bundlePatch = {}
   requests = []
   identityRequests = []
+  beforeTranslationGet = null
+  translationGets = 0
   uploadRefusal = null
   QUESTS = [...BASE_QUESTS]
   logSpy = jest.spyOn(console, 'log').mockImplementation(() => {})
@@ -373,6 +378,62 @@ describe('upload', () => {
     expect(logged()).toContain('записан как draft')
   })
 
+  it.each(['text', 'stale', 'finale'])('--publish отказывает, если после плана изменился %s', async (change) => {
+    translations.set('7:pl', { ...makePolishTranslation(), status: 'draft' })
+    await prepareAndTranslate()
+    writeReview(makePolishTranslation())
+    translationGets = 0
+    beforeTranslationGet = (count) => {
+      if (count !== 2) return
+      if (change === 'text') stored()!.title = 'Nowa nazwa'
+      if (change === 'stale') staleStepIds = [TOWER_ID]
+      if (change === 'finale') stored()!.finale.stale = true
+    }
+    await expect(cli(['upload', ...QUEST, '--publish'])).rejects.toThrow('перевод изменился перед записью')
+    expect(writes()).toEqual([])
+  })
+
+  it.each(['text', 'step', 'finale', 'status', 'stale'])('--publish отказывает при изменении %s после prepare, даже если последующие GET совпадают', async (change) => {
+    translations.set('7:pl', { ...makePolishTranslation(), status: 'draft' })
+    await prepareAndTranslate()
+    writeReview(makePolishTranslation())
+    if (change === 'text') stored()!.title = 'Nowa nazwa'
+    if (change === 'step') stored()!.steps[1].hint = 'Nowa podpowiedź'
+    if (change === 'finale') stored()!.finale.text = 'Nowy finał'
+    if (change === 'status') stored()!.status = 'published'
+    if (change === 'stale') staleStepIds = [TOWER_ID]
+    await expect(cli(['upload', ...QUEST, '--publish'])).rejects.toThrow('перевод изменился после prepare')
+    expect(writes()).toEqual([])
+  })
+
+  it('--publish отказывает, если перевод появился после prepare без перевода', async () => {
+    await prepareAndTranslate()
+    writeReview(makePolishTranslation())
+    translations.set('7:pl', { ...makePolishTranslation(), status: 'draft', title: 'Nowa nazwa' })
+    await expect(cli(['upload', ...QUEST, '--publish'])).rejects.toThrow('перевод изменился после prepare')
+    expect(writes()).toEqual([])
+  })
+
+  it('новый prepare после чужой правки не разрешает старому вердикту перезаписать перевод', async () => {
+    translations.set('7:pl', { ...makePolishTranslation(), status: 'draft' })
+    await prepareAndTranslate()
+    writeReview(makePolishTranslation())
+    stored()!.title = 'Nowa nazwa'
+    await cli(['prepare', ...QUEST])
+    await expect(cli(['upload', ...QUEST, '--publish'])).rejects.toThrow('другой версии перевода')
+    expect(writes()).toEqual([])
+  })
+
+  it('--publish требует новый prepare для прежнего задания без снимка', async () => {
+    await prepareAndTranslate()
+    const old = readArtifact('.task.json')
+    delete old.accepted_sha256
+    writeArtifact('.task.json', old)
+    writeReview(makePolishTranslation())
+    await expect(cli(['upload', ...QUEST, '--publish'])).rejects.toThrow('в задании нет снимка перевода')
+    expect(writes()).toEqual([])
+  })
+
   it('--publish без вердикта смысловой проверки не делает запроса записи', async () => {
     await prepareAndTranslate()
     await expect(cli(['upload', ...QUEST, '--publish'])).rejects.toThrow('смысловая проверка не проведена')
@@ -425,6 +486,12 @@ describe('upload', () => {
     expect(stored()!.status).toBe('draft')
 
     await cli(['city-name', '--city', '1', '--locale', 'pl', '--name', 'Kraków'])
+    requests = []
+    await expect(cli(['upload', ...QUEST, '--publish'])).rejects.toThrow('перевод изменился после prepare')
+    expect(writes()).toEqual([])
+    await cli(['prepare', ...QUEST])
+    await expect(cli(['upload', ...QUEST, '--publish'])).rejects.toThrow('другой версии перевода')
+    writeReview(makePolishTranslation())
     await cli(['upload', ...QUEST, '--publish'])
     expect(stored()!.status).toBe('published')
   })
@@ -566,6 +633,16 @@ describe('sweep', () => {
     expect(pairOf(report, 'pl')).toMatchObject({ status: 'upload_failed', details: [expect.stringContaining('missing_step_ids: 73')] })
     expect(report.summary).toEqual({ no_task: 3, upload_failed: 1 })
     expect(stored()).toBeUndefined()
+  })
+
+  it('sweep не публикует чужую свежую редакцию между prepare и запуском', async () => {
+    translations.set('7:pl', { ...makePolishTranslation(), status: 'draft' })
+    await prepareAndTranslate()
+    writeReview(makePolishTranslation())
+    stored()!.title = 'Nowa nazwa'
+    await expect(cli(['sweep', 'demo-quest', '--json'])).rejects.toThrow(ExpectedFailureError)
+    expect(pairOf(printed(), 'pl')).toMatchObject({ status: 'upload_failed', details: [expect.stringContaining('перевод изменился после prepare')] })
+    expect(writes()).toEqual([])
   })
 
   it('квест правили после prepare: задание от прежней версии — no_task, перевод прежнего текста не публикуется', async () => {
@@ -754,6 +831,18 @@ describe('fix-ui-labels (#3799)', () => {
     expect(writes()).toEqual([])
   })
 
+  it.each(['stale-before-plan', 'stale-before-put', 'text'])('fix-ui-labels отказывает при %s', async (change) => {
+    translations.set('7:pl', publishedWithFormerLabel())
+    beforeTranslationGet = (count) => {
+      if (change === 'stale-before-plan' && count === 1) staleStepIds = [TOWER_ID]
+      if (change === 'stale-before-put' && count === 2) staleStepIds = [TOWER_ID]
+      if (change === 'text' && count === 2) stored()!.title = 'Nowa nazwa'
+    }
+    await cli([...FIX, '--apply', '--json'])
+    expect(printed().pairs[0]).toMatchObject({ status: 'manual' })
+    expect(writes()).toEqual([])
+  })
+
   it('устаревшая пара и иное расхождение — manual: обычный путь, без записи', async () => {
     translations.set('7:pl', publishedWithFormerLabel())
     staleStepIds = [TOWER_ID]
@@ -934,19 +1023,62 @@ describe('injected translation session binding (TC8)', () => {
 })
 
 describe('повтор запроса', () => {
-  it('502 во время выката бэка повторяется; запись не теряется и не дублируется логикой', async () => {
+  it('GET повторяет 502/503 во время выката бэка', async () => {
     const answers = [502, 503, 200]
-    const fetchImpl = jest.fn(async (..._args: any[]) => {
+    const fetchImpl = jest.fn(async (_url: string, _init: any) => {
       const status = answers.shift()!
       return { status, text: async () => (status === 200 ? '{"title":"ok"}' : 'Bad Gateway') }
     })
     const sleep = jest.fn(async (_ms: number) => {})
     const transport = jest.fn(async (url: string, init: any) => url.endsWith('/api/user/me/') ? { status: 200, json: async () => ({ id: 104 }) } : fetchImpl(url, init))
     const api = createApi({ apiUrl: 'https://stub.test/', token: TOKEN, testFixture: { origin: 'https://stub.test', homeDir, fetchImpl: transport }, sleep })
-    await expect(api.putTranslation(7, 'pl', { title: 'ok' })).resolves.toMatchObject({ status: 200, json: { title: 'ok' } })
+    await expect(api.getTranslation(7, 'pl')).resolves.toMatchObject({ title: 'ok' })
     expect(fetchImpl).toHaveBeenCalledTimes(3)
     expect(sleep.mock.calls.map((call) => call[0])).toEqual(RETRY_DELAYS_MS)
     expect(fetchImpl.mock.calls[0][0]).toBe('https://stub.test/api/quests/7/translations/pl/')
+  })
+
+  it.each(['503', 'timeout', '401'])('PUT не повторяется после %s поверх чужой свежей правки', async (scenario) => {
+    const origin = 'https://stub.test'
+    let puts = 0
+    let current = 'Исходный перевод'
+    let logins = 0
+    const fetchImpl = async (url: string, init: any) => {
+      if (url.endsWith('/api/user/me/')) return { status: 200, json: async () => ({ id: 104 }) }
+      if (url.endsWith('/api/user/login/')) { logins++; return { status: 200, json: async () => ({ token: 'new-token' }) } }
+      if (init.method === 'PUT') {
+        puts++
+        if (puts === 1) {
+          current = 'Чужая свежая правка'
+          if (scenario === 'timeout') return new Promise(() => {})
+          return { status: Number(scenario), text: async () => 'refused' }
+        }
+        // A replay of the obsolete frozen document would overwrite this edit.
+        current = JSON.parse(String(init.body)).title
+        return { status: 200, text: async () => '{"title":"old"}' }
+      }
+      return { status: 200, text: async () => JSON.stringify({ title: current }) }
+    }
+    const fixture = { origin, homeDir, fetchImpl, credentials: { email: 'fixture@example.invalid', password: 'fixture-only' } }
+    const tokenSession = createTokenSession({ origin, homeDir, profile: 'qa104', sources: [{ kind: 'value', value: TOKEN }],
+      refreshPolicy: 'primary-qa', fixture, timeoutMs: 40 })
+    const sleep = jest.fn(async (_ms: number) => {})
+    const api = createApi({ apiUrl: origin, tokenSession, testFixture: fixture, sleep })
+    if (scenario === '503') await expect(api.putTranslation(7, 'pl', { title: 'old' })).resolves.toMatchObject({ status: 503 })
+    else await expect(api.putTranslation(7, 'pl', { title: 'old' })).rejects.toThrow(scenario === '401' ? 'HTTP 401' : 'timeout')
+    expect(puts).toBe(1)
+    expect(logins).toBe(0)
+    expect(sleep).not.toHaveBeenCalled()
+    expect(current).toBe('Чужая свежая правка')
+  })
+
+  it('GET 200 с битым JSON не считается отсутствующим переводом (только 404)', async () => {
+    const origin = 'https://stub.test'
+    const fetchImpl = jest.fn(async (url: string) => url.endsWith('/api/user/me/')
+      ? { status: 200, json: async () => ({ id: 104 }) }
+      : { status: 200, text: async () => 'null' })
+    const api = createApi({ apiUrl: origin, token: TOKEN, testFixture: { origin, homeDir, fetchImpl } })
+    await expect(api.getTranslation(7, 'pl')).rejects.toThrow('HTTP 200')
   })
 
   it('исчерпанные повторы возвращают последний ответ как отказ, а не как успех', async () => {

@@ -14,6 +14,7 @@ module.exports = [
       "duration_min": 105,
       "difficulty": "medium",
       "tags": [
+        "first-visit",
         "legend",
         "history",
         "public-walk",

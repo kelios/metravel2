@@ -29,6 +29,8 @@ describe('guard-public-files', () => {
       '.well-known/assetlinks.json',
       'static/quests/quest-default-cover.svg',
       'assets/icons/logo_yellow_512x512.png',
+      'assets/images/app-store-android-qr.svg',
+      'assets/images/app-store-ios-qr.svg',
       'travel-hero-preload-v2.js',
     ]))
     expect(runCli(process.execPath, [scriptPath], { cwd: fixtureRoot }).status).toBe(0)

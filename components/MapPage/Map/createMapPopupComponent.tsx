@@ -36,6 +36,11 @@ import { useAuthStore } from '@/stores/authStore';
 import { useRouteStore } from '@/stores/routeStore';
 import { showRoutePointRejectedToast } from '@/utils/mapToasts';
 import { RouteValidator } from '@/utils/routeValidator';
+import { nearbyWalkEstimate } from '@/utils/nearbyWalkDirection';
+import { getLiveNavigationFix } from '@/hooks/map/liveUserPosition';
+import { confirmAction } from '@/utils/confirmAction';
+import { formatDistanceMeters } from '@/utils/distanceCalculator';
+import { formatInteger } from '@/i18n/format';
 import { ThemeContext, type ThemeContextType, type ThemedColors } from '@/hooks/useTheme';
 import { CoordinateConverter } from '@/utils/coordinateConverter';
 import { resolveTravelPointLabel } from '@/utils/travelDisplayLocation';
@@ -334,7 +339,7 @@ export const createMapPopupComponent = ({
     // #334 — saved-state for the place ♥ (save THIS point to «Мои точки», 08.11.2026).
     // Reads the user's collection (shared `userPointsAll` cache) and matches by
     // coordinates so the ♥ is filled and a second tap removes the point (toggle).
-    const { isSaved, isReady: isSavedPointsReady, removeSaved, createPoint } = useSavedPointToggle({
+    const { isSaved, isReady: isSavedPointsReady, isActionCurrent, removeSaved, createPoint } = useSavedPointToggle({
       coord: normalizedCoord,
       enabled: isAuthenticated,
     });
@@ -450,6 +455,53 @@ export const createMapPopupComponent = ({
       [normalizedCoord, point.address, popupTitle.title],
     );
 
+    const nearbyWalkOwner = useRef<AbortController | null>(null);
+    useEffect(() => {
+      const owner = new AbortController();
+      nearbyWalkOwner.current = owner;
+      return () => owner.abort();
+    }, [normalizedCoord]);
+    // The popup stores no GPS metadata. Read the actual accepted fix at action
+    // time and retain the existing trusted-location gate. Legacy callers with
+    // only coordinates are treated as unknown accuracy, never precise.
+    const readNearbyWalk = useCallback(() => {
+      const fallback = userLocationSignal ? userLocationSignal.current : userLocationRef ? userLocationRef.current : userLocation;
+      if (!fallback || !normalizedCoord) return null;
+      const live = getLiveNavigationFix();
+      const origin = live ? { lat: live.latitude, lng: live.longitude, accuracy: live.accuracy, timestamp: live.timestamp } : fallback;
+      return nearbyWalkEstimate(origin, normalizedCoord, Date.now());
+    }, [normalizedCoord]);
+    const nearbyWalk = !isQuest && canBuildRoute ? readNearbyWalk() : null;
+    const nearbyWalkPending = useRef(false);
+    const handleNearbyWalk = useCallback(async () => {
+      if (nearbyWalkPending.current) return;
+      const owner = nearbyWalkOwner.current;
+      if (!owner || owner.signal.aborted) return;
+      let estimate = readNearbyWalk();
+      if (!estimate) {
+        notify(i18nT('map:nearbyWalk.unavailable'));
+        return;
+      }
+      if (estimate.uncertain) {
+        nearbyWalkPending.current = true;
+        let acknowledged = false;
+        try { acknowledged = await confirmAction({
+          title: i18nT('map:nearbyWalk.action'),
+          message: i18nT('map:nearbyWalk.uncertain'),
+          confirmText: i18nT('map:nearbyWalk.showApproximate'),
+          signal: owner.signal,
+        }); } finally { nearbyWalkPending.current = false; }
+        if (!acknowledged || owner.signal.aborted) return;
+        estimate = readNearbyWalk();
+        if (!estimate) { notify(i18nT('map:nearbyWalk.unavailable')); return; }
+      }
+      if (owner.signal.aborted) return;
+      // Heading is relative to true north, not a turn-by-turn command.
+      notify(i18nT('map:nearbyWalk.estimate', {
+        distance: formatDistanceMeters(estimate.distanceMeters),
+        degrees: formatInteger(Math.round(estimate.bearingDegrees) % 360),
+      }));
+    }, [notify, readNearbyWalk]);
     const handleBuildRoute = useCallback(() => {
       if (
         !normalizedCoord ||
@@ -520,7 +572,7 @@ export const createMapPopupComponent = ({
         notify(i18nT('map:components.MapPage.Map.createMapPopupComponent.voydite_chtoby_sohranit_tochku_17cbe5b6'));
         return;
       }
-      if (!isSavedPointsReady) return;
+      if (!isSavedPointsReady || !isActionCurrent()) return;
       if (isAdding) return;
       if (!normalizedCoord) {
         notify(i18nT('map:components.MapPage.Map.createMapPopupComponent.ne_udalos_raspoznat_koordinaty_706f0bec'));
@@ -534,6 +586,7 @@ export const createMapPopupComponent = ({
         try {
           await run({
             key: 'save-point',
+            isCurrent: isActionCurrent,
             commit: () => removeSaved(),
             success: { message: i18nT('map:components.MapPage.Map.createMapPopupComponent.tochka_ubrana_iz_moih_tochek_577546f5') },
             error: { message: i18nT('map:components.MapPage.Map.createMapPopupComponent.ne_udalos_ubrat_tochku_110b4219') },
@@ -579,6 +632,7 @@ export const createMapPopupComponent = ({
         // чтобы понять про un-save (toggle, #334).
         await run({
           key: 'save-point',
+          isCurrent: isActionCurrent,
           commit: () => createPoint(payload),
           success: { message: i18nT('map:components.MapPage.Map.createMapPopupComponent.tochka_dobavlena_v_moi_tochki_9a63cfc3') },
           error: { message: i18nT('map:components.MapPage.Map.createMapPopupComponent.ne_udalos_sohranit_tochku_99188f48') },
@@ -590,6 +644,7 @@ export const createMapPopupComponent = ({
       authReady,
       isAuthenticated,
       isSavedPointsReady,
+      isActionCurrent,
       isAdding,
       notify,
       run,
@@ -681,6 +736,14 @@ export const createMapPopupComponent = ({
           onOpenOpenStreetMap={isQuest ? undefined : handleOpenOpenStreetMap}
           onAddPoint={isQuest ? undefined : handleAddPoint}
           onBuildRoute={isQuest || !canBuildRoute || routeEndpointState ? undefined : handleBuildRoute}
+          extraActions={nearbyWalk && !routeEndpointState ? [{
+            key: 'nearby-walk',
+            label: i18nT('map:nearbyWalk.action'),
+            icon: 'navigation',
+            onPress: handleNearbyWalk,
+            accessibilityLabel: i18nT('map:nearbyWalk.action'),
+            tooltip: i18nT('map:nearbyWalk.action'),
+          }] : undefined}
           routeEndpointAction={routeEndpointAction}
           shareInActionRow={isQuest ? false : shareInActionRow}
           primaryActionOverride={

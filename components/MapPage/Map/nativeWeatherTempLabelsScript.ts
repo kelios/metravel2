@@ -12,6 +12,7 @@ export const buildNativeWeatherTempLabelsScript = () => `
         var WEATHER_LABELS_PANE = ${serializeForInlineScript(WEATHER_LABELS_PANE)};
         var weatherLabelsGroup = null;
         var weatherLabelMarkers = {};
+        var weatherLabelCalculationTimes = {};
 
         function ensureWeatherLabelsPane() {
           try {
@@ -32,13 +33,14 @@ export const buildNativeWeatherTempLabelsScript = () => `
             },
             stop: function() {
               weatherLabelMarkers = {};
+              weatherLabelCalculationTimes = {};
               try { layerGroup.clearLayers(); } catch (e) {}
               if (weatherLabelsGroup === layerGroup) weatherLabelsGroup = null;
             }
           };
         }
 
-        window.__metravelSetWeatherLabels = function(patch) {
+        window.__metravelSetWeatherLabels = function(patch, revision) {
           if (!weatherLabelsGroup || !patch) return;
           var removeKeys = Array.isArray(patch.removeKeys) ? patch.removeKeys : [];
           for (var i = 0; i < removeKeys.length; i++) {
@@ -46,6 +48,7 @@ export const buildNativeWeatherTempLabelsScript = () => `
             if (!existing) continue;
             try { weatherLabelsGroup.removeLayer(existing); } catch (e) {}
             delete weatherLabelMarkers[removeKeys[i]];
+            delete weatherLabelCalculationTimes[removeKeys[i]];
           }
           var add = Array.isArray(patch.add) ? patch.add : [];
           var hasPane = typeof map.getPane === 'function' && !!map.getPane(WEATHER_LABELS_PANE);
@@ -68,7 +71,26 @@ export const buildNativeWeatherTempLabelsScript = () => `
               var marker = L.marker([label.lat, label.lon], options);
               marker.addTo(weatherLabelsGroup);
               weatherLabelMarkers[label.key] = marker;
+              var dt = label.calculatedAt;
+              weatherLabelCalculationTimes[label.key] = typeof dt === 'number' && Number.isSafeInteger(dt) &&
+                dt > 0 && dt < 4102444800 ? dt : null;
             } catch (e) {}
+          }
+          // Report only aggregate calculation times of markers actually created;
+          // no positions, IDs or provider credentials leave the renderer.
+          if (Number.isSafeInteger(revision) && revision > 0 && window.ReactNativeWebView && typeof window.ReactNativeWebView.postMessage === 'function') {
+            var known = 0, unknown = 0, first = null, last = null;
+            Object.keys(weatherLabelMarkers).forEach(function(key) {
+              var dt = weatherLabelCalculationTimes[key];
+              if (dt == null) { unknown++; return; }
+              known++;
+              first = first == null ? dt : Math.min(first, dt);
+              last = last == null ? dt : Math.max(last, dt);
+            });
+            window.ReactNativeWebView.postMessage(JSON.stringify({
+              type: 'WEATHER_LABELS_PROVENANCE', revision: revision,
+              knownCount: known, unknownCount: unknown, earliest: first, latest: last
+            }));
           }
         };
 `;

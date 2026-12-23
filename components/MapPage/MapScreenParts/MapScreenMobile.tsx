@@ -38,6 +38,7 @@ type MapScreenMobileProps = {
   /** Позиция плашки «нет сети» под верхним рядом кнопок — см. getMapTopStackOffsets. */
   offlineIndicatorTop: number
   shouldLoadOnboarding: boolean
+  skipAutomaticTour?: boolean
   isWeb: boolean
   isMobile: boolean
   selectedPlace?: any | null
@@ -81,6 +82,7 @@ export function MapScreenMobile({
   isConnected,
   offlineIndicatorTop,
   shouldLoadOnboarding,
+  skipAutomaticTour,
   isWeb,
   isMobile,
   selectedPlace,
@@ -160,6 +162,7 @@ export function MapScreenMobile({
             targetRegistry={targetRegistry}
             layout="phone"
             mobileWebCoachmark={isWeb && isMobile}
+            skipAutomaticTour={skipAutomaticTour}
             suspendAutoOpen={isWeb && isMobile && consentBannerVisible}
           />
         </Suspense>

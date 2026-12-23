@@ -1,6 +1,7 @@
 import { createContext } from 'react';
 import { render, screen, waitFor } from '@testing-library/react-native';
 import { Platform } from 'react-native';
+import { useAuthStore } from '@/stores/authStore';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import ListTravel from '@/components/listTravel/ListTravelBase';
 import { restoreWindowStubs, stubWindowProperties } from '../../helpers/windowStubs';
@@ -142,9 +143,11 @@ const createTestQueryClient = () => new QueryClient({
 
 describe('ListTravel', () => {
   let queryClient: QueryClient;
+  const priorAuth = useAuthStore.getState();
 
   beforeEach(() => {
     queryClient = createTestQueryClient();
+    useAuthStore.setState({ authReady: true, isAuthenticated: false, userId: null });
 
     // Подменяются только методы настоящего jsdom-окна: глобал window в jsdom 26 не заменить (#2735).
     stubWindowProperties({
@@ -176,6 +179,7 @@ describe('ListTravel', () => {
   });
 
   afterEach(() => {
+    useAuthStore.setState(priorAuth);
     restoreWindowStubs();
     queryClient.clear();
   });
@@ -308,6 +312,8 @@ describe('ListTravel', () => {
   });
 
   it('shows timeout error message when deleteTravel fails with timeout on web', async () => {
+    useAuthStore.setState({ authReady: true, isAuthenticated: true, userId: '900001' });
+    mockUseAuth.mockReturnValue({ ...mockUseAuth(), authReady: true, isAuthenticated: true, userId: '900001', isSuperuser: true });
     const travelsApi: any = require('@/api/travelsApi');
     const travelListQueries: any = require('@/api/travelListQueries');
     travelListQueries.fetchTravels.mockResolvedValueOnce({
@@ -324,7 +330,7 @@ describe('ListTravel', () => {
     await renderComponent();
 
     await waitFor(() => {
-      expect(travelsApi.deleteTravel).toHaveBeenCalledWith('1');
+      expect(travelsApi.deleteTravel).toHaveBeenCalledWith('1', expect.objectContaining({ owner: expect.any(String), beforeFetch: expect.any(Function) }));
     });
 
     await waitFor(() => {
@@ -335,6 +341,8 @@ describe('ListTravel', () => {
   });
 
   it('shows access denied error message when deleteTravel fails with 403 on web', async () => {
+    useAuthStore.setState({ authReady: true, isAuthenticated: true, userId: '900001' });
+    mockUseAuth.mockReturnValue({ ...mockUseAuth(), authReady: true, isAuthenticated: true, userId: '900001', isSuperuser: true });
     const travelsApi: any = require('@/api/travelsApi');
     const travelListQueries: any = require('@/api/travelListQueries');
     travelListQueries.fetchTravels.mockResolvedValueOnce({
@@ -351,7 +359,7 @@ describe('ListTravel', () => {
     await renderComponent();
 
     await waitFor(() => {
-      expect(travelsApi.deleteTravel).toHaveBeenCalledWith('2');
+      expect(travelsApi.deleteTravel).toHaveBeenCalledWith('2', expect.objectContaining({ owner: expect.any(String), beforeFetch: expect.any(Function) }));
     });
 
     await waitFor(() => {
@@ -362,6 +370,8 @@ describe('ListTravel', () => {
   });
 
   it('treats 404 on delete as already removed and does not show alert on web', async () => {
+    useAuthStore.setState({ authReady: true, isAuthenticated: true, userId: '900001' });
+    mockUseAuth.mockReturnValue({ ...mockUseAuth(), authReady: true, isAuthenticated: true, userId: '900001', isSuperuser: true });
     const travelsApi: any = require('@/api/travelsApi');
     const travelListQueries: any = require('@/api/travelListQueries');
     travelListQueries.fetchTravels.mockResolvedValueOnce({
@@ -380,7 +390,7 @@ describe('ListTravel', () => {
     await renderComponent();
 
     await waitFor(() => {
-      expect(travelsApi.deleteTravel).toHaveBeenCalledWith('2977');
+      expect(travelsApi.deleteTravel).toHaveBeenCalledWith('2977', expect.objectContaining({ owner: expect.any(String), beforeFetch: expect.any(Function) }));
     });
 
     await waitFor(() => {
@@ -391,6 +401,8 @@ describe('ListTravel', () => {
   });
 
   it('calls DELETE endpoint after confirming deletion on web', async () => {
+    useAuthStore.setState({ authReady: true, isAuthenticated: true, userId: '900001' });
+    mockUseAuth.mockReturnValue({ ...mockUseAuth(), authReady: true, isAuthenticated: true, userId: '900001', isSuperuser: true });
     const travelsApi: any = require('@/api/travelsApi');
     const travelListQueries: any = require('@/api/travelListQueries');
     travelListQueries.fetchTravels.mockResolvedValueOnce({
@@ -409,7 +421,7 @@ describe('ListTravel', () => {
 
     await waitFor(() => {
       expect(travelsApi.deleteTravel).toHaveBeenCalledTimes(1);
-      expect(travelsApi.deleteTravel).toHaveBeenCalledWith('10');
+      expect(travelsApi.deleteTravel).toHaveBeenCalledWith('10', expect.objectContaining({ owner: expect.any(String), beforeFetch: expect.any(Function) }));
     });
 
     (Platform as any).OS = originalOS;

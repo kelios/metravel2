@@ -5,6 +5,7 @@ import { sortPointsByPresetProximity, type PointsPreset } from './pointsListLogi
 
 type Params = {
   filteredPoints: Record<string, unknown>[];
+  presetCandidatePoints: Record<string, unknown>[];
   showingRecommendations: boolean;
   recommendedPointIds: number[];
   activePreset: PointsPreset | null;
@@ -19,6 +20,7 @@ type Params = {
 
 export const usePointsViewModel = ({
   filteredPoints,
+  presetCandidatePoints,
   showingRecommendations,
   recommendedPointIds,
   activePreset,
@@ -41,8 +43,8 @@ export const usePointsViewModel = ({
       return filteredPoints.filter((p) => recommended.has(Number(p.id)));
     }
 
-    return sortPointsByPresetProximity(filteredPoints, activePreset, resolveCategoryIdsByNames);
-  }, [activePreset, filteredPoints, recommendedPointIds, resolveCategoryIdsByNames, showingRecommendations]);
+    return sortPointsByPresetProximity(filteredPoints, activePreset, resolveCategoryIdsByNames, presetCandidatePoints);
+  }, [activePreset, filteredPoints, presetCandidatePoints, recommendedPointIds, resolveCategoryIdsByNames, showingRecommendations]);
 
   const hasActiveFilters = useMemo(
     () => computeHasActiveFilters({ activePresetId, filters: normalizedFilters, searchQuery }),

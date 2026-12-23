@@ -101,7 +101,9 @@ export async function ensureLocalNotificationPermission(
 export function isQuestReminderIdentifier(_identifier: string): boolean {
   return false
 }
-export async function cancelScheduledQuestReminders(): Promise<void> {}
+export async function cancelScheduledQuestReminders(
+  ..._args: [current?: () => boolean, scope?: { retiredOwnerId: string; includeLegacyOwnerless: boolean }]
+): Promise<void> {}
 export async function scheduleQuestReminder(
   _questId: string,
   _title: string,

@@ -80,3 +80,14 @@ it.each([false, true])('refreshes the selected recent badge without old-language
   expect(view.queryByText('Русское описание')).toBeNull()
   expect(view.getByText(`share-${mockData.earned[0].id}`)).toBeTruthy()
 })
+
+it('#4831 modal uses the same filter and no-results search', async () => {
+  const view = await render(<AchievementsGalleryModal visible onClose={() => {}} data={mockData!} />)
+  const id = mockData!.earned[0].badge.id
+  await fireEvent.press(view.getByTestId('badge-gallery-filter-locked'))
+  expect(view.queryByTestId(`medal-${id}`)).toBeNull()
+  await fireEvent.press(view.getByTestId('badge-gallery-filter-all'))
+  expect(view.getByTestId(`medal-${id}`)).toBeTruthy()
+  await fireEvent.changeText(view.getByTestId('badge-gallery-query'), 'No matching synthetic badge')
+  expect(view.queryByTestId(`medal-${id}`)).toBeNull()
+})

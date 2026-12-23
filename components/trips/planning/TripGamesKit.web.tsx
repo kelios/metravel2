@@ -6,10 +6,11 @@
 // Источник — общий блок занятий (`useSlotActivities`, место `trip_kit`): контекст `trip`
 // бэкенд раскрывает в статьи маршрута, их точки, места и страну; читается с сессией.
 // Выдуманных пунктов нет: что не пришло из каталога, того нет в наборе.
-import { lazy, memo, Suspense, useCallback, useMemo } from 'react'
+import { lazy, memo, Suspense, useCallback, useMemo, type ComponentType } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 
 import type { PlannedTrip } from '@/api/plannedTrips'
+import type { TripKitChecklistActionProps } from '@/components/trips/planning/TripKitChecklistAction'
 import type { GameActivity } from '@/components/games/gameActivity'
 import { gameActivityTitle } from '@/components/games/gameActivityText'
 import { ActivityRow, SlotCatalogLink } from '@/components/games/slot/ActivitySlotRow'
@@ -30,8 +31,9 @@ import { trackGameSlotClick, trackGameSlotImpression, type GameSlotRef } from '@
 // Кнопка «в чек-лист» живёт в чанке чек-листа снаряжения (он уже загружен на этой вкладке):
 // API чек-листа не уходит в модуль встроек игр и не выделяется в общую группу сборки.
 // Сбой загрузки убирает только кнопку, не набор.
-const TripKitChecklistAction = lazy(() => Promise.resolve(import('@/components/trips/planning/TripGearChecklist'))
-  .then((m) => ({ default: m.TripKitChecklistAction }), () => ({ default: () => null })))
+const EmptyTripKitChecklistAction = (_props: TripKitChecklistActionProps) => null
+const TripKitChecklistAction = lazy<ComponentType<TripKitChecklistActionProps>>(() => Promise.resolve(import('@/components/trips/planning/TripGearChecklist'))
+  .then((m) => ({ default: m.TripKitChecklistAction }), () => ({ default: EmptyTripKitChecklistAction })))
 
 const COMPANY_KEYS: Record<TripKitCompany, string> = {
   kids: 'gamesStatic:kitWhoKids',
@@ -66,6 +68,7 @@ function TripGamesKitBody({ tripKey, trip, context, styles }: {
   const unavailable = result.status === 'ready' && (result.failed || !kit.available)
 
   const listed = useMemo(() => [...kit.route, ...kit.universal], [kit])
+  const hasPrintableColoring = listed.some(activity => activity.kind === 'coloring' && Boolean(activity.printUrl) && !removed.includes(tripKitKey(activity)))
   const kinds = useMemo(() => [...new Set(listed.map((activity) => activity.kind))], [listed])
   const slot = useMemo<GameSlotRef>(() => ({
     placement: 'trip_kit',
@@ -190,7 +193,7 @@ function TripGamesKitBody({ tripKey, trip, context, styles }: {
 
       {kit.totals.sheets > 0 ? (
         <Suspense fallback={null}>
-          <TripKitChecklistAction trip={trip} />
+          <TripKitChecklistAction key={`${trip.id}:${hasPrintableColoring}`} trip={trip} hasPrintableColoring={hasPrintableColoring} />
         </Suspense>
       ) : null}
 

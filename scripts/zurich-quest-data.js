@@ -16,7 +16,7 @@ module.exports = [
             lng: 8.5423,
             duration_min: 120,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'citywalk', 'architecture', 'culture', 'art', 'religion', 'river', 'food'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'architecture', 'culture', 'art', 'religion', 'river', 'food'],
             pet_friendly: true,
         },
         storage_key: 'quest_zurich_felix_regula_v1',

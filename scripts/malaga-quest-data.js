@@ -19,7 +19,7 @@ module.exports = [
             lng: -4.42,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'citywalk', 'sea', 'culture', 'architecture', 'art'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'sea', 'culture', 'architecture', 'art'],
             pet_friendly: true,
         },
         storage_key: 'quest_malaga_picasso_mar_v1',

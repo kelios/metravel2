@@ -14,6 +14,7 @@ module.exports = [
             duration_min: 75,
             difficulty: 'easy',
             tags: [
+                'first-visit',
                 'story',
                 'detective',
                 'history',

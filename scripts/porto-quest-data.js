@@ -17,7 +17,7 @@ module.exports = [
             lng: -8.611,
             duration_min: 150,
             difficulty: 'medium',
-            tags: ['legend', 'history', 'citywalk', 'river', 'architecture', 'wine', 'culture'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'river', 'architecture', 'wine', 'culture'],
             pet_friendly: true,
         },
         storage_key: 'quest_porto_port_wine_v1',

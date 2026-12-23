@@ -19,7 +19,7 @@ module.exports = [
             lng: 24.951399,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['history', 'legend', 'citywalk', 'sculpture', 'architecture', 'sea', 'religion', 'food'],
+            tags: ['first-visit', 'history', 'legend', 'citywalk', 'sculpture', 'architecture', 'sea', 'religion', 'food'],
             pet_friendly: true,
         },
         storage_key: 'quest_helsinki_havis_amanda_v1',

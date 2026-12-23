@@ -1,3 +1,4 @@
+import { radiusCategoryCount, type MapRadiusCategoryFacets } from '@/utils/mapRadiusCategoryFacets'
 import type { MapCitySelection, MapPlaceSearchFeedback } from '@/types/mapUi'
 import React, { useCallback, useMemo, useRef, useState } from 'react'
 import { Pressable, Text, View, type TextInputInstance } from 'react-native'
@@ -36,6 +37,7 @@ interface FiltersPanelRadiusSectionProps {
   isMobile: boolean
   filters: {
     categories: CategoryOption[]
+    staleUrlCategoryIds?: string[]
     categoryTravelAddress: CategoryOption[]
     radius: { id: string; name: string }[]
     address: string
@@ -50,6 +52,7 @@ interface FiltersPanelRadiusSectionProps {
   travelsData: { categoryName?: string; name?: string; address?: string }[]
   filteredTravelsData?: { categoryName?: string; name?: string; address?: string }[]
   resultsTotal?: number
+  categoryFacets?: MapRadiusCategoryFacets
   placeSearch?: MapPlaceSearchFeedback
   /** #3567: выбор «Откуда едем» экраном карты (web и native). */
   selectDepartureCity?: (city: MapCitySelection) => void
@@ -65,6 +68,7 @@ const FiltersPanelRadiusSection: React.FC<FiltersPanelRadiusSectionProps> = ({
   travelsData,
   filteredTravelsData = [],
   resultsTotal,
+  categoryFacets,
   placeSearch,
   selectDepartureCity,
   onFilterChange,
@@ -114,32 +118,32 @@ const FiltersPanelRadiusSection: React.FC<FiltersPanelRadiusSectionProps> = ({
     const options = resolved
       .map((category) => {
         const name = getCategoryName(category)
-        if (!name) return null
+        if (!name || filters.staleUrlCategoryIds?.includes(name)) return null
         const id =
           typeof category === 'object' && category !== null && 'id' in category
             ? (category as { id?: string | number }).id || name
             : name
-        return { id, value: name, label: getCategoryLabel(category), count: travelCategoriesCount[name] || 0 }
+        return { id, value: name, label: getCategoryLabel(category), count: radiusCategoryCount(categoryFacets, id, travelCategoriesCount[name] || 0) }
       })
       .filter(
-        (category): category is { id: string | number; value: string; label: string; count: number } =>
+        (category): category is { id: string | number; value: string; label: string; count: number | undefined } =>
           category !== null,
       )
     // Pending/unknown URL selections remain visible and removable even when
     // the dictionary is loading, empty or unavailable.
     const known = new Set(options.map((category) => category.value.toLowerCase()))
     selectedCategoryValues.forEach((name) => {
-      if (known.has(name.toLowerCase())) return
+      if (filters.staleUrlCategoryIds?.includes(name) || known.has(name.toLowerCase())) return
       known.add(name.toLowerCase())
-      options.push({ id: name, value: name, label: name, count: travelCategoriesCount[name] || 0 })
+      options.push({ id: name, value: name, label: name, count: radiusCategoryCount(categoryFacets, name, travelCategoriesCount[name] || 0) })
     })
     return options
-  }, [categoryCollator, filters.categoryTravelAddress, selectedCategoryValues, travelCategoriesCount])
+  }, [categoryCollator, filters.categoryTravelAddress, filters.staleUrlCategoryIds, selectedCategoryValues, travelCategoriesCount, categoryFacets])
 
   const [categoriesExpanded, setCategoriesExpanded] = useState(false)
   const [categoryQuery, setCategoryQuery] = useState('')
 
-  const selectedCategoriesCount = selectedCategoryValues.length
+  const selectedCategoriesCount = selectedCategoryValues.filter(name => !filters.staleUrlCategoryIds?.includes(name)).length
 
   const orderedCategories = useMemo(() => {
     const selectedSet = new Set(selectedCategoryValues)
@@ -147,7 +151,7 @@ const FiltersPanelRadiusSection: React.FC<FiltersPanelRadiusSectionProps> = ({
     const unselected = categoryOptions
       .filter((category) => !selectedSet.has(category.value))
       .sort((left, right) => {
-        if (right.count !== left.count) return right.count - left.count
+        if (right.count !== left.count) return (right.count ?? -1) - (left.count ?? -1)
         return categoryCollator.compare(left.label, right.label)
       })
     return { selected, unselected }
@@ -287,7 +291,7 @@ const FiltersPanelRadiusSection: React.FC<FiltersPanelRadiusSectionProps> = ({
         </View>
         {!isMobile && <Text style={styles.sectionHint}>{i18nT('map:components.MapPage.FiltersPanelRadiusSection.utochnite_tip_mest_f710a5c5')}</Text>}
         <Text style={styles.sectionHint} testID="category-count-scope">
-          {i18nT('map:components.MapPage.FiltersPanelRadiusSection.loadedPointCounts')}
+          {categoryFacets !== undefined ? i18nT('map:categoryFacets.fullRadius') : i18nT('map:components.MapPage.FiltersPanelRadiusSection.loadedPointCounts')}
         </Text>
 
         {showCategorySearch && (

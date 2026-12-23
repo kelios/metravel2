@@ -45,7 +45,7 @@ module.exports = [
             lng: 29.523042,
             duration_min: 120,
             difficulty: 'medium',
-            tags: ['nature', 'lake', 'forest', 'hiking', 'legend', 'myth', 'religion'],
+            tags: ['for-locals', 'nature', 'lake', 'forest', 'hiking', 'legend', 'myth', 'religion'],
             pet_friendly: true,
         },
         storage_key: 'quest_khotomlya_emerald_lakes_v1',

@@ -17,7 +17,7 @@ module.exports = [
             lng: 13.0591,
             duration_min: 120,
             difficulty: 'medium',
-            tags: ['story', 'history', 'memory', 'citywalk', 'architecture', 'music', 'food'],
+            tags: ['for-locals', 'story', 'history', 'memory', 'citywalk', 'architecture', 'music', 'food'],
             pet_friendly: true,
         },
         storage_key: 'quest_potsdam_alexandrowka_dutch_quarter_v1',

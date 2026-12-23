@@ -9,6 +9,7 @@
 // Explicit mock and missing-endpoint fallback are development-only.
 
 import { apiClient, ApiError } from '@/api/client'
+import { expectedOwnerHeaders } from '@/api/expectedOwnerRequest'
 import { resolveDevMockFlag } from '@/utils/devMockFlags'
 import { devWarn } from '@/utils/logger'
 
@@ -158,16 +159,21 @@ const seedMockMessages = (threadId: number): TripChatMessage[] => {
 
 // ── Публичные fetch-функции ─────────────────────────────────────────────────
 
-type TripChatReadOptions = { signal?: AbortSignal; beforeFetch?: () => void }
+type TripChatReadOptions = { signal?: AbortSignal; beforeFetch?: () => void; expectedOwner?: string }
+const scopedRead = (options?: TripChatReadOptions): { scopedMutation?: true; headers?: Record<string, string> } => {
+  if (Boolean(options?.beforeFetch) !== Boolean(options?.expectedOwner)) throw Object.assign(new Error('Missing expected owner'), { name: 'AbortError' })
+  return options?.expectedOwner ? { scopedMutation: true, headers: expectedOwnerHeaders(options.expectedOwner) } : {}
+}
 
 export async function fetchTripChat(tripId: number | string, options?: TripChatReadOptions): Promise<TripChatThread> {
   const tripIdNum = Number(tripId)
   options?.beforeFetch?.()
+  const scopeOptions = scopedRead(options)
   if (USE_MOCK) return mockThread(tripIdNum)
   try {
     const endpoint = `/trips/${tripId}/chat/`
     const dto = options
-      ? await apiClient.request<TripChatThreadDto>(endpoint, { method: 'GET', ...options })
+      ? await apiClient.request<TripChatThreadDto>(endpoint, { method: 'GET', signal: options.signal, beforeFetch: options.beforeFetch, ...scopeOptions })
       : await apiClient.get<TripChatThreadDto>(endpoint)
     options?.beforeFetch?.()
     if (options && (dto?.trip !== tripIdNum || !Number.isSafeInteger(dto.thread) || dto.thread <= 0
@@ -201,6 +207,7 @@ export async function fetchTripChatMessages(
 ): Promise<TripChatMessage[]> {
   const threadIdNum = Number(threadId)
   options?.beforeFetch?.()
+  const scopeOptions = scopedRead(options)
   if (USE_MOCK) return mockMessagePage(threadIdNum, options)
   const params = new URLSearchParams()
   if (options?.direction) params.set('direction', options.direction)
@@ -210,7 +217,7 @@ export async function fetchTripChatMessages(
   try {
     const endpoint = `/trip-chats/${threadId}/messages/${query ? `?${query}` : ''}`
     const dto = options?.beforeFetch || options?.signal
-      ? await apiClient.request<TripChatMessageDto[]>(endpoint, { method: 'GET', signal: options.signal, beforeFetch: options.beforeFetch })
+      ? await apiClient.request<TripChatMessageDto[]>(endpoint, { method: 'GET', signal: options.signal, beforeFetch: options.beforeFetch, ...scopeOptions })
       : await apiClient.get<TripChatMessageDto[]>(endpoint)
     options?.beforeFetch?.()
     if (options?.direction) {
@@ -274,8 +281,10 @@ export async function markTripChatRead(
   threadId: number | string,
   lastReadMessageId?: number,
   beforeFetch?: () => void,
+  expectedOwner?: string,
 ): Promise<MarkTripChatReadResult> {
   beforeFetch?.()
+  const scopeOptions = scopedRead({ beforeFetch, expectedOwner })
   const threadIdNum = Number(threadId)
   const mockResult = (): MarkTripChatReadResult => ({
     threadId: threadIdNum,
@@ -287,7 +296,7 @@ export async function markTripChatRead(
     const endpoint = `/trip-chats/${threadId}/mark-read/`
     const payload = lastReadMessageId != null ? { last_read_message_id: lastReadMessageId } : {}
     const dto = beforeFetch
-      ? await apiClient.post<MarkTripChatReadDto>(endpoint, payload, undefined, { beforeFetch })
+      ? await apiClient.post<MarkTripChatReadDto>(endpoint, payload, undefined, { beforeFetch, ...scopeOptions })
       : await apiClient.post<MarkTripChatReadDto>(endpoint, payload)
     beforeFetch?.()
     return mapMarkRead(dto)

@@ -17,23 +17,19 @@ import {
   type FullBookExportController,
 } from '@/hooks/useFullBookExport';
 import { useThemedColors } from '@/hooks/useTheme';
-import { formatDateTime, formatInteger, formatRelativeTime, translate as i18nT } from '@/i18n';
+import { formatDateTime, formatInteger, formatRetryWait, translate as i18nT } from '@/i18n';
 import { formatFileSize } from '@/utils/fileSize';
 
 // #4237: текст отказа действия над заданием книги (создать, повторить,
 // отменить). Бэкенд (#4232) ограничивает задания 10 в час: DRF отвечает `429` с
 // `Retry-After` (секунды; `ApiError` несёт его сырым в `retryAfterHeader`) и
 // телом «Expected available in N seconds». Такой отказ показывается со временем
-// повтора, остальные ошибки — текстом экрана. Живёт здесь, а не общим модулем с
-// разбором лимита входа (`api/authShared.ts`): общий модуль страниц входа и
-// экспорта сборщик вынес бы в новый общий чанк, а отдельный файл сдвинул бы
-// номера модулей стартовых чанков, ограниченных бюджетом (#4237).
+// повтора, остальные ошибки — текстом экрана. Разбор лимита остаётся здесь;
+// формат времени общий из уже загружаемого модуля i18n/format (#5071).
 // DRF ScopedRateThrottle: "Request was throttled. Expected available in 42 seconds."
 const DRF_THROTTLE_WAIT = /expected available in\s+(\d+(?:\.\d+)?)\s+second/i
-const MINUTE = 60
-const HOUR = 60 * MINUTE
 // Лимит экспорта — час; сутки — запас против ошибочного заголовка.
-const MAX_WAIT_SEC = 24 * HOUR
+const MAX_WAIT_SEC = 24 * 3600
 
 type RateLimitedError = {
   status?: unknown
@@ -46,18 +42,11 @@ const retryAfterSeconds = ({ retryAfterHeader, data }: RateLimitedError): number
   const detail = data?.detail
   const fromBody = typeof detail === 'string' ? DRF_THROTTLE_WAIT.exec(detail)?.[1] : undefined
   for (const value of [retryAfterHeader, fromBody]) {
-    const seconds = Number(value)
-    if (seconds > 0) return Math.min(Math.ceil(seconds), MAX_WAIT_SEC)
+    const seconds = typeof value === 'string' || typeof value === 'number' ? Number(value) : NaN
+    if (Number.isFinite(seconds) && seconds > 0) return Math.min(Math.ceil(seconds), MAX_WAIT_SEC)
   }
   return null
 }
-
-const formatWait = (seconds: number): string =>
-  seconds < MINUTE
-    ? formatRelativeTime(seconds, 'second', { numeric: 'always' })
-    : seconds < HOUR
-      ? formatRelativeTime(Math.ceil(seconds / MINUTE), 'minute', { numeric: 'always' })
-      : formatRelativeTime(Math.ceil(seconds / HOUR), 'hour', { numeric: 'always' })
 
 /** Отказ по лимиту — со временем повтора (если известно), иначе — `fallback`. */
 export const describeBookJobFailure = (error: unknown, fallback: string): string => {
@@ -65,7 +54,7 @@ export const describeBookJobFailure = (error: unknown, fallback: string): string
   const seconds = retryAfterSeconds(error as RateLimitedError)
   return seconds === null
     ? i18nT('errorsStatic:api.client.tooManyRequests')
-    : i18nT('errorsStatic:api.rateLimit.retryIn', { value1: formatWait(seconds) })
+    : i18nT('errorsStatic:api.rateLimit.retryIn', { value1: formatRetryWait(seconds) })
 }
 
 const statusLabel = (status: BookExportV2JobStatus): string => {

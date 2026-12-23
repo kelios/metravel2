@@ -16,7 +16,7 @@ module.exports = [
             lng: 16.590519,
             duration_min: 120,
             difficulty: 'easy',
-            tags: ['citywalk', 'history', 'legend', 'architecture', 'culture', 'tower', 'food', 'wine'],
+            tags: ['first-visit', 'citywalk', 'history', 'legend', 'architecture', 'culture', 'tower', 'food', 'wine'],
             pet_friendly: true,
         },
         storage_key: 'quest_sopron_faithful_town_v1',

@@ -48,8 +48,17 @@ export function labelColoringRegions(pixels: Uint8ClampedArray, width: number, h
 }
 
 export function paintColoringRegion(paint: Paint, region: number, color: Color): Paint {
-  if (region <= 0 || paint.get(region) === color) return paint
+  const previous=paint.get(region)
+  if(region<=0||previous?.every((channel,i)=>channel===color[i]))return paint
   return new Map(paint).set(region, color)
+}
+
+/** Remove one fill; the unchanged original raster supplies its exact appearance. */
+export function eraseColoringRegion(paint:Paint,region:number):Paint{
+  if(region<=0||!paint.has(region))return paint
+  const next=new Map(paint)
+  next.delete(region)
+  return next
 }
 
 /** The original raster stays intact, including the line work, so undo exactly restores it. */

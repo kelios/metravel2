@@ -144,6 +144,8 @@ interface TravelProps {
    */
   pointsOnly?: boolean;
   questCatalog?: boolean;
+  /** Personal-points display-only world copy; canonical marker coordinates stay unchanged. */
+  personalDisplayLongitudeReference?: number;
   /** #2218: полный `MapUiApi` — см. `Map/nativeMapUiApi.ts`. */
   onMapUiApiReady?: (api: MapUiApi | null) => void;
 }
@@ -198,6 +200,7 @@ const Map: React.FC<TravelProps> = ({
   mapClusterFilters,
   categoryFilterUnresolved = false,
   pointsOnly = false,
+  personalDisplayLongitudeReference,
   questCatalog = false,
   onMapUiApiReady,
 }) => {
@@ -334,8 +337,8 @@ const Map: React.FC<TravelProps> = ({
 
   /** Узкие проекции для WebView — контракт и обоснование в nativeMarkerPayload.ts. */
   const nativeMarkerPayload = useMemo(
-    () => toNativeMarkerPayload(renderedNativePlaces),
-    [renderedNativePlaces],
+    () => toNativeMarkerPayload(renderedNativePlaces, pointsOnly && !questCatalog && mode === 'radius' ? personalDisplayLongitudeReference : undefined),
+    [mode, personalDisplayLongitudeReference, pointsOnly, questCatalog, renderedNativePlaces],
   );
   const nativeClusterPayload = useMemo(
     () => toNativeClusterPayload(renderedNativeClusters),
@@ -443,6 +446,7 @@ const Map: React.FC<TravelProps> = ({
       buildNativeMapUiApi({
         injectMapCommand,
         setOverlayEnabled,
+        weatherProvenance: weatherLabels.weatherProvenance,
         getResultCoords: () => resultCoordsRef.current,
         getFitPadding: () => ({
           topLeft: [50, 50],
@@ -453,7 +457,7 @@ const Map: React.FC<TravelProps> = ({
       }),
     );
     return () => onMapUiApiReady(null);
-  }, [canFitToResults, injectMapCommand, onMapUiApiReady, setOverlayEnabled]);
+  }, [canFitToResults, injectMapCommand, onMapUiApiReady, setOverlayEnabled, weatherLabels]);
 
   // F-17b — на чистой установке при первом открытии «Карты» сверху висят
   // онбординг-коачмарки + системный диалог геолокации, пока WebView инициализируется.
@@ -644,22 +648,26 @@ const Map: React.FC<TravelProps> = ({
   // первого тайла, иначе дедупликация не даст переслать точки в свежую страницу
   // (там, где payload не зависит от вьюпорта — каталог квестов, режим маршрута,
   // офлайн — карта осталась бы пустой), а индикатор загрузки не вернулся бы.
-  useEffect(() => {
+  const resetRenderer = useCallback(() => {
     resetMapChannels();
     resetTilePage();
     firstTileSettledRef.current = false;
     // Свежая страница ещё не готова: инъекции до её onLoadEnd уходят в мёртвый
     // документ, но занимали бы кэш отправки.
     isReadyRef.current = false;
+    weatherLabels.onRendererReset();
     if (firstTileTimerRef.current) clearTimeout(firstTileTimerRef.current);
     firstTileTimerRef.current = null;
     setIsLoading(true);
+  }, [resetMapChannels, resetTilePage, weatherLabels]);
+  useEffect(() => {
+    resetRenderer();
     return () => {
       if (firstTileTimerRef.current) clearTimeout(firstTileTimerRef.current);
       firstTileTimerRef.current = null;
     };
     // Колбэки сброса стабильны: эффект срабатывает на пересборку HTML.
-  }, [htmlContent, resetMapChannels, resetTilePage]);
+  }, [htmlContent, resetRenderer]);
 
   return (
     <View
@@ -684,6 +692,9 @@ const Map: React.FC<TravelProps> = ({
         javaScriptEnabled={true}
         domStorageEnabled={true}
         startInLoadingState={true}
+        onLoadStart={resetRenderer}
+        onContentProcessDidTerminate={resetRenderer}
+        onRenderProcessGone={resetRenderer}
         onLoadEnd={() => {
           // #1773 — индикатор снимаем по первому тайлу, а не по загрузке HTML;
           // страховка на случай, когда тайлов нет вовсе (офлайн, пустой ответ).
@@ -700,6 +711,14 @@ const Map: React.FC<TravelProps> = ({
           try {
             if (message.type === 'READY') {
               handleReady();
+              return;
+            }
+            if (message.type === 'WEATHER_VIEWPORT_UNSTABLE') {
+              weatherLabels.onViewport(null);
+              return;
+            }
+            if (message.type === 'WEATHER_LABELS_PROVENANCE') {
+              weatherLabels.onRendererProvenance(message.revision, message.provenance);
               return;
             }
             if (message.type === 'TILE_REQ') {
@@ -733,8 +752,8 @@ const Map: React.FC<TravelProps> = ({
             if (message.type === 'MAP_MOVED' || message.type === 'MAP_VIEWPORT') {
               // F-49 — новый центр карты после панорамирования/зума.
               if (message.move) onMapMoveRef.current?.(message.move);
-              if (!message.viewport) return;
               weatherLabels.onViewport(message.viewport);
+              if (!message.viewport) return;
               // #2450/#2453 — общий контракт покрытия с web: state (и запрос
               // кластеров) меняется только при выходе за опубликованную область
               // или смене округлённого зума.

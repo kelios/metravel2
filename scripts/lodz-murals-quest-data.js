@@ -13,7 +13,7 @@ module.exports = [
             lng: 19.453259,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['street-art', 'art', 'citywalk', 'urbanism', 'public-art-walk', 'culture'],
+            tags: ['first-visit', 'street-art', 'art', 'citywalk', 'urbanism', 'public-art-walk', 'culture'],
             pet_friendly: true,
         },
         storage_key: 'quest_lodz_murals_v1',

@@ -19,7 +19,7 @@ module.exports = [
             lng: 21.01086,
             duration_min: 90,
             difficulty: 'easy',
-            tags: ['halloween', 'mystic', 'legend', 'history', 'citywalk'],
+            tags: ['for-locals', 'halloween', 'mystic', 'legend', 'history', 'citywalk'],
             pet_friendly: true,
         },
         storage_key: 'quest_warsaw_white_lady_v1',

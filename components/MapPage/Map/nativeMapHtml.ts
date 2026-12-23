@@ -1,3 +1,4 @@
+import { MAP_METRIC_SCALE_OPTIONS } from './mapMetricScale';
 import { DESIGN_COLORS } from '@/constants/designSystem';
 import {
   getActiveOverlayLayers,
@@ -140,6 +141,8 @@ ${NATIVE_BASE_MIN_ZOOM_SCRIPT}
           markerZoomAnimation: true,
           minZoom: window.${NATIVE_BASE_MIN_ZOOM_GLOBAL}
         }).setView([${DEFAULT_LAT}, ${DEFAULT_LNG}], 10);
+        // Same metric scale and attribution corner as the web map.
+        if (L.control && L.control.scale) L.control.scale(${serializeForInlineScript(MAP_METRIC_SCALE_OPTIONS)}).addTo(map);
         map.__userCenter = [${DEFAULT_LAT}, ${DEFAULT_LNG}];
         // Текущий режим карты ('radius' | 'route'); обновляется при каждом рендере точек.
         // Every empty-map tap reaches RN so transient native chrome (notably the
@@ -151,7 +154,8 @@ ${NATIVE_BASE_MIN_ZOOM_SCRIPT}
             if (!e || !e.latlng) return;
             if (window.ReactNativeWebView && window.ReactNativeWebView.postMessage) {
               window.ReactNativeWebView.postMessage(JSON.stringify({
-                type: 'MAP_CLICK', lat: e.latlng.lat, lng: e.latlng.lng
+                type: 'MAP_CLICK', lat: e.latlng.lat, lng: window.__metravelPersonalWrap
+                  ? ((e.latlng.lng + 180) % 360 + 360) % 360 - 180 : e.latlng.lng
               }));
             }
           } catch (err) {}
@@ -167,6 +171,7 @@ ${NATIVE_BASE_MIN_ZOOM_SCRIPT}
         var __metravelViewportTimer = null;
         var __metravelLastSentCenter = null;
         var __metravelLastViewportKey = null;
+        var __metravelWeatherViewportUnstable = false;
         var __metravelUserGesturePending = false;
         var __metravelProgrammaticMoveUntil = 0;
         function __metravelMarkUserGesture() {
@@ -175,6 +180,17 @@ ${NATIVE_BASE_MIN_ZOOM_SCRIPT}
             __metravelUserGesturePending = true;
           } catch (e) {}
         }
+        // Invalidate weather provenance immediately, without a second coordinate
+        // payload or cluster publication. Deduplicate overlapping zoom/move starts.
+        function __metravelInvalidateWeatherViewport() {
+          if (__metravelViewportTimer) clearTimeout(__metravelViewportTimer);
+          __metravelViewportTimer = null;
+          if (__metravelWeatherViewportUnstable) return;
+          __metravelWeatherViewportUnstable = true;
+          if (window.ReactNativeWebView && window.ReactNativeWebView.postMessage) {
+            window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'WEATHER_VIEWPORT_UNSTABLE' }));
+          }
+        }
         function __metravelPostViewport(reason) {
           try {
             var c = map.getCenter ? map.getCenter() : null;
@@ -182,16 +198,26 @@ ${NATIVE_BASE_MIN_ZOOM_SCRIPT}
             var sw = b && b.getSouthWest ? b.getSouthWest() : null;
             var ne = b && b.getNorthEast ? b.getNorthEast() : null;
             var zoom = map.getZoom ? Number(map.getZoom()) : NaN;
-            if (!c || !isFinite(c.lat) || !isFinite(c.lng) || !sw || !ne || !isFinite(zoom)) return;
+            if (!c || !isFinite(c.lat) || !isFinite(c.lng) || !sw || !ne || !isFinite(zoom)) {
+              __metravelInvalidateWeatherViewport();
+              return;
+            }
             var bbox = {
               south: Math.min(sw.lat, ne.lat),
               west: Math.min(sw.lng, ne.lng),
               north: Math.max(sw.lat, ne.lat),
               east: Math.max(sw.lng, ne.lng)
             };
+            if (![bbox.south, bbox.west, bbox.north, bbox.east].every(isFinite)) {
+              __metravelInvalidateWeatherViewport();
+              return;
+            }
             var viewportKey = [zoom, bbox.south, bbox.west, bbox.north, bbox.east]
               .map(function(value) { return value.toFixed(6); }).join('|');
-            if (reason !== 'init' && viewportKey === __metravelLastViewportKey) return;
+            // A gesture that settles back at the same bounds must still reopen
+            // weather acknowledgement. The RN coverage gate remains unchanged.
+            if (reason !== 'init' && !__metravelWeatherViewportUnstable && viewportKey === __metravelLastViewportKey) return;
+            __metravelWeatherViewportUnstable = false;
             __metravelLastViewportKey = viewportKey;
             var payload = {
               type: 'MAP_VIEWPORT',
@@ -223,6 +249,8 @@ ${NATIVE_BASE_MIN_ZOOM_SCRIPT}
         }
         map.on('dragstart', __metravelMarkUserGesture);
         map.on('zoomstart', __metravelMarkUserGesture);
+        map.on('movestart', __metravelInvalidateWeatherViewport);
+        map.on('zoomstart', __metravelInvalidateWeatherViewport);
         map.on('moveend', __metravelScheduleViewport);
         map.on('zoomend', __metravelScheduleViewport);
 

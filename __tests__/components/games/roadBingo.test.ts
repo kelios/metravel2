@@ -1,6 +1,6 @@
 import QRCode from 'qrcode'
 
-import { hasRoadBingoLine, parseRoadBingo, restoreRoadBingoRound, ROAD_BINGO_LINES } from '@/components/games/roadBingo'
+import { countRoadBingoLines, hasRoadBingoGoal, hasRoadBingoLine, parseRoadBingo, restoreRoadBingoRound, ROAD_BINGO_LINES } from '@/components/games/roadBingo'
 import { roadBingoPrintHtml } from '@/components/games/roadBingoPrint'
 
 const validCard = {
@@ -62,4 +62,15 @@ it('restores only known card ids and valid unique cell indices from persisted JS
     'test-card': [0, 0, 15, 16, -1, 1.5, '2'], missing: [3],
   } }, cards)).toEqual({ selectedId: 'test-card', marks: { 'test-card': [0, 15] } })
   expect(restoreRoadBingoRound({ selectedId: 'test-card', marks: true }, cards)).toBeNull()
+})
+
+it('counts all real bingo lines without changing ordinary rules, while preschool uses any four finds', () => {
+  const [preschool] = parseRoadBingo(release)!
+  const ordinary = { ...preschool, age: 'all' as const }
+  const fourScattered = new Set([0, 1, 5, 6])
+  expect(countRoadBingoLines(fourScattered)).toBe(0)
+  expect(hasRoadBingoGoal(ordinary, fourScattered)).toBe(false)
+  expect(hasRoadBingoGoal(preschool, fourScattered)).toBe(true)
+  expect(hasRoadBingoGoal(preschool, new Set([0, 1, 5]))).toBe(false)
+  expect(countRoadBingoLines(new Set(Array.from({ length: 16 }, (_, i) => i)))).toBe(10)
 })

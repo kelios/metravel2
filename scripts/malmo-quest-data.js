@@ -18,7 +18,7 @@ module.exports = [
             lng: 12.997662,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['history', 'legend', 'citywalk', 'public-walk', 'public-art-walk', 'sculpture', 'urban-symbols', 'food'],
+            tags: ['first-visit', 'history', 'legend', 'citywalk', 'public-walk', 'public-art-walk', 'sculpture', 'urban-symbols', 'food'],
             pet_friendly: true,
         },
         storage_key: 'quest_malmo_griffin_old_town_v1',

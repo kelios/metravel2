@@ -13,28 +13,30 @@
 import { formatInteger } from '@/i18n/format'
 import { translate as i18nT } from '@/i18n'
 
-type Rule = { pattern: RegExp; text: (match: RegExpExecArray) => string }
+export type PasswordRejectionReason =
+  | { kind: 'tooShort'; minimum: number }
+  | { kind: 'tooCommon' | 'entirelyNumeric' | 'tooSimilar' | 'requirements' }
 
-const DJANGO_PASSWORD_RULES: readonly Rule[] = [
-  // MinimumLengthValidator (ngettext: character/characters)
-  {
-    pattern: /^this password is too short\. it must contain at least (\d+) characters?\.?$/i,
-    text: (match) => i18nT('errorsStatic:api.auth.passwordTooShort', { value1: formatInteger(Number(match[1])) }),
-  },
-  // CommonPasswordValidator
-  { pattern: /^this password is too common\.?$/i, text: () => i18nT('errorsStatic:api.auth.passwordTooCommon') },
-  // NumericPasswordValidator
-  { pattern: /^this password is entirely numeric\.?$/i, text: () => i18nT('errorsStatic:api.auth.passwordEntirelyNumeric') },
-  // UserAttributeSimilarityValidator: "The password is too similar to the name."
-  { pattern: /^the password is too similar to the .+$/i, text: () => i18nT('errorsStatic:api.auth.passwordTooSimilar') },
-]
-
-const localizeOne = (message: string): string => {
-  for (const rule of DJANGO_PASSWORD_RULES) {
-    const match = rule.pattern.exec(message)
-    if (match) return rule.text(match)
+const parseOne = (message: string): PasswordRejectionReason => {
+  const minimum = /^this password is too short\. it must contain at least (\d+) characters?\.?$/i.exec(message)
+  if (minimum) {
+    const value = Number(minimum[1])
+    return Number.isSafeInteger(value) && value > 0 ? { kind: 'tooShort', minimum: value } : { kind: 'requirements' }
   }
-  return i18nT('errorsStatic:api.auth.passwordRequirements')
+  if (/^this password is too common\.?$/i.test(message)) return { kind: 'tooCommon' }
+  if (/^this password is entirely numeric\.?$/i.test(message)) return { kind: 'entirelyNumeric' }
+  if (/^the password is too similar to the .+$/i.test(message)) return { kind: 'tooSimilar' }
+  return { kind: 'requirements' }
+}
+
+const localizeOne = (reason: PasswordRejectionReason): string => {
+  switch (reason.kind) {
+    case 'tooShort': return i18nT('errorsStatic:api.auth.passwordTooShort', { value1: formatInteger(reason.minimum) })
+    case 'tooCommon': return i18nT('errorsStatic:api.auth.passwordTooCommon')
+    case 'entirelyNumeric': return i18nT('errorsStatic:api.auth.passwordEntirelyNumeric')
+    case 'tooSimilar': return i18nT('errorsStatic:api.auth.passwordTooSimilar')
+    default: return i18nT('errorsStatic:api.auth.passwordRequirements')
+  }
 }
 
 const toMessages = (value: unknown): string[] => {
@@ -45,14 +47,16 @@ const toMessages = (value: unknown): string[] => {
     .filter((item) => item.length > 0)
 }
 
-/**
- * Все причины из поля `password` тела 400 в локали пользователя, без повторов.
- * Поля нет или оно пустое — пустой список.
- */
+export const parsePasswordRejection = (value: unknown): PasswordRejectionReason[] =>
+  toMessages(value).map(parseOne)
+
+export const formatPasswordRejection = (reasons: readonly PasswordRejectionReason[]): string[] =>
+  Array.from(new Set(reasons.map(localizeOne)))
+
+/** Все причины из поля `password` тела 400 в локали пользователя, без повторов. */
 export const localizePasswordErrors = (body: unknown): string[] => {
   if (!body || typeof body !== 'object' || Array.isArray(body)) return []
-  const localized = toMessages((body as Record<string, unknown>).password).map(localizeOne)
-  return Array.from(new Set(localized))
+  return formatPasswordRejection(parsePasswordRejection((body as Record<string, unknown>).password))
 }
 
 /** Причины отказа пароля одной строкой (каждая с новой строки) либо `null`. */

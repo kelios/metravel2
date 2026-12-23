@@ -13,7 +13,7 @@ module.exports = [
             lng: 18.081829,
             duration_min: 480,
             difficulty: "medium",
-            tags: ["roadtrip", "legend", "sea", "history", "nature"],
+            tags: ["first-visit", "roadtrip", "legend", "sea", "history", "nature"],
         },
         storage_key: "quest_hel_jurata_v1",
         intro: {

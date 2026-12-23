@@ -30,6 +30,26 @@ const rawResponse = (overrides: Partial<RawPlacesCatalogResponse> = {}): RawPlac
 })
 
 describe('mapPlacesCatalogResponse', () => {
+  it('uses only structured canonical verified locality, never a city from article or raw address', () => {
+    const valid = { name: 'Loket', kind: 'settlement' };
+    const rows = [valid, { name: 'Sokolov', kind: 'district' }, { name: 'Karlovarský kraj', kind: 'region' }, null, { name: 'Wrong', kind: 'city' }, { name: ' ', kind: 'settlement' }];
+    const { places } = mapPlacesCatalogResponse(rawResponse({ results: rows.map((locality, index) => rawItem({ id: 100 + index, place_id: LIBRARY_PLACE_UUID, locality })) }));
+    expect(places.map(place => place.locality)).toEqual([...rows.slice(0, 3), null, null, null]);
+    expect(places.every(place => place.country === 'Чехия')).toBe(true);
+    expect(mapPlacesCatalogResponse(rawResponse()).places[0].locality).toBeNull();
+    expect(mapPlacesCatalogResponse(rawResponse({ results: [rawItem({ locality: valid })] })).places[0].locality).toBeNull();
+    expect(mapPlacesCatalogResponse(rawResponse({ results: [rawItem({ locality: valid, place_id: 'not-a-uuid' })] })).places[0].locality).toBeNull();
+  });
+
+  it('rejects every C0 and DEL control character without rejecting authored Unicode locality', () => {
+    const controls = [...Array.from({ length: 32 }, (_, code) => code), 127];
+    const rows = [...controls.map(code => ({ name: `A${String.fromCharCode(code)}B`, kind: 'settlement' })),
+      { name: '  Łódź – Žilina  ', kind: 'settlement' }];
+    const { places } = mapPlacesCatalogResponse(rawResponse({ results: rows.map((locality, index) => rawItem({ id: 200 + index, place_id: LIBRARY_PLACE_UUID, locality })) }));
+    expect(places.slice(0, controls.length).every(place => place.locality === null)).toBe(true);
+    expect(places[controls.length].locality).toEqual({ name: 'Łódź – Žilina', kind: 'settlement' });
+  });
+
   it.each([[2, 2], [0, 0], [undefined, undefined], [null, undefined], [-1, undefined], [1.5, undefined], ['1', undefined]])(
     'preserves only valid aggregate activity counts (%p)', (raw, expected) => {
       const { places } = mapPlacesCatalogResponse(rawResponse({ results: [rawItem({ activities_count: raw })] }))

@@ -18,7 +18,7 @@ module.exports = [
             lng: 21.9474,
             duration_min: 180,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'citywalk', 'river'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'river'],
             pet_friendly: true,
         },
         storage_key: 'quest_kazimierz_dolny_kogut_v1',

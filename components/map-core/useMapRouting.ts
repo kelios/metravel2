@@ -5,6 +5,8 @@ import { useRouting } from '@/components/MapPage/useRouting';
 import { useElevation, type ElevationSample } from './useElevation';
 import { showRouteBuiltToast, showRouteErrorToast } from '@/utils/mapToasts';
 import type { TransportMode } from './types';
+import type { TripBikeType } from '@/api/plannedTripsTypes';
+import { routingGeometryKey } from '@/utils/bikeRoutingProfile';
 import { translate as i18nT } from '@/i18n';
 
 // ---------------------------------------------------------------------------
@@ -17,6 +19,8 @@ export interface UseMapRoutingOptions {
   rebuildRevision?: number;
   /** Transport mode */
   transportMode: TransportMode;
+  /** Explicit bike profile only on callers supporting the exact contract. */
+  bikeType?: TripBikeType;
   /** ORS API key */
   apiKey?: string;
   /** Whether elevation should be computed (for bike/foot) */
@@ -72,13 +76,14 @@ export function useMapRouting(
     routePoints,
     rebuildRevision = 0,
     transportMode,
+    bikeType,
     apiKey,
     enableElevation = true,
     showToasts = true,
   } = options;
 
   const hasTwoPoints = routePoints.length >= 2;
-  const routingState = useRouting(routePoints, transportMode, apiKey, rebuildRevision);
+  const routingState = useRouting(routePoints, transportMode, apiKey, rebuildRevision, bikeType);
 
   // Stable key for coords comparison
   const coordsKey = useMemo(() => {
@@ -89,24 +94,25 @@ export function useMapRouting(
 
   // Elevation: храним в state (а не ref), чтобы приход высот ПОСЛЕ построения
   // маршрута пересоздавал result и доставлял свежие gain/loss через onRouteChange (#121).
-  const [elevationGain, setElevationGain] = useState<number | null>(null);
-  const [elevationLoss, setElevationLoss] = useState<number | null>(null);
-  const [elevationSamples, setElevationSamples] = useState<ElevationSample[] | null>(null);
-
+  const elevationKey = `${routingState.routeKey}:${routingState.rebuildRevision}:${coordsKey}`
+  const [elevation, setElevation] = useState<{ key: string; gain: number | null; loss: number | null; samples: ElevationSample[] | null } | null>(null);
+  const currentElevation = elevation?.key === elevationKey ? elevation : null
+  const elevationGain = currentElevation?.gain ?? null
+  const elevationLoss = currentElevation?.loss ?? null
+  const elevationSamples = currentElevation?.samples ?? null
+  const expectedRouteKey = routingGeometryKey(transportMode, routePoints, bikeType)
   const handleElevationResult = useCallback(
     (gain: number | null, loss: number | null, samples: ElevationSample[] | null) => {
-      setElevationGain(gain);
-      setElevationLoss(loss);
-      setElevationSamples(samples);
+      setElevation({ key: elevationKey, gain, loss, samples });
     },
-    [],
+    [elevationKey],
   );
 
   useElevation(
     {
       coords: routingState.coords,
       transportMode,
-      enabled: enableElevation && hasTwoPoints && !routingState.loading && routingState.coords.length >= 2,
+      enabled: enableElevation && hasTwoPoints && routingState.routeKey === expectedRouteKey && routingState.rebuildRevision === rebuildRevision && !routingState.loading && routingState.coords.length >= 2,
       coordsKey,
     },
     handleElevationResult,
@@ -151,6 +157,7 @@ export function useMapRouting(
       return;
     }
 
+    if (result.routeKey !== expectedRouteKey || result.rebuildRevision !== rebuildRevision) return;
     const stateKey = `${result.routeKey}|${result.rebuildRevision}|${result.isOptimal}|${result.loading}|${result.error}|${result.distance}|${result.duration}|${coordsKey}|${result.elevationGain}|${result.elevationLoss}`;
     if (stateKey === prevStateRef.current) return;
     prevStateRef.current = stateKey;
@@ -170,7 +177,7 @@ export function useMapRouting(
     onRouteChange?.(result);
     // result is derived from the listed primitives; onRouteChange omitted intentionally as a stable parent callback
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hasTwoPoints, rebuildRevision, showToasts, result.routeKey, result.rebuildRevision, result.isOptimal, result.loading, result.error, result.distance, result.duration, coordsKey, result.elevationGain, result.elevationLoss]);
+  }, [hasTwoPoints, rebuildRevision, expectedRouteKey, showToasts, result.routeKey, result.rebuildRevision, result.isOptimal, result.loading, result.error, result.distance, result.duration, coordsKey, result.elevationGain, result.elevationLoss]);
 
   return result;
 }

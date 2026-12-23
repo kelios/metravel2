@@ -17,6 +17,7 @@ import path from 'path'
 const plugin = require('../../plugins/withIosNativeProject') as {
   INFO_PLIST_KEYS_TO_DROP: string[]
   PROJECT_NAME: string
+  HOME_SHORTCUT_ITEMS: ReadonlyArray<Record<string, string>>
   applyInfoPlistContract: (info: Record<string, unknown>) => Record<string, unknown>
   applyPodfileContract: (contents: string) => string
 }
@@ -63,6 +64,7 @@ describe('withIosNativeProject (#2742)', () => {
         'UIInterfaceOrientationPortraitUpsideDown',
       ],
       NSCameraUsageDescription: 'kept',
+      UIApplicationShortcutItems: plugin.HOME_SHORTCUT_ITEMS,
     })
   })
 
@@ -82,8 +84,8 @@ describe('withIosNativeProject (#2742)', () => {
   })
 
   it('ships the same app-owned resources the tracked project links', () => {
-    const resources = ['PrivacyInfo.xcprivacy', 'en', 'ru', 'be', 'uk', 'pl'].map((entry) =>
-      entry.endsWith('.xcprivacy') ? entry : `${entry}.lproj/InfoPlist.strings`,
+    const resources = ['SceneDelegate.swift', 'PrivacyInfo.xcprivacy', 'en', 'ru', 'be', 'uk', 'pl'].map((entry) =>
+      entry.includes('.') ? entry : `${entry}.lproj/InfoPlist.strings`,
     )
 
     for (const resource of resources) {
@@ -91,6 +93,31 @@ describe('withIosNativeProject (#2742)', () => {
       const tracked = fs.readFileSync(path.join(REPO_ROOT, 'ios', plugin.PROJECT_NAME, resource))
       expect({ resource, equal: source.equals(tracked) }).toEqual({ resource, equal: true })
     }
+  })
+
+  it('keeps three allowlisted quick-action routes and localized static title resources', () => {
+    const android = require('../../plugins/withAndroidShortcuts')
+    const { mapIncomingAppLinkToHref } = require('../../utils/incomingAppLinkPolicy')
+    const plist = require('@expo/plist').default.parse(fs.readFileSync(path.join(REPO_ROOT, 'ios/metravel/Info.plist'), 'utf8'))
+    expect(plist.UIApplicationShortcutItems).toEqual(plugin.HOME_SHORTCUT_ITEMS)
+    expect(plugin.HOME_SHORTCUT_ITEMS.map(item => item.UIApplicationShortcutItemType)).toEqual([
+      'by.metravel.app.search', 'by.metravel.app.map', 'by.metravel.app.favorites',
+    ])
+    const scene = fs.readFileSync(path.join(REPO_ROOT, 'plugins/ios/SceneDelegate.swift'), 'utf8')
+    for (const item of plugin.HOME_SHORTCUT_ITEMS) {
+      const route = item.UIApplicationShortcutItemType.split('.').at(-1)!
+      expect(mapIncomingAppLinkToHref(`metravel:///${route}`)).toBe(`/${route}`)
+      expect(scene).toContain(`case "${item.UIApplicationShortcutItemType}": return URL(string: "metravel:///${route}")`)
+      for (const locale of ['ru', 'be', 'uk', 'pl', 'en']) {
+        const strings = fs.readFileSync(path.join(REPO_ROOT, `plugins/ios/${locale}.lproj/InfoPlist.strings`), 'utf8')
+        expect(strings).toContain(`"${item.UIApplicationShortcutItemTitle}" = "${android.SHORTCUT_LABELS[locale][route].short}";`)
+      }
+    }
+    expect(scene).toContain('launchOptions: [urlKey: url]')
+    expect(scene).toContain('super.scene(scene, willConnectTo: session, options: connectionOptions)')
+    expect(scene).toContain('self.scene(windowScene, continue: activity)')
+    expect(scene).toContain('completionHandler(true)')
+    expect(scene).toContain('default: return nil')
   })
 
   it('runs first among app.json plugins so its mods apply last', () => {

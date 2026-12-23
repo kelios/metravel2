@@ -17,7 +17,7 @@ module.exports = [
             lng: 108.22424,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['public-walk', 'citywalk', 'history', 'story', 'sculpture', 'river', 'food'],
+            tags: ['first-visit', 'public-walk', 'citywalk', 'history', 'story', 'sculpture', 'river', 'food'],
             pet_friendly: false,
         },
         storage_key: 'quest_danang_tourane_ledger_v1',

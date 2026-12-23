@@ -45,7 +45,7 @@ describe('web compile-time localization', () => {
     const filename = path.resolve(process.cwd(), 'components/books/bookCopy.ts')
     const source = fs.readFileSync(filename, 'utf8')
     const keys = [...source.matchAll(/'books:(\w+)'/g)].map(([, key]) => `books:${key}`)
-    expect(keys).toHaveLength(299)
+    expect(keys).toHaveLength(382)
     const result = transformSync(source, {caller: {name: 'metro', platform: 'web'}, filename})
     for (const key of keys) {
       expect(result?.code).not.toContain(key)

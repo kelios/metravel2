@@ -24,7 +24,7 @@ jest.mock('expo-router', () => ({
 jest.mock('@/hooks/map/useSavedPointToggle', () => ({
   useSavedPointToggle: () => ({
     isSaved: false,
-    isReady: true,
+    isReady: true, isActionCurrent: () => true,
     removeSaved: jest.fn(),
     createPoint: (...args: unknown[]) => mockCreatePoint(...args),
   }),

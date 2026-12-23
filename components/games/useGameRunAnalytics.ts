@@ -9,8 +9,8 @@ type GameRef = { activityId: string; kind: GameKind; source: GameSource }
  * смонтированном раунде (`resumed` — раунд восстановлен из сохранённого прогресса), `game_complete`
  * — на переходе к итогу, `restart()` — новый раунд того же игрока (`replay`).
  */
-export function useGameRunAnalytics(game: GameRef, edition: string, restored: boolean) {
-  const run = useRef({ startedAt: null as number | null, resumed: restored, replay: false })
+export function useGameRunAnalytics(game: GameRef, edition: string, restored: boolean, replayed=false) {
+  const run = useRef({ startedAt: null as number | null, resumed: restored, replay: replayed })
   const current = useRef(game)
   current.current = game
 

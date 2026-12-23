@@ -76,3 +76,28 @@ describe('fetchQuestsNearLocation: query-строка', () => {
     expect(query.get('city')).toBe('Минск');
   });
 });
+
+it.each(['Краков', 'Kraków', 'Кракаў', 'Краков · Kraków'])('shares stable location identity and preserves separate wire contracts for %s (#5072)', async city => {
+  const { toNearLocationParams, nearLocationKey } = require('@/api/nearLocationQuery') as typeof import('@/api/nearLocationQuery')
+  const { fetchTravelsNearLocation } = require('@/api/travelListQueries') as typeof import('@/api/travelListQueries')
+  const query = { cityName: city, countryName: 'Polska', countryCode: 'PL', coords: [{ lat: NaN, lng: 1 }, { lat: 50.123456, lng: 19.987654 }] }
+  mockedGet.mockReset()
+  mockedGet.mockResolvedValue({ results: [], count: 0 })
+  await fetchQuestsNearLocation(toNearLocationParams(query, 'quest', 6), { locale: 'pl' })
+  await fetchTravelsNearLocation(toNearLocationParams(query, 'travel', 6))
+  const urls = mockedGet.mock.calls.map(([url]) => String(url))
+  expect(urls[0]).toMatch(/^\/quests\/near-location\/\?/)
+  expect(urls[1]).toMatch(/^\/travels\/near-location\/\?/)
+  const [quest, travel] = urls.map(url => new URLSearchParams(url.split('?')[1]))
+  expect(quest.get('country_code')).toBe('PL')
+  expect(travel.has('country_code')).toBe(false)
+  for (const params of [quest, travel]) {
+    expect(params.get('city')).toBe(city)
+    expect(params.get('lat')).toBe('50.123456')
+    expect(params.get('lng')).toBe('19.987654')
+    expect(params.get('limit')).toBe('6')
+  }
+  expect(nearLocationKey(query, 6)).toBe(city + '|Polska|PL|50.1235,19.9877|6')
+  expect(nearLocationKey(query, 6, true)).toBe(city + '|Polska|PL|50.123456,19.987654|6')
+  expect(toNearLocationParams({ cityName: city }, 'quest').country_code).toBeUndefined()
+})

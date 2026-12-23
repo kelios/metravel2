@@ -7,6 +7,8 @@ import { useResponsive } from "@/hooks/useResponsive"
 import { DESIGN_TOKENS, NATIVE_SHADOW_COLOR } from "@/constants/designSystem"
 import { useTravelSectionsStore } from "@/stores/travelSectionsStore"
 import { translate as i18nT } from '@/i18n'
+import { requestArticleReadingSearch } from '@/components/travel/reading/articleReadingSearchRequest'
+import { isActualPublicArticleReadingPath, type PublicArticleReadingTarget } from '@/components/travel/reading/articleReadingPublicPath'
 
 
 type Props = {
@@ -14,6 +16,7 @@ type Props = {
   activeSection: string
   onNavigate: (key: string) => void
   testID?: string
+  readingTarget?: PublicArticleReadingTarget
 }
 
 type GroupKey = "main" | "location" | "extra"
@@ -56,10 +59,11 @@ const requestSectionOpen = (key: string) => {
   // Native onNavigate already owns the section transaction.
 }
 
-const TravelSectionsSheet: React.FC<Props> = ({ links, activeSection, onNavigate, testID }) => {
+const TravelSectionsSheet: React.FC<Props> = ({ links, activeSection, onNavigate, testID, readingTarget }) => {
   const colors = useThemedColors() // ✅ РЕДИЗАЙН: Темная тема
   const { isMobile } = useResponsive()
   const isMobileWeb = Platform.OS === "web" && isMobile
+  const canSearchArticle = isMobileWeb && !!readingTarget && isActualPublicArticleReadingPath(readingTarget.path) && links.some(link => link.key === 'description')
   const [open, setOpen] = useState(false)
   const pendingOpen = useTravelSectionsStore((s) => s.pendingOpen)
   const consumeOpen = useTravelSectionsStore((s) => s.consumeOpen)
@@ -110,6 +114,13 @@ const TravelSectionsSheet: React.FC<Props> = ({ links, activeSection, onNavigate
     },
     [onNavigate]
   )
+
+  const handleArticleSearch = useCallback((event?: PressEvent) => {
+    if (!readingTarget || !requestArticleReadingSearch(readingTarget.articleId, readingTarget.path)) return
+    // One existing section transaction dismisses the modal and reveals the
+    // authored body. Its reading controller consumes the scoped intent.
+    handleNavigate('description', event)
+  }, [handleNavigate, readingTarget])
 
   const handleClose = useCallback((event?: PressEvent) => {
     event?.stopPropagation?.()
@@ -421,6 +432,20 @@ const TravelSectionsSheet: React.FC<Props> = ({ links, activeSection, onNavigate
               contentContainerStyle={styles.list}
               showsVerticalScrollIndicator={Platform.OS === "web"}
             >
+              {canSearchArticle ? (
+                <Pressable
+                  testID="travel-sections-search-article"
+                  onPress={handleArticleSearch}
+                  accessibilityRole="button"
+                  accessibilityLabel={i18nT('travel:readingTools.find')}
+                  style={({ pressed }) => [styles.item, pressed && styles.itemPressed, { minHeight: 44 }]}
+                >
+                  <View style={styles.itemLeft}>
+                    <Feather name="search" size={18} color={colors.textMuted} />
+                    <Text style={styles.itemText}>{i18nT('travel:readingTools.find')}</Text>
+                  </View>
+                </Pressable>
+              ) : null}
               {grouped.map(({ key, icon, label, meta, divider, groupLabel }) => {
                 const isActive = key === activeSection
                 return (

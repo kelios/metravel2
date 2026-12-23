@@ -4,6 +4,10 @@ let createElement: typeof React.createElement
 let testDom: typeof import('@testing-library/react/pure')
 let TravelRouteTasks: typeof import('@/components/games/TravelRouteTasks').default
 let progressStore: typeof import('@/stores/gameProgressStore').useGameProgressStore
+const mockOpenMap = jest.fn(async (_url: string) => true)
+jest.mock('@/utils/externalLinks', () => ({ ...jest.requireActual('@/utils/externalLinks'), openExternalUrlInNewTab: (url: string) => mockOpenMap(url) }))
+jest.mock('@/utils/games/gameProgressSync', () => ({ ...jest.requireActual('@/utils/games/gameProgressSync'), acquireGameProgressSync: () => () => undefined }))
+jest.mock('@/components/ui/LinkPressable', () => ({ __esModule: true, default: ({href,children}: {href:string;children:React.ReactNode}) => require('react').createElement('a',{href},children) }))
 
 beforeAll(() => {
   jest.resetModules()
@@ -17,21 +21,26 @@ beforeAll(() => {
   require('@/stores/authStore').useAuthStore.setState({ authReady: true, isAuthenticated: false, userId: null })
 })
 jest.mock('@/components/games/gamesMedia', () => ({
-  useGamesMediaManifest: () => ({ data: { routeTasks: [1, 2].map(travelId =>
+  useGamesMediaManifest: () => ({ data: { routeTasks: [1, 2, 201].map(travelId =>
     ({ id: 'edition', travelId, locale: 'ru', dataUrl: '/tasks.json' })) } }),
-  useRouteTasks: () => ({ data: [
+  useRouteTasks: (edition: {travelId:number}) => ({ data: edition.travelId === 201 ? [
+    {id:'castle-silhouette',pointId:5246,title:'Synthetic first',instruction:'Observe'},
+    {id:'castle-postcard',pointId:5247,title:'Synthetic second',instruction:'Observe'},
+    {id:'facade-rhythm',pointId:5250,title:'Synthetic third',instruction:'Observe'},
+    {id:'craftsman-detail',pointId:5253,title:'Synthetic fourth',instruction:'Observe'},
+  ] : [
     { id: 'one', pointId: 1, title: 'Find the gate', instruction: 'Look up' },
     { id: 'two', pointId: 2, title: 'Find the tower', instruction: 'Look down' },
   ] }),
 }))
 jest.mock('@/i18n/LocaleProvider', () => ({
   ...jest.requireActual('@/i18n/LocaleProvider'),
-  useTranslation: () => ({ t: (key: string) => key }),
+  useTranslation: () => ({ t: (key: string, values?: {value?:string;name?:string}) => [key, values?.value, values?.name].filter(v=>v!==undefined).join(' ') }),
 }))
 
 const points = [{ id: 1, name: 'Gate' }, { id: 2, name: 'Tower' }]
 
-beforeEach(() => progressStore.setState({ byOwner: {} }))
+beforeEach(() => { progressStore.setState({ byOwner: {} }); mockOpenMap.mockClear(); require('@/stores/authStore').useAuthStore.setState({authReady:true,isAuthenticated:false,userId:null}) })
 afterEach(() => { testDom.cleanup(); window.localStorage.clear(); window.sessionStorage.clear() })
 
 /** Раскрывает остановку (кнопка с `aria-expanded`) и возвращает запросы внутри неё. */
@@ -110,4 +119,53 @@ it('picks up progress written by another tab instead of overwriting it with a st
   const saved = JSON.parse(window.localStorage.getItem('game-progress-storage')!).state.byOwner.guest
   expect(saved.activities['quiz:poland']).toMatchObject({ status: 'completed', bestScore: 3 })
   expect(saved.routeTasks).toEqual({ '1:two': 'skipped', '1:one': 'done' })
+})
+
+const article201Points = [
+  {id:5246,name:'',address:'Synthetic Nesvizh',coord:'53.22,26.69'},
+  {id:5247,name:'',address:'Synthetic Mir',coord:'53.45,26.47'},
+  {id:5250,name:'',address:'Synthetic church',coord:'53.21,26.68'},
+  {id:5253,name:'',address:'Synthetic craft',coord:',26.68'},
+]
+
+it('summarizes arbitrary stop order and restored guest marks without leaking another owner (#4569)', async () => {
+  const {render,screen,fireEvent,act} = testDom
+  const auth = require('@/stores/authStore').useAuthStore
+  const view = render(createElement(TravelRouteTasks,{travelId:201,points:article201Points}))
+  await screen.findByText('gamesStatic:routeTaskSummaryRemaining 4')
+  fireEvent.click(stop('Synthetic Mir').getByRole('button',{name:'gamesStatic:routeTaskDone'}))
+  fireEvent.click(stop('Synthetic Nesvizh').getByRole('button',{name:'gamesStatic:routeTaskDone'}))
+  fireEvent.click(stop('Synthetic church').getByRole('button',{name:'gamesStatic:skip'}))
+  expect(screen.getByText('gamesStatic:routeTaskSummaryDone 2')).toBeTruthy()
+  expect(screen.getByText('gamesStatic:routeTaskSummarySkipped 1')).toBeTruthy()
+  expect(screen.getByText('gamesStatic:routeTaskSummaryRemaining 1')).toBeTruthy()
+  view.unmount()
+  render(createElement(TravelRouteTasks,{travelId:201,points:article201Points}))
+  expect(await screen.findByText('gamesStatic:routeTaskSummaryDone 2')).toBeTruthy()
+  expect(screen.getByText('gamesStatic:routeTaskSummarySkipped 1')).toBeTruthy()
+  expect(screen.getByText('gamesStatic:routeTaskSummaryRemaining 1')).toBeTruthy()
+  act(()=>{ auth.setState({authReady:false,isAuthenticated:false,userId:null}) })
+  expect(screen.queryByText('gamesStatic:routeTaskSummaryDone 0')).toBeNull()
+  expect(screen.queryByText('gamesStatic:routeTaskSummaryDone 2')).toBeNull()
+  // No guest transfer in this test: owner isolation, not migration.
+  act(()=>{ progressStore.setState({byOwner:{u42:{activities:{},routeTasks:{'201:castle-postcard':'skipped'}},u43:{activities:{},routeTasks:{'201:craftsman-detail':'done'}}}}); auth.setState({authReady:true,isAuthenticated:true,userId:'42'}) })
+  expect(await screen.findByText('gamesStatic:routeTaskSummarySkipped 1')).toBeTruthy()
+  expect(screen.getByText('gamesStatic:routeTaskSummaryDone 0')).toBeTruthy()
+  expect(screen.getByText('gamesStatic:routeTaskSummaryRemaining 3')).toBeTruthy()
+})
+
+it('opens exact distinct bound point coordinates, refuses invalid point instead of guessing (#4570)', async () => {
+  const {render,fireEvent,waitFor} = testDom
+  render(createElement(TravelRouteTasks,{travelId:201,points:article201Points,articleHref:'/travels/synthetic-route'}))
+  const first = stop('Synthetic Nesvizh')
+  const second = stop('Synthetic Mir')
+  fireEvent.click(first.getByRole('button',{name:'gamesStatic:routeTaskMapFor Synthetic Nesvizh'}))
+  fireEvent.click(second.getByRole('button',{name:'gamesStatic:routeTaskMapFor Synthetic Mir'}))
+  await waitFor(()=>expect(mockOpenMap).toHaveBeenCalledTimes(2))
+  expect(mockOpenMap).toHaveBeenNthCalledWith(1,'https://www.google.com/maps/search/?api=1&query=53.22,26.69')
+  expect(mockOpenMap).toHaveBeenNthCalledWith(2,'https://www.google.com/maps/search/?api=1&query=53.45,26.47')
+  const invalid = stop('Synthetic craft')
+  expect(invalid.queryByRole('button',{name:/routeTaskMapFor/})).toBeNull()
+  expect(invalid.getByText('gamesStatic:routeTaskMapUnavailable')).toBeTruthy()
+  expect(invalid.getByRole('link',{name:'gamesStatic:routeArticle'}).getAttribute('href')).toBe('/travels/synthetic-route')
 })

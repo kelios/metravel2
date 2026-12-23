@@ -299,6 +299,23 @@ describe('travel wizard validation', () => {
       expect(validatePeople(5)).toBeNull();
     });
 
+    it('rejects noninteger or partial numeric values without requiring optional fields', () => {
+      for (const [validator, valid, field] of [
+        [validateYear, '2025', 'year'],
+        [validateDays, '2', 'number_days'],
+        [validatePeople, '2', 'number_peoples'],
+      ] as const) {
+        expect(validator(valid)).toBeNull();
+        expect(validator(`  ${valid}  `)).toBeNull();
+        expect(validator(null)).toBeNull();
+        expect(validator('  ')).toBeNull();
+        for (const invalid of [`${valid}abc`, `${valid}.5`, `${valid}.0`, `${valid}e0`, '0x10', 'Infinity',
+          'NaN', '９', Number(valid) + 0.5, Infinity, NaN, Number.MAX_SAFE_INTEGER + 1]) {
+          expect(validator(invalid)?.field).toBe(field);
+        }
+      }
+    });
+
     it('validateYouTubeLink: ignores empty value and validates format', () => {
       expect(validateYouTubeLink(undefined)).toBeNull();
       expect(validateYouTubeLink('')).toBeNull();

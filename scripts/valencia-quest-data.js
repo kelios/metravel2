@@ -17,7 +17,7 @@ module.exports = [
             lng: -0.38408,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'citywalk', 'architecture', 'culture', 'urban-symbols', 'tower', 'unesco', 'religion', 'food'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'architecture', 'culture', 'urban-symbols', 'tower', 'unesco', 'religion', 'food'],
             pet_friendly: true,
         },
         storage_key: 'quest_valencia_grail_bat_v1',

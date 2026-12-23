@@ -1,8 +1,9 @@
-import { Fragment, type ReactNode } from 'react'
-import { Platform, StyleSheet, View } from 'react-native'
+import { Fragment, useState, type ReactNode } from 'react'
+import { Platform, StyleSheet, TextInput, View } from 'react-native'
 
 import NavigationIcon from '@/components/layout/NavigationIcon'
 import Button from '@/components/ui/Button'
+import ButtonGroup from '@/components/ui/ButtonGroup'
 import Chip from '@/components/ui/Chip'
 import EdgeFadeScrollRow from '@/components/ui/EdgeFadeScrollRow'
 import { Body, Heading } from '@/components/ui/Typography'
@@ -13,9 +14,13 @@ import { formatInteger } from '@/i18n'
 import { useTranslation } from '@/i18n/LocaleProvider'
 import { trackGameCatalogFilter, type GameCatalogFilterAction } from '@/utils/gameAnalytics'
 import { webAccessibilityProps } from '@/utils/webProps'
+import { shareOrCopy } from '@/utils/shareOrCopy'
+import { buildCanonicalUrl } from '@/utils/seo'
 import type { GameActivity } from './gameActivity'
 import {
   filterGameCatalog, GAME_CATALOG_AUDIENCES, GAME_CATALOG_SITUATIONS, visibleGameCatalogOptions,
+  GAME_CATALOG_MECHANIC_LABELS, visibleGameCatalogMechanics, hasGameCatalogFilters, gameCatalogHref,
+  MAX_GAME_CATALOG_QUERY, normalizeGameCatalogQuery,
   type GameCatalogFilters, type GameCatalogSituation,
 } from './gameCatalogFilters'
 
@@ -34,15 +39,32 @@ export type GameCatalogControlsLayout = 'sidebar' | 'row'
 
 type FilterGroup = { key: string; label: string; chips: ReactNode[] }
 
-export default function GameCatalogControls({ games, filters, count, onChange, layout = 'row' }: {
+export default function GameCatalogControls({ games, filters, count, onChange, layout = 'row', coverage = 'complete', onRetry }: {
   games: GameActivity[]
   filters: GameCatalogFilters
   count: number
   onChange: (filters: GameCatalogFilters) => void
   layout?: GameCatalogControlsLayout
+  coverage?: 'complete' | 'loading' | 'partial' | 'offline'
+  onRetry?: () => void
 }) {
   const { t } = useTranslation()
   const colors = useThemedColors()
+  const [sharing, setSharing] = useState(false)
+  const [notice, setNotice] = useState<'copied' | 'failed' | null>(null)
+  const shareSelection = async () => {
+    setSharing(true)
+    setNotice(null)
+    try {
+      const url = buildCanonicalUrl(gameCatalogHref(filters))
+      const result = await shareOrCopy({
+        web: { title: t('gamesStatic:catalogTitle'), url },
+        native: { message: url }, copyText: url,
+      })
+      setNotice(result === 'copied' ? 'copied' : result === 'failed' || result === 'unavailable' ? 'failed' : null)
+    } catch { setNotice('failed') }
+    finally { setSharing(false) }
+  }
   const labels = {
     'car': t('gamesStatic:catalogCar'),
     'walk': t('gamesStatic:catalogWalk'),
@@ -59,7 +81,8 @@ export default function GameCatalogControls({ games, filters, count, onChange, l
     'short': t('gamesStatic:catalogShort'),
   }
   const options = visibleGameCatalogOptions(games, filters)
-  const isFiltered = filters.audience || filters.situation || !!filters.options?.length
+  const isFiltered = hasGameCatalogFilters(filters)
+  const mechanics = visibleGameCatalogMechanics(games, filters.mechanic)
   const suggestions = GAME_CATALOG_SITUATIONS
     .filter(situation => situation !== filters.situation && filterGameCatalog(games, { situation }).length > 0)
     .slice(0, 2)
@@ -107,6 +130,25 @@ export default function GameCatalogControls({ games, filters, count, onChange, l
       )),
     },
   ]
+  if (mechanics.length > 0) {
+    groups.push({
+      key: 'mechanic', label: t('gamesStatic:catalogMechanic'),
+      chips: mechanics.map(mechanic => (
+        <Chip key={mechanic} label={t(GAME_CATALOG_MECHANIC_LABELS[mechanic])}
+          selected={filters.mechanic === mechanic}
+          webPressableProps={{ 'aria-pressed': filters.mechanic === mechanic }}
+          onPress={() => onChange({ ...filters, mechanic: filters.mechanic === mechanic ? undefined : mechanic })}
+        />
+      )),
+    })
+  }
+  groups.push({
+    key: 'sort', label: t('gamesStatic:catalogSort'),
+    chips: [<Chip key="duration" label={t('gamesStatic:catalogSortDuration')} selected={filters.sort === 'duration'}
+      webPressableProps={{ 'aria-pressed': filters.sort === 'duration' }}
+      onPress={() => onChange({ ...filters, sort: filters.sort === 'duration' ? undefined : 'duration' })}
+    />],
+  })
   if (options.length > 0) {
     groups.push({
       key: 'options',
@@ -128,16 +170,34 @@ export default function GameCatalogControls({ games, filters, count, onChange, l
     })
   }
 
+  const search = (
+    <TextInput testID="game-catalog-search" accessibilityLabel={t('gamesStatic:catalogSearch')}
+      placeholder={t('gamesStatic:catalogSearch')} placeholderTextColor={colors.textMuted}
+      value={filters.query ?? ''} maxLength={MAX_GAME_CATALOG_QUERY}
+      onChangeText={query => onChange({ ...filters, query: normalizeGameCatalogQuery(query) })}
+      autoCorrect={false} autoCapitalize="none" returnKeyType="search"
+      style={[styles.search, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
+    />
+  )
   const sidebar = layout === 'sidebar'
+  const summaryKey = coverage === 'loading' ? 'gamesStatic:catalogPartialLoading'
+    : coverage === 'partial' ? 'gamesStatic:catalogPartialError'
+      : coverage === 'offline' ? 'gamesStatic:catalogPartialOffline' : 'gamesStatic:catalogFound'
   const summary = (
     <>
       <View style={[styles.summary, sidebar && styles.summarySidebar]}>
-        <Body aria-live="polite" variant="strong">{t('gamesStatic:catalogFound', { count: formatInteger(count) })}</Body>
+        <Body aria-live="polite" variant="strong">{t(summaryKey, { count: formatInteger(count) })}</Body>
         {isFiltered && (
           <Button size="sm" variant="ghost" label={t('gamesStatic:catalogReset')} onPress={() => change({}, { filter: 'reset', value: 'all' })} />
         )}
       </View>
-      {count === 0 && isFiltered && (
+      <ButtonGroup>
+        <Button size="sm" variant="soft" label={t('gamesStatic:catalogShare')} loading={sharing}
+          onPress={() => { void shareSelection() }} />
+        {coverage === 'partial' && onRetry && <Button size="sm" variant="secondary" label={t('gamesStatic:retry')} onPress={onRetry} />}
+      </ButtonGroup>
+      {notice && <Body aria-live="polite" variant="small">{t(notice === 'copied' ? 'gamesStatic:shareCopied' : 'gamesStatic:shareFailed')}</Body>}
+      {coverage === 'complete' && count === 0 && isFiltered && (
         <View style={styles.stack}>
           <Body>{t('gamesStatic:catalogNoMatches')}</Body>
           <View style={styles.wrap}>
@@ -154,6 +214,7 @@ export default function GameCatalogControls({ games, filters, count, onChange, l
   if (sidebar) {
     return (
       <View style={styles.sidebar}>
+        {search}
         {groups.map(group => (
           <View key={group.key} style={styles.group}>
             <Heading level={2} style={styles.groupTitle}>{group.label}</Heading>
@@ -167,6 +228,7 @@ export default function GameCatalogControls({ games, filters, count, onChange, l
 
   return (
     <View style={styles.stack}>
+      {search}
       {/* Затухание у края — единственная подсказка, что строка листается дальше. */}
       <EdgeFadeScrollRow
         contentContainerStyle={styles.rowContent}
@@ -196,6 +258,7 @@ export default function GameCatalogControls({ games, filters, count, onChange, l
 
 const styles = StyleSheet.create({
   stack: { gap: spacing.sm },
+  search: { borderWidth: 1, borderRadius: DESIGN_TOKENS.radii.md, minHeight: 44, paddingHorizontal: spacing.sm, fontSize: DESIGN_TOKENS.typography.sizes.md },
   sidebar: { gap: spacing.md },
   group: { gap: spacing.xs },
   groupTitle: { fontSize: DESIGN_TOKENS.typography.sizes.md, lineHeight: 22 },

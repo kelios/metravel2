@@ -3,6 +3,7 @@ import { useInfiniteQuery, useQueryClient, type InfiniteData, type QueryObserver
 import { fetchTravels, fetchRandomTravels, type CatalogPageStage } from '@/api/travelListQueries';
 import { queryKeys } from '@/api/queryKeys';
 import { blockHiddenCount, isLastPageEmptiedByBlock, servedPageLength } from '@/api/blockSensitiveShapes';
+import { getCatalogMatchScopeKey, getNoCatalogMatchScope, subscribeCatalogMatchScope, subscribeNoCatalogMatchScope } from '@/utils/catalogMatchScope';
 import { useQueryOwner } from '@/hooks/useQueryOwner';
 import type { Travel } from '@/types/types';
 import {
@@ -98,19 +99,24 @@ function useBaseTravelData(
 ): UseListTravelDataReturn {
   const queryClient = useQueryClient();
   const owner = useQueryOwner();
+  const wantsProof = queryParams.include_match_reason === 1;
+  const matchScopeKey = useSyncExternalStore(wantsProof ? subscribeCatalogMatchScope : subscribeNoCatalogMatchScope,
+    wantsProof ? getCatalogMatchScopeKey : getNoCatalogMatchScope, getNoCatalogMatchScope);
+  const freshProof = wantsProof && matchScopeKey !== null;
   const [isRefreshing, setIsRefreshing] = useState(false);
   const isNumbered = numberedCatalogPage !== undefined;
   const perPage = isNumbered ? SEARCH_CATALOG_PAGE_SIZE : PER_PAGE;
 
   const queryParamsStringified = useMemo(() => {
     const sorted = Object.keys(queryParams)
+      .filter(key => key !== 'include_match_reason' || freshProof)
       .sort()
       .reduce<Record<string, any>>((acc, key) => {
         acc[key] = queryParams[key];
         return acc;
       }, {});
     return JSON.stringify(sorted);
-  }, [queryParams]);
+  }, [queryParams, freshProof]);
 
   const queryKey = useMemo(
     () => [
@@ -121,10 +127,11 @@ function useBaseTravelData(
         search: search.trim(),
         params: queryParamsStringified,
         owner,
+        ...(freshProof ? { matchScopeKey } : {}),
         ...(relaxCatalog ? { relaxation: 'auto' } : {}),
       },
     ],
-    [queryKeyPrefix, search, queryParamsStringified, owner, relaxCatalog, perPage, isNumbered, numberedCatalogPage],
+    [queryKeyPrefix, search, queryParamsStringified, owner, relaxCatalog, perPage, isNumbered, numberedCatalogPage, freshProof, matchScopeKey],
   );
 
   const queryParamsForFetch = useMemo(
@@ -148,16 +155,18 @@ function useBaseTravelData(
     queryFn: ({ pageParam, signal }) => {
       const page = typeof pageParam === 'number' ? pageParam : pageParam.page;
       const catalogStage = typeof pageParam === 'number' ? undefined : pageParam.catalogStage;
-      return fetchFn(page, perPage, search.trim(), queryParamsForFetch, { signal, relaxCatalog, catalogStage });
+      return fetchFn(page, perPage, search.trim(), queryParamsForFetch, { signal, relaxCatalog, catalogStage, ...(freshProof ? { catalogMatchScopeKey: matchScopeKey } : {}) });
     },
     enabled: isQueryEnabled,
     initialPageParam: ((numberedCatalogPage ?? 1) - 1) as TravelPageParam,
     getNextPageParam: isNumbered && !(numberedCatalogPage === 1 && continueFirstCatalogPage)
       ? () => undefined
       : getNextTravelPage,
-    staleTime: STALE_TIME.TRAVELS,
-    gcTime: GC_TIME.TRAVELS,
-    refetchOnMount: QUERY_CONFIG.REFETCH_ON_MOUNT,
+    // Lexical evidence is fresh and owner-keyed in memory, never retained after observation.
+    ...(freshProof ? { retry: false } : {}),
+    staleTime: freshProof ? 0 : STALE_TIME.TRAVELS,
+    gcTime: freshProof ? 0 : GC_TIME.TRAVELS,
+    refetchOnMount: freshProof ? 'always' : QUERY_CONFIG.REFETCH_ON_MOUNT,
     refetchOnWindowFocus: QUERY_CONFIG.REFETCH_ON_WINDOW_FOCUS,
   });
 

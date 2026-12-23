@@ -626,4 +626,25 @@ describe('ArticleEditor.web link', () => {
 
     createElementSpy.mockRestore();
   });
+
+  it('rejects a stale opened link command after the editor text changes, and restores selection on a new cancel (#5219)', async () => {
+    const ArticleEditor = (await import('@/components/article/ArticleEditor.web')).default;
+    (globalThis as any).__quillSelection__ = { index: 6, length: 5 };
+    const page = await render(<ArticleEditor content="hello world" onChange={jest.fn()} />);
+    await waitFor(() => expect(page.getByTestId('quill-mock')).toBeTruthy());
+    const editor = (globalThis as any).__quillEditor__;
+    const handler = (globalThis as any).__quillProps__.modules.toolbar.handlers.link;
+    await act(async () => handler.call({ quill: editor }, true));
+    await fireEvent.changeText(page.getByPlaceholderText('https://...'), 'https://example.test');
+    editor.root.innerHTML = 'other world';
+    await fireEvent.press(page.getByLabelText('Сохранить'));
+    expect(editor.formatText).not.toHaveBeenCalled();
+    expect(editor.insertText).not.toHaveBeenCalled();
+    await act(async () => handler.call({ quill: editor }, true));
+    await waitFor(() => expect(page.getByPlaceholderText('https://...')).toBeTruthy());
+    await fireEvent.press(page.getByLabelText('Отмена'));
+    expect(editor.setSelection).toHaveBeenCalledWith({ index: 6, length: 5 }, 'silent');
+    expect(editor.focus).toHaveBeenCalled();
+    (globalThis as any).__quillSelection__ = null;
+  });
 });

@@ -4,7 +4,7 @@
  * `colors`/`statuses`/`sortBy`/`sortOrder` сервер молча игнорировал.
  */
 jest.mock('@/api/client', () => ({
-  apiClient: { get: jest.fn() },
+  apiClient: { get: jest.fn(), request: jest.fn(), delete: jest.fn(), patch: jest.fn() },
 }));
 
 jest.mock('@/i18n', () => ({ translate: (k: string) => k }));
@@ -71,6 +71,29 @@ describe('buildPointsEndpoint (#3130 2а)', () => {
     expect(params.get('categories')).toBe('7');
     expect(params.has('page')).toBe(false);
     expect(params.has('perPage')).toBe(false);
+  });
+
+  it('passes the captured guard to the actual dedicated pin GET and rechecks after response', async () => {
+    const mockedRequest = apiClient.request as jest.Mock;
+    const beforeFetch = jest.fn();
+    mockedRequest.mockImplementationOnce(async (_endpoint, options) => {
+      options.beforeFetch();
+      return { results: [{ id: 1 }] };
+    });
+    expect(await userPointsApi.getAllPins(undefined, beforeFetch)).toEqual([{ id: 1 }]);
+    expect(mockedRequest).toHaveBeenCalledWith(
+      expect.stringContaining('fields=pins'), { method: 'GET', beforeFetch, scopedMutation: true }, 30000,
+    );
+    expect(beforeFetch).toHaveBeenCalledTimes(2);
+    expect(mockedGet).not.toHaveBeenCalled();
+  });
+
+  it('bulk destructive and edit requests carry the required scoped transport guard', async () => {
+    const beforeFetch = jest.fn();
+    await userPointsApi.purgePoints(beforeFetch);
+    expect(apiClient.delete).toHaveBeenCalledWith('/user-points/purge/', undefined, { beforeFetch, scopedMutation: true });
+    await userPointsApi.bulkUpdatePoints([1, 2], { color: 'red' }, beforeFetch);
+    expect(apiClient.patch).toHaveBeenCalledWith('/user-points/bulk-update/', { pointIds: [1, 2], updates: {color: 'red'} }, undefined, { beforeFetch, scopedMutation: true });
   });
 
   it('getPointsByIds шлёт ids через запятую, без дублей, пачками по USER_POINTS_IDS_MAX (#3172)', async () => {

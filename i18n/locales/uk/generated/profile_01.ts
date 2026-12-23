@@ -1,4 +1,7 @@
 export const profileGenerated1 = {
+  "draftUpdatedAt.label": "Змінено: {{date}}",
+  "draftUpdatedAt.unknown": "Дата зміни невідома",
+
   "app.privacy_settings.kto_vidit_vash_kontent_6ccfac25": "Хто бачить ваш контент",
   "app.privacy_settings.nastroyki_privatnosti_metravel_8e4a01fc": "Налаштування приватності | MeTravel",
   "app.privacy_settings.nazad_577dbd9b": "Назад",

@@ -21,6 +21,7 @@ interface SimpleMultiSelectProps {
   labelField: string;
   valueField: string;
   placeholder?: string;
+  triggerAccessibilityLabel?: string;
   searchPlaceholder?: string;
   search?: boolean;
   style?: StyleProp<ViewStyle>;
@@ -44,6 +45,7 @@ export const SimpleMultiSelect: React.FC<SimpleMultiSelectProps> = ({
   labelField,
   valueField,
   placeholder = i18nT('shared:components.forms.SimpleMultiSelect.vyberite_e8f53759'),
+  triggerAccessibilityLabel,
   searchPlaceholder = i18nT('shared:components.forms.SimpleMultiSelect.poisk_2a7a56c6'),
   search = true,
   style,
@@ -310,7 +312,7 @@ export const SimpleMultiSelect: React.FC<SimpleMultiSelectProps> = ({
           onPress={handleOpen}
           disabled={disabled}
           accessibilityRole="button"
-          accessibilityLabel={i18nT('shared:components.forms.SimpleMultiSelect.otkryt_vybor_1a60a3a2')}
+          accessibilityLabel={triggerAccessibilityLabel ?? i18nT('shared:components.forms.SimpleMultiSelect.otkryt_vybor_1a60a3a2')}
         >
           <Feather
             name={isOpen ? 'chevron-up' : 'chevron-down'}

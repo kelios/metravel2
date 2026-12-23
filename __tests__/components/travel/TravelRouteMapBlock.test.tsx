@@ -1,6 +1,8 @@
 import { act, render, screen } from '@testing-library/react-native'
 
 import { TravelRouteMapBlock } from '@/components/travel/details/sections/TravelRouteMapBlock.tsx'
+import { TravelRouteMapBlock as NativeTravelRouteMapBlock } from '@/components/travel/details/sections/TravelRouteMapBlock.native'
+import type { TravelRouteMapBlockProps } from '@/components/travel/details/sections/travelRouteMapBlockTypes'
 
 const mockTravelMap = jest.fn((_props: any) => null)
 const mockToggleableMap = jest.fn(({ children }: any) => children)
@@ -35,14 +37,13 @@ jest.mock('@/components/travel/details/hooks/useTravelRouteMapBlockModel', () =>
   useTravelRouteMapBlockModel: (...args: any[]) => mockUseTravelRouteMapBlockModel(...args),
 }))
 
-const baseProps = {
+const baseProps: TravelRouteMapBlockProps = {
   downloadingRouteId: null,
   handleDownloadRoute: jest.fn(),
   handleMapOpenChange: jest.fn(),
   hasMapData: true,
   highlightedPoint: null,
   isLoading: false,
-  isMobileWeb: false,
   isRoutePreviewLoading: false,
   keyPointLabels: { startName: 'Старт' },
   mapOpenTrigger: 0,
@@ -51,10 +52,10 @@ const baseProps = {
   routeFilePoints: [],
   routePreviewItems: [
     {
-      file: { id: 1 },
+      file: { id: 1, original_name: 'route.gpx', ext: 'gpx' },
       label: 'Маршрут',
       color: '#123456',
-      preview: { linePoints: [{ coord: '53.9,27.56' }, { coord: '52.1,23.7' }] },
+      preview: { linePoints: [{ coord: '53.9,27.56' }, { coord: '52.1,23.7' }], elevationProfile: [] },
     },
   ],
   shouldForceRenderMap: false,
@@ -115,7 +116,7 @@ describe('TravelRouteMapBlock', () => {
           key: 'route-profile-1-0',
           title: 'Профиль высот: Маршрут',
           lineColor: '#123456',
-          preview: { linePoints: [{ coord: '53.9,27.56' }, { coord: '52.1,23.7' }] },
+          preview: { linePoints: [{ coord: '53.9,27.56' }, { coord: '52.1,23.7' }], elevationProfile: [] },
           onDownloadTrack: jest.fn(),
           isDownloadPending: false,
           keyPointLabels: { startName: 'Старт' },
@@ -126,9 +127,9 @@ describe('TravelRouteMapBlock', () => {
     })
   })
 
-  it('renders interactive map branch with route lines and elevation profiles', async () => {
+  it.each([TravelRouteMapBlock, NativeTravelRouteMapBlock])('renders interactive map branch with route lines and elevation profiles for both typed renderers', async Block => {
     const onPointSelect = jest.fn()
-    await render(<TravelRouteMapBlock {...baseProps} selectedPointId={1} onPointSelect={onPointSelect} />)
+    await render(<Block {...baseProps} selectedPointId={1} onPointSelect={onPointSelect} />)
 
     await act(async () => {
       await Promise.resolve()

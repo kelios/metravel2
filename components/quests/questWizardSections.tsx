@@ -499,6 +499,17 @@ export function QuestFinalePanel({
   headerInContentFlow?: boolean
 }) {
   const { t } = useTranslation()
+  const [completionTimedOut, setCompletionTimedOut] = React.useState(false)
+  const [retryAttempt, setRetryAttempt] = React.useState(0)
+  const hasGuestGate = Boolean(guestGate)
+  React.useEffect(() => {
+    setCompletionTimedOut(false)
+    if (completionState !== 'pending' || questCompleted || hasGuestGate) return
+    // Allow the debounced server save (2s) and normal network round-trip.
+    const timer = setTimeout(() => setCompletionTimedOut(true), 10000)
+    return () => clearTimeout(timer)
+  }, [completionState, questCompleted, questId, hasGuestGate, retryAttempt])
+  const retryAllowed = completionState === 'rejected' || completionTimedOut
   const mediaKey = `${questId ?? questNumericId ?? ''}:${videoUri ?? (typeof finale.video === 'string' ? finale.video : finale.video?.uri) ?? ''}:${posterUri ?? (typeof finale.poster === 'string' ? finale.poster : finale.poster?.uri) ?? ''}`
   const mediaVisit = React.useRef({ key: mediaKey, revision: 0 })
   if (mediaVisit.current.key !== mediaKey) {
@@ -537,16 +548,22 @@ export function QuestFinalePanel({
               <Text style={styles.completionText} accessibilityLiveRegion="polite">
                 {completionState === 'rejected'
                   ? i18nT('quests:components.quests.questWizardSections.completionRejected')
-                  : i18nT('quests:components.quests.questWizardSections.completionPending')}
+                  : completionTimedOut
+                    ? i18nT('quests:components.quests.questWizardSections.completionTimeout')
+                    : i18nT('quests:components.quests.questWizardSections.completionPending')}
               </Text>
-              <ButtonGroup align="center">
+              {(onContinue || (retryAllowed && onRetryCompletion)) && <ButtonGroup align="center">
                 {onContinue ? <QuestFinaleContinueButton onContinue={onContinue} variant="outline" size="sm" /> : null}
-                <Button
+                {retryAllowed && onRetryCompletion && <Button
                   label={i18nT('quests:components.quests.questWizardSections.retryCompletion')}
-                  onPress={onRetryCompletion}
+                  onPress={() => {
+                    setCompletionTimedOut(false)
+                    setRetryAttempt(attempt => attempt + 1)
+                    onRetryCompletion()
+                  }}
                   testID="quest-finale-retry"
-                />
-              </ButtonGroup>
+                />}
+              </ButtonGroup>}
             </>
           )}
         </View>

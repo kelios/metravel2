@@ -17,7 +17,7 @@ module.exports = [
             lng: 49.106036,
             duration_min: 180,
             difficulty: 'easy',
-            tags: ['legend', 'citywalk', 'history', 'sculpture', 'culture', 'food'],
+            tags: ['first-visit', 'legend', 'citywalk', 'history', 'culture', 'food', 'architecture'],
             pet_friendly: false,
         },
         storage_key: 'quest_kazan_zilant_syuyumbike_v1',

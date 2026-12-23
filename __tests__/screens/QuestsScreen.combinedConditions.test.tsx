@@ -36,7 +36,7 @@ jest.mock('@/hooks/useResponsive', () => ({
 }));
 jest.mock('@/screens/tabs/QuestsContentPanel', () => (props: ContentProps) => {
     mockContentProps = props;
-    return null;
+    return props.facetsSlot ?? null;
 });
 
 const quest = (id: string, cityId: string, cityName: string, countryCode: string, tags: string[] = []): QuestMeta => ({
@@ -141,4 +141,28 @@ it('подборка сохраняет область карты, а выбор
     await waitFor(() => expect(mockContentProps.placeId).toBe('7'));
     expect(mockContentProps.isMapAreaActive).toBe(false);
     expect(mockContentProps.sliceId).toBe(KIDS_FILTER_ID);
+});
+
+it('intersects dog and 90-minute walking controls with country and kids theme, and resets all', async () => {
+    const original = [...mockQuests];
+    mockQuests.splice(0, mockQuests.length,
+        { ...original[0], tags: ['kids', 'citywalk'], petFriendly: true, durationMin: 90 },
+        { ...original[1], tags: ['citywalk'], petFriendly: true, durationMin: 60 },
+        { ...original[2], tags: ['kids', 'citywalk', 'ticket-required'], petFriendly: true },
+        { ...original[3], tags: ['kids', 'citywalk'], petFriendly: true });
+    try {
+        const screen = await render(<QuestsScreen />);
+        await waitFor(() => expect(mockContentProps.questsAll).toHaveLength(4));
+        await chooseKrakow(screen);
+        await act(async () => { mockContentProps.onShowKids?.(); });
+        await fireEvent.press(screen.getByTestId('quest-facet-dog'));
+        await fireEvent.press(screen.getByTestId('quest-facet-walk-90'));
+        await waitFor(() => expect(ids()).toEqual(['krakow-dragon-kids']));
+        expect(mockContentProps.facetsActive).toBe(true);
+        await fireEvent.press(screen.getByTestId('quest-facet-walk-60'));
+        await waitFor(() => expect(ids()).toEqual([]));
+        await act(async () => { await mockContentProps.onResetFilters(); });
+        await waitFor(() => expect(ids()).toHaveLength(4));
+        expect(mockContentProps.facetsActive).toBe(false);
+    } finally { mockQuests.splice(0, mockQuests.length, ...original); }
 });

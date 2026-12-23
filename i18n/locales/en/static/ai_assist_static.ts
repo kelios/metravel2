@@ -109,6 +109,7 @@ export const aiAssistStaticResources = {
   "author.suggestLead": "Suggest a lead",
   "author.suggestMeta": "Suggest an SEO description",
   "author.tooShort": "The assistant works once the description has at least {{min}} characters — now {{count}}.",
+  "author.stale": "The source text changed. Request new suggestions.",
   "author.loading": "Reading the text and preparing variants…",
   "author.variantsTitle": "Title variants",
   "author.variantsLead": "Lead variants",

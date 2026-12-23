@@ -1,4 +1,4 @@
-import { isBareMediaEndpointUrl, normalizeMediaUrl, toLegacyResizePath } from '@/utils/mediaUrl';
+import { isPrivateOrLocalHost, isBareMediaEndpointUrl, normalizeMediaUrl, toLegacyResizePath } from '@/utils/mediaUrl';
 
 describe('normalizeMediaUrl', () => {
   it('returns empty string for null/undefined/empty', () => {
@@ -262,3 +262,15 @@ describe('toLegacyResizePath', () => {
     ).toBeNull();
   });
 });
+
+describe('shared private/local media host classification', () => {
+  it.each([
+    ['localhost', true], [' LOCALHOST ', true], ['127.0.0.1', true],
+    ['10.0.0.1', true], ['192.168.0.1', true], ['172.16.0.1', true],
+    ['172.29.2.3', true], ['172.31.0.1', true], ['172.15.0.1', false],
+    ['172.32.0.1', false], ['127.0.0.2', false], ['::1', false],
+    ['example.com', false], ['metravel.by', false], ['', false],
+  ])('preserves current host policy for %s', (host, expected) => {
+    expect(isPrivateOrLocalHost(host)).toBe(expected)
+  })
+})

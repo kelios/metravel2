@@ -36,7 +36,7 @@ module.exports = [
             lng: 24.11071,
             duration_min: 90,
             difficulty: 'easy',
-            tags: ['citywalk', 'history', 'story', 'architecture'],
+            tags: ['for-locals', 'citywalk', 'history', 'story', 'architecture'],
             pet_friendly: true,
         },
         storage_key: 'quest_riga_cinema_v1',

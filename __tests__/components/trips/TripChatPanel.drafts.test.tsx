@@ -1,17 +1,18 @@
 import React from 'react'
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native'
 import { QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react-query'
-import { TripChatPanel } from '@/components/trips/chat/TripChatPanel'
+import { TripChatPanel, tripChatDateLabel } from '@/components/trips/chat/TripChatPanel'
 import type { TripChatMessage, TripChatThread } from '@/api/tripChat'
 import { queryKeys } from '@/api/queryKeys'
+import { i18n } from '@/i18n'
 
-const mockAuth = { isAuthenticated: true, userId: '1' }
+const mockAuth = { authReady: true, isAuthenticated: true, userId: '1' }
 const mockSend = jest.fn()
 const mockRead = jest.fn()
 const mockThreads = jest.fn()
 const mockMessages = jest.fn()
 jest.mock('@/stores/authStore', () => ({
-  useAuthStore: Object.assign((selector: (s: typeof mockAuth) => unknown) => selector(mockAuth), { getState: () => mockAuth }),
+  useAuthStore: Object.assign((selector: (s: typeof mockAuth) => unknown) => selector(mockAuth), { getState: () => mockAuth, subscribe: () => () => {} }),
   getAuthSessionGeneration: () => 0,
 }))
 jest.mock('@/api/userSafety', () => require('../../helpers/contentSafetyMocks').userSafetyApiMock)
@@ -22,7 +23,8 @@ jest.mock('@/api/tripChat', () => ({
     beforeFetch?.()
     return mockSend(input)
   },
-  markTripChatRead: (threadId: number, lastId: number, beforeFetch: () => void) => {
+  markTripChatRead: (threadId: number, lastId: number, beforeFetch: () => void, expectedOwner: string) => {
+    expect(expectedOwner).toBe(mockAuth.userId)
     beforeFetch()
     return mockRead(threadId, lastId)
   },
@@ -242,4 +244,56 @@ it('#4712 suppresses repeated forbidden receipt and keeps watermarks per thread'
   await waitFor(() => expect(mockRead).toHaveBeenCalledTimes(2))
   expect(mockRead).toHaveBeenLastCalledWith(200, 8)
   await waitFor(() => expect(ui.client.getQueryData<TripChatThread>(queryKeys.tripChat('1', 100))?.unreadCount).toBe(0))
+})
+
+it('retires current read and hides history on owner mismatch without reconnect replay', async () => {
+  mockMessages.mockResolvedValue([item(8, 2, 'synthetic private row')])
+  mockRead.mockRejectedValueOnce(Object.assign(new Error('owner mismatch'), { status: 409 }))
+  const ui = await setup()
+  await waitFor(() => expect(mockRead).toHaveBeenCalledTimes(1))
+  await waitFor(() => expect(ui.queryByText('synthetic private row')).toBeNull())
+  await act(async () => { onlineManager.setOnline(false); onlineManager.setOnline(true) })
+  expect(mockRead).toHaveBeenCalledTimes(1)
+  expect(ui.queryByLabelText(sendName)).toBeNull()
+})
+
+describe('group-chat calendar separators', () => {
+  it.each(['ru', 'be', 'uk', 'pl', 'en'] as const)('distinguishes days and years in %s, including midnight in the selected zone', locale => {
+    const before = tripChatDateLabel('2025-12-31T22:59:00Z', locale, 'Europe/Warsaw')
+    const after = tripChatDateLabel('2025-12-31T23:00:00Z', locale, 'Europe/Warsaw')
+    expect(before.dayKey).not.toBe(after.dayKey)
+    expect(before.full).not.toBe(after.full)
+    expect(after.dayKey).toContain('2026')
+    expect(tripChatDateLabel('invalid', locale).full).toBe('')
+  })
+  it('renders one separator per local day and different visible full timestamps', async () => {
+    const a = { ...item(1, 1, 'old'), createdAt: '2026-12-20T14:00:00Z' }
+    const b = { ...item(2, 1, 'new'), createdAt: '2026-12-21T14:00:00Z' }
+    const c = { ...item(3, 1, 'same day'), createdAt: '2026-12-21T15:00:00Z' }
+    mockMessages.mockResolvedValue([a, b, c])
+    const view = await setup()
+    expect(await view.findByTestId('trip-chat-day-1')).toBeTruthy()
+    expect(view.getByTestId('trip-chat-day-2')).toBeTruthy()
+    expect(view.queryByTestId('trip-chat-day-3')).toBeNull()
+    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
+    expect(view.getByText(tripChatDateLabel(a.createdAt, 'ru', timeZone).full)).toBeTruthy()
+    expect(view.getByText(tripChatDateLabel(b.createdAt, 'ru', timeZone).full)).toBeTruthy()
+  })
+  it('updates already retained message and separator labels on a language change', async () => {
+    const previous = i18n.language
+    const a = { ...item(1, 1, 'retained'), createdAt: '2026-12-20T14:00:00Z' }
+    mockMessages.mockResolvedValue([a])
+    try {
+      await act(async () => { await i18n.changeLanguage('ru') })
+      const view = await setup()
+      const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
+      await view.findByText(tripChatDateLabel(a.createdAt, 'ru', zone).full)
+      await act(async () => { await i18n.changeLanguage('pl') })
+      expect(view.getByTestId('trip-chat-day-1').props.children).toBe(tripChatDateLabel(a.createdAt, 'pl', zone).day)
+      expect(view.getByText(tripChatDateLabel(a.createdAt, 'pl', zone).full)).toBeTruthy()
+      expect(view.getByText('retained')).toBeTruthy()
+      await view.unmount()
+    } finally { await act(async () => { await i18n.changeLanguage(previous) }) }
+  })
+
 })

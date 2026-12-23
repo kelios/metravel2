@@ -17,7 +17,7 @@ module.exports = [
             lng: 23.663601,
             duration_min: 110,
             difficulty: "medium",
-            tags: ["history","citywalk","memorial","story"],
+            tags: ["city-event","history","citywalk","memorial","story"],
             pet_friendly: true,
         },
         storage_key: "quest_brest_fortress_v1",

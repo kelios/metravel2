@@ -1,5 +1,8 @@
 import React, { useMemo } from 'react'
 import { Platform, StyleSheet, View } from 'react-native'
+import { useIsFocused, usePathname } from 'expo-router'
+import { PublicSeriesSlot } from '@/components/travel/series/TravelSeriesSlots'
+import { resolveTravelPublicationStatus } from '@/utils/travelDraftStatus'
 
 import ShareButtons from '@/components/travel/ShareButtons'
 import CTASection from '@/components/travel/CTASection'
@@ -8,7 +11,7 @@ import TelegramDiscussionSection from '@/components/travel/TelegramDiscussionSec
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useThemedColors } from '@/hooks/useTheme'
 import type { Travel } from '@/types/types'
-import { getTravelCanonicalUrl } from '@/utils/travelSeo'
+import { buildIndexableTravelPath, getTravelCanonicalUrl } from '@/utils/travelSeo'
 
 import { useTravelDetailsStyles } from '../TravelDetailsStyles'
 import { translate as i18nT } from '@/i18n'
@@ -20,6 +23,12 @@ export const TravelDetailsFooterSection: React.FC<{ travel: Travel; isMobile: bo
 }) => {
   const styles = useTravelDetailsStyles()
   const colors = useThemedColors()
+  const focused = useIsFocused()
+  const pathname = usePathname()
+  const explicitlyFalse = (value: unknown) => value === false || value === 0 || value === '0' || value === 'false'
+  const canonicalPath = buildIndexableTravelPath(travel.slug)
+  const seriesEligible = resolveTravelPublicationStatus(travel) === 'published' && !explicitlyFalse(travel.publish)
+    && !explicitlyFalse(travel.moderation) && (Platform.OS !== 'web' || canonicalPath !== null && pathname?.replace(/\/$/, '') === canonicalPath)
   const footerStyles = useMemo(
     () =>
       StyleSheet.create({
@@ -70,6 +79,7 @@ export const TravelDetailsFooterSection: React.FC<{ travel: Travel; isMobile: bo
 
   return (
     <>
+      {seriesEligible ? <PublicSeriesSlot kind="travel" id={travel.id} active={focused} /> : null}
       <View
         testID="travel-details-telegram"
         accessibilityLabel={i18nT('travel:components.travel.details.sections.TravelDetailsFooterSection.obsuzhdenie_v_telegram_63bdc570')}

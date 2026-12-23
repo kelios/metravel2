@@ -33,6 +33,7 @@ import { useQuestServing } from '@/hooks/useQuestServing';
 import { usePublishQuestVersionNavigation } from '@/hooks/useQuestVersionNavigation';
 import QuestLocaleUnavailable from '@/components/quests/QuestLocaleUnavailable';
 import { buildPrintableQuestPublicUrl } from '@/utils/questPrintRequest';
+import { parseQuestPrintFormat, QUEST_PRINT_AUDIENCE_PARAM, QUEST_PRINT_NAVIGATION_PARAM, QUEST_PRINT_TEXT_PARAM } from '@/utils/questPrintOptions';
 import { buildQuestLocalePath, questServingAlternates, type QuestLocaleRoute, type QuestServingProjection } from '@/utils/questLocaleRouting';
 import { useQuestCompletionMeta } from '@/hooks/useQuestCompletionMeta';
 import { useThemedColors } from '@/hooks/useTheme';
@@ -128,6 +129,9 @@ export default function QuestByIdScreen({ route, publicProjection, publicStructu
     city?: string | string[];
     questId?: string | string[];
     [QUEST_PRINT_PARAM]?: string | string[];
+    [QUEST_PRINT_AUDIENCE_PARAM]?: string | string[];
+    [QUEST_PRINT_NAVIGATION_PARAM]?: string | string[];
+    [QUEST_PRINT_TEXT_PARAM]?: string | string[];
   }>();
   const cityId = route ? String(route.cityId) : getRouteParam(params.city);
   const questId = route?.questSlug ?? getRouteParam(params.questId);
@@ -358,6 +362,7 @@ export default function QuestByIdScreen({ route, publicProjection, publicStructu
     enabled: isFocused && Boolean(usableBundle) && isQuestPrintRequested(params[QUEST_PRINT_PARAM]),
     bundle: usableBundle,
     questUrl: printQuestUrl,
+    format: parseQuestPrintFormat(params[QUEST_PRINT_AUDIENCE_PARAM], params[QUEST_PRINT_NAVIGATION_PARAM], params[QUEST_PRINT_TEXT_PARAM]),
   });
   const showQuestSeo = isFocused && !offlinePrefix && !isQuestPrintRequested(params[QUEST_PRINT_PARAM]);
   const seo = useMemo(() => getQuestSeo(bundle, questId, isLoading), [bundle, isLoading, questId]);

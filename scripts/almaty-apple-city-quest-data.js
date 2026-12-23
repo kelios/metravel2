@@ -17,7 +17,7 @@ module.exports = [
             lng: 76.953136,
             duration_min: 165,
             difficulty: 'easy',
-            tags: ['citywalk', 'history', 'legend', 'architecture', 'culture', 'food'],
+            tags: ['first-visit', 'citywalk', 'history', 'legend', 'architecture', 'culture', 'food'],
         },
         storage_key: 'quest_almaty_apple_city_v1',
         intro: {

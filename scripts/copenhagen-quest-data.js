@@ -14,7 +14,7 @@ module.exports = [
             lng: 12.5683,
             duration_min: 240,
             difficulty: 'easy',
-            tags: ['citywalk', 'legend', 'fairytale', 'history', 'architecture', 'culture', 'sea', 'food'],
+            tags: ['first-visit', 'citywalk', 'legend', 'fairytale', 'history', 'architecture', 'culture', 'sea', 'food'],
             pet_friendly: true,
         },
         storage_key: 'quest_copenhagen_from_the_sea_v1',

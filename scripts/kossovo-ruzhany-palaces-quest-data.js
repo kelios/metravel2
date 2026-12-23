@@ -10,7 +10,7 @@ module.exports = [
             lng: 24.895943,
             duration_min: 180,
             difficulty: "medium",
-            tags: ["palace","history","roadtrip"],
+            tags: ["first-visit","palace","history","roadtrip"],
             pet_friendly: true,
         },
         storage_key: "quest_kossovo_ruzhany_v1",

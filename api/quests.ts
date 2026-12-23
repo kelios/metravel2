@@ -1,3 +1,4 @@
+import { buildNearLocationQuery } from '@/api/nearLocationQuery';
 // src/api/quests.ts
 // API модуль для работы с квестами через бэкенд
 import { apiClient, ApiError } from '@/api/client';
@@ -325,25 +326,7 @@ type NearLocationResponse<T> = {
     count: number;
 };
 
-function buildNearLocationQuery(params: NearLocationParams): string {
-    const search = new URLSearchParams();
-    const city = params.city?.trim();
-    const country = params.country?.trim();
-    const countryCode = params.country_code?.trim();
-    if (city) search.set('city', city);
-    if (country) search.set('country', country);
-    if (countryCode) search.set('country_code', countryCode);
-    if (typeof params.lat === 'number' && Number.isFinite(params.lat)) {
-        search.set('lat', String(params.lat));
-    }
-    if (typeof params.lng === 'number' && Number.isFinite(params.lng)) {
-        search.set('lng', String(params.lng));
-    }
-    if (typeof params.limit === 'number' && Number.isFinite(params.limit)) {
-        search.set('limit', String(params.limit));
-    }
-    return search.toString();
-}
+
 
 /**
  * Гео-рекомендации квестов рядом с локацией (score/distance считает бэкенд).
@@ -354,7 +337,7 @@ export async function fetchQuestsNearLocation(
     params: NearLocationParams,
     options?: { signal?: AbortSignal; locale?: string },
 ): Promise<ApiQuestNearLocation[]> {
-    const query = buildNearLocationQuery(params);
+    const query = buildNearLocationQuery(params, 'quest');
     const res = await apiClient.get<NearLocationResponse<ApiQuestNearLocation>>(
         withQuestLang(`/quests/near-location/${query ? `?${query}` : ''}`, options?.locale ?? getQuestContentLocale()),
         undefined,

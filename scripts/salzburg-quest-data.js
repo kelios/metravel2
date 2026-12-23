@@ -16,7 +16,7 @@ module.exports = [
             lng: 13.044,
             duration_min: 120,
             difficulty: 'easy',
-            tags: ['history', 'music', 'citywalk', 'architecture', 'sculpture', 'unesco', 'food'],
+            tags: ['first-visit', 'history', 'music', 'citywalk', 'architecture', 'sculpture', 'unesco', 'food'],
             pet_friendly: true,
         },
         storage_key: 'quest_salzburg_mozart_getreidegasse_v1',

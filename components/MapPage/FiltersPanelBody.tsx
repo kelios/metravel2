@@ -1,3 +1,4 @@
+import type { MapRadiusCategoryFacets } from '@/utils/mapRadiusCategoryFacets'
 import type { MapCitySelection, MapPlaceSearchFeedback, MapRouteSearchFeedback } from '@/types/mapUi'
 import React, { Suspense, useMemo } from 'react'
 import { Platform, ScrollView, Text, View } from 'react-native'
@@ -10,7 +11,7 @@ import Button from '@/components/ui/Button'
 import ButtonGroup from '@/components/ui/ButtonGroup'
 import { createCategoryLabelLookup, getCategoryName, type CategoryOption } from '@/components/MapPage/categoryName'
 import type { RoutePoint } from '@/types/route'
-import type { MapRouteAddressSelect } from '@/context/MapFiltersContext'
+import { useFilterNearby, useFilterMetrics, type MapRouteAddressSelect } from '@/context/MapFiltersContext'
 import type { ThemedColors } from '@/hooks/useTheme'
 import type { MapUiApi } from '@/types/mapUi'
 import { getNextRadiusOption, shouldShowMapEmptyState } from '@/components/MapPage/mapEmptyState'
@@ -41,6 +42,7 @@ interface FiltersPanelBodyProps {
   mode: 'radius' | 'route'
   filters: {
     categories: CategoryOption[]
+    staleUrlCategoryIds?: string[]
     categoryTravelAddress: CategoryOption[]
     radius: { id: string; name: string }[]
     address: string
@@ -55,6 +57,7 @@ interface FiltersPanelBodyProps {
   travelsData: { categoryName?: string; name?: string; address?: string }[]
   filteredTravelsData?: { categoryName?: string; name?: string; address?: string }[]
   resultsTotal?: number
+  categoryFacets?: MapRadiusCategoryFacets
   placeSearch?: MapPlaceSearchFeedback
   selectDepartureCity?: (city: MapCitySelection) => void
   overlayOptions?: { id: string; title: string }[]
@@ -77,10 +80,6 @@ interface FiltersPanelBodyProps {
   routingLoading?: boolean
   routingError?: string | boolean | null
   routeSearch?: MapRouteSearchFeedback
-  routeDistance?: number | null
-  routeDuration?: number | null
-  routeElevationGain?: number | null
-  routeElevationLoss?: number | null
   routePoints: RoutePoint[]
   onRemoveRoutePoint: (id: string) => void
   onClearRoute?: () => void
@@ -89,9 +88,51 @@ interface FiltersPanelBodyProps {
   onAddressSelect?: MapRouteAddressSelect
   onAddressClear?: (isStart: boolean) => void
   addressDrafts?: RouteAddressDrafts
-  userLocation?: { latitude: number; longitude: number } | null
-  onPlaceSelect?: (place: any) => void
 }
+
+const NearbyRecommendations = React.memo(function NearbyRecommendations({
+  styles, travelsData, transportMode, noPointsInRadius, radius,
+}: Pick<FiltersPanelBodyProps, 'styles' | 'travelsData' | 'transportMode'> & {
+  noPointsInRadius: boolean; radius: string
+}) {
+  const { userLocation, onPlaceSelect } = useFilterNearby()
+  if (!userLocation || !onPlaceSelect) return null
+  return (
+    <View style={styles.sectionCard} testID="filters-block-recommendations">
+      <View style={styles.blockHeader}>
+        <Text style={styles.blockTitle}>
+          {noPointsInRadius ? i18nT('map:components.MapPage.FiltersPanelBody.poprobuyte_ryadom_s_vami_d54afec3') : i18nT('map:components.MapPage.FiltersPanelBody.ryadom_s_vami_21c39476')}
+        </Text>
+        <Text style={styles.blockHint}>
+          {noPointsInRadius
+            ? i18nT('map:components.MapPage.FiltersPanelBody.esli_v_tekuschih_filtrah_pusto_pokazhem_bliz_13375bde')
+            : i18nT('map:components.MapPage.FiltersPanelBody.blizhayshie_tochki_v_tekuschem_radiuse_41544dd3')}
+        </Text>
+      </View>
+      <QuickRecommendations
+        places={travelsData}
+        userLocation={userLocation}
+        transportMode={transportMode}
+        onPlaceSelect={onPlaceSelect}
+        maxItems={RECOMMENDATIONS_MAX_ITEMS}
+        radiusKm={
+          noPointsInRadius
+            ? undefined
+            : radius
+              ? Number(radius)
+              : undefined
+        }
+      />
+    </View>
+  )
+})
+
+const ConnectedRouteSection = React.memo(function ConnectedRouteSection(
+  props: Omit<React.ComponentProps<typeof FiltersPanelRouteSection>, keyof ReturnType<typeof useFilterMetrics>>,
+) {
+  const metrics = useFilterMetrics()
+  return <FiltersPanelRouteSection {...props} {...metrics} />
+})
 
 const FiltersPanelBody: React.FC<FiltersPanelBodyProps> = ({
   ScrollComponent = ScrollView,
@@ -103,6 +144,7 @@ const FiltersPanelBody: React.FC<FiltersPanelBodyProps> = ({
   travelsData,
   filteredTravelsData = [],
   resultsTotal,
+  categoryFacets,
   placeSearch,
   selectDepartureCity,
   isMobile,
@@ -118,10 +160,6 @@ const FiltersPanelBody: React.FC<FiltersPanelBodyProps> = ({
   routingLoading,
   routingError,
   routeSearch,
-  routeDistance,
-  routeDuration,
-  routeElevationGain,
-  routeElevationLoss,
   routePoints,
   onRemoveRoutePoint,
   onClearRoute,
@@ -130,8 +168,6 @@ const FiltersPanelBody: React.FC<FiltersPanelBodyProps> = ({
   onAddressSelect,
   onAddressClear,
   addressDrafts,
-  userLocation,
-  onPlaceSelect,
   mapUiApi,
   enabledOverlays,
   onOverlayToggle,
@@ -142,8 +178,9 @@ const FiltersPanelBody: React.FC<FiltersPanelBodyProps> = ({
     return (Array.isArray(filterValue.categoryTravelAddress) ? filterValue.categoryTravelAddress : [])
       .map(getCategoryName)
       .filter(Boolean)
+      .filter(name => !filters.staleUrlCategoryIds?.includes(name))
       .map(labelOf)
-  }, [filterValue.categoryTravelAddress, filters.categoryTravelAddress])
+  }, [filterValue.categoryTravelAddress, filters.categoryTravelAddress, filters.staleUrlCategoryIds])
 
   // Расчёт вынесен в общий mapEmptyState: ту же логику переиспользует плашка
   // empty-state на самой карте (MapEmptyStateToast) при закрытой панели.
@@ -172,7 +209,6 @@ const FiltersPanelBody: React.FC<FiltersPanelBodyProps> = ({
   }, [isMobile, mode, selectedCategoryNames])
 
   const showMobileQuickRow = isMobile && mode === 'radius' && mobileQuickChips.length > 0
-  const showRecommendations = mode === 'radius' && userLocation && onPlaceSelect
 
   return (
     <ScrollComponent
@@ -183,6 +219,15 @@ const FiltersPanelBody: React.FC<FiltersPanelBodyProps> = ({
       keyboardShouldPersistTaps="handled"
       nestedScrollEnabled
     >
+      {mode === 'radius' && filters.staleUrlCategoryIds?.map(id => (
+        <View key={id} testID="map-stale-url-category">
+          <Text accessibilityLiveRegion="polite" style={styles.sectionHint}>
+            {i18nT('map:staleUrlCategory.notice', { id })}
+          </Text>
+          <Button variant="outline" label={i18nT('map:staleUrlCategory.remove', { id })}
+            onPress={() => onFilterChange('categoryTravelAddress', filterValue.categoryTravelAddress.map(getCategoryName).filter(name => name !== id))} />
+        </View>
+      ))}
       {showMobileQuickRow && (
         <View testID="filters-mobile-context">
           <View style={styles.mobileFiltersQuickRow} testID="filters-mobile-quick-row">
@@ -221,12 +266,13 @@ const FiltersPanelBody: React.FC<FiltersPanelBodyProps> = ({
             travelsData={travelsData}
             filteredTravelsData={filteredTravelsData}
             resultsTotal={resultsTotal}
+            categoryFacets={categoryFacets}
             placeSearch={placeSearch}
             selectDepartureCity={selectDepartureCity}
             onFilterChange={onFilterChange}
           />
         ) : (
-          <FiltersPanelRouteSection
+          <ConnectedRouteSection
             colors={colors}
             styles={styles}
             isMobile={isMobile}
@@ -238,10 +284,6 @@ const FiltersPanelBody: React.FC<FiltersPanelBodyProps> = ({
             routingLoading={routingLoading}
             routingError={routingError}
             routeSearch={routeSearch}
-            routeDistance={routeDistance}
-            routeDuration={routeDuration}
-            routeElevationGain={routeElevationGain}
-            routeElevationLoss={routeElevationLoss}
             routePoints={routePoints}
             onRemoveRoutePoint={onRemoveRoutePoint}
             onClearRoute={onClearRoute}
@@ -286,33 +328,9 @@ const FiltersPanelBody: React.FC<FiltersPanelBodyProps> = ({
           верхний тулбар / десктопный floating-control), чтобы не дублировать
           контролы оверлеев в двух местах. */}
 
-      {showRecommendations && (
-        <View style={styles.sectionCard} testID="filters-block-recommendations">
-          <View style={styles.blockHeader}>
-            <Text style={styles.blockTitle}>
-              {noPointsInRadius ? i18nT('map:components.MapPage.FiltersPanelBody.poprobuyte_ryadom_s_vami_d54afec3') : i18nT('map:components.MapPage.FiltersPanelBody.ryadom_s_vami_21c39476')}
-            </Text>
-            <Text style={styles.blockHint}>
-              {noPointsInRadius
-                ? i18nT('map:components.MapPage.FiltersPanelBody.esli_v_tekuschih_filtrah_pusto_pokazhem_bliz_13375bde')
-                : i18nT('map:components.MapPage.FiltersPanelBody.blizhayshie_tochki_v_tekuschem_radiuse_41544dd3')}
-            </Text>
-          </View>
-          <QuickRecommendations
-            places={travelsData}
-            userLocation={userLocation}
-            transportMode={transportMode}
-            onPlaceSelect={onPlaceSelect}
-            maxItems={RECOMMENDATIONS_MAX_ITEMS}
-            radiusKm={
-              noPointsInRadius
-                ? undefined
-                : filterValue.radius
-                  ? Number(filterValue.radius)
-                  : undefined
-            }
-          />
-        </View>
+      {mode === 'radius' && (
+        <NearbyRecommendations styles={styles} travelsData={travelsData} transportMode={transportMode}
+          noPointsInRadius={noPointsInRadius} radius={filterValue.radius} />
       )}
     </ScrollComponent>
   )

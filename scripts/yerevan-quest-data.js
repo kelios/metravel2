@@ -13,7 +13,7 @@ module.exports = [
             lng: 44.517731,
             duration_min: 120,
             difficulty: "easy",
-            tags: ["legend", "history", "citywalk", "sculpture", "art", "culture"],
+            tags: ["first-visit", "legend", "history", "citywalk", "architecture", "food"],
             pet_friendly: true,
         },
         storage_key: "quest_yerevan_ararat_v2",

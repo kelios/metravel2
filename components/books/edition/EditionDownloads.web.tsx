@@ -6,6 +6,12 @@ import {useBookCopy,type bookT} from '../bookCopy';
 import {artifactSheetsPhrase,bookAssemblyPaper,describeArtifact,formatArtifactSize,visibleArtifacts} from '../bookArtifacts';
 import {EditionAccordion,EditionIcon} from './EditionParts.web';
 import {pageCountPhrase} from './editionModel';
+import {bookPackPlan} from '@/services/book/readyBooks/bookPackPlan';
+import BookPackAction from './BookPackAction.web';
+import PrintShopMemo from './PrintShopMemo.web';
+import ScreenPdfAction from './ScreenPdfAction.web';
+import SelectedStickerAction from './SelectedStickerAction.web';
+import EditionReleaseChanges from './EditionReleaseChanges.web';
 
 type T = typeof bookT;
 type Group = {key:string;title:Parameters<T>[0];hint:Parameters<T>[0];files:PublishedArtifact[];notes:string[]};
@@ -38,6 +44,7 @@ export default function EditionDownloads({book,profileId,details,coverUri,versio
   const all=book.artifacts.filter(file=>file.profileId===profileId);
   const find=(purpose:PublishedArtifact['purpose'],component:PublishedArtifact['component'])=>files.find(file=>file.purpose===purpose&&file.component===component);
   const body=find('read','body');
+  const packs={rings:bookPackPlan(book,profileId,'home-rings'),shop:bookPackPlan(book,profileId,'print-shop')};
   const paper={rings:bookAssemblyPaper(all,'home-rings'),sewn:bookAssemblyPaper(all,'home-sewn')};
   const cover=find('read','cover');
   const stickers=files.filter(file=>file.purpose==='stickers');
@@ -61,6 +68,7 @@ export default function EditionDownloads({book,profileId,details,coverUri,versio
       <div><h3>{t('fileWhole')}</h3><p className="rbe-small">{fileFacts(body,t)} · {t('fileWholeHint')}</p></div>
       {link(body,t('ctaDownload'),'rbe-btn rbe-btn-primary')}
     </div>}
+    {body&&<ScreenPdfAction key={book.revision+':'+profileId} book={book} profileId={profileId} original={body}/>}
     {(cover||stickers.length>0)&&<div className="rbe-dl-row">
       {cover&&<div className="rbe-dl-card">
         <div className="rbe-dl-thumb rbe-dl-thumb-sm">{coverUri&&<img src={coverUri} alt="" loading="lazy" decoding="async"/>}</div>
@@ -73,6 +81,7 @@ export default function EditionDownloads({book,profileId,details,coverUri,versio
         <div className="rbe-dl-acts">{stickers.map(file=>link(file,t(file.variant==='no-background'?'noBackground':'color'),'rbe-btn rbe-btn-secondary rbe-btn-sm',false))}</div>
       </div>}
     </div>}
+    {stickers.length>0&&<SelectedStickerAction key={book.revision+':'+profileId} book={book} profileId={profileId}/>}
     {groups.length>0&&<section className="rbe-dl-print" id={printSectionId} tabIndex={-1} aria-labelledby={`${id}-print-title`}>
       <h3 id={`${id}-print-title`}>{t('printFiles')}</h3>
       <p className="rbe-small">{t('printNotCertified')}</p>
@@ -88,9 +97,12 @@ export default function EditionDownloads({book,profileId,details,coverUri,versio
           <span><b>{fileLabel(file,t,bothAssemblies)}</b> · {fileFacts(file,t)}</span>
           {link(file,t(file.purpose==='home-rings'?(file.component==='cover'?'downloadRingCover':'downloadRingBody'):'download'),'rbe-btn rbe-btn-secondary rbe-btn-sm',false)}
         </li>)}</ul>}
+        {group.key==='shop'&&<PrintShopMemo book={book} profileId={profileId}/>}
+        {(group.key==='rings'||group.key==='shop')&&packs[group.key]&&<BookPackAction key={packs[group.key]!.filename} plan={packs[group.key]!}/>}
         </div>
       </EditionAccordion>)}
     </section>}
     {version&&<p className="rbe-small rbe-version">{version}</p>}
+    <EditionReleaseChanges book={book} profileId={profileId}/>
   </section>;
 }

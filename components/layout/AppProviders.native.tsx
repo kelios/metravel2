@@ -1,4 +1,6 @@
-import React from 'react'
+import React, { useLayoutEffect } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { registerActiveQueryClient } from '@/api/activeQueryClient'
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client'
 
 import { AuthProvider } from '@/context/AuthContext'
@@ -16,6 +18,14 @@ interface AppProvidersProps {
   favoritesDeferMode?: 'idle' | 'interaction'
 }
 
+// Inside the native persistence provider and the locale boot gate: only a
+// committed QueryClient is visible to auth/favorites imperative work.
+function CommittedQueryClient({ children }: { children: React.ReactNode }) {
+  const client = useQueryClient()
+  useLayoutEffect(() => registerActiveQueryClient(client), [client])
+  return <>{children}</>
+}
+
 export default function AppProviders({ queryClient, children }: AppProvidersProps) {
   return (
     <LocaleProvider>
@@ -24,9 +34,11 @@ export default function AppProviders({ queryClient, children }: AppProvidersProp
           client={queryClient}
           persistOptions={queryPersistenceOptions}
         >
-          <AuthProvider>
-            <FavoritesProvider>{children}</FavoritesProvider>
-          </AuthProvider>
+          <CommittedQueryClient>
+            <AuthProvider>
+              <FavoritesProvider>{children}</FavoritesProvider>
+            </AuthProvider>
+          </CommittedQueryClient>
         </PersistQueryClientProvider>
       </ThemedPaperProvider>
     </LocaleProvider>

@@ -353,7 +353,7 @@ export default function TripPlanRouteMap({
   // общей механики (`useMapInstance` создаёт слои, `useMapApi` их переключает),
   // а выбор слоёв — общий persisted store (#1306). Оверлеи создаются «холодными»:
   // запросы overpass/OWM уходят только когда слой включён.
-  const { leafletBaseLayerRef, leafletOverlayLayersRef, leafletControlRef } = useMapInstance({
+  const { leafletBaseLayerRef, leafletOverlayLayersRef, leafletControlRef, weatherProvenance } = useMapInstance({
     map: mapInstance,
     L,
     // Подложку рисует сам MapCanvas — хук нужен только ради оверлеев.
@@ -374,6 +374,7 @@ export default function TripPlanRouteMap({
     leafletBaseLayerRef,
     leafletOverlayLayersRef,
     leafletControlRef,
+    weatherProvenance,
   });
 
   const { enabledOverlays, handleOverlayToggle, overlayOptions } = useMapOverlays(mapUiApi);

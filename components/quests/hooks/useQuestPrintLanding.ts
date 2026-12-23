@@ -4,6 +4,7 @@ import { generatePrintableQuest } from '@/components/quests/QuestPrintable'
 import { notifyQuest } from '@/components/quests/questWizardHelpers'
 import { translate as i18nT } from '@/i18n'
 import { isLoopQuest } from '@/utils/questAudience'
+import type { QuestPrintFormat } from '@/utils/questPrintOptions'
 import type { FrontendQuestBundle } from '@/utils/questAdapters'
 
 export { QUEST_PRINT_PARAM, isQuestPrintRequested } from '@/utils/questPrintRequest'
@@ -13,6 +14,7 @@ type Options = {
   bundle: FrontendQuestBundle | null
   /** Канонический адрес квеста без `?print=1` — для QR «квест на сайте». */
   questUrl: string
+  format?: QuestPrintFormat
 }
 
 /**
@@ -22,7 +24,7 @@ type Options = {
  * системный просмотр печати. Не зависит от согласия на старт квеста: печать
  * прохождение не начинает. Открывается один раз за жизнь экрана.
  */
-export function useQuestPrintLanding({ enabled, bundle, questUrl }: Options): void {
+export function useQuestPrintLanding({ enabled, bundle, questUrl, format }: Options): void {
   const startedRef = useRef(false)
   const abortRef = useRef<AbortController | null>(null)
 
@@ -51,6 +53,7 @@ export function useQuestPrintLanding({ enabled, bundle, questUrl }: Options): vo
         finaleText: bundle.finale?.text,
         closeLoop: isLoopQuest(bundle.tags),
         countryCode: bundle.city?.countryCode,
+        format,
       },
       { inPlace: true, signal: controller.signal },
     )
@@ -58,5 +61,5 @@ export function useQuestPrintLanding({ enabled, bundle, questUrl }: Options): vo
         if (result === 'unavailable') notifyQuest(i18nT('common:print.unavailable'))
       })
       .catch(() => notifyQuest(i18nT('common:print.unavailable')))
-  }, [bundle, enabled, questUrl])
+  }, [bundle, enabled, questUrl, format])
 }

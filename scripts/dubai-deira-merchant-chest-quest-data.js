@@ -12,7 +12,7 @@ module.exports = [
             lng: 55.29799,
             duration_min: 110,
             difficulty: 'easy',
-            tags: ['history', 'story', 'culture', 'citywalk', 'architecture'],
+            tags: ['first-visit', 'history', 'story', 'culture', 'citywalk', 'architecture'],
         },
         storage_key: 'quest_dubai_deira_merchant_chest_v1',
         intro: {

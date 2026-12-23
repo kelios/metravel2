@@ -90,6 +90,7 @@ jest.mock('@/utils/secureStorage', () => {
 import AccountConfirmation from '@/app/(tabs)/accountconfirmation'
 import { useAuthStore } from '@/stores/authStore'
 import { INITIAL_AUTH_STATE } from '@/stores/authState'
+import { resetAuthTransitionForTests } from '@/utils/authTransition'
 import { buildQuestProgressStorageKey } from '@/utils/questProgressStorage'
 import { translate } from '@/i18n'
 
@@ -97,6 +98,7 @@ const SUCCESS_TEXT = translate('auth:app.tabs.accountconfirmation.uchetnaya_zapi
 
 beforeEach(() => {
   jest.clearAllMocks()
+  resetAuthTransitionForTests()
   mockRouteHash = 'confirm-hash'
   mockIsFocused = true
   useAuthStore.setState({ ...INITIAL_AUTH_STATE })
@@ -215,7 +217,7 @@ describe('accountconfirmation → auth state', () => {
     const buttonText = translate('authStatic:accountConfirmation.confirmAndSignIn')
 
     await fireEvent.press(await screen.findByText(buttonText))
-    expect(mockConfirmAccount).toHaveBeenCalledWith('confirm-hash')
+    expect(mockConfirmAccount).toHaveBeenCalledWith('confirm-hash', expect.any(Function))
     mockRouteHash = 'other-hash'
     await screen.rerender(<AccountConfirmation />)
     expect(screen.queryByText(buttonText)).toBeNull()
@@ -357,7 +359,7 @@ describe('accountconfirmation → auth state', () => {
     await renderAndApproveConfirmation()
 
     await waitFor(() => expect(mockConfirmAccount).toHaveBeenCalledTimes(1))
-    expect(mockConfirmAccount).toHaveBeenCalledWith('confirm-hash')
+    expect(mockConfirmAccount).toHaveBeenCalledWith('confirm-hash', expect.any(Function))
     await waitFor(() => expect(useAuthStore.getState().authReady).toBe(false))
     expect(useAuthStore.getState().isAuthenticated).toBe(false)
     expect(mockReplace).not.toHaveBeenCalled()

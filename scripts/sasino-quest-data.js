@@ -26,7 +26,7 @@ module.exports = [
             lng: 17.74086,
             duration_min: 150,
             difficulty: 'medium',
-            tags: ['legend', 'history', 'public-walk', 'sea', 'forest', 'nature', 'tower', 'family'],
+            tags: ['first-visit', 'legend', 'history', 'public-walk', 'sea', 'forest', 'nature', 'tower', 'family'],
         },
         storage_key: 'quest_sasino_stilo_v1',
         intro: {

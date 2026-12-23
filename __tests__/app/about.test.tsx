@@ -10,10 +10,16 @@ import { openExternalUrl } from '@/utils/externalLinks';
 import { APP_STORE_APP_URL, GOOGLE_PLAY_APP_URL } from '@/constants/appStore';
 import { trackAppDownloadClicked } from '@/utils/growthFunnelAnalytics';
 import { showToast } from '@/utils/toast';
+import * as linkProps from '@/components/ui/webLinkPressProps';
+import { i18n } from '@/i18n';
 
 jest.mock('expo-router', () => ({
   useRouter: jest.fn(),
   useIsFocused: jest.fn(),
+  Link: ({children, ...props}: React.PropsWithChildren<{href: string; testID?: string}>) => {
+    const { Text } = jest.requireActual('react-native');
+    return <Text {...props} accessibilityRole="link">{children}</Text>;
+  },
   useFocusEffect: (cb: () => void | (() => void)) => require('react').useEffect(cb, [cb]),
 }));
 
@@ -68,6 +74,7 @@ const originalPlatformOS = Platform.OS;
 describe('AboutScreen', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockSendFeedback.mockReset();
     mockUseIsFocused.mockReturnValue(true);
     mockUseRouter.mockReturnValue({
       push: jest.fn(),
@@ -107,6 +114,26 @@ describe('AboutScreen', () => {
     expect(within(roadmapFeatures).queryByText(offlineCopy)).toBeNull();
     expect(queryByText('Мобильное приложение для iOS и Android')).toBeNull();
     expect(queryByText('Офлайн-режим для просмотра сохраненных маршрутов')).toBeNull();
+  });
+
+  it.each(['en', 'pl', 'be', 'uk', 'ru'] as const)('uses the same localized quest CTA href and push on /about (%s)', async locale => {
+    Platform.OS = 'web';
+    const previousFlag = process.env.EXPO_PUBLIC_QUEST_LOCALE_HUBS;
+    process.env.EXPO_PUBLIC_QUEST_LOCALE_HUBS = 'true';
+    const spy = jest.spyOn(linkProps, 'webLinkPressProps');
+    await i18n.changeLanguage(locale);
+    try {
+      const expected = locale === 'ru' ? '/quests' : `/${locale}/quests`;
+      const view = await render(<AboutScreen />);
+      expect(spy).toHaveBeenCalledWith(expect.objectContaining({ href: expected }));
+      await fireEvent.press(view.getByTestId('contact-quest-hint-link'), { preventDefault: jest.fn(), nativeEvent: {}, button: 0 });
+      expect(mockUseRouter.mock.results.at(-1)?.value.push).toHaveBeenCalledWith(expected);
+    } finally {
+      spy.mockRestore();
+      await i18n.changeLanguage('ru');
+      if (previousFlag === undefined) delete process.env.EXPO_PUBLIC_QUEST_LOCALE_HUBS;
+      else process.env.EXPO_PUBLIC_QUEST_LOCALE_HUBS = previousFlag;
+    }
   });
 
   it.each([
@@ -154,6 +181,29 @@ describe('AboutScreen', () => {
       await fireEvent.press(view.getByText('Отправить'));
       return view;
     }
+
+    it('#4637 retains the message across optional topic choices and sends only the selected topic on submit', async () => {
+      mockSendFeedback.mockResolvedValueOnce('Accepted');
+      const view = await render(<Screen />);
+      await fireEvent.changeText(view.getByPlaceholderText('Имя'), 'Alice');
+      await fireEvent.changeText(view.getByPlaceholderText('Email'), 'alice@example.com');
+      await fireEvent.changeText(view.getByPlaceholderText('Сообщение'), 'Hello!');
+      for (const [topic, label] of [['quest', 'Найти квест'], ['app', 'Справка о приложении'], ['other', 'Политика конфиденциальности'], ['route', 'Найти маршрут']] as const) {
+        await fireEvent.press(view.getByTestId(`contact-topic-${topic}`));
+        expect(view.getByTestId(`contact-topic-${topic}`).props.accessibilityState.selected).toBe(true);
+        expect(within(view.getByTestId('contact-topic-help')).getByText(label)).toBeTruthy();
+        expect(view.getByPlaceholderText('Сообщение').props.value).toBe('Hello!');
+        expect(mockSendFeedback).not.toHaveBeenCalled();
+      }
+      await fireEvent.press(view.getByTestId('contact-topic-none'));
+      expect(view.queryByTestId('contact-topic-help')).toBeNull();
+      await fireEvent.press(view.getByTestId('contact-topic-app'));
+      await fireEvent.press(view.getByText('Согласен(на) на обработку персональных данных'));
+      await fireEvent.press(view.getByText('Отправить'));
+      await waitFor(() => expect(mockSendFeedback).toHaveBeenCalledTimes(1));
+      expect(mockSendFeedback).toHaveBeenCalledWith('Alice', 'alice@example.com', 'Тема: Приложение\n\nHello!', null);
+      await waitFor(() => expect(view.getByTestId('contact-topic-none').props.accessibilityState.selected).toBe(true));
+    });
 
     it('displays the returned confirmation and clears the submitted fields', async () => {
       const confirmation = 'Обращение принято: спасибо за ваше сообщение';

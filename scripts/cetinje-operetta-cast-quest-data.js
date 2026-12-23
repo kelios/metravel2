@@ -8,7 +8,7 @@ module.exports = [{
   quest_id: 'cetinje-operetta-cast',
   title: 'Квест по Цетине. Роли для оперетты',
   city: { name: 'Цетине', lat: 42.3906, lng: 18.9142, country: 230 },
-  meta: { lat: 42.39148, lng: 18.92231, duration_min: 80, difficulty: 'easy', tags: ['story', 'history', 'citywalk', 'music', 'architecture', 'sculpture'] },
+  meta: { lat: 42.39148, lng: 18.92231, duration_min: 80, difficulty: 'easy', tags: ['first-visit', 'story', 'history', 'citywalk', 'music', 'architecture', 'sculpture'] },
   storage_key: 'quest_cetinje_operetta_cast_v1',
   intro: {
     step_id: 'intro',

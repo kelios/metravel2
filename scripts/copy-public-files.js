@@ -31,6 +31,7 @@ const filesToCopy = [
   '.well-known/security.txt',
   'icon.svg',
   'travel-hero-preload-v2.js',
+  'map-share-v2/receiver.html', // #4518: immutable isolated version-pinned receiver
   'static/quests/quest-default-cover.svg',
   'assets/icons/logo_yellow_512x512.png',
   'assets/icons/logo_yellow_192x192.png',

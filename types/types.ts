@@ -1,3 +1,5 @@
+import type { CatalogMatchReason } from '@/utils/catalogMatchReason';
+
 export type TravelPublicationStatus = 'draft' | 'pending_review' | 'approved' | 'published';
 /** Формат статьи (#2699): `note` — короткая заметка о поездке, `full` — полная статья с маршрутом. */
 export type TravelPublicationFormat = 'full' | 'note';
@@ -155,6 +157,8 @@ export type Travel = TravelModerationMetadata & {
     gallery: GalleryItem[]
     travelAddress: TravelAddressItem[]
     matched_points?: readonly TravelMatchedPoint[]
+    /** Fresh opt-in public lexical proof, not ranking attribution. */
+    match_reason?: CatalogMatchReason
     /** Detail-only track-file count (#3435); absent in older/SSR-cached payloads. */
     route_track_files_count?: number
     /** Опубликованных занятий каталога игр, привязанных к статье (#4277); нет у старых и SSR-кэшированных ответов. */
@@ -214,6 +218,7 @@ export type Travel = TravelModerationMetadata & {
     content_updated_at?: string | null
     /** Optional authoritative language of the returned authored title/body, not the app locale. */
     content_locale?: string | null
+    has_verified_track?: boolean | null
     /** Проверенные сведения о доступе (#4414). Недоверенный JSON: читать через `readTravelAccessDecision`. */
     access_decision_v1?: unknown
     publish?: boolean | number | null
@@ -295,6 +300,9 @@ export type Article = {
     url?: string
     name: string
     description: string
+    created_at?: string | null
+    /** Editorially declared article language, when the API provides it. */
+    content_locale?: string | null
     // #709: canonical rich-text с бэка; отсутствует на старом payload
     rich_text?: ServerRichText | null
     media?: TravelMedia | null

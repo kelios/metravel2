@@ -53,7 +53,7 @@ module.exports = [
             lng: 18.8005,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['sea', 'history', 'culture', 'legend', 'citywalk', 'food'],
+            tags: ['first-visit', 'sea', 'history', 'culture', 'citywalk', 'food', 'memory'],
         },
         storage_key: 'quest_hel_fishermen_v1',
         intro: {

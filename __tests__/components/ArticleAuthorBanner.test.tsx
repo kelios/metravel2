@@ -1,3 +1,4 @@
+import { StyleSheet } from 'react-native'
 import { fireEvent, render } from '@testing-library/react-native'
 
 import ArticleAuthorBanner, { resolveArticleAuthor } from '@/components/article/ArticleAuthorBanner'
@@ -15,6 +16,7 @@ jest.mock('@/hooks/useTheme', () => ({
     border: '#ddd',
     primary: '#ff7043',
     primaryDark: '#e64a19',
+    primaryText: '#35644f',
     primarySoft: '#fff3e0',
     primaryAlpha30: '#ff70434d',
     text: '#111',
@@ -45,7 +47,7 @@ describe('ArticleAuthorBanner', () => {
   })
 
   it('opens travels by author when author id exists', async () => {
-    const { getByText, getByLabelText } = await render(
+    const { getByText, getByLabelText, getByRole } = await render(
       <ArticleAuthorBanner
         article={{
           name: 'Article',
@@ -62,7 +64,8 @@ describe('ArticleAuthorBanner', () => {
     )
 
     expect(getByText('Анна Автор')).toBeTruthy()
-    expect(getByText('Путешествия автора')).toBeTruthy()
+    expect(getByRole('button', { name: 'Открыть путешествия автора Анна Автор' })).toBeTruthy()
+    expect(StyleSheet.flatten(getByText('Путешествия автора').props.style).color).toBe('#35644f')
 
     await fireEvent.press(getByLabelText('Открыть путешествия автора Анна Автор'))
 

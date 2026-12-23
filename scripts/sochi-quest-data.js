@@ -17,7 +17,7 @@ module.exports = [
             lng: 39.7230,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['myth', 'legend', 'history', 'citywalk', 'architecture', 'sculpture', 'sea', 'park', 'religion', 'food'],
+            tags: ['first-visit', 'myth', 'legend', 'history', 'citywalk', 'architecture', 'sculpture', 'sea', 'park', 'religion', 'food'],
             pet_friendly: true,
         },
         storage_key: 'quest_sochi_prometheus_riviera_v1',

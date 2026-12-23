@@ -10,7 +10,7 @@ import GameIntro from './GameIntro'
 import GameColoringTool from './GameColoringTool'
 import ColoringCompletion from './passport/ColoringCompletion'
 import GamesPdfButton from './GamesPdfButton'
-import type { GameActivity } from './gameActivity'
+import {gameProgressKey,gameEditionKey,type GameActivity} from './gameActivity'
 import type { GameNextStep } from './gameNextStep'
 
 const { spacing } = DESIGN_TOKENS
@@ -28,7 +28,7 @@ export default function GameColoringPage({ activity, source, nextStep }: {
     <View style={styles.page}>
       <GameIntro activity={activity}>
         {book && <Body muted>{t('gamesStatic:bookFormat', { count: formatInteger(activity.sheetCount ?? 0) })}</Body>}
-        {!book && <GameColoringTool legacyId={activity.legacyId} coverUrl={activity.coverUrl} />}
+        {!book && <GameColoringTool legacyId={activity.legacyId} coverUrl={activity.coverUrl} progressKey={gameProgressKey(activity)} edition={gameEditionKey(activity)} />}
         {activity.printUrl && (
           <GamesPdfButton
             url={activity.printUrl}

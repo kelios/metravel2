@@ -33,7 +33,7 @@ module.exports = [
             lng: 18.896159,
             duration_min: 120,
             difficulty: 'medium',
-            tags: ['history', 'citywalk', 'architecture', 'culture', 'unesco', 'legend', 'story'],
+            tags: ['first-visit', 'history', 'citywalk', 'architecture', 'culture', 'unesco', 'legend', 'story'],
             pet_friendly: true,
         },
         storage_key: 'quest_banska_stiavnica_silver_love_v1',

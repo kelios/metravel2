@@ -20,7 +20,7 @@ module.exports = [
             lng: 35.909630,
             duration_min: 170,
             difficulty: 'easy',
-            tags: ['history', 'citywalk', 'public-walk', 'architecture', 'culture', 'sculpture', 'river'],
+            tags: ['first-visit', 'history', 'citywalk', 'public-walk', 'architecture', 'culture', 'sculpture', 'river'],
             pet_friendly: true,
         },
         storage_key: 'quest_tver_trekhsvyatskaya_volga_v1',

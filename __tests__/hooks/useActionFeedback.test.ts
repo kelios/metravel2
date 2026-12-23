@@ -89,6 +89,30 @@ describe('useActionFeedback', () => {
     expect(toast.mock.calls[0][0]).toMatchObject({ type: 'error', text1: 'Не удалось обновить избранное' })
   })
 
+  it.each([true, false])('omits stale scoped feedback after commit settles (success=%s)', async (success) => {
+    const { result } = await renderHook(() => useActionFeedback())
+    let active = true
+    let finish!: () => void
+    const rollback = jest.fn()
+    let pending!: Promise<unknown>
+    await act(async () => {
+      pending = result.current.run({
+        isCurrent: () => active, rollback,
+        commit: () => new Promise<void>((resolve, reject) => {
+          finish = () => success ? resolve() : reject(new Error('late'))
+        }),
+        success: { message: 'saved' }, error: { message: 'failed' },
+      })
+      await Promise.resolve()
+    })
+    active = false
+    await act(async () => { finish(); await pending })
+    expect(toast).not.toHaveBeenCalled()
+    expect(announce).not.toHaveBeenCalled()
+    expect(hapticNotification).not.toHaveBeenCalled()
+    expect(rollback).not.toHaveBeenCalled()
+  })
+
   it('ignores a second tap with the same key while commit is pending', async () => {
     const { result } = await renderHook(() => useActionFeedback())
     let release!: () => void

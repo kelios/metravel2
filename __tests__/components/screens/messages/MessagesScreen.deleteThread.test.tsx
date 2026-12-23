@@ -16,6 +16,10 @@ let mockThreadListProps: {
 } | null = null;
 let mockChatProps: { currentUserId: string | null; conversationKey?: string } | null = null;
 let mockOwnerId: string | null = '1';
+let mockMarkDenied = false;
+let mockInboxDenied = false;
+const mockCurrent = () => !mockMarkDenied && !mockInboxDenied;
+const mockGate = { isCurrent: mockCurrent, isDenied: () => !mockCurrent(), deny: jest.fn() };
 
 jest.mock('@/utils/toast', () => ({ showToastMessage: jest.fn(), showToast: jest.fn() }));
 jest.mock('@/hooks/useWebHydrationGate', () => ({ useWebHydrationGate: () => true }));
@@ -42,11 +46,13 @@ jest.mock('@/components/screens/messages/useThreadResolution', () => ({
   }),
 }));
 jest.mock('@/hooks/useMessages', () => ({
+  usePrivateDialogReadGate: () => mockGate,
   useThreads: () => ({
     threads: [{ id: 7, participants: [1, 2], created_at: '2026-12-01T00:00:00Z', last_message_created_at: null, unread_count: 0 }],
     loading: false,
     loaded: true,
     error: null,
+    scopeReady: true, accessDenied: mockInboxDenied, isScopeCurrent: mockCurrent,
     refresh: jest.fn(),
     setThreadUnreadCount: jest.fn(),
     optimisticRemove: mockOptimisticRemove,
@@ -63,7 +69,7 @@ jest.mock('@/hooks/useMessages', () => ({
   useDeleteMessage: () => ({ remove: jest.fn() }),
   useDeleteThread: () => ({ remove: mockRemoveThread, deleting: false }),
   useAvailableUsers: () => ({ users: [] }),
-  useMarkThreadRead: () => ({ mark: jest.fn() }),
+  useMarkThreadRead: () => ({ mark: jest.fn(), scopeReady: true, accessDenied: mockMarkDenied, isScopeCurrent: mockCurrent }),
 }));
 jest.mock('@/api/messages', () => ({
   canDeleteMessageThread: () => true,
@@ -94,7 +100,7 @@ describe('MessagesScreen — удаление диалога', () => {
     jest.clearAllMocks();
     mockThreadListProps = null;
     mockChatProps = null;
-    mockOwnerId = '1';
+    mockOwnerId = '1'; mockMarkDenied = false; mockInboxDenied = false;
     await i18n.changeLanguage('ru');
   });
 
@@ -194,4 +200,22 @@ describe('MessagesScreen — draft scope', () => {
     expect(getByText('Войдите в аккаунт')).toBeTruthy();
     expect(getAllByRole('header').filter(node => node.props['aria-level'] === 1)).toHaveLength(1);
   });
+});
+
+
+it.each(['mark', 'inbox'] as const)('hides selected chat after definitive %s refusal and fences retained action', async kind => {
+    mockMarkDenied = false; mockInboxDenied = false; mockOwnerId = '1';
+    const ui = await render(<MessagesScreen />);
+    const actions = mockThreadListProps!;
+    await act(async () => actions.onSelectThread({ id: 7, participants: [1, 2], created_at: null, last_message_created_at: null, unread_count: 0 }));
+    expect(mockChatProps).not.toBeNull();
+    mockChatProps = null; mockThreadListProps = null;
+    if (kind === 'mark') mockMarkDenied = true; else mockInboxDenied = true;
+    await ui.rerender(<MessagesScreen />);
+    expect(mockChatProps).toBeNull();
+    expect(mockThreadListProps).toBeNull();
+    mockRemoveThread.mockClear();
+    await act(async () => { await actions.onDeleteThread(7); });
+    expect(mockRemoveThread).not.toHaveBeenCalled();
+    mockMarkDenied = false; mockInboxDenied = false;
 });

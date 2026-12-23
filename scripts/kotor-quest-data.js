@@ -16,7 +16,7 @@ module.exports = [
             lng: 18.7712,
             duration_min: 100,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'citywalk', 'architecture', 'animals', 'unesco', 'sea', 'religion', 'food'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'architecture', 'animals', 'unesco', 'sea', 'religion', 'food'],
             pet_friendly: true,
         },
         storage_key: 'quest_kotor_cats_and_walls_v1',

@@ -109,6 +109,7 @@ export const aiAssistStaticResources = {
   "author.suggestLead": "Прапанаваць лід",
   "author.suggestMeta": "Прапанаваць SEO-апісанне",
   "author.tooShort": "Памочнік запрацуе, калі ў апісанні будзе не менш за {{min}} знакаў — зараз {{count}}.",
+  "author.stale": "Зыходны тэкст змяніўся. Запытайце новыя варыянты.",
   "author.loading": "Чытаю тэкст і рыхтую варыянты…",
   "author.variantsTitle": "Варыянты загалоўка",
   "author.variantsLead": "Варыянты ліда",

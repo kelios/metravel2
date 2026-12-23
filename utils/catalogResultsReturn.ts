@@ -17,7 +17,8 @@ export function buildCatalogResultsReturnPath(input: {
   }
   const params = new URLSearchParams()
   applyCatalogStateToSearchParams(params, input.state)
-  applyDepartureOriginToSearchParams(params, input.origin)
+  // A bound radius writes its own exact city; ordinary distance sorting keeps the existing origin.
+  if (!params.has('max_distance_km')) applyDepartureOriginToSearchParams(params, input.origin)
   const query = params.toString()
   return normalizeInternalReturnPath(query ? `${input.pathname}?${query}` : input.pathname)
 }

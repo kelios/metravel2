@@ -1,3 +1,7 @@
+import { captureCatalogMatchScope } from '@/utils/catalogMatchScope';
+import { readCatalogMatchReason } from '@/utils/catalogMatchReason';
+import { readCatalogRadiusWire } from '@/utils/catalogCityRadius';
+import { buildNearLocationQuery } from '@/api/nearLocationQuery';
 import { Travel } from '@/types/types';
 import { apiClient } from '@/api/client';
 import { fetchPublicWithSession } from '@/api/publicFetchWithSession';
@@ -31,15 +35,13 @@ import {
     GET_TRAVEL_FACETS,
     filterPublished,
     coerceTotal,
-    normalizeNumericFilterArray,
+    compileTravelWhere,
     extractSortQueryParams,
     buildWhereQueryParams,
-    TRAVEL_SORT_QUERY_KEYS,
     unwrapTravelsList,
     isInvalidPagePayload,
     hasKnownListArrays,
     isAbortError,
-    applyPublishModeration,
     isPendingReviewQuery,
     isUnpublishedQuery,
 } from './travelQueryShared';
@@ -69,51 +71,13 @@ export const fetchTravelFacets = async (
     options?: { signal?: AbortSignal; suppressErrors?: boolean }
 ): Promise<TravelFacetsResponse> => {
     try {
-        const whereObject: Record<string, unknown> = {};
+        const whereObject = compileTravelWhere(urlParams, 'facets');
         const isPendingReview = isPendingReviewQuery(urlParams);
         const needsAuth = isPendingReview || isUnpublishedQuery(urlParams);
 
-        const isUserScoped = urlParams?.user_id !== undefined && urlParams?.user_id !== null;
-        if (isUserScoped) {
-            if (urlParams?.moderation !== undefined) {
-                whereObject.moderation = urlParams.moderation;
-            }
-            if (urlParams?.publish !== undefined) {
-                whereObject.publish = urlParams.publish;
-            }
-        } else {
-            applyPublishModeration(whereObject, urlParams, { publish: 1, moderation: 1 });
-        }
-
-        const arrayFields = ['countries', 'categories', 'transports', 'companions', 'complexity', 'month', 'over_nights_stay', 'categoryTravelAddress'];
-        arrayFields.forEach((field) => {
-            if (urlParams[field]) {
-                const normalized = normalizeNumericFilterArray(urlParams[field]);
-                if (normalized.length > 0) {
-                    whereObject[field] = normalized;
-                }
-            }
-        });
-
-        if (urlParams?.year !== undefined && urlParams?.year !== null) {
-            const yearStr = String(urlParams.year).trim();
-            if (yearStr !== '') {
-                whereObject.year = yearStr;
-            }
-        }
-
-        const handledKeys = new Set<string>([
-            ...arrayFields, 'year', 'moderation', 'publish', 'publication_status', 'includeDrafts', ...TRAVEL_SORT_QUERY_KEYS,
-        ]);
-        Object.entries(urlParams || {}).forEach(([key, value]) => {
-            if (handledKeys.has(key)) return;
-            if (value === undefined || value === null || value === '') return;
-            if (Array.isArray(value) && value.length === 0) return;
-            whereObject[key] = value;
-        });
-
         const searchParams: Record<string, string> = {
             where: JSON.stringify(whereObject),
+            ...readCatalogRadiusWire(urlParams),
         };
         if (search !== undefined) {
             searchParams.query = expandCatalogSearchQuery(search) || '';
@@ -160,6 +124,17 @@ export const fetchTravelFacets = async (
         const facets = Object.entries(rawFacets as Record<string, unknown>).reduce<Record<string, TravelFacetItem[]>>(
             (acc, [facetKey, facetValue]) => {
                 if (!Array.isArray(facetValue)) return acc;
+                // New authoritative facets distinguish zero from unavailable. Do not
+                // run legacy coercion on a malformed/missing count and falsely offer
+                // an exact zero. The group model also checks the complete known ID set.
+                if (['content_locale', 'duration_range', 'has_verified_track'].includes(facetKey) &&
+                    !facetValue.every(item => {
+                        if (!item || typeof item !== 'object' || Array.isArray(item)) return false;
+                        const row = item as Record<string, unknown>;
+                        return typeof row.id === 'string' && typeof row.count === 'number' &&
+                            Number.isSafeInteger(row.count) && row.count >= 0;
+                    })) return acc;
+
 
                 acc[facetKey] = facetValue
                     .filter((item): item is Record<string, unknown> => !!item && typeof item === 'object' && !Array.isArray(item))
@@ -223,11 +198,12 @@ export const fetchTravels = async (
     itemsPerPage: number,
     search: string,
     urlParams: Record<string, unknown>,
-    options?: { signal?: AbortSignal; relaxCatalog?: boolean; catalogStage?: CatalogPageStage }
+    options?: { signal?: AbortSignal; relaxCatalog?: boolean; catalogStage?: CatalogPageStage; catalogMatchScopeKey?: string | null }
 ): Promise<TravelListPage> => {
     let publicStaleEndpoint = '';
+    let matchScope: ReturnType<typeof captureCatalogMatchScope> | null = null;
     try {
-        const whereObject: Record<string, unknown> = {};
+        const whereObject = compileTravelWhere(urlParams, 'list');
         const sortQuery = extractSortQueryParams(urlParams || {});
 
         const isUserScoped = urlParams?.user_id !== undefined && urlParams?.user_id !== null;
@@ -244,36 +220,6 @@ export const fetchTravels = async (
                 )
             );
 
-        if (isUserScoped) {
-            if (urlParams?.moderation !== undefined) whereObject.moderation = urlParams.moderation;
-            if (urlParams?.publish !== undefined) whereObject.publish = urlParams.publish;
-        } else {
-            applyPublishModeration(whereObject, urlParams, { publish: 1, moderation: 1 });
-        }
-
-        const arrayFields = ['countries', 'categories', 'transports', 'companions', 'complexity', 'month', 'over_nights_stay', 'categoryTravelAddress'];
-        arrayFields.forEach((field) => {
-            if (urlParams[field]) {
-                const normalized = normalizeNumericFilterArray(urlParams[field]);
-                if (normalized.length > 0) whereObject[field] = normalized;
-            }
-        });
-
-        if (urlParams?.year !== undefined && urlParams?.year !== null) {
-            const yearStr = String(urlParams.year).trim();
-            if (yearStr !== '') whereObject.year = yearStr;
-        }
-
-        const handledKeys = new Set<string>([
-            ...arrayFields, 'year', 'moderation', 'publish', 'publication_status', 'includeDrafts', ...TRAVEL_SORT_QUERY_KEYS,
-        ]);
-        Object.entries(urlParams || {}).forEach(([key, value]) => {
-            if (handledKeys.has(key)) return;
-            if (value === undefined || value === null || value === '') return;
-            if (Array.isArray(value) && value.length === 0) return;
-            whereObject[key] = value;
-        });
-
         const params = buildWhereQueryParams({ page, perPage: itemsPerPage, query: search, where: whereObject, sortQuery });
         const relaxCatalog = options?.relaxCatalog && !isUserScoped && !isPendingReview && !isUnpublished &&
             !includeDraftsRequested &&
@@ -283,8 +229,14 @@ export const fetchTravels = async (
         const relaxationParams = relaxCatalog
             ? `&relaxation=auto${pinnedStage ? `&relaxation_stage=${pinnedStage}` : ''}`
             : '';
-        const urlTravel = `${GET_TRAVELS}?${params}${relaxationParams}`;
-        publicStaleEndpoint = !isUserScoped && !isPendingReview && !isUnpublished ? urlTravel : '';
+        const radiusParams = new URLSearchParams(readCatalogRadiusWire(urlParams)).toString();
+        const ordinaryUrl = `${GET_TRAVELS}?${params}${relaxationParams}${radiusParams ? '&' + radiusParams : ''}`;
+        const includeMatchReason = !!search.trim() && urlParams.include_match_reason === 1 &&
+            !isUserScoped && !isPendingReview && !isUnpublished && !includeDraftsRequested;
+        if (includeMatchReason) matchScope = captureCatalogMatchScope(options?.catalogMatchScopeKey, options?.signal);
+        const urlTravel = ordinaryUrl + (includeMatchReason ? '&include_match_reason=1' : '');
+        // Never persist fresh proof. On failure only the prior ordinary public result may be reused.
+        publicStaleEndpoint = !isUserScoped && !isPendingReview && !isUnpublished && !matchScope?.owner ? ordinaryUrl : '';
 
         const needsAuth = allowDrafts || isPendingReview || isUnpublished;
         const usePublicSession = !needsAuth && useAuthStore.getState().isAuthenticated;
@@ -300,10 +252,24 @@ export const fetchTravels = async (
             ...(options?.signal ? { signal: options.signal } : {}),
         };
 
-        const readTravels = () => usePublicSession
+        const readScopedEvidence = async () => {
+            const scope = matchScope!;
+            scope.assertCurrent();
+            const token = scope.owner && shouldUseStoredAuthToken() ? await getSecureItem(TOKEN_KEY) : null;
+            scope.assertCurrent();
+            if (scope.owner && !hasUsableAuthCredential(token)) throw createTravelQueryError('Authentication required', 401);
+            // No public 401 fallback or automatic retry; the backend verifies the captured owner.
+            const response = await fetchWithTimeout(urlTravel, {
+                ...getApiRequestCredentials(!scope.owner), cache: 'no-store', signal: options?.signal,
+                headers: { ...scope.headers, ...(token ? { Authorization: `Token ${token}` } : {}) },
+            }, LONG_TIMEOUT, { retry: false });
+            scope.assertCurrent();
+            return response;
+        };
+        const readTravels = () => matchScope ? readScopedEvidence() : usePublicSession
             ? fetchPublicWithSession(urlTravel, { signal: options?.signal }, LONG_TIMEOUT)
             : fetchWithTimeout(urlTravel, baseInit, LONG_TIMEOUT);
-        const requestTravels = () => options?.signal
+        const requestTravels = () => matchScope || options?.signal
             ? readTravels()
             : retry(
                 readTravels,
@@ -315,7 +281,7 @@ export const fetchTravels = async (
         // осталась общей. Сам прогрев отменить нельзя — он уже в полёте, — но
         // отмену потребителя после его завершения уважаем, иначе отменённый
         // запрос молча дописал бы public-stale кэш.
-        const preloadedResponse = needsAuth || usePublicSession ? null : takeTravelListPreload(urlTravel);
+        const preloadedResponse = needsAuth || usePublicSession || includeMatchReason ? null : takeTravelListPreload(urlTravel);
         const res = preloadedResponse
             ? await preloadedResponse.catch((error) => {
                 if (__DEV__) devWarn('Travel list preload failed, falling back to a fresh request:', error);
@@ -339,6 +305,7 @@ export const fetchTravels = async (
             strict_count?: unknown;
             removed_filter_keys?: unknown;
         } | Travel[]>(res, parseFallback as Travel[]);
+        matchScope?.assertCurrent();
 
         if (!res.ok) {
             if (isInvalidPagePayload(result)) {
@@ -379,28 +346,52 @@ export const fetchTravels = async (
             throw createTravelQueryError(i18nT('errorsStatic:api.travelList.invalidShape'));
         }
 
-        const normalized = items.map(normalizeTravelItem);
+        const normalized = items.map(item => {
+            const travel = normalizeTravelItem(item);
+            if (includeMatchReason && item && typeof item === 'object') {
+                const reason = readCatalogMatchReason((item as Record<string, unknown>).match_reason);
+                if (reason) travel.match_reason = reason;
+            }
+            return travel;
+        });
         const freshPayload = {
             data: canIncludeDrafts || canIncludePendingReview ? normalized : filterPublished(normalized),
             total: coerceTotal(total, 0),
             ...(relaxation ? { relaxation } : {}),
         };
 
-        if (publicStaleEndpoint && !needsAuth && !usePublicSession) {
+        if (publicStaleEndpoint && !includeMatchReason && !needsAuth && !usePublicSession) {
             await savePublicStalePayload(publicStaleEndpoint, freshPayload, baseInit);
         }
 
         return freshPayload;
     } catch (e) {
         if (isAbortError(e)) throw e;
+        matchScope?.assertCurrent();
         if (publicStaleEndpoint && isRecoverablePublicStaleError(e)) {
             const stalePayload = await readPublicStalePayload<TravelListPage>(publicStaleEndpoint);
-            if (stalePayload) return stalePayload;
+            matchScope?.assertCurrent();
+            if (stalePayload) {
+                // Storage read is an owned snapshot; preserve its non-enumerable stale metadata.
+                if (Array.isArray(stalePayload.data)) stalePayload.data = stalePayload.data.map(row => {
+                    if (!row || !Object.prototype.hasOwnProperty.call(row, 'match_reason')) return row;
+                    const { match_reason: _reason, ...ordinaryRow } = row;
+                    return ordinaryRow;
+                });
+                return stalePayload;
+            }
         }
         devError('Error fetching Travels:', e);
         throw e;
     }
 };
+
+export function buildRandomTravelsUrl(page: number, itemsPerPage: number, search: string, urlParams: Record<string, unknown>): string {
+    const whereObject = compileTravelWhere(urlParams, 'random');
+    const sortQuery = extractSortQueryParams(urlParams || {});
+    const params = buildWhereQueryParams({ page, perPage: itemsPerPage, where: whereObject, query: search, sortQuery });
+    return `${GET_RANDOM_TRAVELS}?${params}`;
+}
 
 export const fetchRandomTravels = async (
     page: number,
@@ -410,29 +401,7 @@ export const fetchRandomTravels = async (
     options?: { signal?: AbortSignal }
 ) => {
     try {
-        const whereObject: Record<string, unknown> = {};
-        const sortQuery = extractSortQueryParams(urlParams || {});
-
-        applyPublishModeration(whereObject, urlParams, { publish: 1, moderation: 1 });
-
-        const arrayFields = ['countries', 'categories', 'transports', 'companions', 'complexity', 'month', 'over_nights_stay', 'categoryTravelAddress'];
-        arrayFields.forEach((field) => {
-            if (urlParams[field] && Array.isArray(urlParams[field])) {
-                const normalized = normalizeNumericFilterArray(urlParams[field]);
-                if (normalized.length > 0) whereObject[field] = normalized;
-            }
-        });
-
-        if (urlParams?.year !== undefined && urlParams?.year !== null) {
-            const yearStr = String(urlParams.year).trim();
-            if (yearStr !== '') whereObject.year = yearStr;
-        }
-
-        whereObject.moderation = 1;
-        whereObject.publish = 1;
-
-        const params = buildWhereQueryParams({ page, perPage: itemsPerPage, where: whereObject, query: search, sortQuery });
-        const urlTravel = `${GET_RANDOM_TRAVELS}?${params}`;
+        const urlTravel = buildRandomTravelsUrl(page, itemsPerPage, search, urlParams);
         const requestRandomTravels = () => useAuthStore.getState().isAuthenticated
             ? fetchPublicWithSession(urlTravel, { signal: options?.signal }, LONG_TIMEOUT)
             : fetchWithTimeout(urlTravel, { ...getApiRequestCredentials(true), signal: options?.signal }, LONG_TIMEOUT);
@@ -516,17 +485,7 @@ type NearLocationEnvelope = {
     count: number;
 };
 
-function buildTravelNearLocationQuery(params: NearLocationParams): string {
-    const search = new URLSearchParams();
-    const city = params.city?.trim();
-    const country = params.country?.trim();
-    if (city) search.set('city', city);
-    if (country) search.set('country', country);
-    if (typeof params.lat === 'number' && Number.isFinite(params.lat)) search.set('lat', String(params.lat));
-    if (typeof params.lng === 'number' && Number.isFinite(params.lng)) search.set('lng', String(params.lng));
-    if (typeof params.limit === 'number' && Number.isFinite(params.limit)) search.set('limit', String(params.limit));
-    return search.toString();
-}
+
 
 /**
  * Гео-рекомендации travel-статей рядом с локацией квеста (score/distance
@@ -537,7 +496,7 @@ export async function fetchTravelsNearLocation(
     params: NearLocationParams,
     options?: { signal?: AbortSignal },
 ): Promise<TravelNearLocation[]> {
-    const query = buildTravelNearLocationQuery(params);
+    const query = buildNearLocationQuery(params, 'travel');
     const res = await apiClient.get<NearLocationEnvelope>(
         `/travels/near-location/${query ? `?${query}` : ''}`,
         undefined,

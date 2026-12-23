@@ -263,7 +263,7 @@ export const sharedGenerated2 = {
   "utils.routeValidator.dobavte_minimum_2_tochki_dlya_postroeniya_ma_452331ce": "Добавьте минимум 2 точки для построения маршрута",
   "utils.routeValidator.dostignuto_maksimalnoe_kolichestvo_tochek_va_877de0cc": "Достигнуто максимальное количество точек ({{value1}})",
   "utils.routeValidator.maksimalnoe_kolichestvo_tochek_value1_b74f0b85": "Максимальное количество точек: {{value1}}",
-  "utils.routeValidator.marshrut_mozhet_peresekat_granitsu_belarusi_d4c365cc": "Маршрут может пересекать границу Беларуси",
+  "utils.routeValidator.marshrut_mozhet_peresekat_granitsu_belarusi_d4c365cc": "По приблизительному контуру точки находятся по разные стороны границы Беларуси. Пересечение границы маршрутом не проверено.",
   "utils.routeValidator.tochka_slishkom_blizko_k_value1_value2_m_9383282b": "Точка слишком близко к \"{{value1}}\" ({{value2}} м)",
   "utils.routeValidator.tochka_value1_imeet_nekorrektnye_koordinaty_1164d491": "Точка {{value1}} имеет некорректные координаты",
   "utils.routeValidator.tochki_value1_i_value2_slishkom_blizko_value_b5a84d9d": "Точки \"{{value1}}\" и \"{{value2}}\" слишком близко ({{value3}} м)",
@@ -308,4 +308,5 @@ export const sharedGenerated2 = {
   "screens.tabs.questsShared.countriesCount_few": "{{value1}} страны",
   "screens.tabs.questsShared.countriesCount_many": "{{value1}} стран",
   "screens.tabs.questsShared.countriesCount_other": "{{value1}} стран",
+  "utils.routeValidator.routeTooLong": "Маршрут слишком длинный ({{distance}}). Максимум: {{maximum}}",
 } as const

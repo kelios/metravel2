@@ -1,5 +1,6 @@
 import type { SupportedLocale } from '@/i18n/config'
 import { getFormatLocale } from '@/i18n/format'
+import { belarusianRegionName } from '@/i18n/beRegionNames'
 
 export type CountryLabelSource = {
   title_ru?: string | null
@@ -18,7 +19,18 @@ const regionNames = (locale: SupportedLocale): Intl.DisplayNames | null => {
     return null
   }
   try {
+    // DisplayNames silently resolves unsupported tags to the system locale.
+    // Refuse that result even on engines missing supportedLocalesOf.
+    if (typeof DisplayNames.supportedLocalesOf === 'function' && !DisplayNames.supportedLocalesOf([tag]).length) {
+      regionNamesCache.set(tag, null)
+      return null
+    }
     const names = new DisplayNames(tag, { type: 'region' })
+    const resolved = names.resolvedOptions().locale.split('-')[0].toLowerCase()
+    if (resolved !== tag.split('-')[0].toLowerCase()) {
+      regionNamesCache.set(tag, null)
+      return null
+    }
     regionNamesCache.set(tag, names)
     return names
   } catch {
@@ -38,7 +50,8 @@ export const countrySourceName = (country: CountryLabelSource | null | undefined
 
 /**
  * Russian keeps `title_ru`. Other locales use `country_code` through
- * `Intl.DisplayNames`. A missing code or engine falls back to the source name.
+ * `Intl.DisplayNames`, with known Belarusian data as a deterministic fallback.
+ * Other missing codes or engines fall back to the source name.
  */
 export const countryDisplayName = (
   country: CountryLabelSource | null | undefined,
@@ -48,29 +61,25 @@ export const countryDisplayName = (
   if (locale === 'ru') return fallback
   const code = countryCodeOf(country)
   if (!code) return fallback
-  try {
-    const label = regionNames(locale)?.of(code)
-    if (label && label.toUpperCase() !== code) return label
-  } catch {
-    // An unsupported locale tag keeps the Russian source name.
-  }
-  return fallback
+  return regionDisplayName(code, locale) ?? fallback
 }
 
 /**
  * Name of an ISO 3166-1 alpha-2 region in the given locale, or `null` when there
  * is no name: the engine lacks `Intl.DisplayNames` (Hermes in the Android build,
- * #4449) or only echoes the code back. Callers omit the country then; a bare
+ * #4449), no Belarusian fallback exists or the engine only echoes the code back. Callers omit the country then; a bare
  * code such as «PL» reads as noise in a place label.
  */
 export const regionDisplayName = (code: string, locale: SupportedLocale): string | null => {
+  const normalized = code.trim().toUpperCase()
+  if (!/^[A-Z]{2}$/.test(normalized)) return null
   try {
-    const label = regionNames(locale)?.of(code)
-    if (label && label.toUpperCase() !== code.trim().toUpperCase()) return label
+    const label = regionNames(locale)?.of(normalized)
+    if (label && label.toUpperCase() !== normalized) return label
   } catch {
-    // An invalid code has no name either.
+    // Use only known Belarusian region data; never host-locale output.
   }
-  return null
+  return locale === 'be' ? belarusianRegionName(normalized) : null
 }
 
 /** Localize a comma-separated `countryName` using the already loaded dictionary. */

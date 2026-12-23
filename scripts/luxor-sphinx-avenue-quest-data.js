@@ -29,7 +29,7 @@ module.exports = [
             lng: 32.640656,
             duration_min: 165,
             difficulty: 'medium',
-            tags: ['detective', 'story', 'history', 'architecture', 'religion', 'unesco', 'citywalk', 'ticket-required'],
+            tags: ['first-visit', 'detective', 'story', 'history', 'architecture', 'religion', 'unesco', 'citywalk', 'ticket-required'],
         },
         storage_key: 'quest_luxor_sphinx_avenue_v1',
         intro: {

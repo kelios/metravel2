@@ -10,7 +10,7 @@ module.exports = [
             lng: 30.190624,
             duration_min: 120,
             difficulty: "medium",
-            tags: ["art","history","citywalk","architecture"],
+            tags: ["first-visit","art","history","citywalk","architecture"],
             pet_friendly: true,
         },
         storage_key: "quest_vitebsk_chagall_v1",

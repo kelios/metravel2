@@ -8,6 +8,7 @@ import { formatInteger } from '@/i18n'
 import { useTranslation } from '@/i18n/LocaleProvider'
 import type { GameSource } from '@/utils/gameAnalytics'
 import GameIntro from './GameIntro'
+import WorksheetDigitalScreen from './WorksheetDigitalScreen'
 import GamesPdfButton from './GamesPdfButton'
 import type { GameActivity } from './gameActivity'
 import { parseWorksheetPayload, worksheetSourceLinks, type WorksheetFormat } from './gameWorksheet'
@@ -42,6 +43,7 @@ export default function GameWorksheetPage({ activity, source }: { activity: Game
           )
         })}
       </GameIntro>
+      <WorksheetDigitalScreen activity={activity} payload={payload}/>
       <Heading level={2}>{t('gamesStatic:worksheetSources')}</Heading>
       {worksheetSourceLinks(activity.bindings).map(link => (
         <LinkPressable key={link.href} href={link.href as Href} style={styles.link}>

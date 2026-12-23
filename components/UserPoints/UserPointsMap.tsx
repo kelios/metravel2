@@ -10,6 +10,7 @@ import type { ImportedPoint } from '@/types/userPoints';
 import type { MapUiApi } from '@/types/mapUi';
 
 import { useThemedColors } from '@/hooks/useTheme';
+import { wrapLongitude } from '@/utils/circularLongitude';
 import { OSM_PROXY_MAX_ZOOM } from '@/config/mapWebLayers';
 import { UserPointsMapWebLayers, UserPointsMapWebStyles } from './UserPointsMapWebLayers';
 import { useUserPointsMapWebController } from './useUserPointsMapWebController';
@@ -19,6 +20,7 @@ import { UserPointsMapNative } from './UserPointsMapNative';
 import {
   WebMapAutoResize,
   WebMapCenterReporter,
+  WebMapKeyboardCenterPicker,
   WebMapClickHandler,
   WebMapInstanceBinder,
 } from './UserPointsMapWebHelpers';
@@ -70,6 +72,10 @@ export interface UserPointsMapProps {
    * Center change handler
    */
   onCenterChange?: (coords: { lat: number; lng: number }) => void;
+
+  /** Optional web-only accessible region and current center reader. */
+  keyboardCenterLabel?: string;
+  onKeyboardCenterReady?: (readCenter: (() => { lat: number; lng: number } | null) | null) => void;
 
   /**
    * Pending marker (before point is saved)
@@ -143,6 +149,8 @@ export const UserPointsMap: React.FC<UserPointsMapProps> = ({
   onDeletePoint,
   onMapPress,
   onCenterChange,
+  keyboardCenterLabel,
+  onKeyboardCenterReady,
   pendingMarker,
   pendingMarkerColor,
   onMapUiApiReady,
@@ -162,6 +170,8 @@ export const UserPointsMap: React.FC<UserPointsMapProps> = ({
         onDeletePoint={onDeletePoint}
         onMapPress={onMapPress}
         onCenterChange={onCenterChange}
+        keyboardCenterLabel={keyboardCenterLabel}
+        onKeyboardCenterReady={onKeyboardCenterReady}
         pendingMarker={pendingMarker}
         pendingMarkerColor={pendingMarkerColor}
         onMapUiApiReady={onMapUiApiReady}
@@ -199,6 +209,8 @@ const UserPointsMapWeb: React.FC<UserPointsMapProps> = ({
   onDeletePoint,
   onMapPress,
   onCenterChange,
+  keyboardCenterLabel,
+  onKeyboardCenterReady,
   pendingMarker,
   pendingMarkerColor,
   onMapUiApiReady,
@@ -215,9 +227,10 @@ const UserPointsMapWeb: React.FC<UserPointsMapProps> = ({
   // #3132: перерисовка маркеров и подгонка карты — отложенный рендер, чтобы ввод
   // в поиск и список не ждали пересборку слоя Leaflet.
   const deferredPoints = React.useDeferredValue(points);
-  const { center, mapInstance, mapRef, polylinePathOptions, registerPointMarker, safePoints, handleMapReady, handleWhenReady } =
+  const { center, mapInstance, mapRef, polylinePathOptions, registerPointMarker, safePoints, displayLongitudeReference, handleMapReady, handleWhenReady } =
     useUserPointsMapWebController({
       points: deferredPoints,
+      hasRouteLine: (routeLines ?? []).some(route => Array.isArray(route.line) && route.line.length >= 2),
       centerOverride,
       activePointId,
       mods,
@@ -258,11 +271,15 @@ const UserPointsMapWeb: React.FC<UserPointsMapProps> = ({
       >
 	        <WebMapInstanceBinder useMap={mods.useMap} onMapReady={handleMapReady} />
 	        <WebMapAutoResize useMap={mods.useMap} />
-	        <WebMapClickHandler useMapEvents={mods.useMapEvents} onMapPress={onMapPress} />
-	        <WebMapCenterReporter useMap={mods.useMap} useMapEvents={mods.useMapEvents} onCenterChange={onCenterChange} />
+	        <WebMapClickHandler useMapEvents={mods.useMapEvents} onMapPress={onMapPress ? ({ lat, lng }: { lat: number; lng: number }) => onMapPress({ lat, lng: wrapLongitude(lng) }) : undefined} />
+	        <WebMapCenterReporter useMap={mods.useMap} useMapEvents={mods.useMapEvents} onCenterChange={onCenterChange ? ({ lat, lng }: { lat: number; lng: number }) => onCenterChange({ lat, lng: wrapLongitude(lng) }) : undefined} />
+        {keyboardCenterLabel && onKeyboardCenterReady ? (
+          <WebMapKeyboardCenterPicker useMap={mods.useMap} label={keyboardCenterLabel} onReady={onKeyboardCenterReady} />
+        ) : null}
         <UserPointsMapWebLayers
           mods={mods}
           points={safePoints}
+          displayLongitudeReference={displayLongitudeReference}
           colors={colors}
           centerOverride={centerOverride}
           searchMarker={searchMarker}

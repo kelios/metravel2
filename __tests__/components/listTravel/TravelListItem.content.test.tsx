@@ -1,4 +1,4 @@
-import { render, waitFor } from '@testing-library/react-native';
+import { act, render, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StyleSheet } from 'react-native';
 import type { ComponentProps } from 'react';
@@ -282,8 +282,56 @@ describe('TravelListItem content & metadata', () => {
     expect(queryByText('Эксперт')).toBeNull();
   });
 
+  it('discloses a differing authored language on the title only, not the card controls (#4629)', async () => {
+    await act(async () => { await i18n.changeLanguage('pl'); });
+    try {
+      const view = await renderItem({ name: 'Авторское название', content_locale: 'ru' }, { showAuthoredLocale: true });
+      expect(view.getByText('Авторское название').props.lang).toBe('ru');
+      expect(view.getByTestId('card-authored-locale').props.children).toBe('Język artykułu: Rosyjski.');
+      expect(view.getByTestId('card-authored-locale').props.lang).toBeUndefined();
+      expect(view.queryByTestId('travel-original-language')).toBeNull();
+      const cardLink = view.getByLabelText(/Podróż: Авторское название/);
+      expect(cardLink.props.lang).toBeUndefined();
+      expect(cardLink.props['aria-label']).toContain('Język artykułu: Rosyjski.');
+      expect(cardLink.props['aria-label']).not.toContain('Język materiału:');
+    } finally { await act(async () => { await i18n.changeLanguage('ru'); }); }
+  });
+
+  it.each([undefined, null, 'invalid'])('labels unknown authored locale without inferring Cyrillic (%s)', async content_locale => {
+    await act(async () => { await i18n.changeLanguage('pl'); });
+    try {
+      const view = await renderItem({ name: 'Авторское название', content_locale }, { showAuthoredLocale: true });
+      expect(view.getByText('Авторское название').props.lang).toBe('');
+      expect(view.getByTestId('card-authored-locale').props.children).toBe('Język artykułu jest nieznany.');
+    } finally { await act(async () => { await i18n.changeLanguage('ru'); }); }
+  });
+
+  it('keeps the UI fallback for a blank public title in the UI language despite declared authored locale', async () => {
+    await act(async () => { await i18n.changeLanguage('pl'); });
+    try {
+      const view = await renderItem({ name: '  ', publish: true, content_locale: 'ru' }, { showAuthoredLocale: true });
+      expect(view.getByText(i18n.t('travel:common.untitled')).props.lang).toBeUndefined();
+      expect(view.getByTestId('card-authored-locale').props.children).toBe('Język artykułu: Rosyjski.');
+    } finally { await act(async () => { await i18n.changeLanguage('ru'); }); }
+  });
+
+  it('marks a same-language title without a redundant label and leaves unrelated cards unchanged', async () => {
+    await act(async () => { await i18n.changeLanguage('pl'); });
+    try {
+      const same = await renderItem({ name: 'Oryginalny tytuł', content_locale: 'pl' }, { showAuthoredLocale: true });
+      expect(same.getByText('Oryginalny tytuł').props.lang).toBe('pl');
+      expect(same.queryByTestId('card-authored-locale')).toBeNull();
+      expect(same.getByTestId('travel-original-language')).toBeTruthy();
+      await same.unmount();
+      const other = await renderItem({ name: 'Авторское название', content_locale: 'ru' });
+      expect(other.getByText('Авторское название').props.lang).toBeUndefined();
+      expect(other.queryByTestId('card-authored-locale')).toBeNull();
+      expect(other.getByTestId('travel-original-language')).toBeTruthy();
+    } finally { await act(async () => { await i18n.changeLanguage('ru'); }); }
+  });
+
   it('localizes the country chip from the dictionary and keeps the author title', async () => {
-    await i18n.changeLanguage('en');
+    await act(async () => { await i18n.changeLanguage('en'); });
     const queryClient = createTestClient();
     queryClient.setQueryData(queryKeys.filterOptions('en'), {
       countries: [{ country_id: 3, title_ru: 'Беларусь', country_code: 'BY' }],
@@ -311,12 +359,12 @@ describe('TravelListItem content & metadata', () => {
       expect(view.getByText('Замки Беларуси')).toBeTruthy();
       expect(view.queryByText('Беларусь')).toBeNull();
     } finally {
-      await i18n.changeLanguage('ru');
+      await act(async () => { await i18n.changeLanguage('ru'); });
     }
   });
 
   it('updates the country chip when the dictionary arrives after the card', async () => {
-    await i18n.changeLanguage('en');
+    await act(async () => { await i18n.changeLanguage('en'); });
     const queryClient = createTestClient();
     const travel: Travel = { ...baseTravel, name: 'Замки Беларуси', countryName: 'Беларусь' };
     const view = await render(
@@ -330,14 +378,16 @@ describe('TravelListItem content & metadata', () => {
     );
     try {
       await waitFor(() => expect(view.getByText('Беларусь')).toBeTruthy());
-      queryClient.setQueryData(queryKeys.filterOptions('en'), {
-        countries: [{ country_id: 3, title_ru: 'Беларусь', country_code: 'BY' }],
+      await act(() => {
+        queryClient.setQueryData(queryKeys.filterOptions('en'), {
+          countries: [{ country_id: 3, title_ru: 'Беларусь', country_code: 'BY' }],
+        });
       });
       await waitFor(() => expect(view.getByText('Belarus')).toBeTruthy());
       expect(view.getByText('Замки Беларуси')).toBeTruthy();
       expect(view.queryByText('Беларусь')).toBeNull();
     } finally {
-      await i18n.changeLanguage('ru');
+      await act(async () => { await i18n.changeLanguage('ru'); });
     }
   });
 

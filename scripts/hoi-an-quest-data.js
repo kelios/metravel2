@@ -23,7 +23,7 @@ module.exports = [
             lng: 108.3285,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['history', 'legend', 'citywalk', 'architecture', 'unesco', 'river', 'culture', 'food'],
+            tags: ['first-visit', 'history', 'legend', 'citywalk', 'architecture', 'unesco', 'river', 'culture', 'food'],
             pet_friendly: false,
         },
         storage_key: 'quest_hoian_lantern_bridge_v1',

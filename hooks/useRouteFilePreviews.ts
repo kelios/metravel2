@@ -185,7 +185,7 @@ export function useRouteFilePreviews({
             const geometry = parseRouteFileGeometry(downloaded.text, ext)
             const serverPreview = (file.preview?.linePoints?.length ?? 0) >= 2 ? file.preview : null
             const hasValidSourceLine = geometry.lines.some((line) => line.length >= 2)
-            const canUseServerPreview = Boolean(serverPreview) && hasValidSourceLine && !geometry.hasIndependentPoints && geometry.lines.length === 1
+            const canUseServerPreview = Boolean(serverPreview) && hasValidSourceLine && !geometry.hasIndependentPoints && !geometry.requiresSourcePreview && geometry.lines.length === 1
             const rawPreviews = canUseServerPreview
               ? [serverPreview as ParsedRoutePreview]
               : geometry.lines.map((linePoints) => ({

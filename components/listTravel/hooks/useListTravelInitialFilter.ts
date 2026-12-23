@@ -10,6 +10,13 @@ import { RELEVANCE_SORT_ID } from '../utils/catalogSort'
 export function useListTravelInitialFilter() {
   const params = useLocalSearchParams<{
     user_id?: string;
+    max_distance_km?: string | string[];
+    max__distance__km?: string | string[];
+    from?: string | string[];
+    from_lat?: string | string[];
+    from_lng?: string | string[];
+    from__lat?: string | string[];
+    from__lng?: string | string[];
     categories?: string | string[];
     over_nights_stay?: string | string[];
     // NOTE: expo-router sometimes escapes "_" in query keys to "__" on web.
@@ -25,6 +32,10 @@ export function useListTravelInitialFilter() {
     transports?: string | string[];
     year?: string | string[];
     duration?: string | string[];
+    duration_range?: string | string[];
+    has_verified_track?: string | string[];
+    content_locale?: string | string[];
+    content__locale?: string | string[];
     without_car?: string | string[];
     sort?: string | string[];
     search?: string | string[];
@@ -50,8 +61,16 @@ export function useListTravelInitialFilter() {
   const pTransports = params.transports;
   const pYear = params.year;
   const pDuration = params.duration;
+  const pDurationRange = params.duration_range;
+  const pVerifiedTrack = params.has_verified_track;
+  const pContentLocale = params.content_locale;
+  const pContentLocaleAlt = params.content__locale;
   const pWithoutCar = params.without_car;
   const pSort = params.sort;
+  const pRadius = /(^|\/)search\/?$/.test(pathname ?? '') ? params.max_distance_km ?? params.max__distance__km : undefined;
+  const pFrom = params.from;
+  const pFromLat = params.from_lat ?? params.from__lat;
+  const pFromLng = params.from_lng ?? params.from__lng;
 
   const normalizedSearchParam = useMemo(
     () => normalizeListTravelParam(pSearch !== undefined ? pSearch : pSearchAlias)?.trim() ?? '',
@@ -90,8 +109,13 @@ export function useListTravelInitialFilter() {
       transports: pTransports,
       year: pYear,
       duration: pDuration,
+      duration_range: pDurationRange,
+      has_verified_track: pVerifiedTrack,
+      content_locale: pContentLocale,
+      content__locale: pContentLocaleAlt,
       without_car: pWithoutCar,
       sort: pSort,
+      max_distance_km: pRadius, from: pFrom, from_lat: pFromLat, from_lng: pFromLng,
     });
   }, [
     pCategories,
@@ -107,8 +131,12 @@ export function useListTravelInitialFilter() {
     pTransports,
     pYear,
     pDuration,
+    pDurationRange,
+    pVerifiedTrack,
+    pContentLocale,
+    pContentLocaleAlt,
     pWithoutCar,
-    pSort,
+    pSort, pRadius, pFrom, pFromLat, pFromLng,
   ]);
 
   // Retain explicit URL provenance for the remembered-sort policy, even when

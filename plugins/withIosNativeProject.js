@@ -23,6 +23,13 @@ const PROJECT_NAME = 'metravel';
 const DEVELOPMENT_REGION = 'ru';
 const PURPOSE_STRING_LOCALES = ['en', 'ru', 'be', 'uk', 'pl'];
 const RESOURCES_DIR = path.join(__dirname, 'ios');
+// Titles are default Russian strings and localization lookup keys in the
+// existing InfoPlist.strings variants. Shortcut identifiers are app-owned.
+const HOME_SHORTCUT_ITEMS = [
+  { UIApplicationShortcutItemType: 'by.metravel.app.search', UIApplicationShortcutItemTitle: 'Поиск', UIApplicationShortcutItemIconType: 'UIApplicationShortcutIconTypeSearch' },
+  { UIApplicationShortcutItemType: 'by.metravel.app.map', UIApplicationShortcutItemTitle: 'Карта', UIApplicationShortcutItemIconType: 'UIApplicationShortcutIconTypeLocation' },
+  { UIApplicationShortcutItemType: 'by.metravel.app.favorites', UIApplicationShortcutItemTitle: 'Хочу поехать', UIApplicationShortcutItemIconType: 'UIApplicationShortcutIconTypeFavorite' },
+];
 
 // Фиксированные идентификаторы объектов pbxproj: повторная генерация даёт тот
 // же проект байт в байт.
@@ -129,6 +136,9 @@ function renameTemplateProject(iosRoot, templateName) {
 
 function copyAppResources(iosRoot, projectName) {
   const sourcesDir = path.join(iosRoot, projectName);
+  // The SDK template already links SceneDelegate.swift; replace its extension
+  // point with app-owned source, keeping clean prebuild parity.
+  fs.copyFileSync(path.join(RESOURCES_DIR, 'SceneDelegate.swift'), path.join(sourcesDir, 'SceneDelegate.swift'));
   fs.copyFileSync(
     path.join(RESOURCES_DIR, 'PrivacyInfo.xcprivacy'),
     path.join(sourcesDir, 'PrivacyInfo.xcprivacy'),
@@ -326,6 +336,7 @@ function applyInfoPlistContract(info) {
   info.CFBundleVersion = '$(CURRENT_PROJECT_VERSION)';
   info.RCTNewArchEnabled = true;
   info.UISupportedInterfaceOrientations = [...IPHONE_ORIENTATIONS];
+  info.UIApplicationShortcutItems = HOME_SHORTCUT_ITEMS.map(item => ({ ...item }));
   return info;
 }
 
@@ -379,3 +390,4 @@ module.exports.INFO_PLIST_KEYS_TO_DROP = INFO_PLIST_KEYS_TO_DROP;
 module.exports.PROJECT_NAME = PROJECT_NAME;
 module.exports.applyInfoPlistContract = applyInfoPlistContract;
 module.exports.applyPodfileContract = applyPodfileContract;
+module.exports.HOME_SHORTCUT_ITEMS = HOME_SHORTCUT_ITEMS;

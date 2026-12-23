@@ -46,11 +46,18 @@ const mockUseUserProfileCached: jest.Mock = jest.fn(() => ({
 const mockAuthState = {
   isSuperuser: false,
   userId: null as string | null,
+  authReady: true,
+  get isAuthenticated() { return this.userId !== null; },
 };
 
 jest.mock('@/stores/authStore', () => ({
   __esModule: true,
-  useAuthStore: (selector: (state: typeof mockAuthState) => unknown) => selector(mockAuthState),
+  getAuthSessionGeneration: () => 0,
+  // Route download captures the same synthetic identity as the rendered sidebar.
+  useAuthStore: Object.assign(
+    (selector: (state: typeof mockAuthState) => unknown) => selector(mockAuthState),
+    { getState: () => mockAuthState },
+  ),
 }));
 
 jest.mock('@/hooks/useUserProfileCached', () => ({

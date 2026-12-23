@@ -90,6 +90,7 @@ const DELETE_SURFACES = {
   'components/UserPoints/UserPointPopupContent.web.tsx': ['sheet', 'действие попапа точки на карте — содержимое ленивого попапа кластерного слоя (#3131)'],
   'components/listTravel/RecommendationsTabs.tsx': ['row', 'очистить список вкладки; confirmAction на всех платформах (#1556, #2115)'],
   'components/listTravel/TravelListItem.tsx': ['row', 'админское удаление карточки в списке'],
+  'components/listTravel/planning/CatalogPresetsPanel.tsx': ['row', 'удалить один локальный набор из его строки: подписанная кнопка, confirmAction и проверка владельца/ревизии'],
   'components/mainPage/StickySearchBar.tsx': ['row', 'очистить недавние поиски в выпадающем списке'],
   'components/map/EditMarkerModal.tsx': ['editor', 'удалить фото в редакторе метки'],
   'components/map/MarkersListComponent.tsx': ['row', 'удалить метку из списка меток'],

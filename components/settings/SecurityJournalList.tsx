@@ -12,7 +12,8 @@ import { useQueryOwner } from '@/hooks/useQueryOwner';
 import Button from '@/components/ui/Button';
 import { SelectionGroup } from '@/components/ui/SelectionGroup';
 import { loginScreenHref } from '@/utils/loginRecoveryRoute';
-import { formatDate as formatLocalizedDate, translate as i18nT } from '@/i18n'
+import { translate as i18nT } from '@/i18n'
+import { formatSecurityJournalTime } from '@/utils/securityJournalTime'
 
 
 const createEventMeta = (): Record<SecurityJournalEventType, { label: string; icon: keyof typeof Feather.glyphMap }> => ({
@@ -25,22 +26,6 @@ const createEventMeta = (): Record<SecurityJournalEventType, { label: string; ic
     moderator_action: { label: i18nT('profile:components.settings.SecurityJournalList.events.moderatorAction'), icon: 'shield' },
     other: { label: i18nT('profile:components.settings.SecurityJournalList.events.other'), icon: 'activity' },
 });
-
-const formatDate = (raw: string): string => {
-    const date = new Date(raw);
-    if (Number.isNaN(date.getTime())) return raw;
-    try {
-        return formatLocalizedDate(date, {
-            day: '2-digit',
-            month: '2-digit',
-            year: 'numeric',
-            hour: '2-digit',
-            minute: '2-digit',
-        });
-    } catch {
-        return date.toISOString();
-    }
-};
 
 // User agents are hints supplied by the client, not verified device identities.
 function agentSummary(raw: string): string {
@@ -71,6 +56,7 @@ function JournalRow({ entry, meta, colors, styles }: {
     styles: ReturnType<typeof createStyles>;
 }) {
     const [expanded, setExpanded] = useState(false);
+    const timestamp = formatSecurityJournalTime(entry.created_at);
     const raw = entry.user_agent?.trim() || entry.device?.trim() || '';
     const details = [raw ? agentSummary(raw) : '', entry.ip_address].filter(Boolean).join(' · ');
     const detailsLabel = i18nT(expanded ? 'profile:components.settings.SecurityJournalList.hideTechnical' : 'profile:components.settings.SecurityJournalList.showTechnical');
@@ -81,7 +67,8 @@ function JournalRow({ entry, meta, colors, styles }: {
             </View>
             <View style={styles.rowText}>
                 <Text style={styles.rowTitle}>{meta.label}</Text>
-                <Text style={styles.rowMeta}>{formatDate(entry.created_at)}</Text>
+                <Text style={styles.rowMeta}>{timestamp.label}</Text>
+                {timestamp.exact !== timestamp.label ? <Text style={styles.rowMeta} testID="security-event-exact-time">{timestamp.exact}</Text> : null}
                 {details ? <Text style={styles.rowMeta}>{details}</Text> : null}
                 {raw ? (
                     <>
@@ -126,7 +113,8 @@ function ScopedSecurityJournalList() {
         if (since !== null && (!Number.isFinite(timestamp) || timestamp < since)) return false;
         if (!needle) return true;
         const raw = entry.user_agent?.trim() || entry.device?.trim() || '';
-        return [eventMeta[entry.event_type]?.label, raw ? agentSummary(raw) : '', entry.ip_address, formatDate(entry.created_at)]
+        const displayedTime = formatSecurityJournalTime(entry.created_at);
+        return [eventMeta[entry.event_type]?.label, raw ? agentSummary(raw) : '', entry.ip_address, displayedTime.label, displayedTime.exact]
             .some(value => value?.toLowerCase().includes(needle));
     });
     const filteredActive = period !== 'all' || eventType !== 'all' || needle !== '';

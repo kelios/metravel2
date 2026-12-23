@@ -16,6 +16,7 @@ import {
   isQuestPrintRequested,
   useQuestPrintLanding,
 } from '@/components/quests/hooks/useQuestPrintLanding';
+import { getQuestPrintRegenerationUrl, parseQuestPrintFormat } from '@/utils/questPrintOptions'
 import type { FrontendQuestBundle } from '@/utils/questAdapters';
 
 const QUEST_URL = 'https://metravel.by/quests/4/minsk-cinema';
@@ -45,6 +46,21 @@ describe('useQuestPrintLanding', () => {
     [undefined, false],
   ])('isQuestPrintRequested(%p) = %p', (value, expected) => {
     expect(isQuestPrintRequested(value as string | string[] | undefined)).toBe(expected);
+  });
+
+  it('passes only allowlisted audience to the existing print landing and rejects foreign regeneration URLs', async () => {
+    expect(parseQuestPrintFormat(undefined)).toEqual({ audience: 'combined', navigation: 'all', textSize: 'standard' });
+    expect(parseQuestPrintFormat('host')).toEqual({ audience: 'host', navigation: 'all', textSize: 'standard' });
+    expect(parseQuestPrintFormat('player', 'google', 'large')).toEqual({ audience: 'player', navigation: 'google', textSize: 'large' });
+    expect(parseQuestPrintFormat('player', 'google')).toEqual({ audience: 'player', navigation: 'google', textSize: 'standard' });
+    expect(parseQuestPrintFormat('player', 'external')).toEqual({ audience: 'player', navigation: 'all', textSize: 'standard' });
+    expect(parseQuestPrintFormat('invalid')).toEqual({ audience: 'player', navigation: 'all', textSize: 'standard' });
+    expect(getQuestPrintRegenerationUrl('https://metravel.by/pl/quests/4/minsk-cinema')).toBe('https://metravel.by/pl/quests/4/minsk-cinema');
+    expect(getQuestPrintRegenerationUrl('https://foreign.example/quests/4/minsk-cinema')).toBeNull();
+    expect(getQuestPrintRegenerationUrl('https://metravel.by/quests/4/minsk-cinema?secret=1')).toBeNull();
+    await renderHook(() => useQuestPrintLanding({ enabled: true, bundle, questUrl: QUEST_URL, format: parseQuestPrintFormat('player') }));
+    await waitFor(() => expect(mockGeneratePrintableQuest).toHaveBeenCalledTimes(1));
+    expect(mockGeneratePrintableQuest.mock.calls[0][0].format).toEqual({ audience: 'player', navigation: 'all', textSize: 'standard' });
   });
 
   it('ждёт загрузки квеста и открывает печатную версию в этой вкладке один раз', async () => {

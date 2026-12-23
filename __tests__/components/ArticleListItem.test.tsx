@@ -4,6 +4,9 @@ import { Platform } from 'react-native'
 import type { TestInstance } from 'test-renderer'
 import ArticleListItem from '@/components/article/ArticleListItem'
 import type { Article } from '@/types/types'
+import { i18n } from '@/i18n'
+import { getLocaleDisplayName } from '@/i18n/localeLabels'
+import { translate as i18nT } from '@/i18n'
 
 // Mock expo-router
 const mockPush = jest.fn()
@@ -44,9 +47,9 @@ jest.mock('react-native-paper', () => {
 
   return {
     Card,
-    Title: ({ children }: any) => <Text>{children}</Text>,
-    Paragraph: ({ children }: any) => <Text>{children}</Text>,
-    Text: ({ children }: any) => <Text>{children}</Text>,
+    Title: ({ children, ...rest }: any) => <Text {...rest}>{children}</Text>,
+    Paragraph: ({ children, ...rest }: any) => <Text {...rest}>{children}</Text>,
+    Text: ({ children, ...rest }: any) => <Text {...rest}>{children}</Text>,
   }
 })
 
@@ -215,6 +218,46 @@ describe('ArticleListItem', () => {
       // A real `<a href>` is keyboard-focusable natively — unlike the old
       // Pressable-as-div output, no explicit `tabIndex` is needed (or set).
       expect(link.props.tabIndex).toBeUndefined()
+    })
+
+    it.each(['en', 'pl', 'be', 'uk', 'ru'] as const)('marks only verified authored archive text and explains its language in %s (#4630)', async locale => {
+      await i18n.changeLanguage(locale)
+      try {
+        const article = { ...mockArticle, slug: 'rozygrysh-trekh-termosov-1', name: 'Розыгрыш трех термосов.', description: '<p>Акция завершена.</p>' }
+        const view = await render(<ArticleListItem article={article} />)
+        const title = view.getByTestId('article-list-title')
+        const excerpt = view.getByTestId('article-list-excerpt')
+        const link = getWebCardLink(view.container)
+        expect(title.props.lang).toBe('ru')
+        expect(excerpt.props.lang).toBe('ru')
+        expect(link.props.lang).toBeUndefined()
+        expect(link.props['aria-label']).toBeUndefined()
+        expect(link.props['aria-labelledby']).toBe(title.props.id)
+        const badge = view.getByTestId('article-archive-status')
+        expect(badge.props.lang).toBeUndefined()
+        expect(view.getByText(i18nT('sharedStatic:article.giveawayClosed'))).toBeTruthy()
+        if (locale === 'ru') expect(view.queryByTestId('article-list-language')).toBeNull()
+        else {
+          const language = view.getByTestId('article-list-language')
+          expect(language.props.lang).toBeUndefined()
+          expect(language.props.children).toBe(i18nT('sharedStatic:article.contentLanguageNotice', { language: getLocaleDisplayName('ru') }))
+          expect(link.props['aria-describedby']).toBe(language.props.id)
+        }
+      } finally { await i18n.changeLanguage('ru') }
+    })
+
+    it('does not infer a locale from unrelated Russian-looking text, and honors explicit metadata', async () => {
+      await i18n.changeLanguage('pl')
+      try {
+        const article = { ...mockArticle, slug: 'unreviewed', name: 'Русский заголовок', description: '<p>Текст</p>' }
+        const view = await render(<ArticleListItem article={article} />)
+        expect(view.getByTestId('article-list-title').props.lang).toBe('')
+        expect(view.getByTestId('article-list-excerpt').props.lang).toBe('')
+        expect(view.getByTestId('article-list-language').props.children).toBe('Język artykułu jest nieznany.')
+        await view.rerender(<ArticleListItem article={{ ...article, content_locale: 'uk' }} />)
+        expect(view.getByTestId('article-list-title').props.lang).toBe('uk')
+        expect(view.getByTestId('article-list-excerpt').props.lang).toBe('uk')
+      } finally { await i18n.changeLanguage('ru') }
     })
 
     it('uses client routing for a primary click and leaves modified clicks to the browser', async () => {

@@ -22,7 +22,7 @@ module.exports = [
             lng: 28.739423,
             duration_min: 120,
             difficulty: 'easy',
-            tags: ['architecture', 'history', 'citywalk', 'sculpture', 'puzzle', 'urbanism', 'culture'],
+            tags: ['for-locals', 'architecture', 'history', 'citywalk', 'sculpture', 'puzzle', 'urbanism', 'culture'],
             pet_friendly: true,
         },
         storage_key: 'quest_vyborg_viipuri_modern_v1',

@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { useLocalSearchParams } from 'expo-router'
 import { useTravelDetails as useTravelDetailsData } from '@/hooks/useTravelDetails'
 import { useTravelDetailsLayout } from '@/hooks/useTravelDetailsLayout'
 import { useTravelDetailsMenu } from '@/hooks/useTravelDetailsMenu'
@@ -12,6 +13,7 @@ export function useTravelDetails(args: {
   startTransition: Parameters<typeof useTravelDetailsNavigation>[0]['startTransition']
 }) {
   const data = useTravelDetailsData()
+  const { nativeSection } = useLocalSearchParams<{ nativeSection?: string | string[] }>()
 
   const layout = useTravelDetailsLayout({
     isMobile: args.isMobile,
@@ -23,6 +25,8 @@ export function useTravelDetails(args: {
     slug: data.slug,
     isHydratingServerArticle: data.isHydratingServerArticle,
     startTransition: args.startTransition,
+    nativeSection,
+    nativeSectionReady: Boolean(data.travel) && !data.isLoading,
   })
 
   const performance = useTravelDetailsPerformance({

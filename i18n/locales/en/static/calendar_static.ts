@@ -1,4 +1,12 @@
 export const calendarStaticResources = {
+  "export.confirmedOnly": "Only trips with a specified date can be exported. Undated entries are not included.",
+  "export.open": "Select trips for calendar export",
+  "export.close": "Close trip selection",
+  "export.selected": "Selected: {{total}}",
+  "export.localFile": "An .ics file will download. Open it in your calendar and confirm the import.",
+  "export.download": "Download .ics",
+  "export.failed": "Could not download the calendar file.",
+  "currentMonth": "Current month",
   "empty.visited.action": "Find travel",
   "empty.planned.action": "Find route",
   "empty.wishlist.action": "Find routes",

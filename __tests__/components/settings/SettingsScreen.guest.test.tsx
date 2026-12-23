@@ -4,7 +4,7 @@
 // выключатель и не несёт аккаунтных секций; на сайте гостю — прежняя просьба войти.
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native'
-import { Platform } from 'react-native'
+import { Platform, ScrollView } from 'react-native'
 
 const mockPush = jest.fn()
 const mockAuth = {
@@ -29,7 +29,7 @@ jest.mock('react-native-safe-area-context', () => {
 jest.mock('@expo/vector-icons/Feather', () => 'Feather')
 jest.mock('@/context/AuthContext', () => ({ useAuth: () => mockAuth }))
 jest.mock('@/context/FavoritesContext', () => ({ useFavorites: () => ({ favorites: [], viewHistory: [] }) }))
-jest.mock('@/components/layout/ScreenHeaderContext', () => ({ useScreenHeader: () => ({}) }))
+jest.mock('@/components/layout/ScreenHeaderContext', () => ({ useScreenHeader: () => ({}), useIsScreenHeaderMobile: () => false }))
 jest.mock('@/hooks/useAndroidBackHandler', () => ({ useAndroidBackHandler: () => undefined }))
 jest.mock('@/hooks/useUserProfile', () => ({
   useUserProfile: () => ({ profile: null, setProfile: jest.fn(), isLoading: false, loadProfile: jest.fn(), fullName: '' }),
@@ -189,4 +189,39 @@ describe('гостевые «Настройки» приложения (#3530)',
     expect(mockPush).toHaveBeenCalledWith('/offline')
   })
 
+})
+
+it('signed-in settings exposes local links, scrolls to measured offsets and focuses exact web headings', async () => {
+  Platform.OS = 'web'
+  Object.assign(mockAuth, { isAuthenticated: true, userId: '42' })
+  const scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(() => undefined)
+  const keys = ['language', 'theme', 'privacy', 'data'] as const
+  const targets = new Map<string, HTMLDivElement>(keys.map(key => {
+    const node = document.createElement('div')
+    jest.spyOn(node, 'focus').mockImplementation(() => undefined)
+    return [`settings-section-${key}`, node] as const
+  }))
+  const realGetById = document.getElementById.bind(document)
+  const find = jest.spyOn(document, 'getElementById').mockImplementation(id => targets.get(id) ?? realGetById(id))
+  try {
+    const view = await render(<SettingsScreen />)
+    scrollTo.mockClear()
+    await fireEvent.press(view.getByTestId('settings-jump-language'))
+    expect(scrollTo).not.toHaveBeenCalled()
+    expect(targets.get('settings-section-language')!.focus).not.toHaveBeenCalled()
+    for (const [key, y] of [['page', 0], ['section', 40], ['language', 100], ['theme', 200], ['privacy', 300], ['data', 400]] as const) {
+      await fireEvent(view.getByTestId(`settings-anchor-${key}`), 'layout', { nativeEvent: { layout: { x: 0, y, width: 300, height: 40 } } })
+    }
+    for (const [index, key] of keys.entries()) {
+      await fireEvent.press(view.getByTestId(`settings-jump-${key}`))
+      expect(scrollTo).toHaveBeenLastCalledWith({ y: 132 + index * 100, animated: false })
+      expect(targets.get(`settings-section-${key}`)!.focus).toHaveBeenCalledWith({ preventScroll: true })
+      expect(view.getByTestId(`settings-anchor-${key}`)).toBeTruthy()
+    }
+    expect(scrollTo).toHaveBeenCalledTimes(4)
+    expect(mockPush).not.toHaveBeenCalled()
+    expect(view.getByTestId('section-profile')).toBeTruthy()
+    expect(view.getByTestId('section-data-management')).toBeTruthy()
+    await view.unmount()
+  } finally { find.mockRestore(); scrollTo.mockRestore() }
 })

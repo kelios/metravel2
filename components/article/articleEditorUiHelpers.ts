@@ -5,7 +5,6 @@ import { showToast } from '@/utils/toast'
 
 
 type HtmlSelection = { start: number; end: number }
-type EditorSelection = { index: number; length: number }
 
 type ToolbarAction = {
   name: 'rotate-ccw' | 'rotate-cw' | 'code' | 'minimize' | 'maximize' | 'delete' | 'image' | 'external-link' | 'bookmark'
@@ -113,183 +112,51 @@ export const buildArticleEditorToolbarActions = ({
   return actions
 }
 
-export const buildArticleEditorModalCallbacks = ({
-  setAnchorModalVisible,
-  setLinkModalVisible,
-  tmpStoredRange,
-  tmpStoredLinkQuill,
-  getEditor,
-  showHtml,
-  anchorValue,
-  linkValue,
-  html,
-  htmlSelectionRef,
-  setHtmlForcedSelection,
-  fireChange,
-  insertAnchor,
-  applyLinkToSelection,
-}: {
-  setAnchorModalVisible: (visible: boolean) => void
-  setLinkModalVisible: (visible: boolean) => void
-  tmpStoredRange: { current: EditorSelection | null }
-  tmpStoredLinkQuill: { current: any }
-  getEditor: () => any
-  showHtml: boolean
-  anchorValue: string
-  linkValue: string
-  html: string
-  htmlSelectionRef: { current: HtmlSelection }
-  setHtmlForcedSelection: (selection: HtmlSelection) => void
-  fireChange: (value: string) => void
-  insertAnchor: (value: string) => void
-  applyLinkToSelection: (value: string) => void
-}) => ({
-  onAnchorCancel: () => setAnchorModalVisible(false),
-  onAnchorConfirm: () => {
-    confirmAnchorEditorModal({
-      setAnchorModalVisible,
-      tmpStoredRange,
-      getEditor,
-      showHtml,
-      anchorValue,
-      html,
-      htmlSelectionRef,
-      setHtmlForcedSelection,
-      fireChange,
-      insertAnchor,
-    })
-  },
-  onLinkCancel: () => {
-    cancelLinkEditorModal({
-      setLinkModalVisible,
-      tmpStoredRange,
-      tmpStoredLinkQuill,
-    })
-  },
-  onLinkConfirm: () => {
-    confirmLinkEditorModal({
-      setLinkModalVisible,
-      linkValue,
-      applyLinkToSelection,
-    })
-  },
-})
-
-export const openAnchorEditorModal = ({
-  rememberSelectionFromEditor,
-  setAnchorValue,
-  setAnchorModalVisible,
-}: {
-  rememberSelectionFromEditor: () => void
-  setAnchorValue: (value: string) => void
-  setAnchorModalVisible: (visible: boolean) => void
-}) => {
-  rememberSelectionFromEditor()
-  setAnchorValue('')
-  setAnchorModalVisible(true)
-}
-
-export const cancelLinkEditorModal = ({
-  setLinkModalVisible,
-  tmpStoredRange,
-  tmpStoredLinkQuill,
-}: {
-  setLinkModalVisible: (visible: boolean) => void
-  tmpStoredRange: { current: EditorSelection | null }
-  tmpStoredLinkQuill: { current: any }
-}) => {
-  setLinkModalVisible(false)
-  tmpStoredRange.current = null
-  tmpStoredLinkQuill.current = null
-}
-
-export const confirmLinkEditorModal = ({
-  setLinkModalVisible,
-  linkValue,
-  applyLinkToSelection,
-}: {
-  setLinkModalVisible: (visible: boolean) => void
-  linkValue: string
-  applyLinkToSelection: (value: string) => void
-}) => {
-  setLinkModalVisible(false)
-  applyLinkToSelection(linkValue)
-}
-
-export const confirmAnchorEditorModal = ({
-  setAnchorModalVisible,
-  tmpStoredRange,
-  getEditor,
-  showHtml,
+export const insertHtmlAnchor = ({
   anchorValue,
   html,
-  htmlSelectionRef,
-  setHtmlForcedSelection,
+  selection,
+  setSelection,
   fireChange,
-  insertAnchor,
 }: {
-  setAnchorModalVisible: (visible: boolean) => void
-  tmpStoredRange: { current: EditorSelection | null }
-  getEditor: () => any
-  showHtml: boolean
   anchorValue: string
   html: string
-  htmlSelectionRef: { current: HtmlSelection }
-  setHtmlForcedSelection: (selection: HtmlSelection) => void
+  selection: HtmlSelection
+  setSelection: (selection: HtmlSelection) => void
   fireChange: (value: string) => void
-  insertAnchor: (value: string) => void
 }) => {
-  setAnchorModalVisible(false)
-
-  if (tmpStoredRange.current) {
-    const editor = getEditor()
-    if (editor && typeof editor.setSelection === 'function') {
-      try {
-        editor.setSelection(tmpStoredRange.current as any, 'silent')
-      } catch {
-        // noop
-      }
-    }
+  const id = normalizeAnchorId(anchorValue)
+  if (!id) {
+    void showToast({
+      type: 'info',
+      text1: i18nT('shared:components.article.articleEditorUiHelpers.yakor_e4219338'),
+      text2: i18nT('shared:components.article.articleEditorUiHelpers.vvedite_korrektnyy_identifikator_naprimer_da_095e84b3'),
+      position: 'bottom',
+    })
+    return
   }
 
-  if (showHtml) {
-    const id = normalizeAnchorId(anchorValue)
-    if (!id) {
-      void showToast({
-        type: 'info',
-        text1: i18nT('shared:components.article.articleEditorUiHelpers.yakor_e4219338'),
-        text2: i18nT('shared:components.article.articleEditorUiHelpers.vvedite_korrektnyy_identifikator_naprimer_da_095e84b3'),
-        position: 'bottom',
-      })
-      return
-    }
+  const current = String(html ?? '')
+  const sel = selection
+  const start = Math.max(0, Math.min(sel.start ?? 0, current.length))
+  const end = Math.max(0, Math.min(sel.end ?? 0, current.length))
+  const from = Math.min(start, end)
+  const to = Math.max(start, end)
 
-    const current = String(html ?? '')
-    const sel = htmlSelectionRef.current
-    const start = Math.max(0, Math.min(sel.start ?? 0, current.length))
-    const end = Math.max(0, Math.min(sel.end ?? 0, current.length))
-    const from = Math.min(start, end)
-    const to = Math.max(start, end)
-
-    if (to > from) {
-      const selected = current.slice(from, to)
-      const wrapped = `<span id="${id}">${escapeHtml(selected)}</span>`
-      const next = `${current.slice(0, from)}${wrapped}${current.slice(to)}`
-      const caret = from + wrapped.length
-      htmlSelectionRef.current = { start: caret, end: caret }
-      setHtmlForcedSelection({ start: caret, end: caret })
-      fireChange(next)
-      return
-    }
-
-    const htmlSnippet = `<span id="${id}">[#${id}]</span>`
-    const next = `${current.slice(0, from)}${htmlSnippet}${current.slice(from)}`
-    const caret = from + htmlSnippet.length
-    htmlSelectionRef.current = { start: caret, end: caret }
-    setHtmlForcedSelection({ start: caret, end: caret })
+  if (to > from) {
+    const selected = current.slice(from, to)
+    const wrapped = `<span id="${id}">${escapeHtml(selected)}</span>`
+    const next = `${current.slice(0, from)}${wrapped}${current.slice(to)}`
+    const caret = from + wrapped.length
+    setSelection({ start: caret, end: caret })
     fireChange(next)
     return
   }
 
-  insertAnchor(anchorValue)
+  const htmlSnippet = `<span id="${id}">[#${id}]</span>`
+  const next = `${current.slice(0, from)}${htmlSnippet}${current.slice(from)}`
+  const caret = from + htmlSnippet.length
+  setSelection({ start: caret, end: caret })
+  fireChange(next)
+  return
 }

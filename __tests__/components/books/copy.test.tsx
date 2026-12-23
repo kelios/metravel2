@@ -84,6 +84,69 @@ it.each(['ru','be','uk','pl','en'])('carries every edition-page label and plural
 // Exact pre-refactor dispatch inventory, deliberately independent of the production tables.
 const LEGACY_MODES = {
   literal: [
+    'releaseStickersUnknown',
+    'releaseStickersNone',
+    'releaseStickersIdentical',
+    'releasePhotoReissue',
+    'releaseOsmCredits',
+    'releaseComparisonUnavailable',
+    'releaseChangesTitle',
+    'selectedStickersVariant',
+    'selectedStickersTitle',
+    'selectedStickersPreview',
+    'selectedStickersPreparing',
+    'selectedStickersPrepare',
+    'selectedStickersHint',
+    'selectedStickersError',
+    'selectedStickersDownload',
+    'selectedStickersChoose',
+    'screenPdfTitle',
+    'screenPdfTimeout',
+    'screenPdfPrepare',
+    'screenPdfNotSmaller',
+    'screenPdfHint',
+    'screenPdfError',
+    'screenPdfCancel',
+    'printLaterUnavailable',
+    'printLaterSaved',
+    'printLaterSave',
+    'printLaterRevised',
+    'printLaterRemoveShort',
+    'printLaterOpenCurrent',
+    'printLaterOpen',
+    'printLaterLocal',
+    'printLaterList',
+    'printLaterError',
+    'printLaterEmpty',
+    'printLaterClearConfirm',
+    'printLaterClear',
+    'compareUnavailable',
+    'compareStylesHint',
+    'compareStyles',
+    'comparePlace',
+    'compareOpenEdition',
+    'bookGenerationCancelling',
+    'memoScale',
+    'memoPhysicalCheck',
+    'memoManual',
+    'memoCopy',
+    'memoCopied',
+    'museumVisited',
+    'museumMarksReset',
+    'museumMarksLocal',
+    'museumMarksError',
+    'museumMarksConfirm',
+    'museumMarksClear',
+    'extractWorking',
+    'extractTitle',
+    'extractPrepare',
+    'extractHint',
+    'extractError',
+    'extractDownload',
+    'bookPackPrepare',
+    'bookPackDownload',
+    'bookPackCancel',
+    'bookPackError',
     'catalogCountry',
     'countryAll',
     'catalogStyles',
@@ -178,6 +241,26 @@ const LEGACY_MODES = {
     'downloadRingCover',
   ],
   parameterized: [
+    'releaseStops',
+    'releasePreview',
+    'releaseFiles',
+    'releaseChangesDate',
+    'releaseBodyPages',
+    'selectedStickersReady',
+    'selectedStickersCount',
+    'screenPdfProgress',
+    'screenPdfDownload',
+    'printLaterRemove',
+    'memoZipAlias',
+    'memoFile',
+    'memoEdition',
+    'museumMarksCount',
+    'extractSelected',
+    'extractRemovePage',
+    'extractPlacePages',
+    'extractPage',
+    'bookPackSize',
+    'bookPackProgress',
     'miniCatalogTitle',
     'miniCatalogLead',
     'fullCatalogTitle',
@@ -401,13 +484,13 @@ it('preserves every existing literal-key registration and dispatch mode',()=>{
     expect(entries.map(([,name,key])=>[name,key])).toEqual(expected.map(key=>[key,key]));
   }
   const all=Object.values(LEGACY_MODES).flat();
-  expect(all).toHaveLength(299);
-  expect(new Set(all).size).toBe(299);
+  expect(all).toHaveLength(382);
+  expect(new Set(all).size).toBe(382);
   for(const key of [...EDITION_KEYS.filter(key=>key!=='providerSummary'),...EDITION_PLURALS.filter(key=>!key.startsWith('providerCities'))]){
     expect(all).toContain(key);
   }
 });
-it.each(['ru','be','uk','pl','en'] as const)('keeps all 299 legacy dispatch results in %s, including plural count coercion',async(locale)=>{
+it.each(['ru','be','uk','pl','en'] as const)('keeps all 382 registered dispatch results in %s, including plural count coercion',async(locale)=>{
   try{
       await i18n.changeLanguage(locale);
       for(const params of [undefined,{count:2,value:'7',places:'31',pages:'108',volume:'3'},{count:'5',value:'5'},{count:0,value:'0'},{count:1,value:'1'},{count:21,value:'21'}]){

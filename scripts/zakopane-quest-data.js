@@ -18,7 +18,7 @@ module.exports = [
             lng: 19.9550,
             duration_min: 200,
             difficulty: 'easy',
-            tags: ['legend', 'mountain', 'citywalk', 'history'],
+            tags: ['first-visit', 'legend', 'mountain', 'citywalk', 'history'],
             pet_friendly: true,
         },
         storage_key: 'quest_zakopane_spiacy_rycerze_v1',

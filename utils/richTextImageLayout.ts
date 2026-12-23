@@ -32,8 +32,12 @@ import {
   tokenizeHtml,
 } from '@/utils/htmlTokens';
 
+import {
+  imageGalleryClassName,singleImageClassName,SINGLE_IMAGE_LAYOUT_TOKENS,MIXED_GALLERY_STACK,
+  isImageGalleryWrapper,type ImageGalleryLayoutId,
+} from './richTextImageLayoutContract';
+
 const DIGITS_RE = /^\d+$/;
-const LAYOUT_WRAPPER_CLASS_RE = /\bimg-(?:jrow|row-2|grid)\b/i;
 
 const EDGE_BREAKS_RE = /^(?:\s|&nbsp;|<br\s*\/?>)+|(?:\s|&nbsp;|<br\s*\/?>)+$/gi;
 // Пустые строчные обёртки (`<strong> </strong>`, курсор Quill) — не текст: отдельным
@@ -210,7 +214,7 @@ function appendClassToParagraph(paragraphHtml: string, className: string): strin
   });
 }
 
-function stripClassesFromParagraph(paragraphHtml: string, classesToStrip: string[]): string {
+function stripClassesFromParagraph(paragraphHtml: string, classesToStrip: readonly string[]): string {
   const attrs = findFirstStartTag(paragraphHtml, 'p')?.attrs ?? [];
   const current = getAttribute(attrs, 'class');
   if (current === undefined) return paragraphHtml;
@@ -224,14 +228,14 @@ function stripClassesFromParagraph(paragraphHtml: string, classesToStrip: string
   });
 }
 
-function wrapImageGroup(wrapperClassName: string, images: string[]): string {
-  return `<div class="${wrapperClassName}">${images.join('')}</div>`;
+function wrapImageGroup(layout: ImageGalleryLayoutId, images: string[]): string {
+  return `<div class="${imageGalleryClassName(layout)}">${images.join('')}</div>`;
 }
 
 function appendSingleImage(result: string[], imgParagraph: string, floatDirection: number): number {
   const classes = paragraphClasses(imgParagraph);
   if (classes.includes('img-single-wide')) {
-    result.push(appendClassToParagraph(imgParagraph, 'figure-landscape'));
+    result.push(appendClassToParagraph(imgParagraph, singleImageClassName('single-wide')));
     return floatDirection;
   }
 
@@ -241,7 +245,7 @@ function appendSingleImage(result: string[], imgParagraph: string, floatDirectio
       ? 'left'
       : undefined;
   if (assignedFloat === 'right' || assignedFloat === 'left') {
-    result.push(appendClassToParagraph(imgParagraph, 'figure-portrait'));
+    result.push(appendClassToParagraph(imgParagraph, singleImageClassName(assignedFloat==='right'?'float-right':'float-left')));
     // `floatDirection` encodes the side of the next automatic portrait
     // (even=right, odd=left). Continue on the opposite side of the authored
     // float even when its side differs from the algorithm's current parity.
@@ -251,13 +255,13 @@ function appendSingleImage(result: string[], imgParagraph: string, floatDirectio
   }
 
   if (isWideImage(imgParagraph)) {
-    const img = appendClassToParagraph(imgParagraph, 'img-single-wide figure-landscape');
+    const img = appendClassToParagraph(imgParagraph, singleImageClassName('single-wide'));
     result.push(img);
     return floatDirection;
   }
 
-  const floatClass = floatDirection % 2 === 0 ? 'img-float-right' : 'img-float-left';
-  const img = appendClassToParagraph(imgParagraph, `${floatClass} figure-portrait`);
+  const floatLayout = floatDirection % 2 === 0 ? 'float-right' : 'float-left';
+  const img = appendClassToParagraph(imgParagraph, singleImageClassName(floatLayout));
   result.push(img);
   return floatDirection + 1;
 }
@@ -275,10 +279,10 @@ function buildMixedThreeImageLayout(images: string[]): string | null {
   }
 
   if (portraitIndex === 0) {
-    return `<div class="img-quilt-3 img-grid-mixed img-grid-mixed-reverse"><p>${portrait.replace(/^<p[^>]*>|<\/p>$/gi, '')}</p><div class="img-grid-mixed-stack">${supporting.join('')}</div></div>`;
+    return `<div class="${imageGalleryClassName('quilt-3-reverse')}"><p>${portrait.replace(/^<p[^>]*>|<\/p>$/gi, '')}</p><div class="${MIXED_GALLERY_STACK}">${supporting.join('')}</div></div>`;
   }
 
-  return `<div class="img-quilt-3 img-grid-mixed"><div class="img-grid-mixed-stack">${supporting.join('')}</div><p>${portrait.replace(/^<p[^>]*>|<\/p>$/gi, '')}</p></div>`;
+  return `<div class="${imageGalleryClassName('quilt-3')}"><div class="${MIXED_GALLERY_STACK}">${supporting.join('')}</div><p>${portrait.replace(/^<p[^>]*>|<\/p>$/gi, '')}</p></div>`;
 }
 
 function buildBalancedFourImageLayout(images: string[]): string | null {
@@ -286,15 +290,15 @@ function buildBalancedFourImageLayout(images: string[]): string | null {
 
   const composition = analyzeImageGroup(images);
   if (composition.portrait >= 3) {
-    return wrapImageGroup('img-portrait-quartet img-grid img-grid-portrait', images);
+    return wrapImageGroup('portrait-quartet', images);
   }
 
   if (composition.landscape >= 3) {
-    return wrapImageGroup('img-quilt-4 img-grid img-grid-quilt', images);
+    return wrapImageGroup('quilt-4', images);
   }
 
   if (composition.landscape === 2 && composition.portrait === 2) {
-    return wrapImageGroup('img-pair-grid img-grid img-grid-balanced', images);
+    return wrapImageGroup('pair-grid', images);
   }
 
   return null;
@@ -307,11 +311,11 @@ function buildPortraitStoryLayout(images: string[]): string | null {
   }
 
   if (images.length === 3) {
-    return wrapImageGroup('img-portrait-triptych img-grid img-grid-portrait', images);
+    return wrapImageGroup('portrait-triptych', images);
   }
 
   if (images.length === 4) {
-    return wrapImageGroup('img-portrait-quartet img-grid img-grid-portrait', images);
+    return wrapImageGroup('portrait-quartet', images);
   }
 
   return null;
@@ -325,29 +329,23 @@ function appendUniformImageGroup(result: string[], images: string[], floatDirect
   }
 
   const groupedImages = images.map((image) =>
-    stripClassesFromParagraph(image, [
-      'img-float-right',
-      'img-float-left',
-      'img-single-wide',
-      'figure-portrait',
-      'figure-landscape',
-    ])
+    stripClassesFromParagraph(image, SINGLE_IMAGE_LAYOUT_TOKENS)
   );
   const composition = analyzeImageGroup(groupedImages);
   if (groupedImages.length === 2) {
     if (composition.portrait === 2) {
-      result.push(wrapImageGroup('img-pair-portraits img-row-2 img-row-2-portrait', groupedImages));
+      result.push(wrapImageGroup('pair-portraits', groupedImages));
       return floatDirection;
     }
     if (composition.landscape === 2) {
-      result.push(wrapImageGroup('img-stack-landscape img-row-2 img-row-2-landscape', groupedImages));
+      result.push(wrapImageGroup('stack-landscape', groupedImages));
       return floatDirection;
     }
     if (composition.landscape === 1 && composition.portrait === 1) {
-      result.push(wrapImageGroup('img-pair-mixed img-row-2 img-row-2-mixed', groupedImages));
+      result.push(wrapImageGroup('pair-mixed', groupedImages));
       return floatDirection;
     }
-    result.push(wrapImageGroup('img-pair-balanced img-row-2 img-row-2-balanced', groupedImages));
+    result.push(wrapImageGroup('pair-balanced', groupedImages));
     return floatDirection;
   }
 
@@ -370,11 +368,11 @@ function appendUniformImageGroup(result: string[], images: string[], floatDirect
   }
 
   if (composition.portrait >= groupedImages.length - composition.portrait) {
-    result.push(wrapImageGroup('img-column-portraits img-grid img-grid-portrait', groupedImages));
+    result.push(wrapImageGroup('column-portraits', groupedImages));
     return floatDirection;
   }
 
-  result.push(wrapImageGroup('img-editorial-grid img-grid', groupedImages));
+  result.push(wrapImageGroup('editorial-grid', groupedImages));
   return floatDirection;
 }
 
@@ -450,7 +448,7 @@ function unwrapLayoutWrappers(html: string): string {
   let cursor = 0;
   for (const token of tokenizeHtml(html)) {
     if (token.kind === 'start' && token.name === 'div') {
-      const isWrapper = LAYOUT_WRAPPER_CLASS_RE.test(String(getAttribute(token.attrs, 'class') ?? ''));
+      const isWrapper = isImageGalleryWrapper(String(getAttribute(token.attrs, 'class') ?? ''));
       stack.push(isWrapper);
       if (!isWrapper) continue;
     } else if (token.kind === 'end' && token.name === 'div') {
@@ -480,11 +478,7 @@ function removeImageLayoutClassesInternal(html: string, preserveSingleImageLayou
   result = result.replace(/<p[^>]*>[\s\S]*?<\/p>/gi, (paragraphHtml) => {
     const preserveLayout = preserveSingleImageLayout && isSingleImageParagraph(paragraphHtml);
     return paragraphHtml.replace(/^<p[^>]*>/i, (paragraphStart) =>
-      stripClassesFromParagraph(paragraphStart, [
-        ...(preserveLayout ? [] : ['img-float-right', 'img-float-left', 'img-single-wide']),
-        'figure-portrait',
-        'figure-landscape',
-      ])
+      stripClassesFromParagraph(paragraphStart, preserveLayout?SINGLE_IMAGE_LAYOUT_TOKENS.filter(token=>token.startsWith('figure-')):SINGLE_IMAGE_LAYOUT_TOKENS)
     );
   });
   return result;

@@ -16,6 +16,7 @@
 
 import { isServerStillWorkingAfter } from '@/api/clientErrors'
 import { isConnectionFailure } from '@/utils/networkFailureTag'
+import { classifyCancellation, parseHttpStatus } from '@/utils/transportErrors'
 
 const RETRYABLE_STATUSES = new Set([502, 503])
 // Не меньше `Retry-After: 1` каталога.
@@ -23,11 +24,10 @@ const HEAVY_READ_RETRY_DELAY_MS = 1500
 
 /** Сервер этот запрос не считает: он не дошёл либо сервер сам отказался от расчёта. */
 export const noServerWorkInFlight = (error: unknown): boolean => {
-  const name = (error as { name?: unknown } | null)?.name
-  if (name === 'AbortError' || name === 'TimeoutError') return false
-  const status = (error as { status?: unknown } | null)?.status
+  if (classifyCancellation(error) !== 'other') return false
+  const status = parseHttpStatus(error)
   // Structured HTTP status wins over a server's localized/body timeout wording.
-  if (typeof status === 'number' && status > 0) return RETRYABLE_STATUSES.has(status)
+  if (status !== null) return RETRYABLE_STATUSES.has(status)
   if (isServerStillWorkingAfter(error)) return false
   return isConnectionFailure(error)
 }
@@ -35,8 +35,8 @@ export const noServerWorkInFlight = (error: unknown): boolean => {
 /** Read policies keep each owner's previous maximum, never retry ongoing work. */
 export const readRetryAtMost = (maxRetries: number, excludedStatuses: readonly number[] = []) =>
   (failureCount: number, error: unknown): boolean => {
-    const status = (error as { status?: unknown } | null)?.status
-    return failureCount < maxRetries && !excludedStatuses.includes(Number(status)) && noServerWorkInFlight(error)
+    const status = parseHttpStatus(error)
+    return failureCount < maxRetries && (status === null || !excludedStatuses.includes(status)) && noServerWorkInFlight(error)
   }
 
 export const readRetryOnce = readRetryAtMost(1)

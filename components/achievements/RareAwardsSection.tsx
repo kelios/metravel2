@@ -28,6 +28,7 @@ function RareAwardsSection({ bare = false, testID, style }: Props) {
   const colors = useThemedColors()
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
   const { data, isFetching, isError } = useMyRareAwards()
+  const ownerId = useAuthStore((s) => s.userId)
   const ownerName = useAuthStore((s) => s.username)
   const styles = getStyles(colors)
 
@@ -39,7 +40,7 @@ function RareAwardsSection({ bare = false, testID, style }: Props) {
       {data && data.length > 0 ? (
         <View style={styles.list}>
           {data.map((award) => (
-            <RareAwardCard key={award.id} award={award} ownerName={ownerName} />
+            <RareAwardCard key={`${ownerId}:${award.id}`} award={award} ownerName={ownerName} expandReason={Boolean(ownerId)} />
           ))}
         </View>
       ) : (

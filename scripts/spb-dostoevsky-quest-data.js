@@ -15,7 +15,7 @@ module.exports = [
             lng: 30.3172,
             duration_min: 120,
             difficulty: 'easy',
-            tags: ['story', 'detective', 'history', 'citywalk', 'culture', 'architecture', 'river', 'food'],
+            tags: ['for-locals', 'story', 'detective', 'history', 'citywalk', 'culture', 'architecture', 'river', 'food'],
             pet_friendly: true,
         },
         storage_key: 'quest_spb_dostoevsky_sennaya_v1',

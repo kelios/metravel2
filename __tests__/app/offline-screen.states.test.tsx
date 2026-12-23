@@ -1,6 +1,6 @@
 import React from 'react';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
-import { Platform } from 'react-native';
+import { Platform, StyleSheet, type ViewStyle } from 'react-native';
 
 const mockPush = jest.fn();
 const mockCancelOperation = jest.fn();
@@ -8,6 +8,10 @@ const mockRetryOperation = jest.fn(() => Promise.resolve());
 const mockClearOperation = jest.fn();
 const mockUseOfflineCatalog = jest.fn();
 const mockPrepareTravelOfflineOpen = jest.fn();
+const mockReadAvailableSpace = jest.fn(async (): Promise<number | null> => null);
+jest.mock('@/services/offline/offlineStorageSpace', () => ({
+  readAvailableOfflineStorageBytes: () => mockReadAvailableSpace(),
+}));
 jest.mock('@/components/offline/prepareTravelOfflineOpen', () => ({
   prepareTravelOfflineOpen: () => mockPrepareTravelOfflineOpen(),
 }));
@@ -43,8 +47,8 @@ jest.mock('@/components/ui/Button', () => {
 
 jest.mock('@/components/ui/Chip', () => {
   const { Pressable, Text } = require('react-native');
-  const MockChip = ({ label, onPress }: { label: string; onPress: () => void }) => (
-    <Pressable accessibilityRole="button" onPress={onPress}>
+  const MockChip = ({ label, onPress, testID, style, selected }: { label: string; onPress: () => void; testID?: string; style?: ViewStyle; selected?: boolean }) => (
+    <Pressable accessibilityRole="button" accessibilityState={{ selected }} onPress={onPress} testID={testID} style={style}>
       <Text>{label}</Text>
     </Pressable>
   );
@@ -52,10 +56,17 @@ jest.mock('@/components/ui/Chip', () => {
 });
 
 jest.mock('@/components/ui/EmptyState', () => {
-  const { Text } = require('react-native');
-  const MockEmptyState = ({ title }: { title: string }) => <Text>{title}</Text>;
+  const { Pressable, Text, View } = require('react-native');
+  type MockAction = { label: string; onPress: () => void; testID?: string };
+  const MockEmptyState = ({ title, action, secondaryAction, moreActions = [] }: { title: string; action?: MockAction; secondaryAction?: MockAction; moreActions?: MockAction[] }) => <View>
+    <Text>{title}</Text>
+    {[action, secondaryAction, ...moreActions].filter(Boolean).map(item => item && <Pressable key={item.testID} testID={item.testID} onPress={item.onPress} accessibilityRole="button"><Text>{item.label}</Text></Pressable>)}
+  </View>;
   return { __esModule: true, default: MockEmptyState };
 });
+
+jest.mock('@/stores/authStore', () => ({ getAuthSessionGeneration: () => 1, useAuthStore: { getState: () => ({ userId: null, isAuthenticated: false }) } }));
+jest.mock('@/utils/authTokenStore', () => ({ getSessionWriteMark: () => 1 }));
 
 jest.mock('@/context/AuthContext', () => ({
   useAuth: () => ({ userId: null }),
@@ -84,6 +95,8 @@ jest.mock('@/i18n/LocaleProvider', () => ({
         ? `${key}:${String(values?.done)}/${String(values?.total)}`
         : key === 'offline:summary'
           ? `${key}:${String(values?.count)}:${String(values?.size)}`
+          : ['offline:pinnedBytes', 'offline:temporaryBytes', 'offline:mapBytes', 'offline:partialBytes', 'offline:clearTemporaryDescription'].includes(key)
+            ? `${key}:${String(values?.count ?? '')}:${String(values?.size)}`
           : key === 'offline:copyPhotosSaved'
             ? `${key}:${String(values?.photos)}`
             : key
@@ -123,7 +136,58 @@ const baseCatalogState = {
 describe('OfflineLibraryScreen operation states', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockReadAvailableSpace.mockResolvedValue(null);
     mockUseOfflineCatalog.mockReturnValue(baseCatalogState);
+  });
+
+  it('offers only the selected empty catalog, without downloading or resetting the current filter (#4491)', async () => {
+    await render(<OfflineLibraryScreen />);
+    expect(screen.getByTestId('offline-browse-travel')).toBeTruthy();
+    expect(screen.getByTestId('offline-browse-quest')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'offline:quests' }));
+    expect(screen.queryByTestId('offline-browse-travel')).toBeNull();
+    await fireEvent.press(screen.getByTestId('offline-browse-quest'));
+    expect(mockPush).toHaveBeenLastCalledWith('/quests');
+    expect(screen.getByTestId('offline-browse-quest')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'offline:maps' }));
+    await fireEvent.press(screen.getByTestId('offline-browse-map-region'));
+    expect(mockPush).toHaveBeenLastCalledWith('/map');
+    expect(baseCatalogState.remove).not.toHaveBeenCalled();
+    expect(baseCatalogState.setPinned).not.toHaveBeenCalled();
+  });
+
+  it('keeps the horizontal filter viewport compact while each full chip remains selectable (#4495)', async () => {
+    const previousOS = Platform.OS;
+    Object.defineProperty(Platform, 'OS', { value: 'web', configurable: true });
+    try {
+      await render(<OfflineLibraryScreen />);
+      const container = screen.getByTestId('offline-category-filters');
+      expect(StyleSheet.flatten(container.props.style)).toMatchObject({ flexGrow: 0, flexShrink: 0 });
+      expect(StyleSheet.flatten(container.props.contentContainerStyle)).toMatchObject({ alignItems: 'center' });
+      expect(container.props.showsHorizontalScrollIndicator).toBe(true);
+      for (const id of ['all', 'open-tab', 'travel', 'article', 'quest', 'map-region']) {
+        expect(StyleSheet.flatten(screen.getByTestId(`offline-filter-${id}`).props.style)).toMatchObject({ minHeight: 44, flexShrink: 0 });
+      }
+      await fireEvent.press(screen.getByTestId('offline-filter-open-tab'));
+      expect(screen.getByTestId('offline-filter-open-tab').props.accessibilityState.selected).toBe(true);
+    } finally { Object.defineProperty(Platform, 'OS', { value: previousOS, configurable: true }); }
+  });
+
+  it('distinguishes known zero available storage from unavailable estimate and explains browser quota (#4657)', async () => {
+    const previousOS = Platform.OS;
+    Object.defineProperty(Platform, 'OS', { value: 'web', configurable: true });
+    try {
+      mockReadAvailableSpace.mockResolvedValueOnce(0);
+      const view = await render(<OfflineLibraryScreen />);
+      expect(await screen.findByText('offline:webAvailableSpace')).toBeTruthy();
+      expect(screen.getByText('offline:webSpaceExplanation')).toBeTruthy();
+      await view.unmount();
+      mockReadAvailableSpace.mockResolvedValueOnce(null);
+      const unknown = await render(<OfflineLibraryScreen />);
+      expect(await screen.findByText('offline:spaceUnavailable')).toBeTruthy();
+      expect(screen.queryByText('offline:webAvailableSpace')).toBeNull();
+      await unknown.unmount();
+    } finally { Object.defineProperty(Platform, 'OS', { value: previousOS, configurable: true }); }
   });
 
   it('reports the active category and restores the total without counting operations twice', async () => {
@@ -357,6 +421,26 @@ describe('OfflineLibraryScreen operation states', () => {
     expect(mockClearOperation).toHaveBeenCalledWith('article:7');
   });
 
+  it('reopens interrupted source only on explicit continue and keeps previous ready copy (#4522)', async () => {
+    const item = { key: 'travel:42', type: 'travel', sourceId: '42', route: '/travels/42', title: 'Saved route' };
+    mockUseOfflineCatalog.mockReturnValue({
+      ...baseCatalogState,
+      items: [{ ...item, title: 'Previous copy', status: 'ready', pinned: true, bytes: 42, savedAt: 1 }],
+      operations: [{ ...item, status: 'failed', errorCode: 'OFFLINE_OPERATION_INTERRUPTED', startedAt: 2, done: 0, total: 1 }],
+      summary: { packageCount: 1, bytes: 42 },
+    });
+    await render(<OfflineLibraryScreen />);
+    expect(screen.getByText('offline:downloadInterrupted')).toBeTruthy();
+    expect(screen.getByText('Previous copy')).toBeTruthy();
+    expect(mockPush).not.toHaveBeenCalled();
+    expect(mockRetryOperation).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: 'offline:continueDownload: Saved route' }));
+    expect(mockPush).toHaveBeenCalledWith('/travels/42');
+    expect(mockRetryOperation).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: 'offline:cancel: Saved route' }));
+    expect(mockClearOperation).toHaveBeenCalledWith('travel:42');
+  });
+
   it('finds a saved title with two words without replacing the selected category (#4182)', async () => {
     const saved = { route: '/articles/saved', status: 'ready', pinned: true, bytes: 42, savedAt: 1 };
     mockUseOfflineCatalog.mockReturnValue({
@@ -386,4 +470,63 @@ describe('OfflineLibraryScreen operation states', () => {
     expect(screen.getByTestId('offline-active-filter-summary')).toHaveTextContent(/^offline:summary:3:/);
   });
 
+});
+
+describe('offline library storage and clearing (#4563–4565)', () => {
+  const item = (key: string, bytes: number, pinned = false, type = 'quest', updatedAt = 1) => ({
+    key, sourceId: key, type, route: `/quests/${key}`, title: key, status: 'ready', pinned, bytes, updatedAt, savedAt: 1,
+  });
+  const removeTemporary = jest.fn(async () => 2);
+  const confirm = jest.mocked(require('@/utils/confirmAction').confirmAction);
+  beforeEach(() => {
+    jest.clearAllMocks();
+    require('@/services/offline/offlineLibraryView').setOfflineLibrarySort('recent');
+    mockUseOfflineCatalog.mockReturnValue({
+      ...baseCatalogState,
+      items: [item('small', 10, false, 'quest', 3), item('big', 100, false, 'quest', 2), item('pinned', 30, true), item('map', 40, true, 'map-region')],
+      removeTemporary,
+    });
+  });
+  it('shows exclusive totals and unknown size rather than a second zero-byte copy', async () => {
+    mockUseOfflineCatalog.mockReturnValue({ ...baseCatalogState, items: [item('small', 10), item('unknown', NaN), item('pinned', 30, true), item('map', 40, true, 'map-region')] });
+    await render(<OfflineLibraryScreen />);
+    expect(screen.getByText(/^offline:pinnedBytes:/)).toHaveTextContent(/30/);
+    expect(screen.getByText(/^offline:temporaryBytes:/)).toHaveTextContent(/offline:partialBytes/);
+    expect(screen.getByText(/^offline:mapBytes:/)).toHaveTextContent(/40/);
+    expect(screen.getByText(/offline:unknownBytes/)).toBeTruthy();
+  });
+  it('cancels without deletion, then confirms only the two temporary copies', async () => {
+    confirm.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    await render(<OfflineLibraryScreen />);
+    await act(async () => { await fireEvent.press(screen.getByRole('button', { name: 'offline:clearTemporary' })); });
+    expect(removeTemporary).not.toHaveBeenCalled();
+    expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringContaining(':2:') }));
+    await act(async () => { await fireEvent.press(screen.getByRole('button', { name: 'offline:clearTemporary' })); });
+    expect(removeTemporary).toHaveBeenCalledWith([expect.objectContaining({ key: 'small' }), expect.objectContaining({ key: 'big' })], null, expect.any(Function));
+  });
+  it('keeps web summary and sort, but never offers uncoordinated bulk deletion', async () => {
+    const originalOS = Platform.OS;
+    (Platform.OS as string) = 'web';
+    try {
+      await render(<OfflineLibraryScreen />);
+      expect(screen.getByText('offline:webAccountedStorage')).toBeTruthy();
+      expect(screen.getByText('offline:clearTemporaryUnsupported')).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'offline:sortSize' })).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'offline:clearTemporary' })).toBeNull();
+      expect(removeTemporary).not.toHaveBeenCalled();
+    } finally { (Platform.OS as string) = originalOS; }
+  });
+  it('sorts within each section without changing type filter and remembers the sort on route re-entry', async () => {
+    const view = await render(<OfflineLibraryScreen />);
+    await fireEvent.press(screen.getByRole('button', { name: 'offline:quests' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'offline:sortSize' }));
+    expect(screen.queryByText('map')).toBeNull();
+    const cards = screen.getAllByTestId(/^offline-item-/).map(node => node.props.testID);
+    expect(cards).toEqual(['offline-item-pinned', 'offline-item-big', 'offline-item-small']);
+    await view.unmount();
+    await render(<OfflineLibraryScreen />);
+    expect(screen.getAllByTestId(/^offline-item-/).map(node => node.props.testID)).toEqual([
+      'offline-item-map', 'offline-item-pinned', 'offline-item-big', 'offline-item-small',
+    ]);
+  });
 });

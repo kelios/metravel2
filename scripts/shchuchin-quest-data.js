@@ -20,7 +20,7 @@ module.exports = [
             lng: 24.7416,
             duration_min: 90,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'citywalk', 'architecture', 'culture'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'architecture', 'culture'],
             pet_friendly: true,
         },
         storage_key: 'quest_shchuchin_versal_v1',

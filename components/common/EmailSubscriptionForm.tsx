@@ -23,6 +23,7 @@ import { queueAnalyticsEvent } from '@/utils/analytics'
 import { EMAIL_SUBSCRIPTION_CONSENT, recordActionConsent } from '@/utils/actionConsent'
 import { getAuthSessionGeneration, useAuthStore } from '@/stores/authStore'
 import { getSessionWriteMark } from '@/utils/authTokenStore'
+import { isAuthTransitionBlocked } from '@/utils/authTransition'
 import { webAccessibilityProps } from '@/utils/webProps'
 import { translate as i18nT } from '@/i18n'
 
@@ -87,7 +88,10 @@ function EmailSubscriptionForm(props: EmailSubscriptionFormProps) {
     {...props}
     ownerId={ownerId}
     account={account}
-    accountStatusPending={accountStatusEnabled && accountStatusQuery.isPending}
+    accountStatusPending={accountStatusEnabled && accountStatusQuery.isPending && !accountStatusQuery.isPaused}
+    accountStatusPaused={accountStatusEnabled && !account && accountStatusQuery.isPaused}
+    accountStatusFailed={accountStatusEnabled && !account && accountStatusQuery.isError}
+    retryAccountStatus={() => { void accountStatusQuery.refetch() }}
   />
 }
 
@@ -117,10 +121,16 @@ function ScopedEmailSubscriptionForm({
   ownerId,
   account,
   accountStatusPending,
+  accountStatusPaused,
+  accountStatusFailed,
+  retryAccountStatus,
 }: EmailSubscriptionFormProps & {
   ownerId: string | null
   account: EmailSubscriptionStatus | undefined
   accountStatusPending: boolean
+  accountStatusPaused: boolean
+  accountStatusFailed: boolean
+  retryAccountStatus: () => void
 }) {
   const { isMobile } = useResponsive({ clientOnly })
   const colors = useThemedColors()
@@ -148,7 +158,7 @@ function ScopedEmailSubscriptionForm({
       const currentAccount = accountDelivery && ownerId
         ? queryClient.getQueryData<EmailSubscriptionStatus>(accountStatusKey)
         : undefined
-      return revision !== null && scopeRef.current === revision && currentOwner === ownerId
+      return !isAuthTransitionBlocked() && revision !== null && scopeRef.current === revision && currentOwner === ownerId
         && (currentAccount?.email ?? null) === (account?.email ?? null)
         && getAuthSessionGeneration() === sessionGeneration && getSessionWriteMark() === writeMark
     }
@@ -261,9 +271,17 @@ function ScopedEmailSubscriptionForm({
             </Text>
           </View>
 
-          {accountStatusPending ? (
+          {accountStatusPaused ? (
             <View style={[styles.formCol, isMobile ? styles.formColStacked : styles.formColRow]}>
-              <ActivityIndicator color={colors.primaryDark} />
+              <Text style={styles.errorText} accessibilityRole="alert">
+                {i18nT('sharedStatic:subscription.emailStatusOffline')}
+              </Text>
+              <Button variant="outline" label={i18nT('sharedStatic:subscription.emailStatusRetry')}
+                disabled onPress={() => { if (getScopeGuard()()) retryAccountStatus() }} testID="quest-email-status-retry" />
+            </View>
+          ) : accountStatusPending ? (
+            <View style={[styles.formCol, isMobile ? styles.formColStacked : styles.formColRow]}>
+              <ActivityIndicator color={colors.primaryDark} testID="quest-email-status-loading" />
             </View>
           ) : showAccountSend ? (
             sendMutation.isSuccess ? (
@@ -326,6 +344,15 @@ function ScopedEmailSubscriptionForm({
             </View>
           ) : (
             <View style={[styles.formCol, isMobile ? styles.formColStacked : styles.formColRow]}>
+              {accountStatusFailed ? (
+                <View>
+                  <Text style={styles.errorText} accessibilityRole="alert">
+                    {i18nT('sharedStatic:subscription.emailStatusUnknown')}
+                  </Text>
+                  <Button variant="outline" label={i18nT('sharedStatic:subscription.emailStatusRetry')}
+                    onPress={() => { if (getScopeGuard()()) retryAccountStatus() }} testID="quest-email-status-retry" />
+                </View>
+              ) : null}
               <View style={[styles.fields, isMobile ? styles.fieldsStacked : styles.fieldsRow]}>
                 <View style={styles.inputCol}>
                   <TextInput

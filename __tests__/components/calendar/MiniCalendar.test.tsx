@@ -1,4 +1,4 @@
-import { Platform } from 'react-native'
+import { Platform, StyleSheet } from 'react-native'
 import { render, fireEvent, waitFor } from '@testing-library/react-native'
 import MiniCalendar from '@/components/calendar/MiniCalendar'
 import { formatDate } from '@/i18n/format'
@@ -83,12 +83,31 @@ describe('MiniCalendar', () => {
       expect(getByLabelText('Следующий месяц')).toBeTruthy()
     })
 
+    it('gives both navigation targets 44dp without shrinking day targets', async () => {
+      const now = new Date()
+      const view = await render(<MiniCalendar entries={[]} />)
+      for (const label of ['Предыдущий месяц', 'Следующий месяц']) {
+        expect(StyleSheet.flatten(view.getByLabelText(label).props.style)).toMatchObject({ minWidth: 44, minHeight: 44 })
+      }
+      expect(StyleSheet.flatten(view.getByLabelText(formatDayMonth(now.getFullYear(), now.getMonth(), 1)).props.style))
+        .toMatchObject({ width: 44, height: 44 })
+    })
+
     it('рендерит строку с названиями дней недели (Пн–Вс)', async () => {
       const { getByText } = await render(<MiniCalendar entries={[]} />)
       for (const day of ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']) {
         expect(getByText(day)).toBeTruthy()
       }
     })
+  })
+
+  it('jumps to the present month in one action without changing the selected date', async () => {
+    const now = new Date()
+    const onMonthChange = jest.fn(), onDayPress = jest.fn()
+    const view = await render(<MiniCalendar entries={[makeEntry('2020-01-15')]} focusDate="2020-01-15" selectedDate="2020-01-15" onDayPress={onDayPress} onMonthChange={onMonthChange} showTodayAction />)
+    await fireEvent.press(view.getByTestId('calendar-current-month'))
+    expect(onMonthChange).toHaveBeenCalledWith(`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2, '0')}`)
+    expect(onDayPress).not.toHaveBeenCalled()
   })
 
   describe('навигация по месяцам', () => {

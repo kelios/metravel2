@@ -1,5 +1,5 @@
 // Страница профиля пользователя
-import { useMemo, useState, useEffect, useCallback, useRef } from 'react';
+import { Fragment, useMemo, useState, useEffect, useCallback, useRef } from 'react';
 import { GuestPassportLayout } from '@/components/games/passport/GamePassportSlot';
 import GuestAccountPrompt from '@/components/auth/GuestAccountPrompt';
 import {
@@ -25,7 +25,9 @@ import { useAuthorEngagementDetails } from '@/hooks/useAuthorEngagementDetails';
 import { useMyTravels } from '@/hooks/useMyTravels';
 import type { Travel } from '@/types/types';
 import RenderTravelItem from '@/components/listTravel/RenderTravelItem';
+import DraftUpdatedAt from '@/components/screens/profile/DraftUpdatedAt';
 import { resolveListFeedbackSlots } from '@/components/travel/TravelModerationFeedback';
+import { isProfileTravelTab } from '@/components/screens/profile/profileTabGroups';
 import { useProfileGrid } from '@/components/screens/profile/useProfileGrid';
 import { ProfileHeaderSection, ProfileTabClearAction } from '@/components/screens/profile/ProfileHeaderSection';
 import { ProfileOverviewTab } from '@/components/screens/profile/ProfileOverviewTab';
@@ -34,12 +36,14 @@ import { useCountryProgressStats } from '@/hooks/useCountryProgressStats';
 import { ProfileCountriesTab } from '@/components/screens/profile/ProfileCountriesTab';
 import { ProfileWorldMapTab } from '@/components/screens/profile/ProfileWorldMapTab';
 import { ProfileTravelListView } from '@/components/screens/profile/ProfileTravelListView';
+import { OwnSeriesLauncher } from '@/components/travel/series/TravelSeriesSlots';
 import SubscriptionsTabContent from '@/components/subscriptions/SubscriptionsTabContent';
 import { type ProfileHeaderActionKey } from '@/components/profile/ProfileHeaderQuickActions';
 import { asBottomDimension } from '@/components/layout/bottomChromeInset';
 import { useThemedColors } from '@/hooks/useTheme';
 import { useMyAchievements } from '@/hooks/useAchievementsApi';
 import { useUnreadCount } from '@/hooks/useMessages';
+import { useProfileNavigationActions } from '@/hooks/useProfileNavigationActions';
 import { useSubscriptionsData } from '@/hooks/useSubscriptionsData';
 import BadgeUnlockToast from '@/components/achievements/BadgeUnlockToast';
 import PlaceFirstBadgeToast from '@/components/achievements/PlaceFirstBadgeToast';
@@ -67,7 +71,7 @@ import {
 import { translate as i18nT } from '@/i18n'
 
 
-const isProfileTravelTab = (tab: ProfileTabKey) => tab === 'travels' || tab === 'publishedTravels' || tab === 'draftTravels';
+
 
 export default function ProfileScreen() {
   const router = useRouter();
@@ -522,21 +526,8 @@ export default function ProfileScreen() {
     router.push('/quests' as any)
   }, [router])
 
-  const handleMessageUser = useCallback((messageUserId: number) => {
-    router.push(`/messages?userId=${encodeURIComponent(messageUserId)}` as any)
-  }, [router])
-
-  const handleOpenSubscribedTravel = useCallback((url: string) => {
-    router.push(url as any)
-  }, [router])
-
-  const handleOpenSubscribedProfile = useCallback((profileUserId: number) => {
-    router.push(`/user/${profileUserId}` as any)
-  }, [router])
-
-  const handleFindTravels = useCallback(() => {
-    router.push('/search' as any)
-  }, [router])
+  const { handleMessageUser, handleOpenSubscribedTravel, handleOpenSubscribedProfile, handleFindTravels } =
+    useProfileNavigationActions();
 
   const clearTabAction = useMemo(() => showClearButton
     ? <ProfileTabClearAction styles={styles} onPress={handleClearActiveTab} />
@@ -754,6 +745,7 @@ export default function ProfileScreen() {
     () => (
       <>
         {Platform.OS === 'web' ? clearTabAction : null}
+        {activeTab === 'travels' && isFocused && authReady && owner ? <OwnSeriesLauncher key={owner} active /> : null}
         {isOverview ? overviewContent : null}
         {isStats ? statsContent : null}
         {isCountries ? countriesContent : null}
@@ -764,6 +756,10 @@ export default function ProfileScreen() {
     ),
     [
       clearTabAction,
+      activeTab,
+      isFocused,
+      authReady,
+      owner,
       countriesContent,
       engagementDetailContent,
       worldmapContent,
@@ -783,6 +779,7 @@ export default function ProfileScreen() {
     [activeTab, currentData],
   );
   const renderItem = useCallback(({ item, index }: { item: Travel; index: number }) => (
+    <Fragment>
     <RenderTravelItem
       item={item}
       index={index}
@@ -796,6 +793,8 @@ export default function ProfileScreen() {
       viewportWidth={width}
       isDeleting={travelList.removingTravelId === item.id}
     />
+    <DraftUpdatedAt travel={item} ownTab={Boolean(userId && isProfileTravelTab(activeTab))} />
+    </Fragment>
   ), [isMobileDevice, userId, isSuperuser, activeTab, handleDeleteMyTravel, travelList.removingTravelId, width, authorFeedbackSlots]);
 
   const seo = isFocused ? (

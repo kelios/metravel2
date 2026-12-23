@@ -208,6 +208,14 @@ describe('ESCAPE_HTML_FN_SCRIPT', () => {
 describe('buildNativeMapHtml — engine regression invariants', () => {
   const html = buildNativeMapHtml({ themeColors: themeColorsStub, markerShadowColor: 'rgba(0,0,0,0.2)' });
 
+  it('uses the same bounded metric-only scale options as the web map', () => {
+    const scaleOptions = html.match(/L\.control\.scale\((\{[^\n]*?\})\)\.addTo\(map\)/)?.[1];
+    expect(scaleOptions).toBeDefined();
+    expect(JSON.parse(scaleOptions!)).toEqual({
+      position: 'bottomright', maxWidth: 80, metric: true, imperial: false,
+    });
+  });
+
   it('preserves all RN-called global names', () => {
     expect(html).toContain('window.__metravelRenderPoints = function');
     expect(html).toContain('window.__metravelSetOverlay = function');
@@ -354,7 +362,9 @@ describe('buildNativeMapHtml — engine regression invariants', () => {
     expect(html).toContain("className: 'metravel-temp-label'");
     // #2661 — WebView только рисует патч; ячейки и запросы к OWM живут в RN
     // (utils/mapWeatherLabels.ts), рядом с тайлами WebView в OWM не ходит.
-    expect(html).toContain('window.__metravelSetWeatherLabels = function(patch)');
+    expect(html).toContain('window.__metravelSetWeatherLabels = function(patch, revision)');
+    expect(html).toContain("type: 'WEATHER_LABELS_PROVENANCE'");
+    expect(html).toContain('revision: revision');
     expect(html).not.toContain('api.openweathermap.org/data/2.5/weather');
     expect(() => new Function(buildNativeWeatherTempLabelsScript())).not.toThrow();
   });
@@ -409,13 +419,17 @@ describe('buildQuestNativeMapHtml — engine regression invariants', () => {
 
   it('passes quest titles to Leaflet as text inside the popup markup', () => {
     const bindPopup = jest.fn();
+    const setAttribute = jest.fn();
     const addTo = jest.fn(() => ({ bindPopup }));
     const L = {
       map: () => ({ setView: jest.fn() }),
       tileLayer: () => ({ addTo: jest.fn() }),
       polyline: () => ({ addTo: jest.fn() }),
-      divIcon: jest.fn(),
-      marker: () => ({ addTo }),
+      divIcon: jest.fn(() => ({ createIcon: jest.fn(() => ({ setAttribute })) })),
+      marker: (_position: unknown, options: { icon: { createIcon: (oldIcon?: unknown) => unknown } }) => {
+        options.icon.createIcon();
+        return { addTo };
+      },
     };
     const start = html.indexOf('function isValidLatLng(point)');
     const end = html.indexOf("document.addEventListener('click'", start);
@@ -425,6 +439,7 @@ describe('buildQuestNativeMapHtml — engine regression invariants', () => {
       'A &amp; B, &lt;img src=x onerror=&quot;alert(1)&quot;&gt;',
     ));
     expect(bindPopup.mock.calls[0][0]).not.toContain('<img');
+    expect(setAttribute).toHaveBeenCalledWith('aria-label', '1. A & B; 2. <img src=x onerror="alert(1)">');
   });
 
   it('preserves the interactive gate for ScrollView-preview maps', () => {

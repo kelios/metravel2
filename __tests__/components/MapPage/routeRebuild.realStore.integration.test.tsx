@@ -8,6 +8,13 @@ import RoutingMachine from '@/components/MapPage/RoutingMachine'
 import { routeCache } from '@/utils/routeCache'
 import { resetServerRouteCooldownForTests } from '@/api/external/serverRouting'
 
+// These fixtures exercise routing/geometry, not quota pacing; the dedicated
+// rateLimitDeferral suite uses the real always-active production policy.
+jest.mock('@/utils/routeRequestLimiter', () => {
+  const actual = jest.requireActual('@/utils/routeRequestLimiter');
+  return { ...actual, routeRequestLimiter: new actual.RouteRequestLimiter({ active: false }) };
+});
+
 const start: [number, number] = [27.56, 53.9]
 const end: [number, number] = [27.58, 53.92]
 const road: [number, number][] = [start, [27.565, 53.916], end]

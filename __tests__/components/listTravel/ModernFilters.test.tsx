@@ -188,7 +188,7 @@ describe('ModernFilters Component', () => {
         const text = screen.getByText(label);
         expect(text.props.numberOfLines).toBeUndefined();
         expect(StyleSheet.flatten(text.props.style)).toMatchObject({ minWidth: 0, overflowWrap: 'anywhere' });
-        expect(StyleSheet.flatten(screen.getByText('163').props.style)).toMatchObject({ flexShrink: 0 });
+        expect(StyleSheet.flatten(screen.getByText('163', { includeHiddenElements: true }).props.style)).toMatchObject({ flexShrink: 0 });
         await fireEvent.press(row);
         expect(mockOnFilterChange).toHaveBeenCalledWith('categories', '39');
       } finally {
@@ -393,7 +393,7 @@ describe('ModernFilters Component', () => {
       onFilterChange={mockOnFilterChange} onResetGroup={mockOnResetGroup} onClearAll={mockOnClearAll} />);
     expect(screen.queryByRole('button', { name: /Очистить.*выбранных/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /Очистить все фильтры/ })).toBeNull();
-    expect(screen.getByText('3')).toBeTruthy();
+    expect(screen.getByText('3', { includeHiddenElements: true })).toBeTruthy();
   });
 
   it('restores changed defaults once without toggling or clearing other groups', async () => {

@@ -95,6 +95,11 @@ export function useGameCatalog({ manifestFirst = false, includeColoringSheets = 
     data, isPending: !settled && !early,
     isError: isError || (includeColoringSheets && coloring.isError),
     complete: settled, refetch,
+    // Preserve the existing "settled" contract for game round owners. The hub
+    // needs honest coverage for counts, even when a manifest fallback is usable.
+    coverage: !settled || catalog.isPlaceholderData ? 'loading' as const
+      : catalog.isError || manifest.isError || (includeColoringSheets && coloring.isError) ? 'partial' as const
+        : 'complete' as const,
   }
 }
 

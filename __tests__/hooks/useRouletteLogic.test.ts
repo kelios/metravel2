@@ -51,9 +51,17 @@ describe('useRouletteLogic', () => {
   beforeEach(() => {
     jest.clearAllMocks();
 
-    // react-query useQuery: immediately call queryFn and return data
-    useQuery.mockImplementation(({ queryFn }: any) => {
-      const data = queryFn({ signal: undefined });
+    // Model a settled query cache: rerendering a subscribed key does not
+    // dispatch another request. A changed key gets its own fresh result.
+    const cache = new Map<string, unknown>();
+    useQuery.mockImplementation(({ queryFn, queryKey, enabled = true }: {
+      queryFn: (context: { signal: undefined }) => unknown;
+      queryKey: readonly unknown[];
+      enabled?: boolean;
+    }) => {
+      const key = JSON.stringify(queryKey);
+      if (enabled && !cache.has(key)) cache.set(key, queryFn({ signal: undefined }));
+      const data = cache.get(key);
       return {
         data,
         isLoading: false,
@@ -276,14 +284,14 @@ describe('useRouletteLogic', () => {
   });
 
   it('hides facet options with zero count unless they are selected', async () => {
-    fetchAllFiltersOptimized.mockReturnValueOnce({
+    fetchAllFiltersOptimized.mockReturnValue({
       countries: [{ id: 1, name: 'Беларусь', title_ru: 'Беларусь' }],
       categories: [
         { id: 'food', name: 'Еда' },
         { id: 'hike', name: 'Поход' },
       ],
     });
-    fetchTravelFacets.mockReturnValueOnce({
+    fetchTravelFacets.mockReturnValue({
       total: 1,
       facets: {
         categories: [
@@ -319,7 +327,7 @@ describe('useRouletteLogic', () => {
 
   it('clears filters and results via handleClearAll', async () => {
     const resetFilters = jest.fn();
-    useListTravelFilters.mockReturnValueOnce({
+    useListTravelFilters.mockReturnValue({
       filter: { countries: [], year: undefined },
       queryParams: {},
       resetFilters,
@@ -339,7 +347,7 @@ describe('useRouletteLogic', () => {
 
   it('toggles filter values through handleFilterChange', async () => {
     const onSelect = jest.fn();
-    useListTravelFilters.mockReturnValueOnce({
+    useListTravelFilters.mockReturnValue({
       filter: { transports: ['bus'] },
       queryParams: {},
       resetFilters: jest.fn(),

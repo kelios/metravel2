@@ -44,6 +44,40 @@ describe('regionDisplayName (#4449)', () => {
     expect(load().regionDisplayName('PL', 'pl')).toBe('Polska')
   })
 
+  it('uses Belarusian names rather than the Chromium host locale (#4622)', () => {
+    const original = Intl.DisplayNames
+    const supported = original.supportedLocalesOf.bind(original)
+    const stub = jest.spyOn(original, 'supportedLocalesOf').mockImplementation((locales, options) => {
+      const tags = typeof locales === 'string' ? [locales] : Array.from(locales ?? [])
+      return tags.some(tag => tag.startsWith('be')) ? [] : supported(locales, options)
+    })
+    try {
+      const mod = load()
+      expect(mod.countryDisplayName(belarus, 'be')).toBe('Беларусь')
+      expect(mod.countryDisplayName(poland, 'be')).toBe('Польшча')
+      expect(mod.regionDisplayName('ua', 'be')).toBe('Украіна')
+      expect(mod.localizeCountryNameList('Польша, Беларусь', [poland, belarus], 'be')).toBe('Польшча, Беларусь')
+      expect(mod.countryDisplayName({ title_ru: 'Неизвестная', country_code: 'XQ' }, 'be')).toBe('Неизвестная')
+      expect(mod.regionDisplayName('XQ', 'be')).toBeNull()
+      expect(mod.countryDisplayName(poland, 'ru')).toBe('Польша')
+      expect(mod.countryDisplayName(poland, 'en')).toBe('Poland')
+      expect(mod.countryDisplayName(poland, 'pl')).toBe('Polska')
+      expect(mod.countryDisplayName(belarus, 'uk')).toBe('Білорусь')
+    } finally { stub.mockRestore() }
+  })
+
+  it('refuses silently resolved host names if a locale probe is absent or misleading', () => {
+    const original = Intl.DisplayNames
+    const fake = jest.fn(() => ({ resolvedOptions: () => ({ locale: 'en-US' }), of: () => 'Poland' }))
+    Intl.DisplayNames = fake as unknown as typeof Intl.DisplayNames
+    try {
+      const mod = load()
+      expect(mod.regionDisplayName('PL', 'be')).toBe('Польшча')
+      expect(mod.countryDisplayName(poland, 'pl')).toBe('Польша')
+      expect(mod.regionDisplayName('PL', 'pl')).toBeNull()
+    } finally { Intl.DisplayNames = original }
+  })
+
   it('returns null instead of the bare code without Intl.DisplayNames (Android Hermes)', () => {
     const intl = Intl as { DisplayNames?: typeof Intl.DisplayNames }
     const displayNames = intl.DisplayNames

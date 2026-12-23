@@ -9,6 +9,7 @@ const MAP_LAYOUT_INVALIDATE_EVENT = 'metravel:map-layout-invalidate'
 type MapScreenShellProps = {
   styles: any
   seoBlock: React.ReactNode
+  header?: React.ReactNode
   /**
    * The Leaflet/RN-Maps canvas. Rendered ONCE here, at a stable position in the
    * tree, so flipping the mobile↔desktop breakpoint never re-parents (and thus
@@ -42,6 +43,7 @@ type MapScreenShellProps = {
 export function MapScreenShell({
   styles,
   seoBlock,
+  header,
   mapComponent,
   chrome,
   overlays,
@@ -92,6 +94,7 @@ export function MapScreenShell({
     <GestureHandlerRootView style={styles.container}>
       <View style={styles.container} {...ROOT_MAP_PROPS}>
         {seoBlock}
+        {header}
         <View style={styles.mapContainer}>
           {/* Desktop chrome (panel) is a flex sibling rendered BEFORE the map so
               it sits to the left in the flex-row. Mobile chrome is absolutely

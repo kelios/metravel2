@@ -114,6 +114,33 @@ describe('useMapFilters', () => {
     expect(result.current.filterValues.categoryTravelAddress).toEqual(['43']);
   });
 
+  it('classifies only confirmed unknown numeric URL IDs, with explicit removal preserving real filters (#4820)', async () => {
+    let finish!: (value: any) => void;
+    mockedFetchFiltersMap.mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+    const { result } = await renderHook(() => useMapFilters({
+      initialCategories: ['43', '9999', 'Legacy name'], initialSearchQuery: 'fixture', initialRadius: '50',
+    }));
+    expect(result.current.filters.staleUrlCategoryIds).toEqual([]);
+    await act(async () => { finish({ categories: [{ id: '43', name: 'Замок' }] }); });
+    await waitFor(() => expect(result.current.filters.staleUrlCategoryIds).toEqual(['9999']));
+    expect(result.current.filterValues.categoryTravelAddress).toEqual(['Замок', '9999', 'Legacy name']);
+    await act(() => result.current.handleFilterChangeForPanel('categoryTravelAddress', ['Замок', 'Legacy name']));
+    expect(result.current.filters.staleUrlCategoryIds).toEqual([]);
+    expect(result.current.filterValues).toEqual(expect.objectContaining({
+      categoryTravelAddress: ['Замок', 'Legacy name'], searchQuery: 'fixture', radius: '50',
+    }));
+    await act(() => result.current.handleFilterChangeForPanel('categoryTravelAddress', ['Замок', '9999']));
+    expect(result.current.filters.staleUrlCategoryIds).toEqual([]);
+  });
+
+  it('never classifies an unknown numeric URL ID on dictionary failure', async () => {
+    mockedFetchFiltersMap.mockRejectedValue(new Error('503'));
+    const { result } = await renderHook(() => useMapFilters({ initialCategories: ['9999'] }));
+    await waitFor(() => expect(result.current.filters.categoryDictionaryState).toBe('error'));
+    expect(result.current.filters.staleUrlCategoryIds).toEqual([]);
+    expect(result.current.filterValues.categoryTravelAddress).toEqual(['9999']);
+  });
+
   // #3864 (MAP-FILTER-CATEGORY-LABELS-001): словарь запрашивается на языке интерфейса,
   // `localized_name` — только подпись, выбор остаётся на русском ключе при смене языка.
   describe('localized dictionary', () => {

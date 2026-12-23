@@ -171,6 +171,32 @@ describe('TripApplyForm — consent before applying (#439)', () => {
     expect(getByText(/минимум 10 символов/i)).toBeTruthy()
   })
 
+  it('associates short message error with input and announces transport error separately', async () => {
+    const trip = { ...baseTrip, myApplicationStatus: null } as never
+    const ui = await render(<TripApplyForm trip={trip} />)
+    const input = () => ui.getByTestId('trip-apply-message')
+    expect(input().props.accessibilityLabel).toBe('Сообщение организатору')
+    expect(ui.getByTestId('trip-apply-links').props.accessibilityLabel).toBeTruthy()
+    await fireEvent(ui.getByTestId('trip-apply-consent-rules'), 'onToggle', true)
+    await fireEvent(ui.getByTestId('trip-apply-consent-disclaimer'), 'onToggle', true)
+    await fireEvent.changeText(input(), 'short')
+    await fireEvent.press(ui.getByTestId('trip-apply-submit'))
+    const error = ui.getByTestId('trip-apply-error')
+    expect(error.props.accessibilityRole).toBe('alert')
+    expect(error.props.accessibilityLiveRegion).toBe('polite')
+    expect(input().props['aria-invalid']).toBe(true)
+    expect(input().props['aria-describedby']).toBe(error.props.nativeID)
+    expect(mockSubmitApplicationMutate).not.toHaveBeenCalled()
+    await fireEvent.changeText(input(), 'Synthetic valid request')
+    expect(input().props['aria-invalid']).toBe(false)
+    expect(input().props['aria-describedby']).toBeUndefined()
+    mockSubmitApplicationMutate.mockImplementation((_request, options) => options.onError(new Error('synthetic timeout')))
+    await fireEvent.press(ui.getByTestId('trip-apply-submit'))
+    expect(mockSubmitApplicationMutate).toHaveBeenCalledTimes(1)
+    expect(ui.getByTestId('trip-apply-error').props.accessibilityRole).toBe('alert')
+    expect(input().props['aria-invalid']).toBe(false)
+  })
+
   it('shows a duplicate-application message from backend validation', async () => {
     const trip = { ...baseTrip, myApplicationStatus: null } as never
     mockSubmitApplicationMutate.mockImplementation((_input, options) => {

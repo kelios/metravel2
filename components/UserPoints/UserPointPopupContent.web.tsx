@@ -11,16 +11,7 @@ import type Feather from '@expo/vector-icons/Feather'
 import * as Clipboard from 'expo-clipboard'
 
 import PlacePopupCard from '@/components/MapPage/Map/PlacePopupCard'
-import {
-  buildAppleMapsUrl,
-  buildGoogleMapsUrl,
-  buildOpenStreetMapUrl,
-  buildOrganicMapsUrl,
-  buildTelegramShareUrl,
-  buildWazeUrl,
-  buildYandexMapsUrl,
-  buildYandexNaviUrl,
-} from '@/components/MapPage/Map/mapLinks'
+import { usePointMapActionModel } from '@/hooks/map/usePointMapActionModel'
 import { useDockReservePx } from '@/components/layout/bottomChromeInset'
 import { LAYOUT } from '@/constants/layout'
 import { useThemedColors } from '@/hooks/useTheme'
@@ -59,12 +50,6 @@ type UserPointPopupAction = {
   onPress: () => void
   accessibilityLabel?: string
   tooltip?: string
-}
-
-const openExternal = async (url: string, errorText = i18nT('map:components.UserPoints.UserPointsMapPointMarker.ne_udalos_otkryt_ssylku_f3b28577')) => {
-  if (!url) return
-  const opened = await openExternalUrlInNewTab(url)
-  if (!opened) void showToast({ type: 'info', text1: errorText, position: 'bottom' })
 }
 
 const openRelatedPage = async (url: string) => {
@@ -114,45 +99,7 @@ export const UserPointPopupContent = React.memo(function UserPointPopupContent(p
     void openRelatedPage(articleUrl || travelUrl)
   }, [articleUrl, travelUrl])
 
-  const handleShareTelegram = React.useCallback(() => {
-    if (!coord) return
-    void openExternal(buildTelegramShareUrl(coord), i18nT('map:components.UserPoints.UserPointsMapPointMarker.ne_udalos_podelitsya_1ff7407d'))
-  }, [coord])
-
-  const handleOpenGoogleMaps = React.useCallback(() => {
-    if (!coord) return
-    void openExternal(buildGoogleMapsUrl(coord), i18nT('map:components.UserPoints.UserPointsMapPointMarker.ne_udalos_otkryt_google_maps_a2ca522b'))
-  }, [coord])
-
-  const handleOpenAppleMaps = React.useCallback(() => {
-    if (!coord) return
-    void openExternal(buildAppleMapsUrl(coord), i18nT('map:components.UserPoints.UserPointsMapPointMarker.ne_udalos_otkryt_apple_maps_c57c17b9'))
-  }, [coord])
-
-  const handleOpenOrganicMaps = React.useCallback(() => {
-    if (!coord) return
-    void openExternal(buildOrganicMapsUrl(coord, title), i18nT('map:components.UserPoints.UserPointsMapPointMarker.ne_udalos_otkryt_organic_maps_87cc6b2d'))
-  }, [coord, title])
-
-  const handleOpenWaze = React.useCallback(() => {
-    if (!coord) return
-    void openExternal(buildWazeUrl(coord), i18nT('map:components.UserPoints.UserPointsMapPointMarker.ne_udalos_otkryt_waze_d35ab6c9'))
-  }, [coord])
-
-  const handleOpenYandexMaps = React.useCallback(() => {
-    if (!coord) return
-    void openExternal(buildYandexMapsUrl(coord), i18nT('map:components.UserPoints.UserPointsMapPointMarker.ne_udalos_otkryt_yandeks_karty_860260b8'))
-  }, [coord])
-
-  const handleOpenYandexNavi = React.useCallback(() => {
-    if (!coord) return
-    void openExternal(buildYandexNaviUrl(coord), i18nT('map:components.UserPoints.UserPointsMapPointMarker.ne_udalos_otkryt_yandeks_navigator_d112999a'))
-  }, [coord])
-
-  const handleOpenOpenStreetMap = React.useCallback(() => {
-    if (!coord) return
-    void openExternal(buildOpenStreetMapUrl(coord), i18nT('map:components.UserPoints.UserPointsMapPointMarker.ne_udalos_otkryt_openstreetmap_342ea6e3'))
-  }, [coord])
+  const mapActions = usePointMapActionModel({ coord, label: title })
 
   const handleEditPoint = React.useCallback(() => {
     onClose()
@@ -211,15 +158,8 @@ export const UserPointPopupContent = React.memo(function UserPointPopupContent(p
       isDrivingLoading={driveInfo?.status === 'loading'}
       onOpenArticle={articleUrl || travelUrl ? handleOpenArticle : undefined}
       onCopyCoord={handleCopyCoords}
-      onShareTelegram={handleShareTelegram}
-      onOpenGoogleMaps={handleOpenGoogleMaps}
-      onOpenAppleMaps={handleOpenAppleMaps}
-      onOpenOrganicMaps={handleOpenOrganicMaps}
-      onOpenWaze={handleOpenWaze}
-      onOpenYandexMaps={handleOpenYandexMaps}
-      onOpenYandexNavi={handleOpenYandexNavi}
-      onOpenOpenStreetMap={handleOpenOpenStreetMap}
-      extraActions={extraActions}
+      {...mapActions}
+    extraActions={extraActions}
       suppressFallbackPrimaryAction
       compactLayout={isCompactPopup}
       fullscreenOnMobile={isCompactPopup && Boolean(imageUrl)}

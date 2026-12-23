@@ -1,4 +1,4 @@
-import type { LngLat, RouteExportInput } from './types';
+import type { LngLat, RouteExportInput, RouteExportDocument, RouteExportDiagnostics } from './types';
 import { translate as i18nT } from '@/i18n';
 import { parseRouteCoordinate } from '@/utils/routeCoordinate';
 
@@ -16,18 +16,34 @@ export const normalizeLngLat = (p: unknown): LngLat | null => {
 export const skippedCoordinateNotice = (count: number): string =>
   count > 0 ? i18nT('export:utils.routeExport.skippedInvalidPoints', { count }) : '';
 
-export const exportWarnings = (input: RouteExportInput, trackStats?: { originalPointCount: number; track: LngLat[] }): string => {
-  const count = (input.skippedInvalidPoints ?? 0)
+const getExportDiagnostics = (
+  input: RouteExportInput, trackStats?: { originalPointCount: number; track: LngLat[] },
+): RouteExportDiagnostics => ({
+  skippedInvalidPoints: (input.skippedInvalidPoints ?? 0)
     + (Array.isArray(input.track) ? input.track : []).filter(point => !normalizeLngLat(point)).length
-    + (Array.isArray(input.waypoints) ? input.waypoints : []).filter(point => !normalizeLngLat(point?.coordinates)).length;
-  const simplified = trackStats && trackStats.originalPointCount > trackStats.track.length
-    ? i18nT('export:utils.routeExport.reducedTrack', { original: trackStats.originalPointCount, exported: trackStats.track.length })
+    + (input.trackSegments ?? []).flatMap(segment => segment).filter(point => !normalizeLngLat(point)).length
+    + (Array.isArray(input.waypoints) ? input.waypoints : []).filter(point => !normalizeLngLat(point?.coordinates)).length,
+  originalTrackPoints: trackStats?.originalPointCount ?? 0,
+  exportedTrackPoints: trackStats?.track.length ?? 0,
+});
+
+const formatExportWarnings = (diagnostics: RouteExportDiagnostics): string => {
+  const { skippedInvalidPoints, originalTrackPoints, exportedTrackPoints } = diagnostics;
+  const simplified = originalTrackPoints > exportedTrackPoints
+    ? i18nT('export:utils.routeExport.reducedTrack', { original: originalTrackPoints, exported: exportedTrackPoints })
     : '';
-  return [skippedCoordinateNotice(count), simplified].filter(Boolean).join('\n');
+  return [skippedCoordinateNotice(skippedInvalidPoints), simplified].filter(Boolean).join('\n');
 };
+
+export const exportWarnings = (input: RouteExportInput, trackStats?: { originalPointCount: number; track: LngLat[] }): string =>
+  formatExportWarnings(getExportDiagnostics(input, trackStats));
 
 export const exportDescription = (input: RouteExportInput, trackStats?: { originalPointCount: number; track: LngLat[] }): string =>
   [input.description, exportWarnings(input, trackStats)].filter(Boolean).join('\n');
+
+/** Localized text is a presentation step; the document itself remains pure. */
+export const formatRouteExportDocumentDescription = (document: RouteExportDocument): string =>
+  [document.description, formatExportWarnings(document.diagnostics)].filter(Boolean).join('\n');
 
 export const roundCoord = (n: number, precision = 6) => {
   const f = Math.pow(10, precision);
@@ -86,10 +102,11 @@ const TRANSLIT_MAP: Record<string, string> = {
   и: 'i', й: 'y', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r',
   с: 's', т: 't', у: 'u', ф: 'f', х: 'h', ц: 'ts', ч: 'ch', ш: 'sh',
   щ: 'sch', ъ: '', ы: 'y', ь: '', э: 'e', ю: 'yu', я: 'ya',
+  і: 'i', ї: 'yi', є: 'ye', ґ: 'g', ў: 'u', ł: 'l',
 };
 
 export const transliterate = (ru: string): string =>
-  ru.replace(/[а-яё]/gi, (char) => {
+  ru.normalize('NFC').replace(/[а-яёіїєґўł]/gi, (char) => {
     const lower = char.toLowerCase();
     const mapped = TRANSLIT_MAP[lower] ?? char;
     if (char === lower) return mapped;
@@ -99,12 +116,50 @@ export const transliterate = (ru: string): string =>
 export const safeFileBaseName = (name: string) => {
   const trimmed = (name || '').trim();
   const base = trimmed || 'metravel-route';
-  // Conservative filename sanitizer with Cyrillic→Latin transliteration so
-  // Russian titles don't collapse to the empty fallback.
-  return transliterate(base)
+  // Conservative ASCII for GPX/KML consumers and filesystem handoff. Polish
+  // diacritics (including Ł), Ukrainian and Belarusian letters remain legible.
+  const cleaned = transliterate(base)
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
     .replace(/\s+/g, '-')
     .replace(/[^a-zA-Z0-9._-]/g, '')
-    .slice(0, 80) || 'metravel-route';
+    .replace(/^\.+|\.+$/g, '')
+    .slice(0, 80)
+    .replace(/\.+$/g, '');
+  if (!cleaned || !/[a-zA-Z0-9]/.test(cleaned)) return 'metravel-route';
+  // Windows reserves device names even with an extension.
+  return /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(cleaned)
+    ? `route-${cleaned}`.slice(0, 80).replace(/\.+$/g, '') : cleaned;
+};
+
+/** Shared pure model. The injected clock is called only if no explicit time is supplied. */
+export const normalizeRouteExportDocument = (
+  input: RouteExportInput,
+  clock: () => string,
+): RouteExportDocument => {
+  const explicitSegments = input.trackSegments;
+  if (explicitSegments && explicitSegments.length > 10000) throw new RangeError('Too many route export segments');
+  const segmentStats = explicitSegments?.map(segment => normalizeTrackWithStats(segment, {
+    maxPoints: Math.floor(20000 / Math.max(1, explicitSegments.length)),
+  }));
+  const trackSegments = segmentStats?.map(segment => segment.track).filter(segment => segment.length >= 2);
+  const trackStats = segmentStats
+    ? { track: trackSegments!.flat(), originalPointCount: segmentStats.reduce((sum, segment) => sum + segment.originalPointCount, 0) }
+    : normalizeTrackWithStats(input.track);
+  return {
+    name: input.name?.trim() || 'MeTravel route',
+    time: input.time || clock(),
+    fileBaseName: safeFileBaseName(input.name || 'metravel-route'),
+    description: input.description,
+    author: input.author?.trim() || undefined,
+    sourceName: input.sourceName,
+    sourceUrl: input.sourceUrl,
+    includeRoute: Boolean(input.includeRoute),
+    track: explicitSegments ? [] : trackStats.track,
+    ...(trackSegments ? { trackSegments } : {}),
+    waypoints: normalizeWaypoints(input.waypoints),
+    diagnostics: getExportDiagnostics(input, trackStats),
+  };
 };
 
 export const isoNow = () => new Date().toISOString();
@@ -112,8 +167,13 @@ export const isoNow = () => new Date().toISOString();
 // XML 1.0 запрещает управляющие символы кроме \t \n \r: одна такая буква в
 // названии точки делает весь GPX/KML нечитаемым для парсера навигатора.
 const isAllowedXmlChar = (char: string) => {
-  const code = char.charCodeAt(0);
-  return code >= 0x20 || code === 0x09 || code === 0x0a || code === 0x0d;
+  const code = char.codePointAt(0)!;
+  // XML 1.0 Char production, including supplementary-plane characters.
+  // Array.from visits code points and leaves only unpaired surrogates in D800-DFFF.
+  return code === 0x09 || code === 0x0a || code === 0x0d
+    || (code >= 0x20 && code <= 0xd7ff)
+    || (code >= 0xe000 && code <= 0xfffd)
+    || (code >= 0x10000 && code <= 0x10ffff);
 };
 
 const stripInvalidXmlChars = (s: string) => Array.from(s).filter(isAllowedXmlChar).join('');

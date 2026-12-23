@@ -19,7 +19,7 @@ module.exports = [
             lng: 19.43324,
             duration_min: 150,
             difficulty: 'medium',
-            tags: ['halloween', 'mystic', 'legend', 'history', 'citywalk', 'architecture', 'palace'],
+            tags: ['first-visit', 'halloween', 'mystic', 'legend', 'history', 'citywalk', 'architecture', 'palace'],
             pet_friendly: false,
         },
         storage_key: 'quest_lodz_factory_ghosts_v1',

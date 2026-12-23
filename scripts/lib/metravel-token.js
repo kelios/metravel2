@@ -223,7 +223,9 @@ function createTokenSession(options = {}) {
       }, { fixture, timeoutMs: /^multipart\/form-data/i.test(frozen.contentType || '') ? uploadTimeoutMs : timeoutMs })
       if (response.status !== 401) return response
       rejected.add(token); verified.delete(token); current = null
-      if (attempt || !canRefresh) throw new TokenError('authentication', { operation: 'request', status: 401 })
+      // Callers with a freshness-sensitive replacement must return to their
+      // own preflight instead of replaying the frozen body after refresh.
+      if (attempt || !canRefresh || init.noReplay === true) throw new TokenError('authentication', { operation: 'request', status: 401 })
       token = await refresh(); current = token
     }
     throw new TokenError('authentication', { status: 401 })

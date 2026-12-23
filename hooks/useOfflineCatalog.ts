@@ -16,6 +16,7 @@ const EMPTY_SUMMARY: OfflineStorageSummary = {
 };
 
 export function useOfflineCatalog(currentUserId?: string | number | null) {
+  const [loadedOwner, setLoadedOwner] = useState(currentUserId);
   const [items, setItems] = useState<OfflinePackageManifest[]>([]);
   const [summary, setSummary] = useState<OfflineStorageSummary>(EMPTY_SUMMARY);
   const [operations, setOperations] = useState<OfflinePackageOperation[]>(() => offlineOperations.list());
@@ -24,6 +25,7 @@ export function useOfflineCatalog(currentUserId?: string | number | null) {
   // after the current account's result (account switch), and a failed read must
   // not leave the screen in `isLoading` forever (OFF-3).
   const refreshVersionRef = useRef(0);
+  const invalidateRefresh = useCallback(() => { refreshVersionRef.current++; }, []);
 
   const refresh = useCallback(async () => {
     const version = ++refreshVersionRef.current;
@@ -34,6 +36,7 @@ export function useOfflineCatalog(currentUserId?: string | number | null) {
       ]);
       if (version !== refreshVersionRef.current) return;
       setItems(nextItems);
+      setLoadedOwner(currentUserId);
       setSummary(nextSummary);
     } catch (error) {
       if (version !== refreshVersionRef.current) return;
@@ -51,19 +54,23 @@ export function useOfflineCatalog(currentUserId?: string | number | null) {
     const unsubscribeOperations = offlineOperations.subscribe(() => {
       setOperations(offlineOperations.list());
     });
+    // Restoring the journal publishes interrupted cards, never starts a download.
+    void offlineOperations.hydrate().catch(error => devWarn('[useOfflineCatalog] resume journal unavailable', error));
     return () => {
+      invalidateRefresh();
       unsubscribeCatalog();
       unsubscribeOperations();
     };
-  }, [refresh]);
+  }, [refresh, invalidateRefresh]);
 
   return {
-    items,
-    summary,
+    items: loadedOwner === currentUserId ? items : [],
+    summary: loadedOwner === currentUserId ? summary : EMPTY_SUMMARY,
     operations,
-    isLoading,
+    isLoading: isLoading || loadedOwner !== currentUserId,
     refresh,
     remove: offlineCatalog.remove.bind(offlineCatalog),
+    removeTemporary: offlineCatalog.removeTemporary.bind(offlineCatalog),
     setPinned: offlineCatalog.setPinned.bind(offlineCatalog),
     cancelOperation: offlineOperations.cancel.bind(offlineOperations),
     retryOperation: offlineOperations.retry.bind(offlineOperations),

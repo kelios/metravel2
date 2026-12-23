@@ -15,7 +15,7 @@ module.exports = [
             lng: 8.3093,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'citywalk', 'architecture', 'river', 'lake', 'food'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'architecture', 'river', 'lake', 'food'],
             pet_friendly: true,
         },
         storage_key: 'quest_lucerne_pilatus_dragon_v1',

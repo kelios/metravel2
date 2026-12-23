@@ -14,7 +14,8 @@ import { QueryClient } from '@tanstack/react-query';
 
 import { fetchFiltersOptimized } from '@/api/miscOptimized';
 import { queryKeys } from '@/api/queryKeys';
-import { runStaticQueryClientPrefetch } from '@/utils/queryClientStaticPrefetch';
+import * as dictionary from '@/utils/pointCategoryDictionaryQuery';
+import { prefetchStaticPointCategories } from '@/utils/reactQueryConfig';
 
 jest.mock('@/api/miscOptimized', () => ({
   fetchFiltersOptimized: jest.fn(),
@@ -22,7 +23,7 @@ jest.mock('@/api/miscOptimized', () => ({
 
 const mockFetchFilters = fetchFiltersOptimized as jest.Mock;
 
-describe('runStaticQueryClientPrefetch', () => {
+describe('prefetchStaticPointCategories', () => {
   beforeEach(() => {
     jest.clearAllMocks();
   });
@@ -37,7 +38,7 @@ describe('runStaticQueryClientPrefetch', () => {
     });
 
     const client = new QueryClient();
-    await runStaticQueryClientPrefetch(client);
+    await prefetchStaticPointCategories(client, dictionary);
 
     const cached = client.getQueryData(queryKeys.filters());
 
@@ -53,9 +54,9 @@ describe('runStaticQueryClientPrefetch', () => {
     mockFetchFilters.mockImplementationOnce(() => new Promise(resolve => { resolveRu = resolve; }))
       .mockResolvedValueOnce({ categoryTravelAddress: [{ id: 84, name: 'Lake' }] });
     const client = new QueryClient();
-    const ru = runStaticQueryClientPrefetch(client);
+    const ru = prefetchStaticPointCategories(client, dictionary);
     await i18n.changeLanguage('en');
-    await runStaticQueryClientPrefetch(client);
+    await prefetchStaticPointCategories(client, dictionary);
     resolveRu({ categoryTravelAddress: [{ id: 84, name: 'Озеро' }] });
     await ru;
     expect(client.getQueryData(queryKeys.filters('en'))).toEqual([{ id: '84', name: 'Lake' }]);

@@ -29,7 +29,7 @@ module.exports = [
             lng: 55.3861,
             duration_min: 120,
             difficulty: 'easy',
-            tags: ['story', 'history', 'legend', 'architecture', 'culture', 'citywalk', 'public-walk', 'family', 'ticket-required'],
+            tags: ['first-visit', 'story', 'history', 'legend', 'architecture', 'culture', 'citywalk', 'public-walk', 'family', 'ticket-required'],
         },
         storage_key: 'quest_sharjah_fort_from_memory_v1',
         intro: {

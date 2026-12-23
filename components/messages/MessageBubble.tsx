@@ -1,10 +1,11 @@
-import { memo, useCallback, useMemo, useState } from 'react';
+import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, StyleSheet, Platform, Pressable, useWindowDimensions } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import * as Clipboard from 'expo-clipboard';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme';
 import type { Message } from '@/api/messages';
+import IconButton from '@/components/ui/IconButton';
 import ActionListSheet, { type ActionListSheetItem } from '@/components/ui/ActionListSheet';
 import ContentSafetyActions from '@/components/safety/ContentSafetyActions';
 import HiddenContentGate from '@/components/safety/HiddenContentGate';
@@ -28,6 +29,15 @@ function MessageBubble({ message, isOwn, isSystem, onDelete }: MessageBubbleProp
     const bubbleMaxWidth = Math.round(windowWidth * 0.75);
     const [menuOpen, setMenuOpen] = useState(false);
     const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+    const [copyResult, setCopyResult] = useState<'success' | 'failed' | null>(null);
+    const copyGeneration = useRef(0);
+    useLayoutEffect(() => {
+        // This is a mutable operation counter, not a React-managed node ref.
+        const generation = copyGeneration;
+        generation.current++;
+        setCopyResult(null);
+        return () => { generation.current++; };
+    }, [message.id, message.thread, message.text]);
     // #2133 (Apple 1.2): чужое сообщение — «…» (пожаловаться / скрыть / заблокировать).
     const safetyRef = useMemo(
         () => (isOwn || isSystem ? null : makeContentRef('message', message.id, message.sender)),
@@ -37,14 +47,18 @@ function MessageBubble({ message, isOwn, isSystem, onDelete }: MessageBubbleProp
     const formattedTime = useMemo(() => formatMessageTimestamp(message.created_at), [message.created_at]);
 
     const copyText = useCallback(async () => {
+        const generation = ++copyGeneration.current;
+        setCopyResult(null);
         try {
-            if (Platform.OS === 'web' && (navigator as any)?.clipboard) {
-                await (navigator as any).clipboard.writeText(message.text);
+            if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.clipboard) {
+                await navigator.clipboard.writeText(message.text);
             } else {
-                await Clipboard.setStringAsync(message.text);
+                // Expo can explicitly return false instead of rejecting.
+                if (!await Clipboard.setStringAsync(message.text)) throw new Error('Clipboard unavailable');
             }
+            if (copyGeneration.current === generation) setCopyResult('success');
         } catch {
-            // ignore clipboard failures
+            if (copyGeneration.current === generation) setCopyResult('failed');
         }
     }, [message.text]);
 
@@ -151,9 +165,20 @@ function MessageBubble({ message, isOwn, isSystem, onDelete }: MessageBubbleProp
         </>
     );
 
+    const menuButton = (
+        <IconButton
+            icon={<Feather name="more-horizontal" size={18} color={colors.textSecondary} />}
+            label={i18nT('messages:components.messages.MessageBubble.openActions')}
+            onPress={handleLongPress}
+            size="sm"
+            testID={`message-${message.id}-actions`}
+        />
+    );
+
     const body = (
         <View style={styles.container}>
             <View style={isOwn ? styles.bubbleRowOwn : styles.bubbleRowOther}>
+                {isOwn ? menuButton : null}
                 <Pressable
                     testID="message-bubble-pressable"
                     onLongPress={handleLongPress}
@@ -168,6 +193,7 @@ function MessageBubble({ message, isOwn, isSystem, onDelete }: MessageBubbleProp
                 >
                     {bubbleContent}
                 </Pressable>
+                {!isOwn ? menuButton : null}
                 {safetyRef ? (
                     <ContentSafetyActions
                         contentRef={safetyRef}
@@ -176,6 +202,15 @@ function MessageBubble({ message, isOwn, isSystem, onDelete }: MessageBubbleProp
                     />
                 ) : null}
             </View>
+            {copyResult ? (
+                <Text style={{ color: copyResult === 'failed' ? colors.danger : colors.textSecondary }}
+                    accessibilityRole={copyResult === 'failed' ? 'alert' : 'text'}
+                    accessibilityLiveRegion="polite" testID="message-copy-result">
+                    {i18nT(copyResult === 'success'
+                        ? 'messages:components.messages.MessageBubble.copySucceeded'
+                        : 'messages:components.messages.MessageBubble.copyFailed')}
+                </Text>
+            ) : null}
             {onDelete && !showDeleteConfirm && (
                 <View style={styles.inlineActionRow}>
                     <Pressable
@@ -237,6 +272,7 @@ const createStyles = (_colors: ThemedColors) =>
         bubbleRowOwn: {
             flexDirection: 'row',
             justifyContent: 'flex-end',
+            alignItems: 'flex-end',
         },
         bubbleRowOther: {
             flexDirection: 'row',
@@ -255,6 +291,7 @@ const createStyles = (_colors: ThemedColors) =>
             marginBottom: DESIGN_TOKENS.spacing.sm,
         },
         bubble: {
+            flexShrink: 1,
             paddingHorizontal: DESIGN_TOKENS.spacing.md,
             paddingVertical: DESIGN_TOKENS.spacing.sm,
             borderRadius: DESIGN_TOKENS.radii.lg,

@@ -8,13 +8,13 @@ import { GameToneTile, gameCardStyles } from './GamesUi'
 import { GameCatalogCardHead, GameCatalogCardCue } from './GameCatalogCardParts'
 import { gameSessionId, type GameActivity } from './gameActivity'
 import { gameActivityHref } from './gameActivityHref'
-import { gameActivityConditions, gameActivityRules } from './gameActivityText'
+import { gameActivityConditions, gameActivityRules, gameCatalogDurationLabel } from './gameActivityText'
 
 /**
  * Колода в каталоге `/games` (#4272): описание, ссылка на страницу колоды и PDF. Раунд идёт
  * на странице занятия (`WalkDeckRound`); начатый раунд превращает «Играть» в «Продолжить игру».
  */
-export default function WalkDeckPanel({ deck, resumable = false, completion }: { deck: GameActivity; resumable?: boolean; completion?: string }) {
+export default function WalkDeckPanel({ deck, resumable = false, completion, showDuration }: { deck: GameActivity; resumable?: boolean; completion?: string; showDuration?: boolean }) {
   const { t } = useTranslation()
   // Якорь в разметке держится за идентификатор, который не меняется с источником записи.
   const id = gameSessionId(deck)
@@ -23,7 +23,8 @@ export default function WalkDeckPanel({ deck, resumable = false, completion }: {
   const audienceLabel = kids
     ? t('gamesStatic:kids')
     : deck.audience.includes('couple') || deck.audience.includes('friends') ? t('gamesStatic:adults') : null
-  const conditions = gameActivityConditions(deck)
+  const conditions = [gameActivityConditions(deck), showDuration && deck.minutes.min === null && deck.minutes.max === null
+    ? gameCatalogDurationLabel(deck) : null].filter(Boolean).join(' · ')
   const rules = gameActivityRules(deck)
   const playLabel = t(resumable ? 'gamesStatic:resumeRound' : 'gamesStatic:play')
   const actionName = (action: string) => t('gamesStatic:deckAction', { action, deck: deck.title })

@@ -1,4 +1,4 @@
-import { Platform, Text } from 'react-native';
+import { Platform, Text, StyleSheet } from 'react-native';
 import React from 'react';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 
@@ -18,6 +18,7 @@ jest.mock('@/api/auth', () => ({
   registration: jest.fn().mockResolvedValue({ ok: true, message: 'ok' }),
 }));
 const mockReplace = jest.fn();
+const mockPush = jest.fn();
 const mockFailed = jest.fn();
 jest.mock('@/utils/growthFunnelAnalytics', () => ({
   ...jest.requireActual('@/utils/growthFunnelAnalytics'),
@@ -43,7 +44,7 @@ jest.mock('expo-router', () => ({
     const { Text } = require('react-native')
     return React.createElement(Text, null, children)
   },
-  useRouter: () => ({ push: jest.fn(), replace: mockReplace, back: jest.fn() }),
+  useRouter: () => ({ push: mockPush, replace: mockReplace, back: jest.fn() }),
   useLocalSearchParams: () => mockSearchParams,
   usePathname: () => '/login',
   useIsFocused: () => true,
@@ -402,4 +403,27 @@ describe('RegistrationForm: guest quest receipt (#4224)', () => {
     await fireEvent.press(submit);
     await waitFor(() => expect(registration).toHaveBeenCalledTimes(2));
   });
+});
+
+it('registration existing-account CTA has a 44dp target and retains return context', async () => {
+  mockSearchParams = { intent: 'comment', redirect: '/travels/synthetic' };
+  try {
+    const screen = await render(<RegistrationForm />);
+    const action = screen.getByTestId('registration-existing-account');
+    expect(StyleSheet.flatten(action.props.style)).toMatchObject({ minWidth: 44, minHeight: 44 });
+    await fireEvent.press(action);
+    expect(mockPush).toHaveBeenCalledWith(expect.stringContaining('/login?'));
+    expect(mockPush.mock.calls.at(-1)?.[0]).toContain('intent=comment');
+    expect(mockPush.mock.calls.at(-1)?.[0]).toContain(encodeURIComponent('/travels/synthetic'));
+  } finally { mockSearchParams = {}; }
+});
+
+it('keeps every registration method and the value proposition after the email form', async () => {
+  const view = await render(<RegistrationForm />);
+  expect(view.getByTestId('mock-google')).toBeTruthy();
+  expect(view.getByTestId('mock-apple')).toBeTruthy();
+  expect(view.getByTestId('registration-benefits-after-form')).toBeTruthy();
+  const tree = JSON.stringify(view.toJSON());
+  expect(tree.indexOf('registration-existing-account')).toBeLessThan(tree.indexOf('mock-google'));
+  expect(tree.indexOf('registration-benefits-after-form')).toBeGreaterThan(tree.indexOf('mock-google'));
 });

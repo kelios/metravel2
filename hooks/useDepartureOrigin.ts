@@ -35,10 +35,10 @@ export function useDepartureOrigin(): DepartureOrigin | null {
  * `enabled` (каталог, карта).
  */
 export function useDepartureOriginUrlSync(enabled: boolean): void {
-  const { from, from_lat: fromLat, from_lng: fromLng } = useLocalSearchParams()
+  const { from, from_lat: fromLat, from_lng: fromLng, from__lat: fromLatAlias, from__lng: fromLngAlias } = useLocalSearchParams()
   // Expo params trigger the effect on SPA navigation; browser URL remains the
   // source because our replaceState does not update Expo's params.
-  const routeOriginKey = JSON.stringify([from, fromLat, fromLng])
+  const routeOriginKey = JSON.stringify([from, fromLat, fromLng, fromLatAlias, fromLngAlias])
   const origin = useDepartureOriginStore((state) => state.origin)
   const setOrigin = useDepartureOriginStore((state) => state.setOrigin)
   const seenParamsRef = useRef<string | null>(null)

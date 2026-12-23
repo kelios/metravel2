@@ -1,4 +1,15 @@
 export const achievementsGenerated1 = {
+  "rareAward.expandReason": "Паказаць поўную прычыну",
+  "rareAward.collapseReason": "Згарнуць прычыну",
+
+  "badgeGallery.all": "Усе",
+  "badgeGallery.earned": "Атрыманыя",
+  "badgeGallery.locked": "Яшчэ не атрыманыя",
+  "badgeGallery.search": "Знайсці ўзнагароду",
+  "badgeGallery.reset": "Скінуць фільтры",
+  "badgeGallery.count": "Узнагарод: {{total}}",
+  "badgeGallery.empty": "Няма адпаведных узнагарод.",
+
   "contributionIdentity.authorShort": "Аўтар",
   "contributionIdentity.detailsLabel": "Адкрыць узнагароду «{{name}}»",
   "components.achievements.AchievementsGalleryModal.dostizheniya_b8ede63f": "Дасягненні",

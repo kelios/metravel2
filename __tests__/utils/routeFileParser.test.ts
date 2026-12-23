@@ -1,3 +1,4 @@
+import { buildGpx } from '@/utils/routeExport/gpx';
 import {
   calculateRouteDistanceKm,
   parseRouteFileGeometry,
@@ -34,6 +35,60 @@ const buildContaminatedPreview = () => {
 };
 
 describe('routeFileParser', () => {
+  it('keeps an independent GPX route and track separate, without a phantom connecting leg', () => {
+    const source = '<gpx><trk><name>Recording</name><trkseg><trkpt lat="50" lon="19"/><trkpt lat="50.01" lon="19"/></trkseg></trk><rte><name>Plan</name><rtept lat="51" lon="20"/><rtept lat="51.02" lon="20"/></rte></gpx>';
+    const previews = parseRouteFilePreviews(source, 'gpx');
+    expect(previews.map(preview => preview.linePoints.map(point => point.coord))).toEqual([
+      ['50,19', '50.01,19'], ['51,20', '51.02,20'],
+    ]);
+    expect(calculateRouteDistanceKm(previews[0].linePoints)).toBeCloseTo(1.112, 2);
+    expect(calculateRouteDistanceKm(previews[1].linePoints)).toBeCloseTo(2.224, 2);
+    const combined = parseRouteFilePreview(source, 'gpx');
+    expect(combined.linePoints[2].gapBefore).toBe(true);
+    expect(calculateRouteDistanceKm(combined.linePoints)).toBeCloseTo(3.336, 2);
+  });
+
+  it('does not duplicate identical track and route from the actual MeTravel exporter', () => {
+    const track: [number, number][] = [[19, 50], [19.1, 50.1], [19.2, 50.2]];
+    const file = buildGpx({ track, waypoints: track.map(coordinates => ({ coordinates })), includeRoute: true });
+    const geometry = parseRouteFileGeometry(file.content, 'gpx');
+    expect(geometry.lines.map(line => line.map(point => point.coord))).toEqual([['50,19', '50.1,19.1', '50.2,19.2']]);
+  });
+
+  it('preserves a different planned path sharing the recorded endpoints', () => {
+    const source = '<gpx><trk><trkseg><trkpt lat="50" lon="19"/><trkpt lat="50.1" lon="19"/><trkpt lat="50.2" lon="19"/></trkseg></trk><rte><rtept lat="50" lon="19"/><rtept lat="50.1" lon="19.1"/><rtept lat="50.2" lon="19"/></rte></gpx>';
+    expect(parseRouteFileGeometry(source, 'gpx').lines).toHaveLength(2);
+  });
+
+  it('parses namespace-qualified gx tracks, preserving independent lines, recorded elevations and time', () => {
+    const source = `<kml xmlns="http://www.opengis.net/kml/2.2" xmlns:track="http://www.google.com/kml/ext/2.2">
+      <Placemark><LineString><coordinates>19,49 19.1,49.1</coordinates></LineString></Placemark>
+      <Placemark><track:MultiTrack>
+        <track:Track><when>2026-01-01T10:00:00Z</when><when>2026-01-01T10:01:00Z</when><track:coord>19 50 200</track:coord><track:coord>19.01 50.01 210</track:coord></track:Track>
+        <track:Track><track:coord>20 51 0</track:coord><track:coord>20.01 51.01 -5</track:coord></track:Track>
+      </track:MultiTrack></Placemark>
+    </kml>`;
+    expect(parseRouteFileGeometry(source, 'kml').requiresSourcePreview).toBe(true);
+    const previews = parseRouteFilePreviews(source, 'kml');
+    expect(previews).toHaveLength(3);
+    expect(previews[1].linePoints).toEqual([
+      { coord: '50,19', elevation: 200, recordedAt: '2026-01-01T10:00:00Z' },
+      { coord: '50.01,19.01', elevation: 210, recordedAt: '2026-01-01T10:01:00Z' },
+    ]);
+    expect(previews[1].elevationProfile.map(sample => sample.elevationM)).toEqual([200, 210]);
+    expect(previews[2].elevationProfile.map(sample => sample.elevationM)).toEqual([0, -5]);
+  });
+
+  it('does not bridge empty/malformed gx samples or guess times when the lists disagree', () => {
+    const source = `<kml xmlns="http://www.opengis.net/kml/2.2" xmlns:gx="http://www.google.com/kml/ext/2.2"><gx:Track>
+      <when>2026-01-01T10:00:00Z</when><gx:coord>19 50 200</gx:coord><gx:coord>19.01 50.01 201</gx:coord><gx:coord/><gx:coord>NaN 50 40</gx:coord><gx:coord>20 51 210</gx:coord><gx:coord>20.01 51.01 212</gx:coord>
+    </gx:Track><gx:Track><gx:coord>19 90.01 1</gx:coord></gx:Track></kml>`;
+    const previews = parseRouteFilePreviews(source, 'kml');
+    expect(previews.map(preview => preview.linePoints.map(point => point.coord))).toEqual([['50,19', '50.01,19.01'], ['51,20', '51.01,20.01']]);
+    expect(previews.flatMap(preview => preview.linePoints).every(point => point.recordedAt === undefined)).toBe(true);
+    expect(parseRouteFilePreviews('<kml xmlns:gx="http://www.google.com/kml/ext/2.2"><gx:Track><gx:coord/></gx:Track></kml>', 'kml')).toEqual([]);
+  });
+
   it('rejects empty or malformed KML coordinates in markers and lines, preserving genuine zero', () => {
     const geometry = parseRouteFileGeometry(
       '<kml><Placemark><name>Broken</name><Point><coordinates>,50</coordinates></Point></Placemark><Placemark><name>Zero</name><Point><coordinates>0,0</coordinates></Point></Placemark><LineString><coordinates>,50 20, 20,NaN 1,2,3,4 0,0 1,2</coordinates></LineString></kml>',

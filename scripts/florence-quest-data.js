@@ -22,7 +22,7 @@ module.exports = [
             lng: 11.255031,
             duration_min: 140,
             difficulty: 'easy',
-            tags: ['history', 'citywalk', 'architecture', 'art', 'sculpture', 'culture'],
+            tags: ['first-visit', 'history', 'citywalk', 'architecture', 'art', 'sculpture', 'culture'],
             pet_friendly: true,
         },
         storage_key: 'quest_florence_guilds_renaissance_v1',

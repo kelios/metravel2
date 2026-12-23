@@ -14,7 +14,7 @@ module.exports = [
             lng: 20.507255,
             duration_min: 120,
             difficulty: 'easy',
-            tags: ['citywalk', 'history', 'legend', 'architecture', 'culture', 'sculpture', 'river'],
+            tags: ['first-visit', 'citywalk', 'history', 'legend', 'architecture', 'culture', 'sculpture', 'river'],
             pet_friendly: true,
         },
         storage_key: 'quest_kaliningrad_kant_bridges_v1',

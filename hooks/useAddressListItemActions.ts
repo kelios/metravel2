@@ -87,6 +87,7 @@ export function useAddressListItemActions(travel: TravelCoords) {
   const {
     isSaved,
     isReady: isSavedPointsReady,
+    isActionCurrent,
     removeSaved,
     createPoint,
   } = useSavedPointToggle({ coord: toggleCoord });
@@ -145,7 +146,7 @@ export function useAddressListItemActions(travel: TravelCoords) {
   const handleAddPoint = useCallback(async () => {
     if (!authReady) return;
     if (!isAuthenticated) { requireAuth(); return; }
-    if (!isSavedPointsReady) return;
+    if (!isSavedPointsReady || !isActionCurrent()) return;
     if (isAddingPoint) return;
     const lat = Number(travel.lat);
     const lng = Number(travel.lng);
@@ -170,6 +171,7 @@ export function useAddressListItemActions(travel: TravelCoords) {
       if (isSaved) {
         await run({
           key: 'save-point',
+          isCurrent: isActionCurrent,
           commit: () => removeSaved(),
           success: { message: i18nT('shared:hooks.useAddressListItemActions.tochka_ubrana_iz_moi_tochki_b104d947'), type: 'info' },
           error: { message: i18nT('shared:hooks.useAddressListItemActions.ne_udalos_sohranit_tochku_3c69cb31') },
@@ -178,12 +180,13 @@ export function useAddressListItemActions(travel: TravelCoords) {
       }
       await run({
         key: 'save-point',
+        isCurrent: isActionCurrent,
         commit: () => createPoint(payload),
         success: { message: i18nT('shared:hooks.useAddressListItemActions.tochka_dobavlena_v_moi_tochki_000bc83b') },
         error: { message: i18nT('shared:hooks.useAddressListItemActions.ne_udalos_sohranit_tochku_3c69cb31') },
       });
     } finally { setIsAddingPoint(false); }
-  }, [address, articleUrl, authReady, notify, requireAuth, run, rawCategoryName, isAddingPoint, isAuthenticated, isSavedPointsReady, isSaved, relatedTravelId, removeSaved, createPoint, travel.lat, travel.lng, travelImageThumbUrl, urlTravel]);
+  }, [address, articleUrl, authReady, notify, requireAuth, run, rawCategoryName, isAddingPoint, isAuthenticated, isSavedPointsReady, isActionCurrent, isSaved, relatedTravelId, removeSaved, createPoint, travel.lat, travel.lng, travelImageThumbUrl, urlTravel]);
 
   return {
     rawCategoryName, categories, isAddingPoint, pointAdded: isSaved, isSavedPointsReady, isAuthenticated, authReady,

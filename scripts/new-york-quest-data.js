@@ -15,7 +15,7 @@ module.exports = [
             lng: -74.0125,
             duration_min: 120,
             difficulty: 'easy',
-            tags: ['history', 'legend', 'citywalk', 'architecture', 'sculpture', 'food'],
+            tags: ['first-visit', 'history', 'legend', 'citywalk', 'architecture', 'sculpture', 'food'],
             pet_friendly: true,
         },
         storage_key: 'quest_new_york_new_amsterdam_v1',

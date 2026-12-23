@@ -19,7 +19,7 @@ module.exports = [
             lng: 27.7417646,
             duration_min: 120,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'mystic', 'river'],
+            tags: ['first-visit', 'legend', 'history', 'mystic', 'river'],
             pet_friendly: true,
         },
         storage_key: 'quest_turov_growing_crosses_v1',

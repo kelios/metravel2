@@ -18,7 +18,7 @@ module.exports = [
             lng: 18.6042648,
             duration_min: 110,
             difficulty: 'easy',
-            tags: ['halloween', 'mystic', 'legend', 'history', 'citywalk', 'castle', 'river', 'unesco'],
+            tags: ['first-visit', 'halloween', 'mystic', 'legend', 'history', 'citywalk', 'castle', 'river', 'unesco'],
             pet_friendly: true,
         },
         storage_key: 'quest_torun_devils_sack_v1',

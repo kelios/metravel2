@@ -1,11 +1,11 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { View, Platform, ActivityIndicator } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useIsFocused } from 'expo-router';
 
 import { useAuth } from '@/context/AuthContext';
 import { buildLoginHref } from '@/utils/authNavigation';
-import { useThreads, useThreadMessages, useSendMessage, useDeleteMessage, useDeleteThread, useAvailableUsers, useMarkThreadRead } from '@/hooks/useMessages';
+import { useThreads, useThreadMessages, useSendMessage, useDeleteMessage, useDeleteThread, useAvailableUsers, useMarkThreadRead, usePrivateDialogReadGate } from '@/hooks/useMessages';
 import { canDeleteMessageThread, fetchThreadByUser, isDeadOrphanedMessageThread } from '@/api/messages';
 import type { MessageThread } from '@/api/messages';
 import ThreadList from '@/components/messages/ThreadList';
@@ -106,29 +106,45 @@ function MessagesScreenContent({ isAuthenticated, authReady, userId }: {
     }, [targetUserIdParam]);
 
     const canFetch = authReady && isAuthenticated;
+    const dialogGate = usePrivateDialogReadGate(userId);
+    const { mark: markRead, accessDenied: markDenied, scopeReady: markReady, isScopeCurrent: markScopeCurrent } = useMarkThreadRead(dialogGate);
     const {
         threads,
         loading: threadsLoading,
         loaded: threadsLoaded,
         error: threadsError,
+        accessDenied: threadsDenied,
+        scopeReady: threadsReady,
+        isScopeCurrent: threadsScopeCurrent,
         refresh: refreshThreads,
         setThreadUnreadCount,
         optimisticRemove: optimisticRemoveThread,
-    } = useThreads(canFetch, isFocused);
-    const { messages, loading: messagesLoading, refresh: refreshMessages, hasMore, loadMore, optimisticRemove } = useThreadMessages(
-        canFetch ? selectedThread?.id ?? null : null, isFocused, userId
+    } = useThreads(canFetch && !markDenied, isFocused, dialogGate);
+    const privateReady = canFetch && markReady && threadsReady && !markDenied && !threadsDenied && dialogGate.isCurrent();
+    const privateCurrent = useCallback(() => markScopeCurrent() && threadsScopeCurrent(), [markScopeCurrent, threadsScopeCurrent]);
+    useLayoutEffect(() => {
+        if (!privateReady) {
+            setSelectedThread(null);
+            setShowPicker(false);
+            setInitialLoading(false);
+            pendingUserDeepLink.current = null;
+            handledUserDeepLink.current = null;
+            handledThreadDeepLink.current = null;
+        }
+    }, [privateReady]);
+    const { messages, loading: messagesLoading, error: historyError, accessDenied: historyDenied, retryHistory, refresh: refreshMessages, hasMore, loadMore, optimisticRemove } = useThreadMessages(
+        privateReady ? selectedThread?.id ?? null : null, isFocused, userId, dialogGate
     );
     const { send, sending, error: sendError } = useSendMessage();
     const { remove: removeMessage } = useDeleteMessage();
     const { remove: removeThread } = useDeleteThread();
-    const { mark: markRead } = useMarkThreadRead();
-    const { users, loading: usersLoading, error: usersError, refresh: refreshUsers } = useAvailableUsers(canFetch);
+    const { users, loading: usersLoading, error: usersError, refresh: refreshUsers } = useAvailableUsers(privateReady);
 
     const { otherUserId, mergedNames, mergedAvatars, otherUserName, otherUserAvatar } = useThreadResolution({
         threads,
-        selectedThread,
+        selectedThread: privateReady ? selectedThread : null,
         userId,
-        users,
+        users: privateReady ? users : [],
     });
 
     // Пустые осиротевшие треды (собеседника нет, сообщений нет) — мусор от старого
@@ -147,7 +163,7 @@ function MessagesScreenContent({ isAuthenticated, authReady, userId }: {
 
     // Диплинк: открыть диалог с конкретным пользователем
     useEffect(() => {
-        if (!targetUserIdParam || !isAuthenticated || !authReady) return;
+        if (!targetUserIdParam || !privateReady || !privateCurrent()) return;
         if (userDismissedDeepLink.current) return;
         // Обрабатываем диплинк один раз на значение userId — иначе эффект
         // перезапускается на каждый poll threads и переоткрывает диалог.
@@ -166,7 +182,7 @@ function MessagesScreenContent({ isAuthenticated, authReady, userId }: {
         (async () => {
             try {
                 const res = await fetchThreadByUser(targetUserId);
-                if (cancelled) return;
+                if (cancelled || !privateCurrent()) return;
 
                 if (res.thread_id != null) {
                     const existing = threads.find((t) => t.id === res.thread_id);
@@ -193,6 +209,7 @@ function MessagesScreenContent({ isAuthenticated, authReady, userId }: {
                 }
                 handledUserDeepLink.current = targetUserIdParam;
             } catch (e) {
+                if (cancelled || !privateCurrent()) return;
                 devError('MessagesScreen: fetchThreadByUser error:', e);
                 // Still open a virtual thread so user can send
                 setSelectedThread({
@@ -207,7 +224,7 @@ function MessagesScreenContent({ isAuthenticated, authReady, userId }: {
                 if (pendingUserDeepLink.current === targetUserIdParam) {
                     pendingUserDeepLink.current = null;
                 }
-                if (!cancelled) setInitialLoading(false);
+                if (!cancelled && privateCurrent()) setInitialLoading(false);
             }
         })();
 
@@ -217,11 +234,11 @@ function MessagesScreenContent({ isAuthenticated, authReady, userId }: {
                 pendingUserDeepLink.current = null;
             }
         };
-    }, [targetUserIdParam, isAuthenticated, authReady, userId, threads]);
+    }, [targetUserIdParam, privateReady, privateCurrent, userId, threads]);
 
     // Диплинк: открыть конкретный диалог по ID
     useEffect(() => {
-        if (!targetThreadIdParam || !isAuthenticated || !authReady) return;
+        if (!targetThreadIdParam || !privateReady || !privateCurrent()) return;
         // Один раз на значение threadId. Ждём, пока threads загрузятся (тогда find
         // найдёт диалог), но не зацикливаем refreshThreads → новый threads → refresh.
         if (handledThreadDeepLink.current === targetThreadIdParam) return;
@@ -237,16 +254,17 @@ function MessagesScreenContent({ isAuthenticated, authReady, userId }: {
                 refreshThreads();
             }
         }
-    }, [targetThreadIdParam, isAuthenticated, authReady, threads, markRead, refreshThreads, setThreadUnreadCount]);
+    }, [targetThreadIdParam, privateReady, privateCurrent, threads, markRead, refreshThreads, setThreadUnreadCount]);
 
     const handleSelectThread = useCallback((thread: MessageThread) => {
+        if (!privateCurrent()) return;
         setSelectedThread(thread);
         if (thread.id >= 0) {
             setThreadUnreadCount(thread.id, 0);
             markRead(thread.id);
             refreshThreads();
         }
-    }, [markRead, refreshThreads, setThreadUnreadCount]);
+    }, [markRead, refreshThreads, setThreadUnreadCount, privateCurrent]);
 
     const handleBack = useCallback(() => {
         userDismissedDeepLink.current = true;
@@ -255,8 +273,8 @@ function MessagesScreenContent({ isAuthenticated, authReady, userId }: {
     }, [refreshThreads]);
 
     const handleNewConversation = useCallback(() => {
-        setShowPicker(true);
-    }, []);
+        if (privateCurrent()) setShowPicker(true);
+    }, [privateCurrent]);
 
     const handlePickerClose = useCallback(() => {
         setShowPicker(false);
@@ -282,10 +300,11 @@ function MessagesScreenContent({ isAuthenticated, authReady, userId }: {
     const handlePickUser = useCallback(
         async (targetUserId: number) => {
             setShowPicker(false);
-            if (!userId) return;
+            if (!userId || !privateCurrent()) return;
 
             try {
                 const res = await fetchThreadByUser(targetUserId);
+                if (!privateCurrent()) return;
                 if (res.thread_id != null) {
                     const existing = threads.find((t) => t.id === res.thread_id);
                     if (res.thread || existing) {
@@ -309,6 +328,7 @@ function MessagesScreenContent({ isAuthenticated, authReady, userId }: {
                     });
                 }
             } catch (e) {
+                if (!privateCurrent()) return;
                 devError('handlePickUser error:', e);
                 setSelectedThread({
                     id: -1,
@@ -319,12 +339,12 @@ function MessagesScreenContent({ isAuthenticated, authReady, userId }: {
                 });
             }
         },
-        [userId, threads]
+        [userId, threads, privateCurrent]
     );
 
     const handleSend = useCallback(
         async (text: string): Promise<boolean> => {
-            if (!selectedThread || !userId) return false;
+            if (!selectedThread || !userId || !privateCurrent()) return false;
             const currentUserIdNum = Number(userId);
             const otherIds = selectedThread.participants.filter((id) => id !== currentUserIdNum);
             // Осиротевший тред (собеседника нет): раньше fallback на все participants
@@ -333,13 +353,13 @@ function MessagesScreenContent({ isAuthenticated, authReady, userId }: {
             if (otherIds.length === 0) return false;
 
             const ok = await send(otherIds, text);
-            if (ok) {
+            if (ok && privateCurrent()) {
                 if (selectedThread.id === -1) {
                     // Virtual thread: resolve to the real thread created by the backend
                     const otherUid = otherIds[0] ?? selectedThread.participants[0];
                     try {
                         const res = await fetchThreadByUser(otherUid);
-                        if (res.thread_id != null) {
+                        if (privateCurrent() && res.thread_id != null) {
                             const resolvedId = res.thread_id;
                             setSelectedThread((current) => current === selectedThread ? {
                                 ...selectedThread,
@@ -356,22 +376,24 @@ function MessagesScreenContent({ isAuthenticated, authReady, userId }: {
             }
             return ok;
         },
-        [selectedThread, userId, send, refreshMessages, refreshThreads]
+        [selectedThread, userId, send, refreshMessages, refreshThreads, privateCurrent]
     );
 
     const handleDeleteMessage = useCallback(
         async (messageId: number) => {
+            if (!privateCurrent()) return;
             const rollback = optimisticRemove(messageId);
             const ok = await removeMessage(messageId);
             if (!ok) {
                 rollback();
             }
         },
-        [removeMessage, optimisticRemove]
+        [removeMessage, optimisticRemove, privateCurrent]
     );
 
     const handleDeleteThread = useCallback(
         async (threadId: number) => {
+            if (!privateCurrent()) return;
             const deletedSelectedThread = selectedThread?.id === threadId ? selectedThread : null;
             const rollback = optimisticRemoveThread(threadId);
             if (deletedSelectedThread) {
@@ -379,7 +401,7 @@ function MessagesScreenContent({ isAuthenticated, authReady, userId }: {
             }
 
             const ok = await removeThread(threadId);
-            if (!ok) {
+            if (!ok && privateCurrent()) {
                 rollback();
                 if (deletedSelectedThread) {
                     setSelectedThread((current) => current ?? deletedSelectedThread);
@@ -393,7 +415,7 @@ function MessagesScreenContent({ isAuthenticated, authReady, userId }: {
                 });
             }
         },
-        [removeThread, selectedThread, optimisticRemoveThread]
+        [removeThread, selectedThread, optimisticRemoveThread, privateCurrent]
     );
 
     // Пользователь не авторизован
@@ -424,6 +446,16 @@ function MessagesScreenContent({ isAuthenticated, authReady, userId }: {
                 />
             </View>
         );
+    }
+
+    if (!privateReady) {
+        if (markDenied || threadsDenied || dialogGate.isDenied()) {
+            return <View style={[styles.mobileContainer, { backgroundColor: colors.background }]}>
+                <EmptyState density="compact" icon="message-circle"
+                    title={i18nT('errorsStatic:api.messages.threadUnavailable')} />
+            </View>;
+        }
+        return <MessagesHydrationFallback />;
     }
 
     const seoBlock = isFocused ? (
@@ -474,7 +506,9 @@ function MessagesScreenContent({ isAuthenticated, authReady, userId }: {
 
     const chatPanel = selectedThread ? (
         <ChatView
-            messages={messages}
+            messages={historyDenied ? [] : messages}
+            historyError={!!historyError}
+            onRetryHistory={retryHistory}
             loading={messagesLoading || initialLoading}
             sending={sending}
             currentUserId={userId}
@@ -496,7 +530,7 @@ function MessagesScreenContent({ isAuthenticated, authReady, userId }: {
             onDeleteThread={canDeleteMessageThread(selectedThread) ? () => handleDeleteThread(selectedThread.id) : undefined}
             reserveBottomDock={false}
             sendError={sendError}
-            composerDisabledReason={composerDisabledReason}
+            composerDisabledReason={historyDenied ? i18nT('errorsStatic:api.messages.threadUnavailable') : composerDisabledReason}
         />
     ) : null;
 

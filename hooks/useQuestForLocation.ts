@@ -1,9 +1,10 @@
+import { nearLocationKey, toNearLocationParams } from '@/api/nearLocationQuery'
 import { readRetryTwice } from '@/utils/queryRetryPolicy';
 import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 
 import { ApiError } from '@/api/client'
-import { fetchQuestsNearLocation, type NearLocationParams } from '@/api/quests'
+import { fetchQuestsNearLocation } from '@/api/quests'
 import { queryKeys } from '@/api/queryKeys'
 import { useQuestsList } from '@/hooks/useQuestsApi'
 import { useQuestContentLocale } from '@/hooks/useQuestContentLocale'
@@ -11,39 +12,11 @@ import { adaptMeta } from '@/utils/questAdapters'
 import { queryConfigs } from '@/utils/reactQueryConfig'
 import {
   findQuestsNearLocation,
-  firstQuestCoord,
   hasQuestLocation,
   type LocationQuery,
   type QuestForLocationMatch,
 } from '@/utils/questForLocation'
 import type { QuestMeta } from '@/utils/questAdapters'
-
-function toNearParams(query: LocationQuery, limit?: number): NearLocationParams {
-  const coord = firstQuestCoord(query.coords)
-  return {
-    city: query.cityName ?? undefined,
-    country: query.countryName ?? undefined,
-    // Код страны — признак страны, не зависящий от языка адреса: по имени
-    // бэкенд сверяется только с `title_ru`/`title_en`, и незнакомое ему имя
-    // фильтр не снимает, а разворачивает против выдачи — всё, что дальше 15 км,
-    // отбрасывается как «другая страна» (#1646).
-    country_code: query.countryCode ?? undefined,
-    lat: coord?.lat ?? undefined,
-    lng: coord?.lng ?? undefined,
-    limit,
-  }
-}
-
-function nearLocationKey(query: LocationQuery, limit?: number): string {
-  const coord = firstQuestCoord(query.coords)
-  return [
-    query.cityName ?? '',
-    query.countryName ?? '',
-    query.countryCode ?? '',
-    coord ? `${coord.lat.toFixed(4)},${coord.lng.toFixed(4)}` : '',
-    limit ?? '',
-  ].join('|')
-}
 
 type NearLocationState = {
   matches: QuestForLocationMatch[]
@@ -66,7 +39,7 @@ function useServerQuestsNearLocation(query: LocationQuery, limit?: number): Near
   const { data, isLoading, error } = useQuery({
     queryKey: queryKeys.questsNearLocation(nearLocationKey(query, limit), locale),
     enabled,
-    queryFn: async ({ signal }) => fetchQuestsNearLocation(toNearParams(query, limit), { signal, locale }),
+    queryFn: async ({ signal }) => fetchQuestsNearLocation(toNearLocationParams(query, 'quest', limit), { signal, locale }),
     retry: readRetryTwice,
     ...queryConfigs.paginated,
   })

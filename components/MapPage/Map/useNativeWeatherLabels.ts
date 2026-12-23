@@ -1,3 +1,4 @@
+import { createWeatherProvenanceStore, type WeatherProvenance, type WeatherProvenanceReader } from '@/utils/mapWeatherProvenance';
 import { useEffect, useMemo, useRef, type MutableRefObject } from 'react';
 
 import { getActiveOverlayLayers, getOwmApiKey, WEATHER_TEMP_LABELS_LAYER_ID } from '@/config/mapWebLayers';
@@ -11,8 +12,8 @@ import { serializeForInlineScript } from '@/utils/webViewBridge';
 import type { NativeViewportSnapshot } from './nativeBridge';
 import { readMapWeatherLabelInsets } from './mapWeatherLabelInsets';
 
-export const buildNativeSetWeatherLabelsCommand = (patch: WeatherLabelsPatch) =>
-  `window.__metravelSetWeatherLabels && window.__metravelSetWeatherLabels(${serializeForInlineScript(patch)})`;
+export const buildNativeSetWeatherLabelsCommand = (patch: WeatherLabelsPatch, revision?:number) =>
+  `window.__metravelSetWeatherLabels && window.__metravelSetWeatherLabels(${serializeForInlineScript(patch)}${revision === undefined ? '' : ',' + revision})`;
 
 export interface NativeWeatherLabelsApi {
   /** Тогл оверлея по id (тот же, что `setOverlayEnabled`); чужие id игнорируются. */
@@ -21,6 +22,9 @@ export interface NativeWeatherLabelsApi {
   onViewport(viewport: NativeViewportSnapshot | null): void;
   /** WebView (пере)загружен и оверлеи переприменены: отдать подписи заново. */
   onRendererReady(): void;
+  onRendererReset(): void;
+  onRendererProvenance(revision:number, provenance:WeatherProvenance):void;
+  weatherProvenance:WeatherProvenanceReader;
 }
 
 /**
@@ -44,15 +48,27 @@ export const useNativeWeatherLabels = ({
   const enabledRef = useRef(false);
   const viewportRef = useRef<NativeViewportSnapshot | null>(null);
   const controllerRef = useRef<WeatherLabelsController | null>(null);
+  const rendererReady = useRef(false);
+  const needsResync = useRef(false);
+  const revision = useRef(0);
+  const provenanceStore = useMemo(createWeatherProvenanceStore, []);
 
   const api = useMemo<NativeWeatherLabelsApi>(() => {
+    const invalidateProvenance = () => { revision.current++; provenanceStore.reset(); };
+    const sendPatch = (patch:WeatherLabelsPatch) => {
+      // A new document must wait for its own settled viewport. Ordinary pan
+      // patches still reach the existing renderer, whose acknowledgements are fenced.
+      if (!rendererReady.current || !enabledRef.current || needsResync.current) return;
+      invalidateProvenance();
+      injectRef.current(buildNativeSetWeatherLabelsCommand(patch, revision.current));
+    };
     const getController = () => {
       if (!controllerRef.current) {
         const def = getActiveOverlayLayers().find((layer) => layer.id === WEATHER_TEMP_LABELS_LAYER_ID);
         controllerRef.current = createWeatherLabelsController({
           getApiKey: getOwmApiKey,
           minZoom: def?.minZoom ?? 0,
-          onPatch: (patch) => injectRef.current(buildNativeSetWeatherLabelsCommand(patch)),
+          onPatch: sendPatch,
         });
       }
       return controllerRef.current;
@@ -61,14 +77,19 @@ export const useNativeWeatherLabels = ({
     const pushView = () => {
       const viewport = viewportRef.current;
       const size = containerSizeRef.current;
-      if (!enabledRef.current || !viewport || size.width <= 0 || size.height <= 0) return;
-      getController().update({
+      if (!enabledRef.current || !rendererReady.current || !viewport || size.width <= 0 || size.height <= 0) return;
+      const view = {
         bbox: viewport.bbox,
         zoom: viewport.zoom,
         widthPx: size.width,
         heightPx: size.height,
         insets: readMapWeatherLabelInsets(topSafeInsetRef.current),
-      });
+      };
+      const controller = getController();
+      if (needsResync.current) {
+        needsResync.current = false;
+        controller.resync(view);
+      } else controller.update(view);
     };
 
     return {
@@ -76,22 +97,37 @@ export const useNativeWeatherLabels = ({
         if (id !== WEATHER_TEMP_LABELS_LAYER_ID || enabledRef.current === enabled) return;
         enabledRef.current = enabled;
         if (enabled) pushView();
-        else controllerRef.current?.stop();
+        else { controllerRef.current?.stop(); invalidateProvenance(); }
       },
       onViewport: (viewport) => {
-        if (!viewport) return;
+        const recovering = viewportRef.current === null && !needsResync.current && controllerRef.current !== null;
         viewportRef.current = viewport;
+        if (!viewport) { invalidateProvenance(); return; }
+        const before = revision.current;
         pushView();
+        if (recovering && before === revision.current) sendPatch({ add:[], removeKeys:[] });
       },
       onRendererReady: () => {
+        if (rendererReady.current) return;
+        rendererReady.current = true;
         if (!enabledRef.current) return;
-        controllerRef.current?.resync();
+        needsResync.current = true;
         pushView();
       },
+      onRendererReset: () => {
+        rendererReady.current = false;
+        needsResync.current = true;
+        viewportRef.current = null;
+        invalidateProvenance();
+      },
+      onRendererProvenance: (received, provenance) => {
+        if (rendererReady.current && enabledRef.current && viewportRef.current && received === revision.current) provenanceStore.publish(provenance);
+      },
+      weatherProvenance: provenanceStore.reader,
     };
-  }, [containerSizeRef]);
+  }, [containerSizeRef, provenanceStore]);
 
-  useEffect(() => () => controllerRef.current?.stop(), []);
+  useEffect(() => () => { controllerRef.current?.stop(); provenanceStore.reset(); }, [provenanceStore]);
 
   return api;
 };

@@ -1,5 +1,5 @@
 import React from 'react';
-import { renderHook } from '@testing-library/react-native';
+import { act, renderHook } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useCommentsData } from '@/hooks/useCommentsData';
 import {
@@ -214,4 +214,63 @@ describe('useCommentsData', () => {
     expect(result.current.topLevel.map((c) => c.id)).toEqual([1]);
     expect(result.current.replies[1]?.map((c) => c.id)).toEqual([2]);
   });
+  it('switches reply/edit modes, cancels only the selected mode and submits one mutation', async () => {
+    mockUseAuth.mockReturnValue({ ...mockUseAuth(), isAuthenticated: true, userId: '1' });
+    const create = jest.fn(async () => undefined);
+    const edit = jest.fn(async () => undefined);
+    const reply = jest.fn(async () => undefined);
+    mockUseCreateComment.mockReturnValue({ mutateAsync: create, isPending: false } as any);
+    mockUseUpdateComment.mockReturnValue({ mutateAsync: edit, isPending: false } as any);
+    mockUseReplyToComment.mockReturnValue({ mutateAsync: reply, isPending: false } as any);
+    const target = flatComment({ id: 2, thread: 50 });
+    const { result } = await renderHook(() => useCommentsData(123), { wrapper });
+    await act(() => result.current.handleReply!(target));
+    expect(result.current.replyTo).toEqual(target);
+    await act(() => result.current.handleEdit!(target));
+    await act(() => result.current.handleCancelReply());
+    expect(result.current.replyTo).toBeNull();
+    expect(result.current.editComment).toEqual(target);
+    await act(async () => { await result.current.handleSubmitComment('edited'); });
+    expect(edit).toHaveBeenCalledWith({ commentId: 2, data: { text: 'edited' } });
+    expect(reply).not.toHaveBeenCalled();
+    expect(create).not.toHaveBeenCalled();
+    expect(result.current.editComment).toBeNull();
+    await act(() => result.current.handleReply!(target));
+    await act(() => result.current.handleCancelReply());
+    expect(result.current.replyTo).toBeNull();
+  });
+
+  it('retains failed reply selection, expands its parent on retry and ignores a late reply on another travel', async () => {
+    mockUseAuth.mockReturnValue({ ...mockUseAuth(), isAuthenticated: true, userId: '1' });
+    mockUseTravelCommentTree.mockReturnValue(treeQueryResult(null));
+    const child = flatComment({ id: 2, thread: 50 });
+    mockUseTravelComments.mockReturnValue(flatQueryResult([flatComment({ id: 1, thread: 9, sub_thread: 50 }), child]));
+    let finish!: () => void;
+    const pending = new Promise<void>(resolve => { finish = resolve; });
+    const reply = jest.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(undefined).mockReturnValueOnce(pending);
+    mockUseReplyToComment.mockReturnValue({ mutateAsync: reply, isPending: false } as any);
+    const { result, rerender } = await renderHook(({ id }) => useCommentsData(id), { initialProps: { id: 123 }, wrapper });
+    await act(() => result.current.handleReply!(child));
+    await act(async () => { await expect(result.current.handleSubmitComment('draft')).rejects.toThrow('offline'); });
+    expect(result.current.replyTo).toEqual(child);
+    await act(async () => { await result.current.handleSubmitComment('draft'); });
+    expect(reply).toHaveBeenLastCalledWith({ commentId: 2, data: { text: 'draft', thread_id: 50, travel_id: 123 } });
+    expect(result.current.expandedThreads.has(1)).toBe(true);
+    await act(() => result.current.handleReply!(child));
+    let sent!: Promise<void>;
+    await act(() => { sent = result.current.handleSubmitComment('late'); });
+    await rerender({ id: 456 });
+    expect(result.current.replyTo).toBeNull();
+    expect(result.current.expandedThreads.size).toBe(0);
+    await act(() => result.current.handleEdit!(child));
+    await act(async () => { finish(); await sent; });
+    expect(result.current.editComment).toEqual(child);
+    expect(result.current.expandedThreads.size).toBe(0);
+    const before = result.current.composerKey;
+    mockUseAuth.mockReturnValue({ ...mockUseAuth(), userId: '2' });
+    await rerender({ id: 456 });
+    expect(result.current.editComment).toBeNull();
+    expect(result.current.composerKey).not.toBe(before);
+  });
+
 });

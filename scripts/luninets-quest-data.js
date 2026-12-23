@@ -17,7 +17,7 @@ module.exports = [
             lng: 26.8025,
             duration_min: 120,
             difficulty: 'easy',
-            tags: ['railway', 'history', 'citywalk', 'story', 'architecture', 'public-walk'],
+            tags: ['first-visit', 'railway', 'history', 'citywalk', 'story', 'architecture', 'public-walk'],
             pet_friendly: true,
         },
         storage_key: 'quest_luninets_railway_v1',
@@ -161,7 +161,7 @@ module.exports = [
             lng: 26.96,
             duration_min: 330,
             difficulty: 'medium',
-            tags: ['bike', 'roadtrip', 'history', 'nature', 'river', 'memory', 'architecture'],
+            tags: ['for-locals', 'bike', 'roadtrip', 'history', 'nature', 'river', 'memory', 'architecture'],
         },
         storage_key: 'quest_luninets_bike_polesie_v1',
         intro: {
@@ -293,7 +293,7 @@ module.exports = [
             lng: 26.7,
             duration_min: 360,
             difficulty: 'hard',
-            tags: ['bike', 'roadtrip', 'nature', 'lake', 'legend', 'history', 'monastery'],
+            tags: ['for-locals', 'bike', 'roadtrip', 'nature', 'lake', 'legend', 'history', 'monastery'],
         },
         storage_key: 'quest_luninets_bike_beloe_v1',
         intro: {

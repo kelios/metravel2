@@ -4,7 +4,7 @@
  * поэтому календарь пользователя — единственный канал «не забыть вернуться».
  *
  * Время «плавающее» (без TZID и Z): дверца открывается в полночь по местному
- * времени, и напоминание в 09:00 тоже должно приходить по местному времени, где
+ * времени, и напоминание в выбранное время (по умолчанию 09:00) тоже должно приходить по местному времени, где
  * бы человек ни был. RFC 5545: CRLF, экранирование текста, перенос строк по
  * 75 октетам (кириллица — 2 байта на букву).
  */
@@ -21,6 +21,8 @@ type ReminderInput = {
   /** Текущее местное время: по часу решается, успеет ли сегодняшнее напоминание. */
   now: Date
   year: number
+  /** Optional user-chosen floating local time, HH:mm. */
+  localTime?: string
   summary: string
   description: string
   url: string
@@ -70,18 +72,27 @@ const nextIsoDay = (iso: string): string => {
 }
 
 /**
- * `null` — серия закончилась, напоминать не о чем. Сегодняшние 09:00 уже прошли —
- * серия начинается завтра: иначе вечером 24.12 файл нёс бы одно прошедшее событие.
+ * `null` — нет оставшихся событий в выбранное время; сегодняшнее прошедшее
+ * напоминание исключается. По умолчанию по-прежнему 09:00.
  */
-export function getAdventReminderSchedule(input: Pick<ReminderInput, 'firstIso' | 'lastIso' | 'todayIso' | 'now'>) {
-  const today = input.now.getHours() >= ADVENT_REMINDER_HOUR ? nextIsoDay(input.todayIso) : input.todayIso
+export function parseAdventReminderTime(value: string = `${pad(ADVENT_REMINDER_HOUR)}:00`): number | null {
+  const match = /^(\d{2}):(\d{2})$/.exec(value)
+  if (!match) return null
+  const hour = Number(match[1]); const minute = Number(match[2])
+  return hour < 24 && minute < 60 ? hour * 60 + minute : null
+}
+
+export function getAdventReminderSchedule(input: Pick<ReminderInput, 'firstIso' | 'lastIso' | 'todayIso' | 'now' | 'localTime'>) {
+  const time = parseAdventReminderTime(input.localTime)
+  if (time === null) return null
+  const today = input.now.getHours() * 60 + input.now.getMinutes() >= time ? nextIsoDay(input.todayIso) : input.todayIso
   const startIso = today > input.firstIso ? today : input.firstIso
   if (startIso > input.lastIso) return null
   return {
     startIso,
     lastIso: input.lastIso,
     count: (Date.parse(input.lastIso) - Date.parse(startIso)) / 86_400_000 + 1,
-    localTime: `${pad(ADVENT_REMINDER_HOUR)}:00`,
+    localTime: `${pad(Math.floor(time / 60))}:${pad(time % 60)}`,
   }
 }
 
@@ -89,7 +100,11 @@ export function buildAdventReminderIcs(input: ReminderInput): string | null {
   const schedule = getAdventReminderSchedule(input)
   if (!schedule) return null
   const { startIso, lastIso } = schedule
-  const hour = schedule.localTime.slice(0, 2)
+  const minutes = parseAdventReminderTime(schedule.localTime)!
+  const end = minutes + 15
+  const endIso = end >= 24 * 60 ? nextIsoDay(startIso) : startIso
+  const endTime = `${pad(Math.floor((end % (24 * 60)) / 60))}${pad(end % 60)}`
+  const startTime = schedule.localTime.replace(':', '')
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
@@ -99,8 +114,8 @@ export function buildAdventReminderIcs(input: ReminderInput): string | null {
     'BEGIN:VEVENT',
     `UID:advent-${input.year}-daily-reminder@metravel.by`,
     `DTSTAMP:${utcStamp(input.now)}`,
-    `DTSTART:${compactDate(startIso)}T${hour}0000`,
-    `DTEND:${compactDate(startIso)}T${hour}1500`,
+    `DTSTART:${compactDate(startIso)}T${startTime}00`,
+    `DTEND:${compactDate(endIso)}T${endTime}00`,
     `RRULE:FREQ=DAILY;UNTIL=${compactDate(lastIso)}T235959`,
     `SUMMARY:${escapeIcsText(input.summary)}`,
     `DESCRIPTION:${escapeIcsText(`${input.description}\n${input.url}`)}`,

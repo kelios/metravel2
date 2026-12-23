@@ -334,8 +334,24 @@ function scanModalFeedback(rootDir) {
             const declaration = info.source.statements.flatMap((statement) => ts.isFunctionDeclaration(statement) ? statement.body?.statements ?? [] : [])
               .flatMap((statement) => ts.isVariableStatement(statement) ? [...statement.declarationList.declarations] : [])
               .find((node) => node.name.getText() === handler)
-            const body = declaration?.initializer?.getText() ?? ''
-            if (!/setModalOpen\(false\)/.test(body) || body.indexOf('setModalOpen(false)') > body.indexOf('await run(')) findings.push(`${file}: ${handler} must close status sheet before feedback`)
+            // The status sheet is now controlled by a discriminated dialog state.
+            // Every mutation callback must close that state on its unconditional
+            // path before it reaches run(); a nested/commented close is not proof.
+            const callback = declaration?.initializer && ts.isCallExpression(declaration.initializer)
+              ? declaration.initializer.arguments[0] : undefined
+            const statements = callback && ts.isArrowFunction(callback) && ts.isBlock(callback.body)
+              ? [...callback.body.statements] : []
+            const close = statements.findIndex((statement) =>
+              ts.isExpressionStatement(statement) && ts.isCallExpression(statement.expression) &&
+              statement.expression.expression.getText() === 'setDialog' &&
+              statement.expression.arguments.length === 1 &&
+              /^\{\s*kind:\s*['"]closed['"]\s*\}$/.test(statement.expression.arguments[0].getText()))
+            const run = statements.findIndex((statement) =>
+              ts.isExpressionStatement(statement) && ts.isAwaitExpression(statement.expression) &&
+              ts.isCallExpression(statement.expression.expression) &&
+              statement.expression.expression.expression.getText() === 'run')
+            const derivesClosedVisibility = /const modalOpen = dialog\.kind !== ['"]closed['"]/.test(text)
+            if (!derivesClosedVisibility || close < 0 || run < 0 || close >= run) findings.push(`${file}: ${handler} must close status sheet before feedback`)
           }
         }
       }

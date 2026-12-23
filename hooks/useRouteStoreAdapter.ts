@@ -230,6 +230,7 @@ export function useRouteStoreAdapter() {
       distance: existingDistance,
       duration: existingDuration,
       isOptimal,
+      ...(state.route.verifiedOrsMode ? { verifiedOrsMode: state.route.verifiedOrsMode } : {}),
       elevationGain,
       elevationLoss,
     });

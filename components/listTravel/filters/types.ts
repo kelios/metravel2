@@ -2,6 +2,7 @@ export interface FilterOption {
   id: string;
   name: string;
   count?: number;
+  countIsCurrent?: boolean;
 }
 
 export interface FilterGroup {

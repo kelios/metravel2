@@ -21,7 +21,7 @@ module.exports = [
             lng: 28.684163,
             duration_min: 90,
             difficulty: 'easy',
-            tags: ['legend', 'lake', 'citywalk', 'mystic', 'sculpture'],
+            tags: ['first-visit', 'legend', 'lake', 'citywalk', 'mystic', 'roadtrip'],
             pet_friendly: true,
         },
         storage_key: 'quest_lepel_tsmok_v1',

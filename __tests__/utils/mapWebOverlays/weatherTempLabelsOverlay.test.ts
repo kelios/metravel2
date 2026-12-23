@@ -28,7 +28,7 @@ describe('attachWeatherTempLabelsOverlay', () => {
   })
 
   it('moveend inside the same view keeps labels and sends no new OWM requests (#2661)', async () => {
-    const fetchMock = jest.fn(async () => ({ ok: true, status: 200, json: async () => ({ main: { temp: 9 } }) }))
+    const fetchMock = jest.fn(async () => ({ ok: true, status: 200, json: async () => ({ main: { temp: 9 }, dt:1766000000 }) }))
     const originalFetch = global.fetch
     global.fetch = fetchMock as unknown as typeof fetch
     try {
@@ -62,21 +62,25 @@ describe('attachWeatherTempLabelsOverlay', () => {
         off: jest.fn(),
       }
 
-      const overlay = attachWeatherTempLabelsOverlay(L, map, { minZoom: 6 })
+      const provenance=jest.fn()
+      const overlay = attachWeatherTempLabelsOverlay(L, map, { minZoom: 6, onProvenance:provenance })
       overlay.start()
       await flush()
       const calls = fetchMock.mock.calls.length
       const created = L.marker.mock.calls.length
       expect(calls).toBeGreaterThan(0)
       expect(created).toBe(calls)
-
+      expect(provenance).toHaveBeenLastCalledWith({knownCount:created,unknownCount:0,earliest:1766000000,latest:1766000000})
+      handlers.movestart()
+      expect(provenance).toHaveBeenLastCalledWith({knownCount:0,unknownCount:0,earliest:null,latest:null})
       handlers.moveend()
       await flush()
       expect(fetchMock).toHaveBeenCalledTimes(calls)
       expect(L.marker).toHaveBeenCalledTimes(created)
       expect(layer.clearLayers).not.toHaveBeenCalled()
-
+      expect(provenance).toHaveBeenLastCalledWith({knownCount:created,unknownCount:0,earliest:1766000000,latest:1766000000})
       overlay.stop()
+      expect(provenance).toHaveBeenLastCalledWith({knownCount:0,unknownCount:0,earliest:null,latest:null})
       expect(layer.clearLayers).toHaveBeenCalledTimes(1)
     } finally {
       global.fetch = originalFetch

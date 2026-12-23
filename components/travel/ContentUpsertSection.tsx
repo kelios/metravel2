@@ -3,7 +3,7 @@ import { View, type ScrollViewInstance, Text, TextInput, NativeSyntheticEvent, L
 import Feather from '@expo/vector-icons/Feather';
 import * as DocumentPicker from 'expo-document-picker';
 import * as Clipboard from 'expo-clipboard';
-import { readUriAsText, resolveCacheDirectory, writeAsStringAsync } from '@/utils/fileTransfer';
+import { resolveCacheDirectory, writeAsStringAsync, deleteAsync } from '@/utils/fileTransfer';
 import { TravelFormData } from '@/types/types';
 import TextInputComponent from '@/components/forms/TextInputComponent';
 import ModalSafeArea from '@/components/ui/ModalSafeArea';
@@ -13,6 +13,10 @@ import { useThemedColors } from '@/hooks/useTheme'; // ✅ РЕДИЗАЙН: Т�
 import ToolActionsRow, { type ToolAction } from '@/components/ui/ToolActionsRow';
 import { appendPlainTextToHtml, plainTextToHtml } from '@/utils/htmlUtils';
 import { uploadImage } from '@/api/misc';
+import { getAuthSessionGeneration,useAuthStore } from '@/stores/authStore';
+import { getSessionWriteMark } from '@/utils/authTokenStore';
+import { DESCRIPTION_TEXT_MIME_TYPES,DescriptionImportError } from '@/utils/descriptionTextImport';
+import { readDescriptionText } from '@/utils/descriptionTextRead';
 import { useWebSpeechDictation } from '@/hooks/useWebSpeechDictation';
 import { useSoftKeyboardInset } from '@/hooks/useSoftKeyboardInset';
 import { showToast } from '@/utils/toast';
@@ -61,6 +65,15 @@ const ContentUpsertSection: React.FC<ContentUpsertSectionProps> = ({
 
     const dictation = useWebSpeechDictation({ lang: getFormatLocale(), continuous: true });
     const descriptionHtmlRef = useRef<string>(String(formData.description ?? ''));
+    const contentAccount=useAuthStore(state=>state.userId);
+    const contentScope=JSON.stringify([contentAccount,formData.id,getAuthSessionGeneration(),getSessionWriteMark()]);
+    const scopeRef=useRef(contentScope);scopeRef.current=contentScope;
+    const mountedRef=useRef(true);
+    const importOperation=useRef<object|null>(null);
+    const pasteOperation=useRef<object|null>(null);
+    useEffect(()=>{mountedRef.current=true;return()=>{mountedRef.current=false;importOperation.current=null;pasteOperation.current=null;};},[]);
+    useEffect(()=>{importOperation.current=null;pasteOperation.current=null;setIsImportingDescriptionText(false);setIsPastingDescriptionText(false);},[contentScope]);
+    const isCurrentContent=useCallback((scope:string)=>mountedRef.current&&scopeRef.current===scope&&scope===JSON.stringify([useAuthStore.getState().userId,formData.id,getAuthSessionGeneration(),getSessionWriteMark()]),[formData.id]);
 
     // ✅ УЛУЧШЕНИЕ: Мемоизация стилей с динамическими цветами
     const styles = useMemo(() => createContentUpsertStyles(colors), [colors]);
@@ -152,13 +165,44 @@ const ContentUpsertSection: React.FC<ContentUpsertSectionProps> = ({
         descriptionHtmlRef.current = String(formData.description ?? '');
     }, [formData.description]);
 
+    const dictationScope = useRef<string | null>(null);
+    const { bindFinalTextHandler, stop: stopDictation } = dictation;
     useEffect(() => {
-        dictation.bindFinalTextHandler((text) => {
+        bindFinalTextHandler((text) => {
+            if (dictationScope.current !== contentScope || !isCurrentContent(contentScope)) return;
             const next = appendPlainTextToHtml(descriptionHtmlRef.current, text);
             descriptionHtmlRef.current = next;
             handleChange('description', next as any);
         });
-    }, [dictation, handleChange]);
+    }, [bindFinalTextHandler, contentScope, handleChange, isCurrentContent]);
+    useEffect(() => () => {
+        if (dictationScope.current === contentScope) {
+            dictationScope.current = null;
+            stopDictation();
+        }
+    }, [contentScope, stopDictation]);
+
+    const dictationStatus = Platform.OS === 'web' && dictation.isSupported &&
+        dictationScope.current === contentScope && !dictation.isListening && (dictation.errorCode || dictation.error)
+        ? (() => {
+            switch (dictation.errorCode) {
+                case 'not-allowed':
+                case 'service-not-allowed':
+                    return i18nT('travel:components.travel.ContentUpsertSection.dictationDenied');
+                case 'network':
+                    return i18nT('travel:components.travel.ContentUpsertSection.dictationNetwork');
+                case 'no-speech':
+                    return i18nT('travel:components.travel.ContentUpsertSection.dictationNoSpeech');
+                case 'language-not-supported':
+                    return i18nT('travel:components.travel.ContentUpsertSection.dictationLanguage');
+                case 'audio-capture':
+                    return i18nT('travel:components.travel.ContentUpsertSection.dictationAudio');
+                case 'aborted':
+                    return i18nT('travel:components.travel.ContentUpsertSection.dictationAborted');
+                default:
+                    return i18nT('travel:components.travel.ContentUpsertSection.dictationUnknown');
+            }
+        })() : null;
 
     const appendToDescription = useCallback(
         (plainText: string) => {
@@ -171,68 +215,55 @@ const ContentUpsertSection: React.FC<ContentUpsertSectionProps> = ({
     );
 
     const importDescriptionText = useCallback(async () => {
+        if(importOperation.current||!isCurrentContent(contentScope))return;
+        const token={};importOperation.current=token;
+        const current=()=>importOperation.current===token&&isCurrentContent(contentScope);
         setIsImportingDescriptionText(true);
         try {
             const result = await DocumentPicker.getDocumentAsync({
-                type: '*/*',
+                type: [...DESCRIPTION_TEXT_MIME_TYPES],
                 copyToCacheDirectory: true,
                 multiple: false,
             });
-
-            if (result.canceled || !result.assets?.[0]) return;
-            const asset = result.assets[0];
-
-            const size = typeof asset.size === 'number' ? asset.size : null;
-            if (size != null && size > 1024 * 1024) {
-                await showToast({
-                    type: 'error',
-                    text1: i18nT('travel:components.travel.ContentUpsertSection.slishkom_bolshoy_fayl_1ebf9152'),
-                    text2: i18nT('travel:components.travel.ContentUpsertSection.pozhaluysta_vyberite_tekst_do_1_mb_naprimer__8509c3f4'),
-                });
-                return;
-            }
-
-            const text = await readUriAsText(String(asset.uri ?? ''));
-            const cleaned = String(text ?? '').trim();
-            if (!cleaned) {
-                await showToast({
-                    type: 'error',
-                    text1: i18nT('travel:components.travel.ContentUpsertSection.pustoy_tekst_976bbb80'),
-                    text2: i18nT('travel:components.travel.ContentUpsertSection.fayl_ne_soderzhit_teksta_ili_ne_udalos_proch_098f5f71'),
-                });
-                return;
-            }
-
+            if(!current()||result.canceled||!result.assets?.[0])return;
+            const asset=result.assets[0];
+            const cleaned=await readDescriptionText(asset);
+            if(!current())return;
             appendToDescription(cleaned);
-            await showToast({
-                type: 'success',
-                text1: i18nT('travel:components.travel.ContentUpsertSection.tekst_dobavlen_1e512740'),
-                text2: asset.name ? i18nT('travel:components.travel.ContentUpsertSection.fayl_value1_d4e3846e', { value1: asset.name }) : undefined,
-            });
-        } catch (err: any) {
-            await showToast({
-                type: 'error',
-                text1: i18nT('travel:components.travel.ContentUpsertSection.ne_udalos_importirovat_02dba43d'),
-                text2: err?.message ? String(err.message) : i18nT('travel:components.travel.ContentUpsertSection.poprobuyte_drugoy_fayl_naprimer_txt_558af228'),
-            });
-        } finally {
-            setIsImportingDescriptionText(false);
-        }
-    }, [appendToDescription]);
+            await showToast({type:'success',text1:i18nT('travel:components.travel.ContentUpsertSection.tekst_dobavlen_1e512740'),text2:asset.name?i18nT('travel:components.travel.ContentUpsertSection.fayl_value1_d4e3846e',{value1:asset.name}):undefined});
+        }catch(error){
+            if(!current())return;
+            const reason=error instanceof DescriptionImportError?error.reason:null;
+            await showToast({type:'error',text1:i18nT('travel:components.travel.ContentUpsertSection.ne_udalos_importirovat_02dba43d'),text2:
+                reason==='size'?i18nT('travel:components.travel.ContentUpsertSection.pozhaluysta_vyberite_tekst_do_1_mb_naprimer__8509c3f4'):
+                reason==='empty'?i18nT('travel:components.travel.ContentUpsertSection.fayl_ne_soderzhit_teksta_ili_ne_udalos_proch_098f5f71'):
+                reason==='type'?i18nT('travel:components.travel.ContentUpsertSection.invalidTextImport'):
+                i18nT('travel:components.travel.ContentUpsertSection.poprobuyte_drugoy_fayl_naprimer_txt_558af228')});
+        }finally{if(importOperation.current===token){importOperation.current=null;if(mountedRef.current)setIsImportingDescriptionText(false);}}
+    },[appendToDescription,contentScope,isCurrentContent]);
 
     const insertPastedImage = useCallback(async (
         fileForForm: Blob | { uri: string; name: string; type: string },
+        current:()=>boolean,
     ) => {
+        if(!current())return;
         const form = new FormData();
         // web File — это Blob; native {uri,name,type} принимается RN-FormData в рантайме.
         form.append('file', fileForForm as unknown as Blob);
         form.append('collection', 'description');
         if (formData.id != null) form.append('id', String(formData.id));
-        const res = await uploadImage(form);
+        const res = await uploadImage(form,undefined,{isCurrent:current});
+        if(!current())return;
         const url = (res?.url ?? (res as { data?: { url?: string } })?.data?.url) ?? null;
-        if (!url) throw new Error('no url in upload response');
+        if (typeof url!=='string'||!url.trim()||!/^(?:https?:\/\/|\/(?!\/))/i.test(url.trim())||url.includes('\\')) throw new Error('no url in upload response');
+        for (let index = 0; index < url.length; index += 1) {
+            if (url.charCodeAt(index) <= 0x1f) throw new Error('no url in upload response');
+        }
+        const parsed=new URL(url,'https://metravel.by');
+        if(!['http:','https:'].includes(parsed.protocol)||!parsed.hostname||parsed.username||parsed.password)throw new Error('invalid image URL');
+        const escapedUrl=url.trim().replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
         const base = descriptionHtmlRef.current;
-        const next = `${base}<p><img src="${url}" alt="" /></p>`;
+        const next = `${base}<p><img src="${escapedUrl}" alt="" /></p>`;
         descriptionHtmlRef.current = next;
         handleChange('description', next);
         await showToast({
@@ -243,6 +274,10 @@ const ContentUpsertSection: React.FC<ContentUpsertSectionProps> = ({
     }, [formData.id, handleChange]);
 
     const pasteDescriptionText = useCallback(async () => {
+        if(pasteOperation.current||!isCurrentContent(contentScope))return;
+        const token={};pasteOperation.current=token;
+        const current=()=>pasteOperation.current===token&&isCurrentContent(contentScope);
+        let ownedPng:string|null=null;
         setIsPastingDescriptionText(true);
         try {
             // Clipboard permission/read failures may fall back to text. Once an
@@ -255,13 +290,15 @@ const ContentUpsertSection: React.FC<ContentUpsertSectionProps> = ({
                     ? (navigator as unknown as { clipboard?: WebClipboard }).clipboard
                     : null);
                 const items = await navClipboard?.read?.().catch(() => []) ?? [];
+                if(!current())return;
                 for (const item of items) {
                     const imgType = (item.types || []).find((t: string) => t.startsWith('image/'));
                     if (imgType) {
                         const blob = await item.getType(imgType);
+                        if(!current())return;
                         const ext = (imgType.split('/')[1] || 'png').replace('jpeg', 'jpg');
                         const file = new File([blob], `pasted-${Date.now()}.${ext}`, { type: blob.type || imgType });
-                        await insertPastedImage(file);
+                        await insertPastedImage(file,current);
                         return;
                     }
                 }
@@ -269,6 +306,7 @@ const ContentUpsertSection: React.FC<ContentUpsertSectionProps> = ({
                 let dataUri = '';
                 try {
                     const hasImage = await Clipboard.hasImageAsync?.();
+                    if (!current())return;
                     if (hasImage) {
                         const img = await Clipboard.getImageAsync({ format: 'png' });
                         dataUri = img?.data ?? '';
@@ -276,17 +314,24 @@ const ContentUpsertSection: React.FC<ContentUpsertSectionProps> = ({
                 } catch {
                     // Permission or clipboard read failed, not image upload.
                 }
+                if(!current())return;
                 if (dataUri) {
                     const base64 = dataUri.includes(',') ? dataUri.split(',')[1] : dataUri;
-                    const fileUri = `${resolveCacheDirectory(false)}pasted-${Date.now()}.png`;
-                    await writeAsStringAsync(fileUri, base64, { encoding: 'base64' });
-                    await insertPastedImage({ uri: fileUri, name: 'pasted.png', type: 'image/png' });
+                    const directory=resolveCacheDirectory(false);
+                    if(!directory)throw new Error(i18nT('travel:components.travel.ContentUpsertSection.clipboardCacheUnavailable'));
+                    // Each operation owns one unique file. Even partial writes are
+                    // cleaned after the asynchronous upload actually settles.
+                    ownedPng=`${directory}${directory.endsWith('/')?'':'/'}pasted-${Date.now()}-${Math.random().toString(36).slice(2)}.png`;
+                    await writeAsStringAsync(ownedPng,base64,{encoding:'base64'});
+                    if(!current())return;
+                    await insertPastedImage({uri:ownedPng,name:'pasted.png',type:'image/png'},current);
                     return;
                 }
             }
 
             // 2) Иначе — вставляем текст (прежнее поведение).
             const text = await Clipboard.getStringAsync();
+            if(!current())return;
             const cleaned = String(text ?? '').trim();
             if (!cleaned) {
                 await showToast({
@@ -299,15 +344,17 @@ const ContentUpsertSection: React.FC<ContentUpsertSectionProps> = ({
             appendToDescription(cleaned);
             await showToast({ type: 'success', text1: i18nT('travel:components.travel.ContentUpsertSection.tekst_dobavlen_1e512740'), text2: i18nT('travel:components.travel.ContentUpsertSection.iz_bufera_obmena_acc66fc3') });
         } catch (err: any) {
+            if(!current())return;
             await showToast({
                 type: 'error',
                 text1: i18nT('travel:components.travel.ContentUpsertSection.ne_udalos_vstavit_f7a02dca'),
                 text2: err?.message ? String(err.message) : i18nT('travel:components.travel.ContentUpsertSection.poprobuyte_snova_efd38252'),
             });
         } finally {
-            setIsPastingDescriptionText(false);
+            if(ownedPng)await deleteAsync(ownedPng,{idempotent:true}).catch(()=>undefined);
+            if(pasteOperation.current===token){pasteOperation.current=null;if(mountedRef.current)setIsPastingDescriptionText(false);}
         }
-    }, [appendToDescription, insertPastedImage]);
+    }, [appendToDescription, insertPastedImage,contentScope,isCurrentContent]);
 
     // Получить ошибку для поля (показываем только если поле было "тронуто")
     const getError = useCallback((field: string) => {
@@ -353,7 +400,13 @@ const ContentUpsertSection: React.FC<ContentUpsertSectionProps> = ({
                         color={dictation.isListening ? colors.textOnPrimary : colors.text}
                     />
                 ),
-                onPress: () => (dictation.isListening ? dictation.stop() : dictation.start()),
+                onPress: () => {
+                    if (dictation.isListening) dictation.stop();
+                    else if (isCurrentContent(contentScope)) {
+                        dictationScope.current = contentScope;
+                        dictation.start();
+                    }
+                },
                 testID: 'travel-wizard.basic.description.dictate',
             });
         }
@@ -386,6 +439,8 @@ const ContentUpsertSection: React.FC<ContentUpsertSectionProps> = ({
     }, [
         colors.text,
         colors.textOnPrimary,
+        contentScope,
+        isCurrentContent,
         dictation,
         importDescriptionText,
         isImportingDescriptionText,
@@ -461,6 +516,11 @@ const ContentUpsertSection: React.FC<ContentUpsertSectionProps> = ({
                                     </Text>
                                 ) : null}
 
+                                {dictationStatus && !isDescriptionFullscreen ? (
+                                    <Text accessibilityLiveRegion="polite" accessibilityRole="alert" style={styles.dictationHint} testID="travel-wizard.basic.description.dictation-status">
+                                        {dictationStatus}
+                                    </Text>
+                                ) : null}
                                 {Platform.OS !== 'web' ? (
                                     <Text style={styles.dictationHint}>
                                         {i18nT('travel:components.travel.ContentUpsertSection.podskazka_na_telefone_mozhno_ispolzovat_mikr_27251d78')}</Text>
@@ -614,6 +674,11 @@ const ContentUpsertSection: React.FC<ContentUpsertSectionProps> = ({
                                             </View>
                                         </View>
                                         <View style={styles.modalBody}>
+                                            {dictationStatus && (
+                                                <Text accessibilityLiveRegion="polite" accessibilityRole="alert" style={styles.dictationHint} testID="travel-wizard.basic.description.dictation-status">
+                                                    {dictationStatus}
+                                                </Text>
+                                            )}
                                             <View style={styles.modalEditorCard}>
                                                 <Suspense fallback={<View style={{ padding: 20 }}><Text>{i18nT('travel:components.travel.ContentUpsertSection.zagruzka_redaktora_d5683e4b')}</Text></View>}>
                                                     <ArticleEditor
@@ -715,6 +780,7 @@ const ContentUpsertSection: React.FC<ContentUpsertSectionProps> = ({
             descriptionStatusText,
             descriptionToolActions,
             dictation,
+            dictationStatus,
             handleChange,
             idTravelStr,
             isDescriptionFullscreen,

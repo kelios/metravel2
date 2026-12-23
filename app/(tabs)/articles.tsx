@@ -1,6 +1,6 @@
 import {ActivityIndicator, StyleSheet, Text, View, Platform, ScrollView, RefreshControl} from 'react-native'
 import ArticleListItem from '@/components/article/ArticleListItem'
-import {useEffect, useMemo, useState} from 'react'
+import {Fragment, useEffect, useMemo, useState, useSyncExternalStore} from 'react'
 import {Articles} from '@/types/types'
 import { SkeletonLoader } from '@/components/ui/SkeletonLoader'
 import {fetchArticles} from '@/api/articles'
@@ -13,7 +13,7 @@ import EmailSubscriptionForm from '@/components/common/EmailSubscriptionForm'
 import { useThemedColors } from '@/hooks/useTheme'
 import { asBottomDimension, useViewportScreenBottomInset } from '@/components/layout/bottomChromeInset'
 import { FlashList } from '@shopify/flash-list'
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { keepPreviousData, onlineManager, useQuery } from '@tanstack/react-query'
 import { queryConfigs } from '@/utils/reactQueryConfig'
 import { queryKeys } from '@/api/queryKeys'
 import { useIsFocused } from 'expo-router'
@@ -25,7 +25,21 @@ import { useAndroidBackHandler } from '@/hooks/useAndroidBackHandler'
 import { buildArticlesHrefFromSource, normalizeArticleListSourceHref } from '@/utils/articleNavigation'
 import { translate as i18nT } from '@/i18n'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
+import { buildNewsCatalogRows, isCompleteNewsCatalog, type NewsCatalogRow } from '@/components/article/newsCatalogRows'
 import { staticRouteMetadata } from '@/utils/seoRoutes/routeMetadata'
+
+// The online manager is a store, not a reactive getter. On web an explicit
+// browser offline event is decisive even if reachability is still updating.
+const subscribeNewsOnline = (callback: () => void) => {
+  const unsubscribe = onlineManager.subscribe(callback)
+  if (Platform.OS !== 'web' || typeof window === 'undefined') return unsubscribe
+  window.addEventListener('online', callback)
+  window.addEventListener('offline', callback)
+  return () => { unsubscribe(); window.removeEventListener('online', callback); window.removeEventListener('offline', callback) }
+}
+const getNewsOnline = () => onlineManager.isOnline()
+  && (Platform.OS !== 'web' || typeof navigator === 'undefined' || navigator.onLine !== false)
+const getServerNewsOnline = () => true
 
 const getArticlesPageTitleStyle = (colors: ReturnType<typeof useThemedColors>) => ({
   fontSize: `${DESIGN_TOKENS.typography.scale.h1.fontSize}px`,
@@ -52,6 +66,7 @@ export default function TabOneScreen() {
   const initialPage = 0
   const isFocused = useIsFocused()
   const router = useRouter()
+  const online = useSyncExternalStore(subscribeNewsOnline, getNewsOnline, getServerNewsOnline)
   const colors = useThemedColors()
   const { bottom: viewportBottomInset } = useViewportScreenBottomInset()
   const styles = useMemo(() => getStyles(colors), [colors])
@@ -101,6 +116,10 @@ export default function TabOneScreen() {
     isLoading,
     isFetching,
     isError,
+    isSuccess,
+    isFetchedAfterMount,
+    isPlaceholderData,
+    fetchStatus,
     error,
     refetch,
   } = useQuery<Articles>({
@@ -109,7 +128,9 @@ export default function TabOneScreen() {
       fetchArticles(currentPage, itemsPerPage, { user_id }, { signal, throwOnError: true }) as any,
     placeholderData: keepPreviousData,
     ...queryConfigs.paginated,
-    refetchOnMount: false,
+    // A cached archive alone cannot prove that nothing has been published since.
+    refetchOnMount: 'always',
+    refetchOnReconnect: 'always',
   })
 
   // ✅ ИСПРАВЛЕНИЕ: Обработка состояний загрузки и ошибок
@@ -171,6 +192,25 @@ export default function TabOneScreen() {
     )
   }
 
+  const complete = isCompleteNewsCatalog(articles, {
+    currentPage, filtered: Boolean(user_id), success: isSuccess && !isError, fetchedAfterMount: isFetchedAfterMount, placeholder: isPlaceholderData,
+    fetching: isFetching, paused: fetchStatus === 'paused', online,
+  })
+  const rows = buildNewsCatalogRows(articles, complete)
+  const renderRow = (row: NewsCatalogRow) => {
+    if (row.kind === 'heading') return (
+      <Text accessibilityRole="header" aria-level={2} style={styles.sectionHeading} testID={`news-section-${row.section}`}>
+        {i18nT(row.section === 'archive' ? 'sharedStatic:newsCatalog.archive' : 'sharedStatic:newsCatalog.announcements')}
+      </Text>
+    )
+    if (row.kind === 'status') return (
+      <Text accessibilityLiveRegion="polite" style={styles.resultCount} testID="news-announcements-status">
+        {i18nT(row.complete ? 'sharedStatic:newsCatalog.noCurrent' : 'sharedStatic:newsCatalog.noOtherLoaded')}
+      </Text>
+    )
+    return <ArticleListItem article={row.article} returnHref={articleListReturnHref} />
+  }
+
   return (
       <SafeAreaView style={styles.safeArea} edges={['left', 'right', 'bottom']}>
         {isFocused && (
@@ -217,23 +257,16 @@ export default function TabOneScreen() {
                   <RefreshControl refreshing={isFetching} onRefresh={(() => refetch()) as () => void} />
                 }
               >
-                {articles?.data?.map((item: any, index: number) => (
-                  <ArticleListItem
-                    key={item?.id ? String(item.id) : String(index)}
-                    article={item}
-                    returnHref={articleListReturnHref}
-                  />
-                ))}
+                {rows.map(row => <Fragment key={row.key}>{renderRow(row)}</Fragment>)}
                 <EmailSubscriptionForm source="article" pageUrl={buildCanonicalUrl('/articles')} clientOnly />
                 <ContributionBanner variant="articles" />
               </ScrollView>
             ) : (
               <FlashList
-                data={articles?.data}
-                renderItem={({ item }: any) => (
-                  <ArticleListItem article={item} returnHref={articleListReturnHref} />
-                )}
-                keyExtractor={(item: any, index: number) => (item?.id ? String(item.id) : String(index))}
+                data={rows}
+                renderItem={({ item }: { item: NewsCatalogRow }) => renderRow(item)}
+                keyExtractor={(item: NewsCatalogRow) => item.key}
+                getItemType={(item: NewsCatalogRow) => item.kind}
                 {...({ estimatedItemSize: 120 } as any)}
                 ListFooterComponent={
                   <>
@@ -267,9 +300,10 @@ export default function TabOneScreen() {
 const getStyles = (colors: ReturnType<typeof useThemedColors>) => {
   return StyleSheet.create({
     resultCount: { color: colors.text, padding: DESIGN_TOKENS.spacing.sm },
+    sectionHeading: { color: colors.text, padding: DESIGN_TOKENS.spacing.sm, fontSize: DESIGN_TOKENS.typography.scale.h2.fontSize, fontWeight: '700' },
     guideLink: {
       alignSelf: 'center',
-      color: colors.primaryDark,
+      color: colors.primaryText,
       paddingHorizontal: DESIGN_TOKENS.spacing.md,
       paddingVertical: DESIGN_TOKENS.spacing.sm,
       textDecorationLine: 'underline',

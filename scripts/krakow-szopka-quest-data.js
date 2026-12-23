@@ -19,7 +19,7 @@ module.exports = [
             lng: 19.941451,
             duration_min: 100,
             difficulty: 'easy',
-            tags: ['christmas', 'culture', 'citywalk', 'architecture', 'unesco', 'family'],
+            tags: ['first-visit', 'christmas', 'culture', 'citywalk', 'architecture', 'unesco', 'family'],
             pet_friendly: true,
         },
         storage_key: 'quest_krakow_szopka_v1',

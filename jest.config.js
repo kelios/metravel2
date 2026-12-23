@@ -10,7 +10,7 @@ const ignoredDirectoryPatterns = [...artifactDirectories, '.claude'].map((dir) =
 );
 
 const allowListedModules =
-  '((jest-)?react-native|@react-native(-community)?|@react-navigation/.*|react-navigation|expo(nent)?|expo-.*|@expo(nent)?/.*|@expo-google-fonts/.*|expo-modules-core|expo-router|standard-navigation|unimodules|@unimodules/.*|sentry-expo|native-base|@sentry/.*|@gorhom/.*|escape-string-regexp|react-native-toast-message|react-native-responsive-screen|react-native-reanimated|yaml|sanitize-html|htmlparser2|domutils|dom-serializer|domhandler|domelementtype|entities)';
+  '((jest-)?react-native|@react-native(-community)?|@react-navigation/.*|react-navigation|expo(nent)?|expo-.*|@expo(nent)?/.*|@expo-google-fonts/.*|expo-modules-core|expo-router|standard-navigation|unimodules|@unimodules/.*|sentry-expo|native-base|@sentry/.*|@gorhom/.*|escape-string-regexp|react-native-toast-message|react-native-responsive-screen|react-native-reanimated|yaml|sanitize-html|@native-html/transient-render-engine(?:/|$)|htmlparser2|domutils|dom-serializer|domhandler|domelementtype|entities|css-select|css-what|nth-check|boolbase|parse5|plist)';
 
 /** @type {import('jest').Config} */
 module.exports = {

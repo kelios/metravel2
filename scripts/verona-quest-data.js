@@ -15,7 +15,7 @@ module.exports = [
             lng: 10.994,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'citywalk', 'architecture', 'sculpture', 'castle', 'unesco', 'food'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'architecture', 'sculpture', 'castle', 'unesco', 'food'],
             pet_friendly: true,
         },
         storage_key: 'quest_verona_arena_juliet_v1',

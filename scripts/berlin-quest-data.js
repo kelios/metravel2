@@ -16,7 +16,7 @@ module.exports = [
             lng: 13.385,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['history', 'citywalk', 'culture'],
+            tags: ['first-visit', 'history', 'citywalk', 'culture'],
             pet_friendly: true,
         },
         storage_key: 'quest_berlin_wall_line_v1',

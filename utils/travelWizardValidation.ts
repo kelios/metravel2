@@ -1,3 +1,4 @@
+import { getEditorVisibleTextLength } from './editorVisibleText';
 /**
  * Централизованная система валидации для Travel Wizard
  * Каждый шаг имеет свои правила валидации
@@ -200,18 +201,8 @@ export const STEP_VALIDATION_RULES: Record<number, StepRule> = {
   },
 };
 
-function htmlToPlainText(value: string): string {
-  return String(value)
-    .replace(/<\s*br\s*\/?>/gi, '\n')
-    .replace(/<\/\s*(p|div|li|h[1-6])\s*>/gi, '\n')
-    .replace(/<[^>]*>/g, '')
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/[ \t\r\n]+/g, ' ')
-    .trim();
-}
-
 function getStringLengthForRules(value: string, rules: FieldRule | undefined): number {
-  if (rules?.content === 'html') return htmlToPlainText(value).length;
+  if (rules?.content === 'html') return getEditorVisibleTextLength(value);
   return value.length;
 }
 
@@ -220,7 +211,7 @@ function isEmptyForRules(value: unknown, rules: FieldRule | undefined): boolean 
   if (Array.isArray(value)) return value.length === 0;
   if (typeof value === 'string') {
     if (value === '') return true;
-    if (rules?.content === 'html') return htmlToPlainText(value).length === 0;
+    if (rules?.content === 'html') return getEditorVisibleTextLength(value) === 0;
     return value.trim().length === 0;
   }
   return false;
@@ -295,7 +286,7 @@ export function validateField(
 
   // Паттерн (регулярное выражение)
   if (rules.pattern && typeof value === 'string' && value.length > 0) {
-    if (!rules.pattern.test(value)) {
+    if (!rules.pattern.test(value.trim())) {
       result.isValid = false;
       result.error = i18nT('travel:utils.travelWizardValidation.invalidFormat');
     }
@@ -365,6 +356,26 @@ export function validateStep(
           anchorId: `field-${fieldName}`,
         });
       }
+    }
+  }
+
+  // Optional fields remain optional. Once populated, report their declared
+  // limits/format (including a recommendation's non-empty minimum) without
+  // introducing a new required field or blocking progress to the next step.
+  for (const [fieldName, fieldRules] of Object.entries(rules.fields ?? {})) {
+    if (rules.required?.includes(fieldName)) continue;
+    const value = getValidationFieldValue(formData, fieldName);
+    if (isEmptyForRules(value, fieldRules)) continue;
+    const validation = validateField(fieldName, value, fieldRules);
+    if (!validation.isValid && validation.error) {
+      warnings.push({
+        field: fieldName,
+        message: i18nT('errors:utils.travelWizardValidation.value1_value2_9c115ed4', {
+          value1: fieldRules.label || fieldName, value2: validation.error,
+        }),
+        severity: 'warning',
+        anchorId: `field-${fieldName}`,
+      });
     }
   }
 
@@ -446,14 +457,14 @@ export function getQualityScore(formData: TravelFormData): {
 } {
   let score = 0;
   const suggestions: string[] = [];
-  const descriptionText = formData.description ? htmlToPlainText(formData.description) : '';
-  const plusText = formData.plus ? htmlToPlainText(formData.plus) : '';
-  const minusText = formData.minus ? htmlToPlainText(formData.minus) : '';
-  const recommendationText = formData.recommendation ? htmlToPlainText(formData.recommendation) : '';
+  const descriptionLength = getEditorVisibleTextLength(formData.description);
+  const plusLength = getEditorVisibleTextLength(formData.plus);
+  const minusLength = getEditorVisibleTextLength(formData.minus);
+  const recommendationLength = getEditorVisibleTextLength(formData.recommendation);
 
   // Базовые поля (40 баллов)
   if (formData.name && formData.name.length >= 10) score += 10;
-  if (descriptionText.length >= 100) score += 15;
+  if (descriptionLength >= 100) score += 15;
   if (formData.coordsMeTravel && formData.coordsMeTravel.length >= 3) score += 15;
   else if (formData.coordsMeTravel && formData.coordsMeTravel.length >= 1) score += 10;
 
@@ -471,13 +482,13 @@ export function getQualityScore(formData: TravelFormData): {
   if (hasVideo) score += 5;
 
   // Детали (20 баллов)
-  if (plusText.length >= 50) score += 7;
+  if (plusLength >= 50) score += 7;
   else suggestions.push(i18nT('errors:utils.travelWizardValidation.opishite_plyusy_puteshestviya_02447f46'));
 
-  if (minusText.length >= 50) score += 7;
+  if (minusLength >= 50) score += 7;
   else suggestions.push(i18nT('errors:utils.travelWizardValidation.opishite_minusy_puteshestviya_c5391d5f'));
 
-  if (recommendationText.length >= 50) score += 6;
+  if (recommendationLength >= 50) score += 6;
   else suggestions.push(i18nT('errors:utils.travelWizardValidation.dobavte_rekomendatsii_a9facebb'));
 
   // Параметры (10 баллов)
@@ -485,6 +496,21 @@ export function getQualityScore(formData: TravelFormData): {
   else suggestions.push(i18nT('errors:utils.travelWizardValidation.vyberite_kategorii_aaff2ffc'));
 
   if (formData.transports && formData.transports.length > 0) score += 5;
+
+  // The publish panel already renders quality suggestions. Carry forward
+  // populated optional field warnings from the media/details steps. Exclude
+  // the existing gallery recommendation so it appears only once.
+  if (resolveTravelPublicationFormat(formData) !== 'note') {
+    for (const step of [3, 4]) {
+      for (const warning of validateStep(step, formData).warnings) {
+        const rule = STEP_VALIDATION_RULES[step].fields?.[warning.field];
+        if (warning.field !== 'gallery' && !isEmptyForRules(getValidationFieldValue(formData, warning.field), rule)) {
+          suggestions.push(warning.message);
+        }
+      }
+    }
+  }
+
 
   let level: 'poor' | 'fair' | 'good' | 'excellent';
   if (score >= 90) level = 'excellent';

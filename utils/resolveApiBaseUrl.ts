@@ -1,3 +1,5 @@
+import { classifyApiEndpoint } from './apiEndpointClassification';
+
 export const TEST_API_BASE_URL = 'https://example.test/api';
 const DEFAULT_PROD_API_URL = 'https://metravel.by';
 
@@ -11,8 +13,6 @@ type ResolveApiBaseUrlOptions = {
   windowOrigin?: string | null;
   windowHostname?: string | null;
 };
-
-const SELF_PROXY_PORTS = new Set(['8081', '8082', '8085', '19006']);
 
 const normalizeString = (value?: string | null): string => String(value || '').trim();
 
@@ -36,10 +36,7 @@ export const isLikelySelfProxyApiUrl = (value?: string | null): boolean => {
   if (!trimmed) return false;
 
   try {
-    const parsed = new URL(trimmed);
-    const host = normalizeString(parsed.hostname).toLowerCase();
-    const port = normalizeString(parsed.port);
-    return (host === 'localhost' || host === '127.0.0.1' || host === '::1') && SELF_PROXY_PORTS.has(port);
+    return classifyApiEndpoint(new URL(trimmed)) === 'metro-self-proxy';
   } catch {
     return false;
   }
@@ -50,9 +47,7 @@ export const isLoopbackApiUrl = (value?: string | null): boolean => {
   if (!trimmed) return false;
 
   try {
-    const parsed = new URL(trimmed);
-    const host = normalizeString(parsed.hostname).toLowerCase();
-    return host === 'localhost' || host === '127.0.0.1' || host === '::1';
+    return classifyApiEndpoint(new URL(trimmed)) !== 'other';
   } catch {
     return false;
   }

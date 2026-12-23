@@ -17,7 +17,7 @@ module.exports = [
             lng: 17.242310,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['citywalk', 'history', 'palace', 'culture', 'music', 'lake', 'architecture', 'food'],
+            tags: ['first-visit', 'citywalk', 'history', 'palace', 'culture', 'music', 'lake', 'architecture', 'food'],
         },
         storage_key: 'quest_keszthely_festetics_helikon_v1',
         intro: {

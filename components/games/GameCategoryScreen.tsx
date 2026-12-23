@@ -14,8 +14,9 @@ import { useTranslation } from '@/i18n/LocaleProvider'
 import { buildCanonicalUrl } from '@/utils/seo'
 import GamePageHeading, { GamePageHeadingProvider, useGamePageHeadingOwner } from './GamePageHeading'
 import GameCardLink, { GameKindTile } from './GameCardLink'
+import GamePrintCatalog from './GamePrintCatalog'
 import { manifestToGameActivities, mergeGameActivities, type GameActivity } from './gameActivity'
-import { gameActivityHref, gameManifestPdfHref } from './gameActivityHref'
+import { gameActivityHref } from './gameActivityHref'
 import { gameCoverMedia } from './gameCoverMedia'
 import { GAME_CATEGORY_SLUGS } from './gameActivityAddress'
 import type { GameCategoryLoaderPayload } from './gameActivityRouteLoader'
@@ -85,17 +86,15 @@ export default function GameCategoryScreen({ category, loaderData }: {
             }} />
           </View>}
           {!awaitingFirstResult && !unavailable && !activities.length && <Body muted>{t('gamesStatic:categoryEmpty')}</Body>}
-          {activities.map(activity => {
+          {print ? <GamePrintCatalog activities={activities} /> : activities.map(activity => {
             const label = gameActivityTitle(activity)
             const cover = gameCoverMedia(activity)
-            const pdf = print && Platform.OS === 'web' ? gameManifestPdfHref(activity) : null
-            const href = pdf ?? gameActivityHref(activity, { source: 'catalog' })
+            const href = gameActivityHref(activity, { source: 'catalog' })
             return (
-              <GameCardLink key={activity.id} href={href} documentLink={Boolean(pdf)} accessibilityLabel={pdf ? t('gamesStatic:deckAction', { action: t('gamesStatic:pdfShort'), deck: label.text }) : label.text}>
+              <GameCardLink key={activity.id} href={href} accessibilityLabel={label.text}>
                 <GameKindTile kind={activity.kind} cover={cover} />
                 <View style={styles.cardText}>
                   <Body variant="strong" lang={label.lang}>{label.text}</Body>
-                  {pdf && <Body variant="small" muted>{t('gamesStatic:pdfShort')}</Body>}
                   {activity.kind === 'worksheet' && <Body variant="small" muted>{t('gamesStatic:pdfShort')} A4/A5</Body>}
                   {cover.generated && <Body variant="small" muted>{t('gamesStatic:slotGeneratedCover')}</Body>}
                 </View>

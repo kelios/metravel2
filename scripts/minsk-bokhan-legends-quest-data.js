@@ -20,7 +20,7 @@ module.exports = [
             lng: 27.5496789,
             duration_min: 150,
             difficulty: 'medium',
-            tags: ['halloween', 'mystic', 'legend', 'history', 'citywalk', 'river'],
+            tags: ['for-locals', 'halloween', 'mystic', 'legend', 'history', 'citywalk', 'river'],
             pet_friendly: true,
         },
         storage_key: 'quest_minsk_bokhan_legends_v1',

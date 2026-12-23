@@ -7,9 +7,7 @@ import { MapSkeleton } from '@/components/travel/TravelDetailSkeletons'
 import ToggleableMap from '@/components/travel/ToggleableMapSection'
 import { TravelMap } from '@/components/MapPage/TravelMap'
 import RouteElevationProfile from '@/components/travel/details/sections/RouteElevationProfile'
-import type { RouteFilePointItem } from '@/hooks/useRouteFilePreviews'
-import type { Travel } from '@/types/types'
-import type { TravelMapPointSelectionProps } from '@/components/MapPage/Map/travelMapSelection'
+import type { TravelRouteMapBlockProps } from './travelRouteMapBlockTypes'
 
 import { useTravelDetailsStyles } from '../TravelDetailsStyles'
 import { useTravelRouteMapBlockModel } from '../hooks/useTravelRouteMapBlockModel'
@@ -27,31 +25,7 @@ const MapFallback = () => {
   )
 }
 
-export const TravelRouteMapBlock: React.FC<{
-  downloadingRouteId: number | null
-  handleDownloadRoute: (file: any) => void
-  handleMapOpenChange: (open: boolean) => void
-  hasMapData: boolean
-  highlightedPoint: TravelMapPointSelectionProps['highlightedPoint'] | null
-  selectedPointId?: TravelMapPointSelectionProps['selectedPointId']
-  onPointSelect?: TravelMapPointSelectionProps['onPointSelect']
-  isLoading: boolean
-  isRoutePreviewLoading: boolean
-  /** Web reserve readiness; native keeps its existing rendering. */
-  isRoutePreviewReady?: boolean
-  keyPointLabels: any
-  mapOpenTrigger: number
-  mapResizeTrigger: number
-  placeHints: Array<{ name: string; coord: string }>
-  routeFilePoints: RouteFilePointItem[]
-  routePreviewItems: any[]
-  shouldForceRenderMap: boolean
-  shouldRender: boolean
-  shouldRenderMapContent: boolean
-  styles: any
-  transportHints: string[]
-  travel: Travel
-}> = ({
+export const TravelRouteMapBlock: React.FC<TravelRouteMapBlockProps> = ({
   downloadingRouteId,
   handleDownloadRoute,
   handleMapOpenChange,

@@ -15,7 +15,9 @@ import { isPhoneLayout } from '@/utils/phoneLayout';
 import { useQuestDiscovery } from '@/components/quests/runtime/QuestDiscoveryContext'
 import { webDataSetProps } from '@/utils/webProps'
 import { webLinkPressProps } from '@/components/ui/webLinkPressProps'
-import { buildQuestPath } from '@/utils/routePaths'
+import { questCardHref } from '@/utils/questCardLocaleHref'
+import { localizeQuestCatalogHref } from '@/utils/questLocaleHubs'
+import { useLocaleRevision } from '@/i18n/useLocaleRevision'
 import { buildCanonicalUrl } from '@/utils/seo'
 import { jsonLdScript } from '@/components/seo/jsonLdScript'
 
@@ -34,6 +36,8 @@ const SCENARIO_ROUTE = '/quests/scenario'
 
 function HomeQuestsPromoSection({ enabled = true }: { enabled?: boolean }) {
   const router = useRouter()
+  const locale = useLocaleRevision()
+  const questsHref = String(localizeQuestCatalogHref('/quests', locale))
   const colors = useThemedColors()
   const discovery = useQuestDiscovery()
   const responsiveWeb = IS_WEB && discovery?.view === 'home'
@@ -52,8 +56,8 @@ function HomeQuestsPromoSection({ enabled = true }: { enabled?: boolean }) {
 
   const handleViewAll = useCallback(() => {
     sendAnalyticsEvent('HomeClick_ViewAllQuests', { count: visibleQuests.length })
-    router.push('/quests' as any)
-  }, [router, visibleQuests.length])
+    router.push(questsHref as Href)
+  }, [router, questsHref, visibleQuests.length])
 
   const handleScenario = useCallback(() => {
     sendAnalyticsEvent('HomeClick_QuestScenario', { source: 'home_quests' })
@@ -64,7 +68,7 @@ function HomeQuestsPromoSection({ enabled = true }: { enabled?: boolean }) {
   const itemListJsonLd = useMemo(() => {
     if (!responsiveWeb) return null
     const itemListElement = visibleQuests.flatMap((quest) => {
-      const path = buildQuestPath(quest.cityId, quest.id)
+      const path = questCardHref(quest, locale)
       return path ? [{ url: buildCanonicalUrl(path), name: quest.title }] : []
     }).map((entry, index) => ({ '@type': 'ListItem', position: index + 1, ...entry }))
     // An empty ItemList is invalid structured data: publish none, as the static page did.
@@ -75,7 +79,7 @@ function HomeQuestsPromoSection({ enabled = true }: { enabled?: boolean }) {
       numberOfItems: itemListElement.length,
       itemListElement,
     } : null
-  }, [responsiveWeb, visibleQuests])
+  }, [responsiveWeb, visibleQuests, locale])
 
   // Без скелетонов: пока грузится или пусто — секции на главной нет (бережём LCP).
   if (loading || visibleQuests.length === 0) return null
@@ -104,6 +108,7 @@ function HomeQuestsPromoSection({ enabled = true }: { enabled?: boolean }) {
               <QuestForCityCard
                 responsiveWeb={responsiveWeb}
                 quest={quest}
+                routeLocale={locale}
                 imageLoading="lazy"
                 deferLegacyCover={responsiveWeb && !mediaReady}
                 analyticsSource="home_quests"
@@ -158,8 +163,8 @@ function HomeQuestsPromoSection({ enabled = true }: { enabled?: boolean }) {
 
         <View style={styles.ctaRow}>
           <Pressable
-            // #3500: `<a href="/quests">` вместо `<div role="link">`.
-            {...webLinkPressProps({ href: '/quests', navigate: handleViewAll })}
+            // #3500: ordinary link with the same localized href and SPA destination.
+            {...webLinkPressProps({ href: questsHref, navigate: handleViewAll })}
             accessibilityRole={IS_WEB ? ('link' as any) : 'button'}
             accessibilityLabel={i18nT('quests:components.home.HomeQuestsPromoSection.otkryt_vse_gorodskie_kvesty_24fef732')}
             style={[styles.ctaButton, hovered && styles.ctaButtonHover]}

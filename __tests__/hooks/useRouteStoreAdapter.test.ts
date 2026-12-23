@@ -62,6 +62,18 @@ describe('useRouteStoreAdapter', () => {
     jest.clearAllMocks();
   });
 
+  it('keeps verified provider/mode only when updating elevation metadata on identical geometry', async () => {
+    const coordinates = [{ lat:50, lng:19 }, { lat:50.1, lng:19.1 }];
+    mockStore.route = { coordinates, distance:1200, duration:300, isOptimal:true, verifiedOrsMode:'bike' };
+    const { result } = await renderHook(() => useRouteStoreAdapter());
+    await act(() => result.current.setRouteElevationStats(30, 20));
+    expect(mockStore.setRoute).toHaveBeenLastCalledWith({
+      coordinates, distance:1200, duration:300, isOptimal:true, verifiedOrsMode:'bike', elevationGain:30, elevationLoss:20,
+    });
+    await act(() => result.current.setRouteDistance(1300));
+    expect(mockStore.setRoute.mock.calls.at(-1)[0].verifiedOrsMode).toBeUndefined();
+  });
+
   describe('State mapping', () => {
     it('should map basic store state correctly', async () => {
       const { result } = await renderHook(() => useRouteStoreAdapter());

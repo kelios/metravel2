@@ -43,7 +43,7 @@ describe('useTravelRouteMapBlockModel', () => {
         routeFilePoints: [{ id: 'route-file-32-point-0', coord: '50,19', name: 'POI' }],
         routePreviewItems: [
           {
-            file: { id: 32 },
+            file: { id: 32, original_name: 'mixed.gpx', ext: 'gpx' },
             label: 'mixed.gpx',
             color: '#123456',
             preview,
@@ -63,6 +63,8 @@ describe('useTravelRouteMapBlockModel', () => {
       },
     ])
     expect(result.current.routeProfiles).toHaveLength(1)
+    result.current.routeProfiles[0].onDownloadTrack()
+    expect(baseArgs.handleDownloadRoute).toHaveBeenLastCalledWith({ id: 32, original_name: 'mixed.gpx', ext: 'gpx' })
     expect(result.current.shouldShowRouteLine).toBe(true)
   })
 })

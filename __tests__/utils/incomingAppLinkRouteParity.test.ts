@@ -6,6 +6,7 @@ import {
   classifyIncomingAppLink,
   isAndroidAppLinkPath,
   mapIncomingAppLinkToHref,
+  mapNotificationPayloadToHref,
 } from '@/utils/incomingAppLinks';
 
 const { AASA_ROUTE_POLICY_CASES } = require('../../scripts/ios-release-guard-lib') as {
@@ -68,10 +69,10 @@ describe('OS link route parity (#3104)', () => {
     (_id, routePath, allowed) => {
       const href = mapIncomingAppLinkToHref(`${SITE}${routePath}`);
       if (allowed) {
-        // SharedWebCredentials складывает `/map/` в `/map`; политика хранит точные
-        // пути, поэтому трейлинг-слеш остаётся задокументированным исключением AASA.
+        // iOS SharedWebCredentials нормализует /map/. Android exact path
+        // may not deliver /map/ on older builds, but ingress accepts it safely.
         if (routePath === '/map/') {
-          expect(href).toBeNull();
+          expect(href).toBe('/map');
           return;
         }
         expect(href).toBe(routePath);
@@ -81,6 +82,54 @@ describe('OS link route parity (#3104)', () => {
       }
     },
   );
+
+  it.each([
+    ['/map/', '/map'],
+    ['/trips/', '/trips'],
+    ['/trips/my/', '/trips/my'],
+    ['/quests/krakow/krakow-dragon/', '/quests/krakow/krakow-dragon'],
+    ['/travels/example/', '/travels/example'],
+  ])('normalizes exactly one trailing slash for accepted in-app route %s', (path, expected) => {
+    expect(mapIncomingAppLinkToHref(`${SITE}${path}?source=qr`)).toBe(`${expected}?source=qr`);
+    expect(mapIncomingAppLinkToHref(`metravel://${path}`)).toBe(expected);
+  });
+
+  it.each(['/map//', '/quests//krakow/', '/quests/krakow/dragon//', '/travels/../map/', '/travels/%2e%2e/map/', '/travels/name%2F/'])(
+    'does not relax ambiguous or traversal routes %s', path => {
+      expect(mapIncomingAppLinkToHref(`${SITE}${path}`)).toBeNull();
+      expect(mapIncomingAppLinkToHref(`metravel://${path}`)).toBeNull();
+    },
+  );
+
+  it.each(['%252e%252e', '%252fmap', '%255cmap', '%2500', '%25252e%25252e', '%2525252525252e%2525252525252e'])(
+    'rejects nested escaped unsafe path segment %s before route or browser fallback',
+    segment => {
+      for (const suffix of ['', '/']) {
+        const path = `/travels/${segment}${suffix}`
+        expect(classifyIncomingAppLink(`${SITE}${path}`)).toEqual({ kind: 'ignore' })
+        expect(classifyIncomingAppLink(`metravel://${path}`)).toEqual({ kind: 'ignore' })
+        expect(mapNotificationPayloadToHref({ url: path })).toBeNull()
+        expect(mapNotificationPayloadToHref({ screen: path })).toBeNull()
+      }
+      expect(mapNotificationPayloadToHref({ screen: 'quest', city: 'krakow', questId: segment })).toBeNull()
+    },
+  )
+
+  it.each(['G%C3%B3ry%20Tatry', '%D0%9A%D1%80%D0%B0%D0%BA%D0%BE%D0%B2', '100%25', 'raw%2520space'])(
+    'preserves ordinary encoded Unicode/space/literal percent in supported routes %s',
+    segment => {
+      const expected = `/travels/${segment}?from=share&nativeSection=map`
+      for (const base of [SITE, 'metravel://']) {
+        expect(mapIncomingAppLinkToHref(`${base}/travels/${segment}/?from=share#map`)).toBe(expected)
+      }
+      expect(mapNotificationPayloadToHref({ url: `/travels/${segment}/?from=share#map` })).toBe(expected)
+    },
+  )
+
+  it('keeps safe unsupported external pathname and query intact', () => {
+    const url = `${SITE}/places/G%C3%B3ry%20Tatry/?source=hello%20world`
+    expect(classifyIncomingAppLink(url)).toEqual({ kind: 'external', url })
+  })
 
   it('normalizes game slashes and hands unsupported Android family URLs back to the browser (#4276)', () => {
     expect(mapIncomingAppLinkToHref(`${SITE}/games/?quiz=poland#top`)).toBe('/games?quiz=poland');

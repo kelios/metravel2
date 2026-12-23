@@ -11,7 +11,7 @@ module.exports = [
             lng: 26.691765,
             duration_min: 180,
             difficulty: "medium",
-            tags: ["history", "citywalk", "castle", "unesco", "ticket-required"],
+            tags: ["first-visit", "history", "citywalk", "castle", "unesco", "ticket-required"],
             pet_friendly: false,
         },
         storage_key: "quest_nesvizh_radziwill_v1",

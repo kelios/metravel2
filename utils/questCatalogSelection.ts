@@ -99,7 +99,7 @@ export function parseQuestCatalogNavigationUrl(url: string): { themeAlias: strin
 }
 
 /** Параметры адреса каталога (#3606): поиск, место (`city`/`country`) и подборка (`slice`/`theme`). */
-export const QUEST_CATALOG_URL_PARAMS = ['q', 'city', 'country', 'slice', 'theme'] as const;
+export const QUEST_CATALOG_URL_PARAMS = ['q', 'city', 'country', 'slice', 'theme', 'dog', 'walk'] as const;
 
 /** Условия каталога из ссылки, открытой в запущенном приложении (native `Linking`). */
 export function getQuestCatalogParamsFromNavigationUrl(url: string): Partial<Record<string, string | string[]>> | null {
@@ -322,7 +322,7 @@ export function getQuestCatalogRestoredSelectionScript(): string {
           slice=themes.some(function(theme){return theme.id===id&&isActive(theme,today,active,null)});
         }
         var search=Boolean(single('q'));
-        if(place||slice)selection='url';
+        if(place||slice||single('dog')==='1'||['60','90','120'].indexOf(single('walk'))>=0)selection='url';
         if(Number(place)+Number(slice)+Number(search)>=2)root.add(${JSON.stringify(QUEST_CATALOG_CONDITIONS_CLASS)});
       }else{selection=window.localStorage.getItem(${key})}
       if(selection&&${keep}.indexOf(selection)<0)root.add(${cls});

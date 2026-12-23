@@ -1,6 +1,6 @@
 import { fireEvent, render } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
-import { Platform, StyleSheet } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 
 import type { PlannedTrip } from '@/api/plannedTrips';
 import TripPlanCard from '@/components/trips/planning/TripPlanCard';
@@ -254,3 +254,24 @@ describe('TripPlanCard shared web text slots preserve native wrap contract', () 
     } finally { Object.defineProperty(Platform, 'OS', descriptor) }
   })
 })
+
+it('names each card action with its trip without widening visual labels', async () => {
+  const edit = jest.fn();
+  const remove = jest.fn();
+  const next = { ...trip, id: 2, title: 'Вторая поездка', isOwner: false };
+  const screen = await render(<View>
+    <TripPlanCard trip={trip} onEditPress={edit} onDeletePress={remove} />
+    <TripPlanCard trip={next} />
+  </View>);
+  const manage = screen.getByLabelText(`Управлять поездкой: ${trip.title}`);
+  const editAction = screen.getByLabelText(`Редактировать поездку: ${trip.title}`);
+  const deleteAction = screen.getByLabelText(`Удалить поездку: ${trip.title}`);
+  const participant = screen.getByLabelText(`Открыть поездку: ${next.title}`);
+  expect(manage.props.testID).toBe('trip-plan-card-manage-1');
+  expect(editAction.props.testID).toBe('trip-plan-card-edit-1');
+  expect(deleteAction.props.testID).toBe('trip-plan-card-delete-1');
+  expect(participant.props.testID).toBe('trip-plan-card-manage-2');
+  expect(screen.getByText('Управлять поездкой')).toBeTruthy();
+  expect(screen.queryByTestId('trip-plan-card-delete-2')).toBeNull();
+  expect(remove).not.toHaveBeenCalled();
+});

@@ -58,6 +58,24 @@ describe('#4709 web chat scroll anchoring with actual DOM ancestry', () => {
     expect(fixture.viewport.scrollTo).not.toHaveBeenCalled()
   })
 
+  it('preserves the message offset when older same-day messages remove its old day separator', () => {
+    const fixture = setup()
+    const oldSeparator = document.createElement('div')
+    oldSeparator.setAttribute('data-testid', 'trip-chat-day-115')
+    oldSeparator.getBoundingClientRect = () => rect(110, 24)
+    fixture.list.prepend(oldSeparator)
+    const anchor = captureWebChatAnchor(fixture.list)!
+    expect(anchor.rowId).toBe('trip-chat-row-116')
+    const before = fixture.visible.getBoundingClientRect().top
+    // New rows consume 480px; the original single same-day divider moves
+    // above their first row, removing 24px before the existing messages.
+    oldSeparator.remove()
+    fixture.prepend(480 - 24)
+    expect(restoreWebChatAnchor(anchor)).toBe(true)
+    expect(fixture.visible.getBoundingClientRect().top).toBe(before)
+    expect(fixture.viewport.scrollTop).toBe(1456)
+  })
+
   it('uses the newly visible row if user moves while an older request is pending', () => {
     const fixture = setup()
     const previous = captureWebChatAnchor(fixture.list)

@@ -65,6 +65,7 @@ jest.mock('expo-router', () => {
 });
 
 import EmailSubscriptionForm from '@/components/common/EmailSubscriptionForm';
+import { beginAuthPublication, resetAuthTransitionForTests } from '@/utils/authTransition';
 import { subscribeEmail } from '@/api/misc';
 import {
     fetchEmailSubscriptionStatus,
@@ -107,9 +108,20 @@ const SUBMIT_LABEL = 'Подписаться на рассылку новых м
 describe('EmailSubscriptionForm', () => {
     beforeEach(() => {
         jest.clearAllMocks();
+        resetAuthTransitionForTests();
         mockAuth.isAuthenticated = false;
         mockAuth.userId = null;
         mockedSubscribeEmail.mockResolvedValue({ ok: true, status: 'created' });
+    });
+
+    it('#5357 does not capture consent or subscribe a recipient during credential publication', async () => {
+        const utils = await renderForm();
+        const publication = beginAuthPublication();
+        try {
+            await submitValid(utils);
+            expect(mockedRecordActionConsent).not.toHaveBeenCalled();
+            expect(mockedSubscribeEmail).not.toHaveBeenCalled();
+        } finally { publication!.finish(true); }
     });
 
     it('не отправляет подписку, пока согласие не отмечено', async () => {
@@ -458,6 +470,39 @@ describe('EmailSubscriptionForm', () => {
             const utils = await renderForm('quest', QUEST_URL, true);
             expect(utils.getByLabelText(EMAIL_LABEL)).toBeTruthy();
             expect(mockedFetchStatus).not.toHaveBeenCalled();
+        });
+
+        it('shows unknown status while offline, then loads and resolves without sending anything', async () => {
+            onlineManager.setOnline(false);
+            let resolve!: (value: { subscribed: boolean; email: string }) => void;
+            mockedFetchStatus.mockImplementationOnce(() => new Promise(res => { resolve = res; }));
+            try {
+                const ui = await renderForm('quest', QUEST_URL, true);
+                expect(ui.getByText('Нет соединения. Статус подписки на рассылку неизвестен. Проверим его после восстановления связи.')).toBeTruthy();
+                expect(ui.queryByTestId('quest-email-status-loading')).toBeNull();
+                expect(ui.queryByLabelText(SEND_LABEL)).toBeNull();
+                expect(ui.queryByLabelText(EMAIL_LABEL)).toBeNull();
+                expect(mockedFetchStatus).not.toHaveBeenCalled();
+                await act(async () => onlineManager.setOnline(true));
+                await waitFor(() => expect(ui.getByTestId('quest-email-status-loading')).toBeTruthy());
+                await act(async () => resolve({ subscribed: true, email: 'me@example.com' }));
+                await ui.findByLabelText(SEND_LABEL);
+                expect(mockedSendQuest).not.toHaveBeenCalled();
+                expect(mockedSubscribeEmail).not.toHaveBeenCalled();
+            } finally { onlineManager.setOnline(true); }
+        });
+
+        it('offers status retry after a transient 503 while retaining the safe manual form', async () => {
+            mockedFetchStatus.mockRejectedValueOnce(new Error('synthetic 503'))
+                .mockResolvedValueOnce({ subscribed: false, email: 'me@example.com' });
+            const ui = await renderForm('quest', QUEST_URL, true);
+            await ui.findByText('Не удалось проверить статус подписки на рассылку. Повторите проверку или укажите email вручную.');
+            expect(ui.getByLabelText(EMAIL_LABEL)).toBeTruthy();
+            expect(ui.queryByLabelText(SEND_LABEL)).toBeNull();
+            await fireEvent.press(ui.getByTestId('quest-email-status-retry'));
+            await waitFor(() => expect(ui.getByLabelText(EMAIL_LABEL).props.value).toBe('me@example.com'));
+            expect(mockedFetchStatus).toHaveBeenCalledTimes(2);
+            expect(mockedSubscribeEmail).not.toHaveBeenCalled();
         });
 
         it('подписанному вместо формы — кнопка, квест уходит на email аккаунта', async () => {

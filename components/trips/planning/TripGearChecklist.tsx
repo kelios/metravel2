@@ -6,24 +6,31 @@
 // клиент не запрашивает его для остальных — гость не должен видеть даже пустую
 // рамку. Писать может только владелец, поэтому у участника нет ни чипа-действия,
 // ни шаблона, ни удаления.
-import { memo, useMemo, useState } from 'react'
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
+import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
+import * as Clipboard from 'expo-clipboard'
+import { downloadTextFileWeb } from '@/utils/routeExport/download'
 
 import Button from '@/components/ui/Button'
+import PersonalTripPacking from '@/components/trips/planning/PersonalTripPacking'
 import ButtonGroup from '@/components/ui/ButtonGroup'
 import {
   GEAR_CATEGORY_LABEL,
   GEAR_STATUS_LABEL,
   gearProgress,
+  formatGearChecklistText,
   groupGearByCategory,
   nextGearStatus,
 } from '@/components/trips/planning/tripGearRules'
 import {
   TRIP_GEAR_TITLE_MAX,
+  TRIP_GEAR_CATEGORIES,
   type TripGearCategory,
   type TripGearItem,
   type TripGearStatus,
+  type TripGearScope,
+  isDefinitiveGearDenial,
 } from '@/api/plannedTripsGear'
 import type { PlannedTrip } from '@/api/plannedTrips'
 import { ApiError } from '@/api/client'
@@ -31,11 +38,13 @@ import {
   useAddTripGearItem,
   useApplyTripGearTemplate,
   useDeleteTripGearItem,
+  useEditTripGearItem,
   useTripGear,
   useUpdateTripGearItem,
 } from '@/hooks/useTripGearApi'
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme'
 import { translate as i18nT } from '@/i18n'
+import { useTripGearAccess } from '@/hooks/useTripGearAccess'
 
 interface Props {
   trip: PlannedTrip
@@ -43,7 +52,7 @@ interface Props {
 
 // Тач-таргет чипа статуса: макет требует не меньше 44×44 (#1839), и это же
 // значение держит `npm run guard:touch-targets`.
-const STATUS_CHIP_MIN = 44
+const STATUS_CHIP_MIN = Platform.OS === 'android' ? 48 : 44
 
 const SKELETON_ROWS = [0, 1, 2]
 
@@ -81,9 +90,10 @@ interface RowProps {
   styles: ReturnType<typeof createStyles>
   onToggle: (item: TripGearItem) => void
   onDelete: (item: TripGearItem) => void
+  onEdit?: (item: TripGearItem) => void
 }
 
-function GearRow({ item, canWrite, colors, styles, onToggle, onDelete }: RowProps) {
+function GearRow({ item, canWrite, colors, styles, onToggle, onDelete, onEdit }: RowProps) {
   const tone = STATUS_TONE[item.status]
   const statusLabel = GEAR_STATUS_LABEL[item.status]
 
@@ -109,6 +119,13 @@ function GearRow({ item, canWrite, colors, styles, onToggle, onDelete }: RowProp
         </Text>
       </Pressable>
       <Text style={styles.itemTitle}>{item.title}</Text>
+      {onEdit ? (
+        <Pressable style={styles.deleteButton} onPress={() => onEdit(item)} accessibilityRole="button"
+          accessibilityLabel={i18nT('trips:components.trips.planning.TripGearChecklist.edit', { title: item.title })}
+          testID={`trip-gear-edit-${item.id}`}>
+          <Feather name="edit-2" size={16} color={colors.primaryText} />
+        </Pressable>
+      ) : null}
       {canWrite ? (
         <Pressable
           style={styles.deleteButton}
@@ -127,16 +144,41 @@ function GearRow({ item, canWrite, colors, styles, onToggle, onDelete }: RowProp
 }
 
 function TripGearChecklist({ trip }: Props) {
+  const access = useTripGearAccess(trip)
+  return <TripGearChecklistContent key={access.scope?.cacheKey ?? 'denied'} trip={trip} {...access} />
+}
+
+function TripGearChecklistContent({ trip, owner, scope, canRead, canWrite: ownerCanWrite }: Props & ReturnType<typeof useTripGearAccess>) {
   const colors = useThemedColors()
   const styles = useMemo(() => createStyles(colors), [colors])
-  const canRead = trip.isOwner || trip.myRsvp === 'going'
-  const canWrite = trip.isOwner
 
-  const gearQuery = useTripGear(trip.id, canRead)
+  const gearQuery = useTripGear(trip.id, canRead, scope)
+  // The key is unique to this committed activation. No data means no proof
+  // of read access; neither an empty-state write nor export is authorized.
+  const hasRead = gearQuery.data !== undefined
+  const canWrite = ownerCanWrite && hasRead
   const addItem = useAddTripGearItem()
   const applyTemplate = useApplyTripGearTemplate()
   const updateItem = useUpdateTripGearItem()
   const deleteItem = useDeleteTripGearItem()
+  const editItem = useEditTripGearItem()
+  const mounted = useRef(false)
+  useLayoutEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
+  const editPending = useRef(false)
+  const [editing, setEditing] = useState<{ id: number; title: string; category: TripGearCategory; scope: TripGearScope } | null>(null)
+  const canEdit = canWrite
+  const openEdit = (item: TripGearItem) => {
+    if (!canEdit || editPending.current || updateItem.isPending || deleteItem.isPending || addItem.isPending || applyTemplate.isPending) return
+    if (scope?.isCurrent() && mounted.current) setEditing({ id: item.id, title: item.title, category: item.category, scope })
+  }
+  const submitEdit = () => {
+    if (!editing || !canEdit || !editing.scope.isCurrent() || !editing.title.trim() || editPending.current) return
+    editPending.current = true
+    editItem.mutate({ tripId: trip.id, itemId: editing.id, title: editing.title.trim(), category: editing.category, scope: editing.scope }, {
+      onSuccess: () => { if (editing.scope.isCurrent()) setEditing(null) },
+      onSettled: () => { editPending.current = false },
+    })
+  }
 
   // Категория, в которую сейчас добавляют: форма открыта ровно в одной группе,
   // поэтому новая вещь наследует категорию своего заголовка и владельцу не
@@ -146,13 +188,31 @@ function TripGearChecklist({ trip }: Props) {
 
   // `?? []` внутри зависимости давал бы новый массив на каждый рендер и
   // пересчитывал группировку впустую — пустой список запоминается один раз.
-  const items = useMemo(() => gearQuery.data ?? EMPTY_ITEMS, [gearQuery.data])
+  const denied = [gearQuery.error, addItem.error, applyTemplate.error, updateItem.error, deleteItem.error, editItem.error]
+    .some(isDefinitiveGearDenial)
+  const items = useMemo(() => denied ? EMPTY_ITEMS : gearQuery.data ?? EMPTY_ITEMS, [gearQuery.data, denied])
   const groups = useMemo(() => groupGearByCategory(items), [items])
   const progress = useMemo(() => gearProgress(items), [items])
+  const [exportResult, setExportResult] = useState<'success' | 'failed' | null>(null)
+  const canExport = Boolean(owner) && canRead && hasRead && !gearQuery.isError && !gearQuery.isLoading
+    && (canEdit || (trip.myRsvp === 'going' && trip.participants?.some(participant => String(participant.id) === owner && participant.rsvp === 'going')))
+  const exportChecklist = async () => {
+    if (!canExport || items.length === 0) return
+    if (!scope?.isCurrent() || !mounted.current) return
+    setExportResult(null)
+    try {
+      const content = formatGearChecklistText(items)
+      scope.beforeFetch()
+      const ok = Platform.OS === 'web'
+        ? downloadTextFileWeb({ filename: 'gear-checklist.txt', mimeType: 'text/plain;charset=utf-8', content })
+        : await Clipboard.setStringAsync(content)
+      if (scope.isCurrent()) setExportResult(ok ? 'success' : 'failed')
+    } catch { if (scope.isCurrent()) setExportResult('failed') }
+  }
 
-  if (!canRead) return null
+  if (!canRead || !scope?.isCurrent() || denied) return null
 
-  const writeError = addItem.error ?? applyTemplate.error ?? updateItem.error ?? deleteItem.error
+  const writeError = addItem.error ?? applyTemplate.error ?? updateItem.error ?? deleteItem.error ?? (canEdit ? editItem.error : null)
   const visibleError = writeError
     ? errorMessage(writeError, i18nT('trips:components.trips.planning.TripGearChecklist.saveError'))
     : gearQuery.isError
@@ -174,9 +234,9 @@ function TripGearChecklist({ trip }: Props) {
 
   const submitDraft = () => {
     const title = draftTitle.trim()
-    if (!title || addingCategory === null) return
+    if (!canWrite || !title || addingCategory === null || !scope?.isCurrent() || !mounted.current) return
     addItem.mutate(
-      { tripId: trip.id, title, category: addingCategory },
+      { tripId: trip.id, title, category: addingCategory, scope },
       { onSuccess: closeAddForm },
     )
   }
@@ -265,27 +325,56 @@ function TripGearChecklist({ trip }: Props) {
         <View key={group.category} style={styles.group} testID={`trip-gear-group-${group.category}`}>
           <Text style={styles.groupTitle}>{GEAR_CATEGORY_LABEL[group.category]}</Text>
           {group.items.map((item) => (
+            <View key={item.id}>
             <GearRow
-              key={item.id}
               item={item}
               canWrite={canWrite}
               colors={colors}
               styles={styles}
-              onToggle={(target) =>
+              onToggle={(target) => {
+                if (!scope?.isCurrent() || !mounted.current) return
                 updateItem.mutate({
+                  scope,
                   tripId: trip.id,
                   itemId: target.id,
                   status: nextGearStatus(target.status),
                 })
-              }
-              onDelete={(target) => deleteItem.mutate({ tripId: trip.id, itemId: target.id })}
+              }}
+              onDelete={(target) => { if (scope?.isCurrent() && mounted.current) deleteItem.mutate({ tripId: trip.id, itemId: target.id, scope }) }}
+              onEdit={canEdit ? openEdit : undefined}
             />
+            {canEdit && editing?.id === item.id && editing.scope.isCurrent() ? (
+              <View style={styles.addForm} testID={`trip-gear-edit-form-${item.id}`}>
+                <TextInput value={editing.title} maxLength={TRIP_GEAR_TITLE_MAX} editable={!editItem.isPending}
+                  accessibilityLabel={i18nT('trips:components.trips.planning.TripGearChecklist.addTitlePlaceholder')}
+                  style={styles.addInput} autoFocus testID="trip-gear-edit-input"
+                  onChangeText={title => setEditing(current => current ? { ...current, title } : null)} />
+                <View style={styles.categoryChoices} accessibilityRole="radiogroup">
+                  {TRIP_GEAR_CATEGORIES.map(category => (
+                    <Pressable key={category} testID={`trip-gear-edit-category-${category}`} accessibilityRole="radio"
+                      accessibilityState={{ checked: editing.category === category, disabled: editItem.isPending }}
+                      disabled={editItem.isPending} style={[styles.categoryChoice, editing.category === category && styles.categorySelected]}
+                      onPress={() => setEditing(current => current ? { ...current, category } : null)}>
+                      <Text style={styles.addRowText}>{GEAR_CATEGORY_LABEL[category]}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+                <ButtonGroup>
+                  <Button label={i18nT('common:action.cancel')} variant="outline" disabled={editItem.isPending}
+                    onPress={() => setEditing(null)} testID="trip-gear-edit-cancel" />
+                  <Button label={i18nT('trips:components.trips.planning.TripGearChecklist.editSave')}
+                    disabled={!editing.title.trim() || editItem.isPending} loading={editItem.isPending}
+                    onPress={submitEdit} testID="trip-gear-edit-submit" />
+                </ButtonGroup>
+              </View>
+            ) : null}
+            </View>
           ))}
           {renderAddControl(group.category)}
         </View>
       ))}
 
-      {!gearQuery.isLoading && items.length === 0 ? (
+      {hasRead && !gearQuery.isLoading && items.length === 0 ? (
         <View style={styles.empty} testID="trip-gear-empty">
           <Text style={styles.emptyText}>
             {i18nT('trips:components.trips.planning.TripGearChecklist.empty')}
@@ -303,7 +392,7 @@ function TripGearChecklist({ trip }: Props) {
               <Button
                 label={i18nT('trips:components.trips.planning.TripGearChecklist.template')}
                 loading={applyTemplate.isPending}
-                onPress={() => applyTemplate.mutate({ tripId: trip.id })}
+                onPress={() => { if (scope?.isCurrent() && mounted.current) applyTemplate.mutate({ tripId: trip.id, scope }) }}
                 testID="trip-gear-template"
               />
             </ButtonGroup>
@@ -312,13 +401,30 @@ function TripGearChecklist({ trip }: Props) {
         </View>
       ) : null}
 
+      {/* Personal ticks belong to an accepted participant on this device only. */}
+      {!canWrite && owner && trip.myRsvp === 'going' && canExport && items.length > 0 ? (
+        <PersonalTripPacking owner={owner} tripId={trip.id} items={items} parentScope={scope} />
+      ) : null}
+      {canExport && items.length > 0 ? (
+        <View style={styles.addForm}>
+          <Button variant="outline" label={Platform.OS === 'web'
+            ? i18nT('trips:components.trips.planning.TripGearChecklist.exportDownload')
+            : i18nT('trips:components.trips.planning.TripGearChecklist.exportCopy')}
+            onPress={exportChecklist} testID="trip-gear-export" />
+          {exportResult ? <Text style={styles.hint} accessibilityLiveRegion="polite" testID="trip-gear-export-result">
+            {exportResult === 'failed' ? i18nT('trips:components.trips.planning.TripGearChecklist.exportError')
+              : Platform.OS === 'web' ? i18nT('trips:components.trips.planning.TripGearChecklist.exportStarted')
+                : i18nT('trips:components.trips.planning.TripGearChecklist.exportCopied')}
+          </Text> : null}
+        </View>
+      ) : null}
       {canWrite && items.length > 0 ? (
         <Button
           label={i18nT('trips:components.trips.planning.TripGearChecklist.template')}
           variant="outline"
           size="md"
           loading={applyTemplate.isPending}
-          onPress={() => applyTemplate.mutate({ tripId: trip.id })}
+          onPress={() => { if (scope?.isCurrent() && mounted.current) applyTemplate.mutate({ tripId: trip.id, scope }) }}
           testID="trip-gear-template"
         />
       ) : null}
@@ -397,6 +503,9 @@ const createStyles = (colors: ThemedColors) =>
     },
     addRowText: { fontSize: 14, fontWeight: '700', color: colors.primaryText },
     addForm: { gap: 8 },
+    categoryChoices: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+    categoryChoice: { minHeight: STATUS_CHIP_MIN, justifyContent: 'center', paddingHorizontal: 10, borderWidth: 1, borderColor: colors.border, borderRadius: 8 },
+    categorySelected: { backgroundColor: colors.successSoft, borderColor: colors.successDark },
     addInput: {
       borderWidth: 1,
       borderColor: colors.border,

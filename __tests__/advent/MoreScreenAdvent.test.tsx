@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react-native'
+import { fireEvent, render } from '@testing-library/react-native'
 
 import MoreScreen from '@/app/(tabs)/more'
 import { i18n } from '@/i18n'
@@ -30,4 +30,19 @@ describe('More page lists the advent link from the announce day through the camp
     const screen = await render(<MoreScreen />)
     expect(await screen.findByText('Адвент-календарь')).toBeTruthy()
   })
+  it('filters only visible public links and clears back to the full prerendered menu', async () => {
+    fakeToday(new Date(2026, 10, 23, 12))
+    const screen = await render(<MoreScreen />)
+    const input = screen.getByTestId('more-page-search')
+    await fireEvent.changeText(input, 'конкурс')
+    expect(screen.getByText('Новости и объявления')).toBeTruthy()
+    expect(screen.queryByText('Случайный маршрут')).toBeNull()
+    await fireEvent.changeText(input, 'Адвент')
+    expect(screen.queryByText('Адвент-календарь')).toBeNull()
+    expect(screen.getByTestId('more-search-no-results')).toBeTruthy()
+    await fireEvent.press(screen.getByTestId('more-page-search-clear'))
+    expect(screen.getByText('Случайный маршрут')).toBeTruthy()
+    expect(screen.queryByText('Адвент-календарь')).toBeNull()
+  })
+
 })

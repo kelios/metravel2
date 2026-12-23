@@ -16,7 +16,7 @@ module.exports = [
             lng: 5.3241,
             duration_min: 120,
             difficulty: 'easy',
-            tags: ['history', 'legend', 'citywalk', 'architecture', 'unesco', 'music', 'castle', 'food'],
+            tags: ['first-visit', 'history', 'legend', 'citywalk', 'architecture', 'unesco', 'music', 'castle', 'food'],
             pet_friendly: true,
         },
         storage_key: 'quest_bergen_bryggen_hansa_v1',

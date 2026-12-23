@@ -1,6 +1,7 @@
 import { render as rtlRender, act, fireEvent, waitFor } from '@testing-library/react-native';
 import { createQueryWrapper } from '../../helpers/testQueryClient';
 import { Alert, Platform } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
 import MessageBubble from '@/components/messages/MessageBubble';
 import type { Message } from '@/api/messages';
 
@@ -74,6 +75,64 @@ describe('MessageBubble', () => {
         );
         expect(queryByLabelText('Удалить сообщение')).toBeNull();
         expect(queryByLabelText('Копировать текст')).toBeNull();
+    });
+
+    it('opens copy actions via a separate accessible button without activating text selection', async () => {
+        const ui = await render(<MessageBubble message={baseMessage} isOwn />);
+        const button = ui.getByTestId('message-1-actions');
+        expect(button.props.accessibilityLabel).toBe('Действия с сообщением');
+        expect(ui.getByText('Hello world').props.selectable).toBe(true);
+        await fireEvent.press(button);
+        expect(ui.getByLabelText('Копировать текст')).toBeTruthy();
+    });
+
+    it('reports native copy only after confirmed completion and distinguishes false/rejection', async () => {
+        const originalPlatform = Platform.OS;
+        Object.defineProperty(Platform, 'OS', { configurable: true, value: 'android' });
+        try {
+            let resolve!: (value: boolean) => void;
+            const copy = jest.mocked(Clipboard.setStringAsync);
+            copy.mockImplementationOnce(() => new Promise(res => { resolve = res; }));
+            const ui = await render(<MessageBubble message={baseMessage} isOwn />);
+            await fireEvent.press(ui.getByTestId('message-1-actions'));
+            await fireEvent.press(ui.getByLabelText('Копировать текст'));
+            expect(ui.queryByTestId('message-copy-result')).toBeNull();
+            await act(async () => resolve(true));
+            expect(ui.getByTestId('message-copy-result')).toHaveTextContent('Текст скопирован');
+            copy.mockResolvedValueOnce(false);
+            await fireEvent.press(ui.getByTestId('message-1-actions'));
+            await fireEvent.press(ui.getByLabelText('Копировать текст'));
+            expect(await ui.findByText('Не удалось скопировать. Попробуйте выделить текст вручную.')).toBeTruthy();
+            copy.mockRejectedValueOnce(new Error('synthetic denied'));
+            await fireEvent.press(ui.getByTestId('message-1-actions'));
+            await fireEvent.press(ui.getByLabelText('Копировать текст'));
+            expect(ui.getByTestId('message-copy-result').props.accessibilityLiveRegion).toBe('polite');
+            expect(ui.queryByText('Текст скопирован')).toBeNull();
+        } finally {
+            Object.defineProperty(Platform, 'OS', { configurable: true, value: originalPlatform });
+        }
+    });
+
+    it('reports web navigator clipboard rejection without exposing message contents in status', async () => {
+        const originalPlatform = Platform.OS;
+        const original = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+        const writeText = jest.fn().mockRejectedValue(new Error('synthetic denied'));
+        Object.defineProperty(Platform, 'OS', { configurable: true, value: 'web' });
+        Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+        try {
+            const ui = await render(<MessageBubble message={baseMessage} isOwn />);
+            await fireEvent.press(ui.getByTestId('message-1-actions'));
+            await fireEvent.press(ui.getByLabelText('Копировать текст'));
+            const warning = await ui.findByText('Не удалось скопировать. Попробуйте выделить текст вручную.');
+            expect(warning.props.accessibilityRole).toBe('alert');
+            expect(warning.props.children).not.toContain(baseMessage.text);
+            expect(writeText).toHaveBeenCalledWith(baseMessage.text);
+            expect(ui.queryByText('Текст скопирован')).toBeNull();
+        } finally {
+            if (original) Object.defineProperty(navigator, 'clipboard', original);
+            else Reflect.deleteProperty(navigator, 'clipboard');
+            Object.defineProperty(Platform, 'OS', { configurable: true, value: originalPlatform });
+        }
     });
 
     it('renders explicit delete button for own message when onDelete is passed', async () => {

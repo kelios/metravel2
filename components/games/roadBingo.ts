@@ -54,6 +54,15 @@ export function hasRoadBingoLine(marked: ReadonlySet<number>): boolean {
   return ROAD_BINGO_LINES.some(line => line.every(cell => marked.has(cell)))
 }
 
+export function countRoadBingoLines(marked: ReadonlySet<number>): number {
+  return ROAD_BINGO_LINES.filter(line => line.every(cell => marked.has(cell))).length
+}
+
+/** Preschool pictograms use any four finds; the ordinary board keeps bingo lines. */
+export function hasRoadBingoGoal(card: RoadBingoCard, marked: ReadonlySet<number>): boolean {
+  return card.age === '3-5' ? marked.size >= ROAD_BINGO_WIDTH : hasRoadBingoLine(marked)
+}
+
 /** JSON-safe draft, scoped by the shared game owner and edition store. */
 export type RoadBingoRound = {
   selectedId: string

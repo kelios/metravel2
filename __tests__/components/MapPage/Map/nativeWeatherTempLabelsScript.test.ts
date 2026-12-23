@@ -88,6 +88,26 @@ describe('native weather labels renderer', () => {
     expect(h.group.items).toHaveLength(1);
   });
 
+  it('acknowledges only actually rendered label times, removes stale values, and emits no coordinates', () => {
+    const h=createHarness();
+    const postMessage=jest.fn();
+    h.win.ReactNativeWebView={postMessage};
+    h.controller.start();
+    h.win.__metravelSetWeatherLabels({add:[
+      {...label('a'),calculatedAt:1766000000},
+      {...label('b'),calculatedAt:1766000100},
+      label('c'),
+    ],removeKeys:[]},1);
+    expect(JSON.parse(postMessage.mock.calls.at(-1)![0])).toEqual({
+      type:'WEATHER_LABELS_PROVENANCE',revision:1,knownCount:2,unknownCount:1,earliest:1766000000,latest:1766000100,
+    });
+    h.win.__metravelSetWeatherLabels({add:[],removeKeys:['a','b']},2);
+    expect(JSON.parse(postMessage.mock.calls.at(-1)![0])).toEqual({
+      type:'WEATHER_LABELS_PROVENANCE',revision:2,knownCount:0,unknownCount:1,earliest:null,latest:null,
+    });
+    expect(h.fetchSpy).not.toHaveBeenCalled();
+  });
+
   it('RN command calls the WebView channel with a serialized patch', () => {
     const command = buildNativeSetWeatherLabelsCommand({ add: [label('k')], removeKeys: ['x'] });
     expect(command).toContain('window.__metravelSetWeatherLabels(');

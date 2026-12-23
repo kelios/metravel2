@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
-import { keepPreviousData, skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
-import { userPointsApi } from '@/api/userPoints';
+import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
+import { readOwnerSavedPointPins, useSavedPointsOwnerScope } from '@/hooks/useSavedPointsCollection';
 import { queryKeys } from '@/api/queryKeys';
 import type { ImportedPoint, PointFilters, UserPointPin } from '@/types/userPoints';
 import { useFilterOptions } from '@/hooks/useFilterOptions';
@@ -90,6 +90,7 @@ export const usePointsDataModel = ({
   );
 
   const owner = useQueryOwner();
+  const scope = useSavedPointsOwnerScope(owner);
   useUserPointDetailsOwner(owner);
   const queryClient = useQueryClient();
   // Сервер не вернул карточку по `ids=` — точка удалена с другого устройства:
@@ -98,17 +99,18 @@ export const usePointsDataModel = ({
   useEffect(
     () =>
       userPointDetailsStore.onMissing(() => {
+        if (!scope?.isCurrent()) return;
         const now = Date.now();
         if (now - lastMissingRefetchRef.current < MISSING_REFETCH_MIN_INTERVAL_MS) return;
         lastMissingRefetchRef.current = now;
         void queryClient.invalidateQueries({ queryKey: queryKeys.userPointsAll(owner) });
       }),
-    [owner, queryClient],
+    [owner, queryClient, scope],
   );
 
   const pinsQuery = useQuery({
     queryKey: queryKeys.userPointsAll(owner),
-    queryFn: () => userPointsApi.getAllPins(),
+    queryFn: scope ? () => readOwnerSavedPointPins(scope) : skipToken,
     staleTime: USER_POINTS_COLLECTION_STALE_TIME_MS,
   });
 
@@ -117,23 +119,23 @@ export const usePointsDataModel = ({
   const normalizedSearch = normalizePointSearchText(searchQuery);
   const searchQueryResult = useQuery({
     queryKey: queryKeys.userPointsSearch(owner, normalizedSearch),
-    queryFn: normalizedSearch
-      ? () => userPointsApi.getAllPins({ search: normalizedSearch })
+    queryFn: normalizedSearch && scope
+      ? () => readOwnerSavedPointPins(scope, { search: normalizedSearch })
       : skipToken,
     staleTime: USER_POINTS_COLLECTION_STALE_TIME_MS,
-    placeholderData: keepPreviousData,
+    placeholderData: (previous, previousQuery) => scope?.isCurrent() && previousQuery?.queryKey[1] === owner ? previous : undefined,
   });
 
   const allPins = useMemo<UserPointPin[]>(
-    () => (Array.isArray(pinsQuery.data) ? (pinsQuery.data as UserPointPin[]) : []),
-    [pinsQuery.data]
+    () => (scope?.isCurrent() && Array.isArray(pinsQuery.data) ? (pinsQuery.data as UserPointPin[]) : []),
+    [pinsQuery.data, scope]
   );
 
   // Поиск сужает коллекцию до id, найденных сервером; остальные поля (цвет,
   // статус, координаты) берём из общей коллекции — она свежее после
   // оптимистичных правок.
   const searchedPins = useMemo<UserPointPin[] | null>(() => {
-    if (!normalizedSearch) return null;
+    if (!normalizedSearch || !scope?.isCurrent()) return null;
     const found = searchQueryResult.data;
     // Упавший поиск — пустой результат + состояние ошибки (`loadFailed`), а не
     // вся коллекция под строкой запроса, будто всё совпало.
@@ -141,7 +143,7 @@ export const usePointsDataModel = ({
     if (!Array.isArray(found)) return null;
     const ids = new Set(found.map((p: UserPointPin) => Number(p?.id)));
     return allPins.filter((p) => ids.has(Number(p?.id)));
-  }, [allPins, normalizedSearch, searchQueryResult.data, searchQueryResult.error]);
+  }, [allPins, normalizedSearch, searchQueryResult.data, searchQueryResult.error, scope]);
 
   const points = useMemo<ModelPoint[]>(
     () => (searchedPins ?? allPins).map((p) => ({ ...p, categoryIds: toSiteCategoryIds(p, resolveCategoryIdsByNames) })),
@@ -159,8 +161,8 @@ export const usePointsDataModel = ({
     const radius = Number(radiusKm);
     const canDoRadius =
       Boolean(radiusFilterEnabled) &&
-      Number.isFinite(userLat) &&
-      Number.isFinite(userLng) &&
+      Number.isFinite(userLat) && userLat >= -90 && userLat <= 90 &&
+      Number.isFinite(userLng) && userLng >= -180 && userLng <= 180 &&
       Number.isFinite(radius) &&
       radius > 0;
 
@@ -199,10 +201,16 @@ export const usePointsDataModel = ({
       }
     }
 
+    const resolved = pinsQuery.isSuccess && !pinsQuery.isFetching &&
+      (!normalizedSearch || (searchQueryResult.isSuccess && !searchQueryResult.isFetching && !searchQueryResult.isPlaceholderData));
+    // Keep active IDs visible even if other filters remove every matching pin.
+    for (const id of filters.categoryIds ?? []) {
+      if (!counts.has(id)) counts.set(id, 0);
+    }
     return Array.from(counts.entries())
       .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-      .map(([id]) => ({ id, name: categoryIdToName.get(id) ?? id }));
-  }, [baseFilteredPoints, categoryIdToName]);
+      .map(([id, count]) => ({ id, name: categoryIdToName.get(id) ?? id, ...(resolved && count === 0 ? { count } : {}) }));
+  }, [baseFilteredPoints, categoryIdToName, filters.categoryIds, normalizedSearch, pinsQuery.isSuccess, pinsQuery.isFetching, searchQueryResult.isSuccess, searchQueryResult.isFetching, searchQueryResult.isPlaceholderData]);
 
   const availableColors = useMemo(() => {
     const colorMap = new Map<string, number>();
@@ -271,6 +279,8 @@ export const usePointsDataModel = ({
     availableCategoryOptions,
     availableColors,
     manualColorOptions,
+    // Same owner/search/color/status/radius context, before narrowing base categories.
+    presetCandidatePoints: baseFilteredPoints,
     filteredPoints,
   };
 };

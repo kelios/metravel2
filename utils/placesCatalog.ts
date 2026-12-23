@@ -29,6 +29,8 @@ export type PlaceRating = {
   sources: PlaceRatingSource[]
 }
 
+export type CatalogLocality = { name: string; kind: 'settlement' | 'district' | 'region' };
+
 export type CatalogPlace = TravelCoords & {
   id: string
   travelId: number | null
@@ -41,6 +43,8 @@ export type CatalogPlace = TravelCoords & {
   categoryId: number | null
   country: string
   countryCode: string
+  /** Optional verified coordinate-bound locality; never inferred from article title. */
+  locality?: CatalogLocality | null
   latNumber: number
   lngNumber: number
   searchText: string
@@ -91,6 +95,7 @@ type RawCatalogItem = {
   address?: unknown
   category?: RawCatalogCategory | null
   country?: RawCatalogCountry | null
+  locality?: unknown
   coord?: unknown
   lat?: unknown
   lng?: unknown
@@ -310,6 +315,30 @@ const parseRating = (item: RawCatalogItem): PlaceRating | null => {
   }
 }
 
+export function readVerifiedCatalogLocality(raw: unknown): CatalogLocality | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const { name, kind } = raw as Record<string, unknown>;
+  if (typeof name !== 'string' || (kind !== 'settlement' && kind !== 'district' && kind !== 'region')) return null;
+  const trimmed = name.trim();
+  if (!trimmed || trimmed.length > 255) return null;
+  for (let index = 0; index < name.length; index += 1) {
+    const code = name.charCodeAt(index);
+    if (code <= 31 || code === 127) return null;
+  }
+  return { name: trimmed, kind };
+}
+
+export function catalogLocalityLabel(place: Pick<CatalogPlace, 'locality'>): string {
+  const locality = place.locality;
+  if (!locality) return i18nT('map:catalogLocality.unknown');
+  switch (locality.kind) {
+    case 'settlement': return i18nT('map:catalogLocality.settlement', { name: locality.name });
+    case 'district': return i18nT('map:catalogLocality.district', { name: locality.name });
+    case 'region': return i18nT('map:catalogLocality.region', { name: locality.name });
+    default: return i18nT('map:catalogLocality.unknown');
+  }
+}
+
 const mapCatalogItem = (raw: unknown): CatalogPlace | null => {
   if (!raw || typeof raw !== 'object') return null
   const item = raw as RawCatalogItem
@@ -369,6 +398,7 @@ const mapCatalogItem = (raw: unknown): CatalogPlace | null => {
     categoryId,
     country,
     countryCode,
+    locality: typeof placeFields.placeId === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(placeFields.placeId) ? readVerifiedCatalogLocality(item.locality) : null,
     latNumber: coords.lat,
     lngNumber: coords.lng,
     coord: coords.coord,

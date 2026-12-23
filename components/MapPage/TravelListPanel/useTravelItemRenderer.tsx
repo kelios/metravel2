@@ -12,7 +12,9 @@ import {
   IS_WEB,
 } from './helpers'
 import type { TravelListStyles } from './styles'
-import type { ListDistanceOrigin } from './nearbyOrder'
+import { distanceFromOriginKm, formatDistanceFromOrigin, type ListDistanceOrigin } from './nearbyOrder'
+import { formatDistance } from '@/utils/distanceCalculator'
+import { globalFocusStyles } from '@/styles/globalFocus'
 import { translate as i18nT } from '@/i18n'
 
 
@@ -21,6 +23,7 @@ type UseTravelItemRendererArgs = {
   styles: TravelListStyles
   isMobile: boolean
   compactPreview: boolean
+  compactDensity?: boolean
   buildRouteTo: (item: any) => void
   onSelectPlace?: (item: any) => void
   onHideTravel?: (id: string | number) => void
@@ -37,6 +40,7 @@ export function useTravelItemRenderer({
   styles,
   isMobile,
   compactPreview,
+  compactDensity = false,
   buildRouteTo,
   onSelectPlace,
   onHideTravel,
@@ -80,6 +84,32 @@ export function useTravelItemRenderer({
             </View>
           </Pressable>
         )
+      }
+
+      if (compactDensity) {
+        const title = getTravelItemTitle(item)
+        const tokens = String(item?.categoryName || item?.category || item?.typeName || '').split(',').map(value => value.trim()).filter(Boolean)
+        const category = tokens.map(value => categoryLabelOf ? categoryLabelOf(value) : value).join(', ')
+          || i18nT('map:components.MapPage.TravelListPanel.helpers.mesto_ryadom_54760203')
+        const distance = distanceFromOriginKm(item, distanceOrigin ?? null)
+        const distanceLabel = distance != null && Number.isFinite(distance) && distanceOrigin
+          ? formatDistanceFromOrigin(formatDistance(distance), distanceOrigin.kind) : null
+        const row = (
+          <Pressable testID={`nearby-compact-${String(itemId ?? '')}`}
+            accessibilityRole="button"
+            accessibilityLabel={[i18nT('map:components.MapPage.TravelListPanel.useTravelItemRenderer.otkryt_mesto_value1_7888779b', { value1: title }), category, distanceLabel].filter(Boolean).join(', ')}
+            onPress={() => (onSelectPlace ?? buildRouteTo)(item)}
+            style={({ pressed }) => [styles.nearbyCompactRow, globalFocusStyles.focusable, pressed && styles.compactPreviewCardPressed]}>
+            <Text style={styles.compactPreviewTitle} numberOfLines={1}>{title}</Text>
+            <Text style={styles.compactPreviewSubtitle} numberOfLines={1}>{[category, distanceLabel].filter(Boolean).join(' · ')}</Text>
+          </Pressable>
+        )
+        // Compact rows open the same selected place/popup with full actions;
+        // native retains its existing quick route/favorite swipe actions.
+        if (!IS_WEB && isMobile) return <SwipeableListItem
+          onFavorite={onToggleFavorite && canUseItemId ? () => onToggleFavorite(itemId) : undefined}
+          onBuildRoute={() => buildRouteTo(item)} showFavorite={!!onToggleFavorite} showRoute isFavorite={isFavorite}>{row}</SwipeableListItem>
+        return row
       }
 
       // Native mobile: favorite is handled by the swipe gesture, so the card
@@ -131,6 +161,7 @@ export function useTravelItemRenderer({
       categoryLabelOf,
       isMobile,
       compactPreview,
+      compactDensity,
       buildRouteTo,
       onSelectPlace,
       onHideTravel,

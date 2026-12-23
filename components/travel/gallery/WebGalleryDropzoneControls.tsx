@@ -5,13 +5,9 @@ import { GalleryControls } from './GalleryControls'
 import type { GalleryControlsStyles } from './GalleryControls'
 import { WEB_SUPPORTED_UPLOAD_EXTENSIONS } from './utils'
 
-// #1148: dropzone-контролы галереи без собственного sync-импорта вендора.
-// Модуль экспортирует ФАБРИКУ: хук useDropzone приходит из
-// `@/utils/dropzoneVendor`, который родитель (ImageGallery) грузит в
-// React.lazy-фабрике параллельно с этим модулем. Sync-импорт react-dropzone
-// здесь вернул бы вендора в web-__common: этот чанк и чанк WebDropzoneView —
-// разные async-корни, и общий sync-подграф Metro хойстит в __common.
-// Хук вызывается внутри компонента безусловно — правила хуков соблюдены.
+// #1148: the factory receives the hook from the sole deferred dropzone entry.
+// Keep react-dropzone a type-only dependency here. The hook remains unconditional
+// inside the bound component.
 
 const WEB_GALLERY_DROPZONE_ACCEPT = {
   'image/*': WEB_SUPPORTED_UPLOAD_EXTENSIONS,

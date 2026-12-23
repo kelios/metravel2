@@ -4,6 +4,12 @@ import type { PlannedTrip } from '@/api/plannedTrips';
 import type { UserProfileDto } from '@/api/user';
 import TripInvitePanel, { getTripInviteSubscriberName } from '@/components/trips/planning/TripInvitePanel';
 
+const mockAuth = { authReady: true, isAuthenticated: true, userId: '101' as string | null };
+let mockGeneration = 0;
+jest.mock('@/stores/authStore', () => ({
+  useAuthStore: Object.assign((selector: (state: typeof mockAuth) => unknown) => selector(mockAuth), { getState: () => mockAuth, subscribe: () => () => {} }),
+  getAuthSessionGeneration: () => mockGeneration,
+}));
 const mockSubscribers: UserProfileDto[] = [];
 const mockMutate = jest.fn();
 const mockOpenExternalUrl = jest.fn((_url?: unknown) => Promise.resolve(true));
@@ -114,6 +120,7 @@ const trip: PlannedTrip = {
 
 describe('TripInvitePanel', () => {
   beforeEach(() => {
+    mockAuth.userId = '101'; mockAuth.isAuthenticated = true; mockGeneration = 0;
     mockSubscribers.splice(0, mockSubscribers.length);
     mockMutate.mockClear();
     mockOpenExternalUrl.mockClear();
@@ -165,15 +172,48 @@ describe('TripInvitePanel', () => {
 
     expect(getByText(longName)).toBeTruthy();
     expect(getByText('trail_friend')).toBeTruthy();
+    expect(getByTestId('trip-invite-subscriber-101').props.accessibilityState.checked).toBe(false);
 
     await fireEvent.press(getByTestId('trip-invite-subscriber-101'));
     expect(getByText(`Выбрано: ${longName}`)).toBeTruthy();
+    expect(getByTestId('trip-invite-subscriber-101').props.accessibilityState.checked).toBe(true);
+    await fireEvent.press(getByTestId('trip-invite-subscriber-202'));
+    expect(getByTestId('trip-invite-subscriber-202').props.accessibilityState.checked).toBe(true);
+    expect(mockMutate).not.toHaveBeenCalled();
+    await fireEvent.press(getByTestId('trip-invite-subscriber-202'));
 
     await fireEvent.press(getByTestId('trip-invite-subscriber-101'));
     expect(queryByTestId('trip-invite-selected-names')).toBeNull();
+    expect(getByTestId('trip-invite-subscriber-101').props.accessibilityState.checked).toBe(false);
 
     await fireEvent.press(getByTestId('trip-invite-subscriber-202'));
     expect(getByText('Выбрано: trail_friend')).toBeTruthy();
+  });
+
+  it('retains selection after 503/403 and partial acknowledgement, then confirms idempotent retry', async () => {
+    mockSubscribers.push(makeProfile({ user: 202, first_name: 'Synthetic A' }),
+      makeProfile({ user: 303, first_name: 'Synthetic B' }));
+    mockMutate.mockImplementationOnce((_input, opts) => opts.onError({ status: 503 }))
+      .mockImplementationOnce((_input, opts) => opts.onError({ status: 403 }))
+      .mockImplementationOnce((_input, opts) => opts.onSuccess({ invited: 1 }))
+      .mockImplementationOnce((_input, opts) => opts.onSuccess({ invited: 2 }));
+    const ui = await render(<TripInvitePanel trip={trip} />);
+    await fireEvent.press(ui.getByTestId('trip-invite-subscriber-202'));
+    await fireEvent.press(ui.getByTestId('trip-invite-subscriber-303'));
+    const submit = () => fireEvent.press(ui.getByTestId('trip-invite-submit'));
+    await submit();
+    expect(ui.getByText('Не удалось подтвердить приглашения. Повторите попытку.')).toBeTruthy();
+    expect(ui.getByTestId('trip-invite-subscriber-202').props.accessibilityState.checked).toBe(true);
+    await submit();
+    expect(ui.getByText('Нет доступа к приглашению участников. Проверьте права и повторите попытку.')).toBeTruthy();
+    await submit();
+    expect(ui.getByText('Сервер подтвердил не весь список. Выбор сохранён; можно безопасно повторить приглашения.')).toBeTruthy();
+    expect(ui.queryByText('Подтверждено приглашений: 1')).toBeNull();
+    expect(ui.getByTestId('trip-invite-subscriber-303').props.accessibilityState.checked).toBe(true);
+    await submit();
+    expect(ui.getByText('Подтверждено приглашений: 2')).toBeTruthy();
+    expect(ui.getByTestId('trip-invite-subscriber-202').props.accessibilityState.checked).toBe(false);
+    expect(mockMutate.mock.calls.map(([{ scope: _scope, ...input }]) => input)).toEqual(Array(4).fill({ tripId: 42, userIds: [202, 303] }));
   });
 
   it('opens generic system share and remains repeat-safe after cancellation', async () => {
@@ -203,4 +243,23 @@ describe('TripInvitePanel', () => {
     expect(telegramUrl.origin).toBe('https://t.me');
     expect(telegramUrl.searchParams.get('url')).toBe('https://metravel.by/trips/plan/42');
   });
+});
+
+
+it.each(['101', '202'])('#4699 ignores retained old invite tap and acknowledgment after owner publication %s', async winner => {
+  mockAuth.userId = '101'; mockAuth.isAuthenticated = true; mockGeneration = 0;
+  mockSubscribers.splice(0, mockSubscribers.length, makeProfile({ user: 202, first_name: 'Synthetic' }));
+  mockMutate.mockReset();
+  const ui = await render(<TripInvitePanel trip={trip} />);
+  await fireEvent.press(ui.getByTestId('trip-invite-subscriber-202'));
+  const oldTap = ui.getByTestId('trip-invite-submit').props.onPress;
+  await fireEvent.press(ui.getByTestId('trip-invite-submit'));
+  expect(mockMutate).toHaveBeenCalledTimes(1);
+  const [input, callbacks] = mockMutate.mock.calls[0];
+  mockAuth.userId = winner; mockGeneration++;
+  expect(input.scope.isCurrent()).toBe(false);
+  await oldTap();
+  await callbacks.onSuccess({ invited: 1 });
+  expect(mockMutate).toHaveBeenCalledTimes(1);
+  expect(ui.queryByText('Подтверждено приглашений: 1')).toBeNull();
 });

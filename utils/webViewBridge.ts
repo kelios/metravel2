@@ -1,3 +1,4 @@
+import { parseFiniteNumericDto } from '@/utils/finiteNumeric'
 const LINE_SEPARATOR = new RegExp(String.fromCharCode(0x2028), 'g')
 const PARAGRAPH_SEPARATOR = new RegExp(String.fromCharCode(0x2029), 'g')
 
@@ -28,10 +29,7 @@ export const serializeForInlineScript = (value: unknown): string =>
     .replace(LINE_SEPARATOR, '\\u2028')
     .replace(PARAGRAPH_SEPARATOR, '\\u2029')
 
-export const toFiniteNumber = (value: unknown): number | null => {
-  const numberValue = Number(value)
-  return Number.isFinite(numberValue) ? numberValue : null
-}
+export const toFiniteNumber = parseFiniteNumericDto
 
 export const toFiniteCoordinate = (
   latitudeValue: unknown,

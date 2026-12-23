@@ -6,6 +6,7 @@ import {
 } from 'react-native';
 import RenderTravelItem from '@/components/listTravel/RenderTravelItem';
 import { resolveListFeedbackSlots } from '@/components/travel/TravelModerationFeedback';
+import DraftUpdatedAt from '@/components/screens/profile/DraftUpdatedAt';
 import TravelListItemSkeleton from '@/components/listTravel/TravelListItemSkeleton';
 import type { Travel } from '@/types/types';
 import type { createProfileScreenStyles } from './profileScreen.styles';
@@ -133,6 +134,7 @@ export function ProfileTravelGrid({
                       viewportWidth={width}
                        isDeleting={removingTravelId === travel.id}
                     />
+                    <DraftUpdatedAt travel={travel} ownTab={Boolean(userId && isOwnTravelTab(activeTab))} />
                   </View>
                 );
               })}

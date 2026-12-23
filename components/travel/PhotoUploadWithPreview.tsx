@@ -33,18 +33,11 @@ interface PhotoUploadWithPreviewProps {
 
 export { chooseFallbackUrl };
 
-// #1148: web-вью с dropzone-зоной вынесен в ./WebDropzoneView и грузится
-// лениво; вендор приходит из dropzoneVendor — единственной точки sync-импорта
-// react-dropzone (канон #765/leafletVendor). На native эта ветка не рендерится
-// вовсе. safeLazy вместо сырого React.lazy: он переживает транзиентный отказ
-// Metro async-require при гидратации, иначе зона осталась бы пустой.
-const WebDropzoneView = safeLazy(async () => {
-  const [vendor, mod] = await Promise.all([
-    import('@/utils/dropzoneVendor'),
-    import('./WebDropzoneView'),
-  ]);
-  return { default: mod.createWebDropzoneView(vendor.useDropzone) };
-}, 'WebDropzoneView', { retries: 2 });
+// #1148: the sole deferred dropzone entry supplies the bound web control.
+// Native still never renders this branch; safeLazy retains transient retry.
+const WebDropzoneView = safeLazy(async () => ({
+  default: (await import('@/utils/dropzoneVendor')).WebDropzoneView,
+}), 'WebDropzoneView', { retries: 2 });
 
 const PhotoUploadWithPreview: React.FC<PhotoUploadWithPreviewProps> = ({
   collection, idTravel, oldImage, onUpload, onPreviewChange, onRequestRemove,

@@ -133,6 +133,25 @@ describe('MapOnboarding', () => {
     expect(getByTestId('onboarding-next')).toBeTruthy();
   });
 
+  it('#4506 suppresses only automatic teaching for a target link, keeps manual help and ordinary first visit', async () => {
+    setViewportWidth(390)
+    const { queryByTestId, unmount } = await render(<MapOnboarding mobileWebCoachmark skipAutomaticTour />)
+    await act(async () => { await Promise.resolve(); jest.advanceTimersByTime(1200) })
+    expect(queryByTestId('onboarding-next')).toBeNull()
+    await act(async () => { restartMapOnboarding() })
+    expect(queryByTestId('onboarding-next')).toBeTruthy()
+    // Leaving the targeted visit does not mark onboarding complete.
+    await unmount()
+    expect(localStorage.getItem('metravel_map_onboarding_completed')).toBeNull()
+    const ordinary = await render(<MapOnboarding mobileWebCoachmark />)
+    await act(async () => { await Promise.resolve() })
+    await act(() => { jest.advanceTimersByTime(1200) })
+    expect(ordinary.queryByTestId('onboarding-next')).toBeTruthy()
+    await ordinary.rerender(<MapOnboarding mobileWebCoachmark skipAutomaticTour />)
+    expect(ordinary.queryByTestId('onboarding-next')).toBeNull()
+    expect(localStorage.getItem('metravel_map_onboarding_completed')).toBeNull()
+  })
+
   it('defers mobile web coachmark while the consent banner is open', async () => {
     setViewportWidth(390);
 

@@ -14,7 +14,7 @@ module.exports = [
             lng: 23.8330,
             duration_min: 100,
             difficulty: 'easy',
-            tags: ['history', 'citywalk', 'culture', 'legend'],
+            tags: ['for-locals', 'history', 'citywalk', 'culture', 'legend'],
             pet_friendly: true,
         },
         storage_key: 'quest_grodno_gorodnitsa_v1',

@@ -1,4 +1,4 @@
-import { render, act, fireEvent } from '@testing-library/react-native';
+import { render, act, fireEvent, waitFor } from '@testing-library/react-native';
 
 import HistoryScreen from '@/app/(tabs)/history';
 
@@ -8,6 +8,8 @@ const latestListProps = () => mockFlashList.mock.calls.at(-1)![0] as Record<stri
 
 const mockUseAuth = jest.fn();
 const mockUseFavorites = jest.fn();
+const mockFetchHistoryPage = jest.fn();
+jest.mock('@/api/viewHistoryPage', () => ({ ...jest.requireActual('@/api/viewHistoryPage'), fetchViewHistoryPage: (...args: unknown[]) => mockFetchHistoryPage(...args) }));
 
 jest.mock('@/context/AuthContext', () => ({
   useAuth: () => mockUseAuth(),
@@ -50,6 +52,7 @@ describe('HistoryScreen grid regression', () => {
   beforeEach(() => {
     jest.useFakeTimers();
     tabTravelCardProps.length = 0;
+    mockFetchHistoryPage.mockReset();
 
     mockUseAuth.mockReturnValue({ isAuthenticated: true, authReady: true, userId: '42' });
     mockUseFavorites.mockReturnValue({
@@ -147,4 +150,53 @@ describe('HistoryScreen grid regression', () => {
 
     expect(router.push).toHaveBeenCalledWith('/travels/1');
   });
+  it('uses the server period and title filter across 30 synthetic views, then restores the default list', async () => {
+    const rows = Array.from({ length: 30 }, (_, index) => ({
+      id: 100 + index, name: `Łódź ${index}`, slug: `trip-${index}`,
+      viewed_at: `2026-0${1 + Math.floor(index / 10)}-${String(index % 10 + 1).padStart(2, '0')}T12:00:00Z`,
+      updated_at: '2025-01-01T00:00:00Z',
+    }));
+    mockFetchHistoryPage.mockImplementation(async (_owner, filter) => {
+      expect(filter).toEqual({ search: 'Łódź', dateFrom: '2026-02-01', dateTo: '2026-02-03' });
+      const matches = rows.filter(row => row.name.includes(filter.search) && row.viewed_at.slice(0, 10) >= filter.dateFrom && row.viewed_at.slice(0, 10) <= filter.dateTo);
+      return { rows: matches, count: matches.length, hasNext: false };
+    });
+    jest.useRealTimers();
+    const ui = await render(<HistoryScreen />);
+    await ui.findByTestId('tab-travel-card-1');
+    await fireEvent.changeText(ui.getByLabelText('Название маршрута'), 'Łódź');
+    await fireEvent.changeText(ui.getByLabelText('Дата с'), '2026-02-01');
+    await fireEvent.changeText(ui.getByLabelText('Дата по'), '2026-02-03');
+    expect(mockFetchHistoryPage).not.toHaveBeenCalled();
+    await fireEvent.press(ui.getByRole('button', { name: 'Применить' }));
+    await waitFor(() => expect(ui.getByText('Найдено: 3')).toBeTruthy());
+    expect(ui.getByTestId('tab-travel-card-110')).toBeTruthy();
+    expect(ui.getByTestId('tab-travel-card-112')).toBeTruthy();
+    expect(ui.queryByTestId('tab-travel-card-113')).toBeNull();
+    expect(ui.queryByTestId('tab-travel-card-1')).toBeNull();
+    await fireEvent.press(ui.getByRole('button', { name: 'Сбросить' }));
+    expect(ui.getByTestId('tab-travel-card-1')).toBeTruthy();
+    expect(ui.queryByTestId('tab-travel-card-110')).toBeNull();
+  });
+
+  it('can return to the previous filtered page when the server returns 404 after rows shrink', async () => {
+    const row = { id: 100, name: 'Łódź', slug: 'trip-100', viewed_at: '2026-02-01T12:00:00Z' };
+    mockFetchHistoryPage.mockResolvedValueOnce({ rows: [row], count: 21, hasNext: true })
+      .mockRejectedValueOnce(Object.assign(new Error('Invalid page'), { status: 404 }))
+      .mockResolvedValueOnce({ rows: [row], count: 1, hasNext: false });
+    jest.useRealTimers();
+    const ui = await render(<HistoryScreen />);
+    await ui.findByTestId('tab-travel-card-1');
+    await fireEvent.changeText(ui.getByLabelText('Название маршрута'), 'Łódź');
+    await fireEvent.press(ui.getByRole('button', { name: 'Применить' }));
+    await waitFor(() => expect(ui.getByText('Найдено: 21')).toBeTruthy());
+    await fireEvent.press(ui.getByRole('button', { name: 'Далее' }));
+    await waitFor(() => expect(ui.getByText('Не удалось загрузить историю.')).toBeTruthy());
+    expect(ui.queryByText('Найдено: 21')).toBeNull();
+    await fireEvent.press(ui.getByRole('button', { name: 'Назад' }));
+    await waitFor(() => expect(ui.getByText('Найдено: 1')).toBeTruthy());
+    expect(mockFetchHistoryPage.mock.calls.map(call => call[2])).toEqual([1, 2, 1]);
+    expect(mockFetchHistoryPage.mock.calls.every(call => call[1].search === 'Łódź')).toBe(true);
+  });
+
 });

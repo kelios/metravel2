@@ -14,6 +14,7 @@ module.exports = [
       "duration_min": 100,
       "difficulty": "easy",
       "tags": [
+        "first-visit",
         "art",
         "culture",
         "history",

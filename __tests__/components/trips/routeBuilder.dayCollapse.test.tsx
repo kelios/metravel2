@@ -307,3 +307,39 @@ describe('RouteBuilder: свёртка дней у участника поезд
     expect(lastMapProps().focusIndices?.indices).toEqual(dayIndices(4))
   })
 })
+
+
+test('#4648 17-day picker jumps without expanding, changing map filter, or reordering', async () => {
+  const route = largeRoute()
+  const { getByTestId, queryByTestId } = await renderBuilder(route, 'mapFirst')
+  await fireEvent.press(getByTestId('route-builder-day-picker'))
+  await fireEvent.press(getByTestId('route-builder-jump-day-17'))
+  expect(queryByTestId('route-builder-day-options')).toBeNull()
+  expect(getByTestId('route-builder-day-toggle-17').props.accessibilityState.expanded).toBe(false)
+  await fireEvent.press(getByTestId('route-builder-day-picker'))
+  expect(getByTestId('route-builder-jump-day-17').props.accessibilityState.selected).toBe(true)
+  expect(lastMapProps().focusIndices).toBeNull()
+  expect(route.map(point => point.id)).toEqual(largeRoute().map(point => point.id))
+})
+
+
+test('#4685 matches identical stop names with distinct day and ordinal, opens exact day only', async () => {
+  const route = largeRoute()
+  route[0].name = 'Cafe'; route[60].name = 'Cafe'
+  const { getByTestId, queryByTestId } = await renderBuilder(route, 'mapFirst')
+  await fireEvent.changeText(getByTestId('route-builder-find-stop'), 'cAFE')
+  const first = getByTestId('route-builder-stop-result-0')
+  const last = getByTestId('route-builder-stop-result-60')
+  expect(first.props.accessibilityLabel).not.toEqual(last.props.accessibilityLabel)
+  await fireEvent.press(last)
+  expect(queryByTestId('route-builder-stop-results')).toBeNull()
+  expect(getByTestId('route-builder-day-toggle-17').props.accessibilityState.expanded).toBe(true)
+  expect(getByTestId('route-builder-day-toggle-1').props.accessibilityState.expanded).toBe(false)
+  expect(getByTestId('route-builder-point-60')).toBeTruthy()
+  expect(lastMapProps().focusIndices).toBeNull()
+  await fireEvent.changeText(getByTestId('route-builder-find-stop'), 'No such stop')
+  expect(getByTestId('route-builder-no-stop-results')).toBeTruthy()
+  await fireEvent.press(getByTestId('route-builder-clear-stop'))
+  expect(queryByTestId('route-builder-no-stop-results')).toBeNull()
+  expect(getByTestId('route-builder-point-60')).toBeTruthy()
+})

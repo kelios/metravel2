@@ -17,7 +17,7 @@ module.exports = [
             lng: 26.0641,
             duration_min: 90,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'citywalk', 'castle', 'architecture', 'river'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'castle', 'architecture', 'river'],
             pet_friendly: true,
         },
         storage_key: 'quest_lubcha_castle_revival_v1',

@@ -29,6 +29,7 @@ const mockApiClientPut = jest.fn()
 const mockApiClientUploadFormData = jest.fn()
 const mockApiClientRequest = jest.fn()
 const mockApiClientDelete = jest.fn()
+const mockCaptureCatalogMatchScope = jest.fn()
 
 jest.mock('@/utils/secureStorage', () => ({
   getSecureItem: (...args: any[]) => mockGetSecureItem(...args),
@@ -76,6 +77,8 @@ jest.mock('@/utils/sanitizeRichText', () => ({
 jest.mock('@/utils/logger', () => ({
   devError: (...args: any[]) => mockDevError(...args),
 }))
+
+jest.mock('@/utils/catalogMatchScope', () => ({ captureCatalogMatchScope: () => mockCaptureCatalogMatchScope() }))
 
 jest.mock('@/api/client', () => ({
   apiClient: {
@@ -556,6 +559,23 @@ describe('api/misc', () => {
 
     expect(result).toEqual([])
     expect(mockSafeJsonParse).not.toHaveBeenCalled()
+  })
+
+  it('scoped photo upload uses the captured verified owner and separate real dispatch callback', async () => {
+    mockGetSecureItem.mockResolvedValue('token');
+    const form = new FormData();
+    let current = true;
+    const assertCurrent = jest.fn(() => { if (!current) throw Object.assign(new Error('retired'), { name: 'AbortError' }) });
+    mockCaptureCatalogMatchScope.mockReturnValueOnce({ owner: '7', assertCurrent });
+    const onDispatch = jest.fn();
+    mockApiClientUploadFormData.mockImplementationOnce(async (_path, _data, _progress, _method, _timeout, options) => {
+      expect(options).toMatchObject({ retryAuth: false, retryTransient: false, expectedOwner: '7' });
+      options.assertCurrent(); options.beforeDispatch(); current = false;
+      return { url: '/media/fixture.png' };
+    });
+    await expect(uploadImage(form, undefined, { isCurrent: () => true, onDispatch })).rejects.toMatchObject({ name: 'AbortError' });
+    expect(onDispatch).toHaveBeenCalledTimes(1);
+    expect(mockApiClientUploadFormData).toHaveBeenCalledTimes(1);
   })
 
   it('uploadImage throws error text on non-200 responses', async () => {

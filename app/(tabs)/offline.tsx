@@ -23,7 +23,12 @@ import { webTouchScrollStyle } from '@/utils';
 import { translate as i18nT } from '@/i18n';
 import { routeMetadata } from '@/utils/seoRoutes/routeMetadata';
 import { prepareTravelOfflineOpen } from '@/components/offline/prepareTravelOfflineOpen';
-import { getSavedTravelPhotoCount } from '@/services/offline/offlineCatalog';
+import { canClearTemporaryOfflineSafely, getSavedTravelPhotoCount } from '@/services/offline/offlineCatalog';
+import { canClearTemporaryOffline, getOfflineLibrarySort, measuredOfflineBytes, offlineBytes,
+  offlineStorageBreakdown, setOfflineLibrarySort, sortOfflinePackages, type OfflineLibrarySort } from '@/services/offline/offlineLibraryView';
+import { readAvailableOfflineStorageBytes } from '@/services/offline/offlineStorageSpace';
+import { getAuthSessionGeneration, useAuthStore } from '@/stores/authStore';
+import { getSessionWriteMark } from '@/utils/authTokenStore';
 
 type Filter = 'all' | 'open-tab' | OfflineContentType;
 const itemAction = (label: string, title: string) => ({
@@ -41,6 +46,14 @@ const FILTERS: Array<{ value: Filter; labelKey: 'all' | 'openTabRequired' | 'tra
   { value: 'game', labelKey: 'games' },
   { value: 'map-region', labelKey: 'maps' },
 ];
+
+const SAVE_CATALOGS = [
+  { type: 'travel', route: '/search', labelKey: 'travels' },
+  { type: 'article', route: '/articles', labelKey: 'articles' },
+  { type: 'quest', route: '/quests', labelKey: 'quests' },
+  { type: 'game', route: '/games', labelKey: 'games' },
+  { type: 'map-region', route: '/map', labelKey: 'maps' },
+] as const;
 
 // Local title filtering does not use catalog quest-query rules or requests.
 // A Polish Ł does not decompose under NFD, so fold it explicitly for titles.
@@ -62,10 +75,10 @@ export default function OfflineLibraryScreen() {
   const { userId } = useAuth();
   const {
     items,
-    summary,
     operations,
     isLoading,
     remove,
+    removeTemporary,
     setPinned,
     cancelOperation,
     retryOperation,
@@ -73,6 +86,32 @@ export default function OfflineLibraryScreen() {
   } = useOfflineCatalog(userId);
   const [filter, setFilter] = useState<Filter>('all');
   const [packageMenuKey, setPackageMenuKey] = useState<string | null>(null);
+  const storage = offlineStorageBreakdown(items);
+  const [availableBytes, setAvailableBytes] = useState<number | null | undefined>(undefined);
+  useEffect(() => {
+    if (!isFocused || isLoading) return;
+    let current = true;
+    setAvailableBytes(undefined);
+    void readAvailableOfflineStorageBytes().then(bytes => { if (current) setAvailableBytes(bytes); });
+    return () => { current = false; };
+  }, [isFocused, isLoading, storage.total.bytes, storage.total.unknown, items.length]);
+  const [sort, setSort] = useState(getOfflineLibrarySort);
+  const [clearing, setClearing] = useState(false);
+  const [clearNotice, setClearNotice] = useState(false);
+  const bulkLock = useRef(false);
+  const focusRef = useRef(isFocused);
+  focusRef.current = isFocused;
+  const bulkConfirmation = useRef<AbortController | null>(null);
+  useEffect(() => {
+    focusRef.current = isFocused;
+    setClearNotice(false);
+    if (!bulkLock.current) setClearing(false);
+    return () => { focusRef.current = false; bulkConfirmation.current?.abort(); };
+  }, [isFocused, userId]);
+  const changeSort = (next: OfflineLibrarySort) => {
+    setOfflineLibrarySort(next);
+    setSort(next);
+  };
   const isWeb = Platform.OS === 'web';
   const [travelReaderState, setTravelReaderState] = useState<'loading' | 'ready' | 'failed'>(Platform.OS === 'web' ? 'loading' : 'ready');
   const [titleQuery, setTitleQuery] = useState('');
@@ -109,7 +148,7 @@ export default function OfflineLibraryScreen() {
     if (Platform.OS === 'web' && hasSavedTravel) void prepareTravelReader();
   }, [hasSavedTravel, prepareTravelReader]);
 
-  const operationKeys = useMemo(() => new Set(operations.map((item) => item.key)), [operations]);
+  const operationKeys = useMemo(() => new Set(operations.filter(item => item.errorCode !== 'OFFLINE_OPERATION_INTERRUPTED' && item.errorCode !== 'OFFLINE_JOURNAL_CLEANUP_FAILED').map((item) => item.key)), [operations]);
   const matchingPackages = useMemo(
     () => {
       if (filter === 'all') return items;
@@ -125,12 +164,15 @@ export default function OfflineLibraryScreen() {
   const filteredOperations = operations.filter(
     (item) => (filter === 'all' || item.type === filter) && matchesTitle(item),
   );
-  const pinned = filtered.filter((item) => item.pinned);
-  const recent = filtered.filter((item) => !item.pinned);
+  const pinned = sortOfflinePackages(filtered.filter((item) => item.pinned), sort);
+  const recent = sortOfflinePackages(filtered.filter((item) => !item.pinned), sort);
+  const temporary = items.filter(item => canClearTemporaryOffline(item) && !operationKeys.has(item.key));
+  const sizeLabel = (size: ReturnType<typeof offlineBytes>) => size.unknown
+    ? t(isWeb ? 'offline:webPartialBytes' : 'offline:partialBytes', { size: formatFileSize(size.bytes), count: formatInteger(size.unknown) })
+    : formatFileSize(size.bytes);
   // Active operations are shown separately; they do not add another package to the count.
   const packageCount = searchedPackages.length;
-  const packageBytes = filter === 'all' && !hasTitleQuery ? summary.bytes
-    : searchedPackages.reduce((total, item) => total + Math.max(0, item.bytes), 0);
+  const packageBytes = filter === 'all' && !hasTitleQuery ? storage.total : offlineBytes(searchedPackages);
   const objectLabel = translatePlural('offline:objectNoun', packageCount);
   const isFilteredEmpty = filter !== 'all' && (items.length > 0 || operations.length > 0);
   const filterLabels = useMemo(() => ({
@@ -156,6 +198,42 @@ export default function OfflineLibraryScreen() {
       else await remove(item.key);
     }
   }, [remove, t]);
+
+  const handleClearTemporary = async () => {
+    if (bulkLock.current || isLoading || !temporary.length || !canClearTemporaryOfflineSafely()) return;
+    const generation = getAuthSessionGeneration();
+    const mark = getSessionWriteMark();
+    const owner = userId ?? null;
+    const isCurrent = () => {
+      const auth = useAuthStore.getState();
+      return focusRef.current && (auth.userId ?? null) === owner
+        && auth.isAuthenticated === Boolean(owner)
+        && getAuthSessionGeneration() === generation && getSessionWriteMark() === mark;
+    };
+    if (!isCurrent()) return;
+    const confirmation = new AbortController();
+    bulkConfirmation.current = confirmation;
+    bulkLock.current = true;
+    setClearing(true);
+    setClearNotice(false);
+    try {
+      if (!await confirmAction({
+        title: t('offline:clearTemporaryTitle'),
+        message: t('offline:clearTemporaryDescription', {
+          count: formatInteger(temporary.length), size: sizeLabel(offlineBytes(temporary)),
+        }),
+        confirmText: t('offline:remove'), cancelText: t('offline:cancel'), signal: confirmation.signal,
+      }) || confirmation.signal.aborted || !isCurrent()) return;
+      const count = await removeTemporary(temporary, owner, () => !confirmation.signal.aborted && isCurrent());
+      if (isCurrent()) setClearNotice(count !== temporary.length);
+    } catch {
+      if (isCurrent()) setClearNotice(true);
+    } finally {
+      bulkLock.current = false;
+      bulkConfirmation.current = null;
+      if (focusRef.current) setClearing(false);
+    }
+  };
 
   const renderPhotoSummary = (item: OfflinePackageManifest) => {
     const photoCount = getSavedTravelPhotoCount(item);
@@ -190,7 +268,7 @@ export default function OfflineLibraryScreen() {
                   {isWeb
                     ? t('offline:openTabRequired')
                     : item.pinned ? t('offline:availableOffline') : t('offline:recentAvailable')}
-                  {' · '}{formatFileSize(item.bytes)}
+                  {' · '}{measuredOfflineBytes(item) === null ? t('offline:unknownBytes') : formatFileSize(item.bytes)}
                 </Text>
               ) : (
                 <Text style={[styles.cardMeta, item.status === 'failed' && { color: colors.danger }]}>
@@ -277,6 +355,17 @@ export default function OfflineLibraryScreen() {
     );
   };
 
+  // Empty-category actions are ordinary push navigation, never downloads.
+  // The existing filter remains selected when returning on the same stack.
+  const emptyCatalogActions = hasTitleQuery ? [] : SAVE_CATALOGS
+    .filter(catalog => (!isWeb || catalog.type !== 'game') &&
+      (filter === 'all' || filter === 'open-tab' || catalog.type === filter))
+    .map(catalog => ({
+      label: t('offline:browseCategory', { category: filterLabels[catalog.labelKey] }),
+      testID: `offline-browse-${catalog.type}`,
+      onPress: () => router.push(catalog.route as Href),
+    }));
+
   const renderOperations = () => {
     if (!filteredOperations.length) return null;
     return (
@@ -295,9 +384,13 @@ export default function OfflineLibraryScreen() {
               <Text style={styles.cardTitle} numberOfLines={2}>{operation.title}</Text>
               <Text style={[styles.cardMeta, operation.status === 'failed' && { color: colors.danger }]}>
                 {operation.status === 'failed'
-                  ? operation.errorCode === 'OFFLINE_STORAGE_FULL'
-                    ? t('offline:storageFull')
-                    : t('offline:saveFailed')
+                  ? operation.errorCode === 'OFFLINE_OPERATION_INTERRUPTED'
+                    ? t('offline:downloadInterrupted')
+                    : operation.errorCode === 'OFFLINE_JOURNAL_CLEANUP_FAILED'
+                      ? t('offline:journalCleanupFailed')
+                      : operation.errorCode === 'OFFLINE_STORAGE_FULL'
+                      ? t('offline:storageFull')
+                      : t('offline:saveFailed')
                   : t('offline:progress', {
                     done: formatInteger(operation.done),
                     total: formatInteger(operation.total),
@@ -306,10 +399,14 @@ export default function OfflineLibraryScreen() {
               <ButtonGroup style={styles.actions}>
                 {operation.status === 'failed' ? (
                   <Button
-                    {...itemAction(t('offline:retry'), operation.title)}
+                    {...itemAction(t(operation.errorCode === 'OFFLINE_OPERATION_INTERRUPTED' ? 'offline:continueDownload' : 'offline:retry'), operation.title)}
                     variant="secondary"
                     onPress={() => {
-                      void retryOperation(operation.key).catch(() => undefined);
+                      if (operation.errorCode === 'OFFLINE_OPERATION_INTERRUPTED') {
+                        router.push(operation.route as Href);
+                      } else {
+                        void retryOperation(operation.key).catch(() => undefined);
+                      }
                     }}
                   />
                 ) : (
@@ -319,9 +416,9 @@ export default function OfflineLibraryScreen() {
                     onPress={() => cancelOperation(operation.key)}
                   />
                 )}
-                {operation.status === 'failed' ? (
+                {operation.status === 'failed' && operation.errorCode !== 'OFFLINE_JOURNAL_CLEANUP_FAILED' ? (
                   <Button
-                    {...itemAction(t('offline:remove'), operation.title)}
+                    {...itemAction(t(operation.errorCode === 'OFFLINE_OPERATION_INTERRUPTED' ? 'offline:cancel' : 'offline:remove'), operation.title)}
                     variant="danger-outline"
                     onPress={() => clearOperation(operation.key)}
                   />
@@ -375,20 +472,38 @@ export default function OfflineLibraryScreen() {
               {t('offline:summary', {
                 count: formatInteger(packageCount),
                 objects: objectLabel,
-                size: formatFileSize(packageBytes),
+                size: sizeLabel(packageBytes),
               })}
             </Text>
           </View>
           <View style={styles.storageBadge}>
             <Feather name="hard-drive" size={16} color={colors.textMuted} />
-            <Text style={styles.storageText}>{t('offline:storage', { size: formatFileSize(summary.bytes) })}</Text>
+            <Text style={styles.storageText}>{isLoading ? t('offline:loading') : t(isWeb ? 'offline:webAccountedStorage' : 'offline:storage', { size: sizeLabel(storage.total) })}</Text>
           </View>
         </View>
 
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
+        {!isLoading && <View style={styles.section} testID="offline-storage-breakdown">
+          <Text style={styles.cardMeta}>{t('offline:pinnedBytes', { size: sizeLabel(storage.pinned) })}</Text>
+          <Text style={styles.cardMeta}>{t('offline:temporaryBytes', { size: sizeLabel(storage.recent) })}</Text>
+          <Text style={styles.cardMeta}>{t('offline:mapBytes', { size: sizeLabel(storage.maps) })}</Text>
+          <Text style={styles.cardMeta} testID="offline-available-storage">{availableBytes === undefined
+            ? t('offline:checkingSpace')
+            : availableBytes === null ? t('offline:spaceUnavailable')
+              : t(isWeb ? 'offline:webAvailableSpace' : 'offline:nativeAvailableSpace', { size: formatFileSize(availableBytes) })}</Text>
+          <Text style={styles.cardMeta}>{t(isWeb ? 'offline:webSpaceExplanation' : 'offline:nativeSpaceExplanation')}</Text>
+          {temporary.length > 0 && (canClearTemporaryOfflineSafely()
+            ? <Button label={t('offline:clearTemporary')} size="sm" variant="danger-outline"
+                loading={clearing} onPress={() => { void handleClearTemporary(); }} />
+            : <Text style={styles.cardMeta}>{t('offline:clearTemporaryUnsupported')}</Text>)}
+          {clearNotice && <Text style={styles.cardMeta} accessibilityRole="alert">{t('offline:clearTemporaryIncomplete')}</Text>}
+        </View>}
+
+        <ScrollView testID="offline-category-filters" horizontal showsHorizontalScrollIndicator style={styles.filterScroll} contentContainerStyle={styles.filters}>
           {FILTERS.filter((item) => isWeb ? item.value !== 'game' : item.value !== 'open-tab').map((item) => (
             <Chip
               key={item.value}
+              testID={`offline-filter-${item.value}`}
+              style={styles.filterChip}
               label={filterLabels[item.labelKey]}
               selected={filter === item.value}
               onPress={() => setFilter(item.value)}
@@ -396,6 +511,11 @@ export default function OfflineLibraryScreen() {
           ))}
         </ScrollView>
 
+        {items.length > 0 && <View style={styles.actions}>
+          <Text style={styles.cardMeta}>{t('offline:sortWithinSections')}</Text>
+          <Chip label={t('offline:sortRecent')} selected={sort === 'recent'} onPress={() => changeSort('recent')} />
+          <Chip label={t('offline:sortSize')} selected={sort === 'size'} onPress={() => changeSort('size')} />
+        </View>}
         {items.length > 0 || operations.length > 0 || titleQuery ? (
           <View style={styles.titleSearch}>
             <Feather name="search" size={18} color={colors.textMuted} />
@@ -442,6 +562,9 @@ export default function OfflineLibraryScreen() {
             title={t(hasTitleQuery ? 'offline:searchEmptyTitle' : isFilteredEmpty ? 'offline:filteredEmptyTitle' : 'offline:emptyTitle')}
             description={t(hasTitleQuery ? 'offline:searchEmptyDescription' : isFilteredEmpty ? 'offline:filteredEmptyDescription' : 'offline:emptyDescription')}
             variant="empty"
+            action={emptyCatalogActions[0]}
+            secondaryAction={emptyCatalogActions[1]}
+            moreActions={emptyCatalogActions.slice(2)}
           />
         ) : (
           <>
@@ -483,7 +606,9 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) => StyleSheet.
     backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border,
   },
   storageText: { color: colors.textMuted, fontSize: 12, fontWeight: '600' },
-  filters: { gap: DESIGN_TOKENS.spacing.sm, paddingRight: DESIGN_TOKENS.spacing.lg },
+  filterScroll: { flexGrow: 0, flexShrink: 0 },
+  filters: { alignItems: 'center', gap: DESIGN_TOKENS.spacing.sm, paddingRight: DESIGN_TOKENS.spacing.lg, paddingVertical: 2 },
+  filterChip: { flexShrink: 0, alignSelf: 'center', minHeight: Platform.OS === 'android' ? 48 : 44, paddingVertical: 6 },
   titleSearch: {
     flexDirection: 'row', alignItems: 'center', gap: DESIGN_TOKENS.spacing.xs, minHeight: 48,
     backgroundColor: colors.surface, borderRadius: DESIGN_TOKENS.radii.lg,

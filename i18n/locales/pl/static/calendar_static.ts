@@ -1,4 +1,12 @@
 export const calendarStaticResources = {
+  "export.confirmedOnly": "Można wyeksportować tylko podróże z podaną datą. Wpisy bez daty nie są uwzględniane.",
+  "export.open": "Wybierz podróże do eksportu",
+  "export.close": "Zamknij wybór podróży",
+  "export.selected": "Wybrano: {{total}}",
+  "export.localFile": "Zostanie pobrany plik .ics. Otwórz go w swoim kalendarzu i potwierdź import.",
+  "export.download": "Pobierz .ics",
+  "export.failed": "Nie udało się pobrać pliku kalendarza.",
+  "currentMonth": "Bieżący miesiąc",
   "empty.visited.action": "Znajdź podróż",
   "empty.planned.action": "Znajdź trasę",
   "empty.wishlist.action": "Znajdź trasy",

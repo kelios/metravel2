@@ -4,6 +4,7 @@ import { render, screen, fireEvent } from '@testing-library/react-native';
 import { ThemeProvider } from '@/hooks/useTheme';
 import RenderTravelItem from '@/components/listTravel/RenderTravelItem';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { i18n } from '@/i18n';
 
 const mockRouterPush = router.push as jest.Mock;
 
@@ -91,6 +92,22 @@ describe('RenderTravelItem Component', () => {
     expect(screen.getAllByText('Test Travel')[0]).toBeTruthy();
     // Note: Test User and Россия may not be rendered in the current component structure
     expect(screen.getByTestId('travel-card-test-travel')).toBeTruthy();
+  });
+
+  it('does not memoize away newly declared card language metadata (#4629)', async () => {
+    await i18n.changeLanguage('pl');
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const tree = (content_locale?: string) => <QueryClientProvider client={client}><ThemeProvider>
+      <RenderTravelItem item={{ ...mockTravel, content_locale }} showAuthoredLocale />
+    </ThemeProvider></QueryClientProvider>;
+    try {
+      const view = await render(tree());
+      expect(view.getByTestId('card-authored-locale').props.children).toBe('Język artykułu jest nieznany.');
+      await view.rerender(tree('ru'));
+      expect(view.getByTestId('card-authored-locale').props.children).toBe('Język artykułu: Rosyjski.');
+      await view.rerender(tree('pl'));
+      expect(view.queryByTestId('card-authored-locale')).toBeNull();
+    } finally { await i18n.changeLanguage('ru'); client.clear(); }
   });
 
   it('renders mobile version correctly', async () => {

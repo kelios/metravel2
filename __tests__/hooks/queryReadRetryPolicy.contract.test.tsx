@@ -4,9 +4,11 @@ import ts from 'typescript'
 import { QueryClient, QueryObserver } from '@tanstack/react-query'
 import { readRetryOnce, readRetryTwice, stravaReadRetryOnce } from '@/utils/queryRetryPolicy'
 
-// The 53 existing overrides: dropping a binding must not shrink the matrix.
+// 52 direct canonical read overrides plus one legacy gear branch retain the
+// bounded read policy. The two private trip-chat reads and scoped gear branch
+// explicitly refuse replay under a retired owner.
 const owners: Array<[string, number]> = [
-  ['app/(tabs)/user/[id].tsx', 1],
+  ['app/(tabs)/user/[id].tsx', 3],
   ['components/auth/TermsReacceptGate.tsx', 1],
   ['components/travel/RelatedTravelActionStack.tsx', 1],
   ['hooks/map/useMapPlaceSources.ts', 1],
@@ -27,7 +29,6 @@ const owners: Array<[string, number]> = [
   ['hooks/useTelegramLinkApi.ts', 1],
   ['hooks/useTravelDetails.ts', 1],
   ['hooks/useTravelsForQuest.ts', 1],
-  ['hooks/useTripChatApi.ts', 2],
   ['hooks/useTripGearApi.ts', 1],
   ['hooks/useTripTelegramGroupApi.ts', 1],
   ['hooks/useUserProfile.ts', 1],
@@ -36,7 +37,17 @@ const owners: Array<[string, number]> = [
 ]
 const policies = { readRetryOnce, readRetryTwice, stravaReadRetryOnce }
 type PolicyName = keyof typeof policies
-type WiredOption = { file: string; ordinal: number; policy: PolicyName }
+const gearFile = 'hooks/useTripGearApi.ts'
+type WiredOption = { file: string; ordinal: number; policy: PolicyName; branch: 'direct' | 'legacy-gear' }
+
+function isLegacyGearBranch(node: ts.Expression): node is ts.ConditionalExpression {
+  return ts.isConditionalExpression(node)
+    && ts.isBinaryExpression(node.condition)
+    && ts.isIdentifier(node.condition.left) && node.condition.left.text === 'scope'
+    && node.condition.operatorToken.kind === ts.SyntaxKind.EqualsEqualsEqualsToken
+    && ts.isIdentifier(node.condition.right) && node.condition.right.text === 'undefined'
+    && node.whenFalse.kind === ts.SyntaxKind.FalseKeyword
+}
 
 function readBindings(file: string): WiredOption[] {
   const tree = ts.createSourceFile(file,
@@ -54,9 +65,16 @@ function readBindings(file: string): WiredOption[] {
   }
   const result: WiredOption[] = []
   const visit = (node: ts.Node) => {
-    if (ts.isPropertyAssignment(node) && node.name.getText(tree) === 'retry'
-      && ts.isIdentifier(node.initializer) && imports.has(node.initializer.text)) {
-      result.push({ file, ordinal: result.length + 1, policy: imports.get(node.initializer.text)! })
+    if (ts.isPropertyAssignment(node) && node.name.getText(tree) === 'retry') {
+      const initializer = node.initializer
+      const conditionalGear = file === gearFile && isLegacyGearBranch(initializer)
+        && ts.isObjectLiteralExpression(node.parent) && ts.isCallExpression(node.parent.parent)
+        && node.parent.parent.expression.getText(tree) === 'useQuery'
+      const binding = conditionalGear ? initializer.whenTrue : initializer
+      if (ts.isIdentifier(binding) && imports.has(binding.text)) {
+        result.push({ file, ordinal: result.length + 1, policy: imports.get(binding.text)!,
+          branch: conditionalGear ? 'legacy-gear' : 'direct' })
+      }
     }
     ts.forEachChild(node, visit)
   }
@@ -66,8 +84,12 @@ function readBindings(file: string): WiredOption[] {
 
 const wired = owners.flatMap(([file]) => readBindings(file))
 
-it('keeps all 53 actual source overrides wired to their canonical imports and old maxima', () => {
+it('keeps all 52 direct and one legacy gear read wired to their canonical imports and old maxima', () => {
   expect(wired).toHaveLength(53)
+  expect(wired.filter(entry => entry.branch === 'direct')).toHaveLength(52)
+  expect(wired.filter(entry => entry.branch === 'legacy-gear')).toEqual([
+    { file: gearFile, ordinal: 1, policy: 'readRetryTwice', branch: 'legacy-gear' },
+  ])
   for (const [file, count] of owners) {
     const entries = wired.filter((entry) => entry.file === file)
     expect(entries).toHaveLength(count)
@@ -126,4 +148,74 @@ describe.each(wired)('$file read override $ordinal ($policy)', ({ policy }) => {
     expect(await failedCalls(Object.assign(new Error('Upstream timeout'), { status: 503 })))
       .toBe(policy === 'stravaReadRetryOnce' ? 1 : maximum)
   })
+})
+
+
+it('requires exactly two explicit no-replay owner-scoped trip chat query bindings', () => {
+  const file='hooks/useTripChatApi.ts'
+  const tree=ts.createSourceFile(file,fs.readFileSync(path.resolve(__dirname,'../..',file),'utf8'),ts.ScriptTarget.Latest,true)
+  const queries: string[]=[]
+  const visit=(node:ts.Node)=>{
+    if (ts.isCallExpression(node) && node.expression.getText(tree)==='useQuery') queries.push(node.getText(tree))
+    ts.forEachChild(node,visit)
+  }
+  visit(tree)
+  expect(queries).toHaveLength(2)
+  for(const query of queries) {
+    expect(query).toContain('retry: false')
+    expect(query).toContain('requireScope(viewLease, signal)')
+    expect(query).toContain('expectedOwner: scope.owner')
+  }
+})
+
+it('disables automatic replay for both unavailable and active owner-scoped gear, retaining legacy retry', async () => {
+  const tree = ts.createSourceFile(gearFile,
+    fs.readFileSync(path.resolve(__dirname, '../..', gearFile), 'utf8'), ts.ScriptTarget.Latest, true)
+  const queries: ts.ObjectLiteralExpression[] = []
+  const visit = (node: ts.Node) => {
+    if (ts.isCallExpression(node) && node.expression.getText(tree) === 'useQuery'
+      && node.arguments.length === 1 && ts.isObjectLiteralExpression(node.arguments[0])) {
+      queries.push(node.arguments[0])
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(tree)
+  expect(queries).toHaveLength(1)
+  const assignment = queries[0].properties.find((node): node is ts.PropertyAssignment =>
+    ts.isPropertyAssignment(node) && node.name.getText(tree) === 'retry')
+  expect(assignment).toBeDefined()
+  if (!assignment || !isLegacyGearBranch(assignment.initializer)) throw new Error('Missing exact legacy/scoped gear retry branch')
+  expect(assignment.initializer.whenTrue.getText(tree)).toBe('readRetryTwice')
+  const query = queries[0].getText(tree)
+  expect(query).toContain('scope === null')
+  expect(query).toContain("name: 'AbortError'")
+  expect(query).toContain('scope === undefined || Boolean(scope?.isCurrent())')
+  expect(query.match(/scope\.beforeFetch\(\)/g)).toHaveLength(2)
+  expect(query).toContain('fetchTripGear(tripId as number | string, scope, signal)')
+
+  // Real scheduler: a scoped branch must not repeat even otherwise retryable
+  // transport failures. The canonical legacy branch is exercised above.
+  jest.useFakeTimers()
+  try {
+    for (const error of [new TypeError('Failed to fetch'),
+      Object.assign(new Error('Upstream timeout'), { status: 502 }),
+      Object.assign(new Error('Upstream timeout'), { status: 503 })]) {
+      const client = new QueryClient()
+      const queryFn = jest.fn(async () => { throw error })
+      const observer = new QueryObserver(client, {
+        queryKey: ['owner-scoped-gear-retry'], queryFn, retry: false,
+      })
+      const unsubscribe = observer.subscribe(() => undefined)
+      try {
+        await jest.advanceTimersByTimeAsync(4000)
+        expect(queryFn).toHaveBeenCalledTimes(1)
+        expect(observer.getCurrentResult().isError).toBe(true)
+        expect(observer.getCurrentResult().error).toBe(error)
+      } finally {
+        unsubscribe()
+        observer.destroy()
+        client.clear()
+      }
+    }
+  } finally { jest.useRealTimers() }
 })

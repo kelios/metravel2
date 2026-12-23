@@ -17,7 +17,7 @@ module.exports = [
             lng: 23.3250,
             duration_min: 140,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'citywalk', 'religion', 'architecture', 'culture'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'religion', 'architecture', 'culture'],
             pet_friendly: true,
         },
         storage_key: 'quest_sofia_serdica_underfoot_v1',

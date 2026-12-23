@@ -3,7 +3,7 @@
  * limit / unavailable, «Вставить» в пустое поле без вопроса и «Заменить» с подтверждением.
  */
 import React from 'react'
-import { fireEvent, render, waitFor } from '@testing-library/react-native'
+import { act, fireEvent, render, waitFor } from '@testing-library/react-native'
 
 import { AuthorDraftError } from '@/api/aiAssist/authorDraft'
 import { AI_AUTHOR_DRAFT_TRIP_MIN_TEXT_CHARS } from '@/api/aiAssist/policy'
@@ -117,3 +117,19 @@ afterAll(() => {
   if (originalFeatureFlag === undefined) delete process.env.EXPO_PUBLIC_AI_ASSISTANT
   else process.env.EXPO_PUBLIC_AI_ASSISTANT = originalFeatureFlag
 })
+
+it('does not apply an old suggestion if the plan changes while confirmation is open',async()=>{
+  mockRequest.mockReset();mockConfirm.mockReset();
+  mockRequest.mockResolvedValueOnce({variants:['Old plan'],remaining:3});
+  let confirm!:(value:boolean)=>void;mockConfirm.mockImplementationOnce(()=>new Promise(resolve=>{confirm=resolve;}));
+  const onInsert=jest.fn();const props={planText:PLAN,currentValue:'Original',onInsert};
+  const screen=await render(<TripDescriptionDraftPanel {...props}/>);
+  await fireEvent.press(screen.getByTestId('trip-description-draft-suggest'));
+  await waitFor(()=>expect(screen.getByTestId('trip-description-draft-insert-0')).toBeTruthy());
+  await fireEvent.press(screen.getByTestId('trip-description-draft-insert-0'));
+  await waitFor(()=>expect(mockConfirm).toHaveBeenCalledTimes(1));
+  await screen.rerender(<TripDescriptionDraftPanel {...props} planText={PLAN+' Changed'}/>);
+  await act(async()=>{confirm(true);});
+  expect(onInsert).not.toHaveBeenCalled();expect(screen.getByTestId('trip-description-draft-stale')).toBeTruthy();
+  expect(mockRequest).toHaveBeenCalledTimes(1);
+});

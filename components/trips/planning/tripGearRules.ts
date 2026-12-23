@@ -64,3 +64,11 @@ export const gearProgress = (items: TripGearItem[]): GearProgress => {
   const packed = items.filter((item) => item.status === 'packed').length
   return { packed, total: items.length, complete: items.length > 0 && packed === items.length }
 }
+
+/** Export only the explicitly selected gear rows, never the surrounding trip. */
+export function formatGearChecklistText(items: readonly TripGearItem[]): string {
+  const groups = groupGearByCategory([...items])
+  const singleLine = (value: string) => value.replace(/[\r\n\t]+/g, ' ').trim()
+  return groups.map(group => [GEAR_CATEGORY_LABEL[group.category], ...group.items.map(item =>
+    `- ${singleLine(item.title)} — ${GEAR_STATUS_LABEL[item.status]}`)].join('\n')).join('\n\n') + '\n'
+}

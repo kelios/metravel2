@@ -21,7 +21,7 @@ module.exports = [
             lng: 25.907363,
             duration_min: 120,
             difficulty: 'easy',
-            tags: ['legend', 'lake', 'nature', 'mystic'],
+            tags: ['first-visit', 'legend', 'lake', 'nature', 'mystic'],
             pet_friendly: true,
         },
         storage_key: 'quest_svityaz_sunken_city_v1',

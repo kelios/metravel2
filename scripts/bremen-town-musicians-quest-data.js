@@ -15,7 +15,7 @@ module.exports = [
             lng: 8.808650,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['public-walk', 'citywalk', 'fairytale', 'legend', 'history', 'architecture', 'animals', 'unesco', 'culture'],
+            tags: ['first-visit', 'public-walk', 'citywalk', 'fairytale', 'legend', 'history', 'architecture', 'animals', 'unesco', 'culture'],
             pet_friendly: true,
         },
         storage_key: 'quest_bremen_town_musicians_v1',

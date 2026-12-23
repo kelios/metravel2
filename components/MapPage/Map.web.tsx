@@ -489,7 +489,7 @@ const MapPageComponent: React.FC<Props> = (props) => {
     setInitialViewReady(true)
   }, [])
   // Базовая подложка карты всегда светлая (обычный цвет), даже в тёмной теме UI.
-  const { leafletBaseLayerRef, leafletOverlayLayersRef, leafletControlRef } = useMapInstance({
+  const { leafletBaseLayerRef, leafletOverlayLayersRef, leafletControlRef, weatherProvenance } = useMapInstance({
     map: mapInstance,
     L,
     layerStartupReady: initialViewReady,
@@ -514,6 +514,7 @@ const MapPageComponent: React.FC<Props> = (props) => {
     leafletBaseLayerRef,
     leafletOverlayLayersRef,
     leafletControlRef,
+    weatherProvenance,
     onRequestUserLocationFocus: centerOnUserLocation,
   })
 

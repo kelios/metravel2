@@ -14,6 +14,7 @@ const { safeJsonParse } = require('@/utils/safeJsonParse') as {
 };
 
 import { fetchArticles, fetchArticle, fetchArticleBySlug, extractArticleIdFromParam } from '@/api/articles';
+import * as articleOffline from '@/services/offline/articleOfflineAdapter';
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -201,6 +202,11 @@ describe('fetchArticle', () => {
     await expect(fetchArticle(1, { throwOnError: true })).rejects.toThrow();
   });
 
+  it.each([404, 410])('retains the confirmed missing detail status (%s)', async status => {
+    fetchWithTimeout.mockResolvedValue({ ok: false, status, statusText: 'Not Found' });
+    await expect(fetchArticle(999, { throwOnError: true })).rejects.toMatchObject({ status });
+  });
+
   it('returns empty object on network error without throwOnError', async () => {
     fetchWithTimeout.mockRejectedValue(new Error('fail'));
 
@@ -262,6 +268,18 @@ describe('fetchArticleBySlug', () => {
     expect(fetchWithTimeout.mock.calls[1][0]).toContain('/api/articles/11');
   });
 
+  it('returns the exact live article when passive local cache storage rejects, without trying another resolver', async () => {
+    const article = { id: 12, slug: 'cache-failure', name: 'Visible article' };
+    fetchWithTimeout.mockResolvedValueOnce({ ok: true, status: 200 });
+    safeJsonParse.mockResolvedValueOnce({ id: 12, slug: 'cache-failure', item: article });
+    const save = jest.spyOn(articleOffline, 'saveArticleOffline').mockRejectedValueOnce(new Error('OFFLINE_READY_PAYLOAD_UNAVAILABLE'));
+    try {
+      await expect(fetchArticleBySlug('cache-failure', { throwOnError: true })).resolves.toEqual(article);
+      expect(save).toHaveBeenCalledWith(article, { routeParam: 'cache-failure', signal: undefined });
+      expect(fetchWithTimeout).toHaveBeenCalledTimes(1);
+    } finally { save.mockRestore(); }
+  });
+
   it('does not run broad fallback search for canonical 404', async () => {
     fetchWithTimeout
       .mockResolvedValueOnce({ ok: false, status: 404, statusText: 'Not Found' })
@@ -275,4 +293,13 @@ describe('fetchArticleBySlug', () => {
     expect(fetchWithTimeout.mock.calls[0][0]).toContain('/api/articles/resolve-slug/missing-article/');
     expect(fetchWithTimeout.mock.calls[1][0]).toContain('/api/articles/by-slug/missing-article/');
   });
+
+  it.each([404, 410, 503])('preserves actual direct status after resolver reports missing (%s)', async status => {
+    fetchWithTimeout
+      .mockResolvedValueOnce({ ok: false, status: 404, statusText: 'Not Found' })
+      .mockResolvedValueOnce({ ok: false, status, statusText: 'Error' });
+    await expect(fetchArticleBySlug('missing-article', { throwOnError: true })).rejects.toMatchObject({ status });
+    expect(fetchWithTimeout).toHaveBeenCalledTimes(2);
+  });
+
 });

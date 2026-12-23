@@ -1,0 +1,5 @@
+# Weather layer provenance (#4511)
+
+All four existing layers use OpenWeather. Weather Maps 1.0 raster endpoint exposes no documented data timestamp (https://openweathermap.org/api/weathermaps); UI explicitly says time unknown for those layers. The current weather JSON for numerical temperature labels documents `dt` as the provider's calculation time in UTC seconds (https://openweathermap.org/api/current). Keep this separately from local cache receipt time; never use cache TTL/HTTP timestamp as a data timestamp.
+
+The layer panel shows source and actual calculation time or range in UTC of currently rendered numerical labels; any missing/invalid timestamp remains unknown, including mixed availability. For each web map the renderer publishes only times of successful markers in the active settled viewport. For native WebView the renderer acknowledges a versioned aggregate only after applying a label patch, and stale acknowledgements cannot repopulate the reader after disable or reload. No coordinates or per-cell details are included in summary, no additional provider calls, no request endpoint changes, and normal map attribution/logo stays intact.

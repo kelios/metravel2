@@ -69,8 +69,26 @@ describe('versioned Node book renderer artifact', () => {
     expect(records.some((record) => record.path.endsWith('htmlTree.parse5.js'))).toBe(true)
     const packageJson = JSON.parse(fs.readFileSync(path.join(artifact.outDir, 'package.json'), 'utf8'))
     expect(packageJson.dependencies.parse5).toMatch(/^\d+\.\d+\.\d+$/)
-    const lock = fs.readFileSync(path.join(artifact.outDir, 'yarn.lock'), 'utf8')
-    expect(lock).toContain(`"parse5@${packageJson.dependencies.parse5}":`)
+    expect(packageJson.dependencies.htmlparser2).toBe('10.1.0')
+    expect(packageJson.resolutions).toEqual({
+      '**/htmlparser2/domutils': '4.1.0',
+      '**/htmlparser2/domhandler': '6.0.1',
+      '**/htmlparser2/domelementtype': '3.0.0',
+    })
+    expect(packageJson.overrides).toEqual({
+      htmlparser2: { domutils: '4.1.0', domhandler: '6.0.1', domelementtype: '3.0.0' },
+    })
+    const { parse } = require('@yarnpkg/lockfile')
+    const lock = parse(fs.readFileSync(path.join(artifact.outDir, 'yarn.lock'), 'utf8'))
+    const sourceLock = parse(fs.readFileSync(path.join(ROOT, 'yarn.lock'), 'utf8'))
+    const exactSelector = `parse5@${packageJson.dependencies.parse5}`
+    expect(lock.type).toBe('success')
+    expect(sourceLock.type).toBe('success')
+    expect(lock.object[exactSelector]).toMatchObject({
+      version: packageJson.dependencies.parse5,
+      integrity: expect.stringMatching(/^sha512-/),
+    })
+    expect(lock.object[exactSelector]).toEqual(sourceLock.object[exactSelector])
   })
 
   it('ships original license notices and binds the exact upstream parser sources independently of the modified port', () => {
@@ -82,14 +100,21 @@ describe('versioned Node book renderer artifact', () => {
     expect(fs.readFileSync(path.join(artifact.outDir, metadata.licenses[0]), 'utf8')).toContain('MIT')
     expect(fs.readFileSync(path.join(artifact.outDir, metadata.licenses[1]), 'utf8')).toContain('Redistribution')
     const originalRead = fs.readFileSync
-    const parser = path.join(ROOT, 'node_modules/htmlparser2/src/Parser.ts')
+    // The artifact builder resolves installed package roots through realpath.
+    // Linked release worktrees may share node_modules via a directory symlink.
+    const parser = fs.realpathSync(path.join(ROOT, 'node_modules/htmlparser2/src/Parser.ts'))
+    let alteredReads = 0
     const spy = jest.spyOn(fs, 'readFileSync').mockImplementation(((file: fs.PathOrFileDescriptor, ...args: unknown[]) => {
-      if (String(file) === parser) return Buffer.from('changed upstream source')
+      if (String(file) === parser) {
+        alteredReads += 1
+        return Buffer.from('changed upstream source')
+      }
       return (originalRead as (...values: unknown[]) => unknown)(file, ...args)
     }) as typeof fs.readFileSync)
     try {
       expect(() => buildBookRenderer({ root: ROOT, entry, outDir: path.join(scratch, 'changed-upstream') }))
         .toThrow('HTML checkpoint upstream source changed')
+      expect(alteredReads).toBe(1)
       expect(fs.existsSync(path.join(scratch, 'changed-upstream/renderer-manifest.json'))).toBe(false)
     } finally { spy.mockRestore() }
   })

@@ -33,6 +33,10 @@ function minutesCondition({ minutes: { min, max } }: GameActivity): string | nul
   return null
 }
 
+export function gameCatalogDurationLabel(activity: GameActivity): string {
+  return minutesCondition(activity) ?? i18nT('gamesStatic:catalogDurationUnknown')
+}
+
 export type GameConditionKind = 'age' | 'players' | 'minutes'
 
 /** Условия по отдельности — для строки с значками на странице занятия; неизвестное пропускается. */

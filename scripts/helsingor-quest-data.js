@@ -14,7 +14,7 @@ module.exports = [
             lng: 12.6136,
             duration_min: 210,
             difficulty: 'easy',
-            tags: ['citywalk', 'legend', 'history', 'castle', 'architecture', 'culture', 'unesco', 'sea', 'music'],
+            tags: ['first-visit', 'citywalk', 'legend', 'history', 'castle', 'architecture', 'culture', 'unesco', 'sea', 'music'],
             pet_friendly: true,
         },
         storage_key: 'quest_helsingor_sound_toll_v1',

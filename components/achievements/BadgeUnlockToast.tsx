@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { DESIGN_TOKENS } from '@/constants/designSystem';
@@ -11,7 +11,7 @@ import { badgeAwardKey, type SeenAwards } from '@/utils/awardToastSeen';
 import { translate as i18nT } from '@/i18n'
 
 
-const VISIBLE_MS = 4500;
+import { useAnimatedToastVisibility } from '@/components/achievements/useAnimatedToastVisibility';
 
 /**
  * Где живёт сообщение о значке.
@@ -52,8 +52,6 @@ function BadgeUnlockToast({ enabled = true, placement = 'overlay' }: Props) {
   // Очередь нужна таймеру только в потоке: рефетч не должен продлевать overlay.
   const inlineQueue = inline ? recentlyEarned : undefined;
   const [current, setCurrent] = useState<UserBadge | null>(null);
-  const opacity = useRef(new Animated.Value(0)).current;
-  const translateY = useRef(new Animated.Value(-16)).current;
 
   useEffect(() => {
     if (current) return;
@@ -61,37 +59,16 @@ function BadgeUnlockToast({ enabled = true, placement = 'overlay' }: Props) {
     if (next) setCurrent(next);
   }, [recentlyEarned, current, seen]);
 
-  useEffect(() => {
-    if (!current) return;
-    Animated.parallel([
-      Animated.timing(opacity, { toValue: 1, duration: 220, useNativeDriver: true }),
-      Animated.spring(translateY, { toValue: 0, useNativeDriver: true, damping: 14 }),
-    ]).start();
-
-    const timer = setTimeout(() => {
-      if (inline) {
-        const next = takeNextBadge(inlineQueue, seen);
-        if (next) setCurrent(next);
-        return;
-      }
-      Animated.parallel([
-        Animated.timing(opacity, { toValue: 0, duration: 220, useNativeDriver: true }),
-        Animated.timing(translateY, { toValue: -16, duration: 220, useNativeDriver: true }),
-      ]).start(() => setCurrent((shown) => (shown === current ? null : shown)));
-    }, VISIBLE_MS);
-
-    return () => clearTimeout(timer);
-  }, [current, inline, inlineQueue, opacity, seen, translateY]);
-
+  const { opacity, translateY, dismiss } = useAnimatedToastVisibility(current, {
+    onDismiss: shown => setCurrent(value => value === shown ? null : value),
+    onElapsed: inline ? () => {
+      const next = takeNextBadge(inlineQueue, seen);
+      if (next) setCurrent(next);
+    } : undefined,
+    inlineQueue,
+    seen,
+  });
   if (!current) return null;
-
-  // Прерванное угасание тоже зовёт колбэк: убираем только тот значок, который
-  // закрывали, иначе сменивший его следующий пропал бы непоказанным.
-  const dismiss = () => {
-    Animated.timing(opacity, { toValue: 0, duration: 180, useNativeDriver: true }).start(() =>
-      setCurrent((shown) => (shown === current ? null : shown)),
-    );
-  };
 
   const styles = getStyles(colors);
 

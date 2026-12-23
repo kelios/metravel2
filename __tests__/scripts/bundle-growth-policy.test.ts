@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { makeTempDir, removeDir, runNodeCli } from './cli-test-utils'
+import { makeTempDir, removeDir, runNodeCli, runIsolatedGit } from './cli-test-utils'
 
 const {
   MAINTENANCE, GRANT_CAP, MAX_AGE_MS, hash, measurementFingerprint, extractMetrics,
@@ -41,6 +41,24 @@ function fixture() {
   return { policy, reference, anchor, current, identity, variant, isAncestor: (value: string) => /^[ab]{40}$/.test(value), now }
 }
 describe('bounded cumulative bundle growth (#5279)', () => {
+  it('keeps the enrolled baseline, expiry and ordinary grants while adding the exact approved separate migration delta', () => {
+    const f=fixture(), ordinary=evaluateGrowth(f)
+    const newBudget={...budget,eager:{...budget.eager,maxRequests:12}}
+    const current={...f.current,'all.files':ordinary.metrics['all.files'].limit+2}
+    const oldMetrics=ordinary.metrics
+    const migration={oldBudget:budget,newBudget,sha256:h('a'),delta:{'assistant-off':{'total.raw':0,'total.gzip':0,'all.raw':0,'all.gzip':0,'all.files':2}},reports:{'assistant-off':{growth:{metrics:oldMetrics}}}}
+    const args={...f,current,identity:{...f.identity,measurement_fingerprint:measurementFingerprint(newBudget)},budgetMigration:migration}
+    const next=evaluateGrowth(args)
+    expect(next.pass).toBe(true)
+    expect(next.migration_sha256).toBe(h('a'))
+    expect(next.expiry_days).toBe(ordinary.expiry_days)
+    expect(next.metrics['all.files']).toMatchObject({baseline:oldMetrics['all.files'].baseline,reserve:oldMetrics['all.files'].reserve,granted:oldMetrics['all.files'].granted,migration:2,limit:current['all.files']})
+    expect(evaluateGrowth({...args,current:{...current,'all.files':current['all.files']+1}}).pass).toBe(false)
+    expect(()=>evaluateGrowth({...args,budgetMigration:null})).toThrow('reference provenance mismatch')
+    expect(()=>evaluateGrowth({...args,identity:f.identity})).toThrow('migration candidate measurement fingerprint mismatch')
+    const forged={...migration,reports:{'assistant-off':{growth:{metrics:{...oldMetrics,'all.files':{...oldMetrics['all.files'],limit:oldMetrics['all.files'].limit+1}}}}}}
+    expect(()=>evaluateGrowth({...args,budgetMigration:forged})).toThrow('migration previous envelope mismatch')
+  })
   it('uses exact independent cumulative envelopes, not legacy ceilings', () => {
     const f = fixture()
     expect(evaluateGrowth(f).pass).toBe(true)
@@ -88,7 +106,16 @@ describe('bounded cumulative bundle growth (#5279)', () => {
   })
   it('uses the declared source policy for identity while enforcing the active assistant variant rows', () => {
     const root=path.resolve(__dirname,'../..')
-    const declared=JSON.parse(fs.readFileSync(path.join(root,'config/bundle-budget.json'),'utf8'))
+    // This is the enrolled anchor's own identity test, not a candidate
+    // migration test. Once a reviewed release migration changes the declared
+    // candidate budget, reading the working-tree config here would compare
+    // two different eras and correctly fail provenance. Read the actual
+    // anchor's immutable declared policy, not its resolved variant rows.
+    const policy={...loadPolicy(root),context_transitions:[],grants:[]}, variant='assistant-on', anchor=policy.anchors[variant]
+    const recorded=runIsolatedGit(['show',`${anchor.source_sha}:config/bundle-budget.json`],root)
+    expect(recorded.status).toBe(0)
+    const declared=JSON.parse(recorded.stdout)
+    expect(measurementFingerprint(declared)).toBe(anchor.measurement_fingerprint)
     const {resolveEagerRoutePolicy}=require('../../scripts/lib/eagerRouteVariants')
     const selected=resolveEagerRoutePolicy(declared.eager,()=>true)
     const effective={...declared,eager:selected.policy}
@@ -101,7 +128,6 @@ describe('bounded cumulative bundle growth (#5279)', () => {
     // The identity under test is the anchor's own: reviewed context transitions (#5300) have their own suite.
     // This anchor-local identity exercise intentionally excludes later grants
     // and transitions: their real ancestry/proof is covered by grant tests.
-    const policy={...loadPolicy(root),context_transitions:[],grants:[]}, variant='assistant-on', anchor=policy.anchors[variant]
     const reference=loadReference(root,anchor,variant)
     const identity={...anchor,measurement_fingerprint:measurementFingerprint(declared)}
     const args={policy,reference,variant,current:extractMetrics(reference.measurements),identity,

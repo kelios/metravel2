@@ -20,7 +20,7 @@ module.exports = [
             lng: 19.9294533,
             duration_min: 130,
             difficulty: 'easy',
-            tags: ['halloween', 'mystic', 'legend', 'history', 'citywalk', 'unesco', 'castle'],
+            tags: ['first-visit', 'halloween', 'mystic', 'legend', 'history', 'citywalk', 'unesco', 'castle'],
         },
         storage_key: 'quest_krakow_black_ladies_v1',
         intro: {

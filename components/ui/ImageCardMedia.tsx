@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { memo, useCallback, useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react';
 import { PixelRatio, Platform, StyleSheet, View } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import type { ImageContentFit } from 'expo-image';
@@ -31,6 +31,8 @@ import {
   type Priority,
 } from '@/components/ui/ImageCardMediaWebHelpers';
 
+import { initWebImageLoadState, webImageLoadReducer } from './webImageLoadState';
+
 const isRootRelativeUrl = (value: string): boolean => /^\/(?!\/)/.test(value);
 
 /**
@@ -41,18 +43,6 @@ const NATIVE_SHARP_MAX_WIDTH = 800;
 
 /** Web: верхний кандидат в `srcSet` карточки. См. `webSrcSet` и #1113. */
 const WEB_SRCSET_MAX_WIDTH = 1280;
-
-/**
- * #1212: состояние сбоя загрузки web-картинки.
- *
- * - `waiting`  — сбой был, запроса в полёте нет, ждём паузу перед ретраем;
- * - `retrying` — единственная повторная попытка смонтирована;
- * - `failed`   — и она не удалась: нейтральный плейсхолдер до смены картинки.
- */
-type WebLoadFailure = {
-  identity: string;
-  phase: 'waiting' | 'retrying' | 'failed';
-};
 
 /**
  * Пауза перед ретраем и её разброс.
@@ -377,82 +367,8 @@ function ImageCardMedia({
     },
     [currentImageIdentityKey],
   );
-  const [webLoaded, setWebLoaded] = useState(() => {
-    // revealOnLoadOnly is an exact decode gate. The shared cache is keyed by
-    // image identity (optimization params removed), so a previously loaded 160px
-    // thumbnail must not make a new 1280px candidate visible before it decodes.
-    return !revealOnLoadOnly && !!(
-      currentImageIdentityKey && loadedWebImageBaseCache.has(currentImageIdentityKey)
-    );
-  });
-  const baseUriRef = useRef<string | null>(currentImageIdentityKey);
-  const revealOnLoadOnlyRef = useRef(revealOnLoadOnly);
-  /**
-   * Identity, для которой пришло НАСТОЯЩЕЕ событие `load` (а не догадка по
-   * `loadedWebImageBaseCache`). `revealOnLoadOnly` — это гейт ДО первого
-   * подтверждённого decode; после него закрывать уже показанные пиксели нельзя.
-   *
-   * Слайд галереи грузится соседом (гейта нет, фото раскрыто), а активным
-   * состоянием `Slide` включает `revealOnLoadOnly` на том же URL. Сброс
-   * «загружено» в этот момент гасил фото, а `<img>` не повторяет `load` для
-   * неизменного `src` — на iPhone был виден только первый кадр, а все следующие
-   * оставались размытой подложкой.
-   */
-  const decodedIdentityRef = useRef<string | null>(null);
-  const hasConfirmedDecode =
-    decodedIdentityRef.current !== null &&
-    decodedIdentityRef.current === currentImageIdentityKey;
-  // FlashList recycles a mounted card synchronously. Do not let the previous
-  // item's `webLoaded=true` leak into the first paint of the next identity while
-  // the reset effect is still pending.
-  const effectiveWebLoaded =
-    baseUriRef.current === currentImageIdentityKey &&
-    (revealOnLoadOnlyRef.current === revealOnLoadOnly || hasConfirmedDecode)
-      ? webLoaded
-      : false;
-
-  /**
-   * #1212: сбой загрузки на web не должен становиться вечным.
-   *
-   * Компонент только пробрасывал `onError` наружу и своего состояния ошибки не
-   * имел. Потребитель, который проп не передаёт (`QuestForCityCard`), оставался
-   * с битым `<img>` навсегда: браузер рисует в кадре `alt` («Обложка квеста …»
-   * на проде 2026-08-02), нового запроса никто не делает. Одного оборванного
-   * ответа — например при рестарте app/nginx на деплое — хватало, чтобы карточка
-   * осталась сломанной до перезагрузки страницы.
-   *
-   * Хранится ИДЕНТИЧНОСТЬ картинки, а не булев флаг: тогда смена картинки
-   * (recycle ячейки FlashList, следующий слайд) сбрасывает состояние сама, без
-   * отдельного эффекта. `null`-ключ (источника нет) не считается совпадением —
-   * иначе пустая карточка стартовала бы «сломанной».
-   *
-   * Только web: тот же класс сбоя на native закрыт в `OptimizedImage` — там свой
-   * ретрай (#802) и свой нейтральный `errorContainer`, дублировать их нечем.
-   */
-  const [webFailure, setWebFailure] = useState<WebLoadFailure | null>(null);
-  /**
-   * Идентичность, для которой ремоунт-ретрай уже сделан.
-   *
-   * Суффикс ключа обязан пережить УСПЕХ ретрая: если считать его прямо из фазы
-   * `retrying`, удачная загрузка снимает состояние сбоя, ключ возвращается к
-   * базовому, React выбрасывает только что загруженный `<img>` и монтирует
-   * новый — браузер уходит за тем же URL третий раз. Замер прода 2026-08-03,
-   * transient-режим: `ABORT → PASS(3899 мс) → PASS(4524 мс)`, оба PASS одним
-   * `?w=320&q=60&fit=contain`.
-   */
-  const [retriedIdentity, setRetriedIdentity] = useState<string | null>(null);
-  /** Идентичность, о терминальном сбое которой уже сообщили наружу. */
+  const previousVisualIdentityRef = useRef(currentImageIdentityKey);
   const reportedFailureRef = useRef<string | null>(null);
-  const activeWebFailure =
-    webFailure && currentImageIdentityKey && webFailure.identity === currentImageIdentityKey
-      ? webFailure
-      : null;
-  // `waiting` — запроса в полёте нет, показываем плейсхолдер; `failed` — то же,
-  // но уже окончательно. `retrying` рисуется как обычная картинка.
-  const hasWebLoadError =
-    activeWebFailure?.phase === 'waiting' || activeWebFailure?.phase === 'failed';
-  const hasRetriedWebLoad =
-    Boolean(currentImageIdentityKey) && retriedIdentity === currentImageIdentityKey;
 
   const resolvedBorderRadius = useMemo(() => {
     const flattened = StyleSheet.flatten(style) as any;
@@ -677,6 +593,24 @@ function ImageCardMedia({
     return '(min-width: 1024px) 320px, (min-width: 768px) 33vw, 50vw';
   }, [providedWebResponsiveSource, width, isIOSWebKitWeb]);
 
+  // The actual source set, not just its optimization-independent base, owns
+  // decoded state. Reconcile during render so recycled cells cannot expose stale
+  // state and a layout-phase cache hit cannot be overwritten by a reset effect.
+  const webScope = {
+    identity: currentImageIdentityKey,
+    candidate: webMainSrc ? JSON.stringify([webMainSrc, webSrcSet, webSizes]) : null,
+    revealOnLoadOnly,
+    cached: Boolean(currentImageIdentityKey && loadedWebImageBaseCache.has(currentImageIdentityKey)),
+  };
+  const [savedWebState, dispatchWebState] = useReducer(webImageLoadReducer, webScope, initWebImageLoadState);
+  const webState = webImageLoadReducer(savedWebState, { type: 'sync', scope: webScope });
+  if (webState !== savedWebState) dispatchWebState({ type: 'sync', scope: webScope });
+  const currentWebStateRef = useRef(webState);
+  currentWebStateRef.current = webState;
+  const { phase, generation, retried: hasRetriedWebLoad } = webState;
+  const effectiveWebLoaded = phase === 'ready' || phase === 'cached-hint';
+  const hasWebLoadError = phase === 'waiting' || phase === 'failed';
+
   // Решение владельца 2026-08-02: на web одна картинка — один растр. Размытой
   // подложки нет ни здесь, ни в hero travel-детали (#1208); поля letterbox
   // заливает `dominant_color` из манифеста. Native не трогаем — там переходом
@@ -763,120 +697,50 @@ function ImageCardMedia({
     return {};
   }, []);
 
-  // Track the base URI (without optimization params) to avoid resetting loaded state
-  // when only width/quality changes but the source image is the same
+  // Identity changes reset visual sampling independently of request state.
   useEffect(() => {
-    if (Platform.OS !== 'web') return;
-    // Reset loaded state when the underlying image identity changes (different
-    // signature/version), but stay stable across optimization-param changes.
-    const identityChanged = currentImageIdentityKey !== baseUriRef.current;
-    const revealModeChanged = revealOnLoadOnly !== revealOnLoadOnlyRef.current;
-    if (identityChanged || revealModeChanged) {
-      baseUriRef.current = currentImageIdentityKey;
-      revealOnLoadOnlyRef.current = revealOnLoadOnly;
-      if (identityChanged) {
-        decodedIdentityRef.current = null;
-        // Цвет прежнего кадра нельзя оставлять новому: рециклируемая ячейка
-        // показала бы поля от чужой картинки.
-        setSampledPlaceholderColor('');
-        liquidIdentityRef.current = null;
-        // Новый узел мог уже сообщить свою рамку в layout-фазе — её не трогаем.
-        setFloatRect((prev) => (prev?.identity === currentImageIdentityKey ? prev : null));
-        setLiquidBackground((prev) => (prev?.identity === currentImageIdentityKey ? prev : null));
-        // #1212: новой картинке — новый бюджет попыток. Само по себе состояние
-        // сбоя привязано к идентичности и на чужую картинку не действует, но
-        // рециклируемая ячейка может вернуться к прежнему URL (X → Y → X), и
-        // без сброса она отрисовала бы плейсхолдер, даже не попробовав.
-        setWebFailure(null);
-        setRetriedIdentity(null);
-        reportedFailureRef.current = null;
-      }
-      // Смена только режима раскрытия у картинки, чей decode уже подтверждён
-      // событием `load`, ничего не сбрасывает: гасить показанные пиксели нечем,
-      // а вернуть их обратно уже некому.
-      const keepConfirmedDecode =
-        !identityChanged &&
-        decodedIdentityRef.current !== null &&
-        decodedIdentityRef.current === currentImageIdentityKey;
-      if (!keepConfirmedDecode) {
-        setWebLoaded(
-          !revealOnLoadOnly && Boolean(
-            currentImageIdentityKey && loadedWebImageBaseCache.has(currentImageIdentityKey)
-          )
-        );
-      }
-    }
-  }, [currentImageIdentityKey, revealOnLoadOnly]);
+    if (Platform.OS !== 'web' || previousVisualIdentityRef.current === currentImageIdentityKey) return;
+    previousVisualIdentityRef.current = currentImageIdentityKey;
+    reportedFailureRef.current = null;
+    setSampledPlaceholderColor('');
+    liquidIdentityRef.current = null;
+    setFloatRect(prev => prev?.identity === currentImageIdentityKey ? prev : null);
+    setLiquidBackground(prev => prev?.identity === currentImageIdentityKey ? prev : null);
+  }, [currentImageIdentityKey]);
 
   const handleWebLoad = useCallback((
     _resolvedSrc: string,
     naturalSize?: { width: number; height: number },
   ) => {
-    if (currentImageIdentityKey) {
-      loadedWebImageBaseCache.add(currentImageIdentityKey);
-      decodedIdentityRef.current = currentImageIdentityKey;
-    }
-    setWebLoaded(true);
-    // Состояние сбоя снимают только НАСТОЯЩИЕ пиксели.
-    //
-    // `WebMainImage` рапортует загрузку и по догадке `loadedWebImageBaseCache`
-    // (тот же файл уже грузился в другой карточке): тогда «загрузка» приходит
-    // РАНЬШЕ реального события `error` и у неё нет `naturalSize`. Пока такая
-    // догадка возвращала бюджет попыток, сбойная картинка уходила в бесконечный
-    // цикл ремоунт → запрос → ошибка.
-    if (naturalSize) setWebFailure(null);
+    const current = currentWebStateRef.current;
+    if (current.generation !== generation || current.retried !== hasRetriedWebLoad ||
+        current.phase === 'waiting' || current.phase === 'failed') return;
+    if (naturalSize && currentImageIdentityKey) loadedWebImageBaseCache.add(currentImageIdentityKey);
+    dispatchWebState({ type: 'load', generation, retried: hasRetriedWebLoad, confirmed: Boolean(naturalSize) });
     onLoad?.();
-  }, [currentImageIdentityKey, onLoad]);
+  }, [currentImageIdentityKey, generation, hasRetriedWebLoad, onLoad]);
 
-  /**
-   * Первый сбой — одна повторная попытка ТЕМ ЖЕ URL после паузы: ключ узла
-   * получает суффикс `-retry`, React выбрасывает битый `<img>` и монтирует
-   * новый, браузер повторяет запрос. Cache-busting-параметра здесь быть не
-   * может: второй URL на тот же visual slot ломает инвариант #1208 и
-   * `check:image-architecture`.
-   *
-   * `onError` наружу вызывается на терминальном сбое, а не на первой попытке:
-   * потребители (`ArticleListItem`, `UnifiedTravelCard`) держат на нём своё
-   * состояние «картинки нет», и поднимать его до исчерпания ретрая рано.
-   */
   const handleWebError = useCallback(() => {
-    if (!currentImageIdentityKey) return;
-    setWebFailure((previous) => {
-      const active =
-        previous && previous.identity === currentImageIdentityKey ? previous : null;
-      // Ошибка может прийти только от смонтированного узла, то есть в фазах
-      // «первый показ» (записи нет) и `retrying`.
-      if (!active) return { identity: currentImageIdentityKey, phase: 'waiting' };
-      if (active.phase === 'retrying') return { identity: currentImageIdentityKey, phase: 'failed' };
-      return active;
-    });
-  }, [currentImageIdentityKey]);
+    dispatchWebState({ type: 'error', generation, retried: hasRetriedWebLoad });
+  }, [generation, hasRetriedWebLoad]);
 
-  // Терминальный сбой сообщаем вызывающему из эффекта, а не из сеттера: вызов
-  // чужого колбэка внутри updater'а состояния запрещён (React зовёт его в фазе
-  // рендера и может повторить).
+  // A single remount retry uses the same URL. Keep the retry suffix on success
+  // so React does not remount the decoded node and fetch it a third time.
   useEffect(() => {
-    if (activeWebFailure?.phase !== 'failed') return;
-    if (reportedFailureRef.current === activeWebFailure.identity) return;
-    reportedFailureRef.current = activeWebFailure.identity;
+    if (phase !== 'failed' || !currentImageIdentityKey || reportedFailureRef.current === currentImageIdentityKey) return;
+    reportedFailureRef.current = currentImageIdentityKey;
     onError?.();
     onTerminalError?.();
-  }, [activeWebFailure, onError, onTerminalError]);
+  }, [phase, currentImageIdentityKey, onError, onTerminalError]);
 
-  // Пауза перед единственным ретраем. Разброс не даёт всем карточкам страницы
-  // повторить запрос синхронно и собрать новую пачку (см. замер выше).
   useEffect(() => {
-    if (activeWebFailure?.phase !== 'waiting') return;
-    const identity = activeWebFailure.identity;
+    if (phase !== 'waiting') return;
     const timer = setTimeout(
-      () => {
-        setRetriedIdentity(identity);
-        setWebFailure({ identity, phase: 'retrying' });
-      },
+      () => dispatchWebState({ type: 'retry', generation, retried: hasRetriedWebLoad }),
       WEB_RETRY_BASE_DELAY_MS + Math.random() * WEB_RETRY_JITTER_MS,
     );
     return () => clearTimeout(timer);
-  }, [activeWebFailure]);
+  }, [phase, generation, hasRetriedWebLoad]);
 
   return (
     <View

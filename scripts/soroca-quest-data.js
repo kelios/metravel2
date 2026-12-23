@@ -44,7 +44,7 @@ module.exports = [
             lng: 28.3,
             duration_min: 180,
             difficulty: 'easy',
-            tags: ['citywalk', 'castle', 'history', 'culture', 'river', 'architecture', 'food'],
+            tags: ['first-visit', 'citywalk', 'castle', 'history', 'culture', 'river', 'architecture', 'food'],
         },
         storage_key: 'quest_soroca_round_fortress_v1',
         intro: {

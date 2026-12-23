@@ -1,11 +1,15 @@
-import React, { startTransition, useEffect, useRef, useState } from 'react'
+import React, { startTransition, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { IsRestoringProvider, QueryClientProvider } from '@tanstack/react-query'
 import {
   persistQueryClientRestore,
   persistQueryClientSubscribe,
   type PersistQueryClientProviderProps,
 } from '@tanstack/react-query-persist-client'
+import { Platform } from 'react-native'
+import { registerActiveQueryClient } from '@/api/activeQueryClient'
 import type { SecondaryQueryPersistence } from '@/utils/userPointsPersist'
+
+const useProviderCommitEffect = Platform.OS === 'web' && typeof window === 'undefined' ? useEffect : useLayoutEffect
 
 /**
  * `PersistQueryClientProvider` (@tanstack/react-query-persist-client 5.101.2) с
@@ -34,6 +38,11 @@ export function TransitionPersistQueryClientProvider({
   const [isRestoring, setIsRestoring] = useState(true)
   const refs = useRef({ persistOptions, secondaryPersistence, onSuccess, onError })
   const didRestore = useRef(false)
+
+  // Layout commit precedes passive AuthProvider boot and query restoration.
+  // The actual provider owns registration, so suspended/abandoned render and
+  // the native splash cannot publish an unmounted client's private cache.
+  useProviderCommitEffect(() => registerActiveQueryClient(props.client), [props.client])
 
   useEffect(() => {
     refs.current = { persistOptions, secondaryPersistence, onSuccess, onError }

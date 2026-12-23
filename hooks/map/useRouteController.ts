@@ -183,13 +183,15 @@ interface UseRouteControllerResult {
   /**
    * Add a travel item as the next route point without opening place popups.
    */
-  addRoutePointFromTravel: (item: TravelCoords) => void;
+  addRoutePointFromTravel: (item: RouteFocusItem) => boolean;
 
   /**
    * Focus the map on a travel item (center + open popup) without switching mode
    */
-  focusPlace: (item: TravelCoords, popupKey?: string) => void;
+  focusPlace: (item: RouteFocusItem, popupKey?: string, isCurrent?: () => boolean) => boolean;
 }
+
+type RouteFocusItem = Pick<TravelCoords, 'coord' | 'address'> & { name?: string; title?: string };
 
 type FocusTarget = {
   coordStr: string;
@@ -197,14 +199,15 @@ type FocusTarget = {
   targetCoords: { lat: number; lng: number } | null;
 };
 
-function resolveFocusTarget(item: TravelCoords): FocusTarget | null {
+function resolveFocusTarget(item: RouteFocusItem): FocusTarget | null {
   if (!item?.coord) return null;
   const rawCoordStr = String(item.coord);
-  const cleanedCoordStr = rawCoordStr.replace(/;/g, ',').replace(/\s+/g, '');
-  const parsed = CoordinateConverter.fromLooseString(cleanedCoordStr);
+  const cleanedCoordStr = rawCoordStr.replace(/;/g, ',').split(',').map(part => part.trim()).join(',');
+  const parsed = CoordinateConverter.fromLooseString(rawCoordStr);
+  if (!parsed) return null;
   // Keep the focus string normalized for stable zooming.
-  const coordStr = parsed ? CoordinateConverter.toString(parsed) : cleanedCoordStr;
-  const targetCoords = parsed ? { lat: parsed.lat, lng: parsed.lng } : null;
+  const coordStr = CoordinateConverter.toString(parsed);
+  const targetCoords = { lat: parsed.lat, lng: parsed.lng };
 
   // Popup matching can be sensitive to exact string keys (e.g. full precision).
   // Try a small set of candidates in a stable order.
@@ -308,11 +311,12 @@ export function useRouteController(
         .setEndpoint(currentPoints.length === 0 ? 'start' : 'end', coords, address, options);
       if (!result.ok) {
         showRoutePointRejectedToast(result.error);
-        return;
+        return false;
       }
       if (currentPoints.length < 2) {
         showRoutePointAddedToast(currentPoints.length + 1, currentPoints.length === 0);
       }
+      return true;
     },
     [setMode]
   );
@@ -355,25 +359,25 @@ export function useRouteController(
   );
 
   const addRoutePointFromTravel = useCallback(
-    (item: TravelCoords) => {
+    (item: RouteFocusItem) => {
       const target = resolveFocusTarget(item);
-      if (!target?.targetCoords) return;
+      if (!target?.targetCoords) return false;
       const { coordStr, targetCoords } = target;
-      const labels = item as TravelCoords & { name?: string; title?: string };
       const address = String(
         item.address ||
-          labels.name ||
-          labels.title ||
+          item.name ||
+          item.title ||
           CoordinateConverter.formatCoordinates(targetCoords),
       );
 
-      addOrReplaceRoutePoint(targetCoords, address);
+      const accepted = addOrReplaceRoutePoint(targetCoords, address);
 
       try {
         mapUiApi?.focusOnCoord?.(coordStr, { zoom: CLUSTER_DISABLE_ZOOM });
       } catch {
         // noop
       }
+      return accepted;
     },
     [addOrReplaceRoutePoint, mapUiApi]
   );
@@ -458,9 +462,9 @@ export function useRouteController(
   // nearby results (enabledRoute=false) and the target marker would vanish, so
   // the popup could never open. Here we only center + open the popup.
   const focusPlace = useCallback(
-    (item: TravelCoords, popupKey?: string) => {
+    (item: RouteFocusItem, popupKey?: string, isCurrent?: () => boolean) => {
       const target = resolveFocusTarget(item);
-      if (!target) return;
+      if (!target || (isCurrent && (!target.targetCoords || !isCurrent() || !mapUiApi?.focusOnCoord))) return false;
       const { coordStr, popupCoordCandidates } = target;
       const bottomSheetStore = useBottomSheetStore.getState();
       const shouldCollapseBottomSheet = bottomSheetStore.state !== 'collapsed';
@@ -474,18 +478,22 @@ export function useRouteController(
         }
       }
 
+      let dispatched = false;
       try {
         // Зум фокуса >= CLUSTER_DISABLE_ZOOM, чтобы маркер вышел из кластера и
         // попап реально открылся (кластеризация отключается только на zoom >= 16).
         mapUiApi?.focusOnCoord?.(coordStr, { zoom: CLUSTER_DISABLE_ZOOM });
+        dispatched = Boolean(mapUiApi?.focusOnCoord);
       } catch {
         // noop
       }
 
+      if (isCurrent && !dispatched) return false;
       try {
         if (popupTimerRef.current) clearTimeout(popupTimerRef.current);
         popupTimerRef.current = setTimeout(() => {
           popupTimerRef.current = null;
+          if (isCurrent && !isCurrent()) return;
           if (popupKey) {
             try {
               mapUiApi?.openPopupForCoord?.(coordStr, popupKey);
@@ -505,6 +513,7 @@ export function useRouteController(
       } catch {
         // noop
       }
+      return dispatched;
     },
     [mapUiApi]
   );

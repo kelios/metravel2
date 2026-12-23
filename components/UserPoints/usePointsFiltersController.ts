@@ -20,7 +20,7 @@ export const usePointsFiltersController = ({
   closeRecommendations,
   setActivePointId,
 }: Params) => {
-  const [filters, setFilters] = useState<PointFiltersType>({ page: 1, perPage: defaultPerPage, radiusKm: 100 });
+  const [filters, setFilters] = useState<PointFiltersType>({ page: 1, perPage: defaultPerPage, radiusKm: null });
   // #3132: один источник запроса. Раньше текст писался и сюда, и в
   // `filters.search` — два стейта на каждую букву, а в запрос к API поле не уходило.
   const { searchQuery, appliedSearchQuery, setSearchQuery } = usePointsSearch();
@@ -35,7 +35,7 @@ export const usePointsFiltersController = ({
 
   const handleResetFilters = useCallback(() => {
     setSearchQuery('');
-    setFilters((prev) => ({ page: 1, perPage: prev.perPage ?? defaultPerPage, radiusKm: 100 }));
+    setFilters((prev) => ({ page: 1, perPage: prev.perPage ?? defaultPerPage, radiusKm: null }));
     setActivePresetId(null);
     presetPrevCategoryIdsRef.current = null;
     closeRecommendations();

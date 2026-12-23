@@ -20,6 +20,7 @@ import { QueryClient } from '@tanstack/react-query';
 // 2026-10 architecture audit; the regression coverage stays on the live
 // context modules below.
 import { useAuth } from '@/context/AuthContext';
+import { useAuthStore } from '@/stores/authStore';
 
 // ── Mocks for transitive deps that need native/network ─────────────
 jest.mock('@/api/client', () => ({
@@ -49,8 +50,20 @@ jest.mock('@/stores/authStore', () => {
     resetPassword: jest.fn(),
     setNewPassword: jest.fn(),
   };
+  // Static, unresolved boot fixture: no authenticated identity has been proven.
+  // The actual provider observes the public store and owns a subscription each
+  // mount. Model that API, including its real cleanup handle, without faking
+  // an authenticated user or replacing any context/provider under test.
+  const listeners = new Set<unknown>();
+  const subscribe = jest.fn((listener: unknown) => {
+    listeners.add(listener);
+    return jest.fn(() => { listeners.delete(listener); });
+  });
   return {
-    useAuthStore: (selector?: any) => (selector ? selector(state) : state),
+    useAuthStore: Object.assign((selector?: unknown) => (typeof selector === 'function' ? selector(state) : state), {
+      getState: () => state,
+      subscribe,
+    }),
   };
 });
 
@@ -75,8 +88,14 @@ describe('Context module exports (prod-build regression)', () => {
       });
 
       let rendered = false;
+      const subscribe = jest.mocked(useAuthStore.subscribe);
+      const priorSubscriptions = subscribe.mock.calls.length;
 
       function ProbeComponent() {
+        const auth = useAuth();
+        expect(auth.isAuthenticated).toBe(false);
+        expect(auth.userId).toBeNull();
+        expect(auth.authReady).toBe(false);
         rendered = true;
         return null;
       }
@@ -84,7 +103,7 @@ describe('Context module exports (prod-build regression)', () => {
       const { renderHook: _unused, ...rtl } = require('@testing-library/react-native');
       const { render } = rtl;
 
-      await render(
+      const view = await render(
         <AppProviders queryClient={queryClient}>
           <ProbeComponent />
         </AppProviders>
@@ -92,6 +111,12 @@ describe('Context module exports (prod-build regression)', () => {
 
       // #2239: дети монтируются, когда LocaleProvider применил сохранённый язык.
       await waitFor(() => expect(rendered).toBe(true));
+      expect(subscribe.mock.calls.length).toBeGreaterThan(priorSubscriptions);
+      const cleanupHandles = subscribe.mock.results.slice(priorSubscriptions).map(result => result.value);
+      expect(cleanupHandles.every(handle => typeof handle === 'function')).toBe(true);
+      await view.unmount();
+      cleanupHandles.forEach(handle => expect(handle).toHaveBeenCalled());
+      expect(queryClient.getMutationCache().getAll()).toHaveLength(0);
     });
 
     it('keeps useAuth callable while AuthProvider is deferred', async () => {
@@ -120,6 +145,7 @@ describe('Context module exports (prod-build regression)', () => {
       // #2239: дети монтируются, когда LocaleProvider применил сохранённый язык.
       await waitFor(() => expect(result.current).toBeTruthy());
       expect(result.current.isAuthenticated).toBe(false);
+      expect(result.current.userId).toBeNull();
       expect(result.current.authReady).toBe(false);
     });
 

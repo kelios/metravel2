@@ -23,7 +23,7 @@ module.exports = [
             lng: 30.9979,
             duration_min: 110,
             difficulty: 'easy',
-            tags: ['christmas', 'culture', 'citywalk', 'religion', 'food', 'family'],
+            tags: ['for-locals', 'christmas', 'culture', 'citywalk', 'religion', 'food', 'family'],
             pet_friendly: true,
         },
         storage_key: 'quest_gomel_winter_tale_v1',

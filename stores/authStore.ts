@@ -3,20 +3,19 @@
 // ранее находившиеся в AuthContext. AuthProvider остаётся тонким фасадом
 // для инициализации и регистрации invalidation handler.
 
-import { Platform } from 'react-native';
 import { create } from 'zustand';
-import { readSecureItem } from '@/utils/secureStorage';
 import {
     clearSessionTokens,
     getSessionWriteMark,
     persistSessionTokens,
 } from '@/utils/authTokenStore';
-import { getStorageBatch, setStorageBatch, removeStorageBatch } from '@/utils/storageBatch';
+import { setStorageBatch, removeStorageBatch } from '@/utils/storageBatch';
 import { getActiveQueryClient } from '@/api/activeQueryClient';
 import { refreshQuestsCatalogIdentity } from '@/api/questsCatalogInvalidation';
 import { dropQueryCacheForIdentityChange } from '@/api/identityQueryCache';
 import { queryKeys } from '@/api/queryKeys';
 import type { UserProfileDto } from '@/api/user';
+import type { AppleAuthResult } from '@/api/appleAuth';
 import type { FacebookAuthResult } from '@/api/auth';
 import type { SocialSessionPayload } from '@/api/authShared';
 import {
@@ -24,14 +23,19 @@ import {
     authFailureFromError,
     type AuthFailure,
     type AuthFailureReason,
+    type AuthOutcome,
 } from '@/utils/authFailure';
-import { ACCESS_TOKEN_STORAGE_KEY, shouldUseStoredAuthToken } from '@/utils/authPlatform';
+import { shouldUseStoredAuthToken } from '@/utils/authPlatform';
 import { normalizeAvatarUrl } from '@/utils/mediaUrl';
 import { normalizeProfileName, resolveProfileFullName } from '@/utils/profileName';
 import { translate as i18nT } from '@/i18n'
 import { showToast } from '@/utils/toast'
 import { markSignedInBefore } from '@/utils/authNavigation'
-import { cancelNativeQuestReminders, unregisterNativePushBeforeLogout } from '@/services/nativeLogoutPush'
+import { beginAuthPublication, getAuthPublicationRevision, getAuthTransitionRevision, holdAuthCredentialWrite, isAuthPublicationInProgress, needsAuthIdentityProof, resetAuthTransitionForTests, waitForAuthPublication, type AuthPublicationPermit } from '@/utils/authTransition';
+import { unregisterNativePushBeforeLogout } from '@/services/nativeLogoutPush'
+import { createAuthRestore } from '@/stores/authRestore';
+import { createVerifiedAuthStore } from '@/stores/authVerifiedFacade';
+import { installAuthReminderRetirement } from '@/stores/authReminderRetirement';
 
 
 const getAuthApi = async () => import('@/api/auth');
@@ -41,13 +45,13 @@ const getUserApi = async () => import('@/api/user');
 // Fetch the current user's profile through the mounted QueryClient so the request
 // dedupes with useUserProfile (shared queryKey) and serves the cache when fresh.
 // Falls back to a direct fetch if no client is mounted yet (early native boot).
-const fetchUserProfileSafe = async (userId: string): Promise<UserProfileDto | null> => {
+const fetchUserProfileSafe = async (userId: string, permit?: AuthPublicationPermit): Promise<UserProfileDto | null> => {
     const [{ fetchUserProfile }, { ApiError }] = await Promise.all([
         getUserApi(),
         import('@/api/client'),
     ]);
     try {
-        return await fetchUserProfile(userId);
+        return await (permit ? fetchUserProfile(userId, permit) : fetchUserProfile(userId));
     } catch (e) {
         if (e instanceof ApiError && (e.status === 401 || e.status === 403)) {
             return null;
@@ -56,14 +60,14 @@ const fetchUserProfileSafe = async (userId: string): Promise<UserProfileDto | nu
     }
 };
 
-const fetchUserProfileViaCache = async (userId: string): Promise<UserProfileDto | null> => {
+const fetchUserProfileViaCache = async (userId: string, permit?: AuthPublicationPermit): Promise<UserProfileDto | null> => {
     const client = getActiveQueryClient();
     if (!client) {
-        return fetchUserProfileSafe(userId);
+        return fetchUserProfileSafe(userId, permit);
     }
     return client.fetchQuery({
         queryKey: queryKeys.userProfile(userId),
-        queryFn: () => fetchUserProfileSafe(userId),
+        queryFn: () => fetchUserProfileSafe(userId, permit),
         staleTime: 5 * 60 * 1000,
     });
 };
@@ -104,12 +108,17 @@ const resolveAuthDisplayName = (
 // last writer. The native token half is no longer left to this discriminator either:
 // writes go through the serialized chokepoint in `@/utils/authTokenStore`, which
 // keeps the pair whole and drops a superseded login's write outright (#1545).
-const rollbackPersistedCredentials = async (): Promise<void> => {
-    if (useAuthStore.getState().isAuthenticated) return;
-    await Promise.all([
-        clearSessionTokens(),
-        removeStorageBatch(['userName', 'isSuperuser', 'userId', 'userAvatar']),
-    ]).catch(() => undefined);
+const rollbackPersistedCredentials = async (expectedMark: number): Promise<void> => {
+    const publication = getAuthPublicationRevision();
+    const current = () => !rawAuthStore.getState().isAuthenticated &&
+        getSessionWriteMark() === expectedMark && publication === getAuthPublicationRevision();
+    if (!current()) return;
+    try {
+        const cleared = await clearSessionTokens(current);
+        if (cleared && !rawAuthStore.getState().isAuthenticated && publication === getAuthPublicationRevision()) {
+            await removeStorageBatch(['userName', 'isSuperuser', 'userId', 'userAvatar']);
+        }
+    } catch { /* uncertain credentials keep the publication barrier closed */ }
 };
 
 // Формы состояния/экшенов и INITIAL_AUTH_STATE вынесены в лист-модуль
@@ -125,7 +134,20 @@ export type { AuthState, AuthStore } from '@/stores/authState';
 // finishes after logout and re-applies stale authenticated state.
 let authEpoch = 0;
 /** Non-secret generation for session-scoped asynchronous reads and presentation. */
-export const getAuthSessionGeneration = (): number => authEpoch;
+export const getAuthSessionGeneration = (): number => authEpoch + getAuthTransitionRevision();
+let identityCleanupTail: Promise<void> = Promise.resolve();
+const queueIdentityCleanup = () => {
+    identityCleanupTail = identityCleanupTail.then(async () => {
+        await removeStorageBatch(['userName', 'isSuperuser', 'userId', 'userAvatar']);
+    }).catch(() => undefined);
+    return identityCleanupTail;
+};
+const waitIdentityCleanup = async () => {
+    // Never let an earlier fire-and-forget invalidation erase newly persisted
+    // metadata after the next issuance has already begun.
+    let pending: Promise<void>;
+    do { pending = identityCleanupTail; await pending; } while (pending !== identityCleanupTail);
+};
 let logoutCredentialsReady: Promise<void> | undefined;
 let catalogIdentityVersion = 0;
 // #1829: был ли в этом процессе вошедший пользователь. Отличает холодный старт
@@ -137,7 +159,59 @@ let sessionHadIdentity = false;
 // пользователю «неверный пароль» в этой ветке было бы враньём.
 const signInInterrupted = (): AuthFailure => authFailure('unknown', i18nT('errorsStatic:api.auth.signInFailed'));
 
-export const useAuthStore = create<AuthStore>((set, get) => {
+/** Failed/ambiguous issuing requests may have replaced credentials before their
+ * response was decoded. Only the actual private principal can reopen a scope.
+ * If proof is unavailable, the barrier remains closed until a new explicit sign-in. */
+export const provePublishedAuthIdentity = async (current: () => boolean): Promise<boolean> => {
+    try {
+        const epoch = authEpoch;
+        const writeMark = getSessionWriteMark();
+        const revision = getAuthTransitionRevision();
+        const { fetchAuthSessionIdentityApi } = await getAuthApi();
+        const actual = await fetchAuthSessionIdentityApi();
+        if (!current() || epoch !== authEpoch || writeMark !== getSessionWriteMark() || revision !== getAuthTransitionRevision()) return false;
+        const state = rawAuthStore.getState();
+        const expected = state.isAuthenticated ? state.userId : null;
+        if (actual === expected) return true;
+        // Metadata can never be used to claim another actual session. Leave the
+        // barrier uncertain; require explicit login rather than adopting it.
+        if (state.isAuthenticated) state.invalidateAuthState();
+        return false;
+    } catch { return false; }
+};
+
+const verifyIssuedOwner = async (owner: string, epoch: number, mark: number): Promise<boolean> => {
+    // Native issuance writes the exact returned token pair. Browser cookies
+    // are ambient: even a successful response body does not prove Set-Cookie
+    // was installed (or that a second tab left it unchanged).
+    if (!shouldUseStoredAuthToken() || needsAuthIdentityProof()) {
+        const revision = getAuthTransitionRevision();
+        const { fetchAuthSessionIdentityApi } = await getAuthApi();
+        if (await fetchAuthSessionIdentityApi() !== owner || revision !== getAuthTransitionRevision()) return false;
+    }
+    return authEpoch === epoch && getSessionWriteMark() === mark;
+};
+
+export const beginAccountConfirmationPublication = () => {
+    const lease = beginAuthPublication();
+    if (!lease) return null;
+    const epoch = ++authEpoch;
+    let settling: Promise<boolean> | undefined;
+    return {
+        isCurrent: () => lease.isCurrent() && authEpoch === epoch,
+        prepare: waitIdentityCleanup,
+        finish: (published: boolean): Promise<boolean> => settling ??= (async () => {
+            // applyConfirmedAccountSession deliberately increments epoch once.
+            const publishedCurrent = published && lease.isCurrent() && authEpoch === epoch + 1 && !needsAuthIdentityProof();
+            const proven = publishedCurrent || await provePublishedAuthIdentity(lease.isCurrent);
+            await waitIdentityCleanup();
+            lease.finish(proven);
+            return proven && published && authEpoch === epoch + 1;
+        })(),
+    };
+};
+
+const rawAuthStore = create<AuthStore>((set, get) => {
     // Общий финиш нативного социального входа (Google/Facebook/Apple): токены в
     // SecureStore, профиль, единое состояние. Любой проигрыш epoch-гонке —
     // logout, прилетевший во время входа, — откатывает уже записанные креды,
@@ -146,6 +220,7 @@ export const useAuthStore = create<AuthStore>((set, get) => {
         userData: SocialSessionPayload,
         epochAtStart: number,
         writeMarkAtStart: number,
+        publication: NonNullable<ReturnType<typeof beginAuthPublication>>,
     ): Promise<boolean> => {
         if (epochAtStart !== authEpoch) return false;
 
@@ -154,21 +229,24 @@ export const useAuthStore = create<AuthStore>((set, get) => {
         // не трогая чужую пару. (#1545)
         const persisted = await persistSessionTokens(userData.token, userData.refresh, {
             expectedMark: writeMarkAtStart,
+            isCurrent: () => epochAtStart === authEpoch,
         });
         if (persisted === 'superseded') return false;
+        const persistedMark = getSessionWriteMark();
+        if (!(await verifyIssuedOwner(String(userData.id), epochAtStart, persistedMark))) return false;
 
         let profile: UserProfileDto | null = null;
         try {
             const { fetchUserProfile } = await getUserApi();
-            profile = await fetchUserProfile(String(userData.id));
+            profile = await fetchUserProfile(String(userData.id), publication.permit(String(userData.id)));
         } catch (e) {
             if (__DEV__) {
                 console.warn('Не удалось загрузить профиль пользователя:', e);
             }
         }
 
-        if (epochAtStart !== authEpoch) {
-            await rollbackPersistedCredentials();
+        if (epochAtStart !== authEpoch || getSessionWriteMark() !== persistedMark) {
+            await rollbackPersistedCredentials(persistedMark);
             return false;
         }
 
@@ -184,8 +262,8 @@ export const useAuthStore = create<AuthStore>((set, get) => {
         await setStorageBatch(items);
         if (!avatar) await removeStorageBatch(['userAvatar']);
 
-        if (epochAtStart !== authEpoch) {
-            await rollbackPersistedCredentials();
+        if (epochAtStart !== authEpoch || getSessionWriteMark() !== persistedMark) {
+            await rollbackPersistedCredentials(persistedMark);
             return false;
         }
 
@@ -209,11 +287,12 @@ export const useAuthStore = create<AuthStore>((set, get) => {
         epochAtStart: number,
         writeMarkAtStart: number,
         resolveFailureMessage: () => string,
+        publication: NonNullable<ReturnType<typeof beginAuthPublication>>,
     ): Promise<
         | { status: 'authenticated'; user: SocialSessionPayload }
         | { status: 'error'; reason: AuthFailureReason; message: string }
     > => {
-        const applied = await applySocialSession(userData, epochAtStart, writeMarkAtStart);
+        const applied = await applySocialSession(userData, epochAtStart, writeMarkAtStart, publication);
         // Отказ здесь — всегда проигранная гонка сессий, а не ответ сервера (#1944).
         if (!applied) return { status: 'error', reason: 'unknown', message: resolveFailureMessage() };
         return { status: 'authenticated', user: userData };
@@ -223,9 +302,10 @@ export const useAuthStore = create<AuthStore>((set, get) => {
         userData: SocialSessionPayload,
         epochAtStart: number,
         writeMarkAtStart: number,
+        publication: NonNullable<ReturnType<typeof beginAuthPublication>>,
     ): Promise<FacebookAuthResult> =>
         finishSocialAuthentication(userData, epochAtStart, writeMarkAtStart, () =>
-            i18nT('errorsStatic:api.auth.facebookSignInFailed'),
+            i18nT('errorsStatic:api.auth.facebookSignInFailed'), publication,
         );
 
     let logoutInFlight: Promise<boolean> | undefined;
@@ -283,6 +363,36 @@ export const useAuthStore = create<AuthStore>((set, get) => {
         }
     };
 
+    async function runAuthPublication<T>(
+        work: (publication: NonNullable<ReturnType<typeof beginAuthPublication>>) => Promise<T>, accepted: (result: T) => boolean, busy: () => T, reconcileFailure = true,
+    ): Promise<T> {
+        const lease = beginAuthPublication();
+        if (!lease) return busy();
+        // Stop any earlier boot/profile callback. Credentials and the new
+        // Zustand owner will publish while the common scope is still closed.
+        const publicationEpoch = ++authEpoch;
+        let proven = false;
+        try {
+            await waitIdentityCleanup();
+            if (publicationEpoch !== authEpoch) {
+                proven = await provePublishedAuthIdentity(lease.isCurrent);
+                return busy();
+            }
+            const result = await work(lease);
+            const completed = accepted(result);
+            // A restore with reconcileFailure=false already performed exact principal proof.
+            proven = completed && (!reconcileFailure || !needsAuthIdentityProof());
+            if (!proven && reconcileFailure) proven = await provePublishedAuthIdentity(lease.isCurrent);
+            return completed && !proven ? busy() : result;
+        } catch (error) {
+            if (reconcileFailure) proven = await provePublishedAuthIdentity(lease.isCurrent);
+            throw error;
+        } finally {
+            await waitIdentityCleanup();
+            lease.finish(proven);
+        }
+    }
+
     return {
     // --- state ---
     ...INITIAL_AUTH_STATE,
@@ -305,7 +415,7 @@ export const useAuthStore = create<AuthStore>((set, get) => {
             authReady: true,
             isPremium: false,
         });
-        Promise.resolve(removeStorageBatch(['userName', 'isSuperuser', 'userId', 'userAvatar'])).catch(() => undefined);
+        void queueIdentityCleanup();
     },
 
     // --- вход по подтверждению почты ---
@@ -334,172 +444,11 @@ export const useAuthStore = create<AuthStore>((set, get) => {
     },
 
     // --- check stored auth on mount ---
-    checkAuthentication: async () => {
-        const epochAtStart = authEpoch;
-        try {
-            const usesStoredToken = shouldUseStoredAuthToken();
-            const [tokenRead, storageData] = await Promise.all([
-                usesStoredToken
-                    ? readSecureItem(ACCESS_TOKEN_STORAGE_KEY)
-                    : Promise.resolve({ value: null, unavailable: false }),
-                getStorageBatch(['userId', 'userName', 'isSuperuser', 'userAvatar']),
-            ]);
-
-            if (epochAtStart !== authEpoch) return;
-
-            // Сбой Keychain/SecureStore — не «токена нет». Схлопывать его в гостя
-            // нельзя: сессия на сервере жива, а UI до конца запуска молчит (#1936).
-            if (usesStoredToken && tokenRead.unavailable) {
-                const current = get();
-                const storedUserId = typeof storageData.userId === 'string' ? storageData.userId : '';
-                const hasSession = Boolean(current.isAuthenticated || current.userId || storedUserId);
-                if (hasSession) {
-                    const restoredAvatar = normalizeAvatar(storageData.userAvatar);
-                    set({
-                        isAuthenticated: true,
-                        userId: storedUserId || current.userId,
-                        username: normalizeProfileName(storageData.userName) || current.username,
-                        isSuperuser: storageData.isSuperuser === 'true' || current.isSuperuser,
-                        userAvatar: restoredAvatar ?? current.userAvatar,
-                    });
-                    // #2127: сообщение — через общий канал тостов, а не Alert.
-                    void showToast({
-                        type: 'error',
-                        text1: i18nT('errorsStatic:api.auth.signInErrorTitle'),
-                        text2: i18nT('errorsStatic:api.client.sessionExpired'),
-                        position: 'bottom',
-                    });
-                }
-                return;
-            }
-
-            const token = tokenRead.value;
-
-            if ((usesStoredToken && !token) || !storageData.userId) {
-                set({
-                    isAuthenticated: false,
-                    userId: null,
-                    username: '',
-                    isSuperuser: false,
-                    userAvatar: null,
-                    isPremium: false,
-                });
-                return;
-            }
-
-            const restoredAvatar = normalizeAvatar(storageData.userAvatar);
-            let verifiedWebProfile: UserProfileDto | null = null;
-
-            // HttpOnly cookies cannot be inspected from JavaScript. Validate the
-            // ambient web session with a private endpoint before using the public
-            // profile endpoint to restore non-secret display metadata.
-            if (!usesStoredToken) {
-                const { validateWebCookieSessionApi } = await getAuthApi();
-                const hasActiveCookieSession = await validateWebCookieSessionApi();
-                if (epochAtStart !== authEpoch) return;
-                if (!hasActiveCookieSession) {
-                    await removeStorageBatch(['userName', 'isSuperuser', 'userId', 'userAvatar']);
-                    set({
-                        isAuthenticated: false,
-                        userId: null,
-                        username: '',
-                        isSuperuser: false,
-                        userAvatar: null,
-                        isPremium: false,
-                    });
-                    return;
-                }
-
-                verifiedWebProfile = await fetchUserProfileViaCache(storageData.userId);
-                if (epochAtStart !== authEpoch) return;
-                if (!verifiedWebProfile) {
-                    await removeStorageBatch(['userName', 'isSuperuser', 'userId', 'userAvatar']);
-                    set({
-                        isAuthenticated: false,
-                        userId: null,
-                        username: '',
-                        isSuperuser: false,
-                        userAvatar: null,
-                        isPremium: false,
-                    });
-                    return;
-                }
-            }
-
-            const verifiedAvatar = normalizeAvatar(verifiedWebProfile?.avatar);
-            const verifiedName = resolveProfileFullName(verifiedWebProfile);
-            const storedName = normalizeProfileName(storageData.userName);
-
-            set({
-                isAuthenticated: true,
-                userId: storageData.userId,
-                username: verifiedName || storedName || '',
-                isSuperuser: storageData.isSuperuser === 'true',
-                userAvatar: verifiedAvatar ?? restoredAvatar,
-                isPremium: verifiedWebProfile?.is_premium ?? false,
-            });
-
-            // Профиль уже получен выше через общий кэш ради дедупликации с
-            // useUserProfile. Смена владельца (#1829) сбрасывает кэш синхронно
-            // внутри `set` выше, поэтому свежий профиль возвращается обратно —
-            // иначе экран профиля запросил бы его вторым запросом.
-            if (verifiedWebProfile && storageData.userId) {
-                getActiveQueryClient()?.setQueryData(
-                    queryKeys.userProfile(storageData.userId),
-                    verifiedWebProfile,
-                );
-            }
-
-            // Always fetch profile in background to ensure avatar + premium flag are up-to-date.
-            // Route through the mounted QueryClient + shared queryKey so this request
-            // dedupes with useUserProfile (the profile screen) instead of firing twice.
-            if (usesStoredToken && storageData.userId) {
-                fetchUserProfileViaCache(storageData.userId)
-                    .then((profile) => {
-                        if (epochAtStart !== authEpoch) return;
-                        const profileName = resolveProfileFullName(profile);
-                        set((s) => ({
-                            isPremium: profile?.is_premium ?? false,
-                            username: profileName || s.username,
-                        }));
-                        if (profileName) {
-                            setStorageBatch([['userName', profileName]]).catch(() => undefined);
-                        }
-                        const avatar = normalizeAvatar(profile?.avatar);
-                        if (avatar) {
-                            set((s) => ({
-                                userAvatar: avatar,
-                                profileRefreshToken: s.profileRefreshToken + 1,
-                            }));
-                            setStorageBatch([['userAvatar', avatar]]).catch(() => undefined);
-                        } else if (restoredAvatar) {
-                            // Avatar was removed on server — clear local copy
-                            set({ userAvatar: null });
-                            removeStorageBatch(['userAvatar']).catch(() => undefined);
-                        }
-                    })
-                    .catch(() => undefined);
-            }
-        } catch (error) {
-            if (__DEV__) {
-                console.error('Ошибка при проверке аутентификации:', error);
-            }
-            set({
-                isAuthenticated: false,
-                userId: null,
-                username: '',
-                isSuperuser: false,
-                userAvatar: null,
-            });
-        } finally {
-            if (epochAtStart === authEpoch) {
-                set({ authReady: true });
-            }
-        }
-    },
+    checkAuthentication: createAuthRestore({ set, get, getAuthEpoch: () => authEpoch, getAuthApi,
+        fetchUserProfileViaCache, normalizeAvatar, runAuthPublication }),
 
     // --- login ---
-    login: async (email, password, termsVersion) => {
+    login: (email, password, termsVersion) => runAuthPublication<AuthOutcome>(async (publication) => {
         const epochAtStart = authEpoch;
         // Метка диска на момент старта входа: если пока шёл запрос свои креды
         // записала другая сессия (подтверждение почты), запись входа отбрасывается
@@ -516,21 +465,24 @@ export const useAuthStore = create<AuthStore>((set, get) => {
 
             const persisted = await persistSessionTokens(userData.token, userData.refresh, {
                 expectedMark: writeMarkAtStart,
+                isCurrent: () => epochAtStart === authEpoch,
             });
             if (persisted === 'superseded') return signInInterrupted();
+            const persistedMark = getSessionWriteMark();
+            if (!(await verifyIssuedOwner(String(userData.id), epochAtStart, persistedMark))) return signInInterrupted();
 
             let profile: UserProfileDto | null = null;
             try {
                 const { fetchUserProfile } = await getUserApi();
-                profile = await fetchUserProfile(String(userData.id));
+                profile = await fetchUserProfile(String(userData.id), publication.permit(String(userData.id)));
             } catch (e) {
                 if (__DEV__) {
                     console.warn('Не удалось загрузить профиль пользователя:', e);
                 }
             }
 
-            if (epochAtStart !== authEpoch) {
-                await rollbackPersistedCredentials();
+            if (epochAtStart !== authEpoch || getSessionWriteMark() !== persistedMark) {
+                await rollbackPersistedCredentials(persistedMark);
                 return signInInterrupted();
             }
 
@@ -551,8 +503,8 @@ export const useAuthStore = create<AuthStore>((set, get) => {
                 await removeStorageBatch(['userAvatar']);
             }
 
-            if (epochAtStart !== authEpoch) {
-                await rollbackPersistedCredentials();
+            if (epochAtStart !== authEpoch || getSessionWriteMark() !== persistedMark) {
+                await rollbackPersistedCredentials(persistedMark);
                 return signInInterrupted();
             }
 
@@ -563,15 +515,15 @@ export const useAuthStore = create<AuthStore>((set, get) => {
             if (termsVersion) {
                 try {
                     const { acceptTerms } = await import('@/api/consent');
-                    await acceptTerms(termsVersion);
+                    await acceptTerms(termsVersion, publication.permit(String(userData.id)));
                 } catch (e) {
                     if (__DEV__) console.warn('Не удалось записать согласие с условиями:', e);
                 }
             }
             // Две записи согласия — тоже await: подтверждённый 401 или чужая сессия
             // за это время сдвигают epoch, и публиковать вход поверх них нельзя.
-            if (epochAtStart !== authEpoch) {
-                await rollbackPersistedCredentials();
+            if (epochAtStart !== authEpoch || getSessionWriteMark() !== persistedMark) {
+                await rollbackPersistedCredentials(persistedMark);
                 return signInInterrupted();
             }
 
@@ -593,17 +545,17 @@ export const useAuthStore = create<AuthStore>((set, get) => {
             }
             return authFailureFromError(error, i18nT('errorsStatic:api.auth.signInFailed'));
         }
-    },
+    }, result => result.ok, signInInterrupted),
 
     // --- login with Google ---
-    loginWithGoogle: async (credential, termsVersion) => {
+    loginWithGoogle: (credential, termsVersion) => runAuthPublication<AuthOutcome>(async (publication) => {
         const epochAtStart = authEpoch;
         const writeMarkAtStart = getSessionWriteMark();
         try {
             const { googleAuthApi } = await getAuthApi();
             const attempt = await googleAuthApi(credential, termsVersion);
             if (!attempt.ok) return attempt;
-            const applied = await applySocialSession(attempt.user, epochAtStart, writeMarkAtStart);
+            const applied = await applySocialSession(attempt.user, epochAtStart, writeMarkAtStart, publication);
             return applied
                 ? { ok: true }
                 : authFailure('unknown', i18nT('errorsStatic:api.auth.googleSignInFailed'));
@@ -613,10 +565,10 @@ export const useAuthStore = create<AuthStore>((set, get) => {
             }
             return authFailureFromError(error, i18nT('errorsStatic:api.auth.googleSignInFailed'));
         }
-    },
+    }, result => result.ok, signInInterrupted),
 
     // --- login with Apple (IOS-05) ---
-    loginWithApple: async (credential, termsVersion) => {
+    loginWithApple: (credential, termsVersion) => runAuthPublication<AppleAuthResult>(async (publication) => {
         const epochAtStart = authEpoch;
         const writeMarkAtStart = getSessionWriteMark();
         try {
@@ -624,7 +576,7 @@ export const useAuthStore = create<AuthStore>((set, get) => {
             const result = await appleAuthApi(credential, termsVersion);
             if (result.status !== 'authenticated') return result;
             return await finishSocialAuthentication(result.user, epochAtStart, writeMarkAtStart, () =>
-                i18nT('errorsStatic:api.auth.appleSignInFailed'),
+                i18nT('errorsStatic:api.auth.appleSignInFailed'), publication,
             );
         } catch (error) {
             if (__DEV__) {
@@ -633,17 +585,17 @@ export const useAuthStore = create<AuthStore>((set, get) => {
             const failure = authFailureFromError(error, i18nT('errorsStatic:api.auth.appleSignInFailed'));
             return { status: 'error', reason: failure.reason, message: failure.message };
         }
-    },
+    }, result => result.status === 'authenticated', () => ({ status: 'error', reason: 'unknown', message: i18nT('errorsStatic:api.auth.appleSignInFailed') })),
 
     // --- login with Facebook ---
-    loginWithFacebook: async (credential, termsVersion) => {
+    loginWithFacebook: (credential, termsVersion) => runAuthPublication<FacebookAuthResult>(async (publication) => {
         const epochAtStart = authEpoch;
         const writeMarkAtStart = getSessionWriteMark();
         try {
             const { facebookAuthApi } = await getAuthApi();
             const result = await facebookAuthApi(credential, termsVersion);
             if (result.status !== 'authenticated') return result;
-            return await finishFacebookAuthentication(result.user, epochAtStart, writeMarkAtStart);
+            return await finishFacebookAuthentication(result.user, epochAtStart, writeMarkAtStart, publication);
         } catch (error) {
             if (__DEV__) {
                 console.error('Ошибка входа через Facebook:', error);
@@ -653,7 +605,7 @@ export const useAuthStore = create<AuthStore>((set, get) => {
             const failure = authFailureFromError(error, i18nT('errorsStatic:api.auth.facebookSignInFailed'));
             return { status: 'error', reason: failure.reason, message: failure.message };
         }
-    },
+    }, result => result.status === 'authenticated', () => ({ status: 'error', reason: 'unknown', message: i18nT('errorsStatic:api.auth.facebookSignInFailed') })),
 
     startFacebookEmailCompletion: async (completionHandle, email) => {
         try {
@@ -668,14 +620,14 @@ export const useAuthStore = create<AuthStore>((set, get) => {
         }
     },
 
-    confirmFacebookEmailCompletion: async (completionHandle, code, termsVersion) => {
+    confirmFacebookEmailCompletion: (completionHandle, code, termsVersion) => runAuthPublication<FacebookAuthResult>(async (publication) => {
         const epochAtStart = authEpoch;
         const writeMarkAtStart = getSessionWriteMark();
         try {
             const { confirmFacebookEmailCompletionApi } = await getAuthApi();
             const result = await confirmFacebookEmailCompletionApi(completionHandle, code, termsVersion);
             if (result.status !== 'authenticated') return result;
-            return await finishFacebookAuthentication(result.user, epochAtStart, writeMarkAtStart);
+            return await finishFacebookAuthentication(result.user, epochAtStart, writeMarkAtStart, publication);
         } catch (error) {
             if (__DEV__) {
                 console.error('Ошибка подтверждения email Facebook:', error);
@@ -683,7 +635,7 @@ export const useAuthStore = create<AuthStore>((set, get) => {
             const failure = authFailureFromError(error, i18nT('errorsStatic:api.auth.facebookSignInFailed'));
             return { status: 'error', reason: failure.reason, message: failure.message };
         }
-    },
+    }, result => result.status === 'authenticated', () => ({ status: 'error', reason: 'unknown', message: i18nT('errorsStatic:api.auth.facebookSignInFailed') })),
 
     // --- logout ---
     logout: ({ serverAlreadyRevoked = false } = {}) => {
@@ -694,9 +646,16 @@ export const useAuthStore = create<AuthStore>((set, get) => {
             return logoutInFlight.then((completed) =>
                 completed || get().logout({ serverAlreadyRevoked: true }));
         }
-        logoutInFlight = performLogout(serverAlreadyRevoked).finally(() => {
-            logoutInFlight = undefined;
-        });
+        const logoutHold = holdAuthCredentialWrite();
+        // Cancel UI publication of a login already waiting for network/profile,
+        // but do not race its Set-Cookie with logout's Set-Cookie.
+        if (isAuthPublicationInProgress()) authEpoch += 1;
+        logoutInFlight = (async () => {
+            try {
+                while (isAuthPublicationInProgress()) await waitForAuthPublication();
+                return await runAuthPublication(() => performLogout(serverAlreadyRevoked), result => result, () => false);
+            } finally { logoutHold(true); }
+        })().finally(() => { logoutInFlight = undefined; });
         return logoutInFlight;
     },
 
@@ -721,7 +680,11 @@ export const useAuthStore = create<AuthStore>((set, get) => {
     };
 });
 
-useAuthStore.subscribe((state, previous) => {
+export const useAuthStore = createVerifiedAuthStore(rawAuthStore);
+
+const resetAuthReminderRetirementForTests = installAuthReminderRetirement(useAuthStore);
+
+rawAuthStore.subscribe((state, previous) => {
     const identity = state.isAuthenticated ? state.userId : null;
     const previousIdentity = previous.isAuthenticated ? previous.userId : null;
     if (identity === previousIdentity) return;
@@ -731,17 +694,16 @@ useAuthStore.subscribe((state, previous) => {
     // PUSH-2: владелец сессии уходит (выход, инвалидация, смена аккаунта) —
     // его локальные квестовые напоминания не должны всплыть у следующего
     // пользователя общего устройства. Best-effort и не зависит от кэша.
-    if (previousIdentity !== null && Platform.OS !== 'web') {
-        void cancelNativeQuestReminders().catch(() => undefined);
-    }
     const version = ++catalogIdentityVersion;
     const client = getActiveQueryClient();
     if (!client) return;
     const isCurrentIdentity = () => {
-        const current = useAuthStore.getState();
+        const current = rawAuthStore.getState();
         return version === catalogIdentityVersion && (current.isAuthenticated ? current.userId : null) === identity;
     };
-    const credentialsReady = identity === null ? logoutCredentialsReady : undefined;
+    const logoutReady = identity === null ? logoutCredentialsReady : undefined;
+    const credentialsReady = isAuthPublicationInProgress()
+        ? Promise.all([waitForAuthPublication(), logoutReady]).then(() => undefined) : logoutReady;
     // Восстановление сессии на старте (`checkAuthentication`, оба состояния без
     // `authReady`): «гость» до него значит «ещё не прочитано», а не выход.
     // Запросы этого окна уже ушли с учётными данными восстанавливаемой сессии —
@@ -770,6 +732,9 @@ useAuthStore.subscribe((state, previous) => {
 
 export const resetAuthStoreForTests = () => {
     authEpoch = 0;
+    resetAuthReminderRetirementForTests();
+    resetAuthTransitionForTests();
+    identityCleanupTail = Promise.resolve();
     sessionHadIdentity = false;
-    useAuthStore.setState(INITIAL_AUTH_STATE);
+    rawAuthStore.setState(INITIAL_AUTH_STATE);
 };

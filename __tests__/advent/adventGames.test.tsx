@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { fireEvent, render } from '@testing-library/react-native'
+import { Platform } from 'react-native'
+import { adventLocalDraftKey } from '@/components/advent/tasks/useAdventLocalDraft'
 
 import AdventDoorSheet from '@/components/advent/AdventDoorSheet'
 import type { AdventDoorView } from '@/hooks/useAdventCampaign'
@@ -298,4 +300,39 @@ describe('рождественское гадание (дверца 25)', () => 
     expect(adventTaskCreditsOnOpen({ type: 'open', text: 't', game: fortune })).toBe(false)
     expect(adventTaskGame({ type: 'open', text: 't', game: { kind: 'fortune', items: [] } })).toBeNull()
   })
+})
+
+it('#4658 restores checked backpack items only within the original owner and region', async () => {
+  const prior = Platform.OS
+  Object.defineProperty(Platform, 'OS', { configurable: true, value: 'web' })
+  const key = adventLocalDraftKey('guest', 2026, 13, 'BY', 'pick')
+  const other = adventLocalDraftKey('u123', 2026, 13, 'BY', 'pick')
+  const region = adventLocalDraftKey('guest', 2026, 13, 'PL', 'pick')
+  const onComplete = jest.fn()
+  const page = (draftKey = key) => <AdventPickTask game={pick} draftKey={draftKey} onComplete={onComplete} />
+  try {
+    for (const id of [key, other, region]) localStorage.removeItem(id)
+    const initial = await render(page())
+    await fireEvent.press(await initial.findByTestId('advent-pick-item-0'))
+    await initial.unmount()
+    for (const id of [other, region]) {
+      const isolated = await render(page(id))
+      expect((await isolated.findByTestId('advent-pick-item-0')).props.accessibilityState.checked).toBe(false)
+      expect(isolated.queryByTestId('advent-draft-resume')).toBeNull()
+      await isolated.unmount()
+    }
+    const resumed = await render(page())
+    await fireEvent.press(await resumed.findByTestId('advent-draft-resume'))
+    expect(resumed.getByTestId('advent-pick-item-0').props.accessibilityState.checked).toBe(true)
+    expect(onComplete).not.toHaveBeenCalled()
+    await fireEvent.press(resumed.getByTestId('advent-pick-item-2'))
+    await fireEvent.press(resumed.getByTestId('advent-pick-check'))
+    expect(onComplete).toHaveBeenCalledTimes(1)
+    await resumed.unmount()
+    const after = await render(page())
+    expect((await after.findByTestId('advent-pick-item-0')).props.accessibilityState.checked).toBe(false)
+  } finally {
+    for (const id of [key, other, region]) localStorage.removeItem(id)
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: prior })
+  }
 })

@@ -1,3 +1,7 @@
+import { verifiedTrackWhere } from '@/utils/catalogVerifiedTrack'
+import { normalizeDurationRange } from '@/utils/catalogDurationRange'
+import { normalizeContentLocaleSelection } from '@/utils/contentLocaleSelection'
+
 const DEFAULT_BELARUS_ID = 3
 
 export const NUMERIC_FILTER_FIELDS = [
@@ -58,6 +62,21 @@ const sanitizeFilterObject = (
   const numericSet = new Set(numericFields)
 
   Object.entries(filter || {}).forEach(([key, value]) => {
+    if (key === 'has_verified_track') {
+      const verified = verifiedTrackWhere(value)
+      if (verified !== undefined) sanitized[key] = verified
+      return
+    }
+    if (key === 'duration_range') {
+      const ranges = normalizeDurationRange(value)
+      if (ranges.length) sanitized[key] = ranges
+      return
+    }
+    if (key === 'content_locale') {
+      const locales = normalizeContentLocaleSelection(value)
+      if (locales.length) sanitized[key] = locales
+      return
+    }
     // ✅ ИСПРАВЛЕНИЕ: Год обрабатываем отдельно - всегда как строка, если не пустой
     if (key === 'year') {
       // Год должен быть строкой и не пустой

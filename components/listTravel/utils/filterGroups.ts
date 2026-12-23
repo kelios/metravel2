@@ -1,12 +1,22 @@
+import { catalogRadiusOptions } from '@/utils/catalogCityRadiusLabels'
+import type { DepartureOrigin } from '@/utils/departureOrigin'
+import { VERIFIED_TRACK_STATES } from '@/utils/catalogVerifiedTrack'
+import { verifiedTrackOptions } from '@/utils/catalogVerifiedTrackLabels'
+import { DURATION_RANGE_CODES } from '@/utils/catalogDurationRange'
+import { durationRangeOptions } from '@/utils/catalogDurationRangeLabels'
 import type { FilterOptions, FilterState } from './listTravelTypes';
-import { buildSortingOptions, withCatalogProximitySortings } from './sortings';
+import { buildSortingOptions, withCatalogProximitySortings, withCatalogContentSort } from './sortings';
+import { CONTENT_UPDATED_SORT_ID } from './catalogSort';
 import { translate as i18nT } from '@/i18n'
+import { contentLocaleFilterOptions } from '@/utils/contentLocaleFilter'
+import { SUPPORTED_LOCALES, isSupportedLocale } from '@/i18n/config'
 
 
 type FilterOption = {
   id: string;
   name: string;
   count?: number;
+  countIsCurrent?: boolean;
 };
 
 export type TravelFilterGroup = {
@@ -28,6 +38,10 @@ type BuildTravelFilterGroupsParams = {
   /** #2903: «Ближе ко мне» / «По релевантности» — только публичный каталог. */
   includeProximitySort?: boolean;
   hideCountries?: boolean;
+  showContentLocaleFilter?: boolean;
+  showDurationRangeFilter?: boolean;
+  showVerifiedTrackFilter?: boolean;
+  radiusCity?: DepartureOrigin | null;
   searchableCountries?: boolean;
   /**
    * #3639: справочник приходит раньше счётчиков. Полный список, из которого
@@ -35,6 +49,7 @@ type BuildTravelFilterGroupsParams = {
    * Пока счётчиков нет, такие группы остаются пустыми и сайдбар держит каркас.
    */
   facetCountsPending?: boolean;
+  facetCountsCurrent?: boolean;
   /**
    * Optional label for a country row. Roulette passes a locale-aware name
    * built from `country_code`. The option id stays the country id.
@@ -54,6 +69,38 @@ export const buildFacetCounts = (rawFacets: Record<string, unknown> | undefined)
 
   return Object.entries(rawFacets).reduce<FacetCounts>((acc, [facetKey, items]) => {
     const map = new Map<string, number>();
+    if (facetKey === 'has_verified_track') {
+      if (!Array.isArray(items) || items.length !== VERIFIED_TRACK_STATES.length) return acc
+      for (const item of items) {
+        const row = item as { id?:unknown; count?:unknown } | null
+        if (!row || !VERIFIED_TRACK_STATES.some(code => code === row.id) || typeof row.id !== 'string' ||
+            typeof row.count !== 'number' || !Number.isSafeInteger(row.count) || row.count < 0 || map.has(row.id)) return acc
+        map.set(row.id, row.count)
+      }
+      acc[facetKey] = map
+      return acc
+    }
+    if (facetKey === 'duration_range') {
+      if (!Array.isArray(items) || items.length !== DURATION_RANGE_CODES.length) return acc
+      for (const item of items) {
+        const row = item as { id?:unknown; count?:unknown } | null
+        if (!row || !DURATION_RANGE_CODES.some(code => code === row.id) || typeof row.id !== 'string' ||
+            typeof row.count !== 'number' || !Number.isSafeInteger(row.count) || row.count < 0 || map.has(row.id)) return acc
+        map.set(row.id, row.count)
+      }
+      acc[facetKey] = map
+      return acc
+    }
+    if (facetKey === 'content_locale') {
+      if (!Array.isArray(items) || items.length !== SUPPORTED_LOCALES.length) return acc;
+      for (const item of items) {
+        const row = item as { id?: unknown; count?: unknown } | null;
+        if (!row || !isSupportedLocale(row.id) || typeof row.count !== 'number' || !Number.isSafeInteger(row.count) || row.count < 0 || map.has(row.id)) return acc;
+        map.set(row.id, row.count);
+      }
+      acc[facetKey] = map;
+      return acc;
+    }
     if (Array.isArray(items)) {
       items.forEach((item) => {
         if (!item || typeof item !== 'object') return;
@@ -119,8 +166,13 @@ export const buildTravelFilterGroups = ({
   includeSort = false,
   includeProximitySort = false,
   hideCountries = false,
+  showContentLocaleFilter = false,
+  showDurationRangeFilter = false,
+  showVerifiedTrackFilter = false,
+  radiusCity,
   searchableCountries = false,
   facetCountsPending = false,
+  facetCountsCurrent,
   countryLabel,
 }: BuildTravelFilterGroupsParams): TravelFilterGroup[] => {
   const groups: TravelFilterGroup[] = [];
@@ -140,6 +192,7 @@ export const buildTravelFilterGroups = ({
           id: String(country.country_id ?? country.id),
           name: countryLabel?.(country) || country.title_ru || (country as { name?: string }).name || '',
           count: getFacetCount(facetCounts, 'countries', (country.country_id ?? country.id) as string | number),
+          ...(facetCountsCurrent !== undefined ? { countIsCurrent: facetCountsCurrent } : {}),
         }),
       ),
       multiSelect: true,
@@ -148,12 +201,48 @@ export const buildTravelFilterGroups = ({
     });
   }
 
+  const localeCounts = facetCounts.content_locale;
+  if (showContentLocaleFilter && localeCounts?.size === SUPPORTED_LOCALES.length) {
+    const selected = getSelectedValue(selectedFilters, 'content_locale');
+    groups.push({
+      key: 'content_locale', icon: 'globe', multiSelect: true,
+      title: Array.isArray(selected) && selected.length
+        ? i18nT('travel:components.listTravel.utils.filterGroups.contentLanguage')
+        : i18nT('travel:components.listTravel.utils.filterGroups.contentLanguageAny'),
+      options: contentLocaleFilterOptions().map(option => ({ ...option, count: localeCounts.get(option.id),
+        ...(facetCountsCurrent !== undefined ? { countIsCurrent: facetCountsCurrent } : {}) })),
+    });
+  }
+  const rangeCounts = facetCounts.duration_range
+  if (showDurationRangeFilter && rangeCounts?.size === DURATION_RANGE_CODES.length) {
+    groups.push({
+      key:'duration_range', icon:'calendar', multiSelect:true,
+      title:i18nT('travel:components.listTravel.utils.filterGroups.durationRange'),
+      options:durationRangeOptions().map(option => ({...option,count:rangeCounts.get(option.id),
+        ...(facetCountsCurrent !== undefined ? {countIsCurrent:facetCountsCurrent} : {})})),
+    })
+  }
+  const trackCounts = facetCounts.has_verified_track
+  if (showVerifiedTrackFilter && trackCounts?.size === VERIFIED_TRACK_STATES.length) {
+    groups.push({
+      key:'has_verified_track', icon:'map', multiSelect:false,
+      title:i18nT('travel:components.listTravel.utils.filterGroups.verifiedTrack'),
+      options:verifiedTrackOptions().map(option => ({...option,count:trackCounts.get(option.id),
+        ...(facetCountsCurrent !== undefined ? {countIsCurrent:facetCountsCurrent} : {})})),
+    })
+  }
+  if (radiusCity) {
+    groups.push({ key: 'max_distance_km', icon: 'navigation', multiSelect: false,
+      title: i18nT('travel:components.listTravel.catalogRadius.title', { city: radiusCity.name }),
+      options: catalogRadiusOptions(typeof selectedFilters?.max_distance_km === 'string' ? selectedFilters.max_distance_km : undefined) })
+  }
   if (includeSort) {
     groups.push({
       key: 'sort',
       title: i18nT('travel:components.listTravel.utils.filterGroups.sortirovka_0d5f977f'),
       options: buildSortingOptions(
-        includeProximitySort ? withCatalogProximitySortings(options?.sortings || []) : options?.sortings || [],
+        includeProximitySort ? withCatalogProximitySortings(withCatalogContentSort(options?.sortings || []))
+          : (options?.sortings || []).filter(option => option.id !== CONTENT_UPDATED_SORT_ID),
       ),
       multiSelect: false,
       icon: 'sliders',
@@ -176,6 +265,7 @@ export const buildTravelFilterGroups = ({
         id: String(item.id),
         name: item.name,
         count: getFacetCount(facetCounts, key, item.id),
+        ...(facetCountsCurrent !== undefined ? { countIsCurrent: facetCountsCurrent } : {}),
       }),
     ),
     multiSelect: true,

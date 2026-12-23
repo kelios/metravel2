@@ -14,6 +14,7 @@ module.exports = [
             duration_min: 60,
             difficulty: 'medium',
             tags: [
+                'first-visit',
                 'story',
                 'history',
                 'sculpture',

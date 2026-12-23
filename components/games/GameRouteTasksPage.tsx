@@ -67,7 +67,7 @@ export default function GameRouteTasksPage({ activity }: { activity: GameActivit
       ) : (
         <View style={[styles.frame, { borderColor: colors.border, backgroundColor: colors.surface }]}>
           <Heading level={2}>{t('gamesStatic:activityRouteStopsTitle')}</Heading>
-          {article.data ? <TravelRouteTasks travelId={travelId} points={article.data.travelAddress} />
+          {article.data ? <TravelRouteTasks travelId={travelId} points={article.data.travelAddress} articleHref={articlePath} />
             : article.isError ? <Body accessibilityRole="alert">{t('gamesStatic:walkLoadError')}</Body>
               : <Body aria-live="polite">{t('gamesStatic:walkLoading')}</Body>}
         </View>

@@ -27,12 +27,14 @@ import {
 } from '@/utils/fileTransfer';
 import { DESIGN_COLORS } from '@/constants/designSystem';
 import { buildQuestOfflineMapGeoJSON, buildQuestOfflineMapGpx } from './questOfflineMapExport';
-import { buildQuestRouteGeometry, closeQuestRouteLoop, type QuestRouteMode } from './questRouteGeometry';
+import { buildQuestRouteGeometry, type QuestRouteMode } from './questRouteGeometry';
+import { questPointsOnlyExportFields, resolveQuestMapExportFields } from './questExportTrackResolver';
 import { questPointsMapStatus, type QuestMapRouteMode } from './questMapPresentation';
 import { hasRoutedQuestTrack, useQuestRouteGeometry, type QuestRouteGeometryState } from './useQuestRouteGeometry';
 import {
     ACTIVE_QUEST_MARKER_Z_INDEX_OFFSET,
     formatQuestMapPointTitle,
+    formatQuestMarkerAccessibleName,
     groupQuestStepPoints,
     normalizeQuestStepPoints,
     type QuestStepPoint,
@@ -388,20 +390,10 @@ function QuestFullMap({
         }
     };
 
-    const resolveRoutedTrackForExport = async () => {
-        if (pointsOnly) return null;
-        if (routeIsRouted) return routeGeometry.track;
-
-        const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 15000);
-        try {
-            const routePoints = closeLoop ? closeQuestRouteLoop(points) : points;
-            const result = await buildQuestRouteGeometry(routePoints, { signal: controller.signal, routeMode: geometryMode });
-            return result.source === 'routed' && result.track.length >= 2 ? result.track : null;
-        } finally {
-            clearTimeout(timeout);
-        }
-    };
+    const resolveExportFields = () => resolveQuestMapExportFields({
+        steps: points, pointsOnly, closeLoop, routeMode: geometryMode,
+        currentTrack: routeGeometry.track, currentSource: routeGeometry.source, walkTailTrack,
+    }, buildQuestRouteGeometry);
 
     const shareAsGPX = async () => {
         try {
@@ -409,8 +401,7 @@ function QuestFullMap({
                 const gpxFile = buildQuestOfflineMapGpx({
                     title,
                     steps: points,
-                    routeTrack: walkTailTrack && walkTailTrack.length >= 2 ? [...walkTailTrack] : undefined,
-                    routeSource: walkTailTrack && walkTailTrack.length >= 2 ? 'routed' : undefined,
+                    ...questPointsOnlyExportFields(walkTailTrack),
                     pointsOnly: true,
                 });
                 if (Platform.OS === 'web') {
@@ -428,7 +419,8 @@ function QuestFullMap({
                 }
                 return;
             }
-            const routedTrack = await resolveRoutedTrackForExport();
+            const fields = await resolveExportFields();
+            const routedTrack = fields?.routeTrack;
             if (!routedTrack) {
                 void showToast({
                     type: 'error',
@@ -469,8 +461,7 @@ function QuestFullMap({
                 const geoJsonContent = buildQuestOfflineMapGeoJSON({
                     title,
                     steps: points,
-                    routeTrack: walkTailTrack && walkTailTrack.length >= 2 ? [...walkTailTrack] : undefined,
-                    routeSource: walkTailTrack && walkTailTrack.length >= 2 ? 'routed' : undefined,
+                    ...questPointsOnlyExportFields(walkTailTrack),
                     pointsOnly: true,
                 });
                 if (Platform.OS === 'web') {
@@ -488,7 +479,8 @@ function QuestFullMap({
                 }
                 return;
             }
-            const routedTrack = await resolveRoutedTrackForExport();
+            const fields = await resolveExportFields();
+            const routedTrack = fields?.routeTrack;
             if (!routedTrack) {
                 void showToast({
                     type: 'error',
@@ -857,7 +849,7 @@ function QuestFullMap({
                                 icon={numberIcon(
                                     L,
                                     gp.indexes.join(','),
-                                    gp.indexes.map((number, index) => `${number}. ${gp.titles[index]}`).join('; '),
+                                    formatQuestMarkerAccessibleName(gp),
                                     colors,
                                     activeStepIndex != null && gp.indexes.includes(activeStepIndex + 1),
                                 )}

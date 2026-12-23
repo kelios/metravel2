@@ -152,6 +152,22 @@ describe('useNearTravelData canonical /near/ adapter path', () => {
     ]);
   });
 
+  it('normalizes embedded aliases at the query boundary and requests missing travel ids only once (#5225)', async () => {
+    mockedFetchWithTimeout
+      .mockResolvedValueOnce(responseWithJson({ count: 4, next: null, previous: null, results: [
+        { ...travelCard(1), travel_points: [{ coordinates: [0, 0], title: 'Zero', image: '/point/1', category_name: 'Park', article_url: '/travels/travel-1' }] },
+        { ...travelCard(2), points: [null, { coord: '50broken,19' }], travelAddress: [{ coord: '49,18' }] },
+        travelCard(3), travelCard(3),
+      ] }))
+      .mockResolvedValueOnce(responseWithJson({ results: [{ id: 21, travel_id: 2, coord: '49,18', title: 'Fallback' }] }));
+    const { result } = await renderHook(() => useNearTravelData(384, undefined, true, { enabled: true, origin: { lat: 50, lng: 19 } }), { wrapper: makeWrapper() });
+    await waitFor(() => expect(result.current.mapPoints).toHaveLength(2));
+    expect(result.current.mapPoints[0]).toMatchObject({ id: '1-0', coord: '0,0', address: 'Zero', travelImageThumbUrl: '/point/1', categoryName: 'Park', articleUrl: '/travels/travel-1' });
+    expect(result.current.mapPoints[1]).toMatchObject({ id: '21', coord: '49,18', travelId: 2 });
+    expect(mockedFetchWithTimeout).toHaveBeenCalledTimes(2);
+    expect(new URL(String(mockedFetchWithTimeout.mock.calls[1][0])).searchParams.get('travel_ids')).toBe('2,3');
+  });
+
   it('keeps the travel id on batch map points for the popup stack (#1960)', async () => {
     mockedFetchWithTimeout
       .mockResolvedValueOnce(responseWithJson({

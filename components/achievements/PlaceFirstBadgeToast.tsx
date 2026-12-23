@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 
@@ -12,7 +12,7 @@ import { placeFirstAwardKey } from '@/utils/awardToastSeen';
 import { translate as i18nT } from '@/i18n'
 
 
-const VISIBLE_MS = 4500;
+import { useAnimatedToastVisibility } from '@/components/achievements/useAnimatedToastVisibility';
 
 /** Unlock-тост при получении бейджа первооткрывателя места. FE-place-first-badge. */
 interface Props {
@@ -26,8 +26,6 @@ function PlaceFirstBadgeToast({ enabled = true }: Props) {
   // аналитики повторялись бы при каждой перезагрузке (#5291).
   const seen = useSeenAwards();
   const [current, setCurrent] = useState<PlaceFirstBadge | null>(null);
-  const opacity = useRef(new Animated.Value(0)).current;
-  const translateY = useRef(new Animated.Value(-16)).current;
 
   useEffect(() => {
     if (current || !seen) return;
@@ -43,30 +41,10 @@ function PlaceFirstBadgeToast({ enabled = true }: Props) {
     }
   }, [data, current, seen]);
 
-  useEffect(() => {
-    if (!current) return;
-    Animated.parallel([
-      Animated.timing(opacity, { toValue: 1, duration: 220, useNativeDriver: true }),
-      Animated.spring(translateY, { toValue: 0, useNativeDriver: true, damping: 14 }),
-    ]).start();
-
-    const timer = setTimeout(() => {
-      Animated.parallel([
-        Animated.timing(opacity, { toValue: 0, duration: 220, useNativeDriver: true }),
-        Animated.timing(translateY, { toValue: -16, duration: 220, useNativeDriver: true }),
-      ]).start(() => setCurrent(null));
-    }, VISIBLE_MS);
-
-    return () => clearTimeout(timer);
-  }, [current, opacity, translateY]);
-
+  const { opacity, translateY, dismiss } = useAnimatedToastVisibility(current, {
+    onDismiss: shown => setCurrent(value => value === shown ? null : value),
+  });
   if (!current) return null;
-
-  const dismiss = () => {
-    Animated.timing(opacity, { toValue: 0, duration: 180, useNativeDriver: true }).start(() =>
-      setCurrent(null),
-    );
-  };
 
   const styles = getStyles(colors);
 

@@ -240,6 +240,8 @@ describe('прогон fix-title-numbers против стаба API', () => {
   let bundle: Json
   let stored: Json
   let statusStale: number[]
+  let beforeGet: ((count: number) => void) | null
+  let gets: number
   let puts: Json[]
   let output: string[]
 
@@ -257,7 +259,8 @@ describe('прогон fix-title-numbers против стаба API', () => {
       stored = JSON.parse(String(init.body))
       puts.push(stored)
     }
-    return respond(stored)
+    if (init.method !== 'PUT') beforeGet?.(++gets)
+    return respond(JSON.parse(JSON.stringify(stored)))
   }
 
   beforeEach(() => {
@@ -266,6 +269,8 @@ describe('прогон fix-title-numbers против стаба API', () => {
     bundle = STRIPPED
     stored = acceptedWith()
     statusStale = [GATE_ID, TOWER_ID]
+    beforeGet = null
+    gets = 0
     puts = []
     output = []
     jest.spyOn(process.stdout, 'write').mockImplementation((chunk: any) => Boolean(output.push(String(chunk))))
@@ -302,6 +307,17 @@ describe('прогон fix-title-numbers против стаба API', () => {
     statusStale = []
     expect((await fix('--apply')).status).toBe('clean')
     expect(puts).toHaveLength(1)
+  })
+
+  it.each(['text', 'stale', 'finale'])('--apply отказывает, если после плана изменился %s', async (change) => {
+    beforeGet = (count) => {
+      if (count !== 2) return
+      if (change === 'text') stored.title = 'Nowa nazwa'
+      if (change === 'stale') stored.steps[0].stale = true
+      if (change === 'finale') stored.finale.stale = true
+    }
+    expect(await fix('--apply')).toMatchObject({ status: 'manual', details: [expect.stringContaining('перевод изменился перед записью')] })
+    expect(puts).toEqual([])
   })
 
   it('--apply не пишет пару, где устарел шаг вне патча', async () => {

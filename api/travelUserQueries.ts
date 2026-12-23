@@ -84,6 +84,7 @@ export const fetchMyTravels = async (params: {
     perPage?: number;
     throwOnError?: boolean;
     signal?: AbortSignal;
+    beforeFetch?: () => void;
 }): Promise<MyTravelsPayload> => {
     type MyTravelsYearRange = {
         gte?: string;
@@ -148,22 +149,30 @@ export const fetchMyTravels = async (params: {
         }).toString();
 
         const url = `${GET_TRAVELS}?${query}`;
+        params.beforeFetch?.();
         const token = params.includeDrafts && shouldUseStoredAuthToken()
             ? await getSecureItem(TOKEN_KEY)
             : null;
+        params.beforeFetch?.();
+        if (params.beforeFetch && params.includeDrafts && shouldUseStoredAuthToken() && !token) {
+            throw Object.assign(new Error('Author credentials unavailable'), { name: 'AbortError' });
+        }
         const init: RequestInit = {
             signal: params.signal,
             ...getApiRequestCredentials(!params.includeDrafts),
             ...(token ? { headers: { Authorization: `Token ${token}` } } : {}),
         };
-        const res = await fetchWithTimeout(url, init, LONG_TIMEOUT);
+        const res = await (params.beforeFetch ? fetchWithTimeout(url, init, LONG_TIMEOUT, { retry: false }) : fetchWithTimeout(url, init, LONG_TIMEOUT));
+        params.beforeFetch?.();
         if (!res.ok) {
             const errorText = await res.text().catch(() => '');
             throw createMyTravelsError(res.status, res.statusText, errorText);
         }
-        return await safeJsonParse<MyTravelsPayload>(res, {});
+        const payload = await safeJsonParse<MyTravelsPayload>(res, {});
+        params.beforeFetch?.();
+        return payload;
     } catch (e) {
-        if (__DEV__) {
+        if (__DEV__ && !(e instanceof Error && e.name === 'AbortError')) {
             const responseBody = (e as { responseBody?: string } | null)?.responseBody;
             devError('Error fetching MyTravels:', e, ...(responseBody ? [responseBody] : []));
         }

@@ -17,7 +17,7 @@ module.exports = [
             lng: 14.38975,
             duration_min: 120,
             difficulty: 'easy',
-            tags: ['christmas', 'legend', 'culture', 'citywalk', 'architecture', 'unesco'],
+            tags: ['first-visit', 'christmas', 'legend', 'culture', 'citywalk', 'architecture', 'unesco'],
             pet_friendly: true,
         },
         storage_key: 'quest_prague_jezulatko_v1',

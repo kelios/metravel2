@@ -1,3 +1,5 @@
+import { parseWeatherProvenance, type WeatherProvenance } from '@/utils/mapWeatherProvenance'
+import { WEATHER_LABELS_CONFIG } from '@/utils/mapWeatherLabels'
 import type { MapClusterBBox } from '@/api/map'
 import type { MapMovePayload } from '@/components/MapPage/Map/types'
 import {
@@ -14,6 +16,8 @@ export interface NativeViewportSnapshot {
 
 export type NativeMapBridgeMessage =
   | { type: 'READY' }
+  | { type: 'WEATHER_VIEWPORT_UNSTABLE' }
+  | { type: 'WEATHER_LABELS_PROVENANCE'; revision:number; provenance:WeatherProvenance }
   /**
    * #2452 — запрос тайла у моста RN. `fallback: true` — сетевая загрузка тайла
    * в WebView провалилась (онлайн-режим); без флага — слой в офлайн-режиме.
@@ -147,6 +151,14 @@ export const parseNativeMapBridgeMessage = (raw: unknown): NativeMapBridgeMessag
   switch (parsed.type) {
     case 'READY':
       return { type: 'READY' }
+    case 'WEATHER_VIEWPORT_UNSTABLE':
+      return { type: 'WEATHER_VIEWPORT_UNSTABLE' }
+    case 'WEATHER_LABELS_PROVENANCE': {
+      const revision = parsed.revision
+      const provenance = parseWeatherProvenance(parsed, WEATHER_LABELS_CONFIG.maxCells)
+      return typeof revision === 'number' && Number.isSafeInteger(revision) && revision > 0 && provenance
+        ? { type:'WEATHER_LABELS_PROVENANCE', revision, provenance } : null
+    }
     case 'TILE_REQ': {
       const z = toFiniteNumber(parsed.z)
       const x = toFiniteNumber(parsed.x)

@@ -26,7 +26,7 @@ module.exports = [
             lng: 29.261262,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['history', 'citywalk', 'architecture', 'river', 'culture', 'castle'],
+            tags: ['first-visit', 'history', 'citywalk', 'architecture', 'river', 'culture', 'castle'],
             pet_friendly: true,
         },
         storage_key: 'quest_mozyr_polesie_capital_v1',

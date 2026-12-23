@@ -10,7 +10,7 @@ module.exports = [
             lng: 28.603838,
             duration_min: 60,
             difficulty: "easy",
-            tags: ["lake","forest","legend","nature"],
+            tags: ["for-locals","lake","forest","legend","nature"],
             pet_friendly: true,
         },
         storage_key: "quest_barkov_forest_secrets_v1",

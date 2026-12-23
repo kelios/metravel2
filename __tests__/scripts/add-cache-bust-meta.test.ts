@@ -41,6 +41,29 @@ describe('add-cache-bust-meta', () => {
     expect(require('@/scripts/guard-html-meta-description').checkDist(distDir).ok).toBe(true)
   })
 
+  it('keeps only the exact v2 receiver bytes, preserves ordinary v1 and lookalike metadata passes, and fails final byte verification', () => {
+    const sourcePath = path.join(__dirname, '../../public/map-share-v2/receiver.html')
+    const source = fs.readFileSync(sourcePath, 'utf8')
+    const exact = path.join(distDir, 'map-share-v2', 'receiver.html')
+    const sibling = path.join(distDir, 'map-share-v2', 'other.html')
+    const nested = path.join(distDir, 'copy', 'map-share-v2', 'receiver.html')
+    const v1 = path.join(distDir, 'map-share-v1', 'receiver.html')
+    for (const file of [exact,sibling,nested,v1]) writeTextFile(file, source)
+    expect(processDirectory(distDir).sort()).toEqual([sibling,nested,v1].sort())
+    const { externalizeDist } = require('@/scripts/externalize-head-styles')
+    externalizeDist(distDir)
+    const { assertMapShareV2Artifact, EXPECTED_SHA256 } = require('@/scripts/guard-map-share-v2')
+    expect(fs.readFileSync(exact, 'utf8')).toBe(source)
+    expect(assertMapShareV2Artifact(distDir)).toBe(EXPECTED_SHA256)
+    for (const file of [sibling,nested,v1]) expect(fs.readFileSync(file, 'utf8')).toContain('name="build-version"')
+    fs.writeFileSync(exact, source.replace('</head>', '<meta name="build-version" content="changed"></head>'))
+    expect(()=>assertMapShareV2Artifact(distDir)).toThrow(/edge-pinned approved bytes/)
+    fs.unlinkSync(exact)
+    expect(()=>assertMapShareV2Artifact(distDir)).toThrow()
+    fs.symlinkSync(sourcePath, exact)
+    expect(()=>assertMapShareV2Artifact(distDir)).toThrow(/regular contained artifact/)
+  })
+
   it('normalizes shared HTML bytes once and still reports both routes and a separate identical file', () => {
     const html = '<html><head><title>Квест</title><meta charset="utf-8"/></head><body>Путь</body></html>'
     const { flat, index } = writePair(html)

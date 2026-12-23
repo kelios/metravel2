@@ -509,3 +509,28 @@ export const buildClusterIconHtml = ({
       ">${label}</div>`,
   }
 }
+
+type LeafletClusterIconOptions = {
+  className: string
+  html: string
+  iconSize: [number, number]
+  iconAnchor: [number, number]
+}
+
+/** Visual adapter only. The caller retains its own cluster lifecycle,
+ * accessibility name, click behavior and theme inputs.
+ */
+export function createLeafletClusterIconFactory<T>(
+  leaflet: { divIcon: (options: LeafletClusterIconOptions) => T },
+  theme: Omit<ClusterIconHtmlOptions, 'count'>,
+  className = 'metravel-cluster-icon',
+): (cluster: { getChildCount?: () => number } | null | undefined) => T {
+  return cluster => {
+    const { metrics, html } = buildClusterIconHtml({ ...theme, count: Number(cluster?.getChildCount?.() ?? 0) })
+    return leaflet.divIcon({
+      className, html,
+      iconSize: [metrics.size, metrics.size],
+      iconAnchor: [metrics.size / 2, metrics.size / 2],
+    })
+  }
+}

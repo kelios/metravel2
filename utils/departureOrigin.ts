@@ -18,7 +18,7 @@ export type DepartureOrigin = {
   lng: number
 }
 
-export const DEPARTURE_ORIGIN_URL_KEYS = ['from', 'from_lat', 'from_lng'] as const
+export const DEPARTURE_ORIGIN_URL_KEYS = ['from', 'from_lat', 'from_lng', 'from__lat', 'from__lng'] as const
 
 const MAX_NAME_LENGTH = 80
 const COORD_PRECISION = 5
@@ -50,10 +50,10 @@ export function readDepartureOriginFromParams(
 ): DepartureOrigin | null {
   const get = (key: string) =>
     params instanceof URLSearchParams ? params.get(key) ?? undefined : firstValue(params[key])
-  return normalizeDepartureOrigin({ name: get('from'), lat: get('from_lat'), lng: get('from_lng') })
+  return normalizeDepartureOrigin({ name: get('from'), lat: get('from_lat') ?? get('from__lat'), lng: get('from_lng') ?? get('from__lng') })
 }
 
-/** Пишет город в query или убирает все три ключа. Возвращает `true`, если адрес изменился. */
+/** Пишет город в query или убирает канонические ключи и алиасы. Возвращает `true`, если адрес изменился. */
 export function applyDepartureOriginToSearchParams(params: URLSearchParams, origin: DepartureOrigin | null): boolean {
   const next: Record<string, string> = origin
     ? {

@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { buildPreferredNavigationActions, usePreferredNavigator } from './preferredNavigator'
 import { Platform, StyleSheet, Text, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import UnifiedTravelCard from '@/components/ui/UnifiedTravelCard';
@@ -39,6 +40,7 @@ const PlaceListCard: React.FC<PlaceListCardProps> = ({
   onCopyCoord,
   onShare,
   mapActions = [],
+  preferNavigator = false,
   inlineActions = [],
   menuActions = [],
   quickActions = [],
@@ -94,6 +96,17 @@ const PlaceListCard: React.FC<PlaceListCardProps> = ({
     ? { key: 'ready-book', icon: 'book', ...readyBook }
     : null;
   const isCompactActionCard = compact;
+  const preferenceEnabled = preferNavigator && Platform.OS === 'web' && !!coord
+  const { preferred, setPreferred } = usePreferredNavigator(preferenceEnabled)
+  const navigationPreference = preferenceEnabled
+    ? buildPreferredNavigationActions(mapActions, preferred, next => { void setPreferred(next) })
+    : null
+  const preferredAction = navigationPreference?.quickAction
+  const effectiveInlineActions = preferredAction
+    ? [...inlineActions.slice(0, 1), { ...preferredAction, key: 'preferred-' + preferredAction.key,
+        accessibilityLabel: preferredAction.accessibilityLabel ?? getAccessibleActionName(preferredAction.title ?? preferredAction.label, webNavigationContextName) },
+        ...inlineActions.slice(1)]
+    : inlineActions
   const {
     hasActionRow,
     overflowActionLabel,
@@ -111,10 +124,10 @@ const PlaceListCard: React.FC<PlaceListCardProps> = ({
   } = buildPlaceListCardActionModel({
     actionBudget,
     hasCoord,
-    inlineActions,
+    inlineActions: effectiveInlineActions,
     isCompactActionCard,
     mapActions,
-    menuActions,
+    menuActions: navigationPreference ? [...menuActions, ...navigationPreference.controls] : menuActions,
     onCopyCoord,
     onShare,
     popupAligned,

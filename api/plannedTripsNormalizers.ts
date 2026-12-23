@@ -1,3 +1,6 @@
+import { mapParticipantProfile, type ProfileField } from '@/api/participantProfileDto';
+import { isTripBikeType } from '@/utils/bikeRoutingProfile';
+export { TRIP_BIKE_TYPES, isTripBikeType } from '@/utils/bikeRoutingProfile';
 import { translate as i18nT } from '@/i18n';
 import { useAuthStore } from '@/stores/authStore';
 import { decodeEncodedPolyline } from '@/utils/encodedPolyline';
@@ -42,13 +45,6 @@ interface BeUser {
   avatar?: string | null;
 }
 type BeUserLike = BeUser | number | string | null | undefined;
-
-interface ProfileObject {
-  id?: number;
-  name?: string | null;
-  avatar?: string | null;
-}
-type ProfileField = ProfileObject | string | null;
 
 interface BeRoutePoint {
   id?: number | string | null;
@@ -217,23 +213,6 @@ const currentUserId = (): number | null => {
   return Number.isFinite(value) ? value : null;
 };
 
-const isProfileObject = (profile: ProfileField | undefined): profile is ProfileObject =>
-  typeof profile === 'object' && profile !== null;
-
-const profileName = (profile: ProfileField | undefined, fallbackId?: number | null): string => {
-  if (isProfileObject(profile) && profile.name?.trim()) return profile.name.trim();
-  if (typeof profile === 'string' && profile.trim()) return profile.trim();
-  return fallbackId != null
-    ? `#${fallbackId}`
-    : i18nT('errorsStatic:api.plannedTrips.participantFallback');
-};
-
-const mapProfile = (profile: ProfileField | undefined, fallbackId: number): TripPerson => ({
-  id: isProfileObject(profile) && typeof profile.id === 'number' ? profile.id : fallbackId,
-  name: profileName(profile, fallbackId),
-  avatarUrl: isProfileObject(profile) ? (profile.avatar ?? null) : null,
-});
-
 const toOptionalNum = (value: number | string | null | undefined): number | null => {
   const numberValue = typeof value === 'string' ? Number(value) : value;
   return Number.isFinite(numberValue as number) ? (numberValue as number) : null;
@@ -289,11 +268,6 @@ export const transportToBe = (transport: TripTransport): string =>
   TRANSPORT_TO_BE[transport] ?? 'car';
 
 // Ключи совпадают с BIKE_TYPE_CHOICES бэка, поэтому маппинг — только валидация.
-export const TRIP_BIKE_TYPES: TripBikeType[] = ['regular', 'road', 'mountain', 'electric'];
-
-export const isTripBikeType = (value: unknown): value is TripBikeType =>
-  TRIP_BIKE_TYPES.some((bikeType) => bikeType === value);
-
 // null означает «эндпоинт не отдаёт bike_type», а не «обычный велосипед»:
 // подставленный дефолт молча гасил бы неприменённую миграцию на бэке.
 export const bikeTypeFromBe = (bikeType?: string | null): TripBikeType | null =>
@@ -614,7 +588,7 @@ export const mapTripRouteElevation = (
 export const mapSuggestion = (dto: TripSuggestionDto): TripSuggestion => ({
   id: dto.id,
   tripId: dto.trip,
-  author: mapProfile(dto.author_profile, dto.author ?? 0),
+  author: mapParticipantProfile(dto.author_profile, dto.author ?? 0),
   point: {
     id: String(dto.id),
     type: pointTypeFromBe(dto.point_type),
@@ -642,7 +616,7 @@ export const mapCommunityTrip = (dto: CommunityTripDto): PlannedTrip => {
     seatsTotal: toNum(dto.seats_count),
     startPoint: null,
     status: baseStatusFromBe(dto.status),
-    organizer: mapProfile(dto.owner_profile, dto.owner),
+    organizer: mapParticipantProfile(dto.owner_profile, dto.owner),
     route: [],
     routeGeometry: null,
     routeSummary: null,

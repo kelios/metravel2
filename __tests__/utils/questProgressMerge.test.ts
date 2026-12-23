@@ -4,6 +4,7 @@ import {
   isQuestProgressRunEnded,
   mergeQuestProgress,
   normalizeQuestProgressSnapshot,
+  resumeQuestProgress,
   snapshotFromServerProgress,
   toQuestProgressServerPayload,
   type QuestProgressSnapshot,
@@ -532,5 +533,26 @@ describe('поколение прохождения (#2033)', () => {
     expect(normalizeQuestProgressSnapshot({ serverId: Number.NaN }).serverId).toBe(0)
     expect(normalizeQuestProgressSnapshot({ serverId: -3 }).serverId).toBe(0)
     expect(normalizeQuestProgressSnapshot(null).serverId).toBe(0)
+  })
+})
+
+describe('resumeQuestProgress (#5329)', () => {
+  const steps = ['intro', 'one', 'two', 'three'].map(id => ({ id }))
+  it('reopens the first reachable unresolved point, not the last viewed one', () => {
+    const progress = snapshot({ currentIndex: 1, unlockedIndex: 3, answers: { intro: 'start', one: 'ok' }, skipped: { two: true } })
+    expect(resumeQuestProgress(progress, steps)).toEqual({ ...progress, currentIndex: 3 })
+  })
+  it('does not open a locked point or move a finished early route', () => {
+    const progress = snapshot({ currentIndex: 1, unlockedIndex: 1, answers: { intro: 'start', one: 'ok' } })
+    expect(resumeQuestProgress(progress, steps)).toBe(progress)
+    const finished = { ...progress, unlockedIndex: 3, earlyFinish: true }
+    expect(resumeQuestProgress(finished, steps)).toBe(finished)
+  })
+  it('does not redirect a fully completed route to an unanswered optional point', () => {
+    const completed = snapshot({
+      currentIndex: 1, unlockedIndex: 3, completed: true,
+      answers: { intro: 'start', one: 'ok', three: 'final' },
+    })
+    expect(resumeQuestProgress(completed, steps)).toBe(completed)
   })
 })

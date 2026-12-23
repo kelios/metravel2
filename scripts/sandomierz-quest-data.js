@@ -17,7 +17,7 @@ module.exports = [
             lng: 21.7495,
             duration_min: 120,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'citywalk', 'architecture', 'castle', 'river'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'architecture', 'castle', 'river'],
             pet_friendly: true,
         },
         storage_key: 'quest_sandomierz_seven_hills_v1',

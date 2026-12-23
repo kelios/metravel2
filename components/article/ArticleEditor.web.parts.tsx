@@ -1,5 +1,5 @@
 import React, { Suspense, type ReactNode } from 'react'
-import { View, Text, TextInput, ActivityIndicator, Modal } from 'react-native'
+import { View, Text, TextInput, type TextInputInstance, ActivityIndicator, Modal } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 
 import Button from '@/components/ui/Button'
@@ -72,6 +72,7 @@ export const ArticleEditorSurfaceContent: React.FC<{
   htmlForcedSelection: { start: number; end: number } | null
   setHtmlForcedSelection: (value: { start: number; end: number } | null) => void
   htmlSelectionRef: React.MutableRefObject<{ start: number; end: number }>
+  htmlInputRef: React.RefObject<TextInputInstance | null>
   QuillEditor: any
   quillMountKey: number
   handleQuillRef: (node: any) => void
@@ -91,6 +92,7 @@ export const ArticleEditorSurfaceContent: React.FC<{
   htmlForcedSelection,
   setHtmlForcedSelection,
   htmlSelectionRef,
+  htmlInputRef,
   QuillEditor,
   quillMountKey,
   handleQuillRef,
@@ -103,6 +105,7 @@ export const ArticleEditorSurfaceContent: React.FC<{
   if (showHtml) {
     return (
       <TextInput
+        ref={htmlInputRef}
         style={dynamicStyles.html}
         multiline
         value={html}

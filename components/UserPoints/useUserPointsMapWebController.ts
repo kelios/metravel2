@@ -6,6 +6,7 @@ import { WEB_MAP_BASE_LAYERS, getOsmTileUrl, OSM_PROXY_ATTRIBUTION } from '@/con
 import type { MapUiApi } from '@/types/mapUi'
 import type { ImportedPoint } from '@/types/userPoints'
 import { isWebAutomation } from '@/utils/isWebAutomation'
+import { nearestWorldLongitude, wrappedBoundsReference } from '@/utils/circularLongitude';
 import { createLeafletLayer } from '@/utils/mapWebLayers'
 
 import { buildUserPointsTravelData, getUserPointsCenter, getUserPointsFocusBounds, normalizeUserPoints } from './userPointsMapData'
@@ -16,6 +17,7 @@ type UserPointsMapWebControllerArgs = {
   points: ImportedPoint[]
   centerOverride?: { lat: number; lng: number }
   activePointId?: number | null
+  hasRouteLine?: boolean
   mods: any
   colors: { primary: string }
   onMapUiApiReady?: (api: MapUiApi | null) => void
@@ -56,6 +58,7 @@ export function useUserPointsMapWebController({
   points,
   centerOverride,
   activePointId,
+  hasRouteLine = false,
   mods,
   colors,
   onMapUiApiReady,
@@ -69,7 +72,9 @@ export function useUserPointsMapWebController({
 
   const safePoints = React.useMemo(() => normalizeUserPoints(points), [points])
   const travelData = React.useMemo(() => buildUserPointsTravelData(safePoints), [safePoints])
-  const center = React.useMemo(() => getUserPointsCenter(centerOverride, safePoints), [centerOverride, safePoints])
+  const focusBounds = React.useMemo(() => getUserPointsFocusBounds(safePoints, FOCUS_BOUNDS_SHARE, !hasRouteLine), [hasRouteLine, safePoints]);
+  const displayLongitudeReference = wrappedBoundsReference(focusBounds);
+  const center = React.useMemo(() => getUserPointsCenter(centerOverride, safePoints, !hasRouteLine), [centerOverride, hasRouteLine, safePoints])
   const polylinePathOptions = React.useMemo(() => {
     return { color: colors.primary, weight: 4, opacity: 0.85 } as any
   }, [colors.primary])
@@ -89,7 +94,7 @@ export function useUserPointsMapWebController({
     return { lat, lng }
   }, [centerOverride?.lat, centerOverride?.lng])
 
-  const { leafletBaseLayerRef, leafletOverlayLayersRef, leafletControlRef } = useMapInstance({
+  const { leafletBaseLayerRef, leafletOverlayLayersRef, leafletControlRef, weatherProvenance } = useMapInstance({
     map: mapInstance,
     L: mods?.L,
   })
@@ -324,12 +329,13 @@ export function useUserPointsMapWebController({
     leafletBaseLayerRef,
     leafletOverlayLayersRef,
     leafletControlRef,
+    weatherProvenance,
   })
 
   React.useEffect(() => {
     if (!mapInstance) return
     if (!centerOverride) return
-    if (Number.isFinite(Number(activePointId))) return
+    if (activePointId != null && Number.isFinite(Number(activePointId))) return
     if (safePoints.length > 0) return
     const lat = centerOverride.lat
     const lng = centerOverride.lng
@@ -347,18 +353,18 @@ export function useUserPointsMapWebController({
   React.useEffect(() => {
     if (!mapInstance) return
     const id = Number(activePointId)
-    if (!Number.isFinite(id)) return
+    if (activePointId == null || !Number.isFinite(id)) return
     const target = safePoints.find((point) => Number((point as any)?.id) === id)
     if (!target) return
 
     try {
       const currentZoom = typeof mapInstance.getZoom === 'function' ? mapInstance.getZoom() : 12
       const nextZoom = Math.max(FOCUS_MAX_ZOOM, Number.isFinite(currentZoom) ? currentZoom : FOCUS_MAX_ZOOM)
-      mapInstance.setView([target.latitude, target.longitude], nextZoom, { animate: !isWebAutomation } as any)
+      mapInstance.setView([target.latitude, displayLongitudeReference === undefined ? target.longitude : nearestWorldLongitude(target.longitude, displayLongitudeReference)], nextZoom, { animate: !isWebAutomation } as any)
     } catch {
       // noop
     }
-  }, [activePointId, mapInstance, safePoints])
+  }, [activePointId, displayLongitudeReference, mapInstance, safePoints])
 
   // Мир не меньше контейнера: без пустых полос над и под картой (#3131).
   React.useEffect(() => {
@@ -385,7 +391,7 @@ export function useUserPointsMapWebController({
     if (!mapInstance) return
     const L = mods?.L
     if (!L) return
-    if (Number.isFinite(Number(activePointId))) return
+    if (activePointId != null && Number.isFinite(Number(activePointId))) return
     if (!safePoints.length) return
 
     try {
@@ -395,7 +401,7 @@ export function useUserPointsMapWebController({
       } else {
         // Подгонка под плотную часть коллекции, а не под все точки: четыре
         // выброса на других континентах отдаляли карту до zoom 1–3 (#3131).
-        const focus = getUserPointsFocusBounds(safePoints, FOCUS_BOUNDS_SHARE)
+        const focus = focusBounds
         if (!focus) return
         const bounds = L.latLngBounds(focus)
         mapInstance.fitBounds(bounds, { padding: [40, 40], maxZoom: FOCUS_MAX_ZOOM, animate: !isWebAutomation } as any)
@@ -403,7 +409,7 @@ export function useUserPointsMapWebController({
     } catch {
       // noop
     }
-  }, [activePointId, mapInstance, mods?.L, safePoints])
+  }, [activePointId, focusBounds, mapInstance, mods?.L, safePoints])
 
   const handleMapReady = React.useCallback((map: any) => {
     setMapInstance((prev: any) => (prev === map ? prev : map))
@@ -470,6 +476,7 @@ export function useUserPointsMapWebController({
     polylinePathOptions,
     registerPointMarker,
     safePoints,
+    displayLongitudeReference,
     handleMapReady,
     handleWhenReady,
   }

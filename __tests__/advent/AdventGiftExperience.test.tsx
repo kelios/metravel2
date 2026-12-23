@@ -1,5 +1,5 @@
 import { act, fireEvent, render } from '@testing-library/react-native'
-import { StyleSheet } from 'react-native'
+import { Platform, StyleSheet } from 'react-native'
 
 import AdventDoorSheet from '@/components/advent/AdventDoorSheet'
 import AdventGeoTask, { adventGeoDirection } from '@/components/advent/AdventGeoTask'
@@ -147,6 +147,39 @@ describe('geo task (#3482)', () => {
     expect(onComplete).toHaveBeenCalledTimes(1)
     expect(view.getByText('В точку! Дверца засияла')).toBeTruthy()
     expect(view.getByTestId('geo-map')).toBeTruthy()
+  })
+
+  it.each([
+    ['ru', 'Проверить центр карты'],
+    ['be', 'Праверыць цэнтр карты'],
+    ['pl', 'Sprawdź środek mapy'],
+  ])('checks actual map center through separate accessible action in %s without duplicate completion', async (locale, label) => {
+    const original = Platform.OS
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: 'web' })
+    try {
+      await i18n.changeLanguage(locale)
+      const onComplete = jest.fn()
+      const ui = await render(<AdventGeoTask target={geo} onComplete={onComplete} />)
+      await ui.findByTestId('geo-map')
+      expect(ui.getByTestId('advent-geo-check-center').props.accessibilityState.disabled).toBe(true)
+      const props = mockMapProps.mock.calls.at(-1)?.[0] as {
+        keyboardCenterLabel: string
+        onKeyboardCenterReady: (reader: () => { lat: number; lng: number }) => void
+        onMapPress: (point: { lat: number; lng: number }) => void
+      }
+      expect(props.keyboardCenterLabel).toBeTruthy()
+      let center = { lat: 53.9, lng: 27.56 }
+      await act(async () => props.onKeyboardCenterReady(() => center))
+      await fireEvent.press(ui.getByRole('button', { name: label }))
+      expect(onComplete).not.toHaveBeenCalled()
+      expect(ui.getByTestId('advent-geo-result').props.accessibilityLiveRegion).toBe('polite')
+      center = { lat: geo.lat, lng: geo.lng }
+      await fireEvent.press(ui.getByRole('button', { name: label }))
+      expect(onComplete).toHaveBeenCalledTimes(1)
+      expect(ui.queryByTestId('advent-geo-check-center')).toBeNull()
+      await act(async () => props.onMapPress(center))
+      expect(onComplete).toHaveBeenCalledTimes(1)
+    } finally { Object.defineProperty(Platform, 'OS', { configurable: true, value: original }) }
   })
 
   it('names eight compass directions', () => {

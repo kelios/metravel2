@@ -41,6 +41,27 @@ describe('#745 api modules forward runtime API flags to resolveApiBaseUrl', () =
     expect(opts?.isE2E).toBe(true);
   });
 
+  it.each(['@/api/apiConfig', '@/api/map/transport', '@/api/places', '@/api/travelQueryShared', '@/api/articles', '@/api/misc'])('the actual module %s uses the same API origin flags', modulePath => {
+    process.env.EXPO_PUBLIC_IS_LOCAL_API = 'TRUE';
+    const opts = loadWithE2E(modulePath);
+    expect(opts).toMatchObject({ isE2E: true, isLocalApi: true });
+    for (const [options] of mockResolveApiBaseUrl.mock.calls) {
+      expect(options).toMatchObject({ isE2E: true, isLocalApi: true });
+    }
+  });
+
+  it('reads the caller-time configuration, does not memoize stale flags, and refuses an absent origin', () => {
+    jest.isolateModules(() => {
+      const { getApiOriginConfig } = require('@/api/apiOriginConfig') as typeof import('@/api/apiOriginConfig');
+      process.env.EXPO_PUBLIC_E2E = 'true';
+      expect(getApiOriginConfig()).toEqual({ baseUrl: 'https://example.test/api', isE2E: true });
+      delete process.env.EXPO_PUBLIC_E2E;
+      expect(getApiOriginConfig()).toEqual({ baseUrl: 'https://example.test/api', isE2E: false });
+      mockResolveApiBaseUrl.mockReturnValueOnce('');
+      expect(() => getApiOriginConfig()).toThrow('EXPO_PUBLIC_API_URL is not defined. Please set this environment variable.');
+    });
+  });
+
   it('api/auth resolves with isLocalApi: true when EXPO_PUBLIC_IS_LOCAL_API=true', () => {
     process.env.EXPO_PUBLIC_IS_LOCAL_API = 'true';
     jest.resetModules();

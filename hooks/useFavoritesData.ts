@@ -14,19 +14,10 @@ import { markTravelAsFavorite, unmarkTravelAsFavorite } from '@/api/travelsFavor
 import { clearUserFavorites, fetchUserFavoriteTravels } from '@/api/user';
 import { isValidFavoriteId } from '@/utils/favoritesCleanup';
 import { isNotFoundError } from '@/api/clientErrors';
-import { normalizeServerTravelCards } from '@/utils/normalizeServerTravelItem';
+import { toFavoriteItems, type FavoriteItem } from '@/utils/normalizeServerTravelItem';
 import { captureSettingsOwnerScope, type SettingsOwnerScope } from '@/utils/settingsOwnerScope';
 
-export type FavoriteItem = {
-  id: string | number;
-  type: 'travel' | 'article';
-  title: string;
-  imageUrl?: string;
-  url: string;
-  addedAt: number;
-  country?: string;
-  city?: string;
-};
+export type { FavoriteItem } from '@/utils/normalizeServerTravelItem';
 
 export type FavoriteIdentity = Pick<FavoriteItem, 'id' | 'type'>;
 
@@ -52,18 +43,6 @@ const readFavorites = (userId: string | null): FavoriteItem[] =>
 const writeFavorites = (userId: string | null, items: FavoriteItem[]): void => {
   getActiveQueryClient()?.setQueryData(queryKeys.favorites(userId), items);
 };
-
-const toFavoriteItems = (dto: unknown): FavoriteItem[] =>
-  normalizeServerTravelCards(dto).map((n) => ({
-    id: n.id,
-    type: n.type,
-    title: n.title,
-    url: n.url,
-    imageUrl: n.imageUrl,
-    addedAt: n.timestamp,
-    country: n.country,
-    city: n.city,
-  }));
 
 /**
  * Сервер владеет только travel-избранным. Article favorites остаются локальными

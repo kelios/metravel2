@@ -94,6 +94,20 @@ describe('эталоны PDF-книги (приложения, без DOM)', () 
       )
     })
 
+    it('экранирует угловые скобки в атрибутах без изменения их значения при повторном разборе', () => {
+      // HTML serialization now escapes angle brackets in attribute mode (entities 9).
+      const body = parseHtmlBodyNative('<p><span data-a="&lt;x&gt;">атрибуты</span></p>')
+      if (!body) throw new Error('parse5 не вернул <body>')
+      const serialized = body.innerHTML
+      expect(serialized).toBe('<p><span data-a="&lt;x&gt;">атрибуты</span></p>')
+      expect(body.querySelector('span')?.getAttribute('data-a')).toBe('<x>')
+      const reparsed = parseHtmlBodyNative(serialized)
+      expect(reparsed?.querySelector('span')?.getAttribute('data-a')).toBe('<x>')
+      expect(reparsed?.textContent).toBe('атрибуты')
+      expect(reparsed?.querySelector('x')).toBeNull()
+      expect(reparsed?.innerHTML).toBe(serialized)
+    })
+
     it('неподдержанный селектор падает явно, а не находит «ничего»', () => {
       const body = parseHtmlBodyNative('<p class="a">x</p>')
       if (!body) throw new Error('parse5 не вернул <body>')

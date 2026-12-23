@@ -31,7 +31,7 @@ module.exports = [
             lng: 26.03937,
             duration_min: 300,
             difficulty: 'medium',
-            tags: ['bike', 'loop', 'roadtrip', 'palace', 'history', 'nature'],
+            tags: ['for-locals', 'bike', 'loop', 'roadtrip', 'palace', 'history', 'nature'],
         },
         storage_key: 'quest_baranovichi_bike_manors_v1',
         intro: {

@@ -6,6 +6,8 @@ import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { SyncIndicator } from '@/components/ui/SyncIndicator';
 
 const mockPush = jest.fn();
+const mockRefresh = jest.fn<Promise<'online' | 'offline' | 'unavailable'>, []>();
+jest.mock('@/utils/nativeQueryOnlineListener', () => ({ requestNativeNetworkRefresh: () => mockRefresh() }));
 let mockConnected = false;
 
 jest.mock('expo-router', () => ({
@@ -29,6 +31,7 @@ jest.mock('react-native-reanimated', () => {
 describe('SyncIndicator', () => {
   beforeEach(() => {
     mockPush.mockClear();
+    mockRefresh.mockReset().mockResolvedValue('offline');
     mockConnected = false;
   });
 
@@ -36,7 +39,7 @@ describe('SyncIndicator', () => {
     const { getByLabelText, getByText, getByTestId } = await render(
       <BottomChromeInsetProvider measuredHeight={89}><SyncIndicator /></BottomChromeInsetProvider>,
     );
-    const banner = getByLabelText('Нет сети. Сохранённые материалы доступны.');
+    const banner = getByTestId('sync-indicator-banner');
     const message = getByText('Нет сети. Сохранённые материалы доступны.');
     const action = getByLabelText('Открыть сохранённое');
 
@@ -54,10 +57,10 @@ describe('SyncIndicator', () => {
   });
 
   it('keeps the saved-content action above the safe area when the route hides the dock', async () => {
-    const { getByLabelText } = await render(
+    const { getByTestId } = await render(
       <BottomChromeInsetProvider measuredHeight={0}><SyncIndicator /></BottomChromeInsetProvider>,
     );
-    expect(StyleSheet.flatten(getByLabelText('Нет сети. Сохранённые материалы доступны.').props.style).bottom)
+    expect(StyleSheet.flatten(getByTestId('sync-indicator-banner').props.style).bottom)
       .toBe(34 + DESIGN_TOKENS.spacing.xs);
   });
 
@@ -87,8 +90,9 @@ describe('SyncIndicator', () => {
       const layout = (y: number, height: number) => ({ nativeEvent: { layout: { x: 0, y, width: 400, height } } });
       const measure = async (layerHeight: number, bannerHeight: number, anchor: number, online = false) => {
         await fireEvent(view.getByTestId('sync-indicator-layer'), 'layout', layout(0, layerHeight));
-        const banner = view.getByLabelText(online ? 'Синхронизация данных' : 'Нет сети. Сохранённые материалы доступны.');
-        expect(banner.props.accessibilityRole).toBe('alert');
+        const banner = view.getByTestId('sync-indicator-banner');
+        const announcement = view.getByLabelText(online ? 'Синхронизация данных' : 'Нет сети. Сохранённые материалы доступны.');
+        expect(announcement.props.accessibilityRole).toBe('alert');
         await fireEvent(banner, 'layout', layout(layerHeight - anchor - gap - bannerHeight, bannerHeight));
         expect(StyleSheet.flatten(banner.props.style).bottom).toBe(anchor + gap);
       };
@@ -133,6 +137,24 @@ describe('SyncIndicator', () => {
       jest.useRealTimers();
       Object.defineProperty(Platform, 'OS', { value: originalOS, configurable: true });
     }
+  });
+
+  it('offers an accessible one-shot check and refuses duplicate taps while waiting (#4543)', async () => {
+    let finish!: (value: 'offline') => void;
+    mockRefresh.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    const ui = await render(<BottomChromeInsetProvider measuredHeight={0}><SyncIndicator /></BottomChromeInsetProvider>);
+    const action = ui.getByRole('button', { name: 'Проверить соединение' });
+    expect(StyleSheet.flatten(action.props.style).minHeight).toBe(44);
+    await fireEvent.press(action);
+    const pending = ui.getByRole('button', { name: 'Проверяется соединение…' });
+    expect(pending.props.accessibilityState).toMatchObject({ disabled: true, busy: true });
+    await fireEvent.press(pending);
+    expect(mockRefresh).toHaveBeenCalledTimes(1);
+    await act(async () => { finish('offline'); });
+    expect(ui.getByText('Соединение пока не восстановлено.')).toBeTruthy();
+    await fireEvent.press(ui.getByRole('button', { name: 'Проверить соединение' }));
+    expect(mockRefresh).toHaveBeenCalledTimes(2);
+    expect(mockPush).not.toHaveBeenCalled();
   });
 
   it('does not add native offline chrome on web', async () => {

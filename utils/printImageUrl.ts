@@ -14,7 +14,7 @@ import {
   printWidthForRoute,
 } from '@/constants/imageContract'
 import { PROXY_QUERY_PARAMS, snapProxyQuality, snapProxyWidth } from '@/utils/imageProxy'
-import { isMetravelMediaHostname } from '@/utils/webResourceHints'
+import { currentPrintMediaOrigin, isFirstPartyPrintMediaHost } from '@/utils/printMediaHost'
 
 /**
  * Ступени печати. Обе входят в `ALLOWED_IMAGE_WIDTHS` бэкенда, поэтому прокси
@@ -37,15 +37,7 @@ export const PRINT_IMAGE_THUMB_WIDTH = IMAGE_WIDTHS.printThumb
 export const PRINT_IMAGE_QUALITY = IMAGE_QUALITY.print
 
 export function isFirstPartyMetravelHost(host: string, hostWithPort?: string): boolean {
-  if (isMetravelMediaHostname(host)) return true
-
-  // Dev/preprod обслуживают приложение и медиа с одного хоста.
-  try {
-    const current = typeof window !== 'undefined' ? window.location?.host?.toLowerCase() : ''
-    return Boolean(current) && Boolean(hostWithPort) && hostWithPort!.toLowerCase() === current
-  } catch {
-    return false
-  }
+  return isFirstPartyPrintMediaHost(host, hostWithPort, { developmentOrigin: currentPrintMediaOrigin() })
 }
 
 /**
@@ -89,8 +81,10 @@ export function buildPrintImageUrl(url: string, width: number, options?: { confi
 
   // The sanitizer already owns its explicit API host:port contract. Keep that
   // authorization caller-scoped instead of making it an implicit media alias.
-  const configuredHost = options?.configuredFirstPartyHost?.toLowerCase()
-  if (!isFirstPartyMetravelHost(parsed.hostname, parsed.host) && parsed.host.toLowerCase() !== configuredHost) return trimmed
+  if (!/^https?:$/.test(parsed.protocol) || parsed.username || parsed.password) return trimmed
+  if (!isFirstPartyPrintMediaHost(parsed.hostname, parsed.host, {
+    developmentOrigin: currentPrintMediaOrigin(), configuredHostPort: options?.configuredFirstPartyHost,
+  })) return trimmed
 
   for (const param of PROXY_QUERY_PARAMS) parsed.searchParams.delete(param)
   parsed.searchParams.set('w', String(resolvePrintWidth(parsed.pathname, width)))

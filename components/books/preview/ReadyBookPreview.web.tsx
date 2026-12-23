@@ -8,6 +8,7 @@ import {makeBookPageLink,type BookPageLink} from '@/services/book/readyBooks/pag
 import {readBookReadingPosition,saveBookReadingPosition,clearBookReadingPosition} from '@/services/book/readyBooks/readingPosition';
 import {formatNumber} from '@/i18n';
 import {useBookCopy} from '../bookCopy';
+import BookPageExtract from './BookPageExtract.web';
 
 function PreviewPage({uri,alt,ratio}:{uri:string,alt:string,ratio:number}){
   const bookT=useBookCopy();
@@ -123,6 +124,7 @@ export default function ReadyBookPreview({book,profileId,stop,position,onClose}:
     <div ref={enlargedViewport} tabIndex={scale>1?0:undefined} role={scale>1?'region':undefined}
       aria-label={scale>1?bookT('previewEnlargedPage'):undefined} aria-describedby={scale>1?scrollHintId:undefined}
       style={{overflowX:'auto'}}><div className="ready-books-pages" style={{width:`${scale*100}%`}}>{pages.map(number=>{const item=preview.pages[number-1];return <PreviewPage key={`${profileId}:${component}:${number}`} uri={item.uri} alt={item.alt} ratio={profile.widthMm/profile.heightMm}/>;})}</div></div>
+    {component==='body'&&book.kind==='places'&&<BookPageExtract key={`${book.id}:${book.revision}:${profileId}`} book={book} profileId={profileId} page={page}/>}
     <details><summary>{bookT('contents')}</summary><ol lang={book.contentLocale}>{book.stops.map(item=><li key={item.id}><Button variant="ghost" fullWidth labelNumberOfLines={3} label={`${formatNumber(item.page)} · ${item.title}`} onPress={()=>{clearPageDraft();setComponent('body');const next={...positions,body:item.page};setPositions(next);persist(next,'body');title.current?.focus();}}/></li>)}</ol></details>
   </section>;
 }

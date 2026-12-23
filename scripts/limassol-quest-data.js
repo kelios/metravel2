@@ -17,7 +17,7 @@ module.exports = [
             lng: 33.043,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'citywalk', 'sea', 'culture', 'architecture'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'sea', 'culture', 'architecture'],
             pet_friendly: true,
         },
         storage_key: 'quest_limassol_lionheart_v1',

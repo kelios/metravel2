@@ -18,7 +18,7 @@ module.exports = [
             lng: 14.509070,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['history', 'legend', 'citywalk', 'public-walk', 'architecture', 'unesco', 'sea'],
+            tags: ['first-visit', 'history', 'legend', 'citywalk', 'public-walk', 'architecture', 'unesco', 'sea'],
             pet_friendly: true,
         },
         storage_key: 'quest_valletta_knights_grand_harbour_v1',

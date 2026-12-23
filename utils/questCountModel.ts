@@ -1,3 +1,6 @@
+import type { QuestStep } from '@/components/quests/types';
+import { describeQuestAnswer } from '@/utils/questAnswerDescription';
+
 export type QuestPointRole = 'start' | 'required' | 'optional' | 'final';
 
 /**
@@ -11,7 +14,7 @@ type QuestCountModelBase = {
   /** Numbered route points; the separate intro/start screen is not included. */
   total: number;
   start: number;
-  /** Denominator used by the existing completion/progress mechanics. */
+  /** Visible task denominator; distinct from the server completion threshold. */
   progressTotal: number;
 };
 
@@ -30,7 +33,16 @@ export type QuestCountModel = QuestCountModelBase & (
   }
 );
 
-type QuestCountStep = { pointRole?: QuestPointRole };
+type QuestCountStep = { pointRole?: QuestPointRole } & Partial<Pick<QuestStep, 'answer' | 'answerInput'>>;
+
+const hasFinalAnswer = (step: QuestCountStep): boolean => {
+  if (step.pointRole !== 'final') return false;
+  // Public metadata is authoritative, exactly as in the actual step card.
+  if (step.answerInput) return step.answerInput.mode !== 'any';
+  // Older bundles may only expose the checker. A pause is not a task, and
+  // missing answer metadata does not prove that the final expects an answer.
+  return Boolean(step.answer && !describeQuestAnswer({ answer: step.answer }).isAutoPass);
+};
 
 const NUMBERED_POINT_ROLES = new Set<QuestPointRole>(['required', 'optional', 'final']);
 
@@ -69,7 +81,7 @@ export function buildQuestCountModel(
     optional: steps.filter((step) => step.pointRole === 'optional').length,
     start: intro ? 1 : 0,
     final: steps.filter((step) => step.pointRole === 'final').length,
-    progressTotal: required,
+    progressTotal: required + steps.filter(hasFinalAnswer).length,
     source: 'explicit',
   };
 }
@@ -83,6 +95,20 @@ export function getQuestProgressSteps<T extends QuestCountStep>(
     return steps.filter((step) => step.pointRole === 'required');
   }
   return [...steps];
+}
+
+/**
+ * User-visible tasks (#5329): mandatory questions at explicit final points
+ * are counted once, while an auto-pass final does not inflate the denominator.
+ * Do not feed this list into the server's 2/3 completion policy.
+ */
+export function getQuestDisplayProgressSteps<T extends QuestCountStep>(
+  steps: readonly T[],
+  countModel: QuestCountModel,
+): T[] {
+  return countModel.source === 'explicit'
+    ? steps.filter(step => step.pointRole === 'required' || hasFinalAnswer(step))
+    : [...steps];
 }
 
 /** Required work plus the final route point that must be reached before the finale opens. */

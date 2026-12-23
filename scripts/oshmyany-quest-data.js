@@ -19,7 +19,7 @@ module.exports = [
             lng: 25.9355,
             duration_min: 90,
             difficulty: 'easy',
-            tags: ['history', 'citywalk', 'culture', 'architecture'],
+            tags: ['first-visit', 'history', 'citywalk', 'culture', 'architecture'],
             pet_friendly: true,
         },
         storage_key: 'quest_oshmyany_crossroads_v1',

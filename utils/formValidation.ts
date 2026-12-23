@@ -1,4 +1,5 @@
 import { translate as i18nT } from '@/i18n'
+import { getEditorVisibleTextLength } from './editorVisibleText';
 import { hasSelection, hasValidRouteCoordinates, isDurableGalleryItem, isDurableImageUrl, normalizedPointCategoryIds } from './travelReadiness';
 // utils/formValidation.ts
 // ✅ УЛУЧШЕНИЕ: Утилиты для валидации формы создания путешествия
@@ -270,13 +271,14 @@ export function getModerationIssues(
  * Валидация описания
  */
 export function validateDescription(description: string | undefined | null): ValidationError | null {
-  if (!description || description.trim().length === 0) {
+  const length = getEditorVisibleTextLength(description);
+  if (length === 0) {
     return {
       field: 'description',
       message: i18nT('errors:utils.formValidation.opisanie_obyazatelno_dlya_zapolneniya_6e663676'),
     };
   }
-  if (description.trim().length < 50) {
+  if (length < 50) {
     return {
       field: 'description',
       message: i18nT('errors:utils.formValidation.opishite_marshrut_chut_podrobnee_minimum_50__71c170a7'),
@@ -341,9 +343,9 @@ export function validateYear(year: string | number | undefined | null): Validati
     return null; // Пустое значение игнорируем
   }
 
-  const yearNum = parseInt(yearStr, 10);
+  const yearNum = /^\d+$/.test(yearStr) ? Number(yearStr) : NaN;
   const currentYear = new Date().getFullYear();
-  if (isNaN(yearNum) || yearNum < 1900 || yearNum > currentYear + 1) {
+  if (!Number.isSafeInteger(yearNum) || yearNum < 1900 || yearNum > currentYear + 1) {
     return {
       field: 'year',
       message: i18nT('errors:utils.formValidation.god_dolzhen_byt_ot_1900_do_value1_60553492', { value1: currentYear + 1 }),
@@ -365,8 +367,8 @@ export function validateDays(days: string | number | undefined | null): Validati
     return null; // Пустое значение игнорируем
   }
 
-  const daysNum = parseInt(daysStr, 10);
-  if (isNaN(daysNum) || daysNum < 1 || daysNum > 365) {
+  const daysNum = /^\d+$/.test(daysStr) ? Number(daysStr) : NaN;
+  if (!Number.isSafeInteger(daysNum) || daysNum < 1 || daysNum > 365) {
     return {
       field: 'number_days',
       message: i18nT('errors:utils.formValidation.kolichestvo_dney_dolzhno_byt_ot_1_do_365_bb7a91c9'),
@@ -388,8 +390,8 @@ export function validatePeople(people: string | number | undefined | null): Vali
     return null; // Пустое значение игнорируем
   }
 
-  const peopleNum = parseInt(peopleStr, 10);
-  if (isNaN(peopleNum) || peopleNum < 1 || peopleNum > 100) {
+  const peopleNum = /^\d+$/.test(peopleStr) ? Number(peopleStr) : NaN;
+  if (!Number.isSafeInteger(peopleNum) || peopleNum < 1 || peopleNum > 100) {
     return {
       field: 'number_peoples',
       message: i18nT('errors:utils.formValidation.kolichestvo_lyudey_dolzhno_byt_ot_1_do_100_638b929a'),

@@ -4,30 +4,14 @@ import { Article } from '@/types/types';
 import { devError } from '@/utils/logger';
 import { safeJsonParse } from '@/utils/safeJsonParse';
 import { unwrapList, unwrapPaginated } from '@/api/clientResponse';
-import { Platform } from 'react-native';
-import { resolveApiBaseUrl } from '@/utils/resolveApiBaseUrl';
+import { getApiOriginConfig } from '@/api/apiOriginConfig';
 import { translate as i18nT } from '@/i18n';
 import { onlineManager } from '@tanstack/react-query';
 import { isRecoverablePublicStaleError } from '@/utils/publicStaleCache';
 import { readArticleOffline, saveArticleOffline } from '@/services/offline/articleOfflineAdapter';
 import { fetchPublicWithSession } from '@/api/publicFetchWithSession';
 
-const isLocalApi = String(process.env.EXPO_PUBLIC_IS_LOCAL_API || '').toLowerCase() === 'true';
-const isE2E = String(process.env.EXPO_PUBLIC_E2E || '').toLowerCase() === 'true';
-const rawApiUrl = resolveApiBaseUrl({
-  platformOS: Platform.OS,
-  envApiUrl: process.env.EXPO_PUBLIC_API_URL,
-  prodApiUrl: process.env.PROD_API_URL,
-  nodeEnv: process.env.NODE_ENV,
-  isLocalApi,
-  isE2E,
-  windowOrigin: Platform.OS === 'web' && typeof window !== 'undefined' ? window.location?.origin : null,
-  windowHostname: Platform.OS === 'web' && typeof window !== 'undefined' ? window.location?.hostname : null,
-});
-if (!rawApiUrl) {
-  throw new Error('EXPO_PUBLIC_API_URL is not defined. Please set this environment variable.');
-}
-const URLAPI = rawApiUrl;
+const { baseUrl: URLAPI } = getApiOriginConfig();
 
 const LONG_TIMEOUT = 30000; // 30 секунд для тяжелых запросов
 
@@ -267,6 +251,21 @@ export const fetchArticles = async (
   }
 };
 
+/** Passive offline caching must not turn a successfully fetched article into
+ * a read failure. Explicit pinned saves still use the strict transaction
+ * directly and report storage errors to their caller. */
+async function rememberFetchedArticle(article: Article, routeParam: string | number, signal?: AbortSignal): Promise<void> {
+  if (!article.id) return;
+  if (signal?.aborted) throw Object.assign(new Error('Article read canceled'), { name: 'AbortError' });
+  try {
+    await saveArticleOffline(article, { routeParam, signal });
+  } catch (error) {
+    if (signal?.aborted || (error instanceof Error && error.name === 'AbortError')) throw error;
+    devError('Passive article cache could not be updated');
+  }
+  if (signal?.aborted) throw Object.assign(new Error('Article read canceled'), { name: 'AbortError' });
+}
+
 export const fetchArticle = async (
   id: number,
   options?: { signal?: AbortSignal; throwOnError?: boolean }
@@ -281,12 +280,12 @@ export const fetchArticle = async (
   try {
     const res = await fetchArticlesWithSession(`${GET_ARTICLES}${id}/`, options?.signal, 10000);
     if (!res.ok) {
-      const err = new Error(`HTTP ${res.status}: ${res.statusText}`);
+      const err = Object.assign(new Error(`HTTP ${res.status}: ${res.statusText}`), { status: res.status });
       if (options?.throwOnError) throw err;
       return {} as Article;
     }
     const article = await safeJsonParse<Article>(res, {} as Article);
-    if (article?.id) await saveArticleOffline(article, { routeParam: id });
+    if (article?.id) await rememberFetchedArticle(article, id, options?.signal);
     return article;
   } catch (e: unknown) {
     devError('Error fetching Article:', e);
@@ -294,6 +293,7 @@ export const fetchArticle = async (
       if (options?.throwOnError) throw e;
       return {} as Article;
     }
+    if (options?.throwOnError && e instanceof Error && 'status' in e && [404, 410].includes(Number(e.status))) throw e;
     if (isRecoverablePublicStaleError(e)) {
       const cached = await readArticleOffline(id);
       if (cached) return cached;
@@ -336,7 +336,7 @@ export const fetchArticleBySlug = async (
       const item = asRecord(resolved?.item);
       if (Object.keys(item).length > 0) {
         const article = item as Article;
-        if (article.id) await saveArticleOffline(article, { routeParam: normalizedSlug });
+        if (article.id) await rememberFetchedArticle(article, normalizedSlug, options?.signal);
         return article;
       }
 
@@ -355,11 +355,14 @@ export const fetchArticleBySlug = async (
 
       if (directRes.ok) {
         const article = await safeJsonParse<Article>(directRes, {} as Article);
-        if (article.id) await saveArticleOffline(article, { routeParam: normalizedSlug });
+        if (article.id) await rememberFetchedArticle(article, normalizedSlug, options?.signal);
         return article;
       }
 
-      const notFoundError = new Error(i18nT('errorsStatic:api.articles.notFoundBySlug', { slug: normalizedSlug }));
+      const isMissing = directRes.status === 404 || directRes.status === 410;
+      const notFoundError = Object.assign(new Error(isMissing
+        ? i18nT('errorsStatic:api.articles.notFoundBySlug', { slug: normalizedSlug })
+        : i18nT('errorsStatic:api.articles.loadOneFailed')), { status: directRes.status });
       canonicalNotFound = true;
       if (options?.throwOnError) {
         throw notFoundError;
@@ -385,7 +388,7 @@ export const fetchArticleBySlug = async (
   try {
     const fallbackArticle = await findArticleBySlugFallback(normalizedSlug, options);
     if (fallbackArticle && fallbackArticle.id) {
-      await saveArticleOffline(fallbackArticle, { routeParam: normalizedSlug });
+      await rememberFetchedArticle(fallbackArticle, normalizedSlug, options?.signal);
       return fallbackArticle;
     }
   } catch (e: unknown) {

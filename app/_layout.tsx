@@ -1,4 +1,4 @@
-import React, { startTransition, useEffect, useMemo, useState } from "react";
+import React, { startTransition, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { Image, Platform, StatusBar as RNStatusBar, StyleSheet, View, LogBox, useWindowDimensions } from "react-native";
 import { DarkTheme, DefaultTheme, SplashScreen, ThemeProvider as NavigationThemeProvider, usePathname, useSegments } from "expo-router";
 import AppProviders from "@/components/layout/AppProviders";
@@ -38,7 +38,7 @@ import { createOptimizedQueryClient } from "@/utils/reactQueryConfig";
 import { DocumentViewProvider, getDocumentPresentation, hasPostHeaderSkipTarget, NOT_FOUND_NAVIGATION_ID, useDocumentView, useRootDocumentView } from '@/components/layout/documentView';
 import RootDocumentStack from '@/components/layout/RootDocumentStack';
 import { observeRelatedTravelRoute } from '@/components/travel/details/relatedTravelReturn';
-import { setActiveQueryClient } from "@/api/activeQueryClient";
+import { initializeDocumentPrehydrationInputTransaction, observePrehydrationRoute } from '@/utils/prehydrationInputTransaction';
 import { patchWebShadowStyles } from "@/utils/patchWebShadowStyles";
 import { installChunkErrorReloadHandler } from "@/utils/chunkReload";
 import { installCrashReporting } from "@/utils/crashReporting";
@@ -61,6 +61,7 @@ if (__DEV__) {
 
 // ✅ ИСПРАВЛЕНИЕ: Глобальный CSS для web (box-sizing fix)
 if (Platform.OS === 'web') {
+  initializeDocumentPrehydrationInputTransaction();
   require('./global.css');
   patchWebShadowStyles();
   // Recover from blank pages when navigating after a new deploy: asyncRoutes
@@ -227,6 +228,9 @@ function useDeferredRootWebChrome(isTravelRoute: boolean, isMounted: boolean) {
       return pathname || '';
     }, [pathname, segments]);
 
+    // Only the committed route can dispose the original document's pending input.
+    useLayoutEffect(() => { observePrehydrationRoute(effectivePathname); }, [effectivePathname]);
+
     // #3284: форма контактов сообщает, с какого экрана человек в неё перешёл.
     useEffect(() => {
       recordVisitedPath(effectivePathname);
@@ -263,9 +267,6 @@ function useDeferredRootWebChrome(isTravelRoute: boolean, isMounted: boolean) {
           enableStaticPrefetch: presentation.prefetchTravelStatics,
         }
       );
-      // Expose the mounted client to non-hook code (authStore boot) so the
-      // profile fetch there shares this cache and dedupes with useUserProfile.
-      setActiveQueryClient(client);
       return client;
     });
 

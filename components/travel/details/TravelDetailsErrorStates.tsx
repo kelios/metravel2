@@ -10,6 +10,7 @@ import { useThemedColors } from '@/hooks/useTheme'
 import { globalFocusStyles } from '@/styles/globalFocus'
 import { headingLevel1Props } from '@/utils/webProps'
 import { translate as i18nT } from '@/i18n'
+import type { TravelLoadError } from './travelLoadError'
 
 
 interface ErrorStateStyles {
@@ -48,21 +49,10 @@ export function MissingParamError({ styles, seoBlock, onGoHome }: MissingParamEr
 interface LoadErrorProps {
   styles: ErrorStateStyles
   seoBlock: React.ReactNode
-  errorMessage?: string
-  errorStatus?: number | null
+  errorState: TravelLoadError
   onRetry: () => void
   onGoHome: () => void
   onOpenSaved: () => void
-}
-
-function isNotFoundError(message?: string): boolean {
-  if (!message) return false
-  return new RegExp(i18nT('travel:components.travel.details.TravelDetailsErrorStates.notFoundPattern'), 'i').test(message)
-}
-
-function isRateLimitedError(message?: string): boolean {
-  if (!message) return false
-  return new RegExp(i18nT('travel:components.travel.details.TravelDetailsErrorStates.rateLimitedPattern'), 'i').test(message)
 }
 
 export function TravelNotFound({ styles }: { styles: ErrorStateStyles }) {
@@ -87,11 +77,11 @@ export function TravelNotFound({ styles }: { styles: ErrorStateStyles }) {
   )
 }
 
-export function LoadError({ styles, seoBlock, errorMessage, errorStatus, onRetry, onGoHome, onOpenSaved }: LoadErrorProps) {
+export function LoadError({ styles, seoBlock, errorState, onRetry, onGoHome, onOpenSaved }: LoadErrorProps) {
   const isWeb = Platform.OS === 'web'
-  const notFound = isWeb ? errorStatus === 404 : isNotFoundError(errorMessage)
-  const rateLimited = !notFound && (isWeb ? errorStatus === 429 : isRateLimitedError(errorMessage))
-  const offlineMissing = errorMessage === 'OFFLINE_CONTENT_NOT_SAVED'
+  const notFound = errorState.kind === 'not-found'
+  const rateLimited = errorState.kind === 'rate-limited'
+  const offlineMissing = errorState.kind === 'offline-missing'
 
   if (isWeb && notFound && !offlineMissing) return <TravelNotFound styles={styles} />
 

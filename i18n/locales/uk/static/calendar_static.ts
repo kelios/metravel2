@@ -1,4 +1,12 @@
 export const calendarStaticResources = {
+  "export.confirmedOnly": "Можна експортувати лише подорожі із зазначеною датою. Записи без дати не включаються.",
+  "export.open": "Вибрати подорожі для календаря",
+  "export.close": "Закрити вибір подорожей",
+  "export.selected": "Вибрано: {{total}}",
+  "export.localFile": "Завантажиться файл .ics. Відкрийте його у своєму календарі та підтвердьте імпорт.",
+  "export.download": "Завантажити .ics",
+  "export.failed": "Не вдалося завантажити файл календаря.",
+  "currentMonth": "Поточний місяць",
   "empty.visited.action": "Знайти подорожі",
   "empty.planned.action": "Знайти маршрут",
   "empty.wishlist.action": "Знайти маршрути",

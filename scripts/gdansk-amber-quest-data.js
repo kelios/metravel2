@@ -10,7 +10,7 @@ module.exports = [
             lng: 18.648021,
             duration_min: 120,
             difficulty: "medium",
-            tags: ["history","citywalk","architecture"],
+            tags: ["first-visit","history","citywalk","architecture"],
             pet_friendly: true,
         },
         storage_key: "quest_gdansk_amber_v1",

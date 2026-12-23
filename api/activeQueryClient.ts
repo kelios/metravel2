@@ -11,14 +11,27 @@ import { Platform } from 'react-native';
 // (`api/queryClient.ts`) targeted a separate cache and was removed; imperative
 // callers (`api/geoQueries.ts`) resolve the mounted client through here.
 
-let activeClient: QueryClient | null = null;
+let active: { client: QueryClient; token: symbol } | null = null;
+
+const isServer = () => Platform.OS === 'web' && typeof window === 'undefined';
+
+// Register from the committed provider, not a render/initializer. Each
+// registration owns its disposal even if the same client is mounted twice.
+export const registerActiveQueryClient = (client: QueryClient): (() => void) => {
+    if (isServer()) return () => {};
+    const token = Symbol('query-client-registration');
+    active = { client, token };
+    return () => {
+        if (active?.token === token) active = null;
+    };
+};
 
 export const setActiveQueryClient = (client: QueryClient | null): void => {
     // Concurrent web requests must never publish their private cache into a
     // process-wide imperative client. SSR consumers use the React provider.
-    if (Platform.OS === 'web' && typeof window === 'undefined') return;
-    activeClient = client;
+    if (isServer()) return;
+    active = client ? { client, token: Symbol('explicit-query-client') } : null;
 };
 
 export const getActiveQueryClient = (): QueryClient | null =>
-    Platform.OS === 'web' && typeof window === 'undefined' ? null : activeClient;
+    isServer() ? null : active?.client ?? null;

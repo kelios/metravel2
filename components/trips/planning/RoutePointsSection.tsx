@@ -5,7 +5,7 @@
 // точек (#1899).
 import React from 'react';
 import Feather from '@expo/vector-icons/Feather';
-import { Platform, ScrollView, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance, type ViewInstance } from 'react-native';
 
 import { type RoutePoint, type RoutePointType } from '@/api/plannedTrips';
 import AddressSearch from '@/components/MapPage/AddressSearch';
@@ -15,15 +15,22 @@ import RoutePointAddForm, {
   type SiteSearchStatus,
 } from '@/components/trips/planning/RoutePointAddForm';
 import { RouteDayGroups } from '@/components/trips/planning/RouteDayGroupHeader';
-import type { RouteDayCollapseView } from '@/components/trips/planning/routeDayCollapse';
+import { routeDayKey, type RouteDayCollapseView } from '@/components/trips/planning/routeDayCollapse';
+import { groupRoutePointsByDay, shouldGroupRouteByDay, hikeDayDate, type RouteDayGroup } from '@/components/trips/planning/routePointDays';
+import { formatTripDayMonth } from '@/utils/tripDateTime';
+import { usePlannerPageScrollTo } from '@/components/trips/planning/PlannerPageScrollView';
+import { jumpPlannerDayAnchor } from '@/components/trips/planning/scrollPlannerNodeIntoView';
 import { MIN_ROUTE_POINTS, POINT_TYPES } from '@/components/trips/planning/routeBuilderPoint';
 import RouteOrderSuggestion from '@/components/trips/planning/RouteOrderSuggestion';
+import DayRouteOrderSuggestion from '@/components/trips/planning/DayRouteOrderSuggestion';
 import type { RouteOrderSuggestionTarget } from '@/components/trips/planning/useRouteOrderSuggestion';
 import Button from '@/components/ui/Button';
 import type { ThemedColors } from '@/hooks/useTheme';
 import { translate as i18nT } from '@/i18n';
 import type { createStyles } from './RouteBuilder.styles';
 import type { createRoutePanelStyles } from './routePanelStyles';
+
+const useAnchorCommitEffect = Platform.OS === 'web' && typeof window === 'undefined' ? React.useEffect : React.useLayoutEffect;
 
 type RouteBuilderStyles = ReturnType<typeof createStyles>;
 type RoutePanelStyles = ReturnType<typeof createRoutePanelStyles>;
@@ -116,6 +123,60 @@ export default function RoutePointsSection({
     const last = [...route].reverse().find((point) => point.coordinates)?.coordinates
     return last ? { lat: last[1], lng: last[0] } : null
   }, [route])
+  const groups = React.useMemo(() => shouldGroupRouteByDay(route) ? groupRoutePointsByDay(route) : [], [route]);
+  const anchors = React.useRef(new Map<string, ViewInstance>());
+  const listRef = React.useRef<ScrollViewInstance>(null);
+  const innerRef = React.useRef<ViewInstance>(null);
+  const scrollPageTo = usePlannerPageScrollTo();
+  const [dayPickerOpen, setDayPickerOpen] = React.useState(false);
+  const [selectedDay, setSelectedDay] = React.useState<string | null>(null);
+  const lastJump = React.useRef<object | null>(null);
+  const [jump, setJump] = React.useState<{ key: string; route: RoutePoint[] } | null>(null);
+  const registerDayAnchor = React.useCallback((key: string, node: ViewInstance | null) => {
+    if (node) anchors.current.set(key, node); else anchors.current.delete(key);
+  }, []);
+  const dayLabel = (group: RouteDayGroup) => {
+    if (group.dayNumber == null) return i18nT('tripsStatic:plan.routeDay.unassigned');
+    const date = hikeDayDate(startDate, group.dayNumber);
+    const title = i18nT('tripsStatic:plan.routeDay.heading', { day: group.dayNumber });
+    return date ? `${title} · ${formatTripDayMonth(date)}` : title;
+  };
+  const pickDay = (group: RouteDayGroup) => {
+    const key = routeDayKey(group.dayNumber);
+    setSelectedDay(key);
+    setDayPickerOpen(false);
+    setJump({ key, route });
+  };
+  useAnchorCommitEffect(() => {
+    if (!jump || jump.route !== route || lastJump.current === jump) return;
+    let current = true;
+    const frame = requestAnimationFrame(() => {
+      const node = anchors.current.get(jump.key);
+      if (!current || !node) return;
+      lastJump.current = jump;
+      if (Platform.OS === 'web') jumpPlannerDayAnchor(node, { kind: 'web' });
+      else if (isMapFirst) jumpPlannerDayAnchor(node, { kind: 'page', scroll: target => scrollPageTo?.(target as ViewInstance, () => current) });
+      else jumpPlannerDayAnchor(node, { kind: 'list', inner: innerRef.current, current: () => current,
+        scroll: y => listRef.current?.scrollTo({ y, animated: true }) });
+    });
+    return () => { current = false; cancelAnimationFrame(frame); };
+  }, [jump, route, isMapFirst, scrollPageTo]);
+  const [stopSearch, setStopSearch] = React.useState<{ route: RoutePoint[]; value: string } | null>(null);
+  const stopQuery = stopSearch?.route === route ? stopSearch.value : '';
+  const setStopQuery = (value: string) => setStopSearch({ route, value });
+  const normalizedQuery = stopQuery.trim().toLocaleLowerCase();
+  const stopMatches = React.useMemo(() => normalizedQuery ? groups.flatMap(group => group.indices.flatMap(index => {
+    const point = route[index];
+    return point?.name?.toLocaleLowerCase().includes(normalizedQuery) ? [{ group, point, index }] : [];
+  })) : [], [route, groups, normalizedQuery]);
+  const pickStop = (group: RouteDayGroup) => {
+    // Reveal only the matching group, keeping all other manually opened groups
+    // and the independent map focus unchanged.
+    if (dayCollapse && !dayCollapse.isExpanded(routeDayKey(group.dayNumber))) dayCollapse.onToggle(group);
+    pickDay(group);
+    setStopQuery('');
+  };
+  const selectedGroup = groups.find(group => routeDayKey(group.dayNumber) === selectedDay);
   const renderRoutePointList = (withEditorSlot: boolean) => (
     <RouteDayGroups
       route={route}
@@ -124,6 +185,7 @@ export default function RoutePointsSection({
       colors={colors}
       renderPoint={renderPoint}
       collapse={dayCollapse}
+      registerDayAnchor={registerDayAnchor}
       pointSlot={(index) =>
         withEditorSlot && editingIndex === index ? editorSlot : undefined
       }
@@ -201,11 +263,55 @@ export default function RoutePointsSection({
         route={route}
         target={orderSuggestion}
       />
+      <DayRouteOrderSuggestion styles={styles} colors={colors} route={route} target={orderSuggestion}/>
+      {groups.length > 1 ? (
+        <View style={jumpStyles.wrap}>
+          <Button variant="outline" size="sm" label={selectedGroup
+            ? i18nT('tripsStatic:plan.routeDay.jumpSelected', { day: dayLabel(selectedGroup) })
+            : i18nT('tripsStatic:plan.routeDay.jump')}
+            onPress={() => setDayPickerOpen(open => !open)} testID="route-builder-day-picker" />
+          {dayPickerOpen ? <View style={jumpStyles.options} testID="route-builder-day-options">
+            {groups.map(group => {
+              const key = routeDayKey(group.dayNumber);
+              return <Pressable key={key} accessibilityRole="button" accessibilityState={{ selected: selectedDay === key }}
+                style={[jumpStyles.option, { borderColor: selectedDay === key ? colors.primaryDark : colors.border }]}
+                onPress={() => pickDay(group)} testID={`route-builder-jump-${key}`}>
+                <Text style={{ color: colors.text }}>{dayLabel(group)}</Text>
+              </Pressable>;
+            })}
+          </View> : null}
+        </View>
+      ) : null}
+      {groups.length > 0 && route.length > 1 ? (
+        <View style={jumpStyles.wrap}>
+          <TextInput value={stopQuery} onChangeText={setStopQuery} maxLength={255}
+            accessibilityLabel={i18nT('tripsStatic:plan.routeDay.findStop')}
+            placeholder={i18nT('tripsStatic:plan.routeDay.findStop')}
+            placeholderTextColor={colors.textMuted} style={[jumpStyles.stopInput, { borderColor: colors.border, color: colors.text }]}
+            testID="route-builder-find-stop" />
+          {normalizedQuery ? <>
+            <Button size="sm" variant="outline" label={i18nT('tripsStatic:plan.routeDay.clearStopSearch')}
+              onPress={() => setStopQuery('')} testID="route-builder-clear-stop" />
+            {stopMatches.length ? <View style={jumpStyles.wrap} testID="route-builder-stop-results">
+              {stopMatches.map(({ group, point, index }) => (
+                <Pressable key={`${point.id}-${index}`} accessibilityRole="button" onPress={() => pickStop(group)}
+                  style={[jumpStyles.option, { borderColor: colors.border }]}
+                  accessibilityLabel={i18nT('tripsStatic:plan.routeDay.stopResult', { name: point.name, day: dayLabel(group), position: index + 1 })}
+                  testID={`route-builder-stop-result-${index}`}>
+                  <Text style={{ color: colors.text }}>{i18nT('tripsStatic:plan.routeDay.stopResult', { name: point.name, day: dayLabel(group), position: index + 1 })}</Text>
+                </Pressable>
+              ))}
+            </View> : <Text style={{ color: colors.textMuted }} accessibilityLiveRegion="polite" testID="route-builder-no-stop-results">{i18nT('tripsStatic:plan.routeDay.noStops')}</Text>}
+          </> : null}
+        </View>
+      ) : null}
       {route.length ? (
         isMapFirst ? (
           <View style={styles.pointList}>{renderRoutePointList(true)}</View>
         ) : (
           <ScrollView
+            ref={listRef}
+            {...(Platform.OS === 'web' ? {} : { innerViewRef: innerRef })}
             style={styles.pointListScroll}
             contentContainerStyle={styles.pointList}
             nestedScrollEnabled
@@ -227,3 +333,10 @@ export default function RoutePointsSection({
     </RouteStepBlock>
   );
 }
+
+const jumpStyles = StyleSheet.create({
+  wrap: { gap: 6 },
+  stopInput: { minHeight: Platform.OS === 'android' ? 48 : 44, paddingHorizontal: 10, borderWidth: 1, borderRadius: 8 },
+  options: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  option: { minHeight: Platform.OS === 'android' ? 48 : 44, justifyContent: 'center', paddingHorizontal: 10, borderWidth: 1, borderRadius: 8 },
+});

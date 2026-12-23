@@ -1,3 +1,4 @@
+import { isPrivateOrLocalHost } from '@/utils/mediaUrl';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { View, StyleSheet, Platform } from 'react-native';
 import { ShimmerOverlay } from '@/components/ui/ShimmerOverlay';
@@ -18,15 +19,6 @@ const hasValidUriSource = (source: { uri: string } | number): boolean => {
   return uri.length > 0;
 };
 
-const isPrivateOrLocalHost = (host: string): boolean => {
-  const h = String(host || '').trim().toLowerCase();
-  if (!h) return false;
-  if (h === 'localhost' || h === '127.0.0.1') return true;
-  if (/^10\./.test(h)) return true;
-  if (/^192\.168\./.test(h)) return true;
-  if (/^172\.(1[6-9]|2\d|3[0-1])\./.test(h)) return true;
-  return false;
-};
 
 /**
  * CORS-режим для web-<img>. Всегда `undefined`.

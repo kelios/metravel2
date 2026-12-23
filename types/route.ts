@@ -29,6 +29,8 @@ export interface RouteData {
   distance: number; // meters
   duration: number; // seconds
   isOptimal: boolean;
+  /** Mode computed by verified ORS; absent for unknown/other providers and estimates. */
+  verifiedOrsMode?: TransportMode;
   error?: string;
   elevationGain?: number; // meters
   elevationLoss?: number; // meters
@@ -70,6 +72,7 @@ export interface RouteCalculationResult {
   distance: number;
   duration: number;
   isOptimal: boolean;
+  verifiedOrsMode?: TransportMode;
   error: string | null;
 }
 

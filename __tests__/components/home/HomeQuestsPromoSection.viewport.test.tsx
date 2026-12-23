@@ -13,8 +13,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import HomeQuestsPromoSection from '@/components/home/HomeQuestsPromoSection'
 import { queryKeys } from '@/api/queryKeys'
 import { getQuestContentLocale } from '@/api/questContentLocale'
+import { Platform } from 'react-native'
+import type { SupportedLocale } from '@/i18n/config'
+import * as linkProps from '@/components/ui/webLinkPressProps'
 
 const mockPush = jest.fn()
+let mockLocale: SupportedLocale = 'ru'
+jest.mock('@/i18n/useLocaleRevision', () => ({ useLocaleRevision: () => mockLocale }))
 
 jest.mock('expo-router', () => {
   const React = require('react')
@@ -84,6 +89,7 @@ const renderSection = async () => {
 describe('HomeQuestsPromoSection — сетка по вьюпорту (#1475)', () => {
   afterEach(() => {
     mockResponsive = { isPhone: false, isLargePhone: false, width: 1280 }
+    mockLocale = 'ru'
     jest.clearAllMocks()
   })
 
@@ -133,6 +139,26 @@ describe('HomeQuestsPromoSection — сетка по вьюпорту (#1475)', 
     await fireEvent.press(getByText('Все квесты'))
     expect(sendAnalyticsEvent).toHaveBeenCalledWith('HomeClick_ViewAllQuests', { count: 4 })
     expect(mockPush).toHaveBeenCalledWith('/quests')
+  })
+
+  it.each(['en', 'pl', 'be', 'uk'] as const)('passes the same %s hub href and push destination (#4627)', async locale => {
+    const previousOS = Platform.OS
+    const previousFlag = process.env.EXPO_PUBLIC_QUEST_LOCALE_HUBS
+    const spy = jest.spyOn(linkProps, 'webLinkPressProps')
+    Platform.OS = 'web'
+    process.env.EXPO_PUBLIC_QUEST_LOCALE_HUBS = 'true'
+    mockLocale = locale
+    try {
+      const view = await renderSection()
+      expect(spy).toHaveBeenCalledWith(expect.objectContaining({ href: `/${locale}/quests` }))
+      await fireEvent.press(view.getByLabelText('Открыть все городские квесты'), { preventDefault: jest.fn(), nativeEvent: {}, button: 0 })
+      expect(mockPush).toHaveBeenCalledWith(`/${locale}/quests`)
+    } finally {
+      spy.mockRestore()
+      Platform.OS = previousOS
+      if (previousFlag === undefined) delete process.env.EXPO_PUBLIC_QUEST_LOCALE_HUBS
+      else process.env.EXPO_PUBLIC_QUEST_LOCALE_HUBS = previousFlag
+    }
   })
 
   it('без данных секции нет вовсе — пустая выдача не ломает главную', async () => {

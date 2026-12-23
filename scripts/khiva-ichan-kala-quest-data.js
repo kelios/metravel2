@@ -15,7 +15,7 @@ module.exports = [
             lng: 60.357170,
             duration_min: 180,
             difficulty: 'easy',
-            tags: ['citywalk', 'legend', 'history', 'unesco', 'architecture', 'culture'],
+            tags: ['first-visit', 'citywalk', 'legend', 'history', 'unesco', 'architecture', 'culture'],
         },
         storage_key: 'quest_khiva_ichan_kala_v1',
         intro: {

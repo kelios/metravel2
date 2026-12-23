@@ -17,7 +17,7 @@ module.exports = [
             lng: 23.14481,
             duration_min: 120,
             difficulty: 'easy',
-            tags: ['halloween', 'mystic', 'legend', 'history', 'citywalk', 'palace', 'religion'],
+            tags: ['for-locals', 'halloween', 'mystic', 'legend', 'history', 'citywalk', 'palace', 'religion'],
             pet_friendly: true,
         },
         storage_key: 'quest_bialystok_old_graves_v1',

@@ -14,7 +14,8 @@ import {
 import { resolveMapQueryAnchor } from '@/hooks/map/mapQueryAnchor'
 import { useMapFilters } from '@/hooks/map/useMapFilters'
 import { useMapUrlAnchors } from '@/hooks/map/useMapUrlAnchors'
-import { DEFAULT_RADIUS_KM } from '@/constants/mapConfig'
+import { DEFAULT_RADIUS_KM, resolveMapRadiusKm } from '@/constants/mapConfig'
+import { buildMapRadiusQuery } from '@/utils/mapRadiusQuery'
 
 const DICTIONARY = [
   { id: '43', name: 'Замок' },
@@ -70,6 +71,24 @@ describe('map URL state', () => {
     })
   })
 
+  it.each(['-50', '0', 'NaN', '99999999999999999', '501', '2.5', '2e2', ''])('normalizes malformed URL radius %s before the first radius query and canonical write', raw => {
+    const params = new URLSearchParams({ radius: raw, search: 'Kraków', lat: '50.0', lng: '19.9' })
+    const state = readMapUrlState(params)
+    expect(state.radius).toBe('50')
+    expect(resolveMapRadiusKm(state.radius!)).toBe(50)
+    const query = buildMapRadiusQuery(0, 30, { radius: state.radius, lat: '50.0', lng: '19.9' })
+    expect(JSON.parse(new URLSearchParams(query).get('where')!).radius).toBe(50)
+    expect(applyMapStateToSearchParams(params, { radius: state.radius!, searchQuery: state.search, categoryTravelAddress: [] })).toBe(true)
+    expect(params.get('radius')).toBe('50')
+    expect(params.get('lat')).toBe('50.0')
+  })
+
+  it.each(['30', '60', '100', '400', '500'])('retains supported positive integer radius %s including expanded values', radius => {
+    const params = new URLSearchParams({ radius })
+    expect(readMapUrlState(params)).toEqual({ radius })
+    expect(applyMapStateToSearchParams(params, { radius, categoryTravelAddress: [] })).toBe(false)
+  })
+
   describe('useMapUrlStateSync', () => {
     const originalOS = Platform.OS
     beforeEach(() => {
@@ -107,6 +126,29 @@ describe('map URL state', () => {
       window.history.replaceState(null, '', '/map?radius=60')
       await act(async () => { jest.advanceTimersByTime(300) })
       expect(window.location.search).toBe('?radius=60')
+    })
+
+    it('repairs invalid radius at mount and a different invalid link on the retained map (#4819)', async () => {
+      mockRouterParams = { radius: '-50' }
+      window.history.replaceState({ key: 'router' }, '', '/map?radius=-50&lat=50&lng=19')
+      const { result, rerender } = await renderHook(() => {
+        const anchors = useMapUrlAnchors()
+        const map = useMapFilters({ initialRadius: anchors.initialRadius, initialRadiusToken: anchors.initialRadiusToken, syncIncomingUrl: true })
+        useMapUrlStateSync({ ...map.filterValues, dictionary: map.filters.categoryTravelAddress, enabled: true })
+        return map
+      })
+      expect(result.current.filterValues.radius).toBe('50')
+      expect(window.location.search).toBe('?radius=50&lat=50&lng=19')
+      await act(() => result.current.handleFilterChangeForPanel('radius', '100'))
+      await act(async () => { jest.advanceTimersByTime(300) })
+      expect(result.current.filterValues.radius).toBe('100')
+      mockRouterParams = { radius: '0' }
+      window.history.replaceState({ key: 'router' }, '', '/map?radius=0&lat=50&lng=19')
+      await rerender(undefined)
+      await act(async () => { jest.advanceTimersByTime(300) })
+      expect(result.current.filterValues.radius).toBe('50')
+      expect(window.location.search).toBe('?radius=50&lat=50&lng=19')
+      expect(window.history.state).toEqual({ key: 'router' })
     })
 
     it('applies new router conditions on a mounted map and the same Home link after refocus', async () => {

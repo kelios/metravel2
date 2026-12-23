@@ -2,6 +2,8 @@ import type {
   OfflineContentType,
   OfflinePackageOperation,
 } from './types';
+import defaultJournal from './offlineOperationJournal';
+import type { OfflineOperationJournal, OfflineResumeEntry } from './offlineOperationJournal.types';
 
 type OperationListener = () => void;
 type ProgressReporter = (done: number, total: number) => void;
@@ -13,6 +15,8 @@ type OperationMeta = {
   sourceId: string | number;
   route: string;
   title: string;
+  publicResume?: boolean;
+  includePhotos?: boolean;
 };
 
 type RetryEntry = {
@@ -26,11 +30,90 @@ const errorCodeOf = (error: unknown): string => {
   return message.trim() || 'OFFLINE_SAVE_FAILED';
 };
 
+const CLEANUP_FAILED = 'OFFLINE_JOURNAL_CLEANUP_FAILED';
+
+type PendingCleanup = { entry: OfflineResumeEntry; write?: Promise<void> };
+
 class OfflineOperations {
   private listeners = new Set<OperationListener>();
   private operations = new Map<string, OfflinePackageOperation>();
   private controllers = new Map<string, AbortController>();
   private retries = new Map<string, RetryEntry>();
+  private journalEntries = new Map<string, OfflineResumeEntry>();
+  private cleanupPending = new Map<string, PendingCleanup>();
+  private hydration?: Promise<void>;
+  private writes = Promise.resolve();
+
+  constructor(private journal: OfflineOperationJournal | null = null) {}
+
+  hydrate(): Promise<void> {
+    if (!this.journal) return Promise.resolve();
+    if (!this.hydration) {
+      this.hydration = this.journal.read().then(entries => {
+        // A ready legacy manifest does not prove that the exact interrupted
+        // operation committed its payload and required assets. Preserve every
+        // durable resume entry until explicit cancellation or a successful run.
+        for (const entry of entries) {
+          if (!this.operations.has(entry.key)) this.journalEntries.set(entry.key, entry);
+        }
+        for (const entry of [...this.journalEntries.values()]) {
+          if (this.operations.has(entry.key) || this.journalEntries.get(entry.key) !== entry) continue;
+          this.operations.set(entry.key, {
+            key: entry.key, type: entry.type, sourceId: entry.sourceId,
+            route: entry.route, title: entry.title, startedAt: entry.startedAt,
+            status: 'failed', errorCode: 'OFFLINE_OPERATION_INTERRUPTED', done: 0, total: 1,
+            resumeIncludePhotos: entry.includePhotos,
+          });
+        }
+        this.emit();
+      }).catch(error => { this.hydration = undefined; throw error; });
+    }
+    return this.hydration;
+  }
+
+  private persistJournal(): Promise<void> {
+    if (!this.journal) return Promise.resolve();
+    const snapshot = Array.from(this.journalEntries.values());
+    const write = () => this.journal!.write(snapshot);
+    const next = this.writes.then(write, write);
+    this.writes = next.catch(() => undefined);
+    return next;
+  }
+
+  private forgetJournal(key: string): Promise<void> {
+    let pending = this.cleanupPending.get(key);
+    if (!pending) {
+      const entry = this.journalEntries.get(key);
+      if (!entry) return Promise.resolve();
+      this.journalEntries.delete(key);
+      pending = { entry };
+      this.cleanupPending.set(key, pending);
+    }
+    if (pending.write) return pending.write;
+    const cleanup = pending;
+    const { entry } = cleanup;
+    cleanup.write = this.persistJournal().then(() => {
+      if (this.cleanupPending.get(key) !== cleanup) return;
+      this.cleanupPending.delete(key);
+      if (this.operations.get(key)?.errorCode === CLEANUP_FAILED) {
+        this.operations.delete(key);
+        this.emit();
+      }
+    }).catch(error => {
+      if (this.cleanupPending.get(key) === cleanup && !this.controllers.has(key)) {
+        // No claim that cancellation/cleanup survived process death while
+        // durable storage rejects writes. Offer cleanup retry, never download.
+        this.operations.set(key, {
+          key, type: entry.type, sourceId: entry.sourceId, route: entry.route,
+          title: entry.title, startedAt: entry.startedAt, status: 'failed',
+          errorCode: CLEANUP_FAILED, done: 0, total: 1,
+        });
+        this.emit();
+      }
+      throw error;
+    }).finally(() => { cleanup.write = undefined; });
+    return cleanup.write;
+  }
 
   subscribe(listener: OperationListener): () => void {
     this.listeners.add(listener);
@@ -50,6 +133,8 @@ class OfflineOperations {
   }
 
   async run<T>(meta: OperationMeta, runner: OperationRunner<T>): Promise<T> {
+    if (this.journal) await this.hydrate();
+    if (this.cleanupPending.has(meta.key)) await this.forgetJournal(meta.key);
     this.controllers.get(meta.key)?.abort();
     const controller = new AbortController();
     this.controllers.set(meta.key, controller);
@@ -67,6 +152,13 @@ class OfflineOperations {
       startedAt: Date.now(),
     });
     this.emit();
+    if (this.journal && meta.publicResume) {
+      this.journalEntries.set(meta.key, {
+        key: meta.key, type: meta.type, sourceId: String(meta.sourceId), route: meta.route,
+        title: meta.title.slice(0, 240), startedAt: this.operations.get(meta.key)!.startedAt,
+        includePhotos: Boolean(meta.includePhotos),
+      });
+    }
 
     const report = (done: number, total: number) => {
       if (this.controllers.get(meta.key) !== controller) return;
@@ -81,6 +173,10 @@ class OfflineOperations {
     };
 
     try {
+      if (this.journal && meta.publicResume) await this.persistJournal();
+      if (controller.signal.aborted) {
+        throw Object.assign(new Error('OFFLINE_OPERATION_ABORTED'), { name: 'AbortError' });
+      }
       const result = await runner(controller.signal, report);
       if (controller.signal.aborted) {
         throw Object.assign(new Error('OFFLINE_OPERATION_ABORTED'), { name: 'AbortError' });
@@ -90,6 +186,7 @@ class OfflineOperations {
         this.operations.delete(meta.key);
         this.retries.delete(meta.key);
         this.emit();
+        await this.forgetJournal(meta.key).catch(() => undefined);
       }
       return result;
     } catch (error) {
@@ -97,7 +194,9 @@ class OfflineOperations {
       this.controllers.delete(meta.key);
       if (controller.signal.aborted || (error as { name?: string } | null)?.name === 'AbortError') {
         this.operations.delete(meta.key);
+        this.retries.delete(meta.key);
         this.emit();
+        await this.forgetJournal(meta.key).catch(() => undefined);
         throw error;
       }
       const current = this.operations.get(meta.key);
@@ -120,9 +219,14 @@ class OfflineOperations {
     this.operations.delete(key);
     this.retries.delete(key);
     this.emit();
+    void this.forgetJournal(key).catch(() => undefined);
   }
 
   async retry(key: string): Promise<unknown> {
+    if (this.cleanupPending.has(key)) {
+      await this.forgetJournal(key);
+      return null;
+    }
     const entry = this.retries.get(key);
     if (!entry) return null;
     return this.run(entry.meta, entry.runner);
@@ -134,8 +238,9 @@ class OfflineOperations {
     this.operations.delete(key);
     this.retries.delete(key);
     this.emit();
+    void this.forgetJournal(key).catch(() => undefined);
   }
 }
 
-export const offlineOperations = new OfflineOperations();
+export const offlineOperations = new OfflineOperations(defaultJournal);
 export { OfflineOperations };

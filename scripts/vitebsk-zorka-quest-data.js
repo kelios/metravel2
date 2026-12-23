@@ -21,7 +21,7 @@ module.exports = [
             lng: 30.206,
             duration_min: 120,
             difficulty: 'easy',
-            tags: ['christmas', 'culture', 'citywalk', 'religion', 'river', 'family'],
+            tags: ['first-visit', 'christmas', 'culture', 'citywalk', 'religion', 'river', 'family'],
             pet_friendly: true,
         },
         storage_key: 'quest_vitebsk_zorka_v1',

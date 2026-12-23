@@ -3,11 +3,16 @@ import * as ReactQuery from '@tanstack/react-query';
 
 import { userPointsApi } from '@/api/userPoints';
 import { queryKeys } from '@/api/queryKeys';
+import type { SavedPointIdentity } from '@/utils/savedPointReadModel';
 import { createAutosavedPoint, removeSavedPointFromCollection, type SavedPointLike } from '@/hooks/map/useSavedPointToggle';
 import { toUserPointPin } from '@/components/UserPoints/userPointPin';
 import { DESIGN_COLORS } from '@/constants/designSystem';
 import { useAuth } from '@/context/AuthContext';
 import { useQueryOwner } from '@/hooks/useQueryOwner';
+import { getAuthSessionGeneration } from '@/stores/authStore';
+import { getSessionWriteMark } from '@/utils/authTokenStore';
+import { getAuthTransitionRevision } from '@/utils/authTransition';
+import { captureSettingsOwnerScope } from '@/utils/settingsOwnerScope';
 import type { ImportedPoint } from '@/types/userPoints';
 import { PointStatus } from '@/types/userPoints';
 import { useActionFeedback } from '@/hooks/useActionFeedback';
@@ -48,13 +53,16 @@ export function usePointListAddPointModel({
   categoryIdToName: Map<string, string>;
   categoryNameToIds: Map<string, string[]>;
   /** Запись «Моих точек» на координате точки: есть — ♥ её снимает (toggle). */
-  findSavedPoint?: (coordStr?: string) => SavedPointLike | null;
+  findSavedPoint?: (coordStr?: string) => SavedPointIdentity | null;
   travelName?: string;
 }) {
   const [addingPointId, setAddingPointId] = useState<string | null>(null);
   const { isAuthenticated, authReady } = useAuth();
   const { run, notify } = useActionFeedback();
   const owner = useQueryOwner();
+  const generation = getAuthSessionGeneration();
+  const mark = getSessionWriteMark();
+  const transition = getAuthTransitionRevision();
   const queryClient = ReactQuery.useQueryClient();
 
   const handleAddPoint = useCallback(
@@ -65,6 +73,12 @@ export function usePointListAddPointModel({
         notify(i18nT('travel:components.travel.hooks.usePointListAddPointModel.avtorizuytes_chtoby_sohranyat_tochki_96471933'));
         return;
       }
+
+      // A retained handler belongs to the owner/session shown when it was
+      // rendered, not whichever account is current when the transport reads it.
+      const scope = captureSettingsOwnerScope(owner, () => generation === getAuthSessionGeneration()
+        && mark === getSessionWriteMark() && transition === getAuthTransitionRevision());
+      if (!scope) return;
 
       if (!point.coord) {
         notify(i18nT('travel:components.travel.hooks.usePointListAddPointModel.u_tochki_net_koordinat_1d3df1ef'));
@@ -79,7 +93,12 @@ export function usePointListAddPointModel({
         try {
           await run({
             key: 'save-point',
-            commit: () => removeSavedPointFromCollection(queryClient, owner, savedPoint.id),
+            isCurrent: scope.isCurrent,
+            commit: async () => {
+              scope.beforeFetch();
+              await removeSavedPointFromCollection(queryClient, owner, savedPoint.id, scope);
+              scope.beforeFetch();
+            },
             success: { message: i18nT('travel:components.travel.hooks.usePointListAddPointModel.tochka_ubrana_iz_moi_tochki_dd3a60c7'), type: 'info' },
             error: { message: i18nT('travel:components.travel.hooks.usePointListAddPointModel.ne_udalos_ubrat_tochku_96b266d3') },
           });
@@ -151,8 +170,10 @@ export function usePointListAddPointModel({
       try {
         await run({
           key: 'save-point',
+          isCurrent: scope.isCurrent,
           commit: async () => {
-        const created = await createAutosavedPoint(payload);
+        const created = await createAutosavedPoint(payload, scope);
+        scope.beforeFetch();
         // Летящее постраничное чтение коллекции (#1706) резолвится долго и
         // затёрло бы оптимистичную запись ниже — отменяем его заранее. Только
         // если коллекция уже прочитана: `cancelQueries` откатывает данные к
@@ -171,7 +192,11 @@ export function usePointListAddPointModel({
           try {
             await queryClient.ensureQueryData({
               queryKey: queryKeys.userPointsAll(owner),
-              queryFn: () => userPointsApi.getAllPins(),
+              queryFn: async () => {
+                const pins = await userPointsApi.getAllPins(undefined, scope.beforeFetch);
+                scope.beforeFetch();
+                return pins;
+              },
             });
             collectionReady = true;
           } catch {
@@ -181,6 +206,7 @@ export function usePointListAddPointModel({
         // #839: оптимистично добавляем созданную точку в общий кэш `userPointsAll`,
         // чтобы координатный матчер (findSavedPoint) сразу отдал true и карточка
         // переключилась в «Сохранено» без перезагрузки.
+        scope.beforeFetch();
         const cachedOptimistically =
           collectionReady && !!created && Number.isFinite(Number((created as any).latitude));
         if (cachedOptimistically) {
@@ -215,7 +241,7 @@ export function usePointListAddPointModel({
         setAddingPointId(null);
       }
     },
-    [addingPointId, authReady, baseTravelId, baseUrl, categoryIdToName, categoryNameToIds, findSavedPoint, isAuthenticated, owner, queryClient, travelName, run, notify]
+    [addingPointId, authReady, baseTravelId, baseUrl, categoryIdToName, categoryNameToIds, findSavedPoint, isAuthenticated, owner, generation, mark, transition, queryClient, travelName, run, notify]
   );
 
   return {

@@ -1,4 +1,6 @@
 import { fireEvent, render } from '@testing-library/react-native'
+import { Platform } from 'react-native'
+import { adventLocalDraftKey } from '@/components/advent/tasks/useAdventLocalDraft'
 
 import AdventBracketTask from '@/components/advent/tasks/AdventBracketTask'
 import AdventRevealTask from '@/components/advent/tasks/AdventRevealTask'
@@ -172,4 +174,32 @@ describe('компоненты новых игр', () => {
     expect(battle.getByText('Выбор сделан!')).toBeTruthy()
     expect(battle.queryByText(/засчитана/)).toBeNull()
   })
+})
+
+it('#4658 resumes revealed tiles and penalty after closing, or explicitly resets', async () => {
+  const prior = Platform.OS
+  Object.defineProperty(Platform, 'OS', { configurable: true, value: 'web' })
+  const key = adventLocalDraftKey('guest', 2026, 3, 'BY', 'reveal')
+  const onComplete = jest.fn()
+  const page = () => <AdventRevealTask game={reveal} onComplete={onComplete} draftKey={key} />
+  try {
+    localStorage.removeItem(key)
+    const initial = await render(page())
+    await initial.findByTestId('advent-reveal-counter')
+    await fireEvent.press(initial.getByTestId('advent-reveal-tile-0'))
+    await fireEvent.press(initial.getByTestId('advent-reveal-option-0'))
+    await initial.unmount()
+    const resumed = await render(page())
+    await fireEvent.press(await resumed.findByTestId('advent-draft-resume'))
+    expect(resumed.queryByTestId('advent-reveal-tile-0')).toBeNull()
+    expect(resumed.getByTestId('advent-reveal-option-0').props.accessibilityState.disabled).toBe(true)
+    expect(onComplete).not.toHaveBeenCalled()
+    await resumed.unmount()
+    const reset = await render(page())
+    await fireEvent.press(await reset.findByTestId('advent-draft-reset'))
+    expect(reset.getByTestId('advent-reveal-tile-0')).toBeTruthy()
+    expect(reset.getByTestId('advent-reveal-option-0').props.accessibilityState.disabled).toBe(false)
+    await fireEvent.press(reset.getByTestId('advent-reveal-option-1'))
+    expect(onComplete).toHaveBeenCalledTimes(1)
+  } finally { localStorage.removeItem(key); Object.defineProperty(Platform, 'OS', { configurable: true, value: prior }) }
 })

@@ -4,6 +4,7 @@ import { useLocalSearchParams } from 'expo-router'
 
 import { NotFoundContent } from '@/components/screens/NotFoundContent'
 import { rememberPrehydrationInput } from '@/hooks/usePrehydrationInputValue'
+import { discardPrehydrationInputTransaction } from '@/utils/prehydrationInputTransaction'
 import { useThemedColors } from '@/hooks/useTheme'
 import { ASSISTANT_INPUT_TEST_ID, isAiAssistantEnabled } from '@/utils/aiAssistantConfig'
 import { translate as i18nT } from '@/i18n'
@@ -21,14 +22,17 @@ type AssistantScreenProps = { sourceParam: string | string[] | null }
 // исполнен, экран рисуется сразу и граница гидрируется на месте: поле вопроса, фокус в
 // нём и набранные символы остаются теми же узлами.
 const AssistantScreen = lazyHydratedInPlace<AssistantScreenProps>(
-  () => (process.env.EXPO_PUBLIC_AI_ASSISTANT
+  () => process.env.EXPO_PUBLIC_AI_ASSISTANT
     ? import('@/components/screens/assistant/AssistantScreen')
-    : Promise.resolve({ default: NotFoundContent })),
+    : Promise.resolve({ default: NotFoundContent }),
   // #3346: узел поля запоминается, пока серверная разметка цела; композер заберёт из него
   // набранное до гидрации. Нужно в обоих исходах: на месте первый повторный рендер
   // контролируемого поля записал бы пустой state поверх набранного, а если чанк экрана не
   // готов (сбой загрузки тега), React заменит разметку вместе с полем.
   () => rememberPrehydrationInput(ASSISTANT_INPUT_TEST_ID),
+  // Preserve the original Expo _result for hydration while retiring the
+  // input transaction if a deferred chunk rejects.
+  discardPrehydrationInputTransaction,
 )
 
 function AssistantFallback() {

@@ -52,7 +52,7 @@ export function CommentsSection({
   }, [lazyLoad]);
 
   const {
-    isAuthenticated, comments, topLevel, replies, getParentChain, expandedThreads,
+    isAuthenticated, composerKey, comments, topLevel, replies, getParentChain, expandedThreads,
     replyTo, editComment, isLoading, isRefreshing, isSubmitting, hasError,
     threadError, commentsError, mainThread,
     handleRefresh, handleSubmitComment, handleReply, handleEdit,
@@ -158,6 +158,7 @@ export function CommentsSection({
 
           {isAuthenticated && (
             <CommentForm
+              key={composerKey}
               onSubmit={handleSubmitComment} isSubmitting={isSubmitting}
               replyTo={replyTo} onCancelReply={handleCancelReply}
               editComment={editComment} onCancelEdit={handleCancelEdit}

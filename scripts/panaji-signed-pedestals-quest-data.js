@@ -16,7 +16,7 @@ module.exports = [
             lng: 73.8278,
             duration_min: 165,
             difficulty: 'medium',
-            tags: ['citywalk', 'public-walk', 'history', 'architecture', 'culture', 'art', 'river', 'food'],
+            tags: ['first-visit', 'citywalk', 'public-walk', 'history', 'architecture', 'culture', 'art', 'river', 'food'],
             pet_friendly: false,
         },
         storage_key: 'quest_panaji_signed_pedestals_v1',

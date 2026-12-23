@@ -1,14 +1,19 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Platform } from 'react-native'
 import { useLocalSearchParams, usePathname, useRouter } from 'expo-router'
 import { useRoute } from 'expo-router'
 import RenderTravelItem from './RenderTravelItem'
+import CatalogPresetsPanel from './planning/CatalogPresetsPanel'
+import CatalogComparisonPanel from './planning/CatalogComparisonPanel'
+import { useCatalogComparison } from './planning/useCatalogComparison'
+import { canCompareTravel, type CatalogPreset } from './planning/catalogPlanning'
+import { getCatalogMatchScopeKey, getNoCatalogMatchScope, subscribeCatalogMatchScope, subscribeNoCatalogMatchScope } from '@/utils/catalogMatchScope'
 import ListTravelRelaxationNotice from './parts/ListTravelTopContent'
 import ListTravelExportControls from './ListTravelExportControls'
 import QuickFilterChips from './QuickFilterChips'
 import CatalogEntryLinks from './CatalogEntryLinks'
 import CatalogControlsRow from './CatalogControlsRow'
-import { CardDistanceOriginNamedContext } from './cardDistanceOriginNamedContext'
+import { CardDistanceOriginNamedContext, CatalogRadiusCardOriginContext } from './cardDistanceOriginNamedContext'
 import { useBelarusCatalogChrome } from './belarusCatalogChrome'
 import ListTravelLayout from './parts/ListTravelLayout'
 import { useScrollBottomPadding } from '@/components/layout/bottomChromeInset'
@@ -31,7 +36,8 @@ import { useListTravelInitialFilter } from './hooks/useListTravelInitialFilter'
 import { buildTravelFilterGroups } from './utils/filterGroups'
 import { getDogSearchSuggestion } from './utils/dogSearchSuggestion'
 import {
-  buildActiveConditionChips,
+  attachActiveConditionActions,
+  createActiveConditionSelector,
   buildEmptyStateMessage,
   buildSearchAnalyticsFilters,
   summarizeFilterValues,
@@ -69,9 +75,11 @@ import { countryDisplayName } from '@/utils/countryDisplayName';
 import { useUntouchedSearchCatalogPage } from './searchCatalogPageContext';
 import { DepartureOriginChoiceContext } from './departureOriginChoiceContext';
 import { TravelByDepartureOrigin } from './TravelByDepartureOrigin';
-import { DISTANCE_SORT_ID, clearRememberedCatalogSort, readRememberedCatalogSort } from './utils/catalogSort';
+import { DISTANCE_SORT_ID, clearRememberedCatalogSort, readRememberedCatalogSort, rememberCatalogSort } from './utils/catalogSort';
 import { applyCatalogStateToSearchParams, isCatalogUrlSyncPath } from './utils/catalogUrlQuery';
 import { useDepartureOrigin, useDepartureOriginUrlSync } from '@/hooks/useDepartureOrigin';
+import { useDepartureOriginStore } from '@/stores/departureOriginStore';
+import { normalizeCatalogRadiusCity } from '@/utils/catalogCityRadius';
 import { readDepartureOriginFromParams } from '@/utils/departureOrigin';
 import { buildCatalogResultsReturnPath } from '@/utils/catalogResultsReturn';
 
@@ -92,18 +100,29 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
       from?: string | string[];
       from_lat?: string | string[];
       from_lng?: string | string[];
+      from__lat?: string | string[];
+      from__lng?: string | string[];
     }>();
     const routeOrigin = useMemo(
       () => readDepartureOriginFromParams({
         from: routeOriginParams.from,
         from_lat: routeOriginParams.from_lat,
         from_lng: routeOriginParams.from_lng,
+        from__lat: routeOriginParams.from__lat,
+        from__lng: routeOriginParams.from__lng,
       }),
-      [routeOriginParams.from, routeOriginParams.from_lat, routeOriginParams.from_lng],
+      [routeOriginParams.from, routeOriginParams.from_lat, routeOriginParams.from_lng, routeOriginParams.from__lat, routeOriginParams.from__lng],
     );
     // До гидратации город берём из адреса запроса, чтобы href карточки совпал
     // с сервером. После неё источник — выбранный город, а не геопозиция.
     const selectedDeparture = useDepartureOrigin();
+    // Web already syncs the URL through useDepartureOriginUrlSync. Native
+    // deep links explicitly carrying a bound city limit use the same choice.
+    useEffect(() => {
+      if (Platform.OS === 'web' || !isSearchPathname(pathname) || !initialFilter?.max_distance_km) return;
+      const city = normalizeCatalogRadiusCity(initialFilter.radius_origin);
+      if (city) useDepartureOriginStore.getState().setOrigin(city);
+    }, [pathname, initialFilter]);
     const useSharedWebFilters = Platform.OS === 'web' && (pathname === '/search' || pathname === '/travelsby');
     const { viewportState, width } = useListTravelViewportState(initialViewportWidth, useSharedWebFilters);
 
@@ -224,6 +243,7 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
         queryParams,
         hasNamedCategoryFilters,
         resetFilters,
+        applyFilter,
         onSelect,
     } = useListTravelFilters({
         options,
@@ -235,7 +255,15 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
         user_id,
         initialFilter,
         distanceOrigin,
+        radiusEnabled: isPublicCatalog && isSearchPathname(pathname),
+        selectedRadiusCity: selectedDeparture,
     });
+
+    const boundRadiusCardOrigin = useMemo(() => {
+      const city = isPublicCatalog && isSearchPathname(pathname) && filter.max_distance_km
+        ? normalizeCatalogRadiusCity(filter.radius_origin) : null;
+      return city ? { ...city, kind: 'city' as const } : null;
+    }, [isPublicCatalog, pathname, filter.max_distance_km, filter.radius_origin]);
 
     const numberedCatalogPage = useUntouchedSearchCatalogPage(hasListTravelLeftCleanCatalog(filter, search));
     const boundedMobileCatalog = Platform.OS === 'web' && viewportState.isCardsSingleColumn &&
@@ -275,6 +303,9 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
       queryParams: omitTravelSortQueryParams(queryParams),
     });
 
+    const listQueryParams = useMemo(() => isPublicCatalog && isSearchPathname(pathname) && debSearch.trim()
+      ? { ...queryParams, include_match_reason: 1 } : queryParams, [queryParams, isPublicCatalog, pathname, debSearch]);
+
     const isWaitingForNamedFilters = hasNamedCategoryFilters && filterOptionsLoading;
     const isQueryEnabled = enabled && !isWaitingForNamedFilters &&
       (isMeTravel || isExport ? !!userId : true);
@@ -300,7 +331,7 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
         refetch,
         handleEndReached,
     } = useListTravelData({
-        queryParams,
+        queryParams: listQueryParams,
         search: debSearch,
         isQueryEnabled,
         relaxCatalog: isPublicCatalog,
@@ -399,43 +430,15 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
       [isMeTravel, onSelect],
     );
 
-    const activeConditionChips = useMemo<ActiveConditionChip[]>(() => {
-      return buildActiveConditionChips({
-        debSearch,
-        filter,
-        options,
-        onSelect: handleFilterSelect,
-        setSearch,
-      })
-    // Intentional granular deps (filter.* sub-keys) to avoid recompute on filter object-identity change
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [
-      debSearch,
-      locale,
-      filter.categories,
-      filter.categoryTravelAddress,
-      filter.companions,
-      filter.complexity,
-      filter.countries,
-      filter.draftsOnly,
-      filter.duration,
-      filter.publishedOnly,
-      filter.allAuthorsUnpublishedOnly,
-      filter.month,
-      filter.over_nights_stay,
-      filter.transports,
-      filter.without_car,
-      filter.year,
-      handleFilterSelect,
-      options?.categories,
-      options?.categoryTravelAddress,
-      options?.companions,
-      options?.complexity,
-      options?.countries,
-      options?.month,
-      options?.over_nights_stay,
-      options?.transports,
-    ]);
+    const selectActiveConditions = useMemo(createActiveConditionSelector, []);
+    const activeConditionDescriptors = useMemo(
+      () => selectActiveConditions({ debSearch, filter, options, locale }),
+      [selectActiveConditions, debSearch, filter, options, locale],
+    );
+    const activeConditionChips = useMemo<ActiveConditionChip[]>(
+      () => attachActiveConditionActions(activeConditionDescriptors, handleFilterSelect, setSearch),
+      [activeConditionDescriptors, handleFilterSelect, setSearch],
+    );
 
     const sidebarContainerStyle = useMemo(
       () => usesOverlaySidebar ? [styles.sidebar, styles.sidebarMobile] : styles.sidebar,
@@ -474,6 +477,20 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
     const activeFiltersCount = useMemo(() => getModernFiltersActiveCount(filter), [filter]);
 
     const isSiteSearch = !isExport && !isMeTravel && !isTravelBy && !user_id && isSearchPathname(pathname);
+
+    const planningOwner = userId ?? null;
+    const planningSession = useSyncExternalStore(isSiteSearch ? subscribeCatalogMatchScope : subscribeNoCatalogMatchScope,
+      isSiteSearch ? getCatalogMatchScopeKey : getNoCatalogMatchScope, getNoCatalogMatchScope);
+    const planningEnabled = planningSession !== null && enabled && isSiteSearch && hydrationReady && authReady && isAuthenticated === Boolean(planningOwner)
+      && !hasNamedCategoryFilters && filter.moderation === undefined && !filter.draftsOnly && !filter.publishedOnly && !filter.allAuthorsUnpublishedOnly;
+    const compareEnabled = planningEnabled && !staleContentMeta && !isError && !isInitialLoading;
+    const comparison = useCatalogComparison(`${planningSession}:${JSON.stringify(paginationIdentity)}`, compareEnabled, planningOwner, travels, planningSession);
+    const applyCatalogPreset = useCallback((preset: CatalogPreset) => {
+      rememberCatalogSort(preset.filters.sort ?? '');
+      applyFilter(preset.filters);
+      setSearchEntry({ value: preset.search, applyImmediately: true });
+      setYearResetRevision(previous => previous + 1);
+    }, [applyFilter]);
 
     const dogSuggestion = Platform.OS === 'web' && enabled && isSiteSearch && showEmptyState && !isError &&
       !staleContentMeta && !hasFilterOptionsError
@@ -532,14 +549,19 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
         options,
         facetCounts,
         facetCountsPending,
+        facetCountsCurrent: facetCountsSettled && search.trim() === debSearch.trim(),
         selectedFilters: filter,
+        showContentLocaleFilter: isSiteSearch && isPublicCatalog,
+        showDurationRangeFilter: isSiteSearch && isPublicCatalog,
+        showVerifiedTrackFilter: isSiteSearch && isPublicCatalog,
+        radiusCity: isSiteSearch && isPublicCatalog ? normalizeCatalogRadiusCity(filter.radius_origin ?? selectedDeparture) : null,
         includeSort: shouldSidebarIncludeSort({ usesOverlaySidebar, isExport }),
         includeProximitySort: isPublicCatalog,
         hideCountries: isTravelBy,
         searchableCountries: Platform.OS === 'web' && isSiteSearch,
         countryLabel: (country) => countryDisplayName(country, locale),
       }),
-      [options, filter, isTravelBy, facetCounts, facetCountsPending, usesOverlaySidebar, isExport, isPublicCatalog, isSiteSearch, locale]
+      [options, filter, isTravelBy, facetCounts, facetCountsPending, facetCountsSettled, search, debSearch, usesOverlaySidebar, isExport, isPublicCatalog, isSiteSearch, locale, selectedDeparture]
     );
 
     const relaxedStage = relaxation && relaxation.stage !== 'strict' && relaxation.stage !== 'none'
@@ -632,19 +654,21 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
             // index 0). После первого скролла все ремоунты переходят на lazy/low.
             isFirst={mediaLoading === 'eager'}
             mediaLoading={mediaLoading}
-            selectable={isExport}
-            isSelected={isSelected(travel.id)}
-            onToggle={isExport ? () => toggleSelect(travel) : undefined}
+            selectable={isExport || (comparison.mode && canCompareTravel(travel))}
+            isSelected={isExport ? isSelected(travel.id) : comparison.ids.includes(travel.id)}
+            onToggle={isExport ? () => toggleSelect(travel) : comparison.mode && canCompareTravel(travel) ? () => comparison.toggle(travel) : undefined}
             cardWidth={searchCardWidth}
             imageHeight={searchCardImageHeight}
             viewportWidth={width}
             gridColumns={gridColumns}
             resultsReturnPath={resultsReturnPath}
+            showAuthoredLocale={isSiteSearch}
           />
         )
       },
       [
         authorFeedbackSlots,
+        comparison,
         resultsReturnPath,
         debSearch,
         handleDeletePress,
@@ -733,6 +757,8 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
       [compactSiteSearch, filter, filterOptionsLoading, handleFilterSelect, isPublicCatalog, isSiteSearch, isWebSiteSearch, quickFilterPresets],
     );
     const handleDepartureOriginChange = useCallback((action: 'choose' | 'clear') => {
+      // A limit belongs to the city the user picked, never a later city or GPS fallback.
+      onSelect('max_distance_km', undefined);
       const rememberedSort = readRememberedCatalogSort();
       if (action === 'choose') {
         // #3918: show the new city's effect unless the user already picked an order.
@@ -777,6 +803,7 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
             </>)}
             {showAiSearchPanel ? <AiSearchPanel /> : null}
             {searchAlsoFoundHeader}
+            {compareEnabled && <CatalogComparisonPanel comparison={comparison} transports={options?.transports} />}
           </>)
           : headerCatalogIntro;
         if (!content && !travelByOrigin) return content
@@ -788,7 +815,7 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
           </DepartureOriginChoiceContext.Provider>
         );
       },
-      [compactSiteSearch, departureOriginChoice, headerCatalogIntro, isSiteSearch, isTravelBy, isWebSiteSearch, quickFilterChips, searchAlsoFoundHeader, selectedDeparture, showAiSearchPanel],
+      [compareEnabled, comparison, options?.transports, compactSiteSearch, departureOriginChoice, headerCatalogIntro, isSiteSearch, isTravelBy, isWebSiteSearch, quickFilterChips, searchAlsoFoundHeader, selectedDeparture, showAiSearchPanel],
     );
 
     const topContent = useMemo(() => {
@@ -856,7 +883,8 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
   return (
     // #3919: на /search город отсчёта назван в ряду управления — карточкам
     // хватает «➤ N км».
-    <CardDistanceOriginNamedContext.Provider value={isSiteSearch}>
+    <CatalogRadiusCardOriginContext.Provider value={boundRadiusCardOrigin}>
+    <CardDistanceOriginNamedContext.Provider value={isSiteSearch && !boundRadiusCardOrigin}>
     <ListTravelLayout
       rootStyle={[styles.root, usesOverlaySidebar ? styles.rootMobile : { gap: viewportState.sidebarGap }]}
       deleteId={deleteId}
@@ -872,6 +900,8 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
           ? Object.keys(facetCounts)
           : undefined,
         filterGroups,
+        presetContent: planningEnabled ? <CatalogPresetsPanel key={planningSession} owner={planningOwner} sessionKey={planningSession}
+          filter={filter} search={search} onApply={applyCatalogPreset} /> : undefined,
         filter,
         onSelect: handleFilterSelect,
         total: visibleResultCount,
@@ -956,6 +986,7 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
       }}
     />
     </CardDistanceOriginNamedContext.Provider>
+    </CatalogRadiusCardOriginContext.Provider>
   );
 }
 

@@ -1,8 +1,10 @@
-import { routeCache } from '@/utils/routeCache';
+import { routeCache, RouteGeometryCache } from '@/utils/routeCache';
+import { routeRequestLimiter, RouteRequestLimiter } from '@/utils/routeRequestLimiter';
 
 describe('routeCache', () => {
   beforeEach(() => {
     routeCache.clear();
+    routeRequestLimiter.reset();
     jest.clearAllTimers();
   });
 
@@ -114,23 +116,23 @@ describe('routeCache', () => {
 
   describe('rate limiting', () => {
     it('should allow request when not rate limited', () => {
-      expect(routeCache.canMakeRequest()).toBe(true);
+      expect(routeRequestLimiter.canMakeRequest()).toBe(true);
     });
 
     it('should record request', () => {
-      routeCache.recordRequest();
-      const stats = routeCache.getStats();
+      routeRequestLimiter.recordRequest();
+      const stats = routeRequestLimiter.getStats();
       expect(stats.requestCount).toBe(1);
     });
 
     it('should enforce minimum interval between requests', () => {
       jest.useFakeTimers();
-      routeCache.recordRequest();
-      expect(routeCache.canMakeRequest()).toBe(false);
+      routeRequestLimiter.recordRequest();
+      expect(routeRequestLimiter.canMakeRequest()).toBe(false);
 
       // Advance time by 500ms (minimum interval)
       jest.advanceTimersByTime(500);
-      expect(routeCache.canMakeRequest()).toBe(true);
+      expect(routeRequestLimiter.canMakeRequest()).toBe(true);
 
       jest.useRealTimers();
     });
@@ -141,25 +143,25 @@ describe('routeCache', () => {
 
       // Make 30 requests
       for (let i = 0; i < MAX_REQUESTS; i++) {
-        routeCache.recordRequest();
+        routeRequestLimiter.recordRequest();
         jest.advanceTimersByTime(500); // Advance time to allow next request
       }
 
       // 31st request should be blocked
-      expect(routeCache.canMakeRequest()).toBe(false);
+      expect(routeRequestLimiter.canMakeRequest()).toBe(false);
 
       // Advance time by 1 minute to reset
       jest.advanceTimersByTime(1000 * 60);
-      expect(routeCache.canMakeRequest()).toBe(true);
+      expect(routeRequestLimiter.canMakeRequest()).toBe(true);
 
       jest.useRealTimers();
     });
 
     it('should calculate time until next request', () => {
       jest.useFakeTimers();
-      routeCache.recordRequest();
+      routeRequestLimiter.recordRequest();
 
-      const timeUntilNext = routeCache.getTimeUntilNextRequest();
+      const timeUntilNext = routeRequestLimiter.getTimeUntilNextRequest();
       expect(timeUntilNext).toBeGreaterThan(0);
       expect(timeUntilNext).toBeLessThanOrEqual(500);
 
@@ -169,13 +171,13 @@ describe('routeCache', () => {
     it('should reset rate limit after window expires', () => {
       jest.useFakeTimers();
 
-      routeCache.recordRequest();
-      expect(routeCache.canMakeRequest()).toBe(false);
+      routeRequestLimiter.recordRequest();
+      expect(routeRequestLimiter.canMakeRequest()).toBe(false);
 
       // Advance time by 1 minute + 1 second
       jest.advanceTimersByTime(1000 * 60 + 1000);
 
-      expect(routeCache.canMakeRequest()).toBe(true);
+      expect(routeRequestLimiter.canMakeRequest()).toBe(true);
 
       jest.useRealTimers();
     });
@@ -187,11 +189,10 @@ describe('routeCache', () => {
       const coords: [number, number][] = [[27.5590, 53.9006], [27.5700, 53.9100]];
 
       routeCache.set(points, 'car', coords, 5000);
-      routeCache.recordRequest();
+      routeRequestLimiter.recordRequest();
 
-      const stats = routeCache.getStats();
-
-      expect(stats.cacheSize).toBe(1);
+      expect(routeCache.getStats().cacheSize).toBe(1);
+      const stats = routeRequestLimiter.getStats();
       expect(stats.requestCount).toBe(1);
       expect(stats.canMakeRequest).toBe(false);
       expect(stats.timeUntilReset).toBeGreaterThan(0);
@@ -199,19 +200,56 @@ describe('routeCache', () => {
   });
 
   describe('clear', () => {
-    it('should clear cache and rate limit state', () => {
+    it('clears only geometry and retains the independent active quota', () => {
       const points: [number, number][] = [[27.5590, 53.9006], [27.5700, 53.9100]];
       const coords: [number, number][] = [[27.5590, 53.9006], [27.5700, 53.9100]];
 
       routeCache.set(points, 'car', coords, 5000);
-      routeCache.recordRequest();
+      routeRequestLimiter.recordRequest();
 
       routeCache.clear();
 
       expect(routeCache.get(points, 'car')).toBeNull();
-      expect(routeCache.canMakeRequest()).toBe(true);
+      expect(routeRequestLimiter.canMakeRequest()).toBe(false);
       expect(routeCache.getStats().cacheSize).toBe(0);
-      expect(routeCache.getStats().requestCount).toBe(0);
+      expect(routeRequestLimiter.getStats().requestCount).toBe(1);
+      routeRequestLimiter.reset();
+      expect(routeRequestLimiter.canMakeRequest()).toBe(true);
+      expect(routeRequestLimiter.getStats().requestCount).toBe(0);
     });
   });
+});
+
+
+it('separates deterministic cache and active limiter instances, including window rollover (#5233)', () => {
+  let now = 0;
+  const clock = () => now;
+  const cache = new RouteGeometryCache(clock);
+  const limiter = new RouteRequestLimiter({ now: clock });
+  const second = new RouteRequestLimiter({ now: clock });
+  expect(limiter.isRequestLimiterActive()).toBe(true);
+  expect(limiter.canMakeRequest()).toBe(true);
+  const points: [number, number][] = [[19, 50], [20, 51]];
+  cache.set(points, 'foot', points, 1000);
+  limiter.recordRequest();
+  cache.clear();
+  expect(cache.get(points, 'foot')).toBeNull();
+  expect(limiter.canMakeRequest()).toBe(false);
+  expect(second.canMakeRequest()).toBe(true);
+  now = 500;
+  for (let i = 1; i < 30; i++) { expect(limiter.canMakeRequest()).toBe(true); limiter.recordRequest(); now += 500; }
+  expect(limiter.canMakeRequest()).toBe(false);
+  expect(limiter.getTimeUntilNextRequest()).toBe(60000 - now);
+  expect(limiter.getStats().requestCount).toBe(30);
+  now = 60000;
+  expect(limiter.canMakeRequest()).toBe(true);
+  limiter.recordRequest();
+  now = 119950;
+  limiter.recordRequest();
+  now = 120000;
+  expect(limiter.canMakeRequest()).toBe(false);
+  expect(limiter.getTimeUntilNextRequest()).toBe(450);
+  now += 450;
+  expect(limiter.canMakeRequest()).toBe(true);
+  expect(limiter.getStats().requestCount).toBe(0);
 });

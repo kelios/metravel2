@@ -96,10 +96,12 @@ describe('lazyHydratedInPlace: откат к React.lazy (#3370)', () => {
     const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined)
     try {
       const gate = deferred()
-      await mount(lazyHydratedInPlace<Props>(() => Object.assign(gate.promise, { _result: gate.promise })))
+      const onLoadError = jest.fn()
+      await mount(lazyHydratedInPlace<Props>(() => Object.assign(gate.promise, { _result: gate.promise }), undefined, onLoadError))
       expect(shown('fallback')).not.toBeNull()
       await act(async () => gate.reject(new Error('chunk failed')))
       expect(shown('error')?.textContent).toBe('chunk failed')
+      expect(onLoadError).toHaveBeenCalledTimes(1)
       expect(shown('screen')).toBeNull()
     } finally {
       consoleError.mockRestore()

@@ -15,7 +15,7 @@ module.exports = [
             lng: 69.2394,
             duration_min: 120,
             difficulty: 'easy',
-            tags: ['history', 'legend', 'citywalk', 'architecture', 'religion', 'culture'],
+            tags: ['first-visit', 'history', 'legend', 'citywalk', 'architecture', 'religion', 'culture'],
             pet_friendly: false,
         },
         storage_key: 'quest_tashkent_chorsu_hast_imam_v1',

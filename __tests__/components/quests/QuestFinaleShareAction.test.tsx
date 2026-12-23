@@ -45,7 +45,8 @@ jest.mock('@/hooks/useQuestVersionNavigation', () => ({ useQuestVersionNavigatio
 jest.mock('@/utils/gamificationAnalytics', () => ({ trackQuestShareClick: jest.fn(), trackQuestInviteClick: jest.fn() }))
 jest.mock('expo-file-system/legacy', () => ({
   cacheDirectory: 'file:///cache/',
-  downloadAsync: jest.fn().mockResolvedValue({ uri: 'file:///cache/quest-result.png' }),
+  downloadAsync: jest.fn().mockResolvedValue({ uri: 'file:///cache/quest-result.png', status: 200 }),
+  getInfoAsync: jest.fn().mockResolvedValue({ exists: true, isDirectory: false, size: 100 }),
   deleteAsync: jest.fn().mockResolvedValue(undefined),
 }))
 jest.mock('expo-sharing', () => ({
@@ -134,6 +135,7 @@ beforeEach(() => {
   mockСlipboardSet.mockClear()
   mockDownloadImage.mockClear()
   mockShareImage.mockClear()
+  jest.requireMock('@/utils/toast').showToast.mockClear()
   mockOpenExternal.mockClear()
   jest.spyOn(Share, 'share').mockResolvedValue({ action: Share.sharedAction })
 })
@@ -197,6 +199,32 @@ describe('QuestFinaleShareAction ([INV2-02] #1472)', () => {
       'file:///cache/quest-result.png',
       expect.objectContaining({ mimeType: 'image/png' }),
     )
+  })
+
+  it.each(['404','503','exception','cancel'] as const)('reports native image share failure except cancellation: %s (#4470)', async (mode) => {
+    mockCreateCard.mockResolvedValue({
+      shareToken: 'tok', imageUrl: 'https://metravel.by/media/quest-result-42-og.png',
+      storyImageUrl: 'https://metravel.by/media/quest-result-42-story.png',
+      publicUrl: 'https://metravel.by/quests/result/42', expiresAt: null,
+    })
+    if (mode === '404' || mode === '503') {
+      mockDownloadImage.mockResolvedValueOnce({ uri: 'file:///cache/quest-result.png', status: Number(mode) } as Awaited<ReturnType<typeof FileSystem.downloadAsync>>)
+    } else {
+      mockShareImage.mockRejectedValueOnce(Object.assign(new Error('synthetic'), { name: mode === 'cancel' ? 'AbortError' : 'Error' }))
+    }
+    const { getByTestId } = await renderCompletedFinale()
+    await fireEvent.press(getByTestId('quest-finale-share'))
+    const instagram = await waitFor(() => getByTestId('quest-share-channel-instagram'))
+    await act(async () => { await fireEvent.press(instagram) })
+    const toast = jest.requireMock('@/utils/toast').showToast
+    if (mode === 'cancel') {
+      expect(toast).not.toHaveBeenCalled()
+      expect(mockShareImage).toHaveBeenCalledTimes(1)
+    } else {
+      await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.objectContaining({ type: 'error' })))
+    }
+    if (mode === '404' || mode === '503') expect(mockShareImage).not.toHaveBeenCalled()
+    expect(mockTrack).not.toHaveBeenCalledWith({ questId: 'minsk-cipher', channel: 'instagram' })
   })
 
   it('shares the server public result URL once available', async () => {

@@ -95,7 +95,7 @@ it.each([
   const render = (ready: boolean) => root!.render(React.createElement(Flow, {
     isMobile: true, testID: 'travel-details-route-map-transition', growthOrigin: 'end',
     children: React.createElement(Block, { ...props, isRoutePreviewReady: ready, routePreviewItems: ready ? Array.from({ length: profiles }, () => ({
-      file: { id: 7 }, preview: { linePoints: [{ coord: '50,19' }, { coord: '50.1,19.1' }] },
+      file: { id: 7, original_name: 'fixture.gpx', ext: 'gpx' }, color: '#123456', label: 'Fixture', preview: { linePoints: [{ coord: '50,19' }, { coord: '50.1,19.1' }], elevationProfile: [] },
     })) : [] }),
   }))
   try {

@@ -1,5 +1,6 @@
 import { translate as i18nT, type TranslationKey } from '@/i18n';
-import { haversineKm as haversineKmShared } from '@/utils/geoDistance';
+import { EARTH_RADIUS_KM, haversineKm as haversineKmShared } from '@/utils/geoDistance';
+import { parseRouteCoordinate } from '@/utils/routeCoordinate';
 
 export type PointsPreset = {
   id: string;
@@ -158,7 +159,8 @@ export const normalizeCategoryIdsFromPoint = (point: unknown): string[] => {
 export const sortPointsByPresetProximity = <T extends Record<string, unknown>>(
   list: T[],
   activePreset: PointsPreset | null,
-  resolveCategoryIdsByNames: (names: string[]) => string[]
+  resolveCategoryIdsByNames: (names: string[]) => string[],
+  candidatePoints: T[] = list,
 ): T[] => {
   if (!activePreset) return list;
 
@@ -168,51 +170,59 @@ export const sortPointsByPresetProximity = <T extends Record<string, unknown>>(
   const wantedIds = resolveCategoryIdsByNames(activePreset.nearbyCategoryNames);
   if (wantedIds.length === 0) return list;
 
-  const cellSizeKm = proximityKm;
-  const cellSizeDeg = cellSizeKm / 111;
-
-  const toCell = (lat: number, lng: number) => {
-    const cx = Math.floor(lng / cellSizeDeg);
-    const cy = Math.floor(lat / cellSizeDeg);
-    return `${cx}:${cy}`;
+  // A spherical radius corresponds to a chord on the unit sphere. Two points
+  // inside it differ by at most that chord along *each* Cartesian axis, so a
+  // fixed 27-cell neighborhood is sufficient at all latitudes and the dateline.
+  // The exact Haversine below still decides membership, not the bounding cube.
+  const cellSize = Math.max(Number.EPSILON * 8,
+    2 * Math.sin(Math.min(Math.PI, proximityKm / EARTH_RADIUS_KM) / 2) + Number.EPSILON * 8);
+  const coordinates = (p: T): [number, number] | null => {
+    const lat = parseRouteCoordinate(p.latitude);
+    const lng = parseRouteCoordinate(p.longitude);
+    return lat !== null && lng !== null && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? [lat, lng] : null;
+  };
+  const toCell = ([lat, lng]: [number, number]): [number, number, number] => {
+    const latRad = lat * Math.PI / 180;
+    const lngRad = lng * Math.PI / 180;
+    return [Math.floor(Math.cos(latRad) * Math.cos(lngRad) / cellSize),
+      Math.floor(Math.cos(latRad) * Math.sin(lngRad) / cellSize),
+      Math.floor(Math.sin(latRad) / cellSize)];
   };
 
-  const grid = new Map<string, T[]>();
-  for (const p of list) {
-    const lat = Number(p?.latitude);
-    const lng = Number(p?.longitude);
-    if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
-    const key = toCell(lat, lng);
+  const wantedSet = new Set(wantedIds);
+  const grid = new Map<string, Array<{ point: T; coords: [number, number] }>>();
+  // Index only eligible nearby-category candidates, not result-only base points.
+  for (const p of candidatePoints) {
+    if (!Array.isArray(p.categoryIds) || !p.categoryIds.some(id => wantedSet.has(String(id)))) continue;
+    const coords = coordinates(p);
+    if (!coords) continue;
+    const key = toCell(coords).join(':');
     const bucket = grid.get(key);
-    if (bucket) bucket.push(p);
-    else grid.set(key, [p]);
+    const item = { point: p, coords };
+    if (bucket) bucket.push(item);
+    else grid.set(key, [item]);
   }
 
-  const wantedSet = new Set(wantedIds);
-
   const scorePoint = (p: T) => {
-    const lat = Number(p?.latitude);
-    const lng = Number(p?.longitude);
-    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return 0;
-
-    const cx = Math.floor(lng / cellSizeDeg);
-    const cy = Math.floor(lat / cellSizeDeg);
+    const coords = coordinates(p);
+    if (!coords) return 0;
+    const [lat, lng] = coords;
+    const [cx, cy, cz] = toCell(coords);
     const found = new Set<string>();
 
     for (let dx = -1; dx <= 1; dx++) {
       for (let dy = -1; dy <= 1; dy++) {
-        const key = `${cx + dx}:${cy + dy}`;
-        const bucket = grid.get(key);
-        if (!bucket) continue;
-        for (const q of bucket) {
-          if (q === p) continue;
-          const qLat = Number(q?.latitude);
-          const qLng = Number(q?.longitude);
-          if (!Number.isFinite(qLat) || !Number.isFinite(qLng)) continue;
-          if (haversineKm(lat, lng, qLat, qLng) > proximityKm) continue;
-          const ids = Array.isArray(q?.categoryIds) ? q.categoryIds : [];
-          for (const id of ids) {
-            if (wantedSet.has(String(id))) found.add(String(id));
+        for (let dz = -1; dz <= 1; dz++) {
+          const bucket = grid.get(`${cx + dx}:${cy + dy}:${cz + dz}`);
+          if (!bucket) continue;
+          for (const { point: q, coords: [qLat, qLng] } of bucket) {
+            if (q === p || (p.id != null && q.id === p.id)) continue;
+            if (haversineKm(lat, lng, qLat, qLng) > proximityKm) continue;
+            const ids = Array.isArray(q?.categoryIds) ? q.categoryIds : [];
+            for (const id of ids) {
+              if (wantedSet.has(String(id))) found.add(String(id));
+            }
+            if (found.size === wantedSet.size) return found.size;
           }
         }
       }

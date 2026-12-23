@@ -1,6 +1,6 @@
 // #1845: список точек конструктора группируется по дню похода.
 import React from 'react'
-import { fireEvent, render } from '@testing-library/react-native'
+import { fireEvent, render, within } from '@testing-library/react-native'
 
 import type { PlannedTrip, RoutePoint } from '@/api/plannedTrips'
 import RouteBuilder from '@/components/trips/planning/RouteBuilder'
@@ -131,7 +131,7 @@ describe.each(['stack', 'mapFirst'] as const)('RouteBuilder: дни похода
   })
 
   it('группирует список по дням и показывает дату со старта поездки', async () => {
-    const { getByTestId, getByText } = await renderRouteBuilder(
+    const { getByTestId, queryByTestId } = await renderRouteBuilder(
       [
         makePoint({ id: 'd1', name: 'Старт', dayNumber: 1 }),
         makePoint({ id: 'd2', name: 'Ночёвка', dayNumber: 2, coordinates: [6.5, 49.82] }),
@@ -143,8 +143,10 @@ describe.each(['stack', 'mapFirst'] as const)('RouteBuilder: дни похода
     expect(getByTestId('route-builder-day-group-1')).toBeTruthy()
     expect(getByTestId('route-builder-day-group-2')).toBeTruthy()
     expect(getByTestId('route-builder-day-group-unassigned')).toBeTruthy()
-    expect(getByText(i18nT('tripsStatic:plan.routeDay.heading', { day: 1 }))).toBeTruthy()
-    expect(getByTestId('route-builder-day-group-1').props.accessibilityLabel).toContain(
+    const firstDay = getByTestId('route-builder-day-group-1')
+    expect(within(firstDay).getByText(i18nT('tripsStatic:plan.routeDay.heading', { day: 1 }))).toBeTruthy()
+    const labelled = queryByTestId('route-builder-day-toggle-1') ?? firstDay
+    expect(labelled.props.accessibilityLabel).toContain(
       formatTripDateLong('2026-09-26'),
     )
   })

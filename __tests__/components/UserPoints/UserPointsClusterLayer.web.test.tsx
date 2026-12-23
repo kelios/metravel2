@@ -207,6 +207,18 @@ describe('UserPointsClusterLayer (web, #3131)', () => {
     expect(runtime.markers[0].options.title).toBe('Point 1');
   });
 
+  it('renders the nearest date-line world while selection and coordinate indexes stay canonical', async () => {
+    const runtime = createRuntime();
+    const points = [{ ...basePoint, id: 1, latitude: 50, longitude: 179.9 }, { ...basePoint, id: 2, latitude: 50, longitude: -179.9 }];
+    const { registerPointMarker, onMarkerClick } = await renderLayer(runtime, {
+      points, displayLongitudeReference: 180,
+    });
+    expect(runtime.markers[1].latlng[1]).toBeCloseTo(180.1, 6);
+    expect(registerPointMarker).toHaveBeenCalledWith(expect.objectContaining({ pointId: 2, coordKey: '50,-179.9' }));
+    await act(() => runtime.markers[1].fire('click'));
+    expect(onMarkerClick).toHaveBeenCalledWith(points[1], expect.objectContaining({ pointId: 2 }));
+  });
+
   it('mounts popup content lazily — only for the marker whose popup opened', async () => {
     const runtime = createRuntime();
     const { renderPopup } = await renderLayer(runtime);

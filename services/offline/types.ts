@@ -79,4 +79,5 @@ export interface OfflinePackageOperation {
   total: number;
   errorCode: string | null;
   startedAt: number;
+  resumeIncludePhotos?: boolean;
 }

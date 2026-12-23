@@ -1,3 +1,4 @@
+import { normalizeBreadcrumbPath } from '@/utils/routePathNormalization';
 import { useMemo } from 'react';
 import Head from 'expo-router/head';
 import { usePathname } from 'expo-router';
@@ -24,15 +25,11 @@ const useBreadcrumbModelSafe: () => BreadcrumbModel =
           showBreadcrumbs: false,
         }) as BreadcrumbModel);
 
-const normalizePath = (path: string) => {
-  if (!path) return '/';
-  if (path.startsWith('http')) return path;
-  return path.startsWith('/') ? path : `/${path}`;
-};
+
 
 const toAbsoluteUrl = (path: string) => {
   if (path.startsWith('http')) return path;
-  return `${getSiteBaseUrl()}${normalizePath(path)}`;
+  return `${getSiteBaseUrl()}${normalizeBreadcrumbPath(path)}`;
 };
 
 type BreadcrumbsJsonLdProps = {

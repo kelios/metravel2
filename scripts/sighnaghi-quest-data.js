@@ -16,7 +16,7 @@ module.exports = [
             lng: 45.9226,
             duration_min: 100,
             difficulty: 'easy',
-            tags: ['legend', 'story', 'citywalk', 'art', 'sculpture', 'culture', 'food'],
+            tags: ['first-visit', 'legend', 'story', 'citywalk', 'art', 'sculpture', 'culture', 'food'],
             pet_friendly: true,
         },
         storage_key: 'quest_sighnaghi_pirosmani_roses_v1',

@@ -16,7 +16,7 @@ module.exports = [
             lng: 64.400593,
             duration_min: 180,
             difficulty: 'easy',
-            tags: ['citywalk', 'legend', 'history', 'culture', 'architecture', 'unesco'],
+            tags: ['first-visit', 'citywalk', 'legend', 'history', 'culture', 'architecture', 'unesco'],
         },
         storage_key: 'quest_bukhara_tower_and_nasreddin_v1',
         intro: {

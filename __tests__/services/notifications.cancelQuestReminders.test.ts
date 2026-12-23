@@ -66,4 +66,44 @@ describe('cancelScheduledQuestReminders (PUSH-2)', () => {
 
     expect(mockGetAllScheduledNotificationsAsync).not.toHaveBeenCalled();
   });
+  it('#5357 cancels only retiring A return reminders, not newly scheduled B or ownerless IDs on an account switch', async () => {
+    mockGetAllScheduledNotificationsAsync.mockResolvedValue([
+      { identifier: 'quest-return-user%3A1-route' },
+      { identifier: 'quest-return-user%3A2-route' },
+      { identifier: 'quest-return-user%3A10-route' },
+      { identifier: 'quest-reminder-legacy' },
+    ]);
+    await cancelScheduledQuestReminders(() => true, { retiredOwnerId: 'user:1', includeLegacyOwnerless: false });
+    expect(mockCancelScheduledNotificationAsync.mock.calls).toEqual([['quest-return-user%3A1-route']]);
+  });
+  it('does not cancel any IDs when settlement changes while awaiting enumeration', async () => {
+    let finish!: (value: { identifier: string }[]) => void;
+    let current = true;
+    mockGetAllScheduledNotificationsAsync.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+    const pending = cancelScheduledQuestReminders(() => current, { retiredOwnerId: 'user:1', includeLegacyOwnerless: true });
+    current = false;
+    finish([{ identifier: 'quest-return-user%3A1-route' }, { identifier: 'quest-reminder-legacy' }]);
+    await pending;
+    expect(mockCancelScheduledNotificationAsync).not.toHaveBeenCalled();
+  });
+
+});
+
+describe('web reminder stubs retain one canonical no-op', () => {
+  it('accepts native scope arguments without invoking the predicate or changing original arity', async () => {
+    const logout = require('@/services/nativeLogoutPush.web') as typeof import('@/services/nativeLogoutPush.web');
+    const notifications = require('@/services/notifications.web') as typeof import('@/services/notifications.web');
+    const reminder = require('@/services/questReturnReminder.web') as typeof import('@/services/questReturnReminder.web');
+    const current = jest.fn(() => false);
+    const scope = { retiredOwnerId: 'user:1', includeLegacyOwnerless: false };
+    expect(logout.cancelNativeQuestReminders.length).toBe(0);
+    expect(notifications.cancelScheduledQuestReminders.length).toBe(0);
+    expect(reminder.cancelQuestReturnReminder.length).toBe(2);
+    expect(logout.cancelNativeQuestReturnReminder).toBe(reminder.cancelQuestReturnReminder);
+    expect(notifications.cancelQuestReturnReminder).toBe(reminder.cancelQuestReturnReminder);
+    await expect(logout.cancelNativeQuestReminders(current, scope)).resolves.toBeUndefined();
+    await expect(notifications.cancelScheduledQuestReminders(current, scope)).resolves.toBeUndefined();
+    await expect(reminder.cancelQuestReturnReminder('user:1', 'quest', current)).resolves.toBeUndefined();
+    expect(current).not.toHaveBeenCalled();
+  });
 });

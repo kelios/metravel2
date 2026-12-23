@@ -279,7 +279,6 @@ export const mapGenerated2 = {
   "components.UserPoints.UserPointsMapPointMarker.ne_udalos_otkryt_google_maps_a2ca522b": "Не вдалося відкрити Google Maps",
   "components.UserPoints.UserPointsMapPointMarker.ne_udalos_otkryt_openstreetmap_342ea6e3": "Неможливо відкрити OpenStreetMap",
   "components.UserPoints.UserPointsMapPointMarker.ne_udalos_otkryt_organic_maps_87cc6b2d": "Неможливо відкрити Organic Maps",
-  "components.UserPoints.UserPointsMapPointMarker.ne_udalos_otkryt_ssylku_f3b28577": "Неможливо відкрити посилання",
   "components.UserPoints.UserPointsMapPointMarker.ne_udalos_otkryt_stranitsu_50207480": "Неможливо відкрити сторінку",
   "components.UserPoints.UserPointsMapPointMarker.ne_udalos_otkryt_waze_d35ab6c9": "Не вдалося відкрити Waze",
   "components.UserPoints.UserPointsMapPointMarker.ne_udalos_otkryt_yandeks_karty_860260b8": "Не вдалося відкрити Яндекс Карти",
@@ -296,4 +295,7 @@ export const mapGenerated2 = {
   "hooks.map.useMapFilters.ne_udalos_zagruzit_filtry_4d480f39": "Неможливо завантажити фільтри",
   "hooks.map.useMapMobileDerivations.1_vkl_d23f2fde": "1 вкл",
   "hooks.map.useMapMobileDerivations.999_mest_c3798c1b": "999+ точок",
+  "components.UserPoints.PointsListHeader.radiusCenterPending": "Радіус ще не застосовано: визначаємо місцеположення.",
+  "components.UserPoints.PointsListHeader.radiusCenterUnavailable": "Радіус не застосовано: дозвольте доступ до місцеположення або покажіть усі точки.",
+  "components.UserPoints.PointsListHeader.radiusRetryLocation": "Повторити визначення місця",
 } as const

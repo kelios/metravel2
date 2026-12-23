@@ -1,4 +1,4 @@
-import { memo, useCallback, useMemo, useState } from 'react'
+import { memo, useCallback, useMemo, useRef, useState } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 
@@ -11,27 +11,30 @@ import { GameResult, useGameKit } from '../GameProvider'
 type Props = {
   game: PickGame
   onComplete: () => void
+  initialDraft?: readonly number[]
+  onDraftChange?: (draft: readonly number[]) => void
 }
 
 /**
  * «Собери рюкзак» (#3487): выбрать все нужные вещи без лишних. Проверка
  * подсказывает мягко: сколько нужного не хватает и почему лишнее — лишнее.
  */
-function Pick({ game, onComplete }: Props) {
+function Pick({ game, onComplete, initialDraft, onDraftChange }: Props) {
   const { styles, t, prefix, paper } = useGameKit()
-  const [selected, setSelected] = useState<ReadonlySet<number>>(() => new Set())
+  const [selected, setSelected] = useState<ReadonlySet<number>>(() => new Set(initialDraft ?? []))
+  const selectedRef = useRef(selected)
   const [verdict, setVerdict] = useState<PickVerdict | null>(null)
   const needed = useMemo(() => game.items.filter((item) => item.correct).length, [game.items])
 
   const toggle = useCallback((index: number) => {
     setVerdict((previous) => (previous?.solved ? previous : null))
-    setSelected((previous) => {
-      const next = new Set(previous)
-      if (next.has(index)) next.delete(index)
-      else next.add(index)
-      return next
-    })
-  }, [])
+    const next = new Set(selectedRef.current)
+    if (next.has(index)) next.delete(index)
+    else next.add(index)
+    selectedRef.current = next
+    setSelected(next)
+    onDraftChange?.([...next])
+  }, [onDraftChange])
 
   const check = useCallback(() => {
     const next = gamePickVerdict(game.items, selected)

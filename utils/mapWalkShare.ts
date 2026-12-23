@@ -75,8 +75,8 @@ export async function receiverReady(): Promise<boolean> {
 }
 
 // Safari needs clipboard.write inside the original click. Resolve its data only after the HEAD check.
-export async function copyWalkIfReady(currentSnapshot: () => string | null): Promise<boolean> {
-  const text = receiverReady().then(ok => {
+export async function copyWalkIfReady(currentSnapshot: () => string | null, checkReceiver = receiverReady): Promise<boolean> {
+  const text = checkReceiver().then(ok => {
     const link = ok && currentSnapshot()
     if (!link) throw new Error('Walk unavailable')
     return link

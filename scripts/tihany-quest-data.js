@@ -19,7 +19,7 @@ module.exports = [
             lng: 17.887682,
             duration_min: 180,
             difficulty: 'medium',
-            tags: ['citywalk', 'legend', 'history', 'architecture', 'monastery', 'lake', 'nature', 'hiking', 'food'],
+            tags: ['first-visit', 'citywalk', 'legend', 'history', 'architecture', 'monastery', 'lake', 'nature', 'hiking', 'food'],
         },
         storage_key: 'quest_tihany_echo_abbey_v1',
         intro: {

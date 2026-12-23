@@ -15,7 +15,7 @@ module.exports = [
             lng: 3.7226,
             duration_min: 210,
             difficulty: 'easy',
-            tags: ['citywalk', 'detective', 'history', 'art', 'architecture', 'culture', 'legend', 'food', 'street-art'],
+            tags: ['first-visit', 'citywalk', 'detective', 'history', 'art', 'architecture', 'culture', 'legend', 'food', 'street-art'],
             pet_friendly: true,
         },
         storage_key: 'quest_ghent_stolen_lamb_v1',

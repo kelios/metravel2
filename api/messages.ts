@@ -1,3 +1,4 @@
+import { expectedOwnerHeaders } from '@/api/expectedOwnerRequest';
 import { ApiError } from '@/api/client';
 import { API_BASE_URL, DEFAULT_TIMEOUT, TOKEN_KEY } from '@/api/apiConfig';
 import { getSecureItem } from '@/utils/secureStorage';
@@ -30,10 +31,17 @@ async function messagingFetch<T>(
     endpoint: string,
     options: RequestInit = {},
     timeout: number = DEFAULT_TIMEOUT,
+    beforeFetch?: () => void,
+    expectedOwner?: string,
 ): Promise<T> {
+    if (Boolean(beforeFetch) !== Boolean(expectedOwner)) throw Object.assign(new Error('Missing expected owner'), { name: 'AbortError' });
+    const scopeHeaders = expectedOwner ? expectedOwnerHeaders(expectedOwner) : {};
+    beforeFetch?.();
     const token = shouldUseStoredAuthToken()
         ? await getSecureItem(TOKEN_KEY).catch(() => null)
         : null;
+    beforeFetch?.();
+    if (beforeFetch && shouldUseStoredAuthToken() && !token) throw new ApiError(401, i18nT('errorsStatic:api.client.authRequired'));
     const headers: HeadersInit = {
         'Content-Type': 'application/json',
         ...(token ? { Authorization: `Token ${token}` } : {}),
@@ -41,16 +49,20 @@ async function messagingFetch<T>(
         // иначе POST/DELETE отвечают 403 (отправка/прочтение/удаление молча падали).
         ...getCsrfHeader(),
         ...options.headers,
+        ...scopeHeaders,
     };
 
-    const response = await fetchWithTimeout(
-        `${API_BASE_URL}${endpoint}`,
-        { ...options, ...getApiRequestCredentials(), headers },
-        timeout,
-    );
+    beforeFetch?.();
+    const url = `${API_BASE_URL}${endpoint}`;
+    const init = { ...options, ...getApiRequestCredentials(), headers };
+    const response = beforeFetch
+        ? await fetchWithTimeout(url, init, timeout, { retry: false })
+        : await fetchWithTimeout(url, init, timeout);
+    beforeFetch?.();
 
     if (!response.ok) {
         const errorText = await response.text().catch(() => 'Unknown error');
+        beforeFetch?.();
         let errorData: unknown;
         try { errorData = JSON.parse(errorText); } catch { errorData = errorText; }
         const rec = errorData && typeof errorData === 'object' ? (errorData as Record<string, unknown>) : {};
@@ -64,7 +76,9 @@ async function messagingFetch<T>(
         );
     }
 
-    return safeJsonParse<T>(response, null as unknown as T);
+    const result = await safeJsonParse<T>(response, null as unknown as T);
+    beforeFetch?.();
+    return result;
 }
 
 // ---- Types ----
@@ -252,8 +266,8 @@ export interface ThreadByUserResponse {
 
 // ---- API functions ----
 
-export const fetchMessageThreads = async (signal?: AbortSignal): Promise<MessageThread[]> => {
-    return messagingFetch<MessageThread[]>('/message-threads/', { signal });
+export const fetchMessageThreads = async (signal?: AbortSignal, beforeFetch?: () => void, expectedOwner?: string): Promise<MessageThread[]> => {
+    return messagingFetch<MessageThread[]>('/message-threads/', { signal }, DEFAULT_TIMEOUT, beforeFetch, expectedOwner);
 };
 
 // Backend may return either a bare array or a paginated/wrapped envelope
@@ -292,10 +306,12 @@ export const fetchMessages = async (
     page: number = 1,
     perPage: number = 50,
     signal?: AbortSignal,
+    beforeFetch?: () => void,
+    expectedOwner?: string,
 ): Promise<PaginatedMessages> => {
     const raw = await messagingFetch<RawPaginatedMessages>(
         `/messages/?thread_id=${threadId}&page=${page}&perPage=${perPage}`,
-        { signal },
+        { signal }, DEFAULT_TIMEOUT, beforeFetch, expectedOwner,
     );
     // Normalize: backend may use 'data' instead of 'results', 'next_page_url' instead of 'next'
     return {
@@ -315,14 +331,14 @@ export interface MessageChanges {
     has_more: boolean;
 }
 
-export const fetchMessageChanges = (threadId: number, cursor: string | null, signal: AbortSignal) => {
+export const fetchMessageChanges = (threadId: number, cursor: string | null, signal: AbortSignal, beforeFetch?: () => void, expectedOwner?: string) => {
     // One extra bootstrap row tells us whether numbered history has a second page.
     const params = new URLSearchParams({
         thread_id: String(threadId),
         limit: String(cursor === null ? MESSAGE_PAGE_SIZE + 1 : MESSAGE_PAGE_SIZE),
     });
     if (cursor !== null) params.set('cursor', cursor);
-    return messagingFetch<MessageChanges>(`/messages/changes/?${params}`, { signal });
+    return messagingFetch<MessageChanges>(`/messages/changes/?${params}`, { signal }, DEFAULT_TIMEOUT, beforeFetch, expectedOwner);
 };
 
 export interface MarkThreadReadPayload {
@@ -337,7 +353,9 @@ export interface MarkThreadReadResponse {
 
 export const markThreadRead = async (
     threadId: number,
-    payload?: MarkThreadReadPayload
+    payload?: MarkThreadReadPayload,
+    beforeFetch?: () => void,
+    expectedOwner?: string,
 ): Promise<MarkThreadReadResponse> => {
     return messagingFetch<MarkThreadReadResponse>(
         `/message-threads/${threadId}/mark-read/`,
@@ -345,6 +363,7 @@ export const markThreadRead = async (
             method: 'POST',
             body: JSON.stringify(payload ?? {}),
         },
+        DEFAULT_TIMEOUT, beforeFetch, expectedOwner,
     );
 };
 

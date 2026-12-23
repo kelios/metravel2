@@ -1,4 +1,5 @@
-import { getUserPointsFocusBounds } from '@/components/UserPoints/userPointsMapData';
+import { wrappedBoundsReference } from '@/utils/circularLongitude';
+import { getUserPointsFocusBounds, getUserPointsCenter } from '@/components/UserPoints/userPointsMapData';
 
 // #3131: стартовая область карты — там, где точек больше всего, а не рамка по
 // выбросам, из-за которой карта открывалась на весь мир.
@@ -38,6 +39,23 @@ describe('getUserPointsFocusBounds', () => {
     ]);
   });
 
+  it('fits a compact interval at the antimeridian and preserves ordinary single points', () => {
+    const points = [{ latitude: 50, longitude: 179.9 }, { latitude: 50, longitude: -179.9 }];
+    const bounds = getUserPointsFocusBounds(points)!;
+    expect(bounds[1][1] - bounds[0][1]).toBeCloseTo(0.2, 6);
+    expect(Math.abs((bounds[1][1] + bounds[0][1]) / 2)).toBeCloseTo(180, 6);
+    expect(getUserPointsFocusBounds([points[0]])).toEqual([[50, 179.9], [50, 179.9]]);
+  });
+
+  it('preserves canonical point/viewport copies when a route polyline uses canonical geometry', () => {
+    const points = [{ latitude: 50, longitude: 179.9 }, { latitude: 50, longitude: -179.9 }];
+    expect(wrappedBoundsReference(getUserPointsFocusBounds(points, 0.9))).toBeDefined();
+    const canonical = getUserPointsFocusBounds(points, 0.9, false);
+    expect(canonical).toEqual([[50, -179.9], [50, 179.9]]);
+    expect(wrappedBoundsReference(canonical)).toBeUndefined();
+    expect(getUserPointsCenter(undefined, points, false)).toEqual({ lat: 50, lng: 0 });
+  });
+
   it('share=1 keeps every point', () => {
     const outlier = { latitude: -20.2, longitude: 57.5 };
     const bounds = getUserPointsFocusBounds([...cluster, outlier], 1);
@@ -52,6 +70,11 @@ describe('getUserPointsCenter (#3135)', () => {
     expect(getUserPointsCenter(undefined, [{ latitude: 10, longitude: 10 }, { latitude: 20, longitude: 30 }] as any)).toEqual({ lat: 15, lng: 20 })
     expect(getUserPointsCenter(undefined, [])).toBeNull()
   })
+  it('centers a dateline pair near 180 rather than Greenwich', () => {
+    expect(Math.abs(getUserPointsCenter(undefined, [
+      { latitude: 50, longitude: 179.9 }, { latitude: 50, longitude: -179.9 },
+    ])!.lng)).toBeCloseTo(180, 6);
+  });
   it('пины с координатой-строкой или null не дают NaN: считаются только конечные числа', () => {
     const pins = [{ latitude: '10', longitude: '10' }, { latitude: null, longitude: null }, { latitude: 20, longitude: 30 }]
     expect(getUserPointsCenter(undefined, pins as any)).toEqual({ lat: 15, lng: 20 })

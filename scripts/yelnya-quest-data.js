@@ -22,7 +22,7 @@ module.exports = [
             lng: 27.7424479,
             duration_min: 120,
             difficulty: 'medium',
-            tags: ['legend', 'nature', 'forest', 'mystic'],
+            tags: ['first-visit', 'legend', 'nature', 'forest', 'mystic'],
             pet_friendly: false,
         },
         storage_key: 'quest_yelnya_bog_bells_v1',

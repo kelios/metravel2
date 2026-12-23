@@ -10,7 +10,7 @@ module.exports = [
             lng: 23.81863,
             duration_min: 150,
             difficulty: "medium",
-            tags: ["history","citywalk","architecture","castle","public-walk"],
+            tags: ["first-visit","history","citywalk","architecture","castle","public-walk"],
             pet_friendly: true,
         },
         storage_key: "quest_grodno_royal_v1",

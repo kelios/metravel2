@@ -15,6 +15,8 @@ import InstantSEO from '@/components/seo/LazyInstantSEO'
 import { buildCanonicalUrl } from '@/utils/seo'
 import { DEFAULT_OG_IMAGE_PATH, SOCIAL_IMAGE_WIDTH, SOCIAL_IMAGE_HEIGHT } from '@/utils/seoRoutes/staticRoutes'
 import { ADVENT_ROUTE, isAdventEntryVisible } from '@/constants/advent'
+import MoreMenuSearch, { MoreMenuNoResults } from '@/components/layout/MoreMenuSearch'
+import { filterMoreMenuItems } from '@/components/layout/moreMenuSearchModel'
 
 // Real prerendered destination for More before the optional sheet controller loads.
 // Only ordinary existing public routes/labels; no role-specific actions/auth/menu model.
@@ -30,22 +32,26 @@ export default function MoreScreen() {
   // #2866, #3481: «Адвент-календарь» — в анонсе и окне кампании; окно читается после
   // гидратации, чтобы статический HTML (один на весь год) совпал с первым рендером.
   const [adventVisible, setAdventVisible] = useState(false)
+  const [query, setQuery] = useState('')
   useEffect(() => {
     setAdventVisible(isAdventEntryVisible())
   }, [])
-  const links: { route: Href; label: string }[] = [
-    ...BOTTOM_DOCK_ITEM_DEFS.filter(item => !item.isMore).map(item => ({ route: localizeHref(item.route), label: item.label })),
+  const links: { key: string; route: Href; label: string; accessibilityLabel?: string; hint?: string }[] = [
+    ...BOTTOM_DOCK_ITEM_DEFS.filter(item => !item.isMore).map(item => ({ key: item.key, route: localizeHref(item.route), label: item.label, accessibilityLabel: item.accessibilityLabel })),
     ...BOTTOM_DOCK_MORE_MENU_SECTIONS.flatMap(section => section.items)
       .filter(item => item.route !== undefined && !item.external)
       .filter(item => item.route !== ADVENT_ROUTE || adventVisible)
-      .map(item => ({ route: item.route as Href, label: item.label })),
+      .map(item => ({ key: item.key, route: item.route as Href, label: item.label, accessibilityLabel: item.accessibilityLabel, hint: item.hint })),
   ]
+  const visible = filterMoreMenuItems(links, query)
   return <>
     {Platform.OS === 'web' && <InstantSEO headKey="more" {...moreSeo()} />}
-    <ScrollView testID="more-navigation-page" contentContainerStyle={[styles.content, { paddingBottom: asBottomDimension(bottom) }]}>
-      <View {...(Platform.OS === 'web' ? webAccessibilityProps({ role: 'navigation' }) : null)} accessibilityLabel={title} style={styles.links}>
-        {links.map(item => <Link key={String(item.route)} href={item.route} style={[styles.link, { borderColor: colors.borderLight, color: colors.text }]}><Text>{item.label}</Text></Link>)}
-      </View>
+    <ScrollView keyboardShouldPersistTaps="handled" testID="more-navigation-page" contentContainerStyle={[styles.content, { paddingBottom: asBottomDimension(bottom) }]}>
+    <MoreMenuSearch value={query} onChange={setQuery} testID="more-page-search" />
+    <View {...(Platform.OS === 'web' ? webAccessibilityProps({ role: 'navigation' }) : null)} accessibilityLabel={title} style={styles.links}>
+      {visible.map(item => <Link key={String(item.route)} href={item.route} style={[styles.link, { borderColor: colors.borderLight, color: colors.text }]}><Text>{item.label}</Text></Link>)}
+    </View>
+    {visible.length === 0 && <MoreMenuNoResults />}
     </ScrollView>
   </>
 }

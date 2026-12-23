@@ -15,7 +15,8 @@ import { useTrackedImpression } from '@/hooks/useTrackedImpression'
 import { formatDistance } from '@/utils/distanceCalculator'
 import { formatQuestDuration } from '@/utils/travelTime'
 import { getQuestAgeBadgeLabel, getQuestAgeCategory, isBikeQuest, isTicketRequiredQuest } from '@/utils/questAudience'
-import { buildQuestPath } from '@/utils/routePaths'
+import { questCardHref } from '@/utils/questCardLocaleHref'
+import type { SupportedLocale } from '@/i18n/config'
 import type { QuestMeta } from '@/utils/questAdapters'
 import {
   QUEST_TILE_MEDIA_HEIGHT,
@@ -45,6 +46,10 @@ type Props = {
   /** A CSS-driven first server document uses one card tree at every viewport. */
   responsiveWeb?: boolean
   quest: QuestMeta
+  /** Optional interface locale for an explicitly server-served public detail. */
+  routeLocale?: SupportedLocale
+  /** Optional disclosure for article recommendations shown in the source language. */
+  contentFallbackLabel?: string
   /** Надзаголовок над названием квеста */
   eyebrow?: string
   imageLoading?: 'lazy' | 'eager'
@@ -70,6 +75,8 @@ type Props = {
 export function QuestForCityCard({
   responsiveWeb = false,
   quest,
+  routeLocale,
+  contentFallbackLabel,
   eyebrow = i18nT('quests:components.quests.QuestForCityCard.gorodskoy_kvest_marshrut_90737ec7'),
   // #1115: дефолт был `eager`. `QuestForCitySection` на travel details рисует
   // рельс из шести таких карточек и ничего не передаёт — все шесть обложек
@@ -119,7 +126,7 @@ export function QuestForCityCard({
 
   // #1185: карточка приходила и с пустым cityId/id, и шаблонная строка давала
   // `/quests/undefined/undefined` — клик уводил пользователя на 404.
-  const href = buildQuestPath(quest.cityId, quest.id)
+  const href = questCardHref(quest, routeLocale)
   const analyticsParams = useMemo(() => ({
     source: analyticsSource,
     questId: quest.id,
@@ -190,7 +197,7 @@ export function QuestForCityCard({
     onPressOut: () => setPressed(false),
     style: cardStyle,
     accessibilityState: href ? undefined : { disabled: true },
-    accessibilityLabel: i18nT('quests:components.quests.QuestForCityCard.proyti_kvest_value1_value2_54986608', { value1: cityLabel, value2: quest.title }),
+    accessibilityLabel: [i18nT('quests:components.quests.QuestForCityCard.proyti_kvest_value1_value2_54986608', { value1: cityLabel, value2: quest.title }), contentFallbackLabel].filter(Boolean).join('. '),
   }
   const cardContent = (
     <>
@@ -242,6 +249,7 @@ export function QuestForCityCard({
         >
           {quest.title}
         </QuestEditorialText>
+        {contentFallbackLabel ? <Text style={styles.eyebrow}>{contentFallbackLabel}</Text> : null}
         {chips.length > 0 && (
           <View style={styles.chipRow} testID="quest-card-meta-row">
             {chips.map((chip, i) => (

@@ -9,14 +9,9 @@ import { WEB_IMAGE_PICK_MAX_MB, WEB_SUPPORTED_UPLOAD_EXTENSIONS } from '@/compon
 import { translate as i18nT } from '@/i18n';
 import { formatInteger } from '@/i18n/format';
 
-// #1148: web-вью загрузчика фото с dropzone-зоной, вынесен из
-// PhotoUploadWithPreview. Модуль экспортирует ФАБРИКУ: useDropzone приходит из
-// `@/utils/dropzoneVendor`, который родитель грузит в React.lazy-фабрике
-// параллельно с этим модулем. Sync-импорта react-dropzone здесь нет намеренно:
-// этот чанк и чанк WebGalleryDropzoneControls — разные async-корни, и общий
-// sync-подграф Metro хойстил бы в web-__common (прежний require(...) внутри
-// компонента прятал вендора от native-рантайма — F-24, — но для Metro оставался
-// статическим ребром web-графа).
+// #1148: the factory receives the vendor hook from the sole deferred entry.
+// Keep react-dropzone a type-only dependency here; the shared entry supplies
+// the bound web control without introducing another async root.
 
 export type WebDropzoneViewProps = {
   disabled: boolean;

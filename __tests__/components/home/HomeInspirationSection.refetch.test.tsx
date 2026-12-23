@@ -2,8 +2,12 @@ import React from 'react'
 import { render } from '@testing-library/react-native'
 import { useQuery } from '@tanstack/react-query'
 import { HomeInspirationSection } from '@/components/home/HomeInspirationSection'
+import { queryKeys } from '@/api/queryKeys'
+import type { SupportedLocale } from '@/i18n/config'
 
 let mockOwner: string | null = null
+let mockLocale: SupportedLocale = 'ru'
+jest.mock('@/i18n/useLocaleRevision', () => ({ useLocaleRevision: () => mockLocale }))
 jest.mock('@/hooks/useQueryOwner', () => ({ useQueryOwner: () => mockOwner }))
 jest.mock('@tanstack/react-query')
 jest.mock('expo-router', () => ({
@@ -25,6 +29,7 @@ const mockUseQuery = useQuery as jest.MockedFunction<typeof useQuery>
 describe('HomeInspirationSection query config (#738)', () => {
   beforeEach(() => {
     mockOwner = null
+    mockLocale = 'ru'
     mockUseQuery.mockReturnValue({ data: {}, isLoading: false } as never)
   })
 
@@ -61,6 +66,18 @@ describe('HomeInspirationSection query config (#738)', () => {
 
     const options = mockUseQuery.mock.calls[0][0] as { enabled?: boolean }
     expect(options.enabled).toBe(false)
+  })
+
+  it('mounts the country-only owner for visible direct home cards, not an empty search rail (#4623)', async () => {
+    mockLocale = 'en'
+    mockUseQuery.mockReturnValue({ data: { results: [{ id: 1, name: 'Маршрут', countryName: 'Беларусь' }] },
+      isLoading: false, isError: false } as never)
+    const ui = <HomeInspirationSection title="Weekend" queryKey="home-travels-of-month" fetchFn={async () => ({})} />
+    const view = await render(ui)
+    expect(mockUseQuery.mock.calls.some(([options]) => JSON.stringify(options.queryKey) === JSON.stringify(queryKeys.countriesForSearch()) && options.enabled === true)).toBe(true)
+    mockUseQuery.mockClear()
+    await view.rerender(React.cloneElement(ui, { surface: 'search_empty' }))
+    expect(mockUseQuery.mock.calls.some(([options]) => JSON.stringify(options.queryKey) === JSON.stringify(queryKeys.countriesForSearch()))).toBe(false)
   })
 
   it('isolates home selections by session owner across login and logout', async () => {

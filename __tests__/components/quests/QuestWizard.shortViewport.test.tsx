@@ -583,8 +583,16 @@ describe('QuestWizard short viewport (#2198)', () => {
     try {
       const { view, resize, setAnchorMeasure } = await setup(390, 640)
       const scrollTo = jest.mocked(ScrollView.prototype.scrollTo)
+      // Progress hydration resumes an answered cursor at the first unlocked
+      // unanswered point (#5351). Select the previous point deliberately so the
+      // later selection really changes p1 -> p2 instead of selecting p2 twice.
+      expect(view.getByText('Task p2')).toBeTruthy()
+      await fireEvent.press(view.getByTestId('quest-route-strip'))
+      await fireEvent.press(view.getByTestId('quest-route-row-p1'))
+      expect(view.getByText('Task p1')).toBeTruthy()
       await act(async () => { await jest.advanceTimersByTimeAsync(20) })
       scrollTo.mockClear()
+      scrollY = 200
       let preMeasureDone = false
       const pending: (() => void)[] = []
       setAnchorMeasure((callback, y) => {
@@ -596,13 +604,19 @@ describe('QuestWizard short viewport (#2198)', () => {
       expect(pending.length).toBeGreaterThan(0)
       await fireEvent.press(view.getByTestId('quest-route-strip'))
       await fireEvent.press(view.getByTestId('quest-route-row-p2'))
-      await act(async () => { await jest.advanceTimersByTimeAsync(20) })
+      // Commit the intentional step and its passive effect before moving the
+      // synthetic animation clock; otherwise the frame can be queued only
+      // after the timer advance's act scope flushes React.
+      await act(async () => { await Promise.resolve() })
       expect(view.getByText('Task p2')).toBeTruthy()
+      await act(() => jest.advanceTimersToNextFrame())
       expect(scrollTo).toHaveBeenCalledWith({ y: 0, animated: false })
+      expect(scrollY).toBe(0)
       scrollTo.mockClear()
       await act(async () => { pending.forEach((complete) => complete()); await Promise.resolve() })
       expect(view.getByText('Task p2')).toBeTruthy()
       expect(scrollTo).not.toHaveBeenCalled()
+      expect(scrollY).toBe(0)
     } finally { jest.useRealTimers() }
   })
 

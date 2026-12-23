@@ -21,7 +21,7 @@ module.exports = [
             lng: 19.0838,
             duration_min: 120,
             difficulty: 'easy',
-            tags: ['halloween', 'mystic', 'legend', 'history', 'citywalk', 'urbanism', 'architecture', 'art'],
+            tags: ['first-visit', 'halloween', 'mystic', 'legend', 'history', 'citywalk', 'urbanism', 'architecture', 'art'],
             pet_friendly: true,
         },
         storage_key: 'quest_katowice_nikiszowiec_skarbnik_v1',

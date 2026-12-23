@@ -65,6 +65,7 @@ describe('api/appleAuth.ts', () => {
           }),
         }),
         expect.any(Number),
+        { retry: false, authPurpose: 'issuance' },
       );
     });
 
@@ -93,6 +94,7 @@ describe('api/appleAuth.ts', () => {
           body: JSON.stringify({ identity_token: 'apple-identity-token' }),
         }),
         expect.any(Number),
+        { retry: false, authPurpose: 'issuance' },
       );
     });
 
@@ -116,6 +118,7 @@ describe('api/appleAuth.ts', () => {
           body: JSON.stringify({ identity_token: 'apple-identity-token', terms_version: '1' }),
         }),
         expect.any(Number),
+        { retry: false, authPurpose: 'issuance' },
       );
     });
 
@@ -145,6 +148,7 @@ describe('api/appleAuth.ts', () => {
           }),
         }),
         expect.any(Number),
+        { retry: false, authPurpose: 'issuance' },
       );
     });
 
@@ -160,6 +164,7 @@ describe('api/appleAuth.ts', () => {
           body: JSON.stringify({ identity_token: 'apple-identity-token' }),
         }),
         expect.any(Number),
+        { retry: false, authPurpose: 'issuance' },
       );
     });
 

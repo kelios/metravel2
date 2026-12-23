@@ -9,6 +9,8 @@ let testDom: typeof import('@testing-library/react/pure')
 let GameCatalogControls: typeof import('@/components/games/GameCatalogControls').default
 let mockConsent = true
 const mockQueue = jest.fn()
+const mockShare = jest.fn(async (_payload: unknown) => 'copied')
+jest.mock('@/utils/shareOrCopy', () => ({ shareOrCopy: (payload: unknown) => mockShare(payload) }))
 
 jest.mock('@/utils/analytics', () => ({ queueAnalyticsEvent: (...args: unknown[]) => mockQueue(...args), sendAnalyticsEvent: jest.fn() }))
 jest.mock('@/utils/consent', () => ({ readConsent: () => ({ analytics: mockConsent }) }))
@@ -38,6 +40,7 @@ beforeAll(() => {
 beforeEach(() => {
   mockConsent = true
   mockQueue.mockReset()
+  mockShare.mockClear()
 })
 
 afterEach(() => testDom.cleanup())
@@ -101,11 +104,33 @@ it('keeps one filter set: labelled groups in the mobile row, headed groups in th
   const { render, screen } = testDom
   const props = { games, filters: {}, count: games.length, onChange: jest.fn() }
   const { unmount } = render(createElement(GameCatalogControls, { ...props, layout: 'row' }))
-  expect(screen.getAllByRole('group').map(group => group.getAttribute('aria-label'))).toEqual(['Где играем?', 'Кто играет?', 'Формат'])
+  expect(screen.getAllByRole('group').map(group => group.getAttribute('aria-label'))).toEqual(['Где играем?', 'Кто играет?', 'Механика', 'Сортировка', 'Формат'])
   expect(screen.queryByRole('heading')).toBeNull()
   unmount()
 
   render(createElement(GameCatalogControls, { ...props, layout: 'sidebar' }))
-  expect(screen.getAllByRole('heading').map(heading => heading.textContent)).toEqual(['Где играем?', 'Кто играет?', 'Формат'])
+  expect(screen.getAllByRole('heading').map(heading => heading.textContent)).toEqual(['Где играем?', 'Кто играет?', 'Механика', 'Сортировка', 'Формат'])
   expect(screen.getByRole('button', { name: 'Без интернета' })).toBeTruthy()
+})
+
+
+it('combines search, mechanic and age, resets query and shares exactly the current public state (#4545-4547)', async () => {
+  const { render, screen, fireEvent, waitFor } = testDom
+  const mir = { ...games[1], title: 'Мирский замок' }
+  render(createElement(Catalog, { activities: [games[0], mir, games[2]] }))
+  fireEvent.change(screen.getByRole('textbox', { name: 'Поиск по названию, месту или игре' }), { target: { value: 'mir' } })
+  expect(screen.getByText('Найдено: 1')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Карточки' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Малыши 3–7' }))
+  expect(screen.getByText('Найдено: 1')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Поделиться подборкой' }))
+  await waitFor(() => expect(mockShare).toHaveBeenCalledTimes(1))
+  const request = mockShare.mock.calls[0][0] as { copyText: string; web: { url: string }; native: { message: string } }
+  expect(request.copyText).toBe('https://metravel.by/games?q=mir&mechanic=deck&audience=age-5-7')
+  expect(request.web.url).toBe(request.copyText)
+  expect(request.native.message).toBe(request.copyText)
+  expect(mockQueue.mock.calls.flat(2)).not.toContain('mir')
+  fireEvent.click(screen.getByRole('button', { name: 'Сбросить фильтры' }))
+  expect(screen.getByText('Найдено: 3')).toBeTruthy()
+  expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('')
 })

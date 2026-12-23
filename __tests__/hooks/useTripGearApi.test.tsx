@@ -8,6 +8,7 @@ import type { TripGearItem } from '@/api/plannedTripsGear'
 import {
   useApplyTripGearTemplate,
   useDeleteTripGearItem,
+  useEditTripGearItem,
   useTripGear,
   useUpdateTripGearItem,
 } from '@/hooks/useTripGearApi'
@@ -15,12 +16,14 @@ import {
 const mockFetchTripGear = jest.fn()
 const mockApplyTripGearTemplate = jest.fn()
 const mockUpdateTripGearItem = jest.fn()
+const mockEditTripGearItem = jest.fn()
 const mockDeleteTripGearItem = jest.fn()
 
 jest.mock('@/api/plannedTripsGear', () => ({
   ...jest.requireActual('@/api/plannedTripsGear'),
   fetchTripGear: (...args: unknown[]) => mockFetchTripGear(...args),
   applyTripGearTemplate: (...args: unknown[]) => mockApplyTripGearTemplate(...args),
+  editTripGearItem: (...args: unknown[]) => mockEditTripGearItem(...args),
   updateTripGearItem: (...args: unknown[]) => mockUpdateTripGearItem(...args),
   deleteTripGearItem: (...args: unknown[]) => mockDeleteTripGearItem(...args),
 }))
@@ -164,4 +167,55 @@ describe('useDeleteTripGearItem', () => {
     await waitFor(() => expect(result.current.isError).toBe(true))
     expect(client.getQueryData<TripGearItem[]>(key)).toHaveLength(2)
   })
+})
+
+
+test('#4704 commits accepted metadata only, never writes a stale owner result', async () => {
+  const client = makeClient()
+  const key = queryKeys.plannedTripGear(8001)
+  client.setQueryData<TripGearItem[]>(key, [item({ id: 7, status: 'packed' })])
+  let current = true
+  const scope = { owner: '1', isCurrent: () => current, beforeFetch: jest.fn() }
+  const { result } = await renderHook(() => useEditTripGearItem(), { wrapper: wrapperFor(client) })
+  const input = { tripId: 8001, itemId: 7, title: 'Helmet', category: 'other' as const, scope }
+  mockEditTripGearItem.mockResolvedValueOnce(item({ id: 7, title: 'Helmet', category: 'other', status: 'buy' }))
+  await act(async () => { await result.current.mutateAsync(input) })
+  expect(client.getQueryData(key)).toEqual([item({ id: 7, title: 'Helmet', category: 'other', status: 'packed' })])
+  mockEditTripGearItem.mockImplementationOnce(async () => { current = false; return item({ id: 7, title: 'Stale' }) })
+  await act(async () => { await result.current.mutateAsync(input) })
+  expect(client.getQueryData(key)).toEqual([item({ id: 7, title: 'Helmet', category: 'other', status: 'packed' })])
+})
+
+
+it('separates private gear cache by committed session and never restores obsolete owner rows', async () => {
+  const client = makeClient()
+  const a = { owner: '1', cacheKey: 'session-A', isCurrent: () => false, beforeFetch: jest.fn() }
+  const b = { owner: '2', cacheKey: 'session-B', isCurrent: () => true, beforeFetch: jest.fn() }
+  client.setQueryData([...queryKeys.plannedTripGear(8001), a.cacheKey], [item({ title: 'A private' })])
+  mockFetchTripGear.mockResolvedValueOnce([item({ title: 'B private' })])
+  const { result } = await renderHook(() => useTripGear(8001, true, b), { wrapper: wrapperFor(client) })
+  expect(result.current.data?.[0]?.title).not.toBe('A private')
+  await waitFor(() => expect(result.current.data?.[0]?.title).toBe('B private'))
+  expect(mockFetchTripGear).toHaveBeenCalledWith(8001, b, expect.any(AbortSignal))
+})
+
+
+it('does not publish a late scoped edit or rollback into another committed gear cache', async () => {
+  const client = makeClient()
+  let current = true
+  const scope = { owner: '1', cacheKey: 'session-A', isCurrent: () => current, beforeFetch: () => { if (!current) throw new Error('obsolete') } }
+  const a = [...queryKeys.plannedTripGear(8001), scope.cacheKey]
+  const b = [...queryKeys.plannedTripGear(8001), 'session-B']
+  client.setQueryData(a, [item({ id: 7, title: 'A private' })])
+  client.setQueryData(b, [item({ id: 7, title: 'B private' })])
+  let resolve!: (row: TripGearItem) => void
+  mockEditTripGearItem.mockImplementationOnce(() => new Promise<TripGearItem>(r => { resolve = r }))
+  const { result } = await renderHook(() => useEditTripGearItem(), { wrapper: wrapperFor(client) })
+  await act(() => { result.current.mutate({ tripId: 8001, itemId: 7, title: 'edit', category: 'other', scope }) })
+  await waitFor(() => expect(mockEditTripGearItem).toHaveBeenCalledTimes(1))
+  current = false
+  await act(async () => { resolve(item({ id: 7, title: 'stale edit' })) })
+  await waitFor(() => expect(result.current.isSuccess).toBe(true))
+  expect(client.getQueryData(a)).toEqual([item({ id: 7, title: 'A private' })])
+  expect(client.getQueryData(b)).toEqual([item({ id: 7, title: 'B private' })])
 })

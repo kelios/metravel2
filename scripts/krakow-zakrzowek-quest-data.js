@@ -26,7 +26,7 @@ module.exports = [
             lng: 19.911594,
             duration_min: 120,
             difficulty: 'easy',
-            tags: ['nature', 'lake', 'legend', 'mystic', 'park'],
+            tags: ['for-locals', 'nature', 'lake', 'legend', 'mystic', 'park'],
             pet_friendly: true,
         },
         storage_key: 'quest_krakow_zakrzowek_v1',

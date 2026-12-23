@@ -4,10 +4,11 @@
  * down every marker and list row, and coming back rebuilt the whole screen.
  */
 import React from 'react'
-import { renderHook, waitFor } from '@testing-library/react-native'
+import { act, renderHook, waitFor } from '@testing-library/react-native'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
 import { useMapTravels } from '@/hooks/map/useMapTravels'
+import { useAuthStore } from '@/stores/authStore'
 
 const mockFetchTravelsForMap = jest.fn()
 const mockFetchTravelsNearRoute = jest.fn()
@@ -96,4 +97,52 @@ describe('useMapTravels — blur keeps the loaded result set', () => {
     await waitFor(() => expect(result.current.allTravelsData).toHaveLength(2))
     expect(result.current.loadMore).toBe(first)
   })
+})
+
+it('keeps complete first-page category counts separate from loaded points, never reuses prior-radius placeholders', async () => {
+  const full = { 0: POINTS[0], 1:POINTS[1] }
+  Object.defineProperties(full, {
+    __total: { value:121 },
+    __categoryFacets: { value:{ '7':121 } },
+  })
+  let newer!: (value:unknown)=>void
+  mockFetchTravelsForMap.mockReset().mockResolvedValueOnce(full)
+    .mockReturnValueOnce(new Promise(resolve=>{ newer=resolve }))
+  const { result, rerender } = await renderHook(
+    ({ radius }) => useMapTravels({
+      coordinates:{ latitude:53.9, longitude:27.56 },
+      filterValues:{ ...FILTER_VALUES, radius }, filters:FILTERS,
+      mode:'radius', fullRouteCoords:[], isFocused:true,
+    }), { wrapper:makeWrapper(), initialProps:{ radius:'50' } },
+  )
+  await waitFor(()=>expect(result.current.categoryFacets).toEqual({ '7':121 }))
+  expect(result.current.allTravelsData).toHaveLength(2)
+  await rerender({ radius:'100' })
+  await waitFor(()=>expect(mockFetchTravelsForMap).toHaveBeenCalledTimes(2))
+  expect(result.current.categoryFacets).toBeUndefined()
+  newer({ 0:POINTS[0] })
+  await waitFor(()=>expect(result.current.allTravelsData).toHaveLength(1))
+  expect(result.current.categoryFacets).toBeUndefined()
+})
+
+it('never carries an old viewer’s facet counts or loaded marker placeholders into another account', async () => {
+  const prior = useAuthStore.getState()
+  useAuthStore.setState({ isAuthenticated:true, userId:'169', authReady:true })
+  const a = { 0:POINTS[0] }
+  Object.defineProperties(a,{ __total:{value:1}, __categoryFacets:{value:{'7':1}} })
+  mockFetchTravelsForMap.mockReset().mockResolvedValueOnce(a).mockReturnValueOnce(new Promise(()=>undefined))
+  const { result, unmount } = await renderHook(()=>useMapTravels({
+    coordinates:{latitude:53.9,longitude:27.56}, filterValues:FILTER_VALUES,
+    filters:FILTERS, mode:'radius', fullRouteCoords:[], isFocused:true,
+  }), { wrapper:makeWrapper() })
+  try {
+    await waitFor(()=>expect(result.current.categoryFacets).toEqual({'7':1}))
+    await act(()=>{ useAuthStore.setState({isAuthenticated:true,userId:'170',authReady:true}) })
+    await waitFor(()=>expect(mockFetchTravelsForMap).toHaveBeenCalledTimes(2))
+    expect(result.current.categoryFacets).toBeUndefined()
+    expect(result.current.allTravelsData).toEqual([])
+  } finally {
+    await unmount()
+    useAuthStore.setState({ isAuthenticated:prior.isAuthenticated,userId:prior.userId,authReady:prior.authReady })
+  }
 })

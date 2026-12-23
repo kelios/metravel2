@@ -15,7 +15,7 @@ module.exports = [
             lng: 31.9945,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'citywalk', 'sea', 'castle', 'tower', 'architecture'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'sea', 'castle', 'tower', 'architecture'],
         },
         storage_key: 'quest_alanya_red_tower_v1',
         intro: {

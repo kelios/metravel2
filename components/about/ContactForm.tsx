@@ -1,12 +1,13 @@
 import React from 'react';
 import { type TextInputInstance, ActivityIndicator, Platform, Pressable, Text, TextInput, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
-import { Link } from 'expo-router';
+import { Link, type Href } from 'expo-router';
 import { globalFocusStyles } from '@/styles/globalFocus';
 import { useAboutStyles } from './aboutStyles';
 import { useThemedColors } from '@/hooks/useTheme';
 import { translate as i18nT } from '@/i18n'
 import { webLinkPressProps } from '@/components/ui/webLinkPressProps'
+import { CONTACT_TOPICS, contactTopicLabel, type ContactTopic } from '@/utils/contactFeedbackTopic'
 
 
 type ContactFormProps = {
@@ -17,6 +18,8 @@ type ContactFormProps = {
   name: string;
   email: string;
   message: string;
+  topic?: ContactTopic;
+  onChangeTopic?: (topic: ContactTopic) => void;
   onChangeName: (v: string) => void;
   onChangeEmail: (v: string) => void;
   onChangeMessage: (v: string) => void;
@@ -55,6 +58,8 @@ export const ContactForm: React.FC<ContactFormProps> = ({
   name,
   email,
   message,
+  topic = 'none',
+  onChangeTopic,
   onChangeName,
   onChangeEmail,
   onChangeMessage,
@@ -86,6 +91,15 @@ export const ContactForm: React.FC<ContactFormProps> = ({
   const styles = useAboutStyles();
   const colors = useThemedColors();
   const nameErrorId = `${formId}-name-error`;
+  const topicHelp = topic === 'quest' ? {
+    text: i18nT('homeStatic:contactTopic.questHint'), label: i18nT('homeStatic:contactTopic.questLink'), href: questsHref as Href,
+  } : topic === 'app' ? {
+    text: i18nT('homeStatic:contactTopic.appHint'), label: i18nT('homeStatic:contactTopic.appLink'), href: '/app' as const,
+  } : topic === 'route' ? {
+    text: i18nT('homeStatic:contactTopic.routeHint'), label: i18nT('homeStatic:contactTopic.routeLink'), href: '/search' as const,
+  } : topic === 'other' ? {
+    text: i18nT('homeStatic:contactTopic.otherHint'), label: i18nT('homeStatic:contactTopic.otherLink'), href: '/privacy' as const,
+  } : null;
   const emailErrorId = `${formId}-email-error`;
   const messageErrorId = `${formId}-message-error`;
   return (
@@ -195,6 +209,28 @@ export const ContactForm: React.FC<ContactFormProps> = ({
         </View>
       )}
 
+      {onChangeTopic ? <View style={styles.contactHint} testID="contact-topic-choice">
+        <Text style={styles.contactHintTitle}>{i18nT('homeStatic:contactTopic.title')}</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {CONTACT_TOPICS.map(value => (
+            <Pressable key={value} testID={`contact-topic-${value}`}
+              accessibilityRole="button" accessibilityState={{ selected: topic === value, disabled: sending }}
+              disabled={sending} onPress={() => onChangeTopic(value)}
+              style={[globalFocusStyles.focusable, { minHeight: 48, justifyContent: 'center', paddingHorizontal: 10,
+                borderRadius: 8, borderWidth: 1, borderColor: topic === value ? colors.primary : colors.border }]}>
+              <Text style={{ color: colors.text, fontWeight: topic === value ? '600' : '400' }}>{contactTopicLabel(value)}</Text>
+            </Pressable>
+          ))}
+        </View>
+        {topicHelp ? <View testID="contact-topic-help">
+          <Text style={styles.contactHintText}>{topicHelp.text}</Text>
+          <Link href={topicHelp.href} {...(Platform.OS === 'web' ? { target: '_blank', rel: 'noopener' } as const : {})}
+            style={[styles.textLink, styles.textLinkLabel, globalFocusStyles.focusable]} testID="contact-topic-help-link">
+            {topicHelp.label}
+          </Link>
+        </View> : null}
+      </View> : null}
+
       <TextInput
         ref={messageRef}
         {...(Platform.OS === 'web' && invalidMessage ? { 'aria-invalid': true, 'aria-describedby': messageErrorId } : {})}
@@ -241,7 +277,7 @@ export const ContactForm: React.FC<ContactFormProps> = ({
         {...(Platform.OS === 'web' ? { 'aria-checked': agree } : {})}
         accessibilityLabel={i18nT('home:components.about.ContactForm.soglasen_na_obrabotku_personalnyh_dannyh_2823c5ba')}
       >
-        <View style={[styles.checkbox, agree && styles.checkboxChecked]}>
+        <View style={[styles.consentCheckboxGlyph, agree && styles.consentCheckboxGlyphChecked]}>
           {agree ? <Feather name="check" size={16} color={colors.textOnPrimary} /> : null}
         </View>
         <Text style={[styles.agreeLabel, invalidAgree && styles.fieldErr]}>

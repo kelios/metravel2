@@ -1,3 +1,4 @@
+import type { WeatherProvenanceReader } from '@/utils/mapWeatherProvenance';
 // useMapApi.ts - Hook for exposing map API to parent components
 import { useEffect, useCallback, useMemo, useRef } from 'react';
 import { Platform } from 'react-native';
@@ -32,6 +33,7 @@ interface UseMapApiProps {
   leafletBaseLayerRef: React.MutableRefObject<any>;
   leafletOverlayLayersRef: React.MutableRefObject<Map<string, any>>;
   leafletControlRef: LeafletControlRef;
+  weatherProvenance?: WeatherProvenanceReader;
   onRequestUserLocationFocus?: () => void | Promise<void>;
 }
 
@@ -45,6 +47,7 @@ export function useMapApi({
   leafletBaseLayerRef,
   leafletOverlayLayersRef,
   leafletControlRef,
+  weatherProvenance,
   onRequestUserLocationFocus,
 }: UseMapApiProps) {
   const pendingOverlayTogglesRef = useRef<Map<string, boolean>>(new Map());
@@ -471,6 +474,7 @@ export function useMapApi({
           // noop
         }
       },
+      ...(weatherProvenance ? { weatherProvenance } : {}),
       capabilities: {
         canCenterOnUser: Boolean(userLocation),
         canFitToResults: Boolean(travelData?.length),
@@ -489,6 +493,7 @@ export function useMapApi({
     leafletBaseLayerRef,
     leafletOverlayLayersRef,
     leafletControlRef,
+    weatherProvenance,
   ]);
 
   // Track if api is ready (map and L are available)

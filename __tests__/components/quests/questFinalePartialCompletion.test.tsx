@@ -1,5 +1,5 @@
 import React from 'react'
-import { fireEvent, render } from '@testing-library/react-native'
+import { act, fireEvent, render } from '@testing-library/react-native'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
 // Финальный экран тянет достижения, счётчик прохождений и медиа — для проверки
@@ -102,10 +102,10 @@ const renderFinale = async (overrides: Record<string, unknown>) =>
   )
 
 describe('QuestFinalePanel: частичное прохождение (#1443)', () => {
-  it.each(['pending', 'rejected'])('offers a retry without rewards or a false shortfall while %s', async completionState => {
+  it('offers a retry without rewards or a false shortfall when rejected', async () => {
     const onRetryCompletion = jest.fn()
-    const { getByTestId, queryByTestId } = await renderFinale({
-      completionState, stepsMissingForCompletion: 0, onRetryCompletion,
+    const { getByTestId, queryByTestId, getByText } = await renderFinale({
+      completionState: 'rejected', stepsMissingForCompletion: 0, onRetryCompletion,
     })
     expect(getByTestId('quest-finale-confirmation')).toBeTruthy()
     expect(queryByTestId('quest-finale-not-credited')).toBeNull()
@@ -114,6 +114,33 @@ describe('QuestFinalePanel: частичное прохождение (#1443)', 
     expect(queryByTestId('quest-next-step-section')).toBeNull()
     await fireEvent.press(getByTestId('quest-finale-retry'))
     expect(onRetryCompletion).toHaveBeenCalledTimes(1)
+    // The definitive server rejection remains until a new acknowledgement,
+    // rather than falsely promising that the original save is still pending.
+    expect(getByText(/Сервер не подтвердил прохождение/)).toBeTruthy()
+    await fireEvent.press(getByTestId('quest-finale-retry'))
+    expect(onRetryCompletion).toHaveBeenCalledTimes(2)
+  })
+
+  it('shows saving during normal confirmation, offers retry only after timeout', async () => {
+    jest.useFakeTimers()
+    try {
+      const onRetryCompletion = jest.fn()
+      const { getByTestId, queryByTestId, getByText } = await renderFinale({
+        completionState: 'pending', stepsMissingForCompletion: 0, onRetryCompletion,
+      })
+      expect(getByText('Сохраняем прохождение…')).toBeTruthy()
+      expect(queryByTestId('quest-finale-retry')).toBeNull()
+      await act(() => jest.advanceTimersByTime(3000))
+      expect(queryByTestId('quest-finale-retry')).toBeNull()
+      await act(() => jest.advanceTimersByTime(7000))
+      expect(getByText(/Пока не удалось подтвердить/)).toBeTruthy()
+      await fireEvent.press(getByTestId('quest-finale-retry'))
+      expect(onRetryCompletion).toHaveBeenCalledTimes(1)
+      expect(getByText('Сохраняем прохождение…')).toBeTruthy()
+      expect(queryByTestId('quest-finale-retry')).toBeNull()
+    } finally {
+      jest.useRealTimers()
+    }
   })
 
   it('не выдаёт значок, «первопроходца» и счётчик, но объясняет недобор', async () => {

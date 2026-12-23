@@ -148,15 +148,17 @@ export async function reportContent(input: SubmitReportInput): Promise<ReportRes
 }
 
 /** Заблокировать пользователя (взаимная невидимость; снимает взаимную подписку на BE). */
-export async function blockUser(userId: string | number): Promise<void> {
+export async function blockUser(userId: string | number, beforeFetch?: () => void): Promise<void> {
+  beforeFetch?.()
   if (USE_MOCK) {
     mockBlocked.add(key(userId))
     return
   }
   try {
-    await apiClient.post<unknown>(`/user/${userId}/block/`)
+    if (beforeFetch) await apiClient.request<unknown>(`/user/${userId}/block/`, { method: 'POST', beforeFetch, scopedMutation: true })
+    else await apiClient.post<unknown>(`/user/${userId}/block/`)
   } catch (error) {
-    if (shouldFallbackToMock(error)) {
+    if (!beforeFetch && shouldFallbackToMock(error)) {
       devWarn('[safety] block → mock fallback')
       mockBlocked.add(key(userId))
       return
@@ -166,15 +168,17 @@ export async function blockUser(userId: string | number): Promise<void> {
 }
 
 /** Разблокировать пользователя. */
-export async function unblockUser(userId: string | number): Promise<void> {
+export async function unblockUser(userId: string | number, beforeFetch?: () => void): Promise<void> {
+  beforeFetch?.()
   if (USE_MOCK) {
     mockBlocked.delete(key(userId))
     return
   }
   try {
-    await apiClient.delete<unknown>(`/user/${userId}/block/`)
+    if (beforeFetch) await apiClient.request<unknown>(`/user/${userId}/block/`, { method: 'DELETE', beforeFetch, scopedMutation: true })
+    else await apiClient.delete<unknown>(`/user/${userId}/block/`)
   } catch (error) {
-    if (shouldFallbackToMock(error)) {
+    if (!beforeFetch && shouldFallbackToMock(error)) {
       devWarn('[safety] unblock → mock fallback')
       mockBlocked.delete(key(userId))
       return

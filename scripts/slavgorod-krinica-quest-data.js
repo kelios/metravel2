@@ -21,7 +21,7 @@ module.exports = [
             lng: 31.04462,
             duration_min: 60,
             difficulty: 'easy',
-            tags: ['legend', 'nature', 'spring', 'mystic'],
+            tags: ['first-visit', 'legend', 'nature', 'spring', 'mystic'],
             pet_friendly: true,
         },
         storage_key: 'quest_slavgorod_blue_krinica_v1',

@@ -73,12 +73,15 @@ type PointsListHeaderProps = {
 
   filters: PointFiltersType
   onFilterChange: (newFilters: PointFiltersType) => void
+  radiusNeedsCenter?: boolean
+  radiusLocating?: boolean
+  onRetryRadiusLocation?: () => void
 
   presets?: Array<{ id: string; label: string }>
   activePresetId?: string | null
   onPresetChange?: (presetId: string | null) => void
 
-  siteCategoryOptions: Array<{ id: string; name: string }>
+  siteCategoryOptions: Array<{ id: string; name: string; count?: number }>
   availableColors?: string[]
 }
 
@@ -109,6 +112,7 @@ export const PointsListHeader: React.FC<PointsListHeaderProps> = ({
   onSearch,
   filters,
   onFilterChange,
+  radiusNeedsCenter, radiusLocating, onRetryRadiusLocation,
   presets,
   activePresetId,
   onPresetChange,
@@ -266,6 +270,23 @@ export const PointsListHeader: React.FC<PointsListHeaderProps> = ({
         </View>
       ) : null}
 
+      {radiusNeedsCenter && (
+        <View testID="userpoints-radius-needs-center" style={local.summaryCard}>
+          <Text accessibilityLiveRegion="polite" style={{ color: colors.text }}>
+            {i18nT(radiusLocating
+              ? 'map:components.UserPoints.PointsListHeader.radiusCenterPending'
+              : 'map:components.UserPoints.PointsListHeader.radiusCenterUnavailable')}
+          </Text>
+          <ButtonGroup>
+            {onRetryRadiusLocation && <Button label={i18nT('map:components.UserPoints.PointsListHeader.radiusRetryLocation')}
+              onPress={onRetryRadiusLocation} disabled={radiusLocating}
+              testID="userpoints-radius-retry" />}
+            <Button label={i18nT('map:components.UserPoints.PointFilters.vse_tochki_c09f7775')}
+              onPress={() => onFilterChange({ ...filters, radiusKm: null })}
+              variant="secondary" testID="userpoints-radius-all" />
+          </ButtonGroup>
+        </View>
+      )}
       <View testID="userpoints-filters-inline">
         <PointFilters
           filters={filters}

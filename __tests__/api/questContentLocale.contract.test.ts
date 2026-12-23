@@ -128,6 +128,7 @@ describe('quest content query keys end with the locale', () => {
     questsPreview: () => queryKeys.questsPreview(6, LOCALE),
     questsCompactCatalog: () => queryKeys.questsCompactCatalog('7', LOCALE),
     questCityClassification: () => queryKeys.questCityClassification(1, LOCALE),
+    questArticleCityLabels: () => queryKeys.questArticleCityLabels(1, LOCALE),
     siteSearchQuestPreview: () => queryKeys.siteSearchQuestPreview('krakow', '7', LOCALE),
     questsNearLocation: () => queryKeys.questsNearLocation('minsk', LOCALE),
   }

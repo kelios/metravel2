@@ -15,7 +15,7 @@ module.exports = [
             lng: 44.8000,
             duration_min: 110,
             difficulty: 'easy',
-            tags: ['history', 'story', 'citywalk', 'architecture', 'urbanism', 'culture', 'food'],
+            tags: ['for-locals', 'history', 'story', 'citywalk', 'architecture', 'urbanism', 'culture', 'food'],
             pet_friendly: true,
         },
         storage_key: 'quest_tbilisi_sololaki_courtyards_v1',

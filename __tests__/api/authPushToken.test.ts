@@ -79,6 +79,7 @@ describe('push-token API adapter', () => {
         }),
       }),
       expect.any(Number),
+      { retry: false, authPurpose: 'logout-cleanup' },
     );
     const [, init] = mockFetchWithTimeout.mock.calls[0] as [string, { body: string }];
     expect(JSON.parse(init.body)).toEqual({ push_token: 'ExponentPushToken[device]' });

@@ -22,7 +22,7 @@ module.exports = [
             lng: 20.4753918,
             duration_min: 90,
             difficulty: 'easy',
-            tags: ['christmas', 'culture', 'citywalk', 'religion', 'family'],
+            tags: ['first-visit', 'christmas', 'culture', 'citywalk', 'religion', 'family'],
             pet_friendly: true,
         },
         storage_key: 'quest_olsztyn_white_horse_v1',

@@ -12,7 +12,7 @@ describe('mobile app handoff destinations', () => {
     '/trips/my',
     '/trips/plan/31?edit=1',
   ])('preserves the supported route %s and removes the browser fragment', (href) => {
-    const siteUrl = `https://metravel.by${href}#comments`;
+    const siteUrl = `https://metravel.by${href}#unknown-page-anchor`;
     expect(getMobileAppUrl(siteUrl)).toBe(`metravel:/${href}`);
     expect(mapIncomingAppLinkToHref(getMobileAppUrl(siteUrl))).toBe(href);
     expect(getMobileAppOpenUrl('ios', siteUrl)).toBe(getMobileAppUrl(siteUrl));
@@ -35,6 +35,14 @@ describe('mobile app handoff destinations', () => {
   ])('falls back to the map for an unsupported or unsafe destination: %s', (siteUrl) => {
     expect(getMobileAppUrl(siteUrl)).toBe('metravel://map');
     expect(getMobileAppOpenUrl('android', siteUrl)).toContain('intent://metravel.by/map#Intent;');
+  });
+
+  it('carries supported travel section through Android Intent and iOS custom-scheme without raw hash', () => {
+    const site = 'https://metravel.by/travels/test?source=website#map';
+    const href = '/travels/test?source=website&nativeSection=map';
+    expect(mapIncomingAppLinkToHref(getMobileAppUrl(site))).toBe(href);
+    expect(getMobileAppOpenUrl('ios', site)).toBe(`metravel:/${href}`);
+    expect(getMobileAppOpenUrl('android', site)).toContain(`intent://metravel.by${href}#Intent;`);
   });
 
   it('binds Android to the official package and Play fallback', () => {

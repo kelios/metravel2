@@ -97,6 +97,7 @@ function loadRuntime(platform: 'android' | 'ios' | 'web' = 'android') {
 
   const reactQuery = require('@tanstack/react-query');
   const { setupQueryOnlineManager } = require('@/utils/queryOnlineManager');
+  const { requestNativeNetworkRefresh } = require('@/utils/nativeQueryOnlineListener');
 
   const setAppState = async (next: AppStateValue) => {
     RN.AppState.currentState = next;
@@ -109,6 +110,7 @@ function loadRuntime(platform: 'android' | 'ios' | 'web' = 'android') {
     focusManager: reactQuery.focusManager as typeof import('@tanstack/react-query').focusManager,
     QueryClient: reactQuery.QueryClient as typeof import('@tanstack/react-query').QueryClient,
     setupQueryOnlineManager: setupQueryOnlineManager as () => void,
+    requestNativeNetworkRefresh: requestNativeNetworkRefresh as () => Promise<'online' | 'offline' | 'unavailable'>,
     setAppState,
     appStateAddEventListener: RN.AppState.addEventListener as jest.Mock,
     removeAppStateListener,
@@ -133,6 +135,58 @@ describe('queryOnlineManager: recovery from a stuck offline state (#603)', () =>
     jest.useRealTimers();
     if (originalFlag === undefined) delete process.env.EXPO_PUBLIC_NETWORK_DIAGNOSTICS;
     else process.env.EXPO_PUBLIC_NETWORK_DIAGNOSTICS = originalFlag;
+  });
+
+
+  it('keeps an explicit offline event when initial fetch rejects (#4474)', async () => {
+    const runtime = loadRuntime('android');
+    const netInfo = require('@react-native-community/netinfo');
+    let rejectInitial!: (reason: Error) => void;
+    netInfo.fetch.mockImplementationOnce(() => new Promise((_resolve, reject) => { rejectInitial = reject; }));
+    runtime.setupQueryOnlineManager();
+    mockNetInfo.emit(FIREWALL_BLOCKED);
+    rejectInitial(new Error('initial native fetch failed'));
+    await flush();
+    expect(runtime.onlineManager.isOnline()).toBe(false);
+    mockNetInfo.changeSilently(WIFI_ONLINE);
+    await flush(2_000);
+    expect(runtime.onlineManager.isOnline()).toBe(true);
+    expect(mockNetInfo.refreshCalls).toBeGreaterThan(0);
+  });
+
+
+  it('keeps the subscription and confirmed offline state when initial fetch throws synchronously (#4474)', async () => {
+    const runtime = loadRuntime('android');
+    const netInfo = require('@react-native-community/netinfo');
+    // NetInfo emits its cached disconnected state during subscription setup.
+    mockNetInfo.emit(FIREWALL_BLOCKED);
+    netInfo.fetch.mockImplementationOnce(() => { throw new Error('synchronous native fetch failure'); });
+    runtime.setupQueryOnlineManager();
+    expect(runtime.onlineManager.isOnline()).toBe(false);
+    expect(mockNetInfo.listeners.size).toBe(1);
+
+    mockNetInfo.changeSilently(WIFI_ONLINE);
+    await flush(1_999);
+    expect(runtime.onlineManager.isOnline()).toBe(false);
+    expect(mockNetInfo.refreshCalls).toBe(0);
+    await flush(1);
+    expect(mockNetInfo.refreshCalls).toBe(1);
+    expect(runtime.onlineManager.isOnline()).toBe(true);
+    mockNetInfo.emit(FIREWALL_BLOCKED);
+    expect(runtime.onlineManager.isOnline()).toBe(false);
+  });
+
+  it('accepts a later offline event after a provisional startup fallback', async () => {
+    const runtime = loadRuntime('ios');
+    const netInfo = require('@react-native-community/netinfo');
+    netInfo.fetch.mockRejectedValueOnce(new Error('initial native fetch failed'));
+    runtime.setupQueryOnlineManager();
+    await flush();
+    expect(runtime.onlineManager.isOnline()).toBe(true);
+    mockNetInfo.emit(FIREWALL_BLOCKED);
+    expect(runtime.onlineManager.isOnline()).toBe(false);
+    mockNetInfo.emit(WIFI_ONLINE);
+    expect(runtime.onlineManager.isOnline()).toBe(true);
   });
 
   it.each(['android', 'ios'] as const)(
@@ -236,6 +290,62 @@ describe('queryOnlineManager: recovery from a stuck offline state (#603)', () =>
     await flush(2_000);
     expect(mockNetInfo.refreshCalls).toBe(12);
     expect(runtime.onlineManager.isOnline()).toBe(false);
+  });
+
+  it('allows one manual refresh after backoff exhaustion without restarting polling (#4543)', async () => {
+    const runtime = loadRuntime();
+    runtime.setupQueryOnlineManager();
+    await flush();
+    mockNetInfo.emit(FIREWALL_BLOCKED);
+    await flush(60 * 60_000);
+    expect(mockNetInfo.refreshCalls).toBe(10);
+    await expect(runtime.requestNativeNetworkRefresh()).resolves.toBe('offline');
+    expect(mockNetInfo.refreshCalls).toBe(11);
+    expect(runtime.onlineManager.isOnline()).toBe(false);
+    await flush(60 * 60_000);
+    expect(mockNetInfo.refreshCalls).toBe(11);
+    mockNetInfo.changeSilently(WIFI_ONLINE);
+    await expect(runtime.requestNativeNetworkRefresh()).resolves.toBe('online');
+    expect(mockNetInfo.refreshCalls).toBe(12);
+    expect(runtime.onlineManager.isOnline()).toBe(true);
+    await flush(60 * 60_000);
+    expect(mockNetInfo.refreshCalls).toBe(12);
+  });
+
+  it('coalesces manual taps, foreground and scheduled polling while NetInfo refresh is pending', async () => {
+    const runtime = loadRuntime();
+    runtime.setupQueryOnlineManager();
+    await flush();
+    mockNetInfo.emit(FIREWALL_BLOCKED);
+    const netInfo = require('@react-native-community/netinfo');
+    let answer!: (result: EmulatedNetState) => void;
+    netInfo.refresh.mockImplementationOnce(() => new Promise(resolve => { answer = resolve; }));
+    const first = runtime.requestNativeNetworkRefresh();
+    const second = runtime.requestNativeNetworkRefresh();
+    await flush(10_000);
+    await runtime.setAppState('background');
+    await runtime.setAppState('active');
+    expect(netInfo.refresh).toHaveBeenCalledTimes(1);
+    answer(FIREWALL_BLOCKED);
+    await expect(first).resolves.toBe('offline');
+    await expect(second).resolves.toBe('offline');
+    expect(runtime.onlineManager.isOnline()).toBe(false);
+    await flush(2_000);
+    expect(netInfo.refresh).toHaveBeenCalledTimes(2);
+  });
+
+  it('manual failure stays offline; disposed listener cannot refresh or claim recovery', async () => {
+    const runtime = loadRuntime();
+    runtime.setupQueryOnlineManager();
+    await flush();
+    mockNetInfo.emit(FIREWALL_BLOCKED);
+    const netInfo = require('@react-native-community/netinfo');
+    netInfo.refresh.mockRejectedValueOnce(new Error('synthetic refresh failure'));
+    await expect(runtime.requestNativeNetworkRefresh()).resolves.toBe('unavailable');
+    expect(runtime.onlineManager.isOnline()).toBe(false);
+    runtime.onlineManager.setEventListener(() => undefined);
+    await expect(runtime.requestNativeNetworkRefresh()).resolves.toBe('unavailable');
+    expect(netInfo.refresh).toHaveBeenCalledTimes(1);
   });
 
   it('treats an unresolved NetInfo answer as provisionally online, per the offline.md contract', async () => {

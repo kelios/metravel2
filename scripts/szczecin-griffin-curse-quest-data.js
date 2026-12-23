@@ -17,7 +17,7 @@ module.exports = [
             lng: 14.5555,
             duration_min: 120,
             difficulty: 'easy',
-            tags: ['halloween', 'mystic', 'legend', 'history', 'citywalk', 'castle', 'river', 'architecture'],
+            tags: ['first-visit', 'halloween', 'mystic', 'legend', 'history', 'citywalk', 'castle', 'river', 'architecture'],
             pet_friendly: true,
         },
         storage_key: 'quest_szczecin_griffin_curse_v1',

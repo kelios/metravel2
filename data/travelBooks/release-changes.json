@@ -1,0 +1,533 @@
+{
+  "version": 1,
+  "changes": [
+    {
+      "bookId": "belarus-memory",
+      "revision": "4222fa0b68c1f9e06383544eecd39ebc",
+      "previousRevision": "7a7f22a529343ba4ea6356a30107d610",
+      "previousCommit": "0c1d630a720c03682027e0a42f1170795c127620",
+      "publicationCommit": "040c9680a9dde58a24cb383d9259296db3c0c251",
+      "date": "2026-11-03",
+      "note": "photo-reissue",
+      "stops": {
+        "added": 0,
+        "removed": 0,
+        "changed": 3
+      },
+      "bodyPagesBefore": 108,
+      "bodyPagesAfter": 108,
+      "profiles": {
+        "pocket-150x100": {
+          "files": {
+            "added": 0,
+            "removed": 0,
+            "changed": 12
+          },
+          "preview": {
+            "added": 0,
+            "removed": 0,
+            "changed": 44
+          },
+          "stickers": "unverified"
+        },
+        "album-a5": {
+          "files": {
+            "added": 0,
+            "removed": 0,
+            "changed": 14
+          },
+          "preview": {
+            "added": 0,
+            "removed": 0,
+            "changed": 44
+          },
+          "stickers": "unverified"
+        }
+      }
+    },
+    {
+      "bookId": "poland-memory",
+      "revision": "ee34f411e165dc93a0d113cdf2f8f695",
+      "previousRevision": "fb705e626b9f350f0fc0baa08513fd24",
+      "previousCommit": "0c1d630a720c03682027e0a42f1170795c127620",
+      "publicationCommit": "040c9680a9dde58a24cb383d9259296db3c0c251",
+      "date": "2026-11-03",
+      "note": "photo-reissue",
+      "stops": {
+        "added": 0,
+        "removed": 0,
+        "changed": 6
+      },
+      "bodyPagesBefore": 104,
+      "bodyPagesAfter": 104,
+      "profiles": {
+        "pocket-150x100": {
+          "files": {
+            "added": 0,
+            "removed": 0,
+            "changed": 12
+          },
+          "preview": {
+            "added": 0,
+            "removed": 0,
+            "changed": 46
+          },
+          "stickers": "unverified"
+        },
+        "album-a5": {
+          "files": {
+            "added": 0,
+            "removed": 0,
+            "changed": 14
+          },
+          "preview": {
+            "added": 0,
+            "removed": 0,
+            "changed": 46
+          },
+          "stickers": "unverified"
+        }
+      }
+    },
+    {
+      "bookId": "belarus-photo-memory",
+      "revision": "2026-11-01.photo.ed62d9ffc9f0.64b25ae01d71",
+      "previousRevision": "2026-11-01.photo.f556fd3ffcf3.07603515604d",
+      "previousCommit": "0c1d630a720c03682027e0a42f1170795c127620",
+      "publicationCommit": "040c9680a9dde58a24cb383d9259296db3c0c251",
+      "date": "2026-11-03",
+      "note": "photo-reissue",
+      "stops": {
+        "added": 0,
+        "removed": 0,
+        "changed": 3
+      },
+      "bodyPagesBefore": 108,
+      "bodyPagesAfter": 108,
+      "profiles": {
+        "pocket-150x100": {
+          "files": {
+            "added": 0,
+            "removed": 0,
+            "changed": 8
+          },
+          "preview": {
+            "added": 0,
+            "removed": 0,
+            "changed": 46
+          },
+          "stickers": "none"
+        },
+        "album-a5": {
+          "files": {
+            "added": 0,
+            "removed": 0,
+            "changed": 10
+          },
+          "preview": {
+            "added": 0,
+            "removed": 0,
+            "changed": 46
+          },
+          "stickers": "none"
+        }
+      }
+    },
+    {
+      "bookId": "poland-photo-memory",
+      "revision": "2026-11-01.photo.54f025fb1cf4.9c08c938edb2",
+      "previousRevision": "2026-11-01.photo.002d395ce546.700ca00708e0",
+      "previousCommit": "0c1d630a720c03682027e0a42f1170795c127620",
+      "publicationCommit": "040c9680a9dde58a24cb383d9259296db3c0c251",
+      "date": "2026-11-03",
+      "note": "photo-reissue",
+      "stops": {
+        "added": 0,
+        "removed": 0,
+        "changed": 6
+      },
+      "bodyPagesBefore": 104,
+      "bodyPagesAfter": 104,
+      "profiles": {
+        "pocket-150x100": {
+          "files": {
+            "added": 0,
+            "removed": 0,
+            "changed": 8
+          },
+          "preview": {
+            "added": 0,
+            "removed": 0,
+            "changed": 46
+          },
+          "stickers": "none"
+        },
+        "album-a5": {
+          "files": {
+            "added": 0,
+            "removed": 0,
+            "changed": 10
+          },
+          "preview": {
+            "added": 0,
+            "removed": 0,
+            "changed": 46
+          },
+          "stickers": "none"
+        }
+      }
+    },
+    {
+      "bookId": "belarus-fantasy-memory",
+      "revision": "2026-11-01.fantasy.faaa17fd4164.ca3cf20787e8",
+      "previousRevision": "2026-11-01.fantasy.daa0240da909.4380f26c74fe",
+      "previousCommit": "0c1d630a720c03682027e0a42f1170795c127620",
+      "publicationCommit": "040c9680a9dde58a24cb383d9259296db3c0c251",
+      "date": "2026-11-03",
+      "note": "photo-reissue",
+      "stops": {
+        "added": 0,
+        "removed": 0,
+        "changed": 3
+      },
+      "bodyPagesBefore": 108,
+      "bodyPagesAfter": 108,
+      "profiles": {
+        "pocket-150x100": {
+          "files": {
+            "added": 0,
+            "removed": 0,
+            "changed": 8
+          },
+          "preview": {
+            "added": 0,
+            "removed": 0,
+            "changed": 44
+          },
+          "stickers": "none"
+        },
+        "album-a5": {
+          "files": {
+            "added": 0,
+            "removed": 0,
+            "changed": 10
+          },
+          "preview": {
+            "added": 0,
+            "removed": 0,
+            "changed": 44
+          },
+          "stickers": "none"
+        }
+      }
+    },
+    {
+      "bookId": "poland-fantasy-memory",
+      "revision": "2026-11-01.fantasy.961ceaaa8018.8766391925ef",
+      "previousRevision": "2026-11-01.fantasy.154fe03a2389.069156deb479",
+      "previousCommit": "0c1d630a720c03682027e0a42f1170795c127620",
+      "publicationCommit": "040c9680a9dde58a24cb383d9259296db3c0c251",
+      "date": "2026-11-03",
+      "note": "photo-reissue",
+      "stops": {
+        "added": 0,
+        "removed": 0,
+        "changed": 6
+      },
+      "bodyPagesBefore": 104,
+      "bodyPagesAfter": 104,
+      "profiles": {
+        "pocket-150x100": {
+          "files": {
+            "added": 0,
+            "removed": 0,
+            "changed": 8
+          },
+          "preview": {
+            "added": 0,
+            "removed": 0,
+            "changed": 46
+          },
+          "stickers": "none"
+        },
+        "album-a5": {
+          "files": {
+            "added": 0,
+            "removed": 0,
+            "changed": 10
+          },
+          "preview": {
+            "added": 0,
+            "removed": 0,
+            "changed": 46
+          },
+          "stickers": "none"
+        }
+      }
+    },
+    {
+      "bookId": "belarus-graphic-memory",
+      "revision": "2026-11-01.graphic.43ffcc8ae083.58ea38e52d72",
+      "previousRevision": "2026-11-01.graphic.e5434d02447e.1227125e9d5d",
+      "previousCommit": "0c1d630a720c03682027e0a42f1170795c127620",
+      "publicationCommit": "040c9680a9dde58a24cb383d9259296db3c0c251",
+      "date": "2026-11-03",
+      "note": "photo-reissue",
+      "stops": {
+        "added": 0,
+        "removed": 0,
+        "changed": 3
+      },
+      "bodyPagesBefore": 108,
+      "bodyPagesAfter": 108,
+      "profiles": {
+        "pocket-150x100": {
+          "files": {
+            "added": 0,
+            "removed": 0,
+            "changed": 8
+          },
+          "preview": {
+            "added": 0,
+            "removed": 0,
+            "changed": 44
+          },
+          "stickers": "none"
+        },
+        "album-a5": {
+          "files": {
+            "added": 0,
+            "removed": 0,
+            "changed": 10
+          },
+          "preview": {
+            "added": 0,
+            "removed": 0,
+            "changed": 44
+          },
+          "stickers": "none"
+        }
+      }
+    },
+    {
+      "bookId": "poland-graphic-memory",
+      "revision": "2026-11-01.graphic.1454137fdaec.945d6fde36c1",
+      "previousRevision": "2026-11-01.graphic.31464daff96c.b0ad2adc3958",
+      "previousCommit": "0c1d630a720c03682027e0a42f1170795c127620",
+      "publicationCommit": "040c9680a9dde58a24cb383d9259296db3c0c251",
+      "date": "2026-11-03",
+      "note": "photo-reissue",
+      "stops": {
+        "added": 0,
+        "removed": 0,
+        "changed": 6
+      },
+      "bodyPagesBefore": 104,
+      "bodyPagesAfter": 104,
+      "profiles": {
+        "pocket-150x100": {
+          "files": {
+            "added": 0,
+            "removed": 0,
+            "changed": 8
+          },
+          "preview": {
+            "added": 0,
+            "removed": 0,
+            "changed": 46
+          },
+          "stickers": "none"
+        },
+        "album-a5": {
+          "files": {
+            "added": 0,
+            "removed": 0,
+            "changed": 10
+          },
+          "preview": {
+            "added": 0,
+            "removed": 0,
+            "changed": 46
+          },
+          "stickers": "none"
+        }
+      }
+    },
+    {
+      "bookId": "belarus-quests-1",
+      "revision": "q1-951efb636b9a88374d3b1614093f7ab9a12a3dcde801c79a8d363cd3b2a3bb45.0593b56bb052.4e13412e463e",
+      "previousRevision": "q1-951efb636b9a88374d3b1614093f7ab9a12a3dcde801c79a8d363cd3b2a3bb45.67cc1dd1f7c1.86975fa74989",
+      "previousCommit": "040c9680a9dde58a24cb383d9259296db3c0c251",
+      "publicationCommit": "3a9b1422340695208f9d31e5f8e51e8d1e0c0aa6",
+      "date": "2026-11-04",
+      "note": "osm-credits",
+      "stops": {
+        "added": 0,
+        "removed": 0,
+        "changed": 0
+      },
+      "bodyPagesBefore": 174,
+      "bodyPagesAfter": 174,
+      "profiles": {
+        "pocket-150x100": {
+          "files": {
+            "added": 0,
+            "removed": 0,
+            "changed": 3
+          },
+          "preview": {
+            "added": 0,
+            "removed": 0,
+            "changed": 42
+          },
+          "stickers": "none"
+        },
+        "album-a5": {
+          "files": {
+            "added": 0,
+            "removed": 0,
+            "changed": 4
+          },
+          "preview": {
+            "added": 0,
+            "removed": 0,
+            "changed": 42
+          },
+          "stickers": "none"
+        }
+      }
+    },
+    {
+      "bookId": "poland-quests-1",
+      "revision": "q1-27fce10f29c096b2c945f56726df7c6fe071ecfd58f5e7d03a8c3ccc5d9dc678.d73f7d4b5630.5d568347d528",
+      "previousRevision": "q1-27fce10f29c096b2c945f56726df7c6fe071ecfd58f5e7d03a8c3ccc5d9dc678.2996bc556590.8747b0241f39",
+      "previousCommit": "040c9680a9dde58a24cb383d9259296db3c0c251",
+      "publicationCommit": "3a9b1422340695208f9d31e5f8e51e8d1e0c0aa6",
+      "date": "2026-11-04",
+      "note": "osm-credits",
+      "stops": {
+        "added": 0,
+        "removed": 0,
+        "changed": 0
+      },
+      "bodyPagesBefore": 156,
+      "bodyPagesAfter": 156,
+      "profiles": {
+        "pocket-150x100": {
+          "files": {
+            "added": 0,
+            "removed": 0,
+            "changed": 3
+          },
+          "preview": {
+            "added": 0,
+            "removed": 0,
+            "changed": 38
+          },
+          "stickers": "none"
+        },
+        "album-a5": {
+          "files": {
+            "added": 0,
+            "removed": 0,
+            "changed": 4
+          },
+          "preview": {
+            "added": 0,
+            "removed": 0,
+            "changed": 38
+          },
+          "stickers": "none"
+        }
+      }
+    },
+    {
+      "bookId": "poland-mountains-memory",
+      "revision": "2026-11-02.series.01a7298b7bb4.1a5d32e94a7d",
+      "previousRevision": "2026-11-02.series.7845a9ee6e61.0ebca98b07f1",
+      "previousCommit": "97d019d8a859385e96cc026e6c7e05090d7063a1",
+      "publicationCommit": "040c9680a9dde58a24cb383d9259296db3c0c251",
+      "date": "2026-11-03",
+      "note": "photo-reissue",
+      "stops": {
+        "added": 0,
+        "removed": 0,
+        "changed": 2
+      },
+      "bodyPagesBefore": 136,
+      "bodyPagesAfter": 136,
+      "profiles": {
+        "pocket-150x100": {
+          "files": {
+            "added": 0,
+            "removed": 0,
+            "changed": 8
+          },
+          "preview": {
+            "added": 0,
+            "removed": 0,
+            "changed": 54
+          },
+          "stickers": "none"
+        },
+        "album-a5": {
+          "files": {
+            "added": 0,
+            "removed": 0,
+            "changed": 10
+          },
+          "preview": {
+            "added": 0,
+            "removed": 0,
+            "changed": 54
+          },
+          "stickers": "none"
+        }
+      }
+    },
+    {
+      "bookId": "poland-castles-memory",
+      "revision": "2026-11-02.series.cf73b9e437a4.de70624ab571",
+      "previousRevision": "2026-11-02.series.7fd00e00a0bb.54e36adcca11",
+      "previousCommit": "97d019d8a859385e96cc026e6c7e05090d7063a1",
+      "publicationCommit": "040c9680a9dde58a24cb383d9259296db3c0c251",
+      "date": "2026-11-03",
+      "note": "photo-reissue",
+      "stops": {
+        "added": 0,
+        "removed": 0,
+        "changed": 5
+      },
+      "bodyPagesBefore": 104,
+      "bodyPagesAfter": 104,
+      "profiles": {
+        "pocket-150x100": {
+          "files": {
+            "added": 0,
+            "removed": 0,
+            "changed": 8
+          },
+          "preview": {
+            "added": 0,
+            "removed": 0,
+            "changed": 45
+          },
+          "stickers": "none"
+        },
+        "album-a5": {
+          "files": {
+            "added": 0,
+            "removed": 0,
+            "changed": 10
+          },
+          "preview": {
+            "added": 0,
+            "removed": 0,
+            "changed": 45
+          },
+          "stickers": "none"
+        }
+      }
+    }
+  ]
+}

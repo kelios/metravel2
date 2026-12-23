@@ -1,5 +1,6 @@
 import { memo, useMemo, useState } from 'react';
 import {
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -23,6 +24,8 @@ interface Props {
   ownerName?: string;
   /** Скрыть кнопку «Поделиться» (напр. на публичном профиле другого автора). */
   shareable?: boolean;
+  /** Full reason disclosure only in the authenticated owner section. */
+  expandReason?: boolean;
   testID?: string;
   style?: StyleProp<ViewStyle>;
 }
@@ -38,12 +41,13 @@ const formatDate = (iso: string): string => {
   });
 };
 
-function RareAwardCard({ award, ownerName, shareable = true, testID, style }: Props) {
+function RareAwardCard({ award, ownerName, shareable = true, expandReason = false, testID, style }: Props) {
   const colors = useThemedColors();
   const badge = useMemo(() => rareAwardToBadge(award), [award]);
   const styles = getStyles(colors);
   const date = formatDate(award.grantedAt);
   const [shareOpen, setShareOpen] = useState(false);
+  const [reasonExpanded, setReasonExpanded] = useState(false);
 
   return (
     <View style={[styles.card, style]} testID={testID}>
@@ -53,10 +57,15 @@ function RareAwardCard({ award, ownerName, shareable = true, testID, style }: Pr
           {award.title}
         </Text>
         {award.reason ? (
-          <Text style={styles.reason} numberOfLines={3}>
+          <Text style={styles.reason} numberOfLines={expandReason && reasonExpanded ? undefined : 3}>
             {award.reason}
           </Text>
         ) : null}
+        {expandReason && award.reason ? <Pressable accessibilityRole="button" accessibilityState={{ expanded: reasonExpanded }}
+          testID={`rare-award-reason-${award.id}`} onPress={() => setReasonExpanded(value => !value)} style={styles.reasonAction}>
+          <Text style={{ color: colors.primaryDark }}>{reasonExpanded
+            ? i18nT('achievements:rareAward.collapseReason') : i18nT('achievements:rareAward.expandReason')}</Text>
+        </Pressable> : null}
         <View style={styles.metaRow}>
           {date ? <Text style={styles.meta}>{date}</Text> : null}
           {award.grantedByProfile?.name ? (
@@ -120,6 +129,7 @@ const getStyles = (colors: ReturnType<typeof useThemedColors>) =>
       color: colors.textMuted,
       lineHeight: 18,
     },
+    reasonAction: { minHeight: Platform.OS === 'android' ? 48 : DESIGN_TOKENS.touchTarget.minHeight, justifyContent: 'center', alignSelf: 'flex-start' },
     metaRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
     meta: {
       fontSize: DESIGN_TOKENS.typography.sizes.xs,

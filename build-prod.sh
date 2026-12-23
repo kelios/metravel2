@@ -799,6 +799,10 @@ fi
 stage "предсжатие статики (brotli q11)"
 node scripts/precompress-static-assets.js "dist/$ENV"
 
+# #4518/#5368: the separate edge is pinned to the entire receiver's source
+# bytes. Verify after all HTML transforms, before any client staging/upload.
+node scripts/guard-map-share-v2.js "dist/$ENV"
+
 if [[ "$SSR_CODE_RELEASE" == "1" ]]; then
   # Publish the finished shell metadata, markers and precompressed assets from
   # the same export as its server. No runtime code is copied into public dist.

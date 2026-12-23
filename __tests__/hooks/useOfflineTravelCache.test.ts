@@ -89,6 +89,17 @@ describe('cacheTravelOffline', () => {
     }));
   });
 
+  it('does not reject an already viewed live travel if passive cache lookup fails', async () => {
+    const lookup = jest.spyOn(offlineCatalog, 'get').mockRejectedValueOnce(new Error('synthetic disk failure'));
+    try {
+      await expect(cacheTravelOffline(91, { id: 91, name: 'Live route' })).resolves.toBeUndefined();
+      expect(lookup).toHaveBeenCalledWith('travel:91');
+      expect(await readyTravelIds()).toEqual([]);
+    } finally {
+      lookup.mockRestore();
+    }
+  });
+
   it('keeps one catalog entry per travel, most recently opened last', async () => {
     await cacheTravelOffline(1, { id: 1, name: 'First' });
     await cacheTravelOffline(2, { id: 2, name: 'Second' });

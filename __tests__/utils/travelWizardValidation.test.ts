@@ -185,6 +185,29 @@ describe('travelWizardValidation', () => {
       expect(result.warnings.some(w => w.field === 'gallery')).toBe(true);
     });
 
+    it('warns about a populated invalid URL/limit and a nonempty short gallery without blocking optional steps', () => {
+      const formData = {
+        gallery: ['https://metravel.by/gallery/one.jpg'],
+        youtube_link: 'https://example.com/not-youtube',
+        plus: '<p>' + 'a'.repeat(1001) + '</p>',
+        minus: '',
+        recommendation: '<p>valid text</p>',
+      } as TravelFormData;
+      const media = validateStep(3, formData);
+      const details = validateStep(4, formData);
+      expect(media.isValid).toBe(true);
+      expect(details.isValid).toBe(true);
+      expect(media.warnings.filter(w => w.field === 'gallery')).toHaveLength(1);
+      expect(media.warnings.some(w => w.field === 'youtube_link')).toBe(true);
+      expect(details.warnings.some(w => w.field === 'plus')).toBe(true);
+      expect(details.warnings.some(w => w.field === 'recommendation')).toBe(false);
+      const suggestions = getQualityScore(formData).suggestions;
+      expect(suggestions).toContain(media.warnings.find(w => w.field === 'youtube_link')?.message);
+      expect(suggestions).toContain(details.warnings.find(w => w.field === 'plus')?.message);
+      expect(validateStep(3, { ...formData, youtube_link: '' }).warnings.some(w => w.field === 'youtube_link')).toBe(false);
+      expect(validateStep(3, { ...formData, youtube_link: ' https://youtu.be/abc ' }).warnings.some(w => w.field === 'youtube_link')).toBe(false);
+    });
+
     it('does not warn about cover image when travel has persisted cover url', () => {
       const formData: Partial<TravelFormData> = {
         travel_image_thumb_small_url: 'https://cdn.example.com/cover.webp',

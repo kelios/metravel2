@@ -1,5 +1,5 @@
 import Feather from '@expo/vector-icons/Feather'
-import { useRef } from 'react'
+import { useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 import { StyleSheet, View, type ViewInstance } from 'react-native'
 
 import type { ActionListSheetItem } from '@/components/ui/ActionListSheet'
@@ -18,8 +18,12 @@ import GameRoundFrame from './GameRoundFrame'
 import { gameEditionKey, gameProgressKey, walkDeckGoal, type GameActivity } from './gameActivity'
 import type { GameNextStep } from './gameNextStep'
 import type { WalkCard } from './gamesMedia'
-import { advanceWalkRound, canResumeWalkRound, restoreWalkRound, startWalkRound } from './walkRound'
+import { advanceWalkRound, canResumeWalkRound, canUndoWalkSkip, restoreWalkRound, startWalkRound } from './walkRound'
 import { useGameProgressOwner } from './useGameProgressOwner'
+import { useAuthStore } from '@/stores/authStore'
+import { buildGameOwnerKey, GAME_GUEST_OWNER } from '@/stores/gameProgressStore'
+import { getVerifiedOwnerSession, useVerifiedOwnerSession } from '@/utils/verifiedOwnerSession'
+import { getAuthTransitionRevision, isAuthTransitionBlocked, subscribeAuthTransition } from '@/utils/authTransition'
 import { useGameRunAnalytics } from './useGameRunAnalytics'
 import { useGameSession } from './useGameSession'
 import { useWalkCards } from './useGameActivities'
@@ -37,8 +41,8 @@ type DeckRoundProps = {
   onComplete: () => void
 }
 
-function WalkRoundPanel({ cards, deck, goal, owner, source, nextStep, onExit, menu, onComplete }: DeckRoundProps & {
-  cards: WalkCard[]; goal: number; owner: string
+function WalkRoundPanel({ cards, deck, goal, owner, ownerSession, source, nextStep, onExit, menu, onComplete }: DeckRoundProps & {
+  cards: WalkCard[]; goal: number; owner: string; ownerSession: string | null
 }) {
   const { t } = useTranslation()
   const colors = useThemedColors()
@@ -50,6 +54,12 @@ function WalkRoundPanel({ cards, deck, goal, owner, source, nextStep, onExit, me
     () => startWalkRound(ordinaryCardCount),
   )
   const cardRef = useRef<ViewInstance>(null)
+  const mountEpoch = useRef<symbol | null>(null)
+  useLayoutEffect(() => {
+    const epoch = Symbol('walk-round-mount')
+    mountEpoch.current = epoch
+    return () => { if (mountEpoch.current === epoch) mountEpoch.current = null }
+  }, [])
   const [actionsRef, revealActions] = useRevealGameAction()
   const analytics = useGameRunAnalytics(
     { activityId: deck.id, kind: 'deck', source },
@@ -57,37 +67,56 @@ function WalkRoundPanel({ cards, deck, goal, owner, source, nextStep, onExit, me
     round.cursor > 0 || round.completed > 0 || round.phase !== 'cards',
   )
 
+  const ownerCurrent = () => mountEpoch.current !== null && !isAuthTransitionBlocked() && buildGameOwnerKey(useAuthStore.getState()) === owner && getVerifiedOwnerSession() === ownerSession
   function advance(action: Parameters<typeof advanceWalkRound>[1]) {
-    const next = advanceWalkRound(round, action, goal)
-    if (next === round) return
-    analytics.move()
-    if (next.phase === 'done') {
-      analytics.complete({ score: next.completed, total: goal })
-      recordCompletion(next.completed)
-      onComplete()
-    }
-    if (next.phase !== round.phase) focusView(cardRef)
-    setRound(() => next)
-    revealActions()
+    if (!ownerCurrent()) return
+    // useGameSession applies the updater synchronously to its latest persisted
+    // round. A second press from the same rendered card is not a second move.
+    let accepted = false
+    setRound(previous => {
+      if (previous !== round || !ownerCurrent()) return previous
+      const next = advanceWalkRound(previous, action, goal)
+      if (next === previous) return previous
+      accepted = true
+      analytics.move()
+      if (next.phase === 'done') {
+        analytics.complete({ score: next.completed, total: goal })
+        recordCompletion(next.completed)
+        onComplete()
+      }
+      if (next.phase !== previous.phase || action === 'undoSkip') focusView(cardRef)
+      return next
+    })
+    if (accepted) revealActions()
   }
   function restart() {
-    analytics.restart()
-    focusView(cardRef)
-    setRound(() => startWalkRound(ordinaryCardCount))
-    revealActions()
+    if (!ownerCurrent()) return
+    let accepted = false
+    setRound(previous => {
+      if (previous !== round || !ownerCurrent()) return previous
+      accepted = true
+      analytics.restart()
+      focusView(cardRef)
+      return startWalkRound(ordinaryCardCount)
+    })
+    if (accepted) revealActions()
   }
   // #4297: «Начать заново» посреди раунда стирает прогресс — только после согласия.
   async function confirmRestart() {
+    if (!ownerCurrent()) return
+    const epoch = mountEpoch.current
+    const revision = getAuthTransitionRevision()
     const confirmed = await confirmAction({
       title: t('gamesStatic:restartConfirmTitle'),
       message: t('gamesStatic:restartConfirmMessage'),
       confirmText: t('gamesStatic:restartRound'),
     })
-    if (confirmed) restart()
+    if (confirmed && epoch !== null && mountEpoch.current === epoch && getAuthTransitionRevision() === revision && ownerCurrent()) restart()
   }
 
   const card = cards[round.phase === 'cards' ? round.order[round.cursor] : cards.length - 1]
   const progress = t('gamesStatic:progress', { done: formatInteger(round.completed), goal: formatInteger(goal) })
+  const partialFinale = round.phase === 'finale' && round.completed < goal
   const roundMenu: ActionListSheetItem[] = [
     ...menu,
     ...(round.cursor > 0 && round.phase !== 'done'
@@ -123,10 +152,15 @@ function WalkRoundPanel({ cards, deck, goal, owner, source, nextStep, onExit, me
             style={[styles.card, { borderColor: colors.border, backgroundColor: colors.surface }]}>
             <Heading level={2} lang={deck.contentLocale} style={styles.cardTitle}>{card.title}</Heading>
             <Body variant="large" lang={deck.contentLocale}>{card.body}</Body>
+            {round.phase === 'finale' && <>
+              <Body testID="walk-game-finale-count" variant="large" color={colors.text}>{progress}</Body>
+              {partialFinale && <Body testID="walk-game-partial-note" color={colors.textMuted}>{t('gamesStatic:walkPartialFinale')}</Body>}
+            </>}
           </View>
           <View ref={actionsRef}>
             {round.phase === 'cards' ? (
               <ButtonGroup>
+                {canUndoWalkSkip(round, goal) && <Button label={t('gamesStatic:undoWalkSkip')} variant="soft" onPress={() => advance('undoSkip')} />}
                 <Button label={t('gamesStatic:earlyFinish')} variant="ghost" onPress={() => advance('finish')} />
                 <Button label={t('gamesStatic:skip')} variant="soft" onPress={() => advance('skip')} />
                 <Button
@@ -137,10 +171,11 @@ function WalkRoundPanel({ cards, deck, goal, owner, source, nextStep, onExit, me
               </ButtonGroup>
             ) : (
               <ButtonGroup>
+                {canUndoWalkSkip(round, goal) && <Button label={t('gamesStatic:undoWalkSkip')} variant="soft" onPress={() => advance('undoSkip')} />}
                 {canResumeWalkRound(round, goal) && (
                   <Button label={t('gamesStatic:returnToCards')} variant="soft" onPress={() => advance('resume')} />
                 )}
-                <Button label={t('gamesStatic:done')} onPress={() => advance('finish')} />
+                <Button label={t(partialFinale ? 'gamesStatic:walkFinishNow' : 'gamesStatic:done')} onPress={() => advance('finish')} />
               </ButtonGroup>
             )}
           </View>
@@ -155,9 +190,12 @@ export default function WalkDeckRound(props: DeckRoundProps) {
   const { t } = useTranslation()
   const { data, isError, isFetching, refetch } = useWalkCards(props.deck)
   const owner = useGameProgressOwner()
+  const ownerSession = useVerifiedOwnerSession()
+  // Guest scopes are also blocked during credential/publication uncertainty.
+  const transitionRevision = useSyncExternalStore(subscribeAuthTransition, getAuthTransitionRevision, () => 0)
 
-  if (data && owner) {
-    return <WalkRoundPanel key={gameEditionKey(props.deck)} {...props} cards={data} goal={walkDeckGoal(props.deck, data.length - 1)} owner={owner} />
+  if (data && owner && !isAuthTransitionBlocked() && (owner === GAME_GUEST_OWNER || ownerSession)) {
+    return <WalkRoundPanel key={JSON.stringify([owner, ownerSession, transitionRevision, gameProgressKey(props.deck), gameEditionKey(props.deck)])} {...props} cards={data} goal={walkDeckGoal(props.deck, data.length - 1)} owner={owner} ownerSession={ownerSession} />
   }
   const failed = isError && data === undefined
   return (

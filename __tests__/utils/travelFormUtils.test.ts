@@ -72,6 +72,18 @@ describe('travelFormUtils', () => {
       expect(result.number_days).toBe('');
     });
 
+    it('rejects malformed backend coordinate text without inventing an editor marker', () => {
+      const travel: Travel = {
+        id: 123, name: 'Test Travel', coordsMeTravel: [
+          { id: 77, coord: '5 0x;20junk', address: 'Bad' },
+          { id: 78, coord: ' 50 ; 20 ', address: 'Good' },
+        ],
+      } as any;
+      expect(transformTravelToFormData(travel).coordsMeTravel).toEqual([
+        expect.objectContaining({ id: 78, lat: 50, lng: 20, address: 'Good' }),
+      ]);
+    });
+
     it('should strip marker image when backend echoes travel cover as point image fallback', () => {
       const coverUrl = 'https://example.com/travel-cover.webp';
       const travel: Travel = {

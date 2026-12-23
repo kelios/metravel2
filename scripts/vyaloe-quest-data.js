@@ -19,7 +19,7 @@ module.exports = [
             lng: 26.692,
             duration_min: 90,
             difficulty: 'medium',
-            tags: ['legend', 'forest', 'nature', 'mystic'],
+            tags: ['for-locals', 'legend', 'forest', 'nature', 'mystic'],
             pet_friendly: true,
         },
         storage_key: 'quest_vyaloe_tyshkevich_curse_v1',

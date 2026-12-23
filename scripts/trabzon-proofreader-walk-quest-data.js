@@ -23,7 +23,7 @@ module.exports = [
             lng: 39.71692,
             duration_min: 135,
             difficulty: 'medium',
-            tags: ['history', 'story', 'citywalk', 'public-walk', 'architecture', 'culture', 'puzzle'],
+            tags: ['first-visit', 'history', 'story', 'citywalk', 'public-walk', 'architecture', 'culture', 'puzzle'],
         },
         storage_key: 'quest_trabzon_proofreader_walk_v1',
         intro: {

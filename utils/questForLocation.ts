@@ -1,16 +1,12 @@
+import { firstNearLocationCoord } from '@/api/nearLocationQuery'
+import type { NearLocationQuery } from '@/api/nearLocationQuery'
 // Подбор квеста под локацию (город/страна/координаты) — для перелинковки
 // travel-страница ↔ квест по тому же городу.
 import { normalize } from '@/utils/questAdapters'
 import type { QuestMeta } from '@/utils/questAdapters'
 import { haversineKm } from '@/utils/geoDistance'
 
-export type LocationQuery = {
-  cityName?: string | null
-  countryName?: string | null
-  countryCode?: string | null
-  /** координаты любых точек локации (для матчинга по близости) */
-  coords?: Array<{ lat: number; lng: number }>
-}
+export type LocationQuery = NearLocationQuery
 
 type TravelCoordInput =
   | string
@@ -27,15 +23,7 @@ type TravelCoordInput =
   | undefined
 
 /** Первая пригодная координата локации — гео-параметр для near-location. */
-export function firstQuestCoord(
-  coords: LocationQuery['coords'],
-): { lat: number; lng: number } | null {
-  if (!Array.isArray(coords)) return null
-  for (const c of coords) {
-    if (Number.isFinite(c?.lat) && Number.isFinite(c?.lng)) return c
-  }
-  return null
-}
+export const firstQuestCoord = firstNearLocationCoord
 
 /**
  * Есть ли у локации хоть один признак, по которому сервер может искать квест.

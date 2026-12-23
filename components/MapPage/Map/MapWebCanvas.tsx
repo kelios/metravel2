@@ -1,4 +1,6 @@
-import { ROUTE_CORRIDOR_KM } from '@/constants/mapDefaults'
+import { normalizeRouteCorridorMeters } from '@/constants/mapDefaults'
+import { useRouteStore } from '@/stores/routeStore'
+import { formatDistanceMeters } from '@/utils/distanceCalculator'
 import type { RouteResultPublisher } from '@/types/route';
 import React, { useCallback, useEffect, useMemo, useRef } from 'react'
 import { ActivityIndicator, Platform, Text, View } from 'react-native'
@@ -15,7 +17,6 @@ import MapWebPlacesLayer from './MapWebPlacesLayer'
 import type { ServerClusterZoomPayload } from './ServerClusterLayer'
 import type { MapClustersFilters } from '@/api/map'
 import { translate as i18nT } from '@/i18n'
-import { formatInteger } from '@/i18n/format'
 
 
 type ReactLeafletNS = typeof import('react-leaflet')
@@ -100,16 +101,19 @@ export const MapLoadingOverlay: React.FC<{
   </View>
 )
 
-export const NoPointsMessage: React.FC = () => (
+export const NoPointsMessage: React.FC = () => {
+  const corridorMeters = useRouteStore(state => normalizeRouteCorridorMeters(state.routeCorridorMeters))
+  return (
   <View
     testID="no-points-message"
     style={{ width: 0, height: 0, overflow: 'hidden' }}
     accessible
     accessibilityRole="text"
   >
-    <Text>{i18nT('map:components.MapPage.Map.MapWebCanvas.marshrut_postroen_vdol_marshruta_net_dostupn_e78cba4e', { value1: formatInteger(ROUTE_CORRIDOR_KM) })}</Text>
+    <Text>{i18nT('map:components.MapPage.Map.MapWebCanvas.marshrut_postroen_vdol_marshruta_net_dostupn_e78cba4e', { value1: formatDistanceMeters(corridorMeters, { integerFromKm: 1 }) })}</Text>
   </View>
-)
+  )
+}
 
 export { getClusterZoomFitBoundsOptions } from './clusterFitBounds'
 

@@ -3,6 +3,10 @@ import { DeviceEventEmitter, Platform } from 'react-native'
 
 import TravelSectionsSheet from '@/components/travel/TravelSectionsSheet'
 import { useTravelSectionsStore } from '@/stores/travelSectionsStore'
+import { requestArticleReadingSearch } from '@/components/travel/reading/articleReadingSearchRequest'
+import * as responsiveness from '@/hooks/useResponsive'
+
+jest.mock('@/components/travel/reading/articleReadingSearchRequest', () => ({ requestArticleReadingSearch: jest.fn(() => true) }))
 
 describe('TravelSectionsSheet', () => {
   const links = [
@@ -87,4 +91,35 @@ describe('TravelSectionsSheet', () => {
 
     expect(getByTestId('travel-sections-sheet')).toBeTruthy()
   })
+
+  it('offers published mobile web article search through exactly one existing description navigation', async () => {
+    const priorPlatform = Platform.OS
+    const priorUrl = window.location.href
+    window.history.replaceState({}, '', '/travels/public-article')
+    Platform.OS = 'web'
+    const mobile = jest.spyOn(responsiveness, 'useResponsive')
+    mobile.mockReturnValue({ isMobile: true } as ReturnType<typeof responsiveness.useResponsive>)
+    const onNavigate = jest.fn()
+    const articleLinks = [...links, { key: 'description', label: 'Описание', icon: 'book' }]
+    try {
+      jest.mocked(requestArticleReadingSearch).mockClear()
+      const current = await render(<TravelSectionsSheet links={articleLinks} activeSection="gallery" onNavigate={onNavigate} readingTarget={{ articleId: 42, path: "/travels/public-article" }} />)
+      await fireEvent.press(current.getByTestId('travel-sections-trigger'))
+      await fireEvent.press(current.getByTestId('travel-sections-search-article'))
+      expect(requestArticleReadingSearch).toHaveBeenCalledTimes(1)
+      expect(requestArticleReadingSearch).toHaveBeenCalledWith(42, "/travels/public-article")
+      expect(onNavigate.mock.calls).toEqual([['description']])
+      await current.unmount()
+      const unpublished = await render(<TravelSectionsSheet links={articleLinks} activeSection="gallery" onNavigate={onNavigate} />)
+      await fireEvent.press(unpublished.getByTestId('travel-sections-trigger'))
+      expect(unpublished.queryByTestId('travel-sections-search-article')).toBeNull()
+      await unpublished.unmount()
+      window.history.replaceState({}, '', '/travels/42')
+      const preview = await render(<TravelSectionsSheet links={articleLinks} activeSection="gallery" onNavigate={onNavigate} readingTarget={{ articleId:42, path:"/travels/42" }} />)
+      await fireEvent.press(preview.getByTestId('travel-sections-trigger'))
+      expect(preview.queryByTestId('travel-sections-search-article')).toBeNull()
+      await preview.unmount()
+    } finally { mobile.mockRestore(); Platform.OS = priorPlatform; window.history.replaceState({}, '', priorUrl) }
+  })
+
 })

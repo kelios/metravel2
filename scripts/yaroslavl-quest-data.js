@@ -19,7 +19,7 @@ module.exports = [
             lng: 39.890225,
             duration_min: 180,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'citywalk', 'unesco', 'architecture', 'sculpture', 'religion', 'river', 'animals'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'unesco', 'architecture', 'sculpture', 'religion', 'river', 'animals'],
             pet_friendly: true,
         },
         storage_key: 'quest_yaroslavl_bear_strelka_v1',

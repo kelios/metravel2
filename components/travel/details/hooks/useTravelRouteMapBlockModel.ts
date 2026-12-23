@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { translate as i18nT } from '@/i18n'
 import { splitRouteLineSegments } from '@/utils/routeFileParser'
-import type { RouteFilePointItem } from '@/hooks/useRouteFilePreviews'
+import type { TravelRouteMapBlockModelProps } from '../sections/travelRouteMapBlockTypes'
 
 export function useTravelRouteMapBlockModel({
   downloadingRouteId,
@@ -11,15 +11,7 @@ export function useTravelRouteMapBlockModel({
   keyPointLabels,
   routeFilePoints,
   routePreviewItems,
-}: {
-  downloadingRouteId: number | null
-  handleDownloadRoute: (file: any) => void
-  hasMapData: boolean
-  isRoutePreviewLoading: boolean
-  keyPointLabels: any
-  routeFilePoints: RouteFilePointItem[]
-  routePreviewItems: any[]
-}) {
+}: TravelRouteMapBlockModelProps) {
   const shouldShowMapLoadingState = !hasMapData && isRoutePreviewLoading
 
   const routeFileMarkers = useMemo(
@@ -41,7 +33,7 @@ export function useTravelRouteMapBlockModel({
           .filter((segment) => segment.length >= 2)
           .map((segment) => ({
             color: item.color,
-            coords: segment.map((point: any) => {
+            coords: segment.map((point) => {
               const [latStr, lngStr] = String(point.coord ?? '').replace(/;/g, ',').split(',')
               return [Number(latStr), Number(lngStr)] as [number, number]
             }),

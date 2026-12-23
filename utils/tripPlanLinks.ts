@@ -7,6 +7,7 @@ import { translate as i18nT } from '@/i18n'
 type TravelPlanSource = Pick<Travel, 'id' | 'slug' | 'name' | 'description'>;
 
 export interface TripPlanPrefill {
+  transport?: 'car' | 'bike' | 'foot'
   title?: string;
   description?: string;
   startDate?: string;

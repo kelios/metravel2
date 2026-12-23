@@ -66,10 +66,11 @@ export const postConsentRecord = async (
  * показать, а не делать вид, что согласие записано. Бэкенд при регистрации и
  * соцвходе пишет обе записи сам из `terms_version` (#2128); здесь — те же две.
  */
-export const acceptTerms = async (version: string): Promise<void> => {
+export const acceptTerms = async (version: string, authPublication?: import('@/utils/authTransition').AuthPublicationPermit): Promise<void> => {
   const termsTypes: readonly ConsentType[] = ['terms', 'community_rules'];
   for (const consentType of termsTypes) {
-    await apiClient.post('/user/consents/', { consent_type: consentType, version });
+    if (authPublication) await apiClient.request('/user/consents/', { method: 'POST', body: JSON.stringify({ consent_type: consentType, version }), authPublication });
+    else await apiClient.post('/user/consents/', { consent_type: consentType, version });
   }
 };
 

@@ -7,6 +7,7 @@ import { translate as i18nT } from '@/i18n'
 type ZoomableGalleryImageProps = {
   src: string;
   alt: string;
+  altLang?: string;
   width: number | string;
   height: number | string;
   priority?: 'low' | 'normal' | 'high';
@@ -43,6 +44,7 @@ const getPairMetrics = (points: Point[]) => {
 export default function ZoomableGalleryImage({
   src,
   alt,
+  altLang,
   width,
   height,
   priority = 'normal',
@@ -185,7 +187,9 @@ export default function ZoomableGalleryImage({
       ref={viewportRef}
       data-testid="travel-zoomable-image"
       data-zoom-scale={transform.scale.toFixed(3)}
-      aria-label={i18nT('travel:components.travel.ZoomableGalleryImage.value1_uvelichenie_dvumya_paltsami_1ef063e7', { value1: alt })}
+      aria-label={altLang
+        ? i18nT('travel:components.travel.ZoomableGalleryImage.zoomHint')
+        : i18nT('travel:components.travel.ZoomableGalleryImage.value1_uvelichenie_dvumya_paltsami_1ef063e7', { value1: alt })}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={finishPointer}
@@ -201,6 +205,7 @@ export default function ZoomableGalleryImage({
       }}
     >
       <div
+        lang={altLang}
         style={{
           width: '100%',
           height: '100%',

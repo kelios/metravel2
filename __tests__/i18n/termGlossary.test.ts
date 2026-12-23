@@ -144,12 +144,19 @@ const TERMS: Term[] = [
     ru: RU_THEME_WORD,
     // Разговор и тематика книги — другие значения слова, не оформление интерфейса; «Ещё по теме» —
     // группа соседних материалов под ответом ассистента (#3290).
-    except: { ru: /не\s+по\s+теме|на\s+другие\s+темы|ещё\s+по\s+теме|тема\s+книги|в\s+этой\s+теме\s+пока\s+нет\s+книг/i, keys: /^(?:theme|fullCatalogLead|screens\.tabs\.QuestsContentPanel\.chipsMore)$/ },
+    except: { ru: /не\s+по\s+теме|на\s+другие\s+темы|ещё\s+по\s+теме|тема\s+книги|в\s+этой\s+теме\s+пока\s+нет\s+книг/i, keys: /^(?:theme|fullCatalogLead|screens\.tabs\.QuestsContentPanel\.chipsMore|contactTopic\.(?:title|prefix|none))$/ },
     minEntries: 8,
     locales: {
       en: { required: /\btheme/i, forbidden: /\b(topic|subject)/i },
       pl: { required: /motyw/i, forbidden: /temat/i },
     },
+  },
+  {
+    name: '«тема обращения» — предмет сообщения, не оформление',
+    ru: RU_THEME_WORD,
+    keys: /^contactTopic\.(?:title|prefix|none)$/,
+    minEntries: 3,
+    locales: { en: { required: /\btopic/i, forbidden: /\btheme/i }, pl: { required: /temat/i, forbidden: /motyw/i } },
   },
   {
     name: '«тема книги» — предмет подборки, а не оформление (#2809)',

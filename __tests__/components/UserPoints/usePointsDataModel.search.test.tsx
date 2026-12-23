@@ -19,6 +19,7 @@ const { userPointsApi } = require('@/api/userPoints')
 const mockGetAllPins = userPointsApi.getAllPins as jest.Mock
 
 import { usePointsDataModel } from '@/components/UserPoints/usePointsDataModel'
+import { resetAuthStoreForTests, useAuthStore } from '@/stores/authStore'
 
 const pins = [
   { id: 1, latitude: 54.9, longitude: 26.9, color: 'blue', status: 'planning', category: 'Озеро', category_ids: [] },
@@ -55,6 +56,8 @@ const renderModel = async (searchQuery: string, filters: Record<string, unknown>
 describe('usePointsDataModel: серверный поиск по пинам (#3161)', () => {
   beforeEach(() => {
     jest.clearAllMocks()
+    resetAuthStoreForTests()
+    useAuthStore.setState({authReady:true,isAuthenticated:true,userId:'7'})
     mockGetAllPins.mockImplementation(async (filters?: { search?: string }) =>
       filters?.search ? serverSearch(filters.search) : pins,
     )
@@ -64,7 +67,7 @@ describe('usePointsDataModel: серверный поиск по пинам (#31
     const { result } = await renderModel('')
     await waitFor(() => expect(result.current.points).toHaveLength(pins.length))
     expect(mockGetAllPins).toHaveBeenCalledTimes(1)
-    expect(mockGetAllPins).toHaveBeenCalledWith()
+    expect(mockGetAllPins).toHaveBeenCalledWith(undefined, expect.any(Function))
     expect(result.current.isSearching).toBe(false)
   })
 
@@ -76,7 +79,7 @@ describe('usePointsDataModel: серверный поиск по пинам (#31
     const { result } = await renderModel(query)
     await waitFor(() => expect(result.current.isSearching).toBe(false))
     await waitFor(() => expect(result.current.points.length).toBeGreaterThanOrEqual(0))
-    expect(mockGetAllPins).toHaveBeenCalledWith({ search: query.toLowerCase().replace(/ё/g, 'е').trim() })
+    expect(mockGetAllPins).toHaveBeenCalledWith({ search: query.toLowerCase().replace(/ё/g, 'е').trim() }, expect.any(Function))
     await waitFor(() => {
       expect(result.current.filteredPoints.map((p) => p.id).sort()).toEqual(expectedIds)
     })

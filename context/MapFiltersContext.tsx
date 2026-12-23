@@ -1,3 +1,4 @@
+import type { MapRadiusCategoryFacets } from '@/utils/mapRadiusCategoryFacets';
 import { createContext, useContext, useMemo, ReactNode } from 'react';
 import type { RoutePoint } from '@/types/route';
 import type { LatLng } from '@/types/coordinates';
@@ -15,6 +16,7 @@ export interface FiltersContextValue {
   // Filters
   filters: {
     categories: CategoryOption[];
+    staleUrlCategoryIds?: string[];
     categoryTravelAddress: CategoryOption[];
     radius: { id: string; name: string }[];
     address: string;
@@ -40,6 +42,7 @@ export interface FiltersContextValue {
   // «На карте подходит»; фолбэк — длина filteredTravelsData.
   resultsTotal?: number;
   resultsTotalScope?: MapPointCountScope;
+  categoryFacets?: MapRadiusCategoryFacets;
   placeSearch?: MapPlaceSearchFeedback;
   /** Сбой поиска мест вдоль маршрута; панель маршрута показывает ошибку и «Повторить». */
   routeSearch?: MapRouteSearchFeedback;
@@ -132,68 +135,93 @@ export interface FiltersProviderProps extends FiltersContextValue {
  * The hand-written dependency list this replaces had silently dropped `isBusy`,
  * so the panel showed «Ничего не нашлось» while the map was still loading (ST-2).
  */
-const FILTERS_CONTEXT_KEYS = [
-  'filters',
-  'filterValue',
-  'onFilterChange',
-  'resetFilters',
-  'overlayOptions',
-  'enabledOverlays',
-  'onOverlayToggle',
-  'onResetOverlays',
-  'travelsData',
-  'filteredTravelsData',
-  'resultsTotal',
-  'resultsTotalScope',
-  'placeSearch',
-  'routeSearch',
-  'selectDepartureCity',
-  'isBusy',
-  'isMobile',
-  'closeMenu',
-  'mode',
-  'setMode',
-  'transportMode',
-  'setTransportMode',
-  'startAddress',
-  'endAddress',
-  'routeDistance',
-  'routeDuration',
-  'routeElevationGain',
-  'routeElevationLoss',
+const FILTER_STATE_KEYS = [
+  'filters', 'filterValue', 'travelsData', 'filteredTravelsData',
+  'resultsTotal', 'resultsTotalScope', 'categoryFacets', 'placeSearch', 'isBusy', 'isMobile', 'mode',
+] as const satisfies readonly (keyof FiltersContextValue)[];
+const ACTION_KEYS = [
+  'onFilterChange', 'resetFilters', 'selectDepartureCity', 'closeMenu', 'setMode', 'onOpenList',
+] as const satisfies readonly (keyof FiltersContextValue)[];
+const OVERLAY_KEYS = [
+  'overlayOptions', 'enabledOverlays', 'onOverlayToggle', 'onResetOverlays', 'mapUiApi',
+] as const satisfies readonly (keyof FiltersContextValue)[];
+const ROUTE_KEYS = [
+  'transportMode', 'setTransportMode', 'routeSearch', 'startAddress', 'endAddress',
   'routePoints',
-  'onRemoveRoutePoint',
-  'onClearRoute',
-  'swapStartEnd',
-  'routeHintDismissed',
-  'onRouteHintDismiss',
-  'onAddressSelect',
-  'onAddressClear',
-  'onRouteAddressDraftChange',
-  'routingLoading',
-  'routingError',
-  'onBuildRoute',
-  'mapUiApi',
-  'userLocation',
-  'onPlaceSelect',
-  'onOpenList',
-] as const satisfies ReadonlyArray<keyof FiltersContextValue>;
+  'onRemoveRoutePoint', 'onClearRoute', 'swapStartEnd', 'routeHintDismissed', 'onRouteHintDismiss',
+  'onAddressSelect', 'onAddressClear', 'onRouteAddressDraftChange', 'routingLoading',
+  'routingError', 'onBuildRoute',
+] as const satisfies readonly (keyof FiltersContextValue)[];
+const METRIC_KEYS = ['routeDistance', 'routeDuration', 'routeElevationGain', 'routeElevationLoss'] as const satisfies readonly (keyof FiltersContextValue)[];
+const NEARBY_KEYS = ['userLocation', 'onPlaceSelect'] as const satisfies readonly (keyof FiltersContextValue)[];
+type FiltersContextKey =
+  | (typeof FILTER_STATE_KEYS)[number]
+  | (typeof ACTION_KEYS)[number]
+  | (typeof OVERLAY_KEYS)[number]
+  | (typeof ROUTE_KEYS)[number]
+  | (typeof METRIC_KEYS)[number]
+  | (typeof NEARBY_KEYS)[number];
+
+type Domain<K extends readonly (keyof FiltersContextValue)[]> = Pick<FiltersContextValue, K[number]>;
+const FilterStateContext = createContext<Domain<typeof FILTER_STATE_KEYS> | null>(null);
+const FilterActionsContext = createContext<Domain<typeof ACTION_KEYS> | null>(null);
+const FilterOverlayContext = createContext<Domain<typeof OVERLAY_KEYS> | null>(null);
+const FilterRouteContext = createContext<Domain<typeof ROUTE_KEYS> | null>(null);
+const FilterMetricsContext = createContext<Domain<typeof METRIC_KEYS> | null>(null);
+const FilterNearbyContext = createContext<Domain<typeof NEARBY_KEYS> | null>(null);
+
+function useDomain<K extends readonly (keyof FiltersContextValue)[]>(
+  keys: K, contextValue: FiltersContextValue,
+): Domain<K> {
+  // Each caller supplies a constant key tuple, checked for exhaustiveness below.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  return useMemo(() => Object.fromEntries(keys.map((key) => [key, contextValue[key]])) as Domain<K>, keys.map((key) => contextValue[key]));
+}
+
+function requireDomain<T>(context: T | null): T {
+  if (!context) throw new Error('useFiltersContext must be used within FiltersProvider');
+  return context;
+}
+
+export const useFilterState = () => requireDomain(useContext(FilterStateContext));
+export const useFilterActions = () => requireDomain(useContext(FilterActionsContext));
+export const useFilterOverlays = () => requireDomain(useContext(FilterOverlayContext));
+export const useFilterRoute = () => requireDomain(useContext(FilterRouteContext));
+export const useFilterMetrics = () => requireDomain(useContext(FilterMetricsContext));
+export const useFilterNearby = () => requireDomain(useContext(FilterNearbyContext));
 
 type AssertExhaustive<T extends never> = T;
 /** Compile-time guard: resolves to `never` only when no interface key is missing above. */
 export type FiltersContextKeysAreExhaustive = AssertExhaustive<
-  Exclude<keyof FiltersContextValue, (typeof FILTERS_CONTEXT_KEYS)[number]>
+  Exclude<keyof FiltersContextValue, FiltersContextKey>
 >;
 
 export function FiltersProvider({ children, ...contextValue }: FiltersProviderProps) {
-  // The dependency list is derived from FILTERS_CONTEXT_KEYS (constant length), so
-  // the lint rule cannot verify it statically; exhaustiveness is checked by `tsc`.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const value = useMemo(() => contextValue, FILTERS_CONTEXT_KEYS.map((key) => contextValue[key]));
+  const filters = useDomain(FILTER_STATE_KEYS, contextValue);
+  const actions = useDomain(ACTION_KEYS, contextValue);
+  const overlays = useDomain(OVERLAY_KEYS, contextValue);
+  const route = useDomain(ROUTE_KEYS, contextValue);
+  const metrics = useDomain(METRIC_KEYS, contextValue);
+  const nearby = useDomain(NEARBY_KEYS, contextValue);
+  // Preserve the aggregate compatibility API for callers that explicitly need it.
+  const value = useMemo(() => ({ ...filters, ...actions, ...overlays, ...route, ...metrics, ...nearby }),
+    [filters, actions, overlays, route, metrics, nearby]);
 
   return (
     <FiltersContext.Provider value={value}>
-      {children}
+      <FilterStateContext.Provider value={filters}>
+        <FilterActionsContext.Provider value={actions}>
+          <FilterOverlayContext.Provider value={overlays}>
+            <FilterRouteContext.Provider value={route}>
+              <FilterMetricsContext.Provider value={metrics}>
+              <FilterNearbyContext.Provider value={nearby}>
+                {children}
+              </FilterNearbyContext.Provider>
+              </FilterMetricsContext.Provider>
+            </FilterRouteContext.Provider>
+          </FilterOverlayContext.Provider>
+        </FilterActionsContext.Provider>
+      </FilterStateContext.Provider>
     </FiltersContext.Provider>
   );
 }

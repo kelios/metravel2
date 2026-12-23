@@ -23,7 +23,7 @@ module.exports = [
             lng: 45.46751,
             duration_min: 110,
             difficulty: 'medium',
-            tags: ['detective', 'story', 'history', 'architecture', 'sculpture', 'citywalk', 'public-walk'],
+            tags: ['first-visit', 'detective', 'story', 'history', 'architecture', 'sculpture', 'citywalk', 'public-walk'],
         },
         storage_key: 'quest_telavi_lesya_letters_v1',
         intro: {

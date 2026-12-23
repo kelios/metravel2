@@ -8,6 +8,7 @@ import { apiClient, ApiError, setAuthInvalidationHandler } from '@/api/client';
 import { fetchStatusWithTimeout, fetchWithTimeout } from '@/utils/fetchWithTimeout';
 import { getSecureItem, readSecureItem, removeSecureItems } from '@/utils/secureStorage';
 import { Platform } from 'react-native';
+import { beginAuthPublication, resetAuthTransitionForTests } from '@/utils/authTransition';
 
 jest.mock('@/utils/fetchWithTimeout', () => ({
   fetchWithTimeout: jest.fn(),
@@ -50,6 +51,7 @@ const probeAlive = () => ({ ok: true, status: 200 }) as any;
 describe('api/client: anonymous 401 retry is limited to safe methods (API-2)', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    resetAuthTransitionForTests();
     mockedFetchWithTimeout.mockReset();
     mockedFetchStatusWithTimeout.mockReset();
     mockedFetchStatusWithTimeout.mockImplementation(async (...args) => {
@@ -135,4 +137,94 @@ describe('api/client: anonymous 401 retry is limited to safe methods (API-2)', (
 
     expect(mockedFetchWithTimeout).toHaveBeenCalledTimes(2);
   });
+});
+
+
+describe('#5357 scoped transport dispatch and stale 401', () => {
+  beforeEach(() => {
+    resetAuthTransitionForTests();
+    jest.clearAllMocks();
+    mockedFetchWithTimeout.mockReset();
+    mockedFetchStatusWithTimeout.mockReset();
+    Platform.OS = 'android';
+    mockedReadSecureItem.mockReset().mockResolvedValue({ value: 'fixture-A', unavailable: false });
+  });
+  afterEach(() => { resetAuthTransitionForTests(); setAuthInvalidationHandler(null); Platform.OS = originalPlatformOS; });
+
+  it('rejects scoped dispatch before fetch when credentials resolve across a publication', async () => {
+    let release!: (value: { value: string; unavailable: boolean }) => void;
+    mockedReadSecureItem.mockReturnValueOnce(new Promise(resolve => { release = resolve; }));
+    const request = apiClient.request('/synthetic/scoped-credential-race', { method: 'DELETE', scopedMutation: true, beforeFetch: () => undefined });
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(mockedReadSecureItem).toHaveBeenCalled();
+    const publication = beginAuthPublication();
+    expect(publication).not.toBeNull();
+    release({ value: 'fixture-B', unavailable: false });
+    await expect(request).rejects.toMatchObject({ name: 'AbortError' });
+    expect(mockedFetchWithTimeout).not.toHaveBeenCalled();
+    await expect(apiClient.request('/synthetic/scoped-during-publication', { method: 'POST', scopedMutation: true, beforeFetch: () => undefined })).rejects.toMatchObject({ name: 'AbortError' });
+    publication!.finish(true);
+    expect(mockedFetchWithTimeout).not.toHaveBeenCalled();
+  });
+
+  it('ordinary old 401 during a later publication cannot probe or clear that session', async () => {
+    let finish!: (response: Response) => void;
+    mockedFetchWithTimeout.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+    const invalidated = jest.fn(); setAuthInvalidationHandler(invalidated);
+    const request = apiClient.delete('/synthetic/old-ordinary-401');
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(mockedFetchWithTimeout).toHaveBeenCalledTimes(1);
+    const publication = beginAuthPublication();
+    publication!.finish(true);
+    finish(unauthorized());
+    await expect(request).rejects.toMatchObject({ name: 'AbortError' });
+    expect(mockedFetchStatusWithTimeout).not.toHaveBeenCalled();
+    expect(mockedRemoveSecureItems).not.toHaveBeenCalled();
+    expect(invalidated).not.toHaveBeenCalled();
+  });
+  it.each(['download', 'upload-json', 'multipart-json'] as const)('rejects stale %s body after headers, preserving AbortError', async mode => {
+    Platform.OS = 'web';
+    mockedGetSecureItem.mockResolvedValue('fixture-A');
+    let bodyStarted!: () => void;
+    const started = new Promise<void>(resolve => { bodyStarted = resolve; });
+    let finish!: () => void;
+    const bodyGate = new Promise<void>(resolve => { finish = resolve; });
+    const body = async <T>(value: T): Promise<T> => { bodyStarted(); await bodyGate; return value; };
+    // Minimal structural Response fixture: each exercised reader retains its
+    // exact result type; unused Response members are intentionally absent.
+    const response = {
+      ok: true, status: 200, headers: { get: () => null } satisfies Pick<Headers, 'get'>,
+      json: () => body({ owner: 'A' }),
+      text: () => body('{"owner":"A"}'),
+      blob: () => body(new Blob(['fixture-A'])),
+      arrayBuffer: () => body(new Uint8Array([65]).buffer),
+    } satisfies Pick<Response, 'ok' | 'status' | 'json' | 'text' | 'blob' | 'arrayBuffer'> & { headers: Pick<Headers, 'get'> };
+    mockedFetchWithTimeout.mockResolvedValueOnce(response as Response);
+    const pending = mode === 'download' ? apiClient.download('/fixture-export/')
+      : mode === 'upload-json' ? apiClient.uploadFile('/fixture-upload/', new FormData())
+      : apiClient.uploadFormData('/fixture-multipart/', new FormData());
+    await started;
+    const lease = beginAuthPublication()!;
+    try {
+      finish();
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+      expect(mockedFetchWithTimeout).toHaveBeenCalledTimes(1);
+    } finally { lease.finish(true); }
+  });
+});
+
+
+test('5357 ordinary privacy, saved point, planned trip GETs and mutations never dispatch during owner publication', async () => {
+  resetAuthTransitionForTests(); jest.clearAllMocks();
+  const publication=beginAuthPublication()!;
+  try {
+    for (const [endpoint,method] of [['/user/privacy-settings/','GET'],['/user-points/pins/','GET'],['/trips/planned/mine/','GET'],['/user-points/','POST']]) {
+      await expect(apiClient.request(endpoint,{method})).rejects.toMatchObject({name:'AbortError'});
+    }
+    expect(mockedFetchWithTimeout).not.toHaveBeenCalled();
+    expect(mockedReadSecureItem).not.toHaveBeenCalled();
+    expect(mockedFetchStatusWithTimeout).not.toHaveBeenCalled();
+  } finally { publication.finish(false); resetAuthTransitionForTests(); }
+
+
 });

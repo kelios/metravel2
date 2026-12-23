@@ -25,6 +25,7 @@ import { translate as i18nT } from '@/i18n'
 import { formatDate } from '@/i18n/format'
 import { webTitleRef } from '@/utils/webProps'
 import { saveGuestPlanIntent } from '@/utils/guestPlanIntent'
+import { buildGuestPlanCommand, buildTravelStatusCommand, selectTravelStatusDialog, validateTravelStatusDialog, type TravelStatusTarget, type TravelStatusDialog } from '@/utils/travelStatusActionModel'
 
 /** Видимая высота чипа `size="sm"` — как у соседних чипов ряда действий статьи. */
 export const SM_CHIP_HEIGHT = 36
@@ -89,11 +90,6 @@ type Props = {
   onActivate?: () => void
 }
 
-/** Валидация ISO-даты YYYY-MM-DD */
-const isValidDate = (val: string) => {
-  return parseTravelStatusDateParts(val) !== null
-}
-
 /**
  * Дата поездки для показа (кнопка, лист, тост) — по активной локали (#2230).
  * Календарный день собирается из частей как локальная дата: `new Date('2026-10-21')`
@@ -154,129 +150,88 @@ export default function TravelStatusButton({
   const travelStatusEntries = useTravelStatus()
   const current = travelStatusEntries.find((e) => String(e.id) === String(travelId))
 
-  const [modalOpen, setModalOpen] = useState(false)
+  const target = useMemo<TravelStatusTarget>(() => ({
+    id: travelId, title: travelTitle, url: travelUrl,
+    imageUrl: travelImageUrl, country: travelCountry, city: travelCity,
+    travelYear, travelMonth, travelMonthName,
+  }), [travelId, travelTitle, travelUrl, travelImageUrl, travelCountry, travelCity, travelYear, travelMonth, travelMonthName])
+  const [dialog, setDialog] = useState<TravelStatusDialog>({ kind: 'closed' })
   const [hovered, setHovered] = useState(false)
-  const [datePicking, setDatePicking] = useState(false)
-  const [dateInput, setDateInput] = useState('')
-  const [dateError, setDateError] = useState('')
+  const modalOpen = dialog.kind !== 'closed'
+  const datePicking = dialog.kind === 'date'
+  const dateInput = dialog.kind === 'date' ? dialog.date : ''
+  const dateError = dialog.kind === 'date' && dialog.error
+    ? dialog.error === 'required'
+      ? i18nT('travel:components.travel.TravelStatusButton.ukazhite_datu_da202fa5')
+      : i18nT('travel:components.travel.TravelStatusButton.vvedite_datu_v_formate_gggg_mm_dd_37344e46')
+    : ''
   const { run } = useActionFeedback()
 
   const handleMainPress = useCallback((e?: any) => {
     stopWebCardEvent(e)
     onActivate?.()
     if (!isAuthenticated) {
-      // #2898: намерение «в план» переживает вход — после него маршрут
-      // добавится в план автоматически (useGuestPlanIntentCompletion). Пока
-      // сессия восстанавливается, это может быть не гость: тогда не сохраняем.
-      if (authReady) {
-        void saveGuestPlanIntent({
-          id: String(travelId),
-          title: travelTitle ?? '',
-          url: travelUrl,
-          imageUrl: travelImageUrl,
-          country: travelCountry,
-          city: travelCity,
-          travelYear,
-          travelMonth,
-          travelMonthName,
-        })
-      }
+      // Do not save an intent while the session is still restoring (#2898).
+      if (authReady) void saveGuestPlanIntent(buildGuestPlanCommand(target))
       requireAuth()
       return
     }
-    setDatePicking(false)
-    setDateInput(current?.plannedDate ?? '')
-    setDateError('')
-    setModalOpen(true)
-  }, [isAuthenticated, authReady, requireAuth, current?.plannedDate, travelId, travelTitle, travelUrl, travelImageUrl, travelCountry, travelCity, travelYear, travelMonth, travelMonthName, onActivate])
+    setDialog({ kind: 'status' })
+  }, [isAuthenticated, authReady, requireAuth, target, onActivate])
 
   const handleSelectStatus = useCallback(async (status: TravelStatus) => {
     if (status === 'planned') {
-      setDateInput(current?.plannedDate ?? '')
-      setDateError('')
-      setDatePicking(true)
+      setDialog(selectTravelStatusDialog(status, current?.plannedDate))
       return
     }
-    setModalOpen(false)
-    setDatePicking(false)
+    setDialog({ kind: 'closed' })
+    const command = buildTravelStatusCommand(target, status)
+    if (!command) return
     const label = STATUS_OPTIONS.find((o) => o.key === status)?.label ?? status
     await run({
       key: 'travel-status',
-      commit: () => setTravelStatus(
-        {
-          id: travelId,
-          type: 'travel',
-          title: travelTitle,
-          url: travelUrl,
-          imageUrl: travelImageUrl,
-          country: travelCountry,
-          city: travelCity,
-          travelYear,
-          travelMonth,
-          travelMonthName,
-          status,
-        },
-        userId
-      ),
+      commit: () => setTravelStatus(command, userId),
       success: { message: label },
       error: {
         message: i18nT('travel:components.travel.TravelStatusButton.oshibka_1066f04c'),
         description: i18nT('travel:components.travel.TravelStatusButton.ne_udalos_sohranit_status_4cf7d143'),
       },
     })
-  }, [travelId, travelTitle, travelUrl, travelImageUrl, travelCountry, travelCity, travelYear, travelMonth, travelMonthName, userId, current?.plannedDate, run])
+  }, [target, userId, current?.plannedDate, run])
 
   const handleCalendarDateSelect = useCallback((value: string) => {
-    setDateInput(value)
-    setDateError('')
+    setDialog(previous => previous.kind === 'date' ? { ...previous, date: value, error: null } : previous)
   }, [])
 
   const handleConfirmDate = useCallback(async () => {
-    if (!dateInput) {
-      setDateError(i18nT('travel:components.travel.TravelStatusButton.ukazhite_datu_da202fa5'))
+    if (dialog.kind !== 'date') return
+    const next = validateTravelStatusDialog(dialog)
+    if (next.kind !== 'closed') {
+      setDialog(next)
       return
     }
-    if (!isValidDate(dateInput)) {
-      setDateError(i18nT('travel:components.travel.TravelStatusButton.vvedite_datu_v_formate_gggg_mm_dd_37344e46'))
-      return
-    }
-    setModalOpen(false)
-    setDatePicking(false)
+    setDialog({ kind: 'closed' })
+    const command = buildTravelStatusCommand(target, 'planned', dialog.date)
+    if (!command) return
     await run({
       key: 'travel-status',
-      commit: () => setTravelStatus(
-        {
-          id: travelId,
-          type: 'travel',
-          title: travelTitle,
-          url: travelUrl,
-          imageUrl: travelImageUrl,
-          country: travelCountry,
-          city: travelCity,
-          travelYear,
-          travelMonth,
-          travelMonthName,
-          status: 'planned',
-          plannedDate: dateInput,
-        },
-        userId
-      ),
-      success: { message: i18nT('travel:components.travel.TravelStatusButton.dobavleno_v_plany_dfb57b79'), description: formatPlannedDate(dateInput) },
+      commit: () => setTravelStatus(command, userId),
+      success: { message: i18nT('travel:components.travel.TravelStatusButton.dobavleno_v_plany_dfb57b79'), description: formatPlannedDate(dialog.date) },
       error: {
         message: i18nT('travel:components.travel.TravelStatusButton.oshibka_1066f04c'),
         description: i18nT('travel:components.travel.TravelStatusButton.ne_udalos_sohranit_1db862ee'),
       },
     })
-  }, [travelId, travelTitle, travelUrl, travelImageUrl, travelCountry, travelCity, travelYear, travelMonth, travelMonthName, userId, dateInput, run])
+  }, [target, userId, dialog, run])
 
   const handleRemove = useCallback(async () => {
-    setModalOpen(false)
+    setDialog({ kind: 'closed' })
     await run({
       key: 'travel-status',
-      commit: () => removeTravelStatus(travelId, userId),
+      commit: () => removeTravelStatus(target.id, userId),
       success: { message: i18nT('travel:components.travel.TravelStatusButton.udaleno_iz_plana_91e9ba44'), type: 'info' },
     })
-  }, [travelId, userId, run])
+  }, [target, userId, run])
 
   const currentOption = current ? STATUS_OPTIONS.find((o) => o.key === current.status) : null
 
@@ -536,7 +491,7 @@ export default function TravelStatusButton({
     },
   }), [colors, current, dateInput, rowInset, dateInset])
 
-  const closeModal = useCallback(() => setModalOpen(false), [])
+  const closeModal = useCallback(() => setDialog({ kind: 'closed' }), [])
   const sheetTitle = datePicking
     ? i18nT('travel:components.travel.TravelStatusButton.ukazhite_datu_poezdki_1a5b34eb')
     : i18nT('travel:components.travel.TravelStatusButton.dobavit_v_plan_c8d5333c')
@@ -613,7 +568,7 @@ export default function TravelStatusButton({
       <View style={styles.dateActions}>
         <Pressable
           style={[styles.dateCancelBtn, globalFocusStyles.focusable]}
-          onPress={() => setDatePicking(false)}
+          onPress={() => setDialog({ kind: 'status' })}
           accessibilityRole="button"
           accessibilityLabel={i18nT('travel:components.travel.TravelStatusButton.nazad_k_vyboru_statusa_582b29fd')}
         >

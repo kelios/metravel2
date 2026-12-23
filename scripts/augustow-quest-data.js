@@ -15,7 +15,7 @@ module.exports = [
             lng: 22.9781,
             duration_min: 120,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'citywalk', 'architecture', 'river', 'food'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'architecture', 'river', 'food'],
             pet_friendly: true,
         },
         storage_key: 'quest_augustow_canal_town_v1',

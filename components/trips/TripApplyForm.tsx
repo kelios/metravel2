@@ -1,7 +1,7 @@
 // components/trips/TripApplyForm.tsx
 // Flow «Хочу поехать» (#412): сообщение организатору + ссылки на соцсети,
 // обязательные чекбоксы согласия и дисклеймер «MeTravel не организует».
-import React, { useMemo, useState } from 'react';
+import React, { useId, useLayoutEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Link } from 'expo-router';
 
@@ -14,6 +14,7 @@ import { useActionConsent } from '@/hooks/useActionConsent';
 import { CONSENT_TYPES } from '@/utils/actionConsent';
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme';
 import { translate as i18nT } from '@/i18n'
+import { webAccessibilityProps } from '@/utils/webProps'
 
 
 interface Props {
@@ -44,6 +45,12 @@ function TripApplyForm({ trip, onSubmitted }: Props) {
   const [agreeRules, setAgreeRules] = useState(false);
   const [agreeDisclaimer, setAgreeDisclaimer] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [messageError, setMessageError] = useState<string | null>(null);
+  const messageRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const errorId = `trip-apply-message-error-${useId()}`;
+  useLayoutEffect(() => {
+    if (messageError) messageRef.current?.focus();
+  }, [messageError]);
   const [hasExistingApplication, setHasExistingApplication] = useState(false);
 
   const canSubmit =
@@ -53,9 +60,11 @@ function TripApplyForm({ trip, onSubmitted }: Props) {
     !hasExistingApplication;
 
   const handleSubmit = () => {
+    if (!canSubmit) return;
     setError(null);
+    setMessageError(null);
     if (message.trim().length < 10) {
-      setError(i18nT('trips:components.trips.TripApplyForm.napishite_paru_slov_o_sebe_pochemu_hotite_po_36f0afb5'));
+      setMessageError(i18nT('trips:components.trips.TripApplyForm.napishite_paru_slov_o_sebe_pochemu_hotite_po_36f0afb5'));
       return;
     }
     submit.mutate(
@@ -86,19 +95,36 @@ function TripApplyForm({ trip, onSubmitted }: Props) {
 
       <Text style={styles.label}>{i18nT('trips:components.trips.TripApplyForm.soobschenie_organizatoru_ee7cee00')}</Text>
       <TextInput
+        ref={messageRef}
         value={message}
-        onChangeText={setMessage}
+        onChangeText={(value) => {
+          setMessage(value);
+          if (messageError && value.trim().length >= 10) setMessageError(null);
+        }}
+        accessibilityLabel={i18nT('trips:components.trips.TripApplyForm.soobschenie_organizatoru_ee7cee00')}
+        accessibilityHint={Platform.OS === 'web' ? undefined : messageError ?? undefined}
+        {...(Platform.OS === 'web' ? webAccessibilityProps({
+          'aria-invalid': Boolean(messageError),
+          'aria-describedby': messageError ? errorId : undefined,
+        }) : {})}
         placeholder={i18nT('trips:components.trips.TripApplyForm.rasskazhite_o_sebe_opyt_chem_budete_polezny__03fac933')}
         placeholderTextColor={colors.textMuted}
         multiline
-        style={styles.textArea}
+        style={[styles.textArea, messageError ? { borderColor: colors.danger } : null]}
         testID="trip-apply-message"
       />
+      {messageError ? (
+        <Text style={styles.error} nativeID={errorId} accessibilityRole="alert"
+          accessibilityLiveRegion="polite" testID="trip-apply-error">
+          {messageError}
+        </Text>
+      ) : null}
 
       <Text style={styles.label}>{i18nT('trips:components.trips.TripApplyForm.ssylki_na_sotsseti_po_zhelaniyu_09a87889')}</Text>
       <TextInput
         value={links}
         onChangeText={setLinks}
+        accessibilityLabel={i18nT('trips:components.trips.TripApplyForm.ssylki_na_sotsseti_po_zhelaniyu_09a87889')}
         placeholder={i18nT('trips:components.trips.TripApplyForm.instagram_strava_telegram_po_odnoy_na_stroku_48adfb4b')}
         placeholderTextColor={colors.textMuted}
         autoCapitalize="none"
@@ -135,7 +161,7 @@ function TripApplyForm({ trip, onSubmitted }: Props) {
       <SafetyNotice text={i18nT('tripsStatic:tripApply.disclaimer')} style={styles.disclaimer} />
 
       {error ? (
-        <Text style={styles.error} testID="trip-apply-error">
+        <Text style={styles.error} testID="trip-apply-error" accessibilityRole="alert" accessibilityLiveRegion="polite">
           {error}
         </Text>
       ) : null}

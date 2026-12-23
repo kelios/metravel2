@@ -19,7 +19,7 @@ module.exports = [
             lng: 76.9583,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['halloween', 'mystic', 'legend', 'history', 'architecture', 'citywalk'],
+            tags: ['for-locals', 'halloween', 'mystic', 'legend', 'history', 'architecture', 'citywalk'],
             pet_friendly: true,
         },
         storage_key: 'quest_almaty_verny_shadows_v1',

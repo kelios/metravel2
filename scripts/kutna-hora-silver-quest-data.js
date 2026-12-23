@@ -14,7 +14,7 @@ module.exports = [
             lng: 15.265240,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['citywalk', 'legend', 'history', 'unesco', 'architecture', 'culture'],
+            tags: ['first-visit', 'citywalk', 'legend', 'history', 'unesco', 'architecture', 'culture'],
             pet_friendly: true,
         },
         storage_key: 'quest_kutna_hora_silver_v1',

@@ -13,6 +13,8 @@ import { useCallback, useEffect, useRef } from 'react';
 // и оседали в `__common`.
 import { useMapRouting, type UseMapRoutingResult } from '@/components/map-core/useMapRouting';
 import type { TransportMode } from '@/components/map-core/types';
+import { useRouteStore } from '@/stores/routeStore';
+import { normalizeMapBikeType, routingGeometryKey } from '@/utils/bikeRoutingProfile';
 
 interface MapRouteEngineProps {
   routePoints: [number, number][];
@@ -39,9 +41,10 @@ const MapRouteEngine: React.FC<MapRouteEngineProps> = ({
   setRoutingLoading,
   setRoutingError,
 }) => {
+  const bikeType = useRouteStore(state => normalizeMapBikeType(state.bikeType));
   const handleRouteChange = useCallback(
     (result: UseMapRoutingResult) => {
-      const key = routePoints.length >= 2 ? `${transportMode}-${routePoints.map(p => p.join(',')).join('|')}` : '';
+      const key = routingGeometryKey(transportMode, routePoints, bikeType);
       if (publishRouteResult && (result.routeKey !== key || result.rebuildRevision !== (rebuildRevision ?? 0))) return;
       if (publishRouteResult) {
         if (!result.loading) publishRouteResult(result);
@@ -59,6 +62,7 @@ const MapRouteEngine: React.FC<MapRouteEngineProps> = ({
     [
       routePoints,
       transportMode,
+      bikeType,
       rebuildRevision,
       publishRouteResult,
       setFullRouteCoords,
@@ -75,6 +79,7 @@ const MapRouteEngine: React.FC<MapRouteEngineProps> = ({
       routePoints,
       rebuildRevision,
       transportMode,
+      bikeType: transportMode === 'bike' ? bikeType : undefined,
       apiKey: process.env.EXPO_PUBLIC_ORS_API_KEY,
     },
     handleRouteChange,

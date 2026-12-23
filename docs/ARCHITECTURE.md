@@ -392,7 +392,11 @@ React Query отвечает за server state. Zustand/context отвечают
   приоритет, а fallback URL строится только через shared proxy contract. См.
   `docs/adr/0002-images-via-image-card-media.md` и problem family `MEDIA-001`.
 - `utils/routeFileParser.ts`, `utils/routeExport/*`, `utils/routingHelpers.ts`
-  - GPX/KML/navigator export и route parsing.
+  - GPX/KML/navigator export и route parsing. KML import понимает обычные
+    `LineString` и расширение Google `gx:Track`/`gx:MultiTrack`: отдельные
+    линии, записанная высота и совпадающие по индексу времена в preview;
+    отсутствующий/невалидный sample разрывает линию. Исходный файл сохраняется
+    без изменений; время не переносится в синтезированный маршрут поездки.
 - `utils/mapWebLayers.ts`, `utils/mapWebOverlays/*`, `utils/overpass/*` -
   map overlays и external geodata.
 - `utils/secureStorage.ts`, `utils/storage.ts`, `utils/storageBatch.ts` -

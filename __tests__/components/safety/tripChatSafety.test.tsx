@@ -8,7 +8,7 @@ import { createQueryWrapper } from '../../helpers/testQueryClient'
 jest.mock('@/stores/authStore', () => {
   const { authStoreMock, mockAuthState } = require('../../helpers/contentSafetyMocks')
   return {
-    useAuthStore: Object.assign(authStoreMock.useAuthStore, { getState: () => mockAuthState }),
+    useAuthStore: Object.assign(authStoreMock.useAuthStore, { getState: () => ({ ...mockAuthState, authReady: true }), subscribe: () => () => {} }),
     getAuthSessionGeneration: () => 0,
   }
 })

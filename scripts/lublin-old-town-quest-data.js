@@ -10,7 +10,7 @@ module.exports = [
             lng: 22.566404,
             duration_min: 110,
             difficulty: "medium",
-            tags: ["history","citywalk","architecture"],
+            tags: ["first-visit","history","citywalk","architecture"],
             pet_friendly: true,
         },
         storage_key: "quest_lublin_old_town_v1",

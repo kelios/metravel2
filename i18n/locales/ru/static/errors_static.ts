@@ -18,6 +18,7 @@ export const errorsStaticResources = {
   "api.auth.googleSignInFailed": "Не удалось войти через Google.",
   "api.auth.signInErrorTitle": "Ошибка входа",
   "api.auth.registrationErrorTitle": "Ошибка регистрации",
+  "api.auth.registrationLegacyEmailExists": "Пользователь с таким email уже существует",
   "api.auth.emptyPassword": "Пароль не может быть пустым",
   "api.auth.emptyEmail": "Email не может быть пустым",
   "api.auth.signInFailed": "Не удалось войти. Попробуйте ещё раз.",

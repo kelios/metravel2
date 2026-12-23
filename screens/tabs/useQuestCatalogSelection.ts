@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocalSearchParams } from 'expo-router';
+import { EMPTY_QUEST_CATALOG_FACETS, resolveQuestCatalogFacets, type QuestCatalogFacets } from '@/utils/questCatalogFacets';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Linking, Platform } from 'react-native';
 import {
@@ -30,6 +31,7 @@ export function useQuestCatalogSelection(
     onNavigation: () => void,
     route: QuestCatalogRouteSelection | null = null,
     onUrlSearch?: (search: string) => void,
+    onUrlFacets?: (facets: QuestCatalogFacets) => void,
 ) {
     const routeMode = route !== null;
     const routeRef = useRef(route);
@@ -58,6 +60,8 @@ export function useQuestCatalogSelection(
     navigationCallback.current = onNavigation;
     const urlSearchCallback = useRef(onUrlSearch);
     urlSearchCallback.current = onUrlSearch;
+    const facetsCallback = useRef(onUrlFacets);
+    facetsCallback.current = onUrlFacets;
 
     const select = useCallback(async (id: string, persistedId = id) => {
         const routeSelection = routeRef.current;
@@ -84,6 +88,7 @@ export function useQuestCatalogSelection(
         const epoch = generation.current;
         if (initial.current !== null) {
             void select(initial.current);
+            facetsCallback.current?.(resolveQuestCatalogFacets(urlParamsRef.current));
             if (initialUrl.current?.search) urlSearchCallback.current?.(initialUrl.current.search);
             return undefined;
         }
@@ -121,9 +126,10 @@ export function useQuestCatalogSelection(
         if (queryKey === getLastWrittenQuestCatalogUrlKey()) return;
         const selection = resolveQuestCatalogUrlSelection(urlParamsRef.current);
         blockHandoff.current = selection !== null;
-        if (selection === null) return;
+        if (selection === null) { facetsCallback.current?.(EMPTY_QUEST_CATALOG_FACETS); return; }
         navigationCallback.current();
         void select(selection.selectionId);
+        facetsCallback.current?.(resolveQuestCatalogFacets(urlParamsRef.current));
         if (selection.search) urlSearchCallback.current?.(selection.search);
     }, [isFocused, queryKey, routeMode, select]);
 
@@ -141,6 +147,7 @@ export function useQuestCatalogSelection(
             blockHandoff.current = true;
             navigationCallback.current();
             void select(selection.selectionId);
+            facetsCallback.current?.(resolveQuestCatalogFacets(linked));
             if (selection.search) urlSearchCallback.current?.(selection.search);
         });
         return () => subscription.remove();

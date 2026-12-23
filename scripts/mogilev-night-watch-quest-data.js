@@ -22,16 +22,7 @@ module.exports = [
             "lng": 30.3254,
             "duration_min": 100,
             "difficulty": "easy",
-            "tags": [
-                "halloween",
-                "mystic",
-                "legend",
-                "history",
-                "citywalk",
-                "public-walk",
-                "public-art-walk",
-                "castle"
-            ],
+            "tags": ["first-visit", "halloween", "mystic", "legend", "history", "citywalk", "castle", "river"],
             "pet_friendly": true
         },
         "storage_key": "quest_mogilev_night_watch_v1",

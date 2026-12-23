@@ -1,3 +1,4 @@
+import { placeFirstBadgeTier } from '@/api/badgeTier';
 // api/gamification.ts
 // Слой геймификации-2 (Sprint 10): бейдж первооткрывателя места, RPG-линейки
 // прогрессии (Собачья/Кабанья/Лисья/Птичья), 4 типа активности
@@ -229,17 +230,7 @@ export interface CharacterStateDto {
 
 // ── Мапперы DTO → домен ─────────────────────────────────────────────────────
 
-const TIERS: readonly BadgeTier[] = [
-  'none',
-  'bronze',
-  'silver',
-  'gold',
-  'platinum',
-  'legendary',
-];
 
-const normalizeTier = (raw: string | null | undefined): BadgeTier =>
-  TIERS.includes(raw as BadgeTier) ? (raw as BadgeTier) : 'gold';
 
 const ACTIVITY_KINDS: readonly ActivityKind[] = [
   'explorer',
@@ -284,7 +275,7 @@ const mapPlaceFirstBadge = (dto: PlaceFirstBadgeDto): PlaceFirstBadge => ({
   visits: dto.visits ?? 0,
   authorStatus: dto.author_status ?? i18nT('achievements:api.gamification.placeFirstAuthorStatusFallback'),
   imageUrl: dto.image_url ? dto.image_url : null,
-  tier: normalizeTier(dto.tier),
+  tier: placeFirstBadgeTier(dto.tier),
   isFresh: Boolean(dto.is_fresh),
 });
 

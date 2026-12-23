@@ -18,7 +18,7 @@ module.exports = [
             lng: 26.0203017,
             duration_min: 110,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'castle', 'mystic'],
+            tags: ['first-visit', 'legend', 'history', 'castle', 'mystic'],
             pet_friendly: true,
         },
         storage_key: 'quest_golshany_black_monk_v1',

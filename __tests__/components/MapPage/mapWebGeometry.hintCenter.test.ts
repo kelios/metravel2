@@ -28,3 +28,12 @@ describe('getHintCenterLatLng', () => {
     expect([lat, lng]).toEqual([41.7151, 44.8271])
   })
 })
+
+it('does not coerce empty, hex, suffix or split-number coordinates through swapped fallback or cached valid pairs', () => {
+  expect(strToLatLng('50,20')).toEqual([20, 50]);
+  for (const raw of ['5 0;20', '5 0x;20junk', '50,', ',20', '0x10,20', '50N,20']) {
+    expect(strToLatLng(raw)).toBeNull();
+  }
+  expect(strToLatLng(' 50 ; 20 ')).toEqual([20, 50]);
+  expect(strToLatLng('0,0')).toEqual([0, 0]);
+});

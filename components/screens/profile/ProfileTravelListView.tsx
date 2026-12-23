@@ -18,13 +18,13 @@ import type { ProfileTabKey } from '@/components/profile/ProfileTabs';
 import type { createProfileScreenStyles } from '@/components/screens/profile/profileScreen.styles';
 import { SCREEN_CONTENT_FIRST_PROPS } from '@/utils/screenContentMarker';
 import { translate as i18nT } from '@/i18n';
+import { isProfileTravelTab } from '@/components/screens/profile/profileTabGroups';
 import { useTranslation } from '@/i18n/LocaleProvider';
 import { OWN_PROFILE_TABS } from './useOwnProfileTab';
 
 type ProfileStyles = ReturnType<typeof createProfileScreenStyles>;
 
-const isProfileTravelTab = (tab: ProfileTabKey) =>
-  tab === 'travels' || tab === 'publishedTravels' || tab === 'draftTravels';
+
 
 type Props = {
   styles: ProfileStyles;

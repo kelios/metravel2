@@ -360,3 +360,38 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     } finally { await context.close() }
   })
 }
+
+// #4656: a shifted offset boundary must trigger a full bounded reload.
+test('@smoke hub retries shifted catalog boundary without losing a card', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, ...viewportProfile({ width: 390, height: 844 }, true) })
+  try {
+    await setup(context)
+    const card = (slug: string, title: string) => ({
+      slug, legacy_id: '', kind: 'quiz', engine: '', edition: 1, title, summary: '',
+      content_locale: 'ru', source_locale: 'ru', available_locales: ['ru'], language_neutral: false,
+      audience: [], age_min: null, age_max: null, players_min: 1, players_max: null, situations: [],
+      minutes_min: null, minutes_max: null, works_offline: false, plays_aloud: false, quiet_mode: false,
+      cover_url: null, cover_origin: '', print_url: null, print_locale: null, country_codes: [],
+    })
+    const cards = [card('drift-one', 'Первая'), card('drift-two', 'Вторая'),
+      card('drift-three', 'Третья'), card('drift-four', 'Четвёртая')]
+    let firstReads = 0
+    let secondReads = 0
+    await context.route('**/api/games/activities/?*', route => {
+      const n = new URL(route.request().url()).searchParams.get('page')
+      if (n === '2') {
+        secondReads++
+        return route.fulfill({ json: { count: 4, results: secondReads === 1 ? [cards[1], cards[2]] : cards.slice(2) } })
+      }
+      firstReads++
+      return route.fulfill({ json: { count: 4, results: cards.slice(0, 2) } })
+    })
+    const page = await context.newPage()
+    await page.goto('/games', { waitUntil: 'domcontentloaded' })
+    for (const entry of cards) {
+      await expect(page.locator('a[href*="/games/' + entry.slug + '"]')).toHaveCount(1)
+    }
+    expect(firstReads).toBe(2)
+    expect(secondReads).toBe(2)
+  } finally { await context.close() }
+})

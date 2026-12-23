@@ -16,7 +16,7 @@ module.exports = [
             lng: 20.050409,
             duration_min: 150,
             difficulty: "easy",
-            tags: ["culture","history","citywalk","architecture","urbanism","public-walk"],
+            tags: ["for-locals","culture","history","citywalk","architecture","urbanism","public-walk"],
             pet_friendly: true,
         },
         storage_key: "quest_krakow_nowahuta_v1",

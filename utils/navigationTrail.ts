@@ -3,20 +3,17 @@
 // какой страницы человек пришёл. Хранится только pathname — без query и hash,
 // чтобы в письмо не попадали поисковые запросы и токены из ссылок.
 
+import { normalizeNavigationPath } from '@/utils/routePathNormalization'
+
 let currentPath: string | null = null
 let previousPath: string | null = null
 
 const MAX_PATH_LENGTH = 300
 
-function normalizePath(value: unknown): string | null {
-  if (typeof value !== 'string') return null
-  const path = value.split(/[?#]/)[0].trim()
-  if (!path.startsWith('/') || path.startsWith('//')) return null
-  return path.slice(0, MAX_PATH_LENGTH)
-}
+
 
 export function recordVisitedPath(pathname: unknown): void {
-  const path = normalizePath(pathname)
+  const path = normalizeNavigationPath(pathname, MAX_PATH_LENGTH)
   if (!path || path === currentPath) return
   previousPath = currentPath
   currentPath = path
@@ -40,7 +37,7 @@ export function resolveSourcePath(): string | null {
     if (!referrer) return null
     const url = new URL(referrer)
     if (url.origin !== window.location.origin) return null
-    const path = normalizePath(url.pathname)
+    const path = normalizeNavigationPath(url.pathname, MAX_PATH_LENGTH)
     return path && path !== currentPath ? path : null
   } catch {
     return null

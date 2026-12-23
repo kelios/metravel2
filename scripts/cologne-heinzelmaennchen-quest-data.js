@@ -14,7 +14,7 @@ module.exports = [
             lng: 6.946611,
             duration_min: 180,
             difficulty: 'easy',
-            tags: ['citywalk', 'legend', 'history', 'architecture', 'culture', 'food'],
+            tags: ['first-visit', 'citywalk', 'legend', 'history', 'architecture', 'culture', 'food'],
             pet_friendly: true,
         },
         storage_key: 'quest_cologne_heinzelmaennchen_v1',

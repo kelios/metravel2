@@ -182,3 +182,13 @@ describe('запись адреса', () => {
         expect(currentUrl()).toBe('/quests');
     });
 });
+
+it('applies independent public dog and walk facets on entry and clears them for a new address', async () => {
+    mockParams = { country: 'PL', dog: '1', walk: '90' };
+    const onFacets = jest.fn();
+    const { rerender } = await renderHook(() => useQuestCatalogSelection(true, jest.fn(), null, undefined, onFacets));
+    await waitFor(() => expect(onFacets).toHaveBeenLastCalledWith({ dog: true, walkMinutes: 90 }));
+    mockParams = { country: 'BY' };
+    await rerender({});
+    await waitFor(() => expect(onFacets).toHaveBeenLastCalledWith({ dog: false, walkMinutes: null }));
+});

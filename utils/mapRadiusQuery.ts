@@ -60,6 +60,7 @@ export function buildMapRadiusQuery(page: number, itemsPerPage: number, filter: 
     page: (page + 1).toString(),
     perPage: itemsPerPage.toString(),
     where: JSON.stringify(whereObject),
+    ...(page === 0 ? { include_facets: '1' } : {}),
   };
   return new URLSearchParams(paramsObj).toString();
 }

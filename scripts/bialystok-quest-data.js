@@ -14,7 +14,7 @@ module.exports = [
             lng: 23.1610,
             duration_min: 120,
             difficulty: 'easy',
-            tags: ['history', 'citywalk', 'culture', 'architecture'],
+            tags: ['first-visit', 'history', 'citywalk', 'culture', 'architecture'],
             pet_friendly: true,
         },
         storage_key: 'quest_bialystok_zamenhof_v1',

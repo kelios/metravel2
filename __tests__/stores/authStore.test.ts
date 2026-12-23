@@ -23,6 +23,7 @@ jest.mock('@/api/auth', () => ({
   resetPasswordLinkApi: jest.fn(),
   setNewPasswordApi: jest.fn(),
   validateWebCookieSessionApi: jest.fn().mockResolvedValue(true),
+  fetchAuthSessionIdentityApi: jest.fn(),
 }));
 
 jest.mock('@/utils/secureStorage', () => {
@@ -75,6 +76,7 @@ const {
   resetPasswordLinkApi,
   setNewPasswordApi,
   validateWebCookieSessionApi,
+  fetchAuthSessionIdentityApi,
 } =
   require('@/api/auth') as {
     loginApi: jest.Mock;
@@ -85,6 +87,7 @@ const {
     resetPasswordLinkApi: jest.Mock;
     setNewPasswordApi: jest.Mock;
     validateWebCookieSessionApi: jest.Mock;
+    fetchAuthSessionIdentityApi: jest.Mock;
   };
 
 const { getSecureItem, readSecureItem, setSecureItem, removeSecureItems } = require('@/utils/secureStorage') as {
@@ -101,8 +104,8 @@ const { getStorageBatch, removeStorageBatch, setStorageBatch } = require('@/util
 const { fetchUserProfile } = require('@/api/user') as { fetchUserProfile: jest.Mock };
 const { acceptTerms } = require('@/api/consent') as { acceptTerms: jest.Mock };
 
-import { useAuthStore } from '@/stores/authStore';
-import { __resetSessionTokenWritesForTests } from '@/utils/authTokenStore';
+import { beginAccountConfirmationPublication, useAuthStore } from '@/stores/authStore';
+import { __resetSessionTokenWritesForTests, getSessionWriteMark, persistSessionTokens } from '@/utils/authTokenStore';
 import { translate as i18nT } from '@/i18n';
 import { showToast } from '@/utils/toast';
 
@@ -116,6 +119,7 @@ beforeEach(() => {
   // `superseded` от чужой записи (#1545).
   __resetSessionTokenWritesForTests();
   validateWebCookieSessionApi.mockResolvedValue(true);
+  fetchAuthSessionIdentityApi.mockReset().mockRejectedValue(new Error('fixture identity unavailable'));
   getSecureItem.mockResolvedValue(null);
   getStorageBatch.mockResolvedValue({});
   Object.defineProperty(Platform, 'OS', { configurable: true, value: 'ios' });
@@ -214,40 +218,54 @@ describe('authStore', () => {
       expect(s.isPremium).toBe(false);
     });
 
-    it('проверка авторизации, стартовавшая до подтверждения, не разлогинивает', async () => {
-      // checkAuthentication читает storage ещё без нового userId и завершается
-      // ПОСЛЕ подтверждения: без смены эпохи её ответ затёр бы свежую сессию.
+    it('serializes confirmation after the pending boot check and publishes only the confirmed session (#1462/#5357)', async () => {
       getSecureItem.mockResolvedValue(null);
       let releaseCheck: (() => void) | undefined;
-      getStorageBatch.mockImplementation(
-        () => new Promise((resolve) => {
-          releaseCheck = () => resolve({});
-        }),
-      );
-
+      getStorageBatch.mockImplementationOnce(() => new Promise(resolve => {
+        releaseCheck = () => resolve({});
+      }));
       let checking: Promise<void> | undefined;
       await act(async () => {
         checking = useAuthStore.getState().checkAuthentication();
         await flushPromises();
       });
-
-      act(() => useAuthStore.getState().applyConfirmedAccountSession({ userId: '77', userName: 'Ирина' }));
-
+      expect(releaseCheck).toBeDefined();
+      // Actual confirmation route takes this lease BEFORE issuing any request.
+      // A boot check already holds it; no session-issuing overlap is admitted.
+      expect(beginAccountConfirmationPublication()).toBeNull();
+      expect(useAuthStore.getState()).toMatchObject({ isAuthenticated: false, authReady: false, userId: null });
+      expect(setSecureItem).not.toHaveBeenCalled();
       await act(async () => {
         releaseCheck?.();
         await checking;
-        await flushPromises();
       });
-
-      const s = useAuthStore.getState();
-      expect(s.isAuthenticated).toBe(true);
-      expect(s.userId).toBe('77');
+      const publication = beginAccountConfirmationPublication();
+      expect(publication).not.toBeNull();
+      if (!publication) throw new Error('fixture confirmation lease unavailable');
+      await act(async () => {
+        await publication.prepare();
+        const markBefore = getSessionWriteMark();
+        await expect(persistSessionTokens('fixture-confirm-token', 'fixture-confirm-refresh', {
+          expectedMark: markBefore, isCurrent: publication.isCurrent,
+        })).resolves.toBe('written');
+        expect(setSecureItem.mock.calls).toEqual([
+          ['userToken', 'fixture-confirm-token'], ['refreshToken', 'fixture-confirm-refresh'],
+        ]);
+        expect(getSessionWriteMark()).toBe(markBefore + 1);
+        expect(publication.isCurrent()).toBe(true);
+        useAuthStore.getState().applyConfirmedAccountSession({ userId: '77', userName: 'Ирина' });
+        // Metadata and credentials are present but external observers are still masked.
+        expect(useAuthStore.getState()).toMatchObject({ isAuthenticated: false, userId: null });
+        expect(await publication.finish(true)).toBe(true);
+      });
+      expect(useAuthStore.getState()).toMatchObject({ isAuthenticated: true, authReady: true, userId: '77' });
     });
   });
 
   describe('checkAuthentication', () => {
-    it('sets authenticated when token exists', async () => {
+    it('sets authenticated when token exists and private principal matches', async () => {
       getSecureItem.mockResolvedValue('tok123');
+      fetchAuthSessionIdentityApi.mockResolvedValue('7');
       getStorageBatch.mockResolvedValue({
         userId: '7',
         userName: 'Julia',
@@ -282,6 +300,7 @@ describe('authStore', () => {
 
     it('validates a web HttpOnly-cookie session without reading a JS token', async () => {
       Object.defineProperty(Platform, 'OS', { configurable: true, value: 'web' });
+      fetchAuthSessionIdentityApi.mockResolvedValue('7');
       getStorageBatch.mockResolvedValue({
         userId: '7',
         userName: 'Julia',
@@ -299,8 +318,9 @@ describe('authStore', () => {
       });
 
       expect(getSecureItem).not.toHaveBeenCalled();
-      expect(validateWebCookieSessionApi).toHaveBeenCalledTimes(1);
-      expect(fetchUserProfile).toHaveBeenCalledWith('7');
+      expect(fetchAuthSessionIdentityApi).toHaveBeenCalledTimes(1);
+      expect(validateWebCookieSessionApi).not.toHaveBeenCalled();
+      expect(fetchUserProfile).toHaveBeenCalledWith('7', expect.objectContaining({kind:'owner-publication', owner:'7'}));
       expect(useAuthStore.getState()).toEqual(
         expect.objectContaining({
           isAuthenticated: true,
@@ -318,7 +338,7 @@ describe('authStore', () => {
         isSuperuser: 'false',
         userAvatar: null,
       });
-      validateWebCookieSessionApi.mockResolvedValue(false);
+      fetchAuthSessionIdentityApi.mockResolvedValue(null);
 
       await act(async () => {
         await useAuthStore.getState().checkAuthentication();
@@ -341,6 +361,7 @@ describe('authStore', () => {
 
     it('normalizes avatar "null" string to null', async () => {
       getSecureItem.mockResolvedValue('tok');
+      fetchAuthSessionIdentityApi.mockResolvedValue('1');
       getStorageBatch.mockResolvedValue({
         userId: '1',
         userName: 'X',
@@ -381,7 +402,7 @@ describe('authStore', () => {
       expect(s.authReady).toBe(true);
     });
 
-    it('does not collapse a Keychain outage into a silent guest session', async () => {
+    it('keeps credential metadata for recovery without pretending Keychain outage is a verified owner', async () => {
       const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
       useAuthStore.setState({
         isAuthenticated: true,
@@ -401,9 +422,9 @@ describe('authStore', () => {
       await act(() => useAuthStore.getState().checkAuthentication());
 
       const s = useAuthStore.getState();
-      expect(s.isAuthenticated).toBe(true);
-      expect(s.userId).toBe('7');
-      expect(s.username).toBe('Julia');
+      expect(s.isAuthenticated).toBe(false);
+      expect(s.userId).toBeNull();
+      expect(s.username).toBe('');
       expect(s.authReady).toBe(true);
       // #2127: сообщение — тостом, не Alert (на web Alert.alert пуст).
       expect(alertSpy).not.toHaveBeenCalled();
@@ -456,7 +477,7 @@ describe('authStore', () => {
       const result = await act(() => useAuthStore.getState().login('j@test.com', 'pass', '1'));
 
       expect(result).toEqual({ ok: true });
-      expect(acceptTerms).toHaveBeenCalledWith('1');
+      expect(acceptTerms).toHaveBeenCalledWith('1', expect.objectContaining({kind:'owner-publication'}));
       expect(authenticatedAtAccept).toBe(false);
       expect(useAuthStore.getState().isAuthenticated).toBe(true);
     });
@@ -525,6 +546,7 @@ describe('authStore', () => {
 
     it('does not persist access or refresh tokens on web login', async () => {
       Object.defineProperty(Platform, 'OS', { configurable: true, value: 'web' });
+      fetchAuthSessionIdentityApi.mockResolvedValue('5');
       loginApi.mockResolvedValue({
         ok: true,
         user: {
@@ -593,7 +615,12 @@ describe('authStore', () => {
         },
       });
       fetchUserProfile.mockImplementationOnce(async () => {
+        // An ordinary confirmation cannot race this publication. Retain the
+        // adversarial out-of-band metadata update to exercise the old rollback
+        // regression, but model the actual private principal independently.
+        expect(beginAccountConfirmationPublication()).toBeNull();
         useAuthStore.getState().applyConfirmedAccountSession({ userId: '77', userName: 'Ирина' });
+        fetchAuthSessionIdentityApi.mockResolvedValueOnce('77');
         return null;
       });
 
@@ -607,6 +634,7 @@ describe('authStore', () => {
       // записи не оставляет рядом со своим access чужой refresh (#1545).
       expect(removeSecureItems).not.toHaveBeenCalledWith(['userToken', 'refreshToken']);
       expect(removeStorageBatch).not.toHaveBeenCalled();
+      expect(fetchAuthSessionIdentityApi).toHaveBeenCalledTimes(1);
       const s = useAuthStore.getState();
       expect(s.isAuthenticated).toBe(true);
       expect(s.userId).toBe('77');
@@ -764,7 +792,12 @@ describe('authStore', () => {
         },
       });
       fetchUserProfile.mockImplementationOnce(async () => {
+        // An ordinary confirmation cannot race this publication. Retain the
+        // adversarial out-of-band metadata update to exercise the old rollback
+        // regression, but model the actual private principal independently.
+        expect(beginAccountConfirmationPublication()).toBeNull();
         useAuthStore.getState().applyConfirmedAccountSession({ userId: '99', userName: 'Ирина' });
+        fetchAuthSessionIdentityApi.mockResolvedValueOnce('99');
         return null;
       });
 
@@ -774,6 +807,7 @@ describe('authStore', () => {
 
       expect(removeSecureItems).not.toHaveBeenCalledWith(['userToken', 'refreshToken']);
       expect(removeStorageBatch).not.toHaveBeenCalled();
+      expect(fetchAuthSessionIdentityApi).toHaveBeenCalledTimes(1);
       const s = useAuthStore.getState();
       expect(s.isAuthenticated).toBe(true);
       expect(s.userId).toBe('99');
@@ -802,6 +836,7 @@ describe('authStore', () => {
           is_superuser: false,
         },
       });
+      fetchAuthSessionIdentityApi.mockResolvedValueOnce('91');
       fetchUserProfile.mockResolvedValue({ first_name: 'Facebook', last_name: 'User', avatar: null });
 
       await expect(useAuthStore.getState().loginWithFacebook({ kind: 'access_token', accessToken: 'short-lived-facebook-token' })).resolves.toMatchObject({
@@ -815,6 +850,7 @@ describe('authStore', () => {
         userId: '91',
         username: 'Facebook User',
       }));
+      expect(fetchAuthSessionIdentityApi).toHaveBeenCalledTimes(1);
     });
 
     it('keeps completion state unauthenticated and does not persist it', async () => {
@@ -848,6 +884,7 @@ describe('authStore', () => {
       });
       // resolveAuthDisplayName предпочитает имя профиля серверному user.name —
       // мок профиля должен складываться в ожидаемый username
+      fetchAuthSessionIdentityApi.mockResolvedValueOnce('92');
       fetchUserProfile.mockResolvedValue({ first_name: 'Completed', last_name: 'Facebook User', avatar: null });
 
       await expect(
@@ -862,6 +899,7 @@ describe('authStore', () => {
         userId: '92',
         username: 'Completed Facebook User',
       }));
+      expect(fetchAuthSessionIdentityApi).toHaveBeenCalledTimes(1);
       expect(setSecureItem).not.toHaveBeenCalled();
     });
 
@@ -888,22 +926,48 @@ describe('authStore', () => {
   });
 
   describe('logout', () => {
-    it('unregisters the device while auth is still live, before local invalidation', async () => {
-      useAuthStore.setState({ isAuthenticated: true, userId: '1', username: 'X' });
+    it('unregisters the device with native credentials intact while ordinary owner scope is closed', async () => {
+      useAuthStore.setState({ isAuthenticated: true, userId: '1', username: 'X', authReady: true });
+      const credentialPair = new Map([
+        ['userToken', 'fixture-old-access'], ['refreshToken', 'fixture-old-refresh'],
+      ]);
+      // A stateful synthetic secure store proves this is a real pre-existing pair,
+      // not merely a raw Zustand owner with no credential to unregister.
+      getSecureItem.mockImplementation(async (key: string) => credentialPair.get(key) ?? null);
+      removeSecureItems.mockImplementation(async (keys: string[]) => {
+        keys.forEach(key => credentialPair.delete(key));
+      });
+      const mark = getSessionWriteMark();
       const order: string[] = [];
-      mockUnregisterPushBeforeLogout.mockImplementationOnce(async () => {
-        expect(useAuthStore.getState().isAuthenticated).toBe(true);
-        order.push('push-unregister');
-        return true;
-      });
-      logoutApi.mockImplementationOnce(async () => {
-        expect(useAuthStore.getState().isAuthenticated).toBe(false);
-        order.push('session-logout');
-      });
-
-      await act(() => useAuthStore.getState().logout());
-
-      expect(order).toEqual(['push-unregister', 'session-logout']);
+      try {
+        expect(await getSecureItem('userToken')).toBe('fixture-old-access');
+        expect(await getSecureItem('refreshToken')).toBe('fixture-old-refresh');
+        mockUnregisterPushBeforeLogout.mockImplementationOnce(async () => {
+          // The facade deliberately hides the owner during logout, but the
+          // dedicated cleanup transport still has the old native credential.
+          expect(useAuthStore.getState()).toMatchObject({ isAuthenticated: false, userId: null });
+          expect(getSessionWriteMark()).toBe(mark);
+          expect(removeSecureItems).not.toHaveBeenCalled();
+          expect(await getSecureItem('userToken')).toBe('fixture-old-access');
+          expect(await getSecureItem('refreshToken')).toBe('fixture-old-refresh');
+          order.push('push-unregister');
+          return true;
+        });
+        logoutApi.mockImplementationOnce(async () => {
+          expect(useAuthStore.getState().isAuthenticated).toBe(false);
+          order.push('session-logout');
+        });
+        await act(() => useAuthStore.getState().logout());
+        expect(order).toEqual(['push-unregister', 'session-logout']);
+        expect(mockUnregisterPushBeforeLogout).toHaveBeenCalledTimes(1);
+        expect(removeSecureItems).toHaveBeenCalledWith(['userToken', 'refreshToken']);
+        expect(await getSecureItem('userToken')).toBeNull();
+        expect(await getSecureItem('refreshToken')).toBeNull();
+        expect(getSessionWriteMark()).toBeGreaterThan(mark);
+      } finally {
+        getSecureItem.mockResolvedValue(null);
+        removeSecureItems.mockResolvedValue(undefined);
+      }
     });
 
     it('clears auth state', async () => {
@@ -943,6 +1007,7 @@ describe('authStore', () => {
       Object.defineProperty(Platform, 'OS', { configurable: true, value: 'web' });
       useAuthStore.setState({ isAuthenticated: true, userId: '1' });
       logoutApi.mockRejectedValueOnce(new Error('server down')).mockResolvedValueOnce(undefined);
+      fetchAuthSessionIdentityApi.mockResolvedValueOnce('1');
 
       await act(async () => {
         expect(await useAuthStore.getState().logout()).toBe(false);
@@ -1021,4 +1086,134 @@ describe('authStore', () => {
       expect(setNewPasswordApi).toHaveBeenCalledWith('tok', 'newpass');
     });
   });
+});
+
+
+describe('#5357 credential publication scope', () => {
+  const { captureSettingsOwnerScope } = require('@/utils/settingsOwnerScope') as typeof import('@/utils/settingsOwnerScope');
+  const { isAuthTransitionBlocked } = require('@/utils/authTransition') as typeof import('@/utils/authTransition');
+  const sessionB = { token: 'fixture-B', refresh: 'fixture-B-refresh', id: 2, name: 'B', email: 'b@example.invalid', is_superuser: false };
+  const loginAsB = () => useAuthStore.getState().login('b@example.invalid', 'fixture-password');
+  const setOwnerA = () => useAuthStore.setState({ isAuthenticated: true, authReady: true, userId: '1' });
+
+  it('blocks existing and newly captured scopes through partial native token pair and owner publication', async () => {
+    setOwnerA();
+    const old = captureSettingsOwnerScope('1');
+    expect(old?.isCurrent()).toBe(true);
+    let releaseRefresh: () => void = () => undefined;
+    let releaseProfile: (value: null) => void = () => undefined;
+    loginApi.mockResolvedValueOnce({ ok: true, user: sessionB });
+    setSecureItem.mockResolvedValueOnce(undefined).mockImplementationOnce(() => new Promise<void>(resolve => { releaseRefresh = resolve; }));
+    fetchUserProfile.mockImplementationOnce(() => new Promise<null>(resolve => { releaseProfile = resolve; }));
+    const identities: Array<string | null> = [];
+    const unsubscribe = useAuthStore.subscribe(state => identities.push(state.userId));
+    const login = loginAsB();
+    expect(isAuthTransitionBlocked()).toBe(true);
+    expect(useAuthStore.getState()).toMatchObject({ isAuthenticated: false, userId: null, authReady: false });
+    expect(identities).toEqual([null]);
+    await flushPromises();
+    expect(setSecureItem).toHaveBeenCalledWith('userToken', sessionB.token);
+    expect(setSecureItem).toHaveBeenCalledWith('refreshToken', sessionB.refresh);
+    expect(old?.isCurrent()).toBe(false);
+    expect(captureSettingsOwnerScope('1')).toBeNull();
+    expect(captureSettingsOwnerScope('2')).toBeNull();
+    // The second issuing action cannot race cookie/credential publication.
+    await expect(loginAsB()).resolves.toMatchObject({ ok: false });
+    expect(loginApi).toHaveBeenCalledTimes(1);
+    releaseRefresh(); await flushPromises();
+    expect(fetchUserProfile).toHaveBeenCalledWith('2', expect.objectContaining({kind:'owner-publication', owner:'2'}));
+    expect(useAuthStore.getState().userId).toBeNull();
+    expect(useAuthStore.getState().isAuthenticated).toBe(false);
+    expect(captureSettingsOwnerScope('1')).toBeNull();
+    releaseProfile(null);
+    await expect(login).resolves.toEqual({ ok: true });
+    expect(captureSettingsOwnerScope('2')?.isCurrent()).toBe(true);
+    expect(identities).not.toContain('1');
+    expect(identities.at(-1)).toBe('2');
+    unsubscribe();
+    expect(old?.isCurrent()).toBe(false);
+    setSecureItem.mockResolvedValue(undefined);
+  });
+
+  it('blocks web old owner from before response body through profile; an ambiguous failure must prove actual owner', async () => {
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: 'web' });
+    setOwnerA();
+    const old = captureSettingsOwnerScope('1');
+    let finishLogin: (outcome: unknown) => void = () => undefined;
+    loginApi.mockReturnValueOnce(new Promise(resolve => { finishLogin = resolve; }));
+    const login = loginAsB(); await flushPromises();
+    expect(old?.isCurrent()).toBe(false);
+    expect(captureSettingsOwnerScope('1')).toBeNull();
+    // Cookie may already be B, although body failed and UI still says A.
+    fetchAuthSessionIdentityApi.mockResolvedValueOnce('2');
+    finishLogin({ ok: false, reason: 'network', message: 'fixture' });
+    await expect(login).resolves.toMatchObject({ ok: false });
+    expect(useAuthStore.getState().userId).toBeNull();
+    expect(isAuthTransitionBlocked()).toBe(true);
+    expect(captureSettingsOwnerScope('1')).toBeNull();
+    expect(captureSettingsOwnerScope('2')).toBeNull();
+    // A new explicitly authenticated session can prove and clear uncertainty.
+    loginApi.mockResolvedValueOnce({ ok: true, user: sessionB });
+    fetchUserProfile.mockResolvedValueOnce(null);
+    fetchAuthSessionIdentityApi.mockResolvedValue('2');
+    await expect(loginAsB()).resolves.toEqual({ ok: true });
+    expect(captureSettingsOwnerScope('2')?.isCurrent()).toBe(true);
+  });
+
+  it('web restore rejects different private principal instead of consulting cached old public profile', async () => {
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: 'web' });
+    setOwnerA();
+    getStorageBatch.mockResolvedValue({ userId: '1', userName: 'Old A' });
+    fetchAuthSessionIdentityApi.mockResolvedValue('2');
+    await useAuthStore.getState().checkAuthentication();
+    expect(fetchUserProfile).not.toHaveBeenCalled();
+    expect(useAuthStore.getState().userId).toBeNull();
+    expect(isAuthTransitionBlocked()).toBe(true);
+  });
+});
+
+
+test('#5357 cold native B token with A metadata never authorizes or loads A public profile', async () => {
+  const { captureSettingsOwnerScope } = require('@/utils/settingsOwnerScope') as typeof import('@/utils/settingsOwnerScope');
+  const { isAuthTransitionBlocked } = require('@/utils/authTransition') as typeof import('@/utils/authTransition');
+  getSecureItem.mockResolvedValue('fixture-token-B');
+  getStorageBatch.mockResolvedValue({ userId: '1', userName: 'Old A', isSuperuser: 'true' });
+  fetchAuthSessionIdentityApi.mockResolvedValue('2');
+  await useAuthStore.getState().checkAuthentication();
+  expect(fetchUserProfile).not.toHaveBeenCalled();
+  expect(useAuthStore.getState()).toMatchObject({ isAuthenticated: false, userId: null, isSuperuser: false });
+  expect(captureSettingsOwnerScope('1')).toBeNull();
+  expect(captureSettingsOwnerScope('2')).toBeNull();
+  expect(isAuthTransitionBlocked()).toBe(true);
+});
+
+test('#5357 offline native cached identity is display-only until private owner proof succeeds', async () => {
+  const { captureSettingsOwnerScope } = require('@/utils/settingsOwnerScope') as typeof import('@/utils/settingsOwnerScope');
+  getSecureItem.mockResolvedValue('fixture-token-A');
+  getStorageBatch.mockResolvedValue({ userId: '1', userName: 'Cached A', isSuperuser: 'true' });
+  fetchAuthSessionIdentityApi.mockRejectedValueOnce(new Error('offline fixture'));
+  await useAuthStore.getState().checkAuthentication();
+  expect(useAuthStore.getState()).toMatchObject({ isAuthenticated: false, userId: null, username: '', isSuperuser: false });
+  expect(removeStorageBatch).not.toHaveBeenCalled();
+  expect(captureSettingsOwnerScope('1')).toBeNull();
+  expect(fetchUserProfile).not.toHaveBeenCalled();
+  fetchAuthSessionIdentityApi.mockResolvedValue('1');
+  fetchUserProfile.mockResolvedValueOnce(null);
+  await useAuthStore.getState().checkAuthentication();
+  expect(captureSettingsOwnerScope('1')?.isCurrent()).toBe(true);
+});
+
+
+test.each([null, '2'] as const)('#5357 web no metadata: actual private principal %s controls guest readiness without adopting cookie owner', async actual => {
+  const { isAuthTransitionBlocked } = require('@/utils/authTransition') as typeof import('@/utils/authTransition');
+  const { catalogMarkerViewerKey, PENDING_MARKER_VIEWER } = require('@/hooks/map/useCatalogMarkerViewer') as typeof import('@/hooks/map/useCatalogMarkerViewer');
+  Object.defineProperty(Platform, 'OS', { configurable: true, value: 'web' });
+  getStorageBatch.mockResolvedValue({});
+  fetchAuthSessionIdentityApi.mockResolvedValue(actual);
+  await useAuthStore.getState().checkAuthentication();
+  expect(fetchAuthSessionIdentityApi).toHaveBeenCalledTimes(1);
+  expect(fetchUserProfile).not.toHaveBeenCalled();
+  expect(useAuthStore.getState()).toMatchObject({ authReady:true, isAuthenticated:false, userId:null });
+  expect(isAuthTransitionBlocked()).toBe(actual !== null);
+  expect(catalogMarkerViewerKey()).toBe(actual === null ? 'guest' : PENDING_MARKER_VIEWER);
 });

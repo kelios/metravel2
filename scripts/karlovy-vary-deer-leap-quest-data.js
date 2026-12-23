@@ -14,7 +14,7 @@ module.exports = [
             lng: 12.866981,
             duration_min: 165,
             difficulty: 'easy',
-            tags: ['citywalk', 'legend', 'history', 'architecture', 'spring', 'culture', 'food'],
+            tags: ['first-visit', 'citywalk', 'legend', 'history', 'architecture', 'spring', 'culture', 'food'],
             pet_friendly: true,
         },
         storage_key: 'quest_karlovy_vary_deer_leap_v1',

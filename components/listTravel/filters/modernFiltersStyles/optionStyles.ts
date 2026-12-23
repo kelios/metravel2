@@ -64,7 +64,8 @@ export const createOptionStyles = (ctx: StylesCtx) => {
         web: { flexShrink: 0, marginLeft: spacing.xs },
       }),
     },
-    checkbox: {
+    // Visual indicator only; the entire filter row is interactive.
+    filterCheckboxGlyph: {
       width: 20,
       height: 20,
       borderRadius: radii.sm,
@@ -74,7 +75,7 @@ export const createOptionStyles = (ctx: StylesCtx) => {
       justifyContent: 'center',
       backgroundColor: colors.surface,
     },
-    checkboxChecked: {
+    filterCheckboxGlyphChecked: {
       backgroundColor: colors.primary,
       borderColor: colors.primary,
     },

@@ -8,6 +8,7 @@ import { useThemedColors } from '@/hooks/useTheme';
 import { getPlaceLabel } from '@/utils/pluralize';
 import { translate as i18nT } from '@/i18n'
 import { MAP_ACTION_ICON } from '@/components/MapPage/mapActionIcons'
+import { MapRouteExportButtons } from '@/components/MapPage/MapRouteExportButtons'
 
 
 interface FiltersPanelFooterProps {
@@ -87,6 +88,7 @@ const FiltersPanelFooter: React.FC<FiltersPanelFooterProps> = ({
 
   return (
     <View style={styles.stickyFooter} testID="filters-panel-footer">
+      {mode === 'route' && routePointsLength >= 2 && <MapRouteExportButtons />}
       {routeHelperText ? (
         <Text style={styles.helperText}>{routeHelperText}</Text>
       ) : null}

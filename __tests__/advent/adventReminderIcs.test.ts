@@ -137,3 +137,39 @@ describe('AdventReminderButton (#3517)', () => {
     expect((await renderButton('2026-12-05')).queryByTestId('advent-reminder-next')).toBeNull()
   })
 })
+
+it('#4664 selected 18:00 floating time recomputes dates at exact cutoff and preserves default', () => {
+  const input = { ...base, todayIso: '2026-12-24', now: new Date(2026, 11, 24, 17, 59, 59), localTime: '18:00' }
+  expect(getAdventReminderSchedule(input)).toEqual({ startIso: '2026-12-24', lastIso: '2026-12-24', count: 1, localTime: '18:00' })
+  const ics = unfold(buildAdventReminderIcs(input)!)
+  expect(ics).toContain('DTSTART:20261224T180000')
+  expect(ics).toContain('DTEND:20261224T181500')
+  expect(ics).toContain('RRULE:FREQ=DAILY;UNTIL=20261224T235959')
+  expect(buildAdventReminderIcs({ ...input, now: new Date(2026, 11, 24, 18) })).toBeNull()
+  expect(buildAdventReminderIcs({ ...input, todayIso: '2026-12-25', now: new Date(2026, 11, 25) })).toBeNull()
+  expect(buildAdventReminderIcs({ ...input, localTime: '24:00' })).toBeNull()
+  const late = unfold(buildAdventReminderIcs({ ...input, localTime: '23:59' })!)
+  expect(late).toContain('DTEND:20261225T001400')
+})
+
+it('#4664 last-day guest may choose evening after default morning cutoff; no automatic download and hides at midnight', async () => {
+  const previous = Platform.OS
+  Object.defineProperty(Platform, 'OS', { configurable: true, value: 'web' })
+  jest.useFakeTimers()
+  jest.clearAllMocks()
+  const now = new Date(2026, 11, 24, 17, 59, 59)
+  jest.setSystemTime(now)
+  const screen = await render(createElement(AdventReminderButton, { doors: doorsWithBonus, todayIso: '2026-12-24', now, year: 2026, placement: 'next' }))
+  try {
+    expect(screen.queryByTestId('advent-reminder-next')).toBeNull()
+    await fireEvent.changeText(screen.getByTestId('advent-reminder-next-time'), '18:00')
+    expect(screen.getByTestId('advent-reminder-next-schedule').props.children).toContain('18:00')
+    expect(screen.getByTestId('advent-reminder-next')).toBeTruthy()
+    expect(downloadBlobOnWeb).not.toHaveBeenCalled()
+    await act(async () => { jest.advanceTimersByTime(1000) })
+    expect(screen.queryByTestId('advent-reminder-next')).toBeNull()
+    await act(async () => { jest.advanceTimersByTime(6 * 60 * 60 * 1000) })
+    expect(screen.queryByTestId('advent-reminder-next-time')).toBeNull()
+    expect(downloadBlobOnWeb).not.toHaveBeenCalled()
+  } finally { await screen.unmount(); jest.useRealTimers(); Object.defineProperty(Platform, 'OS', { configurable: true, value: previous }) }
+})

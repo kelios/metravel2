@@ -15,7 +15,7 @@ module.exports = [
             lng: -3.7038,
             duration_min: 120,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'citywalk', 'architecture', 'sculpture', 'palace', 'food'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'architecture', 'sculpture', 'palace', 'food'],
             pet_friendly: true,
         },
         storage_key: 'quest_madrid_oso_austrias_v1',

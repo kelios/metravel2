@@ -54,8 +54,10 @@ export const getTravelGoogleRouteMode = (
 export const buildTravelNavigatorUrl = (
   provider: TravelNavigatorProvider,
   waypoints: readonly RouteWaypoint[],
-  googleRouteMode: GoogleTravelRouteMode = 'driving',
+  routeMode: GoogleTravelRouteMode = 'driving',
 ): string | null => {
   if (!hasTravelRouteForNavigation(waypoints)) return null
-  return buildNavigatorUrl(provider, { waypoints: [...waypoints] }, { mode: provider === 'google' ? googleRouteMode : 'driving' })
+  // The article's confirmed walking mode applies to every provider. Unknown/mixed
+  // classifications retain the established driving default; no inferred cycling.
+  return buildNavigatorUrl(provider, { waypoints: [...waypoints] }, { mode: routeMode })
 }

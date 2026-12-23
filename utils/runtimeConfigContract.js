@@ -1,3 +1,5 @@
+const { classifyApiEndpoint } = require('./apiEndpointClassification')
+
 const ROUTING_API_KEY_CANDIDATES = [
   'EXPO_PUBLIC_ORS_API_KEY',
   'EXPO_PUBLIC_ROUTE_SERVICE_KEY',
@@ -39,16 +41,6 @@ const isLocalHost = (host) =>
   /^192\.168\./.test(host) ||
   /^10\./.test(host) ||
   /^172\.(1[6-9]|2\d|3[01])\./.test(host)
-
-const isLikelySelfProxyApiUrl = (parsed) => {
-  if (!parsed) return false
-  const host = String(parsed.hostname || '').trim().toLowerCase()
-  const port = String(parsed.port || '').trim()
-  return (
-    (host === 'localhost' || host === '127.0.0.1' || host === '::1') &&
-    (port === '8081' || port === '8082' || port === '8085' || port === '19006')
-  )
-}
 
 const isTruthyFlag = (value) => ['1', 'true'].includes(String(value || '').trim().toLowerCase())
 
@@ -227,7 +219,7 @@ const getRuntimeConfigDiagnosticsCore = (env = process.env, options = {}) => {
           severity: 'error',
           message: `EXPO_PUBLIC_API_URL must use http/https. Current protocol: ${parsed.protocol}`,
         })
-      } else if (isLikelySelfProxyApiUrl(parsed) && (platformOS === 'web' || isLocalApiEnabled(env))) {
+      } else if (classifyApiEndpoint(parsed) === 'metro-self-proxy' && (platformOS === 'web' || isLocalApiEnabled(env))) {
         diagnostics.push({
           code: 'API_URL_SELF_PROXY',
           severity: 'error',

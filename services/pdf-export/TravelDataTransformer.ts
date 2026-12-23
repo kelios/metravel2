@@ -14,6 +14,8 @@ import { sanitizeRichTextForPdf } from '@/utils/sanitizeRichText';
 import { toInertHtml } from '@/utils/inertHtml';
 import { getAttribute, removeAttribute, rewriteStartTags, setAttribute } from '@/utils/htmlTokens';
 import { buildDescriptionImageAspects, buildGalleryAspectsById } from './utils/imageAspects';
+import { currentPdfMediaOrigin, normalizeLegacyPdfMediaSource } from './utils/legacyPdfMediaSource';
+import { isFirstPartyPrintMediaHost } from '@/utils/printMediaHost';
 import { translate as i18nT, translatePlural } from '@/i18n'
 
 const INLINE_CLASS_STYLE_TAGS = ['p', 'div', 'section', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'img', 'figure'] as const
@@ -360,85 +362,15 @@ export class TravelDataTransformer {
    * Чужие URL параметров не получают.
    */
   private buildSafeImageUrl(url?: string | null, width: number = PRINT_IMAGE_INLINE_WIDTH): string {
-    if (!url) return PLACEHOLDER_IMAGE;
-    const trimmed = String(url).trim();
-    if (!trimmed) return PLACEHOLDER_IMAGE;
-    if (trimmed.startsWith('data:')) return trimmed;
-    if (this.isLocalUrl(trimmed)) return trimmed;
-    if (/^https?:\/\/images\.weserv\.nl\//i.test(trimmed)) {
-      return trimmed;
+    const source = normalizeLegacyPdfMediaSource(url, currentPdfMediaOrigin());
+    if (!source) return PLACEHOLDER_IMAGE;
+    if (source.kind === 'local') return source.url;
+    const { parsed } = source;
+    if (isFirstPartyPrintMediaHost(parsed.hostname, parsed.host, { developmentOrigin: currentPdfMediaOrigin(), allowLegacyPdfApi: true })) {
+      parsed.protocol = 'https:';
+      return buildPrintImageUrl(parsed.toString(), width);
     }
-    // Протокол-относительные URL
-    if (trimmed.startsWith('//')) {
-      return this.buildSafeImageUrl(`https:${trimmed}`, width);
-    }
-    // Относительные пути ("/storage/...") и ресурсы текущего домена считаем безопасными.
-    // Достроенный URL идёт тем же путём, что и абсолютный, — иначе он уходил бы в печать
-    // вообще без `w`, а такой запрос прокси обслуживает мастером целиком (#1161).
-    if (trimmed.startsWith('/')) {
-      const origin =
-        typeof window !== 'undefined' && window.location?.origin
-          ? window.location.origin
-          : 'https://metravel.by';
-      return this.buildSafeImageUrl(`${origin}${trimmed}`, width);
-    }
-
-    // Если это относительный путь без протокола и без ведущего '/',
-    // считаем его путём на нашем домене (часто приходит из CMS как `uploads/...` или `storage/...`).
-    // Пример: `uploads/photo.jpg` -> `https://metravel.by/uploads/photo.jpg`
-    if (!/^https?:\/\//i.test(trimmed) && !trimmed.includes('://')) {
-      return this.buildSafeImageUrl(`https://metravel.by/${trimmed.replace(/^\/+/, '')}`, width);
-    }
-
-    // Если URL указывает на локальную сеть (dev backend), он будет недоступен в печати/PDF.
-    // Переписываем origin на продовый домен, сохраняя path + query.
-    try {
-      const parsed = new URL(trimmed);
-      const host = parsed.hostname.toLowerCase();
-      const hostWithPort = parsed.host.toLowerCase();
-      const isLocalhost = host === 'localhost' || host === '127.0.0.1';
-      const isPrivateV4 =
-        /^192\.168\./.test(host) ||
-        /^10\./.test(host) ||
-        /^172\.(1[6-9]|2\d|3[0-1])\./.test(host);
-
-      if (isLocalhost || isPrivateV4) {
-        const rewritten = new URL(trimmed);
-        rewritten.protocol = 'https:';
-        rewritten.host = 'metravel.by';
-        return this.buildSafeImageUrl(rewritten.toString(), width);
-      }
-
-      if (this.isFirstPartyMetravelHost(host, hostWithPort)) {
-        parsed.protocol = 'https:';
-        return buildPrintImageUrl(parsed.toString(), width);
-      }
-    } catch {
-      // ignore URL parse errors
-    }
-
-    // #1163: чужая картинка отдаётся как есть — сторонний ресайзер `images.weserv.nl`
-    // из пути печати убран. Своя уже вернулась выше через собственный прокси.
-    return /^https?:\/\//i.test(trimmed) ? trimmed : PLACEHOLDER_IMAGE;
-  }
-
-  private isLocalUrl(url: string): boolean {
-    const lower = url.toLowerCase();
-    // Оставляем только blob:-URL как локальные (их нельзя безопасно проксировать)
-    return lower.startsWith('blob:');
-  }
-
-  private isFirstPartyMetravelHost(host: string, hostWithPort: string): boolean {
-    if (host === 'metravel.by' || host === 'cdn.metravel.by' || host === 'api.metravel.by') {
-      return true;
-    }
-
-    try {
-      const configured = typeof window !== 'undefined' ? window.location?.host?.toLowerCase() : '';
-      return Boolean(configured) && hostWithPort === configured;
-    } catch {
-      return false;
-    }
+    return source.url;
   }
 
   private sanitizeInlineStyles(html: string): string {

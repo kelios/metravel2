@@ -14,7 +14,7 @@ module.exports = [
             lng: 31.2795,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'citywalk', 'architecture', 'culture', 'unesco', 'river', 'food'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'architecture', 'culture', 'unesco', 'river', 'food'],
             pet_friendly: true,
         },
         storage_key: 'quest_veliky_novgorod_sadko_v1',

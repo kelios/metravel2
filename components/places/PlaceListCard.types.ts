@@ -42,6 +42,7 @@ export type PlaceListCardProps = {
   onCopyCoord?: () => void
   onShare?: () => void
   mapActions?: ActionChip[]
+  preferNavigator?: boolean
   inlineActions?: ActionChip[]
   /**
    * Действия над объектом карточки (правка, удаление): пункты «⋯» на любой раскладке,

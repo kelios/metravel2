@@ -23,7 +23,7 @@ module.exports = [
             lng: 12.339909,
             duration_min: 120,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'citywalk', 'architecture', 'sculpture', 'culture'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'architecture', 'sculpture', 'culture'],
             pet_friendly: true,
         },
         storage_key: 'quest_venice_lion_of_saint_mark_v1',

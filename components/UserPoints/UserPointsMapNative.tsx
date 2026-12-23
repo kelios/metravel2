@@ -5,7 +5,8 @@ import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { useThemedColors } from '@/hooks/useTheme';
 
 import type { UserPointsMapProps } from './UserPointsMap';
-import { buildUserPointsTravelData, getUserPointsCenter, normalizeUserPoints } from './userPointsMapData';
+import { nearestWorldLongitude, wrappedBoundsReference, wrapLongitude } from '@/utils/circularLongitude';
+import { buildUserPointsTravelData, getUserPointsCenter, getUserPointsFocusBounds, normalizeUserPoints } from './userPointsMapData';
 
 // На native переиспользуем рабочий WebView+Leaflet стек экрана /map
 // (components/MapPage/Map → Map.ios, который Map.android ре-экспортирует).
@@ -43,20 +44,22 @@ export const UserPointsMapNative: React.FC<UserPointsMapProps> = ({
 
   const safePoints = React.useMemo(() => normalizeUserPoints(points), [points]);
 
+  const hasRouteLine = (routeLines ?? []).some(route => Array.isArray(route?.line) && route.line.length >= 2);
+  const wrapReference = React.useMemo(() => hasRouteLine ? undefined : wrappedBoundsReference(getUserPointsFocusBounds(safePoints, 1)), [hasRouteLine, safePoints]);
   const travelData = React.useMemo(() => buildUserPointsTravelData(safePoints), [safePoints]);
 
   const mapCenter = React.useMemo(() => {
-    const c = getUserPointsCenter(center ?? initialView, safePoints) ?? NATIVE_WORLD_VIEW_CENTER;
+    const c = getUserPointsCenter(center ?? initialView, safePoints, !hasRouteLine) ?? NATIVE_WORLD_VIEW_CENTER;
     return { latitude: c.lat, longitude: c.lng };
-  }, [center, initialView, safePoints]);
+  }, [center, initialView, hasRouteLine, safePoints]);
 
   const activeCoordinates = React.useMemo(() => {
     const activeId = Number(activePointId);
     if (!Number.isFinite(activeId)) return null;
     const target = safePoints.find((p: any) => Number(p?.id) === activeId);
     if (!target) return null;
-    return { latitude: target.latitude, longitude: target.longitude };
-  }, [activePointId, safePoints]);
+    return { latitude: target.latitude, longitude: wrapReference === undefined ? target.longitude : nearestWorldLongitude(target.longitude, wrapReference) };
+  }, [activePointId, safePoints, wrapReference]);
 
   const routePoints = React.useMemo<[number, number][]>(() => {
     const first = (routeLines ?? []).find((r) => Array.isArray(r?.line) && r.line.length >= 2);
@@ -77,7 +80,7 @@ export const UserPointsMapNative: React.FC<UserPointsMapProps> = ({
   const handleMapClick = React.useCallback(
     (lng: number, lat: number) => {
       if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
-      onMapPress?.({ lat, lng });
+      onMapPress?.({ lat, lng: wrapLongitude(lng) });
     },
     [onMapPress]
   );
@@ -91,6 +94,7 @@ export const UserPointsMapNative: React.FC<UserPointsMapProps> = ({
       <MapPageNativeMap
         travel={{ data: travelData }}
         pointsOnly
+        personalDisplayLongitudeReference={routePoints.length < 2 ? wrapReference : undefined}
         coordinates={activeCoordinates ?? mapCenter}
         routePoints={routePoints}
         fullRouteCoords={routePoints}

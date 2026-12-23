@@ -41,7 +41,7 @@ module.exports = [
             lng: 28.968,
             duration_min: 180,
             difficulty: 'easy',
-            tags: ['nature', 'history', 'religion', 'legend', 'hiking', 'culture', 'food'],
+            tags: ['first-visit', 'nature', 'history', 'religion', 'legend', 'hiking', 'culture', 'food'],
         },
         storage_key: 'quest_orheiul_vechi_rock_monastery_v1',
         intro: {

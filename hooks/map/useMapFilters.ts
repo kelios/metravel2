@@ -14,7 +14,7 @@ import { useLocaleRevision } from '@/i18n/useLocaleRevision'
 import { resolveMapCategorySelection, type MapCategoryDictionaryState } from '@/utils/mapCategorySelection'
 import { normalizePlaceRequestId } from '@/utils/placeRequestCreateIntent';
 import { isPlaceRequestsPilotEnabled } from '@/utils/placeRequestsConfig';
-import { isMapUrlSyncPath, readMapUrlState, type MapUrlState } from './useMapUrlStateSync';
+import { isMapUrlSyncPath, readMapUrlState, repairMapUrlRadius, type MapUrlState } from './useMapUrlStateSync';
 
 
 export interface FiltersData {
@@ -29,6 +29,7 @@ export interface FiltersData {
    */
   categoryTravelAddress: MapPointCategory[];
   categoryDictionaryState?: MapCategoryDictionaryState;
+  staleUrlCategoryIds?: string[];
   radius: { id: string; name: string }[];
   address: string;
 }
@@ -112,6 +113,7 @@ export function resolveMapPointCategoryDictionary(
 export interface UseMapFiltersOptions {
   initialCategories?: string[];
   initialRadius?: string;
+  initialRadiusToken?: string;
   /** #3567: текст «Что ищем» из адреса (`search`); localStorage его не хранит. */
   initialSearchQuery?: string;
   /** Только открытая web-карта читает адрес при переходах без размонтирования. */
@@ -126,13 +128,15 @@ export interface UseMapFiltersOptions {
 export function useMapFilters({
   initialCategories,
   initialRadius,
+  initialRadiusToken,
   initialSearchQuery,
   syncIncomingUrl,
 }: UseMapFiltersOptions = {}) {
   const webStorage = useMemo(() => getWebStorage(), []);
   const locale = useLocaleRevision();
-  const incomingRouterKey = JSON.stringify([initialRadius, initialSearchQuery, initialCategories]);
+  const incomingRouterKey = JSON.stringify([initialRadius, initialRadiusToken, initialSearchQuery, initialCategories]);
   const appliedRouterKey = useRef<string | null>(null);
+  const [urlCategoryTokens, setUrlCategoryTokens] = useState(initialCategories ?? []);
   const [restoredUrlState, setRestoredUrlState] = useState<MapUrlState | null>(null);
 
   const [filters, setFilters] = useState<FiltersData>({
@@ -176,9 +180,9 @@ export function useMapFilters({
       const { pathname, search } = window.location;
       const params = new URLSearchParams(search);
       const placeRequestId = isPlaceRequestsPilotEnabled() ? normalizePlaceRequestId(params.get('place_request_id')) : null;
-      setRestoredUrlState(isMapUrlSyncPath(pathname) && !placeRequestId
-        ? readMapUrlState(params)
-        : null);
+      const isMap = isMapUrlSyncPath(pathname) && !placeRequestId;
+      if (isMap && params.has('radius')) repairMapUrlRadius(params.get('radius')!);
+      setRestoredUrlState(isMap ? readMapUrlState(params) : null);
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
@@ -189,6 +193,7 @@ export function useMapFilters({
       appliedRouterKey.current = null;
       return;
     }
+    if (!restoredUrlState && initialRadiusToken !== undefined) repairMapUrlRadius(initialRadiusToken);
     if (!restoredUrlState && appliedRouterKey.current === incomingRouterKey) return;
     appliedRouterKey.current = incomingRouterKey;
 
@@ -202,6 +207,7 @@ export function useMapFilters({
     };
     if (restoredUrlState) setRestoredUrlState(null);
     if (!radius && !search && !categories) return;
+    setUrlCategoryTokens(categories ?? []);
     const tokens = resolveMapCategorySelection(categories, filters.categoryTravelAddress).tokens;
     setFilterValues((previous) => {
       const nextRadius = radius ?? previous.radius;
@@ -211,7 +217,7 @@ export function useMapFilters({
       if (nextRadius === previous.radius && nextSearch === previous.searchQuery && sameTypes) return previous;
       return { ...previous, radius: nextRadius, searchQuery: nextSearch, categoryTravelAddress: tokens };
     });
-  }, [filters.categoryTravelAddress, incomingRouterKey, initialCategories, initialRadius, initialSearchQuery, restoredUrlState, syncIncomingUrl]);
+  }, [filters.categoryTravelAddress, incomingRouterKey, initialCategories, initialRadius, initialRadiusToken, initialSearchQuery, restoredUrlState, syncIncomingUrl]);
 
   // Загрузка фильтров с сервера; подписи словаря зависят от языка (#3864), поэтому
   // смена языка перезапрашивает его, а выбор остаётся на тех же русских ключах.
@@ -269,6 +275,9 @@ export function useMapFilters({
 
   const handleFilterChange = useCallback(
     <K extends keyof MapFilterValues>(field: K, value: MapFilterValues[K]) => {
+      if (field === 'categoryTravelAddress' && Array.isArray(value)) {
+        setUrlCategoryTokens(previous => previous.filter(token => (value as string[]).includes(token)));
+      }
       setFilterValues((prev) => ({ ...prev, [field]: value }));
     },
     []
@@ -307,11 +316,24 @@ export function useMapFilters({
   );
 
   const resetFilters = useCallback(() => {
+    setUrlCategoryTokens([]);
     setFilterValues(DEFAULT_FILTER_VALUES);
   }, []);
 
+  // Classify only numeric tokens originating in the URL and only after the
+  // authoritative dictionary has loaded. Keep them applied until explicit removal.
+  const filtersWithStaleUrlCategories = useMemo(() => {
+    const unresolved = new Set(resolveMapCategorySelection(
+      filterValues.categoryTravelAddress, filters.categoryTravelAddress,
+    ).unresolvedTokens);
+    const staleUrlCategoryIds = !isLoading && filters.categoryDictionaryState === 'ready'
+      ? [...new Set(urlCategoryTokens)].filter(token => /^\d+$/.test(token) && unresolved.has(token))
+      : [];
+    return { ...filters, staleUrlCategoryIds };
+  }, [filterValues.categoryTravelAddress, filters, isLoading, urlCategoryTokens]);
+
   return useMemo(() => ({
-    filters,
+    filters: filtersWithStaleUrlCategories,
     filterValues,
     isLoading,
     error,
@@ -319,7 +341,7 @@ export function useMapFilters({
     handleFilterChangeForPanel,
     resetFilters,
   }), [
-    filters,
+    filtersWithStaleUrlCategories,
     filterValues,
     isLoading,
     error,

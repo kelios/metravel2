@@ -16,7 +16,7 @@ module.exports = [
             lng: 41.6410,
             duration_min: 120,
             difficulty: 'easy',
-            tags: ['legend', 'sea', 'citywalk', 'culture', 'history'],
+            tags: ['first-visit', 'legend', 'sea', 'citywalk', 'culture', 'history'],
             pet_friendly: true,
         },
         storage_key: 'quest_batumi_golden_fleece_v1',

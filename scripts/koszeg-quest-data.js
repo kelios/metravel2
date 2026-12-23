@@ -31,7 +31,7 @@ module.exports = [
             lng: 16.542865,
             duration_min: 120,
             difficulty: 'easy',
-            tags: ['citywalk', 'history', 'legend', 'castle', 'architecture', 'wine', 'culture'],
+            tags: ['first-visit', 'citywalk', 'history', 'legend', 'castle', 'architecture', 'wine', 'culture'],
             pet_friendly: true,
         },
         storage_key: 'quest_koszeg_jurisics_siege_v1',

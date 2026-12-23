@@ -1,3 +1,4 @@
+import { catalogBadgeTier } from '@/api/badgeTier';
 // DTO adapters and pure domain normalizers for the achievements API.
 
 import { translate as i18nT } from '@/i18n';
@@ -151,17 +152,7 @@ export interface GrantResponseDto {
 
 // ── Мапперы DTO → домен ─────────────────────────────────────────────────────
 
-const TIERS: readonly BadgeTier[] = [
-  'none',
-  'bronze',
-  'silver',
-  'gold',
-  'platinum',
-  'legendary',
-];
 
-const normalizeTier = (raw: string | null | undefined): BadgeTier =>
-  TIERS.includes(raw as BadgeTier) ? (raw as BadgeTier) : 'none';
 
 export const mapBadge = (dto: BadgeDto): Badge => ({
   id: dto.id,
@@ -172,7 +163,7 @@ export const mapBadge = (dto: BadgeDto): Badge => ({
   categorySlug: dto.category?.slug ?? 'other',
   categoryName: dto.category?.name ?? i18nT('achievements:api.achievements.badgeCategoryFallback'),
   categoryIcon: dto.category?.icon ?? null,
-  tier: normalizeTier(dto.tier),
+  tier: catalogBadgeTier(dto.tier),
   // Бэк отдаёт '' когда картинки нет — нормализуем в null (BadgeMedal рисует фолбэк).
   imageUrl: dto.image_url ? dto.image_url : null,
   imageStatus: dto.image_status ?? null,

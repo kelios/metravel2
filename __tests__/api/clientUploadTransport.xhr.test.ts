@@ -24,6 +24,7 @@ class FakeXhr {
   responseText = ''
   withCredentials = false
   aborted = false
+  sent = 0
   headers: Record<string, string> = {}
   constructor() {
     FakeXhr.instances.push(this)
@@ -32,7 +33,7 @@ class FakeXhr {
   setRequestHeader(key: string, value: string) {
     this.headers[key] = value
   }
-  send() {}
+  send() { this.sent++ }
   abort() {
     this.aborted = true
     this.onabort?.()
@@ -148,6 +149,53 @@ describe('sendXhrUpload', () => {
     const error = await pending.catch((reason: unknown) => reason)
     expect(error).toBeInstanceOf(UploadTransportError)
     expect(error).toMatchObject({ reason: 'network' })
+  })
+
+  it('reports cancellation before and after the actual send, and ignores late completion', async () => {
+    const before = new AbortController(); before.abort()
+    const dispatched = jest.fn()
+    await expect(sendXhrUpload(request({ signal: before.signal, beforeDispatch: dispatched })))
+      .rejects.toMatchObject({ name: 'AbortError', dispatched: false })
+    expect(lastXhr().sent).toBe(0)
+    expect(dispatched).not.toHaveBeenCalled()
+    const after = new AbortController()
+    const progress = jest.fn()
+    const pending = sendXhrUpload(request({ signal: after.signal, beforeDispatch: dispatched, onProgress: progress }))
+    const xhr = lastXhr(); expect(xhr.sent).toBe(1)
+    after.abort(); xhr.progress(100); xhr.respond(201)
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError', dispatched: true })
+    expect(dispatched).toHaveBeenCalledTimes(1)
+    expect(progress).not.toHaveBeenCalled()
+    expect(xhr.aborted).toBe(true)
+    expect(jest.getTimerCount()).toBe(0)
+  })
+
+  it('checks scope after a synchronous dispatch notification and never sends after retirement', async () => {
+    let current = true
+    const assertCurrent = () => { if (!current) throw Object.assign(new Error('retired'), { name: 'AbortError' }) }
+    const beforeDispatch = jest.fn(() => { current = false })
+    await expect(sendXhrUpload(request({ assertCurrent, beforeDispatch }))).rejects.toMatchObject({ name: 'AbortError' })
+    expect(beforeDispatch).toHaveBeenCalledTimes(1)
+    expect(lastXhr().sent).toBe(0)
+    expect(jest.getTimerCount()).toBe(0)
+  })
+
+  it('a stale response cannot publish progress/result, and zero retries sends once', async () => {
+    let current = true
+    const assertCurrent = () => { if (!current) throw Object.assign(new Error('retired'), { name: 'AbortError' }) }
+    const beforeDispatch = jest.fn()
+    const onProgress = jest.fn()
+    const first = sendXhrUploadWithTransientRetry(request({ assertCurrent, beforeDispatch, onProgress }), 0)
+    const xhr = lastXhr(); current = false; xhr.progress(15); xhr.respond(201)
+    await expect(first).rejects.toMatchObject({ name: 'AbortError' })
+    expect(onProgress).not.toHaveBeenCalled()
+    expect(beforeDispatch).toHaveBeenCalledTimes(1)
+    current = true
+    const second = sendXhrUploadWithTransientRetry(request({ assertCurrent, beforeDispatch }), 0)
+    lastXhr().respond(503)
+    await expect(second).resolves.toMatchObject({ status: 503 })
+    expect(FakeXhr.instances).toHaveLength(2)
+    expect(beforeDispatch).toHaveBeenCalledTimes(2)
   })
 
   it('retries a transient 503 exactly once', async () => {
