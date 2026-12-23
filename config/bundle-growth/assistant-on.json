@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "build_run_id": "65f6e1da96c0528ba8d0861e12e81fa8",
-  "sha": "82e9a2f0dc9b0a23ae5fc86391d3903467ce0bd5",
+  "build_run_id": "0e4509fb93b063fff6f213eb155cd92b",
+  "sha": "7483efad70cded933cc773c47d3288f17b88a8c2",
   "dirty": false,
-  "generated_at": "2026-12-23T20:06:21.893Z",
+  "generated_at": "2026-12-23T21:31:51.457Z",
   "config": {
     "fingerprint": "3ee4d058e449d3b542f78feff9f9c25e6e137edea41ea7e5a50281c1c464fe81"
   },
@@ -949,14 +949,14 @@
         }
       },
       "TripPlanPeoplePanel": {
-        "raw": 53229,
-        "gzip": 15622,
-        "brotli": 13500,
+        "raw": 53434,
+        "gzip": 15720,
+        "brotli": 13574,
         "files": {
-          "TripPlanPeoplePanel-3be52f182719d7fd.js": {
-            "raw": 53229,
-            "gzip": 15622,
-            "brotli": 13500
+          "TripPlanPeoplePanel-ff386f4ab4fb189c.js": {
+            "raw": 53434,
+            "gzip": 15720,
+            "brotli": 13574
           }
         }
       },
@@ -1147,15 +1147,10 @@
         }
       },
       "[slug]": {
-        "raw": 260139,
-        "gzip": 76521,
-        "brotli": 63983,
+        "raw": 260177,
+        "gzip": 76535,
+        "brotli": 63954,
         "files": {
-          "[slug]-356e745d510edc5a.js": {
-            "raw": 124278,
-            "gzip": 35134,
-            "brotli": 29398
-          },
           "[slug]-58dde43377281325.js": {
             "raw": 135444,
             "gzip": 41081,
@@ -1165,6 +1160,11 @@
             "raw": 417,
             "gzip": 306,
             "brotli": 240
+          },
+          "[slug]-ca0d6e6af14715bc.js": {
+            "raw": 124316,
+            "gzip": 35148,
+            "brotli": 29369
           }
         }
       },
@@ -1185,7 +1185,7 @@
         "gzip": 11863,
         "brotli": 10336,
         "files": {
-          "__expo-metro-runtime-f3a135f3f9f37513.js": {
+          "__expo-metro-runtime-1917ece3b0263864.js": {
             "raw": 26915,
             "gzip": 11863,
             "brotli": 10336
@@ -2045,14 +2045,14 @@
         }
       },
       "__shared-e0de53838de2f91a": {
-        "raw": 117862,
-        "gzip": 33295,
-        "brotli": 29013,
+        "raw": 117901,
+        "gzip": 33306,
+        "brotli": 29030,
         "files": {
-          "__shared-e0de53838de2f91a-7dec41bbf8e536a7.js": {
-            "raw": 117862,
-            "gzip": 33295,
-            "brotli": 29013
+          "__shared-e0de53838de2f91a-06c39e83c3c6e826.js": {
+            "raw": 117901,
+            "gzip": 33306,
+            "brotli": 29030
           }
         }
       },
@@ -2213,14 +2213,14 @@
         }
       },
       "__shared-f4c106915c08ba59": {
-        "raw": 75731,
-        "gzip": 24166,
-        "brotli": 20683,
+        "raw": 75749,
+        "gzip": 24173,
+        "brotli": 20663,
         "files": {
-          "__shared-f4c106915c08ba59-6abf174e03f9ee0d.js": {
-            "raw": 75731,
-            "gzip": 24166,
-            "brotli": 20683
+          "__shared-f4c106915c08ba59-97deb2616687ed00.js": {
+            "raw": 75749,
+            "gzip": 24173,
+            "brotli": 20663
           }
         }
       },
@@ -3392,14 +3392,14 @@
         }
       },
       "roulette": {
-        "raw": 33749,
-        "gzip": 10653,
-        "brotli": 9314,
+        "raw": 33841,
+        "gzip": 10670,
+        "brotli": 9336,
         "files": {
-          "roulette-9f327eac7cc9c19b.js": {
-            "raw": 33749,
-            "gzip": 10653,
-            "brotli": 9314
+          "roulette-cf98b22e018d95e9.js": {
+            "raw": 33841,
+            "gzip": 10670,
+            "brotli": 9336
           }
         }
       },
@@ -4054,10 +4054,10 @@
         "gzip": 3742,
         "brotli": 3139
       },
-      "TripPlanPeoplePanel-3be52f182719d7fd.js": {
-        "raw": 53252,
-        "gzip": 15644,
-        "brotli": 13513
+      "TripPlanPeoplePanel-ff386f4ab4fb189c.js": {
+        "raw": 53457,
+        "gzip": 15739,
+        "brotli": 13604
       },
       "TripRatingPanel-50c13c00b37afb67.js": {
         "raw": 8098,
@@ -4154,11 +4154,6 @@
         "gzip": 13971,
         "brotli": 11986
       },
-      "[slug]-356e745d510edc5a.js": {
-        "raw": 124407,
-        "gzip": 35200,
-        "brotli": 29431
-      },
       "[slug]-58dde43377281325.js": {
         "raw": 135557,
         "gzip": 41124,
@@ -4169,12 +4164,17 @@
         "gzip": 323,
         "brotli": 260
       },
+      "[slug]-ca0d6e6af14715bc.js": {
+        "raw": 124445,
+        "gzip": 35216,
+        "brotli": 29420
+      },
       "[theme]-075f5d98618b5e57.js": {
         "raw": 386,
         "gzip": 303,
         "brotli": 238
       },
-      "__expo-metro-runtime-f3a135f3f9f37513.js": {
+      "__expo-metro-runtime-1917ece3b0263864.js": {
         "raw": 26915,
         "gzip": 11863,
         "brotli": 10336
@@ -4534,10 +4534,10 @@
         "gzip": 51187,
         "brotli": 42520
       },
-      "__shared-e0de53838de2f91a-7dec41bbf8e536a7.js": {
-        "raw": 117897,
-        "gzip": 33321,
-        "brotli": 29045
+      "__shared-e0de53838de2f91a-06c39e83c3c6e826.js": {
+        "raw": 117936,
+        "gzip": 33332,
+        "brotli": 29073
       },
       "__shared-e0f76b7cb0bbc6ff-35227369a4246c77.js": {
         "raw": 26641,
@@ -4604,10 +4604,10 @@
         "gzip": 2733,
         "brotli": 2417
       },
-      "__shared-f4c106915c08ba59-6abf174e03f9ee0d.js": {
-        "raw": 75767,
-        "gzip": 24199,
-        "brotli": 20708
+      "__shared-f4c106915c08ba59-97deb2616687ed00.js": {
+        "raw": 75785,
+        "gzip": 24206,
+        "brotli": 20686
       },
       "__shared-f657ab1edafb0d05-790110cbdbcf3b52.js": {
         "raw": 6575,
@@ -5104,10 +5104,10 @@
         "gzip": 2295,
         "brotli": 1986
       },
-      "roulette-9f327eac7cc9c19b.js": {
-        "raw": 33772,
-        "gzip": 10672,
-        "brotli": 9330
+      "roulette-cf98b22e018d95e9.js": {
+        "raw": 33864,
+        "gzip": 10689,
+        "brotli": 9325
       },
       "routeSkipTarget-b3a1309563406ace.js": {
         "raw": 980,
@@ -5221,14 +5221,14 @@
       }
     },
     "total": {
-      "raw": 14670883,
-      "gzip": 4348634,
-      "brotli": 3531612
+      "raw": 14671275,
+      "gzip": 4348780,
+      "brotli": 3531693
     },
     "all": {
-      "raw": 16836154,
-      "gzip": 5019302,
-      "brotli": 4086281,
+      "raw": 16836546,
+      "gzip": 5019448,
+      "brotli": 4086362,
       "files": 310
     },
     "deferred": {
@@ -5239,9 +5239,9 @@
     "eager": {
       "status": "complete",
       "source": "html_routes",
-      "raw": 3008663,
-      "gzip": 884557,
-      "brotli": 732037,
+      "raw": 3008720,
+      "gzip": 884575,
+      "brotli": 732043,
       "route": "profile/index.html",
       "requests": 32,
       "requests_route": "profile.html",
@@ -5884,58 +5884,58 @@
           "missing_files": []
         },
         "books/[slug].html": {
-          "raw": 2043561,
-          "gzip": 562928,
-          "brotli": 456426,
+          "raw": 2043599,
+          "gzip": 562944,
+          "brotli": 456415,
           "requests": 11,
           "missing_files": []
         },
         "books/belarus-by-the-water.html": {
-          "raw": 2043561,
-          "gzip": 562928,
-          "brotli": 456426,
+          "raw": 2043599,
+          "gzip": 562944,
+          "brotli": 456415,
           "requests": 11,
           "missing_files": []
         },
         "books/belarus-fantasy.html": {
-          "raw": 2043561,
-          "gzip": 562928,
-          "brotli": 456426,
+          "raw": 2043599,
+          "gzip": 562944,
+          "brotli": 456415,
           "requests": 11,
           "missing_files": []
         },
         "books/belarus-follow-the-towers.html": {
-          "raw": 2043561,
-          "gzip": 562928,
-          "brotli": 456426,
+          "raw": 2043599,
+          "gzip": 562944,
+          "brotli": 456415,
           "requests": 11,
           "missing_files": []
         },
         "books/belarus-graphic.html": {
-          "raw": 2043561,
-          "gzip": 562928,
-          "brotli": 456426,
+          "raw": 2043599,
+          "gzip": 562944,
+          "brotli": 456415,
           "requests": 11,
           "missing_files": []
         },
         "books/belarus-photo.html": {
-          "raw": 2043561,
-          "gzip": 562928,
-          "brotli": 456426,
+          "raw": 2043599,
+          "gzip": 562944,
+          "brotli": 456415,
           "requests": 11,
           "missing_files": []
         },
         "books/belarus-quests-1.html": {
-          "raw": 2043561,
-          "gzip": 562928,
-          "brotli": 456426,
+          "raw": 2043599,
+          "gzip": 562944,
+          "brotli": 456415,
           "requests": 11,
           "missing_files": []
         },
         "books/belarus.html": {
-          "raw": 2043561,
-          "gzip": 562928,
-          "brotli": 456426,
+          "raw": 2043599,
+          "gzip": 562944,
+          "brotli": 456415,
           "requests": 11,
           "missing_files": []
         },
@@ -5947,58 +5947,58 @@
           "missing_files": []
         },
         "books/krakow-museum-passport.html": {
-          "raw": 2043561,
-          "gzip": 562928,
-          "brotli": 456426,
+          "raw": 2043599,
+          "gzip": 562944,
+          "brotli": 456415,
           "requests": 11,
           "missing_files": []
         },
         "books/poland-castles.html": {
-          "raw": 2043561,
-          "gzip": 562928,
-          "brotli": 456426,
+          "raw": 2043599,
+          "gzip": 562944,
+          "brotli": 456415,
           "requests": 11,
           "missing_files": []
         },
         "books/poland-fantasy.html": {
-          "raw": 2043561,
-          "gzip": 562928,
-          "brotli": 456426,
+          "raw": 2043599,
+          "gzip": 562944,
+          "brotli": 456415,
           "requests": 11,
           "missing_files": []
         },
         "books/poland-graphic.html": {
-          "raw": 2043561,
-          "gzip": 562928,
-          "brotli": 456426,
+          "raw": 2043599,
+          "gzip": 562944,
+          "brotli": 456415,
           "requests": 11,
           "missing_files": []
         },
         "books/poland-mountains.html": {
-          "raw": 2043561,
-          "gzip": 562928,
-          "brotli": 456426,
+          "raw": 2043599,
+          "gzip": 562944,
+          "brotli": 456415,
           "requests": 11,
           "missing_files": []
         },
         "books/poland-photo.html": {
-          "raw": 2043561,
-          "gzip": 562928,
-          "brotli": 456426,
+          "raw": 2043599,
+          "gzip": 562944,
+          "brotli": 456415,
           "requests": 11,
           "missing_files": []
         },
         "books/poland-quests-1.html": {
-          "raw": 2043561,
-          "gzip": 562928,
-          "brotli": 456426,
+          "raw": 2043599,
+          "gzip": 562944,
+          "brotli": 456415,
           "requests": 11,
           "missing_files": []
         },
         "books/poland.html": {
-          "raw": 2043561,
-          "gzip": 562928,
-          "brotli": 456426,
+          "raw": 2043599,
+          "gzip": 562944,
+          "brotli": 456415,
           "requests": 11,
           "missing_files": []
         },
@@ -6164,16 +6164,16 @@
           "missing_files": []
         },
         "messages/index.html": {
-          "raw": 2040388,
-          "gzip": 569515,
-          "brotli": 463764,
+          "raw": 2040406,
+          "gzip": 569522,
+          "brotli": 463742,
           "requests": 15,
           "missing_files": []
         },
         "messages.html": {
-          "raw": 2040388,
-          "gzip": 569515,
-          "brotli": 463764,
+          "raw": 2040406,
+          "gzip": 569522,
+          "brotli": 463742,
           "requests": 15,
           "missing_files": []
         },
@@ -6255,16 +6255,16 @@
           "missing_files": []
         },
         "profile/index.html": {
-          "raw": 3008663,
-          "gzip": 884557,
-          "brotli": 732037,
+          "raw": 3008720,
+          "gzip": 884575,
+          "brotli": 732043,
           "requests": 32,
           "missing_files": []
         },
         "profile.html": {
-          "raw": 3008663,
-          "gzip": 884557,
-          "brotli": 732037,
+          "raw": 3008720,
+          "gzip": 884575,
+          "brotli": 732043,
           "requests": 32,
           "missing_files": []
         },
@@ -6367,16 +6367,16 @@
           "missing_files": []
         },
         "roulette/index.html": {
-          "raw": 2435413,
-          "gzip": 699534,
-          "brotli": 577014,
+          "raw": 2435544,
+          "gzip": 699562,
+          "brotli": 577037,
           "requests": 24,
           "missing_files": []
         },
         "roulette.html": {
-          "raw": 2435413,
-          "gzip": 699534,
-          "brotli": 577014,
+          "raw": 2435544,
+          "gzip": 699562,
+          "brotli": 577037,
           "requests": 24,
           "missing_files": []
         },
@@ -6584,16 +6584,16 @@
           "missing_files": []
         },
         "userpoints/index.html": {
-          "raw": 3025753,
-          "gzip": 874424,
-          "brotli": 723518,
+          "raw": 3025792,
+          "gzip": 874435,
+          "brotli": 723546,
           "requests": 30,
           "missing_files": []
         },
         "userpoints.html": {
-          "raw": 3025753,
-          "gzip": 874424,
-          "brotli": 723518,
+          "raw": 3025792,
+          "gzip": 874435,
+          "brotli": 723546,
           "requests": 30,
           "missing_files": []
         }
@@ -6619,68 +6619,73 @@
   "errors": [],
   "growth": {
     "schema_version": 1,
-    "epoch": "2026-12-22",
+    "epoch": "2026-12-23",
     "variant": "assistant-on",
-    "anchor_sha": "91ff3385390eae77d0c42ebf8bd4e084d3d42d43",
-    "expiry_days": 89,
+    "anchor_sha": "82e9a2f0dc9b0a23ae5fc86391d3903467ce0bd5",
+    "expiry_days": 90,
     "metrics": {
       "total.raw": {
-        "baseline": 14084892,
-        "actual": 14670883,
-        "delta": 585991,
+        "baseline": 14670883,
+        "actual": 14671275,
+        "delta": 392,
         "reserve": 131072,
         "granted": 0,
-        "limit": 14670883,
+        "limit": 14671275,
         "remaining": 0,
-        "migration": 454919,
+        "migration": 392,
+        "carried": 14670883,
         "warning": "90%"
       },
       "total.gzip": {
-        "baseline": 4128480,
-        "actual": 4348634,
-        "delta": 220154,
+        "baseline": 4348634,
+        "actual": 4348780,
+        "delta": 146,
         "reserve": 32768,
         "granted": 0,
-        "limit": 4348634,
+        "limit": 4348780,
         "remaining": 0,
-        "migration": 187386,
+        "migration": 146,
+        "carried": 4348634,
         "warning": "90%"
       },
       "all.raw": {
-        "baseline": 16376383,
-        "actual": 16836154,
-        "delta": 459771,
+        "baseline": 16836154,
+        "actual": 16836546,
+        "delta": 392,
         "reserve": 131072,
         "granted": 0,
-        "limit": 16836154,
+        "limit": 16836546,
         "remaining": 0,
-        "migration": 328699,
+        "migration": 392,
+        "carried": 16836154,
         "warning": "90%"
       },
       "all.gzip": {
-        "baseline": 4849873,
-        "actual": 5019302,
-        "delta": 169429,
+        "baseline": 5019302,
+        "actual": 5019448,
+        "delta": 146,
         "reserve": 32768,
         "granted": 0,
-        "limit": 5019302,
+        "limit": 5019448,
         "remaining": 0,
-        "migration": 136661,
+        "migration": 146,
+        "carried": 5019302,
         "warning": "90%"
       },
       "all.files": {
-        "baseline": 290,
+        "baseline": 310,
         "actual": 310,
-        "delta": 20,
+        "delta": 0,
         "reserve": 4,
-        "granted": 1,
+        "granted": 0,
         "limit": 310,
         "remaining": 0,
-        "migration": 15,
+        "migration": 0,
+        "carried": 310,
         "warning": "90%"
       }
     },
-    "migration_sha256": "a696163b2bfc27937e38077210a85eaa27e566ed5ccc4ae943e60cf510de47c1",
+    "migration_sha256": "7f3e6461a3cf7d692becbfec952623b22dd20b7a8a96b3529a5122916558110a",
     "pass": true
   }
 }

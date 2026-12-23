@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "build_run_id": "04018fd87d74cb135017ea6ea2f7d001",
-  "sha": "82e9a2f0dc9b0a23ae5fc86391d3903467ce0bd5",
+  "build_run_id": "c76fca354684f80b3888e771ec169ba2",
+  "sha": "7483efad70cded933cc773c47d3288f17b88a8c2",
   "dirty": false,
-  "generated_at": "2026-12-23T20:01:53.941Z",
+  "generated_at": "2026-12-23T21:24:16.910Z",
   "config": {
     "fingerprint": "3ee4d058e449d3b542f78feff9f9c25e6e137edea41ea7e5a50281c1c464fe81"
   },
@@ -925,14 +925,14 @@
         }
       },
       "TripPlanPeoplePanel": {
-        "raw": 53229,
-        "gzip": 15611,
-        "brotli": 13438,
+        "raw": 53434,
+        "gzip": 15709,
+        "brotli": 13576,
         "files": {
-          "TripPlanPeoplePanel-514e6034c30b38b4.js": {
-            "raw": 53229,
-            "gzip": 15611,
-            "brotli": 13438
+          "TripPlanPeoplePanel-2c0c35e96586cde4.js": {
+            "raw": 53434,
+            "gzip": 15709,
+            "brotli": 13576
           }
         }
       },
@@ -1123,10 +1123,15 @@
         }
       },
       "[slug]": {
-        "raw": 260138,
-        "gzip": 76536,
-        "brotli": 63942,
+        "raw": 260176,
+        "gzip": 76550,
+        "brotli": 63950,
         "files": {
+          "[slug]-09e42eeb0a9077f8.js": {
+            "raw": 124315,
+            "gzip": 35150,
+            "brotli": 29378
+          },
           "[slug]-331c69824ebb431d.js": {
             "raw": 417,
             "gzip": 305,
@@ -1136,11 +1141,6 @@
             "raw": 135444,
             "gzip": 41095,
             "brotli": 34332
-          },
-          "[slug]-9d3bcb2c868ed5a4.js": {
-            "raw": 124277,
-            "gzip": 35136,
-            "brotli": 29370
           }
         }
       },
@@ -1158,12 +1158,12 @@
       },
       "__expo-metro-runtime": {
         "raw": 26105,
-        "gzip": 11593,
+        "gzip": 11591,
         "brotli": 10142,
         "files": {
-          "__expo-metro-runtime-71e09bb0eb66e080.js": {
+          "__expo-metro-runtime-0e7637ebb6f81ca7.js": {
             "raw": 26105,
-            "gzip": 11593,
+            "gzip": 11591,
             "brotli": 10142
           }
         }
@@ -1457,14 +1457,14 @@
         }
       },
       "__shared-5715f9eb26c67f04": {
-        "raw": 163185,
-        "gzip": 47211,
-        "brotli": 40438,
+        "raw": 163224,
+        "gzip": 47229,
+        "brotli": 40436,
         "files": {
-          "__shared-5715f9eb26c67f04-01c61c694caa4133.js": {
-            "raw": 163185,
-            "gzip": 47211,
-            "brotli": 40438
+          "__shared-5715f9eb26c67f04-a8bc5bccedff23dc.js": {
+            "raw": 163224,
+            "gzip": 47229,
+            "brotli": 40436
           }
         }
       },
@@ -1913,14 +1913,14 @@
         }
       },
       "__shared-adf11d5bbacea7c1": {
-        "raw": 43088,
-        "gzip": 13450,
-        "brotli": 11753,
+        "raw": 43106,
+        "gzip": 13457,
+        "brotli": 11776,
         "files": {
-          "__shared-adf11d5bbacea7c1-14e36c4b19b5f056.js": {
-            "raw": 43088,
-            "gzip": 13450,
-            "brotli": 11753
+          "__shared-adf11d5bbacea7c1-65958466e5a058f6.js": {
+            "raw": 43106,
+            "gzip": 13457,
+            "brotli": 11776
           }
         }
       },
@@ -3332,14 +3332,14 @@
         }
       },
       "roulette": {
-        "raw": 33749,
-        "gzip": 10639,
-        "brotli": 9276,
+        "raw": 33841,
+        "gzip": 10657,
+        "brotli": 9285,
         "files": {
-          "roulette-9ff227fa8002bcaa.js": {
-            "raw": 33749,
-            "gzip": 10639,
-            "brotli": 9276
+          "roulette-d899df68395fd8e6.js": {
+            "raw": 33841,
+            "gzip": 10657,
+            "brotli": 9285
           }
         }
       },
@@ -3984,10 +3984,10 @@
         "gzip": 3653,
         "brotli": 3058
       },
-      "TripPlanPeoplePanel-514e6034c30b38b4.js": {
-        "raw": 53252,
-        "gzip": 15634,
-        "brotli": 13487
+      "TripPlanPeoplePanel-2c0c35e96586cde4.js": {
+        "raw": 53457,
+        "gzip": 15728,
+        "brotli": 13619
       },
       "TripRatingPanel-f11f24eaaca5daa9.js": {
         "raw": 8098,
@@ -4084,6 +4084,11 @@
         "gzip": 13956,
         "brotli": 11990
       },
+      "[slug]-09e42eeb0a9077f8.js": {
+        "raw": 124445,
+        "gzip": 35216,
+        "brotli": 29438
+      },
       "[slug]-331c69824ebb431d.js": {
         "raw": 440,
         "gzip": 323,
@@ -4094,19 +4099,14 @@
         "gzip": 41137,
         "brotli": 34394
       },
-      "[slug]-9d3bcb2c868ed5a4.js": {
-        "raw": 124407,
-        "gzip": 35199,
-        "brotli": 29389
-      },
       "[theme]-652562de89990398.js": {
         "raw": 386,
         "gzip": 302,
         "brotli": 240
       },
-      "__expo-metro-runtime-71e09bb0eb66e080.js": {
+      "__expo-metro-runtime-0e7637ebb6f81ca7.js": {
         "raw": 26105,
-        "gzip": 11593,
+        "gzip": 11591,
         "brotli": 10142
       },
       "__shared-00ec3af473c56b76-2a5aa1a4df94771b.js": {
@@ -4229,10 +4229,10 @@
         "gzip": 52988,
         "brotli": 46059
       },
-      "__shared-5715f9eb26c67f04-01c61c694caa4133.js": {
-        "raw": 163245,
-        "gzip": 47253,
-        "brotli": 40504
+      "__shared-5715f9eb26c67f04-a8bc5bccedff23dc.js": {
+        "raw": 163284,
+        "gzip": 47261,
+        "brotli": 40510
       },
       "__shared-57228098f171b7bf-430f88db473190c5.js": {
         "raw": 2317,
@@ -4419,10 +4419,10 @@
         "gzip": 20845,
         "brotli": 18417
       },
-      "__shared-adf11d5bbacea7c1-14e36c4b19b5f056.js": {
-        "raw": 43124,
-        "gzip": 13478,
-        "brotli": 11797
+      "__shared-adf11d5bbacea7c1-65958466e5a058f6.js": {
+        "raw": 43142,
+        "gzip": 13484,
+        "brotli": 11750
       },
       "__shared-af47092a7e4f02ff-3c582992923c7db9.js": {
         "raw": 147367,
@@ -5019,10 +5019,10 @@
         "gzip": 2294,
         "brotli": 1986
       },
-      "roulette-9ff227fa8002bcaa.js": {
-        "raw": 33772,
-        "gzip": 10659,
-        "brotli": 9320
+      "roulette-d899df68395fd8e6.js": {
+        "raw": 33864,
+        "gzip": 10676,
+        "brotli": 9326
       },
       "routeSkipTarget-a786701691bb15ce.js": {
         "raw": 980,
@@ -5136,14 +5136,14 @@
       }
     },
     "total": {
-      "raw": 14544190,
-      "gzip": 4303173,
-      "brotli": 3494281
+      "raw": 14544582,
+      "gzip": 4303313,
+      "brotli": 3494427
     },
     "all": {
-      "raw": 16709461,
-      "gzip": 4973841,
-      "brotli": 4048875,
+      "raw": 16709853,
+      "gzip": 4973981,
+      "brotli": 4049021,
       "files": 305
     },
     "deferred": {
@@ -5154,9 +5154,9 @@
     "eager": {
       "status": "complete",
       "source": "html_routes",
-      "raw": 3013192,
-      "gzip": 885272,
-      "brotli": 732503,
+      "raw": 3013249,
+      "gzip": 885284,
+      "brotli": 732462,
       "route": "profile/index.html",
       "requests": 29,
       "requests_route": "userpoints.html",
@@ -5625,890 +5625,890 @@
       "bytes_by_document": {
         "+not-found.html": {
           "raw": 1747654,
-          "gzip": 473597,
+          "gzip": 473595,
           "brotli": 381463,
           "requests": 4,
           "missing_files": []
         },
         "[...missing].html": {
           "raw": 1925964,
-          "gzip": 536871,
+          "gzip": 536869,
           "brotli": 437038,
           "requests": 10,
           "missing_files": []
         },
         "_sitemap.html": {
           "raw": 1738289,
-          "gzip": 470785,
+          "gzip": 470783,
           "brotli": 379092,
           "requests": 3,
           "missing_files": []
         },
         "about/index.html": {
           "raw": 2102449,
-          "gzip": 592378,
+          "gzip": 592376,
           "brotli": 483503,
           "requests": 14,
           "missing_files": []
         },
         "about.html": {
           "raw": 2102449,
-          "gzip": 592378,
+          "gzip": 592376,
           "brotli": 483503,
           "requests": 14,
           "missing_files": []
         },
         "accountconfirmation/index.html": {
           "raw": 1897152,
-          "gzip": 520065,
+          "gzip": 520063,
           "brotli": 421001,
           "requests": 9,
           "missing_files": []
         },
         "accountconfirmation.html": {
           "raw": 1897152,
-          "gzip": 520065,
+          "gzip": 520063,
           "brotli": 421001,
           "requests": 9,
           "missing_files": []
         },
         "advent/index.html": {
           "raw": 2317752,
-          "gzip": 654997,
+          "gzip": 654995,
           "brotli": 536916,
           "requests": 17,
           "missing_files": []
         },
         "advent.html": {
           "raw": 2317752,
-          "gzip": 654997,
+          "gzip": 654995,
           "brotli": 536916,
           "requests": 17,
           "missing_files": []
         },
         "app-stats/index.html": {
           "raw": 1815948,
-          "gzip": 494514,
+          "gzip": 494512,
           "brotli": 399570,
           "requests": 7,
           "missing_files": []
         },
         "app-stats.html": {
           "raw": 1815948,
-          "gzip": 494514,
+          "gzip": 494512,
           "brotli": 399570,
           "requests": 7,
           "missing_files": []
         },
         "app.html": {
           "raw": 1854051,
-          "gzip": 508452,
+          "gzip": 508450,
           "brotli": 411591,
           "requests": 7,
           "missing_files": []
         },
         "article/1/index.html": {
           "raw": 2147322,
-          "gzip": 621355,
+          "gzip": 621353,
           "brotli": 509668,
           "requests": 17,
           "missing_files": []
         },
         "article/1.html": {
           "raw": 2147322,
-          "gzip": 621355,
+          "gzip": 621353,
           "brotli": 509668,
           "requests": 17,
           "missing_files": []
         },
         "article/[id].html": {
           "raw": 2147322,
-          "gzip": 621355,
+          "gzip": 621353,
           "brotli": 509668,
           "requests": 17,
           "missing_files": []
         },
         "article/index.html": {
           "raw": 1949449,
-          "gzip": 539782,
+          "gzip": 539780,
           "brotli": 438907,
           "requests": 12,
           "missing_files": []
         },
         "article.html": {
           "raw": 1949449,
-          "gzip": 539782,
+          "gzip": 539780,
           "brotli": 438907,
           "requests": 12,
           "missing_files": []
         },
         "articles/index.html": {
           "raw": 2300739,
-          "gzip": 671900,
+          "gzip": 671898,
           "brotli": 552714,
           "requests": 18,
           "missing_files": []
         },
         "articles.html": {
           "raw": 2300739,
-          "gzip": 671900,
+          "gzip": 671898,
           "brotli": 552714,
           "requests": 18,
           "missing_files": []
         },
         "assistant.html": {
           "raw": 1749366,
-          "gzip": 474432,
+          "gzip": 474430,
           "brotli": 382142,
           "requests": 5,
           "missing_files": []
         },
         "be.html": {
           "raw": 1759840,
-          "gzip": 477864,
+          "gzip": 477862,
           "brotli": 385021,
           "requests": 5,
           "missing_files": []
         },
         "become-author/index.html": {
           "raw": 1805807,
-          "gzip": 494348,
+          "gzip": 494346,
           "brotli": 399074,
           "requests": 8,
           "missing_files": []
         },
         "become-author.html": {
           "raw": 1805807,
-          "gzip": 494348,
+          "gzip": 494346,
           "brotli": 399074,
           "requests": 8,
           "missing_files": []
         },
         "blocked-users.html": {
           "raw": 1831761,
-          "gzip": 504334,
+          "gzip": 504332,
           "brotli": 408014,
           "requests": 8,
           "missing_files": []
         },
         "book-exports/[job_id].html": {
           "raw": 1933653,
-          "gzip": 541564,
+          "gzip": 541562,
           "brotli": 440436,
           "requests": 14,
           "missing_files": []
         },
         "books/[slug].html": {
-          "raw": 2102902,
-          "gzip": 582895,
-          "brotli": 473987,
+          "raw": 2102940,
+          "gzip": 582910,
+          "brotli": 474036,
           "requests": 11,
           "missing_files": []
         },
         "books/belarus-by-the-water.html": {
-          "raw": 2102902,
-          "gzip": 582895,
-          "brotli": 473987,
+          "raw": 2102940,
+          "gzip": 582910,
+          "brotli": 474036,
           "requests": 11,
           "missing_files": []
         },
         "books/belarus-fantasy.html": {
-          "raw": 2102902,
-          "gzip": 582895,
-          "brotli": 473987,
+          "raw": 2102940,
+          "gzip": 582910,
+          "brotli": 474036,
           "requests": 11,
           "missing_files": []
         },
         "books/belarus-follow-the-towers.html": {
-          "raw": 2102902,
-          "gzip": 582895,
-          "brotli": 473987,
+          "raw": 2102940,
+          "gzip": 582910,
+          "brotli": 474036,
           "requests": 11,
           "missing_files": []
         },
         "books/belarus-graphic.html": {
-          "raw": 2102902,
-          "gzip": 582895,
-          "brotli": 473987,
+          "raw": 2102940,
+          "gzip": 582910,
+          "brotli": 474036,
           "requests": 11,
           "missing_files": []
         },
         "books/belarus-photo.html": {
-          "raw": 2102902,
-          "gzip": 582895,
-          "brotli": 473987,
+          "raw": 2102940,
+          "gzip": 582910,
+          "brotli": 474036,
           "requests": 11,
           "missing_files": []
         },
         "books/belarus-quests-1.html": {
-          "raw": 2102902,
-          "gzip": 582895,
-          "brotli": 473987,
+          "raw": 2102940,
+          "gzip": 582910,
+          "brotli": 474036,
           "requests": 11,
           "missing_files": []
         },
         "books/belarus.html": {
-          "raw": 2102902,
-          "gzip": 582895,
-          "brotli": 473987,
+          "raw": 2102940,
+          "gzip": 582910,
+          "brotli": 474036,
           "requests": 11,
           "missing_files": []
         },
         "books/index.html": {
           "raw": 1859185,
-          "gzip": 506498,
+          "gzip": 506496,
           "brotli": 409038,
           "requests": 7,
           "missing_files": []
         },
         "books/krakow-museum-passport.html": {
-          "raw": 2102902,
-          "gzip": 582895,
-          "brotli": 473987,
+          "raw": 2102940,
+          "gzip": 582910,
+          "brotli": 474036,
           "requests": 11,
           "missing_files": []
         },
         "books/poland-castles.html": {
-          "raw": 2102902,
-          "gzip": 582895,
-          "brotli": 473987,
+          "raw": 2102940,
+          "gzip": 582910,
+          "brotli": 474036,
           "requests": 11,
           "missing_files": []
         },
         "books/poland-fantasy.html": {
-          "raw": 2102902,
-          "gzip": 582895,
-          "brotli": 473987,
+          "raw": 2102940,
+          "gzip": 582910,
+          "brotli": 474036,
           "requests": 11,
           "missing_files": []
         },
         "books/poland-graphic.html": {
-          "raw": 2102902,
-          "gzip": 582895,
-          "brotli": 473987,
+          "raw": 2102940,
+          "gzip": 582910,
+          "brotli": 474036,
           "requests": 11,
           "missing_files": []
         },
         "books/poland-mountains.html": {
-          "raw": 2102902,
-          "gzip": 582895,
-          "brotli": 473987,
+          "raw": 2102940,
+          "gzip": 582910,
+          "brotli": 474036,
           "requests": 11,
           "missing_files": []
         },
         "books/poland-photo.html": {
-          "raw": 2102902,
-          "gzip": 582895,
-          "brotli": 473987,
+          "raw": 2102940,
+          "gzip": 582910,
+          "brotli": 474036,
           "requests": 11,
           "missing_files": []
         },
         "books/poland-quests-1.html": {
-          "raw": 2102902,
-          "gzip": 582895,
-          "brotli": 473987,
+          "raw": 2102940,
+          "gzip": 582910,
+          "brotli": 474036,
           "requests": 11,
           "missing_files": []
         },
         "books/poland.html": {
-          "raw": 2102902,
-          "gzip": 582895,
-          "brotli": 473987,
+          "raw": 2102940,
+          "gzip": 582910,
+          "brotli": 474036,
           "requests": 11,
           "missing_files": []
         },
         "calendar.html": {
           "raw": 1995634,
-          "gzip": 560268,
+          "gzip": 560266,
           "brotli": 457220,
           "requests": 13,
           "missing_files": []
         },
         "community-rules.html": {
           "raw": 1778838,
-          "gzip": 485396,
+          "gzip": 485394,
           "brotli": 391461,
           "requests": 7,
           "missing_files": []
         },
         "contact/index.html": {
           "raw": 1964498,
-          "gzip": 548891,
+          "gzip": 548889,
           "brotli": 445667,
           "requests": 10,
           "missing_files": []
         },
         "contact.html": {
           "raw": 1964498,
-          "gzip": 548891,
+          "gzip": 548889,
           "brotli": 445667,
           "requests": 10,
           "missing_files": []
         },
         "cookies/index.html": {
           "raw": 1832526,
-          "gzip": 503333,
+          "gzip": 503331,
           "brotli": 407055,
           "requests": 8,
           "missing_files": []
         },
         "cookies.html": {
           "raw": 1832526,
-          "gzip": 503333,
+          "gzip": 503331,
           "brotli": 407055,
           "requests": 8,
           "missing_files": []
         },
         "disclaimer.html": {
           "raw": 1779664,
-          "gzip": 485647,
+          "gzip": 485645,
           "brotli": 391653,
           "requests": 7,
           "missing_files": []
         },
         "en.html": {
           "raw": 1759840,
-          "gzip": 477864,
+          "gzip": 477862,
           "brotli": 385021,
           "requests": 5,
           "missing_files": []
         },
         "error.html": {
           "raw": 1739975,
-          "gzip": 471700,
+          "gzip": 471698,
           "brotli": 379838,
           "requests": 4,
           "missing_files": []
         },
         "export/index.html": {
           "raw": 1895511,
-          "gzip": 524628,
+          "gzip": 524626,
           "brotli": 425492,
           "requests": 11,
           "missing_files": []
         },
         "export.html": {
           "raw": 1895511,
-          "gzip": 524628,
+          "gzip": 524626,
           "brotli": 425492,
           "requests": 11,
           "missing_files": []
         },
         "favorites/index.html": {
           "raw": 2028158,
-          "gzip": 570638,
+          "gzip": 570636,
           "brotli": 465919,
           "requests": 14,
           "missing_files": []
         },
         "favorites.html": {
           "raw": 2028158,
-          "gzip": 570638,
+          "gzip": 570636,
           "brotli": 465919,
           "requests": 14,
           "missing_files": []
         },
         "games/[slug].html": {
           "raw": 2244747,
-          "gzip": 639067,
+          "gzip": 639065,
           "brotli": 524058,
           "requests": 17,
           "missing_files": []
         },
         "games/index.html": {
           "raw": 2109459,
-          "gzip": 593746,
+          "gzip": 593744,
           "brotli": 486277,
           "requests": 14,
           "missing_files": []
         },
         "games.html": {
           "raw": 2109459,
-          "gzip": 593746,
+          "gzip": 593744,
           "brotli": 486277,
           "requests": 14,
           "missing_files": []
         },
         "history/index.html": {
           "raw": 1983672,
-          "gzip": 556775,
+          "gzip": 556773,
           "brotli": 453915,
           "requests": 13,
           "missing_files": []
         },
         "history.html": {
           "raw": 1983672,
-          "gzip": 556775,
+          "gzip": 556773,
           "brotli": 453915,
           "requests": 13,
           "missing_files": []
         },
         "index.html": {
           "raw": 1949449,
-          "gzip": 539782,
+          "gzip": 539780,
           "brotli": 438907,
           "requests": 12,
           "missing_files": []
         },
         "login/index.html": {
           "raw": 1924570,
-          "gzip": 528681,
+          "gzip": 528679,
           "brotli": 428259,
           "requests": 11,
           "missing_files": []
         },
         "login.html": {
           "raw": 1924570,
-          "gzip": 528681,
+          "gzip": 528679,
           "brotli": 428259,
           "requests": 11,
           "missing_files": []
         },
         "map/index.html": {
           "raw": 1851739,
-          "gzip": 508855,
+          "gzip": 508853,
           "brotli": 411934,
           "requests": 8,
           "missing_files": []
         },
         "map.html": {
           "raw": 1851739,
-          "gzip": 508855,
+          "gzip": 508853,
           "brotli": 411934,
           "requests": 8,
           "missing_files": []
         },
         "messages/index.html": {
-          "raw": 2038339,
-          "gzip": 570779,
-          "brotli": 465673,
+          "raw": 2038357,
+          "gzip": 570783,
+          "brotli": 465626,
           "requests": 15,
           "missing_files": []
         },
         "messages.html": {
-          "raw": 2038339,
-          "gzip": 570779,
-          "brotli": 465673,
+          "raw": 2038357,
+          "gzip": 570783,
+          "brotli": 465626,
           "requests": 15,
           "missing_files": []
         },
         "metravel/index.html": {
           "raw": 1762647,
-          "gzip": 479173,
+          "gzip": 479171,
           "brotli": 386176,
           "requests": 6,
           "missing_files": []
         },
         "metravel.html": {
           "raw": 1762647,
-          "gzip": 479173,
+          "gzip": 479171,
           "brotli": 386176,
           "requests": 6,
           "missing_files": []
         },
         "more.html": {
           "raw": 1793234,
-          "gzip": 489475,
+          "gzip": 489473,
           "brotli": 394857,
           "requests": 7,
           "missing_files": []
         },
         "offline.html": {
           "raw": 1867433,
-          "gzip": 517037,
+          "gzip": 517035,
           "brotli": 419195,
           "requests": 11,
           "missing_files": []
         },
         "pl.html": {
           "raw": 1759840,
-          "gzip": 477865,
+          "gzip": 477863,
           "brotli": 385021,
           "requests": 5,
           "missing_files": []
         },
         "places/help.html": {
           "raw": 1903043,
-          "gzip": 528269,
+          "gzip": 528267,
           "brotli": 428922,
           "requests": 12,
           "missing_files": []
         },
         "places/index.html": {
           "raw": 2393383,
-          "gzip": 690614,
+          "gzip": 690612,
           "brotli": 568770,
           "requests": 24,
           "missing_files": []
         },
         "places.html": {
           "raw": 2393383,
-          "gzip": 690614,
+          "gzip": 690612,
           "brotli": 568770,
           "requests": 24,
           "missing_files": []
         },
         "privacy/index.html": {
           "raw": 1793202,
-          "gzip": 489196,
+          "gzip": 489194,
           "brotli": 394653,
           "requests": 7,
           "missing_files": []
         },
         "privacy-settings.html": {
           "raw": 1809732,
-          "gzip": 495328,
+          "gzip": 495326,
           "brotli": 400211,
           "requests": 7,
           "missing_files": []
         },
         "privacy.html": {
           "raw": 1793202,
-          "gzip": 489196,
+          "gzip": 489194,
           "brotli": 394653,
           "requests": 7,
           "missing_files": []
         },
         "profile/index.html": {
-          "raw": 3013192,
-          "gzip": 885272,
-          "brotli": 732503,
+          "raw": 3013249,
+          "gzip": 885284,
+          "brotli": 732462,
           "requests": 28,
           "missing_files": []
         },
         "profile.html": {
-          "raw": 3013192,
-          "gzip": 885272,
-          "brotli": 732503,
+          "raw": 3013249,
+          "gzip": 885284,
+          "brotli": 732462,
           "requests": 28,
           "missing_files": []
         },
         "quests/[city]/[questId].html": {
           "raw": 2560985,
-          "gzip": 746412,
+          "gzip": 746410,
           "brotli": 616453,
           "requests": 26,
           "missing_files": []
         },
         "quests/[city]/index.html": {
           "raw": 2282487,
-          "gzip": 656142,
+          "gzip": 656140,
           "brotli": 539961,
           "requests": 21,
           "missing_files": []
         },
         "quests/country/[country]/index.html": {
           "raw": 2150726,
-          "gzip": 610432,
+          "gzip": 610430,
           "brotli": 500422,
           "requests": 16,
           "missing_files": []
         },
         "quests/index.html": {
           "raw": 2204988,
-          "gzip": 628298,
+          "gzip": 628296,
           "brotli": 515649,
           "requests": 19,
           "missing_files": []
         },
         "quests/map/index.html": {
           "raw": 2674865,
-          "gzip": 773645,
+          "gzip": 773643,
           "brotli": 639424,
           "requests": 25,
           "missing_files": []
         },
         "quests/map.html": {
           "raw": 2674865,
-          "gzip": 773645,
+          "gzip": 773643,
           "brotli": 639424,
           "requests": 25,
           "missing_files": []
         },
         "quests/scenario/index.html": {
           "raw": 2171400,
-          "gzip": 619854,
+          "gzip": 619852,
           "brotli": 507386,
           "requests": 17,
           "missing_files": []
         },
         "quests/scenario.html": {
           "raw": 2171400,
-          "gzip": 619854,
+          "gzip": 619852,
           "brotli": 507386,
           "requests": 17,
           "missing_files": []
         },
         "quests/theme/[theme].html": {
           "raw": 1748040,
-          "gzip": 473899,
+          "gzip": 473897,
           "brotli": 381703,
           "requests": 5,
           "missing_files": []
         },
         "quests.html": {
           "raw": 2204988,
-          "gzip": 628298,
+          "gzip": 628296,
           "brotli": 515649,
           "requests": 19,
           "missing_files": []
         },
         "register/index.html": {
           "raw": 1738537,
-          "gzip": 471005,
+          "gzip": 471003,
           "brotli": 379258,
           "requests": 4,
           "missing_files": []
         },
         "register.html": {
           "raw": 1738537,
-          "gzip": 471005,
+          "gzip": 471003,
           "brotli": 379258,
           "requests": 4,
           "missing_files": []
         },
         "registration/index.html": {
           "raw": 1996080,
-          "gzip": 551188,
+          "gzip": 551186,
           "brotli": 447834,
           "requests": 13,
           "missing_files": []
         },
         "registration.html": {
           "raw": 1996080,
-          "gzip": 551188,
+          "gzip": 551186,
           "brotli": 447834,
           "requests": 13,
           "missing_files": []
         },
         "roulette/index.html": {
-          "raw": 2469254,
-          "gzip": 710860,
-          "brotli": 586030,
+          "raw": 2469385,
+          "gzip": 710883,
+          "brotli": 586042,
           "requests": 23,
           "missing_files": []
         },
         "roulette.html": {
-          "raw": 2469254,
-          "gzip": 710860,
-          "brotli": 586030,
+          "raw": 2469385,
+          "gzip": 710883,
+          "brotli": 586042,
           "requests": 23,
           "missing_files": []
         },
         "search/index.html": {
           "raw": 1941207,
-          "gzip": 540354,
+          "gzip": 540352,
           "brotli": 439286,
           "requests": 11,
           "missing_files": []
         },
         "search.html": {
           "raw": 1941207,
-          "gzip": 540354,
+          "gzip": 540352,
           "brotli": 439286,
           "requests": 11,
           "missing_files": []
         },
         "security-journal.html": {
           "raw": 1827682,
-          "gzip": 502225,
+          "gzip": 502223,
           "brotli": 406136,
           "requests": 9,
           "missing_files": []
         },
         "set-password/index.html": {
           "raw": 1892186,
-          "gzip": 518014,
+          "gzip": 518012,
           "brotli": 419188,
           "requests": 10,
           "missing_files": []
         },
         "set-password.html": {
           "raw": 1892186,
-          "gzip": 518014,
+          "gzip": 518012,
           "brotli": 419188,
           "requests": 10,
           "missing_files": []
         },
         "settings/index.html": {
           "raw": 2075529,
-          "gzip": 581602,
+          "gzip": 581600,
           "brotli": 474288,
           "requests": 18,
           "missing_files": []
         },
         "settings.html": {
           "raw": 2075529,
-          "gzip": 581602,
+          "gzip": 581600,
           "brotli": 474288,
           "requests": 18,
           "missing_files": []
         },
         "subscribe/confirm/index.html": {
           "raw": 1864771,
-          "gzip": 508655,
+          "gzip": 508653,
           "brotli": 411233,
           "requests": 8,
           "missing_files": []
         },
         "subscribe/confirm.html": {
           "raw": 1864771,
-          "gzip": 508655,
+          "gzip": 508653,
           "brotli": 411233,
           "requests": 8,
           "missing_files": []
         },
         "subscribe/unsubscribe/index.html": {
           "raw": 1864775,
-          "gzip": 508658,
+          "gzip": 508656,
           "brotli": 411233,
           "requests": 8,
           "missing_files": []
         },
         "subscribe/unsubscribe.html": {
           "raw": 1864775,
-          "gzip": 508658,
+          "gzip": 508656,
           "brotli": 411233,
           "requests": 8,
           "missing_files": []
         },
         "subscriptions/index.html": {
-          "raw": 1994247,
-          "gzip": 560375,
-          "brotli": 457266,
+          "raw": 1994265,
+          "gzip": 560379,
+          "brotli": 457219,
           "requests": 14,
           "missing_files": []
         },
         "subscriptions.html": {
-          "raw": 1994247,
-          "gzip": 560375,
-          "brotli": 457266,
+          "raw": 1994265,
+          "gzip": 560379,
+          "brotli": 457219,
           "requests": 14,
           "missing_files": []
         },
         "terms.html": {
           "raw": 1784133,
-          "gzip": 486869,
+          "gzip": 486867,
           "brotli": 392699,
           "requests": 7,
           "missing_files": []
         },
         "travel/[id].html": {
           "raw": 1780760,
-          "gzip": 485670,
+          "gzip": 485668,
           "brotli": 391867,
           "requests": 6,
           "missing_files": []
         },
         "travel/new.html": {
           "raw": 1780760,
-          "gzip": 485670,
+          "gzip": 485668,
           "brotli": 391867,
           "requests": 6,
           "missing_files": []
         },
         "travels/[param].html": {
           "raw": 2234300,
-          "gzip": 629785,
+          "gzip": 629783,
           "brotli": 514586,
           "requests": 16,
           "missing_files": []
         },
         "travelsby/index.html": {
           "raw": 1841125,
-          "gzip": 508246,
+          "gzip": 508244,
           "brotli": 411688,
           "requests": 9,
           "missing_files": []
         },
         "travelsby.html": {
           "raw": 1841125,
-          "gzip": 508246,
+          "gzip": 508244,
           "brotli": 411688,
           "requests": 9,
           "missing_files": []
         },
         "trip-rules.html": {
           "raw": 1778857,
-          "gzip": 485281,
+          "gzip": 485279,
           "brotli": 391363,
           "requests": 7,
           "missing_files": []
         },
         "trips/[id].html": {
           "raw": 2042056,
-          "gzip": 571025,
+          "gzip": 571023,
           "brotli": 466208,
           "requests": 14,
           "missing_files": []
         },
         "trips/community.html": {
           "raw": 1802790,
-          "gzip": 493438,
+          "gzip": 493436,
           "brotli": 398523,
           "requests": 7,
           "missing_files": []
         },
         "trips/index.html": {
           "raw": 1999170,
-          "gzip": 557522,
+          "gzip": 557520,
           "brotli": 454573,
           "requests": 14,
           "missing_files": []
         },
         "trips/my.html": {
           "raw": 2131178,
-          "gzip": 603011,
+          "gzip": 603009,
           "brotli": 494300,
           "requests": 18,
           "missing_files": []
         },
         "trips/plan/[id].html": {
           "raw": 2704443,
-          "gzip": 782414,
+          "gzip": 782412,
           "brotli": 645458,
           "requests": 24,
           "missing_files": []
         },
         "trips/plan/create.html": {
           "raw": 2014169,
-          "gzip": 564226,
+          "gzip": 564224,
           "brotli": 460200,
           "requests": 15,
           "missing_files": []
         },
         "trips/plan/index.html": {
           "raw": 1747898,
-          "gzip": 473817,
+          "gzip": 473815,
           "brotli": 381633,
           "requests": 5,
           "missing_files": []
         },
         "uk.html": {
           "raw": 1759840,
-          "gzip": 477865,
+          "gzip": 477863,
           "brotli": 385021,
           "requests": 5,
           "missing_files": []
         },
         "user/[id].html": {
-          "raw": 2507258,
-          "gzip": 720966,
-          "brotli": 593422,
+          "raw": 2507276,
+          "gzip": 720970,
+          "brotli": 593375,
           "requests": 24,
           "missing_files": []
         },
         "userpoints/index.html": {
-          "raw": 3036302,
-          "gzip": 878967,
-          "brotli": 727702,
+          "raw": 3036341,
+          "gzip": 878973,
+          "brotli": 727708,
           "requests": 29,
           "missing_files": []
         },
         "userpoints.html": {
-          "raw": 3036302,
-          "gzip": 878967,
-          "brotli": 727702,
+          "raw": 3036341,
+          "gzip": 878973,
+          "brotli": 727708,
           "requests": 29,
           "missing_files": []
         }
@@ -6534,68 +6534,73 @@
   "errors": [],
   "growth": {
     "schema_version": 1,
-    "epoch": "2026-12-22",
+    "epoch": "2026-12-23",
     "variant": "assistant-off",
-    "anchor_sha": "91ff3385390eae77d0c42ebf8bd4e084d3d42d43",
-    "expiry_days": 89,
+    "anchor_sha": "82e9a2f0dc9b0a23ae5fc86391d3903467ce0bd5",
+    "expiry_days": 90,
     "metrics": {
       "total.raw": {
-        "baseline": 13898155,
-        "actual": 14544190,
-        "delta": 646035,
+        "baseline": 14544190,
+        "actual": 14544582,
+        "delta": 392,
         "reserve": 131072,
         "granted": 0,
-        "limit": 14544190,
+        "limit": 14544582,
         "remaining": 0,
-        "migration": 514963,
+        "migration": 392,
+        "carried": 14544190,
         "warning": "90%"
       },
       "total.gzip": {
-        "baseline": 4063322,
-        "actual": 4303173,
-        "delta": 239851,
+        "baseline": 4303173,
+        "actual": 4303313,
+        "delta": 140,
         "reserve": 32768,
         "granted": 0,
-        "limit": 4303173,
+        "limit": 4303313,
         "remaining": 0,
-        "migration": 207083,
+        "migration": 140,
+        "carried": 4303173,
         "warning": "90%"
       },
       "all.raw": {
-        "baseline": 16189646,
-        "actual": 16709461,
-        "delta": 519815,
+        "baseline": 16709461,
+        "actual": 16709853,
+        "delta": 392,
         "reserve": 131072,
         "granted": 0,
-        "limit": 16709461,
+        "limit": 16709853,
         "remaining": 0,
-        "migration": 388743,
+        "migration": 392,
+        "carried": 16709461,
         "warning": "90%"
       },
       "all.gzip": {
-        "baseline": 4784713,
-        "actual": 4973841,
-        "delta": 189128,
+        "baseline": 4973841,
+        "actual": 4973981,
+        "delta": 140,
         "reserve": 32768,
         "granted": 0,
-        "limit": 4973841,
+        "limit": 4973981,
         "remaining": 0,
-        "migration": 156360,
+        "migration": 140,
+        "carried": 4973841,
         "warning": "90%"
       },
       "all.files": {
-        "baseline": 284,
+        "baseline": 305,
         "actual": 305,
-        "delta": 21,
+        "delta": 0,
         "reserve": 4,
         "granted": 0,
         "limit": 305,
         "remaining": 0,
-        "migration": 17,
+        "migration": 0,
+        "carried": 305,
         "warning": "90%"
       }
     },
-    "migration_sha256": "a696163b2bfc27937e38077210a85eaa27e566ed5ccc4ae943e60cf510de47c1",
+    "migration_sha256": "7f3e6461a3cf7d692becbfec952623b22dd20b7a8a96b3529a5122916558110a",
     "pass": true
   }
 }
