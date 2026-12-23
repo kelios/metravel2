@@ -3,39 +3,47 @@ import { getThemeConfig } from '../../../themes/PdfThemeConfig'
 
 import type { TravelSectionMeta } from './types'
 import { translate as i18nT, translatePlural } from '@/i18n'
+import type { TranslationKey } from '@/i18n/resources'
 
 
-const CHECKLIST_LIBRARY: Record<BookSettings['checklistSections'][number], string[]> = {
-  get clothing() { return i18nT('export:services.pdfExport.checklist.clothing.items').split('|') },
-  get food() { return i18nT('export:services.pdfExport.checklist.food.items').split('|') },
-  get electronics() { return i18nT('export:services.pdfExport.checklist.electronics.items').split('|') },
-  get documents() { return i18nT('export:services.pdfExport.checklist.documents.items').split('|') },
-  get medicine() { return i18nT('export:services.pdfExport.checklist.medicine.items').split('|') },
-}
-
-const CHECKLIST_LABELS: Record<BookSettings['checklistSections'][number], string> = {
-  get clothing() { return i18nT('export:components.export.checklist.clothing.label') },
-  get food() { return i18nT('export:components.export.checklist.food.label') },
-  get electronics() { return i18nT('export:components.export.checklist.electronics.label') },
-  get documents() { return i18nT('export:components.export.checklist.documents.label') },
-  get medicine() { return i18nT('export:components.export.checklist.medicine.label') },
-}
-
-const CHECKLIST_ICONS: Record<BookSettings['checklistSections'][number], string> = {
-  clothing: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.38 3.46L16 2a4 4 0 01-8 0L3.62 3.46a2 2 0 00-1.34 2.23l.58 3.47a1 1 0 00.99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 002-2V10h2.15a1 1 0 00.99-.84l.58-3.47a2 2 0 00-1.34-2.23z"/></svg>',
-  food: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8h1a4 4 0 010 8h-1"/><path d="M2 8h16v9a4 4 0 01-4 4H6a4 4 0 01-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg>',
-  electronics: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="6" width="18" height="12" rx="2"/><line x1="23" y1="13" x2="23" y2="11"/></svg>',
-  documents: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>',
-  medicine: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>',
-}
-
-const CHECKLIST_TINTS: Record<BookSettings['checklistSections'][number], string> = {
-  clothing: 'rgba(99,102,241,0.06)',
-  food: 'rgba(245,158,11,0.06)',
-  electronics: 'rgba(59,130,246,0.06)',
-  documents: 'rgba(16,185,129,0.06)',
-  medicine: 'rgba(239,68,68,0.06)',
-}
+/** Locale keys, template artwork and background are one exhaustive section contract. */
+export const CHECKLIST_SECTION_METADATA = {
+  clothing: {
+    labelKey: 'export:components.export.checklist.clothing.label',
+    itemKey: 'export:services.pdfExport.checklist.clothing.items',
+    icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.38 3.46L16 2a4 4 0 01-8 0L3.62 3.46a2 2 0 00-1.34 2.23l.58 3.47a1 1 0 00.99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 002-2V10h2.15a1 1 0 00.99-.84l.58-3.47a2 2 0 00-1.34-2.23z"/></svg>',
+    tint: 'rgba(99,102,241,0.06)',
+  },
+  food: {
+    labelKey: 'export:components.export.checklist.food.label',
+    itemKey: 'export:services.pdfExport.checklist.food.items',
+    icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8h1a4 4 0 010 8h-1"/><path d="M2 8h16v9a4 4 0 01-4 4H6a4 4 0 01-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg>',
+    tint: 'rgba(245,158,11,0.06)',
+  },
+  electronics: {
+    labelKey: 'export:components.export.checklist.electronics.label',
+    itemKey: 'export:services.pdfExport.checklist.electronics.items',
+    icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="6" width="18" height="12" rx="2"/><line x1="23" y1="13" x2="23" y2="11"/></svg>',
+    tint: 'rgba(59,130,246,0.06)',
+  },
+  documents: {
+    labelKey: 'export:components.export.checklist.documents.label',
+    itemKey: 'export:services.pdfExport.checklist.documents.items',
+    icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>',
+    tint: 'rgba(16,185,129,0.06)',
+  },
+  medicine: {
+    labelKey: 'export:components.export.checklist.medicine.label',
+    itemKey: 'export:services.pdfExport.checklist.medicine.items',
+    icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>',
+    tint: 'rgba(239,68,68,0.06)',
+  },
+} as const satisfies Record<BookSettings['checklistSections'][number], {
+  labelKey: TranslationKey
+  itemKey: TranslationKey
+  icon: string
+  tint: string
+}>
 
 type PdfTheme = ReturnType<typeof getThemeConfig>
 
@@ -291,15 +299,17 @@ export function renderChecklistPageSection(args: {
   }
 
   const { colors, typography, spacing } = theme
-  const sections = settings.checklistSections
-    .map((section) => ({
+  const sections = settings.checklistSections.flatMap((section) => {
+    if (!Object.prototype.hasOwnProperty.call(CHECKLIST_SECTION_METADATA, section)) return []
+    const { labelKey, itemKey, icon, tint } = CHECKLIST_SECTION_METADATA[section]
+    return [{
       key: section,
-      label: CHECKLIST_LABELS[section] || i18nT('export:services.pdfExport.runtime.checklist.sectionFallback'),
-      items: CHECKLIST_LIBRARY[section] || [],
-      icon: CHECKLIST_ICONS[section] || '',
-      tint: CHECKLIST_TINTS[section] || 'transparent',
-    }))
-    .filter((section) => section.items.length > 0)
+      label: i18nT(labelKey) || i18nT('export:services.pdfExport.runtime.checklist.sectionFallback'),
+      items: i18nT(itemKey).split('|'),
+      icon,
+      tint,
+    }]
+  }).filter((section) => section.items.length > 0)
 
   if (!sections.length) return null
 

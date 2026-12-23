@@ -1,5 +1,7 @@
 import type { TravelForBook } from '@/types/pdf-export'
 import type { GalleryLayout } from '@/types/pdf-gallery'
+import {pickBestRowPartition} from './justifiedGalleryPartition'
+import {resolveGalleryLayoutPolicy} from '../galleryLayoutPolicy'
 import { calculateOptimalColumns } from '@/types/pdf-gallery'
 import { escapeHtml, type RuntimeRenderContext, buildRunningHeader, getImageFilterStyle } from './renderHelpers'
 import { buildSafeImageUrl } from '../../../../utils/htmlUtils'
@@ -16,10 +18,6 @@ interface GalleryPagePhoto {
   measured: boolean
 }
 
-interface JustifiedRowsResult {
-  rows: GalleryPagePhoto[][]
-  rowHeights: number[]
-}
 
 const FALLBACK_ASPECT = 4 / 3
 const PAGE_WIDTH_MM = 210
@@ -67,10 +65,11 @@ export class RuntimeGalleryRenderer {
 
     if (!photos.length) return []
 
-    const { layout, columns: configuredColumns, spacing: gallerySpacing, showCaptions } = this.getGalleryOptions()
+    const {layout,columns:configuredColumns,showCaptions,gapMm,photosPerPage}=
+      resolveGalleryLayoutPolicy(this.ctx.settings,portionContext
+        ?{mode:'portion',totalPhotos:photos.length,captionPolicy:portionContext.captionPolicy}
+        :{mode:'page',totalPhotos:photos.length})
     const twoPerPageLayout = this.ctx.settings?.galleryTwoPerPageLayout || 'vertical'
-
-    const gapMm = this.getGalleryGapMm(gallerySpacing)
     const pagePaddingMm = this.parseMm(spacing.pagePadding, 25)
     const runningHeaderMm = 14
     // Реальная высота печатной страницы: 297mm − 12mm нижняя полоса под нативный
@@ -87,7 +86,6 @@ export class RuntimeGalleryRenderer {
     )
     const contentWidthMm = Math.max(100, PAGE_WIDTH_MM - pagePaddingMm * 2)
 
-    const photosPerPage = this.getGalleryPhotosPerPage(layout, photos.length)
     const chunks: GalleryPagePhoto[][] = []
     for (let start = 0; start < photos.length; start += photosPerPage) {
       chunks.push(photos.slice(start, start + photosPerPage))
@@ -224,12 +222,13 @@ export class RuntimeGalleryRenderer {
     showCaptions: boolean
   }): string {
     const { pagePhotos, contentWidthMm, contentHeightMm, gapMm, globalStartIndex, showCaptions } = params
-    const { rows, rowHeights } = this.pickBestRowPartition(
+    const { rows, rowHeights } = pickBestRowPartition(
       pagePhotos,
       contentWidthMm,
       contentHeightMm,
       gapMm,
-      showCaptions
+      showCaptions,
+      CAPTION_BLOCK_MM
     )
 
     let photoOffset = 0
@@ -355,109 +354,6 @@ export class RuntimeGalleryRenderer {
       color: ${colors.textSecondary}; font-family: ${typography.bodyFont};
       ${overlay ? `position: absolute; bottom: 0; left: 0; width: 100%; box-sizing: border-box; padding: 2mm; background: ${colors.surface}; z-index: 2;` : 'margin: 1.6mm 0 0; flex: 0 0 auto;'}
     ">${escapeHtml(caption)}</figcaption>`
-  }
-
-  private pickBestRowPartition(
-    photos: GalleryPagePhoto[],
-    contentWidthMm: number,
-    contentHeightMm: number,
-    gapMm: number,
-    showCaptions: boolean
-  ): JustifiedRowsResult {
-    const n = photos.length
-    const candidates =
-      n <= 12
-        ? this.enumeratePartitions(n)
-        : [this.greedyPartition(photos, contentWidthMm, contentHeightMm)]
-
-    let best: JustifiedRowsResult | null = null
-    let bestCoverage = -1
-    for (const bounds of candidates) {
-      const rows = bounds.map(([start, end]) => photos.slice(start, end))
-      const evaluated = this.evaluateRows(rows, contentWidthMm, contentHeightMm, gapMm, showCaptions)
-      if (evaluated && evaluated.coverage > bestCoverage) {
-        bestCoverage = evaluated.coverage
-        best = { rows, rowHeights: evaluated.rowHeights }
-      }
-    }
-    // candidates всегда содержит партицию из одного ряда — best гарантированно найден
-    return best || { rows: [photos], rowHeights: [contentHeightMm] }
-  }
-
-  private evaluateRows(
-    rows: GalleryPagePhoto[][],
-    contentWidthMm: number,
-    contentHeightMm: number,
-    gapMm: number,
-    showCaptions: boolean
-  ): { coverage: number; rowHeights: number[] } | null {
-    const rowData = rows.map((row) => {
-      const aspectSum = row.reduce((sum, p) => sum + p.aspect, 0)
-      const innerWidthMm = contentWidthMm - gapMm * (row.length - 1)
-      if (innerWidthMm <= 0 || aspectSum <= 0) return null
-      const rawHeightMm = innerWidthMm / aspectSum
-      const captionMm = showCaptions && row.some((p) => p.caption) ? CAPTION_BLOCK_MM : 0
-      return { aspectSum, rawHeightMm, captionMm }
-    })
-    if (rowData.some((r) => !r)) return null
-    const data = rowData as Array<{ aspectSum: number; rawHeightMm: number; captionMm: number }>
-
-    const gapsTotalMm = gapMm * (rows.length - 1)
-    const captionsTotalMm = data.reduce((sum, r) => sum + r.captionMm, 0)
-    const rawHeightTotalMm = data.reduce((sum, r) => sum + r.rawHeightMm, 0)
-    const heightBudgetMm = contentHeightMm - gapsTotalMm - captionsTotalMm
-    if (heightBudgetMm <= 0) return null
-
-    // Ряды считаются от полной ширины; если суммарно не влезают по высоте —
-    // равномерно ужимаются (ряды становятся уже и центрируются, пропорции фото сохраняются)
-    const scale = Math.min(1, heightBudgetMm / rawHeightTotalMm)
-    const rowHeights = data.map((r) => r.rawHeightMm * scale)
-    const photoAreaMm2 = data.reduce((sum, r, index) => sum + r.aspectSum * rowHeights[index] * rowHeights[index], 0)
-    return {
-      coverage: photoAreaMm2 / (contentWidthMm * contentHeightMm),
-      rowHeights,
-    }
-  }
-
-  /** Все разбиения n фото на последовательные ряды (битовая маска по n−1 границам) */
-  private enumeratePartitions(n: number): Array<Array<[number, number]>> {
-    const partitions: Array<Array<[number, number]>> = []
-    const maskLimit = 1 << (n - 1)
-    for (let mask = 0; mask < maskLimit; mask++) {
-      const bounds: Array<[number, number]> = []
-      let start = 0
-      for (let i = 0; i < n - 1; i++) {
-        if (mask & (1 << i)) {
-          bounds.push([start, i + 1])
-          start = i + 1
-        }
-      }
-      bounds.push([start, n])
-      partitions.push(bounds)
-    }
-    return partitions
-  }
-
-  /** Для больших страниц (galleryPhotosPerPage=0): жадная упаковка под целевую высоту ряда */
-  private greedyPartition(
-    photos: GalleryPagePhoto[],
-    contentWidthMm: number,
-    contentHeightMm: number
-  ): Array<[number, number]> {
-    const aspectSum = photos.reduce((sum, p) => sum + p.aspect, 0)
-    const targetRowHeightMm = Math.max(40, Math.sqrt((contentWidthMm * contentHeightMm) / aspectSum))
-    const bounds: Array<[number, number]> = []
-    let start = 0
-    let acc = 0
-    for (let i = 0; i < photos.length; i++) {
-      acc += photos[i].aspect
-      if (acc * targetRowHeightMm >= contentWidthMm || i === photos.length - 1) {
-        bounds.push([start, i + 1])
-        start = i + 1
-        acc = 0
-      }
-    }
-    return bounds
   }
 
   /** Прежняя фиксированная сетка — для стилизованных пресетов collage и polaroid */
@@ -634,43 +530,6 @@ export class RuntimeGalleryRenderer {
       .join('')
 
     return `<div style="${gridContainerStyle}">${itemsHtml}</div>`
-  }
-
-  private getGalleryOptions() {
-    const settings = this.ctx.settings
-    const layout: GalleryLayout = (settings?.galleryLayout as GalleryLayout) || 'grid'
-    const columns = settings?.galleryColumns
-    // Подписи включены по умолчанию (как в EnhancedPdfGeneratorBase) — выводятся,
-    // только если у фото реально есть caption
-    const showCaptions = settings?.showCaptions !== false && (!this.portionContext ||
-      (this.portionContext.captionPolicy === 'inline' && settings?.captionPosition !== 'none'))
-    const captionPosition = settings?.captionPosition || 'none'
-    const spacing = settings?.gallerySpacing || 'normal'
-    return { layout, columns, showCaptions, captionPosition, spacing }
-  }
-
-  private getGalleryPhotosPerPage(layout: GalleryLayout, totalPhotos: number): number {
-    if (layout === 'slideshow') return 1
-    const configured = this.ctx.settings?.galleryPhotosPerPage
-    if (configured === 0) return totalPhotos
-    if (typeof configured === 'number' && configured > 0) {
-      return Math.min(totalPhotos, Math.max(1, configured))
-    }
-    // Для печати: по умолчанию 6 фото на страницу для читаемости
-    if (layout === 'collage') return Math.min(totalPhotos, 5)
-    return Math.min(totalPhotos, 6)
-  }
-
-  private getGalleryGapMm(spacing: 'compact' | 'normal' | 'spacious'): number {
-    switch (spacing) {
-      case 'compact':
-        return 3
-      case 'spacious':
-        return 8
-      case 'normal':
-      default:
-        return 6
-    }
   }
 
   private parseMm(value: string | undefined, fallback: number): number {

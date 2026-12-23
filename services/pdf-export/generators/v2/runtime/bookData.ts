@@ -1,3 +1,6 @@
+import { planMapPages, mapHasElevation } from './mapPagePlan';
+export { getMapPageCount } from './mapPagePlan';
+import type { PdfMapRouteData } from './pdfRuntimeMapData';
 import type { BookSettings } from '@/types/bookSettings';
 import type { TravelForBook } from '@/types/pdf-export';
 import type { GalleryLayout } from '@/types/pdf-gallery';
@@ -74,13 +77,14 @@ export function getBestCoverImage(travels: TravelForBook[]): string | undefined 
 export function buildTravelMeta(params: {
   travels: TravelForBook[];
   settings: BookSettings;
+  mapRoutes?: ReadonlyMap<TravelForBook, PdfMapRouteData>;
   getGalleryPhotosPerPage: (
     layout: GalleryLayout,
     totalPhotos: number,
     settings: BookSettings
   ) => number;
 }): TravelSectionMeta[] {
-  const { travels, settings, getGalleryPhotosPerPage } = params;
+  const { travels, settings, getGalleryPhotosPerPage, mapRoutes } = params;
   const useSeparators = travels.length >= 3;
 
   // 1) Предварительный pass: вычисляем hasMap/locations, чтобы понять,
@@ -155,19 +159,10 @@ export function buildTravelMeta(params: {
 
     currentPage += 2; // photo page + content page
     if (p.hasGallery) currentPage += p.galleryPageCount;
-    if (p.hasMap) currentPage += getMapPageCount(p.locations.length);
+    if (p.hasMap) currentPage += planMapPages(p.locations, mapHasElevation(mapRoutes?.get(p.travel)?.routePreview)).pageCount;
   });
 
   return meta;
-}
-
-const MAP_FIRST_PAGE_MAX_CARDS = 6;
-const MAP_CONTINUATION_PAGE_MAX_CARDS = 10;
-
-export function getMapPageCount(locationCount: number): number {
-  if (locationCount <= 0) return 0;
-  const remaining = Math.max(0, locationCount - MAP_FIRST_PAGE_MAX_CARDS);
-  return 1 + Math.ceil(remaining / MAP_CONTINUATION_PAGE_MAX_CARDS);
 }
 
 export function getTocPageCount(travelCount: number): number {

@@ -17,6 +17,10 @@ import { Platform, StyleSheet } from 'react-native';
 import CompactSideBarTravel from '@/components/travel/CompactSideBarTravel';
 import type { UserBadge } from '@/api/achievements';
 import { useUserAchievements } from '@/hooks/useAchievementsApi';
+// Evaluate the actual deferred-widget graph before the individual medal test's
+// deadline. The sidebar still uses its real lazy/Suspense boundary and observer;
+// dedicated deferred-loader tests cover cold loading separately.
+import '@/components/travel/details/travelPageDeferredWidgets';
 
 const mockDownloadBlobOnWeb: jest.Mock = jest.fn(() => true);
 const mockDownloadTravelRouteFileBlob: jest.Mock = jest.fn(() =>

@@ -5,7 +5,7 @@
  * карточка «Дистанция» и ось X в PDF уже верные, а подпись трека отставала;
  * этот тест держит её через сам продовый `buildPdfMapRuntimeData` на RU и EN.
  */
-import { buildPdfMapRuntimeData } from '@/services/pdf-export/generators/v2/runtime/pdfRuntimeMapData'
+import { buildPdfMapRuntimeData, preparePdfMapRoute } from '@/services/pdf-export/generators/v2/runtime/pdfRuntimeMapData'
 import { i18n } from '@/i18n'
 
 jest.mock('@/api/travelRoutes', () => ({
@@ -57,4 +57,19 @@ describe('#1468 подпись загруженного трека в PDF идё
 
     expect(result.routeInfo).not.toMatch(/\d\.\d\s*км/)
   })
+})
+
+it('reuses the exact route resolution and does not retry failed/empty preparation during rendering', async () => {
+  const api = require('@/api/travelRoutes')
+  api.listTravelRouteFiles.mockClear()
+  const params = buildParams()
+  const prepared = await preparePdfMapRoute(params.travel, params.calculateRouteDistanceFromPreview)
+  const result = await buildPdfMapRuntimeData({ ...params, preparedRoute: prepared })
+  expect(result.routePreview).toBe(prepared.routePreview)
+  expect(api.listTravelRouteFiles).toHaveBeenCalledTimes(1)
+  api.listTravelRouteFiles.mockRejectedValueOnce(new Error('offline'))
+  const fallback = await preparePdfMapRoute(params.travel, params.calculateRouteDistanceFromPreview)
+  expect(fallback.routePreview).toBeNull()
+  expect((await buildPdfMapRuntimeData({ ...params, preparedRoute: fallback })).routePreview).toBeNull()
+  expect(api.listTravelRouteFiles).toHaveBeenCalledTimes(2)
 })

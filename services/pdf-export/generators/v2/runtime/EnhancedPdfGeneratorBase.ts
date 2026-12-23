@@ -3,7 +3,7 @@
 
 import type { BookSettings } from '@/types/bookSettings';
 import type { TravelForBook } from '@/types/pdf-export';
-import type { GalleryLayout, CaptionPosition } from '@/types/pdf-gallery';
+import type { CaptionPosition } from '@/types/pdf-gallery';
 import { buildTravelCanonicalUrl } from '@/utils/routePaths';
 import { getThemeConfig, type PdfThemeName } from '../../../themes/PdfThemeConfig';
 import { DEFAULT_FREE_PDF_THEME, isPremiumThemeName } from '../../../themes/themeTiers';
@@ -24,6 +24,7 @@ import {
   buildTravelMeta as sharedBuildTravelMeta,
   calculateRouteDistanceFromPreview as sharedCalculateRouteDistanceFromPreview,
   sortTravels as sharedSortTravels,
+  normalizeLocations,
 } from './bookData';
 import type { NormalizedLocation, TravelSectionMeta } from './types';
 
@@ -37,13 +38,13 @@ import { renderChecklistPageSection, renderTocPageSection } from './pdfSectionRe
 import {
   buildContainImageMarkup,
   buildGalleryCaption as sharedBuildGalleryCaption,
-  getGalleryGapMm as sharedGetGalleryGapMm,
   getImageFilterStyle,
   renderPdfIcon as sharedRenderPdfIcon,
 } from './pdfVisualHelpers';
+import {resolveGalleryLayoutPolicy} from './galleryLayoutPolicy';
 import { renderTravelPhotoPageMarkup } from './travelPhotoPage';
 import { renderTravelContentPageMarkup } from './travelContentPage';
-import { buildPdfMapRuntimeData } from './pdfRuntimeMapData';
+import { buildPdfMapRuntimeData, preparePdfMapRoute, type PdfMapRouteData } from './pdfRuntimeMapData';
 import {
   buildPdfHtmlDocument,
   buildPdfInlineGallerySection,
@@ -79,48 +80,6 @@ export class EnhancedPdfGeneratorBase {
   protected finalRenderer!: RuntimeFinalRenderer;
   protected galleryRenderer!: RuntimeGalleryRenderer;
   private mapRenderer!: RuntimeMapRenderer;
-
-  private getGalleryOptions(): {
-    layout: GalleryLayout;
-    columns?: number;
-    showCaptions: boolean;
-    captionPosition: CaptionPosition;
-    spacing: NonNullable<BookSettings['gallerySpacing']>;
-  } {
-    const settings = this.currentSettings;
-
-    const layout = (settings?.galleryLayout || 'grid') as GalleryLayout;
-    const spacing = (settings?.gallerySpacing || 'normal') as NonNullable<BookSettings['gallerySpacing']>;
-    const showCaptions = settings?.showCaptions !== false;
-    const captionPosition = (settings?.captionPosition || 'bottom') as CaptionPosition;
-    const columns = typeof settings?.galleryColumns === 'number' ? settings.galleryColumns : undefined;
-
-    return {
-      layout,
-      columns,
-      showCaptions,
-      captionPosition,
-      spacing,
-    };
-  }
-
-  private getGalleryPhotosPerPage(
-    layout: GalleryLayout,
-    totalPhotos: number,
-    settings: BookSettings | undefined = this.currentSettings
-  ): number {
-    if (layout === 'slideshow') return 1;
-    const configured = settings?.galleryPhotosPerPage;
-    if (configured === 0) return totalPhotos;
-    if (typeof configured === 'number' && configured > 0) {
-      return Math.min(totalPhotos, Math.max(1, configured));
-    }
-    return totalPhotos;
-  }
-
-  private getGalleryGapMm(spacing: NonNullable<BookSettings['gallerySpacing']>): number {
-    return sharedGetGalleryGapMm(spacing);
-  }
 
   private buildGalleryCaption(
     index: number,
@@ -203,7 +162,16 @@ export class EnhancedPdfGeneratorBase {
     this.galleryRenderer.setImageAspects(await this.preloadGalleryImageAspects(sortedTravels));
 
     // Собираем метаданные для оглавления
-    const meta = this.buildTravelMeta(sortedTravels, gatedSettings);
+    const mapRoutes = new Map<TravelForBook, PdfMapRouteData>();
+    if (gatedSettings.includeMap) {
+      // Preserve sequential route reads and reuse exactly the same resolved route in map rendering.
+      for (const travel of sortedTravels) {
+        if (normalizeLocations(travel).length) {
+          mapRoutes.set(travel, await preparePdfMapRoute(travel, (preview) => this.calculateRouteDistanceFromPreview(preview)));
+        }
+      }
+    }
+    const meta = this.buildTravelMeta(sortedTravels, gatedSettings, mapRoutes);
 
     // Обложка с улучшенным дизайном
     const coverQuote = this.selectedQuotes?.cover;
@@ -230,7 +198,7 @@ export class EnhancedPdfGeneratorBase {
       renderTravelContentPage: (travel, qrCodeDataUrl, pageNumber) =>
         this.renderTravelContentPage(travel, qrCodeDataUrl, pageNumber),
       renderGalleryPages: (travel, startPageNumber) => this.renderGalleryPages(travel, startPageNumber),
-      renderMapPage: (travel, locations, pageNumber) => this.renderMapPage(travel, locations, pageNumber),
+      renderMapPage: (travel, locations, pageNumber) => this.renderMapPage(travel, locations, pageNumber, undefined, mapRoutes.get(travel)),
       renderChecklistPage: (currentSettings, pageNumber) =>
         this.renderChecklistPage(currentSettings, pageNumber),
       renderFinalPage: (pageNumber, finalTravels) => this.renderFinalPage(pageNumber, finalTravels),
@@ -250,8 +218,8 @@ export class EnhancedPdfGeneratorBase {
     typography: ReturnType<typeof getThemeConfig>['typography'],
     spacing: ReturnType<typeof getThemeConfig>['spacing']
   ): string {
-    const { layout, columns: configuredColumns, showCaptions, captionPosition, spacing: gallerySpacing } =
-      this.getGalleryOptions();
+    const { layout, columns: configuredColumns, showCaptions, captionPosition, gapMm } =
+      resolveGalleryLayoutPolicy(this.currentSettings,{mode:'inline'});
     return buildPdfInlineGallerySection({
       travel,
       theme: this.theme,
@@ -262,7 +230,7 @@ export class EnhancedPdfGeneratorBase {
       columns: configuredColumns,
       showCaptions,
       captionPosition,
-      galleryGapMm: this.getGalleryGapMm(gallerySpacing),
+      galleryGapMm: gapMm,
       buildSafeImageUrl: (url) => this.buildSafeImageUrl(url),
       buildContainImage: (src, alt, height, opts) => this.buildContainImage(src, alt, height, opts),
       buildGalleryCaption: (index, position, currentTypography) =>
@@ -381,12 +349,14 @@ export class EnhancedPdfGeneratorBase {
     travel: TravelForBook,
     locations: NormalizedLocation[],
     pageNumber: number,
-    portionContext?: RuntimeMapPortionContext
+    portionContext?: RuntimeMapPortionContext,
+    preparedRoute?: PdfMapRouteData
   ): Promise<string> {
     if (!locations.length) return '';
     const mapRuntimeData = await buildPdfMapRuntimeData({
       travel,
       locations,
+      preparedRoute,
       buildRouteSvg: (mapLocations, options) => sharedBuildRouteSvg(mapLocations, this.theme, { ...options, ...(portionContext ? { pointStart: portionContext.startIndex } : {}) }),
       calculateRouteDistanceFromPreview: (preview) => this.calculateRouteDistanceFromPreview(preview),
       generateLocationQRCodes: (mapLocations) => this.generateLocationQRCodes(mapLocations),
@@ -556,13 +526,15 @@ export class EnhancedPdfGeneratorBase {
 
   private buildTravelMeta(
     travels: TravelForBook[],
-    settings: BookSettings
+    settings: BookSettings,
+    mapRoutes: ReadonlyMap<TravelForBook, PdfMapRouteData>
   ): TravelSectionMeta[] {
     return sharedBuildTravelMeta({
       travels,
       settings,
+      mapRoutes,
       getGalleryPhotosPerPage: (layout, totalPhotos, currentSettings) =>
-        this.getGalleryPhotosPerPage(layout, totalPhotos, currentSettings),
+        resolveGalleryLayoutPolicy(currentSettings,{mode:'toc-count',layout,totalPhotos}).photosPerPage,
     });
   }
 

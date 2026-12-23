@@ -9,6 +9,7 @@ type RouteLineCoord = [number, number]
 type BuildPdfMapRuntimeDataParams = {
   travel: TravelForBook
   locations: NormalizedLocation[]
+  preparedRoute?: PdfMapRouteData
   buildRouteSvg: (
     locations: NormalizedLocation[],
     options?: { routeLineCoords?: RouteLineCoord[]; showLabels?: boolean }
@@ -32,19 +33,17 @@ export type PdfMapRuntimeData = {
   routePreview: ParsedRoutePreview | null
 }
 
-export async function buildPdfMapRuntimeData({
-  travel,
-  locations,
-  buildRouteSvg,
-  calculateRouteDistanceFromPreview,
-  generateLocationQRCodes,
-  buildLocationCards,
-  getLeafletRouteSnapshot,
-}: BuildPdfMapRuntimeDataParams): Promise<PdfMapRuntimeData> {
-  const pointsWithCoords = locations.filter(
-    (location) => typeof location.lat === 'number' && typeof location.lng === 'number'
-  )
+export type PdfMapRouteData = {
+  routePreview: ParsedRoutePreview | null
+  routeLineCoords: RouteLineCoord[]
+  routeInfo?: string
+}
 
+/** Resolve once before legacy TOC numbering; worker portions retain their own fallback. */
+export async function preparePdfMapRoute(
+  travel: TravelForBook,
+  calculateRouteDistanceFromPreview: BuildPdfMapRuntimeDataParams['calculateRouteDistanceFromPreview'],
+): Promise<PdfMapRouteData> {
   let routePreview: ParsedRoutePreview | null = null
   let routeLineCoords: RouteLineCoord[] = []
   let routeInfo: string | undefined
@@ -93,6 +92,26 @@ export async function buildPdfMapRuntimeData({
   } catch {
     // Ignore route-file loading errors and fall back to point-only rendering.
   }
+
+  return { routePreview, routeLineCoords, routeInfo }
+}
+
+export async function buildPdfMapRuntimeData({
+  travel,
+  locations,
+  preparedRoute,
+  buildRouteSvg,
+  calculateRouteDistanceFromPreview,
+  generateLocationQRCodes,
+  buildLocationCards,
+  getLeafletRouteSnapshot,
+}: BuildPdfMapRuntimeDataParams): Promise<PdfMapRuntimeData> {
+  const pointsWithCoords = locations.filter(
+    (location) => typeof location.lat === 'number' && typeof location.lng === 'number'
+  )
+
+  const { routePreview, routeLineCoords, routeInfo } =
+    preparedRoute ?? await preparePdfMapRoute(travel, calculateRouteDistanceFromPreview)
 
   const mapSvg = buildRouteSvg(locations, { routeLineCoords, showLabels: false })
   const hasRouteLineForMap = routeLineCoords.length >= 2

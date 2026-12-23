@@ -1,3 +1,4 @@
+import { mapHasElevation, planMapPages } from '../mapPagePlan'
 import type { RuntimeMapPortionContext } from './mapPortionContext'
 import type { ParsedRoutePreview } from '@/types/travelRoutes'
 import { escapeHtml } from '../../../../utils/htmlUtils'
@@ -22,26 +23,18 @@ export interface RuntimeMapPageData {
 export class RuntimeMapRenderer {
   constructor(private ctx: RuntimeRenderContext) {}
 
-  private static readonly FIRST_PAGE_MAX_CARDS = 6
-  private static readonly FIRST_PAGE_MAX_CARDS_WITH_ELEVATION = 0
-  private static readonly CONTINUATION_PAGE_MAX_CARDS = 10
-
   render(data: RuntimeMapPageData, portionContext?: RuntimeMapPortionContext): string {
     const { colors, typography, spacing } = this.ctx.theme
     const locationCount = Number.isFinite(data.locationCount) ? data.locationCount : 0
-    const hasElevation = !!data.routePreview && Array.isArray(data.routePreview.elevationProfile) && data.routePreview.elevationProfile.length >= 2
+    const hasElevation = mapHasElevation(data.routePreview)
     const mapHeightMm = this.getMapHeightMm(locationCount, hasElevation)
 
     const elevationProfileHtml = data.routePreview
       ? this.renderElevationProfile(data.routePreview)
       : ''
 
-    const firstPageMaxCards = hasElevation
-      ? RuntimeMapRenderer.FIRST_PAGE_MAX_CARDS_WITH_ELEVATION
-      : RuntimeMapRenderer.FIRST_PAGE_MAX_CARDS
-    const allCards = data.locationCards
-    const firstPageCards = allCards.slice(0, firstPageMaxCards)
-    const remainingCards = allCards.slice(firstPageMaxCards)
+    const { firstPageCards, continuations } = planMapPages(data.locationCards, hasElevation)
+    if (!locationCount && !data.locationCards.length) return ''
 
     const routeHeaderHtml = this.renderRouteHeader(data, locationCount)
     const routeHeaderHtmlNoSubtitle = this.renderRouteHeader(data, locationCount, { showSubtitle: false })
@@ -105,8 +98,7 @@ export class RuntimeMapRenderer {
 
     let continuationPageNum = data.pageNumber + 1
     let isFirstContinuation = firstPageCards.length === 0
-    for (let i = 0; i < remainingCards.length; i += RuntimeMapRenderer.CONTINUATION_PAGE_MAX_CARDS) {
-      const chunk = remainingCards.slice(i, i + RuntimeMapRenderer.CONTINUATION_PAGE_MAX_CARDS)
+    for (const chunk of continuations) {
       const headerHtml = isFirstContinuation
         ? routeHeaderHtmlNoSubtitle
         : `<h2 style="
