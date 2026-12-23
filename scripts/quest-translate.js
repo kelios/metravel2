@@ -65,6 +65,7 @@ const {
   runCli,
 } = require('./lib/cli-contract')
 const { createApi, resolveToken } = require('./lib/questTranslation/api')
+const { sourceForBatch, canonicalCity, matchesTaskIdentity, isFreshPublishedDocument, matchesPublishedDocument, verifyBatchReceipt, verifyBatchSource } = require('./lib/questTranslation/batchPublication')
 const { isCityNameInOtherScript } = require('../utils/questSeo')
 const { targetPolicy, TokenError, formatTokenError } = require('./lib/metravel-token')
 const {
@@ -72,9 +73,9 @@ const {
   reviewState,
   runStructuralChecks,
   sourceDigest,
-  translationDigest,
   uploadBlockers,
 } = require('./lib/questTranslation/checks')
+const { FreshnessError, snapshotDigest, patchFreshnessProblems, reviewedFreshnessProblems, verifyPreparedSnapshot, verifyFreshBeforePut } = require('./lib/questTranslation/writeFreshness')
 const { getQuestContentLocales } = require('./lib/questTranslation/locales')
 const { describeMismatch, documentDigest, planUiLabelFix, verifyUiLabelOnlyDiff } = require('./lib/questTranslation/uiLabels')
 const {
@@ -409,12 +410,15 @@ async function commandPrepare(args, api) {
 
   let statusRow = null
   let existing = null
+  let acceptedSha256
   let acceptedNames = []
   const notes = []
   if (api.hasToken) {
     const statusRows = await api.getStatus(args.locale)
     statusRow = statusRows.find((row) => row.quest_id === args.quest) || null
-    existing = statusRow && statusRow.state !== 'missing' ? await api.getTranslation(bundle.id, args.locale) : null
+    // The status summary may already be stale, including state=missing.
+    existing = await api.getTranslation(bundle.id, args.locale)
+    acceptedSha256 = snapshotDigest(existing)
     acceptedNames = await collectAcceptedNames(api, bundle, args.locale, statusRows)
   } else {
     notes.push('Статус переводов не прочитан (нет токена администратора): задание на полный перевод.')
@@ -450,6 +454,7 @@ async function commandPrepare(args, api) {
     paths,
     notes,
   })
+  if (acceptedSha256 !== undefined) task.accepted_sha256 = acceptedSha256
   writeJsonFile(paths.task, task)
   console.log(`Задание: ${relative(paths.task)}`)
   console.log(`  режим ${plan.mode}; шагов к переводу ${plan.translate.length} из ${source.steps.length}; результат → ${relative(paths.translation)}`)
@@ -624,7 +629,14 @@ async function uploadEvaluated({ api, result, quest, locale, publish, unpublish 
       `${quest} → ${locale}: перевод опубликован, запись черновиком снимет его с показа — нужен --publish (или --unpublish)`,
     )
   }
+  if (publish) verifyPreparedSnapshot({ task: result.task, accepted: server, quest, locale })
   const { document, keptHuman } = buildDocument({ translation: result.translation, existing: server, publish, force })
+  if (publish) {
+    await verifyFreshBeforePut({
+      api, quest, locale, questPk, accepted: server, source: result.task.source,
+      check: (accepted) => reviewedFreshnessProblems({ accepted, translatedIds: result.task.translate_step_ids, force }),
+    })
+  }
   const response = await api.putTranslation(questPk, locale, document)
   if (response.status === 400) throw new ExpectedFailureError(safeTranslationRejection(response.json))
   if (response.status !== 200) {
@@ -655,46 +667,56 @@ async function commandUpload(args, api) {
 
 const failedChecks = (checks) => checks.filter((entry) => !entry.ok).map((entry) => `${entry.check}: ${entry.detail}`)
 
-/** Опубликованный перевод сервера совпадает с тем, что было бы записано: PUT не нужен. */
-const alreadyPublished = (existing, document) =>
-  Boolean(existing) && existing.status === 'published' && translationDigest(existing) === translationDigest(document)
+// A status summary is a hint, not proof: confirm the actual versioned,
+// complete, non-stale document and recheck the source before reporting it.
+function reconciledPublication(bundle, source, details = ['уже опубликован на сервере']) {
+  return { status: SWEEP.PUBLISHED, details, reconciled: {
+    questPk: bundle.id, cityId: canonicalCity(bundle).id, cityName: canonicalCity(bundle).name, source: sourceDigest(source),
+  } }
+}
 
 /**
- * Состояние одной пары волны; публикует, если структурные и смысловая проверки
- * зелёные. `currentSource` — русский источник с сервера, один запрос на квест.
+ * Состояние одной пары волны; готовит план, но НИКОГДА не пишет на сервер.
+ * `currentBundle` — кэшированный канонический источник для всех локалей квеста.
  */
-async function sweepPair({ api, workDir, quest, locale, statusRow, currentSource }) {
+async function sweepPair({ api, workDir, quest, locale, statusRow, currentBundle }) {
   const paths = artifactPaths(workDir, locale, quest)
   // Сервер считает перевод полным и актуальным: на нём `prepare` задания не создаёт
   // («переводить нечего»), поэтому локальные файлы такой пары — прошлая работа.
   const serverDone = !isIncomplete(statusRow)
   const task = readAgentJson(paths.task)
+  if (!task && !serverDone) return { status: SWEEP.NO_TASK, details: [`нет ${relative(paths.task)} — prepare`] }
+  const bundle = await currentBundle(quest)
+  const source = sourceForBatch(bundle)
+  if (!canonicalCity(bundle) || !Number.isSafeInteger(bundle.id) || bundle.id <= 0 || bundle.quest_id !== quest) {
+    return { status: SWEEP.ERROR, details: ['не подтверждён канонический квест и город'] }
+  }
+  if (task && !matchesTaskIdentity(task, bundle, quest, locale)) {
+    return { status: SWEEP.NO_TASK, details: ['задание относится к другому квесту, городу или локали — prepare заново'] }
+  }
+  // Reconciliation is a strict, versioned read, never a content-only comparison
+  // against the old status summary. Keep its snapshot if publication is needed.
+  let snapshot
+  if (serverDone) snapshot = await api.getVersionedTranslation(bundle.id, locale)
   if (!task) {
-    if (serverDone) return { status: SWEEP.PUBLISHED, details: ['уже опубликован на сервере'] }
-    return { status: SWEEP.NO_TASK, details: [`нет ${relative(paths.task)} — prepare`] }
+    return isFreshPublishedDocument(snapshot?.document, source)
+      ? reconciledPublication(bundle, source)
+      : { status: SWEEP.NO_TASK, details: [`нет ${relative(paths.task)} — prepare`] }
   }
-  // Сервер уже показывает этот файл: ни проверять, ни писать нечего. Проверка по
-  // содержимому, а не только по статусу: после `prepare --force` и повторного
-  // перевода опубликованная пара снова становится работой.
-  let existing
-  const hasTranslation = fs.existsSync(paths.translation)
-  if (serverDone && hasTranslation) {
-    existing = await api.getTranslation(task.quest.id, locale)
-    let local = null
-    try {
-      local = readJsonFile(paths.translation)
-    } catch {
-      local = null
-    }
-    if (local && alreadyPublished(existing, local)) return { status: SWEEP.PUBLISHED, details: ['уже опубликован на сервере'] }
-  }
-  // Квест правили после `prepare`: перевод и вердикт относятся к прежнему тексту,
-  // а запись отметила бы их на сервере как актуальные. Такое задание — не задание,
-  // и переводить по нему тоже нельзя — проверка идёт до ожидания переводчика.
-  if (sourceDigest(task.source) !== sourceDigest(await currentSource(quest))) {
+  // The old artifact may refer to a superseded source. A separately accepted
+  // fresh server document is still an observed publication, never our write.
+  if (sourceDigest(task.source) !== sourceDigest(source)) {
     const why = `${relative(paths.task)} — задание от прежней версии источника`
-    if (serverDone) return { status: SWEEP.PUBLISHED, details: [`уже опубликован на сервере; ${why}`] }
+    if (isFreshPublishedDocument(snapshot?.document, source)) {
+      return reconciledPublication(bundle, source, [`уже опубликован на сервере; ${why}`])
+    }
     return { status: SWEEP.NO_TASK, details: [`${why}: prepare заново`] }
+  }
+  const hasTranslation = fs.existsSync(paths.translation)
+  if (snapshot && hasTranslation) {
+    let local = null
+    try { local = readJsonFile(paths.translation) } catch { /* not evidence */ }
+    if (matchesPublishedDocument(snapshot.document, local, source)) return reconciledPublication(bundle, source)
   }
   if (!hasTranslation) {
     return { status: SWEEP.AWAITING_TRANSLATION, details: [`нет ${relative(paths.translation)} — quest-translator по ${relative(paths.task)}`] }
@@ -715,22 +737,106 @@ async function sweepPair({ api, workDir, quest, locale, statusRow, currentSource
   const refused = failedChecks(result.checks)
   if (refused.length) return { status: SWEEP.REVIEW_REFUSED, details: refused }
 
-  if (existing === undefined) existing = await api.getTranslation(task.quest.id, locale)
-  // Ручные шаги сервера остаются его: если с ними документ не меняется и сервер
-  // считает перевод полным и актуальным, PUT лишний. Перевод с устаревшими или
-  // недостающими шагами при том же тексте записывается заново — так сервер
-  // узнаёт, что его проверили по новому источнику.
-  const { document } = buildDocument({ translation: result.translation, existing, publish: true, force: false })
-  if (serverDone && alreadyPublished(existing, document)) {
-    return { status: SWEEP.PUBLISHED, details: ['уже опубликован на сервере'] }
-  }
   try {
-    const uploaded = await uploadEvaluated({ api, result, quest, locale, publish: true, existing })
-    const kept = uploaded.keptHuman.length ? `; ручной перевод сохранён в шагах ${uploaded.keptHuman.join(', ')}` : ''
-    return { status: SWEEP.PUBLISHED, details: [`опубликован, шагов ${uploaded.document.steps.length}${kept}`] }
+    // All ready documents must pass the same publish gate as upload, without
+    // using the legacy single-locale writer. A failed preflight blocks the ready
+    // set rather than silently sending a smaller, partially approved batch.
+    const blockers = uploadBlockers(result.checks, { publish: true })
+    if (blockers.length) throw new ExpectedFailureError(`публикация закрыта — ${blockers[0]}`)
+    if (!matchesTaskIdentity(result.task, bundle, quest, locale) ||
+        sourceDigest(result.task.source) !== sourceDigest(sourceForBatch(bundle))) {
+      throw new FreshnessError('задание изменилось после проверки источника — prepare заново')
+    }
+    const city = canonicalCity(bundle)
+    if (!snapshot) snapshot = await api.getVersionedTranslation(bundle.id, locale)
+    const { document, keptHuman } = buildDocument({ translation: result.translation,
+      existing: snapshot.document, publish: true, force: false })
+    // Exact already-published content requires no mutation; stale or incomplete
+    // status still needs the reviewed document to be written afresh.
+    if (matchesPublishedDocument(snapshot.document, document, source)) return reconciledPublication(bundle, source)
+    const localizedCity = await api.getVersionedCity(city.id, locale)
+    if (localizedCity?.id !== city.id || localizedCity.name_canonical !== city.name ||
+        typeof localizedCity.name !== 'string' || !localizedCity.name.trim()) {
+      throw new ExpectedFailureError('канонический город квеста не подтверждён на локали — batch PUT не выполнен')
+    }
+    if (isCityNameInOtherScript(localizedCity.name, result.translation.title)) {
+      throw new ExpectedFailureError(`публикация закрыта — у города «${city.name}» нет названия на ${locale} — сначала city-name --city ${city.id} --locale ${locale} --name <название>`)
+    }
+    verifyPreparedSnapshot({ task: result.task, accepted: snapshot.document, quest, locale })
+    const problems = reviewedFreshnessProblems({ accepted: snapshot.document,
+      translatedIds: result.task.translate_step_ids, force: false })
+    if (problems.length) throw new FreshnessError(`${problems.join('; ')} — prepare заново, batch PUT не выполнен`)
+    return { ready: { locale, expected_version: snapshot.version, document, keptHuman,
+      task: result.task, cityId: city.id } }
   } catch (error) {
     if (!(error instanceof ExpectedFailureError)) throw error
-    return { status: SWEEP.UPLOAD_FAILED, details: [error.message] }
+    return { status: SWEEP.UPLOAD_FAILED, details: [error.message], blocksBatch: true }
+  }
+}
+
+// One write for the ready set of ONE quest. No retry or individual PUT fallback
+// on conflict, network ambiguity, malformed response or unsupported endpoint.
+async function publishSweepBatch(api, quest, outcomes) {
+  const ready = outcomes.filter(pair => pair.ready)
+  const observed = outcomes.filter(pair => pair.reconciled)
+  if (!ready.length && !observed.length) return
+  const plans = ready.map(pair => pair.ready)
+  const failReady = (detail) => {
+    for (const pair of ready) {
+      pair.status = SWEEP.UPLOAD_FAILED
+      pair.details = [detail]
+    }
+  }
+  const failObserved = (pair, detail) => { pair.status = SWEEP.ERROR; pair.details = [detail] }
+  const blocked = () => outcomes.some(pair => pair.blocksBatch || pair.status === SWEEP.ERROR)
+  if (blocked() && !observed.length) {
+    failReady('проверка другой пары квеста не пройдена — batch PUT не выполнен')
+    return
+  }
+  let observationsVerified = false
+  try {
+    const bundle = await api.getBundle(quest)
+    const source = sourceDigest(sourceForBatch(bundle))
+    const city = canonicalCity(bundle)
+    for (const pair of observed) {
+      const expected = pair.reconciled
+      if (bundle.quest_id !== quest || bundle.id !== expected.questPk ||
+          city?.id !== expected.cityId || city.name !== expected.cityName || source !== expected.source) {
+        failObserved(pair, 'источник или город изменился во время сверки опубликованного перевода')
+      }
+    }
+    observationsVerified = true
+    if (!ready.length) return
+    if (blocked()) {
+      failReady('проверка другой пары квеста не пройдена — batch PUT не выполнен')
+      return
+    }
+    const { questPk, cityId } = verifyBatchSource(bundle, quest, plans)
+    let response
+    try {
+      response = await api.putTranslationBatch(questPk, {
+        expected_city_id: cityId,
+        translations: plans.map(({ locale, expected_version, document }) => ({ locale, expected_version, document })),
+      })
+    } catch (error) {
+      if (!(error instanceof ExpectedFailureError)) throw error
+      throw new ExpectedFailureError(`batch PUT не подтверждён: ${error.message} — проверьте сервер; повтор не выполнялся`)
+    }
+    if (response.status === 400) throw new ExpectedFailureError(safeTranslationRejection(response.json))
+    if (response.status === 409) throw new ExpectedFailureError('batch PUT отклонён (HTTP 409) — проверьте свежесть и prepare заново; повтор не выполнялся')
+    if (response.status !== 200) throw new ExpectedFailureError(
+      `batch PUT не подтверждён (HTTP ${response.status}) — проверьте сервер; повтор не выполнялся`)
+    verifyBatchReceipt(response.json, cityId, plans)
+    for (const pair of ready) {
+      const plan = pair.ready
+      const kept = plan.keptHuman.length ? `; ручной перевод сохранён в шагах ${plan.keptHuman.join(', ')}` : ''
+      pair.status = SWEEP.PUBLISHED
+      pair.details = [`опубликован, шагов ${plan.document.steps.length}${kept}`]
+    }
+  } catch (error) {
+    if (!(error instanceof ExpectedFailureError)) throw error
+    if (!observationsVerified) for (const pair of observed) failObserved(pair, error.message)
+    failReady(error.message)
   }
 }
 
@@ -761,25 +867,29 @@ async function commandSweep(args, api) {
   // Кэш по обещанию, а не по результату: отказ сервера по квесту тоже один на
   // все его локали, а не четыре цикла повторов.
   const sources = new Map()
-  const currentSource = (quest) => {
-    if (!sources.has(quest)) sources.set(quest, api.getBundle(quest).then(sourceFromBundle))
+  const currentBundle = (quest) => {
+    if (!sources.has(quest)) sources.set(quest, api.getBundle(quest))
     return sources.get(quest)
   }
   const pairs = []
   for (const quest of quests) {
+    const outcomes = []
     for (const locale of targets) {
       const statusRow = (status.get(quest) || new Map()).get(locale) || null
       let outcome
       try {
-        outcome = await sweepPair({ api, workDir: args.workDir, quest, locale, statusRow, currentSource })
+        outcome = await sweepPair({ api, workDir: args.workDir, quest, locale, statusRow, currentBundle })
       } catch (error) {
         // Отказ одной пары (квест снят, 5xx после повторов) не прячет отчёт по уже
         // опубликованным; повтор волны безопасен — опубликованное пропускается.
         if (!(error instanceof ExpectedFailureError)) throw error
         outcome = { status: SWEEP.ERROR, details: [error.message] }
       }
-      pairs.push({ quest_id: quest, locale, ...outcome })
+      outcomes.push({ quest_id: quest, locale, ...outcome })
     }
+    await publishSweepBatch(api, quest, outcomes)
+    // Never print the internal plan (version tokens and full document payloads).
+    for (const { ready, reconciled, blocksBatch, ...pair } of outcomes) pairs.push(pair)
   }
   const summary = {}
   for (const name of Object.values(SWEEP)) {
@@ -865,6 +975,7 @@ async function planFixPair({ api, quest, locale, statusRow, sourceLocale }) {
   const details = plan.human.map((id) => `шаг ${id}: ручной перевод (origin: human) — правит человек`)
   details.push(...plan.unresolved.map((left) => `шаг ${left.step_id}: ${describeMismatch(left)}`))
   if (isIncomplete(statusRow)) details.push('пара неполная или устарела на сервере — запись отметила бы непроверенные шаги актуальными')
+  else details.push(...patchFreshnessProblems({ accepted, statusRow, source }))
   let preexisting = 0
   if (plan.replacements.length) {
     details.push(...verifyUiLabelOnlyDiff({ source, accepted, candidate: plan.translation, replacements: plan.replacements, uiLabels }))
@@ -882,6 +993,7 @@ async function planFixPair({ api, quest, locale, statusRow, sourceLocale }) {
     replacements: plan.replacements,
     preexisting,
     accepted,
+    freshness: { source, statusRow, expected: [] },
     candidate: plan.translation,
   }
 }
@@ -889,6 +1001,11 @@ async function planFixPair({ api, quest, locale, statusRow, sourceLocale }) {
 /** Запись исправленной пары и сверка GET: сервер отдаёт ровно исправленный текст. */
 async function applyFixPair({ api, workDir, quest, locale, questPk, outcome, evidenceKind = 'ui-label-fix', extra = {} }) {
   const { document } = buildDocument({ translation: outcome.candidate, existing: outcome.accepted, publish: true, force: false })
+  const { source, statusRow, expected } = outcome.freshness
+  await verifyFreshBeforePut({
+    api, quest, locale, questPk, accepted: outcome.accepted, source,
+    check: (accepted) => patchFreshnessProblems({ accepted, statusRow, source, expected }),
+  })
   const response = await api.putTranslation(questPk, locale, document)
   if (response.status === 400) throw new ExpectedFailureError(safeTranslationRejection(response.json))
   if (response.status !== 200) {
@@ -936,10 +1053,12 @@ async function commandFixUiLabels(args, api) {
       }
     } catch (error) {
       if (!(error instanceof ExpectedFailureError)) throw error
-      outcome = { status: FIX.ERROR, details: [error.message] }
+      outcome = error instanceof FreshnessError
+        ? { ...outcome, status: FIX.MANUAL, details: [error.message] }
+        : { status: FIX.ERROR, details: [error.message] }
     }
     // Документы перевода целиком в отчёт не идут: в нём замены, а не тексты.
-    const shown = Object.fromEntries(Object.entries(outcome).filter(([key]) => key !== 'accepted' && key !== 'candidate'))
+    const shown = Object.fromEntries(Object.entries(outcome).filter(([key]) => key !== 'accepted' && key !== 'candidate' && key !== 'freshness'))
     pairs.push({ quest_id: quest, ...shown })
   }
 
@@ -1013,6 +1132,7 @@ async function planPhrasePair({ api, quest, locale, statusRow, sourceLocale, dic
     steps: [...patchSteps.keys()],
     replacements: plan.replacements,
     accepted,
+    freshness: { source: sourceFromBundle(bundle), statusRow, expected: [...patchSteps.keys()].filter((id) => accepted.steps.some((step) => step.step_id === id)) },
     candidate: plan.translation,
   }
 }
@@ -1054,9 +1174,11 @@ async function commandFixPhrases(args, api) {
       }
     } catch (error) {
       if (!(error instanceof ExpectedFailureError)) throw error
-      outcome = { status: FIX.ERROR, details: [error.message] }
+      outcome = error instanceof FreshnessError
+        ? { ...outcome, status: FIX.MANUAL, details: [error.message] }
+        : { status: FIX.ERROR, details: [error.message] }
     }
-    const shown = Object.fromEntries(Object.entries(outcome).filter(([key]) => key !== 'accepted' && key !== 'candidate'))
+    const shown = Object.fromEntries(Object.entries(outcome).filter(([key]) => key !== 'accepted' && key !== 'candidate' && key !== 'freshness'))
     pairs.push({ quest_id: quest, ...shown })
   }
 
@@ -1143,6 +1265,7 @@ async function planTitleNumberPair({ api, quest, locale, statusRow, sourceLocale
     replacements: plan.replacements,
     kept: plan.kept,
     accepted,
+    freshness: { source: sourceFromBundle(bundle), statusRow, expected: [...patchSteps.keys()].filter((id) => accepted.steps.some((step) => step.step_id === id)) },
     candidate: plan.translation,
   }
 }
@@ -1182,9 +1305,11 @@ async function commandFixTitleNumbers(args, api) {
       }
     } catch (error) {
       if (!(error instanceof ExpectedFailureError)) throw error
-      outcome = { status: FIX.ERROR, details: [error.message] }
+      outcome = error instanceof FreshnessError
+        ? { ...outcome, status: FIX.MANUAL, details: [error.message] }
+        : { status: FIX.ERROR, details: [error.message] }
     }
-    const shown = Object.fromEntries(Object.entries(outcome).filter(([key]) => key !== 'accepted' && key !== 'candidate'))
+    const shown = Object.fromEntries(Object.entries(outcome).filter(([key]) => key !== 'accepted' && key !== 'candidate' && key !== 'freshness'))
     pairs.push({ quest_id: quest, ...shown })
   }
 

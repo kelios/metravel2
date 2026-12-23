@@ -5,7 +5,7 @@ import {
   buildQuestOfflineMapGpx,
 } from '@/components/quests/questOfflineMapExport';
 import { adaptBundle } from '@/utils/questAdapters';
-import { getQuestProgressSteps, getQuestRouteGateSteps } from '@/utils/questCountModel';
+import { getQuestDisplayProgressSteps, getQuestProgressSteps, getQuestRouteGateSteps } from '@/utils/questCountModel';
 
 const makeApiStep = (
   order: number,
@@ -87,6 +87,32 @@ describe('questCountModel #1614', () => {
       progressTotal: 3,
       source: 'explicit',
     });
+  });
+
+  it.each(['checked', 'any_text', 'any_number', 'any'] as const)(
+    'counts a public final task only for a real answer input: %s',
+    (mode) => {
+      const bundle = adaptBundle(makeBundle([
+        makeApiStep(1, 'required'),
+        makeApiStep(2, 'optional'),
+        { ...makeApiStep(3, 'final'), answer_input: { mode } },
+      ]));
+      const hasQuestion = mode !== 'any';
+      expect(bundle.countModel).toMatchObject({
+        required: 1, final: 1, optional: 1, progressTotal: hasQuestion ? 2 : 1,
+      });
+      expect(getQuestDisplayProgressSteps(bundle.steps, bundle.countModel).map(step => step.id))
+        .toEqual(hasQuestion ? ['point-1', 'point-3'] : ['point-1']);
+      expect(getQuestProgressSteps(bundle.steps, bundle.countModel).map(step => step.id))
+        .toEqual(['point-1']);
+    },
+  );
+
+  it('counts an explicit legacy final question but not a legacy pause', () => {
+    const bundle = adaptBundle(makeBundle([makeApiStep(1, 'required'), makeApiStep(2, 'final', 'any_text')]));
+    expect(bundle.countModel.progressTotal).toBe(2);
+    const pause = adaptBundle(makeBundle([makeApiStep(1, 'required'), makeApiStep(2, 'final', 'any')]));
+    expect(pause.countModel.progressTotal).toBe(1);
   });
 
   it('uses a neutral fallback when live payload roles are incomplete', () => {

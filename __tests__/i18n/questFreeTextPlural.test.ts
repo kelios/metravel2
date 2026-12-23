@@ -40,7 +40,7 @@ describe('quest free-text length messages agree the noun with the number (#2166)
     [21, 'Нужен хотя бы 21 символ.'],
   ])('RU note under the field for %i', (count, tail) => {
     expect(translatePlural(NOTE as TranslationKey, count)).toBe(
-      `Свободный ответ: правильного варианта нет — просто опиши, что видишь. ${tail}`,
+      `Свободный ответ: правильного варианта нет. ${tail}`,
     )
   })
 

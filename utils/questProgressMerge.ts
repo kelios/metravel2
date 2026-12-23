@@ -177,6 +177,26 @@ export const hasQuestProgressStarted = (
     )
 }
 
+/**
+ * A saved cursor is a reading position, not the next playable point.
+ * On reopening only, leave an answered/skipped point for the first reachable
+ * unanswered point. Never unlock new points or move a finished route.
+ */
+export function resumeQuestProgress(
+    snapshot: QuestProgressSnapshot,
+    allSteps: readonly { id: string }[],
+): QuestProgressSnapshot {
+    const current = allSteps[snapshot.currentIndex]
+    if (snapshot.completed || snapshot.earlyFinish || !current || (!snapshot.answers[current.id] && !snapshot.skipped[current.id])) {
+        return snapshot
+    }
+    const index = allSteps.findIndex((step, index) =>
+        index <= snapshot.unlockedIndex && !snapshot.answers[step.id] && !snapshot.skipped[step.id]
+        && step.id !== 'intro',
+    )
+    return index < 0 || index === snapshot.currentIndex ? snapshot : { ...snapshot, currentIndex: index }
+}
+
 /** ISO-время серверной записи → epoch ms (0, если разобрать не удалось). */
 export const parseServerUpdatedAt = (isoDate: string | null | undefined): number => {
     if (!isoDate) return 0

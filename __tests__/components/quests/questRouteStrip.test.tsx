@@ -110,6 +110,35 @@ describe('buildQuestRouteModel (#2149)', () => {
     expect(model.stripAccessibilityLabel).toBe('Маршрут: Точка 12 из 14, задания 10 из 11')
   })
 
+  it.each([
+    ['ru', 'Задания'],
+    ['be', 'Заданні'],
+    ['uk', 'Завдання'],
+    ['pl', 'Zadania'],
+    ['en', 'Tasks'],
+  ])('renders pending and accepted final task counts on the route strip in %s', async (locale, label) => {
+    const previousLocale = i18n.language
+    try {
+      await i18n.changeLanguage(locale)
+      const routePoints = [
+        { id: 'one', title: 'One', pointRole: 'required' as const },
+        { id: 'two', title: 'Two', pointRole: 'required' as const },
+        { id: 'end', title: 'End', pointRole: 'final' as const, answerInput: { mode: 'checked' as const } },
+      ]
+      const input = {
+        allSteps: [intro, ...routePoints],
+        countModel: buildQuestCountModel(routePoints, intro),
+        currentIndex: 3,
+        stepsCount: 3,
+        completedCount: 2,
+      }
+      expect(build(input).stripText).toContain(`${label}: 2 / 3`)
+      expect(build({ ...input, completedCount: 3, showFinaleOnly: true }).stripText).toContain(`${label}: 3 / 3`)
+    } finally {
+      await i18n.changeLanguage(previousLocale)
+    }
+  })
+
   it('квест без явных ролей — только позиция, без «Задания»', () => {
     const plain = points.map(({ id, title }) => ({ id, title }))
     const model = build({ allSteps: [intro, ...plain], countModel: buildQuestCountModel(plain, intro) })

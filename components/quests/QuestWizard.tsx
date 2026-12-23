@@ -258,6 +258,8 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
         requiredSteps,
         pendingSteps,
         requiredCount,
+        displayTotal,
+        displayCompleted,
         progress,
         questFinished,
         completionEligible,
@@ -1158,8 +1160,8 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
             styles={styles}
             title={title}
             progress={progress}
-            completedCount={completedSteps.length}
-            stepsCount={requiredCount}
+            completedCount={displayCompleted}
+            stepsCount={displayTotal}
             countModel={resolvedCountModel}
             allSteps={allSteps}
             answers={answers}
@@ -1210,8 +1212,8 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
                                     styles={styles}
                                     title={title}
                                     progress={progress}
-                                    completedCount={completedSteps.length}
-                                    stepsCount={requiredCount}
+                                    completedCount={displayCompleted}
+                                    stepsCount={displayTotal}
                                     countModel={resolvedCountModel}
                                     allSteps={allSteps}
                                     answers={answers}

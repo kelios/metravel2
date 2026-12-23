@@ -1,9 +1,11 @@
+/** @jest-environment node */
 // #3800: перенос принятой правки русского текста в опубликованные переводы словарём фраз.
 //
 // Патч «нажми «Далее»» → «продолжай маршрут» на 365 точках по желанию делает
 // устаревшими ~1100 пар «шаг + локаль». `fix-phrases` меняет фразу перевода по
 // словарю локали и публикует без смысловой проверки только при гейте а–д; любое
 // нарушение отправляет пару обычным путём (prepare → переводчик → проверяющий).
+import { makeTempDir, removeDir } from './cli-test-utils'
 import { TOWER_ID, makeBundle, makePolishTranslation } from './questTranslate.fixtures'
 
 const fs = require('fs')
@@ -215,5 +217,72 @@ describe('вызов fix-phrases', () => {
     [['fix-ui-labels', '--locale', 'pl', '--dict', 'x.json'], '--dict не относится к fix-ui-labels'],
   ])('%j — ошибка вызова', async (tokens, message) => {
     await expect(cli(tokens)).rejects.toThrow(message)
+  })
+})
+
+
+describe('fix-phrases #5331 против стаба API', () => {
+  const ORIGIN = 'https://stub.test'
+  let workDir: string
+  let stored: Json
+  let gets: number
+  let puts: Json[]
+  let output: string[]
+  let change: string
+
+  const fetchImpl = async (url: string, init: Json = {}) => {
+    const { pathname } = new URL(url)
+    const respond = (body: unknown) => ({ status: 200, json: async () => body, text: async () => JSON.stringify(body) })
+    if (pathname === '/api/user/me/') return respond({ id: 104 })
+    if (pathname === '/api/quests/by-quest-id/demo-quest/') return respond(bundleWith(RU_AFTER))
+    if (pathname === '/api/quests/translations/status/') {
+      return respond([{ id: 7, quest_id: 'demo-quest', locale: 'pl', state: 'published', finale: 'ok', missing_step_ids: [], stale_step_ids: [CAFE_ID] }])
+    }
+    if (pathname !== '/api/quests/7/translations/pl/') throw new Error(`стаб не знает ${pathname}`)
+    if (init.method === 'PUT') {
+      stored = JSON.parse(String(init.body))
+      puts.push(stored)
+    } else {
+      ++gets
+      if ((change === 'stale-before-plan' && gets === 1) || (change === 'stale-before-put' && gets === 2)) {
+        stored.steps.find((step: Json) => step.step_id === TOWER_ID).stale = true
+      }
+      if (change === 'text' && gets === 2) stored.title = 'Nowa nazwa'
+    }
+    return respond(JSON.parse(JSON.stringify(stored)))
+  }
+
+  beforeEach(() => {
+    workDir = makeTempDir('phrase-freshness-')
+    const patch = path.join(workDir, 'patch.json')
+    fs.writeFileSync(patch, JSON.stringify(patchEntries()))
+    fs.writeFileSync(path.join(workDir, 'dict.json'), JSON.stringify({ ...JSON.parse(fs.readFileSync(dictFile, 'utf8')), patch }))
+    stored = acceptedFrom(bundleWith(RU_AFTER))
+    gets = 0
+    puts = []
+    output = []
+    change = ''
+    jest.spyOn(process.stdout, 'write').mockImplementation((chunk: any) => Boolean(output.push(String(chunk))))
+  })
+  afterEach(() => {
+    jest.restoreAllMocks()
+    removeDir(workDir)
+  })
+  const fix = async () => {
+    await run(parseArgs([
+      'fix-phrases', '--locale', 'pl', '--dict', path.join(workDir, 'dict.json'), '--apply', '--json',
+      '--api-url', ORIGIN, '--token', 'stub', '--work-dir', workDir,
+    ]), { testFixture: { origin: ORIGIN, homeDir: workDir, fetchImpl }, tokenSources: { env: {}, homeDir: workDir } })
+    return JSON.parse(output.join('')).pairs[0]
+  }
+  it('публикует только исправленный патч при неизменном переводе', async () => {
+    expect(await fix()).toMatchObject({ status: 'fixed' })
+    expect(puts).toHaveLength(1)
+    expect(puts[0].steps.find((step: Json) => step.step_id === CAFE_ID).task).toBe(PL_AFTER)
+  })
+  it.each(['stale-before-plan', 'stale-before-put', 'text'])('не пишет при %s', async (scenario) => {
+    change = scenario
+    expect(await fix()).toMatchObject({ status: 'manual' })
+    expect(puts).toEqual([])
   })
 })

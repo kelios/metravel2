@@ -11,11 +11,13 @@ import { GATE_ID, INTRO_ID, TOWER_ID, makeBundle, makePolishTranslation } from '
 const fs = require('fs')
 const http = require('http')
 const path = require('path')
+const { createHash } = require('node:crypto')
 
 const { EmptySelectionError, ExpectedFailureError, UsageError } = require('@/scripts/lib/cli-contract')
 const { RETRY_DELAYS_MS, createApi, resolveToken } = require('@/scripts/lib/questTranslation/api')
 const { createTokenSession, TokenError } = require('@/scripts/lib/metravel-token')
 const { reviewDigest } = require('@/scripts/lib/questTranslation/checks')
+const { verifyBatchReceipt, matchesPublishedDocument } = require('@/scripts/lib/questTranslation/batchPublication')
 const { parseArgs, run } = require('@/scripts/quest-translate')
 
 type Json = Record<string, any>
@@ -40,12 +42,39 @@ let finaleStatuses: Map<string, string>
 let bundlePatch: Json
 let requests: string[]
 let identityRequests: string[]
+let beforeTranslationGet: ((count: number) => void) | null
+let translationGets: number
 let uploadRefusal: { status: number; raw?: string; json?: Json } | null
+let batchCalls: Json[]
+let beforeBatchPut: (() => void) | null
+let batchReceiptRewrite: ((receipt: Json) => Json) | null
+let versionHeaderOverrides: Map<string, string | null>
+let freshBatchPairs: Set<string>
+let cityDetailRewrite: ((value: Json, locale: string | null) => Json) | null
+let catalogCityNamesOverride: Map<string, string>
 let QUESTS: typeof BASE_QUESTS
 
-const sendJson = (res: any, status: number, body: unknown) => {
-  res.writeHead(status, { 'Content-Type': 'application/json' })
+const sendJson = (res: any, status: number, body: unknown, headers: Record<string, string> = {}) => {
+  res.writeHead(status, { 'Content-Type': 'application/json', ...headers })
   res.end(body === undefined ? '' : JSON.stringify(body))
+}
+
+const translationDocument = (key: string) => {
+  const row = translations.get(key)
+  return row ? {
+    ...row,
+    steps: row.steps.map((step: Json) => ({ ...step, source_hash: 'a'.repeat(64),
+      stale: !freshBatchPairs.has(key) && staleStepIds.includes(step.step_id) })),
+    finale: row.finale ? { ...row.finale, source_hash: row.finale.source_hash || 'b'.repeat(64), stale: Boolean(row.finale.stale) } : null,
+  } : null
+}
+const versionFor = (key: string) => createHash('sha256').update(JSON.stringify({
+  key, source: { ...makeBundle(), ...bundlePatch }, sourceStepIds, current: translationDocument(key),
+  cityName: cityNames.get(`1:${key.split(':')[1]}`) || 'Краков',
+})).digest('hex')
+const versionHeaders = (key: string): Record<string, string> => {
+  const value = versionHeaderOverrides.has(key) ? versionHeaderOverrides.get(key) : versionFor(key)
+  return value == null ? {} : { 'X-Quest-Translation-Version': value }
 }
 
 const statusRows = (locale: string | null) =>
@@ -62,7 +91,7 @@ const statusRows = (locale: string | null) =>
           locale: code,
           state: row ? row.status : 'missing',
           missing_step_ids: ids.filter((id) => !have.has(id)),
-          stale_step_ids: row && quest.id === 7 ? staleStepIds.filter((id) => have.has(id)) : [],
+          stale_step_ids: row && quest.id === 7 && !freshBatchPairs.has(`${quest.id}:${code}`) ? staleStepIds.filter((id) => have.has(id)) : [],
           updated_at: row ? '2026-10-05T10:00:00Z' : null,
           ...(finaleStatuses.has(`${quest.id}:${code}`) ? { finale: finaleStatuses.get(`${quest.id}:${code}`) } : {}),
         }
@@ -91,7 +120,8 @@ const handle = (req: any, res: any, body: Json | null) => {
       count: QUESTS.length,
       next: null,
       results: QUESTS.map((quest) => {
-        const localized = (lang && cityNames.get(`${quest.city_id}:${lang}`)) || quest.city_name
+        const localized = (lang && (catalogCityNamesOverride.get(`${quest.city_id}:${lang}`) ||
+          cityNames.get(`${quest.city_id}:${lang}`))) || quest.city_name
         return { ...quest, city_name: localized, city_name_localized: localized }
       }),
     })
@@ -100,21 +130,66 @@ const handle = (req: any, res: any, body: Json | null) => {
   if (req.method === 'GET' && url.pathname === '/api/quests/translations/status/') {
     return sendJson(res, 200, statusRows(url.searchParams.get('locale')))
   }
+  const cityDetail = /^\/api\/quest-cities\/(\d+)\/$/.exec(url.pathname)
+  if (cityDetail && req.method === 'GET') {
+    const id = Number(cityDetail[1])
+    const canonical = QUESTS.find(quest => Number(quest.city_id) === id)?.city_name_canonical
+    if (!canonical) return sendJson(res, 404, { detail: 'Quest city not found.' })
+    const code = url.searchParams.get('lang')
+    const response = { id, name_canonical: canonical, name: cityNames.get(`${id}:${code}`) || canonical }
+    return sendJson(res, 200, cityDetailRewrite ? cityDetailRewrite(response, code) : response)
+  }
   const city = /^\/api\/quest-cities\/(\d+)\/translations\/([a-z]+)\/$/.exec(url.pathname)
   if (city && req.method === 'PUT') {
     cityNames.set(`${city[1]}:${city[2]}`, body!.name)
     return sendJson(res, 200, { name: body!.name })
   }
+  const batch = /^\/api\/quests\/(\d+)\/translation-batch\/$/.exec(url.pathname)
+  if (batch && req.method === 'PUT') {
+    batchCalls.push(body!)
+    beforeBatchPut?.()
+    if (uploadRefusal) {
+      if (uploadRefusal.raw !== undefined) { res.writeHead(uploadRefusal.status, { 'Content-Type': 'text/plain' }); return res.end(uploadRefusal.raw) }
+      return sendJson(res, uploadRefusal.status, uploadRefusal.json)
+    }
+    const pk = Number(batch[1])
+    const bundle = { ...makeBundle(), ...bundlePatch }
+    if (pk !== 7 || body!.expected_city_id !== bundle.city.id) {
+      return sendJson(res, 409, { code: 'city_mismatch' })
+    }
+    const plans = body!.translations
+    if (!Array.isArray(plans) || !plans.length || plans.length > 4 || body!.city_names !== undefined) {
+      return sendJson(res, 400, { errors: [{ code: 'invalid' }] })
+    }
+    // Validate EVERY version/document before committing ANY member (stub only).
+    const seen = new Set()
+    for (const plan of plans) {
+      const key = `${pk}:${plan.locale}`
+      if (plan.expected_version !== versionFor(key)) {
+        return sendJson(res, 409, { code: 'translation_version_conflict', current_version: versionFor(key), locale: plan.locale })
+      }
+      const missing = sourceStepIds.filter(id => !plan.document.steps.some((step: Json) => step.step_id === id))
+      if (seen.has(plan.locale) || plan.document.status !== 'published' || missing.length) {
+        return sendJson(res, 400, { errors: [{ code: 'missing_steps', field: 'steps' }], missing_step_ids: missing })
+      }
+      seen.add(plan.locale)
+    }
+    const receipt = { city_id: bundle.city.id, city_names: [], translations: plans.map((plan: Json) => {
+      const key = `${pk}:${plan.locale}`
+      translations.set(key, plan.document)
+      freshBatchPairs.add(key)
+      return { locale: plan.locale, changed: true, document: translationDocument(key), version: versionFor(key) }
+    }) }
+    return sendJson(res, 200, batchReceiptRewrite ? batchReceiptRewrite(receipt) : receipt)
+  }
   const match = /^\/api\/quests\/(\d+)\/translations\/([a-z]+)\/$/.exec(url.pathname)
   if (!match) return sendJson(res, 404, { detail: 'Not found.' })
   const key = `${match[1]}:${match[2]}`
   if (req.method === 'GET') {
-    const row = translations.get(key)
-    if (!row) return sendJson(res, 404, { detail: 'Translation not found.' })
-    return sendJson(res, 200, {
-      ...row,
-      steps: row.steps.map((step: Json) => ({ ...step, source_hash: 'h', stale: staleStepIds.includes(step.step_id) })),
-    })
+    beforeTranslationGet?.(++translationGets)
+    const row = translationDocument(key)
+    if (!row) return sendJson(res, 404, { detail: 'Translation not found.' }, versionHeaders(key))
+    return sendJson(res, 200, row, versionHeaders(key))
   }
   if (uploadRefusal) {
     if (uploadRefusal.raw !== undefined) { res.writeHead(uploadRefusal.status, { 'Content-Type': 'text/plain' }); return res.end(uploadRefusal.raw) }
@@ -157,7 +232,16 @@ beforeEach(() => {
   bundlePatch = {}
   requests = []
   identityRequests = []
+  beforeTranslationGet = null
+  translationGets = 0
   uploadRefusal = null
+  batchCalls = []
+  beforeBatchPut = null
+  batchReceiptRewrite = null
+  versionHeaderOverrides = new Map()
+  freshBatchPairs = new Set()
+  cityDetailRewrite = null
+  catalogCityNamesOverride = new Map()
   QUESTS = [...BASE_QUESTS]
   logSpy = jest.spyOn(console, 'log').mockImplementation(() => {})
   jest.spyOn(console, 'error').mockImplementation(() => {})
@@ -176,7 +260,9 @@ const nodeFetch = (url: string, init: Json) =>
     const request = http.request(url, { method: init.method, headers: init.headers }, (response: any) => {
       let raw = ''
       response.on('data', (chunk: Buffer) => (raw += chunk))
-      response.on('end', () => resolve({ status: response.statusCode, text: async () => raw, json: async () => JSON.parse(raw) }))
+      response.on('end', () => resolve({ status: response.statusCode,
+        headers: { get: (name: string) => response.headers[name.toLowerCase()] ?? null },
+        text: async () => raw, json: async () => JSON.parse(raw) }))
     })
     request.on('error', reject)
     if (init.body) request.write(init.body)
@@ -191,18 +277,18 @@ const cli = (tokens: string[], { token = TOKEN as string | null } = {}) =>
   })
 const artifact = (suffix: string, locale = 'pl') => path.join(workDir, locale, `demo-quest${suffix}`)
 const readArtifact = (suffix: string, locale = 'pl') => JSON.parse(fs.readFileSync(artifact(suffix, locale), 'utf8'))
-const writeArtifact = (suffix: string, value: unknown) => fs.writeFileSync(artifact(suffix), JSON.stringify(value))
+const writeArtifact = (suffix: string, value: unknown, locale = 'pl') => fs.writeFileSync(artifact(suffix, locale), JSON.stringify(value))
 const logged = () => logSpy.mock.calls.map((call) => call.join(' ')).join('\n')
 const writes = () => requests.filter((line) => line.startsWith('PUT'))
 const stored = () => translations.get('7:pl')
 
 const QUEST = ['--quest', 'demo-quest', '--locale', 'pl']
-const writeReview = (translation = readArtifact('.json'), ok = true) =>
+const writeReview = (translation = readArtifact('.json'), ok = true, locale = 'pl') =>
   writeArtifact('.review.json', {
     kind: 'quest-translation-review',
-    translation_sha256: reviewDigest({ task: readArtifact('.task.json'), translation }),
+    translation_sha256: reviewDigest({ task: readArtifact('.task.json', locale), translation }),
     verdicts: [INTRO_ID, GATE_ID, TOWER_ID, null].map((id) => ({ step_id: id, ok, detail: ok ? '' : 'смысл искажён' })),
-  })
+  }, locale)
 
 /** prepare → файл перевода от «агента» → check: исходная точка большинства сценариев. */
 const prepareAndTranslate = async (translation = makePolishTranslation()) => {
@@ -373,6 +459,62 @@ describe('upload', () => {
     expect(logged()).toContain('записан как draft')
   })
 
+  it.each(['text', 'stale', 'finale'])('--publish отказывает, если после плана изменился %s', async (change) => {
+    translations.set('7:pl', { ...makePolishTranslation(), status: 'draft' })
+    await prepareAndTranslate()
+    writeReview(makePolishTranslation())
+    translationGets = 0
+    beforeTranslationGet = (count) => {
+      if (count !== 2) return
+      if (change === 'text') stored()!.title = 'Nowa nazwa'
+      if (change === 'stale') staleStepIds = [TOWER_ID]
+      if (change === 'finale') stored()!.finale.stale = true
+    }
+    await expect(cli(['upload', ...QUEST, '--publish'])).rejects.toThrow('перевод изменился перед записью')
+    expect(writes()).toEqual([])
+  })
+
+  it.each(['text', 'step', 'finale', 'status', 'stale'])('--publish отказывает при изменении %s после prepare, даже если последующие GET совпадают', async (change) => {
+    translations.set('7:pl', { ...makePolishTranslation(), status: 'draft' })
+    await prepareAndTranslate()
+    writeReview(makePolishTranslation())
+    if (change === 'text') stored()!.title = 'Nowa nazwa'
+    if (change === 'step') stored()!.steps[1].hint = 'Nowa podpowiedź'
+    if (change === 'finale') stored()!.finale.text = 'Nowy finał'
+    if (change === 'status') stored()!.status = 'published'
+    if (change === 'stale') staleStepIds = [TOWER_ID]
+    await expect(cli(['upload', ...QUEST, '--publish'])).rejects.toThrow('перевод изменился после prepare')
+    expect(writes()).toEqual([])
+  })
+
+  it('--publish отказывает, если перевод появился после prepare без перевода', async () => {
+    await prepareAndTranslate()
+    writeReview(makePolishTranslation())
+    translations.set('7:pl', { ...makePolishTranslation(), status: 'draft', title: 'Nowa nazwa' })
+    await expect(cli(['upload', ...QUEST, '--publish'])).rejects.toThrow('перевод изменился после prepare')
+    expect(writes()).toEqual([])
+  })
+
+  it('новый prepare после чужой правки не разрешает старому вердикту перезаписать перевод', async () => {
+    translations.set('7:pl', { ...makePolishTranslation(), status: 'draft' })
+    await prepareAndTranslate()
+    writeReview(makePolishTranslation())
+    stored()!.title = 'Nowa nazwa'
+    await cli(['prepare', ...QUEST])
+    await expect(cli(['upload', ...QUEST, '--publish'])).rejects.toThrow('другой версии перевода')
+    expect(writes()).toEqual([])
+  })
+
+  it('--publish требует новый prepare для прежнего задания без снимка', async () => {
+    await prepareAndTranslate()
+    const old = readArtifact('.task.json')
+    delete old.accepted_sha256
+    writeArtifact('.task.json', old)
+    writeReview(makePolishTranslation())
+    await expect(cli(['upload', ...QUEST, '--publish'])).rejects.toThrow('в задании нет снимка перевода')
+    expect(writes()).toEqual([])
+  })
+
   it('--publish без вердикта смысловой проверки не делает запроса записи', async () => {
     await prepareAndTranslate()
     await expect(cli(['upload', ...QUEST, '--publish'])).rejects.toThrow('смысловая проверка не проведена')
@@ -425,6 +567,12 @@ describe('upload', () => {
     expect(stored()!.status).toBe('draft')
 
     await cli(['city-name', '--city', '1', '--locale', 'pl', '--name', 'Kraków'])
+    requests = []
+    await expect(cli(['upload', ...QUEST, '--publish'])).rejects.toThrow('перевод изменился после prepare')
+    expect(writes()).toEqual([])
+    await cli(['prepare', ...QUEST])
+    await expect(cli(['upload', ...QUEST, '--publish'])).rejects.toThrow('другой версии перевода')
+    writeReview(makePolishTranslation())
     await cli(['upload', ...QUEST, '--publish'])
     expect(stored()!.status).toBe('published')
   })
@@ -475,6 +623,28 @@ describe('upload', () => {
   })
 })
 
+describe('strict batch receipt document', () => {
+  it('accepts DRF trimming of reviewed strings and exact origin, not missing blank fields', () => {
+    const planned = { ...makePolishTranslation(), status: 'published' }
+    planned.title = ` ${planned.title}\u00a0`
+    planned.steps[0].hint = '  '
+    const actual = { ...makePolishTranslation(), status: 'published',
+      steps: makePolishTranslation().steps.map(step => ({ ...step, source_hash: 'a'.repeat(64), stale: false })),
+      finale: { ...makePolishTranslation().finale, source_hash: 'b'.repeat(64), stale: false } }
+    const receipt = { city_id: 1, city_names: [], translations: [{ locale: 'pl', document: actual,
+      version: 'a'.repeat(64), changed: true }] }
+    expect(matchesPublishedDocument(actual, planned)).toBe(true)
+    expect(() => verifyBatchReceipt(receipt, 1, [{ locale: 'pl', expected_version: 'b'.repeat(64), document: planned }])).not.toThrow()
+    const noOp = { ...receipt, translations: [{ ...receipt.translations[0], changed: false, version: 'b'.repeat(64) }] }
+    expect(() => verifyBatchReceipt(noOp, 1, [{ locale: 'pl', expected_version: 'b'.repeat(64), document: planned }])).not.toThrow()
+    expect(() => verifyBatchReceipt({ ...receipt, translations: [{ ...receipt.translations[0], changed: false }] }, 1,
+      [{ locale: 'pl', expected_version: 'b'.repeat(64), document: planned }])).toThrow('результат неизвестен')
+    delete (actual.steps[0] as Partial<typeof actual.steps[number]>).hint
+    expect(matchesPublishedDocument(actual, planned)).toBe(false)
+    expect(() => verifyBatchReceipt(receipt, 1, [{ locale: 'pl', expected_version: 'b'.repeat(64), document: planned }])).toThrow('результат неизвестен')
+  })
+})
+
 describe('sweep', () => {
   const printed = () => JSON.parse(stdoutSpy.mock.calls.map((call) => call[0]).join(''))
   const pairOf = (report: Json, locale: string, questId = 'demo-quest') =>
@@ -488,6 +658,211 @@ describe('sweep', () => {
     translation.steps[0].task = translation.steps[0].task.replace('Rozpocznij quest', 'Start quest')
     return translation
   }
+
+  const prepareTwoReady = async () => {
+    await prepareAndTranslate()
+    writeReview(makePolishTranslation())
+    cityNames.set('1:en', 'Krakow')
+    const english = withEnglishButton(makePolishTranslation())
+    await prepareLocale('en', english)
+    writeReview(english, true, 'en')
+    requests = []
+    stdoutSpy.mockClear()
+  }
+
+  it('publishes the ready reviewed locales in one conditional quest batch (#5421)', async () => {
+    await prepareTwoReady()
+    await cli(['sweep', 'demo-quest', '--json'])
+    expect(printed()).toMatchObject({ pairs: expect.arrayContaining([
+      expect.objectContaining({ locale: 'pl', status: 'published' }),
+      expect.objectContaining({ locale: 'en', status: 'published' }),
+    ]) })
+    expect(writes()).toEqual(['PUT /api/quests/7/translation-batch/'])
+    expect(batchCalls).toHaveLength(1)
+    expect(batchCalls[0]).toMatchObject({
+      expected_city_id: 1,
+      translations: [
+        { locale: 'pl', expected_version: expect.stringMatching(/^[a-f0-9]{64}$/), document: { status: 'published' } },
+        { locale: 'en', expected_version: expect.stringMatching(/^[a-f0-9]{64}$/), document: { status: 'published' } },
+      ],
+    })
+    expect(batchCalls[0]).not.toHaveProperty('city_names')
+    expect(pairOf(printed(), 'pl').status).toBe('published')
+    expect(pairOf(printed(), 'en').status).toBe('published')
+    expect(pairOf(printed(), 'be').status).toBe('no_task')
+    expect(JSON.stringify(printed())).not.toContain('expected_version')
+    expect(translations.get('7:en')!.status).toBe('published')
+  })
+
+  it('accepts a complete semantic receipt independent of canonical step order', async () => {
+    await prepareTwoReady()
+    batchReceiptRewrite = receipt => ({ ...receipt, translations: receipt.translations.map((entry: Json) => ({
+      ...entry, document: { ...entry.document, steps: [...entry.document.steps].reverse() },
+    })) })
+    await cli(['sweep', 'demo-quest', '--json'])
+    expect(writes()).toEqual(['PUT /api/quests/7/translation-batch/'])
+    expect(pairOf(printed(), 'pl').status).toBe('published')
+    expect(pairOf(printed(), 'en').status).toBe('published')
+  })
+
+  it.each([null, 'not-a-version', 'a'.repeat(64) + ', ' + 'b'.repeat(64)])(
+    'missing or malformed version on one ready locale blocks the entire batch (%s)', async (version) => {
+      await prepareTwoReady()
+      versionHeaderOverrides.set('7:en', version)
+      await expect(cli(['sweep', 'demo-quest', '--json'])).rejects.toThrow('2 из 4 пар с отказом')
+      expect(writes()).toEqual([])
+      expect(pairOf(printed(), 'pl').status).toBe('upload_failed')
+      expect(pairOf(printed(), 'en').details[0]).toContain('нет подтверждённой версии')
+    },
+  )
+
+  it('changed accepted translation after prepare blocks the other ready locale without any PUT', async () => {
+    await prepareTwoReady()
+    translations.set('7:en', { ...withEnglishButton(makePolishTranslation()), title: 'Human edit', status: 'draft' })
+    await expect(cli(['sweep', 'demo-quest', '--json'])).rejects.toThrow('2 из 4 пар с отказом')
+    expect(writes()).toEqual([])
+    expect(pairOf(printed(), 'en').details[0]).toContain('изменился после prepare')
+    expect(pairOf(printed(), 'pl').status).toBe('upload_failed')
+  })
+
+  it('changes to the source during version reads stop the whole batch before PUT', async () => {
+    await prepareTwoReady()
+    beforeTranslationGet = () => { bundlePatch = { title: 'Новый русский источник' } }
+    await expect(cli(['sweep', 'demo-quest', '--json'])).rejects.toThrow('2 из 4 пар с отказом')
+    expect(writes()).toEqual([])
+    expect(pairOf(printed(), 'pl').details[0]).toContain('источник или город изменился')
+    expect(pairOf(printed(), 'en').status).toBe('upload_failed')
+  })
+
+  it('fresh city proof after the receipt refuses a stale localized catalogue name', async () => {
+    await prepareTwoReady()
+    // A cached catalogue would still claim that the English name exists.
+    catalogCityNamesOverride.set('1:en', 'Krakow')
+    cityNames.delete('1:en')
+    await expect(cli(['sweep', 'demo-quest', '--json'])).rejects.toThrow('2 из 4 пар с отказом')
+    expect(writes()).toEqual([])
+    expect(requests).toContain('GET /api/quest-cities/1/?lang=en')
+    expect(requests).not.toContain('GET /api/quests/?perPage=200&lang=en')
+    expect(pairOf(printed(), 'en').details[0]).toContain('нет названия на en')
+    expect(pairOf(printed(), 'pl').status).toBe('upload_failed')
+  })
+
+  it('rejects a city alias/move before batch publication', async () => {
+    await prepareTwoReady()
+    cityDetailRewrite = (value, locale) => locale === 'en' ? { ...value, id: 2 } : value
+    await expect(cli(['sweep', 'demo-quest', '--json'])).rejects.toThrow('2 из 4 пар с отказом')
+    expect(writes()).toEqual([])
+    expect(pairOf(printed(), 'en').details[0]).toContain('канонический город')
+  })
+
+  it('a city-locale edit after receipts invalidates the batch token without any fallback', async () => {
+    await prepareTwoReady()
+    beforeBatchPut = () => { cityNames.set('1:en', 'Changed city name') }
+    await expect(cli(['sweep', 'demo-quest', '--json'])).rejects.toThrow('2 из 4 пар с отказом')
+    expect(writes()).toEqual(['PUT /api/quests/7/translation-batch/'])
+    expect(stored()).toBeUndefined()
+    expect(translations.get('7:en')).toBeUndefined()
+    expect(pairOf(printed(), 'pl').details[0]).toContain('HTTP 409')
+  })
+
+  it('CAS conflict after preflight is one failed transaction, not sequential fallback', async () => {
+    await prepareTwoReady()
+    beforeBatchPut = () => {
+      translations.set('7:en', { ...withEnglishButton(makePolishTranslation()), title: 'Concurrent edit', status: 'draft' })
+    }
+    await expect(cli(['sweep', 'demo-quest', '--json'])).rejects.toThrow('2 из 4 пар с отказом')
+    expect(writes()).toEqual(['PUT /api/quests/7/translation-batch/'])
+    expect(stored()).toBeUndefined()
+    expect(translations.get('7:en')!.title).toBe('Concurrent edit')
+    expect(pairOf(printed(), 'pl').details[0]).toContain('HTTP 409')
+    expect(pairOf(printed(), 'en').status).toBe('upload_failed')
+  })
+
+  it.each([404, 401, 503])('batch HTTP %s has no replay or single-PUT fallback', async (status) => {
+    await prepareTwoReady()
+    uploadRefusal = { status }
+    await expect(cli(['sweep', 'demo-quest', '--json'])).rejects.toThrow('2 из 4 пар с отказом')
+    expect(writes()).toEqual(['PUT /api/quests/7/translation-batch/'])
+    expect(stored()).toBeUndefined()
+    expect(translations.get('7:en')).toBeUndefined()
+  })
+
+  it('does not trust stale summary when the versioned reconciliation GET is stale', async () => {
+    await prepareAndTranslate()
+    writeReview(makePolishTranslation())
+    await cli(['sweep', 'demo-quest', '--json'])
+    requests = []
+    stdoutSpy.mockClear()
+    beforeTranslationGet = () => { freshBatchPairs.delete('7:pl'); staleStepIds = [GATE_ID] }
+    await expect(cli(['sweep', 'demo-quest', '--json'])).rejects.toThrow(ExpectedFailureError)
+    expect(writes()).toEqual([])
+    expect(pairOf(printed(), 'pl').status).not.toBe('published')
+  })
+
+  it('does not reconcile a human-origin reviewed step whose server origin became machine', async () => {
+    const human = makePolishTranslation()
+    human.steps[0].origin = 'human'
+    translations.set('7:pl', { ...human, status: 'draft' })
+    await prepareAndTranslate(human)
+    writeReview(human)
+    await cli(['sweep', 'demo-quest', '--json'])
+    requests = []
+    stdoutSpy.mockClear()
+    beforeTranslationGet = () => { translations.get('7:pl')!.steps[0].origin = 'machine' }
+    await expect(cli(['sweep', 'demo-quest', '--json'])).rejects.toThrow(ExpectedFailureError)
+    expect(writes()).toEqual([])
+    expect(pairOf(printed(), 'pl').status).not.toBe('published')
+  })
+
+  it('rejects a malformed versioned GET during no-op reconciliation', async () => {
+    await prepareAndTranslate()
+    writeReview(makePolishTranslation())
+    await cli(['sweep', 'demo-quest', '--json'])
+    requests = []
+    stdoutSpy.mockClear()
+    beforeTranslationGet = () => { delete translations.get('7:pl')!.steps[0].hint }
+    await expect(cli(['sweep', 'demo-quest', '--json'])).rejects.toThrow(ExpectedFailureError)
+    expect(writes()).toEqual([])
+    expect(pairOf(printed(), 'pl').status).toBe('error')
+  })
+
+  it.each([
+    (receipt: Json) => ({ ...receipt, translations: receipt.translations.slice(0, 1) }),
+    (receipt: Json) => ({ ...receipt, city_id: 2 }),
+    (receipt: Json) => ({ ...receipt, translations: [{ ...receipt.translations[0], changed: false }, receipt.translations[1]] }),
+    (receipt: Json) => ({ ...receipt, translations: [receipt.translations[0], receipt.translations[0]] }),
+    (receipt: Json) => ({ ...receipt, translations: [{ ...receipt.translations[0], version: 'bad' }, receipt.translations[1]] }),
+    (receipt: Json) => {
+      delete receipt.translations[0].document.steps[0].hint
+      return receipt
+    },
+    (receipt: Json) => {
+      delete receipt.translations[0].document.steps[0].answer_variants
+      return receipt
+    },
+    (receipt: Json) => {
+      receipt.translations[0].document.steps[0].hint = false
+      return receipt
+    },
+    (receipt: Json) => ({ ...receipt, translations: [{ ...receipt.translations[0], document: {
+      ...receipt.translations[0].document, steps: receipt.translations[0].document.steps.map(
+        (step: Json) => ({ ...step, origin: 'human' })) } }, receipt.translations[1]] }),
+  ])('ambiguous 200 receipt never claims success or repeats an atomic mutation', async (rewrite) => {
+    await prepareTwoReady()
+    batchReceiptRewrite = rewrite
+    await expect(cli(['sweep', 'demo-quest', '--json'])).rejects.toThrow('2 из 4 пар с отказом')
+    expect(writes()).toEqual(['PUT /api/quests/7/translation-batch/'])
+    expect(pairOf(printed(), 'pl').details[0]).toContain('результат неизвестен')
+    expect(pairOf(printed(), 'en').status).toBe('upload_failed')
+    // Server actually committed; a subsequent operator run first reconciles data.
+    expect(stored()!.status).toBe('published')
+    requests = []
+    stdoutSpy.mockClear()
+    await cli(['sweep', 'demo-quest', '--json'])
+    expect(writes()).toEqual([])
+    expect(pairOf(printed(), 'pl').status).toBe('published')
+    expect(pairOf(printed(), 'en').status).toBe('published')
+  })
 
   it('одна волна: готовая пара публикуется, остальные получают состояние по месту в конвейере', async () => {
     await prepareAndTranslate()
@@ -507,7 +882,7 @@ describe('sweep', () => {
     expect(pairOf(report, 'en').details[0]).toContain('en/demo-quest.review-task.json')
     expect(pairOf(report, 'be')).toMatchObject({ status: 'awaiting_translation', details: [expect.stringContaining('be/demo-quest.json')] })
     expect(pairOf(report, 'uk')).toMatchObject({ status: 'no_task', details: [expect.stringContaining('prepare')] })
-    expect(writes()).toEqual(['PUT /api/quests/7/translations/pl/'])
+    expect(writes()).toEqual(['PUT /api/quests/7/translation-batch/'])
     expect(stored()!.status).toBe('published')
     // Задание проверяющему для en уже лежит рядом — его и отдают агенту.
     expect(fs.existsSync(artifact('.review-task.json', 'en'))).toBe(true)
@@ -566,6 +941,16 @@ describe('sweep', () => {
     expect(pairOf(report, 'pl')).toMatchObject({ status: 'upload_failed', details: [expect.stringContaining('missing_step_ids: 73')] })
     expect(report.summary).toEqual({ no_task: 3, upload_failed: 1 })
     expect(stored()).toBeUndefined()
+  })
+
+  it('sweep не публикует чужую свежую редакцию между prepare и запуском', async () => {
+    translations.set('7:pl', { ...makePolishTranslation(), status: 'draft' })
+    await prepareAndTranslate()
+    writeReview(makePolishTranslation())
+    stored()!.title = 'Nowa nazwa'
+    await expect(cli(['sweep', 'demo-quest', '--json'])).rejects.toThrow(ExpectedFailureError)
+    expect(pairOf(printed(), 'pl')).toMatchObject({ status: 'upload_failed', details: [expect.stringContaining('перевод изменился после prepare')] })
+    expect(writes()).toEqual([])
   })
 
   it('квест правили после prepare: задание от прежней версии — no_task, перевод прежнего текста не публикуется', async () => {
@@ -638,7 +1023,7 @@ describe('sweep', () => {
     expect(pairOf(report, 'pl', 'second-quest')).toMatchObject({ status: 'error', details: ['квест second-quest не найден'] })
     expect(pairOf(report, 'pl')).toMatchObject({ status: 'published' })
     expect(report.summary).toEqual({ no_task: 6, error: 1, published: 1 })
-    expect(writes()).toEqual(['PUT /api/quests/7/translations/pl/'])
+    expect(writes()).toEqual(['PUT /api/quests/7/translation-batch/'])
     // Отказ сервера по квесту тоже один на все локали, а не повтор на каждую пару.
     expect(requests.filter((line) => line === 'GET /api/quests/by-quest-id/second-quest/')).toHaveLength(1)
   })
@@ -654,7 +1039,7 @@ describe('sweep', () => {
     identityRequests = []
     await cli(['sweep', 'demo-quest', '--json'])
     expect(pairOf(printed(), 'pl')).toMatchObject({ status: 'published', details: ['опубликован, шагов 3'] })
-    expect(writes()).toEqual(['PUT /api/quests/7/translations/pl/'])
+    expect(writes()).toEqual(['PUT /api/quests/7/translation-batch/'])
   })
 
   it('ручные шаги на сервере: если документ не изменился бы, пара опубликована без записи', async () => {
@@ -680,7 +1065,8 @@ describe('sweep', () => {
     expect(pairOf(report, 'uk')).toMatchObject({ status: 'published', details: ['уже опубликован на сервере'] })
     expect(pairOf(report, 'en')).toMatchObject({ status: 'no_task', details: [expect.stringContaining('prepare')] })
     expect(report.summary).toEqual({ no_task: 3, published: 1 })
-    expect(requests.filter((line) => line.includes('/translations/') && !line.includes('/status/'))).toEqual([])
+    expect(requests.filter((line) => line.includes('/translations/') && !line.includes('/status/')))
+      .toEqual(['GET /api/quests/7/translations/uk/'])
   })
 
   it('битый вердикт проверяющего — отказ этой пары с путём файла, остальные пары в отчёте', async () => {
@@ -751,6 +1137,18 @@ describe('fix-ui-labels (#3799)', () => {
     stdoutSpy.mockClear()
     await cli([...FIX, '--apply', '--json'])
     expect(printed().summary).toEqual({ clean: 1 })
+    expect(writes()).toEqual([])
+  })
+
+  it.each(['stale-before-plan', 'stale-before-put', 'text'])('fix-ui-labels отказывает при %s', async (change) => {
+    translations.set('7:pl', publishedWithFormerLabel())
+    beforeTranslationGet = (count) => {
+      if (change === 'stale-before-plan' && count === 1) staleStepIds = [TOWER_ID]
+      if (change === 'stale-before-put' && count === 2) staleStepIds = [TOWER_ID]
+      if (change === 'text' && count === 2) stored()!.title = 'Nowa nazwa'
+    }
+    await cli([...FIX, '--apply', '--json'])
+    expect(printed().pairs[0]).toMatchObject({ status: 'manual' })
     expect(writes()).toEqual([])
   })
 
@@ -934,19 +1332,77 @@ describe('injected translation session binding (TC8)', () => {
 })
 
 describe('повтор запроса', () => {
-  it('502 во время выката бэка повторяется; запись не теряется и не дублируется логикой', async () => {
+  it('GET повторяет 502/503 во время выката бэка', async () => {
     const answers = [502, 503, 200]
-    const fetchImpl = jest.fn(async (..._args: any[]) => {
+    const fetchImpl = jest.fn(async (_url: string, _init: any) => {
       const status = answers.shift()!
       return { status, text: async () => (status === 200 ? '{"title":"ok"}' : 'Bad Gateway') }
     })
     const sleep = jest.fn(async (_ms: number) => {})
     const transport = jest.fn(async (url: string, init: any) => url.endsWith('/api/user/me/') ? { status: 200, json: async () => ({ id: 104 }) } : fetchImpl(url, init))
     const api = createApi({ apiUrl: 'https://stub.test/', token: TOKEN, testFixture: { origin: 'https://stub.test', homeDir, fetchImpl: transport }, sleep })
-    await expect(api.putTranslation(7, 'pl', { title: 'ok' })).resolves.toMatchObject({ status: 200, json: { title: 'ok' } })
+    await expect(api.getTranslation(7, 'pl')).resolves.toMatchObject({ title: 'ok' })
     expect(fetchImpl).toHaveBeenCalledTimes(3)
     expect(sleep.mock.calls.map((call) => call[0])).toEqual(RETRY_DELAYS_MS)
     expect(fetchImpl.mock.calls[0][0]).toBe('https://stub.test/api/quests/7/translations/pl/')
+  })
+
+  it.each(['503', 'timeout', '401'])('PUT не повторяется после %s поверх чужой свежей правки', async (scenario) => {
+    const origin = 'https://stub.test'
+    let puts = 0
+    let current = 'Исходный перевод'
+    let logins = 0
+    const fetchImpl = async (url: string, init: any) => {
+      if (url.endsWith('/api/user/me/')) return { status: 200, json: async () => ({ id: 104 }) }
+      if (url.endsWith('/api/user/login/')) { logins++; return { status: 200, json: async () => ({ token: 'new-token' }) } }
+      if (init.method === 'PUT') {
+        puts++
+        if (puts === 1) {
+          current = 'Чужая свежая правка'
+          if (scenario === 'timeout') return new Promise(() => {})
+          return { status: Number(scenario), text: async () => 'refused' }
+        }
+        // A replay of the obsolete frozen document would overwrite this edit.
+        current = JSON.parse(String(init.body)).title
+        return { status: 200, text: async () => '{"title":"old"}' }
+      }
+      return { status: 200, text: async () => JSON.stringify({ title: current }) }
+    }
+    const fixture = { origin, homeDir, fetchImpl, credentials: { email: 'fixture@example.invalid', password: 'fixture-only' } }
+    const tokenSession = createTokenSession({ origin, homeDir, profile: 'qa104', sources: [{ kind: 'value', value: TOKEN }],
+      refreshPolicy: 'primary-qa', fixture, timeoutMs: 40 })
+    const sleep = jest.fn(async (_ms: number) => {})
+    const api = createApi({ apiUrl: origin, tokenSession, testFixture: fixture, sleep })
+    if (scenario === '503') await expect(api.putTranslation(7, 'pl', { title: 'old' })).resolves.toMatchObject({ status: 503 })
+    else await expect(api.putTranslation(7, 'pl', { title: 'old' })).rejects.toThrow(scenario === '401' ? 'HTTP 401' : 'timeout')
+    expect(puts).toBe(1)
+    expect(logins).toBe(0)
+    expect(sleep).not.toHaveBeenCalled()
+    expect(current).toBe('Чужая свежая правка')
+  })
+
+  it.each([
+    { status: 404, detail: 'Translation not found.', version: 'a'.repeat(64), ok: true },
+    { status: 404, detail: 'Translation not found.', version: null, ok: false },
+    { status: 404, detail: 'Quest not found.', version: 'a'.repeat(64), ok: false },
+    { status: 404, detail: 'Translation not found.', version: 'A'.repeat(64), ok: false },
+  ])('versioned GET distinguishes a confirmed missing locale from generic 404', async ({ status, detail, version, ok }) => {
+    const origin = 'https://stub.test'
+    const fetchImpl = jest.fn(async (url: string) => url.endsWith('/api/user/me/')
+      ? { status: 200, json: async () => ({ id: 104 }) }
+      : { status, headers: { get: () => version }, text: async () => JSON.stringify({ detail }) })
+    const api = createApi({ apiUrl: origin, token: TOKEN, testFixture: { origin, homeDir, fetchImpl } })
+    if (ok) await expect(api.getVersionedTranslation(7, 'pl')).resolves.toEqual({ document: null, version })
+    else await expect(api.getVersionedTranslation(7, 'pl')).rejects.toThrow('нет подтверждённой версии')
+  })
+
+  it('GET 200 с битым JSON не считается отсутствующим переводом (только 404)', async () => {
+    const origin = 'https://stub.test'
+    const fetchImpl = jest.fn(async (url: string) => url.endsWith('/api/user/me/')
+      ? { status: 200, json: async () => ({ id: 104 }) }
+      : { status: 200, text: async () => 'null' })
+    const api = createApi({ apiUrl: origin, token: TOKEN, testFixture: { origin, homeDir, fetchImpl } })
+    await expect(api.getTranslation(7, 'pl')).rejects.toThrow('HTTP 200')
   })
 
   it('исчерпанные повторы возвращают последний ответ как отказ, а не как успех', async () => {

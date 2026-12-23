@@ -1,6 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
+import type { QuestStep } from './types'
+
 import { questStepsMissingForCompletion } from '@/utils/questCompletionPolicy'
 import {
   GUEST_QUEST_STORAGE_PREFIX,
@@ -11,6 +13,7 @@ import {
 import {
   buildQuestCountModel,
   getQuestProgressSteps,
+  getQuestDisplayProgressSteps,
   getQuestRouteGateSteps,
   type QuestCountModel,
   type QuestPointRole,
@@ -20,13 +23,14 @@ import {
   hasQuestProgressStarted,
   mergeQuestProgress,
   normalizeQuestProgressSnapshot,
+  resumeQuestProgress,
   type QuestProgressSnapshot,
 } from '@/utils/questProgressMerge'
 
 type QuestProgressStep = {
   id: string
   pointRole?: QuestPointRole
-}
+} & Partial<Pick<QuestStep, 'answer' | 'answerInput'>>
 
 type QuestWizardProgressPayload = {
   currentIndex: number
@@ -203,6 +207,8 @@ export function useQuestWizardProgress({
   onProgressChange,
   onProgressReset,
 }: UseQuestWizardProgressParams) {
+  const openingStepsRef = useRef(allSteps)
+  openingStepsRef.current = allSteps
   const identity = progressIdentity(storageKey)
   const pendingOwner = identity.owner === 'pending'
   // Первый кадр рисуется уже по известному прогрессу: роут монтирует визард,
@@ -210,9 +216,9 @@ export function useQuestWizardProgress({
   // кадр показывал интро, а через кадр load-эффект переводил на сохранённый
   // шаг — карточка шага прыгала при перезагрузке (CLS до 0,17, #2270).
   // Load-эффект по-прежнему сливает его с локальной копией.
-  const [initialSnapshot] = useState(() => normalizeQuestProgressSnapshot(
+  const [initialSnapshot] = useState(() => resumeQuestProgress(normalizeQuestProgressSnapshot(
     initialProgress && !pendingOwner ? { ...initialProgress, serverId: initialProgress.serverId ?? undefined } : null,
-  ))
+  ), allSteps))
   const [currentIndex, setCurrentIndex] = useState(initialSnapshot.currentIndex)
   const [unlockedIndex, setUnlockedIndex] = useState(initialSnapshot.unlockedIndex)
   const [answers, setAnswers] = useState<Record<string, string>>(initialSnapshot.answers)
@@ -419,7 +425,7 @@ export function useQuestWizardProgress({
           backendSeededKey.current = null
           const local = await readStoredProgress(storageKey)
           if (!active()) return
-          seedProgressState(mergeQuestProgress(liveSnapshot(), local).merged, true)
+          seedProgressState(resumeQuestProgress(mergeQuestProgress(liveSnapshot(), local).merged, openingStepsRef.current), true)
           return
         }
 
@@ -467,7 +473,7 @@ export function useQuestWizardProgress({
         // не является отдельным действием игрока: слияние с ним помечает
         // серверный снимок «нужен push» и шлёт эхо (#2850). Живую сессию
         // сливаем только когда она отличается от этого сида — гостевой вход.
-        const liveIsServerSeed = stateFingerprint(live) === stateFingerprint(server)
+        const liveIsServerSeed = stateFingerprint(live) === stateFingerprint(resumeQuestProgress(server, openingStepsRef.current))
           && live.serverId === server.serverId
         const liveEnded = !liveIsServerSeed && isQuestProgressRunEnded(live, confirmedServerId)
         const localEnded = isQuestProgressRunEnded(local, confirmedServerId)
@@ -478,7 +484,7 @@ export function useQuestWizardProgress({
         ).merged
         const { merged, serverNeedsPush } = mergeQuestProgress(compatible, server)
         // Если серверу чего-то не хватает — не гасим save-эффект, он дольёт.
-        seedProgressState(merged, !serverNeedsPush)
+        seedProgressState(resumeQuestProgress(merged, openingStepsRef.current), !serverNeedsPush)
       } catch (error) {
         if (!active()) return
         const { devError } = require('@/utils/logger')
@@ -517,7 +523,13 @@ export function useQuestWizardProgress({
     [answers, gatingSteps],
   )
   const requiredCount = requiredSteps.length
-  const progress = requiredCount > 0 ? completedSteps.length / requiredCount : 0
+  const displaySteps = useMemo(
+    () => getQuestDisplayProgressSteps(steps, resolvedCountModel),
+    [steps, resolvedCountModel],
+  )
+  const displayTotal = displaySteps.length
+  const displayCompleted = displaySteps.filter(step => !!answers[step.id]).length
+  const progress = displayTotal > 0 ? displayCompleted / displayTotal : 0
   // Гейт маршрута закрыт: на каждой точке, которую игрок не пропустил, есть
   // ответ. Пропуск гейт сужает, поэтому гейт МОЖЕТ опуститься до пустого —
   // `[].every(...) === true`. Само по себе это НЕ означает пройденного квеста:
@@ -723,6 +735,8 @@ export function useQuestWizardProgress({
     /** Гейтящие точки без ответа и без официального пропуска (#1633). */
     pendingSteps,
     requiredCount,
+    displayTotal,
+    displayCompleted,
     progress,
     /** Гейт маршрута закрыт. Не «квест пройден» — см. комментарий у вычисления. */
     routeGateClosed,

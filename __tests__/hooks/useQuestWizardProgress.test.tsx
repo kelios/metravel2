@@ -47,10 +47,17 @@ describe('useQuestWizardProgress', () => {
     await act(() => result.current.retryCompletion())
     expect(onProgressChange).toHaveBeenCalledTimes(1)
     expect(onProgressChange).toHaveBeenCalledWith(expect.objectContaining({ answers, completed: true, serverId: 71 }))
+    // A later cursor-only acknowledgement must not erase the rejection or
+    // prevent the player from retrying a second time.
+    await rerender({ ...initial, answers, completionRejected: false })
+    expect(result.current.completionRejected).toBe(true)
+    await act(() => result.current.retryCompletion())
+    expect(onProgressChange).toHaveBeenCalledTimes(2)
+    expect(onProgressChange).toHaveBeenLastCalledWith(expect.objectContaining({ answers, completed: true, serverId: 71 }))
     await rerender({ ...initial, answers, completed: true })
     expect(result.current.questCompleted).toBe(true)
     expect(result.current.completionFinishedAt).toEqual(expect.any(Number))
-    expect(onProgressChange).toHaveBeenCalledTimes(1)
+    expect(onProgressChange).toHaveBeenCalledTimes(2)
   })
 
   it('a guest or a stored completion claim cannot credit the route', async () => {
@@ -67,17 +74,42 @@ describe('useQuestWizardProgress', () => {
   })
 
   it('a final point gates a route with no required steps and an untouched route never claims completion', async () => {
-    const steps = [{ id: 'walk', pointRole: 'optional' as const }, { id: 'end', pointRole: 'final' as const }]
+    const steps = [{ id: 'walk', pointRole: 'optional' as const }, { id: 'end', pointRole: 'final' as const, answerInput: { mode: 'checked' as const } }]
     const onProgressChange = jest.fn()
     const { result } = await renderHook(() => useQuestWizardProgress({
       allSteps: steps, steps, storageKey: 'quest_final', onProgressChange,
     }))
     expect(result.current.completionEligible).toBe(false)
+    expect(result.current.displayTotal).toBe(1)
+    expect(result.current.displayCompleted).toBe(0)
+    expect(result.current.progress).toBe(0)
     expect(onProgressChange).not.toHaveBeenCalled()
     await act(() => result.current.setAnswers({ end: '42' }))
     expect(result.current.completionEligible).toBe(true)
+    expect(result.current.requiredCount).toBe(0)
+    expect(result.current.displayCompleted).toBe(1)
+    expect(result.current.progress).toBe(1)
     expect(result.current.questCompleted).toBe(false)
     expect(onProgressChange).toHaveBeenCalledWith(expect.objectContaining({ completed: true }))
+  })
+
+  it('an optional-only route with a no-answer final keeps zero tasks and finite progress', async () => {
+    const steps = [
+      { id: 'walk', pointRole: 'optional' as const },
+      { id: 'end', pointRole: 'final' as const, answerInput: { mode: 'any' as const } },
+    ]
+    const { result } = await renderHook(() => useQuestWizardProgress({
+      allSteps: steps, steps, storageKey: 'quest_no_tasks',
+    }))
+    expect(result.current.displayTotal).toBe(0)
+    expect(result.current.displayCompleted).toBe(0)
+    expect(result.current.progress).toBe(0)
+    expect(result.current.completionEligible).toBe(false)
+    await act(() => result.current.setAnswers({ end: 'ok' }))
+    expect(result.current.displayTotal).toBe(0)
+    expect(result.current.displayCompleted).toBe(0)
+    expect(result.current.progress).toBe(0)
+    expect(result.current.completionEligible).toBe(true)
   })
 
   it('hydrates from backend initialProgress and syncs it to AsyncStorage', async () => {
@@ -102,7 +134,7 @@ describe('useQuestWizardProgress', () => {
     )
 
     await waitFor(() => {
-      expect(result.current.currentIndex).toBe(1)
+      expect(result.current.currentIndex).toBe(2)
       expect(result.current.unlockedIndex).toBe(2)
       expect(result.current.answers['step-1']).toBe('dragon')
       expect(result.current.showMap).toBe(false)
@@ -112,7 +144,7 @@ describe('useQuestWizardProgress', () => {
       const saved = await AsyncStorage.getItem('quest_progress_test')
       expect(saved).not.toBeNull()
       expect(JSON.parse(saved!)).toMatchObject({
-        index: 1,
+        index: 2,
         unlocked: 2,
         answers: { 'step-1': 'dragon' },
         attempts: { 'step-1': 1 },
@@ -122,6 +154,34 @@ describe('useQuestWizardProgress', () => {
     })
 
     expect(onProgressChange).not.toHaveBeenCalled()
+  })
+
+  it('resumes at the first unanswered reachable point after reviewing a solved point', async () => {
+    const initialProgress = {
+      currentIndex: 1, unlockedIndex: 2, answers: { intro: 'start', 'step-1': 'dragon' },
+      attempts: {}, hints: {}, showMap: true,
+    }
+    const onProgressChange = jest.fn()
+    const { result, rerender, unmount } = await renderHook(
+      (initial) => useQuestWizardProgress({
+        allSteps, steps: questSteps, storageKey: 'quest_resume__u17', initialProgress: initial, onProgressChange,
+      }), { initialProps: initialProgress },
+    )
+    expect(result.current.currentIndex).toBe(2)
+    await waitFor(async () => expect(JSON.parse((await AsyncStorage.getItem('quest_resume__u17'))!).index).toBe(2))
+    expect(onProgressChange).not.toHaveBeenCalled()
+
+    // While viewing the route, server echoes must not move the reader.
+    await act(() => result.current.setCurrentIndex(1))
+    await rerender({ ...initialProgress })
+    expect(result.current.currentIndex).toBe(1)
+    await unmount()
+
+    const reopened = await renderHook(() => useQuestWizardProgress({
+      allSteps, steps: questSteps, storageKey: 'quest_resume__u17', initialProgress,
+      onProgressChange,
+    }))
+    expect(reopened.result.current.currentIndex).toBe(2)
   })
 
   it('первый кадр уже стоит на известном шаге, а не на интро (#2270)', async () => {
@@ -574,13 +634,13 @@ describe('useQuestWizardProgress', () => {
     expect(result.current.routeGateClosed).toBe(false)
   })
 
-  it('uses required roles for progress but keeps the explicit final point in the route gate', async () => {
+  it('counts the final answer in display progress while preserving the original completion threshold', async () => {
     const checker = () => true
     const routeSteps = [
       { id: 'req-1', answer: checker, pointRole: 'required' as const },
       { id: 'pause', answer: checker, pointRole: 'optional' as const },
       { id: 'req-2', answer: checker, pointRole: 'required' as const },
-      { id: 'finish', answer: checker, pointRole: 'final' as const },
+      { id: 'finish', answer: checker, pointRole: 'final' as const, answerInput: { mode: 'checked' as const } },
     ]
 
     const { result } = await renderHook(() =>
@@ -602,7 +662,9 @@ describe('useQuestWizardProgress', () => {
     await waitFor(() => expect(result.current.answers['req-2']).toBe('b'))
 
     expect(result.current.requiredCount).toBe(2)
-    expect(result.current.progress).toBe(1)
+    expect(result.current.displayTotal).toBe(3)
+    expect(result.current.displayCompleted).toBe(2)
+    expect(result.current.progress).toBe(2 / 3)
     expect(result.current.routeGateClosed).toBe(false)
     expect(result.current.pendingSteps.map((step) => step.id)).toEqual(['finish'])
 
@@ -613,6 +675,68 @@ describe('useQuestWizardProgress', () => {
     expect(result.current.routeGateClosed).toBe(true)
     expect(result.current.completionEligible).toBe(true)
     expect(result.current.completedSteps).toHaveLength(2)
+    expect(result.current.displayCompleted).toBe(3)
+    expect(result.current.progress).toBe(1)
+    // All tasks answered, server credit is still pending.
+    expect(result.current.questCompleted).toBe(false)
+  })
+
+
+  it('does not inflate a guest task counter for a no-answer final or optional point', async () => {
+    const steps = [
+      { id: 'work', pointRole: 'required' as const },
+      { id: 'pause', pointRole: 'optional' as const },
+      { id: 'end', pointRole: 'final' as const, answerInput: { mode: 'any' as const } },
+    ]
+    const { result } = await renderHook(() => useQuestWizardProgress({
+      allSteps: steps, steps, storageKey: 'guest_progress',
+    }))
+    expect(result.current.displayTotal).toBe(1)
+    await act(() => result.current.setAnswers({ work: 'ok', pause: 'ok' }))
+    expect(result.current.displayCompleted).toBe(1)
+    expect(result.current.progress).toBe(1)
+    expect(result.current.questCompleted).toBe(false)
+    await act(() => result.current.setAnswers({ work: 'ok', pause: 'ok', end: 'ok' }))
+    expect(result.current.displayCompleted).toBe(1)
+    expect(result.current.questCompleted).toBe(false)
+  })
+
+  it('a guest task counter reaches 100% only after the accepted final answer, without awarding completion', async () => {
+    const steps = [
+      { id: 'work', pointRole: 'required' as const },
+      { id: 'end', pointRole: 'final' as const, answerInput: { mode: 'checked' as const } },
+    ]
+    const { result } = await renderHook(() => useQuestWizardProgress({
+      allSteps: steps, steps, storageKey: buildQuestProgressStorageKey('quest_guest_final', { isAuthenticated: false }),
+    }))
+    await act(() => result.current.setAnswers({ work: 'ok' }))
+    expect(result.current.displayTotal).toBe(2)
+    expect(result.current.displayCompleted).toBe(1)
+    expect(result.current.progress).toBe(0.5)
+    expect(result.current.questCompleted).toBe(false)
+    await act(() => result.current.setAnswers({ work: 'ok', end: 'accepted' }))
+    expect(result.current.displayCompleted).toBe(2)
+    expect(result.current.progress).toBe(1)
+    expect(result.current.questCompleted).toBe(false)
+  })
+
+  it('counts a stored accepted final answer for a server-credited route without changing required count', async () => {
+    const steps = [
+      { id: 'work', pointRole: 'required' as const },
+      { id: 'end', pointRole: 'final' as const, answerInput: { mode: 'any_text' as const } },
+    ]
+    const { result } = await renderHook(() => useQuestWizardProgress({
+      allSteps: steps, steps, storageKey: 'quest_finished__u17',
+      initialProgress: {
+        currentIndex: 1, unlockedIndex: 1, answers: { work: 'ok', end: 'accepted' },
+        attempts: {}, hints: {}, showMap: true, serverId: 71, completed: true,
+      },
+    }))
+    expect(result.current.requiredCount).toBe(1)
+    expect(result.current.displayTotal).toBe(2)
+    expect(result.current.displayCompleted).toBe(2)
+    expect(result.current.progress).toBe(1)
+    expect(result.current.questCompleted).toBe(true)
   })
 
   it('засчитывает квест после пропуска далёкой точки в середине маршрута', async () => {

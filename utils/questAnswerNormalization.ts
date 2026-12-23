@@ -39,6 +39,9 @@ const CYRILLIC_TO_LATIN: Readonly<Record<string, string>> = Object.fromEntries(
 );
 const CYRILLIC_LETTER = /[\u0400-\u04FF\u0500-\u052F]/g;
 const LATIN_LETTER = /[A-Za-z\u00C0-\u024F]/g;
+// Группа латинских букв со своими комбинируемыми знаками (в т.ч. i + U+0307
+// после lower-case турецкой İ). Не захватываем й, ў, ї и их знаки (#5351).
+const LATIN_DIACRITIC_CLUSTER = /(?:\p{Script=Latin}[\u0300-\u036f]*)+/gu;
 /** Слово из букв обоих алфавитов; дефис и пробел — границы («SPA-центр» не слово-подменыш). */
 const MIXED_SCRIPT_WORD = /[A-Za-z\u00C0-\u024F\u0400-\u04FF\u0500-\u052F]+/g;
 
@@ -72,6 +75,7 @@ export function normalize(s: string): string {
     return s
         .replace(MIXED_SCRIPT_WORD, foldToMajorityScript)
         .toLowerCase()
+        .replace(LATIN_DIACRITIC_CLUSTER, stripLatinDiacritics)
         .replace(/[–—]/g, ' ')
         .replace(/-/g, /\S\s+\S/.test(s) ? ' ' : '')
         .replace(/[.,;:!?'„""]/g, '')
@@ -124,6 +128,12 @@ const stripDiacritics = (value: string): string => {
     }
 };
 
+// Правила кириллических локалей используют ту же косметику только для
+// латиницы; без Unicode normalize оставляем прежнее поведение.
+function stripLatinDiacritics(value: string): string {
+    return typeof value.normalize === 'function' ? stripDiacritics(value) : value;
+}
+
 /** Универсальное правило: регистр, пунктуация, пробелы, диакритика. */
 const universalNormalize = (value: string): string => collapse(stripDiacritics(value.toLowerCase()));
 
@@ -138,7 +148,7 @@ export const QUEST_ANSWER_NORMALIZERS: Readonly<Partial<Record<SupportedLocale, 
     ru: SOURCE_NORMALIZER,
     be: SOURCE_NORMALIZER,
     // Апостроф («пам’ятка», «пам'ятка», «памʼятка») — в пунктуации; ґ→г.
-    uk: { normalize: (value) => collapse(value).replace(/ґ/g, 'г') },
+    uk: { normalize: (value) => collapse(value).replace(LATIN_DIACRITIC_CLUSTER, stripLatinDiacritics).replace(/ґ/g, 'г') },
     pl: UNIVERSAL_QUEST_ANSWER_NORMALIZER,
     en: { normalize: (value) => universalNormalize(value).replace(ENGLISH_ARTICLE, '') },
 };

@@ -133,11 +133,14 @@ function sourceDigest(source) {
  * К чему привязан вердикт смысловой проверки: к переводу И к русскому источнику,
  * по которому его проверяли. Иначе правка источника между проверкой и повторным
  * `prepare` оставила бы в силе вердикт о тексте, которого уже нет.
+ * #5331: снимок принятого перевода тоже часть плана. Новый prepare после
+ * чужой правки не должен дать старому вердикту разрешение затереть эту правку.
  */
 function reviewDigest({ task, translation }) {
+  const snapshot = task.accepted_sha256 ? `\naccepted:${task.accepted_sha256}` : ''
   return crypto
     .createHash('sha256')
-    .update(`${translationDigest(translation)}\n${JSON.stringify(task.source)}`)
+    .update(`${translationDigest(translation)}\n${JSON.stringify(task.source)}${snapshot}`)
     .digest('hex')
 }
 
