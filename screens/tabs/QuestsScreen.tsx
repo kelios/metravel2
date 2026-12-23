@@ -16,6 +16,7 @@ import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { buildCanonicalUrl, buildOgImageUrl, QUESTS_OG_IMAGE_PATH } from '@/utils/seo';
 import { rIC } from '@/utils/rIC';
 import { useIsFocused } from 'expo-router';
+import { useAndroidBackHandler } from '@/hooks/useAndroidBackHandler';
 import { useBreakpoints } from '@/hooks/useResponsive';
 import { useQuestCatalogResponsiveModel } from '@/hooks/useQuestCatalogResponsiveModel';
 import { useTheme, useThemedColors } from '@/hooks/useTheme';
@@ -74,6 +75,18 @@ import { buildQuestLocaleHubPath } from '@/utils/questLocaleRouting'
 import { QuestCatalogLocaleContext } from './questCatalogLocale'
 
 const { spacing, radii } = DESIGN_TOKENS;
+
+// #5433: открытая панель фильтров съедает системную «Назад». Закрытая панель
+// возвращает false — хук оставляет прежний переход, скрытый экран не подписан.
+function QuestFilterDrawerBack({ open, onClose }: { open: boolean; onClose: () => void }) {
+    const dismiss = useCallback(() => {
+        if (!open) return false;
+        onClose();
+        return true;
+    }, [open, onClose]);
+    useAndroidBackHandler(dismiss);
+    return null;
+}
 
 // #1826: пустой каталог — одна и та же ссылка. Новый `[]` на каждом пересчёте
 // ломал бы мемоизацию карточек ровно так же, как снятые отсюда спреды-копии.
@@ -649,6 +662,9 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
 
     return (
         <QuestCatalogLocaleContext.Provider value={localeHub}>
+        {Platform.OS === 'android' ? (
+            <QuestFilterDrawerBack open={filterDrawerOpen && usesFilterDrawer} onClose={closeFilterDrawer} />
+        ) : null}
         <QuestSectionFrame drawerOpen={filterDrawerOpen} onCloseDrawer={closeFilterDrawer}
             sidebarPreview={sidebarPreview}
             sidebar={usesFilterDrawer ? null : sidebar}
