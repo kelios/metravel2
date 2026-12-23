@@ -485,6 +485,29 @@ describe('ImageGalleryComponent.web', () => {
     expect(queryAllByTestId('gallery-image')).toHaveLength(0);
   });
 
+  it('deletes the uploaded photo when the response arrives while the confirm dialog is open', async () => {
+    let finish!: (value: any) => void
+    uploadImageMock.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+    const onChange = jest.fn()
+    const { getByTestId, getAllByTestId, queryAllByTestId, rerender } = await renderSafe(
+      <ImageGalleryComponent collection="gallery" idTravel="42" initialImages={[]} maxImages={5} onChange={onChange} />,
+    )
+    await runDropNoWait([new File(['data'], 'race-dialog-4760.jpg', { type: 'image/jpeg' })])
+    await waitFor(() => expect(uploadImageMock).toHaveBeenCalledTimes(1))
+    await fireEvent.press(getAllByTestId('delete-image-button')[0])
+    await act(async () => { finish({ id: '910', url: '/uploads/race-dialog-4760.jpg' }) })
+    await waitFor(() => expect(onChange).toHaveBeenCalledWith([
+      expect.objectContaining({ id: '910', url: expect.stringContaining('/uploads/race-dialog-4760.jpg') }),
+    ]))
+    const echoed = onChange.mock.calls.at(-1)?.[0]
+    await rerender(
+      <ImageGalleryComponent collection="gallery" idTravel="42" initialImages={echoed} maxImages={5} onChange={onChange} />,
+    )
+    await fireEvent.press(getByTestId('confirm-delete'))
+    await waitFor(() => expect(deleteImageMock).toHaveBeenCalledWith('910'))
+    expect(queryAllByTestId('gallery-image')).toHaveLength(0)
+  })
+
   it('does not delete an existing distinct tile when a cancelled duplicate upload returns its id', async () => {
     let finish!: (value: any) => void;
     uploadImageMock.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
