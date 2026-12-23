@@ -21,7 +21,7 @@ const STANDALONE_SCRIPT = 'travel-hero-preload-v2.js'
 const MAX_STANDALONE_BYTES = 64 * 1024
 const PHASES = new Set(['POLICY','CONTEXT','REFERENCE','GRAPH','LEDGER','EMISSION','BUDGET',
   'REPORT','SOURCE_MARKER','STANDALONE','CLIENT_TREE','CLIENT_EXECUTABLE','CLIENT_COMPRESSED',
-  'CLIENT_BYTES','FINAL_FACTORIES','RECEIPT','ENTRYPOINT'])
+  'CLIENT_BYTES','FINAL_FACTORIES','CLOSURE','RECEIPT','ENTRYPOINT'])
 class StableEvidenceUnavailable extends Error {
   constructor(phase) {
     super('Required stable numeric prepublication evidence unavailable or mismatched')
@@ -272,6 +272,13 @@ function verifyStableRelease(root,dist,stage) {
     const factories = numeric.inspectFinalFactories(js,ledger.liveRows)
     assert(factories.factorySha256 === emission.factorySha256 && factories.uniqueFactoryCount === emission.uniqueFactoryCount
       && factories.emittedFactoryCount === emission.emittedFactoryCount)
+    if (reference.packingReference?.closurePrior) {
+      phase = 'CLOSURE'
+      require('./granularClosureDecisionEvidence').verifyDecision({
+        root,stage,context,policy,prior:reference.packingReference.closurePrior,
+        graph:graphRecord.graph,graphSha256:hash(graphBytes),budget,report,budgetSha256:hash(budgetBytes),
+      })
+    }
     // Seal a portable prepublication-only proof. The actual normal deploy still
     // has to succeed; no future ledger is automatically enrolled or ratcheted.
     phase = 'RECEIPT'

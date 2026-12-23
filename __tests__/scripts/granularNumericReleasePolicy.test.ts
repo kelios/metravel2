@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import childProcess from 'node:child_process'
 import { createHash } from 'node:crypto'
 
-const { POLICY, REFERENCE, ASYNC_DESCRIPTOR_EXPERIMENT, readCommittedAsyncDescriptorExperiment, validateCommittedPolicyAt, SCHEMA, fingerprintReleaseTree, readStableNumericPolicy, resolveNumericReplayMode } = require('../../scripts/lib/granularNumericReleasePolicy')
+const { POLICY, REFERENCE, ASYNC_DESCRIPTOR_EXPERIMENT, readCommittedAsyncDescriptorExperiment, CLOSURE_EXPERIMENT, readCommittedClosureExperiment, validateCommittedPolicyAt, SCHEMA, fingerprintReleaseTree, readStableNumericPolicy, resolveNumericReplayMode } = require('../../scripts/lib/granularNumericReleasePolicy')
 
 const root = '/synthetic-release'
 const row = (name: string, char = 'a') => Buffer.from(`100644 blob ${char.repeat(40)}\t${name}\0`)
@@ -108,6 +108,33 @@ describe('reviewed stable numeric release policy', () => {
     expect(() => readCommittedAsyncDescriptorExperiment(root,release,optedIn)).toThrow('Unverified')
     experiment = Buffer.from(`120000 blob ${'a'.repeat(40)}\t${ASYNC_DESCRIPTOR_EXPERIMENT}\0`)
     expect(() => readCommittedAsyncDescriptorExperiment(root,release,optedIn)).toThrow('Unverified')
+  })
+  it('enables closure preservation only via exact tracked reference/tree binding; no ambient switch',()=>{
+    const release='f'.repeat(40)
+    const binding=validateCommittedPolicyAt(root,release)
+    const git=jest.mocked(childProcess.execFileSync)
+    const original=git.getMockImplementation()!
+    let experiment=Buffer.alloc(0)
+    const value={schema:'reviewed-closure-preservation-experiment-v1',task:5381,mode:'preserve-all-entry-closures',reference_sha256:hash(descriptor)}
+    let experimentBytes=Buffer.from(JSON.stringify(value))
+    git.mockImplementation(((cmd:string,args:string[])=>{
+      if(args[0]==='ls-tree'&&args[args.length-1]===CLOSURE_EXPERIMENT)return experiment
+      if(args[0]==='show'&&args[1].endsWith(CLOSURE_EXPERIMENT))return experimentBytes
+      return (original as any)(cmd,args)
+    }) as any)
+    expect(readCommittedClosureExperiment(root,release,binding)).toBe(false)
+    process.env.GRANULAR_CLOSURE_EXPERIMENT='1'
+    expect(readCommittedClosureExperiment(root,release,binding)).toBe(false)
+    experiment=row(CLOSURE_EXPERIMENT)
+    tree=Buffer.concat([tree,experiment])
+    expect(()=>validateCommittedPolicyAt(root,release)).toThrow('Unverified')
+    bytes=Buffer.from(JSON.stringify({schema:SCHEMA,task:5353,mode:'stable',release_tree_sha256:hash(Buffer.concat([sources,experiment])),reference_sha256:hash(descriptor)}))
+    const optedIn=validateCommittedPolicyAt(root,release)
+    expect(readCommittedClosureExperiment(root,release,optedIn)).toBe(true)
+    experimentBytes=Buffer.from(JSON.stringify({...value,reference_sha256:'0'.repeat(64)}))
+    expect(()=>readCommittedClosureExperiment(root,release,optedIn)).toThrow('Unverified')
+    experiment=Buffer.from(`120000 blob ${'a'.repeat(40)}\t${CLOSURE_EXPERIMENT}\0`)
+    expect(()=>readCommittedClosureExperiment(root,release,optedIn)).toThrow('Unverified')
   })
   it('does not permit a dry environment switch to override the committed release mode', () => {
     process.env.BUNDLE_NUMERIC_ID_REPLAY_DRY = '1'

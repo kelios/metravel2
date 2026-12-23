@@ -28,6 +28,7 @@ const path = require('path')
 const { resolveEagerRoutePolicy } = require('./eagerRouteVariants')
 const packingReference = require('./granularPackingReference')
 const asyncDescriptorReplay = require('./webChunkMetadataReplay')
+const closureTrials = new WeakMap()
 
 // #3316: the ceiling of foreign factory bytes one HTML route may receive from
 // merged shared files. Until then groups merged on route-set similarity alone
@@ -291,7 +292,7 @@ function popCandidate(heap) {
  * back only with a new quote, after one of its groups has changed. `stats`
  * counts quotes and candidates taken from the heap.
  */
-function mergeGroupsWithinRouteBudget(groups, budgetBytes, stats, isolatedRoutes, requestDeficits, reservedOwners, favorCoverage, hardDeficits = null, stablePreferences = null) {
+function mergeGroupsWithinRouteBudget(groups, budgetBytes, stats, isolatedRoutes, requestDeficits, reservedOwners, favorCoverage, hardDeficits = null, stablePreferences = null, mayMerge = null) {
   const live = groups.slice()
   const count = live.length
   const routeSlots = count ? live[0].needed.length : 0
@@ -327,6 +328,7 @@ function mergeGroupsWithinRouteBudget(groups, budgetBytes, stats, isolatedRoutes
     const left = Math.min(a, b)
     const right = Math.max(a, b)
     if (reservedOwners.has(live[left].ownerEntries | live[right].ownerEntries)) return
+    if (mayMerge && !mayMerge(live[left], live[right])) return
     const anchor = live[left].layoutOwner ? live[left] : live[right]
     const other = anchor === live[left] ? live[right] : live[left]
     // A named layout carries its own required-file closure. Keep that closure
@@ -415,7 +417,7 @@ function foreignBytesForEntry(group, entry) {
  * `budgetBytes` of factory code it does not reach. A negative budget means
  * identical sets only: this pass does nothing.
  */
-function mergeLazyGroupsWithinForeignBudget(groups, budgetBytes, stats, reservedOwners, stablePreferences = null) {
+function mergeLazyGroupsWithinForeignBudget(groups, budgetBytes, stats, reservedOwners, stablePreferences = null, mayMerge = null) {
   if (!(budgetBytes >= 0)) return groups
   const lazy = []
   const rest = []
@@ -436,6 +438,7 @@ function mergeLazyGroupsWithinForeignBudget(groups, budgetBytes, stats, reserved
     const left = Math.min(a, b)
     const right = Math.max(a, b)
     if (reservedOwners.has(live[left].ownerEntries | live[right].ownerEntries)) return
+    if (mayMerge && !mayMerge(live[left], live[right])) return
     const saved = sharedOwnerCount(live[left].ownerEntries, live[right].ownerEntries)
     if (saved === 0) return
     const merged = mergeGroups(live[left], live[right])
@@ -644,7 +647,7 @@ function selectedPlannerRouteRows(plan, root, dependencyRoot) {
  * @param options.stableReference explicit independently verified graph+roots for tests; canonical stable releases load from accepted numeric lineage
  * @returns the plan with `chunks` and `requiredChunksByEntryPath` replaced
  */
-function mergeGranularChunkPlan(plan, context, { routeForeignBudgetBytes = ROUTE_FOREIGN_BUDGET_BYTES, appDir, stats, routeLazyScreens, stableReference } = {}) {
+function mergeGranularChunkPlan(plan, context, { routeForeignBudgetBytes = ROUTE_FOREIGN_BUDGET_BYTES, appDir, stats, routeLazyScreens, stableReference, historicalCarrierProbe } = {}) {
   const { entryPoints, rawAtoms, dependentEntriesByModule } = plan
   const root = context?.options?.serverRoot ?? context?.options?.projectRoot ?? process.cwd()
   const entryPaths = entryPoints.map((entry) => entry.module.path)
@@ -738,12 +741,12 @@ function mergeGranularChunkPlan(plan, context, { routeForeignBudgetBytes = ROUTE
   for (const layout of standaloneLayouts) chunks.push(layout.atoms[0])
   const pins = pinnedRoutes.length ? requestLimits(policy, routes, applicationDir) : null
   const limits = plannedRequestLimits(policy, pins)
-  const pack = (favorCoverage, hardFirst = false, stablePreferences = null) => {
+  const pack = (favorCoverage, hardFirst = false, stablePreferences = null, mayMerge = null) => {
     const result = chunks.slice()
     const deficits = plannedRequestDeficits(chunks, identical, limits, delivery)
     const hardDeficits = hardFirst ? plannedRequestDeficits(chunks, identical, pins, delivery) : null
-    const budgeted = mergeGroupsWithinRouteBudget(identical, routeForeignBudgetBytes, stats, isolatedRoutes, deficits, reservedOwners, favorCoverage, hardDeficits, stablePreferences)
-    const withLazy = mergeLazyGroupsWithinForeignBudget(budgeted, routeForeignBudgetBytes, stats, reservedOwners, stablePreferences)
+    const budgeted = mergeGroupsWithinRouteBudget(identical, routeForeignBudgetBytes, stats, isolatedRoutes, deficits, reservedOwners, favorCoverage, hardDeficits, stablePreferences, mayMerge)
+    const withLazy = mergeLazyGroupsWithinForeignBudget(budgeted, routeForeignBudgetBytes, stats, reservedOwners, stablePreferences, mayMerge)
     // An anchor is emitted with the layout's unique placement key. Only shared
     // groups need the closing owner-set coalescing.
     const merged = [
@@ -754,7 +757,7 @@ function mergeGranularChunkPlan(plan, context, { routeForeignBudgetBytes = ROUTE
       const modules = group.atoms.flatMap((atom) => [...atom.modules]).sort(byPath)
       result.push({ ownerEntries: group.layoutOwner ?? group.ownerEntries, modules: new Set(modules) })
     }
-    return packTinySharedChunks(result, entryPathSet, delivery, isolatedRoutes, reservedOwners)
+    return packTinySharedChunks(result, entryPathSet, delivery, isolatedRoutes, reservedOwners, mayMerge)
   }
   let packedChunks = pack(false)
   // #4258/#5297: bounded retries only above a hard pin. Every attempt uses
@@ -809,9 +812,63 @@ function mergeGranularChunkPlan(plan, context, { routeForeignBudgetBytes = ROUTE
       }
     } catch { /* Optional reference cannot replace a valid ordinary plan. */ }
   }
+  // Inactive explicit probe seam: produce one alternate using only existing
+  // legal optional merges constrained to exact prior carriers. A missing
+  // verified prior, crossing raw group or unsatisfied pin never promotes it.
+  // The actual production candidate/receipt selection is a separate step.
+  let closureTrial = null
+  const prior = stableReference?.closurePrior
+  const probe = prior ? {priorGraph:prior.graph,roots:stableReference.roots,scopeIds:prior.scopeIds} : historicalCarrierProbe
+  if (probe) {
+    let formation = { phase: 'identity', reason: 'construction-error' }
+    try {
+      const { priorGraph, roots, scopeIds, observe } = probe
+      const identity = packingReference.createPathIdentity(roots.projectRoot, roots.dependencyRoot)
+      const mandatoryLayoutGroups = identical.filter(group => group.layoutOwner).map(group => ({
+        placement: [...ownerIndices(group.layoutOwner)].map(index => identity(entryPaths[index])).sort(),
+        modules: group.atoms.flatMap(atom => [...atom.modules].map(module => identity(module.path))).sort(),
+      }))
+      formation = { phase: 'permit', reason: 'reference-unavailable' }
+      const permit = require('./granularClosurePreservation').createHistoricalCarrierPermit(priorGraph, identity, scopeIds, mandatoryLayoutGroups)
+      if (!permit) throw Error('unverified historical carrier reference')
+      formation = { phase: 'pack', reason: 'construction-error' }
+      const alternative = pack(false, false, null, permit.mayMerge)
+      formation = { phase: 'pins', reason: 'construction-error' }
+      const zero = routes.map(() => 0)
+      const counts = plannedRequestDeficits(alternative, [], zero, delivery)
+      const exceeds = pins && counts.some((count,index) => count > pins[index])
+      // Diagnostic only; a constrained candidate above any current hard pin
+      // remains unavailable. Log at most eight static normalized route names,
+      // never a workspace path, factory body or unverified graph.
+      if (exceeds) {
+        const rows = []
+        let over = 0
+        counts.forEach((count,index) => {
+          if (count <= pins[index]) return
+          over++
+          if (rows.length >= 8) return
+          const route = sourceRouteKey(routes[index],applicationDir)
+          rows.push({ route: /^[A-Za-z0-9_./%()[\]-]{1,120}$/.test(route) && !route.includes('..') && !route.startsWith('/') ? route : 'unavailable',
+            index, count, limit:pins[index] })
+        })
+        formation = { phase:'pins',reason:'estimated-hard-pins', over, rows, groups:alternative.length, ...permit.diagnostics() }
+      } else formation = { phase:'requirements',reason:'construction-error', groups:alternative.length, ...permit.diagnostics() }
+      const candidate = exceeds ? null
+        : withChunkRequirements({ ...plan, routeLazyScreens: lazyScreens }, alternative.sort(byOwners))
+      if (prior) closureTrial = {prior,roots,candidate,mandatoryLayoutGroups,formation}
+      else observe({ candidate, mandatoryLayoutGroups, diagnostics: permit.diagnostics(), formation })
+    } catch (error) {
+      // Only a fixed reason code is emitted, never an exception message.
+      if (error?.message === 'work-bound') formation = {...formation,reason:'work-bound'}
+      if (prior) closureTrial = {prior,roots:stableReference.roots,candidate:null,mandatoryLayoutGroups:[],formation}
+      /* No candidate; explicit experiment has to prove ordinary or hold. */
+    }
+  }
   packedChunks.sort(byOwners)
 
-  return asyncDescriptorReplay.rememberPlan(withChunkRequirements({ ...plan, routeLazyScreens: lazyScreens }, packedChunks), stableReference)
+  const finalPlan=asyncDescriptorReplay.rememberPlan(withChunkRequirements({ ...plan, routeLazyScreens: lazyScreens }, packedChunks), stableReference)
+  if (closureTrial) closureTrials.set(finalPlan,closureTrial)
+  return finalPlan
 }
 
 /** Measure only registered module factories, never scripts or raw source files. */
@@ -837,7 +894,7 @@ function sharedFactoryInfo(chunk, dependentEntriesByModule, initialOwners, entry
  * owners. Move their factories only to a file every actual consumer already needs.
  * Other consumers may receive definitions, not execution; bound that extra payload.
  */
-function packTinySharedChunks(chunks, entryPathSet, delivery, isolatedRoutes, reservedOwners) {
+function packTinySharedChunks(chunks, entryPathSet, delivery, isolatedRoutes, reservedOwners, mayMerge = null) {
   const { dependentEntriesByModule, initialOwners, coverageByEntry, words } = delivery
   const groups = chunks.flatMap((chunk) => {
     if (reservedOwners.has(chunk.ownerEntries)) return []
@@ -855,6 +912,7 @@ function packTinySharedChunks(chunks, entryPathSet, delivery, isolatedRoutes, re
     let bestExtraEntries = null
     for (const target of groups) {
       if (!target.active || target === source || (source.consumers & target.consumers) !== source.consumers) continue
+      if (mayMerge && !mayMerge(source.chunk, target.chunk)) continue
       if (source.bytes > 0 && target.isolatedConsumers.some((route) => !source.isolatedConsumers.includes(route))) continue
       const extraEntries = [...ownerIndices(target.consumers & ~source.consumers)]
       if (extraEntries.some((index) => (extraBytesByEntry.get(index) ?? 0) + source.bytes > MAX_EXTRA_FACTORY_BYTES_PER_ENTRY)) continue
@@ -1247,15 +1305,84 @@ async function refineGranularChunkPlan(plan, context, serializePlan) {
   const snapshot = replaySupported ? cloneSerializationInputs(plan, context) : null
   const before = replaySupported ? serializationInputSignature(plan, context) : null
   const descriptorReference = asyncDescriptorReplay.replayForPlan(plan)
+  const closureTrial = closureTrials.get(plan)
+  closureTrials.delete(plan)
   const baseline = await asyncDescriptorReplay.serializeWithReplay(plan, recorder.context, undefined, descriptorReference, serializePlan)
   throwIfCancelled(context)
   recorder.seal()
-  const finish = (selected, assets, verified = true) => {
+  const finish = async (selected, assets, verified = true) => {
+    let closureDecision
+    const root = context.options.serverRoot ?? context.options.projectRoot
+    if (closureTrial) {
+      // Only after the ordinary final exact byte refinement. A trial uses
+      // the original sealed ID map, no allocator or serializer re-entry.
+      if (verified !== true || !selected || !snapshot || !recorder.supported() ||
+          serializationInputSignature(plan,recorder.context)!==before) throw Error('Required closure preservation evidence unavailable')
+      const {prior,roots,candidate,mandatoryLayoutGroups}=closureTrial
+      const eager=require('./granularEagerProvenance')
+      const objective=require('./granularClosurePreservation').createClosurePreservationObjective({
+        priorGraph:prior.graph,priorRoutes:prior.routes,scopeIds:prior.scopeIds,mandatoryLayoutGroups,
+      })
+      const ordinaryGraph=packingReference.capturePackingGraph(selected,roots,assets)
+      const ordinaryRoutes=eager.recountPlannerRows(ordinaryGraph,selectedPlannerRouteRows(selected,root,roots.dependencyRoot))
+      let decision=objective.validateOrdinary(ordinaryGraph,ordinaryRoutes)
+      const ordinaryDecision=decision
+      let selection='ordinary'
+      if (!decision.eligible) {
+        if (!candidate) {
+          const reason = /^[a-z -]{1,80}$/.test(ordinaryDecision.reason)
+            ? ordinaryDecision.reason : 'unverified-candidate'
+          const compatibility = require('./granularClosurePreservation').describeProjectedRawCompatibility(prior.graph,ordinaryGraph,prior.scopeIds,prior.routes)
+          throw Error('Required closure preservation candidate unavailable: ' +
+            JSON.stringify({ formation: closureTrial.formation, ordinaryReason:reason,
+              priorGroups:prior.graph.groups.length, ordinaryGroups:ordinaryGraph.groups.length,
+              compatibility }))
+        }
+        throwIfCancelled(context)
+        const trial=cloneSerializationInputs(remapCandidate(candidate,snapshot),snapshot.context)
+        const trialContext=recorder.replayContext(trial.context)
+        const result=await asyncDescriptorReplay.serializeWithReplay(trial.plan,trialContext,frozenPriorities,descriptorReference,serializePlan)
+        throwIfCancelled(context)
+        // The current exact byte ceilings/pins still apply to this measured
+        // alternative. Final actual HTML prior ceilings are checked separately.
+        const budget=readBundleBudget(root)
+        const policy=eagerRoutePolicy(budget,root,new Set(candidate.entryPoints.map(entry=>entry.module.path)))
+        const state=refinementState(candidate,context,policy)
+        if (!state.pins) throw Error('Required closure preservation pins unavailable')
+        const measured=measureEagerAssets(result.assets,state,new Map())
+        if (requestPinExcess(measured,state,state.pins).length ||
+            [...eagerConstraints(measured,policy,budget.tolerancePct).values()].some(row=>row.bytes>row.limit)) {
+          throw Error('Required closure preservation candidate exceeds current pins')
+        }
+        const graph=packingReference.capturePackingGraph(candidate,roots,result.assets)
+        const routes=eager.recountPlannerRows(graph,selectedPlannerRouteRows(candidate,root,roots.dependencyRoot))
+        decision=objective.compare(ordinaryGraph,ordinaryRoutes,graph,routes)
+        if (!decision.eligible) {
+          // Bounded scalar diagnostics only: never write an unselected graph,
+          // module source, paths or unverified receipt to the release archive.
+          const diagnostic = value => /^[a-z -]{1,80}$/.test(value.reason)
+            ? value.reason : 'unverified-candidate'
+          throw Error('Required closure preservation candidate declined: ' +
+            `ordinary=${diagnostic(ordinaryDecision)} alternate=${diagnostic(decision)} ` +
+            `groups(prior/ordinary/alternate)=${prior.graph.groups.length}/${ordinaryGraph.groups.length}/${graph.groups.length} ` +
+            `work=${decision.work} trials=${decision.trials}`)
+        }
+        selection='alternate'
+        selected=candidate
+        assets=result.assets
+      }
+      closureDecision={prior,ordinaryGraph,ordinaryRoutes,mandatoryLayoutGroups,selection}
+    }
     packingReference.captureSelectedPacking(selected, context, assets, verified, () => recorder.snapshotIds(),
-      ({root,context:captured,graph,graphSha256}) => require('./granularEagerProvenance').captureSelected({
-        root,context:captured,graph,graphSha256,
-        routes:() => selectedPlannerRouteRows(selected,root,captured.layout.dependency_root),
-      }))
+      ({root,context:captured,graph,graphSha256}) => {
+        require('./granularEagerProvenance').captureSelected({
+          root,context:captured,graph,graphSha256,
+          routes:() => selectedPlannerRouteRows(selected,root,captured.layout.dependency_root),
+        })
+        if (closureDecision) require('./granularClosureDecisionEvidence').captureDecision({
+          root,context:captured,graphSha256,...closureDecision,
+        })
+      })
     return assets
   }
   const frozenPriorities = { priorities: Array.isArray(baseline.priorities) ? Object.freeze([...baseline.priorities]) : baseline.priorities,

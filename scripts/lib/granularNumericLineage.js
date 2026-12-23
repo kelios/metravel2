@@ -267,6 +267,7 @@ function verifyNumericLineage({root,canonicalRoot,current,receipt,roots}) {
   let currentBinding = releasePolicy.validateCommittedPolicyAt(root,current.source_sha)
   assert(equal(json(currentBinding.referenceBytes),receipt))
   const descriptorExperiment = releasePolicy.readCommittedAsyncDescriptorExperiment(root,current.source_sha,currentBinding)
+  const closureExperiment = releasePolicy.readCommittedClosureExperiment(root,current.source_sha,currentBinding)
   while (currentDescriptor.schema === SCHEMA) {
     descriptorShape(currentDescriptor,true)
     const previousSha = currentDescriptor.release_sha
@@ -304,10 +305,16 @@ function verifyNumericLineage({root,canonicalRoot,current,receipt,roots}) {
   // dotenv/budget contract, but its assistant flag and effective env differ.
   for (const item of Object.values(previous)) for (const key of ['node','toolchain_fingerprint','prod_env_fingerprint','budget_fingerprint'])
     assert(item.context[key] === current[key])
-  return { roots,rows:selected.ledger.rows,referenceSha256:selected.row.numeric_id_sha256,referenceSource:selected.row.source_sha,
+  const verified = { roots,rows:selected.ledger.rows,referenceSha256:selected.row.numeric_id_sha256,referenceSource:selected.row.source_sha,
     // The chosen variant's graph was already bound to the accepted immutable
     // ledger, actual client bytes, report and publication proof above.
     packingReference: { roots,graph:selected.graph,referenceSource:selected.row.source_sha,graphSha256:selected.row.graph_sha256,
       ...(descriptorExperiment ? { descriptorReference:selected.descriptorReference } : {}) } }
+  if (closureExperiment) {
+    verified.packingReference.closurePrior=require('./granularClosurePrior').admitAcceptedClosurePrior({
+      root,canonicalRoot,current,receipt,roots,verified,
+    })
+  }
+  return verified
 }
 module.exports = { verifyAcceptedFactories, SCHEMA, FIRST_ACCEPTED_SHA, FIRST_UNBOUND_SHA, FIRST_PREPUBLICATION_SHA, immutablePrefix, descriptorShape, verifyFirstAccepted, verifySkippedUnbound, verifyNumericLineage }

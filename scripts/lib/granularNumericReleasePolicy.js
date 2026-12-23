@@ -7,6 +7,7 @@ const { createHash } = require('node:crypto')
 const POLICY = 'config/granular-numeric-policy.json'
 const REFERENCE = 'config/granular-numeric-reference.json'
 const ASYNC_DESCRIPTOR_EXPERIMENT = 'config/granular-async-descriptor-experiment.json'
+const CLOSURE_EXPERIMENT = 'config/granular-closure-preservation-experiment.json'
 const SCHEMA = 'reviewed-stable-numeric-release-v1'
 const hash = bytes => createHash('sha256').update(bytes).digest('hex')
 const hex = (value, n) => typeof value === 'string' && value.length === n && /^[a-f0-9]+$/.test(value)
@@ -97,6 +98,21 @@ function readCommittedAsyncDescriptorExperiment(root, revision, binding) {
   return true
 }
 
+// Explicit exact committed opt-in; absence always leaves standard behavior.
+function readCommittedClosureExperiment(root, revision, binding) {
+  assert(hex(revision,40) && binding.bound===true)
+  const tracked=git(root,['ls-tree','-z',revision,'--',CLOSURE_EXPERIMENT])
+  if (!tracked.length) return false
+  assert(/^100644 blob [a-f0-9]{40}\tconfig\/granular-closure-preservation-experiment\.json\0$/.test(tracked.toString('utf8')))
+  const bytes=git(root,['show',revision+':'+CLOSURE_EXPERIMENT])
+  assert(bytes.length>0 && bytes.length<=1024)
+  const value=JSON.parse(bytes.toString('utf8'))
+  assert(exact(value,['schema','task','mode','reference_sha256'])
+    && value.schema==='reviewed-closure-preservation-experiment-v1' && value.task===5381
+    && value.mode==='preserve-all-entry-closures' && value.reference_sha256===hash(binding.referenceBytes))
+  return true
+}
+
 function readStableNumericPolicy(root) {
   try {
     root = fs.realpathSync(root)
@@ -148,4 +164,4 @@ function resolveNumericReplayMode(root) {
   return { mode: 'legacy' }
 }
 
-module.exports = { POLICY, REFERENCE, ASYNC_DESCRIPTOR_EXPERIMENT, readCommittedAsyncDescriptorExperiment, SCHEMA, MAX_LINEAGE_RELEASES, policyHistory, readCommittedPolicyAt, validateCommittedPolicyAt, fingerprintReleaseTree, readStableNumericPolicy, resolveNumericReplayMode }
+module.exports = { POLICY, REFERENCE, ASYNC_DESCRIPTOR_EXPERIMENT, readCommittedAsyncDescriptorExperiment, CLOSURE_EXPERIMENT, readCommittedClosureExperiment, SCHEMA, MAX_LINEAGE_RELEASES, policyHistory, readCommittedPolicyAt, validateCommittedPolicyAt, fingerprintReleaseTree, readStableNumericPolicy, resolveNumericReplayMode }
