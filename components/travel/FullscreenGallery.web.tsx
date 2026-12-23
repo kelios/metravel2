@@ -6,6 +6,7 @@ import ZoomableGalleryImage from '@/components/travel/ZoomableGalleryImage.web';
 import { useThemedColors } from '@/hooks/useTheme';
 import { makeContentRef } from '@/types/contentSafety';
 import { translate as i18nT } from '@/i18n'
+import PhotoLinkButton from './details/PhotoLinkButton.web'
 
 
 // Меню жалобы грузится с открытием галереи, а не с чанком слайдера героя.
@@ -21,6 +22,8 @@ interface FullscreenGalleryProps {
   maxImageSize?: number;
   /** Optional web-only live announcement for a feature-specific gallery. */
   describeFrame?: (current: number, total: number) => string;
+  /** Article-only links prequalified against the original, unfiltered gallery. */
+  photoLinks?: readonly (string | null)[];
   /** Автор фото для жалобы (#2133); жалоба доступна только у фото с настоящим `id`. */
   safetyAuthorId?: number | string | null;
   authorName?: string | null;
@@ -41,6 +44,7 @@ export default function FullscreenGallery({
   onClose,
   maxImageSize,
   describeFrame,
+  photoLinks,
   safetyAuthorId = null,
   authorName,
 }: FullscreenGalleryProps) {
@@ -127,6 +131,8 @@ export default function FullscreenGallery({
   }
 
   const currentCaption = String(images[currentIndex]?.caption ?? '').trim();
+  const candidateLink = photoLinks?.length === images.length ? photoLinks[currentIndex] : null;
+  const photoLink = currentPhotoId && candidateLink?.endsWith(`#photo-${currentPhotoId}`) ? candidateLink : null;
 
   return createPortal(
     <div
@@ -275,6 +281,10 @@ export default function FullscreenGallery({
           <Feather name={direction === 'previous' ? 'chevron-left' : 'chevron-right'} size={24} color={colors.textOnDark} />
         </button>
       ))}
+
+      {photoLink && <div style={{position:'absolute',top:'calc(env(safe-area-inset-top, 0px) + 12px)',left:'50%',transform:'translateX(-50%)',zIndex:10}}>
+        <PhotoLinkButton key={photoLink} href={photoLink}/>
+      </div>}
 
       {safetyRef ? (
         <div

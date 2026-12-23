@@ -1,4 +1,13 @@
 export const travelGenerated1 = {
+  "photoGallery.allPhotos": "Усі фото",
+  "photoGallery.openIndex": "Відкрити список фотографій",
+  "photoGallery.indexTitle": "Фотографії маршруту",
+  "photoGallery.close": "Закрити",
+  "photoGallery.frame": "Фото {{position}} з {{total}}",
+  "photoGallery.link": "Посилання на фото",
+  "photoGallery.copyLink": "Копіювати посилання на вибране фото",
+  "photoGallery.copied": "Скопійовано",
+  "photoGallery.copyFailed": "Не скопійовано",
   "components.listTravel.ModernFilters.noOptionsForResults": "Для цих результатів немає варіантів. Змініть запит або зніміть фільтри.",
   "components.travel.details.contentLocaleNotice": "Мова статті: {{language}}.",
   "components.listTravel.DepartureOriginPicker.label": "Відстані від:",

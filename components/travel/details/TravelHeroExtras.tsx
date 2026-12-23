@@ -20,6 +20,10 @@ import { useTravelHeroExtrasModel } from './hooks/useTravelHeroExtrasModel'
 import { translate as i18nT } from '@/i18n'
 import { buildTravelPath } from '@/utils/travelSeo'
 
+// The web action shares the existing deferred extras entry. Platform
+// resolution chooses the no-op native implementation, not browser code.
+export { default as TravelHeroSinglePhotoLink } from './PhotoSingleLink'
+
 
 type FactsProps = {
   travel: Travel

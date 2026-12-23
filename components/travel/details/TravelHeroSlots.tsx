@@ -10,3 +10,6 @@ export const TravelHeroFactsSlot = TravelHeroFacts
 export const TravelHeroJumpsSlot = TravelHeroJumps
 export const TravelHeroInteractiveSliderSlot = TravelHeroInteractiveSlider
 export const TravelHeroFavoriteToggleSlot = TravelHeroFavoriteToggle
+
+// Native retains its current single-photo hero; no browser copy action.
+export const TravelHeroSinglePhotoLinkSlot = (_props: import('./PhotoSingleLink.web').PhotoSingleLinkProps) => null

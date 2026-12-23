@@ -1,4 +1,13 @@
 export const travelGenerated1 = {
+  "photoGallery.allPhotos": "All photos",
+  "photoGallery.openIndex": "Open photo index",
+  "photoGallery.indexTitle": "Travel photos",
+  "photoGallery.close": "Close",
+  "photoGallery.frame": "Photo {{position}} of {{total}}",
+  "photoGallery.link": "Photo link",
+  "photoGallery.copyLink": "Copy link to selected photo",
+  "photoGallery.copied": "Copied",
+  "photoGallery.copyFailed": "Copy failed",
   "components.listTravel.ModernFilters.noOptionsForResults": "No options for these results. Change the search or clear filters.",
   "components.travel.details.contentLocaleNotice": "Article language: {{language}}.",
   "components.listTravel.DepartureOriginPicker.label": "Distances from:",

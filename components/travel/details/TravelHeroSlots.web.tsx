@@ -42,3 +42,9 @@ export const TravelHeroFavoriteToggleSlot = React.lazy(() =>
     default: m.TravelHeroFavoriteToggle ?? m.default,
   })),
 ) as unknown as typeof TravelHeroFavoriteToggleComponent
+
+// The single-photo action retains its post-paint mount gate in the hero.
+// It reuses the already deferred extras chunk, not the interactive slider.
+export const TravelHeroSinglePhotoLinkSlot = React.lazy(() =>
+  Promise.resolve(import('./TravelHeroExtras')).then((m) => ({ default: m.TravelHeroSinglePhotoLink })),
+)

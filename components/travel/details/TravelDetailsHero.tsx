@@ -25,6 +25,7 @@ import {
   TravelHeroJumpsSlot,
   TravelHeroFavoriteToggleSlot,
   TravelHeroInteractiveSliderSlot,
+  TravelHeroSinglePhotoLinkSlot,
 } from './TravelHeroSlots'
 import { TravelDetailsDeferredTransition } from './TravelDetailsDeferredTransition'
 import { useTravelSsgHeroHandoff } from './useTravelSsgHeroHandoff'
@@ -78,6 +79,8 @@ function TravelHeroSectionInner({
   titleSlot = null,
 }: Props) {
   const styles = useTravelDetailsHeroStyles()
+  const photoArticle = useMemo(() => ({slug:travel.slug, publication_status:travel.publication_status,
+    publish:travel.publish, moderation:travel.moderation}), [travel.slug,travel.publication_status,travel.publish,travel.moderation])
   const [currentSlide, setCurrentSlide] = useState({ travelId: travel.id, index: 0 })
   const currentIndex = currentSlide.travelId === travel.id ? currentSlide.index : 0
   if (currentSlide.travelId !== travel.id) {
@@ -286,6 +289,7 @@ function TravelHeroSectionInner({
                       key={travel.id}
                       visible
                       galleryImages={heroSliderImages}
+                      photoArticle={photoArticle}
                       isMobile={isMobile}
                       aspectRatio={aspectRatio as number}
                       preloadCount={sliderPreloadCount}
@@ -325,6 +329,7 @@ function TravelHeroSectionInner({
                 key={travel.id}
                 visible
                 galleryImages={heroSliderImages}
+                photoArticle={photoArticle}
                 isMobile={isMobile}
                 aspectRatio={aspectRatio as number}
                 preloadCount={sliderPreloadCount}
@@ -341,6 +346,11 @@ function TravelHeroSectionInner({
             </Suspense>
           )}
 
+          {isWeb && extrasReady && (webHeroLoaded || ssgHeroHandoffActive) && slideCount === 1 && (
+            <View style={{position:'absolute',top:12,right:12,zIndex:TRAVEL_HERO_LAYERS.favoriteToggle}}>
+              <Suspense fallback={null}><TravelHeroSinglePhotoLinkSlot photoArticle={photoArticle} image={firstImg}/></Suspense>
+            </View>
+          )}
           {showFavoriteToggle && (
             <Suspense fallback={null}>
               <FavoriteToggleComponent travel={travel} isMobile={isMobile} />

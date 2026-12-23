@@ -1,4 +1,13 @@
 export const travelGenerated1 = {
+  "photoGallery.allPhotos": "Все фото",
+  "photoGallery.openIndex": "Открыть список фотографий",
+  "photoGallery.indexTitle": "Фотографии маршрута",
+  "photoGallery.close": "Закрыть",
+  "photoGallery.frame": "Фото {{position}} из {{total}}",
+  "photoGallery.link": "Ссылка на фото",
+  "photoGallery.copyLink": "Копировать ссылку на выбранное фото",
+  "photoGallery.copied": "Скопировано",
+  "photoGallery.copyFailed": "Не скопировано",
   "components.listTravel.ModernFilters.noOptionsForResults": "Для этой выдачи нет вариантов. Измените запрос или снимите фильтры.",
   "components.travel.details.contentLocaleNotice": "Язык статьи: {{language}}.",
   "components.listTravel.DepartureOriginPicker.label": "Расстояния от:",

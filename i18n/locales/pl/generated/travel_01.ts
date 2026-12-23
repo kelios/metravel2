@@ -1,4 +1,13 @@
 export const travelGenerated1 = {
+  "photoGallery.allPhotos": "Wszystkie zdjęcia",
+  "photoGallery.openIndex": "Otwórz listę zdjęć",
+  "photoGallery.indexTitle": "Zdjęcia z podróży",
+  "photoGallery.close": "Zamknij",
+  "photoGallery.frame": "Zdjęcie {{position}} z {{total}}",
+  "photoGallery.link": "Link do zdjęcia",
+  "photoGallery.copyLink": "Skopiuj link do wybranego zdjęcia",
+  "photoGallery.copied": "Skopiowano",
+  "photoGallery.copyFailed": "Nie skopiowano",
   "components.listTravel.ModernFilters.noOptionsForResults": "Brak opcji dla tych wyników. Zmień zapytanie lub usuń filtry.",
   "components.travel.details.contentLocaleNotice": "Język artykułu: {{language}}.",
   "components.listTravel.DepartureOriginPicker.label": "Odległości od:",

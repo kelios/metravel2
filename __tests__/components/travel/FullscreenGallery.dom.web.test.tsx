@@ -186,3 +186,26 @@ describe('FullscreenGallery web navigation', () => {
     expect(media.dataset.height).toBe('640')
   })
 })
+
+jest.mock('expo-clipboard',()=>({setStringAsync:jest.fn(()=>Promise.resolve(true))}))
+
+it('copies only the active real article photo link in fullscreen, not a legacy frame or original URL',async()=>{
+  const Clipboard=require('expo-clipboard')
+  Clipboard.setStringAsync.mockClear()
+  const original=window.location.href
+  window.history.replaceState(null,'','/travels/rodniki-belarusi?privateFilter=1')
+  const container=document.createElement('div')
+  document.body.appendChild(container)
+  const root=createRoot(container)
+  try {
+    act(()=>root.render(<FullscreenGallery visible images={[{url:'/gallery/legacy.webp'},{id:42,url:'/gallery/private-original.webp'}]}
+      initialIndex={1} onClose={()=>undefined} photoLinks={[null,'https://metravel.by/travels/rodniki-belarusi#photo-42']}/>))
+    const button=document.querySelector('[aria-label="Копировать ссылку на выбранное фото"]') as HTMLButtonElement
+    expect(button).toBeTruthy()
+    await act(async()=>button.click())
+    expect(Clipboard.setStringAsync).toHaveBeenCalledWith('https://metravel.by/travels/rodniki-belarusi#photo-42')
+    act(()=>root.render(<FullscreenGallery visible images={[{url:'/gallery/legacy.webp'},{id:42,url:'/gallery/private-original.webp'}]}
+      initialIndex={0} onClose={()=>undefined} photoLinks={[null,'https://metravel.by/travels/rodniki-belarusi#photo-42']}/>))
+    expect(document.querySelector('[aria-label="Копировать ссылку на выбранное фото"]')).toBeNull()
+  } finally {act(()=>root.unmount());container.remove();window.history.replaceState(null,'',original)}
+})

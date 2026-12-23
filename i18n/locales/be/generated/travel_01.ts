@@ -1,4 +1,13 @@
 export const travelGenerated1 = {
+  "photoGallery.allPhotos": "Усе фота",
+  "photoGallery.openIndex": "Адкрыць спіс фотаздымкаў",
+  "photoGallery.indexTitle": "Фотаздымкі маршруту",
+  "photoGallery.close": "Закрыць",
+  "photoGallery.frame": "Фота {{position}} з {{total}}",
+  "photoGallery.link": "Спасылка на фота",
+  "photoGallery.copyLink": "Скапіяваць спасылку на выбраны фотаздымак",
+  "photoGallery.copied": "Скапіявана",
+  "photoGallery.copyFailed": "Не скапіявана",
   "components.listTravel.ModernFilters.noOptionsForResults": "Для гэтых вынікаў няма варыянтаў. Змяніце запыт або зніміце фільтры.",
   "components.travel.details.contentLocaleNotice": "Мова артыкула: {{language}}.",
   "components.listTravel.DepartureOriginPicker.label": "Адлегласці ад:",

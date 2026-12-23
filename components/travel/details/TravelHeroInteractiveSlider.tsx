@@ -1,3 +1,4 @@
+import type { Travel } from '@/types/types';
 import React, { Suspense } from 'react';
 import { Platform, View } from 'react-native';
 import FullscreenGalleryDirect from '@/components/travel/FullscreenGallery';
@@ -47,6 +48,7 @@ export default function TravelHeroInteractiveSlider({
   authorName,
 }: {
   galleryImages: GalleryImage[];
+  photoArticle?: Pick<Travel, 'slug' | 'publication_status' | 'publish' | 'moderation'>;
   isMobile: boolean;
   aspectRatio: number;
   preloadCount: number;
