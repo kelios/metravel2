@@ -4,7 +4,7 @@ import type { RefObject, TransitionStartFunction } from 'react'
 
 import { useActiveSection } from '@/hooks/useActiveSection'
 import { useScrollNavigation } from '@/hooks/useScrollNavigation'
-import { hasRelatedTravelReturn } from '@/components/travel/details/relatedTravelReturn'
+import { hasRelatedTravelReturn, isArticleFragmentReturn } from '@/components/travel/details/relatedTravelReturn'
 import type { AnchorsMap } from '@/components/travel/details/TravelDetailsTypes'
 
 export interface UseTravelDetailsNavigationArgs {
@@ -423,7 +423,11 @@ export function useTravelDetailsNavigation({
     }
 
     const initialTimer = setTimeout(() => openSectionFromHash(true), 0)
-    const onHashChange = () => openSectionFromHash(false)
+    // #4448: Back to a link of the article body returns to that link, even
+    // when the entry it was clicked in carries a section hash.
+    const onHashChange = (event: HashChangeEvent) => {
+      if (!isArticleFragmentReturn(event.oldURL)) openSectionFromHash(false)
+    }
     window.addEventListener('hashchange', onHashChange)
 
     return () => {

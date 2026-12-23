@@ -586,4 +586,23 @@ describe('travel startup reset yields to the current reader', () => {
     expect(owner.scrollTop).toBe(600)
     expect(initialScrollTo).toHaveBeenCalledTimes(1)
   })
+  it('leaves Back into a section entry to the body link that was clicked there (#4448)', () => {
+    revealOwner()
+    mount()
+    tick(100)
+    sectionScrollTo.mockClear()
+    const oldURL = `${window.location.origin}/travels/minsk#mill`
+    act(() => {
+      window.history.replaceState({ articleReturn: { to: oldURL, part: 0, link: 2, top: 300, at: 1 } }, '', '/travels/minsk#rating')
+      window.dispatchEvent(new HashChangeEvent('hashchange', { oldURL }))
+    })
+    tick(1000)
+    expect(sectionScrollTo).not.toHaveBeenCalled()
+
+    act(() => {
+      window.dispatchEvent(new HashChangeEvent('hashchange', { oldURL: `${window.location.origin}/travels/minsk` }))
+    })
+    tick(1000)
+    expect(sectionScrollTo).toHaveBeenCalledWith('rating')
+  })
 })

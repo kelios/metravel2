@@ -14,6 +14,16 @@ let currentReturn: ReturnIntent | null = null
 let observedHref: string | null = null
 let watchedWindow: Window | null = null
 
+/**
+ * #4448: the entry was marked by an authored `#id` link of the article body
+ * (`stableContent/fragmentReturn`) and the reader came back from that link's
+ * address. The body restores the clicked link, so section and quick-answer
+ * hash handlers leave this traversal alone. The key is read here, not imported:
+ * the body is a lazy chunk and these handlers are on the critical path.
+ */
+export const isArticleFragmentReturn = (oldURL: string | undefined): boolean =>
+  Boolean(oldURL) && window.history.state?.articleReturn?.to === oldURL
+
 const readDeparture = (state: unknown): Departure | undefined =>
   state && typeof state === 'object' && RETURN_KEY in state
     ? (state as { [RETURN_KEY]: Departure })[RETURN_KEY]

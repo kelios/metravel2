@@ -6,6 +6,7 @@ import type { Travel } from '@/types/types'
 import { resolveSectionScrollOffset } from '@/utils/sectionScrollOffset'
 import { resolveServerRichTextHtml, type ResolvedRichTextHtml } from '@/utils/serverSafeHtml'
 
+import { isArticleFragmentReturn } from './relatedTravelReturn'
 import { splitTravelArticleAnswer } from './travelArticleAnswerMarkup'
 
 export type ArticleChoiceTarget = RefObject<ViewInstance | null>
@@ -145,6 +146,8 @@ export function useTravelArticleAnswer(
         return true
       }
       let recorded = rememberArrival()
+      // #4448: a body link that marked this entry owns the return to it.
+      if (sourceTop === undefined && isArticleFragmentReturn(oldURL)) return
       const [previousPage, previousChoice] = oldURL.split('#')
       const returningToLink = sourceTop !== undefined || (!hash && previousPage === href.split('#')[0])
       const id = returningToLink ? previousChoice : hash.slice(1)

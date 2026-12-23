@@ -303,3 +303,18 @@ it('uses the same fragment restoration for authored city navigation while keepin
   await act(()=>{navigateFragment(ids[2]);window.dispatchEvent(new HashChangeEvent('hashchange'));runNextFrame()})
   expect(owner.scrollTop).toBeGreaterThan(0)
 })
+
+it('leaves Back to a body link that marked the history entry with its own departure (#4448)', async () => {
+  const owner = publishedHeading(hill, 126, 8609)
+  appendAnswerLink(owner, hill, -7570)
+  navigateFragment(hill)
+  await renderHook(() => useTravelArticleAnswer(travel, scrollToNativeChoice))
+
+  await act(() => {
+    traverseFragment('', { state: { articleReturn: { to: window.location.href, part: 0, link: 4, top: 300, at: 1 } } })
+    runNextFrame()
+  })
+
+  expect(owner.scrollTop).toBe(8609)
+  expect(queuedFrame).toBeUndefined()
+})

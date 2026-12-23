@@ -13,6 +13,7 @@ import { sampleDominantColor } from '@/utils/mediaPlaceholderIndex'
 import { readViewportSize } from '@/utils/viewportMetrics'
 import { isWeservImageUrl, unwrapWeservImageUrl } from '@/utils/weservImageUrl'
 
+import { measureFragmentDeparture, pushFragmentEntry, readFragmentReturn, restoreFragmentDeparture } from './fragmentReturn'
 import { WEB_RICH_TEXT_CLASS, WEB_RICH_TEXT_STYLES_ID } from './webStyles'
 // #3262: `data-yt` приходит из разметки статьи — в адрес плеера только id ролика.
 import { YOUTUBE_FACADE_VIDEO_ID_RE } from './youtubeFacadeId'
@@ -236,19 +237,47 @@ export function useStableContentWebEffects({
       if (!rootRef.current?.contains(anchor)) return
       const href = anchor.getAttribute('href') || ''
       if (!href.startsWith('#')) return
+      const departure = measureFragmentDeparture(rootRef.current, anchor)
       const didScroll = scrollToHashTarget(href)
       if (didScroll) {
         e.preventDefault?.()
         try {
-          window.history.pushState(window.history.state ?? {}, '', href)
+          pushFragmentEntry(href, departure)
         } catch {
           window.location.hash = href
         }
+        left = { href: window.location.href, entry: undefined }
       }
     }
 
+    // #4448: pushState above fires neither event, so this runs only on history
+    // traversal. Back lands on the clicked link, Forward on its target. An entry
+    // reached from the address it was left for reopens where it was left, as the
+    // browser restores a page scroll, even when another entry shares that address.
+    let left = { href: window.location.href, entry: readFragmentReturn() }
+    const followTraversal = (from: string) => {
+      const root = rootRef.current
+      const previous = left.entry
+      const entry = readFragmentReturn()
+      left = { href: window.location.href, entry }
+      if (previous && (!entry || entry.at > previous.at)) {
+        if (previous.to === left.href) scrollToHashTarget(window.location.hash)
+      } else if (root && entry?.to === from) restoreFragmentDeparture(root, entry)
+    }
+    const onHashChange = (event: HashChangeEvent) => followTraversal(event.oldURL)
+    // Entries that share one address change without a hashchange.
+    const onPopState = () => {
+      if (window.location.href === left.href) followTraversal(left.href)
+    }
+
     document.addEventListener('click', onClick)
-    return () => document.removeEventListener('click', onClick as any)
+    window.addEventListener('hashchange', onHashChange)
+    window.addEventListener('popstate', onPopState)
+    return () => {
+      document.removeEventListener('click', onClick as any)
+      window.removeEventListener('hashchange', onHashChange)
+      window.removeEventListener('popstate', onPopState)
+    }
   }, [rootRef, scrollToHashTarget])
 
   useLayoutEffect(() => {
