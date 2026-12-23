@@ -3,26 +3,26 @@
   "task": 5353,
   "variants": {
     "assistant-off": {
-      "source_sha": "54ae3fda7be45ea6abca054f1d1de39564e172c2",
-      "build_run_id": "25a7684ce1e78ab2ea016d5b35017d2e",
-      "manifest_sha256": "7eb862fec66bc6f01483f7ac7735e1be223adecf92251ac62a1ae3f797156fb8",
-      "report_sha256": "e0b6bc834f39518e77f28e681c222eb8895f5c76f301a5062564d2d3189a40b8",
-      "graph_sha256": "82aa98ce03c11bdc416ccc99084ef2d2335bc8610f798dcb6fda7eee6592b076",
+      "source_sha": "76f226c676d8f8102e28ccdd6c336ab51c49d043",
+      "build_run_id": "de4d7958a03d4921190519351015f44d",
+      "manifest_sha256": "c82a9af8ef54540f3f98b5909479972a1aefdd6f5601f37503ed24f3fb81b95a",
+      "report_sha256": "4b32c6235ba14ad8deb1024ce42e2ef7fce75fb60ef3fdf460833ac70ad82276",
+      "graph_sha256": "7fa59c6ed1389678b4824d95ac94bf0b4c433dcd680578f5119cf1a74c2b5c0b",
       "graph_bytes": 3386394,
-      "numeric_id_sha256": "103bc328ff4c384fe82492231058323f6082372ed7e1be93b16d71c3930e9e16",
+      "numeric_id_sha256": "2204215d077e09b62c0f5f2204683d85590cd021892039de2cbb5ec06e62198d",
       "numeric_id_bytes": 362871,
-      "archive": "54ae3fda7be45ea6abca054f1d1de39564e172c2-20261222T233711008Z-8517"
+      "archive": "76f226c676d8f8102e28ccdd6c336ab51c49d043-20261222T235831841Z-70258"
     },
     "assistant-on": {
-      "source_sha": "54ae3fda7be45ea6abca054f1d1de39564e172c2",
-      "build_run_id": "f4c3147408d5505d3b44c3a723102cb6",
-      "manifest_sha256": "050285ca10d16e388daa1dd9b2b213c12f2901b31576ddf538ab2600365c77ed",
-      "report_sha256": "2694a7191d8434ca40f1457e89df55d01456e9d82bda77451d28fb25ebd755fe",
-      "graph_sha256": "4a66227662f56306df377b277d48cae2419e0a664b701d322fd8a5e3f7fb7bb3",
+      "source_sha": "76f226c676d8f8102e28ccdd6c336ab51c49d043",
+      "build_run_id": "d8a23aaebf0149a1a9dc2b817b0d4fe1",
+      "manifest_sha256": "35a5d8127c588f269372bd76a43a21d6906600c699b304d2c5cf7824d843c7e2",
+      "report_sha256": "0812d2d4f2485db848b2dcb39cd425c25d0645f2c4a238454d8a572cece454fd",
+      "graph_sha256": "94e6daf6392c77a62784f5374d38b0e52a93303124e245de2a0e6e43fabdfc71",
       "graph_bytes": 3408026,
-      "numeric_id_sha256": "e9e38e5dad4288acf34a8509ef618741e869daf2ff7fc15f85fe5c0b7601a33c",
+      "numeric_id_sha256": "519230b02854e9068caefe5bd4172bb8df353fed6ef7131d45f7f1e581f80d75",
       "numeric_id_bytes": 366290,
-      "archive": "54ae3fda7be45ea6abca054f1d1de39564e172c2-20261222T233833857Z-27995"
+      "archive": "76f226c676d8f8102e28ccdd6c336ab51c49d043-20261223T000006997Z-88060"
     }
   }
 }
