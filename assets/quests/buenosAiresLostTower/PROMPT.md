@@ -1,0 +1,8 @@
+# Буэнос-Айрес. Пропавшая башня
+
+```text
+Use case: editorial illustration for a walking detective story in Buenos Aires, Argentina, about a tower that disappeared from the city map.
+Asset type: landscape quest cover, 1536x1024, 3:2, full bleed.
+Warm mixed-media travel illustration: fine sepia ink lines and light wash on aged paper merging into living watercolour. View along Avenida de Mayo at golden hour: elegant French-style facades with dark mansard roofs and leafy plane trees on both sides, a vintage street perspective leading into the distance. The Palacio Barolo rises left of centre as the main subject, a tall stepped tower of pale stone with rounded projecting balconies and a small glazed lantern at the very top, its crown well below the upper edge. Beside it, slightly right of centre, only the empty silhouette of a second, much smaller and older tower is drawn as a faint dotted ink outline with nothing inside, as if erased from the drawing. In the lower left corner lies a folded old city map with a magnifying glass on it. Curious, inviting mood; cream stone, soft terracotta, sage green, dusty blue, warm evening gold.
+Constraints: output file cover.png, landscape 3:2, central action safe in a wide 16:9 crop, at least 15% of calm space above the main tower. Keep the upper right area quiet, only clear sky. No lettering, numbers, logos, watermarks, flags or real portraits; no people in close-up. Do not show the equestrian statue, any raised banner, a sun emblem with a face, the Obelisk or an inscription, the cathedral colonnade, the arcade of the white Cabildo, a statue holding a torch, brass plaques, ice cream, a lyre or other musical instrument. The dotted tower must stay generic, without a cross or bells. No invented extra landmarks.
+```

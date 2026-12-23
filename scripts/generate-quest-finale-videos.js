@@ -474,6 +474,11 @@ const QUESTS = [
     // Волна H14 (#3769): finaleId сверен по тексту финала 23.12.2026.
     { questId: 'quebec-golden-dog', dir: 'quebecGoldenDog', finaleId: 437 },
     { questId: 'mexico-city-wandering-statues', dir: 'mexicoCityWanderingStatues', finaleId: 440 },
+    // Волна H16 (#3771): finaleId сверен по тексту финала 23.12.2026.
+    { questId: 'dushanbe-storyteller-stopover', dir: 'dushanbeStorytellerStopover', finaleId: 441 },
+    { questId: 'galle-fort-rooster-watch', dir: 'galleFortRoosterWatch', finaleId: 442 },
+    { questId: 'sousse-medina-ribat', dir: 'sousseMedinaRibat', finaleId: 443 },
+    { questId: 'buenos-aires-lost-tower', dir: 'buenosAiresLostTower', finaleId: 444 },
 ];
 
 // Старые квесты с готовым видео — нужен только постер (кадр из видео)
