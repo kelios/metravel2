@@ -124,7 +124,7 @@ describe('страна в каталоге квестов', () => {
 
     // Игрок далеко от страны: центр по нему увёл бы карту от квестов страны.
     const mapSection = mockPanelProps?.mapSlot as ReactElement<ComponentProps<typeof QuestsMapSection>>;
-    await act(() => mapSection.props.onUserLocationChange({ latitude: 41.72, longitude: 44.79 }));
+    await act(() => mapSection.props.setUserLoc({ lat: 41.72, lng: 44.79, accuracyMeters: null }));
 
     await waitFor(() => expect(mockMapProps?.coordinates?.latitude).toBeCloseTo(53, 1));
     expect(mockMapProps?.coordinates?.longitude).toBeCloseTo(25.63, 1);

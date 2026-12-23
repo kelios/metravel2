@@ -235,7 +235,7 @@ it('never reorders a distance-ordered map-area list', async () => {
 
     mockContentProps.onToggleViewMode();
     await waitFor(() => expect(mockContentProps.mapSlot).toBeTruthy());
-    mapSectionProps().onMapMove({ latitude: 53.9, longitude: 27.56 });
+    mapSectionProps().setPendingMapArea({ latitude: 53.9, longitude: 27.56 });
     await waitFor(() => expect(mapSectionProps().showMapAreaSearch).toBe(true));
     mapSectionProps().onSearchMapArea();
 
@@ -253,7 +253,7 @@ it('offers the sort again once a search overrides the map area', async () => {
 
     mockContentProps.onToggleViewMode();
     await waitFor(() => expect(mockContentProps.mapSlot).toBeTruthy());
-    mapSectionProps().onMapMove({ latitude: 53.9, longitude: 27.56 });
+    mapSectionProps().setPendingMapArea({ latitude: 53.9, longitude: 27.56 });
     await waitFor(() => expect(mapSectionProps().showMapAreaSearch).toBe(true));
     mapSectionProps().onSearchMapArea();
     await waitFor(() => expect(mockContentProps.isMapAreaActive).toBe(true));

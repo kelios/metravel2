@@ -85,7 +85,7 @@ it('does not offer the in-place map-area search over the URL-owned slice', async
 
     await act(() => { mockContentProps.onToggleViewMode(); });
     await waitFor(() => expect(mockContentProps.mapSlot).toBeTruthy());
-    await act(() => { mapSectionProps().onMapMove({ latitude: 53.9, longitude: 27.56 }); });
+    await act(() => { mapSectionProps().setPendingMapArea({ latitude: 53.9, longitude: 27.56 }); });
     await act(async () => { await Promise.resolve(); });
 
     expect(mapSectionProps().showMapAreaSearch).toBe(false);

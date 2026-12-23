@@ -1,11 +1,11 @@
 // Поиск (#3239) и порядок по месту посетителя (#3228) каталога квестов.
 // Их движки (`utils/questCatalogRuntime`) живут за async-границей: оба работают
 // только после гидратации, а в стартовом чанке каталога давали +7,8 КБ сверх
-// бюджета `__shared:quests-catalog` (s39-B). Здесь — хуки поверх них и замер
-// поиска, который читает признаки той же выдачи.
+// бюджета `__shared:quests-catalog` (s39-B). Здесь — хуки поверх них. Тем же
+// чанком едет отложенная отправка замера поиска: она работает только после
+// запроса посетителя.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Platform } from 'react-native';
 
 import { sendAnalyticsEvent } from '@/utils/analytics';
 import { isAnalyticsSearchTerm } from '@/utils/analyticsSearchTerm';
@@ -118,7 +118,11 @@ type SearchAnalyticsOptions = {
     focused: boolean;
 };
 
-/** Measures a settled search against its own results, before grid pagination. */
+/**
+ * Measures a settled search against its own results, before grid pagination.
+ * Правило замера — в чанке движков (`utils/questCatalogSearchAnalytics.ts`): выдача
+ * поиска без него не собирается, поэтому к устоявшемуся запросу движок уже на месте.
+ */
 export function useQuestCatalogSearchAnalytics({
     query,
     appliedSearchTerm,
@@ -127,25 +131,15 @@ export function useQuestCatalogSearchAnalytics({
     ready,
     focused,
 }: SearchAnalyticsOptions) {
+    const { runtime } = useQuestCatalogRuntime(null);
     const lastTrackedTerm = useRef<string | null>(null);
     const term = query.trim().toLowerCase();
+    const active = ready && focused && isAnalyticsSearchTerm(term);
 
-    useEffect(() => {
-        if (!term) lastTrackedTerm.current = null;
-        if (Platform.OS !== 'web' || !ready || !focused || !isAnalyticsSearchTerm(term)
-            || term !== appliedSearchTerm || term === lastTrackedTerm.current) return;
-
-        const timer = setTimeout(() => {
-            lastTrackedTerm.current = term;
-            void sendAnalyticsEvent('quest_search', {
-                source: 'quest_catalog',
-                search_term: term,
-                results_count: resultsCount,
-                match_mode: approximate ? 'approximate' : 'exact',
-            });
-        }, 900);
-        return () => clearTimeout(timer);
-    }, [term, appliedSearchTerm, resultsCount, approximate, ready, focused]);
+    useEffect(
+        () => runtime?.scheduleQuestSearchAnalytics(lastTrackedTerm, { term, appliedSearchTerm, resultsCount, approximate, active }),
+        [runtime, term, appliedSearchTerm, resultsCount, approximate, active],
+    );
 }
 
 type OrderOptions<T extends QuestMeta> = {

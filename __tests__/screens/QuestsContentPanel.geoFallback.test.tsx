@@ -56,6 +56,14 @@ describe('QuestsContentPanel geolocation fallback (#3653)', () => {
     expect(onOpenFilterDrawer).toHaveBeenCalledTimes(1)
   })
 
+  it('explains a refusal that came without a reason (the location chunk failed to load)', async () => {
+    await render(<QuestsContentPanel {...baseProps} geoMessage="" />)
+    expect((await screen.findByTestId('quests-geo-message')).props.children).toBe(
+      'Не удалось определить местоположение. Проверьте разрешения браузера и попробуйте ещё раз.',
+    )
+    expect(screen.getByTestId('quests-geo-fallback-search')).toBeTruthy()
+  })
+
   it('shows no way-out actions for an informational location message', async () => {
     await render(<QuestsContentPanel {...baseProps} geoMessage="Высокая точность местоположения." geoFailed={false} />)
     await screen.findByTestId('quests-geo-message')

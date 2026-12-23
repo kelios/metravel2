@@ -191,6 +191,62 @@ describe('поиск каталога (#3239)', () => {
     });
 });
 
+// Отложенная отправка замера едет тем же чанком: запрос, введённый до его прихода, не теряется.
+describe('замер поиска каталога (quest_search)', () => {
+    const mountSearch = (readTerm: () => string, failures = 0) => {
+        const probe = mountFresh((engines) => {
+            const term = readTerm();
+            const result = engines.useQuestCatalogSearchResult(quests, {}, term, true);
+            engines.useQuestCatalogSearchAnalytics({
+                query: term,
+                appliedSearchTerm: term,
+                resultsCount: result?.quests.length ?? 0,
+                approximate: Boolean(result?.approximate),
+                ready: !result?.pending && !result?.failed,
+                focused: true,
+            });
+            return result;
+        }, failures);
+        // Реестр модулей свежий, платформа читается при планировании — после прихода чанка.
+        (require('react-native') as typeof import('react-native')).Platform.OS = 'web';
+        return probe;
+    };
+
+    it('запрос до прихода движка уходит один раз через 900 мс после выдачи', async () => {
+        const probe = mountSearch(() => 'краков');
+        expect(probe.last()?.pending).toBe(true);
+        await probe.settle();
+        expect(probe.last()?.pending).toBe(false);
+
+        await probe.settle(899);
+        expect(probe.sendAnalyticsEvent).not.toHaveBeenCalled();
+        await probe.settle(1);
+        await probe.settle(2000);
+        expect(probe.sendAnalyticsEvent).toHaveBeenCalledTimes(1);
+        expect(probe.sendAnalyticsEvent).toHaveBeenCalledWith('quest_search', {
+            source: 'quest_catalog', search_term: 'краков', results_count: 1, match_mode: 'exact',
+        });
+        probe.unmount();
+    });
+
+    it('движок, загруженный повтором поиска после исчерпанного ряда, подхватывает и замер', async () => {
+        let term = 'краков';
+        const probe = mountSearch(() => term, 4);
+        await probe.settle(1000);
+        await probe.settle(2000);
+        await probe.settle(4000);
+        expect(probe.last()?.failed).toBe(true);
+
+        term = 'минск';
+        probe.rerender();
+        await probe.settle();
+        await probe.settle(900);
+        expect(probe.sendAnalyticsEvent).toHaveBeenCalledTimes(1);
+        expect(probe.sendAnalyticsEvent).toHaveBeenCalledWith('quest_search', expect.objectContaining({ search_term: 'минск', results_count: 1 }));
+        probe.unmount();
+    });
+});
+
 describe('async-границы стартового чанка каталога', () => {
     const root = path.resolve(__dirname, '..', '..');
     const read = (file: string) => fs.readFileSync(path.join(root, file), 'utf8');

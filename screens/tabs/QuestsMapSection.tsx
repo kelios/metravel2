@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react'
+import React, { useCallback, useMemo, type Dispatch, type SetStateAction } from 'react'
 import { ActivityIndicator, Platform, Pressable, Text, View, type StyleProp, type ViewStyle } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 import { useRouter } from 'expo-router'
@@ -17,6 +17,7 @@ import {
   resolveQuestMapCenter,
   type MapPoint,
   type QuestCatalogCity,
+  type QuestCatalogLocation,
   type QuestMapArea,
 } from './QuestsScreen.helpers'
 import { getQuestsMapStyles } from './QuestsMapSection.styles'
@@ -38,8 +39,13 @@ type QuestsMapSectionProps = {
   activeMapAreaCenter: QuestMapArea | null
   showMapAreaSearch: boolean
   onSearchMapArea: () => void
-  onUserLocationChange: (loc: { latitude: number; longitude: number } | null) => void
-  onMapMove: (center: MapMovePayload) => void
+  /**
+   * Позиция игрока с карты и сдвинутая область. Экран отдаёт хранилища как есть:
+   * проверку и приведение события карты делает секция — её чанк грузится вместе
+   * с картой, а в стартовом `__shared:quests-catalog` этот разбор не нужен.
+   */
+  setUserLoc: Dispatch<SetStateAction<QuestCatalogLocation | null>>
+  setPendingMapArea: (area: QuestMapArea) => void
 }
 
 /**
@@ -61,8 +67,8 @@ export default function QuestsMapSection({
   activeMapAreaCenter,
   showMapAreaSearch,
   onSearchMapArea,
-  onUserLocationChange,
-  onMapMove,
+  setUserLoc,
+  setPendingMapArea,
 }: QuestsMapSectionProps) {
   const router = useRouter()
   const localeRevision = useLocaleRevision()
@@ -131,6 +137,27 @@ export default function QuestsMapSection({
       selectedCity,
     })
   }, [selectedCatalogCity, mapPoints, searchTerm, centerOnQuests, userLoc, activeMapAreaCenter])
+
+  const onUserLocationChange = useCallback((loc: { latitude: number; longitude: number } | null) => {
+    if (!loc) return
+    if (!Number.isFinite(loc.latitude) || !Number.isFinite(loc.longitude)) return
+    setUserLoc((prev) => {
+      if (prev && Math.abs(prev.lat - loc.latitude) < 0.00001 && Math.abs(prev.lng - loc.longitude) < 0.00001) {
+        return prev
+      }
+      return { lat: loc.latitude, lng: loc.longitude, accuracyMeters: null }
+    })
+  }, [setUserLoc])
+
+  const onMapMove = useCallback((center: MapMovePayload) => {
+    if (!center || !Number.isFinite(center.latitude) || !Number.isFinite(center.longitude)) return
+    setPendingMapArea({
+      latitude: center.latitude,
+      longitude: center.longitude,
+      bbox: center.bbox,
+      zoom: center.zoom,
+    })
+  }, [setPendingMapArea])
 
   const openQuestFromPoint = (point?: { questMeta?: MapPoint['questMeta'] }) => {
     const meta = point?.questMeta

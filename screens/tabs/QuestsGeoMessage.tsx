@@ -8,7 +8,8 @@ import { translate as i18nT } from '@/i18n';
  * геолокации, который сам грузится отдельным чанком (`questCatalogLocation`), —
  * поэтому и блок живёт ленивым чанком, а не в стартовом `__shared:quests-catalog`.
  * #3653: при отказе под сообщением выход — поиск города (поле получает фокус) и,
- * где панель городов спрятана в drawer, её открытие.
+ * где панель городов спрятана в drawer, её открытие. Отказ без причины (пустой
+ * `message`: не загрузился модуль запроса позиции) получает общий текст сбоя здесь.
  */
 export default function QuestsGeoMessage({ message, failed, usesFilterDrawer, styles, colors, onFocusSearch, onOpenFilterDrawer }: {
     message: string;
@@ -22,7 +23,7 @@ export default function QuestsGeoMessage({ message, failed, usesFilterDrawer, st
     return (
         <View style={styles.nearbyCtaBlock}>
             <Text style={styles.geoMessageText} testID="quests-geo-message">
-                {message}
+                {message || i18nT('quests:screens.tabs.QuestsScreen.ne_udalos_opredelit_mestopolozhenie_proverte_34451827')}
             </Text>
             {failed ? (
                 <View style={styles.geoFallbackActions} testID="quests-geo-fallback">

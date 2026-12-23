@@ -69,7 +69,6 @@ import { useQuestCatalogUrlSync } from './useQuestCatalogUrlSync';
 import { useQuestCatalogHead } from './useQuestCatalogHead';
 import { countQuestCatalogPlace, intersectQuestCatalogResults, type QuestCatalogConditionsModel } from './questCatalogResults';
 import { useQuestCatalogOrder, useQuestCatalogSearchAnalytics, useQuestCatalogSearchResult } from './useQuestCatalogEngines';
-import { translate as i18nT } from '@/i18n'
 import type { SupportedLocale } from '@/i18n/config'
 import { buildQuestLocaleHubPath } from '@/utils/questLocaleRouting'
 import { QuestCatalogLocaleContext } from './questCatalogLocale'
@@ -336,7 +335,9 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
             } catch (error) {
                 // Сюда доходит только сбой загрузки самого чанка: игрок узнаёт
                 // ту же причину, что и при сбое позиции, а не молчаливый сброс.
-                failure = i18nT('quests:screens.tabs.QuestsScreen.ne_udalos_opredelit_mestopolozhenie_proverte_34451827');
+                // Пустая строка — «отказ без причины»: текст даёт `QuestsGeoMessage`
+                // из того же гео-чанка, в стартовом чанке каталога его копии нет.
+                failure = '';
                 console.warn('Error requesting nearby location', error);
             } finally {
                 if (!cancelled && isNearbySelection) setGeoRequesting(false);
@@ -495,27 +496,6 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
     const catalogModel = useQuestCatalogResponsiveModel(questsAll.length);
     const questCardWidth = catalogModel.cardWidth;
 
-    const handleMapUserLocationChange = useCallback((loc: { latitude: number; longitude: number } | null) => {
-        if (!loc) return;
-        if (!Number.isFinite(loc.latitude) || !Number.isFinite(loc.longitude)) return;
-        setUserLoc((prev) => {
-            if (prev && Math.abs(prev.lat - loc.latitude) < 0.00001 && Math.abs(prev.lng - loc.longitude) < 0.00001) {
-                return prev;
-            }
-            return { lat: loc.latitude, lng: loc.longitude, accuracyMeters: null };
-        });
-    }, []);
-
-    const handleMapMove = useCallback((center: QuestMapArea) => {
-        if (!center || !Number.isFinite(center.latitude) || !Number.isFinite(center.longitude)) return;
-        setPendingMapAreaCenter({
-            latitude: center.latitude,
-            longitude: center.longitude,
-            bbox: center.bbox,
-            zoom: center.zoom,
-        });
-    }, []);
-
     const handleSearchMapArea = useCallback(() => {
         if (!pendingMapAreaCenter) return;
         setActiveMapAreaCenter(pendingMapAreaCenter);
@@ -542,10 +522,10 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
             activeMapAreaCenter={activeMapAreaCenter}
             showMapAreaSearch={!route && Boolean(pendingMapAreaCenter)}
             onSearchMapArea={handleSearchMapArea}
-            onUserLocationChange={handleMapUserLocationChange}
-            onMapMove={handleMapMove}
+            setUserLoc={setUserLoc}
+            setPendingMapArea={setPendingMapAreaCenter}
         />
-    ) : null), [viewMode, s.mapLoading, colors, width, height, catalogSettled, questsAll, CITIES, placeId, searchTerm, centerMapOnQuests, userLoc, activeMapAreaCenter, pendingMapAreaCenter, route, handleSearchMapArea, handleMapUserLocationChange, handleMapMove]);
+    ) : null), [viewMode, s.mapLoading, colors, width, height, catalogSettled, questsAll, CITIES, placeId, searchTerm, centerMapOnQuests, userLoc, activeMapAreaCenter, pendingMapAreaCenter, route, handleSearchMapArea]);
 
     // Фильтр «сужает» каталог: выбран конкретный город, явный «Рядом» с радиусом
     // или область карты. В этих случаях показываем быстрый сброс к «Все квесты».
@@ -570,14 +550,9 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
     }), [conditionPlaceId, conditionSliceId, selectedTheme, conditionPlaceName, conditionSearch, activeMapAreaCenter, select, clearMapArea, clearSearch]);
 
     // ── SEO ──
-    const selectedCityName =
-        selectedCityId === NEARBY_ID
-            ? i18nT('quests:screens.tabs.QuestsScreen.ryadom_a27f6fda')
-            : selectedCityId === KIDS_FILTER_ID
-                ? i18nT('quests:screens.tabs.QuestsScreen.dlya_detey_709e9049')
-                : selectedCityId === BIKE_FILTER_ID
-                    ? i18nT('quests:screens.tabs.QuestsScreen.veloFilterName')
-                    : selectedCountry?.name ?? CITIES.find((c) => c.id === selectedCityId)?.name ?? null;
+    // Имя нужно только городу и стране: у «Рядом», «Для детей» и «Вело» заголовок выдачи
+    // (`getQuestCatalogHeading`) и вкладки (`questCatalogHead.ts`) свои и имя не читают.
+    const selectedCityName = selectedCountry?.name ?? CITIES.find((c) => c.id === selectedCityId)?.name ?? null;
 
     const { title: titleText, description: descText } = useQuestCatalogHead({
         selectedCityId, selectedCityName, themeLabel: selectedTheme?.label ?? null, countryName: selectedCountry?.name ?? null,
@@ -722,7 +697,7 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
                 isMapAreaActive={Boolean(activeMapAreaCenter)}
                 geoMessage={geoMessage ?? (placeId === NEARBY_ID && userLoc && !geoRequesting && !searchTerm && !activeMapAreaCenter
                     ? describeLocation?.(userLoc.accuracyMeters) ?? null : null)}
-                geoFailed={Boolean(geoMessage)}
+                geoFailed={geoMessage !== null}
                 geoRequesting={geoRequesting}
                 radiiLg={radii.lg}
                 isMobile={isMobile}

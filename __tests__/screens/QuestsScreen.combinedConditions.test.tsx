@@ -128,7 +128,7 @@ it('подборка сохраняет область карты, а выбор
     const mapSection = () => (mockContentProps.mapSlot as ReactElement<ComponentProps<typeof QuestsMapSection>>).props;
     await act(async () => { mockContentProps.onToggleViewMode(); });
     await waitFor(() => expect(mockContentProps.mapSlot).toBeTruthy());
-    await act(async () => { mapSection().onMapMove({ latitude: 50, longitude: 20 }); });
+    await act(async () => { mapSection().setPendingMapArea({ latitude: 50, longitude: 20 }); });
     await waitFor(() => expect(mapSection().showMapAreaSearch).toBe(true));
     await act(async () => { mapSection().onSearchMapArea(); });
     await waitFor(() => expect(mockContentProps.isMapAreaActive).toBe(true));

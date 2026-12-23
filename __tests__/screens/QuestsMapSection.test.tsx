@@ -62,8 +62,8 @@ const makeProps = (): React.ComponentProps<typeof QuestsMapSection> => ({
   activeMapAreaCenter: null,
   showMapAreaSearch: false,
   onSearchMapArea: () => {},
-  onUserLocationChange: () => {},
-  onMapMove: () => {},
+  setUserLoc: () => {},
+  setPendingMapArea: () => {},
 })
 
 const lastMapProps = () => mockWebMap.mock.calls[mockWebMap.mock.calls.length - 1]?.[0]
@@ -195,14 +195,14 @@ describe('QuestsMapSection', () => {
     )
   })
 
-  it('shows the search-this-area action and forwards map moves', async () => {
-    const onMapMove = jest.fn()
+  it('shows the search-this-area action and stores a moved map area without event flags', async () => {
+    const setPendingMapArea = jest.fn()
     const onSearchMapArea = jest.fn()
     const { getByTestId } = await render(
       <QuestsMapSection
         {...makeProps()}
         showMapAreaSearch
-        onMapMove={onMapMove}
+        setPendingMapArea={setPendingMapArea}
         onSearchMapArea={onSearchMapArea}
       />,
     )
@@ -210,7 +210,33 @@ describe('QuestsMapSection', () => {
     await fireEvent.press(getByTestId('quests-map-search-area'))
     expect(onSearchMapArea).toHaveBeenCalledTimes(1)
     await waitFor(() => expect(mockWebMap).toHaveBeenCalled())
-    expect(lastMapProps()).toEqual(expect.objectContaining({ onMapMove }))
+
+    const bbox = { south: 53.8, west: 27.4, north: 54, east: 27.7 }
+    lastMapProps().onMapMove({ latitude: 53.9, longitude: 27.56, bbox, zoom: 11, userInitiated: true })
+    expect(setPendingMapArea).toHaveBeenCalledTimes(1)
+    expect(setPendingMapArea).toHaveBeenCalledWith({ latitude: 53.9, longitude: 27.56, bbox, zoom: 11 })
+
+    lastMapProps().onMapMove({ latitude: Number.NaN, longitude: 27.56 })
+    lastMapProps().onMapMove(null)
+    expect(setPendingMapArea).toHaveBeenCalledTimes(1)
+  })
+
+  it('stores the map position of the player and keeps the same object for an unchanged point', async () => {
+    const setUserLoc = jest.fn()
+    await render(<QuestsMapSection {...makeProps()} setUserLoc={setUserLoc} />)
+    await waitFor(() => expect(mockWebMap).toHaveBeenCalled())
+
+    lastMapProps().onUserLocationChange(null)
+    lastMapProps().onUserLocationChange({ latitude: Number.NaN, longitude: 27.56 })
+    expect(setUserLoc).not.toHaveBeenCalled()
+
+    lastMapProps().onUserLocationChange({ latitude: 53.9, longitude: 27.56 })
+    expect(setUserLoc).toHaveBeenCalledTimes(1)
+    const update = setUserLoc.mock.calls[0][0] as (prev: unknown) => unknown
+    expect(update(null)).toEqual({ lat: 53.9, lng: 27.56, accuracyMeters: null })
+    const same = { lat: 53.900001, lng: 27.560001, accuracyMeters: 12 }
+    expect(update(same)).toBe(same)
+    expect(update({ lat: 52.23, lng: 21.01, accuracyMeters: 12 })).toEqual({ lat: 53.9, lng: 27.56, accuracyMeters: null })
   })
 
   it('renders the native map without the web chunk and opens a quest from its marker', async () => {

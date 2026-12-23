@@ -156,9 +156,10 @@ it('explains a failed location chunk instead of silently resetting «nearby»', 
 
     await askNearby();
 
-    await waitFor(() => expect(mockContentProps.geoMessage).toBe(
-        'Не удалось определить местоположение. Проверьте разрешения браузера и попробуйте ещё раз.',
-    ));
+    // Отказ без причины: экран отдаёт пустое сообщение с признаком сбоя, а общий
+    // текст даёт `QuestsGeoMessage` (см. QuestsContentPanel.geoFallback.test.tsx).
+    await waitFor(() => expect(mockContentProps.geoFailed).toBe(true));
+    expect(mockContentProps.geoMessage).toBe('');
     expect(mockContentProps.selectedCityId).toBe(ALL_QUESTS_ID);
     expect(mockContentProps.geoRequesting).toBe(false);
 });

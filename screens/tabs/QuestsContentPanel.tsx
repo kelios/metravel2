@@ -1,5 +1,5 @@
 import { searchInputAccessibilityProps } from '@/utils/webProps'
-import { Suspense, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
     ActivityIndicator,
     FlatList,
@@ -53,8 +53,6 @@ const QuestsGeoMessage = lazyWithRetry(() =>
 // общий с пустыми состояниями: отдельный файл вышел бы за потолок `total.maxFiles`.
 const QuestsShowMore = lazyWithRetry(() => Promise.resolve(import('./QuestsCatalogEmptyStates')).then((module) => ({ default: module.QuestsShowMore })));
 
-const useWebLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
-
 type QuestsContentPanelProps = {
     styles: any;
     colors: any;
@@ -93,6 +91,7 @@ type QuestsContentPanelProps = {
     mapSlot?: React.ReactNode;
     userLoc: (Omit<QuestCatalogLocation, 'accuracyMeters'> & { accuracyMeters?: number | null }) | null;
     isMapAreaActive: boolean;
+    /** Текст над выдачей; пустая строка при `geoFailed` — отказ без причины, текст даёт `QuestsGeoMessage`. */
     geoMessage: string | null;
     /** #3653: геолокация не удалась — под сообщением выход: поиск города или выбор в панели. */
     geoFailed?: boolean;
@@ -307,19 +306,6 @@ function QuestsContentPanel({
     // «Ничего не найдено» при живых результатах.
     const searchActive = (appliedSearchTerm ?? searchQuery).trim().length > 0;
 
-    // The no-JS catalog is intentionally visible in generated HTML. Once the
-    // interactive catalog mounts, remove only its explicitly marked SSG nodes
-    // so users and assistive technology do not see a duplicate quest listing.
-    useWebLayoutEffect(() => {
-        if (Platform.OS !== 'web' || typeof document === 'undefined') return;
-
-        const listing = document.querySelector('section[data-ssg-quests-listing="true"]');
-        listing?.parentNode?.removeChild(listing);
-
-        const listingStyle = document.querySelector('style[data-ssg-quests-listing-style="true"]');
-        listingStyle?.parentNode?.removeChild(listingStyle);
-    }, []);
-
     // SEO intro + FAQ describe the whole /quests catalog. Show them on the default
     // list view (not in map mode, not while searching) so the visible copy matches
     // the crawlable static block generated for /quests.
@@ -524,9 +510,9 @@ function QuestsContentPanel({
         </Suspense>
     ) : null;
 
-    const geoMessageBlock = geoMessage ? (
+    const geoMessageBlock = geoMessage || geoFailed ? (
         <Suspense fallback={null}>
-            <QuestsGeoMessage message={geoMessage} failed={geoFailed} usesFilterDrawer={usesFilterDrawer} styles={styles}
+            <QuestsGeoMessage message={geoMessage ?? ''} failed={geoFailed} usesFilterDrawer={usesFilterDrawer} styles={styles}
                 colors={colors} onFocusSearch={focusSearch} onOpenFilterDrawer={onOpenFilterDrawer} />
         </Suspense>
     ) : null;
