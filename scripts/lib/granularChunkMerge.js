@@ -909,10 +909,11 @@ function readBundleBudget(root) {
     tracked:hasGit ? git(['ls-tree','-z','HEAD','--',relative]) : Buffer.alloc(0),
   })).filter(item=>item.tracked.length || stat(item.file))
   if (!candidates.length) return currentBudget()
-  // The temporary migration and durable producer preference are mutually
-  // exclusive. A new measured migration must be reviewed separately.
-  if (!hasGit || candidates.length!==1) fail()
-  const {relative:receiptPath,file:receiptFile,tracked:trackedReceipt}=candidates[0]
+  // Only a fully verified growth-only renewal can coexist with a producer
+  // pin; ordinary hard migrations remain mutually exclusive.
+  if (!hasGit) fail()
+  const paired=candidates.length===2
+  const {relative:receiptPath,file:receiptFile,tracked:trackedReceipt}=paired?candidates.find(item=>item.relative===pinPath):candidates[0]
   if (!stat(receiptFile)?.isFile() || !/^100644 blob [a-f0-9]{40}\t[^\0]+\0$/.test(trackedReceipt.toString('utf8'))
     || !trackedReceipt.toString('utf8').endsWith(`\t${receiptPath}\0`)) fail()
   const readTracked = (filename, relative, max) => {
@@ -926,12 +927,15 @@ function readBundleBudget(root) {
   if (!/^[a-f0-9]{40}$/.test(revision)) fail()
   const receiptBytes=readTracked(receiptFile,receiptPath,16384)
   const currentBytes=readTracked(file,budgetPath,4*1024*1024)
+  if(paired&&!/^100644 blob [a-f0-9]{40}\tconfig\/reviewed-performance-budget-migration\.json\0$/.test(candidates.find(item=>item.relative===migrationPath).tracked.toString('utf8'))) fail()
+  const activeRenewalBytes=paired?readTracked(path.join(root,migrationPath),migrationPath,16384):null
+  if(paired&&JSON.parse(activeRenewalBytes.toString('utf8')).schema!==require('./reviewedPerformanceBudgetMigration').RENEWAL_SCHEMA) fail()
   const digest=bytes=>createHash('sha256').update(bytes).digest('hex')
   const receiptHash=digest(receiptBytes), currentHash=digest(currentBytes)
   // Full immutable archived measurement/source-binding proof once per
   // process/root/revision. Each subsequent planner/refinement/provenance
   // read still compares on-disk config + receipt with exact tracked bytes.
-  const cacheKey=JSON.stringify([fs.realpathSync(root),revision,receiptHash,currentHash,process.env.BUNDLE_BUDGET_RUN_ID,process.env.EXPO_PUBLIC_AI_ASSISTANT])
+  const cacheKey=JSON.stringify([fs.realpathSync(root),revision,receiptHash,currentHash,activeRenewalBytes?digest(activeRenewalBytes):null,process.env.BUNDLE_BUDGET_RUN_ID,process.env.EXPO_PUBLIC_AI_ASSISTANT])
   // A cached archive proof never authorizes a dirty/replaced source tree.
   // The committed clean policy/reference gate runs on EVERY canonical read.
   const release=require('./granularNumericReleasePolicy')
@@ -954,7 +958,7 @@ function readBundleBudget(root) {
       source=receipt.accepted_source_sha
       migrationHash=receipt.migration_sha256
       const reference=require('./granularPackingReplayReceipt').loadStableNumericReplay(root)
-      if (!reference?.acceptedReleaseShas?.includes(source)) fail()
+      if (!reference?.acceptedReleaseShas?.includes(source) || (paired&&reference.verifiedGrowthOnlyMigrationSha256!==digest(activeRenewalBytes))) fail()
       const historicalBytes=git(['show',`${source}:${migrationPath}`])
       if (digest(historicalBytes)!==migrationHash) fail()
       const historical=JSON.parse(historicalBytes.toString('utf8'))

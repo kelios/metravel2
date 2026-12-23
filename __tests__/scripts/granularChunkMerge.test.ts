@@ -1823,6 +1823,20 @@ describe('verified sibling migration freezes planner budget, not the guard budge
     verify.mockImplementation(()=>{throw new Error('archive proof rejected')})
     expect(()=>readPlannerBundleBudget(root)).toThrow('archive proof rejected')
   })
+  it('only admits a paired growth-only renewal when the current verified lineage proves its exact digest',()=>{
+    const {selected,accepted}=activateHistoricalPin()
+    const active=Buffer.from(JSON.stringify({schema:migration.RENEWAL_SCHEMA}))
+    fs.writeFileSync(path.join(root,receipt),active)
+    git('add','.');git('commit','-qm','growth-only renewal fixture')
+    selected.mockReturnValue({acceptedReleaseShas:[accepted]})
+    expect(()=>readPlannerBundleBudget(root)).toThrow('Unverified reviewed planner budget')
+    selected.mockReturnValue({acceptedReleaseShas:[accepted],verifiedGrowthOnlyMigrationSha256:hash(active)})
+    expect(readPlannerBundleBudget(root)).toEqual(JSON.parse(old.toString()))
+    expect(fs.readFileSync(path.join(root,config))).toEqual(next)
+    fs.unlinkSync(path.join(root,receipt))
+    fs.symlinkSync(config,path.join(root,receipt))
+    expect(()=>readPlannerBundleBudget(root)).toThrow('Unverified reviewed planner budget')
+  })
   it('fails closed on forged descriptor, changed hard guard bytes, active migration or symlink',()=>{
     const {descriptor}=activateHistoricalPin()
     const save=(value:object)=>{

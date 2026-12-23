@@ -319,6 +319,7 @@ function verifyNumericLineage({root,canonicalRoot,current,receipt,roots}) {
     // These sources are members of the fully verified published archive chain,
     // not merely Git ancestors. Producer-only preferences may cite them.
     acceptedReleaseShas: chain.map(link => link.release_sha),
+    ...(migration?.renewal ? { verifiedGrowthOnlyMigrationSha256:migration.sha256 } : {}),
     // The chosen variant's graph was already bound to the accepted immutable
     // ledger, actual client bytes, report and publication proof above.
     packingReference: { roots,graph:selected.graph,referenceSource:selected.row.source_sha,graphSha256:selected.row.graph_sha256,
