@@ -107,6 +107,6 @@ export function useUnseenRoulette(enabled: boolean, owner: string | null, queryP
     ...state, reset, spin,
     cap: state.seen.length >= ROULETTE_HISTORY_LIMIT,
     exhausted: state.remaining === 0,
-    blocked: !lease || state.seen.length >= ROULETTE_HISTORY_LIMIT || state.remaining === 0 || state.error === 'session_changed',
+    blocked: enabled && (!lease || state.seen.length >= ROULETTE_HISTORY_LIMIT || state.remaining === 0 || state.error === 'session_changed'),
   };
 }

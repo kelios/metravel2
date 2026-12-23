@@ -8,18 +8,51 @@ jest.mock('@/api/rouletteUnseen',()=>({
   UnseenRollError:class extends Error{readonly kind:string; constructor(kind:string){super(kind); this.kind=kind;}},
 }));
 let mockOwner: string | null = null;
+let mockAuthReady = true;
 let mockMark=1, mockTransition=1;
-jest.mock('@/stores/authStore',()=>({useAuthStore:{subscribe:()=>()=>{},getState:()=>({authReady:true,isAuthenticated:mockOwner!==null,userId:mockOwner})},getAuthSessionGeneration:()=>1}));
+jest.mock('@/stores/authStore',()=>({useAuthStore:{subscribe:()=>()=>{},getState:()=>({authReady:mockAuthReady,isAuthenticated:mockOwner!==null,userId:mockOwner})},getAuthSessionGeneration:()=>1}));
 jest.mock('@/utils/authTransition',()=>({subscribeAuthTransition:()=>()=>{},getAuthTransitionRevision:()=>mockTransition,isAuthTransitionBlocked:()=>false}));
 jest.mock('@/utils/authTokenStore',()=>({getSessionWriteMark:()=>mockMark,subscribeSessionWriteMark:()=>()=>{}}));
 const item=(id:number)=>({id,name:'Route '+id}) as Travel;
 const params={countries:[1]};
 const mockFetch=jest.mocked(fetchUnseenRoulette);
 
-beforeEach(()=>{jest.useFakeTimers({ doNotFake: ['setImmediate'] });mockFetch.mockReset();mockOwner=null;mockMark=1;mockTransition=1;});
+beforeEach(()=>{jest.useFakeTimers({ doNotFake: ['setImmediate'] });mockFetch.mockReset();mockOwner=null;mockAuthReady=true;mockMark=1;mockTransition=1;});
 afterEach(async()=>{
   jest.useRealTimers();
   await cleanup();
+});
+
+it('does not block ordinary mode without an unseen lease, but requires a current lease when enabled (#4584)', async()=>{
+  const {result,rerender}=await renderHook(({enabled})=>useUnseenRoulette(enabled,null,params),{initialProps:{enabled:false}});
+  expect(result.current.scope).toBeNull();
+  expect(result.current.blocked).toBe(false);
+  await act(async()=>{await result.current.spin()});
+  expect(mockFetch).not.toHaveBeenCalled();
+
+  mockAuthReady=false;
+  await rerender({enabled:true});
+  expect(result.current.scope).toBeNull();
+  expect(result.current.blocked).toBe(true);
+  await act(async()=>{await result.current.spin()});
+  expect(mockFetch).not.toHaveBeenCalled();
+
+  await rerender({enabled:false});
+  expect(result.current.blocked).toBe(false);
+  mockAuthReady=true;
+  await rerender({enabled:true});
+  expect(result.current.scope).not.toBeNull();
+  expect(result.current.blocked).toBe(false);
+  mockFetch.mockResolvedValueOnce({results:[item(4)],remaining:1});
+  await act(async()=>{const p=result.current.spin();await jest.advanceTimersByTimeAsync(900);await p});
+  expect(mockFetch).toHaveBeenCalledTimes(1);
+  expect(result.current.exhausted).toBe(true);
+  expect(result.current.blocked).toBe(true);
+
+  await rerender({enabled:false});
+  expect(result.current.scope).toBeNull();
+  expect(result.current.blocked).toBe(false);
+  expect(result.current.seen).toEqual([]);
 });
 
 it('commits only presented IDs, uses previous count minus displayed, and resets explicitly',async()=>{

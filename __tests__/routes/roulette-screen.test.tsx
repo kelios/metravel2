@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import RouletteScreen from '@/app/(tabs)/roulette';
 import { useRandomTravelData } from '@/components/listTravel/hooks/useListTravelData';
 import { useListTravelFilters } from '@/components/listTravel/hooks/useListTravelFilters';
+import { useAuthStore } from '@/stores/authStore';
 
 jest.mock('@/hooks/useResponsive', () => ({
   useResponsive: () =>
@@ -293,6 +294,25 @@ describe('RouletteScreen', () => {
 
   afterEach(() => {
     (Platform as any).OS = 'web';
+  });
+
+  it.each(['desktop', 'mobile'] as const)('leaves default normal guest roll enabled on %s web without unseen lease (#4584)', async layout => {
+    const priorAuth = useAuthStore.getState();
+    useAuthStore.setState({ authReady: true, isAuthenticated: false, userId: null });
+    const refetch = jest.fn().mockResolvedValue({ data: { pages: [{ data: [createTravel(1)], total: 1 }] } });
+    const view = layout === 'desktop'
+      ? await setupWeb({ data: [createTravel(1)], total: 1, refetch }, 1)
+      : await setupMobile('web', { data: [createTravel(1)], total: 1, refetch }, 1);
+    try {
+      const spin = view.getByLabelText('Крутить рулетку');
+      expect(spin.props.accessibilityState?.disabled).toBe(false);
+      await fireEvent.press(spin);
+      await waitFor(() => expect(refetch).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(view.getByTestId('roulette-card')).toBeTruthy(), { timeout: 2_500 });
+    } finally {
+      await view.unmount();
+      useAuthStore.setState(priorAuth);
+    }
   });
 
   it('calls refetch when roulette center is pressed on desktop web', async () => {
