@@ -1,18 +1,5 @@
 {
-  "app/(tabs)/favorites.tsx": {
-    "17": 1
-  },
   "app/(tabs)/quests/[city]/[questId].tsx": {
-    "13": 1
-  },
-  "app/(tabs)/trips/plan/[id].tsx": {
-    "13": 1,
-    "15": 2
-  },
-  "components/MapPage/ActiveFiltersBar.tsx": {
-    "11": 1
-  },
-  "components/MapPage/FiltersPanelHeader.tsx": {
     "13": 1
   },
   "components/MapPage/Map/MapControls.tsx": {
@@ -31,71 +18,17 @@
     "19": 6,
     "22": 1
   },
-  "components/MapPage/MapCanvas.tsx": {
-    "13": 3,
-    "15": 1
-  },
-  "components/MapPage/MapMobile/MapMobileTopOverlay.tsx": {
-    "13": 2,
-    "15": 1
-  },
-  "components/MapPage/MapMobileLayout.tsx": {
-    "15": 1
-  },
-  "components/MapPage/MapOfflineIndicator.tsx": {
-    "13": 1
-  },
-  "components/MapPage/MapPanelHeader.tsx": {
-    "15": 1
-  },
-  "components/MapPage/RoutingStatus.tsx": {
-    "13": 2
-  },
-  "components/about/ContactForm.tsx": {
-    "15": 1
-  },
-  "components/about/HeroBanner.tsx": {
-    "13": 1,
-    "15": 1
-  },
-  "components/about/StatsBanner.tsx": {
-    "19": 1
-  },
-  "components/achievements/CharacterPathChoice.tsx": {
-    "15": 1
-  },
-  "components/achievements/GamificationOnboarding.tsx": {
-    "15": 1
-  },
   "components/achievements/PeerBadgePickerSheet.tsx": {
     "26": 1
   },
-  "components/achievements/PlaceFirstBadgeCard.tsx": {
-    "13": 2
-  },
   "components/achievements/PlaceFirstBadgeToast.tsx": {
     "22": 1
-  },
-  "components/achievements/ShareCardPreview.tsx": {
-    "11": 1
-  },
-  "components/advent/AdventDoorSheet.tsx": {
-    "13": 1
-  },
-  "components/advent/AdventWindowLegend.tsx": {
-    "11": 1
-  },
-  "components/advent/AdventYearInReviewCard.tsx": {
-    "15": 1
   },
   "components/advent/tasks/AdventFortuneTask.tsx": {
     "22": 1
   },
   "components/advent/tasks/AdventTitleMedal.tsx": {
     "34": 1
-  },
-  "components/article/ArticleAuthorBanner.tsx": {
-    "15": 1
   },
   "components/common/ContributionBanner.tsx": {
     "22": 1
@@ -105,12 +38,6 @@
   },
   "components/export/BookSettingsModal.tsx": {
     "8": 1
-  },
-  "components/export/FullBookExportPanel.tsx": {
-    "15": 1
-  },
-  "components/export/FullBookJobStatus.tsx": {
-    "15": 1
   },
   "components/export/PresetSelector.tsx": {
     "22": 1
@@ -127,74 +54,20 @@
   "components/games/GamePlayModeSheet.tsx": {
     "36": 1
   },
-  "components/games/GamesPdfButton.tsx": {
-    "15": 1
-  },
   "components/games/passport/GamePassport.tsx": {
     "25": 1
-  },
-  "components/home/HomeAppPromoSection.tsx": {
-    "15": 1
-  },
-  "components/home/HomeFinalCTA.tsx": {
-    "13": 1
-  },
-  "components/home/HomeHeroMoodRail.tsx": {
-    "19": 1
-  },
-  "components/home/HomeHeroParts.tsx": {
-    "11": 1
   },
   "components/home/HomeInspirationSection.tsx": {
     "22": 1
   },
-  "components/home/HomeInspirationSections.tsx": {
-    "13": 1
-  },
-  "components/home/HomePageSkeleton.tsx": {
-    "11": 1,
-    "19": 1
-  },
   "components/layout/BottomDock.tsx": {
     "22": 1
-  },
-  "components/layout/HeaderContextBar.tsx": {
-    "13": 1,
-    "15": 2
-  },
-  "components/layout/LanguageOptionList.tsx": {
-    "17": 1
-  },
-  "components/layout/LanguageSwitcher.tsx": {
-    "15": 1,
-    "17": 1
   },
   "components/layout/WebMobileDockShell.tsx": {
     "22": 1
   },
-  "components/listTravel/ListCatalogToolbar.tsx": {
-    "15": 3
-  },
-  "components/listTravel/ListTravelExportControls.tsx": {
-    "13": 3,
-    "15": 2
-  },
-  "components/listTravel/TabTravelCard.tsx": {
-    "13": 1
-  },
-  "components/listTravel/TravelListItem.tsx": {
-    "13": 4
-  },
   "components/listTravel/TravelListItemCountriesList.tsx": {
     "10": 1
-  },
-  "components/listTravel/TravelListItemDecisionMeta.tsx": {
-    "11": 1,
-    "13": 1
-  },
-  "components/mainPage/StickySearchBar.tsx": {
-    "11": 1,
-    "13": 1
   },
   "components/map/MarkersListComponent.tsx": {
     "22": 1
@@ -205,41 +78,11 @@
   "components/messages/NewConversationPicker.tsx": {
     "22": 1
   },
-  "components/navigation/PointNavigationMenu.tsx": {
-    "15": 2
-  },
   "components/onboarding/OnboardingScreen.native.tsx": {
     "36": 1
   },
-  "components/places/PlaceGamesBadge.web.tsx": {
-    "15": 2
-  },
   "components/profile/AdventProgressCard.tsx": {
     "22": 1
-  },
-  "components/profile/PersonalStatusSummary.tsx": {
-    "11": 1
-  },
-  "components/profile/ProfileCollectionHeader.tsx": {
-    "13": 1
-  },
-  "components/profile/ProfileCompleteness.tsx": {
-    "11": 1
-  },
-  "components/profile/ProfileHeader.tsx": {
-    "13": 1
-  },
-  "components/profile/ProfileHeaderQuickActions.tsx": {
-    "15": 1
-  },
-  "components/profile/ProfileTabs.tsx": {
-    "15": 1
-  },
-  "components/profile/ProfileTravelEngagementSection.tsx": {
-    "17": 1
-  },
-  "components/profile/VerifiedBadge.tsx": {
-    "13": 2
   },
   "components/quests/QuestCompletionBadge.tsx": {
     "13": 2,
@@ -290,129 +133,32 @@
   "components/quests/questWizardStepCard.tsx": {
     "13": 1
   },
-  "components/screens/calendar/CalendarScreen.tsx": {
-    "13": 1
-  },
-  "components/screens/calendar/calendarScreen.parts.tsx": {
-    "11": 1,
-    "13": 2,
-    "15": 3
-  },
-  "components/screens/history/HistoryScreen.tsx": {
-    "13": 1
-  },
   "components/screens/profile/ProfileWorldMapTab.tsx": {
-    "17": 1,
     "22": 1
   },
   "components/screens/roulette/RouletteScreen.tsx": {
     "22": 1
   },
-  "components/settings/StravaSettingsSection.tsx": {
-    "17": 1
-  },
-  "components/travel/AuthorCard.tsx": {
-    "13": 1,
-    "15": 2
-  },
-  "components/travel/ContentUpsertSection.tsx": {
-    "13": 1
-  },
   "components/travel/DraftRecoveryDialog.tsx": {
     "30": 1
-  },
-  "components/travel/ImageGalleryComponent.ios.tsx": {
-    "15": 2
   },
   "components/travel/PointListChrome.tsx": {
     "22": 1
   },
-  "components/travel/QuickFacts.tsx": {
-    "13": 4
-  },
   "components/travel/ShareButtons.tsx": {
     "22": 1
   },
-  "components/travel/TravelPublicationStatusChip.tsx": {
-    "11": 1,
-    "13": 1
-  },
   "components/travel/TravelStatusButton.tsx": {
-    "15": 1,
     "22": 1
-  },
-  "components/travel/details/TravelAuthorQuickLink.tsx": {
-    "19": 2
-  },
-  "components/travel/details/sections/RouteElevationProfile.tsx": {
-    "13": 2
   },
   "components/travel/sliderParts/Arrow.tsx": {
     "22": 1
   },
-  "components/trips/MyCreatedTripsList.tsx": {
-    "15": 3,
-    "17": 1,
-    "19": 1
-  },
-  "components/trips/MyTripsDashboard.tsx": {
-    "15": 3
-  },
-  "components/trips/OrganizerApplicationsPanel.tsx": {
-    "11": 3
-  },
-  "components/trips/PublicTripCard.tsx": {
-    "11": 1
-  },
-  "components/trips/PublicTripDetail.tsx": {
-    "15": 1
-  },
-  "components/trips/PublicTripFilters.tsx": {
-    "15": 1,
-    "17": 1
-  },
-  "components/trips/PublicTripsCatalog.tsx": {
-    "17": 1
-  },
   "components/trips/chat/TripChatPanel.tsx": {
-    "13": 1,
     "26": 1
-  },
-  "components/trips/communication/TripTelegramGroupCard.tsx": {
-    "15": 2
-  },
-  "components/trips/planning/RoutePointAddForm.tsx": {
-    "13": 1
-  },
-  "components/trips/planning/RoutePointEditForm.tsx": {
-    "13": 1
-  },
-  "components/trips/planning/RoutePointRow.tsx": {
-    "15": 1
-  },
-  "components/trips/planning/SavedRouteRetryButton.tsx": {
-    "13": 1
-  },
-  "components/trips/planning/TripCreateForm.tsx": {
-    "15": 1
-  },
-  "components/trips/planning/TripInvitePanel.tsx": {
-    "15": 1
-  },
-  "components/trips/planning/TripPlanCard.tsx": {
-    "15": 1
-  },
-  "components/trips/planning/TripSuggestPointForm.tsx": {
-    "13": 1
   },
   "components/ui/CardRail.tsx": {
     "22": 1
-  },
-  "components/ui/ToastHost.web.tsx": {
-    "13": 1
-  },
-  "screens/tabs/PlacesScreen.tsx": {
-    "15": 1
   },
   "screens/tabs/QuestCard.tsx": {
     "13": 6

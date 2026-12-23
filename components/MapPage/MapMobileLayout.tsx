@@ -732,7 +732,7 @@ export const MapMobileLayout: React.FC<MapMobileLayoutProps> = ({
               pressed && { opacity: 0.9 },
             ]}
           >
-            <Feather name="refresh-cw" size={15} color={colors.textOnPrimary} />
+            <Feather name="refresh-cw" size={16} color={colors.textOnPrimary} />
             <RNText style={styles.searchAreaButtonText} numberOfLines={1}>
               {i18nT('map:components.MapPage.MapMobileLayout.iskat_v_etoy_oblasti_1828db63')}</RNText>
           </Pressable>

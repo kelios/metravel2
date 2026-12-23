@@ -54,7 +54,7 @@ function PublicTripCard({ trip, onPress, width, testID }: Props) {
 
   const featuredChip = trip.featured ? (
     <View style={styles.featuredChip} testID={`${testID ?? 'trip-card'}-featured`}>
-      <Feather name="zap" size={11} color={colors.textOnPrimary} />
+      <Feather name="zap" size={12} color={colors.textOnPrimary} />
       <Text style={styles.featuredText}>{i18nT('trips:components.trips.PublicTripCard.prodvigaetsya_a90a5d56')}</Text>
     </View>
   ) : null;

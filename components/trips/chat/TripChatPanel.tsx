@@ -330,7 +330,7 @@ function ScopedTripChat({ tripId, participants, owner, threadQuery }: Required<T
         >
           <Feather
             name={isArchived ? 'archive' : 'message-circle'}
-            size={13}
+            size={14}
             color={isArchived ? colors.textSecondary : colors.success}
           />
           <Text

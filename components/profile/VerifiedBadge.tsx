@@ -51,7 +51,7 @@ function VerifiedBadge({
           accessibilityRole="image"
           accessibilityLabel={i18nT('profile:components.profile.VerifiedBadge.proverennyy_uchastnik_18cc793a')}
         >
-          <Feather name="check-circle" size={13} color={colors.primaryDark} />
+          <Feather name="check-circle" size={14} color={colors.primaryDark} />
           <Text style={styles.verifiedText}>{i18nT('profile:components.profile.VerifiedBadge.proverennyy_08a597c4')}</Text>
         </View>
       ) : null}
@@ -62,7 +62,7 @@ function VerifiedBadge({
           accessibilityLabel={i18nT('profile:components.profile.VerifiedBadge.organizator_s_opytom_4f5500a5')}
           testID="organizer-badge"
         >
-          <Feather name="award" size={13} color={colors.textOnPrimary} />
+          <Feather name="award" size={14} color={colors.textOnPrimary} />
           <Text style={styles.organizerText}>{i18nT('profile:components.profile.VerifiedBadge.organizator_s_opytom_4f5500a5')}</Text>
         </View>
       ) : null}

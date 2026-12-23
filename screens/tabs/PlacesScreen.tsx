@@ -566,7 +566,7 @@ export default function PlacesScreen() {
                 <View style={styles.categorySearchIconSlot}>
                   <Feather
                     name="search"
-                    size={15}
+                    size={16}
                     color={colors.textMuted}
                   />
                 </View>

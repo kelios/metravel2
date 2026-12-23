@@ -56,7 +56,7 @@ export default function TravelListItemDecisionMeta({ meta, styles, iconColor }: 
             meta.duration,
             meta.distanceValue ? (
               <Text key="distance" testID="decision-meta-distance">
-                <Feather name="navigation" size={11} color={iconColor} aria-hidden />
+                <Feather name="navigation" size={12} color={iconColor} aria-hidden />
                 {` ${meta.distanceValue}`}
               </Text>
             ) : null,
@@ -75,7 +75,7 @@ function MatchedPoint({ meta, styles, iconColor }: Props) {
   if (!meta.match) return null
   return (
     <View style={styles.matchedPointRow} testID="matched-point-meta">
-      <Feather name="map-pin" size={13} color={iconColor} aria-hidden />
+      <Feather name="map-pin" size={14} color={iconColor} aria-hidden />
       <Text style={[styles.decisionMeta, styles.matchedPointName]} numberOfLines={1}>{meta.match.label}</Text>
       {meta.match.more ? <Text style={styles.decisionMeta}>{meta.match.more}</Text> : null}
     </View>

@@ -474,7 +474,7 @@ export function ProfileWorldMapTab({
               hitSlop={6}
               style={styles.zoomButton}
             >
-              <Feather name="maximize-2" size={17} color={colors.text} />
+              <Feather name="maximize-2" size={18} color={colors.text} />
             </Pressable>
           ) : null}
         </View>

@@ -325,7 +325,7 @@ export default function FavoritesScreen() {
 
             {collectionStatus}
             <View style={styles.searchBar}>
-                <Feather name="search" size={17} color={colors.textMuted} />
+                <Feather name="search" size={18} color={colors.textMuted} />
                 <TextInput {...searchInputAccessibilityProps()} accessibilityLabel={searchLabel} placeholder={searchLabel}
                     placeholderTextColor={colors.textMuted} style={styles.searchInput} value={search} onChangeText={setSearch} />
                 {search ? <Pressable accessibilityRole="button" accessibilityLabel={clearSearchLabel}

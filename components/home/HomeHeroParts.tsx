@@ -33,7 +33,7 @@ export function HomeWeekEyebrow({
 }) {
   return (
     <View style={styles.slideEyebrow}>
-      <Feather name="map-pin" size={11} color={iconColor} aria-hidden focusable={false} />
+      <Feather name="map-pin" size={12} color={iconColor} aria-hidden focusable={false} />
       <Text style={styles.slideEyebrowText} {...homeDataMark(markCaption, 'homePrimaryEyebrow')}>
         {i18nT('home:components.home.HomeHeroPopularSection.marshrut_nedeli_b1be152b')}
       </Text>

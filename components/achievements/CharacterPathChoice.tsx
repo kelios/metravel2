@@ -44,7 +44,7 @@ function CharacterPathChoice({ options, testID, style }: Props) {
   return (
     <View style={[styles.wrap, style]} testID={testID}>
       <View style={styles.titleRow}>
-        <Feather name="git-branch" size={15} color={colors.primaryDark} />
+        <Feather name="git-branch" size={16} color={colors.primaryDark} />
         <Text style={styles.title}>{i18nT('achievements:components.achievements.CharacterPathChoice.vyberite_put_razvitiya_816f081c')}</Text>
       </View>
 

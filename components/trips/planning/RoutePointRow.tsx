@@ -306,7 +306,7 @@ function RoutePointRow({
                     style={styles.ctrl}
                     testID={`route-builder-delete-${index}`}
                   >
-                    <Feather name="trash-2" size={15} color={colors.danger} />
+                    <Feather name="trash-2" size={16} color={colors.danger} />
                   </Pressable>
                 )}
               </View>

@@ -282,7 +282,7 @@ const MobileHeroSkeleton = memo(({ isSmallPhone }: { isSmallPhone: boolean }) =>
             key={`hero-chip-${card.icon}`}
             style={[styles.chip, index === MOOD_CARDS.length - 1 && styles.chipWide]}
           >
-            <Feather name={card.icon} size={19} color={colors.textMuted} />
+            <Feather name={card.icon} size={20} color={colors.textMuted} />
             <Text style={styles.chipTitle} numberOfLines={2}>
               {card.title}
             </Text>
@@ -292,7 +292,7 @@ const MobileHeroSkeleton = memo(({ isSmallPhone }: { isSmallPhone: boolean }) =>
 
       <View style={styles.featured}>
         <View style={styles.captionKicker}>
-          <Feather name="map-pin" size={11} color={colors.textOnDark} />
+          <Feather name="map-pin" size={12} color={colors.textOnDark} />
           <Text style={styles.captionKickerText} numberOfLines={1}>
             {i18nT('home:components.home.HomeHeroPopularSection.marshrut_nedeli_b1be152b')}
           </Text>

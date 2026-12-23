@@ -60,7 +60,7 @@ export default function LanguageOptionList({
             <Text style={[styles.optionLabel, selected && styles.optionLabelSelected]}>
               {label}
             </Text>
-            {selected ? <Feather name="check" size={17} color={colors.primary} /> : null}
+            {selected ? <Feather name="check" size={18} color={colors.primary} /> : null}
           </>
         )
         const onSelect = () => chooseLocale(supportedLocale)

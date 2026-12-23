@@ -133,7 +133,7 @@ function TripPlanCard({
             <Text style={styles.manageButtonText} numberOfLines={1}>
               {hasOwnerActions ? i18nT('trips:components.trips.planning.TripPlanCard.upravlyat_poezdkoy_80d7b0d2') : i18nT('trips:components.trips.planning.TripPlanCard.otkryt_poezdku_4ed54163')}
             </Text>
-            <Feather name="arrow-right" size={15} color={colors.textOnPrimary} />
+            <Feather name="arrow-right" size={16} color={colors.textOnPrimary} />
           </CardActionPressable>
           {onEditPress ? (
             <CardActionPressable

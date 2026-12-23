@@ -271,7 +271,7 @@ export default function HistoryScreen() {
                     />
                     {viewedLabel ? (
                         <View style={styles.cardCaptionRow}>
-                            <Feather name="eye" size={13} color={colors.textMuted} />
+                            <Feather name="eye" size={14} color={colors.textMuted} />
                             <Text style={styles.cardCaptionText} numberOfLines={1}>
                                 {i18nT('shared:app.tabs.history.prosmotreno_708c9fc4', { value1: viewedLabel })}</Text>
                         </View>

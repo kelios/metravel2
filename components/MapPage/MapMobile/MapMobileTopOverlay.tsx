@@ -710,7 +710,7 @@ const MapMobileTopOverlayInner: React.FC<MapMobileTopOverlayProps> = ({
                 шрифт) неужимаемые метрики вытолкнули бы крестик за край пилюли
                 и экрана, и сводку стало бы нечем закрыть. */}
             <View style={styles.routeSummaryContent}>
-              <Feather name={MAP_ACTION_ICON.route} size={13} color={colors.primaryDark} />
+              <Feather name={MAP_ACTION_ICON.route} size={14} color={colors.primaryDark} />
               {!!routeSummaryStatus && (
                 <RNText style={styles.routeSummaryTitle} numberOfLines={1}>
                   {routeSummaryStatus}
@@ -745,7 +745,7 @@ const MapMobileTopOverlayInner: React.FC<MapMobileTopOverlayProps> = ({
               >
                 {({ pressed }) => (
                   <View style={[styles.routeSummaryClose, pressed && styles.routeSummaryClosePressed]}>
-                    <Feather name="x" size={15} color={colors.textMuted} />
+                    <Feather name="x" size={16} color={colors.textMuted} />
                   </View>
                 )}
               </Pressable>
@@ -805,7 +805,7 @@ const MapMobileTopOverlayInner: React.FC<MapMobileTopOverlayProps> = ({
           pointerEvents={needsRouteStartChoice ? 'box-none' : 'none'}
           testID="map-mobile-route-hint"
         >
-          <Feather name="map-pin" size={13} color={colors.primaryDark} />
+          <Feather name="map-pin" size={14} color={colors.primaryDark} />
           <RNText style={styles.routeHintText} numberOfLines={2}>
             {routeHintText}
           </RNText>

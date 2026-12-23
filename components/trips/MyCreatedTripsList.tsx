@@ -225,7 +225,7 @@ function MyCreatedTripsList({ role = 'organized' }: Props) {
           style={styles.iconControl}
           testID="my-created-trips-search-clear"
         >
-          <Feather name="x" size={17} color={colors.textMuted} />
+          <Feather name="x" size={18} color={colors.textMuted} />
         </Pressable>
       ) : null}
     </View>
@@ -294,7 +294,7 @@ function MyCreatedTripsList({ role = 'organized' }: Props) {
           style={styles.resetButton}
           testID="my-created-trips-reset"
         >
-          <Feather name="rotate-ccw" size={15} color={colors.primaryDark} />
+          <Feather name="rotate-ccw" size={16} color={colors.primaryDark} />
           <Text style={styles.resetText}>{i18nT('trips:components.trips.MyCreatedTripsList.sbrosit_5f0c9428')}</Text>
         </Pressable>
       ) : null}
@@ -330,7 +330,7 @@ function MyCreatedTripsList({ role = 'organized' }: Props) {
               {...breakpointLayoutProps(MY_CREATED_TRIPS_LAYOUT, 'filterToggle')}
               testID="my-created-trips-filter-toggle"
             >
-              <Feather name="filter" size={19} color={colors.text} />
+              <Feather name="filter" size={20} color={colors.text} />
               {activeFiltersCount > 0 ? (
                 <View style={styles.filterCount}>
                   <Text style={styles.filterCountText}>{activeFiltersCount}</Text>
@@ -358,7 +358,7 @@ function MyCreatedTripsList({ role = 'organized' }: Props) {
                 accessibilityRole="button"
                 style={styles.resetButton}
               >
-                <Feather name="rotate-ccw" size={15} color={colors.primaryDark} />
+                <Feather name="rotate-ccw" size={16} color={colors.primaryDark} />
                 <Text style={styles.resetText}>{i18nT('trips:components.trips.MyCreatedTripsList.sbrosit_poisk_i_filtry_47e5797b')}</Text>
               </Pressable>
             </View>
@@ -413,7 +413,7 @@ function FilterGroup({ title, options, selected, onSelect, colors, styles, bound
               >
                 {option.label}
               </Text>
-              {isSelected ? <Feather name="check" size={15} color={colors.primaryDark} /> : null}
+              {isSelected ? <Feather name="check" size={16} color={colors.primaryDark} /> : null}
             </Pressable>
           );
         })}

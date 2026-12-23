@@ -290,7 +290,7 @@ function FullBookJobStatus({ controller, dismissLabel, showErrorCode = false }: 
             onPress={controller.download}
             loading={controller.isDownloading}
             disabled={controller.isDownloading}
-            icon={<Feather name="download" size={15} color={colors.textOnPrimary} />}
+            icon={<Feather name="download" size={16} color={colors.textOnPrimary} />}
           />
         ) : null}
         {active ? (

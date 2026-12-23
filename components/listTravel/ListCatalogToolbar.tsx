@@ -137,13 +137,13 @@ function ListCatalogToolbar({
             ? webAccessibilityProps({ 'aria-haspopup': 'menu', 'aria-expanded': sortMenuVisible })
             : {})}
         >
-          <Feather name="sliders" size={15} color={colors.textMuted} />
+          <Feather name="sliders" size={16} color={colors.textMuted} />
           <Text style={styles.sortTriggerText} numberOfLines={1}>
             {activeSortOption?.name}
           </Text>
           <Feather
             name={sortMenuVisible ? 'chevron-up' : 'chevron-down'}
-            size={15}
+            size={16}
             color={colors.textMuted}
           />
         </Pressable>
@@ -299,7 +299,7 @@ function PressedToggleGroup<T extends string>({
           >
             <Feather
               name={button.icon}
-              size={15}
+              size={16}
               color={isActive ? colors.primary : colors.textMuted}
             />
           </Pressable>

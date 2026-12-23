@@ -255,7 +255,7 @@ function TravelAuthorQuickLink({ travel }: TravelAuthorQuickLinkProps) {
                 pressed ? styles.pressed : null,
               ]}
             >
-              <Feather name="mail" size={19} color={colors.text} />
+              <Feather name="mail" size={20} color={colors.text} />
             </Pressable>
             <Pressable
               onPress={openAuthorTravels}
@@ -302,7 +302,7 @@ function TravelAuthorQuickLink({ travel }: TravelAuthorQuickLinkProps) {
                       pressed ? styles.pressed : null,
                     ]}
                   >
-                    <Feather name={social.icon} size={19} color={colors.primaryText} />
+                    <Feather name={social.icon} size={20} color={colors.primaryText} />
                   </Pressable>
                 )
               })}

@@ -67,7 +67,7 @@ if (Platform.OS === 'web') {
 const PLACEHOLDER_BLURHASH = 'LEHL6nWB2yk8pyo0adR*.7kCMdnj'
 const EMPTY_STYLE = {} as const
 const TOUCH_GHOST_CLICK_GUARD_MS = 500
-const VIEW_ICON_SIZE = Platform.OS === 'web' ? 11 : 10
+const VIEW_ICON_SIZE = Platform.OS === 'web' ? 14 : 12
 const FAVORITE_ICON_SIZE = Platform.OS === 'web' ? 18 : 16
 const IS_WEB = Platform.OS === 'web' || typeof document !== 'undefined'
 const ANDROID_RIPPLE =
@@ -534,7 +534,7 @@ function TravelListItem({
     </View>
   )
 
-  const adminIconSize = isMobile ? 13 : 14
+  const adminIconSize = 14
 
   const leftTopSlot = canEdit ? (
     <View
@@ -652,7 +652,7 @@ function TravelListItem({
   const showViewsOverlay = showViews && !selectable
   const viewsOverlaySlot = showViewsOverlay ? (
     <View style={styles.viewsOverlayBadge} testID="views-overlay" pointerEvents="none">
-      <Feather name="eye" size={VIEW_ICON_SIZE + 2} color={colors.textOnDark} />
+      <Feather name="eye" size={VIEW_ICON_SIZE} color={colors.textOnDark} />
       <Text style={styles.viewsOverlayText} numberOfLines={1}>
         {viewsFormatted}
       </Text>
@@ -665,7 +665,7 @@ function TravelListItem({
   const showAuthorOverlay = compactMeta && hasAuthorMeta && !selectable
   const authorOverlaySlot = showAuthorOverlay ? (
     <View style={styles.authorOverlayBadge} testID="author-overlay" pointerEvents="none">
-      <Feather name="user" size={VIEW_ICON_SIZE + 2} color={colors.textOnDark} />
+      <Feather name="user" size={VIEW_ICON_SIZE} color={colors.textOnDark} />
       <Text style={styles.authorOverlayText} numberOfLines={1}>
         {authorDisplayName}
       </Text>

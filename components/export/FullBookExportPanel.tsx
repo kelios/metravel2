@@ -180,7 +180,7 @@ export function FullBookExportPanel({ controller, baseSettings, userName }: Prop
             disabled={controller.isSubmitting || jobActive}
             loading={controller.isSubmitting}
             size="sm"
-            icon={<Feather name="book-open" size={15} color={colors.textOnPrimary} />}
+            icon={<Feather name="book-open" size={16} color={colors.textOnPrimary} />}
             testID="full-book-configure"
           />
         </View>

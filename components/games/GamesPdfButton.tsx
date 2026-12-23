@@ -79,7 +79,7 @@ export default function GamesPdfButton({ url, label, variant, accessibilityLabel
               backgroundColor: colors.primaryLight,
               borderColor: hovered || pressed ? colors.primary : colors.border,
             }]}>
-              <Feather name={icon} size={15} color={ink} aria-hidden />
+              <Feather name={icon} size={16} color={ink} aria-hidden />
               <Text style={[styles.pillLabel, { color: ink }]}>{label}</Text>
             </View>
           )}

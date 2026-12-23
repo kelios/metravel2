@@ -55,7 +55,7 @@ function ApplicationRow({
         <View style={styles.badgeRow}>
           {applicant.badges.map((b) => (
             <View key={b} style={styles.badgePill}>
-              <Feather name="award" size={11} color={colors.primaryDark} />
+              <Feather name="award" size={12} color={colors.primaryDark} />
               <Text style={styles.badgePillText}>{b}</Text>
             </View>
           ))}
@@ -73,7 +73,7 @@ function ApplicationRow({
               const socialLinkProps = webLinkPressProps({ href: url, external: true, openNative: (safeUrl) => void openExternalUrl(safeUrl) });
               const chipContent = (
                 <>
-                  <Feather name="link" size={11} color={colors.primaryDark} />
+                  <Feather name="link" size={12} color={colors.primaryDark} />
                   <Text style={styles.linkChipText} numberOfLines={1}>
                     {url.replace(/^https?:\/\//, '')}
                   </Text>
@@ -91,7 +91,7 @@ function ApplicationRow({
             })}
           </View>
           <View style={styles.unverifiedNote} testID="trip-socials-unverified">
-            <Feather name="alert-triangle" size={11} color={colors.textMuted} />
+            <Feather name="alert-triangle" size={12} color={colors.textMuted} />
             <Text style={styles.unverifiedNoteText}>
               {i18nT('trips:components.trips.OrganizerApplicationsPanel.metravel_ne_proveryaet_podlinnost_akkauntov__70f03d5e')}</Text>
           </View>

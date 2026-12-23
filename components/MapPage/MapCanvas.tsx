@@ -237,7 +237,7 @@ export function MapCanvas({
               >
                 <Feather
                   name={locationQuality === 'refreshing' ? 'refresh-cw' : 'crosshair'}
-                  size={13}
+                  size={14}
                   color={themedColors.warning}
                 />
                 {!showSearchThisArea && (
@@ -259,7 +259,7 @@ export function MapCanvas({
                   testID="map-search-this-area-desktop"
                   onPress={onSearchThisArea}
                 >
-                  <Feather name="refresh-cw" size={15} color={themedColors.textOnPrimary} />
+                  <Feather name="refresh-cw" size={16} color={themedColors.textOnPrimary} />
                   <Text style={styles.desktopSearchAreaButtonText} numberOfLines={1}>
                     {i18nT('map:components.MapPage.MapCanvas.iskat_v_etoy_oblasti_80b413e4')}</Text>
                 </Pressable>
@@ -309,7 +309,7 @@ export function MapCanvas({
           >
             <Feather
               name={locationQuality === 'refreshing' ? 'refresh-cw' : 'crosshair'}
-              size={13}
+              size={14}
               color={themedColors.warning}
             />
             <Text style={styles.locationQualityText} numberOfLines={2}>
@@ -328,7 +328,7 @@ export function MapCanvas({
             testID="map-geo-banner"
           >
             <View style={styles.geoBannerMain}>
-              <Feather name="map-pin" size={13} color={themedColors.warning} />
+              <Feather name="map-pin" size={14} color={themedColors.warning} />
               {/* На мобиле статус занимает всю ширину баннера, поэтому
                   «Геолокация недоступна» помещается целиком: раньше инлайновая
                   кнопка съедала 135 pt из 355 и резала текст многоточием. */}

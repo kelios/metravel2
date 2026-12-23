@@ -453,7 +453,7 @@ export default function CalendarScreen() {
         <View style={styles.contentLayout}>
           <View style={styles.calendarPane}>
             <View style={styles.hint}>
-              <Feather name="info" size={13} color={colors.textMuted} />
+              <Feather name="info" size={14} color={colors.textMuted} />
               <Text style={styles.hintText}>{TAB_HINTS[activeTab]}</Text>
             </View>
             <MiniCalendar

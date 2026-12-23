@@ -14,7 +14,7 @@ import { createTabCardTemplate, MOBILE_CARD_WIDTH } from './recommendationsCardT
 import { isPhoneLayout } from '@/utils/phoneLayout';
 
 const ICON_MARGIN_STYLE = { marginRight: 4 } as const;
-const VIEW_ICON_SIZE = Platform.OS === 'web' ? 13 : 12;
+const VIEW_ICON_SIZE = Platform.OS === 'web' ? 14 : 12;
 
 export type TabTravelCardBadge = {
   icon: keyof typeof Feather.glyphMap;

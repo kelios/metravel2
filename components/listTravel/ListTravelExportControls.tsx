@@ -86,7 +86,7 @@ function CompactActionLink({
         }}
         style={pillStyle}
       >
-        {icon ? <Feather name={icon as any} size={13} color={accentColor} /> : null}
+        {icon ? <Feather name={icon as any} size={14} color={accentColor} /> : null}
         <Text style={[style, { textDecorationLine: 'none', fontSize: 13 }]}>{label}</Text>
       </div>
     );
@@ -109,7 +109,7 @@ function CompactActionLink({
         backgroundColor: pressed ? `${accentColor}22` : `${accentColor}0d`,
       })}
     >
-      {icon ? <Feather name={icon as any} size={13} color={accentColor} /> : null}
+      {icon ? <Feather name={icon as any} size={14} color={accentColor} /> : null}
       <Text style={[style, { textDecorationLine: 'none' }]}>{label}</Text>
     </Pressable>
   );
@@ -305,14 +305,14 @@ function ListTravelExportControls({
                 label={i18nT('travel:components.listTravel.ListTravelExportControls.nastroyki_bd33425d')}
                 onPress={handleOpenSettings}
                 variant="soft"
-                icon={<Feather name="sliders" size={15} color={colors.primaryText} />}
+                icon={<Feather name="sliders" size={16} color={colors.primaryText} />}
               />
             )}
             <Button
               label={pdfExport.isGenerating ? i18nT('travel:components.listTravel.ListTravelExportControls.generatsiya_value1_d0b1497e', { value1: pdfExport.progress || 0 }) : i18nT('travel:components.listTravel.ListTravelExportControls.sohranit_pdf_b1a871f7')}
               onPress={handleImmediateSave}
               disabled={!hasSelection || pdfExport.isGenerating}
-              icon={!pdfExport.isGenerating ? <Feather name="book-open" size={15} color={colors.textOnPrimary} /> : undefined}
+              icon={!pdfExport.isGenerating ? <Feather name="book-open" size={16} color={colors.textOnPrimary} /> : undefined}
             />
           </ButtonGroup>
         </View>
@@ -358,7 +358,7 @@ function ListTravelExportControls({
             <View style={[asViewStyle(s.exportWorkspaceDivider), isMobile ? asViewStyle(s.exportWorkspaceDividerMobile) : null]} />
             <View style={asViewStyle(s.selectedOrderStrip)}>
               <View style={asViewStyle(s.selectedOrderStripHeader)}>
-                <Feather name="layers" size={13} color={undefined} style={s.selectedOrderStripIcon as any} />
+                <Feather name="layers" size={14} color={undefined} style={s.selectedOrderStripIcon as any} />
                 <Caption style={asTextStyle(s.selectedOrderStripLabel)}>
                   {Platform.OS === 'web' ? i18nT('travel:components.listTravel.ListTravelExportControls.dragToSortSuffix') : i18nT('travel:components.listTravel.ListTravelExportControls.poryadok_v_knige_value1_986eceab', { value1: '' })}
                 </Caption>

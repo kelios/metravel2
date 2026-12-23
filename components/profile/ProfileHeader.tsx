@@ -390,7 +390,7 @@ export function ProfileHeader({
                 {avatarUploading ? (
                   <ActivityIndicator size="small" color={colors.textInverse} />
                 ) : (
-                  <Feather name="camera" size={13} color={colors.textInverse} />
+                  <Feather name="camera" size={14} color={colors.textInverse} />
                 )}
               </View>
             </View>

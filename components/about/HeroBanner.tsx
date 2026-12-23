@@ -42,7 +42,7 @@ export const HeroBanner: React.FC<Props> = ({ isWide }) => {
         <View style={styles.pills}>
           {PILL_ITEMS.map((item) => (
             <View key={item.label} style={styles.pill}>
-              <Feather name={item.icon} size={13} color={colors.primaryText} />
+              <Feather name={item.icon} size={14} color={colors.primaryText} />
               <Text style={styles.pillText}>{item.label}</Text>
             </View>
           ))}
@@ -109,7 +109,7 @@ export const HeroBanner: React.FC<Props> = ({ isWide }) => {
           ))}
         </View>
         <View style={styles.visualFooter}>
-          <Feather name="heart" size={15} color={colors.brand} />
+          <Feather name="heart" size={16} color={colors.brand} />
           <Text style={styles.visualFooterText}>{i18nT('home:components.about.HeroBanner.sohranyayte_idei_i_dobavlyayte_svoi_7da29a22')}</Text>
         </View>
       </View>

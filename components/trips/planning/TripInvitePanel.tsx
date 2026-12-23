@@ -191,7 +191,7 @@ function TripInvitePanel({ trip }: Props) {
           onPress={handleSystemShare}
           loading={systemSharePending}
           disabled={systemSharePending || !tripUrl}
-          icon={<Feather name="share-2" size={15} color={colors.textOnPrimary} />}
+          icon={<Feather name="share-2" size={16} color={colors.textOnPrimary} />}
           testID="trip-invite-share-system"
         />
       </ButtonGroup>

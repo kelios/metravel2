@@ -121,7 +121,7 @@ function PublicTripsCatalog() {
         ]}
         testID="public-trips-search"
       >
-        <Feather name="search" size={17} color={colors.textMuted} />
+        <Feather name="search" size={18} color={colors.textMuted} />
         <TextInput
             {...searchInputAccessibilityProps()}
           value={searchQuery}

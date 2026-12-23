@@ -203,7 +203,7 @@ export default function ProfileCollectionHeader({
                     globalFocusStyles.focusable,
                   ]}
                 >
-                  {item.icon ? <Feather name={item.icon} size={13} color={colors.textMuted} /> : null}
+                  {item.icon ? <Feather name={item.icon} size={14} color={colors.textMuted} /> : null}
                   <Text
                     style={[styles.breadcrumbLabel, isLast && styles.breadcrumbLabelLast]}
                     numberOfLines={1}

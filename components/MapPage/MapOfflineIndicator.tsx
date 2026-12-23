@@ -44,7 +44,7 @@ const MapOfflineIndicatorInner: React.FC<MapOfflineIndicatorProps> = ({
       accessibilityLabel={i18nT('map:components.MapPage.MapOfflineIndicator.net_podklyucheniya_k_internetu_karta_rabotae_edb3f192')}
     >
       <View style={styles.pill}>
-        <Feather name="wifi-off" size={13} color={colors.textOnPrimary} />
+        <Feather name="wifi-off" size={14} color={colors.textOnPrimary} />
         <Text style={styles.text} numberOfLines={1}>
           {i18nT('map:components.MapPage.MapOfflineIndicator.oflayn_karta_iz_kesha_e279b297')}</Text>
       </View>

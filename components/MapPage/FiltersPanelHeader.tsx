@@ -86,7 +86,7 @@ const FiltersPanelHeader: React.FC<FiltersPanelHeaderProps> = ({
           <View style={styles.modeSummaryRow}>
             <Feather
               name={mode === 'radius' ? MAP_ACTION_ICON.radius : MAP_ACTION_ICON.route}
-              size={13}
+              size={14}
               color={colors.primaryDark}
             />
             <Text style={styles.modeSummaryText} numberOfLines={2}>

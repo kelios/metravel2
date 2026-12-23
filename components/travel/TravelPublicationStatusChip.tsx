@@ -73,7 +73,7 @@ export default function TravelPublicationStatusChip({ status, compact = false, i
           onPointerEnter: (event: { nativeEvent: { pointerType?: string } }) => setHovered(event.nativeEvent.pointerType === 'mouse'),
           onPointerLeave: () => setHovered(false),
         } : null)}>
-        <Feather name={status ? STATUS_ICONS[status] : 'help-circle'} size={13} color={tone} />
+        <Feather name={status ? STATUS_ICONS[status] : 'help-circle'} size={14} color={tone} />
         {Platform.OS === 'web' ? (
           <ActionTooltip anchorRef={anchorRef} label={label} visible={hovered} onDismiss={() => setHovered(false)} />
         ) : null}
@@ -82,7 +82,7 @@ export default function TravelPublicationStatusChip({ status, compact = false, i
   }
   return (
     <View style={[styles.chip, { backgroundColor }]} testID={testID}>
-      {compact ? <Feather name="edit-3" size={11} color={tone} /> : null}
+      {compact ? <Feather name="edit-3" size={12} color={tone} /> : null}
       <Text style={[styles.label, { color: tone }]}>{label}</Text>
     </View>
   );

@@ -242,7 +242,7 @@ export const ContactForm: React.FC<ContactFormProps> = ({
         accessibilityLabel={i18nT('home:components.about.ContactForm.soglasen_na_obrabotku_personalnyh_dannyh_2823c5ba')}
       >
         <View style={[styles.checkbox, agree && styles.checkboxChecked]}>
-          {agree ? <Feather name="check" size={15} color={colors.textOnPrimary} /> : null}
+          {agree ? <Feather name="check" size={16} color={colors.textOnPrimary} /> : null}
         </View>
         <Text style={[styles.agreeLabel, invalidAgree && styles.fieldErr]}>
           {i18nT('home:components.about.ContactForm.soglasen_na_na_obrabotku_personalnyh_dannyh_ffa70353')}</Text>

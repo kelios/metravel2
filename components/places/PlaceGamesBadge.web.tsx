@@ -31,9 +31,9 @@ export default function PlaceGamesBadge({ id, count }: { id: string; count: numb
         style={styles.button}
       >
         <View style={[styles.chip, { backgroundColor: colors.backgroundSecondary }]}>
-          <Feather name="edit-3" size={15} color={colors.primaryDark} aria-hidden />
+          <Feather name="edit-3" size={16} color={colors.primaryDark} aria-hidden />
           <Text style={{ color: colors.text }}>{label}</Text>
-          <Feather name="chevron-right" size={15} color={colors.textMuted} aria-hidden />
+          <Feather name="chevron-right" size={16} color={colors.textMuted} aria-hidden />
         </View>
       </CardActionPressable>
       {open && (

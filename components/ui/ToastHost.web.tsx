@@ -144,7 +144,7 @@ export default function ToastHost(_props: { overDock?: boolean } = {}) {
     <div style={containerStyle} aria-live="polite" role="status">
       <div style={cardStyle}>
         <div style={iconStyle} aria-hidden="true">
-          <Feather name={icon} size={13} color={DESIGN_TOKENS.colors.textOnDark} />
+          <Feather name={icon} size={14} color={DESIGN_TOKENS.colors.textOnDark} />
         </div>
         <div style={{ flex: 1, minWidth: 0 }}>
           {payload.text1 ? (

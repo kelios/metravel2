@@ -219,7 +219,7 @@ export default function StravaSettingsSection() {
 
         <View style={styles.statusBox}>
           <View style={styles.statusRow}>
-            <Feather name={statusIcon} size={17} color={statusKind === 'connected' ? colors.success : colors.textMuted} />
+            <Feather name={statusIcon} size={18} color={statusKind === 'connected' ? colors.success : colors.textMuted} />
             <Text style={styles.statusText}>{statusLabel}</Text>
             {strava.statusQuery.isFetching ? <ActivityIndicator size="small" color={colors.primaryDark} /> : null}
           </View>

@@ -106,7 +106,7 @@ export const CalendarTabs = memo(function CalendarTabs({
             accessibilityLabel={`${tab.label}${count ? `, ${count}` : ''}`}
             accessibilityState={{ selected: isActive }}
           >
-            <Feather name={tab.icon} size={15} color={isActive ? colors.surface : colors.textMuted} />
+            <Feather name={tab.icon} size={16} color={isActive ? colors.surface : colors.textMuted} />
             <Text style={[styles.tabButtonText, isActive && styles.tabButtonTextActive]}>
               {tab.label}
               {count > 0 ? ` (${count})` : ''}
@@ -146,9 +146,9 @@ export const SelectedDateFilter = memo(function SelectedDateFilter({
         accessibilityRole="button"
         accessibilityLabel={i18nT('calendar:components.screens.calendar.calendarScreen_parts.sbrosit_filtr_value1_1fdbc217', { value1: dateLabel })}
       >
-        <Feather name="calendar" size={13} color={accentColor} />
+        <Feather name="calendar" size={14} color={accentColor} />
         <Text style={[styles.filterChipText, { color: accentColor }]}>{dateLabel}</Text>
-        <Feather name="x" size={13} color={accentColor} />
+        <Feather name="x" size={14} color={accentColor} />
       </Pressable>
     </View>
   )
@@ -263,7 +263,7 @@ export const CalendarTravelCard = memo(function CalendarTravelCard({
           <View style={styles.removeBadgeShape}>
             <Feather
               name={entry.isAuthoredTravel ? 'x' : 'trash-2'}
-              size={15}
+              size={16}
               color={entry.isAuthoredTravel ? colors.primaryDark : colors.danger}
             />
           </View>
@@ -279,7 +279,7 @@ export const CalendarTravelCard = memo(function CalendarTravelCard({
           accessibilityLabel={moderationBadge.label}
           {...(Platform.OS === 'web' ? ({ 'aria-label': moderationBadge.label } as any) : null)}
         >
-          <Feather name={moderationBadge.icon} size={11} color={moderationBadge.text} />
+          <Feather name={moderationBadge.icon} size={12} color={moderationBadge.text} />
           <Text style={[styles.moderationBadgeText, { color: moderationBadge.text }]}>
             {moderationBadge.label}
           </Text>
@@ -453,7 +453,7 @@ export function DateEditorModal({
                 accessibilityRole="button"
                 accessibilityLabel={removalLabel}
               >
-                <Feather name={isAuthoredReset ? 'x' : 'trash-2'} size={15} color={isAuthoredReset ? colors.primaryDark : colors.danger} />
+                <Feather name={isAuthoredReset ? 'x' : 'trash-2'} size={16} color={isAuthoredReset ? colors.primaryDark : colors.danger} />
                 <Text style={[styles.dateDangerText, isAuthoredReset && { color: colors.primaryDark }]}>{removalLabel}</Text>
               </Pressable>
             )}

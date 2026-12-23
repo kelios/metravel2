@@ -29,7 +29,7 @@ export default function SavedRouteRetryButton({ retry, testID }: Props) {
       loading={retry.pending}
       variant="danger-outline"
       size="sm"
-      icon={<Feather name="refresh-cw" size={13} color={colors.danger} />}
+      icon={<Feather name="refresh-cw" size={14} color={colors.danger} />}
       testID={testID}
     />
   );

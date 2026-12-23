@@ -117,7 +117,7 @@ function PublicTripFilters({ trips, value, onChange, hasActive, onReset }: Props
             style={styles.resetButton}
             testID="trip-filter-reset"
           >
-            <Feather name="x" size={15} color={colors.primaryDark} />
+            <Feather name="x" size={16} color={colors.primaryDark} />
             <Text style={styles.resetText}>{i18nT('trips:components.trips.PublicTripFilters.sbrosit_e223c209')}</Text>
           </Pressable>
         ) : null}
@@ -282,7 +282,7 @@ function FilterOptionRow({
       style={[styles.optionRow, selected && styles.optionRowSelected]}
     >
       <Text style={[styles.optionText, selected && styles.optionTextSelected]}>{label}</Text>
-      {selected ? <Feather name="check" size={17} color={colors.primaryDark} /> : null}
+      {selected ? <Feather name="check" size={18} color={colors.primaryDark} /> : null}
     </Pressable>
   );
 }

@@ -150,7 +150,7 @@ export function PersonalStatusSummary({
     <View style={styles.card} testID="personal-status-summary">
       <View style={styles.header}>
         <View style={styles.badgeRow}>
-          <Feather name="user" size={11} color={colors.textMuted} />
+          <Feather name="user" size={12} color={colors.textMuted} />
           <Text style={styles.badgeText}>{i18nT('profile:components.profile.PersonalStatusSummary.lichnyy_kalendar_03637ad5')}</Text>
         </View>
         <Text style={styles.title}>{i18nT('profile:components.profile.PersonalStatusSummary.moi_statusy_poezdok_5a81aaa7')}</Text>

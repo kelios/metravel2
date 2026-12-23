@@ -51,7 +51,7 @@ function ShareCardPreview({ subject, testID, style }: Props) {
     <Frame tierRing={tier.ring} colors={colors} style={style} testID={testID}>
       {subject.isRare ? (
         <View style={[styles.ribbon, { backgroundColor: tier.ring }]}>
-          <Feather name="star" size={11} color={colors.textOnPrimary} />
+          <Feather name="star" size={12} color={colors.textOnPrimary} />
           <Text style={styles.ribbonText}>{i18nT('achievements:components.achievements.ShareCardPreview.redkaya_nagrada_847c785d')}</Text>
         </View>
       ) : null}

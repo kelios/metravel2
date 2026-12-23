@@ -182,7 +182,7 @@ export default function RouteElevationProfile({
             <View style={styles.transportWrap} testID="route-elevation-transport">
               <Feather
                 name="navigation"
-                size={13}
+                size={14}
                 color={colors.textMuted}
               />
               <Text style={styles.tagItem} numberOfLines={1}>
@@ -425,7 +425,7 @@ export default function RouteElevationProfile({
                       typeof Feather
                     >['name']
                   }
-                  size={13}
+                  size={14}
                   color={
                     point.key === 'peak' ? colors.info : colors.primary
                   }

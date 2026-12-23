@@ -495,7 +495,7 @@ const ContentUpsertSection: React.FC<ContentUpsertSectionProps> = ({
                                         {descriptionPlainText || (hint ?? i18nT('travel:components.travel.ContentUpsertSection.defaultDescriptionHint'))}
                                     </Text>
                                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10 }}>
-                                        <Feather name="lock" size={13} color={colors.textMuted} />
+                                        <Feather name="lock" size={14} color={colors.textMuted} />
                                         <Text style={{ color: colors.textMuted, fontSize: 12, flex: 1 }}>
                                             {i18nT('travel:components.travel.ContentUpsertSection.formattedDescriptionHint')}
                                         </Text>

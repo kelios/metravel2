@@ -147,7 +147,7 @@ function AuthorAchievements({ data, ownerName, styles, colors }: AuthorAchieveme
       {topBadges.length > 0 && (
         <>
           <View style={styles.badgesHeaderRow}>
-            <Feather name="award" size={13} color={colors.textMuted} />
+            <Feather name="award" size={14} color={colors.textMuted} />
             <Text style={styles.badgesHeaderText}>{i18nT('travel:components.travel.AuthorCard.znachki_avtora_19b1ed31')}</Text>
           </View>
           <View style={styles.badgesRow}>
@@ -316,7 +316,7 @@ function AuthorCard({ travel, onViewAuthorTravels }: AuthorCardProps) {
                   <Button
                     variant="soft"
                     iconOnly={isMobile}
-                    icon={<Feather name="mail" size={15} color={colors.primaryText} />}
+                    icon={<Feather name="mail" size={16} color={colors.primaryText} />}
                     label={i18nT('travel:components.travel.AuthorCard.napisat_85d7a13d')}
                     accessibilityLabel={i18nT('travel:components.travel.AuthorCard.napisat_avtoru_value1_94fdaf86', { value1: userName ? ` ${userName}` : '' })}
                     onPress={handleWriteToAuthor}
@@ -326,7 +326,7 @@ function AuthorCard({ travel, onViewAuthorTravels }: AuthorCardProps) {
                 <Button
                   variant="secondary"
                   iconOnly={isMobile}
-                  icon={<Feather name="map" size={15} color={colors.text} />}
+                  icon={<Feather name="map" size={16} color={colors.text} />}
                   label={i18nT('travel:components.travel.AuthorCard.vse_puteshestviya_12f54fe6')}
                   accessibilityLabel={i18nT('travel:components.travel.AuthorCard.vse_puteshestviya_avtora_c1a08fb2')}
                   onPress={handleViewAuthorTravels}

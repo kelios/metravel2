@@ -102,7 +102,7 @@ export default function RoutePointAddForm({
             >
               <Feather
                 name={ROUTE_POINT_ICON_NAME[pointType] as never}
-                size={13}
+                size={14}
                 color={active ? colors.textOnPrimary : colors.textSecondary}
               />
               <Text style={[styles.typeChipText, active && styles.typeChipTextActive]}>

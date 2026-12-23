@@ -575,7 +575,7 @@ const ImageGalleryComponentIOS: React.FC<ImageGalleryComponentProps> = ({
                     >
                       <Feather
                         name="arrow-left"
-                        size={15}
+                        size={16}
                         color={index === 0 ? colors.textMuted : colors.textOnDark}
                         testID={`gallery-ios.move-left-icon:${image.id}`}
                       />
@@ -593,7 +593,7 @@ const ImageGalleryComponentIOS: React.FC<ImageGalleryComponentProps> = ({
                     >
                       <Feather
                         name="arrow-right"
-                        size={15}
+                        size={16}
                         color={index === images.length - 1 ? colors.textMuted : colors.textOnDark}
                         testID={`gallery-ios.move-right-icon:${image.id}`}
                       />

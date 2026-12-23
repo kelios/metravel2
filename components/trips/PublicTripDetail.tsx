@@ -172,7 +172,7 @@ function PublicTripDetail({ tripId }: Props) {
             variant="secondary"
             size="sm"
             onPress={openPlanEditor}
-            icon={<Feather name="edit-2" size={15} color={colors.primaryDark} />}
+            icon={<Feather name="edit-2" size={16} color={colors.primaryDark} />}
             testID="trip-detail-edit"
           />
         </View>

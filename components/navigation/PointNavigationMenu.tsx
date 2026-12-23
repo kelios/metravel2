@@ -109,9 +109,9 @@ export default function PointNavigationMenu({
         testID={`${testIDPrefix}-toggle`}
         style={({ pressed }) => [styles.toggle, pressed && PRESSED_OPACITY]}
       >
-        <Feather name={SEMANTIC_ACTION_ICON.navigationMenu} size={15} color={colors.primaryDark} />
+        <Feather name={SEMANTIC_ACTION_ICON.navigationMenu} size={16} color={colors.primaryDark} />
         <Text style={styles.toggleText} numberOfLines={1}>{label}</Text>
-        <Feather name={expanded ? 'chevron-up' : 'chevron-down'} size={15} color={colors.textMuted} />
+        <Feather name={expanded ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textMuted} />
       </Pressable>
 
       {expanded ? (

@@ -163,7 +163,7 @@ function RoutingStatus({
             accessibilityRole="button"
             accessibilityLabel={i18nT('map:components.MapPage.RoutingStatus.povtorit_postroenie_marshruta_8f17d9ea')}
           >
-            <Feather name="refresh-cw" size={13} color={colors.danger} />
+            <Feather name="refresh-cw" size={14} color={colors.danger} />
             <Text style={styles.retryButtonText}>{i18nT('map:components.MapPage.RoutingStatus.povtorit_a4d0f601')}</Text>
           </Pressable>
         )}
@@ -189,7 +189,7 @@ function RoutingStatus({
             accessibilityRole="button"
             accessibilityLabel={i18nT('map:components.MapPage.RoutingStatus.povtorit_postroenie_marshruta_8f17d9ea')}
           >
-            <Feather name="refresh-cw" size={13} color={colors.danger} />
+            <Feather name="refresh-cw" size={14} color={colors.danger} />
             <Text style={styles.retryButtonText}>{i18nT('map:components.MapPage.RoutingStatus.povtorit_a4d0f601')}</Text>
           </Pressable>
         )}

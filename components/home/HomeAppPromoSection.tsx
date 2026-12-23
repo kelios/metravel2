@@ -89,7 +89,7 @@ function HomeAppPromoSection() {
               <View style={styles.highlights}>
                 {HIGHLIGHTS.map((h) => (
                   <View key={h.text} style={styles.highlight}>
-                    <Feather name={h.icon} size={15} color={colors.primary} />
+                    <Feather name={h.icon} size={16} color={colors.primary} />
                     <Text style={styles.highlightText}>{h.text}</Text>
                   </View>
                 ))}

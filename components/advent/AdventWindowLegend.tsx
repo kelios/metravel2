@@ -29,7 +29,7 @@ function AdventWindowLegend() {
       {ITEMS.map((item) => (
         <View key={item.key} style={styles.item} testID={`advent-legend-${item.key}`}>
           <View style={item.badge ? styles.badge : styles.future}>
-            {item.icon ? <Feather name={item.icon} size={11} color={item.color} /> : null}
+            {item.icon ? <Feather name={item.icon} size={12} color={item.color} /> : null}
           </View>
           <Text style={styles.label}>{item.label()}</Text>
         </View>

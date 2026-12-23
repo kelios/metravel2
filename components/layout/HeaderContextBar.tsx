@@ -168,7 +168,7 @@ function HeaderContextBar({ testID }: HeaderContextBarProps) {
                   globalFocusStyles.focusable,
                 ]}
               >
-                <Feather name="home" size={15} color={colors.textMuted} />
+                <Feather name="home" size={16} color={colors.textMuted} />
               </Pressable>
 
               {model.items.map((item, idx) => {
@@ -177,7 +177,7 @@ function HeaderContextBar({ testID }: HeaderContextBarProps) {
                   <React.Fragment key={`${item.path}-${idx}`}>
                     <Feather
                       name="chevron-right"
-                      size={15}
+                      size={16}
                       color={colors.textMuted}
                       style={styles.mobileCrumbSeparator}
                     />
@@ -293,7 +293,7 @@ function HeaderContextBar({ testID }: HeaderContextBarProps) {
               accessibilityLabel={i18nT('navigation:components.layout.HeaderContextBar.pereyti_na_glavnuyu_7e7e6f6f')}
               style={({ pressed }) => [styles.crumbItem, pressed && styles.crumbItemPressed, globalFocusStyles.focusable]}
             >
-              <Feather name="home" size={13} color={colors.textMuted} />
+              <Feather name="home" size={14} color={colors.textMuted} />
               <Text style={styles.crumbLabel}>{i18nT('navigation:components.layout.HeaderContextBar.glavnaya_e5cb516e')}</Text>
             </Pressable>
 

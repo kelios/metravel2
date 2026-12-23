@@ -61,7 +61,7 @@ export default function LanguageSwitcher({ compact = false }: LanguageSwitcherPr
               загрузки их ширина другая — бокс переключателя прыгал 74 -> 86 и
               двигал соседей. Фиксированные слоты держат ширину с первого кадра. */}
           <View style={styles.globeSlot}>
-            <Feather name="globe" size={17} color={colors.textMuted} />
+            <Feather name="globe" size={18} color={colors.textMuted} />
           </View>
           <Text style={styles.code} numberOfLines={1}>
             {getLocaleDisplayCode(locale)}
@@ -70,7 +70,7 @@ export default function LanguageSwitcher({ compact = false }: LanguageSwitcherPr
             <View style={styles.chevronSlot} {...webChevronSlotProps()}>
               <Feather
                 name={visible ? 'chevron-up' : 'chevron-down'}
-                size={15}
+                size={16}
                 color={colors.textMuted}
               />
             </View>

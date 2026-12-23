@@ -604,7 +604,7 @@ export default function TravelStatusButton({
         />
       </View>
       <View style={styles.selectedDateBox}>
-        <Feather name="calendar" size={15} color={dateInput ? colors.primary : colors.textMuted} />
+        <Feather name="calendar" size={16} color={dateInput ? colors.primary : colors.textMuted} />
         <Text style={styles.selectedDateText}>
           {dateInput ? i18nT('travel:components.travel.TravelStatusButton.vybrano_value1_35052aee', { value1: formatPlannedDate(dateInput) }) : i18nT('travel:components.travel.TravelStatusButton.data_ne_vybrana_40b85060')}
         </Text>

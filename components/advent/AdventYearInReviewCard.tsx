@@ -168,7 +168,7 @@ function AdventYearInReviewCard({ year, preview, onDone }: Props) {
           <View style={styles.lines}>
             {rest.map((stat) => (
               <View key={stat.key} style={styles.line} testID={`advent-yir-stat-${stat.key}`}>
-                <Feather name={stat.icon} size={15} color={ADVENT_ART_COLORS.gold} />
+                <Feather name={stat.icon} size={16} color={ADVENT_ART_COLORS.gold} />
                 <Text style={styles.lineLabel}>{stat.label}</Text>
                 <Text style={styles.lineValue}>{stat.value}</Text>
               </View>

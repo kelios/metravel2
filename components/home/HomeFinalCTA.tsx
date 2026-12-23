@@ -155,7 +155,7 @@ function HomeFinalCTA({ travelsCount }: HomeFinalCTAProps) {
               <View key={badge.label} style={styles.trustBadge} {...(Platform.OS === 'web' ? ({ role: 'listitem' } as any) : {})}>
                 <Feather
                   name={badge.icon as any}
-                  size={13}
+                  size={14}
                   color={colors.success ?? colors.primary}
                   {...({ 'aria-hidden': true, focusable: false } as any)}
                 />

@@ -301,7 +301,7 @@ function AdventDoorSheet({ door: rawDoor, isAuthenticated, preview, creditedDays
               style={StyleSheet.absoluteFill}
             />
             <View style={styles.dayChip}>
-              <Feather name="gift" size={13} color={paper.gold} />
+              <Feather name="gift" size={14} color={paper.gold} />
               <Text style={styles.dayChipText}>{doorName(door)}</Text>
             </View>
             <AdventSparkles burstKey={door.day} count={10} radius={90} />

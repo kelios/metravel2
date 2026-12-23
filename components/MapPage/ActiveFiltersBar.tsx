@@ -90,7 +90,7 @@ export const ActiveFiltersBar: React.FC<ActiveFiltersBarProps> = React.memo(({
             title={i18nT('map:components.MapPage.ActiveFiltersBar.sbrosit_vse_f8a0db43')}
             style={({ pressed }) => [styles.clearBtn, pressed && styles.chipPressed]}
           >
-            <Feather name="rotate-ccw" size={11} color={colors.textMuted} />
+            <Feather name="rotate-ccw" size={12} color={colors.textMuted} />
             <Text style={styles.clearText}>{i18nT('map:components.MapPage.ActiveFiltersBar.sbrosit_979f0798')}</Text>
           </CardActionPressable>
         )}

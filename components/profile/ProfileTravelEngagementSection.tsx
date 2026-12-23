@@ -306,7 +306,7 @@ export function ProfileTravelEngagementSummary({
                 {onMetricPress ? (
                   <Feather
                     name="chevron-right"
-                    size={17}
+                    size={18}
                     color={colors.textMuted}
                     style={styles.metricChevron}
                   />

@@ -107,7 +107,7 @@ function ArticleAuthorBanner({ article, publicName }: ArticleAuthorBannerProps) 
       </View>
       {!!author.userId && (
         <View style={styles.action}>
-          <Feather name="map" size={15} color={colors.primaryDark} />
+          <Feather name="map" size={16} color={colors.primaryDark} />
           <Text style={styles.actionText}>{i18nT('shared:components.article.ArticleAuthorBanner.puteshestviya_avtora_4cbf3127')}</Text>
         </View>
       )}

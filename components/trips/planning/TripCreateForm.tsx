@@ -768,7 +768,7 @@ function TripCreateForm({ onCreated, initialValues, routeDraft, plannerEntryId }
       </View>
 
       <View style={styles.disabledNotice} testID="trip-create-telegram-unavailable">
-        <Feather name="send" size={15} color={colors.textMuted} />
+        <Feather name="send" size={16} color={colors.textMuted} />
         <Text style={styles.hint}>
           {i18nT('trips:components.trips.planning.TripCreateForm.telegram_gruppa_dlya_uchastnikov_poyavitsya__f43fac89')}</Text>
       </View>

@@ -90,7 +90,7 @@ function PlaceFirstBadgeCard({ item, testID, style }: Props) {
       <BadgeMedal badge={badge} size={64} earned />
       <View style={styles.body}>
         <View style={styles.statusRow}>
-          <Feather name="award" size={13} color={colors.primaryDark} />
+          <Feather name="award" size={14} color={colors.primaryDark} />
           <Text style={styles.status}>{i18nT('achievements:components.achievements.PlaceFirstBadgeCard.statusOfPlace', { value1: item.authorStatus })}</Text>
         </View>
         <Text style={styles.placeName} numberOfLines={2}>
@@ -101,7 +101,7 @@ function PlaceFirstBadgeCard({ item, testID, style }: Props) {
         <View style={styles.statsRow}>
           {stats.map((s) => (
             <View key={s.label} style={styles.stat}>
-              <Feather name={s.icon} size={13} color={colors.textMuted} />
+              <Feather name={s.icon} size={14} color={colors.textMuted} />
               <Text style={styles.statValue}>{formatInteger(s.value)}</Text>
             </View>
           ))}

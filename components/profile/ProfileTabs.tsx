@@ -291,7 +291,7 @@ export function ProfileTabs({ activeTab, onChangeTab, counts, tabKeys, webTabIdP
       >
         <Feather
           name={TAB_ICONS[tab.key]}
-          size={15}
+          size={16}
           color={isActive ? colors.primary : colors.textMuted}
           style={styles.tabIcon}
         />

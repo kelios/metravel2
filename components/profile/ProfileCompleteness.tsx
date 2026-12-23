@@ -212,7 +212,7 @@ export function ProfileCompleteness({ user, profile, travelsCount }: ProfileComp
           <View key={s.key} style={[styles.stepChip, s.done && styles.stepChipDone]}>
             <Feather
               name={s.done ? 'check' : s.icon}
-              size={11}
+              size={12}
               color={s.done ? colors.successDark : colors.textMuted}
             />
             <Text style={[styles.stepLabel, s.done && styles.stepLabelDone]}>{s.label}</Text>

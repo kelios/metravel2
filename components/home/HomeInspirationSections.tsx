@@ -188,7 +188,7 @@ function HomeInspirationSections() {
             <View style={styles.quickFiltersHeader}>
               <View style={styles.quickFiltersHeaderLeft}>
                 <View style={styles.quickFiltersBadge}>
-                  <Feather name="sliders" size={13} color={colors.primaryDark} />
+                  <Feather name="sliders" size={14} color={colors.primaryDark} />
                   <Text style={styles.quickFiltersBadgeText}>{i18nT('home:components.home.HomeInspirationSections.bystryy_podbor_9f29b482')}</Text>
                 </View>
                 <Text style={styles.quickFiltersTitle}>

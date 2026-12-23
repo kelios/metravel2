@@ -59,7 +59,7 @@ const SECTION_COPY: Record<DashboardSection, { title: string; description: strin
 };
 
 // Иконки сегментов видны с ширины планшета — через реестр `CHIP_LAYOUT`, верно с первого кадра (#2157).
-const SEGMENT_ICON_SIZE = 15;
+const SEGMENT_ICON_SIZE = 16;
 
 export default function MyTripsDashboard() {
   const colors = useThemedColors();

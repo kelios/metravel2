@@ -52,7 +52,7 @@ const renderMoodChip = (
   >
     <Feather
       name={card.icon}
-      size={19}
+      size={20}
       color={colors.textMuted}
       {...({ 'aria-hidden': true, focusable: false } as any)}
     />

@@ -102,7 +102,7 @@ function TabButton({
       <View style={styles.tabIconRow}>
         <Feather
           name={icon}
-          size={15}
+          size={16}
           color={active ? themedColors.textOnPrimary : themedColors.textMuted}
         />
         {badge != null && badge > 0 && (

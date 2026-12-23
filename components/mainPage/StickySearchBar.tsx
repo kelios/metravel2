@@ -463,7 +463,7 @@ function StickySearchBar({
               })}
               style={styles.historyClearAll}
             >
-              <Feather name="trash-2" size={13} color={colors.textSecondary} />
+              <Feather name="trash-2" size={14} color={colors.textSecondary} />
               <Text style={styles.historyClearAllText}>{i18nT('home:components.mainPage.StickySearchBar.ochistit_fd85ffe7')}</Text>
             </Pressable>
           </View>
@@ -517,7 +517,7 @@ function StickySearchBar({
               label={chip.label}
               selected={!!chip.active}
               onPress={() => onQuickFilterPress?.(chip.id)}
-              icon={chip.active ? <Feather name="check" size={11} color={colors.primaryText} /> : undefined}
+              icon={chip.active ? <Feather name="check" size={12} color={colors.primaryText} /> : undefined}
               style={styles.quickChip}
             />
           ))}

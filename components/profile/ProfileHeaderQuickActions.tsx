@@ -223,7 +223,7 @@ export function ProfileHeaderQuickActions({
             >
               <Feather
                 name={item.icon}
-                size={15}
+                size={16}
                 color={isCta ? colors.textOnPrimary : tone.fg}
               />
             </View>

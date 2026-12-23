@@ -485,7 +485,7 @@ export default function PlannedTripScreen() {
                 >
                   <Feather
                     name={routeApproximate ? 'alert-triangle' : 'navigation'}
-                    size={13}
+                    size={14}
                     color={routeApproximate ? colors.warningDark : colors.primaryDark}
                   />
                   <Text
@@ -529,7 +529,7 @@ export default function PlannedTripScreen() {
                       label={i18nT('trips:app.tabs.trips.plan.id.redaktirovat_poezdku_535ddda6')}
                       variant="secondary"
                       onPress={handleStartEdit}
-                      icon={<Feather name="edit-2" size={15} color={colors.primaryDark} />}
+                      icon={<Feather name="edit-2" size={16} color={colors.primaryDark} />}
                       testID="trip-plan-edit"
                     />
                     <Button
@@ -538,7 +538,7 @@ export default function PlannedTripScreen() {
                       onPress={() => setDeleteConfirmVisible(true)}
                       loading={deleteTrip.isPending}
                       disabled={deleteTrip.isPending}
-                      icon={<Feather name="trash-2" size={15} color={colors.textOnPrimary} />}
+                      icon={<Feather name="trash-2" size={16} color={colors.textOnPrimary} />}
                       testID="trip-plan-delete"
                     />
                   </ButtonGroup>

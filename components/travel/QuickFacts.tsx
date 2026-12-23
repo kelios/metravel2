@@ -111,7 +111,7 @@ function QuickFacts({ travel, onCategoryPress, filterCategoriesById = false, onI
   }
 
   const factItems: React.ReactNode[] = [];
-  const iconSize = Platform.select({ default: 13, web: 14 });
+  const iconSize = 14;
   const iconColor = colors.textMuted;
 
   if (whenLine) {

@@ -150,7 +150,7 @@ export function TripTelegramGroupCard({ tripId, isOwner }: Props) {
             label={i18nT('trips:components.trips.communication.TripTelegramGroupCard.otkryt_gruppu_88d34fe6')}
             variant="outline"
             onPress={handleOpenGroup}
-            icon={<Feather name="external-link" size={15} color={colors.primaryDark} />}
+            icon={<Feather name="external-link" size={16} color={colors.primaryDark} />}
             testID="trip-telegram-open"
           />
         ) : null}
@@ -159,7 +159,7 @@ export function TripTelegramGroupCard({ tripId, isOwner }: Props) {
           onPress={handleInvite}
           loading={invite.isPending}
           disabled={invite.isPending}
-          icon={<Feather name="user-plus" size={15} color={colors.textOnPrimary} />}
+          icon={<Feather name="user-plus" size={16} color={colors.textOnPrimary} />}
           testID="trip-telegram-invite"
         />
       </ButtonGroup>
