@@ -53,6 +53,64 @@ describe('quest web builder CLI', () => {
     }
   });
 
+  // #5294: 501 and 700 actual valid identities are allowed. The byte and
+  // page controls remain independent; overflow is named before a page emits.
+  function capacityProse(seed: number) {
+    let state = seed;
+    return Array.from({ length: 5 }, () => Array.from({ length: 18 }, () => {
+      let word = '';
+      for (let i = 0; i < 8; i += 1) { state = state * 48271 % 2147483647; word += String.fromCharCode(97 + state % 26); }
+      return word;
+    }).join(' ') + '.').join(' ');
+  }
+
+  function boundedCorpus(count: number) {
+    const template = questPrivateSnapshot();
+    const snapshot = { ...template, catalog: [] as typeof template.catalog,
+      source_snapshot: { ...template.source_snapshot, quests: [] as typeof template.source_snapshot.quests },
+      bundles: Object.fromEntries(Object.keys(template.bundles).map((locale) => [locale, {}])) as typeof template.bundles };
+    for (let index = 0; index < count; index += 1) {
+      const id = 1000 + index;
+      const cityId = 100 + Math.floor(index / 3);
+      const slug = `capacity-walk-${id}`;
+      const cityName = `Город ${String.fromCharCode(97 + Math.floor(cityId / 26), 97 + cityId % 26)}`;
+      const quest = { ...template.catalog[0], id, quest_id: slug, city_id: String(cityId),
+        city_alias: `capacity-city-${cityId}`, city_name: cityName, city_name_canonical: cityName,
+        title: `Quest ${id}` };
+      snapshot.catalog.push(quest);
+      const source = structuredClone(template.source_snapshot.quests[0]);
+      source.quest_pk = id; source.city_id = cityId; source.quest_slug = slug;
+      for (const [locale, revision] of Object.entries(source.locales)) {
+        if (locale !== 'ru') { revision.published = false; revision.complete = false; }
+      }
+      snapshot.source_snapshot.quests.push(source);
+      const bundle = structuredClone(template.bundles.ru['7/fixture-city-walk']);
+      Object.assign(bundle, { id, quest_id: slug, title: quest.title });
+      Object.assign(bundle.city, { id: cityId, name: cityName, name_canonical: cityName, name_localized: cityName });
+      bundle.steps.forEach((step, stepIndex) => {
+        step.id = id * 100 + stepIndex;
+        step.story = capacityProse(100003 + index * 100000 + stepIndex * 7103);
+      });
+      snapshot.bundles.ru[`${cityId}/${slug}`] = bundle;
+    }
+    return snapshot;
+  }
+
+  it.each([501, 700])('accepts %i distinct quests under unchanged page and byte bounds', async (count) => {
+    const result = await project(JSON.stringify(canonical(boundedCorpus(count))), undefined, { format: 'ndjson-v1' });
+    expect(result.ok).toBe(true);
+    const records = result.stdout.trim().split('\n').map((line) => JSON.parse(line));
+    expect(records.at(-1).discovery.catalog).toHaveLength(count);
+    expect(records.filter((row) => row.kind === 'detail')).toHaveLength(count);
+  }, 120_000);
+
+  it('fails closed at quest 701, naming the bound and emitting no pages', async () => {
+    const result = await project(JSON.stringify(canonical(boundedCorpus(701))), undefined, { format: 'ndjson-v1' });
+    expect(result.ok).toBe(false);
+    expect(result.stderr).toBe('Quest public projection bound exceeded: quests\nQuest public projection rejected the private snapshot\n');
+    expect(result.stdout.trim().split('\n')).toHaveLength(1);
+  });
+
   // #4199: the header and each locale's bundles section are bounded on their own,
   // measured as the backend writer measures them.
   describe('per-section input bounds', () => {

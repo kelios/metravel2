@@ -30,6 +30,8 @@ const QUEST_POINT_FACT_KEYS = {
   price: 'quests:app.tabs.quests.city.index.walkPrice',
 };
 const LOCALES = ['ru', 'be', 'uk', 'pl', 'en'];
+// Private backend/builder admission, separate from title-cache and page/byte limits (#5294).
+const MAX_PUBLICATION_QUESTS = 700;
 const FALLBACK_IMAGE = ORIGIN + '/og-home.jpg';
 const hash = (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const paragraphList = (text) => String(text || '').split(/\n{2,}/).map((value) => value.replace(/\s+/g, ' ').trim()).filter(Boolean);
@@ -86,15 +88,14 @@ function buildDetail(quest, bundle, route, record, locale, city, snapshot, ssg) 
       null, point.sentences.join(' '), point.facts.join(' · ')))));
   if (city) {
     const targetLang = translated ? 'ru' : null;
-    const siblings = byTitle(city.quests).filter((other) => other.quest_id !== quest.quest_id).slice(0, 6).map((other) => {
+    const siblings = snapshot.sortedCityQuests.get(city).filter((other) => other.quest_id !== quest.quest_id).slice(0, 6).map((other) => {
       const otherRoute = questRouteKey(other);
       const key = `${otherRoute.cityId}/${otherRoute.questId}`;
       // A bundle read may parse it (builder CLI): read only a sibling that is published in this locale.
-      const translatedRecord = translated
-        ? snapshot.source_snapshot.quests.find((row) => row.city_id === Number(otherRoute.cityId) && row.quest_slug === otherRoute.questId)
-        : null;
+      const byKey = translated ? snapshot.byIdentity.get(key) : null;
+      const translatedRecord = byKey?.city_id === Number(otherRoute.cityId) && byKey?.quest_slug === otherRoute.questId ? byKey : null;
       const translatedBundle = translatedRecord?.locales[locale]?.published && translatedRecord.locales[locale].complete
-        ? snapshot.bundles[locale]?.[key] : null;
+        ? snapshot.siblingBundleTitle(key) : null;
       const hasTranslation = Boolean(translatedBundle);
       return item(hasTranslation ? translatedBundle.title : other.title,
         hasTranslation ? buildQuestLocalePath(Number(otherRoute.cityId), otherRoute.questId, locale) : otherRoute.path,
@@ -318,19 +319,36 @@ function projectQuestWeb(source, catalogs, emitPage) {
   const emit = (entry) => { assertPublicPageWithinBound(entry); emitPage(entry); };
   const snapshot = source.header;
   if (!snapshot || snapshot.schema_version !== 2 || !Array.isArray(snapshot.catalog)
-      || !snapshot.source_snapshot || !Array.isArray(snapshot.source_snapshot.quests)
-      || snapshot.catalog.length > 500) throw new Error('Invalid private quest publication snapshot');
+      || !snapshot.source_snapshot || !Array.isArray(snapshot.source_snapshot.quests)) throw new Error('Invalid private quest publication snapshot');
+  if (snapshot.catalog.length > MAX_PUBLICATION_QUESTS || snapshot.source_snapshot.quests.length > MAX_PUBLICATION_QUESTS) {
+    throw Object.assign(new Error('Quest projection exceeds its quest count limit'), { unit: 'quests' });
+  }
   const byIdentity = assertCatalogMatchesReceipt(snapshot.catalog, snapshot.source_snapshot, questRouteKey);
   if (byIdentity.size !== snapshot.source_snapshot.quests.length
       || new Set(snapshot.catalog.map((quest) => questRouteKey(quest)?.path)).size !== snapshot.catalog.length) throw new Error('Duplicate quest publication identity');
   const cityGroups = buildQuestCityLandingGroups(snapshot.catalog, buildQuestCityAliasMap(snapshot.catalog));
-  const context = { ...snapshot, cityGroups, travel_links: snapshot.travel_links || [] };
+  const sortedCityQuests = new Map(cityGroups.map((city) => [city, byTitle(city.quests)]));
+  const context = { ...snapshot, byIdentity, sortedCityQuests, cityGroups, travel_links: snapshot.travel_links || [] };
   const countries = buildQuestCountryLandingGroups(snapshot.catalog, { locale: 'ru' });
   let discovery;
   for (const locale of LOCALES) {
     const localeBundles = source.bundles(locale);
     if (locale === 'ru' && !localeBundles) throw new Error('Invalid private quest publication snapshot');
-    const localeContext = { ...context, bundles: { [locale]: localeBundles } };
+    // Keep only short, standalone title strings; retaining a sliced string can
+    // retain a private bundle backing buffer. The map dies with this locale.
+    const titles = new Map();
+    const rememberTitle = (key, bundle) => {
+      if (typeof bundle?.title === 'string' && bundle.title.length <= 1024 && titles.size < 500) {
+        titles.set(key, { title: Buffer.from(bundle.title, 'utf16le').toString('utf16le') });
+      }
+    };
+    const siblingBundleTitle = (key) => {
+      if (titles.has(key)) return titles.get(key);
+      const bundle = localeBundles?.[key];
+      rememberTitle(key, bundle);
+      return bundle;
+    };
+    const localeContext = { ...context, siblingBundleTitle };
     const ssg = createSsgTranslator(catalogs, locale);
     const details = [];
     for (const quest of snapshot.catalog) {
@@ -342,6 +360,7 @@ function projectQuestWeb(source, catalogs, emitPage) {
       if (!bundle || !Array.isArray(bundle.steps) || typeof bundle.title !== 'string' || !bundle.title.trim()) throw new Error('Missing exact-locale private bundle');
       if (bundle.quest_id != null && bundle.quest_id !== route.questId) throw new Error('Private bundle identity mismatch');
       if (locale !== 'ru' && bundle.content_locale !== locale) throw new Error('Private locale bundle fell back to another language');
+      if (locale !== 'ru') rememberTitle(key, bundle);
       details.push(buildDetail(quest, bundle, route, record, locale, cityGroups.find((group) => group.cityIds.includes(String(route.cityId))), localeContext, ssg));
     }
     scoreCohort(details, 'detail', locale, countries);
