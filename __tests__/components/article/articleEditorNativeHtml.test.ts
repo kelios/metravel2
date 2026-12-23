@@ -1,4 +1,4 @@
-import { buildArticleEditorNativeHtml } from '@/components/article/articleEditorNativeHtml'
+import { buildArticleEditorNativeHtml, stripQuillCursor } from '@/components/article/articleEditorNativeHtml'
 
 // #1041 — native rich-text редактор (Quill в WebView). Билдер чистый, поэтому
 // контракт «работает офлайн» и «команды из RN доходят на Android» проверяем без
@@ -17,6 +17,13 @@ const build = (variant: 'default' | 'compact' = 'default') =>
     variant,
   })
 
+describe('stripQuillCursor', () => {
+  it('removes the service caret and keeps the surrounding text', () => {
+    expect(stripQuillCursor('<p>Day<span class="ql-cursor">\uFEFF</span> one</p>')).toBe('<p>Day one</p>');
+    expect(stripQuillCursor('<p><span id="day-1">&#8203;</span></p>')).toContain('id="day-1"');
+  });
+});
+
 describe('buildArticleEditorNativeHtml', () => {
   // Регрессия: движок тянулся с cdn.jsdelivr.net — без сети редактор
   // открывался пустым и без сообщения об ошибке.
@@ -29,13 +36,14 @@ describe('buildArticleEditorNativeHtml', () => {
     // Инлайн-движок и его тема реально попали в документ.
     expect(html).toContain('.ql-editor')
     expect(html).toContain('Quill')
+    expect(html).toContain("querySelectorAll('.ql-cursor')")
   })
 
   it('replaces native editor content before applying an external HTML sync', () => {
     const html = build('compact')
 
     const clearIndex = html.indexOf("quill.setText('', 'silent');")
-    const pasteIndex = html.indexOf("quill.clipboard.dangerouslyPasteHTML(0, data.html, 'api');")
+    const pasteIndex = html.indexOf("quill.clipboard.dangerouslyPasteHTML(0, keepEmptyAnchors(data.html), 'api');")
 
     expect(clearIndex).toBeGreaterThan(-1)
     expect(pasteIndex).toBeGreaterThan(clearIndex)

@@ -8,7 +8,7 @@ import Button from '@/components/ui/Button'
 import ButtonGroup from '@/components/ui/ButtonGroup'
 import ImageCardMedia from '@/components/ui/ImageCardMedia'
 import { Body, Caption, Heading } from '@/components/ui/Typography'
-import { DESIGN_TOKENS } from '@/constants/designSystem'
+import { DESIGN_TOKENS, NATIVE_SHADOW_COLOR } from '@/constants/designSystem'
 import { useResponsive } from '@/hooks/useResponsive'
 import { useThemedColors } from '@/hooks/useTheme'
 import { useTrackedImpression } from '@/hooks/useTrackedImpression'
@@ -116,7 +116,7 @@ export default function PlaceRequestCard({
         { backgroundColor: colors.surface, borderColor: colors.border },
         Platform.OS === 'web'
           ? styles.cardShadow
-          : { shadowColor: colors.text, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.08, shadowRadius: 12, elevation: 2 },
+          : { shadowColor: NATIVE_SHADOW_COLOR, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.08, shadowRadius: 12, elevation: 2 },
       ]}
       testID={`place-request-card-${id}`}
     >

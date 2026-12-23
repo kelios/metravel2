@@ -12,7 +12,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { usePathname, useRouter, type Href } from "expo-router";
 import Feather from '@expo/vector-icons/Feather';
-import { DESIGN_TOKENS } from "@/constants/designSystem";
+import { DESIGN_TOKENS, NATIVE_SHADOW_COLOR } from "@/constants/designSystem";
 import { useThemedColors } from "@/hooks/useTheme";
 import { globalFocusStyles } from "@/styles/globalFocus";
 import { useResponsive } from "@/hooks/useResponsive";
@@ -541,7 +541,7 @@ const createStyles = (
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.borderLight,
     overflow: "hidden",
-    shadowColor: colors.text,
+    shadowColor: NATIVE_SHADOW_COLOR,
     shadowOpacity: 0.12,
     shadowRadius: 18,
     shadowOffset: { width: 0, height: -6 },

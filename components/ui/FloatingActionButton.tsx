@@ -5,7 +5,7 @@
 import React, { memo } from 'react';
 import { Pressable, StyleSheet, Platform, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
-import { DESIGN_TOKENS } from '@/constants/designSystem';
+import { DESIGN_TOKENS, NATIVE_SHADOW_COLOR } from '@/constants/designSystem';
 import { useThemedColors } from '@/hooks/useTheme';
 import { hapticImpact } from '@/utils/haptics';
 
@@ -61,7 +61,7 @@ const FloatingActionButton: React.FC<FloatingActionButtonProps> = ({
           styles.fab,
           {
             backgroundColor: colors.primary,
-            shadowColor: colors.text,
+            shadowColor: NATIVE_SHADOW_COLOR,
           },
           pressed && styles.fabPressed,
         ]}

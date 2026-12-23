@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { View, StyleSheet, Text, ActivityIndicator } from 'react-native';
-import { DESIGN_TOKENS } from '@/constants/designSystem';
+import { DESIGN_TOKENS, NATIVE_SHADOW_COLOR } from '@/constants/designSystem';
 import ImageGalleryComponent from '@/components/travel/ImageGalleryComponent';
 import { useThemedColors } from '@/hooks/useTheme';
 import type { GalleryValueItem } from '@/components/travel/gallery/types';
@@ -88,7 +88,7 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) => StyleSheet.
         padding: 15,
         backgroundColor: colors.surface,
         borderRadius: 10,
-        shadowColor: colors.text,
+        shadowColor: NATIVE_SHADOW_COLOR,
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.1,
         shadowRadius: 4,

@@ -4,7 +4,7 @@ import Feather from '@expo/vector-icons/Feather';
 import type { TravelSectionLink } from "@/components/travel/sectionLinks"
 import { useThemedColors } from "@/hooks/useTheme" // ✅ РЕДИЗАЙН: Темная тема
 import { useResponsive } from "@/hooks/useResponsive"
-import { DESIGN_TOKENS } from "@/constants/designSystem"
+import { DESIGN_TOKENS, NATIVE_SHADOW_COLOR } from "@/constants/designSystem"
 import { useTravelSectionsStore } from "@/stores/travelSectionsStore"
 import { translate as i18nT } from '@/i18n'
 
@@ -196,7 +196,7 @@ const TravelSectionsSheet: React.FC<Props> = ({ links, activeSection, onNavigate
           backgroundColor: colors.surface,
           borderWidth: 1,
           borderColor: colors.border,
-          shadowColor: colors.text,
+          shadowColor: NATIVE_SHADOW_COLOR,
           shadowOffset: { width: 0, height: 1 },
           shadowOpacity: 0.02,
           shadowRadius: 4,

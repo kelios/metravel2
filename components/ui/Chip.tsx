@@ -1,6 +1,6 @@
 import React, { memo, useId, useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View, Platform, type GestureResponderEvent, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
-import { DESIGN_TOKENS } from '@/constants/designSystem';
+import { DESIGN_TOKENS, NATIVE_SHADOW_COLOR } from '@/constants/designSystem';
 import { useThemedColors } from '@/hooks/useTheme';
 import { globalFocusStyles } from '@/styles/globalFocus';
 import { useBreakpoints } from '@/hooks/useResponsive';
@@ -81,7 +81,7 @@ function Chip({
       backgroundColor: colors.surface,
       gap: spacing.xs,
       minHeight: DESIGN_TOKENS.touchTarget.minHeight, // ✅ УЛУЧШЕНИЕ: Минимальная высота для touch-целей
-      shadowColor: colors.text,
+      shadowColor: NATIVE_SHADOW_COLOR,
       shadowOffset: { width: 0, height: 1 },
       shadowOpacity: 0.04,
       shadowRadius: 3,

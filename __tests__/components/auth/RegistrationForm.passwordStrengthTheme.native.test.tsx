@@ -5,6 +5,7 @@
 // отдаёт имя токена, а цвет форма берёт из своего `useThemedColors()`.
 
 import { Platform, StyleSheet } from 'react-native';
+import { resolveLoginKeyboardAvoidingBehavior } from '@/components/auth/LoginForm';
 import React from 'react';
 import { fireEvent, render } from '@testing-library/react-native';
 
@@ -99,5 +100,17 @@ describe('RegistrationForm: индикатор пароля в тёмной те
 
     expect(labelColor).toBe(dark[token]);
     expect(fillColor).toBe(dark[token]);
+  });
+
+  it('keeps the password field and strength meter in the same keyboard-avoiding scroll as sign-in', async () => {
+    const screen = await render(<RegistrationForm />);
+    const scroll = screen.getByTestId('registration-scroll-view');
+    expect(screen.getByTestId('registration-keyboard-avoiding-view')).toBeTruthy();
+    expect(resolveLoginKeyboardAvoidingBehavior(Platform.OS)).toBe(Platform.OS === 'ios' ? 'height' : undefined);
+    expect(scroll.props.keyboardShouldPersistTaps).toBe('handled');
+    expect(scroll.props.automaticallyAdjustKeyboardInsets).toBe(Platform.OS === 'ios');
+    expect(StyleSheet.flatten(scroll.props.style)).toEqual(expect.objectContaining({ flex: 1 }));
+    await fireEvent.changeText(screen.getByPlaceholderText('Пароль'), '123');
+    expect(screen.getByLabelText('Надёжность пароля')).toBeTruthy();
   });
 });

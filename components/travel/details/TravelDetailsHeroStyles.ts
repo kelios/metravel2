@@ -1,7 +1,7 @@
 import { Platform, StyleSheet } from 'react-native'
 import { useMemo } from 'react'
 
-import { DESIGN_TOKENS } from '@/constants/designSystem'
+import { DESIGN_TOKENS, NATIVE_SHADOW_COLOR } from '@/constants/designSystem'
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme'
 
 import { TRAVEL_DETAILS_SECTION_RHYTHM } from './styles/travelDetailsSectionRhythm'
@@ -147,7 +147,7 @@ export const getTravelDetailsHeroStyles = (colors: ThemedColors) =>
             boxShadow: '0 8px 24px rgba(0,0,0,0.08)',
           } as any)
         : {
-            shadowColor: colors.text,
+            shadowColor: NATIVE_SHADOW_COLOR,
             shadowOpacity: 0.1,
             shadowRadius: 16,
             shadowOffset: { width: 0, height: 10 },

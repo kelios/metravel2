@@ -15,7 +15,7 @@ import Button from '@/components/ui/Button'
 import Chip from '@/components/ui/Chip'
 import EdgeFadeScrollRow from '@/components/ui/EdgeFadeScrollRow'
 import { webLinkPressProps } from '@/components/ui/webLinkPressProps'
-import { DESIGN_TOKENS } from '@/constants/designSystem'
+import { DESIGN_TOKENS, NATIVE_SHADOW_COLOR } from '@/constants/designSystem'
 import { useDepartureOrigin } from '@/hooks/useDepartureOrigin'
 import { useMapCitySearch } from '@/hooks/map/useMapCitySearch'
 import { addressSearchFailureText } from '@/components/MapPage/addressSearchPresentation'
@@ -345,7 +345,7 @@ const createStyles = (colors: ThemedColors) =>
         web: { boxShadow: DESIGN_TOKENS.shadows.light } as object,
         // Без рамки таблетку на native отделяет от фона только тень, как у `Chip`.
         default: {
-          shadowColor: colors.text,
+          shadowColor: NATIVE_SHADOW_COLOR,
           shadowOffset: { width: 0, height: 1 },
           shadowOpacity: 0.04,
           shadowRadius: 3,

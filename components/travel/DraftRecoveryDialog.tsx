@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, Modal } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
-import { DESIGN_TOKENS } from '@/constants/designSystem';
+import { DESIGN_TOKENS, NATIVE_SHADOW_COLOR } from '@/constants/designSystem';
 import { useThemedColors } from '@/hooks/useTheme';
 import Button from '@/components/ui/Button';
 import ButtonGroup from '@/components/ui/ButtonGroup';
@@ -118,7 +118,7 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) =>
       maxWidth: 460,
       width: '100%',
       alignItems: 'center',
-      shadowColor: colors.text,
+      shadowColor: NATIVE_SHADOW_COLOR,
       shadowOffset: { width: 0, height: 4 },
       shadowOpacity: 0.15,
       shadowRadius: 12,

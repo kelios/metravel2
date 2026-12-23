@@ -5,7 +5,7 @@
 import React, { useState, useMemo } from 'react';
 import { View, Text, StyleSheet, Platform, Pressable } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
-import { DESIGN_TOKENS } from '@/constants/designSystem';
+import { DESIGN_TOKENS, NATIVE_SHADOW_COLOR } from '@/constants/designSystem';
 import { useThemedColors } from '@/hooks/useTheme';
 import { translate as i18nT } from '@/i18n'
 import { webAccessibilityProps } from '@/utils/webProps';
@@ -84,7 +84,7 @@ function FormFieldWithValidation({
           boxShadow: DESIGN_TOKENS.shadows.medium,
         },
         ios: {
-          shadowColor: colors.text,
+          shadowColor: NATIVE_SHADOW_COLOR,
           shadowOffset: { width: 0, height: 2 },
           shadowOpacity: 0.06,
           shadowRadius: 6,
@@ -93,7 +93,7 @@ function FormFieldWithValidation({
           elevation: 3,
         },
         default: {
-          shadowColor: colors.text,
+          shadowColor: NATIVE_SHADOW_COLOR,
           shadowOffset: { width: 0, height: 2 },
           shadowOpacity: 0.06,
           shadowRadius: 6,

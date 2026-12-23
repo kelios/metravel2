@@ -290,6 +290,10 @@ const ImageGallery: React.FC<ImageGalleryComponentProps> = ({
     setImages((prev) => {
       const prevBackendByUrl = new Map<string, GalleryItem>()
       const prevLoadedByUrl = new Map<string, boolean>()
+      // A confirm dialog captures the temp key. The parent then echoes the
+      // server id without stableKey; keep the local key so that confirm still
+      // finds the tile.
+      const prevStableKeyByUrl = new Map<string, string>()
       for (const item of prev) {
         if (!item?.url) continue
         const canonical = canonicalizeUrlForDedupe(item.url)
@@ -299,18 +303,25 @@ const ImageGallery: React.FC<ImageGalleryComponentProps> = ({
         if (isBackendImageId(item.id)) {
           prevBackendByUrl.set(canonical, item)
         }
+        const identity = canonicalizeUrlForDedupe(normalizeDisplayUrl(item.url))
+        const localKey = item.stableKey ?? item.id
+        if (identity && localKey) prevStableKeyByUrl.set(identity, String(localKey))
       }
 
       const uploading = prev.filter((img) => img.isUploading)
-      const nextFromProps = (initialImagesProp ?? []).map((img) => ({
-        ...img,
-        stableKey: img.stableKey ?? String(img.id),
-        url: normalizeDisplayUrl(img.url),
-        isUploading: false,
-        uploadProgress: 0,
-        error: null,
-        hasLoaded: prevLoadedByUrl.get(canonicalizeUrlForDedupe(normalizeDisplayUrl(img.url))) ?? false,
-      }))
+      const nextFromProps = (initialImagesProp ?? []).map((img) => {
+        const url = normalizeDisplayUrl(img.url)
+        const identity = canonicalizeUrlForDedupe(url)
+        return {
+          ...img,
+          stableKey: img.stableKey ?? prevStableKeyByUrl.get(identity) ?? String(img.id),
+          url,
+          isUploading: false,
+          uploadProgress: 0,
+          error: null,
+          hasLoaded: prevLoadedByUrl.get(identity) ?? false,
+        }
+      })
 
       const upgradedFromProps = nextFromProps.map((img) => {
         if (isBackendImageId(img.id)) return img

@@ -1,7 +1,7 @@
 import type { TextStyle } from 'react-native';
 import { Platform, StyleSheet } from 'react-native';
 import { useMemo } from 'react';
-import { DESIGN_TOKENS } from '@/constants/designSystem';
+import { DESIGN_TOKENS, NATIVE_SHADOW_COLOR } from '@/constants/designSystem';
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme';
 
 export const getAboutStyles = (colors: ThemedColors) => StyleSheet.create({
@@ -89,7 +89,7 @@ export const getAboutStyles = (colors: ThemedColors) => StyleSheet.create({
         boxShadow: colors.boxShadows.card,
       },
       ios: {
-        shadowColor: colors.text,
+        shadowColor: NATIVE_SHADOW_COLOR,
         shadowOffset: { width: 0, height: 4 },
         shadowOpacity: 0.08,
         shadowRadius: 16,
@@ -246,7 +246,7 @@ export const getAboutStyles = (colors: ThemedColors) => StyleSheet.create({
     width: '100%',
     maxWidth: 720,
     alignSelf: 'center',
-    shadowColor: colors.text,
+    shadowColor: NATIVE_SHADOW_COLOR,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.1,
     shadowRadius: 16,
@@ -293,7 +293,7 @@ export const getAboutStyles = (colors: ThemedColors) => StyleSheet.create({
     left: '50%',
     marginTop: -32,
     marginLeft: -32,
-    shadowColor: colors.text,
+    shadowColor: NATIVE_SHADOW_COLOR,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
     shadowRadius: 12,
@@ -377,7 +377,7 @@ export const getAboutStyles = (colors: ThemedColors) => StyleSheet.create({
         boxShadow: colors.boxShadows.light,
       },
       ios: {
-        shadowColor: colors.text,
+        shadowColor: NATIVE_SHADOW_COLOR,
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.06,
         shadowRadius: 6,
@@ -617,7 +617,7 @@ export const getAboutStyles = (colors: ThemedColors) => StyleSheet.create({
         boxShadow: colors.boxShadows.card,
       },
       ios: {
-        shadowColor: colors.text,
+        shadowColor: NATIVE_SHADOW_COLOR,
         shadowOffset: { width: 0, height: 4 },
         shadowOpacity: 0.08,
         shadowRadius: 16,

@@ -26,7 +26,7 @@ import {
   extractArticleEditorUploadUrl,
   sanitizeArticleEditorNativeContent,
 } from './articleEditorConfig';
-import { buildArticleEditorNativeHtml } from './articleEditorNativeHtml';
+import { buildArticleEditorNativeHtml, stripQuillCursor } from './articleEditorNativeHtml';
 import type { ArticleEditorProps } from './articleEditor.types';
 import { translate as i18nT } from '@/i18n'
 import { useLocaleRevision } from '@/i18n/useLocaleRevision'
@@ -137,7 +137,7 @@ const ArticleEditorIOS: React.FC<ArticleEditorProps> = ({
     codeBackgroundColor: colors.backgroundTertiary,
     linkColor: colors.primaryText,
     placeholder: safePlaceholder,
-    initialContent: serializeForInlineScript(sourceSeed),
+    initialContent: serializeForInlineScript(stripQuillCursor(sourceSeed)),
     surfaceColor: colors.surface,
     surfaceElevatedColor: colors.surfaceElevated,
     textColor: colors.text,
@@ -180,7 +180,7 @@ const ArticleEditorIOS: React.FC<ArticleEditorProps> = ({
 
       if (data.type === 'content-change' && data.source === 'user') {
         if (typeof data.html !== 'string') return;
-        const newHtml = data.html;
+        const newHtml = stripQuillCursor(data.html);
         if (newHtml === lastPropContentRef.current) return;
         
         // Отмечаем, что пользователь редактирует
@@ -421,7 +421,7 @@ const ArticleEditorIOS: React.FC<ArticleEditorProps> = ({
             />
           </View>
         ) : <WebView
-          key={sourceGeneration}
+          key={`${sourceGeneration}:${colors.surface}:${colors.text}:${colors.border}:${colors.surfaceElevated}:${colors.textSecondary}:${colors.primaryText}:${colors.backgroundTertiary}`}
           ref={webViewRef}
           source={webViewSource}
           onMessage={handleMessage}

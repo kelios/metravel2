@@ -2,12 +2,16 @@ import { buildArticleEditorNativeHtml } from '@/components/article/articleEditor
 
 const { JSDOM } = require('jsdom')
 
-function fixture(variant: 'default' | 'compact' = 'default', locale?: 'ru' | 'be' | 'uk' | 'pl' | 'en') {
+function fixture(
+  variant: 'default' | 'compact' = 'default',
+  locale?: 'ru' | 'be' | 'uk' | 'pl' | 'en',
+  initialContent = '<p>text <span id="existing">target</span></p>',
+) {
   const messages: any[] = []
   const dom = new JSDOM(buildArticleEditorNativeHtml({
     borderColor: '#ddd', codeBackgroundColor: '#eee', linkColor: '#123',
     placeholder: JSON.stringify('Text'),
-    initialContent: JSON.stringify('<p>text <span id="existing">target</span></p>'),
+    initialContent: JSON.stringify(initialContent),
     surfaceColor: '#fff', surfaceElevatedColor: '#eee', textColor: '#000',
     textSecondaryColor: '#888', variant, locale,
   }), {
@@ -34,7 +38,7 @@ describe('bundled native Quill anchor bridge', () => {
       send(target, { type: 'insert-anchor', id: 'day-1' })
       expect(root.querySelectorAll('#day-1')).toHaveLength(1)
       expect(root.querySelectorAll('#existing')).toHaveLength(1)
-      expect(messages.some(message => message.type === 'content-change' && message.html.includes('id="day-1"'))).toBe(true)
+      expect(messages.some(message => message.type === 'content-change' && message.html.includes('id="day-1"') && !message.html.includes('ql-cursor'))).toBe(true)
       const html = root.innerHTML
       send(target, { type: 'insert-anchor', id: 'day-1' })
       expect(root.querySelectorAll('#day-1')).toHaveLength(1)
@@ -49,6 +53,24 @@ describe('bundled native Quill anchor bridge', () => {
       expect(root.querySelectorAll('#existing')).toHaveLength(1)
       send(target, { type: 'insert-anchor', id: 'dzień-2' })
       expect(root.querySelectorAll('#dzień-2')).toHaveLength(1)
+    } finally { dom.window.close() }
+  })
+})
+
+describe('empty native anchors', () => {
+  it('keeps an empty anchor id through load, a text edit, and host sync', () => {
+    const html = '<p><span id="day-2"></span>Second day text</p>'
+    const { dom, root, messages, send } = fixture('default', undefined, html)
+    try {
+      expect(root.querySelectorAll('#day-2')).toHaveLength(1)
+      dom.window.quill.insertText(dom.window.quill.getLength() - 1, '!', 'user')
+      expect(root.querySelectorAll('#day-2')).toHaveLength(1)
+      const posted = messages.filter((message: { type?: string }) => message.type === 'content-change').at(-1)
+      expect(posted.html).toContain('id="day-2"')
+      expect(posted.html).not.toContain('ql-cursor')
+      send('window', { type: 'set-content', html })
+      expect(root.querySelectorAll('#day-2')).toHaveLength(1)
+      expect(root.textContent).toContain('Second day text')
     } finally { dom.window.close() }
   })
 })

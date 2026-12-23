@@ -562,6 +562,8 @@ const ImageGalleryComponentIOS: React.FC<ImageGalleryComponentProps> = ({
                     onPress={() => handleDeleteImage(image.id)}
                     style={[styles.deleteButton, { backgroundColor: colors.danger }]}
                     testID={`gallery-ios.delete:${image.id}`}
+                    accessibilityRole="button"
+                    accessibilityLabel={i18nT('travel:components.travel.gallery.DeleteAction.udalit_foto_0125fa97')}
                   >
                     <Feather name="x" size={18} color={colors.textOnPrimary} />
                   </TouchableOpacity>
