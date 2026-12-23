@@ -30,7 +30,7 @@ const TEST_FILE = /(?:^|\/)(?:__tests__|__mocks__)\//
 const TEST_FILE_SUFFIX = /\.(?:test|spec)\.(?:js|jsx|ts|tsx)$/
 
 const EXEMPTIONS = Object.freeze({
-  'components/MapPage/Map/MapWebCanvas.tsx': { reads: 2, reason: 'цвет линии маршрута Leaflet (`pathOptions`, токен и его запасной), не текст' },
+  'components/MapPage/Map/MapWebCanvas.tsx': { reads: 1, reason: 'цвет линии маршрута Leaflet (`pathOptions`), не текст' },
   'components/UserPoints/useUserPointsMapWebController.ts': { reads: 1, reason: 'цвет линии точек на карте (`polylinePathOptions`), не текст' },
   'utils/mapSnapshot/leafletSnapshot.ts': { reads: 1, reason: 'цвет линии маршрута в снимке карты (`L.polyline`), не текст' },
 })
