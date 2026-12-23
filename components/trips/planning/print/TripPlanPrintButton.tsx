@@ -46,7 +46,8 @@ function TripPlanPrintButton({ trip }: Props) {
       <Text style={[styles.hint, { color: colors.textMuted }]}>{i18nT('trips:components.trips.planning.print.button.hint')}</Text>
       <View style={styles.row}>
         <Button
-          label={busy ? i18nT('trips:components.trips.planning.print.button.preparing') : i18nT('trips:components.trips.planning.print.button.label')}
+          label={i18nT('trips:components.trips.planning.print.button.label')}
+          accessibilityLabel={busy ? i18nT('trips:components.trips.planning.print.button.preparing') : undefined}
           onPress={handlePress}
           variant="outline"
           loading={busy}
