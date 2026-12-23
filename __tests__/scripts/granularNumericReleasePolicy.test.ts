@@ -19,6 +19,7 @@ describe('reviewed stable numeric release policy', () => {
   }))
   let tracked = true
   let dirty = false
+  let history = Buffer.alloc(0)
   let exists = true
   let ref = descriptor
   const env = process.env
@@ -26,6 +27,7 @@ describe('reviewed stable numeric release policy', () => {
   beforeEach(() => {
     tracked = exists = true
     dirty = false
+    history = Buffer.alloc(0)
     ref = descriptor
     tree = Buffer.concat([trackedPolicy, sources])
     bytes = Buffer.from(JSON.stringify({
@@ -42,6 +44,7 @@ describe('reviewed stable numeric release policy', () => {
     jest.spyOn(fs, 'readFileSync').mockImplementation(((p: string) => p.endsWith(POLICY) ? bytes : ref) as any)
     jest.spyOn(childProcess, 'execFileSync').mockImplementation(((_cmd: string, args: string[]) => {
       if (args[0] === 'status') return Buffer.from(dirty ? ' M file' : '')
+      if (args[0] === 'log') return history
       if (args[0] === 'show') return args[1].endsWith(POLICY) ? bytes : ref
       if (args[0] === 'ls-tree') return args.includes('--') ? (tracked ? trackedPolicy : Buffer.alloc(0)) : tree
       throw new Error('unexpected command')
@@ -55,6 +58,11 @@ describe('reviewed stable numeric release policy', () => {
     expect(resolveNumericReplayMode(root)).toEqual({ mode: 'legacy' })
     process.env.BUNDLE_NUMERIC_ID_REPLAY_DRY = '1'
     expect(resolveNumericReplayMode(root)).toEqual({ mode: 'dry' })
+  })
+  it('refuses deletion of an already committed release policy instead of reverting to legacy', () => {
+    tracked = exists = false
+    history = Buffer.from('a'.repeat(40) + '\n')
+    expect(() => readStableNumericPolicy(root)).toThrow('Unverified')
   })
   it('requires an exact committed policy and full source tree', () => {
     expect(fingerprintReleaseTree(root)).toBe(hash(sources))

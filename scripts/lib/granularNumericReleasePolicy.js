@@ -44,6 +44,39 @@ function fingerprintReleaseTree(root, revision = 'HEAD') {
   return digest.digest('hex')
 }
 
+const MAX_LINEAGE_RELEASES = 128
+function policyHistory(root, revision = 'HEAD') {
+  const output = git(root,['log','--full-history','--format=%H',`--max-count=${MAX_LINEAGE_RELEASES + 2}`,revision,'--',POLICY])
+    .toString('utf8').trim()
+  const items = output ? output.split('\n') : []
+  assert(items.length <= MAX_LINEAGE_RELEASES + 1 && items.every(item => hex(item,40))
+    && new Set(items).size === items.length)
+  return items
+}
+function readCommittedPolicyAt(root, revision) {
+  assert(hex(revision,40))
+  for (const name of [POLICY,REFERENCE]) {
+    const row = git(root,['ls-tree','-z',revision,'--',name]).toString('utf8')
+    assert(/^100644 blob [a-f0-9]{40}\t[^\0]+\0$/.test(row)
+      && row.endsWith(`\t${name}\0`))
+  }
+  const policyBytes = git(root,['show',`${revision}:${POLICY}`])
+  const referenceBytes = git(root,['show',`${revision}:${REFERENCE}`])
+  assert(policyBytes.length <= 16 * 1024 && referenceBytes.length <= 16 * 1024)
+  const policy = JSON.parse(policyBytes)
+  assert(exact(policy, ['schema', 'task', 'mode', 'release_tree_sha256', 'reference_sha256'])
+    && policy.schema === SCHEMA && policy.task === 5353 && policy.mode === 'stable'
+    && hex(policy.release_tree_sha256, 64) && hex(policy.reference_sha256, 64)
+    && hash(referenceBytes) === policy.reference_sha256)
+  return { policy, policyBytes, referenceBytes,
+    bound: fingerprintReleaseTree(root,revision) === policy.release_tree_sha256 }
+}
+function validateCommittedPolicyAt(root, revision) {
+  const result = readCommittedPolicyAt(root,revision)
+  assert(result.bound)
+  return result
+}
+
 function readStableNumericPolicy(root) {
   try {
     root = fs.realpathSync(root)
@@ -53,7 +86,12 @@ function readStableNumericPolicy(root) {
       // An absent tracked policy is the legacy contract; an untracked or
       // dangling substitute must not silently activate or disable release mode.
       try { fs.lstatSync(file) } catch (error) {
-        if (error?.code === 'ENOENT') return null
+        if (error?.code === 'ENOENT') {
+          // Once a committed stable policy exists, deleting it cannot reset
+          // the allocator or allow a later legacy release to recycle slots.
+          assert(policyHistory(root).length === 0)
+          return null
+        }
         throw error
       }
       assert(false)
@@ -90,4 +128,4 @@ function resolveNumericReplayMode(root) {
   return { mode: 'legacy' }
 }
 
-module.exports = { POLICY, REFERENCE, SCHEMA, fingerprintReleaseTree, readStableNumericPolicy, resolveNumericReplayMode }
+module.exports = { POLICY, REFERENCE, SCHEMA, MAX_LINEAGE_RELEASES, policyHistory, readCommittedPolicyAt, validateCommittedPolicyAt, fingerprintReleaseTree, readStableNumericPolicy, resolveNumericReplayMode }

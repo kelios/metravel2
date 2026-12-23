@@ -64,6 +64,15 @@ function loadReviewedReplay(root, numeric, required = false) {
     const descriptor = read(path.join(root, descriptorPath), 16 * 1024)
     assert(descriptor.equals(git(root, ['show', `${current.source_sha}:${descriptorPath}`])))
     const receipt = json(descriptor)
+    if (numeric && required) {
+      const lineage = require('./granularNumericLineage')
+      assert(receipt.schema === lineage.SCHEMA)
+      const result = lineage.verifyNumericLineage({
+        root,canonicalRoot,current,receipt,roots:{ projectRoot:root,dependencyRoot },
+      })
+      console.info('[granular-chunks] reviewed release stable numeric ID lineage verified')
+      return result
+    }
     assert(exact(receipt, ['schema', 'task', 'variants'])
       && receipt.schema === (numeric ? NUMERIC_SCHEMA : SCHEMA) && receipt.task === (numeric ? 5353 : 5344)
       && exact(receipt.variants, ['assistant-off', 'assistant-on']))

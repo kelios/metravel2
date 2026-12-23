@@ -21,7 +21,7 @@ const SAFE_FLAGS = ['NODE_ENV', 'BABEL_ENV', 'EXPO_ENV', 'METRAVEL_WEB_OUTPUT', 
 const SAFE_VALUES = new Set(['production', 'prod', 'server', 'static', 'service', 'true', 'false', '1', '0', ''])
 const BROWSER_ROOTS = ['app', 'components', 'hooks', 'context', 'constants', 'utils', 'i18n', 'api', 'services', 'stores', 'types', 'screens', 'data', 'assets', 'metro-stubs', 'patches']
 const BROWSER_FILES = new Set(['entry.js', 'app.json', 'app.config.js', 'metro.config.js', 'babel.config.js', 'package.json', 'yarn.lock', 'tsconfig.json',
-  'scripts/lib/granularChunkMerge.js', 'scripts/lib/granularPackingReference.js', 'scripts/lib/granularNumericIdEvidence.js', 'scripts/lib/granularStableNumericPlan.js', 'scripts/lib/granularNumericReleasePolicy.js', 'scripts/lib/granularNumericReleaseEvidence.js', 'scripts/lib/granularPackingReplayReceipt.js', 'scripts/lib/scopedModuleIdFactory.js', 'scripts/lib/webChunkMetadataCodec.js', 'scripts/lib/webChunkMetadataRuntime.js',
+  'scripts/lib/granularChunkMerge.js', 'scripts/lib/granularPackingReference.js', 'scripts/lib/granularNumericIdEvidence.js', 'scripts/lib/granularStableNumericPlan.js', 'scripts/lib/granularNumericReleasePolicy.js', 'scripts/lib/granularNumericReleaseEvidence.js', 'scripts/lib/granularNumericLineage.js', 'scripts/lib/granularNumericPublicationProof.js', 'scripts/lib/granularPackingReplayReceipt.js', 'scripts/lib/scopedModuleIdFactory.js', 'scripts/lib/webChunkMetadataCodec.js', 'scripts/lib/webChunkMetadataRuntime.js',
   'scripts/lib/webMinifierConfig.js', 'scripts/lib/webOutput.js', 'scripts/lib/webRuntimeBrotli.js',
   'scripts/lib/webExpoManifestTransformer.js', 'scripts/lib/webCompilerEnvironment.js', 'scripts/build-web-safe.js'])
 const { COMPILER_ENV_CONTRACT, LEGACY_COMPILER_ENV_CONTRACT, isSortedUnique,
@@ -235,6 +235,7 @@ function archiveEvidence({ worktree, canonicalRoot, sourceSha, logFile, exitCode
     } catch { reasons.push('Toolchain inputs no longer match the captured context'); context = null }
   }
   let report = null
+  let reportName = null
   const candidates = fs.readdirSync(path.join(canonicalRoot, '.codex-temp/deploy'))
     .filter((file) => file.startsWith(`bundle-budget-v1-${sourceSha}-`) && file.endsWith('.json'))
     .map((file) => path.join(canonicalRoot, '.codex-temp/deploy', file)).sort().reverse()
@@ -247,6 +248,7 @@ function archiveEvidence({ worktree, canonicalRoot, sourceSha, logFile, exitCode
           && Date.parse(value.generated_at) >= Date.parse(context.captured_at)
           && Date.parse(value.generated_at) >= Number(startedAt) * 1000) {
         report = value
+        reportName = path.basename(file)
         fs.copyFileSync(file, path.join(archive, 'budget-report.json'))
         break
       }
@@ -328,11 +330,33 @@ function archiveEvidence({ worktree, canonicalRoot, sourceSha, logFile, exitCode
   const logPrefix = logFile && fs.existsSync(logFile) ? fs.readFileSync(logFile) : null
   const packingReference = reasons.length === 0 ? require('./granularPackingReference').archivePackingReference(worktree, archive, context, report, exitCode) : null
   const numericIdEvidence = packingReference ? require('./granularNumericIdEvidence').archiveNumericIdEvidence(worktree, archive, context, packingReference) : null
+  const stableNumericEvidence = numericIdEvidence?.replay
+    ? require('./granularNumericReleaseEvidence').archiveStableNumericReleaseEvidence(
+      worktree,archive,context,report,packingReference,numericIdEvidence,exitCode,files)
+    : null
+  // Capture only normalized publication evidence from actual DEPLOY=1
+  // with successful stage, publication, finalization and live verification.
+  // Dry runs deliberately have no accepted-publication receipt.
+  let stableNumericPublication = null
+  if (stableNumericEvidence && context?.flags.EXPO_PUBLIC_AI_ASSISTANT !== '1'
+      && Number(exitCode) === 0 && logPrefix && reportName) {
+    try {
+      stableNumericPublication = require('./granularNumericPublicationProof').buildPublicationProof({
+        logPrefix,logName:path.basename(logFile),context,reportName,
+        reportSha256:hash(fs.readFileSync(path.join(archive,'budget-report.json'))),
+        prepublicationSha256:stableNumericEvidence.prepublication.sha256,
+        ledgerSha256:numericIdEvidence.sha256,graphSha256:packingReference.sha256,
+        budgetSha256:stableNumericEvidence.budget.sha256,markerSha256:files['.build-source.json'].sha256,
+      })
+    } catch { /* No publication claim from a dry, failed or incomplete log. */ }
+  }
   const manifest = { schema_version: 1, contract: CONTRACT, source_sha: sourceSha, original_exit_code: Number(exitCode),
     ...(numericIdEvidence?.replay
       ? { granular_numeric_replay_evidence: { file: numericIdEvidence.file, bytes: numericIdEvidence.bytes, sha256: numericIdEvidence.sha256 } }
       : numericIdEvidence ? { granular_numeric_id_evidence: numericIdEvidence } : {}),
     ...(packingReference ? { granular_packing_reference: packingReference } : {}),
+    ...(stableNumericEvidence ? { stable_numeric_release_evidence: stableNumericEvidence } : {}),
+    ...(stableNumericPublication ? { stable_numeric_publication: stableNumericPublication } : {}),
     reference_eligible: reasons.length === 0, reasons, context, files,
     metrics: { entry_full: entry ? { file: entry[0], ...entry[1] } : null, entry_normalized: report?.measurements?.named?.entry ?? null, home_full: home },
     startup_ownership: startupOwnership,

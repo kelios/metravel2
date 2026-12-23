@@ -287,7 +287,54 @@ function verifyStableRelease(root,dist,stage) {
   }
 }
 
-module.exports = { meta, STANDALONE_SCRIPT, assertStandaloneBytes, committedStandaloneBytes, assertMeasuredSourceBytes, captureMeasuredBudget, verifyStableRelease, verifyMeasuredFiles, assertReplayLineage }
+// Only retain actual successful stable-run proof bytes. This is diagnostic
+// archival, not automatic reference enrollment or a live-publication claim.
+function archiveStableNumericReleaseEvidence(worktree,archive,context,report,graphReference,numericEvidence,exitCode,files) {
+  if (Number(exitCode) !== 0 || !context || !numericEvidence?.replay) return null
+  try {
+    const policy = readStableNumericPolicy(worktree)
+    if (!policy) return null // Explicit dry experiments are not published lineage.
+    const variant = assertReport(report,context)
+    const numeric = require('./granularNumericIdEvidence')
+    const receiptBytes = read(path.join(context.layout.canonical_root,'.codex-temp/deploy',
+      `stable-numeric-prepublication-${context.run_id}.json`),16*1024)
+    const budgetBytes = read(proofFile(worktree,context.run_id),4*1024*1024)
+    const emissionBytes = read(numeric.emissionFile(worktree,context.run_id),16*1024)
+    const receipt = json(receiptBytes), budget = json(budgetBytes)
+    const reportBytes = read(path.join(archive,'budget-report.json'),8*1024*1024)
+    assert(exact(receipt,['schema','source_sha','run_id','variant','policySha256','referenceSha256',
+      'ledgerSha256','graphSha256','emissionSha256','budgetSha256','reportSha256'])
+      && receipt.schema === 'stable-numeric-prepublication-v1' && receipt.source_sha === context.source_sha
+      && receipt.run_id === context.run_id && receipt.variant === variant && receipt.policySha256 === policy.sha256
+      && receipt.ledgerSha256 === numericEvidence.sha256 && receipt.graphSha256 === graphReference.sha256
+      && receipt.emissionSha256 === hash(emissionBytes) && receipt.budgetSha256 === hash(budgetBytes)
+      && receipt.reportSha256 === hash(reportBytes) && budget.reportSha256 === receipt.reportSha256)
+    validateFileRows(budget.files,report)
+    const raw = read(path.join(worktree,'dist/prod',STANDALONE_SCRIPT),MAX_STANDALONE_BYTES)
+    assertStandaloneBytes(committedStandaloneBytes(worktree,context.source_sha),raw)
+    assert(equal(meta(raw),budget.files[STANDALONE_SCRIPT])
+      && Object.keys(files).length < MAX_FILES
+      && Object.values(files).reduce((sum,row) => sum + row.raw,raw.length) <= MAX_BYTES)
+    const parts = {
+      prepublication: ['stable-numeric-prepublication.json',receiptBytes],
+      budget: ['granular-numeric-budget.json',budgetBytes],
+      emission: ['granular-numeric-emission.json',emissionBytes],
+    }
+    for (const [file,bytes] of Object.values(parts)) fs.writeFileSync(path.join(archive,file),bytes,{ mode:0o600,flag:'wx' })
+    fs.writeFileSync(path.join(archive,'client',STANDALONE_SCRIPT),raw,{ mode:0o600,flag:'wx' })
+    files[STANDALONE_SCRIPT] = meta(raw)
+    return Object.fromEntries(Object.entries(parts).map(([name,[file,bytes]]) => [
+      name, { file,bytes:bytes.length,sha256:hash(bytes) },
+    ]))
+  } catch {
+    // Report/ordinary release result stays untouched. Incomplete proof is
+    // unusable for any subsequent explicit lineage advancement.
+    console.warn('[granular-chunks] stable numeric lineage archive unavailable')
+    return null
+  }
+}
+
+module.exports = { assertReport, validateFileRows, archiveStableNumericReleaseEvidence, meta, STANDALONE_SCRIPT, assertStandaloneBytes, committedStandaloneBytes, assertMeasuredSourceBytes, captureMeasuredBudget, verifyStableRelease, verifyMeasuredFiles, assertReplayLineage }
 if (require.main === module) {
   try {
     if (process.argv.length !== 4) throw new Error()

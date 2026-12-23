@@ -92,7 +92,7 @@ describe('reviewed dry stable packing replay receipt', () => {
       if (args[0] === 'rev-parse') return Buffer.from((args[1] === '--git-common-dir' ? path.join(canonical,'.git') : currentSha) + '\n')
       if (args[0] === 'status') return Buffer.alloc(0)
       if (args[0] === 'show') return committed
-      if (args[0] === 'merge-base' || args[0] === 'ls-tree') return Buffer.alloc(0)
+      if (args[0] === 'merge-base' || args[0] === 'ls-tree' || args[0] === 'log') return Buffer.alloc(0)
       throw new Error('unexpected fixture command')
     })
   })
