@@ -69,8 +69,6 @@ export const achievementsGenerated1 = {
   "components.achievements.PlaceFirstBadgeCard.prosmotrov_5bf2561c": "праглядаў",
   "components.achievements.PlaceFirstBadgeCard.sohraneniy_c0f23756": "захаванняў",
   "components.achievements.PlaceFirstBadgesSection.otkrytye_mesta_a88b4940": "Адкрытыя месцы",
-  "components.achievements.PlaceFirstBadgeToast.pervootkryvatel_mesta_e52eb0e2": "Першаадкрывальнік месца!",
-  "components.achievements.PlaceFirstBadgeToast.vy_pervootkryvatel_mesta_value1_a8a5019e": "Вы першаадкрывальнік месца: {{value1}}",
   "components.achievements.ProgressionLineBar.maksimalnyy_uroven_4f223f42": "» - максімальны ўзровень",
   "components.achievements.ProgressionLineBar.ochk_2cecc13d": "ачк.",
   "components.achievements.ProgressionLineBar.levelChip": "Ур. {{value1}}",

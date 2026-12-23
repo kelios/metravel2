@@ -31,6 +31,8 @@ import {
   resolveProfileHeaderLayout,
 } from './profileHeaderLayout';
 import { translate as i18nT } from '@/i18n'
+import { useLocaleRevision } from '@/i18n/useLocaleRevision'
+import { achievementCatalogLabel } from '@/utils/achievementCatalogLabel'
 
 
 interface ProfileHeaderRank {
@@ -83,6 +85,7 @@ export function ProfileHeader({
   avatarUploading = false,
 }: ProfileHeaderProps) {
   const colors = useThemedColors();
+  const locale = useLocaleRevision();
   // Монтируется после гидратации (`ProfileScreen` — спиннер до `authReady`):
   // `clientOnly` снимает нулевой кадр с обычной геометрией на узком экране (#2174).
   const { isMobile, width } = useResponsive({ clientOnly: true });
@@ -122,15 +125,15 @@ export function ProfileHeader({
   );
 
   const rankLabel = useMemo(
-    () => (rank ? i18nT('profile:components.profile.ProfileHeader.uroven_value1_value2_7a325518', { value1: rank.level, value2: rank.title }) : null),
-    [rank]
+    () => (rank ? i18nT('profile:components.profile.ProfileHeader.uroven_value1_value2_7a325518', { value1: rank.level, value2: achievementCatalogLabel(rank.title, locale) }) : null),
+    [rank, locale]
   );
 
   // Компактная подпись чипа: уровень + название ранга («Ур.5 · Эксперт»), чтобы
   // чип читался как самостоятельный статус, а не обрезанный «Ур.5».
   const rankChipText = useMemo(
-    () => (rank ? i18nT('profile:components.profile.ProfileHeader.ur_value1_value2_735cc6bf', { value1: rank.level, value2: rank.title }) : null),
-    [rank]
+    () => (rank ? i18nT('profile:components.profile.ProfileHeader.ur_value1_value2_735cc6bf', { value1: rank.level, value2: achievementCatalogLabel(rank.title, locale) }) : null),
+    [rank, locale]
   );
 
   const styles = useMemo(

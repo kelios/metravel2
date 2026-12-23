@@ -69,8 +69,6 @@ export const achievementsGenerated1 = {
   "components.achievements.PlaceFirstBadgeCard.prosmotrov_5bf2561c": "views",
   "components.achievements.PlaceFirstBadgeCard.sohraneniy_c0f23756": "saves",
   "components.achievements.PlaceFirstBadgesSection.otkrytye_mesta_a88b4940": "Open places",
-  "components.achievements.PlaceFirstBadgeToast.pervootkryvatel_mesta_e52eb0e2": "Discoverer of the place!",
-  "components.achievements.PlaceFirstBadgeToast.vy_pervootkryvatel_mesta_value1_a8a5019e": "You are the discoverer of the place: {{value1}}",
   "components.achievements.ProgressionLineBar.maksimalnyy_uroven_4f223f42": "» — maximum level",
   "components.achievements.ProgressionLineBar.ochk_2cecc13d": "points",
   "components.achievements.ProgressionLineBar.levelChip": "Lv. {{value1}}",

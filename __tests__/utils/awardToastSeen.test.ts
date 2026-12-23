@@ -9,7 +9,6 @@ import {
   badgeAwardKey,
   loadSeenAwards,
   peekSeenAwards,
-  placeFirstAwardKey,
 } from '@/utils/awardToastSeen'
 
 const KEY = 'metravel:awardToastSeen:v1:'
@@ -37,7 +36,7 @@ describe('awardToastSeen', () => {
   })
 
   it('у каждого пользователя своя память', async () => {
-    const award = placeFirstAwardKey(3)
+    const award = badgeAwardKey(3, '2026-12-22T09:00:00Z')
     ;(await loadSeenAwards('104')).add(award)
 
     reload()
@@ -47,7 +46,6 @@ describe('awardToastSeen', () => {
 
   it('повторная выдача значка — другой ключ', () => {
     expect(badgeAwardKey(7, '2026-12-22T09:00:00Z')).not.toBe(badgeAwardKey(7, '2026-12-23T09:00:00Z'))
-    expect(badgeAwardKey(7, '2026-12-22T09:00:00Z')).not.toBe(placeFirstAwardKey(7))
   })
 
   it('записи старше недели не копятся', async () => {

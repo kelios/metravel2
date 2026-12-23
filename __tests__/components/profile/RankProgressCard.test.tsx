@@ -1,7 +1,8 @@
 import React from 'react'
-import { fireEvent, render } from '@testing-library/react-native'
+import { act, fireEvent, render } from '@testing-library/react-native'
 
 import type { UserRank } from '@/api/achievements'
+import { i18n } from '@/i18n'
 import RankProgressCard from '@/components/profile/RankProgressCard'
 
 const makeRank = (overrides: Partial<UserRank> = {}): UserRank => ({
@@ -41,4 +42,22 @@ describe('RankProgressCard', () => {
     expect(queryByTestId('rank-progress-card-loading')).toBeNull()
     expect(getByText('Путешественник')).toBeTruthy()
   })
+  it('localizes next rank copy and the card accessibility label on a language change (#5302)', async () => {
+    const previous = i18n.language
+    const rank = makeRank({ level: 4, title: 'Проводник', nextLevelTitle: 'Эксперт' })
+    const view = await render(<RankProgressCard rank={rank} />)
+    try {
+      for (const [locale, current, next] of [
+        ['ru', 'Проводник', 'Эксперт'], ['be', 'Правадыр', 'Эксперт'],
+        ['uk', 'Провідник', 'Експерт'], ['pl', 'Przewodnik', 'Ekspert'], ['en', 'Guide', 'Expert'],
+      ]) {
+        await act(async () => { await i18n.changeLanguage(locale) })
+        expect(view.getByText(i18n.t('profile:components.profile.RankProgressCard.zarabatyvayte_ochki_opyta_za_marshruty_otzyv_a62fafa3', { value1: next }))).toBeTruthy()
+        expect(view.getByTestId('rank-progress-card').props.accessibilityLabel).toBe(
+          i18n.t('profile:components.profile.RankProgressCard.uroven_value1_value2_e857944f', { value1: 4, value2: current }),
+        )
+      }
+    } finally { await act(async () => { await i18n.changeLanguage(previous) }) }
+  })
+
 })

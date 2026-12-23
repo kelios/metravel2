@@ -128,6 +128,21 @@ describe('BadgeUnlockToast placement (#5270)', () => {
     expect(view.getByText('Первый квест')).toBeTruthy()
   })
 
+  it('announces the server-earned place-discovery aggregate without a fictitious is_fresh flag (#5302)', async () => {
+    const earned = {
+      ...badge(53, 'Первооткрыватель'),
+      id: 5302,
+      discovery: [{ place_key: 'coord:50:19', place_name: 'Площадь' }],
+    }
+    mockUseMyAchievements.mockReturnValue({ data: { recentlyEarned: [earned] } })
+    const first = await render(<Toast />)
+    expect(first.getByText('Первооткрыватель')).toBeTruthy()
+    await first.unmount()
+    __resetSeenAwardsMemoryForTests()
+    const reopened = await render(<Toast />)
+    expect(reopened.queryByTestId('badge-unlock-toast')).toBeNull()
+  })
+
   it('renders nothing without a freshly earned badge', async () => {
     mockUseMyAchievements.mockReturnValue({ data: { recentlyEarned: [] } })
     const view = await render(<Toast placement="inline" />)

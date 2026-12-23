@@ -17,6 +17,7 @@ const fs = require('fs');
 const path = require('path');
 
 const { assertQuestCoverAspect } = require('./lib/questCoverAspect');
+const { describeWriteOutcome, writeMediaWithOutcome } = require('./lib/questMediaWriteOutcome');
 
 const args = process.argv.slice(2);
 const { isDryRun } = require('./lib/one-off-write-mode').resolveOneOffWriteMode(args, { script: __filename, valueFlags: ['api-url', 'token', 'quest-id'] });
@@ -42,17 +43,45 @@ async function upload(endpoint, fieldName, filePath) {
     form.append(fieldName, new File([buf], path.basename(filePath), { type: getMime(filePath) }));
     const headers = {};
     if (TOKEN) headers['Authorization'] = `Token ${TOKEN}`;
-    const r = await fetch(`${API_BASE}${endpoint}`, { method: 'PATCH', headers, body: form });
-    if (!r.ok) { const t = await r.text(); throw new Error(`HTTP ${r.status}: ${t.substring(0, 200)}`); }
-    return r.json();
+    const r = await fetch(`${API_BASE}${endpoint}`, { method: 'PATCH', headers, body: form, signal: AbortSignal.timeout(120000) });
+    // Preserve gateway status for the shared ambiguous-write classifier. The
+    // authoritative result comes from GET, not a possibly empty PATCH body.
+    if (!r.ok) throw Object.assign(new Error(`HTTP ${r.status}`), { status: r.status });
+    return r.status;
 }
 
 async function fetchBundle(questId) {
     const headers = {};
     if (TOKEN) headers['Authorization'] = `Token ${TOKEN}`;
-    const r = await fetch(`${API_BASE}/api/quests/by-quest-id/${questId}/`, { headers });
+    const r = await fetch(`${API_BASE}/api/quests/by-quest-id/${questId}/`, { headers, signal: AbortSignal.timeout(15000) });
     if (!r.ok) throw new Error(`Fetch ${questId}: HTTP ${r.status}`);
     return r.json();
+}
+
+// Keep the original write endpoints and use the exact same entity on both
+// sides of a single PATCH. A missing/replaced identity is not proof of success.
+async function uploadConfirmed({ questId, questDbId, endpoint, fieldName, filePath, urlField, select }) {
+    const hasState = value => value && Object.hasOwn(value, urlField)
+        && (value[urlField] == null || typeof value[urlField] === 'string');
+    if (!Number.isSafeInteger(questDbId) || questDbId <= 0) {
+        throw new Error(`Missing exact quest identity before PATCH: ${urlField}`);
+    }
+    const readState = async () => {
+        const bundle = await fetchBundle(questId);
+        const state = bundle.id === questDbId && (bundle.quest_id == null || bundle.quest_id === questId)
+            ? select(bundle) : null;
+        return hasState(state) ? state : null;
+    };
+    // Each media write gets its own fresh state, not the initial discovery
+    // bundle: an earlier cover/step upload may have taken minutes.
+    const before = await readState();
+    if (!before) throw new Error(`Missing exact media state before PATCH: ${urlField}`);
+    return writeMediaWithOutcome({
+        before,
+        readState,
+        write: () => upload(endpoint, fieldName, filePath),
+        fields: [urlField],
+    });
 }
 
 const QUEST_MEDIA = [
@@ -213,6 +242,15 @@ async function main() {
         throw new Error(`Unknown quest id: ${ONLY_QUEST_ID}`);
     }
 
+    let failures = 0;
+    const reportOutcome = (label, outcome) => {
+        if (outcome.outcome !== 'written') {
+            failures++;
+            console.error(`  ❌ ${label}: ${describeWriteOutcome(outcome)}`);
+        } else {
+            console.log(`  ✅ ${label} — ${describeWriteOutcome(outcome)}`);
+        }
+    };
     for (const qm of selectedQuestMedia) {
         const dir = path.join(ASSETS_DIR, qm.assetsDir);
         console.log(`\n📋 ${qm.quest_id}`);
@@ -223,6 +261,7 @@ async function main() {
             bundle = await fetchBundle(qm.quest_id);
         } catch (e) {
             console.error(`  ❌ Cannot fetch bundle: ${e.message}`);
+            failures++;
             continue;
         }
 
@@ -246,9 +285,14 @@ async function main() {
                 console.log(`  [DRY] cover: ${qm.cover} (${sizeMB(coverPath)} MB) → PATCH /api/quests/${questDbId}/`);
             } else {
                 try {
-                    await upload(`/api/quests/${questDbId}/`, 'cover_image', coverPath);
-                    console.log(`  ✅ cover (${sizeMB(coverPath)} MB)`);
+                    const outcome = await uploadConfirmed({
+                        questId: qm.quest_id, questDbId, endpoint: `/api/quests/${questDbId}/`,
+                        fieldName: 'cover_image', filePath: coverPath, urlField: 'cover_url',
+                        select: value => value,
+                    });
+                    reportOutcome(`cover (${sizeMB(coverPath)} MB)`, outcome);
                 } catch (e) {
+                    failures++;
                     console.error(`  ❌ cover: ${e.message}`);
                 }
             }
@@ -283,9 +327,14 @@ async function main() {
                 console.log(`  [DRY] step ${stepId}: ${imgFile} (${sizeMB(imgPath)} MB) → PATCH /api/quest-steps/${dbStepId}/`);
             } else {
                 try {
-                    await upload(`/api/quest-steps/${dbStepId}/`, 'image', imgPath);
-                    console.log(`  ✅ step ${stepId} image (${sizeMB(imgPath)} MB)`);
+                    const outcome = await uploadConfirmed({
+                        questId: qm.quest_id, questDbId, endpoint: `/api/quest-steps/${dbStepId}/`,
+                        fieldName: 'image', filePath: imgPath, urlField: 'image_url',
+                        select: value => value.steps?.find(step => step.id === dbStepId && step.step_id === stepId),
+                    });
+                    reportOutcome(`step ${stepId} image (${sizeMB(imgPath)} MB)`, outcome);
                 } catch (e) {
+                    failures++;
                     console.error(`  ❌ step ${stepId}: ${e.message}`);
                 }
             }
@@ -300,9 +349,14 @@ async function main() {
                     console.log(`  [DRY] video: ${qm.finaleVideo} (${sizeMB(videoPath)} MB) → PATCH /api/quest-finales/${finaleDbId}/`);
                 } else {
                     try {
-                        await upload(`/api/quest-finales/${finaleDbId}/`, 'video', videoPath);
-                        console.log(`  ✅ video (${sizeMB(videoPath)} MB)`);
+                        const outcome = await uploadConfirmed({
+                            questId: qm.quest_id, questDbId, endpoint: `/api/quest-finales/${finaleDbId}/`,
+                            fieldName: 'video', filePath: videoPath, urlField: 'video_url',
+                            select: value => value.finale?.id === finaleDbId ? value.finale : null,
+                        });
+                        reportOutcome(`video (${sizeMB(videoPath)} MB)`, outcome);
                     } catch (e) {
+                        failures++;
                         console.error(`  ❌ video: ${e.message}`);
                     }
                 }
@@ -310,7 +364,10 @@ async function main() {
         }
     }
 
-    console.log('\n✅ Done');
+    if (failures) {
+        process.exitCode = 1;
+        console.error(`\nНе подтверждено загрузок: ${failures}`);
+    } else console.log('\n✅ Done');
 }
 
 main().catch(e => { console.error('Fatal:', e); process.exit(1); });

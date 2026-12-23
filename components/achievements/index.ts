@@ -18,7 +18,6 @@ export { default as ProgressionLineBar } from '@/components/achievements/Progres
 export { default as ActivityProgressionSection } from '@/components/achievements/ActivityProgressionSection';
 export { default as PlaceFirstBadgeCard } from '@/components/achievements/PlaceFirstBadgeCard';
 export { default as PlaceFirstBadgesSection } from '@/components/achievements/PlaceFirstBadgesSection';
-export { default as PlaceFirstBadgeToast } from '@/components/achievements/PlaceFirstBadgeToast';
 export { default as CharacterProfileCard } from '@/components/achievements/CharacterProfileCard';
 export { default as CharacterPathChoice } from '@/components/achievements/CharacterPathChoice';
 export { default as GamificationOnboarding } from '@/components/achievements/GamificationOnboarding';

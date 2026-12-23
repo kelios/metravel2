@@ -8,6 +8,8 @@ import { globalFocusStyles } from '@/styles/globalFocus'
 import RankBar from '@/components/achievements/RankBar'
 import type { UserRank } from '@/api/achievements'
 import { translate as i18nT } from '@/i18n'
+import { useLocaleRevision } from '@/i18n/useLocaleRevision'
+import { achievementCatalogLabel } from '@/utils/achievementCatalogLabel'
 
 
 interface Props {
@@ -23,6 +25,7 @@ interface Props {
  */
 function RankProgressCard({ rank, onPress, testID }: Props) {
   const colors = useThemedColors()
+  const locale = useLocaleRevision()
   const styles = useMemo(() => getStyles(colors), [colors])
 
   const explainer = !rank
@@ -30,7 +33,7 @@ function RankProgressCard({ rank, onPress, testID }: Props) {
     : rank.isMaxLevel
     ? i18nT('profile:components.profile.RankProgressCard.vy_dostigli_maksimalnogo_urovnya_otkryty_vse_e68fe23f')
     : rank.nextLevelMinPoints != null
-      ? i18nT('profile:components.profile.RankProgressCard.zarabatyvayte_ochki_opyta_za_marshruty_otzyv_a62fafa3', { value1: rank.nextLevelTitle ?? '' })
+      ? i18nT('profile:components.profile.RankProgressCard.zarabatyvayte_ochki_opyta_za_marshruty_otzyv_a62fafa3', { value1: rank.nextLevelTitle == null ? '' : achievementCatalogLabel(rank.nextLevelTitle, locale) })
       : i18nT('profile:components.profile.RankProgressCard.zarabatyvayte_ochki_opyta_za_marshruty_otzyv_e9fc47a5')
 
   return (
@@ -38,7 +41,7 @@ function RankProgressCard({ rank, onPress, testID }: Props) {
       onPress={onPress}
       disabled={!onPress}
       accessibilityRole={onPress ? 'button' : 'summary'}
-      accessibilityLabel={rank ? i18nT('profile:components.profile.RankProgressCard.uroven_value1_value2_e857944f', { value1: rank.level, value2: rank.title }) : i18nT('profile:components.profile.RankProgressCard.uroven_zagruzhaetsya_7d653c2f')}
+      accessibilityLabel={rank ? i18nT('profile:components.profile.RankProgressCard.uroven_value1_value2_e857944f', { value1: rank.level, value2: achievementCatalogLabel(rank.title, locale) }) : i18nT('profile:components.profile.RankProgressCard.uroven_zagruzhaetsya_7d653c2f')}
       accessibilityHint={onPress ? i18nT('profile:components.profile.RankProgressCard.otkryt_detali_nagrad_i_urovnya_4b92f2a0') : undefined}
       style={({ pressed }) => [
         styles.card,

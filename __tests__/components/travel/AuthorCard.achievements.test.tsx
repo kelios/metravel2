@@ -1,6 +1,7 @@
+import { i18n } from '@/i18n'
 import React from 'react'
 import { Platform } from 'react-native'
-import { render, fireEvent, waitFor } from '@testing-library/react-native'
+import { act, render, fireEvent, waitFor } from '@testing-library/react-native'
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
 
 import AuthorCard from '@/components/travel/AuthorCard'
@@ -129,6 +130,17 @@ describe('AuthorCard achievements block', () => {
   it('explains the rank with a "Уровень:" prefix', async () => {
     const { getByText } = await renderWithClient(<AuthorCard travel={baseTravel} />)
     expect(getByText('Уровень: Эксперт')).toBeTruthy()
+  })
+
+  it('uses the localized stock rank in the author card rather than server RU (#5302)', async () => {
+    const previous = i18n.language
+    const view = await renderWithClient(<AuthorCard travel={baseTravel} />)
+    try {
+      for (const [locale, title] of [['ru', 'Эксперт'], ['be', 'Эксперт'], ['uk', 'Експерт'], ['pl', 'Ekspert'], ['en', 'Expert']]) {
+        await act(async () => { await i18n.changeLanguage(locale) })
+        expect(view.getByText(i18n.t('travel:components.travel.AuthorCard.uroven_ffdcb900', { value1: title }))).toBeTruthy()
+      }
+    } finally { await act(async () => { await i18n.changeLanguage(previous) }) }
   })
 
   it('labels the top badges so they are not unexplained', async () => {

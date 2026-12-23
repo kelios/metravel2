@@ -19,6 +19,7 @@ const fs = require('fs');
 const path = require('path');
 
 const { assertQuestCoverAspect } = require('./lib/questCoverAspect');
+const { describeWriteOutcome, writeMediaWithOutcome } = require('./lib/questMediaWriteOutcome');
 
 const args = process.argv.slice(2);
 const { isDryRun } = require('./lib/one-off-write-mode').resolveOneOffWriteMode(args, { script: __filename, valueFlags: ['api-url', 'token', 'quest-id'] });
@@ -231,13 +232,23 @@ async function uploadCover(questDbId, coverPath) {
     method: 'PATCH',
     headers: authHeaders(),
     body: form,
+    signal: AbortSignal.timeout(120000),
   });
 
-  if (!response.ok) {
-    const text = await response.text();
-    throw new Error(`PATCH quest ${questDbId}: HTTP ${response.status}: ${text.substring(0, 200)}`);
-  }
-  return response.json();
+  if (!response.ok) throw Object.assign(new Error(`PATCH quest ${questDbId}: HTTP ${response.status}`), { status: response.status });
+  return response.status;
+}
+
+async function fetchExactCoverState(questId, questDbId) {
+  const response = await fetch(`${API_BASE}/api/quests/by-quest-id/${encodeURIComponent(questId)}/`, {
+    headers: authHeaders(),
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!response.ok) throw new Error(`GET quest ${questId}: HTTP ${response.status}`);
+  const bundle = await response.json();
+  if (!Number.isSafeInteger(questDbId) || questDbId <= 0 || bundle.id !== questDbId) throw new Error(`GET quest ${questId}: identity changed`);
+  if (!Object.hasOwn(bundle, 'cover_url') || (bundle.cover_url != null && typeof bundle.cover_url !== 'string')) throw new Error(`GET quest ${questId}: missing exact cover state`);
+  return { cover_url: bundle.cover_url };
 }
 
 async function main() {
@@ -254,6 +265,7 @@ async function main() {
 
   const questCatalog = await fetchQuestCatalog();
 
+  let failures = 0;
   for (const quest of selected) {
     const coverPath = path.join(ASSETS_DIR, quest.assetsDir, quest.cover);
     console.log(`\n${quest.quest_id}`);
@@ -288,11 +300,36 @@ async function main() {
       continue;
     }
 
-    await uploadCover(freshQuest.id, coverPath);
-    console.log(`  uploaded cover (${sizeMB(coverPath)} MB)`);
+    try {
+      // The exact detail read is also the before snapshot; repeat the
+      // no-overwrite check because the catalog may be stale.
+      const before = await fetchExactCoverState(quest.quest_id, freshQuest.id);
+      if (hasExistingCover(before)) {
+        console.log('  skip: production cover_url appeared before upload');
+        continue;
+      }
+      const outcome = await writeMediaWithOutcome({
+        before,
+        readState: () => fetchExactCoverState(quest.quest_id, freshQuest.id),
+        write: () => uploadCover(freshQuest.id, coverPath),
+        fields: ['cover_url'],
+      });
+      if (outcome.outcome !== 'written') {
+        failures++;
+        console.error(`  cover upload not confirmed: ${describeWriteOutcome(outcome)}`);
+      } else {
+        console.log(`  uploaded cover (${sizeMB(coverPath)} MB) — ${describeWriteOutcome(outcome)}`);
+      }
+    } catch (error) {
+      failures++;
+      console.error(`  cover upload not confirmed: ${error.message}`);
+    }
   }
 
-  console.log('\nDone');
+  if (failures) {
+    process.exitCode = 1;
+    console.error(`\nНе подтверждено загрузок: ${failures}`);
+  } else console.log('\nDone');
 }
 
 main().catch((error) => {

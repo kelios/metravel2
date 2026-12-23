@@ -69,8 +69,6 @@ export const achievementsGenerated1 = {
   "components.achievements.PlaceFirstBadgeCard.prosmotrov_5bf2561c": "widoki",
   "components.achievements.PlaceFirstBadgeCard.sohraneniy_c0f23756": "oszczędza",
   "components.achievements.PlaceFirstBadgesSection.otkrytye_mesta_a88b4940": "Otwarte miejsca",
-  "components.achievements.PlaceFirstBadgeToast.pervootkryvatel_mesta_e52eb0e2": "Odkrywca miejsca!",
-  "components.achievements.PlaceFirstBadgeToast.vy_pervootkryvatel_mesta_value1_a8a5019e": "Jesteś odkrywcą miejsca: {{value1}}",
   "components.achievements.ProgressionLineBar.maksimalnyy_uroven_4f223f42": "» — poziom maksymalny",
   "components.achievements.ProgressionLineBar.ochk_2cecc13d": "punkty",
   "components.achievements.ProgressionLineBar.levelChip": "Poz. {{value1}}",
