@@ -95,7 +95,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: DESIGN_TOKENS.spacing.sm,
   },
   groupInline: {
-    flexWrap: 'nowrap',
+    // На 320 три ссылки не входят в одну строку: «Маршруты по Польше» срезалась
+    // краем (#5411). Перенос включает только ограниченный родитель; в широком
+    // ряду /search слот по-прежнему сжимается по содержимому.
+    flexWrap: 'wrap',
+    flexShrink: 1,
+    maxWidth: '100%',
     gap: 0,
     paddingHorizontal: 0,
   },
@@ -108,6 +113,8 @@ const styles = StyleSheet.create({
   },
   linkInline: {
     minHeight: DESIGN_TOKENS.touchTarget.minHeight,
+    maxWidth: '100%',
+    flexShrink: 0,
     paddingHorizontal: DESIGN_TOKENS.spacing.xs,
     justifyContent: 'center',
   },

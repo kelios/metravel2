@@ -671,16 +671,18 @@ export const createStyles = (
   },
   resultsHeader: {
     flexDirection: 'row',
-    // Шапка — один ряд: заголовок, ссылки каталогов, сортировка. Когда рядом с
-    // фильтр-панелью ряду тесно, управление уходит под заголовок, а не сжимает
-    // его до пары букв.
-    flexWrap: mobileCompact ? 'nowrap' : 'wrap',
+    // Шапка — один ряд: заголовок, ссылки каталогов, сортировка. Когда ряду
+    // тесно, управление уходит под заголовок. На узком экране заголовок
+    // подборки занимает всю строку: делёж с сортировкой сжимал его до
+    // «Замки, дворц…» (#5411).
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
     gap: DESIGN_TOKENS.spacing.md,
   },
   resultsTitleBlock: {
-    flex: 1,
+    flex: mobileCompact ? undefined : 1,
+    width: mobileCompact ? '100%' : undefined,
     minWidth: mobileCompact ? 0 : 280,
     gap: 4,
   },
@@ -705,6 +707,8 @@ export const createStyles = (
     gap: DESIGN_TOKENS.spacing.sm,
     flexShrink: mobileCompact ? 1 : 0,
     minWidth: 0,
+    // Заголовок уже занял строку; сортировка остаётся у правого края следующей.
+    marginLeft: mobileCompact ? 'auto' : undefined,
   },
 
   showResultsOnMapLink: {

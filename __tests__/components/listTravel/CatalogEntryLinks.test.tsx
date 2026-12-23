@@ -47,6 +47,24 @@ describe('CatalogEntryLinks', () => {
     expect(getByTestId('catalog-entry-poland').props.href).toBe('/search?countries=25')
   })
 
+  it('wraps the inline catalog links instead of clipping the Poland route at 320', async () => {
+    ;(Platform as { OS: string }).OS = 'web'
+    const { getByTestId } = await render(<CatalogEntryLinks current="places" variant="inline" />)
+    const group = getByTestId('catalog-entry-links')
+    const poland = getByTestId('catalog-entry-poland')
+    const { StyleSheet } = jest.requireActual('react-native')
+
+    expect(StyleSheet.flatten(group.props.style)).toEqual(expect.objectContaining({
+      flexWrap: 'wrap',
+      maxWidth: '100%',
+    }))
+    expect(StyleSheet.flatten(poland.props.style)).toEqual(expect.objectContaining({
+      flexShrink: 0,
+      maxWidth: '100%',
+    }))
+    expect(poland.props.href).toBe('/search?countries=25')
+  })
+
   it('only adds the catalog links to the web surfaces', async () => {
     ;(Platform as { OS: string }).OS = 'ios'
     const { queryByTestId } = await render(<CatalogEntryLinks current="routes" />)
