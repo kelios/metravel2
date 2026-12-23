@@ -1,0 +1,8 @@
+# Пловдив. Куда переложили холм
+
+```text
+Use case: editorial illustration for a walking story about a vanished seventh hill of Plovdiv, Bulgaria, whose stone was cut into cobbles and laid into the city streets.
+Asset type: landscape quest cover, 1536x1024, 3:2, full bleed.
+Paper-grained Balkan travel lithograph, warm terracotta and ochre, deep plum-blue shadows, olive green and ivory, late golden light. On the left and centre rises a rocky syenite hill with sparse trees; on its top stands the old Plovdiv clock tower: a slender tapering tower of rough grey-brown stone, a white octagonal upper storey and a dark open wooden belfry under a small pointed green spire, with no clock dial. From the foot of the hill a cobbled street flows toward the viewer like a river, and its grey stones loosen at the far end and lift into the air, forming the faint translucent outline of a second, missing hill beside the first one, left of centre. Along the street stand a few Old Town revival houses with upper floors overhanging on curved wooden brackets, painted muted blue, ochre and brick red. In the lower left a small young woman seen from behind, in a plain coat, holds a closed worn notebook and looks at the outline of stones. Bold graphic silhouettes, fine slightly irregular hand-inked marks.
+Constraints: landscape 3:2, all important action in the left and central part and safe in a wide 16:9 crop; keep the upper right corner calm open sky with nothing important. No lettering, numbers, logos, watermarks, flags, coats of arms, close-up faces, plaques, signs, clock dials, clock hands, metal rings, sundials, letters in the paving, brass stones, modern buildings or cars.
+```

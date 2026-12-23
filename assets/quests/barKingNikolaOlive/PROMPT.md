@@ -1,0 +1,8 @@
+# Бар. Куда улетела вила
+
+```text
+Use case: editorial illustration for a walking story about a poet-king searching for his lost muse, a winged mountain fairy, in the seaside town of Bar, Montenegro.
+Asset type: landscape quest cover, 1536x1024, 3:2, full bleed.
+Paper-grained Adriatic travel lithograph, deep petrol blue shadows, warm coral and apricot dusk, clear turquoise water and ivory. On the left and centre stands the summer palace of King Nikola in Bar: a two-storey pale yellow villa with a slightly projecting central bay, tall arched windows with white frames, white cornices and a dark mansard roof with small round-topped dormers, a round flowerbed with one low palm in front and tall palms and pines around it. Behind it rises the long rocky grey ridge of Mount Rumija; to the right a calm bay with a single small old steam yacht at anchor. Above the palace roof, left of centre, a translucent female figure made of evening wind and mist sweeps through the air toward the sea, seen from behind and small in the frame, long hair and wide wing-like sleeves dissolving into the clouds. A few loose blank sheets of paper swirl up after her from an open palace window. Bold graphic silhouettes, fine slightly irregular hand-inked marks.
+Constraints: landscape 3:2, all important action in the left and central part and safe in a wide 16:9 crop; keep the upper right corner calm open sky with nothing important. No lettering, numbers, logos, watermarks, flags, coats of arms, close-up faces, statues, propellers, chains, wooden planks, books, crosses, branches held in hands, modern hotels or cars.
+```
