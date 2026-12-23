@@ -10,6 +10,17 @@ const MAX_REPORT_BYTES = 8 * 1024 * 1024
 const MAX_REPORTS = 20
 const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000
 const REPORT_NAME = /^bundle-budget-v1-[0-9a-f]{40}-\d{8}T\d{9}Z-[0-9a-f]{16}\.json$/
+// The single reviewed initial stable release predates machine publication
+// receipts. Its actual wrapper names this exact original loose report, and
+// verifyAcceptedPublication requires it as a second independent byte binding.
+// Later machine-receipted lineage links use archived reports, not loose ones.
+// Never admit a prefix-wide, user-configurable, or merely same-source pin.
+const HISTORICAL_REPORT_PINS = Object.freeze([Object.freeze({
+  name: 'bundle-budget-v1-bad917cc298ceb1019b3a5be75e549b8497bbc2a-20261223T004614894Z-e37f01b6222eb8ca.json',
+  sha256: '51677db1dffe8f103d2b019f152cb1c8bc67013a3aadf7a7020c6e403cbc98b2',
+})])
+const MAX_HISTORICAL_REPORT_PINS = 1
+
 const hash = (value) => crypto.createHash('sha256').update(value).digest('hex')
 const record = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
 const integer = (value) => Number.isSafeInteger(value) && value >= 0
@@ -166,11 +177,46 @@ function readReport(file) {
   return validateReport(JSON.parse(fs.readFileSync(file, 'utf8')))
 }
 
-function pruneReports(directory, now = Date.now()) {
+// The fixture seam admits at most the single historical exception budget.
+// Production calls pruneReports below with the immutable reviewed descriptor;
+// no environment, artifact directory, or caller can elect additional pins.
+function pruneReportsWithPinnedHistory(directory, now, pins) {
+  if (!Array.isArray(pins) || pins.length > MAX_HISTORICAL_REPORT_PINS ||
+      pins.some(pin => !record(pin) || typeof pin.name !== 'string' || !REPORT_NAME.test(pin.name) ||
+        typeof pin.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(pin.sha256))) {
+    throw new Error('Invalid historical bundle report retention contract')
+  }
+  const canonicalDirectory = fs.realpathSync(directory)
+  const entries = fs.readdirSync(canonicalDirectory, { withFileTypes: true })
+  const pinnedNames = new Set()
+  // Verify a present exact pin before mutating any ordinary report. A
+  // malformed, changed, symlink or oversize pin is not recognized or erased.
+  for (const pin of pins) {
+    if (!entries.some(entry => entry.name === pin.name)) continue
+    const file = path.join(canonicalDirectory, pin.name)
+    const stat = fs.lstatSync(file)
+    if (!stat.isFile() || stat.size > MAX_REPORT_BYTES || fs.realpathSync(file) !== file) {
+      throw new Error('Unverified historical bundle report retention evidence')
+    }
+    const bytes = fs.readFileSync(file)
+    if (bytes.length !== stat.size || hash(bytes) !== pin.sha256) {
+      throw new Error('Unverified historical bundle report retention evidence')
+    }
+    // A pin is evidence, not a way to accept a malformed diagnostic report.
+    try { validateReport(JSON.parse(bytes.toString('utf8'))) }
+    catch { throw new Error('Unverified historical bundle report retention evidence') }
+    pinnedNames.add(pin.name)
+  }
+  // An absent pin is not invented here: ordinary/local diagnostics may use
+  // an unrelated directory. The mandatory canonical lineage loader still
+  // fails closed on any missing original report or wrapper at publication.
   const reports = []
-  for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
-    if (!entry.isFile() || !REPORT_NAME.test(entry.name)) continue
-    const file = path.join(directory, entry.name)
+  for (const entry of entries) {
+    // All historical wrapper .log references remain outside this report-only
+    // pruner; do not broaden REPORT_NAME. The existing strict publication
+    // verifier requires the original wrapper log and its exact prefix hash.
+    if (!entry.isFile() || !REPORT_NAME.test(entry.name) || pinnedNames.has(entry.name)) continue
+    const file = path.join(canonicalDirectory, entry.name)
     let report
     try { report = readReport(file) } catch { continue }
     const time = Date.parse(report.generated_at)
@@ -179,6 +225,10 @@ function pruneReports(directory, now = Date.now()) {
   }
   reports.sort((a, b) => b.time - a.time || b.file.localeCompare(a.file))
   for (const report of reports.slice(MAX_REPORTS)) fs.unlinkSync(report.file)
+}
+
+function pruneReports(directory, now = Date.now()) {
+  return pruneReportsWithPinnedHistory(directory, now, HISTORICAL_REPORT_PINS)
 }
 
 function persistReport(report, directory) {
@@ -227,4 +277,4 @@ function roundedByteLimit(limitKB) {
   return Math.ceil((Math.round(limitKB * 10) + 0.5) * 102.4) - 1
 }
 
-module.exports = { MAX_REPORT_BYTES, MAX_REPORTS, MAX_AGE_MS, createReportContext, roundedByteLimit, validateReport, readReport, persistReport, pruneReports }
+module.exports = { MAX_REPORT_BYTES, MAX_REPORTS, MAX_AGE_MS, createReportContext, roundedByteLimit, validateReport, readReport, persistReport, pruneReports, pruneReportsWithPinnedHistory }

@@ -4,6 +4,7 @@ import { render, within } from '@testing-library/react-native';
 import { PublicProfileHeader } from '@/components/screens/profile/PublicProfileHeader';
 import type { UserProfileDto } from '@/api/user';
 import type { UserBadge, UserRank } from '@/api/achievements';
+import i18n from '@/i18n/instance';
 
 jest.mock('@/hooks/useTheme', () => ({
   useThemedColors: () => new Proxy({}, { get: () => '#334455' }),
@@ -139,6 +140,21 @@ describe('PublicProfileHeader identity (#847)', () => {
     expect(getByText('Ур.5 · Эксперт')).toBeTruthy();
     expect(queryByText('Автор путешествий')).toBeNull();
     expect(queryByText('Проверенный')).toBeNull();
+  });
+
+  it.each([
+    ['en', 'Lv.5 · Expert', 'Level 5: Expert'],
+    ['be', 'Узр.5 · Эксперт', 'Узровень 5: Эксперт'],
+    ['uk', 'Рів.5 · Експерт', 'Рівень 5: Експерт'],
+    ['pl', 'Poz.5 · Ekspert', 'Poziom 5: Ekspert'],
+    ['ru', 'Ур.5 · Эксперт', 'Уровень 5: Эксперт'],
+  ] as const)('shows localized visible and spoken stock rank in %s (#4625)', async (locale, visible, spoken) => {
+    await i18n.changeLanguage(locale);
+    try {
+      const view = await render(<PublicProfileHeader {...baseProps} profile={profile} rank={rank} />);
+      expect(view.getByText(visible)).toBeTruthy();
+      expect(view.getByLabelText(spoken)).toBeTruthy();
+    } finally { await i18n.changeLanguage('ru'); }
   });
 
   // The name, the author medal and the rank used to stack as separate rows.

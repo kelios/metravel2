@@ -70,7 +70,7 @@ export const profileGenerated2 = {
   "components.screens.profile.PublicProfileHeader.napisat_6e0d896e": "Напісаць",
   "components.screens.profile.PublicProfileHeader.napisat_value1_1156a332": "Напісаць {{value1}}",
   "components.screens.profile.PublicProfileHeader.oblozhka_profilya_bebc7e97": "Вокладка профілю",
-  "components.screens.profile.PublicProfileHeader.ur_value1_value2_8cacab38": "Ур.{{value1}} · {{value2}}",
+  "components.screens.profile.PublicProfileHeader.ur_value1_value2_8cacab38": "Узр.{{value1}} · {{value2}}",
   "components.screens.profile.PublicProfileHeader.uroven_value1_value2_509cab7b": "Узровень {{value1}}: {{value2}}",
   "components.screens.profile.PublicProfileTravelsTab.ne_udalos_zagruzit_puteshestviya_avtora_9b0811fb": "Не атрымалася загрузіць вандраванні аўтара",
   "components.screens.profile.PublicProfileTravelsTab.pokazat_esche_4dc205b6": "Паказаць яшчэ",
