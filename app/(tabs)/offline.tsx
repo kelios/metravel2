@@ -3,6 +3,7 @@ import { ActivityIndicator, Platform, ScrollView, StyleSheet, Text, TextInput, V
 import Feather from '@expo/vector-icons/Feather';
 import { Stack, type Href, useIsFocused, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import ActionListSheet, { type ActionListSheetItem } from '@/components/ui/ActionListSheet';
 import Button from '@/components/ui/Button';
 import ButtonGroup from '@/components/ui/ButtonGroup';
 import Chip from '@/components/ui/Chip';
@@ -71,6 +72,7 @@ export default function OfflineLibraryScreen() {
     clearOperation,
   } = useOfflineCatalog(userId);
   const [filter, setFilter] = useState<Filter>('all');
+  const [packageMenuKey, setPackageMenuKey] = useState<string | null>(null);
   const isWeb = Platform.OS === 'web';
   const [travelReaderState, setTravelReaderState] = useState<'loading' | 'ready' | 'failed'>(Platform.OS === 'web' ? 'loading' : 'ready');
   const [titleQuery, setTitleQuery] = useState('');
@@ -210,20 +212,23 @@ export default function OfflineLibraryScreen() {
                 })}
               </Text>
               {renderPhotoSummary(item)}
-              <ButtonGroup style={styles.actions}>
+              {/*
+                Готовый пакет, 320 / 360 / 390. Ряд карточки ≈ 188 px
+                (320 − поля страницы 48 − поля карточки 28 − колонка иконки 56):
+                три подписи и «⋯» не встают в одну строку, две короткие — встают.
+                | действие | ранг | вариант | 320 | 360 | 390 |
+                | Обновить | вторичное | ghost | ряд | ряд | ряд |
+                | Открыть | основное | primary | ряд, справа | ряд | ряд |
+                | Закрепить | редкое | пункт листа | ⋯ | ⋯ | ⋯ |
+                | Удалить | опасное | пункт листа, destructive, confirmAction | ⋯ | ⋯ | ⋯ |
+                Неготовый пакет — «Повторить» и «Удалить» (уже два), без «⋯».
+              */}
+              <ButtonGroup style={styles.actions} testID={`offline-package-actions-${item.key}`}>
                 {item.status === 'ready' ? (
                   <Button
-                    {...itemAction(item.type === 'travel' && travelReaderState === 'failed' ? t('offline:retry') : t('offline:open'), item.title)}
-                    variant="secondary"
-                    loading={item.type === 'travel' && travelReaderState === 'loading'}
-                    onPress={() => {
-                      if (item.type === 'travel' && travelReaderState !== 'ready') {
-                        if (travelReaderState === 'failed') void prepareTravelReader();
-                        return;
-                      }
-                      router.push(item.route as Href);
-                    }}
-                    icon={<Feather name="arrow-right" size={16} color={colors.primaryDark} />}
+                    {...itemAction(t('offline:update'), item.title)}
+                    variant="ghost"
+                    onPress={() => router.push(item.route as Href)}
                   />
                 ) : (
                   <Button
@@ -235,23 +240,35 @@ export default function OfflineLibraryScreen() {
                 )}
                 {item.status === 'ready' ? (
                   <Button
-                    {...itemAction(t('offline:update'), item.title)}
-                    variant="ghost"
-                    onPress={() => router.push(item.route as Href)}
+                    {...itemAction(item.type === 'travel' && travelReaderState === 'failed' ? t('offline:retry') : t('offline:open'), item.title)}
+                    variant="primary"
+                    loading={item.type === 'travel' && travelReaderState === 'loading'}
+                    onPress={() => {
+                      if (item.type === 'travel' && travelReaderState !== 'ready') {
+                        if (travelReaderState === 'failed') void prepareTravelReader();
+                        return;
+                      }
+                      router.push(item.route as Href);
+                    }}
                   />
-                ) : null}
+                ) : (
+                  <Button
+                    {...itemAction(t('offline:remove'), item.title)}
+                    variant="danger-outline"
+                    onPress={() => handleRemove(item)}
+                  />
+                )}
                 {item.status === 'ready' ? (
                   <Button
-                    {...itemAction(item.pinned ? t('offline:unpin') : t('offline:pin'), item.title)}
+                    iconOnly
                     variant="ghost"
-                    onPress={() => setPinned(item.key, !item.pinned)}
+                    label={t('common:screenHeader.more')}
+                    accessibilityLabel={t('common:screenHeader.more')}
+                    testID={`offline-more-${item.key}`}
+                    icon={<Feather name="more-horizontal" size={18} color={colors.text} />}
+                    onPress={() => setPackageMenuKey(item.key)}
                   />
                 ) : null}
-                <Button
-                  {...itemAction(t('offline:remove'), item.title)}
-                  variant="danger-outline"
-                  onPress={() => handleRemove(item)}
-                />
               </ButtonGroup>
             </View>
           </View>
@@ -316,6 +333,27 @@ export default function OfflineLibraryScreen() {
       </View>
     );
   };
+
+  const menuPackage = items.find((item) => item.key === packageMenuKey && item.status === 'ready') ?? null;
+  const packageMenuActions: ActionListSheetItem[] = menuPackage ? [
+    {
+      key: 'pin',
+      label: menuPackage.pinned ? t('offline:unpin') : t('offline:pin'),
+      icon: 'bookmark',
+      accessibilityLabel: `${menuPackage.pinned ? t('offline:unpin') : t('offline:pin')}: ${menuPackage.title}`,
+      onPress: () => setPinned(menuPackage.key, !menuPackage.pinned),
+      testID: `offline-menu-pin-${menuPackage.key}`,
+    },
+    {
+      key: 'remove',
+      label: t('offline:remove'),
+      icon: 'trash-2',
+      destructive: true,
+      accessibilityLabel: `${t('offline:remove')}: ${menuPackage.title}`,
+      onPress: () => { void handleRemove(menuPackage); },
+      testID: `offline-menu-remove-${menuPackage.key}`,
+    },
+  ] : [];
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['left', 'right', 'bottom']}>
@@ -413,6 +451,12 @@ export default function OfflineLibraryScreen() {
           </>
         )}
       </ScrollView>
+      <ActionListSheet
+        visible={menuPackage != null}
+        onClose={() => setPackageMenuKey(null)}
+        title={t('common:screenHeader.more')}
+        actions={packageMenuActions}
+      />
     </SafeAreaView>
   );
 }

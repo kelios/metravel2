@@ -85,7 +85,7 @@ const DELETE_SURFACES = {
   'app/(tabs)/favorites.tsx': ['row', 'удалить одну запись «Хочу поехать» из строки; «Очистить» — пункт «⋯» с destructive'],
   'app/(tabs)/offline.tsx': ['row', 'убрать офлайн-копию из строки списка (confirmAction) и снять неудавшуюся операцию из очереди'],
   'components/UserPoints/PointsListActionsModal.tsx': ['sheet', 'пункт листа действий над точкой'],
-  'components/UserPoints/PointsListBulkMapBar.tsx': ['bulk', 'удалить выбранные точки из панели выбора'],
+  'components/UserPoints/PointsListBulkMapBar.tsx': ['bulk', 'удалить выбранные точки из «⋯» панели выбора, destructive и подтверждение'],
   'components/UserPoints/PointsListBulkModals.tsx': ['dialog', 'кнопки диалогов подтверждения массовых действий'],
   'components/UserPoints/UserPointPopupContent.web.tsx': ['sheet', 'действие попапа точки на карте — содержимое ленивого попапа кластерного слоя (#3131)'],
   'components/listTravel/RecommendationsTabs.tsx': ['row', 'очистить список вкладки; confirmAction на всех платформах (#1556, #2115)'],

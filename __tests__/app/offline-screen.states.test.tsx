@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { Platform } from 'react-native';
 
 const mockPush = jest.fn();
@@ -20,6 +20,8 @@ jest.mock('expo-router', () => ({
 
 jest.mock('react-native-safe-area-context', () => ({
   SafeAreaView: ({ children }: { children: React.ReactNode }) => children,
+  SafeAreaProvider: ({ children }: { children: React.ReactNode }) => children,
+  useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
 }));
 
 jest.mock('@expo/vector-icons/Feather', () => {
@@ -29,10 +31,10 @@ jest.mock('@expo/vector-icons/Feather', () => {
 
 jest.mock('@/components/ui/Button', () => {
   const { Pressable, Text } = require('react-native');
-  const MockButton = ({ label, accessibilityLabel, onPress, loading }: {
-    label: string; accessibilityLabel?: string; onPress: () => void; loading?: boolean;
+  const MockButton = ({ label, accessibilityLabel, onPress, loading, testID }: {
+    label: string; accessibilityLabel?: string; onPress: () => void; loading?: boolean; testID?: string;
   }) => (
-    <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel} onPress={onPress} disabled={loading}>
+    <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={accessibilityLabel} onPress={onPress} disabled={loading}>
       <Text>{label}</Text>
     </Pressable>
   );
@@ -142,7 +144,8 @@ describe('OfflineLibraryScreen operation states', () => {
     expect(screen.getByRole('header', { name: 'offline:title' }).props['aria-level']).toBe(1);
     expect(screen.getByRole('button', { name: 'offline:open: Saved quest' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'offline:update: Saved quest' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'offline:remove: Saved quest' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'offline:remove: Saved quest' })).toBeNull();
+    expect(screen.getByTestId('offline-more-quest:20')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'offline:cancel: Saved article' })).toBeTruthy();
     expect(summary).toHaveTextContent(/^offline:summary:2:/);
     await fireEvent.press(screen.getByRole('button', { name: 'offline:articles' }));
@@ -155,6 +158,47 @@ describe('OfflineLibraryScreen operation states', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'offline:all' }));
     expect(summary).toHaveTextContent(/^offline:summary:2:/);
     expect(screen.getByText('Saved quest')).toBeTruthy();
+  });
+
+  it('keeps at most three labelled actions on a ready package and moves pin and remove into the menu', async () => {
+    const originalOS = Platform.OS;
+    (Platform.OS as string) = 'android';
+    const setPinned = jest.fn();
+    const remove = jest.fn();
+    mockUseOfflineCatalog.mockReturnValue({
+      ...baseCatalogState,
+      setPinned,
+      remove,
+      items: [
+        { key: 'quest:20', sourceId: '20', type: 'quest', route: '/quests/saved', title: 'Saved quest', status: 'ready', pinned: false, bytes: 25, savedAt: 1 },
+      ],
+      summary: { packageCount: 1, bytes: 25 },
+    });
+    try {
+    await render(<OfflineLibraryScreen />);
+    const group = screen.getByTestId('offline-package-actions-quest:20');
+    const labelled = within(group).getAllByRole('button').filter(
+      (button) => button.props.accessibilityLabel !== 'common:screenHeader.more',
+    );
+    expect(labelled).toHaveLength(2);
+    expect(labelled.map((button) => button.props.accessibilityLabel)).toEqual([
+      'offline:update: Saved quest',
+      'offline:open: Saved quest',
+    ]);
+    expect(screen.queryByRole('button', { name: 'offline:pin: Saved quest' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'offline:remove: Saved quest' })).toBeNull();
+
+    await fireEvent.press(screen.getByTestId('offline-more-quest:20'));
+    await fireEvent.press(screen.getByTestId('offline-menu-pin-quest:20'));
+    expect(setPinned).toHaveBeenCalledWith('quest:20', true);
+    await fireEvent.press(screen.getByTestId('offline-more-quest:20'));
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('offline-menu-remove-quest:20'));
+    });
+    expect(remove).toHaveBeenCalledWith('quest:20');
+    } finally {
+      (Platform.OS as string) = originalOS;
+    }
   });
 
   it.each(['web', 'android'] as const)('reports the saved article capability on %s (#4104)', async (platform) => {
