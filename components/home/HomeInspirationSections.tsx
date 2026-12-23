@@ -11,6 +11,7 @@ import type { NavigationIconName } from '@/constants/navigationIcons'
 import { useResponsive } from '@/hooks/useResponsive'
 import { useThemedColors } from '@/hooks/useTheme'
 import { sendAnalyticsEvent } from '@/utils/analytics'
+import { buildFilterPath, type QuickFilterParams } from './homeHeroShared'
 import { createSectionsStyles } from './homeInspirationStyles'
 import { translate as i18nT } from '@/i18n'
 import { isPhoneLayout } from '@/utils/phoneLayout';
@@ -20,31 +21,6 @@ const NAV_FEEDBACK_MS = 700
 // Extend the touch area of the quick-filter chips so the effective hit target
 // clears 44px on phones without inflating the visual chip height.
 const CHIP_HIT_SLOP = { top: 8, bottom: 8, left: 4, right: 4 } as const
-
-type QuickFilterValue = string | number | Array<string | number>
-type QuickFilterParams = Record<string, QuickFilterValue | undefined>
-
-function normalizeQuickFilterValue(value: QuickFilterValue | undefined): string | null {
-  if (value == null) return null
-  if (Array.isArray(value)) {
-    const cleaned = value.map((x) => String(x ?? '').trim()).filter((x) => x.length > 0)
-    return cleaned.length ? cleaned.join(',') : null
-  }
-  const scalar = String(value).trim()
-  return scalar.length ? scalar : null
-}
-
-function buildFilterPath(base: string, params?: QuickFilterParams) {
-  if (!params) return base
-  const query = Object.entries(params)
-    .map(([key, value]) => {
-      const normalized = normalizeQuickFilterValue(value)
-      return normalized ? `${key}=${normalized}` : null
-    })
-    .filter((x): x is string => !!x)
-    .join('&')
-  return query.length ? `${base}?${query}` : base
-}
 
 type FilterChip = {
   label: string

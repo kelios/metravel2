@@ -1,12 +1,15 @@
-import { useMemo, type ReactNode } from 'react';
-import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance, type ViewInstance } from 'react-native'
 import { Link, usePathname, useIsFocused } from 'expo-router'
 
 import InstantSEO from '@/components/seo/LazyInstantSEO'
+import LinkPressable from '@/components/ui/LinkPressable'
 import { useScrollBottomPadding } from '@/components/layout/bottomChromeInset'
 import { useThemedColors } from '@/hooks/useTheme'
 import { webTouchScrollStyle } from '@/utils'
 import { translate as i18nT } from '@/i18n'
+import { useLocaleRevision } from '@/i18n/useLocaleRevision'
+import { formatLegalEffectiveDate } from './formatLegalEffectiveDate'
 
 
 type Colors = ReturnType<typeof useThemedColors>
@@ -87,6 +90,8 @@ interface LegalPageProps {
 
 /** Базовый вертикальный отступ контента; снизу к нему добавляется высота дока. */
 const CONTENT_VERTICAL_PADDING = 24
+const useCommitEffect = Platform.OS === 'web' && typeof window === 'undefined' ? useEffect : useLayoutEffect
+export const legalSectionAnchor = (headKey: string, index: number) => `legal-${headKey.replace(/[^a-z0-9-]/gi, '-')}-section-${index + 1}`
 
 /**
  * Каркас юридической страницы (Disclaimer / Соглашение / Правила).
@@ -102,6 +107,7 @@ export default function LegalPage({
   intro,
   sections,
 }: LegalPageProps) {
+  const locale = useLocaleRevision()
   const pathname = usePathname()
   const isFocused = useIsFocused()
   const colors = useThemedColors()
@@ -111,6 +117,25 @@ export default function LegalPage({
   const contentBottomPadding = useScrollBottomPadding(CONTENT_VERTICAL_PADDING)
   const { buildCanonicalUrl, buildOgImageUrl, DEFAULT_OG_IMAGE_PATH } = require('@/utils/seo')
   const canonical = buildCanonicalUrl(pathname || '/')
+  const hasToc = headKey === 'privacy-policy' || headKey === 'legal-terms'
+  const headings = hasToc ? sections.flatMap((section, index) => section.heading ? [{ title: section.heading, index, anchor: legalSectionAnchor(headKey, index) }] : []) : []
+  const [tocOpen, setTocOpen] = useState(false)
+  const scroller = useRef<ScrollViewInstance>(null)
+  const inner = useRef<ViewInstance>(null)
+  const nodes = useRef(new Map<string, ViewInstance>())
+  const revision = useRef(0)
+  useCommitEffect(() => { revision.current++; return () => { revision.current++; } }, [headKey])
+  const jumpNative = (anchor: string) => {
+    const node = nodes.current.get(anchor)
+    const content = inner.current; const scroll = scroller.current
+    const request = ++revision.current
+    if (!node || !content || !scroll) return
+    node.measureLayout(content, (_x, y) => {
+      if (request === revision.current && scroller.current === scroll && inner.current === content && Number.isFinite(y)) {
+        scroll.scrollTo({ y: Math.max(0, y), animated: true })
+      }
+    }, () => undefined)
+  }
 
   return (
     <View style={styles.root}>
@@ -125,6 +150,8 @@ export default function LegalPage({
         />
       )}
       <ScrollView
+        ref={scroller}
+        {...(Platform.OS === 'web' ? {} : { innerViewRef: inner })}
         testID="legal-document"
         style={webTouchScrollStyle}
         contentContainerStyle={[styles.container, { paddingBottom: contentBottomPadding }]}
@@ -145,7 +172,7 @@ export default function LegalPage({
         </Text>
 
         {effectiveDate ? (
-          <Text style={styles.paragraph}>{i18nT('shared:components.legal.LegalPage.data_vstupleniya_v_silu_32c18af2', { value1: effectiveDate })}</Text>
+          <Text style={styles.paragraph}>{i18nT('shared:components.legal.LegalPage.data_vstupleniya_v_silu_32c18af2', { value1: formatLegalEffectiveDate(effectiveDate, locale) })}</Text>
         ) : null}
 
         {intro?.map((paragraph, index) => (
@@ -154,11 +181,33 @@ export default function LegalPage({
           </Text>
         ))}
 
+        {headings.length >= 2 ? (
+          <View style={styles.toc}>
+            <Pressable onPress={() => setTocOpen(value => !value)} accessibilityRole="button" accessibilityState={{ expanded: tocOpen }}
+              testID="legal-toc-toggle" style={styles.tocControl}>
+              <Text style={{ color: colors.primaryDark, fontWeight: '600' }}>{i18nT('legal:toc.heading')}</Text>
+            </Pressable>
+            {tocOpen ? headings.map(({ title, anchor }) => Platform.OS === 'web' ? (
+              <LinkPressable key={anchor} href={`#${anchor}`} documentLink style={styles.tocControl} testID={`legal-toc-${anchor}`}>
+                <Text style={[stylesForInlineLink.link, { color: colors.primaryDark }]}>{title}</Text>
+              </LinkPressable>
+            ) : (
+              <Pressable key={anchor} accessibilityRole="button" style={styles.tocControl} testID={`legal-toc-${anchor}`} onPress={() => jumpNative(anchor)}>
+                <Text style={{ color: colors.primaryDark }}>{title}</Text>
+              </Pressable>
+            )) : null}
+          </View>
+        ) : null}
         {sections.map((section, sectionIndex) => (
-          <View key={`section-${sectionIndex}`}>
+          <View key={`section-${sectionIndex}`} ref={hasToc ? node => {
+            const anchor = legalSectionAnchor(headKey, sectionIndex)
+            if (node) nodes.current.set(anchor, node); else nodes.current.delete(anchor)
+          } : undefined}>
             {section.heading ? (
               <Text
                 style={styles.subheading}
+                nativeID={hasToc ? legalSectionAnchor(headKey, sectionIndex) : undefined}
+                {...(hasToc && Platform.OS === 'web' ? { tabIndex: -1 as const } : {})}
                 accessibilityRole="header"
                 {...({ 'aria-level': 2 } as Record<string, unknown>)}
               >
@@ -192,6 +241,8 @@ const createStyles = (colors: Colors) =>
       maxWidth: 900,
       alignSelf: 'center',
     },
+    toc: { borderWidth: 1, borderColor: colors.borderLight, borderRadius: 8, paddingHorizontal: 10, marginVertical: 8, gap: 4 },
+    tocControl: { minHeight: Platform.OS === 'android' ? 48 : 44, justifyContent: 'center', paddingVertical: 10 },
     heading: {
       fontSize: 24,
       fontWeight: '700',

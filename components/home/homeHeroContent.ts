@@ -2,7 +2,8 @@ import type { ComponentProps } from 'react'
 import type Feather from '@expo/vector-icons/Feather'
 import type { LinkPressEvent } from '@/components/ui/LinkPressable'
 
-import type { QuickFilterParams, QuickFilterValue } from './homeHeroShared'
+import { buildFilterPath, type QuickFilterParams } from './homeHeroShared'
+export { buildFilterPath } from './homeHeroShared'
 import { translate as i18nT } from '@/i18n'
 import { buildLoginHref } from '@/utils/authNavigation'
 import { DISTANCE_SORT_ID } from '@/components/listTravel/utils/catalogSort'
@@ -68,36 +69,6 @@ export type HeroHighlight = {
 
 /** Событие клика по плашке: и RN-нажатие, и DOM-клик ссылки на web. */
 export type HeroHighlightPressEvent = LinkPressEvent
-
-const normalizeQuickFilterValue = (
-  value: QuickFilterValue | undefined,
-): string | null => {
-  if (value === undefined || value === null) return null
-  if (Array.isArray(value)) {
-    const cleaned = value
-      .map((item) => String(item ?? '').trim())
-      .filter((item) => item.length > 0)
-
-    return cleaned.length > 0 ? cleaned.join(',') : null
-  }
-
-  const scalar = String(value).trim()
-  return scalar.length > 0 ? scalar : null
-}
-
-export const buildFilterPath = (base: string, params?: QuickFilterParams) => {
-  if (!params) return base
-
-  const query = Object.entries(params)
-    .map(([key, value]) => {
-      const normalized = normalizeQuickFilterValue(value)
-      return normalized ? `${key}=${normalized}` : null
-    })
-    .filter((item): item is string => Boolean(item))
-    .join('&')
-
-  return query.length > 0 ? `${base}?${query}` : base
-}
 
 export const HOME_HERO_BOOK_LAYOUT_MIN_WIDTH = 1280
 

@@ -11,6 +11,9 @@ import { BOTTOM_DOCK_ITEM_DEFS } from '@/components/layout/bottomDockItemDefs'
 import { BOTTOM_DOCK_MORE_MENU_SECTIONS } from '@/components/layout/bottomDockModel'
 import { webAccessibilityProps } from '@/utils/webProps'
 import { routeMetadata } from '@/utils/seoRoutes/routeMetadata'
+import InstantSEO from '@/components/seo/LazyInstantSEO'
+import { buildCanonicalUrl } from '@/utils/seo'
+import { DEFAULT_OG_IMAGE_PATH, SOCIAL_IMAGE_WIDTH, SOCIAL_IMAGE_HEIGHT } from '@/utils/seoRoutes/staticRoutes'
 import { ADVENT_ROUTE, isAdventEntryVisible } from '@/constants/advent'
 
 // Real prerendered destination for More before the optional sheet controller loads.
@@ -37,11 +40,14 @@ export default function MoreScreen() {
       .filter(item => item.route !== ADVENT_ROUTE || adventVisible)
       .map(item => ({ route: item.route as Href, label: item.label })),
   ]
-  return <ScrollView testID="more-navigation-page" contentContainerStyle={[styles.content, { paddingBottom: asBottomDimension(bottom) }]}>
-    <View {...(Platform.OS === 'web' ? webAccessibilityProps({ role: 'navigation' }) : null)} accessibilityLabel={title} style={styles.links}>
-      {links.map(item => <Link key={String(item.route)} href={item.route} style={[styles.link, { borderColor: colors.borderLight, color: colors.text }]}><Text>{item.label}</Text></Link>)}
-    </View>
-  </ScrollView>
+  return <>
+    {Platform.OS === 'web' && <InstantSEO headKey="more" {...moreSeo()} />}
+    <ScrollView testID="more-navigation-page" contentContainerStyle={[styles.content, { paddingBottom: asBottomDimension(bottom) }]}>
+      <View {...(Platform.OS === 'web' ? webAccessibilityProps({ role: 'navigation' }) : null)} accessibilityLabel={title} style={styles.links}>
+        {links.map(item => <Link key={String(item.route)} href={item.route} style={[styles.link, { borderColor: colors.borderLight, color: colors.text }]}><Text>{item.label}</Text></Link>)}
+      </View>
+    </ScrollView>
+  </>
 }
 const styles = StyleSheet.create({
   content: { padding: DESIGN_TOKENS.spacing.lg }, links: { gap: DESIGN_TOKENS.spacing.sm },
@@ -50,12 +56,19 @@ const styles = StyleSheet.create({
 
 // #2740: head статического HTML объявляет маршрут (Expo SDK 58 пишет его из
 // generateMetadata, helmet в экспорт больше не попадает); строки те же, что у экрана.
-export function generateMetadata() {
-  return routeMetadata({
+function moreSeo() {
+  return {
     title: `${i18nT('navigationStatic:components.layout.bottomDockModel.esche_6ad6f662')} | MeTravel`,
     description: i18nT('seoStatic:root.default.description'),
-    canonical: '/more',
+    canonical: buildCanonicalUrl('/more'),
     robots: 'noindex, follow',
-    ogType: 'website',
-  })
+    ogType: 'website' as const,
+    image: DEFAULT_OG_IMAGE_PATH,
+    imageWidth: SOCIAL_IMAGE_WIDTH,
+    imageHeight: SOCIAL_IMAGE_HEIGHT,
+  }
+}
+
+export function generateMetadata() {
+  return routeMetadata(moreSeo())
 }

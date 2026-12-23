@@ -133,6 +133,20 @@ describe('LinkPressable in the real React Native Web DOM (#2901)', () => {
     expect(mockLinkTo).not.toHaveBeenCalled()
   })
 
+  it('preserves a real document fragment and leaves plain / keyboard activation to the browser (#4640)', async () => {
+    await render(createElement(LinkPressable, { href: '#legal-privacy-policy-section-2', documentLink: true },
+      createElement(Text, null, 'Contact details')))
+    expect(anchor().getAttribute('href')).toBe('#legal-privacy-policy-section-2')
+    expect(anchor().getAttribute('role') ?? 'link').toBe('link')
+    anchor().focus()
+    expect(document.activeElement).toBe(anchor())
+    expect(await click()).toBe(true)
+    expect(mockPush).not.toHaveBeenCalled()
+    expect(mockLinkTo).not.toHaveBeenCalled()
+    expect(await click({ ctrlKey: true })).toBe(true)
+    expect(mockPush).not.toHaveBeenCalled()
+  })
+
   it('navigates once for keyboard Enter (the browser turns it into a click on the anchor)', async () => {
     await renderLink()
     await act(async () => {

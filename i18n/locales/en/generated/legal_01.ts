@@ -1,4 +1,6 @@
 export const legalGenerated1 = {
+  "toc.heading": "Contents",
+
   "app.tabs.community_rules.1_uvazhenie_175f0e97": "1. Respect",
   "app.tabs.community_rules.2_poleznyy_i_chestnyy_kontent_9e163e56": "2. Useful and honest content",
   "app.tabs.community_rules.3_chto_zaprescheno_5fc0fb1b": "3. What is prohibited",

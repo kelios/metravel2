@@ -1005,3 +1005,11 @@ export function getThemedColors(isDark: boolean, season: SeasonalThemeId | null 
     gradients,
   }
 }
+
+
+/** The complete theme shadow shape, with the historical fallback for legacy
+ * partial theme providers. Do not silently fill missing individual tokens. */
+export type ThemedBoxShadows = ReturnType<typeof getThemedColors>['boxShadows']
+export function getThemedShadows(colors: { boxShadows?: ThemedBoxShadows }): ThemedBoxShadows {
+  return colors.boxShadows ?? DESIGN_TOKENS.shadows
+}

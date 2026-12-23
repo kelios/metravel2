@@ -13,7 +13,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { BUTTON_MIN_TARGET, BUTTON_SIZE_METRICS } from '@/components/ui/buttonGroupLayout';
-import { DESIGN_TOKENS } from '@/constants/designSystem';
+import { DESIGN_TOKENS, getThemedShadows } from '@/constants/designSystem';
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme';
 import { globalFocusStyles } from '@/styles/globalFocus'; // ИСПРАВЛЕНИЕ: Импорт focus-стилей
 import { shouldHandleLinkClick, type LinkPressEvent } from '@/components/ui/LinkPressable';
@@ -74,10 +74,7 @@ export interface ButtonProps {
 const spacing = DESIGN_TOKENS.spacing;
 const radii = DESIGN_TOKENS.radii;
 
-const getBoxShadows = (colors: ThemedColors) => {
-  const themed = colors as unknown as { boxShadows?: typeof DESIGN_TOKENS.shadows };
-  return themed.boxShadows ?? DESIGN_TOKENS.shadows;
-};
+
 
 const ButtonComponent = forwardRef<ViewInstance, ButtonProps>(({
   label,
@@ -349,7 +346,7 @@ const labelSizeStyles: Record<ButtonSize, TextStyle> = {
 };
 
 const getVariantStyles = (colors: ThemedColors): Record<ButtonVariant, ViewStyle> => {
-  const boxShadows = getBoxShadows(colors);
+  const boxShadows = getThemedShadows(colors);
 
   return {
     primary: {
@@ -423,7 +420,7 @@ const getVariantStyles = (colors: ThemedColors): Record<ButtonVariant, ViewStyle
 };
 
 const getVariantHoverStyles = (colors: ThemedColors): Record<ButtonVariant, ViewStyle> => {
-  const boxShadows = getBoxShadows(colors);
+  const boxShadows = getThemedShadows(colors);
 
   return {
     primary: {
@@ -484,7 +481,7 @@ const getVariantHoverStyles = (colors: ThemedColors): Record<ButtonVariant, View
 };
 
 const getVariantPressedStyles = (colors: ThemedColors): Record<ButtonVariant, ViewStyle> => {
-  const boxShadows = getBoxShadows(colors);
+  const boxShadows = getThemedShadows(colors);
 
   return {
     primary: {

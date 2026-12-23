@@ -1,6 +1,6 @@
 import React, { memo, useCallback, useMemo, useRef, useState } from 'react';
 import { type ViewInstance, Pressable, StyleSheet, View, Platform, Text, type StyleProp, type ViewStyle } from 'react-native';
-import { DESIGN_TOKENS } from '@/constants/designSystem';
+import { DESIGN_TOKENS, getThemedShadows } from '@/constants/designSystem';
 import { globalFocusStyles } from '@/styles/globalFocus'; // ✅ ИСПРАВЛЕНИЕ: Импорт focus-стилей
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme';
 import ActionTooltip from '@/components/ui/ActionTooltip';
@@ -58,10 +58,7 @@ const radii = DESIGN_TOKENS.radii;
 export const ICON_BUTTON_TOUCH_TARGET_BY_SIZE = { sm: 44, md: 48 } as const;
 const TOUCH_TARGET_BY_SIZE = ICON_BUTTON_TOUCH_TARGET_BY_SIZE;
 
-const getBoxShadows = (colors: ThemedColors) => {
-  const themed = colors as unknown as { boxShadows?: typeof DESIGN_TOKENS.shadows };
-  return themed.boxShadows ?? DESIGN_TOKENS.shadows;
-};
+
 
 function IconButton({
   icon,
@@ -194,7 +191,7 @@ function IconButton({
 }
 
 const getStyles = (colors: ThemedColors) => {
-  const boxShadows = getBoxShadows(colors);
+  const boxShadows = getThemedShadows(colors);
 
   return StyleSheet.create({
     labeledBase: {

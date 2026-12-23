@@ -7,6 +7,24 @@ export type QuickFilterValue =
 export type QuickFilterParams = Record<string, QuickFilterValue | undefined>
 
 /**
+ * Home quick filters share the catalog comma-list contract. Omit blank values,
+ * keep numeric identity (including country IDs), and encode query delimiters.
+ * Commas remain literal list separators, matching existing public hrefs.
+ */
+export function buildFilterPath(base: string, params?: QuickFilterParams): string {
+  if (!params) return base
+  const query = Object.entries(params).flatMap(([key, value]) => {
+    if (value == null) return []
+    const values = Array.isArray(value) ? value : [value]
+    const normalized = values.map(item => String(item ?? '').trim()).filter(Boolean)
+    if (!normalized.length) return []
+    const encoded = normalized.map(item => encodeURIComponent(item).replace(/%2C/gi, ',')).join(',')
+    return [`${encodeURIComponent(key)}=${encoded}`]
+  }).join('&')
+  return query ? `${base}?${query}` : base
+}
+
+/**
  * #1541: hero-набор рисуется в ОДНОМ кадре с кросс-фейдом, поэтому пропорция
  * кадра — константа набора, а не функция конкретной обложки: слот-от-контента
  * (приём #1487) дёргал бы геометрию hero на каждом автопереключении. Владелец

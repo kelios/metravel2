@@ -8,6 +8,15 @@ let createRoot: typeof import('react-dom/client').createRoot, hydrateRoot: typeo
 let renderToString: typeof import('react-dom/server').renderToString
 let Dock: React.ComponentType<any>, Footer: React.ComponentType<any>, More: React.ComponentType<any>
 
+// The separately rendered fallback is the focused /more route, not a retained
+// inactive screen under the dock's current route. Restore the dock path afterwards.
+const renderMoreDocument = () => {
+  const previous = mockPath
+  mockPath = '/more'
+  try { return new DOMParser().parseFromString(renderToString(createElement(More)), 'text/html') }
+  finally { mockPath = previous }
+}
+
 beforeAll(() => {
   jest.resetModules()
   jest.doMock('react-native', () => jest.requireActual('react-native-web'))
@@ -15,6 +24,7 @@ beforeAll(() => {
     const React = require('react')
     return {
       usePathname: () => mockPath,
+      useIsFocused: () => mockPath === '/more',
       useRouter: () => ({ navigate: mockNavigate, push: mockNavigate }),
       useFocusEffect: (effect: () => undefined | (() => void)) => {
         React.useEffect(() => effect(), [effect])
@@ -50,7 +60,7 @@ describe('persistent real SSR dock (#2216)', () => {
     expect(doc.querySelectorAll('#mobile-bottom-navigation[data-testid="footer-dock-row"][role="tablist"]')).toHaveLength(1)
     expect(doc.querySelectorAll('[role="tablist"] [role="tab"]')).toHaveLength(5)
     expect(doc.querySelectorAll('[aria-selected="true"]')).toHaveLength(1)
-    const more = new DOMParser().parseFromString(renderToString(createElement(More)), 'text/html')
+    const more = renderMoreDocument()
     // #2779: страница `/more` без JS несёт тот же набор, что лист «Ещё»: пункты дока
     // и все переходы листа внутри сайта (действия и внешние ссылки требуют приложения).
     const { BOTTOM_DOCK_MORE_MENU_SECTIONS } = require('@/components/layout/bottomDockModel')
@@ -113,7 +123,7 @@ describe('dock «Quests» href follows the interface locale (#3217)', () => {
     mockPath = opts.path
     const doc = new DOMParser().parseFromString(renderToString(createElement(Dock)), 'text/html')
     const quests = doc.querySelector('[data-testid="footer-item-quests"]')!
-    const more = new DOMParser().parseFromString(renderToString(createElement(More)), 'text/html')
+    const more = renderMoreDocument()
     return { href: quests.getAttribute('href'), active: quests.getAttribute('aria-current'), moreHrefs: [...more.querySelectorAll('a')].map(a => a.getAttribute('href')) }
   }
 
