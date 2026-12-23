@@ -141,6 +141,9 @@
     "scripts/minsk-traktorny-quest-data.js": [
       "intro|minsk-traktorny||story|три"
     ],
+    "scripts/nicosia-venetian-star-quest-data.js": [
+      "intro|nicosia-venetian-star||story|венец"
+    ],
     "scripts/novogrudok-quest-data.js": [
       "intro|novogrudok-crown||story|белая",
       "intro|novogrudok-crown||story|бело"

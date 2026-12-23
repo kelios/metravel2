@@ -455,6 +455,9 @@ const QUESTS = [
     { questId: 'sharjah-fort-from-memory', dir: 'sharjahFortFromMemory', finaleId: 417 },
     { questId: 'luxor-sphinx-avenue', dir: 'luxorSphinxAvenue', finaleId: 422 },
     { questId: 'dubai-deira-merchant-chest', dir: 'dubaiDeiraMerchantChest', finaleId: 423 },
+    // Дозаливка H9 исключением (#5395): finaleId сверен по тексту финала 23.12.2026.
+    { questId: 'limassol-white-paint', dir: 'limassolWhitePaint', finaleId: 438 },
+    { questId: 'nicosia-venetian-star', dir: 'nicosiaVenetianStar', finaleId: 439 },
     // Волна H8 (#3759): finaleId сверен по тексту финала 22–23.12.2026.
     { questId: 'fethiye-telmessos-tombs', dir: 'fethiyeTelmessosTombs', finaleId: 419 },
     { questId: 'marmaris-castle-old-town', dir: 'marmarisCastleOldTown', finaleId: 425 },
