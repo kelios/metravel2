@@ -19,6 +19,14 @@ const {
   checkShortSubstring,
   describeShare,
   evaluateRoute,
+  extractRouteDistanceClaims,
+  distanceRoutePoints,
+  distanceExceptionFingerprint,
+  readRoutedDistance,
+  createDistanceRouter,
+  checkRouteTextDistance,
+  auditDistanceQuest,
+  runDistanceAudit,
   loadRouteAllow,
   loadShareAllow,
   parseArgs,
@@ -309,11 +317,120 @@ describe('evaluateRoute', () => {
   it('scripts/quest-route-allow.json: каждая запись — вердикт с причиной', () => {
     const allow = loadRouteAllow()
     for (const [key, reason] of Object.entries(allow)) {
-      expect(key).toMatch(/^[a-z0-9-]+\|(order|budget)$/)
+      expect(key).toMatch(/^[a-z0-9-]+\|(order|budget|distance)$/)
       expect(String(reason).length).toBeGreaterThan(40)
     }
   })
 })
+
+describe('#5335 server route length vs explicit whole-walk claim', () => {
+  const walking = (story: string, tags: string[] | Record<string, boolean> = []) => quest([
+    step('a', { lat: 53.9, lng: 27.5 }), step('b', { lat: 53.91, lng: 27.51 }),
+    step('c', { lat: 53.92, lng: 27.52, point_role: 'optional' }),
+  ], { intro: { story }, meta: { tags } });
+  const route = (distance: number) => ({ provider: 'ors', is_optimal: true, warnings: [], distance_m: distance,
+    geometry: [[27.5, 53.9], [27.51, 53.91], [27.52, 53.92]] });
+
+  it.each([
+    ['Маршрут около трёх километров.', 3000, 3000], ['Путь — около двух километров.', 2000, 2000],
+    ['Маршрут 2,5–3 км.', 2500, 3000], ['Маршрут от двух до трех километров.', 2000, 3000],
+    ['Пройдём около двух с половиной километров.', 2500, 2500], ['Маршрут ~1.5 км.', 1500, 1500],
+    ['Маршрут менее 2 км.', null, 2000],
+    ['Пройдём около четырёх километров от Гаяне до Рипсиме.', 4000, 4000],
+    ['Маршрут пешком 900 м.', 900, 900], ['Маршрут 1 200 м.', 1200, 1200],
+    ['Маршрут 800 м – 1,2 км.', 800, 1200], ['Маршрут 1 200 метров.', 1200, 1200],
+  ])('extracts declared whole route: %s', (text, minM, maxM) => {
+    expect(extractRouteDistanceClaims(text)).toEqual([expect.objectContaining({ minM, maxM })]);
+  });
+  it.each(['Город стоит в 5 км от озера.', 'Маршрут начинается в 2 км от вокзала.', 'Фонтан находится в 2 километрах от ратуши.'])
+  ('ignores non-total distance: %s', (text) => expect(extractRouteDistanceClaims(text)).toEqual([]));
+
+  it('does not misread chained legs as total length, or a later leg after an explicit total', () => {
+    expect(extractRouteDistanceClaims('От станции пройдём 1 км до ратуши, затем ещё 2 км до финиша')).toEqual([]);
+    expect(extractRouteDistanceClaims('Весь маршрут — около трех км, от ратуши до парка 1 км')).toEqual([
+      expect.objectContaining({ minM: 3000, maxM: 3000 }),
+    ]);
+  });
+  it('detects recorded Gori/Vagharshapat drift and Telavi control without straight-line substitute', async () => {
+    for (const [story, distance, expected] of [['Маршрут около одного километра.', 1472, false],
+      ['Маршрут около трёх километров.', 6287, false], ['Маршрут около трёх километров.', 3012, true]] as const) {
+      const routeDistance = jest.fn(async () => readRoutedDistance(route(distance)));
+      const result = await checkRouteTextDistance(walking(story), { routeDistance });
+      expect(result.ok).toBe(expected); expect(result.detail).toContain(`${distance} м`);
+      expect(routeDistance).toHaveBeenCalledTimes(1);
+    }
+  });
+  it('skip is explicit for offline, other transport, no claim or reviewed exception', async () => {
+    const routeDistance = jest.fn(async () => 3012);
+    const q = walking('Маршрут около трёх километров.');
+    expect(await checkRouteTextDistance(q, { offline: true, routeDistance })).toMatchObject({ ok: null, reason: 'offline' });
+    expect(await checkRouteTextDistance(walking('Маршрут 3 км.', { velo: true }), { routeDistance })).toMatchObject({ ok: null, reason: 'transport' });
+    expect(await checkRouteTextDistance(walking('Город в 3 км от моря.'), { routeDistance })).toMatchObject({ ok: null, reason: 'no-claim' });
+    expect(await checkRouteTextDistance(q, { routeDistance, allow: { [`${q.quest_id}|distance`]: `sha256:${distanceExceptionFingerprint(q)} #5334 reviewed exception` } })).toMatchObject({ ok: null, reason: 'allow' });
+    expect(await checkRouteTextDistance(walking('Маршрут 3 км.', { roadtrip: true }), { routeDistance })).toMatchObject({ ok: null, reason: 'ambiguous-mode' });
+    expect(await checkRouteTextDistance({ ...q, quest_id: 'hel-jurata-amber' }, { routeDistance })).toMatchObject({ ok: null, reason: 'transport' });
+    const allow = { [`${q.quest_id}|distance`]: `sha256:${distanceExceptionFingerprint(q)} #5334 reviewed exception` };
+    expect(await checkRouteTextDistance({ ...q, intro: { story: 'Маршрут около четырёх километров.' } }, { routeDistance, allow })).toMatchObject({ ok: false, detail: expect.stringContaining('устарело') });
+    expect(await checkRouteTextDistance({ ...q, steps: [...q.steps.slice(0, 2), step('changed', { lat: 54, lng: 28 })] }, { routeDistance, allow })).toMatchObject({ ok: false, detail: expect.stringContaining('устарело') });
+    expect(routeDistance).not.toHaveBeenCalled();
+  });
+  it('keeps source point order, optional stops and explicit loop; rejects invalid coordinates', () => {
+    const line = walking('Маршрут 3 км.');
+    expect(distanceRoutePoints(line)).toEqual([{ lat: 53.9, lng: 27.5 }, { lat: 53.91, lng: 27.51 }, { lat: 53.92, lng: 27.52 }]);
+    const loop = walking('Маршрут 3 км.', ['circular']);
+    expect(distanceRoutePoints(loop)).toEqual([...distanceRoutePoints(line), { lat: 53.9, lng: 27.5 }]);
+    expect(() => distanceRoutePoints({ ...line, steps: [...line.steps, step('invalid', { lat: 0, lng: 0 })] })).toThrow(/некорректные точки/);
+  });
+  it.each([{ provider: 'direct' }, { is_optimal: false }, { warnings: ['unverified'] }, { distance_m: 0 }, { geometry: [[0, 91], [0, 0]] }])
+  ('refuses degraded or malformed routing evidence %j', (delta) => expect(() => readRoutedDistance({ ...route(3000), ...delta })).toThrow(/не подтвердил/));
+  it('published census uses authoritative catalog tags despite guest bundle missing tags; no route unless explicitly requested', async () => {
+    const bundle = walking('Маршрут 3 км.');
+    const loadBundle = jest.fn(async () => ({ ...bundle, meta: undefined }));
+    const routeDistance = jest.fn(async (q: ReturnType<typeof walking>) => { expect(distanceRoutePoints(q)).toHaveLength(4); return 3000 });
+    const row = { quest_id: bundle.quest_id, tags: { loop: true } };
+    await expect(auditDistanceQuest({ ...row, tags: { bike: true } }, { loadBundle, routeDistance, verify: true }))
+      .resolves.toMatchObject({ ok: null, reason: 'transport' });
+    expect(loadBundle).not.toHaveBeenCalled();
+    await expect(auditDistanceQuest(row, { loadBundle, routeDistance })).resolves.toMatchObject({ ok: null, reason: 'offline' });
+    expect(routeDistance).not.toHaveBeenCalled();
+    await expect(auditDistanceQuest(row, { loadBundle, routeDistance, verify: true })).resolves.toMatchObject({ ok: true, requested: true });
+    expect(routeDistance).toHaveBeenCalledTimes(1);
+    await expect(auditDistanceQuest({ quest_id: row.quest_id }, { loadBundle, routeDistance, verify: true })).rejects.toThrow(/теги каталога/);
+    expect(routeDistance).toHaveBeenCalledTimes(1);
+  });
+  it.each([429, 503, 'network', 'budget'])('stops entire verification wave at %s without more bundle GETs, but not on an ordinary mismatch', async (failure) => {
+    const catalog = [{ quest_id: 'a', tags: [] }, { quest_id: 'b', tags: [] }, { quest_id: 'c', tags: [] }];
+    const loadBundle = jest.fn(async (id: string) => {
+      if (failure === 'budget' && id === 'b') throw Object.assign(new Error('budget refused'), { code: 'PROD_BUDGET_REFUSED' });
+      return { ...walking('Маршрут 3 км.'), quest_id: id };
+    });
+    const fetchImpl = jest.fn(async () => {
+      if (fetchImpl.mock.calls.length === 1) return { ok: true, status: 200, json: async () => route(1000) };
+      if (failure === 'network') throw new TypeError('network unavailable');
+      return { ok: false, status: failure };
+    });
+    const routeDistance = createDistanceRouter('https://routing.invalid', { fetchImpl, now: () => 0, wait: async () => {} });
+    const counters = await runDistanceAudit(catalog, { loadBundle, routeDistance, allow: {}, verify: true, report: () => {} });
+    expect(counters).toMatchObject({ stopped: true, processed: 2, unprocessed: 1, failed: 2, requested: failure === 'budget' ? 1 : 2 });
+    expect(loadBundle.mock.calls.map(([id]) => id)).toEqual(['a', 'b']);
+    expect(fetchImpl).toHaveBeenCalledTimes(failure === 'budget' ? 1 : 2);
+  });
+
+  it('uses exact foot POST shape, serial 6.1s spacing and stops without retries on429', async () => {
+    let now = 0;
+    const starts: number[] = [];
+    const fetchImpl = jest.fn(async () => { starts.push(now); return starts.length === 3 ? { ok: false, status: 429 } : { ok: true, status: 200, json: async () => route(3012) }; });
+    const wait = jest.fn(async (ms: number) => { now += ms });
+    const routed = createDistanceRouter('https://routing.invalid', { fetchImpl, now: () => now, wait });
+    const q = walking('Маршрут около трёх километров.');
+    expect(await routed(q)).toBe(3012); expect(await routed(q)).toBe(3012);
+    expect(await checkRouteTextDistance(q, { routeDistance: routed })).toMatchObject({ ok: false, detail: expect.stringContaining('429') });
+    expect(await checkRouteTextDistance(q, { routeDistance: routed })).toMatchObject({ ok: false, detail: expect.stringContaining('лимит') });
+    expect(starts).toEqual([0, 6100, 12200]);
+    expect(fetchImpl).toHaveBeenCalledTimes(3);
+    expect(fetchImpl).toHaveBeenNthCalledWith(1, 'https://routing.invalid/api/routing/route/', expect.objectContaining({ method: 'POST', body: JSON.stringify({ points: distanceRoutePoints(q), transport_mode: 'foot' }) }));
+  });
+});
 
 describe('buildCommands — состав внешних гейтов', () => {
   const src = '.codex-temp/quests-plan/x/x-quest-data.js'

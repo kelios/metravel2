@@ -49,12 +49,19 @@
  */
 
 const fs = require('fs')
+const { createHash } = require('node:crypto')
 const path = require('path')
 const { spawnSync } = require('child_process')
 
-const { fetchQuestCatalog } = require('./lib/questBundles')
+const { fetchQuestCatalog, fetchQuestBundles } = require('./lib/questBundles')
+const { fetchJson } = require('./lib/fetchJson')
+const { getQuestIntro, getQuestSteps } = require('../utils/questStoryText')
+const { enabledQuestTags, normalizeQuestTags } = require('../utils/questTags')
+const { haversineMeters } = require('./quest-geocheck')
+require('./lib/prodLoadGate')
 const {
   parseCliArgs,
+  UsageError,
   parseCliTokens,
   requireNoBatchFailures,
   requireNonEmptySelection,
@@ -373,7 +380,7 @@ const TRANSPORT_TAGS = ['roadtrip', 'bike']
 const TRAIL_TAGS = ['hiking', 'mountain']
 const TRAIL_BUDGET = { route_m: 10000, leg_m: 5000 }
 
-/** Ключ `quest_id|order` или `quest_id|budget` → обоснование (вердикт пешей сверки). */
+/** Ключ `quest_id|order`, `quest_id|budget` или `quest_id|distance` → обоснование (вердикт пешей сверки). */
 function loadRouteAllow(allowPath = ROUTE_ALLOW_PATH) {
   return loadBaseline(path.resolve(process.cwd(), allowPath), ROUTE_ALLOW_CONTRACT_VERSION).known || {}
 }
@@ -407,16 +414,233 @@ function evaluateRoute(report, quests, allow = loadRouteAllow()) {
   return problems
 }
 
+// #5335: only explicit whole-route claims in the introductory text. Distances
+// to a landmark or in a game task are not the length of the player's walk.
+const DISTANCE_WORDS = {
+  один: 1, одного: 1, одна: 1, одной: 1, два: 2, двух: 2, две: 2, три: 3, трех: 3,
+  четыре: 4, четырех: 4, пять: 5, пяти: 5, шесть: 6, шести: 6, семь: 7, семи: 7,
+  восемь: 8, восьми: 8, девять: 9, девяти: 9, десять: 10, десяти: 10, полтора: 1.5, полутора: 1.5,
+  сто: 100, ста: 100, двести: 200, трехсот: 300, триста: 300, четыреста: 400,
+  пятьсот: 500, шестьсот: 600, семьсот: 700, восемьсот: 800, девятьсот: 900, тысяча: 1000, тысячи: 1000,
+}
+const DISTANCE_NUMBER = `(?:(?:[0-9]{1,3}(?:[ \u00a0\u202f][0-9]{3})+|[0-9]+)(?:[.,][0-9]+)?|(?:${Object.keys(DISTANCE_WORDS).sort((a, b) => b.length - a.length).join('|')})(?:\\s+с\\s+половиной)?)`
+const DISTANCE_UNIT = '(?:км|километр(?:а|ов)?|метр(?:а|ов)?|м)'
+const DISTANCE_PATTERN = new RegExp(`(?<![\\p{L}\\p{N}.,])(?:(около|примерно|приблизительно|порядка|почти|чуть\\s+(?:больше|меньше)|больше|меньше|более|менее|не\\s+(?:более|менее)|до|~|≈|≤|≥)\\s*)?(?:от\\s+)?(${DISTANCE_NUMBER})(?:\\s*(${DISTANCE_UNIT})?\\s*(?:[-–—]|до)\\s*(${DISTANCE_NUMBER}))?\\s*(${DISTANCE_UNIT})(?![\\p{L}])`, 'giu')
+const ROUTE_CONTEXT = /(?<![\p{L}])(?:маршрут[а-я]*|прогулк[а-я]*|путь|пути|длина\s+(?:пешком|маршрута)|пройд[её](?:м|шь)|пройти\s+нужно|пешком)(?![\p{L}])/giu
+const ONWARD_LEG = /(?<![\p{L}])(?:затем|потом|далее|после этого|еще)(?![\p{L}])/u
+
+function distanceNumber(raw, unit) {
+  const value = raw.toLowerCase().replace(/ё/g, 'е')
+  const numeric = value.replace(/[ \u00a0\u202f]/g, '')
+  let amount
+  if (/^\d+(?:[.,]\d+)?$/.test(numeric)) amount = Number(numeric.replace(',', '.'))
+  else {
+    const half = /\s+с\s+половиной$/.test(value)
+    const word = DISTANCE_WORDS[value.replace(/\s+с\s+половиной$/, '')]
+    amount = word == null ? NaN : word + (half ? 0.5 : 0)
+  }
+  return amount * (unit === 'км' || unit.startsWith('километр') ? 1000 : 1)
+}
+
+function extractRouteDistanceClaims(text) {
+  const claims = []
+  // Periods inside decimal numbers belong to the same sentence.
+  for (const sentence of String(text || '').toLowerCase().replace(/ё/g, 'е').split(/[\n!?;]+|(?<!\d)\.|\.(?!\d)/u)) {
+    let usedContext = -1
+    for (const match of sentence.matchAll(DISTANCE_PATTERN)) {
+      const before = sentence.slice(0, match.index), after = sentence.slice(match.index + match[0].length)
+      const context = [...before.matchAll(ROUTE_CONTEXT)].at(-1)
+      if (!context || context.index <= usedContext || before.length - (context.index + context[0].length) > 120) continue
+      const lead = before.slice(context.index + context[0].length)
+      // A sequence of leg directions is not an explicit total. A consumed
+      // route context may not be reused to turn the next leg into a total.
+      if (ONWARD_LEG.test(lead) || (/^пройд|^пройти/u.test(context[0]) && ONWARD_LEG.test(after))) continue
+      if (/^\s*от\s+[\p{L}]/u.test(after) && !/^\s*от.{1,120}\sдо\s/u.test(after)) continue
+      if (/(?<![\p{L}])(?:перегон|участок)(?![\p{L}])/u.test(lead) || /(?:^|\s)в\s*$/u.test(before) && /^\s*от/u.test(after)) continue
+      const first = distanceNumber(match[2], match[3] || match[5]), second = match[4] ? distanceNumber(match[4], match[5]) : first
+      if (!Number.isFinite(first) || !Number.isFinite(second) || first <= 0 || second < first) continue
+      const qualifier = match[1] || ''
+      const upperOnly = /^(?:меньше|менее|чуть\s+меньше|не\s+более|до|≤)$/.test(qualifier)
+      const lowerOnly = /^(?:больше|более|чуть\s+больше|не\s+менее|≥)$/.test(qualifier)
+      const approximate = /^(?:около|примерно|приблизительно|порядка|почти|~|≈|чуть)/.test(qualifier)
+      claims.push({ text: match[0], minM: upperOnly ? null : first, maxM: lowerOnly ? null : second,
+        toleranceM: Math.max(approximate ? 200 : 100, Math.round(second * (approximate ? 0.15 : 0.1))) })
+      usedContext = context.index
+    }
+  }
+  return claims
+}
+
+function introDistanceStory(quest) {
+  const intro = getQuestIntro(quest) || getQuestSteps(quest).find((step) => step.is_intro)
+  return String(intro?.story || '')
+}
+
+function distanceClaimsOf(quest) {
+  return extractRouteDistanceClaims(introDistanceStory(quest))
+}
+
+function distanceRouteTags(quest) {
+  return enabledQuestTags(quest.meta?.tags ?? quest.tags).map((tag) => tag.trim().toLowerCase())
+}
+
+function distanceQuestMode(quest) {
+  const tags = distanceRouteTags(quest)
+  if (quest.quest_id === 'hel-jurata-amber' || tags.some((tag) => tag === 'bike' || tag === 'velo')) return 'transport'
+  // A roadtrip tag can be thematic rather than a drive. Do not duplicate the
+  // runtime presentation heuristic or silently classify it as a non-walk.
+  if (tags.includes('roadtrip')) return 'ambiguous-mode'
+  return 'foot'
+}
+
+function distanceRoutePoints(quest) {
+  const points = getQuestSteps(quest).filter((step) => !step.is_intro).map(({ lat, lng }) => ({ lat, lng }))
+  if (points.length < 2 || points.some(({ lat, lng }) => !Number.isFinite(lat) || !Number.isFinite(lng) ||
+      Math.abs(lat) > 90 || Math.abs(lng) > 180 || (lat === 0 && lng === 0))) throw new Error('некорректные точки маршрута')
+  if (points.length >= 3 && distanceRouteTags(quest).some((tag) => tag === 'loop' || tag === 'circular')) {
+    const first = points[0], last = points.at(-1)
+    if (haversineMeters(first.lat, first.lng, last.lat, last.lng) > 50) points.push({ ...first })
+  }
+  return points
+}
+
+function distanceExceptionFingerprint(quest) {
+  return createHash('sha256').update(JSON.stringify({ questId: quest.quest_id, story: introDistanceStory(quest),
+    points: distanceRoutePoints(quest) })).digest('hex')
+}
+
+function readRoutedDistance(data) {
+  if (!data || typeof data.provider !== 'string' || !data.provider || data.provider === 'direct' || data.is_optimal !== true ||
+      !Array.isArray(data.warnings) || data.warnings.length || !Number.isFinite(data.distance_m) || data.distance_m <= 0 ||
+      !Array.isArray(data.geometry) || data.geometry.length < 2 || data.geometry.some((point) => !Array.isArray(point) || point.length !== 2 ||
+        !Number.isFinite(point[0]) || !Number.isFinite(point[1]) || Math.abs(point[0]) > 180 || Math.abs(point[1]) > 90)) {
+    throw new Error('сервер не подтвердил проложенный пеший маршрут')
+  }
+  return data.distance_m
+}
+
+class DistanceAuditStopped extends Error {
+  constructor(message) { super(message); this.code = 'DISTANCE_AUDIT_STOP' }
+}
+
+function shouldStopDistanceAudit(error) {
+  return error?.code === 'DISTANCE_AUDIT_STOP' || error?.code === 'PROD_BUDGET_REFUSED' ||
+    error?.statusCode === 429 || Number(error?.statusCode) >= 500 || error?.retryable === true
+}
+
+/** One route request per 6.1 sec, sequential; under 10/min leaves half the anonymous budget free. */
+function createDistanceRouter(apiUrl, { fetchImpl = fetch, now = Date.now, wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms)) } = {}) {
+  let next = 0
+  let stopped = false
+  return async (quest) => {
+    if (stopped) throw new DistanceAuditStopped('лимит или недоступность маршрутизатора: дальнейшие запросы прекращены')
+    const points = distanceRoutePoints(quest)
+    await wait(Math.max(0, next - now()))
+    next = now() + 6100
+    let response
+    try {
+      response = await fetchImpl(`${apiUrl.replace(/\/+$/, '')}/api/routing/route/`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'User-Agent': USER_AGENT },
+        body: JSON.stringify({ points, transport_mode: 'foot' }), signal: AbortSignal.timeout(30000),
+      })
+    } catch (error) {
+      stopped = true
+      throw new DistanceAuditStopped(`маршрутизатор недоступен: ${error.message}`)
+    }
+    if (response.status === 429 || response.status >= 500) {
+      stopped = true
+      throw new DistanceAuditStopped(`маршрутизатор HTTP ${response.status}`)
+    }
+    if (!response.ok) throw new Error(`маршрутизатор HTTP ${response.status}`)
+    let data
+    try { data = await response.json() } catch (error) {
+      stopped = true
+      throw new DistanceAuditStopped(`маршрутизатор не вернул JSON: ${error.message}`)
+    }
+    return readRoutedDistance(data)
+  }
+}
+
+async function checkRouteTextDistance(quest, { offline = false, routeDistance, allow = {} } = {}) {
+  const mode = distanceQuestMode(quest)
+  if (mode !== 'foot') return { ok: null, reason: mode, detail: mode === 'transport' ? 'не пеший маршрут целиком' : 'roadtrip: требуется ручная сверка пешего режима карты' }
+  const claims = distanceClaimsOf(quest)
+  const exception = allow[`${quest.quest_id}|distance`]
+  if (exception !== undefined) {
+    const expected = typeof exception === 'string' && /^sha256:([a-f0-9]{64})\s+/.exec(exception)?.[1]
+    try {
+      if (!expected || expected !== distanceExceptionFingerprint(quest)) throw new Error('вступление или маршрут изменились')
+      return { ok: null, reason: 'allow', claims, detail: `исключение: ${exception.slice(72)}` }
+    } catch {
+      return { ok: false, detail: 'исключение длины устарело или не подтверждено; нужна новая сверка' }
+    }
+  }
+  if (!claims.length) return { ok: null, reason: 'no-claim', detail: 'нет однозначного обещания общей длины во вступлении' }
+  if (offline) return { ok: null, reason: 'offline', claims, detail: `текст «${claims.map((c) => c.text).join('»; «')}»; нужен серверный пеший маршрут (без сети/scan-only)` }
+  try {
+    const distance = await routeDistance(quest)
+    if (!Number.isFinite(distance) || distance <= 0) throw new Error('сервер не подтвердил проложенный пеший маршрут')
+    const drift = claims.filter(({ minM, maxM, toleranceM }) =>
+      (minM !== null && distance < minM - toleranceM) || (maxM !== null && distance > maxM + toleranceM))
+    const detail = `текст «${claims.map((c) => c.text).join('»; «')}»; пеший сервер ${Math.round(distance)} м; допуск ${claims.map((c) => c.toleranceM).join('/')} м`
+    return { ok: drift.length === 0, detail, distance, claims }
+  } catch (error) {
+    return { ok: false, stopAudit: shouldStopDistanceAudit(error), detail: `сверка длины не выполнена: ${error.message}` }
+  }
+}
+
+/** The catalog—not guest detail—is authoritative for transport/loop tags. */
+async function auditDistanceQuest(row, { loadBundle, routeDistance, allow, verify = false }) {
+  const id = row.quest_id
+  if (!Object.prototype.hasOwnProperty.call(row, 'tags') || normalizeQuestTags(row.tags) === null) throw new Error('теги каталога недоступны')
+  const mode = distanceQuestMode({ quest_id: id, tags: row.tags })
+  if (mode !== 'foot') return { ok: null, reason: mode, detail: mode === 'transport' ? 'не пеший маршрут целиком' : 'roadtrip: требуется ручная сверка пешего режима карты' }
+  const bundle = await loadBundle(id)
+  if (bundle?.quest_id !== id) throw new Error('идентификатор бандла не совпал')
+  const quest = { ...bundle, tags: row.tags, meta: { ...bundle.meta, tags: row.tags } }
+  const census = await checkRouteTextDistance(quest, { offline: true, allow })
+  if (verify && census.reason === 'offline') return { ...await checkRouteTextDistance(quest, { routeDistance, allow }), requested: true }
+  return census
+}
+
+async function runDistanceAudit(catalog, { loadBundle, routeDistance, allow, verify = false, limit = 10, report = console.log }) {
+  const ids = catalog.map((row) => row.quest_id)
+  if (ids.some((id) => typeof id !== 'string' || !id) || new Set(ids).size !== ids.length) throw new Error('неполный или неоднозначный каталог квестов')
+  const counters = { matched: 0, failed: 0, transport: 0, 'ambiguous-mode': 0, 'no-claim': 0, allow: 0, offline: 0, requested: 0,
+    processed: 0, unprocessed: ids.length, stopped: false }
+  for (const row of catalog) {
+    const id = row.quest_id
+    counters.processed++
+    counters.unprocessed--
+    try {
+      const result = await auditDistanceQuest(row, { loadBundle, routeDistance, allow, verify: verify && counters.requested < limit })
+      if (result.requested) counters.requested++
+      if (result.ok === false) counters.failed++; else if (result.ok === null) counters[result.reason]++; else counters.matched++
+      report(`${result.ok === null ? 'SKIP' : result.ok ? 'ok' : 'FAIL'} :: ${id} :: ${result.detail}`)
+      if (result.stopAudit) { counters.stopped = true; break }
+    } catch (error) {
+      counters.failed++
+      report(`FAIL :: ${id} :: бандл недоступен: ${error.message}`)
+      if (verify && shouldStopDistanceAudit(error)) { counters.stopped = true; break }
+    }
+  }
+  return counters
+}
+
 // ===================== CLI =====================
 
 const USAGE = `Все гейты data-файла квеста одним прогоном
 
 Usage:
+  node scripts/quest-gates.js --audit-published-distance [--verify-routes --route-check-limit <N>] [--api-url <url>]
   node scripts/quest-gates.js --source <file> [--offline] [--max-route-m <m>] [--max-leg-m <m>] [--backtrack-m <m>] [--api-url <url>]
 
 Options:
   --source <file>       data-файл квеста (scripts/ или .codex-temp/quests-plan/)
-  --offline             без сети: пропустить prod-drift и сверку alias с продом
+  --audit-published-distance  census всех опубликованных пеших квестов, без маршрутизатора по умолчанию
+  --verify-routes       явно сверить найденные обещания с сервером (не более 10/min)
+  --route-check-limit <N>  предел запросов текущей серии (по умолчанию 10)
+  --offline             без сети: пропустить prod-drift, сверку alias и серверную длину
   --max-route-m <m>     бюджет суммы перегонов (по умолчанию 4000; зима 3500, детские по сетке)
   --max-leg-m <m>       бюджет одного перегона (по умолчанию 1200)
   --backtrack-m <m>     порог возврата для quest-geocheck (по умолчанию 150)
@@ -429,12 +653,16 @@ const CLI_SPEC = {
   name: 'quest-gates',
   usage: USAGE,
   selection: 'quests',
+  modes: { flags: ['source', 'audit-published-distance'] },
   flags: {
-    source: { type: 'string', required: true, valueName: 'a data file' },
-    offline: { type: 'boolean' },
-    'max-route-m': { type: 'int', min: 1 },
-    'max-leg-m': { type: 'int', min: 1 },
-    'backtrack-m': { type: 'int', min: 1 },
+    source: { type: 'string', valueName: 'a data file' },
+    'audit-published-distance': { type: 'boolean' },
+    'verify-routes': { type: 'boolean', requiresMode: 'audit-published-distance' },
+    'route-check-limit': { type: 'int', min: 1, requiresMode: 'audit-published-distance' },
+    offline: { type: 'boolean', requiresMode: 'source' },
+    'max-route-m': { type: 'int', min: 1, requiresMode: 'source' },
+    'max-leg-m': { type: 'int', min: 1, requiresMode: 'source' },
+    'backtrack-m': { type: 'int', min: 1, requiresMode: 'source' },
     'api-url': { type: 'string', default: DEFAULT_API, stripTrailingSlash: true },
   },
 }
@@ -453,6 +681,26 @@ function tail(text, lines) {
 
 async function main() {
   const args = parseCliArgs(process.argv, CLI_SPEC)
+  if (args.auditPublishedDistance) {
+    if (args.routeCheckLimit && !args.verifyRoutes) throw new UsageError('--route-check-limit requires --verify-routes')
+    const catalog = await fetchQuestCatalog(args.apiUrl, USER_AGENT, { pageSize: 200 })
+    requireNonEmptySelection(catalog, { what: 'опубликованных квестов' })
+    const routeDistance = createDistanceRouter(args.apiUrl), allow = loadRouteAllow()
+    const counters = await runDistanceAudit(catalog, {
+      // Verification is a single guarded request for each bundle, without the
+      // inventory helper's normal transient HTTP retries. Stop an unhealthy wave.
+      loadBundle: args.verifyRoutes
+        ? (id) => fetchJson(`${args.apiUrl}/api/quests/by-quest-id/${encodeURIComponent(id)}/`, { userAgent: USER_AGENT, attempts: 1 })
+        : async (id) => (await fetchQuestBundles(args.apiUrl, id, USER_AGENT))[0],
+      routeDistance, allow, verify: args.verifyRoutes, limit: args.routeCheckLimit || 10,
+    })
+    console.log(`distance-audit: каталог ${catalog.length}; ${JSON.stringify(counters)}`)
+    // Census is an explicit read-only inventory; a requested verification that
+    // leaves promised distances unchecked must never report successful completion.
+    const failed = counters.failed + (args.verifyRoutes ? counters.offline + counters['ambiguous-mode'] + counters.unprocessed : 0)
+    requireNoBatchFailures(failed, { total: catalog.length, message: `расхождений/непроверенных ${failed}` })
+    return
+  }
   const source = args.source
   if (!fs.existsSync(path.resolve(source))) throw new Error(`нет файла ${source}`)
   const quests = requireNonEmptySelection(loadQuests(source), {
@@ -508,7 +756,10 @@ async function main() {
   }
 
   const shareAllow = loadShareAllow()
+  const routeDistance = createDistanceRouter(args.apiUrl), distanceAllow = loadRouteAllow()
   for (const quest of quests) {
+    const distance = await checkRouteTextDistance(quest, { offline: args.offline, routeDistance, allow: distanceAllow })
+    report(`${quest.quest_id}: длина во вступлении`, distance.ok, distance.detail)
     const leaks = checkSelfLeak(quest)
     report(`${quest.quest_id}: самоутечка в story/task`, leaks.length === 0,
       leaks.map((f) => `${f.step_id} «${f.answer}» в ${f.where}`).join('; '))
@@ -530,7 +781,8 @@ async function main() {
   }
 
   const failed = results.filter((r) => r.ok === false).length
-  console.log(`\nquest-gates: ${results.length - failed} из ${results.length} зелёные${failed ? `, красных ${failed}` : ''}.`)
+  const skipped = results.filter((r) => r.ok === null).length
+  console.log(`\nquest-gates: ${results.length - failed - skipped} из ${results.length} зелёные${failed ? `, красных ${failed}` : ''}${skipped ? `, пропущено ${skipped}` : ''}.`)
   requireNoBatchFailures(failed, { total: results.length, message: `красных гейтов: ${failed}` })
 }
 
@@ -547,6 +799,14 @@ module.exports = {
   checkShortSubstring,
   describeShare,
   evaluateRoute,
+  extractRouteDistanceClaims,
+  distanceRoutePoints,
+  distanceExceptionFingerprint,
+  readRoutedDistance,
+  createDistanceRouter,
+  checkRouteTextDistance,
+  auditDistanceQuest,
+  runDistanceAudit,
   loadRouteAllow,
   loadShareAllow,
   parseArgs,
