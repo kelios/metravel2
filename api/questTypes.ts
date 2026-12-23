@@ -181,6 +181,11 @@ export type ApiQuestMeta = {
      * `utils/mediaPlaceholderIndex.ts`.
      */
     media?: ApiQuestMediaGroup | null;
+    /**
+     * Only on `GET /api/quests/?verified_route=1`. `null` is confirmed unknown.
+     * Absent means this response did not ask. Never inferred from coordinates.
+     */
+    verified_route?: unknown;
 } & ApiQuestRatingSnapshot;
 
 /** Полный бандл квеста */

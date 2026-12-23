@@ -17,6 +17,8 @@ import { translate as i18nT } from '@/i18n'
 import { webTitleRef } from '@/utils/webProps'
 import { getQuestsSidebarStyles, type QuestsSidebarStyles } from './QuestsSidebar.styles';
 import { getQuestCatalogSidebarGeometry } from './QuestsStyleMetrics';
+import QuestsVerifiedRouteFilter from './QuestsVerifiedRouteFilter';
+import { EMPTY_VERIFIED_ROUTE_FILTER, type VerifiedRouteFilter } from '@/utils/questVerifiedRoute';
 
 const EMPTY_THEMES: QuestThemeEntry[] = [];
 
@@ -220,6 +222,9 @@ type QuestsSidebarProps = {
     onToggleCountryGroup: (code: string) => void;
     onToggleAllCountryGroups: () => void;
     onCloseDrawer?: () => void;
+    /** Confirmed length and obstacles. Unknown values stay out of an active chip. */
+    routeFilter?: VerifiedRouteFilter;
+    onRouteFilterChange?: (next: VerifiedRouteFilter) => void;
 };
 
 function QuestsSidebar({
@@ -249,6 +254,8 @@ function QuestsSidebar({
     onToggleCountryGroup,
     onToggleAllCountryGroups,
     onCloseDrawer,
+    routeFilter = EMPTY_VERIFIED_ROUTE_FILTER,
+    onRouteFilterChange,
 }: QuestsSidebarProps) {
     const styles = useMemo(() => getQuestsSidebarStyles(colors, screenWidth), [colors, screenWidth]);
     const { overlay: isMobile } = getQuestCatalogSidebarGeometry(screenWidth);
@@ -377,6 +384,7 @@ function QuestsSidebar({
                 showsVerticalScrollIndicator
                 testID="quests-sidebar-scroll"
             >
+                <QuestsVerifiedRouteFilter filter={routeFilter} onChange={onRouteFilterChange} />
                 {(reviewedQuestCount > 0 || isReviewedSelected) && (
                     <SidebarFilterRow
                         styles={styles}

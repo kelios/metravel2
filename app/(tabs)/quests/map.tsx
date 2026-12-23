@@ -22,6 +22,7 @@ import { createMapStructuredData } from '@/utils/discoverySeo';
 import { buildQuestPath } from '@/utils/routePaths';
 import Map from '@/components/MapPage/Map';
 import { translate as i18nT } from '@/i18n'
+import { verifiedRouteSummary } from '@/utils/questVerifiedRoute'
 import { staticRouteMetadata } from '@/utils/seoRoutes/routeMetadata'
 import QuestPublicPageFrame from '@/components/quests/QuestPublicPageFrame';
 import { QuestPageColumns } from '@/components/quests/QuestPageColumns';
@@ -78,6 +79,7 @@ type Point = {
         tags?: string[];
         petFriendly?: boolean;
         cover?: string;
+        verifiedRouteSummary?: string;
     };
 };
 
@@ -124,6 +126,7 @@ export default function QuestsMapScreen() {
                         tags: m.tags,
                         petFriendly: m.petFriendly,
                         cover: coverUri || undefined,
+                        verifiedRouteSummary: verifiedRouteSummary(m.verifiedRoute) || undefined,
                     },
                 };
             });

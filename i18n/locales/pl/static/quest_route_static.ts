@@ -1,0 +1,18 @@
+export const questRouteStaticResources = {
+  section: 'Sprawdzona trasa',
+  lengthLabel: 'Długość',
+  lengthTo5: 'Do 5 km',
+  lengthFrom20: 'Od 20 km',
+  modeLabel: 'Jak się idzie',
+  modeWalk: 'Pieszo',
+  modeBike: 'Rowerem',
+  modeMixed: 'Pieszo i rowerem',
+  obstaclesLabel: 'Przeszkody',
+  stairsYes: 'Są schody',
+  stairsNo: 'Bez schodów',
+  steepYes: 'Strome nachylenie',
+  steepNo: 'Bez stromego nachylenia',
+  stepFreeYes: 'Bez stopni',
+  stepFreeNo: 'Są stopnie',
+  distanceWithMode: '{{distance}} · {{mode}}',
+} as const

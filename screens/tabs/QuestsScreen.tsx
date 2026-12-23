@@ -21,6 +21,12 @@ import { useBreakpoints } from '@/hooks/useResponsive';
 import { useQuestCatalogResponsiveModel } from '@/hooks/useQuestCatalogResponsiveModel';
 import { useTheme, useThemedColors } from '@/hooks/useTheme';
 import { useQuestsList } from '@/hooks/useQuestsApi';
+import {
+    applyVerifiedRouteFilter,
+    EMPTY_VERIFIED_ROUTE_FILTER,
+    verifiedRouteFilterActive,
+    type VerifiedRouteFilter,
+} from '@/utils/questVerifiedRoute';
 import { useHydrationReady } from '@/hooks/useHydrationReady';
 import { useQuestReturnVisit } from '@/hooks/useQuestReturnVisit';
 import { useQuestReviewPrompt } from '@/hooks/useQuestReviewPrompt';
@@ -159,6 +165,7 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
     const [describeLocation, setDescribeLocation] = useState<((accuracyMeters: number | null | undefined) => string) | null>(null);
     const nearbyRadiusKm = DEFAULT_NEARBY_RADIUS_KM;
     const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
+    const [routeFilter, setRouteFilter] = useState<VerifiedRouteFilter>(EMPTY_VERIFIED_ROUTE_FILTER);
     const closeFilterDrawer = useCallback(() => setFilterDrawerOpen(false), []);
     const { viewMode, setViewMode: handleSetViewMode, toggleViewMode: handleToggleViewMode, applyUrlView } =
         useQuestCatalogViewMode(isFocused, closeFilterDrawer);
@@ -179,12 +186,16 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
     // (no reflow of seeded cards — CLS 0.14 on /quests@1440 under SSR).
     const hydrationReady = useHydrationReady();
     const dataLoaded = hydrationReady && !questsLoading;
-    const reviewedQuests = useMemo(() => filterReviewedQuests(ALL_QUESTS), [ALL_QUESTS]);
+    const catalogQuests = useMemo(
+        () => applyVerifiedRouteFilter(ALL_QUESTS, routeFilter),
+        [ALL_QUESTS, routeFilter],
+    );
+    const reviewedQuests = useMemo(() => filterReviewedQuests(catalogQuests), [catalogQuests]);
     // Личные срезы «Пройденные»/«Не пройденные» (#1791) — один связный концерн
     // со своей авторизационной границей, поэтому он живёт отдельным хуком.
-    const personalSlices = useQuestPersonalSlices(ALL_QUESTS);
-    const cityCatalog = useMemo(() => buildQuestCityCatalog<QuestMeta>(ALL_QUESTS), [ALL_QUESTS]);
-    const searchResult = useQuestCatalogSearchResult(ALL_QUESTS, cityCatalog.canonicalCityIdById, searchTerm, dataLoaded);
+    const personalSlices = useQuestPersonalSlices(catalogQuests);
+    const cityCatalog = useMemo(() => buildQuestCityCatalog<QuestMeta>(catalogQuests), [catalogQuests]);
+    const searchResult = useQuestCatalogSearchResult(catalogQuests, cityCatalog.canonicalCityIdById, searchTerm, dataLoaded);
     const searchApproximate = Boolean(searchResult?.approximate);
     const catalogSettled = dataLoaded && !searchResult?.pending; // #3379: список и карта ждут движок поиска
     const CITIES = cityCatalog.cities;
@@ -286,6 +297,7 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
     }, [geoRequesting, handleSelectCity]);
 
     const handleResetFilters = useCallback(async () => {
+        setRouteFilter(EMPTY_VERIFIED_ROUTE_FILTER);
         await handleSelectCity(ALL_QUESTS_ID);
     }, [handleSelectCity]);
 
@@ -366,19 +378,19 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
     }, [placeId, setSelectionId, viewMode, nearbyRequestVersion]);
 
     // ── Derived data ──
-    const kidsQuests = useMemo(() => filterKidsQuests(ALL_QUESTS), [ALL_QUESTS]);
+    const kidsQuests = useMemo(() => filterKidsQuests(catalogQuests), [catalogQuests]);
     // Детские квесты — часть каталога своего города. Фильтр «Для детей»
     // даёт дополнительный срез, но не заменяет городскую группировку.
     // Велоквесты (тег `bike`) — такой же дополнительный срез каталога.
-    const bikeQuests = useMemo(() => filterBikeQuests(ALL_QUESTS), [ALL_QUESTS]);
+    const bikeQuests = useMemo(() => filterBikeQuests(catalogQuests), [catalogQuests]);
     // Тематические подборки (#2377): активные темы реестра (сезонные — в своём
     // окне дат), у которых есть хотя бы один квест. Пустая тема не рендерится.
     // Ручной выбор оформления сайта сразу открывает одноимённую подборку (#2409).
     const themeSlices = useMemo(
         () => getActiveQuestThemes(new Date(), activeSeasonalTheme)
-            .map((theme) => ({ theme, selectionId: toThemeSelectionId(theme.id), quests: filterQuestsByTheme(ALL_QUESTS, theme) }))
+            .map((theme) => ({ theme, selectionId: toThemeSelectionId(theme.id), quests: filterQuestsByTheme(catalogQuests, theme) }))
             .filter((slice) => slice.quests.length > 0),
-        [ALL_QUESTS, activeSeasonalTheme],
+        [catalogQuests, activeSeasonalTheme],
     );
     const themeEntries = useMemo(
         () => themeSlices.map(({ theme, selectionId }) => ({ id: theme.id, selectionId, label: theme.label, icon: theme.icon })),
@@ -386,20 +398,20 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
     );
 
     const nearbyQuests = useMemo(
-        () => (userLoc && ALL_QUESTS.length ? filterNearbyQuests(ALL_QUESTS, userLoc, nearbyRadiusKm) : null),
-        [userLoc, nearbyRadiusKm, ALL_QUESTS],
+        () => (userLoc && catalogQuests.length ? filterNearbyQuests(catalogQuests, userLoc, nearbyRadiusKm) : null),
+        [userLoc, nearbyRadiusKm, catalogQuests],
     );
     const nearbyCount = nearbyQuests?.length ?? null;
 
     // #3605: выдача — пересечение места, подборки и поиска (`questCatalogResults`).
     const placeQuests: (QuestMeta & { _distanceKm?: number })[] = useMemo(() => {
         // «Искать в этой области» — отдельный фильтр места, не «Рядом со мной».
-        if (activeMapAreaCenter) return filterQuestsByMapSearchArea(ALL_QUESTS, activeMapAreaCenter, nearbyRadiusKm);
-        if (placeId === ALL_QUESTS_ID) return ALL_QUESTS;
-        if (placeId === NEARBY_ID) return filterNearbyQuests(ALL_QUESTS, userLoc, nearbyRadiusKm);
+        if (activeMapAreaCenter) return filterQuestsByMapSearchArea(catalogQuests, activeMapAreaCenter, nearbyRadiusKm);
+        if (placeId === ALL_QUESTS_ID) return catalogQuests;
+        if (placeId === NEARBY_ID) return filterNearbyQuests(catalogQuests, userLoc, nearbyRadiusKm);
         if (selectedCountry) return selectedCountry.quests;
         return cityQuests[placeId] || EMPTY_QUESTS;
-    }, [placeId, selectedCountry, userLoc, nearbyRadiusKm, ALL_QUESTS, activeMapAreaCenter, cityQuests]);
+    }, [placeId, selectedCountry, userLoc, nearbyRadiusKm, catalogQuests, activeMapAreaCenter, cityQuests]);
     const sliceQuests = useMemo(() => {
         if (!sliceId) return null;
         if (sliceId === KIDS_FILTER_ID) return kidsQuests;
@@ -407,9 +419,9 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
         if (sliceId === REVIEWED_FILTER_ID) return reviewedQuests;
         // Сохранённый выбор темы вне её сезона всё равно отдаёт свои квесты:
         // окно дат прячет чип, а не ломает восстановленный срез.
-        if (selectedTheme) return themeSlices.find((slice) => slice.theme === selectedTheme)?.quests ?? filterQuestsByTheme(ALL_QUESTS, selectedTheme);
+        if (selectedTheme) return themeSlices.find((slice) => slice.theme === selectedTheme)?.quests ?? filterQuestsByTheme(catalogQuests, selectedTheme);
         return personalSlices.sliceFor(sliceId) ?? EMPTY_QUESTS;
-    }, [sliceId, kidsQuests, bikeQuests, reviewedQuests, selectedTheme, themeSlices, ALL_QUESTS, personalSlices]);
+    }, [sliceId, kidsQuests, bikeQuests, reviewedQuests, selectedTheme, themeSlices, catalogQuests, personalSlices]);
     // #4000 / #4311: оба направления счётчиков используют пересечение выдачи.
     const cityQuestCountById = useMemo(() => {
         const counts: Record<string, number> = {};
@@ -542,7 +554,7 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
 
     // Фильтр «сужает» каталог: выбран конкретный город, явный «Рядом» с радиусом
     // или область карты. В этих случаях показываем быстрый сброс к «Все квесты».
-    const filtersActive = Boolean(selectionId !== ALL_QUESTS_ID || activeMapAreaCenter);
+    const filtersActive = Boolean(selectionId !== ALL_QUESTS_ID || activeMapAreaCenter || verifiedRouteFilterActive(routeFilter));
 
     // #3218: указатель «страны → города → квесты» — видимые ссылки в серверном HTML
     // общего каталога и языкового хаба (#3360). Данные уже пришли с загрузчиком
@@ -639,6 +651,8 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
         onSetViewMode: handleSetViewMode,
         onToggleCountryGroup: handleToggleCountryGroup,
         onToggleAllCountryGroups: handleToggleAllSidebarCountryGroups,
+        routeFilter,
+        onRouteFilterChange: setRouteFilter,
     };
 
     const sidebarPreview = useMemo(() => Platform.OS === 'web' && discovery?.view === 'catalog' && sidebarCountryGroups.length > 0 ? (

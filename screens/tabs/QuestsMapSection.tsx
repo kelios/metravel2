@@ -9,6 +9,7 @@ import type { ThemedColors } from '@/hooks/useTheme'
 import { getFixedTranslator, translate as i18nT } from '@/i18n'
 import { useLocaleRevision } from '@/i18n/useLocaleRevision'
 import { buildCanonicalUrl } from '@/utils/seo'
+import { verifiedRouteSummary } from '@/utils/questVerifiedRoute'
 
 import {
   NEARBY_ID,
@@ -118,6 +119,7 @@ export default function QuestsMapSection({
             tags: q.tags,
             petFriendly: q.petFriendly,
             cover: coverUri || undefined,
+            verifiedRouteSummary: verifiedRouteSummary(q.verifiedRoute) || undefined,
           },
         }
       })

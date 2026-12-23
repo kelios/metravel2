@@ -33,6 +33,7 @@ import {
     type QuestPointRole,
 } from '@/utils/questCountModel';
 import { translate as i18nT } from '@/i18n'
+import { parseVerifiedQuestRoute, type VerifiedQuestRoute } from '@/utils/questVerifiedRoute'
 
 
 /**
@@ -137,6 +138,8 @@ export type QuestMeta = {
     /** Shared offline metadata or a pending identity refresh cannot identify others. */
     personalStatusUnavailable?: boolean;
     firstCompleter: ApiQuestFirstCompleter | null;
+    /** Confirmed length and obstacles. Absent on old fixtures; `null` when unknown. */
+    verifiedRoute?: VerifiedQuestRoute | null;
 };
 
 export type QuestSquareCoverResponsiveSource = {
@@ -691,5 +694,6 @@ export function adaptMeta(apiMeta: ApiQuestMeta): QuestMeta {
         personalStatusUnavailable: apiMeta.personal_status_unavailable === true
             || typeof apiMeta.is_completed_by_me !== 'boolean',
         firstCompleter: adaptFirstCompleter(apiMeta.first_completer),
+        verifiedRoute: parseVerifiedQuestRoute(apiMeta.verified_route),
     };
 }

@@ -615,6 +615,7 @@ export const createMapPopupComponent = ({
       const parts = [
         [questMeta.cityName, questMeta.countryName].filter(Boolean).join(', ') || null,
         formatQuestDuration(questMeta.durationMin) || null,
+        questMeta.verifiedRouteSummary || null,
         stepCount > 0 ? translatePlural('map:components.MapPage.Map.createMapPopupComponent.stepsCount', stepCount) : null,
         difficultyLabel,
       ].filter(Boolean);

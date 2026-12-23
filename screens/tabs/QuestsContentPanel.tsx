@@ -395,7 +395,7 @@ function QuestsContentPanel({
     // Число игроков — одно на весь каталог (#2761), поэтому оно стоит только
     // в полном срезе: рядом с числом квестов города оно читалось бы как игроки
     // этого города. Запрос идёт после каталога и не спорит с ним за сеть.
-    const isFullCatalog = selectedCityId === ALL_QUESTS_ID && !searchActive && !isMapAreaActive;
+    const isFullCatalog = selectedCityId === ALL_QUESTS_ID && !searchActive && !isMapAreaActive && !filtersActive;
     const playersCount = useQuestPlayersCount(dataLoaded && isFullCatalog);
     // Пороги — `utils/questPublicStatsPolicy.ts` (#2906): прохождения и игроки
     // показываются, как только они есть; без числа игроков (ошибка, офлайн)

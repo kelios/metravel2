@@ -1,0 +1,18 @@
+export const questRouteStaticResources = {
+  section: 'Правераны маршрут',
+  lengthLabel: 'Даўжыня',
+  lengthTo5: 'Да 5 км',
+  lengthFrom20: 'Ад 20 км',
+  modeLabel: 'Як ідуць',
+  modeWalk: 'Пешшу',
+  modeBike: 'На веласіпедзе',
+  modeMixed: 'Пешшу і на веласіпедзе',
+  obstaclesLabel: 'Перашкоды',
+  stairsYes: 'Ёсць лесвіцы',
+  stairsNo: 'Без лесвіц',
+  steepYes: 'Круты ўхіл',
+  steepNo: 'Без крутога ўхілу',
+  stepFreeYes: 'Без прыступак',
+  stepFreeNo: 'Ёсць прыступкі',
+  distanceWithMode: '{{distance}} · {{mode}}',
+} as const

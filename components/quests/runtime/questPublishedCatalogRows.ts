@@ -8,7 +8,8 @@ export function reconcilePublishedQuestRows(published: ApiQuestMeta[], live: Api
         if (!current) return quest;
         const { completions_count, first_completer, is_completed_by_me, personal_status_unavailable,
             rating_avg, rating_count, user_rating, views_count } = current;
+        const verifiedRoute = 'verified_route' in current ? { verified_route: current.verified_route } : null;
         return { ...quest, completions_count, first_completer, is_completed_by_me, personal_status_unavailable,
-            rating_avg, rating_count, user_rating, views_count };
+            rating_avg, rating_count, user_rating, views_count, ...verifiedRoute };
     });
 }
