@@ -15,7 +15,7 @@ module.exports = [
             lng: 66.969070,
             duration_min: 180,
             difficulty: 'easy',
-            tags: ['citywalk', 'legend', 'history', 'architecture', 'unesco', 'culture', 'food'],
+            tags: ['first-visit', 'citywalk', 'legend', 'history', 'architecture', 'unesco', 'culture', 'food'],
         },
         storage_key: 'quest_samarkand_timur_legends_v1',
         intro: {

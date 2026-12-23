@@ -15,7 +15,7 @@ module.exports = [
             lng: 23.2525,
             duration_min: 120,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'citywalk', 'architecture', 'unesco', 'food'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'architecture', 'unesco', 'food'],
             pet_friendly: true,
         },
         storage_key: 'quest_zamosc_ideal_city_v1',

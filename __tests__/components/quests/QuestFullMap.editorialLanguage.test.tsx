@@ -54,3 +54,21 @@ it('#4027 names individual and grouped Leaflet marker buttons from the displayed
     })
   } finally { Platform.OS = originalOS }
 })
+
+
+it('names numbered required and optional markers once without changing their visible titles', async () => {
+  const originalOS = Platform.OS
+  Platform.OS = 'web'
+  mockSetMarkerAttribute.mockClear()
+  try {
+    const tree = await render(<QuestFullMap title="Fixture" steps={[
+      { lat: 34.77, lng: 32.42, title: '1. Знак терпения', pointRole: 'required' },
+      { lat: 34.78, lng: 32.43, title: '2. Башня', pointRole: 'optional' },
+    ]} />)
+    await waitFor(() => {
+      expect(mockSetMarkerAttribute).toHaveBeenCalledWith('aria-label', '1. Знак терпения · Обязательная точка')
+      expect(mockSetMarkerAttribute).toHaveBeenCalledWith('aria-label', expect.stringMatching(/^2\. Башня · /))
+      expect(tree.getByText('1. Знак терпения · Обязательная точка')).toBeTruthy()
+    })
+  } finally { Platform.OS = originalOS }
+})

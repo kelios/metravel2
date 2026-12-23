@@ -15,6 +15,7 @@ module.exports = [
             duration_min: 90,
             difficulty: 'easy',
             tags: [
+                'for-locals',
                 'story',
                 'history',
                 'public-walk',

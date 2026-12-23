@@ -9,6 +9,7 @@ import TripRouteExportMenu, {
 } from '@/components/trips/planning/TripRouteExportMenu';
 
 const mockSaveRouteExportFile = jest.fn();
+const mockDownloadDay = jest.fn((..._args: unknown[]) => true);
 const mockOpenExternalUrl = jest.fn();
 const mockUsePlannedTripRouteFiles = jest.fn();
 const mockDownloadOriginal = jest.fn();
@@ -35,6 +36,7 @@ jest.mock('@/utils/routeExport', () => {
   return {
     ...actual,
     saveRouteExportFile: (...args: unknown[]) => mockSaveRouteExportFile(...args),
+    downloadTextFileWeb: (...args: unknown[]) => mockDownloadDay(...args),
   };
 });
 
@@ -172,6 +174,45 @@ describe('TripRouteExportMenu', () => {
 
   afterEach(() => {
     setPlatformOS(originalOS);
+  });
+
+  it('exports only the selected numbered day from 17 days, with honest approximate track and date filename', async () => {
+    setPlatformOS('web');
+    const route = Array.from({length: 51}, (_, index) => ({
+      id: String(index), type: 'custom' as const, name: `FixtureDay${Math.floor(index / 3) + 1}-${index % 3}`,
+      coordinates: [20 + index / 100, 50] as [number, number], description: null, placeId: null,
+      dayNumber: Math.floor(index / 3) + 1,
+    }));
+    const ui = await render(<TripRouteExportMenu trip={{...trip, route}}/>);
+    expect(ui.getByTestId('trip-route-export-gpx')).toBeTruthy();
+    expect(mockDownloadDay).not.toHaveBeenCalled();
+    await fireEvent.press(ui.getByTestId('trip-day-export-7'));
+    await fireEvent.press(ui.getByTestId('trip-day-download-gpx'));
+    const file = mockDownloadDay.mock.calls[0][0] as { content: string; filename: string };
+    expect(file.filename).toContain('7-2026-07-17');
+    expect(file.content).toContain('FixtureDay7-0');
+    expect(file.content).toContain('Приблизительные отрезки');
+    expect((file.content.match(/<wpt /g) ?? [])).toHaveLength(3);
+    expect((file.content.match(/<trkpt /g) ?? [])).toHaveLength(3);
+    expect(file.content).not.toContain('FixtureDay6-');
+    expect(file.content).not.toContain('FixtureDay8-');
+    expect(mockOpenExternalUrl).not.toHaveBeenCalled();
+    expect(ui.getByTestId('trip-route-export-gpx')).toBeTruthy();
+  });
+
+  it('reports the omitted stops in the actual trip menu before external handoff (#4824)', async () => {
+    setPlatformOS('web');
+    const many: PlannedTrip = { ...trip, route: Array.from({ length: 15 }, (_, i) => ({ id: String(i + 1), type: 'place', name: `Stop ${i}`, coordinates: [23 + i / 100, 52] })) };
+    const ui = await render(<TripRouteExportMenu trip={many} />);
+    expect(ui.getByText('Google Maps · ссылка пропускает остановки: 4')).toBeTruthy();
+    expect(ui.getByText('Apple Maps · ссылка пропускает остановки: 13')).toBeTruthy();
+    expect(ui.getByText('Навигатор может пропустить и другие остановки, особенно в мобильном браузере.')).toBeTruthy();
+    expect(ui.getByText('Чтобы сохранить все остановки, выберите GPX выше.')).toBeTruthy();
+    expect(mockOpenExternalUrl).not.toHaveBeenCalled();
+    await fireEvent.press(ui.getByTestId('trip-route-export-apple'));
+    const params = new URL(mockOpenExternalUrl.mock.calls[0][0]).searchParams;
+    expect(params.get('saddr')).toBe('52,23');
+    expect(params.get('daddr')).toBe('52,23.14');
   });
 
   it('keeps supported export and navigator actions visible on Android', async () => {

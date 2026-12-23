@@ -10,14 +10,26 @@ import type {
   TripSuggestion,
 } from '@/api/plannedTripsTypes';
 
+export const cloneMockPoint = <T extends Omit<RoutePoint, 'id'>>(point: T): T => {
+  const copy = { ...point };
+  copy.coordinates = point.coordinates ? [point.coordinates[0], point.coordinates[1]] : null;
+  if (point.booking) copy.booking = { ...point.booking };
+  return copy;
+};
+
 /** Глубокая копия — мок-стор мутируется в DEV, не делимся ссылками. */
 export const cloneTrip = (t: PlannedTrip): PlannedTrip => ({
   ...t,
-  startPoint: t.startPoint ? { ...t.startPoint } : null,
+  startPoint: t.startPoint ? cloneMockPoint(t.startPoint) : null,
   organizer: { ...t.organizer },
-  route: t.route.map((p) => ({ ...p })),
+  route: t.route.map(cloneMockPoint),
   routeGeometry: t.routeGeometry ? t.routeGeometry.map((p) => [p[0], p[1]]) : null,
-  routeSummary: t.routeSummary ? { ...t.routeSummary } : null,
+  routeSummary: t.routeSummary ? {
+    ...t.routeSummary,
+    ...(t.routeSummary.legs ? { legs: t.routeSummary.legs.map(leg => ({
+      ...leg, geometrySlice: [leg.geometrySlice[0], leg.geometrySlice[1]] as [number, number],
+    })) } : {}),
+  } : null,
   routingState: t.routingState ? { ...t.routingState, warnings: [...t.routingState.warnings] } : null,
   participants: t.participants.map((p) => ({ ...p })),
   report: t.report

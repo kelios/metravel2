@@ -1,4 +1,4 @@
-import React, { memo, useEffect, useMemo, useRef, useState } from "react";
+import React, { memo, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import {
     type ViewInstance,
     ScrollView,
@@ -20,6 +20,7 @@ import { translate as i18nT } from '@/i18n'
 import { useResponsive } from '@/hooks/useResponsive';
 import { trackTravelDetailAction } from '@/utils/travelDetailAnalytics';
 import { useTravelLoaderPayload } from '@/components/travel/details/travelLoaderData';
+import { isActualPublicArticleReadingPath, type PublicArticleReadingTarget } from '@/components/travel/reading/articleReadingPublicPath';
 
 
 interface TravelDescriptionProps {
@@ -33,8 +34,11 @@ interface TravelDescriptionProps {
     // «Плюсов» и «Минусов» манифеста нет, и они остаются на клиентской сборке URL.
     articleBodyMedia?: ArticleBodyMediaIndex | null;
     analyticsTravelId?: number;
+    readingTarget?: PublicArticleReadingTarget;
     eager?: boolean;
 }
+
+const ArticleReadingTools = React.lazy(() => Promise.resolve(import('@/components/travel/reading/ArticleReadingTools')));
 
 const HEAVY_HTML_REVEAL_ROOT_MARGIN = '0px 0px 400px 0px';
 const OBSERVER_ATTACH_RETRY_MS = 50;
@@ -70,6 +74,7 @@ const TravelDescriptionContent: React.FC<TravelDescriptionContentProps> = ({
                                                                  serverSanitized = false,
                                                                  articleBodyMedia = null,
                                                                  analyticsTravelId,
+                                                                 readingTarget,
                                                                  eager = false,
                                                                  dimensions: { width, height },
                                                                  hasLoaderTravel,
@@ -78,6 +83,14 @@ const TravelDescriptionContent: React.FC<TravelDescriptionContentProps> = ({
     const colors = useThemedColors();
     const shouldUseFullWidthLayout = noBox && !isMobileLayout;
     const descriptionRef = useRef<ViewInstance | null>(null);
+    const [readingToolsReady, setReadingToolsReady] = useState(false);
+    useEffect(() => {
+        setReadingToolsReady(Platform.OS === 'web' && !!readingTarget && isActualPublicArticleReadingPath(readingTarget.path));
+    }, [readingTarget]);
+    const readingRevision = useMemo(
+        () => readingTarget && Platform.OS === 'web' ? articleBodyIslandKey(htmlContent) : null,
+        [readingTarget, htmlContent],
+    );
 
     useEffect(() => {
         if (Platform.OS !== 'web' || analyticsTravelId == null) return;
@@ -392,6 +405,11 @@ const TravelDescriptionContent: React.FC<TravelDescriptionContentProps> = ({
         ]}
         testID="travel-description"
       >
+        {readingToolsReady && readingRevision && readingTarget && isActualPublicArticleReadingPath(readingTarget.path) && noBox ? (
+          <Suspense fallback={null}>
+            <ArticleReadingTools container={descriptionRef} articleId={readingTarget.articleId} publicPath={readingTarget.path} contentLocale={contentLang} revision={readingRevision} />
+          </Suspense>
+        ) : null}
         {noBox ? (
           // Travel details already owns the vertical ScrollView. A second,
           // unconstrained native ScrollView here competes for every gesture and

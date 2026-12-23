@@ -41,6 +41,7 @@ import { isValidCoordinate } from '@/utils/coordinateValidator';
 import type { MapFilterValues } from '@/utils/mapFiltersStorage';
 
 import { getLiveUserPosition } from '@/hooks/map/liveUserPosition';
+import type { MapFocusIntent } from '@/hooks/map/mapFocusIntent';
 import { useMapCoordinates } from '@/hooks/map/useMapCoordinates';
 import type { FiltersData } from '@/hooks/map/useMapFilters';
 import { useMapDataController } from '@/hooks/map/useMapDataController';
@@ -259,6 +260,19 @@ export function useMapController({
     return popupKey ? focusPlaceRef.current?.(item, popupKey) : focusPlaceRef.current?.(item);
   }, [cancelPendingCenterOnUser]);
 
+  const focusUrlPlace = useCallback((intent: MapFocusIntent, isCurrent: () => boolean): boolean => {
+    if (!isCurrent()) return false;
+    const { point, popupKey } = intent;
+    const routeState = useRouteStore.getState();
+    cancelPendingCenterOnUser();
+    if (isMobileRef.current && routeState.mode === 'route' && routeState.points.length < 2) {
+      return addRoutePointFromTravelRef.current?.(point) === true;
+    }
+    const dispatched = focusPlaceRef.current?.(point, popupKey, isCurrent) === true;
+    if (dispatched && isMobileRef.current) setSelectedPlace(point);
+    return dispatched;
+  }, [cancelPendingCenterOnUser]);
+
   // F-49 — "Search this area" viewport state. Declared here (after route +
   // filters) so it can read the active mode/radius; a user gesture cancels the
   // controller-owned pending centre via onUserInitiatedMove.
@@ -355,6 +369,7 @@ export function useMapController({
     travelsData,
     total,
     totalScope,
+    categoryFacets,
     loading,
     isFetching,
     isPlaceholderData,
@@ -709,6 +724,7 @@ export function useMapController({
     routingError,
     buildRouteToStable,
     focusPlaceStable,
+    focusUrlPlace,
 
     // F-49 — "Search this area"
     canSearchThisArea,
@@ -725,6 +741,7 @@ export function useMapController({
     travelsData,
     total,
     totalScope,
+    categoryFacets,
     loading,
     isFetching,
     isPlaceholderData,

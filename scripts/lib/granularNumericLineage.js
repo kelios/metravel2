@@ -44,7 +44,7 @@ const ancestor = (root,older,newer) => childProcess.execFileSync('git',['merge-b
   cwd:root,stdio:['ignore','pipe','pipe'],maxBuffer:1024,
 })
 const contextMatches = (a,b) => ['contract','node','flags','compiled_env_fingerprint','compiler_env_contract',
-  'prod_env_fingerprint','budget_fingerprint','toolchain_fingerprint','expo_public_config_fingerprint']
+  'prod_env_fingerprint','expo_public_config_fingerprint']
   .every(key => equal(a[key],b[key]))
 const immutablePrefix = (previous,next) => {
   assert(Array.isArray(previous) && Array.isArray(next) && next.length >= previous.length
@@ -116,6 +116,7 @@ function artifact(root,canonicalRoot,row,variant,prior,replay,fullClient,descrip
   const report = json(archive('budget-report.json',row.report_sha256,4*1024*1024))
   require('./bundleBudgetReport').validateReport(report)
   proof.assertReport(report,context)
+  require('./reviewedPerformanceBudgetMigration').verifyRecordedMigration(root,row.source_sha,report.growth)
   assert(manifest.report_sha256 === row.report_sha256)
   const graphBytes = archive('granular-packing-reference.json',row.graph_sha256,packing.LIMIT.bytes+4096)
   assert(graphBytes.length === row.graph_bytes && equal(manifest.granular_packing_reference,{
@@ -299,11 +300,21 @@ function verifyNumericLineage({root,canonicalRoot,current,receipt,roots}) {
   }
   const variant = current.flags.EXPO_PUBLIC_AI_ASSISTANT === '1' ? 'assistant-on' : 'assistant-off'
   const selected = previous[variant]
-  assert(contextMatches(selected.context,current) && (!descriptorExperiment || selected.descriptorReference))
+  const budgetMigration = require('./reviewedPerformanceBudgetMigration')
+  const dependency = require('./reviewedNumericDependencyTransition')
+  const binding = releasePolicy.validateCommittedPolicyAt(root,current.source_sha)
+  const dependencyTransition = dependency.readReviewedDependencyTransition(root,current.source_sha,binding)
+  const migration = budgetMigration.readReviewedMigration(root,current.source_sha,binding)
+  assert(contextMatches(selected.context,current) && (!descriptorExperiment || selected.descriptorReference)
+    && dependency.contextToolchainMatches(selected.context.toolchain_fingerprint,current.toolchain_fingerprint,dependencyTransition)
+    && budgetMigration.budgetContextMatches(selected.context.budget_fingerprint,current.budget_fingerprint,migration))
   // The other variant is fully proved too, under the same dependency/approved
   // dotenv/budget contract, but its assistant flag and effective env differ.
-  for (const item of Object.values(previous)) for (const key of ['node','toolchain_fingerprint','prod_env_fingerprint','budget_fingerprint'])
-    assert(item.context[key] === current[key])
+  for (const item of Object.values(previous)) {
+    for (const key of ['node','prod_env_fingerprint']) assert(item.context[key] === current[key])
+    assert(dependency.contextToolchainMatches(item.context.toolchain_fingerprint,current.toolchain_fingerprint,dependencyTransition))
+    assert(budgetMigration.budgetContextMatches(item.context.budget_fingerprint,current.budget_fingerprint,migration))
+  }
   return { roots,rows:selected.ledger.rows,referenceSha256:selected.row.numeric_id_sha256,referenceSource:selected.row.source_sha,
     // The chosen variant's graph was already bound to the accepted immutable
     // ledger, actual client bytes, report and publication proof above.

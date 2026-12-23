@@ -31,7 +31,7 @@ export const computeHasActiveFilters = (params: {
   const { activePresetId, filters, searchQuery } = params;
   const hasSearch = String(searchQuery || '').trim().length > 0;
   const radiusKm = filters.radiusKm;
-  const hasRadius = radiusKm != null && Number.isFinite(Number(radiusKm)) && Number(radiusKm) !== 100;
+  const hasRadius = radiusKm != null && Number.isFinite(Number(radiusKm)) && Number(radiusKm) > 0;
   return (
     (filters.statuses?.length ?? 0) > 0 ||
     (filters.categoryIds?.length ?? 0) > 0 ||
@@ -66,7 +66,7 @@ export const buildActiveFilterChips = ({
   }
 
   const radiusKm = filters.radiusKm;
-  if (radiusKm != null && Number.isFinite(Number(radiusKm)) && Number(radiusKm) !== 100) {
+  if (radiusKm != null && Number.isFinite(Number(radiusKm)) && Number(radiusKm) > 0) {
     chips.push({ key: 'radius', label: i18nT('map:components.UserPoints.pointsFiltersMeta.radius_value1_km_24430a34', { value1: formatInteger(Number(radiusKm)) }) });
   }
 

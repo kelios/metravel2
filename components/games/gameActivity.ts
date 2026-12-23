@@ -76,7 +76,12 @@ export type GameActivity = {
   coverOrigin: GameCoverOrigin | ''
   printUrl: string | null
   printLocale: string | null
+  /** Server-verified metadata for this exact PDF, never inherited from a manifest twin. */
+  printBytes?: number
+  printPages?: number
   countryCodes: string[]
+  /** Optional non-answer public geographic labels; absent means unknown. */
+  searchPlaceLabels?: string[]
   /** Откуда запись: от этого зависит, где читать содержание и каким ключом помечать редакцию. */
   origin: 'api' | 'manifest'
   /** Файл содержания из манифеста. У занятия из каталога с двойником в манифесте — запасной источник. */
@@ -161,6 +166,18 @@ function range(minValue: unknown, maxValue: unknown, floor: number): { min: numb
   return min !== null && max !== null && min > max ? { min: null, max: null } : { min, max }
 }
 
+/** Default-deny mechanics with hidden answers, including unknown future kinds. */
+export function searchableGamePlaceLabels(
+  game: Pick<GameActivity, 'kind' | 'engine'>, labels: unknown = (game as GameActivity).searchPlaceLabels,
+): string[] {
+  const allowed = game.kind === 'coloring' || game.kind === 'worksheet' || game.kind === 'route-tasks'
+    || (game.kind === 'mini-game' && game.engine === 'memory')
+  if (!allowed || !Array.isArray(labels)) return []
+  return [...new Set(labels.slice(0, 8).flatMap(value =>
+    typeof value === 'string' && value.trim() && value.length <= 255 ? [value.trim()] : [],
+  ))]
+}
+
 /**
  * Карточка занятия из ответа каталога. `null` — запись этой сборке не подходит (незнакомый
  * вид или механика, нет адреса или названия): её пропускают, остальной список остаётся.
@@ -191,7 +208,12 @@ export function parseGameActivityCard(value: unknown): GameActivity | null {
   const coverUrl = mediaUrl(dto.cover_url, 'webp')
   const printUrl = mediaUrl(dto.print_url, 'pdf')
   if (dto.kind === 'worksheet' && (!isWorksheetPdf(dto.print_url) || !locale(dto.content_locale) || locale(dto.print_locale) !== contentLocale)) return null
+  const printBytes = integer(dto.print_bytes, 1)
+  const printPages = integer(dto.print_pages, 1)
+  const verifiedPrint = printUrl && printBytes !== null && printBytes <= 16 * 1024 * 1024
+    && printPages !== null && printPages <= 1000 ? { printBytes, printPages } : {}
   const matchLevel = known(GAME_MATCH_LEVELS, dto.match_level) ? dto.match_level : null
+  const searchPlaceLabels = searchableGamePlaceLabels({ kind: dto.kind, engine }, dto.search_place_labels)
 
   return withPrintSituation(withFirstReleaseDefaults({
     id: dto.slug,
@@ -217,9 +239,11 @@ export function parseGameActivityCard(value: unknown): GameActivity | null {
     coverOrigin: coverUrl && known(GAME_COVER_ORIGINS, dto.cover_origin) ? dto.cover_origin : '',
     printUrl,
     printLocale: printUrl ? locale(dto.print_locale) : null,
+    ...verifiedPrint,
     countryCodes: Array.isArray(dto.country_codes)
       ? dto.country_codes.filter((code): code is string => typeof code === 'string' && COUNTRY.test(code)).map(code => code.toUpperCase())
       : [],
+    ...(searchPlaceLabels.length ? { searchPlaceLabels } : {}),
     origin: 'api',
     payloadUrl: null,
     payload: null,
@@ -239,13 +263,17 @@ function parseCards(results: unknown): GameActivity[] {
 }
 
 /** `GET /api/games/activities/`: одна страница каталога. */
-export function parseGameActivityList(payload: unknown): { count: number; rawCount: number; activities: GameActivity[] } {
+export function parseGameActivityList(payload: unknown): { count: number; rawCount: number; rawSlugs: string[]; activities: GameActivity[] } {
   const page = record(payload)
   if (!page) throw new Error('Invalid game activity list')
   const activities = parseCards(page.results)
   // Count server rows before dropping activities unsupported by this build.
   const rawCount = Array.isArray(page.results) ? page.results.length : 0
-  return { count: integer(page.count, 0) ?? rawCount, rawCount, activities }
+  const rawSlugs = Array.isArray(page.results) ? page.results.flatMap(entry => {
+    const slug = record(entry)?.slug
+    return typeof slug === 'string' && slug.length <= 100 && GAME_SLUG_PATTERN.test(slug) ? [slug] : []
+  }) : []
+  return { count: integer(page.count, 0) ?? rawCount, rawCount, rawSlugs, activities }
 }
 
 /** `GET /api/games/activities/for/`: занятия для контекста, от точного совпадения к общему. */

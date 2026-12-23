@@ -1,10 +1,15 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, useLayoutEffect } from 'react';
+import { Platform } from 'react-native';
 import { notifyManager, useInfiniteQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { queryKeys } from '@/api/queryKeys';
 import { blockHiddenCount, servedPageLength } from '@/api/blockSensitiveShapes';
 import { useQueryOwner } from '@/hooks/useQueryOwner';
 import { useAuthStore } from '@/stores/authStore';
+import { captureSettingsOwnerScope, type SettingsOwnerScope } from '@/utils/settingsOwnerScope';
+import { getSessionWriteMark, subscribeSessionWriteMark } from '@/utils/authTokenStore';
+import { getAuthTransitionRevision, isAuthPublicationInProgress, isAuthTransitionBlocked, needsAuthIdentityProof, subscribeAuthTransition } from '@/utils/authTransition';
 import { deleteTravel, fetchMyTravels, unwrapMyTravelsPayload } from '@/api/travelsApi';
+import { isExpectedOwnerMismatch } from '@/api/expectedOwnerRequest';
 import type { Travel } from '@/types/types';
 import { normalizeToTravel } from '@/components/profile/travelNormalize';
 import { confirmAction } from '@/utils/confirmAction';
@@ -12,8 +17,13 @@ import type { TravelEngagementStats } from '@/utils/travelEngagementStats'
 import { showToastMessage } from '@/utils/toast'
 import { translate as i18nT } from '@/i18n'
 import { isOfflineLikeError, isTimeoutError } from '@/api/clientErrors'
+import { AuthorCollectionOperationScope, type AuthorCollectionOperation, type AuthorCollectionScope } from '@/utils/authorCollectionOperationScope';
 import { DRAFT_PUBLICATION_STATUSES, isTravelDraft } from '@/utils/travelPublicationStatus'
 
+
+// Native and browser effects commit before user interaction. SSR has no
+// operations to own and must not schedule layout effects.
+const useCommitLayoutEffect = Platform.OS === 'web' && typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
 interface UseMyTravelsArgs {
   userId?: string | null;
@@ -163,7 +173,7 @@ type DraftsCountProbe = number | 'failed';
 // загруженным элементам. Просим у API только count по черновиковым статусам —
 // perPage=1 не тянет список, а опубликованные выводим вычитанием из общего
 // количества, чтобы сумма вкладок всегда сходилась со счётчиком «Маршруты».
-const fetchDraftTravelsCount = async (userId: string | number, signal: AbortSignal): Promise<DraftsCountProbe> => {
+const fetchDraftTravelsCount = async (userId: string | number, signal: AbortSignal, beforeFetch: () => void): Promise<DraftsCountProbe> => {
   try {
     const payload = await fetchMyTravels({
       user_id: userId,
@@ -172,7 +182,7 @@ const fetchDraftTravelsCount = async (userId: string | number, signal: AbortSign
       includeDrafts: true,
       publicationStatus: DRAFT_PUBLICATION_STATUSES,
       throwOnError: true,
-      signal,
+      signal, beforeFetch,
     });
     return unwrapMyTravelsPayload(payload).total;
   } catch {
@@ -210,6 +220,24 @@ const flattenTravels = (pages: AuthorTravelsPage[]): Travel[] => {
   });
 };
 
+/** Local overlay before acknowledgement; this never mutates the owner's
+ * durable query data. Also used once after an accepted server response. */
+const withoutAuthorTravel = (data: AuthorTravelsData | undefined, travelId: number): AuthorTravelsData | undefined => {
+  const deletedTravel = data && flattenTravels(data.pages).find(travel => travel.id === travelId);
+  if (!data || !deletedTravel) return data;
+  return {
+    ...data,
+    pages: data.pages.map(page => ({
+      ...page,
+      items: page.items.filter(travel => travel.id !== travelId),
+      total: Math.max(0, page.total - 1),
+      engagementSummary: decrementSummaryByTravel(page.engagementSummary, deletedTravel),
+      draftsCount: typeof page.draftsCount === 'number' && isTravelDraft(deletedTravel)
+        ? Math.max(0, page.draftsCount - 1) : page.draftsCount,
+    })),
+  };
+};
+
 const servedAuthorTotal = (pages: AuthorTravelsPage[]) => {
   const lastPage = pages.at(-1);
   return lastPage
@@ -236,7 +264,10 @@ const authorTotal = (pages: AuthorTravelsPage[]) => {
 export function useMyTravels({ userId, perPage, includeDrafts = false, publicationStatus, probeDraftsCount = true, onTotalChange }: UseMyTravelsArgs): UseMyTravelsResult {
   const queryClient = useQueryClient();
   const owner = useQueryOwner();
+  const transitionRevision = useSyncExternalStore(subscribeAuthTransition, getAuthTransitionRevision, () => 0);
+  const sessionMark = useSyncExternalStore(subscribeSessionWriteMark, getSessionWriteMark, () => 0);
   const targetUser = userId?.trim() || null;
+  const viewerReady = !isAuthTransitionBlocked() && (!includeDrafts || Boolean(owner));
   const publicationStatusKey = JSON.stringify([...new Set(publicationStatus ?? [])].sort());
   const publicationFilter = useMemo<readonly string[] | undefined>(() => {
     const statuses = JSON.parse(publicationStatusKey) as string[];
@@ -247,9 +278,8 @@ export function useMyTravels({ userId, perPage, includeDrafts = false, publicati
   }), [owner, targetUser, perPage, includeDrafts, publicationFilter]);
   const scope = useMemo(() => JSON.stringify(queryKey), [queryKey]);
   const currentScopeRef = useRef(scope);
-  currentScopeRef.current = scope;
-  const mountedRef = useRef(true);
-  useEffect(() => {
+  const mountedRef = useRef(false);
+  useCommitLayoutEffect(() => {
     mountedRef.current = true;
     return () => { mountedRef.current = false; };
   }, []);
@@ -263,28 +293,37 @@ export function useMyTravels({ userId, perPage, includeDrafts = false, publicati
     setActivation((current) => current.owner === owner ? current : { owner, scopes: new Set() });
   }, [owner]);
   const activated = activation.owner === owner && activation.scopes.has(scope);
-  const [refreshing, setRefreshing] = useState<{ scope: string; query: unknown; operation: symbol } | null>(null);
+  const [refreshing, setRefreshing] = useState<AuthorCollectionOperation | null>(null);
   const [paginationStopped, setPaginationStopped] = useState<Map<string, { query: unknown; error: unknown }>>(() => new Map());
-  const [removing, setRemoving] = useState<{ scope: string; query: unknown; id: number; operation: symbol } | null>(null);
-  const loadInFlightRef = useRef<{ scope: string; query: unknown; promise: Promise<void> } | null>(null);
-  const nextPageInFlightRef = useRef<{ query: unknown; operation: symbol } | null>(null);
-  const deleteInFlightRef = useRef<{ query: unknown; operation: symbol } | null>(null);
-  const requestSeqRef = useRef(0);
+  const [removing, setRemoving] = useState<(AuthorCollectionOperation & { id: number; session: SettingsOwnerScope; mark: number }) | null>(null);
+  const loadInFlightRef = useRef<{ token: AuthorCollectionOperation; promise: Promise<void> } | null>(null);
+  // The operation coordinator belongs to this mounted hook, not to an evictable memo cache.
+  const [operationScope] = useState(() => new AuthorCollectionOperationScope());
 
-  const query = useInfiniteQuery({
+  const query = useInfiniteQuery<AuthorTravelsPage, Error, AuthorTravelsData, typeof queryKey, number>({
     queryKey,
-    enabled: Boolean(targetUser && activated),
+    enabled: Boolean(targetUser && activated && viewerReady),
     initialPageParam: 1,
     queryFn: async ({ pageParam, signal }): Promise<AuthorTravelsPage> => {
+      const beforeFetch = () => {
+        const auth = useAuthStore.getState();
+        const actualOwner = auth.isAuthenticated ? auth.userId : null;
+        if (signal.aborted || isAuthTransitionBlocked() || transitionRevision !== getAuthTransitionRevision() ||
+            sessionMark !== getSessionWriteMark() || actualOwner !== owner || (includeDrafts && !owner)) {
+          throw Object.assign(new Error('Author collection session changed'), { name: 'AbortError' });
+        }
+      };
+      beforeFetch();
       const [payload, draftsCount] = await Promise.all([
         fetchMyTravels({
           user_id: targetUser!, page: pageParam, perPage, includeDrafts,
-          publicationStatus: publicationFilter, throwOnError: true, signal,
+          publicationStatus: publicationFilter, throwOnError: true, signal, beforeFetch,
         }),
         pageParam === 1 && includeDrafts && !publicationFilter && probeDraftsCount
-          ? fetchDraftTravelsCount(targetUser!, signal)
+          ? fetchDraftTravelsCount(targetUser!, signal, beforeFetch)
           : Promise.resolve<DraftsCountProbe | null>(null),
       ]);
+      beforeFetch();
       const { items, total, engagementSummary } = unwrapMyTravelsPayload(payload);
       return { items: items.map(normalizeToTravel), total, engagementSummary, draftsCount };
     },
@@ -295,7 +334,12 @@ export function useMyTravels({ userId, perPage, includeDrafts = false, publicati
     refetchOnMount: false,
     refetchOnWindowFocus: false,
   });
+  useEffect(() => { if (!viewerReady) void queryClient.cancelQueries({ queryKey, exact: true }); }, [viewerReady, queryClient, queryKey]);
   const currentQuery = queryClient.getQueryCache().find({ queryKey, exact: true });
+  useCommitLayoutEffect(() => {
+    currentScopeRef.current = scope;
+    operationScope.observe(scope, currentQuery);
+  }, [scope, currentQuery, operationScope]);
   const currentQueryHash = currentQuery?.queryHash;
   const isInvalidated = useSyncExternalStore(
     useCallback((notify) => {
@@ -310,11 +354,17 @@ export function useMyTravels({ userId, perPage, includeDrafts = false, publicati
   const hasVisibleRows = query.data?.pages.some((page) => page.items.length > 0) ?? false;
   const paused = query.fetchStatus === 'paused' && (!hasVisibleRows || isInvalidated);
   const loadError = query.isError && (!query.isFetchNextPageError || !hasVisibleRows);
-  const error = targetUser && activated
+  const blockedError = targetUser && !viewerReady && needsAuthIdentityProof() && !isAuthPublicationInProgress()
+    ? i18nT('errorsStatic:api.client.sessionExpired') : null;
+  const error = blockedError ?? (targetUser && activated && viewerReady
     ? paused ? i18nT('errorsStatic:api.client.offline') : loadError ? getLoadErrorMessage(query.error) : null
-    : null;
-  const usableData = targetUser && activated && !error ? query.data : undefined;
-  const pages = usableData?.pages;
+    : null);
+  const usableData = targetUser && activated && viewerReady && !error ? query.data : undefined;
+  const removingTravelId = removing && removing.scope === scope && removing.query === currentQuery &&
+    operationScope.accepts(removing) && operationScope.get('delete')?.operation === removing.operation &&
+    removing.mark === sessionMark && removing.session.isCurrent() ? removing.id : null;
+  const pages = useMemo(() => removingTravelId === null
+    ? usableData?.pages : withoutAuthorTravel(usableData, removingTravelId)?.pages, [usableData, removingTravelId]);
   const myTravels = useMemo(() => flattenTravels(pages ?? []), [pages]);
   const hasHiddenRows = pages?.some((page) => blockHiddenCount(page) > 0) ?? false;
   const hiddenWindowIncomplete = Boolean(hasHiddenRows && pages && hasNextAuthorPage(pages));
@@ -334,59 +384,70 @@ export function useMyTravels({ userId, perPage, includeDrafts = false, publicati
         }, { published: 0, drafts: 0 })
       : toPublicationCounts(total, pages?.[0]?.draftsCount ?? null)
     : null;
-  const publicationCountsUnavailable = !error && ownsBreakdown &&
-    (hiddenWindowIncomplete || (!hasHiddenRows && pages?.[0]?.draftsCount === 'failed'));
+  const publicationCountsUnavailable = ownsBreakdown && (!viewerReady || (!error &&
+    (hiddenWindowIncomplete || (!hasHiddenRows && pages?.[0]?.draftsCount === 'failed'))));
   // A background refetch can succeed for page 1 without retrying failed page 2.
   // Its success clears Query.error, but the user's recovery action must survive.
   const stoppedPage = paginationStopped.get(scope);
   const currentPageFailure = query.hasNextPage && stoppedPage?.query === currentQuery ? stoppedPage : null;
-  const nextPageError = targetUser && activated && hasVisibleRows && !error && query.hasNextPage
+  const nextPageError = targetUser && activated && viewerReady && hasVisibleRows && !error && query.hasNextPage
     ? currentPageFailure
       ? getLoadErrorMessage(currentPageFailure.error)
       : query.isFetchNextPageError ? getLoadErrorMessage(query.error) : null
     : null;
   const hasMore = Boolean(usableData && !error && !currentPageFailure && !query.isFetchNextPageError && query.hasNextPage);
-  const isLoading = Boolean(targetUser && !error && (!activated || query.isPending ||
-    (!hasVisibleRows && hasMore) || (refreshing?.scope === scope && refreshing.query === currentQuery)));
+  const isLoading = Boolean(targetUser && !error && (!viewerReady || !activated || query.isPending ||
+    (!hasVisibleRows && hasMore) || (refreshing !== null && refreshing.scope === scope && refreshing.query === currentQuery && operationScope.acceptsOperation(refreshing))));
 
   useEffect(() => {
     if (!targetUser) {
       onTotalChange?.(0);
-    } else if (activated && (error || pages)) {
-      onTotalChange?.(error ? null : total);
+    } else if (!viewerReady || (activated && (error || pages))) {
+      onTotalChange?.(!viewerReady || error ? null : total);
     }
-  }, [targetUser, activated, error, pages, total, onTotalChange]);
+  }, [targetUser, viewerReady, activated, error, pages, total, onTotalChange]);
 
   // Both scope and the actual Query instance must survive an await. Identity
   // cleanup removes instances; rollback must never recreate one it removed.
   const isCurrentScope = useCallback((originQuery: unknown) => {
     const auth = useAuthStore.getState();
     const liveOwner = auth.isAuthenticated ? auth.userId : null;
-    return Boolean(originQuery) && mountedRef.current && currentScopeRef.current === scope &&
+    return viewerReady && !isAuthTransitionBlocked() && transitionRevision === getAuthTransitionRevision() &&
+      sessionMark === getSessionWriteMark() && Boolean(originQuery) && mountedRef.current && currentScopeRef.current === scope &&
       (liveOwner == null ? null : String(liveOwner).trim() || null) ===
         (owner == null ? null : String(owner).trim() || null) &&
       queryClient.getQueryCache().find({ queryKey, exact: true }) === originQuery;
-  }, [owner, queryClient, queryKey, scope]);
+  }, [owner, queryClient, queryKey, scope, viewerReady, transitionRevision, sessionMark]);
+
+  const acceptsSnapshot = useCallback((snapshot: AuthorCollectionScope) => operationScope.accepts(snapshot) && isCurrentScope(snapshot.query), [operationScope, isCurrentScope]);
+  const acceptsOperation = useCallback((token: AuthorCollectionOperation, latestOnly = false) =>
+    operationScope.acceptsOperation(token, latestOnly) && isCurrentScope(token.query), [operationScope, isCurrentScope]);
 
   const refetch = query.refetch;
   const load = useCallback((): Promise<void> => {
     if (!targetUser) return Promise.resolve();
-    const originQuery = queryClient.getQueryCache().find({ queryKey, exact: true });
-    if (!originQuery || !isCurrentScope(originQuery)) return Promise.resolve();
-    if (loadInFlightRef.current?.scope === scope && loadInFlightRef.current.query === originQuery) {
-      return loadInFlightRef.current.promise;
+    if (!viewerReady || isAuthTransitionBlocked()) {
+      // Remember the user's request, but never start a private guest query.
+      if (owner || !includeDrafts) setActivation(current => ({ owner,
+        scopes: new Set([...(current.owner === owner ? current.scopes : []), scope]) }));
+      if (needsAuthIdentityProof() && !isAuthPublicationInProgress()) return useAuthStore.getState().checkAuthentication();
+      return Promise.resolve();
     }
-    const operation = Symbol('author-list-refresh');
-    ++requestSeqRef.current;
-    setRefreshing({ scope, query: originQuery, operation });
+    const originQuery = queryClient.getQueryCache().find({ queryKey, exact: true });
+    const snapshot = operationScope.capture(scope, originQuery);
+    if (!originQuery || !snapshot || !acceptsSnapshot(snapshot)) return Promise.resolve();
+    if (loadInFlightRef.current && acceptsOperation(loadInFlightRef.current.token)) return loadInFlightRef.current.promise;
+    const token = operationScope.begin('refresh', snapshot);
+    if (!token) return Promise.resolve();
+    setRefreshing(token);
     setPaginationStopped((current) => new Map([...current].filter(([key]) => key !== scope)));
     const promise: Promise<void> = Promise.resolve().then(async () => {
       try {
-        if (!isCurrentScope(originQuery)) return;
+        if (!acceptsOperation(token)) return;
         // Cancel/trim before enabling: optional-fetch and manual refetch then
         // share one request, and a late page cannot overwrite the new page 1.
         await queryClient.cancelQueries({ queryKey, exact: true });
-        if (!isCurrentScope(originQuery)) return;
+        if (!acceptsOperation(token)) return;
         queryClient.setQueryData<AuthorTravelsData>(queryKey, (current) => current ? {
           pages: current.pages.slice(0, 1), pageParams: current.pageParams.slice(0, 1),
         } : undefined);
@@ -395,7 +456,7 @@ export function useMyTravels({ userId, perPage, includeDrafts = false, publicati
           owner,
           scopes: new Set([...(current.owner === owner ? current.scopes : []), scope]),
         }));
-        if (!isCurrentScope(originQuery)) return;
+        if (!acceptsOperation(token)) return;
         const pending = refetch({ cancelRefetch: false });
         // A paused query is an honest offline state, not an indefinitely busy
         // refresh button. React Query resumes the same request on reconnect.
@@ -406,28 +467,29 @@ export function useMyTravels({ userId, perPage, includeDrafts = false, publicati
         await pending;
       } finally {
         if (loadInFlightRef.current?.promise === promise) loadInFlightRef.current = null;
-        if (mountedRef.current) setRefreshing((current) => current?.operation === operation ? null : current);
+        operationScope.finish(token);
+        if (mountedRef.current) setRefreshing((current) => current?.operation === token.operation ? null : current);
       }
     });
-    loadInFlightRef.current = { scope, query: originQuery, promise };
+    loadInFlightRef.current = { token, promise };
     return promise;
-  }, [targetUser, scope, queryClient, queryKey, isCurrentScope, owner, refetch]);
+  }, [targetUser, scope, queryClient, queryKey, operationScope, acceptsSnapshot, acceptsOperation, owner, refetch, viewerReady, includeDrafts]);
 
   const fetchNextPage = query.fetchNextPage;
   const requestNextPage = useCallback(async (retry: boolean) => {
     if (!targetUser || isLoading || query.isFetching || !query.hasNextPage || !myTravels.length) return;
     if (retry ? !nextPageError : !hasMore) return;
     const originQuery = queryClient.getQueryCache().find({ queryKey, exact: true });
-    if (!isCurrentScope(originQuery) || nextPageInFlightRef.current?.query === originQuery) return;
-    const sequence = ++requestSeqRef.current;
-    const operation = Symbol('author-list-next-page');
-    nextPageInFlightRef.current = { query: originQuery, operation };
+    const snapshot = operationScope.capture(scope, originQuery);
+    if (!originQuery || !snapshot || !acceptsSnapshot(snapshot)) return;
+    const token = operationScope.begin('nextPage', snapshot);
+    if (!token) return;
     if (retry) {
       setPaginationStopped((current) => new Map([...current].filter(([key]) => key !== scope)));
     }
     try {
       const result = await fetchNextPage({ cancelRefetch: false });
-      if (!isCurrentScope(originQuery) || requestSeqRef.current !== sequence || !result.isError) return;
+      if (!acceptsOperation(token, true) || !result.isError) return;
       setPaginationStopped((current) => new Map(current).set(scope, { query: originQuery, error: result.error }));
       void showToastMessage({
         type: 'error',
@@ -436,19 +498,19 @@ export function useMyTravels({ userId, perPage, includeDrafts = false, publicati
         visibilityTime: 4000,
       });
     } finally {
-      if (nextPageInFlightRef.current?.operation === operation) nextPageInFlightRef.current = null;
+      operationScope.finish(token);
     }
-  }, [targetUser, isLoading, hasMore, nextPageError, query.isFetching, query.hasNextPage, myTravels.length, queryClient, queryKey, isCurrentScope, fetchNextPage, scope]);
+  }, [targetUser, isLoading, hasMore, nextPageError, query.isFetching, query.hasNextPage, myTravels.length, queryClient, queryKey, operationScope, acceptsSnapshot, acceptsOperation, fetchNextPage, scope]);
   const loadMore = useCallback(() => requestNextPage(false), [requestNextPage]);
   const retryNextPage = useCallback(() => requestNextPage(true), [requestNextPage]);
 
   const remove = useCallback(async (travelId: number): Promise<boolean> => {
     const originQuery = queryClient.getQueryCache().find({ queryKey, exact: true });
-    if (!targetUser || !originQuery || !isCurrentScope(originQuery) || deleteInFlightRef.current?.query === originQuery) return false;
-    const operation = Symbol('author-list-delete');
-    let previous: AuthorTravelsData | undefined;
-    let optimistic: AuthorTravelsData | undefined;
-    let optimisticDataUpdateCount: number | undefined;
+    const snapshot = operationScope.capture(scope, originQuery);
+    if (!targetUser || !originQuery || !snapshot || !acceptsSnapshot(snapshot) || operationScope.get('delete')) return false;
+    const sessionScope = captureSettingsOwnerScope(owner, () => useAuthStore.getState().authReady && acceptsSnapshot(snapshot));
+    if (!sessionScope) return false;
+    let token: AuthorCollectionOperation | null = null;
     try {
       const ok = await confirmAction({
         title: i18nT('shared:hooks.useMyTravels.udalit_puteshestvie_64a5de65'),
@@ -456,33 +518,15 @@ export function useMyTravels({ userId, perPage, includeDrafts = false, publicati
         confirmText: i18nT('common:action.delete'),
         cancelText: i18nT('common:action.cancel'),
       });
-      if (!ok || !isCurrentScope(originQuery) || deleteInFlightRef.current?.query === originQuery) return false;
-      deleteInFlightRef.current = { query: originQuery, operation };
-      setRemoving({ scope, query: originQuery, id: travelId, operation });
-      ++requestSeqRef.current;
+      if (!ok || !sessionScope.isCurrent() || !acceptsSnapshot(snapshot)) return false;
+      token = operationScope.begin('delete', snapshot);
+      if (!token) return false;
+      setRemoving({ ...token, id: travelId, session: sessionScope, mark: getSessionWriteMark() });
       await queryClient.cancelQueries({ queryKey, exact: true });
-      if (!isCurrentScope(originQuery)) return false;
-      previous = queryClient.getQueryData<AuthorTravelsData>(queryKey);
-      const deletedTravel = previous && flattenTravels(previous.pages).find((travel) => travel.id === travelId);
-      if (previous && deletedTravel) {
-        // Hide the row and update counters before the authoritative reload.
-        optimistic = queryClient.setQueryData<AuthorTravelsData>(queryKey, {
-          ...previous,
-          pages: previous.pages.map((page) => {
-            return {
-              ...page,
-              items: page.items.filter((travel) => travel.id !== travelId),
-              total: Math.max(0, page.total - 1),
-              engagementSummary: decrementSummaryByTravel(page.engagementSummary, deletedTravel),
-              draftsCount: typeof page.draftsCount === 'number' && isTravelDraft(deletedTravel)
-                ? Math.max(0, page.draftsCount - 1) : page.draftsCount,
-            };
-          }),
-        });
-        optimisticDataUpdateCount = originQuery.state.dataUpdateCount;
-      }
-      await deleteTravel(travelId);
-      if (isCurrentScope(originQuery)) {
+      if (!token || !sessionScope.isCurrent() || !acceptsOperation(token)) return false;
+      await deleteTravel(travelId, sessionScope);
+      if (token !== null && sessionScope.isCurrent() && acceptsOperation(token)) {
+        queryClient.setQueryData<AuthorTravelsData>(queryKey, current => withoutAuthorTravel(current, travelId));
         if (owner === targetUser) {
           void queryClient.invalidateQueries({ queryKey: queryKeys.userProfile(owner), exact: true });
         }
@@ -493,39 +537,42 @@ export function useMyTravels({ userId, perPage, includeDrafts = false, publicati
         });
         await load();
       }
-      return true;
+      return sessionScope.isCurrent() && acceptsOperation(token);
     } catch (deleteError) {
+      if (isExpectedOwnerMismatch(deleteError)) {
+        if (token !== null && sessionScope.isCurrent() && acceptsOperation(token)) {
+          void showToastMessage({ type: 'error', text1: i18nT('sharedStatic:authScope.ownerMismatch') });
+          void useAuthStore.getState().checkAuthentication();
+        }
+        return false;
+      }
       const copy = getDeleteErrorCopy(deleteError);
-      if (isCurrentScope(originQuery)) {
+      if (token !== null && sessionScope.isCurrent() && acceptsOperation(token)) {
         if (copy.isAlreadyDeleted) {
+          queryClient.setQueryData<AuthorTravelsData>(queryKey, current => withoutAuthorTravel(current, travelId));
           if (owner === targetUser) {
             void queryClient.invalidateQueries({ queryKey: queryKeys.userProfile(owner), exact: true });
           }
           void showToastMessage({ type: 'info', text1: copy.title, text2: copy.description });
           await load();
         } else {
-          // A later successful GET wins even when structural sharing kept the
-          // same data reference because its authoritative DTO was identical.
-          if (previous && optimistic &&
-            originQuery.state.dataUpdateCount === optimisticDataUpdateCount &&
-            queryClient.getQueryData(queryKey) === optimistic) {
-            queryClient.setQueryData(queryKey, previous);
-          }
+          // No durable optimistic cache write to undo: a later authoritative
+          // GET remains intact, including a confirmed disappearance.
           void showToastMessage({ type: 'error', text1: copy.title, text2: copy.description, visibilityTime: 4000 });
           console.error('Error deleting travel:', deleteError);
         }
       }
-      return copy.isAlreadyDeleted;
+      return copy.isAlreadyDeleted && sessionScope.isCurrent() && token !== null && acceptsOperation(token);
     } finally {
-      if (deleteInFlightRef.current?.operation === operation) deleteInFlightRef.current = null;
-      if (mountedRef.current) setRemoving((current) => current?.operation === operation ? null : current);
+      if (token) operationScope.finish(token);
+      if (mountedRef.current && token) setRemoving((current) => current?.operation === token?.operation ? null : current);
     }
-  }, [queryClient, queryKey, targetUser, isCurrentScope, scope, load, owner]);
+  }, [queryClient, queryKey, targetUser, operationScope, acceptsSnapshot, acceptsOperation, scope, load, owner]);
 
   return {
     myTravels, engagementSummary, publicationCounts, publicationCountsUnavailable,
-    isLoading, isLoadingMore: query.isFetchingNextPage,
-    removingTravelId: removing?.scope === scope && removing.query === currentQuery ? removing.id : null,
+    isLoading, isLoadingMore: viewerReady && query.isFetchingNextPage,
+    removingTravelId,
     hasMore, error, nextPageError, retryNextPage, load, loadMore, remove,
   };
 }

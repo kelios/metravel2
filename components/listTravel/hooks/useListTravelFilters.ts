@@ -1,12 +1,17 @@
+import { normalizeVerifiedTrackSelection } from '@/utils/catalogVerifiedTrack'
+import { normalizeDurationRange } from '@/utils/catalogDurationRange'
 /**
  * Кастомный хук для управления фильтрами
  * Вынесена логика фильтров для переиспользования и тестирования
  */
 
 import { useState, useCallback, useMemo, useEffect, useRef } from 'react';
+import { catalogRadiusCityKey, catalogRadiusWire, normalizeCatalogRadius, normalizeCatalogRadiusCity } from '@/utils/catalogCityRadius';
+import type { DepartureOrigin } from '@/utils/departureOrigin';
 import type { FilterState, FilterOptions } from '../utils/listTravelTypes';
 import { INITIAL_FILTER, BELARUS_ID } from '../utils/listTravelConstants';
 import { buildTravelQueryParams, mapCategoryNamesToIds } from '@/utils/filterQuery';
+import { normalizeContentLocaleSelection } from '@/utils/contentLocaleSelection';
 import { normalizeCatalogSortValue, withDistanceSortOrigin, type DistanceSortOrigin } from '../utils/catalogSort';
 
 export interface UseListTravelFiltersProps {
@@ -23,6 +28,8 @@ export interface UseListTravelFiltersProps {
    * иначе Минск). Без неё сервер сам считает от Минска.
    */
   distanceOrigin?: DistanceSortOrigin | null;
+  selectedRadiusCity?: DepartureOrigin | null;
+  radiusEnabled?: boolean;
 }
 
 export interface UseListTravelFiltersReturn {
@@ -108,7 +115,7 @@ export function useListTravelFilters({
   userId,
   user_id,
   initialFilter,
-  distanceOrigin,
+  distanceOrigin, selectedRadiusCity, radiusEnabled = false,
 }: UseListTravelFiltersProps): UseListTravelFiltersReturn {
   const [filter, setFilter] = useState<FilterState>(initialFilter ?? INITIAL_FILTER);
   const appliedInitialRef = useRef<string>(serializeFilterState(initialFilter));
@@ -121,6 +128,24 @@ export function useListTravelFilters({
     appliedInitialRef.current = nextSerialized;
     setFilter(initialFilter ?? INITIAL_FILTER);
   }, [initialFilter]);
+
+  // A URL radius may arrive before the city store hydrates. Only retire it
+  // after its exact city has been observed, or the explicit picker clears it.
+  // This also catches external store changes that bypass the picker.
+  const boundCityKey = catalogRadiusCityKey(filter.radius_origin);
+  const selectedCityKey = catalogRadiusCityKey(selectedRadiusCity);
+  const observedBoundCity = useRef<string | null>(null);
+  useEffect(() => {
+    if (!boundCityKey || !filter.max_distance_km) { observedBoundCity.current = null; return; }
+    if (selectedCityKey === boundCityKey) { observedBoundCity.current = boundCityKey; return; }
+    if (observedBoundCity.current !== boundCityKey) return;
+    observedBoundCity.current = null;
+    setFilter(prev => {
+      if (catalogRadiusCityKey(prev.radius_origin) !== boundCityKey) return prev;
+      const { max_distance_km: _limit, radius_origin: _city, ...rest } = prev;
+      return rest;
+    });
+  }, [boundCityKey, selectedCityKey, filter.max_distance_km]);
 
   // Имена в deep link преобразуем в ID сразу при получении справочников.
   // Один и тот же patch нужен запросу в текущем рендере и состоянию чипов.
@@ -151,7 +176,8 @@ export function useListTravelFilters({
   }, [categoryPatch, filter]);
 
   const queryParams = useMemo(() => {
-    const params = buildTravelQueryParams({ ...filter, ...categoryPatch }, {
+    const { max_distance_km, radius_origin, ...ordinaryFilter } = filter;
+    const params = buildTravelQueryParams({ ...ordinaryFilter, ...categoryPatch }, {
       isMeTravel,
       isSuperuser,
       isExport,
@@ -176,16 +202,30 @@ export function useListTravelFilters({
         cleaned[key] = value;
       });
     
-    return withDistanceSortOrigin(cleaned, distanceOrigin);
-  }, [filter, categoryPatch, isMeTravel, isSuperuser, isExport, isTravelBy, userId, user_id, distanceOrigin]);
+    const result = withDistanceSortOrigin(cleaned, distanceOrigin);
+    const radius = radiusEnabled ? catalogRadiusWire(max_distance_km, radius_origin) : {};
+    if (!radius.max_distance_km) return result;
+    // Do not mix the rounded automatic/GPS sorting coordinates with the exact selected city.
+    return { ...result, ...radius, ...(result.sort === 'distance' ? { lat: radius.from_lat, lng: radius.from_lng } : {}) };
+  }, [filter, categoryPatch, isMeTravel, isSuperuser, isExport, isTravelBy, userId, user_id, distanceOrigin, radiusEnabled]);
 
   const resetFilters = useCallback(() => {
     setFilter(INITIAL_FILTER);
   }, []);
 
   const onSelect = useCallback((field: string, rawValue: any) => {
+    if (field === 'max_distance_km') {
+      const limit = normalizeCatalogRadius(rawValue);
+      setFilter(prev => {
+        const city = radiusEnabled ? normalizeCatalogRadiusCity(prev.radius_origin ?? selectedRadiusCity) : null;
+        if (!limit && !prev.max_distance_km && !prev.radius_origin) return prev;
+        const { max_distance_km: _old, radius_origin: _origin, ...rest } = prev;
+        return limit && city ? { ...rest, max_distance_km: limit, radius_origin: city } : rest;
+      });
+      return;
+    }
     // #2903: «По релевантности» — клиентский вариант без `sort` в запросе.
-    const value = field === 'sort' ? normalizeCatalogSortValue(rawValue) : rawValue;
+    const value = field === 'sort' ? normalizeCatalogSortValue(rawValue) : field === 'content_locale' ? normalizeContentLocaleSelection(rawValue) : field === 'duration_range' ? normalizeDurationRange(rawValue) : field === 'has_verified_track' ? normalizeVerifiedTrackSelection(rawValue) : rawValue;
     setFilter((prev) => {
       // Если значение пустое, удаляем ключ из фильтра
       if (value === undefined || value === null || value === "" || (Array.isArray(value) && value.length === 0)) {
@@ -216,11 +256,27 @@ export function useListTravelFilters({
       }
       return next;
     });
-  }, []);
+  }, [selectedRadiusCity, radiusEnabled]);
 
   const applyFilter = useCallback((newFilter: FilterState) => {
     const cleaned: FilterState = {};
     Object.entries(newFilter).forEach(([key, value]) => {
+      if (key === 'max_distance_km' || key === 'radius_origin') return;
+      if (key === 'has_verified_track') {
+        const verified = normalizeVerifiedTrackSelection(value);
+        if (verified !== undefined) cleaned.has_verified_track = verified;
+        return;
+      }
+      if (key === 'duration_range') {
+        const ranges = normalizeDurationRange(value);
+        if (ranges.length) cleaned.duration_range = ranges;
+        return;
+      }
+      if (key === 'content_locale') {
+        const locales = normalizeContentLocaleSelection(value);
+        if (locales.length) cleaned.content_locale = locales;
+        return;
+      }
       if (key === 'year') {
         // Год должен быть строкой и не пустой
         if (value && typeof value === 'string' && value.trim() !== '') {

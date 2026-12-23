@@ -54,7 +54,7 @@ export default function TravelListItemSelectableOverlay({
             } as any)}
             style={[styles.checkboxHitTarget ?? null, { cursor: 'pointer' } as any]}
           >
-            <View style={[styles.checkbox, isSelected && styles.checkboxChecked]}>
+            <View style={[styles.selectionCheckboxGlyph, isSelected && styles.selectionCheckboxGlyphChecked]}>
               {isSelected && <Feather name="check" size={14} color={colors.textOnPrimary} />}
             </View>
           </View>
@@ -63,9 +63,10 @@ export default function TravelListItemSelectableOverlay({
             accessibilityRole="button"
             accessibilityLabel={checkboxLabel}
             testID="selection-checkbox"
+            style={styles.checkboxHitTarget}
             {...({ onPress: handlePress } as any)}
           >
-            <View style={[styles.checkbox, isSelected && styles.checkboxChecked]}>
+            <View style={[styles.selectionCheckboxGlyph, isSelected && styles.selectionCheckboxGlyphChecked]}>
               {isSelected && <Feather name="check" size={14} color={colors.textOnPrimary} />}
             </View>
           </Pressable>

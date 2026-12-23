@@ -18,7 +18,7 @@ module.exports = [
             lng: 27.2885,
             duration_min: 160,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'citywalk', 'castle', 'religion', 'culture'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'castle', 'religion', 'culture'],
             pet_friendly: true,
         },
         storage_key: 'quest_zaslavl_rogneda_v1',

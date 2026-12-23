@@ -1,7 +1,7 @@
 import Feather from '@expo/vector-icons/Feather'
 import { router, useLocalSearchParams, type Href } from 'expo-router'
 import { useQueryClient } from '@tanstack/react-query'
-import { Suspense, useEffect, useMemo, useState } from 'react'
+import { Suspense, useEffect, useMemo, useState, useCallback } from 'react'
 import { Platform, ScrollView, StyleSheet, View } from 'react-native'
 
 import { isKitKind } from '@/components/gameKit/types'
@@ -32,7 +32,7 @@ import { webViewStyle } from '@/utils/webProps'
 import GamePageHeading, { GamePageHeadingProvider, useGamePageHeadingOwner } from './GamePageHeading'
 import CatalogReplay from './CatalogReplayRuntime'
 import GameCatalogControls from './GameCatalogControls'
-import { filterGameCatalog, type GameCatalogFilters } from './gameCatalogFilters'
+import { filterGameCatalog, parseGameCatalogUrl, gameCatalogUrlParams, type GameCatalogFilters } from './gameCatalogFilters'
 import { GAMES_CATALOG_LAYOUT } from './gamesCatalogLayout'
 import { gameQueryKeys } from './gameQueryKeys'
 import { hasCachedGameRound } from './cachedGameRound'
@@ -41,7 +41,7 @@ import GamesPdfButton from './GamesPdfButton'
 import { GAME_KIND_LOOK, GAME_KIND_WORD_KEYS, GameToneTile, GamesSection, gameCardStyles } from './GamesUi'
 import { GameCatalogCardHead, GameCatalogCardCue } from './GameCatalogCardParts'
 import RoadKitSave from './RoadKitSave'
-import RoadQuizSection from './RoadQuizSection'
+import RoadQuizSection, { QuizCatalogLink } from './RoadQuizSection'
 import WalkDeckPanel from './WalkDeckPanel'
 import { gameEditionKey, gameProgressKey, type GameActivity } from './gameActivity'
 import { QUIZ_ROUND_SIZE } from './gamesMedia'
@@ -49,7 +49,7 @@ import type { GameProgressRecord } from '@/utils/games/gameProgressMerge'
 import { GAME_CATEGORY_SLUGS, legacyQuizAddress } from './gameActivityAddress'
 import { gameActivityHref, gameManifestPdfHref } from './gameActivityHref'
 import { gameCoverMedia } from './gameCoverMedia'
-import { gameActivityTitle } from './gameActivityText'
+import { gameActivityTitle, gameCatalogDurationLabel } from './gameActivityText'
 import { gameCategoryCopy, gameCategoryPath } from './gameCategory'
 import { useGameCatalog } from './useGameActivities'
 import { useGameProgressOwner } from './useGameProgressOwner'
@@ -135,13 +135,14 @@ function groupCatalog(activities: GameActivity[]) {
   }
 }
 
-function RouteTaskCard({ edition, completion, offline }: { edition: GameActivity; completion?: string; offline: boolean }) {
+function RouteTaskCard({ edition, completion, offline, showDuration }: { edition: GameActivity; completion?: string; offline: boolean; showDuration?: boolean }) {
   const { t } = useTranslation()
   const look = GAME_KIND_LOOK['route-tasks']
   const kindLabel = t('gamesStatic:routeTasksTitle')
   const note = t('gamesStatic:routeTasksCardNote')
   // Имя ссылки — «Открыть маршрут: …»; вид и примечание объявляются её описанием.
-  const { description, idOf } = useGameCardDescription([kindLabel, note, completion])
+  const duration = showDuration ? gameCatalogDurationLabel(edition) : null
+  const { description, idOf } = useGameCardDescription([kindLabel, note, completion, duration])
 
   return (
     <GameCardLink
@@ -154,6 +155,7 @@ function RouteTaskCard({ edition, completion, offline }: { edition: GameActivity
       <GameCatalogCardHead tile={<GameToneTile icon={look.icon} tone={look.tone} size={48} />}
         title={edition.title} lang={edition.contentLocale} eyebrow={kindLabel} eyebrowId={idOf(0)} tone={look.tone} />
       <Body nativeID={idOf(1)} variant="small">{note}</Body>
+      {duration && <Body nativeID={idOf(3)} variant="small" muted>{duration}</Body>}
       <Body nativeID={idOf(2)} variant="small" numberOfLines={1} style={styles.completion}>{completion || " "}</Body>
       <GameCatalogCardCue label={t('gamesStatic:routeOpen')} />
     </GameCardLink>
@@ -161,7 +163,7 @@ function RouteTaskCard({ edition, completion, offline }: { edition: GameActivity
 }
 
 /** Published booklet opens its preview; a manifest-only booklet still opens its public PDF on web. */
-function ColoringBookCard({ book }: { book: ColoringBook }) {
+function ColoringBookCard({ book, showDuration }: { book: ColoringBook; showDuration?: boolean }) {
   const { t } = useTranslation()
   const look = GAME_KIND_LOOK.coloring
   const format = t('gamesStatic:bookFormat', { count: formatInteger(book.sheetCount) })
@@ -169,7 +171,8 @@ function ColoringBookCard({ book }: { book: ColoringBook }) {
   const open = t('gamesStatic:slotOpen')
   const action = pdf ? `${open} ${t('gamesStatic:pdfShort')}` : open
   // Имя ссылки — «Открыть: …»; формат книжки объявляется её описанием.
-  const { description, idOf } = useGameCardDescription([format])
+  const duration = showDuration ? gameCatalogDurationLabel(book) : null
+  const { description, idOf } = useGameCardDescription([format, duration])
 
   return (
     <GameCardLink
@@ -193,17 +196,19 @@ function ColoringBookCard({ book }: { book: ColoringBook }) {
     >
       <GameCatalogCardHead tile={<GameToneTile icon={look.icon} tone={look.tone} size={48} />}
         title={book.title} lang={book.contentLocale} eyebrow={format} eyebrowId={idOf(0)} tone={look.tone} />
+      {duration && <Body nativeID={idOf(1)} variant="small" muted>{duration}</Body>}
       <GameCatalogCardCue label={action} />
     </GameCardLink>
   )
 }
 
-function PublishedActivityCard({ activity }: { activity: GameActivity }) {
+function PublishedActivityCard({ activity, showDuration }: { activity: GameActivity; showDuration?: boolean }) {
   const { t } = useTranslation()
   const label = gameActivityTitle(activity)
   const kindLabel = t(GAME_KIND_WORD_KEYS[activity.kind]) + (activity.kind === 'worksheet' ? ` · ${t('gamesStatic:pdfShort')} A4/A5` : '')
   const action = t('gamesStatic:slotOpen')
-  const { description, idOf } = useGameCardDescription([kindLabel, activity.summary])
+  const duration = showDuration ? gameCatalogDurationLabel(activity) : null
+  const { description, idOf } = useGameCardDescription([kindLabel, activity.summary, duration])
   return (
     <GameCardLink variant="catalog" href={gameActivityHref(activity, { source: 'catalog' })}
       accessibilityLabel={t('gamesStatic:deckAction', { action, deck: label.text })}
@@ -211,6 +216,7 @@ function PublishedActivityCard({ activity }: { activity: GameActivity }) {
       <GameCatalogCardHead tile={<GameKindTile kind={activity.kind} cover={gameCoverMedia(activity)} />}
         title={label.text} lang={label.lang} eyebrow={kindLabel} eyebrowId={idOf(0)} tone={GAME_KIND_LOOK[activity.kind].tone} />
       {!!activity.summary && <Body nativeID={idOf(1)} lang={activity.contentLocale} variant="small">{activity.summary}</Body>}
+      {duration && <Body nativeID={idOf(2)} variant="small" muted>{duration}</Body>}
       <GameCatalogCardCue label={action} />
     </GameCardLink>
   )
@@ -219,11 +225,24 @@ function PublishedActivityCard({ activity }: { activity: GameActivity }) {
 export default function WalkGamesScreen() {
   const { t } = useTranslation()
   const colors = useThemedColors()
-  const { quiz, replay } = useLocalSearchParams<{ quiz?: string | string[]; replay?: string | string[] }>()
+  const params = useLocalSearchParams()
+  const { quiz, replay } = params
+  // Expo may return a fresh array on each render for a repeated query
+  // parameter. Drop ambiguous duplicates before using memo dependencies.
+  const scalar = (value: string | string[] | undefined) => typeof value === 'string' ? value : undefined
+  const q = scalar(params.q), mechanic = scalar(params.mechanic), situation = scalar(params.situation)
+  const audience = scalar(params.audience), options = scalar(params.options), sort = scalar(params.sort)
+  const urlFilters = useMemo(() => parseGameCatalogUrl({ q, mechanic, situation, audience, options, sort }),
+    [q, mechanic, situation, audience, options, sort])
   const hydrationReady = useHydrationReady()
   const redirecting = useLegacyQuizRedirect(quiz, hydrationReady)
   const title = t('gamesStatic:catalogTitle')
-  const [filters, setFilters] = useState<GameCatalogFilters>({})
+  const [filters, setFilters] = useState<GameCatalogFilters>(urlFilters)
+  useEffect(() => setFilters(urlFilters), [urlFilters])
+  const changeFilters = useCallback((next: GameCatalogFilters) => {
+    setFilters(next)
+    router.setParams(gameCatalogUrlParams(next))
+  }, [])
   const { isConnected, isInternetReachable } = useNetworkStatus()
   const saved = useOfflineGames()
   const offline = Platform.OS === 'web' ? !isConnected || isInternetReachable === false : saved.offline
@@ -243,6 +262,7 @@ export default function WalkGamesScreen() {
   // списку, иначе метка мигнула бы у колоды, чей двойник ещё в пути.
   const catalog = useGameCatalog({ manifestFirst: true, ...(saved.offline ? { enabled: false } : {}) })
   const { complete, refetch } = catalog
+  const coverage = offline ? 'offline' : catalog.coverage ?? (complete === false ? 'loading' : 'complete')
   const isPending = saved.offline ? saved.pending : catalog.isPending
   const isError = !saved.offline && catalog.isError
   const activities = useMemo(() => {
@@ -333,7 +353,7 @@ export default function WalkGamesScreen() {
 
         {games && matches && data && !redirecting && (
           <>
-            {!offline && hasResumeCandidate(allDecks ?? [], records) && <View style={styles.resumeReserve} testID="games-resume-reserve">{resumableDeck && (
+            {!offline && filters.sort !== 'duration' && hasResumeCandidate(allDecks ?? [], records) && <View style={styles.resumeReserve} testID="games-resume-reserve">{resumableDeck && (
               <LinkPressable
                 href={gameActivityHref(resumableDeck, { source: 'catalog' }) as Href}
                 style={[styles.action, { backgroundColor: colors.primary }]}
@@ -347,12 +367,35 @@ export default function WalkGamesScreen() {
             <View style={[styles.body, sidebar && styles.bodyWithSidebar]}>
             {sidebar && (
               <View style={styles.aside}>
-                <GameCatalogControls layout="sidebar" games={games} filters={filters} count={matches.length} onChange={setFilters} />
+                <GameCatalogControls layout="sidebar" games={games} filters={filters} count={matches.length} onChange={changeFilters} coverage={coverage} onRetry={refetch} />
               </View>
             )}
             <View style={styles.results}>
-            {!sidebar && <GameCatalogControls layout="row" games={games} filters={filters} count={matches.length} onChange={setFilters} />}
+            {!sidebar && <GameCatalogControls layout="row" games={games} filters={filters} count={matches.length} onChange={changeFilters} coverage={coverage} onRetry={refetch} />}
             {offline && <Body accessibilityRole="alert">{t('gamesStatic:catalogOffline')}</Body>}
+            {filters.sort === 'duration' ? (matches.length > 0 && (
+              <GamesSection icon="clock" title={t('gamesStatic:catalogSortDuration')}>
+                <View style={gameCardStyles.grid}>
+                  {matches.map(activity => {
+                    if (unavailable?.includes(activity)) return (
+                      <View key={activity.id} style={[gameCardStyles.cell, styles.offlineCard, { borderColor: colors.border }]}>
+                        <Heading level={3} lang={activity.contentLocale}>{activity.title}</Heading>
+                        <Body muted>{gameCatalogDurationLabel(activity)}</Body>
+                        <Body muted>{t('gamesStatic:catalogNeedsNetwork')}</Body>
+                      </View>
+                    )
+                    if (activity.kind === 'quiz') return <QuizCatalogLink key={activity.id} quiz={activity}
+                      completion={completionLabel(activity)} showDuration catalogGrid />
+                    if (activity.kind === 'deck') return <WalkDeckPanel key={activity.id} deck={activity}
+                      resumable={resumable.includes(activity.id)} completion={completionLabel(activity)} showDuration />
+                    if (activity.kind === 'route-tasks') return <RouteTaskCard key={activity.id} edition={activity}
+                      offline={saved.offline} completion={completionLabel(activity)} showDuration />
+                    if (isColoringBook(activity)) return <ColoringBookCard key={activity.id} book={activity} showDuration />
+                    return <PublishedActivityCard key={activity.id} activity={activity} showDuration />
+                  })}
+                </View>
+              </GamesSection>
+            )) : <>
             {data.quizzes.length > 0 && <RoadQuizSection quizzes={data.quizzes} completionLabel={completionLabel} />}
 
             {(data.decks.length > 0 || data.routeTasks.length > 0) && <GamesSection
@@ -407,6 +450,8 @@ export default function WalkGamesScreen() {
                 ))}
               </View>
             )}
+
+            </>}
 
             {/* Одна оговорка о языке содержания вместо подписи в каждом разделе (#4297). */}
             {showContentLanguageNote && <Body variant="small" muted>{t('gamesStatic:languageNote')}</Body>}

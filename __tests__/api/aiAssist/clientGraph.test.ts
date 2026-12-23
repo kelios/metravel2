@@ -29,6 +29,7 @@ const APP_ROOTS = ['app', 'components', 'screens', 'hooks', 'context', 'utils', 
 const CLIENT_MODULES = [
   'askAuth', // токен вошедшего для `/ai/ask`
   'askProvider', // клиент `/ai/ask`
+  'askStreamState', // проверяемый автомат состояния клиентского потока ответа
   'authorDraft', // клиент черновика автора (ленивый импорт под флагом)
   'linkKey', // ссылки ответа → карточки
   'ownPlacesIntent', // «мои планы», «из сохранённого» — такой вопрос не план по дням

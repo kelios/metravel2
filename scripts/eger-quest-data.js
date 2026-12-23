@@ -17,7 +17,7 @@ module.exports = [
             lng: 20.381842,
             duration_min: 180,
             difficulty: 'easy',
-            tags: ['citywalk', 'history', 'legend', 'castle', 'architecture', 'culture', 'food', 'wine'],
+            tags: ['first-visit', 'citywalk', 'history', 'legend', 'castle', 'architecture', 'culture', 'food', 'wine'],
             pet_friendly: true,
         },
         storage_key: 'quest_eger_bulls_blood_v1',

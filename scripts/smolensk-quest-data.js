@@ -15,7 +15,7 @@ module.exports = [
             lng: 32.0453,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'citywalk', 'architecture', 'sculpture', 'tower', 'food'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'architecture', 'sculpture', 'tower', 'food'],
             pet_friendly: true,
         },
         storage_key: 'quest_smolensk_fortress_key_v1',

@@ -20,7 +20,7 @@ module.exports = [
             lng: 15.761798,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['legend', 'mountain', 'myth', 'history', 'citywalk'],
+            tags: ['first-visit', 'legend', 'mountain', 'history', 'nature'],
             pet_friendly: true,
         },
         storage_key: 'quest_karpacz_duch_gor_v1',

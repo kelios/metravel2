@@ -18,7 +18,7 @@ module.exports = [
             lng: 28.7277,
             duration_min: 120,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'castle', 'citywalk', 'architecture', 'tower'],
+            tags: ['first-visit', 'legend', 'history', 'castle', 'citywalk', 'architecture', 'tower'],
             pet_friendly: true,
         },
         storage_key: 'quest_vyborg_castle_legends_v1',

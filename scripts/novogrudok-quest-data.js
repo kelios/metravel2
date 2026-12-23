@@ -13,7 +13,7 @@ module.exports = [
             lng: 25.8295,
             duration_min: 120,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'citywalk', 'castle', 'culture'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'castle', 'culture'],
             pet_friendly: true,
         },
         storage_key: 'quest_novogrudok_crown_v1',

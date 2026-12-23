@@ -11,6 +11,8 @@ import { Platform } from 'react-native'
 export const DISTANCE_SORT_ID = 'distance'
 export const RELEVANCE_SORT_ID = 'relevance'
 export const NEWEST_SORT_ID = 'newest'
+/** #4573/#5323: database-confirmed content timestamp, not technical update or route access. */
+export const CONTENT_UPDATED_SORT_ID = 'content_updated_desc'
 
 /** Варианты переключателя публичного каталога, в порядке показа. */
 export const CATALOG_PROXIMITY_SORT_IDS = [DISTANCE_SORT_ID, RELEVANCE_SORT_ID] as const
@@ -20,7 +22,7 @@ export type DistanceSortOrigin = { lat: number; lng: number }
 // Keep legacy supported server presets too: a pasted old link remains valid.
 // This mirrors TravelsCommonViewMixin.SORT_PRESETS in the backend.
 const SERVER_SORT_IDS = new Set([
-  'newest', 'oldest', 'popular_desc', 'popular_asc', 'updated_desc', 'updated_asc',
+  'newest', 'oldest', 'popular_desc', 'popular_asc', 'updated_desc', 'updated_asc', CONTENT_UPDATED_SORT_ID,
   'created_desc', 'created_asc', 'name_asc', 'name_desc', 'year_desc', 'year_asc',
   'budget_desc', 'budget_asc', 'days_desc', 'days_asc', 'people_desc', 'people_asc',
   'rating_desc', 'rating_asc', DISTANCE_SORT_ID,

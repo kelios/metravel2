@@ -1,11 +1,10 @@
-import { useMemo, useCallback, useEffect } from 'react';
+import { useMemo, useCallback } from 'react';
 import { Dimensions, LayoutAnimation } from 'react-native';
 import { useThemedColors } from '@/hooks/useTheme';
 import { resolveExportedFunction } from '@/utils/moduleInterop';
 import { showRouteModeTip, showFiltersResetToast } from '@/utils/mapToasts';
 import { useRouteStore } from '@/stores/routeStore';
 import type { RoutePoint } from '@/types/route';
-import { routeCtaLabel, routeCtaState } from './routeCtaLabel';
 
 
 let getFiltersPanelStylesSafe: ((...args: any[]) => any) | null = null;
@@ -31,15 +30,12 @@ interface UseFiltersPanelModelProps {
   filteredTravelsData?: { categoryName?: string }[];
   mode: 'radius' | 'route';
   routePoints: RoutePoint[];
-  routingLoading?: boolean;
-  routeDistance: number | null;
   onClearRoute?: () => void;
   setMode: (m: 'radius' | 'route') => void;
   onRemoveRoutePoint?: (id: string) => void;
   resetFilters: () => void;
   closeMenu: () => void;
   routeHintDismissed: boolean;
-  onRouteHintDismiss?: () => void;
 }
 
 const useFiltersPanelModel = ({
@@ -49,15 +45,12 @@ const useFiltersPanelModel = ({
   filteredTravelsData,
   mode,
   routePoints,
-  routingLoading,
-  routeDistance,
   onClearRoute: _onClearRoute,
   setMode,
   onRemoveRoutePoint,
   resetFilters,
   closeMenu,
   routeHintDismissed,
-  onRouteHintDismiss,
 }: UseFiltersPanelModelProps) => {
   const windowWidth = Dimensions.get('window').width;
   const colors = useThemedColors();
@@ -137,25 +130,10 @@ const useFiltersPanelModel = ({
     [mode, routePoints.length]
   );
 
-  // #1491: лесенка подписей общая с планировщиком поездки, см. routeCtaLabel.
-  const ctaLabel = routeCtaLabel(
-    routeCtaState({
-      pending: Boolean(routingLoading),
-      hasRoute: routeDistance != null,
-      canBuild: canBuildRoute,
-    }),
-  );
-
   const totalPoints = useMemo(() => {
     const dataset = filteredTravelsData ?? travelsData;
     return Array.isArray(dataset) ? dataset.length : 0;
   }, [filteredTravelsData, travelsData]);
-
-  useEffect(() => {
-    if (routeDistance != null && !routeHintDismissed && onRouteHintDismiss) {
-      onRouteHintDismiss();
-    }
-  }, [routeDistance, routeHintDismissed, onRouteHintDismiss]);
 
   return useMemo(() => ({
     colors,
@@ -166,7 +144,6 @@ const useFiltersPanelModel = ({
     handleSetMode,
     hasActiveFilters,
     canBuildRoute,
-    ctaLabel,
     totalPoints,
   }), [
     colors,
@@ -177,7 +154,6 @@ const useFiltersPanelModel = ({
     handleSetMode,
     hasActiveFilters,
     canBuildRoute,
-    ctaLabel,
     totalPoints,
   ]);
 };

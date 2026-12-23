@@ -1,24 +1,8 @@
 import { fetchPublicWithSession } from '@/api/publicFetchWithSession';
-import { resolveApiBaseUrl } from '@/utils/resolveApiBaseUrl';
+import { getApiOriginConfig } from '@/api/apiOriginConfig';
 import { MAP_RADIUS_QUERY_PATH } from '@/utils/mapRadiusQuery';
-import { Platform } from 'react-native';
 
-const isLocalApi = String(process.env.EXPO_PUBLIC_IS_LOCAL_API || '').toLowerCase() === 'true';
-const isE2E = String(process.env.EXPO_PUBLIC_E2E || '').toLowerCase() === 'true';
-const rawApiUrl = resolveApiBaseUrl({
-  platformOS: Platform.OS,
-  envApiUrl: process.env.EXPO_PUBLIC_API_URL,
-  prodApiUrl: process.env.PROD_API_URL,
-  nodeEnv: process.env.NODE_ENV,
-  isE2E,
-  isLocalApi,
-  windowOrigin: Platform.OS === 'web' && typeof window !== 'undefined' ? window.location?.origin : null,
-  windowHostname: Platform.OS === 'web' && typeof window !== 'undefined' ? window.location?.hostname : null,
-});
-if (!rawApiUrl) {
-  throw new Error('EXPO_PUBLIC_API_URL is not defined. Please set this environment variable.');
-}
-const URLAPI = rawApiUrl;
+const { baseUrl: URLAPI } = getApiOriginConfig();
 
 export const DEFAULT_TIMEOUT = 10000; // 10 секунд
 export const LONG_TIMEOUT = 30000; // 30 секунд для тяжелых запросов

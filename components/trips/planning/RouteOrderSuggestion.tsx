@@ -29,6 +29,8 @@ interface Props {
   colors: ThemedColors;
   route: RoutePoint[];
   target: RouteOrderSuggestionTarget;
+  dayScoped?: boolean;
+  testIDPrefix?: string;
 }
 
 const UNAVAILABLE_HINT_KEYS: Partial<Record<RouteOrderAvailability, TranslationKey>> = {
@@ -48,7 +50,7 @@ const ERROR_KEYS: Record<RouteOrderErrorKind, TranslationKey> = {
   unavailable: 'tripsStatic:plan.orderSuggestion.error.unavailable',
 };
 
-export default function RouteOrderSuggestion({ styles, colors, route, target }: Props) {
+export default function RouteOrderSuggestion({ styles, colors, route, target, dayScoped = false, testIDPrefix = "route-order" }: Props) {
   const { t } = useTranslation();
   const { availability, status, errorKind, rows, request, apply, dismiss } =
     useRouteOrderSuggestion(route, target);
@@ -59,17 +61,17 @@ export default function RouteOrderSuggestion({ styles, colors, route, target }: 
   const fixedEndsHint = t('tripsStatic:plan.orderSuggestion.hint.fixedEnds');
 
   return (
-    <View style={styles.orderSuggestion} testID="route-order-suggestion">
+    <View style={styles.orderSuggestion} testID={`${testIDPrefix}-suggestion`}>
       {status === 'preview' ? (
-        <View style={styles.editForm} testID="route-order-preview">
+        <View style={styles.editForm} testID={`${testIDPrefix}-preview`}>
           <Text style={styles.label} accessibilityRole="header">
             {t('tripsStatic:plan.orderSuggestion.preview.title')}
           </Text>
           <Text style={styles.hint}>
             {fixedEndsHint} {t('tripsStatic:plan.orderSuggestion.preview.notAppliedYet')}
           </Text>
-          {shouldGroupRouteByDay(route) ? (
-            <Text style={styles.hint} testID="route-order-preview-days-hint">
+          {!dayScoped && shouldGroupRouteByDay(route) ? (
+            <Text style={styles.hint} testID={`${testIDPrefix}-preview-days-hint`}>
               {t('tripsStatic:plan.orderSuggestion.preview.daysHint')}
             </Text>
           ) : null}
@@ -77,7 +79,7 @@ export default function RouteOrderSuggestion({ styles, colors, route, target }: 
             <View
               key={row.key}
               style={styles.orderPreviewRow}
-              testID={`route-order-preview-row-${row.position - 1}`}
+              testID={`${testIDPrefix}-preview-row-${row.position - 1}`}
             >
               <Text style={styles.pointOrder}>{formatInteger(row.position)}</Text>
               <Text style={styles.orderPreviewName} numberOfLines={1}>
@@ -97,13 +99,13 @@ export default function RouteOrderSuggestion({ styles, colors, route, target }: 
               label={t('tripsStatic:plan.orderSuggestion.dismiss')}
               onPress={dismiss}
               variant="ghost"
-              testID="route-order-dismiss"
+              testID={`${testIDPrefix}-dismiss`}
             />
             <Button
               label={t('tripsStatic:plan.orderSuggestion.apply')}
               onPress={apply}
               icon={<Feather name="check" size={16} color={colors.textOnPrimary} />}
-              testID="route-order-apply"
+              testID={`${testIDPrefix}-apply`}
             />
           </ButtonGroup>
         </View>
@@ -120,16 +122,16 @@ export default function RouteOrderSuggestion({ styles, colors, route, target }: 
           loading={status === 'pending'}
           disabled={availability !== 'ready' || status === 'pending'}
           accessibilityHint={fixedEndsHint}
-          testID="route-order-suggest"
+          testID={`${testIDPrefix}-suggest`}
         />
       )}
       {unavailableHintKey ? (
-        <Text style={styles.hint} testID="route-order-hint">
+        <Text style={styles.hint} testID={`${testIDPrefix}-hint`}>
           {t(unavailableHintKey, { max: formatInteger(ROUTE_ORDER_MAX_POINTS) })}
         </Text>
       ) : null}
       {status === 'unchanged' || status === 'applied' ? (
-        <Text style={styles.hint} accessibilityLiveRegion="polite" testID="route-order-notice">
+        <Text style={styles.hint} accessibilityLiveRegion="polite" testID={`${testIDPrefix}-notice`}>
           {t(
             status === 'applied'
               ? 'tripsStatic:plan.orderSuggestion.applied'
@@ -142,7 +144,7 @@ export default function RouteOrderSuggestion({ styles, colors, route, target }: 
           style={styles.errorText}
           accessibilityRole="alert"
           accessibilityLiveRegion="polite"
-          testID="route-order-error"
+          testID={`${testIDPrefix}-error`}
         >
           {t(ERROR_KEYS[errorKind])}
         </Text>

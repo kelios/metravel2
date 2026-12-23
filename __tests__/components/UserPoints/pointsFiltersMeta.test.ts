@@ -5,7 +5,7 @@ describe('pointsFiltersMeta', () => {
     expect(
       computeHasActiveFilters({
         activePresetId: null,
-        filters: { radiusKm: 100, statuses: [], categoryIds: [], colors: [] },
+        filters: { radiusKm: undefined, statuses: [], categoryIds: [], colors: [] },
         searchQuery: '',
       })
     ).toBe(false);
@@ -13,7 +13,7 @@ describe('pointsFiltersMeta', () => {
     expect(
       computeHasActiveFilters({
         activePresetId: 'nature',
-        filters: { radiusKm: 100, statuses: [], categoryIds: [], colors: [] },
+        filters: { radiusKm: undefined, statuses: [], categoryIds: [], colors: [] },
         searchQuery: '',
       })
     ).toBe(true);
@@ -21,7 +21,7 @@ describe('pointsFiltersMeta', () => {
 
   it('builds filter chips with mapped labels', () => {
     const chips = buildActiveFilterChips({
-      activePreset: { label: 'Природа' },
+      activePreset: { labelKey: 'map:components.UserPoints.PointFilters.podborki_09ef1cb5' },
       categoryIdToName: new Map([['1', 'Озеро']]),
       filters: {
         radiusKm: 20,

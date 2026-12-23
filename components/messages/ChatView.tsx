@@ -21,6 +21,7 @@ import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme'
 import MessageBubble from '@/components/messages/MessageBubble'
 import IconButton from '@/components/ui/IconButton'
+import Button from '@/components/ui/Button'
 import ActionListSheet, { type ActionListSheetItem } from '@/components/ui/ActionListSheet'
 import ContentSafetyActions from '@/components/safety/ContentSafetyActions'
 import { useContentSafetyActions } from '@/components/safety/useContentSafetyActions'
@@ -33,8 +34,9 @@ import type { Message } from '@/api/messages'
 import { routes } from '@/utils/routes'
 import { webLinkPressProps } from '@/components/ui/webLinkPressProps'
 import { optimizeImageUrl } from '@/utils/imageOptimization'
-import { translate as i18nT } from '@/i18n'
-import { formatDate } from '@/i18n/format'
+import { formatInteger, translate as i18nT } from '@/i18n'
+import { type ChatListItem } from './messageTimeline'
+import { useMessageTimeline } from './useMessageTimeline'
 
 
 const SEND_COOLDOWN_MS = 300
@@ -42,65 +44,11 @@ const MAX_MESSAGE_LENGTH = 2000
 const IS_WEB = Platform.OS === 'web'
 const IS_IOS = Platform.OS === 'ios'
 
-type ChatListItem =
-  | { type: 'message'; data: Message }
-  | { type: 'dateSeparator'; label: string; key: string }
-
-function formatDateLabel(dateStr: string): string {
-  const date = new Date(dateStr)
-  const now = new Date()
-  const sameDay = (a: Date, b: Date) =>
-    a.getDate() === b.getDate() &&
-    a.getMonth() === b.getMonth() &&
-    a.getFullYear() === b.getFullYear()
-
-  if (sameDay(date, now)) return i18nT('messages:components.messages.ChatView.segodnya_df282097')
-
-  const yesterday = new Date(now)
-  yesterday.setDate(yesterday.getDate() - 1)
-  if (sameDay(date, yesterday)) return i18nT('messages:components.messages.ChatView.vchera_c41c414f')
-
-  return formatDate(date, {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  })
-}
-
-function getDateKey(dateStr: string | null): string {
-  if (!dateStr) return 'unknown'
-  const d = new Date(dateStr)
-  return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`
-}
-
-function buildListItems(messages: Message[]): ChatListItem[] {
-  const sorted = [...messages].sort((a, b) => {
-    const da = a.created_at ? new Date(a.created_at).getTime() : Infinity
-    const db = b.created_at ? new Date(b.created_at).getTime() : Infinity
-    if (da !== db) return db - da
-    return (b.id ?? 0) - (a.id ?? 0)
-  })
-
-  const items: ChatListItem[] = []
-  for (let i = 0; i < sorted.length; i++) {
-    const msg = sorted[i]
-    items.push({ type: 'message', data: msg })
-    const dk = getDateKey(msg.created_at)
-    const nextDk = i + 1 < sorted.length ? getDateKey(sorted[i + 1].created_at) : null
-    if (dk !== nextDk) {
-      items.push({
-        type: 'dateSeparator',
-        label: formatDateLabel(msg.created_at || ''),
-        key: `sep-${dk}`,
-      })
-    }
-  }
-  return items
-}
-
 interface ChatViewProps {
   messages: Message[]
   loading: boolean
+  historyError?: boolean
+  onRetryHistory?: () => void
   sending: boolean
   currentUserId: string | null
   otherUserName: string
@@ -135,6 +83,8 @@ function ChatView(props: ChatViewProps) {
 function ScopedChatView({
   messages,
   loading,
+  historyError,
+  onRetryHistory,
   sending,
   currentUserId,
   otherUserName,
@@ -277,7 +227,7 @@ function ScopedChatView({
     if (otherUserId) router.push(routes.user(otherUserId))
   }, [otherUserId, router])
 
-  const listItems = useMemo(() => buildListItems(messages || []), [messages])
+  const listItems = useMessageTimeline(messages)
 
   const renderItem = useCallback(
     ({ item }: { item: ChatListItem }) => {
@@ -335,16 +285,26 @@ function ScopedChatView({
           renderItem={renderItem}
           inverted
           contentContainerStyle={styles.messagesList}
-          onEndReached={hasMore ? onLoadMore : undefined}
+          onEndReached={hasMore && !historyError ? onLoadMore : undefined}
           onEndReachedThreshold={0.3}
-          ListEmptyComponent={
+          ListEmptyComponent={!historyError ? (
             <View style={styles.emptyChat}>
               <Text style={styles.emptyChatText}>
                 {i18nT('messages:components.messages.ChatView.nachnite_dialog_napishite_soobschenie_20378a9c')}</Text>
             </View>
-          }
+          ) : undefined}
         />
       )}
+
+      {historyError ? (
+        <View style={styles.failedDraftBox}>
+          <Text style={styles.sendError} accessibilityRole="alert">
+            {i18nT('messages:components.messages.ChatView.historyLoadFailed')}
+          </Text>
+          {onRetryHistory ? <Button variant="outline" size="sm" label={i18nT('sharedStatic:errors.retry')}
+            onPress={onRetryHistory} loading={loading} disabled={loading} /> : null}
+        </View>
+      ) : null}
 
       {sendError ? (
         <Text
@@ -641,6 +601,18 @@ function ChatComposer({
     [canSend, styles],
   )
 
+  // TextInput's native/web maxLength counts UTF-16 units. This is the actual
+  // 2000-unit composer budget (stricter than the server's 10000 code points).
+  const remaining = Math.max(0, MAX_MESSAGE_LENGTH - text.length)
+  const showCounter = remaining <= 200
+  const limitLabel = i18nT('messages:components.messages.ChatView.inputLimit', {
+    remaining: formatInteger(remaining), limit: formatInteger(MAX_MESSAGE_LENGTH),
+  })
+  const handleChange = (value: string) => {
+    let clipped = value.slice(0, MAX_MESSAGE_LENGTH)
+    if (clipped.length === MAX_MESSAGE_LENGTH && /[\uD800-\uDBFF]$/.test(clipped)) clipped = clipped.slice(0, -1)
+    onChangeText(clipped)
+  }
   return (
     <View
       testID="message-composer"
@@ -651,11 +623,12 @@ function ChatComposer({
           : DESIGN_TOKENS.spacing.sm },
       ]}
     >
+      <View style={styles.inputColumn}>
       <TextInput
         ref={inputRef}
         style={styles.input}
         value={text}
-        onChangeText={onChangeText}
+        onChangeText={handleChange}
         placeholder={i18nT('messages:components.messages.ChatView.napisat_soobschenie_b25c0db0')}
         placeholderTextColor={colors.textMuted}
         multiline
@@ -663,6 +636,8 @@ function ChatComposer({
         onKeyPress={handleKeyPress}
         accessibilityLabel={i18nT('messages:components.messages.ChatView.pole_vvoda_soobscheniya_ad55b6dc')}
       />
+      {showCounter ? <Text style={styles.inputCounter} testID="message-input-counter" accessibilityLiveRegion="none">{limitLabel}</Text> : null}
+      </View>
       <Pressable
         onPress={onSend}
         disabled={!canSend}
@@ -785,8 +760,14 @@ const createStyles = (colors: ThemedColors) =>
       fontSize: DESIGN_TOKENS.typography.sizes.sm,
       color: colors.textMuted,
     },
+    inputColumn: { flex: 1, minWidth: 0 },
+    inputCounter: {
+      textAlign: 'right',
+      fontSize: DESIGN_TOKENS.typography.sizes.xs,
+      color: colors.textMuted,
+      marginTop: DESIGN_TOKENS.spacing.xxs,
+    },
     input: {
-      flex: 1,
       borderWidth: 1,
       borderRadius: DESIGN_TOKENS.radii.lg,
       paddingHorizontal: DESIGN_TOKENS.spacing.md,

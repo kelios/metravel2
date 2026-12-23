@@ -16,7 +16,7 @@ module.exports = [
             lng: 6.12936,
             duration_min: 120,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'citywalk', 'architecture', 'culture', 'unesco', 'food'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'architecture', 'culture', 'unesco', 'food'],
             pet_friendly: true,
         },
         storage_key: 'quest_luxembourg_melusina_v1',

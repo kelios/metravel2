@@ -79,6 +79,7 @@ describe('game catalog from the API with the manifest as a fallback (#4267)', ()
 
     await waitFor(() => expect(result.current.isPending).toBe(false))
     expect(result.current.isError).toBe(false)
+    expect(result.current.coverage).toBe('partial')
     expect(ids(result.current.data)).toEqual(['manifest:quiz-belarus', 'manifest:gorodskie-sledopyty', 'manifest:raskraska-belarus-polsha'])
   })
 
@@ -157,7 +158,7 @@ describe('manifest first on the hub, the catalog merged when it answers (#4306)'
     const { result } = await renderHook(() => useGameCatalog({ manifestFirst: true }), { wrapper })
 
     await waitFor(() => expect(result.current.data).toBeDefined())
-    expect(result.current).toMatchObject({ isPending: false, isError: false, complete: false })
+    expect(result.current).toMatchObject({ isPending: false, isError: false, complete: false, coverage: 'loading' })
     expect(ids(result.current.data)).toEqual(['manifest:quiz-belarus', 'manifest:gorodskie-sledopyty', 'manifest:raskraska-belarus-polsha'])
 
     answer(page([born, card]))
@@ -358,14 +359,18 @@ describe('catalog requests (#4267)', () => {
     expect((await fetchGameActivities('ru')).map(activity => activity.id)).toEqual(['quiz-belarus', 'bingo-doroga'])
   })
 
-  it('reads 101+ raw rows across pages despite unsupported kinds, preserving first order and deduplicating', async () => {
+  it('restarts the entire catalog after a duplicate boundary, preserving order and unsupported raw rows', async () => {
     const first = Array.from({ length: 100 }, (_, index) => ({ ...card, slug: `game-${index}` }))
     mockApiGet.mockResolvedValueOnce({ count: 103, results: [...first.slice(0, 99), { ...first[99], kind: 'mini-game', engine: 'unknown-engine' }] })
       .mockResolvedValueOnce({ count: 103, results: [first[98], { ...card, slug: 'road-bingo', kind: 'bingo' }, { ...card, slug: 'game-102' }] })
+      .mockResolvedValueOnce({ count: 103, results: [...first.slice(0, 99), { ...first[99], kind: 'mini-game', engine: 'unknown-engine' }] })
+      .mockResolvedValueOnce({ count: 103, results: [{ ...card, slug: 'game-100' }, { ...card, slug: 'road-bingo', kind: 'bingo' }, { ...card, slug: 'game-102' }] })
     const signal = new AbortController().signal
     const result = await fetchGameActivities('pl', signal)
-    expect(result.map(item => item.id)).toEqual([...first.slice(0, 99).map(item => item.slug), 'road-bingo', 'game-102'])
+    expect(result.map(item => item.id)).toEqual([...first.slice(0, 99).map(item => item.slug), 'game-100', 'road-bingo', 'game-102'])
     expect(mockApiGet.mock.calls).toEqual([
+      ['/games/activities/?lang=pl&perPage=100', 6000, expect.objectContaining({ signal, skipAuth: true })],
+      ['/games/activities/?lang=pl&perPage=100&page=2', 6000, expect.objectContaining({ signal, skipAuth: true })],
       ['/games/activities/?lang=pl&perPage=100', 6000, expect.objectContaining({ signal, skipAuth: true })],
       ['/games/activities/?lang=pl&perPage=100&page=2', 6000, expect.objectContaining({ signal, skipAuth: true })],
     ])
@@ -394,7 +399,10 @@ describe('catalog requests (#4267)', () => {
     mockApiGet.mockResolvedValueOnce({ count: 101, results: first }).mockRejectedValueOnce(new Error('offline'))
     await expect(fetchGameActivities('ru')).rejects.toThrow('offline')
     mockApiGet.mockResolvedValueOnce({ count: 101, results: first }).mockResolvedValueOnce({ count: 101, results: [] })
-    await expect(fetchGameActivities('ru')).rejects.toThrow('Games catalog page unavailable')
+      .mockResolvedValueOnce({ count: 101, results: first }).mockResolvedValueOnce({ count: 101, results: [] })
+    await expect(fetchGameActivities('ru')).rejects.toThrow('Games catalog changed during pagination')
+    expect(mockApiGet.mock.calls.map(([path]) => path)).toEqual([1, 2, 1, 2, 1, 2].map(number =>
+      `/games/activities/?lang=ru&perPage=100${number === 2 ? '&page=2' : ''}`))
   })
 
   it('asks for the activities of a context only when the context is known', async () => {

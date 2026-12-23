@@ -13,6 +13,8 @@ import { useNetworkStatus } from '@/hooks/useNetworkStatus'
 import { useAuthStore } from '@/stores/authStore'
 import { useMapPanelStore } from '@/stores/mapPanelStore'
 import { useRouteStore } from '@/stores/routeStore'
+import { useMapRouteDraft } from '@/hooks/map/useMapRouteDraft'
+import { MapRouteDraftControls } from '@/components/MapPage/MapRouteDraftControls'
 import { MapCanvas } from '@/components/MapPage/MapCanvas'
 import { DEFAULT_RADIUS_KM } from '@/constants/mapConfig'
 import { getMapSeoDescription, getMapSeoTitle } from '@/constants/mapSeo'
@@ -82,6 +84,7 @@ function MapScreenContent() {
     themedColors,
     styles,
     mapReady,
+    hasTargetedPlaceLink,
     mapPanelProps,
     placeRequests,
     rightPanelTab,
@@ -443,6 +446,8 @@ function MapScreenContent() {
     selectFiltersTab()
   }, [setPanelMode, selectFiltersTab])
 
+  const routeDraft = useMapRouteDraft(isFocused, handleSelectRouteTab)
+
   // #211 — «Список точек» показывает места ВОКРУГ (radius-концепция). Если в эту
   // вкладку попали из route-режима (например, кликнув список после «Маршрут»),
   // запрос точек остаётся route-режимным и без построенного маршрута возвращает 0
@@ -588,6 +593,7 @@ function MapScreenContent() {
       offlineIndicatorTop={offlineIndicatorTop}
       targetRegistry={targetRegistry}
       shouldLoadOnboarding={onboardingActive}
+      skipAutomaticTour={hasTargetedPlaceLink}
       isWeb={isWeb}
       isMobile={isMobile}
       selectedPlace={selectedPlace}
@@ -649,6 +655,7 @@ function MapScreenContent() {
       mapReady={mapReady}
       targetRegistry={targetRegistry}
       shouldLoadOnboarding={onboardingActive}
+      skipAutomaticTour={hasTargetedPlaceLink}
       mapUiApi={filtersPanelProps?.contextValue?.mapUiApi ?? null}
       overlayOptions={quickFilters.overlayOptions}
       enabledOverlays={enabledOverlays}
@@ -667,6 +674,7 @@ function MapScreenContent() {
     <MapScreenShell
       styles={styles}
       seoBlock={seoBlock}
+      header={isWeb ? <MapRouteDraftControls controls={routeDraft} /> : undefined}
       mapComponent={mapComponent}
       chrome={chrome}
       overlays={overlays}

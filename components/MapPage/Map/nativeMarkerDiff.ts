@@ -62,7 +62,7 @@ export const nativeMarkerKey = (item: NativeMarkerPayloadItem): string | null =>
 
 /** Подпись маркера: всё, что влияет на его отрисовку и выбор. */
 export const nativeMarkerSignature = (item: NativeMarkerPayloadItem): string =>
-  `${item.coord}|${item.categoryName}|${item.sourceCount}|${item.id ?? ''}`;
+  `${item.coord}|${item.categoryName}|${item.sourceCount}|${item.id ?? ''}${item.displayLongitude === undefined ? '' : '|' + item.displayLongitude}`;
 
 /** Ключ кластера геометрический (#1347) и уже включает число точек. */
 export const nativeClusterKey = (item: NativeClusterPayloadItem): string | null =>

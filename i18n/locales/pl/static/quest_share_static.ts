@@ -23,6 +23,7 @@ export const questShareStaticResources = {
   "finaleShare.shareText": "Quest «{{title}}» ukończony. Punkty: {{done}} z {{total}}. Trasa i inne questy — metravel.by",
   "finaleShare.linkCopied": "Link skopiowany",
   "finaleShare.copyFailed": "Nie udało się skopiować",
+  "finaleShare.imageShareFailed": "Nie udało się udostępnić zdjęcia. Spróbuj ponownie.",
   "finaleShare.imageSaved": "Obrazek zapisany",
   "finaleShare.instagramHint": "Obrazek zapisany — dodaj go do swojej relacji",
   "finaleInvite.button": "Zaproś znajomego",

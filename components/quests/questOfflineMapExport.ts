@@ -14,12 +14,12 @@ import type { QuestStep } from './types';
 import { getQuestPointRoleLabel } from './questMapPoints';
 import {
   buildQuestRouteGeometry,
-  closeQuestRouteLoop,
   getQuestRoutePoints,
   type QuestRouteGeometrySource,
   type QuestRouteMode,
 } from './questRouteGeometry';
 import { translate as i18nT } from '@/i18n'
+import { planQuestExportTrack, resolveQuestExportDocument } from './questExportTrackResolver'
 
 
 export type QuestOfflineMapPoint = Pick<QuestStep, 'lat' | 'lng' | 'pointRole'> & {
@@ -50,16 +50,6 @@ export type QuestOfflineMapExportOptions = {
   pointsOnly?: boolean;
 };
 
-// Точки для построения ТРЕКА (с замыканием кольца); waypoint-маркеры в файлах
-// всегда строятся из исходных шагов без точки-дубля старта.
-const getRouteTrackPoints = (
-  steps: QuestOfflineMapPoint[],
-  closeLoop?: boolean,
-) => {
-  const points = getQuestRoutePoints(steps);
-  return closeLoop ? closeQuestRouteLoop(points) : points;
-};
-
 export const getQuestOfflineMapPoints = (steps: QuestOfflineMapPoint[]) =>
   getQuestRoutePoints(steps);
 
@@ -72,12 +62,7 @@ export const buildQuestOfflineMapGpx = ({
   closeLoop,
   pointsOnly = false,
 }: QuestOfflineMapExportOptions) => {
-  const points = getQuestOfflineMapPoints(steps);
-  const waypointTrack = getRouteTrackPoints(steps, closeLoop)
-    .map((point) => [point.lng, point.lat] as LngLat);
-  const suppliedTrack = Array.isArray(routeTrack) && routeTrack.length >= 2
-    ? routeTrack
-    : null;
+  const { points, track, suppliedTrack } = resolveQuestExportDocument({ steps, closeLoop, pointsOnly, routeTrack, routeSource });
   const routedTrack = pointsOnly ? null : suppliedTrack;
   const fileBase = transliterate(title)
     .trim()
@@ -95,7 +80,7 @@ export const buildQuestOfflineMapGpx = ({
         ? i18nT('quests:components.quests.questOfflineMapExport.bikeRouteDescription')
         : i18nT('quests:components.quests.questOfflineMapExport.peshiy_marshrut_kvesta_metravel_postroennyy__c574db7d')
       : i18nT('quests:components.quests.questOfflineMapExport.tochki_kvesta_metravel_gpx_dlya_importa_v_of_d4cd350a'),
-    track: pointsOnly ? (routeSource === 'routed' ? suppliedTrack ?? [] : []) : (routedTrack ?? waypointTrack),
+    track,
     waypoints: points.map((point, index) => ({
       name: getPointExportName(
         point,
@@ -120,12 +105,7 @@ export const buildQuestOfflineMapGeoJSON = ({
   closeLoop,
   pointsOnly = false,
 }: QuestOfflineMapExportOptions) => {
-  const points = getQuestOfflineMapPoints(steps);
-  const waypointTrack = getRouteTrackPoints(steps, closeLoop)
-    .map((point) => [point.lng, point.lat] as LngLat);
-  const suppliedTrack = Array.isArray(routeTrack) && routeTrack.length >= 2 ? routeTrack : null;
-  const track = pointsOnly ? (routeSource === 'routed' ? suppliedTrack ?? [] : []) : (suppliedTrack ?? waypointTrack);
-  const source = routeTrack && routeSource ? routeSource : 'direct';
+  const { points, track, source } = resolveQuestExportDocument({ steps, closeLoop, pointsOnly, routeTrack, routeSource });
 
   return JSON.stringify(
     {
@@ -166,17 +146,14 @@ export const buildQuestOfflineMapGeoJSON = ({
 const resolveRoutedTrackForExport = async (
   options: QuestOfflineMapExportOptions,
 ): Promise<Pick<QuestOfflineMapExportOptions, 'routeTrack' | 'routeSource'> | null> => {
-  if (Array.isArray(options.routeTrack) && options.routeTrack.length >= 2) {
-    return {
-      routeTrack: options.routeTrack,
-      routeSource: options.routeSource ?? 'routed',
-    };
-  }
+  const plan = planQuestExportTrack({
+    steps: options.steps, pointsOnly: false, closeLoop: options.closeLoop,
+    routeMode: options.routeMode, currentTrack: options.routeTrack, currentSource: options.routeSource,
+  }, 'legacy-offline');
+  if (plan.kind === 'ready') return plan.fields;
 
-  const points = getRouteTrackPoints(options.steps, options.closeLoop);
-  if (points.length < 2) return {};
-
-  const result = await buildQuestRouteGeometry(points, { routeMode: options.routeMode });
+  // Preserve the established offline provider's own timeout/error policy.
+  const result = await buildQuestRouteGeometry(plan.points, { routeMode: plan.routeMode });
   if (result.source !== 'routed') return null;
 
   return {

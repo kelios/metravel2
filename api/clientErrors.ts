@@ -3,6 +3,7 @@
 // хелперы маппинга/детекции ошибок. Поведение не меняется.
 
 import { Platform } from 'react-native';
+import { classifyCancellation, isTransportCancellation, parseHttpStatus } from '@/utils/transportErrors';
 
 /**
  * Класс ошибки API
@@ -92,9 +93,11 @@ export const isNotFoundError = (error: unknown): boolean =>
 // на HTTP/2 `statusText` пуст, сообщение вырождается в «HTTP 504» и слова
 // timeout не содержит.
 export const isServerStillWorkingAfter = (error: unknown): boolean => {
-    if (isTimeoutError(error)) return true;
-    const status = (error as { status?: unknown } | null)?.status;
-    return status === 504;
+    const kind = classifyCancellation(error);
+    if (kind === 'server-running' || kind === 'timeout') return true;
+    // Keep legacy timeout wording for errors without a structured HTTP status.
+    // A real 503 remains a completed rejection, not an in-flight server job.
+    return kind !== 'cancelled' && parseHttpStatus(error) === null && isTimeoutError(error);
 };
 
 export const isOfflineLikeError = (error: unknown): boolean => {
@@ -102,7 +105,7 @@ export const isOfflineLikeError = (error: unknown): boolean => {
 
     // Отменённый/прерванный запрос — это НЕ offline (иначе показываем юзеру
     // «нет интернета», хотя сеть есть и запрос просто отменён при анмаунте).
-    if (/\b(aborted|cancell?ed)\b/i.test(errorMessage)) return false;
+    if (isTransportCancellation(error)) return false;
 
     const isOffline =
         Platform.OS === 'web' &&

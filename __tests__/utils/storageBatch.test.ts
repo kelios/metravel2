@@ -107,6 +107,38 @@ describe('storageBatch utils', () => {
       const result = await getStorageBatch(['userName', 'userId'])
       expect(result).toEqual({ userName: 'Alice', userId: '7' })
     })
+
+    it('failed latest write and delete shadow readable stale persistent metadata, then successful login clears override', async () => {
+      const key = 'fixture-user-name'
+      mockedStorage.multiSet.mockRejectedValueOnce(Error('quota'))
+      await setStorageBatch([[key, 'NEW']])
+      mockedStorage.multiGet.mockResolvedValueOnce([[key, 'OLD']])
+      expect(await getStorageBatch([key])).toEqual({ [key]: 'NEW' })
+      mockedStorage.multiRemove.mockRejectedValueOnce(Error('quota'))
+      await removeStorageBatch([key])
+      mockedStorage.multiGet.mockResolvedValueOnce([[key, 'OLD']])
+      expect(await getStorageBatch([key])).toEqual({ [key]: null })
+      mockedStorage.multiSet.mockResolvedValueOnce(undefined)
+      await setStorageBatch([[key, 'LOGIN']])
+      mockedStorage.multiGet.mockResolvedValueOnce([[key, 'PERSISTED']])
+      expect(await getStorageBatch([key])).toEqual({ [key]: 'PERSISTED' })
+    })
+
+    it('older in-flight success cannot retire a newer deletion tombstone', async () => {
+      const key = 'fixture-race-user'
+      let release!: () => void
+      let enter!: () => void
+      const started = new Promise<void>(resolve => { enter = resolve })
+      mockedStorage.multiSet.mockImplementationOnce(() => new Promise<void>(resolve => { release = resolve; enter() }))
+      const old = setStorageBatch([[key, 'old']])
+      await started
+      mockedStorage.multiRemove.mockRejectedValueOnce(Error('quota'))
+      const newer = removeStorageBatch([key])
+      release(); await Promise.all([old, newer])
+      mockedStorage.multiGet.mockResolvedValueOnce([[key, 'old']])
+      expect(await getStorageBatch([key])).toEqual({ [key]: null })
+    })
+
   })
 
   describe('removeStorageBatch', () => {

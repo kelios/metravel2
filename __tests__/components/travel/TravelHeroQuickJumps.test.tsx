@@ -1,3 +1,4 @@
+import { Platform } from 'react-native'
 import { fireEvent, render } from '@testing-library/react-native'
 
 import TravelHeroQuickJumps from '@/components/travel/details/TravelHeroQuickJumps'
@@ -9,6 +10,22 @@ const links = [
 ]
 
 describe('TravelHeroQuickJumps', () => {
+  it.each([undefined, 'not-a-chip', 'description'])('announces only actual current location for %s', async activeKey => {
+    const originalOS = Platform.OS
+    try {
+      Platform.OS = 'web' as typeof Platform.OS
+      const { getByTestId } = await render(
+        <TravelHeroQuickJumps links={links as any} isMobile={false} onQuickJump={jest.fn()} activeKey={activeKey} />,
+      )
+      for (const link of links) {
+        expect(getByTestId(`travel-quick-jump-${link.key}`).props['aria-current'])
+          .toBe(link.key === activeKey ? 'location' : undefined)
+      }
+    } finally {
+      Platform.OS = originalOS
+    }
+  })
+
   it.each([
     ['map', 'travel-quick-jump-map'],
     ['description', 'travel-quick-jump-description'],

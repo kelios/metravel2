@@ -4,7 +4,8 @@
  * ✅ РЕДИЗАЙН: Поддержка темной темы + компактный дизайн
  */
 
-import React, { useCallback, useState, useMemo, useRef, useEffect, lazy, Suspense } from 'react';
+import { usePathname } from 'expo-router';
+import React, { lazy, useCallback, useState, useMemo, useRef, useEffect, Suspense } from 'react';
 import { View, Text, StyleSheet, Pressable, Platform, Share, useWindowDimensions } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import * as Clipboard from 'expo-clipboard';
@@ -17,33 +18,17 @@ import { useThemedColors } from '@/hooks/useTheme';
 import { showToast } from '@/utils/toast';
 import { openExternalUrlInNewTab } from '@/utils/externalLinks';
 import type { ShareButtonsPdfExportState } from '@/components/travel/ShareButtonsPdfExportBridge';
+import { createInitialTravelPdfExportState, ShareButtonsPdfExportBridgeLazy } from '@/components/travel/travelPdfExportEntry';
 import { isPrintAvailable } from '@/utils/printAvailability';
 import { devWarn } from '@/utils/logger';
 import { translate as i18nT } from '@/i18n'
 import { buildTravelPathFromTravel } from '@/utils/routePaths'
 import { buildCanonicalUrl } from '@/utils/seo'
+import { isPublicPracticalMemoRoute } from '@/components/travel/practicalPrint/practicalPrintEligibility'
 import { getTravelCanonicalUrl } from '@/utils/travelSeo'
 
 
-const ShareButtonsPdfExportBridgeLazy = lazy(() => import('@/components/travel/ShareButtonsPdfExportBridge'));
-
-const INITIAL_PDF_EXPORT_STATE: ShareButtonsPdfExportState = {
-  isGenerating: false,
-  progress: 0,
-  currentStage: ExportStage.ERROR,
-  lastSettings: {
-    get title() { return i18nT('travel:components.travel.pdfExport.defaultBookTitle') },
-    subtitle: '',
-    coverType: 'auto',
-    template: 'minimal',
-    sortOrder: 'date-desc',
-    includeToc: true,
-    includeGallery: true,
-    includeMap: true,
-    includeChecklists: false,
-    checklistSections: ['clothing', 'food', 'electronics'],
-  },
-};
+const PracticalPrintSheetLazy = lazy(() => import('@/components/travel/practicalPrint/PracticalPrintSheet'));
 
 interface ShareButtonsProps {
   travel: Travel;
@@ -54,6 +39,7 @@ interface ShareButtonsProps {
 
 function ShareButtons({ travel, url, variant = 'default', surface = 'card' }: ShareButtonsProps) {
   const { width } = useWindowDimensions();
+  const pathname = usePathname();
   const isMobile = width < METRICS.breakpoints.tablet;
   const isSticky = variant === 'sticky';
   const isPlain = surface === 'plain';
@@ -62,11 +48,12 @@ function ShareButtons({ travel, url, variant = 'default', surface = 'card' }: Sh
   const [copied, setCopied] = useState(false);
   const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(copiedTimerRef.current), []);
+  const [practicalPrintId, setPracticalPrintId] = useState<number | null>(null);
   const [showExportModal, setShowExportModal] = useState(false);
   const [shouldMountPdfExport, setShouldMountPdfExport] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [{ isGenerating, progress, currentStage, cancel: cancelPdfExport }, setPdfExportState] =
-    useState<ShareButtonsPdfExportState>(INITIAL_PDF_EXPORT_STATE);
+    useState<ShareButtonsPdfExportState>(createInitialTravelPdfExportState);
 
   // #3668: контекст возврата остаётся у читателя. Поделиться — адресом статьи,
   // не её текущим URL с фильтрами, координатами и поисковым запросом.
@@ -253,6 +240,18 @@ function ShareButtons({ travel, url, variant = 'default', surface = 'card' }: Sh
             : i18nT('travel:components.travel.ShareButtons.otkryt_eksport_v_pdf_92bdc8ac'),
           icon: isGenerating ? ('x' as const) : ('file-text' as const),
           onPress: isGenerating ? () => cancelPdfExport?.() : handleOpenExport,
+          color: palette.export,
+          disabled: false,
+          group: 'export',
+        }]
+      : []),
+    ...(isPrintAvailable() && isPublicPracticalMemoRoute(travel, pathname) && getTravelCanonicalUrl(travel)
+      ? [{
+          key: 'practicalPrint',
+          label: i18nT('travel:practicalPrint.title'),
+          accessibilityLabel: i18nT('travel:practicalPrint.title'),
+          icon: 'check-square',
+          onPress: () => setPracticalPrintId(travel.id),
           color: palette.export,
           disabled: false,
           group: 'export',
@@ -481,6 +480,11 @@ function ShareButtons({ travel, url, variant = 'default', surface = 'card' }: Sh
           </>
         )}
       </View>
+      {practicalPrintId === travel.id && isPublicPracticalMemoRoute(travel, pathname) && (
+        <Suspense fallback={null}>
+          <PracticalPrintSheetLazy key={String(travel.id) + ":" + (travel.content_updated_at ?? "")} travel={travel} onClose={() => setPracticalPrintId(null)} />
+        </Suspense>
+      )}
       {shouldMountPdfExport && (
         <Suspense fallback={null}>
           <ShareButtonsPdfExportBridgeLazy

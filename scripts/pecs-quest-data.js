@@ -19,7 +19,7 @@ module.exports = [
             lng: 18.221160,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['citywalk', 'history', 'legend', 'architecture', 'culture', 'religion', 'unesco', 'food'],
+            tags: ['first-visit', 'citywalk', 'history', 'legend', 'architecture', 'culture', 'religion', 'unesco', 'food'],
             pet_friendly: true,
         },
         storage_key: 'quest_pecs_sopianae_zsolnay_v1',

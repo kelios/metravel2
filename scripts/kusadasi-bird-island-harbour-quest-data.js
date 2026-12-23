@@ -25,7 +25,7 @@ module.exports = [
             lng: 27.26155,
             duration_min: 160,
             difficulty: 'medium',
-            tags: ['history', 'story', 'citywalk', 'public-walk', 'sculpture', 'architecture', 'sea'],
+            tags: ['first-visit', 'history', 'story', 'citywalk', 'public-walk', 'sculpture', 'architecture', 'sea'],
         },
         storage_key: 'quest_kusadasi_bird_island_harbour_v1',
         intro: {

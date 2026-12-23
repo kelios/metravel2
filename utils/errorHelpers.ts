@@ -1,5 +1,4 @@
 import { translate as i18nT } from '@/i18n'
-import type { TranslationKey } from '@/i18n/resources'
 export const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
@@ -152,14 +151,7 @@ export const mapKnownServerErrorToRu = (rawMessage: string): string | null => {
 // address."]}`, `{"detail":"Request was throttled..."}`. Ключ ищется по
 // нормализованному тексту — точное совпадение, без эвристик по подстрокам:
 // иначе своя формулировка бэкенда молча подменяется чужим смыслом.
-const DRF_MESSAGE_KEYS: Record<string, TranslationKey> = {
-  // rest_framework.fields.EmailField.default_error_messages
-  'enter a valid email address.': 'errorsStatic:api.backendErrors.invalidEmail',
-  // rest_framework.fields.Field / CharField.default_error_messages
-  'this field is required.': 'errorsStatic:api.backendErrors.fieldRequired',
-  'this field may not be blank.': 'errorsStatic:api.backendErrors.fieldRequired',
-  'this field may not be null.': 'errorsStatic:api.backendErrors.fieldRequired',
-}
+export type KnownBackendFieldError = 'invalidEmail' | 'fieldRequired' | 'tooManyAttempts'
 
 // Единственное сообщение с переменной частью, которое реально доходит до
 // пользователя: ScopedRateThrottle подставляет в него оставшиеся секунды
@@ -173,6 +165,29 @@ const firstFieldMessage = (value: unknown): string | undefined => {
   return raw.trim() || undefined
 }
 
+/** Known field validation code only; consumers handling credentials must never display arbitrary raw text. */
+export const classifyBackendFieldError = (value: unknown): KnownBackendFieldError | undefined => {
+  const message = firstFieldMessage(value)
+  if (!message) return undefined
+  const normalized = message.toLowerCase()
+  if (normalized.startsWith(THROTTLED_PREFIX)) return 'tooManyAttempts'
+  switch (normalized) {
+    case 'enter a valid email address.': return 'invalidEmail'
+    case 'this field is required.':
+    case 'this field may not be blank.':
+    case 'this field may not be null.': return 'fieldRequired'
+    default: return undefined
+  }
+}
+
+export const formatBackendFieldError = (code: KnownBackendFieldError): string => {
+  switch (code) {
+    case 'invalidEmail': return i18nT('errorsStatic:api.backendErrors.invalidEmail')
+    case 'fieldRequired': return i18nT('errorsStatic:api.backendErrors.fieldRequired')
+    case 'tooManyAttempts': return i18nT('errorsStatic:api.misc.tooManyAttempts')
+  }
+}
+
 /**
  * Первое сообщение полевой ошибки DRF (`{field: ["..."]}` или `{field: "..."}`)
  * в локали пользователя. Незнакомое сообщение возвращается как есть — чтобы новые
@@ -183,11 +198,6 @@ export const localizeBackendFieldError = (value: unknown): string | undefined =>
   const message = firstFieldMessage(value)
   if (!message) return undefined
 
-  const normalized = message.toLowerCase()
-  if (normalized.startsWith(THROTTLED_PREFIX)) {
-    return i18nT('errorsStatic:api.misc.tooManyAttempts')
-  }
-
-  const key = DRF_MESSAGE_KEYS[normalized]
-  return key ? i18nT(key) : message
+  const code = classifyBackendFieldError(message)
+  return code ? formatBackendFieldError(code) : message
 }

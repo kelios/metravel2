@@ -147,6 +147,32 @@ describe('useTravelDetailsNavigation', () => {
     expect(scrollRef.current.scrollTo).toHaveBeenLastCalledWith({ y: 0, animated: false })
   })
 
+  it('opens a whitelisted incoming native section only when the correct article is ready', async () => {
+    Platform.OS = 'android'
+    const scrollTo = jest.fn()
+    const cancelNativeScroll = jest.fn()
+    const scrollRef = { current: { scrollTo: jest.fn() } }
+    useScrollNavigation.mockReturnValue({ anchors: { map: { current: null }, comments: { current: null } }, scrollTo, scrollRef, cancelNativeScroll })
+    const setActiveSection = jest.fn()
+    useActiveSection.mockReturnValue({ activeSection: 'gallery', setActiveSection })
+    const startTransition = (callback: () => void) => callback()
+    const { result, rerender } = await renderHook(
+      ({ slug, nativeSection, ready }) => useTravelDetailsNavigation({ headerOffset: 72, slug, startTransition, nativeSection, nativeSectionReady: ready }),
+      { initialProps: { slug: 'alpha', nativeSection: 'map', ready: false } },
+    )
+    expect(scrollTo).not.toHaveBeenCalled()
+    await rerender({ slug: 'alpha', nativeSection: 'map', ready: true })
+    expect(result.current.forceOpenKey).toBe('map')
+    expect(scrollTo).toHaveBeenLastCalledWith('map')
+    await rerender({ slug: 'alpha', nativeSection: 'comments', ready: true })
+    expect(result.current.forceOpenKey).toBe('comments')
+    expect(scrollTo).toHaveBeenLastCalledWith('comments')
+    await rerender({ slug: 'beta', nativeSection: 'unknown', ready: true })
+    expect(result.current.forceOpenKey).toBeNull()
+    expect(scrollTo).toHaveBeenCalledTimes(2)
+    expect(cancelNativeScroll).toHaveBeenCalled()
+  })
+
   it('uses scrollRef node as scrollRoot when it can scroll by size (regression)', async () => {
     const scrollNode: any = {
       scrollHeight: 1000,

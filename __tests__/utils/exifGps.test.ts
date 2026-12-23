@@ -32,11 +32,12 @@ describe('extractGpsFromImageFile', () => {
     const file = new File([new Uint8Array([1, 2, 3])], 'photo.jpg', { type: 'image/jpeg' });
 
     await expect(extractGpsFromImageFile(file)).resolves.toEqual({ lat: 52.5, lng: 13.4 });
+    expect(exifr.fileParsers.has('patched-heic')).toBe(false);
   });
 
   test('patches HEIC parser detection for iPhone-compatible brand variants', async () => {
     exifr.gps.mockResolvedValueOnce({ latitude: 39.68555833333333, longitude: 45.23131666666667 });
-    const file = new File([new Uint8Array([1, 2, 3])], 'photo.HEIC', { type: 'image/heic' });
+    const file = new File([new Uint8Array([1, 2, 3])], ' photo.HEIFS ', { type: 'application/octet-stream' });
 
     await expect(extractGpsFromImageFile(file)).resolves.toEqual({
       lat: 39.68555833333333,

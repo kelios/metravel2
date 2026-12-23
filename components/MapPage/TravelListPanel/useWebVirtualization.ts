@@ -13,6 +13,7 @@ import {
 
 type UseWebVirtualizationArgs = {
   itemKeys: string[]
+  estimatedItemHeight?: number
   hasMore: boolean
   onLoadMore?: () => void
 }
@@ -36,7 +37,7 @@ function resolveScrollNode(ref: unknown): HTMLElement | null {
   return isHTMLElement(handle) ? handle : null
 }
 
-export function useWebVirtualization({ itemKeys, hasMore, onLoadMore }: UseWebVirtualizationArgs) {
+export function useWebVirtualization({ itemKeys, hasMore, onLoadMore, estimatedItemHeight = WEB_ESTIMATED_ITEM_HEIGHT_PX }: UseWebVirtualizationArgs) {
   const webScrollRafRef = useRef<number | null>(null)
   const [webScrollY, setWebScrollY] = useState(0)
   const [webViewportH, setWebViewportH] = useState(0)
@@ -174,13 +175,13 @@ export function useWebVirtualization({ itemKeys, hasMore, onLoadMore }: UseWebVi
         Math.max(webViewportH, WEB_DEFAULT_VIEWPORT_HEIGHT),
         itemKeys.length,
         (i) =>
-          itemHeightsRef.current.get(itemKeys[i]) ?? WEB_ESTIMATED_ITEM_HEIGHT_PX,
+          itemHeightsRef.current.get(itemKeys[i]) ?? estimatedItemHeight,
         WEB_LIST_OVERSCAN_ITEMS,
       ),
     // heightsVersion intentionally included: bumped when a row reports a new
     // measured height so the window recomputes against real offsets.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [webScrollY, webViewportH, itemKeys, heightsVersion],
+    [webScrollY, webViewportH, itemKeys, heightsVersion, estimatedItemHeight],
   )
 
   return {

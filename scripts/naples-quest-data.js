@@ -22,7 +22,7 @@ module.exports = [
             lng: 14.251609,
             duration_min: 140,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'citywalk', 'architecture', 'culture', 'religion', 'food'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'architecture', 'culture', 'religion', 'food'],
             pet_friendly: true,
         },
         storage_key: 'quest_naples_blood_of_san_gennaro_v1',

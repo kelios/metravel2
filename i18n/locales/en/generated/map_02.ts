@@ -279,7 +279,6 @@ export const mapGenerated2 = {
   "components.UserPoints.UserPointsMapPointMarker.ne_udalos_otkryt_google_maps_a2ca522b": "Could not open Google Maps",
   "components.UserPoints.UserPointsMapPointMarker.ne_udalos_otkryt_openstreetmap_342ea6e3": "Could not open OpenStreetMap",
   "components.UserPoints.UserPointsMapPointMarker.ne_udalos_otkryt_organic_maps_87cc6b2d": "Could not open Organic Maps",
-  "components.UserPoints.UserPointsMapPointMarker.ne_udalos_otkryt_ssylku_f3b28577": "Failed to open link",
   "components.UserPoints.UserPointsMapPointMarker.ne_udalos_otkryt_stranitsu_50207480": "Failed to open page",
   "components.UserPoints.UserPointsMapPointMarker.ne_udalos_otkryt_waze_d35ab6c9": "Failed to open Waze",
   "components.UserPoints.UserPointsMapPointMarker.ne_udalos_otkryt_yandeks_karty_860260b8": "Failed to open Yandex Maps",
@@ -296,4 +295,7 @@ export const mapGenerated2 = {
   "hooks.map.useMapFilters.ne_udalos_zagruzit_filtry_4d480f39": "Failed to load filters",
   "hooks.map.useMapMobileDerivations.1_vkl_d23f2fde": "1 on",
   "hooks.map.useMapMobileDerivations.999_mest_c3798c1b": "999+ points",
+  "components.UserPoints.PointsListHeader.radiusCenterPending": "Radius not applied yet: finding your location.",
+  "components.UserPoints.PointsListHeader.radiusCenterUnavailable": "Radius not applied: allow location access or show all points.",
+  "components.UserPoints.PointsListHeader.radiusRetryLocation": "Retry location",
 } as const

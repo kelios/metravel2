@@ -15,7 +15,7 @@ module.exports = [
             lng: 24.7386,
             duration_min: 180,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'citywalk', 'architecture', 'culture'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'architecture', 'culture'],
             pet_friendly: true,
         },
         storage_key: 'quest_tallinn_vana_toomas_v1',

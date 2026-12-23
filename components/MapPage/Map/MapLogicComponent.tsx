@@ -12,6 +12,7 @@ import type { LeafletControlRef } from './leafletBridgeTypes';
 import { CoordinateConverter } from '@/utils/coordinateConverter';
 import { strToLatLng } from './utils';
 import { resolveFitFloor } from './mapFitFloor';
+import { attachMapMetricScale } from './mapMetricScale';
 import {
   beginProgrammaticMapMove,
   clearUserMapGesture,
@@ -166,6 +167,7 @@ export const MapLogicComponent: React.FC<MapLogicProps> = ({
   compactPane = false,
 }) => {
   const map = useMap();
+  useEffect(() => attachMapMetricScale(map, L), [map, L]);
   const hasCalledOnMapReadyRef = useRef(false);
   const lastUserLocationKeyRef = useRef<string | null>(null);
   const lastRadiusKeyRef = useRef<string | null>(null);

@@ -2,7 +2,7 @@
 
 import { QueryClient, QueryObserver, timeoutManager } from '@tanstack/react-query';
 import { Platform } from 'react-native';
-import { getActiveQueryClient, setActiveQueryClient } from '@/api/activeQueryClient';
+import { getActiveQueryClient, registerActiveQueryClient, setActiveQueryClient } from '@/api/activeQueryClient';
 import { createOptimizedQueryClient } from '@/utils/reactQueryConfig';
 import { setupQueryOnlineManager } from '@/utils/queryOnlineManager';
 import { setupQueryFocusManager } from '@/utils/queryFocusManager';
@@ -84,6 +84,14 @@ describe('request-owned SSR QueryClient (#2767)', () => {
     expect(getActiveQueryClient()).toBeNull();
     expect(setupQueryOnlineManager).not.toHaveBeenCalled();
     expect(setupQueryFocusManager).not.toHaveBeenCalled();
+  });
+
+  it('does not expose a server-render registration globally', () => {
+    expect(typeof window).toBe('undefined');
+    const dispose = registerActiveQueryClient(createClient());
+    expect(getActiveQueryClient()).toBeNull();
+    dispose();
+    expect(getActiveQueryClient()).toBeNull();
   });
 
   it.each(['android', 'ios'] as const)('preserves finite cache policy and imperative client on %s without window', (os) => {

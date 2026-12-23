@@ -16,7 +16,7 @@ module.exports = [
             lng: 23.728,
             duration_min: 180,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'citywalk', 'culture', 'architecture'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'culture', 'architecture'],
             pet_friendly: true,
         },
         storage_key: 'quest_athens_athena_poseidon_v1',

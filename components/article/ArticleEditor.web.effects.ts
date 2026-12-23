@@ -140,61 +140,35 @@ export function attachEditorKeyboardShortcuts({
   isWeb,
   windowObject,
   fullscreen,
-  anchorModalVisible,
-  linkModalVisible,
+  dialogOpen,
   setFullscreen,
-  setAnchorModalVisible,
-  setLinkModalVisible,
-  tmpStoredRange,
-  tmpStoredLinkQuill,
+  closeDialog,
 }: {
   isWeb: boolean
   windowObject: (Window & typeof globalThis) | undefined
   fullscreen: boolean
-  anchorModalVisible: boolean
-  linkModalVisible: boolean
+  dialogOpen: boolean
   setFullscreen: (value: boolean) => void
-  setAnchorModalVisible: (value: boolean) => void
-  setLinkModalVisible: (value: boolean) => void
-  tmpStoredRange: { current: any }
-  tmpStoredLinkQuill: { current: any }
+  closeDialog: () => void
 }): (() => void) | undefined {
   if (!isWeb || !windowObject) return
-  if (!fullscreen && !anchorModalVisible && !linkModalVisible) return
-
+  if (!fullscreen && !dialogOpen) return
   const win = windowObject
-
   const onKeyDown = (event: KeyboardEvent) => {
     const key = String(event.key ?? '').toLowerCase()
-
     if (key === 'escape') {
       event.preventDefault()
-      if (linkModalVisible) {
-        setLinkModalVisible(false)
-        tmpStoredRange.current = null
-        tmpStoredLinkQuill.current = null
-        return
-      }
-      if (anchorModalVisible) {
-        setAnchorModalVisible(false)
-        return
-      }
-      if (fullscreen) {
-        setFullscreen(false)
-      }
+      if (dialogOpen) closeDialog()
+      else if (fullscreen) setFullscreen(false)
       return
     }
-
     if ((event.metaKey || event.ctrlKey) && key === 'enter' && fullscreen) {
       event.preventDefault()
       setFullscreen(false)
     }
   }
-
   win.addEventListener('keydown', onKeyDown)
-  return () => {
-    win.removeEventListener('keydown', onKeyDown)
-  }
+  return () => { win.removeEventListener('keydown', onKeyDown) }
 }
 
 export function blurActiveEditorElement({
@@ -380,22 +354,22 @@ export function runRestoreStoredRangeEffect({
   fullscreen,
   showHtml,
   getEditor,
-  tmpStoredRange,
+  modeStoredRange,
 }: {
   fullscreen: boolean
   showHtml: boolean
   getEditor: () => any
-  tmpStoredRange: { current: { index: number; length: number } | null }
+  modeStoredRange: { current: { index: number; length: number } | null }
 }): void {
   if (fullscreen || showHtml) return
-  if (!tmpStoredRange.current) return
+  if (!modeStoredRange.current) return
 
   const editor = getEditor()
   if (!editor || typeof editor.setSelection !== 'function') return
 
   try {
-    editor.setSelection(tmpStoredRange.current as any, 'silent')
-    tmpStoredRange.current = null
+    editor.setSelection(modeStoredRange.current as any, 'silent')
+    modeStoredRange.current = null
   } catch {
     // noop
   }

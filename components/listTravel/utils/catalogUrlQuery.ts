@@ -1,3 +1,7 @@
+import { catalogRadiusWire } from '@/utils/catalogCityRadius'
+import { applyDepartureOriginToSearchParams } from '@/utils/departureOrigin'
+import { normalizeVerifiedTrackSelection } from '@/utils/catalogVerifiedTrack'
+import { normalizeDurationRange } from '@/utils/catalogDurationRange'
 /**
  * #3569: адрес каталога — зеркало его условий. Каталог читает фильтры из query
  * (`buildListTravelInitialFilter`), а пишет их сюда через `history.replaceState`
@@ -9,6 +13,7 @@
  */
 
 import { normalizeCatalogSortValue } from './catalogSort'
+import { normalizeContentLocaleSelection } from '@/utils/contentLocaleSelection'
 
 type CatalogUrlArrayKey =
   | 'categories'
@@ -17,6 +22,8 @@ type CatalogUrlArrayKey =
   | 'complexity'
   | 'countries'
   | 'duration'
+  | 'duration_range'
+  | 'content_locale'
   | 'month'
   | 'over_nights_stay'
   | 'transports'
@@ -29,6 +36,8 @@ const ARRAY_KEYS: ReadonlyArray<{ key: CatalogUrlArrayKey; aliases: readonly str
   { key: 'complexity', aliases: [] },
   { key: 'countries', aliases: [] },
   { key: 'duration', aliases: [] },
+  { key: 'duration_range', aliases: [] },
+  { key: 'content_locale', aliases: ['content__locale'] },
   { key: 'month', aliases: [] },
   { key: 'over_nights_stay', aliases: ['over__nights__stay'] },
   { key: 'transports', aliases: [] },
@@ -41,12 +50,17 @@ export const CATALOG_URL_WRITTEN_KEYS: readonly string[] = [
   'search',
   'year',
   'without_car',
+  'has_verified_track',
+  'max_distance_km',
+  'max__distance__km',
+  // The radius writer updates the existing independent city keys only when bound.
+  'from', 'from_lat', 'from_lng', 'from__lat', 'from__lng',
 ]
 
 export { isCatalogUrlSyncPath } from '@/utils/catalogPaths'
 
 export type CatalogUrlState = {
-  filter: Partial<Record<CatalogUrlArrayKey | 'sort' | 'year' | 'without_car', unknown>>
+  filter: Partial<Record<CatalogUrlArrayKey | 'sort' | 'year' | 'without_car' | 'has_verified_track' | 'max_distance_km' | 'radius_origin', unknown>>
   search: string
 }
 
@@ -84,9 +98,19 @@ export function applyCatalogStateToSearchParams(params: URLSearchParams, state: 
         changed = true
       }
     }
-    changed = setOrDelete(params, key, serializeList(state.filter[key])) || changed
+    changed = setOrDelete(params, key, serializeList(key === 'content_locale' ? normalizeContentLocaleSelection(state.filter[key]) : key === 'duration_range' ? normalizeDurationRange(state.filter[key]) : state.filter[key])) || changed
   }
 
+  changed = setOrDelete(params, 'has_verified_track', normalizeVerifiedTrackSelection(state.filter.has_verified_track) ?? '') || changed
+  if (params.has('max__distance__km')) { params.delete('max__distance__km'); changed = true }
+  const radius = catalogRadiusWire(state.filter.max_distance_km, state.filter.radius_origin)
+  changed = setOrDelete(params, 'max_distance_km', radius.max_distance_km ?? '') || changed
+  if (radius.max_distance_km) {
+    for (const key of ['from__lat', 'from__lng']) {
+      if (params.has(key)) { params.delete(key); changed = true }
+    }
+    changed = applyDepartureOriginToSearchParams(params, { name: radius.from, lat: Number(radius.from_lat), lng: Number(radius.from_lng) }) || changed
+  }
   const sort = normalizeCatalogSortValue(state.filter.sort)
   changed = setOrDelete(params, 'sort', sort) || changed
   const year = typeof state.filter.year === 'string' ? state.filter.year.trim() : ''

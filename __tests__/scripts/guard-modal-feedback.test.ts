@@ -110,7 +110,17 @@ describe('native modal feedback registry (#2440)', () => {
   it('requires status mutations to close their temporary BottomSheet before feedback', () => {
     const file = 'components/travel/TravelStatusButton.tsx'
     const abs = path.join(root, file)
-    writeTextFile(abs, fs.readFileSync(abs, 'utf8').replaceAll('setModalOpen(false)', 'setModalOpen(true)'))
+    const original = fs.readFileSync(abs, 'utf8')
+    for (const handler of ['handleSelectStatus', 'handleConfirmDate', 'handleRemove']) {
+      const match = original.slice(original.indexOf(`const ${handler} =`))
+      const start = original.indexOf(`const ${handler} =`)
+      expect(match).toContain("setDialog({ kind: 'closed' })")
+      for (const replacement of ["setDialog({ kind: 'status' })", "if (shouldClose) setDialog({ kind: 'closed' })", "/* setDialog({ kind: 'closed' }) */"]) {
+        writeTextFile(abs, original.slice(0, start) + match.replace("setDialog({ kind: 'closed' })", replacement))
+        expect(scanModalFeedback(root)).toEqual(expect.arrayContaining([expect.stringContaining(`${handler} must close status sheet before feedback`)]))
+      }
+    }
+    writeTextFile(abs, original.replace("const modalOpen = dialog.kind !== 'closed'", "const modalOpen = true"))
     expect(scanModalFeedback(root)).toEqual(expect.arrayContaining([expect.stringContaining('handleRemove must close status sheet before feedback')]))
   })
   describe('transitive feedback through rendered local components', () => {

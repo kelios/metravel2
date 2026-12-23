@@ -16,9 +16,9 @@ jest.mock('@/api/tripChat', () => ({
 
 // #1831: ключ сообщений треда несёт владельца. Авторизованный без `userId`
 // собрал бы ключ с `undefined` — состояние, которого в сторе не бывает.
-const authRef = { isAuthenticated: false, userId: null as string | null }
+const authRef = { authReady: true, isAuthenticated: false, userId: null as string | null }
 jest.mock('@/stores/authStore', () => ({
-  useAuthStore: Object.assign((selector: (state: typeof authRef) => unknown) => selector(authRef), { getState: () => authRef }),
+  useAuthStore: Object.assign((selector: (state: typeof authRef) => unknown) => selector(authRef), { getState: () => authRef, subscribe: () => () => {} }),
   getAuthSessionGeneration: () => 0,
 }))
 

@@ -37,7 +37,7 @@ const toggleListValue = <T,>(list: T[] | undefined, value: T) => {
 interface PointFiltersProps {
   filters: PointFiltersType;
   onChange: (filters: PointFiltersType) => void;
-  siteCategoryOptions?: Array<{ id: string; name: string }>;
+  siteCategoryOptions?: Array<{ id: string; name: string; count?: number }>;
   availableColors?: string[];
   presets?: Array<{ id: string; label: string }>;
   activePresetId?: string | null;
@@ -155,7 +155,7 @@ export const PointFilters: React.FC<PointFiltersProps> = ({
               const isSelected = filters.categoryIds?.includes(cat.id);
               return (
                 <View key={cat.id} style={styles.chipItem}>
-                  <Chip label={cat.name} selected={isSelected} onPress={() => toggleSiteCategory(cat.id)} />
+                  <Chip label={cat.count === 0 ? `${cat.name} (${formatInteger(cat.count)})` : cat.name} selected={isSelected} onPress={() => toggleSiteCategory(cat.id)} />
                 </View>
               );
             })}

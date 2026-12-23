@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react'
-import { type ViewInstance, Platform, Pressable, StyleSheet, Text, View } from 'react-native'
+import { type ViewInstance, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 
 import ActionListSheet, { type ActionListSheetItem } from '@/components/ui/ActionListSheet'
@@ -12,6 +12,8 @@ import {
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme'
 import { translate as i18nT } from '@/i18n'
+import { formatInteger } from '@/i18n/format'
+import { getNavigatorStopCoverage } from '@/utils/routeExport/navigator'
 import { globalFocusStyles } from '@/styles/globalFocus'
 import { sendAnalyticsEvent } from '@/utils/analytics'
 import { openExternalUrlInNewTab } from '@/utils/externalLinks'
@@ -40,6 +42,7 @@ type Props = {
   summary?: string | null
   /** Ширина выпадающего меню — та же, по которой TravelRouteActions считает его позицию. */
   dropdownWidth?: number
+  onDownloadFullGpx?: () => void
   travelId?: number | string
   returnFocusRef: React.RefObject<ViewInstance | null>
 }
@@ -80,9 +83,11 @@ function TravelNavigatorMenu({
   googleRouteMode,
   summary,
   dropdownWidth,
+  onDownloadFullGpx,
   travelId,
   returnFocusRef,
 }: Props) {
+  const { height: viewportHeight } = useWindowDimensions()
   const colors = useThemedColors()
   const styles = useMemo(() => createStyles(colors), [colors])
   const firstItemRef = useRef<ViewInstance>(null)
@@ -115,20 +120,26 @@ function TravelNavigatorMenu({
     () =>
       TRAVEL_NAVIGATOR_PROVIDERS.map((provider) => {
         const visual = getNavigationActionVisual(VISUAL_KIND[provider], colors)
-        const label = providerLabel(provider)
+        const brand = providerLabel(provider)
+        const { omitted } = getNavigatorStopCoverage(provider, { waypoints: [...waypoints] })
+        const label = omitted ? i18nT('sharedStatic:routeNavigator.omitted', { provider: brand, value: formatInteger(omitted) }) : brand
         return {
           provider,
           label,
           visual,
+          omitted,
           a11y: i18nT('travel:components.travel.details.TravelRouteActions.openInProvider', { value1: label }),
         }
       }),
-    [colors],
+    [colors, waypoints],
   )
+  const providerMayLimit = items.some(item => item.omitted > 0)
+  const showFullGpx = !!onDownloadFullGpx && providerMayLimit
+  const fullGpxLabel = i18nT('sharedStatic:routeNavigator.fullGpx')
 
   const sheetActions = useMemo<ActionListSheetItem[]>(
     () =>
-      items.map((item) => ({
+      [...items.map((item) => ({
         key: item.provider,
         label: item.label,
         icon: item.visual.icon,
@@ -138,8 +149,11 @@ function TravelNavigatorMenu({
         title: item.a11y,
         testID: `travel-navigator-${item.provider}`,
         onPress: () => openProvider(item.provider),
-      })),
-    [items, openProvider],
+      })), ...(showFullGpx && onDownloadFullGpx ? [{
+        key: 'gpx', label: fullGpxLabel, icon: 'download' as const,
+        testID: 'travel-navigator-full-gpx', onPress: onDownloadFullGpx,
+      }] : [])],
+    [items, openProvider, showFullGpx, onDownloadFullGpx, fullGpxLabel],
   )
 
   if (variant === 'sheet') {
@@ -150,6 +164,7 @@ function TravelNavigatorMenu({
             {summary}
           </Text>
         ) : null}
+        {providerMayLimit ? <Text style={styles.sheetSummary}>{i18nT('sharedStatic:routeNavigator.providerMayLimit')}</Text> : null}
       </ActionListSheet>
     )
   }
@@ -198,6 +213,7 @@ function TravelNavigatorMenu({
           styles.menu,
           dropdownWidth ? { width: dropdownWidth } : null,
           { top: anchor?.top ?? 120, left: anchor?.left ?? DESIGN_TOKENS.spacing.md },
+          providerMayLimit ? webViewStyle({ maxHeight: Math.max(100, viewportHeight - (anchor?.top ?? 120) - DESIGN_TOKENS.spacing.md), overflowY: 'auto' }) : null,
         ]}
       >
         {summary ? (
@@ -205,6 +221,7 @@ function TravelNavigatorMenu({
             {summary}
           </Text>
         ) : null}
+        {providerMayLimit ? <Text style={styles.menuSummary}>{i18nT('sharedStatic:routeNavigator.providerMayLimit')}</Text> : null}
         {items.map((item, index) => (
           <Pressable
             key={item.provider}
@@ -229,11 +246,19 @@ function TravelNavigatorMenu({
             <View style={[styles.iconBubble, { backgroundColor: item.visual.tintBg }]}>
               <Feather name={item.visual.icon} size={16} color={item.visual.iconColor} />
             </View>
-            <Text style={styles.itemText} numberOfLines={1}>
+            <Text style={styles.itemText} numberOfLines={2}>
               {item.label}
             </Text>
           </Pressable>
         ))}
+        {showFullGpx && onDownloadFullGpx ? <Pressable
+          role="menuitem" tabIndex={activeItem === items.length ? 0 : -1}
+          onFocus={() => setActiveItem(items.length)} accessibilityLabel={fullGpxLabel}
+          testID="travel-navigator-full-gpx" style={[styles.item, globalFocusStyles.focusable]}
+          onPress={() => { onClose(); onDownloadFullGpx(); }}>
+          <View style={styles.iconBubble}><Feather name="download" size={16} color={colors.textMuted} /></View>
+          <Text style={styles.itemText} numberOfLines={2}>{fullGpxLabel}</Text>
+        </Pressable> : null}
       </View>
     </MenuOverlay>
   )
@@ -290,6 +315,7 @@ const createStyles = (colors: ThemedColors) =>
       justifyContent: 'center',
     },
     itemText: {
+      flex: 1,
       fontSize: DESIGN_TOKENS.typography.sizes.sm,
       fontWeight: DESIGN_TOKENS.typography.weights.medium,
       color: colors.text,

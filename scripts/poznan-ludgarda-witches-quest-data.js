@@ -18,7 +18,7 @@ module.exports = [
             lng: 16.92932,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['halloween', 'mystic', 'legend', 'history', 'citywalk', 'castle', 'river'],
+            tags: ['first-visit', 'halloween', 'mystic', 'legend', 'history', 'citywalk', 'castle', 'river'],
             pet_friendly: true,
         },
         storage_key: 'quest_poznan_ludgarda_witches_v1',

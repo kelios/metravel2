@@ -15,6 +15,8 @@ import { useMapPopupKeyboardFocus } from './Map/useMapPopupKeyboardFocus'
 import { EmbeddedLeafletZoomLabels } from './Map/EmbeddedLeafletZoomLabels'
 import {
   DEFAULT_CENTER,
+  deriveTravelRouteLines,
+  type TravelRouteLine,
   calculatePopupPan,
   computeInitialView,
   extractTravelPoints,
@@ -61,7 +63,7 @@ interface TravelMapProps extends TravelMapPointSelectionProps {
   enableOverlays?: boolean
   showRouteLine?: boolean
   routeLineCoords?: [number, number][]
-  routeLines?: Array<{ coords: [number, number][]; color?: string }>
+  routeLines?: TravelRouteLine[]
 }
 
 export const TravelMap: React.FC<TravelMapProps> = ({
@@ -302,28 +304,12 @@ export const TravelMap: React.FC<TravelMapProps> = ({
     }
   }, [compact, handlePopupOpen, viewportWidth])
 
-  const routeLineCoords = useMemo<[number, number][]>(() => {
-    if (!showRouteLine) return []
-    if (Array.isArray(routeLineCoordsProp) && routeLineCoordsProp.length >= 2) {
-      return filterValidLatLngs(routeLineCoordsProp)
-    }
-    if (safeTravelData.length < 2) return []
-    return extractTravelPoints(safeTravelData)
-  }, [showRouteLine, routeLineCoordsProp, safeTravelData])
-
-  const normalizedRouteLines = useMemo(() => {
-    if (!showRouteLine) return [] as Array<{ coords: [number, number][]; color?: string }>
-    if (Array.isArray(routeLinesProp) && routeLinesProp.length > 0) {
-      return routeLinesProp
-        .map((line) => ({
-          color: line?.color,
-          coords: Array.isArray(line?.coords) ? filterValidLatLngs(line.coords) : [],
-        }))
-        .filter((line) => line.coords.length >= 2)
-    }
-    if (routeLineCoords.length >= 2) return [{ coords: routeLineCoords }]
-    return []
-  }, [showRouteLine, routeLineCoords, routeLinesProp])
+  const normalizedRouteLines = useMemo(() => deriveTravelRouteLines({
+    showRouteLine,
+    routeLines: routeLinesProp,
+    routeLineCoords: routeLineCoordsProp,
+    travelPoints: safeTravelData,
+  }), [showRouteLine, routeLinesProp, routeLineCoordsProp, safeTravelData])
 
   const hasRenderableMapData = safeTravelData.length > 0 || normalizedRouteLines.length > 0
 

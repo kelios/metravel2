@@ -7,6 +7,9 @@ import { normalizeYearInReview } from '@/api/advent'
 import { ADVENT_ART_COLORS } from '@/constants/adventVisuals'
 import { i18n } from '@/i18n'
 
+const mockPush = jest.fn()
+jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }))
+
 let mockQuery: { isLoading: boolean; data: unknown } = { isLoading: false, data: undefined }
 jest.mock('@/hooks/useYearInReviewQuery', () => ({ useYearInReviewQuery: () => mockQuery }))
 jest.mock('@/utils/analytics', () => ({ sendAnalyticsEvent: jest.fn(), queueAnalyticsEvent: jest.fn() }))
@@ -31,6 +34,7 @@ const fullYear = normalizeYearInReview(
 describe('AdventYearInReviewCard (#2868)', () => {
   beforeEach(async () => {
     mockShare.mockReset()
+    mockPush.mockClear()
     await i18n.changeLanguage('ru')
   })
 
@@ -49,6 +53,7 @@ describe('AdventYearInReviewCard (#2868)', () => {
     expect(screen.getByText('640 км')).toBeTruthy()
     expect(screen.getByText('24/24')).toBeTruthy()
     expect(screen.getByText('Польша')).toBeTruthy()
+    expect(screen.queryByTestId('advent-yir-plan')).toBeNull()
     await fireEvent.press(screen.getByTestId('advent-yir-share'))
     await waitFor(() => expect(mockShare).toHaveBeenCalled())
     expect(mockShare).toHaveBeenCalledWith(
@@ -71,6 +76,8 @@ describe('AdventYearInReviewCard (#2868)', () => {
     const screen = await render(<AdventYearInReviewCard year={2026} />)
     expect(screen.getByTestId('advent-yir-empty')).toBeTruthy()
     expect(screen.getByText(/путешествия на 2027 год/)).toBeTruthy()
+    await fireEvent.press(screen.getByTestId('advent-yir-plan'))
+    expect(mockPush).toHaveBeenCalledWith('/trips/plan/create')
   })
 
   it('shows the postcard with an honest message when the server is unavailable', async () => {
@@ -84,6 +91,7 @@ describe('AdventYearInReviewCard (#2868)', () => {
 describe('AdventShareCard (#2868)', () => {
   beforeEach(async () => {
     mockShare.mockReset()
+    mockPush.mockClear()
     await i18n.changeLanguage('ru')
   })
 

@@ -14,7 +14,7 @@ module.exports = [
             lng: 21.0122,
             duration_min: 180,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'citywalk', 'architecture', 'culture'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'architecture', 'culture'],
             pet_friendly: true,
         },
         storage_key: 'quest_warsaw_syrenka_v1',

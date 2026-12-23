@@ -226,6 +226,14 @@ export const formatRelativeTime = (
   return formatRelativeTimeFallback(value, unit, options, locale, languageTag)
 }
 
+/** Display an already validated positive retry delay. The caller owns header/body
+ * parsing, its upper bound, and unknown-delay copy; this function never waits. */
+export function formatRetryWait(seconds: number, locale: SupportedLocale = getActiveLocale()): string {
+  const unit = seconds < 60 ? 'second' : seconds < 3600 ? 'minute' : 'hour'
+  const value = unit === 'second' ? seconds : Math.ceil(seconds / (unit === 'minute' ? 60 : 3600))
+  return formatRelativeTime(value, unit, { numeric: 'always' }, locale)
+}
+
 export const formatList = (
   values: readonly string[],
   options: Intl.ListFormatOptions = { style: 'long', type: 'conjunction' },

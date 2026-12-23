@@ -8,6 +8,7 @@ import {
   selectGameRecord,
   selectRouteTaskStatus,
   useGameProgressStore,
+  subscribeGameProgressStorage,
 } from '@/stores/gameProgressStore'
 
 const mockRelease = jest.fn()
@@ -135,5 +136,89 @@ describe('useGameProgressOwner turns on the account sync (#4404)', () => {
     expect(mockRelease).toHaveBeenCalledTimes(1)
     expect(mockAcquire).toHaveBeenCalledTimes(1)
     await unmount()
+  })
+})
+
+it('compares and consumes one exact immutable mini run in the same store mutation (#4771)',()=>{
+ const store=useGameProgressStore.getState()
+ const terminal={runId:'genuine-run',round:{done:true,phase:'feedback'},fields:{index:1}}
+ const key='mini-game:atomic',date='2026-12-22T00:00:00.000Z'
+ store.saveRound('guest',key,'e1',terminal)
+ const seen:unknown[]=[]
+ const unsubscribe=useGameProgressStore.subscribe(state=>seen.push(state.byOwner.guest.activities[key]))
+ expect(store.consumeMiniGameRound('guest',key,'e1',{...terminal,runId:'old-run'},date)).toBe(false)
+ expect(store.consumeMiniGameRound('guest',key,'e1',{...terminal,fields:{index:0}},date)).toBe(false)
+ expect(store.consumeMiniGameRound('guest',key,'e1',terminal,date)).toBe(true)
+ expect(store.consumeMiniGameRound('guest',key,'e1',terminal,date)).toBe(false)
+ expect(store.saveMiniGameRound('guest',key,'e1',terminal)).toBe(false)
+ unsubscribe()
+ expect(seen).toHaveLength(1)
+ expect(seen[0]).toEqual(expect.objectContaining({status:'completed',round:undefined}))
+ const next={runId:'next-run',round:{done:false,phase:'playing'}}
+ store.saveRound('guest',key,'e1',next)
+ expect(store.saveMiniGameRound('guest',key,'e1',terminal)).toBe(false)
+ expect(store.consumeMiniGameRound('guest',key,'e1',terminal,date)).toBe(false)
+ expect(useGameProgressStore.getState().byOwner.guest.activities[key].round).toEqual(next)
+})
+
+describe('game progress storage listener ownership #5242', () => {
+  function target() {
+    const listeners = new Set<(event: StorageEvent) => void>()
+    return {
+      addEventListener: jest.fn((_type: 'storage', callback: (event: StorageEvent) => void) => { listeners.add(callback) }),
+      removeEventListener: jest.fn((_type: 'storage', callback: (event: StorageEvent) => void) => { listeners.delete(callback) }),
+      emit(key: string | null) { listeners.forEach(callback => callback({ key } as StorageEvent)) },
+    }
+  }
+
+  it('installs only once, disposes per acquisition, remounts, and replaces a previous store', () => {
+    const storage = target()
+    const first = { persist: { rehydrate: jest.fn(async () => {}) } }
+    const next = { persist: { rehydrate: jest.fn(async () => {}) } }
+    const releaseOne = subscribeGameProgressStorage(storage, first)
+    const releaseTwo = subscribeGameProgressStorage(storage, first)
+    expect(storage.addEventListener).toHaveBeenCalledTimes(1)
+    storage.emit('foreign')
+    expect(first.persist.rehydrate).not.toHaveBeenCalled()
+    storage.emit('game-progress-storage')
+    expect(first.persist.rehydrate).toHaveBeenCalledTimes(1)
+    releaseOne(); releaseOne()
+    storage.emit(null)
+    expect(first.persist.rehydrate).toHaveBeenCalledTimes(2)
+    releaseTwo()
+    storage.emit('game-progress-storage')
+    expect(first.persist.rehydrate).toHaveBeenCalledTimes(2)
+    const releaseRemount = subscribeGameProgressStorage(storage, first)
+    const releaseNext = subscribeGameProgressStorage(storage, next)
+    releaseRemount()
+    storage.emit('game-progress-storage')
+    expect(first.persist.rehydrate).toHaveBeenCalledTimes(2)
+    expect(next.persist.rehydrate).toHaveBeenCalledTimes(1)
+    releaseNext(); releaseNext()
+    expect(storage.addEventListener).toHaveBeenCalledTimes(3)
+    expect(storage.removeEventListener).toHaveBeenCalledTimes(3)
+  })
+
+  it('actual persist rehydrate triggered by synthetic storage event does not write back', async () => {
+    const storage = target()
+    const { saveRound } = useGameProgressStore.getState()
+    saveRound('u55', 'quiz:test', 'e1', { index: 1 })
+    const key = 'game-progress-storage'
+    const persisted = JSON.parse((await AsyncStorage.getItem(key))!)
+    persisted.state.byOwner.u55.activities['quiz:test'].round.index = 3
+    await AsyncStorage.setItem(key, JSON.stringify(persisted))
+    const write = jest.mocked(AsyncStorage.setItem)
+    write.mockClear()
+    const rehydrate = jest.spyOn(useGameProgressStore.persist, 'rehydrate')
+    const release = subscribeGameProgressStorage(storage, useGameProgressStore)
+    try {
+      await act(async () => {
+        storage.emit(key)
+        await rehydrate.mock.results[0].value
+      })
+      expect(rehydrate).toHaveBeenCalledTimes(1)
+      expect(write).not.toHaveBeenCalled()
+      expect(selectGameRecord('u55','quiz:test')(useGameProgressStore.getState())?.round).toEqual({ index: 3 })
+    } finally { release(); rehydrate.mockRestore() }
   })
 })

@@ -18,7 +18,7 @@ module.exports = [
             lng: 18.00121,
             duration_min: 100,
             difficulty: 'easy',
-            tags: ['halloween', 'mystic', 'legend', 'history', 'citywalk', 'river', 'sculpture'],
+            tags: ['first-visit', 'halloween', 'mystic', 'legend', 'history', 'citywalk', 'river', 'sculpture'],
             pet_friendly: true,
         },
         storage_key: 'quest_bydgoszcz_twardowski_treasure_v1',

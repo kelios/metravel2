@@ -40,7 +40,7 @@ export function parseCoordString(raw: unknown): [number, number] | null {
 }
 
 export function filterValidLatLngs(coords: [number, number][]) {
-  return coords.filter(([lat, lng]) => isValidLatLng(lat, lng))
+  return coords.filter((coord) => Array.isArray(coord) && isValidLatLng(coord[0], coord[1]))
 }
 
 export function extractTravelPoints(travelData: any[]): [number, number][] {
@@ -50,6 +50,27 @@ export function extractTravelPoints(travelData: any[]): [number, number][] {
     if (parsed) out.push(parsed)
   }
   return out
+}
+
+export type TravelRouteLine = { coords: [number, number][]; color?: string }
+
+/** Actual renderable [lat,lng] lines, in producer order. An explicit segment
+ * list (even if malformed after validation) must not manufacture a fallback
+ * connector between unrelated markers. Both renderers use this exact model. */
+export function deriveTravelRouteLines({ showRouteLine, routeLines, routeLineCoords, travelPoints }: {
+  showRouteLine: boolean
+  routeLines?: readonly TravelRouteLine[]
+  routeLineCoords?: [number, number][]
+  travelPoints: Array<{ coord?: unknown }>
+}): TravelRouteLine[] {
+  if (!showRouteLine) return []
+  if (Array.isArray(routeLines) && routeLines.length > 0) {
+    return routeLines.map(line => ({ color: line?.color, coords: Array.isArray(line?.coords) ? filterValidLatLngs(line.coords) : [] }))
+      .filter(line => line.coords.length >= 2)
+  }
+  const coords = Array.isArray(routeLineCoords) && routeLineCoords.length >= 2
+    ? filterValidLatLngs(routeLineCoords) : extractTravelPoints(travelPoints)
+  return coords.length >= 2 ? [{ coords }] : []
 }
 
 export interface InitialView {

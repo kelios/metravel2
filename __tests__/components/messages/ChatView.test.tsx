@@ -55,6 +55,27 @@ describe('ChatView', () => {
         expect(getByText('Начните диалог — напишите сообщение')).toBeTruthy();
     });
 
+    it('shows history error and retry without false empty or losing the draft', async () => {
+        const onRetryHistory = jest.fn();
+        const ui = await render(<ChatView {...defaultProps} messages={[]} />);
+        await fireEvent.changeText(ui.getByLabelText('Поле ввода сообщения'), 'Retained synthetic draft');
+        await ui.rerender(<ChatView {...defaultProps} messages={[]} historyError onRetryHistory={onRetryHistory} />);
+        expect(ui.getByText('Не удалось загрузить историю сообщений.')).toBeTruthy();
+        expect(ui.queryByText('Начните диалог — напишите сообщение')).toBeNull();
+        await fireEvent.press(ui.getByRole('button', { name: 'Повторить' }));
+        expect(onRetryHistory).toHaveBeenCalledTimes(1);
+        expect(ui.getByLabelText('Поле ввода сообщения').props.value).toBe('Retained synthetic draft');
+        await ui.rerender(<ChatView {...defaultProps} messages={[]} />);
+        expect(ui.getByText('Начните диалог — напишите сообщение')).toBeTruthy();
+        expect(ui.getByLabelText('Поле ввода сообщения').props.value).toBe('Retained synthetic draft');
+    });
+
+    it('keeps already-loaded messages on an older-page error', async () => {
+        const ui = await render(<ChatView {...defaultProps} historyError onRetryHistory={jest.fn()} />);
+        expect(ui.getByText('Привет!')).toBeTruthy();
+        expect(ui.getByText('Не удалось загрузить историю сообщений.')).toBeTruthy();
+    });
+
     it('calls onSend when send button pressed with text', async () => {
         const onSend = jest.fn();
         const { getByLabelText } = await render(
@@ -307,6 +328,22 @@ describe('ChatView', () => {
 
         await waitFor(() => expect(onSend).toHaveBeenCalled());
         expect(input.props.value).toBe('');
+    });
+
+    it('shows the remaining input budget near the existing limit and handles long paste without breaking emoji', async () => {
+        const view = await render(<ChatView {...defaultProps} />);
+        const input = () => view.getByLabelText('Поле ввода сообщения');
+        expect(view.queryByTestId('message-input-counter')).toBeNull();
+        await fireEvent.changeText(input(), 'a'.repeat(1900));
+        expect(view.getByTestId('message-input-counter').props.children).toContain('100');
+        await fireEvent.changeText(input(), 'a'.repeat(1999));
+        expect(view.getByTestId('message-input-counter').props.children).toContain('1');
+        await fireEvent.changeText(input(), 'a'.repeat(2001));
+        expect(input().props.value.length).toBe(2000);
+        expect(view.getByTestId('message-input-counter').props.children).toContain('Осталось 0');
+        await fireEvent.changeText(input(), 'a'.repeat(1999) + '😀');
+        expect(input().props.value).toBe('a'.repeat(1999));
+        expect(view.getByTestId('message-input-counter').props.accessibilityLiveRegion).toBe('none');
     });
 
     it('renders send error above the composer', async () => {

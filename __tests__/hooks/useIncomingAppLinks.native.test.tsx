@@ -26,6 +26,12 @@ jest.mock('expo-router', () => ({
 }));
 
 const mockOpenSiteUrlInSystemBrowser = jest.fn(() => Promise.resolve(true));
+const mockConfirmAction = jest.fn(() => Promise.resolve(false));
+const mockCopy = jest.fn(() => Promise.resolve(true));
+const mockShowToast = jest.fn(() => Promise.resolve());
+jest.mock('@/utils/confirmAction', () => ({ confirmAction: (...args: unknown[]) => mockConfirmAction(...args) }));
+jest.mock('expo-clipboard', () => ({ setStringAsync: (...args: unknown[]) => mockCopy(...args) }));
+jest.mock('@/utils/toast', () => ({ showToast: (...args: unknown[]) => mockShowToast(...args) }));
 jest.mock('@/utils/externalLinks', () => ({
   openSiteUrlInSystemBrowser: (...args: unknown[]) => mockOpenSiteUrlInSystemBrowser(...args),
 }));
@@ -55,6 +61,13 @@ describe('mapIncomingAppLinkToHref', () => {
 
   it.each([
     ['https://metravel.by/travels/test-slug', '/travels/test-slug'],
+    ['https://metravel.by/travels/1#map', '/travels/1?nativeSection=map'],
+    ['https://metravel.by/travels/test-slug/?source=hello%20world#description', '/travels/test-slug?source=hello%20world&nativeSection=description'],
+    ['metravel:///travels/test-slug#comments', '/travels/test-slug?nativeSection=comments'],
+    ['https://metravel.by/travels/1?nativeSection=points&source=qr#map', '/travels/1?source=qr&nativeSection=map'],
+    ['https://metravel.by/travels/1#unknown-anchor', '/travels/1'],
+    ['https://metravel.by/travels/1#map%2fother', '/travels/1'],
+
     [
       'https://metravel.by/travels/test-slug?from=hello%20world',
       '/travels/test-slug?from=hello%20world',
@@ -190,7 +203,7 @@ describe('mapIncomingAppLinkToHref', () => {
     expect(mockPush).not.toHaveBeenCalled();
   });
 
-  it('opens the same cold and warm link once within the duplicate window, again later', () => {
+  it('opens the same cold and warm link once within the duplicate window, again later', async () => {
     const nowSpy = jest.spyOn(Date, 'now').mockReturnValue(20_000);
     const url = 'https://metravel.by/become-author';
 
@@ -198,6 +211,7 @@ describe('mapIncomingAppLinkToHref', () => {
     expect(redirectSystemPath({ path: url, initial: false })).toBeNull();
     expect(mockOpenSiteUrlInSystemBrowser).toHaveBeenCalledTimes(1);
 
+    await Promise.resolve(); // The first browser dispatch has settled.
     nowSpy.mockReturnValue(21_001);
     expect(redirectSystemPath({ path: url, initial: false })).toBeNull();
     expect(mockOpenSiteUrlInSystemBrowser).toHaveBeenCalledTimes(2);
@@ -249,6 +263,9 @@ describe('mapNotificationPayloadToHref', () => {
 describe('useIncomingAppLinks', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockOpenSiteUrlInSystemBrowser.mockResolvedValue(true);
+    mockConfirmAction.mockResolvedValue(false);
+    mockCopy.mockResolvedValue(true);
     Object.defineProperty(Platform, 'OS', {
       configurable: true,
       value: 'android',
@@ -328,6 +345,49 @@ describe('useIncomingAppLinks', () => {
     expect(mockOpenSiteUrlInSystemBrowser).toHaveBeenCalledWith(
       'https://metravel.by/places/help?utm_medium=story',
     );
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it('offers copy for a failed warm browser handoff without routing or retrying (#4542)', async () => {
+    jest.spyOn(Date, 'now').mockReturnValue(50_000);
+    mockOpenSiteUrlInSystemBrowser.mockResolvedValueOnce(false);
+    mockConfirmAction.mockResolvedValueOnce(true);
+    await renderHook(() => useIncomingAppLinks());
+    const url = 'https://metravel.by/places/help?qa=copy#discarded';
+    await act(async () => { urlListener?.({ url }); });
+    expect(mockConfirmAction).toHaveBeenCalledTimes(1);
+    expect(mockConfirmAction).toHaveBeenCalledWith(expect.objectContaining({ title: expect.any(String), confirmText: expect.any(String) }));
+    expect(mockCopy).toHaveBeenCalledWith('https://metravel.by/places/help?qa=copy');
+    expect(mockOpenSiteUrlInSystemBrowser).toHaveBeenCalledTimes(1);
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it('handles a cold browser exception, duplicate delivery, close without copying', async () => {
+    const now = jest.spyOn(Date, 'now').mockReturnValue(60_000);
+    mockOpenSiteUrlInSystemBrowser.mockRejectedValueOnce(new Error('synthetic unavailable'));
+    let close!: (result: boolean) => void;
+    mockConfirmAction.mockImplementationOnce(() => new Promise(resolve => { close = resolve; }));
+    await renderHook(() => useIncomingAppLinks());
+    const url='https://metravel.by/places/help?qa=close';
+    await act(async () => { expect(redirectSystemPath({path:url,initial:true})).toBeNull(); });
+    now.mockReturnValue(62_000);
+    await act(async () => { urlListener?.({url}); });
+    expect(mockConfirmAction).toHaveBeenCalledTimes(1);
+    expect(mockOpenSiteUrlInSystemBrowser).toHaveBeenCalledTimes(1);
+    await act(async () => { close(false); });
+    expect(mockCopy).not.toHaveBeenCalled();
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it('reports failed clipboard write without claiming it was copied', async () => {
+    jest.spyOn(Date, 'now').mockReturnValue(70_000);
+    mockOpenSiteUrlInSystemBrowser.mockResolvedValueOnce(false);
+    mockConfirmAction.mockResolvedValueOnce(true);
+    mockCopy.mockResolvedValueOnce(false);
+    await renderHook(() => useIncomingAppLinks());
+    await act(async () => { urlListener?.({url:'https://metravel.by/places/help?qa=copy-fails'}); });
+    expect(mockCopy).toHaveBeenCalledTimes(1);
+    expect(mockShowToast).toHaveBeenCalledWith(expect.objectContaining({type:'error'}));
     expect(mockPush).not.toHaveBeenCalled();
   });
 

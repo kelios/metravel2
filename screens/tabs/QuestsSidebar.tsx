@@ -12,12 +12,14 @@ import { pluralizeQuest } from './questsShared';
 import { COMPLETED_BY_OTHERS_FILTER_ID, COMPLETED_FILTER_ID, REVIEWED_FILTER_ID, UNCOMPLETED_FILTER_ID } from './QuestsScreen.helpers';
 import { countQuestCountry, OTHER_COUNTRY_CODE } from './useQuestCountrySelection';
 import { toCountrySelectionId } from '@/utils/questCatalogSelection';
+import { getQuestThemeDefinitionById } from '@/utils/questThemeRegistry';
 import { translate as i18nT } from '@/i18n'
 import { webTitleRef } from '@/utils/webProps'
 import { getQuestsSidebarStyles, type QuestsSidebarStyles } from './QuestsSidebar.styles';
 import { getQuestCatalogSidebarGeometry } from './QuestsStyleMetrics';
 
 const EMPTY_THEMES: QuestThemeEntry[] = [];
+const isSecondaryTheme = (entry: QuestThemeEntry) => getQuestThemeDefinitionById(entry.id)?.secondary === true;
 
 type SidebarActionButtonProps = {
     styles: QuestsSidebarStyles;
@@ -219,6 +221,7 @@ type QuestsSidebarProps = {
     onToggleCountryGroup: (code: string) => void;
     onToggleAllCountryGroups: () => void;
     onCloseDrawer?: () => void;
+    facetsSlot?: React.ReactNode;
 };
 
 function QuestsSidebar({
@@ -248,6 +251,7 @@ function QuestsSidebar({
     onToggleCountryGroup,
     onToggleAllCountryGroups,
     onCloseDrawer,
+    facetsSlot,
 }: QuestsSidebarProps) {
     const styles = useMemo(() => getQuestsSidebarStyles(colors, screenWidth), [colors, screenWidth]);
     const { overlay: isMobile } = getQuestCatalogSidebarGeometry(screenWidth);
@@ -265,6 +269,31 @@ function QuestsSidebar({
     const isCompletedSelected = isSliceSelected(COMPLETED_FILTER_ID);
     const isCompletedByOthersSelected = isSliceSelected(COMPLETED_BY_OTHERS_FILTER_ID);
     const isUncompletedSelected = isSliceSelected(UNCOMPLETED_FILTER_ID);
+    // Жанры и формат свёрнуты: десять строк подборок уводили бы страны за первый
+    // экран шторки. Выбранная подборка держит группу раскрытой.
+    const [secondaryThemesOpen, setSecondaryThemesOpen] = useState(false);
+    const visibleThemes = themes.filter((entry) => (cityQuestCountById[entry.selectionId] || 0) > 0 || isSliceSelected(entry.selectionId));
+    const secondaryThemes = visibleThemes.filter(isSecondaryTheme);
+    const secondaryThemeSelected = secondaryThemes.some((entry) => isSliceSelected(entry.selectionId));
+    const secondaryExpanded = secondaryThemesOpen || secondaryThemeSelected;
+    const renderThemeRow = (entry: QuestThemeEntry) => {
+        const count = cityQuestCountById[entry.selectionId] || 0;
+        return (
+            <SidebarFilterRow
+                key={entry.selectionId}
+                styles={styles}
+                colors={colors}
+                iconSize={iconSize}
+                icon={entry.icon}
+                label={entry.label}
+                count={count}
+                active={isSliceSelected(entry.selectionId)}
+                onPress={() => onSelectCity(entry.selectionId)}
+                accessibilityLabel={i18nT('quests:screens.tabs.QuestsSidebar.themeA11y', { value1: entry.label, value2: pluralizeQuest(count) })}
+                testID={`quests-sidebar-theme-${entry.id}`}
+            />
+        );
+    };
     const mapActionActive = viewMode === 'map';
     const mapActionLabel = viewMode === 'map' ? i18nT('quests:screens.tabs.QuestsSidebar.pokazat_kvesty_spiskom_0029a3b3') : i18nT('quests:screens.tabs.QuestsSidebar.pokazat_kvesty_na_karte_d06a6df4');
     const toggleAllLabel = areAllCountryGroupsCollapsed ? i18nT('quests:screens.tabs.QuestsSidebar.razvernut_vse_strany_58a7fc2c') : i18nT('quests:screens.tabs.QuestsSidebar.svernut_vse_strany_ee35b08d');
@@ -371,6 +400,7 @@ function QuestsSidebar({
                 contentContainerStyle={{ paddingBottom: spacingMd }}
                 showsVerticalScrollIndicator
             >
+                {facetsSlot}
                 {(reviewedQuestCount > 0 || isReviewedSelected) && (
                     <SidebarFilterRow
                         styles={styles}
@@ -427,25 +457,31 @@ function QuestsSidebar({
                         testID="quests-sidebar-uncompleted-button"
                     />
                 )}
-                {themes.map((entry) => {
-                    const count = cityQuestCountById[entry.selectionId] || 0;
-                    if (count === 0 && !isSliceSelected(entry.selectionId)) return null;
-                    return (
-                        <SidebarFilterRow
-                            key={entry.selectionId}
-                            styles={styles}
-                            colors={colors}
-                            iconSize={iconSize}
-                            icon={entry.icon}
-                            label={entry.label}
-                            count={count}
-                            active={isSliceSelected(entry.selectionId)}
-                            onPress={() => onSelectCity(entry.selectionId)}
-                            accessibilityLabel={i18nT('quests:screens.tabs.QuestsSidebar.themeA11y', { value1: entry.label, value2: pluralizeQuest(count) })}
-                            testID={`quests-sidebar-theme-${entry.id}`}
-                        />
-                    );
-                })}
+                {visibleThemes.filter((entry) => !isSecondaryTheme(entry)).map(renderThemeRow)}
+                {secondaryThemes.length > 0 && (
+                    <View style={styles.countryList}>
+                        <Pressable
+                            onPress={() => setSecondaryThemesOpen(!secondaryExpanded)}
+                            disabled={secondaryThemeSelected}
+                            style={styles.countryHeader}
+                            accessibilityRole="button"
+                            accessibilityLabel={i18nT('quests:screens.tabs.QuestsSidebar.secondaryThemes')}
+                            accessibilityState={{ expanded: secondaryExpanded, disabled: secondaryThemeSelected }}
+                            aria-expanded={secondaryExpanded}
+                            testID="quests-sidebar-secondary-themes"
+                        >
+                            <View style={styles.countryLabelPress}>
+                                <Text style={styles.countryLabel} numberOfLines={1}>
+                                    {i18nT('quests:screens.tabs.QuestsSidebar.secondaryThemes')}
+                                </Text>
+                            </View>
+                            <View style={styles.countryHeaderActions}>
+                                <Feather name={secondaryExpanded ? 'chevron-down' : 'chevron-right'} size={16} color={colors.textMuted} />
+                            </View>
+                        </Pressable>
+                        {secondaryExpanded && secondaryThemes.map(renderThemeRow)}
+                    </View>
+                )}
                 <View style={styles.countryList}>
                     {citiesByCountry.map((group) => {
                         const isCollapsed = collapsedCountryCodes[group.code] ?? true;

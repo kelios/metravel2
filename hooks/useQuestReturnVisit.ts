@@ -1,10 +1,11 @@
 // Возврат после финиша (#1484): одно событие на прохождение, когда игрок
 // снова открывает квесты через заметный промежуток после финала.
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useSyncExternalStore } from 'react'
 
 import { trackReturnVisitAfterFinish } from '@/utils/questRetentionAnalytics'
 import { useAuthStore } from '@/stores/authStore'
+import { getAuthTransitionRevision, isAuthTransitionBlocked, subscribeAuthTransition } from '@/utils/authTransition'
 import { cancelQuestReturnReminder } from '@/services/questReturnReminder'
 import {
   clearQuestFinishRecord,
@@ -21,37 +22,44 @@ import {
  */
 export function useQuestReturnVisit(): void {
   const userId = useAuthStore((state) => state.userId)
+  const authReady = useAuthStore(state => state.authReady)
+  const revision = useSyncExternalStore(subscribeAuthTransition, getAuthTransitionRevision, () => 0)
   const ownerId = questRetentionOwnerId(userId)
   const checkedRef = useRef<string | null>(null)
 
   useEffect(() => {
-    if (checkedRef.current === ownerId) return
-    checkedRef.current = ownerId
+    if (!authReady || isAuthTransitionBlocked() || checkedRef.current === ownerId) return
 
     let cancelled = false
+    const current = () => !cancelled && !isAuthTransitionBlocked() && revision === getAuthTransitionRevision()
+      && questRetentionOwnerId(useAuthStore.getState().userId) === ownerId
     void (async () => {
       const record = await readQuestFinishRecord(ownerId)
-      if (cancelled || !record) return
+      if (!current()) return
+      if (!record) { checkedRef.current = ownerId; return }
 
       const decision = evaluateReturnVisit(record, Date.now())
       if (decision.expired) {
-        await cancelQuestReturnReminder(ownerId, record.questId)
-        await clearQuestFinishRecord(ownerId)
+        await cancelQuestReturnReminder(ownerId, record.questId, current)
+        if (!current()) return
+        await clearQuestFinishRecord(ownerId, current)
+        if (current()) checkedRef.current = ownerId
         return
       }
-      if (!decision.report) return
+      if (!decision.report) { checkedRef.current = ownerId; return }
 
+      checkedRef.current = ownerId
       trackReturnVisitAfterFinish({
         questId: record.questId,
         cityId: record.cityId ?? null,
         daysSinceFinish: decision.daysSinceFinish,
       })
-      await cancelQuestReturnReminder(ownerId, record.questId)
-      await markReturnVisitReported(record)
+      await cancelQuestReturnReminder(ownerId, record.questId, current)
+      if (current()) await markReturnVisitReported(record)
     })()
 
     return () => {
       cancelled = true
     }
-  }, [ownerId])
+  }, [authReady, ownerId, revision])
 }

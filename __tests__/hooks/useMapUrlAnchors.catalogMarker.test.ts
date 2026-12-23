@@ -1,5 +1,6 @@
 import { act, renderHook, waitFor } from '@testing-library/react-native'
 import { useAuthStore } from '@/stores/authStore'
+import { beginAuthPublication, resetAuthTransitionForTests } from '@/utils/authTransition'
 import { Platform } from 'react-native'
 import { fetchPublicCatalogMarker } from '@/api/places'
 import { useMapUrlAnchors } from '@/hooks/map/useMapUrlAnchors'
@@ -17,6 +18,7 @@ const place = mapPlacesCatalogResponse({ results: [{
 }] }).places[0]
 
 beforeEach(() => {
+  resetAuthTransitionForTests()
   fetchMarker.mockReset()
   useAuthStore.setState({ authReady: true, isAuthenticated: false, userId: null })
   mockParams = {}
@@ -147,4 +149,43 @@ it('cannot commit a late A response after switching to B before any marker was d
   await act(() => finishA({ ...place, address: 'A stale' }))
   expect(result.current.urlSelectedPlace?.address).toBe(b.address)
   await act(() => useAuthStore.setState({ authReady: true, isAuthenticated: false, userId: null }))
+})
+
+
+it('#5357 pauses marker viewer lookup during credential publication without switching to guest or old owner', async () => {
+  const a = { ...place, address: 'A before transition' }
+  const b = { ...place, address: 'B after publication' }
+  fetchMarker.mockResolvedValueOnce(a).mockResolvedValueOnce(b)
+  useAuthStore.setState({ authReady: true, isAuthenticated: true, userId: '101' })
+  setParams({ placeId: '2913' })
+  const { result } = await renderHook(useMapUrlAnchors)
+  await waitFor(() => expect(result.current.urlSelectedPlace?.address).toBe(a.address))
+  let publication!: NonNullable<ReturnType<typeof beginAuthPublication>>
+  await act(() => { publication = beginAuthPublication()! })
+  expect(result.current.urlSelectedPlace).toBeNull()
+  await act(() => useAuthStore.setState({ authReady: true, isAuthenticated: true, userId: '102' }))
+  expect(fetchMarker).toHaveBeenCalledTimes(1)
+  expect(result.current.urlSelectedPlace).toBeNull()
+  await act(() => publication.finish(true))
+  await waitFor(() => expect(result.current.urlSelectedPlace?.address).toBe(b.address))
+  expect(fetchMarker.mock.calls[1][3]).toMatchObject({ expectedId: '102' })
+})
+
+it('#4506 valid compact place link claims teaching priority before marker lookup, ordinary/invalid URL does not', async () => {
+  let complete!: (value: typeof place) => void
+  fetchMarker.mockImplementationOnce(() => new Promise(resolve => { complete = resolve }))
+  setParams({ placeId: '2913' })
+  const { result, rerender } = await renderHook(useMapUrlAnchors)
+  expect(result.current.hasTargetedPlaceLink).toBe(true)
+  expect(result.current.urlSelectedPlace).toBeNull()
+  await waitFor(() => expect(fetchMarker).toHaveBeenCalledTimes(1))
+  await act(async () => complete(place))
+  await waitFor(() => expect(result.current.urlSelectedPlace?.id).toBe('2913'))
+  expect(result.current.hasTargetedPlaceLink).toBe(true)
+  setParams({ placeId: 'malformed' })
+  await rerender()
+  expect(result.current.hasTargetedPlaceLink).toBe(false)
+  setParams({})
+  await rerender()
+  expect(result.current.hasTargetedPlaceLink).toBe(false)
 })

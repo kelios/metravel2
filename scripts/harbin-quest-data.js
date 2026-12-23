@@ -15,7 +15,7 @@ module.exports = [
             lng: 126.615,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['history', 'citywalk', 'architecture', 'railway', 'river', 'sculpture', 'food'],
+            tags: ['first-visit', 'history', 'citywalk', 'architecture', 'railway', 'river', 'sculpture', 'food'],
             pet_friendly: true,
         },
         storage_key: 'quest_harbin_central_street_sofia_v1',

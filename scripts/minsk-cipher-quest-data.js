@@ -28,7 +28,7 @@ module.exports = [
             lng: 27.5517,
             duration_min: 180,
             difficulty: 'hard',
-            tags: ['puzzle', 'logic', 'history', 'citywalk', 'mystery'],
+            tags: ['first-visit', 'puzzle', 'logic', 'history', 'citywalk', 'mystery'],
             pet_friendly: true,
         },
         storage_key: 'quest_minsk_cipher_v1',

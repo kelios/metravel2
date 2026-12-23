@@ -32,7 +32,7 @@ module.exports = [
             lng: 32.4100,
             duration_min: 150,
             difficulty: 'medium',
-            tags: ['legend', 'myth', 'story', 'unesco', 'religion', 'culture', 'citywalk'],
+            tags: ['first-visit', 'legend', 'myth', 'story', 'unesco', 'religion', 'culture', 'citywalk'],
             pet_friendly: false,
         },
         storage_key: 'quest_paphos_myths_in_stone_v1',

@@ -16,7 +16,7 @@ module.exports = [
             lng: 98.388,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['history', 'story', 'citywalk', 'architecture', 'culture', 'food', 'religion'],
+            tags: ['first-visit', 'history', 'story', 'citywalk', 'architecture', 'culture', 'food', 'religion'],
             pet_friendly: false,
         },
         storage_key: 'quest_phuket_town_sino_portuguese_v1',

@@ -15,7 +15,7 @@ module.exports = [
             lng: 9.9925,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'citywalk', 'architecture', 'sculpture', 'unesco', 'river', 'food'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'architecture', 'sculpture', 'unesco', 'river', 'food'],
             pet_friendly: true,
         },
         storage_key: 'quest_hamburg_speicherstadt_stoertebeker_v1',

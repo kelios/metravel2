@@ -20,6 +20,7 @@ import type { Travel } from '@/types/types';
 import type { FilterOptions } from '@/components/listTravel/utils/listTravelTypes';
 import { translate as i18nT } from '@/i18n'
 import { countryCodeOf, countryDisplayName, localizeCountryNameList } from '@/utils/countryDisplayName'
+import { useUnseenRoulette } from './useUnseenRoulette';
 
 
 type FilterGroup = Parameters<typeof ModernFilters>[0]['filterGroups'][number];
@@ -170,10 +171,13 @@ export function useRoulette() {
 
   const totalCount = facetsData?.total;
   const web = Platform.OS === 'web';
+  const [unseenMode, setUnseenMode] = useState(false);
+  const unseen = useUnseenRoulette(unseenMode, owner, rouletteQueryParams);
+  const { spin: spinUnseen, reset: resetUnseen } = unseen;
   const confirmedCount = web && !resultsLoading && !resultsError ? totalCount : undefined;
   const resultLimit = Math.min(RESULT_SIZE, confirmedCount ?? RESULT_SIZE);
   const poolEmpty = confirmedCount === 0;
-  const scopeKey = JSON.stringify(web ? [owner, rouletteQueryParams] : [owner]);
+  const scopeKey = JSON.stringify(web ? [owner, rouletteQueryParams, unseenMode] : [owner, unseenMode]);
   const scope = useMemo(() => ({ key: scopeKey }), [scopeKey]);
   const currentScope = useRef(scope);
   currentScope.current = scope;
@@ -252,13 +256,14 @@ export function useRoulette() {
   const spinning = spinningScope === scope;
   const [selection, setSelection] = useState<{ scope: typeof scope; ids: Travel['id'][] } | null>(null);
   const result = useMemo(() => {
-    if (selection?.scope !== scope) return [];
     const present = (travel: Travel): Travel => {
       const source = typeof travel.countryName === 'string' ? travel.countryName : '';
       const localized = localizeCountryNameList(source, options?.countries, lang);
       if (!source || localized === source) return travel;
       return { ...travel, countryName: localized };
     };
+    if (unseenMode) return unseen.results.map(present);
+    if (selection?.scope !== scope) return [];
     if (!web) {
       return selection.ids.flatMap((id) => (travels ?? []).filter((travel) => travel.id === id).map(present));
     }
@@ -267,7 +272,7 @@ export function useRoulette() {
       const travel = travels?.find((item) => item.id === id);
       return travel ? [present(travel)] : [];
     }).slice(0, resultLimit);
-  }, [scope, selection, resultLimit, travels, web, options?.countries, lang]);
+  }, [scope, selection, resultLimit, travels, web, options?.countries, lang, unseenMode, unseen.results]);
   const [emptySpinScope, setEmptySpinScope] = useState<typeof scope | null>(null);
   const spinEpochRef = useRef(0);
   const spinTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -291,6 +296,11 @@ export function useRoulette() {
   }, [scope]);
 
   const handleSpin = useCallback(async () => {
+    if (currentScope.current !== scope) return;
+    if (unseenMode) {
+      if (!filtersLoading) await spinUnseen();
+      return;
+    }
     if (spinning || poolEmpty) return;
     if (spinTimerRef.current) clearTimeout(spinTimerRef.current);
     const spinEpoch = ++spinEpochRef.current;
@@ -335,9 +345,10 @@ export function useRoulette() {
       setSelection({ scope, ids: next.map((travel) => travel.id) });
       setSpinningScope(null);
     }, SPIN_DURATION_MS);
-  }, [spinning, poolEmpty, travels, refetch, scope, resultLimit, web]);
+  }, [spinning, poolEmpty, travels, refetch, scope, resultLimit, web, unseenMode, spinUnseen, filtersLoading]);
 
   const handleClearAll = useCallback(() => {
+    resetUnseen();
     if (web) {
       spinEpochRef.current += 1;
       if (spinTimerRef.current) clearTimeout(spinTimerRef.current);
@@ -347,7 +358,7 @@ export function useRoulette() {
     }
     resetFilters();
     setSelection(null);
-  }, [resetFilters, web]);
+  }, [resetFilters, web, resetUnseen]);
 
   const handleFilterChange = useCallback(
     (groupKey: string, optionId: string) => {
@@ -363,7 +374,16 @@ export function useRoulette() {
     [effectiveFilter, onSelect, web],
   );
 
-  const showLoading = filtersLoading || (!web && (isLoading || isFetching));
+  const showLoading = filtersLoading || (!unseenMode && !web && (isLoading || isFetching));
+  const toggleUnseenMode = useCallback(() => {
+    if (currentScope.current !== scope) return;
+    resetUnseen();
+    spinEpochRef.current += 1;
+    if (spinTimerRef.current) clearTimeout(spinTimerRef.current);
+    setSelection(null);
+    setSpinningScope(null);
+    setUnseenMode(value => !value);
+  }, [resetUnseen, scope]);
 
   const handleResetGroup = useCallback((groupKey: string, values: string[]) => {
     if (groupKey === 'countries') setAllCountries(false);
@@ -383,21 +403,24 @@ export function useRoulette() {
     poolCountriesLabel: allCountries ? i18nT('shared:app.tabs.roulette.pool_all_countries') : poolCountriesLabel,
     allCountries,
     handleAllCountries,
-    poolEmpty,
-    noRollResult: web && emptySpinScope === scope,
-    resultLimit,
-    confirmedCount,
+    poolEmpty: !unseenMode && poolEmpty,
+    noRollResult: !unseenMode && web && emptySpinScope === scope,
+    resultLimit: unseenMode ? RESULT_SIZE : resultLimit,
+    confirmedCount: unseenMode ? undefined : confirmedCount,
+    unseenMode, toggleUnseenMode, resetUnseen,
+    unseenRemaining: unseen.remaining, unseenSeenCount: unseen.seen.length,
+    unseenCap: unseen.cap, unseenExhausted: unseen.exhausted, unseenBlocked: unseen.blocked, unseenError: unseen.error,
     activeFiltersCount,
     travels,
     totalCount,
     resultsLoading,
     resultsError,
-    isEmpty,
+    isEmpty: unseenMode ? false : isEmpty,
     isLoading,
     isFetching,
     filtersLoading,
     result,
-    spinning,
+    spinning: unseenMode ? unseen.pending : spinning,
     handleSpin,
     handleClearAll,
     handleFilterChange,

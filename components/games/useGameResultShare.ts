@@ -16,7 +16,34 @@ import type { GameActivity } from './gameActivity'
 import { gameActivityTitle } from './gameActivityText'
 
 export type GameShareStatus = 'idle' | 'busy' | 'copied' | 'failed'
-export type GameResult = { score: number; total: number; kind: 'quiz' | 'deck' | 'mini-game' }
+export type GameResult = { score: number; total: number } & (
+  | { kind: 'quiz' | 'deck'; revealDifficulty?: never }
+  | { kind: 'mini-game'; revealDifficulty?: 'normal' | 'easy' }
+)
+
+export function gameResultDifficultyKey(result: GameResult) {
+  return result.kind === 'mini-game' && result.revealDifficulty
+    ? result.revealDifficulty === 'easy'
+      ? 'gamesStatic:miniRevealResultEasy' as const
+      : 'gamesStatic:miniRevealResultNormal' as const
+    : null
+}
+
+/** Difficulty is presentation only, never part of identity, score or share URL. */
+export function buildGameResultShareCopy(activityTitle: string, result: GameResult) {
+  const key = gameResultDifficultyKey(result)
+  const difficulty = key ? i18nT(key) : null
+  const title = difficulty ? `${activityTitle} · ${difficulty}` : activityTitle
+  const value = `${result.score}/${result.total}`
+  const baseLabel = result.kind === 'mini-game' ? i18nT('gamesStatic:miniShare')
+    : i18nT(result.kind === 'quiz' ? 'gamesStatic:shareQuizLabel' : 'gamesStatic:shareDeckLabel')
+  return {
+    title,
+    value,
+    label: difficulty ? `${baseLabel} · ${difficulty}` : baseLabel,
+    text: i18nT('gamesStatic:shareText', { title, value }),
+  }
+}
 
 /** Знак на штампе финала и на карточке: код страны или первое слово названия. */
 export function gameStampMark(activity: Pick<GameActivity, 'countryCodes' | 'title'>): string {
@@ -50,7 +77,7 @@ export function useGameResultShare(activity: GameActivity, result: GameResult) {
   const renderRef = useRef<GameCardRenderer | null>(null)
   const artworkRef = useRef<HTMLImageElement | null>(null)
   const busy = useRef(false)
-  const title = gameActivityTitle(activity).text
+  const activityTitle = gameActivityTitle(activity).text
   const value = `${result.score}/${result.total}`
   const cover = activity.coverOrigin === 'generated' ? null : activity.coverUrl
   const mark = gameStampMark(activity)
@@ -74,17 +101,16 @@ export function useGameResultShare(activity: GameActivity, result: GameResult) {
     try {
       // Без `await` до шеринга, если рисовальщик готов: жест должен дожить до `navigator.share`.
       const render = renderRef.current ?? (await loadGameCardRenderer().catch(() => null))
-      const label = result.kind === 'mini-game' ? i18nT('gamesStatic:miniShare')
-        : i18nT(result.kind === 'quiz' ? 'gamesStatic:shareQuizLabel' : 'gamesStatic:shareDeckLabel')
+      const copy = buildGameResultShareCopy(activityTitle, result)
       const image = renderGameResultCard(render, {
         eyebrow: i18nT('gamesStatic:shareEyebrow'),
-        title,
-        stats: [{ value, label }],
+        title: copy.title,
+        stats: [{ value: copy.value, label: copy.label }],
         footer: buildCanonicalUrl(`/games/${activity.id}`).replace(/^https?:\/\//, ''),
       }, artworkRef.current)
       const outcome = await shareGameResult({
-        title,
-        text: i18nT('gamesStatic:shareText', { title, value }),
+        title: copy.title,
+        text: copy.text,
         url: gameShareUrl(activity),
         image,
         filename: `metravel-${activity.id}.png`,
@@ -95,7 +121,7 @@ export function useGameResultShare(activity: GameActivity, result: GameResult) {
     } finally {
       busy.current = false
     }
-  }, [activity, result.kind, title, value])
+  }, [activity, result, activityTitle])
 
   return { status, share }
 }

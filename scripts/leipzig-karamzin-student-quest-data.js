@@ -17,7 +17,7 @@ module.exports = [
             lng: 12.38039,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['history', 'story', 'citywalk', 'culture', 'sculpture', 'music'],
+            tags: ['for-locals', 'history', 'story', 'citywalk', 'culture', 'sculpture', 'music'],
             pet_friendly: true,
         },
         storage_key: 'quest_leipzig_karamzin_student_v1',

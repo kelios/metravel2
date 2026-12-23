@@ -405,12 +405,14 @@ test.describe('@smoke mobile map route toolbar (#597)', () => {
       const bikeOption = byTid(page, 'map-mobile-transport-option-bike')
       await expect(bikeOption).toBeVisible({ timeout: 10_000 })
       await bikeOption.click({ force: true })
-      // Reopen — bike must now be the checked option (transportMode applied).
-      await transportBtn.click({ force: true })
+      // Bike keeps the settings popover open for exact profile selection.
       await expect(byTid(page, 'map-mobile-transport-option-bike')).toHaveAttribute(
         'aria-checked',
         'true',
       )
+      await expect(byTid(page, 'map-bike-profile-control')).toBeVisible()
+      await byTid(page, 'map-bike-profile-road').click({ force: true })
+      await expect(byTid(page, 'map-bike-profile-road')).toHaveAttribute('aria-pressed', 'true')
       // Close the popover by toggling the transport button again, then wait for
       // it to fully unmount so its full-screen catcher can't intercept the next
       // toolbar tap.
@@ -445,7 +447,7 @@ test.describe('@smoke mobile map route toolbar (#597)', () => {
   })
 
   // #2252 — открытие фильтров меняет только режим: построенный маршрут
-  // (и его persist-копия `route-storage`) переживает переход, возврат в
+  // (только в памяти, пока гость явно не запомнит его) переживает переход, возврат в
   // маршрут показывает ту же сводку; стирает только «Очистить маршрут».
   test('opening filters keeps the built route (#2252)', async ({ page }) => {
     test.setTimeout(180_000)
@@ -460,8 +462,8 @@ test.describe('@smoke mobile map route toolbar (#597)', () => {
     const persistedPointCount = () =>
       page.evaluate(() => {
         try {
-          const raw = window.localStorage.getItem('route-storage')
-          const points = raw ? JSON.parse(raw)?.state?.points : null
+          const raw = window.sessionStorage.getItem('map-route-draft-v1')
+          const points = raw ? JSON.parse(raw)?.points : null
           return Array.isArray(points) ? points.length : 0
         } catch {
           return -1
@@ -487,6 +489,8 @@ test.describe('@smoke mobile map route toolbar (#597)', () => {
     await cardAction.click()
     await expect(byTid(page, 'map-mobile-route-summary')).toBeVisible({ timeout: 15_000 })
     await expect(page.getByText('2/2', { exact: true })).toBeVisible()
+    expect(await persistedPointCount()).toBe(0) // GPS-based route is never saved automatically.
+    await byTid(page, 'map-route-draft-save').click()
     await expect.poll(persistedPointCount, { timeout: 10_000 }).toBe(2)
 
     await byTid(page, 'map-mobile-filters-button').click()

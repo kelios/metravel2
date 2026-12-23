@@ -161,7 +161,7 @@ describe('TravelListPanel (right list on map page)', () => {
   it('renders AddressListItem for each travel', async () => {
     const noop = () => {};
 
-    const { getByTestId } = await render(
+    const { getAllByTestId } = await render(
       <TravelListPanel
         travelsData={travelsData}
         buildRouteTo={noop}
@@ -170,11 +170,12 @@ describe('TravelListPanel (right list on map page)', () => {
       />
     );
 
-    expect(mockAddressListItem).toHaveBeenCalledTimes(travelsData.length);
+    // Synchronous re-renders may repeat calls; every actual card must appear exactly once.
+    expect(new Set(mockAddressListItem.mock.calls.map(([props]) => props.travel.id))).toEqual(new Set(travelsData.map(item => item.id)));
 
     // Проверяем, что карточки действительно отрисованы
     travelsData.forEach((item) => {
-      expect(getByTestId(`address-item-${item.id}`)).toBeTruthy();
+      expect(getAllByTestId(`address-item-${item.id}`)).toHaveLength(1);
     });
   });
 
@@ -294,3 +295,24 @@ describe('TravelListPanel (right list on map page)', () => {
     );
   });
 });
+
+it('#4508 opt-in compact lists retain all three places, opener and distance/type labels, photos switch back', async () => {
+  const { waitFor } = require('@testing-library/react-native') as typeof import('@testing-library/react-native')
+  const selection = jest.fn()
+  const rows = [
+    { id: 1, address: 'Castle fixture', coord: '50.0,19.0', categoryName: 'Castle' },
+    { id: 2, address: 'Park fixture', coord: '50.1,19.1', categoryName: 'Park' },
+    { id: 3, address: 'Lake fixture', coord: '50.2,19.2', categoryName: 'Lake' },
+  ]
+  const view = await render(<TravelListPanel travelsData={rows} buildRouteTo={jest.fn()} onSelectPlace={selection}
+    isMobile searchCenter={{ latitude: 50, longitude: 19 }} />)
+  expect(view.getByTestId('address-item-1')).toBeTruthy()
+  await fireEvent.press(view.getByTestId('nearby-density-toggle'))
+  await waitFor(() => expect(view.getByTestId('nearby-compact-1')).toBeTruthy())
+  for (const id of [1,2,3]) expect(view.getByTestId(`nearby-compact-${id}`)).toBeTruthy()
+  expect(view.getByTestId('nearby-compact-1').props.accessibilityLabel).toContain('Castle')
+  await fireEvent.press(view.getByTestId('nearby-compact-2'))
+  expect(selection).toHaveBeenCalledWith(rows[1])
+  await fireEvent.press(view.getByTestId('nearby-density-toggle'))
+  expect(view.getByTestId('address-item-1')).toBeTruthy()
+})

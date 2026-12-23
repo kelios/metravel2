@@ -19,7 +19,7 @@ module.exports = [
             lng: 23.83951,
             duration_min: 130,
             difficulty: 'easy',
-            tags: ['halloween', 'mystic', 'legend', 'history', 'citywalk', 'castle', 'river'],
+            tags: ['first-visit', 'halloween', 'mystic', 'legend', 'history', 'citywalk', 'castle', 'river'],
             pet_friendly: true,
         },
         storage_key: 'quest_grodno_royal_shadows_v1',

@@ -11,6 +11,8 @@ export interface UseTravelDetailsNavigationArgs {
   headerOffset: number
   isHydratingServerArticle?: boolean
   slug: string
+  nativeSection?: string | string[]
+  nativeSectionReady?: boolean
   startTransition: TransitionStartFunction
 }
 
@@ -56,6 +58,8 @@ export function useTravelDetailsNavigation({
   headerOffset,
   isHydratingServerArticle,
   slug,
+  nativeSection,
+  nativeSectionReady,
   startTransition: _startTransition,
 }: UseTravelDetailsNavigationArgs): UseTravelDetailsNavigationReturn {
   const { anchors: rawAnchors, scrollTo, scrollRef, cancelNativeScroll } = useScrollNavigation()
@@ -442,6 +446,7 @@ export function useTravelDetailsNavigation({
     setActiveSection('gallery')
     if (Platform.OS !== 'web') {
       cancelNativeScroll?.()
+      setForceOpenKey(null)
       scrollRef.current?.scrollTo({ y: 0, animated: false })
       return undefined
     }
@@ -502,6 +507,17 @@ export function useTravelDetailsNavigation({
     }
     return cancel
   }, [readScrollNode, resetWebScrollTop, scrollRef, setActiveSection, slug, cancelNativeScroll])
+
+  // Initial route loading can take longer than the native lazy-section
+  // scroll retry window. Start only after the current article is available.
+  // This effect is after the slug startup reset, so that reset cannot cancel
+  // the incoming section request. Unknown/duplicate-array params are ignored.
+  useEffect(() => {
+    if (Platform.OS === 'web' || !nativeSectionReady || typeof nativeSection !== 'string'
+      || !Object.prototype.hasOwnProperty.call(anchors, nativeSection)) return
+    setActiveSection(nativeSection)
+    handleSectionOpen(nativeSection)
+  }, [anchors, handleSectionOpen, nativeSection, nativeSectionReady, setActiveSection, slug])
 
   const scrollToArticleChoice = useCallback((id: string, target: RefObject<ViewInstance | null>) => {
     setForceOpenKey(null)

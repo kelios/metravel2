@@ -1,6 +1,7 @@
 import type { QuestStep } from './types';
 import { questContentLocale } from './QuestContentText';
 import { quotedCyrillicSegments } from '@/utils/cyrillicLanguage';
+import { DEFAULT_QUEST_PRINT_FORMAT, getQuestPrintRegenerationUrl, QUEST_PRINT_AUDIENCES, QUEST_PRINT_AUDIENCE_PARAM, QUEST_PRINT_NAVIGATION_PARAM, QUEST_PRINT_NAVIGATORS, QUEST_PRINT_TEXT_PARAM, QUEST_PRINT_TEXT_SIZES, type QuestPrintFormat } from '@/utils/questPrintOptions';
 import { beginPrint, type BeginPrintOptions, type PrintResult } from '@/utils/printHtml';
 import {
     QR_NAV,
@@ -50,6 +51,7 @@ type PrintableProps = {
     questUrl?: string; // полный URL квеста на сайте
     finaleText?: string; // текст финала — печатается на странице с дипломом
     closeLoop?: boolean; // кольцевой квест: линия маршрута на карте замыкается к старту
+    format?: QuestPrintFormat;
     countryCode?: string; // страна квеста: язык кириллических цитат-вывесок перевода (#2473)
 };
 
@@ -76,15 +78,24 @@ export async function generatePrintableQuest(
     return printSession.print(html, { title: props.title });
 }
 
-async function buildPrintableQuestHtml({ title, steps, intro, coverUrl, questUrl, finaleText, closeLoop, countryCode }: PrintableProps): Promise<string> {
-    const validSteps = steps.filter(s => Number.isFinite(s.lat) && Number.isFinite(s.lng) && (s.lat !== 0 || s.lng !== 0));
+async function buildPrintableQuestHtml({ title, steps, intro, coverUrl, questUrl, finaleText, closeLoop, countryCode, format = DEFAULT_QUEST_PRINT_FORMAT }: PrintableProps): Promise<string> {
+    const includePlayer = format.audience !== 'host';
+    const includeLeader = format.audience !== 'player';
+    const navigation = format.navigation ?? 'all';
+    const textSize = format.textSize ?? 'standard';
+    const navProviders = [
+        { id: 'google', label: 'Google Maps', url: googleMapsUrl },
+        { id: 'yandex', label: i18nT('quests:components.quests.QuestFullMap.navigation.yandex'), url: yandexMapsUrl },
+        { id: 'organic', label: 'Organic Maps', url: organicMapsUrl },
+    ].filter(provider => navigation === 'all' || navigation === provider.id);
+    const validSteps = includePlayer ? steps.filter(s => Number.isFinite(s.lat) && Number.isFinite(s.lng) && (s.lat !== 0 || s.lng !== 0)) : [];
     const mapPoints = buildPrintableMapPoints(validSteps);
-    const coverImageUri = resolveStepImageUri(coverUrl);
+    const coverImageUri = includePlayer ? resolveStepImageUri(coverUrl) : undefined;
     const coverLead = extractCoverLead(intro?.story);
-    const siteQr = questUrl ? qrUrl(questUrl, QR_SITE) : '';
-    const mapCanvasDataUrl = await buildPrintableCanvasMapDataUrl(mapPoints, closeLoop);
-    const mapStaticUrl = mapCanvasDataUrl || await buildPrintableLeafletMapDataUrl(mapPoints, closeLoop);
-    const mapSvg = buildPrintableMapSvg(mapPoints, closeLoop);
+    const siteQr = includePlayer && questUrl ? qrUrl(questUrl, QR_SITE) : '';
+    const mapCanvasDataUrl = includePlayer ? await buildPrintableCanvasMapDataUrl(mapPoints, closeLoop) : '';
+    const mapStaticUrl = includePlayer ? (mapCanvasDataUrl || await buildPrintableLeafletMapDataUrl(mapPoints, closeLoop)) : '';
+    const mapSvg = includePlayer ? buildPrintableMapSvg(mapPoints, closeLoop) : '';
     const locale = resolvePrintableLocale(intro, steps);
     // #2473: текст квеста — с языком цитат-вывесок, как на экране (`QuestContentText`) и в SSG.
     const escContent = (text: string | undefined) => {
@@ -122,7 +133,7 @@ async function buildPrintableQuestHtml({ title, steps, intro, coverUrl, questUrl
         return `<span class="leader-free">${escHtml(label)}</span>`;
     };
 
-    const stepsHtml = steps.map((step, i) => {
+    const stepsHtml = includePlayer ? steps.map((step, i) => {
         const hasCoords = Number.isFinite(step.lat) && Number.isFinite(step.lng) && (step.lat !== 0 || step.lng !== 0);
         const stepImageUri = resolveStepImageUri(step.image);
         return `
@@ -155,22 +166,14 @@ async function buildPrintableQuestHtml({ title, steps, intro, coverUrl, questUrl
                             <p class="hint">${escContent(step.hint)}</p>
                         </div>` : ''}
                     </div>
-                    ${hasCoords ? `
+                    ${hasCoords && navProviders.length ? `
                     <div class="qr-nav">
                         <span class="qr-nav-label">${escHtml(i18nT('quests:components.quests.QuestPrintable.navigation'))}</span>
                         <div class="qr-items-row">
-                            <div class="qr-item">
-                                <img src="${qrUrl(googleMapsUrl(step.lat, step.lng))}" width="${QR_NAV}" height="${QR_NAV}" alt="Google Maps">
-                                <span>Google Maps</span>
-                            </div>
-                            <div class="qr-item">
-                                <img src="${qrUrl(yandexMapsUrl(step.lat, step.lng))}" width="${QR_NAV}" height="${QR_NAV}" alt="Yandex Maps">
-                                <span>${escHtml(i18nT('quests:components.quests.QuestFullMap.navigation.yandex'))}</span>
-                            </div>
-                            <div class="qr-item">
-                                <img src="${qrUrl(organicMapsUrl(step.lat, step.lng))}" width="${QR_NAV}" height="${QR_NAV}" alt="Organic Maps">
-                                <span>Organic Maps</span>
-                            </div>
+                            ${navProviders.map(provider => `<div class="qr-item" data-quest-nav-qr="${provider.id}">
+                                <img src="${qrUrl(provider.url(step.lat, step.lng))}" width="${QR_NAV}" height="${QR_NAV}" alt="${escInline(provider.label)}">
+                                <span>${escHtml(provider.label)}</span>
+                            </div>`).join('')}
                         </div>
                     </div>
                     ` : ''}
@@ -188,8 +191,25 @@ async function buildPrintableQuestHtml({ title, steps, intro, coverUrl, questUrl
                 </div>
             </div>
         </div>`;
-    }).join('');
+    }).join('') : '';
 
+    const regenerationUrl = getQuestPrintRegenerationUrl(questUrl);
+    const audienceLabels = { combined: i18nT('common:questPrint.combined'), player: i18nT('common:questPrint.player'), host: i18nT('common:questPrint.host') };
+    const navigationLabels = { all: i18nT('common:questPrint.nav.all'), google: i18nT('common:questPrint.nav.google'), yandex: i18nT('common:questPrint.nav.yandex'), organic: i18nT('common:questPrint.nav.organic'), none: i18nT('common:questPrint.nav.none') };
+    const textSizeLabels = { standard: i18nT('common:questPrint.text.standard'), large: i18nT('common:questPrint.text.large') };
+    const formatForm = regenerationUrl ? `<form class="print-format-form" action="${escInline(regenerationUrl)}" method="get">
+        <input type="hidden" name="print" value="1">
+        <label>${escHtml(i18nT('common:questPrint.audience'))}<select name="${QUEST_PRINT_AUDIENCE_PARAM}">
+            ${QUEST_PRINT_AUDIENCES.map(audience => `<option value="${audience}"${format.audience === audience ? ' selected' : ''}>${escHtml(audienceLabels[audience])}</option>`).join('')}
+        </select></label>
+        <label>${escHtml(i18nT('common:questPrint.navigation'))}<select name="${QUEST_PRINT_NAVIGATION_PARAM}">
+            ${QUEST_PRINT_NAVIGATORS.map(value => `<option value="${value}"${navigation === value ? ' selected' : ''}>${escHtml(navigationLabels[value])}</option>`).join('')}
+        </select></label>
+        <label>${escHtml(i18nT('common:questPrint.textSize'))}<select name="${QUEST_PRINT_TEXT_PARAM}">
+            ${QUEST_PRINT_TEXT_SIZES.map(value => `<option value="${value}"${textSize === value ? ' selected' : ''}>${escHtml(textSizeLabels[value])}</option>`).join('')}
+        </select></label>
+        <button type="submit">${escHtml(i18nT('common:questPrint.prepare'))}</button>
+    </form>` : '';
     const today = formatDate(new Date(), { day: 'numeric', month: 'long', year: 'numeric' });
 
     const html = `<!DOCTYPE html>
@@ -201,19 +221,21 @@ async function buildPrintableQuestHtml({ title, steps, intro, coverUrl, questUrl
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;0,900;1,600&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-<style>${buildPrintableStyles()}</style>
+<style>${buildPrintableStyles(textSize === 'large')}</style>
 </head>
-<body>
+<body${textSize === 'large' ? ' class="large-print"' : ''}>
     <div class="toolbar no-print">
         <span class="toolbar-title">${escContent(title)}</span>
+        ${formatForm}
         <button class="toolbar-btn" data-print-action>
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
             ${escHtml(i18nT('quests:components.quests.QuestPrintable.savePdf'))}
         </button>
     </div>
 
-    <main class="sheet">
+    <main class="sheet${format.audience === 'host' ? ' host-only' : ''}">
 
+    ${includePlayer ? `
     <!-- ══════════ COVER ══════════ -->
     <div class="cover${coverImageUri ? ' has-cover-image' : ''}">
         ${coverImageUri ? `<div class="cover-image-backdrop" style="background-image:url('${escInline(coverImageUri)}')"></div>` : ''}
@@ -304,7 +326,7 @@ async function buildPrintableQuestHtml({ title, steps, intro, coverUrl, questUrl
 
     <!-- ══════════ FINALE + DIPLOMA ══════════ -->
     <div class="diploma-page">
-        ${finaleText ? `
+        ${finaleText && format.audience === 'combined' ? `
         <div class="finale-block">
             <div class="section-label">
                 <span class="section-label-text">${escHtml(i18nT('quests:components.quests.QuestPrintable.finaleTitle'))}</span>
@@ -340,8 +362,11 @@ async function buildPrintableQuestHtml({ title, steps, intro, coverUrl, questUrl
         </div>
     </div>
 
+    ` : ''}
+    ${includeLeader ? `
     <!-- ══════════ LEADER ANSWERS ══════════ -->
     <div class="leader-page">
+        ${format.audience === 'host' ? `<h1>${escContent(title)}</h1>` : ''}
         <div class="leader-frame">
             <div class="leader-header">
                 <span class="leader-scissors">&#9986;</span>
@@ -368,6 +393,7 @@ async function buildPrintableQuestHtml({ title, steps, intro, coverUrl, questUrl
         </div>
     </div>
 
+    ` : ''}
     <!-- ══════════ FOOTER ══════════ -->
     <div class="doc-footer">
         <div class="doc-footer-row">

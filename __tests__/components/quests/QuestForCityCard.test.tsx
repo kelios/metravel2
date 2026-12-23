@@ -4,6 +4,8 @@ import { fireEvent, render } from '@testing-library/react-native'
 
 import { QuestForCityCard } from '@/components/quests/QuestForCityCard'
 import { queueAnalyticsEvent } from '@/utils/analytics'
+import * as linkProps from '@/components/ui/webLinkPressProps'
+import { Platform } from 'react-native'
 
 const mockPush = jest.fn()
 let mockMediaVisible = true
@@ -38,6 +40,33 @@ jest.mock('@/components/ui/richMediaViewport', () => ({
 }))
 
 describe('QuestForCityCard', () => {
+  it('uses the verified translated detail for both the card href and navigation (#4627)', async () => {
+    const previousOS = Platform.OS
+    const previousFlag = process.env.EXPO_PUBLIC_QUEST_LOCALE_HUBS
+    const spy = jest.spyOn(linkProps, 'webLinkPressProps')
+    Platform.OS = 'web'
+    process.env.EXPO_PUBLIC_QUEST_LOCALE_HUBS = 'true'
+    mockPush.mockClear()
+    try {
+      const quest = { id: 'palace', cityId: '3', title: 'Palace', cityName: 'Гомель', points: 4, lat: 52, lng: 30,
+        contentLocale: 'pl', availableLocales: ['ru', 'pl'], servedLocales: ['ru', 'pl'] }
+      const view = await render(<QuestForCityCard quest={quest} routeLocale="pl" />)
+      expect(spy).toHaveBeenCalledWith(expect.objectContaining({ href: '/pl/quests/3/palace' }))
+      await fireEvent.press(view.getByRole('link'), { preventDefault: jest.fn(), nativeEvent: {}, button: 0 })
+      expect(mockPush).toHaveBeenCalledWith('/pl/quests/3/palace')
+      spy.mockClear()
+      await view.rerender(<QuestForCityCard quest={{ ...quest, servedLocales: ['ru'] }} routeLocale="pl" />)
+      expect(spy).toHaveBeenCalledWith(expect.objectContaining({ href: '/quests/3/palace' }))
+      await fireEvent.press(view.getByRole('link'), { preventDefault: jest.fn(), nativeEvent: {}, button: 0 })
+      expect(mockPush).toHaveBeenCalledWith('/quests/3/palace')
+    } finally {
+      spy.mockRestore()
+      Platform.OS = previousOS
+      if (previousFlag === undefined) delete process.env.EXPO_PUBLIC_QUEST_LOCALE_HUBS
+      else process.env.EXPO_PUBLIC_QUEST_LOCALE_HUBS = previousFlag
+    }
+  })
+
   it('never starts a legacy snapshot image before switching to the API square source', async () => {
     const quest = { id: 'test', cityId: '4', title: 'Quest', lat: 53, lng: 27,
       cover: 'https://metravel.by/quest-cover/quests/4/main/cover.webp' };

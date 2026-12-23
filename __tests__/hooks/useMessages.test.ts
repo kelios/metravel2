@@ -42,8 +42,17 @@ import {
   useAvailableUsers,
   useThreadByUser,
   useMarkThreadRead,
+  usePrivateDialogReadGate,
   useUnreadCount,
 } from '@/hooks/useMessages';
+
+const mockAuth = { authReady: true, isAuthenticated: true, userId: 'A' as string | null };
+let mockGeneration = 0;
+jest.mock('@/stores/authStore', () => ({
+  useAuthStore: Object.assign((selector: (state: typeof mockAuth) => unknown) => selector(mockAuth), { getState: () => mockAuth, subscribe: () => () => {} }),
+  getAuthSessionGeneration: () => mockGeneration,
+}));
+beforeEach(() => { mockAuth.userId = 'A'; mockAuth.isAuthenticated = true; mockGeneration = 0; });
 
 // ---- Fixtures ----
 
@@ -115,6 +124,19 @@ describe('useThreads', () => {
     expect(result.current.threads[0].id).toBe(1);
     expect(result.current.error).toBeNull();
     expect(mockFetchMessageThreads).toHaveBeenCalledTimes(1);
+  });
+
+  it('uses captured inbox owner and retires warm rows after mismatch without same-scope replay', async () => {
+    mockFetchMessageThreads.mockResolvedValueOnce([THREAD_1]);
+    const { result } = await renderHook(() => useThreads(true, false));
+    await waitFor(() => expect(result.current.threads).toHaveLength(1));
+    expect(mockFetchMessageThreads).toHaveBeenCalledWith(expect.anything(), expect.any(Function), 'A');
+    mockFetchMessageThreads.mockRejectedValueOnce(new ApiError(409, 'Account changed', {code:'session_owner_mismatch'}));
+    await act(async () => { await result.current.refresh(); });
+    expect(result.current.accessDenied).toBe(true);
+    expect(result.current.threads).toEqual([]);
+    await act(async () => { await result.current.refresh(); });
+    expect(mockFetchMessageThreads).toHaveBeenCalledTimes(2);
   });
 
   it('does not load when disabled', async () => {
@@ -243,13 +265,13 @@ describe('useThreadMessages', () => {
   it('loads messages for a thread', async () => {
     mockFetchMessageChanges.mockResolvedValueOnce(changes('checkpoint'));
 
-    const { result } = await renderHook(() => useThreadMessages(1, false));
+    const { result } = await renderHook(() => useThreadMessages(1, false, 'A'));
 
     await waitFor(() => expect(result.current.loading).toBe(false));
 
     expect(result.current.messages).toHaveLength(2);
     expect(result.current.hasMore).toBe(false);
-    expect(mockFetchMessageChanges).toHaveBeenCalledWith(1, null, expect.any(AbortSignal));
+    expect(mockFetchMessageChanges).toHaveBeenCalledWith(1, null, expect.any(AbortSignal), expect.any(Function), 'A');
   });
 
   it.each(['thread', 'owner'])('ignores late messages after changing %s', async (change) => {
@@ -263,6 +285,7 @@ describe('useThreadMessages', () => {
       { initialProps: { id: 1, owner: 'A' } },
     );
     const oldSignal = mockFetchMessageChanges.mock.calls[0][2] as AbortSignal;
+    if (change === 'owner') { mockAuth.userId = 'B'; mockGeneration++; }
     await rerender({ id: nextId, owner: change === 'owner' ? 'B' : 'A' });
     await waitFor(() => expect(result.current.messages).toEqual(currentPage.slice(0, 50)));
     expect(oldSignal.aborted).toBe(true);
@@ -275,7 +298,7 @@ describe('useThreadMessages', () => {
     mockFetchMessageChanges.mockResolvedValueOnce(changes('current', []));
     mockFetchMessages.mockResolvedValueOnce({ ...PAGINATED_MESSAGES, results: [] });
     await act(async () => result.current.loadMore());
-    expect(mockFetchMessages).toHaveBeenLastCalledWith(nextId, 2, 50, expect.any(AbortSignal));
+    expect(mockFetchMessages).toHaveBeenLastCalledWith(nextId, 2, 50, expect.any(AbortSignal), expect.any(Function), change === 'owner' ? 'B' : 'A');
   });
 
   it('lets explicit pagination preempt a pending poll', async () => {
@@ -288,12 +311,12 @@ describe('useThreadMessages', () => {
     mockFetchMessages.mockResolvedValueOnce({ ...PAGINATED_MESSAGES, results: [newest[50], older] });
 
     try {
-      const { result, unmount } = await renderHook(() => useThreadMessages(1));
+      const { result, unmount } = await renderHook(() => useThreadMessages(1, true, 'A'));
       await advance(10_000);
       const pollSignal = mockFetchMessageChanges.mock.calls[1][2] as AbortSignal;
       await act(async () => result.current.loadMore());
       expect(pollSignal.aborted).toBe(true);
-      expect(mockFetchMessages).toHaveBeenLastCalledWith(1, 2, 50, expect.any(AbortSignal));
+      expect(mockFetchMessages).toHaveBeenLastCalledWith(1, 2, 50, expect.any(AbortSignal), expect.any(Function), 'A');
       await act(async () => poll.resolve(changes('stale', [{ ...MSG_1, id: 1000 }])));
       expect(result.current.messages.map((m) => m.id).sort((a, b) => a - b)).toEqual([
         ...newest.map((m) => m.id).reverse(), older.id,
@@ -305,7 +328,7 @@ describe('useThreadMessages', () => {
   });
 
   it('does not load for null threadId', async () => {
-    const { result } = await renderHook(() => useThreadMessages(null, false));
+    const { result } = await renderHook(() => useThreadMessages(null, false, 'A'));
 
     await act(async () => {});
 
@@ -315,7 +338,7 @@ describe('useThreadMessages', () => {
   });
 
   it('does not load for virtual thread (id < 0)', async () => {
-    const { result } = await renderHook(() => useThreadMessages(-1, false));
+    const { result } = await renderHook(() => useThreadMessages(-1, false, 'A'));
 
     await act(async () => {});
 
@@ -324,10 +347,41 @@ describe('useThreadMessages', () => {
     expect(result.current.messages).toEqual([]);
   });
 
+  it('reports failed initial history, retries the actual initial read and permits successful empty', async () => {
+    mockFetchMessageChanges.mockRejectedValueOnce(new ApiError(503, 'synthetic unavailable'))
+      .mockResolvedValueOnce(changes('empty', []));
+    const { result } = await renderHook(() => useThreadMessages(1, false, 'A'));
+    await waitFor(() => expect(result.current.error).toBeTruthy());
+    expect(result.current.messages).toEqual([]);
+    expect(result.current.accessDenied).toBe(false);
+    await act(async () => { await result.current.retryHistory(); });
+    expect(result.current.error).toBeNull();
+    expect(result.current.messages).toEqual([]);
+  });
+
+  it('keeps visible history on older page failure and retries that page explicitly', async () => {
+    const newest = newestMessages(51);
+    mockFetchMessageChanges.mockResolvedValueOnce(changes('start', newest))
+      .mockResolvedValue(changes('start', []));
+    mockFetchMessages.mockRejectedValueOnce(new ApiError(503, 'synthetic older page error'))
+      .mockResolvedValueOnce({ ...PAGINATED_MESSAGES, results: [newest[50]], next: null });
+    const { result } = await renderHook(() => useThreadMessages(1, false, 'A'));
+    await waitFor(() => expect(result.current.messages).toHaveLength(50));
+    await act(async () => { await result.current.loadMore(); });
+    expect(result.current.error).toBeTruthy();
+    expect(result.current.messages).toHaveLength(50);
+    await act(async () => { await result.current.loadMore(); });
+    expect(mockFetchMessages).toHaveBeenCalledTimes(1);
+    await act(async () => { await result.current.retryHistory(); });
+    expect(result.current.error).toBeNull();
+    expect(result.current.messages).toHaveLength(51);
+    expect(mockFetchMessages.mock.calls.map(([, page]) => page)).toEqual([2, 2]);
+  });
+
   it('sets error on failure', async () => {
     mockFetchMessageChanges.mockRejectedValueOnce(new Error('Server error'));
 
-    const { result } = await renderHook(() => useThreadMessages(1, false));
+    const { result } = await renderHook(() => useThreadMessages(1, false, 'A'));
 
     await waitFor(() => expect(result.current.loading).toBe(false));
 
@@ -337,7 +391,7 @@ describe('useThreadMessages', () => {
   it('tracks hasMore from pagination', async () => {
     mockFetchMessageChanges.mockResolvedValueOnce(changes('start', newestMessages(51)));
 
-    const { result } = await renderHook(() => useThreadMessages(1, false));
+    const { result } = await renderHook(() => useThreadMessages(1, false, 'A'));
 
     await waitFor(() => expect(result.current.loading).toBe(false));
 
@@ -348,7 +402,7 @@ describe('useThreadMessages', () => {
     mockFetchMessageChanges.mockResolvedValueOnce(changes('checkpoint'));
 
     const { result, rerender } = await renderHook(
-      ({ id }) => useThreadMessages(id, false),
+      ({ id }) => useThreadMessages(id, false, 'A'),
       { initialProps: { id: 1 as number | null } }
     );
 
@@ -362,7 +416,7 @@ describe('useThreadMessages', () => {
   it('optimisticRemove removes message from list immediately', async () => {
     mockFetchMessageChanges.mockResolvedValueOnce(changes('checkpoint'));
 
-    const { result } = await renderHook(() => useThreadMessages(1, false));
+    const { result } = await renderHook(() => useThreadMessages(1, false, 'A'));
     await waitFor(() => expect(result.current.messages).toHaveLength(2));
 
     await act(() => {
@@ -376,7 +430,7 @@ describe('useThreadMessages', () => {
   it('optimisticRemove rollback restores message', async () => {
     mockFetchMessageChanges.mockResolvedValueOnce(changes('checkpoint'));
 
-    const { result } = await renderHook(() => useThreadMessages(1, false));
+    const { result } = await renderHook(() => useThreadMessages(1, false, 'A'));
     await waitFor(() => expect(result.current.messages).toHaveLength(2));
 
     let rollback: () => void;
@@ -631,7 +685,51 @@ describe('useMarkThreadRead', () => {
       await result.current.mark(7);
     });
 
-    expect(mockMarkThreadRead).toHaveBeenCalledWith(7);
+    expect(mockMarkThreadRead).toHaveBeenCalledWith(7, undefined, expect.any(Function), 'A');
+  });
+
+  it('does not dispatch retained mark-read after same-owner generation change', async () => {
+    const { result, rerender } = await renderHook(() => useMarkThreadRead());
+    const old = result.current.mark;
+    mockGeneration += 1;
+    await act(async () => { await old(7); });
+    expect(mockMarkThreadRead).not.toHaveBeenCalled();
+    await rerender();
+    mockMarkThreadRead.mockResolvedValueOnce(null);
+    await act(async () => { await result.current.mark(7); });
+    expect(mockMarkThreadRead).toHaveBeenCalledWith(7, undefined, expect.any(Function), 'A');
+  });
+
+  it('publishes definitive read denial and refuses a second mark in the same scope', async () => {
+    mockMarkThreadRead.mockRejectedValueOnce(new ApiError(409, 'Account changed', { code:'session_owner_mismatch' }));
+    const { result } = await renderHook(() => useMarkThreadRead());
+    await act(async () => { await result.current.mark(7); });
+    expect(result.current.accessDenied).toBe(true);
+    expect(result.current.isScopeCurrent()).toBe(false);
+    await act(async () => { await result.current.mark(8); });
+    expect(mockMarkThreadRead).toHaveBeenCalledTimes(1);
+  });
+
+  it('synchronously fences in-flight inbox and history transport when automatic mark is refused', async () => {
+    const inbox = createDeferred<Array<typeof THREAD_1>>();
+    const history = createDeferred<ReturnType<typeof changes>>();
+    mockFetchMessageThreads.mockReturnValueOnce(inbox.promise);
+    mockFetchMessageChanges.mockReturnValueOnce(history.promise);
+    mockMarkThreadRead.mockRejectedValueOnce(new ApiError(409, 'Account changed', {code:'session_owner_mismatch'}));
+    const { result } = await renderHook(() => {
+      const gate = usePrivateDialogReadGate('A');
+      return { threads: useThreads(true, false, gate), history: useThreadMessages(1, false, 'A', gate), read: useMarkThreadRead(gate) };
+    });
+    await waitFor(() => expect(mockFetchMessageThreads).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(mockFetchMessageChanges).toHaveBeenCalledTimes(1));
+    const listGuard = mockFetchMessageThreads.mock.calls[0][1] as () => void;
+    const historyGuard = mockFetchMessageChanges.mock.calls[0][3] as () => void;
+    await act(async () => { await result.current.read.mark(7); });
+    expect(listGuard).toThrow();
+    expect(historyGuard).toThrow();
+    await act(async () => { inbox.resolve([THREAD_1]); history.resolve(changes('stale')); });
+    expect(result.current.threads.threads).toEqual([]);
+    expect(result.current.history.messages).toEqual([]);
   });
 
   it('does not call API for virtual thread (id < 0)', async () => {
@@ -654,7 +752,7 @@ describe('useMarkThreadRead', () => {
       await result.current.mark(7);
     });
 
-    expect(mockMarkThreadRead).toHaveBeenCalledWith(7);
+    expect(mockMarkThreadRead).toHaveBeenCalledWith(7, undefined, expect.any(Function), 'A');
   });
 });
 
@@ -703,7 +801,7 @@ describe('open conversation polling', () => {
     mockFetchMessageThreads.mockResolvedValue([THREAD_1]);
     const { result } = await renderHook(() => {
       useThreads();
-      return useThreadMessages(1);
+      return useThreadMessages(1, true, 'A');
     });
     expect(result.current.messages).toHaveLength(50);
     expect(result.current.hasMore).toBe(false);
@@ -729,7 +827,7 @@ describe('open conversation polling', () => {
       .mockResolvedValueOnce(changes('more', [edited], [MSG_1.id], true))
       .mockResolvedValueOnce(changes('done', [edited, incoming]))
       .mockResolvedValueOnce(changes('done', []));
-    const { result } = await renderHook(() => useThreadMessages(1));
+    const { result } = await renderHook(() => useThreadMessages(1, true, 'A'));
     await advance(10_000);
     await advance(19_999);
     expect(mockFetchMessageChanges).toHaveBeenCalledTimes(2);
@@ -737,7 +835,7 @@ describe('open conversation polling', () => {
     expect(mockFetchMessageChanges.mock.calls.map(([, cursor]) => cursor)).toEqual([null, 'start', 'quiet', 'more']);
     expect([...result.current.messages].sort((a, b) => a.id - b.id)).toEqual([edited, incoming]);
     await advance(10_000);
-    expect(mockFetchMessageChanges).toHaveBeenLastCalledWith(1, 'done', expect.any(AbortSignal));
+    expect(mockFetchMessageChanges).toHaveBeenLastCalledWith(1, 'done', expect.any(AbortSignal), expect.any(Function), 'A');
   });
 
   it.each(['route', 'application'])('catches up on return to the %s and after sending', async (source) => {
@@ -756,12 +854,12 @@ describe('open conversation polling', () => {
     expect(mockFetchMessageChanges).toHaveBeenCalledTimes(2);
     if (source === 'route') await rerender({ visible: true });
     else await act(() => focusManager.setFocused(true));
-    expect(mockFetchMessageChanges).toHaveBeenLastCalledWith(1, 'quiet', expect.any(AbortSignal));
+    expect(mockFetchMessageChanges).toHaveBeenLastCalledWith(1, 'quiet', expect.any(AbortSignal), expect.any(Function), 'A');
     await act(async () => result.current.refresh());
-    expect(mockFetchMessageChanges).toHaveBeenLastCalledWith(1, 'returned', expect.any(AbortSignal));
+    expect(mockFetchMessageChanges).toHaveBeenLastCalledWith(1, 'returned', expect.any(AbortSignal), expect.any(Function), 'A');
     expect(result.current.messages.map((m) => m.id)).toContain(3);
     await advance(10_000);
-    expect(mockFetchMessageChanges).toHaveBeenLastCalledWith(1, 'sent', expect.any(AbortSignal));
+    expect(mockFetchMessageChanges).toHaveBeenLastCalledWith(1, 'sent', expect.any(AbortSignal), expect.any(Function), 'A');
   });
 
   it('retries an interrupted catch-up from the last applied cursor', async () => {
@@ -770,7 +868,7 @@ describe('open conversation polling', () => {
       .mockResolvedValueOnce(changes('next-page', [MSG_2], [], true))
       .mockRejectedValueOnce(new Error('Offline'))
       .mockResolvedValueOnce(changes('caught-up', [incoming]));
-    const { result } = await renderHook(() => useThreadMessages(1));
+    const { result } = await renderHook(() => useThreadMessages(1, true, 'A'));
     await advance(10_000);
     expect(result.current.messages).toEqual([MSG_1, MSG_2]);
     await act(async () => result.current.refresh());
@@ -783,10 +881,10 @@ describe('open conversation polling', () => {
     mockFetchMessageChanges.mockResolvedValueOnce(changes('start'))
       .mockRejectedValueOnce(new ApiError(409, 'Reset required', { code: 'reset_required' }))
       .mockReturnValueOnce(bootstrap.promise);
-    const { result } = await renderHook(() => useThreadMessages(1));
+    const { result } = await renderHook(() => useThreadMessages(1, true, 'A'));
     await advance(10_000);
     expect(result.current.messages).toEqual([]);
-    expect(mockFetchMessageChanges).toHaveBeenLastCalledWith(1, null, expect.any(AbortSignal));
+    expect(mockFetchMessageChanges).toHaveBeenLastCalledWith(1, null, expect.any(AbortSignal), expect.any(Function), 'A');
     await act(async () => bootstrap.resolve(changes('new-scope', [MSG_2])));
     expect(result.current.messages).toEqual([MSG_2]);
   });
@@ -794,13 +892,14 @@ describe('open conversation polling', () => {
   it.each([403, 404])('evicts cached messages and invalidates delete rollback on HTTP %i', async (status) => {
     mockFetchMessageChanges.mockResolvedValueOnce(changes('start'))
       .mockRejectedValueOnce(new ApiError(status, 'Unavailable'));
-    const { result } = await renderHook(() => useThreadMessages(1));
+    const { result } = await renderHook(() => useThreadMessages(1, true, 'A'));
     let rollback!: () => void;
     await act(() => { rollback = result.current.optimisticRemove(MSG_1.id); });
     await advance(10_000);
     await act(() => rollback());
     expect(result.current.messages).toEqual([]);
     expect(result.current.hasMore).toBe(false);
+    expect(result.current.accessDenied).toBe(true);
     expect(mockFetchMessages).not.toHaveBeenCalled();
   });
 
@@ -814,7 +913,7 @@ describe('open conversation polling', () => {
       results: remaining.slice((page - 1) * 50, page * 50),
       next: page === 1 ? 'next-page' : null,
     }));
-    const { result } = await renderHook(() => useThreadMessages(1));
+    const { result } = await renderHook(() => useThreadMessages(1, true, 'A'));
     await act(async () => result.current.loadMore());
     await act(async () => result.current.loadMore());
     expect(mockFetchMessages.mock.calls.map(([, page]) => page)).toEqual([2, 1, 2]);
@@ -826,7 +925,7 @@ describe('open conversation polling', () => {
     mockFetchMessageChanges.mockResolvedValueOnce(changes('expired'))
       .mockRejectedValueOnce(new ApiError(400, 'Invalid cursor', { cursor: 'Invalid cursor.' }))
       .mockResolvedValueOnce(changes('fresh', [MSG_2]));
-    const { result } = await renderHook(() => useThreadMessages(1));
+    const { result } = await renderHook(() => useThreadMessages(1, true, 'A'));
     await advance(10_000);
     expect(mockFetchMessageChanges.mock.calls.map(([, cursor]) => cursor)).toEqual([null, 'expired', null]);
     expect(result.current.messages).toEqual([MSG_2]);
@@ -838,7 +937,7 @@ describe('open conversation polling', () => {
       .mockRejectedValueOnce(new Error('offline'))
       .mockRejectedValueOnce(new Error('offline'))
       .mockResolvedValueOnce(changes('online-again', [MSG_1]));
-    const { result } = await renderHook(() => useThreadMessages(1));
+    const { result } = await renderHook(() => useThreadMessages(1, true, 'A'));
     await advance(130_000);
     expect(result.current.messages).toEqual([MSG_1]);
   });
@@ -848,7 +947,7 @@ describe('open conversation polling', () => {
     mockFetchMessageChanges.mockResolvedValueOnce(changes('start', [MSG_1]))
       .mockReturnValueOnce(pending.promise)
       .mockResolvedValueOnce(changes('done', [MSG_2]));
-    const { result } = await renderHook(() => useThreadMessages(1));
+    const { result } = await renderHook(() => useThreadMessages(1, true, 'A'));
     await advance(10_000);
     await act(() => focusManager.setFocused(false));
     await act(async () => pending.resolve(changes('middle', [], [], true)));
@@ -863,7 +962,7 @@ describe('open conversation polling', () => {
     mockFetchMessageChanges.mockResolvedValueOnce(changes('here', [MSG_1]))
       .mockReturnValueOnce(previous.promise)
       .mockResolvedValueOnce(changes('returned', [MSG_2]));
-    const { result } = await renderHook(() => useThreadMessages(1));
+    const { result } = await renderHook(() => useThreadMessages(1, true, 'A'));
     await advance(10_000);
     const signal = mockFetchMessageChanges.mock.calls[1][2] as AbortSignal;
     await act(() => focusManager.setFocused(false));
@@ -876,11 +975,49 @@ describe('open conversation polling', () => {
   it('recognizes the old route only on unsupported bootstrap and polls legacy pages adaptively', async () => {
     mockFetchMessageChanges.mockRejectedValueOnce(new ApiError(405, 'Method not allowed'));
     mockFetchMessages.mockResolvedValue(PAGINATED_MESSAGES);
-    const { result } = await renderHook(() => useThreadMessages(1));
+    const { result } = await renderHook(() => useThreadMessages(1, true, 'A'));
     expect(result.current.messages).toEqual(PAGINATED_MESSAGES.results);
     await advance(30_000);
     expect(mockFetchMessageChanges).toHaveBeenCalledTimes(1);
     expect(mockFetchMessages).toHaveBeenCalledTimes(3);
-    expect(mockFetchMessages).toHaveBeenLastCalledWith(1, 1, 50, expect.any(AbortSignal));
+    expect(mockFetchMessages).toHaveBeenLastCalledWith(1, 1, 50, expect.any(AbortSignal), expect.any(Function), 'A');
   });
+});
+
+
+it.each(['A', 'B'])('#4696 retires old retry and late history across publication of %s', async (winner) => {
+  const pending = createDeferred<ReturnType<typeof changes>>();
+  mockFetchMessageChanges.mockReturnValueOnce(pending.promise);
+  const { result } = await renderHook(() => useThreadMessages(1, false, 'A'));
+  await waitFor(() => expect(mockFetchMessageChanges).toHaveBeenCalledTimes(1));
+  const retry = result.current.retryHistory;
+  const guard = mockFetchMessageChanges.mock.calls[0][3] as () => void;
+  mockAuth.userId = winner; mockGeneration++;
+  expect(() => guard()).toThrow('Settings owner changed');
+  await act(async () => { await retry(); pending.resolve(changes('stale')); });
+  expect(mockFetchMessageChanges).toHaveBeenCalledTimes(1);
+  expect(result.current.messages).toEqual([]);
+});
+
+it('#4696 never dispatches history without a verified owner', async () => {
+  mockAuth.isAuthenticated = false; mockAuth.userId = null;
+  const { result } = await renderHook(() => useThreadMessages(1, false, null));
+  await act(async () => { await result.current.retryHistory(); });
+  expect(mockFetchMessageChanges).not.toHaveBeenCalled();
+  expect(mockFetchMessages).not.toHaveBeenCalled();
+});
+
+
+it('#4696 owner mismatch clears warm rows without cursor rebootstrap or automatic replay', async () => {
+  jest.clearAllMocks();
+  mockFetchMessageChanges.mockReset().mockResolvedValueOnce(changes('start'))
+    .mockRejectedValueOnce(new ApiError(409, 'Account changed', {code:'session_owner_mismatch'}));
+  const {result}=await renderHook(()=>useThreadMessages(1,false,'A'));
+  await waitFor(()=>expect(result.current.messages).toHaveLength(2));
+  await act(async()=>{await result.current.refresh()});
+  expect(result.current.messages).toEqual([]);
+  expect(result.current.accessDenied).toBe(true);
+  await act(async()=>{await result.current.retryHistory()});
+  expect(mockFetchMessageChanges).toHaveBeenCalledTimes(2);
+  expect(mockFetchMessages).not.toHaveBeenCalled();
 });

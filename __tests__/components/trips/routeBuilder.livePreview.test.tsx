@@ -8,6 +8,8 @@ import type { PlannedTrip, TripRouteElevation } from '@/api/plannedTrips'
 import type { UseMapRoutingResult } from '@/components/map-core/useMapRouting'
 import RouteBuilder from '@/components/trips/planning/RouteBuilder'
 import { createQueryWrapper } from '../../helpers/testQueryClient'
+import { buildTripRoutePresentation } from '@/components/trips/planning/tripRoutePresentation'
+import { buildTripRouteExportInput } from '@/components/trips/planning/tripRouteExport'
 import { PREVIEW_DEBOUNCE_MS } from '@/components/trips/planning/useTripRoutePreview'
 
 const mockEngine: {
@@ -188,6 +190,30 @@ const makeTrip = (overrides: Partial<PlannedTrip> = {}): PlannedTrip => ({
   myRsvp: 'going',
   createdAt: '2026-08-08T08:00:00Z',
   ...overrides,
+})
+
+it('shares resolved presentation, parent counts and actual export input for unsaved and repaired geometry (#5230)', () => {
+  const trip = makeTrip()
+  const route = [...trip.route, { ...trip.route[0], id: 'without-coordinates', coordinates: null }]
+  const before = JSON.stringify(trip)
+  const geometry = routedCoords(30)
+  const routingState = { provider: 'preview' as const, isOptimal: true, fallbackReason: null, warnings: [] }
+  const summary = { ...trip.routeSummary!, stopsCount: 3, provider: 'preview' as const }
+  const presentation = buildTripRoutePresentation(trip, route, { geometry, routingState, summary })
+  expect(presentation.geometry).toBe(geometry)
+  expect(presentation.pointCount).toBe(4)
+  expect(presentation.routablePointCount).toBe(3)
+  expect(presentation.parentState).toEqual({ summary: { ...summary, stopsCount: 4 }, routingState, routablePointCount: 3 })
+  expect(presentation.exportTrip.routeSummary).toBe(presentation.summary)
+  expect(presentation.exportTrip.routingState).toBe(presentation.routingState)
+  expect(buildTripRouteExportInput(presentation.exportTrip)).toEqual(expect.objectContaining({
+    track: geometry, skippedInvalidPoints: 1,
+  }))
+  expect(buildTripRoutePresentation(trip, trip.route, {
+    geometry: trip.routeGeometry, routingState: trip.routingState, summary: trip.routeSummary,
+  }).exportTrip.routeGeometry).toBe(trip.routeGeometry)
+  expect(summary.stopsCount).toBe(3)
+  expect(JSON.stringify(trip)).toBe(before)
 })
 
 /** Правка маршрута без сохранения: точки перестают совпадать с серверными. */

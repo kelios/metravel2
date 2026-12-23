@@ -5,9 +5,11 @@
 // вошедшего.
 
 import { QueryClient } from '@tanstack/react-query'
+import { Platform } from 'react-native'
 import { queryKeys } from '@/api/queryKeys'
 import { setActiveQueryClient } from '@/api/activeQueryClient'
 import { survivesIdentityChange } from '@/api/identityQueryCache'
+import { isAuthTransitionBlocked } from '@/utils/authTransition'
 
 jest.mock('@/api/quests', () => ({ fetchQuestsList: jest.fn() }))
 jest.mock('@/api/auth', () => ({
@@ -18,7 +20,7 @@ jest.mock('@/api/user', () => ({ fetchUserProfile: jest.fn().mockResolvedValue(n
 jest.mock('@/utils/authTokenStore', () => ({
   clearSessionTokens: jest.fn().mockResolvedValue(undefined),
   getSessionWriteMark: jest.fn().mockReturnValue(0),
-  persistSessionTokens: jest.fn().mockResolvedValue('persisted'),
+  persistSessionTokens: jest.fn().mockResolvedValue('written'),
 }))
 jest.mock('@/utils/storageBatch', () => ({
   removeStorageBatch: jest.fn().mockResolvedValue(undefined),
@@ -28,9 +30,10 @@ jest.mock('@/services/pushRegistration', () => ({
   unregisterPushBeforeLogout: jest.fn().mockResolvedValue(undefined),
 }))
 
-const { useAuthStore, resetAuthStoreForTests } =
+const { useAuthStore, resetAuthStoreForTests, beginAccountConfirmationPublication } =
   require('@/stores/authStore') as typeof import('@/stores/authStore')
 const { logoutApi } = require('@/api/auth') as { logoutApi: jest.Mock }
+const { persistSessionTokens } = require('@/utils/authTokenStore') as typeof import('@/utils/authTokenStore')
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0))
 
@@ -205,22 +208,64 @@ describe('#1829 смена владельца сессии сбрасывает 
     expect(client.getQueryData(queryKeys.privacySettings('A'))).toBeUndefined()
   })
 
-  it('второй проход не трогает данные уже вошедшего следующего пользователя', async () => {
+  it('the retired logout cache sweep cannot remove data of the next settled owner', async () => {
     useAuthStore.getState().applyConfirmedAccountSession({ userId: 'A' })
     await tick()
+    seedPersonalCache(client, 'A')
     let resolveLogout!: () => void
-    logoutApi.mockImplementationOnce(() => new Promise<void>((resolve) => { resolveLogout = resolve }))
-
-    const logout = useAuthStore.getState().logout()
-    await tick()
-    useAuthStore.getState().applyConfirmedAccountSession({ userId: 'B' })
-    await tick()
-    client.setQueryData(queryKeys.privacySettings('B'), { matrix: 'B' })
-
-    resolveLogout()
-    await logout
-    await tick()
-
-    expect(client.getQueryData(queryKeys.privacySettings('B'))).toEqual({ matrix: 'B' })
+    logoutApi.mockImplementationOnce(() => new Promise<void>(resolve => { resolveLogout = resolve }))
+    let finishOldCancellation!: () => void
+    const oldCancellation = new Promise<void>(resolve => { finishOldCancellation = resolve })
+    let delayedSweep = false
+    // Delay only the old personal-cache cancellation completion. The actual
+    // synchronous cancellation/remove and the next owner's sweep both run.
+    const cancelQueries = client.cancelQueries.bind(client)
+    const spy = jest.spyOn(client, 'cancelQueries').mockImplementation((filters, options) => {
+      const cancelled = cancelQueries(filters, options)
+      if (!delayedSweep && filters?.predicate && !filters.queryKey) {
+        delayedSweep = true
+        return cancelled.then(() => oldCancellation)
+      }
+      return cancelled
+    })
+    const originalOS = Platform.OS
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: 'ios' })
+    try {
+      const logout = useAuthStore.getState().logout()
+      await tick()
+      expect(delayedSweep).toBe(true)
+      expect(isAuthTransitionBlocked()).toBe(true)
+      expect(beginAccountConfirmationPublication()).toBeNull()
+      expect(personalCacheSnapshot(client, 'A')).toEqual(EMPTY_SNAPSHOT)
+      expect(resolveLogout).toBeDefined()
+      resolveLogout()
+      expect(await logout).toBe(true)
+      expect(isAuthTransitionBlocked()).toBe(false)
+      // A real new confirmation can publish only after logout settled.
+      const publication = beginAccountConfirmationPublication()
+      if (!publication) throw new Error('fixture confirmation lease unavailable')
+      await publication.prepare()
+      await expect(persistSessionTokens('fixture-b-access', 'fixture-b-refresh', {
+        isCurrent: publication.isCurrent,
+      })).resolves.toBe('written')
+      useAuthStore.getState().applyConfirmedAccountSession({ userId: 'B' })
+      expect(useAuthStore.getState().userId).toBeNull()
+      expect(await publication.finish(true)).toBe(true)
+      await tick()
+      expect(useAuthStore.getState()).toMatchObject({ isAuthenticated: true, userId: 'B' })
+      expect(isAuthTransitionBlocked()).toBe(false)
+      // Seed data only with B actually admitted and B's own sweep completed.
+      seedPersonalCache(client, 'B')
+      const nextOwnerSnapshot = personalCacheSnapshot(client, 'B')
+      expect(nextOwnerSnapshot.privacySettings).toEqual({ matrix: 'B' })
+      finishOldCancellation()
+      await tick()
+      expect(personalCacheSnapshot(client, 'B')).toEqual(nextOwnerSnapshot)
+      expect(personalCacheSnapshot(client, 'A')).toEqual(EMPTY_SNAPSHOT)
+    } finally {
+      finishOldCancellation()
+      spy.mockRestore()
+      Object.defineProperty(Platform, 'OS', { configurable: true, value: originalOS })
+    }
   })
 })

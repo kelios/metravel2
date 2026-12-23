@@ -119,6 +119,33 @@
         </array>
       </dict>
     </dict>
+    <key>UIApplicationShortcutItems</key>
+    <array>
+      <dict>
+        <key>UIApplicationShortcutItemType</key>
+        <string>by.metravel.app.search</string>
+        <key>UIApplicationShortcutItemTitle</key>
+        <string>Поиск</string>
+        <key>UIApplicationShortcutItemIconType</key>
+        <string>UIApplicationShortcutIconTypeSearch</string>
+      </dict>
+      <dict>
+        <key>UIApplicationShortcutItemType</key>
+        <string>by.metravel.app.map</string>
+        <key>UIApplicationShortcutItemTitle</key>
+        <string>Карта</string>
+        <key>UIApplicationShortcutItemIconType</key>
+        <string>UIApplicationShortcutIconTypeLocation</string>
+      </dict>
+      <dict>
+        <key>UIApplicationShortcutItemType</key>
+        <string>by.metravel.app.favorites</string>
+        <key>UIApplicationShortcutItemTitle</key>
+        <string>Хочу поехать</string>
+        <key>UIApplicationShortcutItemIconType</key>
+        <string>UIApplicationShortcutIconTypeFavorite</string>
+      </dict>
+    </array>
     <key>UILaunchStoryboardName</key>
     <string>SplashScreen</string>
     <key>UIRequiredDeviceCapabilities</key>

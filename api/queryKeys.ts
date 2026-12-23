@@ -49,10 +49,11 @@ export const queryKeys = {
     : ['travelsOfMonth', countryId] as const,
   // Справочники живут в общем кэше api/miscOptimized, у React Query остались
   // только ключи, которые кто-то реально читает: filters() — PointList визарда,
-  // filterOptions() — каталог и рулетка. Отдельные countries()/allCountries()
-  // были ключами без читателей и порождали дубли запросов.
+  // filterOptions() — каталог и рулетка. countriesForSearch() — лёгкий
+  // словарь стран для карточек главной без загрузки остальных фильтров.
   filters: (locale: SupportedLocale = DEFAULT_LOCALE) => ['filters', locale] as const,
   filterOptions: (locale: SupportedLocale = DEFAULT_LOCALE) => ['filter-options', locale] as const,
+  countriesForSearch: () => ['countries-for-search'] as const,
   travelFacets: (search: string, params: Record<string, unknown>) =>
     ['travel-facets', search, params] as const,
   // #3161: коллекция «Моих точек» = лёгкие пины всех точек владельца одним
@@ -185,6 +186,7 @@ export const queryKeys = {
   // и инвалидация каталога его не касается.
   questCityClassification: (cityId: number | undefined, locale: string) =>
     ['quest-city-classification', cityId, locale] as const,
+  questArticleCityLabels: (cityId: number, locale: string) => ['quest-article-city-labels', cityId, locale] as const,
   // Срез каталога для промо-блоков (главная): отдельный ключ, чтобы пара
   // карточек не тянула весь список квестов. Префикс общий с quests(), поэтому
   // инвалидация каталога подхватывает и его.

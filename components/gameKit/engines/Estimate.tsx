@@ -1,14 +1,15 @@
 import { memo, useCallback, useRef, useState } from 'react'
-import { type GestureResponderEvent, type LayoutChangeEvent, Pressable, StyleSheet, Text, View } from 'react-native'
+import { type GestureResponderEvent, type LayoutChangeEvent, Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 
 import Button from '@/components/ui/Button'
 import ButtonGroup from '@/components/ui/ButtonGroup'
 import { useThemedColors } from '@/hooks/useTheme'
+import { translate } from '@/i18n'
 import { formatInteger, formatNumber } from '@/i18n/format'
 import type { EstimateGame } from '../types'
-import { gameEstimateClamp, gameEstimateStars } from '../rules'
-import { GameResult, HostPrompt, ShowAnswerButton, useGameKit, useGameTurn } from '../GameProvider'
+import { gameEstimateClamp, gameEstimateInput, gameEstimateStars } from '../rules'
+import { GameResult, HostPrompt, ShowAnswerButton, useGameKit, useGameTurn, useKitField } from '../GameProvider'
 
 type Props = {
   game: EstimateGame
@@ -47,21 +48,32 @@ const trackPressX = (event: GestureResponderEvent): number => {
 function Estimate({ game, onComplete }: Props) {
   const { styles, t, prefix, paper, turn } = useGameKit()
   const colors = useThemedColors()
-  const [index, setIndex] = useState(0)
-  const { host, locked, answer, advance } = useGameTurn(index)
-  const [stars, setStars] = useState<number[]>([])
-  const [answered, setAnswered] = useState(false)
+  const [index, setIndex] = useKitField('index', 0)
+  const [,setAnswers]=useKitField<(number|null)[]>('answers',[])
+  const [stars, setStars] = useKitField<number[]>('stars', [])
+  const [answered, setAnswered] = useKitField('answered', false)
+  const { host, locked, answer, advance } = useGameTurn(index, answered)
   const [width, setWidth] = useState(0)
   const completed = useRef(false)
   const question = game.questions[index]
   const middle = question ? gameEstimateClamp(question, (question.min + question.max) / 2) : 0
-  const [value, setValue] = useState(middle)
+  const [value, setValue] = useKitField('value', middle)
+  const [draft,setDraft] = useState(String(value))
+  const invalid = !!turn && !host && !!question && gameEstimateInput(question,draft) === null
+  const editGuess = (raw:string) => {
+    if (!question || answered || locked) return
+    setDraft(raw)
+    const exact = gameEstimateInput(question, raw)
+    if (exact !== null) setValue(exact)
+  }
   const finished = stars.length === game.questions.length
 
   const set = useCallback((next: number) => {
     if (!question || answered || locked) return
-    setValue(gameEstimateClamp(question, next))
-  }, [answered, locked, question])
+    const exact=gameEstimateClamp(question,next)
+    setValue(exact)
+    setDraft(String(exact))
+  }, [answered, locked, question,setValue])
 
   const onTrackPress = useCallback(
     (event: GestureResponderEvent) => {
@@ -74,25 +86,28 @@ function Estimate({ game, onComplete }: Props) {
   )
 
   const submit = useCallback(() => {
-    if (!question || answered) return
+    if (!question || answered || invalid) return
     const earned = gameEstimateStars(question, host ? question.answer : value)
     if (!answer(earned === 3)) return
     setAnswered(true)
+    if(!host)setAnswers(previous=>Array.from({length:index+1},(_,i)=>i===index?value:previous[i]??null))
     const next = [...stars, earned]
     setStars(next)
     if (next.length === game.questions.length && !completed.current) {
       completed.current = true
       onComplete()
     }
-  }, [answer, answered, game.questions.length, host, onComplete, question, stars, value])
+  }, [answer, answered, game.questions.length, host, invalid, onComplete, question, stars, value,setAnswered,setStars,setAnswers,index])
 
   const goNext = useCallback(() => {
     const nextQuestion = game.questions[index + 1]
     if (!nextQuestion || !advance()) return
     setIndex(index + 1)
     setAnswered(false)
-    setValue(gameEstimateClamp(nextQuestion, (nextQuestion.min + nextQuestion.max) / 2))
-  }, [advance, game.questions, index])
+    const guess=gameEstimateClamp(nextQuestion,(nextQuestion.min+nextQuestion.max)/2)
+    setValue(guess)
+    setDraft(String(guess))
+  }, [advance, game.questions, index,setAnswered,setIndex,setValue])
 
   if (!question) return null
   const total = stars.reduce((sum, value) => sum + value, 0)
@@ -115,6 +130,19 @@ function Estimate({ game, onComplete }: Props) {
           <Text style={[styles.softText, local.value]} accessibilityLiveRegion="polite" testID={`${prefix}-estimate-value`}>
             {shown}
           </Text>
+          {!!turn && !answered && (
+            <>
+              <Text style={styles.meta}>{translate('gamesStatic:miniEstimateInputHint', {
+                min:shownValue(question.min), max:shownValue(question.max), step:shownValue(question.step),
+              })}</Text>
+              <TextInput value={draft} editable={!locked} onChangeText={editGuess}
+                accessibilityLabel={translate('gamesStatic:miniEstimateInput')}
+                aria-invalid={invalid} keyboardType={question.min<0?'default':'number-pad'}
+                style={[local.input,{borderColor:invalid?colors.danger:paper.edge,color:colors.text,backgroundColor:paper.paper}]}
+                testID={`${prefix}-estimate-input`} />
+              {invalid && <Text accessibilityLiveRegion="polite" style={styles.meta}>{translate('gamesStatic:miniEstimateInputInvalid')}</Text>}
+            </>
+          )}
           <Pressable
             onLayout={(event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width)}
             onPress={onTrackPress}
@@ -142,13 +170,24 @@ function Estimate({ game, onComplete }: Props) {
         <>
           <View style={styles.soft} accessibilityLiveRegion="polite" testID={`${prefix}-estimate-verdict`}>
             {!host && <View style={local.starRow}>
-              {STARS.map((star) => (
-                <Feather key={star} name="star" size={18} color={star <= earned ? paper.gold : paper.edge} />
-              ))}
+              <View style={local.starIcons} accessible={false} aria-hidden={true} importantForAccessibility="no-hide-descendants">
+                {STARS.map((star) => (
+                  <Feather key={star} name="star" size={18} color={star <= earned ? paper.gold : paper.edge} />
+                ))}
+              </View>
+              {!!turn && <Text style={styles.meta} testID={`${prefix}-estimate-stars`}>
+                {translate('gamesStatic:miniStars',{value1:formatInteger(earned),value2:formatInteger(STARS.length)})}
+              </Text>}
             </View>}
             <Text style={styles.softTitle}>
               {t('game.estimate.answer', { value1: `${shownValue(question.answer)} ${question.unit}` })}
             </Text>
+            {!!turn && !host && <Text style={styles.softText} testID={`${prefix}-estimate-error-distance`}>
+              {translate(value === question.answer ? 'gamesStatic:miniEstimateExact' : value > question.answer
+                ? 'gamesStatic:miniEstimateOver' : 'gamesStatic:miniEstimateUnder', {
+                difference: `${shownValue(Math.abs(value-question.answer))} ${question.unit}`,
+              })}
+            </Text>}
             {question.fact ? <Text style={styles.softText}>{question.fact}</Text> : null}
           </View>
           {finished ? (
@@ -169,7 +208,7 @@ function Estimate({ game, onComplete }: Props) {
             accessibilityLabel={t('game.estimate.less')}
             testID={`${prefix}-estimate-minus`}
           />
-          <Button disabled={locked} label={t('game.estimate.submit')} onPress={submit} testID={`${prefix}-estimate-submit`} />
+          <Button disabled={locked || invalid} label={t('game.estimate.submit')} onPress={submit} testID={`${prefix}-estimate-submit`} />
           <Button
             disabled={locked}
             iconOnly
@@ -189,13 +228,15 @@ function Estimate({ game, onComplete }: Props) {
 const local = StyleSheet.create({
   question: { fontSize: 15, lineHeight: 22, fontWeight: '600' },
   value: { fontSize: 24, fontWeight: '700', textAlign: 'center' },
+  input: { borderWidth: 1, borderRadius: 8, minHeight: 44, paddingHorizontal: 12, fontSize:18 },
   track: { height: TRACK_HEIGHT, justifyContent: 'center' },
   rail: { position: 'absolute', left: 0, right: 0, height: 6, borderRadius: 3, pointerEvents: 'none' },
   fill: { position: 'absolute', left: 0, height: 6, borderRadius: 3, pointerEvents: 'none' },
   thumb: { position: 'absolute', width: 22, height: 22, marginLeft: -11, borderRadius: 11, borderWidth: 2, pointerEvents: 'none' },
   answer: { position: 'absolute', width: 4, height: 28, marginLeft: -2, borderRadius: 2, pointerEvents: 'none' },
   scaleRow: { flexDirection: 'row', justifyContent: 'space-between' },
-  starRow: { flexDirection: 'row', gap: 4 },
+  starIcons: { flexDirection: 'row', gap: 4 },
+  starRow: { alignItems: 'center', flexWrap: 'wrap', flexDirection: 'row', gap: 4 },
 })
 
 export default memo(Estimate)

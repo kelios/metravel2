@@ -16,7 +16,7 @@ module.exports = [
             lng: 30.705,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'citywalk', 'sea', 'culture', 'architecture'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'sea', 'culture', 'architecture'],
             pet_friendly: true,
         },
         storage_key: 'quest_antalya_kaleici_v1',

@@ -7,7 +7,9 @@ import {
 } from 'react-native'
 import { Stack, useLocalSearchParams } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { Card, Title } from '@/ui/paper'
+import { Card } from '@/ui/paper'
+import ArticleUnavailable from '@/components/article/ArticleUnavailable.web'
+import { getErrorStatus } from '@/api/parsers/apiResponseParser'
 import ArticleActivationCtaSection from '@/components/article/ArticleActivationCtaSection'
 import ArticleNextStepSection from '@/components/article/ArticleNextStepSection'
 import ArticlePublicAuthorBanner from '@/components/article/ArticlePublicAuthorBanner'
@@ -133,8 +135,11 @@ export default function ArticleDetails() {
         {seoBlock}
         <SafeAreaView style={{ flex: 1 }} testID="article-detail-screen">
           <ScrollView style={[styles.container, webTouchScrollStyle]} contentContainerStyle={styles.centerContent}>
-            <Title style={styles.errorTitle}>{i18nT('shared:app.tabs.article.id.statya_ne_naydena_697a610d')}</Title>
-            <SafeHtml html={errorMessage || i18nT('sharedStatic:article.checkLink')} />
+            <ArticleUnavailable
+              notFound={!normalizedSlug || [404, 410].includes(getErrorStatus(articleQuery.error) ?? 0)}
+              retrying={articleQuery.isFetching}
+              retry={() => { void articleQuery.refetch() }}
+            />
           </ScrollView>
         </SafeAreaView>
       </>
@@ -208,9 +213,6 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) =>
       alignItems: 'center',
       paddingHorizontal: 24,
       gap: 12,
-    },
-    errorTitle: {
-      textAlign: 'center',
     },
     card: {
       width: '100%',

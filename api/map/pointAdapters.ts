@@ -1,3 +1,4 @@
+import { decodeMapRadiusCategoryFacets } from '@/utils/mapRadiusCategoryFacets';
 import type { TravelMediaImage, TravelsForMap } from '@/types/types';
 import { readMapPlaceMarkerFields } from '@/api/mapPlaces';
 import { indexMediaImage } from '@/utils/mediaPlaceholderIndex';
@@ -230,6 +231,12 @@ export const normalizeTravelsForMapPayload = (payload: unknown): TravelsForMap =
         });
       }
 
+      const facets = decodeMapRadiusCategoryFacets(obj.category_facets);
+      if (facets !== undefined) {
+        Object.defineProperty(out, '__categoryFacets', {
+          value: facets, enumerable: false, configurable: false, writable: false,
+        });
+      }
       return out as TravelsForMap;
     }
 

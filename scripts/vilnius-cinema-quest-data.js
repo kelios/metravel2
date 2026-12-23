@@ -38,7 +38,7 @@ module.exports = [
             lng: 25.266609,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['citywalk', 'story', 'history', 'culture', 'architecture'],
+            tags: ['for-locals', 'citywalk', 'story', 'history', 'culture', 'architecture'],
             pet_friendly: true,
         },
         storage_key: 'quest_vilnius_cinema_v1',

@@ -18,7 +18,7 @@ module.exports = [
             lng: -71.2063,
             duration_min: 80,
             difficulty: 'easy',
-            tags: ['legend', 'detective', 'history', 'citywalk', 'unesco'],
+            tags: ['first-visit', 'legend', 'detective', 'history', 'citywalk', 'unesco'],
             pet_friendly: true,
         },
         storage_key: 'quest_quebec_golden_dog_v1',

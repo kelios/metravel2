@@ -91,3 +91,33 @@ describe('OSM popup links', () => {
     }
   });
 });
+
+describe('#5085 real overlay adapter release', () => {
+  it.each([
+    ['camping', attachOsmCampingOverlay, fetchOsmCamping],
+    ['POI', attachOsmPoiOverlay, fetchOsmPoi],
+    ['route', attachOsmRoutesOverlay, fetchOsmRoutes],
+  ] as const)('does not render a detached %s fallback response', async (_name, attachOverlay, request) => {
+    jest.useFakeTimers()
+    try {
+      jest.clearAllMocks()
+      let finish!: (value: { elements: [] }) => void
+      jest.mocked(request).mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+      jest.mocked(fetchBackendOverlay).mockResolvedValue({ status: 'fallback', reason: 'fixture' })
+      jest.mocked(overpassToPoints).mockReturnValue([{ id: '1', lat: 50, lng: 19, title: 'Fixture', tags: {} }])
+      jest.mocked(overpassToLines).mockReturnValue([{ id: '1', title: 'Fixture', tags: {}, coords: [{ lat: 50, lng: 19 }, { lat: 50.1, lng: 19.1 }] }])
+      const marker = { bindPopup: jest.fn(), addTo: jest.fn() }
+      const leaflet = { layerGroup: () => ({ clearLayers: jest.fn() }), circleMarker: () => marker, featureGroup: () => marker, polyline: () => marker }
+      const map = { getBounds: () => ({ getSouthWest: () => ({ lat: 50, lng: 19 }), getNorthEast: () => ({ lat: 50.1, lng: 19.1 }) }), on: jest.fn(), off: jest.fn() }
+      const overlay = attachOverlay(leaflet, map, { debounceMs: 0 })
+      overlay.start()
+      await jest.runOnlyPendingTimersAsync()
+      expect(request).toHaveBeenCalledTimes(1)
+      overlay.stop()
+      finish({ elements: [] })
+      await Promise.resolve(); await Promise.resolve(); await Promise.resolve()
+      expect(marker.bindPopup).not.toHaveBeenCalled()
+      expect(map.off).toHaveBeenCalledWith('moveend', expect.any(Function))
+    } finally { jest.useRealTimers() }
+  })
+})

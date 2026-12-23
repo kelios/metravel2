@@ -4,6 +4,7 @@ import {
   groupQuestStepPoints,
   normalizeQuestStepPoints,
   formatQuestMapPointTitle,
+  formatQuestMarkerAccessibleName,
   getQuestPointRoleAnnotation,
   getQuestPointRoleLabel,
 } from '@/components/quests/questMapPoints';
@@ -88,3 +89,13 @@ describe('questMapPoints', () => {
     expect(ACTIVE_QUEST_MARKER_Z_INDEX_OFFSET).toBeGreaterThan(getQuestMarkerZIndexOffset([1]));
   });
 });
+
+
+it('strips only a matching authored position from spoken marker names, preserving original content/roles', () => {
+  const group = { indexes: [1, 2, 3, 4], titles: [
+    '1. Знак терпения · Обязательная точка', 'Рынок (по желанию)', '3. 3. Башня', '4.5 километра',
+  ] }
+  expect(formatQuestMarkerAccessibleName(group)).toBe('1. Знак терпения · Обязательная точка; 2. Рынок (по желанию); 3. Башня; 4. 4.5 километра')
+  expect(group.titles[0]).toBe('1. Знак терпения · Обязательная точка')
+  expect(formatQuestMarkerAccessibleName({ indexes: [2], titles: ['5. Часы'] })).toBe('2. 5. Часы')
+})

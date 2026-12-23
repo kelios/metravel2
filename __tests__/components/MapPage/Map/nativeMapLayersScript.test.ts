@@ -139,6 +139,19 @@ describe('#2453 nativeMapLayersScript — keyed channels', () => {
     expect(h.markersLayer.added).toEqual(kept);
   });
 
+  it('fits personal wrapped display coordinates, leaving canonical marker identity in the payload', () => {
+    const h = createHarness();
+    const original = point('b', '50,-179.9');
+    h.channels.__metravelSetMarkers({
+      add: [{ ...point('a', '50,179.9'), displayLongitude: 179.9 }, { ...original, displayLongitude: 180.1 }],
+      reset: true, pointsOnly: true,
+    });
+    h.drainFrames();
+    expect(h.fitBounds.mock.calls[0][0].coordinates).toEqual([[50, 179.9], [50, 180.1]]);
+    expect(h.markersLayer.added).toEqual([expect.objectContaining({ coordinates: [50, 179.9] }), expect.objectContaining({ coordinates: [50, 180.1] })]);
+    expect(original.coord).toBe('50,-179.9');
+  });
+
   it('one added point creates exactly one marker; existing markers keep their identity', () => {
     const h = createHarness();
     h.channels.__metravelSetMarkers({ add: [point('a', '53.9,27.5')], removeKeys: [], reset: true });

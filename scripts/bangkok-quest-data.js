@@ -18,7 +18,7 @@ module.exports = [
             lng: 100.494791,
             duration_min: 175,
             difficulty: 'easy',
-            tags: ['history', 'legend', 'citywalk', 'architecture', 'sculpture', 'religion', 'river', 'food', 'animals'],
+            tags: ['first-visit', 'history', 'legend', 'citywalk', 'architecture', 'sculpture', 'religion', 'river', 'food', 'animals'],
             pet_friendly: false,
         },
         storage_key: 'quest_bangkok_rattanakosin_pillar_v1',

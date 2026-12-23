@@ -9,10 +9,11 @@
  */
 import React from 'react'
 import { Platform } from 'react-native'
-import { renderHook, waitFor } from '@testing-library/react-native'
+import { act, renderHook, waitFor } from '@testing-library/react-native'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
 import { useMapTravels } from '@/hooks/map/useMapTravels'
+import { useRouteStore } from '@/stores/routeStore'
 
 const mockFetchTravelsForMap = jest.fn()
 const mockFetchTravelsNearRoute = jest.fn()
@@ -67,6 +68,7 @@ const renderTravels = async (
 
 describe('useMapTravels — data source while a route is being built', () => {
   beforeEach(() => {
+    useRouteStore.getState().setRouteCorridorMeters(3000)
     mockFetchTravelsForMap.mockReset()
     mockFetchTravelsNearRoute.mockReset()
     mockFetchTravelsForMap.mockResolvedValue(RADIUS_POINTS)
@@ -153,6 +155,36 @@ describe('useMapTravels — data source while a route is being built', () => {
     await waitFor(() => expect(result.current.allTravelsData).toHaveLength(1))
     const [, corridorKm] = mockFetchTravelsNearRoute.mock.calls[0]
     expect(corridorKm).toBe(3)
+  })
+
+  it('switches corridor cache and exact markers/count without changing nearby radius', async () => {
+    const coords: [number, number][] = [[19.947, 50.067], [19.936, 50.054]]
+    const { result } = await renderTravels('route', coords)
+    await waitFor(() => expect(result.current.total).toBe(1))
+    expect(mockFetchTravelsNearRoute).toHaveBeenLastCalledWith(expect.any(Array), 3, expect.any(Object))
+    let release!: (points: unknown) => void
+    mockFetchTravelsNearRoute.mockReturnValueOnce(new Promise(resolve => { release = resolve }))
+    await act(() => useRouteStore.getState().setRouteCorridorMeters(500))
+    await waitFor(() => expect(mockFetchTravelsNearRoute).toHaveBeenLastCalledWith(expect.any(Array), 0.5, expect.any(Object)))
+    expect(result.current.routeResultsConfirmed).toBe(false)
+    expect(result.current.allTravelsData).toEqual([])
+    await act(() => release([{ id: 3, address: '500m only', coord: '50.06,19.94' }]))
+    await waitFor(() => expect(result.current.allTravelsData[0]?.address).toBe('500m only'))
+    expect(result.current.total).toBe(1)
+    expect(mockFetchTravelsForMap).not.toHaveBeenCalled()
+  })
+
+  it('corridor changes leave radius queries and selected geometry untouched', async () => {
+    const { result } = await renderTravels('radius', [])
+    await waitFor(() => expect(result.current.total).toBe(1))
+    const count = mockFetchTravelsForMap.mock.calls.length
+    const route = useRouteStore.getState().route
+    await act(() => useRouteStore.getState().setRouteCorridorMeters(5000))
+    expect(mockFetchTravelsForMap).toHaveBeenCalledTimes(count)
+    expect(mockFetchTravelsNearRoute).not.toHaveBeenCalled()
+    expect(useRouteStore.getState().route).toBe(route)
+    useRouteStore.getState().setRouteCorridorMeters(6000 as never)
+    expect(useRouteStore.getState().routeCorridorMeters).toBe(5000)
   })
 
   it.each([

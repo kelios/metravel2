@@ -1,3 +1,7 @@
+import { normalizeCatalogRadius, normalizeCatalogRadiusCity } from '@/utils/catalogCityRadius'
+import { normalizeVerifiedTrackSelection } from '@/utils/catalogVerifiedTrack'
+import { normalizeDurationRange } from '@/utils/catalogDurationRange'
+import { normalizeContentLocaleSelection } from '@/utils/contentLocaleSelection'
 import { Platform } from 'react-native'
 import { CATALOG_FILTER_PANEL } from '@/components/layout/catalogFilterPanelGeometry'
 import { getCatalogViewportGeometry } from '@/components/listTravel/travelCatalogGeometry'
@@ -140,6 +144,10 @@ type ViewportState = {
 }
 
 type SearchParams = {
+  max_distance_km?: string | string[]
+  from?: string | string[]
+  from_lat?: string | string[]
+  from_lng?: string | string[]
   categories?: string | string[]
   category__travel__address?: string | string[]
   category_travel_address?: string | string[]
@@ -148,6 +156,10 @@ type SearchParams = {
   complexity?: string | string[]
   countries?: string | string[]
   duration?: string | string[]
+  duration_range?: string | string[]
+  has_verified_track?: string | string[]
+  content_locale?: string | string[]
+  content__locale?: string | string[]
   month?: string | string[]
   over__nights__stay?: string | string[]
   over_nights_stay?: string | string[]
@@ -208,6 +220,15 @@ export function buildListTravelInitialFilter(params: SearchParams) {
     .map((token) => token.trim())
     .filter(isQuickFilterDuration)
   if (duration.length) filter.duration = Array.from(new Set(duration))
+  const verified = normalizeVerifiedTrackSelection(normalizeListTravelParam(params.has_verified_track))
+  if (verified !== undefined) filter.has_verified_track = verified
+  const ranges = normalizeDurationRange(normalizeListTravelParam(params.duration_range))
+  if (ranges.length) filter.duration_range = ranges
+  const contentLocales = normalizeContentLocaleSelection(normalizeListTravelParam(params.content_locale ?? params.content__locale))
+  if (contentLocales.length) filter.content_locale = contentLocales
+  const radius = normalizeCatalogRadius(params.max_distance_km)
+  const radiusCity = normalizeCatalogRadiusCity({ name: params.from, lat: params.from_lat, lng: params.from_lng })
+  if (radius && radiusCity) { filter.max_distance_km = radius; filter.radius_origin = radiusCity }
   const withoutCar = normalizeListTravelParam(params.without_car)?.trim()
   if (withoutCar === '1' || withoutCar === 'true') filter.without_car = true
 

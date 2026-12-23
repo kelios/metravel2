@@ -21,7 +21,7 @@ module.exports = [
             lng: 18.64638,
             duration_min: 90,
             difficulty: 'easy',
-            tags: ['halloween', 'mystic', 'legend', 'history', 'citywalk', 'architecture'],
+            tags: ['first-visit', 'halloween', 'mystic', 'legend', 'history', 'citywalk', 'architecture'],
         },
         storage_key: 'quest_gdansk_hangman_court_v1',
         intro: {

@@ -1,4 +1,4 @@
-import React,{Suspense,useEffect,useId,useRef,useState} from 'react';
+import React,{Suspense,useEffect,useId,useMemo,useRef,useState} from 'react';
 import {Link} from 'expo-router';
 import Button from '@/components/ui/Button';
 import {jsonLdScript} from '@/components/seo/jsonLdScript';
@@ -27,6 +27,8 @@ import CoverPersonalizationEditor from './cover/CoverPersonalizationEditor.web';
 import EditionHero,{type EditionHeroProps} from './edition/EditionHero.web';
 import EditionHow from './edition/EditionHow.web';
 import EditionChoose from './edition/EditionChoose.web';
+import EditionStyleComparison from './edition/EditionStyleComparison.web';
+import PrintLaterAction from './edition/PrintLaterAction.web';
 import EditionDownloads from './edition/EditionDownloads.web';
 import EditionFaq from './edition/EditionFaq.web';
 import EditionMoreBooks from './edition/EditionMoreBooks.web';
@@ -127,7 +129,7 @@ function LoadedBookDetails({book,summary,description,initialProfileId,initialSto
   },[hydrated,profileId,requestedProfileId]);
   // Style alternatives preserve the declared country or thematic-series family.
   const isPlaces=(edition:object)=>((edition as {kind?:string}).kind??'places')==='places';
-  const otherStyles=book&&isPlaces(book)?readyBooks.filter(other=>other.id!==book.id&&isPlaces(other)&&editionFamily(other)===editionFamily(book)):[];
+  const otherStyles=useMemo(()=>isPlaces(book)?readyBooks.filter(other=>other.id!==book.id&&isPlaces(other)&&editionFamily(other)===editionFamily(book)):[],[book]);
   const [preview,setPreview]=useState<false|{stop?:PublishedBook['stops'][number];position?:BookPageLink}>(false);
   const readRef=useRef<HTMLButtonElement>(null);
   const previewOrigin=useRef<HTMLAnchorElement|null>(null);
@@ -204,6 +206,8 @@ function LoadedBookDetails({book,summary,description,initialProfileId,initialSto
       <div className="rbe-after">
       <EditionHow pages={pages.how} quests={book.kind==='quests'} album={album}/>
       <EditionChoose book={book} profileId={profileId} currentCoverUri={coverUri} otherStyles={otherStyles} activeStop={preview?preview.stop:undefined} onProfile={selectProfile} sectionId={CHOOSE_ID}/>
+      <PrintLaterAction key={book.revision+':'+profileId} book={book} profileId={profileId}/>
+      <EditionStyleComparison book={book} profileId={profileId} candidates={otherStyles} activeStopId={preview?preview.stop?.id:undefined}/>
       <BookContents stops={book.stops} contentLocale={book.contentLocale} kind={book.kind} editionSlug={book.slug} profileId={profileId} onOpenStop={openIndexedStop}/>
       {book.coverPersonalization&&<section className="rbe-block" aria-labelledby={coverTitleId}>
         <EditionAccordion icon="edit-3" title={bookT('coverSectionTitle')} hint={bookT('coverSectionHint')} titleId={coverTitleId}>

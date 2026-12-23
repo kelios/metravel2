@@ -1,3 +1,4 @@
+import { extractEditorText, getEditorVisibleTextLength } from './editorVisibleText';
 import type { TravelFormData, TravelPublicationFormat } from '@/types/types';
 import { validateName, type ModerationIssue } from '@/utils/formValidation';
 import { translate as i18nT, translatePlural } from '@/i18n';
@@ -29,10 +30,6 @@ export function resolveTravelPublicationFormat(
   return data?.publication_format === 'note' ? 'note' : 'full';
 }
 
-const HTML_ENTITIES: Record<string, string> = {
-  '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'", '&#x27;': "'", '&nbsp;': ' ',
-};
-
 const escapeHtml = (value: string) => value
   .replace(/&/g, '&amp;')
   .replace(/</g, '&lt;')
@@ -52,33 +49,16 @@ export function noteTextToHtml(text: string): string {
 /** HTML-описание → простой текст для поля заметки: блоки и `<br>` становятся переносами строк. */
 export function noteHtmlToText(html: string | null | undefined): string {
   if (!html) return '';
-  return String(html)
-    .replace(/<(style|script)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, '')
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<\/(p|div|li|h[1-6]|blockquote|section|details|summary)\s*>/gi, '\n')
-    .replace(/<[^>]+>/g, '')
-    .replace(/&(?:amp|lt|gt|quot|#39|#x27|nbsp);/g, (entity) => HTML_ENTITIES[entity] ?? entity)
+  return extractEditorText(html)
     .split('\n')
     .map((line) => line.replace(/[^\S\n]+/g, ' ').trim())
     .filter(Boolean)
     .join('\n');
 }
 
-// Невидимые символы, которые сервер выбрасывает из подсчёта: формат (Cf — ZWJ,
-// zero-width space, BOM) и управляющие (Cc), кроме пробельных.
-const INVISIBLE_CHARS = /\p{Cf}|(?![\t\n\v\f\r])\p{Cc}/gu;
-
-/**
- * Видимая длина текста так же, как её считает сервер: невидимые символы выброшены,
- * пробелы и границы блоков схлопнуты в один, длина — в символах Unicode, а не в
- * UTF-16 (эмодзи — один символ, как `len()` на сервере).
- */
+/** Canonical editor-visible Unicode count shared with full article validation. */
 export function getNoteTextLength(html: string | null | undefined): number {
-  // Невидимые выбрасываются до схлопывания пробелов: JS считает BOM пробелом, сервер — нет.
-  const visible = noteHtmlToText(html ? String(html).replace(INVISIBLE_CHARS, '') : html)
-    .replace(/\s+/g, ' ')
-    .trim();
-  return Array.from(visible).length;
+  return getEditorVisibleTextLength(html);
 }
 
 const countGalleryPhotos = (gallery: unknown): number => (Array.isArray(gallery) ? gallery : [])

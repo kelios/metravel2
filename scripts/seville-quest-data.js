@@ -17,7 +17,7 @@ module.exports = [
             lng: -5.9953,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'citywalk', 'architecture', 'sculpture', 'culture', 'music', 'palace', 'tower', 'unesco', 'religion', 'food'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'architecture', 'sculpture', 'culture', 'music', 'palace', 'tower', 'unesco', 'religion', 'food'],
             pet_friendly: true,
         },
         storage_key: 'quest_seville_no8do_giralda_v1',

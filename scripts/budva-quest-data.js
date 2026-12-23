@@ -17,7 +17,7 @@ module.exports = [
             lng: 18.8375,
             duration_min: 100,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'citywalk', 'architecture', 'sculpture', 'sea', 'religion', 'food'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'architecture', 'sculpture', 'sea', 'religion', 'food'],
             pet_friendly: true,
         },
         storage_key: 'quest_budva_ballerina_old_town_v1',

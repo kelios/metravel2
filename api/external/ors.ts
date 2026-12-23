@@ -8,7 +8,8 @@ export type OrsProfile =
   | 'foot-walking'
   | 'cycling-regular'
   | 'cycling-road'
-  | 'cycling-mountain';
+  | 'cycling-mountain'
+  | 'cycling-electric';
 
 export interface OrsDirectionsBody {
   coordinates: Array<[number, number]>;

@@ -20,6 +20,11 @@ describe('native map bridge', () => {
     ).toEqual({ type: 'SELECT_PLACE', placeKey: '', index: null, id: '42', coord: '53.9,27.5' })
   })
 
+  it('routes coordinate-free weather invalidation and invalid settled viewport distinctly', () => {
+    expect(parseNativeMapBridgeMessage('{"type":"WEATHER_VIEWPORT_UNSTABLE"}')).toEqual({ type: 'WEATHER_VIEWPORT_UNSTABLE' })
+    expect(parseNativeMapBridgeMessage('{"type":"MAP_VIEWPORT","bbox":{},"zoom":9}')).toMatchObject({ type: 'MAP_VIEWPORT', viewport: null })
+  })
+
   it('normalizes move and viewport data through finite coordinate contracts', () => {
     const message = parseNativeMapBridgeMessage(
       JSON.stringify({

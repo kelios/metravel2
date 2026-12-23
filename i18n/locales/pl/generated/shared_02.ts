@@ -263,7 +263,7 @@ export const sharedGenerated2 = {
   "utils.routeValidator.dobavte_minimum_2_tochki_dlya_postroeniya_ma_452331ce": "Dodaj co najmniej 2 punkty, aby zbudować trasę",
   "utils.routeValidator.dostignuto_maksimalnoe_kolichestvo_tochek_va_877de0cc": "Maksymalna liczba zdobytych punktów ({{value1}})",
   "utils.routeValidator.maksimalnoe_kolichestvo_tochek_value1_b74f0b85": "Maksymalna liczba punktów: {{value1}}",
-  "utils.routeValidator.marshrut_mozhet_peresekat_granitsu_belarusi_d4c365cc": "Trasa może przekraczać granicę Białorusi",
+  "utils.routeValidator.marshrut_mozhet_peresekat_granitsu_belarusi_d4c365cc": "Według przybliżonego obrysu punkty leżą po różnych stronach granicy Białorusi. Nie sprawdzono przekroczenia granicy na trasie.",
   "utils.routeValidator.tochka_slishkom_blizko_k_value1_value2_m_9383282b": "Punkt zbyt blisko „{{value1}}” ({{value2}} m)",
   "utils.routeValidator.tochka_value1_imeet_nekorrektnye_koordinaty_1164d491": "Punkt {{value1}} ma nieprawidłowe współrzędne",
   "utils.routeValidator.tochki_value1_i_value2_slishkom_blizko_value_b5a84d9d": "Punkty „{{value1}}” i „{{value2}}” są zbyt blisko ({{value3}} m)",
@@ -308,4 +308,5 @@ export const sharedGenerated2 = {
   "screens.tabs.questsShared.countriesCount_few": "{{value1}} kraje",
   "screens.tabs.questsShared.countriesCount_many": "{{value1}} krajów",
   "screens.tabs.questsShared.countriesCount_other": "{{value1}} kraju",
+  "utils.routeValidator.routeTooLong": "Trasa jest za długa ({{distance}}). Maksimum: {{maximum}}",
 } as const

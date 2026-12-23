@@ -634,6 +634,27 @@ const webVendorOffenders = (
 const vendorWebGraph = webValueGraph()
 
 describe('состав eager-бандла (#1148)', () => {
+
+  it('loads the bound photo upload controls through the sole deferred dropzone entry', () => {
+    const vendor = readFileSync(join(ROOT, 'utils/dropzoneVendor.ts'), 'utf8')
+    expect(hasSyncImport(vendor, 'react-dropzone')).toBe(true)
+    for (const [file, directControl, exportName] of [
+      ['components/travel/PhotoUploadWithPreview.tsx', './WebDropzoneView', 'WebDropzoneView'],
+      ['components/travel/gallery/ImageGallery.tsx', './WebGalleryDropzoneControls', 'WebGalleryDropzoneControls'],
+    ]) {
+      const consumer = readFileSync(join(ROOT, file), 'utf8')
+      const dynamic = dynamicImportSpecifiers(consumer)
+      expect(dynamic.filter((specifier) => specifier === '@/utils/dropzoneVendor')).toHaveLength(1)
+      expect(dynamic).not.toContain(directControl)
+      expect(hasSyncImport(consumer, '@/utils/dropzoneVendor')).toBe(false)
+      expect(consumer).toContain(`(await import('@/utils/dropzoneVendor')).${exportName}`)
+    }
+    for (const file of ['components/travel/WebDropzoneView.tsx', 'components/travel/gallery/WebGalleryDropzoneControls.tsx']) {
+      const control = readFileSync(join(ROOT, file), 'utf8')
+      expect(hasSyncImport(control, 'react-dropzone')).toBe(false)
+      expect(dynamicImportSpecifiers(control)).not.toContain('@/utils/dropzoneVendor')
+    }
+  })
   it.each(['expo-video', 'expo-image-manipulator'])(
     'keeps native media %s outside every web value edge (#2738)',
     (pkg) => {

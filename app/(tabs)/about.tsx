@@ -12,6 +12,7 @@ import { StatsBanner } from '@/components/about/StatsBanner';
 import { ContactForm } from '@/components/about/ContactForm';
 import { SocialSection } from '@/components/about/SocialSection';
 import { submitContactFeedback } from '@/utils/contactFeedback';
+import { formatContactFeedbackMessage, type ContactTopic } from '@/utils/contactFeedbackTopic'
 import { useIsFocused } from 'expo-router';
 import { useIsScreenHeaderMobile, useScreenHeader } from '@/components/layout/ScreenHeaderContext';
 import { useResponsive } from '@/hooks/useResponsive';
@@ -28,6 +29,7 @@ import { SCREEN_CONTENT_FIRST_PROPS } from '@/utils/screenContentMarker'
 import { METRAVEL_SOCIAL_LINKS } from '@/constants/socialLinks';
 import { METRAVEL_PROJECT_AUTHOR } from '@/constants/projectAuthor';
 import { staticRouteMetadata } from '@/utils/seoRoutes/routeMetadata';
+import { useLocalizedNavHref } from '@/hooks/useLocalizedNavHref';
 
 
 const EMAIL = 'metraveldev@gmail.com';
@@ -52,6 +54,8 @@ function AboutAndContactScreen() {
   }, []);
 
   const router = useRouter();
+  const localizeHref = useLocalizedNavHref();
+  const questsHref = localizeHref('/quests');
 
   const isFocused = useIsFocused();
   // стабильный canonical и ключ для <head>
@@ -60,6 +64,7 @@ function AboutAndContactScreen() {
   // --- contact form state ---
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [topic, setTopic] = useState<ContactTopic>('none')
   const [message, setMessage] = useState('');
   const [agree, setAgree] = useState(false);
   const [hp, setHp] = useState(''); // honeypot
@@ -76,6 +81,7 @@ function AboutAndContactScreen() {
   const clearForm = () => {
     setName('');
     setEmail('');
+    setTopic('none')
     setMessage('');
     setAgree(false);
     setTouched({});
@@ -93,7 +99,7 @@ function AboutAndContactScreen() {
 
     try {
       setSending(true);
-      const res = await submitContactFeedback(name.trim(), email.trim(), message.trim());
+      const res = await submitContactFeedback(name.trim(), email.trim(), formatContactFeedbackMessage(message, topic));
       setResp({ text: res, error: false });
       clearForm();
       showToast({ type: 'success', text1: i18nT('home:app.tabs.about.soobschenie_otpravleno_e066a056'), text2: i18nT('home:app.tabs.about.spasibo_za_obratnuyu_svyaz_bb3f2f80'), visibilityTime: 4000 });
@@ -103,7 +109,7 @@ function AboutAndContactScreen() {
     } finally {
       setSending(false);
     }
-  }, [name, email, message, agree, hp]);
+  }, [name, email, message, agree, hp, topic]);
 
   const handleWebKeyPress = (e: any) => {
     if (Platform.OS !== 'web') return;
@@ -241,6 +247,8 @@ function AboutAndContactScreen() {
                     name={name}
                     email={email}
                     message={message}
+                    topic={topic}
+                    onChangeTopic={setTopic}
                     onChangeName={setName}
                     onChangeEmail={setEmail}
                     onChangeMessage={setMessage}
@@ -277,8 +285,8 @@ function AboutAndContactScreen() {
                     messageRef={messageRef}
                     onSubmitEditingEmail={() => emailRef.current?.focus()}
                     onSubmitEditingMessage={() => messageRef.current?.focus()}
-                    onOpenQuests={() => router.push('/quests')}
-                    questsHref="/quests"
+                    onOpenQuests={() => router.push(questsHref)}
+                    questsHref={String(questsHref)}
                   />
                   <SocialSection
                     onOpenFacebook={() => openUrl(METRAVEL_SOCIAL_LINKS.facebook)}

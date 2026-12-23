@@ -1,11 +1,14 @@
+import { minimalLongitudeArc, nearestWorldLongitude, wrapLongitude } from '@/utils/circularLongitude';
+import { parseRouteCoordinate } from '@/utils/routeCoordinate';
+import { isValidCoordinate } from '@/utils/coordinateValidator';
 import type { ImportedPoint } from '@/types/userPoints'
 
 export function normalizeUserPoints(points: ImportedPoint[] = []) {
   return (points ?? [])
     .map((p: any) => {
-      const lat = Number(p?.latitude)
-      const lng = Number(p?.longitude)
-      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null
+      const lat = parseRouteCoordinate(p?.latitude)
+      const lng = parseRouteCoordinate(p?.longitude)
+      if (lat === null || lng === null || !isValidCoordinate(lat, lng)) return null
       return { ...(p as any), latitude: lat, longitude: lng } as ImportedPoint
     })
     .filter((p: any): p is ImportedPoint => p != null)
@@ -27,28 +30,25 @@ export function buildUserPointsTravelData(points: ImportedPoint[]) {
  */
 export function getUserPointsCenter(
   center?: { lat: number; lng: number },
-  safePoints: ReadonlyArray<{ latitude?: unknown; longitude?: unknown }> = []
+  safePoints: ReadonlyArray<{ latitude?: unknown; longitude?: unknown }> = [],
+  allowWrap = true,
 ): { lat: number; lng: number } | null {
   if (center && Number.isFinite(center.lat) && Number.isFinite(center.lng)) {
     return { lat: center.lat, lng: center.lng }
   }
 
-  // Пины приходят с бэка без нормализации (координата может быть строкой или
-  // null): складываем только конечные числа, иначе `+=` склеит строки в NaN.
-  // `null`/`''` отсекаем явно — `Number(null)` равен 0 и сдвинул бы центр.
-  let latSum = 0
-  let lngSum = 0
-  let count = 0
-  for (const p of safePoints) {
-    if (p?.latitude == null || p?.longitude == null || p.latitude === '' || p.longitude === '') continue
-    const lat = Number(p.latitude)
-    const lng = Number(p.longitude)
-    if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue
-    latSum += lat
-    lngSum += lng
-    count += 1
+  const coords = safePoints.flatMap(point => {
+    const lat = parseRouteCoordinate(point.latitude);
+    const lng = parseRouteCoordinate(point.longitude);
+    return lat !== null && lng !== null && isValidCoordinate(lat, lng) ? [{ lat, lng }] : [];
+  });
+  if (coords.length) {
+    const { west, east } = minimalLongitudeArc(coords.map(point => point.lng));
+    const ref = (west + east) / 2;
+    const lat = coords.reduce((sum, point) => sum + point.lat, 0) / coords.length;
+    const lng = coords.reduce((sum, point) => sum + (allowWrap ? nearestWorldLongitude(point.lng, ref) : point.lng), 0) / coords.length;
+    return { lat, lng: wrapLongitude(lng) };
   }
-  if (count > 0) return { lat: latSum / count, lng: lngSum / count }
 
   return null
 }
@@ -69,10 +69,13 @@ export type UserPointsBounds = [[number, number], [number, number]]
 export function getUserPointsFocusBounds(
   points: Array<{ latitude: number; longitude: number }>,
   share = 0.9,
+  allowWrap = true,
 ): UserPointsBounds | null {
-  const coords = (points ?? [])
-    .map((p) => ({ lat: Number(p?.latitude), lng: Number(p?.longitude) }))
-    .filter((c) => Number.isFinite(c.lat) && Number.isFinite(c.lng))
+  const coords = (points ?? []).flatMap(point => {
+    const lat = parseRouteCoordinate(point.latitude);
+    const lng = parseRouteCoordinate(point.longitude);
+    return lat !== null && lng !== null && isValidCoordinate(lat, lng) ? [{ lat, lng }] : [];
+  });
   if (coords.length === 0) return null
 
   const median = (values: number[]) => {
@@ -81,7 +84,8 @@ export function getUserPointsFocusBounds(
     return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2
   }
   const centerLat = median(coords.map((c) => c.lat))
-  const centerLng = median(coords.map((c) => c.lng))
+  const arc = minimalLongitudeArc(coords.map(c => c.lng));
+  const centerLng = median(coords.map(c => allowWrap ? nearestWorldLongitude(c.lng, (arc.west + arc.east) / 2) : c.lng))
   const cosLat = Math.max(0.2, Math.cos((centerLat * Math.PI) / 180))
 
   const keep =
@@ -92,7 +96,7 @@ export function getUserPointsFocusBounds(
             const dLat = c.lat - centerLat
             // Долгота укорачивается к полюсам: без поправки точки на одной
             // параллели считались бы дальше, чем они есть на местности.
-            const dLng = (c.lng - centerLng) * cosLat
+            const dLng = ((allowWrap ? nearestWorldLongitude(c.lng, centerLng) : c.lng) - centerLng) * cosLat
             return { c, d: dLat * dLat + dLng * dLng }
           })
           .sort((a, b) => a.d - b.d)
@@ -100,17 +104,17 @@ export function getUserPointsFocusBounds(
           .map((item) => item.c)
 
   let minLat = Infinity
-  let minLng = Infinity
   let maxLat = -Infinity
-  let maxLng = -Infinity
   for (const c of keep) {
     if (c.lat < minLat) minLat = c.lat
     if (c.lat > maxLat) maxLat = c.lat
-    if (c.lng < minLng) minLng = c.lng
-    if (c.lng > maxLng) maxLng = c.lng
   }
+  const focusArc = allowWrap ? minimalLongitudeArc(keep.map(c => c.lng)) : keep.reduce(
+    (bounds, point) => ({ west: Math.min(bounds.west, point.lng), east: Math.max(bounds.east, point.lng) }),
+    { west: 180, east: -180 },
+  );
   return [
-    [minLat, minLng],
-    [maxLat, maxLng],
+    [minLat, focusArc.west],
+    [maxLat, focusArc.east],
   ]
 }

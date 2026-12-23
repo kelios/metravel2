@@ -11,6 +11,7 @@
 // Production contract verified by board #919; mock fallback is development-only.
 
 import { apiClient, ApiError } from '@/api/client';
+import { mapParticipantProfile, type ProfileField } from '@/api/participantProfileDto';
 import { unwrapList } from '@/api/clientResponse';
 import { resolveDevMockFlag } from '@/utils/devMockFlags';
 import { devWarn } from '@/utils/logger';
@@ -133,14 +134,6 @@ interface Paginated<T> {
   results: T[];
 }
 
-/** BE отдаёт *_profile вложенным объектом (хотя в openapi помечен как string). */
-interface ProfileObject {
-  id?: number;
-  name?: string | null;
-  avatar?: string | null;
-}
-type ProfileField = ProfileObject | string | null;
-
 /** PublicTripCatalog (GET /api/public-trips/). */
 interface PublicTripDto {
   id: number;
@@ -214,21 +207,6 @@ const toNum = (v: number | string | null | undefined): number => {
   return Number.isFinite(n as number) ? (n as number) : 0;
 };
 
-const isProfileObject = (p: ProfileField | undefined): p is ProfileObject =>
-  typeof p === 'object' && p !== null;
-
-const profileName = (p: ProfileField | undefined, fallbackId?: number | null): string => {
-  if (isProfileObject(p) && p.name?.trim()) return p.name.trim();
-  if (typeof p === 'string' && p.trim()) return p.trim();
-  return fallbackId != null ? `#${fallbackId}` : i18nT('errorsStatic:api.plannedTrips.participantFallback');
-};
-
-const profileAvatar = (p: ProfileField | undefined): string | null =>
-  isProfileObject(p) ? (p.avatar ?? null) : null;
-
-const profileId = (p: ProfileField | undefined, fallback: number): number =>
-  isProfileObject(p) && typeof p.id === 'number' ? p.id : fallback;
-
 /** BE StatusBd5Enum → доменный ApplicationStatus. */
 const APPLICATION_STATUS: Record<string, ApplicationStatus> = {
   new: 'new',
@@ -281,11 +259,7 @@ const mapTrip = (dto: PublicTripDto): PublicTrip => {
     // до него поле было заглушкой null.
     startDate: parseTripDateTime(dto.start_at)?.date ?? '',
     endDate: parseTripDateTime(dto.end_at)?.date ?? null,
-    organizer: {
-      id: profileId(dto.owner_profile, dto.owner),
-      name: profileName(dto.owner_profile, dto.owner),
-      avatarUrl: profileAvatar(dto.owner_profile),
-    },
+    organizer: mapParticipantProfile(dto.owner_profile, dto.owner),
     seatsTotal,
     seatsTaken,
     status: mapTripStatus(dto),
@@ -310,9 +284,7 @@ const mapApplication = (dto: TripApplicationDto): TripApplication => ({
   tripId: dto.trip,
   tripTitle: dto.trip_title ?? '',
   applicant: {
-    id: profileId(dto.applicant_profile, dto.applicant ?? 0),
-    name: profileName(dto.applicant_profile, dto.applicant ?? null),
-    avatarUrl: profileAvatar(dto.applicant_profile),
+    ...mapParticipantProfile(dto.applicant_profile, dto.applicant ?? null),
     activitySummary: null,
     badges: [],
   },

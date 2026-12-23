@@ -14,10 +14,11 @@
 import React from 'react'
 import { createPortal } from 'react-dom'
 
-import { buildClusterIconHtml } from '@/components/MapPage/Map/mapMarkerStyles'
+import { createLeafletClusterIconFactory } from '@/components/MapPage/Map/mapMarkerStyles'
 import { useApplyClusterAccessibleName } from '@/components/MapPage/Map/clusterAccessibleName'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useTheme } from '@/hooks/useTheme'
+import { nearestWorldLongitude } from '@/utils/circularLongitude';
 import type { ImportedPoint } from '@/types/userPoints'
 
 import { getPointTitle } from './userPointPresentation'
@@ -60,6 +61,7 @@ export type UserPointsClusterLayerProps = {
   L: any
   map: any
   points: ImportedPoint[]
+  displayLongitudeReference?: number
   activePointId?: number | null
   isCompactPopup: boolean
   colors: { backgroundTertiary: string }
@@ -94,6 +96,7 @@ export const UserPointsClusterLayer: React.FC<UserPointsClusterLayerProps> = ({
   L,
   map,
   points,
+  displayLongitudeReference,
   activePointId,
   isCompactPopup,
   colors,
@@ -133,22 +136,13 @@ export const UserPointsClusterLayer: React.FC<UserPointsClusterLayerProps> = ({
 
   const clusterIconFactory = React.useMemo(() => {
     if (!L?.divIcon || typeof document === 'undefined') return null
-    return (cluster: any) => {
-      const { metrics, html } = buildClusterIconHtml({
-        count: Number(cluster?.getChildCount?.() ?? 0),
-        accentColor: String(DESIGN_TOKENS.colors.primary),
-        accentDarkColor: String(DESIGN_TOKENS.colors.primaryDark),
-        softGlowColor: String(DESIGN_TOKENS.colors.primaryAlpha30),
-        textColor: String(DESIGN_TOKENS.colors.textOnDark),
-        isDark,
-      })
-      return L.divIcon({
-        className: 'metravel-cluster-icon',
-        html,
-        iconSize: [metrics.size, metrics.size],
-        iconAnchor: [metrics.size / 2, metrics.size / 2],
-      })
-    }
+    return createLeafletClusterIconFactory(L, {
+      accentColor: String(DESIGN_TOKENS.colors.primary),
+      accentDarkColor: String(DESIGN_TOKENS.colors.primaryDark),
+      softGlowColor: String(DESIGN_TOKENS.colors.primaryAlpha30),
+      textColor: String(DESIGN_TOKENS.colors.textOnDark),
+      isDark,
+    })
   }, [L, isDark])
   const clusterIconFactoryRef = React.useRef(clusterIconFactory)
   React.useEffect(() => {
@@ -268,7 +262,8 @@ export const UserPointsClusterLayer: React.FC<UserPointsClusterLayerProps> = ({
     const added: any[] = []
     for (const [id, point] of pointsById) {
       const lat = Number(point.latitude)
-      const lng = Number(point.longitude)
+      const canonicalLng = Number(point.longitude)
+      const lng = displayLongitudeReference === undefined ? canonicalLng : nearestWorldLongitude(canonicalLng, displayLongitudeReference)
       const active = id === activeId
       const icon = resolveIcon(point, active)
       const title = getPointTitle(point)
@@ -279,11 +274,11 @@ export const UserPointsClusterLayer: React.FC<UserPointsClusterLayerProps> = ({
         // Смена раскладки (isCompactPopup) меняет поля автопана у уже созданных попапов.
         const boundPopup = existing.marker.getPopup?.()
         if (boundPopup?.options) boundPopup.options.autoPanPadding = popupOptions.autoPanPadding
-        if (existing.lat !== lat || existing.lng !== lng) {
+        if (existing.lat !== lat || existing.lng !== lng || existing.coordKey !== `${lat},${canonicalLng}`) {
           existing.lat = lat
           existing.lng = lng
-          existing.coordKey = `${lat},${lng}`
-          existing.coordKeyFixed = `${lat.toFixed(6)},${lng.toFixed(6)}`
+          existing.coordKey = `${lat},${canonicalLng}`
+          existing.coordKeyFixed = `${lat.toFixed(6)},${canonicalLng.toFixed(6)}`
           try {
             existing.marker.setLatLng([lat, lng])
           } catch {
@@ -359,8 +354,8 @@ export const UserPointsClusterLayer: React.FC<UserPointsClusterLayerProps> = ({
         onMarkerClickRef.current?.(current?.point ?? point, handle)
       })
 
-      const coordKey = `${lat},${lng}`
-      const coordKeyFixed = `${lat.toFixed(6)},${lng.toFixed(6)}`
+      const coordKey = `${lat},${canonicalLng}`
+      const coordKeyFixed = `${lat.toFixed(6)},${canonicalLng.toFixed(6)}`
       entries.set(id, { marker, handle, point, lat, lng, icon, title, active, coordKey, coordKeyFixed })
       added.push(marker)
       registerPointMarkerRef.current({ pointId: id, marker: handle, coordKey, coordKeyFixed })
@@ -393,6 +388,7 @@ export const UserPointsClusterLayer: React.FC<UserPointsClusterLayerProps> = ({
     L,
     map,
     pointsById,
+    displayLongitudeReference,
     activePointId,
     isCompactPopup,
     colors.backgroundTertiary,

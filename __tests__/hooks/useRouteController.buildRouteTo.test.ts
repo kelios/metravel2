@@ -109,6 +109,22 @@ describe('useRouteController.buildRouteTo', () => {
     jest.useRealTimers()
   })
 
+  it('ignores malformed coordinate text before map focus or route mutation', async () => {
+    const { result } = await renderHook(() => useRouteController({
+      mapUiApi: { focusOnCoord: mockFocusOnCoord, openPopupForCoord: mockOpenPopupForCoord },
+    }));
+    await act(() => {
+      result.current.focusPlace({ coord: '5 0;20' } as any);
+      result.current.buildRouteTo({ coord: '5 0x;20junk' } as any);
+      result.current.addRoutePointFromTravel({ coord: '50,20junk' } as any);
+      jest.advanceTimersByTime(600);
+    });
+    expect(mockFocusOnCoord).not.toHaveBeenCalled();
+    expect(mockOpenPopupForCoord).not.toHaveBeenCalled();
+    expect(mockStartRouteTo).not.toHaveBeenCalled();
+    expect(mockSetEndpoint).not.toHaveBeenCalled();
+  });
+
   it('uses the exact popup key once for a linked place', async () => {
     const { result } = await renderHook(() => useRouteController({
       mapUiApi: { focusOnCoord: mockFocusOnCoord, openPopupForCoord: mockOpenPopupForCoord },
@@ -277,4 +293,22 @@ describe('useRouteController.buildRouteTo', () => {
     expect(mockClearRoute).not.toHaveBeenCalled()
     expect(mockShowRoutePointRejectedToast).toHaveBeenCalledWith('Точка слишком близко')
   })
+  it('acknowledges guarded URL focus only when dispatched and prevents stale popup timers', async () => {
+    const { result } = await renderHook(() => useRouteController({
+      mapUiApi: { focusOnCoord: mockFocusOnCoord, openPopupForCoord: mockOpenPopupForCoord },
+    }))
+    let active = true
+    expect(result.current.focusPlace({ coord: '52,21' }, 'point:42', () => active)).toBe(true)
+    active = false
+    await act(() => jest.runOnlyPendingTimers())
+    expect(mockOpenPopupForCoord).not.toHaveBeenCalled()
+    expect(result.current.focusPlace({ coord: '52,21' }, undefined, () => active)).toBe(false)
+    active = true
+    expect(result.current.focusPlace({ coord: '53,21' }, undefined, () => active)).toBe(true)
+    await act(() => jest.runOnlyPendingTimers())
+    expect(mockOpenPopupForCoord).toHaveBeenCalledWith('53,21')
+    mockFocusOnCoord.mockImplementationOnce(() => { throw new Error('not ready') })
+    expect(result.current.focusPlace({ coord: '54,21' }, 'point:43', () => active)).toBe(false)
+  })
+
 })

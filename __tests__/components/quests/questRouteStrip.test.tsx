@@ -110,6 +110,35 @@ describe('buildQuestRouteModel (#2149)', () => {
     expect(model.stripAccessibilityLabel).toBe('Маршрут: Точка 12 из 14, задания 10 из 11')
   })
 
+  it.each([
+    ['ru', 'Задания'],
+    ['be', 'Заданні'],
+    ['uk', 'Завдання'],
+    ['pl', 'Zadania'],
+    ['en', 'Tasks'],
+  ])('renders pending and accepted final task counts on the route strip in %s', async (locale, label) => {
+    const previousLocale = i18n.language
+    try {
+      await i18n.changeLanguage(locale)
+      const routePoints = [
+        { id: 'one', title: 'One', pointRole: 'required' as const },
+        { id: 'two', title: 'Two', pointRole: 'required' as const },
+        { id: 'end', title: 'End', pointRole: 'final' as const, answerInput: { mode: 'checked' as const } },
+      ]
+      const input = {
+        allSteps: [intro, ...routePoints],
+        countModel: buildQuestCountModel(routePoints, intro),
+        currentIndex: 3,
+        stepsCount: 3,
+        completedCount: 2,
+      }
+      expect(build(input).stripText).toContain(`${label}: 2 / 3`)
+      expect(build({ ...input, completedCount: 3, showFinaleOnly: true }).stripText).toContain(`${label}: 3 / 3`)
+    } finally {
+      await i18n.changeLanguage(previousLocale)
+    }
+  })
+
   it('квест без явных ролей — только позиция, без «Задания»', () => {
     const plain = points.map(({ id, title }) => ({ id, title }))
     const model = build({ allSteps: [intro, ...plain], countModel: buildQuestCountModel(plain, intro) })
@@ -222,4 +251,25 @@ describe('ActiveScrollNav — активный шаг в видимой част
     expect(scrollTo).toHaveBeenLastCalledWith({ x: 3015, animated: true })
     scrollTo.mockRestore()
   })
+})
+
+it('filters remaining/postponed/optional points without reordering, preserves boundaries and current recovery (#4792)',async()=>{
+ const model=build({postponedStepIds:new Set(['p7','p12'])})
+ const view=await render(<QuestRouteStrip model={model} onGoToStep={jest.fn()} onShowFinale={jest.fn()}/>)
+ await fireEvent.press(view.getByTestId('quest-route-strip'))
+ await fireEvent.press(view.getByTestId('quest-route-filter-remaining'))
+ expect(view.queryByTestId('quest-route-row-p1')).toBeNull()
+ expect(view.queryByTestId('quest-route-row-p7')).toBeNull()
+ expect(view.getByTestId('quest-route-row-p12')).toBeTruthy()
+ expect(view.getByTestId('quest-route-row-intro')).toBeTruthy()
+ await fireEvent.press(view.getByTestId('quest-route-filter-postponed'))
+ expect(view.getByTestId('quest-route-row-p7')).toBeTruthy()
+ expect(view.getByTestId('quest-route-row-p12')).toBeTruthy()
+ expect(view.queryByTestId('quest-route-row-p13')).toBeNull()
+ await fireEvent.press(view.getByTestId('quest-route-filter-optional'))
+ expect(view.getByTestId('quest-route-row-p7')).toBeTruthy()
+ expect(view.getByTestId('quest-route-row-p11')).toBeTruthy()
+ expect(view.queryByTestId('quest-route-row-p12')).toBeNull()
+ await fireEvent.press(view.getByTestId('quest-route-show-current'))
+ expect(view.getByTestId('quest-route-row-p12')).toBeTruthy()
 })

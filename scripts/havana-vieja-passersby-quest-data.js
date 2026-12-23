@@ -17,7 +17,7 @@ module.exports = [
             lng: -82.351123,
             duration_min: 120,
             difficulty: 'easy',
-            tags: ['history', 'citywalk', 'public-walk', 'sculpture', 'architecture', 'culture', 'unesco', 'food'],
+            tags: ['first-visit', 'history', 'citywalk', 'public-walk', 'sculpture', 'architecture', 'culture', 'unesco', 'food'],
             pet_friendly: false,
         },
         storage_key: 'quest_havana_vieja_passersby_v1',

@@ -1,4 +1,5 @@
 export const messagesGenerated1 = {
+  "components.messages.ChatView.inputLimit": "Осталось {{remaining}} из {{limit}}",
   "app.tabs.messages.dlya_dostupa_k_soobscheniyam_neobhodimo_avto_df1d2208": "Для доступа к сообщениям необходимо авторизоваться",
   "app.tabs.messages.lichnye_soobscheniya_18511fc1": "Личные сообщения",
   "app.tabs.messages.polzovatel_3baf520c": "Пользователь",
@@ -11,6 +12,7 @@ export const messagesGenerated1 = {
   "components.messages.ChatView.nazad_k_spisku_dialogov_292f1be1": "Назад к списку диалогов",
   "components.messages.ChatView.otpravit_soobschenie_a91ab20b": "Отправить сообщение",
   "components.messages.ChatView.pole_vvoda_soobscheniya_ad55b6dc": "Поле ввода сообщения",
+  "components.messages.ChatView.historyLoadFailed": "Не удалось загрузить историю сообщений.",
   "components.messages.ChatView.failedDraft": "Неотправленный черновик. Повторите отправку или удалите его перед следующим сообщением.",
   "components.messages.ChatView.retryFailedDraft": "Повторить отправку",
   "components.messages.ChatView.discardFailedDraft": "Удалить неотправленный черновик",
@@ -18,6 +20,9 @@ export const messagesGenerated1 = {
   "components.messages.ChatView.segodnya_df282097": "Сегодня",
   "components.messages.ChatView.udalit_dialog_a1169aef": "Удалить диалог",
   "components.messages.ChatView.vchera_c41c414f": "Вчера",
+  "components.messages.MessageBubble.copySucceeded": "Текст скопирован",
+  "components.messages.MessageBubble.copyFailed": "Не удалось скопировать. Попробуйте выделить текст вручную.",
+  "components.messages.MessageBubble.openActions": "Действия с сообщением",
   "components.messages.MessageBubble.kopirovat_649f5a88": "Копировать",
   "components.messages.MessageBubble.kopirovat_tekst_3a304b34": "Копировать текст",
   "components.messages.MessageBubble.otmena_udaleniya_soobscheniya_5b6b0d34": "Отмена удаления сообщения",

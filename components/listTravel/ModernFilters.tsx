@@ -143,6 +143,7 @@ export type FilterGroupOptionSlot = (props: {
 
 interface ModernFiltersProps {
   renderGroupOptions?: FilterGroupOptionSlot;
+  presetContent?: React.ReactNode;
   initialViewportWidth?: number;
   useSharedWebFilters?: boolean;
   filterGroups: FilterGroup[];
@@ -181,6 +182,7 @@ interface ModernFiltersProps {
 
 const ModernFilters: React.FC<ModernFiltersProps> = memo(({
   renderGroupOptions,
+  presetContent,
   initialViewportWidth,
   useSharedWebFilters = false,
   filterGroups,
@@ -546,6 +548,7 @@ const ModernFilters: React.FC<ModernFiltersProps> = memo(({
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
       >
+        {presetContent}
         {groupsWithoutSort.map((group, index) => {
           if (loadingGroupIndex >= 0 && index > loadingGroupIndex) return null;
           const isExpanded = expandedGroups.has(group.key);

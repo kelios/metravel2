@@ -9,11 +9,15 @@ import { translate } from '@/i18n'
 import { formatInteger } from '@/i18n/format'
 import type { RevealGame } from '../types'
 import { REVEAL_ORDER, REVEAL_TILES, gameRevealPenalty, gameRevealStars } from '../rules'
-import { GameResult, HostPrompt, ShowAnswerButton, useGameKit, useGameTurn } from '../GameProvider'
+import { GameResult, HostPrompt, ShowAnswerButton, useGameKit, useGameTurn, useKitField, useKitNumberSet } from '../GameProvider'
+
+export type RevealDraft = { opened: readonly number[]; wrong: readonly number[] }
 
 type Props = {
   game: RevealGame
   onComplete: () => void
+  initialDraft?: RevealDraft
+  onDraftChange?: (draft: RevealDraft) => void
 }
 
 const GRID = 3
@@ -25,44 +29,67 @@ const STARS = [1, 2, 3] as const
  * Нажатие на плитку растапливает её; неверный вариант растапливает ещё одну.
  * Чем меньше открыто к разгадке, тем больше снежинок (1–3).
  */
-function Reveal({ game, onComplete }: Props) {
-  const { styles, t, prefix, paper, cover } = useGameKit()
-  const [opened, setOpened] = useState<ReadonlySet<number>>(() => new Set([REVEAL_ORDER[0]]))
-  const [wrong, setWrong] = useState<ReadonlySet<number>>(() => new Set())
+function Reveal({ game, onComplete, initialDraft, onDraftChange }: Props) {
+  const { styles, t, prefix, paper, cover, turn } = useGameKit()
+  const [opened, setOpened] = useKitNumberSet('opened', initialDraft ? [...initialDraft.opened] : [REVEAL_ORDER[0]])
+  const [wrong, setWrong] = useKitNumberSet('wrong', initialDraft ? [...initialDraft.wrong] : [])
   const { locked, host, answer } = useGameTurn(wrong.size)
-  const [solvedWith, setSolvedWith] = useState<number | null>(null)
-  const [choicesShown, setChoicesShown] = useState(false)
+  const [solvedWith, setSolvedWith] = useKitField<number | null>('solvedWith', null)
+  const [choicesShown, setChoicesShown] = useKitField('choicesShown', false)
   const [imageFailed, setImageFailed] = useState(false)
+  const openedRef = useRef(opened)
+  const wrongRef = useRef(wrong)
   const completed = useRef(false)
   const solved = solvedWith !== null
 
   const melt = useCallback((tile: number) => {
     if (locked) return
+    if (onDraftChange) {
+      if (openedRef.current.has(tile)) return
+      const next = new Set(openedRef.current).add(tile)
+      openedRef.current = next
+      setOpened(next)
+      onDraftChange({ opened: [...next], wrong: [...wrongRef.current] })
+      return
+    }
     setOpened((previous) => {
       if (previous.has(tile)) return previous
       const next = new Set(previous)
       next.add(tile)
       return next
     })
-  }, [locked])
+  }, [locked, onDraftChange, setOpened])
 
   const guess = useCallback(
     (index: number) => {
-      if (solved || wrong.has(index) || !answer(index === game.answer)) return
+      if (solved || (onDraftChange ? wrongRef.current : wrong).has(index) || !answer(index === game.answer)) return
       if (index === game.answer) {
-        setSolvedWith(opened.size)
+        setSolvedWith(onDraftChange ? openedRef.current.size : opened.size)
         if (!completed.current) {
           completed.current = true
           onComplete()
         }
         return
       }
-      setWrong((previous) => new Set(previous).add(index))
-      setOpened((previous) => gameRevealPenalty(previous))
+      if (onDraftChange) {
+        const nextWrong = new Set(wrongRef.current).add(index)
+        const nextOpened = gameRevealPenalty(openedRef.current)
+        wrongRef.current = nextWrong
+        openedRef.current = nextOpened
+        setWrong(nextWrong)
+        setOpened(nextOpened)
+        onDraftChange({ opened: [...nextOpened], wrong: [...nextWrong] })
+      } else {
+        setWrong((previous) => new Set(previous).add(index))
+        setOpened((previous) => gameRevealPenalty(previous))
+      }
     },
-    [answer, game.answer, onComplete, opened.size, solved, wrong],
+    [answer, game.answer, onComplete, onDraftChange, opened.size, solved, wrong, setOpened, setSolvedWith, setWrong],
   )
 
+  // Mini-game photo alt may describe visible clues, never give the actual answer.
+  const norm=(value:string)=>value.normalize('NFKC').toLocaleLowerCase()
+  const neutralAlt=turn&&game.options.some(option=>norm(game.alt).includes(norm(option)))?translate('gamesStatic:miniRevealNeutralAlt'):game.alt
   const stars = solvedWith === null ? 0 : gameRevealStars(solvedWith)
 
   return (
@@ -73,7 +100,7 @@ function Reveal({ game, onComplete }: Props) {
         <View style={local.frame} testID={`${prefix}-reveal-frame`}>
           <ImageCardMedia
             src={game.image}
-            alt={game.alt}
+            alt={neutralAlt}
             fit="cover"
             borderRadius={DESIGN_TOKENS.radii.md}
             style={local.image}

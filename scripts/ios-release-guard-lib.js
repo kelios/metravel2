@@ -109,6 +109,23 @@ const LOCALIZED_PURPOSE_STRINGS = Object.freeze({
   },
 });
 
+// Keep the permission inventory exact. These are separately audited, non-sensitive
+// InfoPlist.strings keys for the three static home-screen shortcuts (#4534).
+const LOCALIZED_SHORTCUT_STRINGS = Object.freeze({
+  ru: { 'Поиск': 'Поиск', 'Карта': 'Карта', 'Хочу поехать': 'Хочу поехать' },
+  be: { 'Поиск': 'Пошук', 'Карта': 'Карта', 'Хочу поехать': 'Хачу паехаць' },
+  uk: { 'Поиск': 'Пошук', 'Карта': 'Карта', 'Хочу поехать': 'Хочу поїхати' },
+  pl: { 'Поиск': 'Szukaj', 'Карта': 'Mapa', 'Хочу поехать': 'Chcę pojechać' },
+  en: { 'Поиск': 'Search', 'Карта': 'Map', 'Хочу поехать': 'I want to go' },
+});
+const EXPECTED_HOME_SHORTCUTS = [
+  ['search', 'Поиск', 'Search'], ['map', 'Карта', 'Location'], ['favorites', 'Хочу поехать', 'Favorite'],
+].map(([route, title, icon]) => ({
+  UIApplicationShortcutItemType: `by.metravel.app.${route}`,
+  UIApplicationShortcutItemTitle: title,
+  UIApplicationShortcutItemIconType: `UIApplicationShortcutIconType${icon}`,
+}));
+
 const IOS_PRIVACY_DATA = Object.freeze({
   NSPrivacyCollectedDataTypeName: true,
   NSPrivacyCollectedDataTypeEmailAddress: true,
@@ -700,6 +717,7 @@ function validateIosRelease(root = process.cwd(), options = {}) {
   let appDelegate;
   let questFullMap;
   let questFullMapNative;
+  let questNativeMapPng;
   let facebookNativeButton;
   try {
     project = read(root, 'ios/metravel.xcodeproj/project.pbxproj');
@@ -723,6 +741,7 @@ function validateIosRelease(root = process.cwd(), options = {}) {
     appDelegate = read(root, 'ios/metravel/AppDelegate.swift');
     questFullMap = read(root, 'components/quests/QuestFullMap.tsx');
     questFullMapNative = read(root, 'components/quests/QuestFullMap.native.tsx');
+    questNativeMapPng = read(root, 'components/quests/questNativeMapPng.native.ts');
     facebookNativeButton = read(root, 'components/auth/FacebookSignInButton.native.tsx');
     appIconContents = readJson(
       root,
@@ -1334,7 +1353,11 @@ function validateIosRelease(root = process.cwd(), options = {}) {
       );
     }
   }
-  for (const [locale, expectedStrings] of Object.entries(LOCALIZED_PURPOSE_STRINGS)) {
+  if (!jsonEqual(infoConfig.UIApplicationShortcutItems, EXPECTED_HOME_SHORTCUTS)) {
+    fail('IOS_HOME_SHORTCUTS', 'home-screen shortcuts must match the three audited app routes');
+  }
+  for (const [locale, expectedPurposeStrings] of Object.entries(LOCALIZED_PURPOSE_STRINGS)) {
+    const expectedStrings = { ...expectedPurposeStrings, ...LOCALIZED_SHORTCUT_STRINGS[locale] };
     const parsedStrings = parseInfoPlistStrings(localizedPurposeSources[locale]);
     if (!parsedStrings ||
         !jsonEqual(Object.keys(parsedStrings).sort(), Object.keys(expectedStrings).sort()) ||
@@ -1402,9 +1425,10 @@ function validateIosRelease(root = process.cwd(), options = {}) {
       count(project, /PrivacyInfo\.xcprivacy in Resources/g) !== 2) {
     fail('IOS_PRIVACY_RESOURCES', 'app and active SDK privacy resources must be bundled by Xcode');
   }
-  const questPngExports = [questFullMap, questFullMapNative].map(source => source.match(
-    /const shareAsPNG[\s\S]*?const resolveRoutedTrackForExport/
-  )?.[0] || '');
+  // Scan both map entrypoints and the native PNG writer as complete modules.
+  // Function-neighbour regexes silently stopped scanning after export refactoring.
+  // PNG export must remain a cache-file/share-only path, not photo-library access.
+  const questPngExports = [questFullMap, questFullMapNative, questNativeMapPng];
   if (questPngExports.some(source => /expo-media-library|requestPermissionsAsync/.test(source))) {
     fail('IOS_PHOTO_LIBRARY_ADD_SCOPE', 'unavailable quest PNG export must not request photo-library access');
   }

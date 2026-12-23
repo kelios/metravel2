@@ -16,7 +16,7 @@ module.exports = [
             lng: 42.7050,
             duration_min: 150,
             difficulty: 'medium',
-            tags: ['legend', 'history', 'citywalk', 'culture', 'architecture'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'culture', 'architecture'],
             pet_friendly: true,
         },
         storage_key: 'quest_kutaisi_golden_age_v1',

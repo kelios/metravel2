@@ -60,3 +60,30 @@ it('resumes an early finale without changing the order, cursor or score', () => 
   expect(advanceWalkRound(exhausted, 'resume', 5)).toBe(exhausted)
   expect(advanceWalkRound(reachedGoal, 'resume', 1)).toBe(reachedGoal)
 })
+
+
+it('undoes only the last skipped card and completes it once without changing the order or score prematurely', () => {
+  const initial = startWalkRound(5)
+  const skipped = advanceWalkRound(initial, 'skip', 5)
+  expect(skipped.completed).toBe(0)
+  const restored = restoreWalkRound(JSON.parse(JSON.stringify(skipped)), 5, 5)!
+  const back = advanceWalkRound(restored, 'undoSkip', 5)
+  expect(back).toEqual(initial)
+  expect(advanceWalkRound(back, 'undoSkip', 5)).toBe(back)
+  const completed = advanceWalkRound(back, 'complete', 5)
+  expect(completed.completed).toBe(1)
+  const next = advanceWalkRound(completed, 'skip', 5)
+  const undoneNext = advanceWalkRound(next, 'undoSkip', 5)
+  expect(undoneNext.completed).toBe(1)
+  expect(undoneNext.order).toEqual(initial.order)
+  expect(advanceWalkRound(undoneNext, 'complete', 5).completed).toBe(2)
+})
+it('allows undo after exhausting the deck but never infers a skip from a legacy or invalid snapshot', () => {
+  const skipped = advanceWalkRound(startWalkRound(1), 'skip', 5)
+  expect(skipped.phase).toBe('finale')
+  expect(advanceWalkRound(skipped, 'undoSkip', 5)).toMatchObject({ phase: 'cards', cursor: 0, completed: 0 })
+  const { undoableSkip: _legacyOmitted, ...legacy } = skipped
+  const restored = restoreWalkRound(legacy, 1, 5)!
+  expect(advanceWalkRound(restored, 'undoSkip', 5)).toBe(restored)
+  expect(restoreWalkRound({ ...skipped, completed: 1 }, 1, 5)).toBeNull()
+})

@@ -16,7 +16,7 @@ module.exports = [
             lng: 17.02998,
             duration_min: 100,
             difficulty: 'easy',
-            tags: ['halloween', 'mystic', 'legend', 'history', 'citywalk', 'architecture'],
+            tags: ['first-visit', 'halloween', 'mystic', 'legend', 'history', 'citywalk', 'architecture'],
             pet_friendly: true,
         },
         storage_key: 'quest_wroclaw_sinner_bell_v1',

@@ -18,6 +18,7 @@ const sentEvents: unknown[][] = []
 const queuedEvents: unknown[][] = []
 // The quest card uses the same hook, so impressions are kept per key.
 const impressions = new Map<string, { node?: unknown; fire: () => void }>()
+const mockFetchArticleLabels = jest.fn()
 
 beforeAll(() => {
   jest.resetModules()
@@ -30,6 +31,7 @@ beforeAll(() => {
         : React.createElement('a', { ...props, href, onClick }, children)
     } }))
   jest.doMock('@expo/vector-icons/Feather', () => () => null)
+  jest.doMock('@/api/questArticleLabels', () => ({ fetchQuestArticleCityLabels: (...args: unknown[]) => mockFetchArticleLabels(...args) }))
   jest.doMock('@/hooks/useTheme', () => ({ useThemedColors: () => require('@/constants/designSystem').getThemedColors(false) }))
   jest.doMock('@/hooks/useResponsive', () => ({ useBreakpoints: () => ({ isMobile: width < 768, isPhone: width < 480, isSmallPhone: width < 375 }) }))
   jest.doMock('@/hooks/useTrackedImpression', () => ({
@@ -104,6 +106,42 @@ it.each([390, 768, 1440])('hydrates the selected real card and related nav at %s
   } finally {
     await act(async () => root?.unmount())
     container.remove()
+  }
+})
+
+it('enriches only exact selected cards in a non-RU document and exposes source fallback (#4628)', async () => {
+  const { createRoot } = require('react-dom/client')
+  const { QueryClient, QueryClientProvider } = require('@tanstack/react-query')
+  const { waitFor } = require('@testing-library/dom')
+  const { i18n } = require('@/i18n')
+  const previousFlag = process.env.EXPO_PUBLIC_QUEST_LOCALE_HUBS
+  process.env.EXPO_PUBLIC_QUEST_LOCALE_HUBS = 'true'
+  await i18n.changeLanguage('pl')
+  const client = new QueryClient()
+  const container = document.createElement('div')
+  document.body.appendChild(container)
+  const root = createRoot(container)
+  const source = graph as Record<string, any>
+  const selected = source.quests[0]
+  const two = { ...source, quests: [selected, { ...selected, quest: { ...selected.quest, id: 99, quest_id: 'other-fixture', title: 'Русский оригинал' } }] }
+  mockFetchArticleLabels.mockReset().mockResolvedValue([{ numericId: 17, questId: 'fixture-city-walk', cityId: '7', title: 'Polska trasa', cityName: 'Miasto', locale: 'pl' }])
+  try {
+    await act(async () => { root.render(createElement(QueryClientProvider, { client }, createElement(SelectedLinks, { travel: { id: 42 }, styles: {}, graph: two }))) })
+    await waitFor(() => expect([...container.querySelectorAll('a')].map(node => node.getAttribute('href'))).toEqual([
+      '/pl/quests/7/fixture-city-walk', '/quests/7/other-fixture', '/travels/related',
+    ]))
+    expect(container.textContent).toContain('Polska trasa')
+    expect(container.textContent).toContain('Русский оригинал')
+    expect(container.textContent).toContain('Rosyjski oryginał')
+    expect(mockFetchArticleLabels).toHaveBeenCalledTimes(1)
+    expect(mockFetchArticleLabels).toHaveBeenCalledWith(7, 'pl', expect.anything())
+  } finally {
+    await act(async () => root.unmount())
+    client.clear()
+    container.remove()
+    await i18n.changeLanguage('ru')
+    if (previousFlag === undefined) delete process.env.EXPO_PUBLIC_QUEST_LOCALE_HUBS
+    else process.env.EXPO_PUBLIC_QUEST_LOCALE_HUBS = previousFlag
   }
 })
 
@@ -194,4 +232,27 @@ it('retains the available SSR graph through a parent update while its real selec
     await act(async () => { finishGraphImport({ default: SelectedLinks }); await graphImport; root?.unmount() })
     container.remove()
   }
+})
+
+it('#4799 preserves graph rank but excludes canonical editorial duplicates and keeps uncertain candidates', () => {
+  const travel = { id: 42, rich_text: { description: { safe_html: `
+    <p><a href="https://www.metravel.by/travels/related/?utm_source=article&amp;x=1#h">Editorial <strong>route</strong></a></p>
+    <p><a href="https://external.example/travels/replacement">External same path</a></p>
+    <details><summary>More</summary><a href="/travels/disclosed">Inside collapsed section</a></details>
+    <p><a href="/travel/editor">Edit route</a><a href="/travels/empty"></a></p>
+    <a href="/travels/hidden" style="display:none">Hidden link</a>
+    <!-- <a href="/travels/comment">Comment</a> -->
+  `, plain_text: '' } } }
+  const names = ['related', 'replacement', 'disclosed', 'editor', 'empty', 'hidden', 'comment']
+  const next = { ...graph, related: names.map(name => ({ path: `/travels/${name}`, name })) }
+  const container = document.createElement('div')
+  container.innerHTML = renderToString(createElement(SelectedLinks, { travel, styles: {}, graph: next }))
+  expect([...container.querySelectorAll('nav[data-travel-related-links] a')].map(a => a.getAttribute('href')))
+    .toEqual(names.slice(1).map(name => `/travels/${name}`))
+  container.innerHTML = renderToString(createElement(SelectedLinks, { travel, styles: {}, graph }))
+  expect(container.querySelector('nav[data-travel-related-links]')).toBeNull()
+  expect(container.querySelector('[data-testid="quest-for-city-section"]')).not.toBeNull()
+  // Do not infer editorial availability from the unsanitized legacy field.
+  container.innerHTML = renderToString(createElement(SelectedLinks, { travel: { id: 42, description: travel.rich_text.description.safe_html }, styles: {}, graph }))
+  expect(container.querySelector('nav[data-travel-related-links] a')?.getAttribute('href')).toBe('/travels/related')
 })

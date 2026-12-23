@@ -31,11 +31,15 @@ const hasSameRenderedTravelSnapshot = (prev: Travel, next: Travel) => {
         p.travel_image_thumb_small_url === n.travel_image_thumb_small_url &&
         p.media?.cover === n.media?.cover &&
         p.name === n.name &&
+        p.content_locale === n.content_locale &&
+        p.content_updated_at === n.content_updated_at &&
         p.year === n.year &&
         p.monthName === n.monthName &&
         p.month === n.month &&
         p.companions === n.companions &&
         p.number_days === n.number_days &&
+        p.content_locale === n.content_locale &&
+        p.has_verified_track === n.has_verified_track &&
         p.countryName === n.countryName &&
         p.userName === n.userName &&
         p.countUnicIpView === n.countUnicIpView &&
@@ -99,6 +103,7 @@ type RenderTravelItemProps = {
     mediaLoading?: 'lazy' | 'eager';
     resultsReturnPath?: string | null;
     nameCardActions?: boolean;
+    showAuthoredLocale?: boolean;
 };
 
 type TravelListItemCompatProps = React.ComponentProps<typeof TravelListItem> & {
@@ -134,6 +139,7 @@ function RenderTravelItem({
                                mediaLoading,
                                resultsReturnPath = null,
                                nameCardActions = false,
+                               showAuthoredLocale = false,
                           }: RenderTravelItemProps) {
 
     const cardWidthNumber = useMemo(() => {
@@ -188,6 +194,7 @@ function RenderTravelItem({
                 imageHeight={imageHeight}
                 resultsReturnPath={resultsReturnPath}
                 nameCardActions={nameCardActions}
+                showAuthoredLocale={showAuthoredLocale}
                 gridColumns={gridColumns}
                 hideAuthor={hideAuthor}
                 reserveMetadata={reserveMetadata}
@@ -236,6 +243,7 @@ function areEqual(prev: RenderTravelItemProps, next: RenderTravelItemProps) {
     // этого сравнения href карточки держит выдачу первого кадра.
     if (prev.resultsReturnPath !== next.resultsReturnPath) return false;
     if (prev.nameCardActions !== next.nameCardActions) return false;
+    if (prev.showAuthoredLocale !== next.showAuthoredLocale) return false;
 
     return true;
 }

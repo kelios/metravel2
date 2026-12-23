@@ -22,7 +22,7 @@ module.exports = [
             lng: 30.2040,
             duration_min: 90,
             difficulty: 'easy',
-            tags: ['history', 'citywalk', 'culture', 'art', 'street-art'],
+            tags: ['city-event', 'history', 'citywalk', 'culture', 'art'],
             pet_friendly: true,
         },
         storage_key: 'quest_vitebsk_avangard_v1',

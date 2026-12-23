@@ -17,7 +17,7 @@ module.exports = [
             lng: 55.300721,
             duration_min: 120,
             difficulty: 'easy',
-            tags: ['history', 'story', 'citywalk', 'architecture', 'culture', 'urbanism', 'sea'],
+            tags: ['first-visit', 'history', 'story', 'citywalk', 'architecture', 'culture', 'urbanism', 'sea'],
         },
         storage_key: 'quest_dubai_al_fahidi_creek_v1',
         intro: {

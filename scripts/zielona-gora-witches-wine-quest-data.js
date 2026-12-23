@@ -19,7 +19,7 @@ module.exports = [
             lng: 15.50423,
             duration_min: 110,
             difficulty: 'easy',
-            tags: ['halloween', 'mystic', 'legend', 'history', 'citywalk', 'wine', 'tower', 'sculpture'],
+            tags: ['first-visit', 'halloween', 'mystic', 'legend', 'history', 'citywalk', 'wine', 'tower', 'sculpture'],
             pet_friendly: true,
         },
         storage_key: 'quest_zielona_gora_witches_wine_v1',

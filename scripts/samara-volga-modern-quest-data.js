@@ -8,7 +8,7 @@ module.exports = [
             lng: 50.083953,
             duration_min: 80,
             difficulty: 'easy',
-            tags: ['public-walk', 'story', 'history', 'architecture', 'culture', 'art', 'sculpture', 'river'],
+            tags: ['first-visit', 'public-walk', 'story', 'history', 'architecture', 'culture', 'art', 'sculpture', 'river'],
         },
         storage_key: 'quest_samara_volga_modern_v1',
         intro: {

@@ -57,6 +57,27 @@ describe('advent illustration preparation', () => {
     expect(images).toHaveLength(1)
   })
 
+  it('credits a year card only on successful download or share/copy, never on cancellation', async () => {
+    const onSuccess = jest.fn()
+    const { result } = await renderHook(() => useAdventCardShare({ ...params, kind: 'year', onSuccess }))
+    await finish(images[0])
+    await waitFor(() => expect(result.current.status).toBe('idle'))
+    mockShare.mockResolvedValueOnce('cancelled')
+    await act(async () => { await result.current.share() })
+    expect(onSuccess).not.toHaveBeenCalled()
+    mockDownload.mockReturnValueOnce(false)
+    await act(async () => { await result.current.download() })
+    expect(onSuccess).not.toHaveBeenCalled()
+    await act(async () => { await result.current.download() })
+    expect(onSuccess).toHaveBeenCalledTimes(1)
+    mockShare.mockResolvedValueOnce('copied')
+    await act(async () => { await result.current.share() })
+    expect(onSuccess).toHaveBeenCalledTimes(2)
+    mockShare.mockResolvedValueOnce('shared')
+    await act(async () => { await result.current.share() })
+    expect(onSuccess).toHaveBeenCalledTimes(3)
+  })
+
   it('can still share a link after an image failure and retries the image for download', async () => {
     const { result } = await renderHook(() => useAdventCardShare({ ...params, artwork: 'rail' }))
     await finish(images[0], false)

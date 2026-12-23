@@ -2,12 +2,14 @@ import React, { useCallback, useMemo, useRef, useState } from 'react'
 import { type ScrollViewInstance, type ViewInstance, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 
+import Chip from '@/components/ui/Chip'
+import Button from '@/components/ui/Button'
 import ActionListSheet from '@/components/ui/ActionListSheet'
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme'
 import { useTranslation } from '@/i18n/LocaleProvider'
 import { formatInteger } from '@/i18n/format'
 
-import type { QuestRouteModel, QuestRouteRow } from './questRouteModel'
+import {filterQuestRouteRows,type QuestRouteFilter,type QuestRouteModel,type QuestRouteRow} from './questRouteModel'
 import { QUEST_NAV_FINALE_TEST_ID, QuestStepMarker } from './questWizardNavigation'
 import QuestContentText from './QuestContentText'
 
@@ -34,7 +36,18 @@ export default function QuestRouteStrip({ model, onGoToStep, onShowFinale, conte
   const colors = useThemedColors()
   const styles = useMemo(() => createStyles(colors), [colors])
   const [sheetOpen, setSheetOpen] = useState(false)
+  const [filter,setFilter]=useState<QuestRouteFilter>('all')
+  const rows=useMemo(()=>filterQuestRouteRows(model.rows,filter),[model.rows,filter])
+  const hiddenCurrent=model.rows.some(row=>row.kind==='point'&&row.visual.state==='current'&&!rows.some(visible=>visible.key===row.key))
+  const noPoints=filter!=='all'&&!rows.some(row=>row.kind==='point')
+  const filters:readonly {key:QuestRouteFilter;label:string}[]=[
+    {key:'all',label:t('quests:components.quests.questRoute.filterAll')},
+    {key:'remaining',label:t('quests:components.quests.questRoute.filterRemaining')},
+    {key:'postponed',label:t('quests:components.quests.questRoute.filterPostponed')},
+    {key:'optional',label:t('quests:components.quests.questRoute.filterOptional')},
+  ]
   const changeSheetOpen = useCallback((open: boolean) => {
+    if(open)setFilter('all')
     setSheetOpen(open)
     onSheetOpenChange?.(open)
   }, [onSheetOpenChange])
@@ -130,8 +143,17 @@ export default function QuestRouteStrip({ model, onGoToStep, onShowFinale, conte
       ) : routeButton}
 
       <ActionListSheet visible={sheetOpen} onClose={close} title={t('quests:components.quests.questRoute.title')}>
+        <View style={styles.filters} testID="quest-route-filters">
+          {filters.map(item=><Chip key={item.key} label={item.label} selected={filter===item.key}
+            testID={`quest-route-filter-${item.key}`} webPressableProps={{'aria-pressed':filter===item.key}} onPress={()=>setFilter(item.key)}/>)}
+        </View>
+        {hiddenCurrent&&<View style={styles.filterNotice}>
+          <Text style={styles.rowDetail} accessibilityLiveRegion="polite">{t('quests:components.quests.questRoute.filterCurrentHidden')}</Text>
+          <Button size="sm" variant="outline" label={t('quests:components.quests.questRoute.filterAll')} onPress={()=>setFilter('all')} testID="quest-route-show-current"/>
+        </View>}
+        {noPoints&&<Text style={styles.rowDetail} accessibilityLiveRegion="polite" testID="quest-route-filter-empty">{t('quests:components.quests.questRoute.filterEmpty')}</Text>}
         <ScrollView ref={sheetScrollRef} style={styles.sheetBody} testID="quest-route-sheet">
-          {model.rows.map((row) => (
+          {rows.map((row) => (
             <Pressable
               key={row.key}
               testID={row.kind === 'finale' ? QUEST_NAV_FINALE_TEST_ID : `quest-route-row-${row.key}`}
@@ -196,7 +218,9 @@ const createStyles = (colors: ThemedColors) =>
     segment: { flex: 1, height: 6, borderRadius: 3 },
     // Необязательная точка — короче по высоте: роль видна формой, не только цветом.
     segmentOptional: { height: 3, borderRadius: 1.5 },
-    sheetBody: { flexGrow: 0 },
+    filters:{flexDirection:'row',flexWrap:'wrap',gap:4,paddingBottom:8},
+    filterNotice:{gap:4,paddingBottom:6},
+    sheetBody: { flexGrow: 0,flexShrink:1 },
     row: {
       minHeight: QUEST_ROUTE_ROW_MIN_HEIGHT,
       flexDirection: 'row',

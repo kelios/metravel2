@@ -1,4 +1,4 @@
-import { memo, useCallback, useRef, useState } from 'react'
+import { memo, useCallback, useRef } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 
@@ -7,7 +7,7 @@ import ButtonGroup from '@/components/ui/ButtonGroup'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { formatInteger } from '@/i18n/format'
 import type { TrueFalseGame } from '../types'
-import { GameResult, HostPrompt, ShowAnswerButton, useGameKit, useGameTurn } from '../GameProvider'
+import { GameResult, HostPrompt, ShowAnswerButton, useGameKit, useGameTurn, useKitField } from '../GameProvider'
 
 type Props = {
   game: TrueFalseGame
@@ -20,11 +20,12 @@ type Props = {
  */
 function TrueFalse({ game, onComplete }: Props) {
   const { styles, t, prefix, paper } = useGameKit()
-  const [index, setIndex] = useState(0)
-  const { host, locked, answer: accept, advance } = useGameTurn(index)
-  const [answer, setAnswer] = useState<boolean | null>(null)
-  const [score, setScore] = useState(0)
-  const [finished, setFinished] = useState(false)
+  const [index, setIndex] = useKitField('index', 0)
+  const [answer, setAnswer] = useKitField<boolean | null>('answer', null)
+  const { host, locked, answer: accept, advance } = useGameTurn(index, answer !== null)
+  const [,setAnswers]=useKitField<(boolean|null)[]>('answers',[])
+  const [score, setScore] = useKitField('score', 0)
+  const [finished, setFinished] = useKitField('finished', false)
   const completed = useRef(false)
   const item = game.items[index]
 
@@ -32,9 +33,10 @@ function TrueFalse({ game, onComplete }: Props) {
     (value: boolean) => {
       if (!item || answer !== null || !accept(value === item.isTrue)) return
       setAnswer(value)
+      if(!host)setAnswers(previous=>Array.from({length:index+1},(_,i)=>i===index?value:previous[i]??null))
       if (value === item.isTrue) setScore((previous) => previous + 1)
     },
-    [accept, answer, item],
+    [accept, answer, item, host,index,setAnswer,setAnswers,setScore],
   )
 
   const next = useCallback(() => {
@@ -50,7 +52,7 @@ function TrueFalse({ game, onComplete }: Props) {
       completed.current = true
       onComplete()
     }
-  }, [advance, answer, game.items.length, index, locked, onComplete])
+  }, [advance, answer, game.items.length, index, locked, onComplete,setAnswer,setFinished,setIndex])
 
   if (finished) {
     return (

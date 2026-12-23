@@ -2,6 +2,7 @@ import { TextDecoder as NodeTextDecoder, TextEncoder as NodeTextEncoder } from '
 
 import { ASK_HISTORY_TEXT_LIMIT, AskError, HttpAskClient, askErrorFromResponse, createAskClient, parseAskSseEvent } from '@/api/aiAssist/askProvider'
 import type { AiHistoryItem } from '@/api/aiAssist/types'
+import { applyAskEvent, createAskStreamState, finishAskStream } from '@/api/aiAssist/askStreamState'
 
 const sse = (...events: Array<[string, Record<string, unknown>]>): string =>
   events.map(([name, data]) => `event: ${name}\ndata: ${JSON.stringify(data)}\n\n`).join('')
@@ -181,6 +182,50 @@ describe('aiAssist провайдер ask (#2884)', () => {
       done: { status: 'done', reason: null, strikes: null, strikesToBlock: null, removedLinks: 1, fallback: false, relabeled: 0, droppedDescriptions: 0, ungroundedNumbers: 0, usage: { prompt_tokens: 100, completion_tokens: 20, ttft_ms: 50, tokens_per_s: 40 }, remaining: 19, turnId: null },
     })
     expect(cancel).toHaveBeenCalled()
+  })
+
+  it('reduces accepted events without transport or callback side effects, and preserves EOF/terminal semantics', () => {
+    const initial = createAskStreamState()
+    const invalid = parseAskSseEvent('event: text\ndata: {broken')
+    const unknown = parseAskSseEvent('event: ping\ndata: {}')
+    expect(applyAskEvent(initial, invalid).state).toBe(initial)
+    expect(applyAskEvent(initial, unknown).effect).toEqual({ kind: 'none' })
+    const event = (name: string, value: Record<string, unknown>) => parseAskSseEvent(sse([name, value]))
+    const first = applyAskEvent(initial, event('sources', { sources: [sourcePayload, {
+      type: 'trail', group: 'world', source_id: 'Q123', title: 'Synthetic trail', url: 'https://example.test/trail', attribution: 'Fixture',
+    }], world_layer_url: 'https://example.test/layer' }))
+    expect(first.effect.kind).toBe('sources')
+    expect(finishAskStream(first.state)).toMatchObject({ world: [{ source_id: 'Q123' }], worldLayerUrl: 'https://example.test/layer', done: { status: 'unavailable' } })
+    const replaced = applyAskEvent(first.state, event('sources', { sources: [] }))
+    expect(finishAskStream(replaced.state)).not.toHaveProperty('worldLayerUrl')
+    expect(finishAskStream(replaced.state)).not.toHaveProperty('world')
+    expect(initial.sources).toEqual([])
+    expect(first.state.world).toHaveLength(1)
+    const text1 = applyAskEvent(replaced.state, event('text', { text: 'first part' }))
+    const text2 = applyAskEvent(text1.state, event('text', { text: 'replacement' }))
+    expect(text2.effect).toEqual({ kind: 'text', text: 'replacement' })
+    expect(finishAskStream(text2.state)).toMatchObject({ text: 'replacement', done: { status: 'unavailable' } })
+    const terminal = applyAskEvent(text2.state, event('done', { status: 'done', turn_id: 'fixture' }))
+    const ignored = applyAskEvent(terminal.state, event('text', { text: 'late' }))
+    expect(ignored.state).toBe(terminal.state)
+    expect(ignored.effect).toEqual({ kind: 'none' })
+    expect(applyAskEvent(terminal.state, event('done', { status: 'error' })).state).toBe(terminal.state)
+    expect(finishAskStream(terminal.state)).toMatchObject({ text: 'replacement', done: { status: 'done', turnId: 'fixture' } })
+  })
+
+  it('keeps transport callback ordering and ignores late events in the buffered response', async () => {
+    const fetchImpl = jest.fn(async () => makeResponse({ text: sse(
+      ['sources', { sources: [sourcePayload] }], ['text', { text: 'one' }], ['text', { text: 'two' }],
+      ['done', { status: 'done' }], ['text', { text: 'late' }],
+    ) }))
+    const seen: string[] = []
+    const result = await createAskClient('', { fetchImpl: fetchImpl as unknown as typeof fetch }).ask({
+      question: 'fixture', locale: 'ru', history: [],
+      onSources: () => { seen.push('sources') }, onText: text => { seen.push(text) },
+    })
+    expect(seen).toEqual(['sources', 'one', 'two'])
+    expect(result.text).toBe('two')
+    expect(fetchImpl).toHaveBeenCalledTimes(1)
   })
 
   it('история длиннее серверного потолка обрезается до ASK_HISTORY_TEXT_LIMIT, а не получает 400', async () => {

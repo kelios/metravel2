@@ -5,6 +5,7 @@ import React, { useMemo } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 
+import Button from '@/components/ui/Button';
 import TripStatusBadge from '@/components/trips/TripStatusBadge';
 import type { TripApplication } from '@/api/publicTrips';
 import { useAuthedQuerySettled } from '@/hooks/useAuthedQuerySettled';
@@ -39,8 +40,17 @@ function MyApplicationsList() {
   const applications = data ?? [];
   if (applications.length === 0) {
     return (
-      <Text style={styles.empty} testID="my-applications-empty">
-        {i18nT('trips:components.trips.MyApplicationsList.vy_esche_ne_podavali_zayavok_naydite_poezdku_466710bc')}</Text>
+      <View style={styles.wrap} testID="my-applications-empty">
+        <Text style={styles.empty}>
+          {i18nT('trips:components.trips.MyApplicationsList.vy_esche_ne_podavali_zayavok_naydite_poezdku_466710bc')}
+        </Text>
+        <Button
+          label={i18nT('trips:components.trips.MyCreatedTripsList.nayti_poezdku_4bd445a5')}
+          variant="outline"
+          onPress={() => router.push('/trips')}
+          testID="my-applications-find"
+        />
+      </View>
     );
   }
 

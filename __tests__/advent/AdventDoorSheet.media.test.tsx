@@ -30,6 +30,7 @@ const sheet = (door: AdventDoorView) => <AdventDoorSheet door={door} isAuthentic
 describe('account-only Advent tasks (#4075)', () => {
   it.each([
     [2, false], [2, true], [4, false], [4, true],
+    [14, false], [14, true], [19, false], [19, true],
   ] as const)('shows the notice on door %i only for a guest (signed in: %s)', async (day, isAuthenticated) => {
     const door = doorWithImage(undefined, day);
     const screen = await render(<AdventDoorSheet door={door} isAuthenticated={isAuthenticated}
@@ -40,6 +41,8 @@ describe('account-only Advent tasks (#4075)', () => {
       expect(notice).toBeNull();
     } else {
       expect(notice).toBeTruthy();
+      expect(screen.getByText(door.gift.title)).toBeTruthy();
+      expect(screen.getByText(door.gift.text)).toBeTruthy();
       const children = section.children;
       expect(children.indexOf(notice!)).toBeLessThan(children.indexOf(screen.getByText(door.task.text)));
     }

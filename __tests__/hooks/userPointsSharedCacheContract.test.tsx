@@ -16,8 +16,9 @@ jest.mock('@/api/miscOptimized', () => ({
 const OWNER = '7';
 
 jest.mock('@/stores/authStore', () => {
-  const getState = () => ({ isAuthenticated: true, userId: OWNER });
+  const getState = () => ({ authReady: true, isAuthenticated: true, userId: OWNER });
   return {
+    getAuthSessionGeneration: () => 1,
     useAuthStore: Object.assign((selector: (state: ReturnType<typeof getState>) => unknown) =>
       selector(getState()), { getState }),
   };
@@ -88,7 +89,7 @@ describe('общий кэш userPointsAll = пины одним запросом
     const toggle = await renderToggleFor(450);
     await waitFor(() => expect(toggle.result.current.isSaved).toBe(true));
     expect(mockedApi.getAllPins).toHaveBeenCalledTimes(1);
-    expect(mockedApi.getAllPins).toHaveBeenCalledWith();
+    expect(mockedApi.getAllPins).toHaveBeenCalledWith(undefined, expect.any(Function));
   });
 
   it('созданная через ♥ точка ложится в коллекцию пином и видна экрану', async () => {
@@ -103,7 +104,11 @@ describe('общий кэш userPointsAll = пины одним запросом
       categoryIds: ['7'],
       notes: 'длинная заметка, которой в пине быть не должно',
     } as unknown as ImportedPoint;
-    mockedApi.createPoint.mockResolvedValue(created);
+    mockedApi.createPoint.mockImplementationOnce(async (_payload, beforeFetch) => {
+      expect(beforeFetch).toEqual(expect.any(Function));
+      beforeFetch!();
+      return created;
+    });
 
     const screen = await renderPointsScreen();
     await waitFor(() => expect(screen.result.current.points).toHaveLength(PINS.length));
@@ -114,6 +119,8 @@ describe('общий кэш userPointsAll = пины одним запросом
       await toggle.result.current.createPoint({ latitude: 55.5, longitude: 25.5 });
     });
 
+    expect(mockedApi.createPoint).toHaveBeenCalledTimes(1);
+    expect(mockedApi.createPoint).toHaveBeenCalledWith({ latitude: 55.5, longitude: 25.5 }, expect.any(Function));
     await waitFor(() => expect(screen.result.current.points).toHaveLength(PINS.length + 1));
     const stored = (queryClient.getQueryData(queryKeys.userPointsAll(OWNER)) as UserPointPin[]).find((p) => p.id === 9001);
     // Пин: восемь ключей контракта (#3185 — name), без заметок и адреса.

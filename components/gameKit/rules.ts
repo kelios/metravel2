@@ -140,6 +140,14 @@ export function gameEstimateClamp(question: Pick<EstimateQuestion, 'min' | 'max'
 }
 
 /** Снежинки за ответ: ошибка до 5 % размаха — 3, до 15 % — 2, дальше — 1. */
+/** Exact integer entry: reject rather than silently round a submitted guess. */
+export function gameEstimateInput(question: Pick<EstimateQuestion, 'min' | 'max' | 'step'>, raw: string): number | null {
+  if (!/^-?\d+$/.test(raw)) return null
+  const value = Number(raw)
+  if (!Number.isSafeInteger(value) || value < question.min || value > question.max || (value - question.min) % question.step !== 0) return null
+  return value
+}
+
 export function gameEstimateStars(question: Pick<EstimateQuestion, 'min' | 'max' | 'answer'>, value: number): 1 | 2 | 3 {
   const share = Math.abs(value - question.answer) / (question.max - question.min)
   if (share <= 0.05) return 3

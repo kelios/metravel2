@@ -1,4 +1,6 @@
 import type { RoutePoint, ValidationResult } from '@/types/route';
+import { isBelarusByCoords } from './geoBelarus';
+import { formatDistanceMeters } from './distanceCalculator';
 import { CoordinateConverter } from './coordinateConverter';
 import { translate as i18nT } from '@/i18n'
 import { formatInteger } from '@/i18n/format'
@@ -61,8 +63,10 @@ export class RouteValidator {
 
     if (totalDistance > this.MAX_DISTANCE) {
       errors.push(
-        `Маршрут слишком длинный (${CoordinateConverter.formatDistance(totalDistance)}). ` +
-        `Максимум: ${CoordinateConverter.formatDistance(this.MAX_DISTANCE)}`
+        i18nT('shared:utils.routeValidator.routeTooLong', {
+          distance: CoordinateConverter.formatDistance(totalDistance),
+          maximum: formatDistanceMeters(this.MAX_DISTANCE),
+        })
       );
     }
 
@@ -77,8 +81,9 @@ export class RouteValidator {
       warnings.push(i18nT('shared:utils.routeValidator.bolshoe_kolichestvo_tochek_mozhet_uvelichit__0276fba8'));
     }
 
-    // Check for points crossing country borders (simplified check for Belarus)
-    if (this.crossesBelarusBorder(points)) {
+    // Only waypoint membership against the existing simplified country contour.
+    // No claim about the actual routed path, legal crossing or border status.
+    if (this.hasMixedBelarusWaypoints(points)) {
       warnings.push(i18nT('shared:utils.routeValidator.marshrut_mozhet_peresekat_granitsu_belarusi_d4c365cc'));
     }
 
@@ -123,33 +128,15 @@ export class RouteValidator {
     };
   }
 
-  /**
-   * Simplified check if route crosses Belarus border
-   * Belarus approximate bounds: 51.3-56.2°N, 23.2-32.8°E
-   */
-  private static crossesBelarusBorder(points: RoutePoint[]): boolean {
-    const BELARUS_BOUNDS = {
-      north: 56.2,
-      south: 51.3,
-      east: 32.8,
-      west: 23.2,
-    };
-
+  private static hasMixedBelarusWaypoints(points: RoutePoint[]): boolean {
+    if (points.some(point => !CoordinateConverter.isValid(point.coordinates))) return false;
     let hasInside = false;
     let hasOutside = false;
-
-    for (const point of points) {
-      const isInside = CoordinateConverter.isInBounds(
-        point.coordinates,
-        BELARUS_BOUNDS
-      );
-
-      if (isInside) hasInside = true;
+    for (const { coordinates } of points) {
+      if (isBelarusByCoords(coordinates.lat, coordinates.lng)) hasInside = true;
       else hasOutside = true;
-
       if (hasInside && hasOutside) return true;
     }
-
     return false;
   }
 

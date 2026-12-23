@@ -1,4 +1,5 @@
 export const messagesGenerated1 = {
+  "components.messages.ChatView.inputLimit": "{{remaining}} of {{limit}} remaining",
   "app.tabs.messages.dlya_dostupa_k_soobscheniyam_neobhodimo_avto_df1d2208": "You must be logged in to access messages.",
   "app.tabs.messages.lichnye_soobscheniya_18511fc1": "Personal messages",
   "app.tabs.messages.polzovatel_3baf520c": "User",
@@ -11,6 +12,7 @@ export const messagesGenerated1 = {
   "components.messages.ChatView.nazad_k_spisku_dialogov_292f1be1": "Back to list of dialogues",
   "components.messages.ChatView.otpravit_soobschenie_a91ab20b": "Send message",
   "components.messages.ChatView.pole_vvoda_soobscheniya_ad55b6dc": "Message input field",
+  "components.messages.ChatView.historyLoadFailed": "Could not load message history.",
   "components.messages.ChatView.failedDraft": "Unsent draft. Retry sending or discard it before sending the next message.",
   "components.messages.ChatView.retryFailedDraft": "Retry sending",
   "components.messages.ChatView.discardFailedDraft": "Discard unsent draft",
@@ -18,6 +20,9 @@ export const messagesGenerated1 = {
   "components.messages.ChatView.segodnya_df282097": "Today",
   "components.messages.ChatView.udalit_dialog_a1169aef": "Delete dialogue",
   "components.messages.ChatView.vchera_c41c414f": "Yesterday",
+  "components.messages.MessageBubble.copySucceeded": "Text copied",
+  "components.messages.MessageBubble.copyFailed": "Could not copy. Try selecting the text manually.",
+  "components.messages.MessageBubble.openActions": "Message actions",
   "components.messages.MessageBubble.kopirovat_649f5a88": "Copy",
   "components.messages.MessageBubble.kopirovat_tekst_3a304b34": "Copy text",
   "components.messages.MessageBubble.otmena_udaleniya_soobscheniya_5b6b0d34": "Cancel deletion of a message",

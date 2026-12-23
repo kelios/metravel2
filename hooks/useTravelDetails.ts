@@ -21,6 +21,7 @@ import {
 import { loadTravelOfflineAdapter } from '@/services/offline/loadTravelOfflineAdapter';
 import { normalizeTravelRouteSegment } from '@/utils/travelRouteSegment';
 import { useTravelLoaderPayload } from '@/components/travel/details/travelLoaderData';
+import { waitForTravelBootstrap } from '@/utils/travelPreloadWait';
 
 export interface UseTravelDetailsReturn {
   travel: Travel | undefined;
@@ -55,9 +56,6 @@ type TravelPreloadWindow = Window & typeof globalThis & {
   __metravelTravelPreloadTargetPath?: string;
 };
 
-const PRELOAD_WAIT_TIMEOUT_MS = 500;
-const PRELOAD_BOOTSTRAP_READY_TIMEOUT_MS = 350;
-const PRELOAD_POLL_INTERVAL_MS = 25;
 const useClientLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 const subscribeToHydration = () => () => {};
 const getClientHydrationSnapshot = () => true;
@@ -199,111 +197,24 @@ async function waitForTravelPreload(
   slug: string,
   isId: boolean,
   idNum: number,
-  options: { skipPolling?: boolean } = {},
+  options: { skipPolling?: boolean; signal?: AbortSignal } = {},
 ): Promise<Travel | undefined> {
   if (Platform.OS !== 'web' || typeof window === 'undefined') return undefined;
   const win = window as TravelPreloadWindow;
-  const consumeForQuery = () => consumePreloadedTravel(slug, isId, idNum, {
-    allowDirectApiIncomplete: true,
+  const result = await waitForTravelBootstrap({
+    read: () => consumePreloadedTravel(slug, isId, idNum, { allowDirectApiIncomplete: true }),
+    isTarget: () => isInitialPreloadTarget(slug, isId, idNum),
+    getFlags: () => ({
+      scriptLoaded: Boolean(win.__metravelTravelPreloadScriptLoaded),
+      pending: Boolean(win.__metravelTravelPreloadPending),
+      promise: win.__metravelTravelPreloadPromise,
+    }),
+    ...options,
   });
-
-  const immediate = consumeForQuery();
-  if (immediate) return immediate;
-
-  // The hook read a sufficient preload synchronously at setup time (initialData).
-  // Either React Query already committed it, or the render-time effect consumed it.
-  // Re-entering the polling/Promise.race wait here cannot recover anything new for
-  // this slug — it would only add dead time before falling back to fetch. Skip it.
-  if (options.skipPolling) return undefined;
-
-  // On a client-side SPA navigation the preload bootstrap (app/+html.tsx) never
-  // re-runs — it only ever targets the initial document URL, and the global
-  // __metravelTravelPreloadScriptLoaded flag stays sticky-true after that first
-  // load. That defeats the bail-out below (it requires !scriptLoaded), so every
-  // in-app navigation used to block on the *stale* preload promise from the
-  // first page. On slow networks that dead time ate into the request timeout and
-  // surfaced as a stuck/blank or "не удалось загрузить" article page. If the slug
-  // we're resolving now isn't the initially preloaded one, there is nothing to
-  // wait for — fetch immediately.
-  if (!isInitialPreloadTarget(slug, isId, idNum)) {
-    return undefined;
+  if (options.signal?.aborted || (result.state === 'failed' && result.reason === 'aborted')) {
+    throw Object.assign(new Error('Travel preload aborted'), {name:'AbortError'});
   }
-
-  let scriptLoaded = Boolean(win.__metravelTravelPreloadScriptLoaded);
-  // The preload script is appended only during the initial direct load of a
-  // /travels/* URL (and sets __metravelTravelPreloadScriptLoaded synchronously
-  // before React hydrates). On a client-side SPA navigation (from search,
-  // collections, etc.) it never runs, so there is nothing to wait for. Bailing
-  // out here avoids a wasteful ~1s block on every in-app navigation — that dead
-  // time previously pushed slow networks toward the request timeout and produced
-  // a sticky "не удалось загрузить" error that only a full reload could clear.
-  if (
-    !scriptLoaded &&
-    !win.__metravelTravelPreloadPending &&
-    !win.__metravelTravelPreloadPromise
-  ) {
-    return undefined;
-  }
-
-  if (!scriptLoaded) {
-    const scriptDeadline = Date.now() + PRELOAD_WAIT_TIMEOUT_MS;
-    while (Date.now() < scriptDeadline) {
-      scriptLoaded = Boolean(win.__metravelTravelPreloadScriptLoaded);
-      if (scriptLoaded || win.__metravelTravelPreloadPending || win.__metravelTravelPreloadPromise) break;
-      await new Promise((resolve) => setTimeout(resolve, PRELOAD_POLL_INTERVAL_MS));
-    }
-  }
-
-  if (scriptLoaded) {
-    const bootstrapDeadline = Date.now() + PRELOAD_BOOTSTRAP_READY_TIMEOUT_MS;
-    while (Date.now() < bootstrapDeadline) {
-      const retry = consumeForQuery();
-      if (retry) return retry;
-
-      const pendingBootstrap = Boolean(win.__metravelTravelPreloadPending);
-      const bootstrapPromise = win.__metravelTravelPreloadPromise;
-      if (pendingBootstrap || (bootstrapPromise && typeof bootstrapPromise.then === 'function')) {
-        try {
-          await Promise.race([
-            bootstrapPromise,
-            new Promise((resolve) => setTimeout(resolve, PRELOAD_WAIT_TIMEOUT_MS)),
-          ]);
-        } catch {
-          // noop
-        }
-        return consumeForQuery();
-      }
-
-      await new Promise((resolve) => setTimeout(resolve, PRELOAD_POLL_INTERVAL_MS));
-    }
-  }
-
-  const pending = Boolean(win.__metravelTravelPreloadPending);
-  const promise = win.__metravelTravelPreloadPromise;
-  if (!pending && !promise) return undefined;
-
-  const start = Date.now();
-
-  if (promise && typeof promise.then === 'function') {
-    try {
-      await Promise.race([
-        promise,
-        new Promise((resolve) => setTimeout(resolve, PRELOAD_WAIT_TIMEOUT_MS)),
-      ]);
-    } catch {
-      // noop
-    }
-    return consumeForQuery();
-  }
-
-  while (Date.now() - start < PRELOAD_WAIT_TIMEOUT_MS) {
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    const retry = consumeForQuery();
-    if (retry) return retry;
-    if (!win.__metravelTravelPreloadPending) break;
-  }
-
-  return consumeForQuery();
+  return result.state === 'ready' ? result.data : undefined;
 }
 
 export function useTravelDetails(): UseTravelDetailsReturn {
@@ -386,6 +297,7 @@ export function useTravelDetails(): UseTravelDetailsReturn {
       if (!preloadMediaPartial) {
         const preloaded = await waitForTravelPreload(normalizedSlug, isId, idNum, {
           skipPolling: Boolean(initialPreloadedTravel),
+          signal,
         });
         if (preloaded) return preloaded;
       }

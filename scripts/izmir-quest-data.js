@@ -17,7 +17,7 @@ module.exports = [
             lng: 27.1335,
             duration_min: 120,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'citywalk', 'architecture', 'sculpture', 'religion', 'food', 'sea'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'architecture', 'sculpture', 'religion', 'food', 'sea'],
         },
         storage_key: 'quest_izmir_kemeralti_clock_v1',
         intro: {

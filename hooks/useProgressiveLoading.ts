@@ -7,6 +7,7 @@
 
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { Platform } from 'react-native';
+import { observeProgressiveTarget } from '@/utils/progressiveObserverPool';
 
 export interface ProgressiveLoadConfig {
   priority: 'immediate' | 'high' | 'normal' | 'low';
@@ -25,7 +26,7 @@ export interface ProgressiveLoadConfig {
 // On web deferred content waits for viewport proximity or a short fallback timer.
 export function useProgressiveLoad(config: ProgressiveLoadConfig) {
   const enabled = config.enabled !== false;
-  const observerRef = useRef<IntersectionObserver | null>(null);
+  const observerRef = useRef<(() => void) | null>(null);
   const [element, setElement] = useState<Element | null>(null);
   const [shouldLoad, setShouldLoad] = useState(
     Platform.OS !== 'web'
@@ -45,7 +46,7 @@ export function useProgressiveLoad(config: ProgressiveLoadConfig) {
   useEffect(() => {
     if (!enabled) {
       setShouldLoad(false);
-      observerRef.current?.disconnect();
+      observerRef.current?.();
       observerRef.current = null;
       return;
     }
@@ -90,30 +91,18 @@ export function useProgressiveLoad(config: ProgressiveLoadConfig) {
       };
     }
 
-    const observer = new window.IntersectionObserver(
-      (entries) => {
-        const entry = entries[0];
-        if (!entry) return;
-        if (entry.isIntersecting || entry.intersectionRatio > 0) {
-          setShouldLoad(true);
-        }
-      },
-      {
-        root: null,
-        rootMargin: config.rootMargin ?? '0px',
-        threshold: config.threshold ?? 0,
-      },
-    );
-
-    observer.observe(element);
-    observerRef.current = observer;
+    const release = observeProgressiveTarget(window.IntersectionObserver, element, {
+      rootMargin: config.rootMargin ?? '0px',
+      threshold: config.threshold ?? 0,
+    }, entry => {
+      if (entry.isIntersecting || entry.intersectionRatio > 0) setShouldLoad(true);
+    });
+    observerRef.current = release;
 
     return () => {
       if (fallbackTimer) clearTimeout(fallbackTimer);
-      observer.disconnect();
-      if (observerRef.current === observer) {
-        observerRef.current = null;
-      }
+      release();
+      if (observerRef.current === release) observerRef.current = null;
     };
   }, [
     config.disableFallbackOnWeb,
@@ -127,7 +116,7 @@ export function useProgressiveLoad(config: ProgressiveLoadConfig) {
 
   useEffect(() => {
     if (!shouldLoad) return;
-    observerRef.current?.disconnect();
+    observerRef.current?.();
     observerRef.current = null;
   }, [shouldLoad]);
 

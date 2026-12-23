@@ -30,6 +30,7 @@
  * определение, что у скана `quest:scan-step-numbering`.
  */
 
+const { patchFreshnessProblems } = require('./writeFreshness')
 const fs = require('fs')
 const path = require('path')
 
@@ -162,16 +163,10 @@ function verifyTitleNumberGate({ locale, rawSteps, source, statusRow, accepted, 
     }
   }
 
-  // (б) устаревшие шаги = шаги патча
-  const staleNow = accepted.steps.filter((step) => step.stale === true).map((step) => step.step_id)
-  const stale = [...new Set([...(statusRow.stale_step_ids || []), ...staleNow])].sort((a, b) => a - b)
-  const expected = [...patchSteps.keys()].filter((id) => acceptedById.has(id)).sort((a, b) => a - b)
-  if (stale.join(',') !== expected.join(',')) {
-    problems.push(`б: устаревшие шаги [${stale.join(', ')}] ≠ шаги патча [${expected.join(', ')}]`)
-  }
-  if ((statusRow.missing_step_ids || []).length) problems.push(`б: в переводе нет шагов [${statusRow.missing_step_ids.join(', ')}]`)
-  if (statusRow.finale === 'missing' || statusRow.finale === 'stale') problems.push(`б: финал перевода ${statusRow.finale}`)
-  else if (accepted.finale && accepted.finale.stale === true) problems.push('б: финал перевода stale')
+  // (б) актуальность общей записи: только шаги принятого патча.
+  problems.push(...patchFreshnessProblems({
+    accepted, statusRow, source, expected: [...patchSteps.keys()].filter((id) => acceptedById.has(id)),
+  }))
 
   // (в) diff — только срезанный префикс с номером источника
   problems.push(...plan.human.map((id) => `в: шаг ${id}: ручной перевод (origin: human) с номером — правит человек`))

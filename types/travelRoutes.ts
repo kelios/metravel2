@@ -31,6 +31,8 @@ export interface TravelRouteUploadInput {
 export interface ParsedRoutePoint {
   coord: string;
   elevation?: number | null;
+  /** Original timestamp of a recorded KML gx:Track sample, when supplied. */
+  recordedAt?: string;
   /** Explicit recording segment boundary before this point. */
   gapBefore?: boolean;
 }

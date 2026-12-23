@@ -13,7 +13,7 @@ module.exports = [
             lng: 37.618612,
             duration_min: 180,
             difficulty: 'easy',
-            tags: ['citywalk', 'legend', 'history', 'architecture', 'culture', 'unesco'],
+            tags: ['first-visit', 'citywalk', 'legend', 'history', 'architecture', 'culture', 'unesco'],
             pet_friendly: false,
         },
         storage_key: 'quest_moscow_kremlin_legends_v1',

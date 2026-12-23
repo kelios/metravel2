@@ -184,6 +184,28 @@ describe('planned trip payload carries the end date', () => {
     startPoint: null,
   }
 
+  it.each(['car', 'foot', 'bike', 'public', 'mixed'] as const)('keeps common create/update payload parity for %s plus operation-specific fields', async transport => {
+    mockPost.mockResolvedValueOnce(dto() as never)
+    mockPatch.mockResolvedValueOnce(dto() as never)
+    await createTrip({ ...createInput, transport, visibility: 'private', endDate: undefined })
+    await updatePlannedTrip({
+      ...createInput, transport, visibility: 'private', tripId: 4242, endDate: null, coverUrl: null,
+    })
+    const [, createBody] = mockPost.mock.calls[0] as [string, Record<string, unknown>]
+    const [, updateBody] = mockPatch.mock.calls[0] as [string, Record<string, unknown>]
+    expect(createBody).toMatchObject({
+      status: 'planned', start_point_name: '', start_lat: null, start_lng: null, create_telegram_group: false,
+      end_date: null, is_public: false,
+    })
+    expect(createBody).not.toHaveProperty('cover_url')
+    expect(updateBody).toHaveProperty('cover_url', null)
+    for (const key of ['status', 'start_point_name', 'start_lat', 'start_lng', 'create_telegram_group']) {
+      expect(updateBody).not.toHaveProperty(key)
+    }
+    const { cover_url: _cover, ...common } = updateBody
+    expect(createBody).toMatchObject(common)
+  })
+
   it('sends end_date on create', async () => {
     mockPost.mockResolvedValueOnce(dto({ end_date: '2026-10-04T12:00:00+02:00' }) as never)
 

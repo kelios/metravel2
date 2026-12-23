@@ -14,6 +14,18 @@ import type { TripGearItem } from '@/api/plannedTripsGear'
 const mockUsePlannedTrip = jest.fn()
 const mockUseTripGear = jest.fn()
 
+// The real gear access hook now validates the committed numeric organizer and
+// settled credential lifetime, not a stale isOwner flag from the trip DTO.
+let mockOwner: string | null = '1'
+const mockAuthState = () => ({ userId: mockOwner, authReady: true, isAuthenticated: mockOwner !== null })
+jest.mock('@/stores/authStore', () => ({
+  useAuthStore: Object.assign((select: (state: ReturnType<typeof mockAuthState>) => unknown) => select(mockAuthState()), {
+    getState: () => mockAuthState(), subscribe: () => () => {},
+  }),
+  getAuthSessionGeneration: () => 1,
+}))
+jest.mock('@/utils/authTokenStore', () => ({ getSessionWriteMark: () => 1, subscribeSessionWriteMark: () => () => {} }))
+
 jest.mock('expo-router', () => ({
   useFocusEffect: (cb: () => void | (() => void)) => require('react').useEffect(cb, [cb]),
   useLocalSearchParams: () => ({ id: '8001' }),
@@ -34,6 +46,7 @@ jest.mock('@/hooks/useTripGearApi', () => ({
   useAddTripGearItem: () => ({ mutate: jest.fn(), error: null, isPending: false }),
   useApplyTripGearTemplate: () => ({ mutate: jest.fn(), error: null, isPending: false, isSuccess: false, data: undefined }),
   useUpdateTripGearItem: () => ({ mutate: jest.fn(), error: null, isPending: false }),
+  useEditTripGearItem: () => ({ mutate: jest.fn(), error: null, isPending: false }),
   useDeleteTripGearItem: () => ({ mutate: jest.fn(), error: null, isPending: false }),
 }))
 
@@ -56,7 +69,7 @@ const gearItem: TripGearItem = {
   sortOrder: 0,
 }
 
-const trip = {
+const trip: PlannedTrip = {
   id: 8001,
   slug: '8001',
   title: 'Mullerthal Trail',
@@ -83,7 +96,7 @@ const trip = {
   isOwner: true,
   myRsvp: 'going',
   createdAt: '2026-09-06T10:00:00.000Z',
-} as unknown as PlannedTrip
+}
 
 const renderScreen = async () => {
   const PlannedTripScreen = require('@/app/(tabs)/trips/plan/[id]').default
@@ -92,6 +105,7 @@ const renderScreen = async () => {
 
 beforeEach(() => {
   jest.clearAllMocks()
+  mockOwner = '1'
   mockUsePlannedTrip.mockReturnValue({ data: trip, isLoading: false, isError: false })
   mockUseTripGear.mockReturnValue({
     data: [gearItem],
@@ -112,12 +126,23 @@ describe('PlannedTripScreen — чеклист снаряжения (#1839)', ()
   })
 
   it('показывает чеклист во вкладке «Ещё»', async () => {
-    const { getByTestId } = await renderScreen()
+    const { getByTestId, findByTestId } = await renderScreen()
 
     await fireEvent.press(getByTestId('trip-plan-tab-more'))
 
     expect(getByTestId('trip-plan-panel-more')).toBeTruthy()
-    expect(getByTestId('trip-gear-checklist')).toBeTruthy()
+    expect(await findByTestId('trip-gear-checklist')).toBeTruthy()
     expect(getByTestId('trip-gear-item-1')).toBeTruthy()
+    expect(mockUseTripGear).toHaveBeenCalledWith(8001, true, expect.objectContaining({ owner: '1', cacheKey: expect.any(String) }))
+  })
+
+  it.each([null, '2'])('keeps stale organizer gear hidden for guest or another owner (%s)', async (owner) => {
+    mockOwner = owner
+    const { getByTestId, queryByTestId } = await renderScreen()
+    await fireEvent.press(getByTestId('trip-plan-tab-more'))
+    expect(getByTestId('trip-plan-panel-more')).toBeTruthy()
+    expect(queryByTestId('trip-gear-checklist')).toBeNull()
+    expect(queryByTestId('trip-gear-item-1')).toBeNull()
+    expect(mockUseTripGear).not.toHaveBeenCalledWith(8001, true, expect.anything())
   })
 })

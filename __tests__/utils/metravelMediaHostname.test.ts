@@ -14,7 +14,8 @@ const imagePath = '/travel-description-image/540/description/photo.webp'
 const image = (src: string) => `<p><img src="${src}" /></p>`
 const source = (html: string) => new URL(html.match(/<img\b[^>]*src="([^"]+)"/i)![1].replace(/&amp;/g, '&'))
 const consumerFiles = [
-  'utils/printImageUrl.ts',
+  // #5074: print/PDF now delegate their exact media policy to this adapter.
+  'utils/printMediaHost.ts',
   'utils/sanitizeRichText.ts',
   // #3408: построитель адресов тела статьи вынесен из htmlTransform.ts.
   'components/travel/stableContent/articleBodyImageUrls.ts',
@@ -151,6 +152,18 @@ describe('shared exact media-host classification (#2332)', () => {
     expect(rich.protocol).toBe('https:') // Existing external mixed-content upgrade.
     expect(rich.searchParams.has('w')).toBe(false)
     expect(prepareStableContentHtml(image(url))).not.toContain('srcset=')
+  })
+
+  it.each(['utils/printImageUrl.ts', 'services/pdf-export/TravelDataTransformer.ts', 'services/pdf-export/utils/htmlUtils.ts'])('%s uses the shared print/PDF predicate', file => {
+    const text = readFileSync(path.resolve(file), 'utf8')
+    const parsed = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)
+    let imported = false, called = false
+    const visit = (node: ts.Node) => {
+      if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier) && node.moduleSpecifier.text === '@/utils/printMediaHost') imported = true
+      if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'isFirstPartyPrintMediaHost') called = true
+      ts.forEachChild(node, visit)
+    }
+    visit(parsed); expect(imported && called).toBe(true)
   })
 
   it('accepts hostname only, not origins, ports, paths or trailing whitespace', () => {

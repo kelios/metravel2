@@ -8,6 +8,7 @@ import {
   buildQuestLocaleHubPath, getQuestLocaleRouteParserScript, parseQuestLocaleHubRoute, parseQuestUrlLocale,
 } from '@/utils/questLocaleRouting'
 import { areQuestLocaleHubsPublished, localizeQuestCatalogHref } from '@/utils/questLocaleHubs'
+import { questCardHref } from '@/utils/questCardLocaleHref'
 import { normalizeBottomDockActivePath } from '@/components/layout/bottomDockItemDefs'
 import { getHeaderActivePath } from '@/components/layout/customHeaderModel'
 import { isTopLevelSectionPath } from '@/components/layout/topLevelSections'
@@ -55,10 +56,23 @@ describe('quest locale hubs (#3217)', () => {
     expect(localizeQuestCatalogHref('/map', 'en')).toBe('/map')
   })
 
+  it.each(['en', 'pl', 'be', 'uk'] as const)('uses only explicitly served %s details for home links (#4627)', locale => {
+    const quest = { cityId: '21', id: 'walk', servedLocales: [locale] }
+    publishHubs(true)
+    expect(questCardHref(quest, locale)).toBe(`/${locale}/quests/21/walk`)
+    expect(questCardHref({ cityId: '21', id: 'walk' }, locale)).toBe('/quests/21/walk')
+    expect(questCardHref({ ...quest, servedLocales: ['ru'] }, locale)).toBe('/quests/21/walk')
+    expect(questCardHref({ ...quest, id: 'undefined' }, locale)).toBeNull()
+    expect(questCardHref(quest, 'ru')).toBe('/quests/21/walk')
+    publishHubs(false)
+    expect(questCardHref(quest, locale)).toBe('/quests/21/walk')
+  })
+
   it('never publishes hub links in the native app', () => {
     process.env.EXPO_PUBLIC_QUEST_LOCALE_HUBS = 'true'
     Object.defineProperty(Platform, 'OS', { configurable: true, get: () => 'ios' })
     expect(localizeQuestCatalogHref('/quests', 'en')).toBe('/quests')
+    expect(questCardHref({ cityId: '21', id: 'walk', servedLocales: ['en'] }, 'en')).toBe('/quests/21/walk')
   })
 
   it('marks translated quest pages as the «Quests» section in dock and header', () => {

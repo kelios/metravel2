@@ -18,7 +18,7 @@ module.exports = [
             lng: 26.1275,
             duration_min: 45,
             difficulty: 'easy',
-            tags: ['history', 'legend', 'citywalk', 'architecture', 'nature'],
+            tags: ['first-visit', 'history', 'legend', 'citywalk', 'architecture', 'nature'],
             pet_friendly: true,
         },
         storage_key: 'quest_gervyaty_kostel_v1',

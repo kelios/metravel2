@@ -18,7 +18,7 @@ module.exports = [
             lng: 106.922891,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['music', 'culture', 'history', 'citywalk', 'sculpture', 'public-art-walk', 'story'],
+            tags: ['for-locals', 'music', 'culture', 'history', 'citywalk', 'sculpture', 'public-art-walk', 'story'],
             pet_friendly: false,
         },
         storage_key: 'quest_ulan_bator_song_monuments_v1',

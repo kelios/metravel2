@@ -34,6 +34,8 @@ type Props = {
   savedSelfcheckAnswers?: readonly number[]
   alreadyCompleted?: boolean
   storyEndingKey?: string
+  yearCardDraftKey?: string
+  unfinishedDraftKey?: string
 }
 
 /**
@@ -41,7 +43,7 @@ type Props = {
  * `task.game` сюда. Неизвестный вид (новее клиента) — `null`, и лист ведёт
  * задание по `task.type`, как старые сборки.
  */
-function AdventGameTask({ game, xp, guest = false, onComplete, onOpenLink, day, share, selfcheckDraftKey, savedSelfcheckAnswers, alreadyCompleted, storyEndingKey }: Props) {
+function AdventGameTask({ game, xp, guest = false, onComplete, onOpenLink, day, share, selfcheckDraftKey, savedSelfcheckAnswers, alreadyCompleted, storyEndingKey, yearCardDraftKey, unfinishedDraftKey }: Props) {
   switch (game.kind) {
     case 'selfcheck':
       return (
@@ -61,13 +63,13 @@ function AdventGameTask({ game, xp, guest = false, onComplete, onOpenLink, day, 
     case 'match':
       return <AdventMatchTask game={game} xp={xp} onComplete={onComplete} />
     case 'pick':
-      return <AdventPickTask game={game} xp={xp} onComplete={onComplete} />
+      return <AdventPickTask game={game} xp={xp} onComplete={onComplete} draftKey={unfinishedDraftKey} />
     case 'fortune':
       return <AdventFortuneTask game={game} seed={`${share.year}:${day}`} xp={xp} guest={guest} onComplete={onComplete} share={share} />
     case 'wishlist':
       return <AdventWishlistTask game={game} onOpenLink={onOpenLink} />
     case 'reveal':
-      return <AdventRevealTask game={game} xp={xp} guest={guest} onComplete={onComplete} />
+      return <AdventRevealTask game={game} xp={xp} guest={guest} onComplete={onComplete} draftKey={unfinishedDraftKey} />
     case 'bracket':
       return <AdventBracketTask game={game} xp={xp} guest={guest} onComplete={onComplete} onOpenLink={onOpenLink} />
     case 'story':
@@ -85,7 +87,7 @@ function AdventGameTask({ game, xp, guest = false, onComplete, onOpenLink, day, 
     case 'oddone':
       return <AdventOddOneTask game={game} xp={xp} guest={guest} onComplete={onComplete} />
     case 'yearcard':
-      return <AdventYearCardTask game={game} xp={xp} guest={guest} onComplete={onComplete} onOpenLink={onOpenLink} share={share} />
+      return <AdventYearCardTask key={yearCardDraftKey} game={game} xp={xp} guest={guest} onComplete={onComplete} onOpenLink={onOpenLink} share={share} draftKey={yearCardDraftKey} alreadyCompleted={alreadyCompleted} />
     case 'yearshare':
       return <AdventYearShareTask xp={xp} onComplete={onComplete} share={share} />
     case 'scratch':

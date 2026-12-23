@@ -6,6 +6,8 @@
  * для iOS и Android) в чистый модуль: проекция payload и резолв выбора — это
  * контракт моста, который проверяется unit-тестами без WebView и симулятора.
  */
+import { parseRouteCoordinate } from '@/utils/routeCoordinate';
+import { nearestWorldLongitude } from '@/utils/circularLongitude';
 import type { MapPlaceMarker, MapPlaceRecordLike } from '@/api/mapPlaces';
 
 /**
@@ -19,6 +21,8 @@ export type NativeMarkerPayloadItem = {
   /** Legacy-идентификатор записи: fallback резолва на переходный период. */
   id: string | null;
   coord: string;
+  /** Optional render-only longitude in the nearest Leaflet world. */
+  displayLongitude?: number;
   /** Нужна WebView для зоны кемпинга; полиморфные формы сюда не проходят. */
   categoryName: string;
   /** Число материалов места — WebView может отличить одиночное место от сборного. */
@@ -48,15 +52,22 @@ const readCategoryName = (record: unknown): string => {
  */
 export const toNativeMarkerPayload = <TRecord extends MapPlaceRecordLike>(
   places: readonly MapPlaceMarker<TRecord>[] | null | undefined,
+  displayLongitudeReference?: number,
 ): NativeMarkerPayloadItem[] => {
   if (!Array.isArray(places) || places.length === 0) return [];
-  return places.map((place) => ({
-    placeKey: place?.placeKey ?? '',
-    id: place?.record?.id == null ? null : String(place.record.id),
-    coord: place?.coord || String(place?.record?.coord ?? ''),
-    categoryName: readCategoryName(place?.record),
-    sourceCount: place?.sourceCount ?? 1,
-  }));
+  return places.map((place) => {
+    const coord = place?.coord || String(place?.record?.coord ?? '');
+    const lng = parseRouteCoordinate(coord.split(',')[1]);
+    return {
+      placeKey: place?.placeKey ?? '',
+      id: place?.record?.id == null ? null : String(place.record.id),
+      coord,
+      ...(displayLongitudeReference !== undefined && lng !== null && Math.abs(lng) <= 180
+        ? { displayLongitude: nearestWorldLongitude(lng, displayLongitudeReference) } : {}),
+      categoryName: readCategoryName(place?.record),
+      sourceCount: place?.sourceCount ?? 1,
+    };
+  });
 };
 
 /**

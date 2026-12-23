@@ -71,7 +71,7 @@ export default function PhotoIndexGrid({ images, currentIndex, onSelect, onClose
             style={{display:'flex',flexDirection:'column',alignItems:'stretch',minWidth:0,gap:4,padding:4,textAlign:'left',
               border:`2px solid ${index===currentIndex?colors.primary:colors.border}`,borderRadius:DESIGN_TOKENS.radii.md,
               background:colors.surface,color:colors.text,cursor:'pointer',minHeight:44}}>
-            <ImageCardMedia src={src} width={160} height={96} fit="cover" loading="lazy" alt="" blurBackground={false} style={{width:'100%',maxWidth:160}}/>
+            <ImageCardMedia src={src} width={160} height={96} fit="cover" loading="lazy" alt="" style={{width:'100%',maxWidth:160}}/>
             <span style={{fontWeight:600,fontSize:13}}>{label}</span>
             {caption&&<span style={{fontSize:12,overflowWrap:'anywhere'}}>{caption}</span>}
           </button>

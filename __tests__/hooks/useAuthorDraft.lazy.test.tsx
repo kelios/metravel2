@@ -76,3 +76,26 @@ it('aborts an active request on unmount', async () => {
   expect(signal.aborted).toBe(true)
   await act(async () => { finish({ variants: ['late'], remaining: 2 }); await pending })
 })
+
+it('invalidates an in-flight suggestion on text edit, even if the original text returns',async()=>{
+  let finish!:(value:unknown)=>void;
+  mockRequest.mockReturnValueOnce(new Promise(resolve=>{finish=resolve}));
+  const screen=await renderHook(({text}:{text:string})=>useAuthorDraft(text),{initialProps:{text:'A'}});
+  let pending!:Promise<void>;
+  await act(async()=>{pending=screen.result.current.suggest('title')});
+  await waitFor(()=>expect(mockRequest).toHaveBeenCalledTimes(1));
+  await screen.rerender({text:'B'});
+  expect(screen.result.current.state.status).toBe('stale');
+  expect(mockRequest.mock.calls[0][0].signal.aborted).toBe(true);
+  await screen.rerender({text:'A'});
+  await act(async()=>{finish({variants:['old'],remaining:3});await pending});
+  expect(screen.result.current.state.status).toBe('stale');
+  expect(mockRequest).toHaveBeenCalledTimes(1);
+  mockRequest.mockResolvedValueOnce({variants:['fresh'],remaining:2});
+  await act(async()=>{await screen.result.current.suggest('title')});
+  const revision=screen.result.current.variantRevision;
+  expect(screen.result.current.canApply(revision)).toBe(true);
+  await screen.rerender({text:'C'});
+  expect(screen.result.current.canApply(revision)).toBe(false);
+  expect(screen.result.current.state.status).toBe('stale');
+});

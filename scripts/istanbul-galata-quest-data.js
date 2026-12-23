@@ -18,7 +18,7 @@ module.exports = [
             lng: 28.9742,
             duration_min: 140,
             difficulty: 'medium',
-            tags: ['history', 'citywalk', 'culture', 'architecture', 'legend'],
+            tags: ['first-visit', 'history', 'citywalk', 'culture', 'architecture', 'legend'],
             pet_friendly: true,
         },
         storage_key: 'quest_istanbul_galata_v1',

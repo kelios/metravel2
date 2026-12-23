@@ -155,6 +155,77 @@ describe('OfflineCatalog', () => {
       'atomic',
       expect.objectContaining({ snapshot: { version: 1 } }),
     );
-    setItem.mockRestore();
+    setItem.mockClear();
+  });
+});
+
+describe('confirmed temporary library removal (#4564)', () => {
+  beforeEach(async () => { mockPackages.clear(); await AsyncStorage.clear(); });
+
+  it('removes only matching unpinned non-map copies belonging to the initiating scope', async () => {
+    const catalog = new OfflineCatalog();
+    const now = Date.now();
+    const a = await catalog.save(input('a', { now }));
+    const b = await catalog.save(input('b', { now, authScope: 'user:42' }));
+    const pinned = await catalog.save(input('pinned', { now, pinned: true }));
+    const map = await catalog.save(input('map', { now, type: 'map-region' }));
+    const foreign = await catalog.save(input('foreign', { now, authScope: 'user:7' }));
+    const changed = await catalog.save(input('changed', { now }));
+    await catalog.setPinned(changed.key, true);
+    const newer = await catalog.save(input('newer', { now }));
+    await catalog.save(input('newer', { now: now + 1, snapshot: { changed: true } }));
+    await expect(catalog.removeTemporary([a, b, pinned, map, foreign, changed, newer], 42, () => true)).resolves.toBe(2);
+    expect(mockPackages.has(a.key)).toBe(false);
+    expect(mockPackages.has(b.key)).toBe(false);
+    for (const item of [pinned, map, foreign, changed, newer]) expect(mockPackages.has(item.key)).toBe(true);
+  });
+
+  it('stops before mutation if the originating owner changes while a payload is read', async () => {
+    const catalog = new OfflineCatalog();
+    const item = await catalog.save(input('a', { now: Date.now() }));
+    let checks = 0;
+    await expect(catalog.removeTemporary([item], 42, () => ++checks < 3)).resolves.toBe(0);
+    expect(mockPackages.has(item.key)).toBe(true);
+    expect(await catalog.list()).toEqual([item]);
+  });
+});
+
+describe('temporary clearing atomicity (#4564)', () => {
+  beforeEach(async () => { mockPackages.clear(); await AsyncStorage.clear(); });
+
+  it('keeps the original ready payload if removing the manifest fails', async () => {
+    const catalog = new OfflineCatalog();
+    const item = await catalog.save(input('temporary', { now: Date.now() }));
+    const setItem = jest.spyOn(AsyncStorage, 'setItem');
+    setItem.mockRejectedValueOnce(new Error('manifest failure'));
+    try {
+      await expect(catalog.removeTemporary([item], null, () => true)).rejects.toThrow('manifest failure');
+      expect(await catalog.get(item.key)).toEqual(item);
+      expect(await catalog.read(item.key, null, { markOpened: false })).toEqual({ id: item.key, description: 'saved' });
+    } finally { setItem.mockClear(); }
+  });
+
+  it('fails closed on web even when browser locks exist, because old cached tabs need not cooperate', async () => {
+    const { Platform } = require('react-native');
+    const originalOS = Platform.OS;
+    const oldNavigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+    const request = jest.fn();
+    Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { locks: { request } } });
+    Platform.OS = 'web';
+    try {
+      const catalog = new OfflineCatalog();
+      const item = await catalog.save(input('temporary', { now: Date.now() }));
+      await expect(catalog.removeTemporary([item], null, () => true)).resolves.toBe(0);
+      expect(await catalog.get(item.key)).toEqual(item);
+      expect(mockPackages.has(item.key)).toBe(true);
+      expect(request).not.toHaveBeenCalled();
+      Object.defineProperty(globalThis, 'navigator', { configurable: true, value: {} });
+      await expect(catalog.removeTemporary([item], null, () => true)).resolves.toBe(0);
+      expect(mockPackages.has(item.key)).toBe(true);
+    } finally {
+      Platform.OS = originalOS;
+      if (oldNavigator) Object.defineProperty(globalThis, 'navigator', oldNavigator);
+      else Reflect.deleteProperty(globalThis, 'navigator');
+    }
   });
 });

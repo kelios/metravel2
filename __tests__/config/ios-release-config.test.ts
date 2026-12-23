@@ -94,7 +94,52 @@ function submitRuntimeDirectories(): string[] {
     .sort();
 }
 
-function fixture(changes: FixtureChanges): string {
+// Guard-visible dependency metadata comes from the actual frozen install, but
+// every file is a private copy. Negative Podspec/SDK tests must never mutate
+// the installation under test via shared symbolic links or hard links.
+function copyFixtureDependencyMetadata(tempRoot: string, includeInstalledPods: boolean): void {
+  const copy = (relativePath: string) => {
+    const source = path.join(root, 'node_modules', relativePath);
+    const target = path.join(tempRoot, 'node_modules', relativePath);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.copyFileSync(source, target);
+  };
+  copy('expo/package.json');
+  copy('expo/virtual/env.js');
+  if (!includeInstalledPods) return;
+
+  // Mirror the real package-presence and Podspec-discovery inputs read by
+  // validateIosRelease rather than fabricating a green dependency inventory.
+  const packageJson = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+  const podfileLock = fs.readFileSync(path.join(root, 'ios/Podfile.lock'), 'utf8');
+  const locked = [...podfileLock.matchAll(/:(?:path|podspec): "\.\.\/node_modules\/([^"]+)"/g)]
+    .map(match => {
+      const segments = match[1].split('/');
+      return segments[0].startsWith('@') ? segments.slice(0, 2).join('/') : segments[0];
+    });
+  const packages = new Set([...Object.keys(packageJson.dependencies || {}), ...locked]);
+  for (const name of packages) {
+    const installed = path.join(root, 'node_modules', name);
+    if (!fs.existsSync(installed)) continue;
+    fs.mkdirSync(path.join(tempRoot, 'node_modules', name), { recursive: true });
+    if (fs.existsSync(path.join(installed, 'package.json'))) copy(`${name}/package.json`);
+    for (const segment of ['', 'ios']) {
+      const directory = path.join(installed, segment);
+      if (!fs.existsSync(directory) || !fs.statSync(directory).isDirectory()) continue;
+      for (const file of fs.readdirSync(directory)) {
+        if (file.endsWith('.podspec')) copy(path.join(name, segment, file));
+      }
+    }
+  }
+  for (const file of [
+    'react-native/sdks/hermes-engine/hermes-engine.podspec',
+    'react-native-fbsdk-next/ios/ExpoAdapterFBSDKNext/FacebookAppDelegate.swift',
+  ]) {
+    if (fs.existsSync(path.join(root, 'node_modules', file))) copy(file);
+  }
+}
+
+function fixture(changes: FixtureChanges, options: {includeInstalledPods?: boolean} = {}): string {
   const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'metravel-ios-release-'));
   tempRoots.push(tempRoot);
   const requiredFiles = [
@@ -108,6 +153,7 @@ function fixture(changes: FixtureChanges): string {
     'scripts/ios-submit.sh',
     'scripts/ios-submit-runtime.js',
     'scripts/android-firebase-config.js',
+    'scripts/lib/webOutput.js',
     'assets/images/notification-icon.png',
     'assets/images/icon.png',
     'ios/Podfile.properties.json',
@@ -137,6 +183,7 @@ function fixture(changes: FixtureChanges): string {
     'ios/metravel/Images.xcassets/SplashScreenLogo.imageset/dark_image@3x.png',
     'components/quests/QuestFullMap.tsx',
     'components/quests/QuestFullMap.native.tsx',
+    'components/quests/questNativeMapPng.native.ts',
     'components/auth/FacebookSignInButton.native.tsx',
     ...META_SDK_PATCHES,
   ];
@@ -147,6 +194,7 @@ function fixture(changes: FixtureChanges): string {
     const rewrite = changes[relativePath];
     fs.writeFileSync(target, rewrite ? rewrite(source.toString()) : source);
   }
+  copyFixtureDependencyMetadata(tempRoot, options.includeInstalledPods ?? true);
   return tempRoot;
 }
 
@@ -1067,6 +1115,15 @@ for (const directory of ['node_modules', 'plugins', 'assets', 'ios']) {
     );
   });
 
+  it('fails closed if a localized home shortcut is missing or its route changes', () => {
+    const missing = fixture({
+      'ios/metravel/pl.lproj/InfoPlist.strings': value => value.split('\n').filter(line => !line.includes('"Поиск"')).join('\n'),
+    });
+    expect(validateIosRelease(missing)).toEqual(expect.arrayContaining([expect.objectContaining({ code: 'IOS_PURPOSE_STRINGS_LOCALE' })]));
+    const wrong = fixture({ 'ios/metravel/Info.plist': value => value.replace('by.metravel.app.favorites', 'by.metravel.app.settings') });
+    expect(validateIosRelease(wrong)).toEqual(expect.arrayContaining([expect.objectContaining({ code: 'IOS_HOME_SHORTCUTS' })]));
+  });
+
   it('fails closed when a localized permission purpose is missing', () => {
     const testRoot = fixture({
       'ios/metravel/pl.lproj/InfoPlist.strings': value => value
@@ -1195,8 +1252,7 @@ for (const directory of ['node_modules', 'plugins', 'assets', 'ios']) {
   it('fails closed when Podfile.lock keeps a pod whose package left node_modules', () => {
     // Обратное направление того же расхождения: пакет выпилили из зависимостей,
     // а запись в lock осталась — `pod install` снова разъедет sandbox (#1504).
-    const testRoot = fixture({});
-    fs.mkdirSync(path.join(testRoot, 'node_modules'), { recursive: true });
+    const testRoot = fixture({}, { includeInstalledPods: false });
     expect(validateIosRelease(testRoot)).toEqual(
       expect.arrayContaining([expect.objectContaining({
         code: 'IOS_PODFILE_LOCK_STALE',
@@ -1630,6 +1686,33 @@ for (const directory of ['node_modules', 'plugins', 'assets', 'ios']) {
     );
   });
 
+  it('resolves Expo and the submit runtime against a complete temporary fixture', () => {
+    const testRoot = fixture({});
+    const errors = validateIosRelease(testRoot, { checkLiveAasa: false });
+    for (const code of ['IOS_RESOLVED_EXPO_CONFIG', 'IOS_SUBMIT_RUNTIME_CONFIG', 'IOS_PODFILE_LOCK_STALE', 'IOS_META_SDK_EARLY_INIT']) {
+      expect(errors).not.toEqual(expect.arrayContaining([expect.objectContaining({ code })]));
+    }
+  });
+
+  it('keeps negative native dependency mutations isolated from the frozen install', () => {
+    const testRoot = fixture({});
+    expect(fs.lstatSync(path.join(testRoot, 'node_modules')).isSymbolicLink()).toBe(false);
+    for (const relativePath of [
+      'expo-apple-authentication/ios/ExpoAppleAuthentication.podspec',
+      'react-native/sdks/hermes-engine/hermes-engine.podspec',
+      'react-native-fbsdk-next/package.json',
+      'react-native-fbsdk-next/ios/ExpoAdapterFBSDKNext/FacebookAppDelegate.swift',
+    ]) {
+      const source = path.join(root, 'node_modules', relativePath);
+      const target = path.join(testRoot, 'node_modules', relativePath);
+      const original = fs.readFileSync(source);
+      expect(fs.realpathSync(target)).not.toBe(fs.realpathSync(source));
+      expect(fs.readFileSync(target)).toEqual(original);
+      fs.writeFileSync(target, 'isolated negative fixture');
+      expect(fs.readFileSync(source)).toEqual(original);
+    }
+  });
+
   it('fails closed when unavailable quest PNG export requests library access', () => {
     const testRoot = fixture({
       // #2127: якорь — native-ветка PNG-экспорта (сообщение тостом, не Alert).
@@ -1651,6 +1734,19 @@ for (const directory of ['node_modules', 'plugins', 'assets', 'ios']) {
       ),
     });
     expect(validateIosRelease(testRoot)).toEqual(
+      expect.arrayContaining([expect.objectContaining({ code: 'IOS_PHOTO_LIBRARY_ADD_SCOPE' })])
+    );
+  });
+
+  it('fails closed when the extracted native PNG writer requests library access', () => {
+    const testRoot = fixture({
+      'components/quests/questNativeMapPng.native.ts': value => {
+        const anchor = '        await FileSystem.writeAsStringAsync(fileUri, base64,';
+        expect(value).toContain(anchor);
+        return value.replace(anchor, "        require('expo-media-library').requestPermissionsAsync();\n" + anchor);
+      },
+    });
+    expect(validateIosRelease(testRoot, { checkLiveAasa: false })).toEqual(
       expect.arrayContaining([expect.objectContaining({ code: 'IOS_PHOTO_LIBRARY_ADD_SCOPE' })])
     );
   });

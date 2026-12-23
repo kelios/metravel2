@@ -32,7 +32,7 @@ module.exports = [
             lng: 27.55259,
             duration_min: 100,
             difficulty: "easy",
-            tags: ["art","sculpture","street-art","citywalk","history","story"],
+            tags: ["for-locals","art","sculpture","street-art","citywalk","history","story"],
             pet_friendly: true,
         },
         storage_key: "quest_minsk_dvoriki_v1",

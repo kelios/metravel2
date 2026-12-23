@@ -53,6 +53,14 @@ describe('diffNativeKeyedItems — markers', () => {
     expect(patch.removeKeys).toEqual(['p-2']);
   });
 
+  it('updates the display world independently of the canonical coordinate key', () => {
+    const original = marker('dateline', '50,-179.9');
+    const { nextSent } = diffMarkers(new Map(), [original]);
+    const shifted = { ...original, displayLongitude: 180.1 };
+    expect(diffMarkers(nextSent, [shifted]).patch.add).toEqual([shifted]);
+    expect(nativeMarkerKey(shifted)).toBe(nativeMarkerKey(original));
+  });
+
   it('skips points without coordinates and keys coord-only places by coordinate', () => {
     const { patch } = diffMarkers(new Map(), [
       marker('', '53.1,27.1'),

@@ -18,7 +18,7 @@ module.exports = [
             lng: 18.4295,
             duration_min: 180,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'citywalk', 'culture', 'architecture'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'culture', 'architecture'],
             pet_friendly: true,
         },
         storage_key: 'quest_sarajevo_meeting_of_cultures_v1',

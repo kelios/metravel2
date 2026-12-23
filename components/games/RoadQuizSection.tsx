@@ -7,17 +7,17 @@ import { Body } from '@/components/ui/Typography'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useThemedColors } from '@/hooks/useTheme'
 import { useTranslation } from '@/i18n/LocaleProvider'
-import { GAME_KIND_LOOK, GameStamp, GamesSection, type GameIconName } from './GamesUi'
+import { GAME_KIND_LOOK, GameStamp, GamesSection, gameCardStyles, type GameIconName } from './GamesUi'
 import { gameTwinKey, type GameActivity } from './gameActivity'
 import { gameActivityHref } from './gameActivityHref'
 import { useGameCardDescription } from './GameCardLink'
-import { gameActivityTitle } from './gameActivityText'
+import { gameActivityTitle, gameCatalogDurationLabel } from './gameActivityText'
 
 const { radii, spacing, touchTarget } = DESIGN_TOKENS
 /** Значки тем первого выпуска; у новой викторины — общий значок раздела. */
 const TOPIC_ICONS: Record<string, GameIconName> = { 'quiz:belarus': 'map-pin', 'quiz:poland': 'map', 'quiz:world': 'globe' }
 
-export default function RoadQuizSection({ quizzes, completionLabel }: { quizzes: GameActivity[]; completionLabel?: (activity: GameActivity) => string | undefined }) {
+export default function RoadQuizSection({ quizzes, completionLabel, showDuration }: { quizzes: GameActivity[]; completionLabel?: (activity: GameActivity) => string | undefined; showDuration?: boolean }) {
   const { t } = useTranslation()
   const hasQuizzes = quizzes.length > 0
 
@@ -29,24 +29,26 @@ export default function RoadQuizSection({ quizzes, completionLabel }: { quizzes:
     >
       {hasQuizzes ? (
         <View style={styles.topics}>
-          {quizzes.map(quiz => <QuizCatalogLink key={quiz.id} quiz={quiz} completion={completionLabel?.(quiz)} />)}
+          {quizzes.map(quiz => <QuizCatalogLink key={quiz.id} quiz={quiz} completion={completionLabel?.(quiz)} showDuration={showDuration} />)}
         </View>
       ) : <Body muted>{t('gamesStatic:roadEmpty')}</Body>}
     </GamesSection>
   )
 }
 
-function QuizCatalogLink({ quiz, completion }: { quiz: GameActivity; completion?: string }) {
+export function QuizCatalogLink({ quiz, completion, showDuration, catalogGrid }: { quiz: GameActivity; completion?: string; showDuration?: boolean; catalogGrid?: boolean }) {
   const colors = useThemedColors()
   const title = gameActivityTitle(quiz)
-  const { description, idOf } = useGameCardDescription([completion])
+  const duration = showDuration ? gameCatalogDurationLabel(quiz) : null
+  const { description, idOf } = useGameCardDescription([completion, duration])
   return (
-    <LinkPressable href={gameActivityHref(quiz, { source: 'catalog' }) as Href} style={styles.topicLink}
+    <LinkPressable href={gameActivityHref(quiz, { source: 'catalog' }) as Href} style={[styles.topicLink, catalogGrid && gameCardStyles.cell]}
       accessibilityLabel={title.text} aria-describedby={description?.ids.join(' ')} accessibilityHint={description?.text}>
       <View style={[styles.topic, { borderColor: colors.border, backgroundColor: colors.surface }]}>
         <GameStamp icon={TOPIC_ICONS[gameTwinKey(quiz)] ?? 'help-circle'} tone={GAME_KIND_LOOK.quiz.tone} small />
         <View style={styles.topicName}>
           <Body variant="strong" lang={title.lang}>{title.text}</Body>
+          {duration && <Body nativeID={idOf(1)} variant="small" muted>{duration}</Body>}
           <Body nativeID={idOf(0)} variant="small" numberOfLines={1} style={styles.completion}>{completion || " "}</Body>
         </View>
         <Feather name="chevron-right" size={20} color={colors.textMuted} aria-hidden />

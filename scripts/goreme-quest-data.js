@@ -17,7 +17,7 @@ module.exports = [
             lng: 34.8289,
             duration_min: 300,
             difficulty: 'medium',
-            tags: ['roadtrip', 'legend', 'history', 'nature', 'unesco', 'culture', 'food'],
+            tags: ['first-visit', 'roadtrip', 'legend', 'history', 'nature', 'unesco', 'culture', 'food'],
         },
         storage_key: 'quest_goreme_fairy_chimneys_v1',
         intro: {

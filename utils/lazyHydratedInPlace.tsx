@@ -44,7 +44,7 @@ const isServerRender = (): boolean => typeof window === 'undefined'
  * @param onFirstRender один раз перед первым рендером экрана, в render-фазе: при гидрации серверная
  *   разметка в этот момент ещё цела (в обоих исходах — на месте и с заменой)
  */
-export function lazyHydratedInPlace<P extends object>(load: () => MaybeReadyImport<P>, onFirstRender?: () => void): ComponentType<P> {
+export function lazyHydratedInPlace<P extends object>(load: () => MaybeReadyImport<P>, onFirstRender?: () => void, onLoadError?: () => void): ComponentType<P> {
   let Ready: ComponentType<P> | null = null
   let Deferred: LazyExoticComponent<ComponentType<P>> | null = null
 
@@ -58,7 +58,11 @@ export function lazyHydratedInPlace<P extends object>(load: () => MaybeReadyImpo
       Ready = result.default
       return Ready
     }
-    Deferred = React.lazy(() => Promise.resolve(pending))
+    // Native can return the module itself, and web may return a bare thenable.
+    // Inspect the synchronous _result above, then normalize once for chaining.
+    const normalized = Promise.resolve(pending)
+    if (onLoadError) void normalized.catch(() => { onLoadError() })
+    Deferred = React.lazy(() => normalized)
     return Deferred as unknown as ComponentType<P>
   }
 

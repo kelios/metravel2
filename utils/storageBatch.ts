@@ -11,7 +11,31 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 // throw would fail an otherwise successful login. Keep a per-session in-memory
 // fallback so writes never throw on web and reads still return the values.
 const isWeb = (): boolean => Platform.OS === 'web';
-const webMemoryBatch = new Map<string, string>();
+type WebMetadataOverride = { value: string | null };
+const webMemoryBatch = new Map<string, WebMetadataOverride>();
+// One FIFO for web storage ensures an older asynchronous completion cannot
+// resurrect metadata after a newer write/delete. Latest intent shadows reads
+// immediately; only its own successful persistence retires the override.
+let webStorageTail: Promise<void> = Promise.resolve();
+function enqueueWebStorage<T>(work: () => Promise<T>): Promise<T> {
+  const result = webStorageTail.then(work);
+  webStorageTail = result.then(() => undefined, () => undefined);
+  return result;
+}
+function stageWebMetadata(items: ReadonlyArray<readonly [string, string | null]>) {
+  return items.map(([key, value]) => {
+    const override = { value };
+    webMemoryBatch.set(key, override);
+    return [key, override] as const;
+  });
+}
+function retirePersistedOverrides(entries: ReadonlyArray<readonly [string, WebMetadataOverride]>) {
+  for (const [key, override] of entries) if (webMemoryBatch.get(key) === override) webMemoryBatch.delete(key);
+}
+function webMetadataValue(key: string, persistent: string | null): string | null {
+  const override = webMemoryBatch.get(key);
+  return override ? override.value : persistent;
+}
 
 /**
  * Получает несколько значений из AsyncStorage за один запрос
@@ -23,24 +47,23 @@ export async function getStorageBatch(keys: string[]): Promise<Record<string, st
     return {};
   }
 
-  try {
-    const pairs = await AsyncStorage.multiGet(keys);
-    const result: Record<string, string | null> = {};
-    pairs.forEach(([key, value]) => {
-      result[key] = value ?? (isWeb() ? webMemoryBatch.get(key) ?? null : null);
-    });
-    return result;
-  } catch (error) {
-    if (__DEV__) {
-      console.error('Error in getStorageBatch:', error);
+  const web = isWeb();
+  const read = async () => {
+    try {
+      const pairs = await AsyncStorage.multiGet(keys);
+      const result: Record<string, string | null> = {};
+      keys.forEach(key => { result[key] = null; });
+      pairs.forEach(([key, value]) => { result[key] = value ?? null; });
+      if (web) keys.forEach(key => { result[key] = webMetadataValue(key, result[key]); });
+      return result;
+    } catch (error) {
+      if (__DEV__) console.error('Error in getStorageBatch:', error);
+      const result: Record<string, string | null> = {};
+      keys.forEach(key => { result[key] = web ? webMetadataValue(key, null) : null; });
+      return result;
     }
-    // Fallback: in-memory values on web (private mode), null elsewhere.
-    const result: Record<string, string | null> = {};
-    keys.forEach(key => {
-      result[key] = isWeb() ? webMemoryBatch.get(key) ?? null : null;
-    });
-    return result;
-  }
+  };
+  return web ? enqueueWebStorage(read) : read();
 }
 
 /**
@@ -52,21 +75,19 @@ export async function setStorageBatch(items: Array<[string, string]>): Promise<v
     return;
   }
 
-  try {
-    await AsyncStorage.multiSet(items);
-    if (isWeb()) {
-      items.forEach(([key]) => webMemoryBatch.delete(key));
-    }
-  } catch (error) {
-    if (isWeb()) {
-      // iOS Safari Private mode: persistent write blocked. Keep the values in
-      // memory for this session rather than failing the caller (e.g. login).
-      items.forEach(([key, value]) => webMemoryBatch.set(key, value));
-      return;
-    }
-    if (__DEV__) {
-      console.error('Error in setStorageBatch:', error);
-    }
+  if (isWeb()) {
+    const requested = items.map(([key, value]) => [key, value] as [string, string]);
+    const staged = stageWebMetadata(requested);
+    return enqueueWebStorage(async () => {
+      try {
+        await AsyncStorage.multiSet(requested);
+        retirePersistedOverrides(staged);
+      } catch { /* session-only metadata remains authoritative on failed write */ }
+    });
+  }
+  try { await AsyncStorage.multiSet(items); }
+  catch (error) {
+    if (__DEV__) console.error('Error in setStorageBatch:', error);
     throw error;
   }
 }
@@ -81,15 +102,21 @@ export async function removeStorageBatch(keys: string[]): Promise<void> {
   }
 
   if (isWeb()) {
-    keys.forEach(key => webMemoryBatch.delete(key));
+    const requested = [...keys];
+    const staged = stageWebMetadata(requested.map(key => [key, null]));
+    return enqueueWebStorage(async () => {
+      try {
+        await AsyncStorage.multiRemove(requested);
+        retirePersistedOverrides(staged);
+      } catch (error) {
+        if (__DEV__) console.error('Error in removeStorageBatch:', error);
+        // Explicit tombstone wins over old readable persistent metadata.
+      }
+    });
   }
-  try {
-    await AsyncStorage.multiRemove(keys);
-  } catch (error) {
-    if (__DEV__) {
-      console.error('Error in removeStorageBatch:', error);
-    }
-    // Не пробрасываем ошибку, так как удаление не критично
+  try { await AsyncStorage.multiRemove(keys); }
+  catch (error) {
+    if (__DEV__) console.error('Error in removeStorageBatch:', error);
   }
 }
 
@@ -113,12 +140,16 @@ export async function getAllStorageKeys(): Promise<string[]> {
  * Очищает все данные из AsyncStorage
  */
 export async function clearAllStorage(): Promise<void> {
-  try {
-    await AsyncStorage.clear();
-  } catch (error) {
-    if (__DEV__) {
-      console.error('Error in clearAllStorage:', error);
+  const web = isWeb();
+  const previous = web ? Array.from(webMemoryBatch.entries()) : [];
+  const clear = async () => {
+    try {
+      await AsyncStorage.clear();
+      if (web) retirePersistedOverrides(previous);
+    } catch (error) {
+      if (__DEV__) console.error('Error in clearAllStorage:', error);
+      throw error;
     }
-    throw error;
-  }
+  };
+  return web ? enqueueWebStorage(clear) : clear();
 }

@@ -43,7 +43,7 @@ describe('questThemes', () => {
     expect(isQuestThemeActive(christmas, outOfWindow, 'halloween')).toBe(false);
     expect(isQuestThemeActive(christmas, outOfWindow, null)).toBe(false);
     expect(getActiveQuestThemes(new Date(2026, 9, 11), 'christmas').map((t) => t.id))
-      .toEqual(['halloween', 'christmas', 'legends', 'detective', 'fairytale', 'ticket']);
+      .toEqual(['halloween', 'christmas', 'first-visit', 'for-locals', 'city-event', 'legends', 'detective', 'fairytale', 'puzzle', 'ticket']);
     expect(getPrimaryQuestTheme(['christmas'], outOfWindow, 'christmas')?.id).toBe('christmas');
     expect(getPrimaryQuestTheme(['christmas'], outOfWindow)).toBeNull();
   });
@@ -65,9 +65,9 @@ describe('questThemes', () => {
 
   it('always activates evergreen themes and lists seasonal ones first', () => {
     expect(isQuestThemeActive(legends, new Date(2026, 6, 15))).toBe(true);
-    expect(getActiveQuestThemes(new Date(2026, 6, 15)).map((t) => t.id)).toEqual(['legends', 'detective', 'fairytale', 'ticket']);
-    expect(getActiveQuestThemes(new Date(2026, 9, 11)).map((t) => t.id)).toEqual(['halloween', 'legends', 'detective', 'fairytale', 'ticket']);
-    expect(getActiveQuestThemes(new Date(2026, 9, 20)).map((t) => t.id)).toEqual(['halloween', 'legends', 'detective', 'fairytale', 'ticket']);
+    expect(getActiveQuestThemes(new Date(2026, 6, 15)).map((t) => t.id)).toEqual(['first-visit', 'for-locals', 'city-event', 'legends', 'detective', 'fairytale', 'puzzle', 'ticket']);
+    expect(getActiveQuestThemes(new Date(2026, 9, 11)).map((t) => t.id)).toEqual(['halloween', 'first-visit', 'for-locals', 'city-event', 'legends', 'detective', 'fairytale', 'puzzle', 'ticket']);
+    expect(getActiveQuestThemes(new Date(2026, 9, 20)).map((t) => t.id)).toEqual(['halloween', 'first-visit', 'for-locals', 'city-event', 'legends', 'detective', 'fairytale', 'puzzle', 'ticket']);
   });
 
   it('matches quests by any canonical tag, case- and whitespace-insensitive', () => {
@@ -110,7 +110,29 @@ describe('questThemes', () => {
     expect(getPrimaryQuestTheme(['ticket-required', 'mystic'], new Date(2026, 6, 15))?.id).toBe('legends');
   });
 
+  it('answers «for whom» with one collection per audience tag and no card badge', () => {
+    const quests = [
+      { id: 'sights', tags: ['first-visit', 'legend'] },
+      { id: 'courtyards', tags: ['for-locals'] },
+      { id: 'fire', tags: ['city-event', 'mystic'] },
+      { id: 'cipher', tags: ['for-locals', 'logic'] },
+      { id: 'riddles', tags: ['first-visit', 'puzzle'] },
+    ];
+    const pick = (id: string) => filterQuestsByTheme(quests, getQuestThemeById(id)!).map((q) => q.id);
+    expect(pick('first-visit')).toEqual(['sights', 'riddles']);
+    expect(pick('for-locals')).toEqual(['courtyards', 'cipher']);
+    expect(pick('city-event')).toEqual(['fire']);
+    expect(pick('puzzle')).toEqual(['cipher', 'riddles']);
+    const summer = new Date(2026, 6, 15);
+    expect(getPrimaryQuestTheme(['first-visit', 'puzzle'], summer)).toBeNull();
+    expect(getPrimaryQuestTheme(['city-event', 'mystic'], summer)?.id).toBe('legends');
+    expect(getQuestThemes().filter((theme) => !theme.secondary).map((theme) => theme.id))
+      .toEqual(['halloween', 'christmas', 'first-visit', 'for-locals', 'city-event']);
+  });
+
   it('resolves theme labels through i18n', () => {
+    expect(['first-visit', 'for-locals', 'city-event', 'puzzle'].map((id) => getQuestThemeById(id)!.label))
+      .toEqual(['Впервые в городе', 'Для местных', 'События города', 'С загадками']);
     expect(halloween.label).toBe('Хэллоуин');
     expect(legends.label).toBe('Легенды и призраки');
     expect(getQuestThemeById('nope')).toBeNull();

@@ -28,7 +28,7 @@ module.exports = [
             lng: 27.575578,
             duration_min: 120,
             difficulty: 'easy',
-            tags: ['culture', 'history', 'citywalk', 'architecture', 'art', 'story'],
+            tags: ['for-locals', 'culture', 'history', 'citywalk', 'architecture', 'art', 'story'],
             pet_friendly: true,
         },
         storage_key: 'quest_minsk_cinema_v1',

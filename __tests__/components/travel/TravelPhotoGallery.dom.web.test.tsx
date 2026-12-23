@@ -7,6 +7,7 @@ import type { SliderRef } from '@/components/travel/sliderParts/types'
 
 const mockScrollTo=jest.fn()
 const mockFullscreen=jest.fn((_props:unknown)=>null)
+const mockImageProps=jest.fn()
 jest.mock('expo-clipboard',()=>({setStringAsync:jest.fn(()=>Promise.resolve(true))}))
 jest.mock('@expo/vector-icons/Feather',()=>({__esModule:true,default:()=>null}))
 jest.mock('@/components/travel/Slider.web',()=>{
@@ -19,7 +20,7 @@ jest.mock('@/components/travel/Slider.web',()=>{
   })}
 })
 jest.mock('@/components/travel/FullscreenGallery',()=>({__esModule:true,default:(props:unknown)=>mockFullscreen(props)}))
-jest.mock('@/components/ui/ImageCardMedia',()=>({__esModule:true,default:({src}: {src:string})=><img src={src} alt=""/>}))
+jest.mock('@/components/ui/ImageCardMedia',()=>({__esModule:true,default:(props:{src:string})=>{mockImageProps(props);return <img src={props.src} alt=""/>}}))
 
 const rows=Array.from({length:30},(_,index)=>({id:900+index,photoId:900+index,url:`/gallery/${index}.webp`,thumb_url:`/gallery/${index}-thumb.webp`,caption:`Фото ${index+1}`}))
 const path='/travels/rodniki-belarusi'
@@ -27,7 +28,7 @@ const props={photoArticle:{slug:'rodniki-belarusi',publication_status:'published
   galleryImages:rows,isMobile:true,aspectRatio:1.6,preloadCount:2,firstImagePreloaded:true,onFirstImageLoad:jest.fn(),onImagePress:jest.fn(),onIndexChanged:jest.fn(),onInteractionStart:jest.fn()}
 const original=window.location.href
 
-beforeEach(()=>{window.history.replaceState(null,'',path);mockScrollTo.mockClear();(Clipboard.setStringAsync as jest.Mock).mockClear()})
+beforeEach(()=>{window.history.replaceState(null,'',path);mockScrollTo.mockClear();mockImageProps.mockClear();(Clipboard.setStringAsync as jest.Mock).mockClear()})
 afterEach(()=>window.history.replaceState(null,'',original))
 
 it.each([true,false])('opens the actual 30 photo index only on demand and jumps directly to the selected frame (mobile=%s)',async isMobile=>{
@@ -41,6 +42,10 @@ it.each([true,false])('opens the actual 30 photo index only on demand and jumps 
   expect(dialog.querySelectorAll('img')).toHaveLength(30)
   const last=screen.getByRole('button',{name:'Фото 30 из 30: Фото 30'})
   expect(last.querySelector('img')?.getAttribute('src')).toBe('/gallery/29-thumb.webp')
+  const lastThumb=mockImageProps.mock.calls.find(([image])=>image.src==='/gallery/29-thumb.webp')?.[0]
+  expect(lastThumb).toMatchObject({width:160,height:96,fit:'cover',loading:'lazy',alt:''})
+  expect(lastThumb).not.toHaveProperty('blurBackground')
+
   fireEvent.click(last)
   expect(mockScrollTo).toHaveBeenLastCalledWith(29,false)
   expect(screen.queryByRole('dialog')).toBeNull()

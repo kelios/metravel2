@@ -21,7 +21,7 @@ module.exports = [
             lng: 23.83766,
             duration_min: 120,
             difficulty: 'easy',
-            tags: ['christmas', 'culture', 'citywalk', 'religion', 'family'],
+            tags: ['for-locals', 'christmas', 'culture', 'citywalk', 'religion', 'family'],
             pet_friendly: true,
         },
         storage_key: 'quest_grodno_two_stars_v1',

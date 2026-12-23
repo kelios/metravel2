@@ -1,3 +1,4 @@
+import type { MapRadiusCategoryFacets } from '@/utils/mapRadiusCategoryFacets';
 /**
  * Map data controller - manages travel data fetching and filtering
  * @module hooks/map/useMapDataController
@@ -72,6 +73,7 @@ interface UseMapDataControllerResult {
    */
   total: number;
   totalScope: MapPointCountScope;
+  categoryFacets?: MapRadiusCategoryFacets;
 
   /**
    * Is loading initial data
@@ -186,6 +188,7 @@ export function useMapDataController(
     filteredTravelsData: travelsData,
     total,
     totalScope,
+    categoryFacets,
     radiusSearchStatus,
     routeSearchFailed,
     routeResultsConfirmed,
@@ -254,6 +257,7 @@ export function useMapDataController(
     travelsData: hidePreviousRadius ? EMPTY_RADIUS_RESULTS : travelsData,
     total: hidePreviousRadius ? 0 : total,
     totalScope,
+    categoryFacets: hidePreviousRadius || unresolvedInvitation || isDebouncingFilters ? undefined : categoryFacets,
     // The invitation drawer owns its own loading, unavailable and retry states.
     loading: !unresolvedInvitation && (hidePreviousRadius || loading),
     isFetching: !unresolvedInvitation && isFetching,
@@ -280,6 +284,7 @@ export function useMapDataController(
     travelsData,
     total,
     totalScope,
+    categoryFacets,
     loading,
     isFetching,
     isPlaceholderData,

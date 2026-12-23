@@ -16,7 +16,7 @@ module.exports = [
             lng: 16.593795,
             duration_min: 180,
             difficulty: 'medium',
-            tags: ['citywalk', 'legend', 'history', 'architecture', 'culture'],
+            tags: ['first-visit', 'citywalk', 'legend', 'history', 'architecture', 'culture'],
             pet_friendly: true,
         },
         storage_key: 'quest_brno_dragon_and_wheel_v1',

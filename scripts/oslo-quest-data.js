@@ -15,7 +15,7 @@ module.exports = [
             lng: 10.7461,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'citywalk', 'architecture', 'sculpture', 'castle', 'food'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'architecture', 'sculpture', 'castle', 'food'],
             pet_friendly: true,
         },
         storage_key: 'quest_oslo_hallvard_v1',

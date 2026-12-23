@@ -26,7 +26,7 @@ module.exports = [
             lng: 23.689331,
             duration_min: 80,
             difficulty: 'easy',
-            tags: ['halloween', 'mystic', 'legend', 'history', 'citywalk', 'culture'],
+            tags: ['for-locals', 'halloween', 'mystic', 'legend', 'history', 'citywalk', 'culture'],
             pet_friendly: true,
         },
         storage_key: 'quest_brest_ghosts_berestye_v1',

@@ -16,7 +16,7 @@ import { gameActivityTitle } from './gameActivityText'
 import { gameLeaders } from './gamePlayMode'
 import { GamePlayerBadge } from './GamePlayModeSheet'
 import type { GameNextStep } from './gameNextStep'
-import { gameStampMark, useGameResultShare, type GameResult } from './useGameResultShare'
+import { gameResultDifficultyKey, gameStampMark, useGameResultShare, type GameResult } from './useGameResultShare'
 
 const { radii, spacing } = DESIGN_TOKENS
 const STAMP_SIZE = 96
@@ -25,16 +25,22 @@ const NEXT_ACTIONS: Record<GameNextStep['kind'], string> = {
   article: 'gamesStatic:nextArticle',
   quest: 'gamesStatic:nextQuest',
   game: 'gamesStatic:nextGame',
+  catalog: 'gamesStatic:allGames',
 }
 
 export function GameNextStepRow({ step }: { step: GameNextStep }) {
   const { t } = useTranslation()
   const colors = useThemedColors()
-  const name = step.kind === 'game' ? gameActivityTitle(step.activity) : { text: step.label ?? '', lang: undefined }
+  const name = step.kind === 'game' ? gameActivityTitle(step.activity) : { text: step.kind === 'catalog' ? '' : step.label ?? '', lang: undefined }
   return (
     <View style={[styles.next, { borderColor: colors.border, backgroundColor: colors.surface }]} testID="game-next-step">
       <Heading level={2} style={styles.nextTitle}>{t('gamesStatic:nextTitle')}</Heading>
       {name.text ? <Body variant="strong" lang={name.lang}>{name.text}</Body> : null}
+      {step.kind === 'game' && step.reason && <Body variant="small" muted>{t(
+        step.reason === 'samePlace' ? 'gamesStatic:nextColoringSamePlace'
+          : step.reason === 'sameRoute' ? 'gamesStatic:nextColoringSameRoute' : 'gamesStatic:nextColoringAge',
+      )}</Body>}
+      {step.kind === 'catalog' && <Body variant="small" muted>{t('gamesStatic:nextColoringCatalog')}</Body>}
       <LinkPressable href={step.href as Href} style={styles.nextLink}>
         <Body variant="strong" color={colors.primaryText}>{t(NEXT_ACTIONS[step.kind])}</Body>
         <Feather name="arrow-right" size={18} color={colors.primaryText} aria-hidden />
@@ -84,6 +90,7 @@ export default function GameFinale({ activity, title, summary, result, scores, s
   const { t } = useTranslation()
   const colors = useThemedColors()
   const { status, share } = useGameResultShare(activity, result)
+  const difficultyKey = gameResultDifficultyKey(result)
 
   return (
     <View style={styles.group} testID="game-finale">
@@ -93,7 +100,7 @@ export default function GameFinale({ activity, title, summary, result, scores, s
           <Body variant="small" color={colors.primaryDark}>{`${formatInteger(result.score)}/${formatInteger(result.total)}`}</Body>
         </View>
         <View style={styles.headText}>
-          <Heading level={2}>{title}</Heading>
+          <Heading level={2}>{difficultyKey ? `${title} · ${t(difficultyKey)}` : title}</Heading>
           <Body variant="large">{summary}</Body>
         </View>
       </View>

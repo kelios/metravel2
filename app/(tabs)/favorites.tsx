@@ -34,6 +34,9 @@ import { staticRouteMetadata } from '@/utils/seoRoutes/routeMetadata';
 import { filterSavedCollection } from '@/utils/collectionSearch';
 import { searchInputAccessibilityProps } from '@/utils/webProps';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
+import { useFavoriteCollections } from '@/hooks/useFavoriteCollections';
+import FavoriteCollectionsPanel, { FavoriteCollectionMembership } from '@/components/favorites/FavoriteCollectionsPanel';
+import { favoriteCollectionMember } from '@/utils/localFavoriteCollections';
 
 
 export default function FavoritesScreen() {
@@ -44,6 +47,7 @@ export default function FavoritesScreen() {
     const { clearFavorites } = useFavorites();
     const collection = useFavoritesCollection(authReady && isAuthenticated, true);
     const { data: favorites, refetch } = collection;
+    const localCollections = useFavoriteCollections(authReady && isAuthenticated ? userId : null);
     const { toggle: toggleFavorite } = useFavoriteToggle();
     const colors = useThemedColors();
     const [searchState, setSearchState] = useState({ owner: userId, text: '' });
@@ -81,6 +85,7 @@ export default function FavoritesScreen() {
             paddingBottom: 24,
             paddingTop: 12,
         },
+        collectionPanel: { marginHorizontal: 16, marginTop: 8 },
         searchBar: {
             marginHorizontal: 16,
             marginTop: 8,
@@ -197,7 +202,16 @@ export default function FavoritesScreen() {
     })();
 
     const data = useMemo(() => (Array.isArray(favorites) ? favorites : []), [favorites]);
-    const filteredData = useMemo(() => filterSavedCollection(data, search), [data, search]);
+    const filteredData = useMemo(() => {
+        const members = localCollections.selected ? new Set(localCollections.selected.members) : null;
+        return filterSavedCollection(members ? data.filter(item => {
+            const key = favoriteCollectionMember(item);
+            return key !== null && members.has(key);
+        }) : data, search);
+    }, [data, search, localCollections.selected]);
+    const collectionsPanel = localCollections.key ? <View style={styles.collectionPanel}>
+        <FavoriteCollectionsPanel key={localCollections.key} model={localCollections} />
+    </View> : null;
 
     const seoBlock = (
         <InstantSEO
@@ -282,6 +296,7 @@ export default function FavoritesScreen() {
             <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
                 {seoBlock}
                 <ProfileCollectionHeader titleLevel={1} title={i18nT('shared:app.tabs.favorites.hochu_poehat_d89b6117')} onBackPress={handleBackToProfile} />
+                {collectionsPanel}
                 <View {...SCREEN_CONTENT_FIRST_PROPS}>
                     <EmptyState
                         density="full"
@@ -305,7 +320,10 @@ export default function FavoritesScreen() {
 
     const searchLabel = i18nT('sharedStatic:favorites.searchPlaceholder');
     const clearSearchLabel = i18nT('shared:components.forms.SimpleMultiSelect.clearSearch');
-    const noMatches = collection.isComplete ? (
+    const noMatches = collection.isComplete && localCollections.selected && !search ? (
+        <EmptyState density="compact" icon="folder" title={i18nT('sharedStatic:favoriteCollections.empty')}
+            action={{ label: i18nT('sharedStatic:favoriteCollections.all'), onPress: () => localCollections.select(null) }} />
+    ) : collection.isComplete ? (
         <EmptyState density="compact" icon="search" title={i18nT('shared:components.forms.SimpleMultiSelect.nichego_ne_naydeno_488dcd8f')}
             action={{ label: i18nT('sharedStatic:publicProfileTravels.resetSearch'), onPress: () => setSearch('') }} />
     ) : null;
@@ -324,6 +342,7 @@ export default function FavoritesScreen() {
             />
 
             {collectionStatus}
+            {collectionsPanel}
             <View style={styles.searchBar}>
                 <Feather name="search" size={18} color={colors.textMuted} />
                 <TextInput {...searchInputAccessibilityProps()} accessibilityLabel={searchLabel} placeholder={searchLabel}
@@ -378,6 +397,7 @@ export default function FavoritesScreen() {
                                     style={styles.card}
                                 />
 
+                                <FavoriteCollectionMembership key={`${localCollections.key ?? 'guest'}:${item.type}:${item.id}`} model={localCollections} item={item} title={title} />
                                 <Pressable
                                     style={[styles.removeButton, globalFocusStyles.focusable]}
                                     onPress={() => void toggleFavorite({ id: item.id, type: item.type, title: item.title, url: item.url, imageUrl: item.imageUrl, country: item.country, city: item.city, source: 'favorites_screen' })}
@@ -437,6 +457,7 @@ export default function FavoritesScreen() {
                                 style={styles.card}
                             />
 
+                            <FavoriteCollectionMembership key={`${localCollections.key ?? 'guest'}:${item.type}:${item.id}`} model={localCollections} item={item} title={title} />
                             <Pressable
                                 style={[styles.removeButton, globalFocusStyles.focusable]}
                                 onPress={() => void toggleFavorite({ id: item.id, type: item.type, title: item.title, url: item.url, imageUrl: item.imageUrl, country: item.country, city: item.city, source: 'favorites_screen' })}

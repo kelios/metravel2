@@ -20,7 +20,7 @@ module.exports = [
             lng: 29.10762,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['history', 'story', 'architecture', 'sculpture', 'culture', 'sea', 'citywalk'],
+            tags: ['first-visit', 'history', 'story', 'architecture', 'sculpture', 'culture', 'sea', 'citywalk'],
         },
         storage_key: 'quest_fethiye_telmessos_tombs_v1',
         intro: {

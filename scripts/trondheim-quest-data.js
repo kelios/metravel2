@@ -19,7 +19,7 @@ module.exports = [
             lng: 10.393177,
             duration_min: 140,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'citywalk', 'pilgrimage', 'religion', 'architecture', 'sculpture', 'river', 'food'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'pilgrimage', 'religion', 'architecture', 'sculpture', 'river', 'food'],
             pet_friendly: true,
         },
         storage_key: 'quest_trondheim_olav_nidaros_v1',

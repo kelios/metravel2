@@ -9,6 +9,7 @@
 
 import { useState, useCallback, useRef, useMemo, useEffect } from 'react'
 import type { AnyObject, ObjectSchema } from 'yup'
+import { readYupFormErrors } from '@/utils/yupFormErrors'
 import { devError } from '@/utils/logger'
 
 type SchemaInput<T extends AnyObject> = ObjectSchema<T> | (() => Promise<ObjectSchema<T>>)
@@ -19,18 +20,6 @@ interface UseYupFormOptions<T extends AnyObject> {
     onInvalidSubmit?: (errors: Partial<Record<keyof T, string>>) => void
     revalidateInvalidOnChange?: boolean
     onSubmit: (values: T, helpers: { setSubmitting: (v: boolean) => void; resetForm: () => void }) => void | Promise<void>
-}
-
-// Duck-typing для yup.ValidationError, чтобы не импортировать yup runtime.
-interface YupValidationErrorLike {
-    name?: string
-    inner?: Array<{ path?: string; message: string }>
-}
-
-const isYupValidationError = (err: unknown): err is YupValidationErrorLike => {
-    if (!err || typeof err !== 'object') return false
-    const candidate = err as YupValidationErrorLike
-    return candidate.name === 'ValidationError' && Array.isArray(candidate.inner)
 }
 
 export function useYupForm<T extends AnyObject>({ initialValues, validationSchema, onSubmit, onInvalidSubmit, revalidateInvalidOnChange = false }: UseYupFormOptions<T>) {
@@ -113,14 +102,9 @@ export function useYupForm<T extends AnyObject>({ initialValues, validationSchem
             if (mountedRef.current) setErrors({})
             return true
         } catch (err: unknown) {
-            const fieldErrors: Partial<Record<keyof T, string>> = {}
-            if (isYupValidationError(err) && err.inner) {
-                for (const e of err.inner) {
-                    if (e.path && !fieldErrors[e.path as keyof T]) {
-                        fieldErrors[e.path as keyof T] = e.message
-                    }
-                }
-            }
+            // Existing form callback owns what to show on an invalid submit;
+            // it still receives only the field map (root errors have no field).
+            const fieldErrors = readYupFormErrors<T>(err)?.fieldErrors ?? {};
             if (!mountedRef.current) return false
             setErrors(fieldErrors)
             // Mark all fields as touched on submit attempt

@@ -1,13 +1,10 @@
-import { useCallback, useEffect } from 'react';
+import { useCallback } from 'react';
 import type React from 'react';
 
 import type { PointFilters as PointFiltersType } from '@/types/userPoints';
 import { PointStatus } from '@/types/userPoints';
 
-type CategoryOption = { id: string };
-
 type Params = {
-  availableCategoryOptions: CategoryOption[];
   filters: PointFiltersType;
   setFilters: React.Dispatch<React.SetStateAction<PointFiltersType>>;
   setSearchQuery: React.Dispatch<React.SetStateAction<string>>;
@@ -15,21 +12,13 @@ type Params = {
 };
 
 export const usePointsFilterChipActions = ({
-  availableCategoryOptions,
   filters,
   setFilters,
   setSearchQuery,
   handlePresetChange,
 }: Params) => {
-  useEffect(() => {
-    const selected = filters.categoryIds ?? [];
-    if (!selected.length) return;
-    const available = new Set(availableCategoryOptions.map((c) => c.id));
-    const next = selected.filter((c) => available.has(c));
-    if (next.length === selected.length) return;
-    setFilters((prev) => ({ ...prev, categoryIds: next, page: 1 }));
-  }, [availableCategoryOptions, filters.categoryIds, setFilters]);
-
+  // Facets are conditional on the other filters, not an authority for deleting
+  // selected IDs. Only explicit user actions change a selected category.
   const handleRemoveFilterChip = useCallback((key: string) => {
     if (key === 'preset') {
       handlePresetChange(null);
@@ -43,7 +32,7 @@ export const usePointsFilterChipActions = ({
     }
 
     if (key === 'radius') {
-      setFilters((prev) => ({ ...prev, radiusKm: 100, page: 1 }));
+      setFilters((prev) => ({ ...prev, radiusKm: null, page: 1 }));
       return;
     }
 

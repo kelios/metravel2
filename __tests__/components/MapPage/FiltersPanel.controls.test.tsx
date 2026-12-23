@@ -8,6 +8,15 @@ import { FiltersProvider } from '@/context/MapFiltersContext';
 import type { MapUiApi } from '@/types/mapUi';
 import { makeFiltersContext } from '@/__tests__/utils/makeFiltersContext';
 
+const mockPanelRender = jest.fn();
+jest.mock('@/components/MapPage/useFiltersPanelModel', () => {
+  const actual = jest.requireActual('@/components/MapPage/useFiltersPanelModel').default;
+  return { __esModule: true, default: (...args: Parameters<typeof actual>) => {
+    mockPanelRender();
+    return actual(...args);
+  } };
+});
+
 // All mocks must be at the top
 // #3567: «Откуда едем» в панели ищет город через геокодер; здесь он не нужен.
 jest.mock('@/api/addressSearch', () => ({
@@ -287,6 +296,20 @@ describe('FiltersPanel Controls', () => {
       // clearRouteAndSetMode is called atomically (single store update)
       expect(useRouteStore.getState().mode).toBe('radius');
     });
+  });
+
+  it('updates independent metric and GPS domains without rendering the filter panel model', async () => {
+    const base = makeFiltersContext({ isMobile: true, mode: 'radius', onPlaceSelect: undefined });
+    const view = await render(<FiltersProvider {...base}><FiltersPanel /></FiltersProvider>);
+    const count = mockPanelRender.mock.calls.length;
+    expect(count).toBeGreaterThan(0);
+    await view.rerender(<FiltersProvider {...base} routeDistance={1400}><FiltersPanel /></FiltersProvider>);
+    expect(mockPanelRender.mock.calls.length).toBe(count);
+    await view.rerender(<FiltersProvider {...base} routeDistance={1400} userLocation={{ latitude: 52, longitude: 21 }}><FiltersPanel /></FiltersProvider>);
+    expect(mockPanelRender.mock.calls.length).toBe(count);
+    expect(view.getByTestId('filters-panel')).toBeTruthy();
+    await view.rerender(<FiltersProvider {...base} routeDistance={1400} resultsTotal={9}><FiltersPanel /></FiltersProvider>);
+    expect(mockPanelRender.mock.calls.length).toBeGreaterThan(count);
   });
 
   describe('web address drafts', () => {

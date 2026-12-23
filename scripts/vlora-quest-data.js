@@ -23,7 +23,7 @@ module.exports = [
             lng: 19.490657,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['history', 'citywalk', 'culture', 'sea', 'architecture', 'story'],
+            tags: ['first-visit', 'history', 'citywalk', 'culture', 'sea', 'architecture', 'story'],
             pet_friendly: true,
         },
         storage_key: 'quest_vlora_independence_v1',

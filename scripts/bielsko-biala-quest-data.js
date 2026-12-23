@@ -22,7 +22,7 @@ module.exports = [
             lng: 19.042996,
             duration_min: 90,
             difficulty: 'easy',
-            tags: ['citywalk', 'architecture', 'culture', 'art', 'family', 'story'],
+            tags: ['first-visit', 'citywalk', 'architecture', 'culture', 'art', 'family', 'story'],
             pet_friendly: true,
         },
         storage_key: 'quest_bielsko_biala_cartoon_vienna_v1',

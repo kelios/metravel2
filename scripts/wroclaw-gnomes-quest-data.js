@@ -10,7 +10,7 @@ module.exports = [
             lng: 17.032078,
             duration_min: 150,
             difficulty: "medium",
-            tags: ["family","history","citywalk","architecture"],
+            tags: ["first-visit","family","history","citywalk","architecture"],
             pet_friendly: true,
         },
         storage_key: "quest_wroclaw_gnomes_v1",

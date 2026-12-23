@@ -9,22 +9,9 @@ import { useAuth } from '@/context/AuthContext';
 import { queryKeys } from '@/api/queryKeys';
 import { getActiveQueryClient } from '@/api/activeQueryClient';
 import { fetchUserRecommendedTravels } from '@/api/user';
-import { normalizeServerTravelCards } from '@/utils/normalizeServerTravelItem';
-import type { FavoriteItem } from '@/hooks/useFavoritesData';
+import { toFavoriteItems, type FavoriteItem } from '@/utils/normalizeServerTravelItem';
 
 const EMPTY: FavoriteItem[] = [];
-
-const toFavoriteItems = (dto: unknown): FavoriteItem[] =>
-  normalizeServerTravelCards(dto).map((n) => ({
-    id: n.id,
-    type: n.type,
-    title: n.title,
-    url: n.url,
-    imageUrl: n.imageUrl,
-    addedAt: n.timestamp,
-    country: n.country,
-    city: n.city,
-  }));
 
 /**
  * Рекомендованные путешествия текущего пользователя. Возвращает `[]` для гостя

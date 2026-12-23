@@ -57,6 +57,7 @@ const buildTravelRouteSummary = (waypoints: readonly RouteWaypoint[]): string | 
 }
 const DROPDOWN_WIDTH = 236
 const DROPDOWN_HEIGHT = 200
+const DROPDOWN_LIMITED_ROUTE_HEIGHT = 160
 // Строка цели маршрута в выпадающем меню: ≤4 строки по 18 + отступы 12 (#3578);
 // число строк — numberOfLines строки маршрута в TravelNavigatorMenu.
 const DROPDOWN_SUMMARY_HEIGHT = 84
@@ -132,7 +133,7 @@ function TravelRouteActions({ travel, isMobile, onChoosePoint, style }: Props) {
     if (!useDropdown) return
     const node = triggerRef.current
     if (!node || typeof node.measureInWindow !== 'function') return
-    const menuHeight = DROPDOWN_HEIGHT + (routeSummary ? DROPDOWN_SUMMARY_HEIGHT : 0)
+    const menuHeight = DROPDOWN_HEIGHT + (routeSummary ? DROPDOWN_SUMMARY_HEIGHT : 0) + (waypoints.length > 2 ? DROPDOWN_LIMITED_ROUTE_HEIGHT : 0)
     node.measureInWindow((x, y, width, height) => {
       if (width === 0 && height === 0) return
       const { width: winWidth, height: winHeight } = Dimensions.get('window')
@@ -146,7 +147,7 @@ function TravelRouteActions({ travel, isMobile, onChoosePoint, style }: Props) {
       )
       setAnchor({ top, left })
     })
-  }, [routeSummary, useDropdown])
+  }, [routeSummary, useDropdown, waypoints.length])
 
   const openMenu = useCallback(() => {
     if (pointsOnly) { onChoosePoint?.(); return }
@@ -302,6 +303,7 @@ function TravelRouteActions({ travel, isMobile, onChoosePoint, style }: Props) {
             googleRouteMode={googleRouteMode}
             summary={routeSummary}
             dropdownWidth={DROPDOWN_WIDTH}
+            onDownloadFullGpx={gpxBusy ? undefined : () => void handleDownloadGpx()}
             travelId={travel.id}
             returnFocusRef={triggerRef}
           />

@@ -4,6 +4,7 @@ const mockUpdateCoordinates = jest.fn()
 const mockRefreshLocation = jest.fn()
 const mockBuildRouteTo = jest.fn()
 const mockUseRouteController = jest.fn()
+const mockDataAnchor = jest.fn()
 const mockFocusPlace = jest.fn()
 const mockSelectTravelsTab = jest.fn()
 const mockSearchParams: Record<string, string> = {}
@@ -73,7 +74,7 @@ jest.mock('@/hooks/useSafeAreaInsetsSafe', () => ({
 }))
 
 jest.mock('@/hooks/map/useMapDataController', () => ({
-  useMapDataController: () => ({
+  useMapDataController: (args: unknown) => { mockDataAnchor(args); return ({
     allTravelsData: [],
     travelsData: [],
     loading: false,
@@ -83,7 +84,7 @@ jest.mock('@/hooks/map/useMapDataController', () => ({
     mapErrorDetails: null,
     refetchMapData: jest.fn(),
     invalidateTravelsQuery: jest.fn(),
-  }),
+  }) },
 }))
 
 jest.mock('@/hooks/map/useRouteController', () => ({
@@ -148,8 +149,9 @@ describe('useMapScreenController.buildRouteTo', () => {
   beforeEach(() => {
     mockIsMobile = false
     mockIsFocused = true
-    mockFocusPlace.mockClear()
+    mockFocusPlace.mockReset().mockReturnValue(true)
     mockSelectTravelsTab.mockClear()
+    mockDataAnchor.mockClear()
     mockUpdateCoordinates.mockClear()
     mockRefreshLocation.mockClear()
     Object.keys(mockSearchParams).forEach((key) => delete mockSearchParams[key])
@@ -228,7 +230,7 @@ describe('useMapScreenController.buildRouteTo', () => {
     const { result, rerender } = await renderHook(useMapScreenController)
     await act(() => result.current.mapPanelProps.onMapUiApiReady({} as never))
     expect(mockFocusPlace).toHaveBeenCalledTimes(1)
-    expect(mockFocusPlace).toHaveBeenLastCalledWith(expect.objectContaining({ urlTravel: '/travels/first' }), 'point:356')
+    expect(mockFocusPlace).toHaveBeenLastCalledWith(expect.objectContaining({ urlTravel: '/travels/first' }), 'point:356', expect.any(Function))
 
     mockIsFocused = false
     mockSearchParams.placeTravelUrl = '/travels/second'
@@ -238,10 +240,25 @@ describe('useMapScreenController.buildRouteTo', () => {
     mockIsFocused = true
     await rerender()
     expect(mockSelectTravelsTab).toHaveBeenCalledTimes(2)
-    expect(mockFocusPlace).toHaveBeenLastCalledWith(expect.objectContaining({ urlTravel: '/travels/second' }), 'point:356')
+    expect(mockFocusPlace).toHaveBeenLastCalledWith(expect.objectContaining({ urlTravel: '/travels/second' }), 'point:356', expect.any(Function))
 
     await rerender()
     expect(mockFocusPlace).toHaveBeenCalledTimes(2)
+  })
+
+  it('never sends a malformed URL coordinate into the actual query anchor or cluster inputs', async () => {
+    Object.assign(mockSearchParams, { lat: '', lng: '19.9', placeTitle: 'Synthetic place', focusPlace: '1' })
+    const { result, rerender } = await renderHook(useMapScreenController)
+    expect(result.current.mapPanelProps.mapClusterFilters?.lat).not.toBe(0)
+    expect(mockDataAnchor).toHaveBeenLastCalledWith(expect.objectContaining({
+      anchor: expect.not.objectContaining({ coordinates: { latitude: 0, longitude: 19.9 } }),
+    }))
+    mockSearchParams.lat = '0'
+    await rerender()
+    expect(result.current.mapPanelProps.mapClusterFilters).toMatchObject({ lat: 0, lng: 19.9 })
+    expect(mockDataAnchor).toHaveBeenLastCalledWith(expect.objectContaining({
+      anchor: expect.objectContaining({ coordinates: { latitude: 0, longitude: 19.9 } }),
+    }))
   })
 
   it('subscribes only the /map screen to marker-open telemetry (#2908)', async () => {

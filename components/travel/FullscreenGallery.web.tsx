@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useWindowDimensions } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
@@ -6,7 +6,9 @@ import ZoomableGalleryImage from '@/components/travel/ZoomableGalleryImage.web';
 import { useThemedColors } from '@/hooks/useTheme';
 import { makeContentRef } from '@/types/contentSafety';
 import { translate as i18nT } from '@/i18n'
+import type { SupportedLocale } from '@/i18n/config';
 import PhotoLinkButton from './details/PhotoLinkButton.web'
+import { ArticleReaderModalContext } from './reading/articleReaderModalContext'
 
 
 // Меню жалобы грузится с открытием галереи, а не с чанком слайдера героя.
@@ -27,6 +29,7 @@ interface FullscreenGalleryProps {
   /** Автор фото для жалобы (#2133); жалоба доступна только у фото с настоящим `id`. */
   safetyAuthorId?: number | string | null;
   authorName?: string | null;
+  authoredLocale?: SupportedLocale;
 }
 
 /**
@@ -47,14 +50,17 @@ export default function FullscreenGallery({
   photoLinks,
   safetyAuthorId = null,
   authorName,
+  authoredLocale,
 }: FullscreenGalleryProps) {
   const colors = useThemedColors();
+  const readerHost = useContext(ArticleReaderModalContext);
   const { width: viewportWidth, height: viewportHeight } = useWindowDimensions();
   const imageWidth = Math.min(viewportWidth, maxImageSize ?? viewportWidth);
   const imageHeight = Math.min(viewportHeight, maxImageSize ?? viewportHeight);
   const [currentIndex, setCurrentIndex] = useState(initialIndex);
   const [zoomedIndex, setZoomedIndex] = useState<number | null>(null);
   const scrollerRef = useRef<HTMLDivElement | null>(null);
+  const targetIndexRef = useRef<number | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
@@ -63,6 +69,7 @@ export default function FullscreenGallery({
     const node = scrollerRef.current;
     if (!node || images.length < 2) return;
     const nextIndex = (currentIndex + direction + images.length) % images.length;
+    targetIndexRef.current = nextIndex;
     node.scrollTo({ left: nextIndex * node.clientWidth, behavior: 'smooth' });
     setZoomedIndex(null);
     setCurrentIndex(nextIndex);
@@ -70,6 +77,7 @@ export default function FullscreenGallery({
 
   useEffect(() => {
     if (visible) {
+      targetIndexRef.current = null;
       setCurrentIndex(initialIndex);
       setZoomedIndex(null);
     }
@@ -85,17 +93,25 @@ export default function FullscreenGallery({
   }, [visible, initialIndex]);
 
   // Escape закрывает; скролл страницы под оверлеем заблокирован.
-  useEffect(() => {
+  // Reader suspension must happen before the gallery's first painted frame.
+  useLayoutEffect(() => {
     if (!visible || typeof document === 'undefined') return;
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     rootRef.current?.focus();
+    const readerWasInert = readerHost?.hasAttribute('inert') ?? false;
+    // The existing body portal remains the top dialog; suspend the underlying
+    // reader's higher z-index and keyboard ownership until gallery closes.
+    if (readerHost) {
+      readerHost.setAttribute('data-reader-child-modal', 'true');
+      readerHost.setAttribute('inert', '');
+    }
     const onKeyUp = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       // Escape над открытым листом жалобы (#2133) закрывает лист, а не галерею:
       // активный RN-web Modal — свой `[role=dialog][aria-modal]` вне корня галереи,
       // и он сам закрывается по keyup.
       const dialogs = Array.from(document.querySelectorAll('[role="dialog"][aria-modal="true"]'));
-      if (dialogs.some((node) => node !== rootRef.current && !rootRef.current?.contains(node))) return;
+      if (dialogs.some((node) => node !== rootRef.current && node !== readerHost && !rootRef.current?.contains(node))) return;
       onCloseRef.current();
     };
     // RN-web modals also close on keyup. Closing here avoids passing the release
@@ -106,9 +122,13 @@ export default function FullscreenGallery({
     return () => {
       window.removeEventListener('keyup', onKeyUp);
       document.body.style.overflow = prevOverflow;
+      if (readerHost) {
+        readerHost.removeAttribute('data-reader-child-modal');
+        if (!readerWasInert) readerHost.removeAttribute('inert');
+      }
       previousFocus?.focus();
     };
-  }, [visible]);
+  }, [visible, readerHost]);
 
   const handleScroll = useCallback(() => {
     const node = scrollerRef.current;
@@ -117,6 +137,12 @@ export default function FullscreenGallery({
       0,
       Math.min(images.length - 1, Math.round(node.scrollLeft / node.clientWidth)),
     );
+    // Smooth programmatic jumps may cross several intermediate frames (wrap).
+    // Announce the selected frame, not each preloaded slide while it slides by.
+    if (targetIndexRef.current !== null) {
+      if (idx !== targetIndexRef.current) return;
+      targetIndexRef.current = null;
+    }
     setCurrentIndex((prev) => (prev === idx ? prev : idx));
   }, [images.length]);
 
@@ -131,6 +157,9 @@ export default function FullscreenGallery({
   }
 
   const currentCaption = String(images[currentIndex]?.caption ?? '').trim();
+  const currentDescription = currentCaption || String(images[currentIndex]?.alt ?? '').trim();
+  const currentPosition = describeFrame?.(currentIndex + 1, images.length)
+    ?? i18nT('travel:components.travel.FullscreenGalleryWeb.routePhotoAlt', { value1: currentIndex + 1, value2: images.length });
   const candidateLink = photoLinks?.length === images.length ? photoLinks[currentIndex] : null;
   const photoLink = currentPhotoId && candidateLink?.endsWith(`#photo-${currentPhotoId}`) ? candidateLink : null;
 
@@ -176,6 +205,8 @@ export default function FullscreenGallery({
         ref={scrollerRef}
         data-testid="travel-fullscreen-gallery-scroller"
         onScroll={handleScroll}
+        onPointerDown={() => { targetIndexRef.current = null; }}
+        onWheel={() => { targetIndexRef.current = null; }}
         style={
           {
             display: 'flex',
@@ -194,7 +225,7 @@ export default function FullscreenGallery({
         {images.map((img, index) => (
           <div
             key={`${img.url}|${index}`}
-            aria-hidden={describeFrame && index !== currentIndex ? true : undefined}
+            aria-hidden={index !== currentIndex ? true : undefined}
             style={{
               flex: '0 0 100%',
               width: '100%',
@@ -216,6 +247,7 @@ export default function FullscreenGallery({
                 alt={describeFrame
                   ? img.alt ?? ''
                   : img.alt || i18nT('travel:components.travel.FullscreenGalleryWeb.routePhotoAlt', { value1: index + 1, value2: images.length })}
+                altLang={img.alt?.trim() ? authoredLocale : undefined}
                 resetKey={`${visible}-${index}-${currentIndex}`}
                 onInteractionChange={(active) => {
                   setZoomedIndex((current) => {
@@ -309,7 +341,7 @@ export default function FullscreenGallery({
       {images.length > 1 && (
         <div
           data-testid="travel-fullscreen-gallery-counter"
-          aria-hidden={describeFrame ? true : undefined}
+          aria-hidden="true"
           style={{
             position: 'absolute',
             bottom: 'calc(env(safe-area-inset-bottom, 0px) + 16px)',
@@ -330,17 +362,16 @@ export default function FullscreenGallery({
         </div>
       )}
 
-      {describeFrame ? (
-        <span role="status" aria-atomic="true" style={{
-          position: 'absolute', width: 1, height: 1, overflow: 'hidden', clipPath: 'inset(50%)', whiteSpace: 'nowrap',
-        }}>
-          {describeFrame(currentIndex + 1, images.length)}
-        </span>
-      ) : null}
+      <span role="status" aria-live="polite" aria-atomic="true" style={{
+        position: 'absolute', width: 1, height: 1, overflow: 'hidden', clipPath: 'inset(50%)', whiteSpace: 'nowrap',
+      }}>
+        {currentPosition}{currentDescription && currentDescription !== currentPosition ? <>: <span lang={authoredLocale}>{currentDescription}</span></> : null}
+      </span>
 
       {currentCaption ? (
         <div
           data-testid="travel-fullscreen-gallery-caption"
+          lang={authoredLocale}
           style={{
             position: 'absolute',
             bottom: images.length > 1

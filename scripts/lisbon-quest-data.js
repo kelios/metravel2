@@ -18,7 +18,7 @@ module.exports = [
             lng: -9.1394,
             duration_min: 170,
             difficulty: 'medium',
-            tags: ['legend', 'history', 'citywalk', 'architecture', 'culture'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'architecture', 'culture'],
             pet_friendly: true,
         },
         storage_key: 'quest_lisbon_terramoto_v1',

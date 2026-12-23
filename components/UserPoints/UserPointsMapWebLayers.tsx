@@ -1,5 +1,6 @@
 import React from 'react'
 
+import { nearestWorldLongitude } from '@/utils/circularLongitude';
 import type { ImportedPoint } from '@/types/userPoints'
 
 import { UserPointsClusterLayer, type UserPointMarkerHandle } from './UserPointsClusterLayer.web'
@@ -10,6 +11,7 @@ import { translate as i18nT } from '@/i18n'
 type UserPointsMapWebLayersProps = {
   mods: any
   points: ImportedPoint[]
+  displayLongitudeReference?: number
   colors: {
     primary: string
     primarySoft: string
@@ -104,6 +106,7 @@ export const UserPointsMapWebLayers = React.memo(function UserPointsMapWebLayers
   const {
     mods,
     points,
+    displayLongitudeReference,
     colors,
     centerOverride,
     searchMarker,
@@ -126,7 +129,7 @@ export const UserPointsMapWebLayers = React.memo(function UserPointsMapWebLayers
   const handleMarkerClick = React.useCallback(
     (point: ImportedPoint, _handle: UserPointMarkerHandle) => {
       const lat = Number(point.latitude)
-      const lng = Number(point.longitude)
+      const lng = displayLongitudeReference === undefined ? point.longitude : nearestWorldLongitude(point.longitude, displayLongitudeReference)
       try {
         const map = mapInstance
         if (map && typeof map.getZoom === 'function' && typeof map.setView === 'function') {
@@ -140,7 +143,7 @@ export const UserPointsMapWebLayers = React.memo(function UserPointsMapWebLayers
 
       onPointPress?.(point)
     },
-    [mapInstance, onPointPress],
+    [displayLongitudeReference, mapInstance, onPointPress],
   )
 
   const renderPopup = React.useCallback(
@@ -165,7 +168,7 @@ export const UserPointsMapWebLayers = React.memo(function UserPointsMapWebLayers
       {centerOverride && Number.isFinite(centerOverride.lat) && Number.isFinite(centerOverride.lng) ? (
         <mods.Marker
           key="__user__"
-          position={[centerOverride.lat, centerOverride.lng]}
+          position={[centerOverride.lat, displayLongitudeReference === undefined ? centerOverride.lng : nearestWorldLongitude(centerOverride.lng, displayLongitudeReference)]}
           icon={getMarkerIconCached(colors.primary, { active: true })}
           title={i18nT('map:components.UserPoints.UserPointsMapWebLayers.moe_mestopolozhenie_7ab4d787')}
           alt={i18nT('map:components.UserPoints.UserPointsMapWebLayers.moe_mestopolozhenie_7ab4d787')}
@@ -181,7 +184,7 @@ export const UserPointsMapWebLayers = React.memo(function UserPointsMapWebLayers
       {searchMarker && Number.isFinite(searchMarker.lat) && Number.isFinite(searchMarker.lng) ? (
         <mods.Marker
           key="__search__"
-          position={[searchMarker.lat, searchMarker.lng]}
+          position={[searchMarker.lat, displayLongitudeReference === undefined ? searchMarker.lng : nearestWorldLongitude(searchMarker.lng, displayLongitudeReference)]}
           icon={getMarkerIconCached(colors.primarySoft, { active: true })}
           title={String(searchMarker.label || i18nT('map:components.UserPoints.UserPointsMapPointMarker.tochka_99c57a1a'))}
           alt={String(searchMarker.label || i18nT('map:components.UserPoints.UserPointsMapPointMarker.tochka_99c57a1a'))}
@@ -205,7 +208,7 @@ export const UserPointsMapWebLayers = React.memo(function UserPointsMapWebLayers
       {pendingMarker ? (
         <mods.Marker
           key="__pending__"
-          position={[pendingMarker.lat, pendingMarker.lng]}
+          position={[pendingMarker.lat, displayLongitudeReference === undefined ? pendingMarker.lng : nearestWorldLongitude(pendingMarker.lng, displayLongitudeReference)]}
           icon={getMarkerIconCached(pendingMarkerColor)}
           title={i18nT('map:components.UserPoints.UserPointsMapPointMarker.tochka_99c57a1a')}
           alt={i18nT('map:components.UserPoints.UserPointsMapPointMarker.tochka_99c57a1a')}
@@ -217,6 +220,7 @@ export const UserPointsMapWebLayers = React.memo(function UserPointsMapWebLayers
           L={mods?.L}
           map={mapInstance}
           points={points}
+          displayLongitudeReference={displayLongitudeReference}
           activePointId={activePointId}
           isCompactPopup={isCompactPopup}
           colors={colors}

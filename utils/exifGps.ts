@@ -1,16 +1,9 @@
+import { isHeicLikeFile } from './heicLikeFile';
 type GpsCoords = { lat: number; lng: number };
 type ExifGpsOverride = GpsCoords | ((file: File) => GpsCoords | null | Promise<GpsCoords | null>) | null;
 
 export const EXIF_IMAGE_INPUT_ACCEPT = 'image/*,.jpg,.jpeg,.png,.gif,.webp,.heic,.heif';
 
-const HEIC_MIME_TYPES = new Set([
-  'image/heic',
-  'image/heif',
-  'image/heic-sequence',
-  'image/heif-sequence',
-]);
-
-const HEIC_EXTENSIONS = ['.heic', '.heif', '.heics', '.heifs'];
 const HEIC_COMPATIBLE_BRANDS = new Set([
   'heic',
   'heix',
@@ -46,13 +39,7 @@ const getTestGpsOverride = (): ExifGpsOverride => {
   return globalValue ?? null;
 };
 
-const isHeicLikeFile = (file: File): boolean => {
-  const normalizedType = String(file?.type || '').trim().toLowerCase();
-  if (HEIC_MIME_TYPES.has(normalizedType)) return true;
 
-  const normalizedName = String(file?.name || '').trim().toLowerCase();
-  return HEIC_EXTENSIONS.some((extension) => normalizedName.endsWith(extension));
-};
 
 const looksLikeHeicIsoBmff = (
   fileView: {

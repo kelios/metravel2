@@ -64,7 +64,9 @@ describe('travelNavigatorLinks (#2902)', () => {
     expect(getTravelGoogleRouteMode([22], { ...filters, quick_filters: [] })).toBe('driving')
     expect(getTravelGoogleRouteMode([22], null)).toBe('driving')
     expect(getTravelGoogleRouteMode(undefined, filters)).toBe('driving')
-    expect(new URL(buildTravelNavigatorUrl('apple', waypoints, walking)!).searchParams.get('dirflg')).toBe('d')
+    expect(new URL(buildTravelNavigatorUrl('apple', waypoints, walking)!).searchParams.get('dirflg')).toBe('w')
+    expect(new URL(buildTravelNavigatorUrl('osmand', waypoints, walking)!).searchParams.get('profile')).toBe('pedestrian')
+    expect(new URL(buildTravelNavigatorUrl('yandex', waypoints, walking)!).searchParams.get('rtt')).toBe('pd')
   })
 
   it('caps Google intermediate waypoints at 9', () => {

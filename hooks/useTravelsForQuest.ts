@@ -1,9 +1,9 @@
+import { hasNearLocation, nearLocationKey, toNearLocationParams } from '@/api/nearLocationQuery'
 import { readRetryTwice } from '@/utils/queryRetryPolicy';
 import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 
 import { ApiError } from '@/api/client'
-import type { NearLocationParams } from '@/api/quests'
 import { queryKeys } from '@/api/queryKeys'
 import { fetchTravels } from '@/api/travelsQueries'
 import { fetchTravelsNearLocation } from '@/api/travelListQueries'
@@ -16,40 +16,6 @@ import {
 import type { Travel } from '@/types/types'
 
 const FETCH_PAGE_SIZE = 30
-
-function firstCoord(coords: TravelLocationQuery['coords']): { lat: number; lng: number } | null {
-  if (!coords) return null
-  for (const c of coords) {
-    if (Number.isFinite(c.lat) && Number.isFinite(c.lng)) return c
-  }
-  return null
-}
-
-function toNearParams(query: TravelLocationQuery, limit?: number): NearLocationParams {
-  const coord = firstCoord(query.coords)
-  return {
-    city: query.cityName ?? undefined,
-    country: query.countryName ?? undefined,
-    lat: coord?.lat ?? undefined,
-    lng: coord?.lng ?? undefined,
-    limit,
-  }
-}
-
-function nearLocationKey(query: TravelLocationQuery, limit?: number, exactCoords = false): string {
-  const coord = firstCoord(query.coords)
-  return [
-    query.cityName ?? '',
-    query.countryName ?? '',
-    query.countryCode ?? '',
-    coord ? (exactCoords ? `${coord.lat},${coord.lng}` : `${coord.lat.toFixed(4)},${coord.lng.toFixed(4)}`) : '',
-    limit ?? '',
-  ].join('|')
-}
-
-function hasLocation(query: TravelLocationQuery): boolean {
-  return Boolean(query.cityName?.trim() || query.countryName?.trim() || firstCoord(query.coords))
-}
 
 /**
  * Возвращает travel-статьи, подходящие под локацию квеста, для блока
@@ -67,7 +33,7 @@ export function useTravelsForQuest(
   const limit = opts?.limit
   const authoritativeOnly = opts?.authoritativeOnly ?? false
   const enabledOpt = opts?.enabled ?? true
-  const enabled = enabledOpt && hasLocation(query)
+  const enabled = enabledOpt && hasNearLocation(query)
 
   const {
     data: serverData,
@@ -76,7 +42,7 @@ export function useTravelsForQuest(
   } = useQuery({
     queryKey: queryKeys.travelsNearLocation(nearLocationKey(query, limit, authoritativeOnly)),
     enabled,
-    queryFn: async ({ signal }) => fetchTravelsNearLocation(toNearParams(query, limit), { signal }),
+    queryFn: async ({ signal }) => fetchTravelsNearLocation(toNearLocationParams(query, 'travel', limit), { signal }),
     retry: readRetryTwice,
     ...queryConfigs.paginated,
   })

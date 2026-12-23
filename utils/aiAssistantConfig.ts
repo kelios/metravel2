@@ -24,17 +24,15 @@
  * чтобы сборка без флага не содержала ни экрана, ни `api/aiAssist`.
  */
 
+import { parseBuildBoolean } from '@/utils/parseBuildBoolean'
+
 // Имя переменной объявлено один раз — в `utils/runtimeConfigContract.js`
 // (`AI_ASSISTANT_FLAG_NAME`); здесь нужен литерал, потому что Expo подставляет
 // только литеральный `process.env.EXPO_PUBLIC_*`.
-const TRUTHY_FLAG_VALUES = new Set(['1', 'true'])
-
-const isFlagOn = (value: string | undefined | null): boolean =>
-  TRUTHY_FLAG_VALUES.has(String(value ?? '').trim().toLowerCase())
 
 /** Включён ли ассистент в этой сборке. Читается при вызове, не при загрузке модуля. */
 export const isAiAssistantEnabled = (): boolean =>
-  isFlagOn(process.env.EXPO_PUBLIC_AI_ASSISTANT)
+  parseBuildBoolean(process.env.EXPO_PUBLIC_AI_ASSISTANT)
 
 /**
  * Контекстный вход (#2897): страница статьи или квеста ведёт в ассистента с

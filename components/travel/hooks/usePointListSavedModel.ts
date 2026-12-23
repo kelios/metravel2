@@ -5,8 +5,8 @@ import { useSavedPointsCollection } from '@/hooks/useSavedPointsCollection';
 import {
   buildSavedPointCoordIndex,
   findSavedPointInIndex,
-  type SavedPointLike,
 } from '@/hooks/map/useSavedPointToggle';
+import { parseSavedPointRouteCoord, type SavedPointIdentity } from '@/utils/savedPointReadModel';
 
 /**
  * #839 — карточки точек путешествия должны показывать, сохранена ли точка в
@@ -15,21 +15,6 @@ import {
  * O(1)-матчер по координатам точки маршрута (у travel-адресов нет user-point id).
  */
 
-const parseCoord = (coordStr?: string): { lat: number; lon: number } | null => {
-  if (!coordStr) return null;
-  const cleaned = coordStr.replace(/;/g, ',').replace(/\s+/g, '');
-  const [latStr, lonStr] = cleaned.split(',').map((s) => s.trim());
-  const lat = Number(latStr);
-  const lon = Number(lonStr);
-  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
-  return { lat, lon };
-};
-
-function readPointsFromUnknown(data: unknown): SavedPointLike[] {
-  if (Array.isArray(data)) return data as SavedPointLike[];
-  return [];
-}
-
 export function usePointListSavedModel() {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
 
@@ -37,14 +22,14 @@ export function usePointListSavedModel() {
   // все точки владельца одним ответом, координатный матчер видит весь хвост.
   const pointsQuery = useSavedPointsCollection({ enabled: isAuthenticated });
 
-  const points = useMemo(() => readPointsFromUnknown(pointsQuery.data), [pointsQuery.data]);
+  const points = pointsQuery.data;
   const coordIndex = useMemo(() => buildSavedPointCoordIndex(points), [points]);
 
   // Запись «Моих точек» на координате точки маршрута — её id нужен ♥ для снятия.
   const findSavedPoint = useCallback(
-    (coordStr?: string): SavedPointLike | null => {
+    (coordStr?: string): SavedPointIdentity | null => {
       if (!isAuthenticated) return null;
-      const c = parseCoord(coordStr);
+      const c = parseSavedPointRouteCoord(coordStr);
       if (!c) return null;
       return findSavedPointInIndex(coordIndex, c.lat, c.lon);
     },

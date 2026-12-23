@@ -6,12 +6,14 @@ import { ApiError } from '@/api/clientErrors';
 import { queryKeys } from '@/api/queryKeys';
 import { userPointDetailsStore } from '@/components/UserPoints/userPointDetailsStore';
 import { useAuthStore } from '@/stores/authStore';
-import { useSavedPointsCollection } from '@/hooks/useSavedPointsCollection';
+import { readOwnerSavedPointPins, useSavedPointsCollection, useSavedPointsOwnerScope } from '@/hooks/useSavedPointsCollection';
 import { useQueryOwner } from '@/hooks/useQueryOwner';
 import type { ImportedPoint, UserPointPin } from '@/types/userPoints';
 import { USER_POINTS_COLLECTION_STALE_TIME_MS, toUserPointPin } from '@/components/UserPoints/userPointPin';
 import { getSessionWriteMark } from '@/utils/authTokenStore';
+import { captureSettingsOwnerScope, type SettingsOwnerScope } from '@/utils/settingsOwnerScope';
 import { isRecord } from '@/utils/errorHelpers';
+import { decodeSavedPointId, readSavedPointIdentities, rawSavedPointRows, type SavedPointIdentity } from '@/utils/savedPointReadModel';
 
 /** Запись общей коллекции: пин (#3161) или полная карточка, записанная мутацией до перевода на пины. */
 export type SavedPointLike = UserPointPin | ImportedPoint;
@@ -47,11 +49,6 @@ const allocateOptimisticPointId = (): number => {
   return id;
 };
 
-function readPointsFromUnknown(data: unknown): SavedPointLike[] {
-  if (Array.isArray(data)) return data as SavedPointLike[];
-  return [];
-}
-
 // Grid step for the coordinate index. COORD_EPSILON = 1e-5, so a 1e-5 grid buckets
 // points at the same match granularity; a match may straddle a bucket boundary, so
 // lookups also probe the 8 neighbouring cells and re-verify with COORD_EPSILON.
@@ -61,14 +58,13 @@ const coordBucket = (value: number): number => Math.round(value / COORD_INDEX_ST
 const coordBucketKey = (latBucket: number, lngBucket: number): string =>
   `${latBucket},${lngBucket}`;
 
-export type SavedPointCoordIndex = globalThis.Map<string, SavedPointLike[]>;
+export type SavedPointCoordIndex = globalThis.Map<string, SavedPointIdentity[]>;
 
-export function buildSavedPointCoordIndex(points: SavedPointLike[]): SavedPointCoordIndex {
+export function buildSavedPointCoordIndex(points: unknown): SavedPointCoordIndex {
   const index: SavedPointCoordIndex = new globalThis.Map();
-  for (const p of points) {
-    const pLat = Number(p?.latitude);
-    const pLng = Number(p?.longitude);
-    if (!Number.isFinite(pLat) || !Number.isFinite(pLng)) continue;
+  for (const p of readSavedPointIdentities(points)) {
+    const pLat = p.latitude;
+    const pLng = p.longitude;
     const key = coordBucketKey(coordBucket(pLat), coordBucket(pLng));
     const bucket = index.get(key);
     if (bucket) bucket.push(p);
@@ -81,8 +77,8 @@ export function findSavedPointInIndex(
   index: SavedPointCoordIndex,
   lat: number,
   lng: number,
-): SavedPointLike | null {
-  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+): SavedPointIdentity | null {
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
   const latB = coordBucket(lat);
   const lngB = coordBucket(lng);
   // Probe the target cell + 8 neighbours so an epsilon-close point that rounded
@@ -92,8 +88,8 @@ export function findSavedPointInIndex(
       const bucket = index.get(coordBucketKey(latB + dLat, lngB + dLng));
       if (!bucket) continue;
       for (const p of bucket) {
-        const pLat = Number(p?.latitude);
-        const pLng = Number(p?.longitude);
+        const pLat = p.latitude;
+        const pLng = p.longitude;
         if (
           Math.abs(pLat - lat) <= COORD_EPSILON &&
           Math.abs(pLng - lng) <= COORD_EPSILON
@@ -107,19 +103,22 @@ export function findSavedPointInIndex(
 }
 
 export function findSavedPointByCoord(
-  points: SavedPointLike[],
+  points: unknown,
   lat: number,
   lng: number,
-): SavedPointLike | null {
-  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+): SavedPointIdentity | null {
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
   return findSavedPointInIndex(buildSavedPointCoordIndex(points), lat, lng);
 }
 
-export async function createAutosavedPoint(payload: Partial<ImportedPoint>): Promise<ImportedPoint> {
+export async function createAutosavedPoint(payload: Partial<ImportedPoint>, captured?: SettingsOwnerScope): Promise<ImportedPoint> {
   const ownerAtStart = useAuthStore.getState().userId;
+  const scope = captured ?? captureSettingsOwnerScope(ownerAtStart);
+  if (!scope) throw Object.assign(new Error('Saved point owner not verified'), { name: 'AbortError' });
+  scope.beforeFetch();
   const sessionAtStart = getSessionWriteMark();
   try {
-    return await userPointsApi.createPoint(payload);
+    return await userPointsApi.createPoint(payload, scope.beforeFetch);
   } catch (error) {
     const { categoryIds, ...point } = payload;
     if (!categoryIds?.length || !(error instanceof ApiError) || error.status !== 400) throw error;
@@ -134,6 +133,7 @@ export async function createAutosavedPoint(payload: Partial<ImportedPoint>): Pro
     // The transport reads credentials asynchronously before sending the retry.
     // Recheck the owner there as well as before starting the request.
     const checkOriginalSession = () => {
+      if (!scope.isCurrent()) throw error;
       if (useAuthStore.getState().userId !== ownerAtStart || getSessionWriteMark() !== sessionAtStart) {
         throw error;
       }
@@ -152,7 +152,10 @@ export async function removeSavedPointFromCollection(
   queryClient: QueryClient,
   owner: string | null,
   targetId: ImportedPoint['id'],
+  captured?: SettingsOwnerScope,
 ): Promise<void> {
+  const scope = captured ?? captureSettingsOwnerScope(owner);
+  if (!scope || scope.owner !== owner || !scope.isCurrent()) return;
   const key = queryKeys.userPointsAll(owner);
   // Отменяем летящее чтение коллекции: его ответ пришёл бы ПОСЛЕ
   // оптимистичной записи и вернул бы удалённую точку. Трейлингового рефетча, который это чинил, больше нет.
@@ -162,17 +165,18 @@ export async function removeSavedPointFromCollection(
   if (queryClient.getQueryData(key) !== undefined) {
     await queryClient.cancelQueries({ queryKey: key });
   }
+  if (!scope.isCurrent()) return;
   // Оптимистично убираем точку из кэша, чтобы `isSaved` (и ♥) переключились
   // сразу, не дожидаясь рефетча всей коллекции.
-  queryClient.setQueryData<SavedPointLike[]>(key, (old) =>
-    readPointsFromUnknown(old).filter((p) => p.id !== targetId),
+  queryClient.setQueryData<unknown[]>(key, (old) =>
+    rawSavedPointRows(old).filter((p) => decodeSavedPointId(p) !== targetId),
   );
   userPointDetailsStore.remove([Number(targetId)]);
   try {
-    await userPointsApi.deletePoint(targetId);
+    await userPointsApi.deletePoint(targetId, scope.beforeFetch);
   } catch (e) {
     // Запрос упал — синхронизируем кэш с сервером (точка вернётся).
-    void queryClient.invalidateQueries({ queryKey: key });
+    if (scope.isCurrent()) void queryClient.invalidateQueries({ queryKey: key });
     throw e;
   }
   // Рефетча на успехе нет намеренно: DELETE прошёл, кэш уже совпадает с сервером.
@@ -190,13 +194,15 @@ export function useSavedPointToggle({ coord, enabled = true }: UseSavedPointTogg
   const queryClient = useQueryClient();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const owner = useQueryOwner();
+  const scope = useSavedPointsOwnerScope(owner);
+  const isActionCurrent = useCallback(() => Boolean(scope?.isCurrent()), [scope]);
 
   // Общий с «Моими точками» кэш-ключ, поэтому сохранение/снятие здесь видно там
   // (и наоборот). Полнота коллекции — контракт `useSavedPointsCollection`
   // (#1706, #1709), общий с карточкой путешествия.
   const pointsQuery = useSavedPointsCollection({ enabled: enabled && isAuthenticated });
 
-  const points = useMemo(() => readPointsFromUnknown(pointsQuery.data), [pointsQuery.data]);
+  const points = pointsQuery.data;
 
   // Build the coord index once per points snapshot (O(n)); each popup then matches
   // O(1) instead of rescanning up to 1000 points on every render.
@@ -208,15 +214,15 @@ export function useSavedPointToggle({ coord, enabled = true }: UseSavedPointTogg
   }, [coord, coordIndex]);
 
   const removeSaved = useCallback(async () => {
-    if (!savedPoint) return;
-    await removeSavedPointFromCollection(queryClient, owner, savedPoint.id);
-  }, [owner, queryClient, savedPoint]);
+    if (!savedPoint || !isAuthenticated || !scope?.isCurrent()) return;
+    await removeSavedPointFromCollection(queryClient, owner, savedPoint.id, scope);
+  }, [owner, queryClient, savedPoint, isAuthenticated, scope]);
 
   const createPoint = useCallback(
     async (payload: Partial<ImportedPoint>) => {
       // Idempotency guard: backend has no remove-by-coordinate, so if the cache
       // already shows this point as saved we never POST a duplicate.
-      if (savedPoint) return;
+      if (savedPoint || !isAuthenticated || !scope?.isCurrent()) return;
       const key = queryKeys.userPointsAll(owner);
       const targetLat = Number(payload.latitude ?? coord?.lat);
       const targetLng = Number(payload.longitude ?? coord?.lng);
@@ -227,51 +233,65 @@ export function useSavedPointToggle({ coord, enabled = true }: UseSavedPointTogg
         // до проверки — сделать дубль, сервер по координатам не дедуплицирует.
         const completePoints = await queryClient.fetchQuery<UserPointPin[]>({
           queryKey: key,
-          queryFn: () => userPointsApi.getAllPins(),
+          queryFn: () => readOwnerSavedPointPins(scope),
           staleTime: USER_POINTS_COLLECTION_STALE_TIME_MS,
         });
-        if (findSavedPointByCoord(completePoints, targetLat, targetLng)) return;
+        if (!scope.isCurrent() || findSavedPointByCoord(completePoints, targetLat, targetLng)) return;
       }
       // См. `removeSaved`: летящее чтение коллекции затёрло бы оптимистичную
       // точку, пользователь увидел бы «не сохранено» и создал дубль — сервер не
       // умеет дедуплицировать по координатам.
       await queryClient.cancelQueries({ queryKey: key });
+      if (!scope.isCurrent()) return;
       // Re-read after the async boundary. Another mounted card may have created
       // this coordinate while both calls were waiting for the shared collection
       // read or cancelQueries; its optimistic entry deduplicates this POST.
-      const latestPoints = readPointsFromUnknown(queryClient.getQueryData(key));
+      const latestPoints = queryClient.getQueryData(key);
       if (findSavedPointByCoord(latestPoints, targetLat, targetLng)) return;
       // Оптимистично добавляем синтетическую точку (матчится по координатам в
       // `findSavedPointByCoord`), чтобы иконка ＋→✓ переключилась мгновенно.
       const optimisticPointId = allocateOptimisticPointId();
       const optimistic = { ...(payload as ImportedPoint), id: optimisticPointId };
-      queryClient.setQueryData<SavedPointLike[]>(key, (old) => [
-        ...readPointsFromUnknown(old),
+      queryClient.setQueryData<unknown[]>(key, (old) => [
+        ...rawSavedPointRows(old),
         optimistic,
       ]);
+      // A stale completion may clean its own still-present synthetic entry,
+      // but never resurrect an evicted cache or overwrite a newer collection.
+      const removeOwnOptimistic = () => {
+        if (rawSavedPointRows(queryClient.getQueryData(key)).some(p => isRecord(p) && p.id === optimisticPointId)) {
+          queryClient.setQueryData<unknown[]>(key, old =>
+            rawSavedPointRows(old).filter(p => !isRecord(p) || p.id !== optimisticPointId));
+        }
+      };
       let created: ImportedPoint;
       try {
-        created = await createAutosavedPoint(payload);
+        created = await createAutosavedPoint(payload, scope);
       } catch (e) {
         // Откат: убираем оптимистичную точку.
-        queryClient.setQueryData<SavedPointLike[]>(key, (old) =>
-          readPointsFromUnknown(old).filter((p) => p.id !== optimisticPointId),
-        );
+        removeOwnOptimistic();
         throw e;
+      }
+      if (!scope.isCurrent()) {
+        // Never install the returned row under a retired owner; remove only our
+        // synthetic optimistic entry if the old query still exists.
+        removeOwnOptimistic();
+        return;
       }
       // Заменяем оптимистичную запись реальной (с серверным id). Полного рефетча
       // на успехе нет — см. `removeSaved`: кэш уже держит серверную запись.
-      queryClient.setQueryData<SavedPointLike[]>(key, (old) =>
-        readPointsFromUnknown(old).map((p) => (p.id === optimisticPointId ? toUserPointPin(created) : p)),
+      queryClient.setQueryData<unknown[]>(key, (old) =>
+        rawSavedPointRows(old).map((p) => (isRecord(p) && p.id === optimisticPointId ? toUserPointPin(created) : p)),
       );
     },
-    [coord, owner, queryClient, savedPoint],
+    [coord, owner, queryClient, savedPoint, isAuthenticated, scope],
   );
 
   return {
     isSaved: !!savedPoint,
     savedPointId: savedPoint?.id ?? null,
     isReady: pointsQuery.isTrusted,
+    isActionCurrent,
     removeSaved,
     createPoint,
   };

@@ -2,12 +2,13 @@ import React, { act, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { useWindowDimensions } from 'react-native'
 import FullscreenGallery from '@/components/travel/FullscreenGallery.web'
+import ArticleReaderFrame from '@/components/travel/reading/ArticleReaderFrame.web'
 
 jest.mock('@expo/vector-icons/Feather', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/components/travel/ZoomableGalleryImage.web', () => ({
   __esModule: true,
-  default: ({ src, resetKey, width, height, alt }: { src: string; resetKey: string; width: number; height: number; alt: string }) =>
-    <div data-src={src} data-reset-key={resetKey} data-width={width} data-height={height}><img src={src} alt={alt} /></div>,
+  default: ({ src, resetKey, width, height, alt, altLang }: { src: string; resetKey: string; width: number; height: number; alt: string; altLang?: string }) =>
+    <div data-src={src} data-reset-key={resetKey} data-width={width} data-height={height}><img src={src} alt={alt} lang={altLang} /></div>,
 }))
 jest.mock('@/components/ui/ImageCardMedia', () => ({
   __esModule: true,
@@ -58,8 +59,8 @@ describe('FullscreenGallery web navigation', () => {
     expect(document.activeElement).toBe(gallery)
     expect(get('travel-fullscreen-gallery-counter').textContent).toBe('2 / 3')
     expect(gallery.querySelectorAll('img:not([alt=""])')).toHaveLength(3)
-    expect(gallery.querySelector('[aria-hidden="true"] img')).toBeNull()
-    expect(gallery.querySelector('[role="status"]')).toBeNull()
+    expect([...gallery.querySelectorAll('img')].map(img => Boolean(img.closest('[aria-hidden="true"]')))).toEqual([true, false, true])
+    expect(gallery.querySelector('[role="status"]')?.textContent).toBe('Фото маршрута 2 из 3')
     act(() => get('travel-fullscreen-gallery-next').click())
     expect(scroller.scrollTo).toHaveBeenLastCalledWith({ left: 1000, behavior: 'smooth' })
     expect(get('travel-fullscreen-gallery-counter').textContent).toBe('3 / 3')
@@ -69,6 +70,41 @@ describe('FullscreenGallery web navigation', () => {
     expect(get('travel-fullscreen-gallery-counter').textContent).toBe('3 / 3')
     act(() => window.dispatchEvent(new KeyboardEvent('keyup', { key: 'Escape' })))
     expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('exposes and announces only the selected real article frame, ignores smooth intermediate frames, and handles a swipe', () => {
+    const photos = [{ url: 'a.jpg', caption: 'Берег' }, { url: 'b.jpg', alt: 'Лес' }, { url: 'c.jpg', caption: 'Река' }]
+    act(() => root.render(<FullscreenGallery visible images={photos} initialIndex={2} onClose={onClose} />))
+    const gallery = get('travel-fullscreen-gallery')
+    const status = gallery.querySelector('[role="status"]')!
+    const scroller = get('travel-fullscreen-gallery-scroller')
+    scroller.scrollTo = jest.fn()
+    expect(status.textContent).toBe('Фото маршрута 3 из 3: Река')
+    act(() => get('travel-fullscreen-gallery-next').click())
+    expect(status.textContent).toBe('Фото маршрута 1 из 3: Берег')
+    scroller.scrollLeft = 500
+    act(() => scroller.dispatchEvent(new Event('scroll')))
+    expect(status.textContent).toBe('Фото маршрута 1 из 3: Берег')
+    scroller.scrollLeft = 0
+    act(() => scroller.dispatchEvent(new Event('scroll')))
+    expect([...gallery.querySelectorAll('img')].filter(img => !img.closest('[aria-hidden="true"]'))).toHaveLength(1)
+    scroller.scrollLeft = 500
+    act(() => scroller.dispatchEvent(new Event('scroll')))
+    expect(status.textContent).toBe('Фото маршрута 2 из 3: Лес')
+  })
+
+  it('marks authored caption, alt and spoken description with source language; controls stay in interface locale', () => {
+    const photos = [{ url: 'a.jpg', caption: 'Берег', alt: 'Берег' }, { url: 'b.jpg' }]
+    act(() => root.render(<FullscreenGallery visible images={photos} onClose={onClose} authoredLocale="ru" />))
+    const gallery = get('travel-fullscreen-gallery');
+    expect(gallery.getAttribute('lang')).toBeNull()
+    expect(gallery.querySelector('img[alt="Берег"]')?.getAttribute('lang')).toBe('ru')
+    expect(get('travel-fullscreen-gallery-caption').getAttribute('lang')).toBe('ru')
+    expect(gallery.querySelector('[role="status"] span')?.getAttribute('lang')).toBe('ru')
+    expect(get('travel-fullscreen-gallery-next').getAttribute('lang')).toBeNull()
+    expect(gallery.querySelector('img[alt="Фото маршрута 2 из 2"]')?.getAttribute('lang')).toBeNull()
+    act(() => root.render(<FullscreenGallery visible images={photos} onClose={onClose} />))
+    expect(get('travel-fullscreen-gallery-caption').getAttribute('lang')).toBeNull()
   })
 
   it('announces the review frame on entry and after navigation without changing the visual counter', () => {
@@ -185,6 +221,39 @@ describe('FullscreenGallery web navigation', () => {
     expect(media.dataset.width).toBe('640')
     expect(media.dataset.height).toBe('640')
   })
+
+  it('#4796 real gallery body portal suspends reader ownership and returns focus without exiting reader', () => {
+    function ArticleWithPhoto() {
+      const [visible, setVisible] = useState(false)
+      return <ArticleReaderFrame articleId={7}>
+        <div className="travel-rich-text">
+          <button data-testid="reader-photo-opener" onClick={() => setVisible(true)}>Fixture photo</button>
+        </div>
+        <FullscreenGallery visible={visible} images={images} onClose={() => setVisible(false)} />
+      </ArticleReaderFrame>
+    }
+    act(() => root.render(<ArticleWithPhoto />))
+    const reader = container.querySelector<HTMLElement>('[data-reader-frame]')!
+    const entry = reader.querySelector<HTMLButtonElement>('[data-reader-toolbar] button')!
+    act(() => entry.click())
+    const opener = get('reader-photo-opener')
+    opener.focus()
+    act(() => opener.click())
+    const gallery = get('travel-fullscreen-gallery')
+    expect(reader.dataset.readerActive).toBe('true')
+    expect(reader.dataset.readerChildModal).toBe('true')
+    expect(reader.hasAttribute('inert')).toBe(true)
+    expect(gallery.parentElement).toBe(document.body)
+    expect(document.activeElement).toBe(gallery)
+    act(() => gallery.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
+    expect(reader.dataset.readerActive).toBe('true')
+    act(() => window.dispatchEvent(new KeyboardEvent('keyup', { key: 'Escape' })))
+    expect(get('travel-fullscreen-gallery')).toBeNull()
+    expect(reader.dataset.readerActive).toBe('true')
+    expect(reader.dataset.readerChildModal).toBeUndefined()
+    expect(reader.hasAttribute('inert')).toBe(false)
+    expect(document.activeElement).toBe(opener)
+  })
 })
 
 jest.mock('expo-clipboard',()=>({setStringAsync:jest.fn(()=>Promise.resolve(true))}))
@@ -208,4 +277,6 @@ it('copies only the active real article photo link in fullscreen, not a legacy f
       initialIndex={0} onClose={()=>undefined} photoLinks={[null,'https://metravel.by/travels/rodniki-belarusi#photo-42']}/>))
     expect(document.querySelector('[aria-label="Копировать ссылку на выбранное фото"]')).toBeNull()
   } finally {act(()=>root.unmount());container.remove();window.history.replaceState(null,'',original)}
+
+
 })

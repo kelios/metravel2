@@ -136,9 +136,11 @@ export function createOptimizedQueryClient(
     // P5.1: Prefetch статических данных (фильтры, страны) при idle
     if ('requestIdleCallback' in window) {
       (window as any).requestIdleCallback(() => {
-        Promise.resolve(import('@/utils/queryClientStaticPrefetch'))
-          .then(({ runStaticQueryClientPrefetch }) => {
-            runStaticQueryClientPrefetch(client);
+        // Reuse the dictionary's existing dynamic entry instead of loading
+        // another wrapper chunk on the very same idle action.
+        Promise.resolve(import('@/utils/pointCategoryDictionaryQuery'))
+          .then((dictionary) => {
+            prefetchStaticPointCategories(client, dictionary);
           })
           .catch(() => {
           // Не блокируем приложение при ошибке prefetch
@@ -148,6 +150,22 @@ export function createOptimizedQueryClient(
   }
 
   return client;
+}
+
+/** Same locale-bound normalized dictionary and TTL as its screen consumer. */
+export function prefetchStaticPointCategories(
+  client: QueryClient,
+  dictionary: Pick<typeof import('@/utils/pointCategoryDictionaryQuery'),
+    'pointCategoryDictionaryQueryKey' | 'fetchPointCategoryDictionary'>,
+) {
+  const queryKey = dictionary.pointCategoryDictionaryQueryKey();
+  // Capture the locale once, from the exact key, before a queued React Query
+  // fetch or language switch. No eager dictionary/i18n import is needed.
+  return client.prefetchQuery({
+    queryKey,
+    queryFn: () => dictionary.fetchPointCategoryDictionary(queryKey[1]),
+    staleTime: queryConfigs.static.staleTime,
+  });
 }
 
 /**

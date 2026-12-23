@@ -50,6 +50,73 @@ describe('QuestPrintable', () => {
     expect(html).toContain('свободный ответ')
   })
 
+  it('creates separate player and leader documents without hiding answers in player HTML', async () => {
+    const base = { title: 'Synthetic quest', questUrl: 'https://metravel.by/quests/4/fixture', finaleText: 'SYNTHETIC_END', steps: [
+      { id: 'step1', title: 'Step 1', location: 'Address', story: 'Story', task: 'QUESTION_FIXTURE', answer: () => true,
+        answerDisplay: 'SYNTHETIC_LEGACY_ANSWER', lat: 53.9, lng: 27.5, mapsUrl: '' },
+    ] };
+    await generatePrintableQuest({ ...base, format: { audience: 'player' } });
+    const player = mockOpenBookPreviewWindow.mock.calls[0][0];
+    expect(player).toContain('QUESTION_FIXTURE');
+    expect(player).toContain('class="map-route-table"');
+    expect(player).toContain('class="answer-lines"');
+    expect(player).not.toContain('class="leader-page"');
+    expect(player).not.toContain('SYNTHETIC_LEGACY_ANSWER');
+    expect(player).not.toContain('SYNTHETIC_END');
+    expect(player).toContain('name="printAudience"');
+    expect(player).toContain('value="player" selected');
+    mockGenerateCanvasMapSnapshot.mockClear();
+    await generatePrintableQuest({ ...base, format: { audience: 'host' } });
+    const host = mockOpenBookPreviewWindow.mock.calls[1][0];
+    expect(host).toContain('SYNTHETIC_LEGACY_ANSWER');
+    expect(host).toContain('class="leader-page"');
+    expect(host).not.toContain('QUESTION_FIXTURE');
+    expect(host).not.toContain('class="map-route-table"');
+    expect(mockGenerateCanvasMapSnapshot).not.toHaveBeenCalled();
+    await generatePrintableQuest(base);
+    const combined = mockOpenBookPreviewWindow.mock.calls[2][0];
+    expect(combined).toContain('QUESTION_FIXTURE');
+    expect(combined).toContain('SYNTHETIC_LEGACY_ANSWER');
+    expect(combined).toContain('SYNTHETIC_END');
+  });
+
+  it.each(['all', 'google', 'yandex', 'organic', 'none'] as const)('prints only selected %s step QR codes, keeping map, tasks and addresses', async navigation => {
+    const steps = Array.from({ length: 8 }, (_, index) => ({ id: `step${index}`, title: `Title ${index}`, location: `Address ${index}`,
+      story: 'Story', task: `QUESTION ${index}`, answer: () => true, lat: 53.9 + index / 100, lng: 27.5, mapsUrl: '' }));
+    await generatePrintableQuest({ title: 'Fixture', steps, questUrl: 'https://metravel.by/quests/4/fixture', format: { audience: 'player', navigation } });
+    const html = mockOpenBookPreviewWindow.mock.calls[0][0];
+    expect((html.match(/data-quest-nav-qr=/g) ?? []).length).toBe(navigation === 'all' ? 24 : navigation === 'none' ? 0 : 8);
+    expect(html).toContain('class="map-route-table"');
+    expect(html).toContain('class="cover-qr-block"');
+    for (const step of steps) { expect(html).toContain(step.task); expect(html).toContain(step.location); }
+    if (navigation !== 'all' && navigation !== 'none') expect(html).toContain(`data-quest-nav-qr="${navigation}"`);
+  });
+
+  it('creates a measured large-print CSS contract without shrinking QR or writing fields', async () => {
+    const props = { title: 'Fixture', questUrl: 'https://metravel.by/quests/4/fixture', steps: [
+      { id: 'step1', title: 'Heading', location: 'Address', story: 'Long story '.repeat(200), task: 'QUESTION', hint: 'HINT',
+        answer: () => true, lat: 53.9, lng: 27.5, mapsUrl: '' },
+    ] };
+    await generatePrintableQuest({ ...props, format: { audience: 'player', textSize: 'large', navigation: 'google' } });
+    const large = mockOpenBookPreviewWindow.mock.calls[0][0];
+    expect(large).toContain('<body class="large-print">');
+    expect(large).toContain('font-size: 16pt !important');
+    expect(large).toContain('.large-print :is(.map-route-table, .leader-table) th { background: #fff !important; color: #111 !important; border: 1px solid #111; }');
+    expect(large).toMatch(/\.large-print \.cover-stamp, \.large-print \.cover-for-label, \.large-print \.cover-qr-label \{\s*font-size: 16pt !important; color: #111 !important/);
+    expect(large).toContain('.large-print .cover-for-line { border-bottom: 1px solid #111;');
+    expect(large).toContain('break-inside: auto; page-break-inside: auto');
+    expect(large).toContain('width="80" height="80"');
+    expect(large).toContain('min-height: 28px');
+    expect(large).toContain('class="map-route-table"');
+    expect(large).toContain('Long story '.repeat(200));
+    expect(large).toContain('value="large" selected');
+    await generatePrintableQuest(props);
+    const standard = mockOpenBookPreviewWindow.mock.calls[1][0];
+    expect(standard).not.toContain('class="large-print"');
+    expect(standard).not.toContain('font-size: 16pt !important');
+    expect(standard).toContain('width="80" height="80"');
+  });
+
   it('#2473: кириллическая вывеска PL-перевода печатается с lang языка оригинала', async () => {
     await generatePrintableQuest({
       title: 'Duchy Barkowszczyzny',

@@ -18,6 +18,7 @@ const { setSecureItem, getSecureItem, removeSecureItems } = require('@/utils/sec
 import {
     clearSessionTokens,
     getSessionWriteMark,
+    subscribeSessionWriteMark,
     persistRotatedSessionTokens,
     persistSessionTokens,
     readRefreshTokenForRotation,
@@ -285,4 +286,23 @@ describe('utils/authTokenStore', () => {
         await clearSessionTokens();
         expect(removeSecureItems).toHaveBeenCalledWith(['userToken', 'refreshToken']);
     });
+});
+
+it('observes only identity-changing writes and clears; repeated cleanup is safe (#4771/#4788)', async () => {
+    setPlatform('ios');
+    installImmediateSecureStore();
+    __resetSessionTokenWritesForTests();
+    const observed = jest.fn(() => getSessionWriteMark());
+    const unsubscribe = subscribeSessionWriteMark(observed);
+    const broken = subscribeSessionWriteMark(() => { throw new Error('observer'); });
+    try {
+        expect(await persistSessionTokens('A-access', 'A-refresh')).toBe('written');
+        expect(await persistRotatedSessionTokens('A-rotated')).toBe('written');
+        expect(observed.mock.results.map(result => result.value)).toEqual([1]);
+        await clearSessionTokens();
+        expect(observed.mock.results.map(result => result.value)).toEqual([1, 2]);
+        unsubscribe(); unsubscribe();
+        expect(await persistSessionTokens('B-access', 'B-refresh')).toBe('written');
+        expect(observed).toHaveBeenCalledTimes(2);
+    } finally { unsubscribe(); broken(); setPlatform(originalPlatformOS); }
 });

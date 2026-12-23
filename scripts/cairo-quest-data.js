@@ -18,7 +18,7 @@ module.exports = [
             lng: 31.2615,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'citywalk', 'architecture', 'religion', 'unesco', 'food'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'architecture', 'religion', 'unesco', 'food'],
             pet_friendly: false,
         },
         storage_key: 'quest_cairo_khan_el_khalili_v1',

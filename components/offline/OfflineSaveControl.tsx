@@ -192,7 +192,7 @@ export default function OfflineSaveControl({
     : state === 'busy'
       ? t('offline:saving')
       : state === 'failed'
-        ? t('offline:retry')
+        ? t(operation?.errorCode === 'OFFLINE_OPERATION_INTERRUPTED' ? 'offline:continueDownload' : 'offline:retry')
         : state === 'saved'
           ? [t('offline:savedOffline'), photoSummary].filter(Boolean).join(' · ')
           : t(type === 'game' ? 'offline:saveRoadKit' : 'offline:saveOffline');
@@ -204,12 +204,16 @@ export default function OfflineSaveControl({
 
   const handlePress = useCallback(() => {
     if (operation?.status === 'failed') {
-      void retryOperation(operation.key).catch(() => undefined);
+      if (operation.errorCode === 'OFFLINE_OPERATION_INTERRUPTED') {
+        void save(Boolean(operation.resumeIncludePhotos));
+      } else {
+        void retryOperation(operation.key).catch(() => undefined);
+      }
       return;
     }
     if (operation || saving) return;
     setVisible(true);
-  }, [operation, retryOperation, saving]);
+  }, [operation, retryOperation, save, saving]);
 
   const saveHint = state === 'failed' ? undefined : webTravelNotice ?? t('offline:saveHint');
 
@@ -304,9 +308,13 @@ export default function OfflineSaveControl({
           style={[styles.errorText, { color: colors.danger }]}
           testID="offline-save-error"
         >
-          {operation?.errorCode === 'OFFLINE_STORAGE_FULL'
-            ? t('offline:storageFull')
-            : t('offline:saveFailed')}
+          {operation?.errorCode === 'OFFLINE_OPERATION_INTERRUPTED'
+            ? t('offline:downloadInterrupted')
+            : operation?.errorCode === 'OFFLINE_JOURNAL_CLEANUP_FAILED'
+              ? t('offline:journalCleanupFailed')
+              : operation?.errorCode === 'OFFLINE_STORAGE_FULL'
+              ? t('offline:storageFull')
+              : t('offline:saveFailed')}
         </Text>
       ) : null}
 

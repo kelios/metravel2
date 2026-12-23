@@ -143,4 +143,46 @@ describe('useDebouncedValue', () => {
     expect(deepEqual({ radius: '60', categories: ['lake'] }, { radius: '60', categories: ['lake'] })).toBe(true)
     expect(deepEqual({ radius: '60', categories: ['lake'] }, { radius: '120', categories: ['lake'] })).toBe(false)
   })
+  it('preserves the pending deadline when only delay changes in either value variant', async () => {
+    jest.useFakeTimers()
+    const { result, rerender } = await renderHook(
+      ({ value, delay }: { value: string; delay: number }) =>
+        [useDebouncedValue(value, delay), useDebouncedValueWithPending(value, delay)] as const,
+      { initialProps: { value: 'a', delay: 200 } }
+    )
+    await rerender({ value: 'b', delay: 200 })
+    await act(() => { jest.advanceTimersByTime(100) })
+    await rerender({ value: 'b', delay: 500 })
+    expect(result.current).toEqual(['a', ['a', true]])
+    await act(() => { jest.advanceTimersByTime(100) })
+    expect(result.current).toEqual(['b', ['b', false]])
+    await rerender({ value: 'c', delay: 500 })
+    await act(() => { jest.advanceTimersByTime(499) })
+    expect(result.current).toEqual(['b', ['b', true]])
+    await act(() => { jest.advanceTimersByTime(1) })
+    expect(result.current).toEqual(['c', ['c', false]])
+  })
+
+  it('clears both timers when their shared lifecycle unmounts', async () => {
+    jest.useFakeTimers()
+    const { rerender, unmount } = await renderHook(({ value }: { value: string }) =>
+      [useDebouncedValue(value, 300), useDebouncedValueWithPending(value, 300)], { initialProps: { value: 'a' } })
+    const schedule = jest.spyOn(globalThis, 'setTimeout')
+    const cancel = jest.spyOn(globalThis, 'clearTimeout')
+    try {
+      await rerender({ value: 'b' })
+      // Renderer scheduling also owns timers; check exactly the two debounce
+      // handles rather than the process-wide fake clock's timer count.
+      const timers = schedule.mock.calls.flatMap(([, delay], index) =>
+        delay === 300 ? [schedule.mock.results[index].value] : [])
+      expect(timers).toHaveLength(2)
+      expect(new Set(timers).size).toBe(2)
+      await unmount()
+      for (const timer of timers) expect(cancel).toHaveBeenCalledWith(timer)
+    } finally {
+      schedule.mockRestore()
+      cancel.mockRestore()
+    }
+  })
+
 })

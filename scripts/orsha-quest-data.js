@@ -18,7 +18,7 @@ module.exports = [
             lng: 30.4228,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'citywalk', 'architecture', 'culture', 'river'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'architecture', 'culture', 'river'],
             pet_friendly: true,
         },
         storage_key: 'quest_orsha_korotkevich_collegium_v1',

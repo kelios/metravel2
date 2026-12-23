@@ -387,6 +387,7 @@ type MapScreenDesktopOverlaysProps = {
   isConnected: boolean
   mapReady: boolean
   shouldLoadOnboarding: boolean
+  skipAutomaticTour?: boolean
   // Layers floating-control state — same controlled overlay source the filters
   // panel/mobile toolbar use (filtersPanelProps.contextValue). No duplicated logic.
   mapUiApi?: MapUiApi | null
@@ -424,6 +425,7 @@ export function MapScreenDesktopOverlays({
   isConnected,
   mapReady,
   shouldLoadOnboarding,
+  skipAutomaticTour,
   mapUiApi,
   overlayOptions,
   enabledOverlays,
@@ -618,7 +620,7 @@ export function MapScreenDesktopOverlays({
       {shouldLoadOnboarding && (
         <Suspense fallback={null}>
           {/* Desktop branch: coachmark is mobile-web only, so always false here. */}
-          <MapOnboarding targetRegistry={targetRegistry} layout="desktop" mobileWebCoachmark={false} />
+          <MapOnboarding targetRegistry={targetRegistry} layout="desktop" mobileWebCoachmark={false} skipAutomaticTour={skipAutomaticTour} />
         </Suspense>
       )}
     </>

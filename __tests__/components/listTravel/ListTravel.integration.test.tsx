@@ -3,6 +3,7 @@ import { render, screen, fireEvent, waitFor, act, within } from '@testing-librar
 import { ThemeProvider } from '@/hooks/useTheme';
 import { AuthContext, createAuthFallbackValue } from '@/context/authContextBase';
 import { useAuthStore } from '@/stores/authStore';
+import { resetAuthTransitionForTests } from '@/utils/authTransition';
 import ListTravel from '@/components/listTravel/ListTravelBase';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Platform } from 'react-native';
@@ -227,10 +228,13 @@ describe('ListTravel Integration Tests', () => {
     },
   ];
 
+  const priorAuth = useAuthStore.getState();
   beforeEach(() => {
+    resetAuthTransitionForTests();
     jest.clearAllMocks();
     useAuthStore.setState({
-      userId: 'test-user',
+      // The scoped DELETE API requires a canonical positive decimal owner ID.
+      userId: '1',
       isSuperuser: false,
       isAuthenticated: true,
       authReady: true,
@@ -327,6 +331,8 @@ describe('ListTravel Integration Tests', () => {
 
   afterEach(() => {
     jest.useRealTimers();
+    resetAuthTransitionForTests();
+    useAuthStore.setState(priorAuth);
   });
 
   it('shows the same count in the mobile search toolbar and filter panel with text and filters selected', async () => {
@@ -439,7 +445,11 @@ describe('ListTravel Integration Tests', () => {
     }
     const fetchMock = jest
       .mocked((globalThis as any).fetch)
-      .mockResolvedValue({ ok: true, statusText: 'OK' } as any);
+      .mockImplementation((_url: RequestInfo | URL, init?: RequestInit) => Promise.resolve(init?.method === 'DELETE'
+        ? { ok: true, status: 204, statusText: 'No Content' } as Response
+        : { ok: true, statusText: 'OK' } as Response));
+    const deleteCalls = () => (fetchMock as jest.MockedFunction<typeof fetch>).mock.calls.filter(([url, opts]) =>
+      String(url).includes('/api/travels/') && opts?.method === 'DELETE');
 
     await renderWithProviders(<ListTravel />);
 
@@ -457,7 +467,13 @@ describe('ListTravel Integration Tests', () => {
     await fireEvent.press(screen.getByTestId('confirm-delete-button'));
 
     await waitFor(() => {
-      expect(fetchMock).toHaveBeenCalled();
+      expect(deleteCalls()).toHaveLength(1);
+      expect(String(deleteCalls()[0][0])).toContain('/api/travels/1/');
+      expect(deleteCalls()[0][1]).toEqual(expect.objectContaining({
+        method: 'DELETE', credentials: 'include',
+        headers: expect.objectContaining({ 'X-MeTravel-Expected-Owner': '1' }),
+      }));
+      expect(screen.queryByTestId('confirm-delete-button')).toBeNull();
     });
 
     // Second: open dialog and cancel -> should not call delete again
@@ -469,14 +485,10 @@ describe('ListTravel Integration Tests', () => {
 
     await fireEvent.press(screen.getByTestId('cancel-delete-button'));
 
-    // Depending on environment, other hooks may trigger additional fetches.
-    // We only require that a DELETE request for travel was issued once.
-    const deleteCalls = (fetchMock as jest.Mock).mock.calls.filter((call) => {
-      const url = String(call[0] ?? '');
-      const opts = call[1] as any;
-      return url.includes('/api/travels/') && opts?.method === 'DELETE';
-    });
-    expect(deleteCalls).toHaveLength(1);
+    // Other hooks may fetch; the cancelled confirmation must never issue a
+    // second destructive command.
+    expect(screen.queryByTestId('cancel-delete-button')).toBeNull();
+    expect(deleteCalls()).toHaveLength(1);
   });
 
   it('displays search bar, filters, and travel cards correctly', async () => {

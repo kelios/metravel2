@@ -10,7 +10,7 @@ module.exports = [
             lng: 31.016786,
             duration_min: 90,
             difficulty: "easy",
-            tags: ["park","palace","history","citywalk"],
+            tags: ["first-visit","park","palace","history","citywalk"],
             pet_friendly: true,
         },
         storage_key: "quest_gomel_palace_v1",

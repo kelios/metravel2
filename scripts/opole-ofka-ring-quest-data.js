@@ -19,7 +19,7 @@ module.exports = [
             lng: 17.92029,
             duration_min: 100,
             difficulty: 'easy',
-            tags: ['halloween', 'mystic', 'legend', 'history', 'citywalk', 'river', 'tower', 'castle'],
+            tags: ['first-visit', 'halloween', 'mystic', 'legend', 'history', 'citywalk', 'river', 'tower', 'castle'],
             pet_friendly: true,
         },
         storage_key: 'quest_opole_ofka_ring_v1',

@@ -26,7 +26,6 @@ import type {
   ListBlock,
   QuoteBlock,
   ImageBlock,
-  ImageGalleryBlock,
   InfoBlock,
   CodeBlock,
   TableBlock,
@@ -35,6 +34,7 @@ import type {
 import { HTML_ELEMENT_NODE, HTML_NAMESPACE, HTML_TEXT_NODE } from './contentParser/htmlTree.types';
 import type { HtmlTreeElement, HtmlTreeNode, ParseHtmlBody } from './contentParser/htmlTree.types';
 import { parseHtmlBody as platformParseHtmlBody } from './contentParser/htmlTree';
+import {parseImageGalleryLayout,parseSingleImageLayout} from '@/utils/richTextImageLayoutContract';
 import { translate as i18nT } from '@/i18n';
 
 // `instanceof HTMLElement` без глобала: HTML-элемент — тот, что в пространстве имён HTML.
@@ -55,66 +55,6 @@ export class ContentParser {
     if (!value) return undefined;
     const numeric = parseInt(value, 10);
     return Number.isFinite(numeric) && numeric > 0 ? numeric : undefined;
-  }
-
-  private getSingleImageLayout(className: string): ImageBlock['layout'] | undefined {
-    if (!className) return undefined;
-    if (className.includes('img-single-wide')) return 'single-wide';
-    if (className.includes('img-float-left')) return 'float-left';
-    if (className.includes('img-float-right')) return 'float-right';
-    return undefined;
-  }
-
-  private getGalleryLayout(className: string): ImageGalleryBlock['layout'] {
-    if (!className) return 'grid-default';
-    if (className.includes('img-stack-landscape')) return 'stack-landscape';
-    if (className.includes('img-pair-portraits')) return 'pair-portraits';
-    if (className.includes('img-pair-mixed')) return 'pair-mixed';
-    if (className.includes('img-pair-balanced')) return 'pair-balanced';
-    if (className.includes('img-quilt-3')) return 'quilt-3';
-    if (className.includes('img-quilt-4')) return 'quilt-4';
-    if (className.includes('img-pair-grid')) return 'pair-grid';
-    if (className.includes('img-column-portraits')) return 'column-portraits';
-    if (className.includes('img-editorial-grid')) return 'editorial-grid';
-    if (className.includes('img-row-2-landscape')) return 'row-2-landscape';
-    if (className.includes('img-row-2-portrait')) return 'row-2-portrait';
-    if (className.includes('img-row-2-mixed')) return 'row-2-mixed';
-    if (className.includes('img-row-2-balanced')) return 'row-2-balanced';
-    if (className.includes('img-grid-mixed-reverse')) return 'grid-mixed-reverse';
-    if (className.includes('img-grid-mixed')) return 'grid-mixed';
-    if (className.includes('img-grid-balanced')) return 'grid-balanced';
-    if (className.includes('img-grid-quilt')) return 'grid-quilt';
-    if (className.includes('img-grid-portrait')) return 'grid-portrait';
-    return 'grid-default';
-  }
-
-  private getGalleryColumns(layout: ImageGalleryBlock['layout'], imageCount: number): number {
-    switch (layout) {
-      case 'stack-landscape':
-      case 'pair-portraits':
-      case 'pair-mixed':
-      case 'pair-balanced':
-      case 'row-2-balanced':
-      case 'row-2-landscape':
-      case 'row-2-portrait':
-      case 'row-2-mixed':
-      case 'quilt-3':
-      case 'pair-grid':
-      case 'column-portraits':
-      case 'grid-balanced':
-      case 'grid-mixed':
-      case 'grid-mixed-reverse':
-      case 'grid-portrait':
-        return 2;
-      case 'editorial-grid':
-        return 3;
-      case 'quilt-4':
-      case 'grid-quilt':
-        return 6;
-      case 'grid-default':
-      default:
-        return imageCount <= 4 ? 2 : imageCount <= 6 ? 3 : 4;
-    }
   }
 
   /**
@@ -484,7 +424,7 @@ export class ContentParser {
     const caption = figure
       ? this.normalizeText(figure.querySelector('figcaption')?.textContent || '')
       : undefined;
-    const layout = this.getSingleImageLayout(
+    const layout = parseSingleImageLayout(
       `${element.className || ''} ${paragraph?.className || ''} ${figure?.className || ''}`.toLowerCase()
     );
 
@@ -521,12 +461,12 @@ export class ContentParser {
         width: this.parseDimension(img.getAttribute('width')),
         height: this.parseDimension(img.getAttribute('height')),
       }));
-      const layout = this.getGalleryLayout(className);
+      const {layout,columns}=parseImageGalleryLayout(className,images.length);
 
       return {
         type: 'image-gallery',
         images: galleryImages,
-        columns: this.getGalleryColumns(layout, images.length),
+        columns,
         layout,
       };
     }
@@ -546,7 +486,7 @@ export class ContentParser {
     // Проверяем на галерею изображений
     const images = element.querySelectorAll('img');
     if (images.length > 1) {
-      const layout = this.getGalleryLayout((element.className || '').toLowerCase());
+      const {layout,columns}=parseImageGalleryLayout(element.className || '',images.length);
       const galleryImages = Array.from(images).map((img) => ({
         src: img.getAttribute('src') || '',
         alt: img.getAttribute('alt') || undefined,
@@ -557,7 +497,7 @@ export class ContentParser {
       return {
         type: 'image-gallery',
         images: galleryImages,
-        columns: this.getGalleryColumns(layout, images.length),
+        columns,
         layout,
       };
     }

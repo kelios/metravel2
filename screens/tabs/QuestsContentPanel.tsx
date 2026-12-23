@@ -112,6 +112,8 @@ type QuestsContentPanelProps = {
     onSetRadius?: (km: number) => void;
     /** Мягкое уведомление над списком (сейчас — просьба об отзыве, #1795). */
     noticeSlot?: React.ReactNode;
+    facetsSlot?: React.ReactNode;
+    facetsActive?: boolean;
     /** Route block above the grid (city page choice, #3522); hidden while searching. */
     introSlot?: React.ReactNode;
     /** Copy owned by the route below the grid (city page, #2654); hidden while searching. */
@@ -240,6 +242,8 @@ function QuestsContentPanel({
     onOpenFilterDrawer,
     onToggleViewMode,
     noticeSlot = null,
+    facetsSlot = null,
+    facetsActive = false,
     introSlot = null,
     footerSlot = null,
     catalogTotal,
@@ -532,7 +536,7 @@ function QuestsContentPanel({
                 nearbyWithLocation={placeId === nearbyId && !!userLoc}
                 citySelected={!!selectedCityId}
                 completedSlice={selectedCityId === COMPLETED_FILTER_ID}
-                combinedConditions={showConditions && !(placeId === nearbyId && !userLoc)}
+                combinedConditions={(facetsActive || showConditions) && !(placeId === nearbyId && !userLoc)}
                 isMobile={isMobile}
                 onClearSearch={clearSearch}
                 onResetFilters={onResetFilters}
@@ -565,6 +569,7 @@ function QuestsContentPanel({
                 </View>
             ) : conditionsRow}
 
+            {facetsSlot}
             {noticeSlot}
 
             <View

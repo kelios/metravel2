@@ -14,7 +14,7 @@ module.exports = [
             lng: 28.9785,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'citywalk', 'architecture', 'culture'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'architecture', 'culture'],
             pet_friendly: true,
         },
         storage_key: 'quest_istanbul_empires_v1',

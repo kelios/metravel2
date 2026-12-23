@@ -1,7 +1,7 @@
 import { useMemo, type ComponentProps } from 'react'
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useRouter } from 'expo-router'
-import { getErrorStatus } from '@/api/parsers/apiResponseParser'
+import { classifyTravelLoadError } from './travelLoadError'
 import { useTravelDetails } from '@/hooks/useTravelDetails'
 import { useThemedColors } from '@/hooks/useTheme'
 import { useTranslation } from '@/i18n/LocaleProvider'
@@ -57,8 +57,7 @@ export default function TravelOfflineReader() {
   if (!travel) return <LoadError
     styles={styles}
     seoBlock={null}
-    errorMessage={error?.message}
-    errorStatus={getErrorStatus(error)}
+    errorState={classifyTravelLoadError(error)}
     onRetry={refetch}
     onGoHome={() => router.push('/search')}
     onOpenSaved={() => router.push('/offline')}

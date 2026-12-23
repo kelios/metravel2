@@ -16,7 +16,7 @@ module.exports = [
             lng: 22.9467,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'citywalk', 'architecture', 'sculpture', 'unesco', 'religion', 'tower', 'palace', 'sea', 'food'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'architecture', 'sculpture', 'unesco', 'religion', 'tower', 'palace', 'sea', 'food'],
             pet_friendly: true,
         },
         storage_key: 'quest_thessaloniki_white_tower_v1',

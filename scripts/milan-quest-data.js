@@ -30,7 +30,7 @@ module.exports = [
             lng: 9.180274,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['history', 'citywalk', 'architecture', 'art', 'sculpture', 'culture'],
+            tags: ['first-visit', 'history', 'citywalk', 'architecture', 'art', 'sculpture', 'culture'],
             pet_friendly: true,
         },
         storage_key: 'quest_milan_rebuilt_city_v1',

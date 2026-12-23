@@ -175,10 +175,13 @@ function ensureHtmlChunkReloadGuard(html, label = 'HTML') {
 
 // #4050: the standalone receiver has no Expo chunks. Its CSP pins both inline
 // blocks, while the build may still add version and cache metadata to the head.
-const receiverPath = path.join('map-share-v1', 'receiver.html');
+const receiverPaths = new Set([path.join('map-share-v1', 'receiver.html'), path.join('map-share-v2', 'receiver.html')]);
 
-function assertReceiver(html, filePath) {
+function assertReceiver(html, filePath, receiverPath) {
   const source = fs.readFileSync(path.join(__dirname, '../../public', receiverPath), 'utf8');
+  if (receiverPath === path.join('map-share-v2', 'receiver.html') && html !== source) {
+    throw new Error(`${filePath}: isolated receiver v2 must preserve complete approved bytes`);
+  }
   const tags = readHtmlTags(html);
   const approved = readHtmlTags(source);
   for (const name of ['script', 'style']) {
@@ -195,7 +198,8 @@ function assertHtmlChunkReloadGuards(distDir) {
   const files = listHtmlFiles(distDir, 'check for chunk reload guard');
   for (const filePath of files) {
     const html = fs.readFileSync(filePath, 'utf8');
-    if (path.relative(distDir, filePath) === receiverPath) assertReceiver(html, filePath);
+    const relative = path.relative(distDir, filePath);
+    if (receiverPaths.has(relative)) assertReceiver(html, filePath, relative);
     else assertHtmlChunkReloadGuard(html, filePath);
   }
   return { checked: files.length };
@@ -205,7 +209,7 @@ function ensureHtmlChunkReloadGuards(distDir) {
   const files = listHtmlFiles(distDir, 'check for chunk reload guard');
   let injected = 0;
   for (const filePath of files) {
-    if (path.relative(distDir, filePath) === receiverPath) continue; // Validated in the final pass below.
+    if (receiverPaths.has(path.relative(distDir, filePath))) continue; // Validated in the final pass below.
     const html = fs.readFileSync(filePath, 'utf8');
     const guarded = ensureHtmlChunkReloadGuard(html, filePath);
     if (guarded !== html) {

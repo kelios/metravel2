@@ -20,13 +20,12 @@ import { useAuthStore } from '@/stores/authStore'
 import type { Badge } from '@/api/achievements'
 import RankBar from '@/components/achievements/RankBar'
 import BadgeMedal from '@/components/achievements/BadgeMedal'
-import BadgeGrid from '@/components/achievements/BadgeGrid'
+import BadgeGalleryContent from '@/components/achievements/BadgeGalleryContent'
 import AchievementsGalleryModal, {
   groupByCategory,
 } from '@/components/achievements/AchievementsGalleryModal'
-import BadgeDetailSheet, {
-  type BadgeDetail,
-} from '@/components/achievements/BadgeDetailSheet'
+import BadgeDetailSheet from '@/components/achievements/BadgeDetailSheet'
+import { deriveBadgeDetails } from '@/components/achievements/badgeDetailIndex'
 import PeerBadgeReceivedRow from '@/components/achievements/PeerBadgeReceivedRow'
 import SectionState from '@/components/achievements/SectionState'
 import { translate as i18nT } from '@/i18n'
@@ -53,25 +52,7 @@ function AchievementsSection({ bare = false, testID, style }: Props) {
 
   const styles = getStyles(colors)
   const groups = useMemo(() => (data ? groupByCategory(data) : []), [data])
-  const detailByBadgeId = useMemo(() => {
-    const map = new Map<number, BadgeDetail>()
-    data?.earned.forEach((ub) =>
-      map.set(ub.badge.id, {
-        badge: ub.badge,
-        earned: true,
-        userBadgeId: ub.id,
-        earnedAt: ub.earnedAt,
-      }),
-    )
-    data?.locked.forEach((p) =>
-      map.set(p.badge.id, {
-        badge: p.badge,
-        earned: false,
-        progress: { current: p.current, threshold: p.threshold },
-      }),
-    )
-    return map
-  }, [data])
+  const detailByBadgeId = useMemo(() => deriveBadgeDetails(data), [data]);
   const detail = selectedBadgeId == null ? null : detailByBadgeId.get(selectedBadgeId) ?? null
   const openDetail = (badge: Badge) => {
     if (detailByBadgeId.has(badge.id)) setSelectedBadgeId(badge.id)
@@ -87,18 +68,8 @@ function AchievementsSection({ bare = false, testID, style }: Props) {
           <Text style={styles.subheading}>{i18nT('achievements:components.achievements.AchievementsSection.znachki_za_konkretnye_dostizheniya_0b7c6354')}</Text>
           <RankBar rank={data.rank} style={styles.rank} />
 
-          {bare && groups.length > 0 ? (
-            groups.map((group) => (
-              <View key={group.slug} style={styles.group}>
-                <Text style={styles.groupTitle}>{group.name}</Text>
-                <BadgeGrid
-                  items={group.items}
-                  size={68}
-                  showDescriptions
-                  onBadgePress={openDetail}
-                />
-              </View>
-            ))
+          {bare ? (
+            <BadgeGalleryContent key={String(ownUserId)} groups={groups} onBadgePress={openDetail} />
           ) : data.earned.length > 0 ? (
             <ScrollView
               horizontal
@@ -138,6 +109,7 @@ function AchievementsSection({ bare = false, testID, style }: Props) {
             />
           ) : (
             <AchievementsGalleryModal
+              key={String(ownUserId)}
               visible={galleryOpen}
               onClose={() => setGalleryOpen(false)}
               data={data}

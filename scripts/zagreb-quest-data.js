@@ -14,7 +14,7 @@ module.exports = [
             lng: 15.9772,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['legend', 'myth', 'history', 'citywalk', 'architecture', 'culture'],
+            tags: ['first-visit', 'legend', 'myth', 'history', 'citywalk', 'architecture', 'culture'],
             pet_friendly: true,
         },
         storage_key: 'quest_zagreb_gric_vjestice_v1',

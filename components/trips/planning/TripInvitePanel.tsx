@@ -1,7 +1,7 @@
 // components/trips/planning/TripInvitePanel.tsx
 // Панель приглашения и шаринга запланированной поездки (Sprint 13 / блок D):
 // мульти-выбор подписчиков для инвайта и шаринг ссылки на поездку. Только владелец.
-import React, { useMemo, useState } from 'react';
+import React, { useLayoutEffect, useSyncExternalStore, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 
@@ -10,6 +10,9 @@ import ButtonGroup from '@/components/ui/ButtonGroup';
 import type { PlannedTrip } from '@/api/plannedTrips';
 import { normalizeProfileName, resolveProfileFullName, type UserProfileDto } from '@/api/user';
 import { useInviteParticipants } from '@/hooks/usePlannedTripsApi';
+import { useQueryOwner } from '@/hooks/useQueryOwner';
+import { getCatalogMatchScopeKey, getNoCatalogMatchScope, subscribeCatalogMatchScope } from '@/utils/catalogMatchScope';
+import { useCommittedSettingsOwnerScope } from '@/hooks/useCommittedSettingsOwnerScope';
 import { useInviteSubscribers } from '@/hooks/useSubscriptionsData';
 import { openExternalUrl } from '@/utils/externalLinks';
 import { buildTripPlanUrl, buildTripTelegramShareUrl } from '@/utils/tripPlanLinks';
@@ -51,6 +54,16 @@ export const getTripInviteSubscriberName = (profile: InviteSubscriberProfile): s
 };
 
 function TripInvitePanel({ trip }: Props) {
+  const owner = useQueryOwner();
+  const sessionKey = useSyncExternalStore(subscribeCatalogMatchScope, getCatalogMatchScopeKey, getNoCatalogMatchScope);
+  // Planned-trip organizer.id is the canonical user id from mapUser; never
+  // trust retained viewer-specific isOwner after account replacement.
+  return trip.isOwner && owner !== null && sessionKey !== null && String(trip.organizer.id) === owner
+    ? <OwnedTripInvitePanel key={JSON.stringify([trip.id, owner, sessionKey])} trip={trip} owner={owner} /> : null;
+}
+
+function OwnedTripInvitePanel({ trip, owner }: Props & { owner: string }) {
+  const viewLease = useCommittedSettingsOwnerScope(owner, String(trip.id));
   const colors = useThemedColors();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { subscribers, subscribersLoading } = useInviteSubscribers(trip.isOwner);
@@ -58,6 +71,14 @@ function TripInvitePanel({ trip }: Props) {
 
   const [selected, setSelected] = useState<number[]>([]);
   const [invitedCount, setInvitedCount] = useState<number | null>(null);
+  const [inviteFailure, setInviteFailure] = useState<'failed' | 'forbidden' | 'partial' | null>(null);
+  const pendingRef = useRef(false);
+  const activeRef = useRef(true);
+  useLayoutEffect(() => {
+    activeRef.current = true;
+    return () => { activeRef.current = false; };
+  }, []);
+  useLayoutEffect(() => { pendingRef.current = false; setSelected([]); setInvitedCount(null); setInviteFailure(null); }, [viewLease]);
   const [shareError, setShareError] = useState<string | null>(null);
   const [systemSharePending, setSystemSharePending] = useState(false);
 
@@ -70,26 +91,47 @@ function TripInvitePanel({ trip }: Props) {
       .map((profile) => getTripInviteSubscriberName(profile));
   }, [selected, subscribers]);
 
-  if (!trip.isOwner) return null;
 
   const tripUrl = buildTripPlanUrl(trip);
   const telegramShareUrl = buildTripTelegramShareUrl(trip);
 
   const toggle = (userId: number) => {
+    if (!viewLease.getScope() || pendingRef.current || invite.isPending) return;
     setInvitedCount(null);
+    setInviteFailure(null);
     setSelected((prev) =>
       prev.includes(userId) ? prev.filter((id) => id !== userId) : [...prev, userId],
     );
   };
 
   const handleInvite = () => {
-    if (!selected.length) return;
+    const scope = viewLease.getScope();
+    if (!scope || !selected.length || pendingRef.current || invite.isPending) return;
+    const requested = [...selected];
+    pendingRef.current = true;
+    setInviteFailure(null);
+    setInvitedCount(null);
     invite.mutate(
-      { tripId: trip.id, userIds: selected },
+      { tripId: trip.id, userIds: requested, scope },
       {
         onSuccess: (res) => {
+          if (!activeRef.current || viewLease.getScope() !== scope) return;
+          pendingRef.current = false;
+          // The API acknowledges a count, not individual IDs. A partial reply
+          // cannot identify which ones were accepted. Preserve the selection;
+          // the backend's owner-only atomic get_or_create makes retry idempotent.
+          if (res.invited !== requested.length) {
+            setInviteFailure('partial');
+            return;
+          }
           setInvitedCount(res.invited);
           setSelected([]);
+        },
+        onError: (error) => {
+          if (!activeRef.current || viewLease.getScope() !== scope) return;
+          pendingRef.current = false;
+          const status = (error as { status?: unknown } | null)?.status;
+          setInviteFailure(status === 403 || status === 401 ? 'forbidden' : 'failed');
         },
       },
     );
@@ -137,7 +179,10 @@ function TripInvitePanel({ trip }: Props) {
               return (
                 <Pressable
                   key={userId}
-                  accessibilityRole="button"
+                  accessibilityRole="checkbox"
+                  accessibilityLabel={getTripInviteSubscriberName(profile)}
+                  accessibilityState={{ checked: active, disabled: invite.isPending }}
+                  disabled={invite.isPending}
                   onPress={() => toggle(userId)}
                   style={[styles.chip, active && styles.chipActive]}
                   testID={`trip-invite-subscriber-${userId}`}
@@ -168,8 +213,17 @@ function TripInvitePanel({ trip }: Props) {
               testID="trip-invite-submit"
             />
           </ButtonGroup>
+          {inviteFailure ? (
+            <Text style={styles.error} accessibilityRole="alert">
+              {i18nT(inviteFailure === 'partial'
+                ? 'trips:components.trips.planning.TripInvitePanel.partialFailure'
+                : inviteFailure === 'forbidden'
+                  ? 'trips:components.trips.planning.TripInvitePanel.inviteForbidden'
+                  : 'trips:components.trips.planning.TripInvitePanel.inviteFailed')}
+            </Text>
+          ) : null}
           {invitedCount != null ? (
-            <Text style={styles.success}>{i18nT('trips:components.trips.planning.TripInvitePanel.priglasheno_ddca88d3', { value1: invitedCount })}</Text>
+            <Text style={styles.success} accessibilityLiveRegion="polite">{i18nT('trips:components.trips.planning.TripInvitePanel.priglasheno_ddca88d3', { value1: invitedCount })}</Text>
           ) : null}
         </>
       ) : (

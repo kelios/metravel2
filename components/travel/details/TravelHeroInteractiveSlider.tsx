@@ -1,4 +1,5 @@
 import type { Travel } from '@/types/types';
+import type { SupportedLocale } from '@/i18n/config';
 import React, { Suspense } from 'react';
 import { Platform, View } from 'react-native';
 import FullscreenGalleryDirect from '@/components/travel/FullscreenGallery';
@@ -67,6 +68,7 @@ export default function TravelHeroInteractiveSlider({
   /** Автор травела — автор его фото для жалобы в fullscreen (#2133). */
   safetyAuthorId?: number | string | null;
   authorName?: string | null;
+  authoredLocale?: SupportedLocale;
 }) {
   const Slider = getSliderComponent();
   const FullscreenGallery = getFullscreenGallery();

@@ -1,3 +1,5 @@
+import { parseHttpStatus as getErrorStatus } from '@/utils/transportErrors';
+import { isTransportCancellation } from '@/utils/transportErrors';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import isEqual from 'fast-deep-equal';
 
@@ -48,18 +50,14 @@ interface AutosaveState {
   isOnline: boolean;
 }
 
-const getErrorStatus = (error: unknown): number | null => {
-  if (!error || typeof error !== 'object') return null;
-  const status = (error as { status?: unknown }).status;
-  return typeof status === 'number' && Number.isFinite(status) ? status : null;
-};
+
 
 // Повтор недопустим, пока предыдущая попытка может выполняться на сервере
 // (см. isServerStillWorkingAfter): иначе ожидание превращается в генератор
 // дублирующих попыток. Следующая попытка уходит обычным debounce-циклом с
 // актуальными данными, но не раньше окна serverBusyUntilRef.
 const isRetryableSaveError = (error: Error): boolean => {
-  if (error.message === 'Request aborted') {
+  if (isTransportCancellation(error)) {
     return false;
   }
 
@@ -81,8 +79,7 @@ const isRetryableSaveError = (error: Error): boolean => {
   return true;
 };
 
-const isAbortedSaveError = (error: Error): boolean =>
-  error.message === 'Request aborted' || error.name === 'AbortError';
+const isAbortedSaveError = isTransportCancellation;
 
 export function useImprovedAutoSave<T>(
   data: T,

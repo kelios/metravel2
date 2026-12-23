@@ -1,5 +1,5 @@
 import React, { memo, useCallback, useMemo } from 'react'
-import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 import { useRouter, type Href } from 'expo-router'
 
@@ -7,6 +7,8 @@ import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme'
 import type { Article } from '@/types/types'
 import { translate as i18nT } from '@/i18n'
+import { webLinkPressProps } from '@/components/ui/webLinkPressProps'
+import { globalFocusStyles } from '@/styles/globalFocus'
 
 
 const STRICT_PLACEHOLDER = /^[.\s·•]+$|^Автор|^Пользователь|^User/i
@@ -107,7 +109,7 @@ function ArticleAuthorBanner({ article, publicName }: ArticleAuthorBannerProps) 
       </View>
       {!!author.userId && (
         <View style={styles.action}>
-          <Feather name="map" size={16} color={colors.primaryDark} />
+          <Feather name="map" size={16} color={colors.primaryText} />
           <Text style={styles.actionText}>{i18nT('shared:components.article.ArticleAuthorBanner.puteshestviya_avtora_4cbf3127')}</Text>
         </View>
       )}
@@ -124,10 +126,10 @@ function ArticleAuthorBanner({ article, publicName }: ArticleAuthorBannerProps) 
 
   return (
     <Pressable
-      onPress={handleOpenAuthorTravels}
-      accessibilityRole="button"
+      {...webLinkPressProps({ href: `/search?user_id=${author.userId}`, navigate: handleOpenAuthorTravels })}
+      accessibilityRole={Platform.OS === 'web' ? 'link' : 'button'}
       accessibilityLabel={i18nT('shared:components.article.ArticleAuthorBanner.otkryt_puteshestviya_avtora_value1_4ffb6ace', { value1: authorName })}
-      style={({ pressed }) => [styles.container, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.container, globalFocusStyles.focusable, pressed && styles.pressed]}
     >
       {content}
     </Pressable>
@@ -194,7 +196,7 @@ const createStyles = (colors: ThemedColors) =>
       gap: DESIGN_TOKENS.spacing.xs,
     },
     actionText: {
-      color: colors.primaryDark,
+      color: colors.primaryText,
       fontSize: DESIGN_TOKENS.typography.sizes.sm,
       lineHeight: 18,
       fontWeight: '800',

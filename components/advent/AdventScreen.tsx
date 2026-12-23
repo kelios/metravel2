@@ -34,6 +34,7 @@ import AdventTodayBar from './AdventTodayBar'
 import { ADVENT_UNWRAP_MS } from './AdventWindowUnwrap'
 import { ADVENT_DOCK_MIN_WIDTH, ADVENT_DOCK_WIDTH, ADVENT_SCREEN_LAYOUT } from './adventScreenLayout'
 import { isRestorableAdventHistoryDay, replaceAdventHistoryDay } from './adventDoorHistory'
+import { doorName, formatDoorDate } from './adventDoorVisuals'
 import { adventTaskCreditsOnOpen } from '@/utils/advent/adventGames'
 import type { AdventSelfcheckSubmission } from '@/stores/adventProgressStore'
 
@@ -78,7 +79,11 @@ export default function AdventScreen() {
   const params = useLocalSearchParams<{ day?: string }>()
   const [selectedDay, setSelectedDay] = useState<number | null>(null)
   const handledDayParam = useRef<string | null>(null)
+  const waitingLockedDay = useRef<{ raw: string; restoreOnly: boolean } | null>(null)
+  const [lockedLinkDay, setLockedLinkDay] = useState<number | null>(null)
   const selectDoor = useCallback((day: number | null) => {
+    waitingLockedDay.current = null
+    setLockedLinkDay(null)
     setSelectedDay(day)
     if (isWebAdventEntry()) {
       const raw = day === null ? null : String(day)
@@ -151,14 +156,26 @@ export default function AdventScreen() {
       const raw = readDay()
       if (typeof raw !== 'string' || !/^[1-9]\d*$/.test(raw)) {
         handledDayParam.current = null
+        waitingLockedDay.current = null
+        setLockedLinkDay(null)
         if (isWebAdventEntry()) setSelectedDay(null)
         return
       }
-      if (!restoreOnly && handledDayParam.current === raw) return
+      const waiting = waitingLockedDay.current?.raw === raw ? waitingLockedDay.current : null
+      if (!restoreOnly && handledDayParam.current === raw && !waiting) return
       handledDayParam.current = raw
       const door = doors.find((item) => item.day === Number(raw))
       const wasSelectedHere = isWebAdventEntry() && isRestorableAdventHistoryDay(raw)
-      if (restoreOnly || wasSelectedHere) setSelectedDay(door && door.state !== 'locked' ? door.day : null)
+      const restoring = restoreOnly || wasSelectedHere || waiting?.restoreOnly === true
+      if (door?.state === 'locked') {
+        waitingLockedDay.current = { raw, restoreOnly: restoring }
+        setLockedLinkDay(door.day)
+        setSelectedDay(null)
+        return
+      }
+      waitingLockedDay.current = null
+      setLockedLinkDay(null)
+      if (restoring) setSelectedDay(door && (!waiting || door.state === 'opened' || door.state === 'done') ? door.day : null)
       else if (door) handlePressDoor(door)
     }
     const restore = () => {
@@ -182,6 +199,7 @@ export default function AdventScreen() {
   )
 
   const disabled = !ready || !campaign.hydrated
+  const lockedLinkDoor = !preview.active && !disabled ? doors.find(door => door.day === lockedLinkDay && door.state === 'locked') : undefined
   const pressDoor = preview.active ? (door: AdventDoorView) => revealDoor(door, preview.selectDay) : handlePressDoor
   const closeSheet = () => {
     if (preview.active) preview.selectDay(null)
@@ -230,6 +248,17 @@ export default function AdventScreen() {
             testID="advent-preview-toggle"
           />
           {preview.active ? <Text style={styles.previewDescription}>{t('adventStatic:preview.description')}</Text> : null}
+        </View>
+      ) : null}
+      {lockedLinkDoor ? (
+        <View style={styles.lockedNotice} testID="advent-future-link">
+          <Text style={styles.previewDescription} accessibilityLiveRegion="polite">
+            {i18nT('adventStatic:sheet.futureLink', { door: doorName(lockedLinkDoor), date: formatDoorDate(lockedLinkDoor.date) })}
+          </Text>
+          {campaign.todayDoor && campaign.todayDoor.state !== 'locked' ? (
+            <Button label={i18nT('adventStatic:sheet.futureLinkToday')} variant="outline" size="sm"
+              testID="advent-future-today" onPress={() => handlePressDoor(campaign.todayDoor!)} />
+          ) : null}
         </View>
       ) : null}
       <View
@@ -351,6 +380,7 @@ const createStyles = (colors: ThemedColors) =>
       gap: DESIGN_TOKENS.spacing.xs,
       padding: DESIGN_TOKENS.spacing.sm,
     },
+    lockedNotice: { alignItems: 'center', padding: DESIGN_TOKENS.spacing.xs, gap: DESIGN_TOKENS.spacing.xs, backgroundColor: colors.primarySoft },
     previewDescription: { color: colors.textSecondary, textAlign: 'center' },
     body: { flex: 1, minHeight: 0 },
     dock: {

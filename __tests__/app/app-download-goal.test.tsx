@@ -1,6 +1,6 @@
 import React from 'react'
 import { Platform } from 'react-native'
-import { render, fireEvent } from '@testing-library/react-native'
+import { render, fireEvent, act } from '@testing-library/react-native'
 import AppDownloadScreen from '@/app/app'
 import { sendAnalyticsEvent } from '@/utils/analytics'
 import { openExternalUrl } from '@/utils/externalLinks'
@@ -16,8 +16,17 @@ jest.mock('expo-router', () => ({
 jest.mock('@/components/seo/LazyInstantSEO', () => () => null)
 jest.mock('@/components/layout/CustomHeader', () => () => null)
 
+let mockWidth = 1200
+const mockWidthListeners = new Set<() => void>()
 jest.mock('@/hooks/useResponsive', () => ({
-  useResponsive: () => ({ width: 1200, isPhone: false, isLargePhone: false }),
+  useResponsive: () => {
+    const width = require('react').useSyncExternalStore(
+      (listener: () => void) => { mockWidthListeners.add(listener); return () => { mockWidthListeners.delete(listener) } },
+      () => mockWidth,
+      () => mockWidth,
+    )
+    return { width, isPhone: width < 480, isLargePhone: false }
+  },
 }))
 
 jest.mock('@/i18n', () => ({
@@ -79,4 +88,40 @@ describe('AppDownloadScreen', () => {
     expect(links.length).toBeGreaterThanOrEqual(1)
     expect(links[0].props.accessibilityRole).toBe('link')
   })
+})
+
+it('#4638 desktop page shows both local QR assets beside unchanged official store buttons', async () => {
+  const previous = Platform.OS
+  ;(Platform as { OS: string }).OS = 'web'
+  try {
+    mockedOpenExternalUrl.mockClear()
+    const view = await render(<AppDownloadScreen />)
+    expect(view.getByTestId('app-page-store-qr-ios').props.source.uri).toBe('/assets/images/app-store-ios-qr.svg')
+    expect(view.getByTestId('app-page-store-qr-android').props.source.uri).toBe('/assets/images/app-store-android-qr.svg')
+    expect(view.getByTestId('app-page-store-buttons-ios')).toBeTruthy()
+    expect(view.getByTestId('app-page-store-buttons-android')).toBeTruthy()
+    expect(mockedOpenExternalUrl).not.toHaveBeenCalled()
+    await act(async () => { mockWidth = 390; for (const listener of mockWidthListeners) listener() })
+    expect(view.queryByTestId('app-page-store-qr')).toBeNull()
+    expect(view.getByTestId('app-page-store-buttons-ios')).toBeTruthy()
+  } finally { mockWidth = 1200; (Platform as { OS: string }).OS = previous }
+})
+
+it.each([390, 1440])('#4639 manual update help at %ipx keeps official store links and ordinary installation', async width => {
+  const previous = Platform.OS
+  ;(Platform as { OS: string }).OS = 'web'
+  mockWidth = width
+  try {
+    mockedOpenExternalUrl.mockClear()
+    const view = await render(<AppDownloadScreen />)
+    expect(view.getByTestId('app-page-manual-update')).toBeTruthy()
+    expect(view.getByText('sharedStatic:appDownload.page.manualUpdateVersion')).toBeTruthy()
+    expect(view.getByText('sharedStatic:appDownload.page.manualUpdateInstructions')).toBeTruthy()
+    expect(view.getByTestId('app-page-store-buttons-ios')).toBeTruthy()
+    expect(mockedOpenExternalUrl).not.toHaveBeenCalled()
+    await fireEvent.press(view.getByTestId('app-page-store-buttons-bottom-ios'))
+    expect(mockedOpenExternalUrl).toHaveBeenLastCalledWith(APP_STORE_APP_URL, expect.anything())
+    await fireEvent.press(view.getByTestId('app-page-store-buttons-bottom-android'))
+    expect(mockedOpenExternalUrl).toHaveBeenLastCalledWith(GOOGLE_PLAY_APP_URL, expect.anything())
+  } finally { mockWidth = 1200; (Platform as { OS: string }).OS = previous }
 })

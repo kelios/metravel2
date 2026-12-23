@@ -11,28 +11,38 @@ export function gameCatalogPath(lang: string, page: number): string {
   return `games/activities/?${query}`
 }
 
-/** Count raw rows, not just playable rows, then preserve first occurrence/editorial order. */
-export async function fetchGameCatalogPages(read: (page: number) => Promise<unknown>): Promise<GameActivity[]> {
+class CatalogPageDriftError extends Error {}
+
+/** Reject detectable boundary shifts before publishing any results. Offset
+ * pagination cannot prove an atomic snapshot when a mutation leaves no trace. */
+async function readCatalogSnapshot(read: (page: number) => Promise<unknown>): Promise<GameActivity[]> {
   const first = parseGameActivityList(await read(1))
   const pages = resolveTotalPages({ total: first.count, pageSize: first.rawCount, maxPages: MAX_CATALOG_PAGES })
   if (first.count > first.rawCount * pages) throw new Error('Games catalog page limit exceeded')
-  const seen = new Set<string>()
-  const results: GameActivity[] = []
-  const append = (page: ReturnType<typeof parseGameActivityList>) => {
-    for (const activity of page.activities) {
-      if (seen.has(activity.id)) continue
-      seen.add(activity.id)
-      results.push(activity)
-    }
-  }
-  append(first)
-  // Bounded small requests; a failed page rejects the whole catalog rather than
-  // treating its missing cards as a successful truncated collection.
   const rest = await Promise.all(Array.from({ length: pages - 1 }, (_, index) =>
     read(index + 2).then(parseGameActivityList)))
-  if (rest.some(page => page.rawCount === 0) || first.rawCount + rest.reduce((sum, page) => sum + page.rawCount, 0) < first.count) {
-    throw new Error('Games catalog page unavailable')
+  const all = [first, ...rest]
+  if (rest.some(page => page.rawCount === 0 || page.count !== first.count)
+      || all.reduce((sum, page) => sum + page.rawCount, 0) !== first.count) {
+    throw new CatalogPageDriftError('Games catalog changed during pagination')
   }
-  rest.forEach(append)
-  return results
+  const seen = new Set<string>()
+  for (const page of all) {
+    for (const slug of page.rawSlugs) {
+      if (seen.has(slug)) throw new CatalogPageDriftError('Games catalog changed during pagination')
+      seen.add(slug)
+    }
+  }
+  // Old clients may intentionally omit unsupported raw kinds; preserve ordering.
+  return all.flatMap(page => page.activities)
+}
+
+/** Retry the whole bounded collection once, only on observed drift. */
+export async function fetchGameCatalogPages(read: (page: number) => Promise<unknown>): Promise<GameActivity[]> {
+  try {
+    return await readCatalogSnapshot(read)
+  } catch (error) {
+    if (!(error instanceof CatalogPageDriftError)) throw error
+    return readCatalogSnapshot(read)
+  }
 }

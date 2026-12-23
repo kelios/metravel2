@@ -1,10 +1,14 @@
 import React from 'react';
-import { Platform } from 'react-native';
-import { render, within } from '@testing-library/react-native';
+import { Platform, Share } from 'react-native';
+import { fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { PublicProfileHeader } from '@/components/screens/profile/PublicProfileHeader';
 import type { UserProfileDto } from '@/api/user';
 import type { UserBadge, UserRank } from '@/api/achievements';
 import i18n from '@/i18n/instance';
+import { buildCanonicalUrl } from '@/utils/seo';
+const mockCopyProfile = jest.fn().mockResolvedValue(true);
+jest.mock('expo-clipboard', () => ({ setStringAsync: (url: string) => mockCopyProfile(url) }));
+jest.mock('@/utils/toast', () => ({ showToast: jest.fn() }));
 
 jest.mock('@/hooks/useTheme', () => ({
   useThemedColors: () => new Proxy({}, { get: () => '#334455' }),
@@ -219,4 +223,25 @@ describe('PublicProfileHeader identity (#847)', () => {
       expect.objectContaining({ tabKeys: ['travels', 'overview'] })
     );
   });
+});
+
+
+test('#4797 web and native share only canonical public profile URL, blocked profile is not offered', async () => {
+  const originalPlatform = Platform.OS;
+  const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: Share.sharedAction });
+  try {
+    Platform.OS = 'web';
+    const props = { ...baseProps, profile: { ...profile, email: 'private@example.invalid' } as UserProfileDto,
+      socials: [{ key: 'email', label: 'Private contact', value: 'private@example.invalid' }] };
+    const view = await render(<PublicProfileHeader {...props} />);
+    await fireEvent.press(view.getByTestId('public-profile-share'));
+    await waitFor(() => expect(mockCopyProfile).toHaveBeenCalledWith(buildCanonicalUrl('/user/2')));
+    expect(share).not.toHaveBeenCalled();
+    Platform.OS = 'ios';
+    await view.rerender(<PublicProfileHeader {...props} />);
+    await fireEvent.press(view.getByTestId('public-profile-share'));
+    await waitFor(() => expect(share).toHaveBeenCalledWith({ message: buildCanonicalUrl('/user/2') }));
+    await view.rerender(<PublicProfileHeader {...props} profile={{ ...profile, is_blocked_by_me: true }} />);
+    expect(view.queryByTestId('public-profile-share')).toBeNull();
+  } finally { Platform.OS = originalPlatform; share.mockRestore(); }
 });

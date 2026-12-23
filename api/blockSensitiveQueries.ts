@@ -21,6 +21,7 @@
 
 import { InfiniteQueryObserver, type Query, type QueryClient, type QueryKey } from '@tanstack/react-query'
 
+import { createAuthorBlockController, type AuthorBlockController, type BlockListener, type BlockOwnerResolver } from '@/api/authorBlockController'
 import { commentKeys } from '@/hooks/comments/commentKeys'
 import { queryKeys } from '@/api/queryKeys'
 import { shouldPersistQuery } from '@/utils/queryPersist'
@@ -32,7 +33,6 @@ import {
   socialProfileIds,
   stripCollection,
   stripComments,
-  toAuthorId,
   travelAuthorIds,
   type BlockedIds,
 } from '@/api/blockSensitiveShapes'
@@ -117,6 +117,7 @@ export const BLOCK_EXEMPT_ROOTS: Readonly<Record<string, string>> = {
   'email-subscription-status': 'подписка email своего аккаунта на рассылку; чужого контента нет',
   filters: 'справочник',
   'filter-options': 'справочник',
+  'countries-for-search': 'публичный справочник стран для локализованных подписей карточек; нет авторского контента',
   userPointsAll: 'личные точки владельца',
   userPointsSearch: 'личные точки владельца: серверный поиск по пинам (#3161)',
   'drive-info': 'время в пути OSRM от геолокации до своей точки (#3135); чужого контента нет',
@@ -137,6 +138,7 @@ export const BLOCK_EXEMPT_ROOTS: Readonly<Record<string, string>> = {
   'quest-serving': 'анонимная проекция публикации редакционного квеста: язык, состояние и адреса без авторского контента',
   quests: 'каталог квестов редакционный',
   'quest-city-classification': 'справочник квестов',
+  'quest-article-city-labels': 'анонимная редакционная проекция названия квеста и города; нет пользовательского авторского контента',
   'quests-near-location': 'квесты редакционные',
   'quest-progress': 'своё прохождение',
   advent: 'адвент-календарь (#2867, #2868): публичный конфиг кампании и свой прогресс и итоги года; чужого контента нет',
@@ -166,48 +168,76 @@ export const BLOCK_EXEMPT_ROOTS: Readonly<Record<string, string>> = {
 
 // ---- Набор заблокированных ----------------------------------------------------
 
-type BlockListener = (authorId: number, blocked: boolean) => void
+// The imperative facade follows the mounted client; each client guard itself
+// reads only its own controller, never another client's owner or pending set.
+let activeController = createAuthorBlockController()
+let controllers = new WeakMap<QueryClient, AuthorBlockController>()
+const installedControllers = new Set<AuthorBlockController>()
+const blockListeners = new Set<BlockListener>()
+const visibilityListeners = new Set<() => void>()
+let visibilityRevision = 0
+let observed: { controller: AuthorBlockController; current: () => boolean; ids: ReadonlySet<number> } | undefined
+let detachActiveEvents: (() => void) | undefined
 
-const listeners = new Set<BlockListener>()
-// Оптимистичные id до ответа сервера; принадлежат владельцу сессии `pendingOwner`.
-const pending = new Set<number>()
-let pendingOwner: string | null | undefined
-let resolveOwner: (() => string | null) | null = null
-let guardClient: QueryClient | null = null
-let serverCache: { data: unknown; ids: Set<number> } | null = null
-
-const currentOwner = (): string | null | undefined => (resolveOwner ? resolveOwner() : undefined)
-
-const syncPendingOwner = (owner: string | null | undefined) => {
-  if (owner === pendingOwner) return
-  pending.clear()
-  pendingOwner = owner
-}
-
-const serverBlockedIds = (owner: string | null | undefined): Set<number> => {
-  if (!guardClient || owner == null) return new Set()
-  const data = guardClient.getQueryData(queryKeys.myBlockedUsers(owner))
-  if (serverCache && serverCache.data === data) return serverCache.ids
-  // id заблокированного — поле `user`; `id` у ProfileSerializer — id профиля (api/user.ts:40).
-  const ids = new Set<number>()
-  if (Array.isArray(data)) {
-    data.forEach((item) => {
-      const id = toAuthorId((item as { user?: unknown } | null)?.user)
-      if (id !== null) ids.add(id)
-    })
+function publishVisibility(authoritative = false) {
+  const controller = activeController
+  const ids = controller.getBlockedIds()
+  const sameIdentity = observed?.controller === controller && observed.current()
+  const previous = sameIdentity ? observed!.ids : new Set<number>()
+  const changed = !sameIdentity || ids.size !== previous.size || [...ids].some(id => !previous.has(id))
+  observed = { controller, current: controller.currentIdentity(), ids: new Set(ids) }
+  if (!changed) return
+  visibilityRevision++
+  visibilityListeners.forEach(fn => fn())
+  if (authoritative) {
+    // Never announce removals for a different owner's previous list.
+    for (const id of ids) if (!previous.has(id)) blockListeners.forEach(fn => fn(id, true))
+    if (sameIdentity) for (const id of previous) if (!ids.has(id)) blockListeners.forEach(fn => fn(id, false))
   }
-  serverCache = { data, ids }
-  return ids
 }
 
-/** Текущий набор: сервер (`myBlockedUsers`) ∪ оптимистичные. У гостя пуст. */
+function activateController(controller: AuthorBlockController) {
+  detachActiveEvents?.()
+  activeController = controller
+  detachActiveEvents = controller.subscribe((authorId, blocked) => {
+    if (controller !== activeController) return
+    publishVisibility()
+    blockListeners.forEach(fn => fn(authorId, blocked))
+  })
+}
+activateController(activeController)
+
+/** A stable process-level subscription; only the currently active controller
+ * contributes its owner-scoped visibility revision. */
+export function subscribeAuthorVisibility(listener: () => void): () => void {
+  visibilityListeners.add(listener)
+  return () => { visibilityListeners.delete(listener) }
+}
+export const getAuthorVisibilityRevision = () => visibilityRevision
+export function refreshAuthorVisibility() { publishVisibility(true) }
+
+
+const controllerFor = (qc: QueryClient, options?: BlockOwnerResolver) => {
+  const known = controllers.get(qc)
+  if (known) {
+    if (options && !known.hasGuard) known.bind(qc, options)
+    return known
+  }
+  const controller = activeController.client ? createAuthorBlockController() : activeController
+  controller.bind(qc, options)
+  controllers.set(qc, controller)
+  return controller
+}
+
+export type AuthorBlockScope = { owner: string | null; controller: AuthorBlockController; isCurrent: () => boolean; beforeFetch: () => void }
+export function captureAuthorBlockScope(qc: QueryClient, owner: string | null, options: BlockOwnerResolver): AuthorBlockScope {
+  const controller = controllerFor(qc, options)
+  return { controller, ...controller.capture(owner) }
+}
+
+/** Current UI client: server blocked IDs ∪ optimistic pending. */
 export function getBlockedAuthorIds(): ReadonlySet<number> {
-  const owner = currentOwner()
-  syncPendingOwner(owner)
-  if (owner === null) return new Set()
-  const server = serverBlockedIds(owner)
-  if (pending.size === 0) return server
-  return new Set([...server, ...pending])
+  return activeController.getBlockedIds()
 }
 
 /** Скрыт ли объект (путешествие/статья/снимок офлайна) заблокированным автором. */
@@ -217,14 +247,8 @@ export const isAuthoredByBlocked = (item: unknown): boolean => {
 }
 
 export function subscribeAuthorBlock(fn: BlockListener): () => void {
-  listeners.add(fn)
-  return () => {
-    listeners.delete(fn)
-  }
-}
-
-const emit = (authorId: number, blocked: boolean) => {
-  listeners.forEach((fn) => fn(authorId, blocked))
+  blockListeners.add(fn)
+  return () => { blockListeners.delete(fn) }
 }
 
 // ---- Работа с кэшем -------------------------------------------------------------
@@ -250,13 +274,13 @@ const findEntry = (queryKey: QueryKey): SensitiveEntry | undefined => {
  * экрана нет и догружать некому. Отложено микрозадачей: guard вызывается внутри
  * dispatch кэша.
  */
-const advancePastEmptiedPage = (query: Query) => {
+const advancePastEmptiedPage = (query: Query, current = () => true) => {
   // A chat retains its explicit server cursor even with zero visible rows.
   // Older history is user-requested; never auto-scan a private chat.
   if (query.queryKey[0] === 'trip-chat-messages') return
   if (!isLastPageEmptiedByBlock(query.state.data)) return
   void Promise.resolve().then(() => {
-    if (query.state.status !== 'success' || query.state.fetchStatus !== 'idle' || !isLastPageEmptiedByBlock(query.state.data)) return
+    if (!current() || query.state.status !== 'success' || query.state.fetchStatus !== 'idle' || !isLastPageEmptiedByBlock(query.state.data)) return
     const observer = query.observers.find((item) => item instanceof InfiniteQueryObserver && item.getCurrentResult().isEnabled)
     if (observer instanceof InfiniteQueryObserver && observer.getCurrentResult().hasNextPage) {
       void observer.fetchNextPage()
@@ -264,20 +288,21 @@ const advancePastEmptiedPage = (query: Query) => {
   })
 }
 
-const stripQuery = (qc: QueryClient, query: Query, entry: SensitiveEntry, blocked: BlockedIds) => {
+const stripQuery = (qc: QueryClient, query: Query, entry: SensitiveEntry, blocked: BlockedIds, current = () => true) => {
+  if (!current()) return
   const data = query.state.data
   if (data === undefined || !entry.strip) return
   const next = entry.strip(data, blocked)
   // Пишем только при изменении: иначе каждое событие кэша порождало бы запись.
   if (next !== data) qc.setQueryData(query.queryKey, next)
-  advancePastEmptiedPage(query)
+  advancePastEmptiedPage(query, current)
 }
 
-const stripAll = (qc: QueryClient, blocked: BlockedIds) => {
-  if (blocked.size === 0) return
+const stripAll = (qc: QueryClient, blocked: BlockedIds, current = () => true) => {
+  if (blocked.size === 0 || !current()) return
   BLOCK_SENSITIVE_ENTRIES.forEach((entry) => {
     if (!entry.strip) return
-    qc.getQueryCache().findAll({ queryKey: entry.key }).forEach((query) => stripQuery(qc, query, entry, blocked))
+    qc.getQueryCache().findAll({ queryKey: entry.key }).forEach((query) => stripQuery(qc, query, entry, blocked, current))
   })
 }
 
@@ -295,26 +320,31 @@ export function patchProfileBlocked(qc: QueryClient, authorId: number, blocked: 
 }
 
 /** Мгновенно убирает объекты автора из всех лент реестра и помечает профиль. */
-export function applyAuthorBlock(qc: QueryClient, authorId: number): void {
-  syncPendingOwner(currentOwner())
-  pending.add(authorId)
-  stripAll(qc, new Set([authorId]))
+export function applyAuthorBlock(qc: QueryClient, authorId: number, scope?: AuthorBlockScope): void {
+  if (scope && !scope.isCurrent()) return
+  const controller = scope?.controller ?? controllerFor(qc)
+  controller.addPending(authorId)
+  const current = scope?.isCurrent ?? controller.currentIdentity()
+  stripAll(qc, new Set([authorId]), current)
+  if (!current()) return
   patchProfileBlocked(qc, authorId, true)
-  emit(authorId, true)
+  if (current()) controller.emit(authorId, true)
 }
 
 /**
  * Снимает оптимистичный блок без записи в кэш. `notify: false` — разблокировка до
  * ответа сервера: подписчики (сообщения) перечитывают данные только после него.
  */
-export function releaseAuthorBlock(authorId: number, notify = true): void {
-  pending.delete(authorId)
-  if (notify) emit(authorId, false)
+export function releaseAuthorBlock(authorId: number, notify = true, scope?: AuthorBlockScope): void {
+  if (scope && !scope.isCurrent()) return
+  ;(scope?.controller ?? activeController).release(authorId, notify)
+  if ((scope?.controller ?? activeController) === activeController) publishVisibility()
 }
 
 /** Разблокировка подтверждена сервером: подписчики перечитывают свои данные. */
-export function notifyAuthorUnblocked(authorId: number): void {
-  emit(authorId, false)
+export function notifyAuthorUnblocked(authorId: number, scope?: AuthorBlockScope): void {
+  if (scope && !scope.isCurrent()) return
+  ;(scope?.controller ?? activeController).emit(authorId, false)
 }
 
 export type BlockSnapshot = Array<[QueryKey, unknown]>
@@ -373,43 +403,60 @@ const isBlockedListKey = (queryKey: QueryKey) => queryKey[0] === 'user-blocked' 
  */
 export function installBlockedAuthorGuard(
   qc: QueryClient,
-  options: { getOwner: () => string | null },
+  options: BlockOwnerResolver,
 ): () => void {
-  guardClient = qc
-  resolveOwner = options.getOwner
-  serverCache = null
+  let controller = controllerFor(qc, options)
+  if (controller.hasGuard) {
+    controller.dispose()
+    installedControllers.delete(controller)
+    controller = createAuthorBlockController()
+    controllers.set(qc, controller)
+  }
+  controller.bind(qc, options)
+  activateController(controller)
   const unsubscribe = qc.getQueryCache().subscribe((event) => {
     if (event.type === 'observerAdded' || event.type === 'observerOptionsUpdated') {
-      if (findEntry(event.query.queryKey)?.strip) advancePastEmptiedPage(event.query)
+      if (findEntry(event.query.queryKey)?.strip) advancePastEmptiedPage(event.query, controller.currentIdentity())
+      return
+    }
+    const { queryKey } = event.query
+    if (isBlockedListKey(queryKey)) {
+      if ((event.type === 'updated' && event.action.type === 'success') || event.type === 'removed') {
+        stripAll(qc, controller.getBlockedIds(), controller.currentIdentity())
+        if (controller === activeController && queryKey[2] === options.getOwner()) publishVisibility(true)
+      }
       return
     }
     if (event.type !== 'updated' || event.action.type !== 'success') return
-    const { queryKey } = event.query
-    if (isBlockedListKey(queryKey)) {
-      stripAll(qc, getBlockedAuthorIds())
-      return
-    }
     const entry = findEntry(queryKey)
     if (!entry?.strip) return
-    const blocked = getBlockedAuthorIds()
-    if (blocked.size > 0) stripQuery(qc, event.query, entry, blocked)
+    const blocked = controller.getBlockedIds()
+    if (blocked.size > 0) stripQuery(qc, event.query, entry, blocked, controller.currentIdentity())
   })
-  stripAll(qc, getBlockedAuthorIds())
+  controller.setGuard(unsubscribe)
+  installedControllers.add(controller)
+  stripAll(qc, controller.getBlockedIds(), controller.currentIdentity())
+  publishVisibility(true)
   return () => {
-    unsubscribe()
-    if (guardClient === qc) {
-      guardClient = null
-      resolveOwner = null
-      serverCache = null
+    controller.dispose()
+    installedControllers.delete(controller)
+    if (controllers.get(qc) === controller) controllers.delete(qc)
+    if (activeController === controller) {
+      activateController(Array.from(installedControllers).at(-1) ?? createAuthorBlockController())
+      publishVisibility(true)
     }
   }
 }
 
 export function resetBlockedAuthorStateForTests() {
-  pending.clear()
-  pendingOwner = undefined
-  listeners.clear()
-  resolveOwner = null
-  guardClient = null
-  serverCache = null
+  installedControllers.forEach(controller => controller.dispose())
+  installedControllers.clear()
+  activeController.dispose()
+  controllers = new WeakMap()
+  detachActiveEvents?.()
+  blockListeners.clear()
+  visibilityListeners.clear()
+  observed = undefined
+  visibilityRevision = 0
+  activateController(createAuthorBlockController())
 }

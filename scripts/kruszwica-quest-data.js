@@ -18,7 +18,7 @@ module.exports = [
             lng: 18.327373,
             duration_min: 130,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'lake', 'castle'],
+            tags: ['first-visit', 'legend', 'history', 'lake', 'castle'],
             pet_friendly: true,
         },
         storage_key: 'quest_kruszwica_mysia_wieza_v1',

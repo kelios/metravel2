@@ -9,6 +9,7 @@ import {
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import type { CatalogPlace } from '@/utils/placesCatalog'
 import { PlaceCard } from './PlacesScreen.parts'
+import { PlacesCompactRow } from './PlacesCompactRow'
 
 const gap = DESIGN_TOKENS.spacing.md
 const overscanRows = 2
@@ -183,9 +184,10 @@ type GridProps = Pick<React.ComponentProps<typeof PlaceCard>, 'styles' | 'onOpen
   parentTop: number
   firstScreenCount: number
   footer: React.ReactNode
+  compactRows?: boolean
 }
 
-export function PlacesWindowedGrid({ places, columns, parentTop, firstScreenCount, footer, ...cardProps }: GridProps) {
+export function PlacesWindowedGrid({ places, columns, parentTop, firstScreenCount, footer, compactRows = false, ...cardProps }: GridProps) {
   const { styles } = cardProps
   const viewport = useContext(ScrollViewport)
   const [layout, setLayout] = useState({ y: 0, width: 0 })
@@ -221,12 +223,12 @@ export function PlacesWindowedGrid({ places, columns, parentTop, firstScreenCoun
   const offsets = useMemo(() => {
     // Unseen rows reserve a typical card height until their natural height is
     // known. Measured rows retain their exact space when scrolled out.
-    const estimate = perRow === 1 ? 500 : 550
+    const estimate = compactRows ? 132 : perRow === 1 ? 500 : 550
     const result = [0]
     for (const row of rows) result.push(result[result.length - 1] + (heights?.get(row.measurementKey) ?? estimate) + gap)
     if (rows.length && !hasFooter) result[rows.length] -= gap
     return result
-  }, [heights, perRow, rows, hasFooter])
+  }, [heights, perRow, rows, hasFooter, compactRows])
 
   const top = viewport.y - parentTop - layout.y
   const first = Math.max(0, rowAt(offsets, top) - overscanRows)
@@ -264,6 +266,7 @@ export function PlacesWindowedGrid({ places, columns, parentTop, firstScreenCoun
       for (let i = Math.max(0, focusIndex - 1); i <= Math.min(rows.length - 1, focusIndex + 1); i++) indexes.add(i)
     }
   }
+  const Card = compactRows ? PlacesCompactRow : PlaceCard
   const content: React.ReactNode[] = []
   let cursor = 0
   const spacerTo = (end: number) => {
@@ -288,7 +291,7 @@ export function PlacesWindowedGrid({ places, columns, parentTop, firstScreenCoun
         } : {})}
       >
         {row.items.map((place, i) => (
-          <PlaceCard key={placeKey(place)} {...cardProps} place={place} priority={index * perRow + i < firstScreenCount} />
+          <Card key={placeKey(place)} {...cardProps} place={place} priority={index * perRow + i < firstScreenCount} />
         ))}
       </View>,
     )

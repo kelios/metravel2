@@ -25,7 +25,7 @@ module.exports = [
             lng: 23.82485,
             duration_min: 330,
             difficulty: 'medium',
-            tags: ['bike', 'loop', 'roadtrip', 'history', 'architecture', 'nature'],
+            tags: ['for-locals', 'bike', 'loop', 'roadtrip', 'history', 'architecture', 'nature'],
         },
         storage_key: 'quest_grodno_bike_forts_v1',
         intro: {

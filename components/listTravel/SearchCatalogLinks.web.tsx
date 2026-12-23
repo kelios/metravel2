@@ -6,6 +6,8 @@ import { useThemedColors } from '@/hooks/useTheme'
 import { parseSearchCatalogQuery, searchParamsEntries, SEARCH_CATALOG_PATH } from './searchCatalogPage'
 import { SearchCatalogPageContext, type SearchCatalogVisiblePage } from './searchCatalogPageContext'
 import type { SearchCatalogLinks, SearchCatalogLinksPayload } from './searchCatalogLinksLoader'
+import InstantSEO from '@/components/seo/LazyInstantSEO'
+import { buildCanonicalUrl } from '@/utils/seo'
 
 const IS_SERVER = typeof window === 'undefined'
 
@@ -97,6 +99,14 @@ function useHydratedCatalogLinks(): SearchCatalogLinks | null {
 }
 
 const useCatalogLinks = IS_SERVER ? useServerCatalogLinks : useHydratedCatalogLinks
+// Numbered server requests are already validated by the request-aware loader,
+// which throws on invalid/unavailable later pages. Only client fallback HTML
+// needs to inspect current router params when the authoritative marker is absent.
+function useServerCatalogQuery() { return { kind: 'catalog' as const, page: 1 } }
+function useClientCatalogQuery() {
+  return parseSearchCatalogQuery(searchParamsEntries(useLocalSearchParams<Record<string, string | string[]>>()))
+}
+const useCatalogQuery = IS_SERVER ? useServerCatalogQuery : useClientCatalogQuery
 
 /**
  * #3323/#3335: ссылки на статьи страницы каталога и соседние страницы. Указатель
@@ -105,6 +115,7 @@ const useCatalogLinks = IS_SERVER ? useServerCatalogLinks : useHydratedCatalogLi
  */
 export default function SearchCatalogLinksBoundary({ children }: { children: ReactNode }) {
   const data = useCatalogLinks()
+  const query = useCatalogQuery()
   const [dismissed, setDismissed] = useState(false)
   // A numbered document must not reload the old slice after a real filter or departure edit.
   const dismiss = useCallback(() => {
@@ -119,5 +130,24 @@ export default function SearchCatalogLinksBoundary({ children }: { children: Rea
     () => (data && !dismissed ? { page: data.page, footer: <SearchCatalogLinksNav data={data} />, dismiss } : null),
     [data, dismiss, dismissed],
   )
+  // Only an authoritative SSR marker validates a numbered document. If an
+  // invalid/failed later-page response is served through the fallback HTML,
+  // never hydrate it into a successful page-one list (or start that list fetch).
+  const unvalidatedNumberedPage = !dismissed && !data && (query.kind === 'invalid' || (query.kind === 'catalog' && query.page > 1))
+  if (unvalidatedNumberedPage) {
+    const title = i18nT('shared:app.tabs.search.catalogPageUnavailable')
+    const description = i18nT('shared:app.tabs.search.catalogPageUnavailableDetails')
+    return <section aria-labelledby="search-page-unavailable-heading" data-testid="search-catalog-unavailable" style={{
+      padding: 24, margin: '0 auto', maxWidth: 640, color: 'var(--color-text)',
+    }}>
+      <InstantSEO headKey="travel-search-unavailable" title={title} description={description}
+        canonical={buildCanonicalUrl(SEARCH_CATALOG_PATH)} robots="noindex, nofollow" />
+      <h1 id="search-page-unavailable-heading">{title}</h1>
+      <p>{description}</p>
+      <a href={SEARCH_CATALOG_PATH} style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, color: 'var(--color-primaryText)' }}>
+        {i18nT('shared:app.tabs.search.catalogFirstPage')}
+      </a>
+    </section>
+  }
   return <SearchCatalogPageContext.Provider value={value}>{children}</SearchCatalogPageContext.Provider>
 }

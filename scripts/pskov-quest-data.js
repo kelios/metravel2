@@ -18,7 +18,7 @@ module.exports = [
             lng: 28.3373,
             duration_min: 140,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'citywalk', 'sculpture', 'architecture', 'castle', 'religion', 'unesco', 'river', 'food'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'sculpture', 'architecture', 'castle', 'religion', 'unesco', 'river', 'food'],
             pet_friendly: true,
         },
         storage_key: 'quest_pskov_olga_dovmont_v1',

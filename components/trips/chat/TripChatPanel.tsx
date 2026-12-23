@@ -11,6 +11,7 @@ import {
   View,
 } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
+import { useIsFocused } from 'expo-router'
 import { onlineManager } from '@tanstack/react-query'
 import Button from '@/components/ui/Button'
 import ButtonGroup from '@/components/ui/ButtonGroup'
@@ -22,6 +23,7 @@ import ContentSafetyActions from '@/components/safety/ContentSafetyActions'
 import HiddenContentGate from '@/components/safety/HiddenContentGate'
 import { makeContentRef } from '@/types/contentSafety'
 import { useAuthStore } from '@/stores/authStore'
+import { useCommittedSettingsOwnerScope } from '@/hooks/useCommittedSettingsOwnerScope'
 import { captureSettingsOwnerScope } from '@/utils/settingsOwnerScope'
 import type { TripParticipant } from '@/api/plannedTrips'
 import type { TripChatMessage, TripChatStatus } from '@/api/tripChat'
@@ -33,7 +35,9 @@ import {
   useTripChatMessages,
 } from '@/hooks/useTripChatApi'
 import { translate as i18nT } from '@/i18n'
-import { formatDate } from '@/i18n/format'
+import { tripChatDateLabel } from '@/utils/tripDateTime'
+import { useLocaleRevision } from '@/i18n/useLocaleRevision'
+export { tripChatDateLabel } from '@/utils/tripDateTime'
 import { captureWebChatAnchor, restoreWebChatAnchor, settleWebChatAnchor, type WebChatAnchor } from './webScrollAnchor'
 
 
@@ -47,18 +51,12 @@ const STATUS_LABELS: Record<TripChatStatus, string> = {
   get archived() { return i18nT('tripsStatic:tripChat.status.archived') },
 }
 
-function formatTime(createdAt: string): string {
-  try {
-    const date = new Date(createdAt)
-    return formatDate(date, { hour: '2-digit', minute: '2-digit' })
-  } catch {
-    return ''
-  }
-}
+
+
 
 const subscribeOnline = (onChange: () => void) => onlineManager.subscribe(onChange)
 const readOnline = () => onlineManager.isOnline()
-const isAccessError = (error: unknown) => [401, 403, 404].includes(Number((error as { status?: unknown } | null)?.status))
+const isAccessError = (error: unknown) => [401, 403, 404, 409].includes(Number((error as { status?: unknown } | null)?.status))
 
 type TripChatProps = { tripId: number; participants?: Pick<TripParticipant, 'id' | 'name'>[] }
 
@@ -83,18 +81,20 @@ function ScopedTripChat({ tripId, participants, owner, threadQuery }: Required<T
   const thread = owner && !isAccessError(threadQuery.error) ? threadQuery.data : undefined
   const threadId = thread?.threadId ?? null
 
-  const messagesQuery = useTripChatMessages(threadId)
+  const focused = useIsFocused()
+  const online = useSyncExternalStore(subscribeOnline, readOnline, readOnline)
+  const markLease = useCommittedSettingsOwnerScope(owner, JSON.stringify(['trip-chat-mark-read', tripId, threadId]))
+  const [refusedReadLease, setRefusedReadLease] = useState<typeof markLease | null>(null)
+  const messagesQuery = useTripChatMessages(refusedReadLease === markLease ? null : threadId, focused && online)
   const sendMutation = useSendTripMessage()
   const markRead = useMarkTripChatRead(threadId, tripId)
 
   const isArchived = thread?.status === 'archived' || thread?.canPost === false
-
-  const accessDenied = isAccessError(messagesQuery.error)
+  const accessDenied = isAccessError(messagesQuery.error) || refusedReadLease === markLease
   const messages = useMemo(
     () => accessDenied ? [] : chronologicalTripChatMessages(messagesQuery.data),
     [messagesQuery.data, accessDenied],
   )
-  const online = useSyncExternalStore(subscribeOnline, readOnline, readOnline)
   const listRef = useRef<FlatList<TripChatMessage>>(null)
   const initialScrollRef = useRef(false)
   const prependRef = useRef<{ firstId: number; anchor: WebChatAnchor; settling?: boolean; unsubscribe: () => void } | null>(null)
@@ -179,6 +179,13 @@ function ScopedTripChat({ tripId, participants, owner, threadQuery }: Required<T
   const failedRead = useRef<number | null>(null)
   const [markReadFailed, setMarkReadFailed] = useState(false)
   const [readSettlement, setReadSettlement] = useState(0)
+  useLayoutEffect(() => {
+    confirmedRead.current = 0
+    pendingRead.current = null
+    failedRead.current = null
+    setMarkReadFailed(false)
+    setRefusedReadLease(null)
+  }, [markLease])
   const wasOnline = useRef(online)
   const allowReadRetry = useCallback(() => {
     failedRead.current = null
@@ -189,7 +196,7 @@ function ScopedTripChat({ tripId, participants, owner, threadQuery }: Required<T
     wasOnline.current = online
   }, [online, allowReadRetry])
   useEffect(() => {
-    if (!threadId || !messagesQuery.isSuccess || !thread || !online) return
+    if (!threadId || !messagesQuery.isSuccess || !thread || !online || accessDenied) return
     const rawNewest = Number(messagesQuery.data?.pages[0]?.newestCursor)
     // An accepted local send may sit beyond unread incoming messages. Do not
     // mark that unsynced interval as read until contiguous newer rows arrive.
@@ -201,7 +208,7 @@ function ScopedTripChat({ tripId, participants, owner, threadQuery }: Required<T
       message.id <= rawNewest && message.senderId !== currentUserIdNum).at(-1)?.id
     if (pendingRead.current !== null || lastId == null || lastId <= confirmedRead.current
         || (failedRead.current != null && lastId <= failedRead.current)) return
-    const scope = captureSettingsOwnerScope(owner, () => activeRef.current)
+    const scope = markLease.getScope()
     if (!scope) return
     pendingRead.current = lastId
     void markRead.mutateAsync({ lastReadMessageId: lastId, scope }).then(result => {
@@ -212,18 +219,20 @@ function ScopedTripChat({ tripId, participants, owner, threadQuery }: Required<T
       confirmedRead.current = Math.max(confirmedRead.current, result.lastReadMessageId)
       failedRead.current = null
       setMarkReadFailed(false)
-    }).catch(() => {
+    }).catch((error: unknown) => {
       if (scope.isCurrent()) {
+        if (Number((error as { status?: unknown } | null)?.status) === 409) setRefusedReadLease(markLease)
         failedRead.current = lastId
         setMarkReadFailed(true)
       }
     }).finally(() => {
+      if (!scope.isCurrent()) return
       pendingRead.current = null
       // A newer page may have arrived while marking. Re-evaluate only after
       // settlement; the confirmed/failed watermarks still suppress repetition.
-      if (scope.isCurrent()) setReadSettlement(current => current + 1)
+      setReadSettlement(current => current + 1)
     })
-  }, [threadId, messages, thread, markRead, owner, online, messagesQuery.isSuccess, messagesQuery.data, markReadFailed, readSettlement, currentUserIdNum])
+  }, [threadId, messages, thread, markRead, markLease, accessDenied, online, messagesQuery.isSuccess, messagesQuery.data, markReadFailed, readSettlement, currentUserIdNum])
 
   const refreshLatest = useCallback(() => {
     allowReadRetry()
@@ -273,18 +282,28 @@ function ScopedTripChat({ tripId, participants, owner, threadQuery }: Required<T
     [handleSend],
   )
 
+  const locale = useLocaleRevision()
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
+  const timestamps = useMemo(() => messages.map(message => tripChatDateLabel(message.createdAt, locale, timeZone)), [messages, locale, timeZone])
+
   const renderItem = useCallback(
-    ({ item }: { item: TripChatMessage }) => {
+    ({ item, index }: { item: TripChatMessage; index: number }) => {
       const isOwn = currentUserIdNum != null && item.senderId === currentUserIdNum
       const name = names.get(item.senderId)?.trim()
       // The authorized participant roster is already displayed on this page.
       // Never use email-like fallback names as chat author identifiers.
       const author = isOwn ? i18nT('trips:components.trips.chat.TripChatPanel.you')
         : name && !name.includes('@') ? name : i18nT('trips:components.trips.chat.TripChatPanel.unknownAuthor')
-      const row = <ChatMessageRow message={item} isOwn={isOwn} author={author} styles={styles} colors={colors} />
-      return IS_WEB ? <View testID={`trip-chat-row-${item.id}`}>{row}</View> : row
+      const timestamp = timestamps[index]
+      const separator = timestamp?.dayKey && timestamp.dayKey !== timestamps[index - 1]?.dayKey ? timestamp.day : null
+      const row = <ChatMessageRow message={item} timestamp={timestamp?.full ?? ''} isOwn={isOwn} author={author} styles={styles} colors={colors} />
+      return <>
+        {separator ? <Text style={styles.daySeparator} accessibilityRole="header" testID={`trip-chat-day-${item.id}`}>{separator}</Text> : null}
+        {/* Keep the scroll anchor attached to the message, not its optional separator. */}
+        {IS_WEB ? <View testID={`trip-chat-row-${item.id}`}>{row}</View> : row}
+      </>
     },
-    [currentUserIdNum, names, styles, colors],
+    [currentUserIdNum, names, styles, colors, timestamps],
   )
 
   const keyExtractor = useCallback((item: TripChatMessage) => String(item.id), [])
@@ -310,7 +329,7 @@ function ScopedTripChat({ tripId, participants, owner, threadQuery }: Required<T
           ? i18nT('tripsStatic:tripChat.history.offline')
           : i18nT('trips:components.trips.chat.TripChatPanel.ne_udalos_zagruzit_chat_poezdki_53161e42')}</Text>
         {!!owner && online ? <Button variant="outline" size="sm" label={i18nT('tripsStatic:tripChat.history.retry')}
-          onPress={() => accessDenied ? refreshLatest() : void threadQuery.refetch()} /> : null}
+          disabled={refusedReadLease === markLease} onPress={() => accessDenied ? refreshLatest() : void threadQuery.refetch()} /> : null}
       </View>
     )
   }
@@ -458,18 +477,19 @@ type Styles = ReturnType<typeof createStyles>
 
 function ChatMessageRow({
   message,
+  timestamp,
   isOwn,
   author,
   styles,
   colors,
 }: {
   message: TripChatMessage
+  timestamp: string
   isOwn: boolean
   author: string
   styles: Styles
   colors: ThemedColors
 }) {
-  const time = formatTime(message.createdAt)
   // #2133 (Apple 1.2): чужое сообщение — «…» (пожаловаться / скрыть / заблокировать).
   const safetyRef = useMemo(
     () => (isOwn ? null : makeContentRef('trip_chat_message', message.id, message.senderId)),
@@ -491,14 +511,14 @@ function ChatMessageRow({
       >
         {message.text}
       </Text>
-      {!!time && (
+      {!!timestamp && (
         <Text
           style={[
             styles.bubbleTime,
             { color: isOwn ? colors.textInverse : colors.textMuted, opacity: isOwn ? 0.7 : 1 },
           ]}
         >
-          {time}
+          {timestamp}
         </Text>
       )}
     </View>
@@ -593,6 +613,7 @@ const createStyles = (colors: ThemedColors) =>
       lineHeight: 21,
       ...(IS_WEB ? { wordBreak: 'break-word' as any } : {}),
     },
+    daySeparator: { textAlign: 'center', color: colors.textMuted, fontSize: 12, marginVertical: 8 },
     bubbleTime: {
       fontSize: 11,
       marginTop: 4,

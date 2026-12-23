@@ -2,6 +2,10 @@
 // разблокировка перечитывает списки.
 import { act, renderHook, waitFor } from '@testing-library/react-native'
 import { QueryClient } from '@tanstack/react-query'
+jest.mock('@/stores/authStore', () => ({
+  useAuthStore: Object.assign((selector: (state: { isAuthenticated: boolean; userId: string }) => unknown) => selector({ isAuthenticated: true, userId: '1' }), { getState: () => ({ authReady: true, isAuthenticated: true, userId: '1' }), subscribe: () => () => {} }),
+  getAuthSessionGeneration: () => 0,
+}))
 
 jest.mock('@/api/messages', () => ({
   fetchMessageThreads: jest.fn(),
@@ -72,7 +76,7 @@ describe('useThreads', () => {
 
 describe('useThreadMessages', () => {
   it('drops messages of the blocked sender', async () => {
-    const { result } = await renderHook(() => useThreadMessages(1, false))
+    const { result } = await renderHook(() => useThreadMessages(1, false, '1'))
     await waitFor(() => expect(result.current.messages).toHaveLength(2))
 
     await act(() => applyAuthorBlock(qc, BLOCKED))

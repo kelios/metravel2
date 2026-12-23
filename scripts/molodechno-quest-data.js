@@ -18,7 +18,7 @@ module.exports = [
             lng: 26.830607,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['history', 'citywalk', 'public-walk', 'music', 'railway', 'sculpture', 'culture'],
+            tags: ['first-visit', 'history', 'citywalk', 'public-walk', 'music', 'railway', 'sculpture', 'culture'],
             pet_friendly: true,
         },
         storage_key: 'quest_molodechno_oginski_polonaise_v1',

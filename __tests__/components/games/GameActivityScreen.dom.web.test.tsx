@@ -30,6 +30,8 @@ let mockParams: Record<string, string> = {}
 const mockCatalogArgs: unknown[][] = []
 let mockCatalog: { data: GameActivity[] | undefined; isPending: boolean; isError: boolean; refetch: jest.Mock }
 let mockDetailData: GameActivity | undefined
+let mockDetailPending = false
+const mockRelatedQuery = jest.fn((_context: unknown): { data?: { activities: GameActivity[] }; isPending: boolean; isError: boolean; fetchStatus: string } => ({ isPending: false, isError: false, fetchStatus: 'idle' }))
 
 jest.mock('expo-router', () => ({ useLocalSearchParams: () => mockParams, router: { push: jest.fn(), replace: jest.fn() } }))
 jest.mock('@/components/seo/LazyInstantSEO', () => (props: Record<string, unknown>) => {
@@ -80,7 +82,8 @@ jest.mock('@/components/games/useGameActivities', () => ({
     mockCatalogArgs.push(args)
     return mockCatalog
   },
-  useGameActivity: () => ({ data: mockDetailData, isPending: false, isError: !mockDetailData }),
+  useGameActivitiesFor: (context: unknown) => mockRelatedQuery(context),
+  useGameActivity: () => ({ data: mockDetailData, isPending: mockDetailPending, isError: !mockDetailData && !mockDetailPending, fetchStatus: mockDetailPending ? 'fetching' : 'idle' }),
   useRoadQuiz: () => ({ data: { title: 'Польша', locale: 'ru', questions: [{ id: 'one', prompt: 'Столица?', choices: [{ id: 'a', label: 'Варшава' }, { id: 'b', label: 'Краков' }], correctChoiceId: 'a' }] } }),
   useWalkCards: () => ({ data: [{ title: 'Первая', body: 'Найдите дверь' }, { title: 'Финал', body: 'Расскажите' }], isError: false, isFetching: false, refetch: jest.fn() }),
 }))
@@ -105,6 +108,8 @@ beforeEach(() => {
   mockCatalog = { data: catalog, isPending: false, isError: false, refetch: jest.fn() }
   mockParams = {}
   mockDetailData = undefined
+  mockDetailPending = false
+  mockRelatedQuery.mockClear()
   require('@/stores/gameProgressStore').useGameProgressStore.setState({ byOwner: {} })
 })
 
@@ -423,4 +428,67 @@ it('records bingo only on a winning line and preserves the first win on replay',
   toggle(3)
   toggle(3)
   expect(completion()).toBe(first)
+})
+
+it('recommends an age-compatible coloring activity from a single verified public context, with explicit relation', () => {
+  const placeId = '0ca158ba-db48-5f30-8a17-cea8ab3ec29c'
+  const source = { ...byId('raskraska-belarus-polsha'), id: 'raskraska-mir-6-10', legacyId: 'mir-6-10', origin: 'api' as const, sheetCount: null, ageMin: 6, ageMax: 10,
+    bindings: [{ targetType: 'place' as const, targetId: placeId, travelSlug: null, questCityId: null, label: 'Мир' }] }
+  const other = { ...source, id: 'raskraska-other-6-10', title: 'Другая раскраска', bindings: [] }
+  const same = { ...source, id: 'raskraska-mir-other-6-10', title: 'Ещё в Мире', bindings: null, match: { level: 'place' as const, targetId: placeId } }
+  mockDetailData = source
+  mockCatalog.data = [source, other]
+  mockRelatedQuery.mockImplementation(() => ({ data: { activities: [same] }, isPending: false, isError: false, fetchStatus: 'idle' }))
+  try {
+    show(source.id, { kind: 'activity', activity: source })
+    const step = testDom.screen.getByTestId('game-next-step')
+    expect(step.textContent).toContain('gamesStatic:nextColoringSamePlace')
+    expect(step.textContent).toContain('Ещё в Мире')
+    expect(testDom.within(step).getByRole('link').getAttribute('href')).toBe('/games/raskraska-mir-other-6-10?from=catalog')
+    expect([...new Set(mockRelatedQuery.mock.calls.map(([context]) => JSON.stringify(context)))]).toEqual([JSON.stringify({ type: 'place', id: placeId })])
+  } finally { mockRelatedQuery.mockImplementation(() => ({ isPending: false, isError: false, fetchStatus: 'idle' })) }
+})
+
+it('waits for the public detail and then related response before offering a selectable coloring recommendation', () => {
+  const placeId = '0ca158ba-db48-5f30-8a17-cea8ab3ec29c'
+  const source: GameActivity = { ...byId('raskraska-belarus-polsha'), id: 'raskraska-mir-6-10', legacyId: 'mir-6-10',
+    origin: 'api', sheetCount: null, ageMin: 6, ageMax: 10,
+    bindings: [{ targetType: 'place', targetId: placeId, travelSlug: null, questCityId: null, label: 'Мир' }] }
+  const other: GameActivity = { ...source, id: 'raskraska-other-6-10', title: 'Другая раскраска', bindings: null }
+  const same: GameActivity = { ...source, id: 'raskraska-mir-other-6-10', title: 'Ещё в Мире', bindings: null,
+    match: { level: 'place', targetId: placeId } }
+  mockCatalog.data = [{ ...source, bindings: null }, other]
+  mockDetailPending = true
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const ui = () => createElement(QueryClientProvider, { client }, createElement(GameActivityScreen, { slug: source.id, loaderData: null }))
+  mockRelatedQuery.mockImplementation(() => ({ isPending: true, isError: false, fetchStatus: 'fetching' }))
+  try {
+    const { rerender } = testDom.render(ui())
+    expect(testDom.screen.queryByTestId('game-next-step')).toBeNull()
+    expect(mockRelatedQuery.mock.calls.every(([context]) => context === null)).toBe(true)
+    mockDetailData = source
+    mockDetailPending = false
+    rerender(ui())
+    expect(testDom.screen.queryByTestId('game-next-step')).toBeNull()
+    expect(mockRelatedQuery).toHaveBeenLastCalledWith({ type: 'place', id: placeId })
+    mockRelatedQuery.mockImplementation(() => ({ data: { activities: [same] }, isPending: false, isError: false, fetchStatus: 'idle' }))
+    rerender(ui())
+    const step = testDom.screen.getByTestId('game-next-step')
+    expect(step.textContent).toContain('gamesStatic:nextColoringSamePlace')
+    expect(step.textContent).toContain('Ещё в Мире')
+    expect(step.textContent).not.toContain('Другая раскраска')
+  } finally { mockRelatedQuery.mockImplementation(() => ({ isPending: false, isError: false, fetchStatus: 'idle' })) }
+})
+
+it('allows a clearly labelled age-only fallback after the unresolved public detail terminates with failure', () => {
+  const source: GameActivity = { ...byId('raskraska-belarus-polsha'), id: 'raskraska-mir-6-10', legacyId: 'mir-6-10',
+    origin: 'api', sheetCount: null, ageMin: 6, ageMax: 10, bindings: null }
+  const other = { ...source, id: 'raskraska-other-6-10', title: 'Другой лист' }
+  mockCatalog.data = [source, other]
+  mockDetailPending = false
+  show(source.id)
+  const step = testDom.screen.getByTestId('game-next-step')
+  expect(step.textContent).toContain('gamesStatic:nextColoringAge')
+  expect(testDom.within(step).getByRole('link').getAttribute('href')).toBe('/games/raskraska-other-6-10?from=catalog')
+  expect(mockRelatedQuery.mock.calls.every(([context]) => context === null)).toBe(true)
 })

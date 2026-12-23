@@ -8,6 +8,7 @@ import { Platform } from 'react-native'
 
 import { useCatalogSort } from '@/components/listTravel/hooks/useCatalogSort'
 import {
+  CONTENT_UPDATED_SORT_ID,
   DISTANCE_SORT_ID,
   RELEVANCE_SORT_ID,
   normalizeCatalogSortValue,
@@ -101,14 +102,15 @@ describe('catalog sort options (#2903)', () => {
   it('keeps the full default list under the proximity options until filter options load', () => {
     const defaults = getCatalogHeaderSortingOptions([]).map((option) => option.id)
     const publicIds = getCatalogHeaderSortingOptions([], { includeProximity: true }).map((option) => option.id)
-    expect(publicIds).toEqual(['distance', 'relevance', ...defaults])
+    expect(publicIds).toEqual(['distance', 'relevance', ...defaults.slice(0, 2), CONTENT_UPDATED_SORT_ID, ...defaults.slice(2)])
     expect(withCatalogProximitySortings([{ id: 'distance' }]).map((option) => option.id)).toEqual(['relevance', 'distance'])
   })
 
   it('keeps own travels and export without proximity options', () => {
-    const ids = getCatalogHeaderSortingOptions([{ id: 'newest' }]).map((option) => option.id)
+    const ids = getCatalogHeaderSortingOptions([{ id: 'newest' }, { id: CONTENT_UPDATED_SORT_ID }]).map((option) => option.id)
     expect(ids).not.toContain('distance')
     expect(ids).not.toContain('relevance')
+    expect(ids).not.toContain(CONTENT_UPDATED_SORT_ID)
   })
 
   it('offers the same switch in the filter sheet of the public catalog', () => {
@@ -118,7 +120,7 @@ describe('catalog sort options (#2903)', () => {
       includeProximitySort: true,
     })
     const sort = groups.find((group) => group.key === 'sort')
-    expect(sort?.options.map((option) => option.id)).toEqual(['distance', 'relevance', 'newest'])
+    expect(sort?.options.map((option) => option.id)).toEqual(['distance', 'relevance', 'newest', CONTENT_UPDATED_SORT_ID])
   })
 
   it.each([

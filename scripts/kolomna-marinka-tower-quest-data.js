@@ -19,7 +19,7 @@ module.exports = [
             lng: 38.751013,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'citywalk', 'public-walk', 'architecture', 'culture', 'sculpture'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'public-walk', 'architecture', 'culture', 'sculpture'],
             pet_friendly: true,
         },
         storage_key: 'quest_kolomna_marinka_tower_v1',

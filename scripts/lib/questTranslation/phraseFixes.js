@@ -26,6 +26,7 @@
  * проверяющий); причина — в отчёте `quest:translate -- fix-phrases`.
  */
 
+const { patchFreshnessProblems } = require('./writeFreshness')
 const crypto = require('crypto')
 const fs = require('fs')
 const path = require('path')
@@ -248,14 +249,10 @@ function verifyPhraseFixGate({ locale, rawSteps, source, statusRow, accepted, pa
     }
   }
 
-  // (б) устаревшие шаги = шаги патча
-  const stale = [...new Set(statusRow.stale_step_ids || [])].sort((a, b) => a - b)
-  const expected = [...patchSteps.keys()].filter((id) => acceptedById.has(id)).sort((a, b) => a - b)
-  if (stale.join(',') !== expected.join(',')) {
-    problems.push(`б: устаревшие шаги [${stale.join(', ')}] ≠ шаги патча [${expected.join(', ')}]`)
-  }
-  if ((statusRow.missing_step_ids || []).length) problems.push(`б: в переводе нет шагов [${statusRow.missing_step_ids.join(', ')}]`)
-  if (statusRow.finale === 'missing' || statusRow.finale === 'stale') problems.push(`б: финал перевода ${statusRow.finale}`)
+  // (б) актуальность общей записи: только шаги принятого патча.
+  problems.push(...patchFreshnessProblems({
+    accepted, statusRow, source, expected: [...patchSteps.keys()].filter((id) => acceptedById.has(id)),
+  }))
 
   // (в) diff — только применения словаря, по одному на убранную из источника кнопку
   problems.push(...plan.human.map((id) => `в: шаг ${id}: ручной перевод (origin: human) — правит человек`))

@@ -11,7 +11,7 @@ let WalkGamesScreen: typeof import('@/components/games/WalkGamesScreen').default
 let progressStore: typeof import('@/stores/gameProgressStore').useGameProgressStore
 
 const mockSeo: Record<string, unknown>[] = []
-let mockParams: Record<string, string> = {}
+let mockParams: Record<string, string | string[]> = {}
 let mockLocale = 'ru'
 let mockOnline = true
 const mockQueryData = jest.fn()
@@ -30,13 +30,14 @@ const mockManifestActivities = manifestToGameActivities({
   }],
   collections: [{ id: 'book', title: 'Книжка', sheetCount: 4, pdfUrl: '/travel-games-media/test/book.pdf' }],
 }, [{ id: 'sheet', travelId: 7, placeTitle: 'Замок', previewUrl: '/sheet.webp', pdfUrl: '/sheet.pdf' }])
-let mockCatalog: { data: GameActivity[] | undefined; isError: boolean; isPending: boolean; complete?: boolean; refetch: jest.Mock }
+let mockCatalog: { data: GameActivity[] | undefined; isError: boolean; isPending: boolean; complete?: boolean; coverage?: 'loading' | 'partial' | 'complete'; refetch: jest.Mock }
 const mockCatalogArgs: unknown[][] = []
 
 jest.mock('@/i18n/format', () => ({ ...jest.requireActual('@/i18n/format'), getActiveLocale: () => mockLocale }))
 
 const mockReplace = jest.fn()
-jest.mock('expo-router', () => ({ useLocalSearchParams: () => mockParams, router: { replace: (href: string) => mockReplace(href) } }))
+const mockSetParams = jest.fn()
+jest.mock('expo-router', () => ({ useLocalSearchParams: () => mockParams, router: { replace: (href: string) => mockReplace(href), setParams: (params: unknown) => mockSetParams(params) } }))
 jest.mock('@/components/seo/LazyInstantSEO', () => (props: Record<string, unknown>) => {
   mockSeo.push(props)
   return null
@@ -67,10 +68,11 @@ jest.doMock('@/components/games/GamesPdfButton', () => (props: (typeof mockPdfBu
   return null
 })
 const mockQuizSections: { quizzes: GameActivity[]; completionLabel?: (activity: GameActivity) => string | undefined }[] = []
-jest.doMock('@/components/games/RoadQuizSection', () => (props: (typeof mockQuizSections)[number]) => {
-  mockQuizSections.push(props)
-  return null
-})
+jest.doMock('@/components/games/RoadQuizSection', () => ({
+  ...jest.requireActual('@/components/games/RoadQuizSection'),
+  __esModule: true,
+  default: (props: (typeof mockQuizSections)[number]) => { mockQuizSections.push(props); return null },
+}))
 const mockDeckPanels: { deck: GameActivity; resumable?: boolean; completion?: string }[] = []
 jest.doMock('@/components/games/WalkDeckPanel', () => (props: (typeof mockDeckPanels)[number]) => {
   mockDeckPanels.push(props)
@@ -104,6 +106,7 @@ afterEach(() => {
   mockOnline = true
   mockQueryData.mockReset()
   mockReplace.mockReset()
+  mockSetParams.mockReset()
   progressStore.setState({ byOwner: {} })
 })
 
@@ -367,4 +370,93 @@ it('links a published hunt from the online hub but does not claim cached hunts w
   rerender(createElement(WalkGamesScreen))
   expect(mockLinks).not.toContain('/games/hunt-kolozha?from=catalog')
   expect(testDom.screen.getByText('Нужен интернет')).toBeTruthy()
+})
+
+
+it('restores a shared selection without pushing an unrelated route, lets filter changes update the current URL and resets all catalog keys (#4547)', () => {
+  mockParams = { situation: 'car', mechanic: 'quiz', sort: 'duration' }
+  const { render, screen, fireEvent } = testDom
+  render(createElement(WalkGamesScreen))
+  expect(screen.getByText(translate('gamesStatic:catalogFound', { count: '1' }))).toBeTruthy()
+  expect(mockReplace).not.toHaveBeenCalled()
+  expect(mockSetParams).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: translate('gamesStatic:catalogReset') }))
+  expect(mockSetParams).toHaveBeenLastCalledWith({
+    q: undefined, mechanic: undefined, situation: undefined, audience: undefined, options: undefined, sort: undefined,
+  })
+  expect(mockReplace).not.toHaveBeenCalled()
+})
+
+it('renders ascending known duration and labels the unknown mini-game last (#4548)', () => {
+  mockParams = { sort: 'duration' }
+  const base = { ...mockManifestActivities[0], origin: 'api' as const, kind: 'mini-game' as const, engine: 'memory' as const }
+  mockCatalog.data = [
+    { ...base, id: 'unknown-game', title: 'Unknown game', minutes: { min: null, max: null } },
+    { ...base, id: 'long-game', title: 'Long game', minutes: { min: 25, max: 45 } },
+    { ...base, id: 'short-game', title: 'Short game', minutes: { min: 5, max: 12 } },
+  ]
+  const { render, screen } = testDom
+  render(createElement(WalkGamesScreen))
+  expect(screen.getAllByRole('heading', { level: 3 }).map(node => node.textContent)).toEqual([
+    'Short game', 'Long game', 'Unknown game',
+  ])
+  expect(screen.getByText(translate('gamesStatic:catalogDurationUnknown'))).toBeTruthy()
+})
+
+
+it('ignores repeated malformed catalog params without re-render loops and follows a later URL selection', () => {
+  mockParams = { q: ['one', 'two'], situation: ['car', 'walk'], mechanic: ['quiz', 'deck'] }
+  const { render, screen } = testDom
+  const view = render(createElement(WalkGamesScreen))
+  expect(screen.getByText(translate('gamesStatic:catalogFound', { count: '4' }))).toBeTruthy()
+  mockParams = { mechanic: 'quiz', situation: 'car' }
+  view.rerender(createElement(WalkGamesScreen))
+  expect(screen.getByText(translate('gamesStatic:catalogFound', { count: '1' }))).toBeTruthy()
+  expect(mockSetParams).not.toHaveBeenCalled()
+})
+
+
+it('sorts mixed mechanics globally, not only within fixed sections (#4548)', () => {
+  mockParams = { sort: 'duration' }
+  const base = { ...mockManifestActivities[0], origin: 'api' as const, legacyId: '' }
+  mockCatalog.data = [
+    { ...base, id: 'quiz-long', title: 'Long quiz', minutes: { min: 40, max: 50 } },
+    { ...base, id: 'quiz-unknown', title: 'Unknown quiz', minutes: { min: null, max: null } },
+    { ...base, id: 'short-memory', kind: 'mini-game', engine: 'memory', title: 'Short memory', minutes: { min: 5, max: 9 } },
+  ]
+  const { render, screen } = testDom
+  render(createElement(WalkGamesScreen))
+  const short = screen.getByText('Short memory')
+  const long = screen.getByText('Long quiz')
+  const unknown = screen.getByText('Unknown quiz')
+  expect(short.compareDocumentPosition(long) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(long.compareDocumentPosition(unknown) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(screen.getByText(translate('gamesStatic:catalogDurationUnknown'))).toBeTruthy()
+})
+
+it('does not claim zero total matches while catalog data is still provisional or fallback (#4545)', () => {
+  mockParams = { q: 'a-game-not-in-manifest' }
+  mockCatalog = { ...mockCatalog, complete: false }
+  const { render, screen } = testDom
+  const view = render(createElement(WalkGamesScreen))
+  expect(screen.queryByText('Найдено: 0')).toBeNull()
+  expect(screen.queryByText(translate('gamesStatic:catalogNoMatches'))).toBeNull()
+  expect(screen.getByText(translate('gamesStatic:catalogPartialLoading', { count: '0' }))).toBeTruthy()
+  mockCatalog = { ...mockCatalog, complete: true, coverage: 'partial' }
+  view.rerender(createElement(WalkGamesScreen))
+  expect(screen.queryByText('Найдено: 0')).toBeNull()
+  expect(screen.getByText(translate('gamesStatic:catalogPartialError', { count: '0' }))).toBeTruthy()
+  expect(screen.getByRole('button', { name: translate('gamesStatic:retry') })).toBeTruthy()
+})
+
+it('interleaves published kinds globally instead of keeping hunt ahead of shorter memory', () => {
+  mockParams = { sort: 'duration' }
+  const base = { ...mockManifestActivities[0], origin: 'api' as const, legacyId: '' }
+  mockCatalog.data = [
+    { ...base, id: 'long-hunt', kind: 'hunt', title: 'Long hunt', minutes: { min: 40, max: 50 } },
+    { ...base, id: 'short-memory', kind: 'mini-game', engine: 'memory', title: 'Short memory', minutes: { min: 5, max: 9 } },
+  ]
+  const { render, screen } = testDom
+  render(createElement(WalkGamesScreen))
+  expect(screen.getAllByRole('heading', { level: 3 }).map(node => node.textContent)).toEqual(['Short memory', 'Long hunt'])
 })

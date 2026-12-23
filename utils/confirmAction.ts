@@ -9,6 +9,7 @@ type ConfirmActionOptions = {
   message: string
   confirmText?: string
   cancelText?: string
+  confirmStyle?: 'default' | 'destructive'
   signal?: AbortSignal
 }
 
@@ -17,6 +18,7 @@ export async function confirmAction({
   message,
   confirmText = i18nT('shared:utils.confirmAction.podtverdit_bceede58'),
   cancelText = i18nT('common:action.cancel'),
+  confirmStyle = 'destructive',
   signal,
 }: ConfirmActionOptions): Promise<boolean> {
   if (Platform.OS === 'web') {
@@ -38,7 +40,7 @@ export async function confirmAction({
       message,
       [
         { text: cancelText, style: 'cancel', onPress: () => resolve(false) },
-        { text: confirmText, style: 'destructive', onPress: () => resolve(true) },
+        { text: confirmText, style: confirmStyle, onPress: () => resolve(true) },
       ],
       { cancelable: true, onDismiss: () => resolve(false) },
     )

@@ -1,5 +1,7 @@
 import {
   buildActiveConditionChips,
+  createActiveConditionSelector,
+  attachActiveConditionActions,
   buildEmptyStateMessage,
   buildSearchAnalyticsFilters,
   summarizeFilterValues,
@@ -7,6 +9,27 @@ import {
 import { i18n } from '@/i18n'
 
 describe('ListTravelBase helpers', () => {
+  it('memoizes descriptors across irrelevant wrapper/sort changes and refreshes locale/options/filter inputs', () => {
+    const select = createActiveConditionSelector()
+    const categories = ['1']
+    const options = { categories: [{ id:'1', name:'one' }] }
+    const input = { debSearch:'query', locale:0, filter:{ categories, year:'2026', draftsOnly:true }, options }
+    const first = select(input)
+    expect(first.map(chip => chip.key)).toEqual(['search','categories','year','draftsOnly'])
+    const irrelevant = { ...input, filter:{...input.filter, sort:'distance'}, options:{...options} }
+    expect(select(irrelevant)).toBe(first)
+    const refreshed = select({...input, locale:1})
+    expect(refreshed).not.toBe(first)
+    const onSelect = jest.fn()
+    const setSearch = jest.fn()
+    const chips = attachActiveConditionActions(refreshed, onSelect, setSearch)
+    chips.forEach(chip => chip.onRemove())
+    expect(setSearch).toHaveBeenCalledWith('')
+    expect(onSelect.mock.calls).toEqual([['categories',undefined],['year',undefined],['draftsOnly',undefined]])
+    expect(select({...input, filter:{categories}, locale:1})).not.toBe(refreshed)
+    expect(select({...input, options:{categories:[{id:'1',name:'updated'}]}}).find(chip => chip.key === 'categories')?.label).toContain('updated')
+  })
+
   it('does not expose raw numeric filter ids while options are unresolved', () => {
     expect(summarizeFilterValues('Что посмотреть', [12], undefined)).toBeNull()
 

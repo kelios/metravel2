@@ -207,3 +207,13 @@ describe('native last input bridge', () => {
     expect(postMessage).not.toHaveBeenCalled()
   })
 })
+
+it('bounds the expanded heading menu against the current visual viewport without moving the bottom toolbar (#4834)',()=>{
+  const html=build('compact');
+  expect(html).toContain('#toolbar .ql-picker.ql-header .ql-picker-options');
+  expect(html).toContain('bottom: 100%;');
+  expect(html).toContain('window.visualViewport');
+  expect(html).toContain("headerOptions.style.position = 'fixed'");
+  expect(html).toContain('Math.min(naturalHeight, available)');
+  expect(html).toContain('overflow-y: auto;');
+});

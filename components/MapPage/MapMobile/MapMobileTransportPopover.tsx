@@ -7,11 +7,13 @@
  * `setTransportMode` (route recomputes reactively) and closes the popover.
  */
 import React from 'react'
-import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
 
 import type { ThemedColors } from '@/hooks/useTheme'
 
 import MapIcon from '../MapIcon'
+import MapRouteCorridorControl from '../MapRouteCorridorControl'
+import MapBikeProfileControl from '../MapBikeProfileControl'
 import { getTransportModes, type TransportMode } from '../transportModes'
 import { MapMobilePopover } from './MapMobilePopover'
 
@@ -36,6 +38,8 @@ const MapMobileTransportPopoverInner: React.FC<MapMobileTransportPopoverProps> =
   onSelect,
   onRequestClose,
 }) => {
+  const { height } = useWindowDimensions()
+  const maxHeight = Math.max(100, height - top - 120)
   return (
     <MapMobilePopover
       colors={colors}
@@ -43,9 +47,11 @@ const MapMobileTransportPopoverInner: React.FC<MapMobileTransportPopoverProps> =
       right={right}
       minWidth={minWidth}
       maxWidth={maxWidth}
+      maxHeight={maxHeight}
       onRequestClose={onRequestClose}
       testID="map-mobile-transport-popover"
     >
+      <ScrollView style={{ maxHeight }} keyboardShouldPersistTaps="handled">
       <View accessibilityRole="radiogroup" testID="map-mobile-transport-options">
         {getTransportModes().map((option) => {
           const selected = option.key === currentValue
@@ -59,7 +65,8 @@ const MapMobileTransportPopoverInner: React.FC<MapMobileTransportPopoverProps> =
               aria-checked={selected}
               onPress={() => {
                 onSelect(option.key)
-                onRequestClose()
+                // Keep the bike menu open to choose the exact profile.
+                if (option.key !== 'bike') onRequestClose()
               }}
               style={({ pressed }) => [
                 styles.row,
@@ -87,6 +94,9 @@ const MapMobileTransportPopoverInner: React.FC<MapMobileTransportPopoverProps> =
           )
         })}
       </View>
+      {currentValue === 'bike' && <MapBikeProfileControl />}
+      <MapRouteCorridorControl />
+      </ScrollView>
     </MapMobilePopover>
   )
 }

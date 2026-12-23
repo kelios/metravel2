@@ -411,14 +411,13 @@ export function filterNearbyQuests<T extends { lat: number; lng: number }>(
         return [];
     }
 
-    return quests
-        .filter((quest) => Number.isFinite(quest.lat) && Number.isFinite(quest.lng))
-        .map((quest) => ({
-            ...quest,
-            _distanceKm: haversineKm(userLocation.lat, userLocation.lng, quest.lat, quest.lng),
-        }))
-        .filter((quest) => quest._distanceKm <= radiusKm)
-        .sort((a, b) => a._distanceKm - b._distanceKm);
+    const nearby: Array<T & { _distanceKm: number }> = [];
+    for (const quest of quests) {
+        if (!Number.isFinite(quest.lat) || !Number.isFinite(quest.lng)) continue;
+        const distanceKm = haversineKm(userLocation.lat, userLocation.lng, quest.lat, quest.lng);
+        if (distanceKm <= radiusKm) nearby.push({ ...quest, _distanceKm: distanceKm });
+    }
+    return nearby.sort((a, b) => a._distanceKm - b._distanceKm);
 }
 
 export function getAverageQuestMapPointCenter(mapPoints: Pick<MapPoint, 'coord'>[]): QuestMapCenter | null {

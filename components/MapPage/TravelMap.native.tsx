@@ -17,8 +17,8 @@ import type { TravelMapPointSelectionProps } from './Map/travelMapSelection'
 import { parseWebViewJsonObject, serializeForInlineScript } from '@/utils/webViewBridge'
 import {
   DEFAULT_CENTER,
-  extractTravelPoints,
-  filterValidLatLngs,
+  deriveTravelRouteLines,
+  type TravelRouteLine,
   isValidLatLng,
   parseCoordString,
 } from './Map/travelMapGeometry'
@@ -33,7 +33,7 @@ interface TravelMapProps extends TravelMapPointSelectionProps {
   enableOverlays?: boolean
   showRouteLine?: boolean
   routeLineCoords?: [number, number][]
-  routeLines?: Array<{ coords: [number, number][]; color?: string }>
+  routeLines?: TravelRouteLine[]
   showPointPageAction?: boolean
 }
 
@@ -116,24 +116,12 @@ export const TravelMap: React.FC<TravelMapProps> = ({
     ? focusPointId
     : selectedPointId === null ? null : String(selectedPointId)
 
-  const normalizedRouteLines = useMemo(() => {
-    if (!showRouteLine) return [] as Array<{ coords: [number, number][]; color?: string }>
-    if (Array.isArray(routeLinesProp) && routeLinesProp.length > 0) {
-      return routeLinesProp
-        .map((line) => ({
-          color: line?.color,
-          coords: Array.isArray(line?.coords) ? filterValidLatLngs(line.coords) : [],
-        }))
-        .filter((line) => line.coords.length >= 2)
-    }
-    if (Array.isArray(routeLineCoordsProp) && routeLineCoordsProp.length >= 2) {
-      return [{ coords: filterValidLatLngs(routeLineCoordsProp) }]
-    }
-    if (safeTravelData.length >= 2) {
-      return [{ coords: extractTravelPoints(safeTravelData) }]
-    }
-    return []
-  }, [showRouteLine, routeLinesProp, routeLineCoordsProp, safeTravelData])
+  const normalizedRouteLines = useMemo(() => deriveTravelRouteLines({
+    showRouteLine,
+    routeLines: routeLinesProp,
+    routeLineCoords: routeLineCoordsProp,
+    travelPoints: safeTravelData,
+  }), [showRouteLine, routeLinesProp, routeLineCoordsProp, safeTravelData])
 
   const center = useMemo<[number, number]>(() => {
     if (normalizedRouteLines.length > 0) {

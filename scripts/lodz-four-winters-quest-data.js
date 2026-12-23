@@ -18,7 +18,7 @@ module.exports = [
             lng: 19.46417,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['christmas', 'culture', 'citywalk', 'religion', 'family'],
+            tags: ['first-visit', 'christmas', 'culture', 'citywalk', 'religion', 'family'],
             pet_friendly: true,
         },
         storage_key: 'quest_lodz_four_winters_v1',

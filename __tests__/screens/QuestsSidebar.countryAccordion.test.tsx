@@ -187,3 +187,31 @@ describe('страна в сайдбаре каталога', () => {
     expect(style.minHeight).toBeGreaterThanOrEqual(44);
   });
 });
+
+describe('подборки в сайдбаре каталога', () => {
+  const themes = [
+    { id: 'first-visit', selectionId: '__theme__:first-visit', label: 'Впервые в городе', icon: 'camera' as const },
+    { id: 'legends', selectionId: '__theme__:legends', label: 'Легенды и призраки', icon: 'feather' as const },
+  ];
+  const cityQuestCountById = { '__theme__:first-visit': 5, '__theme__:legends': 2 };
+
+  it('«для кого» видно сразу, жанры — в свёрнутой группе', async () => {
+    const view = await render(<QuestsSidebar {...baseProps({ themes, cityQuestCountById })} />);
+    expect(view.getByTestId('quests-sidebar-theme-first-visit')).toBeTruthy();
+    expect(view.queryByTestId('quests-sidebar-theme-legends')).toBeNull();
+    const toggle = view.getByTestId('quests-sidebar-secondary-themes');
+    expect(toggle.props.accessibilityState.expanded).toBe(false);
+    await fireEvent.press(toggle);
+    expect(view.getByTestId('quests-sidebar-theme-legends')).toBeTruthy();
+  });
+
+  it('выбранный жанр держит группу раскрытой', async () => {
+    const view = await render(<QuestsSidebar {...baseProps({ themes, cityQuestCountById, selectedSliceId: '__theme__:legends' })} />);
+    expect(view.getByTestId('quests-sidebar-theme-legends')).toBeTruthy();
+  });
+
+  it('без жанровых подборок группы нет', async () => {
+    const view = await render(<QuestsSidebar {...baseProps({ themes: themes.slice(0, 1), cityQuestCountById })} />);
+    expect(view.queryByTestId('quests-sidebar-secondary-themes')).toBeNull();
+  });
+});

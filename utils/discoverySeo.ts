@@ -1,3 +1,4 @@
+import { parseFiniteNumericDto } from '@/utils/finiteNumeric';
 import { translate as i18nT } from '@/i18n'
 import { getActiveLocaleDefinition } from '@/i18n/format'
 import type { SupportedLocale } from '@/i18n/config'
@@ -54,10 +55,7 @@ function toAbsoluteUrl(pathOrUrl?: string | null): string | null {
   return `${SITE_URL}/${value.replace(/^\/+/, '')}`;
 }
 
-function toFiniteNumber(value: unknown): number | null {
-  const parsed = typeof value === 'number' ? value : Number.parseFloat(String(value));
-  return Number.isFinite(parsed) ? parsed : null;
-}
+const toFiniteNumber = parseFiniteNumericDto;
 
 function buildBreadcrumbList(items: BreadcrumbItem[], id?: string) {
   return {

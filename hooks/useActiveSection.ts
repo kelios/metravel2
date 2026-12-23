@@ -7,6 +7,7 @@ import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { Platform, type ViewInstance } from 'react-native';
 import type { RefObject } from 'react';
 import { isWebAutomationNavigator } from '@/utils/isWebAutomation';
+import { selectActiveReadingSection, type ReadingSectionBox } from '@/utils/selectActiveReadingSection';
 
 import {
   SECTION_READING_LINE_BUFFER_PX,
@@ -127,7 +128,7 @@ export function useActiveSection(
           : null;
 
       const keys = Object.keys(anchors);
-      const measured: Array<{ key: string; top: number; bottom: number }> = [];
+      const measured: ReadingSectionBox[] = [];
       const cache = elCacheRef.current;
 
       keys.forEach((key) => {
@@ -150,51 +151,12 @@ export function useActiveSection(
         const rect = el.getBoundingClientRect();
         const relativeTop = rootRect ? rect.top - rootRect.top : rect.top;
         const relativeBottom = rootRect ? rect.bottom - rootRect.top : rect.bottom;
-        if (relativeBottom - relativeTop < 8) return;
-        measured.push({ key, top: relativeTop, bottom: relativeBottom });
+        measured.push({ key, top: relativeTop, bottom: relativeBottom, width: rect.width });
       });
 
-      if (!measured.length) return;
-
-      // Reading line: a horizontal line under the sticky header used as the
-      // single source of truth for "what the user is currently reading".
-      const headerLine = viewportTop + SECTION_READING_LINE_BUFFER_PX;
-
-      // Sort by top position (document order in viewport).
-      measured.sort((a, b) => a.top - b.top);
-
-      const crosses = (s: { top: number; bottom: number }) =>
-        s.top <= headerLine && s.bottom > headerLine;
-
-      // Hysteresis: if the current section still crosses the reading line, keep it.
-      const current = measured.find((s) => s.key === activeSectionRef.current);
-      if (current && crosses(current)) {
-        return;
-      }
-
-      // Otherwise pick the section that crosses the reading line. When multiple
-      // cross (overlapping/nested), prefer the one whose top is closest to the line.
-      const crossing = measured.filter(crosses);
-
-      let nextActive: string | null = null;
-      if (crossing.length) {
-        crossing.sort((a, b) => b.top - a.top);
-        nextActive = crossing[0].key;
-      } else {
-        // No section crosses the line (e.g. between sections or at the very top).
-        // Prefer the last section that starts above the line but is still partially
-        // on screen; if everything above has scrolled off the top, fall back to the
-        // first section that is below the line. With nothing below either, every
-        // section has scrolled off the top: the reader is in the footer under the
-        // last one, so the last section stays active.
-        const above = measured.filter((s) => s.top <= headerLine && s.bottom > 0);
-        if (above.length) {
-          nextActive = above[above.length - 1].key;
-        } else {
-          const below = measured.filter((s) => s.bottom > 0);
-          nextActive = below.length ? below[0].key : measured[measured.length - 1].key;
-        }
-      }
+      const nextActive = selectActiveReadingSection(
+        measured, viewportTop + SECTION_READING_LINE_BUFFER_PX, activeSectionRef.current,
+      );
 
       if (nextActive && nextActive !== activeSectionRef.current) {
         setActiveSection(nextActive);

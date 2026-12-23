@@ -1414,6 +1414,15 @@ describe('src/api/travelsApi.ts', () => {
       expect(mockedFetchWithTimeout).toHaveBeenCalledTimes(1);
     });
 
+    it('sends exact 500 metre tolerance for the selected half-kilometre corridor', async () => {
+      mockedFetchWithTimeout.mockResolvedValueOnce({ ok: true } as any);
+      mockedSafeJsonParse.mockResolvedValueOnce([] as any);
+      const route: [number, number][] = [[19.947, 50.067], [19.936, 50.054]];
+      await fetchTravelsNearRoute(route, 0.5);
+      const [, init] = mockedFetchWithTimeout.mock.calls[0];
+      expect(JSON.parse(String(init?.body))).toEqual({ route: { type: 'LineString', coordinates: route }, tolerance: 500 });
+    });
+
     it('fetchTravelsNearRoute возвращает пустой массив при неуспешном ответе', async () => {
       mockedFetchWithTimeout.mockResolvedValueOnce({ ok: false, text: jest.fn().mockResolvedValue('err') } as any);
 

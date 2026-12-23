@@ -19,7 +19,7 @@ module.exports = [
             lng: 23.1504345,
             duration_min: 120,
             difficulty: 'easy',
-            tags: ['christmas', 'culture', 'citywalk', 'religion', 'art', 'family'],
+            tags: ['for-locals', 'christmas', 'culture', 'citywalk', 'religion', 'art', 'family'],
             pet_friendly: true,
         },
         storage_key: 'quest_bialystok_queen_of_carols_v1',

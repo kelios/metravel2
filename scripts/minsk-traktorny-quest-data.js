@@ -18,7 +18,7 @@ module.exports = [
             lng: 27.615,
             duration_min: 75,
             difficulty: "easy",
-            tags: ["culture","history","citywalk","architecture"],
+            tags: ["for-locals","culture","history","citywalk","architecture"],
             pet_friendly: true,
         },
         storage_key: "quest_minsk_traktorny_v1",

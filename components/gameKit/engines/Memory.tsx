@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 
@@ -8,7 +8,7 @@ import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { formatInteger } from '@/i18n/format'
 import type { MemoryGame } from '../types'
 import { gameMemoryLayout, gameMemoryPairOf } from '../rules'
-import { GameResult, useGameKit, useGameTurn } from '../GameProvider'
+import { GameResult, useGameKit, useGameTurn, useKitField, useKitNumberSet } from '../GameProvider'
 
 type Props = {
   game: MemoryGame
@@ -25,12 +25,15 @@ const MISMATCH_MS = 900
  * этого места видны списком со ссылками на статьи.
  */
 function Memory({ game, onComplete, onOpenLink }: Props) {
-  const { styles, t, prefix, paper, cover, turn } = useGameKit()
-  const layout = useMemo(() => gameMemoryLayout(game.pairs), [game.pairs])
-  const [found, setFound] = useState<ReadonlySet<number>>(() => new Set())
-  const [open, setOpen] = useState<number[]>([])
-  const [moves, setMoves] = useState(0)
+  const { styles, t, prefix, paper, cover, turn, memoryCardLabel, memoryVisualPairs, memoryLayout } = useGameKit()
+  const layout = useMemo(() => memoryLayout ?? gameMemoryLayout(game.pairs), [game.pairs,memoryLayout])
+  const [found, setFound] = useKitNumberSet('found', [])
+  const [open, setOpen] = useKitField<number[]>('open', [])
+  const openRef=useRef(open)
+  openRef.current=open
+  const [moves, setMoves] = useKitField('moves', 0)
   const { locked, answer } = useGameTurn(moves)
+  const acceptedAttempt=useRef(-1)
   const completed = useRef(false)
   const done = found.size === game.pairs.length
 
@@ -42,22 +45,27 @@ function Memory({ game, onComplete, onOpenLink }: Props) {
       onNext?.()
     }, MISMATCH_MS)
     return () => clearTimeout(timer)
-  }, [open, onNext])
+  }, [open, onNext,setOpen])
 
   const flip = useCallback(
     (card: number) => {
-      if (locked || done || open.length >= 2 || open.includes(card) || found.has(gameMemoryPairOf(card))) return
-      if (open.length === 0) {
+      const currentOpen=openRef.current
+      if (acceptedAttempt.current===moves || locked || done || currentOpen.length >= 2 || currentOpen.includes(card) || found.has(gameMemoryPairOf(card))) return
+      if (currentOpen.length === 0) {
+        turn?.onMemoryOpen?.()
+        openRef.current=[card]
         setOpen([card])
         return
       }
-      const first = open[0] as number
+      const first = currentOpen[0] as number
       const matched = gameMemoryPairOf(first) === gameMemoryPairOf(card)
       if (!answer(matched)) return
+      acceptedAttempt.current=moves // block a rapid third tap until the next attempt's render/lock state
       setMoves((previous) => previous + 1)
       if (matched) {
         const next = new Set(found).add(gameMemoryPairOf(card))
         setFound(next)
+        openRef.current=[]
         setOpen([])
         if (next.size === game.pairs.length && !completed.current) {
           completed.current = true
@@ -65,20 +73,21 @@ function Memory({ game, onComplete, onOpenLink }: Props) {
         }
         return
       }
+      openRef.current=[first,card]
       setOpen([first, card])
     },
-    [answer, done, found, game.pairs.length, locked, onComplete, open],
+    [answer, done, found, game.pairs.length, locked, moves,onComplete,turn,setFound,setMoves,setOpen],
   )
 
   return (
     <View style={styles.wrap} testID={`${prefix}-memory`}>
-      {done ? null : <Text style={styles.lead}>{t('game.memory.lead')}</Text>}
+      {done || memoryVisualPairs ? null : <Text style={styles.lead}>{t('game.memory.lead')}</Text>}
       <Text style={styles.meta} accessibilityLiveRegion="polite">
         {t('game.memory.counter', { value1: formatInteger(found.size), value2: formatInteger(game.pairs.length), value3: formatInteger(moves) })}
       </Text>
       {done ? (
         <>
-          <View style={local.list}>
+          {!memoryVisualPairs && <View style={local.list}>
             {game.pairs.map((pair, index) =>
               pair.link ? (
                 <Button
@@ -95,16 +104,17 @@ function Memory({ game, onComplete, onOpenLink }: Props) {
                 <Text key={index} style={styles.softText}>{pair.label}</Text>
               ),
             )}
-          </View>
+          </View>}
           <GameResult kind="memory" />
         </>
       ) : (
         <View style={local.board}>
-          {layout.map((card) => {
+          {layout.map((card, position) => {
             const pair = game.pairs[gameMemoryPairOf(card)]
             if (!pair) return null
-            const isPhoto = card % 2 === 0
-            const faceUp = open.includes(card) || found.has(gameMemoryPairOf(card))
+            const isPhoto = memoryVisualPairs === true || card % 2 === 0
+            const matched = found.has(gameMemoryPairOf(card))
+            const faceUp = open.includes(card) || matched
             return (
               <Pressable
                 key={card}
@@ -113,13 +123,13 @@ function Memory({ game, onComplete, onOpenLink }: Props) {
                 accessibilityRole="button"
                 accessibilityState={{ disabled: faceUp || locked }}
                 accessibilityLabel={
-                  faceUp
+                  memoryCardLabel ? memoryCardLabel({position:position+1,matched,faceUp,isPhoto,pair}) : faceUp
                     ? isPhoto
                       ? t('game.memory.photoA11y', { value1: pair.label })
                       : pair.label
                     : t('game.memory.closedA11y')
                 }
-                style={[local.cell, { borderColor: faceUp ? paper.gold : cover.edge, backgroundColor: faceUp ? paper.paper : cover.tile }]}
+                style={[local.cell, memoryVisualPairs && local.childCell, { borderColor: faceUp ? paper.gold : cover.edge, backgroundColor: faceUp ? paper.paper : cover.tile }]}
                 testID={`${prefix}-memory-card-${card}`}
               >
                 {/* Фото грузится сразу под рубашкой: на медленной сети неверная пара
@@ -156,6 +166,7 @@ const local = StyleSheet.create({
     overflow: 'hidden',
     padding: 4,
   },
+  childCell: { aspectRatio: 1, minHeight: 108 },
   image: { width: '100%', height: '100%' },
   cover: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' },
   label: { flex: 0, textAlign: 'center' },

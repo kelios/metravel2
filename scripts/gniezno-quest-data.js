@@ -20,7 +20,7 @@ module.exports = [
             lng: 17.583207,
             duration_min: 130,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'citywalk', 'religion'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'religion'],
             pet_friendly: true,
         },
         storage_key: 'quest_gniezno_white_eagle_v1',

@@ -18,7 +18,7 @@ module.exports = [
             lng: 19.075971,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['citywalk', 'history', 'legend', 'architecture', 'art', 'culture', 'religion', 'river', 'food'],
+            tags: ['first-visit', 'citywalk', 'history', 'legend', 'architecture', 'art', 'culture', 'religion', 'river', 'food'],
             pet_friendly: true,
         },
         storage_key: 'quest_szentendre_serbian_artists_v1',

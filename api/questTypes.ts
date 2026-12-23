@@ -304,15 +304,7 @@ export type ApiQuestStats = {
 };
 
 /** Параметры гео-рекомендаций (город/страна и/или координаты). */
-export type NearLocationParams = {
-    city?: string | null;
-    country?: string | null;
-    /** ISO-код страны: сверка бэкенда по имени идёт только с `title_ru`/`title_en`. */
-    country_code?: string | null;
-    lat?: number | null;
-    lng?: number | null;
-    limit?: number | null;
-};
+export type { NearLocationParams } from './nearLocationQuery';
 
 /** Элемент ответа /quests/near-location/ (бэкенд считает score/distance). */
 export type ApiQuestNearLocation = {

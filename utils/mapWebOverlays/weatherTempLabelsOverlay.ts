@@ -1,3 +1,4 @@
+import { EMPTY_WEATHER_PROVENANCE, summarizeWeatherCalculationTimes, type WeatherProvenance } from '@/utils/mapWeatherProvenance';
 import { getOwmApiKey } from '@/config/mapWebLayers';
 import { ensureMapPane } from '@/components/MapPage/Map/ensureMapPane';
 import {
@@ -18,6 +19,7 @@ export type WeatherTempLabelsOverlayOptions = {
   getInsets?: () => WeatherLabelInsets;
   /** Provider attribution shown by Leaflet while this custom layer is active. */
   attribution?: string;
+  onProvenance?: (value:WeatherProvenance)=>void;
 };
 
 const ZERO_INSETS: WeatherLabelInsets = { top: 0, right: 0, bottom: 0, left: 0 };
@@ -37,7 +39,11 @@ export const attachWeatherTempLabelsOverlay = (
     opts?.attribution ? { attribution: opts.attribution } : undefined,
   );
   const markers = new Map<string, any>();
+  const calculationTimes = new Map<string, number|null>();
   let started = false;
+  let viewStable = false;
+  const publishProvenance = () => opts?.onProvenance?.(viewStable && started
+    ? summarizeWeatherCalculationTimes(calculationTimes.values()) : EMPTY_WEATHER_PROVENANCE);
 
   // Пропатченный `getPane` (utils/leafletFix) создаёт pane без стилей —
   // поэтому только через общий `ensureMapPane`, который стилизует всегда.
@@ -55,6 +61,7 @@ export const attachWeatherTempLabelsOverlay = (
       if (!marker) return;
       layerGroup.removeLayer(marker);
       markers.delete(key);
+      calculationTimes.delete(key);
     });
     patch.add.forEach((label) => {
       if (markers.has(label.key)) return;
@@ -67,10 +74,12 @@ export const attachWeatherTempLabelsOverlay = (
         });
         marker.addTo(layerGroup);
         markers.set(label.key, marker);
+        calculationTimes.set(label.key, label.calculatedAt ?? null);
       } catch {
         // Пропускаем некорректную подпись — на основную карту не влияет.
       }
     });
+    publishProvenance();
   };
 
   const controller = createWeatherLabelsController({
@@ -100,10 +109,13 @@ export const attachWeatherTempLabelsOverlay = (
     }
   };
 
+  const onMoveStart = () => { viewStable = false; publishProvenance(); };
   const onMoveEnd = () => {
     if (!started) return;
     const view = readViewport();
+    viewStable = view !== null;
     if (view) controller.update(view);
+    publishProvenance();
   };
 
   const start = () => {
@@ -113,6 +125,7 @@ export const attachWeatherTempLabelsOverlay = (
       const begin = () => {
         if (!started) return;
         ensurePane();
+        map.on('movestart', onMoveStart);
         map.on('moveend', onMoveEnd);
         onMoveEnd();
       };
@@ -127,12 +140,16 @@ export const attachWeatherTempLabelsOverlay = (
     if (!started) return;
     started = false;
     try {
+      map.off?.('movestart', onMoveStart);
       map.off?.('moveend', onMoveEnd);
     } catch {
       // noop
     }
     controller.stop();
     markers.clear();
+    calculationTimes.clear();
+    viewStable = false;
+    publishProvenance();
     layerGroup.clearLayers();
   };
 

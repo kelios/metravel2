@@ -19,7 +19,7 @@ module.exports = [
             lng: 18.65337,
             duration_min: 110,
             difficulty: 'easy',
-            tags: ['christmas', 'culture', 'citywalk', 'architecture', 'family'],
+            tags: ['first-visit', 'christmas', 'culture', 'citywalk', 'architecture', 'family'],
             pet_friendly: true,
         },
         storage_key: 'quest_gdansk_first_star_v1',

@@ -78,6 +78,19 @@ describe('locale compatibility transform (#2442)', () => {
     expect(output).toMatch(/toast\(t\('common:action.cancel'\)\);\s*}, \[\]\)/)
   })
 
+  it('records actual coverage when a presentation memo already depends on the verified locale revision', () => {
+    const source = `import React,{useMemo} from 'react';import {translate as t} from '@/i18n';
+      import {useLocaleRevision} from '@/i18n/useLocaleRevision';
+      export function Screen(){const locale=useLocaleRevision();
+      const label=useMemo(()=>t('common:action.cancel'),[locale]);return <Text>{label}</Text>}`
+    const result = transform(source)
+    expect(result.code).toContain("t('common:action.cancel'), [locale]")
+    expect(result.code).not.toContain('[locale, locale]')
+    expect(result.metadata.localeReactivePresentationHooks).toEqual([
+      expect.objectContaining({kind:'useMemo',owner:'Screen'}),
+    ])
+  })
+
   it('preserves every-render missing/undefined dependencies and all effect dependencies', () => {
     const output = transform(`import React,{useMemo,useEffect} from 'react';import {translate as t} from '@/i18n';
       export function Screen(){useEffect(()=>toast(t('common:action.cancel')),[]);

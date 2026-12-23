@@ -16,7 +16,7 @@ module.exports = [
             lng: 135.7806,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'citywalk', 'architecture', 'religion', 'culture', 'sculpture'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'architecture', 'religion', 'culture', 'sculpture'],
             pet_friendly: false,
         },
         storage_key: 'quest_kyoto_gion_kiyomizu_v1',

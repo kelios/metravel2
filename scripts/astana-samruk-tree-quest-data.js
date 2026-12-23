@@ -15,7 +15,7 @@ module.exports = [
             lng: 71.403873,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['citywalk', 'legend', 'architecture', 'history', 'culture'],
+            tags: ['first-visit', 'citywalk', 'legend', 'history', 'culture', 'public-walk'],
             pet_friendly: true,
         },
         storage_key: 'quest_astana_samruk_tree_v1',

@@ -110,6 +110,7 @@ function ThreadRow({
                     onLongPress={onRequestDelete ? handleDelete : undefined}
                     delayLongPress={500}
                     accessibilityRole="button"
+                    {...(isWeb ? { 'aria-current': selected || undefined } : { accessibilityState: { selected } })}
                     accessibilityLabel={
                         preview
                             ? i18nT('messages:components.messages.ThreadList.previewA11y', { label: threadLabel, preview })

@@ -241,6 +241,16 @@ export function applyAdventOverlay(
   config: AdventCampaignConfig,
   overlay: AdventCampaignOverlay | null | undefined,
 ): AdventCampaignConfig {
-  if (!overlay || overlay.year !== config.year) return config
-  return { ...config, doors: config.doors.map((door) => applyDoor(door, overlay.doors[String(door.day)])) }
+  // Compatibility with already published/cached 2026 server content. No
+  // general-purpose rewriting: only this obsolete, known day-19 phrase.
+  const legacy = 'Через пять дней откроются ваши'
+  const repair = (door: AdventDoor): AdventDoor => {
+    if (config.year !== 2026 || door.day !== 19 || door.date !== '2026-12-19' || !door.gift.text.startsWith(legacy)) return door
+    return { ...door, gift: { ...door.gift, text: door.gift.text.replace(legacy, '24 декабря открываются ваши') } }
+  }
+  if (!overlay || overlay.year !== config.year) {
+    const doors = config.doors.map(repair)
+    return doors.some((door, index) => door !== config.doors[index]) ? { ...config, doors } : config
+  }
+  return { ...config, doors: config.doors.map((door) => repair(applyDoor(door, overlay.doors[String(door.day)]))) }
 }

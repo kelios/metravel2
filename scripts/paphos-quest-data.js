@@ -38,7 +38,7 @@ module.exports = [
             lng: 32.4097,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['history', 'citywalk', 'unesco', 'sea', 'castle', 'architecture', 'legend'],
+            tags: ['first-visit', 'history', 'citywalk', 'unesco', 'sea', 'castle', 'architecture', 'legend'],
             pet_friendly: false,
         },
         storage_key: 'quest_paphos_nea_paphos_v1',

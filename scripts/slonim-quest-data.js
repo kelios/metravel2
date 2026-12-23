@@ -15,7 +15,7 @@ module.exports = [
             lng: 25.32,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['history', 'citywalk', 'architecture', 'religion', 'river', 'music', 'culture', 'food'],
+            tags: ['first-visit', 'history', 'citywalk', 'architecture', 'religion', 'river', 'music', 'culture', 'food'],
             pet_friendly: true,
         },
         storage_key: 'quest_slonim_oginski_canal_v1',

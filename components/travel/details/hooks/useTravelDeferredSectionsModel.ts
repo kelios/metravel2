@@ -3,52 +3,7 @@ import { Animated, Platform } from 'react-native'
 
 import { runAfterInteractions } from '@/utils/runAfterInteractions'
 
-type IdleCapableWindow = Window & {
-  requestIdleCallback?: (
-    callback: IdleRequestCallback,
-    options?: IdleRequestOptions,
-  ) => number
-  cancelIdleCallback?: (handle: number) => void
-}
-
-function runWhenBrowserIdle(callback: () => void, fallbackMs = 250): () => void {
-  if (typeof window === 'undefined') {
-    callback()
-    return () => {}
-  }
-
-  const idleWindow = window as IdleCapableWindow
-  let cancelled = false
-  let timeoutId: ReturnType<typeof setTimeout> | null = setTimeout(() => {
-    if (!cancelled) callback()
-  }, fallbackMs)
-  let idleId: number | null = null
-
-  if (typeof idleWindow.requestIdleCallback === 'function') {
-    idleId = idleWindow.requestIdleCallback(
-      () => {
-        if (timeoutId) {
-          clearTimeout(timeoutId)
-          timeoutId = null
-        }
-        if (!cancelled) callback()
-      },
-      { timeout: fallbackMs },
-    )
-  }
-
-  return () => {
-    cancelled = true
-    if (timeoutId) clearTimeout(timeoutId)
-    if (idleId !== null && typeof idleWindow.cancelIdleCallback === 'function') {
-      try {
-        idleWindow.cancelIdleCallback(idleId)
-      } catch {
-        // noop
-      }
-    }
-  }
-}
+import { scheduleIdleWork } from '@/utils/scheduleIdleWork'
 
 const TRAVEL_DEFERRED_SECTION_KEYS = [
   'map',
@@ -292,7 +247,7 @@ export function useTravelDeferredSectionsModel({
   useEffect(() => {
     if (Platform.OS !== 'web') return
     if (canRenderHeavy) return
-    const cleanup = runWhenBrowserIdle(() => setCanRenderHeavy(true), 250)
+    const cleanup = scheduleIdleWork(() => setCanRenderHeavy(true), { fallbackMs: 250 })
     return cleanup
   }, [canRenderHeavy, travelId])
 

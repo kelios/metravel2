@@ -6,6 +6,7 @@
 //   PATCH /contact-requests/{id}/  { status }
 // Production contract verified by board #919; mock fallback is development-only.
 
+import { mapContactProfile, type ProfileField } from '@/api/participantProfileDto';
 import { apiClient, ApiError } from '@/api/client';
 import { resolveDevMockFlag } from '@/utils/devMockFlags';
 import { devWarn } from '@/utils/logger';
@@ -50,13 +51,6 @@ interface Paginated<T> {
   results: T[];
 }
 
-interface ProfileObject {
-  id?: number;
-  name?: string | null;
-  avatar?: string | null;
-}
-type ProfileField = ProfileObject | string | null;
-
 interface ContactAccessRequestDto {
   id: number;
   requester: number;
@@ -74,31 +68,10 @@ interface ContactAccessRequestDto {
 const unwrap = <T>(res: Paginated<T> | T[] | null | undefined): T[] =>
   Array.isArray(res) ? res : (res?.results ?? []);
 
-const isProfileObject = (p: ProfileField | undefined): p is ProfileObject =>
-  typeof p === 'object' && p !== null;
-
-const profileName = (p: ProfileField | undefined, fallbackId: number): string => {
-  if (isProfileObject(p) && p.name?.trim()) return p.name.trim();
-  if (typeof p === 'string' && p.trim()) return p.trim();
-  return `#${fallbackId}`;
-};
-
-const profileAvatar = (p: ProfileField | undefined): string | null =>
-  isProfileObject(p) ? (p.avatar ?? null) : null;
-
-const profileId = (p: ProfileField | undefined, fallback: number): number =>
-  isProfileObject(p) && typeof p.id === 'number' ? p.id : fallback;
-
-const mapParty = (id: number, profile: ProfileField | undefined): ContactRequestParty => ({
-  id: profileId(profile, id),
-  name: profileName(profile, id),
-  avatarUrl: profileAvatar(profile),
-});
-
 const mapRequest = (dto: ContactAccessRequestDto): ContactAccessRequest => ({
   id: dto.id,
-  requester: mapParty(dto.requester, dto.requester_profile),
-  target: mapParty(dto.target, dto.target_profile),
+  requester: mapContactProfile(dto.requester_profile, dto.requester),
+  target: mapContactProfile(dto.target_profile, dto.target),
   status: dto.status,
   createdAt: dto.created_at,
   updatedAt: dto.updated_at ?? null,

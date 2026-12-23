@@ -29,6 +29,24 @@ const CYRILLIC_TO_LATIN = Object.fromEntries(
 )
 const CYRILLIC_LETTER = new RegExp(CYRILLIC.source, 'g')
 const LATIN_LETTER = new RegExp(LATIN.source, 'g')
+// Зеркало латинской косметики рантайма (#5351).
+const LATIN_DIACRITIC_CLUSTER = /(?:\p{Script=Latin}[\u0300-\u036f]*)+/gu
+const UNDECOMPOSABLE_LETTERS = {
+  ł: 'l', ø: 'o', đ: 'd', ı: 'i', ß: 'ss', æ: 'ae', œ: 'oe',
+}
+const UNDECOMPOSABLE_PATTERN = new RegExp(`[${Object.keys(UNDECOMPOSABLE_LETTERS).join('')}]`, 'g')
+const COMBINING_MARKS = /[\u0300-\u036f]/g
+
+function stripLatinDiacritics(value) {
+  if (typeof value.normalize !== 'function') return value
+  const folded = value.replace(UNDECOMPOSABLE_PATTERN, (letter) => UNDECOMPOSABLE_LETTERS[letter] ?? letter)
+  try {
+    return folded.normalize('NFKD').replace(COMBINING_MARKS, '')
+  } catch {
+    return folded
+  }
+}
+
 const MIXED_SCRIPT_WORD = new RegExp(`(?:${LATIN.source}|${CYRILLIC.source})+`, 'g')
 
 /** Слово смешанного алфавита — к алфавиту большинства букв; ничья — к кириллице. */
@@ -50,6 +68,7 @@ function normalizeRuntime(s) {
   return s
     .replace(MIXED_SCRIPT_WORD, foldToMajorityScript)
     .toLowerCase()
+    .replace(LATIN_DIACRITIC_CLUSTER, stripLatinDiacritics)
     .replace(/[–—]/g, ' ')
     .replace(/-/g, /\S\s+\S/.test(s) ? ' ' : '')
     .replace(/[.,;:!?'„""]/g, '')

@@ -30,7 +30,7 @@ module.exports = [
             lng: 18.979536,
             duration_min: 240,
             difficulty: 'medium',
-            tags: ['citywalk', 'legend', 'history', 'castle', 'palace', 'tower', 'river', 'hiking', 'food'],
+            tags: ['first-visit', 'citywalk', 'legend', 'history', 'castle', 'palace', 'tower', 'river', 'hiking', 'food'],
             pet_friendly: false,
         },
         storage_key: 'quest_visegrad_kings_congress_v1',

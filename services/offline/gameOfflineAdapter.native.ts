@@ -55,7 +55,7 @@ export async function downloadTravelGames(key: string, travel: Travel, options: 
 export const ROAD_KIT_ID = 'road'
 
 export function saveRoadGames(cards: GameActivity[], title: string) {
-  const meta = { key: `game:${ROAD_KIT_ID}`, type: 'game' as const, sourceId: ROAD_KIT_ID, route: '/games', title }
+  const meta = { key: `game:${ROAD_KIT_ID}`, type: 'game' as const, sourceId: ROAD_KIT_ID, route: '/games', title, publicResume: true }
   return offlineOperations.run(meta, async (signal, onProgress) => {
     const { activities, assets } = await downloadGames(meta.key, cards, signal, onProgress)
     try {

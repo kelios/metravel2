@@ -1,3 +1,4 @@
+import { parseHttpStatus as getErrorStatus } from '@/utils/transportErrors';
 import { Travel } from '@/types/types';
 import { apiClient } from '@/api/client';
 import { devError, devWarn } from '@/utils/logger';
@@ -199,14 +200,7 @@ const waitForDirectApiWindowPreload = async (
     return consumeDirectApiWindowPreload(key, isId);
 };
 
-const getErrorStatus = (error: unknown): number | null => {
-    if (!error || typeof error !== 'object') return null;
-    const rawStatus =
-        (error as { status?: unknown }).status ??
-        ((error as { response?: { status?: unknown } }).response?.status);
-    const status = Number(rawStatus);
-    return Number.isFinite(status) ? status : null;
-};
+
 
 const readStaleTravelDetail = async (endpoint: string): Promise<Travel | null> => {
     const stale = await readPublicStalePayload<Travel>(endpoint);

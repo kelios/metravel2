@@ -105,13 +105,18 @@ describe('#3540 длительность квеста одного вида на
   it.each([true, false])('квест без длины не показывает выдуманную длительность (phone=%s)', async (isPhone) => {
     mockIsPhone = isPhone
     const tree = (view: { toJSON: () => unknown }) => JSON.stringify(view.toJSON())
-    // Контроль: с длиной значок часов в дереве есть, значит его отсутствие ниже — не слепая проверка.
+    // Каталог явно показывает неизвестное время (#4559), но не выдумывает число.
+    // Городская карточка по-прежнему скрывает отсутствующее время.
     const withDuration = await renderCatalogCard(quest(90))
     expect(tree(withDuration)).toContain('"clock"')
+    expect(withDuration.getByText('1 ч 30 мин')).toBeTruthy()
+    expect(withDuration.queryByText('Время не указано')).toBeNull()
     await withDuration.unmount()
     const catalog = await renderCatalogCard(quest(undefined))
     expect(catalog.queryByText('1–2 ч')).toBeNull()
-    expect(tree(catalog)).not.toContain('"clock"')
+    expect(catalog.getByText('Время не указано')).toBeTruthy()
+    expect(catalog.queryByText('1 ч 30 мин')).toBeNull()
+    expect(tree(catalog)).toContain('"clock"')
     await catalog.unmount()
 
     const cityWithDuration = await render(<QuestForCityCard quest={quest(90)} />)

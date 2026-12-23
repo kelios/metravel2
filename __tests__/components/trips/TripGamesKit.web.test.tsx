@@ -17,6 +17,8 @@ jest.mock('@/components/games/GamesPdfButton', () => {
     return <Text>{label}</Text>
   }
 })
+const mockAuth = { authReady: true, isAuthenticated: true, userId: '1' }
+jest.mock('@/stores/authStore', () => ({ useAuthStore: Object.assign((select: (state: typeof mockAuth) => unknown) => select(mockAuth), { getState: () => mockAuth, subscribe: () => () => {} }), getAuthSessionGeneration: () => 1 }))
 const mockGear = { data: [] as { title: string }[] }
 const mockAdd = jest.fn()
 jest.mock('@/hooks/useTripGearApi', () => ({
@@ -42,7 +44,7 @@ const card = {
 }
 const sheet = { ...card, slug: 'raskraska-mir', kind: 'coloring', title: 'Мирский замок', print_url: 'https://metravel.by/travel-games-media/r1/mir-a4.pdf', print_locale: 'ru' }
 const deck = { ...card, slug: 'deck-road', kind: 'deck', title: 'Игры в машине', audience: ['kids'], age_min: 6, age_max: 12 }
-const trip = { id: 77, isOwner: true } as unknown as PlannedTrip
+const trip = { id: 77, isOwner: true, organizer: { id: 1, name: 'Synthetic', avatarUrl: null } } as unknown as PlannedTrip
 
 const renderKit = (value: PlannedTrip = trip) => render(
   <QueryClientProvider client={new QueryClient()}><TripGamesKit trip={value} /></QueryClientProvider>,
@@ -157,13 +159,30 @@ describe('the road trip kit in the planner (#4282)', () => {
 
     await fireEvent.press(await screen.findByTestId('trip-games-kit-add-checklist'))
     expect(mockAdd).toHaveBeenCalledWith(
-      { tripId: 77, title: 'Распечатать раскраски, взять карандаши', category: 'other' }, expect.any(Object),
+      { tripId: 77, title: 'Распечатать раскраски, взять карандаши', category: 'other', scope: expect.objectContaining({ owner: '1', cacheKey: expect.any(String) }) }, expect.any(Object),
     )
 
     mockGear.data = [{ title: 'Распечатать раскраски, взять карандаши' }]
     await view.rerender(<QueryClientProvider client={new QueryClient()}><TripGamesKit trip={{ ...trip }} /></QueryClientProvider>)
     await waitFor(() => expect(screen.getByTestId('trip-games-kit-checklist-added')).toBeTruthy())
     expect(screen.queryByTestId('trip-games-kit-add-checklist')).toBeNull()
+  })
+
+  it('suggests only actual printable game materials when no coloring sheet is included', async () => {
+    const printableDeck = { ...deck, print_url: sheet.print_url, print_locale: 'ru' }
+    mockApiGet.mockResolvedValue({
+      count: 1, quiet: false, results: [{ ...printableDeck, match_level: 'universal', match_target_id: '' }],
+    })
+    await renderKit()
+    const action = await screen.findByTestId('trip-games-kit-add-checklist')
+    expect(screen.queryByText(/Распечатать раскраски, взять карандаши/)).toBeNull()
+    await fireEvent.press(action)
+    await fireEvent.press(action)
+    expect(mockAdd).toHaveBeenCalledTimes(1)
+    expect(mockAdd).toHaveBeenCalledWith(
+      { tripId: 77, title: 'Распечатать материалы дорожных игр', category: 'other', scope: expect.objectContaining({ owner: '1', cacheKey: expect.any(String) }) },
+      expect.any(Object),
+    )
   })
 
   it('gives a participant no checklist button', async () => {

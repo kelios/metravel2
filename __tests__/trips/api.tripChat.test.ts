@@ -195,10 +195,10 @@ describe('fetchTripChatMessages', () => {
     request.mockResolvedValueOnce([messageDto({ id: 49 })] as never)
     const controller = new AbortController()
     const beforeFetch = jest.fn()
-    expect(await fetchTripChatMessages(99, { direction: 'desc', cursor: '50', limit: 50, signal: controller.signal, beforeFetch }))
+    expect(await fetchTripChatMessages(99, { direction: 'desc', cursor: '50', limit: 50, signal: controller.signal, beforeFetch, expectedOwner:'7' }))
       .toEqual([expect.objectContaining({ id: 49, threadId: 99 })])
     expect(request).toHaveBeenCalledWith('/trip-chats/99/messages/?direction=desc&cursor=50&limit=50',
-      { method: 'GET', signal: controller.signal, beforeFetch })
+      { method: 'GET', signal: controller.signal, beforeFetch, scopedMutation:true, headers:{'X-MeTravel-Expected-Owner':'7'} })
     expect(beforeFetch).toHaveBeenCalledTimes(2)
   })
 
@@ -329,6 +329,16 @@ describe('markTripChatRead', () => {
     expect(mockPost).toHaveBeenCalledWith('/trip-chats/99/mark-read/', { last_read_message_id: 5 })
   })
 
+  it('scoped mark-read binds exact expected owner and does not fall back on refusal', async () => {
+    const guard = jest.fn()
+    mockPost.mockRejectedValueOnce(new ApiError(409))
+    await expect(markTripChatRead(99, 5, guard, '104')).rejects.toMatchObject({ status: 409 })
+    expect(mockPost).toHaveBeenCalledTimes(1)
+    expect(mockPost).toHaveBeenCalledWith('/trip-chats/99/mark-read/', { last_read_message_id: 5 }, undefined, {
+      beforeFetch: guard, scopedMutation: true, headers: { 'X-MeTravel-Expected-Owner': '104' },
+    })
+  })
+
   it('posts empty body when lastReadMessageId not provided', async () => {
     mockPost.mockResolvedValueOnce(markReadDto({ last_read_message_id: null }) as never)
     await markTripChatRead(99)
@@ -392,4 +402,16 @@ describe('fetchTripChat with EXPO_PUBLIC_TRIPS_MOCK=true', () => {
     expect(thread).toBeDefined()
     expect((mockedClient.get as jest.Mock).mock.calls.length).toBe(0)
   })
+})
+
+
+it('scoped chat bootstrap checks the captured account header without falling back on a mismatch', async () => {
+  const request = apiClient.request as jest.MockedFunction<typeof apiClient.request>
+  const guard = jest.fn()
+  const controller = new AbortController()
+  const mismatch = Object.assign(new Error('Account changed'), {status:409,data:{code:'session_owner_mismatch'}})
+  request.mockReset().mockRejectedValueOnce(mismatch)
+  await expect(fetchTripChat(99, {signal:controller.signal,beforeFetch:guard,expectedOwner:'7'})).rejects.toBe(mismatch)
+  expect(request).toHaveBeenCalledTimes(1)
+  expect(request).toHaveBeenCalledWith('/trips/99/chat/', {method:'GET',signal:controller.signal,beforeFetch:guard,scopedMutation:true,headers:{'X-MeTravel-Expected-Owner':'7'}})
 })

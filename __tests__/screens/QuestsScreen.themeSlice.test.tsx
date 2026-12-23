@@ -83,6 +83,7 @@ it('keeps a selected theme after the catalog validates the selection', async () 
     // Пустое хранилище само пишет «Все квесты» при восстановлении — считаем записи после.
     jest.clearAllMocks();
 
+    await fireEvent.press(getByTestId('quests-sidebar-secondary-themes'));
     const legends = getByTestId('quests-sidebar-theme-legends');
     expect(legends.props.accessibilityLabel).toBe('Легенды и призраки: 2 квеста');
     await fireEvent.press(legends);

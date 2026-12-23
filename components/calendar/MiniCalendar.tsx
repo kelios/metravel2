@@ -25,6 +25,7 @@ type Props = {
   selectedDate?: string | null
   focusDate?: string | null
   keyboardNavigation?: boolean
+  showTodayAction?: boolean
   /**
    * Пользователь листнул месяц стрелкой (`YYYY-MM`). Вызывается только на
    * действие, не на смену `focusDate`: экран календаря пишет месяц в адрес
@@ -41,6 +42,7 @@ export default function MiniCalendar({
   selectedDate,
   focusDate,
   keyboardNavigation = false,
+  showTodayAction = false,
   onMonthChange,
   accentColor,
   accentSoftColor,
@@ -99,6 +101,15 @@ export default function MiniCalendar({
   const prevMonth = useCallback(() => shiftMonth(-1), [shiftMonth])
   const nextMonth = useCallback(() => shiftMonth(1), [shiftMonth])
 
+  const goToCurrentMonth = () => {
+    const now = new Date()
+    const nextYear = now.getFullYear()
+    const nextMonthNumber = now.getMonth() + 1
+    setYear(nextYear)
+    setMonth(nextMonthNumber)
+    onMonthChange?.(`${nextYear}-${String(nextMonthNumber).padStart(2, '0')}`)
+  }
+
   const toDayStr = (day: number) =>
     `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
 
@@ -133,14 +144,33 @@ export default function MiniCalendar({
       borderBottomColor: colors.borderLight,
     },
     headerTitle: {
+      flex: 1,
+      textAlign: 'center',
       fontSize: 16,
       fontWeight: '700',
       color: colors.text,
     },
     navBtn: {
+      minWidth: 44,
+      minHeight: 44,
+      alignItems: 'center',
+      justifyContent: 'center',
       padding: 6,
       borderRadius: DESIGN_TOKENS.radii.sm,
       ...(Platform.OS === 'web' ? { cursor: 'pointer' } as any : {}),
+    },
+    todayAction: {
+      minHeight: 44,
+      minWidth: 44,
+      alignSelf: 'center',
+      justifyContent: 'center',
+      alignItems: 'center',
+      paddingHorizontal: 12,
+    },
+    todayActionText: {
+      color: colors.primaryText,
+      fontWeight: '600',
+      fontSize: 13,
     },
     dayNamesRow: {
       flexDirection: 'row',
@@ -253,6 +283,17 @@ export default function MiniCalendar({
           <Feather name="chevron-right" size={20} color={colors.text} />
         </Pressable>
       </View>
+      {showTodayAction ? (
+        <Pressable
+          style={[styles.todayAction, globalFocusStyles.focusable]}
+          onPress={goToCurrentMonth}
+          accessibilityRole="button"
+          testID="calendar-current-month"
+        >
+          <Text style={styles.todayActionText}>{i18nT('calendarStatic:currentMonth')}</Text>
+        </Pressable>
+      ) : null}
+
 
       {/* Day names */}
       <View style={styles.dayNamesRow}>

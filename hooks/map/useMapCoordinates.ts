@@ -1,10 +1,10 @@
 import { useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef } from 'react';
 import { AppState, Linking, Platform } from 'react-native';
-import { haversineMeters } from '@/utils/geoDistance';
+import { deriveLocationTransition, isValidCoordinate, type LocationFixReason } from './locationTransition';
 import { useIsFocused } from 'expo-router';
 import { logError, logMessage } from '@/utils/logger';
 import { loadExpoLocation } from '@/hooks/map/expoLocationLoader';
-import { markLiveUserPositionFix, publishLiveUserPosition } from '@/hooks/map/liveUserPosition';
+import { markLiveUserPositionFix, publishLiveUserPosition, recordLiveNavigationFix } from '@/hooks/map/liveUserPosition';
 import { DEFAULT_MAP_CENTER } from '@/constants/mapConfig';
 import { MAP_LOCATION_STORAGE_KEY } from '@/utils/mapStartupStorage';
 import { translate as i18nT } from '@/i18n'
@@ -31,7 +31,6 @@ const NATIVE_LOCATION_TIMEOUT_MS = 12000;
 const NATIVE_LAST_KNOWN_TIMEOUT_MS = 1500;
 const NATIVE_LAST_KNOWN_MAX_AGE_MS = 10 * 60 * 1000;
 const NATIVE_LAST_KNOWN_REQUIRED_ACCURACY_M = 5000;
-const LIVE_LOCATION_MIN_DISTANCE_M = 12;
 const LIVE_LOCATION_MAXIMUM_AGE_MS = 15000;
 // #1349 — the explicit fix is the one the user actually sees: it places the «вы здесь»
 // marker AND anchors the radius search. It used to ask for `enableHighAccuracy: false`
@@ -78,17 +77,6 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
 function isLocationTimeoutError(error: unknown): boolean {
   return error instanceof LocationTimeoutError || (error as { name?: string } | null)?.name === 'LocationTimeoutError';
 }
-function isValidCoordinate(lat: number, lng: number): boolean {
-  return (
-    Number.isFinite(lat) &&
-    Number.isFinite(lng) &&
-    lat >= -90 &&
-    lat <= 90 &&
-    lng >= -180 &&
-    lng <= 180
-  );
-}
-
 function readWebCachedLocation(): LocationSnapshot | null {
   if (Platform.OS !== 'web' || typeof window === 'undefined') return null;
   try {
@@ -107,10 +95,6 @@ function readWebCachedLocation(): LocationSnapshot | null {
   } catch {
     return null;
   }
-}
-
-function distanceMeters(a: Coordinates, b: Coordinates): number {
-  return haversineMeters(a.latitude, a.longitude, b.latitude, b.longitude);
 }
 
 /**
@@ -205,110 +189,61 @@ export function useMapCoordinates(options: { isFocused?: boolean } = {}) {
     }
   }, []);
 
-  const applyCachedViewportLocation = useCallback((location: LocationSnapshot) => {
-    const latitude = Number(location.latitude);
-    const longitude = Number(location.longitude);
-    if (!isValidCoordinate(latitude, longitude)) return false;
+  const applyLocationTransition = useCallback((location: LocationSnapshot, reason: LocationFixReason) => {
+    const transition = deriveLocationTransition({
+      trusted: lastTrustedLocationRef.current,
+      published: lastPublishedLocationRef.current,
+    }, location, reason, Date.now());
+    for (const command of transition.commands) {
+      switch (command.kind) {
+        case 'freshness':
+          markLiveUserPositionFix(command.receivedAt);
+          break;
+        case 'rememberTrusted':
+          lastTrustedLocationRef.current = command.fix;
+          recordLiveNavigationFix(command.fix);
+          break;
+        case 'viewport':
+          setCoordinates(command.coordinates);
+          setCoordinatesSource(command.source);
+          break;
+        case 'state':
+          setLocationState(command.state);
+          break;
+        case 'clearError':
+          setError(null);
+          break;
+        case 'persistAndPublish':
+          lastPublishedLocationRef.current = command.fix;
+          cacheWebCoordinates(command.fix);
+          publishLiveUserPosition({
+            latitude: command.fix.latitude,
+            longitude: command.fix.longitude,
+            timestamp: command.fix.timestamp,
+          });
+          break;
+        case 'clearRefreshing':
+          // Telemetry must not change the viewport or trigger a render on a healthy watch.
+          setLocationState((current) => {
+            if (current.status !== 'current' || !current.isRefreshing) return current;
+            return {
+              status: 'current', coordinates: current.coordinates, accuracy: current.accuracy,
+              timestamp: current.timestamp, canAskAgain: current.canAskAgain,
+            };
+          });
+          break;
+      }
+    }
+    return transition.anchored;
+  }, [cacheWebCoordinates, setCoordinates]);
 
-    const coordinates = { latitude, longitude };
-    setCoordinates(coordinates);
-    setCoordinatesSource('cache');
-    setLocationState({
-      status: 'cached',
-      coordinates,
-      accuracy: typeof location.accuracy === 'number' ? location.accuracy : null,
-      timestamp: typeof location.timestamp === 'number' ? location.timestamp : null,
-      canAskAgain: true,
-    });
-    return true;
-  }, [setCoordinates]);
+  const applyCachedViewportLocation = useCallback((location: LocationSnapshot) =>
+    applyLocationTransition(location, 'cached'), [applyLocationTransition]);
 
   const applyTrustedLocation = useCallback((
     location: LocationSnapshot,
     options: { force?: boolean } = {},
-  ) => {
-    const latitude = Number(location.latitude);
-    const longitude = Number(location.longitude);
-    if (!isValidCoordinate(latitude, longitude)) return false;
-
-    // Любой принятый фикс — подтверждение, что геослужба отвечает. Отмечаем его
-    // до фильтра по расстоянию: иначе у неподвижного пользователя счётчик
-    // свежести замирает на первом фиксе и загорается ложное «давно не
-    // обновлялось». См. hooks/map/liveUserPosition.
-    markLiveUserPositionFix();
-
-    const next: LocationSnapshot = {
-      latitude,
-      longitude,
-      accuracy: typeof location.accuracy === 'number' ? location.accuracy : null,
-      timestamp: typeof location.timestamp === 'number' ? location.timestamp : Date.now(),
-    };
-    const prev = lastTrustedLocationRef.current;
-
-    if (!options.force && prev) {
-      // A live watch tick is telemetry, not user intent, and it must NOT become React
-      // state: while driving it arrives ~once per second, and every state update
-      // re-rendered the whole map screen — nearby cards, distance chips, radius circle.
-      // The fresh point goes to the out-of-React channel instead, so only the «вы здесь»
-      // marker moves (imperatively). See hooks/map/liveUserPosition.
-      lastTrustedLocationRef.current = next;
-      // #1349 — publish/persist only a position that actually moved. The threshold is
-      // measured against the last PUBLISHED point, not against the previous tick:
-      // comparing consecutive ticks made the filter a mute button rather than a
-      // debounce — a pedestrian moves ~1.4 m per tick, never clears 12 m in one step,
-      // and would keep the marker (and the cached anchor) frozen at the start of the
-      // session no matter how far they walked.
-      const reference = lastPublishedLocationRef.current ?? prev;
-      if (distanceMeters(reference, next) >= LIVE_LOCATION_MIN_DISTANCE_M) {
-        lastPublishedLocationRef.current = next;
-        cacheWebCoordinates(next);
-        publishLiveUserPosition({
-          latitude,
-          longitude,
-          timestamp: next.timestamp ?? Date.now(),
-        });
-      }
-      // The tick still proves the watch is alive: drop the "refreshing" hint left by
-      // an earlier watch error, keeping the published coordinates object identical.
-      setLocationState((current) => {
-        if (current.status !== 'current' || !current.isRefreshing) return current;
-        return {
-          status: 'current',
-          coordinates: current.coordinates,
-          accuracy: current.accuracy,
-          timestamp: current.timestamp,
-          canAskAgain: current.canAskAgain,
-        };
-      });
-      return false;
-    }
-
-    lastTrustedLocationRef.current = next;
-    const coords = { latitude, longitude };
-    // The initial/explicit fix owns the viewport anchor. Foreground watch ticks
-    // update only the trusted user marker; otherwise every GPS movement also
-    // moves the radius/search center and defeats manual pan/follow-off.
-    if (options.force || !prev) {
-      setCoordinates(coords);
-      setCoordinatesSource('geolocation');
-    }
-    setLocationState({
-      status: 'current',
-      coordinates: coords,
-      accuracy: next.accuracy ?? null,
-      timestamp: next.timestamp ?? Date.now(),
-      canAskAgain: true,
-    });
-    setError(null);
-    lastPublishedLocationRef.current = next;
-    cacheWebCoordinates(next);
-    publishLiveUserPosition({
-      latitude,
-      longitude,
-      timestamp: next.timestamp ?? Date.now(),
-    });
-    return true;
-  }, [cacheWebCoordinates, setCoordinates]);
+  ) => applyLocationTransition(location, options.force ? 'explicit' : 'watch'), [applyLocationTransition]);
 
   const markLiveLocationRefreshing = useCallback(() => {
     setLocationState((current) =>

@@ -2,12 +2,14 @@ import { buildQuestPath, buildTravelPath } from '@/utils/routePaths'
 import type { GameActivity } from './gameActivity'
 import type { GameEntry } from './gameActivityAddress'
 import { gameActivityHref } from './gameActivityHref'
+import { coloringRecommendationContext, isColoringSheet, pickColoringNextStep } from './gameColoringNextStep'
 
 /** Один шаг блока «Что дальше» в финале (`games-round.md` → 3). */
 export type GameNextStep =
   | { kind: 'article'; href: string; label: string | null }
   | { kind: 'quest'; href: string; label: string | null }
-  | { kind: 'game'; href: string; activity: GameActivity }
+  | { kind: 'game'; href: string; activity: GameActivity; reason?: 'samePlace' | 'sameRoute' | 'compatibleAge' }
+  | { kind: 'catalog'; href: string }
 
 /**
  * Порядок (`games-round.md` → 3): пришли из статьи — вернуться к ней; иначе связанный квест;
@@ -15,11 +17,7 @@ export type GameNextStep =
  * становится: «Вернуться к статье» — только тому, кто из неё пришёл. `null` — шага нет, в финале
  * остаётся только ссылка «Все игры в дорогу».
  */
-export function pickGameNextStep(
-  activity: GameActivity,
-  entry: GameEntry | null,
-  catalog: readonly GameActivity[] | undefined,
-): GameNextStep | null {
+function boundNextStep(activity: GameActivity, entry: GameEntry | null): GameNextStep | null {
   const bindings = activity.bindings ?? []
   const travel = bindings.find(binding => binding.targetType === 'travel' && binding.travelSlug)
   // Ссылка из статьи без её адреса — к статье, к которой привязано занятие.
@@ -30,6 +28,28 @@ export function pickGameNextStep(
   for (const binding of bindings) {
     const href = binding.targetType === 'quest' ? buildQuestPath(binding.questCityId, binding.targetId) : null
     if (href) return { kind: 'quest', href, label: binding.label }
+  }
+
+  return null
+}
+
+/** The article/quest action always takes precedence over a recommendation query. */
+export function nextStepPublicContext(activity: GameActivity, entry: GameEntry | null) {
+  return boundNextStep(activity, entry) ? null : coloringRecommendationContext(activity)
+}
+
+export function pickGameNextStep(
+  activity: GameActivity,
+  entry: GameEntry | null,
+  catalog: readonly GameActivity[] | undefined,
+  contextual?: readonly GameActivity[],
+  contextualPending = false,
+): GameNextStep | null {
+  const bound = boundNextStep(activity, entry)
+  if (bound) return bound
+  if (isColoringSheet(activity)) {
+    if (contextualPending) return null
+    return pickColoringNextStep(activity, catalog, contextual)
   }
 
   // `print` ставится по наличию файла, а не по тому, где играют: по нему ищем, только если другой ситуации нет.

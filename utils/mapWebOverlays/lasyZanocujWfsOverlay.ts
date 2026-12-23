@@ -1,6 +1,6 @@
+import { readOverlayViewport, capOverlayViewport, overlayViewportKey } from './viewportGeometry';
 import type { WebMapLayerDefinition } from '@/config/mapWebLayers';
 import type { BBox } from '@/utils/overpass';
-import { bboxAreaKm2, normalizeBBox } from '@/utils/overpass';
 import { fetchBackendOverlay } from './backendOverlaysAdapter';
 
 // Re-export from extracted modules for backward compatibility
@@ -118,40 +118,7 @@ export const attachLasyZanocujWfsOverlay = (
     outputFormat: string;
   } | null = null;
 
-  const makeBBox = (): BBox => {
-    const b = map.getBounds();
-    const sw = b.getSouthWest();
-    const ne = b.getNorthEast();
-    return normalizeBBox({
-      south: sw.lat,
-      west: sw.lng,
-      north: ne.lat,
-      east: ne.lng,
-    });
-  };
 
-  const shrinkBBoxToMaxArea = (bbox: BBox, maxAreaKm2: number): BBox => {
-    const area = bboxAreaKm2(bbox);
-    if (!(area > maxAreaKm2)) return bbox;
-
-    const factor = Math.sqrt(maxAreaKm2 / area);
-    const centerLat = (bbox.north + bbox.south) / 2;
-    const centerLng = (bbox.east + bbox.west) / 2;
-    const halfLat = Math.abs(bbox.north - bbox.south) / 2;
-    const halfLng = Math.abs(bbox.east - bbox.west) / 2;
-
-    return {
-      south: centerLat - halfLat * factor,
-      west: centerLng - halfLng * factor,
-      north: centerLat + halfLat * factor,
-      east: centerLng + halfLng * factor,
-    };
-  };
-
-  const keyFromBBox = (bbox: BBox) => {
-    const r = (n: number) => Math.round(n * 100) / 100;
-    return `${r(bbox.south)}|${r(bbox.west)}|${r(bbox.north)}|${r(bbox.east)}`;
-  };
 
   const buildUrl = (
     bbox: BBox,
@@ -260,8 +227,11 @@ export const attachLasyZanocujWfsOverlay = (
     const now = Date.now();
     if (now < nextAllowedAt) return;
 
-    const bbox = shrinkBBoxToMaxArea(makeBBox(), options.maxAreaKm2);
-    const key = keyFromBBox(bbox);
+    const rawBBox = readOverlayViewport(map);
+    if (!rawBBox) return;
+    const bbox = capOverlayViewport(rawBBox, options.maxAreaKm2, 'normalize');
+    if (!bbox) return;
+    const key = overlayViewportKey(bbox);
     if (key === lastKey) return;
     lastKey = key;
 

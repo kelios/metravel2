@@ -1,6 +1,5 @@
-import { Platform } from 'react-native'
 
-import { resolveApiBaseUrl } from '@/utils/resolveApiBaseUrl'
+import { getApiOriginConfig } from '@/api/apiOriginConfig'
 import { ApiError } from '@/api/clientErrors'
 import { fetchPublicWithSession } from '@/api/publicFetchWithSession'
 import type { SupportedLocale } from '@/i18n'
@@ -14,21 +13,7 @@ import {
 } from '@/utils/placesCatalog'
 import { isCanonicalNumericId } from '@/utils/canonicalNumericId'
 
-const isLocalApi = String(process.env.EXPO_PUBLIC_IS_LOCAL_API || '').toLowerCase() === 'true'
-const isE2E = String(process.env.EXPO_PUBLIC_E2E || '').toLowerCase() === 'true'
-const rawApiUrl = resolveApiBaseUrl({
-  platformOS: Platform.OS,
-  envApiUrl: process.env.EXPO_PUBLIC_API_URL,
-  prodApiUrl: process.env.PROD_API_URL,
-  nodeEnv: process.env.NODE_ENV,
-  isE2E,
-  isLocalApi,
-  windowOrigin: Platform.OS === 'web' && typeof window !== 'undefined' ? window.location?.origin : null,
-  windowHostname: Platform.OS === 'web' && typeof window !== 'undefined' ? window.location?.hostname : null,
-})
-if (!rawApiUrl) {
-  throw new Error('EXPO_PUBLIC_API_URL is not defined. Please set this environment variable.')
-}
+const { baseUrl: rawApiUrl } = getApiOriginConfig()
 
 const PLACES_CATALOG_URL = `${rawApiUrl}/places/catalog/`
 const PLACES_CATALOG_TIMEOUT_MS = 15000

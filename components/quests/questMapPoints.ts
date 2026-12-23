@@ -70,6 +70,20 @@ export function groupQuestStepPoints(
     );
 }
 
+/** Spoken marker name only. An authored heading can already begin with its
+ * identical position (`1. Name`); never change the displayed title or marker. */
+export function formatQuestMarkerAccessibleName(group: Pick<GroupedQuestPoint, 'indexes' | 'titles'>): string {
+    return group.indexes.map((number, index) => {
+        const title = group.titles[index] ?? '';
+        // Peel only an exact matching numbered prefix, not a different authored
+        // number or a decimal (e.g. "1.5 km"). Whitespace after punctuation matters.
+        const prefix = new RegExp(`^\\s*${number}[.)]\\s+`);
+        let spokenTitle = title;
+        while (prefix.test(spokenTitle)) spokenTitle = spokenTitle.replace(prefix, '');
+        return spokenTitle.trim() ? `${number}. ${spokenTitle.trim()}` : String(number);
+    }).join('; ');
+}
+
 export function formatQuestMapPointTitle(
     point: QuestStepPoint,
 ): string | undefined {

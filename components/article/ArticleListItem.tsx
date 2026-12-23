@@ -1,11 +1,12 @@
 // ✅ МИГРАЦИЯ: Добавлена поддержка useThemedColors для динамических тем
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent } from 'react';
 import { View, Pressable, Platform, StyleSheet } from 'react-native';
 import { Article } from '@/types/types';
 import { Card, Title, Paragraph, Text } from '@/ui/paper';
 import ImageCardMedia from '@/components/ui/ImageCardMedia';
 import { ArticleArchiveBadge, isArchivedGiveaway } from './ArticleArchiveBadge';
+import { archivePublicationDate } from './articleArchiveStatus';
 import { widthPercentageToDP as wp } from 'react-native-responsive-screen';
 import { router, usePathname, type Href } from 'expo-router';
 import { useThemedColors } from '@/hooks/useTheme';
@@ -14,6 +15,10 @@ import { stripToDescription } from '@/components/travel/utils/travelHelpers';
 import { useResponsiveWidth } from '@/hooks/useResponsive';
 import { resolveMediaVariantUrl } from '@/utils/travelMediaVariants';
 import { translate as i18nT } from '@/i18n'
+import { isSupportedLocale } from '@/i18n/config'
+import { getLocaleDisplayName } from '@/i18n/localeLabels'
+import { useLocaleRevision } from '@/i18n/useLocaleRevision'
+import { webAccessibilityProps } from '@/utils/webProps'
 
 
 type ArticleListItemProps = {
@@ -68,7 +73,20 @@ const normalizeArticleImageUrl = (value: unknown): string | null => {
 
 const ArticleListItem: React.FC<ArticleListItemProps> = ({ article, returnHref }) => {
   const { id, name, description, article_image_thumb_url, article_image_thumb_small_url, article_type } = article;
+  const archived = isArchivedGiveaway(article);
+  const archiveDate = archived ? archivePublicationDate(article) : null;
   const cover = article.media?.cover;
+  const uiLocale = useLocaleRevision();
+  // Legacy article API has no language. Only the exact reviewed Russian
+  // archive (#4135) is known; never infer language from Cyrillic or a title.
+  const contentLocale = article.content_locale != null
+    ? (isSupportedLocale(article.content_locale) ? article.content_locale : undefined)
+    : isArchivedGiveaway(article) ? 'ru' : undefined;
+  const languageNotice = contentLocale === uiLocale ? null : contentLocale
+    ? i18nT('sharedStatic:article.contentLanguageNotice', { language: getLocaleDisplayName(contentLocale) })
+    : uiLocale !== 'ru' ? i18nT('sharedStatic:article.contentLanguageUnknown') : null;
+  const articleTitleId = useId();
+  const articleLanguageId = useId();
   const colors = useThemedColors();
   const viewportWidth = useResponsiveWidth();
   const pathname = usePathname();
@@ -159,10 +177,19 @@ const ArticleListItem: React.FC<ArticleListItemProps> = ({ article, returnHref }
         />
       </View>
       <Card.Content>
-        <Title numberOfLines={2}>{name}</Title>
-        {Platform.OS === 'web' && isArchivedGiveaway(article) && <ArticleArchiveBadge />}
+        <Title numberOfLines={2} testID="article-list-title"
+          {...(Platform.OS === 'web' ? webAccessibilityProps({ id: articleTitleId, lang: contentLocale ?? '' }) : {})}>
+          {name}
+        </Title>
+        {languageNotice ? <Text style={styles.htmlText} testID="article-list-language"
+          {...(Platform.OS === 'web' ? webAccessibilityProps({ id: articleLanguageId }) : {})}>{languageNotice}</Text> : null}
+        {archived && <ArticleArchiveBadge />}
+        {archiveDate && (
+          <Paragraph testID="article-archive-publication-date">{i18nT('sharedStatic:newsCatalog.published', { date: archiveDate })}</Paragraph>
+        )}
         {!!excerpt && (
-          <Paragraph style={styles.htmlText} numberOfLines={4}>
+          <Paragraph style={styles.htmlText} numberOfLines={4} testID="article-list-excerpt"
+            {...(Platform.OS === 'web' ? webAccessibilityProps({ lang: contentLocale ?? '' }) : {})}>
             {excerpt}
           </Paragraph>
         )}
@@ -180,11 +207,13 @@ const ArticleListItem: React.FC<ArticleListItemProps> = ({ article, returnHref }
         {Platform.OS === 'web' ? (
           <a
             href={articleRouteWithOrigin}
-            // The article title is already a stable, user-facing string —
-            // reusing it keeps the link name meaningful without inventing a
-            // new translated phrase (excerpt/category text stays out of the
-            // accessible name, matching `TravelListItem`'s explicit aria-label).
-            aria-label={name}
+            // Name remains the article title. Refer to its language-marked
+            // node instead of flattening a known authored title into the UI
+            // language; describe language separately without marking the link
+            // subtree, which includes localized controls and archive status.
+            aria-label={contentLocale ? undefined : name}
+            aria-labelledby={contentLocale ? articleTitleId : undefined}
+            aria-describedby={languageNotice ? articleLanguageId : undefined}
             title={webOpenHint}
             onClick={handleAnchorClick}
             onKeyDown={handleAnchorKeyDown}

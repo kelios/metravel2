@@ -176,3 +176,35 @@ describe('status-only fetch body lifecycle', () => {
     await fixture.started; fixture.reject(new Error('fixture body failure')); await rejection;
   });
 });
+
+describe('#5357 credential-bearing direct transport publication barrier', () => {
+  const { beginAuthPublication, resetAuthTransitionForTests } = require('@/utils/authTransition') as typeof import('@/utils/authTransition');
+  const originalFetch = global.fetch;
+  afterEach(() => { global.fetch = originalFetch; resetAuthTransitionForTests(); });
+
+  it('rejects ordinary cookie/private and mutation dispatch but permits explicit anonymous and identity proof', async () => {
+    const fetchMock = jest.fn().mockResolvedValue({ status: 200 });
+    global.fetch = fetchMock;
+    const lease = beginAuthPublication()!;
+    for (const [url, method] of [['/api/user/privacy/', 'GET'], ['/api/user-points/', 'POST'], ['/api/trip-plans/', 'GET']]) {
+      await expect(fetchWithTimeout(url, { method, credentials: 'include' }, 1000)).rejects.toMatchObject({ name: 'AbortError' });
+    }
+    await expect(fetchWithTimeout('/api/user-points/', { method: 'POST', credentials: 'omit', headers: { Authorization: 'Token fixture' } }, 1000)).rejects.toMatchObject({ name: 'AbortError' });
+    expect(fetchMock).not.toHaveBeenCalled();
+    await expect(fetchWithTimeout('/api/articles/', { credentials: 'omit' }, 1000)).resolves.toMatchObject({ status: 200 });
+    await expect(fetchWithTimeout('/api/user/me/', { credentials: 'include' }, 1000, { retry: false, authPurpose: 'identity-proof' })).resolves.toMatchObject({ status: 200 });
+    await expect(fetchWithTimeout('/api/user/privacy/', { credentials: 'include' }, 1000, { retry: false, authPurpose: 'identity-proof' })).rejects.toMatchObject({ name: 'AbortError' });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    lease.finish(true);
+  });
+
+  it('rejects an already-dispatched old owner response after publication changes', async () => {
+    let finish!: (value: Response) => void;
+    global.fetch = jest.fn(() => new Promise<Response>(resolve => { finish = resolve; })) as typeof fetch;
+    const old = fetchWithTimeout('/api/user/privacy/', { credentials: 'include' }, 1000);
+    const lease = beginAuthPublication()!;
+    finish({ status: 200 } as Response);
+    await expect(old).rejects.toMatchObject({ name: 'AbortError' });
+    lease.finish(false);
+  });
+});

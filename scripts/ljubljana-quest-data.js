@@ -16,7 +16,7 @@ module.exports = [
             lng: 14.506250,
             duration_min: 140,
             difficulty: 'easy',
-            tags: ['legend', 'myth', 'history', 'citywalk', 'architecture', 'sculpture', 'river', 'religion'],
+            tags: ['first-visit', 'legend', 'myth', 'history', 'citywalk', 'architecture', 'sculpture', 'river', 'religion'],
             pet_friendly: true,
         },
         storage_key: 'quest_ljubljana_dragon_preseren_v1',

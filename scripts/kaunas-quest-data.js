@@ -13,7 +13,7 @@ module.exports = [
             lng: 23.9020,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['history', 'citywalk', 'culture', 'architecture', 'legend'],
+            tags: ['first-visit', 'history', 'citywalk', 'culture', 'architecture', 'legend'],
             pet_friendly: true,
         },
         storage_key: 'quest_kaunas_capital_v1',

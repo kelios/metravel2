@@ -17,7 +17,7 @@ module.exports = [
             lng: 27.2207,
             duration_min: 100,
             difficulty: 'easy',
-            tags: ['history', 'park', 'architecture', 'palace', 'lake', 'memory', 'public-park-walk'],
+            tags: ['first-visit', 'history', 'park', 'architecture', 'palace', 'lake', 'memory', 'public-park-walk'],
             pet_friendly: true,
         },
         storage_key: 'quest_stankovo_czapski_skarbczyk_v1',

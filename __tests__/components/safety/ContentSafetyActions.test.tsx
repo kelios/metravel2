@@ -6,8 +6,10 @@ import { act, fireEvent, render, waitFor } from '@testing-library/react-native'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
 jest.mock('@/stores/authStore', () => ({
-  useAuthStore: (selector: (s: { isAuthenticated: boolean; userId: string }) => unknown) =>
-    selector({ isAuthenticated: true, userId: '1' }),
+  useAuthStore: Object.assign((selector: (s: { authReady: boolean; isAuthenticated: boolean; userId: string }) => unknown) =>
+    selector({ authReady:true, isAuthenticated: true, userId: '1' }),
+    {getState:()=>({authReady:true,isAuthenticated:true,userId:'1'}),subscribe:()=>()=>{}}),
+  getAuthSessionGeneration: ()=>1,
 }))
 
 jest.mock('@/api/userSafety', () => ({

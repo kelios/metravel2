@@ -59,15 +59,16 @@ describe('#2453 native viewport message', () => {
   it('a zoom gesture (zoomstart → zoomend → moveend) produces exactly one MAP_VIEWPORT after 300 ms', () => {
     const h = createHarness();
     h.fire('zoomstart');
+    h.fire('movestart');
     h.view.zoom = 11;
     h.fire('zoomend');
     h.fire('moveend');
-    expect(h.posted).toHaveLength(0);
+    expect(h.posted).toEqual([{type:'WEATHER_VIEWPORT_UNSTABLE'}]);
     jest.advanceTimersByTime(299);
-    expect(h.posted).toHaveLength(0);
-    jest.advanceTimersByTime(1);
     expect(h.posted).toHaveLength(1);
-    expect(h.posted[0]).toMatchObject({ type: 'MAP_VIEWPORT', zoom: 11, byUser: true, centerMoved: true });
+    jest.advanceTimersByTime(1);
+    expect(h.posted).toHaveLength(2);
+    expect(h.posted[1]).toMatchObject({ type: 'MAP_VIEWPORT', zoom: 11, byUser: true, centerMoved: true });
   });
 
   it('an unchanged view is not re-sent, and a zoom-only change does not claim a moved centre', () => {
@@ -85,6 +86,20 @@ describe('#2453 native viewport message', () => {
     jest.advanceTimersByTime(300);
     expect(h.posted).toHaveLength(2);
     expect(h.posted[1]).toMatchObject({ zoom: 12, centerMoved: false });
+  });
+
+  it('invalidates once at gesture start and recovers even when settling at identical bounds', () => {
+    const h = createHarness();
+    h.post('init');
+    h.fire('moveend');
+    jest.advanceTimersByTime(100);
+    h.fire('movestart');
+    h.fire('zoomstart');
+    jest.advanceTimersByTime(300);
+    expect(h.posted.map(event => event.type)).toEqual(['MAP_VIEWPORT','WEATHER_VIEWPORT_UNSTABLE']);
+    h.fire('moveend');
+    jest.advanceTimersByTime(300);
+    expect(h.posted.map(event => event.type)).toEqual(['MAP_VIEWPORT','WEATHER_VIEWPORT_UNSTABLE','MAP_VIEWPORT']);
   });
 
   it('the start-up viewport is sent immediately and does not count as a move', () => {

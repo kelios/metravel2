@@ -15,6 +15,7 @@ import {
 import { QUEST_MAP_PNG_RENDERER_SCRIPT } from './questNativeMapPng';
 import {
   ACTIVE_QUEST_MARKER_Z_INDEX_OFFSET,
+  formatQuestMarkerAccessibleName,
   type GroupedQuestPoint,
   type QuestStepPoint,
 } from './questMapPoints';
@@ -74,7 +75,7 @@ export const buildQuestNativeMapHtml = ({
         if (routePoints.length < 2 && connectWaypoints) routePoints = waypointPoints;
         var routeIsRouted = ${routeIsRouted ? 'true' : 'false'};
         var routeLineKind = ${serializeForInlineScript(lineKind)};
-        var grouped = ${serializeForInlineScript(groupedPoints)}.filter(function (point) {
+        var grouped = ${serializeForInlineScript(groupedPoints.map(group => ({ ...group, accessibleName: formatQuestMarkerAccessibleName(group) })))}.filter(function (point) {
           return Number.isFinite(point.lat) &&
             Number.isFinite(point.lng) &&
             point.lat >= -90 && point.lat <= 90 &&
@@ -140,7 +141,7 @@ export const buildQuestNativeMapHtml = ({
             }).addTo(map)
           : null;
 
-        function iconFor(label, active) {
+        function iconFor(label, accessibleName, active) {
           var size = active ? 40 : 34;
           var fontSize = active ? 14 : 13;
           var bg = active ? theme.mapPalette.route : theme.mapPalette.point;
@@ -151,7 +152,14 @@ export const buildQuestNativeMapHtml = ({
             'display:flex;align-items:center;justify-content:center;font-weight:800;' +
             'font-size:' + fontSize + 'px;line-height:1;padding:0 4px;' +
             'box-shadow:0 8px 18px rgba(0,0,0,.22)">' + label + '</div>';
-          return L.divIcon({ className: 'qmark', html: html, iconSize: [size, size], iconAnchor: [size / 2, size / 2] });
+          var icon = L.divIcon({ className: 'qmark', html: html, iconSize: [size, size], iconAnchor: [size / 2, size / 2] });
+          var createIcon = icon.createIcon.bind(icon);
+          icon.createIcon = function (oldIcon) {
+            var element = createIcon(oldIcon);
+            element.setAttribute('aria-label', accessibleName);
+            return element;
+          };
+          return icon;
         }
 
         ${ESCAPE_HTML_FN_SCRIPT}
@@ -172,7 +180,7 @@ export const buildQuestNativeMapHtml = ({
 
         var markers = grouped.map(function (gp) {
           var marker = L.marker([gp.lat, gp.lng], {
-            icon: iconFor(gp.indexes.join(','), false),
+            icon: iconFor(gp.indexes.join(','), gp.accessibleName, false),
             zIndexOffset: gp.zIndexOffset
           }).addTo(map);
           marker.bindPopup(
@@ -253,7 +261,7 @@ ${QUEST_MAP_PNG_RENDERER_SCRIPT}
         window.setActiveStep = function (activeIndex) {
           grouped.forEach(function (gp, i) {
             var active = activeIndex != null && gp.indexes.indexOf(activeIndex + 1) !== -1;
-            markers[i].setIcon(iconFor(gp.indexes.join(','), active));
+            markers[i].setIcon(iconFor(gp.indexes.join(','), gp.accessibleName, active));
             markers[i].setZIndexOffset(active ? activeMarkerZIndexOffset : gp.zIndexOffset);
           });
           if (activeIndex != null && isValidLatLng(waypointPoints[activeIndex])) {

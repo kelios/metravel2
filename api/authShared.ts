@@ -5,7 +5,7 @@
 // не тянул за собой весь auth-файл ради одного парсера. Base URL и таймаут сюда
 // НЕ дублируются: их канонический источник — `api/apiConfig.ts`.
 
-import { formatRelativeTime } from '@/i18n/format';
+import { formatRetryWait } from '@/i18n/format';
 import { translate as i18nT } from '@/i18n';
 
 /** Общая форма ответа login-эндпоинтов: сессия либо описание ошибки. */
@@ -143,20 +143,10 @@ export const getRetryAfterSeconds = (error: unknown): number | null => {
         ?? retryAfterFromBody(data);
 };
 
-const MINUTE = 60;
-const HOUR = 60 * MINUTE;
-
-/** «через 40 секунд» / «через 12 минут» / «через 1 час» в локали интерфейса. */
-const formatWait = (seconds: number): string => {
-    if (seconds < MINUTE) return formatRelativeTime(seconds, 'second', { numeric: 'always' });
-    if (seconds < HOUR) return formatRelativeTime(Math.ceil(seconds / MINUTE), 'minute', { numeric: 'always' });
-    return formatRelativeTime(Math.ceil(seconds / HOUR), 'hour', { numeric: 'always' });
-};
-
 /** Текст отказа по лимиту: со временем повтора, если сервер его сообщил. */
 export const describeRateLimit = (retryAfterSec: number | null | undefined): string => {
     const seconds = typeof retryAfterSec === 'number' ? toPositiveSeconds(retryAfterSec) : null;
     return seconds !== null
-        ? i18nT('errorsStatic:api.rateLimit.retryIn', { value1: formatWait(seconds) })
+        ? i18nT('errorsStatic:api.rateLimit.retryIn', { value1: formatRetryWait(seconds) })
         : i18nT('errorsStatic:api.client.tooManyRequests');
 };

@@ -235,6 +235,16 @@ describe('useRouteFilePreviews', () => {
     expect(parseRouteFileGeometry).toHaveBeenCalledWith('<gpx/>', 'gpx')
   })
 
+  it('uses the actual gx track source instead of incompatible legacy server preview', async () => {
+    const sourceLine = [{ coord: '50,19', elevation: 200 }, { coord: '50.01,19.01', elevation: 210 }]
+    const serverPreview = { linePoints: [{ coord: '0,0' }, { coord: '0,1' }], elevationProfile: [] }
+    useTravelRouteFiles.mockReturnValue({ data: [{ id: 45, original_name: 'recording.kml', ext: 'kml', preview: serverPreview }], isLoading: false, isFetching: false })
+    downloadTravelRouteFileBlob.mockResolvedValue({ text: '<kml/>' })
+    parseRouteFileGeometry.mockReturnValue({ hasIndependentPoints: false, requiresSourcePreview: true, lines: [sourceLine], points: [] })
+    const { result } = await renderHook(() => useRouteFilePreviews({ travelId: 762, canRenderHeavy: true, shouldRender: true, shouldForceRenderMap: false }))
+    await waitFor(() => expect(result.current.primaryRoutePreview?.linePoints).toEqual(sourceLine))
+  })
+
   it('falls back to download+parse when the server preview is absent (old deployments)', async () => {
     const parsedPreview = {
       linePoints: [

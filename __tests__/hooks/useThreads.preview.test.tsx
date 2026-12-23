@@ -8,6 +8,13 @@ import type { MessageThread } from '@/api/messages';
 jest.mock('@/utils/fetchWithTimeout');
 jest.mock('@/utils/secureStorage');
 jest.mock('@/utils/csrf');
+jest.mock('@/stores/authStore', () => ({
+    useAuthStore:Object.assign((selector:(state:{authReady:boolean;isAuthenticated:boolean;userId:string})=>unknown)=>
+        selector({authReady:true,isAuthenticated:true,userId:'1'}), {
+        getState:()=>({authReady:true,isAuthenticated:true,userId:'1'}), subscribe:()=>()=>{},
+    }),
+    getAuthSessionGeneration:()=>1,
+}));
 
 // Exercise JSON → real messagingFetch/fetchMessageThreads → real useThreads.
 // Mock only the transport/auth boundary, never the API or hook being checked.
@@ -37,4 +44,6 @@ it('preserves additive previews through the real list pipeline without message f
     expect(result.current.threads[3]).not.toHaveProperty('last_message_preview');
     expect(transport).toHaveBeenCalledTimes(1);
     expect(String(transport.mock.calls[0][0])).toMatch(/\/api\/message-threads\/$/);
+    expect(transport.mock.calls[0][1]?.headers).toEqual(expect.objectContaining({'X-MeTravel-Expected-Owner':'1'}));
+    expect(transport.mock.calls[0][3]).toEqual({retry:false});
 });

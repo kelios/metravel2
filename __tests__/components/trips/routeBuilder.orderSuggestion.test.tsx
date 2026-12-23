@@ -201,6 +201,29 @@ describe('RouteBuilder route order suggestion', () => {
     expect(queryByTestId('route-order-preview-days-hint')).toBeNull()
   })
 
+  it('offers one contiguous day within a 61-point trip, previews/dismisses, and applies only local moves', async () => {
+    const route = makeRoute(61).map((point, index) => ({...point, dayNumber: Math.floor(index / 4) + 1}))
+    mockOptimizeRouteOrder.mockResolvedValue(answer([0,2,1,3]))
+    const ui = await renderRouteBuilder(makeTrip({route}))
+    expect(ui.getByTestId('route-order-suggest')).toBeDisabled()
+    await fireEvent.press(ui.getByTestId('day-route-order-select-2'))
+    await act(async () => { await fireEvent.press(ui.getByTestId('day-route-order-suggest')) })
+    expect(mockOptimizeRouteOrder).toHaveBeenCalledWith(expect.objectContaining({
+      points: route.slice(4,8).map(point => ({lat: point.coordinates![1], lng: point.coordinates![0]})),
+    }))
+    expect(ui.getByTestId('day-route-order-preview')).toBeTruthy()
+    expect(ui.getByTestId('route-map-point-names').props.children).toBe(names(61))
+    await fireEvent.press(ui.getByTestId('day-route-order-dismiss'))
+    expect(ui.queryByTestId('day-route-order-preview')).toBeNull()
+    expect(mockRouteMutate).not.toHaveBeenCalled()
+    await act(async () => { await fireEvent.press(ui.getByTestId('day-route-order-suggest')) })
+    await fireEvent.press(ui.getByTestId('day-route-order-apply'))
+    const expected = Array.from({length:61},(_, index) => index)
+    ;[expected[5], expected[6]] = [expected[6], expected[5]]
+    expect(ui.getByTestId('route-map-point-names').props.children).toBe(names(61, expected))
+    expect(mockRouteMutate).not.toHaveBeenCalled()
+  })
+
   it('applies the suggested order to the draft and saves the reordered list', async () => {
     mockOptimizeRouteOrder.mockResolvedValue(answer(SUGGESTED))
     const { getByTestId, queryByTestId, getByText } = await renderRouteBuilder(makeTrip())

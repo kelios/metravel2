@@ -13,7 +13,7 @@ module.exports = [
             lng: 16.930874,
             duration_min: 75,
             difficulty: "easy",
-            tags: ["legend","citywalk","history","animals"],
+            tags: ["first-visit","legend","citywalk","history","animals"],
             pet_friendly: true,
         },
         storage_key: "quest_poznan_goats_v1",

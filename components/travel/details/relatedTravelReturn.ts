@@ -37,6 +37,9 @@ export function observeRelatedTravelRoute(pathname: string | undefined) {
   observedHref = pathname === window.location.pathname ? window.location.href : null
 }
 
+/** Committed route observer shared with public-profile back focus fallback. */
+export const getObservedTravelRouteHref = () => observedHref;
+
 function watchHistory() {
   if (watchedWindow === window) return
   watchedWindow = window

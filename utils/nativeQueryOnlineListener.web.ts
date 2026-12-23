@@ -12,3 +12,9 @@ export function setupNativeQueryOnlineListener(
   setOnline(true);
   return undefined;
 }
+
+// Native-only manual action is not rendered on web.
+export type NativeNetworkRefreshResult = 'online' | 'offline' | 'unavailable';
+export function requestNativeNetworkRefresh(): Promise<NativeNetworkRefreshResult> {
+  return Promise.resolve('unavailable');
+}

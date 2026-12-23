@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState, useTransition } from 
 import { Platform } from 'react-native'
 import { useIsFocused, useNavigation } from 'expo-router'
 import { useRouter } from 'expo-router'
-import { getErrorStatus } from '@/api/parsers/apiResponseParser'
+import { classifyTravelLoadError } from './travelLoadError'
 
 import { useResponsive } from '@/hooks/useResponsive'
 import { METRICS } from '@/constants/layout'
@@ -267,7 +267,8 @@ export default function TravelDetailsContainer() {
   })
 
   const { canonicalUrl, jsonLd, readyDesc, readyImage, readyTitle } = seo
-  const errorStatus = getErrorStatus(error)
+  const errorState = classifyTravelLoadError(error)
+  const errorStatus = errorState.status
   const hasMissingWebTravel = Platform.OS === 'web' && isError && errorStatus === 404
   const seoElement = useTravelSeoElement({
     canonicalUrl,
@@ -426,8 +427,7 @@ export default function TravelDetailsContainer() {
       <LoadError
         styles={styles}
         seoBlock={seoElement}
-        errorMessage={error?.message}
-        errorStatus={errorStatus}
+        errorState={errorState}
         onRetry={retryLoad}
         onGoHome={goHome}
         onOpenSaved={openSavedOffline}

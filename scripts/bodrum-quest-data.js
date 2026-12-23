@@ -17,7 +17,7 @@ module.exports = [
             lng: 27.4305,
             duration_min: 180,
             difficulty: 'medium',
-            tags: ['history', 'legend', 'citywalk', 'castle', 'sculpture', 'architecture', 'sea'],
+            tags: ['first-visit', 'history', 'legend', 'citywalk', 'castle', 'sculpture', 'architecture', 'sea'],
             pet_friendly: true,
         },
         storage_key: 'quest_bodrum_knights_of_halicarnassus_v1',

@@ -18,7 +18,7 @@ module.exports = [
             lng: 109.1881,
             duration_min: 150,
             difficulty: 'medium',
-            tags: ['legend', 'history', 'citywalk', 'architecture', 'religion', 'sculpture', 'railway'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'architecture', 'religion', 'sculpture', 'railway'],
             pet_friendly: false,
         },
         storage_key: 'quest_nhatrang_po_nagar_v1',

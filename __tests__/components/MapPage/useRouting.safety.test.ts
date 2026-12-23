@@ -8,6 +8,13 @@ import { useRouting } from '@/components/MapPage/useRouting';
 import { routeCache } from '@/utils/routeCache';
 import { resetServerRouteCooldownForTests } from '@/api/external/serverRouting';
 
+// These fixtures exercise routing/geometry, not quota pacing; the dedicated
+// rateLimitDeferral suite uses the real always-active production policy.
+jest.mock('@/utils/routeRequestLimiter', () => {
+  const actual = jest.requireActual('@/utils/routeRequestLimiter');
+  return { ...actual, routeRequestLimiter: new actual.RouteRequestLimiter({ active: false }) };
+});
+
 // Mock fetch globally
 global.fetch = jest.fn();
 
@@ -349,6 +356,7 @@ describe('useRouting - Safety Tests', () => {
           distance_m: 2100,
           duration_s: 510,
           provider: 'ors',
+          is_optimal: true,
         }),
       });
 
@@ -362,6 +370,8 @@ describe('useRouting - Safety Tests', () => {
 
       expect(global.fetch).toHaveBeenCalledTimes(1);
       expect(routeCache.get(points, 'car')?.coords).toEqual(routedGeometry);
+      expect(result.current.verifiedOrsMode).toBe('car');
+      expect(routeCache.get(points, 'car')?.verifiedOrsMode).toBe('car');
     });
 
     it('continues to OSRM when the server returns a direct-line fallback', async () => {
@@ -749,9 +759,55 @@ describe('useRouting - shared bounded Valhalla fallback', () => {
     expect(result.current.duration).toBe(187);
     expect(result.current.error).toBe(false);
     expect(routeCache.get(points, mode)?.coords).toEqual(points);
+    expect(result.current.verifiedOrsMode).toBeUndefined();
+    expect(routeCache.get(points, mode)?.verifiedOrsMode).toBeUndefined();
     expect(global.fetch).toHaveBeenCalledTimes(3); // server + both complete provider chunks
     await unmount();
   });
+
+  it('uses the exact selected bicycle profile and never reuses generic or another bike cache', async () => {
+    const points = makePoints(2)
+    const regular = [points[0], [points[0][0]+0.001, points[0][1]+0.002] as [number, number], points[1]]
+    const road = [points[0], [points[0][0]+0.003, points[0][1]+0.001] as [number, number], points[1]]
+    routeCache.set(points, 'bike', points, 9999, 999)
+    jest.mocked(global.fetch).mockImplementation(async (_url, init) => {
+      const body = JSON.parse(String(init?.body))
+      const isRoad = body.bike_type === 'road'
+      return { ok: true, json: async () => ({
+        geometry: isRoad ? road : regular, distance_m: isRoad ? 4200 : 5000,
+        duration_s: isRoad ? 720 : 900, provider: 'ors', is_optimal: true,
+      }) } as Response
+    })
+    const { result, rerender, unmount } = await renderHook(({ bikeType }) =>
+      useRouting(points, 'bike', undefined, 0, bikeType), { initialProps: { bikeType: 'regular' as 'regular' | 'road' } })
+    await waitFor(() => expect(result.current.distance).toBe(5000))
+    expect(result.current.routeKey).toMatch(/^bike:regular-/)
+    expect(routeCache.get(points, 'bike:regular')?.coords).toEqual(regular)
+    expect(result.current.verifiedOrsMode).toBe('bike')
+    expect(routeCache.get(points, 'bike:regular')?.verifiedOrsMode).toBe('bike')
+    await rerender({ bikeType: 'road' })
+    await waitFor(() => expect(result.current.distance).toBe(4200))
+    expect(result.current.routeKey).toMatch(/^bike:road-/)
+    expect(result.current.duration).toBe(720)
+    expect(routeCache.get(points, 'bike:road')?.coords).toEqual(road)
+    expect(result.current.verifiedOrsMode).toBe('bike')
+    expect(jest.mocked(global.fetch).mock.calls.map(([,init]) => JSON.parse(String(init?.body)).bike_type)).toEqual(['regular','road'])
+    await unmount()
+  })
+
+  it('never sends a selected mountain profile to generic Valhalla or car OSRM on provider refusal', async () => {
+    const points = makePoints(2)
+    jest.mocked(global.fetch).mockResolvedValue({ ok: true, json: async () => ({
+      geometry: points, distance_m: 9999, duration_s: 999, provider: 'direct', is_optimal: false,
+    }) } as Response)
+    const { result, unmount } = await renderHook(() => useRouting(points, 'bike', undefined, 0, 'mountain'))
+    await waitFor(() => expect(result.current.error).toEqual(expect.any(String)))
+    expect(result.current.isOptimal).toBe(false)
+    expect(routeCache.get(points, 'bike:mountain')).toBeNull()
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(JSON.parse(String(jest.mocked(global.fetch).mock.calls[0][1]?.body))).toMatchObject({ bike_type:'mountain', provider_preference:'ors' })
+    await unmount()
+  })
 
   it('does not publish or cache a driving route as a walk when pedestrian routing fails', async () => {
     const points = makePoints(2);

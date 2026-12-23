@@ -31,7 +31,7 @@ module.exports = [
             lng: 28.8322,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['citywalk', 'architecture', 'history', 'culture', 'food'],
+            tags: ['first-visit', 'citywalk', 'architecture', 'history', 'culture', 'food'],
         },
         storage_key: 'quest_chisinau_white_stone_v1',
         intro: {

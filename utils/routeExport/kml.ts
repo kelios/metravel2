@@ -1,17 +1,11 @@
 import type { RouteExportInput, RouteExportResult } from './types';
-import { escapeXml, exportDescription, isoNow, normalizeTrackWithStats, normalizeWaypoints, safeFileBaseName } from './normalize';
+import { escapeXml, formatRouteExportDocumentDescription, isoNow, normalizeRouteExportDocument } from './normalize';
 
 // KML 2.2
 export const buildKml = (input: RouteExportInput): RouteExportResult => {
-  const name = input.name?.trim() || 'MeTravel route';
-  const time = input.time || isoNow();
-
-  const trackStats = normalizeTrackWithStats(input.track);
-  const { track } = trackStats;
-  const waypoints = normalizeWaypoints(input.waypoints);
-
-  const base = safeFileBaseName(input.name || 'metravel-route');
-  const filename = `${base}.kml`;
+  const document = normalizeRouteExportDocument(input, isoNow);
+  const { name, time, track, waypoints, sourceName, sourceUrl } = document;
+  const filename = `${document.fileBaseName}.kml`;
 
   const wpPlacemarks = waypoints
     .map((w) => {
@@ -22,25 +16,25 @@ export const buildKml = (input: RouteExportInput): RouteExportResult => {
         <name>${escapeXml(wName)}</name>
         <styleUrl>#metravelPoint</styleUrl>
 ${wDesc}        <Point>
-          <coordinates>${lng},${lat},0</coordinates>
+          <coordinates>${lng},${lat}</coordinates>
         </Point>
       </Placemark>`;
     })
     .join('\n');
 
-  const lineCoords = track.map(([lng, lat]) => `${lng},${lat},0`).join(' ');
-  const linePlacemark = track.length >= 2
-    ? `    <Placemark>
+  // The synthesized route input contains only longitude/latitude. KML altitude
+  // is optional; writing 0 would turn unknown elevation into a measured value.
+  const segments = document.trackSegments ?? (track.length >= 2 ? [track] : []);
+  const linePlacemark = segments.map(segment => `    <Placemark>
       <name>${escapeXml(name)}</name>
       <styleUrl>#routeLine</styleUrl>
       <LineString>
         <tessellate>1</tessellate>
-        <coordinates>${lineCoords}</coordinates>
+        <coordinates>${segment.map(([lng, lat]) => `${lng},${lat}`).join(' ')}</coordinates>
       </LineString>
-    </Placemark>`
-    : '';
+    </Placemark>`).join('\n');
 
-  const desc = escapeXml(exportDescription(input, trackStats));
+  const desc = escapeXml(formatRouteExportDocumentDescription(document));
 
   const content = `<?xml version="1.0" encoding="UTF-8"?>
 <kml xmlns="http://www.opengis.net/kml/2.2">
@@ -49,7 +43,7 @@ ${wDesc}        <Point>
     <description>${desc}</description>
     <ExtendedData>
       <Data name="time"><value>${escapeXml(time)}</value></Data>
-${input.sourceName ? `      <Data name="source"><value>${escapeXml(input.sourceName)}</value></Data>\n` : ''}${input.sourceUrl ? `      <Data name="source_url"><value>${escapeXml(input.sourceUrl)}</value></Data>\n` : ''}    </ExtendedData>
+${sourceName ? `      <Data name="source"><value>${escapeXml(sourceName)}</value></Data>\n` : ''}${sourceUrl ? `      <Data name="source_url"><value>${escapeXml(sourceUrl)}</value></Data>\n` : ''}    </ExtendedData>
 
     <Style id="routeLine">
       <LineStyle>

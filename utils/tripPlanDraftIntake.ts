@@ -59,6 +59,7 @@ export function buildTripPlanPrefillFromDraft(draft: TripPlanDraft, explicitStar
   const startDate = explicitStartDate ?? getDefaultTripStartDate();
   const endDate = draft.days > 1 ? addCalendarDays(startDate, draft.days - 1) : null;
   return {
+    ...(draft.transport ? { transport: draft.transport } : {}),
     title: clip(draft.title, TITLE_MAX),
     description: draft.description,
     startDate,

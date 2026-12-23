@@ -64,6 +64,22 @@ describe('HTML chunk reload build guard', () => {
     expect(fs.readFileSync(file, 'utf8')).toBe(change());
   });
 
+  it('preserves V2 only at its exact standalone path and validates its own inline bytes independently of V1', () => {
+    const v2Path = 'map-share-v2/receiver.html';
+    const v2 = fs.readFileSync(path.join(__dirname, '../../public', v2Path), 'utf8');
+    const v1File = write(receiverPath, receiver);
+    const v2File = write(v2Path, v2);
+    const nested = write('copy/' + v2Path, v2);
+    expect(ensureHtmlChunkReloadGuards(distDir)).toEqual({ checked:3, injected:1 });
+    expect(fs.readFileSync(v1File, 'utf8')).toBe(receiver);
+    expect(fs.readFileSync(v2File, 'utf8')).toBe(v2);
+    expect(fs.readFileSync(nested, 'utf8')).toContain(guard());
+    write(v2Path, receiver);
+    expect(() => assertHtmlChunkReloadGuards(distDir)).toThrow(/isolated receiver/);
+    write(v2Path, v2.replace('</head>', '<meta name="build-version" content="changed"></head>'));
+    expect(() => ensureHtmlChunkReloadGuards(distDir)).toThrow(/complete approved bytes/);
+  });
+
   it('checks every nested HTML variant, including fallback templates and unguarded documents', () => {
     write('index.html', shell());
     write('travels/slug.html', shell());

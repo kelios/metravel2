@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 
 import { pickRandomDistinct } from './pointsListLogic';
+import { isValidLatLng } from '@/utils/coordinateValidator';
 import { osrmRoute } from '@/api/external/osrm';
 
 type PointLike = {
@@ -46,14 +47,16 @@ async function requestCurrentLocation(): Promise<LatLng | null> {
           maximumAge: 5000,
         });
       });
-      return { lat: pos.coords.latitude, lng: pos.coords.longitude };
+      const location = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+      return isValidLatLng(location) ? location : null;
     }
 
     const Location = await import('expo-location');
     const perm = await Location.requestForegroundPermissionsAsync();
     if (!perm?.granted) return null;
     const pos = await Location.getCurrentPositionAsync({});
-    return { lat: pos.coords.latitude, lng: pos.coords.longitude };
+    const location = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+    return isValidLatLng(location) ? location : null;
   } catch {
     // user can still browse points without location
     return null;

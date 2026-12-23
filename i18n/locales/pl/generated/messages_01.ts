@@ -1,4 +1,5 @@
 export const messagesGenerated1 = {
+  "components.messages.ChatView.inputLimit": "Pozostało {{remaining}} z {{limit}}",
   "app.tabs.messages.dlya_dostupa_k_soobscheniyam_neobhodimo_avto_df1d2208": "Aby uzyskać dostęp do wiadomości, musisz się zalogować.",
   "app.tabs.messages.lichnye_soobscheniya_18511fc1": "Wiadomości osobiste",
   "app.tabs.messages.polzovatel_3baf520c": "Użytkownik",
@@ -11,6 +12,7 @@ export const messagesGenerated1 = {
   "components.messages.ChatView.nazad_k_spisku_dialogov_292f1be1": "Powrót do listy dialogów",
   "components.messages.ChatView.otpravit_soobschenie_a91ab20b": "Wyślij wiadomość",
   "components.messages.ChatView.pole_vvoda_soobscheniya_ad55b6dc": "Pole wprowadzania wiadomości",
+  "components.messages.ChatView.historyLoadFailed": "Nie udało się wczytać historii wiadomości.",
   "components.messages.ChatView.failedDraft": "Niewysłana wersja robocza. Wyślij ją ponownie lub usuń przed wysłaniem kolejnej wiadomości.",
   "components.messages.ChatView.retryFailedDraft": "Wyślij ponownie",
   "components.messages.ChatView.discardFailedDraft": "Usuń niewysłaną wersję roboczą",
@@ -18,6 +20,9 @@ export const messagesGenerated1 = {
   "components.messages.ChatView.segodnya_df282097": "Dzisiaj",
   "components.messages.ChatView.udalit_dialog_a1169aef": "Usuń dialog",
   "components.messages.ChatView.vchera_c41c414f": "Wczoraj",
+  "components.messages.MessageBubble.copySucceeded": "Tekst skopiowany",
+  "components.messages.MessageBubble.copyFailed": "Nie udało się skopiować. Spróbuj zaznaczyć tekst ręcznie.",
+  "components.messages.MessageBubble.openActions": "Działania dotyczące wiadomości",
   "components.messages.MessageBubble.kopirovat_649f5a88": "Kopiuj",
   "components.messages.MessageBubble.kopirovat_tekst_3a304b34": "Skopiuj tekst",
   "components.messages.MessageBubble.otmena_udaleniya_soobscheniya_5b6b0d34": "Anuluj usunięcie wiadomości",

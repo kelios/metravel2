@@ -20,6 +20,7 @@ jest.mock('expo-file-system/legacy', () => ({
   readAsStringAsync: jest.fn(),
   deleteAsync: jest.fn(),
   downloadAsync: jest.fn(),
+  getInfoAsync: jest.fn(),
 }));
 jest.mock('expo-sharing', () => ({
   isAvailableAsync: jest.fn(),
@@ -78,7 +79,8 @@ describe('fileTransfer native', () => {
     mockFileSystemState.cacheDirectory = 'file:///cache/';
     mockFileSystemState.paths = undefined;
     FileSystem.deleteAsync.mockResolvedValue(undefined);
-    FileSystem.downloadAsync.mockResolvedValue({ uri: 'file:///cache/downloaded.png' });
+    FileSystem.downloadAsync.mockResolvedValue({ uri: 'file:///cache/downloaded.png', status: 200 });
+    FileSystem.getInfoAsync.mockResolvedValue({ exists: true, isDirectory: false, size: 100 });
     FileSystem.readAsStringAsync.mockResolvedValue('text');
     FileSystem.writeAsStringAsync.mockResolvedValue(undefined);
     Sharing.isAvailableAsync.mockResolvedValue(true);
@@ -143,4 +145,18 @@ describe('fileTransfer native', () => {
       dialogTitle: 'Instagram',
     });
   });
+
+  it.each([404, 503])('rejects HTTP %s before invoking system share (#4470)', async (status) => {
+    FileSystem.downloadAsync.mockResolvedValueOnce({ uri: 'file:///cache/story.png', status });
+    await expect(native.shareRemoteImageOnNative('https://metravel.by/a.png', 'story.png', 'Share')).resolves.toBe(false);
+    expect(Sharing.shareAsync).not.toHaveBeenCalled();
+    expect(FileSystem.deleteAsync).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([0, -1, NaN, Infinity, undefined])('does not open a sheet for a nonpositive/nonfinite downloaded file size: %s', async (size) => {
+    FileSystem.getInfoAsync.mockResolvedValueOnce({ exists: true, isDirectory: false, size });
+    await expect(native.shareRemoteImageOnNative('https://metravel.by/a.png', 'story.png', 'Share')).resolves.toBe(false);
+    expect(Sharing.shareAsync).not.toHaveBeenCalled();
+  });
+
 });

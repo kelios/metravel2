@@ -26,7 +26,7 @@ module.exports = [{
     city: { name: 'Краков', lat: 50.0614, lng: 19.9366, country: 160 },
     meta: {
         lat: 50.061189, lng: 19.918012, duration_min: 95, difficulty: 'hard',
-        tags: ['detective', 'puzzle', 'logic', 'public-park-walk', 'culture', 'history'],
+        tags: ['for-locals', 'detective', 'puzzle', 'logic', 'public-park-walk', 'culture', 'history'],
     },
     storage_key: 'quest_krakow_jordan_cipher_v1',
     intro: {

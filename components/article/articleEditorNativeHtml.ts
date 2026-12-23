@@ -1,7 +1,9 @@
 import type { SupportedLocale } from '@/i18n';
 import type { ArticleEditorVariant } from './articleEditor.types';
 import { getNativeToolbarMarkup } from './articleEditorConfig';
+import { INVALID_ANCHOR_ID_PATTERN } from '@/utils/htmlUtils';
 import { QUILL_JS, QUILL_SNOW_CSS } from '@/utils/quillInlineAsset';
+import { serializeForInlineScript } from '@/utils/webViewBridge';
 
 type NativeEditorHtmlParams = {
   borderColor: string;
@@ -129,6 +131,18 @@ export function buildArticleEditorNativeHtml({
       background-color: ${surfaceElevatedColor};
       border-color: ${borderColor};
     }
+    /* The toolbar stays at the bottom. Its heading menu opens upward by
+       default; the visual viewport resize handler clamps the actual popup. */
+    #toolbar .ql-picker.ql-header .ql-picker-options {
+      top: auto;
+      bottom: 100%;
+      max-width: calc(100vw - 8px);
+      max-height: calc(100vh - 8px);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+      z-index: 20;
+    }
     .ql-editor a {
       color: ${linkColor};
     }
@@ -177,17 +191,12 @@ export function buildArticleEditorNativeHtml({
     var INITIAL_PLACEHOLDER = ${placeholder};
     var INITIAL_CONTENT = ${initialContent};
 
-    function normalizeAnchorId(value) {
-      try {
-        var raw = String(value || '').trim().toLowerCase();
-        return raw
-          .replace(/\\s+/g, '-')
-          .replace(/[^\\p{L}\\p{N}_-]+/gu, '-')
-          .replace(/-+/g, '-')
-          .replace(/^-|-$/g, '');
-      } catch (e) {
-        return '';
-      }
+    // Host contract: normalizeAnchorId() already ran before insert-anchor.
+    // Validate the shared canonical grammar at the HTML insertion boundary.
+    var invalidAnchorPattern = new RegExp(${serializeForInlineScript(INVALID_ANCHOR_ID_PATTERN.source)}, ${serializeForInlineScript(INVALID_ANCHOR_ID_PATTERN.flags)});
+    function readCanonicalAnchorId(value) {
+      return typeof value === 'string' && value.length > 0 && value === value.toLowerCase() &&
+        !invalidAnchorPattern.test(value) && !/^-|-$|--/.test(value) ? value : '';
     }
 
     var idFormatRegistered = false;
@@ -242,6 +251,39 @@ export function buildArticleEditorNativeHtml({
           item.setAttribute('aria-pressed', String(item.classList.contains('ql-selected')));
         });
       };
+      // Snow expands its custom menu synchronously on the header label.
+      // Do not move the toolbar or scroll the editor. Clamp the fixed menu to
+      // visualViewport (keyboard and rotation) and scroll only the menu itself.
+      var headerOptions = headerPicker.querySelector('.ql-picker-options');
+      var placeHeaderOptions = function() {
+        if (!headerOptions || !headerPicker.classList.contains('ql-expanded')) return;
+        var viewport = window.visualViewport;
+        var topEdge = (viewport ? viewport.offsetTop : 0) + 4;
+        var leftEdge = (viewport ? viewport.offsetLeft : 0) + 4;
+        var bottomEdge = (viewport ? viewport.offsetTop + viewport.height : window.innerHeight) - 4;
+        var rightEdge = (viewport ? viewport.offsetLeft + viewport.width : window.innerWidth) - 4;
+        var anchor = headerPicker.getBoundingClientRect();
+        var above = Math.max(0, anchor.top - topEdge);
+        var below = Math.max(0, bottomEdge - anchor.bottom);
+        var upward = above >= below;
+        var available = Math.max(1, upward ? above : below);
+        var naturalHeight = headerOptions.scrollHeight + 2;
+        var height = Math.min(naturalHeight, available);
+        var width = Math.min(Math.max(1,rightEdge-leftEdge),headerOptions.offsetWidth || anchor.width);
+        headerOptions.style.position = 'fixed';
+        headerOptions.style.bottom = 'auto';
+        headerOptions.style.maxHeight = height + 'px';
+        headerOptions.style.maxWidth = Math.max(1,rightEdge-leftEdge) + 'px';
+        headerOptions.style.top = Math.max(topEdge, Math.min(bottomEdge-height, upward ? anchor.top-height : anchor.bottom)) + 'px';
+        headerOptions.style.left = Math.max(leftEdge, Math.min(rightEdge-width, anchor.left)) + 'px';
+      };
+      var repositionHeaderOptions = function() { window.requestAnimationFrame(placeHeaderOptions); };
+      new MutationObserver(repositionHeaderOptions).observe(headerPicker,{attributes:true,attributeFilter:['class']});
+      window.addEventListener('resize',repositionHeaderOptions);
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize',repositionHeaderOptions);
+        window.visualViewport.addEventListener('scroll',repositionHeaderOptions);
+      }
       syncHeaderPickerAccessibility();
       quill.on('editor-change', syncHeaderPickerAccessibility);
     }
@@ -292,7 +334,7 @@ export function buildArticleEditorNativeHtml({
         }
 
         if (data.type === 'insert-anchor') {
-          var id = normalizeAnchorId(data.id);
+          var id = readCanonicalAnchorId(data.id);
           var duplicate = Array.from(quill.root.querySelectorAll('[id]')).some(function(node) {
             return node.getAttribute('id') === id;
           });

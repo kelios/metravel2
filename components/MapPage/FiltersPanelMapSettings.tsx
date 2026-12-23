@@ -1,5 +1,7 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
-import { Text, View } from 'react-native'
+import { EMPTY_WEATHER_PROVENANCE } from '@/utils/mapWeatherProvenance'
+import { weatherLayerMetadata } from './weatherLayerMetadata'
+import React, { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { Text, TextInput, View } from 'react-native'
 
 import Button from '@/components/ui/Button'
 import ButtonGroup from '@/components/ui/ButtonGroup'
@@ -35,6 +37,9 @@ export const OSM_POI_DEFAULT_CATEGORIES = [
   'viewpoints',
   'culture',
 ] as const
+
+const emptyWeatherSnapshot = () => EMPTY_WEATHER_PROVENANCE
+const subscribeNoWeather = () => () => undefined
 
 function ignoreTransientMapRuntimeError() {
   return
@@ -92,6 +97,12 @@ const FiltersPanelMapSettings: React.FC<FiltersPanelMapSettingsProps> = ({
   showMapControls = true,
   withContainer = true,
 }) => {
+  const weatherProvenance = useSyncExternalStore(
+    mapUiApi?.weatherProvenance?.subscribe ?? subscribeNoWeather,
+    mapUiApi?.weatherProvenance?.getSnapshot ?? emptyWeatherSnapshot,
+    emptyWeatherSnapshot,
+  )
+  const [layerSearch, setLayerSearch] = useState('')
   const [selectedBaseLayerId, setSelectedBaseLayerId] = useState<string>(
     WEB_MAP_BASE_LAYERS.find((layer) => layer.defaultEnabled)?.id ||
       WEB_MAP_BASE_LAYERS[0]?.id ||
@@ -174,6 +185,22 @@ const FiltersPanelMapSettings: React.FC<FiltersPanelMapSettingsProps> = ({
   const showOsmCategoriesPanel =
     resolvedShowOverlays && osmPoiEnabled && typeof mapUiApi?.setOsmPoiCategories === 'function'
 
+  const normalize = (value: string) => value.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/ł/g, 'l').trim()
+  const query = normalize(layerSearch)
+  const matches = (...terms: Array<string | undefined>) =>
+    !query || terms.some(term => term && query.split(/\s+/).every(word => normalize(term).includes(word)))
+  const aliases = (id: string) => id === 'service-aid'
+    ? i18nT('map:layersSearch.pharmacy')
+    : id === 'waymarked-cycling' ? i18nT('map:layersSearch.cycling') : undefined
+  const matchingBase = WEB_MAP_BASE_LAYERS.filter(layer => matches(layer.title))
+  const matchingSections = overlaySections.map(section => ({
+    ...section, items: section.items.filter(layer => matches(layer.title, layer.subtitle, section.title, aliases(layer.id))),
+  })).filter(section => section.items.length > 0)
+  const matchingCategories = OSM_POI_CATEGORIES.filter(item => matches(i18nT(item.labelKey)))
+  const hasMatches = (shouldShowBaseLayerSelector && matchingBase.length > 0) ||
+    (resolvedShowOverlays && matchingSections.length > 0) ||
+    (showOsmCategoriesPanel && matchingCategories.length > 0)
+
   // Только когда выбор базового слоя реально показан. Иначе панель на каждом
   // открытии пересоздавала подложку тем же самым OSM-слоем — карта перезапрашивала
   // все видимые тайлы просто от нажатия «Слои», а на картах с чужой подложкой
@@ -244,11 +271,31 @@ const FiltersPanelMapSettings: React.FC<FiltersPanelMapSettingsProps> = ({
         </ButtonGroup>
       )}
 
-      {shouldShowBaseLayerSelector && (
+      {(shouldShowBaseLayerSelector || resolvedShowOverlays) && (
+        <View style={styles.mapLayersSection}>
+          <TextInput
+            testID="map-layers-search"
+            accessibilityLabel={i18nT('map:layersSearch.label')}
+            placeholder={i18nT('map:layersSearch.label')}
+            placeholderTextColor={colors.textMuted}
+            value={layerSearch}
+            onChangeText={setLayerSearch}
+            autoCorrect={false}
+            style={{ minHeight: 44, color: colors.text, borderColor: colors.border, borderWidth: 1, borderRadius: 8, paddingHorizontal: 10 }}
+          />
+          {layerSearch !== '' && (
+            <Button label={i18nT('map:layersSearch.clear')} onPress={() => setLayerSearch('')} variant="secondary" size="sm" />
+          )}
+          {!!query && !hasMatches && (
+            <Text accessibilityLiveRegion="polite" style={styles.mapToggleText}>{i18nT('map:layersSearch.empty')}</Text>
+          )}
+        </View>
+      )}
+      {shouldShowBaseLayerSelector && matchingBase.length > 0 && (
         <View style={styles.mapLayersSection}>
           <Text style={styles.mapLayersLabel}>{i18nT('map:components.MapPage.FiltersPanelMapSettings.sloy_karty_0c227500')}</Text>
           <View style={styles.mapLayersRow}>
-            {WEB_MAP_BASE_LAYERS.map((layer) => {
+            {matchingBase.map((layer) => {
               const active = selectedBaseLayerId === layer.id
               return (
                 <Chip
@@ -272,7 +319,7 @@ const FiltersPanelMapSettings: React.FC<FiltersPanelMapSettingsProps> = ({
       {resolvedShowOverlays && (
         <>
           <View style={styles.mapLayersSection}>
-            {overlaySections.map((section, index) => (
+            {matchingSections.map((section, index) => (
               <View
                 key={section.category}
                 style={[
@@ -284,6 +331,7 @@ const FiltersPanelMapSettings: React.FC<FiltersPanelMapSettingsProps> = ({
                 <View style={styles.mapToggleList}>
                   {section.items.map((overlay) => {
                     const enabled = Boolean(resolvedEnabledOverlays[overlay.id])
+                    const metadata = weatherLayerMetadata(overlay.id, enabled, weatherProvenance)
                     const toggle = () => {
                       if (!mapUiApi) return
                       updateOverlayEnabled(overlay.id, !enabled)
@@ -294,7 +342,7 @@ const FiltersPanelMapSettings: React.FC<FiltersPanelMapSettingsProps> = ({
                         testID={`map-overlay-${overlay.id}`}
                         disabled={!mapUiApi}
                         onToggle={toggle}
-                        accessibilityLabel={overlay.title}
+                        accessibilityLabel={metadata ? overlay.title + '. ' + metadata : overlay.title}
                         accessibilityState={{ checked: enabled, disabled: !mapUiApi }}
                         aria-checked={enabled}
                         aria-disabled={!mapUiApi || undefined}
@@ -304,9 +352,14 @@ const FiltersPanelMapSettings: React.FC<FiltersPanelMapSettingsProps> = ({
                           !mapUiApi && styles.mapToggleRowDisabled,
                         ]}
                       >
-                        <Text style={styles.mapToggleText} numberOfLines={2}>
-                          {overlay.title}
-                        </Text>
+                        {metadata ? (
+                          <View style={{ flex:1, minWidth:0 }}>
+                            <Text style={[styles.mapToggleText, { flex:0 }]} numberOfLines={2}>{overlay.title}</Text>
+                            <Text style={{ color:colors.textMuted, fontSize:11 }} testID={`map-weather-provenance-${overlay.id}`}>
+                              {metadata}
+                            </Text>
+                          </View>
+                        ) : <Text style={styles.mapToggleText} numberOfLines={2}>{overlay.title}</Text>}
                         <Toggle
                           value={enabled}
                           onValueChange={toggle}
@@ -321,11 +374,11 @@ const FiltersPanelMapSettings: React.FC<FiltersPanelMapSettingsProps> = ({
             ))}
           </View>
 
-          {showOsmCategoriesPanel && (
+          {showOsmCategoriesPanel && matchingCategories.length > 0 && (
             <View style={styles.mapLayersSection}>
               <Text style={styles.mapLayersLabel}>{i18nT('map:components.MapPage.FiltersPanelMapSettings.osm_kategorii_371d81e3')}</Text>
               <View style={styles.mapToggleList}>
-                {OSM_POI_CATEGORIES.map(({ value, labelKey }) => {
+                {matchingCategories.map(({ value, labelKey }) => {
                   const enabled = osmPoiCategories.includes(value)
                   const label = i18nT(labelKey)
                   const onToggle = () => toggleOsmCategory(value)

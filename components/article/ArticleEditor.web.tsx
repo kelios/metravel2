@@ -7,6 +7,7 @@ import React, {
     useRef,
     useState,
 } from 'react';
+import type { TextInputInstance } from 'react-native';
 import { useAuth } from '@/context/AuthContext';
 import { useThemedColors } from '@/hooks/useTheme';
 import { useResponsive } from '@/hooks/useResponsive';
@@ -36,9 +37,8 @@ import {
     scheduleEmptyEditorPreload,
 } from './articleEditorLifecycleHelpers';
 import {
-    buildArticleEditorModalCallbacks,
     buildArticleEditorToolbarActions,
-    openAnchorEditorModal,
+    insertHtmlAnchor,
 } from './articleEditorUiHelpers';
 import {
     applyLinkToEditorSelection,
@@ -48,6 +48,7 @@ import {
     handleQuillHtmlChange,
     insertAnchorIntoEditor,
     rememberSelectionFromEditor as rememberEditorSelection,
+    resolveEditorSelection,
     serializeQuillContent,
 } from './articleEditorQuillHelpers';
 import type { ArticleEditorProps } from './articleEditor.types';
@@ -59,6 +60,7 @@ import {
     ArticleEditorSurfaceContent,
 } from './ArticleEditor.web.parts';
 import { buildArticleEditorQuillModules } from './ArticleEditor.web.modules';
+import { captureHtmlTarget, captureVisualTarget, CLOSED_EDITOR_COMMAND_DIALOG, isCommandDialogCurrent, type EditorCommandDialog, type EditorRange, type OpenEditorCommandDialog } from './articleEditorCommandDialog';
 import {
     attachEditorFocusOutFlush,
     attachEditorKeyboardShortcuts,
@@ -118,10 +120,22 @@ const WebEditor: React.FC<ArticleEditorProps & { editorRef?: any }> = ({
     });
     const [fullscreen, setFullscreen] = useState(false);
     const [showHtml, setShowHtml] = useState(false);
-    const [anchorModalVisible, setAnchorModalVisible] = useState(false);
-    const [anchorValue, setAnchorValue] = useState('');
-    const [linkModalVisible, setLinkModalVisible] = useState(false);
-    const [linkValue, setLinkValue] = useState('');
+    const [dialog, setDialog] = useState<EditorCommandDialog>(CLOSED_EDITOR_COMMAND_DIALOG);
+    const dialogRef = useRef<EditorCommandDialog>(CLOSED_EDITOR_COMMAND_DIALOG);
+    const dialogId = useRef(0);
+    const dialogGeneration = useRef(0);
+    const replaceDialog = useCallback((next: EditorCommandDialog) => {
+        dialogRef.current = next;
+        setDialog(next);
+    }, []);
+    const invalidateDialog = useCallback(() => {
+        ++dialogGeneration.current;
+        if (dialogRef.current.kind !== 'closed') replaceDialog(CLOSED_EDITOR_COMMAND_DIALOG);
+    }, [replaceDialog]);
+    const anchorModalVisible = dialog.kind === 'anchor';
+    const linkModalVisible = dialog.kind === 'link';
+    const anchorValue = dialog.kind === 'anchor' ? dialog.value : '';
+    const linkValue = dialog.kind === 'link' ? dialog.value : '';
     const [isImageUploading, setIsImageUploading] = useState(false);
     const [isManualSaving, setIsManualSaving] = useState(false);
     const standaloneAutosave = autosaveMode === 'standalone' ? onAutosave : undefined;
@@ -147,8 +161,8 @@ const WebEditor: React.FC<ArticleEditorProps & { editorRef?: any }> = ({
     const autosaveIsMountedRef = useRef(true);
 
     const quillRef = useRef<any>(null);
-    const tmpStoredRange = useRef<{ index: number; length: number } | null>(null);
-    const tmpStoredLinkQuill = useRef<any>(null);
+    const modeStoredRange = useRef<EditorRange | null>(null);
+    const dialogEditorRef = useRef<any>(null);
     const lastSelectionRef = useRef<{ index: number; length: number } | null>(null);
     const pendingSelectionRestoreRef = useRef<{ index: number; length: number } | null>(null);
     const { isAuthenticated } = useAuth();
@@ -164,12 +178,14 @@ const WebEditor: React.FC<ArticleEditorProps & { editorRef?: any }> = ({
         url: string;
         dimensions?: { width: number; height: number } | null;
     } | null>(null);
-    const uploadOwnerRef = useRef<object>({});
+    const uploadOwnerRef = useRef<AbortController>(new AbortController());
     useLayoutEffect(() => {
-        uploadOwnerRef.current = {};
+        const owner = new AbortController();
+        uploadOwnerRef.current.abort();
+        uploadOwnerRef.current = owner;
         setIsImageUploading(false);
         return () => {
-            uploadOwnerRef.current = {};
+            owner.abort();
             pendingUploadedImageRef.current = null;
             pendingDroppedImageRef.current = null;
         };
@@ -178,6 +194,7 @@ const WebEditor: React.FC<ArticleEditorProps & { editorRef?: any }> = ({
     const fireChangeRef = useRef<(val: string, selection?: { index: number; length: number } | null, markUserEdited?: boolean) => void>(() => {});
     const openImagePickerRef = useRef<() => void>(() => {});
 
+    const htmlInputRef = useRef<TextInputInstance | null>(null);
     const anchorInputRef = useRef<any>(null);
     const linkInputRef = useRef<any>(null);
 
@@ -211,8 +228,51 @@ const WebEditor: React.FC<ArticleEditorProps & { editorRef?: any }> = ({
         focusLinkInput();
     }, [linkModalVisible, focusLinkInput]);
 
+    useLayoutEffect(() => {
+        invalidateDialog();
+    }, [idTravel, showHtml, fullscreen, quillMountKey, invalidateDialog]);
+
+    const currentDialog = useCallback((command: OpenEditorCommandDialog) =>
+        isCommandDialogCurrent(command, {
+            editorGeneration: dialogGeneration.current,
+            editor: quillRef.current?.getEditor?.() ?? null,
+            sourceHtml: htmlRef.current,
+            showHtml,
+        }), [showHtml]);
+
+    const restoreCommandFocus = useCallback((command: OpenEditorCommandDialog) => {
+        if (!currentDialog(command)) return;
+        try {
+            if (command.target.mode === 'html') {
+                htmlSelectionRef.current = command.target.range;
+                setHtmlForcedSelection(command.target.range);
+                htmlInputRef.current?.focus?.();
+            } else {
+                command.target.editor.focus?.();
+                command.target.editor.setSelection?.(command.target.range, 'silent');
+            }
+        } catch { /* detached editor */ }
+    }, [currentDialog]);
+
+    const closeDialog = useCallback((id?: number) => {
+        const command = dialogRef.current;
+        if (command.kind === 'closed' || (id !== undefined && command.id !== id)) return;
+        replaceDialog(CLOSED_EDITOR_COMMAND_DIALOG);
+        restoreCommandFocus(command);
+    }, [replaceDialog, restoreCommandFocus]);
+
     const handleQuillRef = useCallback(
         (node: any) => {
+            const nextEditor = node?.getEditor?.() ?? null;
+            // useImperativeHandle may detach and reattach its wrapper on
+            // every render. Only a different actual Quill instance is a new
+            // generation; a null wrapper still fails currentDialog's check.
+            if (nextEditor && dialogEditorRef.current !== nextEditor) {
+                dialogEditorRef.current = nextEditor;
+                ++dialogGeneration.current;
+                lastSelectionRef.current = null;
+                if (dialogRef.current.kind !== 'closed') replaceDialog(CLOSED_EDITOR_COMMAND_DIALOG);
+            }
             quillRef.current = node;
 
             const pendingImage = pendingUploadedImageRef.current;
@@ -234,7 +294,7 @@ const WebEditor: React.FC<ArticleEditorProps & { editorRef?: any }> = ({
                 else (editorRef as any).current = node;
             }
         },
-        [editorRef]
+        [editorRef, replaceDialog]
     );
 
     const requestQuillLoad = useCallback(() => {
@@ -273,15 +333,11 @@ const WebEditor: React.FC<ArticleEditorProps & { editorRef?: any }> = ({
             isWeb,
             windowObject: win,
             fullscreen,
-            anchorModalVisible,
-            linkModalVisible,
+            dialogOpen: dialog.kind !== 'closed',
             setFullscreen,
-            setAnchorModalVisible,
-            setLinkModalVisible,
-            tmpStoredRange,
-            tmpStoredLinkQuill,
+            closeDialog,
         });
-    }, [anchorModalVisible, fullscreen, linkModalVisible]);
+    }, [dialog.kind, fullscreen, closeDialog]);
 
     const debouncedParentChangeRaw = useDebounce(onChange, ARTICLE_EDITOR_CHANGE_DEBOUNCE_MS);
     const debouncedParentChange = useCallback(
@@ -494,11 +550,12 @@ const WebEditor: React.FC<ArticleEditorProps & { editorRef?: any }> = ({
         });
     }, [getSafeEditorHtml, showHtml]);
 
-    const readEditorImageDimensions = useCallback((file: File) => {
+    const readEditorImageDimensions = useCallback((file: File, signal: AbortSignal) => {
         return readImageDimensions({
             file,
             isWeb,
             hasWindow: !!win,
+            signal,
         });
     }, []);
 
@@ -534,8 +591,8 @@ const WebEditor: React.FC<ArticleEditorProps & { editorRef?: any }> = ({
             setIsImageUploading,
             getEditor: () => quillRef.current?.getEditor?.(),
             insertImage,
-            readDimensions: readEditorImageDimensions,
-            isCurrent: () => uploadOwnerRef.current === owner,
+            readDimensions: (imageFile) => readEditorImageDimensions(imageFile, owner.signal),
+            isCurrent: () => uploadOwnerRef.current === owner && !owner.signal.aborted,
         });
     }, [idTravel, insertImage, isAuthenticated, readEditorImageDimensions]);
 
@@ -545,7 +602,7 @@ const WebEditor: React.FC<ArticleEditorProps & { editorRef?: any }> = ({
             hasWindow: !!win,
             createInput: () => win!.document.createElement('input'),
             onFile: (file) => {
-                if (uploadOwnerRef.current === owner) void uploadAndInsert(file);
+                if (uploadOwnerRef.current === owner && !owner.signal.aborted) void uploadAndInsert(file);
             },
         });
     }, [uploadAndInsert]);
@@ -608,32 +665,48 @@ const WebEditor: React.FC<ArticleEditorProps & { editorRef?: any }> = ({
         }
     }, [getCurrentHtml, isImageUploading, isManualSaving, onManualSave]);
 
-    const insertAnchor = useCallback((idRaw: string) => {
-        insertAnchorIntoEditor({
-            getEditor: () => quillRef.current?.getEditor?.(),
-            idRaw,
-            storedRange: tmpStoredRange.current,
-            onClearStoredRange: () => {
-                tmpStoredRange.current = null;
-            },
-            lastSelection: lastSelectionRef.current,
-            fireChange,
-        });
-    }, [fireChange]);
-
-    const applyLinkToSelection = useCallback((urlRaw: string) => {
-        applyLinkToEditorSelection({
-            editor: tmpStoredLinkQuill.current || quillRef.current?.getEditor?.(),
-            urlRaw,
-            storedRange: tmpStoredRange.current,
-            lastSelection: lastSelectionRef.current,
-            onClearStoredState: () => {
-                tmpStoredRange.current = null;
-                tmpStoredLinkQuill.current = null;
-            },
-            fireChange,
-        });
-    }, [fireChange]);
+    const confirmDialog = useCallback((id: number) => {
+        const command = dialogRef.current;
+        if (command.kind === 'closed' || command.id !== id) return;
+        replaceDialog(CLOSED_EDITOR_COMMAND_DIALOG);
+        if (!currentDialog(command)) return;
+        if (command.target.mode === 'html') {
+            try { htmlInputRef.current?.focus?.(); } catch { /* detached input */ }
+            insertHtmlAnchor({
+                anchorValue: command.value,
+                html: command.target.source,
+                selection: command.target.range,
+                setSelection: (range) => {
+                    htmlSelectionRef.current = range;
+                    setHtmlForcedSelection(range);
+                },
+                fireChange,
+            });
+            return;
+        }
+        // Existing sanitizer/normalization and Quill mutation helpers remain
+        // authoritative; never pass a live fallback range after dialog opens.
+        const target = command.target;
+        if (command.kind === 'anchor') {
+            insertAnchorIntoEditor({
+                getEditor: () => target.editor,
+                idRaw: command.value,
+                storedRange: command.target.range,
+                onClearStoredRange: () => {},
+                lastSelection: null,
+                fireChange,
+            });
+        } else {
+            applyLinkToEditorSelection({
+                editor: command.target.editor,
+                urlRaw: command.value,
+                storedRange: command.target.range,
+                lastSelection: null,
+                onClearStoredState: () => {},
+                fireChange,
+            });
+        }
+    }, [currentDialog, replaceDialog, fireChange]);
 
     const clearFormattingPreservingEmbeds = useCallback(() => {
         clearQuillFormattingPreservingEmbeds({
@@ -646,12 +719,13 @@ const WebEditor: React.FC<ArticleEditorProps & { editorRef?: any }> = ({
         return rememberEditorSelection(
             () => quillRef.current?.getEditor?.(),
             (selection) => {
-                tmpStoredRange.current = selection;
+                modeStoredRange.current = selection;
             }
         );
     }, []);
 
     const toggleHtmlMode = useCallback(() => {
+        invalidateDialog();
         buildHtmlModeToggleHandler({
             rememberSelection: rememberSelectionFromEditor,
             showHtml,
@@ -661,27 +735,51 @@ const WebEditor: React.FC<ArticleEditorProps & { editorRef?: any }> = ({
             requestQuillLoad,
             setShowHtml,
         });
-    }, [fireChange, getSafeEditorHtml, rememberSelectionFromEditor, requestQuillLoad, showHtml]);
+    }, [fireChange, getSafeEditorHtml, rememberSelectionFromEditor, requestQuillLoad, showHtml, invalidateDialog]);
 
     const toggleFullscreen = useCallback(() => {
+        invalidateDialog();
         rememberSelectionFromEditor();
         setFullscreen(v => !v);
-    }, [rememberSelectionFromEditor]);
+    }, [rememberSelectionFromEditor, invalidateDialog]);
 
     const openAnchorModal = useCallback(() => {
-        openAnchorEditorModal({
-            rememberSelectionFromEditor,
-            setAnchorValue,
-            setAnchorModalVisible,
-        });
-    }, [rememberSelectionFromEditor]);
+        const editor = quillRef.current?.getEditor?.();
+        if (editor && editor !== dialogEditorRef.current) {
+            dialogEditorRef.current = editor;
+            ++dialogGeneration.current;
+            lastSelectionRef.current = null;
+        }
+        const target = showHtml
+            ? captureHtmlTarget(htmlRef.current, htmlSelectionRef.current)
+            : captureVisualTarget(editor, resolveEditorSelection(editor, lastSelectionRef.current));
+        if (!target) return;
+        replaceDialog({ kind: 'anchor', id: ++dialogId.current, editorGeneration: dialogGeneration.current, documentHtml: htmlRef.current, target, value: '' });
+    }, [showHtml, replaceDialog]);
+
+    const openLinkDialog = useCallback((editor: any, selection: EditorRange | null, value: string) => {
+        if (editor !== quillRef.current?.getEditor?.()) return;
+        if (editor !== dialogEditorRef.current) {
+            dialogEditorRef.current = editor;
+            ++dialogGeneration.current;
+            lastSelectionRef.current = null;
+        }
+        const target = captureVisualTarget(editor, selection ?? resolveEditorSelection(editor, lastSelectionRef.current));
+        if (!target) return;
+        replaceDialog({ kind: 'link', id: ++dialogId.current, editorGeneration: dialogGeneration.current, documentHtml: htmlRef.current, target, value });
+    }, [replaceDialog]);
+
+    const updateDialogValue = useCallback((id: number, value: string) => {
+        const command = dialogRef.current;
+        if (command.kind !== 'closed' && command.id === id) replaceDialog({ ...command, value });
+    }, [replaceDialog]);
 
     useEffect(() => {
         runRestoreStoredRangeEffect({
             fullscreen,
             showHtml,
             getEditor: () => quillRef.current?.getEditor?.(),
-            tmpStoredRange,
+            modeStoredRange,
         });
     }, [fullscreen, showHtml]);
 
@@ -728,14 +826,11 @@ const WebEditor: React.FC<ArticleEditorProps & { editorRef?: any }> = ({
     const modules = useMemo(() => {
         return buildArticleEditorQuillModules({
             variant,
-            tmpStoredRange,
-            tmpStoredLinkQuill,
             fireChangeRef,
             openImagePickerRef,
-            setLinkValue,
-            setLinkModalVisible,
+            openLinkDialog,
         });
-    }, [variant]);
+    }, [variant, openLinkDialog]);
 
     const toolbarActions = useMemo(() => {
         return buildArticleEditorToolbarActions({
@@ -777,6 +872,7 @@ const WebEditor: React.FC<ArticleEditorProps & { editorRef?: any }> = ({
             htmlForcedSelection={htmlForcedSelection}
             setHtmlForcedSelection={setHtmlForcedSelection}
             htmlSelectionRef={htmlSelectionRef}
+            htmlInputRef={htmlInputRef}
             QuillEditor={QuillEditor}
             quillMountKey={quillMountKey}
             handleQuillRef={handleQuillRef}
@@ -787,23 +883,6 @@ const WebEditor: React.FC<ArticleEditorProps & { editorRef?: any }> = ({
             renderLoader={(canActivate) => <Loader canActivate={canActivate} />}
         />
     );
-
-    const modalCallbacks = buildArticleEditorModalCallbacks({
-        setAnchorModalVisible,
-        setLinkModalVisible,
-        tmpStoredRange,
-        tmpStoredLinkQuill,
-        getEditor: () => quillRef.current?.getEditor?.(),
-        showHtml,
-        anchorValue,
-        linkValue,
-        html,
-        htmlSelectionRef,
-        setHtmlForcedSelection: (selection) => setHtmlForcedSelection(selection),
-        fireChange,
-        insertAnchor,
-        applyLinkToSelection,
-    });
 
     const body = (
         <ArticleEditorBody
@@ -824,17 +903,17 @@ const WebEditor: React.FC<ArticleEditorProps & { editorRef?: any }> = ({
             anchorModalVisible={anchorModalVisible}
             anchorValue={anchorValue}
             anchorInputRef={anchorInputRef}
-            setAnchorValue={setAnchorValue}
+            setAnchorValue={(value) => { if (dialog.kind === 'anchor') updateDialogValue(dialog.id, value); }}
             focusAnchorInput={focusAnchorInput}
-            onAnchorCancel={modalCallbacks.onAnchorCancel}
-            onAnchorConfirm={modalCallbacks.onAnchorConfirm}
+            onAnchorCancel={() => { if (dialog.kind === 'anchor') closeDialog(dialog.id); }}
+            onAnchorConfirm={() => { if (dialog.kind === 'anchor') confirmDialog(dialog.id); }}
             linkModalVisible={linkModalVisible}
             linkValue={linkValue}
             linkInputRef={linkInputRef}
-            setLinkValue={setLinkValue}
+            setLinkValue={(value) => { if (dialog.kind === 'link') updateDialogValue(dialog.id, value); }}
             focusLinkInput={focusLinkInput}
-            onLinkCancel={modalCallbacks.onLinkCancel}
-            onLinkConfirm={modalCallbacks.onLinkConfirm}
+            onLinkCancel={() => { if (dialog.kind === 'link') closeDialog(dialog.id); }}
+            onLinkConfirm={() => { if (dialog.kind === 'link') confirmDialog(dialog.id); }}
         />
     );
 

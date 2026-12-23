@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { userPointDetailsStore } from './userPointDetailsStore';
 import type { QueryClient } from '@tanstack/react-query';
 
@@ -6,8 +6,12 @@ import { userPointsApi } from '@/api/userPoints';
 import { queryKeys } from '@/api/queryKeys';
 import { useQueryOwner } from '@/hooks/useQueryOwner';
 import { PointStatus } from '@/types/userPoints';
+import { useSavedPointsOwnerScope } from '@/hooks/useSavedPointsCollection';
+import { captureSettingsOwnerScope, type SettingsOwnerScope } from '@/utils/settingsOwnerScope';
 
 type PointLike = { id?: unknown };
+type BulkIntentKind = 'edit' | 'selected' | 'all';
+type BulkIntent = Readonly<{ kind: BulkIntentKind; scope: SettingsOwnerScope; ids: readonly number[] }>;
 
 type Params = {
   filteredPoints: PointLike[];
@@ -16,132 +20,226 @@ type Params = {
 
 export const usePointsBulkActions = ({ filteredPoints, queryClient }: Params) => {
   const owner = useQueryOwner();
+  const scope = useSavedPointsOwnerScope(owner);
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
-  const [showBulkEdit, setShowBulkEdit] = useState(false);
-  const [bulkColor, setBulkColor] = useState<string | null>(null);
-  const [bulkStatus, setBulkStatus] = useState<PointStatus | null>(null);
-  const [isBulkWorking, setIsBulkWorking] = useState(false);
+  const [bulkColor, setBulkColorState] = useState<string | null>(null);
+  const [bulkStatus, setBulkStatusState] = useState<PointStatus | null>(null);
+  // Individual-point delete still owns its existing external busy state.
+  const [otherWorking, setIsBulkWorking] = useState(false);
+  const [bulkWorking, setBulkWorking] = useState(false);
+  const isBulkWorking = otherWorking || bulkWorking;
   const [bulkProgress, setBulkProgress] = useState<{ current: number; total: number } | null>(null);
-  const [showConfirmDeleteSelected, setShowConfirmDeleteSelected] = useState(false);
-  const [showConfirmDeleteAll, setShowConfirmDeleteAll] = useState(false);
+  const [intent, setIntent] = useState<BulkIntent | null>(null);
+  const intentRef = useRef<BulkIntent | null>(null);
+  const workingRef = useRef<BulkIntent | null>(null);
+  const mounted = useRef(false);
+  const committedSelection = useRef<{ scope: SettingsOwnerScope | null; ids: number[] } | null>(null);
+  const committedEdit = useRef<{ intent: BulkIntent | null; color: string | null; status: PointStatus | null } | null>(null);
+
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; intentRef.current = null; workingRef.current = null; };
+  }, []);
+  // Retire confirmations, selection and any local progress on every verified
+  // owner/session change, including masked/ABA transitions.
+  useLayoutEffect(() => {
+    intentRef.current = null; workingRef.current = null;
+    setIntent(null); setBulkWorking(false); setBulkProgress(null);
+    setSelectionMode(false); setSelectedIds([]);
+    setBulkColorState(null); setBulkStatusState(null);
+  }, [scope]);
+  useLayoutEffect(() => {
+    const committed = { scope, ids: selectedIds };
+    committedSelection.current = committed;
+    return () => { if (committedSelection.current === committed) committedSelection.current = null; };
+  }, [scope, selectedIds]);
+
+  useLayoutEffect(() => {
+    const committed = { intent, color: bulkColor, status: bulkStatus };
+    committedEdit.current = committed;
+    return () => { if (committedEdit.current === committed) committedEdit.current = null; };
+  }, [intent, bulkColor, bulkStatus]);
+
+  const intentCurrent = (candidate: BulkIntent | null) => Boolean(candidate && mounted.current && candidate.scope === scope
+    && candidate.scope.isCurrent() && intentRef.current === candidate);
+  const visibleIntent = intentCurrent(intent) ? intent : null;
+  const showBulkEdit = visibleIntent?.kind === 'edit';
+  const showConfirmDeleteSelected = visibleIntent?.kind === 'selected';
+  const showConfirmDeleteAll = visibleIntent?.kind === 'all';
+
+  const setIntentVisibility = useCallback((kind: BulkIntentKind, visible: boolean) => {
+    if (!mounted.current || !scope?.isCurrent()) return;
+    if (visible) {
+      // The exact committed selection is captured when the question opens.
+      const committed = committedSelection.current;
+      if (isBulkWorking || workingRef.current || intentRef.current
+          || !committed || committed.scope !== scope || committed.ids !== selectedIds) return;
+      if (kind !== 'all' && !selectedIds.length) return;
+      const next = { kind, scope, ids: [...selectedIds] };
+      intentRef.current = next;
+      setIntent(next);
+    } else if (intent?.kind === kind && intentRef.current === intent && !workingRef.current) {
+      intentRef.current = null;
+      setIntent(null);
+    }
+  }, [scope, isBulkWorking, selectedIds, intent]);
+
+  const setShowBulkEdit = useCallback((value: boolean) => setIntentVisibility('edit', value), [setIntentVisibility]);
+  const setShowConfirmDeleteSelected = useCallback((value: boolean) => setIntentVisibility('selected', value), [setIntentVisibility]);
+  const setShowConfirmDeleteAll = useCallback((value: boolean) => setIntentVisibility('all', value), [setIntentVisibility]);
+  const setBulkColor = useCallback((value: string | null) => {
+    if (intent?.kind === 'edit' && intentRef.current === intent && scope?.isCurrent() && !workingRef.current) setBulkColorState(value);
+  }, [intent, scope]);
+  const setBulkStatus = useCallback((value: PointStatus | null) => {
+    if (intent?.kind === 'edit' && intentRef.current === intent && scope?.isCurrent() && !workingRef.current) setBulkStatusState(value);
+  }, [intent, scope]);
 
   const selectedIdSet = useMemo(() => new Set(selectedIds), [selectedIds]);
 
   useEffect(() => {
-    if (!selectionMode) return;
+    if (!selectionMode || !scope?.isCurrent() || intentRef.current) return;
     const visible = new Set(
       filteredPoints
         .map((p) => Number((p as { id?: unknown })?.id))
         .filter((id) => Number.isFinite(id))
     );
     setSelectedIds((prev) => prev.filter((id) => visible.has(id)));
-  }, [filteredPoints, selectionMode]);
+  }, [filteredPoints, selectionMode, scope]);
 
   const toggleSelect = useCallback((point: PointLike) => {
+    if (!scope?.isCurrent() || intentRef.current || workingRef.current) return;
     const id = Number(point?.id);
     if (!Number.isFinite(id)) return;
     setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
-  }, []);
+  }, [scope]);
 
   const clearSelection = useCallback(() => {
+    if (scope?.isCurrent() && !intentRef.current && !workingRef.current) setSelectedIds([]);
+  }, [scope]);
+
+  const resetSelection = useCallback(() => {
+    setSelectionMode(false);
     setSelectedIds([]);
+    setBulkColorState(null);
+    setBulkStatusState(null);
   }, []);
 
   const exitSelectionMode = useCallback(() => {
-    setSelectionMode(false);
-    setSelectedIds([]);
-    setShowBulkEdit(false);
-    setBulkColor(null);
-    setBulkStatus(null);
-  }, []);
+    if (!scope?.isCurrent() || workingRef.current) return;
+    intentRef.current = null;
+    setIntent(null);
+    resetSelection();
+  }, [scope, resetSelection]);
 
   const startSelectionMode = useCallback(() => {
+    if (!scope?.isCurrent() || intentRef.current || workingRef.current) return;
     setSelectionMode(true);
     setSelectedIds([]);
-  }, []);
+  }, [scope]);
+
+  const performIntent = useCallback(async (kind: BulkIntentKind, operation: (captured: SettingsOwnerScope, ids: number[]) => Promise<void>) => {
+    if (!intent || intent.kind !== kind || intent.scope !== scope || !scope?.isCurrent()
+      || intentRef.current !== intent || workingRef.current || otherWorking || !mounted.current) return;
+    workingRef.current = intent;
+    const captured = captureSettingsOwnerScope(owner, () => mounted.current && intent.scope.isCurrent()
+      && intentRef.current === intent && workingRef.current === intent);
+    if (!captured) { workingRef.current = null; return; }
+    setBulkWorking(true);
+    let completed = false;
+    try {
+      captured.beforeFetch();
+      await operation(captured, [...intent.ids]);
+      captured.beforeFetch();
+      completed = true;
+    } catch {
+      // Preserve current-owner failure behavior. A partial batch may have
+      // committed on the server; do not pretend rollback or continue dispatch.
+    } finally {
+      if (workingRef.current === intent) {
+        const current = captured.isCurrent();
+        workingRef.current = null;
+        if (current) {
+          setBulkWorking(false); setBulkProgress(null);
+          if (completed) resetSelection();
+          // Edit failure remains open for explicit retry, as before. Delete
+          // failures retire the confirmation and require a fresh decision.
+          if (completed || kind !== 'edit') { intentRef.current = null; setIntent(null); }
+        }
+      }
+    }
+  }, [intent, scope, owner, otherWorking, resetSelection]);
 
   const applyBulkEdit = useCallback(async () => {
-    if (!selectedIds.length) return;
+    const committed = committedEdit.current;
+    if (!committed || committed.intent !== intent || committed.color !== bulkColor || committed.status !== bulkStatus) return;
     const updates: Record<string, unknown> = {};
     if (bulkColor) updates.color = bulkColor;
     if (bulkStatus) updates.status = bulkStatus;
     if (!Object.keys(updates).length) return;
-
-    setIsBulkWorking(true);
-    try {
-      await userPointsApi.bulkUpdatePoints(selectedIds, updates);
-      userPointDetailsStore.patch(selectedIds, updates);
-      void queryClient.invalidateQueries({ queryKey: queryKeys.userPointsSearchAll(owner) });
-      const selectedSet = new Set(selectedIds);
-      queryClient.setQueryData(queryKeys.userPointsAll(owner), (prev: unknown) => {
+    await performIntent('edit', async (captured, ids) => {
+      await userPointsApi.bulkUpdatePoints(ids, updates, captured.beforeFetch);
+      captured.beforeFetch();
+      userPointDetailsStore.patch(ids, updates);
+      captured.beforeFetch();
+      void queryClient.invalidateQueries({ queryKey: queryKeys.userPointsSearchAll(captured.owner) });
+      captured.beforeFetch();
+      const selectedSet = new Set(ids);
+      queryClient.setQueryData(queryKeys.userPointsAll(captured.owner), (prev: unknown) => {
         const arr = Array.isArray(prev) ? prev : [];
         return arr.map((p: unknown) => {
           const item = (p ?? {}) as Record<string, unknown>;
           return selectedSet.has(Number(item.id)) ? { ...item, ...updates } : item;
         });
       });
-      setShowBulkEdit(false);
-      setBulkColor(null);
-      setBulkStatus(null);
-      setSelectedIds([]);
-      setSelectionMode(false);
-    } catch {
-      // noop
-    } finally {
-      setIsBulkWorking(false);
-    }
-  }, [bulkColor, bulkStatus, owner, queryClient, selectedIds]);
+    });
+  }, [bulkColor, bulkStatus, intent, performIntent, queryClient]);
 
   const deleteSelected = useCallback(async () => {
-    if (!selectedIds.length) return;
-    setIsBulkWorking(true);
-    setBulkProgress({ current: 0, total: selectedIds.length });
-    try {
+    await performIntent('selected', async (captured, ids) => {
+      setBulkProgress({ current: 0, total: ids.length });
       const batchSize = 5;
       let done = 0;
-      for (let i = 0; i < selectedIds.length; i += batchSize) {
-        const chunk = selectedIds.slice(i, i + batchSize);
-        await Promise.all(chunk.map((id) => userPointsApi.deletePoint(id)));
+      for (let i = 0; i < ids.length; i += batchSize) {
+        captured.beforeFetch();
+        const chunk = ids.slice(i, i + batchSize);
+        // Keep the operation lock until every already-dispatched request in
+        // this batch settles. A failed batch never starts another one.
+        const outcomes = await Promise.allSettled(chunk.map(async id => {
+          captured.beforeFetch();
+          await userPointsApi.deletePoint(id, captured.beforeFetch);
+        }));
+        captured.beforeFetch();
+        const failure = outcomes.find(result => result.status === 'rejected');
+        if (failure?.status === 'rejected') throw failure.reason;
         done += chunk.length;
-        setBulkProgress({ current: done, total: selectedIds.length });
+        setBulkProgress({ current: done, total: ids.length });
       }
-      const selectedSet = new Set(selectedIds);
-      userPointDetailsStore.remove(selectedIds);
-      queryClient.setQueryData(queryKeys.userPointsAll(owner), (prev: unknown) => {
+      captured.beforeFetch();
+      const selectedSet = new Set(ids);
+      userPointDetailsStore.remove(ids);
+      captured.beforeFetch();
+      queryClient.setQueryData(queryKeys.userPointsAll(captured.owner), (prev: unknown) => {
         const arr = Array.isArray(prev) ? prev : [];
         return arr.filter((p: unknown) => {
           const item = (p ?? {}) as Record<string, unknown>;
           return !selectedSet.has(Number(item.id));
         });
       });
-      setSelectedIds([]);
-      setSelectionMode(false);
-    } catch {
-      // noop
-    } finally {
-      setIsBulkWorking(false);
-      setBulkProgress(null);
-      setShowConfirmDeleteSelected(false);
-    }
-  }, [owner, queryClient, selectedIds]);
+    });
+  }, [performIntent, queryClient]);
 
   const deleteAll = useCallback(async () => {
-    setIsBulkWorking(true);
-    try {
-      await userPointsApi.purgePoints();
+    await performIntent('all', async (captured) => {
+      await userPointsApi.purgePoints(captured.beforeFetch);
+      captured.beforeFetch();
       userPointDetailsStore.clear();
-      queryClient.setQueryData(queryKeys.userPointsAll(owner), []);
-      void queryClient.invalidateQueries({ queryKey: queryKeys.userPointsSearchAll(owner) });
-      exitSelectionMode();
-    } catch {
-      // noop
-    } finally {
-      setIsBulkWorking(false);
-      setBulkProgress(null);
-      setShowConfirmDeleteAll(false);
-    }
-  }, [exitSelectionMode, owner, queryClient]);
+      captured.beforeFetch();
+      queryClient.setQueryData(queryKeys.userPointsAll(captured.owner), []);
+      captured.beforeFetch();
+      void queryClient.invalidateQueries({ queryKey: queryKeys.userPointsSearchAll(captured.owner) });
+    });
+  }, [performIntent, queryClient]);
 
   return {
     selectionMode,

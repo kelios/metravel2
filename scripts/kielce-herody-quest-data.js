@@ -18,7 +18,7 @@ module.exports = [
             lng: 20.6307622,
             duration_min: 100,
             difficulty: 'easy',
-            tags: ['christmas', 'culture', 'citywalk', 'religion', 'family'],
+            tags: ['first-visit', 'christmas', 'culture', 'citywalk', 'religion', 'family'],
             pet_friendly: true,
         },
         storage_key: 'quest_kielce_herody_v1',

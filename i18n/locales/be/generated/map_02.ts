@@ -279,7 +279,6 @@ export const mapGenerated2 = {
   "components.UserPoints.UserPointsMapPointMarker.ne_udalos_otkryt_google_maps_a2ca522b": "Не атрымалася адкрыць Google Maps",
   "components.UserPoints.UserPointsMapPointMarker.ne_udalos_otkryt_openstreetmap_342ea6e3": "Не атрымалася адкрыць OpenStreetMap",
   "components.UserPoints.UserPointsMapPointMarker.ne_udalos_otkryt_organic_maps_87cc6b2d": "Не ўдалося адкрыць Organic Maps.",
-  "components.UserPoints.UserPointsMapPointMarker.ne_udalos_otkryt_ssylku_f3b28577": "Не атрымалася адкрыць спасылку",
   "components.UserPoints.UserPointsMapPointMarker.ne_udalos_otkryt_stranitsu_50207480": "Не ўдалося адкрыць старонку",
   "components.UserPoints.UserPointsMapPointMarker.ne_udalos_otkryt_waze_d35ab6c9": "Не ўдалося адкрыць Waze",
   "components.UserPoints.UserPointsMapPointMarker.ne_udalos_otkryt_yandeks_karty_860260b8": "Не ўдалося адкрыць Яндэкс Карты",
@@ -296,4 +295,7 @@ export const mapGenerated2 = {
   "hooks.map.useMapFilters.ne_udalos_zagruzit_filtry_4d480f39": "Не атрымалася загрузіць фільтры",
   "hooks.map.useMapMobileDerivations.1_vkl_d23f2fde": "1 вкл",
   "hooks.map.useMapMobileDerivations.999_mest_c3798c1b": "999+ кропак",
+  "components.UserPoints.PointsListHeader.radiusCenterPending": "Радыус яшчэ не ўжыты: вызначаем месцазнаходжанне.",
+  "components.UserPoints.PointsListHeader.radiusCenterUnavailable": "Радыус не ўжыты: дазвольце доступ да месцазнаходжання або пакажыце ўсе кропкі.",
+  "components.UserPoints.PointsListHeader.radiusRetryLocation": "Паўтарыць вызначэнне месца",
 } as const

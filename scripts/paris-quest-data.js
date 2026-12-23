@@ -16,7 +16,7 @@ module.exports = [
             lng: 2.335,
             duration_min: 180,
             difficulty: 'easy',
-            tags: ['history', 'citywalk', 'culture', 'legend', 'architecture'],
+            tags: ['first-visit', 'history', 'citywalk', 'culture', 'legend', 'architecture'],
             pet_friendly: true,
         },
         storage_key: 'quest_paris_point_zero_v1',

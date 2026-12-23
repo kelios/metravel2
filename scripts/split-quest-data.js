@@ -14,7 +14,7 @@ module.exports = [
             lng: 16.44017,
             duration_min: 75,
             difficulty: 'easy',
-            tags: ['history', 'citywalk', 'architecture', 'culture', 'unesco', 'legend'],
+            tags: ['first-visit', 'history', 'citywalk', 'architecture', 'culture', 'unesco', 'legend'],
             pet_friendly: true,
         },
         storage_key: 'quest_split_dioklecijanova_palaca_v1',

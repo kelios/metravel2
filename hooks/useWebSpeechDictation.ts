@@ -128,6 +128,7 @@ export function useWebSpeechDictation(options?: { lang?: string; continuous?: bo
         }
       } catch (e: unknown) {
         setError(getErrorMessage(e, i18nT('shared:hooks.useWebSpeechDictation.oshibka_raspoznavaniya_rechi_caa0cc14')));
+        setErrorCode('unknown');
       }
     };
 
@@ -142,6 +143,7 @@ export function useWebSpeechDictation(options?: { lang?: string; continuous?: bo
       runningRef.current = false;
       setError(message);
       setErrorCode(toErrorCode(event.error));
+      setInterimText('');
       setIsListening(false);
     };
 
@@ -185,6 +187,7 @@ export function useWebSpeechDictation(options?: { lang?: string; continuous?: bo
     } catch (e: unknown) {
       runningRef.current = false;
       setError(getErrorMessage(e, i18nT('shared:hooks.useWebSpeechDictation.ne_udalos_zapustit_diktovku_e02629cd')));
+      setErrorCode('unknown');
       setIsListening(false);
     }
   }, []);

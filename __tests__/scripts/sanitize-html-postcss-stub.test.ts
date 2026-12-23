@@ -10,6 +10,8 @@
 
 import fs from 'fs'
 import path from 'path'
+import { makeTempDir, removeDir } from './cli-test-utils'
+const { resolveSanitizeSerializer, isSanitizeSerializerOrigin } = require('@/scripts/lib/sanitize-serializer-resolution')
 
 const ROOT = path.resolve(__dirname, '..', '..')
 const STUB_REL = 'metro-stubs/sanitize-html-postcss.js'
@@ -48,9 +50,11 @@ describe('sanitize-html postcss web stub (#2389)', () => {
   })
 
   it('gives sanitize-html’s dom-serializer the entities escape module only (#4442)', () => {
-    const serializerDir = path.join(ROOT, 'node_modules', 'sanitize-html', 'node_modules', 'dom-serializer')
-    const serializer = path.join(serializerDir, 'dist', 'index.js')
+    const { serializer, escape: actualEscape } = resolveSanitizeSerializer(path.join(ROOT, 'metro.config.js'))
+    expect(fs.existsSync(serializer)).toBe(true)
+    expect(fs.existsSync(actualEscape)).toBe(true)
     const escape = resolveRequest(ctxFrom(serializer), 'entities', 'web').filePath.replace(/\\/g, '/')
+    expect(escape).toBe(actualEscape.replace(/\\/g, '/'))
     expect(escape).toMatch(/\/node_modules\/entities\/dist\/escape\.js$/)
     expect(resolveRequest(ctxFrom(serializer), 'entities', 'ios').filePath).toBe('ORIG:entities')
     expect(resolveRequest(ctxFrom(path.join(ROOT, 'utils', 'any.ts')), 'entities', 'web').filePath).toBe('ORIG:entities')
@@ -61,6 +65,32 @@ describe('sanitize-html postcss web stub (#2389)', () => {
     const escapeModule = require(escape) as Record<string, unknown>
     expect(names.length).toBeGreaterThan(0)
     for (const name of names) expect(typeof escapeModule[name]).toBe('function')
+  })
+
+
+  it.each([false, true])('resolves the exact installed chain (nested=%s), without matching a different serializer', (nested) => {
+    const directory = makeTempDir('serializer-resolution-')
+    const createPackage = (parent: string, name: string) => {
+      const dir = path.join(parent, 'node_modules', name)
+      fs.mkdirSync(dir, { recursive: true })
+      fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name, main: 'index.js' }))
+      fs.writeFileSync(path.join(dir, 'index.js'), '')
+      return dir
+    }
+    try {
+      const sanitizer = createPackage(directory, 'sanitize-html')
+      const parser = createPackage(nested ? sanitizer : directory, 'htmlparser2')
+      const utils = createPackage(nested ? parser : directory, 'domutils')
+      const serializer = createPackage(nested ? utils : directory, 'dom-serializer')
+      const entities = createPackage(nested ? serializer : directory, 'entities')
+      fs.writeFileSync(path.join(entities, 'escape.js'), '')
+      const resolved = resolveSanitizeSerializer(path.join(directory, 'metro.config.js'))
+      expect(resolved.serializer).toBe(fs.realpathSync(path.join(serializer, 'index.js')))
+      expect(resolved.escape).toBe(fs.realpathSync(path.join(entities, 'escape.js')))
+      expect(isSanitizeSerializerOrigin(resolved.serializer, resolved.serializer)).toBe(true)
+      const unrelated = createPackage(path.join(directory, 'unrelated'), 'dom-serializer')
+      expect(isSanitizeSerializerOrigin(path.join(unrelated, 'index.js'), resolved.serializer)).toBe(false)
+    } finally { removeDir(directory) }
   })
 
   it('stub stays the only thing sanitize-html takes from postcss', () => {

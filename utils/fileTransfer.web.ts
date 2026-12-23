@@ -22,6 +22,18 @@ export function resolveCacheDirectory(pathsFallback = false): string {
   return pathsFallback ? pathsCacheUri() : '';
 }
 
+export async function createDirectoryAsync(_uri: string): Promise<void> {
+  unsupportedOnWeb();
+}
+
+export async function inspectCacheEntry(_uri: string): Promise<{ exists: boolean; isDirectory: boolean; modifiedMs: number | null }> {
+  return unsupportedOnWeb();
+}
+
+export async function listCacheDirectory(_uri: string): Promise<string[]> {
+  return unsupportedOnWeb();
+}
+
 export async function writeAsStringAsync(
   _uri: string,
   _contents: string,

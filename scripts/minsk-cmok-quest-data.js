@@ -19,7 +19,7 @@ module.exports = [
             lng: 27.572961,
             duration_min: 95,
             difficulty: "medium",
-            tags: ["myth","citywalk"],
+            tags: ["first-visit","myth","citywalk"],
             pet_friendly: false,
         },
         storage_key: "quest_minsk_smok_awakened_v3",

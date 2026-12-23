@@ -18,7 +18,7 @@ module.exports = [
             lng: 23.6905,
             duration_min: 120,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'citywalk', 'culture'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'culture'],
             pet_friendly: true,
         },
         storage_key: 'quest_brest_lantern_v1',

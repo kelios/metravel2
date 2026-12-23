@@ -1,7 +1,9 @@
-import { lazy, memo, Suspense, useCallback, useMemo, useState } from 'react'
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native'
+import { lazy, memo, Suspense, useCallback, useMemo, useRef, useState } from 'react'
+import { ActivityIndicator, Platform, StyleSheet, Text, View } from 'react-native'
 
 import { DESIGN_TOKENS } from '@/constants/designSystem'
+import Button from '@/components/ui/Button'
+import Feather from '@expo/vector-icons/Feather'
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme'
 import { formatNumber } from '@/i18n/format'
 import { translate as i18nT } from '@/i18n'
@@ -69,6 +71,13 @@ function AdventGeoTask({ target, xp, onComplete }: Props) {
   const colors = useThemedColors()
   const paper = useAdventPaper()
   const styles = useMemo(() => createStyles(colors, paper), [colors, paper])
+  const centerReader = useRef<(() => { lat: number; lng: number } | null) | null>(null)
+  const [centerReady, setCenterReady] = useState(false)
+  const registerCenterReader = useCallback((reader: (() => { lat: number; lng: number } | null) | null) => {
+    centerReader.current = reader
+    setCenterReady(reader !== null)
+  }, [])
+  const completed = useRef(false)
   const [marker, setMarker] = useState<{ lat: number; lng: number } | null>(null)
   const [result, setResult] = useState<{ hit: boolean; distanceMeters: number; direction: Direction } | null>(null)
   const initialView = useMemo(
@@ -82,13 +91,16 @@ function AdventGeoTask({ target, xp, onComplete }: Props) {
 
   const handleMapPress = useCallback(
     (coords: { lat: number; lng: number }) => {
-      if (result?.hit) return
+      if (completed.current) return
       setMarker(coords)
       const check = checkAdventGeoAnswer(target, coords)
       setResult({ ...check, direction: adventGeoDirection(coords, target) })
-      if (check.hit) onComplete()
+      if (check.hit) {
+        completed.current = true
+        onComplete()
+      }
     },
-    [target, result?.hit, onComplete],
+    [target, onComplete],
   )
 
   return (
@@ -106,12 +118,30 @@ function AdventGeoTask({ target, xp, onComplete }: Props) {
             points={[]}
             initialView={initialView}
             onMapPress={handleMapPress}
+            keyboardCenterLabel={Platform.OS === 'web' ? i18nT('adventStatic:geo.keyboardMapLabel') : undefined}
+            onKeyboardCenterReady={Platform.OS === 'web' ? registerCenterReader : undefined}
             pendingMarker={marker}
             pendingMarkerColor={result?.hit ? paper.gold : colors.primary}
             height={MAP_HEIGHT}
           />
         </Suspense>
+        {Platform.OS === 'web' && centerReady && !result?.hit ? (
+          <View pointerEvents="none" style={styles.centerOverlay} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <Feather name="crosshair" size={28} color={colors.primary} />
+          </View>
+        ) : null}
       </View>
+      {Platform.OS === 'web' && !result?.hit ? (
+        <View style={styles.wrap}>
+          <Text style={styles.loadingText}>{i18nT('adventStatic:geo.keyboardHint')}</Text>
+          <Button variant="outline" label={i18nT('adventStatic:geo.checkCenter')}
+            disabled={!centerReady} testID="advent-geo-check-center"
+            onPress={() => {
+              const coords = centerReader.current?.()
+              if (coords) handleMapPress(coords)
+            }} />
+        </View>
+      ) : null}
       {result?.hit ? (
         <AdventCelebration testID="advent-geo-result" text={i18nT('adventStatic:geo.hit')} xp={xp} />
       ) : result ? (
@@ -132,6 +162,7 @@ const createStyles = (colors: ThemedColors, paper: AdventPaperPalette) =>
     map: { height: MAP_HEIGHT, borderRadius: DESIGN_TOKENS.radii.md, overflow: 'hidden', backgroundColor: colors.backgroundSecondary },
     loading: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: DESIGN_TOKENS.spacing.xs },
     loadingText: { fontSize: 13, color: colors.textMuted },
+    centerOverlay: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
     miss: { fontSize: 14, lineHeight: 20, fontWeight: '700', color: paper.gold },
   })
 

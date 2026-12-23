@@ -272,6 +272,8 @@ interface MapOnboardingProps {
   /** Mobile-web-only behaviour: auto-open on web, wait for the cookie banner. */
   mobileWebCoachmark?: boolean
   suspendAutoOpen?: boolean
+  /** Target place links take priority over automatic teaching only. */
+  skipAutomaticTour?: boolean
 }
 
 export const MapOnboarding: React.FC<MapOnboardingProps> = ({
@@ -280,6 +282,7 @@ export const MapOnboarding: React.FC<MapOnboardingProps> = ({
   layout,
   mobileWebCoachmark: mobileWebCoachmarkProp,
   suspendAutoOpen = false,
+  skipAutomaticTour = false,
 }) => {
   const { width: windowWidth, height: windowHeight } = useWindowDimensions()
   const colors = useThemedColors()
@@ -293,7 +296,7 @@ export const MapOnboarding: React.FC<MapOnboardingProps> = ({
     [resolvedLayout],
   )
   const [currentStep, setCurrentStep] = useState(0)
-  const [visible, setVisible] = useState(false)
+  const [visibility, setVisibility] = useState<'auto' | 'manual' | null>(null)
   const [consentChoicePending, setConsentChoicePending] = useState(isConsentChoicePending)
   const [targetRect, setTargetRect] = useState<TargetRect | null>(null)
   const overlayRef = useRef<ViewInstance>(null)
@@ -313,13 +316,13 @@ export const MapOnboarding: React.FC<MapOnboardingProps> = ({
   const shouldSuspendAutoOpen = Boolean(suspendAutoOpen || (mobileWebCoachmark && consentChoicePending))
   // #2251 — overlays show one at a time (#607, #1008): a manual restart while the
   // cookie banner is open waits for it to close instead of covering it.
-  const shown = visible && !shouldSuspendAutoOpen
+  const shown = visibility !== null && !shouldSuspendAutoOpen && (visibility === 'manual' || !skipAutomaticTour)
 
   // The command belongs to this screen visit, including its deferred mount.
   useEffect(() => registerMapOnboardingRestart((returnFocus) => {
     returnFocusRef.current = returnFocus ?? null
     setCurrentStep(0)
-    setVisible(true)
+    setVisibility('manual')
   }), [])
 
   useEffect(() => {
@@ -342,7 +345,7 @@ export const MapOnboarding: React.FC<MapOnboardingProps> = ({
       clearTimeout(openTimerRef.current)
       openTimerRef.current = null
     }
-    setVisible(false)
+    setVisibility(null)
   }, [mobileWebCoachmark, shouldSuspendAutoOpen])
 
   // #2251 — replay a press made before mount. Declared after the suspend effect:
@@ -352,6 +355,10 @@ export const MapOnboarding: React.FC<MapOnboardingProps> = ({
     consumeMapOnboardingRestart()
   }, [])
 
+  useEffect(() => {
+    if (skipAutomaticTour) setVisibility(current => current === 'auto' ? null : current)
+  }, [skipAutomaticTour])
+
   // Auto-show on first visit for native and mobile web; desktop web stays manual.
   useEffect(() => {
     let cancelled = false
@@ -359,9 +366,9 @@ export const MapOnboarding: React.FC<MapOnboardingProps> = ({
       const completed = await loadOnboardingCompleted()
       if (cancelled || completed) return
       if (IS_WEB && !mobileWebCoachmark) return
-      if (shouldSuspendAutoOpen) return
+      if (shouldSuspendAutoOpen || skipAutomaticTour) return
       openTimerRef.current = setTimeout(() => {
-        if (!cancelled && !(mobileWebCoachmark && isConsentChoicePending())) setVisible(true)
+        if (!cancelled && !(mobileWebCoachmark && isConsentChoicePending())) setVisibility(current => current === 'manual' ? current : 'auto')
       }, ONBOARDING_DELAY_MS)
     })()
     return () => {
@@ -371,7 +378,7 @@ export const MapOnboarding: React.FC<MapOnboardingProps> = ({
         openTimerRef.current = null
       }
     }
-  }, [mobileWebCoachmark, shouldSuspendAutoOpen])
+  }, [mobileWebCoachmark, shouldSuspendAutoOpen, skipAutomaticTour])
 
   // Публикуем факт открытого онбординга тем же DOM-сигналом, что и cookie-баннер
   // (`data-consent-banner-open`): MapScreen прячет гео-баннер, пока модалка висит,
@@ -449,7 +456,7 @@ export const MapOnboarding: React.FC<MapOnboardingProps> = ({
 
   const handleComplete = useCallback(() => {
     saveOnboardingCompleted()
-    setVisible(false)
+    setVisibility(null)
     // На native будим Leaflet: пока онбординг висел поверх карты при первом открытии
     // на чистой установке, WebView не дозапросил тайлы под текущий вью (см. F-17b в Map.ios).
     if (!IS_WEB) DeviceEventEmitter.emit('metravel:map-layout-invalidate')

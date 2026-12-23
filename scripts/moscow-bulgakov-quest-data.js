@@ -16,7 +16,7 @@ module.exports = [
             lng: 37.5928,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['story', 'history', 'citywalk', 'architecture', 'culture', 'sculpture', 'mystic'],
+            tags: ['for-locals', 'story', 'history', 'citywalk', 'architecture', 'culture', 'sculpture', 'mystic'],
         },
         storage_key: 'quest_moscow_bulgakov_patriarch_ponds_v1',
         intro: {

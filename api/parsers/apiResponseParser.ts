@@ -73,20 +73,10 @@ export const coerceBoolean = (value: unknown): boolean => {
  * Extract HTTP status from an unknown error object.
  * Works with ApiError, fetch errors, and plain objects with `.status`.
  */
-export const getErrorStatus = (error: unknown): number | null => {
-    if (!error || typeof error !== 'object') return null;
-    const rec = error as Record<string, unknown>;
-    const rawStatus = rec.status ??
-        (rec.response && typeof rec.response === 'object'
-            ? (rec.response as Record<string, unknown>).status
-            : undefined);
-    const status = Number(rawStatus);
-    return Number.isFinite(status) ? status : null;
-};
+export { parseHttpStatus as getErrorStatus } from '@/utils/transportErrors';
 
 /**
  * Check if an error is an AbortError (from fetch signal cancellation).
  */
-export const isAbortError = (error: unknown): boolean =>
-    !!error && typeof error === 'object' && (error as { name?: unknown }).name === 'AbortError';
+export { isTransportCancellation as isAbortError } from '@/utils/transportErrors';
 

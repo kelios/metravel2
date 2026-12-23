@@ -19,7 +19,7 @@ module.exports = [
             lng: 27.572669,
             duration_min: 150,
             difficulty: "easy",
-            tags: ["park","legend","history","mystery","citywalk"],
+            tags: ["for-locals","park","legend","history","mystery","citywalk"],
             pet_friendly: true,
         },
         storage_key: "quest_minsk_loshitsa_v1",

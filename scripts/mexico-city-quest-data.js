@@ -12,7 +12,7 @@ module.exports = [
       lng: -99.13387,
       duration_min: 150,
       difficulty: 'easy',
-      tags: ['history', 'legend', 'story', 'citywalk', 'public-walk', 'sculpture', 'architecture', 'urbanism', 'unesco', 'food'],
+      tags: ['for-locals', 'history', 'legend', 'story', 'citywalk', 'public-walk', 'sculpture', 'architecture', 'urbanism', 'unesco', 'food'],
       pet_friendly: true,
     },
     storage_key: 'quest_mexico_city_wandering_statues_v1',

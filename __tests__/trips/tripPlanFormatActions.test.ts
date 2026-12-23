@@ -208,3 +208,25 @@ describe('applyTripPlanFormat — находки ревью #2072', () => {
     expect(applyTripPlanFormat('_кафе_', sel(2, 4), 'italic').value).toBe('кафе');
   });
 });
+
+describe('shared trip line grammar', () => {
+  it.each([
+    ['# Section', 'section', 'heading'],
+    ['## Day', 'day', 'heading'],
+    ['  ### Day', 'day', 'heading'],
+    ['\t• item', 'bullet', 'bullet'],
+    ['  2) item', 'bullet', 'ordered'],
+  ] as const)('handles the same source marker in renderer and editor: %s', (source, rendered, action) => {
+    expect(parseTripPlanRichText(source)[0].kind).toBe(rendered);
+    const removed = applyTripPlanFormat(source, sel(source.length), action);
+    expect(removed.value).toBe(source.replace(/^(\s*)(?:#{1,3}|[-•*]|\d{1,3}[.)])\s+/, '$1'));
+    expect(removed.selection.start).toBe(removed.value.length);
+    const again = applyTripPlanFormat(removed.value, removed.selection, action);
+    expect(again.selection.start).toBe(again.value.length);
+    expect(parseTripPlanRichText(again.value)[0].kind).toBe(action === 'heading' ? 'day' : 'bullet');
+  });
+
+  it.each(['#', '#### malformed', '1000. item', '*italic*', '  '])('preserves non-prefix grammar %s', source => {
+    expect(parseTripPlanRichText(source)[0].kind).toBe(source.trim() ? 'text' : 'blank');
+  });
+});

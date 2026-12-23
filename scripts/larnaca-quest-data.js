@@ -16,7 +16,7 @@ module.exports = [
             lng: 33.6365,
             duration_min: 110,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'citywalk', 'religion', 'pilgrimage', 'sea', 'sculpture', 'castle', 'architecture', 'food'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'religion', 'pilgrimage', 'sea', 'sculpture', 'castle', 'architecture', 'food'],
         },
         storage_key: 'quest_larnaca_saint_lazarus_v1',
         intro: {

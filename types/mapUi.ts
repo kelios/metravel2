@@ -1,3 +1,4 @@
+import type { WeatherProvenanceReader } from '@/utils/mapWeatherProvenance';
 /** Отступы подгонки кадра: верх-лево, низ-право и потолок доли стороны контейнера. */
 export type MapFitPadding = {
   topLeft: readonly [number, number];
@@ -33,6 +34,7 @@ export type MapUiApi = {
   setBaseLayer: (id: string) => void;
   setOverlayEnabled: (id: string, enabled: boolean) => void;
   setOsmPoiCategories?: (categories: string[]) => void;
+  weatherProvenance?: WeatherProvenanceReader;
   capabilities?: {
     canCenterOnUser: boolean;
     canFitToResults: boolean;

@@ -38,7 +38,8 @@ const REGISTRY_MARKER = 'Deferred loading registry (web)'
 // каком триггере оно ждёт — там же.
 const APPROVED_DEFERRED_LOADING = Object.freeze({
   // механизм
-  'hooks/useProgressiveLoading.ts': 1,
+  'hooks/useProgressiveLoading.ts': 0, // policy and observer reference; construction moved into pool
+  'utils/progressiveObserverPool.ts': 1,
   // секции и их данные
   'components/home/Home.tsx': 10,
   'components/quests/QuestNextStepSection.tsx': 1,

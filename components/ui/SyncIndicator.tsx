@@ -7,6 +7,7 @@ import { useNativeBottomOverlayInset } from '@/components/layout/useNativeBottom
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { useThemedColors } from '@/hooks/useTheme';
 import { useNetworkStatus } from '@/hooks/useNetworkStatus';
+import { requestNativeNetworkRefresh, type NativeNetworkRefreshResult } from '@/utils/nativeQueryOnlineListener';
 import { translate as i18nT } from '@/i18n'
 
 
@@ -25,7 +26,8 @@ export function SyncIndicator() {
 }
 
 function SyncIndicatorNative() {
-  const { isConnected } = useNetworkStatus();
+  const networkStatus = useNetworkStatus();
+  const isConnected = networkStatus.isConnected && networkStatus.isInternetReachable !== false;
   const [visible, setVisible] = useState(false);
   const wasOfflineRef = useRef(false);
   const translateY = useSharedValue(60);
@@ -74,6 +76,28 @@ function SyncIndicatorBanner({ isConnected, translateY }: {
   const { register, release } = useNativeScrollNoticeReserve();
   const [layerHeight, setLayerHeight] = useState<number | null>(null);
   const [bannerTop, setBannerTop] = useState<number | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [checkResult, setCheckResult] = useState<NativeNetworkRefreshResult | null>(null);
+  const checkInFlight = useRef(false);
+  const mounted = useRef(true);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  useEffect(() => { if (isConnected) setCheckResult(null); }, [isConnected]);
+  const checkConnection = async () => {
+    if (checkInFlight.current) return;
+    checkInFlight.current = true;
+    setChecking(true);
+    setCheckResult(null);
+    try {
+      const result = await requestNativeNetworkRefresh();
+      if (mounted.current) setCheckResult(result);
+    } catch {
+      if (mounted.current) setCheckResult('unavailable');
+    } finally {
+      checkInFlight.current = false;
+      if (mounted.current) setChecking(false);
+    }
+  };
+  const checkLabel = i18nT(checking ? 'offline:checkingConnection' : 'offline:checkConnection');
   const onLayerLayout = useCallback((event: LayoutChangeEvent) => {
     measureLayer();
     setLayerHeight(event.nativeEvent.layout.height);
@@ -115,22 +139,24 @@ function SyncIndicatorBanner({ isConnected, translateY }: {
         animatedStyle,
         { backgroundColor: colors.info, bottom: reserve + DESIGN_TOKENS.spacing.xs },
       ]}
-      accessibilityRole="alert"
-      accessibilityLabel={isConnected
-        ? i18nT('shared:components.ui.SyncIndicator.sinhronizatsiya_dannyh_b1e3ca28')
-        : i18nT('offline:offlineBanner')}
+      testID="sync-indicator-banner"
     >
-      <View pointerEvents="box-none" style={styles.content}>
+      <View pointerEvents="box-none" style={[styles.content, !isConnected && styles.offlineContent]}>
         {isConnected ? <ActivityIndicator size="small" color={colors.textInverse} /> : null}
         <Text
+          accessibilityRole="alert"
+          accessibilityLabel={isConnected
+            ? i18nT('shared:components.ui.SyncIndicator.sinhronizatsiya_dannyh_b1e3ca28')
+            : i18nT('offline:offlineBanner')}
           numberOfLines={2}
-          style={[styles.text, { color: colors.textInverse }]}
+          style={[styles.text, !isConnected && styles.offlineText, { color: colors.textInverse }]}
         >
           {isConnected
             ? i18nT('shared:components.ui.SyncIndicator.sinhronizatsiya_dannyh_80179835')
             : i18nT('offline:offlineBanner')}
         </Text>
         {!isConnected ? (
+          <View pointerEvents="box-none" style={styles.actions}>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={i18nT('offline:openSaved')}
@@ -138,14 +164,29 @@ function SyncIndicatorBanner({ isConnected, translateY }: {
             style={[styles.action, { borderColor: colors.textInverse }]}
           >
             <Text
-              numberOfLines={1}
               style={[styles.actionText, { color: colors.textInverse }]}
             >
               {i18nT('offline:openSaved')}
             </Text>
           </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={checkLabel}
+            accessibilityState={{ disabled: checking, busy: checking }}
+            disabled={checking}
+            onPress={() => void checkConnection()}
+            style={[styles.action, { borderColor: colors.textInverse }]}
+          >
+            <Text style={[styles.actionText, { color: colors.textInverse }]}>{checkLabel}</Text>
+          </Pressable>
+          </View>
         ) : null}
       </View>
+      {!isConnected && checkResult && checkResult !== 'online' && !checking ? (
+        <Text accessibilityRole="alert" style={[styles.feedback, { color: colors.textInverse }]}>
+          {i18nT(checkResult === 'offline' ? 'offline:connectionStillOffline' : 'offline:connectionCheckFailed')}
+        </Text>
+      ) : null}
     </Animated.View>
     </View>
   );
@@ -170,6 +211,10 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 8,
   },
+  offlineContent: { flexDirection: 'column', alignItems: 'flex-start' },
+  offlineText: { flex: 0 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, maxWidth: '100%' },
+  feedback: { marginTop: 4, fontSize: 13 },
   text: {
     flex: 1,
     flexShrink: 1,
@@ -180,7 +225,8 @@ const styles = StyleSheet.create({
   },
   action: {
     minHeight: 44,
-    flexShrink: 0,
+    flexShrink: 1,
+    maxWidth: '100%',
     justifyContent: 'center',
     borderWidth: 1,
     borderRadius: DESIGN_TOKENS.radii.pill,

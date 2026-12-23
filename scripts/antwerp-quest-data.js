@@ -14,7 +14,7 @@ module.exports = [
             lng: 4.4025,
             duration_min: 210,
             difficulty: 'easy',
-            tags: ['citywalk', 'legend', 'history', 'art', 'architecture', 'culture', 'unesco', 'river', 'food'],
+            tags: ['first-visit', 'citywalk', 'legend', 'history', 'art', 'architecture', 'culture', 'unesco', 'river', 'food'],
             pet_friendly: true,
         },
         storage_key: 'quest_antwerp_thrown_hand_v1',

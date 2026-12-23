@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useMemo } from 'react';
 import { Platform } from 'react-native';
 import { usePathname } from 'expo-router';
 
@@ -19,6 +19,7 @@ import { useMapFilters } from '@/hooks/map/useMapFilters';
 import { useMapPanelState, useMapResponsive } from '@/hooks/map/useMapPanelState';
 import { useMapOverlays } from '@/hooks/map/useMapOverlays';
 import { useMapPlaceRequests } from '@/hooks/map/useMapPlaceRequests';
+import { decodeMapFocusIntent, useMapFocusIntent } from '@/hooks/map/mapFocusIntent';
 import { useMapUrlAnchors } from '@/hooks/map/useMapUrlAnchors';
 import { useMapFiltersPanelProps } from '@/hooks/map/useMapFiltersPanelProps';
 import { useMapAnalytics } from '@/hooks/map/useMapAnalytics';
@@ -42,10 +43,12 @@ export function useMapScreenController() {
   const {
     initialCategories,
     initialRadius,
+    initialRadiusToken,
     initialSearchQuery,
     urlCoordinates,
     urlSelectedPlace,
     shouldFocusUrlPlace,
+    hasTargetedPlaceLink,
     placeRequestId,
   } = useMapUrlAnchors();
 
@@ -86,7 +89,7 @@ export function useMapScreenController() {
     filterValues,
     handleFilterChangeForPanel,
     resetFilters: resetFiltersBase,
-  } = useMapFilters({ initialCategories, initialRadius, initialSearchQuery, syncIncomingUrl: urlSyncEnabled });
+  } = useMapFilters({ initialCategories, initialRadius, initialRadiusToken, initialSearchQuery, syncIncomingUrl: urlSyncEnabled });
 
   const canonical = buildCanonicalUrl(pathname || '/map');
   const placeRequests = useMapPlaceRequests(isFocused, placeRequestId);
@@ -150,12 +153,14 @@ export function useMapScreenController() {
     routingError,
     buildRouteToStable,
     focusPlaceStable,
+    focusUrlPlace,
     canSearchThisArea,
     handleSearchThisArea,
     allTravelsData,
     travelsData,
     total,
     totalScope,
+    categoryFacets,
     loading,
     isFetching,
     isPlaceholderData,
@@ -190,35 +195,12 @@ export function useMapScreenController() {
   // открыта. Поэтому один раз после готовности карты и первой загрузки маркеров
   // открываем вкладку «Места» и фокусируем точку (зум 16 + попап на web,
   // нижняя карточка места на mobile — оба пути внутри focusPlaceStable).
-  const urlPlaceFocusedRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (!shouldFocusUrlPlace || !urlSelectedPlace) {
-      urlPlaceFocusedRef.current = null;
-      return;
-    }
-    const targetKey = JSON.stringify([urlSelectedPlace.urlPopupKey, urlSelectedPlace.coord, urlSelectedPlace.urlTravel]);
-    if (urlPlaceFocusedRef.current === targetKey) return;
-    if (!isFocused || !mapReady || !mapUiApi || invitation) return;
-    if (loading) return;
-
-    urlPlaceFocusedRef.current = targetKey;
-    selectTravelsTab();
-    if (urlSelectedPlace.urlPopupKey) {
-      focusPlaceStable(urlSelectedPlace as never, urlSelectedPlace.urlPopupKey);
-    } else {
-      focusPlaceStable(urlSelectedPlace as never);
-    }
-  }, [
-    focusPlaceStable,
-    invitation,
-    isFocused,
-    loading,
-    mapReady,
-    mapUiApi,
-    selectTravelsTab,
-    shouldFocusUrlPlace,
-    urlSelectedPlace,
-  ]);
+  const focusIntent = useMemo(
+    () => decodeMapFocusIntent(urlSelectedPlace, shouldFocusUrlPlace),
+    [urlSelectedPlace, shouldFocusUrlPlace],
+  );
+  useMapFocusIntent(focusIntent, isFocused && !invitation, Boolean(mapReady && mapUiApi && !loading), mapUiApi,
+    focusUrlPlace, selectTravelsTab);
 
   // Счётчик мест в боковом меню — `total` из useMapTravels: серверный total по всей
   // выдаче радиуса (поиск и чип типа места уже учтены бэкендом), а при клиентском
@@ -345,6 +327,7 @@ export function useMapScreenController() {
     travelsData,
     travelsCount,
     resultsTotalScope: totalScope,
+    categoryFacets,
     placeSearch,
     routeSearch,
     selectDepartureCity: selectCity,
@@ -370,6 +353,7 @@ export function useMapScreenController() {
     themedColors,
     styles,
     mapReady,
+    hasTargetedPlaceLink,
 
     // Map
     mapPanelProps: screenMapPanelProps,
@@ -451,6 +435,7 @@ export function useMapScreenController() {
     themedColors,
     styles,
     mapReady,
+    hasTargetedPlaceLink,
     screenMapPanelProps,
     placeRequests,
     rightPanelTab,

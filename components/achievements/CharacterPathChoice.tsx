@@ -32,14 +32,8 @@ function CharacterPathChoice({ options, testID, style }: Props) {
   const { mutate, isPending, variables } = useChooseCharacterPath();
   const styles = useMemo(() => getStyles(colors), [colors]);
 
-  // Домен теперь несёт ВСЕ ветки (в т.ч. заблокированные с lockedReason) — пикер
-  // выбора по-прежнему показывает только выбираемые, поведение UI не меняется.
-  const selectable = useMemo(
-    () => options.filter((o) => o.canSelect),
-    [options],
-  );
-
-  if (selectable.length === 0) return null;
+  // Keep the domain's locked branches visible with their actual disabled state.
+  if (options.length === 0) return null;
 
   return (
     <View style={[styles.wrap, style]} testID={testID}>
@@ -51,12 +45,20 @@ function CharacterPathChoice({ options, testID, style }: Props) {
       <View style={styles.options}>
         {options.map((opt) => {
           const pending = isPending && variables?.pathSlug === opt.slug;
+          const disabled = isPending || !opt.canSelect;
+          const level = /^Unlocks at level (\d+)$/.exec(opt.lockedReason ?? '')?.[1];
+          const locked = opt.canSelect ? '' : level
+            ? i18nT('common:achievementPath.unlockLevel', { level })
+            : i18nT('common:achievementPath.locked');
           return (
             <Pressable
               key={opt.slug}
-              style={[styles.option, pending && styles.optionPending]}
-              disabled={isPending}
-              onPress={() => mutate({ pathSlug: opt.slug })}
+              style={[styles.option, disabled && styles.optionPending]}
+              disabled={disabled}
+              onPress={() => { if (!disabled) mutate({ pathSlug: opt.slug }); }}
+              accessibilityState={{ disabled, busy: Boolean(pending) }}
+              accessibilityHint={locked || undefined}
+              testID={`character-path-${opt.slug}`}
               accessibilityRole="button"
               accessibilityLabel={i18nT('achievements:components.achievements.CharacterPathChoice.vybrat_put_value1_value2_e51e700a', { value1: opt.name, value2: opt.description })}
             >
@@ -64,9 +66,10 @@ function CharacterPathChoice({ options, testID, style }: Props) {
               <View style={styles.optionBody}>
                 <Text style={styles.optionName}>{opt.name}</Text>
                 <Text style={styles.optionDesc}>{opt.description}</Text>
+                {locked ? <Text style={styles.optionDesc}>{locked}</Text> : null}
               </View>
               <Feather
-                name={pending ? 'loader' : 'chevron-right'}
+                name={pending ? 'loader' : !opt.canSelect ? 'lock' : 'chevron-right'}
                 size={18}
                 color={colors.primaryDark}
               />

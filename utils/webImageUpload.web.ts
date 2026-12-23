@@ -1,12 +1,6 @@
 import { translate as i18nT } from '@/i18n'
-const HEIC_MIME_TYPES = new Set([
-  'image/heic',
-  'image/heif',
-  'image/heic-sequence',
-  'image/heif-sequence',
-]);
-
-const HEIC_EXTENSIONS = ['.heic', '.heif', '.heics', '.heifs'];
+import { isHeicLikeFile } from './heicLikeFile';
+export { isHeicLikeFile } from './heicLikeFile';
 
 // #1164: 2500 = `PRINT_IMAGE_MAX_SIZE` бэкенда, самая большая сторона, которую он
 // реально хранит. Прежние 2560 не были согласованы ни с одним серверным значением:
@@ -49,13 +43,7 @@ function canUseCanvasCompression(): boolean {
   );
 }
 
-export function isHeicLikeFile(file: File): boolean {
-  const normalizedType = String(file?.type || '').trim().toLowerCase();
-  if (HEIC_MIME_TYPES.has(normalizedType)) return true;
 
-  const normalizedName = String(file?.name || '').trim().toLowerCase();
-  return HEIC_EXTENSIONS.some((extension) => normalizedName.endsWith(extension));
-}
 
 // Бросается, когда HEIC не удалось преобразовать в JPEG в браузере.
 // Раньше на этом месте молча возвращался исходный .HEIC, который бэкенд

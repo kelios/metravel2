@@ -21,7 +21,7 @@ module.exports = [
             lng: 25.302235,
             duration_min: 90,
             difficulty: "easy",
-            tags: ["castle", "history", "citywalk", "story"],
+            tags: ["first-visit", "castle", "history", "citywalk"],
             pet_friendly: true,
         },
         storage_key: "quest_lida_castle_v1",

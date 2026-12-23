@@ -45,7 +45,7 @@ const KINDS: ArticleDraftKind[] = ['title', 'lead', 'meta']
 function AuthorAssistantPanel({ text, onInsert, testID = 'author-assistant-panel' }: AuthorAssistantPanelProps) {
   const colors = useThemedColors()
   const styles = useMemo(() => createAuthorAssistantStyles(colors), [colors])
-  const { state, suggest: requestVariants, loading } = useAuthorDraft(text)
+  const { state, suggest: requestVariants, loading, variantRevision, canApply } = useAuthorDraft(text)
   const [insertedKind, setInsertedKind] = useState<ArticleDraftKind | null>(null)
   // Панель запрашивает только виды статьи, поэтому `kind` состояния — один из них.
   const stateKind = 'kind' in state ? (state.kind as ArticleDraftKind) : null
@@ -63,10 +63,11 @@ function AuthorAssistantPanel({ text, onInsert, testID = 'author-assistant-panel
 
   const insert = useCallback(
     (kind: ArticleDraftKind, variant: string) => {
+      if(!canApply(variantRevision))return
       onInsert(kind, variant)
       setInsertedKind(kind)
     },
-    [onInsert],
+    [onInsert,canApply,variantRevision],
   )
 
   return (
@@ -108,6 +109,10 @@ function AuthorAssistantPanel({ text, onInsert, testID = 'author-assistant-panel
         <Text style={styles.hint} testID="author-assistant-loading">
           {i18nT('aiAssistStatic:author.loading')}
         </Text>
+      ) : null}
+
+      {state.status === 'stale' ? (
+        <Text style={styles.hint} testID="author-assistant-stale">{i18nT('aiAssistStatic:author.stale')}</Text>
       ) : null}
 
       {state.status === 'limit' ? (

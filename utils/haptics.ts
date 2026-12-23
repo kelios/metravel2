@@ -3,12 +3,14 @@
 // Обёртка для тактильной обратной связи на native.
 // На web или если expo-haptics недоступен — no-op.
 import { Platform } from 'react-native';
+import { deviceHapticPreference } from './hapticPreference';
 
 type ImpactStyle = 'light' | 'medium' | 'heavy';
 
-let HapticsModule: any = null;
+let HapticsModule: typeof import('expo-haptics') | null = null;
 
 if (Platform.OS !== 'web') {
+  void deviceHapticPreference.load();
   try {
     // Динамический require — не ломает web бандл
     HapticsModule = require('expo-haptics');
@@ -22,7 +24,7 @@ if (Platform.OS !== 'web') {
  * На web — no-op.
  */
 export function hapticImpact(style: ImpactStyle = 'light'): void {
-  if (!HapticsModule) return;
+  if (Platform.OS === 'web' || !HapticsModule || !deviceHapticPreference.isEnabled()) return;
   try {
     const impactStyle =
       style === 'heavy'
@@ -31,7 +33,7 @@ export function hapticImpact(style: ImpactStyle = 'light'): void {
           ? HapticsModule.ImpactFeedbackStyle?.Medium
           : HapticsModule.ImpactFeedbackStyle?.Light;
     if (impactStyle != null) {
-      HapticsModule.impactAsync(impactStyle);
+      void Promise.resolve(HapticsModule.impactAsync(impactStyle)).catch(() => undefined);
     }
   } catch {
     // silently ignore
@@ -42,7 +44,7 @@ export function hapticImpact(style: ImpactStyle = 'light'): void {
  * Тактильный «успех» / «предупреждение» / «ошибка».
  */
 export function hapticNotification(type: 'success' | 'warning' | 'error' = 'success'): void {
-  if (!HapticsModule) return;
+  if (Platform.OS === 'web' || !HapticsModule || !deviceHapticPreference.isEnabled()) return;
   try {
     const notificationType =
       type === 'error'
@@ -51,7 +53,7 @@ export function hapticNotification(type: 'success' | 'warning' | 'error' = 'succ
           ? HapticsModule.NotificationFeedbackType?.Warning
           : HapticsModule.NotificationFeedbackType?.Success;
     if (notificationType != null) {
-      HapticsModule.notificationAsync(notificationType);
+      void Promise.resolve(HapticsModule.notificationAsync(notificationType)).catch(() => undefined);
     }
   } catch {
     // silently ignore
@@ -62,9 +64,9 @@ export function hapticNotification(type: 'success' | 'warning' | 'error' = 'succ
  * Тактильный отклик выбора (selection tap).
  */
 export function hapticSelection(): void {
-  if (!HapticsModule) return;
+  if (Platform.OS === 'web' || !HapticsModule || !deviceHapticPreference.isEnabled()) return;
   try {
-    HapticsModule.selectionAsync();
+    void Promise.resolve(HapticsModule.selectionAsync()).catch(() => undefined);
   } catch {
     // silently ignore
   }

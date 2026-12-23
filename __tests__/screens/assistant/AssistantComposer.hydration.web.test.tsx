@@ -24,6 +24,8 @@ let createRoot: typeof import('react-dom/client').createRoot
 let renderToString: typeof import('react-dom/server').renderToString
 let AssistantComposer: React.ComponentType<Record<string, unknown>>
 let rememberPrehydrationInput: (testID: string) => void
+let beginPrehydrationInputTransaction: typeof import('@/utils/prehydrationInputTransaction').beginPrehydrationInputTransaction
+let observePrehydrationRoute: typeof import('@/utils/prehydrationInputTransaction').observePrehydrationRoute
 let ASSISTANT_INPUT_TEST_ID: string
 let composerProps: Record<string, unknown>
 
@@ -40,6 +42,7 @@ beforeAll(() => {
   ;({ renderToString } = require('react-dom/server.node'))
   ;({ AssistantComposer } = require('@/components/screens/assistant/AssistantComposer'))
   ;({ rememberPrehydrationInput } = require('@/hooks/usePrehydrationInputValue'))
+  ;({ beginPrehydrationInputTransaction, observePrehydrationRoute } = require('@/utils/prehydrationInputTransaction'))
   ;({ ASSISTANT_INPUT_TEST_ID } = require('@/utils/aiAssistantConfig'))
   const { createAssistantStyles } = require('@/components/screens/assistant/assistantStyles')
   const colors = require('@/hooks/useTheme').getThemedColors(false)
@@ -97,6 +100,7 @@ async function mount({ typed, outcome }: { typed: string; outcome: Outcome }) {
   let staticInput: HTMLTextAreaElement | null = null
   if (outcome !== 'client') {
     container.innerHTML = renderToString(createElement(Owner))
+    beginPrehydrationInputTransaction(container, '/assistant')
     staticInput = container.querySelector<HTMLTextAreaElement>(INPUT)
     // Посетитель печатает в статической разметке: скриптов ещё нет, событий никто не слушает.
     if (staticInput && typed) staticInput.value = typed
@@ -183,4 +187,72 @@ describe('AssistantComposer: ввод до гидрации (#3346)', () => {
       await second.cleanup()
     }
   })
+})
+
+it('abandoned lazy hydration cannot feed old static input to a later committed assistant route', async () => {
+  const original = owner({ drafts: [], sent: [] })
+  const container = document.createElement('div')
+  document.body.appendChild(container)
+  container.innerHTML = renderToString(createElement(original))
+  const oldInput = container.querySelector<HTMLTextAreaElement>(INPUT)!
+  oldInput.value = TYPED
+  beginPrehydrationInputTransaction(container, '/assistant')
+  rememberPrehydrationInput(ASSISTANT_INPUT_TEST_ID)
+  // Abandoned lazy branch has captured old input, but never mounted a composer.
+  container.replaceChildren()
+  const probe: Probe = { drafts: [], sent: [] }
+  const LaterOwner = owner(probe)
+  function CommittedRoute({ path }: { path: string }) {
+    useEffect(() => { observePrehydrationRoute(path) }, [path])
+    return path === '/assistant' ? createElement(LaterOwner) : createElement('div', null, 'Other route')
+  }
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(createElement(CommittedRoute, { path: '/other' })))
+    await act(async () => root.render(createElement(CommittedRoute, { path: '/assistant' })))
+    expect(container.querySelector<HTMLTextAreaElement>(INPUT)?.value).toBe('')
+    expect(probe.drafts).toEqual([])
+    expect(oldInput.value).toBe(TYPED)
+  } finally { await act(async () => root.unmount()); container.remove() }
+})
+
+it('document bootstrap captures actual initial static root only when Expo hydration is enabled', () => {
+  const { initializeDocumentPrehydrationInputTransaction, consumePrehydrationInput, discardPrehydrationInputTransaction } =
+    require('@/utils/prehydrationInputTransaction') as typeof import('@/utils/prehydrationInputTransaction')
+  const host = globalThis as typeof globalThis & { __EXPO_ROUTER_HYDRATE__?: boolean }
+  const oldFlag = host.__EXPO_ROUTER_HYDRATE__
+  const oldPath = window.location.pathname + window.location.search + window.location.hash
+  const container = document.createElement('div')
+  container.id = 'root'
+  container.innerHTML = '<textarea data-testid="assistant-input"></textarea>'
+  document.body.appendChild(container)
+  try {
+    const input = container.querySelector('textarea')!
+    input.value = TYPED
+    window.history.replaceState(null, '', '/not-assistant')
+    host.__EXPO_ROUTER_HYDRATE__ = true
+    initializeDocumentPrehydrationInputTransaction()
+    rememberPrehydrationInput(ASSISTANT_INPUT_TEST_ID)
+    expect(consumePrehydrationInput(ASSISTANT_INPUT_TEST_ID)).toBe('')
+    window.history.replaceState(null, '', '/assistant/')
+    initializeDocumentPrehydrationInputTransaction()
+    // Reinitializing with hydration disabled invalidates a prior pending input.
+    host.__EXPO_ROUTER_HYDRATE__ = false
+    initializeDocumentPrehydrationInputTransaction()
+    rememberPrehydrationInput(ASSISTANT_INPUT_TEST_ID)
+    expect(consumePrehydrationInput(ASSISTANT_INPUT_TEST_ID)).toBe('')
+    host.__EXPO_ROUTER_HYDRATE__ = true
+    initializeDocumentPrehydrationInputTransaction()
+    container.innerHTML = '<textarea data-testid="assistant-input">Later client text</textarea>'
+    rememberPrehydrationInput(ASSISTANT_INPUT_TEST_ID)
+    expect(consumePrehydrationInput(ASSISTANT_INPUT_TEST_ID)).toBe(TYPED)
+    rememberPrehydrationInput(ASSISTANT_INPUT_TEST_ID)
+    expect(consumePrehydrationInput(ASSISTANT_INPUT_TEST_ID)).toBe('')
+  } finally {
+    discardPrehydrationInputTransaction()
+    container.remove()
+    window.history.replaceState(null, '', oldPath)
+    if (oldFlag === undefined) delete host.__EXPO_ROUTER_HYDRATE__
+    else host.__EXPO_ROUTER_HYDRATE__ = oldFlag
+  }
 })

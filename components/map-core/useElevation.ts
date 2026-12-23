@@ -2,6 +2,7 @@
 // C4.1: Extracted elevation logic from RoutingMachine.tsx
 import { useEffect, useRef } from 'react';
 import type { TransportMode } from './types';
+import { buildOpenMeteoElevationQuery, requestOpenMeteoElevation } from '@/utils/openMeteoElevation';
 
 // ---------------------------------------------------------------------------
 // Constants & cache
@@ -70,7 +71,7 @@ const sampleIndices = (total: number, maxSamples: number): number[] => {
   return Array.from(new Set(out)).sort((a, b) => a - b);
 };
 
-const computeElevationGainLoss = (elevations: number[]) => {
+const computeElevationGainLoss = (elevations: readonly number[]) => {
   let gain = 0;
   let loss = 0;
   const noiseThresholdMeters = 3;
@@ -129,6 +130,8 @@ export const useElevation = (
   const { coords, transportMode, enabled, coordsKey } = options;
   const onResultRef = useRef(onResult);
   onResultRef.current = onResult;
+  const inputsRef = useRef({ enabled, transportMode, coordsKey });
+  inputsRef.current = { enabled, transportMode, coordsKey };
 
   // Reset elevation for car mode
   useEffect(() => {
@@ -163,20 +166,15 @@ export const useElevation = (
 
     if (sampled.length < 2) return;
 
-    const latitudes = sampled.map((p) => Number(p[1]).toFixed(5)).join(',');
-    const longitudes = sampled.map((p) => Number(p[0]).toFixed(5)).join(',');
-
-    const cacheKey = `${transportMode}:${latitudes}:${longitudes}`;
+    const rawQuery = buildOpenMeteoElevationQuery(sampled.map(([lng, lat]) => [lat, lng]));
+    if (!rawQuery) return;
+    // Derived samples also belong to the exact original index layout. Raw
+    // provider results are deliberately shared by coordinate sequence only.
+    const cacheKey = `${transportMode}:${coords.length}:${sampledIndices.join(',')}:${rawQuery.key}`;
     const cached = elevationCacheGet(cacheKey);
     if (cached) {
       try {
-        // Индексы замеров привязаны к длине геометрии, на которой их считали:
-        // при чужой длине отдаём только набор/сброс, без профиля.
-        onResultRef.current(
-          cached.gain,
-          cached.loss,
-          cached.total === coords.length ? cached.samples : null,
-        );
+        onResultRef.current(cached.gain, cached.loss, cached.samples);
       } catch {
         // noop
       }
@@ -190,30 +188,28 @@ export const useElevation = (
       // noop
     }
 
-    const now = Date.now();
-    if (now < elevationNextAllowedAtMs) return;
-    if (now - elevationLastAttemptAtMs < ELEVATION_MIN_INTERVAL_MS) return;
-    elevationLastAttemptAtMs = now;
-
     const abortController = new AbortController();
     let cancelled = false;
+    const current = () => !cancelled && inputsRef.current.enabled && inputsRef.current.transportMode === transportMode && inputsRef.current.coordsKey === coordsKey;
 
     const fetchElevations = async () => {
       try {
-        const url = `https://api.open-meteo.com/v1/elevation?latitude=${latitudes}&longitude=${longitudes}`;
-        const res = await fetch(url, { signal: abortController.signal });
-        if (cancelled) return;
-        if (res.status === 429) {
+        const result = await requestOpenMeteoElevation(rawQuery, {
+          signal: abortController.signal,
+          allowNewRequest: () => {
+            const now = Date.now();
+            if (now < elevationNextAllowedAtMs || now - elevationLastAttemptAtMs < ELEVATION_MIN_INTERVAL_MS) return false;
+            elevationLastAttemptAtMs = now;
+            return true;
+          },
+        });
+        if (!current()) return;
+        if (result.kind === 'rate-limited') {
           elevationNextAllowedAtMs = Date.now() + ELEVATION_429_COOLDOWN_MS;
           return;
         }
-        if (!res.ok) return;
-        const data = await res.json().catch(() => null);
-        if (cancelled) return;
-        const elevations = (data as any)?.elevation;
-        if (!Array.isArray(elevations) || elevations.length < 2) return;
-
-        const numericElevations = elevations.map((x: any) => Number(x));
+        if (result.kind !== 'ready') return;
+        const numericElevations = result.elevations;
         const stats = computeElevationGainLoss(numericElevations);
         // `sampled` собран из `indices` тем же фильтром, поэтому i-й ответ
         // Open-Meteo принадлежит i-й уцелевшей точке, а не i-му индексу.
@@ -225,7 +221,7 @@ export const useElevation = (
         }
         // Cache even if stale; but only emit to the (possibly unmounted) callback when current.
         elevationCacheSet(cacheKey, { ...stats, total: coords.length, samples });
-        if (cancelled) return;
+        if (!current()) return;
         try {
           onResultRef.current(stats.gain, stats.loss, samples);
         } catch {

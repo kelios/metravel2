@@ -22,7 +22,7 @@ module.exports = [
             lng: 26.288621,
             duration_min: 90,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'castle', 'mystic'],
+            tags: ['first-visit', 'legend', 'history', 'castle', 'mystic'],
             pet_friendly: true,
         },
         storage_key: 'quest_krevo_walled_maiden_v1',

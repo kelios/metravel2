@@ -22,6 +22,8 @@ import { useThemedColors } from '@/hooks/useTheme'
 import { getStyles } from './TravelListPanel/styles'
 import { useTravelItemRenderer } from './TravelListPanel/useTravelItemRenderer'
 import { useWebVirtualization } from './TravelListPanel/useWebVirtualization'
+import { useNearbyDensityPreference } from './TravelListPanel/nearbyDensityPreference'
+import Button from '@/components/ui/Button'
 import {
   buildTravelListSummaryHint,
   EMPTY_FAVORITES,
@@ -34,8 +36,11 @@ import {
 import { getWebCardWidth } from './AddressListItem/utils'
 import { resolveListDistanceOrigin, useNearbyPlacesOrder } from './TravelListPanel/nearbyOrder'
 import { translate as i18nT } from '@/i18n'
-import { ROUTE_CORRIDOR_KM } from '@/constants/mapDefaults'
-import { formatRadiusLabel, formatRadiusValue } from '@/constants/mapConfig'
+import { normalizeRouteCorridorMeters } from '@/constants/mapDefaults'
+import { useRouteStore } from '@/stores/routeStore'
+import { useNetworkStatus } from '@/hooks/useNetworkStatus'
+import { formatDistanceMeters } from '@/utils/distanceCalculator'
+import { formatRadiusValue } from '@/constants/mapConfig'
 import { createCategoryLabelLookup, type CategoryOption } from './categoryName'
 import { qualifyMapPointCount, type MapPointCountScope } from '@/utils/mapPointCount'
 
@@ -105,7 +110,12 @@ const TravelListPanel: React.FC<Props> = ({
   currentRadiusKm,
   showMobileSummary = true,
 }) => {
+  const corridorMeters = useRouteStore(state => normalizeRouteCorridorMeters(state.routeCorridorMeters))
+  const { isConnected } = useNetworkStatus()
   const themeColors = useThemedColors()
+  const { density, setDensity } = useNearbyDensityPreference()
+  const allowDensity = !routeStart && !compactPreview
+  const compactDensity = allowDensity && density === 'compact'
   const styles = useMemo(() => getStyles(themeColors), [themeColors])
   const { width: screenWidth } = useWindowDimensions()
   const insets = useSafeAreaInsets()
@@ -136,6 +146,7 @@ const TravelListPanel: React.FC<Props> = ({
     styles,
     isMobile,
     compactPreview,
+    compactDensity,
     buildRouteTo,
     onSelectPlace,
     onHideTravel,
@@ -170,12 +181,12 @@ const TravelListPanel: React.FC<Props> = ({
   )
 
   const itemKeys = useMemo(
-    () => visibleTravelsData.map((item: any, index: number) => getTravelItemKey(item, index)),
-    [visibleTravelsData],
+    () => visibleTravelsData.map((item: any, index: number) => compactDensity ? `compact:${getTravelItemKey(item, index)}` : getTravelItemKey(item, index)),
+    [visibleTravelsData, compactDensity],
   )
 
   const { webWindow, webScrollHandler, recordItemHeight, setViewportHeight, setScrollRef } =
-    useWebVirtualization({ itemKeys, hasMore, onLoadMore })
+    useWebVirtualization({ itemKeys, hasMore, onLoadMore, ...(compactDensity ? { estimatedItemHeight: 66 } : {}) })
 
   const footer = useMemo(() => {
     if (compactPreview) return null
@@ -219,7 +230,7 @@ const TravelListPanel: React.FC<Props> = ({
             {routeStart ? i18nT('map:routeList.title') : i18nT('map:components.MapPage.TravelListPanel.mesta_ryadom_a41e7282')}</Text>
           <View pointerEvents="none" style={styles.listHeaderCountChip}>
             <Text style={styles.listHeaderCountChipText}>
-              {qualifyMapPointCount(routeStart ? i18nT('map:routeList.corridorSummary', { countLabel: placesCountLabel, placesWord, corridor: formatRadiusLabel(ROUTE_CORRIDOR_KM) }) : hasRadiusContext ? i18nT('map:components.MapPage.TravelListPanel.value1_km_ff41a766', { value1: placesCountLabel, value2: placesWord, value3: formatRadiusValue(currentRadiusKm) }) : `${placesCountLabel} ${placesWord}`, totalScope ?? (totalCount == null ? 'loaded' : 'radius'))}
+              {qualifyMapPointCount(routeStart ? (isConnected ? i18nT('map:routeList.corridorSummary', { countLabel: placesCountLabel, placesWord, corridor: formatDistanceMeters(corridorMeters, { integerFromKm: 1 }) }) : `${placesCountLabel} ${placesWord}`) : hasRadiusContext ? i18nT('map:components.MapPage.TravelListPanel.value1_km_ff41a766', { value1: placesCountLabel, value2: placesWord, value3: formatRadiusValue(currentRadiusKm) }) : `${placesCountLabel} ${placesWord}`, totalScope ?? (totalCount == null ? 'loaded' : 'radius'))}
             </Text>
           </View>
           {onOpenFilters && (
@@ -243,7 +254,16 @@ const TravelListPanel: React.FC<Props> = ({
           {i18nT('map:components.MapPage.TravelListPanel.nazhmite_na_kartochku_chtoby_sfokusirovat_ka_9ec94a60')}</Text>
       </View>
     )
-  }, [compactPreview, currentRadiusKm, routeStart, headerWidthStyle, isMobile, onOpenFilters, showMobileSummary, styles, themeColors, totalCount, totalScope, travelsData.length])
+  }, [compactPreview, corridorMeters, currentRadiusKm, routeStart, headerWidthStyle, isConnected, isMobile, onOpenFilters, showMobileSummary, styles, themeColors, totalCount, totalScope, travelsData.length])
+
+  const densityControl = allowDensity && travelsData.length > 0 ? (
+    <View style={[headerWidthStyle, { marginBottom: 6, alignItems: 'flex-start' }]}>
+      <Button size="sm" variant="outline"
+        label={compactDensity ? i18nT('map:nearbyDensity.photos') : i18nT('map:nearbyDensity.compact')}
+        onPress={() => { void setDensity(compactDensity ? 'photos' : 'compact') }}
+        testID="nearby-density-toggle" />
+    </View>
+  ) : null
 
   const refreshControl = useMemo(
     () =>
@@ -329,11 +349,12 @@ const TravelListPanel: React.FC<Props> = ({
         refreshControl={refreshControl}
       >
         {listHeader}
+        {densityControl}
         {topSpacerHeight > 0 && <View style={{ height: topSpacerHeight }} />}
         {visibleTravelsData.slice(startIndex, endIndex).map((item: any, i: number) => {
           // Абсолютный индекс по visibleTravelsData — чтобы ключ совпадал с
           // itemKeys[absoluteIndex] (см. webWindow/recordItemHeight).
-          const key = getTravelItemKey(item, startIndex + i)
+          const key = itemKeys[startIndex + i]
           return (
             <View
               key={key}
@@ -358,10 +379,10 @@ const TravelListPanel: React.FC<Props> = ({
       renderItem={renderItem}
       style={styles.nativeList}
       contentContainerStyle={listContentStyle}
-      {...(useBottomSheetScrollable ? null : ({ estimatedItemSize: isMobile ? 280 : 300 } as any))}
+      {...(useBottomSheetScrollable ? null : ({ estimatedItemSize: compactDensity ? 66 : isMobile ? 280 : 300 } as any))}
       onEndReachedThreshold={compactPreview ? undefined : 0.5}
       onEndReached={compactPreview ? undefined : onLoadMore && hasMore ? onLoadMore : undefined}
-      ListHeaderComponent={listHeader}
+      ListHeaderComponent={densityControl ? <>{listHeader}{densityControl}</> : listHeader}
       ListFooterComponent={footer}
       drawDistance={isMobile ? 500 : 800}
       refreshControl={!compactPreview ? refreshControl : undefined}

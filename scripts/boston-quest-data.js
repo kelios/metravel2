@@ -15,7 +15,7 @@ module.exports = [
             lng: -71.0589,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'citywalk', 'architecture', 'sculpture', 'food'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'architecture', 'sculpture', 'food'],
             pet_friendly: true,
         },
         storage_key: 'quest_boston_freedom_trail_v1',

@@ -1,8 +1,8 @@
 import React from 'react';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react-query';
 import PublicUserProfileScreen from '@/app/(tabs)/user/[id]';
-import { fetchTravels } from '@/api/travelListQueries';
+import { fetchTravels, fetchTravelFacets } from '@/api/travelListQueries';
 import { queryKeys } from '@/api/queryKeys';
 import type { Travel } from '@/types/types';
 import { ProfileStatPills } from '@/components/profile/ProfileStatPills';
@@ -52,7 +52,8 @@ jest.mock('@/hooks/useAchievementsApi', () => ({ useUserAchievements: () => ({})
 jest.mock('@/hooks/useSubscriptionsData', () => ({
   useSubscriptionsData: () => ({ subscriptions: [], subscribers: [], authors: [] }),
 }));
-jest.mock('@/api/travelListQueries', () => ({ fetchTravels: jest.fn() }));
+jest.mock('@/api/travelListQueries', () => ({ fetchTravels: jest.fn(), fetchTravelFacets: jest.fn() }));
+jest.mock('@/api/miscOptimized', () => ({ fetchAllFiltersOptimized: jest.fn(async () => ({ countries: [{ country_id: 1, title_ru: 'Польша', country_code: 'PL' }, { country_id: 2, title_ru: 'Литва', country_code: 'LT' }] })) }));
 jest.mock('@/utils/queryRetryPolicy', () => ({ readRetryTwice: () => false }));
 jest.mock('@/api/user', () => ({ mapProfileRank: () => null }));
 jest.mock('@/utils', () => ({ webTouchScrollStyle: {} }));
@@ -93,6 +94,7 @@ describe('public author route count readiness (#2335)', () => {
     mockSearch = undefined;
     mockSetParams.mockClear();
     mockFetchTravels.mockReset().mockResolvedValue({ data: [], total: 0 });
+    jest.mocked(fetchTravelFacets).mockReset().mockResolvedValue({ total: 100, facets: { countries: [{ id: 1, name: 'Польша', count: 60 }, { id: 2, name: 'Литва', count: 40 }, { id: 3, name: 'Франция', count: 0 }] } });
     mockCanGoBack.mockReturnValue(false);
     mockBack.mockClear();
     mockReplace.mockClear();
@@ -206,11 +208,13 @@ describe('public author route count readiness (#2335)', () => {
     await waitFor(() => expect(view.getAllByLabelText('Маршруты: 15')).toHaveLength(2));
     const page = deferred<TravelsResult>();
     mockFetchTravels.mockReturnValue(page.promise);
-    await fireEvent.press(view.getByText('Показать ещё'));
+    const pendingPress = fireEvent.press(view.getByText('Показать ещё'));
+    await waitFor(() => expect(mockFetchTravels).toHaveBeenLastCalledWith(1, 12, '', { user_id: '7', publish: 1, moderation: 1 }, { signal: expect.anything() }));
     expect(view.getAllByLabelText('Маршруты: 15')).toHaveLength(2);
     expect(view.getByText(trip.name)).toBeTruthy();
     expect(mockFetchTravels).toHaveBeenLastCalledWith(1, 12, '', { user_id: '7', publish: 1, moderation: 1 }, { signal: expect.anything() });
     await act(async () => page.resolve({ data: [], total: 15 }));
+    await pendingPress;
     const nextAuthor = deferred<TravelsResult>();
     mockFetchTravels.mockReturnValue(nextAuthor.promise);
     mockAuthorId = '8';
@@ -220,6 +224,98 @@ describe('public author route count readiness (#2335)', () => {
     expect(view.queryByText(trip.name)).toBeNull();
     await act(async () => nextAuthor.reject(new Error('next author failed')));
     await waitFor(() => expect(view.getAllByLabelText('Маршруты: количество недоступно')).toHaveLength(2));
+  });
+
+  it('combines author country facets and server sort with text and resets pages without duplicate rows', async () => {
+    const first = { id: 501, name: 'Polish first', slug: 'polish-first' } as Travel;
+    const second = { id: 502, name: 'Polish second', slug: 'polish-second' } as Travel;
+    mockFetchTravels.mockImplementation(async (page, _size, query, filters) => {
+      if ((filters?.countries as number[] | undefined)?.includes(1)) {
+        return { data: page ? [first, second] : [first], total: query ? 13 : 60 };
+      }
+      return { data: [trip], total: 100 };
+    });
+    const view = await render(screen());
+    await view.findByText(trip.name);
+    await waitFor(() => expect(fetchTravelFacets).toHaveBeenCalledWith('', { user_id: '7', publish: 1, moderation: 1 }, { signal: expect.anything() }));
+    await fireEvent.press(await view.findByTestId('simple-multiselect.open-button'));
+    await fireEvent.press(await view.findByText('Польша'));
+    expect(view.queryByText('Франция')).toBeNull();
+    await fireEvent.press(view.getByRole('button', { name: 'Готово' }));
+    await view.findByText(first.name);
+    expect(view.getByTestId('public-profile-loaded-count')).toHaveTextContent('Показано 1 из 60');
+    expect(view.getAllByLabelText('Маршруты: 100')).toHaveLength(2);
+    await fireEvent.changeText(view.getByLabelText('Поиск по маршрутам автора'), 'Krakow');
+    await waitFor(() => expect(mockFetchTravels).toHaveBeenLastCalledWith(0, 12, 'Krakow', { user_id: '7', publish: 1, moderation: 1, countries: [1] }, { signal: expect.anything() }));
+    await fireEvent.press(view.getByRole('radio', { name: i18n.t('travel:components.listTravel.sortings.popularDesc') }));
+    await waitFor(() => expect(mockFetchTravels).toHaveBeenLastCalledWith(0, 12, 'Krakow', { user_id: '7', publish: 1, moderation: 1, countries: [1], sort: 'popular_desc' }, { signal: expect.anything() }));
+    await fireEvent.press(view.getByText('Показать ещё'));
+    await view.findByText(second.name);
+    expect(view.getAllByText(first.name)).toHaveLength(1);
+    expect(view.getByTestId('public-profile-loaded-count')).toHaveTextContent('Показано 2 из 13');
+    await fireEvent.press(view.getByRole('radio', { name: i18n.t('travel:components.listTravel.sortings.nameAsc') }));
+    await waitFor(() => expect(mockFetchTravels).toHaveBeenLastCalledWith(0, 12, 'Krakow', { user_id: '7', publish: 1, moderation: 1, countries: [1], sort: 'name_asc' }, { signal: expect.anything() }));
+    expect(view.queryByText(second.name)).toBeNull();
+    // Returning to a previously visited sort must not restore cached page two.
+    await fireEvent.press(view.getByRole('radio', { name: i18n.t('travel:components.listTravel.sortings.popularDesc') }));
+    await waitFor(() => expect(mockFetchTravels).toHaveBeenLastCalledWith(0, 12, 'Krakow', { user_id: '7', publish: 1, moderation: 1, countries: [1], sort: 'popular_desc' }, { signal: expect.anything() }));
+    expect(view.queryByText(second.name)).toBeNull();
+    await fireEvent.press(view.getByRole('radio', { name: i18n.t('travel:components.listTravel.sortings.nameAsc') }));
+    await waitFor(() => expect(mockFetchTravels).toHaveBeenLastCalledWith(0, 12, 'Krakow', { user_id: '7', publish: 1, moderation: 1, countries: [1], sort: 'name_asc' }, { signal: expect.anything() }));
+    await fireEvent.press(view.getByText('Сбросить страны'));
+    await waitFor(() => expect(mockFetchTravels).toHaveBeenLastCalledWith(0, 12, 'Krakow', { user_id: '7', publish: 1, moderation: 1, sort: 'name_asc' }, { signal: expect.anything() }));
+    expect(view.getByDisplayValue('Krakow')).toBeTruthy();
+  });
+
+  it.each(['ru', 'be', 'uk', 'pl', 'en'])('localizes author filter and sorting controls in %s', async locale => {
+    await act(async () => { await i18n.changeLanguage(locale); });
+    try {
+      const view = await render(screen());
+      const countryLabel = i18n.t('sharedStatic:publicProfileTravels.countryFilter');
+      const sortLabel = i18n.t('sharedStatic:publicProfileTravels.sortLabel');
+      expect(countryLabel).not.toContain('publicProfileTravels.');
+      expect(sortLabel).not.toContain('publicProfileTravels.');
+      expect(await view.findAllByText(countryLabel)).not.toHaveLength(0);
+      expect(view.getByText(sortLabel)).toBeTruthy();
+      await waitFor(() => expect(view.getByRole('radio', { name: i18n.t('travel:components.listTravel.sortings.newest') })).toBeTruthy());
+      if (locale === 'en') {
+        await fireEvent.press(view.getByTestId('simple-multiselect.open-button'));
+        expect(await view.findByText('Poland')).toBeTruthy();
+      }
+    } finally { await act(async () => { await i18n.changeLanguage('ru'); }); }
+  });
+
+  it('names the author country picker rather than an anonymous selection button (#4577)', async () => {
+    mockFetchTravels.mockResolvedValue({ data: [trip], total: 1 });
+    const view = await render(screen());
+    expect(await view.findByRole('button', { name: 'Страны автора' })).toBeTruthy();
+  });
+
+  it('does not report zero matches when a new filtered author query is paused offline (#4577)', async () => {
+    mockFetchTravels.mockResolvedValue({ data: [trip], total: 1 });
+    const view = await render(screen());
+    await view.findByText(trip.name);
+    await view.findByTestId('simple-multiselect.open-button');
+    try {
+      await act(async () => { onlineManager.setOnline(false); });
+      await fireEvent.press(view.getByTestId('simple-multiselect.open-button'));
+      await fireEvent.press(await view.findByText('Польша'));
+      await fireEvent.press(view.getByRole('button', { name: 'Готово' }));
+      expect(await view.findByText('Нет подключения. Результаты этой подборки пока недоступны.')).toBeTruthy();
+      expect(view.queryByText('Найдено маршрутов: 0')).toBeNull();
+      expect(view.queryByText('Маршруты не найдены')).toBeNull();
+    } finally { await act(async () => { onlineManager.setOnline(true); }); }
+  });
+
+  it('discards unusable old selection revisions but keeps the reusable unfiltered author cache (#4578)', async () => {
+    mockFetchTravels.mockResolvedValue({ data: [trip], total: 1 });
+    const view = await render(screen());
+    await view.findByText(trip.name);
+    await fireEvent.press(view.getByRole('radio', { name: i18n.t('travel:components.listTravel.sortings.popularDesc') }));
+    await waitFor(() => expect(client.getQueryCache().getAll().some(query => query.queryKey[0] === 'user-travels' && query.queryKey[4] === 'popular_desc' && query.state.data)).toBe(true));
+    await fireEvent.press(view.getByRole('radio', { name: i18n.t('travel:components.listTravel.sortings.nameAsc') }));
+    await waitFor(() => expect(client.getQueryCache().getAll().some(query => query.queryKey[0] === 'user-travels' && query.queryKey[4] === 'popular_desc')).toBe(false));
+    expect(client.getQueryCache().getAll().some(query => query.queryKey[0] === 'user-travels' && query.queryKey[2] === '' && query.queryKey[4] === '' && query.state.data)).toBe(true);
   });
 
   it('searches published routes across all pages and restores the search from the route', async () => {
@@ -246,12 +342,13 @@ describe('public author route count readiness (#2335)', () => {
     await view.findByText('GR21 №1');
     expect(mockSetParams.mock.calls).toEqual([[{ q: 'GR21' }]]);
     expect(mockFetchTravels).toHaveBeenLastCalledWith(0, 12, 'GR21', authorFilter, { signal: expect.anything() });
-    expect(view.getByText('Найдено маршрутов: 13')).toBeTruthy();
+    expect(view.getByTestId('public-profile-loaded-count')).toHaveTextContent('Показано 12 из 13');
     expect(view.getAllByLabelText('Маршруты: 358')).toHaveLength(2);
     await fireEvent.press(view.getByText('Показать ещё'));
     await view.findByText(lastMatch.name);
     expect(mockFetchTravels).toHaveBeenLastCalledWith(1, 12, 'GR21', authorFilter, { signal: expect.anything() });
     expect(view.getByText('GR21 №1')).toBeTruthy();
+    expect(view.getByTestId('public-profile-loaded-count')).toHaveTextContent('Показано 13 из 13');
     expect(view.queryByText('Показать ещё')).toBeNull();
 
     await view.unmount();

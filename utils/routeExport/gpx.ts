@@ -1,17 +1,11 @@
 import type { RouteExportInput, RouteExportResult } from './types';
-import { escapeXml, exportDescription, isoNow, normalizeTrackWithStats, normalizeWaypoints, safeFileBaseName } from './normalize';
+import { escapeXml, formatRouteExportDocumentDescription, isoNow, normalizeRouteExportDocument } from './normalize';
 
 // GPX 1.1
 export const buildGpx = (input: RouteExportInput): RouteExportResult => {
-  const name = input.name?.trim() || 'MeTravel route';
-  const time = input.time || isoNow();
-
-  const trackStats = normalizeTrackWithStats(input.track);
-  const { track } = trackStats;
-  const waypoints = normalizeWaypoints(input.waypoints);
-
-  const base = safeFileBaseName(input.name || 'metravel-route');
-  const filename = `${base}.gpx`;
+  const document = normalizeRouteExportDocument(input, isoNow);
+  const { name, time, track, waypoints, sourceName, sourceUrl } = document;
+  const filename = `${document.fileBaseName}.gpx`;
 
   const wptXml = waypoints
     .map((w) => {
@@ -24,7 +18,7 @@ export const buildGpx = (input: RouteExportInput): RouteExportResult => {
     .join('\n');
 
   // rtept — тот же тип, что wpt (GPX 1.1 wptType), порядок точек сохраняется.
-  const rteXml = input.includeRoute && waypoints.length >= 2
+  const rteXml = document.includeRoute && waypoints.length >= 2
     ? `  <rte>
     <name>${escapeXml(name)}</name>
 ${waypoints
@@ -37,18 +31,17 @@ ${waypoints
   </rte>`
     : '';
 
-  const trkptsXml = track
-    .map(([lng, lat]) => `        <trkpt lat="${lat}" lon="${lng}"></trkpt>`)
-    .join('\n');
+  const segments = document.trackSegments ?? (track.length >= 2 ? [track] : []);
+  const trksegXml = segments.map(segment => `    <trkseg>
+${segment.map(([lng, lat]) => `        <trkpt lat="${lat}" lon="${lng}"></trkpt>`).join('\n')}
+    </trkseg>`).join('\n');
 
-  const description = exportDescription(input, trackStats);
+  const description = formatRouteExportDocumentDescription(document);
   const descXml = description ? `  <desc>${escapeXml(description)}</desc>\n` : '';
-  const trackXml = track.length >= 2
+  const trackXml = segments.length
     ? `  <trk>
     <name>${escapeXml(name)}</name>
-    <trkseg>
-${trkptsXml}
-    </trkseg>
+${trksegXml}
   </trk>`
     : '';
 
@@ -56,7 +49,7 @@ ${trkptsXml}
 <gpx version="1.1" creator="metravel" xmlns="http://www.topografix.com/GPX/1/1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.topografix.com/GPX/1/1 http://www.topografix.com/GPX/1/1/gpx.xsd">
   <metadata>
     <name>${escapeXml(name)}</name>
-${descXml}${input.author?.trim() ? `    <author><name>${escapeXml(input.author.trim())}</name></author>\n` : ''}${input.sourceUrl ? `    <link href="${escapeXml(input.sourceUrl)}"><text>${escapeXml(input.sourceName || 'MeTravel')}</text></link>\n` : ''}    <time>${escapeXml(time)}</time>
+${descXml}${document.author ? `    <author><name>${escapeXml(document.author)}</name></author>\n` : ''}${sourceUrl ? `    <link href="${escapeXml(sourceUrl)}"><text>${escapeXml(sourceName || 'MeTravel')}</text></link>\n` : ''}    <time>${escapeXml(time)}</time>
   </metadata>
 ${wptXml ? wptXml + '\n' : ''}${rteXml ? rteXml + '\n' : ''}${trackXml ? trackXml + '\n' : ''}
 </gpx>

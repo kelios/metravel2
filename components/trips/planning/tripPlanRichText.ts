@@ -12,6 +12,8 @@
 // Внутри строки: `**жирный**`, `*курсив*`, `_курсив_`; подпись в начале строки
 // («Ночь: …», «Ужин: …») выделяется жирным сама.
 
+import { tokenizeTripPlanLine } from './tripPlanLineGrammar';
+
 export interface TripPlanInline {
   text: string
   bold: boolean
@@ -33,8 +35,6 @@ const LOWERCASE = /\p{Ll}/u
 const DAY = '(?:0?[1-9]|[12]\\d|3[01])'
 const DATE = `${DAY}\\.(?:0[1-9]|1[0-2])(?:\\.(?:\\d{4}|\\d{2}))?`
 const DATE_LEAD = new RegExp(`^(?:(?:${DAY}|${DATE})\\s?[–-]\\s?)?${DATE}(?=[\\s·,:]|$)`)
-const BULLET = /^([-•*])\s+(.*)$/
-const ORDERED = /^(\d{1,3}[.)])\s+(.*)$/
 // Подпись до двоеточия с пробелом: «Ночь: », «Автобус 201: ». Начинается с
 // буквы и сама двоеточий не содержит — «08:10» и «https://» подписью не станут.
 const LABEL = /^(\p{L}[^:\n]{0,23}:)(\s.*)$/u
@@ -103,14 +103,12 @@ const withLabel = (text: string): TripPlanInline[] => {
 
 const parseLine = (line: string, previous: TripPlanTextLine['kind'] | undefined, next: string): TripPlanTextLine => {
   if (!line) return { kind: 'blank' }
-  const heading = /^(#{1,3})\s+(.*)$/.exec(line)
-  if (heading) {
-    return { kind: heading[1].length === 1 ? 'section' : 'day', inlines: parseTripPlanInline(heading[2]) }
+  const token = tokenizeTripPlanLine(line)
+  if (token.kind === 'heading') {
+    return { kind: token.marker.length === 1 ? 'section' : 'day', inlines: parseTripPlanInline(token.content) }
   }
-  const bullet = BULLET.exec(line)
-  if (bullet) return { kind: 'bullet', marker: '•', inlines: withLabel(bullet[2]) }
-  const ordered = ORDERED.exec(line)
-  if (ordered) return { kind: 'bullet', marker: ordered[1], inlines: withLabel(ordered[2]) }
+  if (token.kind === 'bullet') return { kind: 'bullet', marker: '•', inlines: withLabel(token.content) }
+  if (token.kind === 'ordered') return { kind: 'bullet', marker: token.marker, inlines: withLabel(token.content) }
   if (isCapsHeading(line)) return { kind: 'section', inlines: parseTripPlanInline(line) }
   // Абзац с даты — заголовок дня, но только если следующая строка не тоже
   // дата: иначе это список («26.09 · отель», «27.09 · мельница»). Абзац

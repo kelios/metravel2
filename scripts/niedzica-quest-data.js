@@ -18,7 +18,7 @@ module.exports = [
             lng: 20.31962,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['legend', 'castle', 'history', 'lake', 'ticket-required'],
+            tags: ['first-visit', 'legend', 'castle', 'history', 'lake', 'ticket-required'],
             pet_friendly: false,
         },
         storage_key: 'quest_niedzica_skarb_inkow_v1',

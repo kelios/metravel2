@@ -15,7 +15,7 @@ module.exports = [
             lng: 43.8415,
             duration_min: 100,
             difficulty: 'easy',
-            tags: ['history', 'story', 'citywalk', 'architecture', 'sculpture', 'religion', 'memory', 'food'],
+            tags: ['first-visit', 'history', 'story', 'citywalk', 'architecture', 'sculpture', 'religion', 'memory', 'food'],
             pet_friendly: true,
         },
         storage_key: 'quest_gyumri_kumayri_black_fortress_v1',

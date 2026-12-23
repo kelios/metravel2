@@ -1,4 +1,5 @@
-import { apiClient, ApiError } from './client';
+import { parseHttpStatus as getErrorStatus } from '@/utils/transportErrors';
+import { apiClient } from './client';
 import type {
   TravelComment,
   TravelCommentThread,
@@ -7,18 +8,7 @@ import type {
   TravelCommentUpdate,
 } from '@/types/comments';
 
-const getErrorStatus = (error: unknown): number | undefined => {
-  if (error instanceof ApiError) return error.status;
-  if (!error || typeof error !== 'object') return undefined;
-  const rec = error as Record<string, unknown>;
-  const status = typeof rec.status === 'number' ? rec.status : undefined;
-  if (status !== undefined) return status;
-  const resp = rec.response;
-  if (resp && typeof resp === 'object' && typeof (resp as Record<string, unknown>).status === 'number') {
-    return (resp as Record<string, unknown>).status as number;
-  }
-  return undefined;
-};
+
 
 type CommentPage = { results: TravelComment[]; next: string | null };
 

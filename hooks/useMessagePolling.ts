@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 import { focusManager } from '@tanstack/react-query';
+import { createMessagePollingController, type MessagePoll } from './messagePollingController';
 
 const subscribeFocus = (listener: () => void) => focusManager.subscribe(listener);
 const isFocused = () => focusManager.isFocused();
 
 export function useMessagePolling(
     enabled: boolean,
-    poll: (resuming: boolean, signal: AbortSignal) => Promise<boolean>,
+    poll: MessagePoll,
     baseDelay: number,
     maxDelay: number,
 ) {
@@ -20,34 +21,13 @@ export function useMessagePolling(
             pausedPoll.current = poll;
             return;
         }
-        const activePeriod = new AbortController();
-        let delay = baseDelay;
-        let generation = 0;
-        let timer: ReturnType<typeof setTimeout>;
-        const schedule = () => {
-            timer = setTimeout(() => void tick(false), delay);
-        };
-        const tick = async (resuming: boolean) => {
-            const current = generation;
-            const changed = await poll(resuming, activePeriod.signal);
-            if (current !== generation) return;
-            delay = changed || resuming ? baseDelay : Math.min(delay * 2, maxDelay);
-            schedule();
-        };
-        restart.current = () => {
-            generation++;
-            clearTimeout(timer);
-            delay = baseDelay;
-            schedule();
-        };
-        if (pausedPoll.current === poll) void tick(true);
-        else schedule();
+        const controller = createMessagePollingController(poll, baseDelay, maxDelay);
+        restart.current = controller.restart;
+        controller.start(pausedPoll.current === poll);
         pausedPoll.current = null;
         return () => {
-            activePeriod.abort();
-            generation++;
             restart.current = null;
-            clearTimeout(timer);
+            controller.stop();
         };
     }, [active, poll, baseDelay, maxDelay]);
 

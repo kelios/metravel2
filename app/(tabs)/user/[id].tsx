@@ -2,7 +2,7 @@ import { readRetryTwice } from '@/utils/queryRetryPolicy';
 import { useMemo, useCallback, useState, useEffect, useId } from 'react';
 import { View, Text, StyleSheet, ActivityIndicator, Platform, ScrollView } from 'react-native';
 import { useLocalSearchParams, useRoute, useRouter } from 'expo-router';
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import Feather from '@expo/vector-icons/Feather';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Button from '@/components/ui/Button';
@@ -20,13 +20,20 @@ import { webTouchScrollStyle } from '@/utils';
 import { routes } from '@/utils/routes';
 import { buildLoginHref } from '@/utils/authNavigation';
 import { goBackOrReplace } from '@/utils/backNavigation';
-import { fetchTravels } from '@/api/travelListQueries';
+import { fetchTravels, fetchTravelFacets } from '@/api/travelListQueries';
+import { fetchAllFiltersOptimized } from '@/api/miscOptimized';
+import { useQueryOwner } from '@/hooks/useQueryOwner';
+import { countryDisplayName } from '@/utils/countryDisplayName';
+import { resolveSupportedLocale } from '@/i18n/config';
+import { useTranslation } from '@/i18n/LocaleProvider';
+import { type PublicAuthorSort, type ProfileLoadMoreResult } from '@/components/screens/profile/PublicProfileTravelsTab';
 import { resolveTravelUrl } from '@/utils/subscriptionsHelpers';
 import { type ProfileTabKey } from '@/components/profile/ProfileTabs';
 import { type ProfileStatPill } from '@/components/profile/ProfileStatPills';
 import { PublicProfileHeader } from '@/components/screens/profile/PublicProfileHeader';
 import { PublicProfileOverviewTab } from '@/components/screens/profile/PublicProfileOverviewTab';
 import { PublicProfileTravelsTab } from '@/components/screens/profile/PublicProfileTravelsTab';
+import { PublicSeriesSlot } from '@/components/travel/series/TravelSeriesSlots';
 import { PublicProfileBlockedState } from '@/components/screens/profile/PublicProfileBlockedState';
 import { useUserAchievements } from '@/hooks/useAchievementsApi';
 import { useResponsive } from '@/hooks/useResponsive';
@@ -34,6 +41,7 @@ import { useHydrationReady } from '@/hooks/useHydrationReady';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import type { Travel } from '@/types/types';
 import SubscriptionsTabContent from '@/components/subscriptions/SubscriptionsTabContent';
+import { useProfileNavigationActions } from '@/hooks/useProfileNavigationActions';
 import { useSubscriptionsData } from '@/hooks/useSubscriptionsData';
 import { translate as i18nT } from '@/i18n'
 import { shellRouteMetadata } from '@/utils/seoRoutes/routeMetadata'
@@ -53,11 +61,33 @@ function publicProfileFailureText(userId: string | null, error: unknown): string
 
 type SearchDraft = { authorId: string | null; routeKey: string; routeText: string; text: string };
 
-function usePublicAuthorTravels(userId: string | null, search: string | null, enabled: boolean) {
+const NO_COUNTRIES: number[] = [];
+const normalizeSelectedCountries = (values: (string | number)[]) =>
+  [...new Set(values.map(Number).filter(id => Number.isSafeInteger(id) && id > 0))].sort((a, b) => a - b);
+
+type AuthorControls = { authorId: string | null; countries: number[]; sort: PublicAuthorSort; revision: number };
+
+function flattenPublicAuthorRoutes(pages: readonly { data: Travel[] }[] | undefined): Travel[] {
+  const seen = new Set<string>();
+  return (pages ?? []).flatMap(page => page.data).filter(travel => {
+    const key = travel.id != null ? `id:${travel.id}` : travel.slug ? `slug:${travel.slug}` : null;
+    if (key === null) return true;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+function usePublicAuthorTravels(userId: string | null, search: string | null, enabled: boolean, countries: number[] = NO_COUNTRIES, sort: PublicAuthorSort = '', selectionRevision = '') {
+  const viewer = useQueryOwner();
   return useInfiniteQuery({
-    queryKey: [...queryKeys.userTravels(userId), search],
+    queryKey: [...queryKeys.userTravels(userId), search, countries, sort, selectionRevision, viewer],
     queryFn: ({ pageParam, signal }) =>
-      fetchTravels(pageParam, AUTHOR_TRAVELS_LIMIT, search ?? '', { user_id: userId, publish: 1, moderation: 1 }, { signal }),
+      fetchTravels(pageParam, AUTHOR_TRAVELS_LIMIT, search ?? '', {
+        user_id: userId, publish: 1, moderation: 1,
+        ...(countries.length ? { countries } : {}),
+        ...(sort ? { sort } : {}),
+      }, { signal }),
     initialPageParam: 0,
     getNextPageParam: (lastPage, _pages, lastPageParam) => {
       const next = lastPageParam + 1;
@@ -65,6 +95,9 @@ function usePublicAuthorTravels(userId: string | null, search: string | null, en
     },
     enabled: enabled && search !== null,
     staleTime: 5 * 60 * 1000,
+    // A revision is intentionally never reused; keeping its old pages in the
+    // normal ten-minute cache would accumulate one large list per click.
+    ...(selectionRevision ? { gcTime: 0 } : {}),
     retry: readRetryTwice,
   });
 }
@@ -90,6 +123,25 @@ export default function PublicUserProfileScreen() {
     const n = Number(raw);
     return Number.isSafeInteger(n) && n > 0 ? String(n) : null;
   }, [hydrationReady, params?.id]);
+
+  const { i18n } = useTranslation();
+  const locale = resolveSupportedLocale([i18n.resolvedLanguage ?? i18n.language]);
+  const viewer = useQueryOwner();
+  const selectionEpoch = useId();
+  const [controls, setControls] = useState<AuthorControls>({ authorId: userId, countries: NO_COUNTRIES, sort: '', revision: 0 });
+  const countryIds = controls.authorId === userId ? controls.countries : NO_COUNTRIES;
+  const sort = controls.authorId === userId ? controls.sort : '';
+  const selectionRevision = controls.authorId === userId && controls.revision ? `${selectionEpoch}:${controls.revision}` : '';
+  if (controls.authorId !== userId) setControls({ authorId: userId, countries: NO_COUNTRIES, sort: '', revision: 0 });
+  const handleCountries = (values: (number | string)[]) => {
+    const next = normalizeSelectedCountries(values);
+    setControls(previous => previous.authorId === userId && next.join(',') === previous.countries.join(',')
+      ? previous : { authorId: userId, countries: next, sort: previous.authorId === userId ? previous.sort : '', revision: previous.revision + 1 });
+  };
+  const handleSort = (value: PublicAuthorSort) => setControls(previous => previous.authorId === userId && previous.sort === value
+    ? previous : { authorId: userId, countries: previous.authorId === userId ? previous.countries : NO_COUNTRIES, sort: value, revision: previous.revision + 1 });
+
+  const resetCountries = () => handleCountries([]);
 
   const [draft, setDraft] = useState<SearchDraft | null>(null);
   const activeDraft = draft?.authorId === userId && draft.routeKey === routeKey && draft.routeText === routeText
@@ -184,11 +236,47 @@ export default function PublicUserProfileScreen() {
 
   const canReadTravels = !!userId && !isBlockedByMe;
   const browseQuery = usePublicAuthorTravels(userId, '', canReadTravels);
-  const requestedSearch = search && !searchPending && activeTab === 'travels' ? search : null;
-  const searchQuery = usePublicAuthorTravels(userId, requestedSearch, canReadTravels && !!profile);
-  const routesQuery = search ? searchQuery : browseQuery;
-  const displayedRoutes = useMemo(() => routesQuery.data?.pages.flatMap((page) => page.data) ?? [], [routesQuery.data]);
+  const filtered = Boolean(search || countryIds.length || sort);
+  const requestedSearch = filtered && !searchPending && activeTab === 'travels' ? search : null;
+  const filteredQuery = usePublicAuthorTravels(userId, requestedSearch, canReadTravels && !!profile, countryIds, sort, selectionRevision);
+  const routesQuery = filtered ? filteredQuery : browseQuery;
+  const routesUnavailableOffline = !routesQuery.data && routesQuery.isPending && routesQuery.fetchStatus === 'paused';
+  const displayedRoutes = useMemo(() => flattenPublicAuthorRoutes(routesQuery.data?.pages), [routesQuery.data]);
+  const paginationScope = JSON.stringify([userId, viewer, filtered, requestedSearch, countryIds, sort, selectionRevision]);
+  const loadMoreRoutes = async (): Promise<ProfileLoadMoreResult> => {
+    try {
+      const result = await routesQuery.fetchNextPage({ cancelRefetch: false });
+      if (!result || result.isFetchNextPageError || result.isError || !result.data) return { status: 'error' };
+      const loaded = flattenPublicAuthorRoutes(result.data.pages).length;
+      return { status: 'success', loaded, added: Math.max(0, loaded - displayedRoutes.length) };
+    } catch { return { status: 'error' }; }
+  };
   const authorTravelsTotal = browseQuery.data?.pages.at(-1)?.total ?? (browseQuery.isError ? null : undefined);
+  // Country options are facets of the author's entire published corpus, never
+  // inferred from the current page. Text/sort affect the list, not this menu.
+  const facetParams = { user_id: userId, publish: 1, moderation: 1 };
+  const facets = useQuery({
+    queryKey: [...queryKeys.travelFacets('', facetParams), viewer],
+    queryFn: ({ signal }) => fetchTravelFacets('', facetParams, { signal }),
+    enabled: canReadTravels && !!profile && activeTab === 'travels',
+    staleTime: 5 * 60 * 1000,
+    retry: readRetryTwice,
+  });
+  const dictionary = useQuery({
+    queryKey: queryKeys.filterOptions(locale),
+    queryFn: ({ signal }) => fetchAllFiltersOptimized({ signal, lang: locale }),
+    enabled: canReadTravels && !!profile && activeTab === 'travels' && locale !== 'ru',
+    staleTime: 5 * 60 * 1000,
+    retry: readRetryTwice,
+  });
+  const countryOptions = useMemo(() => {
+    const references = new Map((dictionary.data?.countries ?? []).map(row => [Number(row.country_id), row]));
+    return (facets.data?.facets.countries ?? []).filter(row => row.count > 0 && Number.isSafeInteger(Number(row.id)) && Number(row.id) > 0)
+      .map(row => ({
+        id: Number(row.id),
+        name: countryDisplayName(references.get(Number(row.id)) ?? { name: row.name }, locale) || row.name,
+      }));
+  }, [dictionary.data?.countries, facets.data?.facets.countries, locale]);
 
   const handleSearchChange = (text: string) => setDraft({ authorId: userId, routeKey, routeText, text });
 
@@ -210,21 +298,8 @@ export default function PublicUserProfileScreen() {
         }) as ReturnType<typeof routes.messages>);
   }, [authReady, isAuthenticated, router, userId]);
 
-  const handleMessageUser = useCallback((messageUserId: number) => {
-    router.push(`/messages?userId=${encodeURIComponent(messageUserId)}` as any);
-  }, [router]);
-
-  const handleOpenSubscribedTravel = useCallback((url: string) => {
-    router.push(url as any);
-  }, [router]);
-
-  const handleOpenSubscribedProfile = useCallback((profileUserId: number) => {
-    router.push(`/user/${profileUserId}` as any);
-  }, [router]);
-
-  const handleFindTravels = useCallback(() => {
-    router.push('/search' as any);
-  }, [router]);
+  const { handleMessageUser, handleOpenSubscribedTravel, handleOpenSubscribedProfile, handleFindTravels } =
+    useProfileNavigationActions();
 
   const handleChangeTab = useCallback((tab: ProfileTabKey) => {
     if (publicWebTabs) router.setParams({ tab: tab === 'overview' ? 'achievements' : undefined });
@@ -334,19 +409,35 @@ export default function PublicUserProfileScreen() {
         onFindTravels={handleFindTravels}
       />
     ) : (
+      <>
+      <PublicSeriesSlot kind="author" id={Number(userId)} active={isFocused} />
       <PublicProfileTravelsTab
+        key={userId}
         travels={displayedRoutes}
         total={routesQuery.data?.pages.at(-1)?.total ?? 0}
         searchText={searchText}
+        countryOptions={countryOptions}
+        countryIds={countryIds}
+        onCountryChange={handleCountries}
+        onResetCountries={resetCountries}
+        countriesUnavailable={facets.isError || (!facets.data && facets.fetchStatus === 'paused')}
+        onReloadCountries={() => { void facets.refetch(); }}
+        sort={sort}
+        onSortChange={handleSort}
         onSearchChange={handleSearchChange}
         isLoading={searchPending || routesQuery.isLoading}
-        isError={routesQuery.isError}
+        isError={routesQuery.isError && !routesQuery.isFetchNextPageError}
+        isLoadMoreError={routesQuery.isFetchNextPageError}
+        paginationScope={paginationScope}
+        unavailableOffline={routesUnavailableOffline}
         hasNextPage={routesQuery.hasNextPage}
         isLoadingMore={routesQuery.isFetchingNextPage}
         isMobile={isMobile}
+        isFocused={isFocused}
         onOpenTravel={handleOpenTravel}
-        onLoadMore={() => { void routesQuery.fetchNextPage({ cancelRefetch: false }); }}
+        onLoadMore={loadMoreRoutes}
       />
+      </>
     );
 
   return (

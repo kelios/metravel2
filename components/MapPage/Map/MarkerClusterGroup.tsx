@@ -16,7 +16,7 @@ import { useTheme } from '@/hooks/useTheme'
 import { translate as i18nT } from '@/i18n'
 import { useLocaleRevision } from '@/i18n/useLocaleRevision'
 
-import { buildClusterIconHtml } from './mapMarkerStyles'
+import { createLeafletClusterIconFactory } from './mapMarkerStyles'
 import { applyPoiMarkerAccessibility, useApplyClusterAccessibleName } from './clusterAccessibleName'
 import { isSelectedTravelMapPoint, type TravelMapPointId, type TravelMapPointSelectionProps } from './travelMapSelection'
 
@@ -242,23 +242,13 @@ const MarkerClusterGroup: React.FC<MarkerClusterGroupProps> = ({
   const clusterIconFactory = useMemo(() => {
     if (!L?.divIcon || typeof document === 'undefined') return null
 
-    return (cluster: any) => {
-      const { metrics, html } = buildClusterIconHtml({
-        count: Number(cluster?.getChildCount?.() ?? 0),
-        accentColor: String(DESIGN_TOKENS.colors.primary),
-        accentDarkColor: String(DESIGN_TOKENS.colors.primaryDark),
-        softGlowColor: String(DESIGN_TOKENS.colors.primaryAlpha30),
-        textColor: String(DESIGN_TOKENS.colors.textOnDark),
-        isDark,
-      })
-
-      return L.divIcon({
-        className: 'metravel-cluster-icon',
-        html,
-        iconSize: [metrics.size, metrics.size],
-        iconAnchor: [metrics.size / 2, metrics.size / 2],
-      })
-    }
+    return createLeafletClusterIconFactory(L, {
+      accentColor: String(DESIGN_TOKENS.colors.primary),
+      accentDarkColor: String(DESIGN_TOKENS.colors.primaryDark),
+      softGlowColor: String(DESIGN_TOKENS.colors.primaryAlpha30),
+      textColor: String(DESIGN_TOKENS.colors.textOnDark),
+      isDark,
+    })
   }, [L, isDark])
 
   // «Latest»-ref на текущую icon-factory. Держим её вне зависимостей create-эффекта,

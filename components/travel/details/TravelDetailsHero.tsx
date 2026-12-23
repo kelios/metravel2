@@ -32,6 +32,7 @@ import { useTravelSsgHeroHandoff } from './useTravelSsgHeroHandoff'
 import { translate as i18nT } from '@/i18n'
 import SliderCaption from '../sliderParts/SliderCaption'
 import { useTravelLoaderPayload } from './travelLoaderData'
+import { resolveTravelAuthoredLocale } from './travelAuthoredLocale'
 import { TRAVEL_QUICK_JUMPS_WEB_PROPS, hasKnownWebFactCategoryTarget } from './travelFirstScreenLayout'
 
 // #1499: раньше выбор делался здесь — `Platform.OS === 'web' ? Lazy : Static`.
@@ -91,6 +92,7 @@ function TravelHeroSectionInner({
       ? previous
       : { travelId: travel.id, index })
   }, [travel.id])
+  const authoredLocale = resolveTravelAuthoredLocale(travel)
   const safetyAuthorId = useMemo(() => resolveTravelAuthorId(travel), [travel])
   const authorName = useMemo(() => resolveTravelAuthorName(travel, travel.userName), [travel])
 
@@ -306,6 +308,7 @@ function TravelHeroSectionInner({
                       onCloseFullscreen={handleCloseFullscreen}
                       safetyAuthorId={safetyAuthorId}
                       authorName={authorName}
+                      authoredLocale={authoredLocale}
                     />
                   </Suspense>
                 </View>
@@ -342,6 +345,7 @@ function TravelHeroSectionInner({
                 onCloseFullscreen={handleCloseFullscreen}
                 safetyAuthorId={safetyAuthorId}
                 authorName={authorName}
+                authoredLocale={authoredLocale}
               />
             </Suspense>
           )}

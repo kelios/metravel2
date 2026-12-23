@@ -214,3 +214,26 @@ describe('UserPointPopupContent (web, #3131)', () => {
     expect(loaded.extraActions.map((a: any) => a.key)).toEqual(['edit', 'delete']);
   });
 });
+
+it('shared point action model preserves the exact provider URL/label contract and missing-coordinates guard (#5082)', async () => {
+  const { usePointMapActionModel } = require('@/hooks/map/usePointMapActionModel') as typeof import('@/hooks/map/usePointMapActionModel')
+  const { renderHook, act } = require('@testing-library/react-native') as typeof import('@testing-library/react-native')
+  const { buildGoogleMapsUrl, buildAppleMapsUrl, buildOrganicMapsUrl, buildOpenStreetMapUrl, buildTelegramShareUrl,
+    buildWazeUrl, buildYandexMapsUrl, buildYandexNaviUrl } = require('@/components/MapPage/Map/mapLinks') as typeof import('@/components/MapPage/Map/mapLinks')
+  const coord = '50.059240, 19.939410'
+  const label = 'Fixture place'
+  const opener = jest.fn(async (_url: string, _error: string) => undefined)
+  const { result, rerender } = await renderHook(({ coordinates }: { coordinates: string }) =>
+    usePointMapActionModel({ coord: coordinates, label, open: opener }), { initialProps: { coordinates: coord } })
+  await act(() => Object.values(result.current).forEach(action => action()))
+  expect(opener.mock.calls.map(([url]) => url)).toEqual([
+    buildTelegramShareUrl(coord), buildGoogleMapsUrl(coord), buildAppleMapsUrl(coord),
+    buildOrganicMapsUrl(coord, label), buildWazeUrl(coord), buildYandexMapsUrl(coord),
+    buildYandexNaviUrl(coord), buildOpenStreetMapUrl(coord),
+  ])
+  expect(opener.mock.calls.every(([, message]) => message.length > 0)).toBe(true)
+  opener.mockClear()
+  await rerender({ coordinates: '' })
+  await act(() => Object.values(result.current).forEach(action => action()))
+  expect(opener).not.toHaveBeenCalled()
+})

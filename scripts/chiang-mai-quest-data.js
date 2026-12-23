@@ -15,7 +15,7 @@ module.exports = [
             lng: 98.9853,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'citywalk', 'architecture', 'sculpture', 'religion', 'food'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'architecture', 'sculpture', 'religion', 'food'],
         },
         storage_key: 'quest_chiangmai_three_kings_v1',
         intro: {

@@ -279,7 +279,6 @@ export const mapGenerated2 = {
   "components.UserPoints.UserPointsMapPointMarker.ne_udalos_otkryt_google_maps_a2ca522b": "Не удалось открыть Google Maps",
   "components.UserPoints.UserPointsMapPointMarker.ne_udalos_otkryt_openstreetmap_342ea6e3": "Не удалось открыть OpenStreetMap",
   "components.UserPoints.UserPointsMapPointMarker.ne_udalos_otkryt_organic_maps_87cc6b2d": "Не удалось открыть Organic Maps",
-  "components.UserPoints.UserPointsMapPointMarker.ne_udalos_otkryt_ssylku_f3b28577": "Не удалось открыть ссылку",
   "components.UserPoints.UserPointsMapPointMarker.ne_udalos_otkryt_stranitsu_50207480": "Не удалось открыть страницу",
   "components.UserPoints.UserPointsMapPointMarker.ne_udalos_otkryt_waze_d35ab6c9": "Не удалось открыть Waze",
   "components.UserPoints.UserPointsMapPointMarker.ne_udalos_otkryt_yandeks_karty_860260b8": "Не удалось открыть Яндекс Карты",
@@ -296,4 +295,7 @@ export const mapGenerated2 = {
   "hooks.map.useMapFilters.ne_udalos_zagruzit_filtry_4d480f39": "Не удалось загрузить фильтры",
   "hooks.map.useMapMobileDerivations.1_vkl_d23f2fde": "1 вкл",
   "hooks.map.useMapMobileDerivations.999_mest_c3798c1b": "999+ точек",
+  "components.UserPoints.PointsListHeader.radiusCenterPending": "Радиус ещё не применён: определяем положение.",
+  "components.UserPoints.PointsListHeader.radiusCenterUnavailable": "Радиус не применён: разрешите доступ к местоположению или покажите все точки.",
+  "components.UserPoints.PointsListHeader.radiusRetryLocation": "Повторить определение места",
 } as const

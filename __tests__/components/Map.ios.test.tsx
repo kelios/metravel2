@@ -771,6 +771,24 @@ describe('Map.ios Component', () => {
     expect(renderPointsCalls()).toHaveLength(2);
   });
 
+  it('resets the renderer on a same-HTML WebView reload or process termination', async () => {
+    const rendered = await render(<Map travel={mockTravel} coordinates={mockCoordinates} />);
+    const html = getWebViewHtml(rendered);
+    const renderPointsCalls = () => channelCalls('__metravelSetMarkers');
+    await act(() => { getWebView(rendered).props.onLoadEnd(); });
+    expect(renderPointsCalls()).toHaveLength(1);
+    await act(() => { getWebView(rendered).props.onLoadStart(); });
+    expect(getWebViewHtml(rendered)).toBe(html);
+    await act(() => { getWebView(rendered).props.onLoadEnd(); });
+    expect(renderPointsCalls()).toHaveLength(2);
+    await act(() => { getWebView(rendered).props.onContentProcessDidTerminate(); });
+    await act(() => { getWebView(rendered).props.onLoadEnd(); });
+    expect(renderPointsCalls()).toHaveLength(3);
+    await act(() => { getWebView(rendered).props.onRenderProcessGone(); });
+    await act(() => { getWebView(rendered).props.onLoadEnd(); });
+    expect(renderPointsCalls()).toHaveLength(4);
+  });
+
   it('requests server clusters from native viewport bbox and filters', async () => {
     const rendered = await render(
       <Map

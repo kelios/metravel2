@@ -19,6 +19,18 @@ describe('image architecture contour read (#4441)', () => {
     expect(result.stdout).toContain('Image architecture check passed.')
   })
 
+  it('counts only the exact map origin-clean probe and dark tile group transform', () => {
+    const file = join(root, 'utils/mapSnapshot/leafletRasterCompositor.ts')
+    const source = readFileSync(file, 'utf8')
+    expect(findCanvasSamplingLine(source, file)).toBeNull()
+    const sample = 'const photoColor = context.getImageData(0, 0, 1, 1)'
+    expect(findCanvasSamplingLine(sample + '\n' + source, file)).toBe(1)
+    expect(findCanvasSamplingLine(source + '\n' + sample, file)).toBe(lineOf(source + '\n' + sample, sample))
+    expect(findCanvasSamplingLine(source + '\n' + source, file)).toBeGreaterThan(source.split('\n').length)
+    expect(findCanvasSamplingLine(source.replace('applyOwnedDarkTileFilter(rgba.data)', 'sampleColor(rgba.data)'), file)).not.toBeNull()
+    expect(findCanvasSamplingLine(source, join(root, 'utils/mapSnapshot/Other.ts'))).not.toBeNull()
+  })
+
   it('rejects the identical read even in another game feature', () => {
     const other = join(root, 'components/games/OtherGame.tsx')
     expect(findCanvasSamplingLine(original, other)).toBe(lineOf(original, contourCall))

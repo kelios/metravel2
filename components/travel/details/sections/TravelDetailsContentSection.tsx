@@ -1,5 +1,7 @@
 import React, { Suspense, memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { Platform, Pressable, Text, View } from 'react-native'
+import { usePathname } from 'expo-router'
+import { publicArticleReadingTarget } from '@/components/travel/reading/articleReadingPublicPath'
 
 import type { Travel } from '@/types/types'
 
@@ -14,6 +16,7 @@ import type { SupportedLocale } from '@/i18n/config'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { articleSlotSource } from '@/components/games/slot/articleSlotSource'
 import TravelDescription from '@/components/travel/TravelDescription'
+import ArticleReaderFrame from '@/components/travel/reading/ArticleReaderFrame'
 import TravelUpdatedLine from '@/components/travel/details/TravelUpdatedLine'
 import { buildArticleBodyMediaIndex } from '@/components/travel/stableContent/articleBodyMedia'
 import { safeGetYoutubeId } from '@/utils/travelMedia'
@@ -104,6 +107,8 @@ export const TravelDetailsContentSection: React.FC<{
   anchors,
   forceOpenKey,
 }) {
+  const pathname = usePathname()
+  const readingTarget = Platform.OS === 'web' ? publicArticleReadingTarget(travel, pathname) : undefined
   const styles = useTravelDetailsStyles()
   const loaderPayload = useTravelLoaderPayload()
   const contentLocale = Platform.OS === 'web' ? resolveTravelAuthoredLocale(travel) : undefined
@@ -211,6 +216,7 @@ export const TravelDetailsContentSection: React.FC<{
               {Platform.OS === 'web' && <h2 style={WEB_SR_ONLY_HEADING_STYLE as any}>{i18nT('travel:components.travel.details.sections.TravelDetailsContentSection.contentsHeading')}</h2>}
 
               <ArticleAnswerNativeTargetsContext.Provider value={answerBody?.nativeTargets ?? null}>
+                <ArticleReaderFrame key={travel.id} articleId={travel.id}>
                 <TravelDescription
                   title={travel.name}
                   htmlContent={descriptionContent.html}
@@ -218,9 +224,11 @@ export const TravelDetailsContentSection: React.FC<{
                   serverSanitized={descriptionContent.serverSanitized}
                   articleBodyMedia={articleBodyMedia}
                   analyticsTravelId={getPublishedTravelAnalyticsId(travel)}
+                  readingTarget={readingTarget}
                   eager={Boolean(openRevision)}
                   noBox
                 />
+                </ArticleReaderFrame>
               </ArticleAnswerNativeTargetsContext.Provider>
               {/* #4275: «В дорогу» — сразу после текста, перед «следующей статьёй». */}
               {inTripUnavailableFor !== travel.id && articleSlotSource(travel) ? (

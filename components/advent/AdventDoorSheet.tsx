@@ -34,6 +34,7 @@ import AdventRegionSwitch from './AdventRegionSwitch'
 import AdventNextDoorTeaser from './AdventNextDoorTeaser'
 import AdventReminderButton from './AdventReminderButton'
 import AdventGameTask from './tasks/AdventGameTask'
+import { adventLocalDraftKey } from './tasks/useAdventLocalDraft'
 import { useAdventPaper } from './useAdventPaper'
 
 // Только для дверцы 24 — отдельным чанком, вместе с контуром шеринга.
@@ -142,6 +143,12 @@ function AdventDoorSheet({ door: rawDoor, isAuthenticated, preview, creditedDays
   const isOpenGift = !!door && adventTaskCreditsOnOpen(door.task)
   const game = door ? adventTaskGame(door.task) : null
   const isSelfcheck = game?.kind === 'selfcheck'
+  const isYearCard = game?.kind === 'yearcard' && door?.day === 22
+  const unfinishedDraftKey = !preview && ownerKey && door && (door.state !== 'done' || solvedKey === taskKey)
+    && ((door.day === 3 && game?.kind === 'reveal') || (door.day === 13 && game?.kind === 'pick'))
+    ? adventLocalDraftKey(ownerKey, campaignYear, door.day, door.region ?? region, game.kind) : undefined
+  const yearCardDraftKey = !preview && ownerKey && isYearCard
+    ? adventLocalDraftKey(ownerKey, campaignYear, 22, door?.region ?? region, 'yearcard') : undefined
   const storyEndingKey = Platform.OS === 'web' && !preview && ownerKey
     && game?.kind === 'story' && door && !door.task.serverCredited
     ? `advent-story-ending:${ownerKey}:${campaignYear}:${door.day}:${door.region ?? region}`
@@ -190,7 +197,7 @@ function AdventDoorSheet({ door: rawDoor, isAuthenticated, preview, creditedDays
     if (!isAuthenticated) {
       if (!guestPlayable) return renderGuestBlock(false)
       // Решённая раньше дверца: без строки «Задание выполнено — подарок ваш», зачёта ещё нет.
-      if (done && !solvedHere && !isSelfcheck && !storyEndingKey) return renderGuestBlock(true)
+      if (done && !solvedHere && !isSelfcheck && !storyEndingKey && !isYearCard) return renderGuestBlock(true)
       return (
         <>
           {renderPlayableTask()}
@@ -226,7 +233,7 @@ function AdventDoorSheet({ door: rawDoor, isAuthenticated, preview, creditedDays
         </View>
       )
     }
-    if (doneDate && !keepInteractive && !isSelfcheck && !storyEndingKey) {
+    if (doneDate && !keepInteractive && !isSelfcheck && !storyEndingKey && !isYearCard) {
       if (solvedHere) {
         return <AdventCelebration testID="advent-task-done" text={i18nT('adventStatic:sheet.taskDone', { value1: doneDate })} xp={taskXp} />
       }
@@ -237,7 +244,7 @@ function AdventDoorSheet({ door: rawDoor, isAuthenticated, preview, creditedDays
     if (game) {
       return (
         <>
-          {(isSelfcheck || storyEndingKey) && isAuthenticated && doneDate && !solvedHere ? renderDoneDate(doneDate, taskCredited) : null}
+          {(isSelfcheck || storyEndingKey || isYearCard) && isAuthenticated && doneDate && !solvedHere ? renderDoneDate(doneDate, taskCredited) : null}
           <AdventGameTask
             game={game}
             xp={taskXp}
@@ -250,6 +257,8 @@ function AdventDoorSheet({ door: rawDoor, isAuthenticated, preview, creditedDays
             selfcheckDraftKey={!preview && !isAuthenticated ? `${campaignYear}:${door.day}:${region}` : undefined}
             alreadyCompleted={done && !solvedHere}
             storyEndingKey={storyEndingKey}
+            yearCardDraftKey={yearCardDraftKey}
+            unfinishedDraftKey={unfinishedDraftKey}
           />
         </>
       )
@@ -354,7 +363,7 @@ function AdventDoorSheet({ door: rawDoor, isAuthenticated, preview, creditedDays
                   {todayIso && door.date < todayIso ? i18nT('adventStatic:sheet.taskPast') : i18nT('adventStatic:sheet.task')}
                 </Text>
               </View>
-              {!isAuthenticated && !preview && door.task.serverCredited && (door.day === 2 || door.day === 4) ? (
+              {!isAuthenticated && !preview && door.task.serverCredited && [2, 4, 14, 19].includes(door.day) ? (
                 <Text style={styles.body} testID="advent-task-auth-required">
                   {i18nT('adventStatic:sheet.taskAuthRequired')}
                 </Text>

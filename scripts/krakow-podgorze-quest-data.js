@@ -12,7 +12,7 @@ module.exports = [
             lng: 19.94816,
             duration_min: 150,
             difficulty: "medium",
-            tags: ["legend", "history", "memory", "citywalk", "public-walk"],
+            tags: ["for-locals", "legend", "history", "memory", "citywalk", "public-walk"],
             pet_friendly: true,
         },
         storage_key: "quest_krakow_podgorze_v1",

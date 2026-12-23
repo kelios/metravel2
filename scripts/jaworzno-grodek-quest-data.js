@@ -56,7 +56,7 @@ module.exports = [
             lng: 19.310557,
             duration_min: 120,
             difficulty: 'easy',
-            tags: ['nature', 'lake', 'park', 'hiking', 'history'],
+            tags: ['first-visit', 'nature', 'lake', 'park', 'hiking', 'history'],
             pet_friendly: true,
         },
         storage_key: 'quest_jaworzno_grodek_v1',

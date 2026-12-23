@@ -15,7 +15,7 @@ module.exports = [
             lng: 40.449,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'citywalk', 'architecture', 'unesco', 'monastery', 'music', 'river', 'food'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'architecture', 'unesco', 'monastery', 'music', 'river', 'food'],
         },
         storage_key: 'quest_suzdal_kremlin_bells_v1',
         intro: {

@@ -465,7 +465,8 @@ export const getAboutStyles = (colors: ThemedColors) => StyleSheet.create({
     backgroundColor: colors.backgroundSecondary,
     borderRadius: 12,
   },
-  checkbox: {
+  // Decorative glyph; agreeRow is the 48dp interactive checkbox.
+  consentCheckboxGlyph: {
     width: 24,
     height: 24,
     borderRadius: 6,
@@ -476,7 +477,7 @@ export const getAboutStyles = (colors: ThemedColors) => StyleSheet.create({
     backgroundColor: colors.surface,
     marginTop: 2,
   },
-  checkboxChecked: {
+  consentCheckboxGlyphChecked: {
     backgroundColor: colors.primary,
     borderColor: colors.primary,
   },

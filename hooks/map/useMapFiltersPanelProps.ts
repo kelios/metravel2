@@ -1,3 +1,4 @@
+import type { MapRadiusCategoryFacets } from '@/utils/mapRadiusCategoryFacets';
 import { useCallback, useMemo } from 'react';
 
 import { useRouteStore } from '@/stores/routeStore';
@@ -52,6 +53,7 @@ interface UseMapFiltersPanelPropsParams extends FiltersPick, OverlaysPick, Route
   travelsData: TravelCoords[];
   travelsCount: number;
   resultsTotalScope?: MapPointCountScope;
+  categoryFacets?: MapRadiusCategoryFacets;
   placeSearch?: MapPlaceSearchFeedback;
   routeSearch?: MapRouteSearchFeedback;
   /** #3567: «Откуда едем» на любой платформе (placeSearch есть только на web). */
@@ -100,6 +102,7 @@ export function useMapFiltersPanelProps(params: UseMapFiltersPanelPropsParams) {
     travelsData,
     travelsCount,
     resultsTotalScope,
+    categoryFacets,
     placeSearch,
     routeSearch,
     selectDepartureCity,
@@ -166,10 +169,11 @@ export function useMapFiltersPanelProps(params: UseMapFiltersPanelPropsParams) {
         .map((c) => ({ id: c.id, name: String(c.name || '').trim() }))
         .filter((c) => c.name),
       categoryTravelAddress: resolvedCategoryTravelAddressOptions,
+      staleUrlCategoryIds: filters.staleUrlCategoryIds,
       radius: filters.radius.map((r) => ({ id: r.id, name: r.name })),
       address: filters.address,
     }),
-    [filters.categories, filters.radius, filters.address, resolvedCategoryTravelAddressOptions]
+    [filters.categories, filters.radius, filters.address, filters.staleUrlCategoryIds, resolvedCategoryTravelAddressOptions]
   );
 
   const filtersValuesSlice = useMemo(
@@ -258,6 +262,7 @@ export function useMapFiltersPanelProps(params: UseMapFiltersPanelPropsParams) {
       // страницы (≤30).
       resultsTotal: travelsCount,
       resultsTotalScope,
+      categoryFacets,
       placeSearch,
       routeSearch,
       selectDepartureCity,
@@ -278,6 +283,7 @@ export function useMapFiltersPanelProps(params: UseMapFiltersPanelPropsParams) {
       travelsData,
       travelsCount,
       resultsTotalScope,
+      categoryFacets,
       placeSearch,
       routeSearch,
       selectDepartureCity,

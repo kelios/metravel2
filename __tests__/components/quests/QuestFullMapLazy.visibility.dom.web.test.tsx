@@ -2,7 +2,7 @@ import type React from 'react'
 import type { Root } from 'react-dom/client'
 
 type Props = { steps: Array<{ lat: number; lng: number }>; height?: number; deferUntilVisible?: boolean; activeStepIndex?: number }
-type Observed = { callback: IntersectionObserverCallback; options?: IntersectionObserverInit; observe: jest.Mock; disconnect: jest.Mock }
+type Observed = { callback: IntersectionObserverCallback; options?: IntersectionObserverInit; observe: jest.Mock; unobserve: jest.Mock; disconnect: jest.Mock }
 let act: typeof import('react').act
 let createElement: typeof import('react').createElement
 let createRoot: typeof import('react-dom/client').createRoot
@@ -61,7 +61,9 @@ describe('#3440 map visibility with the real hook and RNW DOM', () => {
   }
   const intersect = async (visible: boolean) => {
     await act(async () => {
-      observers[0].callback([{ isIntersecting: visible, intersectionRatio: visible ? 1 : 0 } as IntersectionObserverEntry], {} as IntersectionObserver)
+      const target = observers[0].observe.mock.calls[0][0] as Element
+      expect(target).toBe(container.querySelector('[data-testid="quest-map-deferred-slot"]'))
+      observers[0].callback([{ target, time: performance.now(), isIntersecting: visible, intersectionRatio: visible ? 1 : 0 } as IntersectionObserverEntry], {} as IntersectionObserver)
     })
   }
 
@@ -73,6 +75,7 @@ describe('#3440 map visibility with the real hook and RNW DOM', () => {
     mockLeafletLoad.mockClear()
     class Observer {
       observe = jest.fn()
+      unobserve = jest.fn()
       disconnect = jest.fn()
       constructor(public callback: IntersectionObserverCallback, public options?: IntersectionObserverInit) {
         observers.push(this)
@@ -137,6 +140,7 @@ describe('#3440 map visibility with the real hook and RNW DOM', () => {
     expect(slot.style.height).toBe(`${height}px`)
     await intersect(false)
     expect(container.querySelector('[data-testid="map-renderer"]')).not.toBeNull()
+    expect(observers[0].unobserve).toHaveBeenCalledWith(slot)
     expect(observers[0].disconnect).toHaveBeenCalled()
   })
 

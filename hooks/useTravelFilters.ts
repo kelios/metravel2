@@ -1,9 +1,10 @@
 import { useTranslation } from '@/i18n/LocaleProvider';
 import { resolveSupportedLocale } from '@/i18n/config';
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef } from 'react';
 import { Platform } from 'react-native';
 import { captureFiltersRefreshBoundary, fetchAllCountriesOptimized, fetchFiltersOptimized } from '@/api/miscOptimized';
 import { POINT_CATEGORY_DICTIONARY_REFRESH_EVENT } from '@/utils/pointCategoryDictionaryQuery';
+import { initialTravelFiltersMachine, travelFiltersReducer, hasTravelFilterRequest, isTravelFiltersLoading } from './travelFiltersMachine';
 
 export interface TravelFilters {
   categories: Array<{ id: string; name: string }>;
@@ -189,6 +190,7 @@ export function normalizeCategoryTravelAddress(raw: unknown): Array<{ id: string
 
 /** Как часто вход на шаг с точками имеет право дёрнуть словарь мимо кэшей. */
 const POINT_CATEGORIES_REFRESH_INTERVAL = 60 * 1000;
+const useCommittedLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
 interface UseTravelFiltersOptions {
   loadOnMount?: boolean;
@@ -200,48 +202,33 @@ export function useTravelFilters(options: UseTravelFiltersOptions = {}) {
   
   const { i18n } = useTranslation();
   const locale = resolveSupportedLocale([i18n.resolvedLanguage, i18n.language]);
-  const [filterState, setFilterState] = useState(() => ({ locale, data: initFilters() }));
-  const filters = useMemo(() => filterState.locale === locale
-    ? filterState.data : initFilters(filterState.data.countries), [filterState, locale]);
-  const [isLoading, setIsLoading] = useState(loadOnMount);
-  const [error, setError] = useState<Error | null>(null);
-  
-  const loadedRef = useRef(false);
-  const activeLocaleRef = useRef(locale);
-  const localeRevisionRef = useRef(0);
+  const [machine, setMachine] = useState(() => initialTravelFiltersMachine(locale, initFilters(), loadOnMount));
+  // Synchronous transitions are required before dispatching an actual request:
+  // two commands in one event tick must see the same lifecycle generation.
+  const currentMachine = useRef(machine);
   const mountedRef = useRef(true);
-  const inFlightCountRef = useRef(0);
-  const pointCatsInFlightRef = useRef(0);
-  const pointCatsRequestRef = useRef(0);
-  const triedPointCatsRef = useRef<number | null>(null);
-  const triedCountriesRef = useRef<number | null>(null);
-  const lastPointCatsForcedAtRef = useRef<number>(0);
-  // Растёт на каждую успешную запись категорий точек. Стартовая загрузка
-  // сверяет ревизию до и после своих await'ов, чтобы не откатить более свежий
-  // словарь (см. `loadFilters`).
-  const pointCatsRevisionRef = useRef(0);
-
-  if (activeLocaleRef.current !== locale) {
-    activeLocaleRef.current = locale;
-    localeRevisionRef.current += 1;
-    loadedRef.current = false;
-    inFlightCountRef.current = 0;
-    pointCatsInFlightRef.current = 0;
-    pointCatsRequestRef.current += 1;
-    triedPointCatsRef.current = null;
-    lastPointCatsForcedAtRef.current = 0;
-  }
-
-  const beginLoading = useCallback(() => {
-    inFlightCountRef.current += 1;
-    if (mountedRef.current) setIsLoading(true);
+  const transition = useCallback((action: Parameters<typeof travelFiltersReducer>[1]) => {
+    const previous = currentMachine.current;
+    const next = travelFiltersReducer(previous, action);
+    if (next !== previous) {
+      currentMachine.current = next;
+      if (mountedRef.current) setMachine(next);
+    }
+    return next;
   }, []);
-
-  const endLoading = useCallback((revision = localeRevisionRef.current) => {
-    if (revision !== localeRevisionRef.current) return;
-    inFlightCountRef.current = Math.max(0, inFlightCountRef.current - 1);
-    if (mountedRef.current && inFlightCountRef.current === 0) setIsLoading(false);
-  }, []);
+  // A speculative React render must not alter the committed request owner.
+  // Derive an empty localized view immediately, then advance the generation
+  // in the commit layout phase before any new passive load effect dispatches.
+  const state = machine.locale === locale ? machine : travelFiltersReducer(machine, {
+    type:'locale',locale,data:initFilters(machine.data.countries),expectedBoot:loadOnMount,
+  });
+  useCommittedLayoutEffect(() => {
+    const current=currentMachine.current;
+    if(current.locale!==locale) transition({type:'locale',locale,data:initFilters(current.data.countries),expectedBoot:loadOnMount});
+  }, [locale,loadOnMount,transition]);
+  const { data: filters, error, generation } = state;
+  const isLoading = isTravelFiltersLoading(state);
+  const inScope = useCallback(() => mountedRef.current && currentMachine.current.generation === generation, [generation]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -251,63 +238,38 @@ export function useTravelFilters(options: UseTravelFiltersOptions = {}) {
   }, []);
 
   const loadFilters = useCallback(async () => {
-    if (loadedRef.current || locale !== activeLocaleRef.current) return;
-    const localeRevision = localeRevisionRef.current;
-
+    const previous = currentMachine.current;
+    if (!inScope() || previous.statuses.boot === 'ready' || hasTravelFilterRequest(previous,'boot')) return;
+    const id = previous.nextId;
+    transition({type:'start',resource:'boot',visible:true});
     try {
-      beginLoading();
-      setError(null);
-
-      const pointCatsRevisionAtStart = pointCatsRevisionRef.current;
-
+      // Preserve the atomic initial dictionary+country publication. A failing
+      // bootstrap cannot replace an already refreshed point dictionary.
       const [filtersData, countryData] = await Promise.all([
         fetchFiltersOptimized({ lang: locale }),
         fetchAllCountriesOptimized(),
       ]);
-
-      if (!mountedRef.current || localeRevision !== localeRevisionRef.current) return;
-
-      const normalizedCategories = normalizeTravelCategories(filtersData?.categories || []);
-      const normalizedTransports = normalizeIdNameList(filtersData?.transports || []);
-      const normalizedCompanions = normalizeIdNameList(filtersData?.companions || []);
-      const normalizedComplexity = normalizeIdNameList(filtersData?.complexity || []);
-      const normalizedMonth = normalizeIdNameList(filtersData?.month || []);
-      const normalizedOvernights = normalizeIdNameList(filtersData?.over_nights_stay || []);
-      const normalizedCategoryTravelAddress = normalizeCategoryTravelAddress(
-        filtersData?.categoryTravelAddress || []
-      );
-      const normalizedCountries = normalizeCountries(countryData);
-
-      // Пока стартовая загрузка ждала справочник стран (234 записи по сети),
-      // вход на шаг с точками мог уже положить СВЕЖИЙ словарь категорий мимо
-      // кэшей: словарь фильтров при этом мог прийти мгновенно из HTTP-кэша.
-      // Полная замена откатила бы свежие категории к устаревшим, поэтому более
-      // новую ревизию не трогаем.
-      const pointCatsRefreshedWhileLoading =
-        pointCatsRevisionRef.current !== pointCatsRevisionAtStart;
-
-      setFilterState(prev => ({ locale, data: {
-        categories: normalizedCategories,
-        transports: normalizedTransports,
-        companions: normalizedCompanions,
-        complexity: normalizedComplexity,
-        month: normalizedMonth,
-        over_nights_stay: normalizedOvernights,
-        categoryTravelAddress: pointCatsRefreshedWhileLoading
-          ? (prev.locale === locale ? prev.data.categoryTravelAddress : [])
-          : normalizedCategoryTravelAddress,
-        countries: normalizedCountries,
-      } }));
-      
-      loadedRef.current = true;
+      if (!inScope()) return;
+      transition({type:'boot',generation,id,data:{
+        categories:normalizeTravelCategories(filtersData?.categories || []),
+        transports:normalizeIdNameList(filtersData?.transports || []),
+        companions:normalizeIdNameList(filtersData?.companions || []),
+        complexity:normalizeIdNameList(filtersData?.complexity || []),
+        month:normalizeIdNameList(filtersData?.month || []),
+        over_nights_stay:normalizeIdNameList(filtersData?.over_nights_stay || []),
+        categoryTravelAddress:normalizeCategoryTravelAddress(filtersData?.categoryTravelAddress || []),
+        countries:normalizeCountries(countryData),
+      }});
     } catch (err) {
-      const error = err instanceof Error ? err : new Error('Failed to load filters');
-      if (mountedRef.current && localeRevision === localeRevisionRef.current) setError(error);
-      console.error('Error loading filters:', error);
+      const problem = err instanceof Error ? err : new Error('Failed to load filters');
+      if (inScope()) {
+        transition({type:'error',generation,id,error:problem});
+        console.error('Error loading filters:',problem);
+      }
     } finally {
-      endLoading(localeRevision);
+      if (inScope()) transition({type:'finish',generation,id});
     }
-  }, [beginLoading, endLoading, locale]);
+  }, [inScope, generation, locale, transition]);
 
   /**
    * Догрузка словаря категорий точек.
@@ -325,47 +287,33 @@ export function useTravelFilters(options: UseTravelFiltersOptions = {}) {
   ) => {
     const afterRequestSequence = refetchOptions?.afterRequestSequence;
     const signal = refetchOptions?.signal;
-    if (locale !== activeLocaleRef.current || signal?.aborted || (pointCatsInFlightRef.current > 0 && afterRequestSequence === undefined)) return;
-
+    const previous = currentMachine.current;
+    if (!inScope() || signal?.aborted || (hasTravelFilterRequest(previous,'point') && afterRequestSequence === undefined)) return;
     const silent = refetchOptions?.silent === true;
     const force = refetchOptions?.force === true;
-    const localeRevision = localeRevisionRef.current;
-    const request = ++pointCatsRequestRef.current;
-    pointCatsInFlightRef.current += 1;
-
+    const id = previous.nextId;
+    transition({type:'start',resource:'point',visible:!silent});
     try {
-      if (!silent) beginLoading();
-      if (force && afterRequestSequence === undefined) lastPointCatsForcedAtRef.current = Date.now();
+      if (force && afterRequestSequence === undefined) transition({type:'forced',generation,id,now:Date.now()});
       const filtersData = await fetchFiltersOptimized(afterRequestSequence !== undefined
         ? {
-            lang: locale,
-            force: true,
-            afterRequestSequence,
-            signal,
-            onRequestStart: (startedAt) => {
-              if (localeRevision === localeRevisionRef.current) lastPointCatsForcedAtRef.current = startedAt;
+            lang:locale,force:true,afterRequestSequence,signal,
+            onRequestStart:(startedAt) => {
+              if (inScope() && !signal?.aborted) transition({type:'forced',generation,id,now:startedAt});
             },
           }
-        : { lang: locale, ...(force ? { force: true } : {}) });
-
-      if (!mountedRef.current || signal?.aborted || request !== pointCatsRequestRef.current || localeRevision !== localeRevisionRef.current) return;
-
-      const normalizedCategoryTravelAddress = normalizeCategoryTravelAddress(
-        filtersData?.categoryTravelAddress || []
-      );
-
-      pointCatsRevisionRef.current += 1;
-      setFilterState(prev => ({ locale, data: {
-        ...(prev.locale === locale ? prev.data : initFilters(prev.data.countries)),
-        categoryTravelAddress: normalizedCategoryTravelAddress,
-      } }));
-    } catch (err) {
-      if (!signal?.aborted) console.error('Error refetching point categories:', err);
+        : {lang:locale,...(force?{force:true}:{})});
+      if (!inScope() || signal?.aborted) return;
+      transition({type:'point',generation,id,data:normalizeCategoryTravelAddress(filtersData?.categoryTravelAddress || [])});
+    } catch(err) {
+      if (inScope() && !signal?.aborted) {
+        transition({type:'error',generation,id,error:err instanceof Error?err:new Error('Failed to load point categories')});
+        console.error('Error refetching point categories:',err);
+      }
     } finally {
-      if (!silent) endLoading(localeRevision);
-      if (localeRevision === localeRevisionRef.current) pointCatsInFlightRef.current -= 1;
+      if(inScope()) transition({type:'finish',generation,id});
     }
-  }, [beginLoading, endLoading, locale]);
+  }, [inScope,generation,locale,transition]);
 
   const isPointStep = currentStep === 2 || currentStep === 3;
   useEffect(() => {
@@ -427,22 +375,21 @@ export function useTravelFilters(options: UseTravelFiltersOptions = {}) {
   }, [isPointStep, refetchPointCategories]);
 
   const refetchCountries = useCallback(async () => {
-    const localeRevision = localeRevisionRef.current;
+    if (!inScope()) return;
+    const id=currentMachine.current.nextId;
+    transition({type:'start',resource:'countries',visible:true});
     try {
-      beginLoading();
-      const countryData = await fetchAllCountriesOptimized();
-
-      if (!mountedRef.current) return;
-
-      const normalizedCountries = normalizeCountries(countryData);
-
-      setFilterState(prev => ({ ...prev, data: { ...prev.data, countries: normalizedCountries } }));
-    } catch (err) {
-      console.error('Error refetching countries:', err);
+      const countries = await fetchAllCountriesOptimized();
+      if(inScope()) transition({type:'countries',generation,id,data:normalizeCountries(countries)});
+    } catch(err) {
+      if(inScope()) {
+        transition({type:'error',generation,id,error:err instanceof Error?err:new Error('Failed to load countries')});
+        console.error('Error refetching countries:',err);
+      }
     } finally {
-      endLoading(localeRevision);
+      if(inScope()) transition({type:'finish',generation,id});
     }
-  }, [beginLoading, endLoading]);
+  }, [inScope,generation,transition]);
 
   useEffect(() => {
     if (loadOnMount) {
@@ -454,46 +401,48 @@ export function useTravelFilters(options: UseTravelFiltersOptions = {}) {
   // На каждый вход тянем словарь мимо кэшей, но не чаще раза в минуту —
   // это и есть TTL, который прод задумывал для браузера (nginx `max-age=60`).
   useEffect(() => {
+    if (!inScope()) return;
     const isPointStep = currentStep === 2 || currentStep === 3;
 
     if (!isPointStep) {
-      triedPointCatsRef.current = null;
+      transition({type:'step',resource:'point',step:null});
       return;
     }
 
-    if (triedPointCatsRef.current === currentStep) return;
+    if (currentMachine.current.pointStep === currentStep) return;
 
     // Вход на шаг отмечаем ДО троттлинга: иначе шаг, пропущенный по окну в 60
     // секунд, оставался бы «непосещённым», а следующий возврат на предыдущий
     // шаг навсегда упирался бы в ранний выход выше и словарь не обновлялся бы
     // уже никогда.
-    triedPointCatsRef.current = currentStep;
+    transition({type:'step',resource:'point',step:currentStep});
 
     const hasPointCats =
       !!filters?.categoryTravelAddress && filters.categoryTravelAddress.length > 0;
     const now = Date.now();
     const throttled =
-      hasPointCats && now - lastPointCatsForcedAtRef.current < POINT_CATEGORIES_REFRESH_INTERVAL;
+      hasPointCats && now - currentMachine.current.lastForced < POINT_CATEGORIES_REFRESH_INTERVAL;
 
     if (throttled) return;
 
     // Список уже показан — обновляем молча, без спиннера.
     refetchPointCategories({ force: true, silent: hasPointCats });
-  }, [currentStep, filters?.categoryTravelAddress, refetchPointCategories]);
+  }, [currentStep, filters?.categoryTravelAddress, refetchPointCategories, inScope, transition]);
 
   useEffect(() => {
+    if (!inScope()) return;
     if (currentStep !== 2) {
-      triedCountriesRef.current = null;
+      transition({type:'step',resource:'countries',step:null});
       return;
     }
 
     const hasCountries = !!filters?.countries && filters.countries.length > 0;
 
-    if (hasCountries || triedCountriesRef.current === currentStep) return;
+    if (hasCountries || currentMachine.current.countryStep === currentStep) return;
 
-    triedCountriesRef.current = currentStep;
+    transition({type:'step',resource:'countries',step:currentStep});
     refetchCountries();
-  }, [currentStep, filters?.countries, refetchCountries]);
+  }, [currentStep, filters?.countries, refetchCountries, inScope, transition]);
 
   return useMemo(() => ({
     filters,

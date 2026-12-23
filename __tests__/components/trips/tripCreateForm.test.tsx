@@ -325,6 +325,52 @@ describe('TripCreateForm — validation errors', () => {
     expect(getByTestId('trip-create-first-error').props.children).toBe('Укажите дату старта')
   })
 
+  it.each(['1.5', '-2', '1e1', '51'])('preserves invalid capacity %s and rejects it before submission', async (value) => {
+    const view = await render(<TripCreateForm />)
+    const field = view.getByTestId('trip-create-seats')
+    await fireEvent.changeText(field, value)
+    expect(view.getByTestId('trip-create-seats').props.value).toBe(value)
+    await fireEvent(view.getByTestId('trip-create-seats'), 'blur')
+    expect(view.getByTestId('trip-create-seats-error')).toHaveTextContent('Целое число от 1 до 50')
+    expect(mockMutate).not.toHaveBeenCalled()
+    await fireEvent.changeText(view.getByTestId('trip-create-seats'), '2')
+    expect(view.queryByTestId('trip-create-seats-error')).toBeNull()
+  })
+
+  it.each(['99:99', '24:00', '12:60', '9:30'])('rejects invalid time %s before the serializer and without consent', async (value) => {
+    const view = await render(<TripCreateForm />)
+    const field = view.getByTestId('trip-create-start-time')
+    await fireEvent.changeText(field, value)
+    await fireEvent(view.getByTestId('trip-create-start-time'), 'blur')
+    expect(view.getByTestId('trip-create-time-error')).toHaveTextContent('Укажите время от 00:00 до 23:59')
+    expect(mockMutate).not.toHaveBeenCalled()
+    await fireEvent.changeText(view.getByTestId('trip-create-start-time'), '23:59')
+    expect(view.queryByTestId('trip-create-time-error')).toBeNull()
+    await fireEvent.changeText(view.getByTestId('trip-create-start-time'), '')
+    await fireEvent(view.getByTestId('trip-create-start-time'), 'blur')
+    expect(view.queryByTestId('trip-create-time-error')).toBeNull()
+  })
+
+  it('blocks malformed capacity and clock at schema submit, then sends the corrected fixture exactly once', async () => {
+    const view = await render(<TripCreateForm />)
+    const { getByTestId } = view
+    await fireEvent.press(getByTestId('trip-create-consent'))
+    await fireEvent.changeText(getByTestId('trip-create-title'), 'Тест-поездка')
+    await fireEvent.changeText(getByTestId('trip-create-seats'), '1.5')
+    await fireEvent.changeText(getByTestId('trip-create-start-time'), '99:99')
+    await fireEvent.press(getByTestId('trip-create-submit'))
+    await waitFor(() => {
+      expect(getByTestId('trip-create-seats-error')).toBeTruthy()
+      expect(getByTestId('trip-create-time-error')).toBeTruthy()
+    })
+    expect(mockMutate).not.toHaveBeenCalled()
+    await fireEvent.changeText(getByTestId('trip-create-seats'), '2')
+    await fireEvent.changeText(getByTestId('trip-create-start-time'), '23:59')
+    await fireEvent.press(getByTestId('trip-create-submit'))
+    await waitFor(() => expect(mockMutate).toHaveBeenCalledTimes(1))
+    expect(mockMutate.mock.calls[0][0]).toMatchObject({ seatsTotal: 2, startTime: '23:59' })
+  })
+
   it('submits a valid form using the default start date', async () => {
     const view = await render(<TripCreateForm />)
     const { getByTestId } = view

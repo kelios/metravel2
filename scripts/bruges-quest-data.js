@@ -15,7 +15,7 @@ module.exports = [
             lng: 3.2247,
             duration_min: 210,
             difficulty: 'easy',
-            tags: ['citywalk', 'legend', 'history', 'architecture', 'culture', 'unesco', 'art', 'food', 'religion'],
+            tags: ['first-visit', 'citywalk', 'legend', 'history', 'architecture', 'culture', 'unesco', 'art', 'food', 'religion'],
             pet_friendly: true,
         },
         storage_key: 'quest_bruges_sleeping_city_v1',

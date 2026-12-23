@@ -1,3 +1,4 @@
+import { resolveTravelPublicationStatus } from '@/utils/travelDraftStatus';
 import type { GameActivity } from '@/components/games/gameActivity';
 import type { Travel } from '@/types/types';
 import { sanitizeRichText } from '@/utils/sanitizeRichText';
@@ -250,6 +251,8 @@ export async function saveTravelOffline(
       sourceId,
       route,
       title: travel.name,
+      publicResume: resolveTravelPublicationStatus(travel) === 'published',
+      includePhotos: options.includePhotos,
     }, persist);
   }
   return persist(options.signal, options.onProgress);

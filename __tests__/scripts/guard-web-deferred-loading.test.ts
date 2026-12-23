@@ -264,7 +264,21 @@ describe('guard-web-deferred-loading', () => {
       expect(Object.keys(APPROVED_DEFERRED_LOADING).length).toBeGreaterThan(10)
     })
 
-    it('registers exactly one opt-in quest-map site and rejects another one', () => {
+    it('counts the relocated pooled constructor once and rejects extra deferrals at either file', () => {
+    const hook = 'hooks/useProgressiveLoading.ts'
+    const pool = 'utils/progressiveObserverPool.ts'
+    expect(APPROVED_DEFERRED_LOADING[hook]).toBe(0)
+    expect(APPROVED_DEFERRED_LOADING[pool]).toBe(1)
+    for (const [filePath, count] of [[hook, 0], [pool, 1]] as const) {
+      const source = tree.sources.find((entry: { filePath: string }) => entry.filePath === filePath)
+      expect(findDeferralSites({ content: source.content }).sites).toHaveLength(count)
+      const result = evaluateGuard({ ...tree, sources: tree.sources.map((entry: { filePath: string; content: string }) =>
+        entry.filePath === filePath ? { ...entry, content: entry.content + '\nnew IntersectionObserver(cb)' } : entry) })
+      expect(result.violations).toEqual([expect.objectContaining({ rule: 'site-count', file: filePath })])
+    }
+  })
+
+  it('registers exactly one opt-in quest-map site and rejects another one', () => {
       const filePath = 'components/quests/QuestFullMap.tsx'
       const source = tree.sources.find((entry: { filePath: string }) => entry.filePath === filePath)
       expect(APPROVED_DEFERRED_LOADING[filePath]).toBe(1)

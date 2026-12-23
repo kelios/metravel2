@@ -7,6 +7,7 @@
 import { act, renderHook } from '@testing-library/react-native'
 import { useRouting } from '@/components/MapPage/useRouting'
 import { routeCache } from '@/utils/routeCache'
+import { routeRequestLimiter } from '@/utils/routeRequestLimiter'
 
 type LngLat = [number, number]
 type RoutingSnapshot = ReturnType<typeof useRouting>
@@ -74,10 +75,11 @@ describe('useRouting — request limiter defers instead of terminating (#2481)',
   beforeEach(() => {
     jest.useFakeTimers({ now: new Date('2026-11-14T10:00:00Z') })
     routeCache.clear()
+    routeRequestLimiter.reset()
     fetchMock.mockReset()
     fetchMock.mockImplementation(serverRouteResponse)
     global.fetch = fetchMock as unknown as typeof fetch
-    jest.spyOn(routeCache, 'isRequestLimiterActive').mockReturnValue(true)
+    expect(routeRequestLimiter.isRequestLimiterActive()).toBe(true)
     jest.spyOn(console, 'warn').mockImplementation(() => {})
   })
 
@@ -85,6 +87,7 @@ describe('useRouting — request limiter defers instead of terminating (#2481)',
     jest.restoreAllMocks()
     global.fetch = originalFetch
     routeCache.clear()
+    routeRequestLimiter.reset()
     jest.useRealTimers()
   })
 
@@ -130,7 +133,7 @@ describe('useRouting — request limiter defers instead of terminating (#2481)',
   })
 
   it('minute quota: honest rate_limit with a direct line, then an automatic retry after the window resets', async () => {
-    for (let i = 0; i < 30; i += 1) routeCache.recordRequest()
+    for (let i = 0; i < 30; i += 1) routeRequestLimiter.recordRequest()
     await flush(1_000)
 
     const hook = await renderRouting(FINISH_A)
@@ -148,7 +151,7 @@ describe('useRouting — request limiter defers instead of terminating (#2481)',
     expect(routeCache.get([START, FINISH_A], 'foot')).toBeNull()
 
     // One scheduled retry at the window reset, no polling loop while waiting.
-    const limiterChecks = jest.spyOn(routeCache, 'canMakeRequest')
+    const limiterChecks = jest.spyOn(routeRequestLimiter, 'canMakeRequest')
     await flush(30_000)
     expect(routeCalls()).toHaveLength(0)
     expect(limiterChecks).not.toHaveBeenCalled()
@@ -164,7 +167,7 @@ describe('useRouting — request limiter defers instead of terminating (#2481)',
       coords: routedGeometry(START, FINISH_A),
     })
     expect(limiterChecks).toHaveBeenCalledTimes(1)
-    expect(routeCache.getStats().requestCount).toBe(1)
+    expect(routeRequestLimiter.getStats().requestCount).toBe(1)
 
     await hook.unmount()
   })

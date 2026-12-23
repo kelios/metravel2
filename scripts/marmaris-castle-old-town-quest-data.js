@@ -25,7 +25,7 @@ module.exports = [
             lng: 28.273556,
             duration_min: 140,
             difficulty: 'easy',
-            tags: ['story', 'history', 'legend', 'sculpture', 'sea', 'citywalk', 'public-walk', 'castle'],
+            tags: ['first-visit', 'story', 'history', 'legend', 'sculpture', 'sea', 'citywalk', 'public-walk', 'castle'],
         },
         storage_key: 'quest_marmaris_castle_old_town_v1',
         intro: {

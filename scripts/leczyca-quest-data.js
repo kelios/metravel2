@@ -19,7 +19,7 @@ module.exports = [
             lng: 19.203884,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'castle', 'citywalk'],
+            tags: ['first-visit', 'legend', 'history', 'castle', 'citywalk'],
             pet_friendly: false,
         },
         storage_key: 'quest_leczyca_boruta_v1',

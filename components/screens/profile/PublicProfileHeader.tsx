@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
-import { View, Text, StyleSheet, Image, Platform } from 'react-native';
+import { View, Text, StyleSheet, Image, Platform, Share } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
+import * as Clipboard from 'expo-clipboard';
 import { useResponsive } from '@/hooks/useResponsive';
 import IconButton from '@/components/ui/IconButton';
 import { useThemedColors } from '@/hooks/useTheme';
@@ -27,6 +28,8 @@ import { useLocaleRevision } from '@/i18n/useLocaleRevision'
 import { translate as i18nT } from '@/i18n'
 import { isPhoneLayout } from '@/utils/phoneLayout';
 import { METRICS } from '@/constants/layout';
+import { buildCanonicalUrl } from '@/utils/seo';
+import { showToast } from '@/utils/toast';
 
 
 const DEFAULT_COVER_SOURCE = require('@/assets/images/profile-cover-default.jpg');
@@ -110,9 +113,33 @@ export function PublicProfileHeader({
       }) ?? profile.cover_photo
     : null;
 
+  const shareProfileUrl = /^[1-9][0-9]*$/.test(userId) && !isBlockedView
+    ? buildCanonicalUrl(`/user/${userId}`) : null;
+  const shareProfile = async () => {
+    if (!shareProfileUrl) return;
+    try {
+      if (Platform.OS === 'web') {
+        // Start clipboard access within the initiating press (Safari transient activation).
+        if (!(await Clipboard.setStringAsync(shareProfileUrl))) throw new Error('Clipboard unavailable');
+        void showToast({ type: 'success', text1: i18nT('sharedStatic:publicProfile.shareCopied') });
+      } else {
+        // The payload deliberately excludes profile metadata and contacts.
+        await Share.share({ message: shareProfileUrl });
+      }
+    } catch {
+      void showToast({ type: 'error', text1: i18nT('sharedStatic:publicProfile.shareFailed') });
+    }
+  };
+
   const actionButtons = (
     <>
       <SubscribeButton targetUserId={userId} size="sm" />
+      {shareProfileUrl ? <IconButton
+        icon={<Feather name="share-2" size={18} color={colors.primaryDark} />}
+        label={i18nT('sharedStatic:publicProfile.share')}
+        onPress={shareProfile}
+        testID="public-profile-share"
+      /> : null}
       {!isOwnProfile ? (
         compactActions ? (
           <IconButton

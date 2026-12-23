@@ -16,7 +16,7 @@ module.exports = [
             lng: 23.9745,
             duration_min: 110,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'citywalk', 'sculpture', 'art', 'music', 'spring', 'lake', 'river', 'religion', 'food'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'sculpture', 'art', 'music', 'spring', 'lake', 'river', 'religion', 'food'],
             pet_friendly: true,
         },
         storage_key: 'quest_druskininkai_ciurlionis_springs_v1',

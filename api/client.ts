@@ -1,9 +1,11 @@
+import { isTransportCancellation } from '@/utils/transportErrors';
 // api/client.ts
 
 import { devError, devWarn } from '@/utils/logger';
 import { Platform } from 'react-native';
 import { fetchStatusWithTimeout, fetchWithTimeout } from '@/utils/fetchWithTimeout';
 import { getCsrfHeader } from '@/utils/csrf';
+import { allowsAuthTransitionRequest, authTransitionAbort, captureOrdinaryAuthTransport, getAuthPublicationRevision, getAuthTransitionRevision, isAuthTransitionBlocked, type AuthPublicationPermit } from '@/utils/authTransition';
 import {
     getApiRequestCredentials,
     shouldUseStoredAuthToken,
@@ -12,6 +14,7 @@ import {
 import { getSecureItem, readSecureItem, type SecureItemRead } from '@/utils/secureStorage';
 import {
     clearSessionTokens,
+    getSessionWriteMark,
     persistRotatedSessionTokens,
     readRefreshTokenForRotation,
 } from '@/utils/authTokenStore';
@@ -34,15 +37,17 @@ import {
 } from '@/api/clientErrors';
 import { translate as i18nT } from '@/i18n';
 import type { DownloadResponse } from '@/api/clientTypes';
+import { expectedOwnerHeaders } from '@/api/expectedOwnerRequest';
+import { downloadWithClient } from '@/api/clientDownload';
 import {
     buildDetailedApiError,
-    parseDownloadResponse,
     parseSuccessResponse,
     throwDetailedError,
 } from '@/api/clientResponse';
 import {
     fetchUploadWithTransientRetry,
     sendXhrUploadWithTransientRetry,
+    UploadCanceledError,
 } from '@/api/clientUploadTransport';
 
 export { ApiError, isTimeoutError } from '@/api/clientErrors';
@@ -85,7 +90,26 @@ type ApiRequestOptions = RequestInit & {
     expectedStatus?: number;
     /** После чтения токена и непосредственно перед fetch. Бросок отменяет сеть. */
     beforeFetch?: () => void | Promise<void>;
+    /** Explicit session-scoped write: never retry with refreshed/anonymous credentials. */
+    scopedMutation?: true;
+    authPublication?: AuthPublicationPermit;
 };
+
+/** Scoped uploads carry one captured operation; optional purely local guard and
+ * actual-send notification are deliberately separate. A cookie scoped write is
+ * admitted only for a server endpoint with the paired expected-owner contract. */
+export type FormDataUploadOptions = {
+    signal?: AbortSignal;
+    retryTransient?: boolean;
+    retryAuth?: boolean;
+    assertCurrent?: () => void;
+    beforeDispatch?: () => void;
+    expectedOwner?: string;
+};
+
+// Backend companion must be accepted before enabling this consumer in a web release.
+// Do not extend to other multipart endpoints without an explicit server fence.
+const hasExpectedUploadOwnerContract = (endpoint: string): boolean => endpoint === '/upload' || endpoint === '/upload/';
 
 class ApiClient {
     private baseURL: string;
@@ -140,7 +164,14 @@ class ApiClient {
      * Обновляет access token используя refresh token
      * ✅ FIX-003: Исправлена race condition через lock механизм
      */
-    private async refreshAccessToken(): Promise<string> {
+    private async refreshAccessToken(publication = getAuthPublicationRevision()): Promise<string> {
+        const mark = getSessionWriteMark();
+        const isCurrent = () => publication === getAuthPublicationRevision() && mark === getSessionWriteMark() && !isAuthTransitionBlocked();
+        const assertCurrent = () => {
+            if (!isCurrent()) throw new SessionSupersededError(i18nT('errorsStatic:api.client.refreshFailed'));
+        };
+        // Joining a running refresh can wait for its own pair-write hold.
+        if (!this.refreshTokenLock) assertCurrent();
         if (!shouldUseStoredAuthToken()) {
             throw new Error('Web auth refresh is managed by the HttpOnly cookie');
         }
@@ -149,7 +180,9 @@ class ApiClient {
             // Ждем завершения текущего обновления
             while (this.refreshTokenLock && this.refreshTokenPromise) {
                 try {
-                    return await this.refreshTokenPromise;
+                    const token = await this.refreshTokenPromise;
+                    assertCurrent();
+                    return token;
                 } catch (error) {
                     // Отказ по чужой сессии касается ВСЕХ ожидающих, а не только
                     // владельца промиса: на диске уже пара победившей сессии. Повтор
@@ -167,9 +200,12 @@ class ApiClient {
 
         // Если есть существующий промис, возвращаем его
         if (this.refreshTokenPromise) {
-            return this.refreshTokenPromise;
+            const token = await this.refreshTokenPromise;
+            assertCurrent();
+            return token;
         }
 
+        assertCurrent();
         // Устанавливаем lock
         this.refreshTokenLock = true;
 
@@ -181,6 +217,7 @@ class ApiClient {
                 // затирать их пару своей — сессии разные (#1545).
                 const { refresh: refreshToken, mark: writeMarkAtStart } =
                     await readRefreshTokenForRotation();
+                assertCurrent();
                 if (!refreshToken) {
                     throw new Error(i18nT('errorsStatic:api.client.refreshTokenMissing'));
                 }
@@ -204,12 +241,14 @@ class ApiClient {
                 }
 
                 const data = await response.json();
+                assertCurrent();
                 const newAccessToken = data.access || data.token;
 
                 if (newAccessToken) {
                     // ✅ FIX-001: Сохраняем в безопасное хранилище (одной парой, #1545)
                     const persisted = await persistRotatedSessionTokens(newAccessToken, data.refresh, {
                         expectedMark: writeMarkAtStart,
+                        isCurrent,
                     });
                     // Диск занят другой сессией: ротация относится к прошлой, и
                     // повторять запрос её токеном нельзя — это чужой доступ.
@@ -220,6 +259,7 @@ class ApiClient {
                     }
                 }
 
+                assertCurrent();
                 return newAccessToken;
             } finally {
                 // Снимаем lock и очищаем промис
@@ -235,11 +275,16 @@ class ApiClient {
      * Очищает все токены
      * ✅ FIX-001: Использует безопасное хранилище
      */
-    private async clearTokens(): Promise<void> {
-        await clearSessionTokens().catch(() => {
+    private async clearTokens(current: () => boolean): Promise<void> {
+        if (!current()) return;
+        const publication = getAuthPublicationRevision();
+        const cleared = await clearSessionTokens(current).catch(() => {
             devWarn('Could not persist auth token removal');
+            // Old behavior notifies on storage failure, but never after a
+            // different issuance began while waiting for secure storage.
+            return true;
         });
-        notifyAuthInvalidation();
+        if (cleared && publication === getAuthPublicationRevision()) notifyAuthInvalidation();
     }
 
     /**
@@ -310,14 +355,15 @@ class ApiClient {
         endpoint: string,
         init: RequestInit,
         timeout: number,
-        retries: number = 1
+        retries: number = 1,
+        beforeDispatch?: () => void,
     ): Promise<Response> {
         return fetchUploadWithTransientRetry(
             this.baseURL,
             endpoint,
             init,
             timeout,
-            retries
+            retries, beforeDispatch
         );
     }
 
@@ -339,7 +385,17 @@ class ApiClient {
         options: ApiRequestOptions = {},
         timeout: number = DEFAULT_TIMEOUT
     ): Promise<T> {
-        const { skipAuth = false, expectedStatus, beforeFetch, ...fetchOptions } = options;
+        const { skipAuth = false, expectedStatus, beforeFetch, scopedMutation, authPublication, ...fetchOptions } = options;
+        const publicationRevision = getAuthPublicationRevision();
+        let transitionRevision = getAuthTransitionRevision();
+        const canAlterSession = () => !isAuthTransitionBlocked() && transitionRevision === getAuthTransitionRevision();
+        const assertOwnerTransport = () => {
+            if (skipAuth || allowsAuthTransitionRequest(authPublication, endpoint, options.method ?? 'GET')) return;
+            if (!canAlterSession()) throw authTransitionAbort();
+        };
+        assertOwnerTransport();
+        if (scopedMutation && (skipAuth || !beforeFetch)) throw new ApiError(400, 'Scoped mutation requires a session guard.');
+        if (scopedMutation) await beforeFetch?.();
         const parseResponse = (response: Response): Promise<T> => {
             if (expectedStatus !== undefined && response.status !== expectedStatus) {
                 throw new ApiError(response.status, `Expected HTTP ${expectedStatus}, received ${response.status}`);
@@ -370,6 +426,14 @@ class ApiClient {
             ? { value: null, unavailable: false }
             : await this.readAccessToken();
         const token = auth.value;
+        assertOwnerTransport();
+        if (scopedMutation) {
+            await beforeFetch?.();
+            assertOwnerTransport();
+            // A scoped authenticated write cannot fall back to a guest request,
+            // even if the global auth probe has not hydrated yet.
+            if (!token && !usesWebCookieAuth()) throw new ApiError(401, i18nT('errorsStatic:api.client.authRequired'));
+        }
 
         // Небезопасный метод без токена у ЗАЛОГИНЕННОЙ сессии отправлять нельзя.
         // Раньше он уходил анонимно, бэкенд разбирал его как cookie-сессию и
@@ -391,24 +455,39 @@ class ApiClient {
             // Хранилище не ответило: значение неизвестно, и стирать сессию по
             // такому сбою нельзя (#810) — запись просто не уходит, и человек
             // видит ошибку вместо тихой потери.
-            if (!auth.unavailable) await this.clearTokens();
+            if (!scopedMutation && !auth.unavailable) await this.clearTokens(canAlterSession);
             throw new ApiError(401, i18nT('errorsStatic:api.client.sessionExpired'));
         }
 
         const headers = this.authHeaders(token, { includeDefaults: true, extra: options.headers });
 
         const sendRequest = (requestHeaders: HeadersInit, anonymous = skipAuth) => {
-            const send = () => fetchWithTimeout(
-                `${this.baseURL}${endpoint}`,
-                { ...fetchOptions, ...getApiRequestCredentials(anonymous), headers: requestHeaders },
-                timeout
-            );
+            const send = () => {
+                if (anonymous && !skipAuth) {
+                    if (publicationRevision !== getAuthPublicationRevision() || isAuthTransitionBlocked()) throw authTransitionAbort();
+                } else assertOwnerTransport();
+                const url = `${this.baseURL}${endpoint}`;
+                const init = { ...fetchOptions, ...getApiRequestCredentials(anonymous), headers: requestHeaders };
+                return scopedMutation || authPublication ? fetchWithTimeout(url, init, timeout, { retry: false, ...(authPublication ? { authPurpose: authPublication } : {}) }) : fetchWithTimeout(url, init, timeout);
+            };
             const readiness = beforeFetch?.();
             return readiness ? readiness.then(send) : send();
         };
 
         try {
             const response = await sendRequest(headers);
+            assertOwnerTransport();
+            if (scopedMutation) {
+                // A failed scoped write must never refresh, probe or resend under
+                // another session. The caller can make a new explicit action.
+                assertOwnerTransport();
+                if (!response.ok) await throwDetailedError(response);
+                const result = await parseResponse(response);
+                assertOwnerTransport();
+                return result;
+            }
+
+            if (response.status === 401 && !canAlterSession()) await throwDetailedError(response);
 
             // Если токена нет, но сервер вернул 401 — состояние аутентификации, вероятно, устарело
             // (например, токен был удалён в другой вкладке). Сбрасываем состояние, чтобы UI обновился.
@@ -422,7 +501,7 @@ class ApiClient {
                         // cookie. Endpoint-specific 401 не должен разлогинивать весь UI;
                         // инвалидируем сессию только после 401 контрольной cookie-пробы.
                         if (await this.isSessionRejectedByServer(null)) {
-                            await this.clearTokens();
+                            await this.clearTokens(canAlterSession);
                         }
                     } else {
                         // Чтение secure-store могло сглючить транзиентно (Android keystore):
@@ -430,7 +509,7 @@ class ApiClient {
                         // действительно пусто — иначе глюк чтения уничтожает живую сессию (#810).
                         const storedToken = await this.getAccessToken();
                         if (!storedToken) {
-                            await this.clearTokens();
+                            await this.clearTokens(canAlterSession);
                         }
                     }
                 }
@@ -446,10 +525,12 @@ class ApiClient {
                     throw new ApiError(401, i18nT('errorsStatic:api.client.authRequired'));
                 }
                 let rotationSuperseded = false;
-                if (backendHasRefreshEndpoint) {
+                if (backendHasRefreshEndpoint && canAlterSession()) {
                     let successfulRetry: Response | undefined;
                     try {
-                        const newToken = await this.refreshAccessToken();
+                        const newToken = await this.refreshAccessToken(publicationRevision);
+                        if (publicationRevision !== getAuthPublicationRevision() || isAuthTransitionBlocked()) throw new SessionSupersededError(i18nT('errorsStatic:api.client.refreshFailed'));
+                        transitionRevision = getAuthTransitionRevision();
                         // Повторяем запрос с новым токеном
                         const retryHeaders: HeadersInit = {
                             ...this.defaultHeaders,
@@ -477,7 +558,11 @@ class ApiClient {
                     }
                     // Ротация уже сохранила новую пару: ошибка контракта ответа
                     // не должна запускать пробу старого токена и стирать новую сессию.
-                    if (successfulRetry) return await parseResponse(successfulRetry);
+                    if (successfulRetry) {
+                        const retryResult = await parseResponse(successfulRetry);
+                        assertOwnerTransport();
+                        return retryResult;
+                    }
                 }
 
                 // Refresh пропущен (бэк без /user/refresh/) или не сработал, поэтому сюда
@@ -490,7 +575,7 @@ class ApiClient {
                 // подтверждённому 401 сотрёт креды победившей сессии — пользователь
                 // станет гостем из-за чужой неудачной ротации. Ни пробы, ни очистки (#1551).
                 if (!rotationSuperseded && (await this.isSessionRejectedByServer(token))) {
-                    await this.clearTokens();
+                    await this.clearTokens(canAlterSession);
                 }
 
                 // API-2: анонимно повторяем только чтение (GET/HEAD). Запись без
@@ -513,29 +598,25 @@ class ApiClient {
                     await throwDetailedError(fallbackResponse);
                 }
 
-                return await parseResponse(fallbackResponse);
+                const fallbackResult = await parseResponse(fallbackResponse);
+                if (publicationRevision !== getAuthPublicationRevision() || isAuthTransitionBlocked()) throw authTransitionAbort();
+                return fallbackResult;
             }
 
             if (!response.ok) {
                 await throwDetailedError(response);
             }
 
-            return await parseResponse(response);
+            const result = await parseResponse(response);
+            assertOwnerTransport();
+            return result;
         } catch (error) {
             // Выключатель телеметрии отменяет запрос до сети: это не сбой API.
             if (error instanceof Error && error.name === 'DeliveryPausedError') {
                 this.releaseRateLimitSlot(rateLimitSlot);
                 throw error;
             }
-            const errorName = error instanceof Error ? error.name : '';
-            const errorMessage = error instanceof Error ? error.message : String(error);
-            const isAbortError =
-                errorName === 'AbortError' ||
-                (typeof options.signal !== 'undefined' && options.signal?.aborted === true) ||
-                // Отменённый/прерванный fetch (в т.ч. expo "Fetch request has been
-                // canceled") — это не ошибка, не логируем и не маппим в offline.
-                /\b(aborted|cancell?ed)\b/i.test(errorMessage);
-            if (isAbortError) {
+            if (isTransportCancellation(error, options.signal ?? undefined)) {
                 this.releaseRateLimitSlot(rateLimitSlot);
                 throw error;
             }
@@ -576,141 +657,19 @@ class ApiClient {
         options: RequestInit = {},
         timeout: number = LONG_TIMEOUT
     ): Promise<DownloadResponse> {
-        const rateLimitSlot = this.checkRateLimit(endpoint);
-        if (!rateLimitSlot) {
-            throw new ApiError(
-                429,
-                i18nT('errorsStatic:api.client.tooManyRequests'),
-                { rateLimited: true }
-            );
-        }
-
-        const isOnline = await this.checkNetworkStatus();
-        if (!isOnline) {
-            throw new ApiError(
-                0,
-                i18nT('errorsStatic:api.client.offline'),
-                { offline: true }
-            );
-        }
-
-        const token = await this.getAccessToken();
-        const headers = this.authHeaders(token, { extra: options.headers });
-
-        try {
-            const resp = await fetchWithTimeout(
-                `${this.baseURL}${endpoint}`,
-                {
-                    ...options,
-                    ...getApiRequestCredentials(),
-                    method: options.method || 'GET',
-                    headers,
-                },
-                timeout
-            );
-
-            if (resp.status === 401 && !token) {
-                if (usesWebCookieAuth()) {
-                    // См. request(): единичный 401 download-эндпоинта не доказывает,
-                    // что HttpOnly-cookie сессия целиком умерла.
-                    if (await this.isSessionRejectedByServer(null)) {
-                        await this.clearTokens();
-                    }
-                } else {
-                    // См. request(): чистим только если secure-store реально пуст (#810).
-                    const storedToken = await this.getAccessToken();
-                    if (!storedToken) {
-                        await this.clearTokens();
-                    }
-                }
-                throw new ApiError(401, i18nT('errorsStatic:api.client.authRequired'));
-            }
-
-            if (resp.status === 401 && token) {
-                if (isE2E) {
-                    throw new ApiError(401, i18nT('errorsStatic:api.client.authRequired'));
-                }
-                let rotationSuperseded = false;
-                if (backendHasRefreshEndpoint) {
-                    try {
-                        const newToken = await this.refreshAccessToken();
-                        const retryHeaders: HeadersInit = {
-                            Authorization: `Token ${newToken}`,
-                            ...options.headers,
-                        };
-                        const retryResp = await fetchWithTimeout(
-                            `${this.baseURL}${endpoint}`,
-                            {
-                                ...options,
-                                ...getApiRequestCredentials(),
-                                method: options.method || 'GET',
-                                headers: retryHeaders,
-                            },
-                            timeout
-                        );
-                        return await parseDownloadResponse(retryResp);
-                    } catch (error) {
-                        // Refresh не сработал — падаем в путь пробы+fallback ниже.
-                        rotationSuperseded = isSessionSupersededError(error);
-                    }
-                }
-
-                // См. request(): токены стираем только по подтверждённому 401 пробы (#810).
-                //
-                // Ротация проиграла гонку другой сессии: на диске уже ЕЁ пара, а наш
-                // `token` принадлежит прошлой. Проба пойдёт со старым токеном и по
-                // подтверждённому 401 сотрёт креды победившей сессии — пользователь
-                // станет гостем из-за чужой неудачной ротации. Ни пробы, ни очистки (#1551).
-                if (!rotationSuperseded && (await this.isSessionRejectedByServer(token))) {
-                    await this.clearTokens();
-                }
-                // API-2: см. request() — небезопасный метод анонимно не повторяем.
-                if (isUnsafeHttpMethod(options.method)) {
-                    return await parseDownloadResponse(resp);
-                }
-                const fallbackHeaders = this.authHeaders(null, { extra: options.headers });
-                const fallbackResp = await fetchWithTimeout(
-                    `${this.baseURL}${endpoint}`,
-                    {
-                        ...options,
-                        ...getApiRequestCredentials(true),
-                        method: options.method || 'GET',
-                        headers: fallbackHeaders,
-                    },
-                    timeout
-                );
-                return await parseDownloadResponse(fallbackResp);
-            }
-
-            return await parseDownloadResponse(resp);
-        } catch (error) {
-            const errorName = error instanceof Error ? error.name : '';
-            const errorMessage = error instanceof Error ? error.message : String(error);
-            const isAbortError =
-                errorName === 'AbortError' ||
-                (typeof options.signal !== 'undefined' && options.signal?.aborted === true) ||
-                // Отменённый/прерванный fetch (в т.ч. expo "Fetch request has been
-                // canceled") — это не ошибка, не логируем и не маппим в offline.
-                /\b(aborted|cancell?ed)\b/i.test(errorMessage);
-            if (isAbortError) {
-                // Отменённая загрузка не должна тратить лимит эндпоинта — возвращаем слот (как в request()).
-                this.releaseRateLimitSlot(rateLimitSlot);
-                throw error;
-            }
-
-            if (error instanceof ApiError) throw error;
-            devError('API download error:', error);
-
-            if (isOfflineLikeError(error)) {
-                throw new ApiError(
-                    0,
-                    i18nT('errorsStatic:api.client.offline'),
-                    { offline: true }
-                );
-            }
-
-            throw error;
-        }
+        return downloadWithClient({
+            baseURL: this.baseURL,
+            checkRateLimit: value => this.checkRateLimit(value),
+            releaseRateLimitSlot: slot => this.releaseRateLimitSlot(slot),
+            checkNetworkStatus: () => this.checkNetworkStatus(),
+            getAccessToken: () => this.getAccessToken(),
+            authHeaders: (token, values) => this.authHeaders(token, values),
+            isSessionRejectedByServer: token => this.isSessionRejectedByServer(token),
+            clearTokens: current => this.clearTokens(current),
+            refreshAccessToken: publication => this.refreshAccessToken(publication),
+            backendHasRefreshEndpoint: () => backendHasRefreshEndpoint,
+            isUnsafeHttpMethod,
+        }, endpoint, options, timeout);
     }
 
     async get<T>(
@@ -725,7 +684,7 @@ class ApiClient {
         endpoint: string,
         data?: unknown,
         timeout?: number,
-        options?: Pick<ApiRequestOptions, 'expectedStatus' | 'beforeFetch'>
+        options?: Pick<ApiRequestOptions, 'expectedStatus' | 'beforeFetch' | 'scopedMutation'>
     ): Promise<T> {
         return this.request<T>(
             endpoint,
@@ -749,12 +708,13 @@ class ApiClient {
         );
     }
 
-    async patch<T>(endpoint: string, data?: unknown, timeout?: number): Promise<T> {
+    async patch<T>(endpoint: string, data?: unknown, timeout?: number, options?: Pick<ApiRequestOptions, 'beforeFetch' | 'scopedMutation'>): Promise<T> {
         return this.request<T>(
             endpoint,
             {
                 method: 'PATCH',
                 body: data ? JSON.stringify(data) : undefined,
+                ...options,
             },
             timeout
         );
@@ -763,7 +723,7 @@ class ApiClient {
     async delete<T>(
         endpoint: string,
         timeout?: number,
-        options?: Pick<ApiRequestOptions, 'beforeFetch'>
+        options?: Pick<ApiRequestOptions, 'beforeFetch' | 'scopedMutation'>
     ): Promise<T> {
         return this.request<T>(endpoint, { method: 'DELETE', ...options }, timeout);
     }
@@ -777,7 +737,10 @@ class ApiClient {
         formData: FormData,
         timeout: number = LONG_TIMEOUT
     ): Promise<T> {
+        const ordinaryGuard = captureOrdinaryAuthTransport(); ordinaryGuard();
+        const publication = getAuthPublicationRevision();
         const token = await this.getAccessToken();
+        ordinaryGuard();
         const headers = this.authHeaders(token);
 
         try {
@@ -788,7 +751,7 @@ class ApiClient {
                     headers,
                     body: formData,
                 },
-                timeout
+                timeout, 1, ordinaryGuard
             );
 
             if (response.status === 401 && token) {
@@ -797,7 +760,9 @@ class ApiClient {
                     // roundtrip. Токен не стираем (единичный 401 не доказывает невалидность, #810).
                     throw new ApiError(401, i18nT('errorsStatic:api.client.authRequired'));
                 }
-                const newToken = await this.refreshAccessToken();
+                const newToken = await this.refreshAccessToken(publication);
+                if (publication !== getAuthPublicationRevision() || isAuthTransitionBlocked()) throw authTransitionAbort();
+                const retryGuard = captureOrdinaryAuthTransport();
                 const retryHeaders: HeadersInit = {
                     Authorization: `Token ${newToken}`,
                 };
@@ -809,7 +774,7 @@ class ApiClient {
                         headers: retryHeaders,
                         body: formData,
                     },
-                    timeout
+                    timeout, 1, retryGuard
                 );
 
                 if (!retryResponse.ok) {
@@ -819,7 +784,9 @@ class ApiClient {
                     );
                 }
 
-                return await retryResponse.json();
+                const result = await retryResponse.json();
+                retryGuard();
+                return result;
             }
 
             if (!response.ok) {
@@ -829,8 +796,11 @@ class ApiClient {
                 );
             }
 
-            return await response.json();
+            const result = await response.json();
+            ordinaryGuard();
+            return result;
         } catch (error) {
+            if (error instanceof Error && error.name === 'AbortError') throw error;
             if (error instanceof ApiError) {
                 throw error;
             }
@@ -843,9 +813,12 @@ class ApiClient {
         endpoint: string,
         formData: FormData,
         method: 'POST' | 'PUT' | 'PATCH' = 'POST',
-        timeout: number = LONG_TIMEOUT
+        timeout: number = LONG_TIMEOUT,
+        options?: FormDataUploadOptions,
     ): Promise<T> {
-        return this.uploadFormDataWithProgress<T>(endpoint, formData, undefined, method, timeout);
+        return options
+            ? this.uploadFormDataWithProgress<T>(endpoint, formData, undefined, method, timeout, options)
+            : this.uploadFormDataWithProgress<T>(endpoint, formData, undefined, method, timeout);
     }
 
     /**
@@ -859,9 +832,53 @@ class ApiClient {
         formData: FormData,
         onProgress?: (fraction: number) => void,
         method: 'POST' | 'PUT' | 'PATCH' = 'POST',
-        timeout: number = LONG_TIMEOUT
+        timeout: number = LONG_TIMEOUT,
+        options?: FormDataUploadOptions,
     ): Promise<T> {
+        const ordinaryGuard = captureOrdinaryAuthTransport(); ordinaryGuard();
+        const publication = getAuthPublicationRevision();
+        // Every opt-in operation is non-replayable, even if a legacy caller
+        // requests retries. An ordinary unscoped upload retains its prior path.
+        const scoped = Boolean(options?.signal || options?.assertCurrent || options?.beforeDispatch ||
+            options?.retryTransient === false || options?.retryAuth === false || options?.expectedOwner !== undefined);
+        if (scoped) {
+            let attemptedDispatch = false;
+            const assertCurrent = () => {
+                ordinaryGuard();
+                options?.assertCurrent?.();
+                if (options?.signal?.aborted) throw new UploadCanceledError(attemptedDispatch);
+            };
+            assertCurrent();
+            // Cross-tab HttpOnly principal is not proven by a JS session key.
+            // Fail closed on web outside the exact paired server contract.
+            const cookie = usesWebCookieAuth();
+            const expected = options?.expectedOwner;
+            if ((cookie && !expected) || (expected !== undefined && (!expected || !hasExpectedUploadOwnerContract(endpoint)))) {
+                throw authTransitionAbort();
+            }
+            const extra = expected ? expectedOwnerHeaders(expected) : undefined;
+            const token = await this.getAccessToken();
+            assertCurrent();
+            if (!token && !cookie) throw new ApiError(401, i18nT('errorsStatic:api.client.authRequired'));
+            const response = await sendXhrUploadWithTransientRetry({
+                url: `${this.baseURL}${endpoint}`, method, formData,
+                headers: this.authHeaders(token, { extra }), withCredentials: cookie,
+                responseTimeoutMs: timeout, onProgress, signal: options?.signal,
+                assertCurrent,
+                beforeDispatch: () => { options?.beforeDispatch?.(); assertCurrent(); attemptedDispatch = true; },
+            }, 0);
+            assertCurrent();
+            if (response.status < 200 || response.status >= 300) {
+                throw buildDetailedApiError(response.status, response.statusText, response.responseText);
+            }
+            let result: T;
+            try { result = JSON.parse(response.responseText) as T; }
+            catch { result = response.responseText as unknown as T; }
+            assertCurrent();
+            return result;
+        }
         const token = await this.getAccessToken();
+        ordinaryGuard();
 
         // На native глобальный fetch — это expo/winter fetch, который собирает
         // multipart-тело в JS и НЕ поддерживает RN-части вида { uri, name, type }
@@ -869,10 +886,10 @@ class ApiClient {
         // отдавать такие части через FormData.getParts(), поэтому любые загрузки
         // на устройстве идём через XHR. На web остаёмся на fetch (File/Blob + CSRF).
         if (onProgress || Platform.OS !== 'web') {
-            return this._uploadViaXhr<T>(endpoint, formData, token, method, timeout, onProgress);
+            return this._uploadViaXhr<T>(endpoint, formData, token, method, timeout, onProgress, ordinaryGuard, publication);
         }
 
-        return this._uploadViaFetch<T>(endpoint, formData, token, method, timeout);
+        return this._uploadViaFetch<T>(endpoint, formData, token, method, timeout, ordinaryGuard, publication);
     }
 
     /**
@@ -886,9 +903,10 @@ class ApiClient {
         token: string | null,
         method: string,
         timeout: number,
-        onProgress?: (fraction: number) => void
+        onProgress: ((fraction: number) => void) | undefined,
+        ordinaryGuard: () => void, publication: number,
     ): Promise<T> {
-        const send = (authToken: string | null) =>
+        const send = (authToken: string | null, guard: () => void) =>
             sendXhrUploadWithTransientRetry({
                 url: `${this.baseURL}${endpoint}`,
                 method,
@@ -896,13 +914,15 @@ class ApiClient {
                 headers: this.authHeaders(authToken),
                 withCredentials: usesWebCookieAuth(),
                 responseTimeoutMs: timeout,
-                onProgress,
+                onProgress, assertCurrent: guard,
             });
 
-        let response = await send(token);
+        let response = await send(token, ordinaryGuard);
         if (response.status === 401 && token && !isE2E && backendHasRefreshEndpoint) {
             // Пропускается, пока бэк без /user/refresh/ — 401 падает в общий отказ.
-            response = await send(await this.refreshAccessToken());
+            const rotated = await this.refreshAccessToken(publication);
+            if (publication !== getAuthPublicationRevision() || isAuthTransitionBlocked()) throw authTransitionAbort();
+            response = await send(rotated, captureOrdinaryAuthTransport());
         }
         if (response.status < 200 || response.status >= 300) {
             throw buildDetailedApiError(response.status, response.statusText, response.responseText);
@@ -920,7 +940,8 @@ class ApiClient {
         formData: FormData,
         token: string | null,
         method: string,
-        timeout: number
+        timeout: number,
+        ordinaryGuard: () => void, publication: number,
     ): Promise<T> {
         const headers = this.authHeaders(token);
 
@@ -928,7 +949,7 @@ class ApiClient {
             const response = await this.fetchUploadWithTransientRetry(
                 endpoint,
                 { method, headers, body: formData },
-                timeout
+                timeout, 1, ordinaryGuard
             );
 
             if (response.status === 401 && token) {
@@ -937,19 +958,23 @@ class ApiClient {
                     // roundtrip. Токен не стираем (единичный 401 не доказывает невалидность, #810).
                     throw new ApiError(401, i18nT('errorsStatic:api.client.authRequired'));
                 }
-                const newToken = await this.refreshAccessToken();
+                const newToken = await this.refreshAccessToken(publication);
+                if (publication !== getAuthPublicationRevision() || isAuthTransitionBlocked()) throw authTransitionAbort();
                 const retryHeaders: HeadersInit = {
                     Authorization: `Token ${newToken}`,
                 };
+                const retryGuard = captureOrdinaryAuthTransport();
                 const retryResponse = await this.fetchUploadWithTransientRetry(
                     endpoint,
                     { method, headers: retryHeaders, body: formData },
-                    timeout
+                    timeout, 1, retryGuard
                 );
                 if (!retryResponse.ok) {
                     await throwDetailedError(retryResponse);
                 }
-                return await parseSuccessResponse<T>(retryResponse);
+                const result = await parseSuccessResponse<T>(retryResponse);
+                retryGuard();
+                return result;
             }
 
             if (!response.ok) {
@@ -959,8 +984,11 @@ class ApiClient {
                 await throwDetailedError(response);
             }
 
-            return await parseSuccessResponse<T>(response);
+            const result = await parseSuccessResponse<T>(response);
+            ordinaryGuard();
+            return result;
         } catch (error) {
+            if (error instanceof Error && error.name === 'AbortError') throw error;
             if (error instanceof ApiError) throw error;
             devError('FormData upload error:', error);
             throw new ApiError(0, error instanceof Error ? error.message : i18nT('errorsStatic:api.client.fileUploadFailed'));

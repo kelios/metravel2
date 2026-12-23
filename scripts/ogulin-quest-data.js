@@ -13,7 +13,7 @@ module.exports = [
             lng: 15.2265,
             duration_min: 120,
             difficulty: 'easy',
-            tags: ['legend', 'myth', 'fairytale', 'history', 'citywalk', 'culture'],
+            tags: ['first-visit', 'legend', 'myth', 'fairytale', 'history', 'citywalk', 'culture'],
             pet_friendly: true,
         },
         storage_key: 'quest_ogulin_grad_bajki_v1',

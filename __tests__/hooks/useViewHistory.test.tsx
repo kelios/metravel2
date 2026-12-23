@@ -119,12 +119,23 @@ describe('viewHistoryQueryFn (auth merge)', () => {
     };
     qc.setQueryData(queryKeys.viewHistory('user-1'), [article]);
     mockFetch.mockResolvedValue([
-      { id: 10, name: 'Trip', slug: 'trip', updated_at: '2025-01-01T00:00:00Z' },
+      { id: 10, name: 'Trip', slug: 'trip', updated_at: '2026-01-01T00:00:00Z', viewed_at: '2025-01-01T00:00:00Z' },
     ] as any);
 
     const h = await viewHistoryQueryFn('user-1')();
     expect(h).toHaveLength(2);
     expect(h.map((i) => i.type)).toEqual(['article', 'travel']);
+    expect(h[1].viewedAt).toBe(Date.parse('2025-01-01T00:00:00Z'));
+  });
+
+  it('does not reuse old article timestamps or invent a date when view time is unknown', async () => {
+    qc.setQueryData(queryKeys.viewHistory('user-1'), [{ ...item(10), viewedAt: Date.parse('2026-12-01T00:00:00Z') } as ViewHistoryItem]);
+    mockFetch.mockResolvedValue([
+      { id: 10, name: 'Trip', slug: 'trip', updated_at: '2026-12-01T00:00:00Z', viewed_at: '2025-01-01T00:00:00Z' },
+      { id: 11, name: 'Unknown', slug: 'unknown', updated_at: '2026-12-01T00:00:00Z', viewed_at: null },
+    ] as any);
+    const h = await viewHistoryQueryFn('user-1')();
+    expect(h.map(row => row.viewedAt)).toEqual([Date.parse('2025-01-01T00:00:00Z'), 0]);
   });
 
   it('does not overwrite non-empty local history with an empty server response', async () => {

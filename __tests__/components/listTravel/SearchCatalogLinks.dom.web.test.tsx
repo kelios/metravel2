@@ -28,7 +28,7 @@ const SERVER = {
 beforeAll(() => {
   jest.resetModules()
   jest.doMock('react-native', () => jest.requireActual('react-native-web'))
-  jest.doMock('expo-router', () => ({ useLoaderData, useLocalSearchParams: () => routeParams }))
+  jest.doMock('expo-router', () => ({ useLoaderData, useLocalSearchParams: () => routeParams, useIsFocused: () => true }))
   jest.doMock('@/hooks/useTheme', () => ({ useThemedColors: () => ({ primaryText: '#547769' }) }))
   ;({ createElement, useContext } = require('react'))
   ;({ renderToStaticMarkup } = require('react-dom/server.node'))
@@ -59,6 +59,7 @@ const mount = (html: string) => {
 }
 
 it('renders only the catalogue when the HTML has no server block (static /search, in-app navigation)', () => {
+  routeParams = {}
   expect(render()).toBe('<main data-canonical-page="none">catalog</main>')
   expect(useLoaderData).not.toHaveBeenCalled()
 })
@@ -96,8 +97,18 @@ it('has no previous link on page 1 and no next link on the last page', () => {
 it('drops the pointer and the page canonical once the address is no longer this catalogue page', () => {
   document.body.innerHTML = serverHtml()
   routeParams = { page: '3' }
-  expect(render()).toBe('<main data-canonical-page="none">catalog</main>')
+  expect(render()).toContain('data-testid="search-catalog-unavailable"')
+  expect(render()).not.toContain('data-canonical-page=')
   routeParams = { page: '2', search: 'minsk' }
   expect(render()).toBe('<main data-canonical-page="none">catalog</main>')
+  expect(useLoaderData).not.toHaveBeenCalled()
+})
+
+it('does not render a successful catalogue for a later fallback document without its own SSR marker', () => {
+  routeParams = { page: '2' }
+  const html = render()
+  expect(html).toContain('data-testid="search-catalog-unavailable"')
+  expect(html).toContain('href="/search"')
+  expect(html).not.toContain('data-canonical-page=')
   expect(useLoaderData).not.toHaveBeenCalled()
 })

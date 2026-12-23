@@ -16,6 +16,7 @@
  */
 
 import { GENERATION_TIMEOUT_MS, consumeSseResponse } from './sse'
+import { applyAskEvent, createAskStreamState, finishAskStream } from './askStreamState'
 import { AI_MAX_RECOMMENDATIONS, ASK_NO_MATERIAL_REASON } from './policy'
 import type { AiSourceRef } from './sourceRef'
 import { type AiWorldTrail, isWorldUrl, parseWorldTrail } from './trailFacts'
@@ -362,27 +363,16 @@ export class HttpAskClient implements AskClient {
       else signal.addEventListener('abort', forwardAbort, { once: true })
     }
 
-    let sources: AiSource[] = []
-    let world: AiWorldTrail[] = []
-    let worldLayerUrl: string | undefined
-    let text = ''
-    let done: AskDoneEvent | null = null
+    let stream = createAskStreamState()
 
     const consumeEvent = (event: string) => {
-      if (done) return
-      const parsed = parseAskSseEvent(event)
-      if (!parsed) return
-      if (parsed.name === 'sources') {
-        sources = parsed.data.sources
-        world = parsed.data.world ?? []
-        worldLayerUrl = parsed.data.worldLayerUrl
-        onSources?.(parsed.data)
-      } else if (parsed.name === 'text') {
-        text = parsed.data.text
-        onText?.(text)
-      } else {
-        done = parsed.data
-      }
+      if (stream.done) return
+      const { state, effect } = applyAskEvent(stream, parseAskSseEvent(event))
+      // Publish only after committing the event, as before; parsing and state
+      // transitions no longer own user callbacks or the transport lifecycle.
+      stream = state
+      if (effect.kind === 'sources') onSources?.(effect.event)
+      else if (effect.kind === 'text') onText?.(effect.text)
     }
 
     const failure = (error: unknown, fallback: string): AskError => {
@@ -428,24 +418,8 @@ export class HttpAskClient implements AskClient {
         throw askErrorFromResponse(response.status, body, response.headers?.get?.('Retry-After') ?? null)
       }
 
-      await consumeSseResponse(response, { consume: consumeEvent, isFinished: () => done !== null })
-
-      // Поток закрылся без `done` — служба или прокси оборвали ответ: честный «недоступен».
-      const finished: AskDoneEvent = done ?? {
-        status: 'unavailable',
-        reason: null,
-        strikes: null,
-        strikesToBlock: null,
-        removedLinks: 0,
-        fallback: false,
-        relabeled: 0,
-        droppedDescriptions: 0,
-        ungroundedNumbers: 0,
-        usage: null,
-        remaining: null,
-        turnId: null,
-      }
-      return { sources, text, done: finished, ...(world.length ? { world } : {}), ...(world.length && worldLayerUrl ? { worldLayerUrl } : {}) }
+      await consumeSseResponse(response, { consume: consumeEvent, isFinished: () => stream.done !== null })
+      return finishAskStream(stream)
     } catch (error) {
       throw failure(error, 'ask stream failed')
     } finally {

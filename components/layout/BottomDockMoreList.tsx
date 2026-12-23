@@ -1,5 +1,5 @@
 import React, { Suspense, useCallback, useState } from 'react'
-import { Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native'
+import { Keyboard, Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 
 import { globalFocusStyles } from '@/styles/globalFocus'
@@ -10,6 +10,8 @@ import type { BottomDockMoreMenuItem } from './bottomDockModel'
 import { buildBottomDockMoreSections, type BottomDockMoreAccountState, type MoreSectionKey } from './bottomDockMoreSections'
 import { SeasonalThemeToggleLazy, ThemeToggleLazy } from './themeTogglesLazy'
 import LanguageOptionList from './LanguageOptionList'
+import MoreMenuSearch, { MoreMenuNoResults } from './MoreMenuSearch'
+import { filterMoreMenuItems } from './moreMenuSearchModel'
 
 type MoreListStyles = {
   moreList: StyleProp<ViewStyle>
@@ -25,6 +27,7 @@ type RenderItem = (item: BottomDockMoreMenuItem, openView: OpenView) => React.Re
 
 type SectionsProps = {
   account: BottomDockMoreAccountState
+  query: string
   dividerStyle: StyleProp<ViewStyle>
   itemTextStyle: StyleProp<TextStyle>
   renderItem: RenderItem
@@ -46,10 +49,14 @@ const sectionStyles = StyleSheet.create({
   },
 })
 
-function MoreMenuSections({ account, dividerStyle, itemTextStyle, renderItem, openView }: SectionsProps) {
+function MoreMenuSections({ account, query, dividerStyle, itemTextStyle, renderItem, openView }: SectionsProps) {
+  const sections = buildBottomDockMoreSections(account)
+    .map(section => ({ ...section, items: filterMoreMenuItems(section.items, query) }))
+    .filter(section => section.items.length > 0)
+  if (sections.length === 0) return <MoreMenuNoResults />
   return (
     <>
-      {buildBottomDockMoreSections(account).map((section, sectionIndex, sections) => (
+      {sections.map((section, sectionIndex) => (
         <React.Fragment key={section.key}>
           <View testID={`footer-more-section-${section.key}`}>
             <Text accessibilityRole="header" aria-level={2} style={[itemTextStyle, sectionStyles.heading]}>
@@ -93,7 +100,8 @@ type Props = {
  */
 function BottomDockMoreList({ styles, iconColor, account, renderItem, onClose, testID }: Props) {
   const [view, setView] = useState<MoreListView>('menu')
-  const openView = useCallback<OpenView>((next) => setView(next), [])
+  const [query, setQuery] = useState('')
+  const openView = useCallback<OpenView>((next) => { Keyboard.dismiss(); setView(next) }, [])
   const handleLanguageChosen = useCallback(() => {
     setView('menu')
     onClose()
@@ -134,10 +142,15 @@ function BottomDockMoreList({ styles, iconColor, account, renderItem, onClose, t
             </View>
           </Suspense>
         </>
-      ) : account.isAuthenticated ? (
-        <AuthenticatedMoreMenuSections account={account} dividerStyle={styles.moreDivider} itemTextStyle={styles.moreItemText} renderItem={renderItem} openView={openView} />
       ) : (
-        <MoreMenuSections account={account} dividerStyle={styles.moreDivider} itemTextStyle={styles.moreItemText} renderItem={renderItem} openView={openView} />
+        <>
+          <MoreMenuSearch value={query} onChange={setQuery} testID="footer-more-search" />
+          {account.isAuthenticated ? (
+            <AuthenticatedMoreMenuSections account={account} query={query} dividerStyle={styles.moreDivider} itemTextStyle={styles.moreItemText} renderItem={renderItem} openView={openView} />
+          ) : (
+            <MoreMenuSections account={account} query={query} dividerStyle={styles.moreDivider} itemTextStyle={styles.moreItemText} renderItem={renderItem} openView={openView} />
+          )}
+        </>
       )}
     </ScrollView>
   )

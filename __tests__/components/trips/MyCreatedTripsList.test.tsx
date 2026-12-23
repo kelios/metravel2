@@ -1,7 +1,7 @@
 import React from 'react';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
 
-import MyCreatedTripsList from '@/components/trips/MyCreatedTripsList';
+import MyCreatedTripsList, { isPastUnfinishedTrip } from '@/components/trips/MyCreatedTripsList';
 import type { PlannedTrip } from '@/api/plannedTrips';
 import { confirmAction } from '@/utils/confirmAction';
 
@@ -19,6 +19,8 @@ jest.mock('@/hooks/useTheme', () => ({
   useThemedColors: () =>
     new Proxy({}, { get: (_target, key) => String(key) }) as unknown as Record<string, string>,
 }));
+
+jest.mock('@/hooks/useLocalCalendarDate', () => ({ useLocalCalendarDate: () => new Date(2026, 11, 22, 12) }));
 
 jest.mock('@/hooks/useResponsive', () => ({
   useResponsive: () => ({ isDesktop: true }),
@@ -217,5 +219,29 @@ describe('MyCreatedTripsList', () => {
 
     await fireEvent.press(getByTestId('my-created-trips-filter-planning'));
     expect(getByTestId('my-created-trips-filtered-empty')).toBeTruthy();
+  });
+
+  it('filters only past unfinished plans without touching their status or writing data', async () => {
+    const localDay = (delta: number) => {
+      const now = new Date(2026, 11, 22, 12);
+      const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() + delta);
+      return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
+    };
+    const old = makeTrip({ id: 11, title: 'Past', startDate: localDay(-5), endDate: localDay(-2), status: 'planning' });
+    const current = makeTrip({ id: 12, title: 'Today', startDate: localDay(0), endDate: null });
+    const future = makeTrip({ id: 13, title: 'Future', startDate: localDay(2), endDate: null });
+    const ongoing = makeTrip({ id: 14, title: 'Ongoing', startDate: localDay(-1), endDate: localDay(1) });
+    const completed = makeTrip({ id: 15, title: 'Completed', startDate: localDay(-2), endDate: null, status: 'completed' });
+    mockUseMyPlannedTrips.mockReturnValue({ data: [old, current, future, ongoing, completed], isLoading: false, isError: false });
+    const view = await render(<MyCreatedTripsList />);
+    await fireEvent.press(view.getByTestId('my-created-trips-filter-past'));
+    expect(view.getByText('Past')).toBeTruthy();
+    for (const title of ['Today', 'Future', 'Ongoing', 'Completed']) expect(view.queryByText(title)).toBeNull();
+    expect(old.status).toBe('planning');
+    expect(mockMutate).not.toHaveBeenCalled();
+    await fireEvent.press(view.getByTestId('my-created-trips-reset'));
+    expect(view.getByText('Today')).toBeTruthy();
+    expect(view.getByText('Completed')).toBeTruthy();
+    expect(isPastUnfinishedTrip({ status: 'planning', startDate: 'invalid', endDate: null }, new Date(2026, 11, 22, 12))).toBe(false);
   });
 });

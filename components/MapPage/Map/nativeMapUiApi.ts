@@ -1,3 +1,4 @@
+import type { WeatherProvenanceReader } from '@/utils/mapWeatherProvenance';
 import type { MapUiApi, MapFitPadding } from '@/types/mapUi';
 import { CoordinateConverter } from '@/utils/coordinateConverter';
 import { serializeForInlineScript } from '@/utils/webViewBridge';
@@ -42,6 +43,7 @@ type BuildNativeMapUiApiArgs = {
   getResultCoords: () => ReadonlyArray<{ lat: number; lng: number }>;
   canFitToResults: boolean;
   getFitPadding?: () => MapFitPadding;
+  weatherProvenance?: WeatherProvenanceReader;
 };
 
 const noop = () => {};
@@ -52,6 +54,7 @@ export const buildNativeMapUiApi = ({
   getResultCoords,
   canFitToResults,
   getFitPadding,
+  weatherProvenance,
 }: BuildNativeMapUiApiArgs): MapUiApi => ({
   zoomIn: () => injectMapCommand('window.__metravelMapZoomIn && window.__metravelMapZoomIn()'),
   zoomOut: () => injectMapCommand('window.__metravelMapZoomOut && window.__metravelMapZoomOut()'),
@@ -79,6 +82,7 @@ export const buildNativeMapUiApi = ({
     if (command) injectMapCommand(command);
   },
   setOverlayEnabled,
+  ...(weatherProvenance ? { weatherProvenance } : {}),
   // Подложка в приложении одна (`getThemedNativeBaseTileUrl`), выбор подложки
   // поповер показывает только при нескольких базовых слоях — no-op честен.
   setBaseLayer: noop,

@@ -12,6 +12,7 @@ import { globalFocusStyles } from '@/styles/globalFocus';
 import { optimizeImageUrl } from '@/utils/imageOptimization';
 import { useThemedColors } from '@/hooks/useTheme';
 import { useResponsive } from '@/hooks/useResponsive';
+import { subscribedTravelHref } from '@/utils/profileNavigationActions';
 import { resolveTravelUrl } from '@/utils/subscriptionsHelpers';
 import { translatePlural, translate as i18nT } from '@/i18n'
 
@@ -132,7 +133,7 @@ function AuthorCard({ author, onUnsubscribe, onMessage, onOpenTravel, onOpenProf
           {...Platform.select({ web: { style: WEB_HORIZONTAL_SCROLL_STYLE } })}
         >
           {travels.map((travel) => {
-            const travelUrl = resolveTravelUrl(travel);
+            const travelUrl = subscribedTravelHref(resolveTravelUrl(travel));
             return (
               <View key={travel.id} style={styles.travelCardWrap}>
                 <TabTravelCard

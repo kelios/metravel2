@@ -24,7 +24,7 @@ module.exports = [
             lng: 30.2058352,
             duration_min: 120,
             difficulty: 'easy',
-            tags: ['halloween', 'mystic', 'legend', 'history', 'citywalk', 'river'],
+            tags: ['for-locals', 'halloween', 'mystic', 'legend', 'history', 'citywalk', 'river'],
             pet_friendly: true,
         },
         storage_key: 'quest_vitebsk_dark_chronicle_v1',

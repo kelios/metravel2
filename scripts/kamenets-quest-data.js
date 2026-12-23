@@ -17,7 +17,7 @@ module.exports = [
             lng: 23.819587,
             duration_min: 120,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'tower', 'citywalk'],
+            tags: ['first-visit', 'legend', 'history', 'tower', 'citywalk'],
             pet_friendly: true,
         },
         storage_key: 'quest_kamenets_white_tower_v1',

@@ -51,7 +51,7 @@ const viewAt = (
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, WEATHER_LABELS_CONFIG.flushDelayMs + 20));
 
-const makeHarness = (options: { status?: number; minZoom?: number } = {}) => {
+const makeHarness = (options: { status?: number; minZoom?: number; dt?:unknown } = {}) => {
   let time = 1_000_000;
   const patches: WeatherLabelsPatch[] = [];
   const fetchImpl = jest.fn(async (url: string) => {
@@ -59,7 +59,7 @@ const makeHarness = (options: { status?: number; minZoom?: number } = {}) => {
     return {
       ok: !options.status,
       status: options.status ?? 200,
-      json: async () => ({ main: { temp: Math.round(lat) - 45 } }),
+      json: async () => ({ main: { temp: Math.round(lat) - 45 }, dt:options.dt }),
     };
   });
   const controller = createWeatherLabelsController({
@@ -153,6 +153,26 @@ describe('createWeatherLabelsController', () => {
     h.controller.update(viewAt(10));
     expect(h.fetchImpl).toHaveBeenCalledTimes(calls);
     expect(h.visible()).toEqual(initialKeys);
+  });
+
+  it('keeps provider calculation time separate from cache receipt time and never manufactures missing dt', async () => {
+    const known = makeHarness({dt:1766000000});
+    known.controller.update(viewAt(10));
+    await flush(); await flush();
+    expect(known.patches.flatMap(p=>p.add).length).toBeGreaterThan(0);
+    expect(known.patches.flatMap(p=>p.add).every(l=>l.calculatedAt===1766000000)).toBe(true);
+    const calls=known.fetchImpl.mock.calls.length;
+    known.advance(30_000);
+    known.controller.resync();
+    expect(known.fetchImpl).toHaveBeenCalledTimes(calls);
+    expect(known.patches.at(-1)?.add.every(l=>l.calculatedAt===1766000000)).toBe(true);
+    known.controller.stop();
+    const unknown=makeHarness({dt:'1766000000'});
+    unknown.controller.update(viewAt(10));
+    await flush(); await flush();
+    expect(unknown.patches.flatMap(p=>p.add).length).toBeGreaterThan(0);
+    expect(unknown.patches.flatMap(p=>p.add).every(l=>l.calculatedAt===undefined)).toBe(true);
+    unknown.controller.stop();
   });
 
   it('repeating the same view yields no patch and no request', async () => {

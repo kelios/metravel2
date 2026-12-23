@@ -32,9 +32,9 @@ const blockedKey = queryKeys.myBlockedUsers('1')
 const articlesKey = ['article', 5]
 const favoritesKey = queryKeys.favorites('1')
 
-const setup = () => {
+const setup = (getOwner = () => '1') => {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false } } })
-  const stop = installBlockedAuthorGuard(qc, { getOwner: () => '1' })
+  const stop = installBlockedAuthorGuard(qc, { getOwner })
   qc.setQueryData(nearKey, [{ id: 1, userIds: '7' }, { id: 2, userIds: '3' }])
   qc.setQueryData(profileKey, { user: BLOCKED, is_blocked_by_me: false })
   const wrapper = ({ children }: { children: React.ReactNode }) => (
@@ -115,6 +115,24 @@ describe('useBlockUser', () => {
   })
 })
 
+it('does not roll back a previous owner snapshot or notify callbacks after an account switch', async () => {
+  let owner = '1'
+  const { qc, stop, wrapper } = setup(() => owner)
+  const pending = deferred()
+  ;(blockUser as jest.Mock).mockReturnValueOnce(pending.promise)
+  const { result } = await renderHook(() => useBlockUser(), { wrapper })
+  const callback = jest.fn()
+  await act(() => result.current.mutate(BLOCKED, { onError: callback }))
+  await waitFor(() => expect((qc.getQueryData(nearKey) as any[]).map(t => t.id)).toEqual([2]))
+  owner = '2'
+  qc.setQueryData(nearKey, [{ id: 99, userIds: '9' }])
+  await act(async () => pending.reject(new Error('late rejection')))
+  await waitFor(() => expect(result.current.isError).toBe(true))
+  expect(qc.getQueryData(nearKey)).toEqual([{ id: 99, userIds: '9' }])
+  expect(callback).not.toHaveBeenCalled()
+  stop()
+})
+
 describe('useUnblockUser', () => {
   it('removes the user from the blocked list at once and refetches or drops stale copies on success', async () => {
     const { qc, stop, wrapper } = setup()
@@ -136,6 +154,24 @@ describe('useUnblockUser', () => {
     await act(() => {
       qc.setQueryData(nearKey, [{ id: 1, userIds: '7' }])
     })
+    expect(qc.getQueryData(nearKey)).toHaveLength(1)
+    stop()
+  })
+
+  it('keeps content hidden during a pending unblock and releases only after success', async () => {
+    const { qc, stop, wrapper } = setup()
+    qc.setQueryData(blockedKey, [{ id: 100, user: BLOCKED }])
+    let finish!: () => void
+    ;(unblockUser as jest.Mock).mockReturnValueOnce(new Promise<void>(resolve => { finish = resolve }))
+    const { result } = await renderHook(() => useUnblockUser(), { wrapper })
+    await act(() => result.current.mutate(BLOCKED))
+    await waitFor(() => expect(unblockUser).toHaveBeenCalled())
+    expect(qc.getQueryData(blockedKey)).toEqual([])
+    qc.setQueryData(nearKey, [{ id: 1, userIds: '7' }])
+    expect(qc.getQueryData(nearKey)).toEqual([])
+    await act(async () => { finish() })
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+    qc.setQueryData(nearKey, [{ id: 1, userIds: '7' }])
     expect(qc.getQueryData(nearKey)).toHaveLength(1)
     stop()
   })

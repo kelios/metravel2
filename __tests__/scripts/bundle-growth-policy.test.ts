@@ -41,6 +41,24 @@ function fixture() {
   return { policy, reference, anchor, current, identity, variant, isAncestor: (value: string) => /^[ab]{40}$/.test(value), now }
 }
 describe('bounded cumulative bundle growth (#5279)', () => {
+  it('keeps the enrolled baseline, expiry and ordinary grants while adding the exact approved separate migration delta', () => {
+    const f=fixture(), ordinary=evaluateGrowth(f)
+    const newBudget={...budget,eager:{...budget.eager,maxRequests:12}}
+    const current={...f.current,'all.files':ordinary.metrics['all.files'].limit+2}
+    const oldMetrics=ordinary.metrics
+    const migration={oldBudget:budget,newBudget,sha256:h('a'),delta:{'assistant-off':{'total.raw':0,'total.gzip':0,'all.raw':0,'all.gzip':0,'all.files':2}},reports:{'assistant-off':{growth:{metrics:oldMetrics}}}}
+    const args={...f,current,identity:{...f.identity,measurement_fingerprint:measurementFingerprint(newBudget)},budgetMigration:migration}
+    const next=evaluateGrowth(args)
+    expect(next.pass).toBe(true)
+    expect(next.migration_sha256).toBe(h('a'))
+    expect(next.expiry_days).toBe(ordinary.expiry_days)
+    expect(next.metrics['all.files']).toMatchObject({baseline:oldMetrics['all.files'].baseline,reserve:oldMetrics['all.files'].reserve,granted:oldMetrics['all.files'].granted,migration:2,limit:current['all.files']})
+    expect(evaluateGrowth({...args,current:{...current,'all.files':current['all.files']+1}}).pass).toBe(false)
+    expect(()=>evaluateGrowth({...args,budgetMigration:null})).toThrow('reference provenance mismatch')
+    expect(()=>evaluateGrowth({...args,identity:f.identity})).toThrow('migration candidate measurement fingerprint mismatch')
+    const forged={...migration,reports:{'assistant-off':{growth:{metrics:{...oldMetrics,'all.files':{...oldMetrics['all.files'],limit:oldMetrics['all.files'].limit+1}}}}}}
+    expect(()=>evaluateGrowth({...args,budgetMigration:forged})).toThrow('migration previous envelope mismatch')
+  })
   it('uses exact independent cumulative envelopes, not legacy ceilings', () => {
     const f = fixture()
     expect(evaluateGrowth(f).pass).toBe(true)

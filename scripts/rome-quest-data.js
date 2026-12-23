@@ -27,7 +27,7 @@ module.exports = [
             lng: 12.481544,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'citywalk', 'architecture', 'sculpture', 'culture'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'architecture', 'sculpture', 'culture'],
             pet_friendly: true,
         },
         storage_key: 'quest_rome_mouth_of_truth_v1',

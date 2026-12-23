@@ -31,13 +31,18 @@ it('names the catalog map button for its place and keeps the article action inde
       rating: initialRating, ratingCount: initialCount, canRate: false, handleRate: jest.fn(),
     }),
   }))
-  jest.doMock('@/components/places/PlaceDiscussionButton', () => ({ __esModule: true, default: () => null }))
+  jest.doMock('@/components/places/PlaceDiscussionButton', () => ({
+    __esModule: true,
+    default: ({ requestedFromUrl }: { requestedFromUrl: boolean }) => requestedFromUrl
+      ? require('react').createElement('div', {'data-testid': 'requested-place-discussion'}) : null,
+  }))
   jest.doMock('@/components/ui/ImageCardMedia', () => ({ __esModule: true, default: () => null }))
 
   const ReactActual: typeof import('react') = require('react')
   const { createRoot }: typeof import('react-dom/client') = require('react-dom/client')
   const { QueryClient, QueryClientProvider }: typeof import('@tanstack/react-query') = require('@tanstack/react-query')
   const { PlaceCard }: typeof import('@/screens/tabs/PlacesScreen.parts') = require('@/screens/tabs/PlacesScreen.parts')
+  const { PlacesCompactRow }: typeof import('@/screens/tabs/PlacesCompactRow') = require('@/screens/tabs/PlacesCompactRow')
   const { default: UnifiedTravelCard }: typeof import('@/components/ui/UnifiedTravelCard') = require('@/components/ui/UnifiedTravelCard')
   const { mapPlacesCatalogResponse }: typeof import('@/utils/placesCatalog') = require('@/utils/placesCatalog')
   const { buildCatalogPlaceMapParams }: typeof import('@/utils/catalogPlaceNavigation') = require('@/utils/catalogPlaceNavigation')
@@ -136,6 +141,27 @@ it('names the catalog map button for its place and keeps the article action inde
     expect(openTravel).toHaveBeenCalledTimes(1)
     expect(openTravel).toHaveBeenCalledWith('/travels/poliana?returnTo=%2Fplaces%3Fsort%3Drating')
     expect(openMap).toHaveBeenCalledTimes(2)
+    await ReactActual.act(async () => root.render(ReactActual.createElement(QueryClientProvider, { client },
+      ...places.map(place => ReactActual.createElement(PlacesCompactRow, {
+        key: place.id, place, styles: {} as PlacesStyles, onOpenMap: openMap, onOpenTravel: openTravel,
+      })),
+    )))
+    const compact = container.querySelector<HTMLElement>('[data-testid="places-compact-356"]')!
+    expect(compact.textContent).toContain('Туристическая Поляна')
+    expect(compact.querySelector('[data-testid="place-rating-badge"]')).not.toBeNull()
+    expect(container.querySelector('[data-testid="places-card-356"]')).toBeNull()
+    await ReactActual.act(async () => click(compact.querySelector<HTMLElement>('[aria-label="Открыть на карте: Туристическая Поляна"]')!))
+    expect(openMap).toHaveBeenCalledTimes(3)
+    await ReactActual.act(async () => click(compact.querySelector<HTMLElement>('[aria-label="Подробнее: Туристическая Поляна"]')!))
+    expect(compact.querySelector('a[aria-label="Открыть статью: Туристическая Поляна"]')?.getAttribute('href')).toBe('/travels/poliana?returnTo=%2Fplaces%3Fsort%3Drating')
+    await ReactActual.act(async () => root.render(ReactActual.createElement(QueryClientProvider, { client },
+      ...places.map(place => ReactActual.createElement(PlacesCompactRow, {
+        key: place.id, place, styles: {} as PlacesStyles, onOpenMap: openMap, onOpenTravel: openTravel,
+        requestedDiscussionId: 15661,
+      })),
+    )))
+    expect(container.querySelector('[data-testid="places-compact-15661"] [data-testid="requested-place-discussion"]')).not.toBeNull()
+    expect(container.querySelector('[data-testid="places-compact-356"] [data-testid="requested-place-discussion"]')).toBeNull()
   } finally {
     await ReactActual.act(async () => root.unmount())
     container.remove()

@@ -15,7 +15,7 @@ module.exports = [
             lng: 105.8522,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'citywalk', 'lake', 'architecture', 'culture', 'food'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'lake', 'architecture', 'culture', 'food'],
             pet_friendly: false,
         },
         storage_key: 'quest_hanoi_returned_sword_v1',

@@ -1,3 +1,5 @@
+import type { TripBikeType } from '@/api/plannedTripsTypes'
+import { ORS_BIKE_PROFILE } from '@/utils/bikeRoutingProfile'
 import { translate as i18nT } from '@/i18n'
 import { decodeEncodedPolyline } from '@/utils/encodedPolyline'
 import { haversineMeters as haversineMetersLatLng } from '@/utils/geoDistance'
@@ -12,6 +14,7 @@ export interface RouteResult {
     distance: number
     duration: number
     isOptimal: boolean
+    verifiedOrsMode?: 'car' | 'bike' | 'foot'
 }
 
 export type RoutingErrorCode =
@@ -50,9 +53,9 @@ export const isPermanentRoutingError = (error: unknown): boolean => {
 
 // ===================== Профили провайдеров =====================
 
-export const getORSProfile = (mode: 'car' | 'bike' | 'foot') => {
+export const getORSProfile = (mode: 'car' | 'bike' | 'foot', bikeType: TripBikeType = 'regular') => {
     switch (mode) {
-        case 'bike': return 'cycling-regular'
+        case 'bike': return ORS_BIKE_PROFILE[bikeType]
         case 'foot': return 'foot-walking'
         default: return 'driving-car'
     }

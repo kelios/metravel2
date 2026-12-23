@@ -15,7 +15,7 @@ module.exports = [
             lng: 21.998916,
             duration_min: 110,
             difficulty: 'easy',
-            tags: ['halloween', 'mystic', 'legend', 'history', 'citywalk', 'castle'],
+            tags: ['first-visit', 'halloween', 'mystic', 'legend', 'history', 'citywalk', 'castle'],
             pet_friendly: true,
         },
         storage_key: 'quest_rzeszow_golden_brick_v1',

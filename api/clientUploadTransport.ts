@@ -21,16 +21,19 @@ export const fetchUploadWithTransientRetry = async (
     endpoint: string,
     init: RequestInit,
     timeout: number,
-    retries: number = UPLOAD_TRANSIENT_RETRIES
+    retries: number = UPLOAD_TRANSIENT_RETRIES,
+    beforeDispatch?: () => void,
 ): Promise<Response> => {
     let attempt = 0;
 
     while (true) {
+        beforeDispatch?.();
         const response = await fetchWithTimeout(
             `${baseURL}${endpoint}`,
             { ...init, ...getApiRequestCredentials() },
             timeout,
         );
+        beforeDispatch?.();
         const shouldRetry =
             attempt < retries && !response.ok && isTransientUploadStatus(response.status);
 
@@ -67,6 +70,14 @@ export class UploadTransportError extends ApiError {
     }
 }
 
+/** Cancellation never confirms that a dispatched mutation did not reach the server. */
+export class UploadCanceledError extends Error {
+    constructor(public readonly dispatched: boolean) {
+        super('Upload canceled');
+        this.name = 'AbortError';
+    }
+}
+
 export type XhrUploadRequest = {
     url: string;
     method: string;
@@ -81,6 +92,11 @@ export type XhrUploadRequest = {
     idleTimeoutMs?: number;
     /** Доля отправленного тела, 0–1 (не проценты). */
     onProgress?: (fraction: number) => void;
+    /** Pure pre/post session guard, distinct from the actual dispatch notification. */
+    assertCurrent?: () => void;
+    /** Called once per real send, not during retry admission or response validation. */
+    beforeDispatch?: () => void;
+    signal?: AbortSignal;
 };
 
 export type XhrUploadResponse = {
@@ -109,16 +125,35 @@ export const sendXhrUpload = (request: XhrUploadRequest): Promise<XhrUploadRespo
         let timer: ReturnType<typeof setTimeout> | null = null;
         let settled = false;
         let bodySent = false;
+        let dispatched = false;
         let lastLoaded = -1;
 
         const clearTimer = () => {
             if (timer !== null) clearTimeout(timer);
             timer = null;
         };
+        const cleanup = () => {
+            clearTimer();
+            request.signal?.removeEventListener('abort', cancel);
+        };
+        const refuse = (error: unknown) => {
+            if (settled) return;
+            settled = true;
+            cleanup();
+            try { xhr.abort(); } catch { /* Explicit refusal already settled. */ }
+            reject(error);
+        };
+        const cancel = () => refuse(new UploadCanceledError(dispatched));
+        const checkScope = (): boolean => {
+            if (settled) return false;
+            if (request.signal?.aborted) { cancel(); return false; }
+            try { request.assertCurrent?.(); return true; }
+            catch (error) { refuse(error); return false; }
+        };
         const fail = (reason: UploadTransportFailure) => {
             if (settled) return;
             settled = true;
-            clearTimer();
+            cleanup();
             try {
                 xhr.abort();
             } catch {
@@ -131,9 +166,10 @@ export const sendXhrUpload = (request: XhrUploadRequest): Promise<XhrUploadRespo
             timer = setTimeout(() => fail(reason), ms);
         };
         const markBodySent = () => {
-            if (bodySent || settled) return;
+            if (bodySent || !checkScope()) return;
             bodySent = true;
-            request.onProgress?.(1);
+            try { request.onProgress?.(1); } catch (error) { refuse(error); return; }
+            if (!checkScope()) return;
             arm(request.responseTimeoutMs, 'response_timeout');
         };
 
@@ -146,7 +182,7 @@ export const sendXhrUpload = (request: XhrUploadRequest): Promise<XhrUploadRespo
         // Слушатель на `upload` вешается всегда, а не только при `onProgress`:
         // без него нет и сторожа простоя.
         xhr.upload.onprogress = (event) => {
-            if (bodySent || settled) return;
+            if (bodySent || !checkScope()) return;
             // Без известного размера тела нельзя узнать, что оно ушло целиком, —
             // сторож простоя тогда сработал бы во время серверной обработки.
             // Такая загрузка остаётся под общим потолком фазы 1.
@@ -158,22 +194,29 @@ export const sendXhrUpload = (request: XhrUploadRequest): Promise<XhrUploadRespo
             if (event.loaded >= event.total) {
                 markBodySent();
             } else {
-                request.onProgress?.(event.loaded / event.total);
+                try { request.onProgress?.(event.loaded / event.total); } catch (error) { refuse(error); }
             }
         };
         xhr.upload.onload = markBodySent;
 
         xhr.onload = () => {
-            if (settled) return;
+            if (!checkScope()) return;
             settled = true;
-            clearTimer();
+            cleanup();
             resolve({ status: xhr.status, statusText: xhr.statusText, responseText: xhr.responseText });
         };
         xhr.onerror = () => fail('network');
         xhr.onabort = () => fail('network');
 
+        request.signal?.addEventListener('abort', cancel, { once: true });
+        if (!checkScope()) return;
+        try { request.beforeDispatch?.(); } catch (error) { refuse(error); return; }
+        // A callback can synchronously retire its scope or abort; recheck at the
+        // actual handoff. No callback is repeated merely to validate completion.
+        if (!checkScope()) return;
         arm(request.responseTimeoutMs, 'response_timeout');
-        xhr.send(request.formData);
+        try { dispatched = true; xhr.send(request.formData); }
+        catch { fail('network'); }
     });
 
 /** XHR-попытка с одним повтором на 502/503/504 — как у fetch-ветки. */
@@ -183,7 +226,9 @@ export const sendXhrUploadWithTransientRetry = async (
 ): Promise<XhrUploadResponse> => {
     let attempt = 0;
     while (true) {
+        request.assertCurrent?.();
         const response = await sendXhrUpload(request);
+        request.assertCurrent?.();
         if (attempt >= retries || !isTransientUploadStatus(response.status)) return response;
         attempt += 1;
         if (UPLOAD_RETRY_DELAY_MS > 0) await wait(UPLOAD_RETRY_DELAY_MS);

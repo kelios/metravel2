@@ -8,7 +8,7 @@ const closed = 'Konkurs zakończony'
 const description = '<p>2) Добавляем новое путешествие <a href="https://metravel.by/travels/create">https://metravel.by/travels/create</a></p>' +
   '<p>Акция завершена.</p><a href="/travels/winner">Winner</a>'
 const article = {
-  id: 1, slug, name, author_id: 1, article_type: { id: 1, name: 'Розыгрыш' },
+  id: 1, slug, name, created_at: '2020-11-17T11:14:42Z', author_id: 1, article_type: { id: 1, name: 'Розыгрыш' },
   description,
   rich_text: { description: { safe_html: description } },
 }
@@ -52,6 +52,9 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex, nofollow')
       await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', 'https://metravel.by/articles')
       const link = page.getByRole('link', { name, exact: true })
+      await expect(page.getByTestId('news-section-archive')).toHaveText('Archiwum zakończonych konkursów')
+      await expect(page.getByTestId('news-announcements-status')).toContainText('W załadowanych wynikach')
+      await expect(link.getByTestId('article-archive-publication-date')).toContainText('2020')
       await expect(link.getByTestId('article-archive-status')).toHaveText(closed)
       await expect(link.getByTestId('article-archive-status')).toBeInViewport()
 
@@ -139,6 +142,8 @@ test.describe('@smoke single-page news archive (#4139)', () => {
       await page.goto('/articles', { waitUntil: 'domcontentloaded' })
       await expect(page.getByRole('link', { name, exact: true })).toBeVisible()
       await expect(page.getByText('1 wynik', { exact: true })).toBeVisible()
+      await expect(page.getByTestId('news-announcements-status')).toHaveText('Brak aktualnych ogłoszeń.')
+      await expect(page.getByTestId('news-section-archive')).toHaveText('Archiwum zakończonych konkursów')
       for (const control of [pageSize + ': 30', previousPage, nextPage]) {
         await expect(page.getByRole('button', { name: control, exact: true })).toHaveCount(0)
       }

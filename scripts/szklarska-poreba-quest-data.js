@@ -29,7 +29,7 @@ module.exports = [
             lng: 15.505485,
             duration_min: 150,
             difficulty: 'medium',
-            tags: ['citywalk', 'culture', 'art', 'history', 'mountain', 'story'],
+            tags: ['first-visit', 'citywalk', 'culture', 'art', 'history', 'mountain', 'story'],
             pet_friendly: true,
         },
         storage_key: 'quest_szklarska_poreba_glass_town_v1',

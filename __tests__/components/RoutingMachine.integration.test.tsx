@@ -1,6 +1,13 @@
 import { render, waitFor } from '@testing-library/react-native';
 import RoutingMachine from '../../components/MapPage/RoutingMachine';
 
+// These fixtures exercise routing/geometry, not quota pacing; the dedicated
+// rateLimitDeferral suite uses the real always-active production policy.
+jest.mock('@/utils/routeRequestLimiter', () => {
+  const actual = jest.requireActual('@/utils/routeRequestLimiter');
+  return { ...actual, routeRequestLimiter: new actual.RouteRequestLimiter({ active: false }) };
+});
+
 global.fetch = jest.fn();
 
 describe('RoutingMachine integration', () => {

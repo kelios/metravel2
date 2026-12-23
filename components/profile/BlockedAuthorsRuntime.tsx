@@ -10,11 +10,13 @@
 import { useEffect } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 
-import { installBlockedAuthorGuard } from '@/api/blockSensitiveQueries'
+import { installBlockedAuthorGuard, refreshAuthorVisibility } from '@/api/blockSensitiveQueries'
 import { useBlockedUsers } from '@/hooks/useUserSafety'
-import { useAuthStore } from '@/stores/authStore'
+import { getSessionWriteMark } from '@/utils/authTokenStore'
+import { getAuthSessionGeneration, useAuthStore } from '@/stores/authStore'
 
 // То же выражение личности, что у `useQueryOwner` и сброса кэша (`stores/authStore.ts`).
+const getSessionRevision = () => `${getAuthSessionGeneration()}:${getSessionWriteMark()}`
 const getSessionOwner = (): string | null => {
   const state = useAuthStore.getState()
   return state.isAuthenticated ? state.userId : null
@@ -24,7 +26,11 @@ export default function BlockedAuthorsRuntime() {
   const queryClient = useQueryClient()
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated)
 
-  useEffect(() => installBlockedAuthorGuard(queryClient, { getOwner: getSessionOwner }), [queryClient])
+  useEffect(() => {
+    const dispose = installBlockedAuthorGuard(queryClient, { getOwner: getSessionOwner, getRevision: getSessionRevision })
+    const unsubscribe = useAuthStore.subscribe(() => refreshAuthorVisibility())
+    return () => { unsubscribe(); dispose() }
+  }, [queryClient])
 
   useBlockedUsers(isAuthenticated)
   return null

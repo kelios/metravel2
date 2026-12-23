@@ -3,27 +3,44 @@
 // узел сам делает `scrollIntoView`; у native `View` его нет, и `[⌖]` дня в
 // мобильном списке поднимает страницу к карте через этот контекст:
 // `measureLayout` относительно содержимого ScrollView → `scrollTo`.
-import React, { createContext, useCallback, useContext, useRef } from 'react';
+import React, { createContext, useContext, useLayoutEffect, useMemo, useRef } from 'react';
 import { type ScrollViewInstance, Platform, ScrollView, type ScrollViewProps, type ViewInstance } from 'react-native';
 
-type ScrollToNode = (node: ViewInstance | null) => void;
+type ScrollToNode = (node: ViewInstance | null, current?: () => boolean) => void;
 
 const PlannerPageScrollContext = createContext<ScrollToNode | null>(null);
 
 export const usePlannerPageScrollTo = (): ScrollToNode | null => useContext(PlannerPageScrollContext);
 
+// One measurement intent at a time for the committed outer native scroller.
+// A delayed callback from another day, a discarded child or old mount cannot
+// interrupt the latest user navigation or act on a replacement scroll owner.
+export function createPlannerPageScrollController(
+  getScroll: () => ScrollViewInstance | null,
+  getInner: () => ViewInstance | null,
+) {
+  let revision = 0;
+  const cancel = () => { revision++; };
+  const scrollToNode: ScrollToNode = (node, current = () => true) => {
+    const request = ++revision;
+    const inner = getInner();
+    const scroll = getScroll();
+    if (!node || !inner || !scroll || !current()) return;
+    node.measureLayout(inner, (_x, y) => {
+      if (request === revision && current() && getScroll() === scroll && getInner() === inner && Number.isFinite(y)) {
+        scroll.scrollTo({ y: Math.max(0, y), animated: true });
+      }
+    }, () => undefined);
+  };
+  return { scrollToNode, cancel };
+}
+
 export default function PlannerPageScrollView({ children, ...props }: ScrollViewProps) {
   const scrollRef = useRef<ScrollViewInstance>(null);
   const innerRef = useRef<ViewInstance>(null);
-  const scrollToNode = useCallback<ScrollToNode>((node) => {
-    const inner = innerRef.current;
-    if (!node || !inner) return;
-    node.measureLayout(
-      inner,
-      (_x, y) => scrollRef.current?.scrollTo({ y: Math.max(0, y), animated: true }),
-      () => undefined,
-    );
-  }, []);
+  const controller = useMemo(() => createPlannerPageScrollController(() => scrollRef.current, () => innerRef.current), []);
+  useLayoutEffect(() => controller.cancel, [controller]);
+  const scrollToNode = controller.scrollToNode;
 
   return (
     <PlannerPageScrollContext.Provider value={scrollToNode}>

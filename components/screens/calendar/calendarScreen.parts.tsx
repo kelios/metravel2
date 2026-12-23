@@ -193,6 +193,7 @@ export const CalendarTravelCard = memo(function CalendarTravelCard({
 }) {
   const calendarDate = getCalendarDate(entry)
   const hasCalendarDate = Boolean(calendarDate)
+  const calendarDateLabel = calendarDate ? formatCalendarFilterDate(calendarDate) : undefined
   const accentColor = badgeColors[entry.status]
   const moderationBadge = getModerationBadge(entry.moderationState, colors)
   const location = getLocationLabel(entry)
@@ -201,7 +202,7 @@ export const CalendarTravelCard = memo(function CalendarTravelCard({
   const isWishlist = entry.status === 'wishlist'
   const removalLabel = getRemovalActionLabel(entry, true)
   const dateMetaLabel = explicitDate
-    ? i18nT('calendar:components.screens.calendar.calendarScreen_parts.data_value1_c4a5ab0c', { value1: explicitDate })
+    ? i18nT('calendar:components.screens.calendar.calendarScreen_parts.data_value1_c4a5ab0c', { value1: formatCalendarFilterDate(explicitDate) })
     : isWishlist
       ? i18nT('calendar:components.screens.calendar.calendarScreen_parts.lichnyy_status_bez_daty_fd9e801a')
     : travelPeriod
@@ -296,7 +297,7 @@ export const CalendarTravelCard = memo(function CalendarTravelCard({
         ]}
         onPress={(event) => onEditDate(entry, event)}
         accessibilityRole="button"
-        accessibilityLabel={isWishlist ? i18nT('calendar:components.screens.calendar.calendarScreen_parts.izmenit_status_0823b656') : hasCalendarDate ? i18nT('calendar:components.screens.calendar.calendarScreen_parts.izmenit_datu_value1_234c04d5', { value1: calendarDate }) : i18nT('sharedStatic:cardAction.accessibleName', { action: i18nT('calendar:components.screens.calendar.calendarScreen_parts.dobavit_datu_6851e94d'), name: cleanTravelTitle(entry.title, entry.country) })}
+        accessibilityLabel={isWishlist ? i18nT('calendar:components.screens.calendar.calendarScreen_parts.izmenit_status_0823b656') : hasCalendarDate ? i18nT('calendar:components.screens.calendar.calendarScreen_parts.izmenit_datu_value1_234c04d5', { value1: calendarDateLabel }) : i18nT('sharedStatic:cardAction.accessibleName', { action: i18nT('calendar:components.screens.calendar.calendarScreen_parts.dobavit_datu_6851e94d'), name: cleanTravelTitle(entry.title, entry.country) })}
         {...(Platform.OS === 'web' ? { dataSet: { cardAction: 'true' } } : null)}
       >
         <Feather name={isWishlist ? 'bookmark' : hasCalendarDate ? 'calendar' : 'plus'} size={12} color={hasCalendarDate ? colors.surface : accentColor} />
@@ -307,7 +308,7 @@ export const CalendarTravelCard = memo(function CalendarTravelCard({
             !hasCalendarDate && { color: accentColor },
           ]}
         >
-          {isWishlist ? i18nT('calendar:components.screens.calendar.calendarScreen_parts.status_4f449c9a') : calendarDate ?? i18nT('calendarStatic:dateFallback')}
+          {isWishlist ? i18nT('calendar:components.screens.calendar.calendarScreen_parts.status_4f449c9a') : calendarDateLabel ?? i18nT('calendarStatic:dateFallback')}
         </Text>
       </Pressable>
     </View>

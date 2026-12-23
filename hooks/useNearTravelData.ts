@@ -5,11 +5,13 @@ import { useEffect, useMemo, useRef } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { fetchNearbyTravelMapPoints, fetchTravelsNear } from '@/api/map';
 import { NEAR_TRAVELS_LIMIT } from '@/api/map/nearbyMapPoints';
+import { MAX_NEAR_TRAVEL_MAP_POINTS, selectNearTravelData, type DirectTravelMapPoint, type NearTravelSelection, type TravelMapSource } from '@/api/map/nearTravelMapSource';
 import { queryConfigs } from '@/utils/reactQueryConfig';
 import { queryKeys } from '@/api/queryKeys';
 import type { Travel } from '@/types/types';
 
-const EMPTY_TRAVELS: Travel[] = [];
+const EMPTY_SELECTION: NearTravelSelection = { travels: [], mapSources: [] };
+const EMPTY_MAP_SOURCES: TravelMapSource[] = [];
 
 export function useNearTravelData(
   travelId: number | null,
@@ -26,7 +28,7 @@ export function useNearTravelData(
   }, [onTravelsLoaded]);
 
   const {
-    data: travelsNear = [],
+    data: nearSelection = EMPTY_SELECTION,
     isLoading,
     isSuccess,
     fetchStatus,
@@ -34,17 +36,19 @@ export function useNearTravelData(
     isPlaceholderData,
     error,
     refetch: refetchTravelsNear,
-  } = useQuery<Travel[]>({
+  } = useQuery<Travel[], Error, NearTravelSelection>({
     queryKey: queryKeys.travelsNear(travelId as number),
     enabled: enabled && travelId != null,
     queryFn: ({ signal }) =>
       fetchTravelsNear(travelId as number, signal, NEAR_TRAVELS_LIMIT),
     // Backend caps at NEAR_TRAVELS_LIMIT; the slice keeps the UI contract local too.
-    select: (data) => data.slice(0, NEAR_TRAVELS_LIMIT),
+    select: selectNearTravelData,
     placeholderData: keepPreviousData,
     ...queryConfigs.paginated,
     refetchOnMount: false,
   });
+
+  const travelsNear = nearSelection.travels;
 
   useEffect(() => {
     if (isPlaceholderData || !travelsNear.length) return;
@@ -53,74 +57,23 @@ export function useNearTravelData(
 
   // keepPreviousData is useful for the visible list, but map queries must never
   // cache the previous travel's nearby cards under the next travel id/origin.
-  const mapSourceTravels = isPlaceholderData ? EMPTY_TRAVELS : travelsNear;
+  const mapSources = isPlaceholderData ? EMPTY_MAP_SOURCES : nearSelection.mapSources;
 
-  // Prefer coordinates included by older/richer near responses.
   const directMapData = useMemo(() => {
-    const points: Array<{
-      id: string; coord: string; address: string;
-      travelImageThumbUrl: string; categoryName: string; articleUrl?: string;
-    }> = [];
+    const points: DirectTravelMapPoint[] = [];
     const travelIds = new Set<number>();
-
-    for (let i = 0; i < Math.min(mapSourceTravels.length, 20); i++) {
-      const item = mapSourceTravels[i];
-      const itemAny = item as Record<string, unknown>;
-      const directCoord =
-        itemAny.coord ??
-        (itemAny.lat != null && itemAny.lng != null ? `${itemAny.lat},${itemAny.lng}` : null);
-      const itemPoints =
-        (Array.isArray(itemAny.points) && itemAny.points) ||
-        (Array.isArray(itemAny.travelAddress) && itemAny.travelAddress) ||
-        (Array.isArray(itemAny.travel_address) && itemAny.travel_address) ||
-        (Array.isArray(itemAny.travel_points) && itemAny.travel_points) ||
-        (Array.isArray(itemAny.pointsList) && itemAny.pointsList) ||
-        (directCoord ? [{ coord: directCoord, title: item.name }] : null) ||
-        null;
-      if (!itemPoints) continue;
-
-      const pointsBeforeTravel = points.length;
-      for (let j = 0; j < itemPoints.length; j++) {
-        const point = itemPoints[j] as Record<string, unknown>;
-        const coordRaw =
-          point.coord ?? point.coordinates ?? point.location ??
-          (point.lat != null && point.lng != null ? `${point.lat},${point.lng}` : null) ??
-          (point.latitude != null && point.longitude != null ? `${point.latitude},${point.longitude}` : null);
-        if (!coordRaw) continue;
-
-        const [lat, lng] = String(coordRaw).split(',').map((n) => parseFloat(String(n).trim()));
-        if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
-        if (Math.abs(lat) > 90 || Math.abs(lng) > 180) continue;
-
-        points.push({
-          id: `${item.id}-${j}`,
-          coord: `${lat},${lng}`,
-          address: String(point.address || point.title || item.name || ''),
-          travelImageThumbUrl: String(
-            point.travelImageThumbUrl || point.travel_image_thumb_url || point.image ||
-            (item as Record<string, unknown>).travel_image_thumb_url || ''
-          ),
-          categoryName: String(point.categoryName || point.category_name || (item as Record<string, unknown>).countryName || ''),
-          articleUrl: String(point.urlTravel || point.articleUrl || point.article_url || ''),
-        });
-        if (points.length >= 50) break;
-      }
-      if (points.length > pointsBeforeTravel) {
-        travelIds.add(Number(item.id));
-      }
-      if (points.length >= 50) break;
+    for (const source of mapSources) {
+      if (source.kind === 'missing') continue;
+      points.push(...source.points.slice(0, MAX_NEAR_TRAVEL_MAP_POINTS - points.length));
+      if (source.travelId !== null) travelIds.add(source.travelId);
+      if (points.length >= MAX_NEAR_TRAVEL_MAP_POINTS) break;
     }
     return { points, travelIds };
-  }, [mapSourceTravels]);
+  }, [mapSources]);
 
-  const fallbackTravelIds = useMemo(
-    () => directMapData.points.length >= 50
-      ? []
-      : [...new Set(mapSourceTravels.map((travel) => Number(travel.id)))].filter(
-        (id) => Number.isSafeInteger(id) && id > 0 && !directMapData.travelIds.has(id),
-      ),
-    [directMapData, mapSourceTravels],
-  );
+  const fallbackTravelIds = useMemo(() => directMapData.points.length >= MAX_NEAR_TRAVEL_MAP_POINTS
+    ? [] : [...new Set(mapSources.flatMap(source => source.travelId !== null && !directMapData.travelIds.has(source.travelId) ? [source.travelId] : []))],
+    [directMapData, mapSources]);
   // Detach from the active query on close so React Query aborts unused work.
   const mapOrigin = enabled && travelId != null && mapOptions?.enabled
     ? mapOptions.origin
@@ -143,7 +96,7 @@ export function useNearTravelData(
   });
 
   const mapPoints = useMemo(
-    () => [...directMapData.points, ...fallbackMapPoints].slice(0, 50),
+    () => [...directMapData.points, ...fallbackMapPoints].slice(0, MAX_NEAR_TRAVEL_MAP_POINTS),
     [directMapData.points, fallbackMapPoints],
   );
 

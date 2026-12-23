@@ -30,6 +30,7 @@ jest.mock('expo-router', () => {
   return {
     useRouter: () => ({ push: jest.fn(), replace: jest.fn() }),
     useIsFocused: () => true,
+    usePathname: () => '/travels/marshrut-v-beskidakh',
     useNavigation: () => ({ setOptions: mockSetOptions }),
     // #3563: строки-входы статьи (адвент в декабре, квесты) — ссылки `Link asChild`.
     Link: ({ href, asChild, children, ...props }: any) => (asChild

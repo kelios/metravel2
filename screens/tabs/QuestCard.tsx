@@ -1,3 +1,4 @@
+import { hasDogFriendlyMetadata } from '@/utils/questCatalogFacets';
 import QuestEditorialText from '@/components/quests/QuestEditorialText';
 import { memo, useCallback, useContext, useMemo, useState } from 'react';
 import type {
@@ -434,15 +435,11 @@ function QuestCard({
                         <Feather name="map-pin" size={14} color={colors.textMuted} />
                         <Text style={styles.questCardDetailsText}>{pointsText}</Text>
                     </View>
-                    {durationText !== '' && (
-                        <View
-                            style={styles.questCardDetailsItem}
-                            pointerEvents="none"
-                        >
-                            <Feather name="clock" size={14} color={colors.textMuted} />
-                            <Text style={styles.questCardDetailsText}>{durationText}</Text>
-                        </View>
-                    )}
+                    <View style={styles.questCardDetailsItem} pointerEvents="none">
+                        <Feather name="clock" size={14} color={colors.textMuted} />
+                        <Text style={styles.questCardDetailsText}>{durationText || i18nT('quests:catalogFacets.durationUnknown')}</Text>
+                    </View>
+                    {hasDogFriendlyMetadata(quest) && <View style={styles.questCardDetailsItem} pointerEvents="none"><Text style={styles.questCardDetailsText}>{i18nT('quests:catalogFacets.dogCard')}</Text></View>}
                     {showAggregateRating && (
                         <View
                             style={styles.questCardDetailsItem}

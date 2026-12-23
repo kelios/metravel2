@@ -17,7 +17,7 @@ module.exports = [
             lng: 19.0278182,
             duration_min: 180,
             difficulty: 'easy',
-            tags: ['legend', 'castle', 'history', 'citywalk'],
+            tags: ['first-visit', 'legend', 'castle', 'history', 'citywalk'],
             pet_friendly: true,
         },
         storage_key: 'quest_malbork_marienburg_v1',

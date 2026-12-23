@@ -12,8 +12,9 @@ import { getMapLinkPopupKey } from '@/utils/mapPopupIdentity';
 import { normalizeRelatedTravelId } from '@/utils/relatedTravel';
 import { replaceWebUrlQuery } from '@/utils/webUrlQuery';
 import { useAuthStore } from '@/stores/authStore';
-import { catalogMarkerViewerKey, useCatalogMarkerViewer } from './useCatalogMarkerViewer';
+import { catalogMarkerViewerKey, PENDING_MARKER_VIEWER, useCatalogMarkerViewer } from './useCatalogMarkerViewer';
 import { readMapUrlState, type MapUrlState } from './useMapUrlStateSync';
+import { parseRouteCoordinate } from '@/utils/routeCoordinate';
 import { isCanonicalNumericId } from '@/utils/canonicalNumericId';
 
 // Разбор anchor-координат и первичных значений фильтров из URL-параметров карты.
@@ -21,8 +22,7 @@ import { isCanonicalNumericId } from '@/utils/canonicalNumericId';
 
 const parseUrlCoordinate = (value: unknown): number | null => {
   if (typeof value !== 'string') return null;
-  const parsed = Number(value.replace(',', '.').trim());
-  return Number.isFinite(parsed) ? parsed : null;
+  return parseRouteCoordinate(value.replace(',', '.'));
 };
 
 const getFirstParamText = (value: unknown): string => {
@@ -33,6 +33,7 @@ const getFirstParamText = (value: unknown): string => {
 export interface MapUrlAnchors {
   initialCategories: string[] | undefined;
   initialRadius: string | undefined;
+  initialRadiusToken?: string;
   /** #3567: текст «Что ищем» из `search` — тот же ключ, что пишет useMapUrlStateSync. */
   initialSearchQuery: string | undefined;
   urlCoordinates: { latitude: number; longitude: number } | null;
@@ -40,6 +41,8 @@ export interface MapUrlAnchors {
   /** `focusPlace=1` — the caller (e.g. /places «На карте») wants the map to zoom
    *  onto the deep-linked point and surface it, not just center the area. */
   shouldFocusUrlPlace: boolean;
+  /** Target place link, including the pending canonical marker lookup. */
+  hasTargetedPlaceLink: boolean;
   placeRequestId: string | null;
 }
 
@@ -71,9 +74,10 @@ export function useMapUrlAnchors(): MapUrlAnchors {
   const hasLegacyCoordinates = routeParams.lat !== undefined || routeParams.lng !== undefined;
   const lookupId = !placeRequestId && !hasLegacyCoordinates && isCanonicalNumericId(pointId)
     ? pointId : null;
-  const lookup = useMemo(() => lookupId && hasResolvedViewer ? { id: lookupId, viewer, userId } : null,
+  const lookup = useMemo(() => lookupId && hasResolvedViewer && viewer !== PENDING_MARKER_VIEWER ? { id: lookupId, viewer, userId } : null,
     [hasResolvedViewer, lookupId, userId, viewer]);
   const [resolved, setResolved] = useState<{ lookup: NonNullable<typeof lookup>; locale: typeof locale; params: Record<string, string>; placeId: MapPoint['placeId'] | null } | null>(null);
+  const [failedLookup, setFailedLookup] = useState<{ lookup: NonNullable<typeof lookup>; locale: typeof locale } | null>(null);
   const rewrittenAlias = useRef<{ from: string; to: string } | null>(null);
 
   useEffect(() => {
@@ -92,6 +96,7 @@ export function useMapUrlAnchors(): MapUrlAnchors {
       .then(async (place) => {
         const { buildCatalogPlaceMapParams } = await import('@/utils/catalogPlaceNavigation');
         if (!isCurrent()) return;
+        setFailedLookup(null);
         setResolved({ lookup, locale, params: buildCatalogPlaceMapParams(place), placeId: place.placeId ?? null });
         if (Platform.OS === 'web' && place.id !== lookup.id) {
           rewrittenAlias.current = { from: lookup.id, to: place.id };
@@ -100,6 +105,7 @@ export function useMapUrlAnchors(): MapUrlAnchors {
       })
       .catch(async () => {
         if (!isCurrent()) return;
+        setFailedLookup({ lookup, locale });
         const { showToast } = await import('@/utils/toast');
         if (isCurrent()) void showToast({ type: 'error', text1: i18nT('places:catalog.placeLinkUnavailable'), position: 'bottom' });
       });
@@ -122,6 +128,8 @@ export function useMapUrlAnchors(): MapUrlAnchors {
   );
   const initialCategories = initialUrlState.categories;
   const initialRadius = initialUrlState.radius;
+  const radiusToken = Array.isArray(radius) ? radius[0] : radius;
+  const initialRadiusToken = !placeRequestId && typeof radiusToken === 'string' ? radiusToken : undefined;
   const initialSearchQuery = initialUrlState.search;
 
   const urlCoordinates = useMemo(() => {
@@ -132,6 +140,26 @@ export function useMapUrlAnchors(): MapUrlAnchors {
     if (Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
     return { latitude: lat, longitude: lng };
   }, [params.lat, params.lng, placeRequestId]);
+
+  // An explicit but malformed coordinate link must not silently become 0,0.
+  // Leave the normal fallback/search center in charge and explain once per link.
+  const invalidCoordinateKey = !placeRequestId && hasLegacyCoordinates && !urlCoordinates
+    ? JSON.stringify([routeParams.lat, routeParams.lng]) : null;
+  const notifiedInvalidCoordinates = useRef<string | null>(null);
+  useEffect(() => {
+    if (!invalidCoordinateKey) {
+      notifiedInvalidCoordinates.current = null;
+      return;
+    }
+    if (notifiedInvalidCoordinates.current === invalidCoordinateKey) return;
+    let active = true;
+    void Promise.resolve(import('@/utils/toast')).then(({ showToast }) => {
+      if (!active) return;
+      notifiedInvalidCoordinates.current = invalidCoordinateKey;
+      void showToast({ type: 'error', text1: i18nT('map:hooks.map.useMapUrlAnchors.invalidLinkCoordinates'), position: 'bottom' });
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, [invalidCoordinateKey]);
 
   const urlSelectedPlace = useMemo<MapPoint | null>(() => {
     if (!urlCoordinates) return null;
@@ -180,14 +208,21 @@ export function useMapUrlAnchors(): MapUrlAnchors {
   ]);
 
   const shouldFocusUrlPlace = getFirstParamText(params.focusPlace) === '1';
+  const failedCurrentLookup = failedLookup?.lookup === lookup && failedLookup?.locale === locale;
+  // Suppress first-run teaching while a syntactically valid canonical link
+  // resolves, even before its coordinates arrive; malformed/failed links do
+  // not permanently consume the ordinary first-visit tour.
+  const hasTargetedPlaceLink = Boolean(urlSelectedPlace || (lookupId && !failedCurrentLookup));
 
   return {
     initialCategories,
     initialRadius,
+    initialRadiusToken,
     initialSearchQuery,
     urlCoordinates,
     urlSelectedPlace,
     shouldFocusUrlPlace,
+    hasTargetedPlaceLink,
     placeRequestId,
   };
 }

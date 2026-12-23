@@ -41,6 +41,20 @@ describe('server routing rate limit', () => {
     jest.useRealTimers()
   })
 
+  it('passes exact backend bicycle types only for explicit bike routing, preserving unrelated request bodies', async () => {
+    fetchMock.mockResolvedValue(response(200, { geometry: [], provider: 'ors' }))
+    for (const bikeType of ['regular', 'road', 'mountain', 'electric'] as const) {
+      await serverRoute(points, 'bike', { bikeType })
+      expect(JSON.parse(fetchMock.mock.calls.at(-1)![1].body)).toEqual({ points, transport_mode:'bike', bike_type:bikeType, provider_preference:'ors' })
+    }
+    await serverRoute(points, 'car', { bikeType:'mountain' })
+    expect(JSON.parse(fetchMock.mock.calls.at(-1)![1].body)).toEqual({ points, transport_mode:'car' })
+    await serverRoute(points, 'foot')
+    expect(JSON.parse(fetchMock.mock.calls.at(-1)![1].body)).toEqual({ points, transport_mode:'foot' })
+    await expect(serverRoute(points, 'bike', { bikeType: 'gravel' as never })).rejects.toThrow('Unsupported bicycle')
+    expect(fetchMock).toHaveBeenCalledTimes(6)
+  })
+
   it('после 429 не ходит на сервер до конца Retry-After и отвечает тем же 429', async () => {
     fetchMock.mockResolvedValueOnce(response(429, {}, { 'retry-after': '40' }))
 

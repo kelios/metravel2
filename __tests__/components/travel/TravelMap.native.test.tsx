@@ -51,6 +51,20 @@ describe('TravelMap native shared place card', () => {
     mockInjectJavaScript.mockClear()
   })
 
+  it('passes separate validated colored segments to the real native HTML builder (#5093)', async () => {
+    const routes = [
+      { color: '#ff0000', coords: [[50, 20], [51, 21]] },
+      { color: '#badbad', coords: [[91, 20], [0, 0]] },
+      { color: '#0000ff', coords: [[-90, -180], [90, 180]] },
+    ]
+    const view = await render(<TravelMap travelData={[point]} showRouteLine routeLines={routes} />)
+    const html = screen.getByTestId('native-travel-map-webview').props.source.html as string
+    const encoded = /const routes = (.*);/.exec(html)?.[1]
+    expect(JSON.parse(encoded!)).toEqual([routes[0], routes[2]])
+    await view.rerender(<TravelMap travelData={[point]} showRouteLine={false} routeLines={routes} />)
+    expect(screen.getByTestId('native-travel-map-webview').props.source.html).toContain('const routes = [];')
+  })
+
   it('opens the shared MapPlaceBottomCard when the WebView marker is selected', async () => {
     await render(<TravelMap travelData={[point]} height={420} />)
 

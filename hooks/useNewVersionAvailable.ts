@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Platform } from 'react-native'
+import { createReleaseChecker } from './releaseChecker'
 
 const isWeb = Platform.OS === 'web'
 
@@ -42,138 +43,47 @@ export interface NewVersionState {
   dismiss: () => void
 }
 
-/**
- * Web-only: detects that a new web bundle was deployed while this SPA tab stayed
- * open, so a non-blocking "reload" prompt can be shown. No-op on native.
- *
- * - Starts after mount (never blocks initial load / LCP).
- * - Polls the root HTML (`cache: 'no-store'`) every ~15 min, plus on
- *   focus/visibilitychange (throttled to the poll interval).
- * - Never auto-reloads; reload only happens on explicit user action.
- */
+let checker: ReturnType<typeof createReleaseChecker> | undefined
+
+function getBrowserChecker() {
+  if (!isWeb || typeof window === 'undefined' || typeof document === 'undefined' || typeof fetch === 'undefined') return undefined
+  return checker ??= createReleaseChecker({
+    now: Date.now,
+    readHash: readCurrentEntryHash,
+    intervalMs: POLL_INTERVAL_MS,
+    async fetchHash(signal) {
+      const response = await fetch('/', {
+        cache: 'no-store', credentials: 'same-origin', headers: { Accept: 'text/html' }, signal,
+      })
+      return response.ok ? parseEntryBundleHash(await response.text()) : null
+    },
+    afterIdle(start) {
+      if (typeof window.requestIdleCallback === 'function' && typeof window.cancelIdleCallback === 'function') {
+        const id = window.requestIdleCallback(start, { timeout: 3000 })
+        return () => window.cancelIdleCallback(id)
+      }
+      const id = setTimeout(start, 3000)
+      return () => clearTimeout(id)
+    },
+    subscribeVisibility(check) {
+      const onVisibilityChange = () => { if (document.visibilityState === 'visible') check() }
+      document.addEventListener('visibilitychange', onVisibilityChange)
+      window.addEventListener('focus', check)
+      return () => {
+        document.removeEventListener('visibilitychange', onVisibilityChange)
+        window.removeEventListener('focus', check)
+      }
+    },
+  })
+}
+
+/** Web-only shared checker; never reloads automatically. */
 export function useNewVersionAvailable(): NewVersionState {
   const [available, setAvailable] = useState(false)
-
-  const currentHashRef = useRef<string | null>(null)
-  const lastCheckedAtRef = useRef(0)
-  const dismissedHashRef = useRef<string | null>(null)
-  const inFlightRef = useRef(false)
-
-  const checkForUpdate = useCallback(async () => {
-    if (!isWeb) return
-    if (typeof fetch === 'undefined' || typeof window === 'undefined') return
-    if (inFlightRef.current) return
-    if (currentHashRef.current == null) return
-
-    const now = Date.now()
-    if (now - lastCheckedAtRef.current < POLL_INTERVAL_MS) return
-    lastCheckedAtRef.current = now
-    inFlightRef.current = true
-
-    try {
-      const response = await fetch('/', {
-        cache: 'no-store',
-        credentials: 'same-origin',
-        headers: { Accept: 'text/html' },
-      })
-      if (!response.ok) return
-      const html = await response.text()
-      const latestHash = parseEntryBundleHash(html)
-      if (!latestHash) return
-      if (latestHash === currentHashRef.current) return
-      if (latestHash === dismissedHashRef.current) return
-      setAvailable(true)
-    } catch {
-      // Network error / offline — silently retry on the next trigger.
-    } finally {
-      inFlightRef.current = false
-    }
-  }, [])
-
-  useEffect(() => {
-    if (!isWeb) return
-
-    currentHashRef.current = readCurrentEntryHash()
-    // If we cannot determine the current hash there is nothing to compare against.
-    if (currentHashRef.current == null) return
-
-    let intervalId: ReturnType<typeof setInterval> | null = null
-
-    const startPolling = () => {
-      // Seed the throttle so the first poll fires one interval after start,
-      // never during the initial load / LCP window.
-      lastCheckedAtRef.current = Date.now()
-      intervalId = setInterval(() => {
-        void checkForUpdate()
-      }, POLL_INTERVAL_MS)
-    }
-
-    const onVisibilityChange = () => {
-      if (document.visibilityState === 'visible') {
-        void checkForUpdate()
-      }
-    }
-    const onFocus = () => {
-      void checkForUpdate()
-    }
-
-    const win = window as unknown as {
-      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number
-      cancelIdleCallback?: (id: number) => void
-    }
-    let idleId: number | null = null
-    let usedIdleCallback = false
-    if (typeof win.requestIdleCallback === 'function') {
-      usedIdleCallback = true
-      idleId = win.requestIdleCallback(startPolling, { timeout: 3000 })
-    } else {
-      idleId = setTimeout(startPolling, 3000) as unknown as number
-    }
-
-    document.addEventListener('visibilitychange', onVisibilityChange)
-    window.addEventListener('focus', onFocus)
-
-    return () => {
-      if (intervalId) clearInterval(intervalId)
-      document.removeEventListener('visibilitychange', onVisibilityChange)
-      window.removeEventListener('focus', onFocus)
-      if (idleId !== null) {
-        if (usedIdleCallback && typeof win.cancelIdleCallback === 'function') {
-          try {
-            win.cancelIdleCallback(idleId)
-          } catch {
-            // noop
-          }
-        } else {
-          clearTimeout(idleId)
-        }
-      }
-    }
-  }, [checkForUpdate])
-
+  useEffect(() => getBrowserChecker()?.subscribe(setAvailable), [])
   const reload = useCallback(() => {
-    if (isWeb && typeof window !== 'undefined') {
-      window.location.reload()
-    }
+    if (isWeb && typeof window !== 'undefined') window.location.reload()
   }, [])
-
-  const dismiss = useCallback(() => {
-    // Remember the dismissed version so the prompt does not reappear until an
-    // even newer bundle is deployed.
-    dismissedHashRef.current = currentHashRef.current
-    void (async () => {
-      try {
-        const response = await fetch('/', { cache: 'no-store', credentials: 'same-origin' })
-        if (response.ok) {
-          const latestHash = parseEntryBundleHash(await response.text())
-          if (latestHash) dismissedHashRef.current = latestHash
-        }
-      } catch {
-        // Best effort: fall back to the current hash recorded above.
-      }
-    })()
-    setAvailable(false)
-  }, [])
-
+  const dismiss = useCallback(() => { getBrowserChecker()?.dismiss() }, [])
   return { available, reload, dismiss }
 }

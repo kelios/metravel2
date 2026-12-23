@@ -10,6 +10,8 @@ const mockReplace = jest.fn()
 let mockParams: Record<string, string> = {}
 let mockAuthState: { authReady: boolean; isAuthenticated: boolean; userId?: string | null } = { authReady: true, isAuthenticated: true }
 const mockForm = jest.fn()
+let mockSessionMark = 0
+const mockSessionListeners = new Set<() => void>()
 
 jest.mock('expo-router', () => ({
   useFocusEffect: (cb: () => void | (() => void)) => require('react').useEffect(cb, [cb]),
@@ -17,7 +19,16 @@ jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockPush, replace: mockReplace }),
 }))
 jest.mock('@/stores/authStore', () => ({
-  useAuthStore: (selector: (state: typeof mockAuthState) => unknown) => selector(mockAuthState),
+  useAuthStore: Object.assign((selector: (state: typeof mockAuthState) => unknown) => selector(mockAuthState), { getState: () => mockAuthState }),
+  getAuthSessionGeneration: () => 0,
+}))
+jest.mock('@/utils/authTokenStore', () => ({
+  ...jest.requireActual('@/utils/authTokenStore'),
+  getSessionWriteMark: () => mockSessionMark,
+  subscribeSessionWriteMark: (listener: () => void) => {
+    mockSessionListeners.add(listener)
+    return () => {mockSessionListeners.delete(listener)}
+  },
 }))
 jest.mock('@/components/trips/TripsPageSeo', () => ({ __esModule: true, default: () => null, getTripsRouteSeo: () => ({ title: 't', canonicalPath: '/trips/plan/create' }) }))
 jest.mock('@/components/trips/planning/TripCreateForm', () => {
@@ -29,9 +40,10 @@ jest.mock('@/components/trips/planning/TripCreateForm', () => {
 })
 
 import CreateTripScreen from '@/app/(tabs)/trips/plan/create'
-import { loadTripPlanDraft, saveTripPlanDraft } from '@/utils/tripPlanDraft'
+import { mapDraftStorage } from '@/utils/mapTripPlanDraftStorage'
+import { loadTripPlanDraft, saveTripPlanDraft, TRIP_PLAN_MAP_DRAFT_SOURCE } from '@/utils/tripPlanDraft'
 
-type FormProps = { initialValues?: { title?: string; description?: string; endDate?: string; startDate?: string }; routeDraft?: Array<{ name: string; dayNumber?: number | null; type: string }>; onCreated: (trip: { id: number }, routeSaved: boolean) => void }
+type FormProps = { initialValues?: { transport?: string; title?: string; description?: string; endDate?: string; startDate?: string }; routeDraft?: Array<{ name: string; dayNumber?: number | null; type: string; coordinates?: number[] }>; onCreated: (trip: { id: number }, routeSaved: boolean) => void }
 const lastProps = (): FormProps => mockForm.mock.calls.at(-1)![0] as FormProps
 
 const DRAFT = {
@@ -49,6 +61,7 @@ describe('экран новой поездки: приём точек маршр
     jest.clearAllMocks()
     mockAuthState = { authReady: true, isAuthenticated: true }
     mockParams = {}
+    mockSessionMark = 0
     await AsyncStorage.clear()
   })
 
@@ -70,6 +83,89 @@ describe('экран новой поездки: приём точек маршр
     await act(async () => props.onCreated({ id: 77 }, true))
     expect(mockReplace).toHaveBeenCalledWith('/trips/plan/77')
     await waitFor(async () => expect(await loadTripPlanDraft(id)).toBeNull())
+  })
+
+  it('map transfer uses separate draft, returns from login with both coordinates and walking mode, without creating', async () => {
+    const original = (await saveTripPlanDraft(DRAFT))!
+    const id = (await mapDraftStorage.save({ title: 'Map route', description: '', days: 1, transport: 'foot', points: [
+      { type: 'map', title: 'Kraków Główny', lat: 50.07, lng: 19.94 },
+      { type: 'map', title: 'Wawel', lat: 50.05, lng: 19.93 },
+    ] }, { owner: null, current: () => true }))!
+    mockParams = { source: TRIP_PLAN_MAP_DRAFT_SOURCE, draft: id }
+    mockAuthState = { authReady: true, isAuthenticated: false }
+    const view = await render(<CreateTripScreen/>)
+    await fireEvent.press(view.getByTestId('trip-create-login-link'))
+    expect(new URLSearchParams(String(mockPush.mock.calls[0][0]).split('?')[1]).get('redirect'))
+      .toBe('/trips/plan/create?source=map-plan&draft=' + id)
+    expect(mockForm).not.toHaveBeenCalled()
+    mockAuthState = { authReady: true, isAuthenticated: true, userId: '42' }
+    await view.rerender(<CreateTripScreen/>)
+    await waitFor(() => expect(view.getByTestId('map-plan-draft-claim')).toBeTruthy())
+    expect(mockForm).not.toHaveBeenCalled()
+    await fireEvent.press(view.getByTestId('map-plan-draft-claim'))
+    await waitFor(() => expect(lastProps().initialValues?.transport).toBe('foot'))
+    expect(lastProps().routeDraft).toEqual([
+      expect.objectContaining({ type: 'custom', name: 'Kraków Główny', coordinates: [19.94, 50.07], placeId: null }),
+      expect.objectContaining({ type: 'custom', name: 'Wawel', coordinates: [19.93, 50.05], placeId: null }),
+    ])
+    await view.unmount()
+    expect(mockReplace).not.toHaveBeenCalled()
+    expect(await loadTripPlanDraft(original)).not.toBeNull()
+    expect(await mapDraftStorage.intake(id, { owner: '42', current: () => true })).toMatchObject({ status: 'loaded' })
+    expect(await mapDraftStorage.intake(id, { owner: 'other', current: () => true })).toEqual({status:'unavailable'})
+  })
+
+  it('hides the old loaded map form during a same-owner write-mark change and rechecks before exposing', async () => {
+    mockAuthState = {authReady:true,isAuthenticated:true,userId:'42'}
+    const id = (await mapDraftStorage.save({title:'map',description:'',days:1,transport:'bike',points:[
+      {type:'map',title:'A',lat:50,lng:20},{type:'map',title:'B',lat:51,lng:21}
+    ]}, {owner:'42',current:()=>true}))!
+    mockParams = {source:TRIP_PLAN_MAP_DRAFT_SOURCE,draft:id}
+    const view = await render(<CreateTripScreen/>)
+    await waitFor(()=>expect(view.getByTestId('trip-create-form')).toBeTruthy())
+    const read = AsyncStorage.getItem as jest.MockedFunction<typeof AsyncStorage.getItem>
+    const original = read.getMockImplementation()!
+    let release!: () => void
+    let began!: () => void
+    const entered = new Promise<void>(resolve => {began=resolve})
+    read.mockImplementationOnce(key => new Promise(resolve => {
+      began()
+      release = () => {void original(key).then(resolve)}
+    }))
+    try {
+      await act(async () => {mockSessionMark++; mockSessionListeners.forEach(listener => listener());})
+      await entered
+      expect(view.queryByTestId('trip-create-form')).toBeNull()
+      await act(async () => {release()})
+      await waitFor(()=>expect(view.getByTestId('trip-create-form')).toBeTruthy())
+      expect(lastProps().initialValues?.transport).toBe('bike')
+    } finally {read.mockImplementation(original); await view.unmount()}
+  })
+
+  it('awaits the owned map draft clear before navigating after route save', async () => {
+    mockAuthState = {authReady:true,isAuthenticated:true,userId:'42'}
+    const id = (await mapDraftStorage.save({title:'map',description:'',days:1,transport:'bike',points:[
+      {type:'map',title:'A',lat:50,lng:20},{type:'map',title:'B',lat:51,lng:21}
+    ]}, {owner:'42',current:()=>true}))!
+    mockParams = {source:TRIP_PLAN_MAP_DRAFT_SOURCE,draft:id}
+    const view = await render(<CreateTripScreen/>)
+    await waitFor(()=>expect(view.getByTestId('trip-create-form')).toBeTruthy())
+    const read = AsyncStorage.getItem as jest.MockedFunction<typeof AsyncStorage.getItem>
+    const original = read.getMockImplementation()!
+    let release!: () => void
+    let began!: () => void
+    const entered = new Promise<void>(resolve => {began=resolve})
+    read.mockImplementationOnce(key => new Promise(resolve => {
+      began()
+      release = () => {void original(key).then(resolve)}
+    }))
+    try {
+      await act(async () => {lastProps().onCreated({id:93},true); await entered})
+      expect(mockReplace).not.toHaveBeenCalled()
+      await act(async () => {release()})
+      await waitFor(()=>expect(mockReplace).toHaveBeenCalledWith('/trips/plan/93'))
+      expect(await mapDraftStorage.intake(id,{owner:'42',current:()=>true})).toEqual({status:'unavailable'})
+    } finally {read.mockImplementation(original); await view.unmount()}
   })
 
   it('маршрут не сохранился — черновик остаётся в хранилище', async () => {

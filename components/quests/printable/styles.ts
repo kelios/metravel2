@@ -4,7 +4,7 @@ import { PRINT_COLORS } from './constants';
  * CSS-стили подарочной печатной версии квеста.
  * Вынесено из QuestPrintable.tsx без изменения поведения.
  */
-export function buildPrintableStyles(): string {
+export function buildPrintableStyles(largeText = false): string {
     return `
     @page {
         margin: 14mm 13mm 14mm 13mm;
@@ -12,8 +12,8 @@ export function buildPrintableStyles(): string {
         @bottom-right {
             content: counter(page);
             font-family: Inter, sans-serif;
-            font-size: 7.5pt;
-            color: ${PRINT_COLORS.pageNumColor};
+            font-size: ${largeText ? '16pt' : '7.5pt'};
+            color: ${largeText ? '#111111' : PRINT_COLORS.pageNumColor};
         }
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -44,6 +44,7 @@ export function buildPrintableStyles(): string {
         font-family: Inter, sans-serif;
         font-size: 13px;
         gap: 16px;
+        flex-wrap: wrap;
         border-bottom: 2px solid ${PRINT_COLORS.brand};
     }
     .toolbar-title { font-weight: 500; opacity: 0.8; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
@@ -62,6 +63,10 @@ export function buildPrintableStyles(): string {
         flex-shrink: 0;
         box-shadow: 0 2px 8px rgba(232,160,32,0.35);
     }
+    .print-format-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .print-format-form label { display: flex; flex-direction: column; gap: 3px; }
+    .print-format-form select, .print-format-form button { min-height: 36px; font-size: 13px; max-width: 100%; }
+    .host-only .leader-page { page-break-before: auto; break-before: auto; }
     .toolbar-btn:hover { opacity: 0.9; transform: translateY(-1px); }
 
     /* ─── SHEET ──────────────────────────────────────── */
@@ -882,5 +887,57 @@ export function buildPrintableStyles(): string {
     @media screen {
         .sheet { box-shadow: 0 0 0 1px ${PRINT_COLORS.line}, 0 8px 32px rgba(0,0,0,0.06); }
     }
+
+    ${largeText ? `
+    /* Large-print A4: text >=16pt, high contrast, ordinary flow for long tasks.
+       Do not compress QR dimensions or writing lines to fit a fixed page. */
+    .large-print .sheet { font-size: 16pt; line-height: 1.5; color: #111; }
+    .large-print .sheet :is(p, span, td, th, li, label) { font-size: 16pt !important; color: #111 !important; line-height: 1.5; opacity: 1; text-shadow: none; overflow-wrap: anywhere; }
+    .large-print .sheet :is(h1, h2, h3) { color: #111 !important; line-height: 1.25; text-shadow: none; overflow-wrap: anywhere; }
+    .large-print .sheet h1 { font-size: 28pt; }
+    .large-print .sheet h2 { font-size: 22pt; }
+    .large-print .sheet h3 { font-size: 20pt; }
+    .large-print :is(.cover, .cover-copy-panel, .step, .step-eyebrow, .task-box, .intro-section, .map-card, .map-table-wrap, .qr-nav, .answer-box, .diploma-frame, .leader-frame, .leader-table, .doc-footer) {
+        background: #fff !important; color: #111; box-shadow: none; overflow: visible;
+    }
+    .large-print :is(.cover, .cover-inner, .cover-copy-panel) { min-height: 0; height: auto; }
+    .large-print .cover-inner { display: block; padding: 16px; }
+    .large-print .cover-copy-panel { max-width: none; padding: 14px; }
+    .large-print .cover-top-row { flex-wrap: wrap; margin-bottom: 16px; gap: 8px; }
+    .large-print .cover-image-backdrop { display: none; }
+    .large-print .cover-side { display: block; }
+    .large-print .cover-meta-chip, .large-print .cover-badge { background: #fff; border-color: #111; }
+    .large-print .cover-stamp, .large-print .cover-for-label, .large-print .cover-qr-label {
+        font-size: 16pt !important; color: #111 !important; line-height: 1.5; background: #fff !important; letter-spacing: 0; overflow-wrap: anywhere;
+    }
+    .large-print .cover-stamp, .large-print .cover-qr-block { border: 1px solid #111; box-shadow: none; background: #fff !important; }
+    .large-print .cover-for-line { border-bottom: 1px solid #111; max-width: 100%; }
+    .large-print :is(.cover, .intro-section, .map-section, .step, .step-content, .step-body, .task-box, .hint-row, .leader-frame, .diploma-frame, .leader-table) {
+        break-inside: auto; page-break-inside: auto; height: auto; max-height: none; overflow: visible;
+    }
+    .large-print .step-body { display: block; }
+    .large-print .step-photo-wrap { width: 100%; max-height: none; overflow: visible; }
+    .large-print .step-photo { width: 100%; height: auto; min-height: 0; max-height: 65mm; object-fit: contain; }
+    .large-print .step-eyebrow { flex-wrap: wrap; }
+    .large-print .step-num-badge, .large-print .task-label-icon, .large-print .hint-icon { width: auto; min-width: 24pt; height: auto; min-height: 24pt; padding: 2pt; }
+    .large-print :is(.task-label-text, .answer-label, .qr-nav-label, .diploma-field-label, .leader-table th) { white-space: normal; letter-spacing: 0; text-transform: none; }
+    .large-print .qr-nav { display: block; }
+    .large-print .qr-nav-label { writing-mode: horizontal-tb; transform: none; }
+    .large-print .qr-items-row { flex-wrap: wrap; }
+    .large-print .qr-item { break-inside: avoid; page-break-inside: avoid; max-width: 100%; }
+    .large-print .qr-item img { min-width: 80px; min-height: 80px; flex-shrink: 0; }
+    .large-print .answer-line { min-height: 28px; border-bottom-color: #111; }
+    .large-print .answer-box { break-inside: avoid; page-break-inside: avoid; }
+    .large-print .diploma-field-row { flex-direction: column; }
+    .large-print .diploma-field-line { min-height: 28px; border-bottom-color: #111; }
+    .large-print .map-route-table, .large-print .leader-table { table-layout: auto; width: 100%; overflow-wrap: anywhere; }
+    .large-print :is(.map-route-table, .leader-table) thead { display: table-header-group; }
+    .large-print :is(.map-route-table, .leader-table) th { background: #fff !important; color: #111 !important; border: 1px solid #111; }
+    .large-print :is(.map-route-table, .leader-table) td { white-space: normal; }
+    .large-print .map-image, .large-print .map-svg { max-width: 100%; height: auto; }
+    .large-print .sheet p { orphans: 3; widows: 3; }
+    .large-print .sheet h2, .large-print .sheet h3 { break-after: avoid; page-break-after: avoid; }
+    @media print { .large-print { font-size: 16pt; } }
+    ` : ''}
 `;
 }

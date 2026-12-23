@@ -16,7 +16,7 @@ module.exports = [
             lng: 26.115276,
             duration_min: 120,
             difficulty: 'easy',
-            tags: ['history', 'story', 'citywalk', 'culture', 'architecture', 'art'],
+            tags: ['first-visit', 'history', 'story', 'citywalk', 'culture', 'architecture', 'art'],
             pet_friendly: true,
         },
         storage_key: 'quest_pinsk_polesie_v1',

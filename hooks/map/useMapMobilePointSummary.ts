@@ -1,5 +1,8 @@
 import { useCallback, useMemo } from 'react'
-import { ROUTE_CORRIDOR_KM } from '@/constants/mapDefaults'
+import { normalizeRouteCorridorMeters } from '@/constants/mapDefaults'
+import { useRouteStore } from '@/stores/routeStore'
+import { useNetworkStatus } from '@/hooks/useNetworkStatus'
+import { formatDistanceMeters } from '@/utils/distanceCalculator'
 import { DEFAULT_RADIUS_KM, formatRadiusLabel, formatRadiusValue } from '@/constants/mapConfig'
 import { translate as i18nT } from '@/i18n'
 import { formatPlaceCountBadge, getPlacesLabel } from '@/components/MapPage/TravelListPanel/helpers'
@@ -39,6 +42,8 @@ export function useMapMobilePointSummary({
   routeMode, hasRouteCorridor = false, sheetState, hasSelectedPlace, activePopover,
   activeFilterItems, onRemoveActiveFilter, onShowAllPlaces, hasActiveFilters,
 }: PointSummaryParams) {
+  const corridorMeters = useRouteStore(state => normalizeRouteCorridorMeters(state.routeCorridorMeters))
+  const { isConnected } = useNetworkStatus()
   const radiusKm = Number(activeRadius)
   const radiusBadge = Number.isFinite(radiusKm) && radiusKm > 0 ? formatRadiusLabel(radiusKm) : ''
   const displayCount = totalCount ?? loadedCount
@@ -52,7 +57,7 @@ export function useMapMobilePointSummary({
     const countLabel = formatPlaceCountBadge(displayCount)
     const hasRadiusContext = currentRadiusKm != null && String(currentRadiusKm).trim() !== ''
     const summary = hasRouteCorridor
-      ? i18nT('map:routeList.corridorSummary', { countLabel, placesWord: getPlacesLabel(displayCount), corridor: formatRadiusLabel(ROUTE_CORRIDOR_KM) })
+      ? isConnected ? i18nT('map:routeList.corridorSummary', { countLabel, placesWord: getPlacesLabel(displayCount), corridor: formatDistanceMeters(corridorMeters, { integerFromKm: 1 }) }) : `${countLabel} ${getPlacesLabel(displayCount)}`
       : radiusSummary && hasRadiusContext
       ? `${countLabel} ${getPlacesLabel(displayCount)} · ${radiusSummary}`
       : hasRadiusContext
@@ -61,7 +66,7 @@ export function useMapMobilePointSummary({
         })
       : `${countLabel} ${getPlacesLabel(displayCount)}`
     return qualifyMapPointCount(summary, totalScope)
-  }, [currentRadiusKm, displayCount, radiusSummary, totalScope, hasRouteCorridor])
+  }, [currentRadiusKm, displayCount, radiusSummary, totalScope, hasRouteCorridor, corridorMeters, isConnected])
 
   const onFilterChange = filtersContextProps?.onFilterChange
   const handleRadiusSelect = useCallback(

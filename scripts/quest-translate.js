@@ -75,6 +75,7 @@ const {
   translationDigest,
   uploadBlockers,
 } = require('./lib/questTranslation/checks')
+const { FreshnessError, snapshotDigest, patchFreshnessProblems, reviewedFreshnessProblems, verifyPreparedSnapshot, verifyFreshBeforePut } = require('./lib/questTranslation/writeFreshness')
 const { getQuestContentLocales } = require('./lib/questTranslation/locales')
 const { describeMismatch, documentDigest, planUiLabelFix, verifyUiLabelOnlyDiff } = require('./lib/questTranslation/uiLabels')
 const {
@@ -409,12 +410,15 @@ async function commandPrepare(args, api) {
 
   let statusRow = null
   let existing = null
+  let acceptedSha256
   let acceptedNames = []
   const notes = []
   if (api.hasToken) {
     const statusRows = await api.getStatus(args.locale)
     statusRow = statusRows.find((row) => row.quest_id === args.quest) || null
-    existing = statusRow && statusRow.state !== 'missing' ? await api.getTranslation(bundle.id, args.locale) : null
+    // The status summary may already be stale, including state=missing.
+    existing = await api.getTranslation(bundle.id, args.locale)
+    acceptedSha256 = snapshotDigest(existing)
     acceptedNames = await collectAcceptedNames(api, bundle, args.locale, statusRows)
   } else {
     notes.push('Статус переводов не прочитан (нет токена администратора): задание на полный перевод.')
@@ -450,6 +454,7 @@ async function commandPrepare(args, api) {
     paths,
     notes,
   })
+  if (acceptedSha256 !== undefined) task.accepted_sha256 = acceptedSha256
   writeJsonFile(paths.task, task)
   console.log(`Задание: ${relative(paths.task)}`)
   console.log(`  режим ${plan.mode}; шагов к переводу ${plan.translate.length} из ${source.steps.length}; результат → ${relative(paths.translation)}`)
@@ -624,7 +629,14 @@ async function uploadEvaluated({ api, result, quest, locale, publish, unpublish 
       `${quest} → ${locale}: перевод опубликован, запись черновиком снимет его с показа — нужен --publish (или --unpublish)`,
     )
   }
+  if (publish) verifyPreparedSnapshot({ task: result.task, accepted: server, quest, locale })
   const { document, keptHuman } = buildDocument({ translation: result.translation, existing: server, publish, force })
+  if (publish) {
+    await verifyFreshBeforePut({
+      api, quest, locale, questPk, accepted: server, source: result.task.source,
+      check: (accepted) => reviewedFreshnessProblems({ accepted, translatedIds: result.task.translate_step_ids, force }),
+    })
+  }
   const response = await api.putTranslation(questPk, locale, document)
   if (response.status === 400) throw new ExpectedFailureError(safeTranslationRejection(response.json))
   if (response.status !== 200) {
@@ -865,6 +877,7 @@ async function planFixPair({ api, quest, locale, statusRow, sourceLocale }) {
   const details = plan.human.map((id) => `шаг ${id}: ручной перевод (origin: human) — правит человек`)
   details.push(...plan.unresolved.map((left) => `шаг ${left.step_id}: ${describeMismatch(left)}`))
   if (isIncomplete(statusRow)) details.push('пара неполная или устарела на сервере — запись отметила бы непроверенные шаги актуальными')
+  else details.push(...patchFreshnessProblems({ accepted, statusRow, source }))
   let preexisting = 0
   if (plan.replacements.length) {
     details.push(...verifyUiLabelOnlyDiff({ source, accepted, candidate: plan.translation, replacements: plan.replacements, uiLabels }))
@@ -882,6 +895,7 @@ async function planFixPair({ api, quest, locale, statusRow, sourceLocale }) {
     replacements: plan.replacements,
     preexisting,
     accepted,
+    freshness: { source, statusRow, expected: [] },
     candidate: plan.translation,
   }
 }
@@ -889,6 +903,11 @@ async function planFixPair({ api, quest, locale, statusRow, sourceLocale }) {
 /** Запись исправленной пары и сверка GET: сервер отдаёт ровно исправленный текст. */
 async function applyFixPair({ api, workDir, quest, locale, questPk, outcome, evidenceKind = 'ui-label-fix', extra = {} }) {
   const { document } = buildDocument({ translation: outcome.candidate, existing: outcome.accepted, publish: true, force: false })
+  const { source, statusRow, expected } = outcome.freshness
+  await verifyFreshBeforePut({
+    api, quest, locale, questPk, accepted: outcome.accepted, source,
+    check: (accepted) => patchFreshnessProblems({ accepted, statusRow, source, expected }),
+  })
   const response = await api.putTranslation(questPk, locale, document)
   if (response.status === 400) throw new ExpectedFailureError(safeTranslationRejection(response.json))
   if (response.status !== 200) {
@@ -936,10 +955,12 @@ async function commandFixUiLabels(args, api) {
       }
     } catch (error) {
       if (!(error instanceof ExpectedFailureError)) throw error
-      outcome = { status: FIX.ERROR, details: [error.message] }
+      outcome = error instanceof FreshnessError
+        ? { ...outcome, status: FIX.MANUAL, details: [error.message] }
+        : { status: FIX.ERROR, details: [error.message] }
     }
     // Документы перевода целиком в отчёт не идут: в нём замены, а не тексты.
-    const shown = Object.fromEntries(Object.entries(outcome).filter(([key]) => key !== 'accepted' && key !== 'candidate'))
+    const shown = Object.fromEntries(Object.entries(outcome).filter(([key]) => key !== 'accepted' && key !== 'candidate' && key !== 'freshness'))
     pairs.push({ quest_id: quest, ...shown })
   }
 
@@ -1013,6 +1034,7 @@ async function planPhrasePair({ api, quest, locale, statusRow, sourceLocale, dic
     steps: [...patchSteps.keys()],
     replacements: plan.replacements,
     accepted,
+    freshness: { source: sourceFromBundle(bundle), statusRow, expected: [...patchSteps.keys()].filter((id) => accepted.steps.some((step) => step.step_id === id)) },
     candidate: plan.translation,
   }
 }
@@ -1054,9 +1076,11 @@ async function commandFixPhrases(args, api) {
       }
     } catch (error) {
       if (!(error instanceof ExpectedFailureError)) throw error
-      outcome = { status: FIX.ERROR, details: [error.message] }
+      outcome = error instanceof FreshnessError
+        ? { ...outcome, status: FIX.MANUAL, details: [error.message] }
+        : { status: FIX.ERROR, details: [error.message] }
     }
-    const shown = Object.fromEntries(Object.entries(outcome).filter(([key]) => key !== 'accepted' && key !== 'candidate'))
+    const shown = Object.fromEntries(Object.entries(outcome).filter(([key]) => key !== 'accepted' && key !== 'candidate' && key !== 'freshness'))
     pairs.push({ quest_id: quest, ...shown })
   }
 
@@ -1143,6 +1167,7 @@ async function planTitleNumberPair({ api, quest, locale, statusRow, sourceLocale
     replacements: plan.replacements,
     kept: plan.kept,
     accepted,
+    freshness: { source: sourceFromBundle(bundle), statusRow, expected: [...patchSteps.keys()].filter((id) => accepted.steps.some((step) => step.step_id === id)) },
     candidate: plan.translation,
   }
 }
@@ -1182,9 +1207,11 @@ async function commandFixTitleNumbers(args, api) {
       }
     } catch (error) {
       if (!(error instanceof ExpectedFailureError)) throw error
-      outcome = { status: FIX.ERROR, details: [error.message] }
+      outcome = error instanceof FreshnessError
+        ? { ...outcome, status: FIX.MANUAL, details: [error.message] }
+        : { status: FIX.ERROR, details: [error.message] }
     }
-    const shown = Object.fromEntries(Object.entries(outcome).filter(([key]) => key !== 'accepted' && key !== 'candidate'))
+    const shown = Object.fromEntries(Object.entries(outcome).filter(([key]) => key !== 'accepted' && key !== 'candidate' && key !== 'freshness'))
     pairs.push({ quest_id: quest, ...shown })
   }
 

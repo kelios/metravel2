@@ -11,6 +11,8 @@
  * Модуль чистый: без DOM, Leaflet и React Native.
  */
 
+import { parseWeatherCalculationSeconds } from '@/utils/mapWeatherProvenance';
+
 export interface WeatherBBox {
   south: number;
   west: number;
@@ -42,6 +44,8 @@ export interface WeatherCell {
 
 export interface WeatherLabel extends WeatherCell {
   html: string;
+  /** Calculation time from provider dt; omitted when unknown. */
+  calculatedAt?: number;
 }
 
 export interface WeatherLabelsPatch {
@@ -204,15 +208,16 @@ export const planWeatherCells = (view: WeatherViewport): WeatherCell[] => {
     .map(({ key, lat, lon }) => ({ key, lat, lon }));
 };
 
+type WeatherTempEntry = { temp:number; at:number; calculatedAt?:number };
 export interface WeatherTempCache {
-  get(key: string): { temp: number; at: number } | undefined;
-  set(key: string, value: { temp: number; at: number }): void;
+  get(key: string): WeatherTempEntry | undefined;
+  set(key: string, value: WeatherTempEntry): void;
   clear(): void;
 }
 
 /** LRU по порядку вставки Map; общий на все экземпляры слоя (переживает выключение). */
 export const createWeatherTempCache = (limit: number = WEATHER_LABELS_CONFIG.cacheLimit): WeatherTempCache => {
-  const entries = new Map<string, { temp: number; at: number }>();
+  const entries = new Map<string, WeatherTempEntry>();
   return {
     get: (key) => entries.get(key),
     set: (key, value) => {
@@ -257,7 +262,7 @@ export interface WeatherLabelsController {
   /** Новый вид карты (после stop() контроллер снова рабочий): снять ушедшие ячейки, показать известные, догрузить недостающие. */
   update(view: WeatherViewport): void;
   /** Рендерер пересоздан (перезагрузка WebView): заново отдать все видимые подписи. */
-  resync(): void;
+  resync(view?:WeatherViewport): void;
   stop(): void;
 }
 
@@ -296,15 +301,16 @@ export const createWeatherLabelsController = ({
   /** Растёт на stop(): ответы прежнего поколения не трогают состояние. */
   let generation = 0;
 
-  const freshTemp = (key: string): number | null => {
+  const freshEntry = (key: string): WeatherTempEntry | null => {
     const entry = cache.get(key);
     if (!entry || now() - entry.at > config.ttlMs) return null;
-    return entry.temp;
+    return entry;
   };
 
-  const toLabel = (cell: WeatherCell, temp: number): WeatherLabel => ({
+  const toLabel = (cell: WeatherCell, entry: WeatherTempEntry): WeatherLabel => ({
     ...cell,
-    html: buildWeatherLabelHtml(temp),
+    html: buildWeatherLabelHtml(entry.temp),
+    ...(entry.calculatedAt === undefined ? {} : { calculatedAt:entry.calculatedAt }),
   });
 
   const flush = () => {
@@ -334,11 +340,13 @@ export const createWeatherLabelsController = ({
         const temp = Number((data as { main?: { temp?: unknown } } | null)?.main?.temp);
         if (!Number.isFinite(temp)) throw new Error('OWM weather: no temperature');
         backoffMs = 0;
-        cache.set(cell.key, { temp, at: now() });
+        const calculatedAt = parseWeatherCalculationSeconds((data as {dt?:unknown}|null)?.dt);
+        const entry: WeatherTempEntry = { temp, at:now(), ...(calculatedAt === null ? {} : { calculatedAt }) };
+        cache.set(cell.key, entry);
         if (startedIn !== generation || !wanted.has(cell.key)) return;
         if (rendered.has(cell.key)) pendingReplace.add(cell.key);
         else rendered.add(cell.key);
-        pendingAdds.push(toLabel(cell, temp));
+        pendingAdds.push(toLabel(cell, entry));
         scheduleFlush();
       })
       .catch((error: unknown) => {
@@ -380,7 +388,7 @@ export const createWeatherLabelsController = ({
     while (inflight.size < config.maxConcurrent && queue.length > 0) {
       const key = queue.shift() as string;
       const cell = wanted.get(key);
-      if (!cell || inflight.has(key) || freshTemp(key) != null) continue;
+      if (!cell || inflight.has(key) || freshEntry(key) != null) continue;
       fetchCell(cell, apiKey);
     }
   }
@@ -415,11 +423,11 @@ export const createWeatherLabelsController = ({
     const missing: string[] = [];
     const time = now();
     cells.forEach((cell) => {
-      const temp = freshTemp(cell.key);
-      if (temp != null) {
+      const entry = freshEntry(cell.key);
+      if (entry != null) {
         if (rendered.has(cell.key)) return;
         rendered.add(cell.key);
-        add.push(toLabel(cell, temp));
+        add.push(toLabel(cell, entry));
         return;
       }
       // Нет свежей температуры: подпись старше TTL остаётся на экране до ответа.
@@ -442,11 +450,12 @@ export const createWeatherLabelsController = ({
 
   return {
     update,
-    resync: () => {
+    resync: (view) => {
       rendered.clear();
       pendingAdds = [];
       pendingReplace.clear();
-      if (lastView) update(lastView);
+      const current = view ?? lastView;
+      if (current) update(current);
     },
     stop: () => {
       generation += 1;

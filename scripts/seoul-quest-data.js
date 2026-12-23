@@ -21,7 +21,7 @@ module.exports = [
             lng: 126.979700,
             duration_min: 180,
             difficulty: 'medium',
-            tags: ['legend', 'myth', 'history', 'citywalk', 'palace', 'architecture', 'sculpture', 'religion', 'urban-symbols', 'food'],
+            tags: ['first-visit', 'legend', 'myth', 'history', 'citywalk', 'palace', 'architecture', 'sculpture', 'religion', 'urban-symbols', 'food'],
         },
         storage_key: 'quest_seoul_haechi_bukchon_v1',
         intro: {

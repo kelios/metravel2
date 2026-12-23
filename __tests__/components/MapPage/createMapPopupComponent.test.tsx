@@ -64,6 +64,7 @@ jest.mock('@/stores/authStore', () => ({
 }));
 
 // Хук-селектор (#3583: карточка читает режим и точки маршрута) + getState для действий.
+const mockStartRouteTo = jest.fn(() => ({ ok: true }));
 const mockRouteState: {
   mode: 'radius' | 'route';
   points: Array<{ id: string }>;
@@ -79,7 +80,7 @@ jest.mock('@/stores/routeStore', () => {
   const useRouteStore = (selector: (state: unknown) => unknown) => selector(mockRouteState);
   useRouteStore.getState = () => ({
     ...mockRouteState,
-    startRouteTo: jest.fn(() => ({ ok: true })),
+    startRouteTo: mockStartRouteTo,
   });
   return { useRouteStore };
 });
@@ -95,6 +96,7 @@ jest.mock('@/components/MapPage/Map/userLocationSignal', () => ({
 
 jest.mock('@/api/external/osrm', () => ({ osrmRoute: jest.fn() }));
 jest.mock('@/utils/toast', () => ({ showToast: jest.fn() }));
+jest.mock('@/utils/confirmAction', () => ({ confirmAction: jest.fn() }));
 jest.mock('@/utils/externalLinks', () => ({ openExternalUrlInNewTab: jest.fn() }));
 jest.mock('@/utils/seo', () => ({ getSiteBaseUrl: () => 'https://metravel.by' }));
 jest.mock('@/i18n', () => ({
@@ -102,7 +104,10 @@ jest.mock('@/i18n', () => ({
   getActiveLocale: () => 'ru',
   i18n: { on: jest.fn(), off: jest.fn() },
 }));
-jest.mock('@/i18n/format', () => ({ formatInteger: (value: number) => String(value) }));
+jest.mock('@/i18n/format', () => ({
+  formatInteger: (value: number) => String(value),
+  formatNumber: (value: number, options?: Intl.NumberFormatOptions) => new Intl.NumberFormat('ru', options).format(value),
+}));
 
 const { createMapPopupComponent } = require('@/components/MapPage/Map/createMapPopupComponent');
 
@@ -117,7 +122,7 @@ describe('createMapPopupComponent saved-points readiness', () => {
   it('blocks the save handler and shows loading until the collection becomes trusted', async () => {
     mockUseSavedPointToggle.mockReturnValue({
       isSaved: false,
-      isReady: false,
+      isReady: false, isActionCurrent: () => true,
       removeSaved,
       createPoint,
     });
@@ -143,7 +148,7 @@ describe('createMapPopupComponent saved-points readiness', () => {
 
     mockUseSavedPointToggle.mockReturnValue({
       isSaved: false,
-      isReady: true,
+      isReady: true, isActionCurrent: () => true,
       removeSaved,
       createPoint,
     });
@@ -170,7 +175,7 @@ describe('createMapPopupComponent saved-points readiness', () => {
     const raw = '332 · Soblówka · Силезское воеводство · Живецкий повят · Польша';
     mockUseSavedPointToggle.mockReturnValue({
       isSaved: false,
-      isReady: true,
+      isReady: true, isActionCurrent: () => true,
       removeSaved,
       createPoint,
     });
@@ -204,7 +209,7 @@ describe('createMapPopupComponent saved-points readiness', () => {
     [{ category: 1 }, ['1']],
     [{ category: 'Walking' }, undefined],
   ])('passes writable category IDs from the map point %p', async (categoryFields, categoryIds) => {
-    mockUseSavedPointToggle.mockReturnValue({ isSaved: false, isReady: true, removeSaved, createPoint });
+    mockUseSavedPointToggle.mockReturnValue({ isSaved: false, isReady: true, isActionCurrent: () => true, removeSaved, createPoint });
     const Popup = createMapPopupComponent({ userLocation: null, colors: {}, themeContextValue: {} });
 
     await React.act(() => {
@@ -254,7 +259,7 @@ describe('createMapPopupComponent related travel id (#1960)', () => {
     jest.clearAllMocks();
     mockUseSavedPointToggle.mockReturnValue({
       isSaved: false,
-      isReady: true,
+      isReady: true, isActionCurrent: () => true,
       removeSaved: jest.fn(),
       createPoint: jest.fn(),
     });
@@ -357,7 +362,7 @@ describe('createMapPopupComponent open article on native', () => {
     Object.defineProperty(Platform, 'OS', { configurable: true, value: 'ios' });
     mockUseSavedPointToggle.mockReturnValue({
       isSaved: false,
-      isReady: true,
+      isReady: true, isActionCurrent: () => true,
       removeSaved: jest.fn(),
       createPoint: jest.fn(),
     });
@@ -403,7 +408,7 @@ describe('quest map popup opens the quest page without starting it (#4048)', () 
   it('uses the open action for both labels, closes the popup and preserves the Vienna quest route', async () => {
     jest.clearAllMocks();
     mockUseSavedPointToggle.mockReturnValue({
-      isSaved: false, isReady: true, removeSaved: jest.fn(), createPoint: jest.fn(),
+      isSaved: false, isReady: true, isActionCurrent: () => true, removeSaved: jest.fn(), createPoint: jest.fn(),
     });
     const Popup = createMapPopupComponent({ userLocation: null, colors: {}, themeContextValue: {} });
     const order: string[] = [];
@@ -446,7 +451,7 @@ describe('quest map popup opens the quest page without starting it (#4048)', () 
 
 
 it('#2482 passes language rendering only to quest popups', async () => {
-  mockUseSavedPointToggle.mockReturnValue({ isSaved: false, isReady: true, removeSaved: jest.fn(), createPoint: jest.fn() });
+  mockUseSavedPointToggle.mockReturnValue({ isSaved: false, isReady: true, isActionCurrent: () => true, removeSaved: jest.fn(), createPoint: jest.fn() });
   const Popup = createMapPopupComponent({ userLocation: null, colors: {}, themeContextValue: {} });
   let tree: any;
   await React.act(() => {
@@ -479,7 +484,7 @@ describe('createMapPopupComponent route endpoint action', () => {
     mockRouteState.points = [];
     mockRouteState.setEndpoint.mockImplementation(() => ({ ok: true }));
     mockRouteState.canSetEndpoint.mockImplementation(() => true);
-    mockUseSavedPointToggle.mockReturnValue({ isSaved: false, isReady: true, removeSaved: jest.fn(), createPoint: jest.fn() });
+    mockUseSavedPointToggle.mockReturnValue({ isSaved: false, isReady: true, isActionCurrent: () => true, removeSaved: jest.fn(), createPoint: jest.fn() });
   });
 
   afterAll(() => {
@@ -549,6 +554,49 @@ describe('createMapPopupComponent route endpoint action', () => {
   });
 });
 
+describe('#4823 nearby walking action', () => {
+  const { recordLiveNavigationFix, resetLiveUserPosition } = require('@/hooks/map/liveUserPosition') as typeof import('@/hooks/map/liveUserPosition');
+  const confirm = jest.requireMock('@/utils/confirmAction').confirmAction as jest.Mock;
+  const toast = jest.requireMock('@/utils/toast').showToast as jest.Mock;
+  beforeEach(() => {
+    jest.clearAllMocks(); resetLiveUserPosition(); mockRouteState.mode = 'radius';
+    mockUseSavedPointToggle.mockReturnValue({ isSaved: false, isReady: true, removeSaved: jest.fn(), createPoint: jest.fn() });
+  });
+  afterEach(resetLiveUserPosition);
+
+  const renderNearPoint = async (accuracy: number, coord = '50.00036,19') => {
+    recordLiveNavigationFix({ latitude: 50, longitude: 19, accuracy, timestamp: Date.now() });
+    const closePopup = jest.fn();
+    const Popup = createMapPopupComponent({ userLocation: { lat: 50, lng: 19 }, colors: {}, themeContextValue: {} });
+    await React.act(() => renderer.createRoot().render(<Popup point={{ id: 8, coord, address: 'Fixture' }} closePopup={closePopup} />));
+    const action = mockPlacePopupCard.mock.calls.at(-1)?.[0].extraActions?.find((item: any) => item.key === 'nearby-walk');
+    return { action, closePopup };
+  };
+  it('accurate 40m point gives a local approximate orientation without route mutation', async () => {
+    const { action, closePopup } = await renderNearPoint(5);
+    expect(action).toBeDefined();
+    await React.act(async () => { await action.onPress(); });
+    expect(confirm).not.toHaveBeenCalled();
+    expect(toast).toHaveBeenCalledWith(expect.objectContaining({ text1: 'map:nearbyWalk.estimate' }));
+    expect(mockStartRouteTo).not.toHaveBeenCalled();
+    expect(closePopup).not.toHaveBeenCalled();
+  });
+  it('coarse GPS requires confirmation and cancellation cannot show guidance', async () => {
+    const { action } = await renderNearPoint(80);
+    expect(action).toBeDefined();
+    confirm.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    await React.act(async () => { await action.onPress(); });
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(toast).not.toHaveBeenCalled();
+    await React.act(async () => { await action.onPress(); });
+    expect(toast).toHaveBeenCalledWith(expect.objectContaining({ text1: 'map:nearbyWalk.estimate' }));
+    expect(mockStartRouteTo).not.toHaveBeenCalled();
+  });
+  it('does not offer an action at the same exact position', async () => {
+    expect((await renderNearPoint(5, '50,19')).action).toBeUndefined();
+  });
+});
+
 describe('embedded article marker captions', () => {
   const originalPlatform = Platform.OS;
   const point = { id: '15661', coord: '50.72423,15.94816', address: 'Плотина Букувка' };
@@ -562,7 +610,7 @@ describe('embedded article marker captions', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     Object.defineProperty(Platform, 'OS', { configurable: true, value: 'web' });
-    mockUseSavedPointToggle.mockReturnValue({ isSaved: false, isReady: true, removeSaved: jest.fn(), createPoint: jest.fn() });
+    mockUseSavedPointToggle.mockReturnValue({ isSaved: false, isReady: true, isActionCurrent: () => true, removeSaved: jest.fn(), createPoint: jest.fn() });
     mockFetchExactMapPointSource.mockResolvedValue(exact);
   });
 

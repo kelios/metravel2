@@ -1,6 +1,7 @@
 import type { LatLng, LatLngTuple, LatLngBounds } from '@/types/coordinates';
 import { formatDistanceMeters, ROUTE_DISTANCE_FORMAT } from './distanceCalculator';
 import { haversineMeters } from '@/utils/geoDistance';
+import { parseRouteCoordinate } from '@/utils/routeCoordinate';
 
 
 /**
@@ -22,10 +23,10 @@ export class CoordinateConverter {
       throw new Error(`Invalid coordinate format: ${str}. Expected "lat,lng"`);
     }
 
-    const lat = parseFloat(parts[0]);
-    const lng = parseFloat(parts[1]);
+    const lat = parseRouteCoordinate(parts[0]);
+    const lng = parseRouteCoordinate(parts[1]);
 
-    if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+    if (lat === null || lng === null) {
       throw new Error(`Invalid coordinate values: ${str}`);
     }
 
@@ -46,7 +47,7 @@ export class CoordinateConverter {
    */
   static fromLooseString(str: string): LatLng | null {
     if (!str || typeof str !== 'string') return null;
-    const cleaned = str.replace(/;/g, ',').replace(/\s+/g, '');
+    const cleaned = str.replace(/;/g, ',');
     try {
       return this.fromString(cleaned);
     } catch {

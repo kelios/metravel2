@@ -18,7 +18,7 @@ module.exports = [
             lng: 34.63,
             duration_min: 120,
             difficulty: 'easy',
-            tags: ['history', 'citywalk', 'sea', 'culture', 'architecture'],
+            tags: ['first-visit', 'history', 'citywalk', 'sea', 'culture', 'architecture'],
             pet_friendly: true,
         },
         storage_key: 'quest_mersin_cotton_port_v1',

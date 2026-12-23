@@ -14,7 +14,7 @@ module.exports = [
             lng: 68.270310,
             duration_min: 180,
             difficulty: 'easy',
-            tags: ['citywalk', 'legend', 'history', 'pilgrimage', 'unesco', 'architecture', 'culture'],
+            tags: ['first-visit', 'citywalk', 'legend', 'history', 'culture', 'public-walk'],
         },
         storage_key: 'quest_turkestan_yasawi_v1',
         intro: {

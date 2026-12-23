@@ -31,8 +31,6 @@ import RouteStepBlock from '@/components/MapPage/RouteStepBlock';
 import TripRoutePreviewEngines from '@/components/trips/planning/TripRoutePreviewEngines';
 import {
   previewRouteShapeKey,
-  previewStopsCount,
-  routablePreviewPoints,
 } from '@/components/trips/planning/tripRoutePreview';
 import { type RoutePointMove } from '@/components/trips/planning/tripPlanRouteMap.types';
 import {
@@ -46,10 +44,9 @@ import { useRouteListMapFocus } from '@/components/trips/planning/useRouteListMa
 import { useRouteSiteSearch } from '@/components/trips/planning/useRouteSiteSearch';
 import { useSavedRouteRetry } from '@/components/trips/planning/useSavedRouteRetry';
 import { useTripRouteDisplay } from '@/components/trips/planning/useTripRouteDisplay';
+import { buildTripRoutePresentation, type TripRoutePresentation } from './tripRoutePresentation';
 import {
   type PlannedTrip,
-  type RouteSummary,
-  type RoutingState,
   type RoutePoint,
 } from '@/api/plannedTrips';
 import { TRANSPORT_LABEL, routingStateRetryable } from '@/components/trips/planning/tripPlanFormatting';
@@ -84,11 +81,7 @@ const RouteElevationProfile = safeLazy(
   { retries: 1 },
 );
 
-export interface RouteBuilderDisplayState {
-  summary: RouteSummary | null;
-  routingState: RoutingState | null;
-  routablePointCount: number;
-}
+export type RouteBuilderDisplayState = TripRoutePresentation['parentState'];
 
 interface Props {
   trip: PlannedTrip;
@@ -284,34 +277,20 @@ function RouteBuilder({
     savedRouteSignature,
   });
 
-  // Один владелец выбирает всю отображаемую триаду. Если сохранённый healthy
-  // status приехал без geometry, shared preview engine чинит тот же набор точек;
-  // старые status/summary не могут пережить геометрию отдельно (#873).
-  const routeGeometry = routeDisplay.geometry;
-  const routingState = routeDisplay.routingState;
-  // Точка без координат дорогу не меняет, поэтому серверные геометрия и цифры
-  // остаются в силе — но в списке точек она есть, и счётчик остановок обязан
-  // увидеть её сразу, а не после сохранения. Формула та же, что у бэкенда
-  // (`stops_count = len(route_points)`), поэтому подмена — no-op, пока список
-  // точек совпадает с сохранённым.
-  const summaryBase = routeDisplay.summary;
-  const summary = useMemo(() => {
-    if (!summaryBase) return summaryBase;
-    const stopsCount = previewStopsCount(route);
-    return summaryBase.stopsCount === stopsCount ? summaryBase : { ...summaryBase, stopsCount };
-  }, [route, summaryBase]);
+  const { geometry: displayGeometry, routingState: displayRoutingState, summary: displaySummary } = routeDisplay;
+  const presentation = useMemo(
+    () => buildTripRoutePresentation(trip, route, { geometry: displayGeometry, routingState: displayRoutingState, summary: displaySummary }),
+    [trip, route, displayGeometry, displayRoutingState, displaySummary],
+  );
+  const { geometry: routeGeometry, routingState, summary } = presentation;
 
   // #2065: «Повторить» для сохранённого routing_state, не для живого превью (см. useSavedRouteRetry.ts).
   const savedRouteRetry = useSavedRouteRetry({
     tripId: trip.id, isOwner: trip.isOwner, routingState, savedRoutingState: trip.routingState, markElevationRefreshed,
   });
   useEffect(() => {
-    onDisplayStateChange?.({
-      summary,
-      routingState,
-      routablePointCount: routablePreviewPoints(route).length,
-    });
-  }, [onDisplayStateChange, route, routingState, summary]);
+    onDisplayStateChange?.(presentation.parentState);
+  }, [onDisplayStateChange, presentation.parentState]);
 
   useEffect(
     () => () => onDisplayStateChange?.(null),
@@ -321,11 +300,7 @@ function RouteBuilder({
   // #1304: скачивание живёт там же, где маршрут строится. Экспортируем то, что
   // сейчас на карте: у несохранённых правок это геометрия превью, поэтому файл
   // всегда совпадает с картинкой.
-  const exportTrip = useMemo(
-    () => ({ ...trip, route, routeGeometry, routingState, routeSummary: summary }),
-    [route, routeGeometry, routingState, summary, trip],
-  );
-  const exportController = useTripRouteExport(exportTrip);
+  const exportController = useTripRouteExport(presentation.exportTrip);
   const routeDownloadSection = shouldRenderTripRouteExportMenu(Platform.OS) ? (
     <TripRouteDownloadButtons
       controller={exportController}

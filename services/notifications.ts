@@ -369,20 +369,24 @@ export function isQuestReminderIdentifier(identifier: string): boolean {
  * следующего на общем устройстве. Чужие расписания (не квестовые) не трогаем.
  * Best-effort: любая ошибка модуля глотается, выход не блокируется.
  */
-export async function cancelScheduledQuestReminders(): Promise<void> {
+export async function cancelScheduledQuestReminders(current = () => true, scope?: { retiredOwnerId: string; includeLegacyOwnerless: boolean }): Promise<void> {
   if (Platform.OS === 'web') return;
   const Notifications = getNotificationsModule();
   if (!Notifications) return;
 
   try {
     const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+    if (!current()) return;
     await Promise.all(
       scheduled
         .map((request) => request.identifier)
-        .filter((identifier) => typeof identifier === 'string' && isQuestReminderIdentifier(identifier))
-        .map((identifier) =>
-          Notifications.cancelScheduledNotificationAsync(identifier).catch(() => undefined),
-        ),
+        .filter((identifier) => typeof identifier === 'string' && (scope
+          ? identifier.startsWith(`${QUEST_RETURN_REMINDER_ID_PREFIX}${encodeURIComponent(scope.retiredOwnerId)}-`)
+            || (scope.includeLegacyOwnerless && identifier.startsWith(QUEST_REMINDER_ID_PREFIX))
+          : isQuestReminderIdentifier(identifier)))
+        .map((identifier) => current()
+          ? Notifications.cancelScheduledNotificationAsync(identifier).catch(() => undefined)
+          : Promise.resolve()),
     );
   } catch {
     devError('[Notifications] Failed to cancel scheduled quest reminders');
@@ -507,10 +511,11 @@ export async function scheduleQuestReturnReminder(
 }
 
 /** Отменить retention-напоминание при возврате или смене аккаунта. */
-export async function cancelQuestReturnReminder(ownerId: string, questId: string): Promise<void> {
+export async function cancelQuestReturnReminder(ownerId: string, questId: string, current = () => true): Promise<void> {
   if (Platform.OS === 'web' || !ownerId || !questId) return;
   const Notifications = getNotificationsModule();
   if (!Notifications) return;
+  if (!current()) return;
   await Notifications.cancelScheduledNotificationAsync(
     questReturnReminderId(ownerId, questId),
   ).catch(() => undefined);

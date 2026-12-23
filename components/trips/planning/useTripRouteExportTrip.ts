@@ -13,6 +13,7 @@ import {
   routablePreviewPoints,
 } from './tripRoutePreview'
 import { useTripRouteDisplay } from './useTripRouteDisplay'
+import { buildTripRoutePresentation } from './tripRoutePresentation'
 
 export function useTripRouteExportTrip(trip: PlannedTrip, options: { enabled?: boolean } = {}) {
   const enabled = options.enabled ?? true
@@ -38,14 +39,10 @@ export function useTripRouteExportTrip(trip: PlannedTrip, options: { enabled?: b
     routeElevationPending: shouldResolveSavedGeometry && routeElevationQuery.isFetching,
     routeShapeMatchesSaved: true,
   })
-  const displayTrip = useMemo(
-    () => ({
-      ...trip,
-      routeGeometry: routeDisplay.geometry,
-      routingState: routeDisplay.routingState,
-      routeSummary: routeDisplay.summary,
-    }),
-    [routeDisplay.geometry, routeDisplay.routingState, routeDisplay.summary, trip],
+  const { geometry, routingState, summary } = routeDisplay
+  const presentation = useMemo(
+    () => buildTripRoutePresentation(trip, trip.route, { geometry, routingState, summary }),
+    [geometry, routingState, summary, trip],
   )
-  return { routeDisplay, displayTrip }
+  return { routeDisplay, displayTrip: presentation.exportTrip }
 }

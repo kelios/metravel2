@@ -42,6 +42,20 @@ describe('useDepartureOriginUrlSync', () => {
     expect(params.get('sort')).toBe('distance')
   })
 
+  it('adopts an alias-only radius link instead of the previous stored city and canonicalizes it', async () => {
+    useDepartureOriginStore.getState().setOrigin(KRAKOW)
+    mockRouterParams = { from: GDANSK.name, from__lat: String(GDANSK.lat), from__lng: String(GDANSK.lng), max_distance_km: '50' }
+    window.history.replaceState(null, '', `/search?${new URLSearchParams(mockRouterParams)}`)
+    await renderHook(() => useDepartureOriginUrlSync(true))
+    expect(useDepartureOriginStore.getState().origin).toEqual(GDANSK)
+    const params = new URLSearchParams(window.location.search)
+    expect(params.get('from_lat')).toBe('54.35205')
+    expect(params.get('from_lng')).toBe('18.64637')
+    expect(params.has('from__lat')).toBe(false)
+    expect(params.has('from__lng')).toBe(false)
+    expect(params.get('max_distance_km')).toBe('50')
+  })
+
   it('сохранённый выбор без города в ссылке пишется в адрес, снятие стирает ключи', async () => {
     useDepartureOriginStore.getState().setOrigin(KRAKOW)
     window.history.replaceState(null, '', '/search?countries=3')

@@ -5,8 +5,9 @@ import FiltersPanelFooter from '@/components/MapPage/FiltersPanelFooter';
 import FiltersPanelHeader from '@/components/MapPage/FiltersPanelHeader';
 import FiltersPanelBody from '@/components/MapPage/FiltersPanelBody';
 import useFiltersPanelModel from '@/components/MapPage/useFiltersPanelModel';
-import { useFiltersContext } from '@/context/MapFiltersContext';
+import { useFilterState, useFilterActions, useFilterOverlays, useFilterRoute, useFilterMetrics } from '@/context/MapFiltersContext';
 import type { RouteAddressDrafts } from '@/components/MapPage/RouteBuilder';
+import { routeCtaLabel, routeCtaState } from './routeCtaLabel';
 import { recoverWebFocus } from '@/utils/webFocusRecovery';
 
 type EndpointDraft = { confirmed: string; text: string } | null;
@@ -36,6 +37,29 @@ interface FiltersPanelProps {
   renderFooter?: (footer: React.ReactNode) => React.ReactNode;
 }
 
+const ConnectedFooter = React.memo(function ConnectedFooter({
+  ctaCanBuild, renderFooter, ...props
+}: Omit<React.ComponentProps<typeof FiltersPanelFooter>, 'ctaLabel'> & { ctaCanBuild: boolean; renderFooter?: FiltersPanelProps['renderFooter'] }) {
+  const { routeDistance } = useFilterMetrics();
+  const ctaLabel = routeCtaLabel(routeCtaState({
+    pending: Boolean(props.routingLoading), hasRoute: routeDistance != null, canBuild: ctaCanBuild,
+  }));
+  // Native sheet placement may reparent the node outside this provider. Resolve
+  // metrics here and hand the slot the presentational element only.
+  const footer = <FiltersPanelFooter {...props} ctaLabel={ctaLabel} />;
+  return renderFooter ? <>{renderFooter(footer)}</> : footer;
+});
+
+const RouteHintLifecycle = React.memo(function RouteHintLifecycle({
+  dismissed, onDismiss,
+}: { dismissed: boolean; onDismiss?: () => void }) {
+  const { routeDistance } = useFilterMetrics();
+  useEffect(() => {
+    if (routeDistance != null && !dismissed && onDismiss) onDismiss();
+  }, [routeDistance, dismissed, onDismiss]);
+  return null;
+});
+
 const FiltersPanel: React.FC<FiltersPanelProps> = ({
   hideTopControls = false,
   hideFooterCta = false,
@@ -56,6 +80,7 @@ const FiltersPanel: React.FC<FiltersPanelProps> = ({
     filteredTravelsData,
     resultsTotal,
     resultsTotalScope,
+    categoryFacets,
     placeSearch,
     routeSearch,
     selectDepartureCity,
@@ -67,10 +92,6 @@ const FiltersPanel: React.FC<FiltersPanelProps> = ({
     setTransportMode,
     startAddress,
     endAddress,
-    routeDistance,
-    routeDuration,
-    routeElevationGain,
-    routeElevationLoss,
     routePoints,
     onRemoveRoutePoint,
     onClearRoute,
@@ -84,11 +105,9 @@ const FiltersPanel: React.FC<FiltersPanelProps> = ({
     routingError,
     onBuildRoute,
     mapUiApi,
-    userLocation,
-    onPlaceSelect,
     onOpenList,
     isBusy,
-  } = useFiltersContext();
+  } = { ...useFilterState(), ...useFilterActions(), ...useFilterOverlays(), ...useFilterRoute() };
 
   const [startDraft, setStartDraft] = useState<EndpointDraft>(null);
   const [endDraft, setEndDraft] = useState<EndpointDraft>(null);
@@ -144,7 +163,6 @@ const FiltersPanel: React.FC<FiltersPanelProps> = ({
     handleSetMode,
     hasActiveFilters,
     canBuildRoute,
-    ctaLabel,
     totalPoints,
   } = useFiltersPanelModel({
     isMobile,
@@ -153,15 +171,12 @@ const FiltersPanel: React.FC<FiltersPanelProps> = ({
     filteredTravelsData,
     mode,
     routePoints,
-    routingLoading,
-    routeDistance,
     onClearRoute,
     setMode,
     onRemoveRoutePoint,
     resetFilters,
     closeMenu,
     routeHintDismissed,
-    onRouteHintDismiss,
   });
 
   // #213 — «Сбросить фильтры» должен сбрасывать и оверлеи карты (спутник/погода/…),
@@ -174,7 +189,7 @@ const FiltersPanel: React.FC<FiltersPanelProps> = ({
   }, [safeResetFilters, onResetOverlays]);
 
   const footer = hideFooterCta ? null : (
-    <FiltersPanelFooter
+    <ConnectedFooter
       styles={styles}
       isMobile={isMobile}
       mode={mode}
@@ -182,7 +197,8 @@ const FiltersPanel: React.FC<FiltersPanelProps> = ({
       hasAddressDraft={hasAddressDraft}
       routePointsLength={routePoints.length}
       routingLoading={routingLoading}
-      ctaLabel={ctaLabel}
+      ctaCanBuild={canBuildRoute}
+      renderFooter={renderFooter}
       onReset={handleResetAll}
       onBuildRoute={onBuildRoute}
       totalPoints={totalPoints}
@@ -194,6 +210,7 @@ const FiltersPanel: React.FC<FiltersPanelProps> = ({
 
   return (
     <View style={styles.card} testID="filters-panel">
+      <RouteHintLifecycle dismissed={routeHintDismissed} onDismiss={onRouteHintDismiss} />
       {/* ✅ УЛУЧШЕНИЕ: Компактный header */}
       {!hideTopControls && (
         <FiltersPanelHeader
@@ -219,6 +236,7 @@ const FiltersPanel: React.FC<FiltersPanelProps> = ({
         travelsData={travelsData}
         filteredTravelsData={filteredTravelsData}
         resultsTotal={resultsTotal}
+        categoryFacets={categoryFacets}
         placeSearch={placeSearch}
         selectDepartureCity={selectDepartureCity}
         overlayOptions={overlayOptions}
@@ -241,10 +259,6 @@ const FiltersPanel: React.FC<FiltersPanelProps> = ({
         routingLoading={routingLoading}
         routingError={routingError}
         routeSearch={routeSearch}
-        routeDistance={routeDistance}
-        routeDuration={routeDuration}
-        routeElevationGain={routeElevationGain}
-        routeElevationLoss={routeElevationLoss}
         routePoints={routePoints}
         onRemoveRoutePoint={safeRemoveRoutePoint}
         onClearRoute={clearRouteAndAddressDrafts}
@@ -253,14 +267,14 @@ const FiltersPanel: React.FC<FiltersPanelProps> = ({
         onAddressSelect={onAddressSelect}
         onAddressClear={onAddressClear}
         addressDrafts={addressDrafts}
-        userLocation={userLocation}
-        onPlaceSelect={onPlaceSelect}
       />
 
       {/* Sticky footer CTA */}
-      {footer && (renderFooter ? renderFooter(footer) : footer)}
+      {footer}
     </View>
   );
 };
 
+// The web loader already needs this same panel and provider together.
+export { FiltersProvider } from '@/context/MapFiltersContext';
 export default React.memo(FiltersPanel);

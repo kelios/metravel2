@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect } from 'react'
 import { Platform } from 'react-native'
+import { capturePrehydrationInput, consumePrehydrationInput } from '@/utils/prehydrationInputTransaction'
 
 /**
  * Текст, набранный в поле статической страницы до гидрации (#3346).
@@ -18,10 +19,6 @@ import { Platform } from 'react-native'
  * документа узел хранит то, что в него успели напечатать), а хук при монтировании
  * поля отдаёт его значение владельцу state. Native: статической разметки нет.
  */
-type StaticInput = { value?: unknown }
-
-const staticInputs = new Map<string, StaticInput>()
-
 const canUseDom = () => Platform.OS === 'web' && typeof document !== 'undefined'
 
 /**
@@ -31,15 +28,7 @@ const canUseDom = () => Platform.OS === 'web' && typeof document !== 'undefined'
  */
 export function rememberPrehydrationInput(testID: string): void {
   if (!canUseDom()) return
-  const node = document.querySelector(`[data-testid="${testID}"]`)
-  if (node) staticInputs.set(testID, node as StaticInput)
-}
-
-/** Значение, набранное в запомненном узле; узел отдаётся один раз. */
-function takePrehydrationInputValue(testID: string): string {
-  const node = staticInputs.get(testID)
-  staticInputs.delete(testID)
-  return typeof node?.value === 'string' ? node.value : ''
+  capturePrehydrationInput(testID)
 }
 
 const useWebLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect
@@ -51,7 +40,7 @@ const useWebLayoutEffect = typeof window === 'undefined' ? useEffect : useLayout
 export function usePrehydrationInputValue(testID: string, value: string, onAdopt: (typed: string) => void): void {
   useWebLayoutEffect(() => {
     if (!canUseDom()) return
-    const typed = takePrehydrationInputValue(testID)
+    const typed = consumePrehydrationInput(testID)
     if (typed && typed !== value) onAdopt(typed)
     // Только при монтировании: дальше значением владеет state.
   }, [])

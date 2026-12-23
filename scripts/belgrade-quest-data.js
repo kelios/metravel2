@@ -19,7 +19,7 @@ module.exports = [
             lng: 20.4522,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'citywalk', 'architecture', 'culture'],
+            tags: ['first-visit', 'history', 'citywalk', 'culture', 'public-walk'],
             pet_friendly: true,
         },
         storage_key: 'quest_belgrade_white_city_v1',

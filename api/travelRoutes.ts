@@ -1,3 +1,4 @@
+import { parseFiniteNumericDto } from '@/utils/finiteNumeric';
 import { apiClient } from '@/api/client';
 import {
   extractRouteFileList,
@@ -15,11 +16,7 @@ import type {
 
 const LONG_TIMEOUT = 30000;
 
-const toFiniteNumber = (value: unknown): number | null => {
-  if (value == null || (typeof value === 'string' && value.trim() === '')) return null;
-  const n = typeof value === 'number' ? value : Number(value);
-  return Number.isFinite(n) ? n : null;
-};
+const toFiniteNumber = parseFiniteNumericDto;
 
 const toCoordString = (value: unknown): string | null => {
   if (typeof value !== 'string') return null;

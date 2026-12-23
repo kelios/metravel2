@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { View, Text, TextInput, StyleSheet, ActivityIndicator, Platform } from 'react-native';
 import type { TextInputInstance, ViewStyle } from 'react-native';
@@ -7,8 +7,11 @@ import { useThemedColors } from '@/hooks/useTheme';
 import { useResponsiveWidth } from '@/hooks/useResponsive';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import Button from '@/components/ui/Button';
+import ButtonGroup from '@/components/ui/ButtonGroup';
 import EmptyState from '@/components/ui/EmptyState';
 import IconButton from '@/components/ui/IconButton';
+import SimpleMultiSelect from '@/components/forms/SimpleMultiSelect';
+import { SelectionGroup } from '@/components/ui/SelectionGroup';
 import { companionCardProps } from '@/components/ui/TravelCompanionBadges'
 import UnifiedTravelCard from '@/components/ui/UnifiedTravelCard';
 import { CARD_MEDIA_SLOT_RATIO } from '@/components/listTravel/travelListItemHelpers';
@@ -19,6 +22,9 @@ import { resolveTravelUrl } from '@/utils/subscriptionsHelpers';
 import { searchInputAccessibilityProps, webStyle } from '@/utils/webProps';
 import { formatNumber } from '@/i18n';
 import { useTranslation } from '@/i18n/LocaleProvider';
+import { useCountryDictionary } from '@/components/listTravel/useCountryDictionary';
+import { localizeCountryNameList } from '@/utils/countryDisplayName';
+import { bindPublicProfileTravelReturn, restorePublicProfileTravelFocus } from './publicProfileTravelReturn';
 
 
 const AUTHOR_CARD_BLURHASH = 'LEHL6nWB2yk8pyo0adR*.7kCMdnj';
@@ -44,19 +50,35 @@ const GRID_MIN_COLUMN_WIDTH = 300;
  * в `?w=1`, то есть в гарантированную кашу вместо просто лишних байт.
  */
 const MIN_NATIVE_SLOT_WIDTH = 320;
+const useCommitEffect = Platform.OS === 'web' && typeof window === 'undefined' ? useEffect : useLayoutEffect;
+
+export type PublicAuthorSort = '' | 'newest' | 'popular_desc' | 'name_asc';
+export type ProfileLoadMoreResult = { status: 'success'; loaded: number; added: number } | { status: 'error' };
 
 interface PublicProfileTravelsTabProps {
   travels: Travel[];
   total: number;
   searchText: string;
   onSearchChange: (value: string) => void;
+  countryOptions?: { id: number; name: string }[];
+  countryIds?: number[];
+  onCountryChange?: (values: (string | number)[]) => void;
+  onResetCountries?: () => void;
+  countriesUnavailable?: boolean;
+  onReloadCountries?: () => void;
+  sort?: PublicAuthorSort;
+  onSortChange?: (value: PublicAuthorSort) => void;
   isLoading: boolean;
   isError: boolean;
+  unavailableOffline?: boolean;
   hasNextPage: boolean;
   isLoadingMore: boolean;
+  isLoadMoreError?: boolean;
+  paginationScope?: string;
   isMobile: boolean;
+  isFocused?: boolean;
   onOpenTravel: (travel: Travel) => void;
-  onLoadMore: () => void;
+  onLoadMore: () => void | Promise<ProfileLoadMoreResult>;
 }
 
 export function PublicProfileTravelsTab({
@@ -64,19 +86,80 @@ export function PublicProfileTravelsTab({
   total,
   searchText,
   onSearchChange,
+  countryOptions = [], countryIds = [], onCountryChange, onResetCountries, countriesUnavailable, onReloadCountries,
+  sort = '', onSortChange,
   isLoading,
   isError,
+  unavailableOffline = false,
   hasNextPage,
   isLoadingMore,
+  isLoadMoreError = false, paginationScope,
   isMobile,
+  isFocused = true,
   onOpenTravel,
   onLoadMore,
 }: PublicProfileTravelsTabProps) {
   const { t } = useTranslation();
+  const { countries, locale } = useCountryDictionary(!isLoading && !isError && travels.some(travel => Boolean(travel.countryName?.trim())));
   const inputRef = useRef<TextInputInstance>(null);
+  const [webGrid, setWebGrid] = useState<HTMLElement | null>(null);
+  const gridRef = useCallback((node: unknown) => {
+    if (Platform.OS === 'web' && typeof HTMLElement !== 'undefined') setWebGrid(node instanceof HTMLElement ? node : null);
+  }, []);
+  useEffect(() => {
+    if (webGrid) return bindPublicProfileTravelReturn(webGrid);
+    return undefined;
+  }, [webGrid]);
+  useEffect(() => {
+    if (webGrid && isFocused) return restorePublicProfileTravelFocus(webGrid);
+    return undefined;
+  }, [webGrid, isFocused]);
   const colors = useThemedColors();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const paginationKey = paginationScope ?? JSON.stringify([searchText, countryIds, sort]);
+  const activePageScope = useRef<symbol | null>(null);
+  const [committedPageScope, setCommittedPageScope] = useState<symbol | null>(null);
+  const inFlightPage = useRef<symbol | null>(null);
+  const [pageNotice, setPageNotice] = useState<{ scope: symbol; key: string; result: ProfileLoadMoreResult } | null>(null);
+  useCommitEffect(() => {
+    const token = Symbol(paginationKey);
+    activePageScope.current = isFocused ? token : null;
+    setCommittedPageScope(isFocused ? token : null);
+    inFlightPage.current = null;
+    setPageNotice(null);
+    return () => { if (activePageScope.current === token) activePageScope.current = null; };
+  }, [paginationKey, isFocused]);
+  const loadMore = async () => {
+    const token = committedPageScope;
+    if (!token || activePageScope.current !== token || inFlightPage.current === token || isLoadingMore || !hasNextPage) return;
+    inFlightPage.current = token;
+    setPageNotice(null);
+    try {
+      const result = await onLoadMore();
+      if (result && activePageScope.current === token) setPageNotice({ scope: token, key: paginationKey, result });
+    } catch {
+      if (activePageScope.current === token) setPageNotice({ scope: token, key: paginationKey, result: { status: 'error' } });
+    } finally { if (inFlightPage.current === token) inFlightPage.current = null; }
+  };
+  const settledNotice = isFocused && pageNotice?.key === paginationKey && pageNotice.scope === activePageScope.current && !isLoadingMore && !isLoading
+    ? pageNotice.result : null;
+  // The promise confirms the actual page result; wait until the corresponding
+  // cards are committed before announcing its delta. No synthetic spinner count.
+  const announcement = settledNotice?.status === 'error'
+    ? t('sharedStatic:publicProfileTravels.loadMoreFailed')
+    : settledNotice?.status === 'success' && !isError && travels.length >= settledNotice.loaded && settledNotice.added > 0
+      ? t('sharedStatic:publicProfileTravels.addedCount', { value: formatNumber(settledNotice.added) }) : '';
   const search = searchText.trim();
+  const sortLabelId = useId();
+  const countryActive = countryIds.length > 0;
+  const hasFilter = search.length > 0 || countryActive;
+  const sortOptions: { value: PublicAuthorSort; label: string }[] = [
+    { value: '', label: t('sharedStatic:publicProfileTravels.sortDefault') },
+    { value: 'newest', label: t('travel:components.listTravel.sortings.newest') },
+    { value: 'popular_desc', label: t('travel:components.listTravel.sortings.popularDesc') },
+    { value: 'name_asc', label: t('travel:components.listTravel.sortings.nameAsc') },
+  ];
+
   const resetSearch = () => {
     onSearchChange('');
     inputRef.current?.focus();
@@ -118,38 +201,69 @@ export function PublicProfileTravelsTab({
           />
         )}
       </View>
+      {onCountryChange && (countryOptions.length > 0 || countryActive || countriesUnavailable) && (
+        <View style={styles.controls}>
+          <Text style={styles.resultCount}>{t('sharedStatic:publicProfileTravels.countryFilter')}</Text>
+          {countryOptions.length > 0 && <SimpleMultiSelect data={countryOptions} value={countryIds}
+            onChange={onCountryChange} valueField="id" labelField="name"
+            placeholder={t('sharedStatic:publicProfileTravels.countryFilter')}
+            triggerAccessibilityLabel={t('sharedStatic:publicProfileTravels.countryFilter')} />}
+          <ButtonGroup>
+            {countryActive && <Button label={t('sharedStatic:publicProfileTravels.resetCountries')} onPress={onResetCountries}
+              size="sm" variant="ghost" />}
+            {countriesUnavailable && <Button label={t('sharedStatic:publicProfileTravels.retryCountries')}
+              onPress={onReloadCountries} size="sm" variant="secondary" />}
+          </ButtonGroup>
+        </View>
+      )}
+      {onSortChange && (
+        <View style={styles.controls}>
+          <Text nativeID={sortLabelId} style={styles.resultCount}>{t('sharedStatic:publicProfileTravels.sortLabel')}</Text>
+          <SelectionGroup options={sortOptions} value={sort} onChange={onSortChange} webLabelledBy={sortLabelId} />
+        </View>
+      )}
       {isLoading && (
         <View style={styles.state}>
           <ActivityIndicator size="small" color={colors.primaryDark} />
         </View>
       )}
-      {!isLoading && isError && (
+      {!isLoading && unavailableOffline && (
+        <Text style={styles.stateText} accessibilityRole="alert">{t('sharedStatic:publicProfileTravels.offlineUnavailable')}</Text>
+      )}
+      {!isLoading && !unavailableOffline && isError && (
         <Text style={styles.stateText}>{t('profile:components.screens.profile.PublicProfileTravelsTab.ne_udalos_zagruzit_puteshestviya_avtora_9b0811fb')}</Text>
       )}
-      {!isLoading && !isError && travels.length === 0 && (
-        search ? (
+      {!isLoading && !unavailableOffline && !isError && travels.length === 0 && (
+        hasFilter ? (
           <EmptyState
             density="compact"
             variant="search"
             icon="search"
             title={t('sharedStatic:publicProfileTravels.emptySearchTitle')}
-            description={t('sharedStatic:publicProfileTravels.emptySearchDescription', { query: search })}
-            action={{ label: t('sharedStatic:publicProfileTravels.resetSearch'), onPress: resetSearch }}
+            description={countryActive ? t('sharedStatic:publicProfileTravels.emptyCountry') : t('sharedStatic:publicProfileTravels.emptySearchDescription', { query: search })}
+            action={countryActive ? { label: t('sharedStatic:publicProfileTravels.resetCountries'), onPress: () => onResetCountries?.() }
+              : { label: t('sharedStatic:publicProfileTravels.resetSearch'), onPress: resetSearch }}
           />
         ) : (
           <Text style={styles.stateText}>{t('profile:components.screens.profile.PublicProfileTravelsTab.u_avtora_poka_net_opublikovannyh_puteshestvi_60a70e6a')}</Text>
         )
       )}
-      {!isLoading && search.length > 0 && travels.length > 0 && (
-        <Text style={styles.resultCount} aria-live="polite">
-          {t('sharedStatic:publicProfileTravels.foundCount', { value: formatNumber(total) })}
+      {!isLoading && !unavailableOffline && !isError && travels.length > 0 && (
+        <Text style={styles.resultCount} testID="public-profile-loaded-count">
+          {Number.isSafeInteger(total) && total >= travels.length
+            ? t('sharedStatic:publicProfileTravels.loadedCountOfTotal', { loaded: formatNumber(travels.length), total: formatNumber(total) })
+            : t('sharedStatic:publicProfileTravels.loadedCount', { loaded: formatNumber(travels.length) })}
         </Text>
       )}
-      {!isLoading && travels.length > 0 && <View style={styles.grid}>
+      {!isLoading && !unavailableOffline && !isError && hasFilter && travels.length === 0 && (
+        <Text style={styles.resultCount}>{t('sharedStatic:publicProfileTravels.foundCount', { value: formatNumber(total) })}</Text>
+      )}
+      {!isLoading && travels.length > 0 && <View ref={gridRef} style={styles.grid}>
         {travels.map((travel, index) => {
           // `cityName` приходит адресом первой точки: в одну строку карточки он
           // не влезает и обрезается на первом же слове, пряча страну.
-          const meta = [resolveTravelCityName(travel.cityName), travel.countryName]
+          const country = localizeCountryNameList(travel.countryName ?? '', countries, locale);
+          const meta = [resolveTravelCityName(travel.cityName), country]
             .map((v) => String(v ?? '').trim())
             .filter(Boolean)
             .join(' · ');
@@ -205,7 +319,7 @@ export function PublicProfileTravelsTab({
       {!isLoading && hasNextPage && travels.length > 0 && (
         <Button
           label={t('profile:components.screens.profile.PublicProfileTravelsTab.pokazat_esche_4dc205b6')}
-          onPress={onLoadMore}
+          onPress={loadMore}
           loading={isLoadingMore}
           variant="secondary"
           size="sm"
@@ -215,12 +329,23 @@ export function PublicProfileTravelsTab({
           style={styles.viewAllButton}
         />
       )}
+      {!isLoading && !isLoadingMore && isLoadMoreError && travels.length > 0 && (
+        <Text style={styles.stateText} testID="public-profile-load-more-error">{t('sharedStatic:publicProfileTravels.loadMoreFailed')}</Text>
+      )}
+      {!isLoading && !isLoadingMore && !isError && !isLoadMoreError && !hasNextPage && travels.length > 0 && (
+        <Text style={styles.resultCount} testID="public-profile-end-of-list">{t('sharedStatic:publicProfileTravels.endOfList')}</Text>
+      )}
+      <Text style={styles.liveNotice} testID="public-profile-load-more-announcement"
+        {...(Platform.OS === 'web' ? { 'aria-live': 'polite' as const, 'aria-atomic': true } : { accessibilityLiveRegion: 'polite' as const })}>
+        {announcement}
+      </Text>
     </View>
   );
 }
 
 const createStyles = (colors: ReturnType<typeof useThemedColors>) =>
   StyleSheet.create({
+    liveNotice: { position: 'absolute', width: 1, height: 1, overflow: 'hidden' },
     wrap: {
       paddingHorizontal: DESIGN_TOKENS.spacing.md,
       paddingBottom: DESIGN_TOKENS.spacing.md,
@@ -245,6 +370,7 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) =>
       fontSize: DESIGN_TOKENS.typography.scale.body.fontSize,
       color: colors.text,
     },
+    controls: { gap: DESIGN_TOKENS.spacing.xs, marginBottom: DESIGN_TOKENS.spacing.sm, maxWidth: WEB_CARD_MAX_WIDTH },
     resultCount: {
       color: colors.textMuted,
       fontSize: DESIGN_TOKENS.typography.scale.bodySmall.fontSize,

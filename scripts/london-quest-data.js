@@ -17,7 +17,7 @@ module.exports = [
             lng: -0.111916,
             duration_min: 160,
             difficulty: 'medium',
-            tags: ['legend', 'history', 'citywalk', 'public-walk', 'urban-symbols', 'sculpture', 'architecture', 'river'],
+            tags: ['for-locals', 'legend', 'history', 'citywalk', 'public-walk', 'urban-symbols', 'sculpture', 'architecture', 'river'],
             pet_friendly: true,
         },
         storage_key: 'quest_london_city_dragons_v1',

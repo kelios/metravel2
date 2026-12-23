@@ -349,11 +349,12 @@ export const userPointsApi = {
    * пинами. `search`/`categories` фильтруются на сервере (имена и описания в
    * пинах не живут), цвет/статус/радиус — на клиенте.
    */
-  async getAllPins(filters?: Pick<PointFilters, 'search' | 'categoryIds'>): Promise<UserPointPin[]> {
-    const raw = await apiClient.get<unknown>(
-      buildPointsEndpoint(filters, { pins: true }),
-      USER_POINTS_LIST_TIMEOUT_MS,
-    );
+  async getAllPins(filters?: Pick<PointFilters, 'search' | 'categoryIds'>, beforeFetch?: () => void): Promise<UserPointPin[]> {
+    const endpoint = buildPointsEndpoint(filters, { pins: true });
+    const raw = beforeFetch
+      ? await apiClient.request<unknown>(endpoint, { method: 'GET', beforeFetch, scopedMutation: true }, USER_POINTS_LIST_TIMEOUT_MS)
+      : await apiClient.get<unknown>(endpoint, USER_POINTS_LIST_TIMEOUT_MS);
+    beforeFetch?.();
     return readPointsPayload(raw).items as unknown as UserPointPin[];
   },
 
@@ -383,7 +384,7 @@ export const userPointsApi = {
   async createPoint(point: Partial<ImportedPoint>, beforeFetch?: () => void) {
     const endpoint = '/user-points/';
     return beforeFetch
-      ? apiClient.post<ImportedPoint>(endpoint, point, undefined, { beforeFetch })
+      ? apiClient.post<ImportedPoint>(endpoint, point, undefined, { beforeFetch, scopedMutation: true })
       : apiClient.post<ImportedPoint>(endpoint, point);
   },
   
@@ -391,19 +392,19 @@ export const userPointsApi = {
     return apiClient.patch<ImportedPoint>(`/user-points/${id}/`, updates);
   },
   
-  async deletePoint(id: number) {
-    return apiClient.delete(`/user-points/${id}/`);
+  async deletePoint(id: number, beforeFetch?: () => void) {
+    return beforeFetch ? apiClient.delete(`/user-points/${id}/`, undefined, { beforeFetch, scopedMutation: true }) : apiClient.delete(`/user-points/${id}/`);
   },
 
-  async purgePoints() {
-    return apiClient.delete<{ deleted: number }>('/user-points/purge/');
+  async purgePoints(beforeFetch: () => void) {
+    return apiClient.delete<{ deleted: number }>('/user-points/purge/', undefined, { beforeFetch, scopedMutation: true });
   },
   
-  async bulkUpdatePoints(pointIds: number[], updates: Partial<ImportedPoint>) {
+  async bulkUpdatePoints(pointIds: number[], updates: Partial<ImportedPoint>, beforeFetch: () => void) {
     return apiClient.patch<{
       updated: number;
       points: ImportedPoint[];
-    }>('/user-points/bulk-update/', { pointIds, updates });
+    }>('/user-points/bulk-update/', { pointIds, updates }, undefined, { beforeFetch, scopedMutation: true });
   },
   
   async calculateRoute(request: RouteRequest) {

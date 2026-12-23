@@ -1,7 +1,8 @@
-import { render, fireEvent } from '@testing-library/react-native';
+import { act, render, fireEvent } from '@testing-library/react-native';
 import { MapMobileLayersPopover } from '@/components/MapPage/MapMobile/MapMobileLayersPopover';
 import { getThemedColors } from '@/constants/designSystem';
 import { translate } from '@/i18n';
+import { createWeatherProvenanceStore, summarizeWeatherCalculationTimes } from '@/utils/mapWeatherProvenance';
 import type { MapUiApi } from '@/types/mapUi';
 
 const renderLayers = async (canFit: boolean) => {
@@ -31,3 +32,30 @@ describe('layers action ownership', () => {
     expect(view.close).not.toHaveBeenCalled();
   });
 });
+
+it('shows actual UTC calculation metadata only for numeric temperature labels; raster time stays unknown and toggles work', async () => {
+  const store=createWeatherProvenanceStore(), toggle=jest.fn()
+  const api:MapUiApi={
+    zoomIn:jest.fn(),zoomOut:jest.fn(),centerOnUser:jest.fn(),fitToResults:jest.fn(),
+    exportGpx:jest.fn(),exportKml:jest.fn(),setBaseLayer:jest.fn(),setOverlayEnabled:jest.fn(),
+    weatherProvenance:store.reader,
+  }
+  const view=await render(<MapMobileLayersPopover colors={getThemedColors(false)} top={72} mapUiApi={api}
+    overlayOptions={[
+      { id:'weather-temp', title:'Temperature raster',category:'weather' },
+      { id:'weather-temp-labels',title:'Temperature labels',category:'weather' },
+    ]}
+    enabledOverlays={{'weather-temp':true,'weather-temp-labels':true}} onOverlayToggle={toggle}
+    showBaseLayer={false} onRequestClose={jest.fn()} />)
+  const label=()=>view.getByTestId('map-weather-provenance-weather-temp-labels').props.children
+  const raster=()=>view.getByTestId('map-weather-provenance-weather-temp').props.children
+  expect(label()).toContain('OpenWeather')
+  expect(label()).not.toContain('UTC')
+  await act(()=>{store.publish(summarizeWeatherCalculationTimes([1766000000,1766000100,undefined]))})
+  expect(label()).toContain('UTC')
+  expect(raster()).not.toContain('UTC')
+  await fireEvent.press(view.getByTestId('map-overlay-weather-temp-labels'))
+  expect(toggle).toHaveBeenCalledWith('weather-temp-labels',false)
+  await act(()=>{store.reset()})
+  expect(label()).not.toContain('UTC')
+})

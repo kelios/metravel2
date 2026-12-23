@@ -1,33 +1,13 @@
-import React, { Suspense, lazy, useCallback, useMemo, useState } from 'react'
+import React, { Suspense, useCallback, useMemo, useState } from 'react'
 import { ActivityIndicator, Platform, Pressable, type StyleProp, type ViewStyle } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 
 import type { Travel } from '@/types/types'
-import { ExportStage } from '@/types/pdf-export'
 import type { ShareButtonsPdfExportState } from '@/components/travel/ShareButtonsPdfExportBridge'
+import { createInitialTravelPdfExportState, ShareButtonsPdfExportBridgeLazy } from '@/components/travel/travelPdfExportEntry'
 import { translate as i18nT } from '@/i18n'
 import { webTitleRef } from '@/utils/webProps'
 
-
-const ShareButtonsPdfExportBridgeLazy = lazy(() => import('@/components/travel/ShareButtonsPdfExportBridge'))
-
-const INITIAL_PDF_EXPORT_STATE: ShareButtonsPdfExportState = {
-  isGenerating: false,
-  progress: 0,
-  currentStage: ExportStage.ERROR,
-  lastSettings: {
-    get title() { return i18nT('travel:components.travel.pdfExport.defaultBookTitle') },
-    subtitle: '',
-    coverType: 'auto',
-    template: 'minimal',
-    sortOrder: 'date-desc',
-    includeToc: true,
-    includeGallery: true,
-    includeMap: true,
-    includeChecklists: false,
-    checklistSections: ['clothing', 'food', 'electronics'],
-  },
-}
 
 type Props = {
   travel: Travel
@@ -49,7 +29,7 @@ function TravelPdfExportControl({
 }: Props) {
   const [showSettingsModal, setShowSettingsModal] = useState(false)
   const [shouldMountPdfExport, setShouldMountPdfExport] = useState(false)
-  const [{ isGenerating, cancel }, setPdfExportState] = useState<ShareButtonsPdfExportState>(INITIAL_PDF_EXPORT_STATE)
+  const [{ isGenerating, cancel }, setPdfExportState] = useState<ShareButtonsPdfExportState>(createInitialTravelPdfExportState)
 
   const handleOpenExport = useCallback(() => {
     setShouldMountPdfExport(true)

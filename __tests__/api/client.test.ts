@@ -7,6 +7,7 @@ import { fetchStatusWithTimeout, fetchWithTimeout } from '@/utils/fetchWithTimeo
 import { getSecureItem, readSecureItem, setSecureItem, removeSecureItems } from '@/utils/secureStorage';
 import { devError, devWarn } from '@/utils/logger';
 import { Platform } from 'react-native';
+import { beginAuthPublication, isAuthTransitionBlocked } from '@/utils/authTransition';
 
 jest.mock('@/utils/fetchWithTimeout', () => ({
   fetchWithTimeout: jest.fn(),
@@ -222,6 +223,63 @@ describe('src/api/client.ts apiClient', () => {
     await expect(apiClient.uploadFile('/upload', fd))
       .rejects.toBeInstanceOf(ApiError);
   });
+
+  it('scoped multipart refuses before credential I/O, and stale native token completion cannot dispatch', async () => {
+    const retired = () => { throw Object.assign(new Error('retired'), { name: 'AbortError' }) }
+    await expect(apiClient.uploadFormDataWithProgress('/upload', new FormData(), undefined, 'POST', 1000, {
+      retryTransient: false, assertCurrent: retired,
+    })).rejects.toMatchObject({ name: 'AbortError' })
+    expect(mockedGetSecureItem).not.toHaveBeenCalled()
+    let resolve!: (value: string) => void
+    mockedGetSecureItem.mockImplementationOnce(() => new Promise(r => { resolve = r }))
+    const onDispatch = jest.fn()
+    const pending = apiClient.uploadFormDataWithProgress('/upload', new FormData(), undefined, 'POST', 1000, {
+      retryAuth: false, retryTransient: false, beforeDispatch: onDispatch,
+    })
+    const publication = beginAuthPublication()!
+    try {
+      resolve('old-token')
+      await expect(pending).rejects.toMatchObject({ name: 'AbortError' })
+      expect(onDispatch).not.toHaveBeenCalled()
+      expect(mockedFetchWithTimeout).not.toHaveBeenCalled()
+    } finally { publication.finish(true) }
+  })
+
+  it('scoped cookie multipart refuses an unpaired endpoint or missing expectation before any network', async () => {
+    Platform.OS = 'web' as typeof Platform.OS;
+    await expect(apiClient.uploadFormData('/upload', new FormData(), 'POST', 1000, { retryAuth: false }))
+      .rejects.toMatchObject({ name: 'AbortError' })
+    await expect(apiClient.uploadFormData('/user-points/import/', new FormData(), 'POST', 1000, {
+      retryAuth: false, expectedOwner: '7',
+    })).rejects.toMatchObject({ name: 'AbortError' })
+    expect(mockedFetchWithTimeout).not.toHaveBeenCalled()
+    expect(mockedGetSecureItem).not.toHaveBeenCalled()
+  })
+
+  it.each([401, 503])('scoped expected-owner cookie upload sends once and never refreshes/replays HTTP %i', async (status) => {
+    Platform.OS = 'web' as typeof Platform.OS;
+    const Original = global.XMLHttpRequest;
+    const sent: { headers: Record<string, string>; withCredentials: boolean }[] = [];
+    const onDispatch = jest.fn();
+    class ScopedXhr {
+      headers: Record<string, string> = {}; withCredentials = false; upload: { onprogress?: () => void; onload?: () => void } = {};
+      status = status; statusText = 'synthetic'; responseText = '{}'; onload?: () => void; onabort?: () => void;
+      open() {} setRequestHeader(k: string, v: string) { this.headers[k] = v }
+      send() { sent.push({ headers: this.headers, withCredentials: this.withCredentials }); this.onload?.() }
+      abort() { this.onabort?.() }
+    }
+    (global as unknown as { XMLHttpRequest: unknown }).XMLHttpRequest = ScopedXhr;
+    try {
+      __setBackendRefreshEndpointForTests(true);
+      await expect(apiClient.uploadFormData('/upload', new FormData(), 'POST', 1000, {
+        retryAuth: true, retryTransient: true, expectedOwner: '7', beforeDispatch: onDispatch,
+      })).rejects.toMatchObject({ status });
+      expect(sent).toHaveLength(1);
+      expect(sent[0]).toMatchObject({ headers: { 'X-MeTravel-Expected-Owner': '7' }, withCredentials: true });
+      expect(onDispatch).toHaveBeenCalledTimes(1);
+      expect(mockedFetchWithTimeout).not.toHaveBeenCalled();
+    } finally { global.XMLHttpRequest = Original; }
+  })
 
   it('uploadFormData повторяет transient 502 и завершает upload после второго ответа', async () => {
     Platform.OS = 'web' as typeof Platform.OS;
@@ -607,20 +665,23 @@ describe('src/api/client.ts apiClient', () => {
           ok: true,
           status: 200,
           json: async () => {
-            await persistSessionTokens('winner-access', 'winner-refresh');
+            // Out-of-band pair without a published owner remains fail-closed.
+            await expect(persistSessionTokens('winner-access', 'winner-refresh')).resolves.toBe('written');
             return { access: 'rotated-access', refresh: 'rotated-refresh' };
           },
-        } as any)
-        .mockResolvedValueOnce({ // fallback без авторизации
-          ok: true,
-          status: 200,
-          json: async () => ({ ok: true }),
         } as any);
 
-      await expect(apiClient.get('/superseded-rotation')).resolves.toEqual({ ok: true });
+      await expect(apiClient.get('/superseded-rotation')).rejects.toMatchObject({ name: 'AbortError', authTransitionCanceled: true });
+      expect(isAuthTransitionBlocked()).toBe(true);
+      // Even a new request is not admitted while the out-of-band pair has no verified owner.
+      await expect(apiClient.get('/unproven-winner')).rejects.toMatchObject({ name: 'AbortError', authTransitionCanceled: true });
+      expect(mockedFetchWithTimeout).toHaveBeenCalledTimes(2);
 
       const fetchedUrls = mockedFetchWithTimeout.mock.calls.map((call) => String(call[0]));
+      expect(fetchedUrls[0]).toContain('/superseded-rotation');
       expect(fetchedUrls[1]).toContain('/user/refresh/');
+      expect(mockedFetchWithTimeout.mock.calls[0][1]?.headers).toMatchObject({ Authorization: 'Token oldToken' });
+      expect(JSON.parse(String(mockedFetchWithTimeout.mock.calls[1][1]?.body))).toEqual({ refresh: 'old-refresh' });
       // Ни контрольной пробы старым токеном, ни очистки: пара на диске — чужой,
       // победившей сессии, и к отказу нашей ротации отношения не имеет.
       expect(fetchedUrls.some((url) => url.includes('/user/me/verifications/'))).toBe(false);
@@ -641,6 +702,9 @@ describe('src/api/client.ts apiClient', () => {
 
       let refreshCalls = 0;
       let probeCalls = 0;
+      let initialCalls = 0;
+      let releaseInitial!: () => void;
+      const bothOldRequestsDispatched = new Promise<void>(resolve => { releaseInitial = resolve; });
       mockedFetchWithTimeout.mockImplementation((async (url: unknown, init: any) => {
         const target = String(url);
         if (target.includes('/user/refresh/')) {
@@ -652,7 +716,14 @@ describe('src/api/client.ts apiClient', () => {
             ok: true,
             status: 200,
             json: async () => {
-              await persistSessionTokens('winner-access', 'winner-refresh');
+              await bothOldRequestsDispatched;
+              // Model a completed, independently verified winning issuance while
+              // both old requests are alive, not just an uncertain raw pair.
+              const winner = beginAuthPublication();
+              if (!winner) throw new Error('fixture winning publication unavailable');
+              await expect(persistSessionTokens('winner-access', 'winner-refresh', { isCurrent: winner.isCurrent })).resolves.toBe('written');
+              winner.finish(true);
+              expect(isAuthTransitionBlocked()).toBe(false);
               return { access: 'rotated-access', refresh: 'rotated-refresh' };
             },
           };
@@ -661,20 +732,43 @@ describe('src/api/client.ts apiClient', () => {
           probeCalls += 1;
           return { ok: false, status: 401 };
         }
+        if (target.includes('/superseded-a') || target.includes('/superseded-b')) {
+          initialCalls += 1;
+          if (initialCalls === 2) releaseInitial();
+        }
+        if (target.includes('/new-verified-winner')) {
+          expect(init?.headers?.Authorization).toBe('Token winner-access');
+          return { ok: true, status: 200, json: async () => ({ ok: true }) };
+        }
         return init?.headers?.Authorization
           ? { ok: false, status: 401, text: async () => 'unauthorized' }
           : { ok: true, status: 200, json: async () => ({ ok: true }) };
       }) as any);
 
-      await expect(
-        Promise.all([apiClient.get('/superseded-a'), apiClient.get('/superseded-b')]),
-      ).resolves.toEqual([{ ok: true }, { ok: true }]);
+      const results = await Promise.allSettled([apiClient.get('/superseded-a'), apiClient.get('/superseded-b')]);
+      expect(results).toEqual([
+        { status: 'rejected', reason: expect.objectContaining({ name: 'AbortError', authTransitionCanceled: true }) },
+        { status: 'rejected', reason: expect.objectContaining({ name: 'AbortError', authTransitionCanceled: true }) },
+      ]);
+      expect(initialCalls).toBe(2);
+      expect(mockedFetchWithTimeout).toHaveBeenCalledTimes(3);
+      const oldRequests = mockedFetchWithTimeout.mock.calls.filter(([url]) => /\/superseded-[ab]$/.test(String(url)));
+      expect(oldRequests.map(([url]) => String(url).split('/').at(-1)).sort()).toEqual(['superseded-a', 'superseded-b']);
+      expect(oldRequests.map(([, init]) => init?.headers)).toEqual([
+        expect.objectContaining({ Authorization: 'Token oldToken' }),
+        expect.objectContaining({ Authorization: 'Token oldToken' }),
+      ]);
+      const refreshRequest = mockedFetchWithTimeout.mock.calls.find(([url]) => String(url).includes('/user/refresh/'));
+      expect(JSON.parse(String(refreshRequest?.[1]?.body))).toEqual({ refresh: 'old-refresh' });
 
       expect(refreshCalls).toBe(1);
       expect(probeCalls).toBe(0);
       expect(mockedRemoveSecureItems).not.toHaveBeenCalled();
       expect(disk.get('userToken')).toBe('winner-access');
       expect(disk.get('refreshToken')).toBe('winner-refresh');
+      await expect(apiClient.get('/new-verified-winner')).resolves.toEqual({ ok: true });
+      expect(mockedFetchWithTimeout).toHaveBeenCalledTimes(4);
+      expect(mockedRemoveSecureItems).not.toHaveBeenCalled();
     });
 
     it('обычный отказ refresh по-прежнему ведёт к пробе и очистке по подтверждённому 401', async () => {

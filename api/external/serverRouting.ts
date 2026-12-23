@@ -1,4 +1,6 @@
 import { API_BASE_URL } from '@/api/apiConfig';
+import type { TripBikeType } from '@/api/plannedTripsTypes';
+import { isTripBikeType } from '@/utils/bikeRoutingProfile';
 
 export type ServerTransportMode = 'car' | 'bike' | 'foot';
 
@@ -9,6 +11,7 @@ export interface ServerRoutingPoint {
 
 export interface ServerRoutingRequestInit {
   signal?: AbortSignal;
+  bikeType?: TripBikeType;
 }
 
 export interface ServerRoutingResponseBody {
@@ -57,6 +60,9 @@ export async function serverRoute(
   transportMode: ServerTransportMode,
   init: ServerRoutingRequestInit = {},
 ): Promise<Response> {
+  if (transportMode === 'bike' && init.bikeType !== undefined && !isTripBikeType(init.bikeType)) {
+    throw new Error('Unsupported bicycle routing profile');
+  }
   if (Date.now() < serverRouteBlockedUntilMs) {
     // Вызывающие читают у отказа только `ok`, `status` и `text()`.
     return { ok: false, status: 429, text: async () => '' } as Response;
@@ -67,7 +73,9 @@ export async function serverRoute(
     headers: {
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ points, transport_mode: transportMode }),
+    body: JSON.stringify({ points, transport_mode: transportMode,
+      ...(transportMode === 'bike' && isTripBikeType(init.bikeType) ? { bike_type: init.bikeType, provider_preference: 'ors' } : {}),
+    }),
     signal: init.signal,
   });
   if (response.status === 429) {

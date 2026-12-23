@@ -17,7 +17,9 @@ import { useAuth } from '@/context/AuthContext';
 import { queryKeys } from '@/api/queryKeys';
 import { getActiveQueryClient } from '@/api/activeQueryClient';
 import { fetchUserHistory, clearUserHistory } from '@/api/user';
-import { normalizeServerTravelCards } from '@/utils/normalizeServerTravelItem';
+import { normalizeServerTravelCard } from '@/utils/normalizeServerTravelItem';
+import type { HistoryTravelDto } from '@/api/viewHistoryPage';
+import { actualViewedAt } from '@/utils/historyViewedAt';
 
 export type ViewHistoryItem = {
   id: string | number;
@@ -25,7 +27,9 @@ export type ViewHistoryItem = {
   title: string;
   imageUrl?: string;
   url: string;
+  /** Zero denotes an unknown legacy/server timestamp, never a synthesized date. */
   viewedAt: number;
+  viewedAtSource?: 'server' | 'local';
   country?: string;
   city?: string;
 };
@@ -51,17 +55,15 @@ export const mergeHistoryItems = (items: ViewHistoryItem[]): ViewHistoryItem[] =
     .slice(0, MAX_HISTORY_ITEMS);
 };
 
-const normalizeServerHistory = (dto: unknown): ViewHistoryItem[] =>
-  normalizeServerTravelCards(dto).map((n) => ({
-    id: n.id,
-    type: n.type,
-    title: n.title,
-    url: n.url,
-    imageUrl: n.imageUrl,
-    viewedAt: n.timestamp,
-    country: n.country,
-    city: n.city,
-  }));
+export const normalizeServerHistory = (dto: unknown): ViewHistoryItem[] =>
+  (Array.isArray(dto) ? dto : []).map((row: HistoryTravelDto) => {
+    const n = normalizeServerTravelCard(row);
+    return {
+      id: n.id, type: n.type, title: n.title, url: n.url, imageUrl: n.imageUrl,
+      viewedAt: actualViewedAt(row.viewed_at), viewedAtSource: 'server',
+      country: n.country, city: n.city,
+    };
+  });
 
 const readCache = (client: QueryClient | null, userId: string | null): ViewHistoryItem[] =>
   client?.getQueryData<ViewHistoryItem[]>(queryKeys.viewHistory(userId)) ?? [];
@@ -78,11 +80,15 @@ export const viewHistoryQueryFn =
     if (!userId) return mergeHistoryItems(current);
 
     const server = normalizeServerHistory(await fetchUserHistory(userId));
+    // Persisted travel dates from old builds came from article.updated_at; their
+    // provenance is ambiguous. Preserve the card but never outrank a real event.
+    const knownCurrent = current.map(item => item.type === 'travel' && !item.viewedAtSource
+      ? { ...item, viewedAt: 0 } : item);
     // Сервер отдаёт только travel-историю; локально могут быть статьи и свежий
     // просмотр до синка. Мержим, но не затираем непустое пустым ответом.
     return server.length === 0 && current.length > 0
-      ? current
-      : mergeHistoryItems([...server, ...current]);
+      ? knownCurrent
+      : mergeHistoryItems([...server, ...knownCurrent]);
   };
 
 /**
@@ -124,7 +130,7 @@ export async function addViewHistoryItem(
   if (!client) return;
   const key = queryKeys.viewHistory(userId);
   const current = client.getQueryData<ViewHistoryItem[]>(key) ?? [];
-  const merged = mergeHistoryItems([{ ...item, viewedAt: Date.now() }, ...current]);
+  const merged = mergeHistoryItems([{ ...item, viewedAt: Date.now(), viewedAtSource: 'local' }, ...current]);
   client.setQueryData(key, merged);
 }
 

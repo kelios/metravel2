@@ -18,7 +18,7 @@ module.exports = [
             lng: 20.480015,
             duration_min: 100,
             difficulty: 'easy',
-            tags: ['halloween', 'mystic', 'legend', 'history', 'citywalk', 'castle', 'river', 'sculpture'],
+            tags: ['first-visit', 'halloween', 'mystic', 'legend', 'history', 'citywalk', 'castle', 'river', 'sculpture'],
             pet_friendly: true,
         },
         storage_key: 'quest_olsztyn_warmian_spirits_v1',

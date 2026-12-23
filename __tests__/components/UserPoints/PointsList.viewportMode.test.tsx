@@ -39,6 +39,7 @@ jest.mock('@/components/UserPoints/usePointsDataModel', () => {
   const data = {
     points: [],
     filteredPoints: [],
+    presetCandidatePoints: [],
     isLoading: false,
     loadFailed: false,
     refetch: jest.fn(),

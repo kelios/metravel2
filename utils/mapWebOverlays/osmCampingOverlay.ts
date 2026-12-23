@@ -1,5 +1,6 @@
-import type { BBox } from '@/utils/overpass';
-import { bboxAreaKm2, fetchOsmCamping, overpassToPoints, type OSMPointFeature } from '@/utils/overpass';
+import { createOverlayRequestLifecycle } from './overlayRequestLifecycle';
+import { readOverlayViewport, capOverlayViewport, overlayViewportKey } from './viewportGeometry';
+import { fetchOsmCamping, overpassToPoints, type OSMPointFeature } from '@/utils/overpass';
 import { getSafeExternalUrl } from '@/utils/safeExternalUrl';
 import { translate as i18nT } from '@/i18n'
 
@@ -21,62 +22,9 @@ export const attachOsmCampingOverlay = (L: any, map: LeafletMap, opts?: OsmCampi
 
   const layerGroup = L.layerGroup();
 
-  let abort: AbortController | null = null;
-  let timer: any = null;
-  let lastKey: string | null = null;
-  let isLoading = false;
-  let nextAllowedAt = 0;
-  let backoffMs = 0;
   let started = false;
 
-  const makeBBox = (): BBox | null => {
-    try {
-      const b = map.getBounds?.();
-      if (!b) return null;
-      const sw = b.getSouthWest?.();
-      const ne = b.getNorthEast?.();
-      if (!sw || !ne) return null;
-      if (!Number.isFinite(sw.lat) || !Number.isFinite(sw.lng) || !Number.isFinite(ne.lat) || !Number.isFinite(ne.lng)) {
-        return null;
-      }
-      return {
-        south: sw.lat,
-        west: sw.lng,
-        north: ne.lat,
-        east: ne.lng,
-      };
-    } catch {
-      return null;
-    }
-  };
 
-  const shrinkBBoxToMaxArea = (bbox: BBox, maxAreaKm2: number): BBox => {
-    const area = bboxAreaKm2(bbox);
-    if (!(area > maxAreaKm2)) return bbox;
-
-    const factor = Math.sqrt(maxAreaKm2 / area);
-
-    const centerLat = (bbox.north + bbox.south) / 2;
-    const centerLng = (bbox.east + bbox.west) / 2;
-    const halfLat = Math.abs(bbox.north - bbox.south) / 2;
-    const halfLng = Math.abs(bbox.east - bbox.west) / 2;
-
-    const nextHalfLat = halfLat * factor;
-    const nextHalfLng = halfLng * factor;
-
-    return {
-      south: centerLat - nextHalfLat,
-      west: centerLng - nextHalfLng,
-      north: centerLat + nextHalfLat,
-      east: centerLng + nextHalfLng,
-    };
-  };
-
-  const keyFromBBox = (bbox: BBox) => {
-    // 2 decimals ~ 1-2км точности; снижает частоту запросов
-    const r = (n: number) => Math.round(n * 100) / 100;
-    return `${r(bbox.south)}|${r(bbox.west)}|${r(bbox.north)}|${r(bbox.east)}`;
-  };
 
   const renderPoints = (points: OSMPointFeature[]) => {
     layerGroup.clearLayers();
@@ -139,73 +87,34 @@ export const attachOsmCampingOverlay = (L: any, map: LeafletMap, opts?: OsmCampi
     }
   };
 
-  const load = async () => {
-    if (!map || !L) return;
-    if (isLoading) return;
-
-    const now = Date.now();
-    if (now < nextAllowedAt) return;
-
-    const rawBBox = makeBBox();
-    if (!rawBBox) return;
-
-    const bbox = shrinkBBoxToMaxArea(rawBBox, options.maxAreaKm2);
-
-    const key = keyFromBBox(bbox);
-    if (key === lastKey) return;
-    lastKey = key;
-
-    abort?.abort();
-    abort = new AbortController();
-    isLoading = true;
-
-    try {
-      const data = await fetchOsmCamping(bbox, { signal: abort.signal });
+  const lifecycle = createOverlayRequestLifecycle({
+    debounceMs: options.debounceMs,
+    readDesired: () => {
+      if (!map || !L) return null;
+      const rawBBox = readOverlayViewport(map);
+      const bbox = rawBBox && capOverlayViewport(rawBBox, options.maxAreaKm2);
+      if (!bbox) return null;
+      return { key: overlayViewportKey(bbox), value: { bbox } };
+    },
+    load: async ({ bbox }, signal) => {
+      const data = await fetchOsmCamping(bbox, { signal });
       const pts = overpassToPoints(data);
-      renderPoints(pts);
-
-      backoffMs = 0;
-      nextAllowedAt = Date.now() + 800;
-    } catch (e: any) {
-      if (e?.name === 'AbortError') return;
-
-      // Логируем ошибку для отладки, но не показываем пользователю
-      const msg = String(e?.message || '').toLowerCase();
-      const isRateLimited = msg.includes('429') || msg.includes('too many requests');
-      const isTimeoutish = msg.includes('timeout') || msg.includes('too busy');
-
-      if (isRateLimited || isTimeoutish) {
-        backoffMs = backoffMs ? Math.min(backoffMs * 2, 30000) : 2000;
-        nextAllowedAt = Date.now() + backoffMs;
-      } else {
-        nextAllowedAt = Date.now() + 1500;
-      }
-
-      if (isTimeoutish || isRateLimited) {
-        console.warn('[OSM Camping Overlay] Overpass API is busy, skipping load. This is expected and doesn\'t affect the main map.');
-      } else {
-        console.warn('[OSM Camping Overlay] Failed to load data:', e?.message || e);
-      }
-
-      // Очищаем слой при ошибке
+      return () => renderPoints(pts);
+    },
+    onFailure: (error, busy) => {
+      if (busy) console.warn('[OSM Camping Overlay] Overpass API is busy, skipping load.');
+      else console.warn('[OSM Camping Overlay] Failed to load data:', (error as { message?: unknown })?.message || error);
       layerGroup.clearLayers();
-    } finally {
-      isLoading = false;
-    }
-  };
-
-  const schedule = () => {
-    if (timer) clearTimeout(timer);
-    const now = Date.now();
-    const delay = Math.max(options.debounceMs, Math.max(0, nextAllowedAt - now));
-    timer = setTimeout(load, delay);
-  };
+    },
+  });
+  const schedule = () => lifecycle.schedule();
 
   const onMoveEnd = () => schedule();
 
   const start = () => {
     if (started) return;
     started = true;
+    lifecycle.start();
 
     try {
       if (typeof map.whenReady === 'function') {
@@ -236,11 +145,7 @@ export const attachOsmCampingOverlay = (L: any, map: LeafletMap, opts?: OsmCampi
     } catch {
       // noop
     }
-    abort?.abort();
-    abort = null;
-    if (timer) clearTimeout(timer);
-    timer = null;
-    lastKey = null;
+    lifecycle.stop();
     layerGroup.clearLayers();
   };
 

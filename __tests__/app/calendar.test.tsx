@@ -1,8 +1,10 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native'
-import { Alert, Platform, Text } from 'react-native'
+import { Alert, Platform, Text, StyleSheet } from 'react-native'
 
 import CalendarScreen from '@/app/(tabs)/calendar'
 import { resetScreenHeaderForTests, useActiveScreenHeader } from '@/components/layout/ScreenHeaderContext'
+import { i18n, translate as i18nT } from '@/i18n'
+import { formatDate } from '@/i18n/format'
 import type { TravelStatusEntry } from '@/stores/travelStatusStore'
 
 const mockPush = jest.fn()
@@ -184,12 +186,32 @@ describe('CalendarScreen status editor', () => {
     }
   })
 
+  it.each(['ru', 'be', 'uk', 'pl', 'en'])('localizes a travel date in metadata, button and accessible name (%s)', async (lang) => {
+    const previous = i18n.language
+    await act(async () => { await i18n.changeLanguage(lang) })
+    try {
+      mockEntries = [makeEntry({ plannedDate: '2026-07-28' })]
+      await render(<CalendarScreen />)
+      const date = formatDate(new Date(2026, 6, 28), { day: 'numeric', month: 'long', year: 'numeric' })
+      expect(date).not.toBe('2026-07-28')
+      const meta = i18nT('calendar:components.screens.calendar.calendarScreen_parts.data_value1_c4a5ab0c', { value1: date })
+      expect(screen.getByText(meta)).toBeTruthy()
+      expect(screen.getByText(date)).toBeTruthy()
+      const edit = screen.getByLabelText(i18nT('calendar:components.screens.calendar.calendarScreen_parts.izmenit_datu_value1_234c04d5', { value1: date }))
+      await fireEvent.press(edit)
+      expect(mockEntries[0].plannedDate).toBe('2026-07-28')
+      expect(mockSetStatus).not.toHaveBeenCalled()
+    } finally {
+      await act(async () => { await i18n.changeLanguage(previous) })
+    }
+  })
+
   it('allows changing calendar status from planned to visited', async () => {
     await render(<CalendarScreen />)
 
     await waitFor(() => expect(mockLoadLocal).toHaveBeenCalledWith('42'))
 
-    await fireEvent.press(screen.getByLabelText('Изменить дату 2026-07-15'))
+    await fireEvent.press(screen.getByLabelText(i18nT('calendar:components.screens.calendar.calendarScreen_parts.izmenit_datu_value1_234c04d5', { value1: formatDate(new Date(2026, 6, 15), { day: 'numeric', month: 'long', year: 'numeric' }) })))
     await fireEvent.press(screen.getAllByRole('button', { name: 'Был' }).at(-1)!)
 
     await act(async () => {
@@ -211,7 +233,7 @@ describe('CalendarScreen status editor', () => {
 
     await waitFor(() => expect(mockLoadLocal).toHaveBeenCalledWith('42'))
 
-    await fireEvent.press(screen.getByLabelText('Изменить дату 2026-07-15'))
+    await fireEvent.press(screen.getByLabelText(i18nT('calendar:components.screens.calendar.calendarScreen_parts.izmenit_datu_value1_234c04d5', { value1: formatDate(new Date(2026, 6, 15), { day: 'numeric', month: 'long', year: 'numeric' }) })))
 
     await act(async () => {
       await fireEvent.press(screen.getByRole('button', { name: 'Удалить из календаря' }))
@@ -293,6 +315,16 @@ describe('CalendarScreen status editor', () => {
 
     expect(screen.getByText('Test Travel')).toBeTruthy()
     expect(screen.queryByText('Нет запланированных поездок')).toBeNull()
+  })
+
+  it('keeps the dated and undated calendar card actions at a 44dp minimum', async () => {
+    mockEntries = [makeEntry({ id: 1, title: 'Dated Trip', plannedDate: '2027-01-15' }),
+      makeEntry({ id: 2, title: 'Undated Trip', plannedDate: undefined, visitedDate: undefined })]
+    await render(<CalendarScreen />)
+    const dated = screen.getByLabelText(i18nT('calendar:components.screens.calendar.calendarScreen_parts.izmenit_datu_value1_234c04d5', { value1: formatDate(new Date(2027, 0, 15), { day: 'numeric', month: 'long', year: 'numeric' }) }))
+    expect(StyleSheet.flatten(dated.props.style)).toMatchObject({ minWidth: 44, minHeight: 44 })
+    const undated = screen.getByLabelText(i18nT('sharedStatic:cardAction.accessibleName', { action: i18nT('calendar:components.screens.calendar.calendarScreen_parts.dobavit_datu_6851e94d'), name: 'Undated Trip' }))
+    expect(StyleSheet.flatten(undated.props.style)).toMatchObject({ minWidth: 44, minHeight: 44 })
   })
 
   // #4100: раздел, месяц и день восстанавливаются из адреса после F5 и «Назад».

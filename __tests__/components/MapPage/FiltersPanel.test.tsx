@@ -1,6 +1,7 @@
 import React from 'react'
 import { act, render, fireEvent, waitFor, within } from '@testing-library/react-native'
-import FiltersPanel from '@/components/MapPage/FiltersPanel'
+import FiltersPanel, { FiltersProvider as PanelFiltersProvider } from '@/components/MapPage/FiltersPanel'
+import { FiltersPanelComponent, FiltersProviderComponent } from '@/hooks/map/mapFiltersPanelLoader.web'
 import { MapMobileLayersPopover } from '@/components/MapPage/MapMobile/MapMobileLayersPopover'
 import { getThemedColors, ThemeProvider } from '@/hooks/useTheme'
 import { FiltersProvider } from '@/context/MapFiltersContext'
@@ -132,6 +133,27 @@ describe('FiltersPanel', () => {
   beforeEach(() => {
     jest.clearAllMocks()
     mockGeocode.mockReturnValue({ data: [], isFetching: false, isPending: false, isError: false, refetch: jest.fn() } as any)
+  })
+
+  it('resolves both deferred controls against the original provider identity', async () => {
+    expect(PanelFiltersProvider).toBe(FiltersProvider)
+    const queryClient = createQueryClient()
+    const view = await render(
+      <QueryClientProvider client={queryClient}>
+        <ThemeProvider>
+          <React.Suspense fallback={null}>
+            <FiltersProviderComponent {...defaultProps} routeDuration={null}>
+              <FiltersPanelComponent />
+            </FiltersProviderComponent>
+          </React.Suspense>
+        </ThemeProvider>
+      </QueryClientProvider>
+    )
+    await waitFor(() => expect(view.getByTestId('filters-panel')).toBeTruthy())
+    expect(view.getByText('Радиус')).toBeTruthy()
+    expect(view.getByText('Маршрут')).toBeTruthy()
+    view.unmount()
+    queryClient.clear()
   })
 
   it('renders correctly', async () => {
@@ -597,6 +619,31 @@ describe('Map layers controls (MapMobileLayersPopover)', () => {
 
     await fireEvent.press(getByLabelText('Показать все результаты на карте'))
     expect(mapUiApi.fitToResults).toHaveBeenCalledTimes(1)
+  })
+
+  it('finds localized layers across groups and clears without changing existing switches', async () => {
+    const mapUiApi = makeMapUiApi()
+    const { getByTestId, queryByTestId, getByText } = await render(
+      <ThemeProvider>
+        <MapMobileLayersPopover colors={getThemedColors(false)} top={68}
+          mapUiApi={mapUiApi} onRequestClose={jest.fn()}
+          overlayOptions={[
+            { id: 'service-aid', title: 'Аптеки и медпомощь', category: 'services' },
+            { id: 'weather-precip', title: 'Осадки', category: 'weather' },
+            { id: 'waymarked-cycling', title: 'Веломаршруты', category: 'routes' },
+          ]} enabledOverlays={{ 'service-aid': true }} onOverlayToggle={jest.fn()} />
+      </ThemeProvider>
+    )
+    const search = getByTestId('map-layers-search')
+    for (const [query, id] of [['аптека', 'service-aid'], ['осадки', 'weather-precip'], ['веломаршрут', 'waymarked-cycling']]) {
+      await fireEvent.changeText(search, query)
+      expect(getByTestId('map-overlay-' + id)).toBeTruthy()
+      expect(queryByTestId('map-overlay-' + (id === 'service-aid' ? 'weather-precip' : 'service-aid'))).toBeNull()
+    }
+    await fireEvent.press(getByText('Очистить поиск'))
+    expect(getByTestId('map-overlay-service-aid').props.accessibilityState.checked).toBe(true)
+    expect(getByTestId('map-overlay-weather-precip').props.accessibilityState.checked).toBe(false)
+    expect(mapUiApi.setOverlayEnabled).not.toHaveBeenCalled()
   })
 
   it('renders Waymarked Trails overlays and toggles them via mapUiApi', async () => {

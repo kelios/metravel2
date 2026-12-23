@@ -2,6 +2,7 @@
 // J4: Image URL proxy/optimization (extracted from imageOptimization.ts)
 
 import { Platform } from 'react-native';
+import { BoundedValueCache } from '@/utils/boundedValueCache';
 import { familyDerivativeCeiling } from '@/constants/imageContract';
 import {
   normalizeAbsoluteMediaUrl,
@@ -23,8 +24,9 @@ export interface ImageOptimizationOptions {
   fit?: 'cover' | 'contain' | 'fill';
 }
 
-const optimizedUrlCache = new Map<string, string>();
-const MAX_CACHE_SIZE = 400;
+// Independent memo of URL transformations only (never a response or identity).
+// Keep the exact existing key including public origin and original URL/options.
+const optimizedUrlCache = new BoundedValueCache<string, string>(400, 'fifo', 50);
 // Список того, что вычищается из входящего URL. Он ШИРЕ, чем набор отправляемых
 // параметров: в базе и в легаси-разметке лежат URL с `h`/`dpr`/`blur`, и их нужно
 // снять, даже если сами мы такие параметры больше не строим.
@@ -360,10 +362,6 @@ export function optimizeImageUrl(
       const base = parsedUrl.toString();
       const result = paramStr ? `${base}${base.includes('?') ? '&' : '?'}${paramStr}` : base;
 
-      if (optimizedUrlCache.size >= MAX_CACHE_SIZE) {
-        const keysToDelete = Array.from(optimizedUrlCache.keys()).slice(0, 50);
-        keysToDelete.forEach((key) => optimizedUrlCache.delete(key));
-      }
       optimizedUrlCache.set(cacheKey, result);
       return result;
     }
@@ -373,10 +371,6 @@ export function optimizeImageUrl(
       : false;
 
     if (!isOwnDomain) {
-      if (optimizedUrlCache.size >= MAX_CACHE_SIZE) {
-        const keysToDelete = Array.from(optimizedUrlCache.keys()).slice(0, 50);
-        keysToDelete.forEach((key) => optimizedUrlCache.delete(key));
-      }
       optimizedUrlCache.set(cacheKey, sourceUrl);
       return sourceUrl;
     }
@@ -413,10 +407,6 @@ export function optimizeImageUrl(
       ? `${publicOrigin}${imagePath}${imagePath.includes('?') ? '&' : '?'}${paramStr}`
       : `${publicOrigin}${imagePath}`;
 
-    if (optimizedUrlCache.size >= MAX_CACHE_SIZE) {
-      const keysToDelete = Array.from(optimizedUrlCache.keys()).slice(0, 50);
-      keysToDelete.forEach((key) => optimizedUrlCache.delete(key));
-    }
     optimizedUrlCache.set(cacheKey, optimizedUrl);
 
     return optimizedUrl;

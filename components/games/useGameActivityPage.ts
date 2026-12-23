@@ -181,7 +181,15 @@ export function useGameActivityPage(rawSlug: unknown, loader: GameActivityLoader
     const entry = passportEntry(activity)
     if (activity.kind !== 'route-tasks' || entry.stops.length) rememberEntry(gameProgressKey(activity), entry)
   }, [detail.data, loader, slug, state])
-  return { state, catalog: saved.offline ? saved.activities : catalog.data,
+  const recommendationOnline = !saved.offline && webOnline
+  // Prefer authoritative detail fields over a list/manifest twin, including
+  // the age range and place binding, while keeping playback's pinned edition.
+  const recommendationActivity = detail.data?.id === slug && detail.data?.origin === 'api' ? detail.data
+    : loader?.kind === 'activity' && loader.activity.id === slug && loader.activity.origin === 'api' ? loader.activity : null
+  const recommendationMetadataPending = recommendationOnline && !recommendationActivity && known
+    && detail.isPending && !detail.isError && detail.fetchStatus !== 'paused'
+  return { state, catalog: saved.offline ? saved.activities : catalog.data, recommendationOnline,
+    recommendationActivity, recommendationMetadataPending,
     refetch: !saved.offline && (detail.isError || detail.fetchStatus === 'paused')
       ? () => { void detail.refetch?.(); catalog.refetch() } : catalog.refetch }
 }

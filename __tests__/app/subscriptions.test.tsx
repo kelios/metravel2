@@ -239,14 +239,15 @@ describe('SubscriptionsScreen', () => {
         expect(search().props.value).toBe('Мария');
     });
 
-    it('opens travel by explicit url, then falls back to slug and id routes', async () => {
+    it('opens internal travel URL, falls back to slug/id, and refuses a non-travel target', async () => {
         setupPages([{
             ...compactRow(SUBSCRIPTION_AUTHOR_FIXTURE),
-            travelsTotal: 3,
+            travelsTotal: 4,
             travels: [
-                { id: 100, title: 'Travel With Url', url: '/custom/travel-url' },
+                { id: 100, title: 'Travel With Url', url: '/travels/explicit-route' },
                 { id: 101, title: 'Travel With Slug', slug: 'slug-trip' },
                 { id: 102, title: 'Travel With Id Only' },
+                { id: 103, title: 'Unsafe Preview', url: '/custom/travel-url' },
             ],
         }]);
 
@@ -256,7 +257,7 @@ describe('SubscriptionsScreen', () => {
 
         const withUrl = await findByLabelText(/Travel With Url/);
         await fireEvent.press(withUrl);
-        expect(mockPush).toHaveBeenCalledWith('/custom/travel-url');
+        expect(mockPush).toHaveBeenCalledWith('/travels/explicit-route');
 
         const withSlug = await findByLabelText(/Travel With Slug/);
         await fireEvent.press(withSlug);
@@ -265,5 +266,9 @@ describe('SubscriptionsScreen', () => {
         const withIdOnly = await findByLabelText(/Travel With Id Only/);
         await fireEvent.press(withIdOnly);
         expect(mockPush).toHaveBeenCalledWith('/travels/102');
+        const unsafe = await findByLabelText(/Unsafe Preview/);
+        mockPush.mockClear();
+        await fireEvent.press(unsafe);
+        expect(mockPush).not.toHaveBeenCalled();
     });
 });

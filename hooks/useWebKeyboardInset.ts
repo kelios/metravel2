@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useSyncExternalStore } from 'react'
 import { Platform } from 'react-native'
 
 /**
@@ -21,58 +21,95 @@ const MIN_KEYBOARD_OVERLAP = 120
  */
 export const KEYBOARD_INSET_CSS_VAR = '--mt-keyboard-inset'
 
+const NON_TEXT_INPUT_TYPES = new Set(['button', 'checkbox', 'color', 'file', 'hidden', 'image', 'radio', 'range', 'reset', 'submit'])
+
+function hasEditableFocus(): boolean {
+  if (typeof document === 'undefined') return false
+  const active = document.activeElement as HTMLElement | null
+  if (!active) return false
+  if (active.isContentEditable) return true
+  if (active.tagName === 'TEXTAREA') return !(active as HTMLTextAreaElement).readOnly && !(active as HTMLTextAreaElement).disabled
+  if (active.tagName === 'INPUT') {
+    const input = active as HTMLInputElement
+    return !input.readOnly && !input.disabled && !NON_TEXT_INPUT_TYPES.has(input.type)
+  }
+  return false
+}
+
+export function resolveWebKeyboardOverlap({ layoutHeight, viewportHeight, offsetTop, scale, editableFocus }: {
+  layoutHeight: number; viewportHeight: number; offsetTop: number; scale: number; editableFocus: boolean
+}): number {
+  if (![layoutHeight, viewportHeight, offsetTop, scale].every(Number.isFinite) || scale <= 0) return 0
+  const zoomed = Math.abs(scale - 1) > 0.01
+  // Pinch changes visual CSS dimensions without reserving IME space. At a
+  // zoomed editable control (including Safari auto-zoom), normalize the
+  // visible height to the unscaled layout; panning is not keyboard height.
+  if (zoomed && !editableFocus) return 0
+  const overlap = zoomed ? layoutHeight - viewportHeight * scale : layoutHeight - viewportHeight - offsetTop
+  return overlap < MIN_KEYBOARD_OVERLAP ? 0 : Math.round(overlap)
+}
+
 function readOverlap(): number {
   if (typeof window === 'undefined') return 0
   const vv = window.visualViewport
   if (!vv) return 0
-  const overlap = window.innerHeight - vv.height - vv.offsetTop
-  if (!Number.isFinite(overlap) || overlap < MIN_KEYBOARD_OVERLAP) return 0
-  return Math.round(overlap)
+  return resolveWebKeyboardOverlap({ layoutHeight: window.innerHeight, viewportHeight: vv.height, offsetTop: vv.offsetTop, scale: vv.scale ?? 1, editableFocus: hasEditableFocus() })
 }
 
-/** Web-only: на native всегда 0 (там высота клавиатуры приходит из `Keyboard`). */
+type Listener = () => void
+const listeners = new Set<Listener>()
+let inset = 0
+let stopObservation: (() => void) | null = null
+
+function publish(next: number) {
+  document.documentElement?.style.setProperty(KEYBOARD_INSET_CSS_VAR, `${next}px`)
+  if (next === inset) return
+  inset = next
+  for (const listener of listeners) listener()
+}
+
+function observeViewport(vv: VisualViewport): () => void {
+  let rafId: number | null = null
+  let disposed = false
+  const apply = () => {
+    rafId = null
+    if (!disposed) publish(readOverlap())
+  }
+  const schedule = () => {
+    if (disposed) return
+    if (rafId != null) cancelAnimationFrame(rafId)
+    rafId = requestAnimationFrame(apply)
+  }
+  apply()
+  vv.addEventListener('resize', schedule)
+  vv.addEventListener('scroll', schedule)
+  document.addEventListener('focusin', schedule)
+  document.addEventListener('focusout', schedule)
+  return () => {
+    disposed = true
+    if (rafId != null) cancelAnimationFrame(rafId)
+    vv.removeEventListener('resize', schedule)
+    vv.removeEventListener('scroll', schedule)
+    document.removeEventListener('focusin', schedule)
+    document.removeEventListener('focusout', schedule)
+  }
+}
+
+function subscribe(listener: Listener): () => void {
+  if (Platform.OS !== 'web' || typeof window === 'undefined' || !window.visualViewport) return () => {}
+  listeners.add(listener)
+  if (listeners.size === 1) stopObservation = observeViewport(window.visualViewport)
+  return () => {
+    if (!listeners.delete(listener) || listeners.size) return
+    stopObservation?.()
+    stopObservation = null
+    publish(0)
+  }
+}
+const getSnapshot = () => Platform.OS === 'web' ? inset : 0
+const getServerSnapshot = () => 0
+
+/** Web-only: one global observer while any layout consumes the inset. */
 export function useWebKeyboardInset(): number {
-  const [inset, setInset] = useState(0)
-
-  useEffect(() => {
-    if (Platform.OS !== 'web') return
-    if (typeof window === 'undefined') return
-    const vv = window.visualViewport
-    if (!vv) return
-
-    let rafId: number | null = null
-
-    const apply = () => {
-      const overlap = readOverlap()
-      setInset(overlap)
-      document.documentElement?.style.setProperty(KEYBOARD_INSET_CSS_VAR, `${overlap}px`)
-    }
-    const schedule = () => {
-      if (rafId != null) cancelAnimationFrame(rafId)
-      rafId = requestAnimationFrame(apply)
-    }
-
-    apply()
-
-    try {
-      vv.addEventListener('resize', schedule)
-      vv.addEventListener('scroll', schedule)
-    } catch {
-      // noop
-    }
-
-    return () => {
-      if (rafId != null) cancelAnimationFrame(rafId)
-      try {
-        vv.removeEventListener('resize', schedule)
-        vv.removeEventListener('scroll', schedule)
-      } catch {
-        // noop
-      }
-      // Экран ушёл — переменная не должна «держать» отступ для остальных страниц.
-      document.documentElement?.style.setProperty(KEYBOARD_INSET_CSS_VAR, '0px')
-    }
-  }, [])
-
-  return inset
+  return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot)
 }

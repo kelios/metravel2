@@ -117,6 +117,7 @@ runStep('node', ['scripts/add-cache-bust-meta.js', stagingPath])
 // treats staging as deployable.
 runStep('node', ['scripts/guard-html-charset.js', '--dist', stagingPath])
 runStep('node', ['scripts/guard-html-meta-description.js', '--dist', stagingPath])
+runStep('node', ['scripts/guard-map-share-v2.js', stagingPath])
 
 // Fail-closed config gate: never swap a build that lost the prod config
 // (missing Metrika / leaked LAN-dev API). Aborts before the artifact goes live.

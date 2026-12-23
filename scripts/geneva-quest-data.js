@@ -16,7 +16,7 @@ module.exports = [
             lng: 6.144000,
             duration_min: 150,
             difficulty: 'medium',
-            tags: ['history', 'legend', 'citywalk', 'architecture', 'sculpture', 'religion', 'lake', 'food'],
+            tags: ['first-visit', 'history', 'legend', 'citywalk', 'architecture', 'sculpture', 'religion', 'lake', 'food'],
             pet_friendly: true,
         },
         storage_key: 'quest_geneva_escalade_marmite_v1',

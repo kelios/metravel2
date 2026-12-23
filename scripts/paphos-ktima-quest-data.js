@@ -30,7 +30,7 @@ module.exports = [
             lng: 32.4210,
             duration_min: 120,
             difficulty: 'easy',
-            tags: ['citywalk', 'culture', 'urbanism', 'food', 'architecture', 'history', 'legend'],
+            tags: ['for-locals', 'citywalk', 'culture', 'urbanism', 'food', 'architecture', 'history', 'legend'],
             pet_friendly: true,
         },
         storage_key: 'quest_paphos_ktima_v1',

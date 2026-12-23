@@ -255,11 +255,13 @@ function validateGrant(grant, variant, anchor, isAncestor, proof, now, reviewed,
   if (!METRICS.some(key => allocation[key] > 0)) invalid('empty grant')
   return allocation
 }
-function evaluateGrowth({ policy, variant, reference, current, identity, isAncestor, grantProof = () => null, transitionProof = () => null, changedInputs = () => [], now = Date.now() }) {
+function evaluateGrowth({ policy, variant, reference, current, identity, isAncestor, grantProof = () => null, transitionProof = () => null, changedInputs = () => [], budgetMigration = null, now = Date.now() }) {
   validatePolicy(policy)
   const anchor = policy.anchors[variant]
   if (!anchor || !reference) invalid(`missing enrolled ${variant} reference`)
-  const baseline = validateReceipt(anchor, reference, variant, identity.measurement_fingerprint, now)
+  if (budgetMigration && measurementFingerprint(budgetMigration.newBudget) !== identity.measurement_fingerprint) invalid('migration candidate measurement fingerprint mismatch')
+  const measurement = budgetMigration ? measurementFingerprint(budgetMigration.oldBudget) : identity.measurement_fingerprint
+  const baseline = validateReceipt(anchor, reference, variant, measurement, now)
   if (!isAncestor(anchor.source_sha)) invalid('candidate ancestry differs from the enrolled reference')
   // Checked before any receipt: no transition can carry the baseline to another compressor.
   if (identity.report_toolchain !== anchor.report_toolchain && !COMPRESSOR.every(key => typeof identity.compressor?.[key] === 'string'
@@ -289,13 +291,16 @@ function evaluateGrowth({ policy, variant, reference, current, identity, isAnces
     // Renewal may carry a smaller previous envelope; do not silently restore
     // consumed reserve. A new owner-approved increase is a separate review.
     const uncarried = baseline[key] + MAINTENANCE[key] + grants[key]
-    const limit = anchor.previous_envelope ? Math.min(uncarried, anchor.previous_envelope[key] + grants[key]) : uncarried
+    const oldLimit = anchor.previous_envelope ? Math.min(uncarried, anchor.previous_envelope[key] + grants[key]) : uncarried
+    const migration = budgetMigration ? budgetMigration.delta[variant][key] : 0
+    if (budgetMigration && (budgetMigration.reports[variant].growth.metrics[key].limit !== oldLimit || !nonnegative(migration))) invalid('migration previous envelope mismatch')
+    const limit = oldLimit + migration
     if (!nonnegative(limit)) invalid('unsafe integer ceiling')
     const remaining = limit - current[key]
-    return [key, { baseline: baseline[key], actual: current[key], delta: current[key] - baseline[key], reserve: MAINTENANCE[key], granted: grants[key], limit, remaining, ...(anchor.previous_envelope ? { carried: anchor.previous_envelope[key] } : {}),
+    return [key, { baseline: baseline[key], actual: current[key], delta: current[key] - baseline[key], reserve: MAINTENANCE[key], granted: grants[key], limit, remaining, ...(budgetMigration ? { migration } : {}), ...(anchor.previous_envelope ? { carried: anchor.previous_envelope[key] } : {}),
       warning: remaining < 0 ? 'exhausted' : remaining <= MAINTENANCE[key] * .1 ? '90%' : remaining <= MAINTENANCE[key] * .3 ? '70%' : null }]
   }))
-  return { schema_version: 1, epoch: policy.epoch, variant, anchor_sha: anchor.source_sha, expiry_days: Math.ceil((Date.parse(anchor.generated_at) + MAX_AGE_MS - now) / 86400000), metrics, pass: Object.values(metrics).every(row => row.remaining >= 0) }
+  return { schema_version: 1, epoch: policy.epoch, variant, anchor_sha: anchor.source_sha, expiry_days: Math.ceil((Date.parse(anchor.generated_at) + MAX_AGE_MS - now) / 86400000), metrics, ...(budgetMigration ? { migration_sha256: budgetMigration.sha256 } : {}), pass: Object.values(metrics).every(row => row.remaining >= 0) }
 }
 function loadPolicy(root) {
   let policy
@@ -361,7 +366,9 @@ function inspectPortablePolicy(root, budget, now = Date.now()) {
   if (budget.growthPolicy !== POLICY_PATH) invalid('unexpected growth policy path')
   const policy = loadPolicy(root)
   const head = git(root,['rev-parse','HEAD'])
-  const measurement = measurementFingerprint(budget)
+  const budgetMigration = require('./reviewedPerformanceBudgetMigration').readReviewedMigration(root,head)
+  const measurement = measurementFingerprint(budgetMigration ? budgetMigration.oldBudget : budget)
+  if (budgetMigration && measurementFingerprint(budgetMigration.newBudget)!==measurementFingerprint(budget)) invalid('migration candidate measurement fingerprint mismatch')
   const summaries = []
   for (const [variant, anchor] of Object.entries(policy.anchors)) {
     const reference = loadReference(root, anchor, variant)
@@ -377,8 +384,8 @@ function inspectPortablePolicy(root, budget, now = Date.now()) {
     const transitionProof = transition => readTransitionProof(root,transition)
     // The ledger is checked against its own reviewed context, including transitions.
     const { effective } = resolveContext({ policy, variant, anchor, isAncestor, transitionProof, now })
-    const result = evaluateGrowth({ policy, variant, reference, current: metrics, identity: { ...anchor, ...effective, compressor: reference.toolchain?.versions },
-      isAncestor, grantProof: grant => readGrantProof(root,grant), transitionProof, now })
+    const result = evaluateGrowth({ policy, variant, reference, current: metrics, identity: { ...anchor, ...effective, measurement_fingerprint:measurementFingerprint(budget), compressor: reference.toolchain?.versions },
+      isAncestor, grantProof: grant => readGrantProof(root,grant), transitionProof, budgetMigration, now })
     if (!result.pass) invalid('reference exceeds carried previous envelope')
     summaries.push({ variant, anchor: anchor.source_sha, epoch: policy.epoch, toolchain: effective.report_toolchain, expiry_days: result.expiry_days })
   }
@@ -408,7 +415,8 @@ function evaluateCanonicalGrowth({ root, budget, budgetPath, htmlDir, current, r
   const oldConfigBytes = execFileSync('git', ['show', `${reference.sha}:config/bundle-budget.json`], { cwd: root })
   if (hash(oldConfigBytes) !== reference.config.fingerprint || (anchor.kind === LEGACY_BRIDGE_KIND && Object.hasOwn(JSON.parse(oldConfig),'growthPolicy')) || measurementFingerprint(JSON.parse(oldConfig)) !== anchor.measurement_fingerprint) invalid('historical config reference mismatch')
   if (anchor.kind === LEGACY_BRIDGE_KIND) validateLegacyAggregateBridge(reference,variant,JSON.parse(oldConfig))
-  return evaluateGrowth({ policy, variant, reference, current, identity: {
+  const budgetMigration = require('./reviewedPerformanceBudgetMigration').readReviewedMigration(root,report.sha)
+  return evaluateGrowth({ policy, variant, reference, current, budgetMigration, identity: {
     measurement_fingerprint: measurementFingerprint(budget), report_toolchain: report.toolchain.fingerprint, compressor: report.toolchain.versions,
     context_toolchain: context.toolchain_fingerprint, compiled_env_fingerprint: context.compiled_env_fingerprint,
     expo_config_fingerprint: context.expo_public_config_fingerprint,

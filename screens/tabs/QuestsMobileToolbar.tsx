@@ -24,10 +24,10 @@ const EMPTY_THEMES: QuestThemeEntry[] = [];
  *
  * 1. поиск + «карта/список» + «выбрать город» — действия, нужные в любой точке
  *    прокрутки;
- * 2. горизонтальная лента чипов: сброс, «Для детей», «Вело», «Рядом со мной» и
- *    порядок каталога. Подпись видна прямо на чипе — раньше «детские», «вело» и
- *    «рядом» были безымянными иконками, которые угадывались только по
- *    `accessibilityLabel`.
+ * 2. горизонтальная лента чипов: сброс, «Для детей», подборки («для кого квест»
+ *    раньше жанров), «Вело», «Рядом со мной» и порядок каталога. Подпись видна
+ *    прямо на чипе — раньше «детские», «вело» и «рядом» были безымянными
+ *    иконками, которые угадывались только по `accessibilityLabel`.
  *
  * Заголовок с количеством квестов уходит в начало списка (`QuestsContentPanel`)
  * и прокручивается вместе с ним.
@@ -218,6 +218,25 @@ function QuestsMobileToolbar({
                     accessibilityLabel={i18nT('quests:screens.tabs.QuestsContentPanel.pokazat_kvesty_dlya_detey_dd437d45')}
                     testID="quests-show-kids"
                 />
+                {themeChips.map((entry) => {
+                    const active = (selectedSliceId ?? selectedCityId) === entry.selectionId;
+                    return (
+                        <ToolbarChip
+                            key={entry.selectionId}
+                            styles={styles}
+                            active={active}
+                            icon={<NavigationIcon name={entry.icon} size={14} color={chipIconColor(active)} />}
+                            label={entry.label}
+                            onPress={() => {
+                                // No query, coordinates, or visitor identifiers. Existing analytics consent gate.
+                                if (web && !active) void sendAnalyticsEvent('quest_catalog_theme_open');
+                                onShowTheme(entry.selectionId);
+                            }}
+                            accessibilityLabel={i18nT('quests:screens.tabs.QuestsContentPanel.themeShowA11y', { value1: entry.label })}
+                            testID={`quests-show-theme-${entry.id}`}
+                        />
+                    );
+                })}
                 <ToolbarChip
                     styles={styles}
                     active={bikeActive}
@@ -242,25 +261,6 @@ function QuestsMobileToolbar({
                         </View>
                     </LinkPressable>
                 )}
-                {themeChips.map((entry) => {
-                    const active = (selectedSliceId ?? selectedCityId) === entry.selectionId;
-                    return (
-                        <ToolbarChip
-                            key={entry.selectionId}
-                            styles={styles}
-                            active={active}
-                            icon={<NavigationIcon name={entry.icon} size={14} color={chipIconColor(active)} />}
-                            label={entry.label}
-                            onPress={() => {
-                                // No query, coordinates, or visitor identifiers. Existing analytics consent gate.
-                                if (web && !active) void sendAnalyticsEvent('quest_catalog_theme_open');
-                                onShowTheme(entry.selectionId);
-                            }}
-                            accessibilityLabel={i18nT('quests:screens.tabs.QuestsContentPanel.themeShowA11y', { value1: entry.label })}
-                            testID={`quests-show-theme-${entry.id}`}
-                        />
-                    );
-                })}
                 <ToolbarChip
                     styles={styles}
                     active={nearbyActive}

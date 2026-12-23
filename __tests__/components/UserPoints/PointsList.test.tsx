@@ -1,5 +1,6 @@
-import { render, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { render, fireEvent, screen, waitFor, act } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { resetAuthStoreForTests, useAuthStore } from '@/stores/authStore';
 
 jest.setTimeout(15000);
 
@@ -73,8 +74,10 @@ jest.mock('@/api/userPoints', () => {
       getPoints,
       // #3161: модель читает пины одним запросом (делегируем в getPoints) и
       // полные карточки окном по ids.
-      getAllPins: jest.fn(async (filters?: unknown) => {
+      getAllPins: jest.fn(async (filters?: unknown, beforeFetch?: () => void) => {
+        beforeFetch?.();
         const items = await getPoints(filters);
+        beforeFetch?.();
         return Array.isArray(items) ? items : [];
       }),
       getPointsByIds: jest.fn(async () => []),
@@ -120,6 +123,8 @@ describe('PointsList (manual create)', () => {
     // Ensure this suite runs with real timers so @testing-library's async utils work.
     jest.useRealTimers();
     jest.clearAllMocks();
+    resetAuthStoreForTests();
+    useAuthStore.setState({authReady:true,isAuthenticated:true,userId:'7'});
     mockPointsListGridProps.length = 0;
     mockGetPoints.mockResolvedValue([]);
     mockCreatePoint.mockResolvedValue({
@@ -136,6 +141,75 @@ describe('PointsList (manual create)', () => {
       updated_at: new Date(0).toISOString(),
     });
     mockFetchFilters.mockResolvedValue({ categoryTravelAddress: [{ id: '39', name: 'Food' }, { id: '69', name: 'Hike' }] });
+  });
+
+  it('restores manual category after successive presets and clears the snapshot on manual reset', async () => {
+    mockFetchFilters.mockResolvedValue({ categoryTravelAddress: [{ id: '39', name: 'Food' }, { id: '69', name: 'Озеро' }, { id: '71', name: 'Руины' }] });
+    mockGetPoints.mockResolvedValue(['39', '69', '71'].map((id, index) => ({ id: index+1, latitude: 50 + index/100, longitude: 19, color: 'blue', status: 'planning', category_ids: [id] })));
+    await renderWithClient();
+    const header = () => mockPointsListGridProps[mockPointsListGridProps.length - 1].header.props;
+    await waitFor(() => expect(header().siteCategoryOptions).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: '39', name: 'Food' }),
+      expect.objectContaining({ id: '69', name: 'Озеро' }),
+      expect.objectContaining({ id: '71', name: 'Руины' }),
+    ])));
+    await act(async () => { header().onFilterChange({ ...header().filters, categoryIds: ['39'], statuses: ['planning'] }); });
+    await act(async () => { header().onPresetChange('lakes'); });
+    expect(header().filters.categoryIds).toEqual(['69']);
+    await act(async () => { header().onPresetChange('history_ruins'); });
+    expect(header().filters.categoryIds).toEqual(['71']);
+    await act(async () => { header().onPresetChange(null); });
+    expect(header().filters.categoryIds).toEqual(['39']);
+    expect(header().filters.statuses).toEqual(['planning']);
+    await act(async () => { header().onPresetChange('lakes'); });
+    await act(async () => { header().onResetFilters(); });
+    await act(async () => { header().onPresetChange('history_ruins'); });
+    await act(async () => { header().onPresetChange(null); });
+    expect(header().filters.categoryIds ?? []).toEqual([]);
+  });
+
+  it('keeps a zero-match selected category until explicit removal of another filter', async () => {
+    mockFetchFilters.mockResolvedValue({ categoryTravelAddress: [{ id: '39', name: 'Food' }, { id: '69', name: 'Озеро' }] });
+    mockGetPoints.mockResolvedValue([
+      { id: 1, latitude: 50, longitude: 19, color: 'blue', status: 'planning', category_ids: ['39'] },
+      { id: 2, latitude: 50.01, longitude: 19, color: 'blue', status: 'visited', category_ids: ['69'] },
+    ]);
+    await renderWithClient();
+    const header = () => mockPointsListGridProps[mockPointsListGridProps.length - 1].header.props;
+    await waitFor(() => expect(header().siteCategoryOptions).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: '39', name: 'Food' }),
+      expect.objectContaining({ id: '69', name: 'Озеро' }),
+    ])));
+    await act(async () => { header().onFilterChange({ ...header().filters, categoryIds: ['39'], statuses: ['visited'] }); });
+    await waitFor(() => expect(header().found).toBe(0));
+    expect(header().filters.categoryIds).toEqual(['39']);
+    expect(header().siteCategoryOptions).toContainEqual({ id: '39', name: 'Food', count: 0 });
+    expect(header().activeFilterChips.some((chip: { key: string }) => chip.key === 'category-39')).toBe(true);
+    const requests = mockGetPoints.mock.calls.length;
+    await act(async () => { header().onRemoveFilterChip('status-visited'); });
+    await waitFor(() => expect(header().found).toBe(1));
+    expect(header().filters.categoryIds).toEqual(['39']);
+    expect(mockGetPoints).toHaveBeenCalledTimes(requests);
+  });
+
+  it('ranks only lakes with eligible nearby beach context from the same collection', async () => {
+    mockFetchFilters.mockResolvedValue({ categoryTravelAddress: [{ id: '39', name: 'Озеро' }, { id: '69', name: 'Пляж' }] });
+    mockGetPoints.mockResolvedValue([
+      { id: 1, latitude: 51, longitude: 20, color: 'blue', status: 'planning', category_ids: ['39'] },
+      { id: 2, latitude: 50, longitude: 19, color: 'blue', status: 'planning', category_ids: ['39'] },
+      { id: 3, latitude: 50.05, longitude: 19, color: 'red', status: 'visited', category_ids: ['69'] },
+    ]);
+    await renderWithClient();
+    const grid = () => mockPointsListGridProps[mockPointsListGridProps.length - 1];
+    const header = () => grid().header.props;
+    await waitFor(() => expect(header().siteCategoryOptions).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: '39', name: 'Озеро' }),
+      expect.objectContaining({ id: '69', name: 'Пляж' }),
+    ])));
+    await act(async () => { header().onPresetChange('lakes'); });
+    await waitFor(() => expect(grid().filteredPoints.map((point: { id: number }) => point.id)).toEqual([2, 1]));
+    await act(async () => { header().onFilterChange({ ...header().filters, statuses: ['planning'] }); });
+    await waitFor(() => expect(grid().filteredPoints.map((point: { id: number }) => point.id)).toEqual([1, 2]));
   });
 
   it('switches between map and list view from the header segmented control', async () => {
@@ -231,7 +305,7 @@ describe('PointsList (manual create)', () => {
         updated_at: new Date(0).toISOString(),
       },
     ]);
-    mockPurgePoints.mockResolvedValue({ deleted: 1 });
+    mockPurgePoints.mockImplementationOnce(async (beforeFetch) => { beforeFetch(); return { deleted: 1 }; });
 
     await renderWithClient();
 
@@ -252,6 +326,7 @@ describe('PointsList (manual create)', () => {
 
     await waitFor(() => {
       expect(mockPurgePoints).toHaveBeenCalledTimes(1);
+      expect(mockPurgePoints).toHaveBeenCalledWith(expect.any(Function));
     });
   });
 });

@@ -11,7 +11,7 @@ module.exports = [{
     title: 'Минск на слух: кассета с Комаровки',
     city: { name: 'Минск', lat: 53.9045, lng: 27.5615, country: 3 },
     meta: { lat: 53.9194981, lng: 27.5765881, duration_min: 120, difficulty: 'easy',
-        tags: ['story', 'music', 'sculpture', 'public-art-walk', 'citywalk', 'family'] },
+        tags: ['for-locals', 'story', 'music', 'sculpture', 'public-art-walk', 'citywalk', 'family'] },
     storage_key: 'quest_minsk_soundproof_v1',
     intro: {
         step_id: 'intro', title: 'Одно слово в конце плёнки',

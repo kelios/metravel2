@@ -16,7 +16,7 @@ module.exports = [
             lng: 19.946796,
             duration_min: 140,
             difficulty: 'medium',
-            tags: ['public-walk', 'citywalk', 'history', 'story', 'culture', 'architecture', 'park'],
+            tags: ['for-locals', 'public-walk', 'citywalk', 'history', 'story', 'culture', 'architecture', 'park'],
         },
         storage_key: 'quest_krakow_nothing_twice_v1',
         intro: {

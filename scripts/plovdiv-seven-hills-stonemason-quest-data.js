@@ -10,7 +10,7 @@ module.exports = [
             lng: 24.746305,
             duration_min: 100,
             difficulty: 'medium',
-            tags: ['story', 'history', 'legend', 'architecture', 'culture', 'puzzle', 'public-walk']
+            tags: ['for-locals', 'story', 'history', 'legend', 'architecture', 'culture', 'puzzle', 'public-walk']
         },
         storage_key: 'quest_plovdiv_seven_hills_stonemason_v1',
         intro: {

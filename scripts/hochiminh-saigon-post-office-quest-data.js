@@ -16,7 +16,7 @@ module.exports = [
             lng: 106.700021,
             duration_min: 140,
             difficulty: 'easy',
-            tags: ['history', 'story', 'citywalk', 'architecture', 'culture', 'food'],
+            tags: ['first-visit', 'history', 'story', 'citywalk', 'architecture', 'culture', 'food'],
             pet_friendly: false,
         },
         storage_key: 'quest_hochiminh_saigon_post_office_v1',

@@ -1,25 +1,10 @@
-import { Platform } from 'react-native';
+import { finiteNumericOrDefault, parseFiniteNumericDto } from '@/utils/finiteNumeric';
+import { CATALOG_RADIUS_KEYS } from '@/utils/catalogCityRadius';
 import { Travel } from '@/types/types';
 import { expandCatalogSearchQuery } from '@/utils/catalogSearchAliases';
-import { resolveApiBaseUrl } from '@/utils/resolveApiBaseUrl';
+import { getApiOriginConfig } from '@/api/apiOriginConfig';
 
-const isLocalApi = String(process.env.EXPO_PUBLIC_IS_LOCAL_API || '').toLowerCase() === 'true';
-const isE2E = String(process.env.EXPO_PUBLIC_E2E || '').toLowerCase() === 'true';
-const rawApiUrl = resolveApiBaseUrl({
-    platformOS: Platform.OS,
-    envApiUrl: process.env.EXPO_PUBLIC_API_URL,
-    prodApiUrl: process.env.PROD_API_URL,
-    nodeEnv: process.env.NODE_ENV,
-    isE2E,
-    isLocalApi,
-    windowOrigin: Platform.OS === 'web' && typeof window !== 'undefined' ? window.location?.origin : null,
-    windowHostname: Platform.OS === 'web' && typeof window !== 'undefined' ? window.location?.hostname : null,
-});
-
-if (!rawApiUrl) {
-    throw new Error('EXPO_PUBLIC_API_URL is not defined. Please set this environment variable.');
-}
-const URLAPI = rawApiUrl;
+const { baseUrl: URLAPI } = getApiOriginConfig();
 
 export const LONG_TIMEOUT = 30000;
 
@@ -59,23 +44,9 @@ export const filterPublished = (items: Travel[]): Travel[] =>
         return pubOk && modOk;
     });
 
-export const coerceTotal = (value: unknown, fallback = 0): number => {
-    const n = typeof value === 'number' ? value : Number(value);
-    return Number.isFinite(n) ? n : fallback;
-};
+export const coerceTotal = finiteNumericOrDefault;
 
-const toFiniteNumber = (value: unknown): number | null => {
-    if (typeof value === 'number') {
-        return Number.isFinite(value) ? value : null;
-    }
-    if (typeof value === 'string') {
-        const trimmed = value.trim();
-        if (!trimmed) return null;
-        const parsed = Number(trimmed);
-        return Number.isFinite(parsed) ? parsed : null;
-    }
-    return null;
-};
+const toFiniteNumber = parseFiniteNumericDto;
 
 export const normalizeNumericFilterArray = (value: unknown): number[] => {
     if (!Array.isArray(value)) return [];
@@ -213,14 +184,7 @@ export const hasKnownListArrays = (payload: unknown): boolean => {
     return Array.isArray(source.results) || Array.isArray(source.data) || Array.isArray(source.items);
 };
 
-export const isAbortError = (error: unknown): error is { name: string } => {
-    if (!error || typeof error !== 'object') return false;
-    const { name, message } = error as { name?: unknown; message?: unknown };
-    if (name === 'AbortError') return true;
-    // React Native's fetch reports a cancelled request as a generic error whose
-    // message reads "Fetch request has been canceled" rather than name AbortError.
-    return typeof message === 'string' && /\b(abort|cancel)(l?ed)?\b/i.test(message);
-};
+export { isTransportCancellation as isAbortError } from '@/utils/transportErrors';
 
 export const applyPublishModeration = (
     target: Record<string, unknown>,
@@ -263,3 +227,53 @@ export const applyPublishModeration = (
         }
     }
 };
+
+export type TravelWherePolicy = 'list' | 'facets' | 'random';
+const TRAVEL_WHERE_ARRAY_FIELDS = [
+    'countries', 'categories', 'transports', 'companions', 'complexity', 'month',
+    'over_nights_stay', 'categoryTravelAddress',
+] as const;
+const TRAVEL_WHERE_HANDLED = new Set<string>([
+    ...TRAVEL_WHERE_ARRAY_FIELDS, 'year', 'moderation', 'publish', 'publication_status',
+    'includeDrafts', ...TRAVEL_SORT_QUERY_KEYS, ...CATALOG_RADIUS_KEYS, 'include_match_reason',
+]);
+
+/** Compile only the wire where object. Query auth, sort, error, pagination and
+ * relaxation remain endpoint-specific. Insertion order is deliberate: the
+ * serialized URL also identifies the static preload/cache entry. */
+export function compileTravelWhere(
+    source: Record<string, unknown> | null | undefined,
+    policy: TravelWherePolicy,
+): Record<string, unknown> {
+    const where: Record<string, unknown> = {};
+    const isUserScoped = source?.user_id !== undefined && source?.user_id !== null;
+    if (policy !== 'random' && isUserScoped) {
+        if (source?.moderation !== undefined) where.moderation = source.moderation;
+        if (source?.publish !== undefined) where.publish = source.publish;
+    } else {
+        applyPublishModeration(where, source, { publish: 1, moderation: 1 });
+    }
+    for (const field of TRAVEL_WHERE_ARRAY_FIELDS) {
+        const normalized = normalizeNumericFilterArray(source?.[field]);
+        if (normalized.length > 0) where[field] = normalized;
+    }
+    if (source?.year !== undefined && source?.year !== null) {
+        const year = String(source.year).trim();
+        if (year !== '') where.year = year;
+    }
+    if (policy === 'random') {
+        // Never carry a contradictory unpublished/pending owner filter to the
+        // public random endpoint. Preserve a matching explicit published status.
+        if (where.publication_status !== 'published') delete where.publication_status;
+        where.moderation = 1;
+        where.publish = 1;
+        return where;
+    }
+    for (const [key, value] of Object.entries(source ?? {})) {
+        if (TRAVEL_WHERE_HANDLED.has(key)) continue;
+        if (value === undefined || value === null || value === '') continue;
+        if (Array.isArray(value) && value.length === 0) continue;
+        where[key] = value;
+    }
+    return where;
+}

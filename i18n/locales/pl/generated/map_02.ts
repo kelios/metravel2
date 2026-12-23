@@ -279,7 +279,6 @@ export const mapGenerated2 = {
   "components.UserPoints.UserPointsMapPointMarker.ne_udalos_otkryt_google_maps_a2ca522b": "Nie można otworzyć Map Google",
   "components.UserPoints.UserPointsMapPointMarker.ne_udalos_otkryt_openstreetmap_342ea6e3": "Nie można otworzyć OpenStreetMap",
   "components.UserPoints.UserPointsMapPointMarker.ne_udalos_otkryt_organic_maps_87cc6b2d": "Nie można otworzyć bezpłatnych map",
-  "components.UserPoints.UserPointsMapPointMarker.ne_udalos_otkryt_ssylku_f3b28577": "Nie udało się otworzyć linku",
   "components.UserPoints.UserPointsMapPointMarker.ne_udalos_otkryt_stranitsu_50207480": "Nie udało się otworzyć strony",
   "components.UserPoints.UserPointsMapPointMarker.ne_udalos_otkryt_waze_d35ab6c9": "Nie udało się otworzyć Waze",
   "components.UserPoints.UserPointsMapPointMarker.ne_udalos_otkryt_yandeks_karty_860260b8": "Nie udało się otworzyć Map Yandex",
@@ -296,4 +295,7 @@ export const mapGenerated2 = {
   "hooks.map.useMapFilters.ne_udalos_zagruzit_filtry_4d480f39": "Nie udało się załadować filtrów",
   "hooks.map.useMapMobileDerivations.1_vkl_d23f2fde": "1 włączone",
   "hooks.map.useMapMobileDerivations.999_mest_c3798c1b": "999+ punktów",
+  "components.UserPoints.PointsListHeader.radiusCenterPending": "Promień nie jest jeszcze zastosowany: ustalamy położenie.",
+  "components.UserPoints.PointsListHeader.radiusCenterUnavailable": "Promień nie jest zastosowany: zezwól na dostęp do lokalizacji lub pokaż wszystkie punkty.",
+  "components.UserPoints.PointsListHeader.radiusRetryLocation": "Ponów ustalanie lokalizacji",
 } as const

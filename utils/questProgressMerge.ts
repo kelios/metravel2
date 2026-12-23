@@ -1,3 +1,4 @@
+import { finiteNumericOrDefault } from '@/utils/finiteNumeric'
 // utils/questProgressMerge.ts
 // Слияние прогресса квеста между устройствами без правок бэкенда.
 //
@@ -112,10 +113,7 @@ export type QuestProgressServerPayload = {
 const asRecord = <T>(value: unknown): Record<string, T> =>
     value && typeof value === 'object' ? { ...(value as Record<string, T>) } : {}
 
-const toFiniteNumber = (value: unknown, fallback = 0): number => {
-    const parsed = Number(value)
-    return Number.isFinite(parsed) ? parsed : fallback
-}
+const toFiniteNumber = finiteNumericOrDefault
 
 // Legacy clients could store a boolean instead of the player's text. Such a
 // value cannot verify a step. Keep it editable and out of the guest handoff.
@@ -175,6 +173,26 @@ export const hasQuestProgressStarted = (
         snapshot.currentIndex > 0 ||
         snapshot.unlockedIndex > 0
     )
+}
+
+/**
+ * A saved cursor is a reading position, not the next playable point.
+ * On reopening only, leave an answered/skipped point for the first reachable
+ * unanswered point. Never unlock new points or move a finished route.
+ */
+export function resumeQuestProgress(
+    snapshot: QuestProgressSnapshot,
+    allSteps: readonly { id: string }[],
+): QuestProgressSnapshot {
+    const current = allSteps[snapshot.currentIndex]
+    if (snapshot.completed || snapshot.earlyFinish || !current || (!snapshot.answers[current.id] && !snapshot.skipped[current.id])) {
+        return snapshot
+    }
+    const index = allSteps.findIndex((step, index) =>
+        index <= snapshot.unlockedIndex && !snapshot.answers[step.id] && !snapshot.skipped[step.id]
+        && step.id !== 'intro',
+    )
+    return index < 0 || index === snapshot.currentIndex ? snapshot : { ...snapshot, currentIndex: index }
 }
 
 /** ISO-время серверной записи → epoch ms (0, если разобрать не удалось). */

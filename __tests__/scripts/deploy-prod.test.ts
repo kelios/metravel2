@@ -134,6 +134,11 @@ function makeFixture({ historicalBudgetGuard = false } = {}): Fixture {
     fs.mkdirSync(path.dirname(target), { recursive: true })
     fs.copyFileSync(path.join(process.cwd(), 'scripts', script), target)
   }
+  // Preserve the actual current guard and its full local dependency closure;
+  // copying a fixed list can accidentally test MODULE_NOT_FOUND instead of the
+  // canonical budget policy refusal. The historical guard is restored below.
+  copyScriptWithLocalRequires(repo, 'scripts/guard-bundle-budget.js')
+  copyScriptWithLocalRequires(repo, 'scripts/lib/productionBundleEvidence.js')
   copyScriptWithLocalRequires(repo, 'scripts/release-queue.js')
   if (historicalBudgetGuard) {
     // These archive-retention scenarios replay the real pre-#5279 legacy

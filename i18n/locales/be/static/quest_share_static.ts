@@ -23,6 +23,7 @@ export const questShareStaticResources = {
   "finaleShare.shareText": "Квэст «{{title}}» пройдзены. Кропак: {{done}} з {{total}}. Маршрут і іншыя квэсты — metravel.by",
   "finaleShare.linkCopied": "Спасылка скапіравана",
   "finaleShare.copyFailed": "Не ўдалося скапіраваць",
+  "finaleShare.imageShareFailed": "Не ўдалося падзяліцца выявай. Паспрабуйце яшчэ раз.",
   "finaleShare.imageSaved": "Карцінка захавана",
   "finaleShare.instagramHint": "Карцінка захавана — дадайце яе ў гісторыю",
   "finaleInvite.button": "Паклікаць сябра",

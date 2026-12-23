@@ -53,8 +53,8 @@ const StatusToggleRow = memo(({
   >
     <FilterCheckbox
       checked={checked}
-      checkboxStyle={styles.checkbox}
-      checkboxCheckedStyle={styles.checkboxChecked}
+      checkboxStyle={styles.filterCheckboxGlyph}
+      checkboxCheckedStyle={styles.filterCheckboxGlyphChecked}
       checkColor={checkColor}
     />
     <Text style={[styles.moderationLabel, checked && styles.moderationLabelSelected]}>

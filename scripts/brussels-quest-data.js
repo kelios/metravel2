@@ -14,7 +14,7 @@ module.exports = [
             lng: 4.3525,
             duration_min: 210,
             difficulty: 'easy',
-            tags: ['citywalk', 'legend', 'history', 'architecture', 'culture', 'art', 'food', 'unesco'],
+            tags: ['first-visit', 'citywalk', 'legend', 'history', 'architecture', 'culture', 'art', 'food', 'unesco'],
             pet_friendly: true,
         },
         storage_key: 'quest_brussels_zwanze_v1',

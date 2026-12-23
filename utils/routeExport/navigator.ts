@@ -45,6 +45,21 @@ export const extractRouteStops = (input: RouteExportInput): LngLat[] => {
   return [];
 };
 
+const encodedStops = (provider: NavigatorProvider, stops: LngLat[]): LngLat[] => {
+  if (provider === 'google' && stops.length > GOOGLE_MAX_INTERMEDIATE + 2) {
+    return [...stops.slice(0, GOOGLE_MAX_INTERMEDIATE + 1), stops[stops.length - 1]];
+  }
+  if (provider === 'apple' && stops.length > 2) return [stops[0], stops[stops.length - 1]];
+  return stops;
+};
+
+/** Counts stops encoded in our URL, not a guarantee of an external provider's itinerary. */
+export const getNavigatorStopCoverage = (provider: NavigatorProvider, input: RouteExportInput) => {
+  const stops = extractRouteStops(input);
+  const included = encodedStops(provider, stops).length;
+  return { total: stops.length, included, omitted: stops.length - included };
+};
+
 const latLng = ([lng, lat]: LngLat) => `${roundCoord(lat)},${roundCoord(lng)}`;
 
 const GOOGLE_MODE: Record<TravelMode, string> = {
@@ -68,7 +83,7 @@ const buildGoogleUrl = (stops: LngLat[], mode: TravelMode): string => {
   }
   params.set('origin', latLng(stops[0]));
   params.set('destination', latLng(stops[stops.length - 1]));
-  const intermediate = stops.slice(1, -1).slice(0, GOOGLE_MAX_INTERMEDIATE);
+  const intermediate = stops.slice(1, -1);
   if (intermediate.length) params.set('waypoints', intermediate.map(latLng).join('|'));
   return `https://www.google.com/maps/dir/?${params.toString()}`;
 };
@@ -136,7 +151,7 @@ export const buildNavigatorUrl = (
   input: RouteExportInput,
   opts?: { mode?: TravelMode },
 ): string | null => {
-  const stops = extractRouteStops(input);
+  const stops = encodedStops(provider, extractRouteStops(input));
   if (!stops.length) return null;
 
   const mode = opts?.mode ?? 'driving';

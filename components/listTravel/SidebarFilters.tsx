@@ -18,6 +18,7 @@ interface SidebarFiltersProps {
   useSharedWebFilters?: boolean
   isMobile: boolean
   filterGroups: TravelFilterGroup[]
+  presetContent?: React.ReactNode
   settledEmptyFacetKeys?: readonly string[]
   filter: FilterState
   onSelect: (groupKey: string, value: any) => void
@@ -48,6 +49,7 @@ const SidebarFilters: React.FC<SidebarFiltersProps> = memo(
     useSharedWebFilters = false,
     isMobile,
     filterGroups,
+    presetContent,
     settledEmptyFacetKeys,
     filter,
     onSelect,
@@ -150,6 +152,7 @@ const SidebarFilters: React.FC<SidebarFiltersProps> = memo(
         initialViewportWidth={initialViewportWidth}
         useSharedWebFilters={useSharedWebFilters}
         filterGroups={visibleGroups}
+        presetContent={presetContent}
         renderGroupOptions={renderGroupOptions}
         selectedFilters={filter as unknown as ModernFilterState}
         onFilterChange={handleFilterChange}

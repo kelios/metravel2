@@ -1,6 +1,11 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Platform } from 'react-native';
 import packageStore from './packageStore';
 import offlineAssets from './offlineAssets';
+import { canClearTemporaryOffline } from './offlineLibraryView';
+import { offlineOperations } from './offlineOperations';
+import { devWarn } from '@/utils/logger';
+import { OfflinePackageRollbackUncertain } from './offlinePackageTransaction';
 import type {
   OfflineAuthScope,
   OfflinePackageManifest,
@@ -10,6 +15,10 @@ import type {
 } from './types';
 
 const MANIFEST_KEY = 'offline-catalog:manifest:v1';
+// Bulk deletion needs exclusive coordination with every tab (including
+// old cached clients) and pre-save downloads. Native has one catalog queue;
+// web cannot guarantee that exclusivity across deployed app versions yet.
+export const canClearTemporaryOfflineSafely = () => Platform.OS !== 'web';
 const MAX_RECENT_ITEMS = 20;
 const MAX_RECENT_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_RECENT_BYTES = 100 * 1024 * 1024;
@@ -56,6 +65,7 @@ const isVisibleForIdentity = (
 class OfflineCatalog {
   private listeners = new Set<CatalogListener>();
   private operation = Promise.resolve();
+  private startupMaintenance?: Promise<void>;
 
   subscribe(listener: CatalogListener): () => void {
     this.listeners.add(listener);
@@ -78,15 +88,32 @@ class OfflineCatalog {
     }
   }
 
-  private async writeManifest(items: OfflinePackageManifest[]): Promise<void> {
+  private async writeManifest(items: OfflinePackageManifest[], bestEffortNotification = false): Promise<void> {
     await AsyncStorage.setItem(MANIFEST_KEY, JSON.stringify(items));
-    this.emit();
+    if (bestEffortNotification) {
+      // The durable commit already happened. A presentation observer cannot
+      // turn this into a rollback of the accepted staged assets.
+      try { this.emit(); }
+      catch { devWarn('[offlineCatalog] committed manifest notification failed'); }
+    } else this.emit();
   }
 
   private enqueue<T>(operation: () => Promise<T>): Promise<T> {
     const next = this.operation.then(operation, operation);
     this.operation = next.then(() => undefined, () => undefined);
     return next;
+  }
+
+  /** One native startup maintenance pass; never read partial catalog as proof
+   * of orphan ownership. The catalog queue serializes save/remove/migration. */
+  runStartupMaintenance(): Promise<void> {
+    if (Platform.OS === 'web') return Promise.resolve();
+    if (!this.startupMaintenance) this.startupMaintenance = this.enqueue(async () => {
+      const manifests = await this.readManifest();
+      const { runOfflineOrphanCleanup } = await import('./offlineOrphanCleanup');
+      await runOfflineOrphanCleanup(manifests, key => offlineOperations.get(key)?.status === 'downloading');
+    }).catch(() => { devWarn('[offlineCatalog] startup orphan inventory unavailable'); });
+    return this.startupMaintenance;
   }
 
   async list(currentUserId?: string | number | null): Promise<OfflinePackageManifest[]> {
@@ -128,6 +155,18 @@ class OfflineCatalog {
   }
 
   async save<T>(input: SaveOfflinePackageInput<T>): Promise<OfflinePackageManifest> {
+    try { return (await this.saveWithDisposition(input)).manifest; }
+    catch (error) {
+      if (error instanceof OfflinePackageRollbackUncertain) throw error.originalError;
+      throw error;
+    }
+  }
+
+  /** Internal transaction result: a preserved ready copy did not accept newly staged assets. */
+  async saveWithDisposition<T>(input: SaveOfflinePackageInput<T>): Promise<{
+    manifest: OfflinePackageManifest;
+    stagedAssetsAccepted: boolean;
+  }> {
     return this.enqueue(async () => {
       const now = input.now ?? Date.now();
       const authScope = input.authScope ?? 'public';
@@ -138,6 +177,11 @@ class OfflineCatalog {
       const previousPayload = previous?.status === 'ready'
         ? await packageStore.read(input.key)
         : null;
+      // A ready manifest with an unreadable payload is not proof of absence.
+      // Do not overwrite or remove potentially recoverable bytes.
+      if (previous?.status === 'ready' && previousPayload == null) {
+        throw new Error('OFFLINE_READY_PAYLOAD_UNAVAILABLE');
+      }
       if (
         input.preservePinnedReady
         && previous?.pinned
@@ -145,7 +189,7 @@ class OfflineCatalog {
         && previous.authScope === authScope
         && previousPayload
       ) {
-        return previous;
+        return { manifest: previous, stagedAssetsAccepted: false };
       }
       const downloading: OfflinePackageManifest = {
         schemaVersion: 1,
@@ -175,11 +219,8 @@ class OfflineCatalog {
         snapshot: input.snapshot,
         assets: input.assets ?? [],
       };
-      let payloadWasReplaced = false;
-
       try {
         const stored = await packageStore.write(input.key, payload);
-        payloadWasReplaced = true;
         const assetBytes = payload.assets.reduce((sum, asset) => sum + Math.max(0, asset.bytes), 0);
         const ready: OfflinePackageManifest = {
           ...downloading,
@@ -194,7 +235,7 @@ class OfflineCatalog {
           } : {}),
         };
         const latest = await this.readManifest();
-        await this.writeManifest([...latest.filter((item) => item.key !== input.key), ready]);
+        await this.writeManifest([...latest.filter((item) => item.key !== input.key), ready], true);
 
         // Cleanup happens only after payload and manifest are both committed.
         // A best-effort cleanup failure must not roll a visible package back to
@@ -203,23 +244,35 @@ class OfflineCatalog {
           await offlineAssets.remove(previousPayload.assets).catch(() => undefined);
         }
         await this.evictRecent(now).catch(() => undefined);
-        return ready;
+        return { manifest: ready, stagedAssetsAccepted: true };
       } catch (error) {
         // packageStore commits before the small AsyncStorage manifest. Restore
         // both halves of the old ready package if the manifest commit fails.
-        if (payloadWasReplaced) {
+        let payloadRollbackFailed = false;
+        // A rejected write can still have moved the new file into place.
+        // Attempt authoritative restoration/removal even on rejection.
+        try {
           if (previous?.status === 'ready' && previousPayload) {
-            await packageStore.write(input.key, previousPayload).catch(() => undefined);
+            await packageStore.write(input.key, previousPayload);
           } else {
-            await packageStore.remove(input.key).catch(() => undefined);
+            await packageStore.remove(input.key);
           }
+        } catch {
+          payloadRollbackFailed = true;
+          devWarn('[offlineCatalog] payload rollback failed');
         }
-        const latest = await this.readManifest();
-        const failed: OfflinePackageManifest = { ...downloading, status: 'failed' };
-        await this.writeManifest([
-          ...latest.filter((item) => item.key !== input.key),
-          ...(previous?.status === 'ready' ? [previous] : [failed]),
-        ]);
+        try {
+          const latest = await this.readManifest();
+          const failed: OfflinePackageManifest = { ...downloading, status: 'failed' };
+          await this.writeManifest([
+            ...latest.filter((item) => item.key !== input.key),
+            ...(previous?.status === 'ready' ? [previous] : [failed]),
+          ]);
+        } catch {
+          devWarn('[offlineCatalog] manifest rollback failed');
+          throw new OfflinePackageRollbackUncertain(error);
+        }
+        if (payloadRollbackFailed) throw new OfflinePackageRollbackUncertain(error);
         throw error;
       }
     });
@@ -232,6 +285,51 @@ class OfflineCatalog {
       if (payload?.assets?.length) await offlineAssets.remove(payload.assets);
       const current = await this.readManifest();
       await this.writeManifest(current.filter((item) => item.key !== key));
+    });
+  }
+
+  /** Delete only the unchanged temporary copies shown in a confirmed preview.
+   * Serialized with save/pin/remove; re-check the initiating session at the
+   * deletion boundary and never delete maps or an in-flight download. */
+  async removeTemporary(
+    confirmed: readonly OfflinePackageManifest[],
+    currentUserId: string | number | null | undefined,
+    isCurrent: () => boolean,
+  ): Promise<number> {
+    // Web cannot coordinate this destructive batch with older open tabs.
+    if (!canClearTemporaryOfflineSafely()) return 0;
+    return this.enqueue(async () => {
+      if (!isCurrent() || !canClearTemporaryOfflineSafely()) return 0;
+      let removed = 0;
+      const current = await this.readManifest();
+      const candidates = new Map(confirmed.map(item => [item.key, JSON.stringify(item)]));
+      for (const item of [...current]) {
+        if (!isCurrent()) break;
+        if (!canClearTemporaryOffline(item)
+          || (item.authScope !== 'public' && (currentUserId == null || item.authScope !== `user:${String(currentUserId)}`))
+          || candidates.get(item.key) !== JSON.stringify(item) || offlineOperations.get(item.key)) continue;
+        const payload = await packageStore.read(item.key);
+        if (!isCurrent()) break;
+        if (offlineOperations.get(item.key)) continue;
+        // Commit the removal from the visible list first. If that commit fails
+        // the original payload/assets remain intact. If payload deletion fails,
+        // restore the visible row only when its payload still exists.
+        const index = current.indexOf(item);
+        const remaining = current.filter(entry => entry !== item);
+        await this.writeManifest(remaining);
+        try {
+          await packageStore.remove(item.key);
+        } catch (error) {
+          if (payload && await packageStore.read(item.key).catch(() => null)) {
+            await this.writeManifest(current);
+          }
+          throw error;
+        }
+        current.splice(index, 1);
+        removed++;
+        if (payload?.assets?.length) await offlineAssets.remove(payload.assets);
+      }
+      return removed;
     });
   }
 

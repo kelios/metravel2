@@ -19,6 +19,7 @@
  */
 
 import { siteDefaultRobots } from '@/utils/seo'
+import { normalizeCanonicalPath } from '@/utils/routePathNormalization'
 
 export type HeadTag =
   | { kind: 'title'; content: string }
@@ -54,11 +55,7 @@ const nodeKey = (node: Element): string | null => {
   return null
 }
 
-const normalizePath = (value: string) => {
-  const raw = String(value || '/').split(/[?#]/, 1)[0].trim() || '/'
-  const trimmed = raw.length > 1 ? raw.replace(/\/+$/, '') : raw
-  return trimmed === '/index' ? '/' : trimmed
-}
+
 
 type State = {
   initialPath: string
@@ -81,7 +78,7 @@ const getState = (): State => {
     if (key) exportKeys.add(key)
   })
   const exportRobots = document.head.querySelector('meta[name="robots"]:not([data-rh])')?.getAttribute('content') ?? null
-  state = { initialPath: normalizePath(window.location.pathname), exportKeys, exportRobots, ownedKeys: new Set(), owner: null }
+  state = { initialPath: normalizeCanonicalPath(window.location.pathname), exportKeys, exportRobots, ownedKeys: new Set(), owner: null }
   return state
 }
 
@@ -136,7 +133,7 @@ export function applyHeadTags(owner: symbol, tags: readonly HeadTag[]): void {
   if (typeof document === 'undefined') return
   const current = getState()
   const nextKeys = new Set(tags.map(tagKey))
-  const onInitialPath = normalizePath(window.location.pathname) === current.initialPath
+  const onInitialPath = normalizeCanonicalPath(window.location.pathname) === current.initialPath
 
   for (const key of current.ownedKeys) {
     // SSR-документ квеста передаёт head экрану: его build-owned вердикт
@@ -158,7 +155,7 @@ export function applyHeadTags(owner: symbol, tags: readonly HeadTag[]): void {
   // пережили бы переход.
   if (onInitialPath && current.exportKeys.size > 0) {
     window.setTimeout(() => {
-      if (state !== current || normalizePath(window.location.pathname) === current.initialPath) return
+      if (state !== current || normalizeCanonicalPath(window.location.pathname) === current.initialPath) return
       dropExportKeys(current)
       ensureDefaultRobots(current)
     }, 0)
@@ -209,7 +206,7 @@ export function isDocumentAtPath(pathOrUrl: string | null | undefined): boolean 
       return value
     }
   }
-  return decode(normalizePath(window.location.pathname)) === decode(normalizePath(path))
+  return decode(normalizeCanonicalPath(window.location.pathname)) === decode(normalizeCanonicalPath(path))
 }
 
 /** Только для тестов: забыть снимок документа. */

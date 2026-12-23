@@ -480,10 +480,14 @@ export const createTravelListItemStyles = (colors: ReturnType<typeof useThemedCo
     },
 
     checkboxHitTarget: {
-      padding: 4,
+      minWidth: 44,
+      minHeight: 44,
+      justifyContent: 'center',
+      alignItems: 'center',
     },
 
-    checkbox: {
+    // Decoration, centered within a real 44dp target on web and native.
+    selectionCheckboxGlyph: {
       width: 28,
       height: 28,
       borderRadius: DESIGN_TOKENS.radii.full,
@@ -497,7 +501,7 @@ export const createTravelListItemStyles = (colors: ReturnType<typeof useThemedCo
         : {}),
     },
 
-    checkboxChecked: {
+    selectionCheckboxGlyphChecked: {
       backgroundColor: colors.primary,
       borderColor: colors.primary,
     },

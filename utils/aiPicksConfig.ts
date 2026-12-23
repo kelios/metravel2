@@ -33,13 +33,10 @@ import { Platform } from 'react-native'
 
 import { API_BASE_URL } from '@/api/apiConfig'
 
-const TRUTHY_FLAG_VALUES = new Set(['1', 'true'])
-
-const isFlagOn = (value: string | undefined | null): boolean =>
-  TRUTHY_FLAG_VALUES.has(String(value ?? '').trim().toLowerCase())
+import { parseBuildBoolean } from '@/utils/parseBuildBoolean'
 
 /** Включён ли смысловой подбор в этой сборке. Читается при вызове, не при загрузке модуля. */
-export const isAiPicksEnabled = (): boolean => isFlagOn(process.env.EXPO_PUBLIC_AI_PICKS)
+export const isAiPicksEnabled = (): boolean => parseBuildBoolean(process.env.EXPO_PUBLIC_AI_PICKS)
 
 /** Origin сайта для запросов мимо `/api`: пустая строка — same-origin (web), на native — origin API без `/api`. */
 const getSiteOrigin = (): string => {

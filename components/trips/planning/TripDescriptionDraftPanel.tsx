@@ -8,7 +8,7 @@
  * `createAuthorAssistantStyles` (#2885). Модуль живёт под `EXPO_PUBLIC_AI_ASSISTANT`:
  * `TripPlanDescriptionEditor` грузит его отложенным чанком по литеральному флагу (#2738).
  */
-import React, { useCallback, useMemo, useState } from 'react'
+import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Text, View } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 
@@ -33,8 +33,10 @@ export type TripDescriptionDraftPanelProps = {
 function TripDescriptionDraftPanel({ planText, currentValue, onInsert, disabled = false, testID = 'trip-description-draft' }: TripDescriptionDraftPanelProps) {
   const colors = useThemedColors()
   const styles = useMemo(() => createAuthorAssistantStyles(colors), [colors])
-  const { state, suggest, loading } = useAuthorDraft(planText)
+  const { state, suggest, loading, variantRevision, canApply } = useAuthorDraft(planText)
   const [inserted, setInserted] = useState(false)
+  const target=useRef({value:currentValue,disabled,revision:0})
+  useLayoutEffect(()=>{target.current={value:currentValue,disabled,revision:target.current.revision+1}},[currentValue,disabled])
 
   const planLength = planText.trim().length
   const tooShort = planLength < AI_AUTHOR_DRAFT_TRIP_MIN_TEXT_CHARS
@@ -47,6 +49,8 @@ function TripDescriptionDraftPanel({ planText, currentValue, onInsert, disabled 
 
   const insert = useCallback(
     async (variant: string) => {
+      if(!canApply(variantRevision)||target.current.disabled)return
+      const targetRevision=target.current.revision
       if (hasText) {
         const confirmed = await confirmAction({
           title: i18nT('aiAssistStatic:tripDraft.replaceTitle'),
@@ -55,10 +59,11 @@ function TripDescriptionDraftPanel({ planText, currentValue, onInsert, disabled 
         })
         if (!confirmed) return
       }
+      if(!canApply(variantRevision)||target.current.disabled||target.current.revision!==targetRevision)return
       onInsert(variant)
       setInserted(true)
     },
-    [hasText, onInsert],
+    [hasText, onInsert,canApply,variantRevision],
   )
 
   const suggestLabel = i18nT('aiAssistStatic:tripDraft.suggest')
@@ -97,6 +102,10 @@ function TripDescriptionDraftPanel({ planText, currentValue, onInsert, disabled 
         <Text style={styles.hint} testID={`${testID}-loading`}>
           {i18nT('aiAssistStatic:author.loading')}
         </Text>
+      ) : null}
+
+      {state.status === 'stale' ? (
+        <Text style={styles.hint} testID={`${testID}-stale`}>{i18nT('aiAssistStatic:author.stale')}</Text>
       ) : null}
 
       {state.status === 'limit' ? (

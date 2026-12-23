@@ -18,7 +18,7 @@ module.exports = [
             lng: 28.9480,
             duration_min: 110,
             difficulty: 'medium',
-            tags: ['history', 'story', 'legend', 'citywalk', 'architecture', 'culture', 'religion', 'food'],
+            tags: ['for-locals', 'history', 'story', 'legend', 'citywalk', 'architecture', 'culture', 'religion', 'food'],
             pet_friendly: true,
         },
         storage_key: 'quest_istanbul_balat_fener_v1',

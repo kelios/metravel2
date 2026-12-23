@@ -403,8 +403,11 @@ function reactiveLocalePlugin({ types: t }) {
             // Missing/undefined deps mean "every render". Keep that contract.
             if (!deps?.node || deps.isIdentifier({ name: 'undefined' }) || deps.isUnaryExpression({ operator: 'void' })) return
             if (!deps.isArrayExpression()) throw call.buildCodeFrameError('Locale-sensitive presentation hook requires an explicit dependency array (or undefined).')
-            if (deps.node.elements.some(element => t.isIdentifier(element, { name: revision.name }))) return
-            deps.pushContainer('elements', t.cloneNode(revision))
+            // A proven existing useLocaleRevision dependency is already reactive.
+            // Record that actual coverage without inserting a duplicate dependency.
+            if (!deps.node.elements.some(element => t.isIdentifier(element, { name: revision.name }))) {
+              deps.pushContainer('elements', t.cloneNode(revision))
+            }
             presentationHooks.push({ kind, line: call.node.loc?.start.line, owner: getName(owner) || 'anonymous' })
           },
         })

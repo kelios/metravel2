@@ -28,6 +28,16 @@ describe('preflightPrintResources', () => {
     expect(fetchImpl).not.toHaveBeenCalled()
   })
 
+  it('handles malformed UTF-16 without crashing the print pipeline (GHSA-wp8c-jm64-5g84)', async () => {
+    const fetchImpl = jest.fn()
+    const result = await preflightPrintResources('<p>before\uDC00\uDC00after</p>', options(fetchImpl))
+    expect(result).toEqual(expect.objectContaining({ skippedImages: 0, aborted: false }))
+    expect(result.html).toContain('before')
+    expect(result.html).toContain('after')
+    expect(result.html).toContain('data-print-resource-policy')
+    expect(fetchImpl).not.toHaveBeenCalled()
+  })
+
   it('does one bounded GET including body, embeds exact bytes; WKWebView never refetches the URL', async () => {
     const fetchImpl = jest.fn(async () => image())
     const result = await preflightPrintResources('<img src="https://cdn.example/a.jpg?w=1&amp;q=2">', options(fetchImpl))

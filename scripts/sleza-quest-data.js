@@ -21,7 +21,7 @@ module.exports = [
             lng: 16.70796,
             duration_min: 300,
             difficulty: 'hard',
-            tags: ['legend', 'mountain', 'nature', 'forest', 'spring', 'hiking'],
+            tags: ['first-visit', 'legend', 'mountain', 'nature', 'forest', 'spring', 'hiking'],
             pet_friendly: false,
         },
         storage_key: 'quest_sleza_swieta_gora_v1',

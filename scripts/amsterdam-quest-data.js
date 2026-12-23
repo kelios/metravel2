@@ -16,7 +16,7 @@ module.exports = [
             lng: 4.883986,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['history', 'citywalk', 'culture', 'legend', 'architecture'],
+            tags: ['first-visit', 'history', 'citywalk', 'culture', 'legend', 'architecture'],
             pet_friendly: true,
         },
         storage_key: 'quest_amsterdam_on_piles_v1',

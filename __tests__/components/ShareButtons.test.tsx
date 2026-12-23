@@ -6,13 +6,14 @@ import type { Travel } from '@/types/types';
 import { openExternalUrlInNewTab } from '@/utils/externalLinks';
 
 // Mock expo-router
+let mockPathname = '/travels/test-travel';
 jest.mock('expo-router', () => ({
   useRouter: () => ({
     push: jest.fn(),
     replace: jest.fn(),
     back: jest.fn(),
   }),
-  usePathname: () => '/travels/test-travel',
+  usePathname: () => mockPathname,
 }));
 
 // Mock expo-clipboard
@@ -71,6 +72,7 @@ describe('ShareButtons', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    mockPathname = '/travels/test-travel';
     (Platform.OS as any) = 'web';
     jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' } as any);
     if (typeof window !== 'undefined') {
@@ -101,6 +103,29 @@ describe('ShareButtons', () => {
 
   afterEach(() => {
     jest.restoreAllMocks();
+  });
+
+  it('offers practical checklist separately from the unchanged book, only for a public article', async () => {
+    const view = await render(<ShareButtons travel={{ ...mockTravel, publish: true, moderation: true }} />);
+    expect(view.getByText('Практическая памятка')).toBeTruthy();
+    expect(view.getByText('PDF / книга')).toBeTruthy();
+    mockPathname = '/travels/1';
+    await view.rerender(<ShareButtons travel={{ ...mockTravel, publication_status: 'published', publish: true, moderation: true }} />);
+    expect(view.queryByText('Практическая памятка')).toBeNull();
+    expect(view.getByText('PDF / книга')).toBeTruthy();
+    mockPathname = '/travels/stale-alias';
+    await view.rerender(<ShareButtons travel={{ ...mockTravel, publication_status: 'published', publish: true, moderation: true }} />);
+    expect(view.queryByText('Практическая памятка')).toBeNull();
+    mockPathname = '/travels/test-travel';
+    await view.rerender(<ShareButtons travel={{ ...mockTravel, publication_status: 'published', publish: true, moderation: true }} />);
+    expect(view.getByText('Практическая памятка')).toBeTruthy();
+    await view.rerender(<ShareButtons travel={{ ...mockTravel, publish: false }} />);
+    expect(view.queryByText('Практическая памятка')).toBeNull();
+    await view.rerender(<ShareButtons travel={{ ...mockTravel, publication_status: 'published', publish: false, moderation: true }} />);
+    expect(view.queryByText('Практическая памятка')).toBeNull();
+    await view.rerender(<ShareButtons travel={{ ...mockTravel, publication_status: 'published', publish: true, moderation: false }} />);
+    expect(view.queryByText('Практическая памятка')).toBeNull();
+    expect(view.getByText('PDF / книга')).toBeTruthy();
   });
 
   describe('кнопка «PDF / книга» (#2119)', () => {

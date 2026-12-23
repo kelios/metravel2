@@ -1,3 +1,4 @@
+import { isTransportCancellation as isAbortError } from '@/utils/transportErrors';
 import { fetchValhallaRouteGeometry } from '@/api/external/valhallaRouting';
 import { serverRoute, type ServerRoutingResponseBody } from '@/api/external/serverRouting';
 import {
@@ -95,8 +96,6 @@ export const buildDirectQuestRouteResult = (
   };
 };
 
-const isAbortError = (error: unknown) =>
-  error instanceof Error && error.name === 'AbortError';
 
 const throwForRouteStatus = async (res: Response, provider: string): Promise<void> => {
   const text = await res.text().catch(() => '');

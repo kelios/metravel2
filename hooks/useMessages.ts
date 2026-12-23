@@ -1,7 +1,10 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import isEqual from 'fast-deep-equal';
 import { useMessagePolling } from '@/hooks/useMessagePolling';
+import { useQueryOwner } from '@/hooks/useQueryOwner';
+import { useCommittedSettingsOwnerScope } from '@/hooks/useCommittedSettingsOwnerScope';
 import { ApiError } from '@/api/client';
+import { isExpectedOwnerMismatch } from '@/api/expectedOwnerRequest';
 import {
     fetchMessageThreads,
     fetchMessages,
@@ -47,7 +50,29 @@ const withoutBlockedMessages = (messages: Message[]): Message[] => {
     return messages.filter((message) => !blocked.has(message.sender));
 };
 
-export function useThreads(enabled: boolean = true, pollEnabled: boolean = true) {
+type DialogReadGate = { isCurrent: () => boolean; isDenied: () => boolean; deny: () => void };
+
+/** A synchronous refusal shared by inbox, history, and automatic mark-read.
+ * Its identity is one irrevocable committed session activation. */
+export function usePrivateDialogReadGate(owner: string | null): DialogReadGate {
+    const lease = useCommittedSettingsOwnerScope(owner, 'private-dialog-screen');
+    return useMemo(() => {
+        let denied = false;
+        return {
+            isCurrent: () => !denied && Boolean(lease.getScope()),
+            isDenied: () => denied && Boolean(lease.getScope()),
+            deny: () => { if (lease.getScope()) denied = true; },
+        };
+    }, [lease]);
+}
+
+export function useThreads(enabled: boolean = true, pollEnabled: boolean = true, gate?: DialogReadGate) {
+    const owner = useQueryOwner();
+    const lease = useCommittedSettingsOwnerScope(owner, enabled ? 'inbox-active' : 'inbox-inactive');
+    const refusedLease = useRef<typeof lease | null>(null);
+    const [deniedLease, setDeniedLease] = useState<typeof lease | null>(null);
+    const [publishedLease, setPublishedLease] = useState<typeof lease | null>(null);
+    const isScopeCurrent = useCallback(() => enabled && Boolean(lease.getScope()) && refusedLease.current !== lease && (!gate || gate.isCurrent()), [enabled, lease, gate]);
     const [threads, setThreads] = useState<MessageThread[]>([]);
     const [loading, setLoading] = useState(false);
     // Первая загрузка завершилась (успехом или ошибкой). До этого пустой `threads`
@@ -61,27 +86,48 @@ export function useThreads(enabled: boolean = true, pollEnabled: boolean = true)
     const consecutiveFailuresRef = useRef(0);
     const hiddenThreadIdsRef = useRef(new Set<number>());
 
-    useEffect(() => {
+    useLayoutEffect(() => {
         mountedRef.current = true;
+        lastThreads.current = [];
+        hiddenThreadIdsRef.current = new Set<number>();
+        consecutiveFailuresRef.current = 0;
+        setThreads([]); setLoaded(false); setError(null); setLoading(false);
+        setPublishedLease(lease);
         return () => {
             mountedRef.current = false;
             requestRef.current?.abort();
+            requestRef.current = null;
         };
-    }, []);
+    }, [lease]);
 
-    const read = useCallback(async (silent: boolean) => {
-        if (!mountedRef.current || (silent && (requestRef.current || consecutiveFailuresRef.current >= MAX_CONSECUTIVE_FAILURES))) return false;
+    const read = useCallback(async (silent: boolean, pollSignal?: AbortSignal) => {
+        const scope = lease.getScope();
+        if (!scope || !isScopeCurrent() || pollSignal?.aborted || !mountedRef.current || (silent && (requestRef.current || consecutiveFailuresRef.current >= MAX_CONSECUTIVE_FAILURES))) return false;
         requestRef.current?.abort();
         const request = new AbortController();
         requestRef.current = request;
+        const abortFromPoll = () => {
+            request.abort();
+            if (requestRef.current === request) {
+                requestRef.current = null;
+                if (mountedRef.current && scope.isCurrent()) setLoading(false);
+            }
+        };
+        pollSignal?.addEventListener('abort', abortFromPoll, { once: true });
         if (!silent) {
             setLoading(true);
             setError(null);
             consecutiveFailuresRef.current = 0;
         }
         try {
-            const data = await fetchMessageThreads(request.signal);
-            if (request.signal.aborted) return false;
+            const beforeFetch = () => {
+                scope.beforeFetch();
+                if (request.signal.aborted || requestRef.current !== request || !isScopeCurrent()) {
+                    throw Object.assign(new Error('Inbox changed'), { name: 'AbortError' });
+                }
+            };
+            const data = await fetchMessageThreads(request.signal, beforeFetch, scope.owner);
+            beforeFetch();
             const next = Array.isArray(data)
                 ? withoutBlockedThreads(data.filter((thread) => !hiddenThreadIdsRef.current.has(thread.id)))
                 : [];
@@ -92,47 +138,59 @@ export function useThreads(enabled: boolean = true, pollEnabled: boolean = true)
             consecutiveFailuresRef.current = 0;
             return changed;
         } catch (e: unknown) {
-            if (!request.signal.aborted) {
-                consecutiveFailuresRef.current = isAccessDenied(e) ? consecutiveFailuresRef.current + 1 : 0;
-                if (!silent) {
+            if (!request.signal.aborted && scope.isCurrent() && requestRef.current === request) {
+                const denied = isAccessDenied(e) || isExpectedOwnerMismatch(e);
+                if (denied) {
+                    refusedLease.current = lease;
+                    gate?.deny();
+                    setDeniedLease(lease);
+                    lastThreads.current = [];
+                    setThreads([]);
+                    setError(i18nT('errorsStatic:api.messages.threadUnavailable'));
+                }
+                consecutiveFailuresRef.current = denied ? consecutiveFailuresRef.current + 1 : 0;
+                if (!silent && !denied) {
                     devError('useThreads load error:', e);
                     setError(getErrorMessage(e, i18nT('messages:hooks.useMessages.oshibka_zagruzki_soobscheniy_b3faeb10')));
                 }
             }
             return false;
         } finally {
-            if (!request.signal.aborted) {
+            pollSignal?.removeEventListener('abort', abortFromPoll);
+            if (!request.signal.aborted && scope.isCurrent() && requestRef.current === request) {
                 requestRef.current = null;
                 setLoading(false);
                 setLoaded(true);
             }
         }
-    }, []);
+    }, [lease, isScopeCurrent, gate]);
 
-    const poll = useCallback((resuming: boolean) => {
+    const poll = useCallback((resuming: boolean, signal: AbortSignal) => {
         if (resuming) consecutiveFailuresRef.current = 0;
-        return read(!(resuming && requestRef.current));
+        return read(!(resuming && requestRef.current), signal);
     }, [read]);
-    const restartPolling = useMessagePolling(enabled && pollEnabled, poll, THREADS_POLL_INTERVAL, 120_000);
+    const restartPolling = useMessagePolling(isScopeCurrent() && pollEnabled, poll, THREADS_POLL_INTERVAL, 120_000);
     const load = useCallback(async () => {
         restartPolling();
         await read(false);
     }, [read, restartPolling]);
 
-    useEffect(() => { if (enabled) void load(); }, [enabled, load]);
+    useEffect(() => { if (isScopeCurrent()) void load(); }, [isScopeCurrent, load]);
 
     useEffect(() => subscribeAuthorBlock((_authorId, blocked) => {
-        if (!mountedRef.current) return;
+        if (!mountedRef.current || !isScopeCurrent()) return;
         if (blocked) setThreads((prev) => withoutBlockedThreads(prev));
-        else if (enabled) void load();
-    }), [enabled, load]);
+        else void load();
+    }), [isScopeCurrent, load]);
 
     const setThreadUnreadCount = useCallback((threadId: number, unreadCount: number) => {
-        setThreads((prev) => prev.map((t) => (t.id === threadId ? { ...t, unread_count: unreadCount } : t)));
-    }, []);
+        if (isScopeCurrent()) setThreads((prev) => prev.map((t) => (t.id === threadId ? { ...t, unread_count: unreadCount } : t)));
+    }, [isScopeCurrent]);
 
     const optimisticRemove = useCallback((threadId: number) => {
-        hiddenThreadIdsRef.current.add(threadId);
+        if (!isScopeCurrent()) return () => {};
+        const hidden = hiddenThreadIdsRef.current;
+        hidden.add(threadId);
         const snapshot: { removed: MessageThread | null; index: number } = { removed: null, index: -1 };
         setThreads((prev) => {
             const index = prev.findIndex((thread) => thread.id === threadId);
@@ -143,7 +201,8 @@ export function useThreads(enabled: boolean = true, pollEnabled: boolean = true)
         });
 
         return () => {
-            hiddenThreadIdsRef.current.delete(threadId);
+            if (!isScopeCurrent() || hiddenThreadIdsRef.current !== hidden) return;
+            hidden.delete(threadId);
             const { removed, index } = snapshot;
             if (!removed) return;
             setThreads((prev) => {
@@ -153,9 +212,13 @@ export function useThreads(enabled: boolean = true, pollEnabled: boolean = true)
                 return next;
             });
         };
-    }, []);
+    }, [isScopeCurrent]);
 
-    return { threads, loading, loaded, error, refresh: load, setThreadUnreadCount, optimisticRemove };
+    const scopeReady = enabled && Boolean(lease.getScope()) && publishedLease === lease && (!gate || gate.isCurrent());
+    const accessDenied = deniedLease === lease;
+    return { threads: scopeReady && !accessDenied ? threads : [], loading: scopeReady && loading,
+        loaded: scopeReady && loaded, error: scopeReady ? error : null, accessDenied, scopeReady,
+        isScopeCurrent, refresh: load, setThreadUnreadCount, optimisticRemove };
 }
 
 // ---- useThreadMessages ----
@@ -171,6 +234,8 @@ interface ThreadMessageSession {
     legacy: boolean;
     legacyHead: Message[];
     failures: number;
+    failedMode: 'refresh' | 'more' | null;
+    ownerMismatch: boolean;
     hidden: Set<number>;
     request: { controller: AbortController; mode: ThreadMessageLoadMode } | null;
 }
@@ -187,23 +252,27 @@ export function useThreadMessages(
     threadId: number | null,
     pollEnabled: boolean = true,
     ownerId: string | null = null,
+    gate?: DialogReadGate,
 ) {
     const [messages, setMessages] = useState<Message[]>([]);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [accessDenied, setAccessDenied] = useState(false);
     const [hasMore, setHasMore] = useState(true);
     const displayed = useRef(messages);
     useLayoutEffect(() => { displayed.current = messages; }, [messages]);
     const sessionRef = useRef<ThreadMessageSession | null>(null);
+    const viewLease = useCommittedSettingsOwnerScope(ownerId, JSON.stringify([threadId, ownerId]));
 
     const getSession = useCallback(() => {
         const session = sessionRef.current;
-        return session?.threadId === threadId && session.ownerId === ownerId ? session : null;
-    }, [threadId, ownerId]);
+        return (!gate || gate.isCurrent()) && viewLease.getScope() && session?.threadId === threadId && session.ownerId === ownerId ? session : null;
+    }, [threadId, ownerId, viewLease, gate]);
 
     const load = useCallback(async (mode: ThreadMessageLoadMode, rebootstrap = false, pollSignal?: AbortSignal) => {
         const session = getSession();
-        if (!session || session.threadId == null || session.threadId < 0) return false;
+        const scope = viewLease.getScope();
+        if (!scope || !session || session.ownerMismatch || session.threadId == null || session.threadId < 0) return false;
         if (mode === 'more' && (!session.hasMore || (!session.cursor && session.page === 1))) return false;
         if (mode === 'poll' && session.failures >= MAX_CONSECUTIVE_FAILURES) return false;
         const selectedId = session.threadId;
@@ -214,7 +283,11 @@ export function useThreadMessages(
         const request = { controller: new AbortController(), mode };
         session.request = request;
         const signal = request.controller.signal;
-        const isCurrent = () => getSession() === session && session.request === request;
+        const isCurrent = () => viewLease.getScope() === scope && !signal.aborted && getSession() === session && session.request === request;
+        const beforeFetch = () => {
+            scope.beforeFetch();
+            if (!isCurrent()) throw Object.assign(new Error('Message history view changed'), { name: 'AbortError' });
+        };
         const clearSnapshot = () => {
             session.cursor = null;
             session.page = 1;
@@ -241,7 +314,7 @@ export function useThreadMessages(
                 const cursor = session.cursor;
                 let delta;
                 try {
-                    delta = await fetchMessageChanges(selectedId, cursor, signal);
+                    delta = await fetchMessageChanges(selectedId, cursor, signal, beforeFetch, scope.owner);
                 } catch (e) {
                     if (!isCurrent()) return;
                     // The old DRF router resolves "changes" as a detail route with DELETE only.
@@ -251,6 +324,7 @@ export function useThreadMessages(
                     }
                     const invalidCursor = e instanceof ApiError && e.status === 400 &&
                         e.data != null && typeof e.data === 'object' && 'cursor' in e.data;
+                    if (isExpectedOwnerMismatch(e)) throw e;
                     if (cursor !== null && e instanceof ApiError && (e.status === 409 || invalidCursor)) {
                         clearSnapshot();
                         historyInvalidated = true;
@@ -291,7 +365,7 @@ export function useThreadMessages(
                 const known = mode === 'more' ? new Set(displayed.current.map((m) => m.id)) : null;
                 do {
                     const page = mode === 'more' ? session.page : 1;
-                    const data = await fetchMessages(selectedId, page, MESSAGE_PAGE_SIZE, signal).catch((e) => {
+                    const data = await fetchMessages(selectedId, page, MESSAGE_PAGE_SIZE, signal, beforeFetch, scope.owner).catch((e) => {
                         // DRF also returns 404 when a deletion removes the last numbered page.
                         if (mode === 'more' && !session.legacy && e instanceof ApiError && e.status === 404) return null;
                         throw e;
@@ -326,14 +400,24 @@ export function useThreadMessages(
                 } while (session.hasMore);
             }
             session.failures = 0;
-            setError(null);
+            setAccessDenied(false);
+            if (mode !== 'poll' || session.failedMode !== 'more') {
+                session.failedMode = null;
+                setError(null);
+            }
             return changed;
         } catch (e) {
             if (!isCurrent()) return false;
-            const denied = isAccessDenied(e);
-            if (denied) clearSnapshot();
+            const mismatch = isExpectedOwnerMismatch(e);
+            const denied = mismatch || isAccessDenied(e);
+            if (mismatch) { session.ownerMismatch = true; gate?.deny(); }
+            if (denied) {
+                clearSnapshot();
+                setAccessDenied(true);
+            }
             session.failures = denied ? session.failures + 1 : 0;
             if (mode !== 'poll' || denied) {
+                session.failedMode = mode === 'more' && !denied ? 'more' : 'refresh';
                 devError('useThreadMessages load error:', e);
                 setError(getErrorMessage(e, i18nT('messages:hooks.useMessages.oshibka_zagruzki_soobscheniy_b3faeb10')));
             }
@@ -344,23 +428,24 @@ export function useThreadMessages(
                 if (mode !== 'poll') setLoading(false);
             }
         }
-    }, [getSession]);
+    }, [getSession, viewLease, gate]);
 
     useLayoutEffect(() => {
         const session: ThreadMessageSession = {
             threadId, ownerId, page: 1, hasMore: true, cursor: null, legacy: false, legacyHead: [],
-            hidden: new Set(), failures: 0, request: null,
+            hidden: new Set(), failures: 0, failedMode: null, ownerMismatch: false, request: null,
         };
         sessionRef.current = session;
         setMessages([]);
         setError(null);
+        setAccessDenied(false);
         setHasMore(true);
-        setLoading(threadId != null && threadId >= 0);
+        setLoading(Boolean(viewLease.getScope()) && threadId != null && threadId >= 0);
         return () => {
             sessionRef.current = null;
             session.request?.controller.abort();
         };
-    }, [threadId, ownerId]);
+    }, [threadId, ownerId, viewLease]);
 
     useEffect(() => { void load('refresh'); }, [load]);
 
@@ -413,7 +498,18 @@ export function useThreadMessages(
         };
     }, [getSession]);
 
-    return { messages, loading, error, hasMore, loadMore: () => load('more'), refresh, optimisticRemove };
+    const retryHistory = useCallback(async () => {
+        const session = getSession();
+        if (!session) return;
+        restartPolling();
+        await load(session.failedMode === 'more' && session.hasMore ? 'more' : 'refresh');
+    }, [getSession, load, restartPolling]);
+
+    const visible = Boolean(viewLease.getScope()) && (!gate || gate.isCurrent());
+    return { messages: visible ? messages : [], loading: visible && loading, error, accessDenied, hasMore: visible && hasMore, loadMore: () => {
+        if (getSession()?.failedMode !== 'more') return load('more');
+        return undefined;
+    }, refresh, retryHistory, optimisticRemove };
 }
 
 // ---- useSendMessage ----
@@ -587,17 +683,32 @@ export function useThreadByUser(userId: number | null) {
 
 // ---- useMarkThreadRead ----
 
-export function useMarkThreadRead() {
+export function useMarkThreadRead(gate?: DialogReadGate) {
+    const owner = useQueryOwner();
+    const lease = useCommittedSettingsOwnerScope(owner, 'direct-mark-read');
+    const refusedLease = useRef<typeof lease | null>(null);
+    const [deniedLease, setDeniedLease] = useState<typeof lease | null>(null);
+    const isScopeCurrent = useCallback(() => Boolean(lease.getScope()) && refusedLease.current !== lease && (!gate || gate.isCurrent()), [lease, gate]);
     const mark = useCallback(async (threadId: number) => {
-        if (threadId < 0) return;
+        const scope = lease.getScope();
+        if (threadId < 0 || !scope || !isScopeCurrent()) return;
+        const beforeFetch = () => {
+            scope.beforeFetch();
+            if (!isScopeCurrent()) throw Object.assign(new Error('Dialog access changed'), { name: 'AbortError' });
+        };
         try {
-            await markThreadRead(threadId);
+            await markThreadRead(threadId, undefined, beforeFetch, scope.owner);
         } catch (e: unknown) {
-            devError('useMarkThreadRead error:', e);
+            if (!scope.isCurrent()) return;
+            if (isExpectedOwnerMismatch(e) || isAccessDenied(e)) {
+                refusedLease.current = lease;
+                gate?.deny();
+                setDeniedLease(lease);
+            } else if (isScopeCurrent()) devError('useMarkThreadRead error:', e);
         }
-    }, []);
+    }, [lease, isScopeCurrent, gate]);
 
-    return { mark };
+    return { mark, isScopeCurrent, scopeReady: Boolean(lease.getScope()), accessDenied: deniedLease === lease };
 }
 
 // ---- useUnreadCount ----

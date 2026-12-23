@@ -1,5 +1,8 @@
 import { useEffect } from 'react';
 import { Platform } from 'react-native';
+import { DEFAULT_RADIUS_KM } from '@/constants/mapDefaults';
+import { parseMapRadiusInput } from '@/utils/mapRadiusInput';
+export { MAX_MAP_URL_RADIUS_KM } from '@/utils/mapRadiusInput';
 
 /**
  * #3567: условия карты в адресе /map — ссылка воспроизводит ту же выдачу.
@@ -36,9 +39,30 @@ const firstValue = (value: string | string[] | null | undefined): string =>
 const readParam = (params: ParamsLike, key: string): string =>
   params instanceof URLSearchParams ? params.get(key) ?? '' : firstValue(params[key]);
 
+/** Accept only an explicit, bounded decimal integer; retain legitimate expanded radii. */
+export const normalizeMapUrlRadius = (raw: string): string => {
+  return parseMapRadiusInput(raw) ?? String(DEFAULT_RADIUS_KM);
+};
+
+/** Repair only the current matching map entry, without creating browser history. */
+export function repairMapUrlRadius(raw: string): void {
+  if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+  const url = new URL(window.location.href);
+  if (!isMapUrlSyncPath(url.pathname) || url.searchParams.get('radius') !== raw) return;
+  const corrected = normalizeMapUrlRadius(raw);
+  if (corrected === raw && url.searchParams.getAll('radius').length === 1) return;
+  url.searchParams.set('radius', corrected);
+  try {
+    window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+  } catch {
+    // Restricted history must not prevent the already normalized filter from loading.
+  }
+}
+
 /** Условия карты из query: `URLSearchParams` (web) или параметры роутера. */
 export function readMapUrlState(params: ParamsLike): MapUrlState {
-  const radius = readParam(params, 'radius').trim();
+  const radiusPresent = params instanceof URLSearchParams ? params.has('radius') : params.radius !== undefined;
+  const radius = radiusPresent ? normalizeMapUrlRadius(readParam(params, 'radius')) : undefined;
   const search = readParam(params, 'search').trim().slice(0, MAX_SEARCH_LENGTH);
   const categories = readParam(params, 'categories')
     .split(',')
@@ -100,7 +124,7 @@ export function applyMapStateToSearchParams(
   state: { radius: string; searchQuery?: string; categoryTravelAddress: readonly string[] },
   dictionary: readonly { id: string | number; name: string }[] = [],
 ): boolean {
-  const radius = String(state.radius ?? '').trim();
+  const radius = normalizeMapUrlRadius(String(state.radius ?? ''));
   let changed = setOrDelete(params, 'radius', radius);
   changed = setOrDelete(params, 'search', String(state.searchQuery ?? '').trim().slice(0, MAX_SEARCH_LENGTH)) || changed;
   changed = setOrDelete(params, 'categories', categoryTokensForUrl(state.categoryTravelAddress, dictionary).join(',')) || changed;

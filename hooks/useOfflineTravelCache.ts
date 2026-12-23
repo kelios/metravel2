@@ -18,14 +18,20 @@ export async function cacheTravelOffline(id: number | string, data: unknown) {
   if (!id || !data || typeof data !== 'object') return;
   const travel = data as Travel;
   const sourceId = travel.id ?? travel.slug ?? id;
-  const { offlineCatalog } = await import('@/services/offline/offlineCatalog');
-  const existing = await offlineCatalog.get(`travel:${String(sourceId).trim()}`);
+  try {
+    const { offlineCatalog } = await import('@/services/offline/offlineCatalog');
+    const existing = await offlineCatalog.get(`travel:${String(sourceId).trim()}`);
 
-  // Opening a detail screen refreshes the lightweight "recent" fallback in
-  // the background. It must never replace a user-pinned package (and its
-  // downloaded photos) with the text-only recent snapshot.
-  if (existing?.pinned && existing.status === 'ready') return;
+    // Opening a detail screen refreshes the lightweight "recent" fallback in
+    // the background. It must never replace a user-pinned package (and its
+    // downloaded photos) with the text-only recent snapshot.
+    if (existing?.pinned && existing.status === 'ready') return;
 
-  const { saveTravelOffline } = await loadTravelOfflineAdapter();
-  await saveTravelOffline(travel, { routeParam: id });
+    const { saveTravelOffline } = await loadTravelOfflineAdapter();
+    await saveTravelOffline(travel, { routeParam: id });
+  } catch {
+    // Recent browsing is optional; a failed disk transaction must not reject
+    // the already displayed live article. Explicit pinned saves remain strict.
+    if (__DEV__) console.warn('Recent travel cache unavailable');
+  }
 }

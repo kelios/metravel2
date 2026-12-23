@@ -18,6 +18,7 @@ import {
   ROUTE_NAVIGATORS,
   buildGpx,
   buildNavigatorUrl,
+  getNavigatorStopCoverage,
   saveRouteExportFile,
   type NavigatorDescriptor,
   type TravelMode,
@@ -28,10 +29,12 @@ import { trackRouteExported } from '@/utils/tripAnalytics';
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme';
 import RoutingStatus, { ROUTING_DIRECT_LINE } from '@/components/MapPage/RoutingStatus';
 import { translate as i18nT } from '@/i18n'
+import { formatInteger } from '@/i18n/format'
 import { routingStateHint, routingStateRetryable } from './tripPlanFormatting';
 import TripRoutePreviewEngines from './TripRoutePreviewEngines';
 import TripPlanPrintButton from './print/TripPlanPrintButton';
 import { useTripRouteExportTrip } from './useTripRouteExportTrip';
+import TripDayExport from './TripDayExport';
 
 
 interface Props {
@@ -152,6 +155,8 @@ function TripRouteExportMenu({ trip }: Props) {
         originalFiles={trip.isOwner ? routeFilesQuery.data : undefined}
       />
 
+      <TripDayExport key={trip.id} trip={displayTrip}/>
+
       {!isWeb ? (
         <Text style={styles.hint} testID="trip-route-export-native-import-hint">
           {i18nT('trips:components.trips.planning.TripRouteExportMenu.dlya_garmin_connect_i_komoot_snachala_otkroe_2647f7ca')}</Text>
@@ -159,18 +164,26 @@ function TripRouteExportMenu({ trip }: Props) {
 
       <Text style={styles.label}>{i18nT('trips:components.trips.planning.TripRouteExportMenu.otkryt_v_navigatore_8d026e76')}</Text>
       <View style={styles.row}>
-        {ROUTE_NAVIGATORS.map((descriptor) => (
-          <Button
+        {ROUTE_NAVIGATORS.map((descriptor) => {
+          const omitted = descriptor.kind === 'deeplink' ? getNavigatorStopCoverage(descriptor.id, input).omitted : 0;
+          const label = omitted ? i18nT('sharedStatic:routeNavigator.omitted', { provider: descriptor.label, value: formatInteger(omitted) }) : descriptor.label;
+          return <Button
             key={descriptor.id}
-            label={descriptor.label}
+            label={label}
+            labelNumberOfLines={2}
             onPress={() => void handleNavigator(descriptor)}
             variant="outline"
             disabled={disabled || exportingAction !== null}
             loading={exportingAction === descriptor.id}
             testID={`trip-route-export-${descriptor.id}`}
-          />
-        ))}
+          />;
+        })}
       </View>
+      {!disabled && ROUTE_NAVIGATORS.some(item => item.kind === 'deeplink' && getNavigatorStopCoverage(item.id, input).omitted > 0) ?
+        <View>
+          <Text style={styles.hint}>{i18nT('sharedStatic:routeNavigator.providerMayLimit')}</Text>
+          <Text style={styles.hint}>{i18nT('sharedStatic:routeNavigator.fullGpxHint')}</Text>
+        </View> : null}
 
       {/* #2068: печать плана по дням; та же поездка с разрешённой геометрией,
           что у GPX/KML, иначе карты дней рисовались бы по прямой. */}

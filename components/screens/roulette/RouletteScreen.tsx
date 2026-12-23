@@ -58,6 +58,7 @@ type CompassDialProps = {
   wrapStyle: object;
   buttonStyle: object;
   iconSize: number;
+  disabled?: boolean;
 };
 
 const CompassDial = memo(function CompassDial({
@@ -69,7 +70,7 @@ const CompassDial = memo(function CompassDial({
   onPress,
   wrapStyle,
   buttonStyle,
-  iconSize,
+  iconSize, disabled = false,
 }: CompassDialProps) {
   return (
     <View style={styles.rouletteCompassGroup}>
@@ -80,6 +81,8 @@ const CompassDial = memo(function CompassDial({
       <Pressable
         style={buttonStyle}
         onPress={onPress}
+        disabled={disabled}
+        accessibilityState={{ disabled }}
         accessibilityLabel={spinning ? i18nT('shared:app.tabs.roulette.podbiraem_marshruty_631ed3d1') : i18nT('shared:app.tabs.roulette.krutit_ruletku_1e997580')}
         accessibilityRole="button"
       >
@@ -207,6 +210,8 @@ export default function RouletteScreen() {
     noRollResult,
     resultLimit,
     confirmedCount,
+    unseenMode, toggleUnseenMode, resetUnseen, unseenRemaining, unseenSeenCount,
+    unseenCap, unseenExhausted, unseenBlocked, unseenError,
     activeFiltersCount,
     totalCount,
     resultsLoading,
@@ -276,9 +281,9 @@ export default function RouletteScreen() {
   const compassSubtitle = result.length > 0 ? i18nT('shared:app.tabs.roulette.esche_raz_c110bab5') : i18nT('shared:app.tabs.roulette.nazhmi_25dc94f5');
   const resultRevision = result.map((item) => item.id).join(',');
 
-  const visiblePoolCount = Platform.OS === 'web' ? confirmedCount : totalCount;
+  const visiblePoolCount = unseenMode ? undefined : Platform.OS === 'web' ? confirmedCount : totalCount;
   const heroCount = result.length || resultLimit || MAX_RESULTS;
-  const heroSubtitle = Platform.OS !== 'web'
+  const heroSubtitle = unseenMode ? i18nT('sharedStatic:app.tabs.roulette.unseen_session_help') : Platform.OS !== 'web'
     ? isMobile
       ? i18nT('shared:app.tabs.roulette.nazhmi_kompas_pokazhem_3_marshruta_f763a524')
       : i18nT('shared:app.tabs.roulette.nazhmi_kompas_pokazhem_3_sluchaynyh_marshrut_51d75c58')
@@ -343,6 +348,37 @@ export default function RouletteScreen() {
             </View>
           </View>
 
+          <View style={styles.heroTextBlock}>
+            <Pressable
+              testID="roulette-unseen-toggle"
+              accessibilityRole="switch"
+              accessibilityState={{ checked: unseenMode }}
+              onPress={toggleUnseenMode}
+              style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8 }}
+            >
+              <Feather name={unseenMode ? 'check-square' : 'square'} size={20} color={colors.primaryDark} />
+              <Text style={styles.poolHint}>{i18nT('sharedStatic:app.tabs.roulette.unseen_mode')}</Text>
+            </Pressable>
+            {unseenMode && <>
+              <Text style={styles.poolHint} testID="roulette-unseen-count" accessibilityLiveRegion="polite">
+                {i18nT('sharedStatic:app.tabs.roulette.unseen_seen_count', { count: unseenSeenCount })}
+                {unseenRemaining !== null ? ' · ' + i18nT('sharedStatic:app.tabs.roulette.unseen_remaining_count', { count: unseenRemaining }) : ''}
+              </Text>
+              {unseenError && <Text style={styles.poolHint} accessibilityLiveRegion="polite">
+                {i18nT(unseenError === 'session_changed' ? 'sharedStatic:app.tabs.roulette.unseen_session_changed' :
+                  unseenError === 'pool_changed' ? 'sharedStatic:app.tabs.roulette.unseen_pool_changed' : 'sharedStatic:app.tabs.roulette.unseen_unavailable')}
+              </Text>}
+              {unseenExhausted && <Text style={styles.poolHint} accessibilityLiveRegion="polite">
+                {i18nT('sharedStatic:app.tabs.roulette.unseen_exhausted')}
+              </Text>}
+              {unseenCap && <Text style={styles.poolHint} accessibilityLiveRegion="polite">
+                {i18nT('sharedStatic:app.tabs.roulette.unseen_cap')}
+              </Text>}
+              <UIButton label={i18nT('sharedStatic:app.tabs.roulette.unseen_reset')} onPress={resetUnseen}
+                disabled={unseenSeenCount === 0 && !unseenError && unseenRemaining === null && !spinning} />
+            </>}
+          </View>
+
           {isMobile && (
             <View style={[styles.topBar, styles.topBarMobile]}>
               <View style={styles.mobileTopRow}>
@@ -377,7 +413,7 @@ export default function RouletteScreen() {
                     <UIButton
                       label={spinning ? i18nT('shared:app.tabs.roulette.podbiraem_b82c6db6') : i18nT('shared:app.tabs.roulette.esche_a5b57985')}
                       onPress={handleSpin}
-                      disabled={showLoading}
+                      disabled={showLoading || unseenBlocked || spinning}
                     />
                   </View>
                 )}
@@ -443,6 +479,7 @@ export default function RouletteScreen() {
                       rotate={compassRotate}
                       subtitle={compassSubtitle}
                       onPress={handleSpin}
+                      disabled={unseenBlocked}
                       wrapStyle={styles.rouletteCompassWrap}
                       buttonStyle={styles.rouletteCompassButton}
                       iconSize={22}
@@ -536,6 +573,7 @@ export default function RouletteScreen() {
                           rotate={compassRotate}
                           subtitle={i18nT('shared:app.tabs.roulette.nazhmi_25dc94f5')}
                           onPress={handleSpin}
+                          disabled={unseenBlocked}
                           wrapStyle={styles.mobileRouletteCompassWrap}
                           buttonStyle={styles.mobileRouletteCompassButton}
                           iconSize={20}

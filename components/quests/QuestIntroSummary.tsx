@@ -6,6 +6,7 @@ import { useThemedColors } from '@/hooks/useTheme'
 import { useTranslation } from '@/i18n/LocaleProvider'
 import { formatDistanceMeters, ROUTE_DISTANCE_FORMAT } from '@/utils/distanceCalculator'
 import { formatTravelTime } from '@/utils/travelTime'
+import { getQuestAgeBadgeLabel, getQuestAgeCategory } from '@/utils/questAudience'
 import type { QuestRouteGeometryState } from './useQuestRouteGeometry'
 
 export type QuestIntroSummaryProps = {
@@ -16,6 +17,7 @@ export type QuestIntroSummaryProps = {
   routeComplete: boolean
   route: QuestRouteGeometryState
   pointsCount: number
+  tags?: string[]
   /** #3822: территория по билету — оффер не обещает «Бесплатно», сам квест остаётся бесплатным. */
   ticketRequired?: boolean
   /**
@@ -26,7 +28,7 @@ export type QuestIntroSummaryProps = {
   walkMeters?: number | null
 }
 
-export default function QuestIntroSummary({ durationMin, difficulty, metaLoading, routeLoading, routeComplete, route, pointsCount, ticketRequired = false, distanceMode = 'routed', walkMeters = null }: QuestIntroSummaryProps) {
+export default function QuestIntroSummary({ durationMin, difficulty, metaLoading, routeLoading, routeComplete, route, pointsCount, tags, ticketRequired = false, distanceMode = 'routed', walkMeters = null }: QuestIntroSummaryProps) {
   const { t } = useTranslation()
   const colors = useThemedColors()
   const styles = useMemo(() => StyleSheet.create({
@@ -69,9 +71,11 @@ export default function QuestIntroSummary({ durationMin, difficulty, metaLoading
   const offer = hasDuration
     ? t(ticketRequired ? 'quests:components.quests.QuestIntroSummary.offerTicket' : 'quests:components.quests.QuestIntroSummary.offer', { points, duration: formatTravelTime(durationMin) })
     : t(ticketRequired ? 'quests:components.quests.QuestIntroSummary.offerTicketNoDuration' : 'quests:components.quests.QuestIntroSummary.offerNoDuration', { points })
+  const age = getQuestAgeBadgeLabel(getQuestAgeCategory(tags))
   const fields = [
     { label: t('quests:components.quests.QuestIntroSummary.difficulty'), value: difficultyText ?? (metaLoading ? loading : unavailable) },
     { label: distanceLabel, value: distance },
+    ...(age ? [{ label: t('common:questMeta.recommendedAge'), value: age }] : []),
   ]
   return <View style={styles.row} testID="quest-intro-summary">
     <View style={styles.lead}>
@@ -80,5 +84,17 @@ export default function QuestIntroSummary({ durationMin, difficulty, metaLoading
       <Text style={styles.selfGuided} testID="quest-intro-self-guided">{t('quests:components.quests.QuestIntroSummary.selfGuided')}</Text>
     </View>
     {fields.map(({ label, value }) => <View key={label} style={styles.item}><Text style={styles.label}>{label}</Text><Text style={styles.value}>{value}</Text></View>)}
+  </View>
+}
+
+/** Native's existing compact intro has no full web summary; retain age alone. */
+export function QuestIntroAge({ tags }: { tags?: string[] }) {
+  const { t } = useTranslation()
+  const colors = useThemedColors()
+  const age = getQuestAgeBadgeLabel(getQuestAgeCategory(tags))
+  if (!age) return null
+  return <View testID="quest-intro-native-age" style={{ gap: DESIGN_TOKENS.spacing.xxs, marginBottom: DESIGN_TOKENS.spacing.sm }}>
+    <Text style={{ color: colors.textMuted, fontSize: 12 }}>{t('common:questMeta.recommendedAge')}</Text>
+    <Text style={{ color: colors.text, fontSize: 14, fontWeight: '600' }}>{age}</Text>
   </View>
 }

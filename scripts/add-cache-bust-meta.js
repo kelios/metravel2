@@ -88,6 +88,9 @@ function processDirectory(dir, processedInodes = new Set(), root = dir) {
       const subResults = processDirectory(fullPath, processedInodes, root);
       results.push(...subResults);
     } else if (stats.isFile() && entry.endsWith('.html')) {
+      // #4518/#5368: only this separately hash-pinned receiver keeps all its
+      // exact source bytes. Its no-store policy comes from the isolated edge.
+      if (path.relative(root, fullPath) === path.join('map-share-v2', 'receiver.html')) continue;
       // SSG writes flat and directory-index routes as hardlinks. Mutate their
       // shared bytes once, while still reporting every successful route path.
       // Keep failed attempts uncached so another alias retains its old retry.

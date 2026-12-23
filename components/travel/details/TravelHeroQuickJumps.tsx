@@ -4,13 +4,14 @@ import Feather from '@expo/vector-icons/Feather'
 
 import EdgeFadeScrollRow from '@/components/ui/EdgeFadeScrollRow'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
-import { webDataSetProps } from '@/utils/webProps'
+import { webAccessibilityProps, webDataSetProps, webViewKeyboardProps } from '@/utils/webProps'
 import { useThemedColors } from '@/hooks/useTheme'
 import { getActiveHeroQuickJumpKey } from './hooks/useTravelHeroExtrasModel'
 import type { TravelSectionLink } from '@/components/travel/sectionLinks'
 
 import { useTravelDetailsHeroStyles } from './TravelDetailsHeroStyles'
 import { translate as i18nT } from '@/i18n'
+import { focusQuickJumpTarget } from './quickJumpFocus'
 
 
 const TOUCH_TAP_MAX_MOVE = 12
@@ -73,6 +74,7 @@ export function TravelHeroQuickJumps({
       key={link.key}
       link={link}
       isPrimary={link.key === activeOrDefault}
+      isCurrent={link.key === activeKey}
       onQuickJump={onQuickJump}
       isMobile={isMobile}
     />
@@ -104,11 +106,13 @@ export function TravelHeroQuickJumps({
 const QuickJumpChip = React.memo(function QuickJumpChip({
   link,
   isPrimary,
+  isCurrent,
   onQuickJump,
   isMobile,
 }: {
   link: TravelSectionLink
   isPrimary: boolean
+  isCurrent: boolean
   onQuickJump: (key: string) => void
   isMobile: boolean
 }) {
@@ -117,12 +121,16 @@ const QuickJumpChip = React.memo(function QuickJumpChip({
   const label = ACTION_LABELS[link.key] ?? link.label
   const touchStartRef = React.useRef<{ x: number; y: number } | null>(null)
   const lastTriggerAtRef = React.useRef(0)
+  const cancelFocusRef = React.useRef<(() => void) | undefined>(undefined)
+  React.useEffect(() => () => cancelFocusRef.current?.(), [])
 
-  const triggerQuickJump = useCallback(() => {
+  const triggerQuickJump = useCallback((keyboard = false) => {
     const now = Date.now()
     if (now - lastTriggerAtRef.current < DUPLICATE_PRESS_GUARD_MS) return
     lastTriggerAtRef.current = now
     onQuickJump(link.key)
+    cancelFocusRef.current?.()
+    if (Platform.OS === 'web' && keyboard) cancelFocusRef.current = focusQuickJumpTarget(link.key)
   }, [link.key, onQuickJump])
 
   const readTouchPoint = useCallback((event: any) => {
@@ -133,9 +141,19 @@ const QuickJumpChip = React.memo(function QuickJumpChip({
     return { x, y }
   }, [])
 
-  const handlePress = useCallback(() => {
-    triggerQuickJump()
+  const handlePress = useCallback((event: any) => {
+    const native = event?.nativeEvent
+    triggerQuickJump(Platform.OS === 'web' && (native?.detail === 0 || native?.key === 'Enter' || native?.key === ' '))
   }, [triggerQuickJump])
+
+  const webKeyProps = Platform.OS === 'web' ? {
+    ...webAccessibilityProps({ 'aria-current': isCurrent ? 'location' : undefined }),
+    ...webViewKeyboardProps({ onKeyDown: (event) => {
+      if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return
+      event.preventDefault()
+      if (!event.repeat) triggerQuickJump(true)
+    } }),
+  } : {}
 
   const handleTouchStart = useCallback((event: any) => {
     touchStartRef.current = readTouchPoint(event)
@@ -159,6 +177,7 @@ const QuickJumpChip = React.memo(function QuickJumpChip({
   return (
     <Pressable
       onPress={handlePress}
+      {...webKeyProps}
       onTouchStart={Platform.OS === 'web' ? undefined : handleTouchStart}
       onTouchEnd={Platform.OS === 'web' ? undefined : handleTouchEnd}
       testID={`travel-quick-jump-${link.key}`}

@@ -20,6 +20,7 @@ import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { useThemedColors } from '@/hooks/useTheme';
 import { makeContentRef } from '@/types/contentSafety';
 import { translate as i18nT } from '@/i18n'
+import type { SupportedLocale } from '@/i18n/config';
 
 
 interface FullscreenGalleryProps {
@@ -36,6 +37,7 @@ interface FullscreenGalleryProps {
   /** Автор фото для жалобы (#2133); жалоба доступна только у фото с настоящим `id`. */
   safetyAuthorId?: number | string | null;
   authorName?: string | null;
+  authoredLocale?: SupportedLocale;
 }
 
 /** `id` — id фото галереи на бэке; индекс слайда сюда не кладётся. */

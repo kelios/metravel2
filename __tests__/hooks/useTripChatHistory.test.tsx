@@ -1,18 +1,61 @@
 import React from 'react'
-import { act, renderHook, waitFor } from '@testing-library/react-native'
-import { QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react-query'
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react-native/pure'
+import { QueryClient, QueryClientProvider, onlineManager, focusManager } from '@tanstack/react-query'
 import type { TripChatMessage } from '@/api/tripChat'
 import { queryKeys } from '@/api/queryKeys'
 import { captureSettingsOwnerScope } from '@/utils/settingsOwnerScope'
 import { installBlockedAuthorGuard, resetBlockedAuthorStateForTests } from '@/api/blockSensitiveQueries'
 
-const mockAuth = { isAuthenticated: true, userId: '1' as string | null }
+const mockAuth = { authReady: true, isAuthenticated: true, userId: '1' as string | null }
 let mockGeneration = 0
 const mockFetch = jest.fn()
 const mockSend = jest.fn()
+// Inject only the controller's existing clock seam. Global fake timers stall
+// React 19/RNTL14's async act/render scheduler and React Query notifications.
+// The production polling controller itself, focus lifecycle, abort and read
+// implementation all remain real.
+let mockPollClockEnabled = false
+let mockClockNow = 0
+const mockPollTimers = new Map<ReturnType<typeof setTimeout>, { due: number; callback: () => void }>()
+const mockPollClock = {
+  set(callback: () => void, delay: number) {
+    // Real opaque timer handles, cancelled immediately; the synthetic clock
+    // below alone fires their callbacks.
+    const handle = setTimeout(() => {}, 60_000)
+    clearTimeout(handle)
+    mockPollTimers.set(handle, { due: mockClockNow + delay, callback })
+    return handle
+  },
+  clear(handle: ReturnType<typeof setTimeout>) { mockPollTimers.delete(handle) },
+}
+const advancePollClock = async (ms: number) => {
+  const end = mockClockNow + ms
+  await act(async () => {
+    while (true) {
+      const next = [...mockPollTimers.entries()].sort(([, a], [, b]) => a.due - b.due)[0]
+      if (!next || next[1].due > end) break
+      const [handle, timer] = next
+      mockPollTimers.delete(handle)
+      mockClockNow = timer.due
+      timer.callback()
+      // Let the actual async polling controller settle and schedule its next
+      // delay. Deferred network fixtures intentionally stay unresolved.
+      await new Promise<void>(resolve => setImmediate(resolve))
+    }
+    mockClockNow = end
+  })
+}
+jest.mock('@/hooks/messagePollingController', () => {
+  const actual = jest.requireActual('@/hooks/messagePollingController')
+  return {
+    ...actual,
+    createMessagePollingController: (poll: unknown, baseDelay: number, maxDelay: number) =>
+      actual.createMessagePollingController(poll, baseDelay, maxDelay, mockPollClockEnabled ? mockPollClock : undefined),
+  }
+})
 jest.mock('@/stores/authStore', () => ({
   useAuthStore: Object.assign((selector: (state: typeof mockAuth) => unknown) => selector(mockAuth), {
-    getState: () => mockAuth,
+    getState: () => mockAuth, subscribe: () => () => {},
   }),
   getAuthSessionGeneration: () => mockGeneration,
 }))
@@ -42,11 +85,20 @@ beforeEach(() => {
   mockAuth.userId = '1'
   mockAuth.isAuthenticated = true
   mockGeneration = 0
+  mockPollClockEnabled = false
+  mockClockNow = 0
+  mockPollTimers.clear()
   onlineManager.setOnline(true)
   resetBlockedAuthorStateForTests()
   mockFetch.mockImplementation(serverPage)
 })
-afterEach(() => { onlineManager.setOnline(true); resetBlockedAuthorStateForTests() })
+afterEach(async () => {
+  await cleanup()
+  mockPollTimers.clear()
+  focusManager.setFocused(undefined)
+  onlineManager.setOnline(true)
+  resetBlockedAuthorStateForTests()
+})
 
 const ids = (data: Parameters<typeof chronologicalTripChatMessages>[0]) => chronologicalTripChatMessages(data).map(row => row.id)
 
@@ -152,4 +204,94 @@ it('does not replay twenty loaded pages on send or re-entry; newer cursor fills 
   expect(mockFetch.mock.calls[21][1].cursor).toBe('1100')
   expect(ids(second.result.current.history.data)).toEqual(Array.from({ length: 1060 }, (_, i) => i + 51))
   expect(second.result.current.history.hasMoreNewer).toBe(false)
+})
+
+
+it('#4713 polls only an active foreground chat with one bounded newer read, never older-page replay', async () => {
+  mockPollClockEnabled = true
+  focusManager.setFocused(true)
+  const { wrapper } = setup()
+  try {
+    mockFetch.mockResolvedValueOnce([item(8)]).mockResolvedValueOnce([item(9)]).mockResolvedValue([])
+    const { result, unmount } = await renderHook(() => useTripChatMessages(7, true), { wrapper })
+    await waitFor(() => expect(ids(result.current.data)).toEqual([8]))
+    await advancePollClock(9_999)
+    expect(mockFetch).toHaveBeenCalledTimes(1)
+    await advancePollClock(1)
+    await waitFor(() => expect(ids(result.current.data)).toEqual([8, 9]))
+    expect(mockFetch.mock.calls.map(([, opts]) => [opts.direction, opts.cursor, opts.limit]))
+      .toEqual([['desc', undefined, 50], ['asc', '8', 50]])
+    await act(async () => focusManager.setFocused(false))
+    await advancePollClock(120_000)
+    expect(mockFetch).toHaveBeenCalledTimes(2)
+    await act(async () => focusManager.setFocused(true))
+    await waitFor(() => expect(mockFetch).toHaveBeenCalledTimes(3))
+    expect(mockFetch.mock.calls[2][1]).toMatchObject({ direction: 'asc', cursor: '9', limit: 50 })
+    await unmount()
+    await advancePollClock(120_000)
+    expect(mockFetch).toHaveBeenCalledTimes(3)
+  } finally { focusManager.setFocused(undefined) }
+})
+
+it('#4713 aborts a pending poll on route departure and ignores its late rows', async () => {
+  mockPollClockEnabled = true
+  focusManager.setFocused(true)
+  const { wrapper } = setup()
+  try {
+    let settle!: (rows: TripChatMessage[]) => void
+    mockFetch.mockResolvedValueOnce([item(8)])
+      .mockImplementationOnce(() => new Promise<TripChatMessage[]>(resolve => { settle = resolve }))
+    const { result, rerender, unmount } = await renderHook(({ active }) => useTripChatMessages(7, active),
+      { wrapper, initialProps: { active: true } })
+    await waitFor(() => expect(ids(result.current.data)).toEqual([8]))
+    await advancePollClock(10_000)
+    expect(mockFetch).toHaveBeenCalledTimes(2)
+    const options = mockFetch.mock.calls[1][1]
+    await rerender({ active: false })
+    expect(options.signal.aborted).toBe(true)
+    await act(async () => settle([item(9)]))
+    expect(ids(result.current.data)).toEqual([8])
+    await unmount()
+  } finally { focusManager.setFocused(undefined) }
+})
+
+
+it('#4713 rejects a retained old-epoch manual callback and scheduled poll after same-owner ABA', async () => {
+  mockPollClockEnabled = true
+  focusManager.setFocused(true)
+  const { wrapper } = setup()
+  try {
+    mockFetch.mockResolvedValueOnce([item(8)]).mockResolvedValue([item(9)])
+    const { result, unmount } = await renderHook(() => useTripChatMessages(7, true), { wrapper })
+    await waitFor(() => expect(ids(result.current.data)).toEqual([8]))
+    const refresh = result.current.refreshLatest
+    // Owner id is identical after a new verified session, but the committed
+    // view's callback is still the old one (before React commits a new view).
+    mockGeneration++
+    await act(async () => { await refresh() })
+    await advancePollClock(60_000)
+    expect(mockFetch).toHaveBeenCalledTimes(1)
+    expect(ids(result.current.data)).toEqual([8])
+    await unmount()
+  } finally { focusManager.setFocused(undefined) }
+})
+
+it('#4713 rejects late same-owner ABA poll response and obsolete transport guard', async () => {
+  mockPollClockEnabled = true
+  focusManager.setFocused(true)
+  const { wrapper } = setup()
+  try {
+    let settle!: (rows: TripChatMessage[]) => void
+    mockFetch.mockResolvedValueOnce([item(8)]).mockImplementationOnce(() => new Promise<TripChatMessage[]>(resolve => { settle = resolve }))
+    const { result, unmount } = await renderHook(() => useTripChatMessages(7, true), { wrapper })
+    await waitFor(() => expect(ids(result.current.data)).toEqual([8]))
+    await advancePollClock(10_000)
+    expect(mockFetch).toHaveBeenCalledTimes(2)
+    const guard = mockFetch.mock.calls[1][1].beforeFetch
+    mockGeneration++
+    expect(() => guard()).toThrow('Settings owner changed')
+    await act(async () => settle([item(9)]))
+    expect(ids(result.current.data)).toEqual([8])
+    await unmount()
+  } finally { focusManager.setFocused(undefined) }
 })

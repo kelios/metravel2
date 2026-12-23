@@ -16,7 +16,7 @@ module.exports = [
             lng: 11.966790,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'citywalk', 'architecture', 'sculpture', 'urban-symbols', 'culture', 'religion', 'food'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'architecture', 'sculpture', 'urban-symbols', 'culture', 'religion', 'food'],
             pet_friendly: true,
         },
         storage_key: 'quest_gothenburg_poseidon_haga_v1',

@@ -1,4 +1,6 @@
-import React, { memo, useCallback, useMemo, useRef } from 'react'
+import { hasVerifiedTrackBadge } from '@/utils/catalogVerifiedTrack'
+import { contentLocaleLabel } from '@/utils/contentLocaleFilter'
+import React, { memo, useCallback, useContext, useMemo, useRef } from 'react'
 import { ActivityIndicator, Platform, Pressable, Text, View, type ViewStyle } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 import { router } from 'expo-router'
@@ -25,6 +27,7 @@ import { localizeCountryNameList } from '@/utils/countryDisplayName'
 import { globalFocusStyles } from '@/styles/globalFocus'
 import { formatViewCount, shouldShowViewCount } from '@/components/travel/utils/travelHelpers'
 import { buildTravelCardDecisionMeta } from '@/components/listTravel/travelCardDecisionMeta'
+import { CatalogRadiusCardOriginContext } from './cardDistanceOriginNamedContext'
 import { useTravelCardDistanceOrigin } from '@/components/listTravel/useTravelCardDistanceOrigin'
 import { hasAnyTravelEngagementStats } from '@/utils/travelEngagementStats'
 import { appendReturnToParam } from '@/utils/navigationReturnPath'
@@ -50,6 +53,9 @@ import { useCatalogCountryDictionary } from './useCatalogCountryDictionary'
 import { useTravelListItemNavigation } from './useTravelListItemNavigation'
 import { translate as i18nT } from '@/i18n'
 import { formatRatingValue } from '@/utils/ratingHelpers'
+import { resolveTravelAuthoredLocale } from '@/components/travel/details/travelAuthoredLocale'
+import { getLocaleDisplayName } from '@/i18n/localeLabels'
+import { webAccessibilityProps } from '@/utils/webProps'
 
 type RememberCatalogDeparture = (
   destination: string,
@@ -163,6 +169,8 @@ type Props = {
   /** #3625: адрес отфильтрованной выдачи для `returnTo` на карточке каталога. */
   resultsReturnPath?: string | null
   nameCardActions?: boolean
+  /** Public search only: distinguish the authored title language from UI locale. */
+  showAuthoredLocale?: boolean
 }
 
 function TravelListItem({
@@ -190,6 +198,7 @@ function TravelListItem({
   mediaLoading = 'eager',
   resultsReturnPath = null,
   nameCardActions = false,
+  showAuthoredLocale = false,
 }: Props) {
   const colors = useThemedColors()
   const styles = useMemo(() => createTravelListItemStyles(colors), [colors])
@@ -206,6 +215,12 @@ function TravelListItem({
   } = travel
 
   const isDraft = isTravelDraft(travel)
+  const discloseAuthoredLocale = showAuthoredLocale && !isDraft
+  const authoredLocale = discloseAuthoredLocale ? resolveTravelAuthoredLocale(travel) : undefined
+  const authoredLocaleNotice = !discloseAuthoredLocale ? null : authoredLocale === locale ? null
+    : authoredLocale
+      ? i18nT('travel:components.travel.details.contentLocaleNotice', { language: getLocaleDisplayName(authoredLocale) })
+      : i18nT('travel:components.listTravel.TravelListItem.contentLocaleUnknown')
   const rawTitle = name?.trim() || ''
   // The backend's generated draft sentinel is not a user-facing name. Do not
   // rewrite the Travel model, slug, ID or editor navigation.
@@ -421,7 +436,9 @@ function TravelListItem({
     [isNavigable, handlePress, onOpen, resultsReturnPath, usesDocumentNavigation],
   )
 
-  const distanceOrigin = useTravelCardDistanceOrigin()
+  const ordinaryDistanceOrigin = useTravelCardDistanceOrigin()
+  const radiusDistanceOrigin = useContext(CatalogRadiusCardOriginContext)
+  const distanceOrigin = radiusDistanceOrigin ?? ordinaryDistanceOrigin
   const decisionMeta = buildTravelCardDecisionMeta({
     numberDays: travel.number_days,
     monthTags: IS_WEB && resultsReturnPath !== null ? travel.month : undefined,
@@ -429,8 +446,14 @@ function TravelListItem({
     lng: travel.lng,
     origin: distanceOrigin,
     matchedPoints: travel.matched_points,
+    matchReason: travel.match_reason,
   })
 
+  const verifiedTrack = hasVerifiedTrackBadge(travel.has_verified_track)
+  const verifiedTrackLabel = i18nT('travel:components.listTravel.utils.filterGroups.verifiedTrackYes')
+  // #4629's full authored-language notice is the same fact as #5252's
+  // compact source-language badge. Announce and render it only once.
+  const sourceLanguage = authoredLocaleNotice ? undefined : contentLocaleLabel(travel.content_locale)
   const badges = travelCompanionBadges(travel.companions)
   const cardLabel =
     i18nT('travel:components.listTravel.TravelListItem.a11yTitle', { value1: title }) +
@@ -442,8 +465,12 @@ function TravelListItem({
     (decisionMeta.distance ? i18nT('travel:components.listTravel.TravelListItem.rasstoyanie_value1', { value1: decisionMeta.distance }) : '') +
     (decisionMeta.distanceBasis ? `. ${decisionMeta.distanceBasis}` : '') +
     (decisionMeta.months ? `. ${decisionMeta.months}` : '') +
+    (verifiedTrack ? `. ${verifiedTrackLabel}` : '') +
+    (sourceLanguage ? `. ${i18nT('travel:components.listTravel.utils.filterGroups.contentLanguage')}: ${sourceLanguage}` : '') +
     (decisionMeta.match ? `. ${decisionMeta.match.label}${decisionMeta.match.more ? ` ${decisionMeta.match.more}` : ''}` : '') +
-    (showViews ? i18nT('travel:components.listTravel.TravelListItem.prosmotrov_value1_aadc926b', { value1: viewsFormatted }) : '')
+    (decisionMeta.searchMatchReason ? `. ${decisionMeta.searchMatchReason}` : '') +
+    (showViews ? i18nT('travel:components.listTravel.TravelListItem.prosmotrov_value1_aadc926b', { value1: viewsFormatted }) : '') +
+    (authoredLocaleNotice ? `. ${authoredLocaleNotice}` : '')
 
   const a11yLabel = withCompanionLabels(cardLabel, badges)
   const hasAuthorMeta = !hideAuthor && authorDisplayName !== ''
@@ -471,7 +498,7 @@ function TravelListItem({
         onPress: handlePress,
         android_ripple: ANDROID_RIPPLE,
         accessibilityState: selectable ? { selected: isSelected } : undefined,
-        accessibilityLabel: decisionMeta.match || badges.length ? a11yLabel : undefined,
+        accessibilityLabel: decisionMeta.match || decisionMeta.searchMatchReason || badges.length || sourceLanguage || authoredLocaleNotice || verifiedTrack ? a11yLabel : undefined,
         accessibilityRole: 'button' as const,
         accessibilityHint: selectable
           ? i18nT('travel:components.listTravel.TravelListItem.dvoynoe_nazhatie_dlya_vybora_9401c531')
@@ -674,6 +701,8 @@ function TravelListItem({
 
   const hasSecondaryMeta =
     badges.length > 0 ||
+    Boolean(sourceLanguage) ||
+    verifiedTrack ||
     topRowItems.length > 0 ||
     isDraft ||
     authorStatus !== undefined ||
@@ -685,6 +714,9 @@ function TravelListItem({
       <View style={styles.inlineMetaGroup}>{topRowItems}</View>
       <View style={styles.metaBadgesRow}>
         <TravelCompanionBadges badges={badges} color={colors.textSecondary} />
+        {verifiedTrack ? <Text style={styles.metaTxt} numberOfLines={1} testID="travel-verified-track" accessibilityLabel={verifiedTrackLabel}>{verifiedTrackLabel}</Text> : null}
+        {sourceLanguage ? <Text style={styles.metaTxt} numberOfLines={1} testID="travel-original-language"
+          accessibilityLabel={`${i18nT('travel:components.listTravel.utils.filterGroups.contentLanguage')}: ${sourceLanguage}`}>{sourceLanguage}</Text> : null}
         {authorStatus !== undefined
           ? <TravelPublicationStatusChip status={authorStatus} iconOnly testID="publication-status-icon" />
           : isDraft ? <TravelPublicationStatusChip status="draft" compact testID="draft-status-badge" /> : null}
@@ -708,9 +740,12 @@ function TravelListItem({
 
   const contentSlot = (
     <View style={[styles.contentStack, reserveMetadata && styles.reservedMetadataStack]}>
-      <Text style={styles.titleInline} numberOfLines={2} ellipsizeMode="tail">
+      <Text style={styles.titleInline} numberOfLines={2} ellipsizeMode="tail"
+        {...(IS_WEB && discloseAuthoredLocale && rawTitle && !rawTitle.startsWith('__draft_placeholder__name__-')
+          ? webAccessibilityProps({ lang: authoredLocale ?? '' }) : {})}>
         {title}
       </Text>
+      {authoredLocaleNotice ? <Text style={styles.metaTxt} testID="card-authored-locale">{authoredLocaleNotice}</Text> : null}
       {isUnnamedDraft && canEdit ? (
         <Text style={styles.metaTxt} numberOfLines={1}>{i18nT('travel:components.travel.TravelWizardStepBasic.zapolnite_nazvanie_dcc2bb40')}</Text>
       ) : null}
@@ -880,6 +915,7 @@ function areEqual(prev: Props, next: Props) {
     prev.mediaLoading === next.mediaLoading &&
     prev.resultsReturnPath === next.resultsReturnPath &&
     prev.nameCardActions === next.nameCardActions &&
+    prev.showAuthoredLocale === next.showAuthoredLocale &&
     prev.webTouchAction === next.webTouchAction &&
     prev.reserveMetadata === next.reserveMetadata &&
     prev.isDeleting === next.isDeleting

@@ -58,3 +58,26 @@ export const normalizeServerTravelCards = (
   dto: CardViewTravelDto[] | unknown,
 ): NormalizedServerTravel[] =>
   (Array.isArray(dto) ? dto : []).map(normalizeServerTravelCard);
+
+export type FavoriteItem = {
+  id: string | number;
+  type: 'travel' | 'article';
+  title: string;
+  imageUrl?: string;
+  url: string;
+  addedAt: number;
+  country?: string;
+  city?: string;
+};
+
+export const toFavoriteItems = (dto: unknown): FavoriteItem[] =>
+  normalizeServerTravelCards(dto).map((n) => ({
+    id: n.id,
+    type: n.type,
+    title: n.title,
+    url: n.url,
+    imageUrl: n.imageUrl,
+    addedAt: n.timestamp,
+    country: n.country,
+    city: n.city,
+  }));

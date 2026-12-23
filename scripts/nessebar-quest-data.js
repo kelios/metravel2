@@ -16,7 +16,7 @@ module.exports = [
             lng: 27.7330,
             duration_min: 120,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'citywalk', 'architecture', 'religion', 'unesco', 'sea'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'architecture', 'religion', 'unesco', 'sea'],
             pet_friendly: true,
         },
         storage_key: 'quest_nessebar_forty_churches_v1',

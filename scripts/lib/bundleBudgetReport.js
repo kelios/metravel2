@@ -109,12 +109,15 @@ function validateReport(value) {
       if (!['assistant-off','assistant-on'].includes(growth.variant) || typeof growth.epoch !== 'string'
           || !/^[0-9a-f]{40}$/.test(growth.anchor_sha) || typeof growth.pass !== 'boolean'
           || !integer(growth.expiry_days) || !record(growth.metrics) || Object.keys(growth.metrics).length !== keys.length) invalid('growth identity')
+      const migrated = growth.migration_sha256 !== undefined
+      if (migrated && (typeof growth.migration_sha256!=='string' || !/^[0-9a-f]{64}$/.test(growth.migration_sha256))) invalid('growth migration identity')
       for (const key of keys) {
         const row = growth.metrics[key]
         if (!record(row) || !['baseline','actual','reserve','granted','limit'].every(field => integer(row[field]))
             || !Number.isSafeInteger(row.delta) || !Number.isSafeInteger(row.remaining)
             || row.delta !== row.actual - row.baseline || (row.carried !== undefined && !integer(row.carried))
-            || row.limit !== (row.carried === undefined ? row.baseline + row.reserve + row.granted : Math.min(row.baseline + row.reserve + row.granted, row.carried + row.granted))
+            || (migrated ? !integer(row.migration) || row.migration > require('./reviewedPerformanceBudgetMigration').MAXIMUM_EXTRA[key] : row.migration !== undefined)
+            || row.limit !== (row.carried === undefined ? row.baseline + row.reserve + row.granted : Math.min(row.baseline + row.reserve + row.granted, row.carried + row.granted)) + (migrated ? row.migration : 0)
             || row.remaining !== row.limit - row.actual || ![null,'70%','90%','exhausted'].includes(row.warning)) invalid(`growth ${key}`)
         const [group, metric] = key.split('.')
         if (row.actual !== value.measurements?.[group]?.[metric]) invalid(`growth ${key} measurement`)

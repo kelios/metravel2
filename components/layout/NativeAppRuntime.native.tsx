@@ -1,4 +1,5 @@
-import { Fragment } from 'react';
+import { Fragment, useEffect } from 'react';
+import { offlineCatalog } from '@/services/offline/offlineCatalog';
 
 import { usePushNotifications } from '@/hooks/usePushNotifications';
 import { useIncomingAppLinks } from '@/hooks/useIncomingAppLinks.native';
@@ -12,6 +13,7 @@ import '@/utils/questAnswerTelemetryConsent.native';
 
 export default function NativeAppRuntime() {
   useIncomingAppLinks();
+  useEffect(() => { void offlineCatalog.runStartupMaintenance(); }, []);
   usePushNotifications();
   // Возврат в квест, если ОС выгрузила приложение посреди прохождения.
   useResumeActiveQuest();

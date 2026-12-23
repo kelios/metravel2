@@ -13,7 +13,7 @@ module.exports = [
             lng: 19.941353,
             duration_min: 120,
             difficulty: "easy",
-            tags: ["legend","history","citywalk"],
+            tags: ["first-visit","legend","history","citywalk"],
             pet_friendly: true,
         },
         storage_key: "quest_krakow_dragon_v1",

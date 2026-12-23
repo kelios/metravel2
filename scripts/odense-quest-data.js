@@ -15,7 +15,7 @@ module.exports = [
             lng: 10.3888,
             duration_min: 180,
             difficulty: 'easy',
-            tags: ['citywalk', 'fairytale', 'history', 'culture', 'architecture', 'art', 'river', 'food'],
+            tags: ['first-visit', 'citywalk', 'fairytale', 'history', 'culture', 'architecture', 'art', 'river', 'food'],
             pet_friendly: true,
         },
         storage_key: 'quest_odense_ugly_duckling_v1',

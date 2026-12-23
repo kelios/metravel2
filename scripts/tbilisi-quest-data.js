@@ -14,7 +14,7 @@ module.exports = [
             lng: 44.8080,
             duration_min: 180,
             difficulty: 'medium',
-            tags: ['legend', 'history', 'citywalk', 'culture', 'architecture'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'culture', 'architecture'],
             pet_friendly: true,
         },
         storage_key: 'quest_tbilisi_warm_city_v1',

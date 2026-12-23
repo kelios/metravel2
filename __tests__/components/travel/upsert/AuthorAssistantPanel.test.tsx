@@ -89,3 +89,14 @@ afterAll(() => {
   if (originalFeatureFlag === undefined) delete process.env.EXPO_PUBLIC_AI_ASSISTANT
   else process.env.EXPO_PUBLIC_AI_ASSISTANT = originalFeatureFlag
 })
+
+it('marks a completed variant stale after editing the source and offers regeneration only',async()=>{
+  mockRequest.mockReset();mockRequest.mockResolvedValueOnce({variants:['Old title'],remaining:3});
+  const onInsert=jest.fn();const screen=await render(<AuthorAssistantPanel text={LONG_TEXT} onInsert={onInsert}/>);
+  await fireEvent.press(screen.getByTestId('author-assistant-suggest-title'));
+  await waitFor(()=>expect(screen.getByTestId('author-assistant-insert-title-0')).toBeTruthy());
+  await screen.rerender(<AuthorAssistantPanel text={LONG_TEXT+'Edited'} onInsert={onInsert}/>);
+  expect(screen.queryByTestId('author-assistant-insert-title-0')).toBeNull();
+  expect(screen.getByTestId('author-assistant-stale')).toBeTruthy();
+  expect(mockRequest).toHaveBeenCalledTimes(1);expect(onInsert).not.toHaveBeenCalled();
+});

@@ -11,7 +11,7 @@ module.exports = [
             lng: 37.6170,
             duration_min: 140,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'citywalk', 'sculpture', 'architecture', 'food'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'sculpture', 'architecture', 'food'],
         },
         storage_key: 'quest_tula_kremlin_levsha_v1',
         intro: {

@@ -7,6 +7,7 @@ import { Heading } from '@/components/ui/Typography';
 import { useIsFocused, useRouter } from 'expo-router';
 import { confirmAccount } from '@/api/auth';
 import { useAuth } from '@/context/AuthContext';
+import { beginAccountConfirmationPublication } from '@/stores/authStore';
 import { useThemedColors } from '@/hooks/useTheme';
 import { useSecretLinkParam } from '@/hooks/useSecretLinkParam';
 import InstantSEO from '@/components/seo/LazyInstantSEO';
@@ -67,10 +68,18 @@ export default function AccountConfirmation() {
 
     const confirm = async (approvedHash: string) => {
         if (requestInFlight.current || result?.hash === approvedHash) return;
+        const publication = beginAccountConfirmationPublication();
+        if (!publication) {
+            void showToast({ type: 'error', text1: t('authStatic:accountConfirmation.failed', { details: '' }) });
+            return;
+        }
         requestInFlight.current = true;
         setLoading(true);
+        let published = false;
         try {
-            const response = await confirmAccount(approvedHash);
+            await publication.prepare();
+            const response = await confirmAccount(approvedHash, publication.isCurrent);
+            if (!publication.isCurrent()) throw new Error(t('authStatic:accountConfirmation.failed', { details: '' }));
             // #4242: ссылку открыли не там, где регистрировались — сессии нет,
             // аккаунт ещё не активирован, пароль регистранта сброшен: владелец
             // почты задаёт пароль сам. Токен уходит в обычную ссылку установки
@@ -107,6 +116,8 @@ export default function AccountConfirmation() {
             // The approved request can install credentials even if the route
             // changes while it runs. Keep the app identity in sync either way.
             applyConfirmedAccountSession({ userId: confirmedUserId, userName: response.userName });
+            published = true;
+            if (!(await publication.finish(true))) throw new Error(t('authStatic:accountConfirmation.failed', { details: '' }));
             setResult({ hash: approvedHash, error: null });
             const questHandoff = parseQuestHandoff(response.quest_handoff);
             if (questHandoff) {
@@ -134,6 +145,7 @@ export default function AccountConfirmation() {
                 error: t('authStatic:accountConfirmation.error', { details: error instanceof Error ? error.message : '' }),
             });
         } finally {
+            await publication.finish(published);
             requestInFlight.current = false;
             setLoading(false);
         }

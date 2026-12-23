@@ -1,3 +1,4 @@
+import { fetchGameCatalogPages } from '@/components/games/gameCatalogPages'
 import {
   gameEditionKey, gameProgressKey, gameSessionId, keepShownGameOrder, manifestToGameActivities, mergeGameActivities,
   parseGameActivitiesFor,
@@ -331,5 +332,69 @@ describe('round identity across the two sources (#4267)', () => {
     expect(walkDeckGoal({ kind: 'deck', legacyId: 'adults' }, 11)).toBe(6)
     expect(walkDeckGoal({ kind: 'deck', legacyId: '' }, 11)).toBe(6)
     expect(walkDeckGoal({ kind: 'deck', legacyId: '' }, 3)).toBe(3)
+  })
+})
+
+describe('catalog pagination drift (#4656)', () => {
+  const poland = { ...card, slug: 'quiz-poland' }
+  const world = { ...card, slug: 'quiz-world' }
+  const future = { ...card, slug: 'future-game', kind: 'future-kind' }
+  const page = (results: unknown[], count = 4) => ({ count, results })
+
+  it('accepts a complete ordered snapshot even with unsupported kinds', async () => {
+    const read = jest.fn(async (n: number) => n === 1 ? page([card, future]) : page([poland, world]))
+    expect((await fetchGameCatalogPages(read)).map(x => x.id)).toEqual([card.slug, poland.slug, world.slug])
+    expect(read.mock.calls).toEqual([[1], [2]])
+  })
+
+  it('restarts the entire collection once when raw slugs overlap', async () => {
+    const read = jest.fn(async (n: number) => n === 1 ? page([card, future]) : page([poland, world]))
+      .mockResolvedValueOnce(page([card, future])).mockResolvedValueOnce(page([future, poland]))
+    expect((await fetchGameCatalogPages(read)).map(x => x.id)).toEqual([card.slug, poland.slug, world.slug])
+    expect(read.mock.calls).toEqual([[1], [2], [1], [2]])
+  })
+
+  it('rejects repeated overlap rather than returning a successful partial catalog', async () => {
+    const read = jest.fn(async (n: number) => n === 1 ? page([card, poland]) : page([poland, world]))
+    await expect(fetchGameCatalogPages(read)).rejects.toThrow('changed during pagination')
+    expect(read.mock.calls).toEqual([[1], [2], [1], [2]])
+  })
+
+  it('rejects inconsistent count even when all raw identities differ', async () => {
+    const read = jest.fn(async (n: number) => n === 1 ? page([card, poland]) : page([future, world], 5))
+    await expect(fetchGameCatalogPages(read)).rejects.toThrow('changed during pagination')
+    expect(read).toHaveBeenCalledTimes(4)
+  })
+
+  it('does not retry unrelated network or abort errors', async () => {
+    const error = new Error('aborted')
+    const read = jest.fn(async (n: number) => {
+      if (n === 1) return page([card, poland])
+      throw error
+    })
+    await expect(fetchGameCatalogPages(read)).rejects.toBe(error)
+    expect(read.mock.calls).toEqual([[1], [2]])
+  })
+})
+
+describe('optional public place search labels (#5312)', () => {
+  it('only admits bounded labels for a public-context mechanic', () => {
+    const labels = ['Величка', ' Krakow ', 'Величка', null, 'x'.repeat(256), '', 4, 'Polska', 'ignored']
+    expect(parseGameActivityCard({ ...sheet, search_place_labels: labels })?.searchPlaceLabels)
+      .toEqual(['Величка', 'Krakow', 'Polska'])
+    expect(parseGameActivityCard({ ...card, search_place_labels: ['hidden'] })?.searchPlaceLabels).toBeUndefined()
+    expect(parseGameActivityCard(sheet)?.searchPlaceLabels).toBeUndefined()
+  })
+})
+
+describe('exact optional PDF metadata (#4593/#4553)', () => {
+  it('parses only complete bounded metadata bound to an admitted PDF', () => {
+    const verified = { ...sheet, print_bytes: 2048, print_pages: 3 }
+    expect(parseGameActivityCard(verified)).toMatchObject({ printBytes: 2048, printPages: 3 })
+    for (const change of [{ print_pages: null }, { print_bytes: 0 }, { print_url: null }, { print_bytes: 2 ** 30 }]) {
+      const row = parseGameActivityCard({ ...verified, ...change })
+      expect(row?.printBytes).toBeUndefined()
+      expect(row?.printPages).toBeUndefined()
+    }
   })
 })

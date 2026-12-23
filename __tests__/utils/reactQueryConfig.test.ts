@@ -1,6 +1,15 @@
 import { ApiError } from '@/api/clientErrors';
-import { createOptimizedQueryClient } from '@/utils/reactQueryConfig';
+import { fetchFiltersOptimized } from '@/api/miscOptimized';
+import { queryKeys } from '@/api/queryKeys';
+import { i18n } from '@/i18n';
+import { createOptimizedQueryClient, queryConfigs } from '@/utils/reactQueryConfig';
+import { waitFor } from '@testing-library/react-native';
+import { onlineManager } from '@tanstack/react-query';
 import { Platform } from 'react-native';
+
+jest.mock('@/api/miscOptimized', () => ({ fetchFiltersOptimized: jest.fn() }));
+
+const mockFetchFilters = jest.mocked(fetchFiltersOptimized);
 
 describe('createOptimizedQueryClient', () => {
   const originalRequestIdleCallback = (window as any).requestIdleCallback;
@@ -8,6 +17,7 @@ describe('createOptimizedQueryClient', () => {
 
   beforeEach(() => {
     Platform.OS = 'web';
+    mockFetchFilters.mockReset();
   });
 
   afterEach(() => {
@@ -37,6 +47,69 @@ describe('createOptimizedQueryClient', () => {
     });
 
     expect(requestIdleCallback).not.toHaveBeenCalled();
+  });
+
+  it('uses the existing dictionary entry only on idle with the exact key, normalized rows and TTL', async () => {
+    const currentOnline = onlineManager.isOnline();
+    const previousLanguage = i18n.language;
+    onlineManager.setOnline(true);
+    await i18n.changeLanguage('ru');
+    let idle: (() => void) | undefined;
+    const schedule = jest.fn((callback: () => void) => { idle = callback; return 1; });
+    (window as any).requestIdleCallback = schedule;
+    mockFetchFilters.mockResolvedValue({
+      categoryTravelAddress: [{ id: 4, name: 'Category' }],
+    } as unknown as Awaited<ReturnType<typeof fetchFiltersOptimized>>);
+    const client = createOptimizedQueryClient();
+    const prefetch = jest.spyOn(client, 'prefetchQuery');
+    try {
+      expect(schedule).toHaveBeenCalledWith(expect.any(Function), { timeout: 5000 });
+      expect(mockFetchFilters).not.toHaveBeenCalled();
+      expect(prefetch).not.toHaveBeenCalled();
+      idle!();
+      await waitFor(() => expect(client.getQueryData(queryKeys.filters('ru'))).toEqual([{ id: '4', name: 'Category' }]));
+      expect(prefetch).toHaveBeenCalledTimes(1);
+      expect(prefetch).toHaveBeenCalledWith({
+        queryKey: queryKeys.filters('ru'), queryFn: expect.any(Function), staleTime: queryConfigs.static.staleTime,
+      });
+      expect(mockFetchFilters).toHaveBeenCalledTimes(1);
+      expect(mockFetchFilters).toHaveBeenCalledWith({ lang: 'ru' });
+    } finally {
+      client.clear();
+      onlineManager.setOnline(currentOnline);
+      await i18n.changeLanguage(previousLanguage || 'ru');
+    }
+  });
+
+  it('keeps idle network errors nonblocking and does not retry or introduce another dictionary call', async () => {
+    const currentOnline = onlineManager.isOnline();
+    const previousLanguage = i18n.language;
+    onlineManager.setOnline(true);
+    await i18n.changeLanguage('ru');
+    let idle: (() => void) | undefined;
+    (window as any).requestIdleCallback = jest.fn((callback: () => void) => { idle = callback; return 1; });
+    mockFetchFilters.mockRejectedValue(new Error('Failed to fetch'));
+    const client = createOptimizedQueryClient();
+    try {
+      expect(mockFetchFilters).not.toHaveBeenCalled();
+      idle!();
+      await waitFor(() => expect(client.getQueryState(queryKeys.filters('ru'))?.status).toBe('error'));
+      expect(client.getQueryData(queryKeys.filters('ru'))).toBeUndefined();
+      expect(mockFetchFilters).toHaveBeenCalledTimes(1);
+    } finally {
+      client.clear();
+      onlineManager.setOnline(currentOnline);
+      await i18n.changeLanguage(previousLanguage || 'ru');
+    }
+  });
+
+  it('never schedules the web idle prefetch on native even when a DOM idle callback exists', () => {
+    Platform.OS = 'android';
+    (window as any).requestIdleCallback = jest.fn(() => 1);
+    const client = createOptimizedQueryClient();
+    expect((window as any).requestIdleCallback).not.toHaveBeenCalled();
+    expect(mockFetchFilters).not.toHaveBeenCalled();
+    client.clear();
   });
 
   // LC-1: refetch по фокусу включён только на native, где фокус приходит из

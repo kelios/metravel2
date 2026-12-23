@@ -27,6 +27,8 @@ let hydrateRoot: typeof import('react-dom/client').hydrateRoot
 let renderToString: typeof import('react-dom/server').renderToString
 let AssistantComposer: React.ComponentType<Record<string, unknown>>
 let rememberPrehydrationInput: (testID: string) => void
+let beginPrehydrationInputTransaction: typeof import('@/utils/prehydrationInputTransaction').beginPrehydrationInputTransaction
+let observePrehydrationRoute: typeof import('@/utils/prehydrationInputTransaction').observePrehydrationRoute
 let lazyHydratedInPlace: typeof import('@/utils/lazyHydratedInPlace').lazyHydratedInPlace
 let ASSISTANT_INPUT_TEST_ID: string
 let composerProps: Record<string, unknown>
@@ -44,6 +46,7 @@ beforeAll(() => {
   ;({ renderToString } = require('react-dom/server.node'))
   ;({ AssistantComposer } = require('@/components/screens/assistant/AssistantComposer'))
   ;({ rememberPrehydrationInput } = require('@/hooks/usePrehydrationInputValue'))
+  ;({ beginPrehydrationInputTransaction, observePrehydrationRoute } = require('@/utils/prehydrationInputTransaction'))
   ;({ lazyHydratedInPlace } = require('@/utils/lazyHydratedInPlace'))
   ;({ ASSISTANT_INPUT_TEST_ID } = require('@/utils/aiAssistantConfig'))
   const { createAssistantStyles } = require('@/components/screens/assistant/assistantStyles')
@@ -113,6 +116,7 @@ async function hydrateRoute(clientScreen: (screen: ScreenComponent) => ScreenCom
   document.body.appendChild(container)
   // Сервер рисует экран сразу: на сервере модуль экрана всегда готов.
   container.innerHTML = renderToString(createElement(routeOf(Screen)))
+  beginPrehydrationInputTransaction(container, '/assistant')
   const staticInput = container.querySelector<HTMLTextAreaElement>(INPUT)!
   // Посетитель ставит курсор в поле статической страницы и начинает печатать до скриптов.
   staticInput.focus()
@@ -148,6 +152,7 @@ async function hydrateRoute(clientScreen: (screen: ScreenComponent) => ScreenCom
     cleanup: async () => {
       observer.disconnect()
       await act(async () => root?.unmount())
+      observePrehydrationRoute('/another-route')
       container.remove()
     },
   }

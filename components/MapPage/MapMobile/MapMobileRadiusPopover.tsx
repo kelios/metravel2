@@ -8,12 +8,17 @@
  *
  * Tapping a value applies it immediately (badge updates) and closes the popover.
  */
-import React, { useMemo } from 'react'
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import React, { useMemo, useState } from 'react'
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 
 import { formatRadiusLabel, resolveMapRadiusKm } from '@/constants/mapConfig'
 import { MapRadiusSummary } from '@/components/MapPage/MapRadiusSummary'
 import type { ThemedColors } from '@/hooks/useTheme'
+import Button from '@/components/ui/Button'
+import { translate as i18nT } from '@/i18n'
+import { formatInteger } from '@/i18n/format'
+import { globalFocusStyles } from '@/styles/globalFocus'
+import { MAX_MAP_URL_RADIUS_KM, parseMapRadiusInput } from '@/utils/mapRadiusInput'
 
 import { MapMobilePopover } from './MapMobilePopover'
 
@@ -52,6 +57,15 @@ const MapMobileRadiusPopoverInner: React.FC<MapMobileRadiusPopoverProps> = ({
   maxHeight,
 }) => {
   const resolvedRadius = resolveMapRadiusKm(currentValue)
+  const [customInput, setCustomInput] = useState(String(resolvedRadius))
+  const [customError, setCustomError] = useState(false)
+  const rangeLabel = i18nT('map:customRadius.range', { min: formatInteger(1), max: formatInteger(MAX_MAP_URL_RADIUS_KM) })
+  const applyCustom = () => {
+    const radius = parseMapRadiusInput(customInput.trim())
+    if (radius === null) { setCustomError(true); return }
+    onSelect(radius)
+    onRequestClose()
+  }
 
   // Mirror FiltersPanelRadiusSection: ensure the active value is present even if
   // it is not part of the preset list, and keep options numerically sorted.
@@ -94,6 +108,18 @@ const MapMobileRadiusPopoverInner: React.FC<MapMobileRadiusPopoverProps> = ({
             onBeforeChooseOrigin={onRequestClose}
           />
         )}
+        <View style={styles.custom} testID="map-custom-radius">
+          <Text style={{ color: colors.text }}>{i18nT('map:customRadius.title')}</Text>
+          <TextInput value={customInput} onChangeText={value => { setCustomInput(value); setCustomError(false) }}
+            keyboardType="number-pad" returnKeyType="done" onSubmitEditing={applyCustom}
+            accessibilityLabel={i18nT('map:customRadius.title')} accessibilityHint={rangeLabel}
+            style={[globalFocusStyles.focusable, styles.customInput, { color: colors.text, borderColor: customError ? colors.danger : colors.border }]}
+            testID="map-custom-radius-input" />
+          <Text style={{ color: customError ? colors.danger : colors.textMuted }} accessibilityLiveRegion="polite">
+            {customError ? i18nT('map:customRadius.invalid', { min: formatInteger(1), max: formatInteger(MAX_MAP_URL_RADIUS_KM) }) : rangeLabel}
+          </Text>
+          <Button size="sm" label={i18nT('map:customRadius.apply')} onPress={applyCustom} testID="map-custom-radius-apply" />
+        </View>
         <View accessibilityRole="radiogroup" testID="map-mobile-radius-options">
           {radiusOptions.map((option) => {
             const radius = resolveMapRadiusKm(option.id)
@@ -145,6 +171,8 @@ const styles = StyleSheet.create({
   summary: {
     marginBottom: 4,
   },
+  custom: { gap: 6, padding: 8, marginBottom: 8 },
+  customInput: { minHeight: 48, borderWidth: 1, borderRadius: 8, paddingHorizontal: 10 },
   row: {
     minHeight: 44,
     minWidth: 144,

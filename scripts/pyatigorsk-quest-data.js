@@ -15,7 +15,7 @@ module.exports = [
             lng: 43.077777,
             duration_min: 150,
             difficulty: 'medium',
-            tags: ['history', 'story', 'culture', 'citywalk', 'architecture', 'sculpture', 'mountain'],
+            tags: ['first-visit', 'history', 'story', 'culture', 'citywalk', 'architecture', 'sculpture', 'mountain'],
             pet_friendly: true,
         },
         storage_key: 'quest_pyatigorsk_lermontov_proval_v1',

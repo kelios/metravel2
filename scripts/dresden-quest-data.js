@@ -17,7 +17,7 @@ module.exports = [
             lng: 13.7373,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'citywalk', 'architecture', 'sculpture', 'palace', 'food'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'architecture', 'sculpture', 'palace', 'food'],
             pet_friendly: true,
         },
         storage_key: 'quest_dresden_fuerstenzug_v1',

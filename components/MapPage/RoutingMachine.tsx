@@ -2,6 +2,8 @@ import type { RouteResultPublisher } from '@/types/route'
 // components/MapPage/RoutingMachine.tsx
 import { useEffect, useMemo, useRef, useCallback } from 'react'
 import { useRouting } from './useRouting'
+import { useRouteStore } from '@/stores/routeStore'
+import { normalizeMapBikeType, routingGeometryKey } from '@/utils/bikeRoutingProfile'
 import { showRouteBuiltToast, showRouteErrorToast } from '@/utils/mapToasts'
 import { useElevation } from '@/components/map-core/useElevation'
 import type { RoutingErrorCode } from '@/utils/routingHelpers'
@@ -60,6 +62,7 @@ const RoutingMachine: React.FC<RoutingMachineProps> = ({
         duration: number
         coords: string
         errorCode: RoutingErrorCode | null
+        verifiedOrsMode?: 'car' | 'bike' | 'foot'
     } | null>(null)
     const lastSentRef = useRef<{
         generation: string
@@ -69,16 +72,18 @@ const RoutingMachine: React.FC<RoutingMachineProps> = ({
         duration: number
         coords: string
         errorCode: RoutingErrorCode | null
+        verifiedOrsMode?: 'car' | 'bike' | 'foot'
     } | null>(null)
 
     // Use custom hook for routing logic
-    const routingState = useRouting(routePoints, transportMode, ORS_API_KEY, rebuildRevision)
+    const bikeType = useRouteStore(state => normalizeMapBikeType(state.bikeType))
+    const routingState = useRouting(routePoints, transportMode, ORS_API_KEY, rebuildRevision, transportMode === 'bike' ? bikeType : undefined)
     const hasTwoPoints = routePoints.length >= 2
 
     const clearedNoPointsRef = useRef(false)
     const routeKey = useMemo(
-        () => routePoints.length >= 2 ? `${transportMode}-${routePoints.map(p => p.join(',')).join('|')}` : '',
-        [routePoints, transportMode]
+        () => routingGeometryKey(transportMode, routePoints, bikeType),
+        [routePoints, transportMode, bikeType]
     )
     const lastRouteKeyLoadingRef = useRef<string | null>(null)
 
@@ -131,6 +136,7 @@ const RoutingMachine: React.FC<RoutingMachineProps> = ({
             duration: routingState.duration,
             coords: coordsKeyForSync,
             errorCode: routingState.errorCode,
+            verifiedOrsMode: routingState.verifiedOrsMode,
         }
 
         const prevState = prevStateRef.current
@@ -146,6 +152,7 @@ const RoutingMachine: React.FC<RoutingMachineProps> = ({
             prevState.distance !== currentState.distance ||
             prevState.duration !== currentState.duration ||
             prevState.errorCode !== currentState.errorCode ||
+            prevState.verifiedOrsMode !== currentState.verifiedOrsMode ||
             prevState.coords !== currentState.coords
 
         if (hasChanged) {
@@ -160,6 +167,7 @@ const RoutingMachine: React.FC<RoutingMachineProps> = ({
                 lastSent.distance !== currentState.distance ||
                 lastSent.duration !== currentState.duration ||
                 lastSent.errorCode !== currentState.errorCode ||
+                lastSent.verifiedOrsMode !== currentState.verifiedOrsMode ||
                 lastSent.coords !== currentState.coords
 
             if (!isNew) return
@@ -185,7 +193,7 @@ const RoutingMachine: React.FC<RoutingMachineProps> = ({
                 }
 
                 // Показываем toast при успешном построении маршрута
-                if (!routingState.loading && routingState.distance > 0 && routingState.duration > 0) {
+                if (!routingState.loading && !routingState.error && routingState.isOptimal && routingState.distance > 0 && routingState.duration > 0) {
                     const distanceKm = routingState.distance / 1000
                     const durationMinutes = routingState.duration / 60
                     showRouteBuiltToast(distanceKm, durationMinutes)
@@ -215,6 +223,7 @@ const RoutingMachine: React.FC<RoutingMachineProps> = ({
                     distance: routingState.distance,
                     duration: routingState.duration,
                     isOptimal: routingState.isOptimal,
+                    verifiedOrsMode: routingState.verifiedOrsMode,
                     error: typeof routingState.error === 'string' ? routingState.error : null,
                 })
             } else {
@@ -228,6 +237,7 @@ const RoutingMachine: React.FC<RoutingMachineProps> = ({
         routingState.routeKey,
         routingState.rebuildRevision,
         routingState.isOptimal,
+        routingState.verifiedOrsMode,
         routingState.loading,
         routingState.error,
         routingState.errorCode,
@@ -251,7 +261,7 @@ const RoutingMachine: React.FC<RoutingMachineProps> = ({
         {
             coords: routingState.coords,
             transportMode,
-            enabled: hasTwoPoints && !routingState.loading && Array.isArray(routingState.coords) && routingState.coords.length >= 2,
+            enabled: hasTwoPoints && routingState.routeKey === routeKey && routingState.rebuildRevision === rebuildRevision && !routingState.loading && Array.isArray(routingState.coords) && routingState.coords.length >= 2,
             coordsKey: coordsKeyForSync,
         },
         handleElevationResult,

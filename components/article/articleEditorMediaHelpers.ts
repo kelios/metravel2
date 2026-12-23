@@ -18,16 +18,21 @@ type FireChange = (
   markUserEdited?: boolean,
 ) => void
 
+export const IMAGE_DIMENSIONS_TIMEOUT_MS = 5000
+
 export const readImageDimensions = async ({
   file,
   isWeb,
   hasWindow,
+  signal,
 }: {
   file: File
   isWeb: boolean
   hasWindow: boolean
+  signal?: AbortSignal
 }) => {
   if (
+    signal?.aborted ||
     !isWeb ||
     !hasWindow ||
     typeof Image === 'undefined' ||
@@ -39,35 +44,33 @@ export const readImageDimensions = async ({
 
   return await new Promise<{ width: number; height: number } | null>((resolve) => {
     let objectUrl = ''
-    try {
-      objectUrl = URL.createObjectURL(file)
-    } catch {
-      resolve(null)
-      return
-    }
-
-    const image = new Image()
+    let image: HTMLImageElement | undefined
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let settled = false
     const finalize = (value: { width: number; height: number } | null) => {
-      try {
-        if (objectUrl) URL.revokeObjectURL(objectUrl)
-      } catch {
-        // noop
-      }
+      if (settled) return
+      settled = true
+      if (timer !== undefined) clearTimeout(timer)
+      signal?.removeEventListener('abort', abort)
+      if (image) { image.onload = null; image.onerror = null }
+      try { if (objectUrl) URL.revokeObjectURL(objectUrl) } catch { /* best-effort */ }
       resolve(value)
     }
-
-    image.onload = () => {
-      const width = Number((image as any).naturalWidth || image.width || 0)
-      const height = Number((image as any).naturalHeight || image.height || 0)
-      if (width > 0 && height > 0) {
-        finalize({ width, height })
-        return
+    const abort = () => finalize(null)
+    try {
+      objectUrl = URL.createObjectURL(file)
+      image = new Image()
+      image.onload = () => {
+        const width = Number(image?.naturalWidth || image?.width || 0)
+        const height = Number(image?.naturalHeight || image?.height || 0)
+        finalize(Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > 0 ? { width, height } : null)
       }
-      finalize(null)
-    }
-
-    image.onerror = () => finalize(null)
-    image.src = objectUrl
+      image.onerror = abort
+      signal?.addEventListener('abort', abort, { once: true })
+      if (signal?.aborted) { abort(); return }
+      timer = setTimeout(abort, IMAGE_DIMENSIONS_TIMEOUT_MS)
+      image.src = objectUrl
+    } catch { finalize(null) }
   })
 }
 
@@ -181,6 +184,7 @@ export const uploadImageAndInsert = async ({
     form.append('collection', 'description')
     if (idTravel) form.append('id', String(idTravel))
     const res = await uploadImage(form)
+    if (!isCurrent()) return
     const imageDimensions = await readDimensions(uploadFile)
     if (__DEV__) {
       console.info('[ArticleEditor] upload response', res)
@@ -312,7 +316,9 @@ export const handleSurfaceFileDrop = ({
 }
 
 export const resolvePastePayload = (clipboardData?: DataTransfer | null) => {
-  const fileFromFiles = Array.from(clipboardData?.files ?? [])[0]
+  const isImageFile = (file: File | null | undefined): file is File =>
+    !!file && typeof file.type === 'string' && file.type.startsWith('image/')
+  const fileFromFiles = Array.from(clipboardData?.files ?? []).find(isImageFile)
   const fileFromItems = Array.from(clipboardData?.items ?? [])
     .map((item) => {
       if (!item || typeof item.kind !== 'string' || item.kind !== 'file') return null
@@ -323,7 +329,7 @@ export const resolvePastePayload = (clipboardData?: DataTransfer | null) => {
         return null
       }
     })
-    .find((candidate): candidate is File => !!candidate)
+    .find(isImageFile)
 
   const file = fileFromFiles ?? fileFromItems
   const pastedHtml = clipboardData?.getData('text/html') ?? ''

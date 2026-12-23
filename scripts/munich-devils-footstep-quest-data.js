@@ -13,7 +13,7 @@ module.exports = [
             lng: 11.569523,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['citywalk', 'legend', 'history', 'architecture', 'culture', 'food'],
+            tags: ['first-visit', 'citywalk', 'legend', 'history', 'architecture', 'culture', 'food'],
             pet_friendly: true,
         },
         storage_key: 'quest_munich_devils_footstep_v1',

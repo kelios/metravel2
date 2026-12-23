@@ -15,7 +15,7 @@ module.exports = [
             lng: 18.0715,
             duration_min: 120,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'citywalk', 'architecture', 'sculpture', 'culture', 'palace', 'food'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'architecture', 'sculpture', 'culture', 'palace', 'food'],
             pet_friendly: true,
         },
         storage_key: 'quest_stockholm_gamla_stan_v1',

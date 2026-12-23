@@ -14,55 +14,7 @@ const NON_TRAVEL_PERFORMANCE_INIT_DELAY_MS = 1000
 const LCP_SAFETY_NET_MS = 1000
 const preloadTravelHeroSliderRuntime = () => Promise.resolve(import('@/components/travel/Slider.web'))
 
-type IdleCapableWindow = Window & {
-  requestIdleCallback?: (
-    callback: IdleRequestCallback,
-    options?: IdleRequestOptions,
-  ) => number
-  cancelIdleCallback?: (handle: number) => void
-}
-
-const runWhenBrowserIdle = (
-  callback: () => void,
-  fallbackMs = 250,
-): (() => void) => {
-  if (typeof window === 'undefined') {
-    callback()
-    return () => {}
-  }
-
-  const idleWindow = window as IdleCapableWindow
-  let cancelled = false
-  let timeoutId: ReturnType<typeof setTimeout> | null = setTimeout(() => {
-    if (!cancelled) callback()
-  }, fallbackMs)
-  let idleId: number | null = null
-
-  if (typeof idleWindow.requestIdleCallback === 'function') {
-    idleId = idleWindow.requestIdleCallback(
-      () => {
-        if (timeoutId) {
-          clearTimeout(timeoutId)
-          timeoutId = null
-        }
-        if (!cancelled) callback()
-      },
-      { timeout: fallbackMs },
-    )
-  }
-
-  return () => {
-    cancelled = true
-    if (timeoutId) clearTimeout(timeoutId)
-    if (idleId !== null && typeof idleWindow.cancelIdleCallback === 'function') {
-      try {
-        idleWindow.cancelIdleCallback(idleId)
-      } catch {
-        // noop
-      }
-    }
-  }
-}
+import { scheduleIdleWork } from '@/utils/scheduleIdleWork'
 
 export interface UseTravelDetailsPerformanceArgs {
   travel?: Travel
@@ -220,7 +172,7 @@ export function useTravelDetailsPerformance({
     // staged fallbacks serialised chrome appearance into a visible 0.75–1.5s reflow
     // cascade; flipping both gates in one commit removes the stepping while still keeping
     // the chrome strictly after LCP (this only runs once `lcpLoaded` is true).
-    const cleanupIdle = runWhenBrowserIdle(revealPostLcpChrome, 250)
+    const cleanupIdle = scheduleIdleWork(revealPostLcpChrome, { fallbackMs: 250 })
 
     return () => {
       cleanupIdle()
@@ -269,10 +221,10 @@ export function useTravelDetailsPerformance({
         }
       }
 
-      const cleanupIdle = runWhenBrowserIdle(() => {
+      const cleanupIdle = scheduleIdleWork(() => {
         if (cancelled) return
         runPerformanceMonitoring()
-      }, 500)
+      }, { fallbackMs: 500 })
 
       return () => {
         cancelled = true

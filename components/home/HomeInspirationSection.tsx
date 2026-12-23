@@ -29,6 +29,7 @@ import { translate as i18nT } from '@/i18n'
 import { getUserFriendlyError } from '@/utils/userFriendlyErrors'
 import { isPhoneLayout } from '@/utils/phoneLayout'
 import { webDataSetProps } from '@/utils/webProps'
+import { HomeCountryDictionaryLoader } from './HomeCountryDictionaryLoader'
 
 
 type Styles = ReturnType<typeof createSectionStyles>
@@ -341,6 +342,9 @@ export function HomeInspirationSection({
   return (
     <View style={[styles.section, isMobile && styles.sectionMobile]}>
       <View style={[styles.sectionFrame, isWeekendShowcase && styles.showcaseSectionFrame]} {...frameProps}>
+        {surface === 'home' && enabled && travelsList.some(item => typeof item.countryName === 'string' && item.countryName.trim()) && (
+          <HomeCountryDictionaryLoader />
+        )}
         {renderHeader()}
 
         {travelsList.length === 0 ? (

@@ -37,7 +37,7 @@ describe('реестр нормализаторов', () => {
     expect(resolveQuestAnswerNormalizer(undefined)).toBe(QUEST_ANSWER_NORMALIZERS.ru)
   })
 
-  it('ru и be — прежнее правило без изменений', () => {
+  it('ru и be сохраняют правила кириллицы', () => {
     expect(normalizeQuestAnswer('Белый Орёл!', 'ru')).toBe(normalize('Белый Орёл!'))
     expect(normalizeQuestAnswer('Ад Куль', 'be')).toBe('от куль')
   })
@@ -83,29 +83,31 @@ describe('ответ принимается на языке перевода и 
     }
   })
 
-  it('русский квест не меняет поведения: правило pl к нему не применяется', () => {
-    expect(eagle('orzel')).toBe(false)
-    expect(eagle('orzel', 'ru')).toBe(false)
+  it('русский квест принимает латиницу без диакритики, но не английский артикль', () => {
+    expect(eagle('orzel')).toBe(true)
+    expect(eagle('orzel', 'ru')).toBe(true)
     expect(eagle('the eagle', 'ru')).toBe(false)
   })
 
   it('exact: эталон сверяется под правилом локали контента', () => {
     const checker = buildAnswerChecker('exact', 'Kraków')
     expect(checker('krakow', 'pl')).toBe(true)
-    expect(checker('krakow', 'ru')).toBe(false)
+    expect(checker('krakow', 'ru')).toBe(true)
     expect(buildAnswerChecker('exact', '1410')('1410', 'en')).toBe(true)
   })
 })
 
 describe('evaluateQuestAnswer читает локаль контента из шага', () => {
-  const answer = exactAny('orzeł')
+  const answer = exactAny('orzeł', 'eagle')
 
   it('без contentLocale — ru', () => {
-    expect(evaluateQuestAnswer({ answer, inputType: 'text' }, 'orzel').ok).toBe(false)
+    expect(evaluateQuestAnswer({ answer, inputType: 'text' }, 'orzel').ok).toBe(true)
+    expect(evaluateQuestAnswer({ answer, inputType: 'text' }, 'the eagle').ok).toBe(false)
   })
 
   it('contentLocale шага выбирает правило', () => {
     expect(evaluateQuestAnswer({ answer, inputType: 'text', contentLocale: 'pl' }, 'Orzel').ok).toBe(true)
+    expect(evaluateQuestAnswer({ answer, inputType: 'text', contentLocale: 'en' }, 'the eagle').ok).toBe(true)
   })
 })
 
@@ -181,5 +183,65 @@ describe('буквы-подменыши в слове смешанного ал�
 
   it('украинский квест принимает «мiсто» с латинской i через правило источника', () => {
     expect(exactAny('місто')('мiсто', 'uk')).toBe(true)
+  })
+})
+
+// #5351: локальные надписи латиницей доступны и в квестах на кириллице.
+describe('диакритика латиницы в правилах ru/be/uk', () => {
+  const latinPairs = [
+    ['tiyatro', 'TİYATRO'],
+    ['tiyatro', 'TI\u0307YATRO'],
+    ['tiyatro', 'Tiyatro'],
+    ['ziyafet', 'ZİYAFET'],
+    ['kitap', 'KİTAP'],
+    ['dogduk', 'doğduk'],
+    ['cicek', 'ÇİÇEK'],
+    ['isik', 'IŞIK'],
+    ['isik', 'ışık'],
+    ['zolc', 'ŻÓŁĆ'],
+    ['cafe', 'cafe\u0301'],
+    ['strasse', 'Straße'],
+    ['chuyen', 'chuyến'],
+  ]
+
+  it.each(latinPairs)('симметрично принимает %s и %s во всех локалях', (plain, accented) => {
+    for (const locale of SUPPORTED_LOCALES) {
+      expect(exactAny(plain)(accented, locale)).toBe(true)
+      expect(exactAny(accented)(plain, locale)).toBe(true)
+    }
+    for (const locale of ['ru', 'be', 'uk']) {
+      expect(normalizeQuestAnswer(accented, locale)).toBe(plain)
+    }
+  })
+
+  it('оценка шага принимает TİYATRO, но не посторонний ответ', () => {
+    const step = { answer: exactAny('tiyatro'), inputType: 'text' as const, contentLocale: 'ru' as const }
+    expect(evaluateQuestAnswer(step, 'TİYATRO').ok).toBe(true)
+    expect(evaluateQuestAnswer(step, 'tiyatro').ok).toBe(true)
+    expect(evaluateQuestAnswer(step, 'KİTAP').ok).toBe(false)
+  })
+
+  it('не разлагает кириллицу и не меняет белорусские правила', () => {
+    expect(normalizeQuestAnswer('Й Ё Ў І Э', 'ru')).toBe('й е ў и е')
+    expect(normalizeQuestAnswer('Ад Куль Й Ё Ў І Э', 'be')).toBe('от куль й е ў и е')
+    expect(normalizeQuestAnswer('Й Ї Ґ', 'uk')).toBe('й ї г')
+    expect(normalizeQuestAnswer('Café Й Ё Ў Ї', 'be')).toBe('cafe й е ў ї')
+    expect(exactAny('й')('и', 'ru')).toBe(false)
+    expect(exactAny('ў')('у', 'be')).toBe(false)
+    expect(exactAny('ї')('і', 'uk')).toBe(false)
+    expect(exactAny('ёлка')('елка', 'ru')).toBe(true)
+    expect(normalize('flеur café')).toBe('fleur cafe')
+  })
+
+  it('без Unicode normalize остаётся прежняя нормализация и исключение не выходит', () => {
+    const original = String.prototype.normalize
+    let result: string
+    try {
+      Object.defineProperty(String.prototype, 'normalize', { value: undefined, configurable: true, writable: true })
+      result = normalizeQuestAnswer('Łódź Й', 'ru')
+    } finally {
+      Object.defineProperty(String.prototype, 'normalize', { value: original, configurable: true, writable: true })
+    }
+    expect(result!).toBe('łódź й')
   })
 })

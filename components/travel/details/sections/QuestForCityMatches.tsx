@@ -5,7 +5,7 @@ import { NEARBY_QUEST_THRESHOLD_KM, SAME_CITY_THRESHOLD_KM } from '@/constants/n
 import { translate as i18nT } from '@/i18n'
 import type { Travel } from '@/types/types'
 import { formatDistance } from '@/utils/distanceCalculator'
-import type { QuestMeta } from '@/utils/questAdapters'
+import type { ArticleQuestMatch } from '@/utils/articleQuestLabels'
 import type { useTravelDetailsStyles } from '../TravelDetailsStyles'
 
 const CARD_LIST_STYLE = { marginTop: 12, gap: 12 } as const
@@ -22,7 +22,7 @@ function buildEyebrow(distanceKm: number, cityName?: string): string | undefined
 export function QuestForCityMatches({ travel, styles, matches, responsiveWeb = false }: {
   travel: Travel
   styles: Pick<ReturnType<typeof useTravelDetailsStyles>, 'sectionContainer' | 'contentStable' | 'sectionHeaderText' | 'sectionSubtitle'>
-  matches: Array<{ quest: QuestMeta; distanceKm: number }>
+  matches: ArticleQuestMatch[]
   responsiveWeb?: boolean
 }) {
   if (!matches.length) return null
@@ -52,10 +52,12 @@ export function QuestForCityMatches({ travel, styles, matches, responsiveWeb = f
       <Text style={styles.sectionSubtitle}>{subtitle}</Text>
 
       <View style={CARD_LIST_STYLE}>
-        {matches.map(({ quest, distanceKm }) => (
+        {matches.map(({ quest, distanceKm, routeLocale, russianFallback }) => (
           <QuestForCityCard
             key={quest.id}
             quest={quest}
+            routeLocale={routeLocale}
+            contentFallbackLabel={russianFallback ? i18nT('travel:articleNext.questRussianFallback') : undefined}
             responsiveWeb={responsiveWeb}
             eyebrow={buildEyebrow(distanceKm, quest.cityName)}
             analyticsSource="travel_detail"

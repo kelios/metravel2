@@ -1,3 +1,4 @@
+import { isTransportCancellation as isAbortError } from '@/utils/transportErrors';
 // api/questReview.ts
 // API для отзывов о пройденном городском квесте.
 //
@@ -52,8 +53,6 @@ export type SubmitQuestReviewParams = {
   disliked: string
 }
 
-const isAbortError = (error: unknown): boolean =>
-  !!error && typeof error === 'object' && (error as { name?: unknown }).name === 'AbortError'
 
 const getNumericUserId = (): number | null => {
   const userIdRaw = useAuthStore.getState().userId

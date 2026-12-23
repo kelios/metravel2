@@ -1,3 +1,5 @@
+import QuestCatalogFacetControls from './QuestCatalogFacetControls';
+import { areQuestFacetCountsReady, EMPTY_QUEST_CATALOG_FACETS, filterQuestCatalogFacets, QUEST_WALK_MINUTE_LIMITS } from '@/utils/questCatalogFacets';
 import React, { useMemo, useState, useEffect, useCallback, useRef, Suspense } from 'react';
 import {
     Platform,
@@ -119,6 +121,8 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
     const { prompt: reviewPrompt, dismiss: dismissReviewPrompt } = useQuestReviewPrompt();
 
     const isFocused = useIsFocused();
+    const [facets, setFacets] = useState(EMPTY_QUEST_CATALOG_FACETS);
+    const facetsActive = facets.dog || facets.walkMinutes !== null;
     const { selectedCityId: selectionId, setSelectedCityId: setSelectionId, select, selectionRestored, getGeneration, canApplyHandoff } =
         useQuestCatalogSelection(isFocused, () => {
             setSearchQuery('');
@@ -127,7 +131,7 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
             setPendingMapAreaCenter(null);
             setActiveMapAreaCenter(null);
             setFilterDrawerOpen(false);
-        }, route, (search) => setSearchQuery(search));
+        }, route, (search) => setSearchQuery(search), setFacets);
     // #3605: место и подборка — два условия одного слота выбора; `selectedCityId` —
     // главное из них (подборка, иначе место) для заголовков, SEO и пустых состояний.
     const { place: placeId, slice: sliceId } = useMemo(() => parseQuestCatalogSelection(selectionId), [selectionId]);
@@ -149,7 +153,7 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
     const closeFilterDrawer = useCallback(() => setFilterDrawerOpen(false), []);
     const { viewMode, setViewMode: handleSetViewMode, toggleViewMode: handleToggleViewMode, applyUrlView } =
         useQuestCatalogViewMode(isFocused, closeFilterDrawer);
-    useQuestCatalogUrlSync({ enabled: !route, isFocused, selectionRestored, selectionId: selectionId ?? ALL_QUESTS_ID, search: searchQuery, viewMode });
+    useQuestCatalogUrlSync({ enabled: !route, isFocused, selectionRestored, selectionId: selectionId ?? ALL_QUESTS_ID, search: searchQuery, viewMode, facets });
     const [sortOrder, setSortOrder] = useState<QuestSortOrder>('default');
     const [pendingMapAreaCenter, setPendingMapAreaCenter] = useState<QuestMapArea | null>(null);
     const [activeMapAreaCenter, setActiveMapAreaCenter] = useState<QuestMapArea | null>(null);
@@ -232,6 +236,7 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
     // передача с другого экрана (`replace`) задаёт выбор целиком.
     const selectCondition = useCallback(async (id: string, replace = false) => {
         if (id === NEARBY_ID && geoRequesting) return;
+        if (replace || id === ALL_QUESTS_ID) setFacets(EMPTY_QUEST_CATALOG_FACETS);
         const next = parseQuestCatalogSelection(replace ? id : applyQuestCatalogSelection(selectionRef.current, id));
         const savingSelection = select(composeQuestCatalogSelection(next),
             composeQuestCatalogSelection({ ...next, place: next.place === NEARBY_ID ? ALL_QUESTS_ID : next.place }));
@@ -383,10 +388,10 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
         // «Искать в этой области» — отдельный фильтр места, не «Рядом со мной».
         if (activeMapAreaCenter) return filterQuestsByMapSearchArea(ALL_QUESTS, activeMapAreaCenter, nearbyRadiusKm);
         if (placeId === ALL_QUESTS_ID) return ALL_QUESTS;
-        if (placeId === NEARBY_ID) return filterNearbyQuests(ALL_QUESTS, userLoc, nearbyRadiusKm);
+        if (placeId === NEARBY_ID) return nearbyQuests ?? EMPTY_QUESTS;
         if (selectedCountry) return selectedCountry.quests;
         return cityQuests[placeId] || EMPTY_QUESTS;
-    }, [placeId, selectedCountry, userLoc, nearbyRadiusKm, ALL_QUESTS, activeMapAreaCenter, cityQuests]);
+    }, [placeId, selectedCountry, nearbyQuests, nearbyRadiusKm, ALL_QUESTS, activeMapAreaCenter, cityQuests]);
     const sliceQuests = useMemo(() => {
         if (!sliceId) return null;
         if (sliceId === KIDS_FILTER_ID) return kidsQuests;
@@ -397,19 +402,22 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
         if (selectedTheme) return themeSlices.find((slice) => slice.theme === selectedTheme)?.quests ?? filterQuestsByTheme(ALL_QUESTS, selectedTheme);
         return personalSlices.sliceFor(sliceId) ?? EMPTY_QUESTS;
     }, [sliceId, kidsQuests, bikeQuests, reviewedQuests, selectedTheme, themeSlices, ALL_QUESTS, personalSlices]);
+    const filterFacets = useCallback((quests: QuestMeta[]) => filterQuestCatalogFacets(quests, facets), [facets]);
+    const facetBase = useMemo(() => intersectQuestCatalogResults({ placeQuests, sliceQuests, searchQuests: searchResult?.quests ?? null, wholeCatalog: placeId === ALL_QUESTS_ID && !activeMapAreaCenter }), [placeQuests, sliceQuests, searchResult, placeId, activeMapAreaCenter]);
+    const facetCounts = useMemo(() => ({ dog: filterQuestCatalogFacets(facetBase, { ...facets, dog: true }).length, walk: Object.fromEntries(QUEST_WALK_MINUTE_LIMITS.map((limit) => [limit, filterQuestCatalogFacets(facetBase, { ...facets, walkMinutes: limit }).length])) }), [facetBase, facets]);
     // #4000 / #4311: оба направления счётчиков используют пересечение выдачи.
     const cityQuestCountById = useMemo(() => {
         const counts: Record<string, number> = {};
-        const countSlice = (quests: readonly { id: string }[] | null) => countQuestCatalogPlace(placeQuests, quests);
-        for (const city of CITIES) counts[city.id] = countQuestCatalogPlace(cityQuests[city.id], sliceQuests);
-        if (nearbyQuests) counts[NEARBY_ID] = countQuestCatalogPlace(nearbyQuests, sliceQuests);
+        const countSlice = (quests: readonly { id: string }[] | null) => countQuestCatalogPlace(filterFacets(placeQuests), quests);
+        for (const city of CITIES) counts[city.id] = countQuestCatalogPlace(filterFacets(cityQuests[city.id] ?? EMPTY_QUESTS), sliceQuests);
+        if (nearbyQuests) counts[NEARBY_ID] = countQuestCatalogPlace(filterFacets(nearbyQuests), sliceQuests);
         counts[KIDS_FILTER_ID] = countSlice(kidsQuests);
         counts[BIKE_FILTER_ID] = countSlice(bikeQuests);
         for (const slice of themeSlices) counts[slice.selectionId] = countSlice(slice.quests);
         counts[REVIEWED_FILTER_ID] = countSlice(reviewedQuests);
         for (const id of Object.keys(personalSlices.counts)) counts[id] = countSlice(personalSlices.sliceFor(id));
         return counts;
-    }, [CITIES, nearbyQuests, cityQuests, sliceQuests, placeQuests, kidsQuests, bikeQuests, themeSlices, reviewedQuests, personalSlices]);
+    }, [CITIES, nearbyQuests, cityQuests, sliceQuests, placeQuests, kidsQuests, bikeQuests, themeSlices, reviewedQuests, personalSlices, filterFacets]);
     const sidebarCountryGroups = useMemo(
         () => keepCountedQuestCountryGroups(citiesByCountry, cityQuestCountById, canonicalPlaceId),
         [citiesByCountry, cityQuestCountById, canonicalPlaceId],
@@ -422,10 +430,7 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
         () => setAllCountryGroupsExpanded(areSidebarCountryGroupsCollapsed),
         [setAllCountryGroupsExpanded, areSidebarCountryGroupsCollapsed],
     );
-    const questsAll = useMemo(() => (dataLoaded ? intersectQuestCatalogResults({
-        placeQuests, sliceQuests, searchQuests: searchResult?.quests ?? null,
-        wholeCatalog: placeId === ALL_QUESTS_ID && !activeMapAreaCenter,
-    }) : EMPTY_QUESTS), [dataLoaded, placeQuests, sliceQuests, searchResult, placeId, activeMapAreaCenter]);
+    const questsAll = useMemo(() => dataLoaded ? filterQuestCatalogFacets(facetBase, facets) : EMPTY_QUESTS, [dataLoaded, facetBase, facets]);
 
     useQuestCatalogSearchAnalytics({
         query: searchQuery,
@@ -529,7 +534,7 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
 
     // Фильтр «сужает» каталог: выбран конкретный город, явный «Рядом» с радиусом
     // или область карты. В этих случаях показываем быстрый сброс к «Все квесты».
-    const filtersActive = Boolean(selectionId !== ALL_QUESTS_ID || activeMapAreaCenter);
+    const filtersActive = Boolean(selectionId !== ALL_QUESTS_ID || activeMapAreaCenter || facetsActive);
 
     // #3218: указатель «страны → города → квесты» — видимые ссылки в серверном HTML
     // общего каталога и языкового хаба (#3360). Данные уже пришли с загрузчиком
@@ -601,7 +606,14 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
     }, [ALL_QUESTS, dismissReviewPrompt, reviewPrompt]);
 
     // Один набор пропсов на мобильный drawer и десктопную колонку (#2087).
+    const facetCountsReady = areQuestFacetCountsReady({
+        catalogSettled, failed: Boolean(questsError || searchResult?.failed),
+        needsLocation: placeId === NEARBY_ID && !activeMapAreaCenter, hasLocation: Boolean(userLoc),
+        searchQuery, searchTerm,
+    });
+    const facetsSlot = !route ? <QuestCatalogFacetControls facets={facets} onChange={setFacets} counts={facetCounts} pending={!facetCountsReady} /> : null;
     const sidebarProps: React.ComponentProps<typeof QuestsSidebar> = {
+        facetsSlot: usesFilterDrawer ? facetsSlot : null,
         colors,
         screenWidth: width,
         viewMode,
@@ -669,6 +681,8 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
 
             <QuestsContentPanel
                 noticeSlot={reviewPromptSlot}
+                facetsActive={facetsActive}
+                facetsSlot={facetsSlot}
                 styles={s}
                 colors={colors}
                 dataLoaded={catalogSettled}

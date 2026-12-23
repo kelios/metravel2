@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Platform } from 'react-native';
 
+import type { QuestCatalogFacets } from '@/utils/questCatalogFacets';
 import { importWithRetry } from '@/utils/chunkReload';
 import { ALL_QUESTS_ID, type QuestCatalogViewMode } from '@/utils/questCatalogSelection';
 import { rememberWrittenQuestCatalogUrl } from '@/utils/questCatalogUrl';
@@ -25,13 +26,14 @@ export function useQuestCatalogUrlSync(state: {
     selectionId: string;
     search: string;
     viewMode: QuestCatalogViewMode;
+    facets?: QuestCatalogFacets;
 }) {
-    const { enabled, isFocused, selectionRestored, selectionId, search, viewMode } = state;
+    const { enabled, isFocused, selectionRestored, selectionId, search, viewMode, facets } = state;
     useEffect(() => {
         if (Platform.OS !== 'web' || !enabled || !isFocused || !selectionRestored) return undefined;
         let cancelled = false;
         const timer = setTimeout(() => {
-            if (selectionId === ALL_QUESTS_ID && !search.trim() && viewMode === 'list' && !window.location.search) {
+            if (selectionId === ALL_QUESTS_ID && !search.trim() && viewMode === 'list' && !facets?.dog && !facets?.walkMinutes && !window.location.search) {
                 rememberWrittenQuestCatalogUrl({});
                 return;
             }
@@ -40,7 +42,7 @@ export function useQuestCatalogUrlSync(state: {
             // Отказ чанка после повторов `importWithRetry` оставляет адрес прежним.
             importWithRetry(() => import('./questCatalogNarrowedModules')).then(({ buildQuestCatalogUrlParams, writeQuestCatalogUrl }) => {
                 if (cancelled) return;
-                const params = buildQuestCatalogUrlParams({ selectionId, search, viewMode });
+                const params = buildQuestCatalogUrlParams({ selectionId, search, viewMode, facets });
                 rememberWrittenQuestCatalogUrl(params);
                 writeQuestCatalogUrl(params);
             }, () => {});
@@ -49,5 +51,5 @@ export function useQuestCatalogUrlSync(state: {
             cancelled = true;
             clearTimeout(timer);
         };
-    }, [enabled, isFocused, selectionRestored, selectionId, search, viewMode]);
+    }, [enabled, isFocused, selectionRestored, selectionId, search, viewMode, facets]);
 }

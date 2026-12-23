@@ -15,7 +15,7 @@ jest.mock('@/utils/fetchWithTimeout', () => ({
   fetchWithTimeout: (...args: unknown[]) => mockFetchWithTimeout(...args),
 }))
 jest.mock('@/hooks/map/useSavedPointToggle', () => ({
-  useSavedPointToggle: () => ({ isSaved: false, isReady: true }),
+  useSavedPointToggle: () => ({ isSaved: false, isReady: true, isActionCurrent: () => true }),
 }))
 jest.mock('@/components/books/ReadyBookRelatedLink', () => ({
   useReadyBookAction: () => null,
@@ -85,6 +85,18 @@ const renderCards = async (places = [toPlace()]) => {
 }
 
 beforeEach(() => mockFetchWithTimeout.mockReset())
+
+it('renders two same-title canonical places with independently verified locality and explicit unknown state', async () => {
+  const places = [toPlace({ id: 356, title: 'Поляна', address: 'Поляна', country: { name: 'Беларусь', code: 'by' }, locality: { name: 'Синтетический район A', kind: 'district' } }),
+    toPlace({ id: 421, place_id: '00000000-0000-4000-8000-000000000421', title: 'Поляна', address: 'Поляна', country: { name: 'Беларусь', code: 'by' }, locality: { name: 'Синтетический регион B', kind: 'region' } }),
+    toPlace({ id: 422, place_id: '00000000-0000-4000-8000-000000000422', title: 'Поляна', address: 'Поляна', country: { name: 'Беларусь', code: 'by' }, locality: null })];
+  const view = await renderCards(places);
+  expect(view.getByText('Район: Синтетический район A')).toBeTruthy();
+  expect(view.getByText('Регион: Синтетический регион B')).toBeTruthy();
+  expect(view.getByText('Местность неизвестна')).toBeTruthy();
+  expect(view.getAllByText('Беларусь').length).toBeGreaterThanOrEqual(3);
+  expect(mockFetchWithTimeout).not.toHaveBeenCalled();
+});
 
 it('loads the selected place on the first arrow and pages photos and routes without changing the place or rating', async () => {
   const second = { ...RAW_LIBRARY_SOURCE_B, thumbnail_url: 'https://example.com/second.webp' }

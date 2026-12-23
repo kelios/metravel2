@@ -9,6 +9,7 @@ import {
   downloadAndRewriteOfflineAssetSources,
 } from './offlineAssetHelpers';
 import type { OfflineAssetSource } from './offlineAssets.types';
+import { commitOfflinePackageTransaction } from './offlinePackageTransaction';
 
 const normalizeIdentifier = (value: string | number): string => String(value).trim();
 
@@ -94,21 +95,14 @@ export async function saveArticleOffline(
     signal: AbortSignal | undefined,
     onProgress: ((done: number, total: number) => void) | undefined,
   ) => {
-    onProgress?.(0, 1);
-    const packaged = options.includePhotos
-      ? await downloadAndRewriteOfflineAssetSources(
-        key,
-        publicSnapshot,
-        buildArticleAssetSources(publicSnapshot),
-        { signal, onProgress },
-      )
-      : { snapshot: publicSnapshot, assets: [] };
-
-    try {
-      if (signal?.aborted) {
-        throw Object.assign(new Error('OFFLINE_OPERATION_ABORTED'), { name: 'AbortError' });
-      }
-      const manifest = await offlineCatalog.save({
+    return commitOfflinePackageTransaction({
+      signal,
+      onProgress,
+      includePhotos: options.includePhotos,
+      stage: () => options.includePhotos
+        ? downloadAndRewriteOfflineAssetSources(key, publicSnapshot, buildArticleAssetSources(publicSnapshot), { signal, onProgress })
+        : { snapshot: publicSnapshot, assets: [] },
+      commit: (packaged) => offlineCatalog.saveWithDisposition({
         key,
         type: 'article',
         sourceId,
@@ -119,19 +113,8 @@ export async function saveArticleOffline(
         includePhotos: options.includePhotos,
         snapshot: packaged.snapshot,
         assets: packaged.assets,
-      });
-      onProgress?.(
-        options.includePhotos ? Math.max(1, packaged.assets.length) : 1,
-        options.includePhotos ? Math.max(1, packaged.assets.length) : 1,
-      );
-      return manifest;
-    } catch (error) {
-      if (packaged.assets.length) {
-        const { default: offlineAssets } = await import('./offlineAssets');
-        await offlineAssets.remove(packaged.assets);
-      }
-      throw error;
-    }
+      }),
+    });
   };
 
   if (options.pinned && options.trackOperation !== false && !options.signal) {
@@ -141,6 +124,8 @@ export async function saveArticleOffline(
       sourceId,
       route,
       title: article.name,
+      publicResume: true,
+      includePhotos: options.includePhotos,
     }, persist);
   }
   return persist(options.signal, options.onProgress);

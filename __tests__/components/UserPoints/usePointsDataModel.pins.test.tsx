@@ -22,6 +22,7 @@ const { userPointsApi } = require('@/api/userPoints')
 const mockGetAllPins = userPointsApi.getAllPins as jest.Mock
 
 import { usePointsDataModel } from '@/components/UserPoints/usePointsDataModel'
+import { resetAuthStoreForTests, useAuthStore } from '@/stores/authStore'
 
 // Пины как у `fields=pins` (#3129/#3172): без имён и адресов, с category_ids.
 const pins = [
@@ -53,6 +54,8 @@ const renderModel = async (filters: Record<string, unknown>, currentLocation: { 
 describe('usePointsDataModel на пинах (#3161)', () => {
   beforeEach(() => {
     jest.clearAllMocks()
+    resetAuthStoreForTests()
+    useAuthStore.setState({authReady:true,isAuthenticated:true,userId:'7'})
     mockGetAllPins.mockResolvedValue(pins)
   })
 

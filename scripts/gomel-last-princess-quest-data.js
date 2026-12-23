@@ -21,7 +21,7 @@ module.exports = [
             lng: 31.0193,
             duration_min: 100,
             difficulty: 'easy',
-            tags: ['halloween', 'mystic', 'legend', 'history', 'citywalk', 'river'],
+            tags: ['for-locals', 'halloween', 'mystic', 'legend', 'history', 'citywalk', 'river'],
             pet_friendly: true,
         },
         storage_key: 'quest_gomel_last_princess_v1',

@@ -1,3 +1,4 @@
+import { isPrivateOrLocalHost } from '@/utils/mediaUrl';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, View } from 'react-native';
 import ImageCardMedia, { isIOSWebKitUserAgent } from '@/components/ui/ImageCardMedia';
@@ -24,15 +25,7 @@ export { markBaseUriLoaded, loadedSlideUriCache } from './imageLoadCache';
 
 const MEDIA_PATH_WITH_API_PREFIX = /^\/api\/(gallery|travel-image|travel-description-image|address-image)(\/|$)/i;
 
-const isPrivateOrLocalHost = (host: string): boolean => {
-  const normalized = String(host || '').trim().toLowerCase();
-  if (!normalized) return false;
-  if (normalized === 'localhost' || normalized === '127.0.0.1') return true;
-  if (/^10\./.test(normalized)) return true;
-  if (/^192\.168\./.test(normalized)) return true;
-  if (/^172\.(1[6-9]|2\d|3[0-1])\./.test(normalized)) return true;
-  return false;
-};
+
 
 const buildFallbackMediaUrl = (value: string): string | null => {
   const raw = String(value || '').trim();

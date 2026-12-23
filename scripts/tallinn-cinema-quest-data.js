@@ -45,7 +45,7 @@ module.exports = [
             lng: 24.7439,
             duration_min: 150,
             difficulty: 'easy',
-            tags: ['citywalk', 'history', 'story', 'architecture', 'culture'],
+            tags: ['for-locals', 'citywalk', 'history', 'story', 'architecture', 'culture'],
             pet_friendly: true,
         },
         storage_key: 'quest_tallinn_cinema_v1',

@@ -15,7 +15,7 @@ module.exports = [
             lng: 24.1068,
             duration_min: 170,
             difficulty: 'easy',
-            tags: ['legend', 'history', 'citywalk', 'architecture', 'culture'],
+            tags: ['first-visit', 'legend', 'history', 'citywalk', 'architecture', 'culture'],
             pet_friendly: true,
         },
         storage_key: 'quest_riga_unfinished_city_v1',
