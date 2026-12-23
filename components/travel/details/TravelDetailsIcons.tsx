@@ -2,6 +2,8 @@ import React, { Suspense } from 'react'
 import { Platform, View } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 
+import type { IconSize } from '@/constants/iconSizes'
+
 import { withLazy } from './TravelDetailsLazy'
 
 const LazyFeather = withLazy(() =>
@@ -67,10 +69,10 @@ const mapIconName = (name: string): string => {
 }
 
 export const Icon: React.FC<
-  { name: string; size?: number; color?: string } & Record<string, any>
+  { name: string; size: IconSize; color?: string } & Record<string, any>
 > = React.memo(({
   name,
-  size = 22,
+  size,
   color,
   ...rest
 }) => {

@@ -5,7 +5,7 @@
   },
   "components/MapPage/Map/mapMarkerStyles.ts": {
     "kind": "html-marker",
-    "reason": "Умолчания палитры маркеров и кластеров (DEFAULT_MARKER_*), вшитые в HTML-строки divIcon: строка уходит и в web DOM, и в native WebView, hook здесь вызвать негде; цвета темы карты вызывающий код передаёт параметрами (accentColor, isDark)."
+    "reason": "Умолчания палитры маркеров и кластеров (DEFAULT_MARKER_*), вшитые в HTML-строки divIcon: строка уходит и в web DOM, и в native WebView, hook здесь вызвать негде. Кластер получает цвета темы параметрами (accentColor, isDark); фирменный пин темы не принимает и на native одинаков в обеих темах."
   },
   "components/MapPage/Map/MarkerClusterGroup.tsx": {
     "kind": "web-dom",

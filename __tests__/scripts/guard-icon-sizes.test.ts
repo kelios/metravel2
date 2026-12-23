@@ -61,6 +61,8 @@ describe('guard-icon-sizes', () => {
       .toEqual(['F:13'])
     expect(offScaleOf('const a = <MapIcon name="x" size={13} />')).toEqual(['MapIcon:13'])
     expect(offScaleOf('const a = <NavigationIcon name="x" size={22} />')).toEqual(['NavigationIcon:22'])
+    // `Icon` — обёртка разделов статьи (`TravelDetailsIcons`) и экрана квеста.
+    expect(offScaleOf('const a = <Icon name="x" size={22} />')).toEqual(['Icon:22'])
     // Собственная иллюстрация и чужой проп `size` значками шкалы не считаются.
     expect(offScaleOf('const a = <CharacterHeadIcon size={73} />')).toEqual([])
     expect(offScaleOf(`${FEATHER}const a = <Avatar size={37} />`)).toEqual([])

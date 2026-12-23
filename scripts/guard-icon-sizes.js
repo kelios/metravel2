@@ -42,7 +42,7 @@ const SCALE_FILE = 'constants/iconSizes.ts'
 const SCALE_TYPES = Object.freeze(['UiIconSize', 'IllustrationIconSize'])
 const ICON_MODULE = /^@expo\/vector-icons(?:\/|$)/
 /** Обёртки, которые рисуют значок набора и принимают его `size`. */
-const ICON_WRAPPERS = Object.freeze(['MapIcon', 'NavigationIcon', 'EditionIcon'])
+const ICON_WRAPPERS = Object.freeze(['MapIcon', 'NavigationIcon', 'EditionIcon', 'Icon'])
 const SIZE_PROP = 'size'
 const PASS_THROUGH_PROP = 'iconSize'
 const MAX_DEPTH = 8
