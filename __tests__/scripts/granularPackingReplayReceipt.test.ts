@@ -5,6 +5,7 @@ const childProcess = require('node:child_process')
 const crypto = require('node:crypto')
 const packing = require('../../scripts/lib/granularPackingReference')
 require('../../scripts/lib/granularNumericIdEvidence')
+require('../../scripts/lib/granularNumericReleasePolicy')
 const evidence = require('../../scripts/lib/productionBundleEvidence')
 const toolchain = require('../../scripts/lib/metroCacheInputs')
 

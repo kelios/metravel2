@@ -99,7 +99,9 @@ describe('bounded cumulative bundle growth (#5279)', () => {
     expect(declared.eager.maxRequestsByRoute[route]).not.toBe(effective.eager.maxRequestsByRoute[route])
     expect(measurementFingerprint(effective)).not.toBe(measurementFingerprint(declared))
     // The identity under test is the anchor's own: reviewed context transitions (#5300) have their own suite.
-    const policy={...loadPolicy(root),context_transitions:[]}, variant='assistant-on', anchor=policy.anchors[variant]
+    // This anchor-local identity exercise intentionally excludes later grants
+    // and transitions: their real ancestry/proof is covered by grant tests.
+    const policy={...loadPolicy(root),context_transitions:[],grants:[]}, variant='assistant-on', anchor=policy.anchors[variant]
     const reference=loadReference(root,anchor,variant)
     const identity={...anchor,measurement_fingerprint:measurementFingerprint(declared)}
     const args={policy,reference,variant,current:extractMetrics(reference.measurements),identity,

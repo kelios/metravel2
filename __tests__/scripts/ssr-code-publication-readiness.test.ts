@@ -10,6 +10,18 @@ const { redirects } = JSON.parse(fs.readFileSync(path.resolve('scripts/seo-redir
   redirects: { from: string; to: string }[];
 };
 const legacyRedirects = redirects.map(({ from, to }) => [from, to]);
+// These legacy publisher scenarios exercise the remote stage/verify/rollback
+// protocol, not the canonical compiler. Stub only the new local prerequisite
+// at its exact CLI boundary, assert its ordering, and test actual no-context
+// refusal in deploy-prod.test.ts in a separate committed fixture repository.
+const prepublicationStub = `node() {
+  case "$1" in
+    scripts/lib/granularNumericReleaseEvidence.js)
+      printf '%s\\n' prepublication >> "$SSR_PIPELINE_ACTIONS"
+      if [ "\${SSR_PIPELINE_PREPUBLICATION_REFUSED:-0}" = 1 ]; then return 1; fi;;
+    *) "$SSR_PIPELINE_NODE" "$@";;
+  esac
+}`;
 const shellFunction = (name: string) => {
   const start = source.indexOf(`${name}() {`);
   const end = source.indexOf('\n}\n', start);
@@ -102,6 +114,7 @@ const server = http.createServer((req, res) => {
     fs.writeFileSync(runner, `set -euo pipefail
 node() {
   case "$1" in
+    scripts/lib/granularNumericReleaseEvidence.js) printf '%s\\n' prepublication >> "$SSR_PIPELINE_ACTIONS";;
     scripts/verify-live-*.js) "$SSR_PIPELINE_NODE" "$@" --origin "$SSR_PIPELINE_ORIGIN";;
     # #3307: the live-revision check before the switch has its own tests
     # (deploy-publish-race.test.ts); here production serves an ancestor.
@@ -126,7 +139,7 @@ deploy_prod prod
     if (!fs.existsSync(actions)) throw new Error(result.stderr || result.stdout || 'Publisher did not invoke its transport');
     const calls = fs.readFileSync(actions, 'utf8').trim().split('\n');
     // The first capability read decides the publication id before the switch (#3334).
-    expect(calls).toEqual(['stage', 'capability', 'publish-code', 'capability', 'verify-code', rollback ? 'rollback-code' : 'finalize-code']);
+    expect(calls).toEqual(['prepublication', 'stage', 'capability', 'publish-code', 'capability', 'verify-code', rollback ? 'rollback-code' : 'finalize-code']);
     expect(result.stdout).toContain('⏱ SSR capability:');
     expect(result.stdout).toContain('⏱ SSR release: verify-code=');
     if (rollback) {
@@ -152,6 +165,7 @@ deploy_prod prod
   it('stops with a non-zero code and a reason line when the server refuses the stage (#2930)', () => {
     const runner = path.join(fixture, 'stage-refused.sh');
     fs.writeFileSync(runner, `set -euo pipefail
+${prepublicationStub}
 ${shellFunction('verify_deployment_runtime')}
 stage() { :; }
 ${shellFunction('deploy_prod')}
@@ -160,11 +174,30 @@ deploy_prod prod
     const actions = path.join(fixture, 'actions');
     const result = runCli('/bin/bash', [runner], { cwd: process.cwd(), timeoutMs: 10000, env: {
       PATH: `${fixture}${path.delimiter}${process.env.PATH}`, SSR_PIPELINE_ACTIONS: actions,
-      SSR_PIPELINE_STAGE_REFUSED: '1', SSR_CODE_RELEASE: '1', BUILD_SOURCE_SHA: sha, SSR_RELEASE_DIR: fixture,
+      SSR_PIPELINE_STAGE_REFUSED: '1', SSR_PIPELINE_NODE: process.execPath, SSR_CODE_RELEASE: '1', BUILD_SOURCE_SHA: sha, SSR_RELEASE_DIR: fixture,
     } });
     expect(result.status).not.toBe(0);
     expect(result.stdout).toContain(`Сервер отклонил релиз ${sha.slice(0, 9)} на stage`);
-    expect(fs.readFileSync(actions, 'utf8').trim().split('\n')).toEqual(['stage']);
+    expect(fs.readFileSync(actions, 'utf8').trim().split('\n')).toEqual(['prepublication', 'stage']);
+  });
+
+  it('stops before the first remote stage when the local stable numeric prerequisite rejects', () => {
+    const runner = path.join(fixture, 'prepublication-refused.sh');
+    fs.writeFileSync(runner, `set -euo pipefail
+${prepublicationStub}
+${shellFunction('verify_deployment_runtime')}
+stage() { :; }
+${shellFunction('deploy_prod')}
+deploy_prod prod
+`);
+    const actions = path.join(fixture, 'actions');
+    const result = runCli('/bin/bash', [runner], { cwd: process.cwd(), timeoutMs: 10000, env: {
+      PATH: `${fixture}${path.delimiter}${process.env.PATH}`, SSR_PIPELINE_ACTIONS: actions,
+      SSR_PIPELINE_PREPUBLICATION_REFUSED: '1', SSR_PIPELINE_NODE: process.execPath,
+      SSR_CODE_RELEASE: '1', BUILD_SOURCE_SHA: sha, SSR_RELEASE_DIR: fixture,
+    } });
+    expect(result.status).not.toBe(0);
+    expect(fs.readFileSync(actions, 'utf8').trim().split('\n')).toEqual(['prepublication']);
   });
 
   it('refuses any publication that is not the prod SSR release (#2766)', () => {

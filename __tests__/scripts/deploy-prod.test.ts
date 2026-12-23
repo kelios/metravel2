@@ -127,7 +127,9 @@ function makeFixture({ historicalBudgetGuard = false } = {}): Fixture {
   fs.copyFileSync(DEPLOY_SCRIPT, path.join(repo, 'scripts/deploy-prod.sh'))
   // assert-deployable-source.js is the shipped live-revision gate (#3207).
   for (const script of ['assert-deployable-source.js', 'lib/buildStamp.js', 'lib/live-build-source.js', 'guard-bundle-budget.js', 'ensure-node-version.js', 'build-lock.js', 'run-with-build-lock.js', 'run-with-deploy-worktree-lock.py', 'lib/bundleBudgetReport.js', 'lib/bundleGrowthPolicy.js', 'lib/compressedSizes.js', 'lib/eagerRouteVariants.js',
-    'lib/webChunkMetadataArtifact.js', 'lib/webChunkMetadataCodec.js', 'lib/webChunkMetadataRuntime.js', 'lib/webRuntimeBrotli.js', 'lib/productionBundleEvidence.js', 'lib/webCompilerEnvironment.js', 'lib/installedPatches.js', 'lib/metroCacheInputs.js', 'lib/webOutput.js', 'lib/mkpath-rsync.sh']) {
+    'lib/webChunkMetadataArtifact.js', 'lib/webChunkMetadataCodec.js', 'lib/webChunkMetadataRuntime.js', 'lib/webRuntimeBrotli.js', 'lib/productionBundleEvidence.js', 'lib/webCompilerEnvironment.js', 'lib/installedPatches.js', 'lib/metroCacheInputs.js', 'lib/webOutput.js', 'lib/mkpath-rsync.sh',
+    'lib/granularPackingReference.js', 'lib/granularNumericIdEvidence.js', 'lib/granularStableNumericPlan.js',
+    'lib/granularNumericReleasePolicy.js', 'lib/granularNumericReleaseEvidence.js', 'lib/granularPackingReplayReceipt.js']) {
     const target = path.join(repo, 'scripts', script)
     fs.mkdirSync(path.dirname(target), { recursive: true })
     fs.copyFileSync(path.join(process.cwd(), 'scripts', script), target)
@@ -296,6 +298,37 @@ describe('scripts/deploy-prod.sh', () => {
       })
       expect(fs.existsSync(fixture.worktree)).toBe(false)
     } finally {removeDir(fixture.root)}
+  })
+
+  it('refuses an actual enrolled stable numeric policy without canonical prepublication context', () => {
+    const fixture = makeFixture()
+    try {
+      // Only the isolated fixture repository has this synthetic enrollment.
+      const descriptor = path.join(fixture.repo, 'config/granular-numeric-reference.json')
+      writeFile(descriptor, '{"fixture":true}')
+      git(fixture.repo, ['add', 'config/granular-numeric-reference.json'])
+      git(fixture.repo, ['commit', '-qm', 'fixture descriptor'])
+      const fingerprint = runFixtureCli(fixture.repo, process.execPath, ['-e',
+        'console.log(require("./scripts/lib/granularNumericReleasePolicy").fingerprintReleaseTree(process.cwd()))'])
+      expect(fingerprint.status).toBe(0)
+      const releaseTree = fingerprint.stdout.trim()
+      expect(releaseTree).toMatch(/^[a-f0-9]{64}$/)
+      writeFile(path.join(fixture.repo, 'config/granular-numeric-policy.json'), JSON.stringify({
+        schema: 'reviewed-stable-numeric-release-v1', task: 5353, mode: 'stable',
+        release_tree_sha256: releaseTree,
+        reference_sha256: crypto.createHash('sha256').update(fs.readFileSync(descriptor)).digest('hex'),
+      }))
+      git(fixture.repo, ['add', 'config/granular-numeric-policy.json'])
+      git(fixture.repo, ['commit', '-qm', 'fixture active policy'])
+      const result = runFixtureCli(fixture.repo, process.execPath, [
+        'scripts/lib/granularNumericReleaseEvidence.js',
+        path.join(fixture.repo, 'dist/prod'),
+        path.join(fixture.repo, '.codex-temp/deploy/ssr-release/client'),
+      ])
+      expect(result.status).toBe(1)
+      expect(result.stderr).toContain('Required stable numeric prepublication evidence unavailable or mismatched: CONTEXT')
+      expect(fs.existsSync(path.join(fixture.repo, '.codex-temp/deploy'))).toBe(false)
+    } finally { removeDir(fixture.root) }
   })
 
   it('rejects a current canonical wrapper selecting a fixture budget instead of the committed policy', () => {
