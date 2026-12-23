@@ -4,7 +4,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const { builtinModules } = require('node:module');
+const { builtinModules, createRequire } = require('node:module');
 const ts = require('typescript');
 const { verifiedFontBundle } = require('./prepare-book-renderer-fonts');
 
@@ -134,20 +134,50 @@ function checkpointPort(root, compiled, files, sources) {
   const upstream = JSON.parse(fs.readFileSync(path.join(root, base, 'UPSTREAM.json'), 'utf8'));
   const pin = fs.readFileSync(path.join(root, base, 'protocol.ts'), 'utf8')
     .match(/export const HTML_PORT_UPSTREAM_PIN = '([a-f0-9]{64})' as const/)?.[1];
-  const targets = ['Parser.ts', 'Tokenizer.ts', 'entities/EntityDecoder.ts', 'entities/codepoint.ts',
-    'entities/flags.ts', 'entities/htmlDecodeTree.ts', 'entities/xmlDecodeTree.ts', 'entities/decodeBase64.ts'];
+  // The protocol pins original package-relative source names, not Yarn's physical hoisting layout.
+  const parserPrefix = 'node_modules/htmlparser2/';
+  const entitiesPrefix = `${parserPrefix}node_modules/entities/`;
+  const targets = [
+    ['Parser.ts', parserPrefix, 'src/Parser.ts'],
+    ['Tokenizer.ts', parserPrefix, 'src/Tokenizer.ts'],
+    ['entities/EntityDecoder.ts', entitiesPrefix, 'src/decode.ts'],
+    ['entities/codepoint.ts', entitiesPrefix, 'src/decode-codepoint.ts'],
+    ['entities/flags.ts', entitiesPrefix, 'src/internal/bin-trie-flags.ts'],
+    ['entities/htmlDecodeTree.ts', entitiesPrefix, 'src/generated/decode-data-html.ts'],
+    ['entities/xmlDecodeTree.ts', entitiesPrefix, 'src/generated/decode-data-xml.ts'],
+    ['entities/decodeBase64.ts', entitiesPrefix, 'src/internal/decode-shared.ts'],
+  ];
   if (!pin || sha256(canonical(upstream)) !== pin || upstream.protocol_version !== 1 ||
     upstream.htmlparser2_version !== '10.1.0' || upstream.entities_version !== '7.0.1' ||
     !Array.isArray(upstream.files) || upstream.files.length !== targets.length) {
     throw new Error('Invalid owned HTML checkpoint upstream pin');
   }
+  const dependencyRoot = fs.realpathSync(path.join(root, 'node_modules'));
+  const packageRoot = (entry, name, version) => {
+    for (let directory = path.dirname(fs.realpathSync(entry)); directory.startsWith(dependencyRoot + path.sep); directory = path.dirname(directory)) {
+      const metadataPath = path.join(directory, 'package.json');
+      if (!fs.existsSync(metadataPath)) continue;
+      const metadata = JSON.parse(fs.readFileSync(metadataPath, 'utf8'));
+      if (metadata.name !== name) continue;
+      if (metadata.version !== version) throw new Error('Invalid owned HTML checkpoint upstream package version');
+      return directory;
+    }
+    throw new Error('Invalid owned HTML checkpoint upstream package root');
+  };
+  const parserEntry = createRequire(path.join(root, 'package.json')).resolve('htmlparser2');
+  const parserRoot = packageRoot(parserEntry, 'htmlparser2', upstream.htmlparser2_version);
+  const entityRoot = packageRoot(createRequire(parserEntry).resolve('entities/decode'), 'entities', upstream.entities_version);
   for (const [index, record] of upstream.files.entries()) {
-    if (record.target !== targets[index] || typeof record.source !== 'string' ||
-      !record.source.startsWith('node_modules/htmlparser2/') || record.source.split('/').includes('..') ||
+    const [target, prefix, relative] = targets[index];
+    if (record.target !== target || record.source !== prefix + relative ||
       !/^[a-f0-9]{64}$/.test(record.sha256) || !Number.isSafeInteger(record.bytes) || record.bytes < 1) {
       throw new Error('Invalid owned HTML checkpoint upstream source');
     }
-    const bytes = fs.readFileSync(path.join(root, record.source));
+    const source = path.join(prefix === parserPrefix ? parserRoot : entityRoot, relative);
+    if (!fs.lstatSync(source).isFile() || fs.realpathSync(source) !== source) {
+      throw new Error('Invalid owned HTML checkpoint upstream source path');
+    }
+    const bytes = fs.readFileSync(source);
     if (bytes.length !== record.bytes || sha256(bytes) !== record.sha256) throw new Error('HTML checkpoint upstream source changed');
   }
   for (const name of ['UPSTREAM.json', 'LICENSE-htmlparser2', 'LICENSE-entities']) {
@@ -184,7 +214,20 @@ function dependencyLock(root, externals) {
     const exactPattern = `${name}@${version}`;
     if (exactPattern !== pattern) aliases.push(`"${exactPattern}":${stanza.slice(stanza.indexOf('\n'))}`);
   }
-  return { dependencies, lock: `${lock.trimEnd()}\n\n${aliases.join('\n\n')}\n` };
+  // Yarn Classic discards out-of-range lock entries without the matching resolutions,
+  // even with --frozen-lockfile. The VPS/Lambda images install with npm instead,
+  // ignoring Yarn resolutions, so carry the equivalent narrow npm overrides too.
+  const resolutions = {};
+  const overrides = {};
+  if (dependencies.htmlparser2 === '10.1.0') {
+    for (const [name, expected] of [['domutils', '4.1.0'], ['domhandler', '6.0.1'], ['domelementtype', '3.0.0']]) {
+      const selector = `**/htmlparser2/${name}`;
+      if (pkg.resolutions?.[selector] !== expected) throw new Error(`Missing secure worker dependency resolution: ${selector}`);
+      resolutions[selector] = expected;
+      (overrides.htmlparser2 ??= {})[name] = expected;
+    }
+  }
+  return { dependencies, resolutions, overrides, lock: `${lock.trimEnd()}\n\n${aliases.join('\n\n')}\n` };
 }
 
 function buildBookRenderer(options = {}) {
@@ -247,10 +290,10 @@ function buildBookRenderer(options = {}) {
     compiled.set(file, code);
   };
   compile(entry);
-  const { dependencies, lock } = dependencyLock(root, externals);
+  const { dependencies, resolutions, overrides, lock } = dependencyLock(root, externals);
   const files = new Map([...compiled].map(([file, content]) => [outputName(file), content]));
   files.set('package.json', json({ name: ARTIFACT_NAME, version, private: true,
-    type: 'commonjs', main: outputName(entry), engines: { node: '>=22' }, dependencies }));
+    type: 'commonjs', main: outputName(entry), engines: { node: '>=22' }, dependencies, ...(Object.keys(resolutions).length ? { resolutions, overrides } : {}) }));
   files.set('yarn.lock', lock);
   const fontDir = options.fontDir ?? (entry === DEFAULT_ENTRY
     ? path.join(root, '.codex-temp/book-renderer-fonts') : null);

@@ -156,14 +156,8 @@ const QUILL_SOURCE_DIR_RE = /[\\/]node_modules[\\/]quill[\\/]/
 const SANITIZE_HTML_SOURCE_DIR_RE = /[\\/]node_modules[\\/]sanitize-html[\\/]/
 // #4442: sanitize-html's dom-serializer imports only encodeXML/escapeAttribute/escapeText
 // from the `entities` index, which also drags encodeHTML and its ~6 KB gzip trie.
-const SANITIZE_DOM_SERIALIZER_DIR = path.join(
-  path.dirname(require.resolve('sanitize-html/package.json')), 'node_modules', 'dom-serializer',
-)
-// Matched by pattern, not prefix: node_modules may be a symlink (worktrees).
-const SANITIZE_DOM_SERIALIZER_SOURCE_DIR_RE = /[\\/]node_modules[\\/]sanitize-html[\\/]node_modules[\\/]dom-serializer[\\/]/
-const SANITIZE_DOM_SERIALIZER_ENTITIES_ESCAPE = require.resolve('entities/escape', {
-  paths: [SANITIZE_DOM_SERIALIZER_DIR],
-})
+const { resolveSanitizeSerializer, isSanitizeSerializerOrigin } = require('./scripts/lib/sanitize-serializer-resolution')
+const SANITIZE_DOM_SERIALIZER = resolveSanitizeSerializer(__filename)
 const PDF_LIB_SOURCE_DIR_RE = /[\\/]node_modules[\\/]@cantoo[\\/]pdf-lib[\\/]/
 // #5275: the pinned package ships a complete, pre-rolled ESM browser build.
 // Keep its public API but avoid hundreds of separate Metro module wrappers.
@@ -308,9 +302,9 @@ config.resolver.resolveRequest = ((orig) => {
     if (
       platform === 'web' &&
       moduleName === 'entities' &&
-      SANITIZE_DOM_SERIALIZER_SOURCE_DIR_RE.test(context.originModulePath || '')
+      isSanitizeSerializerOrigin(context.originModulePath, SANITIZE_DOM_SERIALIZER.serializer)
     ) {
-      return { filePath: SANITIZE_DOM_SERIALIZER_ENTITIES_ESCAPE, type: 'sourceFile' }
+      return { filePath: SANITIZE_DOM_SERIALIZER.escape, type: 'sourceFile' }
     }
     // #2389: sanitize-html loads postcss only to parse style attributes; the
     // app filters style itself, so sanitize-html's own import gets a stub.

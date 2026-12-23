@@ -82,3 +82,14 @@ EOF instructions with a near-full reopen wrapper can yield one fragment per
 character, so a small source byte feed alone cannot bound fragment records.
 EOF and text subdivision require exact legacy-fragment tests, not an assumption
 that a 64KiB lexical token fits one private output batch.
+
+The direct worker parser remains `htmlparser2@10.1.0` with `entities@7.0.1`
+for exact checkpoint/legacy-stream parity. Its DOM helper family is pinned to
+secure `domutils@4.1.0`, `domhandler@6.0.1`, `domelementtype@3.0.0`.
+The build verifies the original eight source hashes from the actual resolved
+parser and that parser's entities package, whether Yarn hoists entities or nests
+it, without changing the historical manifest path names or protocol pin. The
+artifact carries only the required scoped DOM resolutions and equivalent npm
+overrides: a frozen Yarn Classic lock alone discards out-of-range entries and
+would restore vulnerable domutils, and the VPS/Lambda images use npm with the
+Yarn lock moved aside.
