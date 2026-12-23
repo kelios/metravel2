@@ -81,6 +81,10 @@ export const MODERN_MATTE_PALETTE = {
   warningDark: '#6d6240',
   warningLight: '#f5f3f0',
   warningSoft: 'rgba(125, 114, 80, 0.08)',
+  // Звезда рейтинга на постоянной тёмной плашке фото (#5408). Худшая подложка —
+  // scrim rgba(0,0,0,0.58) поверх белого ≈ #6b6b6b; замер приёмки #6a6b6b.
+  // #fceeba даёт 4,6:1. Одинаковый в обеих темах: warning светлой темы там 1,12:1.
+  ratingStarOnScrim: '#fceeba',
   
   danger: '#9a6363', // Матовый приглушенный розовый (WCAG AA: 4.72:1)
   dangerDark: '#8a5353',
@@ -271,6 +275,8 @@ export const MODERN_MATTE_PALETTE_DARK = {
   warningDark: '#b5a88a',
   warningLight: '#33302a',
   warningSoft: 'rgba(197, 184, 154, 0.12)',
+  // Та же звезда, что в светлой теме: плашка рейтинга не светлеет вместе с темой.
+  ratingStarOnScrim: '#fceeba',
 
   danger: '#e0a8a8', // Светлый приглушенный розовый (ярче для читаемости на тёмном)
   dangerDark: '#b89090',
