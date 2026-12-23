@@ -20,7 +20,10 @@
 - This frontend workspace never runs backend `commit`, `push`, `pull`, `merge`,
   `rebase`, `checkout`, `reset`, `restore`, `stash`, or `clean` locally or in
   production. Backend source/config changes belong to the backend owner's
-  canonical commit/review/deploy flow.
+  canonical commit/review/deploy flow. The release session pushes backend `master`
+  only from its own backend worktree through `scripts/release_queue.py`
+  (`docs/RULES.md` → «Delivery-owner handoff across sessions»). The only `rebase` is the
+  clean-checkout update in `docs/WORKFLOW_OPERATIONS.md` §3.0.
 - A dirty production checkout is a stop condition for a mutating deploy: collect
   a secret-safe path/diff summary, create or update an `area=back`/ops task, and
   leave the checkout untouched for its owner. The only frontend-deploy gate

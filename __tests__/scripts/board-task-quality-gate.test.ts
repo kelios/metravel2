@@ -9,6 +9,7 @@ import {
   statementLength,
   validateBoardTask,
 } from '../../scripts/lib/boardTaskContract.mjs';
+import { makeTempDir, removeDir, runNodeCli, startStubServer } from './cli-test-utils';
 
 const readProjectFile = (relativePath: string): string =>
   fs.readFileSync(path.join(process.cwd(), relativePath), 'utf8');
@@ -262,6 +263,39 @@ describe('board task quality gate wiring', () => {
   it('keeps the audit entry point available as an npm command', () => {
     const packageJson = JSON.parse(readProjectFile('package.json'));
     expect(packageJson.scripts['board:audit']).toContain('scripts/audit-board-tasks.mjs');
+  });
+});
+
+describe('task-quality-gate reads the card a status change leaves out of the call', () => {
+  it('keeps a badly described card out of todo and lets a good one in', async () => {
+    const dir = makeTempDir('task-quality-gate-');
+    // Борд: чётный id — карточка с полным контрактом, нечётный — без него.
+    const board = await startStubServer(`
+      const http = require('node:http');
+      const good = ${JSON.stringify(validDescription)};
+      const server = http.createServer((req, res) => {
+        const id = Number(req.url.split('/').filter(Boolean).pop());
+        res.end(JSON.stringify({ id, area: 'front', kind: 'bug', status: 'backlog', title: 'Fixture', sprint: 1, description: id % 2 ? 'Поправить' : good }));
+      });
+      server.listen(0, '127.0.0.1', () => process.stdout.write('PORT=' + server.address().port + '\\n'));
+    `, dir);
+    const move = (taskId: number) => {
+      const result = runNodeCli(
+        [path.join(process.cwd(), '.claude/hooks/task-quality-gate.mjs')],
+        { METRAVEL_TASK_BOARD_API_BASE: `${board.origin}/`, METRAVEL_TASK_BOARD_API_TOKEN: 'fixture', BOARD_TASK_GATE_BYPASS: '0' },
+        { input: JSON.stringify({ hook_event_name: 'PreToolUse', tool_name: 'mcp__metravel-task-board__metravel_task_update', tool_input: { task_id: taskId, status: 'todo' } }) },
+      );
+      return `${result.stdout}${result.stderr}`;
+    };
+    try {
+      expect(move(1)).toContain('"permissionDecision":"deny"');
+      const good = move(2);
+      expect(good).not.toContain('"deny"');
+      expect(good).not.toContain('НЕ проверен');
+    } finally {
+      board.stop();
+      removeDir(dir);
+    }
   });
 });
 

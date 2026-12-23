@@ -110,8 +110,8 @@ Validation:
   контурах — `.gitignore` и `baseIgnores` в `eslint.config.js`.
 - Production deploy frontend/backend — штатный шаг пайплайна задачи после push.
   Backend выкатывает уполномоченный оператор по `deploy/prod/README.md` с
-  `METRAVEL_ROLLOUT_COMPOSE_BIN="docker compose"` (#2015). Commit в `main`, push и
-  выкат web-фронтенда делает ОДНА релизная сессия (правило владельца 23.12.2026,
+  `METRAVEL_ROLLOUT_COMPOSE_BIN="docker compose"` (#2015). Commit в `main`, push обоих
+  репозиториев и выкат web-фронтенда делает ОДНА релизная сессия (правило владельца 23.12.2026,
   §5); остальные сдают работу в очередь. Выкат выполняет `frontend-deployer` одной командой
   `DEPLOY_QUIET=1 scripts/deploy-prod.sh <sha>` — изолированный worktree, общий лок
   и проверку параллельного деплоя делает сам скрипт, бюджет ≤5 минут
@@ -262,7 +262,8 @@ Validation:
   — один поезд. Порядок — `docs/TASK_BOARD_MCP.md` → «Режим поездов».
   Поезд сдан в очередь релиза — сессия закрывается, а не ждёт push и выката.
 - Перед переводом задачи борда в `testing` отревьюенный diff попадает в
-  каноническую ветку. Backend — `master` и repo commit gate. Frontend: сессия
+  каноническую ветку. Backend — repo commit gate, затем сдача проверенных коммитов
+  `scripts/release_queue.py submit` в том же репозитории. Frontend: сессия
   задачи работает в своём worktree и после вердикта `pass` сдаёт результат —
   `node scripts/release-queue.js submit <имя> --tasks <id> --message "…"`; сама
   она в `main` не коммитит, не пушит и не выкатывает (хуки отклонят). Релизная

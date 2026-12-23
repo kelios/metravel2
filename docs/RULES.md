@@ -53,8 +53,8 @@
   run targeted checks, independent `review`, explicit-path commit and push,
   `testing`, deploy when applicable, verify the live Done gate, then `done`.
   An implementation request authorizes these ordinary stages without a separate
-  card number or deploy confirmation. The delivery owner drives any specialist
-  handoff. Maintenance windows, destructive data operations, missing access and
+  card number or deploy confirmation. The release session pushes,
+  sets `testing` and drives the rollout; the acceptance session closes the card. Maintenance windows, destructive data operations, missing access and
   store stages keep their own gates.
 - Frontend: `kelios/metravel2`, `main`, frontend review gate and
   `scripts/deploy-prod.sh`; verify `.build-source.json` and required behavior.
@@ -175,7 +175,9 @@
     was recorded in; a `pass` from another worktree counts only once the
     reviewed content matches `origin/main` (#3472, `docs/TASK_BOARD_MCP.md`).
 - Commit and push the task diff before a board task moves to `testing`. Backend
-  uses its own commit/review workflow and `master`. The frontend
+  uses its own commit gate and the `release_queue.py` handoff to `master`; the release
+  session then moves the card with `area=back` and a line `Backend master: <sha>` per
+  pushed commit (`take` gives a handed-over commit a new sha) in the description, which the hook checks against backend `origin/master`. The frontend
   `review → testing` gate is a `pass` verdict **plus** the reviewed diff in `main`. The
   task session records the verdict and runs `release-queue.js submit`; the release session
   commits, pushes and sets `status=testing` («Delivery-owner handoff across sessions»). Full
@@ -699,7 +701,9 @@ npx serve dist/prod -l 3000 -s
 Owner rule, 2026-12-23: **one release session owns every frontend commit on
 `main`, push and production deploy, on both machines.** Task sessions implement,
 check and pass review, then hand the result over. Queue and guard:
-`scripts/release-queue.js`. The backend repository keeps its own Git workflow.
+`scripts/release-queue.js`. The backend has the same roles and its own queue:
+`../metravel-backend/scripts/release_queue.py`, `docs/TASK_BOARD_WORKFLOW.md` → «Release session».
+The same release session serves both; the production mark below is shared.
 
 **Task session**
 
@@ -752,11 +756,11 @@ check and pass review, then hand the result over. Queue and guard:
 
 **Acceptance session**
 
-One session tests and closes frontend cards for both machines. Its queue is the
+One session tests and closes frontend and backend cards for both machines. Its queue is the
 `testing` column of the shared board, so it also continues after a restart.
 
-1. Take cards whose commit is contained in the live `.build-source.json` sha (quest
-   and article content is checked through the API); the others wait for the release
+1. Take cards whose commit is contained in the live `.build-source.json` sha (backend: the rollout
+   evidence; quest and article content: the API); the others wait for the release
    session. `board-reviewer` runs the Done gate; device and browser evidence comes
    from the tester roles this session starts.
 2. All gates green → `done` with evidence.

@@ -1,3 +1,8 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+
+const API_BASE = process.env.METRAVEL_TASK_BOARD_API_BASE || 'https://metravel.by/api/tasks/';
+
 // Claude preserves the MCP server's hyphens. Codex can expose the same server with underscores.
 export function boardToolName(name) {
   if (typeof name !== 'string') return null;
@@ -40,6 +45,35 @@ function parseBlocks(blocks) {
   const text = blocks.map((block) => (typeof block.text === 'string' ? block.text : '')).join('');
   try {
     return decodeBoardResponse(JSON.parse(text));
+  } catch {
+    return null;
+  }
+}
+
+function readToken(roots) {
+  if (process.env.METRAVEL_TASK_BOARD_API_TOKEN) return process.env.METRAVEL_TASK_BOARD_API_TOKEN;
+  for (const root of roots) {
+    try {
+      const raw = readFileSync(path.join(root, '.secrets/metravel-task-board.env'), 'utf8');
+      const match = raw.match(/^\s*(?:export\s+)?METRAVEL_TASK_BOARD_API_TOKEN\s*=\s*["']?([^"'\n]+)/m);
+      if (match) return match[1].trim();
+    } catch {
+      /* в этом дереве токена нет */
+    }
+  }
+  return null;
+}
+
+/** Read-only карточка с борда; `null` — нет токена, сети или карточки. `roots` — деревья, где искать `.secrets`. */
+export async function fetchBoardTask(taskId, roots) {
+  const token = readToken(roots);
+  if (!token) return null;
+  try {
+    const response = await fetch(`${API_BASE}${taskId}/`, {
+      headers: { Authorization: `Token ${token}` },
+      signal: AbortSignal.timeout(8000),
+    });
+    return response.ok ? await response.json() : null;
   } catch {
     return null;
   }

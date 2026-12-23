@@ -30,7 +30,7 @@
  * Аварийный обход: BOARD_TASK_GATE_BYPASS=1 (пишется в systemMessage, чтобы обход был видимым).
  */
 
-import { boardToolName } from './board-tool.mjs';
+import { boardToolName, fetchBoardTask } from './board-tool.mjs';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
@@ -39,7 +39,6 @@ import { validateBoardTask } from '../../scripts/lib/boardTaskContract.mjs';
 
 const CREATE_TOOL = 'metravel_task_create';
 const UPDATE_TOOL = 'metravel_task_update';
-const API_BASE = process.env.METRAVEL_TASK_BOARD_API_BASE || 'https://metravel.by/api/tasks/';
 const GUARDED_UPDATE_STATUSES = ['todo'];
 
 function projectRoot() {
@@ -53,37 +52,6 @@ function emit(payload) {
 function allow(systemMessage) {
   if (systemMessage) emit({ systemMessage, suppressOutput: true });
   process.exit(0);
-}
-
-function readToken() {
-  if (process.env.METRAVEL_TASK_BOARD_API_TOKEN) return process.env.METRAVEL_TASK_BOARD_API_TOKEN;
-  try {
-    const raw = readFileSync(path.join(projectRoot(), '.secrets/metravel-task-board.env'), 'utf8');
-    const match = raw.match(/^\s*(?:export\s+)?METRAVEL_TASK_BOARD_API_TOKEN\s*=\s*["']?([^"'\n]+)/m);
-    if (match) return match[1].trim();
-  } catch {
-    /* токена нет — работаем только по тому, что пришло в вызове */
-  }
-  return null;
-}
-
-/** Read-only догрузка карточки: нужна, когда апдейт двигает статус, не трогая описание. */
-async function fetchTask(taskId) {
-  const token = readToken();
-  if (!token) return null;
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 8000);
-    const response = await fetch(`${API_BASE}${taskId}/`, {
-      headers: { Authorization: `Token ${token}` },
-      signal: controller.signal,
-    });
-    clearTimeout(timer);
-    if (!response.ok) return null;
-    return await response.json();
-  } catch {
-    return null;
-  }
 }
 
 function denyReason(kindOfCall, taskLabel, errors, warnings) {
@@ -187,7 +155,7 @@ async function runHook() {
   const movesToGuardedStatus = GUARDED_UPDATE_STATUSES.includes(toolInput.status);
   if (!taskId || (!touchesDescription && !movesToGuardedStatus)) allow();
 
-  const current = await fetchTask(taskId);
+  const current = await fetchBoardTask(taskId, [projectRoot()]);
   if (!current && !touchesDescription) {
     // Карточку не удалось прочитать (нет токена/сети). Тихо пропускать нельзя — сообщаем явно.
     allow(`task-quality-gate: карточку #${taskId} прочитать не удалось, контракт описания НЕ проверен`);
@@ -236,7 +204,7 @@ async function runCheck(argv) {
       urgency: String(args.urgency || 'medium'),
     };
   } else if (args.task) {
-    task = await fetchTask(Number(args.task));
+    task = await fetchBoardTask(Number(args.task), [projectRoot()]);
     if (!task) {
       process.stderr.write(`Карточку #${args.task} прочитать не удалось (нет токена или сети)\n`);
       process.exit(2);

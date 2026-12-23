@@ -59,7 +59,7 @@
  * Максимальный возраст вердикта: REVIEW_GATE_MAX_AGE_HOURS (по умолчанию 24).
  */
 
-import { boardToolName, decodeBoardResponse, isBoardError } from './board-tool.mjs';
+import { boardToolName, decodeBoardResponse, fetchBoardTask, isBoardError } from './board-tool.mjs';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { lstatSync, mkdirSync, readFileSync, readlinkSync, realpathSync, writeFileSync } from 'node:fs';
@@ -504,7 +504,7 @@ function denyReason(taskId, result) {
     `Причина: ${result.detail}.`,
     '',
     'Что сделать (по порядку):',
-    `1. Проверь область карточки. Для back используй backend-change-workflow в backend-репозитории. Для frontend передай diff #${taskId} на независимое ревью по AGENTS.md §4.6: для малого diff — ${REVIEWER_AGENT}, иначе сначала review-auditor, затем ${REVIEWER_AGENT}.`,
+    `1. Проверь область карточки. Для back переход делает релизная сессия после push: тот же вызов с area=back и строкой «Backend master: <sha>» в description. Для frontend передай diff #${taskId} на независимое ревью по AGENTS.md §4.6: для малого diff — ${REVIEWER_AGENT}, иначе сначала review-auditor, затем ${REVIEWER_AGENT}.`,
     '2. Если вердикт `changes_requested` — сначала исправь findings (дубли, неоптимальный код, нарушения правил проекта), задача остаётся/возвращается в `in_progress`.',
     `3. После \`pass\` сдай diff: \`node scripts/release-queue.js submit <имя> --tasks ${taskId} --message "…"\`. Commit, push и перевод в \`${GUARDED_STATUS}\` делает релизная сессия (docs/RULES.md → «Delivery-owner handoff across sessions»); вердикт на запушенный код переносит её команда \`done\`.`,
   ];
@@ -569,7 +569,7 @@ function runPostHook(input, toolInput, taskId) {
   if (card?.id !== taskId || card?.status !== status || !['front', 'back', 'android', 'ios'].includes(card?.area)) {
     context = `Прочитай карточку #${taskId} через metravel_task_get. Сверь фактический статус, область и Task Contract перед выбором ревью или приёмки. Для back используй backend-change-workflow, для frontend — docs/TASK_BOARD_MCP.md.`;
   } else if (card.area === 'back') {
-    context = `Задача #${taskId} (back) в ${status}. Передай её владельцу backend в checkout metravel-backend. Следуй backend-change-workflow и docs/TASK_BOARD_WORKFLOW.md этого репозитория для ревью, ревизии и приёмки.`;
+    context = `Задача #${taskId} (back) в ${status}. До push её ведёт сессия задачи, push и testing — релизная сессия, приёмку — сессия приёмки. Следуй backend-change-workflow и docs/TASK_BOARD_WORKFLOW.md репозитория metravel-backend для ревью, ревизии и приёмки.`;
   } else if (status === REVIEW_STATUS) {
     context = autoReviewDirective(taskId, evaluate(repoRoot(), taskId));
   } else {
@@ -644,8 +644,41 @@ function runPreHook(taskId) {
   );
 }
 
+/**
+ * Backend-карточку в `testing` ставит релизная сессия, когда названные ею коммиты уже в master.
+ * Область берётся с борда, а не из вызова: иначе frontend-карточка обошла бы свой вердикт.
+ * Хук сверяет только это: ревью подтверждает backend-очередь, связь коммита с карточкой — приёмка.
+ * Строка, которую не удалось разобрать, — отказ, а не пропуск. Коммиты сверяются без сети: push обновляет
+ * `origin/master` в общем репозитории backend; после push с другой машины нужен `git fetch`.
+ */
+async function runBackendPreHook(taskId, description) {
+  if (process.env.REVIEW_GATE_BYPASS === '1') {
+    allow(`review-gate: обход по REVIEW_GATE_BYPASS=1 (backend-карточка #${taskId} уходит в ${GUARDED_STATUS} без проверки)`);
+  }
+  const mainRoot = path.dirname(git(['rev-parse', '--path-format=absolute', '--git-common-dir'], repoRoot()).trim());
+  const backend = path.resolve(mainRoot, '../metravel-backend');
+  const named = [...String(description || '').matchAll(/^Backend master:(.*)$/gm)].map((match) => match[1].trim());
+  const missing = named.filter((sha) => !/^[0-9a-f]{9,40}$/.test(sha) || !git(['for-each-ref', '--contains', sha, 'refs/remotes/origin/master'], backend).trim());
+  if (!named.length || missing.length) {
+    deny(
+      `review-gate: переход backend-карточки #${taskId} → ${GUARDED_STATUS} заблокирован`,
+      `${missing.length ? `Нет в origin/master репозитория ${backend}: ${missing.map((sha) => `«${sha}»`).join(', ')}. Нужен только sha запушенного коммита (take меняет sha из передачи); после push с другой машины — git fetch.` : 'В description нет строки «Backend master: <sha>».'} Backend-карточку переводит в testing релизная сессия после push: area=back и description с такой строкой на каждый коммит. Ревью и сдача — backend-change-workflow, scripts/release_queue.py submit.`,
+    );
+  }
+  const card = await fetchBoardTask(taskId, [repoRoot(), mainRoot]);
+  if (card?.area !== 'back') {
+    deny(
+      `review-gate: переход #${taskId} → ${GUARDED_STATUS} с area=back заблокирован`,
+      card
+        ? `На борде у карточки #${taskId} область ${card.area || 'не указана'}, а не back. Frontend-карточке нужен вердикт ревью: повтори вызов без area.`
+        : `Карточку #${taskId} не удалось прочитать с борда, область не проверена. Проверь сеть и .secrets/metravel-task-board.env и повтори вызов.`,
+    );
+  }
+  allow(`review-gate: коммиты backend-карточки #${taskId} в origin/master (${named.join(', ')})`);
+}
+
 /** Общий вход хука: один скрипт обслуживает и PreToolUse, и PostToolUse. */
-function runHook() {
+async function runHook() {
   let raw = '';
   try {
     raw = readFileSync(0, 'utf8');
@@ -674,14 +707,7 @@ function runHook() {
 
   // PreToolUse стережёт только вход в `testing`; переход в `review` не блокируется никогда.
   if (status !== GUARDED_STATUS) allow();
-  if (toolInput.area === 'back') {
-    emit({ hookSpecificOutput: {
-      hookEventName: 'PreToolUse',
-      permissionDecision: 'deny',
-      permissionDecisionReason: `Перевод backend-карточки #${taskId} в testing выполняет владелец в backend checkout по backend-change-workflow.`,
-    } });
-    return;
-  }
+  if (toolInput.area === 'back') await runBackendPreHook(taskId, toolInput.description);
   runPreHook(taskId);
 }
 
@@ -778,7 +804,7 @@ const [mode, ...rest] = process.argv.slice(2);
 try {
   if (mode === 'record') runRecord(rest);
   else if (mode === 'show' || mode === 'check') runShow(rest);
-  else runHook();
+  else await runHook();
 } catch (error) {
   // Сюда доходят ошибки вне проверки перехода в `testing` (PostToolUse, разбор входа): блокировать
   // там нечего, поэтому вызов пропускается с громким сообщением. Ошибку самой проверки перехода

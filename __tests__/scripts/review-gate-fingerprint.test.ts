@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { makeTempDir, removeDir, runCli, runNodeCli } from './cli-test-utils';
+import { makeTempDir, removeDir, runCli, runNodeCli, startStubServer } from './cli-test-utils';
 
 /**
  * Отпечаток гейта `review → testing` (`.claude/hooks/review-gate.mjs`).
@@ -833,5 +833,60 @@ describe('review-gate internal error (#3472)', () => {
     expect(post.decision).toBe('allow');
     expect(post.message).toContain('хук упал');
     expect(post.message).toContain('переход НЕ проверен');
+  });
+
+  it('lets a backend card into testing only with commits that reached backend master', async () => {
+    // Борд: чётный id — backend-карточка, нечётный — frontend.
+    const board = await startStubServer(`
+      const http = require('node:http');
+      const server = http.createServer((req, res) => {
+        const id = Number(req.url.split('/').filter(Boolean).pop());
+        res.end(JSON.stringify({ id, area: id % 2 ? 'front' : 'back' }));
+      });
+      server.listen(0, '127.0.0.1', () => process.stdout.write('PORT=' + server.address().port + '\\n'));
+    `, sandbox);
+    const env = { METRAVEL_TASK_BOARD_API_BASE: `${board.origin}/`, METRAVEL_TASK_BOARD_API_TOKEN: 'fixture' };
+    const backend = path.join(sandbox, 'metravel-backend');
+    git(sandbox, 'init', '-q', '-b', 'master', backend);
+    git(backend, 'commit', '-q', '--allow-empty', '-m', 'delivered');
+    const delivered = git(backend, 'rev-parse', 'HEAD').trim();
+    git(backend, 'update-ref', 'refs/remotes/origin/master', delivered);
+    git(backend, 'commit', '-q', '--allow-empty', '-m', 'local only');
+    const local = git(backend, 'rev-parse', 'HEAD').trim();
+    const move = (description?: string, root: string = work, taskId = TASK_ID, extra = {}) =>
+      runHook(JSON.stringify({
+        hook_event_name: 'PreToolUse',
+        tool_name: UPDATE_TOOL,
+        tool_input: { task_id: taskId, status: 'testing', area: 'back', description },
+      }), root, { ...env, ...extra });
+
+    expect(move(`Контракт\n\nBackend master: ${delivered}\n`).decision).toBe('allow');
+    // Релизная сессия работает из worktree, который лежит не рядом с backend-репозиторием.
+    const tree = path.join(sandbox, 'nested', 'release');
+    git(work, 'worktree', 'add', '-q', '--detach', tree, 'origin/main');
+    expect(move(`Backend master: ${delivered}`, tree).decision).toBe('allow');
+    expect(move().decision).toBe('deny');
+    expect(move(`Диагностика на ${delivered}`).decision).toBe('deny');
+    const mixed = move(`Backend master: ${delivered}\nBackend master: ${local}`);
+    expect(mixed.decision).toBe('deny');
+    expect(mixed.reason).toContain(local);
+    expect(mixed.reason).not.toContain(delivered);
+    expect(move(`Backend master: ${delivered}\nBackend master: ${local} (миграция)`).decision).toBe('deny');
+
+    // `area=back` в вызове не делает frontend-карточку backend-карточкой.
+    const front = move(`Backend master: ${delivered}`, work, TASK_ID + 1);
+    expect(front.decision).toBe('deny');
+    expect(front.reason).toContain('область front');
+    expect(move(undefined, work, TASK_ID, { REVIEW_GATE_BYPASS: '1' }).decision).toBe('allow');
+
+    fs.renameSync(backend, `${backend}-gone`);
+    expect(move(`Backend master: ${delivered}`).decision).toBe('deny');
+    fs.renameSync(`${backend}-gone`, backend);
+    board.stop();
+    expect(move(`Backend master: ${delivered}`, work, TASK_ID, { METRAVEL_TASK_BOARD_API_BASE: 'http://127.0.0.1:9/' }).reason).toContain('не удалось прочитать');
+  });
+
+  it('names the backend route when the call carries no area', () => {
+    expect(preHook().reason).toContain('area=back');
   });
 });

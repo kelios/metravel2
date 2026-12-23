@@ -78,9 +78,9 @@ description: "Ведёт frontend и backend задачи MeTravel от todo д�
 
 Для backend делегируй реализацию `backend-expert` в режиме исполнения задачи:
 канонический `../metravel-backend`, его `AGENTS.md`, `CLAUDE.md`,
-`backend-change-workflow` и профильный независимый reviewer. До `testing`:
-проверки, review, явные пути коммита и push в `origin/master`. Затем
-авторизованный оператор выкатывает по backend `deploy/prod/README.md`,
+`backend-change-workflow` и профильный независимый reviewer: проверки, commit gate,
+post-commit review, сдача `scripts/release_queue.py submit`. Push в `master` и
+`testing` ведёт релизная сессия. Затем авторизованный оператор выкатывает по backend `deploy/prod/README.md`,
 приёмщик проверяет выкаченную ревизию и API/data/health, фиксирует результат
 в той же карточке. Не запускай frontend commit/review gate для backend diff.
 Если оператор нужен отдельно, передай ему SHA, миграции и проверки; управляй

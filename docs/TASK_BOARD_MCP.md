@@ -230,7 +230,7 @@ preflight, затем создаётся или переиспользуется
 | `backlog` | Задача ещё не приоритизирована или не готова к исполнению. | Аналитик/владелец уточняет контракт и приоритет. |
 | `todo` | Контракт готов, hard blocker отсутствует, но осталась реализация, refinement или ops-работа и она ещё не выполняется. | Исполнитель при фактическом старте переводит в `in_progress`. |
 | `in_progress` | Идёт реализация, refinement, диагностика, исправление или согласованная ops/deploy/release-работа. | Исполнитель после завершения работы и self-check переводит в `review`. |
-| `review` | Реализация и целевые проверки завершены, идёт независимое ревью. | Профильный reviewer: findings → `in_progress`; pass → backend: коммит, push, `testing`; frontend: сдача в очередь релиза, после push релизная сессия ставит `testing`. |
+| `review` | Реализация и целевые проверки завершены, идёт независимое ревью. | Профильный reviewer: findings → `in_progress`; pass → сдача в очередь релиза своего репозитория; после push релизная сессия ставит `testing`. |
 | `testing` | Review пройдено, ревизия запушена; идёт профильный выкат/приёмка или назначен точный повторный замер. | Релизная сессия выкатывает; сессия приёмки фиксирует evidence → `done`, дефект или незавершённая собственная работа → `todo` с комментарием. |
 | `blocked_by` | Задачу невозможно начать или продолжить из-за конкретной незакрытой hard dependency. | `$metravel-ticket-board` фиксирует `blocked_by_id`/конкретную dependency; после устранения возвращает задачу в `todo` или `in_progress` по фактическому состоянию. |
 | `done` | Вся работа завершена и все доступные обязательные in-scope проверки зелёные; irrelevant/out-of-scope evidence не требуется. | `$metravel-sprint-reviewer` или профильный приёмщик области закрывает задачу. Приёмщик — роль, которая не писала и не ревьюила этот diff; ожидаемый вердикт и вывод исполнителя в её задании — не evidence (`docs/AGENT_ROLE_CONTRACTS.md` → «Независимость рецензии»). |
@@ -268,14 +268,14 @@ preflight, затем создаётся или переиспользуется
 на проде, и если всё ок — в `done`; все задачи делаются от начала до конца»)
 цепочка задачи не заканчивается на `testing`:
 
-1. `review` → `pass` → backend: коммит явными путями и push в `master`; frontend: сдача в
-   очередь релиза, commit и push делает релизная сессия → `status=testing` с SHA в карточке.
+1. `review` → `pass` → сдача в очередь релиза (backend: коммит, post-commit review,
+   `scripts/release_queue.py submit`); push делает релизная сессия → `status=testing` с SHA в карточке.
 2. Выкат для требуемой целевой среды. Для native-only проверь нужную сборку на устройстве по Task Contract. Для web: `frontend-deployer` →
    `DEPLOY_QUIET=1 scripts/deploy-prod.sh <sha>` (`docs/WORKFLOW_OPERATIONS.md`
    §3.4–3.5). Backend: уполномоченный оператор → штатный регламент в backend
    `deploy/prod/README.md` и гейты из «Frontend and backend task lifecycle».
-   Web выкатывает релизная сессия; исходная карточка сохраняется.
-3. Приёмщик (frontend — в сессии приёмки) сверяет выкаченную ревизию и проверяет Done gate по Task Contract:
+   Web выкатывает релизная сессия, она же ведёт выкат backend; исходная карточка сохраняется.
+3. Приёмщик (в сессии приёмки) сверяет выкаченную ревизию и проверяет Done gate по Task Contract:
    frontend — `.build-source.json` и нужный пользовательский сценарий,
    backend — ревизия выката и профильные API/data/health проверки.
 4. Зелёный gate → `done` с evidence; дефект собственной работы → `todo` с
@@ -336,12 +336,12 @@ curl с staff token в command arguments.
 (`board-reviewer` / `/sprint-review`) = только `testing`; тикеты в `review`
 сначала проходят исключительно code-review gate без browser/device/runtime QA.
 
-**Гейт `review → testing` обязателен для обеих областей.** Для `area=back` review, commit/push и переход выполняются через backend `backend-change-workflow` и `docs/TASK_BOARD_WORKFLOW.md`, в backend checkout. Ниже — автоматизация `area=front`: `code-review-gate` проверяет diff, `changes_requested` возвращает в `in_progress`, `pass` открывает commit/push.
+**Гейт `review → testing` обязателен для обеих областей.** Для `area=back` review и commit идут по backend `backend-change-workflow` и `docs/TASK_BOARD_WORKFLOW.md`; push и переход делает релизная сессия: `area=back` и в description строка `Backend master: <sha>` на каждый запушенный коммит (`take` меняет sha из передачи), хук сверяет их с backend `origin/master`. Ниже — автоматизация `area=front`: `code-review-gate` проверяет diff, `changes_requested` возвращает в `in_progress`, `pass` открывает commit/push.
 
 Гейт enforced хуком `.claude/hooks/review-gate.mjs`, который висит на `metravel_task_update`
 в двух событиях:
 
-- **PostToolUse** читает область и статус из ответа с ID обновлённой карточки. Для backend передаёт её владельцу backend checkout. Во фронтенде в `review` действует порядок из `AGENTS.md` §4.6, в `testing` — `board-reviewer` на платформах из Task Contract. Web-выкат применяется к web-приёмке. Для неполной квитанции сначала прочитай карточку через `metravel_task_get`.
+- **PostToolUse** читает область и статус из ответа с ID обновлённой карточки. Для backend называет, кто ведёт шаг: до push — сессия задачи, push и `testing` — релизная, приёмку — сессия приёмки. Во фронтенде в `review` действует порядок из `AGENTS.md` §4.6, в `testing` — `board-reviewer` на платформах из Task Contract. Web-выкат применяется к web-приёмке. Для неполной квитанции сначала прочитай карточку через `metravel_task_get`.
 - **PreToolUse (держит).** Без свежего вердикта `pass` MCP-вызов со `status=testing` отклоняется,
   а вердикт становится невалидным, если код доправили после ревью.
 
@@ -365,7 +365,7 @@ harness-worktree `.claude/worktrees/*` пишет его в своё дерев�
 
 #### Коммит и пуш — часть перехода `review → testing`
 
-**Коммит и пуш — часть перехода `review → testing` (обязательно).** Для backend используется его commit gate, post-commit review и push в `origin/master` по правилам backend-репозитория. Для frontend вердикт `pass` сам по себе
+**Коммит и пуш — часть перехода `review → testing` (обязательно).** Для backend действует его commit gate, post-commit review и сдача через `scripts/release_queue.py submit` (`../metravel-backend/docs/TASK_BOARD_WORKFLOW.md` → «Release session»). Для frontend вердикт `pass` сам по себе
 задачу не двигает: сначала отревьюенный diff попадает в `main`, и только потом статус меняется.
 Commit, push и выкат frontend делает одна релизная сессия (правило владельца 23.12.2026,
 `docs/RULES.md` → «Delivery-owner handoff across sessions»). Порядок ровно такой:

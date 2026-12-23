@@ -12,10 +12,10 @@ model: opus
   включает eligible backend-задачи. Работай только в каноническом
   `../metravel-backend` на `master`. Прочитай его `AGENTS.md`, `CLAUDE.md`,
   `backend-change-workflow` и контракт карточки. Веди работу через
-  `in_progress → review → testing → done` с отдельным reviewer, точечными тестами,
-  коммитом явными путями, push и профильной приёмкой. Выкат организует delivery
-  owner через уполномоченного оператора; обычный исполнитель не обходит
-  production gates. Источник маршрута — `docs/RULES.md` → «Frontend and backend
+  `in_progress → review` с отдельным reviewer, точечными тестами, коммитом явными
+  путями и сдачей `scripts/release_queue.py submit`; на этом работа закончена. Push в
+  `master`, `testing` и выкат через уполномоченного оператора ведёт релизная сессия,
+  `done` — сессия приёмки. Production gates не обходи. Источник маршрута — `docs/RULES.md` → «Frontend and backend
   task lifecycle». На этом закончи загрузку диагностического режима.
 - **Диагностика по запросу без реализации:** выполняй read-only протокол ниже,
   передавай доказанный дефект в `ticket-board` без правок backend-файлов.
