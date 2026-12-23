@@ -552,6 +552,15 @@ function validateLlmsResponse({ url, finalUrl, status, headers, body }) {
     }
   }
 
+  // #4501: the small public hub index (not /llms-full.txt) lists the canonical
+  // games catalogue exactly once. Its text also covers printable activities.
+  if (status === 200 && finalUrl === url && new URL(url).pathname === '/llms.txt') {
+    const gamesLinks = [...body.matchAll(/^- \[[^\]\r\n]+\]\(https:\/\/metravel\.by\/games\)(?=:|\s|$)/gm)]
+    if (gamesLinks.length !== 1) {
+      issues.push({ severity: 'error', code: 'llms.games_hub', message: 'Expected exactly one canonical games catalogue link' })
+    }
+  }
+
   return { url, finalUrl, pageType: 'llms', title: '', issues }
 }
 

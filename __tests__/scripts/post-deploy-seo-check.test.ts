@@ -36,6 +36,19 @@ describe('post-deploy SEO check helpers', () => {
       expect(validateLlmsResponse(response).issues).toEqual([])
     })
 
+    it('requires exactly one canonical public games hub, not individual game pages', () => {
+      const gamesLine = response.body.split('\n').find((line: string) => line.includes('](https://metravel.by/games)'))!
+      expect(gamesLine).toContain('печатных заданий')
+      for (const body of [response.body.replace(gamesLine, ''), response.body + '\n' + gamesLine,
+        response.body.replace('](https://metravel.by/games)', '](https://metravel.by/games/print)')]) {
+        expect(validateLlmsResponse({ ...response, body }).issues).toEqual(expect.arrayContaining([
+          expect.objectContaining({ code: 'llms.games_hub', severity: 'error' }),
+        ]))
+      }
+      expect(response.body).toContain('](https://metravel.by/quests)')
+      expect(response.body).toContain('](https://metravel.by/search)')
+    })
+
     it.each([
       [{ status: 404 }, 'llms.status'],
       [{ finalUrl: 'https://metravel.by/' }, 'llms.status'],

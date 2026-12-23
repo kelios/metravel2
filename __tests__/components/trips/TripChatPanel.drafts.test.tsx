@@ -158,20 +158,24 @@ describe('#4709 archived group history', () => {
 })
 
 
-it('retries a failed mark-read only on explicit refresh, never a render loop', async () => {
+it('#4712 retries a 503 mark-read only on explicit refresh, never a render loop', async () => {
   mockThreads.mockResolvedValue({ ...thread(99), unreadCount: 1 })
   mockMessages.mockResolvedValueOnce([item(8, 2, 'unread fixture')]).mockResolvedValue([])
-  mockRead.mockRejectedValueOnce(new Error('synthetic read failure'))
+  mockRead.mockRejectedValueOnce(Object.assign(new Error('synthetic read failure'), { status: 503 }))
   const ui = await setup()
   await ui.findByText('Не удалось отметить чат прочитанным. Обновите сообщения для повтора.')
   expect(mockRead).toHaveBeenCalledTimes(1)
   expect(mockRead).toHaveBeenLastCalledWith(199, 8)
   await act(async () => {})
   expect(mockRead).toHaveBeenCalledTimes(1)
+  expect(ui.client.getQueryData<TripChatThread>(queryKeys.tripChat('1', 99))?.unreadCount).toBe(1)
   await fireEvent.press(ui.getByTestId('trip-chat-refresh-latest'))
   await waitFor(() => expect(mockRead).toHaveBeenCalledTimes(2))
   await waitFor(() => expect(ui.queryByText('Не удалось отметить чат прочитанным. Обновите сообщения для повтора.')).toBeNull())
   expect(mockRead).toHaveBeenLastCalledWith(199, 8)
+  await waitFor(() => expect(ui.client.getQueryData<TripChatThread>(queryKeys.tripChat('1', 99))?.unreadCount).toBe(0))
+  await act(async () => {})
+  expect(mockRead).toHaveBeenCalledTimes(2)
 })
 
 
@@ -221,4 +225,21 @@ it('acknowledges incoming initial-head messages even if earlier metadata snapsho
   expect(mockRead).toHaveBeenLastCalledWith(199, 11)
   await act(async () => {})
   expect(mockRead).toHaveBeenCalledTimes(1)
+})
+
+it('#4712 suppresses repeated forbidden receipt and keeps watermarks per thread', async () => {
+  mockThreads.mockImplementation((id: number) => Promise.resolve({ ...thread(id), unreadCount: 2 }))
+  mockMessages.mockImplementation((threadId: number) => Promise.resolve([
+    { ...item(8, 2, 'synthetic incoming'), threadId },
+  ]))
+  mockRead.mockRejectedValueOnce(Object.assign(new Error('synthetic forbidden'), { status: 403 }))
+  const ui = await setup()
+  await ui.findByText('Не удалось отметить чат прочитанным. Обновите сообщения для повтора.')
+  await act(async () => {})
+  expect(mockRead).toHaveBeenCalledTimes(1)
+  expect(mockRead).toHaveBeenLastCalledWith(199, 8)
+  await ui.rerender(<TripChatPanel tripId={100} />)
+  await waitFor(() => expect(mockRead).toHaveBeenCalledTimes(2))
+  expect(mockRead).toHaveBeenLastCalledWith(200, 8)
+  await waitFor(() => expect(ui.client.getQueryData<TripChatThread>(queryKeys.tripChat('1', 100))?.unreadCount).toBe(0))
 })
