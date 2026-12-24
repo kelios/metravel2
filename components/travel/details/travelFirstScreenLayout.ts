@@ -61,8 +61,8 @@ export const TRAVEL_FIRST_SCREEN = {
   /**
    * Якоря в тексте статьи (#4339): заголовок после перехода по `#id` встаёт
    * на этот зазор ниже верха области чтения `travel-details-scroll`. Шапка сайта
-   * стоит вне этой области, поэтому на desktop и tablet внутри неё ничего не
-   * закреплено.
+   * стоит вне этой области. Динамическая панель чтения внутри статьи передаёт
+   * свою измеренную глубину отдельной локальной CSS-переменной (#4448).
    */
   anchorGapPx: DESIGN_TOKENS.spacing.xs,
   /**
@@ -125,10 +125,11 @@ const ANCHOR_TARGETS = `${DESCRIPTION} :is(h2,h3,h4)[id],${DESCRIPTION} :is(h2,h
 export const TRAVEL_FIRST_SCREEN_STYLES = `
 ${SCREEN}="meta"]{display:none}
 ${SCREEN}="answer"]{flex:0 0 100%;min-width:0;overflow-wrap:anywhere}
-${ANCHOR_TARGETS}{scroll-margin-top:${F.anchorGapPx}px}
+${ANCHOR_TARGETS}{scroll-margin-top:max(${F.anchorGapPx}px,var(--article-reading-anchor-inset,0px))}
 ${SCREEN}="favorite"]{min-height:${F.favoriteReservePx}px;margin-bottom:12px}
 @media(max-width:${F.mobileMaxWidth}){
-${ANCHOR_TARGETS}{scroll-margin-top:${F.anchorGapPx + F.quickJumpsStickyPx}px}
+${ANCHOR_TARGETS}{scroll-margin-top:max(${F.anchorGapPx + F.quickJumpsStickyPx}px,var(--article-reading-anchor-inset,0px))}
+[data-testid="travel-details-scroll"]:has([data-travel-quick-jumps="true"]) [data-testid="article-reading-tools"]{--article-reading-tools-sticky-top:${F.quickJumpsStickyPx + 8}px}
 [data-testid="travel-details-stale-content-banner"]{order:-2}
 ${SCREEN}="heading"]{order:-1}
 [data-testid="travel-details-desktop-related-nav-reserve"]{display:none!important}

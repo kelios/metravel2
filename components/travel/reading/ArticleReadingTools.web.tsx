@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from '@/i18n/LocaleProvider'
 import { translate as i18nT } from '@/i18n'
 import { useThemedColors } from '@/hooks/useTheme'
@@ -11,6 +11,7 @@ import { WEB_RICH_TEXT_CLASS } from '@/components/travel/stableContent/webStyles
 import type { ArticleReadingToolsProps } from './ArticleReadingTools.types'
 import { articleScrollOwner, currentReadingHeading, isVisibleArticleBody, findArticleMatches, readReadingHeading, readingOwner, saveReadingHeading,
   scrollReadingTarget, visibleArticleHeadings, type ReadingIdentity } from './articleReadingModel.web'
+import { bindArticleReadingAnchorInset } from './articleReadingAnchorInset.web'
 import { consumeArticleSearchIntent, isCurrentArticleSearchIntent, useArticleReadingSearchRequest } from './articleReadingSearchRequest.web'
 
 function resolveContainer(value: unknown): HTMLElement | null {
@@ -43,6 +44,7 @@ function ReadingTools({ container, identity, articleId, publicPath, generation, 
   const lastSaved = useRef<string | null>(null)
   const pendingSearch = useArticleReadingSearchRequest(state => state.pending)
   const inputRef = useRef<HTMLInputElement | null>(null)
+  const toolbarRef = useRef<HTMLDivElement | null>(null)
   const [focusRequest, setFocusRequest] = useState(0)
 
   useEffect(() => {
@@ -94,6 +96,12 @@ function ReadingTools({ container, identity, articleId, publicPath, generation, 
   }, [identity, publicPath, generation, mark, transition])
 
   const body = bodyState?.body
+  const bodyVisible = Boolean(body && isVisibleArticleBody(body) && isActualPublicArticleReadingPath(publicPath))
+  useLayoutEffect(() => {
+    const root = resolveContainer(container.current)
+    if (!bodyVisible || !body || !root || !toolbarRef.current) return
+    return bindArticleReadingAnchorInset(root, body, toolbarRef.current)
+  }, [body, bodyVisible, container])
   const headings = useMemo(() => bodyState ? visibleArticleHeadings(bodyState.body) : [], [bodyState])
   const matches = useMemo(() => open && bodyState ? findArticleMatches(bodyState.body, query) : [], [open, bodyState, query])
 
@@ -170,7 +178,7 @@ function ReadingTools({ container, identity, articleId, publicPath, generation, 
 
   // No SSR/first hydration chrome for absent/hidden body. Search is explicit,
   // local and confined to the author's visible island, never the outer page.
-  if (!body || !isVisibleArticleBody(body) || !isActualPublicArticleReadingPath(publicPath)) return null
+  if (!body || !bodyVisible) return null
   const saved = !hashActive && !jumped && isCurrentReadingOwner(identity, generation, mark, transition) ? headings.find(heading => heading.key === resumeKey) : undefined
   const clear = () => {
     setQuery(''); setIndex(-1)
@@ -186,7 +194,7 @@ function ReadingTools({ container, identity, articleId, publicPath, generation, 
     borderRadius: 8, color: colors.text, background: colors.surface, cursor: 'pointer', font: 'inherit',
   }
   return (
-    <div style={{ position: 'sticky', top: 8, zIndex: 2, background: colors.surface, color: colors.text,
+    <div ref={toolbarRef} style={{ position: 'sticky', top: 'var(--article-reading-tools-sticky-top,8px)', zIndex: 2, background: colors.surface, color: colors.text,
       padding: 8, border: `1px solid ${colors.border}`, borderRadius: 10, marginBottom: 8 }}
       data-testid="article-reading-tools">
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
