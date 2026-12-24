@@ -44,9 +44,17 @@ function takeNextBadge(recentlyEarned: UserBadge[] | undefined, seen: SeenAwards
 }
 
 function BadgeUnlockToast({ enabled = true, placement = 'overlay' }: Props) {
+  const { data, scopeId, isCurrentScope } = useMyAchievements({ enabled });
+  if (!data) return null;
+  return <ScopedBadgeUnlockToast key={scopeId} recentlyEarned={data.recentlyEarned} placement={placement} isCurrentScope={isCurrentScope} />;
+}
+
+function ScopedBadgeUnlockToast({ recentlyEarned, placement, isCurrentScope }: {
+  recentlyEarned: UserBadge[];
+  placement: BadgeUnlockToastPlacement;
+  isCurrentScope: () => boolean;
+}) {
   const colors = useThemedColors();
-  const { data } = useMyAchievements({ enabled });
-  const recentlyEarned = data?.recentlyEarned;
   const seen = useSeenAwards();
   const inline = placement === 'inline';
   // Очередь нужна таймеру только в потоке: рефетч не должен продлевать overlay.
@@ -54,14 +62,15 @@ function BadgeUnlockToast({ enabled = true, placement = 'overlay' }: Props) {
   const [current, setCurrent] = useState<UserBadge | null>(null);
 
   useEffect(() => {
-    if (current) return;
+    if (current || !isCurrentScope()) return;
     const next = takeNextBadge(recentlyEarned, seen);
     if (next) setCurrent(next);
-  }, [recentlyEarned, current, seen]);
+  }, [recentlyEarned, current, seen, isCurrentScope]);
 
   const { opacity, translateY, dismiss } = useAnimatedToastVisibility(current, {
-    onDismiss: shown => setCurrent(value => value === shown ? null : value),
+    onDismiss: shown => { if (isCurrentScope()) setCurrent(value => value === shown ? null : value); },
     onElapsed: inline ? () => {
+      if (!isCurrentScope()) return;
       const next = takeNextBadge(inlineQueue, seen);
       if (next) setCurrent(next);
     } : undefined,

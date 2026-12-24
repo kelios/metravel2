@@ -20,15 +20,23 @@ interface Props {
 }
 
 function PlaceFirstBadgeToast({ enabled = true }: Props) {
+  const { data, scopeId, isCurrentScope } = useMyPlaceFirstBadges({ enabled });
+  if (!data) return null;
+  return <ScopedPlaceFirstBadgeToast key={scopeId} data={data} isCurrentScope={isCurrentScope} />;
+}
+
+function ScopedPlaceFirstBadgeToast({ data, isCurrentScope }: {
+  data: PlaceFirstBadge[];
+  isCurrentScope: () => boolean;
+}) {
   const colors = useThemedColors();
-  const { data } = useMyPlaceFirstBadges({ enabled });
   // `isFresh` — «недавнее», а не «новое»: без постоянной отметки тост и событие
   // аналитики повторялись бы при каждой перезагрузке (#5291).
   const seen = useSeenAwards();
   const [current, setCurrent] = useState<PlaceFirstBadge | null>(null);
 
   useEffect(() => {
-    if (current || !seen) return;
+    if (current || !seen || !isCurrentScope()) return;
     const next = data?.find((b) => b.isFresh && !seen.has(placeFirstAwardKey(b.id)));
     if (next) {
       seen.add(placeFirstAwardKey(next.id));
@@ -39,10 +47,10 @@ function PlaceFirstBadgeToast({ enabled = true }: Props) {
         date: next.discoveredAt,
       });
     }
-  }, [data, current, seen]);
+  }, [data, current, seen, isCurrentScope]);
 
   const { opacity, translateY, dismiss } = useAnimatedToastVisibility(current, {
-    onDismiss: shown => setCurrent(value => value === shown ? null : value),
+    onDismiss: shown => { if (isCurrentScope()) setCurrent(value => value === shown ? null : value); },
   });
   if (!current) return null;
 

@@ -11,6 +11,7 @@ jest.mock('@/stores/authStore', () => ({
 let mockAchievements: MyAchievements | null = null
 
 jest.mock('@/hooks/useAchievementsApi', () => ({
+  useOwnPeerAchievements: () => ({ data: { peerReceived: [] } }),
   useMyAchievements: () => ({ data: mockAchievements, isFetching: false, isError: false }),
   useUserAchievements: () => ({ data: { peerReceived: [] } }),
 }))

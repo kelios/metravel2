@@ -1,4 +1,7 @@
 export const achievementsGenerated1 = {
+  "loadState.failed": "Nie udało się wczytać nagród.",
+  "loadState.refreshFailed": "Nie udało się odświeżyć nagród. Wyświetlamy ostatnio pobrane dane.",
+  "loadState.retry": "Spróbuj ponownie",
   "rareAward.expandReason": "Pokaż pełne uzasadnienie",
   "rareAward.collapseReason": "Zwiń uzasadnienie",
 

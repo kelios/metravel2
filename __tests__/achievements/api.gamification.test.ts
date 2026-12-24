@@ -7,20 +7,21 @@
 // Ensure USE_MOCK flag is NOT set so we exercise the real mapper path.
 delete process.env.EXPO_PUBLIC_ACHIEVEMENTS_MOCK
 
-jest.mock('@/api/client', () => ({
-  apiClient: {
-    get: jest.fn(),
-    post: jest.fn(),
-  },
-  ApiError: class ApiError extends Error {
-    status: number
-    constructor(status: number, message?: string) {
-      super(message ?? String(status))
-      this.status = status
-      this.name = 'ApiError'
-    }
-  },
-}))
+jest.mock('@/api/client', () => {
+  const get = jest.fn(), post = jest.fn()
+  return {
+    apiClient: { get, post, request: jest.fn((url, options, timeout) => options.method === 'POST' ?
+      post(url, JSON.parse(options.body), timeout, options) : get(url, timeout, options)) },
+    ApiError: class ApiError extends Error {
+      status: number
+      constructor(status: number, message?: string) {
+        super(message ?? String(status))
+        this.status = status
+        this.name = 'ApiError'
+      }
+    },
+  }
+})
 
 jest.mock('@/utils/logger', () => ({
   devWarn: jest.fn(),
@@ -43,6 +44,9 @@ import {
   MOCK_GAMIFICATION_PROGRESS,
   MOCK_CHARACTER_STATE,
 } from '@/api/gamificationMock'
+
+const ownerScope = { owner: '7', beforeFetch: jest.fn() }
+const ownerOptions = { headers: { 'X-MeTravel-Expected-Owner': '7' }, beforeFetch: ownerScope.beforeFetch, scopedMutation: true }
 
 const mockGet = apiClient.get as jest.MockedFunction<typeof apiClient.get>
 const mockPost = (apiClient as any).post as jest.Mock
@@ -156,7 +160,7 @@ describe('fetchMyPlaceFirstBadges', () => {
   it('maps snake_case DTO to camelCase PlaceFirstBadge domain object', async () => {
     mockGet.mockResolvedValueOnce([placeFirstBadgeDto()])
 
-    const badges = await fetchMyPlaceFirstBadges()
+    const badges = await fetchMyPlaceFirstBadges(ownerScope)
 
     expect(badges).toHaveLength(1)
     const b = badges[0]
@@ -180,31 +184,31 @@ describe('fetchMyPlaceFirstBadges', () => {
 
   it('defaults authorStatus to "Первооткрыватель" when absent', async () => {
     mockGet.mockResolvedValueOnce([placeFirstBadgeDto({ author_status: null })])
-    const [b] = await fetchMyPlaceFirstBadges()
+    const [b] = await fetchMyPlaceFirstBadges(ownerScope)
     expect(b.authorStatus).toBe('Первооткрыватель')
   })
 
   it('normalizes empty string image_url to null', async () => {
     mockGet.mockResolvedValueOnce([placeFirstBadgeDto({ image_url: '' })])
-    const [b] = await fetchMyPlaceFirstBadges()
+    const [b] = await fetchMyPlaceFirstBadges(ownerScope)
     expect(b.imageUrl).toBeNull()
   })
 
   it('normalizes null image_url to null', async () => {
     mockGet.mockResolvedValueOnce([placeFirstBadgeDto({ image_url: null })])
-    const [b] = await fetchMyPlaceFirstBadges()
+    const [b] = await fetchMyPlaceFirstBadges(ownerScope)
     expect(b.imageUrl).toBeNull()
   })
 
   it('coerces is_fresh null/undefined to false', async () => {
     mockGet.mockResolvedValueOnce([placeFirstBadgeDto({ is_fresh: null })])
-    const [b] = await fetchMyPlaceFirstBadges()
+    const [b] = await fetchMyPlaceFirstBadges(ownerScope)
     expect(b.isFresh).toBe(false)
   })
 
   it('coerces is_fresh 1 (truthy) to true', async () => {
     mockGet.mockResolvedValueOnce([placeFirstBadgeDto({ is_fresh: 1 })])
-    const [b] = await fetchMyPlaceFirstBadges()
+    const [b] = await fetchMyPlaceFirstBadges(ownerScope)
     expect(b.isFresh).toBe(true)
   })
 
@@ -212,7 +216,7 @@ describe('fetchMyPlaceFirstBadges', () => {
     mockGet.mockResolvedValueOnce([
       placeFirstBadgeDto({ views: null, saves: null, visits: null }),
     ])
-    const [b] = await fetchMyPlaceFirstBadges()
+    const [b] = await fetchMyPlaceFirstBadges(ownerScope)
     expect(b.views).toBe(0)
     expect(b.saves).toBe(0)
     expect(b.visits).toBe(0)
@@ -220,13 +224,13 @@ describe('fetchMyPlaceFirstBadges', () => {
 
   it('normalizes unknown tier to "gold" (place-badge default)', async () => {
     mockGet.mockResolvedValueOnce([placeFirstBadgeDto({ tier: 'ultra_rare' })])
-    const [b] = await fetchMyPlaceFirstBadges()
+    const [b] = await fetchMyPlaceFirstBadges(ownerScope)
     expect(b.tier).toBe('gold')
   })
 
   it('normalizes null tier to "gold"', async () => {
     mockGet.mockResolvedValueOnce([placeFirstBadgeDto({ tier: null })])
-    const [b] = await fetchMyPlaceFirstBadges()
+    const [b] = await fetchMyPlaceFirstBadges(ownerScope)
     expect(b.tier).toBe('gold')
   })
 
@@ -234,52 +238,52 @@ describe('fetchMyPlaceFirstBadges', () => {
     const tiers = ['none', 'bronze', 'silver', 'gold', 'platinum', 'legendary'] as const
     for (const tier of tiers) {
       mockGet.mockResolvedValueOnce([placeFirstBadgeDto({ tier })])
-      const [b] = await fetchMyPlaceFirstBadges()
+      const [b] = await fetchMyPlaceFirstBadges(ownerScope)
       expect(b.tier).toBe(tier)
     }
   })
 
   it('returns empty array when API returns empty array', async () => {
     mockGet.mockResolvedValueOnce([])
-    expect(await fetchMyPlaceFirstBadges()).toEqual([])
+    expect(await fetchMyPlaceFirstBadges(ownerScope)).toEqual([])
   })
 
   it('normalizes null place_url to null', async () => {
     mockGet.mockResolvedValueOnce([placeFirstBadgeDto({ place_url: null })])
-    const [b] = await fetchMyPlaceFirstBadges()
+    const [b] = await fetchMyPlaceFirstBadges(ownerScope)
     expect(b.placeUrl).toBeNull()
   })
 
   it('returns mock fallback on ApiError(404) in __DEV__', async () => {
     ;(global as any).__DEV__ = true
     mockGet.mockRejectedValueOnce(new (ApiError as any)(404))
-    const result = await fetchMyPlaceFirstBadges()
+    const result = await fetchMyPlaceFirstBadges(ownerScope)
     expect(result).toBe(MOCK_PLACE_FIRST_BADGES)
   })
 
   it('returns mock fallback on ApiError(501) in __DEV__', async () => {
     ;(global as any).__DEV__ = true
     mockGet.mockRejectedValueOnce(new (ApiError as any)(501))
-    const result = await fetchMyPlaceFirstBadges()
+    const result = await fetchMyPlaceFirstBadges(ownerScope)
     expect(result).toBe(MOCK_PLACE_FIRST_BADGES)
   })
 
   it('re-throws ApiError(500) when NOT in __DEV__', async () => {
     ;(global as any).__DEV__ = false
     mockGet.mockRejectedValueOnce(new (ApiError as any)(500))
-    await expect(fetchMyPlaceFirstBadges()).rejects.toBeInstanceOf(ApiError)
+    await expect(fetchMyPlaceFirstBadges(ownerScope)).rejects.toBeInstanceOf(ApiError)
   })
 
   it('re-throws ApiError(500) even in __DEV__ (not in whitelist)', async () => {
     ;(global as any).__DEV__ = true
     mockGet.mockRejectedValueOnce(new (ApiError as any)(500))
-    await expect(fetchMyPlaceFirstBadges()).rejects.toBeInstanceOf(ApiError)
+    await expect(fetchMyPlaceFirstBadges(ownerScope)).rejects.toBeInstanceOf(ApiError)
   })
 
   it('calls correct endpoint', async () => {
     mockGet.mockResolvedValueOnce([])
-    await fetchMyPlaceFirstBadges()
-    expect(mockGet).toHaveBeenCalledWith('/achievements/place-badges/me/')
+    await fetchMyPlaceFirstBadges(ownerScope)
+    expect(apiClient.request).toHaveBeenCalledWith('/achievements/place-badges/me/', { method: 'GET', ...ownerOptions })
   })
 })
 
@@ -348,7 +352,7 @@ describe('fetchMyGamificationProgress', () => {
   it('maps a full ProgressionLineDto (BE array shape) to ProgressionLine', async () => {
     mockGet.mockResolvedValueOnce([progressionLineDto()])
 
-    const progress = await fetchMyGamificationProgress()
+    const progress = await fetchMyGamificationProgress(ownerScope)
 
     expect(progress.lines).toHaveLength(1)
     const l = progress.lines[0]
@@ -371,7 +375,7 @@ describe('fetchMyGamificationProgress', () => {
 
   it('maps server progress_percent/points_to_next/visual_key/levels (BE-authoritative)', async () => {
     mockGet.mockResolvedValueOnce([progressionLineDto()])
-    const { lines } = await fetchMyGamificationProgress()
+    const { lines } = await fetchMyGamificationProgress(ownerScope)
     const l = lines[0]
     expect(l.progressPercent).toBe(44)
     expect(l.pointsToNext).toBe(28)
@@ -386,7 +390,7 @@ describe('fetchMyGamificationProgress', () => {
     mockGet.mockResolvedValueOnce([
       progressionLineDto({ progress_percent: null, points_to_next: null, levels: undefined, visual_key: null }),
     ])
-    const { lines } = await fetchMyGamificationProgress()
+    const { lines } = await fetchMyGamificationProgress(ownerScope)
     expect(lines[0].progressPercent).toBeNull()
     expect(lines[0].pointsToNext).toBeNull()
     expect(lines[0].visualKey).toBeNull()
@@ -395,13 +399,13 @@ describe('fetchMyGamificationProgress', () => {
 
   it('normalizes unknown activity_type to "explorer"', async () => {
     mockGet.mockResolvedValueOnce([progressionLineDto({ activity_type: 'unknown_type' })])
-    const { lines } = await fetchMyGamificationProgress()
+    const { lines } = await fetchMyGamificationProgress(ownerScope)
     expect(lines[0].activityKind).toBe('explorer')
   })
 
   it('normalizes null activity_type to "explorer"', async () => {
     mockGet.mockResolvedValueOnce([progressionLineDto({ activity_type: null })])
-    const { lines } = await fetchMyGamificationProgress()
+    const { lines } = await fetchMyGamificationProgress(ownerScope)
     expect(lines[0].activityKind).toBe('explorer')
   })
 
@@ -409,14 +413,14 @@ describe('fetchMyGamificationProgress', () => {
     const kinds = ['explorer', 'reader', 'author', 'participant'] as const
     for (const activity_type of kinds) {
       mockGet.mockResolvedValueOnce([progressionLineDto({ activity_type })])
-      const { lines } = await fetchMyGamificationProgress()
+      const { lines } = await fetchMyGamificationProgress(ownerScope)
       expect(lines[0].activityKind).toBe(activity_type)
     }
   })
 
   it('normalizes unknown slug to "dog"', async () => {
     mockGet.mockResolvedValueOnce([progressionLineDto({ slug: 'cat' })])
-    const { lines } = await fetchMyGamificationProgress()
+    const { lines } = await fetchMyGamificationProgress(ownerScope)
     expect(lines[0].slug).toBe('dog')
   })
 
@@ -429,7 +433,7 @@ describe('fetchMyGamificationProgress', () => {
     ] as const
     for (const [slug, emoji] of cases) {
       mockGet.mockResolvedValueOnce([progressionLineDto({ slug })])
-      const { lines } = await fetchMyGamificationProgress()
+      const { lines } = await fetchMyGamificationProgress(ownerScope)
       expect(lines[0].slug).toBe(slug)
       expect(lines[0].emoji).toBe(emoji)
     }
@@ -437,7 +441,7 @@ describe('fetchMyGamificationProgress', () => {
 
   it('sets isMaxLevel true when next_level is null', async () => {
     mockGet.mockResolvedValueOnce([progressionLineDto({ next_level: null })])
-    const { lines } = await fetchMyGamificationProgress()
+    const { lines } = await fetchMyGamificationProgress(ownerScope)
     expect(lines[0].isMaxLevel).toBe(true)
     expect(lines[0].nextLevelMin).toBeNull()
     expect(lines[0].nextLevelTitle).toBeNull()
@@ -447,7 +451,7 @@ describe('fetchMyGamificationProgress', () => {
     mockGet.mockResolvedValueOnce([
       progressionLineDto({ level: { level: undefined, title: 'x', min_score: 0 } }),
     ])
-    const { lines } = await fetchMyGamificationProgress()
+    const { lines } = await fetchMyGamificationProgress(ownerScope)
     expect(lines[0].level).toBe(1)
   })
 
@@ -455,59 +459,59 @@ describe('fetchMyGamificationProgress', () => {
     mockGet.mockResolvedValueOnce([
       progressionLineDto({ score: null, level: { level: 1, title: 'x', min_score: null } }),
     ])
-    const { lines } = await fetchMyGamificationProgress()
+    const { lines } = await fetchMyGamificationProgress(ownerScope)
     expect(lines[0].current).toBe(0)
     expect(lines[0].currentLevelMin).toBe(0)
   })
 
   it('returns empty lines for an empty array (safe fallback)', async () => {
     mockGet.mockResolvedValueOnce([])
-    const progress = await fetchMyGamificationProgress()
+    const progress = await fetchMyGamificationProgress(ownerScope)
     expect(progress.lines).toEqual([])
   })
 
   it('returns empty lines for null/undefined payload (safe fallback)', async () => {
     mockGet.mockResolvedValueOnce(null as any)
-    const progress = await fetchMyGamificationProgress()
+    const progress = await fetchMyGamificationProgress(ownerScope)
     expect(progress.lines).toEqual([])
   })
 
   it('still accepts legacy {lines:[]} wrapper shape (defensive)', async () => {
     mockGet.mockResolvedValueOnce({ lines: [progressionLineDto()] } as any)
-    const progress = await fetchMyGamificationProgress()
+    const progress = await fetchMyGamificationProgress(ownerScope)
     expect(progress.lines).toHaveLength(1)
     expect(progress.lines[0].slug).toBe('dog')
   })
 
   it('calls correct endpoint', async () => {
     mockGet.mockResolvedValueOnce({ lines: [] })
-    await fetchMyGamificationProgress()
-    expect(mockGet).toHaveBeenCalledWith('/achievements/progression/me/')
+    await fetchMyGamificationProgress(ownerScope)
+    expect(apiClient.request).toHaveBeenCalledWith('/achievements/progression/me/', { method: 'GET', ...ownerOptions })
   })
 
   it('returns mock fallback on ApiError(404) in __DEV__', async () => {
     ;(global as any).__DEV__ = true
     mockGet.mockRejectedValueOnce(new (ApiError as any)(404))
-    const result = await fetchMyGamificationProgress()
+    const result = await fetchMyGamificationProgress(ownerScope)
     expect(result).toBe(MOCK_GAMIFICATION_PROGRESS)
   })
 
   it('returns mock fallback on ApiError(0) in __DEV__', async () => {
     ;(global as any).__DEV__ = true
     mockGet.mockRejectedValueOnce(new (ApiError as any)(0))
-    const result = await fetchMyGamificationProgress()
+    const result = await fetchMyGamificationProgress(ownerScope)
     expect(result).toBe(MOCK_GAMIFICATION_PROGRESS)
   })
 
   it('re-throws ApiError(500) when NOT in __DEV__', async () => {
     mockGet.mockRejectedValueOnce(new (ApiError as any)(500))
-    await expect(fetchMyGamificationProgress()).rejects.toBeInstanceOf(ApiError)
+    await expect(fetchMyGamificationProgress(ownerScope)).rejects.toBeInstanceOf(ApiError)
   })
 
   it('re-throws ApiError(500) even in __DEV__ (not in whitelist)', async () => {
     ;(global as any).__DEV__ = true
     mockGet.mockRejectedValueOnce(new (ApiError as any)(500))
-    await expect(fetchMyGamificationProgress()).rejects.toBeInstanceOf(ApiError)
+    await expect(fetchMyGamificationProgress(ownerScope)).rejects.toBeInstanceOf(ApiError)
   })
 })
 
@@ -570,7 +574,7 @@ describe('fetchMyCharacter', () => {
   it('maps real BE character/me/ shape to CharacterState domain object', async () => {
     mockGet.mockResolvedValueOnce(characterStateDto())
 
-    const char = await fetchMyCharacter()
+    const char = await fetchMyCharacter(ownerScope)
 
     // id ← user_id, name/level ← active_path
     expect(char.id).toBe(104)
@@ -598,7 +602,7 @@ describe('fetchMyCharacter', () => {
 
   it('maps extended character fields (visual detail equipped/minLevel/visualKey, active/suggested/updated)', async () => {
     mockGet.mockResolvedValueOnce(characterStateDto())
-    const char = await fetchMyCharacter()
+    const char = await fetchMyCharacter(ownerScope)
     // visual detail extras
     expect(char.details[0].visualKey).toBe('fox-collar')
     expect(char.details[0].minLevel).toBe(1)
@@ -616,7 +620,7 @@ describe('fetchMyCharacter', () => {
         selected_path: pathLineDto({ slug: 'fox', name: 'Лисья' }),
       }),
     )
-    const char = await fetchMyCharacter()
+    const char = await fetchMyCharacter(ownerScope)
     expect(char.pathSlug).toBe('fox')
     expect(char.pathName).toBe('Лисья')
     // already chosen → not pending despite switch_unlocked
@@ -629,7 +633,7 @@ describe('fetchMyCharacter', () => {
       mockGet.mockResolvedValueOnce(
         characterStateDto({ selected_path: pathLineDto({ slug }) }),
       )
-      const char = await fetchMyCharacter()
+      const char = await fetchMyCharacter(ownerScope)
       expect(char.pathSlug).toBe(slug)
     }
   })
@@ -638,19 +642,19 @@ describe('fetchMyCharacter', () => {
     mockGet.mockResolvedValueOnce(
       characterStateDto({ selected_path: pathLineDto({ slug: 'unknown_path' }) }),
     )
-    const char = await fetchMyCharacter()
+    const char = await fetchMyCharacter(ownerScope)
     expect(char.pathSlug).toBeNull()
   })
 
   it('pendingChoice false when switch is locked', async () => {
     mockGet.mockResolvedValueOnce(characterStateDto({ switch_unlocked: false }))
-    const char = await fetchMyCharacter()
+    const char = await fetchMyCharacter(ownerScope)
     expect(char.pendingChoice).toBe(false)
   })
 
   it('coerces switch_unlocked null to false → not pending', async () => {
     mockGet.mockResolvedValueOnce(characterStateDto({ switch_unlocked: null }))
-    const char = await fetchMyCharacter()
+    const char = await fetchMyCharacter(ownerScope)
     expect(char.pendingChoice).toBe(false)
   })
 
@@ -658,7 +662,7 @@ describe('fetchMyCharacter', () => {
     mockGet.mockResolvedValueOnce(
       characterStateDto({ active_path: null, selected_path: null }),
     )
-    const char = await fetchMyCharacter()
+    const char = await fetchMyCharacter(ownerScope)
     expect(char.level).toBe(1)
     expect(char.name).toBe('Персонаж')
   })
@@ -670,7 +674,7 @@ describe('fetchMyCharacter', () => {
         selected_path: pathLineDto({ slug: 'boar', name: 'Кабанья' }),
       }),
     )
-    const char = await fetchMyCharacter()
+    const char = await fetchMyCharacter(ownerScope)
     expect(char.name).toBe('Кабанья')
     expect(char.level).toBe(5)
     expect(char.pathSlug).toBe('boar')
@@ -678,13 +682,13 @@ describe('fetchMyCharacter', () => {
 
   it('returns empty details when visual_details absent', async () => {
     mockGet.mockResolvedValueOnce(characterStateDto({ visual_details: undefined }))
-    const char = await fetchMyCharacter()
+    const char = await fetchMyCharacter(ownerScope)
     expect(char.details).toEqual([])
   })
 
   it('returns empty pathOptions when available_paths absent', async () => {
     mockGet.mockResolvedValueOnce(characterStateDto({ available_paths: undefined }))
-    const char = await fetchMyCharacter()
+    const char = await fetchMyCharacter(ownerScope)
     expect(char.pathOptions).toEqual([])
   })
 
@@ -701,7 +705,7 @@ describe('fetchMyCharacter', () => {
         ],
       }),
     )
-    const char = await fetchMyCharacter()
+    const char = await fetchMyCharacter(ownerScope)
     // Маппер больше не прячет заблокированные пути — отдаёт все с флагом доступности.
     expect(char.pathOptions).toHaveLength(2)
     const dog = char.pathOptions.find((o) => o.slug === 'dog')!
@@ -718,7 +722,7 @@ describe('fetchMyCharacter', () => {
     mockGet.mockResolvedValueOnce(
       characterStateDto({ available_paths: [availablePathDto({ slug: 'bird' })] }),
     )
-    const char = await fetchMyCharacter()
+    const char = await fetchMyCharacter(ownerScope)
     expect(char.pathOptions[0].emoji).toBe('🦅')
   })
 
@@ -726,39 +730,39 @@ describe('fetchMyCharacter', () => {
     mockGet.mockResolvedValueOnce(
       characterStateDto({ visual_details: [visualDetailDto({ unlocked: null })] }),
     )
-    const char = await fetchMyCharacter()
+    const char = await fetchMyCharacter(ownerScope)
     expect(char.details[0].unlocked).toBe(false)
   })
 
   it('calls correct endpoint', async () => {
     mockGet.mockResolvedValueOnce(characterStateDto())
-    await fetchMyCharacter()
-    expect(mockGet).toHaveBeenCalledWith('/achievements/character/me/')
+    await fetchMyCharacter(ownerScope)
+    expect(apiClient.request).toHaveBeenCalledWith('/achievements/character/me/', { method: 'GET', ...ownerOptions })
   })
 
   it('returns mock fallback on ApiError(404) in __DEV__', async () => {
     ;(global as any).__DEV__ = true
     mockGet.mockRejectedValueOnce(new (ApiError as any)(404))
-    const result = await fetchMyCharacter()
+    const result = await fetchMyCharacter(ownerScope)
     expect(result).toBe(MOCK_CHARACTER_STATE)
   })
 
   it('returns mock fallback on ApiError(501) in __DEV__', async () => {
     ;(global as any).__DEV__ = true
     mockGet.mockRejectedValueOnce(new (ApiError as any)(501))
-    const result = await fetchMyCharacter()
+    const result = await fetchMyCharacter(ownerScope)
     expect(result).toBe(MOCK_CHARACTER_STATE)
   })
 
   it('re-throws ApiError(500) when NOT in __DEV__', async () => {
     mockGet.mockRejectedValueOnce(new (ApiError as any)(500))
-    await expect(fetchMyCharacter()).rejects.toBeInstanceOf(ApiError)
+    await expect(fetchMyCharacter(ownerScope)).rejects.toBeInstanceOf(ApiError)
   })
 
   it('re-throws ApiError(500) even in __DEV__ (not in whitelist)', async () => {
     ;(global as any).__DEV__ = true
     mockGet.mockRejectedValueOnce(new (ApiError as any)(500))
-    await expect(fetchMyCharacter()).rejects.toBeInstanceOf(ApiError)
+    await expect(fetchMyCharacter(ownerScope)).rejects.toBeInstanceOf(ApiError)
   })
 })
 
@@ -825,10 +829,10 @@ describe('chooseCharacterPath', () => {
     mockPost.mockResolvedValueOnce(
       characterStateDto({ selected_path: pathLineDto({ slug: 'fox', name: 'Лисья' }) }),
     )
-    await chooseCharacterPath({ pathSlug: 'fox' })
-    expect(mockPost).toHaveBeenCalledWith(
+    await chooseCharacterPath({ pathSlug: 'fox' }, ownerScope)
+    expect(apiClient.request).toHaveBeenCalledWith(
       '/achievements/character/me/path/',
-      { progression_line_slug: 'fox' },
+      { method: 'POST', body: JSON.stringify({ progression_line_slug: 'fox' }), ...ownerOptions },
     )
   })
 
@@ -840,7 +844,7 @@ describe('chooseCharacterPath', () => {
         available_paths: [],
       }),
     )
-    const result = await chooseCharacterPath({ pathSlug: 'fox' })
+    const result = await chooseCharacterPath({ pathSlug: 'fox' }, ownerScope)
     expect(result.pathSlug).toBe('fox')
     expect(result.pathName).toBe('Лисья')
     expect(result.pendingChoice).toBe(false)
@@ -851,7 +855,7 @@ describe('chooseCharacterPath', () => {
     ;(global as any).__DEV__ = true
     mockPost.mockRejectedValueOnce(new (ApiError as any)(404))
     // MOCK_CHARACTER_STATE.pathOptions[0] is 'dog'
-    const result = await chooseCharacterPath({ pathSlug: 'dog' })
+    const result = await chooseCharacterPath({ pathSlug: 'dog' }, ownerScope)
     expect(result.pathSlug).toBe('dog')
     expect(result.pendingChoice).toBe(false)
     expect(result.pathOptions).toEqual([])
@@ -860,25 +864,25 @@ describe('chooseCharacterPath', () => {
   it('mock fallback: finds the matching option by pathSlug', async () => {
     ;(global as any).__DEV__ = true
     mockPost.mockRejectedValueOnce(new (ApiError as any)(404))
-    const result = await chooseCharacterPath({ pathSlug: 'fox' })
+    const result = await chooseCharacterPath({ pathSlug: 'fox' }, ownerScope)
     expect(result.pathSlug).toBe('fox')
     expect(result.pathName).toBe('Лисья')
   })
 
   it('re-throws ApiError(500) when NOT in __DEV__', async () => {
     mockPost.mockRejectedValueOnce(new (ApiError as any)(500))
-    await expect(chooseCharacterPath({ pathSlug: 'fox' })).rejects.toBeInstanceOf(ApiError)
+    await expect(chooseCharacterPath({ pathSlug: 'fox' }, ownerScope)).rejects.toBeInstanceOf(ApiError)
   })
 
   it('re-throws ApiError(500) even in __DEV__ (not in whitelist)', async () => {
     ;(global as any).__DEV__ = true
     mockPost.mockRejectedValueOnce(new (ApiError as any)(500))
-    await expect(chooseCharacterPath({ pathSlug: 'fox' })).rejects.toBeInstanceOf(ApiError)
+    await expect(chooseCharacterPath({ pathSlug: 'fox' }, ownerScope)).rejects.toBeInstanceOf(ApiError)
   })
 
   it('re-throws non-ApiError network error regardless of __DEV__', async () => {
     ;(global as any).__DEV__ = true
     mockPost.mockRejectedValueOnce(new Error('Network error'))
-    await expect(chooseCharacterPath({ pathSlug: 'bird' })).rejects.toThrow('Network error')
+    await expect(chooseCharacterPath({ pathSlug: 'bird' }, ownerScope)).rejects.toThrow('Network error')
   })
 })

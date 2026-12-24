@@ -1,4 +1,7 @@
 export const achievementsGenerated1 = {
+  "loadState.failed": "Не вдалося завантажити нагороди.",
+  "loadState.refreshFailed": "Не вдалося оновити нагороди. Показано останні завантажені дані.",
+  "loadState.retry": "Повторити",
   "rareAward.expandReason": "Показати повну причину",
   "rareAward.collapseReason": "Згорнути причину",
 

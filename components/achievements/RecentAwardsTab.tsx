@@ -45,12 +45,12 @@ function RecentAwardsTab({ testID, style }: Props) {
   const styles = useMemo(() => getStyles(colors), [colors])
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
   const ownerName = useAuthStore((s) => s.username)
-  const { data, isFetching } = useMyAchievements()
-  const [selectedUserBadgeId, setSelectedUserBadgeId] = useState<number | null>(null)
-  const [galleryOpen, setGalleryOpen] = useState(false)
+  const { data, isFetching, isError, refetch, scopeId } = useMyAchievements()
+  const [selection, setSelection] = useState<{ id: number; scope: string } | null>(null)
+  const [galleryScope, setGalleryScope] = useState<string | null>(null)
 
   const items = useMemo(() => (data ? pickRecent(data) : []), [data])
-  const selectedBadge = items.find((item) => item.id === selectedUserBadgeId)
+  const selectedBadge = selection && selection.scope === scopeId ? items.find(item => item.id === selection.id) : undefined
   const detail: BadgeDetail | null = selectedBadge ? {
     badge: selectedBadge.badge,
     earned: true,
@@ -70,7 +70,7 @@ function RecentAwardsTab({ testID, style }: Props) {
       {data && items.length > 0 ? (
         <View style={styles.headerRow}>
           <Pressable
-            onPress={() => setGalleryOpen(true)}
+            onPress={() => setGalleryScope(scopeId)}
             accessibilityRole="button"
             accessibilityLabel={i18nT('achievements:components.achievements.RecentAwardsTab.kak_eto_dostignuto_bbed3005')}
             style={styles.howBtn}
@@ -85,7 +85,8 @@ function RecentAwardsTab({ testID, style }: Props) {
       <SectionState
         isFetching={isFetching}
         hasData={data != null}
-        emptyText={i18nT('achievements:components.achievements.RecentAwardsTab.poka_net_novyh_nagrad_vse_vperedi_81d5c9a4')}
+        isError={isError}
+        onRetry={() => { void refetch() }}
       >
         {data && items.length > 0 ? (
           <ScrollView
@@ -99,7 +100,7 @@ function RecentAwardsTab({ testID, style }: Props) {
               return (
                 <Pressable
                   key={ub.id}
-                  onPress={() => setSelectedUserBadgeId(ub.id)}
+                  onPress={() => setSelection({ id: ub.id, scope: scopeId })}
                   accessibilityRole="button"
                   accessibilityLabel={`${ub.badge.name}${when ? `, ${when}` : ''}`}
                   testID={`recent-award-${ub.badge.id}`}
@@ -118,15 +119,15 @@ function RecentAwardsTab({ testID, style }: Props) {
 
       <BadgeDetailSheet
         visible={detail != null}
-        onClose={() => setSelectedUserBadgeId(null)}
+        onClose={() => setSelection(null)}
         detail={detail}
         ownerName={ownerName}
       />
 
       {data ? (
         <AchievementsGalleryModal
-          visible={galleryOpen}
-          onClose={() => setGalleryOpen(false)}
+          visible={galleryScope === scopeId}
+          onClose={() => setGalleryScope(null)}
           data={data}
           ownerName={ownerName}
         />

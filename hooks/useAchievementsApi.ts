@@ -9,6 +9,7 @@ import { useEffect } from 'react';
 import {
   fetchBadgeCatalog,
   fetchMyAchievements,
+  fetchOwnPeerAchievements,
   fetchPeerBadgeCatalog,
   fetchRareAwardCatalog,
   fetchMyRareAwards,
@@ -34,6 +35,7 @@ import { queryKeys } from '@/api/queryKeys';
 import { useAuthStore } from '@/stores/authStore';
 import { useQueryOwner } from '@/hooks/useQueryOwner';
 import { useLocaleRevision } from '@/i18n/useLocaleRevision';
+import { canUseAchievementQuery, scopedAchievementData, useAchievementOwnerQueryKey, useAchievementOwnerScope } from '@/hooks/useAchievementOwnerScope';
 import type { SupportedLocale } from '@/i18n/config';
 
 const STALE_TIME = 5 * 60 * 1000;
@@ -56,15 +58,37 @@ export function useBadgeCatalog() {
 /** Достижения текущего пользователя: значки + ранг + прогресс к незакрытым. */
 export function useMyAchievements(options: { enabled?: boolean } = {}) {
   const locale = useLocaleRevision();
-  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
-  const owner = useQueryOwner();
-  return useQuery<MyAchievements>({
-    queryKey: queryKeys.achievementsMe(owner, locale),
-    queryFn: () => fetchMyAchievements(locale),
-    enabled: isAuthenticated && (options.enabled ?? true),
+  const authority = useAchievementOwnerScope();
+  const client = useQueryClient();
+  const queryKey = useAchievementOwnerQueryKey(authority, queryKeys.achievementsMe, locale);
+  const query = useQuery<MyAchievements>({
+    queryKey,
+    queryFn: ({ signal }) => authority.run(scope => fetchMyAchievements(locale, scope), { signal, primary: true }),
+    enabled: authority.valid && !authority.denied && (options.enabled ?? true),
     staleTime: STALE_TIME,
     retry: readRetryTwice,
   });
+  const data = scopedAchievementData(authority, query);
+  return { ...query, data, queryKey, scopeId: authority.scopeId, isCurrentScope: () => canUseAchievementQuery(authority, client, queryKey),
+    refetch: () => query.refetch({ cancelRefetch: false }),
+    isSuccess: authority.usable() && query.isSuccess && data != null,
+    isFetching: authority.valid && query.isFetching,
+    isError: authority.valid && (authority.denied || query.isError || query.fetchStatus === 'paused'),
+    error: authority.denied ? authority.denial : query.error };
+}
+
+/** Only the own awards panel uses this private viewer-specific peer summary. */
+export function useOwnPeerAchievements(enabled = true) {
+  const locale = useLocaleRevision();
+  const authority = useAchievementOwnerScope();
+  const query = useQuery<PublicAchievements>({
+    queryKey: authority.key(queryKeys.achievementsUser(authority.owner, authority.owner, locale)),
+    queryFn: ({ signal }) => authority.run(scope => fetchOwnPeerAchievements(locale, scope), { signal }),
+    enabled: authority.valid && !authority.denied && enabled,
+    staleTime: STALE_TIME,
+    retry: readRetryTwice,
+  });
+  return { ...query, data: scopedAchievementData(authority, query) };
 }
 
 /** Публичные достижения автора (earned + ранг + peer-награды от сообщества). */
@@ -113,39 +137,27 @@ export function useTravelPeerBadges(travelId: string | number | null | undefined
 /** Редкие награды текущего пользователя (своя зона профиля). */
 export function useMyRareAwards() {
   const locale = useLocaleRevision();
-  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
-  const owner = useQueryOwner();
+  const authority = useAchievementOwnerScope();
   const qc = useQueryClient();
-  // Живой /achievements/me/ отдаёт rare_awards top-level — засеваемся из него и
-  // отдельный /rare-awards/me/ дёргаем только когда поля в ответе не оказалось.
-  const { data: ach, isSuccess: achSuccess, isFetching: achFetching } =
-    useMyAchievements({ enabled: isAuthenticated });
-  const consolidatedHasRare = ach?.rareAwards != null;
-  const needsSeparateFetch = achSuccess && !consolidatedHasRare;
-
+  const ach = useMyAchievements();
+  const embedded = ach.data?.rareAwards;
+  const queryKey = useAchievementOwnerQueryKey(authority, queryKeys.achievementsRareMe, locale);
   const query = useQuery<RareAward[]>({
-    queryKey: queryKeys.achievementsRareMe(owner, locale),
-    queryFn: fetchMyRareAwards,
-    enabled: isAuthenticated && needsSeparateFetch,
+    queryKey,
+    queryFn: ({ signal }) => authority.run(scope => fetchMyRareAwards(scope), { signal }),
+    enabled: authority.valid && !authority.denied && ach.isSuccess && embedded == null,
     staleTime: STALE_TIME,
     retry: readRetryTwice,
-    initialData: () => {
-      const cached = qc.getQueryData<MyAchievements>(queryKeys.achievementsMe(owner, locale));
-      return cached?.rareAwards ?? undefined;
-    },
-    initialDataUpdatedAt: () =>
-      qc.getQueryState(queryKeys.achievementsMe(owner, locale))?.dataUpdatedAt ?? 0,
   });
-
-  const updatedAt = qc.getQueryState(queryKeys.achievementsMe(owner, locale))?.dataUpdatedAt;
   useEffect(() => {
-    if (ach?.rareAwards == null || !isAuthenticated || currentOwner() !== owner) return;
-    if (qc.getQueryData(queryKeys.achievementsMe(owner, locale)) !== ach) return;
-    qc.setQueryData(queryKeys.achievementsRareMe(owner, locale), ach.rareAwards, { updatedAt });
-  }, [ach, isAuthenticated, locale, owner, qc, updatedAt]);
-
-  const isFetching = query.isFetching || (!query.data && achFetching);
-  return { ...query, isFetching };
+    if (embedded == null || !authority.usable() || qc.getQueryData(ach.queryKey) !== ach.data) return;
+    qc.setQueryData(queryKey, embedded, { updatedAt: ach.dataUpdatedAt });
+  }, [ach.data, ach.dataUpdatedAt, ach.queryKey, authority, embedded, qc, queryKey]);
+  const data = authority.usable() ? embedded ?? scopedAchievementData(authority, query) : undefined;
+  return { ...query, data, scopeId: authority.scopeId,
+    refetch: () => authority.denied || ach.isError || !ach.isSuccess ? ach.refetch() : query.refetch({ cancelRefetch: false }),
+    isFetching: authority.valid && (query.isFetching || ach.isFetching),
+    isError: authority.valid && (authority.denied || query.isError || query.fetchStatus === 'paused' || ach.isError) };
 }
 
 /** Публичные редкие награды автора. */

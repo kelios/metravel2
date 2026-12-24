@@ -5,17 +5,21 @@
 // Must be set before any imports that read process.env at module evaluation time.
 delete process.env.EXPO_PUBLIC_ACHIEVEMENTS_MOCK
 
-jest.mock('@/api/client', () => ({
-  apiClient: { get: jest.fn() },
-  ApiError: class ApiError extends Error {
-    status: number
-    constructor(status: number, message?: string) {
-      super(message ?? String(status))
-      this.status = status
-      this.name = 'ApiError'
-    }
-  },
-}))
+jest.mock('@/api/client', () => {
+  const get = jest.fn(), post = jest.fn()
+  return {
+    apiClient: { get, post, request: jest.fn((url, options, timeout) => options.method === 'POST' ?
+      post(url, JSON.parse(options.body), timeout, options) : get(url, timeout, options)) },
+    ApiError: class ApiError extends Error {
+      status: number
+      constructor(status: number, message?: string) {
+        super(message ?? String(status))
+        this.status = status
+        this.name = 'ApiError'
+      }
+    },
+  }
+})
 
 jest.mock('@/utils/logger', () => ({
   devWarn: jest.fn(),
@@ -30,6 +34,7 @@ import { getActiveLocale } from '@/i18n/format'
 import {
   fetchBadgeCatalog,
   fetchMyAchievements,
+  fetchOwnPeerAchievements,
   fetchUserAchievements,
 } from '@/api/achievements'
 import {
@@ -37,6 +42,9 @@ import {
   MOCK_MY_ACHIEVEMENTS,
   MOCK_PUBLIC_ACHIEVEMENTS,
 } from '@/api/achievementsMock'
+
+const ownerScope = { owner: '7', beforeFetch: jest.fn() }
+const ownerOptions = { headers: { 'X-MeTravel-Expected-Owner': '7' }, beforeFetch: ownerScope.beforeFetch, scopedMutation: true }
 
 const mockGet = apiClient.get as jest.MockedFunction<typeof apiClient.get>
 const mockGetActiveLocale = jest.mocked(getActiveLocale)
@@ -118,12 +126,12 @@ describe('#2697 achievement request locale', () => {
     mockGet.mockResolvedValueOnce({ rank: rankDto(), earned_badges: [userBadgeDto({ badge })] })
 
     expect((await fetchBadgeCatalog(locale))[0].description).toBe(`server-${locale}`)
-    expect((await fetchMyAchievements(locale)).earned[0].badge.description).toBe(`server-${locale}`)
+    expect((await fetchMyAchievements(locale, ownerScope)).earned[0].badge.description).toBe(`server-${locale}`)
     expect((await fetchUserAchievements(42, locale)).earned[0].badge.description).toBe(`server-${locale}`)
 
     expect(mockGet.mock.calls).toEqual([
       [`/achievements/badges/?lang=${locale}`],
-      [`/achievements/me/?lang=${locale}`, 15000],
+      [`/achievements/me/?lang=${locale}`, 15000, { method: 'GET', ...ownerOptions }],
       [`/achievements/user/42/?lang=${locale}`, undefined, { skipAuth: true }],
     ])
   })
@@ -135,7 +143,7 @@ describe('#2697 achievement request locale', () => {
     mockGet.mockResolvedValueOnce({ rank: rankDto(), earned_badges: [] })
 
     await fetchBadgeCatalog()
-    await fetchMyAchievements()
+    await fetchMyAchievements(undefined, ownerScope)
     await fetchUserAchievements('public-user')
 
     expect(mockGet.mock.calls.map(([url]) => url)).toEqual([
@@ -183,7 +191,7 @@ describe('#2697 achievement request locale', () => {
     mockGet.mockResolvedValueOnce({ rank: rankDto(), earned_badges: [userBadgeDto({ badge })] })
 
     expect((await fetchBadgeCatalog('pl'))[0].description).toBe(description)
-    expect((await fetchMyAchievements('pl')).earned[0].badge.description).toBe(description)
+    expect((await fetchMyAchievements('pl', ownerScope)).earned[0].badge.description).toBe(description)
     expect((await fetchUserAchievements(42, 'pl')).earned[0].badge.description).toBe(description)
   })
 })
@@ -346,7 +354,7 @@ describe('fetchMyAchievements', () => {
     }
     mockGet.mockResolvedValueOnce(dto)
 
-    const my = await fetchMyAchievements()
+    const my = await fetchMyAchievements(undefined, ownerScope)
 
     // rank — thresholds computed from rank_levels
     expect(my.rank.level).toBe(2)
@@ -393,7 +401,7 @@ describe('fetchMyAchievements', () => {
       ],
     }
     mockGet.mockResolvedValueOnce(dto)
-    const my = await fetchMyAchievements()
+    const my = await fetchMyAchievements(undefined, ownerScope)
     expect(my.activityTypes).toHaveLength(1)
     const a = my.activityTypes[0]
     expect(a.type).toBe('explorer')
@@ -407,7 +415,7 @@ describe('fetchMyAchievements', () => {
 
   it('activityTypes defaults to empty array when absent', async () => {
     mockGet.mockResolvedValueOnce({ rank: {}, earned_badges: [], progress: [] })
-    const my = await fetchMyAchievements()
+    const my = await fetchMyAchievements(undefined, ownerScope)
     expect(my.activityTypes).toEqual([])
   })
 
@@ -420,12 +428,12 @@ describe('fetchMyAchievements', () => {
         { id: 901, slug: 'first-wave', category: 'first-wave', title: 'Первая волна', level: 'legendary' },
       ],
     })
-    const withRare = await fetchMyAchievements()
+    const withRare = await fetchMyAchievements(undefined, ownerScope)
     expect(withRare.rareAwards).toHaveLength(1)
     expect(withRare.rareAwards![0].slug).toBe('first-wave')
 
     mockGet.mockResolvedValueOnce({ rank: {}, earned_badges: [], progress: [] })
-    const withoutRare = await fetchMyAchievements()
+    const withoutRare = await fetchMyAchievements(undefined, ownerScope)
     // null (not []) distinguishes "field absent" so the hook can do a fallback fetch.
     expect(withoutRare.rareAwards).toBeNull()
   })
@@ -438,12 +446,12 @@ describe('fetchMyAchievements', () => {
       character: { user_id: 1 },
       progression_lines: [],
     })
-    const seeded = await fetchMyAchievements()
+    const seeded = await fetchMyAchievements(undefined, ownerScope)
     expect(seeded.characterDto).toEqual({ user_id: 1 })
     expect(seeded.progressionDto).toEqual([])
 
     mockGet.mockResolvedValueOnce({ rank: {}, earned_badges: [], progress: [] })
-    const bare = await fetchMyAchievements()
+    const bare = await fetchMyAchievements(undefined, ownerScope)
     expect(bare.characterDto).toBeNull()
     expect(bare.progressionDto).toBeNull()
   })
@@ -454,7 +462,7 @@ describe('fetchMyAchievements', () => {
       earned_badges: [userBadgeDto({ period: 'summer-2026', discovery: 'first' })],
       progress: [],
     })
-    const my = await fetchMyAchievements()
+    const my = await fetchMyAchievements(undefined, ownerScope)
     expect(my.earned[0].period).toBe('summer-2026')
     expect(my.earned[0].discovery).toBe('first')
   })
@@ -476,7 +484,7 @@ describe('fetchMyAchievements', () => {
       progress: [],
     }
     mockGet.mockResolvedValueOnce(dto)
-    const my = await fetchMyAchievements()
+    const my = await fetchMyAchievements(undefined, ownerScope)
 
     expect(my.rank.currentLevelMinPoints).toBe(0)
     expect(my.rank.nextLevelMinPoints).toBe(50)
@@ -503,7 +511,7 @@ describe('fetchMyAchievements', () => {
       progress: [],
     }
     mockGet.mockResolvedValueOnce(dto)
-    const my = await fetchMyAchievements()
+    const my = await fetchMyAchievements(undefined, ownerScope)
     expect(my.rank.isMaxLevel).toBe(true)
     expect(my.rank.nextLevelMinPoints).toBeNull()
     expect(my.rank.progressRatio).toBe(1)
@@ -523,7 +531,7 @@ describe('fetchMyAchievements', () => {
       progress: [],
     }
     mockGet.mockResolvedValueOnce(dto)
-    const my = await fetchMyAchievements()
+    const my = await fetchMyAchievements(undefined, ownerScope)
     // progressRatio/remainingPoints null → RankBar falls back to client compute
     expect(my.rank.progressRatio).toBeNull()
     expect(my.rank.remainingPoints).toBeNull()
@@ -538,7 +546,7 @@ describe('fetchMyAchievements', () => {
       progress: [],
     }
     mockGet.mockResolvedValueOnce(dto)
-    const my = await fetchMyAchievements()
+    const my = await fetchMyAchievements(undefined, ownerScope)
     expect(my.rank.currentLevelMinPoints).toBe(100)
     expect(my.rank.nextLevelMinPoints).toBe(300)
     expect(my.rank.nextLevelTitle).toBe('Исследователь')
@@ -556,7 +564,7 @@ describe('fetchMyAchievements', () => {
       progress: [],
     }
     mockGet.mockResolvedValueOnce(dto)
-    const my = await fetchMyAchievements()
+    const my = await fetchMyAchievements(undefined, ownerScope)
     expect(my.rank.isMaxLevel).toBe(true)
     expect(my.rank.nextLevelMinPoints).toBeNull()
     expect(my.rank.nextLevelTitle).toBeNull()
@@ -570,7 +578,7 @@ describe('fetchMyAchievements', () => {
       progress: [],
     }
     mockGet.mockResolvedValueOnce(dto)
-    const my = await fetchMyAchievements()
+    const my = await fetchMyAchievements(undefined, ownerScope)
     expect(my.rank.isMaxLevel).toBe(false)
     expect(my.rank.nextLevelMinPoints).toBeNull()
     expect(my.rank.currentLevelMinPoints).toBe(0)
@@ -582,7 +590,7 @@ describe('fetchMyAchievements', () => {
       earned_badges: [],
       progress: [],
     })
-    const my = await fetchMyAchievements()
+    const my = await fetchMyAchievements(undefined, ownerScope)
 
     expect(my.rank.level).toBe(1)
     expect(my.rank.title).toBe('Новичок')
@@ -596,35 +604,35 @@ describe('fetchMyAchievements', () => {
 
   it('uses empty arrays when recently_earned is absent', async () => {
     mockGet.mockResolvedValueOnce({ rank: {}, earned_badges: [], progress: [] })
-    const my = await fetchMyAchievements()
+    const my = await fetchMyAchievements(undefined, ownerScope)
     expect(my.recentlyEarned).toEqual([])
   })
 
   it('returns mock fallback on ApiError(404) in __DEV__', async () => {
     ;(global as any).__DEV__ = true
     mockGet.mockRejectedValueOnce(new (ApiError as any)(404))
-    const result = await fetchMyAchievements()
+    const result = await fetchMyAchievements(undefined, ownerScope)
     expect(result).toBe(MOCK_MY_ACHIEVEMENTS)
   })
 
   it('returns mock fallback on ApiError(501) in __DEV__', async () => {
     ;(global as any).__DEV__ = true
     mockGet.mockRejectedValueOnce(new (ApiError as any)(501))
-    const result = await fetchMyAchievements()
+    const result = await fetchMyAchievements(undefined, ownerScope)
     expect(result).toBe(MOCK_MY_ACHIEVEMENTS)
   })
 
   it('returns mock fallback on ApiError(0) in __DEV__', async () => {
     ;(global as any).__DEV__ = true
     mockGet.mockRejectedValueOnce(new (ApiError as any)(0))
-    const result = await fetchMyAchievements()
+    const result = await fetchMyAchievements(undefined, ownerScope)
     expect(result).toBe(MOCK_MY_ACHIEVEMENTS)
   })
 
   it('re-throws ApiError(500) even in __DEV__ (not in whitelist)', async () => {
     ;(global as any).__DEV__ = true
     mockGet.mockRejectedValueOnce(new (ApiError as any)(500))
-    await expect(fetchMyAchievements()).rejects.toBeInstanceOf(ApiError)
+    await expect(fetchMyAchievements(undefined, ownerScope)).rejects.toBeInstanceOf(ApiError)
   })
 })
 
@@ -744,3 +752,25 @@ describe('fetchUserAchievements', () => {
     await expect(fetchUserAchievements(1)).rejects.toBeInstanceOf(ApiError)
   })
 })
+
+  it('only confirms a real private primary response; stale response and DEV fallback never confirm', async () => {
+    const confirmPrimary = jest.fn(); let current = true
+    const scope = { owner: '7', beforeFetch: () => { if (!current) throw Object.assign(new Error('retired'), { name: 'AbortError' }) }, confirmPrimary }
+    mockGet.mockResolvedValueOnce({ rank: rankDto(), earned_badges: [] })
+    await fetchMyAchievements('ru', scope); expect(confirmPrimary).toHaveBeenCalledTimes(1)
+    mockGet.mockImplementationOnce(async () => { current = false; return { rank: rankDto(), earned_badges: [] } })
+    await expect(fetchMyAchievements('ru', scope)).rejects.toMatchObject({name:'AbortError'})
+    expect(confirmPrimary).toHaveBeenCalledTimes(1)
+    current = true; const dev = __DEV__; (global as any).__DEV__ = true
+    try {
+      mockGet.mockRejectedValueOnce(new ApiError(404, 'not found'))
+      await fetchMyAchievements('ru', scope); expect(confirmPrimary).toHaveBeenCalledTimes(1)
+      mockGet.mockRejectedValueOnce(new ApiError(403, 'denied'))
+      await expect(fetchMyAchievements('ru', scope)).rejects.toMatchObject({status:403})
+    } finally { (global as any).__DEV__ = dev }
+  })
+  it('uses the captured viewer as own target and authenticates the exact scoped GET',async()=>{
+    mockGet.mockResolvedValueOnce({ rank:rankDto(),earned_badges:[] })
+    await fetchOwnPeerAchievements('pl', ownerScope)
+    expect(apiClient.request).toHaveBeenCalledWith('/achievements/user/7/?lang=pl',{method:'GET',...ownerOptions})
+  })

@@ -13,7 +13,7 @@ const mockTrack = jest.fn()
 const mockOwner = jest.fn<string | null, []>()
 
 jest.mock('@/hooks/useGamification', () => ({
-  useMyPlaceFirstBadges: (...args: unknown[]) => mockBadges(...args),
+  useMyPlaceFirstBadges: (...args: unknown[]) => ({ scopeId: 'fixture', isCurrentScope: () => true, ...mockBadges(...args) }),
 }))
 jest.mock('@/utils/gamificationAnalytics', () => ({
   trackPlaceFirstBadgeEarned: (...args: unknown[]) => mockTrack(...args),
