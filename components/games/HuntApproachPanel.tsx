@@ -129,7 +129,8 @@ function HuntApproachDetail({ activity, detail, confirmedFallback, confirmFallba
       <Button label={t('gamesStatic:huntApproachMap')} onPress={() => { void check(true) }} disabled={busy} testID="hunt-approach-map" />
     </> : visible && <Body muted>{t('gamesStatic:huntApproachUnknown')}</Body>}
     {mapFailed && <Body accessibilityRole="alert">{t('gamesStatic:huntApproachMapFailed')}</Body>}
-    {fallback && !visible?.point && <LinkPressable href={fallback as Href} testID="hunt-approach-related">
+    {fallback && !visible?.point && <LinkPressable href={fallback as Href} testID="hunt-approach-related"
+      style={{ alignSelf: 'flex-start', minHeight: DESIGN_TOKENS.touchTarget.minHeight, justifyContent: 'center' }}>
       <Body>{t('gamesStatic:huntApproachRelated')}</Body>
     </LinkPressable>}
   </View>

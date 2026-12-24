@@ -5,7 +5,6 @@
 // отдаёт имя токена, а цвет форма берёт из своего `useThemedColors()`.
 
 import { Platform, StyleSheet } from 'react-native';
-import { resolveLoginKeyboardAvoidingBehavior } from '@/components/auth/LoginForm';
 import React from 'react';
 import { fireEvent, render } from '@testing-library/react-native';
 
@@ -51,6 +50,9 @@ jest.mock('expo-router', () => ({
   useIsFocused: () => true,
 }));
 jest.mock('@/components/seo/LazyInstantSEO', () => () => null);
+jest.mock('@/components/auth/LoginForm', () => {
+  throw new Error('RegistrationForm must not import LoginForm');
+});
 jest.mock('@/utils/toast', () => ({ showToastMessage: jest.fn(), showToast: jest.fn() }));
 jest.mock('@/components/auth/AppleSignInButton', () => () => null);
 jest.mock('@/components/auth/GoogleSignInButton', () => () => null);
@@ -106,7 +108,7 @@ describe('RegistrationForm: индикатор пароля в тёмной те
     const screen = await render(<RegistrationForm />);
     const scroll = screen.getByTestId('registration-scroll-view');
     expect(screen.getByTestId('registration-keyboard-avoiding-view')).toBeTruthy();
-    expect(resolveLoginKeyboardAvoidingBehavior(Platform.OS)).toBe(Platform.OS === 'ios' ? 'height' : undefined);
+    expect(screen.getByTestId('registration-keyboard-avoiding-view').props.behavior).toBe(Platform.OS === 'ios' ? 'height' : undefined);
     expect(scroll.props.keyboardShouldPersistTaps).toBe('handled');
     expect(scroll.props.automaticallyAdjustKeyboardInsets).toBe(Platform.OS === 'ios');
     expect(StyleSheet.flatten(scroll.props.style)).toEqual(expect.objectContaining({ flex: 1 }));

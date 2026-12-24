@@ -9,7 +9,7 @@ import {
 import { StyleSheet } from 'react-native'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { translate as i18nT } from '@/i18n'
-import { toInertHtml } from '@/utils/inertHtml'
+import { inertMarkup, toInertHtml } from '@/utils/inertHtml'
 import {
   clearGeneratedImageAlt,
   hasGeneratedImageAlt,
@@ -763,9 +763,10 @@ const QuillEditorWeb = forwardRef(function QuillEditorWeb(props: Props, ref: any
     const quill = quillRef.current
     if (!quill) return
     const raw = typeof value === 'string' ? value : ''
+    // Skip reparsing unchanged echoed HTML on every keystroke.
+    if (raw === lastHtmlRef.current || raw === lastContentRef.current) return
     const next = preserveArticleStructure(raw)
-    // The parent echoes serialized HTML (`<br>`, not its internal soft-break class).
-    if (next === lastHtmlRef.current || raw === lastHtmlRef.current || raw === lastContentRef.current) return
+    if (next === lastHtmlRef.current) return
 
     isApplyingValueRef.current = true
     try {
@@ -823,7 +824,7 @@ const QuillEditorWeb = forwardRef(function QuillEditorWeb(props: Props, ref: any
           {/* Read-only preview is not a .ql-editor or persistence source. The
               owning editor keeps its original HTML and may offer source mode. */}
           <div data-editor-unavailable="true" contentEditable={false} inert
-            dangerouslySetInnerHTML={{ __html: toInertHtml(typeof value === 'string' ? value : '') }} />
+            dangerouslySetInnerHTML={inertMarkup(toInertHtml(typeof value === 'string' ? value : ''))} />
         </>
       ) : null}
     </div>

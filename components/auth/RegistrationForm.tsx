@@ -51,7 +51,6 @@ import { resolveAuthIntentCopy } from '@/utils/authIntentCopy';
 import { usePreferAppleSignIn } from '@/hooks/usePreferAppleSignIn';
 import { useHydrationReady } from '@/hooks/useHydrationReady';
 import { webTouchScrollStyle } from '@/utils';
-import { resolveLoginKeyboardAvoidingBehavior } from '@/components/auth/LoginForm';
 import { webAccessibilityProps } from '@/utils/webProps';
 import { buildExplicitLoginHref, readAuthEntryRedirect, resolvePostAuthPath } from '@/utils/authNavigation';
 import { translate as i18nT } from '@/i18n'
@@ -413,7 +412,7 @@ export default function RegisterForm() {
             <KeyboardAvoidingView
                 testID="registration-keyboard-avoiding-view"
                 style={{ flex: 1, backgroundColor: colors.backgroundSecondary }}
-                behavior={resolveLoginKeyboardAvoidingBehavior(Platform.OS)}
+                behavior={Platform.OS === 'ios' ? 'height' : undefined}
             >
                 {Platform.OS === 'web' && !isMobile && (
                     <Image

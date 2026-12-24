@@ -421,8 +421,7 @@ export default function OfflineLibraryScreen() {
                   <Button
                     iconOnly
                     variant="ghost"
-                    label={t('common:screenHeader.more')}
-                    accessibilityLabel={t('common:screenHeader.more')}
+                    {...itemAction(t('common:screenHeader.more'), item.title)}
                     testID={`offline-more-${item.key}`}
                     icon={<Feather name="more-horizontal" size={18} color={colors.text} />}
                     onPress={() => openPackageMenu(item)}

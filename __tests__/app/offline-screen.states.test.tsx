@@ -245,8 +245,9 @@ describe('OfflineLibraryScreen operation states', () => {
     try {
     await render(<OfflineLibraryScreen />);
     const group = screen.getByTestId('offline-package-actions-quest:20');
+    expect(within(group).getByRole('button', { name: 'common:screenHeader.more: Saved quest' })).toBeTruthy();
     const labelled = within(group).getAllByRole('button').filter(
-      (button) => button.props.accessibilityLabel !== 'common:screenHeader.more',
+      (button) => button.props.accessibilityLabel !== 'common:screenHeader.more: Saved quest',
     );
     expect(labelled).toHaveLength(2);
     expect(labelled.map((button) => button.props.accessibilityLabel)).toEqual([

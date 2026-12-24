@@ -655,7 +655,7 @@ test.describe('User points', () => {
 
       // Map-first UI: the map is already visible during selection mode.
       await expect(page.locator('.leaflet-container').first()).toBeVisible({ timeout: 30_000 });
-      await expect(page.getByRole('button', { name: 'Назад к списку' })).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByTestId('bulk-map-more')).toBeVisible({ timeout: 30_000 });
     });
 
     await test.step('Exit selection mode', async () => {
@@ -795,7 +795,8 @@ test.describe('User points', () => {
     await expect(page.getByText(/Выбрано:\s*2/)).toBeVisible({ timeout: 15_000 });
 
     // Delete selected
-    await page.getByRole('button', { name: 'Удалить выбранные' }).click();
+    await page.getByTestId('bulk-map-more').click();
+    await page.getByTestId('bulk-map-menu-delete').click();
     await expect(page.getByText('Удалить выбранные?', { exact: true })).toBeVisible({ timeout: 30_000 });
     await page.getByRole('button', { name: 'Удалить', exact: true }).click();
 
