@@ -126,6 +126,7 @@ function validatePolicy(policy) {
         || Date.parse(anchor.generated_at) < Date.parse(policy.epoch)
         || Date.parse(anchor.generated_at) >= Date.parse(policy.epoch) + MAX_AGE_MS) invalid('anchor epoch mismatch')
     if (anchor.previous_envelope !== undefined) validateVector(anchor.previous_envelope, 'carried previous envelope')
+    if (anchor.standing_receipt_sha256 !== undefined && (!hex(anchor.standing_receipt_sha256)||anchor.previous_envelope===undefined)) invalid('invalid carried standing envelope')
   }
   const on = policy.anchors['assistant-on'], off = policy.anchors['assistant-off']
   if (on?.kind === LEGACY_BRIDGE_KIND && ['source_sha','config_sha256','measurement_fingerprint','report_toolchain','context_toolchain'].some(key => on[key] !== off[key])) invalid('legacy bridge must use the same enrolled off source/config/toolchain')
@@ -255,7 +256,7 @@ function validateGrant(grant, variant, anchor, isAncestor, proof, now, reviewed,
   if (!METRICS.some(key => allocation[key] > 0)) invalid('empty grant')
   return allocation
 }
-function evaluateGrowth({ policy, variant, reference, current, identity, isAncestor, grantProof = () => null, transitionProof = () => null, changedInputs = () => [], budgetMigration = null, now = Date.now() }) {
+function evaluateGrowth({ policy, variant, reference, current, identity, isAncestor, grantProof = () => null, transitionProof = () => null, changedInputs = () => [], budgetMigration = null, standingProof = () => false, now = Date.now() }) {
   validatePolicy(policy)
   const anchor = policy.anchors[variant]
   if (!anchor || !reference) invalid(`missing enrolled ${variant} reference`)
@@ -273,6 +274,9 @@ function evaluateGrowth({ policy, variant, reference, current, identity, isAnces
   const unnamed = changedInputs(anchor.source_sha).filter(file => !named.has(file))
   if (unnamed.length) invalid(`changed since the enrolled reference but not named by a reviewed context transition: ${unnamed.join(', ')}`)
   validateVector(current, 'candidate metrics')
+  const standingCarry=anchor.standing_receipt_sha256!==undefined
+  if(standingCarry && !standingProof(anchor,reference,variant)) invalid('unverified carried standing envelope')
+  if(standingCarry && budgetMigration && (budgetMigration.oldFingerprint!==budgetMigration.newFingerprint || METRICS.some(key=>budgetMigration.delta[variant][key]!==0))) invalid('new migration would modify fixed standing envelope')
   const grants = Object.fromEntries(METRICS.map(key => [key, 0]))
   const ids = new Set()
   for (const grant of policy.grants) {
@@ -287,11 +291,12 @@ function evaluateGrowth({ policy, variant, reference, current, identity, isAnces
       if (!nonnegative(grants[key]) || grants[key] > GRANT_CAP[key]) invalid(`epoch grant cap exceeded for ${key}`)
     }
   }
+  if(standingCarry && METRICS.some(key=>grants[key]!==0)) invalid('additional grant would exceed fixed standing envelope')
   const metrics = Object.fromEntries(METRICS.map(key => {
     // Renewal may carry a smaller previous envelope; do not silently restore
     // consumed reserve. A new owner-approved increase is a separate review.
     const uncarried = baseline[key] + MAINTENANCE[key] + grants[key]
-    const oldLimit = anchor.previous_envelope ? Math.min(uncarried, anchor.previous_envelope[key] + grants[key]) : uncarried
+    const oldLimit = anchor.previous_envelope ? (standingCarry ? anchor.previous_envelope[key] + grants[key] : Math.min(uncarried, anchor.previous_envelope[key] + grants[key])) : uncarried
     const migration = budgetMigration ? budgetMigration.delta[variant][key] : 0
     if (budgetMigration && (budgetMigration.reports[variant].growth.metrics[key].limit !== oldLimit || !nonnegative(migration))) invalid('migration previous envelope mismatch')
     const limit = oldLimit + migration
@@ -362,6 +367,23 @@ function readTransitionProof(root, transition) {
   }
   return proof
 }
+// The only exception to the usual non-replenishing min() renewal is
+// the exact once-approved standing envelope. Its canonical accepted source
+// retains the original standing receipt and validated report; a later
+// source cannot invent the carried absolute limit.
+function validateStandingCarry(root,anchor,reference,variant){
+  const migration=require('./reviewedPerformanceBudgetMigration')
+  const bytes=execFileSync('git',['show',`${anchor.source_sha}:${migration.FILE}`],{cwd:root})
+  const receipt=JSON.parse(bytes.toString('utf8'))
+  if(receipt.schema!==migration.STANDING_SCHEMA||hash(bytes)!==anchor.standing_receipt_sha256
+      ||reference.growth?.migration_sha256!==anchor.standing_receipt_sha256||reference.growth.variant!==variant
+      ||reference.sha!==anchor.source_sha||reference.growth.pass!==true)return false
+  migration.verifyRecordedMigration(root,anchor.source_sha,reference.growth)
+  const verified=migration.readReviewedMigration(root,anchor.source_sha)
+  if(verified?.sha256!==anchor.standing_receipt_sha256)return false
+  return METRICS.every(key=>reference.growth.metrics[key].limit===anchor.previous_envelope[key]
+    && anchor.previous_envelope[key]===verified.reports[variant].growth.metrics[key].limit+verified.delta[variant][key])
+}
 function inspectPortablePolicy(root, budget, now = Date.now()) {
   if (budget.growthPolicy !== POLICY_PATH) invalid('unexpected growth policy path')
   const policy = loadPolicy(root)
@@ -385,7 +407,7 @@ function inspectPortablePolicy(root, budget, now = Date.now()) {
     // The ledger is checked against its own reviewed context, including transitions.
     const { effective } = resolveContext({ policy, variant, anchor, isAncestor, transitionProof, now })
     const result = evaluateGrowth({ policy, variant, reference, current: metrics, identity: { ...anchor, ...effective, measurement_fingerprint:measurementFingerprint(budget), compressor: reference.toolchain?.versions },
-      isAncestor, grantProof: grant => readGrantProof(root,grant), transitionProof, budgetMigration, now })
+      isAncestor, grantProof: grant => readGrantProof(root,grant), transitionProof, budgetMigration, standingProof:(a,r,v)=>validateStandingCarry(root,a,r,v), now })
     if (!result.pass) invalid('reference exceeds carried previous envelope')
     summaries.push({ variant, anchor: anchor.source_sha, epoch: policy.epoch, toolchain: effective.report_toolchain, expiry_days: result.expiry_days })
   }
@@ -421,7 +443,7 @@ function evaluateCanonicalGrowth({ root, budget, budgetPath, htmlDir, current, r
     context_toolchain: context.toolchain_fingerprint, compiled_env_fingerprint: context.compiled_env_fingerprint,
     expo_config_fingerprint: context.expo_public_config_fingerprint,
   }, isAncestor: (sha, target = report.sha) => gitAncestor(root, sha, target), grantProof: grant => readGrantProof(root, grant),
-  transitionProof: transition => readTransitionProof(root, transition), changedInputs: from => changedMustName(root, from, report.sha) })
+  standingProof:(a,r,v)=>validateStandingCarry(root,a,r,v), transitionProof: transition => readTransitionProof(root, transition), changedInputs: from => changedMustName(root, from, report.sha) })
 }
 module.exports = { POLICY_PATH, LEGACY_BRIDGE_KIND, CONTEXT_FIELDS, TRACKED_INPUTS, changedMustName, namedInputs, resolveContext, readTransitionProof, validateLegacyAggregateBridge, METRICS, MAINTENANCE, GRANT_CAP, MAX_AGE_MS, hash, measurementFingerprint, extractMetrics,
-  assertPolicyBoundary, validatePolicy, validateMeasurement, reportVariant, validateReceipt, evaluateGrowth, loadPolicy, loadReference, inspectPortablePolicy, evaluateCanonicalGrowth }
+  assertPolicyBoundary, validatePolicy, validateMeasurement, reportVariant, validateReceipt, evaluateGrowth, loadPolicy, loadReference, validateStandingCarry, inspectPortablePolicy, evaluateCanonicalGrowth }

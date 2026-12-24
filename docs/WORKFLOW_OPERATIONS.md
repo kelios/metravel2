@@ -1441,3 +1441,49 @@ node scripts/prepare-bundle-growth-reference.js --archive <archive> --variant as
 Дополнительный grant: task, owner/reviewer, причина, вариант, source SHA, before/after exact report и manifest hashes, context identity, реальная runtime evidence с привязкой к before_sha/after_sha, variant и профилю (cold route + конкретное действие, initial/interaction/other asset bytes, requests; исходы защищённых порогов). Сохранять проверенные public-safe before.json/after.json/runtime.json в `config/bundle-growth/grants/<variant>-<task>/`; в ledger только точные положительные измеренные дельты. На review сверить с приватными полными архивами и Playwright/Lighthouse исходными отчётами, включая JS после гидратации и WASM/JSON/CSS. Динамические запросы не входят в HTML eager счётчик; перенос payload ради метрики запрещён. Суммарный grant не растёт от повторного запуска или повторной карточки. Нет proof — нет grant.
 
 `release:check` запускает локальный static hard-row diagnostic, затем обязательные канонические assistant-off/on сборки. `--local-hard-check` не может дать growth PASS и запрещён внутри production wrapper. Только `build-prod.sh` с точным источником и context выдаёт настоящий growth verdict до публикации. Preflight дешёвый: проверяет portable policy и показывает остаток последнего доступного отчёта, но не заменяет новый build.
+
+#### Однократный фиксированный резерв build budgets
+
+После доказанного принятого OFF/ON релиза не поднимать ограничения при каждом
+выкате. Разрешение на один ограниченный standing-envelope применяется только к
+двум полным чистым каноническим probe-архивам того же контекста: receipt
+`reviewed-performance-budget-standing-v3` сохраняет весь существующий
+source, toolchain, archive и publication binding. Новые строки либо owner
+markers, forbidden payloads, exact entry/home, route byte pins, tolerance и
+requestPinReserve не разрешены. Для фактически превышенных обычных named
+byte rows запас — 5% старого порога, максимум 2 KiB; для общего eager
+Brotli — 1%, максимум 8 KiB; на разрешённых обычных feature routes —
+максимум 2 запроса сверх фактического, не выше общего максимума. Превышение
+должно быть умеренным и серверные ограничения не меняются. Пересчёт округляет
+порог до минимального 0,1 KiB шага. Строки без превышения не переписываются.
+
+Aggregate envelope для каждого варианта — максимум старого абсолютного
+порога и фактического измерения плюс 128 KiB raw / 32 KiB gzip / 4 ALL files.
+Новый измеренный рост ограничен существующим grant cap. Это единственный
+такой receipt в истории: второе открытие standing reserve запрещено. Активный
+receipt — строго sibling точной пробы, а не произвольное разрешение менять
+код, и оба настоящих канонических билда обязательны.
+
+После фактического принятого standing-релиза оформить отдельный
+`reviewed-performance-budget-carry-v4` с неизменённым hard budget и
+нулевым growth delta. Используются exact accepted OFF published + OFF dry
+и ON архивы предыдущего standing-релиза, переносатся проверенные portable
+report/marker/list hashes и **ровно** абсолютные лимиты accepted reports
+в `previous_envelope`; на каждом anchor записать
+`standing_receipt_sha256` предыдущего standing receipt. Обычная
+каноническая проба carry строится уже с этими anchor, но без активного
+migration receipt. Обязательны те же publication proof, archive
+recompression, оба варианта, независимые технические review. После принятия
+carry можно убрать active receipt, сохранив абсолютные anchor-лимиты и
+исторический проверенный producer pin. Обычные релизы используют эту политику
+без дополнительных бюджетных решений; поддельный standing anchor или
+повторный grant сверх standing cap блокируется.
+
+Через 90 дней технически обновить reference на проверенный accepted
+OFF/ON, перенести не больший предыдущий абсолютный envelope. Если обновление
+опирается на более позднюю обычную публикацию без standing receipt,
+удалить `standing_receipt_sha256` и применить прежний non-refill min()
+правил с carried envelope; он может ужаться при уменьшении базы, но не
+вырасти. Это техническая актуализация доказательств, не очередное разрешение
+на рост. Автоматически повторно выдавать standing reserve или увеличивать
+любой абсолютный потолок при такой актуализации нельзя.

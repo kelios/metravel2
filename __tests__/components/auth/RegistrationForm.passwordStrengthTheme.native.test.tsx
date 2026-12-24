@@ -8,7 +8,7 @@ import { Platform, StyleSheet } from 'react-native';
 import React from 'react';
 import { fireEvent, render } from '@testing-library/react-native';
 
-import RegistrationForm from '@/components/auth/RegistrationForm';
+import RegistrationForm, { resolveRegistrationKeyboardAvoidingBehavior } from '@/components/auth/RegistrationForm';
 import { useAuth } from '@/context/AuthContext';
 import { DESIGN_TOKENS, getThemedColors } from '@/constants/designSystem';
 
@@ -108,7 +108,8 @@ describe('RegistrationForm: индикатор пароля в тёмной те
     const screen = await render(<RegistrationForm />);
     const scroll = screen.getByTestId('registration-scroll-view');
     expect(screen.getByTestId('registration-keyboard-avoiding-view')).toBeTruthy();
-    expect(screen.getByTestId('registration-keyboard-avoiding-view').props.behavior).toBe(Platform.OS === 'ios' ? 'height' : undefined);
+    expect(resolveRegistrationKeyboardAvoidingBehavior('ios')).toBe('height');
+    expect(resolveRegistrationKeyboardAvoidingBehavior('android')).toBeUndefined();
     expect(scroll.props.keyboardShouldPersistTaps).toBe('handled');
     expect(scroll.props.automaticallyAdjustKeyboardInsets).toBe(Platform.OS === 'ios');
     expect(StyleSheet.flatten(scroll.props.style)).toEqual(expect.objectContaining({ flex: 1 }));

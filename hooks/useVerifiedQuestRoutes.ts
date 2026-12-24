@@ -14,7 +14,7 @@ export function useVerifiedQuestRoutes(enabled: boolean, selectionKey: string) {
         if (!enabled || !connected) return;
         const controller = new AbortController();
         let cancelled = false;
-        void import('@/api/verifiedQuestRoutes').then(({ fetchVerifiedQuestRoutes }) => fetchVerifiedQuestRoutes(controller.signal))
+        void Promise.resolve(import('@/api/verifiedQuestRoutes')).then(({ fetchVerifiedQuestRoutes }) => fetchVerifiedQuestRoutes(controller.signal))
             .then((rows) => { if (!cancelled) setResult({ epoch, state: 'ready', rows }); })
             .catch(() => { if (!cancelled) setResult({ epoch, state: 'failed' }); });
         return () => { cancelled = true; controller.abort(); };

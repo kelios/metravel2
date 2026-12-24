@@ -74,7 +74,7 @@ describe('production APIs with forbidden fixtures', () => {
     jest.doMock('@/api/gamificationMock', () => require(STUB))
     jest.doMock('@/api/achievementsMock', () => require(STUB))
     jest.doMock('@/api/client', () => ({
-      apiClient: { get: jest.fn(async () => []) },
+      apiClient: { get: jest.fn(async () => []), getPublicCatalog: jest.fn(async () => []) },
       ApiError: class ApiError extends Error {
         constructor(readonly status: number, message: string) { super(message) }
       },
@@ -97,13 +97,16 @@ describe('production APIs with forbidden fixtures', () => {
 
   it.each(consumers)('%s loads and fetches real data without touching fixtures', async (module, fetch) => {
     await expect(require(module)[fetch]()).resolves.toEqual([])
-    expect(require('@/api/client').apiClient.get).toHaveBeenCalled()
+    const { apiClient } = require('@/api/client')
+    const transport = module === '@/api/publicTrips' ? apiClient.getPublicCatalog : apiClient.get
+    expect(transport).toHaveBeenCalled()
   })
 
   it.each(consumers)('%s propagates missing endpoints instead of serving fixtures', async (module, fetch) => {
     const { apiClient, ApiError } = require('@/api/client')
     const error = new ApiError(404, 'missing endpoint')
-    apiClient.get.mockRejectedValueOnce(error)
+    const transport = module === '@/api/publicTrips' ? apiClient.getPublicCatalog : apiClient.get
+    transport.mockRejectedValueOnce(error)
     await expect(require(module)[fetch]()).rejects.toBe(error)
   })
 

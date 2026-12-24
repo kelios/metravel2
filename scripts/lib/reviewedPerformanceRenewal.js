@@ -19,7 +19,7 @@ const json=b=>JSON.parse(b.toString('utf8'))
 const read=(file,max)=>{const s=fs.lstatSync(file);check(s.isFile()&&s.size>0&&s.size<=max&&fs.realpathSync(file)===path.resolve(file));const b=fs.readFileSync(file);check(b.length===s.size);return b}
 const VARIANTS=['assistant-off','assistant-on']
 const METRICS=growthPolicy.METRICS
-function verifyRenewedPolicy(base,policy,source) {
+function verifyRenewedPolicy(base,policy,source,standingReceipt=null) {
   growthPolicy.validatePolicy(base)
   growthPolicy.validatePolicy(policy)
   check(exact(policy,['schema_version','epoch','maintenance','grant_cap','anchors','grants'])
@@ -28,7 +28,8 @@ function verifyRenewedPolicy(base,policy,source) {
   for(const variant of VARIANTS) {
     const anchor=policy.anchors[variant]
     check(anchor.source_sha===source&&anchor.kind===(variant==='assistant-off'?'verified-production':'canonical-assistant-probe')
-      && exact(anchor.previous_envelope,METRICS))
+      && exact(anchor.previous_envelope,METRICS)
+      && (standingReceipt===null?anchor.standing_receipt_sha256===undefined:anchor.standing_receipt_sha256===standingReceipt))
   }
 }
 function verifyExhaustedEnvelope(anchor,report,variant) {
@@ -40,18 +41,30 @@ function verifyExhaustedEnvelope(anchor,report,variant) {
       && row.remaining===0&&anchor.previous_envelope[metric]===row.limit)
   }
 }
-function verifyProbeGrowth(report,anchor,variant) {
+function verifyCarriedEnvelope(anchor,report,variant) {
+  const values=growthPolicy.validateMeasurement(report)
+  check(report.verdict==='pass'&&report.breaches.length===0&&report.growth?.pass===true&&report.growth.variant===variant)
+  for(const metric of METRICS){
+    const row=report.growth.metrics[metric]
+    check(Number.isSafeInteger(row.limit)&&row.limit>=row.actual&&row.actual===values[metric]&&row.remaining===row.limit-row.actual
+      && anchor.previous_envelope[metric]===row.limit)
+  }
+}
+function verifyProbeGrowth(report,anchor,variant,carry=false,reference=null) {
+  const baseline=carry?growthPolicy.validateMeasurement(reference):null
   const values=growthPolicy.validateMeasurement(report)
   check(report.growth?.variant===variant&&report.growth.anchor_sha===anchor.source_sha&&report.growth.epoch===anchor.epoch)
   for(const metric of METRICS) {
     const row=report.growth.metrics[metric]
-    check(row.limit===anchor.previous_envelope[metric]&&row.carried===row.limit&&row.actual===values[metric]
-      && row.granted===0&&row.baseline===anchor.previous_envelope[metric]&&row.reserve===growthPolicy.MAINTENANCE[metric]&&row.delta===row.actual-row.baseline&&row.remaining===row.limit-row.actual)
+    check(row.carried===anchor.previous_envelope[metric]&&row.actual===values[metric]
+      && row.granted===0&&row.reserve===growthPolicy.MAINTENANCE[metric]&&row.delta===row.actual-row.baseline&&row.remaining===row.limit-row.actual)
+    if(carry)check(row.baseline===baseline[metric]&&row.limit===anchor.previous_envelope[metric])
+    else check(row.limit===anchor.previous_envelope[metric]&&row.baseline===anchor.previous_envelope[metric])
   }
   check(report.growth.pass===METRICS.every(metric=>report.growth.metrics[metric].remaining>=0))
 }
-function verifyRenewal({root,rev,canonicalRoot,receipt,descriptor,oldBudget,baseGrowth,growth,tracked}) {
-  verifyRenewedPolicy(baseGrowth,growth,receipt.base_sha)
+function verifyRenewal({root,rev,canonicalRoot,receipt,descriptor,oldBudget,baseGrowth,growth,tracked,carry=false}) {
+  verifyRenewedPolicy(baseGrowth,growth,receipt.base_sha,carry?receipt.renewal.accepted_migration_sha256:null)
   require('./granularNumericLineage').descriptorShape(descriptor,true)
   const previous=require('./granularNumericReleasePolicy').validateCommittedPolicyAt(root,receipt.base_sha)
   check(hash(previous.referenceBytes)===descriptor.previous_reference_sha256)
@@ -78,7 +91,7 @@ function verifyRenewal({root,rev,canonicalRoot,receipt,descriptor,oldBudget,base
   for(const variant of VARIANTS) {
     const anchor=growth.anchors[variant],row=descriptor.variants[variant]
     const published=load(row.archive,variant,row.manifest_sha256,row.report_sha256,row.build_run_id)
-    verifyExhaustedEnvelope(anchor,published.report,variant)
+    ;(carry?verifyCarriedEnvelope:verifyExhaustedEnvelope)(anchor,published.report,variant)
     if(variant==='assistant-off') check(receipt.renewal.off_dry_archive!==row.archive&&anchor.run_id!==row.build_run_id)
     const ref=variant==='assistant-off'
       ? load(receipt.renewal.off_dry_archive,variant,anchor.manifest_sha256,anchor.report_sha256,anchor.run_id)
@@ -88,7 +101,7 @@ function verifyRenewal({root,rev,canonicalRoot,receipt,descriptor,oldBudget,base
       && anchor.source_marker_sha256===hash(ref.marker)&&anchor.context_toolchain===ref.context.toolchain_fingerprint
       && anchor.compiled_env_fingerprint===ref.context.compiled_env_fingerprint&&anchor.expo_config_fingerprint===ref.context.expo_public_config_fingerprint)
     growthPolicy.validateReceipt(anchor,ref.report,variant,growthPolicy.measurementFingerprint(oldBudget),Date.parse(ref.report.generated_at))
-    verifyExhaustedEnvelope(anchor,ref.report,variant)
+    ;(carry?verifyCarriedEnvelope:verifyExhaustedEnvelope)(anchor,ref.report,variant)
     if(variant==='assistant-off') {
       const observed=read(path.join(published.dir,'published-marker.json'),4096), live=json(observed)
       check(live.sha===receipt.base_sha&&live.dirty===false&&live.deploy===true&&live.ok===true
@@ -105,4 +118,4 @@ function verifyRenewal({root,rev,canonicalRoot,receipt,descriptor,oldBudget,base
     }
   }
 }
-module.exports={verifyRenewal,verifyRenewedPolicy,verifyExhaustedEnvelope,verifyProbeGrowth}
+module.exports={verifyRenewal,verifyRenewedPolicy,verifyExhaustedEnvelope,verifyCarriedEnvelope,verifyProbeGrowth}

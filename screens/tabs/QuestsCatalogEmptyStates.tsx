@@ -52,7 +52,7 @@ export default function QuestsCatalogEmptyStates({
     if (routeProofUnavailable) return <EmptyState
         density="compact"
         icon="filter"
-        title={i18nT(`quests:routeProof.${routeProofUnavailable}`)}
+        title={routeProofUnavailable === 'failed' ? i18nT('quests:routeProof.failed') : i18nT('quests:routeProof.offline')}
         description={i18nT('quests:routeProof.note')}
         variant="empty"
         action={routeProofUnavailable === 'failed' && retryRouteProof ? {

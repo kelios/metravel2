@@ -39,6 +39,8 @@ import { buildQuestPath } from '@/utils/routePaths'
 import { isQuestCompletionsPublic } from '@/utils/questPublicStatsPolicy'
 
 
+const routeProofAnswer = (value: boolean | null) => value === null ? i18nT('quests:routeProof.notChecked') : value ? i18nT('quests:routeProof.yes') : i18nT('quests:routeProof.no');
+
 const loadedQuestImageCache = new Set<string>();
 
 const webCardLinkStyle: CSSProperties = {
@@ -505,12 +507,10 @@ function QuestCard({
                                 )}
                                 <Text style={styles.questCardDetailsText}>
                                     {([
-                                        ['stairs', quest.verifiedRoute.stairs],
-                                        ['steep', quest.verifiedRoute.steep_slope],
-                                        ['stepFreeFact', quest.verifiedRoute.step_free],
-                                    ] as const).map(([field, value]) => i18nT(`quests:routeProof.${field}`, {
-                                        value: i18nT(`quests:routeProof.${value === null ? 'notChecked' : value ? 'yes' : 'no'}`),
-                                    })).join(' · ')}
+                                        i18nT('quests:routeProof.stairs', { value: routeProofAnswer(quest.verifiedRoute.stairs) }),
+                                        i18nT('quests:routeProof.steep', { value: routeProofAnswer(quest.verifiedRoute.steep_slope) }),
+                                        i18nT('quests:routeProof.stepFreeFact', { value: routeProofAnswer(quest.verifiedRoute.step_free) }),
+                                    ]).join(' · ')}
                                 </Text>
                                 <Text style={styles.questCardDetailsText}>
                                     {i18nT('quests:routeProof.checked', { date: formatDate(quest.verifiedRoute.checked_on + 'T00:00:00Z', { dateStyle: 'medium', timeZone: 'UTC' }) })}

@@ -106,7 +106,7 @@ export function usePlaceRating({
   // an extra voter from a placeholder, or carry one through an owner transition.
   const currentData: PlaceRatingResponse | undefined = canRate ? ratingQuery.data : undefined;
   const pending = rateMutation.variables;
-  const optimisticRating = rateMutation.isPending && pending?.scope.isCurrent() && currentData
+  const optimisticRating = rateMutation.isPending && pending?.scope.isCurrent()
     ? pending.rating : null;
   const effectiveUserRating = optimisticRating ?? currentData?.user_rating ?? null;
   const effectiveRating = optimisticRating !== null && currentData

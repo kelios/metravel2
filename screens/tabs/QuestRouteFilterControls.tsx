@@ -54,7 +54,7 @@ export default function QuestRouteFilterControls({ filters, onChange, state, ret
         </View>
         <Text style={{ color: colors.textMuted }}>{t('quests:routeProof.note')}</Text>
         {state !== 'ready' && state !== 'disabled' && <Text accessibilityLiveRegion="polite" style={{ color: colors.textMuted }}
-            testID="quest-route-proof-state">{t(`quests:routeProof.${state}`)} {active ? t('quests:routeProof.countsPending') : ''}</Text>}
+            testID="quest-route-proof-state">{state === 'pending' ? t('quests:routeProof.pending') : state === 'failed' ? t('quests:routeProof.failed') : t('quests:routeProof.offline')} {active ? t('quests:routeProof.countsPending') : ''}</Text>}
         {state === 'failed' && <Chip label={t('quests:routeProof.retry')} testID="quest-route-retry" onPress={retry} />}
     </View>;
 }

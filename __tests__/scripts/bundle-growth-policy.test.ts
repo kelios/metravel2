@@ -59,6 +59,23 @@ describe('bounded cumulative bundle growth (#5279)', () => {
     const forged={...migration,reports:{'assistant-off':{growth:{metrics:{...oldMetrics,'all.files':{...oldMetrics['all.files'],limit:oldMetrics['all.files'].limit+1}}}}}}
     expect(()=>evaluateGrowth({...args,budgetMigration:forged})).toThrow('migration previous envelope mismatch')
   })
+  it('retains the authenticated standing absolute cap without resetting it on successive releases', () => {
+    const f=fixture()
+    const absolute=Object.fromEntries(Object.entries(f.current).map(([key,value])=>[key,(value as number)+MAINTENANCE[key]+1]))
+    f.policy.anchors[variant]={...f.anchor,previous_envelope:absolute,standing_receipt_sha256:h('a')}
+    expect(()=>evaluateGrowth(f)).toThrow('unverified carried standing envelope')
+    const trusted={...f,standingProof:()=>true}
+    const result=evaluateGrowth(trusted)
+    expect(result.metrics['all.raw'].limit).toBe(absolute['all.raw'])
+    expect(evaluateGrowth({...trusted,current:{...f.current,'all.raw':absolute['all.raw']}}).pass).toBe(true)
+    expect(evaluateGrowth({...trusted,current:{...f.current,'all.raw':absolute['all.raw']+1}}).pass).toBe(false)
+    expect(evaluateGrowth({...trusted,current:{...f.current,'all.raw':f.current['all.raw']-1}}).metrics['all.raw'].limit).toBe(absolute['all.raw'])
+    const zero=Object.fromEntries(Object.keys(MAINTENANCE).map(key=>[key,0]))
+    const carry={oldBudget:budget,newBudget:budget,sha256:h('b'),oldFingerprint:h('c'),newFingerprint:h('c'),delta:{[variant]:zero},reports:{[variant]:{growth:{metrics:result.metrics}}}}
+    expect(evaluateGrowth({...trusted,budgetMigration:carry}).pass).toBe(true)
+    expect(()=>evaluateGrowth({...trusted,budgetMigration:{...carry,delta:{[variant]:{...zero,'all.raw':1}}}})).toThrow('new migration would modify fixed standing envelope')
+    expect(()=>evaluateGrowth({...trusted,budgetMigration:{...carry,newFingerprint:h('d')}})).toThrow('new migration would modify fixed standing envelope')
+  })
   it('uses exact independent cumulative envelopes, not legacy ceilings', () => {
     const f = fixture()
     expect(evaluateGrowth(f).pass).toBe(true)

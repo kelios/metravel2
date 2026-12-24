@@ -13,6 +13,8 @@ const FILE = 'config/reviewed-performance-budget-migration.json'
 const BUDGET = 'config/bundle-budget.json'
 const GROWTH = 'config/bundle-growth-policy.json'
 const RENEWAL_SCHEMA = 'reviewed-performance-budget-renewal-v2'
+const standing = require('./reviewedPerformanceStanding')
+const {STANDING_SCHEMA,CARRY_SCHEMA}=standing
 const VARIANTS = ['assistant-off','assistant-on']
 const METRICS = ['total.raw','total.gzip','all.raw','all.gzip','all.files']
 const MAXIMUM_EXTRA = {'total.raw':4194304,'total.gzip':1048576,'all.raw':4194304,'all.gzip':1048576,'all.files':64}
@@ -100,9 +102,10 @@ function verifyGrowthDelta(reports,delta) {
   }
 }
 function verifyReceiptShape(receipt) {
-  const renewal=receipt?.schema===RENEWAL_SCHEMA
+  const renewal=receipt?.schema===RENEWAL_SCHEMA||receipt?.schema===CARRY_SCHEMA
+  const carry=receipt?.schema===CARRY_SCHEMA
   requireThat(exact(receipt,['schema','task','base_sha','reference_sha256','probe_sha','old_budget_sha256','new_budget_sha256','growth_policy_sha256','variants','growth_delta',...(renewal?['renewal']:[])])
-    && (renewal||receipt.schema==='reviewed-performance-budget-migration-v1') && receipt.task===5381
+    && (renewal||receipt.schema==='reviewed-performance-budget-migration-v1'||receipt.schema===STANDING_SCHEMA) && receipt.task===5381
     && hex(receipt.base_sha,40)&&hex(receipt.probe_sha,40)&&receipt.base_sha!==receipt.probe_sha
     && ['reference_sha256','old_budget_sha256','new_budget_sha256','growth_policy_sha256'].every(k=>hex(receipt[k]))&&exact(receipt.variants,VARIANTS))
   for(const row of Object.values(receipt.variants)) requireThat(exact(row,['archive','manifest_sha256','report_sha256','log_name','report_name'])
@@ -116,7 +119,7 @@ function verifyReceiptShape(receipt) {
     && hex(receipt.renewal.accepted_migration_sha256)
     && new RegExp(`^${receipt.base_sha}-[0-9]{8}T[0-9]{9}Z-[0-9]+$`).test(receipt.renewal.off_dry_archive)
     && VARIANTS.every(v=>receipt.growth_delta[v]['all.files']===0)
-    && VARIANTS.some(v=>METRICS.some(k=>receipt.growth_delta[v][k]>0)))
+    && (carry?VARIANTS.every(v=>METRICS.every(k=>receipt.growth_delta[v][k]===0)):VARIANTS.some(v=>METRICS.some(k=>receipt.growth_delta[v][k]>0))))
 }
 function verifySourceBinding(receipt,binding,probeBinding,old,next,growth,probeBudget,baseGrowth,probeGrowth,diff,dependencyTransition=null) {
   verifyReceiptShape(receipt)
@@ -125,7 +128,7 @@ function verifySourceBinding(receipt,binding,probeBinding,old,next,growth,probeB
     && hash(binding.referenceBytes)===receipt.reference_sha256&&probeBinding.referenceBytes.equals(binding.referenceBytes))
   requireThat(hash(old)===receipt.old_budget_sha256&&hash(next)===receipt.new_budget_sha256&&hash(growth)===receipt.growth_policy_sha256
     && probeBudget.equals(old)&&probeGrowth.equals(growth)
-    && (receipt.schema===RENEWAL_SCHEMA ? !dependencyTransition&&old.equals(next)&&!baseGrowth.equals(growth) : dependency.growthPolicyMatches(baseGrowth,growth,dependencyTransition)))
+    && ([RENEWAL_SCHEMA,CARRY_SCHEMA].includes(receipt.schema) ? !dependencyTransition&&old.equals(next)&&!baseGrowth.equals(growth) : dependency.growthPolicyMatches(baseGrowth,growth,dependencyTransition)))
   requireThat(diff.includes(FILE)&&diff.includes(releasePolicy.POLICY)&&diff.every(f=>[FILE,BUDGET,releasePolicy.POLICY].includes(f)))
   requireThat(diff.includes(BUDGET)===!old.equals(next))
   return descriptor
@@ -154,17 +157,22 @@ function readReviewedMigration(root,rev,binding) {
     && !git(root,['ls-tree','-z',rev,'--','config/granular-closure-preservation-experiment.json']).length)
   const canonicalRoot=fs.realpathSync(path.dirname(path.resolve(root,git(root,['rev-parse','--git-common-dir']).toString('utf8').trim())))
   const evidence=require('./productionBundleEvidence')
-  const renewal=receipt.schema===RENEWAL_SCHEMA
+  const renewal=[RENEWAL_SCHEMA,CARRY_SCHEMA].includes(receipt.schema)
+  const carry=receipt.schema===CARRY_SCHEMA
+  if(receipt.schema===STANDING_SCHEMA) {
+    const ancestors=git(root,['log','--full-history','--format=%H',rev+'^','--',FILE]).toString('utf8').trim().split('\n').filter(Boolean)
+    standing.verifyStandingOnce(ancestors.filter(sha=>git(root,['ls-tree','-z',sha,'--',FILE]).length).map(sha=>tracked(root,sha,FILE)),receiptBytes)
+  }
   if(renewal) {
     // At most one explicit historical v1 verification: never recurse through a
     // renewal or through the current numeric lineage/producer planner.
     const historical=tracked(root,receipt.base_sha,FILE)
     requireThat(hash(historical)===receipt.renewal.accepted_migration_sha256
-      && json(historical).schema==='reviewed-performance-budget-migration-v1')
+      && json(historical).schema===(carry?STANDING_SCHEMA:'reviewed-performance-budget-migration-v1'))
     const accepted=readReviewedMigration(root,receipt.base_sha)
     requireThat(accepted?.sha256===receipt.renewal.accepted_migration_sha256&&accepted.newFingerprint===receipt.old_budget_sha256)
     require('./reviewedPerformanceRenewal').verifyRenewal({root,rev,canonicalRoot,receipt,descriptor,oldBudget:json(old),
-      baseGrowth:json(tracked(root,receipt.base_sha,GROWTH)),growth:json(growth),
+      baseGrowth:json(tracked(root,receipt.base_sha,GROWTH)),growth:json(growth),carry,
       tracked:(sha,file)=>tracked(root,sha,file)})
   }
   const reports={}
@@ -211,12 +219,17 @@ function readReviewedMigration(root,rev,binding) {
     requireThat(require('./bundleGrowthPolicy').reportVariant(report)===variant)
     require('./bundleGrowthPolicy').validateMeasurement(report)
     require('./reviewedPerformanceBudgetArchive').verifyArchiveMeasurements(dir,manifest,report,json(old))
-    if(renewal) require('./reviewedPerformanceRenewal').verifyProbeGrowth(report,json(growth).anchors[variant],variant)
+    if(renewal) require('./reviewedPerformanceRenewal').verifyProbeGrowth(report,json(growth).anchors[variant],variant,carry,carry?json(tracked(root,rev,`config/bundle-growth/${variant}.json`)):null)
     reports[variant]=report
   }
   requireThat(reports['assistant-off'].build_run_id!==reports['assistant-on'].build_run_id)
-  verifyThresholds(json(old),json(next),reports)
-  verifyGrowthDelta(reports,receipt.growth_delta)
+  if(receipt.schema===STANDING_SCHEMA){
+    standing.standingThresholds(json(old),json(next),reports)
+    standing.standingGrowthDelta(reports,receipt.growth_delta)
+  }else{
+    verifyThresholds(json(old),json(next),reports)
+    verifyGrowthDelta(reports,receipt.growth_delta)
+  }
   return {...(renewal?{renewal:true}:{}),oldBudget:json(old),newBudget:json(next),oldFingerprint:receipt.old_budget_sha256,newFingerprint:receipt.new_budget_sha256,delta:receipt.growth_delta,sha256:hash(receiptBytes),reports}
 }
 // A green accepted report must describe exactly the tracked performance
@@ -235,4 +248,4 @@ function budgetContextMatches(before,current,migration) {
   return before===current ? !migration||migration.oldFingerprint===before&&migration.newFingerprint===current
     : !!migration&&migration.oldFingerprint===before&&migration.newFingerprint===current
 }
-module.exports={FILE,RENEWAL_SCHEMA,MAXIMUM_EXTRA,verifyThresholds,verifyGrowthDelta,verifyReceiptShape,verifySourceBinding,readReviewedMigration,budgetContextMatches,verifyRecordedMigration}
+module.exports={FILE,RENEWAL_SCHEMA,STANDING_SCHEMA,CARRY_SCHEMA,MAXIMUM_EXTRA,verifyThresholds,verifyGrowthDelta,verifyReceiptShape,verifySourceBinding,readReviewedMigration,budgetContextMatches,verifyRecordedMigration}

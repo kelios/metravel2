@@ -12,6 +12,7 @@ import { useQuestReview } from '@/hooks/useQuestReview'
 import { refreshQuestsCatalogCompletion, refreshQuestsCatalogIdentity, resetQuestsCatalogCompletion } from '@/api/questsCatalogInvalidation'
 import { dropQueryCacheForIdentityChange } from '@/api/identityQueryCache'
 import { writeCachedQuestBundle } from '@/api/questBundleCache'
+import { useAuthStore } from '@/stores/authStore'
 
 jest.mock('@/api/quests', () => ({
   fetchQuestByQuestId: jest.fn(), fetchQuestsByCity: jest.fn(), fetchQuestsList: jest.fn(),
@@ -45,14 +46,17 @@ function useDetail(slug = 'quest-a') {
 
 describe('single-quest metadata (#1992)', () => {
   let client: QueryClient
+  let priorAuth: ReturnType<typeof useAuthStore.getState>
   const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>
   beforeEach(() => {
     jest.clearAllMocks()
+    priorAuth = useAuthStore.getState()
+    useAuthStore.setState({ authReady: true, isAuthenticated: true, userId: '900001' })
     client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } })
     fetchQuestByQuestId.mockResolvedValue(base)
     fetchQuestsByCity.mockResolvedValue([{ id: 7, quest_id: 'quest-a', tags: { loop: true } }])
   })
-  afterEach(() => { client.clear(); onlineManager.setOnline(true) })
+  afterEach(() => { client.clear(); onlineManager.setOnline(true); useAuthStore.setState(priorAuth) })
 
   it('cold detail and all three real metadata hooks share one pending bundle, never the full catalog', async () => {
     let resolve!: (bundle: ApiQuestBundle) => void

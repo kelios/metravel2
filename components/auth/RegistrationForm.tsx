@@ -75,6 +75,9 @@ const REGISTRATION_WEB_FIELD_IDS = {
     passwordHelp: 'registration-password-help',
 } as const;
 
+export const resolveRegistrationKeyboardAvoidingBehavior = (platform: typeof Platform.OS) =>
+    platform === 'ios' ? 'height' as const : undefined;
+
 export default function RegisterForm() {
     const [inboxEmail, setInboxEmail] = useState<string | null>(null);
     const [coolingDown, setCoolingDown] = useState(false);
@@ -412,7 +415,7 @@ export default function RegisterForm() {
             <KeyboardAvoidingView
                 testID="registration-keyboard-avoiding-view"
                 style={{ flex: 1, backgroundColor: colors.backgroundSecondary }}
-                behavior={Platform.OS === 'ios' ? 'height' : undefined}
+                behavior={resolveRegistrationKeyboardAvoidingBehavior(Platform.OS)}
             >
                 {Platform.OS === 'web' && !isMobile && (
                     <Image
