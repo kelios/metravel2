@@ -1,7 +1,7 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react-native';
 import { ThemeProvider } from '@/hooks/useTheme';
-import { AuthContext, createAuthFallbackValue } from '@/context/authContextBase';
+import { AUTH_PROVIDER_PRESENT, AuthContext } from '@/context/authContextBase';
 import { useAuthStore } from '@/stores/authStore';
 import { resetAuthTransitionForTests } from '@/utils/authTransition';
 import ListTravel from '@/components/listTravel/ListTravelBase';
@@ -153,8 +153,6 @@ jest.mock('@/components/listTravel/hooks/useListTravelExport', () => ({
   useListTravelExport: (...args: any[]) => mockUseListTravelExport(...args),
 }));
 
-const authContext = createAuthFallbackValue();
-
 const renderWithProviders = async (component: React.ReactElement) => {
   const queryClient = new QueryClient({
     defaultOptions: {
@@ -165,7 +163,7 @@ const renderWithProviders = async (component: React.ReactElement) => {
 
   return await render(
     <QueryClientProvider client={queryClient}>
-      <AuthContext.Provider value={authContext}>
+      <AuthContext.Provider value={AUTH_PROVIDER_PRESENT}>
         <ThemeProvider>{component}</ThemeProvider>
       </AuthContext.Provider>
     </QueryClientProvider>
@@ -919,7 +917,7 @@ describe('ListTravel Integration Tests', () => {
           mutations: { retry: false },
         },
       })}>
-        <AuthContext.Provider value={authContext}>
+        <AuthContext.Provider value={AUTH_PROVIDER_PRESENT}>
           <ThemeProvider><ListTravel /></ThemeProvider>
         </AuthContext.Provider>
       </QueryClientProvider>
@@ -1088,7 +1086,7 @@ describe('ListTravel Integration Tests', () => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const tree = (renderWidth: number) => (
       <QueryClientProvider client={queryClient}>
-        <AuthContext.Provider value={authContext}>
+        <AuthContext.Provider value={AUTH_PROVIDER_PRESENT}>
           <ThemeProvider><ListTravel initialViewportWidth={renderWidth} /></ThemeProvider>
         </AuthContext.Provider>
       </QueryClientProvider>
@@ -1129,7 +1127,7 @@ describe('ListTravel Integration Tests', () => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const tree = (renderWidth: number) => (
       <QueryClientProvider client={queryClient}>
-        <AuthContext.Provider value={authContext}>
+        <AuthContext.Provider value={AUTH_PROVIDER_PRESENT}>
           <ThemeProvider><ListTravel initialViewportWidth={renderWidth} /></ThemeProvider>
         </AuthContext.Provider>
       </QueryClientProvider>
@@ -1232,7 +1230,7 @@ describe('ListTravel Integration Tests', () => {
     // Re-render component
     await rerender(
       <QueryClientProvider client={new QueryClient()}>
-        <AuthContext.Provider value={authContext}>
+        <AuthContext.Provider value={AUTH_PROVIDER_PRESENT}>
           <ThemeProvider><ListTravel /></ThemeProvider>
         </AuthContext.Provider>
       </QueryClientProvider>

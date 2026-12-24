@@ -52,11 +52,11 @@ beforeAll(() => {
   ;({ hydrateRoot } = require('react-dom/client'))
   // `.node`: браузерная сборка серверного рендера требует MessageChannel, которого нет в jsdom.
   ;({ renderToString } = require('react-dom/server.node'))
-  const { AuthContext } = require('@/context/authContextBase') as { AuthContext: React.Context<unknown> }
+  const { AUTH_PROVIDER_PRESENT, AuthContext } = require('@/context/authContextBase') as typeof import('@/context/authContextBase')
   for (const { route } of ROUTE_CASES) {
     const screen = require(`../../app/(tabs)${route}.tsx`).default as React.ComponentType
     screens.set(route, function Screen() {
-      return createElement(AuthContext.Provider, { value: {} }, createElement(screen))
+      return createElement(AuthContext.Provider, { value: AUTH_PROVIDER_PRESENT }, createElement(screen))
     })
   }
 }, 120_000)

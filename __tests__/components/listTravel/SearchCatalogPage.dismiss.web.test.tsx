@@ -3,7 +3,7 @@ import type { TestInstance } from 'test-renderer';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Platform } from 'react-native';
 import { ThemeProvider } from '@/hooks/useTheme';
-import { AuthContext, createAuthFallbackValue } from '@/context/authContextBase';
+import { AUTH_PROVIDER_PRESENT, AuthContext } from '@/context/authContextBase';
 import { createRootRegistry } from '../../helpers/rawRootLifecycle';
 import { getOnlyHost, queryHost } from '../../helpers/hostQueries';
 import { resetRememberedCatalogSortForTests } from '@/components/listTravel/utils/catalogSort';
@@ -133,7 +133,7 @@ const renderSearchPage = async () => {
   await act(async () => {
     root.render(
       <QueryClientProvider client={queryClient}>
-        <AuthContext.Provider value={createAuthFallbackValue()}>
+        <AuthContext.Provider value={AUTH_PROVIDER_PRESENT}>
           <ThemeProvider>
             <Boundary><SearchScreen /></Boundary>
           </ThemeProvider>

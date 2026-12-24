@@ -5,7 +5,7 @@ import { act, render } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { queryKeys } from '@/api/queryKeys';
 import FavoriteButton from '@/components/travel/FavoriteButton';
-import { AuthContext, createAuthFallbackValue } from '@/context/authContextBase';
+import { AUTH_PROVIDER_PRESENT, AuthContext } from '@/context/authContextBase';
 import { FavoritesProvider } from '@/context/FavoritesProvider';
 import { resetAuthStoreForTests, useAuthStore } from '@/stores/authStore';
 
@@ -21,7 +21,7 @@ it('keeps 20 favorite buttons stable for profile updates and refreshes them on a
   try {
     const view = await render(
       <QueryClientProvider client={client}>
-        <AuthContext.Provider value={createAuthFallbackValue()}>
+        <AuthContext.Provider value={AUTH_PROVIDER_PRESENT}>
           <FavoritesProvider>
             {ids.map((id) => (
               <Profiler key={id} id={String(id)} onRender={onCommit}>
