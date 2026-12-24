@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import childProcess from 'node:child_process'
 import { createHash } from 'node:crypto'
 
-const { POLICY, REFERENCE, ASYNC_DESCRIPTOR_EXPERIMENT, readCommittedAsyncDescriptorExperiment, validateCommittedPolicyAt, SCHEMA, fingerprintReleaseTree, readStableNumericPolicy, resolveNumericReplayMode } = require('../../scripts/lib/granularNumericReleasePolicy')
+const { POLICY, REFERENCE, ASYNC_DESCRIPTOR_EXPERIMENT, readCommittedAsyncDescriptorExperiment, validateCommittedPolicyAt, validateCommittedReleasePolicy, SCHEMA, fingerprintReleaseTree, readStableNumericPolicy, resolveNumericReplayMode } = require('../../scripts/lib/granularNumericReleasePolicy')
 
 const root = '/synthetic-release'
 const row = (name: string, char = 'a') => Buffer.from(`100644 blob ${char.repeat(40)}\t${name}\0`)
@@ -46,11 +46,33 @@ describe('reviewed stable numeric release policy', () => {
       if (args[0] === 'status') return Buffer.from(dirty ? ' M file' : '')
       if (args[0] === 'log') return history
       if (args[0] === 'show') return args[1].endsWith(POLICY) ? bytes : ref
-      if (args[0] === 'ls-tree') return args.includes('--') ? (args[args.length-1] === REFERENCE ? row(REFERENCE) : (tracked ? trackedPolicy : Buffer.alloc(0))) : tree
+      if (args[0] === 'ls-tree') {
+        if (!args.includes('--')) return tree
+        if (args[args.length-1] === REFERENCE) return row(REFERENCE)
+        if (args[args.length-1] === ASYNC_DESCRIPTOR_EXPERIMENT) return Buffer.alloc(0)
+        return tracked ? trackedPolicy : Buffer.alloc(0)
+      }
       throw new Error('unexpected command')
     }) as any)
   })
   afterEach(() => { jest.restoreAllMocks(); process.env = env })
+
+  it('preflights only the resolved committed revision, not the dirty operator checkout', () => {
+    const revision = 'f'.repeat(40)
+    dirty = true
+    expect(validateCommittedReleasePolicy(root, revision)).toMatchObject({ mode: 'stable' })
+    expect(jest.mocked(childProcess.execFileSync).mock.calls.every(([, args]) =>
+      !Array.isArray(args) || args[0] !== 'status')).toBe(true)
+    tree = Buffer.concat([tree, row('even-unrelated-document.md')])
+    expect(() => validateCommittedReleasePolicy(root, revision)).toThrow('Unverified stable numeric release policy')
+    bytes = Buffer.from('not json')
+    expect(() => validateCommittedReleasePolicy(root, revision)).toThrow('Unverified stable numeric release policy')
+    expect(() => validateCommittedReleasePolicy(root, 'HEAD')).toThrow('Unverified stable numeric release policy')
+    tracked = false
+    expect(validateCommittedReleasePolicy(root, revision)).toBeNull()
+    history = Buffer.from('a'.repeat(40))
+    expect(() => validateCommittedReleasePolicy(root, revision)).toThrow('Unverified stable numeric release policy')
+  })
 
   it('keeps absent policy legacy and the explicit dry mode unchanged', () => {
     tracked = exists = false
@@ -112,5 +134,80 @@ describe('reviewed stable numeric release policy', () => {
   it('does not permit a dry environment switch to override the committed release mode', () => {
     process.env.BUNDLE_NUMERIC_ID_REPLAY_DRY = '1'
     expect(() => resolveNumericReplayMode(root)).toThrow('Unverified')
+  })
+})
+
+describe('early preflight delegates only the exact reviewed recovery segment', () => {
+  const recovery = require('../../scripts/lib/reviewedNumericUnpublishedAssignments')
+  const { validateCommittedReleasePreflight } = require('../../scripts/lib/granularNumericReleasePolicy')
+  const current = 'f'.repeat(40)
+  const prior = recovery.ACCEPTED
+  const older = Buffer.from(JSON.stringify({fixture: true}))
+  const descriptor = Buffer.from(JSON.stringify({
+    schema: 'reviewed-stable-numeric-lineage-v2', release_sha: prior,
+    previous_reference_sha256: hash(older),
+    published_log_name: `prod-${prior.slice(0,9)}-20260101T000000Z.log`,
+    variants: Object.fromEntries(['assistant-off','assistant-on'].map((variant,i) =>
+      [variant,{source_sha: prior,archive: `${prior}-20260101T000000000Z-${1+i}`}]))
+  }))
+  const tree = Buffer.concat([row(POLICY),row(REFERENCE)])
+  let history: string[]
+
+  beforeEach(() => {
+    history = [current,...recovery.SKIPPED,prior]
+    jest.spyOn(fs,'realpathSync').mockImplementation((p: any) => p)
+    jest.spyOn(fs,'lstatSync').mockImplementation((() => ({isFile: () => true})) as any)
+    jest.spyOn(childProcess,'execFileSync').mockImplementation(((_cmd: string,args: string[]) => {
+      if (args[0] === 'log') return Buffer.from(history.join('\n'))
+      if (args[0] === 'ls-tree') {
+        if (!args.includes('--')) return tree
+        const name = args[args.length-1]
+        return [POLICY,REFERENCE].includes(name) ? row(name) : Buffer.alloc(0)
+      }
+      if (args[0] === 'show') {
+        const [rev,name] = args[1].split(':')
+        const ref = rev === prior ? older : descriptor
+        return name === REFERENCE ? ref : Buffer.from(JSON.stringify({
+          schema: SCHEMA,task:5353,mode:'stable',
+          release_tree_sha256: hash(row(REFERENCE)), reference_sha256:hash(ref),
+        }))
+      }
+      throw new Error('unexpected command')
+    }) as any)
+  })
+  afterEach(() => jest.restoreAllMocks())
+
+  it('passes the identical bound revision, exact skipped history and canonical root to the reviewed verifier', () => {
+    // The full verifier authenticates immutable history and registry bytes in
+    // reviewedNumericUnpublishedAssignments.test.ts. This seam tests only
+    // exact early preflight wiring; no synthetic registry is trusted.
+    const verify = jest.spyOn(recovery,'verifyReviewedUnpublishedAssignments').mockReturnValue(undefined)
+    expect(validateCommittedReleasePreflight(root,current)).toMatchObject({mode:'stable'})
+    expect(verify).toHaveBeenCalledTimes(1)
+    expect(verify).toHaveBeenCalledWith({
+      root,canonicalRoot:root,history:recovery.SKIPPED,previousSha:prior,currentSha:current,
+      currentBinding:expect.objectContaining({bound:true,referenceBytes:descriptor}),
+    })
+  })
+
+  it('rejects a recovery proof failure before reaching archive checks', () => {
+    const verify = jest.spyOn(recovery,'verifyReviewedUnpublishedAssignments').mockImplementation(() => { throw new Error('proof failed') })
+    expect(() => validateCommittedReleasePreflight(root,current)).toThrow('LINEAGE_METADATA')
+    expect(verify).toHaveBeenCalledTimes(1)
+    expect(fs.lstatSync).not.toHaveBeenCalled()
+  })
+
+  it('does not grant unknown bound revisions the reviewed recovery exception', () => {
+    const unknown = 'e'.repeat(40)
+    history = [current,unknown,prior]
+    const verify = jest.spyOn(recovery,'verifyReviewedUnpublishedAssignments')
+    expect(() => validateCommittedReleasePreflight(root,current)).toThrow(`SKIPPED_BOUND ${unknown.slice(0,9)}`)
+    expect(verify).not.toHaveBeenCalled()
+  })
+
+  it('rejects a contaminated exact segment using the real verifier, not the ordinary skip rule', () => {
+    history = [current,'e'.repeat(40),...recovery.SKIPPED,prior]
+    expect(() => validateCommittedReleasePreflight(root,current)).toThrow('LINEAGE_METADATA')
+    expect(fs.lstatSync).not.toHaveBeenCalled()
   })
 })

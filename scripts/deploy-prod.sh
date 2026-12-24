@@ -221,6 +221,17 @@ if [[ "$DEPLOY" == "1" ]]; then
     echo "❌ Выкат $SHORT отклонён до сборки — прод не менялся" | tee -a "$LOG"
     exit 1
   fi
+fi
+
+# #5375: committed binding is independent of the dirty operator checkout and
+# can be checked before worktree setup or Metro. A green check is not release
+# acceptance: the canonical allocator/archive/context/budget gates still run.
+if ! node -e 'try { require(process.argv[1]).validateCommittedReleasePreflight(process.argv[2], process.argv[3]) } catch (error) { if (/^Unverified stable numeric release policy(?: \[([A-Z_]+) [a-f0-9]{9}(?: assistant-(?:off|on))?\])?$/.test(error?.message)) console.error(error.message); process.exitCode = 1 }' \
+  "$SCRIPT_DIR/lib/granularNumericReleasePolicy.js" "$MT" "$SHA" 2>&1 | tee -a "$LOG"; then
+  echo "❌ Unverified stable numeric release policy: $SHORT — отказ до сборки, прод не менялся. Передайте точный SHA владельцу линии #5353 на канонической машине для независимой проверки предыдущего опубликованного релиза и перепривязки политики; инструкция docs/GRANULAR_NUMERIC_RELEASE.md, #5375. Не удаляйте политику и не обходите гейты." | tee -a "$LOG"
+  exit 1
+fi
+if [[ "$DEPLOY" == "1" ]]; then
   check_rsync_mkpath
 fi
 
