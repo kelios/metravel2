@@ -37,19 +37,7 @@ function withRouteTypeTransaction(file, run) {
   const backup = path.join(work, 'router.d.ts.aside')
   const staged = path.join(work, 'router.d.ts.generated')
   let generated = null
-  try {
-    if (prior) fs.renameSync(file, backup)
-    return run((declaration) => {
-      if (generated) fail('duplicate route declaration write')
-      const bytes = Buffer.from(declaration)
-      fs.writeFileSync(staged, bytes, { flag: 'wx' })
-      const stat = fs.lstatSync(staged)
-      // Exclusive link is atomic: no partial canonical declaration, and a
-      // concurrent Metro write cannot be replaced by our temporary file.
-      fs.linkSync(staged, file)
-      generated = { dev: stat.dev, ino: stat.ino, bytes }
-    })
-  } finally {
+  const restore = () => {
     try {
       if (generated) {
         const stat = existing(file)
@@ -75,6 +63,21 @@ function withRouteTypeTransaction(file, run) {
       // A concurrent replacement keeps the original backup for recovery.
       if (!existing(backup)) fs.rmdirSync(work)
     }
+  }
+  try {
+    if (prior) fs.renameSync(file, backup)
+    return run((declaration) => {
+      if (generated) fail('duplicate route declaration write')
+      const bytes = Buffer.from(declaration)
+      fs.writeFileSync(staged, bytes, { flag: 'wx' })
+      const stat = fs.lstatSync(staged)
+      // Exclusive link is atomic: no partial canonical declaration, and a
+      // concurrent Metro write cannot be replaced by our temporary file.
+      fs.linkSync(staged, file)
+      generated = { dev: stat.dev, ino: stat.ino, bytes }
+    })
+  } finally {
+    restore()
   }
 }
 

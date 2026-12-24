@@ -30,6 +30,7 @@ export const usePointsBulkActions = ({ filteredPoints, queryClient }: Params) =>
   const [otherWorking, setOtherWorking] = useState(false);
   const otherWorkingRef = useRef(false);
   const [workingEpoch, setWorkingEpoch] = useState(0);
+  const workingEpochRef = useRef(0);
   const [bulkWorking, setBulkWorking] = useState(false);
   const isBulkWorking = otherWorking || bulkWorking;
   const [bulkProgress, setBulkProgress] = useState<{ current: number; total: number } | null>(null);
@@ -46,7 +47,8 @@ export const usePointsBulkActions = ({ filteredPoints, queryClient }: Params) =>
     if (otherWorkingRef.current !== value) {
       committedMenuScope.current = null;
       // Even a job that starts and settles within one render retires old actions.
-      setWorkingEpoch(epoch => epoch + 1);
+      workingEpochRef.current += 1;
+      setWorkingEpoch(workingEpochRef.current);
     }
     otherWorkingRef.current = value;
     setOtherWorking(value);
@@ -89,6 +91,7 @@ export const usePointsBulkActions = ({ filteredPoints, queryClient }: Params) =>
     if (!scope || !selectionMode || !selectedIds.length || !selectionVisible || isBulkWorking || visibleIntent) return null;
     const snapshot: BulkMenuScope = {
       isCurrent: () => mounted.current && scope.isCurrent() && committedMenuScope.current === snapshot
+        && workingEpochRef.current === workingEpoch
         && committedSelection.current?.scope === scope && committedSelection.current?.ids === selectedIds
         && selectedIds.every(id => committedSelection.current?.visible.has(id))
         && !otherWorkingRef.current && !workingRef.current && !intentRef.current,
