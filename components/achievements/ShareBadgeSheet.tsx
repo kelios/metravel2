@@ -6,7 +6,7 @@
 // из createShareCard (#382, мок-фолбэк до деплоя BE). UTM-атрибуция и события —
 // #458 (buildShareLink + trackBadge*). Премиум-превью редких наград — #385.
 
-import { memo, useCallback, useEffect, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
   ActivityIndicator,
   Platform,
@@ -43,6 +43,10 @@ import { showToast } from '@/utils/toast';
 import ModalToastHost from '@/components/ui/ModalToastHost';
 import { devWarn } from '@/utils/logger';
 import { translate as i18nT } from '@/i18n'
+import { useQueryOwner } from '@/hooks/useQueryOwner'
+import { useCommittedSettingsOwnerScope } from '@/hooks/useCommittedSettingsOwnerScope'
+import { getCatalogMatchScopeKey, getNoCatalogMatchScope, subscribeCatalogMatchScope } from '@/utils/catalogMatchScope'
+import { authTransitionAbort } from '@/utils/authTransition'
 
 
 export interface ShareBadgeSubject {
@@ -69,141 +73,165 @@ function ShareBadgeSheet({ visible, onClose, subject, context = 'detail' }: Prop
   const colors = useThemedColors();
   const styles = getStyles(colors);
 
-  const [card, setCard] = useState<ShareCard | null>(null);
-  const [status, setStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>(
-    'idle',
-  );
-
+  const owner = useQueryOwner();
+  const sessionKey = useSyncExternalStore(subscribeCatalogMatchScope, getCatalogMatchScopeKey, getNoCatalogMatchScope);
+  const achievementId = subject?.achievementId;
+  const slug = subject?.slug;
+  const name = subject?.badge.name;
   const isRare = Boolean(subject?.isRare);
   const template = isRare ? 'rare' : 'default';
+  const lease = useCommittedSettingsOwnerScope(owner, JSON.stringify([visible, achievementId, slug, name, template, context]));
+  type Opening = { owner: string | null; sessionKey: string | null; retired: boolean };
+  type Request = { current: () => boolean; lease: typeof lease; opening: Opening };
+  type Result = { request: Request; status: 'loading' | 'ready' | 'error'; card?: ShareCard };
+  const [opening, setOpening] = useState<Opening | null>(null);
+  const latest = useRef<Request | null>(null);
+  const [result, setResult] = useState<Result | null>(null);
+
+  // A visible sheet is owned by the session that opened it, not by a later login.
+  useLayoutEffect(() => {
+    if (!visible) {
+      latest.current = null;
+      setOpening(null);
+      return;
+    }
+    setOpening(previous => previous ?? { owner, sessionKey, retired: false });
+  }, [visible, owner, sessionKey]);
+
+  const eligible = Boolean(visible && opening && !opening.retired && owner && sessionKey &&
+    opening.owner === owner && opening.sessionKey === sessionKey && lease.getScope());
 
   const loadCard = useCallback(async () => {
-    if (!subject) return;
-    setStatus('loading');
+    const scope = lease.getScope();
+    if (!eligible || !opening || opening.retired || !scope || achievementId == null || slug == null) return;
+    const request: Request = {
+      lease,
+      opening,
+      current: () => latest.current === request && !opening.retired &&
+        opening.sessionKey === getCatalogMatchScopeKey() && scope.isCurrent(),
+    };
+    latest.current = request;
+    const beforeFetch = () => {
+      if (!request.current()) throw authTransitionAbort();
+      scope.beforeFetch();
+    };
+    setResult({ request, status: 'loading' });
     try {
-      const result = await createShareCard({
-        achievementId: subject.achievementId,
+      const card = await createShareCard({
+        achievementId,
         template,
-        utm: buildShareUtm('copy', subject.slug),
-      });
-      setCard(result);
-      setStatus('ready');
+        utm: buildShareUtm('copy', slug),
+      }, beforeFetch);
+      if (request.current()) setResult({ request, card, status: 'ready' });
     } catch (error) {
+      if (!request.current()) return;
       devWarn('[ShareBadgeSheet] create share card failed', error);
-      setStatus('error');
+      setResult({ request, status: 'error' });
     }
-  }, [subject, template]);
+  }, [eligible, opening, lease, achievementId, slug, template]);
 
   useEffect(() => {
-    if (!visible || !subject) return;
-    trackBadgeShareOpened({
-      achievementId: subject.achievementId,
-      slug: subject.slug,
-      isRare,
-      context,
-    });
+    if (!eligible || !opening || opening.retired || opening.sessionKey !== getCatalogMatchScopeKey() ||
+      !lease.getScope() || achievementId == null || slug == null) return;
+    trackBadgeShareOpened({ achievementId, slug, isRare, context });
     void loadCard();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible, subject?.achievementId]);
+    return () => {
+      if (latest.current?.lease === lease) latest.current = null;
+    };
+  }, [eligible, opening, achievementId, slug, isRare, context, lease, loadCard]);
 
-  // Базовый URL для шаринга: public_url достижения (#383) или image_url как фолбэк.
-  const linkFor = useCallback(
-    (channel: ShareChannel): string => {
-      const base = card?.publicUrl || card?.imageUrl || '';
-      return buildShareLink(base, { channel, slug: subject?.slug ?? '' });
-    },
-    [card, subject?.slug],
-  );
+  const close = useCallback(() => {
+    if (opening) opening.retired = true;
+    latest.current = null;
+    setResult(null);
+    onClose();
+  }, [opening, onClose]);
 
-  const fireShared = useCallback(
-    (channel: ShareChannel) => {
-      if (!subject) return;
-      trackBadgeShared({
-        achievementId: subject.achievementId,
-        slug: subject.slug,
-        channel,
-        template,
-      });
-    },
-    [subject, template],
-  );
+  const activeResult = eligible && result?.request.lease === lease && result.request.opening === opening &&
+    result.request.current() ? result : null;
+  const status = activeResult?.status ?? (eligible ? 'loading' : 'idle');
+  const retry = useCallback(() => {
+    if (activeResult?.status === 'error' && activeResult.request.current()) return loadCard();
+    return undefined;
+  }, [activeResult, loadCard]);
+  const ready = activeResult?.status === 'ready' ? activeResult : null;
+  const canShare = useCallback(() => Boolean(ready?.card && ready.request.current()), [ready]);
+  const linkFor = useCallback((channel: ShareChannel): string => {
+    if (!canShare()) return '';
+    return buildShareLink(ready?.card?.publicUrl || ready?.card?.imageUrl || '', { channel, slug: slug ?? '' });
+  }, [ready, slug, canShare]);
+
+  const fireShared = useCallback((channel: ShareChannel) => {
+    if (!canShare() || achievementId == null || slug == null) return false;
+    trackBadgeShared({ achievementId, slug, channel, template });
+    return true;
+  }, [canShare, achievementId, slug, template]);
 
   const handleCopy = useCallback(async () => {
     const link = linkFor('copy');
     if (!link) return;
     try {
       await Clipboard.setStringAsync(link);
-      fireShared('copy');
+      if (!fireShared('copy')) return;
       showToast({ type: 'success', text1: i18nT('achievements:components.achievements.ShareBadgeSheet.ssylka_skopirovana_1a73551f'), visibilityTime: 2000 });
     } catch (error) {
+      if (!canShare()) return;
       devWarn('[ShareBadgeSheet] copy failed', error);
       showToast({ type: 'error', text1: i18nT('achievements:components.achievements.ShareBadgeSheet.ne_udalos_skopirovat_7fef3468'), visibilityTime: 2500 });
     }
-  }, [linkFor, fireShared]);
+  }, [linkFor, fireShared, canShare]);
 
   const handleTelegram = useCallback(async () => {
-    if (!subject) return;
+    if (achievementId == null || slug == null || name == null) return;
     const link = linkFor('telegram');
-    const url = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(shareText(subject.badge.name))}`;
+    if (!link) return;
+    const url = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(shareText(name))}`;
     const ok = await openExternalUrlInNewTab(url);
-    if (ok) {
-      fireShared('telegram');
-      trackShareCardClick({
-        achievementId: subject.achievementId,
-        slug: subject.slug,
-        channel: 'telegram',
-      });
-    }
-  }, [linkFor, subject, fireShared]);
+    if (ok && fireShared('telegram')) trackShareCardClick({ achievementId, slug, channel: 'telegram' });
+  }, [linkFor, achievementId, slug, name, fireShared]);
 
   const handleFacebook = useCallback(async () => {
-    if (!subject) return;
+    if (achievementId == null || slug == null) return;
     const link = linkFor('facebook');
+    if (!link) return;
     const url = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(link)}`;
     const ok = await openExternalUrlInNewTab(url, {
       windowFeatures: 'width=600,height=500,noopener,noreferrer',
     });
-    if (ok) {
-      fireShared('facebook');
-      trackShareCardClick({
-        achievementId: subject.achievementId,
-        slug: subject.slug,
-        channel: 'facebook',
-      });
-    }
-  }, [linkFor, subject, fireShared]);
+    if (ok && fireShared('facebook')) trackShareCardClick({ achievementId, slug, channel: 'facebook' });
+  }, [linkFor, achievementId, slug, fireShared]);
 
   const handleNativeShare = useCallback(async () => {
-    if (!subject) return;
+    if (name == null) return;
     const link = linkFor('native');
-    const message = `${shareText(subject.badge.name)} ${link}`;
+    if (!link) return;
+    const message = `${shareText(name)} ${link}`;
     try {
       if (Platform.OS === 'web') {
         if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
-          await navigator.share({ title: subject.badge.name, text: shareText(subject.badge.name), url: link });
+          await navigator.share({ title: name, text: shareText(name), url: link });
           fireShared('native');
         }
         return;
       }
-      await Share.share({ message, title: subject.badge.name });
+      await Share.share({ message, title: name });
       fireShared('native');
-    } catch (error: any) {
-      if (error?.name !== 'AbortError') {
+    } catch (error: unknown) {
+      if (canShare() && (error as { name?: string })?.name !== 'AbortError') {
         devWarn('[ShareBadgeSheet] native share failed', error);
       }
     }
-  }, [linkFor, subject, fireShared]);
+  }, [linkFor, name, fireShared, canShare]);
 
   const handleDownload = useCallback(() => {
-    if (!card?.imageUrl || !subject) return;
-    const ok = downloadUrlOnWeb(card.imageUrl, {
-      filename: `metravel-${subject.slug || subject.achievementId}.png`,
+    if (!canShare() || !ready?.card?.imageUrl) return;
+    const ok = downloadUrlOnWeb(ready.card.imageUrl, {
+      filename: `metravel-${slug || achievementId}.png`,
     });
-    if (ok) {
-      fireShared('download');
+    if (ok && fireShared('download')) {
       showToast({ type: 'success', text1: i18nT('achievements:components.achievements.ShareBadgeSheet.kartinka_sohranena_418e29df'), visibilityTime: 2000 });
     }
-  }, [card, subject, fireShared]);
+  }, [ready, slug, achievementId, fireShared, canShare]);
 
   if (!subject) return null;
 
@@ -267,13 +295,13 @@ function ShareBadgeSheet({ visible, onClose, subject, context = 'detail' }: Prop
   return (
     <BottomSheet
       visible={visible}
-      onClose={onClose}
+      onClose={close}
       title={i18nT('achievements:components.achievements.ShareBadgeSheet.podelitsya_dostizheniem_75a70bc0')}
       panelStyle={{ maxHeight: '90%' }}
       modalContent={<ModalToastHost visible={visible} />}
     >
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.body}>
-        <ShareCardPreview
+        {eligible ? <ShareCardPreview
           testID="share-card-preview"
           subject={{
             badge: subject.badge,
@@ -282,7 +310,7 @@ function ShareBadgeSheet({ visible, onClose, subject, context = 'detail' }: Prop
             dateLabel: subject.dateLabel,
             isRare,
           }}
-        />
+        /> : null}
 
         {status === 'loading' ? (
           <View style={styles.statusRow}>
@@ -295,7 +323,7 @@ function ShareBadgeSheet({ visible, onClose, subject, context = 'detail' }: Prop
           <View style={styles.statusRow}>
             <Feather name="alert-triangle" size={16} color={colors.warning ?? colors.textMuted} />
             <Text style={styles.statusText}>{i18nT('achievements:components.achievements.ShareBadgeSheet.ne_udalos_sozdat_kartochku_595af4a6')}</Text>
-            <Pressable onPress={loadCard} accessibilityRole="button" accessibilityLabel={i18nT('achievements:components.achievements.ShareBadgeSheet.povtorit_d49cf974')}>
+            <Pressable onPress={retry} accessibilityRole="button" accessibilityLabel={i18nT('achievements:components.achievements.ShareBadgeSheet.povtorit_d49cf974')}>
               <Text style={[styles.statusText, { color: colors.primaryText, fontWeight: '700' }]}>
                 {i18nT('achievements:components.achievements.ShareBadgeSheet.povtorit_d49cf974')}</Text>
             </Pressable>
@@ -308,6 +336,7 @@ function ShareBadgeSheet({ visible, onClose, subject, context = 'detail' }: Prop
               key={ch.key}
               onPress={ch.onPress}
               disabled={status !== 'ready'}
+              accessibilityState={{ disabled: status !== 'ready' }}
               style={({ pressed }) => [
                 styles.channel,
                 pressed && styles.channelPressed,

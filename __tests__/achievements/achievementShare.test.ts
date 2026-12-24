@@ -96,6 +96,8 @@ describe('buildShareUtm', () => {
 // ── createShareCard (#382 contract + mock fallback) ─────────────────────────
 
 describe('createShareCard', () => {
+  const beforeFetch = jest.fn()
+
   it('maps a full DTO (direct-link share)', async () => {
     mockPost.mockResolvedValueOnce({
       share_token: 'tok123',
@@ -103,7 +105,7 @@ describe('createShareCard', () => {
       public_url: 'https://metravel.by/achievements/901',
       expires_at: '2030-01-01T00:00:00Z',
     })
-    const card = await createShareCard({ achievementId: 901, template: 'rare' })
+    const card = await createShareCard({ achievementId: 901, template: 'rare' }, beforeFetch)
     expect(card).toEqual({
       shareToken: 'tok123',
       imageUrl: 'https://cdn/x.png',
@@ -113,7 +115,7 @@ describe('createShareCard', () => {
     expect(mockPost).toHaveBeenCalledWith('/achievements/share-cards/', {
       achievement_id: 901,
       template: 'rare',
-    })
+    }, undefined, { beforeFetch, scopedMutation: true })
   })
 
   it('handles image-only share (public_url null)', async () => {
@@ -123,20 +125,20 @@ describe('createShareCard', () => {
       public_url: null,
       expires_at: null,
     })
-    const card = await createShareCard({ achievementId: 1 })
+    const card = await createShareCard({ achievementId: 1 }, beforeFetch)
     expect(card.publicUrl).toBeNull()
     expect(card.imageUrl).toBe('https://cdn/y.png')
   })
 
   it('throws on expired/revoked token (410) — no mock fallback', async () => {
     mockPost.mockRejectedValueOnce(new ApiError(410, 'gone'))
-    await expect(createShareCard({ achievementId: 1 })).rejects.toBeInstanceOf(ApiError)
+    await expect(createShareCard({ achievementId: 1 }, beforeFetch)).rejects.toBeInstanceOf(ApiError)
   })
 
   it('falls back to a mock card on DEV 404', async () => {
     ;(global as any).__DEV__ = true
     mockPost.mockRejectedValueOnce(new ApiError(404, 'not found'))
-    const card = await createShareCard({ achievementId: 901 })
+    const card = await createShareCard({ achievementId: 901 }, beforeFetch)
     expect(card.shareToken).toBe('mock-901')
     expect(card.publicUrl).toBe('https://metravel.by/achievements/901')
     expect(card.imageUrl).toContain('https://metravel.by')
@@ -152,10 +154,17 @@ describe('createShareCard', () => {
     await createShareCard({
       achievementId: 5,
       utm: { source: 'copy', medium: 'social', campaign: 'badge_x' },
-    })
+    }, beforeFetch)
     expect(mockPost).toHaveBeenCalledWith('/achievements/share-cards/', {
       achievement_id: 5,
       utm: { source: 'copy', medium: 'social', campaign: 'badge_x' },
-    })
+    }, undefined, { beforeFetch, scopedMutation: true })
   })
 })
+
+ it.each(['resolve', 'reject'])('does not expose late %s or DEV fallback after retirement', async kind => {
+  let current = true
+  const guard = () => { if (!current) throw Object.assign(new Error('retired'), {name:'AbortError'}) }
+  mockPost.mockImplementationOnce(async () => { current = false; if (kind === 'reject') throw new ApiError(404, 'not found'); return { share_token: 'late' } })
+  await expect(createShareCard({ achievementId: 901 }, guard)).rejects.toMatchObject({name:'AbortError'})
+ })
