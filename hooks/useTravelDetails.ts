@@ -22,6 +22,7 @@ import { loadTravelOfflineAdapter } from '@/services/offline/loadTravelOfflineAd
 import { normalizeTravelRouteSegment } from '@/utils/travelRouteSegment';
 import { useTravelLoaderPayload } from '@/components/travel/details/travelLoaderData';
 import { waitForTravelBootstrap } from '@/utils/travelPreloadWait';
+import { useAuthStore } from '@/stores/authStore';
 
 export interface UseTravelDetailsReturn {
   travel: Travel | undefined;
@@ -219,6 +220,7 @@ async function waitForTravelPreload(
 
 export function useTravelDetails(): UseTravelDetailsReturn {
   const queryClient = useQueryClient();
+  const authReady = useAuthStore(state => state.authReady);
   const hasClientSnapshot = useSyncExternalStore(
     subscribeToHydration,
     getClientHydrationSnapshot,
@@ -255,6 +257,9 @@ export function useTravelDetails(): UseTravelDetailsReturn {
       : !preload.isId && preload.slug === normalizedSlug;
     return Boolean(matches);
   }, [loaderTravel, loaderPayload?.mediaPartial, normalizedSlug, isId, idNum]);
+  // SSR strips revocable authorized metadata (including exact author day) even
+  // when its media is complete. Reuse first paint, but fetch live details once.
+  const needsLiveDetails = Boolean(loaderTravel) || preloadMediaPartial;
   useEffect(() => {
     if (!initialPreloadedTravel || loaderTravel) return;
     const timeoutId = setTimeout(() => {
@@ -272,9 +277,11 @@ export function useTravelDetails(): UseTravelDetailsReturn {
     refetch,
   } = useQuery<Travel>({
     queryKey: queryKeys.travel(cacheKey),
-    enabled: !isMissingParam,
+    // A server snapshot intentionally omits viewer data; wait for session proof
+    // only for that background read, not the first paint or direct API bootstrap.
+    enabled: !isMissingParam && (!loaderTravel || authReady),
     initialData: initialPreloadedTravel,
-    initialDataUpdatedAt: initialPreloadedTravel ? Date.now() : undefined,
+    initialDataUpdatedAt: initialPreloadedTravel ? (loaderTravel ? 0 : Date.now()) : undefined,
     queryFn: async (context?: { signal?: AbortSignal }) => {
       const signal = context?.signal;
       if (!onlineManager.isOnline()) {
@@ -294,7 +301,7 @@ export function useTravelDetails(): UseTravelDetailsReturn {
       // #1479: A partial-media preload (only `media.cover`) intentionally skips
       // preload reuse here so the background mount refetch reaches the network
       // and backfills the full media manifest (gallery/address/body).
-      if (!preloadMediaPartial) {
+      if (!needsLiveDetails) {
         const preloaded = await waitForTravelPreload(normalizedSlug, isId, idNum, {
           skipPolling: Boolean(initialPreloadedTravel),
           signal,
@@ -302,9 +309,10 @@ export function useTravelDetails(): UseTravelDetailsReturn {
         if (preloaded) return preloaded;
       }
 
+      const readOptions = loaderTravel ? { signal, forceRefresh: true } : { signal };
       const fetched = await (isId
-        ? fetchTravel(idNum, { signal })
-        : fetchTravelBySlug(normalizedSlug, { signal }));
+        ? fetchTravel(idNum, readOptions)
+        : fetchTravelBySlug(normalizedSlug, readOptions));
       // #3326: признак loader'а «профиля автора с именем нет» в API статьи не приходит;
       // фоновый refetch (#1479) не должен вернуть ссылку на `/user/<id>`, который 404.
       return loaderTravel?.authorProfileLinkable === false
@@ -331,8 +339,9 @@ export function useTravelDetails(): UseTravelDetailsReturn {
     // #1479: но когда preload media частичный (только `media.cover`), нужен ровно
     // один фоновый refetch на маунте, чтобы догрузить полный манифест галереи/
     // точек/тела статьи. 'always' гидратирует hero из initialData мгновенно и
-    // качает полный payload в фоне, не мигая контентом.
-    refetchOnMount: preloadMediaPartial ? 'always' : shouldRefetchInAutomation,
+    // качает полный payload в фоне, не мигая контентом. SSR также требует
+    // live-ответ для данных, которые нельзя класть в общий кеш.
+    refetchOnMount: needsLiveDetails ? 'always' : shouldRefetchInAutomation,
     refetchOnWindowFocus: shouldRefetchInAutomation,
     // keepPreviousData removed: it caused showing the PREVIOUS travel's gallery/content
     // when navigating between different travels, producing a visible flicker
@@ -353,13 +362,13 @@ export function useTravelDetails(): UseTravelDetailsReturn {
     refetch();
   }, [refetch]);
   useClientLayoutEffect(() => {
-    if (loaderTravel) queryClient.setQueryData(queryKeys.travel(cacheKey), loaderTravel);
+    if (loaderTravel) queryClient.setQueryData(queryKeys.travel(cacheKey), loaderTravel, { updatedAt: 0 });
   }, [queryClient, cacheKey, loaderTravel]);
   // A failed partial-media backfill must not replace the already-renderable SSG
   // article with the full-page load error. The trimmed payload keeps legacy URL
   // fallbacks for below-fold media, so that path is fatal only with no usable
   // preload; all other query paths retain their existing error semantics.
-  const isError = !isWebServerSnapshot && queryIsError && !(preloadMediaPartial && travel);
+  const isError = !isWebServerSnapshot && queryIsError && !(needsLiveDetails && travel);
   const error = isError ? queryError : null;
   const staleContentMeta = useMemo(() => getPublicStalePayloadMeta(travel), [travel]);
 

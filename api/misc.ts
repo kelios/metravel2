@@ -664,6 +664,7 @@ export const fetchFilters = async (
       options?.forceRefresh ? withCacheBuster(url) : url,
       {
         signal: options?.signal,
+        credentials: 'omit', // Public taxonomy is identical for every owner.
         // Web reload and the shared _fresh parameter preserve forced refresh.
         ...(options?.forceRefresh ? { cache: 'reload' as RequestCache } : null),
       },
@@ -690,7 +691,7 @@ export const fetchFiltersCountry = async (
   options?: { signal?: AbortSignal; throwOnError?: boolean }
 ): Promise<FilterCountryOption[]> => {
   try {
-    const res = await fetchWithTimeout(GET_FILTERS_COUNTRY, { signal: options?.signal }, DEFAULT_TIMEOUT);
+    const res = await fetchWithTimeout(GET_FILTERS_COUNTRY, { signal: options?.signal, credentials: 'omit' }, DEFAULT_TIMEOUT);
     if (!res.ok) {
       const err = new Error(`HTTP ${res.status}: ${res.statusText}`);
       if (options?.throwOnError) throw err;
@@ -712,7 +713,7 @@ export const fetchAllCountries = async (
   options?: { signal?: AbortSignal; throwOnError?: boolean }
 ): Promise<FilterCountryOption[]> => {
   try {
-    const res = await fetchWithTimeout(GET_ALL_COUNTRY, { signal: options?.signal }, DEFAULT_TIMEOUT);
+    const res = await fetchWithTimeout(GET_ALL_COUNTRY, { signal: options?.signal, credentials: 'omit' }, DEFAULT_TIMEOUT);
     if (!res.ok) {
       const err = new Error(`HTTP ${res.status}: ${res.statusText}`);
       if (options?.throwOnError) throw err;

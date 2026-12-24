@@ -4,6 +4,7 @@ import { useTravelDetails } from '@/hooks/useTravelDetails';
 import { Platform } from 'react-native';
 import { restoreWindowStubs, stubWindowProperties } from '../helpers/windowStubs';
 import { TravelLoaderDataContext } from '@/components/travel/details/travelLoaderData';
+import { resetAuthStoreForTests, useAuthStore } from '@/stores/authStore';
 
 jest.mock('expo-router', () => ({
   useLocalSearchParams: jest.fn(),
@@ -40,6 +41,8 @@ describe('useTravelDetails', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    resetAuthStoreForTests();
+    useAuthStore.setState({ authReady: true });
     capturedQueryFn = null;
     (useQueryClient as jest.Mock).mockReturnValue({ setQueryData: jest.fn() });
 
@@ -61,6 +64,7 @@ describe('useTravelDetails', () => {
   afterEach(() => {
     // Some tests override Platform.OS; reset to avoid cross-test leaks.
     (Platform.OS as any) = originalPlatform;
+    resetAuthStoreForTests();
     jest.useRealTimers();
     restoreWindowStubs();
   });
@@ -788,6 +792,32 @@ describe('useTravelDetails', () => {
     });
 
     expect(mockRefetch).toHaveBeenCalled();
+  });
+
+  it('fetches live author trip date even when the shared SSR media is complete', async () => {
+    (Platform.OS as any) = 'web';
+    useLocalSearchParams.mockReturnValue({ param: 'demo' });
+    (fetchTravelBySlug as jest.Mock).mockResolvedValue({ id: 9, slug: 'demo', trip_date: '2026-03-14' });
+    const loaderPayload = {
+      travel: { id: 9, slug: 'demo', name: 'Demo' } as any,
+      routeKey: 'demo', mediaPartial: false, serverDescriptionSanitized: false,
+    };
+    let capturedConfig: any;
+    (useQuery as jest.Mock).mockImplementation((config: any) => {
+      capturedConfig = config;
+      capturedQueryFn = config.queryFn;
+      return { data: config.initialData, isLoading: false, isError: false, refetch: jest.fn() };
+    });
+    const wrapper = ({ children }: { children: React.ReactNode }) =>
+      React.createElement(TravelLoaderDataContext.Provider, { value: loaderPayload }, children);
+    await renderHook(() => useTravelDetails(), { wrapper });
+    expect(capturedConfig.refetchOnMount).toBe('always');
+    expect(capturedConfig.initialDataUpdatedAt).toBe(0);
+    expect(capturedConfig.enabled).toBe(true);
+    expect(capturedConfig.initialData).not.toHaveProperty('trip_date');
+    await expect(capturedQueryFn!()).resolves.toMatchObject({ trip_date: '2026-03-14' });
+    expect(fetchTravelBySlug).toHaveBeenCalledTimes(1);
+    expect(fetchTravelBySlug).toHaveBeenCalledWith('demo', { signal: undefined, forceRefresh: true });
   });
 
   it('keeps the loader "no named author profile" mark through the media backfill (#3326)', async () => {

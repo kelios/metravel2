@@ -7,6 +7,9 @@ import { apiClient } from '@/api/client'
 import { useAuthStore } from '@/stores/authStore'
 import { useQuestReview } from '@/hooks/useQuestReview'
 import { trackQuestReviewSubmit } from '@/utils/questReviewAnalytics'
+import { createOptimizedQueryClient } from '@/utils/reactQueryConfig'
+import { authTransitionAbort } from '@/utils/authTransition'
+import { getCatalogMatchScopeKey } from '@/utils/catalogMatchScope'
 import { queryKeys } from '@/api/queryKeys'
 
 let mockAuthState: { isAuthenticated: boolean; userId: string | null } = {
@@ -14,10 +17,13 @@ let mockAuthState: { isAuthenticated: boolean; userId: string | null } = {
   userId: '77',
 }
 
+// Keep the real auth-aware QueryClient; native host subscriptions are not part of this fixture.
+jest.mock('@/utils/queryFocusManager', () => ({ setupQueryFocusManager: jest.fn() }))
+jest.mock('@/utils/queryOnlineManager', () => ({ setupQueryOnlineManager: jest.fn() }))
+
 jest.mock('@/api/client', () => ({
   apiClient: {
-    get: jest.fn(),
-    post: jest.fn(),
+    request: jest.fn(),
   },
   ApiError: class ApiError extends Error {
     status: number
@@ -42,16 +48,24 @@ jest.mock('@/utils/questReviewAnalytics', () => ({
   trackQuestReviewSubmit: jest.fn(),
 }))
 
+const mockPost = jest.fn()
+const mockGet = jest.fn()
+const scope = { owner: '77', beforeFetch: jest.fn() }
+const mockRequests = () => {
+  (apiClient.request as jest.Mock).mockImplementation((_path, options) => options.method === 'POST' ? mockPost(_path, options) : mockGet(_path, options))
+}
+
 describe('api/questReview', () => {
   beforeEach(() => {
-    jest.clearAllMocks()
+    jest.resetAllMocks()
+    mockRequests()
     mockAuthState = { isAuthenticated: true, userId: '77' }
-    useAuthStore.setState({ userId: '77' })
+    useAuthStore.setState({ userId: '77', isAuthenticated: true, authReady: true })
   })
 
   it('posts quest review with the current user id', async () => {
     const record = { id: 1, user: 77, quest: 42, rating: 5, liked: 'Сюжет', disliked: '' }
-    const post = apiClient.post as unknown as jest.Mock
+    const post = mockPost
     post.mockResolvedValue(record)
 
     await expect(
@@ -60,16 +74,10 @@ describe('api/questReview', () => {
         rating: 5,
         liked: 'Сюжет',
         disliked: '',
-      }),
+      }, scope),
     ).resolves.toBe(record)
 
-    expect(apiClient.post).toHaveBeenCalledWith('/quest-reviews/', {
-      user: 77,
-      quest: 42,
-      rating: 5,
-      liked: 'Сюжет',
-      disliked: '',
-    })
+    expect(apiClient.request).toHaveBeenCalledWith('/quest-reviews/', expect.objectContaining({ method: 'POST', scopedMutation: true, headers: { 'X-MeTravel-Expected-Owner': '77' }, body: JSON.stringify({user: '77', quest: 42, rating: 5, liked: 'Сюжет', disliked: ''}) }))
   })
 
   it.each([0, 2.5, 6, Number.NaN])(
@@ -81,10 +89,10 @@ describe('api/questReview', () => {
           rating,
           liked: '',
           disliked: '',
-        }),
+        }, scope),
       ).rejects.toThrow('от 1 до 5')
 
-      expect(apiClient.post).not.toHaveBeenCalled()
+      expect(apiClient.request).not.toHaveBeenCalled()
     },
   )
 })
@@ -93,11 +101,12 @@ describe('api/questReview', () => {
 // стреляет только подтверждённый сервером успех — не нажатие кнопки.
 describe('hooks/useQuestReview analytics', () => {
   beforeEach(() => {
-    jest.clearAllMocks()
+    jest.resetAllMocks()
+    mockRequests()
     mockAuthState = { isAuthenticated: true, userId: '77' }
-    useAuthStore.setState({ userId: '77' })
-    const get = apiClient.get as unknown as jest.Mock
-    get.mockResolvedValue(null)
+    useAuthStore.setState({ userId: '77', isAuthenticated: true, authReady: true })
+    const get = mockGet
+    get.mockRejectedValue(new (jest.requireMock('@/api/client').ApiError)(404))
   })
 
   const makeWrapper = (client: QueryClient) =>
@@ -114,7 +123,7 @@ describe('hooks/useQuestReview analytics', () => {
   })
 
   it('sends quest_review_submit once the server confirms the save', async () => {
-    const post = apiClient.post as unknown as jest.Mock
+    const post = mockPost
     post.mockResolvedValue({ id: 1, user: 77, quest: 42, rating: 5, liked: 'Сюжет', disliked: '' })
 
     const { result } = await renderReviewHook()
@@ -139,7 +148,7 @@ describe('hooks/useQuestReview analytics', () => {
   })
 
   it('reports an empty review as text-free', async () => {
-    const post = apiClient.post as unknown as jest.Mock
+    const post = mockPost
     post.mockResolvedValue({ id: 2, user: 77, quest: 42, rating: 4, liked: '', disliked: '   ' })
 
     const { result } = await renderReviewHook()
@@ -160,7 +169,7 @@ describe('hooks/useQuestReview analytics', () => {
   })
 
   it('updates personal data and invalidates public, detail, and catalog data after save', async () => {
-    const post = apiClient.post as unknown as jest.Mock
+    const post = mockPost
     post.mockResolvedValue({ id: 3, user: 77, quest: 42, rating: 5, liked: '', disliked: '' })
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     const invalidate = jest.spyOn(client, 'invalidateQueries')
@@ -181,7 +190,7 @@ describe('hooks/useQuestReview analytics', () => {
         exact: true,
       })
     })
-    expect(client.getQueryData(queryKeys.questUserReview('77', 42))).toEqual({
+    expect(client.getQueryData(queryKeys.questUserReview('77', 42, getCatalogMatchScopeKey()))).toEqual({
       id: 3,
       user: 77,
       quest: 42,
@@ -190,7 +199,7 @@ describe('hooks/useQuestReview analytics', () => {
       disliked: '',
     })
     expect(invalidate).not.toHaveBeenCalledWith({
-      queryKey: queryKeys.questUserReview('77', 42),
+      queryKey: queryKeys.questUserReview('77', 42, getCatalogMatchScopeKey()),
     })
   })
 
@@ -204,7 +213,7 @@ describe('hooks/useQuestReview analytics', () => {
       liked: 'Другой пользователь',
       disliked: '',
     }
-    client.setQueryData(queryKeys.questUserReview('12', 42), otherReview)
+    client.setQueryData(queryKeys.questUserReview('12', 42, 'other-session'), otherReview)
 
     const { result } = await renderReviewHook(client)
 
@@ -212,12 +221,22 @@ describe('hooks/useQuestReview analytics', () => {
       expect(result.current.isLoading).toBe(false)
     })
     expect(result.current.review).toBeNull()
-    expect(client.getQueryData(queryKeys.questUserReview('12', 42))).toEqual(otherReview)
+    expect(client.getQueryData(queryKeys.questUserReview('12', 42, 'other-session'))).toEqual(otherReview)
+  })
+
+  it('keeps #5435 verification cancellation out of private review auto-rerun', async () => {
+    mockGet.mockRejectedValueOnce(authTransitionAbort())
+    const client = createOptimizedQueryClient(undefined, { enableStaticPrefetch: false })
+    const { result, unmount } = await renderReviewHook(client)
+    await waitFor(() => expect(result.current.hasLoadError).toBe(true))
+    expect(mockGet).toHaveBeenCalledTimes(1)
+    await unmount()
+    client.clear()
   })
 
   it('blocks submit when the existing-review request fails unexpectedly', async () => {
-    const get = apiClient.get as unknown as jest.Mock
-    const post = apiClient.post as unknown as jest.Mock
+    const get = mockGet
+    const post = mockPost
     get.mockRejectedValue(new Error('network down'))
 
     const { result } = await renderReviewHook()
@@ -235,8 +254,9 @@ describe('hooks/useQuestReview analytics', () => {
 
   it('does not fetch or submit personal data without an authenticated identity', async () => {
     mockAuthState = { isAuthenticated: false, userId: null }
-    const get = apiClient.get as unknown as jest.Mock
-    const post = apiClient.post as unknown as jest.Mock
+    useAuthStore.setState({ isAuthenticated: false, userId: null, authReady: true })
+    const get = mockGet
+    const post = mockPost
 
     const { result } = await renderReviewHook()
 
@@ -249,7 +269,7 @@ describe('hooks/useQuestReview analytics', () => {
   })
 
   it('stays silent when the save fails', async () => {
-    const post = apiClient.post as unknown as jest.Mock
+    const post = mockPost
     post.mockRejectedValue(new Error('boom'))
 
     const { result } = await renderReviewHook()

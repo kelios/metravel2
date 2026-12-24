@@ -1,5 +1,6 @@
 import { parseFiniteNumericDto } from '@/utils/finiteNumeric';
 import { apiClient } from '@/api/client';
+import { readThroughAuthVerification } from '@/utils/authTransition';
 import {
   extractRouteFileList,
   normalizeRouteFileMetadata,
@@ -98,10 +99,10 @@ const extractRouteFiles = (payload: MaybePaginated<unknown>): TravelRouteFile[] 
     .filter((item): item is TravelRouteFile => Boolean(item));
 
 export const listTravelRouteFiles = async (travelId: string | number): Promise<TravelRouteFile[]> => {
-  const payload = await apiClient.get<MaybePaginated<unknown>>(
+  const payload = await readThroughAuthVerification(() => apiClient.get<MaybePaginated<unknown>>(
     `/travels/${encodeURIComponent(String(travelId))}/routes/`,
     LONG_TIMEOUT,
-  );
+  ));
   return extractRouteFiles(payload);
 };
 
@@ -136,11 +137,11 @@ export const downloadTravelRouteFileBlob = async (
   travelId: string | number,
   routeId: string | number,
 ): Promise<{ text: string; contentType?: string; filename?: string }> => {
-  const response = await apiClient.download(
+  const response = await readThroughAuthVerification(() => apiClient.download(
     `/travels/${encodeURIComponent(String(travelId))}/routes/${encodeURIComponent(String(routeId))}/download/`,
     { method: 'GET' },
     LONG_TIMEOUT,
-  );
+  ));
 
   const text = await response.blob.text();
   return {

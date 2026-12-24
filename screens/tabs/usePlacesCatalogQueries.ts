@@ -150,7 +150,7 @@ export function usePlacesCatalogQueries({ q, categories, country, sort, origin, 
     enabled,
     queryFn: async ({ pageParam, signal }) => {
       const page = await fetchPlacesCatalog({ page: pageParam, perPage: PLACES_PAGE_SIZE, ...listParams }, signal)
-      if (pageParam === 1) primeCatalogProjections(queryClient, listParams, page, collections)
+      if (pageParam === 1 && !signal.aborted) primeCatalogProjections(queryClient, listParams, page, collections)
       return page
     },
     initialPageParam: 1,

@@ -2,7 +2,6 @@ import { resolveTravelPublicationStatus } from '@/utils/travelDraftStatus';
 import type { GameActivity } from '@/components/games/gameActivity';
 import type { Travel } from '@/types/types';
 import { sanitizeRichText } from '@/utils/sanitizeRichText';
-import { readTravelTripDate } from '@/utils/travelTripDate';
 import { resolveMediaVariantUrl } from '@/utils/travelMediaVariants';
 import { isAuthoredByBlocked } from '@/api/blockSensitiveQueries';
 import { offlineCatalog } from './offlineCatalog';
@@ -95,7 +94,6 @@ export function buildTravelOfflineSnapshot(travel: Travel): TravelOfflineSnapsho
   const descriptionHtml = sanitizeRichText(
     source.rich_text?.description?.safe_html ?? source.description,
   );
-  const tripDate = readTravelTripDate(source.trip_date);
   const routePoints: TravelOfflineSnapshot['routePoints'] = addresses.map((item, index) => {
     if (typeof item === 'string') {
       return { id: String(index), address: item };
@@ -145,7 +143,6 @@ export function buildTravelOfflineSnapshot(travel: Travel): TravelOfflineSnapsho
     userIds: source.userIds,
     year: source.year,
     monthName: source.monthName,
-    ...(tripDate ? { trip_date: tripDate } : {}),
     number_days: source.number_days,
     companions: Array.isArray(source.companions) ? source.companions : [],
     ...(Array.isArray(source.coordsMeTravel) ? { coordsMeTravel: source.coordsMeTravel } : {}),
@@ -277,8 +274,10 @@ export async function readTravelOffline(
   // #2134: снимок заблокированного автора не восстанавливается, но и не удаляется —
   // после разблокировки сохранённое снова открывается.
   if (isAuthoredByBlocked(snapshot)) return null;
-  // Legacy public packages may contain the previous account's rating (#1799).
+  // Legacy shared packages may contain a previous account's rating (#1799)
+  // or a revocable author trip date (#5307). Neither belongs in a public snapshot.
   const publicSnapshot = { ...snapshot };
   delete publicSnapshot.user_rating;
+  delete publicSnapshot.trip_date;
   return publicSnapshot;
 }

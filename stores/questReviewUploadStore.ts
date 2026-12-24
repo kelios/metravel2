@@ -10,6 +10,8 @@
 // перезагрузка страницы очередь теряет, а закрытие окна — нет.
 
 import { create } from 'zustand'
+import { getCatalogMatchScopeKey, subscribeCatalogMatchScope } from '@/utils/catalogMatchScope'
+import { useAuthStore } from '@/stores/authStore'
 
 import type { QuestReviewPhotoFile } from '@/api/questReviewPhoto'
 
@@ -33,7 +35,13 @@ export type QuestReviewUploadItem = {
   attempts: number
 }
 
+export type QuestReviewUploadScope = { owner: string; sessionKey: string }
+
+export const isQuestReviewUploadScopeCurrent = (scope: QuestReviewUploadScope): boolean =>
+  useAuthStore.getState().userId === scope.owner && getCatalogMatchScopeKey() === scope.sessionKey
+
 export type QuestReviewUploadQueue = {
+  scope: QuestReviewUploadScope
   reviewId: number
   questId?: string
   cityId?: string
@@ -50,10 +58,11 @@ type QuestReviewUploadState = {
     reviewId: number,
     drafts: QuestReviewUploadDraft[],
     meta: { questId?: string; cityId?: string },
+    scope: QuestReviewUploadScope,
   ) => void
-  patchItem: (reviewId: number, key: string, patch: Partial<QuestReviewUploadItem>) => void
+  patchItem: (reviewId: number, scope: QuestReviewUploadScope, key: string, patch: Partial<QuestReviewUploadItem>) => void
   /** Возвращает недоехавший снимок в очередь; загруженный не трогает. */
-  requeue: (reviewId: number, key: string) => void
+  requeue: (reviewId: number, scope: QuestReviewUploadScope, key: string) => void
 }
 
 let clientUploadCounter = 0
@@ -64,9 +73,11 @@ const nextClientUploadId = (): string => {
 
 export const useQuestReviewUploadStore = create<QuestReviewUploadState>()((set) => ({
   queues: {},
-  enqueue: (reviewId, drafts, meta) =>
+  enqueue: (reviewId, drafts, meta, scope) =>
     set((state) => {
-      const current = state.queues[reviewId]
+      if (!isQuestReviewUploadScopeCurrent(scope)) return state
+      const previous = state.queues[reviewId]
+      const current = previous && isQuestReviewUploadScopeCurrent(previous.scope) ? previous : undefined
       const order = current ? [...current.order] : []
       const items = current ? { ...current.items } : {}
       let added = false
@@ -86,15 +97,15 @@ export const useQuestReviewUploadStore = create<QuestReviewUploadState>()((set) 
       return {
         queues: {
           ...state.queues,
-          [reviewId]: { reviewId, questId: meta.questId, cityId: meta.cityId, order, items },
+          [reviewId]: { scope: current?.scope ?? scope, reviewId, questId: meta.questId, cityId: meta.cityId, order, items },
         },
       }
     }),
-  patchItem: (reviewId, key, patch) =>
+  patchItem: (reviewId, scope, key, patch) =>
     set((state) => {
       const queue = state.queues[reviewId]
       const item = queue?.items[key]
-      if (!queue || !item) return state
+      if (!queue || queue.scope !== scope || !isQuestReviewUploadScopeCurrent(scope) || !item) return state
       return {
         queues: {
           ...state.queues,
@@ -102,11 +113,11 @@ export const useQuestReviewUploadStore = create<QuestReviewUploadState>()((set) 
         },
       }
     }),
-  requeue: (reviewId, key) =>
+  requeue: (reviewId, scope, key) =>
     set((state) => {
       const queue = state.queues[reviewId]
       const item = queue?.items[key]
-      if (!queue || !item || item.status !== 'failed') return state
+      if (!queue || queue.scope !== scope || !isQuestReviewUploadScopeCurrent(scope) || !item || item.status !== 'failed') return state
       return {
         queues: {
           ...state.queues,
@@ -118,6 +129,14 @@ export const useQuestReviewUploadStore = create<QuestReviewUploadState>()((set) 
       }
     }),
 }))
+
+// Auth changes retire the queue even without a mounted screen. Running native
+// requests may already have handed a body to the OS; never promise to unsend it.
+subscribeCatalogMatchScope(() => {
+  const { queues } = useQuestReviewUploadStore.getState()
+  const active = Object.fromEntries(Object.entries(queues).filter(([, queue]) => isQuestReviewUploadScopeCurrent(queue.scope)))
+  if (Object.keys(active).length !== Object.keys(queues).length) useQuestReviewUploadStore.setState({ queues: active })
+})
 
 /** Сводка очереди для интерфейса: итоговая строка и признаки «идёт» / «есть сбой». */
 export const summarizeQuestReviewUploadQueue = (queue: QuestReviewUploadQueue | undefined) => {

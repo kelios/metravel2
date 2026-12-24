@@ -2,14 +2,42 @@
 // ✅ Утилиты для оптимизации конфигурации React Query
 // Оптимизировано для Expo 54 и React 19
 
-import { QueryClient, DefaultOptions } from '@tanstack/react-query';
+import { QueryClient, DefaultOptions, type QueryFunction, type QueryKey } from '@tanstack/react-query';
 import { Platform } from 'react-native';
 import { isServerStillWorkingAfter } from '@/api/clientErrors';
 import { setupQueryOnlineManager } from '@/utils/queryOnlineManager';
 import { setupQueryFocusManager } from '@/utils/queryFocusManager';
+import { readThroughAuthVerification } from '@/utils/authTransition';
 
 interface QueryClientRuntimeOptions {
   enableStaticPrefetch?: boolean;
+}
+
+/** Обёртка одна на функцию: новая на каждый рендер заставляла бы наблюдателя слать лишние события. */
+const verifiedReads = new WeakMap<object, unknown>();
+const readAfterAuthVerification = <Data, Key extends QueryKey, PageParam>(queryFn: QueryFunction<Data, Key, PageParam>) => {
+  let wrapped = verifiedReads.get(queryFn) as typeof queryFn | undefined;
+  if (!wrapped) {
+    // `signal` читается только после отмены барьером: само чтение включает отмену запроса при размонтировании.
+    wrapped = (context) => readThroughAuthVerification(() => queryFn(context), () => context.signal.aborted);
+    verifiedReads.set(queryFn, wrapped);
+  }
+  return wrapped;
+};
+
+let authAwareQueryClientClass: typeof QueryClient | undefined;
+function getAuthAwareQueryClientClass(): typeof QueryClient {
+  authAwareQueryClientClass ??= class AuthAwareQueryClient extends QueryClient {
+    override defaultQueryOptions: QueryClient['defaultQueryOptions'] = (options) => {
+      const alreadyDefaulted = (options as { _defaulted?: boolean })._defaulted;
+      const defaulted = super.defaultQueryOptions(options);
+      if (!alreadyDefaulted && typeof defaulted.queryFn === 'function') {
+        defaulted.queryFn = readAfterAuthVerification(defaulted.queryFn);
+      }
+      return defaulted;
+    };
+  };
+  return authAwareQueryClientClass;
 }
 
 // A request owns its entire cache. Finite GC timers keep that cache (and the
@@ -107,7 +135,7 @@ export function createOptimizedQueryClient(
     setupQueryFocusManager();
   }
 
-  const Client = isWebServer ? getServerQueryClientClass() : QueryClient;
+  const Client = isWebServer ? getServerQueryClientClass() : getAuthAwareQueryClientClass();
   const client = new Client({
     defaultOptions: {
       ...defaultQueryOptions,

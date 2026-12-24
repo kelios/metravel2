@@ -76,8 +76,8 @@ jest.mock('@/api/quests', () => {
       }
       return task(mockServerRow);
     },
-    updateProgress: async (id: number, payload: any) => {
-      mockUpdateProgress(id, payload);
+    updateProgress: async (id: number, payload: any, scope: unknown, run: unknown) => {
+      mockUpdateProgress(id, payload, scope, run);
       if (!mockOnline) throw offline();
       const patchError = mockPatchError;
       if (patchError) {
@@ -90,8 +90,8 @@ jest.mock('@/api/quests', () => {
       if (mockResponseGate) await mockResponseGate;
       return row;
     },
-    deleteProgress: async (id: number) => {
-      mockDeleteProgress(id);
+    deleteProgress: async (id: number, scope: unknown) => {
+      mockDeleteProgress(id, scope);
       if (!mockOnline) throw offline();
       if (mockDeleteError) throw mockDeleteError;
       if (mockServerRow?.id !== id) throw new MockApiError(404, 'Not found');
@@ -232,7 +232,7 @@ describe('useQuestProgressSync — «Сбросить» без сети (#2043)'
     });
 
     expect(deletionPending).toBe(true);
-    expect(mockDeleteProgress).toHaveBeenCalledWith(42);
+    expect(mockDeleteProgress).toHaveBeenCalledWith(42, expect.objectContaining({ owner: expect.any(String), assertCurrent: expect.any(Function) }));
     expect(await readStoredList(QUEST_PROGRESS_DELETIONS_KEY)).toEqual([
       expect.objectContaining({ questId: QUEST, ownerId: OWNER, progressId: 42 }),
     ]);
@@ -262,7 +262,7 @@ describe('useQuestProgressSync — «Сбросить» без сети (#2043)'
     mockOnline = true;
     await wakeQueue();
 
-    expect(mockDeleteProgress).toHaveBeenLastCalledWith(42);
+    expect(mockDeleteProgress).toHaveBeenLastCalledWith(42, expect.objectContaining({ owner: expect.any(String), assertCurrent: expect.any(Function) }));
     expect(mockServerRow).toBeNull();
     expect(await readStoredList(QUEST_PROGRESS_DELETIONS_KEY)).toEqual([]);
   });
@@ -316,7 +316,7 @@ describe('useQuestProgressSync — «Сбросить» без сети (#2043)'
 
     const { result } = await mountSync();
 
-    expect(mockDeleteProgress).toHaveBeenCalledWith(42);
+    expect(mockDeleteProgress).toHaveBeenCalledWith(42, expect.objectContaining({ owner: expect.any(String), assertCurrent: expect.any(Function) }));
     expect(mockFetchQuestProgress).not.toHaveBeenCalled();
     expect(result.current.progressLoading).toBe(false);
     expect(result.current.progress).toBeNull();
@@ -383,7 +383,7 @@ describe('useQuestProgressSync — «Сбросить» без сети (#2043)'
     });
     await advance(2000);
     // Сервер записал PATCH, ответ ещё в сети — игрок жмёт «Сбросить».
-    expect(mockUpdateProgress).toHaveBeenCalledWith(42, expect.anything());
+    expect(mockUpdateProgress).toHaveBeenCalledWith(42, expect.anything(), expect.objectContaining({ owner: expect.any(String), assertCurrent: expect.any(Function) }), expect.objectContaining({ isCurrent: expect.any(Function), assertCurrent: expect.any(Function) }));
 
     await act(async () => {
       await result.current.resetProgress();
@@ -473,7 +473,7 @@ describe('useQuestProgressSync — «Сбросить» без сети (#2043)'
       deletionPending = await result.current.resetProgress();
     });
 
-    expect(mockDeleteProgress).toHaveBeenCalledWith(77);
+    expect(mockDeleteProgress).toHaveBeenCalledWith(77, expect.objectContaining({ owner: expect.any(String), assertCurrent: expect.any(Function) }));
     expect(deletionPending).toBe(false);
     expect(mockServerRow).toBeNull();
     expect(await readStoredList(QUEST_PROGRESS_DELETIONS_KEY)).toEqual([]);
@@ -500,3 +500,6 @@ describe('useQuestProgressSync — «Сбросить» без сети (#2043)'
     expect(await readStoredList(QUEST_PROGRESS_QUEUE_KEY)).toEqual([]);
   });
 });
+
+// An authenticated progress hook is bound to a verified store identity.
+beforeEach(() => useAuthStore.setState({ authReady: true, isAuthenticated: true, userId: '169' }))

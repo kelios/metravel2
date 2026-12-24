@@ -15,10 +15,11 @@ jest.mock('@/api/quests', () => ({
   deleteProgress: (...args: any[]) => mockDeleteProgress(...args),
 }))
 
-const mockAuthState = { isAuthenticated: true, userId: '169' }
+const mockAuthState = { authReady: true, isAuthenticated: true, userId: '169' }
 
 jest.mock('@/stores/authStore', () => ({
-  useAuthStore: { getState: () => mockAuthState },
+  getAuthSessionGeneration: () => 0,
+  useAuthStore: { getState: () => mockAuthState, subscribe: () => () => {} },
 }))
 
 jest.mock('@/api/activeQueryClient', () => ({ getActiveQueryClient: () => null }))
@@ -217,7 +218,7 @@ describe('копия сброшенного прохождения не воск
   it('отправка передаёт писателю поколение снапшота', async () => {
     await deliverOrEnqueueQuestProgress('ojcow-lokietek', offlineRun({ serverId: 100 }))
 
-    expect(mockWithQuestProgress.mock.calls[0][2]).toEqual({ lineageId: 100 })
+    expect(mockWithQuestProgress.mock.calls[0][2]).toEqual(expect.objectContaining({ lineageId: 100, scope: expect.objectContaining({ owner: '169' }) }))
   })
 
   it('проход очереди выбрасывает запись сброшенного прохождения и везёт остальные', async () => {
@@ -285,7 +286,7 @@ describe('намерение удалить строку при «Сбросит
     expect(storedDuringRequest).toEqual([
       expect.objectContaining({ questId: 'ojcow-lokietek', ownerId: '169', progressId: 42 }),
     ])
-    expect(mockDeleteProgress).toHaveBeenCalledWith(42)
+    expect(mockDeleteProgress).toHaveBeenCalledWith(42, expect.objectContaining({ owner: expect.any(String), assertCurrent: expect.any(Function) }))
     expect(await readStoredDeletions()).toEqual([])
   })
 
@@ -300,7 +301,7 @@ describe('намерение удалить строку при «Сбросит
     await flushQuestProgressQueue()
 
     expect(mockDeleteProgress).toHaveBeenCalledTimes(2)
-    expect(mockDeleteProgress).toHaveBeenLastCalledWith(42)
+    expect(mockDeleteProgress).toHaveBeenLastCalledWith(42, expect.objectContaining({ owner: expect.any(String), assertCurrent: expect.any(Function) }))
     expect(await readStoredDeletions()).toEqual([])
   })
 
@@ -483,14 +484,15 @@ describe('подтверждённая доставка очереди дохо�
     await flushQuestProgressQueue()
     expect(written).toEqual([['ojcow-lokietek', 77]])
 
-    // Сервер подтвердил запись, когда за телефоном уже другой игрок.
+    // Другой игрок вошёл до PATCH; старый writer прекращается до запроса.
     await enqueueQuestProgress('krakow-smok', offlineRun())
     mockWithQuestProgress.mockImplementationOnce(async (_questId: string, task: any) => {
       mockAuthState.userId = '170'
       return task(serverRow)
     })
     await flushQuestProgressQueue()
-    expect(mockUpdateProgress).toHaveBeenCalledTimes(2)
+    expect(mockUpdateProgress).toHaveBeenCalledTimes(1)
+    expect((await readStoredQueue()).some(entry => entry.questId === 'krakow-smok' && entry.ownerId === '169')).toBe(true)
     expect(written).toHaveLength(1)
 
     mockAuthState.userId = '169'

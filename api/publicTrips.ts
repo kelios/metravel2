@@ -423,7 +423,7 @@ export async function fetchPublicTrips(
   try {
     // С сессией (#2134): бэк исключает поездки заблокированных организаторов только
     // для вошедшего (`trips/views.py:1539`); 401 apiClient сам повторяет без токена.
-    const res = await apiClient.get<Paginated<PublicTripDto>>(
+    const res = await apiClient.getPublicCatalog<Paginated<PublicTripDto>>(
       `/public-trips/${buildCatalogQuery(filters)}`,
     );
     return unwrap(res).map(mapTrip).filter((t) => matchesFilters(t, filters));

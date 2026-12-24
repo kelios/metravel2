@@ -1208,6 +1208,7 @@ test.each([null, '2'] as const)('#5357 web no metadata: actual private principal
   const { isAuthTransitionBlocked } = require('@/utils/authTransition') as typeof import('@/utils/authTransition');
   const { catalogMarkerViewerKey, PENDING_MARKER_VIEWER } = require('@/hooks/map/useCatalogMarkerViewer') as typeof import('@/hooks/map/useCatalogMarkerViewer');
   Object.defineProperty(Platform, 'OS', { configurable: true, value: 'web' });
+  document.cookie = 'csrftoken=fixture; path=/';
   getStorageBatch.mockResolvedValue({});
   fetchAuthSessionIdentityApi.mockResolvedValue(actual);
   await useAuthStore.getState().checkAuthentication();
@@ -1216,4 +1217,185 @@ test.each([null, '2'] as const)('#5357 web no metadata: actual private principal
   expect(useAuthStore.getState()).toMatchObject({ authReady:true, isAuthenticated:false, userId:null });
   expect(isAuthTransitionBlocked()).toBe(actual !== null);
   expect(catalogMarkerViewerKey()).toBe(actual === null ? 'guest' : PENDING_MARKER_VIEWER);
+});
+
+describe('#5435 web guest without any session evidence', () => {
+  const { beginAuthPublication, getAuthTransitionRevision, holdAuthCredentialWrite, isAuthTransitionBlocked } =
+    require('@/utils/authTransition') as typeof import('@/utils/authTransition');
+  const dropCsrf = () => { document.cookie = 'csrftoken=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT'; };
+
+  beforeEach(() => {
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: 'web' });
+    dropCsrf();
+    getStorageBatch.mockResolvedValue({});
+    fetchAuthSessionIdentityApi.mockResolvedValue(null);
+  });
+  afterEach(dropCsrf);
+
+  test('settles without a session probe and without invalidating reads already in flight', async () => {
+    const revision = getAuthTransitionRevision();
+    await useAuthStore.getState().checkAuthentication();
+    expect(fetchAuthSessionIdentityApi).not.toHaveBeenCalled();
+    expect(getAuthTransitionRevision()).toBe(revision);
+    expect(useAuthStore.getState()).toMatchObject({ authReady: true, isAuthenticated: false, userId: null });
+  });
+
+  // Соседняя вкладка сменила вход: проверка находит другого владельца, и чтение прежнего ему не отдаётся.
+  test.each([
+    ['another owner', '1', false, '2', 1],
+    ['another owner after a sign-out', '1', true, '2', 1],
+    ['the same owner', '1', false, '1', 2],
+    ['the first owner after a cold start', null, false, '1', 2],
+  ])('a dropped read after a check that found %s', async (_name, before, signsOut, after, calls) => {
+    document.cookie = 'csrftoken=fixture; path=/';
+    const { authTransitionAbort, readThroughAuthVerification } =
+      require('@/utils/authTransition') as typeof import('@/utils/authTransition');
+    useAuthStore.setState({ isAuthenticated: Boolean(before), userId: before });
+    getStorageBatch.mockResolvedValue({ userId: after });
+    fetchAuthSessionIdentityApi.mockResolvedValue(after);
+    fetchUserProfile.mockResolvedValue({ id: Number(after) });
+    let drop = () => undefined as void;
+    const read = jest.fn().mockResolvedValue('answer').mockImplementationOnce(
+      () => new Promise((_resolve, reject) => { drop = () => reject(authTransitionAbort()); }));
+    const outcome = readThroughAuthVerification(read).catch(() => 'canceled');
+    if (signsOut) useAuthStore.getState().invalidateAuthState();
+    const check = useAuthStore.getState().checkAuthentication();
+    drop();
+    await check;
+    expect(useAuthStore.getState().userId).toBe(after);
+    expect(await outcome).toBe(calls === 1 ? 'canceled' : 'answer');
+    expect(read).toHaveBeenCalledTimes(calls);
+  });
+
+  test('stored owner metadata still requires the private proof', async () => {
+    getStorageBatch.mockResolvedValue({ userId: '1' });
+    await useAuthStore.getState().checkAuthentication();
+    expect(fetchAuthSessionIdentityApi).toHaveBeenCalledTimes(1);
+  });
+
+  test('a session that appears while storage is read is verified, never published as a guest', async () => {
+    getStorageBatch.mockImplementationOnce(async () => {
+      document.cookie = 'csrftoken=fixture; path=/';
+      return {};
+    });
+    fetchAuthSessionIdentityApi.mockResolvedValue('2');
+    await useAuthStore.getState().checkAuthentication();
+    expect(fetchAuthSessionIdentityApi).toHaveBeenCalledTimes(1);
+    expect(isAuthTransitionBlocked()).toBe(true);
+  });
+
+  test('a sign-in started while storage is read is neither refused nor overwritten', async () => {
+    let releaseStorage: (value: Record<string, never>) => void = () => undefined;
+    getStorageBatch.mockImplementationOnce(() => new Promise((resolve) => { releaseStorage = resolve; }));
+    const check = useAuthStore.getState().checkAuthentication();
+    const lease = beginAuthPublication();
+    expect(lease).not.toBeNull();
+    useAuthStore.setState({ isAuthenticated: true, userId: '7', authReady: true });
+    document.cookie = 'csrftoken=fixture; path=/';
+    fetchAuthSessionIdentityApi.mockResolvedValue('7');
+    getStorageBatch.mockResolvedValue({ userId: '7' });
+    releaseStorage({});
+    lease?.finish(true);
+    await check;
+    expect(useAuthStore.getState()).toMatchObject({ isAuthenticated: true, userId: '7' });
+  });
+
+  test('an uncertain credential write cannot be reopened by the shortcut', async () => {
+    holdAuthCredentialWrite()(false);
+    await useAuthStore.getState().checkAuthentication();
+    expect(fetchAuthSessionIdentityApi).toHaveBeenCalledTimes(1);
+  });
+
+  test('a failed storage read falls back to the full check', async () => {
+    getStorageBatch.mockRejectedValueOnce(new Error('storage fixture'));
+    await useAuthStore.getState().checkAuthentication();
+    expect(fetchAuthSessionIdentityApi).toHaveBeenCalledTimes(1);
+  });
+});
+
+
+describe('#5436 background identity recovery', () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: 'web' });
+    document.cookie = 'csrftoken=fixture; path=/';
+    getStorageBatch.mockResolvedValue({ userId: '5', userName: 'Fixture' });
+    const { resetAuthTransitionForTests } = require('@/utils/authTransition');
+    resetAuthTransitionForTests();
+  });
+  afterEach(() => {
+    jest.clearAllTimers();
+    jest.useRealTimers();
+    document.cookie = 'csrftoken=; Max-Age=0; path=/';
+  });
+
+  it('keeps metadata and commands closed after unavailable proof, then restores without reload on the scheduled retry', async () => {
+    const { canReadPublicAsGuest, isAuthTransitionBlocked } = require('@/utils/authTransition');
+    fetchAuthSessionIdentityApi.mockRejectedValueOnce(new Error('503 fixture')).mockResolvedValue('5');
+    fetchUserProfile.mockResolvedValue({ id: 5, first_name: 'Fixture' });
+    await useAuthStore.getState().checkAuthentication();
+    expect(useAuthStore.getState()).toMatchObject({ authReady: true, isAuthenticated: false, userId: null });
+    expect(isAuthTransitionBlocked()).toBe(true);
+    expect(canReadPublicAsGuest()).toBe(true);
+    expect(removeStorageBatch).not.toHaveBeenCalled();
+    await jest.advanceTimersByTimeAsync(60_000);
+    expect(fetchAuthSessionIdentityApi).toHaveBeenCalledTimes(2);
+    expect(useAuthStore.getState()).toMatchObject({ authReady: true, isAuthenticated: true, userId: '5' });
+    expect(isAuthTransitionBlocked()).toBe(false);
+    expect(canReadPublicAsGuest()).toBe(false);
+  });
+
+  it('removes shared guest catalogues and projections before publishing the verified owner', async () => {
+    const { QueryClient, QueryObserver } = require('@tanstack/react-query');
+    const { setActiveQueryClient } = require('@/api/activeQueryClient');
+    const { queryKeys } = require('@/api/queryKeys');
+    const { resetAuthStoreForTests } = require('@/stores/authStore');
+    resetAuthStoreForTests();
+    useAuthStore.setState({ isAuthenticated: false, userId: null, authReady: false });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+    setActiveQueryClient(client);
+    const key = queryKeys.publicTrips({});
+    const scope = queryKeys.placesCatalogScope({ lang: 'ru' });
+    const blockedGuest = [{ id: 'guest-blocked-organizer' }];
+    fetchAuthSessionIdentityApi.mockRejectedValueOnce(new Error('503 fixture')).mockResolvedValue('5');
+    fetchUserProfile.mockResolvedValue({ id: 5, first_name: 'Fixture' });
+    await useAuthStore.getState().checkAuthentication();
+    client.setQueryData(key, blockedGuest);
+    client.setQueryData(scope, { count: 99 });
+    const read = jest.fn().mockResolvedValue([{ id: 'authenticated-allowed-only' }]);
+    const observer = new QueryObserver(client, { queryKey: key, queryFn: read, staleTime: Infinity });
+    const unsubscribe = observer.subscribe(() => undefined);
+    const firstVerifiedData: unknown[] = [];
+    const stopObservation = useAuthStore.subscribe((next: any) => {
+      if (next.isAuthenticated) firstVerifiedData.push([client.getQueryData(key), client.getQueryData(scope)]);
+    });
+    try {
+      await useAuthStore.getState().checkAuthentication();
+      await jest.advanceTimersByTimeAsync(0);
+      expect(firstVerifiedData[0]).toEqual([undefined, undefined]);
+      expect(read).toHaveBeenCalledTimes(1);
+      expect(client.getQueryData(key)).toEqual([{ id: 'authenticated-allowed-only' }]);
+    } finally { stopObservation(); unsubscribe(); client.clear(); setActiveQueryClient(null); }
+  });
+
+  it('reports persistent native credential storage outage once across background retries', async () => {
+    const { isAuthTransitionBlocked } = require('@/utils/authTransition');
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: 'ios' });
+    getSecureItem.mockRejectedValue(new Error('native credential storage unavailable'));
+    await useAuthStore.getState().checkAuthentication();
+    await jest.advanceTimersByTimeAsync(6_000);
+    expect(readSecureItem).toHaveBeenCalledTimes(3);
+    expect(showToast).toHaveBeenCalledTimes(1);
+    expect(isAuthTransitionBlocked()).toBe(true);
+    expect(useAuthStore.getState()).toMatchObject({ isAuthenticated: false, userId: null });
+  });
+
+  it('does not let a scheduled retry resurrect an owner after another auth epoch', async () => {
+    fetchAuthSessionIdentityApi.mockRejectedValueOnce(new Error('503 fixture')).mockResolvedValue('5');
+    await useAuthStore.getState().checkAuthentication();
+    useAuthStore.getState().invalidateAuthState();
+    await jest.advanceTimersByTimeAsync(60_000);
+    expect(fetchAuthSessionIdentityApi).toHaveBeenCalledTimes(1);
+    expect(useAuthStore.getState().isAuthenticated).toBe(false);
+  });
 });

@@ -17,7 +17,8 @@ import { useQuestProgressSync } from '@/hooks/useQuestsApi'
 import { __resetQuestProgressQueue } from '@/utils/questProgressQueue'
 
 jest.mock('@/stores/authStore', () => ({
-  useAuthStore: { getState: () => ({ userId: 'A', isAuthenticated: true }) },
+  getAuthSessionGeneration: () => 0,
+  useAuthStore: { subscribe: () => () => {}, getState: () => ({ authReady: true, userId: 'A', isAuthenticated: true }) },
 }))
 jest.mock('@/hooks/useNetworkStatus', () => ({ useNetworkStatus: () => ({ isConnected: true }) }))
 jest.mock('@/api/quests', () => ({
@@ -99,7 +100,7 @@ describe('«Сбросить» обновляет число прохожден�
     })
 
     expect(deletionPending).toBe(false)
-    expect(deleteProgress).toHaveBeenCalledWith(42)
+    expect(deleteProgress).toHaveBeenCalledWith(42, expect.objectContaining({ owner: 'A' }))
     await waitFor(() => expect(result.current.completion.completionsCount).toBe(0))
     expect(result.current.completion.isCompletedByMe).toBe(false)
     expect(fetchQuestByQuestId).toHaveBeenCalledTimes(2)

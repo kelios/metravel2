@@ -138,8 +138,7 @@ describe('useGuestQuestFlow migration after login', () => {
           answers: { 'step-1': 'дракон', 'step-2': '7' },
           skipped: { 'step-far': true },
           early_finish: true,
-        }),
-      )
+        }), expect.objectContaining({ owner: expect.any(String), assertCurrent: expect.any(Function) }), expect.objectContaining({ isCurrent: expect.any(Function), assertCurrent: expect.any(Function) }))
     })
 
     await waitFor(async () => {
@@ -189,8 +188,7 @@ describe('useGuestQuestFlow migration after login', () => {
           answers: { 'step-1': 'дракон', 'step-2': '7', 'step-3': 'z' },
           attempts: { 'step-1': 1, 'step-2': 2 },
           unlocked_index: 3,
-        }),
-      )
+        }), expect.objectContaining({ owner: expect.any(String), assertCurrent: expect.any(Function) }), expect.objectContaining({ isCurrent: expect.any(Function), assertCurrent: expect.any(Function) }))
     })
 
     await waitFor(async () => {
@@ -271,7 +269,7 @@ describe('useGuestQuestFlow migration after login', () => {
         }),
       )
 
-      await waitFor(() => expect(mockDeleteProgress).toHaveBeenCalledWith(42))
+      await waitFor(() => expect(mockDeleteProgress).toHaveBeenCalledWith(42, expect.objectContaining({ owner: expect.any(String), assertCurrent: expect.any(Function) })))
       await act(async () => {
         await new Promise((resolve) => setTimeout(resolve, 0))
       })
@@ -336,8 +334,7 @@ describe('useGuestQuestFlow migration after login', () => {
 
       expect(mockedApi.updateProgress).toHaveBeenCalledWith(
         42,
-        expect.objectContaining({ answers: { 'step-1': 'дракон' } }),
-      )
+        expect.objectContaining({ answers: { 'step-1': 'дракон' } }), expect.objectContaining({ owner: expect.any(String), assertCurrent: expect.any(Function) }), expect.objectContaining({ isCurrent: expect.any(Function), assertCurrent: expect.any(Function) }))
       expect(await loadGuestQuestProgress('krakow-dragon')).toBeNull()
     } finally {
       __resetQuestProgressQueue()
@@ -515,3 +512,6 @@ describe('useGuestQuestFlow reset (#2047)', () => {
     expect(mockedApi.updateProgress).not.toHaveBeenCalled()
   })
 })
+
+// An authenticated progress hook is bound to a verified store identity.
+beforeEach(() => useAuthStore.setState({ authReady: true, isAuthenticated: true, userId: '169' }))

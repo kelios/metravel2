@@ -81,10 +81,9 @@ describe('getTravelDetailsSeoViewModel', () => {
     expect(seo.canonicalUrl).toBe('https://metravel.by/travels/minsk-fixture');
     expect(travel.description).toBe(raw.description);
     const { extractTravelDetailContentFields } = require('@/scripts/lib/travelDetail');
-    expect(extractTravelDetailContentFields({ ...raw, trip_date: '2026-03-14', monthName: 'Март' })).toMatchObject({
-      trip_date: '2026-03-14',
-      monthName: 'Март',
-    });
+    const projected = extractTravelDetailContentFields({ ...raw, trip_date: '2026-03-14', monthName: 'Март' });
+    expect(projected).toMatchObject({ monthName: 'Март' });
+    expect(projected).not.toHaveProperty('trip_date');
     expect(extractTravelDetailContentFields({ trip_date: '2026-03-14T06:00:00Z' }).trip_date).toBeUndefined();
   });
 

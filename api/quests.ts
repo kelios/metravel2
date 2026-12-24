@@ -11,6 +11,9 @@ import { retry } from '@/utils/retry';
 import { isUsableRouteSegment } from '@/utils/routePaths';
 import { QUEST_POPULARITY_SORT, selectPopularQuests } from '@/utils/questPopularity';
 import { QuestProgressLineageMismatch } from '@/utils/questProgressMerge';
+import { expectedOwnerHeaders, isExpectedOwnerMismatch } from '@/api/expectedOwnerRequest';
+import { captureCurrentQuestProgressScope, rejectQuestProgressScope, type QuestProgressScope } from '@/utils/questProgressScope';
+import { QuestProgressResetRetired, type QuestProgressRunLease } from '@/utils/questProgressResetLease';
 import {
     readCachedQuestBundle,
     writeCachedQuestBundle,
@@ -19,6 +22,7 @@ import {
 } from '@/api/questBundleCache';
 import { getActiveQueryClient } from '@/api/activeQueryClient';
 import { queryKeys } from '@/api/queryKeys';
+import { isAuthTransitionAbort } from '@/utils/authTransition';
 import { getQuestContentLocale, withQuestLang } from '@/api/questContentLocale';
 import { buildQuestCityLandingGroups, normalizeQuestCityLegacyIds } from '@/utils/questCityAlias';
 import {
@@ -181,6 +185,8 @@ export async function fetchQuestReviews(questId: string): Promise<QuestReview[]>
         // с `name = 'TimeoutError'` и без статуса (`utils/fetchWithTimeout.ts`),
         // и оба когда-то читались как «у квеста нет отзывов» (#1486).
         if (err instanceof ApiError && err.status === 404) return [];
+        // Отмена проверкой сессии — не «отзывов нет»: чтение повторит `readThroughAuthVerification` (#5435).
+        if (isAuthTransitionAbort(err)) throw err;
         if (err instanceof Error && err.name === 'AbortError') return [];
         throw err;
     }
@@ -455,8 +461,27 @@ export async function fetchQuestById(
 // ---- Прогресс ----
 
 /** Получить все прогрессы текущего пользователя */
-export async function fetchAllProgress(): Promise<ApiQuestProgress[]> {
-    return apiClient.get<ApiQuestProgress[]>('/quest-progress/');
+const questProgressRequestOptions = (scope: QuestProgressScope, run?: QuestProgressRunLease) => ({
+    beforeFetch: () => { scope.assertCurrent(); run?.assertCurrent(); },
+    scopedMutation: true as const,
+    headers: expectedOwnerHeaders(scope.owner),
+    cache: 'no-store' as const,
+});
+
+// Check the lifetime on both outcomes: an obsolete 404 must not be interpreted
+// as the current owner's missing row, nor a 400 as permission to retry.
+async function inProgressScope<T>(scope: QuestProgressScope, request: () => Promise<T>): Promise<T> {
+    scope.assertCurrent();
+    try { const response = await request(); scope.assertCurrent(); return response; }
+    catch (error) {
+        if (isExpectedOwnerMismatch(error)) { rejectQuestProgressScope(scope); throw error; }
+        scope.assertCurrent();
+        throw error;
+    }
+}
+
+export async function fetchAllProgress(scope = captureCurrentQuestProgressScope()): Promise<ApiQuestProgress[]> {
+    return inProgressScope(scope, () => apiClient.get<ApiQuestProgress[]>('/quest-progress/', undefined, questProgressRequestOptions(scope)));
 }
 
 /**
@@ -478,10 +503,10 @@ const isUnpublishedQuestNotFound = (err: ApiError): boolean => {
  * должно оставлять строку прохождения: до #1803 каждый просмотр создавал
  * пустую запись, и восьмая часть «стартов» на проде оказалась просмотрами.
  */
-export async function fetchQuestProgress(questId: string): Promise<ApiQuestProgress | null> {
+export async function fetchQuestProgress(questId: string, scope = captureCurrentQuestProgressScope()): Promise<ApiQuestProgress | null> {
     assertUsableQuestId(questId, 'fetchQuestProgress');
     try {
-        return await apiClient.get<ApiQuestProgress>(`/quest-progress/quest/${questId}/`);
+        return await inProgressScope(scope, () => apiClient.get<ApiQuestProgress>(`/quest-progress/quest/${questId}/`, undefined, questProgressRequestOptions(scope)));
     } catch (err: unknown) {
         if (err instanceof ApiError && err.status === 404 && !isUnpublishedQuestNotFound(err)) return null;
         throw err;
@@ -510,16 +535,17 @@ const questProgressWriters = new Map<string, Promise<unknown>>();
 
 const ignoreResult = (): void => undefined;
 
-const readOrCreateProgress = async (questId: string, lineageId: number): Promise<ApiQuestProgress> => {
-    const existing = await fetchQuestProgress(questId);
+const readOrCreateProgress = async (questId: string, lineageId: number, scope: QuestProgressScope, run?: QuestProgressRunLease): Promise<{ row: ApiQuestProgress; created: boolean }> => {
+    const existing = await fetchQuestProgress(questId, scope);
     // Снапшот, согласованный со строкой, ложится только в неё: создать строку
     // под него значит отменить чужой сброс (#2033). Проверка стоит до POST —
     // внутри задачи строка была бы уже создана.
     if (lineageId > 0) {
-        if (existing?.id === lineageId) return existing;
+        if (existing?.id === lineageId) return { row: existing, created: false };
         throw new QuestProgressLineageMismatch(questId, lineageId, existing);
     }
-    if (existing) return existing;
+    if (existing) return { row: existing, created: false };
+    run?.assertCurrent();
     // Создание требует ЧИСЛОВОГО id квеста. Экран квеста уже держит бандл в
     // React Query под тем же ключом (`hooks/questBundleQuery.ts`), поэтому
     // сначала берём id оттуда: сырой GET тянул весь бандл (интро, все шаги и
@@ -533,18 +559,17 @@ const readOrCreateProgress = async (questId: string, lineageId: number): Promise
         .map(([, bundle]) => bundle?.id)
         .find((id): id is number => typeof id === 'number');
     const questNumericId = cachedNumericId
-        ?? (await apiClient.get<{ id: number }>(withQuestLang(`/quests/by-quest-id/${questId}/`, getQuestContentLocale()), undefined, { cache: 'no-store' })).id;
+        ?? (await inProgressScope(scope, () => apiClient.get<{ id: number }>(withQuestLang(`/quests/by-quest-id/${questId}/`, getQuestContentLocale()), undefined, { cache: 'no-store' }))).id;
     try {
-        return await apiClient.post<ApiQuestProgress>('/quest-progress/', {
-            quest: questNumericId,
-        });
+        run?.assertCurrent();
+        return { row: await createProgress({ quest: questNumericId }, scope, run), created: true };
     } catch (err: unknown) {
         const status = err instanceof ApiError ? err.status : undefined;
-        if (status === undefined || !PROGRESS_DUPLICATE_STATUSES.has(status)) throw err;
+        if (isExpectedOwnerMismatch(err) || status === undefined || !PROGRESS_DUPLICATE_STATUSES.has(status)) throw err;
         // Гонку мог выиграть не наш поток, а второе устройство или прошлый
         // запуск: запись уже создана — читаем её и продолжаем слияние.
-        const created = await fetchQuestProgress(questId);
-        if (created) return created;
+        const created = await fetchQuestProgress(questId, scope);
+        if (created) return { row: created, created: false };
         throw err;
     }
 };
@@ -564,17 +589,43 @@ const readOrCreateProgress = async (questId: string, lineageId: number): Promise
 export async function withQuestProgress<T>(
     questId: string,
     task: (progress: ApiQuestProgress) => Promise<T>,
-    options: { lineageId?: number } = {},
+    options: { lineageId?: number; scope?: QuestProgressScope; run?: QuestProgressRunLease; cleanupRetired?: (rowId: number) => Promise<void> } = {},
 ): Promise<T> {
     assertUsableQuestId(questId, 'withQuestProgress');
-    const previous = questProgressWriters.get(questId);
+    const scope = options.scope ?? captureCurrentQuestProgressScope();
+    scope.assertCurrent();
+    const writerKey = JSON.stringify([scope.owner, questId]);
+    const previous = questProgressWriters.get(writerKey);
     // Падение предыдущего писателя очередь не рвёт: следующий делает своё чтение.
     const slot = previous ? previous.then(ignoreResult, ignoreResult) : Promise.resolve();
-    const run = slot.then(async () => task(await readOrCreateProgress(questId, options.lineageId ?? 0)));
+    const run = slot.then(async () => inProgressScope(scope, async () => {
+        const lease = options.run;
+        lease?.assertCurrent();
+        const { row, created } = await readOrCreateProgress(questId, options.lineageId ?? 0, scope, lease);
+        scope.assertCurrent();
+        // If a POST crossed reset, retire only this exact newly created row;
+        // never guess that a later/foreign generation should be deleted.
+        async function verifyRun(wrote = false) {
+            if (!lease || lease.isCurrent()) return;
+            if (created || wrote || lease.resetRowId() === row.id) await options.cleanupRetired?.(row.id);
+            throw new QuestProgressResetRetired();
+        }
+        await verifyRun();
+        let result: T;
+        try {
+            lease?.assertCurrent();
+            result = await task(row);
+        } catch (error) {
+            await verifyRun();
+            throw error;
+        }
+        await verifyRun(true);
+        return result;
+    }));
     const tail: Promise<unknown> = run.then(ignoreResult, ignoreResult).then(() => {
-        if (questProgressWriters.get(questId) === tail) questProgressWriters.delete(questId);
+        if (questProgressWriters.get(writerKey) === tail) questProgressWriters.delete(writerKey);
     });
-    questProgressWriters.set(questId, tail);
+    questProgressWriters.set(writerKey, tail);
     return run;
 }
 
@@ -586,38 +637,40 @@ export async function withQuestProgress<T>(
  * Идёт через ту же очередь: POST на `/quest-progress/` не идемпотентен, и
  * второй создатель получает ошибку.
  */
-export async function fetchOrCreateProgress(questId: string): Promise<ApiQuestProgress> {
-    return withQuestProgress(questId, async (progress) => progress);
+export async function fetchOrCreateProgress(questId: string, scope = captureCurrentQuestProgressScope()): Promise<ApiQuestProgress> {
+    return withQuestProgress(questId, async (progress) => progress, { scope });
 }
 
 /** Создать прогресс */
-export async function createProgress(data: ApiQuestProgressCreate): Promise<ApiQuestProgress> {
-    return apiClient.post<ApiQuestProgress>('/quest-progress/', data);
+export async function createProgress(data: ApiQuestProgressCreate, scope = captureCurrentQuestProgressScope(), run?: QuestProgressRunLease): Promise<ApiQuestProgress> {
+    return inProgressScope(scope, () => apiClient.post<ApiQuestProgress>('/quest-progress/', data, undefined, questProgressRequestOptions(scope, run)));
 }
 
 /** Обновить прогресс (PATCH) */
 export async function updateProgress(
     id: number,
-    data: Partial<ApiQuestProgressCreate>
+    data: Partial<ApiQuestProgressCreate>,
+    scope = captureCurrentQuestProgressScope(),
+    run?: QuestProgressRunLease,
 ): Promise<ApiQuestProgress> {
     const path = `/quest-progress/${id}/`;
     let saved: ApiQuestProgress;
     try {
-        saved = await apiClient.patch<ApiQuestProgress>(path, data);
+        saved = await inProgressScope(scope, () => apiClient.patch<ApiQuestProgress>(path, data, undefined, questProgressRequestOptions(scope, run)));
     } catch (error) {
         // A rejected finish must not keep an otherwise valid snapshot in the
         // offline retry loop. Persist the answers, skips and route cursor. The
         // same writer handles guest migration, queue delivery and live saves.
         if (!data.completed || !(error instanceof ApiError) || error.status !== 400 ||
             !error.data || typeof error.data !== 'object' || !('completed' in error.data)) throw error;
-        saved = await apiClient.patch<ApiQuestProgress>(path, { ...data, completed: false });
+        saved = await inProgressScope(scope, () => apiClient.patch<ApiQuestProgress>(path, { ...data, completed: false }, undefined, questProgressRequestOptions(scope, run)));
     }
     return data.completed && saved.completed !== true ? { ...saved, completionRejected: true } : saved;
 }
 
 /** Удалить прогресс */
-export async function deleteProgress(id: number): Promise<void> {
-    return apiClient.delete<void>(`/quest-progress/${id}/`);
+export async function deleteProgress(id: number, scope = captureCurrentQuestProgressScope()): Promise<void> {
+    return inProgressScope(scope, () => apiClient.delete<void>(`/quest-progress/${id}/`, undefined, questProgressRequestOptions(scope)));
 }
 
 // ===================== ТЕЛЕМЕТРИЯ ПОПЫТОК ОТВЕТА (#1275/#1276) =====================

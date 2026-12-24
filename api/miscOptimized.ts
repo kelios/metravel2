@@ -1,5 +1,6 @@
 import { fetchAllCountries, fetchFilters, fetchFiltersCountry } from '@/api/misc';
 import { getActiveLocale, resolveSupportedLocale } from '@/i18n';
+import { readThroughAuthVerification } from '@/utils/authTransition';
 import type { FilterCountryOption, FilterDictionaries, Filters } from '@/types/types';
 import { DictionaryRequestCache, type DictionaryLoadOptions } from './dictionaryRequestCache';
 
@@ -21,7 +22,8 @@ export const fetchFiltersOptimized = (
   return dictionaryCache.loadFilters(
     lang,
     ({ forceRefresh }) =>
-      fetchFilters({ lang, throwOnError: true, ...(forceRefresh ? { forceRefresh: true } : null) }),
+      readThroughAuthVerification(() =>
+        fetchFilters({ lang, throwOnError: true, ...(forceRefresh ? { forceRefresh: true } : null) })),
     options,
   );
 };
@@ -36,7 +38,7 @@ export const fetchFiltersCountryOptimized = (
 ): Promise<FilterCountryOption[]> =>
   dictionaryCache.loadCountries(
     'search',
-    () => fetchFiltersCountry({ throwOnError: true }),
+    () => readThroughAuthVerification(() => fetchFiltersCountry({ throwOnError: true })),
     options,
   );
 
@@ -47,7 +49,11 @@ export const fetchFiltersCountryOptimized = (
 export const fetchAllCountriesOptimized = (
   options?: { signal?: AbortSignal },
 ): Promise<FilterCountryOption[]> =>
-  dictionaryCache.loadCountries('all', () => fetchAllCountries({ throwOnError: true }), options);
+  dictionaryCache.loadCountries(
+    'all',
+    () => readThroughAuthVerification(() => fetchAllCountries({ throwOnError: true })),
+    options,
+  );
 
 /** Фильтры вместе со странами поиска — один вызов для каталога и рулетки. */
 export const fetchAllFiltersOptimized = (options?: { signal?: AbortSignal; lang?: string }): Promise<Filters> => {

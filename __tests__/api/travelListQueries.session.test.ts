@@ -15,7 +15,7 @@ let mockBlocked = false;
 let mockAuthReady = true;
 jest.mock('@/stores/authStore', () => ({ getAuthSessionGeneration: () => mockGeneration, useAuthStore: { getState: () => ({ isAuthenticated: mockAuthenticated, authReady: mockAuthReady, userId: mockOwner }) } }));
 jest.mock('@/utils/authTokenStore', () => ({ getSessionWriteMark: () => mockMark, subscribeSessionWriteMark: () => () => {} }));
-jest.mock('@/utils/authTransition', () => ({ getAuthTransitionRevision: () => mockTransition, isAuthTransitionBlocked: () => mockBlocked, subscribeAuthTransition: () => () => {}, authTransitionAbort: () => Object.assign(new Error('Authentication changed'), { name: 'AbortError' }) }));
+jest.mock('@/utils/authTransition', () => ({ ...jest.requireActual<typeof import('@/utils/authTransition')>('@/utils/authTransition'), getAuthTransitionRevision: () => mockTransition, isAuthTransitionBlocked: () => mockBlocked, subscribeAuthTransition: () => () => {}, authTransitionAbort: () => Object.assign(new Error('Authentication changed'), { name: 'AbortError' }) }));
 jest.mock('@/utils/fetchWithTimeout', () => ({ fetchWithTimeout: jest.fn() }));
 jest.mock('@/utils/secureStorage', () => ({ getSecureItem: jest.fn() }));
 jest.mock('@/utils/safeJsonParse', () => ({ safeJsonParse: jest.fn() }));

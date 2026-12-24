@@ -155,7 +155,7 @@ describe('#1829 владелец в ключах кэша', () => {
 
   it('образцовые личные ключи различают пользователей', () => {
     expect(queryKeys.favorites('A')).not.toEqual(queryKeys.favorites('B'))
-    expect(queryKeys.questUserReview('A', 1)).not.toEqual(queryKeys.questUserReview('B', 1))
+    expect(queryKeys.questUserReview('A', 1, 'a-session')).not.toEqual(queryKeys.questUserReview('B', 1, 'b-session'))
     expect(queryKeys.messagesUnreadCount('A')).not.toEqual(queryKeys.messagesUnreadCount('B'))
   })
 
@@ -326,6 +326,30 @@ describe('#2697 achievement locale keeps identity and privacy boundaries', () =>
       await dropQueryCacheForIdentityChange(client, () => true)
 
       expect(keys.map((key) => client.getQueryData(key))).toEqual(keys.map(() => undefined))
+    } finally {
+      client.clear()
+    }
+  })
+
+  it('drops viewer-authorized trip dates across identity changes and never persists detail queries', async () => {
+    const client = new QueryClient()
+    const keys = [queryKeys.travel(620), queryKeys.travel('author-trip-date')]
+    try {
+      for (const key of keys) {
+        client.setQueryData(key, { trip_date: '2026-03-14', name: 'Author article' })
+        expect(shouldPersistQuery({ queryKey: key, state: { status: 'success' } } as unknown as Query)).toBe(false)
+      }
+      let releaseCredentials!: () => void
+      const credentials = new Promise<void>(resolve => { releaseCredentials = resolve })
+      const dropped = dropQueryCacheForIdentityChange(client, () => true, credentials)
+      expect(keys.map(key => client.getQueryData(key))).toEqual([undefined, undefined])
+      // A late old-session data result must also be retired after the barrier.
+      client.setQueryData(keys[0], { trip_date: '2026-03-14' })
+      releaseCredentials()
+      await dropped
+      expect(keys.map(key => client.getQueryData(key))).toEqual([undefined, undefined])
+      client.setQueryData(keys[0], { name: 'New viewer article' })
+      expect(client.getQueryData(keys[0])).not.toHaveProperty('trip_date')
     } finally {
       client.clear()
     }

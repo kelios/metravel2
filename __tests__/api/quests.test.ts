@@ -1,3 +1,4 @@
+import { useAuthStore } from '@/stores/authStore';
 import { QueryClient } from '@tanstack/react-query';
 
 import { apiClient, ApiError } from '@/api/client';
@@ -92,6 +93,7 @@ const MOCK_PROGRESS = {
 
 describe('api/quests', () => {
   beforeEach(() => {
+    useAuthStore.setState({ authReady: true, isAuthenticated: true, userId: '169' });
     jest.clearAllMocks();
     // `clearAllMocks` НЕ сливает очередь `mockResolvedValueOnce`, а `resetMocks`
     // в jest.config.js выключен: непотреблённое значение утекало в следующий
@@ -543,7 +545,7 @@ describe('api/quests', () => {
     it('calls GET /quest-progress/', async () => {
       mockedGet.mockResolvedValueOnce([MOCK_PROGRESS]);
       const result = await fetchAllProgress();
-      expect(mockedGet).toHaveBeenCalledWith('/quest-progress/');
+      expect(mockedGet).toHaveBeenCalledWith('/quest-progress/', undefined, expect.objectContaining({ headers: { 'X-MeTravel-Expected-Owner': '169' }, beforeFetch: expect.any(Function), scopedMutation: true }));
       expect(result).toEqual([MOCK_PROGRESS]);
     });
   });
@@ -554,7 +556,7 @@ describe('api/quests', () => {
 
       const result = await fetchQuestProgress('krakow-dragon');
 
-      expect(mockedGet).toHaveBeenCalledWith('/quest-progress/quest/krakow-dragon/');
+      expect(mockedGet).toHaveBeenCalledWith('/quest-progress/quest/krakow-dragon/', undefined, expect.objectContaining({ headers: { 'X-MeTravel-Expected-Owner': '169' } }));
       expect(mockedPost).not.toHaveBeenCalled();
       expect(result).toEqual(MOCK_PROGRESS);
     });
@@ -670,7 +672,7 @@ describe('api/quests', () => {
 
       const result = await fetchOrCreateProgress('krakow-dragon');
 
-      expect(mockedGet).toHaveBeenCalledWith('/quest-progress/quest/krakow-dragon/');
+      expect(mockedGet).toHaveBeenCalledWith('/quest-progress/quest/krakow-dragon/', undefined, expect.objectContaining({ headers: { 'X-MeTravel-Expected-Owner': '169' } }));
       expect(mockedPost).not.toHaveBeenCalled();
       expect(result).toEqual(MOCK_PROGRESS);
     });
@@ -688,9 +690,9 @@ describe('api/quests', () => {
 
       // Should have called GET for progress, then GET for quest, then POST
       expect(mockedGet).toHaveBeenCalledTimes(2);
-      expect(mockedGet).toHaveBeenNthCalledWith(1, '/quest-progress/quest/krakow-dragon/');
+      expect(mockedGet).toHaveBeenNthCalledWith(1, '/quest-progress/quest/krakow-dragon/', undefined, expect.objectContaining({ headers: { 'X-MeTravel-Expected-Owner': '169' } }));
       expect(mockedGet).toHaveBeenNthCalledWith(2, '/quests/by-quest-id/krakow-dragon/?lang=ru', undefined, { cache: 'no-store' });
-      expect(mockedPost).toHaveBeenCalledWith('/quest-progress/', { quest: 5 });
+      expect(mockedPost).toHaveBeenCalledWith('/quest-progress/', { quest: 5 }, undefined, expect.objectContaining({ headers: { 'X-MeTravel-Expected-Owner': '169' } }));
       expect(result).toEqual(newProgress);
     });
 
@@ -715,9 +717,9 @@ describe('api/quests', () => {
         const result = await fetchOrCreateProgress('krakow-dragon');
 
         expect(mockedGet).toHaveBeenCalledTimes(1);
-        expect(mockedGet).toHaveBeenCalledWith('/quest-progress/quest/krakow-dragon/');
+        expect(mockedGet).toHaveBeenCalledWith('/quest-progress/quest/krakow-dragon/', undefined, expect.objectContaining({ headers: { 'X-MeTravel-Expected-Owner': '169' } }));
         expect(mockedGet).not.toHaveBeenCalledWith('/quests/by-quest-id/krakow-dragon/?lang=ru');
-        expect(mockedPost).toHaveBeenCalledWith('/quest-progress/', { quest: 5 });
+        expect(mockedPost).toHaveBeenCalledWith('/quest-progress/', { quest: 5 }, undefined, expect.objectContaining({ headers: { 'X-MeTravel-Expected-Owner': '169' } }));
         expect(result).toEqual(newProgress);
       } finally {
         setActiveQueryClient(null);
@@ -796,8 +798,8 @@ describe('api/quests', () => {
       ]);
 
       expect(mockedPost).toHaveBeenCalledTimes(2);
-      expect(mockedPost).toHaveBeenCalledWith('/quest-progress/', { quest: 5 });
-      expect(mockedPost).toHaveBeenCalledWith('/quest-progress/', { quest: 6 });
+      expect(mockedPost).toHaveBeenCalledWith('/quest-progress/', { quest: 5 }, undefined, expect.objectContaining({ headers: { 'X-MeTravel-Expected-Owner': '169' } }));
+      expect(mockedPost).toHaveBeenCalledWith('/quest-progress/', { quest: 6 }, undefined, expect.objectContaining({ headers: { 'X-MeTravel-Expected-Owner': '169' } }));
       expect(results.map((progress) => progress.id).sort()).toEqual([461, 462]);
     });
 
@@ -950,7 +952,7 @@ describe('api/quests', () => {
 
         try {
           await expect(withQuestProgress('krakow-dragon', task, { lineageId: 0 })).resolves.toBe(106);
-          expect(mockedPost).toHaveBeenCalledWith('/quest-progress/', { quest: 5 });
+          expect(mockedPost).toHaveBeenCalledWith('/quest-progress/', { quest: 5 }, undefined, expect.objectContaining({ headers: { 'X-MeTravel-Expected-Owner': '169' } }));
         } finally {
           resetApiMocks();
         }
@@ -962,7 +964,7 @@ describe('api/quests', () => {
     it('calls POST /quest-progress/', async () => {
       mockedPost.mockResolvedValueOnce(MOCK_PROGRESS);
       const result = await createProgress({ quest: 1 });
-      expect(mockedPost).toHaveBeenCalledWith('/quest-progress/', { quest: 1 });
+      expect(mockedPost).toHaveBeenCalledWith('/quest-progress/', { quest: 1 }, undefined, expect.objectContaining({ headers: { 'X-MeTravel-Expected-Owner': '169' } }));
       expect(result).toEqual(MOCK_PROGRESS);
     });
   });
@@ -974,7 +976,7 @@ describe('api/quests', () => {
         .mockResolvedValueOnce(MOCK_PROGRESS)
         .mockResolvedValueOnce({ ...MOCK_PROGRESS, completed: true });
       await expect(updateProgress(42, claim)).resolves.toMatchObject({ completed: false, completionRejected: true });
-      expect(mockedPatch).toHaveBeenLastCalledWith('/quest-progress/42/', { ...claim, completed: false });
+      expect(mockedPatch).toHaveBeenLastCalledWith('/quest-progress/42/', { ...claim, completed: false }, undefined, expect.objectContaining({ headers: { 'X-MeTravel-Expected-Owner': '169' } }));
       await expect(updateProgress(42, claim)).resolves.toMatchObject({ completed: true });
     });
 
@@ -990,7 +992,7 @@ describe('api/quests', () => {
       const updated = { ...MOCK_PROGRESS, current_index: 5 };
       mockedPatch.mockResolvedValueOnce(updated);
       const result = await updateProgress(42, { current_index: 5 });
-      expect(mockedPatch).toHaveBeenCalledWith('/quest-progress/42/', { current_index: 5 });
+      expect(mockedPatch).toHaveBeenCalledWith('/quest-progress/42/', { current_index: 5 }, undefined, expect.objectContaining({ headers: { 'X-MeTravel-Expected-Owner': '169' } }));
       expect(result).toEqual(updated);
     });
   });
@@ -999,7 +1001,7 @@ describe('api/quests', () => {
     it('calls DELETE /quest-progress/{id}/', async () => {
       mockedDelete.mockResolvedValueOnce(undefined);
       await deleteProgress(42);
-      expect(mockedDelete).toHaveBeenCalledWith('/quest-progress/42/');
+      expect(mockedDelete).toHaveBeenCalledWith('/quest-progress/42/', undefined, expect.objectContaining({ headers: { 'X-MeTravel-Expected-Owner': '169' } }));
     });
   });
 

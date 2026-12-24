@@ -144,7 +144,7 @@ describe('useQuestProgressSync — офлайн-прохождение', () => {
 
     mockUpdateProgress
       .mockRejectedValueOnce(OFFLINE_ERROR())
-      .mockResolvedValueOnce({ ...API_PROGRESS, answers: OFFLINE_ANSWER.answers });
+      .mockResolvedValueOnce({ ...API_PROGRESS, ...MERGED_PAYLOAD });
 
     await act(() => {
       result.current.saveProgress(OFFLINE_ANSWER);
@@ -157,7 +157,7 @@ describe('useQuestProgressSync — офлайн-прохождение', () => {
     // Бэкофф — ответ уходит повторно с теми же данными, а не теряется.
     await advance(2000);
     expect(mockUpdateProgress).toHaveBeenCalledTimes(2);
-    expect(mockUpdateProgress).toHaveBeenLastCalledWith(42, MERGED_PAYLOAD);
+    expect(mockUpdateProgress).toHaveBeenLastCalledWith(42, MERGED_PAYLOAD, expect.objectContaining({ owner: expect.any(String), assertCurrent: expect.any(Function) }), expect.objectContaining({ isCurrent: expect.any(Function), assertCurrent: expect.any(Function) }));
 
     // Очередь пуста — лишних запросов больше нет.
     await advance(120000);
@@ -256,7 +256,7 @@ describe('useQuestProgressSync — офлайн-прохождение', () => {
 
     mockUpdateProgress
       .mockRejectedValueOnce(OFFLINE_ERROR())
-      .mockResolvedValueOnce({ ...API_PROGRESS, answers: OFFLINE_ANSWER.answers });
+      .mockResolvedValueOnce({ ...API_PROGRESS, ...MERGED_PAYLOAD });
 
     await act(() => {
       result.current.saveProgress(OFFLINE_ANSWER);
@@ -272,7 +272,7 @@ describe('useQuestProgressSync — офлайн-прохождение', () => {
     expect(mockUpdateProgress).toHaveBeenCalledTimes(2);
     expect(mockUpdateProgress).toHaveBeenLastCalledWith(42, expect.objectContaining({
       answers: OFFLINE_ANSWER.answers,
-    }));
+    }), expect.objectContaining({ owner: expect.any(String), assertCurrent: expect.any(Function) }), expect.objectContaining({ isCurrent: expect.any(Function), assertCurrent: expect.any(Function) }));
     expect(result.current.progress?.answers).toEqual(OFFLINE_ANSWER.answers);
   });
 
@@ -290,7 +290,7 @@ describe('useQuestProgressSync — офлайн-прохождение', () => {
 
       mockUpdateProgress
         .mockRejectedValueOnce(OFFLINE_ERROR())
-        .mockResolvedValueOnce({ ...API_PROGRESS, answers: OFFLINE_ANSWER.answers });
+        .mockResolvedValueOnce({ ...API_PROGRESS, ...MERGED_PAYLOAD });
 
       await act(() => {
         result.current.saveProgress(OFFLINE_ANSWER);
@@ -306,7 +306,7 @@ describe('useQuestProgressSync — офлайн-прохождение', () => {
       expect(mockUpdateProgress).toHaveBeenCalledTimes(2);
       expect(mockUpdateProgress).toHaveBeenLastCalledWith(42, expect.objectContaining({
         answers: OFFLINE_ANSWER.answers,
-      }));
+      }), expect.objectContaining({ owner: expect.any(String), assertCurrent: expect.any(Function) }), expect.objectContaining({ isCurrent: expect.any(Function), assertCurrent: expect.any(Function) }));
     } finally {
       addEventListenerSpy.mockRestore();
     }
@@ -378,7 +378,7 @@ describe('useQuestProgressSync — офлайн-прохождение', () => {
     let resolveFirst: (value: unknown) => void = () => {};
     mockUpdateProgress
       .mockImplementationOnce(() => new Promise((resolve) => { resolveFirst = resolve; }))
-      .mockResolvedValueOnce({ ...API_PROGRESS, answers: OFFLINE_ANSWER.answers });
+      .mockResolvedValueOnce({ ...API_PROGRESS, ...MERGED_PAYLOAD });
 
     await act(() => {
       result.current.saveProgress({ ...OFFLINE_ANSWER, answers: { intro: 'start' } });
@@ -399,7 +399,7 @@ describe('useQuestProgressSync — офлайн-прохождение', () => {
     await advance(2000);
     expect(mockUpdateProgress).toHaveBeenLastCalledWith(42, expect.objectContaining({
       answers: OFFLINE_ANSWER.answers,
-    }));
+    }), expect.objectContaining({ owner: expect.any(String), assertCurrent: expect.any(Function) }), expect.objectContaining({ isCurrent: expect.any(Function), assertCurrent: expect.any(Function) }));
   });
 
   it('does not drop an answer made before the read of the progress returns', async () => {
@@ -421,7 +421,7 @@ describe('useQuestProgressSync — офлайн-прохождение', () => {
 
     expect(mockUpdateProgress).toHaveBeenCalledWith(42, expect.objectContaining({
       answers: OFFLINE_ANSWER.answers,
-    }));
+    }), expect.objectContaining({ owner: expect.any(String), assertCurrent: expect.any(Function) }), expect.objectContaining({ isCurrent: expect.any(Function), assertCurrent: expect.any(Function) }));
 
     // Запоздавшее чтение не плодит второй PATCH: очередь уже пуста.
     await act(async () => {
@@ -481,7 +481,7 @@ describe('useQuestProgressSync — экран открыт, прохождени
     const { result } = await renderHook(() => useQuestProgressSync('krakow-dragon', true));
     await flushMicrotasks();
 
-    expect(mockFetchQuestProgress).toHaveBeenCalledWith('krakow-dragon');
+    expect(mockFetchQuestProgress).toHaveBeenCalledWith('krakow-dragon', expect.objectContaining({ owner: expect.any(String) }));
     expect(mockReadOrCreateProgress).not.toHaveBeenCalled();
     expect(result.current.progress).toBeNull();
   });
@@ -520,7 +520,7 @@ describe('useQuestProgressSync — экран открыт, прохождени
     expect(mockReadOrCreateProgress).toHaveBeenCalledWith('krakow-dragon');
     expect(mockUpdateProgress).toHaveBeenCalledWith(42, expect.objectContaining({
       answers: { intro: 'start' },
-    }));
+    }), expect.objectContaining({ owner: expect.any(String), assertCurrent: expect.any(Function) }), expect.objectContaining({ isCurrent: expect.any(Function), assertCurrent: expect.any(Function) }));
   });
 
   it('treats moving off the first step as a start even without answers', async () => {
@@ -535,3 +535,6 @@ describe('useQuestProgressSync — экран открыт, прохождени
     expect(mockReadOrCreateProgress).toHaveBeenCalledWith('krakow-dragon');
   });
 });
+
+// An authenticated progress hook is bound to a verified store identity.
+beforeEach(() => useAuthStore.setState({ authReady: true, isAuthenticated: true, userId: '169' }))
