@@ -23,6 +23,7 @@ import {
 } from '@/services/pushRegistration.native';
 import { openSystemSettings } from '@/utils/externalLinks';
 import { globalFocusStyles } from '@/styles/globalFocus';
+import PushPreferenceCategories from './PushPreferenceCategories.native';
 
 type Styles = ReturnType<typeof createSettingsStyles>;
 type Colors = ReturnType<typeof useThemedColors>;
@@ -143,6 +144,7 @@ export default function NotificationSettingsSection({
           </Pressable>
         ) : null}
       </View>
+      <PushPreferenceCategories styles={styles} colors={colors} />
     </>
   );
 }
