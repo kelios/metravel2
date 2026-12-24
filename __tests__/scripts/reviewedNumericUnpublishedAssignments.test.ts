@@ -116,3 +116,29 @@ describe('reviewed one-time unpublished assignment recovery', () => {
       currentBinding:f.binding,previousSha:ACCEPTED,currentSha:f.current})).toThrow()
   })
 })
+
+describe('reviewed historical side-merge row', () => {
+  const side = '906b3a7ca6d50873dc0fbba9d06b2e8205e7b06b'
+  const previous = '82e9a2f0dc9b0a23ae5fc86391d3903467ce0bd5'
+  const acceptedLater = '7483efad70cded933cc773c47d3288f17b88a8c2'
+  afterEach(() => jest.restoreAllMocks())
+
+  it('does not alter unknown rows and fails closed on a duplicate or misplaced reviewed row', () => {
+    const ordinary = [sha('a'),sha('b'),sha('c')]
+    expect(recovery.reconcileReviewedSideHistory('/fixture','/fixture',ordinary)).toBe(ordinary)
+    for (const bad of [[side,previous],[acceptedLater,side,previous,side],[acceptedLater,side,sha('d'),previous]])
+      expect(() => recovery.reconcileReviewedSideHistory('/fixture','/fixture',bad)).toThrow()
+  })
+
+  it('rejects a synthetic or altered registry receipt regardless of claimed absence', () => {
+    expect(() => recovery.validateSideRegistryBytes(Buffer.from(JSON.stringify({
+      schema:'reviewed-authoritative-side-merge-read-v1',side_sha:side,
+      current_sha:ACCEPTED,receipt_exists:false,receipt_lexists:false,release_exists:false,
+    })))).toThrow()
+  })
+
+  it('requires exact side-merge parents before registry checks', () => {
+    jest.spyOn(childProcess,'execFileSync').mockReturnValue(Buffer.from([side,sha('d'),previous].join(' ')))
+    expect(() => recovery.validateSideHistory('/fixture',[acceptedLater,side,previous])).toThrow()
+  })
+})

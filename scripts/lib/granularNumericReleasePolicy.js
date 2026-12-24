@@ -135,7 +135,7 @@ function validateCommittedReleasePreflight(root, revision) {
     // Earlier policy formats and full descriptor semantics remain the
     // canonical verifier's responsibility; diagnose modern v2 history only.
     if (descriptor.schema !== v2) return policy
-    const history = policyHistory(root, revision)
+    let history = policyHistory(root, revision)
     assert(history[0] === revision)
     let index = 0
     const canonicalRoot = fs.realpathSync(root)
@@ -160,6 +160,7 @@ function validateCommittedReleasePreflight(root, revision) {
         // its committed record and private authenticated registry proof.
         recovery.verifyReviewedUnpublishedAssignments({root,canonicalRoot,history:skipped,
           currentBinding:binding,previousSha:previous,currentSha:history[index]})
+        history = recovery.reconcileReviewedSideHistory(root,canonicalRoot,history)
       } else {
         for (const skippedSha of skipped) {
           const candidate = readCommittedPolicyAt(root, skippedSha)

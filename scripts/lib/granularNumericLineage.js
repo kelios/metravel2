@@ -259,7 +259,7 @@ function verifySkippedUnbound(root,history,referenceBytes,previousSha,currentSha
   }
 }
 function verifyNumericLineage({root,canonicalRoot,current,receipt,roots}) {
-  const history = releasePolicy.policyHistory(root,current.source_sha)
+  let history = releasePolicy.policyHistory(root,current.source_sha)
   assert(history[0] === current.source_sha && history.length >= 4
     && history.length <= releasePolicy.MAX_LINEAGE_RELEASES + 1)
   let currentDescriptor = receipt
@@ -279,6 +279,7 @@ function verifyNumericLineage({root,canonicalRoot,current,receipt,roots}) {
     if (recovery.isRecoverySegment(skipped,previousSha)) {
       recovery.verifyReviewedUnpublishedAssignments({root,canonicalRoot,history:skipped,currentBinding,
         previousSha,currentSha:history[currentIndex]})
+      history = recovery.reconcileReviewedSideHistory(root,canonicalRoot,history)
     } else {
       verifySkippedUnbound(root,skipped,currentBinding.referenceBytes,previousSha,history[currentIndex])
     }
