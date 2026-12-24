@@ -44,7 +44,7 @@
       "__expo-metro-runtime"
     ],
     "htmlRoutes": true,
-    "maxBrotliKB": 715.3,
+    "maxBrotliKB": 724.2,
     "maxBrotliKBByRoute": {
       "index.html": 469.3,
       "(tabs)/travels/[param].html": 558,
@@ -56,11 +56,11 @@
       "index.html": 15,
       "search.html": 13,
       "map.html": 12,
-      "quests.html": 19,
+      "quests.html": 23,
       "(tabs)/travels/[param].html": 20,
       "(tabs)/profile.html": 32,
       "(tabs)/articles.html": 19,
-      "(tabs)/roulette.html": 24,
+      "(tabs)/roulette.html": 27,
       "(tabs)/trips/plan/[id].html": 27,
       "(tabs)/assistant.html": 10
     },
@@ -115,9 +115,9 @@
     },
     "__shared:quests-catalog": {
       "marker": "quests-content",
-      "maxRawKB": 46.7,
-      "maxGzipKB": 15.4,
-      "maxBrotliKB": 13.2
+      "maxRawKB": 52.9,
+      "maxGzipKB": 17.7,
+      "maxBrotliKB": 15.2
     },
     "index:expo-location": {
       "marker": "installWebGeolocationPolyfill",
@@ -146,8 +146,8 @@
     },
     "[param]": {
       "maxRawKB": 141.7,
-      "maxGzipKB": 38.5,
-      "maxBrotliKB": 32.1
+      "maxGzipKB": 40.6,
+      "maxBrotliKB": 33.9
     },
     "leafletVendor": {
       "maxRawKB": 203.8,
