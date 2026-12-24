@@ -15,7 +15,7 @@ import { useGuestQuestFlow } from '@/components/quests/useGuestQuestFlow'
 import { useQuestWizardProgress } from '@/components/quests/useQuestWizardProgress'
 import { useQuestProgressSync } from '@/hooks/useQuestsApi'
 import { useAuthStore } from '@/stores/authStore'
-import { loadGuestQuestProgress, saveGuestQuestProgress } from '@/utils/guestQuestProgress'
+import { claimGuestQuestProgress, loadGuestQuestProgress, saveGuestQuestProgress } from '@/utils/guestQuestProgress'
 import { normalizeQuestProgressSnapshot, snapshotFromServerProgress } from '@/utils/questProgressMerge'
 import { __resetQuestProgressQueue, beginQuestProgressWrite, syncQuestProgressReaders } from '@/utils/questProgressQueue'
 
@@ -38,15 +38,17 @@ const mockUpdateProgress = jest.fn()
 
 jest.mock('@/api/quests', () => ({
   fetchQuestProgress: (...args: any[]) => mockFetchQuestProgress(...args),
-  withQuestProgress: async (_questId: string, task: (progress: any) => Promise<unknown>) => {
+  withQuestProgress: async (_questId: string, task: (progress: any) => Promise<unknown>, options: any) => {
     writerEntered = true
     await mockWriterGate
+    options.scope.assertCurrent()
+    options.run.assertCurrent()
     // POST `/quest-progress/` — get_or_create под токеном того, кто вошёл сейчас.
     if (!mockServerRow) {
       mockServerRow = {
         id: 461,
         quest: 46,
-        user: Number(require('@/stores/authStore').useAuthStore.getState().userId),
+        user: Number(options.scope.owner),
         current_index: 0,
         unlocked_index: 0,
         answers: {},
@@ -77,6 +79,7 @@ const NO_SERVER_ROW = { ...EMPTY_SERVER, serverId: null }
 
 /** Экран квеста в части прогресса: те же хуки и тот же выбор `initialProgress`. */
 function useQuestScreenProgress() {
+  const owner = useAuthStore(state => state.userId)
   const sync = useQuestProgressSync(QUEST_ID, true)
   const guest = useGuestQuestFlow({ questId: QUEST_ID, cityId: CITY_ID, isAuthenticated: true, enabled: true })
   const { progress, progressLoading, progressMissing } = sync
@@ -88,7 +91,7 @@ function useQuestScreenProgress() {
   const wizard = useQuestWizardProgress({
     allSteps,
     steps: questSteps,
-    storageKey: `quest_progress_${QUEST_ID}__u169`,
+    storageKey: `quest_progress_${QUEST_ID}__u${owner}`,
     initialProgress,
   })
   return { sync, guest, wizard }
@@ -103,7 +106,7 @@ describe('перенос гостевого прогресса доходит д
     await AsyncStorage.clear()
     __resetQuestProgressQueue()
     authSnapshot = useAuthStore.getState()
-    useAuthStore.setState({ isAuthenticated: true, userId: '169' })
+    useAuthStore.setState({ authReady: true, isAuthenticated: true, userId: '169' })
     mockServerRow = null
     writerEntered = false
     mockWriterGate = new Promise<void>((resolve) => {
@@ -125,7 +128,7 @@ describe('перенос гостевого прогресса доходит д
   })
 
   afterEach(() => {
-    useAuthStore.setState({ isAuthenticated: authSnapshot.isAuthenticated, userId: authSnapshot.userId })
+    useAuthStore.setState({ authReady: authSnapshot.authReady, isAuthenticated: authSnapshot.isAuthenticated, userId: authSnapshot.userId })
   })
 
   /** Экран смонтирован и дочитал прохождение раньше, чем перенос дошёл до сервера. */
@@ -169,36 +172,27 @@ describe('перенос гостевого прогресса доходит д
     expect(result.current.wizard.answers).toEqual({ ...GUEST_ANSWERS, 'step-4': 'мост' })
   })
 
-  // #2997 сделала перенос адресным: смена аккаунта перезапускает его для
-  // вошедшего, а писатель ушедшего аккаунта строку не трогает. Гостевая копия
-  // устройства продолжает прохождение того, кто вошёл; строка ушедшего аккаунта
-  // на экран следующего не попадает (#2092, #3318).
+  // The committed claim belongs to A. B cannot inherit a guest snapshot
+  // captured for the former account, even if its POST was still queued.
   it('перенос в аккаунт, из которого уже вышли, туда не пишется и на экран следующего не попадает', async () => {
     const { result } = await mountScreenBeforeMigration()
     await waitFor(() => expect(writerEntered).toBe(true))
-    useAuthStore.setState({ isAuthenticated: true, userId: '170' })
-
     await act(async () => {
+      useAuthStore.setState({ isAuthenticated: true, userId: '170' })
       openWriter()
     })
-
-    // Одна запись — перенос в аккаунт 170; писатель аккаунта 169 вышел без PATCH.
-    await waitFor(() => expect(result.current.sync.progress?.user).toBe(170))
-    expect(mockUpdateProgress).toHaveBeenCalledTimes(1)
-    expect(result.current.sync.progress?.answers).toEqual(GUEST_ANSWERS)
+    await waitFor(() => expect(result.current.guest.migrationPending).toBe(false))
+    expect(mockUpdateProgress).not.toHaveBeenCalled()
+    expect(result.current.sync.progress).toBeNull()
+    expect(result.current.wizard.answers['step-1']).toBeUndefined()
     expect(await loadGuestQuestProgress(QUEST_ID)).toBeNull()
-
-    // Подтверждённая запись ушедшего аккаунта экран вошедшего не меняет.
-    await act(() => {
-      syncQuestProgressReaders(QUEST_ID, '169', { ...result.current.sync.progress, id: 999, user: 169, answers: { 'step-2': 'чужое' } } as any, beginQuestProgressWrite())
-    })
-    expect(result.current.sync.progress?.user).toBe(170)
-    expect(result.current.wizard.answers['step-2']).toBeUndefined()
+    // A retains its exact claimed copy, but B sees no offer.
+    expect(await claimGuestQuestProgress(QUEST_ID, '170', () => true)).toBeNull()
+    expect((await claimGuestQuestProgress(QUEST_ID, '169', () => true))?.progress.answers).toEqual(GUEST_ANSWERS)
   })
 
   // #2098: «Сбросить» посреди миграции, пока экран ещё не знает id строки.
-  // Ответ миграции не должен вернуть перенесённые ответы. Запросы те же:
-  // миграция по-прежнему пишет строку, а сброс без id DELETE не добавляет.
+  // Reset retires the captured migration before its queued POST starts.
   it('«Сбросить» до id строки не возвращает ответы ещё идущей миграции', async () => {
     const { result } = await mountScreenBeforeMigration()
     await waitFor(() => expect(writerEntered).toBe(true))
@@ -212,11 +206,8 @@ describe('перенос гостевого прогресса доходит д
     await act(async () => {
       openWriter()
     })
-    await waitFor(() => expect(mockUpdateProgress).toHaveBeenCalledTimes(1))
-    await act(async () => {
-      await Promise.resolve()
-      await Promise.resolve()
-    })
+    await waitFor(() => expect(result.current.guest.migrationPending).toBe(false))
+    expect(mockUpdateProgress).not.toHaveBeenCalled()
 
     expect(result.current.sync.progress).toBeNull()
     expect(result.current.sync.progressMissing).toBe(true)

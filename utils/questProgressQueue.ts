@@ -15,6 +15,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 
 import { ApiError } from '@/api/clientErrors'
+import { isExpectedOwnerMismatch } from '@/api/expectedOwnerRequest'
+import { captureQuestProgressScope, tryCaptureQuestProgressScope, type QuestProgressScope } from '@/utils/questProgressScope'
+import { authTransitionAbort } from '@/utils/authTransition'
+import { awaitQuestProgressReset, captureQuestProgressRun, QuestProgressResetRetired, resetQuestProgressRunLeasesForTests, type QuestProgressRunLease } from '@/utils/questProgressResetLease'
 import { getActiveQueryClient } from '@/api/activeQueryClient'
 import { queryKeys } from '@/api/queryKeys'
 import {
@@ -105,7 +109,8 @@ type QuestProgressWriteListener = (
     questId: string,
     progress: ApiQuestProgress,
     /** Номер `beginQuestProgressWrite` на старте записи, не id строки (#2098). */
-    writeEpoch?: number,
+    writeEpoch: number | undefined,
+    ownerId: string,
 ) => void
 const progressWriteListeners = new Set<QuestProgressWriteListener>()
 /**
@@ -205,13 +210,17 @@ const notify = () => {
     })
 }
 
-const persistQueue = async (): Promise<void> => {
+const persistQueue = async (): Promise<boolean> => {
+    let persisted = false
     try {
         await AsyncStorage.setItem(QUEST_PROGRESS_QUEUE_KEY, JSON.stringify(queue ?? []))
+        persisted = true
     } catch {
-        // Best effort: недоступное хранилище не должно ронять прохождение.
+        // Memory queue remains available; an external claim must not be erased
+        // unless its transfer really persisted.
     }
     notify()
+    return persisted
 }
 
 const persistDeletions = async (): Promise<void> => {
@@ -274,7 +283,7 @@ const invalidateOwnedQuestCollections = (ownerId: string): void => {
     const client = getActiveQueryClient()
     if (!client) return
     const userId = String(ownerId)
-    void client.invalidateQueries({ queryKey: queryKeys.questProgressAll(userId), exact: true })
+    void client.invalidateQueries({ queryKey: queryKeys.questProgressAll(userId), exact: false })
     void client.invalidateQueries({ queryKey: queryKeys.questsCompactCatalogAllLocales(userId) })
 }
 
@@ -291,12 +300,13 @@ export const syncQuestProgressReaders = (
     ownerId: string | null,
     progress: ApiQuestProgress | null,
     writeEpoch?: number,
+    scope?: QuestProgressScope,
 ): void => {
-    if (!isSessionOwner(ownerId)) return
+    if (!ownerId || !isSessionOwner(ownerId) || (scope && (!scope.isCurrent() || scope.owner !== ownerId))) return
     if (progress) {
         progressWriteListeners.forEach((listener) => {
             try {
-                listener(questId, progress, writeEpoch)
+                listener(questId, progress, writeEpoch, ownerId)
             } catch {
                 // Падение читателя не должно рвать доставку.
             }
@@ -345,38 +355,53 @@ export function subscribeQuestProgressWrites(
 export async function pushQuestProgressSnapshot(
     questId: string,
     snapshot: QuestProgressSnapshot | Partial<QuestProgressSnapshot>,
+    scope = captureQuestProgressScope(currentOwnerId()),
+    run = captureQuestProgressRun(scope.owner, questId),
 ): Promise<ApiQuestProgress> {
     // До первого await: «Сбросить» посреди записи видит, что она началась раньше (#2098).
     const writeEpoch = beginQuestProgressWrite()
-    const ownerId = useAuthStore.getState().userId
-    if (!(await settleQuestProgressDeletions(questId, ownerId))) {
+    const ownerId = scope.owner
+    scope.assertCurrent()
+    run.assertCurrent()
+    await awaitQuestProgressReset(ownerId, questId)
+    scope.assertCurrent()
+    run.assertCurrent()
+    if (!(await settleQuestProgressDeletions(questId, ownerId, scope))) {
         throw new Error(`Reset of quest progress ${questId} is not confirmed by the server yet`)
     }
+    scope.assertCurrent()
+    run.assertCurrent()
     const local = normalizeQuestProgressSnapshot(snapshot)
     let updated: ApiQuestProgress
     try {
         updated = await withQuestProgress(
             questId,
             async (serverProgress) => {
+                scope.assertCurrent()
+                run.assertCurrent()
                 const { merged, serverNeedsPush } = mergeQuestProgress(
                     local,
                     snapshotFromServerProgress(serverProgress),
                 )
                 return serverNeedsPush
-                    ? apiUpdateProgress(serverProgress.id, toQuestProgressServerPayload(merged))
+                    ? apiUpdateProgress(serverProgress.id, toQuestProgressServerPayload(merged), scope, run)
                     : serverProgress
             },
-            { lineageId: local.serverId },
+            { lineageId: local.serverId, scope, run, cleanupRetired: async id => { await deleteOrEnqueueQuestProgress(questId, id, ownerId, scope) } },
         )
     } catch (error) {
         // Отметка «Пройден» в каталоге этого устройства могла прийти из копии
         // сброшенного прохождения — выравниваем её по серверу.
-        if (error instanceof QuestProgressLineageMismatch) {
+        if (scope.isCurrent() && error instanceof QuestProgressLineageMismatch) {
             syncCatalogCompletion(questId, ownerId, error.current?.completed === true)
         }
         throw error
     }
-    syncQuestProgressReaders(questId, ownerId, updated, writeEpoch)
+    scope.assertCurrent()
+    // Runtime fixtures may bypass the serialized transport; the effect still
+    // must not publish a retired write.
+    run.assertCurrent()
+    syncQuestProgressReaders(questId, ownerId, updated, writeEpoch, scope)
     return updated
 }
 
@@ -389,10 +414,12 @@ export async function enqueueQuestProgress(
     questId: string,
     snapshot: QuestProgressSnapshot | Partial<QuestProgressSnapshot>,
     ownerId: string | null = currentOwnerId(),
-): Promise<void> {
-    if (!questId) return
+    run?: QuestProgressRunLease,
+): Promise<boolean> {
+    if (!questId || !ownerId || (run && !run.isCurrent())) return false
 
     await loadQueue()
+    if (run && !run.isCurrent()) return false
     // Ссылку читаем ПОСЛЕ await: параллельный флаш пересобирает `queue` новым
     // массивом, и запись в захваченный до await была бы потеряна.
     const entries = queue ?? (queue = [])
@@ -412,7 +439,7 @@ export async function enqueueQuestProgress(
         if (entries.length > QUEUE_MAX_QUESTS) entries.splice(0, entries.length - QUEUE_MAX_QUESTS)
     }
 
-    await persistQueue()
+    return persistQueue()
 }
 
 /**
@@ -427,9 +454,12 @@ export async function dequeueQuestProgress(
     questId: string,
     ownerId: string | null = currentOwnerId(),
     lineageId?: number,
+    scope?: QuestProgressScope,
+    run?: QuestProgressRunLease,
 ): Promise<void> {
     if (!questId) return
     await loadQueue()
+    if ((scope && !scope.isCurrent()) || (run && !run.isCurrent())) return
     const entries = queue ?? []
     const next = entries.filter((entry) =>
         entry.questId !== questId ||
@@ -452,9 +482,12 @@ export async function dequeueDeliveredQuestProgress(
     questId: string,
     delivered: ApiQuestProgress,
     ownerId: string | null = currentOwnerId(),
+    scope?: QuestProgressScope,
+    run?: QuestProgressRunLease,
 ): Promise<void> {
     if (!questId) return
     await loadQueue()
+    if ((scope && !scope.isCurrent()) || (run && !run.isCurrent())) return
     const entries = queue ?? []
     const server = snapshotFromServerProgress(delivered)
     let uncovered = false
@@ -482,8 +515,11 @@ export async function dropEndedQuestProgressRuns(
     questId: string,
     ownerId: string | null,
     serverId: number | null,
+    scope?: QuestProgressScope,
+    run?: QuestProgressRunLease,
 ): Promise<void> {
     await loadQueue()
+    if ((scope && !scope.isCurrent()) || (run && !run.isCurrent())) return
     const entries = queue ?? []
     const next = entries.filter((entry) =>
         entry.questId !== questId ||
@@ -503,22 +539,25 @@ export async function deliverOrEnqueueQuestProgress(
     questId: string,
     snapshot: QuestProgressSnapshot | Partial<QuestProgressSnapshot>,
     ownerId: string | null = currentOwnerId(),
+    scope = tryCaptureQuestProgressScope(ownerId),
+    run = ownerId ? captureQuestProgressRun(ownerId, questId) : undefined,
 ): Promise<void> {
-    if (!questId) return
-    // Авторизацию проверяет вызывающий: на экране квеста её знает сам хук, и
-    // сверяться тут со стором значит спорить с ним о состоянии сессии.
+    if (!questId || !ownerId) return
     try {
-        const updated = await pushQuestProgressSnapshot(questId, snapshot)
-        await dequeueDeliveredQuestProgress(questId, updated, ownerId)
+        if (!scope || scope.owner !== ownerId) throw authTransitionAbort()
+        const updated = await pushQuestProgressSnapshot(questId, snapshot, scope, run)
+        scope.assertCurrent()
+        await dequeueDeliveredQuestProgress(questId, updated, ownerId, scope, run)
     } catch (error) {
         // Прохождение сброшено на другом устройстве: в очередь класть нечего, а
         // лежащая там запись того же прохождения тоже больше не нужна (#2033).
-        if (error instanceof QuestProgressLineageMismatch) {
-            await dequeueQuestProgress(questId, ownerId, error.lineageId)
+        if (error instanceof QuestProgressResetRetired || (run && !run.isCurrent())) return
+        if (scope?.isCurrent() && error instanceof QuestProgressLineageMismatch) {
+            await dequeueQuestProgress(questId, ownerId, error.lineageId, scope, run)
             return
         }
         if (__DEV__) devWarn('Could not deliver quest progress, queued for later:', error)
-        await enqueueQuestProgress(questId, snapshot, ownerId)
+        await enqueueQuestProgress(questId, snapshot, ownerId, run)
     }
 }
 
@@ -536,17 +575,18 @@ const isPermanentRejection = (status: number | undefined): boolean =>
  * отказал навсегда. Держать такое намерение значило бы навсегда закрыть квест
  * для новых прохождений игрока — та же политика, что у снапшотов (#1922).
  */
-const attemptDeletion = async (entry: QueuedQuestProgressDeletion): Promise<boolean> => {
+const attemptDeletion = async (entry: QueuedQuestProgressDeletion, scope: QuestProgressScope): Promise<boolean> => {
     // Закрыто другим путём, пока этот ждал своей очереди.
     if (!deletions.includes(entry)) return true
     // В чужой сессии сервер ответил бы 404 про СВОИ строки, и намерение
     // закрылось бы, не удалив строку владельца. Оно ждёт его входа.
-    if (entry.ownerId !== currentOwnerId()) return false
+    if (entry.ownerId !== scope.owner || !scope.isCurrent()) return false
     try {
-        await apiDeleteProgress(entry.progressId)
+        await apiDeleteProgress(entry.progressId, scope)
+        scope.assertCurrent()
     } catch (error) {
         const status = error instanceof ApiError ? error.status : undefined
-        if (!isPermanentRejection(status)) {
+        if (!scope.isCurrent() || isExpectedOwnerMismatch(error) || !isPermanentRejection(status)) {
             if (__DEV__) devWarn('Could not delete quest progress, will retry:', error)
             return false
         }
@@ -556,14 +596,15 @@ const attemptDeletion = async (entry: QueuedQuestProgressDeletion): Promise<bool
     await persistDeletions()
     // Каталог мог перечитаться, пока удаление ждало сети, и вернуть «Пройден»,
     // а число прохождений квеста сервер уже уменьшил.
-    syncQuestProgressReaders(entry.questId, entry.ownerId, null)
+    syncQuestProgressReaders(entry.questId, entry.ownerId, null, undefined, scope)
     return true
 }
 
-const settleDeletion = (entry: QueuedQuestProgressDeletion): Promise<boolean> => {
+const settleDeletion = (entry: QueuedQuestProgressDeletion, scope: QuestProgressScope): Promise<boolean> => {
+    if (scope.owner !== entry.ownerId || !scope.isCurrent()) return Promise.resolve(false)
     const inFlight = deletionAttempts.get(entry)
     if (inFlight) return inFlight
-    const attempt = attemptDeletion(entry).finally(() => {
+    const attempt = attemptDeletion(entry, scope).finally(() => {
         deletionAttempts.delete(entry)
     })
     deletionAttempts.set(entry, attempt)
@@ -580,7 +621,9 @@ export async function deleteOrEnqueueQuestProgress(
     questId: string,
     progressId: number,
     ownerId: string | null = currentOwnerId(),
+    scope = tryCaptureQuestProgressScope(ownerId),
 ): Promise<boolean> {
+    if (!ownerId) return false
     await loadQueue()
     const existing = deletions.find((entry) =>
         entry.questId === questId && entry.ownerId === ownerId && entry.progressId === progressId,
@@ -590,7 +633,7 @@ export async function deleteOrEnqueueQuestProgress(
         deletions = [...deletions, entry]
         await persistDeletions()
     }
-    if (await settleDeletion(entry)) return true
+    if (scope && await settleDeletion(entry, scope)) return true
     scheduleRetry()
     return false
 }
@@ -604,28 +647,31 @@ export async function deleteOrEnqueueQuestProgress(
 export async function settleQuestProgressDeletions(
     questId: string,
     ownerId: string | null = currentOwnerId(),
+    scope = tryCaptureQuestProgressScope(ownerId),
 ): Promise<boolean> {
+    if (!scope || scope.owner !== ownerId || !scope.isCurrent()) return false
     await loadQueue()
+    if (!scope.isCurrent()) return false
     const pending = deletions.filter((entry) => entry.questId === questId && entry.ownerId === ownerId)
     for (const entry of pending) {
-        if (!(await settleDeletion(entry))) return false
+        if (!(await settleDeletion(entry, scope))) return false
     }
-    return true
+    return scope.isCurrent()
 }
 
 const drainQueue = async (): Promise<void> => {
+    const scope = tryCaptureQuestProgressScope(currentOwnerId())
+    if (!scope) return
+    const ownerId = scope.owner
     await loadQueue()
-    if (!queue?.length && !deletions.length) return
-    // Без аккаунта отправлять некуда, но очередь остаётся: она ждёт входа.
-    const ownerId = currentOwnerId()
-    if (!useAuthStore.getState().isAuthenticated || !ownerId) return
+    if (!scope.isCurrent() || (!queue?.length && !deletions.length)) return
 
     clearRetryTimer()
 
     // Сначала сбросы: снапшот квеста со сбросом в пути ждёт удаления строки, а
     // сброс без новых снапшотов иначе не уехал бы вовсе (#2043).
     for (const entry of deletions.filter((candidate) => candidate.ownerId === ownerId)) {
-        if (!(await settleDeletion(entry))) {
+        if (!(await settleDeletion(entry, scope))) {
             scheduleRetry()
             return
         }
@@ -640,6 +686,7 @@ const drainQueue = async (): Promise<void> => {
     // Первый неуспех останавливает заход: долбить недоступный сервер остальными
     // квестами смысла нет, их заберёт ретрай.
     for (;;) {
+        if (!scope.isCurrent()) break
         const entry = (queue ?? []).find(
             (candidate) => candidate.ownerId === ownerId && !processed.has(candidate.questId),
         )
@@ -647,11 +694,22 @@ const drainQueue = async (): Promise<void> => {
         processed.add(entry.questId)
 
         try {
-            await pushQuestProgressSnapshot(entry.questId, entry.snapshot)
+            const run = captureQuestProgressRun(ownerId, entry.questId)
+            await awaitQuestProgressReset(ownerId, entry.questId)
+            scope.assertCurrent()
+            if (!(queue ?? []).includes(entry) || !run.isCurrent()) continue
+            await pushQuestProgressSnapshot(entry.questId, entry.snapshot, scope, run)
+            scope.assertCurrent()
             retryAttempt = 0
         } catch (error) {
             const status = error instanceof ApiError ? error.status : undefined
-            if (error instanceof QuestProgressLineageMismatch) {
+            if (!scope.isCurrent() || isExpectedOwnerMismatch(error)) {
+                scheduleRetry()
+                break
+            }
+            if (error instanceof QuestProgressResetRetired) {
+                // Exact reset retired this local writer; do not reoffer it.
+            } else if (error instanceof QuestProgressLineageMismatch) {
                 // Прохождение сброшено на другом устройстве: запись не доставляется
                 // никогда, как и при постоянном отказе, а очередь идёт дальше (#2033).
                 if (__DEV__) devWarn('Queued quest progress belongs to a reset run, dropping:', entry.questId)
@@ -727,4 +785,5 @@ export function __resetQuestProgressQueue(): void {
     listeners.clear()
     progressWriteListeners.clear()
     questProgressWriteEpoch = 0
+    resetQuestProgressRunLeasesForTests()
 }

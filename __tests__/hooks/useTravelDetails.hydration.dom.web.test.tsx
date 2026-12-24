@@ -17,6 +17,8 @@ let normalizeTravelItem: typeof import('@/api/travelsNormalize').normalizeTravel
 let Animated: typeof import('react-native').Animated
 let waitFor: typeof import('@testing-library/react').waitFor
 let originalFetch: typeof globalThis.fetch
+let authStore: typeof import('@/stores/authStore').useAuthStore
+let resetAuthStore: typeof import('@/stores/authStore').resetAuthStoreForTests
 const roots: { root: Root; host: HTMLElement; client: QueryClientType }[] = []
 const slug = 'e2e-real-preload-hydration'
 const rawTravel = {
@@ -70,10 +72,13 @@ beforeAll(() => {
   Shell = require('@/components/travel/details/TravelDetailsCriticalShell').default
   LoadingFallback = require('@/components/travel/details/TravelDetailsLoadingFallback').default
   originalFetch = globalThis.fetch
+  ;({ useAuthStore: authStore, resetAuthStoreForTests: resetAuthStore } = require('@/stores/authStore'))
   for (const key of preloadKeys) savedGlobals.set(key, (window as PreloadWindow)[key])
 })
 
 beforeEach(() => {
+  resetAuthStore()
+  authStore.setState({ authReady: true })
   for (const key of preloadKeys) delete (window as PreloadWindow)[key]
   globalThis.fetch = jest.fn(async () => ({
     ok: true, status: 200, headers: new Headers({ 'content-type': 'application/json' }),
@@ -105,6 +110,7 @@ type Commit = {
   isLoading: boolean
   isError: boolean
   name: string | null
+  tripDate: string | null
   width: number
 }
 function DataShell({ commits }: { commits: Commit[] }) {
@@ -118,6 +124,7 @@ function DataShell({ commits }: { commits: Commit[] }) {
       isLoading: data.isLoading,
       isError: data.isError,
       name: data.travel?.name ?? null,
+      tripDate: data.travel?.trip_date ?? null,
       width,
     })
   })
@@ -206,6 +213,34 @@ it('hydrates the same loaded shell when the data was actually serialized through
   roots.push({ root: root!, host, client })
   expect(commits[0]).toMatchObject({ hasTravel: true, isHydratingServerArticle: true, width: 0 })
   expect(commits.at(-1)?.isHydratingServerArticle).toBe(false)
+  expect(errors).toEqual([])
+})
+
+it('waits for viewer readiness before one live author-date request, without changing first paint', async () => {
+  authStore.setState({ authReady: false })
+  const withDate = { ...rawTravel, trip_date: '2026-03-14' }
+  ;(globalThis.fetch as jest.Mock).mockImplementation(async () => ({
+    ok: true, status: 200, headers: new Headers({ 'content-type': 'application/json' }),
+    json: async () => withDate, text: async () => JSON.stringify(withDate),
+  } as Response))
+  const server = makeClient()
+  const host = document.createElement('div')
+  host.innerHTML = renderToString(tree(server, [], true))
+  server.clear()
+  document.body.appendChild(host)
+  const client = makeClient()
+  const commits: Commit[] = []
+  const errors: unknown[] = []
+  let root: Root | undefined
+  await react.act(async () => {
+    root = hydrateRoot(host, tree(client, commits, true), { onRecoverableError: error => errors.push(error) })
+  })
+  roots.push({ root: root!, host, client })
+  expect(commits[0]).toMatchObject({ hasTravel: true, isHydratingServerArticle: true, tripDate: null })
+  expect(globalThis.fetch).not.toHaveBeenCalled()
+  await react.act(async () => { authStore.setState({ authReady: true }) })
+  await waitFor(() => expect(commits.at(-1)?.tripDate).toBe('2026-03-14'))
+  expect(globalThis.fetch).toHaveBeenCalledTimes(1)
   expect(errors).toEqual([])
 })
 

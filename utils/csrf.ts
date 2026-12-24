@@ -15,7 +15,29 @@ import { Platform } from 'react-native';
  */
 export const getCsrfHeader = (): Record<string, string> => {
     if (Platform.OS !== 'web' || typeof document === 'undefined') return {};
-    const match = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]*)/);
-    const token = match ? decodeURIComponent(match[1]) : '';
+    const token = readCsrfToken();
     return token ? { 'X-CSRFToken': token } : {};
+};
+
+const readCsrfToken = (): string => {
+    const match = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]*)/);
+    return match ? decodeURIComponent(match[1]) : '';
+};
+
+/**
+ * Может ли у браузера быть сессия MeTravel. HttpOnly-cookie сессии из JS не видна,
+ * но бэкенд выдаёт её только вместе с читаемой `csrftoken`
+ * (`metravel/common/authentication.py` → `set_auth_token_cookie`). Срок уже имеющейся
+ * `csrftoken` вход не продлевает, поэтому она может истечь раньше сессии; но без неё
+ * сессия ничего не запишет. Обратное неверно: выход её не удаляет.
+ *
+ * Любая неясность (native, нет `document`, cookie не читаются) — `true`.
+ */
+export const mayHaveWebSession = (): boolean => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return true;
+    try {
+        return readCsrfToken() !== '';
+    } catch {
+        return true;
+    }
 };

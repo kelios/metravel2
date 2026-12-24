@@ -127,7 +127,7 @@ describe('useQuestProgressSync — уход с экрана раньше деб�
     expect(mockUpdateProgress).toHaveBeenCalledTimes(1);
     expect(mockUpdateProgress).toHaveBeenCalledWith(42, expect.objectContaining({
       answers: ANSWER.answers,
-    }));
+    }), expect.objectContaining({ owner: expect.any(String), assertCurrent: expect.any(Function) }), expect.objectContaining({ isCurrent: expect.any(Function), assertCurrent: expect.any(Function) }));
     expect(JSON.parse((await AsyncStorage.getItem(QUEST_PROGRESS_QUEUE_KEY)) ?? '[]')).toHaveLength(0);
   });
 
@@ -149,7 +149,7 @@ describe('useQuestProgressSync — уход с экрана раньше деб�
     expect(mockUpdateProgress).toHaveBeenCalledTimes(1);
     expect(mockUpdateProgress).toHaveBeenCalledWith(42, expect.objectContaining({
       answers: ANSWER.answers,
-    }));
+    }), expect.objectContaining({ owner: expect.any(String), assertCurrent: expect.any(Function) }), expect.objectContaining({ isCurrent: expect.any(Function), assertCurrent: expect.any(Function) }));
     expect(JSON.parse((await AsyncStorage.getItem(QUEST_PROGRESS_QUEUE_KEY)) ?? '[]')).toHaveLength(0);
   });
 
@@ -202,3 +202,6 @@ describe('useQuestProgressSync — уход с экрана раньше деб�
     expect(queued[0].snapshot.answers).toEqual(ANSWER.answers);
   });
 });
+
+// An authenticated progress hook is bound to a verified store identity.
+beforeEach(() => useAuthStore.setState({ authReady: true, isAuthenticated: true, userId: '169' }))

@@ -11,7 +11,8 @@ import { act, renderHook } from '@testing-library/react-native'
 import type { ApiQuestProgress } from '@/api/quests'
 
 jest.mock('@/stores/authStore', () => ({
-  useAuthStore: { getState: () => ({ userId: 'A', isAuthenticated: true }) },
+  getAuthSessionGeneration: () => 0,
+  useAuthStore: { subscribe: () => () => {}, getState: () => ({ authReady: true, userId: 'A', isAuthenticated: true }) },
 }))
 jest.mock('@/hooks/useNetworkStatus', () => ({ useNetworkStatus: () => ({ isConnected: true }) }))
 

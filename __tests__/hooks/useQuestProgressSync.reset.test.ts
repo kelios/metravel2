@@ -1,3 +1,4 @@
+import { useAuthStore } from '@/stores/authStore'
 // #2033: «Сбросить» на одном устройстве удаляет строку прохождения, а экран
 // другого устройства при следующем сохранении создавал её заново из своей
 // копии — сброшенное прохождение воскресало «Пройденным». Хук синхронизации
@@ -198,7 +199,7 @@ describe('useQuestProgressSync — сброс на другом устройст
       await result.current.resetProgress();
     });
 
-    expect(mockDeleteProgress).toHaveBeenCalledWith(42);
+    expect(mockDeleteProgress).toHaveBeenCalledWith(42, expect.objectContaining({ owner: expect.any(String), assertCurrent: expect.any(Function) }));
     expect(result.current.progress).toBeNull();
     expect(result.current.progressMissing).toBe(true);
   });
@@ -232,7 +233,7 @@ describe('useQuestProgressSync — сброс на другом устройст
       await resetting;
     });
 
-    expect(mockDeleteProgress).toHaveBeenCalledWith(42);
+    expect(mockDeleteProgress).toHaveBeenCalledWith(42, expect.objectContaining({ owner: expect.any(String), assertCurrent: expect.any(Function) }));
     // Иначе визард следующего квеста стёр бы копию живого прохождения 77.
     expect(result.current.progress?.id).toBe(77);
     expect(result.current.progressMissing).toBe(false);
@@ -240,7 +241,7 @@ describe('useQuestProgressSync — сброс на другом устройст
     await act(async () => {
       await result.current.resetProgress();
     });
-    expect(mockDeleteProgress).toHaveBeenLastCalledWith(77);
+    expect(mockDeleteProgress).toHaveBeenLastCalledWith(77, expect.objectContaining({ owner: expect.any(String), assertCurrent: expect.any(Function) }));
   });
 
   it('упавшее перечитывание не наследует прежнее «строки нет»', async () => {
@@ -265,3 +266,6 @@ describe('useQuestProgressSync — сброс на другом устройст
     expect(result.current.progressMissing).toBe(false);
   });
 });
+
+// An authenticated progress hook is bound to a verified store identity.
+beforeEach(() => useAuthStore.setState({ authReady: true, isAuthenticated: true, userId: '169' }))

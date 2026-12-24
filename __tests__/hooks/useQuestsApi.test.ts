@@ -1,3 +1,5 @@
+import { useAuthStore } from '@/stores/authStore';
+import { beginAuthPublication } from '@/utils/authTransition';
 import { createElement, type ReactNode } from 'react';
 import { Platform } from 'react-native';
 import { renderHook, act, waitFor } from '@testing-library/react-native';
@@ -476,6 +478,7 @@ describe('useQuestsApi hooks', () => {
   // ===================== useQuestProgressSync =====================
 
   describe('useQuestProgressSync', () => {
+    beforeEach(() => useAuthStore.setState({ authReady:true, isAuthenticated:true, userId:'10' }));
     it('loads progress for authenticated user', async () => {
       mockFetchQuestProgress.mockResolvedValueOnce(API_PROGRESS);
 
@@ -486,7 +489,7 @@ describe('useQuestsApi hooks', () => {
       await waitFor(() => expect(result.current.progressLoading).toBe(false));
 
       expect(result.current.progress).toEqual(API_PROGRESS);
-      expect(mockFetchQuestProgress).toHaveBeenCalledWith('krakow-dragon');
+      expect(mockFetchQuestProgress).toHaveBeenCalledWith('krakow-dragon', expect.objectContaining({ owner:'10' }));
       // Открытие экрана только читает: строку создаёт первое действие (#1803).
       expect(mockReadOrCreateProgress).not.toHaveBeenCalled();
     });
@@ -583,7 +586,7 @@ describe('useQuestsApi hooks', () => {
         // Слитое с серверной записью: ответ step-1 другого сеанса не потерян.
         answers: { 'step-1': 'дракон', 'step-2': 'ответ' },
         show_map: false,
-      }));
+      }), expect.objectContaining({ owner:'10' }), expect.objectContaining({ isCurrent:expect.any(Function) }));
     });
 
     it('resetProgress calls deleteProgress for authenticated user with progress', async () => {
@@ -600,8 +603,19 @@ describe('useQuestsApi hooks', () => {
         await result.current.resetProgress();
       });
 
-      expect(mockDeleteProgress).toHaveBeenCalledWith(42);
+      expect(mockDeleteProgress).toHaveBeenCalledWith(42, expect.objectContaining({ owner:'10' }));
       expect(result.current.progress).toBeNull();
     });
+    it('keeps authenticated wizard gated during uncertain owner verification', async () => {
+      const publication = beginAuthPublication()!;
+      const { result } = await renderHook(() => useQuestProgressSync('krakow-dragon', true));
+      expect(result.current.progressLoading).toBe(true);
+      expect(result.current.progress).toBeNull();
+      expect(mockFetchQuestProgress).not.toHaveBeenCalled();
+      mockFetchQuestProgress.mockResolvedValueOnce(API_PROGRESS);
+      await act(async () => { publication.finish(true); });
+      await waitFor(() => expect(result.current.progress).toEqual(API_PROGRESS));
+    });
+
   });
 });

@@ -1,3 +1,4 @@
+import { useAuthStore } from '@/stores/authStore'
 /**
  * #1795: второй вход в отзыв на странице квеста. Кнопка обязана появляться
  * только тому, кто квест прошёл и отзыв ещё не оставил, — иначе она зовёт
@@ -111,6 +112,7 @@ jest.mock('@/hooks/useTheme', () => ({
 
 describe('QuestReviewInvite', () => {
   beforeEach(() => {
+    useAuthStore.setState({ isAuthenticated: true, authReady: true, userId: '77' })
     jest.clearAllMocks()
     mockReviewState = { review: null, isLoading: false }
     mockPhotoUpload = { items: [], total: 0, uploaded: 0, failed: 0, isActive: false }

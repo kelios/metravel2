@@ -321,7 +321,12 @@ BY / PL с `/books`), 20 (зимние маршруты BY / PL), 21 (рецеп
 
 - Локально: `advent-progress:<userId|guest>` → `{ opened: {day: isoDate}, tasksDone: {day: isoDate}, streak }`.
 - Сервер (этап B, фронт — #2867, факт): `GET/POST /api/advent/progress/` — форма
-  `{opened, tasks_done, streak}`; адаптер `api/advent.ts`. Слияние «объединение, не выбор
+  `{opened, tasks_done, streak}`; адаптер `api/advent.ts`. #4723: GET/POST прогресс и
+  `GET /api/advent/year-in-review/` передают один проверенный IANA `timezone` устройства
+  в query string (не локализованный текст и не UTC offset); если зона недоступна,
+  параметр не передаётся, сохраняется серверный legacy fallback. Часовой пояс
+  перечитывается при возврате на вкладку/foreground и reconnect; устаревший query key
+  не отправляет запрос от старого часового пояса. Слияние «объединение, не выбор
   победителя» (`utils/advent/adventProgressMerge.ts`): открытая где-то дверца открыта везде,
   при расхождении дат берётся более ранняя, зачтённое задание означает открытую дверцу.
 - Синхронизация (`hooks/useAdventApi.ts` → `useAdventServerSync`, только экран `/advent`):
@@ -364,9 +369,9 @@ BY / PL с `/books`), 20 (зимние маршруты BY / PL), 21 (рецеп
 | Query / Mutation | Ключ | Инвалидации |
 | --- | --- | --- |
 | `useAdventCampaignQuery` | `['advent','campaign', year]` | — |
-| `useAdventProgressQuery` | `['advent','progress', userId]` | `refetchOnMount: 'always'` — свежий зачёт после действия сайта |
+| `useAdventProgressQuery` | `['advent','progress', userId, timeZone]` | `refetchOnMount: 'always'` — свежий зачёт после действия сайта |
 | `syncAdventProgress` (mutation) | — | `setQueryData` прогресса, `['achievements','me', userId]` — для тоста значка |
-| `useYearInReviewQuery` | `['advent','year-in-review', userId, year]` | — |
+| `useYearInReviewQuery` | `['advent','year-in-review', userId, year, timeZone]` | — |
 
 ### Значки адвента (#2867, факт на фронте)
 

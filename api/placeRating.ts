@@ -4,6 +4,7 @@
 // текущего пользователя приходят одним GET, POST возвращает обновлённый агрегат.
 
 import { apiClient } from '@/api/client';
+import { expectedOwnerHeaders, type ExpectedOwnerScope } from '@/api/expectedOwnerRequest';
 import { devError } from '@/utils/logger';
 import { translate as i18nT } from '@/i18n';
 
@@ -43,20 +44,23 @@ const normalizeRatingResponse = (raw: unknown): PlaceRatingResponse => {
  * Отправляет оценку места.
  * POST /api/places/{id}/rating/  тело: { rating }
  */
-export const ratePlace = async (params: RatePlaceParams): Promise<PlaceRatingResponse> => {
+export const ratePlace = async (params: RatePlaceParams, scope: ExpectedOwnerScope): Promise<PlaceRatingResponse> => {
   const { placeId, rating } = params;
 
-  if (rating < 1 || rating > 5) {
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
     throw new Error(i18nT('errorsStatic:api.common.ratingRange'));
   }
 
   try {
-    const response = await apiClient.post<unknown>(
+    scope.beforeFetch();
+    const response = await apiClient.request<unknown>(
       `/places/${encodeURIComponent(String(placeId))}/rating/`,
       // Оба имени поля: `rating` (как у рейтинга статей) и `value` (как в
       // контракте #986). Лишний ключ DRF-сериализатор игнорирует.
-      { rating, value: rating },
+      { method: 'POST', body: JSON.stringify({ rating, value: rating }), scopedMutation: true,
+        beforeFetch: scope.beforeFetch, headers: expectedOwnerHeaders(scope.owner) },
     );
+    scope.beforeFetch();
     return normalizeRatingResponse(response);
   } catch (error) {
     devError('Error rating place:', error);
@@ -68,11 +72,15 @@ export const ratePlace = async (params: RatePlaceParams): Promise<PlaceRatingRes
  * Получает агрегатный рейтинг места и оценку текущего пользователя.
  * GET /api/places/{id}/rating/
  */
-export const getPlaceRating = async (placeId: string | number): Promise<PlaceRatingResponse> => {
+export const getPlaceRating = async (placeId: string | number, scope: ExpectedOwnerScope, signal?: AbortSignal): Promise<PlaceRatingResponse> => {
   try {
-    const response = await apiClient.get<unknown>(
+    scope.beforeFetch();
+    const response = await apiClient.request<unknown>(
       `/places/${encodeURIComponent(String(placeId))}/rating/`,
+      { method: 'GET', signal, scopedMutation: true, beforeFetch: scope.beforeFetch,
+        headers: expectedOwnerHeaders(scope.owner) },
     );
+    scope.beforeFetch();
     return normalizeRatingResponse(response);
   } catch (error) {
     devError('Error fetching place rating:', error);

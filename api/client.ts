@@ -5,7 +5,8 @@ import { devError, devWarn } from '@/utils/logger';
 import { Platform } from 'react-native';
 import { fetchStatusWithTimeout, fetchWithTimeout } from '@/utils/fetchWithTimeout';
 import { getCsrfHeader } from '@/utils/csrf';
-import { allowsAuthTransitionRequest, authTransitionAbort, captureOrdinaryAuthTransport, getAuthPublicationRevision, getAuthTransitionRevision, isAuthTransitionBlocked, type AuthPublicationPermit } from '@/utils/authTransition';
+import { allowsUnverifiedPublicRead } from '@/api/publicCatalogReadPaths';
+import { allowsAuthTransitionRequest, authTransitionAbort, captureOrdinaryAuthTransport, getAuthPublicationRevision, getAuthTransitionRevision, isAuthTransitionBlocked, readPublicThroughAuthVerification, type AuthPublicationPermit } from '@/utils/authTransition';
 import {
     getApiRequestCredentials,
     shouldUseStoredAuthToken,
@@ -93,6 +94,8 @@ type ApiRequestOptions = RequestInit & {
     /** Explicit session-scoped write: never retry with refreshed/anonymous credentials. */
     scopedMutation?: true;
     authPublication?: AuthPublicationPermit;
+    /** Internal opt-in: guest catalogue fallback must not add CSRF or caller headers. */
+    unverifiedPublicRead?: true;
 };
 
 /** Scoped uploads carry one captured operation; optional purely local guard and
@@ -385,7 +388,10 @@ class ApiClient {
         options: ApiRequestOptions = {},
         timeout: number = DEFAULT_TIMEOUT
     ): Promise<T> {
-        const { skipAuth = false, expectedStatus, beforeFetch, scopedMutation, authPublication, ...fetchOptions } = options;
+        const { skipAuth = false, expectedStatus, beforeFetch, scopedMutation, authPublication, unverifiedPublicRead, ...fetchOptions } = options;
+        if (unverifiedPublicRead && (!skipAuth || !allowsUnverifiedPublicRead(endpoint, options.method))) {
+            throw authTransitionAbort();
+        }
         const publicationRevision = getAuthPublicationRevision();
         let transitionRevision = getAuthTransitionRevision();
         const canAlterSession = () => !isAuthTransitionBlocked() && transitionRevision === getAuthTransitionRevision();
@@ -459,7 +465,7 @@ class ApiClient {
             throw new ApiError(401, i18nT('errorsStatic:api.client.sessionExpired'));
         }
 
-        const headers = this.authHeaders(token, { includeDefaults: true, extra: options.headers });
+        const headers = unverifiedPublicRead ? this.defaultHeaders : this.authHeaders(token, { includeDefaults: true, extra: options.headers });
 
         const sendRequest = (requestHeaders: HeadersInit, anonymous = skipAuth) => {
             const send = () => {
@@ -678,6 +684,16 @@ class ApiClient {
         options?: RequestInit & { skipAuth?: boolean }
     ): Promise<T> {
         return this.request<T>(endpoint, { method: 'GET', ...(options ?? {}) }, timeout);
+    }
+
+    /** Catalogue-only GET with an explicit unauthenticated fallback after a failed identity proof. */
+    async getPublicCatalog<T>(endpoint: string, timeout?: number, signal?: AbortSignal): Promise<T> {
+        if (!allowsUnverifiedPublicRead(endpoint)) throw authTransitionAbort();
+        return readPublicThroughAuthVerification(
+            () => this.get<T>(endpoint, timeout, { signal }),
+            () => this.request<T>(endpoint, { method: 'GET', signal, cache: 'no-store', skipAuth: true, unverifiedPublicRead: true }, timeout),
+            () => signal?.aborted === true,
+        );
     }
 
     async post<T>(

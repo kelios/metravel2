@@ -7,6 +7,7 @@
 import { render, fireEvent, waitFor } from '@testing-library/react-native'
 
 import QuestReviewSection from '@/components/quests/QuestReviewSection'
+import { useAuthStore } from '@/stores/authStore'
 import { useQuestReviewUploadStore } from '@/stores/questReviewUploadStore'
 
 const mockSubmit = jest.fn()
@@ -89,6 +90,7 @@ const rate = async (view: Awaited<ReturnType<typeof render>>) => {
 describe('QuestReviewSection photos', () => {
   beforeEach(() => {
     jest.clearAllMocks()
+    useAuthStore.setState({ isAuthenticated: true, authReady: true, userId: '77' })
     useQuestReviewUploadStore.setState({ queues: {} })
     mockUploadPhoto.mockResolvedValue({ id: 1, url: 'https://cdn/a.jpg', sizeBytes: null })
   })

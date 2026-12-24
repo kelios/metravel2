@@ -1,4 +1,5 @@
-import { isTransportCancellation as isAbortError } from '@/utils/transportErrors';
+import { expectedOwnerHeaders, type ExpectedOwnerScope } from '@/api/expectedOwnerRequest'
+import { authTransitionAbort } from '@/utils/authTransition'
 // api/questReview.ts
 // API для отзывов о пройденном городском квесте.
 //
@@ -34,7 +35,6 @@ import { isTransportCancellation as isAbortError } from '@/utils/transportErrors
 
 import { apiClient, ApiError } from '@/api/client'
 import { devError } from '@/utils/logger'
-import { useAuthStore } from '@/stores/authStore'
 import { translate as i18nT } from '@/i18n'
 
 export type QuestReviewRecord = {
@@ -54,10 +54,9 @@ export type SubmitQuestReviewParams = {
 }
 
 
-const getNumericUserId = (): number | null => {
-  const userIdRaw = useAuthStore.getState().userId
-  const userId = userIdRaw ? Number(userIdRaw) : null
-  return userId && Number.isFinite(userId) ? userId : null
+const checkRecord = (record: QuestReviewRecord, owner: string, questId: number) => {
+  if (!record || String(record.user) !== owner || record.quest !== questId) throw authTransitionAbort()
+  return record
 }
 
 /**
@@ -66,6 +65,7 @@ const getNumericUserId = (): number | null => {
  */
 export const submitQuestReview = async (
   params: SubmitQuestReviewParams,
+  scope: ExpectedOwnerScope,
 ): Promise<QuestReviewRecord> => {
   const { questId, rating, liked, disliked } = params
 
@@ -74,16 +74,13 @@ export const submitQuestReview = async (
   }
 
   try {
-    const userId = getNumericUserId()
-
-    const response = await apiClient.post<QuestReviewRecord>('/quest-reviews/', {
-      user: userId,
-      quest: questId,
-      rating,
-      liked,
-      disliked,
+    scope.beforeFetch()
+    const response = await apiClient.request<QuestReviewRecord>('/quest-reviews/', {
+      method: 'POST', scopedMutation: true, beforeFetch: scope.beforeFetch, headers: expectedOwnerHeaders(scope.owner),
+      body: JSON.stringify({ user: scope.owner, quest: questId, rating, liked, disliked }),
     })
-    return response
+    scope.beforeFetch()
+    return checkRecord(response, scope.owner, questId)
   } catch (error) {
     devError('Error submitting quest review:', error)
     throw error
@@ -93,32 +90,20 @@ export const submitQuestReview = async (
 /**
  * Получает отзыв текущего пользователя о квесте для префилла.
  * GET /api/quests/quest{questId}/review/users/{userId}/
- * При 404/401/403 (отзыва нет / нет доступа) возвращает null без выброса.
+ * Только подтверждённый 404 означает отсутствие отзыва.
  */
-export const getUserQuestReview = async (questId: number): Promise<QuestReviewRecord | null> => {
+export const getUserQuestReview = async (questId: number, scope: ExpectedOwnerScope, signal?: AbortSignal): Promise<QuestReviewRecord | null> => {
   try {
-    const userId = getNumericUserId()
-    if (!userId) return null
-
-    const response = await apiClient.get<QuestReviewRecord>(
-      `/quests/quest${questId}/review/users/${userId}/`,
+    scope.beforeFetch()
+    const response = await apiClient.request<QuestReviewRecord>(
+      `/quests/quest${questId}/review/users/${scope.owner}/`,
+      { method: 'GET', signal, scopedMutation: true, beforeFetch: scope.beforeFetch, headers: expectedOwnerHeaders(scope.owner) },
     )
-
-    if (response && typeof response.rating === 'number') {
-      return response
-    }
-
-    return null
+    scope.beforeFetch()
+    return checkRecord(response, scope.owner, questId)
   } catch (error: unknown) {
-    if (isAbortError(error)) {
-      return null
-    }
-    if (
-      error instanceof ApiError &&
-      (error.status === 401 || error.status === 403 || error.status === 404)
-    ) {
-      return null
-    }
+    scope.beforeFetch()
+    if (error instanceof ApiError && error.status === 404) return null
     devError('Error fetching user quest review:', error)
     throw error
   }

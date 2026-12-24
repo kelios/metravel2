@@ -16,6 +16,7 @@ import type { ApiQuestMeta, ApiQuestProgress } from '@/api/quests'
 import { useQuestCityCollections } from '@/hooks/useQuestCityCollection'
 import { useQuestProgressSync } from '@/hooks/useQuestsApi'
 import { resetAuthStoreForTests, useAuthStore } from '@/stores/authStore'
+import { beginAuthPublication } from '@/utils/authTransition'
 import { __resetQuestProgressQueue } from '@/utils/questProgressQueue'
 
 jest.mock('@/hooks/useNetworkStatus', () => ({
@@ -211,7 +212,7 @@ describe('профиль «Мои квесты» обновляется от з�
     })
 
     expect(result.current.mounts.current).toBe(1)
-    expect(mockDeleteProgress).toHaveBeenCalledWith(42)
+    expect(mockDeleteProgress).toHaveBeenCalledWith(42, expect.objectContaining({ owner: USER_ID }))
     expect(mockFetchAllProgress).toHaveBeenCalledTimes(2)
     expect(mockFetchCompactCatalog).toHaveBeenCalledTimes(2)
   })
@@ -252,4 +253,25 @@ describe('профиль «Мои квесты» обновляется от з�
     expect(mockFetchAllProgress).toHaveBeenCalledTimes(2)
     expect(mockFetchCompactCatalog).toHaveBeenCalledTimes(2)
   })
+  it('hides cached completion during uncertain identity and re-reads on same-owner proof', async () => {
+    progressRows = [OWN_COMPLETED]
+    catalog = [catalogQuest(true)]
+    const { result } = await mount()
+    await until(() => expect(result.current.profile.completedQuests.map((q) => q.id)).toEqual([QUEST_ID]))
+    expect(mockFetchAllProgress).toHaveBeenCalledTimes(1)
+    let publication!: NonNullable<ReturnType<typeof beginAuthPublication>>
+    await act(async () => { publication = beginAuthPublication()! })
+    expect(result.current.profile.completedQuests).toEqual([])
+    expect(result.current.profile.collections).toEqual([])
+    // Same user ID, new verified credential lifetime: never reuse old progress
+    // from the disabled query. Profile must wait for the fresh private result.
+    progressRows = []
+    await act(async () => { publication.finish(true) })
+    await until(() => {
+      expect(mockFetchAllProgress).toHaveBeenCalledTimes(2)
+      expect(result.current.profile.completedQuests).toEqual([])
+      expect(result.current.profile.collections).toEqual([])
+    })
+  })
+
 })

@@ -1,5 +1,5 @@
 jest.mock('@/api/client', () => ({
-  apiClient: { post: jest.fn(), get: jest.fn() },
+  apiClient: { request: jest.fn() },
   ApiError: class ApiError extends Error {
     status: number
     constructor(status: number, message?: string) {
@@ -19,8 +19,8 @@ jest.mock('@/utils/logger', () => ({
 import { apiClient } from '@/api/client'
 import { ratePlace, getPlaceRating } from '@/api/placeRating'
 
-const mockedPost = apiClient.post as jest.Mock
-const mockedGet = apiClient.get as jest.Mock
+const request = apiClient.request as jest.Mock
+const scope = { owner: '77', beforeFetch: jest.fn() }
 
 const aggregate = { rating: 4.6, rating_count: 128, user_rating: 5 }
 
@@ -28,27 +28,37 @@ describe('placeRating API', () => {
   beforeEach(() => jest.clearAllMocks())
 
   it('POSTs a rating to /places/{id}/rating/ and returns the aggregate', async () => {
-    mockedPost.mockResolvedValueOnce(aggregate)
-    const res = await ratePlace({ placeId: '1039', rating: 5 })
-    expect(mockedPost).toHaveBeenCalledWith('/places/1039/rating/', { rating: 5, value: 5 })
+    request.mockResolvedValueOnce(aggregate)
+    const res = await ratePlace({ placeId: '1039', rating: 5 }, scope)
+    expect(request).toHaveBeenCalledWith('/places/1039/rating/', { method: 'POST', body: JSON.stringify({ rating: 5, value: 5 }), scopedMutation: true, beforeFetch: scope.beforeFetch, headers: { 'X-MeTravel-Expected-Owner': '77' } })
     expect(res).toEqual(aggregate)
   })
 
   it('rejects out-of-range ratings before any request', async () => {
-    await expect(ratePlace({ placeId: 1, rating: 0 })).rejects.toBeInstanceOf(Error)
-    await expect(ratePlace({ placeId: 1, rating: 6 })).rejects.toBeInstanceOf(Error)
-    expect(mockedPost).not.toHaveBeenCalled()
+    await expect(ratePlace({ placeId: 1, rating: 0 }, scope)).rejects.toBeInstanceOf(Error)
+    await expect(ratePlace({ placeId: 1, rating: 6 }, scope)).rejects.toBeInstanceOf(Error)
+    expect(request).not.toHaveBeenCalled()
+  })
+
+  it('fails closed before request on retired scope, and rejects late responses', async () => {
+    let live = false
+    const captured = { owner: '77', beforeFetch: () => { if (!live) throw Object.assign(new Error('retired'), { name: 'AbortError' }) } }
+    await expect(ratePlace({ placeId: 1, rating: 5 }, captured)).rejects.toMatchObject({ name: 'AbortError' })
+    expect(request).not.toHaveBeenCalled()
+    live = true
+    request.mockImplementationOnce(async () => { live = false; return aggregate })
+    await expect(getPlaceRating(1, captured)).rejects.toMatchObject({ name: 'AbortError' })
   })
 
   it('URL-encodes the place id in the path', async () => {
-    mockedPost.mockResolvedValueOnce(aggregate)
-    await ratePlace({ placeId: 'a/b 1', rating: 3 })
-    expect(mockedPost).toHaveBeenCalledWith('/places/a%2Fb%201/rating/', { rating: 3, value: 3 })
+    request.mockResolvedValueOnce(aggregate)
+    await ratePlace({ placeId: 'a/b 1', rating: 3 }, scope)
+    expect(request).toHaveBeenCalledWith('/places/a%2Fb%201/rating/', expect.objectContaining({ body: JSON.stringify({ rating: 3, value: 3 }) }))
   })
 
   it('normalizes the #986 field names ({value,count,userValue}) to the FE shape', async () => {
-    mockedGet.mockResolvedValueOnce({ value: 4.2, count: 7, userValue: 4 })
-    await expect(getPlaceRating(1039)).resolves.toEqual({
+    request.mockResolvedValueOnce({ value: 4.2, count: 7, userValue: 4 })
+    await expect(getPlaceRating(1039, scope)).resolves.toEqual({
       rating: 4.2,
       rating_count: 7,
       user_rating: 4,
@@ -56,9 +66,9 @@ describe('placeRating API', () => {
   })
 
   it('GETs the aggregate + user rating from /places/{id}/rating/', async () => {
-    mockedGet.mockResolvedValueOnce(aggregate)
-    const res = await getPlaceRating(1039)
-    expect(mockedGet).toHaveBeenCalledWith('/places/1039/rating/')
+    request.mockResolvedValueOnce(aggregate)
+    const res = await getPlaceRating(1039, scope)
+    expect(request).toHaveBeenCalledWith('/places/1039/rating/', expect.objectContaining({ method: 'GET', scopedMutation: true, beforeFetch: scope.beforeFetch, headers: { 'X-MeTravel-Expected-Owner': '77' } }))
     expect(res).toEqual(aggregate)
   })
 })

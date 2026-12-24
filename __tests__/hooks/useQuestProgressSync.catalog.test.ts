@@ -1,3 +1,5 @@
+import AsyncStorage from '@react-native-async-storage/async-storage'
+import { QUEST_PROGRESS_QUEUE_KEY } from '@/utils/questProgressQueue'
 import { act, renderHook } from '@testing-library/react-native'
 import { QueryClient, QueryObserver } from '@tanstack/react-query'
 import { setActiveQueryClient } from '@/api/activeQueryClient'
@@ -7,7 +9,8 @@ import { QUESTS_LIST_STALE_TIME } from '@/hooks/questsListCachePolicy'
 
 let mockOwnerId: string | null = 'A'
 jest.mock('@/stores/authStore', () => ({
-  useAuthStore: { getState: () => ({ userId: mockOwnerId, isAuthenticated: mockOwnerId !== null }) },
+  getAuthSessionGeneration: () => 0,
+  useAuthStore: { subscribe: () => () => {}, getState: () => ({ authReady: true, userId: mockOwnerId, isAuthenticated: mockOwnerId !== null }) },
 }))
 jest.mock('@/hooks/useNetworkStatus', () => ({ useNetworkStatus: () => ({ isConnected: true }) }))
 jest.mock('@/api/quests', () => ({
@@ -102,17 +105,22 @@ describe('quest completion catalog refresh after server acknowledgement', () => 
     await unmount()
   })
 
-  it('unmount flush and in-flight completion acknowledgements share one refresh', async () => {
+  it('unmount during in-flight completion preserves pending without a duplicate PATCH', async () => {
     const { result, unmount } = await mount()
     const acknowledgements: Array<(value: ApiQuestProgress) => void> = []
     updateProgress.mockImplementation(() => new Promise<ApiQuestProgress>((resolve) => { acknowledgements.push(resolve) }))
     await save(result)
     await unmount()
     await flush()
-    expect(acknowledgements).toHaveLength(2)
-    acknowledgements.forEach((resolve) => resolve({ ...progress, completed: true }))
+    expect(acknowledgements).toHaveLength(1)
+    const queued = JSON.parse((await AsyncStorage.getItem(QUEST_PROGRESS_QUEUE_KEY)) ?? '[]')
+    expect(queued).toEqual(expect.arrayContaining([expect.objectContaining({ questId: 'q', ownerId: 'A', snapshot: expect.objectContaining({ answers: pending.answers }) })]))
+    acknowledgements[0]({ ...progress, completed: true, answers: pending.answers, current_index: 1, unlocked_index: 1, show_map: false })
     await flush()
     expect(fetchCatalog).toHaveBeenCalledTimes(1)
+    expect(updateProgress).toHaveBeenCalledTimes(1)
+    const leftover = JSON.parse((await AsyncStorage.getItem(QUEST_PROGRESS_QUEUE_KEY)) ?? '[]')
+    expect(leftover.find((entry: any) => entry.questId === 'q' && entry.ownerId === 'A')).toBeUndefined()
   })
 
   it('late acknowledgement for account A does not affect B catalog', async () => {

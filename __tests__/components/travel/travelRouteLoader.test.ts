@@ -337,8 +337,8 @@ describe('travel route loader', () => {
       year: 2026,
       created_at: '2020-01-01T00:00:00Z',
     }, 'demo')
-    expect(withTripDate.travel.trip_date).toBe('2026-03-14')
-    expect(travelArticleWhen(withTripDate.travel, 'ru')).toEqual({ kind: 'date', text: '14 марта 2026 г.' })
+    expect(withTripDate.travel).not.toHaveProperty('trip_date')
+    expect(travelArticleWhen(withTripDate.travel, 'ru')).toEqual({ kind: 'month', text: 'Март 2026' })
     const withoutTripDate = projectTravelLoaderPayload({
       ...article,
       monthName: 'Март',

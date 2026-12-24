@@ -11,6 +11,8 @@ import {
   useQuestReviewPhotoUpload,
 } from '@/hooks/useQuestReviewPhotoUpload'
 import { useQuestReviewUploadStore } from '@/stores/questReviewUploadStore'
+import { beginAuthPublication } from '@/utils/authTransition'
+import { useAuthStore } from '@/stores/authStore'
 import { ApiError } from '@/api/clientErrors'
 import { UploadTransportError } from '@/api/clientUploadTransport'
 import type { QuestReviewPhotoDraft } from '@/components/quests/QuestReviewPhotoPicker'
@@ -49,6 +51,7 @@ const statusesOf = (reviewId: number) => {
 describe('useQuestReviewPhotoUpload', () => {
   beforeEach(() => {
     jest.clearAllMocks()
+    useAuthStore.setState({ isAuthenticated: true, authReady: true, userId: '77' })
     useQuestReviewUploadStore.setState({ queues: {} })
     mockUpload.mockResolvedValue({ id: 1, url: 'https://cdn/x.jpg', sizeBytes: 1000 })
   })
@@ -197,6 +200,31 @@ describe('useQuestReviewPhotoUpload', () => {
     })
     await waitFor(() => expect(result.current.uploaded).toBe(1))
     expect(mockUpload).toHaveBeenCalledTimes(1)
+  })
+
+  it('retires old queue, stale progress, next file and retry on owner change and ABA', async () => {
+    let finish!: () => void
+    const pending = new Promise<void>(resolve => { finish = resolve })
+    mockUpload.mockImplementationOnce(async (_params, options) => {
+      await pending
+      options.onProgress?.(0.9)
+      return { id: 1, url: 'https://cdn/x.jpg', sizeBytes: 1000 }
+    })
+    const { result } = await renderHook(() => useQuestReviewPhotoUpload(77))
+    await act(() => result.current.uploadAll(77, [draft('a'), draft('next')]))
+    await waitFor(() => expect(mockUpload).toHaveBeenCalledTimes(1))
+    const stale = result.current
+    await act(() => { const transition = beginAuthPublication()!; useAuthStore.setState({ userId: '88' }); transition.finish(true) })
+    expect(useQuestReviewUploadStore.getState().queues).toEqual({})
+    await act(() => { const transition = beginAuthPublication()!; useAuthStore.setState({ userId: '77' }); transition.finish(true) })
+    await act(() => { stale.retry('a'); stale.uploadAll(77, [draft('old')]); finish() })
+    await waitFor(() => expect(result.current.total).toBe(0))
+    expect(mockUpload).toHaveBeenCalledTimes(1)
+    expect(mockTrackPhotoUpload).not.toHaveBeenCalled()
+    expect(mockTrackPhotoUploadFailed).not.toHaveBeenCalled()
+    await act(() => result.current.uploadAll(77, [draft('new')]))
+    await waitFor(() => expect(result.current.uploaded).toBe(1))
+    expect(mockUpload).toHaveBeenCalledTimes(2)
   })
 
   it('ignores an empty draft list and an invalid review id', async () => {

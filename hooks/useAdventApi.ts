@@ -20,6 +20,8 @@ import { ADVENT_GUEST_OWNER, useAdventProgressStore } from '@/stores/adventProgr
 import type { AdventCampaignConfig, AdventProgressSnapshot } from '@/types/advent'
 import type { AdventProgressMaps } from '@/utils/advent/adventCalendar'
 import { alignServerOwnedTasks, hasUnsyncedAdventProgress } from '@/utils/advent/adventProgressMerge'
+import { assertCurrentAdventTimeZone } from '@/utils/advent/adventTimezone'
+import { useAdventTimeZone } from '@/hooks/useAdventTimeZone'
 
 /**
  * Серверный конфиг кампании, если бэкенд его отдаёт и он проходит проверку;
@@ -37,11 +39,14 @@ export function useAdventCampaignQuery(enabled = true): AdventCampaignConfig | n
   return useMemo(() => normalizeAdventCampaign(data, ADVENT_CAMPAIGN_YEAR), [data])
 }
 
-export function useAdventProgressQuery(enabled: boolean) {
+export function useAdventProgressQuery(enabled: boolean, timeZone: string | null) {
   const owner = useQueryOwner()
   return useQuery<AdventProgressSnapshot>({
-    queryKey: queryKeys.adventProgress(owner),
-    queryFn: ({ signal }) => fetchAdventProgress(signal),
+    queryKey: queryKeys.adventProgress(owner, timeZone),
+    queryFn: ({ signal }) => {
+      assertCurrentAdventTimeZone(timeZone)
+      return fetchAdventProgress(signal, timeZone)
+    },
     enabled: enabled && owner !== null,
     // Таб остаётся смонтированным. Даже быстрый возврат из редактора должен
     // перечитать серверный зачёт, когда запрос снова включится по фокусу.
@@ -97,7 +102,8 @@ export function useAdventServerSync(params: {
   const queryClient = useQueryClient()
   const owner = useQueryOwner()
   const isAccount = enabled && !!ownerKey && ownerKey !== ADVENT_GUEST_OWNER
-  const query = useAdventProgressQuery(isAccount && params.isFocused)
+  const timeZone = useAdventTimeZone(isAccount && params.isFocused)
+  const query = useAdventProgressQuery(isAccount && params.isFocused, timeZone)
   const mergeOwner = useAdventProgressStore((state) => state.mergeOwner)
   const [creditedDays, setCreditedDays] = useState<ReadonlySet<number>>(EMPTY_DAYS)
   const attemptedSignature = useRef<string | null>(null)
@@ -106,11 +112,15 @@ export function useAdventServerSync(params: {
 
   const mutation = useMutation({
     // Владелец едет в переменных: ответ пишется в кэш того, чей снимок ушёл, даже если сессия сменилась.
-    mutationFn: ({ maps }: { maps: AdventProgressMaps; owner: string | null }) => syncAdventProgress(maps),
+    mutationFn: ({ maps, timeZone: mutationZone }: { maps: AdventProgressMaps; owner: string | null; timeZone: string | null }) => {
+      assertCurrentAdventTimeZone(mutationZone)
+      return syncAdventProgress(maps, mutationZone)
+    },
     // Летящий `GET` (фокус, возврат на экран) не должен перетереть ответ `POST` старым снимком.
-    onMutate: ({ owner: mutationOwner }) => queryClient.cancelQueries({ queryKey: queryKeys.adventProgress(mutationOwner) }),
-    onSuccess: (snapshot, { owner: mutationOwner }) => {
-      queryClient.setQueryData(queryKeys.adventProgress(mutationOwner), snapshot)
+    onMutate: ({ owner: mutationOwner, timeZone: mutationZone }) =>
+      queryClient.cancelQueries({ queryKey: queryKeys.adventProgress(mutationOwner, mutationZone) }),
+    onSuccess: (snapshot, { owner: mutationOwner, timeZone: mutationZone }) => {
+      queryClient.setQueryData(queryKeys.adventProgress(mutationOwner, mutationZone), snapshot)
       // Синхронизация может выдать значок адвента — тост читает свежие достижения.
       void queryClient.invalidateQueries({ queryKey: queryKeys.achievementsMeAll(mutationOwner) })
     },
@@ -122,7 +132,7 @@ export function useAdventServerSync(params: {
   useEffect(() => {
     attemptedSignature.current = null
     setCreditedDays(EMPTY_DAYS)
-  }, [isAccount, ownerKey])
+  }, [isAccount, ownerKey, timeZone])
 
   // Сервер → локальный стор. Задания, которые сервер засчитал, а локально их
   // не было, — это автозачёт действия сайта: показываем отметку «засчитано».
@@ -164,8 +174,8 @@ export function useAdventServerSync(params: {
   useEffect(() => {
     if (!needsPush || isPushing || attemptedSignature.current === signature) return
     attemptedSignature.current = signature
-    mutate({ maps: syncRef.current, owner })
-  }, [needsPush, isPushing, signature, mutate, owner])
+    mutate({ maps: syncRef.current, owner, timeZone })
+  }, [needsPush, isPushing, signature, mutate, owner, timeZone])
 
   let state: AdventSyncState
   if (!isAccount) state = 'guest'

@@ -1,7 +1,7 @@
 // Данные петли возврата после финиша (#1484): компактный каталог квестов и
 // производные от него коллекция города и подбор следующего квеста.
 
-import { useMemo } from 'react'
+import { useMemo, useSyncExternalStore } from 'react'
 import { useQuery } from '@tanstack/react-query'
 
 import { fetchAllProgress, fetchQuestsCompactCatalog, type ApiQuestMeta, type ApiQuestProgress } from '@/api/quests'
@@ -20,6 +20,7 @@ import {
 } from '@/utils/questCityCollection'
 import { devWarn } from '@/utils/logger'
 import { useAuthStore } from '@/stores/authStore'
+import { captureQuestProgressScope, getQuestProgressScopeKey, getNoQuestProgressScope, subscribeQuestProgressScope, questProgressSessionQueryKey } from '@/utils/questProgressScope'
 
 /**
  * Компактный каталог квестов. Времена кеша те же, что у полного списка:
@@ -125,27 +126,31 @@ export function useQuestCityCollections(opts?: { enabled?: boolean }): {
   const userId = useAuthStore((state) => state.userId)
   const identity = userId == null ? null : String(userId)
 
+  const scopeKey = useSyncExternalStore(subscribeQuestProgressScope, getQuestProgressScopeKey, getNoQuestProgressScope)
+  const verified = enabled && authReady && isAuthenticated && identity != null && scopeKey != null
   const { data: progress, isPending: progressPending } = useQuery<ApiQuestProgress[]>({
-    queryKey: queryKeys.questProgressAll(identity),
-    queryFn: () => fetchAllProgress(),
-    enabled: enabled && authReady && isAuthenticated && identity != null,
+    queryKey: questProgressSessionQueryKey(identity, scopeKey),
+    queryFn: () => fetchAllProgress(captureQuestProgressScope(identity, scopeKey)),
+    enabled: verified,
     // Гостю эндпоинт отвечает 401 — повторять запрос незачем.
     retry: false,
     staleTime: QUESTS_LIST_STALE_TIME,
     gcTime: QUESTS_LIST_GC_TIME,
   })
 
-  const hasCompleted = Array.isArray(progress) && progress.some((record) => record?.completed)
+  const hasCompleted = verified && Array.isArray(progress) && progress.some((record) => record?.completed)
 
   const { quests, loading } = useQuestsCompactCatalog({
-    enabled: enabled && authReady && isAuthenticated && hasCompleted,
+    enabled: hasCompleted,
   })
-  const collections = useMemo(() => buildQuestCityCollections(quests), [quests])
-  const completedQuests = useMemo(() => selectCompletedQuests(quests), [quests])
+  // A disabled React Query may still expose its cached data. Do not project
+  // private completion flags unless the current verified session has rows.
+  const collections = useMemo(() => hasCompleted ? buildQuestCityCollections(quests) : [], [hasCompleted, quests])
+  const completedQuests = useMemo(() => hasCompleted ? selectCompletedQuests(quests) : [], [hasCompleted, quests])
 
   return {
     collections,
     completedQuests,
-    loading: enabled && authReady && isAuthenticated && (progressPending || (hasCompleted && loading)),
+    loading: verified && (progressPending || (hasCompleted && loading)),
   }
 }

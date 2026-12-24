@@ -175,12 +175,28 @@ describe('typed public offline content snapshots', () => {
       imageUrl: 'https://metravel.by/point.jpg',
     })]);
     expect(JSON.stringify(snapshot)).not.toContain('must not persist');
-    expect(buildTravelOfflineSnapshot({ ...travelFixture, trip_date: '2026-03-14' }).trip_date).toBe('2026-03-14');
+    expect(buildTravelOfflineSnapshot({ ...travelFixture, trip_date: '2026-03-14' })).not.toHaveProperty('trip_date');
     expect(buildTravelOfflineSnapshot({ ...travelFixture, trip_date: '2026-03-14T00:00:00Z' }).trip_date).toBeUndefined();
     expect(buildTravelAssetSources(snapshot).map((item) => item.id)).toEqual([
       'https://metravel.by/cover.jpg',
       'https://metravel.by/point.jpg',
     ]);
+  });
+
+  it('never persists or restores revocable author trip dates in public travel packages', async () => {
+    const online = Object.freeze({ ...travelFixture, trip_date: '2026-03-14' });
+    const manifest = await saveTravelOffline(online);
+    expect(manifest).toMatchObject({ authScope: 'public', status: 'ready' });
+    expect((await packageStore.read(manifest!.key))!.snapshot).not.toHaveProperty('trip_date');
+    expect(online.trip_date).toBe('2026-03-14');
+    const legacy = { ...buildTravelOfflineSnapshot(online), trip_date: '2026-03-14' };
+    await offlineCatalog.save({ key: manifest!.key, type: 'travel', sourceId: online.id!, authScope: 'public',
+      route: `/travels/${online.slug}`, title: online.name, snapshot: legacy });
+    for (const id of [online.id!, online.slug!]) {
+      expect(await readTravelOffline(id)).not.toHaveProperty('trip_date');
+      expect(await readTravelOffline(id)).toMatchObject({ monthName: 'July', year: '2026' });
+    }
+    expect(legacy.trip_date).toBe('2026-03-14');
   });
 
   it('constructs a sanitized article snapshot from an explicit public allowlist', () => {

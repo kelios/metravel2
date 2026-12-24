@@ -3,11 +3,16 @@
 // hooks/useArticleRating.ts: агрегат + оценка пользователя одним запросом,
 // оптимистичное обновление, тост об успехе/ошибке, гейт авторизации.
 
-import { useCallback, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCallback, useMemo, useSyncExternalStore } from 'react';
+import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ratePlace, getPlaceRating, type PlaceRatingResponse } from '@/api/placeRating';
 import { queryKeys } from '@/api/queryKeys';
-import { useAuth } from '@/context/AuthContext';
+import { useQueryOwner } from '@/hooks/useQueryOwner';
+import { useCommittedSettingsOwnerScope } from '@/hooks/useCommittedSettingsOwnerScope';
+import { captureCatalogMatchScope, getCatalogMatchScopeKey, getNoCatalogMatchScope, subscribeCatalogMatchScope } from '@/utils/catalogMatchScope';
+import { authTransitionAbort, isAuthTransitionAbort } from '@/utils/authTransition';
+import type { SettingsOwnerScope } from '@/utils/settingsOwnerScope';
+import { isTransportCancellation } from '@/utils/transportErrors';
 import { useRequireAuth } from '@/hooks/useRequireAuth';
 import { showToast } from '@/utils/toast';
 import { calculateNewRating } from '@/utils/ratingHelpers';
@@ -36,94 +41,89 @@ export function usePlaceRating({
   placeId,
   initialRating = null,
   initialCount = 0,
-  initialUserRating = null,
   enabled = true,
 }: UsePlaceRatingOptions): UsePlaceRatingReturn {
-  const { isAuthenticated } = useAuth();
+  const owner = useQueryOwner();
+  const sessionKey = useSyncExternalStore(subscribeCatalogMatchScope, getCatalogMatchScopeKey, getNoCatalogMatchScope);
+  const target = placeId == null ? undefined : String(placeId);
+  const activation = useCommittedSettingsOwnerScope(owner, `placeRating:${target ?? ''}`);
+  const canRate = target !== undefined && Boolean(owner && sessionKey && activation.getScope());
   const { requireAuth } = useRequireAuth({ intent: 'rate' });
   const queryClient = useQueryClient();
+  const queryKey = useMemo(() => queryKeys.placeRating(target, owner, sessionKey), [target, owner, sessionKey]);
+  const mutationKey = useMemo(() => [...queryKey, 'submit'] as const, [queryKey]);
+  const isSubmitting = useIsMutating({ mutationKey, exact: true }) > 0;
 
-  const [optimisticRating, setOptimisticRating] = useState<number | null>(null);
-
-  // Только для авторизованных: чтобы получить user_rating (оценку текущего юзера).
   const ratingQuery = useQuery({
-    queryKey: queryKeys.placeRating(placeId, isAuthenticated),
-    queryFn: () => getPlaceRating(placeId!),
-    enabled: enabled && placeId != null && isAuthenticated,
+    queryKey,
+    queryFn: async ({ signal }) => {
+      try {
+        const scope = captureCatalogMatchScope(sessionKey, signal);
+        if (!scope.owner || scope.owner !== owner || target === undefined) throw authTransitionAbort();
+        return await getPlaceRating(target, { owner: scope.owner, beforeFetch: scope.assertCurrent }, signal);
+      } catch (error) {
+        // #5435 may rerun ordinary public reads after verification. This key is
+        // for one exact session; it must never replay under a new generation.
+        if (isAuthTransitionAbort(error)) throw Object.assign(new Error('Place rating session retired'), { name: 'AbortError' });
+        throw error;
+      }
+    },
+    enabled: enabled && canRate,
     staleTime: 30 * 1000,
-    placeholderData: (initialRating != null || initialUserRating != null)
-      ? {
-          rating: initialRating ?? 0,
-          rating_count: initialCount,
-          user_rating: initialUserRating ?? null,
-        }
-      : undefined,
+    retry: false,
   });
 
+  type Operation = { target: string; rating: number; scope: SettingsOwnerScope; key: typeof queryKey };
   const rateMutation = useMutation({
-    mutationFn: (rating: number) => ratePlace({ placeId: placeId!, rating }),
-    onMutate: async (newRating) => {
-      setOptimisticRating(newRating);
-      await queryClient.cancelQueries({ queryKey: queryKeys.placeRating(placeId, isAuthenticated) });
-      const previousData = queryClient.getQueryData<PlaceRatingResponse>(
-        queryKeys.placeRating(placeId, isAuthenticated),
-      );
-      return { previousData };
+    mutationKey,
+    mutationFn: ({ target, rating, scope }: Operation) => ratePlace({ placeId: target, rating }, scope),
+    onMutate: async ({ key, scope }: Operation) => {
+      scope.beforeFetch();
+      await queryClient.cancelQueries({ queryKey: key, exact: true });
+      scope.beforeFetch();
     },
-    onError: (_error, _newRating, context) => {
-      setOptimisticRating(null);
-      if (context?.previousData) {
-        queryClient.setQueryData(queryKeys.placeRating(placeId, isAuthenticated), context.previousData);
-      }
-      showToast({
-        text1: i18nT('shared:hooks.usePlaceRating.ne_udalos_sohranit_otsenku_04aaa4f0'),
-        type: 'error',
-      });
+    onError: (error, { scope }) => {
+      if (!scope.isCurrent() || isTransportCancellation(error)) return;
+      showToast({ text1: i18nT('shared:hooks.usePlaceRating.ne_udalos_sohranit_otsenku_04aaa4f0'), type: 'error' });
     },
-    onSuccess: (data) => {
-      setOptimisticRating(null);
-      queryClient.setQueryData(queryKeys.placeRating(placeId, isAuthenticated), data);
-      showToast({
-        text1: i18nT('shared:hooks.usePlaceRating.otsenka_sohranena_67bda0e0'),
-        type: 'success',
-      });
+    onSuccess: (data, { scope, key }) => {
+      if (!scope.isCurrent()) return;
+      queryClient.setQueryData(key, data);
+      showToast({ text1: i18nT('shared:hooks.usePlaceRating.otsenka_sohranena_67bda0e0'), type: 'success' });
     },
   });
 
   const handleRate = useCallback((value: number) => {
-    if (placeId == null) return;
-    if (!isAuthenticated) {
-      requireAuth();
-      return;
-    }
-    rateMutation.mutate(value);
-  }, [placeId, isAuthenticated, requireAuth, rateMutation]);
+    if (target === undefined || !Number.isInteger(value) || value < 1 || value > 5) return;
+    if (!owner) { requireAuth(); return; }
+    const scope = activation.getScope();
+    // Deduplicate even before the next React render and across compact/detail instances.
+    if (!scope || queryClient.isMutating({ mutationKey, exact: true }) > 0) return;
+    rateMutation.mutate({ target, rating: value, scope, key: queryKey });
+  }, [target, owner, requireAuth, activation, queryClient, mutationKey, rateMutation, queryKey]);
 
-  const currentData = ratingQuery.data;
-  const effectiveUserRating = optimisticRating ?? currentData?.user_rating ?? initialUserRating;
-
+  // Catalog hints carry only a public aggregate. Never infer a previous vote or
+  // an extra voter from a placeholder, or carry one through an owner transition.
+  const currentData: PlaceRatingResponse | undefined = canRate ? ratingQuery.data : undefined;
+  const pending = rateMutation.variables;
+  const optimisticRating = rateMutation.isPending && pending?.scope.isCurrent() && currentData
+    ? pending.rating : null;
+  const effectiveUserRating = optimisticRating ?? currentData?.user_rating ?? null;
   const effectiveRating = optimisticRating !== null && currentData
-    ? calculateNewRating(
-        currentData.rating,
-        currentData.rating_count,
-        optimisticRating,
-        currentData.user_rating,
-      )
+    ? calculateNewRating(currentData.rating, currentData.rating_count, optimisticRating, currentData.user_rating)
     : currentData?.rating ?? initialRating;
-
   const effectiveCount = optimisticRating !== null && currentData && currentData.user_rating === null
-    ? currentData.rating_count + 1
-    : currentData?.rating_count ?? initialCount;
+    ? currentData.rating_count + 1 : currentData?.rating_count ?? initialCount;
 
   return {
     rating: effectiveRating,
     ratingCount: effectiveCount,
     userRating: effectiveUserRating,
-    isLoading: ratingQuery.isLoading,
-    isSubmitting: rateMutation.isPending,
-    canRate: isAuthenticated,
+    isLoading: canRate && enabled && ratingQuery.isLoading,
+    isSubmitting,
+    canRate,
     handleRate,
-    error: ratingQuery.error || rateMutation.error,
+    error: canRate ? ratingQuery.error || (pending?.scope.isCurrent() ? rateMutation.error : null) : null,
   };
 }
 

@@ -12,6 +12,7 @@
  */
 import { act, renderHook, waitFor } from '@testing-library/react-native'
 
+import { useAuthStore } from '@/stores/authStore'
 import { apiClient, ApiError } from '@/api/client'
 import { useGuestQuestFlow } from '@/components/quests/useGuestQuestFlow'
 import { useQuestProgressSync } from '@/hooks/useQuestsApi'
@@ -60,6 +61,7 @@ describe('#1905 два писателя прохождения после лог
 
   beforeEach(async () => {
     jest.clearAllMocks()
+    useAuthStore.setState({ authReady:true, isAuthenticated:true, userId:'186' })
     row = null
     progressReads = 0
 
@@ -153,8 +155,8 @@ describe('#1905 два писателя прохождения после лог
 
     // Ровно одно создание строки — второй POST на проде отвечал 500.
     expect(mockedPost).toHaveBeenCalledTimes(1)
-    expect(mockedPost).toHaveBeenCalledWith('/quest-progress/', { quest: 46 })
-    expect(mockedPatch).toHaveBeenCalledWith('/quest-progress/461/', expect.any(Object))
+    expect(mockedPost).toHaveBeenCalledWith('/quest-progress/', { quest: 46 }, undefined, expect.objectContaining({ headers: { 'X-MeTravel-Expected-Owner': '186' } }))
+    expect(mockedPatch).toHaveBeenCalledWith('/quest-progress/461/', expect.any(Object), undefined, expect.objectContaining({ headers: { 'X-MeTravel-Expected-Owner': '186' } }))
 
     // Локальная копия гостя убрана только после успешного слияния (#1803).
     await waitFor(async () => {

@@ -132,7 +132,7 @@ const remoteRepository: PlannedTripRepository = {
     if (filters?.transport) params.set('transport_mode', transportToBe(filters.transport));
     if (filters?.region) params.set('region', filters.region);
     // Session is required to exclude blocked authors (#2134), as before.
-    const res = await apiClient.get<Paginated<CommunityTripDto>>(`/public-trips/?${params.toString()}`);
+    const res = await apiClient.getPublicCatalog<Paginated<CommunityTripDto>>(`/public-trips/?${params.toString()}`);
     return unwrap(res).map(mapCommunityTrip);
   },
   async fetchTripRouteElevation(tripId) {

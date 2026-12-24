@@ -63,7 +63,7 @@ describe('quest review photo upload contract', () => {
   })
 
   it('passes the built form to the shared uploader and normalizes the response', async () => {
-    const result = await uploadQuestReviewPhoto({ reviewId: 17, file })
+    const result = await uploadQuestReviewPhoto({ reviewId: 17, file }, { scope: { isCurrent: () => true } })
 
     expect(mockUploadImage).toHaveBeenCalledTimes(1)
     const sent = mockUploadImage.mock.calls[0][0] as FormData
@@ -76,6 +76,14 @@ describe('quest review photo upload contract', () => {
     expect(result).toEqual({ id: 42, url: 'https://cdn/photo.jpg', sizeBytes: null })
   })
 
+  it('never sends a multipart body if the verified owner changed during compression', async () => {
+    let current = true
+    const original = new File(['x'], 'image.jpg', { type: 'image/jpeg' })
+    mockPrepareWebImage.mockImplementationOnce(async () => { current = false; return original })
+    await expect(uploadQuestReviewPhoto({ reviewId: 17, file: original }, { scope: { isCurrent: () => current } })).rejects.toMatchObject({ name: 'AbortError' })
+    expect(mockUploadImage).not.toHaveBeenCalled()
+  })
+
   it('sends the web-compressed file, not the original File', async () => {
     const original = new File([new Uint8Array(5_000_000)], 'IMG_0001.HEIC', { type: 'image/heic' })
     const compressed = new File([new Uint8Array(600_000)], 'IMG_0001.jpg', { type: 'image/jpeg' })
@@ -85,7 +93,7 @@ describe('quest review photo upload contract', () => {
 
     const result = await uploadQuestReviewPhoto(
       { reviewId: 17, file: original, clientUploadId: 'k-1' },
-      { onPhase: (phase, info) => phases.push([phase, info.sizeBytes]), onProgress },
+      { onPhase: (phase, info) => phases.push([phase, info.sizeBytes]), onProgress, scope: { isCurrent: () => true } },
     )
 
     expect(mockPrepareWebImage).toHaveBeenCalledWith(original, { maxSide: QUEST_REVIEW_PHOTO_MAX_SIDE })
@@ -104,7 +112,7 @@ describe('quest review photo upload contract', () => {
   })
 
   it('refuses a review id that cannot address an upload', async () => {
-    await expect(uploadQuestReviewPhoto({ reviewId: 0, file })).rejects.toThrow()
+    await expect(uploadQuestReviewPhoto({ reviewId: 0, file }, { scope: { isCurrent: () => true } })).rejects.toThrow()
     expect(mockUploadImage).not.toHaveBeenCalled()
   })
 })

@@ -7,6 +7,7 @@ import { useAdventProgressStore } from '@/stores/adventProgressStore'
 import { useAuthStore } from '@/stores/authStore'
 import { i18n } from '@/i18n'
 import { queryKeys } from '@/api/queryKeys'
+import { resolveAdventTimeZone } from '@/utils/advent/adventTimezone'
 import { createTestQueryClient } from '../helpers/testQueryClient'
 import { fakeToday } from './fakeToday'
 
@@ -92,7 +93,7 @@ describe('AdventProgressCard in the profile overview (#2866)', () => {
     useAuthStore.setState({ isAuthenticated: true, userId: '7' })
     useAdventProgressStore.setState({ byOwner: { u7: { opened: { '1': '2026-12-01', '5': '2026-12-05' }, tasksDone: {} } } })
     const client = createTestQueryClient()
-    client.setQueryData(queryKeys.adventProgress('7'), { opened: { '1': '2026-12-01' }, tasksDone: {}, streak: 1 })
+    client.setQueryData(queryKeys.adventProgress('7', resolveAdventTimeZone()), { opened: { '1': '2026-12-01' }, tasksDone: {}, streak: 1 })
     mockFocused = false
     const screen = await renderCard(client)
     expect(screen.getByTestId('profile-advent-card')).toBeTruthy()

@@ -1,3 +1,4 @@
+import { useAuthStore } from '@/stores/authStore'
 // Смена квеста в живой сессии (#1906). Игрок закончил квест A и открыл квест B,
 // не перезагружая вкладку: на проде три прохождения получили «Пройден» и звание
 // первопроходца с ответами ПРЕДЫДУЩЕГО квеста (446 `gomel-spasova`, 454
@@ -136,10 +137,10 @@ describe('useQuestProgressSync — переход на следующий кве
     expect(mockReadOrCreateProgress).toHaveBeenCalledWith(QUEST_A);
     expect(mockUpdateProgress).toHaveBeenCalledWith(446, expect.objectContaining({
       answers: { intro: 'start', 'soviet-1': 'лев', 'soviet-2': 'мост' },
-    }));
+    }), expect.objectContaining({ owner: expect.any(String), assertCurrent: expect.any(Function) }), expect.objectContaining({ isCurrent: expect.any(Function), assertCurrent: expect.any(Function) }));
     // ...и ни одним запросом не коснулась квеста B.
     expect(mockReadOrCreateProgress).not.toHaveBeenCalledWith(QUEST_B);
-    expect(mockUpdateProgress).not.toHaveBeenCalledWith(447, expect.anything());
+    expect(mockUpdateProgress).not.toHaveBeenCalledWith(447, expect.anything(), expect.objectContaining({ owner: expect.any(String), assertCurrent: expect.any(Function) }), expect.objectContaining({ isCurrent: expect.any(Function), assertCurrent: expect.any(Function) }));
     // Серверная запись предыдущего квеста не подставляется визарду нового.
     expect(result.current.progress).toBeNull();
   });
@@ -213,7 +214,7 @@ describe('useQuestProgressSync — переход на следующий кве
     expect(mockUpdateProgress).toHaveBeenCalledWith(447, expect.objectContaining({
       answers: { intro: 'start' },
       completed: false,
-    }));
+    }), expect.objectContaining({ owner: expect.any(String), assertCurrent: expect.any(Function) }), expect.objectContaining({ isCurrent: expect.any(Function), assertCurrent: expect.any(Function) }));
   });
 
   it('на своём квесте id прохождения переживает пустое чтение (#1803)', async () => {
@@ -248,6 +249,9 @@ describe('useQuestProgressSync — переход на следующий кве
     await act(async () => {
       await result.current.resetProgress();
     });
-    expect(mockDeleteProgress).toHaveBeenCalledWith(500);
+    expect(mockDeleteProgress).toHaveBeenCalledWith(500, expect.objectContaining({ owner: expect.any(String), assertCurrent: expect.any(Function) }));
   });
 });
+
+// An authenticated progress hook is bound to a verified store identity.
+beforeEach(() => useAuthStore.setState({ authReady: true, isAuthenticated: true, userId: '169' }))
