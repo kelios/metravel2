@@ -13,7 +13,7 @@ jest.mock('@/services/nativeLogoutPush', () => ({
   cancelNativeQuestReturnReminder: jest.fn(async () => undefined),
 }));
 jest.mock('@/api/userPoints', () => ({
-  userPointsApi: { purgePoints: jest.fn(), bulkUpdatePoints: jest.fn(), deletePoint: jest.fn() },
+  userPointsApi: { purgePoints: jest.fn(), updatePoint: jest.fn(), deleteSelectedPoint: jest.fn() },
 }));
 
 const api = jest.mocked(userPointsApi);
@@ -73,8 +73,8 @@ it.each(['all','selected','edit'] as const)('rejects open and retained %s confir
     expect(view.result.current.showConfirmDeleteSelected).toBe(false);
     await act(async () => { await retained(); await confirm(view.result, mode)(); });
     expect(api.purgePoints).not.toHaveBeenCalled();
-    expect(api.deletePoint).not.toHaveBeenCalled();
-    expect(api.bulkUpdatePoints).not.toHaveBeenCalled();
+    expect(api.deleteSelectedPoint).not.toHaveBeenCalled();
+    expect(api.updatePoint).not.toHaveBeenCalled();
     expect(client.getQueryData(queryKeys.userPointsAll(A))).toEqual(rows);
     expect(client.getQueryData(queryKeys.userPointsAll(B))).toEqual([{id:9,color:'green'}]);
     await view.unmount();
@@ -95,20 +95,20 @@ it.each(['all','selected','edit'] as const)('rejects a retired %s completion and
       await new Promise<void>(resolve => releases.push(resolve));
       return {deleted:6};
     });
-    api.deletePoint.mockImplementation(async (_id, guard) => {
+    api.deleteSelectedPoint.mockImplementation(async (_id, guard) => {
       guard!();
       await new Promise<void>(resolve => releases.push(resolve));
     });
-    api.bulkUpdatePoints.mockImplementation(async (_ids, _updates, guard) => {
-      guard();
+    api.updatePoint.mockImplementation(async (id, updates, guard) => {
+      guard!();
       await new Promise<void>(resolve => releases.push(resolve));
-      return {updated:6,points:[]};
+      return {id,...updates} as Awaited<ReturnType<typeof api.updatePoint>>;
     });
     const view = await renderModel();
     await open(view.result,mode);
     let pending!: Promise<void>;
     await act(async () => { pending = confirm(view.result,mode)(); await Promise.resolve(); });
-    await waitFor(() => expect(releases).toHaveLength(mode === 'selected' ? 5 : 1));
+    await waitFor(() => expect(releases).toHaveLength(mode === 'all' ? 1 : 5));
     expect(view.result.current.isBulkWorking).toBe(true);
     await act(async () => {
       rotate(rotation);
@@ -116,8 +116,8 @@ it.each(['all','selected','edit'] as const)('rejects a retired %s completion and
       await pending;
     });
     expect(api.purgePoints).toHaveBeenCalledTimes(mode === 'all' ? 1 : 0);
-    expect(api.bulkUpdatePoints).toHaveBeenCalledTimes(mode === 'edit' ? 1 : 0);
-    expect(api.deletePoint).toHaveBeenCalledTimes(mode === 'selected' ? 5 : 0);
+    expect(api.updatePoint).toHaveBeenCalledTimes(mode === 'edit' ? 5 : 0);
+    expect(api.deleteSelectedPoint).toHaveBeenCalledTimes(mode === 'selected' ? 5 : 0);
     expect(clear).not.toHaveBeenCalled();
     expect(remove).not.toHaveBeenCalled();
     expect(patch).not.toHaveBeenCalled();
@@ -130,19 +130,19 @@ it.each(['all','selected','edit'] as const)('rejects a retired %s completion and
 });
 
 it('preserves current-owner selected delete success: two batches, scoped guards and exact owner cache', async () => {
-  api.deletePoint.mockImplementation(async (_id, guard) => { guard!(); });
+  api.deleteSelectedPoint.mockImplementation(async (_id, guard) => { guard!(); });
   const view = await renderModel();
   await open(view.result,'selected');
   await act(async () => { await view.result.current.deleteSelected(); });
-  expect(api.deletePoint.mock.calls.map(([id])=>id)).toEqual([1,2,3,4,5,6]);
-  expect(api.deletePoint.mock.calls.every(([,guard])=>typeof guard==='function')).toBe(true);
+  expect(api.deleteSelectedPoint.mock.calls.map(([id])=>id)).toEqual([1,2,3,4,5,6]);
+  expect(api.deleteSelectedPoint.mock.calls.every(([,guard])=>typeof guard==='function')).toBe(true);
   expect(client.getQueryData(queryKeys.userPointsAll(A))).toEqual([]);
   expect(client.getQueryData(queryKeys.userPointsAll(B))).toEqual([{id:9,color:'green'}]);
 });
 
 it('waits for all in-flight requests in a rejected batch, never starts the next batch or pretends to roll back', async () => {
   const finishes: Array<() => void> = [];
-  api.deletePoint.mockImplementation(async (id, guard) => {
+  api.deleteSelectedPoint.mockImplementation(async (id, guard) => {
     guard!();
     await new Promise<void>((resolve, reject) => {
       finishes.push(() => id === 1 ? reject(new Error('rejected')) : resolve());
@@ -156,21 +156,111 @@ it('waits for all in-flight requests in a rejected batch, never starts the next 
   await act(async () => { finishes[0](); await Promise.resolve(); });
   expect(view.result.current.isBulkWorking).toBe(true);
   await act(async () => { finishes.slice(1).forEach(finish=>finish()); await pending; });
-  expect(api.deletePoint).toHaveBeenCalledTimes(5);
+  expect(api.deleteSelectedPoint).toHaveBeenCalledTimes(5);
   expect(view.result.current.isBulkWorking).toBe(false);
-  expect(view.result.current.showConfirmDeleteSelected).toBe(false);
-  expect(client.getQueryData(queryKeys.userPointsAll(A))).toEqual(rows);
+  expect(view.result.current.showConfirmDeleteSelected).toBe(true);
+  expect(view.result.current.selectedIds).toEqual([1,6]);
+  expect(view.result.current.bulkFailure).toEqual({confirmed:4,total:6,rejected:0,unconfirmed:1,notAttempted:1});
+  expect(client.getQueryData(queryKeys.userPointsAll(A))).toEqual([rows[0],rows[5]]);
 });
 
 it('applies the exact confirmed bulk edit to the current owner only', async () => {
-  api.bulkUpdatePoints.mockImplementation(async (_ids, _updates, guard) => {
-    guard();
-    return {updated:6,points:[]};
+  api.updatePoint.mockImplementation(async (id, updates, guard) => {
+    guard!();
+    return {id,...updates} as Awaited<ReturnType<typeof api.updatePoint>>;
   });
   const view = await renderModel();
   await open(view.result,'edit');
   await act(async () => { await view.result.current.applyBulkEdit(); });
-  expect(api.bulkUpdatePoints).toHaveBeenCalledWith([1,2,3,4,5,6], {color:'red'}, expect.any(Function));
+  expect(api.updatePoint.mock.calls.map(([id])=>id)).toEqual([1,2,3,4,5,6]);
+  rows.forEach(({id})=>expect(api.updatePoint).toHaveBeenCalledWith(id,{color:'red'},expect.any(Function)));
   expect(client.getQueryData(queryKeys.userPointsAll(A))).toEqual(rows.map(row=>({...row,color:'red'})));
   expect(client.getQueryData(queryKeys.userPointsAll(B))).toEqual([{id:9,color:'green'}]);
+});
+
+
+it('partial edit only accepts exact ID and fields, keeps uncertain, rejected and undispatched points for explicit retry', async () => {
+  const patch = jest.spyOn(userPointDetailsStore, 'patch');
+  api.updatePoint.mockImplementation(async (id, updates, guard) => {
+    guard!();
+    if (id === 2) throw Object.assign(new Error('503'),{status:503});
+    if (id === 3) return {id:99,...updates} as Awaited<ReturnType<typeof api.updatePoint>>;
+    if (id === 4) return {id,color:'blue'} as Awaited<ReturnType<typeof api.updatePoint>>;
+    return {id,...updates} as Awaited<ReturnType<typeof api.updatePoint>>;
+  });
+  const view = await renderModel();
+  await open(view.result,'edit');
+  const first = view.result.current.applyBulkEdit;
+  await act(async () => { await first(); });
+  expect(api.updatePoint.mock.calls.map(([id])=>id)).toEqual([1,2,3,4,5]);
+  expect(patch).toHaveBeenCalledWith([1,5], {color:'red'});
+  expect(view.result.current.showBulkEdit).toBe(true);
+  expect(view.result.current.selectedIds).toEqual([2,3,4,6]);
+  expect(view.result.current.bulkFailure).toEqual({confirmed:2,total:6,rejected:0,unconfirmed:3,notAttempted:1});
+  expect(client.getQueryData(queryKeys.userPointsAll(A))).toEqual(rows.map(row=>[1,5].includes(row.id)?{...row,color:'red'}:row));
+  expect(client.getQueryData(queryKeys.userPointsAll(B))).toEqual([{id:9,color:'green'}]);
+  await act(async()=>{ await first(); });
+  expect(api.updatePoint).toHaveBeenCalledTimes(5);
+  api.updatePoint.mockImplementation(async (id, updates, guard)=>{guard!();return {id,...updates} as Awaited<ReturnType<typeof api.updatePoint>>});
+  await act(async()=>{await view.result.current.applyBulkEdit()});
+  expect(api.updatePoint.mock.calls.slice(5).map(([id])=>id)).toEqual([2,3,4,6]);
+  expect(view.result.current.showBulkEdit).toBe(false);
+  expect(view.result.current.selectedIds).toEqual([]);
+  expect(client.getQueryData(queryKeys.userPointsAll(A))).toEqual(rows.map(row=>({...row,color:'red'})));
+  patch.mockRestore();
+});
+
+it.each(['edit','selected'] as const)('all attempted %s fail: retain all selected, no mutation or next batch, error visible', async mode => {
+  const remove=jest.spyOn(userPointDetailsStore,'remove'), patch=jest.spyOn(userPointDetailsStore,'patch');
+  api.updatePoint.mockRejectedValue(new Error('network'));
+  api.deleteSelectedPoint.mockRejectedValue(Object.assign(new Error('404'),{status:404}));
+  const view=await renderModel();await open(view.result,mode);
+  await act(async()=>{await confirm(view.result,mode)()});
+  expect(view.result.current.selectedIds).toEqual([1,2,3,4,5,6]);
+  expect(view.result.current.bulkFailure).toEqual({confirmed:0,total:6,rejected:mode==='selected'?5:0,unconfirmed:mode==='edit'?5:0,notAttempted:1});
+  expect(view.result.current[mode==='edit'?'showBulkEdit':'showConfirmDeleteSelected']).toBe(true);
+  expect(client.getQueryData(queryKeys.userPointsAll(A))).toEqual(rows);
+  expect(remove).not.toHaveBeenCalled();expect(patch).not.toHaveBeenCalled();
+  remove.mockRestore();patch.mockRestore();
+});
+
+it('partial delete only removes exact successful IDs and retries 404/503 + undispatched after explicit click', async()=>{
+  const remove=jest.spyOn(userPointDetailsStore,'remove');
+  api.deleteSelectedPoint.mockImplementation(async(id,guard)=>{guard();if(id===2||id===4)throw Object.assign(new Error('failed'),{status:id===2?404:503})});
+  const view=await renderModel();await open(view.result,'selected');
+  const first=view.result.current.deleteSelected;
+  await act(async()=>{await first()});
+  expect(remove).toHaveBeenCalledWith([1,3,5]);
+  expect(view.result.current.selectedIds).toEqual([2,4,6]);
+  expect(view.result.current.bulkFailure).toEqual({confirmed:3,total:6,rejected:1,unconfirmed:1,notAttempted:1});
+  expect(client.getQueryData(queryKeys.userPointsAll(A))).toEqual([rows[1],rows[3],rows[5]]);
+  await act(async()=>{await first()});
+  expect(api.deleteSelectedPoint).toHaveBeenCalledTimes(5);
+  api.deleteSelectedPoint.mockImplementation(async(_id,guard)=>guard());
+  await act(async()=>{await view.result.current.deleteSelected()});
+  expect(api.deleteSelectedPoint.mock.calls.slice(5).map(([id])=>id)).toEqual([2,4,6]);
+  expect(client.getQueryData(queryKeys.userPointsAll(A))).toEqual([]);
+  expect(client.getQueryData(queryKeys.userPointsAll(B))).toEqual([{id:9,color:'green'}]);
+  expect(view.result.current.showConfirmDeleteSelected).toBe(false);
+  expect(view.result.current.bulkFailure).toBeNull();
+  remove.mockRestore();
+});
+
+
+it('1/3 update: definite 400 refusal is distinct from statusless uncertain network failure', async()=>{
+  api.updatePoint.mockImplementation(async(id,updates,guard)=>{
+    guard!();
+    if(id===2)throw Object.assign(new Error('validation'),{status:400});
+    if(id===3)throw new Error('network');
+    return {id,...updates} as Awaited<ReturnType<typeof api.updatePoint>>;
+  });
+  const view=await renderModel();
+  await act(async()=>{view.result.current.startSelectionMode()});
+  await act(async()=>{rows.slice(0,3).forEach(row=>view.result.current.toggleSelect(row))});
+  await act(async()=>{view.result.current.setShowBulkEdit(true)});
+  await act(async()=>{view.result.current.setBulkColor('red')});
+  await act(async()=>{await view.result.current.applyBulkEdit()});
+  expect(view.result.current.selectedIds).toEqual([2,3]);
+  expect(view.result.current.bulkFailure).toEqual({confirmed:1,total:3,rejected:1,unconfirmed:1,notAttempted:0});
+  expect(client.getQueryData(queryKeys.userPointsAll(A))).toEqual([{...rows[0],color:'red'},...rows.slice(1)]);
 });

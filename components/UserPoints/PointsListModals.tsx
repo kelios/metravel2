@@ -81,6 +81,7 @@ export const PointsListModals: React.FC<Props> = ({
       onCloseConfirmDeleteAll={() => bulk.setShowConfirmDeleteAll(false)}
       onDeleteAll={bulk.deleteAll}
       isBulkWorking={bulk.isBulkWorking}
+      bulkFailure={bulk.bulkFailure}
     />
 
     <PointsListManualModal

@@ -6,7 +6,9 @@ import Button from '@/components/ui/Button';
 import ButtonGroup from '@/components/ui/ButtonGroup';
 import { PointStatus, STATUS_LABELS } from '@/types/userPoints';
 import { PointsListStyles } from './types';
-import { translate as i18nT } from '@/i18n'
+import { formatInteger, translate as i18nT } from '@/i18n'
+import { useTranslation } from '@/i18n/LocaleProvider'
+import type { BulkFailure } from './usePointsBulkActions'
 
 
 type PointsListBulkModalsProps = {
@@ -27,6 +29,7 @@ type PointsListBulkModalsProps = {
   onCloseConfirmDeleteAll: () => void;
   onDeleteAll: () => void;
   isBulkWorking: boolean;
+  bulkFailure: BulkFailure | null;
 };
 
 export const PointsListBulkModals: React.FC<PointsListBulkModalsProps> = ({
@@ -47,7 +50,16 @@ export const PointsListBulkModals: React.FC<PointsListBulkModalsProps> = ({
   onCloseConfirmDeleteAll,
   onDeleteAll,
   isBulkWorking,
+  bulkFailure,
 }) => {
+  const { t } = useTranslation();
+  const failureText = bulkFailure ? <Text style={styles.manualErrorText} accessibilityRole="alert" accessibilityLiveRegion="polite" testID="bulk-points-failure">
+    {t('map:components.UserPoints.PointsListBulkModals.bulkFailureSummary', { confirmed: formatInteger(bulkFailure.confirmed), total: formatInteger(bulkFailure.total) })}
+    {bulkFailure.rejected > 0 ? `\n${t('map:components.UserPoints.PointsListBulkModals.bulkFailureRejected', { value1: formatInteger(bulkFailure.rejected) })}` : null}
+    {bulkFailure.unconfirmed > 0 ? `\n${t('map:components.UserPoints.PointsListBulkModals.bulkFailureUnconfirmed', { value1: formatInteger(bulkFailure.unconfirmed) })}` : null}
+    {bulkFailure.notAttempted > 0 ? `\n${t('map:components.UserPoints.PointsListBulkModals.bulkFailureNotAttempted', { value1: formatInteger(bulkFailure.notAttempted) })}` : null}
+  </Text> : null;
+  const retryLabel = t('map:components.UserPoints.PointsListBulkModals.bulkRetryRemaining');
   return (
     <>
       <Modal
@@ -118,6 +130,7 @@ export const PointsListBulkModals: React.FC<PointsListBulkModalsProps> = ({
                 search={false}
               />
             </FormFieldWithValidation>
+            {showBulkEdit ? failureText : null}
 
             <ButtonGroup align="end" style={styles.modalSpacing}>
               <Button
@@ -127,11 +140,11 @@ export const PointsListBulkModals: React.FC<PointsListBulkModalsProps> = ({
                 variant="ghost"
               />
               <Button
-                label={i18nT('map:components.UserPoints.PointsListBulkModals.primenit_51a90795')}
+                label={bulkFailure ? retryLabel : i18nT('map:components.UserPoints.PointsListBulkModals.primenit_51a90795')}
                 onPress={onApplyBulkEdit}
                 disabled={isBulkWorking || selectedCount === 0}
                 loading={isBulkWorking}
-                accessibilityLabel={i18nT('map:components.UserPoints.PointsListBulkModals.primenit_51a90795')}
+                accessibilityLabel={bulkFailure ? retryLabel : i18nT('map:components.UserPoints.PointsListBulkModals.primenit_51a90795')}
               />
             </ButtonGroup>
           </View>
@@ -154,6 +167,7 @@ export const PointsListBulkModals: React.FC<PointsListBulkModalsProps> = ({
           <View style={styles.actionsModal}>
             <Text style={styles.actionsTitle}>{i18nT('map:components.UserPoints.PointsListBulkModals.udalit_vybrannye_e97d9bbe')}</Text>
             <Text style={styles.modalSubtext}>{i18nT('map:components.UserPoints.PointsListBulkModals.budut_udaleny_625a665a', { value1: selectedCount })}</Text>
+            {showConfirmDeleteSelected ? failureText : null}
 
             <ButtonGroup align="end" style={styles.modalSpacing}>
               <Button
@@ -163,11 +177,11 @@ export const PointsListBulkModals: React.FC<PointsListBulkModalsProps> = ({
                 variant="ghost"
               />
               <Button
-                label={i18nT('common:action.delete')}
+                label={bulkFailure ? retryLabel : i18nT('common:action.delete')}
                 onPress={onDeleteSelected}
-                disabled={isBulkWorking}
+                disabled={isBulkWorking || selectedCount === 0}
                 loading={isBulkWorking}
-                accessibilityLabel={i18nT('common:action.delete')}
+                accessibilityLabel={bulkFailure ? retryLabel : i18nT('common:action.delete')}
                 variant="danger"
               />
             </ButtonGroup>

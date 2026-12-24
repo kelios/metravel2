@@ -36,7 +36,7 @@ jest.mock('@/api/userPoints', () => ({
     updatePoint: jest.fn(),
     deletePoint: jest.fn(),
     purgePoints: jest.fn(),
-    bulkUpdatePoints: jest.fn(),
+    deleteSelectedPoint: jest.fn(),
     exportKml: jest.fn(),
   },
 }));

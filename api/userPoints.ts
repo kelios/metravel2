@@ -388,8 +388,11 @@ export const userPointsApi = {
       : apiClient.post<ImportedPoint>(endpoint, point);
   },
   
-  async updatePoint(id: number, updates: Partial<ImportedPoint>) {
-    return apiClient.patch<ImportedPoint>(`/user-points/${id}/`, updates);
+  async updatePoint(id: number, updates: Partial<ImportedPoint>, beforeFetch?: () => void) {
+    const endpoint = `/user-points/${id}/`;
+    return beforeFetch
+      ? apiClient.request<ImportedPoint>(endpoint, { method: 'PATCH', body: JSON.stringify(updates), expectedStatus: 200, beforeFetch, scopedMutation: true })
+      : apiClient.patch<ImportedPoint>(endpoint, updates);
   },
   
   async deletePoint(id: number, beforeFetch?: () => void) {
@@ -400,11 +403,9 @@ export const userPointsApi = {
     return apiClient.delete<{ deleted: number }>('/user-points/purge/', undefined, { beforeFetch, scopedMutation: true });
   },
   
-  async bulkUpdatePoints(pointIds: number[], updates: Partial<ImportedPoint>, beforeFetch: () => void) {
-    return apiClient.patch<{
-      updated: number;
-      points: ImportedPoint[];
-    }>('/user-points/bulk-update/', { pointIds, updates }, undefined, { beforeFetch, scopedMutation: true });
+  /** A selected-delete receipt is only the exact detail endpoint's HTTP 204. */
+  async deleteSelectedPoint(id: number, beforeFetch: () => void) {
+    await apiClient.request<unknown>(`/user-points/${id}/`, { method: 'DELETE', expectedStatus: 204, beforeFetch, scopedMutation: true });
   },
   
   async calculateRoute(request: RouteRequest) {

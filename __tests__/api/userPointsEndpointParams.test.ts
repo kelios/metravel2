@@ -92,8 +92,10 @@ describe('buildPointsEndpoint (#3130 2а)', () => {
     const beforeFetch = jest.fn();
     await userPointsApi.purgePoints(beforeFetch);
     expect(apiClient.delete).toHaveBeenCalledWith('/user-points/purge/', undefined, { beforeFetch, scopedMutation: true });
-    await userPointsApi.bulkUpdatePoints([1, 2], { color: 'red' }, beforeFetch);
-    expect(apiClient.patch).toHaveBeenCalledWith('/user-points/bulk-update/', { pointIds: [1, 2], updates: {color: 'red'} }, undefined, { beforeFetch, scopedMutation: true });
+    await userPointsApi.updatePoint(1, { color: 'red' }, beforeFetch);
+    expect(apiClient.request).toHaveBeenCalledWith('/user-points/1/', {method: 'PATCH', body: JSON.stringify({color:'red'}), expectedStatus:200, beforeFetch, scopedMutation:true});
+    await userPointsApi.deleteSelectedPoint(2, beforeFetch);
+    expect(apiClient.request).toHaveBeenCalledWith('/user-points/2/', {method:'DELETE', expectedStatus:204,beforeFetch,scopedMutation:true});
   });
 
   it('getPointsByIds шлёт ids через запятую, без дублей, пачками по USER_POINTS_IDS_MAX (#3172)', async () => {
