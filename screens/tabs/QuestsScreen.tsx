@@ -1,4 +1,3 @@
-import QuestRouteFilterControls from './QuestRouteFilterControls';
 import { useVerifiedQuestRoutes } from '@/hooks/useVerifiedQuestRoutes';
 import { EMPTY_QUEST_ROUTE_FILTERS, hasQuestRouteFilters, matchesVerifiedQuestRoute, routeProofForQuest } from '@/utils/verifiedQuestRoute';
 import QuestCatalogFacetControls from './QuestCatalogFacetControls';
@@ -21,7 +20,7 @@ import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { buildCanonicalUrl, buildOgImageUrl, QUESTS_OG_IMAGE_PATH } from '@/utils/seo';
 import { rIC } from '@/utils/rIC';
 import { useIsFocused } from 'expo-router';
-import { useAndroidBackHandler } from '@/hooks/useAndroidBackHandler';
+import QuestFilterDrawerBack from './QuestFilterDrawerBack';
 import { useBreakpoints } from '@/hooks/useResponsive';
 import { useQuestCatalogResponsiveModel } from '@/hooks/useQuestCatalogResponsiveModel';
 import { useTheme, useThemedColors } from '@/hooks/useTheme';
@@ -80,18 +79,6 @@ import { buildQuestLocaleHubPath } from '@/utils/questLocaleRouting'
 import { QuestCatalogLocaleContext } from './questCatalogLocale'
 
 const { spacing, radii } = DESIGN_TOKENS;
-
-// #5433: открытая панель фильтров съедает системную «Назад». Закрытая панель
-// возвращает false — хук оставляет прежний переход, скрытый экран не подписан.
-function QuestFilterDrawerBack({ open, onClose }: { open: boolean; onClose: () => void }) {
-    const dismiss = useCallback(() => {
-        if (!open) return false;
-        onClose();
-        return true;
-    }, [open, onClose]);
-    useAndroidBackHandler(dismiss);
-    return null;
-}
 
 // #1826: пустой каталог — одна и та же ссылка. Новый `[]` на каждом пересчёте
 // ломал бы мемоизацию карточек ровно так же, как снятые отсюда спреды-копии.
@@ -444,7 +431,7 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
         // окно дат прячет чип, а не ломает восстановленный срез.
         if (selectedTheme) return themeSlices.find((slice) => slice.theme === selectedTheme)?.quests ?? filterQuestsByTheme(catalogQuests, selectedTheme);
         return personalSlices.sliceFor(sliceId) ?? EMPTY_QUESTS;
-    }, [sliceId, kidsQuests, bikeQuests, reviewedQuests, selectedTheme, themeSlices, ALL_QUESTS, personalSlices]);
+    }, [sliceId, kidsQuests, bikeQuests, reviewedQuests, selectedTheme, themeSlices, catalogQuests, personalSlices]);
     const filterRoute = useCallback((quests: QuestMeta[]) =>
         routeFiltersActive && routeProofReady
             ? quests.filter((quest) => matchesVerifiedQuestRoute(routeProofForQuest(verifiedRoutes.rows, quest), routeFilters))
@@ -668,15 +655,12 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
     const facetProps = { facets, onChange: setFacets, counts: facetCounts, pending: !facetCountsReady };
     // Route controls live in the sidebar/drawer only: one set of touch targets
     // and no heavy extra rows shifting the list/rail as proof arrives.
-    const routeProofControls = !route ? <QuestRouteFilterControls
-        filters={routeFilters} onChange={setRouteFilters} state={routeProofState} retry={retryRouteProof}
-        showFacts={showRouteFacts} onToggleFacts={() => setShowRouteFacts((visible) => !visible)}
-    /> : null;
     const sidebarProps: React.ComponentProps<typeof QuestsSidebar> = {
-        facetsSlot: !route ? <>
-            {usesFilterDrawer ? <QuestCatalogFacetControls {...facetProps} layout="wrap" /> : null}
-            {routeProofControls}
-        </> : null,
+        facetsSlot: !route && usesFilterDrawer ? <QuestCatalogFacetControls {...facetProps} layout="wrap" /> : null,
+        routeProofControls: !route ? {
+            filters: routeFilters, onChange: setRouteFilters, state: routeProofState, retry: retryRouteProof,
+            showFacts: showRouteFacts, onToggleFacts: () => setShowRouteFacts((visible) => !visible),
+        } : undefined,
         colors,
         screenWidth: width,
         viewMode,

@@ -1,4 +1,5 @@
-import { EMPTY_QUEST_ROUTE_FILTERS, matchesVerifiedQuestRoute, parseVerifiedQuestRoute, routeProofForQuest } from '@/utils/verifiedQuestRoute';
+import { parseVerifiedQuestRoute } from '@/utils/parseVerifiedQuestRoute';
+import { EMPTY_QUEST_ROUTE_FILTERS, matchesVerifiedQuestRoute, routeProofForQuest } from '@/utils/verifiedQuestRoute';
 
 const walk = {
     distance_m: 1400, mode: 'walk', source_kind: 'survey', checked_on: '2026-12-01',

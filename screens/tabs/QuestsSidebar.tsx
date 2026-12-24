@@ -18,6 +18,7 @@ import { translate as i18nT } from '@/i18n'
 import { webTitleRef } from '@/utils/webProps'
 import { getQuestsSidebarStyles, type QuestsSidebarStyles } from './QuestsSidebar.styles';
 import { getQuestCatalogSidebarGeometry } from './QuestsStyleMetrics';
+import QuestRouteFilterControls from './QuestRouteFilterControls';
 
 const EMPTY_THEMES: QuestThemeEntry[] = [];
 const isSecondaryTheme = (entry: QuestThemeEntry) => getQuestThemeDefinitionById(entry.id)?.secondary === true;
@@ -225,6 +226,7 @@ type QuestsSidebarProps = {
     onToggleAllCountryGroups: () => void;
     onCloseDrawer?: () => void;
     facetsSlot?: React.ReactNode;
+    routeProofControls?: React.ComponentProps<typeof QuestRouteFilterControls>;
 };
 
 function QuestsSidebar({
@@ -256,6 +258,7 @@ function QuestsSidebar({
     onToggleAllCountryGroups,
     onCloseDrawer,
     facetsSlot,
+    routeProofControls,
 }: QuestsSidebarProps) {
     const styles = useMemo(() => getQuestsSidebarStyles(colors, screenWidth), [colors, screenWidth]);
     const { overlay: isMobile } = getQuestCatalogSidebarGeometry(screenWidth);
@@ -412,6 +415,7 @@ function QuestsSidebar({
                 testID="quests-sidebar-scroll"
             >
                 {facetsSlot}
+                {routeProofControls && <QuestRouteFilterControls {...routeProofControls} />}
                 {(reviewedQuestCount > 0 || isReviewedSelected) && (
                     <SidebarFilterRow
                         styles={styles}

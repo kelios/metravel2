@@ -1,8 +1,9 @@
+import { parseVerifiedQuestRoute } from '@/utils/parseVerifiedQuestRoute'
 import { adaptMeta } from '@/utils/questAdapters'
 import { reconcilePublishedQuestRows } from '@/components/quests/runtime/questPublishedCatalogRows'
 import {
   hasQuestRouteFilters, matchesVerifiedQuestRoute, EMPTY_QUEST_ROUTE_FILTERS,
-  parseVerifiedQuestRoute, type VerifiedQuestRoute, type QuestRouteFilters,
+  type VerifiedQuestRoute, type QuestRouteFilters,
 } from '@/utils/verifiedQuestRoute'
 import { verifiedRouteFacts } from '@/utils/questVerifiedRoute'
 

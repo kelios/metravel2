@@ -1,6 +1,7 @@
 import { API_BASE_URL, DEFAULT_TIMEOUT } from '@/api/apiConfig';
 import { fetchJsonWithTimeout } from '@/utils/fetchWithTimeout';
-import { parseVerifiedQuestRoute, type RouteProofEntry, type RouteProofMap } from '@/utils/verifiedQuestRoute';
+import type { RouteProofEntry, RouteProofMap } from '@/utils/verifiedQuestRoute';
+import { parseVerifiedQuestRoute } from '@/utils/parseVerifiedQuestRoute';
 
 const MAX_PAGES = 20;
 const MAX_ROWS = 10000;
