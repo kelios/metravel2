@@ -10,6 +10,7 @@ import type {PrintProfile} from '../../../types/readyBook';
 import {buildQuestBookPagePlan} from './questBooks/composition';
 import {bookVisualStyle, type BookVisualStyle} from '../../../data/travelBooks/schema/editorial';
 import {miniDiarySchema} from '../../../data/travelBooks/schema/miniDiaries';
+import {matchesIdentity,textLayerDescriptorSchema} from './pageTextContract.cjs';
 import {museumPassportSchema} from '../../../data/travelBooks/schema/museumPassports';
 
 const page = z.strictObject({number:z.number().int().positive(),uri:assetUri,sha256,bytes:z.number().int().positive(),alt:z.string().min(1)});
@@ -63,7 +64,7 @@ const commonBookSchema = z.strictObject({
   printGuidePages:z.array(z.strictObject({...coverResource,profileId,mime:z.literal('text/html'),bytes:z.number().int().positive().max(1024*1024)})).length(2).optional(),
   printDirectory:z.strictObject({...coverResource,mime:z.literal('application/json'),bytes:z.number().int().positive().max(1024*1024)}).optional(),
   artifacts:z.array(z.strictObject({id:identifier,revision:identifier,profileId,purpose:z.enum(['read','home-rings','home-sewn','print-shop','control','stickers','instructions','print-passport']),component:z.enum(['body','cover','stickers','instructions','passport']),variant:z.enum(['color','no-background']).optional(),outputPageMm:z.strictObject({width:z.number().positive(),height:z.number().positive()}).optional(),controlFor:z.enum(['home-rings','home-sewn']).optional(),uri:assetUri,mime:z.literal('application/pdf'),sha256,bytes:z.number().int().positive(),pageCount:z.number().int().positive()})),
-  preview:z.array(z.strictObject({revision:z.string(),profileId,component:z.enum(['body','cover']),sourceSha256:sha256,pages:z.array(page)})).length(4),
+  preview:z.array(z.strictObject({revision:z.string(),profileId,component:z.enum(['body','cover']),sourceSha256:sha256,pages:z.array(page),textLayer:textLayerDescriptorSchema.optional()})).length(4),
 });
 type PhysicalBook = z.infer<typeof commonBookSchema>;
 
@@ -91,7 +92,7 @@ function checkPhysicalPackage(book:PhysicalBook,bodyCount:number,ctx:z.Refinemen
   if(book.printGuidePages&&(new Set(book.printGuidePages.map(p=>p.profileId)).size!==2||book.printGuidePages.some(p=>!p.uri.endsWith('/'+p.profileId+'/instructions.html'))))fail('Both exact HTML print-guide profiles are required');
   if(book.printDirectory&&!book.printDirectory.uri.endsWith('/providers.json'))fail('Print directory must identify providers.json');
   if(printResources.some(a=>!a.uri.includes('/'+book.id+'/'+book.revision+'/')))fail('Mixed print resource revision');
-  for(const a of [...book.artifacts,...book.preview.flatMap(p=>p.pages),...coverResources,...printResources]){
+  for(const a of [...book.artifacts,...book.preview.flatMap(p=>[...p.pages,...(p.textLayer?[p.textLayer]:[])]),...coverResources,...printResources]){
     const prior=resources.get(a.uri);
     if(prior&&(prior.sha256!==a.sha256||prior.bytes!==a.bytes))fail('Conflicting immutable asset metadata');
     resources.set(a.uri,a);
@@ -126,6 +127,7 @@ function checkPhysicalPackage(book:PhysicalBook,bodyCount:number,ctx:z.Refinemen
     const source=book.artifacts.find(a=>a.profileId===p.profileId&&a.component===p.component&&a.purpose==='read');
     const count=p.component==='body'?bodyCount:4;
     if(!source||source.sha256!==p.sourceSha256||p.revision!==book.revision||p.pages.length!==count||p.pages.some((a,i)=>a.number!==i+1||!a.uri.includes('/'+book.revision+'/'))) fail('Preview must match the complete reading PDF');
+    if(p.textLayer&&!matchesIdentity(p.textLayer,{bookId:book.id,revision:book.revision,profileId:p.profileId,component:p.component,sourceSha256:p.sourceSha256,pageCount:count}))fail('Text layer must match the exact reading PDF and preview identity');
   }
 }
 

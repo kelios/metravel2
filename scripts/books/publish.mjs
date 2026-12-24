@@ -12,6 +12,7 @@ import {build} from 'esbuild';
 import sharp from 'sharp';
 import {stageBookMetadata,relatedBookIndex} from './catalog-metadata.mjs';
 import {coverResources, coverPersonalizationDescriptor, readCoverResource} from './cover-resources.mjs';
+import {readReviewPlan,reviewedTextDigest,buildReviewedTextLayer} from './reviewed-page-text.mjs';
 import {assertProductionEditionSet, assertProductionEditorialIdentity, assertAcceptedThematicEditorial} from './production-contract.mjs';
 
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
@@ -39,13 +40,13 @@ export function publishedProfile(group){
   return {...group.profile,printShopBleedMm:bleeds[0]};
 }
 
-export function publicationRevision(source,{editorial,publisherHash,rasterizerVersion,encoderVersions}){
-  return source.revision+'.'+hash(JSON.stringify({editorial,publisherHash,rasterizerVersion,encoderVersions,
+export function publicationRevision(source,{editorial,publisherHash,rasterizerVersion,encoderVersions,textDigest}){
+  return source.revision+'.'+hash(JSON.stringify({editorial,publisherHash,rasterizerVersion,encoderVersions,...(textDigest?{reviewedTextDigest:textDigest}:{}),
     ...(source.kind==='quests'?{kind:'quests'}:{}),layoutVersion:source.kind==='quests'?3:2,visualStyle:editorial.visualStyle??'watercolor',coverPersonalization:source.coverPersonalization?coverPersonalizationDescriptor(source,filename=>filename):null,
     profiles:source.profiles.map(profile=>({profile:profile.profile,artifacts:profile.artifacts.map(a=>({purpose:a.purpose,component:a.component,sha256:a.sha256})),controls:profile.controls.map(control=>({sha256:control.sha256,controlFor:control.controlFor,component:control.component}))})),
   })).slice(0,12);
 }
-export async function preparePublication({input,output,baseUrl}){
+export async function preparePublication({input,output,baseUrl,reviewedText}){
   const root=await realpath(input);
   output=path.resolve(output);
   if(!output.startsWith(path.resolve('.codex-temp')+path.sep)) throw new Error('Publication staging must stay in .codex-temp/');
@@ -53,6 +54,7 @@ export async function preparePublication({input,output,baseUrl}){
   if(base.href!=='https://metravel.by/travel-books/') throw new Error('The same-origin immutable /travel-books/ media base is required');
   const index=await readJson(path.join(root,'production-index.json'));
   assertProductionEditionSet(index);
+  const reviewedGroups=await readReviewPlan(reviewedText,index);
   const acceptance=await readJson(path.join(root,'validation/report.json'));
   if(acceptance.schemaVersion!==1||acceptance.digitalIntegrityPass!==true||!Array.isArray(acceptance.reports)) throw new Error('Production digital acceptance is required');
   if(acceptance.coverPersonalizationPass!==true||acceptance.coverPersonalizationReports?.length!==2)throw new Error('Clean cover-template and full-font acceptance is required');
@@ -71,7 +73,9 @@ export async function preparePublication({input,output,baseUrl}){
   await mkdir(output,{recursive:true});
   const stagingRoot=await realpath('.codex-temp');
   if(!(await realpath(output)).startsWith(stagingRoot+path.sep))throw new Error('Publication staging escapes .codex-temp/');
-  const publisherHash=hash(await readFile(fileURLToPath(import.meta.url)));
+  const publisherBytes=await readFile(fileURLToPath(import.meta.url));
+  const publisherHash=hash(publisherBytes);
+  const textPublisherHash=reviewedGroups.length?hash(Buffer.concat([publisherBytes,await readFile(fileURLToPath(new URL('./reviewed-page-text.mjs',import.meta.url))),await readFile(fileURLToPath(new URL('../../services/book/readyBooks/pageTextContract.cjs',import.meta.url)))])):undefined;
   const rasterizer=spawnSync('pdftoppm',['-v'],{encoding:'utf8',timeout:10000});
   if(rasterizer.error||rasterizer.status!==0)throw new Error('Preview rasterizer unavailable');
   const validation=path.join(output,'publication-validator.cjs');
@@ -96,7 +100,8 @@ export async function preparePublication({input,output,baseUrl}){
       if(plan.profileId!==profile.profile.id||!['home-rings','home-sewn'].includes(plan.mode)||!['body','cover'].includes(plan.component)||!profile.artifacts.some(a=>a.purpose===plan.mode&&a.component===plan.component&&path.resolve(a.planPath)===planPath))throw new Error('Control plan must identify its exact assembly package');
       Object.assign(control,{controlFor:plan.mode,component:plan.component});
     }
-    const revision=publicationRevision(source,{editorial,publisherHash,rasterizerVersion:rasterizer.stderr||rasterizer.stdout,encoderVersions:sharp.versions});
+    const bookGroups=reviewedGroups.filter(g=>g.bookId===source.bookId);
+    const revision=publicationRevision(source,{editorial,publisherHash:bookGroups.length?textPublisherHash:publisherHash,rasterizerVersion:rasterizer.stderr||rasterizer.stdout,encoderVersions:sharp.versions,textDigest:reviewedTextDigest(bookGroups)});
     const relative=`${source.bookId}/${revision}`;
     const directory=path.join(output,relative);
     // A revision is never overwritten. Re-running requires a clean staging directory.
@@ -135,7 +140,15 @@ export async function preparePublication({input,output,baseUrl}){
             await rm(path.join(directory,id,name));
             pages.push({number:position+1,uri:uri(filename),sha256:hash(bytes),bytes:bytes.length,alt:`${editorial.title} · ${a.component==='body'?'страница':'обложка'} ${position+1}`});
           }
-          preview.push({revision,profileId:id,component:a.component,sourceSha256:a.sha256,pages});
+          const review=bookGroups.find(g=>g.profileId===id&&g.component===a.component);
+          let textLayer;
+          if(review){
+            // Verify the exact copied immutable reading artifact, not a mutable source path.
+            const result=buildReviewedTextLayer(review,revision,path.join(directory,filename));
+            await writeFile(path.join(directory,result.filename),result.bytes,{flag:'wx'});
+            textLayer=result.descriptor;
+          }
+          preview.push({revision,profileId:id,component:a.component,sourceSha256:a.sha256,pages,...(textLayer?{textLayer}:{})});
         }
       }
       for(const control of profile.controls){
@@ -166,7 +179,7 @@ export async function preparePublication({input,output,baseUrl}){
 }
 async function main(){
   const options={};
-  for(let i=2;i<process.argv.length;i+=2){const key={'--input':'input','--output':'output','--base-url':'baseUrl'}[process.argv[i]];if(!key||!process.argv[i+1]) throw new Error('Use --input DIR --output DIR --base-url HTTPS_URL');options[key]=process.argv[i+1];}
+  for(let i=2;i<process.argv.length;i+=2){const key={'--input':'input','--output':'output','--base-url':'baseUrl','--reviewed-text':'reviewedText'}[process.argv[i]];if(!key||!process.argv[i+1]) throw new Error('Use --input DIR --output DIR --base-url HTTPS_URL [--reviewed-text FILE]');options[key]=process.argv[i+1];}
   if(!options.input||!options.output||!options.baseUrl) throw new Error('All three publication arguments are required');
   console.log(JSON.stringify(await preparePublication(options)));
 }
