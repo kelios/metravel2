@@ -388,4 +388,5 @@ export const profileGenerated2 = {
   "components.screens.profile.PublicProfileBlockedState.title": "You have blocked this user",
   "components.screens.profile.PublicProfileBlockedState.description": "Their trips and activity are hidden. They cannot see your content or message you.",
   "components.screens.profile.PublicProfileBlockedState.unblock": "Unblock",
+  "hooks.useSettingsProfileForm.telegram_refetch_conflict": "The Telegram username changed on the server. Your unsaved edits are still in the form.",
 } as const

@@ -5,6 +5,7 @@
 // fallback по-прежнему покрыт `__tests__/api/client.test.ts`.
 
 import { apiClient, ApiError, setAuthInvalidationHandler } from '@/api/client';
+import { fetchMyTelegramLink, updateTelegramLink } from '@/api/telegramLink';
 import { fetchStatusWithTimeout, fetchWithTimeout } from '@/utils/fetchWithTimeout';
 import { getSecureItem, readSecureItem, removeSecureItems } from '@/utils/secureStorage';
 import { Platform } from 'react-native';
@@ -150,6 +151,26 @@ describe('#5357 scoped transport dispatch and stale 401', () => {
     mockedReadSecureItem.mockReset().mockResolvedValue({ value: 'fixture-A', unavailable: false });
   });
   afterEach(() => { resetAuthTransitionForTests(); setAuthInvalidationHandler(null); Platform.OS = originalPlatformOS; });
+
+  it.each([['GET', 'android'], ['PATCH', 'android'], ['GET', 'web'], ['PATCH', 'web']] as const)(
+    'scoped Telegram %s on %s does not probe/refresh/retry or clear credentials after 401', async (method, platform) => {
+      Platform.OS = platform;
+      mockedGetSecureItem.mockResolvedValueOnce(platform === 'web' ? null : 'synthetic-token');
+      mockedFetchWithTimeout.mockResolvedValueOnce(unauthorized());
+      const beforeFetch = jest.fn();
+      const scope = { owner: '42', beforeFetch };
+      const run = method === 'GET' ? fetchMyTelegramLink(scope) : updateTelegramLink({ telegramUsername: 'synthetic' }, scope);
+      await expect(run).rejects.toMatchObject({ status: 401 });
+      expect(mockedFetchWithTimeout).toHaveBeenCalledTimes(1);
+      const [url, init, , policy] = mockedFetchWithTimeout.mock.calls[0];
+      expect(String(url)).toContain('/user/me/telegram/');
+      expect(init?.method).toBe(method);
+      expect(new Headers(init?.headers).get('X-MeTravel-Expected-Owner')).toBe('42');
+      expect(policy).toEqual({ retry: false });
+      expect(mockedRemoveSecureItems).not.toHaveBeenCalled();
+      expect(beforeFetch).toHaveBeenCalled();
+    },
+  );
 
   it('rejects scoped dispatch before fetch when credentials resolve across a publication', async () => {
     let release!: (value: { value: string; unavailable: boolean }) => void;

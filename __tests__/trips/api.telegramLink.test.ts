@@ -22,6 +22,7 @@ jest.mock('@/utils/logger', () => ({
 }))
 
 import { apiClient, ApiError } from '@/api/client'
+import { ApiError as DetailedApiError } from '@/api/clientErrors'
 import {
   fetchMyTelegramLink,
   updateTelegramLink,
@@ -383,5 +384,48 @@ describe('#4807 Telegram transport guard', () => {
     mockPost.mockClear()
     await expect(confirmTelegramAuth('synthetic-a', beforeFetch)).rejects.toThrow('Settings owner changed')
     expect(mockPost).not.toHaveBeenCalled()
+  })
+})
+
+
+describe('#5447/#4806 scoped exact Telegram transport', () => {
+  beforeEach(() => { jest.clearAllMocks(); (global as any).__DEV__ = true })
+  afterEach(() => { (global as any).__DEV__ = false })
+  it('sends exact captured expected owner on GET and PATCH via the non-replayable transport', async () => {
+    const request = jest.mocked(apiClient.request)
+    const scope = { owner: '42', beforeFetch: jest.fn() }
+    request.mockResolvedValueOnce(telegramLinkDto() as never).mockResolvedValueOnce(telegramLinkDto() as never)
+    await fetchMyTelegramLink(scope)
+    await updateTelegramLink({ telegramUsername: ' @synthetic-a ' }, scope)
+    expect(request).toHaveBeenNthCalledWith(1, '/user/me/telegram/', { method: 'GET', headers: { 'X-MeTravel-Expected-Owner': '42' }, beforeFetch: scope.beforeFetch, scopedMutation: true })
+    expect(request).toHaveBeenNthCalledWith(2, '/user/me/telegram/', { method: 'PATCH', body: JSON.stringify({ telegram_username: 'synthetic-a' }), headers: { 'X-MeTravel-Expected-Owner': '42' }, beforeFetch: scope.beforeFetch, scopedMutation: true })
+    expect(scope.beforeFetch).toHaveBeenCalledTimes(4)
+    expect(mockGet).not.toHaveBeenCalled(); expect(mockPatch).not.toHaveBeenCalled()
+  })
+  it.each([401, 409, 404, 501, 503, 0])('never retries or falls back to global mock under scoped HTTP %s', async (status) => {
+    const request = jest.mocked(apiClient.request)
+    request.mockRejectedValueOnce(new ApiError(status)).mockRejectedValueOnce(new ApiError(status))
+    const scope = { owner: '42', beforeFetch: jest.fn() }
+    await expect(fetchMyTelegramLink(scope)).rejects.toMatchObject({ status })
+    await expect(updateTelegramLink({ telegramUsername: 'synthetic-a' }, scope)).rejects.toMatchObject({ status })
+    expect(request).toHaveBeenCalledTimes(2); expect(mockGet).not.toHaveBeenCalled(); expect(mockPatch).not.toHaveBeenCalled()
+  })
+  it.each([401, 409])('preserves definitive server denial %s for authority revocation even after the initiating screen retires', async (status) => {
+    const request = jest.mocked(apiClient.request)
+    let mounted = true
+    const scope = { owner: '42', beforeFetch: () => { if (!mounted) throw Object.assign(new Error('Settings owner changed'), { name: 'AbortError' }) } }
+    const refusal = status === 401 ? new ApiError(401) : new DetailedApiError(409, 'Account changed.', { code: 'session_owner_mismatch' })
+    request.mockImplementationOnce(async () => { mounted = false; throw refusal })
+    await expect(updateTelegramLink({ telegramUsername: 'test' }, scope)).rejects.toBe(refusal)
+    expect(request).toHaveBeenCalledTimes(1)
+    expect(mockPatch).not.toHaveBeenCalled()
+  })
+  it.each(['GET','PATCH'])('rejects a late %s result after credential rotation', async (method) => {
+    const request = jest.mocked(apiClient.request)
+    let current = true
+    const scope = { owner: '42', beforeFetch: () => { if (!current) throw Object.assign(new Error('Settings owner changed'), { name: 'AbortError' }) } }
+    request.mockImplementationOnce(async () => { current = false; return telegramLinkDto() as never })
+    await expect(method === 'GET' ? fetchMyTelegramLink(scope) : updateTelegramLink({ telegramUsername: 'test' }, scope)).rejects.toThrow('Settings owner changed')
+    expect(request).toHaveBeenCalledTimes(1)
   })
 })

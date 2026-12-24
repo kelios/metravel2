@@ -388,4 +388,5 @@ export const profileGenerated2 = {
   "components.screens.profile.PublicProfileBlockedState.title": "Ви заблокували цього користувача",
   "components.screens.profile.PublicProfileBlockedState.description": "Його подорожі та активність приховано. Він не бачить ваш контент і не може вам писати.",
   "components.screens.profile.PublicProfileBlockedState.unblock": "Розблокувати",
+  "hooks.useSettingsProfileForm.telegram_refetch_conflict": "Ім’я користувача Telegram змінилося на сервері. Ваші незбережені зміни залишилися у формі.",
 } as const
