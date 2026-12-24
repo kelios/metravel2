@@ -45,6 +45,7 @@ const BUILD_STUB = [
   '  echo "quest_runtime_ssr=${EXPO_PUBLIC_QUEST_WEB_RUNTIME_SSR:-unset}"',
   '  echo "metro_cache=${METRAVEL_METRO_CACHE_DIR:-unset}"',
   '  [[ -n "${STUB_RECORD_RSYNC:-}" ]] && echo "rsync=$(command -v rsync || true)"',
+  '  [[ -n "${STUB_RECORD_NODE:-}" ]] && echo "node=$(node -v)"',
   '} > "$STUB_OUT"',
   'if [[ -n "${STUB_COMPETING_SCRIPT:-}" ]]; then',
   '  mkdir -p "$METRAVEL_METRO_CACHE_DIR"',
@@ -127,7 +128,7 @@ function makeFixture({ historicalBudgetGuard = false } = {}): Fixture {
   fs.copyFileSync(DEPLOY_SCRIPT, path.join(repo, 'scripts/deploy-prod.sh'))
   // assert-deployable-source.js is the shipped live-revision gate (#3207).
   for (const script of ['assert-deployable-source.js', 'lib/buildStamp.js', 'lib/live-build-source.js', 'guard-bundle-budget.js', 'ensure-node-version.js', 'build-lock.js', 'run-with-build-lock.js', 'run-with-deploy-worktree-lock.py', 'lib/bundleBudgetReport.js', 'lib/bundleGrowthPolicy.js', 'lib/compressedSizes.js', 'lib/eagerRouteVariants.js',
-    'lib/webChunkMetadataArtifact.js', 'lib/webChunkMetadataCodec.js', 'lib/webChunkMetadataReplay.js', 'lib/webChunkMetadataRuntime.js', 'lib/webRuntimeBrotli.js', 'lib/productionBundleEvidence.js', 'lib/webCompilerEnvironment.js', 'lib/installedPatches.js', 'lib/metroCacheInputs.js', 'lib/webOutput.js', 'lib/mkpath-rsync.sh', 'lib/release-owner.sh',
+    'lib/webChunkMetadataArtifact.js', 'lib/webChunkMetadataCodec.js', 'lib/webChunkMetadataReplay.js', 'lib/webChunkMetadataRuntime.js', 'lib/webRuntimeBrotli.js', 'lib/productionBundleEvidence.js', 'lib/webCompilerEnvironment.js', 'lib/installedPatches.js', 'lib/metroCacheInputs.js', 'lib/webOutput.js', 'lib/mkpath-rsync.sh', 'lib/select-node.sh', 'lib/release-owner.sh',
     'lib/granularPackingReference.js', 'lib/granularNumericIdEvidence.js', 'lib/granularStableNumericPlan.js',
     'lib/granularNumericReleasePolicy.js', 'lib/reviewedNumericUnpublishedAssignments.js', 'lib/granularNumericReleaseEvidence.js', 'lib/granularPackingReplayReceipt.js']) {
     const target = path.join(repo, 'scripts', script)
@@ -703,11 +704,13 @@ describe('scripts/deploy-prod.sh', () => {
       const openrsync = 'usage: rsync [-0468BCDEFHIKLOPRSTWVabcdghiklnopqrtuvxyz] [-e program]'
       const brewRsync = path.join(fixture.root, 'brew', 'bin', 'rsync')
       writeFile(brewRsync, '#!/bin/bash\necho "rsync  version 3.4.4 --mkpath"', 0o755)
+      writeFile(path.join(path.dirname(brewRsync), 'node'), '#!/bin/bash\necho "wrong Homebrew Node selected" >&2\nexit 97', 0o755)
 
       const result = runDeploy(fixture, [sha], {
         ...deployEnv,
         STUB_RSYNC_HELP: openrsync,
         STUB_RECORD_RSYNC: '1',
+        STUB_RECORD_NODE: '1',
         DEPLOY_RSYNC_CANDIDATES: `${path.join(fixture.root, 'absent', 'rsync')} ${brewRsync}`,
       })
 
@@ -716,6 +719,8 @@ describe('scripts/deploy-prod.sh', () => {
       expect(result.stdout).toContain(`rsync: ${brewRsync}`)
       // The build and its `stage` inherit the chosen rsync first in PATH.
       expect(readStubOut(fixture).rsync).toBe(brewRsync)
+      expect(readStubOut(fixture).node).toBe(process.version)
+      expect(result.stdout + result.stderr).not.toContain('wrong Homebrew Node selected')
       const logs = fs.readdirSync(path.join(fixture.repo, '.codex-temp/deploy')).filter((name) => name.endsWith('.log'))
       expect(fs.readFileSync(path.join(fixture.repo, '.codex-temp/deploy', logs[0]), 'utf8')).toContain(`rsync: ${brewRsync}`)
     } finally { removeDir(fixture.root) }

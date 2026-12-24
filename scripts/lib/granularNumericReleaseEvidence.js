@@ -274,6 +274,10 @@ function verifyStableRelease(root,dist,stage) {
     const factories = numeric.inspectFinalFactories(js,ledger.liveRows)
     assert(factories.factorySha256 === emission.factorySha256 && factories.uniqueFactoryCount === emission.uniqueFactoryCount
       && factories.emittedFactoryCount === emission.emittedFactoryCount)
+    if (reference.reviewedPublishedLossAssignments) {
+      require('./reviewedNumericPublishedLoss').assertRecoveredAssignments(
+        reference.reviewedPublishedLossAssignments,ledger,factories,graphRecord.graph)
+    }
     // Seal a portable prepublication-only proof. The actual normal deploy still
     // has to succeed; no future ledger is automatically enrolled or ratcheted.
     phase = 'RECEIPT'

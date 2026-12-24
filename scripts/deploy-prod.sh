@@ -28,12 +28,19 @@ IFS=$'\n\t'
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # Основной чекаут, даже если скрипт позвали из worktree: общий `.git` у них один.
 MT="$(cd "$SCRIPT_DIR" && cd "$(git rev-parse --git-common-dir)/.." && pwd -P)"
+# The wrapper and its EXIT archive must use the same verified Node as the
+# build. Promoting a Homebrew rsync directory can otherwise shadow Node 22
+# with Node 20 after the compiler context is captured.
+source "$SCRIPT_DIR/lib/select-node.sh"
+metravel_select_node "$(dirname "$SCRIPT_DIR")" || exit 1
+DEPLOY_NODE="$(command -v node)"
+[[ "$DEPLOY_NODE" == /* && -x "$DEPLOY_NODE" ]] || exit 1
 
 # Этот фиксированный путь входит в контракт калибровки Metro и архива бандла.
 WT="$(dirname "$MT")/worktrees/deploy-prod"
 # Лок чекаута защищает сборки из одного репозитория, включая прямой build-prod.
 if [[ "${MT_BUILD_LOCK_OWNED:-0}" != "1" ]]; then
-  exec node "$MT/scripts/run-with-build-lock.js" -- "$SCRIPT_DIR/deploy-prod.sh" "$@"
+  exec "$DEPLOY_NODE" "$MT/scripts/run-with-build-lock.js" -- "$SCRIPT_DIR/deploy-prod.sh" "$@"
 fi
 # У соседних клонов разные локи сборки и общий WT с кэшем (#3539).
 if [[ "${MT_DEPLOY_WORKTREE_LOCK:-}" != "$WT" ]]; then
@@ -142,6 +149,10 @@ check_rsync_mkpath() {
   if [[ "$chosen" != "$first" ]]; then
     PATH="$(dirname "$chosen"):$PATH"
     export PATH
+    # Keep the selected Node first even when GNU rsync shares a different
+    # Node installation. The compiler's own use-node.sh handles rsync pins.
+    _metravel_prepend_path "$(dirname "$DEPLOY_NODE")"
+    [[ "$(command -v node)" == "$DEPLOY_NODE" ]] || return 1
     echo "ℹ️  rsync: $chosen (в PATH первым был ${first:-никакой} без --mkpath)" | tee -a "$LOG"
   fi
 }
@@ -153,7 +164,7 @@ on_exit() {
   # Preserve only public client evidence, before the fixed worktree disappears.
   # A diagnostic archive failure must never rewrite the build/publication result.
   if [[ -n "$BUILD_STARTED_AT" && ( "$status" != "0" || "${RETAIN_BUNDLE_EVIDENCE:-0}" == "1" || -f "$WT/config/granular-numeric-policy.json" ) ]]; then
-    if ! node "$SCRIPT_DIR/lib/productionBundleEvidence.js" archive "$WT" "$MT" "$SHA" "$LOG" "$status" "$BUILD_STARTED_AT"; then
+    if ! "$DEPLOY_NODE" "$SCRIPT_DIR/lib/productionBundleEvidence.js" archive "$WT" "$MT" "$SHA" "$LOG" "$status" "$BUILD_STARTED_AT"; then
       echo '⚠️ Public bundle evidence unavailable; this attempt cannot establish new byte pins'
     fi
   fi

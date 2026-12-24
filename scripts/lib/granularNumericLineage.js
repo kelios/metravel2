@@ -96,7 +96,9 @@ function verifyAcceptedFactories(actual, jsNames, ledger, emission, graph, descr
   return undefined
 }
 
-function artifact(root,canonicalRoot,row,variant,prior,replay,fullClient,descriptor,descriptorExperiment = false) {
+function artifact(root,canonicalRoot,row,variant,prior,replay,fullClient,descriptor,descriptorExperiment = false, reviewedDryLoss = false) {
+  const publishedLoss = require('./reviewedNumericPublishedLoss')
+  if (reviewedDryLoss) assert(replay && fullClient && !descriptor && equal(row,publishedLoss.DRY[variant]))
   const evidence = require('./productionBundleEvidence')
   const proof = require('./granularNumericReleaseEvidence')
   const dir = path.join(canonicalRoot,'.codex-temp/deploy/bundle-artifacts',row.archive)
@@ -134,7 +136,7 @@ function artifact(root,canonicalRoot,row,variant,prior,replay,fullClient,descrip
   assert(ledgerBytes.length === row.numeric_id_bytes && (replay
     ? numeric.validateReplayNumericLedger(ledger,identity,graph.graph,row.graph_sha256)
     : numeric.validateBaselineNumericLedger(ledger,identity,graph.graph,row.graph_sha256)))
-  let budget, descriptorReference
+  let budget, descriptorReference, factories
   if (replay) {
     assert(prior && ledger.referenceSource === prior.row.source_sha && ledger.referenceSha256 === prior.row.numeric_id_sha256
       && ledger.baselineSize === prior.ledger.rows.length)
@@ -178,6 +180,7 @@ function artifact(root,canonicalRoot,row,variant,prior,replay,fullClient,descrip
       && Object.entries(identity).every(([key,value]) => emission[key] === value) && emission.graphSha256 === row.graph_sha256
       && emission.ledgerSha256 === row.numeric_id_sha256 && emission.policySha256 === policyHash && hex(emission.factorySha256,64)
       && emission.emittedFactoryCount === ledger.emittedFactoryCount && emission.uniqueFactoryCount === ledger.uniqueFactoryCount)
+    factories = {factorySha256:emission.factorySha256,uniqueFactoryCount:emission.uniqueFactoryCount,emittedFactoryCount:emission.emittedFactoryCount}
     assert(exact(budget,['schema','source_sha','run_id','variant','policySha256','reportSha256','files'])
       && budget.schema === 'stable-numeric-budget-v1' && budget.source_sha === row.source_sha && budget.run_id === row.build_run_id
       && budget.variant === variant && budget.policySha256 === policyHash && budget.reportSha256 === row.report_sha256)
@@ -212,7 +215,7 @@ function artifact(root,canonicalRoot,row,variant,prior,replay,fullClient,descrip
   }
   const marker = json(read(path.join(dir,'client/.build-source.json'),4096))
   assert(manifest.files['.build-source.json'] && marker.sha === row.source_sha && marker.dirty === false)
-  if (replay && variant === 'assistant-off') {
+  if (replay && variant === 'assistant-off' && !reviewedDryLoss) {
     const observedMarker = read(path.join(dir,'published-marker.json'),4096)
     const archivedMarker = read(path.join(dir,'client/.build-source.json'),4096)
     const historicalSource = childProcess.execFileSync('git',['show',
@@ -228,7 +231,7 @@ function artifact(root,canonicalRoot,row,variant,prior,replay,fullClient,descrip
   assert(measured.length > 0 && measured.every(([name,sizes]) => safeName(name) && !name.includes('/')
     && manifest.files[JS_PREFIX+name]?.raw === sizes.raw)
     && files.filter(([name]) => name.startsWith(JS_PREFIX)).length === measured.length)
-  return { row,ledger,context,graph:graph.graph,descriptorReference }
+  return { row,ledger,context,graph:graph.graph,descriptorReference,factories }
 }
 // A policy commit is only a candidate, not an accepted production release.
 // Bind the exact reviewed first accepted tip and the two known predecessor
@@ -264,6 +267,8 @@ function verifyNumericLineage({root,canonicalRoot,current,receipt,roots}) {
     && history.length <= releasePolicy.MAX_LINEAGE_RELEASES + 1)
   let currentDescriptor = receipt
   const chain = []
+  const publishedLoss = require('./reviewedNumericPublishedLoss')
+  const recovered = new Map()
   let currentIndex = 0
   let currentBinding = releasePolicy.validateCommittedPolicyAt(root,current.source_sha)
   assert(equal(json(currentBinding.referenceBytes),receipt))
@@ -274,7 +279,13 @@ function verifyNumericLineage({root,canonicalRoot,current,receipt,roots}) {
     const previousIndex = history.indexOf(previousSha,currentIndex+1)
     assert(previousIndex > currentIndex)
     ancestor(root,previousSha,history[currentIndex])
-    const skipped = history.slice(currentIndex+1,previousIndex)
+    let skipped = history.slice(currentIndex+1,previousIndex)
+    if (skipped[0] === publishedLoss.SOURCE_SHA) {
+      const currentSha = history[currentIndex]
+      recovered.set(currentSha,publishedLoss.readReviewedPublishedLoss({root,canonicalRoot,history:skipped,
+        currentBinding,previousSha,currentSha}))
+      skipped = skipped.slice(1)
+    }
     const recovery = require('./reviewedNumericUnpublishedAssignments')
     if (recovery.isRecoverySegment(skipped,previousSha)) {
       recovery.verifyReviewedUnpublishedAssignments({root,canonicalRoot,history:skipped,currentBinding,
@@ -300,11 +311,24 @@ function verifyNumericLineage({root,canonicalRoot,current,receipt,roots}) {
   let previous = Object.fromEntries(VARIANTS.map(variant => [
     variant,artifact(root,canonicalRoot,currentDescriptor.variants[variant],variant,null,false,false),
   ]))
+  function recoveryAssignments(rows,prior) {
+    return Object.fromEntries(VARIANTS.map(variant => [
+      variant,artifact(root,canonicalRoot,rows[variant],variant,prior[variant],true,true,undefined,true,true),
+    ]))
+  }
   for (const link of chain.reverse()) {
+    const dryRows = recovered.get(link.release_sha)
+    const expected = dryRows ? recoveryAssignments(dryRows,previous) : null
     previous = Object.fromEntries(VARIANTS.map(variant => [
       variant,artifact(root,canonicalRoot,link.variants[variant],variant,previous[variant],true,link === receipt,link,descriptorExperiment && link === receipt),
     ]))
+    if (expected) for (const variant of VARIANTS) {
+      const actual = previous[variant]
+      publishedLoss.assertRecoveredAssignments(expected[variant],actual.ledger,actual.factories,actual.graph)
+    }
   }
+  const recoveredCurrent = recovered.get(current.source_sha)
+  const expectedCurrent = recoveredCurrent ? recoveryAssignments(recoveredCurrent,previous) : null
   const variant = current.flags.EXPO_PUBLIC_AI_ASSISTANT === '1' ? 'assistant-on' : 'assistant-off'
   const selected = previous[variant]
   const budgetMigration = require('./reviewedPerformanceBudgetMigration')
@@ -326,6 +350,7 @@ function verifyNumericLineage({root,canonicalRoot,current,receipt,roots}) {
     // These sources are members of the fully verified published archive chain,
     // not merely Git ancestors. Producer-only preferences may cite them.
     acceptedReleaseShas: chain.map(link => link.release_sha),
+    ...(expectedCurrent ? {reviewedPublishedLossAssignments:expectedCurrent[variant]} : {}),
     ...(migration ? { verifiedPerformanceMigrationSha256:migration.sha256 } : {}),
     ...(migration?.renewal ? { verifiedGrowthOnlyMigrationSha256:migration.sha256 } : {}),
     // The chosen variant's graph was already bound to the accepted immutable

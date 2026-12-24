@@ -142,6 +142,18 @@ function readReviewedMigration(root,rev,binding) {
   requireThat(receiptBytes.length<=16384)
   const receipt=json(receiptBytes)
   verifyReceiptShape(receipt)
+  // The byte-identical once-approved grant on exactly one operational recovery
+  // descendant. This proves the original bound migration, not a second grant;
+  // no other descriptor, hard budget or growth ledger is permitted to change.
+  const publishedLoss=require('./reviewedNumericPublishedLoss')
+  if(receipt.schema===STANDING_SCHEMA&&publishedLoss.isContinuation(root,rev,binding)){
+    const canonicalRoot=fs.realpathSync(path.dirname(path.resolve(root,git(root,['rev-parse','--git-common-dir']).toString('utf8').trim())))
+    publishedLoss.readReviewedPublishedLoss({root,canonicalRoot,currentBinding:binding,currentSha:rev,previousSha:publishedLoss.PREVIOUS_SHA,
+      history:releasePolicy.policyHistory(root,rev).slice(1)})
+    const verified=readReviewedMigration(root,publishedLoss.SOURCE_SHA)
+    requireThat(verified?.sha256===hash(receiptBytes))
+    return verified
+  }
   git(root,['merge-base','--is-ancestor',receipt.base_sha,rev]);git(root,['merge-base','--is-ancestor',receipt.base_sha,receipt.probe_sha])
   const probeBinding=releasePolicy.validateCommittedPolicyAt(root,receipt.probe_sha)
   const old=tracked(root,receipt.base_sha,BUDGET), next=tracked(root,rev,BUDGET), growth=tracked(root,rev,GROWTH)

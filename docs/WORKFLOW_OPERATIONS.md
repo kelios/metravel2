@@ -1487,3 +1487,6 @@ OFF/ON, перенести не больший предыдущий абсолю
 вырасти. Это техническая актуализация доказательств, не очередное разрешение
 на рост. Автоматически повторно выдавать standing reserve или увеличивать
 любой абсолютный потолок при такой актуализации нельзя.
+
+### Canonical publication evidence and Node selection
+The deploy wrapper selects the project Node before acquiring the build/worktree locks, retains its absolute executable for the final evidence archive, and restores its bin directory after promoting GNU rsync. A Homebrew rsync directory can also contain Node 20; it must not change the compiler/archiver toolchain. A successful website rollout is distinct from an eligible numeric evidence archive. If archive provenance is incomplete, retain original raw files, reports, and server receipt; never reclassify a dry run or recreate missing same-run evidence.

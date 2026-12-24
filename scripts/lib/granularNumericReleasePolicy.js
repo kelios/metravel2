@@ -153,7 +153,13 @@ function validateCommittedReleasePreflight(root, revision) {
       assert(hex(previous,40))
       const previousIndex = history.indexOf(previous,index+1)
       assert(previousIndex > index)
-      const skipped = history.slice(index+1, previousIndex)
+      let skipped = history.slice(index+1, previousIndex)
+      const publishedLoss = require('./reviewedNumericPublishedLoss')
+      if (skipped[0] === publishedLoss.SOURCE_SHA) {
+        publishedLoss.readReviewedPublishedLoss({root,canonicalRoot,history:skipped,
+          currentBinding:binding,previousSha:previous,currentSha:history[index]})
+        skipped = skipped.slice(1)
+      }
       const recovery = require('./reviewedNumericUnpublishedAssignments')
       if (recovery.isRecoverySegment(skipped, previous)) {
         // Use the canonical verifier's exact historical exception, including
