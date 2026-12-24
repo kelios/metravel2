@@ -59,13 +59,13 @@ function PublicSeriesReader({scope,kind,id}:{scope:VisibleSeriesScope;kind:Serie
   useEffect(()=>{void load(null)},[load])
   if(!scope.isCurrent() || (!failed && !results?.length))return null
   return <View style={[styles.container,{backgroundColor:colors.surface,borderColor:colors.border}]} testID="public-travel-series">
-    <Text accessibilityRole="header" style={[styles.heading,{color:colors.text}]}>{t('sharedStatic:travelSeries.heading')}</Text>
+    <Text accessibilityRole="header" aria-level={2} style={[styles.heading,{color:colors.text}]}>{t('sharedStatic:travelSeries.heading')}</Text>
     {results?.map(series=>{
       const current=kind==='travel'?series.members.find(member=>member.id===id):undefined
       const previous=current?.previous_id?series.members.find(member=>member.id===current.previous_id):undefined
       const next=current?.next_id?series.members.find(member=>member.id===current.next_id):undefined
       return <View key={series.id} style={[styles.series,{borderColor:colors.border}]}>
-        <Text accessibilityRole="header" style={[styles.title,{color:colors.text}]}>{series.title}</Text>
+        <Text accessibilityRole="header" aria-level={3} style={[styles.title,{color:colors.text}]}>{series.title}</Text>
         {series.cover_url?<Image source={{uri:normalizeMediaUrl(series.cover_url)}} style={styles.cover} resizeMode="cover" accessible={false}/>:null}
         {previous?<SeriesLink label={t('sharedStatic:travelSeries.previous',{title:previous.title})} url={previous.url}/>:null}
         {next?<SeriesLink label={t('sharedStatic:travelSeries.next',{title:next.title})} url={next.url}/>:null}

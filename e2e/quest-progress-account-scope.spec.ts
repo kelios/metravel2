@@ -5,6 +5,7 @@ import type { QuestProgressServerPayload } from '../utils/questProgressMerge'
 import { test, expect } from './fixtures'
 import { preacceptCookies } from './helpers/navigation'
 import { seedActionConsents } from './helpers/actionConsent'
+import { mockSessionIdentity } from './helpers/auth'
 
 /**
  * #1456: одно устройство — два аккаунта. Локальная копия прогресса квеста лежала
@@ -138,6 +139,7 @@ const mockApis = async (page: Page, userId: string, patches: ProgressPatch[]) =>
     if (pathname.includes('/reviews/')) return fulfillJson(route, [])
     return fulfillJson(route, {})
   })
+  await mockSessionIdentity(page, () => userId)
 }
 
 const seedDevice = async (page: Page, userId: string) => {

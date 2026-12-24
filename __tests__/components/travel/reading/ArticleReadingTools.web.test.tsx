@@ -25,6 +25,38 @@ jest.mock('@/hooks/useTheme', () => ({ useThemedColors: () => ({ text: '#111', s
 beforeEach(async () => { mockBlocked = false; mockTransition = 1; await i18n.changeLanguage('ru') })
 
 describe('article reading actions after hydration', () => {
+  it('keeps the place of the collapsed bar until the article body is mounted (#4304)', async () => {
+    const host = document.createElement('div')
+    const mount = document.createElement('div')
+    host.append(mount)
+    document.body.append(host)
+    const app = createRoot(mount)
+    const previousUrl = window.location.href
+    window.history.replaceState({}, '', '/travels/second-article')
+    // Здесь `react-native` не подменён на web-версию: его View оставляет атрибут `testID`.
+    const find = (id: string) => mount.querySelector(`[data-testid="${id}"], [testid="${id}"]`)
+    try {
+      await act(async () => {
+        app.render(<ArticleReadingTools container={{ current: host as unknown as ViewInstance }} articleId={8} publicPath="/travels/second-article" contentLocale="ru" revision="abc-def" />)
+      })
+      expect(find('article-reading-tools-placeholder')).not.toBeNull()
+      expect(find('article-reading-tools')).toBeNull()
+      await act(async () => {
+        const body = document.createElement('div')
+        body.className = 'travel-rich-text'
+        body.innerHTML = '<h2>Section</h2>'
+        host.append(body)
+        await Promise.resolve()
+      })
+      expect(find('article-reading-tools-placeholder')).toBeNull()
+      expect(find('article-reading-tools')).not.toBeNull()
+    } finally {
+      await act(async () => app.unmount())
+      host.remove()
+      window.history.replaceState({}, '', previousUrl)
+    }
+  })
+
   it('only resumes on explicit click, suppresses the command on deep links, and clears on account change', async () => {
     const host = document.createElement('div')
     const scrollOwner = document.createElement('div')

@@ -284,7 +284,7 @@ test.describe('Calendar @smoke', () => {
       await preacceptCookies(page);
       await gotoWithRetry(page, `${CALENDAR_URL}?status=planned`);
 
-      const editDate = page.getByRole('button', { name: 'Изменить дату 2026-09-15' });
+      const editDate = page.getByRole('button', { name: 'Изменить дату 15 сентября 2026 г.' });
       await expect(editDate).toBeVisible({ timeout: 15_000 });
       await editDate.click();
 

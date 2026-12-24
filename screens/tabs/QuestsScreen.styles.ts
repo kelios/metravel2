@@ -355,6 +355,9 @@ export function getStyles(colors: ThemedColors, screenWidth: number, screenHeigh
         sortChipTextActive: {
             color: colors.textOnPrimary,
         },
+        // Та же вертикаль, что у поиска, заголовка и сетки; первому кадру от 768 px
+        // её даёт `app/global.css`.
+        facetsRow: { paddingHorizontal: headerPadding },
         contentBody: {
             padding: isMobileW ? spacing.md : spacing.lg,
             paddingTop: isMobileW ? spacing.sm : spacing.md,

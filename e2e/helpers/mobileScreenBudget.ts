@@ -789,12 +789,15 @@ export const MOBILE_SCREEN_BUDGET: Record<string, ScreenBudget> = {
   quests: { firstContentTopRatioMax: 0.35, titleOccurrencesMax: 1, searchboxCountExpected: 1, ctaOccludedAllowed: false, darkBottomMatchesThemeExpected: true, unlabeledInteractiveMax: 0, brandRowExpected: true },
   trips: { firstContentTopRatioMax: 0.29, titleOccurrencesMax: 1, searchboxCountExpected: 1, searchboxCountWhenUnfilteredEmpty: 0, ctaOccludedAllowed: false, darkBottomMatchesThemeExpected: true, unlabeledInteractiveMax: 0, brandRowExpected: false },
   'trips-my': { firstContentTopRatioMax: 0.25, titleOccurrencesMax: 1, searchboxCountExpected: 1, ctaOccludedAllowed: false, darkBottomMatchesThemeExpected: true, unlabeledInteractiveMax: 0, brandRowExpected: false },
-  'profile-routes': { firstContentTopRatioMax: 0.48, titleOccurrencesMax: 1, searchboxCountExpected: 0, ctaOccludedAllowed: false, darkBottomMatchesThemeExpected: true, unlabeledInteractiveMax: 0, brandRowExpected: true },
-  favorites: { firstContentTopRatioMax: 0.09, titleOccurrencesMax: 1, searchboxCountExpected: 0, ctaOccludedAllowed: false, darkBottomMatchesThemeExpected: true, unlabeledInteractiveMax: 0, brandRowExpected: false },
+  // Кнопка «Управление сериями маршрутов» над списком (#4803/#5372, 5064d9ebc): замер 24.12.2026 — 0,498.
+  'profile-routes': { firstContentTopRatioMax: 0.51, titleOccurrencesMax: 1, searchboxCountExpected: 0, ctaOccludedAllowed: false, darkBottomMatchesThemeExpected: true, unlabeledInteractiveMax: 0, brandRowExpected: true },
+  // Над списком — поиск по сохранённым (#4485, eca5d3594) и «Коллекции» (#4486, 5064d9ebc): замер 24.12.2026 — 0,204 / 0,197.
+  favorites: { firstContentTopRatioMax: 0.21, titleOccurrencesMax: 1, searchboxCountExpected: 1, ctaOccludedAllowed: false, darkBottomMatchesThemeExpected: true, unlabeledInteractiveMax: 0, brandRowExpected: false },
   history: { firstContentTopRatioMax: 0.67, titleOccurrencesMax: 1, searchboxCountExpected: 0, ctaOccludedAllowed: false, darkBottomMatchesThemeExpected: true, unlabeledInteractiveMax: 0, brandRowExpected: false },
   subscriptions: { firstContentTopRatioMax: 0.28, titleOccurrencesMax: 1, searchboxCountExpected: 1, ctaOccludedAllowed: false, darkBottomMatchesThemeExpected: true, unlabeledInteractiveMax: 0, brandRowExpected: false },
   settings: { firstContentTopRatioMax: 0.07, titleOccurrencesMax: 1, searchboxCountExpected: 0, ctaOccludedAllowed: false, darkBottomMatchesThemeExpected: true, unlabeledInteractiveMax: 0, brandRowExpected: false },
-  contact: { firstContentTopRatioMax: 0.1, titleOccurrencesMax: 1, searchboxCountExpected: 0, ctaOccludedAllowed: false, darkBottomMatchesThemeExpected: true, unlabeledInteractiveMax: 0, brandRowExpected: false },
+  // Над «О проекте» — «Связаться с нами», переход к форме на первом экране (#4386, 7ff12d893): замер 24.12.2026 — 0,145.
+  contact: { firstContentTopRatioMax: 0.155, titleOccurrencesMax: 1, searchboxCountExpected: 0, ctaOccludedAllowed: false, darkBottomMatchesThemeExpected: true, unlabeledInteractiveMax: 0, brandRowExpected: false },
   // `/about`: метка стоит на `AboutIntroCard isPageHeading` (H1 «О проекте»)
   // — первый смысловой текстовый блок ПОСЛЕ `HeroBanner`+`StatsBanner`+
   // `CategoriesShowcase`. Три секции-баннера перед H1 — честная причина

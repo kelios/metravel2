@@ -56,7 +56,11 @@ for (const path of ['/travelsby', '/search']) {
           }
         }).observe({ type: 'layout-shift', buffered: true })
       })
-      expect((await page.goto(path, { waitUntil: 'domcontentloaded' }))?.ok()).toBe(true)
+      const served = await page.goto(path, { waitUntil: 'domcontentloaded' })
+      expect(served?.ok()).toBe(true)
+      // Указатель статей рисует только серверный рендер (`search.web.tsx`); у статического
+      // экспорта его нет ни в HTML, ни после гидратации. Наличие на проде держит `test:seo:prod`.
+      const servedCatalogLinks = /<nav\b[^>]*\bdata-search-catalog-links=/.test(await served!.text())
       const scroll = page.locator(tid('right-column-scrollview')).first()
       await expect(scroll).toBeVisible()
       await expect(page.locator(tid('travel-card-link')).first()).toBeVisible({ timeout: 30_000 })
@@ -121,11 +125,13 @@ for (const path of ['/travelsby', '/search']) {
       await page.screenshot({ path: testInfo.outputPath('catalog-after-three-automatic-pages.png') })
       expect(cls).toBeLessThanOrEqual(0.1)
       if (path === '/search') {
-        // Numbered pagination links are still present below manual continuation.
+        // Served numbered links survive hydration and stay below manual continuation.
         const links = page.locator('[data-search-catalog-links]')
-        await expect(links).toBeAttached()
-        const [buttonBox, linksBox] = await Promise.all([button.boundingBox(), links.boundingBox()])
-        expect(linksBox!.y).toBeGreaterThan(buttonBox!.y)
+        await expect(links).toHaveCount(servedCatalogLinks ? 1 : 0)
+        if (servedCatalogLinks) {
+          const [buttonBox, linksBox] = await Promise.all([button.boundingBox(), links.boundingBox()])
+          expect(linksBox!.y).toBeGreaterThan(buttonBox!.y)
+        }
       }
       const beforeManualHeight = await scroll.evaluate(node => node.scrollHeight)
       await button.click()

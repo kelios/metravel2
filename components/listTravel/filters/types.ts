@@ -12,6 +12,8 @@ export interface FilterGroup {
   multiSelect?: boolean;
   icon?: string;
   searchable?: boolean;
+  /** Не участвует в раскрытии первых двух групп на desktop. */
+  startsCollapsed?: boolean;
 }
 
 export type FilterState = Record<string, string[]> & {

@@ -96,6 +96,10 @@ runtime-доказательствами под задачу, а не налич
 - Каталог `/quests`, лендинги городов и стран имеют SSG-слой и alias-роутинг
   (`utils/questCityAlias.js`, `utils/questCountryLanding.js`), проверяемый
   гейтом в `build-prod.sh`.
+- Фильтры «с собакой» и «сколько идти» (`screens/tabs/QuestCatalogFacetControls.tsx`)
+  над списком стоят одним прокручиваемым рядом постоянной высоты: числа приходят после
+  каталога и расширяют чипы, перенос сдвигал бы список (#4304). В панели фильтров чипы
+  переносятся.
 - Карта квеста — отдельный renderer от основной `/map`: web React Leaflet
   (`QuestFullMap.tsx`), native Leaflet-в-WebView (`QuestFullMap.native.tsx`).
 

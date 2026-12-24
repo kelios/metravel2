@@ -17,7 +17,6 @@ import { CATALOG_FILTER_PANEL_LAYOUT } from '@/components/layout/catalogFilterPa
 import { breakpointLayoutProps } from '@/utils/breakpointLayout'
 import Button from '@/components/ui/Button'
 import Chip from '@/components/ui/Chip'
-import LinkPressable from '@/components/ui/LinkPressable'
 import InstantSEO from '@/components/seo/LazyInstantSEO'
 import { jsonLdScript } from '@/components/seo/jsonLdScript'
 import { useAndroidBackHandler } from '@/hooks/useAndroidBackHandler'
@@ -28,7 +27,6 @@ import { toCanonicalTravelPath } from '@/utils/relatedTravel'
 import { matchesPlaceRequestsCountry } from '@/utils/placeRequestsConfig'
 import { webDataSetProps, webViewStyle } from '@/utils/webProps'
 import ContributionBanner from '@/components/common/ContributionBanner'
-import CatalogEntryLinks from '@/components/listTravel/CatalogEntryLinks'
 
 import {
   PRESSED_OPACITY,
@@ -51,6 +49,7 @@ import type { CatalogFacet } from '@/utils/placesCatalog'
 import { usePlacesScreenHeader } from './usePlacesScreenHeader'
 import { toPlacesCatalogMapMarker } from '@/utils/placesCatalogMapMarker'
 import PlacesCountryMenu, { PlacesScopeStatus } from './PlacesCountryMenu'
+import PlacesResultsHeader from './PlacesResultsHeader'
 import PlacesSortMenu from './PlacesSortMenu'
 
 
@@ -737,57 +736,36 @@ export default function PlacesScreen() {
 
           {/* Results */}
           <View style={styles.main} onLayout={event => setMainTop(event.nativeEvent.layout.y)} testID="places-main">
-            <View style={styles.resultsHeader}>
-              <View style={styles.resultsTitleBlock}>
-                <Text style={styles.resultsTitle} numberOfLines={showCategoryScope ? undefined : 2} testID="places-results-title">
-                  {tagCategoryTitle(resultsTitle)}
-                </Text>
-                <Text style={styles.resultsMeta} numberOfLines={1} testID="places-results-meta">
-                  {isInitialLoading || isResultsRefreshing
-                    ? i18nT('map:screens.tabs.PlacesScreen.zagruzhaem_podborku_b98517c7')
-                    : hasResultCount ? `${totalCount} ${getPlacesCountLabel(totalCount)}` : '\u00a0'}
-                </Text>
-              </View>
-              <View style={styles.resultsHeaderControls}>
-                {/* Соседние каталоги — текстовыми ссылками в ряду шапки, как
-                    на /search (#3919): отдельный ряд чипов под заголовком
-                    тратил высоту и выглядел как фильтры. */}
-                {!mobileCompact ? <CatalogEntryLinks current="places" variant="inline" /> : null}
-                {/* Sorting belongs next to the result count on every width. On
-                    compact it also keeps the sticky bar to two flexible pills,
-                    which is what stops that row from wrapping at ~390px. */}
+            <PlacesResultsHeader
+              styles={styles}
+              colors={colors}
+              title={tagCategoryTitle(resultsTitle)}
+              titleLines={showCategoryScope ? undefined : 2}
+              meta={isInitialLoading || isResultsRefreshing
+                ? i18nT('map:screens.tabs.PlacesScreen.zagruzhaem_podborku_b98517c7')
+                : hasResultCount ? `${totalCount} ${getPlacesCountLabel(totalCount)}` : '\u00a0'}
+              clearAction={mobileCompact ? null : reserveCategoryAction ? 'reserve' : selectedCategories.length > 0 ? 'active' : null}
+              onClearCategories={handleClearCategories}
+              sortMenu={(
                 <PlacesSortMenu
                   visible={sortMenuVisible} sort={effectiveSort} originName={departureOrigin?.name ?? null}
                   onShow={() => setSortMenuVisible(true)} onDismiss={() => setSortMenuVisible(false)}
                   onSelect={handleSelectSort} styles={styles} colors={colors}
                 />
-                {!mobileCompact && (selectedCategories.length > 0 || reserveCategoryAction) ? (
-                  <Button
-                    testID={reserveCategoryAction ? 'places-desktop-clear-reserve' : 'places-desktop-clear-categories'}
-                    disabled={reserveCategoryAction}
-                    label={i18nT('map:screens.tabs.PlacesScreen.vse_mesta_e8f3c355')}
-                    variant="outline"
-                    onPress={handleClearCategories}
-                  />
-                ) : null}
-              </View>
-            </View>
+              )}
+              compactRows={compactRows}
+              densityDisabled={visiblePlaces.length === 0}
+              onToggleDensity={() => setCompactRows(value => !value)}
+              // `viewHref` пропадает на время каждого запроса: место держим и без ссылки.
+              reserveMapLink={isWeb && (resultsStatus === 'loading' || resultsStatus === 'list')}
+              mapHref={viewHref}
+            />
 
             {sortMode === 'distance' ? (
               <React.Suspense fallback={null}>
                 <DepartureOriginPicker openRequested={originPickerRequested} />
               </React.Suspense>
             ) : null}
-            {mobileCompact ? <CatalogEntryLinks current="places" variant="inline" /> : null}
-            {viewHref && !mapView ? (
-              <LinkPressable href={viewHref} style={styles.showResultsOnMapLink} testID="places-show-results-on-map">
-                <Text style={{ color: colors.primaryText, textDecorationLine: 'underline' }}>{t('map:screens.tabs.PlacesCatalogMap.showResults')}</Text>
-              </LinkPressable>
-            ) : null}
-            {!mapView && visiblePlaces.length > 0 && (
-              <Button variant="secondary" size="sm" label={compactRows ? i18nT('map:placesDensity.photos') : i18nT('map:placesDensity.compact')}
-                onPress={() => setCompactRows(value => !value)} testID="places-density-toggle"/>
-            )}
             {resultsContent}
             {isWeb && matchesPlaceRequestsCountry(selectedCountry) ? <ContributionBanner density="compact" campaign={{ source: 'places' }} /> : null}
           </View>

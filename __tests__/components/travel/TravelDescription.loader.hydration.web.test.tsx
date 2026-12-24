@@ -4,7 +4,7 @@ let createElement: typeof import('react').createElement
 let act: typeof import('react').act
 let renderToString: typeof import('react-dom/server').renderToString
 let hydrateRoot: typeof import('react-dom/client').hydrateRoot
-let Description: React.ComponentType<{ htmlContent: string; serverSanitized: boolean; noBox: boolean; analyticsTravelId?: number; contentLang?: string }>
+let Description: React.ComponentType<{ htmlContent: string; serverSanitized: boolean; noBox: boolean; analyticsTravelId?: number; contentLang?: string; readingTarget?: { articleId: number; path: string } }>
 const trackTravelDetailAction = jest.fn()
 let Provider: React.Provider<unknown>
 let rendererImports = 0
@@ -28,6 +28,9 @@ beforeAll(() => {
   jest.doMock('@/hooks/useTheme', () => ({ useThemedColors: () => ({ text: 'black', textMuted: 'gray', surface: 'white' }) }))
   jest.doMock('@/components/travel/DeferredStableContent', () =>
     jest.requireActual('@/components/travel/DeferredStableContent.web'))
+  jest.doMock('@/components/travel/reading/ArticleReadingTools', () => ({
+    __esModule: true, default: () => createElement('div', { 'data-testid': 'article-reading-tools' }),
+  }))
   jest.doMock('@/components/travel/StableContent', () => {
     rendererImports += 1
     return { __esModule: true, default: () => renderDeferredBody() }
@@ -193,4 +196,43 @@ it('loads the renderer at the readable server body and keeps its links while loa
     container.remove()
     window.IntersectionObserver = originalObserver
   }
+})
+
+// #4304: панель чтения вставала над уже нарисованным текстом и опускала его на 70 px.
+it.each([
+  ['/travels/second-article', true],
+  ['/travels/another-article', false],
+])('holds the reading bar place from the server body and settles it on %s', async (pathname, shown) => {
+  const previousUrl = window.location.href
+  window.history.replaceState({}, '', pathname)
+  const readingTarget = { articleId: 42, path: '/travels/second-article' }
+  const tree = createElement(Provider, { value: { travel: { id: 42 } } },
+    createElement(Description, { htmlContent: '<p>Канонический текст статьи.</p>', serverSanitized: true, noBox: true, readingTarget }))
+  const container = document.createElement('div')
+  container.innerHTML = serverRender(() => renderToString(tree))
+  document.body.appendChild(container)
+  const find = (id: string) => container.querySelector<HTMLElement>(`[data-testid="${id}"]`)
+  expect(find('article-reading-tools-placeholder')).not.toBeNull()
+  expect(find('article-reading-tools')).toBeNull()
+
+  const errors: unknown[] = []
+  let root: ReturnType<typeof hydrateRoot> | undefined
+  try {
+    await act(async () => { root = hydrateRoot(container, tree, { onRecoverableError: (error) => errors.push(error) }) })
+    await act(async () => { await new Promise<void>((resolve) => setTimeout(resolve, 0)) })
+    expect(errors).toEqual([])
+    expect(find('article-reading-tools-placeholder')).toBeNull()
+    expect(find('article-reading-tools') !== null).toBe(shown)
+  } finally {
+    await act(async () => root?.unmount())
+    container.remove()
+    window.history.replaceState({}, '', previousUrl)
+  }
+})
+
+it('keeps no reading bar place for an article whose markup has no text (#4304)', () => {
+  const html = serverRender(() => renderToString(createElement(Provider, { value: { travel: { id: 42 } } },
+    createElement(Description, { htmlContent: '<p><br></p>', serverSanitized: true, noBox: true, readingTarget: { articleId: 42, path: '/travels/second-article' } }))))
+  expect(html).toContain('travel-description')
+  expect(html).not.toContain('article-reading-tools-placeholder')
 })

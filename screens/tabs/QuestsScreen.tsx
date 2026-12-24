@@ -636,9 +636,9 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
         needsLocation: placeId === NEARBY_ID && !activeMapAreaCenter, hasLocation: Boolean(userLoc),
         searchQuery, searchTerm,
     });
-    const facetsSlot = !route ? <QuestCatalogFacetControls facets={facets} onChange={setFacets} counts={facetCounts} pending={!facetCountsReady} /> : null;
+    const facetProps = { facets, onChange: setFacets, counts: facetCounts, pending: !facetCountsReady };
     const sidebarProps: React.ComponentProps<typeof QuestsSidebar> = {
-        facetsSlot: usesFilterDrawer ? facetsSlot : null,
+        facetsSlot: !route && usesFilterDrawer ? <QuestCatalogFacetControls {...facetProps} layout="wrap" /> : null,
         colors,
         screenWidth: width,
         viewMode,
@@ -712,7 +712,7 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
             <QuestsContentPanel
                 noticeSlot={reviewPromptSlot}
                 facetsActive={facetsActive}
-                facetsSlot={facetsSlot}
+                facetsSlot={!route ? <QuestCatalogFacetControls {...facetProps} layout="rail" style={s.facetsRow} /> : null}
                 styles={s}
                 colors={colors}
                 dataLoaded={catalogSettled}

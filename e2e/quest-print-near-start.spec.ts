@@ -143,9 +143,14 @@ for (const width of [390, 1440]) {
       await expect(print).toHaveCount(1)
       await expect(print).toBeVisible()
       await expectNoHorizontalScroll(page)
-      const popupEvent = page.waitForEvent('popup')
       if (mobile) await print.tap()
       else await print.press('Enter')
+      // The print action first asks for the format; the default is the combined edition.
+      const prepare = page.getByTestId('quest-print-prepare')
+      await expect(prepare).toBeVisible()
+      const popupEvent = page.waitForEvent('popup')
+      if (mobile) await prepare.tap()
+      else await prepare.press('Enter')
       const popup = await popupEvent
       try {
         await expect(popup.locator('.cover')).toContainText('Печатный квест по Кракову', { timeout: 40_000 })

@@ -111,7 +111,8 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       await expect(progress(0)).toBeVisible()
       const first = await title.innerText()
       await click('Przejdź do finału')
-      await expect(page.getByRole('button', { name: 'Zakończ grę', exact: true })).toBeVisible()
+      // An early finale names what the button does: the walk ends with this count.
+      await expect(page.getByRole('button', { name: 'Zakończ spacer teraz', exact: true })).toBeVisible()
       await click('Wróć do zadań')
       await expect(title).toHaveText(first)
       await expect(progress(0)).toBeVisible()

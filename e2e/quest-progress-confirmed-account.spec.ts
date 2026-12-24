@@ -3,6 +3,7 @@ import type { Page, Route } from '@playwright/test'
 import { test, expect } from './fixtures'
 import { preacceptCookies } from './helpers/navigation'
 import { seedActionConsents } from './helpers/actionConsent'
+import { mockSessionIdentity } from './helpers/auth'
 
 /**
  * #1462: окно между подтверждением почты и первой проверкой авторизации. Экран
@@ -157,6 +158,8 @@ const mockApis = async (page: Page) => {
     }
     return fulfillJson(route, {})
   })
+  // A guest until the confirmation request issues the session.
+  await mockSessionIdentity(page, () => (confirmationRequests > 0 ? CONFIRMED_USER_ID : null))
   return () => confirmationRequests
 }
 

@@ -1,6 +1,7 @@
 import { test, expect, type Browser, type TestInfo } from '@playwright/test';
 import { preacceptCookies } from './navigation';
 import { mobileProfile } from './mobileProfile';
+import { completePointReportCapability } from './pointAccessReports';
 import { installReadOnlyTravelApi } from './readOnlyTravelApi';
 
 const { resolveApiProxyTarget } = require('../../scripts/serve-web-build') as { resolveApiProxyTarget: () => string };
@@ -28,7 +29,8 @@ export async function assertTravelMobileCls(
       // The local database has production article records, while its media bucket
       // only contains local uploads. Keep successful media responses and all API calls real.
       await context.route(
-        url => (url.origin === webOrigin.origin || url.origin === mediaProxy.origin) && MEDIA_PATH.test(url.pathname),
+        // `localhost` and `127.0.0.1` name the same local bucket: the API answers with either.
+        url => LOOPBACK_HOSTS.has(url.hostname) && [webOrigin.port, mediaProxy.port].includes(url.port) && MEDIA_PATH.test(url.pathname),
         async mediaRoute => {
           const request = mediaRoute.request();
           if (request.method() !== 'GET' || request.resourceType() !== 'image') {
@@ -53,7 +55,7 @@ export async function assertTravelMobileCls(
     }
     const api = new Map<any, { id: number; method: string; path: string; status: number | null; finished: boolean; failed: boolean }>();
     page.on('pageerror', error => errors.push(`${error.name}: ${error.message}`));
-    page.on('console', message => { if (message.type() === 'error') errors.push('console-error'); });
+    page.on('console', message => { if (message.type() === 'error') errors.push(`console-error: ${message.text()} ${message.location().url}`); });
     page.on('request', request => {
       const path = new URL(request.url()).pathname;
       if (path.startsWith('/api/')) api.set(request, { id: api.size + 1, method: request.method(), path, status: null, finished: false, failed: false });
@@ -62,6 +64,8 @@ export async function assertTravelMobileCls(
     page.on('requestfinished', request => { const entry = api.get(request); if (entry) entry.finished = true; });
     page.on('requestfailed', request => { const entry = api.get(request); if (entry) entry.failed = true; });
     const { handledViews, unexpectedWrites: writes } = await installReadOnlyTravelApi(context, { baseURL, travelId: 791 });
+    // Registered last: Playwright matches routes in reverse order. Production keeps its own reply.
+    if (webOrigin && LOOPBACK_HOSTS.has(webOrigin.hostname)) await completePointReportCapability(context);
     await preacceptCookies(page);
     await page.addInitScript(() => {
       const state = { supported: PerformanceObserver.supportedEntryTypes.includes('layout-shift'), installed: false, error: false, entries: [] as any[] };
@@ -179,5 +183,5 @@ export async function assertTravelMobileCls(
   }
   await testInfo.attach('travel-mobile-cls390-five-raw', { body: JSON.stringify(results, null, 2), contentType: 'application/json' });
   expect(results).toHaveLength(5);
-  expect(results.filter(result => !result.pass).map(result => ({ sample: result.sample, cumulative: result.cumulative, failure: result.failure }))).toEqual([]);
+  expect(results.filter(result => !result.pass).map(result => ({ sample: result.sample, cumulative: result.cumulative, failure: result.failure, errors: result.errors }))).toEqual([]);
 }

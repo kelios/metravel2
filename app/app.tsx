@@ -91,13 +91,24 @@ function AppDownloadScreen() {
 
           <View style={styles.ctaWrap}>
             <AppStoreButtons source="app_page" testID="app-page-store-buttons" />
-            {Platform.OS === 'web' && isWide ? (
-              <View style={styles.storeQr} testID="app-page-store-qr">
+            {Platform.OS === 'web' ? (
+              // Блок есть и в статическом HTML (он всегда узкий): на desktop его показывает
+              // critical CSS, иначе гидратация сдвигала всё ниже hero.
+              <View
+                style={[styles.storeQr, breakpointStyle(APP_DOWNLOAD_LAYOUT, 'storeQr', isWide)]}
+                {...breakpointLayoutProps(APP_DOWNLOAD_LAYOUT, 'storeQr')}
+                testID="app-page-store-qr"
+              >
                 {(['ios', 'android'] as const).map(platform => (
                   <View key={platform} style={styles.storeQrItem}>
-                    <Image source={{ uri: `/assets/images/app-store-${platform}-qr.svg` }} style={styles.storeQrImage}
-                      accessibilityLabel={platform === 'ios' ? i18nT('sharedStatic:appDownload.page.scanIos') : i18nT('sharedStatic:appDownload.page.scanAndroid')}
-                      testID={`app-page-store-qr-${platform}`} />
+                    {isWide ? (
+                      <Image source={{ uri: `/assets/images/app-store-${platform}-qr.svg` }} style={styles.storeQrImage}
+                        accessibilityLabel={platform === 'ios' ? i18nT('sharedStatic:appDownload.page.scanIos') : i18nT('sharedStatic:appDownload.page.scanAndroid')}
+                        testID={`app-page-store-qr-${platform}`} />
+                    ) : (
+                      // Телефону QR не нужен и не грузится; место того же размера.
+                      <View style={styles.storeQrImage} />
+                    )}
                     <Caption color={colors.textMuted} align="center">{platform === 'ios'
                       ? i18nT('sharedStatic:appDownload.appStore.label') : i18nT('sharedStatic:appDownload.googlePlay.label')}</Caption>
                   </View>

@@ -1,6 +1,6 @@
 import path from 'node:path'
 import { test, expect } from './fixtures'
-import { ensureAuthedStorageFallback, mockFakeAuthApis } from './helpers/auth'
+import { ensureAuthedStorageFallback, mockFakeAuthApis, mockSessionIdentity } from './helpers/auth'
 import { gotoWithRetry, preacceptCookies } from './helpers/navigation'
 import {
   MOCK_MY_ACHIEVEMENTS,
@@ -302,6 +302,8 @@ async function setupPage(page: import('@playwright/test').Page) {
   // trigger auth invalidation and sign the user out).
   await mockFakeAuthApis(page)
   await mockAchievementsApis(page)
+  // The catch-all above answers the identity probe with `{}`.
+  await mockSessionIdentity(page, () => 1)
   await preacceptCookies(page)
 }
 

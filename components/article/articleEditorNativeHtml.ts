@@ -274,8 +274,11 @@ export function buildArticleEditorNativeHtml({
         var available = Math.max(1, upward ? above : below);
         var naturalHeight = headerOptions.scrollHeight + 2;
         var height = Math.min(naturalHeight, available);
-        var width = Math.min(Math.max(1,rightEdge-leftEdge),headerOptions.offsetWidth || anchor.width);
         headerOptions.style.position = 'fixed';
+        // Snow's min-width:100% means the picker only while the menu is absolute.
+        // Fixed, it is the whole screen and overrides max-width (#4304).
+        headerOptions.style.minWidth = anchor.width + 'px';
+        var width = Math.min(Math.max(1,rightEdge-leftEdge),headerOptions.offsetWidth || anchor.width);
         headerOptions.style.bottom = 'auto';
         headerOptions.style.maxHeight = height + 'px';
         headerOptions.style.maxWidth = Math.max(1,rightEdge-leftEdge) + 'px';

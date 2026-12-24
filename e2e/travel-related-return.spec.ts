@@ -26,13 +26,19 @@ const articleRuntimeFixture: Plugin = {
         } `,
       'react-native': 'export const Platform = { OS: "web" }',
       '@/i18n/LocaleProvider': 'export const useTranslation = () => ({ t: () => "Related routes" })',
+      // The real hook starts the i18n runtime and with it expo-asset.
+      '@/i18n/useLocaleRevision': 'export const useLocaleRevision = () => "ru"',
       '@/utils/questAdapters': 'export const adaptMeta = value => value',
       '@/hooks/useTrackedImpression': 'const ref = () => {}; export const useTrackedImpression = () => ({ ref })',
       '@/utils/growthFunnelAnalytics': 'export const trackRelatedLinksClicked = () => {}; export const trackRelatedLinksImpression = () => {};',
+      // The localized quest labels read the API; the fixture graph has no quests.
+      '@/api/queryKeys': 'export const queryKeys = {}',
+      '@/api/questArticleLabels': 'export const fetchQuestArticleCityLabels = async () => []',
+      '@/utils/questLocaleHubs': 'export const areQuestLocaleHubsPublished = () => false',
       './QuestForCityMatches': 'export const QuestForCityMatches = () => null',
       '@/components/quests/questCoverTileGeometry': 'export const QUEST_TILE_MEDIA_SIZE = 120, QUEST_TILE_MEDIA_SIZE_COMPACT = 64;',
     }
-    bundle.onResolve({ filter: /^(?:expo-router|react-native|@\/i18n\/LocaleProvider|@\/utils\/(?:questAdapters|growthFunnelAnalytics)|@\/hooks\/useTrackedImpression|\.\/QuestForCityMatches|@\/components\/quests\/questCoverTileGeometry)$/ }, ({ path }) =>
+    bundle.onResolve({ filter: /^(?:expo-router|react-native|@\/i18n\/(?:LocaleProvider|useLocaleRevision)|@\/api\/(?:queryKeys|questArticleLabels)|@\/utils\/(?:questAdapters|questLocaleHubs|growthFunnelAnalytics)|@\/hooks\/useTrackedImpression|\.\/QuestForCityMatches|@\/components\/quests\/questCoverTileGeometry)$/ }, ({ path }) =>
       ({ path, namespace: 'related-route-fixture' }))
     bundle.onLoad({ filter: /.*/, namespace: 'related-route-fixture' }, ({ path }) =>
       ({ contents: stubs[path], resolveDir: process.cwd() }))

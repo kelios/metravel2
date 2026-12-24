@@ -56,7 +56,11 @@ export function useTravelDetailsSidebarSectionModel({
   // stops resizing, and both lists go quiet on their own skeletons long before
   // the payloads land. Reporting is therefore suppressed while either list is
   // in flight; an empty or failed response still ends the fetch, so this can
-  // never strand the section behind its placeholder.
+  // never strand the section behind its placeholder. #4304: requests that are not
+  // sent yet count too. A reader who jumps past the section leaves it above the
+  // inner scroller, where the observer stays silent until its 1000 ms timer; the
+  // reserve was released meanwhile and «Похожие» pushed the comments by 1387 px.
+  const awaitingRequests = hasValidTravelId && !nearInViewport
   const nearFetching = useIsFetching({
     queryKey: queryKeys.travelsNear(Number(travel.id)),
   })
@@ -73,7 +77,7 @@ export function useTravelDetailsSidebarSectionModel({
     handleNavigationEmptySettled,
     navigationEmptySettled: emptyNavigationId === travelId,
     hasValidTravelId,
-    listsFetching: nearFetching + popularFetching + aiSimilarFetching > 0,
+    listsFetching: awaitingRequests || nearFetching + popularFetching + aiSimilarFetching > 0,
     nearInViewport,
     relatedTravels,
     setNearRef,

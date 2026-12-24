@@ -452,8 +452,8 @@ function TravelListItem({
   const verifiedTrack = hasVerifiedTrackBadge(travel.has_verified_track)
   const verifiedTrackLabel = i18nT('travel:components.listTravel.utils.filterGroups.verifiedTrackYes')
   // #4629's full authored-language notice is the same fact as #5252's
-  // compact source-language badge. Announce and render it only once.
-  const sourceLanguage = authoredLocaleNotice ? undefined : contentLocaleLabel(travel.content_locale)
+  // compact source-language badge: render one, and none for a card in the UI language.
+  const sourceLanguage = authoredLocaleNotice || travel.content_locale === locale ? undefined : contentLocaleLabel(travel.content_locale)
   const badges = travelCompanionBadges(travel.companions)
   const cardLabel =
     i18nT('travel:components.listTravel.TravelListItem.a11yTitle', { value1: title }) +

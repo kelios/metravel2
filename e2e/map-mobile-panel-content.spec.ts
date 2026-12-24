@@ -273,6 +273,8 @@ test.describe('@smoke mobile map panel content', () => {
       await expect(page.getByRole('button', { name: 'Открыть в OpenStreetMap' })).toBeVisible()
 
       await page.getByTestId('bottom-sheet-backdrop').click({ position: { x: 8, y: 8 }, force: true })
+      // Пока лист действий закрывается, его подложка перехватывает следующий клик.
+      await expect(page.getByTestId('bottom-sheet-backdrop')).toHaveCount(0, { timeout: 20_000 })
     })
 
     await test.step('Radius tab shows filters body instead of a blank sheet', async () => {

@@ -1224,7 +1224,10 @@ test.describe('Создание путешествия - Полный flow', () 
     expect(upserts[0]).toEqual(expect.objectContaining({ publication_format: 'note' }));
 
     await page.getByTestId('travel-note.next').click();
-    await page.getByPlaceholder('Например, Мирский замок').fill('Париж');
+    const placeSearch = page.getByPlaceholder('Например, Мирский замок');
+    await placeSearch.fill('Париж');
+    // #4449: Cyrillic has no as-you-type suggestions; Enter runs the explicit search.
+    await placeSearch.press('Enter');
     await page.getByTestId('location-result-0').click();
     await expect(page.getByText('Страна: Франция', { exact: true })).toBeVisible();
     await expect(page.getByTestId('travel-note.name')).toHaveValue(/Париж/);

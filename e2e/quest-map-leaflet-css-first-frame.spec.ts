@@ -181,7 +181,7 @@ test.describe('@perf quest map: Leaflet CSS before the first map frame (#2324, #
           }] })
         })
         const raw = {
-          requestFailures: [] as Array<{ url: string; error: string | null; canceledFixtureRecommendation: boolean; canceledFixtureRoute: boolean }>,
+          requestFailures: [] as Array<{ url: string; error: string | null; canceledFixtureRecommendation: boolean; canceledFixtureRoute: boolean; canceledFixtureGames: boolean }>,
           finishedFixtureRecommendations: [] as string[],
           finishedFixtureRoutes: [] as string[],
           consoleErrors: [] as Array<{ text: string; url: string }>, pageErrors: [] as string[],
@@ -204,6 +204,13 @@ test.describe('@perf quest map: Leaflet CSS before the first map frame (#2324, #
           return request.method() === 'POST' && url.origin === origin &&
             url.pathname === '/api/routing/route/' && !url.search
         }
+        // The quest page also asks which road games fit it; that read is not part of the map.
+        const isFixtureGames = (request: Request) => {
+          const url = new URL(request.url())
+          return request.method() === 'GET' && url.origin === new URL(page.url()).origin &&
+            url.pathname === '/api/games/activities/for/' &&
+            url.searchParams.get('quest') === 'e2e-quest-map-css-first-frame'
+        }
         page.on('requestfailed', (request) => {
           const error = request.failure()?.errorText ?? null
           raw.requestFailures.push({
@@ -211,6 +218,8 @@ test.describe('@perf quest map: Leaflet CSS before the first map frame (#2324, #
             canceledFixtureRecommendation: error === 'net::ERR_ABORTED' && isFixtureRecommendation(request),
             // Reload aborts a route POST that was already in flight (#4243).
             canceledFixtureRoute: error === 'net::ERR_ABORTED' && isFixtureRoute(request),
+            // Reload aborts it the same way.
+            canceledFixtureGames: error === 'net::ERR_ABORTED' && isFixtureGames(request),
           })
         })
         page.on('requestfinished', (request) => {
@@ -481,7 +490,7 @@ test.describe('@perf quest map: Leaflet CSS before the first map frame (#2324, #
           // (#4243). Keep those attempts and the injected CSS failures in raw evidence.
           expect(raw.finishedFixtureRoutes.length, 'mocked route completed after reload').toBeGreaterThan(routesBeforeReload)
           expect(raw.requestFailures.filter((entry) => !entry.canceledFixtureRecommendation &&
-            !entry.canceledFixtureRoute &&
+            !entry.canceledFixtureRoute && !entry.canceledFixtureGames &&
             !(isControlled(entry.url) && entry.error === 'net::ERR_FAILED'))).toEqual([])
           expect(raw.consoleErrors.filter((entry) =>
             !(isControlled(entry.url) && entry.text === 'Failed to load resource: net::ERR_FAILED') &&

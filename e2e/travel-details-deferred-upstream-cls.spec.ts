@@ -1,3 +1,4 @@
+import { completePointReportCapability } from './helpers/pointAccessReports'
 import { expect, test, type Page } from '@playwright/test'
 
 import {
@@ -188,6 +189,12 @@ async function mockPopulatedUpstreamSections(page: Page) {
       body: JSON.stringify({ results: [], count: 0 }),
     })
   })
+  await completePointReportCapability(page)
+  // The fixture article does not exist on the candidate API, so its series block needs a reply too.
+  await page.route(
+    (url) => url.pathname === '/api/travel-series/',
+    (route) => fulfilJson(route, { results: [], next_after: null }),
+  )
   await page.route(
     (url) => url.pathname === `/api/achievements/travel/${FALLBACK_TRAVEL_ID}/`,
     async (route) => {

@@ -144,6 +144,34 @@ export async function ensureAuthedStorageFallback(
 }
 
 /**
+ * Answers the private identity probe `GET /api/user/me/`. Since #5357 the client
+ * publishes a restored, signed-in or confirmed session only when this endpoint
+ * names the same owner; `{}` leaves the app signed out. Return `null` from
+ * `currentUserId` while the fixture is a guest (401, as the backend does).
+ *
+ * Register it AFTER a scenario's `**\/api/**` catch-all: the newest route wins.
+ */
+export async function mockSessionIdentity(
+  page: Page,
+  currentUserId: () => number | string | null | Promise<number | string | null>,
+): Promise<void> {
+  // Match the pathname exactly: /me/verifications and other user subroutes
+  // retain their own handlers. Query strings do not change endpoint identity.
+  await page.route((url) => url.pathname === '/api/user/me/', async (route) => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    const id = Number(await currentUserId());
+    if (!Number.isSafeInteger(id) || id <= 0) {
+      return route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({}) });
+    }
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ id, terms_accepted_current: true }),
+    });
+  });
+}
+
+/**
  * Mocks API endpoints that are called during auth hydration (e.g. fetchUserProfile)
  * to prevent 401 responses from invalidating the fake auth state.
  * Call this BEFORE navigating to any page that requires auth.
@@ -153,16 +181,7 @@ export async function mockFakeAuthApis(page: Page): Promise<void> {
     const id = Number(await getUserId(page));
     return Number.isSafeInteger(id) && id > 0 ? id : 1;
   };
-  // Match the pathname exactly: /me/verifications and other user subroutes
-  // retain their own handlers. Query strings do not change endpoint identity.
-  await page.route((url) => url.pathname === '/api/user/me/', async (route) => {
-    if (route.request().method() !== 'GET') return route.fallback();
-    return route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ id: await fixtureUserId(), terms_accepted_current: true }),
-    });
-  });
+  await mockSessionIdentity(page, fixtureUserId);
   await page.route((url) => url.pathname === '/api/user/blocked/', (route) => {
     if (route.request().method() !== 'GET') return route.fallback();
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) });

@@ -375,6 +375,16 @@ describe('buildCriticalCSS: до-гидрационные размеры /places
     expect(title.minHeight).toBe(Number(title.lineHeight) * 2)
   })
 
+  // #4304: запас на две строки широкого заголовка выше телефонного блока на 16 px.
+  it('снимает с блока заголовка запас, которого нет у узкой раскладки', () => {
+    const declared = declarationsOf(
+      '[data-places-prehydration="true"] [data-testid="places-results-heading"]',
+    )
+
+    expect(declared['min-height']).toBe('0')
+    expect(flat(compactStyles().resultsTitleBlock).minHeight).toBeUndefined()
+  })
+
   it('повторяет размер контрола сортировки', () => {
     const declared = declarationsOf(
       '[data-places-prehydration="true"] [data-testid="places-sort-select"]',

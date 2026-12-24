@@ -1,4 +1,4 @@
-import { captureCatalogSession, comparedTravel, makeCatalogPreset, parseCatalogPresets, sanitizeCatalogFilter } from '@/components/listTravel/planning/catalogPlanning'
+import { captureCatalogSession, comparedTravel, makeCatalogPreset, parseCatalogPresets, resolveCatalogPlanning, sanitizeCatalogFilter } from '@/components/listTravel/planning/catalogPlanning'
 import type { Travel } from '@/types/types'
 
 let mockOwner: string | null = null
@@ -50,5 +50,27 @@ describe('local search presets and public comparison contracts', () => {
     expect(comparedTravel(item, 9)).toBeNull()
     expect(comparedTravel({...item, publication_status:'draft'},8)).toBeNull()
     expect(comparedTravel({...item, transports:undefined, countryName:'',cityName:''},8)).toMatchObject({days:null,geography:null,transports:null})
+  })
+})
+
+describe('place held for the /search planning panels (#4304)', () => {
+  const settled = { available: true, sessionSettled: true, sessionReady: true, filter: {}, hasNamedCategoryFilters: false, resultsUsable: true, resultsLoading: false }
+  const resolve = (overrides: Partial<Parameters<typeof resolveCatalogPlanning>[0]>) => resolveCatalogPlanning({ ...settled, ...overrides })
+  const hidden = { planningEnabled: false, presetsPending: false, compareEnabled: false, comparePending: false }
+
+  it('replaces the reserved place with the panels once session and results settle', () => {
+    expect(resolve({ sessionSettled: false, sessionReady: false, resultsLoading: true }))
+      .toEqual({ planningEnabled: false, presetsPending: true, compareEnabled: false, comparePending: true })
+    expect(resolve({ resultsLoading: true })).toEqual({ planningEnabled: true, presetsPending: false, compareEnabled: false, comparePending: true })
+    expect(resolve({})).toEqual({ planningEnabled: true, presetsPending: false, compareEnabled: true, comparePending: false })
+  })
+
+  it('never reserves a place for a panel that cannot appear', () => {
+    const loading = { sessionSettled: false, resultsLoading: true }
+    expect(resolve({ ...loading, available: false })).toEqual(hidden)
+    expect(resolve({ ...loading, filter: { draftsOnly: true } })).toEqual(hidden)
+    expect(resolve({ ...loading, resultsUsable: false }).comparePending).toBe(false)
+    expect(resolve({ sessionReady: false })).toEqual(hidden)
+    expect(resolve({ hasNamedCategoryFilters: true })).toEqual(hidden)
   })
 })

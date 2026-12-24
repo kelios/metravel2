@@ -51,6 +51,22 @@ export const transparentVariant = (color: string): string => {
   return 'transparent'
 }
 
+/**
+ * Докручивает ряд до элемента, на который перешли с клавиатуры.
+ *
+ * Браузер сам прокручивает только к полностью скрытому элементу: частично
+ * видимый получает фокус и остаётся за краем, под затуханием. Мышь и палец не
+ * трогаем — ряд не должен уезжать между нажатием и отпусканием.
+ */
+const revealKeyboardFocus = (scroller: HTMLElement | null, target: EventTarget | null, inset: number) => {
+  if (!scroller || !(target instanceof HTMLElement) || !target.matches(':focus-visible')) return
+  const row = scroller.getBoundingClientRect()
+  const item = target.getBoundingClientRect()
+  const room = Math.max(0, Math.min(inset, (row.width - item.width) / 2))
+  if (item.right > row.right - room) scroller.scrollLeft += item.right - row.right + room
+  else if (item.left < row.left + room) scroller.scrollLeft += item.left - row.left - room
+}
+
 /** RNW не типизирует web-CSS свойства, но каст здесь не нужен: именованный тип
  *  присваивается в `StyleProp<ViewStyle>` без проверки лишних полей. */
 type WebGradientStyle = ViewStyle & { backgroundImage: string }
@@ -185,12 +201,20 @@ const EdgeFadeScrollRow = forwardRef<ScrollViewInstance, EdgeFadeScrollRowProps>
     [edgeScrollProps, onContentSizeChange],
   )
 
+  const handleFocus = useCallback(
+    (event: { target: unknown }) => {
+      const scroller = innerRef.current?.getScrollableNode?.() as unknown as HTMLElement | null
+      revealKeyboardFocus(scroller, event.target as EventTarget | null, fadeWidth)
+    },
+    [fadeWidth],
+  )
+
   const resolvedFadeColor = fadeColor ?? colors.surface ?? colors.background
   const chevronColor = showWebEdgeChevron ? colors.textMuted : undefined
   const hasFadeColor = typeof resolvedFadeColor === 'string' && resolvedFadeColor.length > 0
 
   return (
-    <View style={styles.wrapper}>
+    <View style={styles.wrapper} onFocus={IS_WEB ? handleFocus : undefined}>
       <ScrollView
         ref={setRefs}
         horizontal

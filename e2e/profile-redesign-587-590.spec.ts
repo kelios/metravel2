@@ -1,6 +1,6 @@
 import path from 'node:path'
 import { test, expect } from './fixtures'
-import { ensureAuthedStorageFallback, mockFakeAuthApis } from './helpers/auth'
+import { ensureAuthedStorageFallback, mockFakeAuthApis, mockSessionIdentity } from './helpers/auth'
 import { gotoWithRetry, preacceptCookies } from './helpers/navigation'
 
 const SCREENSHOTS_DIR = path.join(__dirname, '__screenshots__', 'profile-redesign-587-590')
@@ -105,6 +105,7 @@ async function setup(page: import('@playwright/test').Page, counters: Counters) 
   await ensureAuthedStorageFallback(page)
   await mockFakeAuthApis(page)
   await mockApis(page, counters)
+  await mockSessionIdentity(page, () => 1)
   await preacceptCookies(page)
 }
 

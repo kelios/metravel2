@@ -36,6 +36,7 @@ jest.mock('@tanstack/react-query', () => ({
 jest.mock('@/hooks/useProgressiveLoading', () => ({
   useProgressiveLoad: () => ({
     setElementRef: jest.fn(),
+    shouldLoad: true,
   }),
 }))
 

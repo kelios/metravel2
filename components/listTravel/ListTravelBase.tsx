@@ -3,10 +3,10 @@ import { Platform } from 'react-native'
 import { useLocalSearchParams, usePathname, useRouter } from 'expo-router'
 import { useRoute } from 'expo-router'
 import RenderTravelItem from './RenderTravelItem'
-import CatalogPresetsPanel from './planning/CatalogPresetsPanel'
-import CatalogComparisonPanel from './planning/CatalogComparisonPanel'
+import CatalogPresetsPanel, { catalogPresetsPlaceholder } from './planning/CatalogPresetsPanel'
+import CatalogComparisonPanel, { catalogComparisonPlaceholder } from './planning/CatalogComparisonPanel'
 import { useCatalogComparison } from './planning/useCatalogComparison'
-import { canCompareTravel, type CatalogPreset } from './planning/catalogPlanning'
+import { canCompareTravel, resolveCatalogPlanning, type CatalogPreset } from './planning/catalogPlanning'
 import { getCatalogMatchScopeKey, getNoCatalogMatchScope, subscribeCatalogMatchScope, subscribeNoCatalogMatchScope } from '@/utils/catalogMatchScope'
 import ListTravelRelaxationNotice from './parts/ListTravelTopContent'
 import ListTravelExportControls from './ListTravelExportControls'
@@ -481,9 +481,9 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
     const planningOwner = userId ?? null;
     const planningSession = useSyncExternalStore(isSiteSearch ? subscribeCatalogMatchScope : subscribeNoCatalogMatchScope,
       isSiteSearch ? getCatalogMatchScopeKey : getNoCatalogMatchScope, getNoCatalogMatchScope);
-    const planningEnabled = planningSession !== null && enabled && isSiteSearch && hydrationReady && authReady && isAuthenticated === Boolean(planningOwner)
-      && !hasNamedCategoryFilters && filter.moderation === undefined && !filter.draftsOnly && !filter.publishedOnly && !filter.allAuthorsUnpublishedOnly;
-    const compareEnabled = planningEnabled && !staleContentMeta && !isError && !isInitialLoading;
+    const { planningEnabled, presetsPending, compareEnabled, comparePending } = resolveCatalogPlanning({
+      available: enabled && isSiteSearch, sessionSettled: hydrationReady && authReady, filter, hasNamedCategoryFilters,
+      sessionReady: planningSession !== null && isAuthenticated === Boolean(planningOwner), resultsUsable: !staleContentMeta && !isError, resultsLoading: isInitialLoading });
     const comparison = useCatalogComparison(`${planningSession}:${JSON.stringify(paginationIdentity)}`, compareEnabled, planningOwner, travels, planningSession);
     const applyCatalogPreset = useCallback((preset: CatalogPreset) => {
       rememberCatalogSort(preset.filters.sort ?? '');
@@ -803,7 +803,7 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
             </>)}
             {showAiSearchPanel ? <AiSearchPanel /> : null}
             {searchAlsoFoundHeader}
-            {compareEnabled && <CatalogComparisonPanel comparison={comparison} transports={options?.transports} />}
+            {compareEnabled ? <CatalogComparisonPanel comparison={comparison} transports={options?.transports} /> : comparePending ? catalogComparisonPlaceholder : null}
           </>)
           : headerCatalogIntro;
         if (!content && !travelByOrigin) return content
@@ -815,7 +815,7 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
           </DepartureOriginChoiceContext.Provider>
         );
       },
-      [compareEnabled, comparison, options?.transports, compactSiteSearch, departureOriginChoice, headerCatalogIntro, isSiteSearch, isTravelBy, isWebSiteSearch, quickFilterChips, searchAlsoFoundHeader, selectedDeparture, showAiSearchPanel],
+      [compareEnabled, comparePending, comparison, options?.transports, compactSiteSearch, departureOriginChoice, headerCatalogIntro, isSiteSearch, isTravelBy, isWebSiteSearch, quickFilterChips, searchAlsoFoundHeader, selectedDeparture, showAiSearchPanel],
     );
 
     const topContent = useMemo(() => {
@@ -901,7 +901,7 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
           : undefined,
         filterGroups,
         presetContent: planningEnabled ? <CatalogPresetsPanel key={planningSession} owner={planningOwner} sessionKey={planningSession}
-          filter={filter} search={search} onApply={applyCatalogPreset} /> : undefined,
+          filter={filter} search={search} onApply={applyCatalogPreset} /> : presetsPending ? catalogPresetsPlaceholder : undefined,
         filter,
         onSelect: handleFilterSelect,
         total: visibleResultCount,

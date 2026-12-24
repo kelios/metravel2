@@ -113,7 +113,9 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       await expect(detail.getByRole('link', { name: 'Winner' })).toHaveAttribute('href', '/travels/winner')
       await expect(detail.locator('a[href*="/travels/create"]')).toHaveCount(0)
 
-      const author = page.getByRole('button', { name: /Anna Nowak/ })
+      // On web the author banner is a real link to the author's routes.
+      const author = page.getByRole('link', { name: /Anna Nowak/ })
+      await expect(author).toHaveAttribute('href', '/search?user_id=1')
       await expect(author.getByText('Anna Nowak', { exact: true })).toBeVisible()
       await expect(author.getByText('Autor podróży', { exact: true })).toHaveCount(1)
       if (touch) await author.tap()

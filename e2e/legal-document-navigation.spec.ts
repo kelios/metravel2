@@ -60,6 +60,9 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
             await cookies.tap()
           } else {
             await doc.focus()
+            // #4640: the contents disclosure is the first stop of a long document.
+            await page.keyboard.press('Tab')
+            await expect(doc.getByTestId('legal-toc-toggle')).toBeFocused()
             await page.keyboard.press('Tab')
             await expect(cookies).toBeFocused()
             await page.keyboard.press('Enter')

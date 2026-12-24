@@ -125,15 +125,18 @@ const favoritesStaleTime = 5 * 60 * 1000;
 export function useFavoritesCollection(active: boolean, verifyOnMount = false) {
   const { authReady, isAuthenticated, userId } = useAuth();
   const ownerId = authReady && isAuthenticated ? userId : null;
+  const client = getActiveQueryClient();
+  const verified = Boolean(ownerId && client && verifiedCollections.get(client)?.get(ownerId)?.isCurrent());
   const query = useQuery({
     queryKey: queryKeys.favorites(ownerId),
     queryFn: favoritesQueryFn(ownerId),
     enabled: active && Boolean(ownerId),
-    staleTime: favoritesStaleTime,
+    // `refetchOnMount` не действует, когда владелец подтверждён уже после
+    // монтирования: тогда решает `staleTime`, и непроверенный восстановленный
+    // кэш не может считаться свежим.
+    staleTime: verifyOnMount && !verified ? 0 : favoritesStaleTime,
     refetchOnMount: verifyOnMount ? 'always' : true,
   });
-  const client = getActiveQueryClient();
-  const verified = Boolean(ownerId && client && verifiedCollections.get(client)?.get(ownerId)?.isCurrent());
   return { ...query, isComplete: verified && query.isSuccess && query.fetchStatus === 'idle' };
 }
 

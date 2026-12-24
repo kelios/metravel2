@@ -14,5 +14,7 @@ export const APP_DOWNLOAD_LAYOUT = defineBreakpointLayout({
   minWidth: APP_DOWNLOAD_WIDE_MIN_WIDTH,
   blocks: {
     featureCard: { narrow: { width: '100%' }, wide: { width: '46%' } },
+    // #4638: ряд QR занимает место с первого кадра desktop, а не после гидратации.
+    storeQr: { narrow: { display: 'none' }, wide: { display: 'flex' } },
   },
 })

@@ -29,8 +29,8 @@ import {
   TRAVEL_DETAILS_FOOTER_RESERVE_HEIGHT,
   TravelDetailsDeferredTransition,
   TravelDetailsMeasuredFlow,
-  useDeferredSectionRuntimeSettle,
 } from './TravelDetailsDeferredTransition'
+import { useDeferredSectionRuntimeSettle } from './useDeferredSectionRuntimeSettle'
 
 const CommentsSectionLazy = lazyWithRetry(() =>
   Promise.resolve(import('@/components/travel/CommentsSection')).then((module) => ({
@@ -187,7 +187,7 @@ export const TravelDeferredSections: React.FC<{
     active: Platform.OS === 'web' && shouldLoadSidebarSection,
     resetKey: travel.id,
   })
-  const onSidebarRuntimeFrameLayout = sidebarSettle.onRuntimeFrameLayout
+  const { onRuntimeFrameLayout: onSidebarRuntimeFrameLayout, onRuntimeFrameBusy: onSidebarRuntimeFrameBusy } = sidebarSettle
   // The displayed actual sidebar and its settled reserve are separate signals.
   // A new travel/load visit invalidates old layout callbacks before they can
   // expose the previous travel's frame. No query, timer or module is eager.
@@ -211,12 +211,13 @@ export const TravelDeferredSections: React.FC<{
         currentSidebarVisit.current !== sidebarVisit) return
     const wasFetching = sidebarVisit.fetching
     sidebarVisit.fetching = fetching
+    if (fetching) onSidebarRuntimeFrameBusy()
     if (!wasFetching || fetching) return
     const frame = connectedDOMView(ref)
     if (!frame) return
     const { width, height } = frame.getBoundingClientRect()
     if (width > 0 && height > 0) onSidebarRuntimeFrameLayout({ nativeEvent: { layout: { width, height } } })
-  }, [sidebarVisit, onSidebarRuntimeFrameLayout])
+  }, [sidebarVisit, onSidebarRuntimeFrameLayout, onSidebarRuntimeFrameBusy])
   const sidebarRuntimeVisibilityReady = Platform.OS === 'web' &&
     shouldLoadSidebarSection && visibleSidebarVisit === sidebarVisit
   const [mobileNavigationHost, setMobileNavigationHost] = useState<HTMLDivElement | null>(null)

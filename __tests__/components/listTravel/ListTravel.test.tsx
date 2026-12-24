@@ -1,6 +1,7 @@
 import { createContext } from 'react';
-import { render, screen, waitFor } from '@testing-library/react-native';
-import { Platform } from 'react-native';
+import { act, render, screen, waitFor } from '@testing-library/react-native';
+import { Platform, StyleSheet } from 'react-native';
+import { BUTTON_MIN_TARGET } from '@/components/ui/buttonGroupLayout';
 import { useAuthStore } from '@/stores/authStore';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import ListTravel from '@/components/listTravel/ListTravelBase';
@@ -25,6 +26,7 @@ const mockUseAuth: jest.Mock<any, any> = jest.fn(() => ({
 }));
 
 const mockUseRoute = jest.fn(() => ({ name: 'travels' }));
+let mockPathname = '/';
 
 // Mock AuthContext, чтобы не требовать реальный AuthProvider
 jest.mock('@/context/AuthContext', () => ({
@@ -102,7 +104,7 @@ jest.mock('@/components/listTravel/RenderTravelItem', () => {
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockRouterPush }),
   useLocalSearchParams: () => ({}),
-  usePathname: () => '/',
+  usePathname: () => mockPathname,
   useRoute: () => mockUseRoute(),
 }));
 
@@ -425,6 +427,27 @@ describe('ListTravel', () => {
     });
 
     (Platform as any).OS = originalOS;
+  });
+
+  // #4304: кнопка сравнения вставала над уже нарисованными карточками и опускала их на 56 px.
+  it('holds the place of the compare button on /search until the first results arrive', async () => {
+    const travelListQueries: any = require('@/api/travelListQueries');
+    let resolveTravels: (page: unknown) => void = () => {};
+    travelListQueries.fetchTravels.mockImplementationOnce(() => new Promise(resolve => { resolveTravels = resolve; }));
+    mockPathname = '/search';
+    try {
+      await renderComponent();
+
+      const placeholder = await screen.findByTestId('catalog-comparison-placeholder');
+      expect(StyleSheet.flatten(placeholder.props.style).height).toBe(BUTTON_MIN_TARGET + 12);
+      expect(screen.queryByText('Сравнить маршруты')).toBeNull();
+
+      await act(async () => { resolveTravels({ data: [{ id: 42, title: 'Карточка' }], total: 1, hasMore: false }); });
+      expect(await screen.findByText('Сравнить маршруты')).toBeTruthy();
+      expect(screen.queryByTestId('catalog-comparison-placeholder')).toBeNull();
+    } finally {
+      mockPathname = '/';
+    }
   });
 
   // #1406: SSG-шелл /search должен сниматься по готовности каталога, а не по

@@ -18,6 +18,21 @@ const positiveId = (value: unknown) => {
 }
 const toRecord = (value: unknown): Record<string, unknown> => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {}
 
+/** Когда `/search` показывает сохранённые условия и сравнение, а когда держит под них место (#4304). */
+export function resolveCatalogPlanning({ available, sessionSettled, sessionReady, filter, hasNamedCategoryFilters, resultsUsable, resultsLoading }: {
+  available: boolean; sessionSettled: boolean; sessionReady: boolean; filter: FilterState
+  hasNamedCategoryFilters: boolean; resultsUsable: boolean; resultsLoading: boolean
+}) {
+  const publicFilter = filter.moderation === undefined && !filter.draftsOnly && !filter.publishedOnly && !filter.allAuthorsUnpublishedOnly
+  const planningEnabled = available && sessionSettled && sessionReady && publicFilter && !hasNamedCategoryFilters
+  return {
+    planningEnabled,
+    presetsPending: available && publicFilter && !sessionSettled,
+    compareEnabled: planningEnabled && resultsUsable && !resultsLoading,
+    comparePending: available && publicFilter && resultsUsable && (resultsLoading || !sessionSettled),
+  }
+}
+
 /** A public search preset deliberately cannot reproduce private flags or a departure location. */
 export function sanitizeCatalogFilter(raw: unknown): FilterState {
   const value = toRecord(raw)

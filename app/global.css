@@ -859,10 +859,11 @@ select:focus-visible {
   color: var(--color-text);
 }
 
-/* После гидратации FAQ занимает место под фактической выдачей. Пока
-   вместо неё шесть заглушек, нижняя граница списка неизвестна. Без JS
-   сохраняем видимый серверный FAQ. */
-html.app-hydrated [data-testid="quests-grid-skeleton"] ~ [data-quests-seo-slot="faq"] {
+/* После гидратации описание каталога и FAQ занимают место под фактической
+   выдачей. Пока вместо неё шесть заглушек, нижняя граница списка неизвестна,
+   и короткая выдача вытягивала бы их вверх (#4304). Без JS сохраняем видимый
+   серверный текст. */
+html.app-hydrated [data-testid="quests-grid-skeleton"] ~ [data-quests-seo-slot] {
   display: none !important;
 }
 
@@ -882,7 +883,7 @@ html.app-hydrated [data-testid="quests-grid-skeleton"] ~ [data-quests-seo-slot="
    labels when a magnified layout leaves less than a full chip width. */
 [data-testid="quests-mobile-chips"] { container-type: inline-size; }
 [data-testid="quests-mobile-chips"] :is(button,[role="button"]) { max-inline-size: 100cqi; }
-[data-testid="quests-mobile-chips"] :is(button,[role="button"]):focus-visible {
+:is([data-testid="quests-mobile-chips"],[data-testid="quest-catalog-facets"]) :is(button,[role="button"]):focus-visible {
   outline: 2px solid var(--color-borderStrong);
   outline-offset: -2px;
 }
@@ -911,6 +912,10 @@ html.app-hydrated [data-testid="quests-grid-skeleton"] ~ [data-quests-seo-slot="
     font-size: 22px !important;
     line-height: 28px !important;
     letter-spacing: -0.4px !important;
+  }
+
+  [data-testid="quests-content"] [data-testid="quest-catalog-facets"] {
+    padding-inline: 24px !important;
   }
 
   [data-testid="quests-search-row"] {

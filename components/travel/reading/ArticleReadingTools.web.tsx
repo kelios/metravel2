@@ -9,6 +9,7 @@ import { isActualPublicArticleReadingPath } from './articleReadingPublicPath'
 import { isSupportedLocale, DEFAULT_LOCALE } from '@/i18n/config'
 import { WEB_RICH_TEXT_CLASS } from '@/components/travel/stableContent/webStyles'
 import type { ArticleReadingToolsProps } from './ArticleReadingTools.types'
+import ArticleReadingToolsPlaceholder, { READING_TOOLS_BORDER, READING_TOOLS_BUTTON_SIZE, READING_TOOLS_MARGIN_BOTTOM, READING_TOOLS_PADDING } from './ArticleReadingToolsPlaceholder'
 import { articleScrollOwner, currentReadingHeading, isVisibleArticleBody, findArticleMatches, readReadingHeading, readingOwner, saveReadingHeading,
   scrollReadingTarget, visibleArticleHeadings, type ReadingIdentity } from './articleReadingModel.web'
 import { consumeArticleSearchIntent, isCurrentArticleSearchIntent, useArticleReadingSearchRequest } from './articleReadingSearchRequest.web'
@@ -170,7 +171,9 @@ function ReadingTools({ container, identity, articleId, publicPath, generation, 
 
   // No SSR/first hydration chrome for absent/hidden body. Search is explicit,
   // local and confined to the author's visible island, never the outer page.
-  if (!body || !isVisibleArticleBody(body) || !isActualPublicArticleReadingPath(publicPath)) return null
+  if (!isActualPublicArticleReadingPath(publicPath)) return null
+  if (!body) return <ArticleReadingToolsPlaceholder />
+  if (!isVisibleArticleBody(body)) return null
   const saved = !hashActive && !jumped && isCurrentReadingOwner(identity, generation, mark, transition) ? headings.find(heading => heading.key === resumeKey) : undefined
   const clear = () => {
     setQuery(''); setIndex(-1)
@@ -182,12 +185,12 @@ function ReadingTools({ container, identity, articleId, publicPath, generation, 
     if (scrollReadingTarget(body, matches[next])) setIndex(next)
   }
   const buttonStyle: React.CSSProperties = {
-    minHeight: 44, minWidth: 44, padding: '7px 10px', border: `1px solid ${colors.border}`,
+    minHeight: READING_TOOLS_BUTTON_SIZE, minWidth: READING_TOOLS_BUTTON_SIZE, padding: '7px 10px', border: `1px solid ${colors.border}`,
     borderRadius: 8, color: colors.text, background: colors.surface, cursor: 'pointer', font: 'inherit',
   }
   return (
     <div style={{ position: 'sticky', top: 8, zIndex: 2, background: colors.surface, color: colors.text,
-      padding: 8, border: `1px solid ${colors.border}`, borderRadius: 10, marginBottom: 8 }}
+      padding: READING_TOOLS_PADDING, border: `${READING_TOOLS_BORDER}px solid ${colors.border}`, borderRadius: 10, marginBottom: READING_TOOLS_MARGIN_BOTTOM }}
       data-testid="article-reading-tools">
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
         {saved && <button type="button" style={buttonStyle} onClick={() => {

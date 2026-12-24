@@ -6,6 +6,7 @@ import { seedActionConsents } from './helpers/actionConsent'
 import { installAnalyticsIntentRecorder, readAnalyticsIntents as readEvents } from './helpers/analytics'
 import { runtimeViewport } from './helpers/runtimeViewport'
 import { buildQuestProgressStorageKey } from '../utils/questProgressStorage'
+import { mockSessionIdentity } from './helpers/auth'
 
 /**
  * #1484: петля возврата после финиша квеста. До неё взаимодействие с продуктом
@@ -197,6 +198,7 @@ const mockApis = async (page: Page) => {
     if (pathname.includes('/reviews/')) return fulfillJson(route, [])
     return fulfillJson(route, {})
   })
+  await mockSessionIdentity(page, () => USER_ID)
   return { readSavedProgress: () => savedProgress }
 }
 
@@ -391,15 +393,32 @@ test.describe('Петля возврата после финиша квеста 
     let probeStarted = false
     let releaseSession!: () => void
     const session = new Promise<void>(resolve => { releaseSession = resolve })
-    await page.route('**/api/user/me/verifications/', async route => {
+    // The session check starts from an idle callback (`AuthContext`) and drops reads still in
+    // flight (#5435). Keep idle work back until the quest is on screen, otherwise the check
+    // can overtake the quest bundle and there is nothing to press yet.
+    await page.addInitScript(() => {
+      const idle = window.requestIdleCallback.bind(window)
+      const held: (() => void)[] = []
+      let open = false
+      window.requestIdleCallback = (callback, options) => {
+        if (open) return idle(callback, options)
+        held.push(() => idle(callback, options))
+        return 0
+      }
+      ;(window as any).__releaseIdleWork = () => { open = true; held.splice(0).forEach(run => run()) }
+    })
+    // Restore proves the session owner through `/user/me/` (#5357); hold that proof.
+    await page.route(url => url.pathname === '/api/user/me/', async route => {
       probeStarted = true
       await session
-      return fulfillJson(route, { ok: true })
+      return route.fallback()
     })
     try {
       await page.goto(`/quests/minsk/${QUEST_ID}`, { waitUntil: 'domcontentloaded' })
-      await expect.poll(() => probeStarted).toBe(true)
       const intro = page.getByTestId('quest-intro-start')
+      await expect(intro).toBeVisible()
+      await page.evaluate(() => (window as any).__releaseIdleWork())
+      await expect.poll(() => probeStarted).toBe(true)
       const firstAnswer = page.getByPlaceholder('Опиши своими словами...', { exact: true })
       await intro.click()
       await expect(firstAnswer).toBeVisible()

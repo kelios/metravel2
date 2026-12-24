@@ -51,4 +51,19 @@ describe('buildTravelFilterGroups facet timing (#3639)', () => {
     expect(groups.find((group) => group.key === 'categories')?.options).toEqual([])
     expect(groups.find((group) => group.key === 'sort')?.options.map((option) => option.id)).toContain('newest')
   })
+
+  // #4304: группы, которым нужен ответ, вставлялись после него и двигали колонку фильтров.
+  it('keeps the places of answer-only groups until the counts arrive', () => {
+    const build = (facetCountsPending: boolean) => buildTravelFilterGroups({
+      options, facetCounts: {}, facetCountsPending,
+      showContentLocaleFilter: true, showDurationRangeFilter: true, showVerifiedTrackFilter: true,
+    })
+    const answerOnly = ['content_locale', 'duration_range', 'has_verified_track']
+    const pending = build(true).filter((group) => answerOnly.includes(group.key))
+
+    expect(pending.map((group) => group.key)).toEqual(answerOnly)
+    expect(pending.every((group) => group.options.length === 0)).toBe(true)
+    // Ответ без этих значений по-прежнему убирает группу.
+    expect(build(false).some((group) => answerOnly.includes(group.key))).toBe(false)
+  })
 })

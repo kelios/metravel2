@@ -350,6 +350,21 @@ describe('profile favorites collection (#4123)', () => {
     expect(result.current.data?.map(item => item.id)).toEqual([1]);
   });
 
+  // Повторный заход на /favorites: кэш восстановлен раньше, чем подтвердилась
+  // личность, и наблюдатель получает владельца уже после монтирования.
+  it('verifies a restored cache when the owner is confirmed after mount', async () => {
+    authRef.userId = 'user-1';
+    authRef.authReady = false;
+    qc.setQueryData(queryKeys.favorites('user-1'), [{ id: 1, type: 'travel', title: 'Cached' }]);
+    mockFetch.mockResolvedValueOnce([serverDto(1)] as any);
+    const { result, rerender } = await renderHook(() => useFavoritesCollection(true, true), { wrapper });
+    expect(mockFetch).not.toHaveBeenCalled();
+    authRef.authReady = true;
+    await rerender({});
+    await waitFor(() => expect(result.current.isComplete).toBe(true));
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+  });
+
   it('invalidates an in-flight same-owner credential rotation and does not mark its cache complete', async () => {
     authRef.userId = 'user-1';
     let finish!: (value: any) => void;

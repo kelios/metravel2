@@ -611,6 +611,17 @@ describe('TravelDeferredSections (web author defer)', () => {
       })
       expect(measure).toHaveBeenCalledTimes(1)
       expect(newTransition().runtimeFrameReady).toBe(false)
+      // #4304: a request that starts inside the quiet window cancels it.
+      await act(async () => {
+        fetchState(true, frame)
+        jest.advanceTimersByTime(1000)
+      })
+      expect(newTransition().runtimeFrameReady).toBe(false)
+      await act(async () => {
+        fetchState(false, frame)
+        jest.advanceTimersByTime(319)
+      })
+      expect(newTransition().runtimeFrameReady).toBe(false)
       await act(async () => { jest.advanceTimersByTime(1) })
       expect(newTransition().runtimeFrameReady).toBe(true)
     } finally { frame.remove() }

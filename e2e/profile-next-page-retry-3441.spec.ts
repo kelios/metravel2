@@ -1,60 +1,32 @@
 import { test, expect, type Page, type TestInfo } from '@playwright/test'
-import { ensureCurrentTermsAccepted } from './helpers/auth'
 import { mobileProfile } from './helpers/mobileProfile'
+import { prepareMobileScreenBudgetAuth } from './helpers/mobileScreenBudgetAuth'
 import { gotoWithRetry, preacceptCookies } from './helpers/navigation'
 
-// Browser-only fault injection for the authenticated author's list. The first
-// response comes from the configured loopback API (8000, or 8010 when 8000 is
-// the Colima container). No backend or production state is changed.
+// Browser-only fault injection for the authenticated author's list. Session,
+// private reads and the list are fixtures: no login (four in a row hit the
+// stand's 429), and the stand account may have no routes of its own.
 const profiles = [
   { name: 'mobile', options: mobileProfile() },
   { name: 'desktop', options: { viewport: { width: 1440, height: 900 } } },
 ]
 const cardSelector = '[data-testid^="travel-card-pagination-3441-"]:not([data-testid$="-safety-menu"])'
-const ACCOUNT_AVATAR_PNG = Buffer.from(
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
-  'base64',
-)
+const ROUTE_TEMPLATE = {
+  countryName: 'Беларусь',
+  countryCode: 'BY',
+  cityName: 'Минск',
+  year: '2026',
+  number_days: 1,
+  publication_status: 'published',
+  publish: true,
+  moderation: true,
+  travelAddress: [],
+  coordsMeTravel: [],
+}
 
 type ListProbe = { page2Requests: number; allowPage2: boolean; failFirstPage: boolean; page1Requests: number }
 
-// The default suite is a guest. This list is the signed-in author's, so the
-// spec opens its own cookie session instead of depending on storageState.
-async function ensureAuthorSession(page: Page) {
-  const email = process.env.E2E_EMAIL?.trim()
-  const password = process.env.E2E_PASSWORD?.trim()
-  expect(Boolean(email && password), 'author pagination needs E2E_EMAIL and E2E_PASSWORD').toBe(true)
-  const response = await page.request.post('/api/user/login/', { data: { email, password } })
-  expect(response.ok(), `local author login HTTP ${response.status()}`).toBe(true)
-  const json = await response.json() as { id?: unknown; name?: unknown; email?: unknown; is_superuser?: unknown }
-  const userId = json.id != null ? String(json.id) : ''
-  expect(userId, 'login payload includes id').not.toBe('')
-  await page.addInitScript((metadata: { userId: string; userName: string; isSuperuser: string }) => {
-    window.localStorage.removeItem('secure_userToken')
-    window.localStorage.removeItem('secure_refreshToken')
-    window.localStorage.setItem('userId', metadata.userId)
-    window.localStorage.setItem('userName', metadata.userName)
-    window.localStorage.setItem('isSuperuser', metadata.isSuperuser)
-  }, {
-    userId,
-    userName: String(json.name ?? json.email ?? '').trim(),
-    isSuperuser: json.is_superuser ? 'true' : 'false',
-  })
-  await ensureCurrentTermsAccepted(page.request, { allowWrite: true })
-}
-
-// The signed-in account points at an avatar file the local media store does
-// not have. The profile header requests that file at the 96 and 160 slots.
-// Pagination does not own the file, so the browser gets a placeholder.
-async function stubMissingAccountAvatar(page: Page) {
-  await page.route(url => url.pathname.startsWith('/avatar/'), async route => {
-    if (route.request().method() !== 'GET') return route.fallback()
-    return route.fulfill({ status: 200, contentType: 'image/png', body: ACCOUNT_AVATAR_PNG })
-  })
-}
-
 async function interceptAuthorList(page: Page, probe: ListProbe) {
-  let template: Record<string, unknown> | undefined
   await page.route(url => url.pathname === '/api/travels/' && url.searchParams.has('where'), async route => {
     if (route.request().method() !== 'GET') return route.fallback()
     const url = new URL(route.request().url())
@@ -65,14 +37,6 @@ async function interceptAuthorList(page: Page, probe: ListProbe) {
       return route.fallback()
     }
     const pageNumber = Number(url.searchParams.get('page') || 1)
-    if (!template) {
-      const response = await route.fetch({ headers: await route.request().allHeaders() })
-      expect(response.ok(), 'local author list must be healthy before browser-only injection').toBe(true)
-      const payload = await response.json()
-      const rows = Array.isArray(payload) ? payload : payload.data ?? payload.results ?? payload.items
-      expect(Array.isArray(rows) && rows.length > 0, 'local authenticated author needs at least one real route').toBe(true)
-      template = rows[0] as Record<string, unknown>
-    }
     if (pageNumber === 1) probe.page1Requests += 1
     if (pageNumber === 2) probe.page2Requests += 1
     if ((pageNumber === 1 && probe.failFirstPage) || (pageNumber === 2 && !probe.allowPage2)) {
@@ -82,7 +46,7 @@ async function interceptAuthorList(page: Page, probe: ListProbe) {
     const data = Array.from({ length: Math.min(20, Math.max(0, 45 - start)) }, (_, index) => {
       const number = start + index + 1
       return {
-        ...template,
+        ...ROUTE_TEMPLATE,
         id: 3441000 + number,
         slug: `pagination-3441-${number}`,
         url: `/travels/pagination-3441-${number}`,
@@ -135,13 +99,13 @@ for (const profile of profiles) {
       expect(apiUrl.protocol).toBe('http:')
       expect(['8000', '8010'], 'fault injection stays on the local API').toContain(apiUrl.port)
       await preacceptCookies(page)
-      await ensureAuthorSession(page)
+      // The default suite is a guest; this list is the signed-in author's.
+      await prepareMobileScreenBudgetAuth(page)
     })
 
     test('persistent footer, repeated 503, same-page retry appends 20 → 40 cards', async ({ page }, info) => {
       const probe: ListProbe = { page2Requests: 0, allowPage2: false, failFirstPage: false, page1Requests: 0 }
       const errors = captureErrors(page)
-      await stubMissingAccountAvatar(page)
       await interceptAuthorList(page, probe)
       await gotoWithRetry(page, '/profile')
       const cards = page.locator(cardSelector)
@@ -181,7 +145,6 @@ for (const profile of profiles) {
     test('empty first-page error keeps its existing retry and no next-page footer', async ({ page }, info) => {
       const probe: ListProbe = { page2Requests: 0, allowPage2: false, failFirstPage: true, page1Requests: 0 }
       const errors = captureErrors(page)
-      await stubMissingAccountAvatar(page)
       await interceptAuthorList(page, probe)
       await gotoWithRetry(page, '/profile')
       const retry = page.getByRole('button', { name: 'Повторить', exact: true })

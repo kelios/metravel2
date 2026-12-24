@@ -4,6 +4,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react-nativ
 import { Platform, StyleSheet } from 'react-native';
 import { ThemeProvider } from '@/hooks/useTheme';
 import ModernFilters from '@/components/listTravel/ModernFilters';
+import { buildTravelFilterGroups } from '@/components/listTravel/utils/filterGroups';
 import type { FilterState } from '@/components/listTravel/ModernFilters';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
@@ -113,6 +114,20 @@ describe('ModernFilters Component', () => {
       expect(screen.getByRole('checkbox', { name: 'Горы' })).toBeTruthy();
       expect(screen.getByRole('checkbox', { name: 'Самолет' })).toBeTruthy();
       expect(screen.queryByTestId('filters-apply-footer')).toBeNull();
+    });
+
+    // #4304: места групп, которым нужен ответ, стоят выше «Категорий» и не забирают у них раскрытие.
+    it('opens the categories, not the answer-only groups above them, while facets are pending', async () => {
+      await render(createFrame()({
+        isLoading: true,
+        filterGroups: buildTravelFilterGroups({
+          facetCountsPending: true, searchableCountries: true,
+          showContentLocaleFilter: true, showDurationRangeFilter: true, showVerifiedTrackFilter: true,
+        }),
+      }));
+      expect(screen.getByTestId('filter-options-loading-categories', { includeHiddenElements: true })).toBeTruthy();
+      expect(screen.queryByTestId('filter-options-loading-content_locale', { includeHiddenElements: true })).toBeNull();
+      expect(screen.getByRole('button', { name: /^Развернуть Прикреплённый трек/ })).toBeTruthy();
     });
 
     it('keeps the long country group collapsed and searches only the visible options (#3998)', async () => {

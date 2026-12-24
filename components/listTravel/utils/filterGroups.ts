@@ -26,6 +26,7 @@ export type TravelFilterGroup = {
   multiSelect?: boolean;
   icon?: string;
   searchable?: boolean;
+  startsCollapsed?: boolean;
 };
 
 export type FacetCounts = Record<string, Map<string, number>>;
@@ -201,33 +202,37 @@ export const buildTravelFilterGroups = ({
     });
   }
 
+  // Группа есть, только когда ответ принёс все её значения. Пока ответа нет, держим
+  // свёрнутый заголовок на месте: вставка трёх групп после ответа сдвигала колонку
+  // фильтров `/search` на 156 px (#4304).
+  const hasFacet = (counts: Map<string, number> | undefined, size: number) => facetCountsPending || counts?.size === size;
   const localeCounts = facetCounts.content_locale;
-  if (showContentLocaleFilter && localeCounts?.size === SUPPORTED_LOCALES.length) {
+  if (showContentLocaleFilter && hasFacet(localeCounts, SUPPORTED_LOCALES.length)) {
     const selected = getSelectedValue(selectedFilters, 'content_locale');
     groups.push({
-      key: 'content_locale', icon: 'globe', multiSelect: true,
+      key: 'content_locale', icon: 'globe', multiSelect: true, startsCollapsed: true,
       title: Array.isArray(selected) && selected.length
         ? i18nT('travel:components.listTravel.utils.filterGroups.contentLanguage')
         : i18nT('travel:components.listTravel.utils.filterGroups.contentLanguageAny'),
-      options: contentLocaleFilterOptions().map(option => ({ ...option, count: localeCounts.get(option.id),
+      options: facetBackedOptions(facetCountsPending, contentLocaleFilterOptions(), () => true, option => ({ ...option, count: localeCounts?.get(option.id),
         ...(facetCountsCurrent !== undefined ? { countIsCurrent: facetCountsCurrent } : {}) })),
     });
   }
   const rangeCounts = facetCounts.duration_range
-  if (showDurationRangeFilter && rangeCounts?.size === DURATION_RANGE_CODES.length) {
+  if (showDurationRangeFilter && hasFacet(rangeCounts, DURATION_RANGE_CODES.length)) {
     groups.push({
-      key:'duration_range', icon:'calendar', multiSelect:true,
+      key:'duration_range', icon:'calendar', multiSelect:true, startsCollapsed:true,
       title:i18nT('travel:components.listTravel.utils.filterGroups.durationRange'),
-      options:durationRangeOptions().map(option => ({...option,count:rangeCounts.get(option.id),
+      options:facetBackedOptions(facetCountsPending, durationRangeOptions(), () => true, option => ({...option,count:rangeCounts?.get(option.id),
         ...(facetCountsCurrent !== undefined ? {countIsCurrent:facetCountsCurrent} : {})})),
     })
   }
   const trackCounts = facetCounts.has_verified_track
-  if (showVerifiedTrackFilter && trackCounts?.size === VERIFIED_TRACK_STATES.length) {
+  if (showVerifiedTrackFilter && hasFacet(trackCounts, VERIFIED_TRACK_STATES.length)) {
     groups.push({
-      key:'has_verified_track', icon:'map', multiSelect:false,
+      key:'has_verified_track', icon:'map', multiSelect:false, startsCollapsed:true,
       title:i18nT('travel:components.listTravel.utils.filterGroups.verifiedTrack'),
-      options:verifiedTrackOptions().map(option => ({...option,count:trackCounts.get(option.id),
+      options:facetBackedOptions(facetCountsPending, verifiedTrackOptions(), () => true, option => ({...option,count:trackCounts?.get(option.id),
         ...(facetCountsCurrent !== undefined ? {countIsCurrent:facetCountsCurrent} : {})})),
     })
   }

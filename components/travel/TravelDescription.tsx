@@ -20,6 +20,7 @@ import { translate as i18nT } from '@/i18n'
 import { useResponsive } from '@/hooks/useResponsive';
 import { trackTravelDetailAction } from '@/utils/travelDetailAnalytics';
 import { useTravelLoaderPayload } from '@/components/travel/details/travelLoaderData';
+import ArticleReadingToolsPlaceholder from '@/components/travel/reading/ArticleReadingToolsPlaceholder';
 import { isActualPublicArticleReadingPath, type PublicArticleReadingTarget } from '@/components/travel/reading/articleReadingPublicPath';
 
 
@@ -83,7 +84,8 @@ const TravelDescriptionContent: React.FC<TravelDescriptionContentProps> = ({
     const colors = useThemedColors();
     const shouldUseFullWidthLayout = noBox && !isMobileLayout;
     const descriptionRef = useRef<ViewInstance | null>(null);
-    const [readingToolsReady, setReadingToolsReady] = useState(false);
+    // null — адрес страницы ещё не проверен: место панели занято, но её самой нет.
+    const [readingToolsReady, setReadingToolsReady] = useState<boolean | null>(null);
     useEffect(() => {
         setReadingToolsReady(Platform.OS === 'web' && !!readingTarget && isActualPublicArticleReadingPath(readingTarget.path));
     }, [readingTarget]);
@@ -405,8 +407,9 @@ const TravelDescriptionContent: React.FC<TravelDescriptionContentProps> = ({
         ]}
         testID="travel-description"
       >
-        {readingToolsReady && readingRevision && readingTarget && isActualPublicArticleReadingPath(readingTarget.path) && noBox ? (
-          <Suspense fallback={null}>
+        {readingToolsReady === null && readingRevision && !isEmptyHtml && readingTarget && noBox ? <ArticleReadingToolsPlaceholder /> : null}
+        {readingToolsReady && readingRevision && !isEmptyHtml && readingTarget && isActualPublicArticleReadingPath(readingTarget.path) && noBox ? (
+          <Suspense fallback={<ArticleReadingToolsPlaceholder />}>
             <ArticleReadingTools container={descriptionRef} articleId={readingTarget.articleId} publicPath={readingTarget.path} contentLocale={contentLang} revision={readingRevision} />
           </Suspense>
         ) : null}

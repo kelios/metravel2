@@ -60,15 +60,24 @@ for (const width of [390, 1440]) {
       await skipMain.press('Enter')
       await expect(main).toHaveAttribute('id', 'route-main-content')
       await expect(main).toBeFocused()
-      for (const title of ['E2E stable travel details', 'QA library quest']) {
+      for (const [key, title] of [
+        [`travel:${FALLBACK_TRAVEL_ID}`, 'E2E stable travel details'],
+        ['quest:qa-library', 'QA library quest'],
+      ]) {
         await expect(main.getByRole('button', { name: `Открыть: ${title}`, exact: true })).toBeVisible()
         await expect(main.getByRole('button', { name: `Обновить: ${title}`, exact: true })).toBeVisible()
-        await expect(main.getByRole('button', { name: `Удалить: ${title}`, exact: true })).toBeVisible()
+        // A ready package keeps removal in its «⋯» sheet: two buttons plus the menu fit one row.
+        await main.getByTestId(`offline-more-${key}`).click()
+        const remove = page.getByRole('button', { name: `Удалить: ${title}`, exact: true })
+        await expect(remove).toBeVisible()
+        await page.keyboard.press('Escape')
+        await expect(remove).toBeHidden()
       }
       await page.getByRole('button', { name: 'Карты', exact: true }).click()
       await expect(summary).toHaveText(/^0 объектов · 0 Б$/)
       await expect(page.getByText('В этой категории нет офлайн-материалов', { exact: true })).toBeVisible()
-      await expect(page.getByText('Всего занято 2 КБ', { exact: true })).toBeVisible()
+      // The total is not filtered: web states the accounted volume of its own copies (#4104).
+      await expect(page.getByText('Учтённый объём копий: 2 КБ (оценка)', { exact: true })).toBeVisible()
       await page.getByRole('button', { name: 'Квесты', exact: true }).click()
       await expect(summary).toHaveText(/^1 объект · 1 КБ$/)
       await expect(page.getByText('QA library quest', { exact: true })).toBeVisible()
@@ -79,6 +88,8 @@ for (const width of [390, 1440]) {
       const saved = page.getByTestId('offline-save-chip')
       // #4181: the fixture package has includePhotos=false, so the status must say photos are not saved.
       await expect(saved).toHaveAttribute('aria-label', 'Сохранено офлайн · Фото не сохранены', { timeout: 60_000 })
+      // The hero facts swap in under an inert transition layer; `press` does not wait for it.
+      await expect.poll(() => saved.evaluate((chip) => !chip.closest('[inert]'))).toBe(true)
       if (mobile) await saved.tap()
       else await saved.press('Enter')
       const library = page.getByTestId('offline-save-open-library')

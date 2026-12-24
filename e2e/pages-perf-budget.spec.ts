@@ -41,6 +41,7 @@ import {
 import { isRecoverableReactHydrationError } from './helpers/consoleGuards'
 import { seedActionConsents } from './helpers/actionConsent'
 import { PERF_DESKTOP_VIEWPORTS, PERF_PROFILE_BY_PROJECT } from './helpers/perfProjects'
+import { completeSearchFacets } from './helpers/searchFacetsFixture'
 
 type PageTarget = {
   key: string
@@ -400,7 +401,7 @@ async function installDeterministicSearchApi(page: Page, target: PageTarget) {
 
     const pathname = new URL(request.url()).pathname
     if (pathname.endsWith('/travels/facets/')) {
-      await fulfillJson(route, { total: SEARCH_TRAVELS.length, facets: {} })
+      await fulfillJson(route, { total: SEARCH_TRAVELS.length, facets: completeSearchFacets(SEARCH_TRAVELS.length) })
       return
     }
     if (pathname.endsWith('/api/travels/') || pathname === '/travels/') {

@@ -2,6 +2,7 @@ import type { Page, Route } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { preacceptCookies } from './helpers/navigation';
 import { viewportProfile } from './helpers/mobileProfile';
+import { completeSearchFacets } from './helpers/searchFacetsFixture';
 
 type FirstFilterFrame = { expanded: boolean; loading: boolean; options: number };
 declare global {
@@ -58,7 +59,7 @@ async function installCatalog(page: Page, countryCount: number, delayed: boolean
   await page.route('**/api/travels/**', async route => {
     const url = new URL(route.request().url());
     if (url.pathname.endsWith('/travels/facets/')) {
-      await fulfillJson(route, { total: 100, facets: {} });
+      await fulfillJson(route, { total: 100, facets: completeSearchFacets(100) });
     } else if (url.pathname.endsWith('/travels/')) {
       await fulfillJson(route, {
         data: Array.from({ length: 12 }, (_, index) => ({
@@ -304,6 +305,14 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
         for (let index = 0; index < 4; index += 1) await page.keyboard.press('Tab');
         await expect(lastChip).toBeFocused();
         await expect(lastChip).toBeInViewport({ ratio: 0.9 });
+        // The rail continues past the chips with the catalog links; the
+        // continuation mark goes away only at the real end of the rail.
+        const lastLink = quickFilters.getByRole('link').last();
+        const linkCount = await quickFilters.getByRole('link').count();
+        expect(linkCount).toBeGreaterThan(0);
+        for (let index = 0; index < linkCount; index += 1) await page.keyboard.press('Tab');
+        await expect(lastLink).toBeFocused();
+        await expect(lastLink).toBeInViewport({ ratio: 0.9 });
         await expect(continuation).toHaveCount(0);
         await expect(quickFilters.getByTestId('edge-chevron-left')).toBeVisible();
       } else {

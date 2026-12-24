@@ -102,7 +102,9 @@ it('#4638 desktop page shows both local QR assets beside unchanged official stor
     expect(view.getByTestId('app-page-store-buttons-android')).toBeTruthy()
     expect(mockedOpenExternalUrl).not.toHaveBeenCalled()
     await act(async () => { mockWidth = 390; for (const listener of mockWidthListeners) listener() })
-    expect(view.queryByTestId('app-page-store-qr')).toBeNull()
+    expect(view.getByTestId('app-page-store-qr', { includeHiddenElements: true })).toHaveStyle({ display: 'none' })
+    expect(view.queryByTestId('app-page-store-qr-ios', { includeHiddenElements: true })).toBeNull()
+    expect(view.queryByTestId('app-page-store-qr-android', { includeHiddenElements: true })).toBeNull()
     expect(view.getByTestId('app-page-store-buttons-ios')).toBeTruthy()
   } finally { mockWidth = 1200; (Platform as { OS: string }).OS = previous }
 })

@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 let createElement: typeof import('react').createElement
 let act: typeof import('react').act
 let useLayoutEffect: typeof import('react').useLayoutEffect
-let useRuntimeSettle: typeof import('@/components/travel/details/TravelDetailsDeferredTransition').useDeferredSectionRuntimeSettle
+let useRuntimeSettle: typeof import('@/components/travel/details/useDeferredSectionRuntimeSettle').useDeferredSectionRuntimeSettle
 let createRoot: typeof import('react-dom/client').createRoot
 let publishNaturalDeferredGrowth: typeof import('@/components/travel/details/TravelDetailsDeferredTransition').publishNaturalDeferredGrowth
 let Transition: typeof import('@/components/travel/details/TravelDetailsDeferredTransition').TravelDetailsDeferredTransition
@@ -45,7 +45,7 @@ beforeAll(() => {
   ;({ Platform } = require('react-native'))
   Transition = require('@/components/travel/details/TravelDetailsDeferredTransition').TravelDetailsDeferredTransition
   publishNaturalDeferredGrowth = require('@/components/travel/details/TravelDetailsDeferredTransition').publishNaturalDeferredGrowth
-  useRuntimeSettle = require('@/components/travel/details/TravelDetailsDeferredTransition').useDeferredSectionRuntimeSettle
+  useRuntimeSettle = require('@/components/travel/details/useDeferredSectionRuntimeSettle').useDeferredSectionRuntimeSettle
   ShareTripCta = require('@/components/travel/details/sections/TravelArticleShareTripCta').default
   Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 })
   Object.defineProperty(window, 'innerHeight', { configurable: true, value: 844 })

@@ -21,7 +21,7 @@ describe('mobile screen budget semantics (#2297/#2298)', () => {
   })
   it('requires exactly one existing search and zero on screens without search', () => {
     const withSearch = Object.entries(MOBILE_SCREEN_BUDGET).filter(([, budget]) => budget.searchboxCountExpected === 1).map(([key]) => key)
-    expect(withSearch).toEqual(['home', 'search', 'quests', 'trips', 'trips-my', 'subscriptions'])
+    expect(withSearch).toEqual(['home', 'search', 'quests', 'trips', 'trips-my', 'favorites', 'subscriptions'])
     expect(Object.values(MOBILE_SCREEN_BUDGET).every((budget) => [0, 1].includes(budget.searchboxCountExpected))).toBe(true)
   })
   it.each([0, 2])('fails when the existing search reports %s roles', (searchboxCount) => {

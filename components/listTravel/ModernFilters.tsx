@@ -81,7 +81,7 @@ function splitModernFilterGroups(filterGroups: FilterGroup[]) {
 }
 
 const getDefaultExpandedGroups = (groups: FilterGroup[]) => new Set(
-  groups.filter(({ key }) => key !== 'sort').slice(0, 2).filter((group) => !group.searchable).map(({ key }) => key),
+  groups.filter(({ key, startsCollapsed }) => key !== 'sort' && !startsCollapsed).slice(0, 2).filter((group) => !group.searchable).map(({ key }) => key),
 );
 
 function animateGroup(values: Record<string, Animated.Value>, key: string, toValue: 0 | 1) {

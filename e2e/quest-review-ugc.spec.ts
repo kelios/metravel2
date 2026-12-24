@@ -295,6 +295,10 @@ test.describe('#1486 quest review UGC', () => {
           ? fulfillJson(route, { detail: 'save failed' }, 500)
           : fulfillJson(route, { id: 77, ...expectedReview })
       }
+      // The quest surface asks for road games; this fixture offers none.
+      if (method === 'GET' && pathname === '/api/games/activities/for') {
+        return fulfillJson(route, { count: 0, quiet: false, results: [] })
+      }
       if (pathname === '/api/quest-progress') {
         if (method === 'GET') return fulfillJson(route, progress ? [progress] : [])
         if (method === 'POST' && !progress && request.postDataJSON()?.quest === submitBundle.id) {

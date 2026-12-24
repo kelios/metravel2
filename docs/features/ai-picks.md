@@ -91,8 +91,8 @@
 - `components/aiPicks/AiSearchPanel.tsx` — строка на `/search`: ввод ≥ 3 символов,
   дебаунс 500 мс, результаты — горизонтальный `CardRail` со `snippet`, пусто, при ошибке поле остаётся с пометкой «недоступно».
 - Подключение: `TravelDetailsSidebarSection` (нулевой резерв после «Популярные», запрос с
-  `nearInViewport`; кадр сайдбара не объявляется устоявшимся, пока идёт запрос
-  `queryKeys.aiSimilarSource`), `app/(tabs)/quests/[city]/[questId].tsx` (`relatedTravelsSlot`),
+  `nearInViewport`; кадр сайдбара не объявляется устоявшимся, пока запросы не отправлены
+  и пока идёт запрос `queryKeys.aiSimilarSource`, #4304), `app/(tabs)/quests/[city]/[questId].tsx` (`relatedTravelsSlot`),
   `ListTravelBase` (`listIntroContent` — заголовок прокручиваемого списка, только путь `/search`).
 - Пункт меню статьи «Похожие статьи» (#3395): ключ секции `similar` (`SECTION_KEYS`,
   `AnchorsMap`, `SIDEBAR_FORCE_OPEN_KEYS`), блок статьи (тип `travel`) сам ставит

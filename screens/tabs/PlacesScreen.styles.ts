@@ -669,22 +669,12 @@ export const createStyles = (
     paddingTop: mobileCompact ? DESIGN_TOKENS.spacing.sm : DESIGN_TOKENS.spacing.xl,
     paddingBottom: DESIGN_TOKENS.spacing.xl,
   },
-  resultsHeader: {
-    flexDirection: 'row',
-    // Шапка — один ряд: заголовок, ссылки каталогов, сортировка. Когда ряду
-    // тесно, управление уходит под заголовок. На узком экране заголовок
-    // подборки занимает всю строку: делёж с сортировкой сжимал его до
-    // «Замки, дворц…» (#5411).
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    gap: DESIGN_TOKENS.spacing.md,
-  },
   resultsTitleBlock: {
-    flex: mobileCompact ? undefined : 1,
-    width: mobileCompact ? '100%' : undefined,
-    minWidth: mobileCompact ? 0 : 280,
-    gap: 4,
+    // Заголовок подборки приходит позже и бывает в две строки: место под них сразу.
+    // Первому кадру уже 1024 px этот запас снимает `criticalCSSBuilder`.
+    minHeight: mobileCompact
+      ? undefined
+      : DESIGN_TOKENS.typography.scale.h1.lineHeight * 2 + 4 + DESIGN_TOKENS.typography.scale.bodySmall.lineHeight,
   },
   resultsTitle: {
     color: colors.text,
@@ -701,16 +691,6 @@ export const createStyles = (
     fontWeight: '500',
     minHeight: DESIGN_TOKENS.typography.scale.bodySmall.lineHeight,
   },
-  resultsHeaderControls: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: DESIGN_TOKENS.spacing.sm,
-    flexShrink: mobileCompact ? 1 : 0,
-    minWidth: 0,
-    // Заголовок уже занял строку; сортировка остаётся у правого края следующей.
-    marginLeft: mobileCompact ? 'auto' : undefined,
-  },
-
   showResultsOnMapLink: {
     minHeight: DESIGN_TOKENS.touchTarget.minHeight,
     justifyContent: 'center',

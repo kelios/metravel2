@@ -65,6 +65,17 @@ it('renders both store buttons as real links in the server HTML', () => {
   expect(identity.GOOGLE_PLAY_APP_URL).toContain('id=by.metravel.app')
 })
 
+// Серверная разметка узкая на любой ширине: если ряда QR в ней нет, гидратация
+// на desktop вставляет его и сдвигает всё ниже hero (192 px на 1280 и 1024).
+it('keeps the desktop QR row in the server HTML for critical CSS to show (#4638)', () => {
+  const row = renderPage().querySelector('[data-bp-layout="app-download-storeQr"]')
+  expect(row?.children).toHaveLength(2)
+  const { buildBreakpointLayoutCss } = require('@/utils/breakpointLayout')
+  const { APP_DOWNLOAD_LAYOUT } = require('@/components/appDownload/appDownloadLayout')
+  expect(buildBreakpointLayoutCss(APP_DOWNLOAD_LAYOUT))
+    .toContain('[data-bp-layout="app-download-storeQr"]{display:flex !important}')
+})
+
 it('renders the offline library as a real /offline link in the server HTML (#4120)', () => {
   const link = renderPage().querySelector('#offline a[href="/offline"]')
   expect(link).not.toBeNull()

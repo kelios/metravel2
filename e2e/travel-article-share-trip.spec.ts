@@ -61,6 +61,7 @@ async function prepareArticleFlow(page: Page): Promise<FixtureState> {
     ['/api/achievements/user/99/', { status: 200, data: { rank: {}, earned_badges: [], peer_received: [] } }],
     [`/api/achievements/travel/${FALLBACK_TRAVEL_ID}/`, { status: 200, data: { peer_received: [] } }],
     ['/api/achievements/peer-badges/', { status: 200, data: [] }],
+    ['/api/travel-series/', { status: 200, data: { results: [], next_after: null } }],
     [`/api/travels/travel${FALLBACK_TRAVEL_ID}/rating/users/1/`, { status: 404, data: { detail: 'Not found' } }],
   ]);
   await page.route((url) => fixtureReads.has(url.pathname), (route) => {

@@ -128,6 +128,11 @@ for(const width of [390,1440]){
       await page.keyboard.press('Tab')
       await page.keyboard.press('Tab')
       await expect(page.getByPlaceholder('Email',{exact:true})).toBeFocused()
+      // The optional topic choice sits between the email and the message.
+      for(const topic of ['none','quest','app','route','other']){
+        await page.keyboard.press('Tab')
+        await expect(page.getByTestId(`contact-topic-${topic}`)).toBeFocused()
+      }
       await page.keyboard.press('Tab')
       await expect(page.getByPlaceholder('Сообщение',{exact:true})).toBeFocused()
       await page.keyboard.press('Tab')

@@ -3,11 +3,19 @@ import { Platform, Text, TextInput, View } from 'react-native'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import Button from '@/components/ui/Button'
 import ButtonGroup from '@/components/ui/ButtonGroup'
+import { BUTTON_MIN_TARGET } from '@/components/ui/buttonGroupLayout'
 import { confirmAction } from '@/utils/confirmAction'
 import { useThemedColors } from '@/hooks/useTheme'
 import { useTranslation } from '@/i18n/LocaleProvider'
 import { captureCatalogSession, makeCatalogPreset, MAX_PRESETS, parseCatalogPresets, type CatalogPreset } from './catalogPlanning'
 import type { FilterState } from '../utils/listTravelTypes'
+
+const PANEL_MARGIN_BOTTOM = 8
+
+/** Место свёрнутой панели, пока стартовая проверка сессии не назвала владельца (#4304). */
+export const catalogPresetsPlaceholder = (
+  <View style={{ height: BUTTON_MIN_TARGET + PANEL_MARGIN_BOTTOM }} testID="catalog-presets-placeholder" />
+)
 
 /** Named presets are local to this device/identity. They do not subscribe or sync. */
 export default function CatalogPresetsPanel({ owner, sessionKey, filter, search, onApply }: {
@@ -148,7 +156,7 @@ export default function CatalogPresetsPanel({ owner, sessionKey, filter, search,
       || (!editing && presets.length >= MAX_PRESETS)) { setError('generic'); return }
     void write(editing ? presets.map(p => p.id === editing ? item : p) : [...presets, item])
   }
-  return <View style={{ gap: 6, marginBottom: 8 }}>
+  return <View style={{ gap: 6, marginBottom: PANEL_MARGIN_BOTTOM }}>
     <Button size="sm" variant="secondary" label={t('homeStatic:catalogPlanning.presets')} onPress={() => {
       if (!currentAction() || lock.current || !captureCatalogSession(owner, sessionKey)) return;
       retireAction(); loadEpoch.current++; loadedRaw.current = undefined; setPresets(null); setName(''); setEditing(null); setError(null);

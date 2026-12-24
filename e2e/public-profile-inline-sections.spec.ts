@@ -1,7 +1,7 @@
 import path from 'node:path';
 
 import { test, expect } from './fixtures';
-import { ensureAuthedStorageFallback, mockFakeAuthApis } from './helpers/auth';
+import { ensureAuthedStorageFallback, mockFakeAuthApis, mockSessionIdentity } from './helpers/auth';
 import { gotoWithRetry, preacceptCookies } from './helpers/navigation';
 
 const SCREENSHOTS_DIR = path.join(process.cwd(), '.codex-temp', 'profile-inline-sections');
@@ -15,6 +15,7 @@ async function setupPublicProfile(page: import('@playwright/test').Page) {
     if (route.request().method() !== 'GET') return route.continue();
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({}) });
   });
+  await mockSessionIdentity(page, () => 1);
 
   await page.route('**/api/user/1/profile/**', (route) =>
     route.fulfill({

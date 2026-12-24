@@ -1,6 +1,7 @@
 import { Text, View, useWindowDimensions } from 'react-native'
 import Button from '@/components/ui/Button'
 import ButtonGroup from '@/components/ui/ButtonGroup'
+import { BUTTON_MIN_TARGET } from '@/components/ui/buttonGroupLayout'
 import { useTranslation } from '@/i18n/LocaleProvider'
 import { useThemedColors } from '@/hooks/useTheme'
 import { formatInteger } from '@/i18n/format'
@@ -8,13 +9,20 @@ import type { useCatalogComparison } from './useCatalogComparison'
 import type { FilterOptions } from '../utils/listTravelTypes'
 
 type Props = { comparison: ReturnType<typeof useCatalogComparison>; transports?: FilterOptions['transports'] }
+const PANEL_MARGIN_VERTICAL = 6
+
+/** Место кнопки над карточками, пока первая загрузка не показала, есть ли что сравнивать (#4304). */
+export const catalogComparisonPlaceholder = (
+  <View style={{ height: BUTTON_MIN_TARGET + PANEL_MARGIN_VERTICAL * 2 }} testID="catalog-comparison-placeholder" />
+)
+
 export default function CatalogComparisonPanel({ comparison, transports }: Props) {
   const { t } = useTranslation()
   const colors = useThemedColors()
   const { width } = useWindowDimensions()
   const unknown = t('homeStatic:catalogPlanning.unknown')
   const transportName = (id: number) => transports?.find(option => String(option.id) === String(id))?.name ?? unknown
-  return <View style={{ gap: 6, marginVertical: 6 }}>
+  return <View style={{ gap: 6, marginVertical: PANEL_MARGIN_VERTICAL }}>
     {!comparison.mode ? <Button size="sm" variant="secondary" label={t('homeStatic:catalogPlanning.compareMode')} onPress={comparison.start} /> : <>
       <Text accessibilityLiveRegion="polite" style={{ color: colors.text }}>{t('homeStatic:catalogPlanning.compareSelect', { count: formatInteger(comparison.ids.length) })}</Text>
       <ButtonGroup style={{ gap: 6 }}>

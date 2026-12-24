@@ -73,7 +73,7 @@ export default function PlacesSortMenu({ visible, sort, originName, onShow, onDi
           </View>
           <Text
             style={[styles.sortSelectValue, anchorStyleActive && styles.sortSelectValueActive]}
-            numberOfLines={1}
+            numberOfLines={2}
           >
             {activeSortLabel}
           </Text>

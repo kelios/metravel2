@@ -132,6 +132,9 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
         url.searchParams.get('source') === 'author_page' && url.searchParams.get('region') === 'brest' &&
         url.searchParams.get('request') === pinsk.id)
       await expect(page.getByRole('heading', { name: pinsk.name, exact: true })).toBeFocused()
+      // The card's button row reads secondary then primary: the map, then writing.
+      await page.keyboard.press('Tab')
+      await expect(page.getByRole('button', { name: `On the map: ${pinsk.name}`, exact: true })).toBeFocused()
       await page.keyboard.press('Tab')
       await expect(page.getByRole('button', { name: WRITE_TRIP })).toBeFocused()
       const detailUrl = page.url()

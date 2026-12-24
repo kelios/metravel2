@@ -321,7 +321,7 @@ describe('TravelListItem content & metadata', () => {
       const same = await renderItem({ name: 'Oryginalny tytuł', content_locale: 'pl' }, { showAuthoredLocale: true });
       expect(same.getByText('Oryginalny tytuł').props.lang).toBe('pl');
       expect(same.queryByTestId('card-authored-locale')).toBeNull();
-      expect(same.getByTestId('travel-original-language')).toBeTruthy();
+      expect(same.queryByTestId('travel-original-language')).toBeNull();
       await same.unmount();
       const other = await renderItem({ name: 'Авторское название', content_locale: 'ru' });
       expect(other.getByText('Авторское название').props.lang).toBeUndefined();

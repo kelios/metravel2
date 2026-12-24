@@ -158,7 +158,9 @@ jest.mock('@/components/travel/details/TravelDetailsDeferredTransition', () => (
     const ActualFlow = jest.requireActual('@/components/travel/details/TravelDetailsDeferredTransition').TravelDetailsDeferredTransition
     return <ActualFlow {...props} />
   },
-  useDeferredSectionRuntimeSettle: () => ({ settled: false, onRuntimeFrameLayout: jest.fn() }),
+}))
+jest.mock('@/components/travel/details/useDeferredSectionRuntimeSettle', () => ({
+  useDeferredSectionRuntimeSettle: () => ({ settled: false, onRuntimeFrameLayout: jest.fn(), onRuntimeFrameBusy: jest.fn() }),
 }))
 
 const createAnchors = (): AnchorsMap => ({

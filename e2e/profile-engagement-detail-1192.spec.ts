@@ -1,6 +1,6 @@
 import path from 'node:path'
 import { test, expect } from './fixtures'
-import { ensureAuthedStorageFallback, mockFakeAuthApis } from './helpers/auth'
+import { ensureAuthedStorageFallback, mockFakeAuthApis, mockSessionIdentity } from './helpers/auth'
 import { gotoWithRetry, preacceptCookies } from './helpers/navigation'
 
 // #1192 — детализация «кто и какой маршрут» из карточек статистики автора.
@@ -123,6 +123,7 @@ async function setup(page: import('@playwright/test').Page, calls: EngagementCal
   await ensureAuthedStorageFallback(page)
   await mockFakeAuthApis(page)
   await mockApis(page, calls)
+  await mockSessionIdentity(page, () => 1)
   await preacceptCookies(page)
 }
 
@@ -235,6 +236,7 @@ test.describe('#1192 author engagement detail', () => {
     await ensureAuthedStorageFallback(page)
     await mockFakeAuthApis(page)
     await mockApis(page, calls)
+    await mockSessionIdentity(page, () => 1)
     await page.route('**/api/travels/author-engagement/**', (route) => {
       if (route.request().method() !== 'GET') return route.continue()
       return route.fulfill({
