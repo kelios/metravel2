@@ -147,9 +147,18 @@ describe('bounded cumulative bundle growth (#5279)', () => {
     // and transitions: their real ancestry/proof is covered by grant tests.
     const reference=loadReference(root,anchor,variant)
     const identity={...anchor,measurement_fingerprint:measurementFingerprint(declared)}
-    const args={policy,reference,variant,current:extractMetrics(reference.measurements),identity,
+    // The test isolates declared-vs-resolved measurement identity. Carried
+    // anchors now have a separate authenticated proof dependency, exercised by
+    // the production migration/renewal suites and canonical release gate.
+    // Inject only the exact anchor/reference/variant in this unit exercise.
+    const standingProof=jest.fn((candidate:unknown,report:unknown,selectedVariant:string)=>
+      candidate===anchor&&report===reference&&selectedVariant===variant)
+    const args={policy,reference,variant,current:extractMetrics(reference.measurements),identity,standingProof,
       isAncestor:(source:string)=>source===anchor.source_sha,now:Date.parse(anchor.generated_at)+1000}
+    if(anchor.standing_receipt_sha256)
+      expect(()=>evaluateGrowth({...args,standingProof:()=>false})).toThrow('unverified carried standing envelope')
     expect(evaluateGrowth(args).pass).toBe(true)
+    if(anchor.standing_receipt_sha256) expect(standingProof).toHaveBeenCalledWith(anchor,reference,variant)
     // The failed canonical 253ad64 run passed the resolved rows to provenance.
     // Rejecting that altered fingerprint is correct; choose the original config.
     expect(()=>evaluateGrowth({...args,identity:{...identity,measurement_fingerprint:measurementFingerprint(effective)}}))
