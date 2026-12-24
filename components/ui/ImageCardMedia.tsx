@@ -8,6 +8,7 @@ import OptimizedImage from '@/components/ui/OptimizedImage';
 import { ShimmerOverlay } from '@/components/ui/ShimmerOverlay';
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme';
 import { optimizeImageUrl, generateSrcSet } from '@/utils/imageOptimization';
+import { reviseQuestCoverUrl, reviseQuestCoverSrcSet } from '@/utils/questCoverDeliveryRevision';
 import {
   LETTERBOX_FILL_ALPHA,
   lookupMediaPlaceholder,
@@ -491,23 +492,21 @@ function ImageCardMedia({
 
   const webOptimizedSource = useMemo(() => {
     if (Platform.OS !== 'web') return null;
-    if (providedWebResponsiveSource?.src) return providedWebResponsiveSource.src;
+    if (providedWebResponsiveSource?.src) return reviseQuestCoverUrl(providedWebResponsiveSource.src);
     if (!resolvedSource || typeof resolvedSource === 'number') return null;
     // Handle local asset string from require() on web
-    if (typeof resolvedSource === 'string') return resolvedSource;
+    if (typeof resolvedSource === 'string') return reviseQuestCoverUrl(resolvedSource);
     const uri = typeof (resolvedSource as any)?.uri === 'string' ? String((resolvedSource as any).uri).trim() : '';
     if (!uri) return null;
-    if (isRootRelativeUrl(uri)) return uri;
-    if (!optimizeWeb) return uri;
-    if (shouldPreserveProvidedOptimizedUrl(uri)) return uri;
+    if (isRootRelativeUrl(uri)) return reviseQuestCoverUrl(uri);
+    if (!optimizeWeb) return reviseQuestCoverUrl(uri);
+    if (shouldPreserveProvidedOptimizedUrl(uri)) return reviseQuestCoverUrl(uri);
     if (!stableWidth && !stableHeight) return null;
-    return (
-      optimizeImageUrl(uri, {
-        width: stableWidth,
-        quality,
-        fit: contentFit === 'contain' ? 'contain' : 'cover',
-      }) ?? uri
-    );
+    return reviseQuestCoverUrl(optimizeImageUrl(uri, {
+      width: stableWidth,
+      quality,
+      fit: contentFit === 'contain' ? 'contain' : 'cover',
+    }) ?? uri);
   }, [providedWebResponsiveSource, resolvedSource, optimizeWeb, shouldPreserveProvidedOptimizedUrl, stableWidth, stableHeight, contentFit, quality]);
   const webMainSrc = useMemo(() => {
     if (Platform.OS !== 'web') return null;
@@ -515,16 +514,17 @@ function ImageCardMedia({
     if (typeof resolvedSource === 'number') return null;
     if (!resolvedSource) return null;
     // Handle local asset string from require() on web
-    if (typeof resolvedSource === 'string') return resolvedSource;
+    if (typeof resolvedSource === 'string') return reviseQuestCoverUrl(resolvedSource);
     if (shouldDisableNetwork) return null;
     if (webOptimizedSource) return webOptimizedSource;
     const uri = typeof (resolvedSource as any)?.uri === 'string' ? String((resolvedSource as any).uri).trim() : '';
-    return uri || null;
+    return uri ? reviseQuestCoverUrl(uri) : null;
   }, [resolvedSource, shouldDisableNetwork, webOptimizedSource]);
 
   const webSrcSet = useMemo(() => {
     if (Platform.OS !== 'web') return undefined;
-    if (providedWebResponsiveSource) return providedWebResponsiveSource.srcSet;
+    if (providedWebResponsiveSource) return providedWebResponsiveSource.srcSet
+      ? reviseQuestCoverSrcSet(providedWebResponsiveSource.srcSet) : undefined;
     if (!resolvedSource || typeof resolvedSource === 'number') return undefined;
     // Skip srcset for local assets
     if (typeof resolvedSource === 'string') return undefined;
@@ -573,12 +573,11 @@ function ImageCardMedia({
     const slotPixelCap = Math.round(baseWidth * maxResponsiveMultiplier);
     const withinSlot = uniqueSortedWidths.filter((value) => value <= slotPixelCap);
     const effectiveWidths = withinSlot.length ? withinSlot : uniqueSortedWidths.slice(0, 1);
-    return (
-      generateSrcSet(uri, effectiveWidths, {
-        quality,
-        fit: contentFit === 'contain' ? 'contain' : 'cover',
-      }) || undefined
-    );
+    const srcSet = generateSrcSet(uri, effectiveWidths, {
+      quality,
+      fit: contentFit === 'contain' ? 'contain' : 'cover',
+    });
+    return srcSet ? reviseQuestCoverSrcSet(srcSet) : undefined;
   }, [providedWebResponsiveSource, resolvedSource, optimizeWeb, shouldPreserveProvidedOptimizedUrl, contentFit, quality, stableWidth, isIOSWebKitWeb]);
 
   const webSizes = useMemo(() => {
@@ -670,16 +669,17 @@ function ImageCardMedia({
     if (hasDataPlaceholder) return null;
     const raw = typeof placeholderSrc === 'string' ? placeholderSrc.trim() : '';
     if (!raw) return null;
-    if (raw === webMainSrc) return null;
-    if (isRootRelativeUrl(raw)) return raw;
-    return (
-      optimizeImageUrl(raw, {
-        width: 64,
-        quality: 28,
-        format: 'jpg',
-        fit: 'cover',
-      }) ?? raw
-    );
+    const revisedRaw = reviseQuestCoverUrl(raw);
+    if (revisedRaw === webMainSrc) return null;
+    if (isRootRelativeUrl(raw)) return revisedRaw;
+    const optimized = optimizeImageUrl(raw, {
+      width: 64,
+      quality: 28,
+      format: 'jpg',
+      fit: 'cover',
+    }) ?? raw;
+    const revised = reviseQuestCoverUrl(optimized);
+    return revised !== optimized && revised === webMainSrc ? null : revised;
   }, [hasDataPlaceholder, placeholderSrc, webMainSrc]);
 
   const shouldRenderWebPlaceholder = useMemo(() => {
