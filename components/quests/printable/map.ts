@@ -47,6 +47,7 @@ export async function buildPrintableCanvasMapDataUrl(points: PrintableMapPoint[]
         maxZoom: MAP_IMAGE_MAX_ZOOM,
         fitPaddingFactor: MAP_IMAGE_FIT_PADDING_FACTOR,
         routeLine: buildRouteLine(points, closeLoop),
+        requireCompleteTiles: true,
       },
     );
     return snapshot || '';

@@ -10,7 +10,7 @@ import { queryKeys } from '@/api/queryKeys';
 import { useAuth } from '@/context/AuthContext';
 import { useRequireAuth } from '@/hooks/useRequireAuth';
 import { showToast } from '@/utils/toast';
-import { calculateNewRating } from '@/utils/ratingHelpers';
+import { selectOptimisticRating } from '@/utils/ratingHelpers';
 import { translate as i18nT } from '@/i18n';
 
 type UsePlaceRatingOptions = {
@@ -99,26 +99,13 @@ export function usePlaceRating({
     rateMutation.mutate(value);
   }, [placeId, isAuthenticated, requireAuth, rateMutation]);
 
-  const currentData = ratingQuery.data;
-  const effectiveUserRating = optimisticRating ?? currentData?.user_rating ?? initialUserRating;
-
-  const effectiveRating = optimisticRating !== null && currentData
-    ? calculateNewRating(
-        currentData.rating,
-        currentData.rating_count,
-        optimisticRating,
-        currentData.user_rating,
-      )
-    : currentData?.rating ?? initialRating;
-
-  const effectiveCount = optimisticRating !== null && currentData && currentData.user_rating === null
-    ? currentData.rating_count + 1
-    : currentData?.rating_count ?? initialCount;
+  const currentData = ratingQuery.isPlaceholderData ? undefined : ratingQuery.data;
+  const effective = selectOptimisticRating(currentData, optimisticRating, {
+    rating: initialRating, ratingCount: initialCount, userRating: initialUserRating,
+  });
 
   return {
-    rating: effectiveRating,
-    ratingCount: effectiveCount,
-    userRating: effectiveUserRating,
+    ...effective,
     isLoading: ratingQuery.isLoading,
     isSubmitting: rateMutation.isPending,
     canRate: isAuthenticated,

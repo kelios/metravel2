@@ -22,7 +22,6 @@ import { gameActivityHref, gameManifestPdfHref } from './gameActivityHref'
 import { gameActivityConditionParts, gameActivityTitle } from './gameActivityText'
 import type { GameActivity } from './gameActivity'
 import { gameCoverMedia } from './gameCoverMedia'
-import { parseWorksheetPayload } from './gameWorksheet'
 import {
   filterPrintActivities, getPrintAgeKey, groupPrintActivities, printAgeOptions, printKnownSheetCount, printSheetPreview, printVariantIsHalf,
   type PrintGroup,
@@ -44,26 +43,30 @@ function PrintVariant({ activity, pack }: { activity: GameActivity; pack?: PackC
   const preview = printSheetPreview(activity)
   const pdf = Platform.OS === 'web' ? gameManifestPdfHref(activity) : null
   const href = pdf ?? gameActivityHref(activity, { source: 'catalog' })
-  const worksheet = activity.kind === 'worksheet' ? parseWorksheetPayload(activity) : null
   const sheetCount = printKnownSheetCount(activity)
+  const pdfLabel = t('gamesStatic:pdfShort')
   const facts = [
-    `${t('gamesStatic:pdfShort')} · ${ageLabel(activity, t('gamesStatic:printNoAge'))}`,
+    `${pdfLabel}${activity.printPaper ? ' ' + activity.printPaper : ''} · ${ageLabel(activity, t('gamesStatic:printNoAge'))}`,
     sheetCount !== null ? t('gamesStatic:printKnownSheets', { count: formatInteger(sheetCount) }) : null,
-    worksheet ? `A4: ${t('gamesStatic:worksheetPageCount', { count: formatInteger(activity.printPages ?? worksheet.printVariants.a4.pageCount) })} · A5: ${t('gamesStatic:worksheetPageCount', { count: formatInteger(worksheet.printVariants.a5.pageCount) })}` : null,
-    activity.printPages !== undefined && !worksheet ? t('gamesStatic:worksheetPageCount', { count: formatInteger(activity.printPages) }) : null,
-    activity.printBytes !== undefined ? t('gamesStatic:printVerifiedSize', { size: formatFileSize(activity.printBytes) }) : null,
-    activity.printBytes !== undefined && !worksheet ? t('gamesStatic:printUnknownPaper') : null,
-    activity.printBytes === undefined ? t(worksheet ? 'gamesStatic:printUnknownBytes' : 'gamesStatic:printUnknownMetadata') : null,
+    activity.printPages !== undefined ? t('gamesStatic:worksheetPageCount', { count: formatInteger(activity.printPages) }) : null,
+    activity.printBytes !== undefined ? t('gamesStatic:printVerifiedSize', {
+      size: activity.printBytes >= 1024
+        ? `${formatFileSize(activity.printBytes)} (${t('shared:utils.fileSize.bytes', { value1: formatInteger(activity.printBytes) })})`
+        : formatFileSize(activity.printBytes),
+    }) : null,
+    activity.printBytes !== undefined && !activity.printPaper ? t('gamesStatic:printUnknownPaper') : null,
+    activity.printBytes === undefined ? t('gamesStatic:printUnknownMetadata') : null,
     cover.generated ? t('gamesStatic:slotGeneratedCover') : null,
   ]
   const { description, idOf } = useGameCardDescription(facts)
   const item = pack && printPackItem(activity)
+  const chooseLabel = item ? t('gamesStatic:printPackChoose', {title:item.title}) : ''
   const checked = Boolean(item && pack?.selected.includes(item.key))
   const disabled = Boolean(pack?.busy || (!checked && pack && pack.selected.length >= PRINT_PACK_MAX_ITEMS))
   return (
     <View style={styles.stack}>
       <GameCardLink href={href} documentLink={Boolean(pdf)} description={description}
-        accessibilityLabel={pdf ? t('gamesStatic:deckAction', { action: t('gamesStatic:pdfShort'), deck: label.text }) : label.text}>
+        accessibilityLabel={pdf ? t('gamesStatic:deckAction', { action: pdfLabel, deck: label.text }) : label.text}>
         <GameKindTile kind={activity.kind} cover={cover} />
         <View style={styles.cardText}>
           <Body variant="strong" lang={label.lang}>{label.text}</Body>
@@ -71,9 +74,9 @@ function PrintVariant({ activity, pack }: { activity: GameActivity; pack?: PackC
         </View>
       </GameCardLink>
       {pack && item && <Pressable accessibilityRole="checkbox" accessibilityState={{checked,disabled}}
-        accessibilityLabel={t('gamesStatic:printPackChoose', {title:item.title})}
+        accessibilityLabel={chooseLabel}
         disabled={disabled} onPress={() => pack.toggle(item)} style={styles.checkbox}>
-        <Body variant="small">{checked ? '☑' : '☐'} {t('gamesStatic:printPackChoose', {title:item.title})}</Body>
+        <Body variant="small">{checked ? '☑' : '☐'} {chooseLabel}</Body>
       </Pressable>}
       {preview && <Button variant="ghost" size="sm" expanded={previewOpen}
         label={t(previewOpen ? 'gamesStatic:printClosePreview' : 'gamesStatic:printOpenPreview')}
@@ -198,14 +201,16 @@ export default function GamePrintCatalog({ activities }: { activities: readonly 
     value: getPrintAgeKey(activity), label: ageLabel(activity, t('gamesStatic:printNoAge')),
   }))]
   const countryCodes = [...new Set(activities.flatMap(activity => activity.countryCodes))].sort()
+  const unknownCountry = activities.some(activity => !activity.countryCodes.length)
   const countries = [
     {value:'all',label:t('gamesStatic:printAllCountries')},
     ...countryCodes.map(code => ({value:code,label:regionDisplayName(code,locale) ?? code})),
-    ...(activities.some(activity => !activity.countryCodes.length) ? [{value:'unknown',label:t('gamesStatic:printNoCountry')}] : []),
+    ...(unknownCountry ? [{value:'unknown',label:t('gamesStatic:printNoCountry')}] : []),
   ]
   const visible = useMemo(() => filterPrintActivities(activities,{age,country,search}), [activities,age,country,search])
   const groups = useMemo(() => groupPrintActivities(visible), [visible])
   if (!activities.length) return null
+  const searchLabel = t('gamesStatic:printPlaceSearch')
   return (
     <View style={styles.stack}>
       {pack ? <View style={[styles.place,{borderColor:colors.border,backgroundColor:colors.surface}]}>
@@ -222,14 +227,14 @@ export default function GamePrintCatalog({ activities }: { activities: readonly 
         {message && <Body aria-live="polite">{t(message === 'error' ? 'gamesStatic:printPackError' : message === 'cancelled' ? 'gamesStatic:printPackCancelled' : 'gamesStatic:printPackDone')}</Body>}
       </View> : <Body muted variant="small">{t('gamesStatic:printPackWebOnly')}</Body>}
       <TextInput value={search} onChangeText={setSearch}
-        {...searchInputAccessibilityProps()} accessibilityLabel={t('gamesStatic:printPlaceSearch')}
-        placeholder={t('gamesStatic:printPlaceSearch')} placeholderTextColor={colors.textMuted}
+        {...searchInputAccessibilityProps()} accessibilityLabel={searchLabel}
+        placeholder={searchLabel} placeholderTextColor={colors.textMuted}
         style={[styles.search,{borderColor:colors.border, color:colors.text, backgroundColor:colors.surface}]} />
       <Body nativeID={ageId} variant="strong">{t('gamesStatic:printAgeFilter')}</Body>
       <SelectionGroup options={ages} value={age} onChange={setAge} webLabelledBy={ageId} />
       <Body nativeID={countryId} variant="strong">{t('gamesStatic:printCountryFilter')}</Body>
       <SelectionGroup options={countries} value={country} onChange={setCountry} webLabelledBy={countryId} />
-      {activities.some(activity => !activity.countryCodes.length) && <Body muted variant="small">{t('gamesStatic:printCountryNotice')}</Body>}
+      {unknownCountry && <Body muted variant="small">{t('gamesStatic:printCountryNotice')}</Body>}
       {(age !== 'all' || country !== 'all' || search.length > 0) && <Button variant="ghost" size="sm"
         label={t('gamesStatic:printResetFilters')} onPress={() => {setAge('all');setCountry('all');setSearch('')}} />}
       <Body muted aria-live="polite">{t('gamesStatic:printResultCount', { count: formatInteger(visible.length) })}</Body>

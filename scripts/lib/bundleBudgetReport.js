@@ -10,16 +10,23 @@ const MAX_REPORT_BYTES = 8 * 1024 * 1024
 const MAX_REPORTS = 20
 const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000
 const REPORT_NAME = /^bundle-budget-v1-[0-9a-f]{40}-\d{8}T\d{9}Z-[0-9a-f]{16}\.json$/
-// The single reviewed initial stable release predates machine publication
-// receipts. Its actual wrapper names this exact original loose report, and
-// verifyAcceptedPublication requires it as a second independent byte binding.
-// Later machine-receipted lineage links use archived reports, not loose ones.
+// The reviewed initial stable release predates machine publication receipts.
+// Its actual wrapper names this exact original loose report. Later lineage
+// links use archived reports, but the reviewed v1 performance migration
+// (82e9a2f0) also verifies the two original loose probe reports every time the
+// accepted historical planner reference is used. Retain all three exact pins.
 // Never admit a prefix-wide, user-configurable, or merely same-source pin.
 const HISTORICAL_REPORT_PINS = Object.freeze([Object.freeze({
   name: 'bundle-budget-v1-bad917cc298ceb1019b3a5be75e549b8497bbc2a-20261223T004614894Z-e37f01b6222eb8ca.json',
   sha256: '51677db1dffe8f103d2b019f152cb1c8bc67013a3aadf7a7020c6e403cbc98b2',
+}), Object.freeze({
+  name: 'bundle-budget-v1-23ec61d75bb0786ac5310b9da145547f516ed795-20261223T195500228Z-dcfe284599446e8a.json',
+  sha256: 'bf0e0da1765247f08f4e66bfe4ff7db2500c80e747018e1530598ff1a554615f',
+}), Object.freeze({
+  name: 'bundle-budget-v1-23ec61d75bb0786ac5310b9da145547f516ed795-20261223T195548946Z-ea9290b65329412e.json',
+  sha256: 'fc7f13b630d2b0a47e51e307cc0f8f1222055ce527cb620422c1c0d3fc2cc8ba',
 })])
-const MAX_HISTORICAL_REPORT_PINS = 1
+const MAX_HISTORICAL_REPORT_PINS = 3
 
 const hash = (value) => crypto.createHash('sha256').update(value).digest('hex')
 const record = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -180,13 +187,14 @@ function readReport(file) {
   return validateReport(JSON.parse(fs.readFileSync(file, 'utf8')))
 }
 
-// The fixture seam admits at most the single historical exception budget.
-// Production calls pruneReports below with the immutable reviewed descriptor;
+// The fixture seam admits at most the three reviewed historical pins.
+// Production calls pruneReports below with the immutable reviewed descriptors;
 // no environment, artifact directory, or caller can elect additional pins.
 function pruneReportsWithPinnedHistory(directory, now, pins) {
   if (!Array.isArray(pins) || pins.length > MAX_HISTORICAL_REPORT_PINS ||
       pins.some(pin => !record(pin) || typeof pin.name !== 'string' || !REPORT_NAME.test(pin.name) ||
-        typeof pin.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(pin.sha256))) {
+        typeof pin.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(pin.sha256)) ||
+      new Set(pins.map(pin => pin.name)).size !== pins.length) {
     throw new Error('Invalid historical bundle report retention contract')
   }
   const canonicalDirectory = fs.realpathSync(directory)

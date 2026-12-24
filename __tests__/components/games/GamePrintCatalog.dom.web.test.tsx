@@ -1,6 +1,8 @@
 import type React from 'react'
 import { parseGameActivityCard, type GameActivity } from '@/components/games/gameActivity'
 
+import { verifiedPrintPilots } from '@/__tests__/fixtures/gamePrintVerifiedPilots'
+
 let createElement: typeof React.createElement
 let testDom: typeof import('@testing-library/react/pure')
 let PrintCatalog: typeof import('@/components/games/GamePrintCatalog').default
@@ -13,6 +15,7 @@ const rows = [
   age_min:ageMin, age_max:ageMax, country_codes:suffix === 'complete-half' ? [] : ['PL'],
   print_url:`${root}fixture-hill-${suffix}.pdf`,print_locale:'en',
   cover_url:`${root}fixture-hill-${suffix}.webp`,cover_origin:'illustration',
+  ...(suffix === '3-5' ? { print_bytes: 2048, print_pages: 1, print_paper: 'A4', print_preview_verified: true } : {}),
 }) as GameActivity)
 
 jest.mock('expo-router', () => {
@@ -79,7 +82,7 @@ it('combines actual age and country filters, resets and keeps missing metadata e
 })
 it('does not present a legacy manifest sheet count as metadata for a replacement published PDF', () => {
   const {render,screen} = testDom
-  const manifest = {...rows[0],id:'raskraska-fixture-book',legacyId:'fixture-book',title:'Manifest booklet',origin:'manifest',printUrl:'/travel-games-media/coloring-03-fixture/booklet.pdf',sheetCount:12} as GameActivity
+  const manifest = {...rows[1],id:'raskraska-fixture-book',legacyId:'fixture-book',title:'Manifest booklet',origin:'manifest',printUrl:'/travel-games-media/coloring-03-fixture/booklet.pdf',sheetCount:12} as GameActivity
   const replaced = {...manifest,id:'published-booklet',title:'Published replacement booklet',origin:'api',printUrl:`${root}newer-booklet.pdf`} as GameActivity
   render(createElement(PrintCatalog,{activities:[manifest,replaced]}))
   expect(screen.getAllByText('Листов в сборнике: 12')).toHaveLength(1)
@@ -201,7 +204,7 @@ it('rejects a late CPU-bound result without waiting for the abort timer to fire'
 
 it('shows verified PDF size and pages but keeps unverified paper size unknown (#4553)', () => {
   const {render,screen} = testDom
-  const printed = {...rows[0], id:'verified-print', legacyId:'', title:'Verified PDF', printBytes:2048, printPages:3}
+  const printed = {...rows[0], id:'verified-print', legacyId:'', title:'Verified PDF', printBytes:2048, printPages:3,printPaper:undefined,printPreview:undefined}
   render(createElement(PrintCatalog,{activities:[printed]}))
   const link = screen.getByRole('link',{name:'Verified PDF'})
   const description = link.getAttribute('aria-describedby')?.split(' ').map(id => document.getElementById(id)?.textContent).join(' ')
@@ -209,4 +212,35 @@ it('shows verified PDF size and pages but keeps unverified paper size unknown (#
   expect(description).toContain('Размер PDF:')
   expect(description).toContain('Формат бумаги не указан')
   expect(description).not.toContain('число страниц и размер PDF не указаны')
+})
+
+it.each(['ru','be','uk','pl','en'])('shows actual known pilot facts, exact bytes and separate unknown control in %s without asset reads', async locale => {
+  const {render,screen,fireEvent,act} = testDom
+  const {i18n,formatInteger} = require('@/i18n') as typeof import('@/i18n')
+  await act(async () => {await i18n.changeLanguage(locale)})
+  try {
+    const [mir,babia] = verifiedPrintPilots.map(row => parseGameActivityCard(row)!)
+    const unknown = {...rows[3],id:'unknown-print',legacyId:'',title:'Unknown printable'}
+    const polish = {...rows[1],id:'polish-control',legacyId:'',title:'Polish control',countryCodes:['PL']}
+    const fetchSpy = jest.spyOn(globalThis,'fetch')
+    const view = render(createElement(PrintCatalog,{activities:[mir,babia,polish,unknown]}))
+    const link = screen.getByRole('link',{name:mir.title})
+    const description = link.getAttribute('aria-describedby')?.split(' ').map(id => document.getElementById(id)?.textContent).join(' ')
+    expect(description).toContain('A4')
+    expect(description).toContain(i18n.t('gamesStatic:worksheetPageCount',{count:formatInteger(1)}))
+    expect(description).toContain(formatInteger(103404))
+    expect(description).not.toContain(i18n.t('gamesStatic:printUnknownPaper'))
+    expect(screen.getByRole('link',{name:babia.title})).toBeTruthy()
+    expect(screen.queryByRole('button',{name:i18n.t('gamesStatic:printOpenPreviewFor',{title:unknown.title})})).toBeNull()
+    expect(screen.getAllByText(i18n.t('gamesStatic:printUnknownMetadata'))).not.toHaveLength(0)
+    fireEvent.click(screen.getByRole('button',{name:i18n.t('gamesStatic:printOpenPreviewFor',{title:mir.title})}))
+    expect(screen.getByRole('img',{name:i18n.t('gamesStatic:printPreviewAlt',{title:mir.title})}).getAttribute('src')).toBe(mir.coverUrl)
+    expect(document.querySelector('img[src$=".pdf"]')).toBeNull()
+    fireEvent.click(screen.getByRole('radio',{name:i18n.t('gamesStatic:printNoCountry')}))
+    expect(screen.getByRole('link',{name:babia.title})).toBeTruthy()
+    expect(screen.queryByRole('link',{name:mir.title})).toBeNull()
+    expect(fetchSpy).not.toHaveBeenCalled()
+    fetchSpy.mockRestore()
+    view.unmount()
+  } finally {await act(async () => {await i18n.changeLanguage('ru')})}
 })

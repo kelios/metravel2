@@ -58,6 +58,33 @@ describe('bundled native Quill anchor bridge', () => {
   })
 })
 
+describe('native editor in-place theme changes', () => {
+  it.each(['document', 'window'] as const)('keeps unsaved text, selection and undo/redo history over %s', target => {
+    const { dom, root, messages, send } = fixture()
+    try {
+      const quill = dom.window.quill
+      quill.history.clear()
+      quill.insertText(0, 'Draft ', 'user')
+      quill.history.cutoff()
+      quill.setSelection(2, 3, 'silent')
+      const before = root.innerHTML
+      const messageCount = messages.length
+      send(target, { type: 'set-theme', theme: { surfaceColor: '#222', textColor: '#eee' } })
+      expect(dom.window.quill).toBe(quill)
+      expect(root.innerHTML).toBe(before)
+      expect(quill.getSelection()).toEqual(expect.objectContaining({ index: 2, length: 3 }))
+      expect(messages).toHaveLength(messageCount)
+      const style = dom.window.document.documentElement.style
+      expect(style.getPropertyValue('--editor-surfaceColor')).toBe('#222')
+      expect(style.getPropertyValue('--editor-textColor')).toBe('#eee')
+      send(target, { type: 'undo' })
+      expect(root.textContent).not.toContain('Draft ')
+      send(target, { type: 'redo' })
+      expect(root.textContent).toContain('Draft ')
+    } finally { dom.window.close() }
+  })
+})
+
 describe('empty native anchors', () => {
   it('keeps an empty anchor id through load, a text edit, and host sync', () => {
     const html = '<p><span id="day-2"></span>Second day text</p>'
@@ -74,6 +101,70 @@ describe('empty native anchors', () => {
       expect(root.textContent).toContain('Second day text')
     } finally { dom.window.close() }
   })
+})
+
+describe('persisted empty native anchors (#4836)', () => {
+  it.each(['document', 'window'] as const)('preserves empty anchors in initial content and %s host sync', target => {
+    const html = '<p><span id="day-1"></span>First <span id="Legacy_ID">target</span></p>'
+    const { dom, root, messages, send } = fixture('default', 'ru', html)
+    try {
+      const quill = dom.window.quill
+      expect(root.querySelectorAll('#day-1')).toHaveLength(1)
+      expect(root.querySelector('#Legacy_ID')?.textContent).toBe('target')
+      quill.insertText(2, '!', {}, 'user')
+      expect(messages.some(message => message.type === 'content-change' && message.html.includes('id="day-1"'))).toBe(true)
+      quill.history.undo()
+      expect(root.querySelectorAll('#day-1')).toHaveLength(1)
+      quill.history.redo()
+      expect(root.querySelectorAll('#day-1')).toHaveLength(1)
+      send(target, { type: 'set-content', html: '<p><span id="day-2"></span>Second</p>' })
+      expect(root.querySelectorAll('#day-2')).toHaveLength(1)
+      expect(root.querySelectorAll('#day-1')).toHaveLength(0)
+      send(target, { type: 'insert-anchor', id: 'day-2' })
+      expect(root.querySelectorAll('#day-2')).toHaveLength(1)
+      expect(messages.some(message => message.type === 'anchor-insert-error')).toBe(true)
+    } finally { dom.window.close() }
+  })
+})
+
+describe('formatted and duplicate native anchors (#4836)', () => {
+  it('keeps one target for rich runs, including strong-only, and preserves existing target during paste', () => {
+    const html = '<p><span id="legacy">A<strong>B</strong>C</span> <strong><span id="only-strong">D</span></strong></p><p><span id="legacy">Repeated</span></p>'
+    const { dom, root, messages, send } = fixture('default', 'ru', html)
+    try {
+      const quill = dom.window.quill
+      expect(root.querySelectorAll('#legacy')).toHaveLength(1)
+      expect(root.querySelectorAll('#only-strong')).toHaveLength(1)
+      expect(root.querySelector('#only-strong')?.tagName).toBe('SPAN')
+      expect(root.textContent.replace(/\u200b/g, '')).toContain('ABC DRepeated')
+      expect(Array.from(root.querySelectorAll('strong')).map((node: any) => node.textContent).join('')).toBe('BD')
+      quill.clipboard.dangerouslyPasteHTML(0, '<span id="legacy">New</span> <span id="new">Unique</span>', 'user')
+      expect(root.querySelectorAll('#legacy')).toHaveLength(1)
+      expect(root.querySelectorAll('#new')).toHaveLength(1)
+      expect(root.innerHTML.indexOf('New')).toBeLessThan(root.innerHTML.indexOf('id="legacy"'))
+      expect(messages.some(message => message.type === 'content-change' && message.html.includes('id="only-strong"'))).toBe(true)
+      const saved = root.innerHTML
+      send('window', { type: 'set-content', html: saved })
+      expect(root.querySelectorAll('#legacy')).toHaveLength(1)
+      expect(root.querySelectorAll('#only-strong')).toHaveLength(1)
+      expect(root.querySelectorAll('#new')).toHaveLength(1)
+    } finally { dom.window.close() }
+  })
+})
+
+it('exports a unique native target after partial formatting of a plain anchor', () => {
+  const { dom, root, messages, send } = fixture('default', 'ru', '<p><span id="plain">ABC</span></p>')
+  try {
+    dom.window.quill.formatText(1, 1, 'bold', true, 'user')
+    const saved = messages.filter(message => message.type === 'content-change').pop()?.html
+    const parsed = new dom.window.DOMParser().parseFromString(saved, 'text/html')
+    expect(parsed.querySelectorAll('#plain')).toHaveLength(1)
+    expect(parsed.querySelector('#plain')?.tagName).toBe('SPAN')
+    expect(parsed.querySelector('strong')?.textContent).toBe('B')
+    expect(parsed.body.textContent.replace(/\u200b/g, '')).toBe('ABC')
+    send('window', { type: 'set-content', html: saved })
+    expect(root.querySelectorAll('#plain')).toHaveLength(1)
+  } finally { dom.window.close() }
 })
 
 describe('bundled native toolbar accessibility', () => {

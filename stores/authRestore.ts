@@ -8,9 +8,10 @@ import { getSessionWriteMark } from '@/utils/authTokenStore';
 import { getStorageBatch, setStorageBatch, removeStorageBatch } from '@/utils/storageBatch';
 import { ACCESS_TOKEN_STORAGE_KEY, shouldUseStoredAuthToken } from '@/utils/authPlatform';
 import { normalizeProfileName, resolveProfileFullName } from '@/utils/profileName';
-import { type beginAuthPublication, getAuthTransitionRevision, isAuthPublicationInProgress, isAuthTransitionBlocked, waitForAuthPublication, type AuthPublicationPermit } from '@/utils/authTransition';
+import { type beginAuthPublication, getAuthTransitionRevision, isAuthPublicationInProgress, isAuthTransitionBlocked, waitForAuthPublication, type AuthPublicationKind, type AuthPublicationPermit } from '@/utils/authTransition';
 import { translate as i18nT } from '@/i18n';
 import { showToast } from '@/utils/toast';
+import { mayHaveWebSession } from '@/utils/csrf';
 
 type AuthRestoreDependencies = {
     set: StoreApi<AuthStore>['setState'];
@@ -19,7 +20,7 @@ type AuthRestoreDependencies = {
     getAuthApi: () => Promise<typeof import('@/api/auth')>;
     fetchUserProfileViaCache: (userId: string, permit?: AuthPublicationPermit) => Promise<UserProfileDto | null>;
     normalizeAvatar: (raw: unknown) => string | null;
-    runAuthPublication: <T>(work: (publication: NonNullable<ReturnType<typeof beginAuthPublication>>) => Promise<T>, accepted: (result: T) => boolean, busy: () => T, reconcileFailure?: boolean) => Promise<T>;
+    runAuthPublication: <T>(work: (publication: NonNullable<ReturnType<typeof beginAuthPublication>>) => Promise<T>, accepted: (result: T) => boolean, busy: () => T, kind?: AuthPublicationKind) => Promise<T>;
 };
 
 /** One restore/coalescing lifetime per private store instance. The caller owns
@@ -27,7 +28,32 @@ type AuthRestoreDependencies = {
 export function createAuthRestore({ set, get, getAuthEpoch, getAuthApi, fetchUserProfileViaCache,
     normalizeAvatar, runAuthPublication }: AuthRestoreDependencies): AuthStore['checkAuthentication'] {
     let deferredAuthCheck: Promise<void> | undefined;
-    return () => {
+
+    /** Гость до открытия публикации: сессии взяться неоткуда и опровергать нечего. */
+    const isPlainWebGuest = () => {
+        const current = get();
+        return !mayHaveWebSession() && !isAuthTransitionBlocked() && !current.isAuthenticated && !current.userId;
+    };
+
+    /**
+     * #5435: публикация меняет revision, и транспорт отбрасывает ответы на запросы,
+     * ушедшие до неё, — публичные каталоги гостя терялись, а `/user/me/` отвечал 401 на
+     * каждой загрузке. Чистый гость в неё не входит вовсе; любое сомнение
+     * (метаданные, `csrftoken`, вход во время чтения) — прежняя полная проверка.
+     */
+    const settlePlainWebGuest = async (): Promise<boolean> => {
+        const epoch = getAuthEpoch();
+        const revision = getAuthTransitionRevision();
+        try {
+            const { userId } = await getStorageBatch(['userId']);
+            if (userId || epoch !== getAuthEpoch() || revision !== getAuthTransitionRevision() || !isPlainWebGuest()) return false;
+        } catch { return false; }
+        set({ isAuthenticated: false, userId: null, username: '', isSuperuser: false,
+            userAvatar: null, isPremium: false, authReady: true });
+        return true;
+    };
+
+    const restore = (): Promise<void> => {
         if (isAuthPublicationInProgress()) {
             // Storage/boot notifications during issuance must not check or
             // restore a half-published owner. Coalesce one follow-up check.
@@ -217,6 +243,11 @@ export function createAuthRestore({ set, get, getAuthEpoch, getAuthApi, fetchUse
                     set({ authReady: true });
                 }
             }
-        }, result => result, () => false, false).then(() => undefined);
+        }, result => result, () => false, 'verification').then(() => undefined);
+    };
+
+    return async () => {
+        if (isPlainWebGuest() && await settlePlainWebGuest()) return;
+        await restore();
     };
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { userPointDetailsStore } from './userPointDetailsStore';
 import type { QueryClient } from '@tanstack/react-query';
 
@@ -10,6 +10,7 @@ import { useSavedPointsOwnerScope } from '@/hooks/useSavedPointsCollection';
 import { captureSettingsOwnerScope, type SettingsOwnerScope } from '@/utils/settingsOwnerScope';
 
 type PointLike = { id?: unknown };
+export type BulkMenuScope = Readonly<{ isCurrent: () => boolean }>;
 type BulkIntentKind = 'edit' | 'selected' | 'all';
 type BulkIntent = Readonly<{ kind: BulkIntentKind; scope: SettingsOwnerScope; ids: readonly number[] }>;
 
@@ -26,7 +27,9 @@ export const usePointsBulkActions = ({ filteredPoints, queryClient }: Params) =>
   const [bulkColor, setBulkColorState] = useState<string | null>(null);
   const [bulkStatus, setBulkStatusState] = useState<PointStatus | null>(null);
   // Individual-point delete still owns its existing external busy state.
-  const [otherWorking, setIsBulkWorking] = useState(false);
+  const [otherWorking, setOtherWorking] = useState(false);
+  const otherWorkingRef = useRef(false);
+  const [workingEpoch, setWorkingEpoch] = useState(0);
   const [bulkWorking, setBulkWorking] = useState(false);
   const isBulkWorking = otherWorking || bulkWorking;
   const [bulkProgress, setBulkProgress] = useState<{ current: number; total: number } | null>(null);
@@ -34,26 +37,38 @@ export const usePointsBulkActions = ({ filteredPoints, queryClient }: Params) =>
   const intentRef = useRef<BulkIntent | null>(null);
   const workingRef = useRef<BulkIntent | null>(null);
   const mounted = useRef(false);
-  const committedSelection = useRef<{ scope: SettingsOwnerScope | null; ids: number[] } | null>(null);
+  const committedSelection = useRef<{ scope: SettingsOwnerScope | null; ids: number[]; visible: ReadonlySet<number> } | null>(null);
+  const visibleIds = useMemo(() => new Set(filteredPoints.map(p => Number(p?.id)).filter(Number.isFinite)), [filteredPoints]);
+  const selectionVisible = selectedIds.every(id => visibleIds.has(id));
   const committedEdit = useRef<{ intent: BulkIntent | null; color: string | null; status: PointStatus | null } | null>(null);
+  const committedMenuScope = useRef<BulkMenuScope | null>(null);
+  const setIsBulkWorking = useCallback((value: boolean) => {
+    if (otherWorkingRef.current !== value) {
+      committedMenuScope.current = null;
+      // Even a job that starts and settles within one render retires old actions.
+      setWorkingEpoch(epoch => epoch + 1);
+    }
+    otherWorkingRef.current = value;
+    setOtherWorking(value);
+  }, []);
 
   useLayoutEffect(() => {
     mounted.current = true;
-    return () => { mounted.current = false; intentRef.current = null; workingRef.current = null; };
+    return () => { mounted.current = false; intentRef.current = null; workingRef.current = null; committedMenuScope.current = null; };
   }, []);
   // Retire confirmations, selection and any local progress on every verified
   // owner/session change, including masked/ABA transitions.
   useLayoutEffect(() => {
-    intentRef.current = null; workingRef.current = null;
+    intentRef.current = null; workingRef.current = null; committedMenuScope.current = null;
     setIntent(null); setBulkWorking(false); setBulkProgress(null);
     setSelectionMode(false); setSelectedIds([]);
     setBulkColorState(null); setBulkStatusState(null);
   }, [scope]);
   useLayoutEffect(() => {
-    const committed = { scope, ids: selectedIds };
+    const committed = { scope, ids: selectedIds, visible: visibleIds };
     committedSelection.current = committed;
     return () => { if (committedSelection.current === committed) committedSelection.current = null; };
-  }, [scope, selectedIds]);
+  }, [scope, selectedIds, visibleIds]);
 
   useLayoutEffect(() => {
     const committed = { intent, color: bulkColor, status: bulkStatus };
@@ -68,15 +83,33 @@ export const usePointsBulkActions = ({ filteredPoints, queryClient }: Params) =>
   const showConfirmDeleteSelected = visibleIntent?.kind === 'selected';
   const showConfirmDeleteAll = visibleIntent?.kind === 'all';
 
+  // A menu item may run after the iOS sheet's dismiss animation. Bind it to
+  // the exact committed selection, owner session, and idle render that opened it.
+  const menuScope = useMemo((): BulkMenuScope | null => {
+    if (!scope || !selectionMode || !selectedIds.length || !selectionVisible || isBulkWorking || visibleIntent) return null;
+    const snapshot: BulkMenuScope = {
+      isCurrent: () => mounted.current && scope.isCurrent() && committedMenuScope.current === snapshot
+        && committedSelection.current?.scope === scope && committedSelection.current?.ids === selectedIds
+        && selectedIds.every(id => committedSelection.current?.visible.has(id))
+        && !otherWorkingRef.current && !workingRef.current && !intentRef.current,
+    };
+    return snapshot;
+  }, [scope, selectionMode, selectedIds, selectionVisible, isBulkWorking, visibleIntent, workingEpoch]);
+  useLayoutEffect(() => {
+    committedMenuScope.current = menuScope;
+    return () => { if (committedMenuScope.current === menuScope) committedMenuScope.current = null; };
+  }, [menuScope]);
+
   const setIntentVisibility = useCallback((kind: BulkIntentKind, visible: boolean) => {
     if (!mounted.current || !scope?.isCurrent()) return;
     if (visible) {
       // The exact committed selection is captured when the question opens.
       const committed = committedSelection.current;
       if (isBulkWorking || workingRef.current || intentRef.current
-          || !committed || committed.scope !== scope || committed.ids !== selectedIds) return;
-      if (kind !== 'all' && !selectedIds.length) return;
+          || otherWorkingRef.current || !committed || committed.scope !== scope || committed.ids !== selectedIds) return;
+      if (kind !== 'all' && (!selectedIds.length || !selectedIds.every(id => committed.visible.has(id)))) return;
       const next = { kind, scope, ids: [...selectedIds] };
+      committedMenuScope.current = null;
       intentRef.current = next;
       setIntent(next);
     } else if (intent?.kind === kind && intentRef.current === intent && !workingRef.current) {
@@ -97,28 +130,32 @@ export const usePointsBulkActions = ({ filteredPoints, queryClient }: Params) =>
 
   const selectedIdSet = useMemo(() => new Set(selectedIds), [selectedIds]);
 
-  useEffect(() => {
-    if (!selectionMode || !scope?.isCurrent() || intentRef.current) return;
-    const visible = new Set(
-      filteredPoints
-        .map((p) => Number((p as { id?: unknown })?.id))
-        .filter((id) => Number.isFinite(id))
-    );
-    setSelectedIds((prev) => prev.filter((id) => visible.has(id)));
-  }, [filteredPoints, selectionMode, scope]);
+  // Prune at commit, not in a passive effect: the iOS dismiss callback
+  // must not open a confirmation for a point the committed filter has hidden.
+  useLayoutEffect(() => {
+    if (!selectionMode || !scope?.isCurrent() || selectionVisible || workingRef.current || intentRef.current?.kind === 'all') return;
+    committedMenuScope.current = null;
+    if (intentRef.current) { intentRef.current = null; setIntent(null); }
+    setSelectedIds(prev => prev.every(id => visibleIds.has(id)) ? prev : prev.filter(id => visibleIds.has(id)));
+  }, [visibleIds, selectionMode, scope, selectionVisible]);
 
   const toggleSelect = useCallback((point: PointLike) => {
     if (!scope?.isCurrent() || intentRef.current || workingRef.current) return;
     const id = Number(point?.id);
-    if (!Number.isFinite(id)) return;
+    if (!Number.isFinite(id) || !committedSelection.current?.visible.has(id)) return;
+    committedMenuScope.current = null;
     setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   }, [scope]);
 
   const clearSelection = useCallback(() => {
-    if (scope?.isCurrent() && !intentRef.current && !workingRef.current) setSelectedIds([]);
+    if (scope?.isCurrent() && !intentRef.current && !workingRef.current) {
+      committedMenuScope.current = null;
+      setSelectedIds([]);
+    }
   }, [scope]);
 
   const resetSelection = useCallback(() => {
+    committedMenuScope.current = null;
     setSelectionMode(false);
     setSelectedIds([]);
     setBulkColorState(null);
@@ -134,13 +171,16 @@ export const usePointsBulkActions = ({ filteredPoints, queryClient }: Params) =>
 
   const startSelectionMode = useCallback(() => {
     if (!scope?.isCurrent() || intentRef.current || workingRef.current) return;
+    committedMenuScope.current = null;
     setSelectionMode(true);
     setSelectedIds([]);
   }, [scope]);
 
   const performIntent = useCallback(async (kind: BulkIntentKind, operation: (captured: SettingsOwnerScope, ids: number[]) => Promise<void>) => {
     if (!intent || intent.kind !== kind || intent.scope !== scope || !scope?.isCurrent()
-      || intentRef.current !== intent || workingRef.current || otherWorking || !mounted.current) return;
+      || intentRef.current !== intent || workingRef.current || otherWorking || otherWorkingRef.current || !mounted.current
+      || (kind !== 'all' && !intent.ids.every(id => committedSelection.current?.visible.has(id)))) return;
+    committedMenuScope.current = null;
     workingRef.current = intent;
     const captured = captureSettingsOwnerScope(owner, () => mounted.current && intent.scope.isCurrent()
       && intentRef.current === intent && workingRef.current === intent);
@@ -243,6 +283,7 @@ export const usePointsBulkActions = ({ filteredPoints, queryClient }: Params) =>
 
   return {
     selectionMode,
+    menuScope,
     selectedIds,
     selectedIdSet,
     showBulkEdit,

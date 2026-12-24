@@ -18,8 +18,6 @@ import { translate as i18nT } from '@/i18n'
 import { webTitleRef } from '@/utils/webProps'
 import { getQuestsSidebarStyles, type QuestsSidebarStyles } from './QuestsSidebar.styles';
 import { getQuestCatalogSidebarGeometry } from './QuestsStyleMetrics';
-import QuestsVerifiedRouteFilter from './QuestsVerifiedRouteFilter';
-import { EMPTY_VERIFIED_ROUTE_FILTER, type VerifiedRouteFilter } from '@/utils/questVerifiedRoute';
 
 const EMPTY_THEMES: QuestThemeEntry[] = [];
 const isSecondaryTheme = (entry: QuestThemeEntry) => getQuestThemeDefinitionById(entry.id)?.secondary === true;
@@ -132,7 +130,7 @@ type SidebarFilterRowProps = {
     iconSize: number;
     icon: NavigationIconName;
     label: string;
-    count: number;
+    count?: number;
     active: boolean;
     onPress: () => void;
     accessibilityLabel: string;
@@ -174,11 +172,11 @@ function SidebarFilterRow({
                     {label}
                 </Text>
             </View>
-            <View style={[styles.cityItemCount, active && styles.cityItemCountActive]}>
+            {count !== undefined && <View style={[styles.cityItemCount, active && styles.cityItemCountActive]}>
                 <Text style={[styles.cityItemCountText, active && styles.cityItemCountTextActive]}>
                     {count}
                 </Text>
-            </View>
+            </View>}
         </Pressable>
     );
 }
@@ -218,15 +216,14 @@ type QuestsSidebarProps = {
     collapsedCountryCodes: Record<string, boolean>;
     citiesByCountry: CountryGroup[];
     cityQuestCountById: Record<string, number>;
+    /** Verified route counts have no authority while the live projection is unavailable. */
+    countsAvailable?: boolean;
     spacingMd: number;
     onSelectCity: (id: string) => void;
     onSetViewMode: (mode: 'list' | 'map') => void;
     onToggleCountryGroup: (code: string) => void;
     onToggleAllCountryGroups: () => void;
     onCloseDrawer?: () => void;
-    /** Confirmed length and obstacles. Unknown values stay out of an active chip. */
-    routeFilter?: VerifiedRouteFilter;
-    onRouteFilterChange?: (next: VerifiedRouteFilter) => void;
     facetsSlot?: React.ReactNode;
 };
 
@@ -251,14 +248,13 @@ function QuestsSidebar({
     collapsedCountryCodes,
     citiesByCountry,
     cityQuestCountById,
+    countsAvailable = true,
     spacingMd,
     onSelectCity,
     onSetViewMode,
     onToggleCountryGroup,
     onToggleAllCountryGroups,
     onCloseDrawer,
-    routeFilter = EMPTY_VERIFIED_ROUTE_FILTER,
-    onRouteFilterChange,
     facetsSlot,
 }: QuestsSidebarProps) {
     const styles = useMemo(() => getQuestsSidebarStyles(colors, screenWidth), [colors, screenWidth]);
@@ -275,6 +271,8 @@ function QuestsSidebar({
     const isBikeSelected = isSliceSelected(bikeFilterId);
     const reviewedQuestCount = cityQuestCountById[REVIEWED_FILTER_ID] || 0;
     const isReviewedSelected = isSliceSelected(REVIEWED_FILTER_ID);
+    const countLabel = (count: number) => countsAvailable ? pluralizeQuest(count) : i18nT('quests:routeProof.countsPending');
+    const countValue = (count: number) => countsAvailable ? count : undefined;
     const completedQuestCount = cityQuestCountById[COMPLETED_FILTER_ID] || 0;
     const completedByOthersQuestCount = cityQuestCountById[COMPLETED_BY_OTHERS_FILTER_ID] || 0;
     const uncompletedQuestCount = cityQuestCountById[UNCOMPLETED_FILTER_ID] || 0;
@@ -298,10 +296,10 @@ function QuestsSidebar({
                 iconSize={iconSize}
                 icon={entry.icon}
                 label={entry.label}
-                count={count}
+                count={countValue(count)}
                 active={isSliceSelected(entry.selectionId)}
                 onPress={() => onSelectCity(entry.selectionId)}
-                accessibilityLabel={i18nT('quests:screens.tabs.QuestsSidebar.themeA11y', { value1: entry.label, value2: pluralizeQuest(count) })}
+                accessibilityLabel={i18nT('quests:screens.tabs.QuestsSidebar.themeA11y', { value1: entry.label, value2: countLabel(count) })}
                 testID={`quests-sidebar-theme-${entry.id}`}
             />
         );
@@ -310,7 +308,7 @@ function QuestsSidebar({
     const mapActionLabel = viewMode === 'map' ? i18nT('quests:screens.tabs.QuestsSidebar.pokazat_kvesty_spiskom_0029a3b3') : i18nT('quests:screens.tabs.QuestsSidebar.pokazat_kvesty_na_karte_d06a6df4');
     const toggleAllLabel = areAllCountryGroupsCollapsed ? i18nT('quests:screens.tabs.QuestsSidebar.razvernut_vse_strany_58a7fc2c') : i18nT('quests:screens.tabs.QuestsSidebar.svernut_vse_strany_ee35b08d');
     const nearbyQuestCount = cityQuestCountById[nearbyId];
-    const nearbyAccessibilityLabel = typeof nearbyQuestCount === 'number'
+    const nearbyAccessibilityLabel = countsAvailable && typeof nearbyQuestCount === 'number'
         ? i18nT('quests:screens.tabs.QuestsSidebar.ryadom_so_mnoy_value1_3b987cd8', { value1: pluralizeQuest(nearbyQuestCount) })
         : i18nT('quests:screens.tabs.QuestsSidebar.ryadom_so_mnoy_28d9b150');
     const title = i18nT('quests:screens.tabs.QuestsSidebar.priklyucheniya_32619ed3');
@@ -371,10 +369,10 @@ function QuestsSidebar({
                         icon="smile"
                         label={i18nT('quests:screens.tabs.QuestsSidebar.dlya_detey_1655148c')}
                         active={isKidsSelected}
-                        disabled={!isKidsSelected && cityQuestCountById[kidsFilterId] === 0}
+                        disabled={!isKidsSelected && countsAvailable && cityQuestCountById[kidsFilterId] === 0}
                         onPress={() => onSelectCity(kidsFilterId)}
-                        accessibilityLabel={i18nT('quests:screens.tabs.QuestsSidebar.kvesty_dlya_detey_value1_29205187', { value1: pluralizeQuest(cityQuestCountById[kidsFilterId] || 0) })}
-                        accessibilityState={{ selected: isKidsSelected, disabled: !isKidsSelected && cityQuestCountById[kidsFilterId] === 0 }}
+                        accessibilityLabel={i18nT('quests:screens.tabs.QuestsSidebar.kvesty_dlya_detey_value1_29205187', { value1: countLabel(cityQuestCountById[kidsFilterId] || 0) })}
+                        accessibilityState={{ selected: isKidsSelected, disabled: !isKidsSelected && countsAvailable && cityQuestCountById[kidsFilterId] === 0 }}
                         testID="quests-sidebar-kids-button"
                     />
                     <SidebarActionButton
@@ -384,10 +382,10 @@ function QuestsSidebar({
                         icon="bike"
                         label={i18nT('quests:screens.tabs.QuestsSidebar.veloLabel')}
                         active={isBikeSelected}
-                        disabled={!isBikeSelected && cityQuestCountById[bikeFilterId] === 0}
+                        disabled={!isBikeSelected && countsAvailable && cityQuestCountById[bikeFilterId] === 0}
                         onPress={() => onSelectCity(bikeFilterId)}
-                        accessibilityLabel={i18nT('quests:screens.tabs.QuestsSidebar.veloA11y', { value1: pluralizeQuest(cityQuestCountById[bikeFilterId] || 0) })}
-                        accessibilityState={{ selected: isBikeSelected, disabled: !isBikeSelected && cityQuestCountById[bikeFilterId] === 0 }}
+                        accessibilityLabel={i18nT('quests:screens.tabs.QuestsSidebar.veloA11y', { value1: countLabel(cityQuestCountById[bikeFilterId] || 0) })}
+                        accessibilityState={{ selected: isBikeSelected, disabled: !isBikeSelected && countsAvailable && cityQuestCountById[bikeFilterId] === 0 }}
                         testID="quests-sidebar-bike-button"
                         labelAlign="end"
                     />
@@ -413,7 +411,6 @@ function QuestsSidebar({
                 showsVerticalScrollIndicator
                 testID="quests-sidebar-scroll"
             >
-                <QuestsVerifiedRouteFilter filter={routeFilter} onChange={onRouteFilterChange} />
                 {facetsSlot}
                 {(reviewedQuestCount > 0 || isReviewedSelected) && (
                     <SidebarFilterRow
@@ -422,10 +419,10 @@ function QuestsSidebar({
                         iconSize={iconSize}
                         icon="message-circle"
                         label={i18nT('quests:screens.tabs.QuestsSidebar.reviewedLabel')}
-                        count={reviewedQuestCount}
+                        count={countValue(reviewedQuestCount)}
                         active={isReviewedSelected}
                         onPress={() => onSelectCity(REVIEWED_FILTER_ID)}
-                        accessibilityLabel={i18nT('quests:screens.tabs.QuestsSidebar.reviewedA11y', { value1: pluralizeQuest(reviewedQuestCount) })}
+                        accessibilityLabel={i18nT('quests:screens.tabs.QuestsSidebar.reviewedA11y', { value1: countLabel(reviewedQuestCount) })}
                         testID="quests-sidebar-reviewed-button"
                     />
                 )}
@@ -436,10 +433,10 @@ function QuestsSidebar({
                         iconSize={iconSize}
                         icon="check-circle"
                         label={i18nT('quests:screens.tabs.QuestsSidebar.completedLabel')}
-                        count={completedQuestCount}
+                        count={countValue(completedQuestCount)}
                         active={isCompletedSelected}
                         onPress={() => onSelectCity(COMPLETED_FILTER_ID)}
-                        accessibilityLabel={i18nT('quests:screens.tabs.QuestsSidebar.completedA11y', { value1: pluralizeQuest(completedQuestCount) })}
+                        accessibilityLabel={i18nT('quests:screens.tabs.QuestsSidebar.completedA11y', { value1: countLabel(completedQuestCount) })}
                         testID="quests-sidebar-completed-button"
                     />
                 )}
@@ -450,10 +447,10 @@ function QuestsSidebar({
                         iconSize={iconSize}
                         icon="users"
                         label={i18nT('quests:screens.tabs.QuestsSidebar.completedByOthersLabel')}
-                        count={completedByOthersQuestCount}
+                        count={countValue(completedByOthersQuestCount)}
                         active={isCompletedByOthersSelected}
                         onPress={() => onSelectCity(COMPLETED_BY_OTHERS_FILTER_ID)}
-                        accessibilityLabel={i18nT('quests:screens.tabs.QuestsSidebar.completedByOthersA11y', { value1: pluralizeQuest(completedByOthersQuestCount) })}
+                        accessibilityLabel={i18nT('quests:screens.tabs.QuestsSidebar.completedByOthersA11y', { value1: countLabel(completedByOthersQuestCount) })}
                         testID="quests-sidebar-completed-by-others-button"
                     />
                 )}
@@ -464,10 +461,10 @@ function QuestsSidebar({
                         iconSize={iconSize}
                         icon="circle"
                         label={i18nT('quests:screens.tabs.QuestsSidebar.uncompletedLabel')}
-                        count={uncompletedQuestCount}
+                        count={countValue(uncompletedQuestCount)}
                         active={isUncompletedSelected}
                         onPress={() => onSelectCity(UNCOMPLETED_FILTER_ID)}
-                        accessibilityLabel={i18nT('quests:screens.tabs.QuestsSidebar.uncompletedA11y', { value1: pluralizeQuest(uncompletedQuestCount) })}
+                        accessibilityLabel={i18nT('quests:screens.tabs.QuestsSidebar.uncompletedA11y', { value1: countLabel(uncompletedQuestCount) })}
                         testID="quests-sidebar-uncompleted-button"
                     />
                 )}
@@ -500,7 +497,7 @@ function QuestsSidebar({
                     {citiesByCountry.map((group) => {
                         const isCollapsed = collapsedCountryCodes[group.code] ?? true;
                         const countryQuestCount = countQuestCountry(group, cityQuestCountById);
-                        const countryQuestLabel = pluralizeQuest(countryQuestCount);
+                        const countryQuestLabel = countLabel(countryQuestCount);
                         const countrySelectionId = toCountrySelectionId(group.code);
                         const isCountrySelected = selectedCityId === countrySelectionId;
                         // Строка страны только раскрывает и сворачивает; обзор страны — первым пунктом
@@ -537,7 +534,7 @@ function QuestsSidebar({
                                         {showActiveMarker && (
                                             <View style={styles.countryActiveDot} testID={`quests-country-active-${group.code}`} />
                                         )}
-                                        <Text style={styles.countryCount}>{countryQuestLabel}</Text>
+                                        {countsAvailable && <Text style={styles.countryCount}>{countryQuestLabel}</Text>}
                                         <Feather
                                             name={isCollapsed ? 'chevron-right' : 'chevron-down'}
                                             size={16}
@@ -551,7 +548,7 @@ function QuestsSidebar({
                                         colors={colors}
                                         iconSize={iconSize}
                                         label={i18nT('quests:screens.tabs.QuestsSidebar.countryAllQuests')}
-                                        count={countryQuestCount}
+                                        count={countValue(countryQuestCount)}
                                         active={isCountrySelected}
                                         icon="globe"
                                         accessibilityLabel={i18nT('quests:screens.tabs.QuestsSidebar.countryLandingA11y', { value1: group.name || group.code, value2: countryQuestLabel })}
@@ -569,10 +566,10 @@ function QuestsSidebar({
                                             colors={colors}
                                             iconSize={iconSize}
                                             label={city.name}
-                                            count={count}
+                                            count={countValue(count)}
                                             active={isActive}
                                             icon={isActive ? 'compass' : 'map-pin'}
-                                            accessibilityLabel={`${city.name}, ${pluralizeQuest(count)}`}
+                                            accessibilityLabel={`${city.name}, ${countLabel(count)}`}
                                             onPress={() => onSelectCity(city.id)}
                                         />
                                     );

@@ -1,0 +1,39 @@
+{
+  "schema": "reviewed-stable-numeric-unpublished-assignments-v1",
+  "task": 5353,
+  "accepted_base_sha": "4cbe7c1191e2df8f98c76ea65887ea36803acd1c",
+  "accepted_base_policy_sha256": "2a9e73067861a111b3caaed8202744a6bbab593f4fbea1b2f590fb12348712b0",
+  "accepted_base_reference_sha256": "02f3bbc3f3173f627f2663e2d670f9b2480420b985035e8b0802c0f6c3ca324f",
+  "recovery_reference_sha256": "fbc3d42b2d47f7a1fa1e21541d1c523c0902e0cf0d1bbb2671efc5c692d482e8",
+  "registry_read_sha256": "324001d0e5a992114383de94a51df62d7e5a88f68b20853b6c3edf86a1a3a9dc",
+  "registry_server_backend_sha": "fe1d2d136cd354cc8bb757cfa283e9d6523c0740",
+  "registry_publication_helper_sha256": "17cce5c9b9a7cb7681a1293a98ffd5585dd4ea3b4eccc1dd2d199ddd04fc28ee",
+  "registry_observed_at": "2026-12-24T15:37:31Z",
+  "registry_accepted_receipt_sha256": "c383b5739447ff40f8aceff78e205c63003c559b5d9a427d7c1d646caf4299c5",
+  "skipped_newest_first": [
+    {
+      "sha": "9bd5fb77060d5dc5fd3bd4c2c059b74c8a29a9ad",
+      "bound": true,
+      "policy_sha256": "ce355ebef1e511f8ac42e8f588f4ed6232b30dc4cf9a741bcdb59ebf2914a9ae",
+      "reference_sha256": "02f3bbc3f3173f627f2663e2d670f9b2480420b985035e8b0802c0f6c3ca324f",
+      "declared_tree_sha256": "b2a5a932e788f9661ee09cea3a376ee3f116d61286405c7bad0c89e78f50cc2e",
+      "actual_tree_sha256": "b2a5a932e788f9661ee09cea3a376ee3f116d61286405c7bad0c89e78f50cc2e"
+    },
+    {
+      "sha": "9446ff4117ed1006d5f1d6b48b92b1eefb03d35a",
+      "bound": true,
+      "policy_sha256": "9a0fda9f2ff5a14c1e0f8d9a767fee07248d4bccf337f9dd8a0049fee81aa863",
+      "reference_sha256": "02f3bbc3f3173f627f2663e2d670f9b2480420b985035e8b0802c0f6c3ca324f",
+      "declared_tree_sha256": "ad50a82bf6984600241429733c876d8e5b5a4fb6506fbbac2342a28dd0885e1a",
+      "actual_tree_sha256": "ad50a82bf6984600241429733c876d8e5b5a4fb6506fbbac2342a28dd0885e1a"
+    },
+    {
+      "sha": "98b3431ed272c0b7c7ab8f23408e14c950b9ec86",
+      "bound": false,
+      "policy_sha256": "2a9e73067861a111b3caaed8202744a6bbab593f4fbea1b2f590fb12348712b0",
+      "reference_sha256": "02f3bbc3f3173f627f2663e2d670f9b2480420b985035e8b0802c0f6c3ca324f",
+      "declared_tree_sha256": "30e7db87eec5ff9f7339e6ffec7435d3134fbb3df9e1835eed83225520168905",
+      "actual_tree_sha256": "23cb9fdf6ae3c801f78a67ab4205bfda0c697a55a6c5d0090d0cdd447c061c28"
+    }
+  ]
+}

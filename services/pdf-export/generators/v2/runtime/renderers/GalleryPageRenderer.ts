@@ -4,9 +4,9 @@ import {pickBestRowPartition} from './justifiedGalleryPartition'
 import {fitPolaroidImageHeightMm, polaroidCaptionBlockMm} from './polaroidPrintFit'
 import {
   gridCaptionTextMm,
-  layoutReadableCaptionPage,
   legacyCaptionGridFits,
   splitReadableCaptionPages,
+  type ReadableCaptionLayout,
 } from './captionGridFit'
 import {resolveGalleryLayoutPolicy} from '../galleryLayoutPolicy'
 import { calculateOptimalColumns } from '@/types/pdf-gallery'
@@ -31,6 +31,14 @@ const PAGE_WIDTH_MM = 210
 // Блок подписи под фото: текст (2 строки 7.5pt) + отступ до фото
 const CAPTION_BLOCK_MM = 8
 const CAPTION_GAP_MM = 1.6
+const MIN_POLAROID_IMAGE_MM = 24
+
+type GalleryPagePlan = {
+  photos: GalleryPagePhoto[]
+  fullCaptions: boolean
+  readableLayout?: ReadableCaptionLayout<GalleryPagePhoto>
+  polaroidColumnsOverride?: number
+}
 
 export interface RuntimeGalleryPortionContext {
   startIndex: number
@@ -41,7 +49,6 @@ export interface RuntimeGalleryPortionContext {
 export class RuntimeGalleryRenderer {
   private imageAspects: Map<string, number> = new Map()
   private portionContext?: RuntimeGalleryPortionContext
-  private captionGridExpanded = false
 
   constructor(private ctx: RuntimeRenderContext) {}
 
@@ -102,9 +109,9 @@ export class RuntimeGalleryRenderer {
       contentWidthMm,
       contentHeightMm: availableContentHeightMm,
       gapMm,
+      configuredColumns,
+      twoPerPageLayout,
     })
-
-    this.captionGridExpanded = plans.some((plan) => plan.fullCaptions)
     const totalPhotos = portionContext?.totalPhotos ?? photos.length
     const useFramedGrid = layout === 'collage' || layout === 'polaroid'
 
@@ -200,6 +207,7 @@ export class RuntimeGalleryRenderer {
             contentWidthMm,
             globalStartIndex,
             showCaptions,
+            polaroidColumnsOverride: plan.polaroidColumnsOverride,
           })
         : this.renderJustifiedBody({
             pagePhotos,
@@ -209,6 +217,7 @@ export class RuntimeGalleryRenderer {
             globalStartIndex,
             showCaptions,
             fullCaptions: plan.fullCaptions,
+            readableLayout: plan.readableLayout,
           })
 
       return `
@@ -240,12 +249,11 @@ export class RuntimeGalleryRenderer {
     globalStartIndex: number
     showCaptions: boolean
     fullCaptions?: boolean
+    readableLayout?: ReadableCaptionLayout<GalleryPagePhoto>
   }): string {
-    const { pagePhotos, contentWidthMm, contentHeightMm, gapMm, globalStartIndex, showCaptions, fullCaptions } = params
-    const readable = fullCaptions
-      ? layoutReadableCaptionPage(pagePhotos, contentWidthMm, contentHeightMm, gapMm)
-      : null
-    const { rows, rowHeights } = readable ?? pickBestRowPartition(
+    const { pagePhotos, contentWidthMm, contentHeightMm, gapMm, globalStartIndex, showCaptions, fullCaptions, readableLayout } = params
+    if (fullCaptions && !readableLayout) throw new Error('PDF_GALLERY_CAPTION_PLAN_MISSING')
+    const { rows, rowHeights } = readableLayout ?? pickBestRowPartition(
       pagePhotos,
       contentWidthMm,
       contentHeightMm,
@@ -262,7 +270,8 @@ export class RuntimeGalleryRenderer {
           .map((photo) => {
             const globalIndex = globalStartIndex + photoOffset
             photoOffset += 1
-            return this.renderJustifiedPhoto(photo, photo.aspect * rowHeightMm, rowHeightMm, globalIndex, showCaptions, fullCaptions)
+            return this.renderJustifiedPhoto(photo, photo.aspect * rowHeightMm, rowHeightMm, globalIndex, showCaptions, fullCaptions,
+              readableLayout?.fullWidthCaption ? contentWidthMm : undefined)
           })
           .join('')
         const marginBottom = rowIndex === rows.length - 1 ? 0 : gapMm
@@ -297,13 +306,14 @@ export class RuntimeGalleryRenderer {
     globalIndex: number,
     showCaptions: boolean,
     fullCaptions?: boolean,
+    fullCaptionWidthMm?: number,
   ): string {
     const { colors } = this.ctx.theme
     const borderRadiusValue = this.increaseBorderRadius(this.ctx.theme.blocks.borderRadius, 2)
     const caption = showCaptions ? photo.caption : undefined
     const fullCaptionHtml = caption && fullCaptions && !this.portionContext ? `
         <figcaption class="gallery-caption-full" style="
-          min-height: ${gridCaptionTextMm(caption, widthMm).toFixed(2)}mm;
+          min-height: ${gridCaptionTextMm(caption, fullCaptionWidthMm ?? widthMm).toFixed(2)}mm;
           margin-top: ${CAPTION_GAP_MM}mm;
           overflow: visible;
           overflow-wrap: anywhere;
@@ -329,10 +339,10 @@ export class RuntimeGalleryRenderer {
       : '')
 
     return `
-      <figure class="gallery-photo-frame" style="margin: 0; width: ${widthMm.toFixed(2)}mm; flex: 0 0 auto; min-width: 0;${this.portionContext ? ' position: relative;' : ''}">${this.portionContext && this.ctx.settings?.captionPosition === 'top' ? `\n        ${captionHtml}` : ''}
+      <figure class="gallery-photo-frame" style="margin: 0; width: ${(fullCaptionWidthMm ?? widthMm).toFixed(2)}mm; flex: 0 0 auto; min-width: 0;${this.portionContext ? ' position: relative;' : ''}">${this.portionContext && this.ctx.settings?.captionPosition === 'top' ? `\n        ${captionHtml}` : ''}
         <div style="
           position: relative;
-          width: 100%;
+          width: ${fullCaptionWidthMm === undefined ? '100%' : `${widthMm.toFixed(2)}mm; margin: 0 auto`};
           height: ${heightMm.toFixed(2)}mm;
           border-radius: ${borderRadiusValue};
           overflow: hidden;
@@ -405,6 +415,7 @@ export class RuntimeGalleryRenderer {
     contentWidthMm: number
     globalStartIndex: number
     showCaptions: boolean
+    polaroidColumnsOverride?: number
   }): string {
     const {
       pagePhotos,
@@ -417,23 +428,15 @@ export class RuntimeGalleryRenderer {
       contentWidthMm,
       globalStartIndex,
       showCaptions,
+      polaroidColumnsOverride,
     } = params
     const { colors } = this.ctx.theme
 
-    const defaultColumns = calculateOptimalColumns(pagePhotos.length, layout)
     const isTwoPerPage = photosPerPage === 2 && pagePhotos.length === 2
-    const printDefaultColumns = layout === 'collage'
-      ? pagePhotos.length <= 1 ? 1 : 3
-      : pagePhotos.length === 1
-        ? 1
-        : isTwoPerPage && twoPerPageLayout === 'vertical'
-          ? 1
-          : pagePhotos.length === 2
-            ? 2
-            : Math.min(2, defaultColumns)
-    const columns = configuredColumns
-      ? Math.max(1, Math.min(4, configuredColumns))
-      : printDefaultColumns
+    let columns = polaroidColumnsOverride ?? this.getFramedColumns(pagePhotos.length, layout, configuredColumns, photosPerPage, twoPerPageLayout)
+    // Worker portions have already been assigned a single page. A one-photo
+    // portion can still use the full width; never silently emit a 0mm image.
+    if (this.portionContext && layout === 'polaroid' && pagePhotos.length === 1) columns = 1
     const estimatedRows = Math.max(1, Math.ceil(pagePhotos.length / Math.max(columns, 1)))
     const maxCardHeightMm = Math.max(
       72,
@@ -455,14 +458,10 @@ export class RuntimeGalleryRenderer {
               : pagePhotos.length <= 6
                 ? 110
                 : 95
-    const polaroidLabels = pagePhotos.map((photo, index) => (
-      showCaptions && photo.caption
-        ? photo.caption
-        : i18nT('export:services.pdf_export.generators.v2.runtime.renderers.GalleryPageRenderer.foto_value1_dddeabe9', { value1: globalStartIndex + index + 1 })
-    ))
+    const polaroidLabels = this.getPolaroidLabels(pagePhotos, globalStartIndex, showCaptions)
     const columnWidthMm = (contentWidthMm - gapMm * Math.max(0, columns - 1)) / Math.max(columns, 1)
     const polaroidCaptionMm = layout === 'polaroid'
-      ? polaroidCaptionBlockMm(polaroidLabels, columnWidthMm)
+      ? polaroidCaptionBlockMm(polaroidLabels, columnWidthMm) + (this.portionContext ? CAPTION_GAP_MM : 0)
       : 0
     const workerCaptionReserve = this.portionContext && (layout === 'polaroid' || showCaptions) ? CAPTION_BLOCK_MM : 0
     const fittedPolaroidHeight = layout === 'polaroid'
@@ -476,8 +475,17 @@ export class RuntimeGalleryRenderer {
           targetImageHeightMm: targetCardHeightMm,
         })
       : null
-    const cardHeightMm = fittedPolaroidHeight ?? Math.min(targetCardHeightMm, maxCardHeightMm - workerCaptionReserve)
-    const singleCardHeightMm = fittedPolaroidHeight ?? Math.min(210, availableContentHeightMm - workerCaptionReserve)
+    if (!this.portionContext && fittedPolaroidHeight !== null && fittedPolaroidHeight < MIN_POLAROID_IMAGE_MM) {
+      throw new Error('PDF_GALLERY_POLAROID_PAGE_UNFIT')
+    }
+    // Worker portions retain their immutable source/occurrence boundaries. If
+    // this candidate is too dense, emit a positive frame and full caption so
+    // the existing physical overflow measurement can subdivide or detach it;
+    // returning a zero-height image could otherwise conceal the loss.
+    const workerFitHeight = fittedPolaroidHeight !== null && this.portionContext
+      ? Math.max(MIN_POLAROID_IMAGE_MM, fittedPolaroidHeight) : fittedPolaroidHeight
+    const cardHeightMm = workerFitHeight ?? Math.min(targetCardHeightMm, maxCardHeightMm - workerCaptionReserve)
+    const singleCardHeightMm = workerFitHeight ?? Math.min(210, availableContentHeightMm - workerCaptionReserve)
     const imageHeight = `${cardHeightMm}mm`
     const singleImageHeight = `${singleCardHeightMm}mm`
 
@@ -534,7 +542,7 @@ export class RuntimeGalleryRenderer {
             align-items: center;
             justify-content: center;
             min-width: 0;
-            overflow: hidden;
+            overflow: visible;
             font-size: 8pt;
             line-height: 1.35;
             text-align: center;
@@ -594,6 +602,31 @@ export class RuntimeGalleryRenderer {
     return `<div style="${gridContainerStyle}">${itemsHtml}</div>`
   }
 
+  private getFramedColumns(count: number, layout: GalleryLayout, configuredColumns: number | undefined, photosPerPage: number, twoPerPageLayout: string): number {
+    const defaultColumns = calculateOptimalColumns(count, layout)
+    const isTwoPerPage = photosPerPage === 2 && count === 2
+    const printDefaultColumns = layout === 'collage' ? count <= 1 ? 1 : 3
+      : count === 1 ? 1 : isTwoPerPage && twoPerPageLayout === 'vertical' ? 1
+        : count === 2 ? 2 : Math.min(2, defaultColumns)
+    return configuredColumns ? Math.max(1, Math.min(4, configuredColumns)) : printDefaultColumns
+  }
+
+  private getPolaroidLabels(photos: GalleryPagePhoto[], start: number, showCaptions: boolean): string[] {
+    return photos.map((photo, index) => showCaptions && photo.caption ? photo.caption
+      : i18nT('export:services.pdf_export.generators.v2.runtime.renderers.GalleryPageRenderer.foto_value1_dddeabe9', { value1: start + index + 1 }))
+  }
+
+  private polaroidPageFits(photos: GalleryPagePhoto[], start: number, columns: number,
+    contentWidthMm: number, contentHeightMm: number, gapMm: number, showCaptions: boolean): boolean {
+    const columnWidthMm = (contentWidthMm - gapMm * (columns - 1)) / columns
+    const captionMm = polaroidCaptionBlockMm(this.getPolaroidLabels(photos, start, showCaptions), columnWidthMm)
+    // The target aesthetic height cannot be smaller than the minimum below;
+    // actual rendering applies its existing smaller shortcut only above it.
+    return fitPolaroidImageHeightMm({ rows: Math.ceil(photos.length / columns), columns,
+      availableContentHeightMm: contentHeightMm, contentWidthMm, gapMm, captionMm,
+      targetImageHeightMm: MIN_POLAROID_IMAGE_MM }) >= MIN_POLAROID_IMAGE_MM
+  }
+
   private planCaptionAwarePages(input: {
     photos: GalleryPagePhoto[]
     layout: GalleryLayout
@@ -602,7 +635,9 @@ export class RuntimeGalleryRenderer {
     contentWidthMm: number
     contentHeightMm: number
     gapMm: number
-  }): Array<{ photos: GalleryPagePhoto[]; fullCaptions: boolean }> {
+    configuredColumns?: number
+    twoPerPageLayout: string
+  }): GalleryPagePlan[] {
     const chunks: GalleryPagePhoto[][] = []
     const pageSize = Math.max(1, input.photosPerPage)
     for (let start = 0; start < input.photos.length; start += pageSize) {
@@ -612,11 +647,40 @@ export class RuntimeGalleryRenderer {
     // A canonical segment is already one planned page. Splitting it again makes
     // the renderer disagree with the planner (#5404 stays on the full gallery).
     if (this.portionContext) return legacy
+    if (input.layout === 'polaroid') {
+      const plans: GalleryPagePlan[] = []
+      let offset = 0
+      for (const chunk of chunks) {
+        let local = 0
+        while (local < chunk.length) {
+          let fitted: GalleryPagePhoto[] | undefined
+          for (let count = 1; local + count <= chunk.length; count += 1) {
+            const candidate = chunk.slice(local, local + count)
+            const columns = this.getFramedColumns(count, 'polaroid', input.configuredColumns, input.photosPerPage, input.twoPerPageLayout)
+            if (!this.polaroidPageFits(candidate, offset + local, columns, input.contentWidthMm, input.contentHeightMm, input.gapMm, input.showCaptions)) break
+            fitted = candidate
+          }
+          if (fitted) {
+            plans.push({ photos: fitted, fullCaptions: false })
+            local += fitted.length
+          } else {
+            const single = [chunk[local]]
+            if (!this.polaroidPageFits(single, offset + local, 1, input.contentWidthMm, input.contentHeightMm, input.gapMm, input.showCaptions)) {
+              throw new Error('PDF_GALLERY_POLAROID_PAGE_UNFIT')
+            }
+            plans.push({ photos: single, fullCaptions: false, polaroidColumnsOverride: 1 })
+            local += 1
+          }
+        }
+        offset += chunk.length
+      }
+      return plans
+    }
     if (input.layout !== 'grid' || !input.showCaptions || !input.photos.some((photo) => photo.caption?.trim())) {
       return legacy
     }
     let expanded = false
-    const plans: Array<{ photos: GalleryPagePhoto[]; fullCaptions: boolean }> = []
+    const plans: GalleryPagePlan[] = []
     for (const chunk of chunks) {
       if (legacyCaptionGridFits(chunk, input.contentWidthMm, input.contentHeightMm, input.gapMm)) {
         plans.push({ photos: chunk, fullCaptions: false })
@@ -624,21 +688,22 @@ export class RuntimeGalleryRenderer {
       }
       expanded = true
       for (const page of splitReadableCaptionPages(chunk, input.contentWidthMm, input.contentHeightMm, input.gapMm)) {
-        plans.push({ photos: page.rows.flat(), fullCaptions: true })
+        plans.push({ photos: page.rows.flat(), fullCaptions: true, readableLayout: page })
       }
     }
     return expanded ? plans : legacy
   }
 
-  /** Page count for the TOC when a caption-bearing grid no longer matches the legacy chunking. */
-  captionGridPageCount(travel: TravelForBook): number | null {
+  /** Count the actual printable caption-aware plan for the TOC. */
+  captionAwareGalleryPageCount(travel: TravelForBook): number | null {
     const settings = this.ctx.settings
     const layout = settings?.galleryLayout || 'grid'
-    if (layout !== 'grid' || settings?.showCaptions === false || settings?.captionPosition === 'none') return null
+    if (layout === 'polaroid') return this.renderPages(travel, 1).length
+    // Match the existing full-gallery policy: captionPosition 'none' does not
+    // override explicitly enabled author captions in this renderer.
+    if (layout !== 'grid' || settings?.showCaptions === false) return null
     const captioned = (travel.gallery || []).some((item) => typeof item !== 'string' && !!item?.caption?.trim())
-    if (!captioned) return null
-    const pages = this.renderPages(travel, 1)
-    return this.captionGridExpanded ? pages.length : null
+    return captioned ? this.renderPages(travel, 1).length : null
   }
 
   private parseMm(value: string | undefined, fallback: number): number {

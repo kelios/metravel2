@@ -7,6 +7,10 @@ const mockCancelOperation = jest.fn();
 const mockRetryOperation = jest.fn(() => Promise.resolve());
 const mockClearOperation = jest.fn();
 const mockUseOfflineCatalog = jest.fn();
+let mockFocused = true;
+let mockOwner: string | null = null;
+let mockGeneration = 1;
+let mockMark = 1;
 const mockPrepareTravelOfflineOpen = jest.fn();
 const mockReadAvailableSpace = jest.fn(async (): Promise<number | null> => null);
 jest.mock('@/services/offline/offlineStorageSpace', () => ({
@@ -18,7 +22,7 @@ jest.mock('@/components/offline/prepareTravelOfflineOpen', () => ({
 
 jest.mock('expo-router', () => ({
   Stack: { Screen: () => null },
-  useIsFocused: () => true,
+  useIsFocused: () => mockFocused,
   useRouter: () => ({ push: mockPush }),
 }));
 
@@ -65,11 +69,11 @@ jest.mock('@/components/ui/EmptyState', () => {
   return { __esModule: true, default: MockEmptyState };
 });
 
-jest.mock('@/stores/authStore', () => ({ getAuthSessionGeneration: () => 1, useAuthStore: { getState: () => ({ userId: null, isAuthenticated: false }) } }));
-jest.mock('@/utils/authTokenStore', () => ({ getSessionWriteMark: () => 1 }));
+jest.mock('@/stores/authStore', () => ({ getAuthSessionGeneration: () => mockGeneration, useAuthStore: { getState: () => ({ userId: mockOwner, isAuthenticated: mockOwner !== null }) } }));
+jest.mock('@/utils/authTokenStore', () => ({ getSessionWriteMark: () => mockMark }));
 
 jest.mock('@/context/AuthContext', () => ({
-  useAuth: () => ({ userId: null }),
+  useAuth: () => ({ userId: mockOwner }),
 }));
 
 jest.mock('@/hooks/useOfflineCatalog', () => ({
@@ -234,7 +238,7 @@ describe('OfflineLibraryScreen operation states', () => {
       setPinned,
       remove,
       items: [
-        { key: 'quest:20', sourceId: '20', type: 'quest', route: '/quests/saved', title: 'Saved quest', status: 'ready', pinned: false, bytes: 25, savedAt: 1 },
+        { key: 'quest:20', sourceId: '20', type: 'quest', authScope: 'public', route: '/quests/saved', title: 'Saved quest', status: 'ready', pinned: false, bytes: 25, savedAt: 1 },
       ],
       summary: { packageCount: 1, bytes: 25 },
     });
@@ -254,12 +258,12 @@ describe('OfflineLibraryScreen operation states', () => {
 
     await fireEvent.press(screen.getByTestId('offline-more-quest:20'));
     await fireEvent.press(screen.getByTestId('offline-menu-pin-quest:20'));
-    expect(setPinned).toHaveBeenCalledWith('quest:20', true);
+    expect(setPinned).toHaveBeenCalledWith('quest:20', true, expect.objectContaining({ currentUserId: null, expectedManifestJson: expect.any(String), isCurrent: expect.any(Function) }));
     await fireEvent.press(screen.getByTestId('offline-more-quest:20'));
     await act(async () => {
       fireEvent.press(screen.getByTestId('offline-menu-remove-quest:20'));
     });
-    expect(remove).toHaveBeenCalledWith('quest:20');
+    expect(remove).toHaveBeenCalledWith('quest:20', expect.objectContaining({ currentUserId: null, expectedManifestJson: expect.any(String), isCurrent: expect.any(Function) }));
     } finally {
       (Platform.OS as string) = originalOS;
     }
@@ -528,5 +532,86 @@ describe('offline library storage and clearing (#4563–4565)', () => {
     expect(screen.getAllByTestId(/^offline-item-/).map(node => node.props.testID)).toEqual([
       'offline-item-map', 'offline-item-pinned', 'offline-item-big', 'offline-item-small',
     ]);
+  });
+});
+
+
+describe('offline compact menu delayed native action scope (#5346)', () => {
+  const originalOS = Platform.OS;
+  const saved = { key: 'quest:20', sourceId: '20', type: 'quest', authScope: 'user:42', route: '/quests/saved', title: 'Saved quest', status: 'ready', pinned: false, bytes: 25, savedAt: 1 };
+  const remove = jest.fn(async () => undefined);
+  const setPinned = jest.fn(async () => undefined);
+  const confirm = jest.mocked(require('@/utils/confirmAction').confirmAction);
+  const deleteMap = jest.mocked(require('@/services/offline/mapOfflineAdapter').deleteMapRegionOffline);
+  const catalog = (item = saved, operations: unknown[] = []) => mockUseOfflineCatalog.mockReturnValue({ ...baseCatalogState, items: [item], operations, remove, setPinned });
+  const drainDismiss = () => act(async () => { jest.advanceTimersByTime(450); });
+  const choose = async (action: 'pin' | 'remove', key = saved.key) => {
+    await fireEvent.press(screen.getByTestId(`offline-more-${key}`));
+    await fireEvent.press(screen.getByTestId(`offline-menu-${action}-${key}`));
+  };
+  beforeEach(() => {
+    jest.clearAllMocks(); jest.useFakeTimers(); (Platform.OS as string) = 'ios';
+    mockFocused = true; mockOwner = '42'; mockGeneration = 1; mockMark = 1; catalog();
+    mockReadAvailableSpace.mockResolvedValue(null);
+  });
+  afterEach(() => {
+    jest.useRealTimers(); (Platform.OS as string) = originalOS;
+    mockFocused = true; mockOwner = null; mockGeneration = 1; mockMark = 1;
+  });
+
+  it('executes a valid pin only once after the sheet dismisses, with the original identity and manifest', async () => {
+    await render(<OfflineLibraryScreen />);
+    await choose('pin');
+    expect(setPinned).not.toHaveBeenCalled();
+    await drainDismiss();
+    expect(setPinned).toHaveBeenCalledTimes(1);
+    expect(setPinned).toHaveBeenCalledWith(saved.key, true, expect.objectContaining({ currentUserId: '42', expectedManifestJson: JSON.stringify(saved), isCurrent: expect.any(Function) }));
+    await drainDismiss();
+    expect(setPinned).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['different owner', 'same owner ABA', 'token write', 'focus ABA', 'replaced manifest', 'active operation'] as const)('rejects a delayed pin after %s', async mutation => {
+    const view = await render(<OfflineLibraryScreen />);
+    await choose('pin');
+    if (mutation === 'different owner') { mockOwner = '7'; catalog({...saved, authScope:'user:7'}); await view.rerender(<OfflineLibraryScreen />); }
+    if (mutation === 'same owner ABA') mockGeneration++;
+    if (mutation === 'token write') mockMark++;
+    if (mutation === 'focus ABA') { mockFocused = false; await view.rerender(<OfflineLibraryScreen />); mockFocused = true; await view.rerender(<OfflineLibraryScreen />); }
+    if (mutation === 'replaced manifest') { catalog({...saved, pinned:true}); await view.rerender(<OfflineLibraryScreen />); }
+    if (mutation === 'active operation') { catalog(saved, [{ key:saved.key, type:'quest', route:saved.route, title:saved.title, status:'downloading', done:1,total:2 }]); await view.rerender(<OfflineLibraryScreen />); }
+    await drainDismiss();
+    expect(setPinned).not.toHaveBeenCalled();
+    expect(remove).not.toHaveBeenCalled();
+    expect(confirm).not.toHaveBeenCalled();
+  });
+
+  it('retires an open menu when a fresh package replaces the manifest before choosing an action', async () => {
+    const view = await render(<OfflineLibraryScreen />);
+    await fireEvent.press(screen.getByTestId(`offline-more-${saved.key}`));
+    expect(screen.getByTestId(`offline-menu-remove-${saved.key}`)).toBeTruthy();
+    catalog({...saved, savedAt:2}); await view.rerender(<OfflineLibraryScreen />);
+    expect(screen.queryByTestId(`offline-menu-remove-${saved.key}`)).toBeNull();
+  });
+
+  it.each(['owner ABA','replaced map','active operation','focus loss','cancel','current'] as const)('rechecks map remove authorization after confirmation: %s', async mutation => {
+    const item = {...saved, key:'map-region:30', type:'map-region', sourceId:'30', authScope:'public'};
+    catalog(item);
+    let resolve!: (value: boolean) => void;
+    confirm.mockReturnValueOnce(new Promise<boolean>(r => { resolve = r; }));
+    const view = await render(<OfflineLibraryScreen />);
+    await choose('remove',item.key);
+    expect(confirm).not.toHaveBeenCalled();
+    await drainDismiss();
+    expect(confirm).toHaveBeenCalledTimes(1);
+    if (mutation === 'owner ABA') mockGeneration++;
+    if (mutation === 'replaced map') { catalog({...item, savedAt:2}); await view.rerender(<OfflineLibraryScreen />); }
+    if (mutation === 'active operation') { catalog(item, [{key:item.key,type:item.type,route:item.route,title:item.title,status:'downloading',done:1,total:2}]); await view.rerender(<OfflineLibraryScreen />); }
+    if (mutation === 'focus loss') { mockFocused = false; await view.rerender(<OfflineLibraryScreen />); }
+    await act(async () => { resolve(mutation !== 'cancel'); });
+    if (mutation === 'current') expect(deleteMap).toHaveBeenCalledWith('30', expect.objectContaining({ currentUserId:'42', expectedManifestJson:JSON.stringify(item) }));
+    else expect(deleteMap).not.toHaveBeenCalled();
+    expect(remove).not.toHaveBeenCalled();
+    await drainDismiss();
+    expect(deleteMap).toHaveBeenCalledTimes(mutation === 'current' ? 1 : 0);
   });
 });

@@ -3,6 +3,7 @@
 
 import { apiClient, ApiError } from '@/api/client';
 import { isAbortError } from '@/api/travelQueryShared';
+import { isAuthTransitionAbort } from '@/utils/authTransition';
 import { devError } from '@/utils/logger';
 import { useAuthStore } from '@/stores/authStore';
 import { translate as i18nT } from '@/i18n';
@@ -78,6 +79,7 @@ export const getUserTravelRating = async (travelId: number): Promise<number | nu
 
         return null;
     } catch (error: unknown) {
+        if (isAuthTransitionAbort(error)) throw error;
         // Abort/401/403/404 are expected here and should resolve to "no user rating"
         // without noisy console logging.
         if (isAbortError(error)) {

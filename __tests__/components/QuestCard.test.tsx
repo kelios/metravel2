@@ -9,6 +9,7 @@ import type { TestInstance } from 'test-renderer';
 import QuestCard from '@/screens/tabs/QuestCard';
 import { createTestQueryClient } from '@/__tests__/helpers/testQueryClient';
 import { IMAGE_WIDTHS } from '@/constants/imageContract';
+import { i18n } from '@/i18n';
 import type { QuestMeta } from '@/utils/questAdapters';
 
 const mockPush = jest.fn();
@@ -128,6 +129,29 @@ describe('QuestCard', () => {
             expect(getByTestId('quest-reviews-modal')).toBeTruthy();
             expect(mockPush).not.toHaveBeenCalled();
         });
+    });
+
+    it.each([
+        ['ru', 'Пешком', 'Длина маршрута: не проверено'],
+        ['be', 'Пешшу', 'Даўжыня маршруту: не праверана'],
+        ['uk', 'Пішки', 'Довжина маршруту: не перевірено'],
+        ['pl', 'Pieszo', 'Długość trasy: nie sprawdzono'],
+        ['en', 'On foot', 'Route length: not verified'],
+    ] as const)('shows mode and explicitly unknown route length without inventing distance (%s)', async (locale, mode, unknownLength) => {
+        await i18n.changeLanguage(locale);
+        try {
+            const screen = await renderWithQueryClient(<QuestCard styles={styles} cardWidth={340} cityId="krakow"
+                quest={makeQuest({ verifiedRoute: {
+                    distance_m: null, mode: 'walk', source_kind: 'survey', checked_on: '2026-12-01',
+                    scope: 'full_numbered_route', route_revision: '2', stairs: true, steep_slope: null, step_free: null,
+                } })} />);
+            const facts = within(screen.getByTestId('quest-card-route-proof-krakow-dragon'));
+            expect(facts.getByText(mode)).toBeTruthy();
+            expect(facts.getByText(unknownLength)).toBeTruthy();
+            expect(facts.queryByText(/(?:0|~|≈)\s*(?:km|км|m|м)\b/i)).toBeNull();
+        } finally {
+            await i18n.changeLanguage('ru');
+        }
     });
 
     it('renders mobile quest media with a sharp cover and no zero-completions badge', async () => {

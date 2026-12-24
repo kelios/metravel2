@@ -377,6 +377,20 @@ describe('authStore', () => {
       expect(useAuthStore.getState().userAvatar).toBeNull();
     });
 
+    it.each([null, undefined, ' Null ', 'Undefined', ' https://img/avatar.jpg ', '/uploads/avatar.jpg', 'uploads/avatar.jpg'])('normalizes the same raw avatar at boot and profile verification: %s', async (avatar) => {
+      getSecureItem.mockResolvedValue('tok');
+      fetchAuthSessionIdentityApi.mockResolvedValue('1');
+      getStorageBatch.mockResolvedValue({ userId: '1', userName: 'X', isSuperuser: 'false', userAvatar: avatar });
+      fetchUserProfile.mockResolvedValue({ avatar });
+      await act(async () => {
+        await useAuthStore.getState().checkAuthentication();
+        await flushPromises();
+      });
+      const { normalizeAvatarUrl } = jest.requireActual<typeof import('@/utils/mediaUrl')>('@/utils/mediaUrl');
+      const expected = normalizeAvatarUrl(avatar) || null;
+      expect(useAuthStore.getState()).toMatchObject({ isAuthenticated: true, userId: '1', userAvatar: expected });
+    });
+
     it('handles storage errors gracefully', async () => {
       const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
       (showToast as jest.Mock).mockClear();
@@ -1208,6 +1222,7 @@ test.each([null, '2'] as const)('#5357 web no metadata: actual private principal
   const { isAuthTransitionBlocked } = require('@/utils/authTransition') as typeof import('@/utils/authTransition');
   const { catalogMarkerViewerKey, PENDING_MARKER_VIEWER } = require('@/hooks/map/useCatalogMarkerViewer') as typeof import('@/hooks/map/useCatalogMarkerViewer');
   Object.defineProperty(Platform, 'OS', { configurable: true, value: 'web' });
+  document.cookie = 'csrftoken=fixture; path=/';
   getStorageBatch.mockResolvedValue({});
   fetchAuthSessionIdentityApi.mockResolvedValue(actual);
   await useAuthStore.getState().checkAuthentication();
@@ -1216,4 +1231,98 @@ test.each([null, '2'] as const)('#5357 web no metadata: actual private principal
   expect(useAuthStore.getState()).toMatchObject({ authReady:true, isAuthenticated:false, userId:null });
   expect(isAuthTransitionBlocked()).toBe(actual !== null);
   expect(catalogMarkerViewerKey()).toBe(actual === null ? 'guest' : PENDING_MARKER_VIEWER);
+});
+
+describe('#5435 web guest without any session evidence', () => {
+  const { beginAuthPublication, getAuthTransitionRevision, holdAuthCredentialWrite, isAuthTransitionBlocked } =
+    require('@/utils/authTransition') as typeof import('@/utils/authTransition');
+  const dropCsrf = () => { document.cookie = 'csrftoken=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT'; };
+
+  beforeEach(() => {
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: 'web' });
+    dropCsrf();
+    getStorageBatch.mockResolvedValue({});
+    fetchAuthSessionIdentityApi.mockResolvedValue(null);
+  });
+  afterEach(dropCsrf);
+
+  test('settles without a session probe and without invalidating reads already in flight', async () => {
+    const revision = getAuthTransitionRevision();
+    await useAuthStore.getState().checkAuthentication();
+    expect(fetchAuthSessionIdentityApi).not.toHaveBeenCalled();
+    expect(getAuthTransitionRevision()).toBe(revision);
+    expect(useAuthStore.getState()).toMatchObject({ authReady: true, isAuthenticated: false, userId: null });
+  });
+
+  // Соседняя вкладка сменила вход: проверка находит другого владельца, и чтение прежнего ему не отдаётся.
+  test.each([
+    ['another owner', '1', false, '2', 1],
+    ['another owner after a sign-out', '1', true, '2', 1],
+    ['the same owner', '1', false, '1', 2],
+    ['the first owner after a cold start', null, false, '1', 2],
+  ])('a dropped read after a check that found %s', async (_name, before, signsOut, after, calls) => {
+    document.cookie = 'csrftoken=fixture; path=/';
+    const { authTransitionAbort, readThroughAuthVerification } =
+      require('@/utils/authTransition') as typeof import('@/utils/authTransition');
+    useAuthStore.setState({ isAuthenticated: Boolean(before), userId: before });
+    getStorageBatch.mockResolvedValue({ userId: after });
+    fetchAuthSessionIdentityApi.mockResolvedValue(after);
+    fetchUserProfile.mockResolvedValue({ id: Number(after) });
+    let drop = () => undefined as void;
+    const read = jest.fn().mockResolvedValue('answer').mockImplementationOnce(
+      () => new Promise((_resolve, reject) => { drop = () => reject(authTransitionAbort()); }));
+    const outcome = readThroughAuthVerification(read).catch(() => 'canceled');
+    if (signsOut) useAuthStore.getState().invalidateAuthState();
+    const check = useAuthStore.getState().checkAuthentication();
+    drop();
+    await check;
+    expect(useAuthStore.getState().userId).toBe(after);
+    expect(await outcome).toBe(calls === 1 ? 'canceled' : 'answer');
+    expect(read).toHaveBeenCalledTimes(calls);
+  });
+
+  test('stored owner metadata still requires the private proof', async () => {
+    getStorageBatch.mockResolvedValue({ userId: '1' });
+    await useAuthStore.getState().checkAuthentication();
+    expect(fetchAuthSessionIdentityApi).toHaveBeenCalledTimes(1);
+  });
+
+  test('a session that appears while storage is read is verified, never published as a guest', async () => {
+    getStorageBatch.mockImplementationOnce(async () => {
+      document.cookie = 'csrftoken=fixture; path=/';
+      return {};
+    });
+    fetchAuthSessionIdentityApi.mockResolvedValue('2');
+    await useAuthStore.getState().checkAuthentication();
+    expect(fetchAuthSessionIdentityApi).toHaveBeenCalledTimes(1);
+    expect(isAuthTransitionBlocked()).toBe(true);
+  });
+
+  test('a sign-in started while storage is read is neither refused nor overwritten', async () => {
+    let releaseStorage: (value: Record<string, never>) => void = () => undefined;
+    getStorageBatch.mockImplementationOnce(() => new Promise((resolve) => { releaseStorage = resolve; }));
+    const check = useAuthStore.getState().checkAuthentication();
+    const lease = beginAuthPublication();
+    expect(lease).not.toBeNull();
+    useAuthStore.setState({ isAuthenticated: true, userId: '7', authReady: true });
+    document.cookie = 'csrftoken=fixture; path=/';
+    fetchAuthSessionIdentityApi.mockResolvedValue('7');
+    getStorageBatch.mockResolvedValue({ userId: '7' });
+    releaseStorage({});
+    lease?.finish(true);
+    await check;
+    expect(useAuthStore.getState()).toMatchObject({ isAuthenticated: true, userId: '7' });
+  });
+
+  test('an uncertain credential write cannot be reopened by the shortcut', async () => {
+    holdAuthCredentialWrite()(false);
+    await useAuthStore.getState().checkAuthentication();
+    expect(fetchAuthSessionIdentityApi).toHaveBeenCalledTimes(1);
+  });
+
+  test('a failed storage read falls back to the full check', async () => {
+    getStorageBatch.mockRejectedValueOnce(new Error('storage fixture'));
+    await useAuthStore.getState().checkAuthentication();
+    expect(fetchAuthSessionIdentityApi).toHaveBeenCalledTimes(1);
+  });
 });

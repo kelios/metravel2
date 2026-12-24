@@ -1,5 +1,7 @@
 import { renderHook, act } from '@testing-library/react-native';
-import { useScrollNavigation } from '@/hooks/useScrollNavigation';
+import { useScrollNavigation } from '@/hooks/useScrollNavigationNative';
+import { useScrollNavigation as iosScrollNavigation } from '@/hooks/useScrollNavigation.ios';
+import { useScrollNavigation as androidScrollNavigation } from '@/hooks/useScrollNavigation.android';
 
 const NATIVE_STICKY_SECTION_OFFSET = 156;
 
@@ -13,6 +15,10 @@ jest.mock('react-native', () => {
 });
 
 describe('useScrollNavigation', () => {
+  it('uses the same native transaction for the iOS and Android entry points', () => {
+    expect(iosScrollNavigation).toBe(useScrollNavigation);
+    expect(androidScrollNavigation).toBe(useScrollNavigation);
+  });
   it('creates anchors for predefined section keys', async () => {
     const { result } = await renderHook(() => useScrollNavigation());
 

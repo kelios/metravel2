@@ -7,6 +7,9 @@
  */
 import { buildPdfMapRuntimeData, preparePdfMapRoute } from '@/services/pdf-export/generators/v2/runtime/pdfRuntimeMapData'
 import { i18n } from '@/i18n'
+import { generateCanvasMapSnapshot } from '@/utils/mapImageGenerator'
+
+jest.mock('@/utils/mapImageGenerator', () => ({ generateCanvasMapSnapshot: jest.fn(async () => null) }))
 
 jest.mock('@/api/travelRoutes', () => ({
   listTravelRouteFiles: jest.fn(async () => [
@@ -71,4 +74,20 @@ it('reuses the exact route resolution and does not retry failed/empty preparatio
   expect(fallback.routePreview).toBeNull()
   expect((await buildPdfMapRuntimeData({ ...params, preparedRoute: fallback })).routePreview).toBeNull()
   expect(api.listTravelRouteFiles).toHaveBeenCalledTimes(2)
+})
+
+// The real canvas renderer already rejects a missing tile with this option.
+// A failed raster attempt must retain the route SVG, not a second renderer.
+it('requires complete tiles and preserves the existing SVG on incomplete or successful raster', async () => {
+  const snapshot = jest.mocked(generateCanvasMapSnapshot)
+  const params = { ...buildParams(), buildRouteSvg: () => '<svg>route and points</svg>' }
+  snapshot.mockRejectedValueOnce(new Error('MAP_TILES_INCOMPLETE'))
+  const fallback = await buildPdfMapRuntimeData(params)
+  expect(snapshot).toHaveBeenLastCalledWith([], expect.objectContaining({ requireCompleteTiles: true, routeLine: [[53.9,27.56],[53.95,27.6]], showLabels:false }))
+  expect(fallback.snapshotDataUrl).toBeNull()
+  expect(fallback.mapSvg).toBe('<svg>route and points</svg>')
+  snapshot.mockResolvedValueOnce('data:image/png;base64,synthetic-map')
+  const complete = await buildPdfMapRuntimeData(params)
+  expect(complete.snapshotDataUrl).toBe('data:image/png;base64,synthetic-map')
+  expect(complete.mapSvg).toBe(fallback.mapSvg)
 })

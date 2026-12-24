@@ -25,6 +25,14 @@ const MAX_RECENT_BYTES = 100 * 1024 * 1024;
 const SENSITIVE_PUBLIC_KEYS = /^(authorization|password|secret|token|access_token|refresh_token)$/i;
 
 type CatalogListener = () => void;
+export type OfflinePackageMutationScope = Readonly<{
+  expectedManifestJson: string;
+  currentUserId: string | number | null | undefined;
+  isCurrent: () => boolean;
+}>;
+// `begin` is claimed only at the first irreversible native side effect.
+// A successful no-op preflight must not consume a captured authorization.
+type BeforePackageRemoval = (canStart: () => boolean, begin: () => boolean) => Promise<boolean>;
 
 const isValidManifest = (value: unknown): value is OfflinePackageManifest => {
   if (!value || typeof value !== 'object') return false;
@@ -278,9 +286,36 @@ class OfflineCatalog {
     });
   }
 
-  async remove(key: string): Promise<void> {
+  private canMutatePackage(key: string, current: OfflinePackageManifest[], scope: OfflinePackageMutationScope): boolean {
+    const matches = current.filter(item => item.key === key);
+    return scope.isCurrent() && !offlineOperations.get(key) && matches.length === 1
+      && (matches[0].authScope === 'public' || (scope.currentUserId != null && isVisibleForIdentity(matches[0].authScope, scope.currentUserId)))
+      && JSON.stringify(matches[0]) === scope.expectedManifestJson;
+  }
+
+  async remove(key: string, scope?: OfflinePackageMutationScope, beforeRemove?: BeforePackageRemoval): Promise<void> {
     return this.enqueue(async () => {
+      // A delayed UI action must revalidate after queue wait and the payload
+      // read, not only against the possibly stale rendered catalog.
+      const guardedManifest = scope ? await this.readManifest() : null;
+      const canStart = () => Boolean(scope && guardedManifest && this.canMutatePackage(key, guardedManifest, scope));
+      if (scope && !canStart()) return;
+      let dispatched = false;
+      const begin = () => {
+        if (dispatched) return true;
+        if (!canStart()) return false;
+        dispatched = true;
+        return true;
+      };
       const payload = await packageStore.read(key);
+      if (scope && !canStart()) return;
+      // For a native map, tile removal is the first side effect. Run it within
+      // this same queued removal, and validate immediately before it starts.
+      // Once accepted, finish both local halves rather than leave broken data.
+      if (beforeRemove && (!scope || !await beforeRemove(canStart, begin))) return;
+      // A web/no-legacy preflight may return true without starting a write.
+      // Revalidate after its await; only a real prior dispatch grants cleanup.
+      if (scope && !begin()) return;
       await packageStore.remove(key);
       if (payload?.assets?.length) await offlineAssets.remove(payload.assets);
       const current = await this.readManifest();
@@ -333,9 +368,10 @@ class OfflineCatalog {
     });
   }
 
-  async setPinned(key: string, pinned: boolean): Promise<void> {
+  async setPinned(key: string, pinned: boolean, scope?: OfflinePackageMutationScope): Promise<void> {
     return this.enqueue(async () => {
       const current = await this.readManifest();
+      if (scope && !this.canMutatePackage(key, current, scope)) return;
       await this.writeManifest(current.map((item) => (
         item.key === key ? { ...item, pinned } : item
       )));

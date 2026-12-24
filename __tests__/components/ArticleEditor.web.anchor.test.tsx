@@ -57,6 +57,12 @@ jest.mock('@/components/article/QuillEditor.web', () => {
           const end = Math.max(start, Math.min(current.length, start + (Number(length) || 0)));
           return current.slice(start, end);
         },
+        getContents: (index: number, length: number) => ({ ops: [{ insert: editorRef.current.getText(index, length) }] }),
+        formatText: (index: number, length: number, name: string, value: string) => {
+          if (name !== 'id') return;
+          const current = String(editorRef.current.root.innerHTML ?? '');
+          editorRef.current.root.innerHTML = `${current.slice(0, index)}<span id="${value}">${current.slice(index, index + length)}</span>${current.slice(index + length)}`;
+        },
         deleteText: (index: number, length: number) => {
           const current = String(editorRef.current.root.innerHTML ?? '');
           const start = Math.max(0, Math.min(current.length, Number(index) || 0));

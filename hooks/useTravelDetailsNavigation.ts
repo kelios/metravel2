@@ -4,6 +4,8 @@ import type { RefObject, TransitionStartFunction } from 'react'
 
 import { useActiveSection } from '@/hooks/useActiveSection'
 import { useScrollNavigation } from '@/hooks/useScrollNavigation'
+import { listenForSectionNavigation } from '@/utils/webSectionScrollAdapter'
+import { resolveSectionScrollOffset } from '@/utils/sectionScrollOffset'
 import { hasRelatedTravelReturn, isArticleFragmentReturn } from '@/components/travel/details/relatedTravelReturn'
 import type { AnchorsMap } from '@/components/travel/details/TravelDetailsTypes'
 
@@ -28,7 +30,7 @@ export interface UseTravelDetailsNavigationReturn {
   forceOpenKey: string | null
 }
 
-const SECTION_OPEN_READER_INPUT_EVENTS = ['pointerdown', 'touchstart', 'wheel', 'keydown'] as const
+const loadTravelDetailsDeferred = () => import('@/components/travel/details/TravelDetailsDeferred')
 
 export function normalizeMalformedTravelHashUrl(rawHref: string): string | null {
   const href = String(rawHref || '').trim()
@@ -68,6 +70,7 @@ export function useTravelDetailsNavigation({
   const [scrollRootEl, setScrollRootEl] = useState<HTMLElement | null>(null)
   const { activeSection, setActiveSection } = useActiveSection(anchors, headerOffset, scrollRootEl)
   const [forceOpenKey, setForceOpenKey] = useState<string | null>(null)
+  const [webSectionRequest, setWebSectionRequest] = useState(0)
   const hydratedSlugRef = useRef(isHydratingServerArticle ? slug : null)
   const cancelStartupResetRef = useRef<(() => void) | null>(null)
   const permalinkSkip = useRef<string | null>(null)
@@ -310,6 +313,7 @@ export function useTravelDetailsNavigation({
       // while the newly requested chunk suspends, leaving the section stranded.
       setForceOpenKey(key)
       if (Platform.OS !== 'web') scrollTo(key)
+      else setWebSectionRequest(request => request + 1)
     },
     [scrollTo]
   )
@@ -330,13 +334,10 @@ export function useTravelDetailsNavigation({
     const ctrl = new AbortController()
     const stop = () => ctrl.abort()
     stopPermalink.current = stop
-    const listen = { capture: true, passive: true, signal: ctrl.signal }
-    for (const type of [...SECTION_OPEN_READER_INPUT_EVENTS, 'popstate', 'hashchange'] as const) {
-      window.addEventListener(type, stop, listen)
-    }
+    listenForSectionNavigation(ctrl.signal, stop, stop)
     const expiry = setTimeout(stop, 6100)
     ctrl.signal.addEventListener('abort', () => clearTimeout(expiry))
-    void Promise.resolve(import('@/components/travel/details/TravelDetailsDeferred'))
+    void Promise.resolve(loadTravelDetailsDeferred())
       .then((mod) => {
         if (generation !== permalinkGen.current || ctrl.signal.aborted || window.location.href !== href) return
         const cancel = mod.followArticlePermalink({
@@ -348,19 +349,20 @@ export function useTravelDetailsNavigation({
   }, [findScrollableContainer, readScrollNode])
 
   useEffect(() => {
-    if (Platform.OS !== 'web' || !forceOpenKey || permalinkSkip.current === forceOpenKey) return
+    if (Platform.OS !== 'web' || typeof window === 'undefined' || !forceOpenKey || permalinkSkip.current === forceOpenKey) return
 
     // When sections mount lazily, the first scrollTo can miss.
     // Retry with small intervals until DOM/layout is ready.
     const timeouts: Array<ReturnType<typeof setTimeout>> = []
-    const MAX_ATTEMPTS = 6
-    const INTERVAL_MS = 150
+    const href = window.location.href
+    const comments = forceOpenKey === 'comments'
+    const ctrl = new AbortController()
+    const startedAt = Date.now()
+    let parked: { scroller: HTMLElement | null; top: number; goal: number } | null = null
 
     const cancel = () => {
       timeouts.forEach((t) => clearTimeout(t))
-      timeouts.length = 0
-      if (Platform.OS !== 'web' || typeof window === 'undefined') return
-      for (const type of SECTION_OPEN_READER_INPUT_EVENTS) window.removeEventListener(type, onReaderInput, true)
+      ctrl.abort()
     }
     // #3709: the retries re-align the section while it mounts. Once the reader
     // acts inside the article (a tap on «Показать ещё», a key, the wheel), a
@@ -372,21 +374,36 @@ export function useTravelDetailsNavigation({
       if (node && event.target instanceof Node && node.contains(event.target)) cancel()
     }
 
-    for (let i = 0; i < MAX_ATTEMPTS; i += 1) {
-      timeouts.push(
-        setTimeout(() => {
-          scrollTo(forceOpenKey)
-        }, i * INTERVAL_MS)
-      )
+    for (let delay = 0; delay <= 750; delay += 150) {
+      timeouts.push(setTimeout(() => {
+        if (window.location.href !== href) return cancel()
+        if (comments) {
+          const owner = readScrollNode()
+          const box = owner?.querySelector?.('[data-section-key="comments"]')?.getBoundingClientRect()
+          const scroller = owner ? findScrollableContainer(owner) : null
+          const offset = (scroller?.getBoundingClientRect().top ?? 0) + resolveSectionScrollOffset(scroller)
+          if (box && box.width > 0 && box.height > 0) {
+            const top = scroller?.scrollTop ?? window.scrollY
+            parked = { scroller, top, goal: Math.max(0, top + box.top - offset) }
+          }
+        }
+        scrollTo(forceOpenKey)
+        if (delay === 750 && !comments) cancel()
+      }, delay))
     }
-    if (Platform.OS === 'web' && typeof window !== 'undefined') {
-      for (const type of SECTION_OPEN_READER_INPUT_EVENTS) {
-        window.addEventListener(type, onReaderInput, { capture: true, passive: true })
-      }
+    listenForSectionNavigation(ctrl.signal, onReaderInput, cancel)
+    if (comments) {
+      timeouts.push(setTimeout(cancel, 6100))
+      // Reuse the already deferred permalink geometry tracker for comments.
+      // Initial retries above retain lazy mounting; the tracker only follows late drift.
+      void Promise.resolve(loadTravelDetailsDeferred()).then(mod => {
+        mod.followArticlePermalink({ key: forceOpenKey, href, focus: false, layoutOnly: true, startedAt,
+          signal: ctrl.signal, readScrollNode, findScrollableContainer, headerOffset: headerOffsetRef, parked: () => parked })
+      }).catch(() => undefined)
     }
 
     return cancel
-  }, [forceOpenKey, readScrollNode, scrollTo])
+  }, [forceOpenKey, webSectionRequest, findScrollableContainer, readScrollNode, scrollTo])
 
   useEffect(() => {
     const handler =

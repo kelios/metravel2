@@ -231,6 +231,7 @@ export const travelGenerated1 = {
   "components.listTravel.utils.filterGroups.slozhnost_ff6026b9": "Складність",
   "components.listTravel.utils.filterGroups.sortirovka_0d5f977f": "Сортування",
   "components.listTravel.utils.filterGroups.sputniki_a5028edd": "Супутники",
+  "components.listTravel.filters.FilterOptionItem.matchCount": "{{value}} збігу",
   "components.listTravel.filters.FilterOptionItem.matchCount_one": "{{value}} збіг",
   "components.listTravel.filters.FilterOptionItem.matchCount_few": "{{value}} збіги",
   "components.listTravel.filters.FilterOptionItem.matchCount_many": "{{value}} збігів",

@@ -231,6 +231,7 @@ export const travelGenerated1 = {
   "components.listTravel.utils.filterGroups.slozhnost_ff6026b9": "Difficulty",
   "components.listTravel.utils.filterGroups.sortirovka_0d5f977f": "Sorting",
   "components.listTravel.utils.filterGroups.sputniki_a5028edd": "Companions",
+  "components.listTravel.filters.FilterOptionItem.matchCount": "{{value}} matches",
   "components.listTravel.filters.FilterOptionItem.matchCount_one": "{{value}} match",
   "components.listTravel.filters.FilterOptionItem.matchCount_few": "{{value}} matches",
   "components.listTravel.filters.FilterOptionItem.matchCount_many": "{{value}} matches",

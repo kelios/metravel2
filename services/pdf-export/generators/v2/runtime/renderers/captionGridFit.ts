@@ -1,7 +1,9 @@
 import { pickBestRowPartition } from './justifiedGalleryPartition'
+import { estimatedCaptionLines } from './captionPrintMetrics'
 
 const MIN_CELL_MM = 36
-const CHAR_MM = 1.9
+// 7.5pt is 2.646mm; allow at least one full em per code unit.
+const CHAR_MM = 2.7
 const LINE_MM = 7.5 * 1.3 * 0.3528
 const FIXED_CAPTION_MM = 8
 const FIXED_TEXT_MM = FIXED_CAPTION_MM - 1.6
@@ -11,6 +13,7 @@ export type CaptionGridPhoto = { aspect: number; caption?: string }
 export type ReadableCaptionLayout<T> = {
   rows: T[][]
   rowHeights: number[]
+  fullWidthCaption?: boolean
 }
 
 function textOf(photo: CaptionGridPhoto): string {
@@ -20,8 +23,8 @@ function textOf(photo: CaptionGridPhoto): string {
 export function gridCaptionTextMm(caption: string | undefined, cellWidthMm: number): number {
   const text = caption?.trim()
   if (!text) return 0
-  const charsPerLine = Math.max(4, Math.floor(Math.max(MIN_CELL_MM, cellWidthMm) / CHAR_MM))
-  return Math.ceil(text.length / charsPerLine) * LINE_MM
+  const charsPerLine = Math.max(1, Math.floor(cellWidthMm / CHAR_MM))
+  return estimatedCaptionLines(text, charsPerLine) * LINE_MM
 }
 
 export function gridCaptionBlockMm(caption: string | undefined, cellWidthMm: number): number {
@@ -131,11 +134,16 @@ export function splitReadableCaptionPages<T extends CaptionGridPhoto>(
       pages.push(fitted)
     } else {
       const only = photos[start]
+      // A narrow portrait cannot always carry even a valid 500-character
+      // caption in its own figure width. Give the caption the full page body,
+      // center the aspect-correct photograph above it, and keep this exact
+      // geometry in the page plan (never fall back to the fixed-strip solver).
       const height = Math.min(
         heightMax([only], contentWidthMm, gapMm),
-        Math.max(12, contentHeightMm - gridCaptionBlockMm(only.caption, contentWidthMm)),
+        contentHeightMm - gridCaptionBlockMm(only.caption, contentWidthMm),
       )
-      pages.push({ rows: [[only]], rowHeights: [height] })
+      if (!(height >= 12)) throw new Error('PDF_GALLERY_CAPTION_PAGE_UNFIT')
+      pages.push({ rows: [[only]], rowHeights: [height], fullWidthCaption: true })
     }
     start += take
   }
@@ -164,10 +172,10 @@ export function legacyCaptionGridFits<T extends CaptionGridPhoto>(
       if (!text) continue
       hasCaption = true
       if (widths[cell] < MIN_CELL_MM - 0.25) return false
-      const lines = Math.ceil(text.length / Math.max(4, Math.floor(widths[cell] / CHAR_MM)))
-      // The stock caption strip is two lines. A wider cell that already fits
-      // those two lines keeps the legacy row; only a longer caption is reflowed.
-      if (lines > 2 && lines * LINE_MM > FIXED_TEXT_MM + 0.2) return false
+      const lines = estimatedCaptionLines(text, Math.max(1, Math.floor(widths[cell] / CHAR_MM)))
+      // Two physical lines at 7.5pt/1.3 exceed the fixed text strip. Do not
+      // assume that a two-line character count is safe to hide in that strip.
+      if (lines * LINE_MM > FIXED_TEXT_MM) return false
     }
     stack += height + (hasCaption ? FIXED_CAPTION_MM : 0)
   }

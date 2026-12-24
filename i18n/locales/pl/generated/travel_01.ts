@@ -231,6 +231,7 @@ export const travelGenerated1 = {
   "components.listTravel.utils.filterGroups.slozhnost_ff6026b9": "Trudność",
   "components.listTravel.utils.filterGroups.sortirovka_0d5f977f": "Sortowanie",
   "components.listTravel.utils.filterGroups.sputniki_a5028edd": "Towarzystwo",
+  "components.listTravel.filters.FilterOptionItem.matchCount": "{{value}} dopasowania",
   "components.listTravel.filters.FilterOptionItem.matchCount_one": "{{value}} dopasowanie",
   "components.listTravel.filters.FilterOptionItem.matchCount_few": "{{value}} dopasowania",
   "components.listTravel.filters.FilterOptionItem.matchCount_many": "{{value}} dopasowań",

@@ -20,13 +20,22 @@ function createTimeoutError(timeout: number): Error {
     return err;
 }
 
+const createAbortError = (): Error => {
+    if (typeof DOMException !== 'undefined') {
+        return new DOMException('Aborted', 'AbortError') as unknown as Error;
+    }
+    const err = new Error('Aborted');
+    err.name = 'AbortError';
+    return err;
+};
+
 export type FetchRetryPolicy = { retry?: boolean; authPurpose?: AuthRequestPurpose };
 
 async function fetchWithTimeoutLifecycle<Result>(
     url: string,
     options: RequestInit,
     timeout: number,
-    consume: (response: Response) => Result | Promise<Result>,
+    consume: (response: Response, signal: AbortSignal) => Result | Promise<Result>,
     policy: FetchRetryPolicy = {}
 ): Promise<Result> {
     const transitionRevision = getAuthTransitionRevision();
@@ -46,14 +55,6 @@ async function fetchWithTimeoutLifecycle<Result>(
     const assertAuthDispatch = () => {
         if (!credentialBearing || allowsAuthTransitionRequest(policy.authPurpose, url, method)) return;
         if (isAuthTransitionBlocked() || transitionRevision !== getAuthTransitionRevision()) throw authTransitionAbort();
-    };
-    const createAbortError = (): Error => {
-        if (typeof DOMException !== 'undefined') {
-            return new DOMException('Aborted', 'AbortError') as unknown as Error;
-        }
-        const err = new Error('Aborted');
-        err.name = 'AbortError';
-        return err;
     };
     const shouldRetryLocalApiProxy502 = (candidateUrl: string, init: RequestInit): boolean => {
         if (typeof window === 'undefined') return false;
@@ -111,7 +112,7 @@ async function fetchWithTimeoutLifecycle<Result>(
         }
         assertAuthDispatch();
         // Keep the same deadline and external abort listener until this consumer finishes.
-        const result = await consume(response);
+        const result = await consume(response, controller.signal);
         assertAuthDispatch();
         return result;
     } catch (error: unknown) {
@@ -178,4 +179,36 @@ export function fetchStatusWithTimeout(
         await response.arrayBuffer();
         return { status: response.status, ok: response.ok };
     });
+}
+
+/** JSON proof readers keep the request's deadline and abort ownership through the actual body.
+ * Do not change the unread-Response contract of existing fetchWithTimeout callers. */
+export function fetchJsonWithTimeout(
+    url: string,
+    options: RequestInit,
+    timeout: number,
+    policy: FetchRetryPolicy,
+    validateResponse: (response: Response) => void,
+): Promise<unknown> {
+    return fetchWithTimeoutLifecycle(url, options, timeout, async (response, signal) => {
+        if (signal.aborted) throw createAbortError();
+        validateResponse(response);
+        // Some native fetch/body implementations don't reject json() when
+        // their signal aborts after headers. Bound our consumer regardless,
+        // while the same controller still cancels the real request.
+        let onAbort!: () => void;
+        const aborted = new Promise<never>((_resolve, reject) => {
+            onAbort = () => reject(createAbortError());
+            signal.addEventListener('abort', onAbort, { once: true });
+            if (signal.aborted) onAbort();
+        });
+        try {
+            return await Promise.race([aborted, Promise.resolve().then(() => {
+                if (signal.aborted) throw createAbortError();
+                return response.json();
+            })]);
+        } finally {
+            signal.removeEventListener('abort', onAbort);
+        }
+    }, policy);
 }

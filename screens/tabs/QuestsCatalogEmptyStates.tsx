@@ -10,6 +10,8 @@ type Props = {
     styles: React.ComponentProps<typeof QuestLandingLoadError>['styles'];
     /** #3379: чанк движка поиска не загрузился и после повторов — ошибка с «Повторить». */
     retrySearch?: () => void;
+    routeProofUnavailable?: 'failed' | 'offline';
+    retryRouteProof?: () => void;
     searchActive: boolean;
     empty: boolean;
     isMapAreaActive: boolean;
@@ -33,6 +35,8 @@ type Props = {
 export default function QuestsCatalogEmptyStates({
     styles,
     retrySearch,
+    routeProofUnavailable,
+    retryRouteProof,
     searchActive,
     empty,
     isMapAreaActive,
@@ -45,6 +49,18 @@ export default function QuestsCatalogEmptyStates({
     onResetFilters,
     onClearConditions,
 }: Props) {
+    if (routeProofUnavailable) return <EmptyState
+        density="compact"
+        icon="filter"
+        title={i18nT(`quests:routeProof.${routeProofUnavailable}`)}
+        description={i18nT('quests:routeProof.note')}
+        variant="empty"
+        action={routeProofUnavailable === 'failed' && retryRouteProof ? {
+            label: i18nT('quests:routeProof.retry'), onPress: retryRouteProof,
+        } : {
+            label: i18nT('quests:screens.tabs.QuestsContentPanel.intersectionEmptyAction'), onPress: onResetFilters,
+        }}
+    />;
     if (retrySearch) return <QuestLandingLoadError styles={styles} onRetry={retrySearch} />;
     // #3605: пустое пересечение объясняется отдельно — условия видны над выдачей,
     // каждое снимается там же; здесь — выход «сбросить все».

@@ -6,7 +6,7 @@ import { Platform } from 'react-native';
 import { uploadImage } from '@/api/misc';
 import { isTimeoutError } from '@/api/clientErrors';
 import { UploadTransportError } from '@/api/clientUploadTransport';
-import { normalizeMediaUrl } from '@/utils/mediaUrl';
+import { normalizeMediaUrl, buildApiPrefixedUrl } from '@/utils/mediaUrl';
 import { prepareWebImageFileForUpload, HeicConversionError } from '@/utils/webImageUpload';
 import { translate as i18nT } from '@/i18n'
 import { formatInteger } from '@/i18n/format'
@@ -28,17 +28,6 @@ const normalizeImageUrl = (url?: string | null) => normalizeMediaUrl(url);
 // одинаково на web и native (#3213). Обложка и прочие коллекции после закрытия
 // результат не получают.
 const deliversAfterUnmount = (collection: string) => collection === 'travelImageAddress';
-
-const buildApiPrefixedUrl = (url: string): string | null => {
-  try {
-    const baseRaw = process.env.EXPO_PUBLIC_API_URL || (typeof window !== 'undefined' ? window.location.origin : '');
-    if (!/\/api\/?$/i.test(baseRaw)) return null;
-    const parsed = new URL(url, baseRaw.replace(/\/api\/?$/, ''));
-    if (parsed.pathname.startsWith('/api/')) return null;
-    const apiOrigin = baseRaw.replace(/\/api\/?$/, '');
-    return `${apiOrigin}/api${parsed.pathname}${parsed.search}`;
-  } catch { return null; }
-};
 
 export const chooseFallbackUrl = (
   currentDisplayUrl: string, fallbackImageUrl: string | null,

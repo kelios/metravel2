@@ -469,10 +469,35 @@ export const resolveLegacyResizeOrigin = (url: string): string | null => {
   }
 };
 
-export const normalizeAvatarUrl = (url?: string | null): string => {
+export const normalizeAvatarUrl = (url?: unknown): string => {
   const value = String(url ?? '').trim();
   if (!value) return '';
   const lower = value.toLowerCase();
   if (lower === 'null' || lower === 'undefined') return '';
   return normalizeMediaUrl(value);
 };
+
+
+/** Auth and profile API share the media URL policy, with null for missing avatars. */
+export const normalizeAvatar = (raw: unknown): string | null => normalizeAvatarUrl(raw) || null;
+
+/** One candidate for the legacy /api media route. Never transplant paths or
+ * signed query parameters from an external origin. The caller still owns
+ * retry order/budget and must first attempt its original URL. */
+export function buildApiPrefixedUrl(value: string, apiBase?: string): string | null {
+  try {
+    const baseRaw = apiBase ?? (process.env.EXPO_PUBLIC_API_URL || (hasWebLocation() ? window.location.origin : ''));
+    if (!/\/api\/?$/i.test(baseRaw) || !value.trim()) return null;
+    const base = new URL(baseRaw);
+    if (!/^https?:$/.test(base.protocol) || base.username || base.password) return null;
+    const apiOrigin = baseRaw.replace(/\/api\/?$/i, '');
+    const parsed = new URL(value, apiOrigin);
+    if (parsed.protocol !== base.protocol || parsed.origin !== base.origin || parsed.username || parsed.password) return null;
+    if (/^\/api(?:\/|$)/i.test(parsed.pathname)) return null;
+    const prefix = base.pathname.replace(/\/$/, '');
+    if (parsed.pathname === prefix || parsed.pathname.startsWith(`${prefix}/`)) return null;
+    return `${apiOrigin}/api${parsed.pathname}${parsed.search}`;
+  } catch {
+    return null;
+  }
+}

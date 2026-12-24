@@ -3,7 +3,7 @@
 // автора, главный travel) НЕ ретраили зависший бэк и не утраивали ожидание под
 // спиннером (~10с вместо ~33с). См. правку «no-retry-on-timeout».
 
-import { fetchStatusWithTimeout, fetchWithTimeout } from '@/utils/fetchWithTimeout';
+import { fetchJsonWithTimeout, fetchStatusWithTimeout, fetchWithTimeout } from '@/utils/fetchWithTimeout';
 import { isTimeoutError } from '@/api/clientErrors';
 
 describe('caller-selected retry policy', () => {
@@ -206,5 +206,41 @@ describe('#5357 credential-bearing direct transport publication barrier', () => 
     finish({ status: 200 } as Response);
     await expect(old).rejects.toMatchObject({ name: 'AbortError' });
     lease.finish(false);
+  });
+});
+
+
+describe('live JSON proof body deadline', () => {
+  const realFetch = global.fetch;
+  afterEach(() => { global.fetch = realFetch; jest.useRealTimers(); });
+  it('uses the original deadline, not a second timeout after delayed headers', async () => {
+    jest.useFakeTimers();
+    let requestSignal!: AbortSignal;
+    let startBody!: () => void;
+    const bodyStarted = new Promise<void>(resolve => { startBody = resolve; });
+    const json = jest.fn(() => new Promise(() => { startBody(); }));
+    global.fetch = jest.fn((_url, init) => new Promise<Response>(resolve => {
+      requestSignal = init?.signal as AbortSignal;
+      setTimeout(() => resolve({ ok: true, json } as unknown as Response), 15);
+    })) as typeof fetch;
+    const pending = fetchJsonWithTimeout('https://example.test/api/proof', { credentials: 'omit' }, 20,
+      { retry: false }, () => {});
+    const rejected = expect(pending).rejects.toMatchObject({ name: 'TimeoutError' });
+    jest.advanceTimersByTime(15);
+    await bodyStarted;
+    jest.advanceTimersByTime(4);
+    expect(requestSignal.aborted).toBe(false);
+    jest.advanceTimersByTime(1);
+    await rejected;
+    expect(requestSignal.aborted).toBe(true);
+    expect(jest.getTimerCount()).toBe(0);
+  });
+  it('checks headers before reading JSON; rejected proof never starts a body decode or retries', async () => {
+    const json = jest.fn();
+    global.fetch = jest.fn().mockResolvedValue({ ok: true, json });
+    await expect(fetchJsonWithTimeout('https://example.test/api/proof', { credentials: 'omit' }, 20,
+      { retry: false }, () => { throw new Error('proof header absent'); })).rejects.toThrow('proof header absent');
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+    expect(json).not.toHaveBeenCalled();
   });
 });

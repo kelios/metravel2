@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import ActionListSheet, { type ActionListSheetItem } from '@/components/ui/ActionListSheet';
@@ -7,6 +7,7 @@ import ButtonGroup from '@/components/ui/ButtonGroup';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { useThemedColors } from '@/hooks/useTheme';
 import { PointsListStyles } from './types';
+import type { BulkMenuScope } from './usePointsBulkActions';
 import { translate as i18nT } from '@/i18n'
 
 
@@ -20,6 +21,7 @@ type PointsListBulkMapBarProps = {
   isWideScreenWeb: boolean;
   bulkProgress: BulkProgress;
   selectedCount: number;
+  menuScope: BulkMenuScope | null;
   isBulkWorking: boolean;
   onBackToList: () => void;
   onClearSelection: () => void;
@@ -33,6 +35,7 @@ export const PointsListBulkMapBar: React.FC<PointsListBulkMapBarProps> = ({
   isWideScreenWeb,
   bulkProgress,
   selectedCount,
+  menuScope,
   isBulkWorking,
   onBackToList,
   onClearSelection,
@@ -42,6 +45,31 @@ export const PointsListBulkMapBar: React.FC<PointsListBulkMapBarProps> = ({
 }) => {
   const colors = useThemedColors();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [lease, setLease] = useState<{ scope: BulkMenuScope } | null>(null);
+  const liveLease = useRef<typeof lease>(null);
+  useLayoutEffect(() => () => { liveLease.current = null; }, []);
+  useLayoutEffect(() => {
+    if (lease && (lease.scope !== menuScope || isBulkWorking || !selectedCount)) {
+      if (liveLease.current === lease) liveLease.current = null;
+      setMenuOpen(false);
+      setLease(null);
+    }
+  }, [lease, menuScope, selectedCount, isBulkWorking]);
+  const openMenu = () => {
+    if (!menuScope?.isCurrent()) return;
+    const next = { scope: menuScope };
+    liveLease.current = next;
+    setLease(next);
+    setMenuOpen(true);
+  };
+  const runMenuAction = (action: () => void) => {
+    // ActionListSheet closes first and can dispatch onDismiss or a fallback
+    // timer. Closing alone must not grant an old lease over a new selection.
+    if (!lease || liveLease.current !== lease || !lease.scope.isCurrent()) return;
+    liveLease.current = null;
+    setLease(null);
+    action();
+  };
   const moreLabel = i18nT('common:screenHeader.more');
   const hasSelection = selectedCount > 0;
   // Внутренняя ширина панели на 320 ≈ 240 px, и в ней ещё счётчик.
@@ -52,7 +80,7 @@ export const PointsListBulkMapBar: React.FC<PointsListBulkMapBarProps> = ({
       label: i18nT('map:components.UserPoints.PointsListBulkMapBar.spisok_41c8b9c5'),
       icon: 'list',
       accessibilityLabel: i18nT('map:components.UserPoints.PointsListBulkMapBar.nazad_k_spisku_a72b9334'),
-      onPress: onBackToList,
+      onPress: () => runMenuAction(onBackToList),
       testID: 'bulk-map-menu-list',
     },
     {
@@ -60,7 +88,7 @@ export const PointsListBulkMapBar: React.FC<PointsListBulkMapBarProps> = ({
       label: i18nT('map:components.UserPoints.PointsListBulkMapBar.snyat_575b693f'),
       icon: 'x',
       accessibilityLabel: i18nT('map:components.UserPoints.PointsListBulkMapBar.snyat_575b693f'),
-      onPress: onClearSelection,
+      onPress: () => runMenuAction(onClearSelection),
       testID: 'bulk-map-menu-clear',
     },
     {
@@ -69,7 +97,7 @@ export const PointsListBulkMapBar: React.FC<PointsListBulkMapBarProps> = ({
       icon: 'trash-2',
       destructive: true,
       accessibilityLabel: i18nT('map:components.UserPoints.PointsListBulkMapBar.udalit_vybrannye_c4749ebe'),
-      onPress: () => { if (!isBulkWorking) onOpenDeleteSelected(); },
+      onPress: () => runMenuAction(onOpenDeleteSelected),
       testID: 'bulk-map-menu-delete',
     },
   ] : [];
@@ -135,13 +163,13 @@ export const PointsListBulkMapBar: React.FC<PointsListBulkMapBarProps> = ({
               accessibilityLabel={moreLabel}
               disabled={isBulkWorking}
               icon={<Feather name="more-horizontal" size={18} color={colors.text} />}
-              onPress={() => setMenuOpen(true)}
+              onPress={openMenu}
             />
           ) : null}
         </ButtonGroup>
       </View>
       <ActionListSheet
-        visible={menuOpen && hasSelection}
+        visible={menuOpen && hasSelection && !isBulkWorking && lease?.scope === menuScope}
         onClose={() => setMenuOpen(false)}
         title={moreLabel}
         actions={menuActions}

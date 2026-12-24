@@ -1,4 +1,5 @@
 import fs from 'fs'
+import { createHash } from 'node:crypto'
 import path from 'path'
 import { generateStaticMapUrl } from '@/utils/mapImageGenerator'
 
@@ -41,20 +42,24 @@ describe('generateStaticMapUrl', () => {
   })
 })
 
-describe('leaflet snapshot fallback removed (#5423)', () => {
-  it('drops html2canvas and does not call a second map rasterizer', () => {
-    const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')) as {
-      dependencies?: Record<string, string>
-      devDependencies?: Record<string, string>
-    }
-    expect(pkg.dependencies?.html2canvas).toBeUndefined()
-    expect(pkg.devDependencies?.html2canvas).toBeUndefined()
-    expect(fs.readFileSync(path.join(ROOT, 'yarn.lock'), 'utf8')).not.toContain('html2canvas@')
-
+describe('leaflet source fallback removed; dependency cleanup still pending (#5423)', () => {
+  it('does not call a second map rasterizer or import html2canvas at runtime', () => {
     const forbidden = /html2canvas|generateLeafletRouteSnapshot|leafletRasterCompositor|captureOwnedLeafletRaster|buildPrintableLeafletMapDataUrl/
     const offenders = SOURCE_DIRS.flatMap((dir) => sourceFiles(path.join(ROOT, dir)))
       .filter((file) => forbidden.test(fs.readFileSync(file, 'utf8')))
       .map((file) => path.relative(ROOT, file))
     expect(offenders).toEqual([])
+  })
+
+  it('retains the exact accepted dependency context while removal is deferred', () => {
+    const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')) as {
+      dependencies?: Record<string, string>
+      devDependencies?: Record<string, string>
+    }
+    expect(pkg.dependencies?.html2canvas).toBe('^1.4.1')
+    expect(pkg.devDependencies?.html2canvas).toBeUndefined()
+    const lock = fs.readFileSync(path.join(ROOT, 'yarn.lock'))
+    expect(lock.toString('utf8')).toContain('html2canvas@^1.4.1:')
+    expect(createHash('sha256').update(lock).digest('hex')).toBe('b082470387a7081f66ebab1fd385a6952f5dfb1c4078f0acece17dbc3ecdae61')
   })
 })

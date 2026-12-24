@@ -257,6 +257,7 @@ export const createStyles = (colors: ReturnType<typeof useThemedColors>) => Styl
     width: '100%',
     maxWidth: 680,
     maxHeight: '88%',
+    flexShrink: 1,
     backgroundColor: colors.surface,
     borderRadius: PANEL_RADIUS,
     overflow: 'hidden',

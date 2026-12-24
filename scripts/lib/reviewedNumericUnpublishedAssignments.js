@@ -1,0 +1,120 @@
+'use strict'
+
+// A single reviewed recovery of the 24 December unpublished assignments.
+// This is intentionally not an extensible allowlist: each future occurrence
+// requires its own separate, independently reviewed lineage migration.
+const fs = require('node:fs')
+const path = require('node:path')
+const { createHash } = require('node:crypto')
+const childProcess = require('node:child_process')
+const releasePolicy = require('./granularNumericReleasePolicy')
+const FILE = 'config/reviewed-numeric-unpublished-assignments.json'
+const REVIEW_SHA256 = '52799a7397525b19ab795e7366f681595a6707f1b1b4e6421d29dbbdca6a80a0'
+const ACCEPTED = '4cbe7c1191e2df8f98c76ea65887ea36803acd1c'
+const SKIPPED = Object.freeze([
+  '9bd5fb77060d5dc5fd3bd4c2c059b74c8a29a9ad',
+  '9446ff4117ed1006d5f1d6b48b92b1eefb03d35a',
+  '98b3431ed272c0b7c7ab8f23408e14c950b9ec86',
+])
+const hash = bytes => createHash('sha256').update(bytes).digest('hex')
+const assert = ok => { if (!ok) throw new Error('Unverified reviewed unpublished numeric assignments') }
+const hex = (value,n) => typeof value === 'string' && value.length === n && /^[a-f0-9]+$/.test(value)
+const equal = (a,b) => JSON.stringify(a) === JSON.stringify(b)
+const exact = (obj,keys) => obj && typeof obj === 'object' && !Array.isArray(obj)
+  && equal(Object.keys(obj).sort(),[...keys].sort())
+const git = (root,args) => childProcess.execFileSync('git',args,{
+  cwd:root,stdio:['ignore','pipe','pipe'],maxBuffer:1024*1024,
+})
+const ancestor = (root,older,newer) => git(root,['merge-base','--is-ancestor',older,newer])
+function isRecoverySegment(history,previousSha) {
+  return previousSha === ACCEPTED && history.some(sha => SKIPPED.includes(sha))
+}
+function readReviewBytes(bytes) {
+  // Pin the reviewed file, including the private registry observation digest.
+  // A later config edit cannot independently permit another skipped assignment.
+  assert(Buffer.isBuffer(bytes) && bytes.length <= 8192 && hash(bytes) === REVIEW_SHA256)
+  const review = JSON.parse(bytes.toString('utf8'))
+  assert(exact(review,['schema','task','accepted_base_sha','accepted_base_policy_sha256','accepted_base_reference_sha256',
+    'recovery_reference_sha256','registry_read_sha256','registry_server_backend_sha','registry_publication_helper_sha256',
+    'registry_observed_at','registry_accepted_receipt_sha256','skipped_newest_first'])
+    && review.schema === 'reviewed-stable-numeric-unpublished-assignments-v1' && review.task === 5353
+    && review.accepted_base_sha === ACCEPTED && hex(review.registry_server_backend_sha,40)
+    && /^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$/.test(review.registry_observed_at)
+    && ['accepted_base_policy_sha256','accepted_base_reference_sha256','recovery_reference_sha256','registry_read_sha256',
+      'registry_publication_helper_sha256','registry_accepted_receipt_sha256'].every(key => hex(review[key],64)))
+  assert(Array.isArray(review.skipped_newest_first) && review.skipped_newest_first.length === SKIPPED.length)
+  for (const [index,row] of review.skipped_newest_first.entries()) {
+    assert(exact(row,['sha','bound','policy_sha256','reference_sha256','declared_tree_sha256','actual_tree_sha256'])
+      && row.sha === SKIPPED[index] && row.bound === (index < 2)
+      && ['policy_sha256','reference_sha256','declared_tree_sha256','actual_tree_sha256'].every(key => hex(row[key],64))
+      && row.reference_sha256 === review.accepted_base_reference_sha256
+      && row.bound === (row.declared_tree_sha256 === row.actual_tree_sha256))
+  }
+  return review
+}
+function readCommittedReview(root,revision) {
+  const entry = git(root,['ls-tree','-z',revision,'--',FILE]).toString('utf8')
+  assert(/^100644 blob [a-f0-9]{40}\t[^\0]+\0$/.test(entry) && entry.endsWith(`\t${FILE}\0`))
+  return readReviewBytes(git(root,['show',`${revision}:${FILE}`]))
+}
+function validateRegistrySnapshot(observed,review) {
+  // Data-only schema. The caller additionally binds the actual authenticated
+  // observation bytes by their reviewed SHA-256, never by file absence on disk.
+  assert(exact(observed,['schema','observed_at','server_backend_sha','publication_helper_sha256',
+    'receipts_regular_dir','current_sha','release_records'])
+    && observed.schema === 'reviewed-authoritative-code-receipt-read-v1'
+    && observed.observed_at === review.registry_observed_at
+    && observed.server_backend_sha === review.registry_server_backend_sha
+    && observed.publication_helper_sha256 === review.registry_publication_helper_sha256
+    && observed.receipts_regular_dir === true && observed.current_sha === ACCEPTED
+    && Array.isArray(observed.release_records) && observed.release_records.length === SKIPPED.length + 1)
+  const [accepted,...skipped] = observed.release_records
+  assert(exact(accepted,['sha','receipt_exists','receipt_lexists','release_exists','schema_version','mode',
+    'state','previous','restore','receipt_sha256']) && accepted.sha === ACCEPTED
+    && accepted.receipt_exists === true && accepted.receipt_lexists === true && accepted.release_exists === true
+    && accepted.schema_version === 2 && accepted.mode === 'code' && accepted.state === 'finalized'
+    && accepted.previous === '7483efad70cded933cc773c47d3288f17b88a8c2' && accepted.restore === accepted.previous
+    && accepted.receipt_sha256 === review.registry_accepted_receipt_sha256)
+  for (const [index,row] of skipped.entries()) {
+    assert(exact(row,['sha','receipt_exists','receipt_lexists','release_exists']) && row.sha === SKIPPED[index]
+      && row.receipt_exists === false && row.receipt_lexists === false && row.release_exists === false)
+  }
+}
+function verifyRegistryBytes(bytes,review) {
+  assert(Buffer.isBuffer(bytes) && bytes.length > 0 && bytes.length <= 8192 && hash(bytes) === review.registry_read_sha256)
+  validateRegistrySnapshot(JSON.parse(bytes.toString('utf8')),review)
+}
+function readRegistry(root,review) {
+  const file = path.join(root,'.codex-temp/deploy/unpublished-lineage',`${review.registry_read_sha256}.json`)
+  const stat = fs.lstatSync(file)
+  assert(stat.isFile() && stat.size <= 8192 && fs.realpathSync(file) === path.resolve(file))
+  const bytes = fs.readFileSync(file)
+  assert(bytes.length === stat.size)
+  verifyRegistryBytes(bytes,review)
+}
+function verifyRecoveryHistory(root,review,history,currentBinding,previousSha,currentSha) {
+  assert(previousSha === ACCEPTED && equal(history,SKIPPED) && hex(currentSha,40)
+    && currentSha !== ACCEPTED && !SKIPPED.includes(currentSha)
+    && currentBinding.bound === true && hash(currentBinding.referenceBytes) === review.recovery_reference_sha256)
+  const base = releasePolicy.validateCommittedPolicyAt(root,previousSha)
+  assert(hash(base.policyBytes) === review.accepted_base_policy_sha256
+    && hash(base.referenceBytes) === review.accepted_base_reference_sha256)
+  let older = previousSha
+  for (const row of [...review.skipped_newest_first].reverse()) {
+    ancestor(root,older,row.sha)
+    const actual = releasePolicy.readCommittedPolicyAt(root,row.sha)
+    assert(actual.bound === row.bound && actual.referenceBytes.equals(base.referenceBytes)
+      && hash(actual.policyBytes) === row.policy_sha256 && hash(actual.referenceBytes) === row.reference_sha256
+      && actual.policy.release_tree_sha256 === row.declared_tree_sha256
+      && releasePolicy.fingerprintReleaseTree(root,row.sha) === row.actual_tree_sha256)
+    older = row.sha
+  }
+  ancestor(root,older,currentSha)
+}
+function verifyReviewedUnpublishedAssignments({root,canonicalRoot,history,currentBinding,previousSha,currentSha}) {
+  const review = readCommittedReview(root,currentSha)
+  verifyRecoveryHistory(root,review,history,currentBinding,previousSha,currentSha)
+  readRegistry(canonicalRoot,review)
+}
+module.exports = { FILE, REVIEW_SHA256, ACCEPTED, SKIPPED, isRecoverySegment, readReviewBytes, validateRegistrySnapshot,
+  verifyRegistryBytes, verifyRecoveryHistory, verifyReviewedUnpublishedAssignments }

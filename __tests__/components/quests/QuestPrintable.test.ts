@@ -238,7 +238,8 @@ describe('QuestPrintable', () => {
     );
   });
 
-  it('prints the route SVG immediately when the canvas snapshot is empty', async () => {
+  it.each(['empty', 'incomplete'] as const)('prints the route SVG immediately when the canvas snapshot is %s', async (failure) => {
+    if (failure === 'incomplete') mockGenerateCanvasMapSnapshot.mockRejectedValueOnce(new Error('MAP_TILES_INCOMPLETE'));
     const coords = [[50, 19], [50.01, 19.02], [50.02, 19.01]];
     await generatePrintableQuest({
       title: 'Closed route B',
@@ -250,6 +251,7 @@ describe('QuestPrintable', () => {
       })),
     });
     expect(mockGenerateCanvasMapSnapshot).toHaveBeenCalledTimes(1);
+    expect(mockGenerateCanvasMapSnapshot).toHaveBeenCalledWith(expect.any(Array), expect.objectContaining({ requireCompleteTiles: true, routeLine: [...coords, coords[0]] }));
     expect(mockGenerateLeafletRouteSnapshot).not.toHaveBeenCalled();
     const html = mockOpenBookPreviewWindow.mock.calls[0][0];
     expect(html).toContain('class="map-svg"');

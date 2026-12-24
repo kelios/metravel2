@@ -39,6 +39,10 @@ export const CONFIRM_DIALOG_SHORT_WINDOW_HEIGHT = 520
 export const confirmDialogUsesShortChrome = (windowHeight: number) =>
   windowHeight > 0 && windowHeight <= CONFIRM_DIALOG_SHORT_WINDOW_HEIGHT
 
+/** When the fixed title/message floor/buttons do not fit, scroll the whole dialog. */
+export const confirmDialogUsesWholeScroll = (windowHeight: number, web: boolean) =>
+  windowHeight > 0 && windowHeight <= (web ? 180 : 240)
+
 export const confirmDialogMessageFloor = (contentHeight: number) => {
   if (contentHeight <= 0) return CONFIRM_DIALOG_MESSAGE_MIN_HEIGHT
   return Math.min(contentHeight, CONFIRM_DIALOG_MESSAGE_MIN_HEIGHT)
@@ -93,6 +97,7 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
     // отменить действие было нечем. Высоту режем вьюпортом, переполнение
     // отдаём прокрутке сообщения, кнопки остаются закреплёнными.
     const shortChrome = confirmDialogUsesShortChrome(height)
+    const wholeScroll = confirmDialogUsesWholeScroll(height, Platform.OS === 'web')
     const chrome = confirmDialogChrome(shortChrome, isMobile)
     const [messageContentHeight, setMessageContentHeight] = useState(0)
     const messageFloor = confirmDialogMessageFloor(messageContentHeight)
@@ -194,7 +199,9 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
     // ✅ УЛУЧШЕНИЕ: Focus trap для модального окна
     useFocusTrap(dialogRef, {
         enabled: visible && Platform.OS === 'web',
-        initialFocus: cancelButtonRef,
+        // In the extreme case the first focusable node is the scroll region,
+        // so opening the dialog starts at its warning, not below at the buttons.
+        initialFocus: wholeScroll ? undefined : cancelButtonRef,
     });
 
     // RNW Modal закрывается на document.keyup. Перехватываем Escape в capture-
@@ -251,6 +258,23 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
         </ButtonGroup>
     );
 
+    // At very low heights the ordinary fixed chrome alone can exceed the
+    // inner viewport. One scroll owner keeps warning AND actions reachable;
+    // do not nest the message ScrollView or focus a hidden offscreen button.
+    const wholeDialogContent = wholeScroll ? (
+        <ScrollView
+            testID="confirm-dialog-scroll-all"
+            style={styles.wholeDialogScroll}
+            contentContainerStyle={styles.wholeDialogScrollContent}
+            focusable={Platform.OS === 'web'}
+            {...Platform.select({ web: webAccessibilityProps({ role: 'region', 'aria-label': title }) })}
+        >
+            <Text style={styles.dialogTitle} {...Platform.select({ web: webAccessibilityProps({ id: 'dialog-title' }) })}>{title}</Text>
+            <Text style={styles.dialogText} {...Platform.select({ web: webAccessibilityProps({ id: 'dialog-message' }) })}>{message}</Text>
+            <View style={Platform.OS === 'web' ? undefined : styles.dialogActions}>{actions}</View>
+        </ScrollView>
+    ) : null;
+
     if (Platform.OS === 'web') {
         // Join the RNW modal stack instead of portaling into the parent dialog.
         // A parent DateEditor Modal otherwise stays `active`, keeps its focus
@@ -264,6 +288,7 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
                         testID="confirm-dialog"
                         style={[styles.dialog, dialogSizing]}
                     >
+                        {wholeScroll ? wholeDialogContent : <>
                         <Text
                             style={[styles.dialogTitle, { marginBottom: chrome.titleMarginBottom }]}
                             {...Platform.select({
@@ -277,6 +302,7 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
                         {messageBlock}
 
                         {actions}
+                        </>}
                     </View>
                 </View>
             </View>
@@ -316,7 +342,8 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
                     }),
                 })}
             >
-                <Dialog.Title 
+                {wholeScroll ? wholeDialogContent : null}
+                {!wholeScroll ? <Dialog.Title
                     style={[styles.dialogTitle, { marginBottom: chrome.titleMarginBottom }]}
                     {...Platform.select({
                         web: webAccessibilityProps({
@@ -325,13 +352,13 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
                     })}
                 >
                     {title}
-                </Dialog.Title>
-                <Dialog.Content style={[styles.dialogContent, { minHeight: messageFloor, paddingBottom: chrome.contentPaddingBottom }]}>
+                </Dialog.Title> : null}
+                {!wholeScroll ? <Dialog.Content style={[styles.dialogContent, { minHeight: messageFloor, paddingBottom: chrome.contentPaddingBottom }]}>
                     {messageBlock}
-                </Dialog.Content>
-                <Dialog.Actions style={styles.dialogActions}>
+                </Dialog.Content> : null}
+                {!wholeScroll ? <Dialog.Actions style={styles.dialogActions}>
                     {actions}
-                </Dialog.Actions>
+                </Dialog.Actions> : null}
             </Dialog>
         </Portal>
     );
@@ -551,6 +578,13 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) => StyleSheet.
     // сжать текст ему нечем.
     messageScroll: {
         flexShrink: 1,
+    },
+    wholeDialogScroll: {
+        flexShrink: 1,
+        minHeight: 0,
+    },
+    wholeDialogScrollContent: {
+        gap: 4,
     },
     // Штатные боковые поля Paper (24) на телефоне 320dp оставляли ряду ~216dp: «Отмена» +
     // «Подтвердить» (231dp по оценке) вставали в две строки. С полем 16 пара помещается.

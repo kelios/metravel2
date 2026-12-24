@@ -5,6 +5,7 @@ import ConfirmDialog, {
   confirmDialogChrome,
   confirmDialogMessageFloor,
   confirmDialogUsesShortChrome,
+  confirmDialogUsesWholeScroll,
 } from '@/components/ui/ConfirmDialog'
 
 const originalPlatform = Platform.OS
@@ -172,6 +173,24 @@ describe('ConfirmDialog', () => {
     }
   })
 
+  it('makes warning and actions one scroll owner in an extremely low native window', async () => {
+    expect(confirmDialogUsesWholeScroll(240, false)).toBe(true)
+    expect(confirmDialogUsesWholeScroll(360, false)).toBe(false)
+    const initial = Dimensions.get('window')
+    const { getByTestId, queryByTestId } = await render(<ConfirmDialog {...defaultProps} message={LONG_MESSAGE} />)
+    try {
+      await act(async () => { Dimensions.set({ window: {...initial, height: 200} }) })
+      const area = getByTestId('confirm-dialog-scroll-all')
+      expect(flattenStyle(area.props.style)).toMatchObject({flexShrink:1,minHeight:0})
+      expect(queryByTestId('confirm-dialog-message')).toBeNull()
+      expect(within(area).getByText(LONG_MESSAGE)).toBeTruthy()
+      await fireEvent.press(within(area).getByText('Отмена'))
+      await fireEvent.press(within(area).getByText('Удалить'))
+      expect(defaultProps.onClose).toHaveBeenCalledTimes(1)
+      expect(defaultProps.onConfirm).toHaveBeenCalledTimes(1)
+    } finally { await act(async () => { Dimensions.set({window:initial}) }) }
+  })
+
   it('follows a height-only window change on native', async () => {
     const initial = Dimensions.get('window')
     const { getByTestId } = await render(<ConfirmDialog {...defaultProps} />)
@@ -313,6 +332,36 @@ describe('ConfirmDialog in real React Native Web DOM', () => {
     // Сжимается только сообщение: ряд кнопок в столбце диалога держит свою высоту.
     expect(getComputedStyle(action('Удалить').parentElement!).flexShrink).toBe('0')
     expect(getComputedStyle(messageArea).minHeight).toBe(`${CONFIRM_DIALOG_MESSAGE_MIN_HEIGHT}px`)
+  })
+
+  it('puts all content in one reachable scroll region at web height 145', async () => {
+    const oldHeight = window.innerHeight
+    const oldWidth = window.innerWidth
+    try {
+      await ReactWeb.act(() => {
+        Object.defineProperty(window, 'innerHeight', { configurable: true, value: 145 })
+        Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 })
+        window.dispatchEvent(new Event('resize'))
+      })
+      await renderWeb(ReactWeb.createElement(WebConfirmDialog, {...defaultProps, message: LONG_MESSAGE}))
+      const area = inPage('confirm-dialog-scroll-all')
+      expect(area.tabIndex).toBe(0)
+      expect(area.textContent).toContain(LONG_MESSAGE)
+      expect(area.contains(action('Отмена'))).toBe(true)
+      expect(area.contains(action('Удалить'))).toBe(true)
+      expect(area.querySelector('#dialog-message')).not.toBeNull()
+      expect(document.querySelector('[data-testid="confirm-dialog-message"]')).toBeNull()
+      await click(action('Отмена'))
+      await click(action('Удалить'))
+      expect(defaultProps.onClose).toHaveBeenCalledTimes(1)
+      expect(defaultProps.onConfirm).toHaveBeenCalledTimes(1)
+    } finally {
+      await ReactWeb.act(() => {
+        Object.defineProperty(window, 'innerHeight', { configurable: true, value: oldHeight })
+        Object.defineProperty(window, 'innerWidth', { configurable: true, value: oldWidth })
+        window.dispatchEvent(new Event('resize'))
+      })
+    }
   })
 
   it('takes a Tab stop only while the message actually overflows', async () => {

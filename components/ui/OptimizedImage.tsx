@@ -1,4 +1,4 @@
-import { isPrivateOrLocalHost } from '@/utils/mediaUrl';
+import { buildApiPrefixedUrl, isPrivateOrLocalHost } from '@/utils/mediaUrl';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { View, StyleSheet, Platform } from 'react-native';
 import { ShimmerOverlay } from '@/components/ui/ShimmerOverlay';
@@ -87,22 +87,6 @@ const tryForceJpgFormat = (uri: string): string | null => {
 const resolveBlurhashPlaceholder = (placeholder?: string): ImageSource | undefined => {
   const value = typeof placeholder === 'string' ? placeholder.trim() : '';
   return value ? { blurhash: value } : undefined;
-};
-
-const buildApiPrefixedUrl = (value: string): string | null => {
-  try {
-    const baseRaw =
-      process.env.EXPO_PUBLIC_API_URL || (typeof window !== 'undefined' ? window.location.origin : '');
-    if (!/\/api\/?$/i.test(baseRaw)) return null;
-
-    const apiOrigin = baseRaw.replace(/\/api\/?$/, '');
-    const parsed = new URL(value, apiOrigin);
-    if (parsed.pathname.startsWith('/api/')) return null;
-
-    return `${apiOrigin}/api${parsed.pathname}${parsed.search}`;
-  } catch {
-    return null;
-  }
 };
 
 interface OptimizedImageProps {

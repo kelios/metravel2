@@ -274,8 +274,14 @@ function verifyNumericLineage({root,canonicalRoot,current,receipt,roots}) {
     const previousIndex = history.indexOf(previousSha,currentIndex+1)
     assert(previousIndex > currentIndex)
     ancestor(root,previousSha,history[currentIndex])
-    verifySkippedUnbound(root,history.slice(currentIndex+1,previousIndex),
-      currentBinding.referenceBytes,previousSha,history[currentIndex])
+    const skipped = history.slice(currentIndex+1,previousIndex)
+    const recovery = require('./reviewedNumericUnpublishedAssignments')
+    if (recovery.isRecoverySegment(skipped,previousSha)) {
+      recovery.verifyReviewedUnpublishedAssignments({root,canonicalRoot,history:skipped,currentBinding,
+        previousSha,currentSha:history[currentIndex]})
+    } else {
+      verifySkippedUnbound(root,skipped,currentBinding.referenceBytes,previousSha,history[currentIndex])
+    }
     const previousPolicy = releasePolicy.validateCommittedPolicyAt(root,previousSha)
     assert(hash(previousPolicy.referenceBytes) === currentDescriptor.previous_reference_sha256)
     const off = currentDescriptor.variants['assistant-off']

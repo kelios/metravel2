@@ -101,7 +101,7 @@ describe('api/quests', () => {
   });
 
   describe('fetchQuestsList', () => {
-    const CATALOG = '/quests/?compact=1&verified_route=1&lang=ru&page_size=1000';
+    const CATALOG = '/quests/?compact=1&lang=ru&page_size=1000';
     const NEXT = 'https://metravel.by/api/quests/?compact=1&page=2&page_size=1000';
     const NEXT3 = 'https://metravel.by/api/quests/?compact=1&page=3&page_size=1000';
 
@@ -119,6 +119,14 @@ describe('api/quests', () => {
       // Компактная запись несёт обложку только в `media.cover.src`.
       expect(result[0].cover_url).toBe('https://metravel.by/c.webp?w=640');
       // Офлайн-кэш получает те же нормализованные компактные записи.
+      expect(writeCachedQuestsList).toHaveBeenCalledWith(result, 'ru');
+    });
+
+    it('ordinary authenticated catalog never consumes a route projection even if unexpectedly present', async () => {
+      mockedGet.mockResolvedValueOnce([{ id: 1, quest_id: 'a', verified_route: { distance_m: 1400 } }]);
+      const result = await fetchQuestsList();
+      expect(mockedGet).toHaveBeenCalledWith(CATALOG);
+      expect(result[0]).not.toHaveProperty('verified_route');
       expect(writeCachedQuestsList).toHaveBeenCalledWith(result, 'ru');
     });
 

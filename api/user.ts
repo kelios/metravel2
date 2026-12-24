@@ -2,7 +2,7 @@ import { LONG_TIMEOUT } from '@/api/apiConfig';
 import { apiClient } from '@/api/client';
 import { unwrapList as unwrapEnvelopeList } from '@/api/clientResponse';
 import { mapRank, type RankSummaryDto, type UserRank } from '@/api/achievements';
-import { normalizeAvatarUrl } from '@/utils/mediaUrl';
+import { normalizeAvatar } from '@/utils/mediaUrl';
 import type { SupportedLocale } from '@/i18n/config';
 import { normalizeTravelPreview, type TravelPreview } from '@/utils/subscriptionsHelpers';
 
@@ -187,17 +187,8 @@ export type UserCountryProgressDto = {
     region_groups?: UserCountryProgressRegionGroupDto[];
 };
 
-/**
- * Normalizes an avatar string from the API.
- * Returns `null` for empty, "null", or "undefined" values.
- */
-export const normalizeAvatar = (raw: unknown): string | null => {
-    const str = String(raw ?? '').trim();
-    if (!str) return null;
-    const lower = str.toLowerCase();
-    if (lower === 'null' || lower === 'undefined') return null;
-    return normalizeAvatarUrl(str) || null;
-};
+// Keep the public API export for current profile consumers.
+export { normalizeAvatar } from '@/utils/mediaUrl';
 
 const normalizeProfile = (profile: UserProfileDto): UserProfileDto => ({
     ...profile,

@@ -15,6 +15,7 @@
 // Обёртка над сырым fetch, а не `apiClient`: вызывающие читают `Response`
 // (304 с ETag, 404, офлайн-ветки).
 
+import { readThroughAuthVerification } from '@/utils/authTransition'
 import { fetchWithTimeout, type FetchRetryPolicy } from '@/utils/fetchWithTimeout'
 import { getSecureItem } from '@/utils/secureStorage'
 import { getCsrfHeader } from '@/utils/csrf'
@@ -39,11 +40,11 @@ const plainHeaders = (headers: RequestInit['headers']): Record<string, string> =
   return { ...(headers as Record<string, string>) }
 }
 
-export async function fetchPublicWithSession(
+async function requestPublicWithSession(
   url: string,
-  init: RequestInit = {},
+  init: RequestInit,
   timeoutMs: number,
-  policy: FetchRetryPolicy = {},
+  policy: FetchRetryPolicy,
 ): Promise<Response> {
   const token = shouldUseStoredAuthToken()
     ? await getSecureItem(ACCESS_TOKEN_STORAGE_KEY).catch(() => null)
@@ -75,4 +76,18 @@ export async function fetchPublicWithSession(
     },
     timeoutMs,
   )
+}
+
+/** Чтение, отменённое проверкой сессии, повторяется после неё (#5435); запись и `retry: false` — нет. */
+export function fetchPublicWithSession(
+  url: string,
+  init: RequestInit = {},
+  timeoutMs: number,
+  policy: FetchRetryPolicy = {},
+): Promise<Response> {
+  const request = () => requestPublicWithSession(url, init, timeoutMs, policy)
+  const isRead = SAFE_METHODS.has(String(init.method || 'GET').toUpperCase())
+  return isRead && policy.retry !== false
+    ? readThroughAuthVerification(request, () => init.signal?.aborted === true)
+    : request()
 }

@@ -229,3 +229,96 @@ describe('temporary clearing atomicity (#4564)', () => {
     }
   });
 });
+
+
+describe('scoped delayed package mutations (#5346)', () => {
+  beforeEach(async () => { mockPackages.clear(); await AsyncStorage.clear(); });
+  const scope = (item: Awaited<ReturnType<OfflineCatalog['save']>>, owner: string|null, isCurrent = () => true) => ({
+    expectedManifestJson: JSON.stringify(item), currentUserId: owner, isCurrent,
+  });
+  it('does not pin or remove a same-key replacement queued after the original preview', async () => {
+    const catalog = new OfflineCatalog();
+    const now = Date.now();
+    const item = await catalog.save(input('same', { now, authScope:'user:42' }));
+    const replaced = catalog.save(input('same', { now: now+1, authScope:'user:7', snapshot:{id:'replacement'} }));
+    await catalog.setPinned(item.key, true, scope(item, '42'));
+    await catalog.remove(item.key, scope(item, '42'));
+    expect(await catalog.get(item.key, '7')).toEqual(await replaced);
+    expect(await catalog.read(item.key,'7',{markOpened:false})).toEqual({id:'replacement'});
+  });
+  it('rejects an unchanged private manifest for another owner and an active operation', async () => {
+    const catalog = new OfflineCatalog();
+    const item = await catalog.save(input('private-menu',{now:Date.now(),authScope:'user:42'}));
+    await catalog.setPinned(item.key, true, scope(item,'7'));
+    await catalog.remove(item.key, scope(item,'7'));
+    const { offlineOperations } = require('@/services/offline/offlineOperations');
+    const active = jest.spyOn(offlineOperations,'get').mockReturnValue({ key:item.key,status:'downloading' });
+    try {
+      await catalog.setPinned(item.key,true,scope(item,'42'));
+      await catalog.remove(item.key,scope(item,'42'));
+    } finally { active.mockRestore(); }
+    expect(await catalog.get(item.key,'42')).toEqual(item);
+  });
+  it('checks session again after reading payload before the first destructive side effect', async () => {
+    const catalog = new OfflineCatalog();
+    const item = await catalog.save(input('session-menu',{now:Date.now()}));
+    let checks=0;
+    const beforeRemove = jest.fn(async () => true);
+    await catalog.remove(item.key,scope(item,null,()=>++checks===1),beforeRemove);
+    expect(beforeRemove).not.toHaveBeenCalled();
+    expect(mockPackages.has(item.key)).toBe(true);
+    expect(await catalog.get(item.key)).toEqual(item);
+  });
+  it('executes current pin, rejects the stale pre-pin preview, and accepts only a fresh explicit remove', async () => {
+    const catalog = new OfflineCatalog();
+    const item = await catalog.save(input('current-menu',{now:Date.now()}));
+    await catalog.setPinned(item.key,true,scope(item,null));
+    const pinned = await catalog.get(item.key);
+    expect(pinned?.pinned).toBe(true);
+    const beforeRemove = jest.fn(async (canStart:()=>boolean) => canStart());
+    await catalog.remove(item.key,scope(item,null),beforeRemove);
+    expect(beforeRemove).not.toHaveBeenCalled();
+    expect(mockPackages.has(item.key)).toBe(true);
+    await catalog.remove(item.key,scope(pinned!,null),beforeRemove);
+    expect(beforeRemove).toHaveBeenCalledTimes(1);
+    expect(mockPackages.has(item.key)).toBe(false);
+    expect(await catalog.get(item.key)).toBeNull();
+  });
+});
+
+
+describe('scoped map preflight dispatch boundary (#5346)', () => {
+  beforeEach(async () => { mockPackages.clear(); await AsyncStorage.clear(); });
+  it('rechecks after an awaited no-write map preflight before deleting the payload', async () => {
+    const catalog = new OfflineCatalog();
+    const item = await catalog.save(input('map-noop', {now:Date.now(),type:'map-region'}));
+    let current = true;
+    const preflight = jest.fn(async (canStart:()=>boolean) => {
+      const accepted = canStart();
+      await Promise.resolve();
+      current = false;
+      return accepted;
+    });
+    await catalog.remove(item.key,{expectedManifestJson:JSON.stringify(item),currentUserId:null,isCurrent:()=>current},preflight);
+    expect(preflight).toHaveBeenCalledTimes(1);
+    expect(mockPackages.has(item.key)).toBe(true);
+    expect(await catalog.get(item.key)).toEqual(item);
+  });
+  it('completes the catalog half only after a real accepted map write, even if its owner retires during the write', async () => {
+    const catalog = new OfflineCatalog();
+    const item = await catalog.save(input('map-started',{now:Date.now(),type:'map-region'}));
+    let current = true;
+    const dispatched: string[] = [];
+    const preflight = async (_canStart:()=>boolean, begin:()=>boolean) => {
+      if (!begin()) return false;
+      dispatched.push('fixture-native-write');
+      await Promise.resolve();
+      current = false;
+      return true;
+    };
+    await catalog.remove(item.key,{expectedManifestJson:JSON.stringify(item),currentUserId:null,isCurrent:()=>current},preflight);
+    expect(dispatched).toEqual(['fixture-native-write']);
+    expect(mockPackages.has(item.key)).toBe(false);
+    expect(await catalog.get(item.key)).toBeNull();
+  });
+});

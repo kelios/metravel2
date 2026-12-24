@@ -126,20 +126,7 @@ export const ensureAbsoluteUrl = (value: string): string => {
   }
 }
 
-export const buildApiPrefixedUrl = (value: string): string | null => {
-  try {
-    const baseRaw = process.env.EXPO_PUBLIC_API_URL || (typeof window !== 'undefined' ? window.location.origin : '')
-    if (!/\/api\/?$/i.test(baseRaw)) return null
-
-    const apiOrigin = baseRaw.replace(/\/api\/?$/, '')
-    const parsed = new URL(value, apiOrigin)
-    if (parsed.pathname.startsWith('/api/')) return null
-
-    return `${apiOrigin}/api${parsed.pathname}${parsed.search}`
-  } catch {
-    return null
-  }
-}
+export { buildApiPrefixedUrl } from '@/utils/mediaUrl'
 
 export const normalizeDisplayUrl = (value: string): string => {
   const absolute = ensureAbsoluteUrl(value)

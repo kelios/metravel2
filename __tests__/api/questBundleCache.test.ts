@@ -273,6 +273,19 @@ describe('questsList offline round-trip', () => {
     })))
   })
 
+  it('never persists or revives route proof from an older ordinary catalog envelope', async () => {
+    const old = [{ ...makeRawMeta()[0], verified_route: { distance_m: 1400, step_free: true } }]
+    await AsyncStorage.setItem(questListCacheKey('ru'), JSON.stringify({ version: 2, savedAt: 1, list: old }))
+    expect((await readCachedQuestsList('ru'))?.[0]).not.toHaveProperty('verified_route')
+    expect(adaptMeta((await readCachedQuestsList('ru'))![0]).verifiedRoute).toBeUndefined()
+    await writeCachedQuestsList(old, 'ru')
+    const next = JSON.parse((await AsyncStorage.getItem(questListCacheKey('ru'))) as string)
+    expect(next.list[0]).not.toHaveProperty('verified_route')
+    await AsyncStorage.removeItem(questListCacheKey('ru'))
+    await AsyncStorage.setItem(LEGACY_QUEST_LIST_CACHE_KEY, JSON.stringify({ version: 1, savedAt: 1, list: old }))
+    expect((await readCachedQuestsList('ru'))?.[0]).not.toHaveProperty('verified_route')
+  })
+
   it('returns null when nothing is cached', async () => {
     expect(await readCachedQuestsList('ru')).toBeNull()
   })

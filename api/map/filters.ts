@@ -1,6 +1,7 @@
 import type { ApiOptions, MapFiltersResponse } from './contracts';
 import { devWarn } from '@/utils/logger';
 import { safeJsonParse } from '@/utils/safeJsonParse';
+import { readThroughAuthVerification } from '@/utils/authTransition';
 import { fetchWithTimeout } from '@/utils/fetchWithTimeout';
 import { DEFAULT_TIMEOUT, GET_FILTER_FOR_MAP } from './transport';
 import type { SupportedLocale } from '@/i18n';
@@ -15,7 +16,10 @@ export const fetchFiltersMap = async (
   try {
     const langQuery = options?.lang ? `?lang=${encodeURIComponent(options.lang)}` : '';
     // Публичный анонимный справочник (поимённое исключение geoReadsSession), тот же адрес с ?lang.
-    const res = await fetchWithTimeout(GET_FILTER_FOR_MAP + langQuery, { signal: options?.signal }, DEFAULT_TIMEOUT);
+    const res = await readThroughAuthVerification(
+      () => fetchWithTimeout(GET_FILTER_FOR_MAP + langQuery, { signal: options?.signal }, DEFAULT_TIMEOUT),
+      () => options?.signal?.aborted === true,
+    );
     // Возвращаем пустой объект фильтров вместо неправильного типа assertion
     const emptyFilters: MapFiltersResponse = { categories: [] };
     if (!res.ok) {

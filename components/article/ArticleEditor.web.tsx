@@ -520,6 +520,11 @@ const WebEditor: React.FC<ArticleEditorProps & { editorRef?: any }> = ({
     }, [showHtml]);
 
     const getSafeEditorHtml = useCallback(() => {
+        // A failed rich-editor runtime is not a persistence source. Check before
+        // FAQ repair: restoring FAQ onto an absent editor yields a nonempty
+        // FAQ-only fragment and would otherwise drop the original article body.
+        // Let getCurrentEditorHtml use the original htmlRef instead.
+        if (quillRef.current?.isUnavailable?.()) return '';
         const withFaq = (html: string) =>
             restoreFaqMarkupIfLost(lastExternalContentRef.current, html)
         const fromQuillRef = withFaq(getSafeEditorHtmlFrom(() => quillRef.current?.getEditor?.()));

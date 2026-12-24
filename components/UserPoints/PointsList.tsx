@@ -182,6 +182,7 @@ export const PointsList: React.FC<PointsListProps> = ({ onImportPress }) => {
   const bulk = usePointsBulkActions({ filteredPoints, queryClient });
   const {
     selectionMode,
+    menuScope,
     selectedIds,
     selectedIdSet,
     setShowBulkEdit,
@@ -362,6 +363,7 @@ export const PointsList: React.FC<PointsListProps> = ({ onImportPress }) => {
             isWideScreenWeb={isWideScreenWeb}
             bulkProgress={bulkProgress}
             selectedCount={selectedIds.length}
+            menuScope={menuScope}
             isBulkWorking={isBulkWorking}
             onBackToList={() => setPanelTab('list')}
             onClearSelection={clearSelection}

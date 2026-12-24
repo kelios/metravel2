@@ -16,7 +16,7 @@ recorded by the delivery owner after the complete task diff is ready.
 | --- | --- |
 | `metro-stubs/Map.ios.js` | No resolver or import references. The active map renderers are `components/MapPage/Map.web.tsx`, `.ios.tsx` and `.android.tsx`. |
 | `metro-stubs/MaterialCommunityIcons.js` | No resolver or import references. Its Feather substitution was unrelated to active icon resolution; the stale RULES example was corrected. |
-| `metro-stubs/html2canvas.js` | No resolver or import references. The `html2canvas` dependency is gone; an empty canvas snapshot falls back to the route SVG. |
+| `metro-stubs/html2canvas.js` | No resolver or import references. The duplicate Leaflet raster source is gone; an empty canvas snapshot falls back to the route SVG. The unused `html2canvas` package and exact accepted lock are retained pending a separately verified dependency-context transition (#5423 remains open). |
 | `metro-stubs/react-native-webview.js` | No resolver or import references. Native article/map/quest adapters retain the real WebView package. |
 
 Only these four orphan rows were removed from ADR 0003. Active stubs and
@@ -167,3 +167,17 @@ The ignored `.codex-temp/task3309-npm-script-audit.json` preserves per-command r
 Independent review found and repaired protection of named ops stores (`ops-3309`, `ops.snapshot`). The two regressions failed before the fix; the cleanup suite then passed 43 tests; the final code review added ignored-file protection for whole-worktree removal (44 tests). The code-review gate on 2026-11-15 then found that store names were matched inside caches and tracked worktree files, so no real project `node_modules` (it ships `onnxruntime-web/**/ops`) and no project worktree (it tracks `.claude/agents/instagram-*.md`) could ever become a candidate; names are now matched only outside caches and registered worktrees, virtual environments stay protected at every depth (59 tests). Four focused suites pass 145 tests, targeted ESLint and Node syntax checks pass, and independent platform resolution confirms all 19 deleted bases resolve to retained implementations. The complete owned diff passed review-auditor; whole-task lint/Jest/build and the final code-review gate remain pending.
 
 The first full Jest attempt exposed an obsolete privacy inventory expectation for the removed RN image-picker SDK. Its single bundle entry was removed from ios-release-guard-lib; all active SDK resource checks remain. The existing iOS release baseline and missing-active-resource mutation suite now pass 102 tests. That early red full run was stopped and preserved separately before restarting the complete suite.
+
+### #5423 dependency cleanup remains pending
+
+The runtime source guard still rejects `html2canvas` and the duplicate map
+rasterizer references across exported application source. The current
+source-only release deliberately retains the original unused dependency and
+exact accepted `yarn.lock` until the canonical dependency-context transition
+can be verified. No claim that the original full-removal gate passed.
+For the future full removal, restore the package-absence assertions from the
+original test: `expect(pkg.dependencies?.html2canvas).toBeUndefined()`,
+`expect(pkg.devDependencies?.html2canvas).toBeUndefined()`, and
+`expect(lock.toString('utf8')).not.toContain('html2canvas@')`; verify the new
+exact frozen lock/install/audit and normal canonical release gates, then accept
+the complete card only with the print/PDF light/dark/tile-blocked checks.

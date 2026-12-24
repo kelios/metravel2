@@ -10,8 +10,14 @@ jest.mock('react-native', () => ({
 }))
 jest.mock('@/hooks/useScrollNavigation', () => ({ useScrollNavigation: jest.fn() }))
 jest.mock('@/hooks/useActiveSection', () => ({ useActiveSection: jest.fn() }))
+let mockDelayLayoutImport = false
+let mockPendingLayout: (() => void) | null = null
 jest.mock('@/components/travel/details/TravelDetailsDeferred', () => ({
-  followArticlePermalink: jest.requireActual('@/hooks/travelArticlePermalink.web').followArticlePermalink,
+  followArticlePermalink: (request: Parameters<typeof import('@/hooks/travelArticlePermalink.web').followArticlePermalink>[0]) => {
+    const follow = () => jest.requireActual('@/hooks/travelArticlePermalink.web').followArticlePermalink(request)
+    if (mockDelayLayoutImport && request.layoutOnly) { mockPendingLayout = follow; return () => {} }
+    return follow()
+  },
 }))
 
 async function resolvePermalinkModule() {
@@ -63,6 +69,8 @@ describe('travel startup reset yields to the current reader', () => {
   beforeEach(() => {
     jest.useFakeTimers()
     jest.clearAllMocks()
+    mockDelayLayoutImport = false
+    mockPendingLayout = null
     ;(Platform as unknown as { OS: string }).OS = 'web'
     window.history.replaceState(null, '', '/travels/minsk')
     root = null
@@ -426,6 +434,191 @@ describe('travel startup reset yields to the current reader', () => {
       expect(sectionScrollTo).toHaveBeenCalledTimes(landed)
     },
   )
+
+  it('re-aligns a comments heading after deferred upstream blocks grow beyond the initial retry window', async () => {
+    revealOwner()
+    mount()
+    tick(100)
+    let position = 950
+    const section = appendMeasuredPermalink('comments')
+    section.dataset.sectionKey = 'comments'
+    const heading = document.createElement('h2')
+    heading.tabIndex = -1
+    section.append(heading)
+    section.getBoundingClientRect = heading.getBoundingClientRect = () => ({ top: position - owner.scrollTop, bottom: position - owner.scrollTop + 200, width: 390, height: 200 }) as DOMRect
+    sectionScrollTo.mockImplementation(() => { owner.scrollTop = position - 72 })
+    act(() => { latest.openSection('comments') })
+    await resolvePermalinkModule()
+    tick(800)
+    heading.focus({ preventScroll: true })
+    expect(heading.getBoundingClientRect().top).toBe(72)
+    const settledCalls = sectionScrollTo.mock.calls.length
+    tick(900)
+    expect(sectionScrollTo).toHaveBeenCalledTimes(settledCalls)
+    position += 1340
+    tick(1100)
+    expect(heading.getBoundingClientRect().top).toBe(72)
+    expect(document.activeElement).toBe(heading)
+  })
+
+  it.each(['keydown', 'pointerdown', 'wheel', 'touchstart'] as const)('does not re-align deferred comments after reader %s', async type => {
+    revealOwner()
+    mount()
+    tick(100)
+    const section = appendMeasuredPermalink('comments')
+    section.dataset.sectionKey = 'comments'
+    act(() => { latest.openSection('comments') })
+    await resolvePermalinkModule()
+    tick(800)
+    const before = sectionScrollTo.mock.calls.length
+    act(() => { child.dispatchEvent(new Event(type, { bubbles: true })) })
+    tick(6000)
+    expect(sectionScrollTo).toHaveBeenCalledTimes(before)
+  })
+
+  it('supersedes the deferred comments retries with a later map jump', async () => {
+    revealOwner()
+    mount()
+    tick(100)
+    act(() => { latest.openSection('comments') })
+    await resolvePermalinkModule()
+    tick(800)
+    const before = sectionScrollTo.mock.calls.filter(([key]) => key === 'comments').length
+    act(() => { latest.openSection('map') })
+    tick(6000)
+    expect(sectionScrollTo.mock.calls.filter(([key]) => key === 'comments')).toHaveLength(before)
+    expect(sectionScrollTo.mock.calls.filter(([key]) => key === 'map')).toHaveLength(6)
+  })
+
+  it('rearms the comments geometry checks after the same section is explicitly reopened', async () => {
+    revealOwner()
+    mount()
+    tick(100)
+    let position = 950
+    const section = appendMeasuredPermalink('comments')
+    section.dataset.sectionKey = 'comments'
+    section.getBoundingClientRect = () => ({ top: position - owner.scrollTop, bottom: position - owner.scrollTop + 200, width: 390, height: 200 }) as DOMRect
+    sectionScrollTo.mockImplementation(() => { owner.scrollTop = position - 72 })
+    act(() => { latest.openSection('comments') })
+    await resolvePermalinkModule()
+    tick(800)
+    act(() => { child.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Tab' })) })
+    position += 200
+    tick(1200)
+    expect(section.getBoundingClientRect().top).toBe(272)
+    act(() => { latest.openSection('comments') })
+    await resolvePermalinkModule()
+    tick(800)
+    expect(section.getBoundingClientRect().top).toBe(72)
+    position += 500
+    tick(1200)
+    expect(section.getBoundingClientRect().top).toBe(72)
+  })
+
+  it('realigns a focused comments permalink after later upstream growth without refocusing or undoing reader input', async () => {
+    revealOwner()
+    mount()
+    tick(100)
+    window.history.replaceState(null, '', '/travels/minsk#comments')
+    act(() => { window.dispatchEvent(new CustomEvent('open-section', { detail: { key: 'comments', focus: true } })) })
+    await resolvePermalinkModule()
+    let position = 950
+    const section = appendMeasuredPermalink('comments')
+    section.getBoundingClientRect = () => ({ top: position - owner.scrollTop, bottom: position - owner.scrollTop + 200, width: 390, height: 200 }) as DOMRect
+    const focus = jest.spyOn(section, 'focus')
+    tick(800)
+    expect(section.getBoundingClientRect().top).toBe(72)
+    expect(document.activeElement).toBe(section)
+    position += 500
+    tick(1200)
+    expect(section.getBoundingClientRect().top).toBe(72)
+    expect(focus).toHaveBeenCalledTimes(1)
+    section.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Tab' }))
+    child.tabIndex = 0
+    child.focus()
+    owner.scrollTop = 500
+    position += 400
+    tick(3000)
+    expect(owner.scrollTop).toBe(500)
+    expect(document.activeElement).toBe(child)
+  })
+
+  it.each(['reader-scroll', 'popstate', 'hashchange'] as const)('leaves the reader in control of the primary comments jump after %s and subsequent upstream growth', async signal => {
+    revealOwner()
+    mount()
+    tick(100)
+    let position = 950
+    const section = appendMeasuredPermalink('comments')
+    section.dataset.sectionKey = 'comments'
+    section.getBoundingClientRect = () => ({ top: position - owner.scrollTop, bottom: position - owner.scrollTop + 200, width: 390, height: 200 }) as DOMRect
+    sectionScrollTo.mockImplementation(() => { owner.scrollTop = position - 72 })
+    act(() => { latest.openSection('comments') })
+    await resolvePermalinkModule()
+    tick(1300)
+    expect(section.getBoundingClientRect().top).toBe(72)
+    if (signal !== 'reader-scroll') window.dispatchEvent(new Event(signal))
+    owner.scrollTop = 500 // native scrollbar/AT can move without captured input
+    tick(600)
+    expect(owner.scrollTop).toBe(500)
+    position += 500
+    tick(4800)
+    expect(owner.scrollTop).toBe(500)
+  })
+
+  it('keeps silent reader scrolling after a focused comments permalink even as upstream content grows', async () => {
+    revealOwner()
+    mount()
+    tick(100)
+    window.history.replaceState(null, '', '/travels/minsk#comments')
+    act(() => { window.dispatchEvent(new CustomEvent('open-section', { detail: { key: 'comments', focus: true } })) })
+    await resolvePermalinkModule()
+    let position = 950
+    const section = appendMeasuredPermalink('comments')
+    section.getBoundingClientRect = () => ({ top: position - owner.scrollTop, bottom: position - owner.scrollTop + 200, width: 390, height: 200 }) as DOMRect
+    tick(1300)
+    owner.scrollTop = 500
+    tick(600)
+    position += 500
+    tick(4800)
+    expect(owner.scrollTop).toBe(500)
+    expect(document.activeElement).toBe(section)
+  })
+
+  it.each([[900, false], [900, true], [1800, false], [1800, true]])('preserves the parked baseline when the deferred layout module resolves at %sms (silent reader: %s)', async (resolveAt, readerMoved) => {
+    mockDelayLayoutImport = true
+    revealOwner()
+    mount()
+    tick(100)
+    let position = 950
+    const section = appendMeasuredPermalink('comments')
+    section.dataset.sectionKey = 'comments'
+    section.getBoundingClientRect = () => ({ top: position - owner.scrollTop, bottom: position - owner.scrollTop + 200, width: 390, height: 200 }) as DOMRect
+    sectionScrollTo.mockImplementation(() => { owner.scrollTop = position - 72 })
+    act(() => { latest.openSection('comments') })
+    await resolvePermalinkModule()
+    tick(800)
+    expect(owner.scrollTop).toBe(878)
+    if (readerMoved) owner.scrollTop = 500
+    position += 500
+    tick(Number(resolveAt) - 800)
+    expect(mockPendingLayout).not.toBeNull()
+    act(() => { mockPendingLayout!() })
+    tick(1300)
+    expect(owner.scrollTop).toBe(readerMoved ? 500 : 1378)
+  })
+
+  it('does not re-align stale deferred comments after an article URL change', async () => {
+    revealOwner()
+    mount()
+    tick(100)
+    act(() => { latest.openSection('comments') })
+    await resolvePermalinkModule()
+    tick(800)
+    const before = sectionScrollTo.mock.calls.length
+    window.history.replaceState(null, '', '/travels/other')
+    tick(6000)
+    expect(sectionScrollTo).toHaveBeenCalledTimes(before)
+  })
 
   it('keeps section-open retries when input lands outside the article', () => {
     revealOwner()

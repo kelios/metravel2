@@ -125,6 +125,7 @@ export async function buildPdfMapRuntimeData({
         height: 1040,
         routeLine: mapRouteOpts,
         showLabels: false,
+        requireCompleteTiles: true,
       })
     } catch {
       snapshotDataUrl = null

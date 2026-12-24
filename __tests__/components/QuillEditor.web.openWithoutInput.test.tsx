@@ -28,6 +28,7 @@ let ArticleEditorWeb: typeof import('@/components/article/ArticleEditor.web').de
 let getSafeEditorHtmlFrom: typeof import('@/components/article/ArticleEditor.web.effects').getSafeEditorHtmlFrom
 let buildHtmlModeToggleHandler: typeof import('@/components/article/articleEditorQuillHelpers').buildHtmlModeToggleHandler
 let ensureQuillContent: typeof import('@/components/article/articleEditorQuillHelpers').ensureQuillContent
+let insertAnchorIntoEditor: typeof import('@/components/article/articleEditorQuillHelpers').insertAnchorIntoEditor
 let getQuillModulesForVariant: typeof import('@/components/article/articleEditorConfig').getQuillModulesForVariant
 
 const flushMutations = async () => {
@@ -65,7 +66,7 @@ describe('QuillEditor.web — открытие без ввода (#3427)', () =>
     ;(window as { Quill?: unknown }).Quill = require('quill/dist/quill.js')
     QuillEditorWeb = require('@/components/article/QuillEditor.web').default
     ;({ getSafeEditorHtmlFrom } = require('@/components/article/ArticleEditor.web.effects'))
-    ;({ buildHtmlModeToggleHandler, ensureQuillContent } = require('@/components/article/articleEditorQuillHelpers'))
+    ;({ buildHtmlModeToggleHandler, ensureQuillContent, insertAnchorIntoEditor } = require('@/components/article/articleEditorQuillHelpers'))
     ;({ getQuillModulesForVariant } = require('@/components/article/articleEditorConfig'))
     ArticleEditorWeb = require('@/components/article/ArticleEditor.web').default
   })
@@ -90,6 +91,179 @@ describe('QuillEditor.web — открытие без ввода (#3427)', () =>
     }
     return { onChange, editor: () => ref.current?.getEditor(), unmount, remount: (nextValue: string) => { generation += 1; render(nextValue) } }
   }
+
+  it('keeps rich existing IDs and inline br after editing and round-trip (#4835)', async () => {
+    const original = '<p><span id="day-2"></span>A &amp; B<br>C <span id="Legacy_ID">D</span></p><p><br></p><p>Second paragraph</p>'
+    const first = await mount(original)
+    let saved = ''
+    try {
+      const quill = first.editor()
+      expect(quill.root.querySelectorAll('#day-2')).toHaveLength(1)
+      expect(quill.root.querySelector('#Legacy_ID')?.textContent).toBe('D')
+      expect(quill.root.querySelectorAll('p')).toHaveLength(3)
+      expect(quill.root.querySelector('p')?.querySelectorAll('br')).toHaveLength(1)
+      await act(async () => quill.insertText(quill.getLength() - 1, '!', {}, 'user'))
+      expect(first.onChange).toHaveBeenCalled()
+      saved = getSafeEditorHtmlFrom(() => quill)
+      const doc = new DOMParser().parseFromString(saved, 'text/html')
+      expect(doc.querySelectorAll('#day-2')).toHaveLength(1)
+      expect(doc.querySelector('#Legacy_ID')?.textContent).toBe('D')
+      expect(doc.querySelectorAll('p')).toHaveLength(3)
+      expect(doc.querySelector('p')?.querySelectorAll('br')).toHaveLength(1)
+      expect(doc.querySelector('p')?.textContent).toContain('A & B')
+      expect(doc.querySelector('p br')?.getAttribute('class')).toBeNull()
+      expect(doc.querySelector('p:last-child')?.textContent).toBe('Second paragraph!')
+    } finally { await first.unmount() }
+    const second = await mount(saved)
+    try {
+      const quill = second.editor()
+      expect(quill.root.querySelectorAll('#day-2')).toHaveLength(1)
+      expect(quill.root.querySelectorAll('p')).toHaveLength(3)
+      expect(quill.root.querySelector('p')?.querySelectorAll('br')).toHaveLength(1)
+      expect(second.onChange).not.toHaveBeenCalled()
+    } finally { await second.unmount() }
+  })
+
+  it('keeps formatted existing anchors unique and does not steal targets during clipboard insertion (#4835)', async () => {
+    const { editor, unmount } = await mount('<p><span id="legacy">A<strong>B</strong>C</span> <strong><span id="only-strong">D</span></strong></p><p><span id="legacy">Repeated</span></p>')
+    try {
+      const quill = editor()
+      expect(quill.root.querySelectorAll('#legacy')).toHaveLength(1)
+      expect(quill.root.querySelectorAll('#only-strong')).toHaveLength(1)
+      expect(quill.root.querySelector('#only-strong').tagName).toBe('SPAN')
+      jest.spyOn(quill, 'scrollSelectionIntoView').mockImplementation(() => {})
+      await act(async () => quill.clipboard.onPaste({ index: 0, length: 0 }, {
+        html: '<span id="legacy">Pasted</span> <span id="new">Unique</span>', text: 'Pasted Unique',
+      }))
+      const saved = getSafeEditorHtmlFrom(() => quill)
+      const doc = new DOMParser().parseFromString(saved, 'text/html')
+      expect(doc.querySelectorAll('#legacy')).toHaveLength(1)
+      expect(doc.querySelectorAll('#only-strong')).toHaveLength(1)
+      expect(doc.querySelectorAll('#new')).toHaveLength(1)
+      expect(doc.querySelector('#only-strong')?.tagName).toBe('SPAN')
+      expect(saved.indexOf('Pasted')).toBeLessThan(saved.indexOf('id="legacy"'))
+      expect(doc.body.textContent?.replace(/\u200b/g, '')).toContain('ABC DRepeated')
+      expect(Array.from(doc.querySelectorAll('strong')).map(node => node.textContent).join('')).toBe('BD')
+    } finally { await unmount() }
+  })
+
+  it('keeps an authored inline break from ordinary clipboard paste without creating extra paragraphs (#4835)', async () => {
+    const { editor, unmount } = await mount('<p>Before</p>')
+    try {
+      const quill = editor()
+      jest.spyOn(quill, 'scrollSelectionIntoView').mockImplementation(() => {})
+      await act(async () => quill.clipboard.onPaste({ index: 6, length: 0 }, {
+        html: '<span>A<br><strong>B</strong></span>', text: 'A\nB',
+      }))
+      const saved = new DOMParser().parseFromString(getSafeEditorHtmlFrom(() => quill), 'text/html')
+      expect(saved.querySelectorAll('p')).toHaveLength(1)
+      expect(saved.querySelector('p')?.querySelectorAll('br')).toHaveLength(1)
+      expect(saved.querySelector('p br')?.getAttribute('class')).toBeNull()
+      expect(saved.querySelector('strong')?.textContent).toBe('B')
+      expect(saved.querySelector('p')?.textContent).toBe('BeforeAB')
+      // The editing surface also has a genuine visual line-break element.
+      expect(quill.root.querySelector('p br')?.tagName).toBe('BR')
+    } finally { await unmount() }
+  })
+
+  it('inserting an anchor into a selected rich range preserves the text, break and formatting (#4835)', async () => {
+    const { editor, unmount } = await mount('<p>A<br><strong>B</strong></p>')
+    try {
+      const quill = editor()
+      jest.spyOn(quill, 'scrollSelectionIntoView').mockImplementation(() => {})
+      const fireChange = jest.fn()
+      const before = quill.getContents(0, 3).ops
+      await act(async () => insertAnchorIntoEditor({
+        getEditor: () => quill, idRaw: 'day-3', storedRange: { index: 0, length: 3 },
+        lastSelection: null, onClearStoredRange: jest.fn(), fireChange,
+      }))
+      expect(quill.root.querySelectorAll('#day-3')).toHaveLength(1)
+      expect(quill.getContents(1, 3).ops).toEqual(before)
+      const doc = new DOMParser().parseFromString(getSafeEditorHtmlFrom(() => quill), 'text/html')
+      expect(doc.querySelectorAll('#day-3')).toHaveLength(1)
+      expect(doc.querySelector('p')?.querySelectorAll('br')).toHaveLength(1)
+      expect(doc.querySelector('strong')?.textContent).toBe('B')
+      expect(doc.querySelector('p')?.textContent?.replace(/\u200b/g, '')).toBe('AB')
+      expect(fireChange).toHaveBeenCalled()
+    } finally { await unmount() }
+  })
+
+  it('exports one plain anchor after partial formatting without modifying the current DOM', async () => {
+    const { editor, unmount } = await mount('<p>Before <span id="plain">ABC</span></p>')
+    try {
+      const quill = editor()
+      await act(async () => quill.formatText(8, 1, 'bold', true, 'user'))
+      const raw = quill.root.innerHTML
+      const saved = getSafeEditorHtmlFrom(() => quill)
+      const doc = new DOMParser().parseFromString(saved, 'text/html')
+      expect(doc.querySelectorAll('#plain')).toHaveLength(1)
+      expect(doc.querySelector('#plain')?.tagName).toBe('SPAN')
+      expect(doc.querySelector('strong')?.textContent).toBe('B')
+      expect(doc.body.textContent?.replace(/\u200b/g, '')).toBe('Before ABC')
+      expect(quill.root.innerHTML).toBe(raw)
+    } finally { await unmount() }
+  })
+
+  it('still wraps a proven plain selection in one actual anchor without replacing the text', async () => {
+    const { editor, unmount } = await mount('<p>Before plain after</p>')
+    try {
+      const quill = editor()
+      jest.spyOn(quill, 'scrollSelectionIntoView').mockImplementation(() => {})
+      const before = quill.getText()
+      await act(async () => insertAnchorIntoEditor({
+        getEditor: () => quill, idRaw: 'day-4', storedRange: { index: 7, length: 5 },
+        lastSelection: null, onClearStoredRange: jest.fn(), fireChange: jest.fn(),
+      }))
+      expect(quill.root.querySelector('#day-4')?.textContent).toBe('plain')
+      expect(quill.root.querySelectorAll('#day-4')).toHaveLength(1)
+      expect(quill.getText()).toBe(before)
+    } finally { await unmount() }
+  })
+
+  it('manual save through the actual parent keeps the original body and FAQ when rich formats are unavailable (#4835)', async () => {
+    const source = '<p>Article body <span id="day-2">A &amp; B</span><br>C</p>' +
+      '<section class="seo-faq" data-faq="metravel-seo" itemscope itemtype="https://schema.org/FAQPage">' +
+      '<details><summary>FAQ question</summary><p>FAQ answer</p></details></section>'
+    const originalRuntime = (window as { Quill?: unknown }).Quill
+    const incompatible = jest.fn()
+    Object.assign(incompatible, { import: () => ({}), register: jest.fn() })
+    ;(window as { Quill?: unknown }).Quill = incompatible
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const root = createRoot(host)
+    const onChange = jest.fn()
+    const onAutosave = jest.fn()
+    const onManualSave = jest.fn()
+    try {
+      await act(async () => root.render(createElement(ArticleEditorWeb, {
+        content: source, onChange, onManualSave, autosaveMode: 'standalone', onAutosave, autosaveDelay: 10,
+      })))
+      for (let attempt = 0; attempt < 20 && !host.querySelector('[data-editor-unavailable="true"]'); attempt++) {
+        await flushMutations()
+      }
+      expect(host.querySelector('[data-editor-unavailable="true"]')).not.toBeNull()
+      expect(host.querySelector('.ql-editor')).toBeNull()
+      expect(incompatible).not.toHaveBeenCalled()
+      const saveLabel = require('@/i18n').translate('shared:components.article.ArticleEditorWebChrome.sohranit_puteshestvie_4f9a9f2f')
+      const save = Array.from(host.querySelectorAll<HTMLElement>('[aria-label]')).find(el => el.getAttribute('aria-label') === saveLabel)
+      expect(save).toBeDefined()
+      await act(async () => save!.click())
+      expect(onManualSave).toHaveBeenCalledTimes(1)
+      const saved = new DOMParser().parseFromString(onManualSave.mock.calls[0][0], 'text/html')
+      expect(saved.querySelector('p')?.textContent).toBe('Article body A & BC')
+      expect(saved.querySelector('#day-2')?.textContent).toBe('A & B')
+      expect(saved.querySelector('p br')).not.toBeNull()
+      expect(saved.querySelectorAll('details')).toHaveLength(1)
+      expect(saved.querySelector('summary')?.textContent).toBe('FAQ question')
+      expect(saved.querySelector('details p')?.textContent).toBe('FAQ answer')
+      expect(onChange).not.toHaveBeenCalled()
+      expect(onAutosave).not.toHaveBeenCalled()
+    } finally {
+      await act(async () => root.unmount())
+      host.remove()
+      ;(window as { Quill?: unknown }).Quill = originalRuntime
+    }
+  })
 
   // Exercise the actual parent debounce/external-echo and scheduled initial-sync
   // effects. Only environment ports are mocked; ArticleEditor and Quill are real.

@@ -26,7 +26,7 @@ import {
   extractArticleEditorUploadUrl,
   sanitizeArticleEditorNativeContent,
 } from './articleEditorConfig';
-import { buildArticleEditorNativeHtml, stripQuillCursor } from './articleEditorNativeHtml';
+import { buildArticleEditorNativeHtml, stripQuillCursor, type NativeEditorTheme } from './articleEditorNativeHtml';
 import type { ArticleEditorProps } from './articleEditor.types';
 import { translate as i18nT } from '@/i18n'
 import { useLocaleRevision } from '@/i18n/useLocaleRevision'
@@ -61,6 +61,7 @@ const ArticleEditorIOS: React.FC<ArticleEditorProps> = ({
   const [rendererUnavailable, setRendererUnavailable] = useState(false);
   const rendererUnavailableRef = useRef(false);
   const [isReady, setIsReady] = useState(false);
+  const readyRef = useRef(false);
   const [isUploading, setIsUploading] = useState(false);
   const [imageUploadRequest, setImageUploadRequest] = useState(0);
   const handledImageUploadRequestRef = useRef(0);
@@ -129,37 +130,37 @@ const ArticleEditorIOS: React.FC<ArticleEditorProps> = ({
       });
   }, [idTravel, standaloneAutosave, variant]);
 
-  // Quill HTML template with dynamic theme colors
-  const { quillHTML, sourceSeed, sourceGeneration } = useMemo(() => {
-    const sourceSeed = latestEditorContentRef.current;
-    return { sourceSeed, sourceGeneration: rendererGeneration, quillHTML: buildArticleEditorNativeHtml({
+  // Theme changes are paint-only; do not reload this HTML or reset the Quill
+  // document/selection/undo stack. New renderer generations seed the latest theme.
+  const editorTheme = useMemo<NativeEditorTheme>(() => ({
     borderColor: colors.border,
     codeBackgroundColor: colors.backgroundTertiary,
     linkColor: colors.primaryText,
-    placeholder: safePlaceholder,
-    initialContent: serializeForInlineScript(stripQuillCursor(sourceSeed)),
     surfaceColor: colors.surface,
     surfaceElevatedColor: colors.surfaceElevated,
     textColor: colors.text,
     textSecondaryColor: colors.textSecondary,
-    variant,
-    locale,
+  }), [colors.border, colors.backgroundTertiary, colors.primaryText, colors.surface, colors.surfaceElevated, colors.text, colors.textSecondary]);
+  const editorThemeRef = useRef(editorTheme);
+  editorThemeRef.current = editorTheme;
+  const { quillHTML, sourceSeed, sourceGeneration } = useMemo(() => {
+    const sourceSeed = latestEditorContentRef.current;
+    return { sourceSeed, sourceGeneration: rendererGeneration, quillHTML: buildArticleEditorNativeHtml({
+      ...editorThemeRef.current,
+      placeholder: safePlaceholder,
+      initialContent: serializeForInlineScript(stripQuillCursor(sourceSeed)),
+      variant,
+      locale,
     }) };
-  }, [
-    colors.backgroundTertiary,
-    colors.border,
-    colors.primaryText,
-    colors.surface,
-    colors.surfaceElevated,
-    colors.text,
-    colors.textSecondary,
-    rendererGeneration,
-    locale,
-    safePlaceholder,
-    variant,
-  ]);
+  }, [rendererGeneration, locale, safePlaceholder, variant]);
 
   const webViewSource = useMemo(() => ({ html: quillHTML }), [quillHTML]);
+  useEffect(() => {
+    if (readyRef.current && !rendererUnavailableRef.current) {
+      webViewRef.current?.postMessage(JSON.stringify({ type: 'set-theme', theme: editorTheme }));
+    }
+  }, [editorTheme, isReady]);
+
 
   // Обработка сообщений от WebView
   const handleMessage = useCallback((event: any) => {
@@ -175,6 +176,7 @@ const ArticleEditorIOS: React.FC<ArticleEditorProps> = ({
         if (latest !== sourceSeed) {
           webViewRef.current?.postMessage(JSON.stringify({ type: 'set-content', html: latest }));
         }
+        readyRef.current = true;
         setIsReady(true);
       }
 
@@ -217,7 +219,7 @@ const ArticleEditorIOS: React.FC<ArticleEditorProps> = ({
         });
       }
 
-      if (data.type === 'request-image-upload') {
+      if (data.type === 'request-image-upload' && readyRef.current) {
         setImageUploadRequest(prev => prev + 1);
       }
     } catch (error) {
@@ -263,13 +265,15 @@ const ArticleEditorIOS: React.FC<ArticleEditorProps> = ({
   }, [content, html, isReady, sanitizeForEditor]);
 
   const handleRendererCrash = useCallback(() => {
+    if (rendererGenerationRef.current !== rendererGeneration) return;
+    readyRef.current = false;
     rendererUnavailableRef.current = true;
     setRendererUnavailable(true);
     setIsReady(false);
     // A renderer that has died cannot receive an in-flight image command.
     uploadOwnerRef.current = {};
     setIsUploading(false);
-  }, []);
+  }, [rendererGeneration]);
 
   const retryRenderer = useCallback(() => {
     rendererGenerationRef.current += 1;
@@ -280,6 +284,7 @@ const ArticleEditorIOS: React.FC<ArticleEditorProps> = ({
 
   // Загрузка изображения
   const handleImagePick = useCallback(async () => {
+    if (!readyRef.current || rendererUnavailableRef.current) return;
     if (!isAuthenticated) {
       void showToast({
         type: 'info',
@@ -291,7 +296,7 @@ const ArticleEditorIOS: React.FC<ArticleEditorProps> = ({
     }
 
     const owner = uploadOwnerRef.current;
-    const isCurrent = () => uploadOwnerRef.current === owner;
+    const isCurrent = () => uploadOwnerRef.current === owner && readyRef.current && !rendererUnavailableRef.current;
     try {
       // System picker grants access to the chosen asset itself; the installed
       // image-picker module does not require full media-library permission.
@@ -357,14 +362,15 @@ const ArticleEditorIOS: React.FC<ArticleEditorProps> = ({
 
   // Отмена/повтор
   const handleUndo = useCallback(() => {
-    webViewRef.current?.postMessage(JSON.stringify({ type: 'undo' }));
+    if (readyRef.current) webViewRef.current?.postMessage(JSON.stringify({ type: 'undo' }));
   }, []);
 
   const handleRedo = useCallback(() => {
-    webViewRef.current?.postMessage(JSON.stringify({ type: 'redo' }));
+    if (readyRef.current) webViewRef.current?.postMessage(JSON.stringify({ type: 'redo' }));
   }, []);
 
   const handleInsertAnchor = useCallback(() => {
+    if (!readyRef.current) return;
     setAnchorValue('');
     setAnchorModalVisible(true);
   }, []);
@@ -421,11 +427,17 @@ const ArticleEditorIOS: React.FC<ArticleEditorProps> = ({
             />
           </View>
         ) : <WebView
-          key={`${sourceGeneration}:${colors.surface}:${colors.text}:${colors.border}:${colors.surfaceElevated}:${colors.textSecondary}:${colors.primaryText}:${colors.backgroundTertiary}`}
+          key={sourceGeneration}
           ref={webViewRef}
           source={webViewSource}
           onMessage={handleMessage}
-          onLoadStart={() => setIsReady(false)}
+          onLoadStart={() => {
+            if (rendererGenerationRef.current !== rendererGeneration) return;
+            readyRef.current = false;
+            uploadOwnerRef.current = {};
+            setIsUploading(false);
+            setIsReady(false);
+          }}
           onContentProcessDidTerminate={handleRendererCrash}
           onRenderProcessGone={handleRendererCrash}
           style={[
@@ -490,6 +502,7 @@ const ArticleEditorIOS: React.FC<ArticleEditorProps> = ({
               />
               <Button
                 onPress={() => {
+                  if (!readyRef.current) return;
                   const id = normalizeAnchorId(anchorValue);
                   if (!id) {
                     void showToast({

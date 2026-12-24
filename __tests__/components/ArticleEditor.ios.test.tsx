@@ -384,14 +384,18 @@ describe('ArticleEditor.ios Component', () => {
     });
   });
 
-  it('reloads the open editor with the unsaved draft when the theme changes', async () => {
+  it('repaints the same open renderer without replacing its source, draft or history', async () => {
     const { getThemedColors } = require('@/constants/designSystem');
     const theme = require('@/hooks/useTheme');
+    theme.__setThemedColors(getThemedColors(false));
     const { getByTestId, rerender } = await renderComponent({ content: '<p>Initial</p>' });
     const before = mockWebViewMounts.count;
+    const initialSource = getByTestId('editor-webview').props.source;
+    await fireEvent(getByTestId('editor-webview'), 'message', { nativeEvent: { data: JSON.stringify({ type: 'ready' }) } });
     await fireEvent(getByTestId('editor-webview'), 'message', {
       nativeEvent: { data: JSON.stringify({ type: 'content-change', html: '<p>Unsaved draft</p>', source: 'user' }) },
     });
+    mockWebViewPostMessage.mockClear();
     theme.__setThemedColors(getThemedColors(true));
     await rerender(
       <ArticleEditor
@@ -402,11 +406,25 @@ describe('ArticleEditor.ios Component', () => {
         idTravel="123"
       />,
     );
-    const html = String(getByTestId('editor-webview').props.source.html);
-    expect(mockWebViewMounts.count).toBeGreaterThan(before);
-    expect(html).toContain('Unsaved draft');
-    expect(html).toContain(getThemedColors(true).surface);
-    expect(html).not.toContain(`background: ${getThemedColors(false).surface}`);
+    expect(mockWebViewMounts.count).toBe(before);
+    expect(getByTestId('editor-webview').props.source).toBe(initialSource);
+    expect(mockWebViewPostMessage).toHaveBeenCalledWith(expect.stringContaining('"type":"set-theme"'));
+    expect(mockWebViewPostMessage).toHaveBeenCalledWith(expect.stringContaining(getThemedColors(true).surface));
+    expect(mockWebViewPostMessage).not.toHaveBeenCalledWith(expect.stringContaining('set-content'));
+    expect(mockOnChange).toHaveBeenCalledWith('<p>Unsaved draft</p>');
+    theme.__setThemedColors(getThemedColors(false));
+  });
+
+  it('ignores a stale crashed-generation callback and image requests before ready', async () => {
+    const { getByTestId, getByLabelText } = await renderComponent({ content: '<p>Initial</p>' });
+    const original = getByTestId('editor-webview');
+    const stale = original.props.onMessage;
+    await fireEvent(original, 'message', { nativeEvent: { data: JSON.stringify({ type: 'request-image-upload' }) } });
+    expect(ImagePicker.launchImageLibraryAsync).not.toHaveBeenCalled();
+    await fireEvent(original, 'contentProcessDidTerminate', { nativeEvent: {} });
+    await fireEvent.press(getByLabelText('Попробовать снова'));
+    await act(() => stale({ nativeEvent: { data: JSON.stringify({ type: 'content-change', source: 'user', html: '<p>Stale</p>' }) } }));
+    expect(mockOnChange).not.toHaveBeenCalled();
   });
 
   it('should handle ready message from WebView', async () => {
@@ -454,6 +472,7 @@ describe('ArticleEditor.ios Component', () => {
     const { getByTestId } = await renderComponent();
     const webView = getByTestId('editor-webview');
 
+    await fireEvent(webView, 'message', { nativeEvent: { data: JSON.stringify({ type: 'ready' }) } });
     await fireEvent(webView, 'message', {
       nativeEvent: {
         data: JSON.stringify({ type: 'request-image-upload' }),
@@ -481,6 +500,7 @@ describe('ArticleEditor.ios Component', () => {
       finish = resolve;
     }));
     const { getByTestId, rerender } = await renderComponent({ content: '<p>Article A</p>' });
+    await fireEvent(getByTestId('editor-webview'), 'message', { nativeEvent: { data: JSON.stringify({ type: 'ready' }) } });
     await fireEvent(getByTestId('editor-webview'), 'message', {
       nativeEvent: { data: JSON.stringify({ type: 'request-image-upload' }) },
     });
@@ -494,6 +514,7 @@ describe('ArticleEditor.ios Component', () => {
   it('does not upload or insert on picker cancellation', async () => {
     (ImagePicker.launchImageLibraryAsync as jest.Mock).mockResolvedValueOnce({ canceled: true, assets: null });
     const { getByTestId } = await renderComponent();
+    await fireEvent(getByTestId('editor-webview'), 'message', { nativeEvent: { data: JSON.stringify({ type: 'ready' }) } });
     await fireEvent(getByTestId('editor-webview'), 'message', {
       nativeEvent: { data: JSON.stringify({ type: 'request-image-upload' }) },
     });
@@ -506,6 +527,7 @@ describe('ArticleEditor.ios Component', () => {
     mockIsAuthenticated = false;
     const { getByTestId } = await renderComponent();
 
+    await fireEvent(getByTestId('editor-webview'), 'message', { nativeEvent: { data: JSON.stringify({ type: 'ready' }) } });
     await fireEvent(getByTestId('editor-webview'), 'message', {
       nativeEvent: {
         data: JSON.stringify({ type: 'request-image-upload' }),
@@ -528,6 +550,7 @@ describe('ArticleEditor.ios Component', () => {
       expires: 'never',
     });
     const { getByTestId } = await renderComponent();
+    await fireEvent(getByTestId('editor-webview'), 'message', { nativeEvent: { data: JSON.stringify({ type: 'ready' }) } });
     await fireEvent(getByTestId('editor-webview'), 'message', {
       nativeEvent: { data: JSON.stringify({ type: 'request-image-upload' }) },
     });
@@ -545,6 +568,7 @@ describe('ArticleEditor.ios Component', () => {
     (uploadImage as jest.Mock).mockRejectedValueOnce(new Error('upload failed'));
     const { getByTestId } = await renderComponent();
 
+    await fireEvent(getByTestId('editor-webview'), 'message', { nativeEvent: { data: JSON.stringify({ type: 'ready' }) } });
     await fireEvent(getByTestId('editor-webview'), 'message', {
       nativeEvent: {
         data: JSON.stringify({ type: 'request-image-upload' }),

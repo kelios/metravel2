@@ -1,6 +1,6 @@
 
 import type { Dispatch, SetStateAction } from 'react'
-import { normalizeAnchorId, escapeHtml, normalizeHtmlForQuill } from '@/utils/htmlUtils'
+import { normalizeAnchorId, normalizeHtmlForQuill } from '@/utils/htmlUtils'
 import type { ArticleEditorSelection } from './articleEditor.types'
 import { translate as i18nT } from '@/i18n'
 import { showToast } from '@/utils/toast'
@@ -27,6 +27,30 @@ export const clearGeneratedImageAlt = (image: HTMLImageElement): void => {
   generatedImageAlts.delete(image)
 }
 
+const inlineAnchorGroups = (root: HTMLElement) => {
+  const groups = new Map<string, Element[]>()
+  root.querySelectorAll('span[id],strong[id],b[id],em[id],i[id],u[id],s[id],a[id],code[id],sub[id],sup[id]').forEach(node => {
+    const id = node.getAttribute('id')
+    if (!id) return
+    const group = groups.get(id) ?? []
+    group.push(node)
+    groups.set(id, group)
+  })
+  return Array.from(groups.entries()).filter(([, nodes]) => nodes.length > 1 || nodes[0].tagName !== 'SPAN')
+}
+
+// A later partial selection-format can split a previously plain ID span.
+// Export one stable target ahead of the first run, never discard rich text.
+const normalizeExportedAnchors = (root: HTMLElement) => {
+  for (const [id, nodes] of inlineAnchorGroups(root)) {
+    const anchor = root.ownerDocument.createElement('span')
+    anchor.setAttribute('id', id)
+    anchor.textContent = '\u200b'
+    nodes[0].parentNode?.insertBefore(anchor, nodes[0])
+    nodes.forEach(node => node.removeAttribute('id'))
+  }
+}
+
 // Export the editor DOM without its presentation-only image labels. Quill
 // callbacks, toolbar helpers and HTML/manual-save reads share this boundary.
 export const serializeQuillContent = (root: HTMLElement | null | undefined): string => {
@@ -35,12 +59,13 @@ export const serializeQuillContent = (root: HTMLElement | null | undefined): str
   if (typeof root.querySelectorAll !== 'function') return html
   const images = Array.from(root.querySelectorAll<HTMLImageElement>('img'))
   const generated = images.map(hasGeneratedImageAlt)
-  if (!generated.includes(true)) return html
+  if (!generated.includes(true) && !inlineAnchorGroups(root).length) return html
   const clone = root.cloneNode(true) as HTMLElement
   const cloneImages = clone.querySelectorAll('img')
   generated.forEach((isGenerated, index) => {
     if (isGenerated) cloneImages[index]?.removeAttribute('alt')
   })
+  normalizeExportedAnchors(clone)
   return restoreInlineBreaks(clone.innerHTML)
 }
 
@@ -139,34 +164,42 @@ export const insertAnchorIntoEditor = ({
   }
 
   const range = storedRange || resolveEditorSelection(editor, lastSelection)
+  const anchorError = () => {
+    void showToast({ type: 'error', text1: i18nT('shared:components.article.articleEditorQuillHelpers.yakor_0529bf09'),
+      text2: i18nT('common:feedback.actionError'), position: 'bottom' })
+  }
+  const hasTarget = () => typeof editor.root?.querySelectorAll === 'function' &&
+    Array.from(editor.root.querySelectorAll('[id]') as NodeListOf<HTMLElement>).some(node => node.getAttribute('id') === id)
+  if (hasTarget() || (typeof editor.scroll?.query === 'function' && !editor.scroll.query('id'))) {
+    anchorError(); return
+  }
   try {
+    let nextIndex: number
     if (range.length > 0) {
-      const selectedText = editor.getText(range.index, range.length)
-      const htmlSnippet = `<span id="${id}">${escapeHtml(selectedText)}</span>`
-      editor.deleteText(range.index, range.length, 'user')
-      editor.clipboard.dangerouslyPasteHTML(range.index, htmlSnippet, 'user')
-      editor.setSelection(range.index + selectedText.length, 0, 'silent')
+      const selectedOps = editor.getContents?.(range.index, range.length)?.ops
+      const plain = typeof editor.formatText === 'function' && selectedOps?.length === 1 && typeof selectedOps[0].insert === 'string' &&
+        !selectedOps[0].insert.includes('\n') && !Object.keys(selectedOps[0].attributes ?? {}).length
+      if (plain) {
+        editor.formatText(range.index, range.length, 'id', id, 'user')
+        nextIndex = range.index + range.length
+      } else {
+        // Preserve the original rich Delta, including inline BREAK embeds,
+        // styling and existing anchors. Never replace it with getText().
+        editor.clipboard.dangerouslyPasteHTML(range.index, `<span id="${id}">&#8203;</span>`, 'user')
+        nextIndex = range.index + 1 + range.length
+      }
     } else {
       const tokenText = `[#${id}]`
       const htmlSnippet = `<span id="${id}">${tokenText}</span>`
       editor.clipboard.dangerouslyPasteHTML(range.index, htmlSnippet, 'user')
-      editor.setSelection(range.index + tokenText.length, 0, 'silent')
+      nextIndex = range.index + tokenText.length
     }
+    if (typeof editor.root?.querySelectorAll === 'function' && !hasTarget()) { anchorError(); return }
+    editor.setSelection(nextIndex, 0, 'silent')
     onClearStoredRange()
-    const nextIndex =
-      range.length > 0 ? range.index + range.length : range.index + `[#${id}]`.length
-    fireChange(editor.root.innerHTML, { index: nextIndex, length: 0 })
-  } catch (e) {
-    try {
-      const fallbackText = `[#${id}] `
-      editor.insertText(range.index, fallbackText, 'user')
-      onClearStoredRange()
-      fireChange(editor.root.innerHTML, { index: range.index + fallbackText.length, length: 0 })
-    } catch (inner) {
-      if (__DEV__) {
-        console.warn('Failed to insert anchor into editor', { e, inner })
-      }
-    }
+    fireChange(serializeQuillContent(editor.root), { index: nextIndex, length: 0 })
+  } catch {
+    anchorError()
   }
 }
 

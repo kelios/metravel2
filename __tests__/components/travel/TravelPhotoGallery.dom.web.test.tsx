@@ -9,7 +9,7 @@ const mockScrollTo=jest.fn()
 const mockFullscreen=jest.fn((_props:unknown)=>null)
 const mockImageProps=jest.fn()
 jest.mock('expo-clipboard',()=>({setStringAsync:jest.fn(()=>Promise.resolve(true))}))
-jest.mock('@expo/vector-icons/Feather',()=>({__esModule:true,default:()=>null}))
+jest.mock('@expo/vector-icons/Feather',()=>({__esModule:true,default:({name}:{name:string})=><span data-icon={name}/> }))
 jest.mock('@/components/travel/Slider.web',()=>{
   const React=require('react')
   return {__esModule:true,default:React.forwardRef((props:any,ref:React.Ref<SliderRef>)=>{
@@ -114,6 +114,25 @@ it('keeps the counter lane clear on a narrow article by using icon-only gallery 
   const link = screen.getByRole('button', { name: 'Копировать ссылку на выбранное фото' })
   expect(link.textContent).not.toContain('Ссылка на фото')
   expect(link.style.minWidth).toBe('44px')
+})
+
+it('keeps visible copy result icon and announced feedback at constant compact size', async () => {
+  const {i18n}=require('@/i18n') as typeof import('@/i18n')
+  render(<TravelHeroInteractiveSlider {...props} isMobile />)
+  const control=screen.getByRole('button',{name:i18n.t('travel:photoGallery.copyLink')})
+  const style=control.getAttribute('style')
+  expect(control.querySelector('[data-icon="link"]')).not.toBeNull()
+  ;(Clipboard.setStringAsync as jest.Mock).mockResolvedValueOnce(true)
+  fireEvent.click(control)
+  await waitFor(()=>expect(control.querySelector('[data-icon="check"]')).not.toBeNull())
+  expect(control.title).toBe(i18n.t('travel:photoGallery.copied'))
+  expect(control.querySelector('[role="status"]')?.textContent).toBe(i18n.t('travel:photoGallery.copied'))
+  ;(Clipboard.setStringAsync as jest.Mock).mockResolvedValueOnce(false)
+  fireEvent.click(control)
+  await waitFor(()=>expect(control.querySelector('[data-icon="alert-circle"]')).not.toBeNull())
+  expect(control.title).toBe(i18n.t('travel:photoGallery.copyFailed'))
+  expect(control.querySelector('[role="status"]')?.textContent).toBe(i18n.t('travel:photoGallery.copyFailed'))
+  expect(control.getAttribute('style')).toBe(style)
 })
 
 it('keeps gallery control labels beside the counter on a wide article', () => {

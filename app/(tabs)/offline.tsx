@@ -23,14 +23,25 @@ import { webTouchScrollStyle } from '@/utils';
 import { translate as i18nT } from '@/i18n';
 import { routeMetadata } from '@/utils/seoRoutes/routeMetadata';
 import { prepareTravelOfflineOpen } from '@/components/offline/prepareTravelOfflineOpen';
-import { canClearTemporaryOfflineSafely, getSavedTravelPhotoCount } from '@/services/offline/offlineCatalog';
+import { canClearTemporaryOfflineSafely, getSavedTravelPhotoCount, type OfflinePackageMutationScope } from '@/services/offline/offlineCatalog';
 import { canClearTemporaryOffline, getOfflineLibrarySort, measuredOfflineBytes, offlineBytes,
   offlineStorageBreakdown, setOfflineLibrarySort, sortOfflinePackages, type OfflineLibrarySort } from '@/services/offline/offlineLibraryView';
 import { readAvailableOfflineStorageBytes } from '@/services/offline/offlineStorageSpace';
 import { getAuthSessionGeneration, useAuthStore } from '@/stores/authStore';
 import { getSessionWriteMark } from '@/utils/authTokenStore';
+import { getAuthTransitionRevision, isAuthTransitionBlocked } from '@/utils/authTransition';
 
 type Filter = 'all' | 'open-tab' | OfflineContentType;
+type PackageIntent = {
+  item: OfflinePackageManifest;
+  owner: string | null;
+  manifestJson: string;
+  generation: number;
+  mark: number;
+  transition: number;
+  started: boolean;
+  confirmation: AbortController;
+};
 const itemAction = (label: string, title: string) => ({
   label,
   accessibilityLabel: `${label}: ${title}`,
@@ -85,7 +96,9 @@ export default function OfflineLibraryScreen() {
     clearOperation,
   } = useOfflineCatalog(userId);
   const [filter, setFilter] = useState<Filter>('all');
-  const [packageMenuKey, setPackageMenuKey] = useState<string | null>(null);
+  const [packageMenu, setPackageMenu] = useState<PackageIntent | null>(null);
+  const [packageMenuOpen, setPackageMenuOpen] = useState(false);
+  const packageIntent = useRef<PackageIntent | null>(null);
   const storage = offlineStorageBreakdown(items);
   const [availableBytes, setAvailableBytes] = useState<number | null | undefined>(undefined);
   useEffect(() => {
@@ -186,21 +199,89 @@ export default function OfflineLibraryScreen() {
   }), [t]);
 
 
-  const handleRemove = useCallback(async (item: OfflinePackageManifest) => {
-    const confirmed = await confirmAction({
-      title: t('offline:removeTitle'),
-      message: t('offline:removeDescription'),
-      confirmText: t('offline:remove'),
-      cancelText: t('offline:cancel'),
-    });
-    if (confirmed) {
-      if (item.type === 'map-region') await deleteMapRegionOffline(item.sourceId);
-      else await remove(item.key);
-    }
-  }, [remove, t]);
+  // The compact sheet defers actions on iOS; an item key alone is not
+  // authority to mutate whichever package/account later owns that key.
+  const committedCatalog = useRef<{ items: typeof items; operations: typeof operations; owner: string | null; focused: boolean; loading: boolean } | null>(null);
+  const packageIsCurrent = useCallback((intent: PackageIntent) => {
+    const committed = committedCatalog.current;
+    const auth = useAuthStore.getState();
+    if (packageIntent.current !== intent || intent.confirmation.signal.aborted || !committed?.focused || committed.loading || bulkLock.current
+      || committed.owner !== intent.owner || (auth.userId == null ? null : String(auth.userId)) !== intent.owner
+      || auth.isAuthenticated !== Boolean(intent.owner) || isAuthTransitionBlocked()
+      || getAuthSessionGeneration() !== intent.generation || getSessionWriteMark() !== intent.mark
+      || getAuthTransitionRevision() !== intent.transition || committed.operations.some(operation => operation.key === intent.item.key)) return false;
+    const current = committed.items.filter(item => item.key === intent.item.key);
+    return current.length === 1 && JSON.stringify(current[0]) === intent.manifestJson
+      && (current[0].authScope === 'public' || (intent.owner !== null && current[0].authScope === `user:${intent.owner}`));
+  }, []);
+  const finishPackageIntent = useCallback((intent: PackageIntent) => {
+    if (packageIntent.current !== intent) return;
+    packageIntent.current = null;
+    intent.confirmation.abort();
+    setPackageMenuOpen(false);
+    setPackageMenu(null);
+  }, []);
+  useLayoutEffect(() => {
+    committedCatalog.current = { items, operations, owner: userId == null ? null : String(userId), focused: isFocused, loading: isLoading };
+    const intent = packageIntent.current;
+    if (intent && !packageIsCurrent(intent)) finishPackageIntent(intent);
+  });
+  useLayoutEffect(() => () => {
+    committedCatalog.current = null;
+    packageIntent.current?.confirmation.abort();
+    packageIntent.current = null;
+  }, []);
+
+  const capturePackageIntent = (item: OfflinePackageManifest): PackageIntent | null => {
+    const previous = packageIntent.current;
+    if (previous?.started) return null;
+    if (previous) finishPackageIntent(previous);
+    const intent: PackageIntent = {
+      item, owner: userId == null ? null : String(userId), manifestJson: JSON.stringify(item),
+      generation: getAuthSessionGeneration(), mark: getSessionWriteMark(), transition: getAuthTransitionRevision(),
+      started: false, confirmation: new AbortController(),
+    };
+    packageIntent.current = intent;
+    if (packageIsCurrent(intent)) return intent;
+    finishPackageIntent(intent);
+    return null;
+  };
+  const openPackageMenu = (item: OfflinePackageManifest) => {
+    if (item.status !== 'ready') return;
+    const intent = capturePackageIntent(item);
+    if (!intent) return;
+    setPackageMenu(intent);
+    setPackageMenuOpen(true);
+  };
+  const runPackageAction = async (intent: PackageIntent, action: 'pin' | 'remove') => {
+    if (intent.started || !packageIsCurrent(intent)) return;
+    intent.started = true;
+    const scope: OfflinePackageMutationScope = {
+      expectedManifestJson: intent.manifestJson,
+      currentUserId: intent.owner,
+      isCurrent: () => packageIsCurrent(intent),
+    };
+    try {
+      if (action === 'pin') {
+        await setPinned(intent.item.key, !intent.item.pinned, scope);
+      } else {
+        const confirmed = await confirmAction({
+          title: t('offline:removeTitle'), message: t('offline:removeDescription'),
+          confirmText: t('offline:remove'), cancelText: t('offline:cancel'), signal: intent.confirmation.signal,
+        });
+        if (!confirmed || !packageIsCurrent(intent)) return;
+        if (intent.item.type === 'map-region') await deleteMapRegionOffline(intent.item.sourceId, scope);
+        else await remove(intent.item.key, scope);
+      }
+    } finally { finishPackageIntent(intent); }
+  };
+  const handleRemove = (item: OfflinePackageManifest) => {
+    const intent = capturePackageIntent(item);
+    if (intent) void runPackageAction(intent, 'remove');
+  };
 
   const handleClearTemporary = async () => {
-    if (bulkLock.current || isLoading || !temporary.length || !canClearTemporaryOfflineSafely()) return;
+    if (bulkLock.current || packageIntent.current?.started || isLoading || !temporary.length || !canClearTemporaryOfflineSafely()) return;
     const generation = getAuthSessionGeneration();
     const mark = getSessionWriteMark();
     const owner = userId ?? null;
@@ -344,7 +425,7 @@ export default function OfflineLibraryScreen() {
                     accessibilityLabel={t('common:screenHeader.more')}
                     testID={`offline-more-${item.key}`}
                     icon={<Feather name="more-horizontal" size={18} color={colors.text} />}
-                    onPress={() => setPackageMenuKey(item.key)}
+                    onPress={() => openPackageMenu(item)}
                   />
                 ) : null}
               </ButtonGroup>
@@ -431,14 +512,14 @@ export default function OfflineLibraryScreen() {
     );
   };
 
-  const menuPackage = items.find((item) => item.key === packageMenuKey && item.status === 'ready') ?? null;
+  const menuPackage = packageMenuOpen && packageMenu && items.some(item => item.key === packageMenu.item.key && JSON.stringify(item) === packageMenu.manifestJson) ? packageMenu.item : null;
   const packageMenuActions: ActionListSheetItem[] = menuPackage ? [
     {
       key: 'pin',
       label: menuPackage.pinned ? t('offline:unpin') : t('offline:pin'),
       icon: 'bookmark',
       accessibilityLabel: `${menuPackage.pinned ? t('offline:unpin') : t('offline:pin')}: ${menuPackage.title}`,
-      onPress: () => setPinned(menuPackage.key, !menuPackage.pinned),
+      onPress: () => { if (packageMenu) void runPackageAction(packageMenu, 'pin'); },
       testID: `offline-menu-pin-${menuPackage.key}`,
     },
     {
@@ -447,7 +528,7 @@ export default function OfflineLibraryScreen() {
       icon: 'trash-2',
       destructive: true,
       accessibilityLabel: `${t('offline:remove')}: ${menuPackage.title}`,
-      onPress: () => { void handleRemove(menuPackage); },
+      onPress: () => { if (packageMenu) void runPackageAction(packageMenu, 'remove'); },
       testID: `offline-menu-remove-${menuPackage.key}`,
     },
   ] : [];
@@ -576,7 +657,7 @@ export default function OfflineLibraryScreen() {
       </ScrollView>
       <ActionListSheet
         visible={menuPackage != null}
-        onClose={() => setPackageMenuKey(null)}
+        onClose={() => setPackageMenuOpen(false)}
         title={t('common:screenHeader.more')}
         actions={packageMenuActions}
       />

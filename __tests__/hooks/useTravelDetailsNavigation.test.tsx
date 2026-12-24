@@ -9,6 +9,11 @@ jest.mock('@/hooks/useScrollNavigation', () => ({
 jest.mock('@/hooks/useActiveSection', () => ({
   useActiveSection: jest.fn(),
 }))
+// The dedicated DOM suite runs the actual deferred geometry tracker; this
+// bridge-only fixture must not load the real lazy article tree.
+jest.mock('@/components/travel/details/TravelDetailsDeferred', () => ({
+  followArticlePermalink: jest.fn(),
+}))
 
 const useScrollNavigation = jest.requireMock('@/hooks/useScrollNavigation')
   .useScrollNavigation as jest.Mock

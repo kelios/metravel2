@@ -19,6 +19,7 @@ import {
 } from '@/api/questBundleCache';
 import { getActiveQueryClient } from '@/api/activeQueryClient';
 import { queryKeys } from '@/api/queryKeys';
+import { isAuthTransitionAbort } from '@/utils/authTransition';
 import { getQuestContentLocale, withQuestLang } from '@/api/questContentLocale';
 import { buildQuestCityLandingGroups, normalizeQuestCityLegacyIds } from '@/utils/questCityAlias';
 import {
@@ -181,6 +182,8 @@ export async function fetchQuestReviews(questId: string): Promise<QuestReview[]>
         // с `name = 'TimeoutError'` и без статуса (`utils/fetchWithTimeout.ts`),
         // и оба когда-то читались как «у квеста нет отзывов» (#1486).
         if (err instanceof ApiError && err.status === 404) return [];
+        // Отмена проверкой сессии — не «отзывов нет»: чтение повторит `readThroughAuthVerification` (#5435).
+        if (isAuthTransitionAbort(err)) throw err;
         if (err instanceof Error && err.name === 'AbortError') return [];
         throw err;
     }
@@ -194,10 +197,9 @@ export async function fetchQuestReviews(questId: string): Promise<QuestReview[]>
  * первая порция — это весь каталог в компактной форме (обложка плитки без
  * полного медиа-манифеста). Полный манифест нужен только бандлу квеста.
  */
-function fetchQuestCatalogRows(locale: string, signal?: AbortSignal, verifiedRoute = false): Promise<ApiQuestMeta[]> {
-    // The opt-in is no-store. Preview and the city loop keep the cached catalog.
-    const facts = verifiedRoute ? '&verified_route=1' : '';
-    return fetchAllQuestPages<ApiQuestMeta>(withQuestLang(`/quests/?compact=1${facts}`, locale), 20, { signal, pageSize: CATALOG_PAGE_SIZE });
+function fetchQuestCatalogRows(locale: string, signal?: AbortSignal): Promise<ApiQuestMeta[]> {
+    return fetchAllQuestPages<ApiQuestMeta>(withQuestLang(`/quests/?compact=1`, locale), 20, { signal, pageSize: CATALOG_PAGE_SIZE })
+        .then(rows => rows.map(({ verified_route: _discardedRouteProof, ...row }) => row));
 }
 
 /**
@@ -213,7 +215,7 @@ export async function fetchQuestsList(
 ): Promise<ApiQuestMeta[]> {
     const locale = options?.locale ?? getQuestContentLocale();
     try {
-        const list = await fetchQuestCatalogRows(locale, options?.signal, true);
+        const list = await fetchQuestCatalogRows(locale, options?.signal);
         const withDefaults = list.map(withQuestMetaDefaults);
         void writeCachedQuestsList(withDefaults, locale);
         return withDefaults;

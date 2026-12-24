@@ -274,3 +274,47 @@ describe('shared private/local media host classification', () => {
     expect(isPrivateOrLocalHost(host)).toBe(expected)
   })
 })
+
+describe('canonical API media fallback', () => {
+  const { buildApiPrefixedUrl } = jest.requireActual<typeof import('@/utils/mediaUrl')>('@/utils/mediaUrl')
+  it.each([
+    ['https://metravel.by/api', '/gallery/p.jpg?size=2#local', 'https://metravel.by/api/gallery/p.jpg?size=2'],
+    ['http://localhost:8000/api/', 'http://localhost:8000/media/p.jpg', 'http://localhost:8000/api/media/p.jpg'],
+    ['https://preprod.metravel.by/api', '/uploads/p.jpg', 'https://preprod.metravel.by/api/uploads/p.jpg'],
+    ['https://metravel.by/api', 'https://metravel.by/api/media/p.jpg', null],
+    ['https://metravel.by/api', '/API/media/p.jpg', null],
+    ['https://metravel.by/api', 'https://external.example/media/p.jpg?signature=secret', null],
+    ['https://metravel.by/api', '//external.example/media/p.jpg', null],
+    ['https://metravel.by/api', 'file:///local/p.jpg', null],
+    ['https://metravel.by/api', 'data:image/png;base64,abc', null],
+    ['https://metravel.by/api', 'blob:https://metravel.by/image-id', null],
+    ['https://metravel.by/api', 'https://user:pass@metravel.by/gallery/p.jpg', null],
+    ['https://metravel.by/api', 'http://metravel.by/gallery/p.jpg', null],
+    ['http://10.0.0.2:8000/api', 'uploads/p.jpg', 'http://10.0.0.2:8000/api/uploads/p.jpg'],
+    ['https://metravel.by/service/api', '/service/api/media/p.jpg', null],
+    ['https://metravel.by/service/api', '/media/p.jpg?x=1', 'https://metravel.by/service/api/media/p.jpg?x=1'],
+    ['https://metravel.by/API', '/media/p.jpg', 'https://metravel.by/api/media/p.jpg'],
+    ['https://user:pass@metravel.by/api', '/media/p.jpg', null],
+    ['https://metravel.by/api', '', null],
+    ['https://metravel.by', '/media/p.jpg', null],
+    ['not a URL/api', '/media/p.jpg', null],
+  ])('gets fallback only for eligible source at %s: %s', (base, src, expected) => {
+    expect(buildApiPrefixedUrl(src, base)).toBe(expected)
+  })
+})
+
+
+it('gallery re-exports the shared API candidate and preserves same-origin retry only (#5063)', () => {
+  const { buildApiPrefixedUrl: shared } = jest.requireActual<typeof import('@/utils/mediaUrl')>('@/utils/mediaUrl');
+  const { buildApiPrefixedUrl: gallery } = jest.requireActual<typeof import('@/components/travel/gallery/utils')>('@/components/travel/gallery/utils');
+  const previous = process.env.EXPO_PUBLIC_API_URL;
+  try {
+    process.env.EXPO_PUBLIC_API_URL = 'https://metravel.by/api';
+    expect(gallery('/media/example.jpg?size=2#local')).toBe('https://metravel.by/api/media/example.jpg?size=2');
+    expect(gallery('https://external.example/media/example.jpg?signature=secret')).toBeNull();
+    expect(gallery).toBe(shared);
+  } finally {
+    if (previous === undefined) delete process.env.EXPO_PUBLIC_API_URL;
+    else process.env.EXPO_PUBLIC_API_URL = previous;
+  }
+});

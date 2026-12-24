@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react-native';
 import { Platform } from 'react-native';
-import { useScrollNavigation } from '@/hooks/useScrollNavigation';
+import { useScrollNavigation } from '@/hooks/useScrollNavigation.ts';
 
 const STICKY_HEADER_BOTTOM = 64;
 
@@ -245,6 +245,67 @@ describe('useScrollNavigation (web)', () => {
     expect(container.scrollTo).toHaveBeenCalled();
     // targetTop = 0 + (120 - 0) - 64 = 56
     expect(container.scrollTo).toHaveBeenCalledWith({ top: 56, behavior: 'smooth' });
+  });
+
+  it.each(['keydown', 'pointerdown', 'touchstart', 'wheel', 'url', 'popstate', 'hashchange'] as const)('cancels the real missing-anchor web retry after %s', async (intent) => {
+    const container = document.getElementById('scroll-container') as HTMLElement;
+    container.dataset.testid = 'travel-details-scroll';
+    const target = document.getElementById('target') as HTMLElement;
+    target.remove();
+    target.dataset.sectionKey = 'comments';
+    const { result } = await renderHook(() => useScrollNavigation());
+    (result.current.scrollRef as any).current = { getScrollableNode: () => container };
+    await act(() => result.current.scrollTo('comments'));
+    await act(() => jest.advanceTimersByTime(800));
+    if (intent === 'url') window.history.replaceState(null, '', '/another-article');
+    else if (intent === 'popstate' || intent === 'hashchange') window.dispatchEvent(new Event(intent));
+    else container.dispatchEvent(new Event(intent, { bubbles: true }));
+    container.append(target);
+    await act(() => jest.advanceTimersByTime(12000));
+    expect(container.scrollTo).not.toHaveBeenCalled();
+    // Reopening the same section is a new transaction, not a stale retry.
+    await act(() => result.current.scrollTo('comments'));
+    expect(container.scrollTo).toHaveBeenCalledTimes(1);
+    if (intent === 'url') window.history.replaceState(null, '', '/');
+  });
+
+  it('an old web retry cannot cancel a reentrant same-key request', async () => {
+    const container = document.getElementById('scroll-container') as HTMLElement;
+    const target = document.getElementById('target') as HTMLElement;
+    target.remove();
+    target.dataset.sectionKey = 'comments';
+    const { result } = await renderHook(() => useScrollNavigation());
+    (result.current.scrollRef as any).current = { getScrollableNode: () => container };
+    await act(() => result.current.scrollTo('comments'));
+    container.append(target);
+    // A scroll listener can synchronously initiate another navigation transaction.
+    (container.scrollTo as jest.Mock).mockImplementationOnce((options: ScrollToOptions) => {
+      container.scrollTop = options.top!;
+      target.remove();
+      result.current.scrollTo('comments');
+    });
+    await act(() => jest.advanceTimersByTime(100));
+    expect(container.scrollTo).toHaveBeenCalledTimes(1);
+    container.append(target);
+    await act(() => jest.advanceTimersByTime(100));
+    expect(container.scrollTo).toHaveBeenCalledTimes(2);
+    await act(() => jest.runAllTimers());
+    expect(container.scrollTo).toHaveBeenCalledTimes(2);
+  });
+
+  it('unmount cancels the last web retry and its future late-mounted anchor', async () => {
+    const container = document.getElementById('scroll-container') as HTMLElement;
+    const target = document.getElementById('target') as HTMLElement;
+    target.remove();
+    target.dataset.sectionKey = 'comments';
+    const { result, unmount } = await renderHook(() => useScrollNavigation());
+    (result.current.scrollRef as any).current = { getScrollableNode: () => container };
+    await act(() => result.current.scrollTo('comments'));
+    await act(() => jest.advanceTimersByTime(250));
+    await unmount();
+    container.append(target);
+    await act(() => jest.runAllTimers());
+    expect(container.scrollTo).not.toHaveBeenCalled();
   });
 
   it('keeps the article at the gallery when an earlier section mounts late', async () => {

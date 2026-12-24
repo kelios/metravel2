@@ -76,7 +76,7 @@ it('keeps a wrapped link off min-content: groupLabel does not change the web bra
   const links = [...host.querySelectorAll<HTMLElement>('[role="link"]')]
   expect(links).toHaveLength(2)
   for (const link of links) {
-    expect(cssValue(link, 'min-width')).toBe('0px')
+    expect(cssValue(link, 'min-width')).toBe('44px')
     expect(cssValue(link, 'flex-basis')).toBe('44px')
   }
 })

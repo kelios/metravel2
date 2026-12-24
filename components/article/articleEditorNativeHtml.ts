@@ -5,16 +5,19 @@ import { INVALID_ANCHOR_ID_PATTERN } from '@/utils/htmlUtils';
 import { QUILL_JS, QUILL_SNOW_CSS } from '@/utils/quillInlineAsset';
 import { serializeForInlineScript } from '@/utils/webViewBridge';
 
-type NativeEditorHtmlParams = {
+export type NativeEditorTheme = {
   borderColor: string;
   codeBackgroundColor: string;
   linkColor: string;
-  placeholder: string;
-  initialContent: string;
   surfaceColor: string;
   surfaceElevatedColor: string;
   textColor: string;
   textSecondaryColor: string;
+};
+
+type NativeEditorHtmlParams = NativeEditorTheme & {
+  placeholder: string;
+  initialContent: string;
   variant: ArticleEditorVariant;
   locale?: SupportedLocale;
 };
@@ -53,13 +56,22 @@ export function buildArticleEditorNativeHtml({
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <style>${QUILL_SNOW_CSS}</style>
   <style>
+    :root {
+      --editor-borderColor: ${borderColor};
+      --editor-codeBackgroundColor: ${codeBackgroundColor};
+      --editor-linkColor: ${linkColor};
+      --editor-surfaceColor: ${surfaceColor};
+      --editor-surfaceElevatedColor: ${surfaceElevatedColor};
+      --editor-textColor: ${textColor};
+      --editor-textSecondaryColor: ${textSecondaryColor};
+    }
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       padding: 0;
       margin: 0;
-      background: ${surfaceColor};
-      color: ${textColor};
+      background: var(--editor-surfaceColor);
+      color: var(--editor-textColor);
     }
     #editor-container {
       height: 100vh;
@@ -71,9 +83,9 @@ export function buildArticleEditorNativeHtml({
        НАД выделенным текстом, поэтому верхняя панель оказывалась под ним и вставить
        ссылку/картинку в выделение было нечем. */
     #toolbar {
-      background: ${surfaceElevatedColor};
+      background: var(--editor-surfaceElevatedColor);
       border: 0;
-      border-top: 1px solid ${borderColor};
+      border-top: 1px solid var(--editor-borderColor);
       padding: 8px;
       flex-shrink: 0;
     }
@@ -89,7 +101,7 @@ export function buildArticleEditorNativeHtml({
          меню выделения рисуется в этом зазоре, а не поверх кнопок. */
       padding: 16px 16px 72px;
       min-height: 100%;
-      color: ${textColor};
+      color: var(--editor-textColor);
     }
     .ql-editor img {
       max-width: 100%;
@@ -98,7 +110,7 @@ export function buildArticleEditorNativeHtml({
       margin: 12px auto;
     }
     .ql-editor.ql-blank::before {
-      color: ${textSecondaryColor};
+      color: var(--editor-textSecondaryColor);
       font-style: normal;
     }
     /* Тема quill.snow нарисована под светлый фон: иконки панели #444, ссылки #06c,
@@ -107,34 +119,34 @@ export function buildArticleEditorNativeHtml({
        переопределяется токенами темы. */
     .ql-toolbar .ql-stroke,
     .ql-toolbar .ql-stroke-miter {
-      stroke: ${textSecondaryColor};
+      stroke: var(--editor-textSecondaryColor);
     }
     .ql-toolbar .ql-fill,
     .ql-toolbar .ql-stroke.ql-fill {
-      fill: ${textSecondaryColor};
+      fill: var(--editor-textSecondaryColor);
     }
     .ql-toolbar button,
     .ql-toolbar .ql-picker,
     .ql-toolbar .ql-picker-label,
     .ql-toolbar .ql-picker-item {
-      color: ${textSecondaryColor};
+      color: var(--editor-textSecondaryColor);
     }
     .ql-toolbar button.ql-active,
     .ql-toolbar .ql-picker-label.ql-active,
     .ql-toolbar .ql-picker-item.ql-selected {
-      color: ${linkColor};
+      color: var(--editor-linkColor);
     }
     .ql-toolbar button.ql-active .ql-stroke,
     .ql-toolbar .ql-picker-label.ql-active .ql-stroke {
-      stroke: ${linkColor};
+      stroke: var(--editor-linkColor);
     }
     .ql-toolbar button.ql-active .ql-fill,
     .ql-toolbar .ql-picker-label.ql-active .ql-fill {
-      fill: ${linkColor};
+      fill: var(--editor-linkColor);
     }
     .ql-toolbar .ql-picker-options {
-      background-color: ${surfaceElevatedColor};
-      border-color: ${borderColor};
+      background-color: var(--editor-surfaceElevatedColor);
+      border-color: var(--editor-borderColor);
     }
     /* The toolbar stays at the bottom. Its heading menu opens upward by
        default; the visual viewport resize handler clamps the actual popup. */
@@ -149,34 +161,34 @@ export function buildArticleEditorNativeHtml({
       z-index: 20;
     }
     .ql-editor a {
-      color: ${linkColor};
+      color: var(--editor-linkColor);
     }
     .ql-snow .ql-editor blockquote {
-      border-left-color: ${borderColor};
-      color: ${textSecondaryColor};
+      border-left-color: var(--editor-borderColor);
+      color: var(--editor-textSecondaryColor);
     }
     .ql-snow .ql-editor code {
-      background-color: ${codeBackgroundColor};
-      color: ${textColor};
+      background-color: var(--editor-codeBackgroundColor);
+      color: var(--editor-textColor);
     }
     .ql-editor td {
-      border-color: ${textSecondaryColor};
+      border-color: var(--editor-textSecondaryColor);
     }
     .ql-snow .ql-editor li > .ql-ui {
-      color: ${textSecondaryColor};
+      color: var(--editor-textSecondaryColor);
     }
     .ql-snow .ql-tooltip {
-      background-color: ${surfaceElevatedColor};
-      border-color: ${borderColor};
-      color: ${textColor};
+      background-color: var(--editor-surfaceElevatedColor);
+      border-color: var(--editor-borderColor);
+      color: var(--editor-textColor);
     }
     .ql-snow .ql-tooltip a {
-      color: ${linkColor};
+      color: var(--editor-linkColor);
     }
     .ql-snow .ql-tooltip input[type=text] {
-      background-color: ${surfaceColor};
-      border-color: ${borderColor};
-      color: ${textColor};
+      background-color: var(--editor-surfaceColor);
+      border-color: var(--editor-borderColor);
+      color: var(--editor-textColor);
     }
     ${compactToolbarCss}
   </style>
@@ -229,6 +241,71 @@ export function buildArticleEditorNativeHtml({
       },
       placeholder: INITIAL_PLACEHOLDER,
     });
+
+    // Quill repeats IDs across formatted runs and drops empty spans. Keep a
+    // single span target and all visible text/formatting. Clipboard insertions
+    // reserve IDs whose original target is outside the replaced selection;
+    // host replacement does not inherit IDs from the previous document.
+    if (idFormatRegistered) {
+      var AnchorDelta = Quill.import('delta');
+      var clipboard = quill.clipboard;
+      var reserved = new Set();
+      function withRetainedIds(index, length, action) {
+        var previous = reserved;
+        reserved = new Set();
+        var before = quill.getContents(0, index);
+        var after = quill.getContents(index + length, Math.max(0, quill.getLength() - index - length));
+        before.ops.concat(after.ops).forEach(function(op) {
+          if (op.attributes && typeof op.attributes.id === 'string') reserved.add(op.attributes.id);
+        });
+        try { return action(); } finally { reserved = previous; }
+      }
+      var convert = clipboard.convert.bind(clipboard);
+      clipboard.convert = function() {
+        var delta = convert.apply(null, arguments);
+        var counts = new Map();
+        delta.ops.forEach(function(op) {
+          var id = op.attributes && op.attributes.id;
+          if (typeof id === 'string' && id) counts.set(id, (counts.get(id) || 0) + 1);
+        });
+        if (!counts.size) return delta;
+        var seen = new Set(reserved);
+        var result = new AnchorDelta();
+        delta.ops.forEach(function(op) {
+          var id = op.attributes && op.attributes.id;
+          if (typeof id !== 'string' || !id) { result.push(op); return; }
+          var attributes = Object.assign({}, op.attributes);
+          delete attributes.id;
+          if (!seen.has(id)) {
+            seen.add(id);
+            if (counts.get(id) === 1 && !Object.keys(attributes).length &&
+                typeof op.insert === 'string' && op.insert.indexOf('\\n') === -1) {
+              result.push(op);
+              return;
+            }
+            result.insert('\u200b', { id: id });
+          }
+          if (op.insert !== '\u200b') result.insert(op.insert, attributes);
+        });
+        return result;
+      };
+      var pasteHtml = clipboard.dangerouslyPasteHTML.bind(clipboard);
+      clipboard.dangerouslyPasteHTML = function(index) {
+        var args = arguments;
+        return typeof index === 'number' ? withRetainedIds(index, 0, function() {
+          return pasteHtml.apply(null, args);
+        }) : pasteHtml.apply(null, args);
+      };
+      var paste = clipboard.onPaste.bind(clipboard);
+      clipboard.onPaste = function(range, data) {
+        return withRetainedIds(range.index, range.length, function() { return paste(range, data); });
+      };
+      clipboard.addMatcher('span[id]', function(node, delta) {
+        var id = node.getAttribute('id');
+        return id && !delta.ops.some(function(op) { return op.attributes && op.attributes.id === id; })
+          ? new AnchorDelta().insert('\u200b', { id: id }).concat(delta) : delta;
+      });
+    }
 
     try {
       var toolbar = quill.getModule('toolbar');
@@ -316,6 +393,27 @@ export function buildArticleEditorNativeHtml({
         var cursor = cursors[i];
         if (cursor.parentNode) cursor.parentNode.removeChild(cursor);
       }
+      function groupsOf(element) {
+        var groups = new Map();
+        element.querySelectorAll('span[id],strong[id],b[id],em[id],i[id],u[id],s[id],a[id],code[id],sub[id],sup[id]').forEach(function(node) {
+          var id = node.getAttribute('id');
+          if (!id) return;
+          var nodes = groups.get(id) || [];
+          nodes.push(node);
+          groups.set(id, nodes);
+        });
+        return Array.from(groups.entries()).filter(function(entry) {
+          return entry[1].length > 1 || entry[1][0].tagName !== 'SPAN';
+        });
+      }
+      groupsOf(clone).forEach(function(entry) {
+        var anchor = document.createElement('span');
+        anchor.setAttribute('id', entry[0]);
+        anchor.textContent = '\u200b';
+        var nodes = entry[1];
+        nodes[0].parentNode.insertBefore(anchor, nodes[0]);
+        nodes.forEach(function(node) { node.removeAttribute('id'); });
+      });
       return clone.innerHTML;
     }
 
@@ -335,6 +433,17 @@ export function buildArticleEditorNativeHtml({
     function handleHostMessage(e) {
       try {
         var data = JSON.parse(e.data);
+
+        if (data.type === 'set-theme' && data.theme && typeof data.theme === 'object') {
+          // Updating paint only preserves Quill selection, history and live content.
+          var themeKeys = ['borderColor', 'codeBackgroundColor', 'linkColor', 'surfaceColor', 'surfaceElevatedColor', 'textColor', 'textSecondaryColor'];
+          for (var themeIndex = 0; themeIndex < themeKeys.length; themeIndex++) {
+            var themeKey = themeKeys[themeIndex];
+            if (typeof data.theme[themeKey] === 'string') {
+              document.documentElement.style.setProperty('--editor-' + themeKey, data.theme[themeKey]);
+            }
+          }
+        }
 
         if (data.type === 'set-content') {
           var selection = quill.getSelection();

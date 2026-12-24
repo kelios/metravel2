@@ -419,7 +419,73 @@ const loadQuill = () => {
   return quillLoadPromise
 }
 
+// Quill's ID attributor repeats an ID for each formatted run and can put
+// it on a strong/em/link node. Keep one actual span target, not a series
+// of duplicate IDs, without changing the visible text or other formats.
+const installAnchorClipboard = (quill: any, clipboard: any, Delta: any) => {
+  let reserved = new Set<string>()
+  const withRetainedIds = (index: number, length: number, action: () => any) => {
+    const previous = reserved
+    reserved = new Set<string>()
+    const before = quill.getContents(0, index)
+    const after = quill.getContents(index + length, Math.max(0, quill.getLength() - index - length))
+    for (const op of [...before.ops, ...after.ops]) {
+      if (typeof op.attributes?.id === 'string') reserved.add(op.attributes.id)
+    }
+    try { return action() } finally { reserved = previous }
+  }
+  const convert = clipboard.convert.bind(clipboard)
+  clipboard.convert = (...args: any[]) => {
+    const delta = convert(...args)
+    const counts = new Map<string, number>()
+    for (const op of delta.ops) {
+      const id = op.attributes?.id
+      if (typeof id === 'string' && id) counts.set(id, (counts.get(id) ?? 0) + 1)
+    }
+    if (!counts.size) return delta
+    const seen = new Set(reserved)
+    const result = new Delta()
+    for (const op of delta.ops) {
+      const { id, ...attributes } = op.attributes ?? {}
+      if (typeof id !== 'string' || !id) { result.push(op); continue }
+      if (!seen.has(id)) {
+        seen.add(id)
+        if (counts.get(id) === 1 && !Object.keys(attributes).length &&
+            typeof op.insert === 'string' && !op.insert.includes('\n')) {
+          result.push(op)
+          continue
+        }
+        result.insert('\u200b', { id })
+      }
+      // A repeated empty target adds no visible content; retain everything else.
+      if (op.insert !== '\u200b') result.insert(op.insert, attributes)
+    }
+    return result
+  }
+  const pasteHtml = clipboard.dangerouslyPasteHTML.bind(clipboard)
+  clipboard.dangerouslyPasteHTML = (...args: any[]) => typeof args[0] === 'number'
+    ? withRetainedIds(args[0], 0, () => pasteHtml(...args)) : pasteHtml(...args)
+  const paste = clipboard.onPaste.bind(clipboard)
+  clipboard.onPaste = (range: { index: number; length: number }, data: unknown) =>
+    withRetainedIds(range.index, range.length, () => paste(range, data))
+  clipboard.addMatcher('span[id]', (node: HTMLElement, delta: any) => {
+    const id = node.getAttribute('id')
+    // Materialize an empty span or an outer anchor entirely covered by nested
+    // anchors. Keep existing (including legacy) target IDs verbatim.
+    return id && !delta.ops.some((op: any) => op.attributes?.id === id)
+      ? new Delta().insert('\u200b', { id }).concat(delta) : delta
+  })
+}
 
+
+
+const isEmptyBlockBreak = (node: HTMLElement) => {
+  const parent = node.parentElement
+  return !node.classList.contains('ql-softbreak') && parent &&
+    /^(P|DIV|H[1-6]|LI|BLOCKQUOTE|PRE)$/.test(parent.tagName) &&
+    Array.from(parent.childNodes).every(child => child === node ||
+      (child.nodeType === Node.TEXT_NODE && !child.textContent?.trim()))
+}
 
 const QUILL_PICKER_ACCESSIBLE_NAMES: Record<string, string> = {
   'ql-font': 'Font',
@@ -546,17 +612,38 @@ const QuillEditorWeb = forwardRef(function QuillEditorWeb(props: Props, ref: any
     loadQuill()
       .then((Quill) => {
         if (cancelled) return
-        ensureArticleQuillFormats(Quill)
+        // Editing without these formats can silently erase existing anchors
+        // and authored breaks on a successful clipboard import. Do not mount
+        // or publish an editable, incomplete document in that runtime.
+        if (!ensureArticleQuillFormats(Quill)) throw new Error('Article structure formats unavailable')
         ensurePresentationImageRegistered(Quill)
 
         const quill = new Quill(containerEl, {
           theme: theme ?? 'snow',
+          // Do not expose an active surface until the runtime's actual
+          // structure and clipboard registries have been verified.
+          readOnly: true,
           modules,
           placeholder: placeholderRef.current,
         })
 
         quillInstance = quill
-        quillRef.current = quill
+        const toolbarModule = quill.getModule?.('toolbar')
+        const toolbar = toolbarModule?.container
+        toolbarEl = toolbar instanceof HTMLElement ? toolbar : null
+
+        const clipboard = quill.getModule?.('clipboard')
+        const Delta = Quill.import('delta')
+        if (quill.scroll?.query?.('id') !== Quill.import('formats/id') ||
+            quill.scroll?.query?.('softbreak') !== Quill.import('formats/softbreak') ||
+            typeof quill.enable !== 'function' ||
+            typeof Delta !== 'function' || typeof clipboard?.addMatcher !== 'function') {
+          throw new Error('Article structure clipboard unavailable')
+        }
+        installAnchorClipboard(quill, clipboard, Delta)
+        clipboard.addMatcher('BR', (node: HTMLElement, delta: any) => isEmptyBlockBreak(node)
+          ? delta
+          : new Delta().insert({ softbreak: true }))
 
         // Strip base64 data-URI images from clipboard/drop content.
         // Our custom handlers in ArticleEditor upload images to S3 and insert
@@ -593,14 +680,6 @@ const QuillEditorWeb = forwardRef(function QuillEditorWeb(props: Props, ref: any
           void e
         }
 
-        try {
-          const toolbarModule = quill.getModule?.('toolbar')
-          const candidate = toolbarModule?.container
-          toolbarEl = candidate instanceof HTMLElement ? candidate : null
-        } catch (e) {
-          void e
-        }
-
         const initial = initialValueRef.current
         lastHtmlRef.current = initial
         try {
@@ -627,9 +706,20 @@ const QuillEditorWeb = forwardRef(function QuillEditorWeb(props: Props, ref: any
         }
 
         quill.on('text-change', onTextChange)
+        quill.enable(true)
+        quillRef.current = quill
       })
       .catch((e) => {
         if (cancelled) return
+        quillRef.current = null
+        try {
+          if (onTextChange) quillInstance?.off?.('text-change', onTextChange)
+          quillInstance?.disable?.()
+        } catch {
+          // An incompatible runtime is still retired below.
+        }
+        if (toolbarEl?.parentElement === parent) toolbarEl?.remove()
+        containerEl.innerHTML = ''
         setLoadError(e instanceof Error ? e : new Error(String(e)))
       })
 
@@ -674,7 +764,7 @@ const QuillEditorWeb = forwardRef(function QuillEditorWeb(props: Props, ref: any
     if (!quill) return
     const raw = typeof value === 'string' ? value : ''
     const next = preserveArticleStructure(raw)
-    // The parent echoes serialized HTML (`<br>`, not the internal soft-break span).
+    // The parent echoes serialized HTML (`<br>`, not its internal soft-break class).
     if (next === lastHtmlRef.current || raw === lastHtmlRef.current || raw === lastContentRef.current) return
 
     isApplyingValueRef.current = true
@@ -700,7 +790,7 @@ const QuillEditorWeb = forwardRef(function QuillEditorWeb(props: Props, ref: any
       lastContentRef.current = serializeQuillContent(quill.root)
     } catch {
       try {
-        quill.root.innerHTML = toInertHtml(next)
+        quill.root.innerHTML = toInertHtml(raw)
         lastHtmlRef.current = next
         applyQuillAccessibility(quill, null)
         lastContentRef.current = serializeQuillContent(quill.root)
@@ -714,6 +804,7 @@ const QuillEditorWeb = forwardRef(function QuillEditorWeb(props: Props, ref: any
 
   useImperativeHandle(ref, () => ({
     getEditor: () => quillRef.current,
+    isUnavailable: () => loadError !== null,
   }))
 
   return (
@@ -725,8 +816,15 @@ const QuillEditorWeb = forwardRef(function QuillEditorWeb(props: Props, ref: any
     >
       <div ref={containerRef} style={{ width: '100%', minHeight: 0 }} />
       {loadError ? (
-        <div style={{ padding: 8, color: DESIGN_TOKENS.colors.error, fontSize: 12 }}>
-          {i18nT('shared:components.article.QuillEditor.ne_udalos_zagruzit_redaktor_poprobuyte_obnov_cb848670')}</div>
+        <>
+          <div role="alert" style={{ padding: 8, color: DESIGN_TOKENS.colors.error, fontSize: 12 }}>
+            {i18nT('shared:components.article.QuillEditor.ne_udalos_zagruzit_redaktor_poprobuyte_obnov_cb848670')}
+          </div>
+          {/* Read-only preview is not a .ql-editor or persistence source. The
+              owning editor keeps its original HTML and may offer source mode. */}
+          <div data-editor-unavailable="true" contentEditable={false} inert
+            dangerouslySetInnerHTML={{ __html: toInertHtml(typeof value === 'string' ? value : '') }} />
+        </>
       ) : null}
     </div>
   )

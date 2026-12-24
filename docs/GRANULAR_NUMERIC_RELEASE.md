@@ -90,3 +90,30 @@ canonical both variants and all ordinary hard/growth, final raw/compressed
 client/prepublication proofs must pass before ordinary deployment. No ambient
 switch or bypass, no automatic ledger advancement and no policy enrolled by
 this implementation itself.
+
+### Exact unpublished-assignment recovery after 4cbe7c119 (2026-12-24)
+
+The 24 December remote `98b3431ed` merge inherited an unbound policy, while
+`9446ff411` and `9bd5fb770` were bound assignments never accepted by the
+canonical code-publication protocol. The actual preceding accepted release is
+`4cbe7c1191e2df8f98c76ea65887ea36803acd1c`, not `7483efad7` (which the three
+assignments still reference). The separately reviewed exact recovery record
+`config/reviewed-numeric-unpublished-assignments.json` pins that immutable,
+ordered history, actual tree fingerprints, policy bytes, exact new descriptor
+and digest of the authenticated production receipt-registry observation. The
+observed server was frontend 4cbe7c119 with a finalized code receipt; all three
+intermediate canonical receipt/release paths were absent. This is not a missing
+local build archive: the reviewed backend helper records the canonical code
+receipt before switching and never deletes receipts in the ordinary prune.
+
+The original data-only observation must be retained privately by its digest
+under `.codex-temp/deploy/unpublished-lineage/` (no credentials, raw private
+receipt, or endpoint details are committed). Keep it with the canonical
+archives/logs for later historical verification and transfer to the next
+canonical machine. Review and recheck this exact server state while the
+release owner controls publication, before issuing the recovery release. The
+single historical exception cannot skip arbitrary bound assignments, add a
+fourth assignment, tolerate a changed record, or reset the ledger. The ordinary
+unbound rule remains for all other segments, and all prior accepted artifacts,
+full elected-tip raw client/ledger proofs, existing hard/growth budgets and
+canonical OFF/ON/prepublication/release gates remain mandatory.

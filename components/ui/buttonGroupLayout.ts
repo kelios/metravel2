@@ -125,40 +125,30 @@ export function buttonGroupItemStyle(
   // Пол — область нажатия. В группе из четырёх и более действий он шире: ряд из
   // четырёх кнопок по одному слову на телефоне не читается, часть должна перенестись.
   const flexFloor = labelledCount >= 4 ? BUTTON_GROUP_MIN_ITEM_WIDTH : BUTTON_MIN_TARGET;
-  // Доля ряда — ширина, на которой подпись укладывается в две строки (#5348).
-  // Равная доля на 320 оставляла «Удалить все мои путешествия» и «Usuń wszystkie
-  // punkty» в три строки. Ниже самого длинного слова кнопка не сожмётся: это
-  // по-прежнему `minWidth`.
-  // Web считает долю только по пропу `label`: подпись обёртки меняет native, не CSS.
-  const basisLabel = Platform.OS === 'web' ? label : caption;
-  const basisFontSize = Platform.OS === 'web' ? BUTTON_SIZE_METRICS[size].fontSize : captionFontSize;
-  const basisScale = Platform.OS === 'web' ? PixelRatio.getFontScale() : nativeFontScale(boldText);
-  const twoLineBasis = basisLabel
-    ? Math.min(
-      BUTTON_GROUP_MAX_ITEM_WIDTH,
-      Math.max(
-        flexFloor,
-        Math.ceil(Math.max(longestWordRatio(basisLabel), labelWidthRatio(basisLabel) / 2) * basisFontSize * basisScale)
-          + paddingHorizontal * 2,
-      ),
-    )
-    : flexFloor;
   const padding = compactPadding ? { paddingLeft: paddingHorizontal, paddingRight: paddingHorizontal } : null;
+  const chrome = paddingHorizontal * 2 + (outlined ? OUTLINED_BORDER_CHROME : BORDER_CHROME) + (hasIcon ? ICON_SLOT_WIDTH : 0);
   if (Platform.OS === 'web') {
-    // `DimensionValue` ключевого слова не знает; react-native-web отдаёт его в CSS как есть.
-    // Без подписи (ссылки баннера /about) `min-content` равен всей фразе и на ряде
-    // 242 px пара встаёт в два ряда по 240. Ноль отдаёт ширину доле ряда, текст переносится.
+    // #5348 is web-only. Preserve the existing web row fit while actual
+    // two-line browser geometry is verified; do not apply this basis to native.
+    const twoLineBasis = label
+      ? Math.min(BUTTON_GROUP_MAX_ITEM_WIDTH, Math.max(
+        flexFloor,
+        Math.ceil(Math.max(longestWordRatio(label), labelWidthRatio(label) / 2) * BUTTON_SIZE_METRICS[size].fontSize * PixelRatio.getFontScale())
+          + paddingHorizontal * 2,
+      ))
+      : flexFloor;
+    // Wrapper links can wrap their text but must keep the web touch target.
     return {
       flexBasis: twoLineBasis,
-      minWidth: (label ? 'min-content' : 0) as unknown as number,
+      minWidth: (label ? 'min-content' : BUTTON_MIN_TARGET) as unknown as number,
       ...padding,
     };
   }
-  const chrome = paddingHorizontal * 2 + (outlined ? OUTLINED_BORDER_CHROME : BORDER_CHROME) + (hasIcon ? ICON_SLOT_WIDTH : 0);
+  // Preserve the original native row basis; #5345 only improves its word minimum.
   const minWidth = caption
     ? estimateMinWidth(caption, captionFontSize, chrome, nativeFontScale(boldText))
     : BUTTON_GROUP_MIN_ITEM_WIDTH;
-  return { flexBasis: twoLineBasis, minWidth, ...padding };
+  return { flexBasis: flexFloor, minWidth, ...padding };
 }
 
 /**

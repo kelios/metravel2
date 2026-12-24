@@ -93,3 +93,11 @@ export function scrollWebSection(key: string, anchor: unknown, scrollRef: unknow
   }
   return false;
 }
+
+/** All section transactions use the same abort-owned reader/history listeners. */
+export function listenForSectionNavigation(signal: AbortSignal, reader: (event: Event) => void, cancel: () => void): void {
+  const options = { capture: true, passive: true, signal };
+  for (const type of ['pointerdown', 'touchstart', 'wheel', 'keydown']) window.addEventListener(type, reader, options);
+  window.addEventListener('popstate', cancel, options);
+  window.addEventListener('hashchange', cancel, options);
+}

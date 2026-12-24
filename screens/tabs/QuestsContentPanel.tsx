@@ -109,6 +109,8 @@ type QuestsContentPanelProps = {
     dataLoaded: boolean;
     /** #3379: есть только пока чанк движка поиска не загрузился и после повторов. */
     retrySearch?: () => void;
+    routeProofUnavailable?: 'failed' | 'offline';
+    retryRouteProof?: () => void;
     viewMode: 'list' | 'map';
     /** Главное условие: подборка, иначе место — по нему заголовок и статистика. */
     selectedCityId: string | null;
@@ -254,6 +256,8 @@ function QuestsContentPanel({
     colors,
     dataLoaded,
     retrySearch,
+    routeProofUnavailable,
+    retryRouteProof,
     viewMode,
     selectedCityId,
     placeId = selectedCityId,
@@ -590,11 +594,13 @@ function QuestsContentPanel({
     // На native они остаются в ListEmptyComponent: корень списка и поле поиска
     // не перемонтируются, когда поиск сужает выдачу до нуля.
     // Пустые состояния и сбой поиска — ленивый чанк (#3379): все они клиентские.
-    const emptyStates = retrySearch || (dataLoaded && (questsAll.length === 0 || (!searchActive && !selectedCityId))) ? (
+    const emptyStates = routeProofUnavailable || retrySearch || (dataLoaded && (questsAll.length === 0 || (!searchActive && !selectedCityId))) ? (
         <Suspense fallback={null}>
             <QuestsCatalogEmptyStates
                 styles={styles}
                 retrySearch={retrySearch}
+                routeProofUnavailable={routeProofUnavailable}
+                retryRouteProof={retryRouteProof}
                 searchActive={searchActive}
                 empty={questsAll.length === 0}
                 isMapAreaActive={isMapAreaActive}
@@ -618,7 +624,7 @@ function QuestsContentPanel({
                 </View>
             )}
 
-            {!dataLoaded && <QuestsGridSkeleton styles={styles} radius={radiiLg} />}
+            {!dataLoaded && !routeProofUnavailable && <QuestsGridSkeleton styles={styles} radius={radiiLg} />}
         </>
     );
 
@@ -645,7 +651,7 @@ function QuestsContentPanel({
                 {geoMessageBlock}
 
                 <QuestPageColumns>
-                {viewMode === 'map' ? (retrySearch ? emptyStates : (
+                {viewMode === 'map' ? (routeProofUnavailable || retrySearch ? emptyStates : (
                     <View style={styles.mapSection}>
                         <Suspense fallback={<View style={styles.mapLoading}><ActivityIndicator color={colors.primary} /></View>}>
                             {mapSlot}

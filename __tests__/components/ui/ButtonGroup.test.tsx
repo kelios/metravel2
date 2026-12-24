@@ -52,7 +52,7 @@ describe('ui/ButtonGroup', () => {
       expect(style.minWidth).toBeLessThan(BUTTON_GROUP_MAX_ITEM_WIDTH / 2)
     }
     expect(flat(getByRole('button', { name: 'Сохранить' }).props.style).flexBasis)
-      .toBeGreaterThan(flat(getByRole('button', { name: 'Отмена' }).props.style).flexBasis as number)
+      .toBe(flat(getByRole('button', { name: 'Отмена' }).props.style).flexBasis)
   })
 
   // Доля ряда уже самого длинного слова рвала его посередине («Зарегистри-роваться»
@@ -148,16 +148,8 @@ describe('ui/ButtonGroup', () => {
     // Незнакомый знак считается самым широким.
     expect(minWidth('日本語')).toBeGreaterThan(minWidth('жжж'))
 
-    // #5348: доля длинной подписи шире короткой и на 320 (ряд ~252) обе остаются
-    // в двух строках, а не в трёх.
-    const longBasis = buttonGroupItemStyle({ label: 'Удалить все мои путешествия' }, 2, true).flexBasis as number
-    const shortBasis = buttonGroupItemStyle({ label: 'Удалить переписку' }, 2, true).flexBasis as number
-    const pointsBasis = buttonGroupItemStyle({ label: 'Usuń wszystkie punkty' }, 2, true).flexBasis as number
-    const cancelBasis = buttonGroupItemStyle({ label: 'Anuluj' }, 2, true).flexBasis as number
-    expect(longBasis).toBeGreaterThan(shortBasis)
-    expect(pointsBasis).toBeGreaterThan(cancelBasis)
-    expect(longBasis + 8 + shortBasis).toBeLessThanOrEqual(252)
-    expect(pointsBasis + 8 + cancelBasis).toBeLessThanOrEqual(252)
+    // #5348 changes the web row only; keep the native basis from #5313.
+    expect(buttonGroupItemStyle({ label: 'Удалить все мои путешествия' }, 2, true).flexBasis).toBe(BUTTON_MIN_TARGET)
 
     const regular = minWidth('Подтвердить')
     fontScale.mockReturnValue(1.5)
@@ -177,15 +169,18 @@ describe('ui/ButtonGroup', () => {
         paddingRight: 8,
       })
       expect(registered.flexBasis).toBeGreaterThan(BUTTON_MIN_TARGET)
-      // Ссылка без пропа `label` (баннер /about): `groupLabel` web не меняет.
-      // min-content равен всей фразе, поэтому нижняя граница остаётся 0.
+      const width = (label: string, icon = false) => buttonGroupItemStyle({ label, ...(icon ? {icon: true} : {}) }, 2, true).flexBasis as number
+      expect(width('Удалить все мои путешествия')).toBeGreaterThan(width('Удалить переписку'))
+      expect(width('Usuń wszystkie punkty')).toBeGreaterThan(width('Anuluj'))
+      expect(width('Удалить все мои путешествия') + 8 + width('Удалить переписку')).toBeLessThanOrEqual(252)
+      expect(width('Usuń wszystkie punkty') + 8 + width('Anuluj')).toBeLessThanOrEqual(252)
       expect(buttonGroupItemStyle({}, 2, false)).toEqual({
         flexBasis: BUTTON_MIN_TARGET,
-        minWidth: 0,
+        minWidth: BUTTON_MIN_TARGET,
       })
       expect(buttonGroupItemStyle({ groupLabel: 'Смотреть маршруты', groupFontSize: 15 }, 2, false)).toEqual({
         flexBasis: BUTTON_MIN_TARGET,
-        minWidth: 0,
+        minWidth: BUTTON_MIN_TARGET,
       })
     } finally {
       Platform.OS = os

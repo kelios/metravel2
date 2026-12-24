@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import React from 'react';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import FormFieldWithValidation from '@/components/forms/FormFieldWithValidation';
 import SimpleMultiSelect from '@/components/forms/SimpleMultiSelect';
 import Button from '@/components/ui/Button';
@@ -63,23 +63,8 @@ export const PointsListManualModal: React.FC<PointsListManualModalProps> = ({
 }) => {
   const colors = useThemedColors();
   const numericKeyboardType = Platform.OS === 'ios' || Platform.OS === 'android' ? 'numeric' : (undefined as any);
-  // iOS KeyboardAvoidingView padding shrinks this card. Android Modal does not
-  // resize with the IME, so the card itself moves up by the reported height.
-  const [androidKeyboardPad, setAndroidKeyboardPad] = useState(0);
-  useEffect(() => {
-    if (!visible || Platform.OS !== 'android') {
-      setAndroidKeyboardPad(0);
-      return undefined;
-    }
-    const show = Keyboard.addListener('keyboardDidShow', (event) => {
-      setAndroidKeyboardPad(event.endCoordinates?.height ?? 0);
-    });
-    const hide = Keyboard.addListener('keyboardDidHide', () => setAndroidKeyboardPad(0));
-    return () => {
-      show.remove();
-      hide.remove();
-    };
-  }, [visible]);
+  // Android ReactModalHostView already applies SOFT_INPUT_ADJUST_RESIZE.
+  // Shrink the card within that viewport rather than reserving the IME twice.
 
   return (
     <Modal
@@ -99,7 +84,7 @@ export const PointsListManualModal: React.FC<PointsListManualModalProps> = ({
           accessibilityRole="button"
           accessibilityLabel={i18nT('map:components.UserPoints.PointsListManualModal.zakryt_formu_6de04b27')}
         />
-        <View style={[styles.manualModal, androidKeyboardPad > 0 ? { marginBottom: androidKeyboardPad } : null]}>
+        <View testID="manual-point-card" style={styles.manualModal}>
           <View style={styles.manualHeader}>
             <Text style={styles.manualTitle}>{editingPointId ? i18nT('map:components.UserPoints.PointsListManualModal.redaktirovat_tochku_db3835c8') : i18nT('map:components.UserPoints.PointsListManualModal.dobavit_tochku_vruchnuyu_4666a821')}</Text>
             <Button

@@ -1,6 +1,6 @@
 import React from 'react'
 import { Platform } from 'react-native'
-import { fireEvent, render, within } from '@testing-library/react-native'
+import { act, fireEvent, render, within } from '@testing-library/react-native'
 
 import { PointsListBulkMapBar } from '@/components/UserPoints/PointsListBulkMapBar'
 
@@ -12,6 +12,7 @@ const renderBar = async (overrides: Partial<React.ComponentProps<typeof PointsLi
     isWideScreenWeb: false,
     bulkProgress: null,
     selectedCount: 0,
+    menuScope: { isCurrent: () => true },
     isBulkWorking: false,
     onBackToList: jest.fn(),
     onClearSelection: jest.fn(),
@@ -69,5 +70,58 @@ describe('PointsListBulkMapBar actions', () => {
     expect(props.onOpenBulkEdit).not.toHaveBeenCalled()
     expect(props.onDone).not.toHaveBeenCalled()
     expect(view.queryByTestId('bulk-map-menu-delete')).toBeNull()
+  })
+})
+
+
+describe('PointsListBulkMapBar delayed native actions', () => {
+  const originalOS = Platform.OS
+  beforeEach(() => { (Platform.OS as string) = 'ios'; jest.useFakeTimers() })
+  afterEach(() => { jest.useRealTimers(); (Platform.OS as string) = originalOS })
+
+  const drainDismiss = () => act(async () => { jest.advanceTimersByTime(450) })
+  const chooseDelete = async (view: Awaited<ReturnType<typeof renderBar>>['view']) => {
+    await fireEvent.press(view.getByTestId('bulk-map-more'))
+    await fireEvent.press(view.getByTestId('bulk-map-menu-delete'))
+  }
+
+  it('runs the current delete exactly once after the sheet closes', async () => {
+    const { view, props } = await renderBar({ selectedCount: 2 })
+    await chooseDelete(view)
+    expect(props.onOpenDeleteSelected).not.toHaveBeenCalled()
+    await drainDismiss()
+    expect(props.onOpenDeleteSelected).toHaveBeenCalledTimes(1)
+    await drainDismiss()
+    expect(props.onOpenDeleteSelected).toHaveBeenCalledTimes(1)
+  })
+
+  it.each(['selection replacement', 'owner ABA', 'busy', 'zero selection'] as const)('drops a pending delete after %s', async mutation => {
+    let currentSession = true
+    const { view, props } = await renderBar({ selectedCount: 2, menuScope: { isCurrent: () => currentSession } })
+    await chooseDelete(view)
+    expect(props.onOpenDeleteSelected).not.toHaveBeenCalled()
+    if (mutation === 'owner ABA') {
+      // The captured session can become invalid before the next React render.
+      currentSession = false
+    } else {
+      const updates = mutation === 'busy' ? { isBulkWorking: true } : mutation === 'zero selection' ? { selectedCount: 0 } : { menuScope: { isCurrent: () => true } }
+      await view.rerender(<PointsListBulkMapBar {...props} {...updates} />)
+    }
+    await drainDismiss()
+    expect(props.onOpenDeleteSelected).not.toHaveBeenCalled()
+    expect(props.onClearSelection).not.toHaveBeenCalled()
+    if (mutation === 'zero selection') {
+      await view.rerender(<PointsListBulkMapBar {...props} />)
+      expect(view.queryByTestId('bulk-map-menu-delete')).toBeNull()
+    }
+  })
+
+  it('retires the old open menu when a different same-count selection renders, before any action is chosen', async () => {
+    const { view, props } = await renderBar({ selectedCount: 2 })
+    await fireEvent.press(view.getByTestId('bulk-map-more'))
+    expect(view.getByTestId('bulk-map-menu-delete')).toBeTruthy()
+    await view.rerender(<PointsListBulkMapBar {...props} menuScope={{ isCurrent: () => true }} />)
+    expect(view.queryByTestId('bulk-map-menu-delete')).toBeNull()
+    expect(props.onOpenDeleteSelected).not.toHaveBeenCalled()
   })
 })

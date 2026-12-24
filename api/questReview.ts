@@ -1,3 +1,4 @@
+import { isAuthTransitionAbort } from '@/utils/authTransition';
 import { isTransportCancellation as isAbortError } from '@/utils/transportErrors';
 // api/questReview.ts
 // API для отзывов о пройденном городском квесте.
@@ -110,6 +111,7 @@ export const getUserQuestReview = async (questId: number): Promise<QuestReviewRe
 
     return null
   } catch (error: unknown) {
+    if (isAuthTransitionAbort(error)) throw error
     if (isAbortError(error)) {
       return null
     }

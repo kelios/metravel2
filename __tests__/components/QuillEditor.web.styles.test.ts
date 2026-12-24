@@ -125,18 +125,28 @@ it('retains Quill instance, unsaved content and focus when localized placeholder
   const reactRoot = createRoot(host)
   const onChange = jest.fn()
   let editor: any
+  const formats = new Map<string, unknown>()
+  class FakeAttributor {
+    attrName: string
+    constructor(name: string) { this.attrName = name }
+  }
   const constructor = jest.fn((container: HTMLElement) => {
     const root = document.createElement('div')
     root.tabIndex = 0
     container.appendChild(root)
-    editor = { root, on: jest.fn(), off: jest.fn(), getModule: jest.fn(), getSelection: jest.fn(() => ({ index: 2, length: 0 })), setSelection: jest.fn(),
-      clipboard: { dangerouslyPasteHTML: jest.fn((html: string) => { root.innerHTML = html }) } }
+    const clipboard = { dangerouslyPasteHTML: jest.fn((html: string) => { root.innerHTML = html }),
+      convert: jest.fn(), addMatcher: jest.fn(), onPaste: jest.fn() }
+    editor = { root, on: jest.fn(), off: jest.fn(), getModule: jest.fn((name: string) => name === 'clipboard' ? clipboard : null),
+      getSelection: jest.fn(() => ({ index: 2, length: 0 })), setSelection: jest.fn(), enable: jest.fn(), disable: jest.fn(),
+      scroll: { query: (name: string) => formats.get('formats/' + name) }, clipboard }
     return editor
   })
   // Без Parchment редактор не создаётся вовсе (#4835: иначе он молча терял бы якоря).
+  // Поддерживаем действующий реестр, сохраняя наблюдаемость register() из #5394.
   ;(window as any).Quill = Object.assign(constructor, {
-    import: () => ({ Attributor: class {}, EmbedBlot: class {}, Scope: { INLINE_ATTRIBUTE: 5 } }),
-    register: jest.fn(),
+    import: (name: string) => name === 'parchment' ? { Attributor: FakeAttributor, EmbedBlot: class {}, Scope: { INLINE_ATTRIBUTE: 5 } }
+      : name === 'delta' ? class {} : formats.get(name),
+    register: jest.fn((format: { attrName?: string; blotName?: string }) => formats.set('formats/' + (format.attrName || format.blotName), format)),
   })
   const renderEditor = () => React.createElement(QuillEditor, {
     value: '<p>initial</p><img src="/automatic.jpg">', onChange,

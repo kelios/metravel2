@@ -26,12 +26,12 @@ import {
     type AuthOutcome,
 } from '@/utils/authFailure';
 import { shouldUseStoredAuthToken } from '@/utils/authPlatform';
-import { normalizeAvatarUrl } from '@/utils/mediaUrl';
+import { normalizeAvatar } from '@/utils/mediaUrl';
 import { normalizeProfileName, resolveProfileFullName } from '@/utils/profileName';
 import { translate as i18nT } from '@/i18n'
 import { showToast } from '@/utils/toast'
 import { markSignedInBefore } from '@/utils/authNavigation'
-import { beginAuthPublication, getAuthPublicationRevision, getAuthTransitionRevision, holdAuthCredentialWrite, isAuthPublicationInProgress, needsAuthIdentityProof, resetAuthTransitionForTests, waitForAuthPublication, type AuthPublicationPermit } from '@/utils/authTransition';
+import { beginAuthPublication, getAuthPublicationRevision, getAuthTransitionRevision, holdAuthCredentialWrite, isAuthPublicationInProgress, needsAuthIdentityProof, noteAuthOwnerLeft, resetAuthTransitionForTests, waitForAuthPublication, type AuthPublicationKind, type AuthPublicationPermit } from '@/utils/authTransition';
 import { unregisterNativePushBeforeLogout } from '@/services/nativeLogoutPush'
 import { createAuthRestore } from '@/stores/authRestore';
 import { createVerifiedAuthStore } from '@/stores/authVerifiedFacade';
@@ -70,14 +70,6 @@ const fetchUserProfileViaCache = async (userId: string, permit?: AuthPublication
         queryFn: () => fetchUserProfileSafe(userId, permit),
         staleTime: 5 * 60 * 1000,
     });
-};
-
-const normalizeAvatar = (raw: unknown): string | null => {
-    const str = String(raw ?? '').trim();
-    if (!str) return null;
-    const lower = str.toLowerCase();
-    if (lower === 'null' || lower === 'undefined') return null;
-    return normalizeAvatarUrl(str) || null;
 };
 
 const resolveAuthDisplayName = (
@@ -364,9 +356,10 @@ const rawAuthStore = create<AuthStore>((set, get) => {
     };
 
     async function runAuthPublication<T>(
-        work: (publication: NonNullable<ReturnType<typeof beginAuthPublication>>) => Promise<T>, accepted: (result: T) => boolean, busy: () => T, reconcileFailure = true,
+        work: (publication: NonNullable<ReturnType<typeof beginAuthPublication>>) => Promise<T>, accepted: (result: T) => boolean, busy: () => T, kind: AuthPublicationKind = 'issuance',
     ): Promise<T> {
-        const lease = beginAuthPublication();
+        const reconcileFailure = kind === 'issuance';
+        const lease = beginAuthPublication(kind);
         if (!lease) return busy();
         // Stop any earlier boot/profile callback. Credentials and the new
         // Zustand owner will publish while the common scope is still closed.
@@ -380,7 +373,7 @@ const rawAuthStore = create<AuthStore>((set, get) => {
             }
             const result = await work(lease);
             const completed = accepted(result);
-            // A restore with reconcileFailure=false already performed exact principal proof.
+            // A verification already performed exact principal proof.
             proven = completed && (!reconcileFailure || !needsAuthIdentityProof());
             if (!proven && reconcileFailure) proven = await provePublishedAuthIdentity(lease.isCurrent);
             return completed && !proven ? busy() : result;
@@ -688,6 +681,7 @@ rawAuthStore.subscribe((state, previous) => {
     const identity = state.isAuthenticated ? state.userId : null;
     const previousIdentity = previous.isAuthenticated ? previous.userId : null;
     if (identity === previousIdentity) return;
+    if (previousIdentity !== null) noteAuthOwnerLeft();
     // #2898: на этом устройстве уже входили — гостевое намерение дальше ведёт
     // на «Войти», а не на регистрацию. Восстановленная сессия тоже считается.
     if (identity !== null) markSignedInBefore();

@@ -35,3 +35,20 @@ it('native: keeps the accessible name and checked state; describes current count
   await screen.rerender(renderRow(false, 2, true));
   expect(screen.getByRole('checkbox', { name: 'Польша' }).props.accessibilityHint).toBeUndefined();
 });
+
+
+it('web: only settled finite nonnegative integer counts are described; known zero is not unknown', async () => {
+  Object.defineProperty(Platform, 'OS', { configurable: true, value: 'web' });
+  const row = (count: number | undefined, countIsCurrent = true) => (
+    <FilterOptionItem option={{ id: '39', name: 'Польша', count, countIsCurrent }} isSelected isMultiSelect onPress={jest.fn()} styles={styles} colors={colors} />
+  );
+  const screen = await render(row(0));
+  const id = screen.getByRole('checkbox', { name: 'Польша' }).props['aria-describedby'];
+  expect(screen.getByText('0 совпадений', { includeHiddenElements: true }).props.nativeID).toBe(id);
+  for (const [count, current] of [[undefined, true], [NaN, true], [-1, true], [1.5, true], [181, false]] as const) {
+    await screen.rerender(row(count, current));
+    const checkbox = screen.getByRole('checkbox', { name: 'Польша' });
+    expect(checkbox.props['aria-describedby']).toBeUndefined();
+    expect(checkbox.props.accessibilityState.checked).toBe(true);
+  }
+});

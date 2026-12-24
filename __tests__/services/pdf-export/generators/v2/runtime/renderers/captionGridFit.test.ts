@@ -1,5 +1,7 @@
 import {
   legacyCaptionGridFits,
+  gridCaptionBlockMm,
+  layoutReadableCaptionPage,
   splitReadableCaptionPages,
 } from '@/services/pdf-export/generators/v2/runtime/renderers/captionGridFit'
 
@@ -31,4 +33,15 @@ describe('caption grid fit (#5404)', () => {
       })
     }
   })
+})
+
+// The planner's full-width single-photo fallback must retain positive image
+// geometry and budget its actual text width, not discard the planned height.
+it('fits an allowed 500-character caption on a narrow portrait using the full page width', () => {
+  const photo = {aspect: 0.3, caption: 'W'.repeat(500)}
+  expect(layoutReadableCaptionPage([photo], width, height, gap)).toBeNull()
+  const [page] = splitReadableCaptionPages([photo], width, height, gap)
+  expect(page.fullWidthCaption).toBe(true)
+  expect(page.rowHeights[0]).toBeGreaterThan(24)
+  expect(page.rowHeights[0] + gridCaptionBlockMm(photo.caption, width)).toBeLessThanOrEqual(height)
 })

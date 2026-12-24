@@ -6,6 +6,7 @@ import { IMAGE_QUALITY, IMAGE_WIDTHS } from '@/constants/imageContract';
 import { METRICS } from '@/constants/layout';
 import { useThemedColors } from '@/hooks/useTheme';
 import { createSafeImageUrl } from '@/utils/travelMedia';
+import { buildApiPrefixedUrl } from '@/utils/mediaUrl';
 import { buildGalleryFrameBaseUrl } from '@/utils/imageOptimization';
 import {
   buildResponsiveImagePropsPreferringMedia,
@@ -26,21 +27,6 @@ type ImgLike = {
 
 const buildVersioned = (url?: string, updated_at?: string | null) =>
   createSafeImageUrl(url, updated_at);
-
-const buildApiPrefixedUrl = (value: string): string | null => {
-  try {
-    const baseRaw =
-      process.env.EXPO_PUBLIC_API_URL ||
-      (typeof window !== 'undefined' ? window.location.origin : '');
-    if (!/\/api\/?$/i.test(baseRaw)) return null;
-    const apiOrigin = baseRaw.replace(/\/api\/?$/, '');
-    const parsed = new URL(value, apiOrigin);
-    if (parsed.pathname.startsWith('/api/')) return null;
-    return `${apiOrigin}/api${parsed.pathname}${parsed.search}`;
-  } catch {
-    return null;
-  }
-};
 
 export const OVERLAY_TRANSITION_MS = 320;
 

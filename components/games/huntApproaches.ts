@@ -1,6 +1,4 @@
 import { buildGoogleMapsUrl } from '@/components/MapPage/Map/mapLinks'
-import type { GameActivity } from './gameActivity'
-import { buildQuestPath } from '@/utils/routePaths'
 
 /** Public exterior point from `hunt_approaches` schema 1. Not the hidden answer. */
 export type HuntApproach = {
@@ -50,12 +48,4 @@ export function parseHuntApproaches(value: unknown): HuntApproach[] | null {
 /** HTTPS pin of the verified point. A navigation app must not be asked for the device location. */
 export function huntApproachMapUrl(latitude: number, longitude: number): string {
   return buildGoogleMapsUrl(`${latitude},${longitude}`)
-}
-
-/** Published quest bound to the hunt. Numeric city id is the quest address, not a guessed alias. */
-export function huntQuestRoute(bindings: GameActivity['bindings']): { href: string; title: string | null } | null {
-  const binding = bindings?.find(item => item.targetType === 'quest' && item.questCityId != null && item.targetId)
-  if (!binding?.questCityId) return null
-  const href = buildQuestPath(binding.questCityId, binding.targetId)
-  return href ? { href, title: binding.label } : null
 }

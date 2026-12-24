@@ -38,11 +38,12 @@ export default function PhotoLinkButton({ href, compact = false }: { href: strin
       ? t('travel:photoGallery.copyFailed')
       : null
   return <button type="button" onClick={copy} aria-label={t('travel:photoGallery.copyLink')}
+    title={compact ? (feedback ?? t('travel:photoGallery.copyLink')) : undefined}
     style={{ display:'inline-flex', alignItems:'center', justifyContent:'center', gap:6,
       minHeight:44, minWidth:44, padding: compact ? 0 : '0 10px', borderRadius:DESIGN_TOKENS.radii.md,
       background:colors.overlay, color:colors.textOnDark, border:'none', cursor:'pointer',
       fontSize:14, fontWeight:600 }}>
-    <Feather name="link" size={16} color={colors.textOnDark} aria-hidden />
+    <Feather name={compact && status === 'copied' ? 'check' : compact && status === 'failed' ? 'alert-circle' : 'link'} size={16} color={colors.textOnDark} aria-hidden />
     <span role="status" style={compact ? visuallyHidden : undefined}>{feedback ?? (compact ? '' : t('travel:photoGallery.link'))}</span>
   </button>
 }

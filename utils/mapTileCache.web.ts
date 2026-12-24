@@ -40,3 +40,11 @@ export const writeTileDataUrlToDisk = async (
 ): Promise<number | null> => null;
 
 export const deleteRegion = async (_id: string): Promise<void> => undefined;
+
+// The web implementation has no native tile registry or disk writes. Keep
+// platform API parity without consuming the caller's mutation authorization.
+export const deleteRegionIfCurrent = async (
+  _id: string,
+  canStart: () => boolean,
+  _markStarted: () => boolean = canStart,
+): Promise<boolean> => canStart();

@@ -99,8 +99,8 @@ describe('buildArticleEditorNativeHtml', () => {
 
     expect(editorIndex).toBeGreaterThan(-1)
     expect(toolbarIndex).toBeGreaterThan(editorIndex)
-    expect(html).toContain('border-top: 1px solid #e0e0e0')
-    expect(html).not.toContain('border-bottom: 1px solid #e0e0e0')
+    expect(html).toContain('border-top: 1px solid var(--editor-borderColor)')
+    expect(html).not.toContain('border-bottom: 1px solid var(--editor-borderColor)')
     // Нижний запас редактора: последняя строка не прилипает к панели.
     expect(html).toContain('padding: 16px 16px 72px')
   })
@@ -111,12 +111,16 @@ describe('buildArticleEditorNativeHtml', () => {
   it('repaints the vendor quill palette with theme tokens', () => {
     const html = build()
 
-    expect(html).toContain('stroke: #777777;')
-    expect(html).toContain('fill: #777777;')
-    expect(html).toContain('.ql-editor a {\n      color: #547769;')
-    expect(html).toContain('.ql-snow .ql-editor code {\n      background-color: #f5f4f2;')
-    expect(html).toContain('.ql-editor td {\n      border-color: #777777;')
-    expect(html).toContain('.ql-snow .ql-tooltip {\n      background-color: #fafafa;')
+    expect(html).toContain('--editor-textSecondaryColor: #777777;')
+    expect(html).toContain('--editor-linkColor: #547769;')
+    expect(html).toContain('--editor-codeBackgroundColor: #f5f4f2;')
+    expect(html).toContain('--editor-surfaceElevatedColor: #fafafa;')
+    expect(html).toContain('stroke: var(--editor-textSecondaryColor);')
+    expect(html).toContain('fill: var(--editor-textSecondaryColor);')
+    expect(html).toContain('.ql-editor a {\n      color: var(--editor-linkColor);')
+    expect(html).toContain('.ql-snow .ql-editor code {\n      background-color: var(--editor-codeBackgroundColor);')
+    expect(html).toContain('.ql-editor td {\n      border-color: var(--editor-textSecondaryColor);')
+    expect(html).toContain('.ql-snow .ql-tooltip {\n      background-color: var(--editor-surfaceElevatedColor);')
   })
 
   // Вендорные правила `.ql-snow .ql-editor <тег>` весомее голого `.ql-editor <тег>`,

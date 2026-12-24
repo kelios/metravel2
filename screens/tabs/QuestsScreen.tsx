@@ -1,3 +1,6 @@
+import QuestRouteFilterControls from './QuestRouteFilterControls';
+import { useVerifiedQuestRoutes } from '@/hooks/useVerifiedQuestRoutes';
+import { EMPTY_QUEST_ROUTE_FILTERS, hasQuestRouteFilters, matchesVerifiedQuestRoute, routeProofForQuest } from '@/utils/verifiedQuestRoute';
 import QuestCatalogFacetControls from './QuestCatalogFacetControls';
 import { areQuestFacetCountsReady, EMPTY_QUEST_CATALOG_FACETS, filterQuestCatalogFacets, QUEST_WALK_MINUTE_LIMITS } from '@/utils/questCatalogFacets';
 import React, { useMemo, useState, useEffect, useCallback, useRef, Suspense } from 'react';
@@ -23,12 +26,6 @@ import { useBreakpoints } from '@/hooks/useResponsive';
 import { useQuestCatalogResponsiveModel } from '@/hooks/useQuestCatalogResponsiveModel';
 import { useTheme, useThemedColors } from '@/hooks/useTheme';
 import { useQuestsList } from '@/hooks/useQuestsApi';
-import {
-    applyVerifiedRouteFilter,
-    EMPTY_VERIFIED_ROUTE_FILTER,
-    verifiedRouteFilterActive,
-    type VerifiedRouteFilter,
-} from '@/utils/questVerifiedRoute';
 import { useHydrationReady } from '@/hooks/useHydrationReady';
 import { useQuestReturnVisit } from '@/hooks/useQuestReturnVisit';
 import { useQuestReviewPrompt } from '@/hooks/useQuestReviewPrompt';
@@ -141,7 +138,10 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
 
     const isFocused = useIsFocused();
     const [facets, setFacets] = useState(EMPTY_QUEST_CATALOG_FACETS);
-    const facetsActive = facets.dog || facets.walkMinutes !== null;
+    const [routeFilters, setRouteFilters] = useState(EMPTY_QUEST_ROUTE_FILTERS);
+    const [showRouteFacts, setShowRouteFacts] = useState(false);
+    const routeFiltersActive = !route && hasQuestRouteFilters(routeFilters);
+    const facetsActive = facets.dog || facets.walkMinutes !== null || routeFiltersActive;
     const { selectedCityId: selectionId, setSelectedCityId: setSelectionId, select, selectionRestored, getGeneration, canApplyHandoff } =
         useQuestCatalogSelection(isFocused, () => {
             setSearchQuery('');
@@ -150,7 +150,12 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
             setPendingMapAreaCenter(null);
             setActiveMapAreaCenter(null);
             setFilterDrawerOpen(false);
-        }, route, (search) => setSearchQuery(search), setFacets);
+        }, route, (search) => setSearchQuery(search), (nextFacets) => {
+            setFacets(nextFacets);
+            // Verified-route state is a live, local opt-in, not part of a URL or saved filter.
+            setRouteFilters(EMPTY_QUEST_ROUTE_FILTERS);
+            setShowRouteFacts(false);
+        });
     // #3605: место и подборка — два условия одного слота выбора; `selectedCityId` —
     // главное из них (подборка, иначе место) для заголовков, SEO и пустых состояний.
     const { place: placeId, slice: sliceId } = useMemo(() => parseQuestCatalogSelection(selectionId), [selectionId]);
@@ -169,7 +174,6 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
     const [describeLocation, setDescribeLocation] = useState<((accuracyMeters: number | null | undefined) => string) | null>(null);
     const nearbyRadiusKm = DEFAULT_NEARBY_RADIUS_KM;
     const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
-    const [routeFilter, setRouteFilter] = useState<VerifiedRouteFilter>(EMPTY_VERIFIED_ROUTE_FILTER);
     const closeFilterDrawer = useCallback(() => setFilterDrawerOpen(false), []);
     const { viewMode, setViewMode: handleSetViewMode, toggleViewMode: handleToggleViewMode, applyUrlView } =
         useQuestCatalogViewMode(isFocused, closeFilterDrawer);
@@ -180,7 +184,7 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
     const mapLocationAttemptedRef = useRef(false);
 
     // API data
-    const { quests: ALL_QUESTS, loading: questsLoading, failed: questsError } = useQuestsList({ localeHub, preferPublishedCatalog: !route });
+    const { quests: ALL_QUESTS, loading: questsLoading, failed: questsError, refetch: refetchQuests } = useQuestsList({ localeHub, preferPublishedCatalog: !route });
     const discovery = useQuestDiscovery();
     const catalogPath = (localeHub && buildQuestLocaleHubPath(localeHub)) || '/quests';
     // SSR catalogue: JSON-LD goes in the body, Head never reaches SSR HTML (#2817).
@@ -189,11 +193,24 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
     // cards from a measured width, so the first frame keeps the static skeleton
     // (no reflow of seeded cards — CLS 0.14 on /quests@1440 under SSR).
     const hydrationReady = useHydrationReady();
+    const verifiedRoutes = useVerifiedQuestRoutes(!route && isFocused && hydrationReady && (routeFiltersActive || showRouteFacts),
+        `${localeHub ?? 'ru'}:${selectionId}:${routeFiltersActive ? JSON.stringify(routeFilters) : 'unfiltered'}`);
+    // A complete transport response is not enough: any ordinary catalog row
+    // missing its exact id/city/slug binding means the two snapshots diverged.
+    // `null` is a valid explicit unknown; `undefined` is a failed identity join.
+    const routeProofIdentityMismatch = useMemo(() => !questsLoading && !questsError && verifiedRoutes.state === 'ready'
+        && ALL_QUESTS.some((quest) => routeProofForQuest(verifiedRoutes.rows, quest) === undefined),
+        [verifiedRoutes.state, verifiedRoutes.rows, ALL_QUESTS, questsLoading, questsError]);
+    const routeProofState = routeProofIdentityMismatch || ((routeFiltersActive || showRouteFacts) && questsError) ? 'failed'
+        : (routeFiltersActive || showRouteFacts) && questsLoading ? 'pending' : verifiedRoutes.state;
+    const routeProofReady = routeProofState === 'ready';
+    const retryVerifiedRoutes = verifiedRoutes.retry;
+    const retryRouteProof = useCallback(() => {
+        retryVerifiedRoutes();
+        if (questsError) void refetchQuests?.();
+    }, [retryVerifiedRoutes, questsError, refetchQuests]);
     const dataLoaded = hydrationReady && !questsLoading;
-    const catalogQuests = useMemo(
-        () => applyVerifiedRouteFilter(ALL_QUESTS, routeFilter),
-        [ALL_QUESTS, routeFilter],
-    );
+    const catalogQuests = ALL_QUESTS;
     const reviewedQuests = useMemo(() => filterReviewedQuests(catalogQuests), [catalogQuests]);
     // Личные срезы «Пройденные»/«Не пройденные» (#1791) — один связный концерн
     // со своей авторизационной границей, поэтому он живёт отдельным хуком.
@@ -201,7 +218,9 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
     const cityCatalog = useMemo(() => buildQuestCityCatalog<QuestMeta>(catalogQuests), [catalogQuests]);
     const searchResult = useQuestCatalogSearchResult(catalogQuests, cityCatalog.canonicalCityIdById, searchTerm, dataLoaded);
     const searchApproximate = Boolean(searchResult?.approximate);
-    const catalogSettled = dataLoaded && !searchResult?.pending; // #3379: список и карта ждут движок поиска
+    const catalogSettled = dataLoaded && !searchResult?.pending;
+    const visibleCatalogSettled = catalogSettled && (!routeFiltersActive || (routeProofReady && !searchResult?.failed)); // #3379: список и карта ждут движок поиска
+    const routeCountsAvailable = !routeFiltersActive || visibleCatalogSettled;
     const CITIES = cityCatalog.cities;
     const cityQuests = cityCatalog.questsByCityId;
     const {
@@ -260,7 +279,7 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
     // передача с другого экрана (`replace`) задаёт выбор целиком.
     const selectCondition = useCallback(async (id: string, replace = false) => {
         if (id === NEARBY_ID && geoRequesting) return;
-        if (replace || id === ALL_QUESTS_ID) setFacets(EMPTY_QUEST_CATALOG_FACETS);
+        if (replace || id === ALL_QUESTS_ID) { setFacets(EMPTY_QUEST_CATALOG_FACETS); setRouteFilters(EMPTY_QUEST_ROUTE_FILTERS); setShowRouteFacts(false); }
         const next = parseQuestCatalogSelection(replace ? id : applyQuestCatalogSelection(selectionRef.current, id));
         const savingSelection = select(composeQuestCatalogSelection(next),
             composeQuestCatalogSelection({ ...next, place: next.place === NEARBY_ID ? ALL_QUESTS_ID : next.place }));
@@ -302,7 +321,6 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
     }, [geoRequesting, handleSelectCity]);
 
     const handleResetFilters = useCallback(async () => {
-        setRouteFilter(EMPTY_VERIFIED_ROUTE_FILTER);
         await handleSelectCity(ALL_QUESTS_ID);
     }, [handleSelectCity]);
 
@@ -426,10 +444,15 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
         // окно дат прячет чип, а не ломает восстановленный срез.
         if (selectedTheme) return themeSlices.find((slice) => slice.theme === selectedTheme)?.quests ?? filterQuestsByTheme(catalogQuests, selectedTheme);
         return personalSlices.sliceFor(sliceId) ?? EMPTY_QUESTS;
-    }, [sliceId, kidsQuests, bikeQuests, reviewedQuests, selectedTheme, themeSlices, catalogQuests, personalSlices]);
-    const filterFacets = useCallback((quests: QuestMeta[]) => filterQuestCatalogFacets(quests, facets), [facets]);
+    }, [sliceId, kidsQuests, bikeQuests, reviewedQuests, selectedTheme, themeSlices, ALL_QUESTS, personalSlices]);
+    const filterRoute = useCallback((quests: QuestMeta[]) =>
+        routeFiltersActive && routeProofReady
+            ? quests.filter((quest) => matchesVerifiedQuestRoute(routeProofForQuest(verifiedRoutes.rows, quest), routeFilters))
+            : quests, [routeFiltersActive, routeProofReady, routeFilters, verifiedRoutes.rows]);
+    const filterFacets = useCallback((quests: QuestMeta[]) => filterRoute(filterQuestCatalogFacets(quests, facets)), [facets, filterRoute]);
     const facetBase = useMemo(() => intersectQuestCatalogResults({ placeQuests, sliceQuests, searchQuests: searchResult?.quests ?? null, wholeCatalog: placeId === ALL_QUESTS_ID && !activeMapAreaCenter }), [placeQuests, sliceQuests, searchResult, placeId, activeMapAreaCenter]);
-    const facetCounts = useMemo(() => ({ dog: filterQuestCatalogFacets(facetBase, { ...facets, dog: true }).length, walk: Object.fromEntries(QUEST_WALK_MINUTE_LIMITS.map((limit) => [limit, filterQuestCatalogFacets(facetBase, { ...facets, walkMinutes: limit }).length])) }), [facetBase, facets]);
+    const facetCountBase = useMemo(() => filterRoute(facetBase), [facetBase, filterRoute]);
+    const facetCounts = useMemo(() => ({ dog: filterQuestCatalogFacets(facetCountBase, { ...facets, dog: true }).length, walk: Object.fromEntries(QUEST_WALK_MINUTE_LIMITS.map((limit) => [limit, filterQuestCatalogFacets(facetCountBase, { ...facets, walkMinutes: limit }).length])) }), [facetCountBase, facets]);
     // #4000 / #4311: оба направления счётчиков используют пересечение выдачи.
     const cityQuestCountById = useMemo(() => {
         const counts: Record<string, number> = {};
@@ -455,14 +478,20 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
         () => setAllCountryGroupsExpanded(areSidebarCountryGroupsCollapsed),
         [setAllCountryGroupsExpanded, areSidebarCountryGroupsCollapsed],
     );
-    const questsAll = useMemo(() => dataLoaded ? filterQuestCatalogFacets(facetBase, facets) : EMPTY_QUESTS, [dataLoaded, facetBase, facets]);
+    const questsAll = useMemo(() => {
+        if (!dataLoaded || (routeFiltersActive && !visibleCatalogSettled)) return EMPTY_QUESTS;
+        const chosen = filterFacets(facetBase);
+        return routeProofReady ? chosen.map((quest) => ({ ...quest,
+            verifiedRoute: routeProofForQuest(verifiedRoutes.rows, quest),
+        })) : chosen;
+    }, [dataLoaded, routeFiltersActive, visibleCatalogSettled, routeProofReady, filterFacets, facetBase, verifiedRoutes.rows]);
 
     useQuestCatalogSearchAnalytics({
         query: searchQuery,
         appliedSearchTerm: searchTerm,
         resultsCount: questsAll.length,
         approximate: searchApproximate,
-        ready: catalogSettled && !questsError && !searchResult?.failed,
+        ready: visibleCatalogSettled && !questsError && !searchResult?.failed,
         focused: isFocused,
     });
 
@@ -511,7 +540,7 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
         searchApproximate,
         placeSelected: !searchTerm && Boolean(selectedCountry || cityQuests[placeId]),
         userLoc,
-        ready: dataLoaded,
+        ready: visibleCatalogSettled,
     });
     // #1826: инлайн-стрелка делала любую мемоизацию панели пустой.
     const handleOpenFilterDrawer = useCallback(() => setFilterDrawerOpen(true), []);
@@ -542,7 +571,7 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
             colors={colors}
             screenWidth={width}
             screenHeight={height}
-            dataLoaded={catalogSettled}
+            dataLoaded={visibleCatalogSettled}
             quests={questsAll}
             cities={CITIES}
             selectedCityId={placeId}
@@ -555,11 +584,11 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
             setUserLoc={setUserLoc}
             setPendingMapArea={setPendingMapAreaCenter}
         />
-    ) : null), [viewMode, s.mapLoading, colors, width, height, catalogSettled, questsAll, CITIES, placeId, searchTerm, centerMapOnQuests, userLoc, activeMapAreaCenter, pendingMapAreaCenter, route, handleSearchMapArea]);
+    ) : null), [viewMode, s.mapLoading, colors, width, height, visibleCatalogSettled, questsAll, CITIES, placeId, searchTerm, centerMapOnQuests, userLoc, activeMapAreaCenter, pendingMapAreaCenter, route, handleSearchMapArea]);
 
     // Фильтр «сужает» каталог: выбран конкретный город, явный «Рядом» с радиусом
     // или область карты. В этих случаях показываем быстрый сброс к «Все квесты».
-    const filtersActive = Boolean(selectionId !== ALL_QUESTS_ID || activeMapAreaCenter || verifiedRouteFilterActive(routeFilter) || facetsActive);
+    const filtersActive = Boolean(selectionId !== ALL_QUESTS_ID || activeMapAreaCenter || facetsActive);
 
     // #3218: указатель «страны → города → квесты» — видимые ссылки в серверном HTML
     // общего каталога и языкового хаба (#3360). Данные уже пришли с загрузчиком
@@ -587,8 +616,8 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
     const { title: titleText, description: descText } = useQuestCatalogHead({
         selectedCityId, selectedCityName, themeLabel: selectedTheme?.label ?? null, countryName: selectedCountry?.name ?? null,
         searchPlaceName: catalogSettled && !searchResult?.failed && searchTerm ? conditionPlaceName : null,
-        nearbyCount, hasUserLoc: Boolean(userLoc), mapAreaActive: Boolean(activeMapAreaCenter), questsCount: questsAll.length,
-    }, !route);
+        nearbyCount: routeFiltersActive ? questsAll.length : nearbyCount, hasUserLoc: Boolean(userLoc), mapAreaActive: Boolean(activeMapAreaCenter), questsCount: questsAll.length,
+    }, !route && routeCountsAvailable);
     const questsStructuredData = createQuestCatalogStructuredData({
         canonical: buildCanonicalUrl(catalogPath),
         title: titleText,
@@ -632,13 +661,22 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
 
     // Один набор пропсов на мобильный drawer и десктопную колонку (#2087).
     const facetCountsReady = areQuestFacetCountsReady({
-        catalogSettled, failed: Boolean(questsError || searchResult?.failed),
+        catalogSettled: visibleCatalogSettled, failed: Boolean(questsError || searchResult?.failed),
         needsLocation: placeId === NEARBY_ID && !activeMapAreaCenter, hasLocation: Boolean(userLoc),
         searchQuery, searchTerm,
     });
     const facetProps = { facets, onChange: setFacets, counts: facetCounts, pending: !facetCountsReady };
+    // Route controls live in the sidebar/drawer only: one set of touch targets
+    // and no heavy extra rows shifting the list/rail as proof arrives.
+    const routeProofControls = !route ? <QuestRouteFilterControls
+        filters={routeFilters} onChange={setRouteFilters} state={routeProofState} retry={retryRouteProof}
+        showFacts={showRouteFacts} onToggleFacts={() => setShowRouteFacts((visible) => !visible)}
+    /> : null;
     const sidebarProps: React.ComponentProps<typeof QuestsSidebar> = {
-        facetsSlot: !route && usesFilterDrawer ? <QuestCatalogFacetControls {...facetProps} layout="wrap" /> : null,
+        facetsSlot: !route ? <>
+            {usesFilterDrawer ? <QuestCatalogFacetControls {...facetProps} layout="wrap" /> : null}
+            {routeProofControls}
+        </> : null,
         colors,
         screenWidth: width,
         viewMode,
@@ -658,24 +696,23 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
         collapsedCountryCodes,
         citiesByCountry: sidebarCountryGroups,
         cityQuestCountById,
+        countsAvailable: routeCountsAvailable,
         spacingMd: spacing.md,
         onSelectCity: handleSelectCity,
         onSetViewMode: handleSetViewMode,
         onToggleCountryGroup: handleToggleCountryGroup,
         onToggleAllCountryGroups: handleToggleAllSidebarCountryGroups,
-        routeFilter,
-        onRouteFilterChange: setRouteFilter,
     };
 
     const sidebarPreview = useMemo(() => Platform.OS === 'web' && discovery?.view === 'catalog' && sidebarCountryGroups.length > 0 ? (
         <View testID="quests-sidebar-preview">
             {sidebarCountryGroups.map((group) => (
                 <Text key={group.code} testID={`quests-country-preview-${group.code}`}>
-                    {`${group.name} ${countQuestCountry(group, cityQuestCountById)}`}
+                    {routeCountsAvailable ? `${group.name} ${countQuestCountry(group, cityQuestCountById)}` : group.name}
                 </Text>
             ))}
         </View>
-    ) : null, [sidebarCountryGroups, cityQuestCountById, discovery]);
+    ) : null, [sidebarCountryGroups, cityQuestCountById, discovery, routeCountsAvailable]);
     const sidebar = (
         <Suspense fallback={usesFilterDrawer ? null : sidebarPreview}>
             <QuestsSidebar
@@ -715,7 +752,9 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
                 facetsSlot={!route ? <QuestCatalogFacetControls {...facetProps} layout="rail" style={s.facetsRow} /> : null}
                 styles={s}
                 colors={colors}
-                dataLoaded={catalogSettled}
+                dataLoaded={visibleCatalogSettled}
+                routeProofUnavailable={routeFiltersActive && (routeProofState === 'failed' || routeProofState === 'offline') ? routeProofState : undefined}
+                retryRouteProof={retryRouteProof}
                 retrySearch={searchResult?.failed ? searchResult.retry : undefined}
                 viewMode={viewMode}
                 selectedCityId={selectedCityId}
@@ -757,7 +796,7 @@ export default function QuestsScreen({ route = null, localeHub = null }: QuestsS
                 onToggleViewMode={handleToggleViewMode}
                 introSlot={route?.intro}
                 footerSlot={route?.footer ?? catalogDirectory}
-                catalogTotal={ALL_QUESTS.length}
+                catalogTotal={routeFiltersActive ? undefined : ALL_QUESTS.length}
             />
         </QuestSectionFrame>
         </QuestCatalogLocaleContext.Provider>

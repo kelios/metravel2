@@ -1,3 +1,4 @@
+import { useLayoutEffect } from 'react';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { QueryClient } from '@tanstack/react-query';
 import { usePointsBulkActions } from '@/components/UserPoints/usePointsBulkActions';
@@ -173,4 +174,79 @@ it('applies the exact confirmed bulk edit to the current owner only', async () =
   expect(api.bulkUpdatePoints).toHaveBeenCalledWith([1,2,3,4,5,6], {color:'red'}, expect.any(Function));
   expect(client.getQueryData(queryKeys.userPointsAll(A))).toEqual(rows.map(row=>({...row,color:'red'})));
   expect(client.getQueryData(queryKeys.userPointsAll(B))).toEqual([{id:9,color:'green'}]);
+});
+
+
+it('pins menu leases to committed selection identity, idle state and owner/session; requires a new lease after each retirement', async () => {
+  const {result} = await renderModel();
+  await act(async () => { result.current.startSelectionMode(); });
+  await act(async () => { result.current.toggleSelect(rows[0]); });
+  const first = result.current.menuScope!;
+  expect(first.isCurrent()).toBe(true);
+  await act(async () => {
+    result.current.toggleSelect(rows[1]);
+    expect(first.isCurrent()).toBe(false);
+    result.current.toggleSelect(rows[0]);
+  });
+  expect(result.current.selectedIds).toEqual([2]);
+  const second = result.current.menuScope!;
+  expect(second).not.toBe(first);
+  expect(second.isCurrent()).toBe(true);
+  await act(async () => {
+    result.current.setIsBulkWorking(true);
+    expect(second.isCurrent()).toBe(false);
+    result.current.setIsBulkWorking(false);
+  });
+  expect(second.isCurrent()).toBe(false);
+  const third = result.current.menuScope!;
+  expect(third.isCurrent()).toBe(true);
+  await act(async () => { rotate('same owner ABA'); });
+  expect(third.isCurrent()).toBe(false);
+  expect(result.current.menuScope).toBeNull();
+  expect(api.deletePoint).not.toHaveBeenCalled();
+});
+
+
+it('retires a delayed menu before other layout callbacks when a committed filter hides one selected ID', async () => {
+  let afterFilterCommit: () => void = () => {};
+  const view = await renderHook(({visible}: {visible: typeof rows}) => {
+    const model = usePointsBulkActions({filteredPoints:visible,queryClient:client});
+    useLayoutEffect(() => { afterFilterCommit(); }, [visible]);
+    return model;
+  }, {initialProps:{visible:rows}});
+  await act(async () => { view.result.current.startSelectionMode(); });
+  await act(async () => { view.result.current.toggleSelect(rows[0]); view.result.current.toggleSelect(rows[1]); });
+  const lease = view.result.current.menuScope!;
+  const delayed = view.result.current.setShowConfirmDeleteSelected;
+  expect(lease.isCurrent()).toBe(true);
+  let observed = true;
+  afterFilterCommit = () => {
+    observed = lease.isCurrent();
+    // Exercise both the protected menu path and the old retained opener
+    // before waiting for a passive effect or a subsequent render.
+    delayed(true);
+  };
+  await view.rerender({visible:[rows[1]]});
+  expect(observed).toBe(false);
+  expect(view.result.current.selectedIds).toEqual([2]);
+  expect(view.result.current.showConfirmDeleteSelected).toBe(false);
+  expect(view.result.current.menuScope?.isCurrent()).toBe(true);
+  expect(api.deletePoint).not.toHaveBeenCalled();
+});
+
+it('keeps an unchanged visible selection menu and retires an unstarted confirm if the committed filter later hides its target', async () => {
+  const view = await renderHook(({visible}: {visible: typeof rows}) => usePointsBulkActions({filteredPoints:visible,queryClient:client}),{initialProps:{visible:rows}});
+  await act(async () => { view.result.current.startSelectionMode(); });
+  await act(async () => { view.result.current.toggleSelect(rows[0]); });
+  const lease = view.result.current.menuScope!;
+  await view.rerender({visible:[rows[0],rows[2]]});
+  expect(lease.isCurrent()).toBe(true);
+  await act(async () => { view.result.current.setShowConfirmDeleteSelected(true); });
+  expect(view.result.current.showConfirmDeleteSelected).toBe(true);
+  const confirm = view.result.current.deleteSelected;
+  await view.rerender({visible:[rows[2]]});
+  expect(view.result.current.showConfirmDeleteSelected).toBe(false);
+  expect(view.result.current.selectedIds).toEqual([]);
+  await act(async () => { await confirm(); });
+  expect(api.deletePoint).not.toHaveBeenCalled();
 });

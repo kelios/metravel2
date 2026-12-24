@@ -208,16 +208,22 @@ export const writeTileDataUrlToDisk = async (
 };
 
 // ───────────────────────── Реестр регионов ─────────────────────────
-const listLegacyRegions = async (): Promise<OfflineRegion[]> => {
+const listLegacyRegions = async (strict = false): Promise<OfflineRegion[]> => {
   try {
     const raw = await AsyncStorage.getItem(REGIONS_KEY);
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter((r): r is OfflineRegion =>
+    if (!Array.isArray(parsed)) {
+      if (strict) throw new Error('OFFLINE_MAP_REGISTRY_UNAVAILABLE');
+      return [];
+    }
+    const valid = parsed.filter((r): r is OfflineRegion =>
       Boolean(r) && typeof r === 'object' && typeof (r as OfflineRegion).id === 'string',
     );
-  } catch {
+    if (strict && valid.length !== parsed.length) throw new Error('OFFLINE_MAP_REGISTRY_UNAVAILABLE');
+    return valid;
+  } catch (error) {
+    if (strict) throw error;
     return [];
   }
 };
@@ -233,7 +239,8 @@ const writeLegacyRegions = async (regions: OfflineRegion[]): Promise<void> => {
 const deleteRegionTiles = async (
   region: OfflineRegion,
   remaining: OfflineRegion[],
-): Promise<void> => {
+  begin: () => boolean = () => true,
+): Promise<boolean> => {
   const keep = new Set<string>();
   for (const other of remaining) {
     for (const t of enumerateTiles(other.bbox, other.minZ, other.maxZ)) {
@@ -243,12 +250,14 @@ const deleteRegionTiles = async (
   for (const t of enumerateTiles(region.bbox, region.minZ, region.maxZ)) {
     const key = `${t.z}/${t.x}/${t.y}`;
     if (keep.has(key)) continue;
+    if (!begin()) return false;
     try {
       await FileSystem.deleteAsync(tilePath(t.z, t.x, t.y), { idempotent: true });
     } catch {
       // noop
     }
   }
+  return true;
 };
 
 /** Удаляет данные старого bulk-региона при явном удалении legacy-пакета. */
@@ -259,4 +268,34 @@ export const deleteRegion = async (id: string): Promise<void> => {
   const remaining = regions.filter((r) => r.id !== id);
   await deleteRegionTiles(target, remaining);
   await writeLegacyRegions(remaining);
+};
+
+
+/** A catalog-scoped action must still be current after the asynchronous
+ * legacy-region read. Return false without touching either tiles or registry
+ * if the initiating view/session/operation retired before the first write.
+ * Once deletion begins, complete it; this is not cancellation in flight. */
+export const deleteRegionIfCurrent = async (id: string, canStart: () => boolean, markStarted: () => boolean = canStart): Promise<boolean> => {
+  if (!canStart()) return false;
+  let regions: OfflineRegion[];
+  try { regions = await listLegacyRegions(true); }
+  catch { return false; }
+  if (!canStart()) return false;
+  const matches = regions.filter(region => region.id === id);
+  if (matches.length > 1) return false;
+  if (!matches.length) return true;
+  const remaining = regions.filter(region => region.id !== id);
+  let dispatched = false;
+  const begin = () => {
+    if (dispatched) return true;
+    if (!canStart() || !markStarted()) return false;
+    dispatched = true;
+    return true;
+  };
+  if (!await deleteRegionTiles(matches[0], remaining, begin)) return false;
+  // When every tile belongs to another region too, the awaited tile pass
+  // dispatched nothing. The registry write is the first side effect then.
+  if (!begin()) return false;
+  await writeLegacyRegions(remaining);
+  return true;
 };

@@ -79,6 +79,9 @@ export type GameActivity = {
   /** Server-verified metadata for this exact PDF, never inherited from a manifest twin. */
   printBytes?: number
   printPages?: number
+  printPaper?: 'A4' | 'A5'
+  /** Exact current selected PDF/locale and cover pair explicitly verified by the server. */
+  printPreview?: { pdfUrl: string; coverUrl: string; locale: string }
   countryCodes: string[]
   /** Optional non-answer public geographic labels; absent means unknown. */
   searchPlaceLabels?: string[]
@@ -143,10 +146,19 @@ function mediaUrl(value: unknown, extension: 'pdf' | 'webp'): string | null {
   }
 }
 
-/** Worksheet files have exactly the backend's immutable revision/file path. */
+/** Exact immutable revision/file path for both PDF and WebP assets. */
+export function isImmutableGamePath(path: string, extension: 'pdf' | 'webp'): boolean {
+  return path.endsWith(`.${extension}`) && /^\/travel-games-media\/[a-z0-9][a-z0-9_-]*\/[a-z0-9][a-z0-9_-]*\.(pdf|webp)$/.test(path)
+}
+
+function immutableGameAsset(value: unknown, extension: 'pdf' | 'webp'): value is string {
+  const origin = 'https://metravel.by'
+  return typeof value === 'string' && value.startsWith(origin) && isImmutableGamePath(value.slice(origin.length), extension)
+}
+
+/** Worksheet input requires an exact absolute immutable PDF URL, not a normalized alias. */
 export function isWorksheetPdf(value: unknown): value is string {
-  return typeof value === 'string' && value.endsWith('.pdf') &&
-    /^https:\/\/metravel\.by\/travel-games-media\/[a-z0-9][a-z0-9_-]*\/[a-z0-9][a-z0-9_-]*\.pdf$/.test(value)
+  return immutableGameAsset(value, 'pdf')
 }
 
 export function parseBindings(value: unknown): GameActivityBinding[] {
@@ -167,12 +179,15 @@ function range(minValue: unknown, maxValue: unknown, floor: number): { min: numb
 }
 
 /** Default-deny mechanics with hidden answers, including unknown future kinds. */
+export function hasSearchableGamePlaceContext(game: Pick<GameActivity, 'kind' | 'engine'>): boolean {
+  return game.kind === 'coloring' || game.kind === 'worksheet' || game.kind === 'route-tasks'
+    || (game.kind === 'mini-game' && game.engine === 'memory')
+}
+
 export function searchableGamePlaceLabels(
   game: Pick<GameActivity, 'kind' | 'engine'>, labels: unknown = (game as GameActivity).searchPlaceLabels,
 ): string[] {
-  const allowed = game.kind === 'coloring' || game.kind === 'worksheet' || game.kind === 'route-tasks'
-    || (game.kind === 'mini-game' && game.engine === 'memory')
-  if (!allowed || !Array.isArray(labels)) return []
+  if (!hasSearchableGamePlaceContext(game) || !Array.isArray(labels)) return []
   return [...new Set(labels.slice(0, 8).flatMap(value =>
     typeof value === 'string' && value.trim() && value.length <= 255 ? [value.trim()] : [],
   ))]
@@ -208,10 +223,17 @@ export function parseGameActivityCard(value: unknown): GameActivity | null {
   const coverUrl = mediaUrl(dto.cover_url, 'webp')
   const printUrl = mediaUrl(dto.print_url, 'pdf')
   if (dto.kind === 'worksheet' && (!isWorksheetPdf(dto.print_url) || !locale(dto.content_locale) || locale(dto.print_locale) !== contentLocale)) return null
+  const printLocale = printUrl ? locale(dto.print_locale) : null
   const printBytes = integer(dto.print_bytes, 1)
   const printPages = integer(dto.print_pages, 1)
-  const verifiedPrint = printUrl && printBytes !== null && printBytes <= 16 * 1024 * 1024
-    && printPages !== null && printPages <= 1000 ? { printBytes, printPages } : {}
+  const printPaper = dto.print_paper === 'A4' || dto.print_paper === 'A5' ? dto.print_paper : undefined
+  const verifiedPrint = printUrl && isWorksheetPdf(printUrl) && printLocale && printBytes !== null && printBytes <= 16 * 1024 * 1024
+    && printPages !== null && printPages <= 1000 ? {
+      printBytes, printPages,
+      ...(printPaper ? { printPaper } : {}),
+      ...(dto.print_preview_verified === true && coverUrl && immutableGameAsset(coverUrl, 'webp')
+        ? { printPreview: { pdfUrl: printUrl, coverUrl, locale: printLocale } } : {}),
+    } : {}
   const matchLevel = known(GAME_MATCH_LEVELS, dto.match_level) ? dto.match_level : null
   const searchPlaceLabels = searchableGamePlaceLabels({ kind: dto.kind, engine }, dto.search_place_labels)
 
@@ -238,7 +260,7 @@ export function parseGameActivityCard(value: unknown): GameActivity | null {
     coverUrl,
     coverOrigin: coverUrl && known(GAME_COVER_ORIGINS, dto.cover_origin) ? dto.cover_origin : '',
     printUrl,
-    printLocale: printUrl ? locale(dto.print_locale) : null,
+    printLocale,
     ...verifiedPrint,
     countryCodes: Array.isArray(dto.country_codes)
       ? dto.country_codes.filter((code): code is string => typeof code === 'string' && COUNTRY.test(code)).map(code => code.toUpperCase())
@@ -347,7 +369,8 @@ function fillUnknown(activity: GameActivity, fallback: Partial<GameActivity>): G
     printUrl: print.printUrl ?? null,
     printLocale: print.printLocale ?? null,
     situations: activity.situations.length > 0 ? activity.situations : fallback.situations ?? [],
-    countryCodes: activity.countryCodes.length > 0 ? activity.countryCodes : fallback.countryCodes ?? [],
+    countryCodes: activity.origin === 'api' && print.printUrl ? activity.countryCodes
+      : activity.countryCodes.length > 0 ? activity.countryCodes : fallback.countryCodes ?? [],
     payloadUrl: activity.payloadUrl ?? fallback.payloadUrl ?? null,
     bindings: activity.bindings ?? fallback.bindings ?? null,
     sheetCount: activity.sheetCount ?? fallback.sheetCount ?? null,

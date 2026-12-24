@@ -429,7 +429,7 @@ export default function RegisterForm() {
                     keyboardShouldPersistTaps="handled"
                     automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
                 >
-                    <View style={styles.bg}>
+                    <View testID="registration-scroll-content" style={styles.bg}>
                         <View style={styles.center}>
                             <View style={styles.card}>
                                 {inboxEmail ? (
@@ -703,7 +703,8 @@ export default function RegisterForm() {
 /* ---------- styles ---------- */
 const createStyles = (colors: ReturnType<typeof useThemedColors>) => StyleSheet.create({
     bg: {
-        flex: 1,
+        // Keep the iOS card intrinsic height inside the shortened ScrollView.
+        ...Platform.select({ ios: { flexGrow: 1 }, default: { flex: 1 } }),
         justifyContent: 'center',
         alignItems: 'center',
     },

@@ -1,6 +1,6 @@
 import { SITE_CANONICAL_ORIGIN } from '@/utils/routePaths'
 import { normalizeSiteSearchText } from '@/utils/siteSearchQuestCity'
-import { searchableGamePlaceLabels, type GameActivity } from './gameActivity'
+import { hasSearchableGamePlaceContext, isImmutableGamePath, searchableGamePlaceLabels, type GameActivity } from './gameActivity'
 
 // This is the immutable v3 coloring release's actual legacy ID contract; never
 // group arbitrary titles or unrelated activities that happen to name one city.
@@ -57,9 +57,7 @@ export function filterPrintActivities(activities: readonly GameActivity[], filte
     if (filter.age !== 'all' && getPrintAgeKey(activity) !== filter.age) return false
     if (filter.country === 'unknown' && activity.countryCodes.length) return false
     if (filter.country !== 'all' && filter.country !== 'unknown' && !activity.countryCodes.includes(filter.country)) return false
-    const publicContext = activity.kind === 'coloring' || activity.kind === 'worksheet'
-      || activity.kind === 'route-tasks' || (activity.kind === 'mini-game' && activity.engine === 'memory')
-    const bindings = publicContext ? (activity.bindings ?? []).filter(binding =>
+    const bindings = activity.origin === 'manifest' && hasSearchableGamePlaceContext(activity) ? (activity.bindings ?? []).filter(binding =>
       binding.targetType === 'travel' || (activity.kind !== 'route-tasks'
         && ['place', 'city', 'country'].includes(binding.targetType)),
     ) : []
@@ -73,7 +71,7 @@ function safeAsset(value: string | null, extension: 'pdf' | 'webp') {
   try {
     const url = new URL(value, SITE_CANONICAL_ORIGIN)
     const valid = url.origin === SITE_CANONICAL_ORIGIN && !url.search && !url.hash && !url.username && !url.password &&
-      new RegExp(`^/travel-games-media/[a-z0-9][a-z0-9_-]*/[a-z0-9][a-z0-9_-]*\\.${extension}$`).test(url.pathname)
+      isImmutableGamePath(url.pathname, extension)
     return valid ? url : null
   } catch { return null }
 }
@@ -95,9 +93,10 @@ export function printSheetPreview(activity: GameActivity): string | null {
   if (!preview || !pdf) return null
   // Manifest coloring-index explicitly identifies previewUrl for bound sheets.
   if (activity.origin === 'manifest' && activity.bindings?.some(binding => binding.targetType === 'travel')) return activity.coverUrl
-  // In the known coloring release, the matching immutable PDF/WebP stem is
-  // evidence that the asset is this exact worksheet preview, not a cover.
-  if (releaseFamily(activity) && /^\/travel-games-media\/coloring-03-[a-z0-9_-]+\//.test(pdf.pathname)
-      && preview.pathname === pdf.pathname.replace(/\.pdf$/, '.webp')) return activity.coverUrl
+  // Published rows need the server's reviewed exact pair; a matching filename
+  // or a twin manifest's generic cover is not evidence that the assets match.
+  if (activity.origin === 'api' && activity.printPreview?.pdfUrl === activity.printUrl
+      && activity.printPreview.coverUrl === activity.coverUrl
+      && activity.printPreview.locale === activity.printLocale) return activity.coverUrl
   return null
 }

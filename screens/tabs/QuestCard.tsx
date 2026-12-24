@@ -29,7 +29,7 @@ import { isBikeQuest } from './QuestsScreen.helpers';
 import { pluralizePoints, type QuestMeta } from './questsShared';
 import { QuestCatalogLocaleContext } from './questCatalogLocale';
 import { buildQuestLocalePath } from '@/utils/questLocaleRouting';
-import { translate as i18nT, translatePlural } from '@/i18n'
+import { formatDate, translate as i18nT, translatePlural } from '@/i18n'
 import { formatDistance } from '@/utils/distanceCalculator'
 import { formatQuestDuration } from '@/utils/travelTime'
 import { verifiedRouteFacts } from '@/utils/questVerifiedRoute'
@@ -491,13 +491,33 @@ function QuestCard({
                         </View>
                     )}
                 </View>
-                {routeFacts.length > 0 && (
-                    <Text
-                        style={styles.questCardDetailsText}
-                        testID={`quest-card-verified-route-${quest.id}`}
-                    >
-                        {routeFacts.join(' · ')}
-                    </Text>
+                {quest.verifiedRoute !== undefined && (
+                    <View pointerEvents="none" testID={`quest-card-route-proof-${quest.id}`}>
+                        {quest.verifiedRoute === null ? (
+                            <Text style={styles.questCardDetailsText}>{i18nT('quests:routeProof.unknown')}</Text>
+                        ) : (
+                            <>
+                                <Text style={styles.questCardDetailsText} testID={`quest-card-verified-route-${quest.id}`}>{routeFacts[0]}</Text>
+                                {quest.verifiedRoute.distance_m === null && (
+                                    <Text style={styles.questCardDetailsText}>{i18nT('quests:routeProof.length', {
+                                        distance: i18nT('quests:routeProof.notChecked'),
+                                    })}</Text>
+                                )}
+                                <Text style={styles.questCardDetailsText}>
+                                    {([
+                                        ['stairs', quest.verifiedRoute.stairs],
+                                        ['steep', quest.verifiedRoute.steep_slope],
+                                        ['stepFreeFact', quest.verifiedRoute.step_free],
+                                    ] as const).map(([field, value]) => i18nT(`quests:routeProof.${field}`, {
+                                        value: i18nT(`quests:routeProof.${value === null ? 'notChecked' : value ? 'yes' : 'no'}`),
+                                    })).join(' · ')}
+                                </Text>
+                                <Text style={styles.questCardDetailsText}>
+                                    {i18nT('quests:routeProof.checked', { date: formatDate(quest.verifiedRoute.checked_on + 'T00:00:00Z', { dateStyle: 'medium', timeZone: 'UTC' }) })}
+                                </Text>
+                            </>
+                        )}
+                    </View>
                 )}
 
                 {showCompletions && quest.firstCompleter && (

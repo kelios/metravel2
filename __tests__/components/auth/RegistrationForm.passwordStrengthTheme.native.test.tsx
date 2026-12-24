@@ -110,6 +110,13 @@ describe('RegistrationForm: индикатор пароля в тёмной те
     expect(scroll.props.keyboardShouldPersistTaps).toBe('handled');
     expect(scroll.props.automaticallyAdjustKeyboardInsets).toBe(Platform.OS === 'ios');
     expect(StyleSheet.flatten(scroll.props.style)).toEqual(expect.objectContaining({ flex: 1 }));
+    const inner = StyleSheet.flatten(screen.getByTestId('registration-scroll-content').props.style);
+    if (Platform.OS === 'ios') {
+      expect(inner.flexGrow).toBe(1);
+      expect(inner.flex).toBeUndefined();
+    } else {
+      expect(inner.flex).toBe(1);
+    }
     await fireEvent.changeText(screen.getByPlaceholderText('Пароль'), '123');
     expect(screen.getByLabelText('Надёжность пароля')).toBeTruthy();
   });

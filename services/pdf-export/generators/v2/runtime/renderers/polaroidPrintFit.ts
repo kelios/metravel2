@@ -1,16 +1,18 @@
+import { estimatedCaptionLines } from './captionPrintMetrics'
+
 const FRAME_PADDING_MM = 1.5
 const MIN_CAPTION_MM = 8
 const ROTATION_DEG = 2.5
-const CAPTION_CHAR_MM = 2.2
+const CAPTION_CHAR_MM = 3.2
 const CAPTION_LINE_MM = 8 * 1.35 * 0.3528
 
 /** Tallest Polaroid caption strip that still shows the full author string. */
 export function polaroidCaptionBlockMm(texts: readonly string[], columnWidthMm: number): number {
   const inner = Math.max(12, columnWidthMm - FRAME_PADDING_MM * 2)
-  const charsPerLine = Math.max(4, Math.floor(inner / CAPTION_CHAR_MM))
+  const charsPerLine = Math.max(1, Math.floor(inner / CAPTION_CHAR_MM))
   let tallest = MIN_CAPTION_MM
   for (const text of texts) {
-    const lines = Math.max(1, Math.ceil(Math.max(text.length, 1) / charsPerLine))
+    const lines = Math.max(1, estimatedCaptionLines(text, charsPerLine))
     tallest = Math.max(tallest, Math.ceil(lines * CAPTION_LINE_MM * 10) / 10)
   }
   return tallest

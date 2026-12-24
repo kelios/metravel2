@@ -1,18 +1,11 @@
-import { fetchHuntApproaches } from '@/components/games/gameActivityApi'
-import { huntApproachMapUrl, huntQuestRoute, parseHuntApproaches } from '@/components/games/huntApproaches'
-
-const mockGet = jest.fn()
-
-jest.mock('@/api/client', () => ({ apiClient: { get: (...args: unknown[]) => mockGet(...args) } }))
+import { huntApproachMapUrl, parseHuntApproaches } from '@/components/games/huntApproaches'
+import { approachMapUrl, huntRouteFallback } from '@/components/games/huntApproach'
+import { Platform } from 'react-native'
 
 const fixture = {
   schema_version: 1,
   items: [{ detail_id: 'outside-test', latitude: 50.11, longitude: 20.12 }],
 }
-
-beforeEach(() => {
-  mockGet.mockReset()
-})
 
 describe('parseHuntApproaches', () => {
   it('keeps the synthetic exterior fixture and an explicit empty list', () => {
@@ -52,26 +45,20 @@ describe('hunt approach link', () => {
   })
 
   it('uses the bound quest and does not invent a route', () => {
-    expect(huntQuestRoute([{
+    expect(huntRouteFallback({ bindings: [{
       targetType: 'quest', targetId: 'grodno-kolozha', label: 'Коложская', questCityId: 12, travelSlug: null,
-    }])).toEqual({ href: '/quests/12/grodno-kolozha', title: 'Коложская' })
-    expect(huntQuestRoute(null)).toBeNull()
-    expect(huntQuestRoute([{
+    }] })).toBe('/quests/12/grodno-kolozha')
+    expect(huntRouteFallback({ bindings: null })).toBeNull()
+    expect(huntRouteFallback({ bindings: [{
       targetType: 'quest', targetId: 'grodno-kolozha', label: null, questCityId: null, travelSlug: null,
-    }])).toBeNull()
+    }] })).toBeNull()
   })
 })
 
-describe('fetchHuntApproaches', () => {
-  it('asks for the opt-in field and does not require a session', async () => {
-    mockGet.mockResolvedValue({ hunt_approaches: { schema_version: 1, items: [] } })
-    await expect(fetchHuntApproaches('hunt-grodno-kolozha', 'ru')).resolves.toEqual({
-      hunt_approaches: { schema_version: 1, items: [] },
-    })
-    expect(mockGet).toHaveBeenCalledWith(
-      '/games/activities/hunt-grodno-kolozha/?lang=ru&hunt_approaches=1',
-      expect.any(Number),
-      expect.objectContaining({ skipAuth: true }),
-    )
-  })
+it('pins the exact same verified point on native Android using the existing HTTPS map helper', () => {
+  const prior = Platform.OS
+  try {
+    (Platform as {OS: string}).OS = 'android'
+    expect(approachMapUrl({ latitude: 50.11, longitude: 20.12 })).toBe('https://www.google.com/maps/place/50.11,20.12')
+  } finally { (Platform as {OS: string}).OS = prior }
 })

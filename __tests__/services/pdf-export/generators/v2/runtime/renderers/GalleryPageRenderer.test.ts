@@ -1,5 +1,6 @@
 import { RuntimeGalleryRenderer } from '@/services/pdf-export/generators/v2/runtime/renderers/GalleryPageRenderer'
 import { getThemeConfig } from '@/services/pdf-export/themes/PdfThemeConfig'
+import { buildTravelMeta } from '@/services/pdf-export/generators/v2/runtime/bookData'
 import { buildSafeImageUrl } from '@/services/pdf-export/utils/htmlUtils'
 
 const URL1 = 'https://metravel.by/gallery/photo-1.jpg'
@@ -162,12 +163,94 @@ describe('RuntimeGalleryRenderer', () => {
     gallery.forEach((photo, index) => {
       if (index > 0) expect(html.indexOf(gallery[index - 1].url)).toBeLessThan(html.indexOf(photo.url))
     })
-    expect(pages.length).toBe(renderer.captionGridPageCount({ id: 1, name: 'Trip', gallery } as any))
+    expect(pages.length).toBe(renderer.captionAwareGalleryPageCount({ id: 1, name: 'Trip', gallery } as any))
+    const noneSettings = { ...settings, captionPosition: 'none' as const, includeGallery: true, includeToc: true, includeMap: false }
+    const noneRenderer = makeRenderer(Object.fromEntries(gallery.map((photo, index) => [photo.url, aspects[index]])), noneSettings)
+    const trip = { id: 1, name: 'Trip', gallery } as any
+    const nextTrip = { id: 2, name: 'Next trip' } as any
+    const nonePages = noneRenderer.renderPages(trip, 4)
+    expect(nonePages).toHaveLength(pages.length)
+    expect(nonePages.length).toBeGreaterThan(1)
+    expect(noneRenderer.captionAwareGalleryPageCount(trip)).toBe(nonePages.length)
+    const toc = buildTravelMeta({
+      travels: [trip, nextTrip], settings: noneSettings as any,
+      getGalleryPhotosPerPage: () => 12,
+      countGalleryPages: travel => noneRenderer.captionAwareGalleryPageCount(travel),
+    })
+    expect(toc[1].startPage).toBe(toc[0].startPage + 2 + nonePages.length)
+
     const hidden = makeRenderer(Object.fromEntries(gallery.map((photo, index) => [photo.url, aspects[index]])), { ...settings, showCaptions: false })
     const hiddenHtml = hidden.renderPages({ id: 1, name: 'Trip', gallery } as any, 4).join('\n')
     expect(hiddenHtml).not.toContain('gallery-caption-full')
     expect(hiddenHtml).not.toContain('02 Łąka i śnieg')
-    expect(hidden.captionGridPageCount({ id: 1, name: 'Trip', gallery } as any)).toBeNull()
+    expect(hidden.captionAwareGalleryPageCount({ id: 1, name: 'Trip', gallery } as any)).toBeNull()
+  })
+
+  it('uses the exact planned full-width caption for a 500-character narrow portrait (#5404)', () => {
+    const caption = 'W'.repeat(500)
+    const travel = { id: 1, name: 'Trip', gallery: [{ url: URL1, caption }] } as any
+    const renderer = makeRenderer({ [URL1]: 0.3 }, { galleryLayout: 'grid', galleryPhotosPerPage: 12, showCaptions: true, captionPosition: 'bottom' })
+    const pages = renderer.renderPages(travel, 4)
+    expect(pages).toHaveLength(1)
+    const page = pages[0]
+    expect(page).toContain('width: 160.00mm; flex: 0 0 auto')
+    const photo = page.match(/width: (\d+\.\d+)mm; margin: 0 auto;\s*height: (\d+\.\d+)mm;/)!
+    const captionHeight = Number(page.match(/gallery-caption-full" style="\s*min-height: ([0-9.]+)mm/)![1])
+    expect(Number(photo[1]) / Number(photo[2])).toBeCloseTo(0.3, 2)
+    expect(Number(photo[2])).toBeGreaterThan(24)
+    expect(Number(photo[2]) + captionHeight + 1.6).toBeLessThanOrEqual(201.02)
+    expect(page).toMatch(new RegExp(`<figcaption class="gallery-caption-full"[^>]*>${caption}</figcaption>`))
+    expect(renderer.captionAwareGalleryPageCount(travel)).toBe(pages.length)
+  })
+
+  it('paginates five long-caption Polaroids instead of emitting 0mm images (#5405)', () => {
+    const gallery = Array.from({ length: 5 }, (_, i) => ({
+      url: `https://metravel.by/gallery/long-polaroid-${i + 1}.jpg`, caption: `${i + 1}:` + 'W'.repeat(498),
+    }))
+    const settings = { galleryLayout: 'polaroid', galleryPhotosPerPage: 5, showCaptions: true, captionPosition: 'bottom' }
+    const renderer = makeRenderer(undefined, settings)
+    const travel = { id: 1, name: 'Trip', gallery } as any
+    const pages = renderer.renderPages(travel, 9)
+    const html = pages.join('\n')
+    expect(pages.length).toBeGreaterThan(1)
+    expect(renderer.captionAwareGalleryPageCount(travel)).toBe(pages.length)
+    gallery.forEach((photo, i) => {
+      expect(html).toContain(photo.url)
+      expect(html).toContain(`>${photo.caption}</span>`)
+      if (i > 0) expect(html.indexOf(gallery[i - 1].url)).toBeLessThan(html.indexOf(photo.url))
+    })
+    const heights = [...html.matchAll(/width: 100%; height: ([0-9.]+)mm/g)].map((match) => Number(match[1]))
+    expect(heights).toHaveLength(5)
+    expect(Math.min(...heights)).toBeGreaterThanOrEqual(24)
+    for (const page of pages) {
+      const columns = Number(page.match(/grid-template-columns: repeat\((\d+), 1fr\)/)![1])
+      const images = [...page.matchAll(/width: 100%; height: ([0-9.]+)mm/g)].map((match) => Number(match[1]))
+      const captions = [...page.matchAll(/height: ([0-9.]+)mm;\n\s*display: flex;/g)].map((match) => Number(match[1]))
+      const rows = Math.ceil(images.length / columns)
+      const rotation = (2.5 * Math.PI) / 180
+      const row = (1.5 + Math.max(...images) + Math.max(...captions)) * Math.cos(rotation)
+        + ((160 - 6 * (columns - 1)) / columns) * Math.sin(rotation)
+      expect(rows * row + 6 * (rows - 1)).toBeLessThanOrEqual(201.1)
+    }
+  })
+
+  it('keeps bounded worker Polaroid candidate frames positive for physical subdivision', () => {
+    const gallery = Array.from({ length: 5 }, (_, i) => ({
+      url: `https://metravel.by/gallery/long-worker-${i + 1}.jpg`, caption: `${i + 1}:` + 'W'.repeat(498),
+    }))
+    const renderer = makeRenderer(undefined, { galleryLayout: 'polaroid', galleryPhotosPerPage: 5, showCaptions: true, captionPosition: 'bottom' })
+    const pages = renderer.renderPages({ id: 1, name: 'Trip', gallery } as any, 9,
+      { startIndex: 7, totalPhotos: 20, captionPolicy: 'inline' })
+    // Keep the worker's one-source candidate intact; the physical measurer and
+    // existing subdivision protocol own source-to-page mapping.
+    expect(pages).toHaveLength(1)
+    const heights = [...pages[0].matchAll(/width: 100%; height: ([0-9.]+)mm/g)].map((match) => Number(match[1]))
+    expect(heights).toHaveLength(5)
+    expect(Math.min(...heights)).toBeGreaterThanOrEqual(24)
+    gallery.forEach((photo, i) => {
+      expect(pages[0]).toContain(photo.caption)
+      expect(pages[0]).toContain(`data-photo-ordinal="${8 + i}"`)
+    })
   })
 
   it('does not reflow collage while fitting Polaroid (#5405)', () => {

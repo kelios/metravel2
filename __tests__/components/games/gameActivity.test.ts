@@ -1,7 +1,8 @@
+import { verifiedPrintPilots } from '@/__tests__/fixtures/gamePrintVerifiedPilots'
 import { fetchGameCatalogPages } from '@/components/games/gameCatalogPages'
 import {
   gameEditionKey, gameProgressKey, gameSessionId, keepShownGameOrder, manifestToGameActivities, mergeGameActivities,
-  parseGameActivitiesFor,
+  parseGameActivitiesFor, isWorksheetPdf,
   parseGameActivityCard, parseGameActivityList, walkDeckGoal,
 } from '@/components/games/gameActivity'
 import { parseGameActivityDetail } from '@/components/games/gameActivityDetail'
@@ -397,4 +398,52 @@ describe('exact optional PDF metadata (#4593/#4553)', () => {
       expect(row?.printPages).toBeUndefined()
     }
   })
+})
+
+describe('verified print v2 exact public pilot contract (#5314)', () => {
+  it('accepts known A4 and exact current PDF/preview pair with selected language, keeping border country unknown', () => {
+    const [mir, babia] = verifiedPrintPilots.map(parseGameActivityCard)
+    expect(mir).toMatchObject({ countryCodes: ['BY'], printBytes: 103404, printPages: 1, printPaper: 'A4',
+      printPreview: { pdfUrl: verifiedPrintPilots[0].print_url, coverUrl: verifiedPrintPilots[0].cover_url, locale: 'ru' } })
+    expect(babia).toMatchObject({ countryCodes: [], printBytes: 29246, printPages: 1, printPaper: 'A4' })
+    const localized = parseGameActivityCard({ ...verifiedPrintPilots[0], content_locale: 'pl' })!
+    expect(localized.printPreview?.locale).toBe('ru') // legitimate base-file fallback, not a Polish receipt
+  })
+  it('defaults unknown paper/preview and rejects unbound, unverified or malformed receipt fields', () => {
+    const row = verifiedPrintPilots[0]
+    for (const change of [{print_locale: null}, {print_pages: null}, {print_url:'https://metravel.by:443/travel-games-media/r/file.pdf?x=1'}, {print_bytes: 0}]) {
+      const parsed = parseGameActivityCard({...row,...change})!
+      expect(parsed.printBytes).toBeUndefined()
+      expect(parsed.printPaper).toBeUndefined()
+      expect(parsed.printPreview).toBeUndefined()
+    }
+    const old = parseGameActivityCard({...row, print_paper: 'letter', print_preview_verified: 'true'})!
+    expect(old.printPaper).toBeUndefined()
+    expect(old.printPreview).toBeUndefined()
+    expect(old.printBytes).toBe(103404)
+    expect(parseGameActivityCard({...row,cover_url:'https://metravel.by:444/travel-games-media/r/file.webp'})?.printPreview).toBeUndefined()
+    expect(parseGameActivityCard({...row, print_paper:'A5', print_preview_verified: false})?.printPaper).toBe('A5')
+  })
+  it('does not fill an API printable unknown country or proof from an older manifest twin', () => {
+    const row = verifiedPrintPilots[1]
+    const published = parseGameActivityCard({...row, print_paper: null, print_bytes: null, print_pages: null, print_preview_verified: false})!
+    const twin = {...published, origin:'manifest' as const, countryCodes:['PL'], printPaper:'A4' as const, printBytes:123, printPages:1}
+    const [merged] = mergeGameActivities([twin],[published])
+    expect(merged.countryCodes).toEqual([])
+    expect(merged.printPaper).toBeUndefined()
+    expect(merged.printBytes).toBeUndefined()
+  })
+})
+
+it('retains the exact raw immutable worksheet URL spelling (no normalized aliases)', () => {
+  const valid = `${media}/sheet-1.pdf`
+  expect(isWorksheetPdf(valid)).toBe(true)
+  for (const value of [
+    `${valid}?`, `${valid}#`, `${valid}\n`, `${media}/sheet-1.webp`,
+    valid.replace('https://', 'http://'), valid.replace('metravel.by', 'metravel.by:443'),
+    valid.replace('metravel.by', 'user:pass@metravel.by'), valid.replace('metravel.by', 'metravel.by.evil'),
+    valid.replace('sheet-1', 'Sheet-1'), valid.replace('sheet-1', '%73heet-1'),
+    valid.replace('sheet-1', 'nested/sheet-1'), `${root}/sheet-1.pdf`,
+    null, undefined, {},
+  ]) expect(isWorksheetPdf(value)).toBe(false)
 })
