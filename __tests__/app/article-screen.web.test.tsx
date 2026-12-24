@@ -3,9 +3,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { waitFor } from '@testing-library/react-native'
 import { createRootRegistry } from '../helpers/rawRootLifecycle'
 
-import ArticleScreen from '@/app/(tabs)/article/[id].web'
+import ArticleScreen, { generateMetadata } from '@/app/(tabs)/article/[id].web'
+import type { ImmutableRequest } from 'expo-server'
 
 const mockUseLocalSearchParams = jest.fn()
+const mockUseLoaderData = jest.fn()
 const mockUseIsFocused = jest.fn()
 const mockRouterPush = jest.fn()
 const mockFetchArticle = jest.fn()
@@ -17,6 +19,7 @@ jest.mock('expo-router', () => ({
     Screen: () => null,
   },
   useLocalSearchParams: () => mockUseLocalSearchParams(),
+  useLoaderData: () => mockUseLoaderData(),
   useIsFocused: () => mockUseIsFocused(),
   useRouter: () => ({ push: mockRouterPush }),
 }))
@@ -91,6 +94,7 @@ describe('ArticleScreen web SEO focus behavior', () => {
     mockFetchArticle.mockResolvedValue({
       id: 1,
       name: 'Розыгрыш трех термосов.',
+      slug: 'rozygrysh-trekh-termosov-1',
       description: '<p>Описание статьи</p>',
       article_image_thumb_url: 'https://metravel.by/uploads/article.jpg',
     })
@@ -107,7 +111,7 @@ describe('ArticleScreen web SEO focus behavior', () => {
 
     const lastCall = mockSeo.mock.calls.at(-1)?.[0] as Record<string, unknown>
     expect(lastCall?.headKey).toBe('article-1')
-    expect(lastCall?.canonical).toBe('https://metravel.by/article/1')
+    expect(lastCall?.canonical).toBe('https://metravel.by/article/rozygrysh-trekh-termosov-1')
     expect(lastCall?.title).toBe('Розыгрыш трех термосов. | MeTravel')
   })
   it.each([
@@ -130,6 +134,48 @@ describe('ArticleScreen web SEO focus behavior', () => {
       expect(body?.parent?.props.lang).toBe(language)
       expect(heading?.parent?.props.lang).toBeUndefined()
     })
+  })
+
+  it('uses the authoritative guest body and slug before the session query resolves, then retains canonical on hydration', async () => {
+    const old = process.env.EXPO_PUBLIC_WEB_RUNTIME_SSR
+    process.env.EXPO_PUBLIC_WEB_RUNTIME_SSR = 'true'
+    const article = { id: 1, slug: 'rozygrysh-trekh-termosov-1', name: 'Public archive', description: '<p>Public body</p>' }
+    let resolveDetail: (value: typeof article) => void = () => undefined
+    mockFetchArticle.mockReturnValue(new Promise(resolve => { resolveDetail = resolve }))
+    mockUseLocalSearchParams.mockReturnValue({ id: article.slug })
+    mockUseLoaderData.mockReturnValue({ routeKey: article.slug, article })
+    const root = webRoots.createRoot()
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
+    try {
+      await React.act(() => root.render(<QueryClientProvider client={client}><ArticleScreen /></QueryClientProvider>))
+      expect(root.container.queryAll(node => node.type === 'h1')[0]?.children).toContain(article.name)
+      expect(root.container.queryAll(node => node.props['data-testid'] === 'article-test-body')[0]?.props.html).toBe(article.description)
+      expect(mockSeo.mock.calls.at(-1)?.[0]).toMatchObject({ title: `${article.name} | MeTravel`, canonical: `https://metravel.by/article/${article.slug}`, robots: 'noindex, nofollow' })
+      expect(client.getQueryData(['article', article.slug])).toBeUndefined()
+      await React.act(async () => { resolveDetail(article) })
+      await waitFor(() => expect(mockFetchArticle).toHaveBeenCalledWith(1, expect.objectContaining({ throwOnError: true })))
+      expect(mockSeo.mock.calls.at(-1)?.[0]).toMatchObject({ canonical: `https://metravel.by/article/${article.slug}` })
+    } finally {
+      if (old === undefined) delete process.env.EXPO_PUBLIC_WEB_RUNTIME_SSR
+      else process.env.EXPO_PUBLIC_WEB_RUNTIME_SSR = old
+    }
+  })
+
+  it('generates truthful no-JS metadata from the same authoritative canonical', async () => {
+    const old = { ...process.env }
+    const originalFetch = global.fetch
+    process.env.EXPO_PUBLIC_WEB_RUNTIME_SSR = 'true'
+    process.env.EXPO_PUBLIC_API_URL = 'https://metravel.by'
+    delete process.env.SSR_API_ORIGIN
+    const slug = 'rozygrysh-trekh-termosov-1'
+    const canonical = `https://metravel.by/article/${slug}`
+    global.fetch = jest.fn().mockResolvedValueOnce({ status: 204, ok: true, headers: { get: () => `/article/${slug}` } }).mockResolvedValueOnce({
+      status: 200, ok: true, json: async () => ({ id: 1, slug, canonical_url: `/article/${slug}`, publish: true, name: 'Public archive', description: '<p>Verified body</p>' }),
+    })
+    try {
+      const metadata = await generateMetadata({ signal: new AbortController().signal } as ImmutableRequest, { id: '1' })
+      expect(metadata).toMatchObject({ title: 'Public archive | MeTravel', robots: 'noindex, nofollow', alternates: { canonical }, openGraph: { title: 'Public archive | MeTravel', url: canonical } })
+    } finally { global.fetch = originalFetch; process.env = old }
   })
 
 })

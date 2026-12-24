@@ -33,6 +33,10 @@ HTML и отдаётся на трёх поверхностях — гидрат
 | мастер travel, описание | `components/travel/ContentUpsertSection.tsx` — инлайновый и полноэкранный редактор `description` |
 | `app/(tabs)/article/[id].tsx` / `.web.tsx` / `.native.tsx` | отдельный тип `articles`, статические страницы метаданных `noindex, nofollow` (`scripts/postprocess-route-shells.js`, шаг «Article pages») |
 
+### Серверный HTML legacy-новостей (#4795)
+
+SSR-рендер `/article/<id-or-slug>` использует гостевой `document-readiness` (204 с точным `Content-Location` или 404). Затем читает публичную статью по подтверждённому положительному ID и сверяет slug, canonical, `publish` и тело. Противоречие, сбой API или неверный ответ — 503, не soft 404. Loader и metadata делят результат в пределах HTTP-запроса, без cookie/авторизации/редиректов. SSR показывает то же публичное тело и slug canonical, что клиент; клиент перепроверяет видимость с собственной сессией, не заполняя её query-cache гостевым payload. Индексация legacy-новостей по существующей политике остаётся `noindex, nofollow`. Статическая оболочка не обращается к API loader. Публичный ingress #5340 включается отдельно после проверки staging renderer; наличие readiness само по себе не доказывает полноценный SSR.
+
 ## Ключевые компоненты
 
 ```

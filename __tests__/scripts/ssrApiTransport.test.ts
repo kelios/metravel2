@@ -57,6 +57,17 @@ describe('SSR internal API transport', () => {
     expect(seen.at(-1)).toMatchObject({ host: 'metravel.by', forwarded: 'https' })
   })
 
+  it('exposes an empty readiness response canonical header without parsing JSON', async () => {
+    handleRequest = (_request, response) => {
+      response.writeHead(204, { 'Content-Location': '/article/demo-1' })
+      response.end()
+    }
+    const response = await ssrApiRequest(`${origin}/readiness`)
+    expect(response.status).toBe(204)
+    expect(response.headers.get('content-location')).toBe('/article/demo-1')
+    expect(response.headers.get('missing')).toBeNull()
+  })
+
   it('reports a redirect as a failed response instead of following it', async () => {
     const response = await ssrApiRequest(`${origin}/redirect`, { headers: { Host: 'metravel.by' } })
     expect(response).toMatchObject({ ok: false, status: 301 })
