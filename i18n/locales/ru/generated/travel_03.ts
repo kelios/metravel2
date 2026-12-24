@@ -325,6 +325,7 @@ export const travelGenerated3 = {
   "components.travel.TravelRouteFilesPanel.confirmDeleteTitle": "Удалить файл маршрута?",
   "components.travel.TravelRouteFilesPanel.confirmDeleteMessage": "Файл «{{value1}}» будет удалён из статьи вместе с линией маршрута на карте. Это действие нельзя отменить.",
   "components.travel.TravelRouteFilesPanel.ne_udalos_zagruzit_fayl_marshruta_8385750e": "Не удалось загрузить файл маршрута",
+  "components.travel.TravelRouteFilesPanel.pickerUnavailable": "Не удалось открыть выбор файла. Попробуйте ещё раз.",
   "components.travel.TravelRouteFilesPanel.ne_udalos_zagruzit_fayly_marshruta_cad65a51": "Не удалось загрузить файлы маршрута",
   "components.travel.TravelRouteFilesPanel.peretaschite_gpx_kml_fayl_syuda_ili_ispolzuy_380ff74a": "Перетащите GPX/KML файл сюда или используйте кнопку загрузки.",
   "components.travel.TravelRouteFilesPanel.podderzhivayutsya_tolko_fayly_gpx_i_kml_a0b1e816": "Поддерживаются только файлы .gpx и .kml",

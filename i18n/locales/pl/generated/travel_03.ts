@@ -325,6 +325,7 @@ export const travelGenerated3 = {
   "components.travel.TravelRouteFilesPanel.confirmDeleteTitle": "Usunąć plik trasy?",
   "components.travel.TravelRouteFilesPanel.confirmDeleteMessage": "Plik „{{value1}}” zostanie usunięty z artykułu razem z linią trasy na mapie. Tej operacji nie można cofnąć.",
   "components.travel.TravelRouteFilesPanel.ne_udalos_zagruzit_fayl_marshruta_8385750e": "Nie udało się załadować pliku trasy",
+  "components.travel.TravelRouteFilesPanel.pickerUnavailable": "Nie udało się otworzyć wyboru pliku. Spróbuj ponownie.",
   "components.travel.TravelRouteFilesPanel.ne_udalos_zagruzit_fayly_marshruta_cad65a51": "Nie udało się załadować plików tras",
   "components.travel.TravelRouteFilesPanel.peretaschite_gpx_kml_fayl_syuda_ili_ispolzuy_380ff74a": "Przeciągnij i upuść tutaj plik GPX/KML lub użyj przycisku przesyłania.",
   "components.travel.TravelRouteFilesPanel.podderzhivayutsya_tolko_fayly_gpx_i_kml_a0b1e816": "Obsługiwane są tylko pliki .gpx i .kml",

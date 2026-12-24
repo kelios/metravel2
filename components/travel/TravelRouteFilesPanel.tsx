@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { type ViewInstance, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 
@@ -18,6 +18,7 @@ import { parseRouteFilePreview } from '@/utils/routeFileParser';
 import { formatFileSize } from '@/utils/fileSize';
 import { translate as i18nT } from '@/i18n'
 import { confirmAction } from '@/utils/confirmAction';
+import { getVerifiedOwnerSession, subscribeVerifiedOwnerSession } from '@/utils/verifiedOwnerSession';
 
 
 type Props = {
@@ -30,6 +31,10 @@ type Props = {
 };
 
 const SUPPORTED_EXTENSIONS = new Set(['gpx', 'kml']);
+const noPickerSession = () => null;
+const subscribeNoPickerSession = () => () => {};
+type PickerLease = { session: string; pending: boolean };
+type PickerFeedback = { lease: PickerLease; pending: boolean; failed: boolean };
 
 const resolveFileExt = (file: TravelRouteFile): string => {
   const ext = String(file.ext ?? '').toLowerCase().replace(/^\./, '');
@@ -86,6 +91,31 @@ function ScopedRouteFilesPanel({
   }, [invalidateRequests]);
 
   const canManage = Boolean(allowUpload && travelId);
+  // Only the native chooser needs this extra committed lease. Web list/drop
+  // and the existing file upload contract remain unchanged.
+  const nativePicker = Platform.OS !== 'web';
+  const pickerSession = useSyncExternalStore(
+    nativePicker ? subscribeVerifiedOwnerSession : subscribeNoPickerSession,
+    nativePicker ? getVerifiedOwnerSession : noPickerSession,
+    noPickerSession,
+  );
+  const activePickerRef = useRef<PickerLease | null>(null);
+  const [pickerLease, setPickerLease] = useState<PickerLease | null>(null);
+  const [pickerFeedback, setPickerFeedback] = useState<PickerFeedback | null>(null);
+  useLayoutEffect(() => {
+    if (!nativePicker || !canManage || !pickerSession) {
+      setPickerLease(null);
+      setPickerFeedback(null);
+      return;
+    }
+    const lease: PickerLease = { session: pickerSession, pending: false };
+    activePickerRef.current = lease;
+    setPickerLease(lease);
+    setPickerFeedback(null);
+    return () => { if (activePickerRef.current === lease) activePickerRef.current = null; };
+  }, [nativePicker, canManage, pickerSession, travelId]);
+  const currentPicker = pickerLease?.session === pickerSession && canManage ? pickerLease : null;
+  const currentPickerFeedback = pickerFeedback?.lease === currentPicker ? pickerFeedback : null;
 
   const loadRoutes = useCallback(async () => {
     if (!mountedRef.current) return;
@@ -209,27 +239,47 @@ function ScopedRouteFilesPanel({
   );
 
   const pickNativeFile = useCallback(async () => {
-    const result = await DocumentPicker.getDocumentAsync({
-      type: ['application/gpx+xml', 'application/vnd.google-earth.kml+xml', 'text/xml', '*/*'],
-      copyToCacheDirectory: true,
-      multiple: false,
-    });
-
-    if (!mountedRef.current || result.canceled || !result.assets?.length) return;
-    const picked = result.assets[0];
-    const name = String(picked.name ?? 'route-file').trim();
-    const ext = name.split('.').pop()?.toLowerCase();
-    if (!ext || !SUPPORTED_EXTENSIONS.has(ext)) {
-      setError(i18nT('travel:components.travel.TravelRouteFilesPanel.podderzhivayutsya_tolko_fayly_gpx_i_kml_a0b1e816'));
-      return;
+    // Capture the immutable committed chooser activation, not whichever owner
+    // or article happens to be current when the system provider returns.
+    const lease = currentPicker;
+    const isCurrent = () => !!lease && mountedRef.current && activePickerRef.current === lease
+      && getVerifiedOwnerSession() === lease.session;
+    if (!lease || lease.pending || !isCurrent()) return;
+    lease.pending = true;
+    setPickerFeedback({ lease, pending: true, failed: false });
+    let failed = false;
+    try {
+      let result: Awaited<ReturnType<typeof DocumentPicker.getDocumentAsync>>;
+      try {
+        result = await DocumentPicker.getDocumentAsync({
+          type: ['application/gpx+xml', 'application/vnd.google-earth.kml+xml', 'text/xml', '*/*'],
+          copyToCacheDirectory: true,
+          multiple: false,
+        });
+      } catch {
+        // Do not display provider internals (paths, account data or native
+        // exception details). Explicit retry is the same enabled upload button.
+        failed = true;
+        return;
+      }
+      if (!isCurrent() || result.canceled || !result.assets?.length) return;
+      const picked = result.assets[0];
+      const name = String(picked.name ?? 'route-file').trim();
+      const ext = name.split('.').pop()?.toLowerCase();
+      if (!ext || !SUPPORTED_EXTENSIONS.has(ext)) {
+        setError(i18nT('travel:components.travel.TravelRouteFilesPanel.podderzhivayutsya_tolko_fayly_gpx_i_kml_a0b1e816'));
+        return;
+      }
+      await handleUpload({
+        uri: picked.uri,
+        name,
+        type: picked.mimeType ?? (ext === 'gpx' ? 'application/gpx+xml' : 'application/vnd.google-earth.kml+xml'),
+      });
+    } finally {
+      lease.pending = false;
+      if (isCurrent()) setPickerFeedback({ lease, pending: false, failed });
     }
-
-    await handleUpload({
-      uri: picked.uri,
-      name,
-      type: picked.mimeType ?? (ext === 'gpx' ? 'application/gpx+xml' : 'application/vnd.google-earth.kml+xml'),
-    });
-  }, [handleUpload]);
+  }, [currentPicker, handleUpload]);
 
   const handleWebInputChange = useCallback(
     async (event: any) => {
@@ -370,7 +420,7 @@ function ScopedRouteFilesPanel({
           <Button
             mode="outlined"
             onPress={handlePickUpload}
-            disabled={isUploading}
+            disabled={isUploading || (nativePicker && (!currentPicker || !!currentPickerFeedback?.pending))}
             icon={({ size, color }) => <Feather name="upload" size={size} color={color} />}
             compact
           >
@@ -397,7 +447,9 @@ function ScopedRouteFilesPanel({
         <Text style={styles.hint}>{i18nT('travel:components.travel.TravelRouteFilesPanel.peretaschite_gpx_kml_fayl_syuda_ili_ispolzuy_380ff74a')}</Text>
       ) : null}
 
-      {error ? <Text style={styles.error}>{error}</Text> : null}
+      {currentPickerFeedback?.failed ? (
+        <Text style={styles.error} accessibilityRole="alert">{i18nT('travel:components.travel.TravelRouteFilesPanel.pickerUnavailable')}</Text>
+      ) : error ? <Text style={styles.error}>{error}</Text> : null}
 
       {isLoading ? <Text style={styles.hint}>{i18nT('travel:components.travel.TravelRouteFilesPanel.zagruzhaem_fayly_marshruta_db93dea8')}</Text> : null}
 
