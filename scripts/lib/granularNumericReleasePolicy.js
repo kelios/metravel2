@@ -97,6 +97,93 @@ function readCommittedAsyncDescriptorExperiment(root, revision, binding) {
   return true
 }
 
+// Early preflight for an exact resolved Git commit, not the operator checkout.
+// This proves only committed source binding. The canonical build must still
+// verify archives, allocator lineage, compiler context, budgets and bytes.
+function validateCommittedReleasePolicy(root, revision) {
+  try {
+    assert(hex(revision,40))
+    const tracked = git(root,['ls-tree','-z',revision,'--',POLICY])
+    if (!tracked.length) {
+      assert(policyHistory(root,revision).length === 0)
+      return null
+    }
+    const binding = validateCommittedPolicyAt(root,revision)
+    readCommittedAsyncDescriptorExperiment(root,revision,binding)
+    return binding.policy
+  } catch {
+    throw new Error('Unverified stable numeric release policy')
+  }
+}
+
+
+// Cheap, necessary checks only. The canonical verifier still authenticates
+// each archive, publication proof, ledger and raw emitted bytes in Metro.
+// This diagnostic neither enrolls nor repairs policy/lineage.
+class ReleasePrerequisiteError extends Error {
+  constructor(code, revision, variant) {
+    super(`Unverified stable numeric release policy [${code} ${revision.slice(0,9)}${variant ? ` ${variant}` : ""}]`)
+  }
+}
+function validateCommittedReleasePreflight(root, revision) {
+  const policy = validateCommittedReleasePolicy(root, revision)
+  if (!policy) return null
+  try {
+    let binding = validateCommittedPolicyAt(root, revision)
+    let descriptor = JSON.parse(binding.referenceBytes)
+    const v2 = "reviewed-stable-numeric-lineage-v2"
+    // Earlier policy formats and full descriptor semantics remain the
+    // canonical verifier's responsibility; diagnose modern v2 history only.
+    if (descriptor.schema !== v2) return policy
+    const history = policyHistory(root, revision)
+    assert(history[0] === revision)
+    let index = 0
+    const canonicalRoot = fs.realpathSync(root)
+    const artifactRoot = path.join(canonicalRoot, ".codex-temp/deploy")
+    const need = (name, sha, variant) => {
+      try {
+        const info = fs.lstatSync(name)
+        assert(info.isFile() && fs.realpathSync(name) === path.resolve(name))
+      } catch {
+        throw new ReleasePrerequisiteError("MISSING_ARCHIVE", sha, variant)
+      }
+    }
+    while (descriptor.schema === v2) {
+      const previous = descriptor.release_sha
+      assert(hex(previous,40))
+      const previousIndex = history.indexOf(previous,index+1)
+      assert(previousIndex > index)
+      for (const skipped of history.slice(index+1, previousIndex)) {
+        const candidate = readCommittedPolicyAt(root, skipped)
+        // Same necessary predicate as verifySkippedUnbound: v2 does not
+        // accept a missing archived publication as proof of non-publication.
+        if (candidate.bound) throw new ReleasePrerequisiteError("SKIPPED_BOUND", skipped)
+        assert(candidate.referenceBytes.equals(binding.referenceBytes))
+      }
+      const previousBinding = validateCommittedPolicyAt(root, previous)
+      assert(hash(previousBinding.referenceBytes) === descriptor.previous_reference_sha256)
+      for (const variant of ["assistant-off", "assistant-on"]) {
+        const row = descriptor.variants?.[variant]
+        assert(row?.source_sha === previous && typeof row.archive === "string"
+          && new RegExp(`^${previous}-[0-9]{8}T[0-9]{9}Z-[0-9]+$`).test(row.archive))
+        const archive = path.join(artifactRoot, "bundle-artifacts", row.archive)
+        need(path.join(archive, "manifest.json"), previous, variant)
+        if (variant === "assistant-off") need(path.join(archive, "published-marker.json"), previous, variant)
+      }
+      assert(typeof descriptor.published_log_name === "string"
+        && new RegExp(`^prod-${previous.slice(0,9)}-[0-9]{8}T[0-9]{6}Z\\.log$`).test(descriptor.published_log_name))
+      need(path.join(artifactRoot, descriptor.published_log_name), previous)
+      binding = previousBinding
+      descriptor = JSON.parse(binding.referenceBytes)
+      index = previousIndex
+    }
+    return policy
+  } catch (error) {
+    if (error instanceof ReleasePrerequisiteError) throw error
+    throw new ReleasePrerequisiteError("LINEAGE_METADATA", revision)
+  }
+}
+
 function readStableNumericPolicy(root) {
   try {
     root = fs.realpathSync(root)
@@ -148,4 +235,4 @@ function resolveNumericReplayMode(root) {
   return { mode: 'legacy' }
 }
 
-module.exports = { POLICY, REFERENCE, ASYNC_DESCRIPTOR_EXPERIMENT, readCommittedAsyncDescriptorExperiment, SCHEMA, MAX_LINEAGE_RELEASES, policyHistory, readCommittedPolicyAt, validateCommittedPolicyAt, fingerprintReleaseTree, readStableNumericPolicy, resolveNumericReplayMode }
+module.exports = { POLICY, REFERENCE, ASYNC_DESCRIPTOR_EXPERIMENT, readCommittedAsyncDescriptorExperiment, SCHEMA, MAX_LINEAGE_RELEASES, policyHistory, readCommittedPolicyAt, validateCommittedPolicyAt, validateCommittedReleasePolicy, validateCommittedReleasePreflight, fingerprintReleaseTree, readStableNumericPolicy, resolveNumericReplayMode }

@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import childProcess from 'node:child_process'
 import { createHash } from 'node:crypto'
 
-const { POLICY, REFERENCE, ASYNC_DESCRIPTOR_EXPERIMENT, readCommittedAsyncDescriptorExperiment, validateCommittedPolicyAt, SCHEMA, fingerprintReleaseTree, readStableNumericPolicy, resolveNumericReplayMode } = require('../../scripts/lib/granularNumericReleasePolicy')
+const { POLICY, REFERENCE, ASYNC_DESCRIPTOR_EXPERIMENT, readCommittedAsyncDescriptorExperiment, validateCommittedPolicyAt, validateCommittedReleasePolicy, SCHEMA, fingerprintReleaseTree, readStableNumericPolicy, resolveNumericReplayMode } = require('../../scripts/lib/granularNumericReleasePolicy')
 
 const root = '/synthetic-release'
 const row = (name: string, char = 'a') => Buffer.from(`100644 blob ${char.repeat(40)}\t${name}\0`)
@@ -46,11 +46,33 @@ describe('reviewed stable numeric release policy', () => {
       if (args[0] === 'status') return Buffer.from(dirty ? ' M file' : '')
       if (args[0] === 'log') return history
       if (args[0] === 'show') return args[1].endsWith(POLICY) ? bytes : ref
-      if (args[0] === 'ls-tree') return args.includes('--') ? (args[args.length-1] === REFERENCE ? row(REFERENCE) : (tracked ? trackedPolicy : Buffer.alloc(0))) : tree
+      if (args[0] === 'ls-tree') {
+        if (!args.includes('--')) return tree
+        if (args[args.length-1] === REFERENCE) return row(REFERENCE)
+        if (args[args.length-1] === ASYNC_DESCRIPTOR_EXPERIMENT) return Buffer.alloc(0)
+        return tracked ? trackedPolicy : Buffer.alloc(0)
+      }
       throw new Error('unexpected command')
     }) as any)
   })
   afterEach(() => { jest.restoreAllMocks(); process.env = env })
+
+  it('preflights only the resolved committed revision, not the dirty operator checkout', () => {
+    const revision = 'f'.repeat(40)
+    dirty = true
+    expect(validateCommittedReleasePolicy(root, revision)).toMatchObject({ mode: 'stable' })
+    expect(jest.mocked(childProcess.execFileSync).mock.calls.every(([, args]) =>
+      !Array.isArray(args) || args[0] !== 'status')).toBe(true)
+    tree = Buffer.concat([tree, row('even-unrelated-document.md')])
+    expect(() => validateCommittedReleasePolicy(root, revision)).toThrow('Unverified stable numeric release policy')
+    bytes = Buffer.from('not json')
+    expect(() => validateCommittedReleasePolicy(root, revision)).toThrow('Unverified stable numeric release policy')
+    expect(() => validateCommittedReleasePolicy(root, 'HEAD')).toThrow('Unverified stable numeric release policy')
+    tracked = false
+    expect(validateCommittedReleasePolicy(root, revision)).toBeNull()
+    history = Buffer.from('a'.repeat(40))
+    expect(() => validateCommittedReleasePolicy(root, revision)).toThrow('Unverified stable numeric release policy')
+  })
 
   it('keeps absent policy legacy and the explicit dry mode unchanged', () => {
     tracked = exists = false

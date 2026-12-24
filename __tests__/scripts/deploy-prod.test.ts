@@ -306,6 +306,123 @@ describe('scripts/deploy-prod.sh', () => {
     } finally {removeDir(fixture.root)}
   })
 
+  it('checks exact legacy, bound, unbound and deleted numeric policy revisions before worktree or build (#5375)', () => {
+    const fixture = makeFixture()
+    try {
+      const legacy = git(fixture.repo, ['rev-parse', 'HEAD'])
+      const legacyResult = runDeploy(fixture, [legacy], { STUB_EXIT: '73' })
+      expect(legacyResult.status).toBe(73)
+      expect(readStubOut(fixture)).toMatchObject({ head: legacy })
+      fs.unlinkSync(fixture.stubOut)
+
+      // Synthetic enrollment only in this throwaway repository; the real
+      // canonical allocator and its proof gates are not simulated as a pass.
+      const descriptor = path.join(fixture.repo, 'config/granular-numeric-reference.json')
+      const policy = 'config/granular-numeric-policy.json'
+      writeFile(descriptor, '{"fixture":true}')
+      git(fixture.repo, ['add', 'config/granular-numeric-reference.json'])
+      git(fixture.repo, ['commit', '-qm', 'fixture descriptor'])
+      const fingerprint = runFixtureCli(fixture.repo, process.execPath, ['-e',
+        'console.log(require("./scripts/lib/granularNumericReleasePolicy").fingerprintReleaseTree(process.cwd()))'])
+      expect(fingerprint.status).toBe(0)
+      writeFile(path.join(fixture.repo, policy), JSON.stringify({
+        schema: 'reviewed-stable-numeric-release-v1', task: 5353, mode: 'stable',
+        release_tree_sha256: fingerprint.stdout.trim(),
+        reference_sha256: crypto.createHash('sha256').update(fs.readFileSync(descriptor)).digest('hex'),
+      }))
+      git(fixture.repo, ['add', policy])
+      git(fixture.repo, ['commit', '-qm', 'fixture active policy'])
+      git(fixture.repo, ['push', '-q', 'origin', 'main'])
+      const bound = git(fixture.repo, ['rev-parse', 'HEAD'])
+      const boundResult = runDeploy(fixture, [bound], { STUB_EXIT: '73' })
+      expect(boundResult.status).toBe(73)
+      expect(readStubOut(fixture)).toMatchObject({ head: bound })
+      fs.unlinkSync(fixture.stubOut)
+
+      // A stale foreign directory proves even worktree cleanup/setup has not
+      // run; the capability/build stubs would not be allowed to touch it.
+      const sentinel = path.join(fixture.worktree, 'foreign-owner')
+      writeFile(sentinel, 'not ours')
+      const expectEarlyRefusal = (sha: string) => {
+        const result = runDeploy(fixture, [sha], { STUB_CAPABILITY_EXIT: '99' })
+        expect(result.status).toBe(1)
+        expect(result.stdout + result.stderr).toContain('Unverified stable numeric release policy')
+        expect(result.stdout + result.stderr).toContain('отказ до сборки')
+        expect(result.stdout + result.stderr).toContain('docs/GRANULAR_NUMERIC_RELEASE.md')
+        expect(result.stdout + result.stderr).not.toContain('stub stage')
+        expect(fs.readFileSync(sentinel, 'utf8')).toBe('not ours\n')
+        expect(fs.existsSync(fixture.stubOut)).toBe(false)
+        expect(worktreeCount(fixture)).toBe(1)
+      }
+      writeFile(path.join(fixture.repo, 'unrelated.md'), 'new source')
+      git(fixture.repo, ['add', 'unrelated.md'])
+      git(fixture.repo, ['commit', '-qm', 'unbound even for documentation'])
+      git(fixture.repo, ['push', '-q', 'origin', 'main'])
+      expectEarlyRefusal(git(fixture.repo, ['rev-parse', 'HEAD']))
+
+      git(fixture.repo, ['rm', '-q', policy])
+      git(fixture.repo, ['commit', '-qm', 'deleted enrollment cannot restore legacy'])
+      git(fixture.repo, ['push', '-q', 'origin', 'main'])
+      expectEarlyRefusal(git(fixture.repo, ['rev-parse', 'HEAD']))
+    } finally { removeDir(fixture.root) }
+  })
+
+  it('reports missing v2 archive and skipped bound release before worktree or build (#5375)', () => {
+    const fixture = makeFixture()
+    try {
+      const descriptor = "config/granular-numeric-reference.json"
+      const policy = "config/granular-numeric-policy.json"
+      const bind = () => {
+        const fingerprint = runFixtureCli(fixture.repo, process.execPath, ["-e",
+          'console.log(require("./scripts/lib/granularNumericReleasePolicy").fingerprintReleaseTree(process.cwd()))'])
+        expect(fingerprint.status).toBe(0)
+        writeFile(path.join(fixture.repo, policy), JSON.stringify({
+          schema: "reviewed-stable-numeric-release-v1", task: 5353, mode: "stable",
+          release_tree_sha256: fingerprint.stdout.trim(),
+          reference_sha256: crypto.createHash("sha256").update(fs.readFileSync(path.join(fixture.repo, descriptor))).digest("hex"),
+        }))
+        git(fixture.repo, ["add", policy])
+        git(fixture.repo, ["commit", "-qm", "bind fixture only"])
+        return git(fixture.repo, ["rev-parse", "HEAD"])
+      }
+      writeFile(path.join(fixture.repo, descriptor), JSON.stringify({fixture: true}))
+      git(fixture.repo, ["add", descriptor])
+      git(fixture.repo, ["commit", "-qm", "fixture descriptor"])
+      const prior = bind()
+      const previous_reference_sha256 = crypto.createHash("sha256").update(fs.readFileSync(path.join(fixture.repo, descriptor))).digest("hex")
+      // Synthetic metadata tests necessary prerequisites, never archive acceptance.
+      writeFile(path.join(fixture.repo, descriptor), JSON.stringify({
+        schema: "reviewed-stable-numeric-lineage-v2", release_sha: prior, previous_reference_sha256,
+        published_log_name: `prod-${prior.slice(0,9)}-20260101T000000Z.log`,
+        variants: Object.fromEntries(["assistant-off", "assistant-on"].map((variant,i) => [variant, {
+          source_sha: prior, archive: `${prior}-20260101T000000000Z-${i+1}`,
+        }])),
+      }))
+      git(fixture.repo, ["add", descriptor])
+      git(fixture.repo, ["commit", "-qm", "fixture lineage"])
+      const candidate = bind()
+      git(fixture.repo, ["push", "-q", "origin", "main"])
+      const sentinel = path.join(fixture.worktree, "unrelated-owner")
+      writeFile(sentinel, "preserve")
+      const refuse = (sha: string, expected: string) => {
+        const result = runDeploy(fixture, [sha], { STUB_CAPABILITY_EXIT: "99" })
+        expect(result.status).toBe(1)
+        expect(result.stdout + result.stderr).toContain(expected)
+        expect(result.stdout + result.stderr).not.toContain("stub stage")
+        expect(fs.readFileSync(sentinel, "utf8")).toBe("preserve\n")
+        expect(fs.existsSync(fixture.stubOut)).toBe(false)
+        expect(worktreeCount(fixture)).toBe(1)
+      }
+      refuse(candidate, `[MISSING_ARCHIVE ${prior.slice(0,9)} assistant-off]`)
+      writeFile(path.join(fixture.repo, "new-source.txt"), "new tree")
+      git(fixture.repo, ["add", "new-source.txt"])
+      git(fixture.repo, ["commit", "-qm", "same descriptor source change"])
+      const skipped = bind()
+      git(fixture.repo, ["push", "-q", "origin", "main"])
+      refuse(skipped, `[SKIPPED_BOUND ${candidate.slice(0,9)}]`)
+    } finally { removeDir(fixture.root) }
+  })
+
   it('refuses an actual enrolled stable numeric policy without canonical prepublication context', () => {
     const fixture = makeFixture()
     try {

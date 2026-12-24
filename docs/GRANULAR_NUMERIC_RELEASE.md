@@ -1,8 +1,10 @@
-# Stable numeric allocator: release policy groundwork (#5353)
+# Stable numeric allocator: release policy and operations (#5353, #5375)
 
-The default allocator and existing explicit DEPLOY=0 numeric replay remain
-unchanged. No release policy is enrolled by this change. A later independently
-reviewed activation must use the exact tracked
+Production stable mode is enrolled. Ordinary development/native exports retain
+their existing allocator. For the canonical production path the default allocator
+and existing explicit DEPLOY=0 numeric replay retain their original contract
+for revisions before enrollment; deleting a policy cannot restore legacy mode.
+Every independently reviewed stable release must use the exact tracked
 `config/granular-numeric-policy.json`:
 
 - schema `reviewed-stable-numeric-release-v1`, task 5353, mode `stable`;
@@ -28,12 +30,11 @@ multiset, immutable ledger prefix, exact clean source/run and reference. The
 private prepublication receipt identifies evidence only; it is not a deploy
 success or approval.
 
-Before activation, independently review the mechanism, recapture both
-default-disabled canonical variants under final tooling, verify portable
-archives and exact context, and verify an explicit stable-policy canonical dry
-pair. Subsequent ledgers/lineage or reference renewal require separate review;
-never replace an earlier ledger simply to accept changed allocations. No
-current production configuration is changed.
+Initial activation required independent review, both default-disabled canonical
+captures under final tooling, portable archives and exact context, and an
+explicit stable-policy canonical dry pair. Subsequent ledgers/lineage or
+reference renewal require separate review; never replace an earlier ledger
+simply to accept changed allocations.
 
 The existing allowlisted standalone `travel-hero-preload-v2.js` is copied
 from tracked public source outside Metro. Its exact source and both final
@@ -90,3 +91,60 @@ canonical both variants and all ordinary hard/growth, final raw/compressed
 client/prepublication proofs must pass before ordinary deployment. No ambient
 switch or bypass, no automatic ledger advancement and no policy enrolled by
 this implementation itself.
+
+## Early committed source check and operator handoff (#5375)
+
+Both `DEPLOY=0` and `DEPLOY=1` resolve an exact Git commit and check its
+committed policy/reference before creating the fixed release worktree,
+installing dependencies or invoking Metro. The check is independent of dirty
+files in the operator checkout. A historical commit before enrollment has no
+policy/history and keeps the original contract; deletion after enrollment,
+invalid bindings and malformed policy or experiment records fail closed. An
+early PASS proves the committed binding and necessary modern v2 lineage
+prerequisites, not archive authenticity/completeness, compiler context, budget
+compliance or production success. A descriptor that skips a bound intermediate
+release is refused with `SKIPPED_BOUND` and its short public SHA. Missing
+canonical lineage manifest, published marker or original wrapper log is refused
+with `MISSING_ARCHIVE`, source SHA and variant when relevant. The checks do not
+prove absent archives mean unpublished. All original canonical gates remain.
+
+When `Unverified stable numeric release policy` is reported, stop building
+that candidate. Give the exact resolved source SHA and current published
+`/.build-source.json` SHA to the release owner for task #5353 on the canonical
+machine holding the accepted evidence. Retain the actual paired assistant-off/on
+archives in `.codex-temp/deploy/bundle-artifacts/` and the genuine publication
+log/marker and required ancestor archives. The owner and independent reviewer
+verify the existing v2 lineage and source/context, prepare the next descriptor
+from those actual bytes, commit the source/descriptor, then bind the exact
+policy to that committed tree. Do not copy a digest from another revision,
+recreate publication evidence, remove the policy or bypass a gate. Dependency
+or toolchain changes additionally require an independently reviewed compatible
+transition; earlier archives cannot be treated as proof of a new context.
+
+Read-only diagnosis from the operator checkout after fetching the target:
+
+```bash
+node -e 'require("./scripts/lib/granularNumericReleasePolicy").validateCommittedReleasePreflight(process.cwd(), process.argv[1])' <full-source-sha>
+```
+
+The binding contract remains unchanged, including documentation-only,
+`*-quest-data.js` and `assets/quests/*/PROMPT.md` commits: each new complete
+Git tree requires an independently reviewed binding. There is no automatic
+rebind command. After the source and next verified descriptor are committed,
+the canonical owner derives the new tree fingerprint using the existing
+function (read-only, not by inserting an arbitrary digest):
+
+```bash
+node -e 'console.log(require("./scripts/lib/granularNumericReleasePolicy").fingerprintReleaseTree(process.cwd(), process.argv[1]))' <full-committed-source-sha>
+```
+
+The independently reviewed policy commit must contain the fingerprint of that
+tree (excluding only the policy file) and hash of the exact committed reference
+bytes. The binding is checked again on the resulting policy commit.
+
+Exit zero from the earlier validation only means the Git binding and early
+prerequisites are valid (or historical legacy). It is not proof of publication.
+After the reviewed next binding, the release owner must run the ordinary canonical
+preview pair and all normal publication checks; verify the exact live SHA
+before reporting completion. Missing evidence is a handoff/blocker, not an
+authorization to regenerate or change the lineage algorithm.
