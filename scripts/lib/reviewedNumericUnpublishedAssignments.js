@@ -10,12 +10,13 @@ const childProcess = require('node:child_process')
 const releasePolicy = require('./granularNumericReleasePolicy')
 const FILE = 'config/reviewed-numeric-unpublished-assignments.json'
 const REVIEW_SHA256 = '52799a7397525b19ab795e7366f681595a6707f1b1b4e6421d29dbbdca6a80a0'
-const ACCEPTED = '4cbe7c1191e2df8f98c76ea65887ea36803acd1c'
-const SKIPPED = Object.freeze([
-  '9bd5fb77060d5dc5fd3bd4c2c059b74c8a29a9ad',
-  '9446ff4117ed1006d5f1d6b48b92b1eefb03d35a',
-  '98b3431ed272c0b7c7ab8f23408e14c950b9ec86',
-])
+const ACCEPTED_SHA = '4cbe7c1191e2df8f98c76ea65887ea36803acd1c'
+const ACCEPTED = ACCEPTED_SHA
+const SKIPPED_NEWEST_SHA = '9bd5fb77060d5dc5fd3bd4c2c059b74c8a29a9ad'
+const SKIPPED_MIDDLE_SHA = '9446ff4117ed1006d5f1d6b48b92b1eefb03d35a'
+const SKIPPED_MERGE_SHA = '98b3431ed272c0b7c7ab8f23408e14c950b9ec86'
+const SKIPPED = Object.freeze([SKIPPED_NEWEST_SHA, SKIPPED_MIDDLE_SHA, SKIPPED_MERGE_SHA])
+const ACCEPTED_PREVIOUS_SHA = '7483efad70cded933cc773c47d3288f17b88a8c2'
 const hash = bytes => createHash('sha256').update(bytes).digest('hex')
 const assert = ok => { if (!ok) throw new Error('Unverified reviewed unpublished numeric assignments') }
 const hex = (value,n) => typeof value === 'string' && value.length === n && /^[a-f0-9]+$/.test(value)
@@ -73,7 +74,7 @@ function validateRegistrySnapshot(observed,review) {
     'state','previous','restore','receipt_sha256']) && accepted.sha === ACCEPTED
     && accepted.receipt_exists === true && accepted.receipt_lexists === true && accepted.release_exists === true
     && accepted.schema_version === 2 && accepted.mode === 'code' && accepted.state === 'finalized'
-    && accepted.previous === '7483efad70cded933cc773c47d3288f17b88a8c2' && accepted.restore === accepted.previous
+    && accepted.previous === ACCEPTED_PREVIOUS_SHA && accepted.restore === accepted.previous
     && accepted.receipt_sha256 === review.registry_accepted_receipt_sha256)
   for (const [index,row] of skipped.entries()) {
     assert(exact(row,['sha','receipt_exists','receipt_lexists','release_exists']) && row.sha === SKIPPED[index]
@@ -120,28 +121,29 @@ function verifyReviewedUnpublishedAssignments({root,canonicalRoot,history,curren
 // policy row; it was not in the accepted 7483/4cbe histories. Authenticate
 // that exact row before dropping it from the *linear traversal* only. The
 // full policy history remains intact, including every other unknown row.
-const SIDE = '906b3a7ca6d50873dc0fbba9d06b2e8205e7b06b'
-const SIDE_BASE = '82e9a2f0dc9b0a23ae5fc86391d3903467ce0bd5'
-const SIDE_AFTER = '7483efad70cded933cc773c47d3288f17b88a8c2'
+const SIDE_SHA = '906b3a7ca6d50873dc0fbba9d06b2e8205e7b06b'
+const SIDE_BASE_SHA = '82e9a2f0dc9b0a23ae5fc86391d3903467ce0bd5'
+const SIDE_AFTER_SHA = ACCEPTED_PREVIOUS_SHA
+const SIDE_FIRST_PARENT_SHA = 'df771d9c75e9e605e81dbbfb9b9bf58b8eb43ad8'
 const SIDE_PROOF = '8079d33e3cfc5f4807e18547a6eb9e5cc7f6cdeb17af2d93df73ad9ac9c49cb1'
 function validateSideHistory(root,history) {
-  const pos = history.indexOf(SIDE)
-  assert(pos > 0 && history.lastIndexOf(SIDE) === pos
-    && history[pos-1] === SIDE_AFTER && history[pos+1] === SIDE_BASE)
-  assert(equal(git(root,['rev-list','--parents','-n1',SIDE]).toString().trim().split(' '),
-    [SIDE,'df771d9c75e9e605e81dbbfb9b9bf58b8eb43ad8',SIDE_BASE]))
+  const pos = history.indexOf(SIDE_SHA)
+  assert(pos > 0 && history.lastIndexOf(SIDE_SHA) === pos
+    && history[pos-1] === SIDE_AFTER_SHA && history[pos+1] === SIDE_BASE_SHA)
+  assert(equal(git(root,['rev-list','--parents','-n1',SIDE_SHA]).toString().trim().split(' '),
+    [SIDE_SHA,SIDE_FIRST_PARENT_SHA,SIDE_BASE_SHA]))
   assert(equal(git(root,['rev-list','--parents','-n1',SKIPPED[2]]).toString().trim().split(' '),
-    [SKIPPED[2],SIDE,ACCEPTED]))
-  assert(!releasePolicy.policyHistory(root,ACCEPTED).includes(SIDE)
-    && !releasePolicy.policyHistory(root,SIDE_AFTER).includes(SIDE))
-  const base = releasePolicy.validateCommittedPolicyAt(root,SIDE_BASE)
-  const side = releasePolicy.readCommittedPolicyAt(root,SIDE)
+    [SKIPPED[2],SIDE_SHA,ACCEPTED]))
+  assert(!releasePolicy.policyHistory(root,ACCEPTED).includes(SIDE_SHA)
+    && !releasePolicy.policyHistory(root,SIDE_AFTER_SHA).includes(SIDE_SHA))
+  const base = releasePolicy.validateCommittedPolicyAt(root,SIDE_BASE_SHA)
+  const side = releasePolicy.readCommittedPolicyAt(root,SIDE_SHA)
   assert(!side.bound && side.policyBytes.equals(base.policyBytes)
     && side.referenceBytes.equals(base.referenceBytes)
     && hash(base.policyBytes) === '76522e35784e2bfd1241f4e858a00e9a7b0918917cb7cf5f7613b5aa1fd2a703'
     && hash(base.referenceBytes) === '3c1924175f996abd8559d5e07a770d225f87bafeb283490a50676eafd16e73cd'
     && side.policy.release_tree_sha256 === '7b23acf488cc64fad44debbfb4e28ec562e9674029b49d1f1a88532e2e892e09'
-    && releasePolicy.fingerprintReleaseTree(root,SIDE) === 'eec6b919669f65bc2521a6967d7db5b8efa4a9f7e0b3a93c47b6a9a90fc7bb6d')
+    && releasePolicy.fingerprintReleaseTree(root,SIDE_SHA) === 'eec6b919669f65bc2521a6967d7db5b8efa4a9f7e0b3a93c47b6a9a90fc7bb6d')
   return pos
 }
 function validateSideRegistryBytes(bytes) {
@@ -155,11 +157,11 @@ function validateSideRegistryBytes(bytes) {
     && observed.helper_sha256 === '17cce5c9b9a7cb7681a1293a98ffd5585dd4ea3b4eccc1dd2d199ddd04fc28ee'
     && observed.current_sha === ACCEPTED
     && observed.accepted_receipt_sha256 === 'c383b5739447ff40f8aceff78e205c63003c559b5d9a427d7c1d646caf4299c5'
-    && observed.receipts_regular_dir === true && observed.side_sha === SIDE
+    && observed.receipts_regular_dir === true && observed.side_sha === SIDE_SHA
     && observed.receipt_exists === false && observed.receipt_lexists === false && observed.release_exists === false)
 }
 function reconcileReviewedSideHistory(root,canonicalRoot,history) {
-  if (!history.includes(SIDE)) return history
+  if (!history.includes(SIDE_SHA)) return history
   const pos = validateSideHistory(root,history)
   const file = path.join(canonicalRoot,'.codex-temp/deploy/unpublished-lineage',SIDE_PROOF+'.json')
   const stat = fs.lstatSync(file)

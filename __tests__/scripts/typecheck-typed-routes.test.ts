@@ -1,7 +1,7 @@
 /** @jest-environment node */
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
+import { makeTempDir, removeDir } from './cli-test-utils'
 
 const { withRouteTypeTransaction } = require('../../scripts/typecheck-typed-routes')
 
@@ -11,11 +11,11 @@ describe('typecheck:typed-routes safe transient declaration', () => {
   let root: string
   let file: string
   beforeEach(() => {
-    root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'mt-typed-routes-')))
+    root = fs.realpathSync(makeTempDir('mt-typed-routes-'))
     file = path.join(root, '.expo', 'types', 'router.d.ts')
     fs.mkdirSync(path.dirname(file), { recursive: true })
   })
-  afterEach(() => fs.rmSync(root, {recursive:true,force:true}))
+  afterEach(() => removeDir(root))
 
   it('leaves a clean checkout clean on success and a failed typed check', () => {
     withRouteTypeTransaction(file, (write: Generate) => {

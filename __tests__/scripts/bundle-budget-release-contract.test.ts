@@ -5,7 +5,9 @@ const { makeTempDir, runNodeCli, runIsolatedGit } = require('./cli-test-utils')
 const { readRouteVariants, variantChunkName } = require('../../scripts/lib/eagerRouteVariants')
 const { ROUTE_EAGER_LAZY_SCREENS } = require('../../scripts/lib/granularChunkMerge')
 const { createHash } = require('node:crypto')
-const { FILE: MIGRATION_RECEIPT, readReviewedMigration } = require('../../scripts/lib/reviewedPerformanceBudgetMigration')
+const { FILE: MIGRATION_RECEIPT, CARRY_SCHEMA, readReviewedMigration } = require('../../scripts/lib/reviewedPerformanceBudgetMigration')
+
+const { loadPolicy, loadReference, validateStandingCarry, inspectPortablePolicy } = require('../../scripts/lib/bundleGrowthPolicy')
 
 const ROOT = path.resolve(process.cwd())
 const packageJsonPath = path.join(ROOT, 'package.json')
@@ -215,21 +217,61 @@ const reviewedContractMigration = (): VerifiedContractMigration | null => {
   let local = false
   try { const stat = fs.lstatSync(receiptPath); ensure(stat.isFile() && fs.realpathSync(receiptPath) === path.resolve(receiptPath), 'Invalid performance migration receipt file.'); local = true }
   catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error }
-  if (!tracked.stdout.length && !local) { checkedMigration = null; return null }
-  ensure(tracked.stdout.length > 0 && local, 'Performance migration receipt must be committed and present.')
+  ensure((tracked.stdout.length > 0) === local, 'Performance migration receipt must be committed and present.')
   const revision = runIsolatedGit(['rev-parse', 'HEAD'], ROOT)
   ensure(revision.status === 0 && /^[a-f0-9]{40}$/.test(revision.stdout.trim()), 'Invalid performance migration revision.')
-  const verified = readReviewedMigration(ROOT, revision.stdout.trim()) as VerifiedContractMigration | null
-  if (!verified) throw new Error('Unverified performance migration.')
+  const head = revision.stdout.trim()
   const hash = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex')
-  ensure(hash(fs.readFileSync(receiptPath)) === verified.sha256 && hash(fs.readFileSync(budgetPath)) === verified.newFingerprint,
-    'Performance migration receipt/config does not match the verified committed bytes.')
+  const actualBudgetBytes = fs.readFileSync(budgetPath)
+  let verified = local ? readReviewedMigration(ROOT, head) as VerifiedContractMigration | null : null
+  let schema: string | undefined
+  if (local) {
+    if (!verified) throw new Error('Unverified performance migration.')
+    const bytes = fs.readFileSync(receiptPath)
+    ensure(hash(bytes) === verified.sha256 && hash(actualBudgetBytes) === verified.newFingerprint,
+      'Performance migration receipt/config does not match the verified committed bytes.')
+    schema = JSON.parse(bytes.toString('utf8')).schema
+  }
+
+  // A carry (active v4 or ordinary release after v4) is not another budget
+  // decision. Recover the one original standing grant through both authenticated
+  // portable accepted references. Never accept a current config as its own pin.
+  if (!local || schema === CARRY_SCHEMA) {
+    const policy = loadPolicy(ROOT)
+    const variants = ['assistant-off', 'assistant-on']
+    const anchors = variants.map(variant => policy.anchors[variant])
+    if (anchors.some(anchor => anchor.standing_receipt_sha256 !== undefined) || schema === CARRY_SCHEMA) {
+      const first = anchors[0]
+      ensure(anchors.every(anchor => anchor.source_sha === first.source_sha &&
+        anchor.standing_receipt_sha256 === first.standing_receipt_sha256) &&
+        /^[a-f0-9]{64}$/.test(first.standing_receipt_sha256), 'Mismatched standing references.')
+      ensure(variants.every((variant, i) => validateStandingCarry(ROOT, anchors[i], loadReference(ROOT, anchors[i], variant), variant)),
+        'Unverified accepted standing references.')
+      ensure(inspectPortablePolicy(ROOT, JSON.parse(actualBudgetBytes.toString('utf8'))).length === variants.length,
+        'Unverified portable standing policy.')
+      const accepted = readReviewedMigration(ROOT, first.source_sha) as VerifiedContractMigration | null
+      if (!accepted) throw new Error('Unverified accepted standing migration.')
+      ensure(accepted.sha256 === first.standing_receipt_sha256 &&
+        accepted.newFingerprint === hash(actualBudgetBytes) &&
+        (!verified || verified.oldFingerprint === accepted.newFingerprint && verified.newFingerprint === accepted.newFingerprint),
+        'Standing carry must preserve the exact accepted hard budget.')
+      verified = accepted
+    }
+  }
+  if (!verified) { checkedMigration = null; return null }
   const oldEager = requireRecord(verified.oldBudget.eager, 'reviewed previous eager budget')
   const oldRequests = validateEagerRequestBudget(oldEager, 'reviewed previous eager budget')
   const literalRequests = validateEagerRequestBudget(readEagerRequestPin(contractTestPath), 'committed eager request pin')
   ensure(requireBudgetNumber(oldEager.maxBrotliKB, 'reviewed previous eager maxBrotliKB') <= MAX_EAGER_BROTLI_KB &&
     JSON.stringify(normalizedRequestBudget(oldRequests)) === JSON.stringify(normalizedRequestBudget(literalRequests)),
     'Reviewed migration must start from the literal previous eager contract.')
+  const oldChunks = requireRecord(verified.oldBudget.chunks, 'reviewed previous named budget')
+  for (const [chunk, metrics] of Object.entries(RATIFIED_MEASURED_NAMED_PINS)) {
+    for (const [metric, ceiling] of Object.entries(metrics)) {
+      ensure(requireBudgetNumber(requireRecord(oldChunks[chunk], chunk)[metric], metric) <= ceiling,
+        'Reviewed migration must start from the literal previous named contract.')
+    }
+  }
   checkedMigration = verified
   return checkedMigration
 }
@@ -340,6 +382,22 @@ const validateCommittedBudget = (configPath: string, pinSourcePath = contractTes
     const pins = era === 'legacy' ? LEGACY_MEASURED_NAMED_PINS : RATIFIED_MEASURED_NAMED_PINS
     const chunks = requireRecord(budget.chunks, 'bundle budget.chunks')
     const reviewedChunks = verified ? requireRecord(verified.newBudget.chunks, 'reviewed measured named budget') : null
+    if (reviewedChunks && verified) {
+      const oldChunks = requireRecord(verified.oldBudget.chunks, 'reviewed previous named budget')
+      for (const [chunk, value] of Object.entries(reviewedChunks)) {
+        const oldRow = requireRecord(oldChunks[chunk], `previous ${chunk}`)
+        const newRow = requireRecord(value, `reviewed ${chunk}`)
+        for (const metric of ['maxRawKB', 'maxGzipKB', 'maxBrotliKB']) {
+          if (typeof oldRow[metric] === 'number' && newRow[metric] !== oldRow[metric]) {
+            const ceiling = requireBudgetNumber(newRow[metric], `reviewed ${chunk}.${metric}`)
+            const row = requireRecord(chunks[chunk], `bundle budget.chunks.${chunk}`)
+            if (requireBudgetNumber(row[metric], `bundle budget.chunks.${chunk}.${metric}`) > ceiling) {
+              throw new Error(`bundle budget.chunks.${chunk}.${metric} must stay at or below ${ceiling} KiB.`)
+            }
+          }
+        }
+      }
+    }
     for (const [chunk, fields] of Object.entries(pins)) {
       const row = requireRecord(chunks[chunk], `bundle budget.chunks.${chunk}`)
       for (const [metric, pin] of Object.entries(fields)) {
@@ -596,18 +654,42 @@ describe('bundle budget release contract', () => {
     } finally { fs.rmSync(tmpDir, { recursive: true, force: true }) }
   })
 
-  it('ratifies only the accepted v19 named pins; +0.1 per row fails independently', () => {
+  it('keeps historical v19 named pins strict and rejects +0.1 over any verified current pin', () => {
     const budget = validateCommittedBudget(budgetPath)
+    const verified = reviewedContractMigration()
+    const historical = verified?.oldBudget ?? budget
     const tmp = makeTempDir('bundle-ratified-named-pins-')
     try {
       const file = path.join(tmp, 'budget.json')
       for (const [chunk, metrics] of Object.entries(RATIFIED_MEASURED_NAMED_PINS)) {
         for (const [metric, ceiling] of Object.entries(metrics)) {
-          const changed = JSON.parse(JSON.stringify(budget))
+          const changed = JSON.parse(JSON.stringify(historical))
           expect(changed.chunks[chunk][metric]).toBeLessThanOrEqual(ceiling)
           changed.chunks[chunk][metric] = ceiling + 0.1
           fs.writeFileSync(file, JSON.stringify(changed))
           expect(() => validateCommittedBudget(file, contractTestPath, false)).toThrow(`bundle budget.chunks.${chunk}.${metric} must stay at or below ${ceiling} KiB`)
+          const current = JSON.parse(JSON.stringify(budget))
+          const currentCeiling = verified
+            ? requireBudgetNumber(requireRecord(requireRecord(verified.newBudget.chunks, 'verified chunks')[chunk], chunk)[metric], metric)
+            : ceiling
+          expect(current.chunks[chunk][metric]).toBeLessThanOrEqual(currentCeiling)
+          current.chunks[chunk][metric] = currentCeiling + 0.1
+          fs.writeFileSync(file, JSON.stringify(current))
+          expect(() => validateCommittedBudget(file)).toThrow(`bundle budget.chunks.${chunk}.${metric} must stay at or below ${currentCeiling} KiB`)
+        }
+      }
+      if (verified) {
+        const oldChunks = requireRecord(verified.oldBudget.chunks, 'previous chunks')
+        const newChunks = requireRecord(verified.newBudget.chunks, 'verified chunks')
+        for (const [chunk, value] of Object.entries(newChunks)) {
+          const before = requireRecord(oldChunks[chunk], chunk)
+          for (const [metric, ceiling] of Object.entries(requireRecord(value, chunk))) {
+            if (!['maxRawKB', 'maxGzipKB', 'maxBrotliKB'].includes(metric) || typeof ceiling !== 'number' || typeof before[metric] !== 'number' || before[metric] === ceiling) continue
+            const current = JSON.parse(JSON.stringify(budget))
+            current.chunks[chunk][metric] = ceiling + 0.1
+            fs.writeFileSync(file, JSON.stringify(current))
+            expect(() => validateCommittedBudget(file)).toThrow(`bundle budget.chunks.${chunk}.${metric} must stay at or below ${ceiling} KiB`)
+          }
         }
       }
     } finally { fs.rmSync(tmp, { recursive: true, force: true }) }

@@ -15,12 +15,13 @@ const reviewed = readReviewBytes(reviewedBytes)
 
 // Synthetic in-memory shape fixture only. It is not the authenticated registry
 // observation; the public verifier cannot use it without the exact real digest.
+const previousAcceptedSha = '7483efad70cded933cc773c47d3288f17b88a8c2'
 const registryFixture = () => ({
   schema:'reviewed-authoritative-code-receipt-read-v1',observed_at:reviewed.registry_observed_at,
   server_backend_sha:reviewed.registry_server_backend_sha,publication_helper_sha256:reviewed.registry_publication_helper_sha256,
   receipts_regular_dir:true,current_sha:ACCEPTED,
   release_records:[{sha:ACCEPTED,receipt_exists:true,receipt_lexists:true,release_exists:true,schema_version:2,mode:'code',
-    state:'finalized',previous:'7483efad70cded933cc773c47d3288f17b88a8c2',restore:'7483efad70cded933cc773c47d3288f17b88a8c2',
+    state:'finalized',previous:previousAcceptedSha,restore:previousAcceptedSha,
     receipt_sha256:reviewed.registry_accepted_receipt_sha256},
   ...SKIPPED.map((s: string) => ({sha:s,receipt_exists:false,receipt_lexists:false,release_exists:false}))],
 })
@@ -118,27 +119,27 @@ describe('reviewed one-time unpublished assignment recovery', () => {
 })
 
 describe('reviewed historical side-merge row', () => {
-  const side = '906b3a7ca6d50873dc0fbba9d06b2e8205e7b06b'
-  const previous = '82e9a2f0dc9b0a23ae5fc86391d3903467ce0bd5'
-  const acceptedLater = '7483efad70cded933cc773c47d3288f17b88a8c2'
+  const sideSha = '906b3a7ca6d50873dc0fbba9d06b2e8205e7b06b'
+  const previousSha = '82e9a2f0dc9b0a23ae5fc86391d3903467ce0bd5'
+  const acceptedLaterSha = '7483efad70cded933cc773c47d3288f17b88a8c2'
   afterEach(() => jest.restoreAllMocks())
 
   it('does not alter unknown rows and fails closed on a duplicate or misplaced reviewed row', () => {
     const ordinary = [sha('a'),sha('b'),sha('c')]
     expect(recovery.reconcileReviewedSideHistory('/fixture','/fixture',ordinary)).toBe(ordinary)
-    for (const bad of [[side,previous],[acceptedLater,side,previous,side],[acceptedLater,side,sha('d'),previous]])
+    for (const bad of [[sideSha,previousSha],[acceptedLaterSha,sideSha,previousSha,sideSha],[acceptedLaterSha,sideSha,sha('d'),previousSha]])
       expect(() => recovery.reconcileReviewedSideHistory('/fixture','/fixture',bad)).toThrow()
   })
 
   it('rejects a synthetic or altered registry receipt regardless of claimed absence', () => {
     expect(() => recovery.validateSideRegistryBytes(Buffer.from(JSON.stringify({
-      schema:'reviewed-authoritative-side-merge-read-v1',side_sha:side,
+      schema:'reviewed-authoritative-side-merge-read-v1',side_sha:sideSha,
       current_sha:ACCEPTED,receipt_exists:false,receipt_lexists:false,release_exists:false,
     })))).toThrow()
   })
 
   it('requires exact side-merge parents before registry checks', () => {
-    jest.spyOn(childProcess,'execFileSync').mockReturnValue(Buffer.from([side,sha('d'),previous].join(' ')))
-    expect(() => recovery.validateSideHistory('/fixture',[acceptedLater,side,previous])).toThrow()
+    jest.spyOn(childProcess,'execFileSync').mockReturnValue(Buffer.from([sideSha,sha('d'),previousSha].join(' ')))
+    expect(() => recovery.validateSideHistory('/fixture',[acceptedLaterSha,sideSha,previousSha])).toThrow()
   })
 })
