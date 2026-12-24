@@ -1732,6 +1732,14 @@ describe('#5344 reviewed stable shared packing preference', () => {
       const ordinary = mergeGranularChunkPlan(input(true), context, { routeForeignBudgetBytes: 4000 })
       const attempted = mergeGranularChunkPlan(input(true), context, { routeForeignBudgetBytes: 4000, stableReference: { roots, graph } })
       expect(snapshotPlan(attempted)).toEqual(snapshotPlan(ordinary))
+      const observe=jest.fn()
+      const projected=mergeGranularChunkPlan(input(true),context,{routeForeignBudgetBytes:4000,stableReference:null,
+        historicalCarrierProbe:{priorGraph:graph,roots,scopeIds:[],observe}})
+      expect(snapshotPlan(projected)).toEqual(snapshotPlan(ordinary))
+      expect(observe).toHaveBeenCalledTimes(1)
+      expect(observe.mock.calls[0][0]).toMatchObject({candidate:null,formation:{
+        phase:'pins',reason:'estimated-hard-pins',over:1,rows:[{route:'index.html',limit:1}],
+      }})
     })
   })
 
@@ -1899,5 +1907,69 @@ describe('verified sibling migration freezes planner budget, not the guard budge
     expect(()=>readPlannerBundleBudget(root)).toThrow('Unverified reviewed planner budget')
     verify.mockReturnValue({sha256:hash(body),oldFingerprint:hash(next),newFingerprint:hash(next)})
     expect(()=>readPlannerBundleBudget(root)).toThrow('Unverified reviewed planner budget')
+  })
+})
+
+describe('#5381 explicit complete carrier preservation with the actual installed serializer',()=>{
+  it('serializes one legal alternate after ordinary final refinement, preserving original recorded IDs and returning that exact emission',async()=>{
+    const roots={projectRoot:ROOT,dependencyRoot:at('node_modules')}
+    const entries:[string,'initial'|'dynamic'][]=[['entry.js','initial'],['app/(tabs)/index.tsx','dynamic'],['app/b.tsx','dynamic'],['app/c.tsx','dynamic'],['app/d.tsx','dynamic'],['app/e.tsx','dynamic']]
+    const specs:[number[],string[]][]=[...entries.map(([file],index):[number[],string[]]=>[[index],[file]]),[[1,2],['x.ts']],[[1,3],['y.ts']],[[1,4],['z.ts']],[[1,5],['w.ts']]]
+    function input(changed:boolean){
+      const raw=makePlan(entries,specs)
+      const modules=new Map(raw.rawAtoms.flatMap(atom=>[...atom.modules]).map(module=>{
+        const file=path.relative(ROOT,module.path)
+        const edges:[string,string|null][]=file==='entry.js'?entries.slice(1).map(([name])=>[name,'async'])
+          : file==='app/(tabs)/index.tsx'?['x.ts','y.ts','z.ts','w.ts'].map(name=>[name,null])
+          : file==='app/b.tsx'?[['x.ts',null]]:file==='app/c.tsx'?[['y.ts',null]]:file==='app/d.tsx'?[['z.ts',null]]:file==='app/e.tsx'?[['w.ts',null]]:[]
+        const shared=['x.ts','y.ts','z.ts','w.ts'].includes(file)
+        const body=shared?`e.value="${changed&&['x.ts','y.ts'].includes(file)?'new':'old'}";/*${entropy(3000,1)}*/`:'e.value=1;'
+        const serialized=serializedModule(file,body,edges)
+        // Packing capture validates Metro's nested semantic dependency key.
+        for (const dependency of serialized.dependencies.values()) Object.assign(dependency.data.data,{key:dependency.data.key})
+        return [file,serialized] as const
+      }))
+      return {raw:serializedPlan(raw,modules),...serializationContext(modules),modules}
+    }
+    const prior=input(false),current=input(true)
+    const actualBudget=Buffer.byteLength(current.modules.get('x.ts')!.output[0].data.code)
+    // Historical exact carriers x+z / y+w. Both are legal equal-cost merges
+    // under the same current route/request/foreign caps. Changed x and y
+    // bodies make both historical groups ineligible for #5344's unchanged
+    // signature preference, so the real ordinary greedy plan stays distinct.
+    const raw=prior.raw
+    const base=raw.rawAtoms.slice(0,entries.length)
+    const byName=(file:string)=>raw.rawAtoms.find(atom=>[...atom.modules].some(module=>module.path===at(file)))!
+    const pair=(a:string,b:string)=>({ownerEntries:byName(a).ownerEntries|byName(b).ownerEntries,
+      modules:new Set([...byName(a).modules,...byName(b).modules])})
+    const chunks=[...base,pair('x.ts','z.ts'),pair('y.ts','w.ts')]
+    const requiredChunksByEntryPath=new Map(raw.entryPoints.map((entry,index)=>[entry.module.path,chunks.filter(chunk=>
+      [...chunk.modules].some(module=>(raw.dependentEntriesByModule.get(module)!&(1n<<BigInt(index)))!==0n),
+    )]))
+    const priorPlan={...raw,chunks,requiredChunksByEntryPath,routeLazyScreens:[]}
+    const policy:Policy={htmlRoutes:true,maxRequests:27,maxBrotliKB:1000,tolerancePct:0,maxRequestsByRoute:{},maxBrotliBytesByRoute:{'index.html':1000000}}
+    await withPolicy(policy,async()=>{
+      const packing=require('../../scripts/lib/granularPackingReference')
+      const eager=require('../../scripts/lib/granularEagerProvenance')
+      const old=await emit(priorPlan,prior.context)
+      const graph=packing.capturePackingGraph(priorPlan,roots,old.assets)
+      const routes=eager.recountPlannerRows(graph,require('../../scripts/lib/granularChunkMerge').selectedPlannerRouteRows(priorPlan,ROOT,roots.dependencyRoot))
+      const plan=mergeGranularChunkPlan(current.raw,current.context,{routeForeignBudgetBytes:actualBudget,
+        stableReference:{roots,graph,closurePrior:{graph,routes,scopeIds:[]}}})
+      expect(chunkOf(plan,'x.ts')).toBe(chunkOf(plan,'y.ts'))
+      const emissions:{assets:ScriptAsset[],calls:number,frozen:PriorityState|undefined}[]=[]
+      const selected=await refineGranularChunkPlan(plan,current.context,async(trial:Fixture['plan'],ctx:Fixture['context'],frozen?:PriorityState)=>{
+        const result=await emit(trial,ctx,frozen)
+        emissions.push({assets:result.assets,calls:current.calls.length,frozen})
+        return result
+      })
+      expect(emissions).toHaveLength(2)
+      expect(emissions[1].calls).toBe(emissions[0].calls)
+      expect(emissions[1].frozen!.priorities).toEqual(current.priorities.mock.results[0].value)
+      expect(Object.isFrozen(emissions[1].frozen!.priorities)).toBe(true)
+      expect(selected).toBe(emissions[1].assets)
+      expect(selected.some((asset:ScriptAsset)=>asset.metadata.modulePaths.includes(at('x.ts'))&&asset.metadata.modulePaths.includes(at('z.ts')))).toBe(true)
+      expect(selected.some((asset:ScriptAsset)=>asset.metadata.modulePaths.includes(at('y.ts'))&&asset.metadata.modulePaths.includes(at('w.ts')))).toBe(true)
+    })
   })
 })

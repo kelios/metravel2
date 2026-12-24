@@ -21,7 +21,7 @@ const SAFE_FLAGS = ['NODE_ENV', 'BABEL_ENV', 'EXPO_ENV', 'METRAVEL_WEB_OUTPUT', 
 const SAFE_VALUES = new Set(['production', 'prod', 'server', 'static', 'service', 'true', 'false', '1', '0', ''])
 const BROWSER_ROOTS = ['app', 'components', 'hooks', 'context', 'constants', 'utils', 'i18n', 'api', 'services', 'stores', 'types', 'screens', 'data', 'assets', 'metro-stubs', 'patches']
 const BROWSER_FILES = new Set(['entry.js', 'app.json', 'app.config.js', 'metro.config.js', 'babel.config.js', 'package.json', 'yarn.lock', 'tsconfig.json',
-  'scripts/lib/granularChunkMerge.js', 'scripts/lib/granularPackingReference.js', 'scripts/lib/granularEagerProvenance.js', 'scripts/lib/granularNumericIdEvidence.js', 'scripts/lib/granularStableNumericPlan.js', 'scripts/lib/granularNumericReleasePolicy.js', 'scripts/lib/granularNumericReleaseEvidence.js', 'scripts/lib/granularNumericLineage.js', 'scripts/lib/reviewedNumericDependencyTransition.js', 'scripts/lib/reviewedPerformanceBudgetMigration.js', 'scripts/lib/reviewedPerformanceBudgetArchive.js', 'scripts/lib/nativeExpoManifestFields.js', 'scripts/lib/granularNumericPublicationProof.js', 'scripts/lib/granularPackingReplayReceipt.js', 'scripts/lib/scopedModuleIdFactory.js', 'scripts/lib/webChunkMetadataCodec.js', 'scripts/lib/webChunkMetadataReplay.js', 'scripts/lib/webChunkMetadataRuntime.js',
+  'scripts/lib/granularChunkMerge.js', 'scripts/lib/granularPackingReference.js', 'scripts/lib/granularEagerProvenance.js', 'scripts/lib/granularClosurePreservation.js', 'scripts/lib/granularClosurePrior.js', 'scripts/lib/granularClosureDecisionEvidence.js', 'scripts/lib/granularNumericIdEvidence.js', 'scripts/lib/granularStableNumericPlan.js', 'scripts/lib/granularNumericReleasePolicy.js', 'scripts/lib/granularNumericReleaseEvidence.js', 'scripts/lib/granularNumericLineage.js', 'scripts/lib/reviewedNumericDependencyTransition.js', 'scripts/lib/reviewedPerformanceBudgetMigration.js', 'scripts/lib/reviewedPerformanceBudgetArchive.js', 'scripts/lib/nativeExpoManifestFields.js', 'scripts/lib/granularNumericPublicationProof.js', 'scripts/lib/granularPackingReplayReceipt.js', 'scripts/lib/scopedModuleIdFactory.js', 'scripts/lib/webChunkMetadataCodec.js', 'scripts/lib/webChunkMetadataReplay.js', 'scripts/lib/webChunkMetadataRuntime.js',
   'scripts/lib/webMinifierConfig.js', 'scripts/lib/webOutput.js', 'scripts/lib/webRuntimeBrotli.js',
   'scripts/lib/webExpoManifestTransformer.js', 'scripts/lib/webCompilerEnvironment.js', 'scripts/build-web-safe.js'])
 const { COMPILER_ENV_CONTRACT, LEGACY_COMPILER_ENV_CONTRACT, isSortedUnique,
@@ -342,6 +342,19 @@ function archiveEvidence({ worktree, canonicalRoot, sourceSha, logFile, exitCode
       })
     } catch { /* Optional evidence, including loader failure, must not invalidate an ordinary archive. */ }
   }
+  let closureDecision = null
+  const closurePolicy = require('./granularNumericReleasePolicy')
+  // Only an exact tracked active experiment needs this additional private
+  // archive proof. An ordinary release adds no artifact or new requirement.
+  if (fs.existsSync(path.join(worktree,closurePolicy.CLOSURE_EXPERIMENT))) {
+    try {
+      const binding=closurePolicy.validateCommittedPolicyAt(worktree,sourceSha)
+      if (!closurePolicy.readCommittedClosureExperiment(worktree,sourceSha,binding) || !stableNumericEvidence || !eagerProvenance) throw Error('missing closure evidence')
+      closureDecision=require('./granularClosureDecisionEvidence').archiveDecision({
+        worktree,archive,context,packingReference,stableNumericEvidence,eagerProvenance,
+      })
+    } catch { reasons.push('Required closure preservation evidence unavailable') }
+  }
   // Capture only normalized publication evidence from actual DEPLOY=1
   // with successful stage, publication, finalization and live verification.
   // Dry runs deliberately have no accepted-publication receipt.
@@ -364,6 +377,7 @@ function archiveEvidence({ worktree, canonicalRoot, sourceSha, logFile, exitCode
       : numericIdEvidence ? { granular_numeric_id_evidence: numericIdEvidence } : {}),
     ...(packingReference ? { granular_packing_reference: packingReference } : {}),
     ...(eagerProvenance ? { granular_eager_provenance: eagerProvenance } : {}),
+    ...(closureDecision ? { granular_closure_preservation: closureDecision } : {}),
     ...(stableNumericEvidence ? { stable_numeric_release_evidence: stableNumericEvidence } : {}),
     ...(stableNumericPublication ? { stable_numeric_publication: stableNumericPublication } : {}),
     reference_eligible: reasons.length === 0, reasons, context, files,

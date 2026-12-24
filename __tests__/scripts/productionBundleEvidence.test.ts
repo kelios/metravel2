@@ -167,6 +167,9 @@ describe('canonical public bundle evidence', () => {
         return result.stdout
       }
       git(['init', '-q'])
+      // Pin the historical quoted-filename fixture format locally; both Git
+      // readers must agree even if the host system config disables quotePath.
+      git(['config', 'core.quotePath', 'true'])
       const blob = git(['hash-object', '-w', '--stdin'], 'synthetic browser input').trim()
       const tree = (entries: string) => git(['mktree'], entries).trim()
       const entry = (name: string) => `100644 blob ${blob}\t${name}\n`
@@ -211,15 +214,16 @@ describe('canonical public bundle evidence', () => {
       expect(browserInputFingerprint(cwd, withReplayAndUnknown)).toBe(browserInputFingerprint(cwd, withReplay))
       // Capture-only planner receipt also binds its exact new source file.
       // No historical placeholder, prefix matching or unrelated sidecar input.
-      const eager = 'granularEagerProvenance.js'
-      const withEager = tree(browserWithoutScripts + scriptsWith(entry(eager)))
-      const withEagerUnknown = tree(browserWithoutScripts + scriptsWith(entry(eager + '.bak') + entry('unreviewed.js')))
-      const changedEager = tree(browserWithoutScripts + scriptsWith(`100644 blob ${replayBlob}\t${eager}\n`))
-      const withEagerAndUnknown = tree(browserWithoutScripts + scriptsWith(entry(eager) + entry(eager + '.bak') + entry('unreviewed.js')))
-      expect(browserInputFingerprint(cwd, withEagerUnknown)).toBe(expected)
-      expect(browserInputFingerprint(cwd, withEager)).not.toBe(expected)
-      expect(browserInputFingerprint(cwd, changedEager)).not.toBe(browserInputFingerprint(cwd, withEager))
-      expect(browserInputFingerprint(cwd, withEagerAndUnknown)).toBe(browserInputFingerprint(cwd, withEager))
+      for (const eager of ['granularEagerProvenance.js', 'granularClosurePreservation.js', 'granularClosurePrior.js', 'granularClosureDecisionEvidence.js']) {
+        const withEager = tree(browserWithoutScripts + scriptsWith(entry(eager)))
+        const withEagerUnknown = tree(browserWithoutScripts + scriptsWith(entry(eager + '.bak') + entry('unreviewed.js')))
+        const changedEager = tree(browserWithoutScripts + scriptsWith(`100644 blob ${replayBlob}\t${eager}\n`))
+        const withEagerAndUnknown = tree(browserWithoutScripts + scriptsWith(entry(eager) + entry(eager + '.bak') + entry('unreviewed.js')))
+        expect(browserInputFingerprint(cwd, withEagerUnknown)).toBe(expected)
+        expect(browserInputFingerprint(cwd, withEager)).not.toBe(expected)
+        expect(browserInputFingerprint(cwd, changedEager)).not.toBe(browserInputFingerprint(cwd, withEager))
+        expect(browserInputFingerprint(cwd, withEagerAndUnknown)).toBe(browserInputFingerprint(cwd, withEager))
+      }
       expect(browserInputFingerprint(cwd, small)).toBe(expected)
       const docs = tree(Array.from({ length: 18000 }, (_, i) => entry(`document-${String(i).padStart(5, '0')}.md`)).join(''))
       const large = tree(browser + subtree('docs', docs))

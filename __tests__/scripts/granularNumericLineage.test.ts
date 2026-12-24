@@ -75,6 +75,7 @@ describe('stable numeric monotonic release lineage', () => {
     const historical = jest.spyOn(policy,'validateCommittedPolicyAt')
     historical.mockReturnValueOnce({referenceBytes:Buffer.from(JSON.stringify(candidate)),bound:true})
     jest.spyOn(policy,'readCommittedAsyncDescriptorExperiment').mockReturnValue(false)
+    jest.spyOn(policy,'readCommittedClosureExperiment').mockReturnValue(false)
     // Without actual ancestor/published-marker/pair proof, even this exact
     // history is not sufficient. No fixture treats publication as Git history.
     expect(() => verifyNumericLineage({ root:'/fixture',canonicalRoot:'/fixture',current,
