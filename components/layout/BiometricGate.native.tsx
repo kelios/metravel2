@@ -1,117 +1,157 @@
-// components/layout/BiometricGate.native.tsx
-// Cold-start biometric unlock gate (native only).
-// Armed ONLY when the user opted in to biometrics AND is logged in.
-// Web has a no-op sibling (BiometricGate.web.tsx) so the lock never blocks web.
-//
-// Launch contract (#2142): the gate is one of the launch conditions of
-// stores/launchReadinessStore — the native splash stays up until the gate has
-// decided. While deciding or prompting it shows LaunchCover (the splash's JS
-// twin); the lock screen appears only after a failed/cancelled prompt.
-
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+// Native cold-start gate (#2142, #5304). An opaque native modal prevents
+// touches and accessibility navigation to the underlying mounted router tree.
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { Modal, StyleSheet, Text, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 
 import Button from '@/components/ui/Button';
 import ButtonGroup from '@/components/ui/ButtonGroup';
 import LaunchCover from '@/components/layout/LaunchCover';
-import {
-  isBiometricGateLaunchSettled,
-  resolveBiometricGateView,
-  type BiometricGatePhase,
-} from '@/components/layout/biometricGateModel';
+import { isBiometricGateLaunchSettled, resolveBiometricGateView, type BiometricGatePhase, type BiometricGateSession } from '@/components/layout/biometricGateModel';
 import { useThemedColors } from '@/hooks/useTheme';
 import { useBiometricAuth } from '@/hooks/useBiometricAuth';
 import { useAuth } from '@/context/AuthContext';
 import { useLaunchReadinessStore } from '@/stores/launchReadinessStore';
-import { translate as i18nT } from '@/i18n'
+import { getCatalogMatchScopeKey, getNoCatalogMatchScope, subscribeCatalogMatchScope } from '@/utils/catalogMatchScope';
+import { translate as i18nT } from '@/i18n';
+
+const PROMPT_RECOVERY_MS = 12000;
+const preventHardwareBack = () => {};
+type Activation = { key: string; autoPrompted: boolean };
+type Prompt = { activation: Activation; timer: ReturnType<typeof setTimeout> | null };
 
 export default function BiometricGate() {
   const colors = useThemedColors();
-  const { isAuthenticated, authReady, logout } = useAuth();
-  const {
-    isAvailable,
-    isEnrolled,
-    isEnabled,
-    isChecking,
-    authenticate,
-  } = useBiometricAuth();
-  const failsafeExpired = useLaunchReadinessStore((s) => s.failsafeExpired);
-  const markLaunchConditionReady = useLaunchReadinessStore((s) => s.markLaunchConditionReady);
+  const { isAuthenticated, authReady, logout, checkAuthentication } = useAuth();
+  const { preference, hardware, authenticate, recheck } = useBiometricAuth();
+  const scopeKey = useSyncExternalStore(subscribeCatalogMatchScope, getCatalogMatchScopeKey, getNoCatalogMatchScope);
+  const session: BiometricGateSession = !authReady || !scopeKey ? 'unknown' : isAuthenticated ? 'authenticated' : 'guest';
+  const failsafeExpired = useLaunchReadinessStore(s => s.failsafeExpired);
+  const markLaunchConditionReady = useLaunchReadinessStore(s => s.markLaunchConditionReady);
+  const [launchResolved, setLaunchResolved] = useState(false);
+  const [attempt, setAttempt] = useState<{ activation: Activation; phase: BiometricGatePhase } | null>(null);
+  const activationRef = useRef<Activation | null>(null);
+  const mountedRef = useRef(true);
+  const promptRef = useRef<Prompt | null>(null);
+  const [prompt, setPrompt] = useState<Prompt | null>(null);
+  const [timedOut, setTimedOut] = useState<Prompt | null>(null);
+  const recoveringRef = useRef(false);
+  const [recovering, setRecovering] = useState(false);
+  const logoutRef = useRef(false);
+  const [logoutPending, setLogoutPending] = useState(false);
 
-  // The gate is "armed" only when: biometrics opted in, hardware present,
-  // enrolled, and the user is logged in. Anything else → never lock.
-  const shouldGate = isEnabled && isAvailable && isEnrolled && isAuthenticated;
-  // Whether the gate is armed is known only once the session is restored and
-  // the device probe settled. The launch failsafe only lifts the cover over a
-  // slow probe (fail-open, as before the contract); it does not consume the
-  // decision, so a probe that settles later still prompts.
-  const probeSettled = authReady && !isChecking;
-  const decided = probeSettled || failsafeExpired;
-
-  const [phase, setPhase] = useState<BiometricGatePhase>('idle');
-  // The gate decides once per cold start: a later sign-in does not prompt.
-  const consumedRef = useRef(false);
+  useLayoutEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      if (promptRef.current?.timer) clearTimeout(promptRef.current.timer);
+      // Do not release the OS prompt lease before the native promise settles.
+      // The hook keeps it across component instances.
+    };
+  }, []);
+  useLayoutEffect(() => {
+    if (!scopeKey) { activationRef.current = null; return; }
+    const activation: Activation = { key: scopeKey, autoPrompted: false };
+    activationRef.current = activation;
+    setAttempt({ activation, phase: 'idle' });
+    return () => { if (activationRef.current === activation) activationRef.current = null; };
+  }, [scopeKey]);
 
   const runAuth = useCallback(async () => {
-    setPhase('prompting');
-    const ok = await authenticate(i18nT('navigation:components.layout.BiometricGate.razblokiruyte_metravel_e8f80743'));
-    setPhase(ok ? 'unlocked' : 'failed');
-  }, [authenticate]);
+    const activation = activationRef.current;
+    if (!activation || promptRef.current || session !== 'authenticated' || preference !== 'enabled' || hardware !== 'ready' ||
+      getCatalogMatchScopeKey() !== activation.key) return;
+    activation.autoPrompted = true;
+    const current: Prompt = { activation, timer: null };
+    promptRef.current = current;
+    setPrompt(current);
+    setTimedOut(null);
+    setAttempt({ activation, phase: 'prompting' });
+    current.timer = setTimeout(() => {
+      if (mountedRef.current && promptRef.current === current) setTimedOut(current);
+    }, PROMPT_RECOVERY_MS);
+    let ok = false;
+    try {
+      ok = await authenticate(i18nT('navigation:components.layout.BiometricGate.razblokiruyte_metravel_e8f80743'));
+    } catch { /* same recovery as cancellation */ }
+    finally {
+      if (current.timer) clearTimeout(current.timer);
+      if (promptRef.current === current) promptRef.current = null;
+      if (mountedRef.current) {
+        setPrompt(previous => previous === current ? null : previous);
+        setTimedOut(previous => previous === current ? null : previous);
+        // A→B→A, logout, credential refresh or StrictMode retirement cannot
+        // accept a previous activation's successful OS answer.
+        if (activationRef.current === activation && getCatalogMatchScopeKey() === activation.key) {
+          setAttempt({ activation, phase: ok ? 'unlocked' : 'failed' });
+          if (ok) setLaunchResolved(true);
+        }
+      }
+    }
+  }, [authenticate, hardware, preference, session]);
+
+  const phase = attempt && attempt.activation === activationRef.current && attempt.activation.key === scopeKey ? attempt.phase : 'idle';
+  const view = resolveBiometricGateView({ phase, session, preference, hardware, failsafeExpired,
+    launchResolved, promptTimedOut: prompt !== null && timedOut === prompt,
+    otherPromptInFlight: prompt !== null && prompt.activation !== activationRef.current });
 
   useEffect(() => {
-    if (!decided) return;
-    if (!shouldGate) {
-      // Not armed (biometrics off, no hardware, logged out) → never block.
-      if (probeSettled) consumedRef.current = true;
-      setPhase('unlocked');
-      return;
-    }
-    if (!consumedRef.current) {
-      consumedRef.current = true;
-      void runAuth();
-    }
-  }, [decided, probeSettled, shouldGate, runAuth]);
-
-  const view = resolveBiometricGateView({ phase, decided, shouldGate });
-
-  useEffect(() => {
+    if (view === 'open' && !launchResolved && session !== 'unknown' && getCatalogMatchScopeKey() === scopeKey) setLaunchResolved(true);
+    if (view === 'prompting' && phase === 'idle' && !promptRef.current && activationRef.current && !activationRef.current.autoPrompted) void runAuth();
     if (isBiometricGateLaunchSettled(view)) markLaunchConditionReady('biometricGate');
-  }, [view, markLaunchConditionReady]);
+  }, [view, phase, session, launchResolved, scopeKey, runAuth, markLaunchConditionReady]);
+
+  const retry = useCallback(async () => {
+    if (promptRef.current || recoveringRef.current) return;
+    if (session === 'authenticated' && preference === 'enabled' && hardware === 'ready') { await runAuth(); return; }
+    recoveringRef.current = true;
+    setRecovering(true);
+    try {
+      await Promise.all([recheck(), session === 'unknown' ? checkAuthentication() : Promise.resolve()]);
+    } catch { /* remain securely locked with retry/logout */ }
+    finally { recoveringRef.current = false; if (mountedRef.current) setRecovering(false); }
+  }, [checkAuthentication, hardware, preference, recheck, runAuth, session]);
+  const leave = useCallback(async () => {
+    if (logoutRef.current) return;
+    logoutRef.current = true; setLogoutPending(true);
+    try { await logout(); } catch { /* remain locked until verified guest */ }
+    finally { logoutRef.current = false; if (mountedRef.current) setLogoutPending(false); }
+  }, [logout]);
 
   if (view === 'open') return null;
-  if (view === 'pending' || view === 'prompting') return <LaunchCover />;
-
   const styles = createStyles(colors);
-
+  const canPrompt = session === 'authenticated' && preference === 'enabled' && hardware === 'ready';
   return (
-    <View style={styles.overlay} pointerEvents="auto">
-      <View style={styles.card}>
-        <Feather name="lock" size={48} color={colors.primaryDark} />
-        <Text style={styles.title}>{i18nT('navigation:components.layout.BiometricGate.metravel_zablokirovan_8dcb0074')}</Text>
-        <Text style={styles.subtitle}>
-          {i18nT('navigation:components.layout.BiometricGate.podtverdite_vhod_s_pomoschyu_biometrii_chtob_3fa03608')}</Text>
-
-        <ButtonGroup align="center" style={styles.actions}>
-          <Button
-            label={i18nT('navigation:components.layout.BiometricGate.vyyti_iz_akkaunta_22641000')}
-            onPress={() => void logout()}
-            variant="ghost"
-          />
-          <Button
-            label={i18nT('navigation:components.layout.BiometricGate.razblokirovat_f1634eec')}
-            onPress={() => void runAuth()}
-            variant="primary"
-            icon={<Feather name="unlock" size={18} color={colors.textOnPrimary} />}
-          />
-        </ButtonGroup>
+    <Modal testID="biometric-native-modal" visible animationType="none" transparent={false} presentationStyle="fullScreen" onRequestClose={preventHardwareBack}>
+      <View style={styles.modal} accessibilityViewIsModal importantForAccessibility="yes" testID="biometric-modal">
+        {view === 'pending' || view === 'prompting' ? <LaunchCover /> : (
+          <View style={styles.overlay} pointerEvents="auto">
+            <View style={styles.card}>
+              <Feather name="lock" size={48} color={colors.primaryDark} />
+              <Text style={styles.title} accessibilityRole="header">{i18nT('navigation:components.layout.BiometricGate.metravel_zablokirovan_8dcb0074')}</Text>
+              <Text style={styles.subtitle}>
+                {canPrompt ? i18nT('navigation:components.layout.BiometricGate.podtverdite_vhod_s_pomoschyu_biometrii_chtob_3fa03608')
+                  : i18nT('errors:utils.userFriendlyErrors.proizoshla_oshibka_poprobuyte_esche_raz_ili__2a263152')}
+              </Text>
+              <ButtonGroup align="center" style={styles.actions}>
+                <Button label={i18nT('navigation:components.layout.BiometricGate.vyyti_iz_akkaunta_22641000')}
+                  onPress={() => void leave()} disabled={logoutPending} variant="ghost" />
+                <Button label={canPrompt ? i18nT('navigation:components.layout.BiometricGate.razblokirovat_f1634eec')
+                  : i18nT('errors:app.error.poprobovat_snova_86f28e83')}
+                  onPress={() => void retry()} disabled={Boolean(prompt) || recovering || logoutPending} variant="primary"
+                  icon={<Feather name="unlock" size={18} color={colors.textOnPrimary} />} />
+              </ButtonGroup>
+            </View>
+          </View>
+        )}
       </View>
-    </View>
+    </Modal>
   );
 }
 
 const createStyles = (colors: ReturnType<typeof useThemedColors>) =>
   StyleSheet.create({
+    modal: { flex: 1, backgroundColor: colors.background },
     overlay: {
       ...StyleSheet.absoluteFill,
       zIndex: 9999,

@@ -1,49 +1,32 @@
-// components/layout/biometricGateModel.ts
-// What the cold-start biometric gate shows for a given state (#2142).
-//
-// The lock screen («MeTravel заблокирован» + «Разблокировать») is a refusal
-// screen: it appears only after Face ID / fingerprint failed or was cancelled.
-// While the gate is still deciding or the system prompt is open, the gate
-// holds the launch cover — the same picture as the native splash — so a
-// successful start reads as one launch screen: splash → system prompt → home.
+// Cold-start decision: verified guest or consciously disabled preference opens;
+// unknown keychain, unavailable enrollment or unresolved prompt never opens.
+import type { BiometricHardware, BiometricPreference } from '@/hooks/useBiometricAuth';
 
 export type BiometricGatePhase = 'idle' | 'prompting' | 'unlocked' | 'failed';
-
-/**
- * - `pending`   — not yet known whether the gate is armed (auth restore or the
- *                 biometric device probe still running): launch cover.
- * - `prompting` — armed, the system prompt is open or about to open: launch cover.
- * - `locked`    — the prompt failed or was cancelled: lock screen.
- * - `open`      — not armed, or unlocked: nothing rendered.
- */
 export type BiometricGateView = 'pending' | 'prompting' | 'locked' | 'open';
-
+export type BiometricGateSession = 'unknown' | 'guest' | 'authenticated';
 export interface BiometricGateViewInput {
   phase: BiometricGatePhase;
-  /** Auth restored and the device probe settled (or the launch failsafe expired). */
-  decided: boolean;
-  /** Biometrics opted in, available, enrolled, and the user is logged in. */
-  shouldGate: boolean;
+  session: BiometricGateSession;
+  preference: BiometricPreference;
+  hardware: BiometricHardware;
+  failsafeExpired: boolean;
+  promptTimedOut: boolean;
+  otherPromptInFlight: boolean;
+  launchResolved: boolean;
 }
-
-export function resolveBiometricGateView({
-  phase,
-  decided,
-  shouldGate,
-}: BiometricGateViewInput): BiometricGateView {
+export function resolveBiometricGateView(input: BiometricGateViewInput): BiometricGateView {
+  const { phase, session, preference, hardware, failsafeExpired, promptTimedOut, otherPromptInFlight, launchResolved } = input;
+  // #2142: after a safely resolved cold start, ordinary later sign-in does not
+  // prompt again. Foreground re-lock is a separate, deferred feature (#4527).
+  if (launchResolved || session === 'guest') return 'open';
+  if (session === 'unknown' || preference === 'checking' || preference === 'unknown') return failsafeExpired ? 'locked' : 'pending';
+  if (preference === 'disabled') return 'open';
   if (phase === 'unlocked') return 'open';
-  if (!decided) return 'pending';
-  // Logged out from the lock screen, or never armed.
-  if (!shouldGate) return 'open';
-  if (phase === 'failed') return 'locked';
+  if (phase === 'failed' || promptTimedOut || otherPromptInFlight) return 'locked';
+  if (hardware !== 'ready') return hardware === 'checking' && !failsafeExpired ? 'pending' : 'locked';
   return 'prompting';
 }
-
-/**
- * The gate releases its launch condition once the launch outcome is on screen:
- * the app itself (`open`) or the refusal screen (`locked`). While the system
- * prompt is open the native splash keeps standing behind it.
- */
 export function isBiometricGateLaunchSettled(view: BiometricGateView): boolean {
   return view === 'open' || view === 'locked';
 }

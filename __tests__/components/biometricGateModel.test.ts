@@ -1,31 +1,34 @@
-// #2142: the lock screen is a refusal screen, never the waiting screen.
-import {
-  isBiometricGateLaunchSettled,
-  resolveBiometricGateView,
-} from '@/components/layout/biometricGateModel';
+import { isBiometricGateLaunchSettled, resolveBiometricGateView, type BiometricGateViewInput } from '@/components/layout/biometricGateModel';
+const base: BiometricGateViewInput = { phase: 'idle', session: 'authenticated', preference: 'enabled', hardware: 'ready', failsafeExpired: false, promptTimedOut: false, otherPromptInFlight: false, launchResolved: false };
+const view = (input: Partial<BiometricGateViewInput>) => resolveBiometricGateView({ ...base, ...input });
 
 describe('resolveBiometricGateView', () => {
-  it('holds the launch cover while the gate is still deciding', () => {
-    expect(resolveBiometricGateView({ phase: 'idle', decided: false, shouldGate: false })).toBe('pending');
-    expect(resolveBiometricGateView({ phase: 'idle', decided: false, shouldGate: true })).toBe('pending');
+  it('holds launch cover then secure recovery when preference or session remains unknown', () => {
+    expect(view({ preference: 'checking' })).toBe('pending');
+    expect(view({ session: 'unknown' })).toBe('pending');
+    expect(view({ preference: 'unknown', failsafeExpired: true })).toBe('locked');
+    expect(view({ session: 'unknown', preference: 'disabled', failsafeExpired: true })).toBe('locked');
   });
-
-  it('shows the launch cover, not the lock screen, while the prompt is open', () => {
-    expect(resolveBiometricGateView({ phase: 'idle', decided: true, shouldGate: true })).toBe('prompting');
-    expect(resolveBiometricGateView({ phase: 'prompting', decided: true, shouldGate: true })).toBe('prompting');
+  it('preserves one splash before prompting; cancellation and timeout show locked recovery', () => {
+    expect(view({})).toBe('prompting');
+    expect(view({ phase: 'prompting' })).toBe('prompting');
+    expect(view({ phase: 'failed' })).toBe('locked');
+    expect(view({ phase: 'prompting', promptTimedOut: true })).toBe('locked');
+    expect(view({ otherPromptInFlight: true })).toBe('locked');
   });
-
-  it('shows the lock screen only after a failed or cancelled prompt', () => {
-    expect(resolveBiometricGateView({ phase: 'failed', decided: true, shouldGate: true })).toBe('locked');
+  it('known enabled never bypasses hardware/enrollment failure', () => {
+    expect(view({ hardware: 'checking' })).toBe('pending');
+    expect(view({ hardware: 'checking', failsafeExpired: true })).toBe('locked');
+    expect(view({ hardware: 'unknown' })).toBe('locked');
+    expect(view({ hardware: 'unavailable' })).toBe('locked');
   });
-
-  it('opens when unlocked, not armed, or logged out from the lock screen', () => {
-    expect(resolveBiometricGateView({ phase: 'unlocked', decided: true, shouldGate: true })).toBe('open');
-    expect(resolveBiometricGateView({ phase: 'idle', decided: true, shouldGate: false })).toBe('open');
-    expect(resolveBiometricGateView({ phase: 'failed', decided: true, shouldGate: false })).toBe('open');
+  it('opens only verified disabled, guest, current successful prompt, or previously resolved cold start', () => {
+    expect(view({ phase: 'unlocked' })).toBe('open');
+    expect(view({ preference: 'disabled', hardware: 'checking' })).toBe('open');
+    expect(view({ session: 'guest', preference: 'unknown' })).toBe('open');
+    expect(view({ launchResolved: true, session: 'authenticated' })).toBe('open');
   });
-
-  it('settles the launch condition only once the outcome is on screen', () => {
+  it('settles launch only when open or secure recovery visible', () => {
     expect(isBiometricGateLaunchSettled('pending')).toBe(false);
     expect(isBiometricGateLaunchSettled('prompting')).toBe(false);
     expect(isBiometricGateLaunchSettled('locked')).toBe(true);
