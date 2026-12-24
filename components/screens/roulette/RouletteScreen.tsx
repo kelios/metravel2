@@ -348,7 +348,7 @@ export default function RouletteScreen() {
             </View>
           </View>
 
-          <View style={styles.heroTextBlock}>
+          <View style={styles.unseenControls}>
             <Pressable
               testID="roulette-unseen-toggle"
               accessibilityRole="switch"

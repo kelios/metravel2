@@ -10,6 +10,41 @@ describe('message polling controller', () => {
     beforeEach(() => jest.useFakeTimers());
     afterEach(() => jest.useRealTimers());
 
+    it('calls default browser timers without a foreign receiver during start, restart and stop', async () => {
+        // WebIDL timer methods reject an arbitrary object as `this`; Node and
+        // Jest fake timers alone do not expose that production-only regression.
+        const fakeSet = globalThis.setTimeout;
+        const fakeClear = globalThis.clearTimeout;
+        const assertReceiver = (receiver: unknown) => {
+            if (receiver !== undefined && receiver !== globalThis) throw new TypeError('Illegal invocation');
+        };
+        const set = jest.spyOn(globalThis, 'setTimeout').mockImplementation(function (this: unknown, ...args: Parameters<typeof setTimeout>) {
+            assertReceiver(this);
+            return fakeSet(...args);
+        } as typeof setTimeout);
+        const clear = jest.spyOn(globalThis, 'clearTimeout').mockImplementation(function (this: unknown, ...args: Parameters<typeof clearTimeout>) {
+            assertReceiver(this);
+            return fakeClear(...args);
+        } as typeof clearTimeout);
+        try {
+            const poll = jest.fn().mockResolvedValue(false);
+            const controller = createMessagePollingController(poll, 100, 400);
+            controller.start(false);
+            expect(jest.getTimerCount()).toBe(1);
+            controller.restart();
+            expect(jest.getTimerCount()).toBe(1);
+            await jest.advanceTimersByTimeAsync(100);
+            expect(poll).toHaveBeenCalledTimes(1);
+            controller.stop();
+            expect(jest.getTimerCount()).toBe(0);
+            expect(set).toHaveBeenCalledTimes(3);
+            expect(clear).toHaveBeenCalledTimes(2);
+        } finally {
+            set.mockRestore();
+            clear.mockRestore();
+        }
+    });
+
     it('advances unchanged/backoff, resets after change, and handles rejection', async () => {
         const poll = jest.fn().mockResolvedValueOnce(false).mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(true);
         const controller = createMessagePollingController(poll, 100, 400);

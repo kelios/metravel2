@@ -96,6 +96,15 @@ export const createStyles = (colors: ThemedColors) => StyleSheet.create({
     alignSelf: 'stretch',
     maxWidth: '100%',
   },
+  // Direct child of the main column: unlike the hero's row text, this
+  // must retain its intrinsic height when result cards grow (#4584).
+  unseenControls: {
+    flexGrow: 0,
+    flexShrink: 0,
+    flexBasis: 'auto',
+    alignSelf: 'stretch',
+    maxWidth: 480,
+  },
   heroTitle: {
     fontSize: 20,
     fontWeight: '700',

@@ -218,6 +218,10 @@ function areEqual(prev: RenderTravelItemProps, next: RenderTravelItemProps) {
     
     // 3. Режимы работы (меняются при навигации)
     if (prev.selectable !== next.selectable) return false;
+    // Selectable cards keep a generation-validated callback. Even an
+    // unchanged card must receive the new handler when another selection
+    // retires the prior comparison epoch (#4572).
+    if (next.selectable && prev.onToggle !== next.onToggle) return false;
     if (prev.isMetravel !== next.isMetravel) return false;
     if (prev.showAuthorModerationFeedback !== next.showAuthorModerationFeedback) return false;
     if (prev.authorFeedbackSlots !== next.authorFeedbackSlots) return false;

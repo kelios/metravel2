@@ -1,0 +1,7 @@
+{
+  "schema": "reviewed-producer-planner-budget-reference-v1",
+  "accepted_source_sha": "82e9a2f0dc9b0a23ae5fc86391d3903467ce0bd5",
+  "migration_sha256": "a696163b2bfc27937e38077210a85eaa27e566ed5ccc4ae943e60cf510de47c1",
+  "planner_budget_sha256": "8af0f3d7d62149e6df88f5a9c2f177ae26f800e4a4265f0856500f9a6da69ec3",
+  "accepted_budget_sha256": "3ee4d058e449d3b542f78feff9f9c25e6e137edea41ea7e5a50281c1c464fe81"
+}

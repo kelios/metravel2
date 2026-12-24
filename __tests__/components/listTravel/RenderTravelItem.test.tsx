@@ -5,6 +5,10 @@ import { ThemeProvider } from '@/hooks/useTheme';
 import RenderTravelItem from '@/components/listTravel/RenderTravelItem';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { i18n } from '@/i18n';
+import { Pressable, Text } from 'react-native';
+import { useCatalogComparison } from '@/components/listTravel/planning/useCatalogComparison';
+import { getCatalogMatchScopeKey } from '@/utils/catalogMatchScope';
+import { useAuthStore } from '@/stores/authStore';
 
 const mockRouterPush = router.push as jest.Mock;
 
@@ -192,6 +196,39 @@ describe('RenderTravelItem Component', () => {
 
     const checkbox = screen.getByTestId('selection-checkbox');
     expect(checkbox).toBeTruthy();
+  });
+
+  it('selects two distinct memoized catalog cards through the live comparison epoch (#4572)', async () => {
+    const priorAuth = useAuthStore.getState();
+    useAuthStore.setState({ authReady: true, isAuthenticated: false, userId: null });
+    const rows = [
+      { ...mockTravel, publication_status: 'published' as const },
+      { ...mockTravel, id: 2, slug: 'second-travel', name: 'Second Travel', publication_status: 'published' as const },
+    ];
+    function ComparisonCards() {
+      const comparison = useCatalogComparison('guest:results', true, null, rows, getCatalogMatchScopeKey());
+      return <>
+        <Pressable testID="comparison-start" onPress={comparison.start}><Text>Compare</Text></Pressable>
+        <Text testID="comparison-ids">{comparison.ids.join(',')}</Text>
+        {rows.map((row, index) => <RenderTravelItem key={row.id} item={row} index={index}
+          selectable={comparison.mode} isSelected={comparison.ids.includes(row.id)}
+          onToggle={comparison.mode ? () => comparison.toggle(row) : undefined} />)}
+      </>;
+    }
+    try {
+      const view = await renderWithProviders(<ComparisonCards />);
+      await fireEvent.press(view.getByTestId('comparison-start'));
+      expect(view.getAllByTestId('selection-checkbox')).toHaveLength(2);
+      await fireEvent.press(view.getAllByTestId('selection-checkbox')[0]);
+      expect(view.getByTestId('comparison-ids').props.children).toBe('1');
+      // Card #2 remains visually unchanged after #1, but its validated
+      // handler must be renewed when the comparison selection epoch rotates.
+      await fireEvent.press(view.getAllByTestId('selection-checkbox')[1]);
+      expect(view.getByTestId('comparison-ids').props.children).toBe('1,2');
+      await fireEvent.press(view.getAllByTestId('selection-checkbox')[0]);
+      expect(view.getByTestId('comparison-ids').props.children).toBe('2');
+      await view.unmount();
+    } finally { useAuthStore.setState(priorAuth); }
   });
 
   it('calls onToggle when selection checkbox is pressed', async () => {

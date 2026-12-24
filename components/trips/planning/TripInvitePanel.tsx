@@ -2,7 +2,7 @@
 // Панель приглашения и шаринга запланированной поездки (Sprint 13 / блок D):
 // мульти-выбор подписчиков для инвайта и шаринг ссылки на поездку. Только владелец.
 import React, { useLayoutEffect, useSyncExternalStore, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 
 import Button from '@/components/ui/Button';
@@ -19,6 +19,7 @@ import { buildTripPlanUrl, buildTripTelegramShareUrl } from '@/utils/tripPlanLin
 import { shareTripPlan } from '@/utils/shareTripPlan';
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme';
 import { translate as i18nT } from '@/i18n'
+import { webAccessibilityProps, webViewKeyboardProps } from '@/utils/webProps';
 
 
 interface Props {
@@ -182,6 +183,13 @@ function OwnedTripInvitePanel({ trip, owner }: Props & { owner: string }) {
                   accessibilityRole="checkbox"
                   accessibilityLabel={getTripInviteSubscriberName(profile)}
                   accessibilityState={{ checked: active, disabled: invite.isPending }}
+                  {...(Platform.OS === 'web' ? webAccessibilityProps({ 'aria-checked': active }) : {})}
+                  {...webViewKeyboardProps({ onKeyDown: event => {
+                    // RN Web Pressable activates role=checkbox on Enter, but not Space.
+                    if (event.key !== ' ' && event.key !== 'Spacebar') return;
+                    event.preventDefault();
+                    if (!event.repeat) toggle(userId);
+                  } })}
                   disabled={invite.isPending}
                   onPress={() => toggle(userId)}
                   style={[styles.chip, active && styles.chipActive]}

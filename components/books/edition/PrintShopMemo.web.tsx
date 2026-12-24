@@ -9,7 +9,7 @@ export function printShopMemo(book:PublishedBook,profileId:string,t:typeof bookT
   const profile=book.profiles.find(item=>item.id===profileId);
   const files=book.artifacts.filter(file=>file.profileId===profileId&&file.revision===book.revision&&file.purpose==='print-shop');
   const body=files.find(file=>file.component==='body'),cover=files.find(file=>file.component==='cover');
-  if(!profile||!body||!cover)return null;
+  if(!profile||!body||!cover||profile.printShopBleedMm===undefined)return null;
   const zip=bookPackPlan(book,profileId,'print-shop');
   const name=(file:typeof body)=>{
     const alias=book.artifacts.find(other=>other.profileId===profileId&&other.revision===book.revision&&other.purpose==='read'&&other.component===file.component&&other.sha256===file.sha256);
@@ -19,7 +19,7 @@ export function printShopMemo(book:PublishedBook,profileId:string,t:typeof bookT
     return zipEntry?t('memoZipAlias',{visible:visibleName,zip:zipEntry.name}):visibleName;
   };
   return [
-    t('memoEdition',{title:book.title,width:formatNumber(profile.widthMm),height:formatNumber(profile.heightMm),bleed:formatNumber(profile.bleedMm)}),
+    t('memoEdition',{title:book.title,width:formatNumber(profile.widthMm),height:formatNumber(profile.heightMm),bleed:formatNumber(profile.printShopBleedMm)}),
     t('memoFile',{part:t('body'),name:name(body),pages:formatNumber(body.pageCount)}),
     t('memoFile',{part:t('cover'),name:name(cover),pages:formatNumber(cover.pageCount)}),
     t('memoScale'),t('memoPhysicalCheck'),

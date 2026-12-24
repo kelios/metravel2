@@ -10,7 +10,12 @@ export function createMessagePollingController(
     poll: MessagePoll,
     baseDelay: number,
     maxDelay: number,
-    clock: PollClock = { set: setTimeout, clear: clearTimeout },
+    clock: PollClock = {
+        // Browser timers are WebIDL methods: calling a detached timer as
+        // `clock.set(...)` supplies a foreign receiver and throws.
+        set: (callback, delay) => setTimeout(callback, delay),
+        clear: timer => clearTimeout(timer),
+    },
 ) {
     let delay = baseDelay;
     let active = false;

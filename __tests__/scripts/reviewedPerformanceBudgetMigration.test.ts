@@ -76,3 +76,54 @@ describe('reviewed one-release performance migration',()=>{
     expect(budgetContextMatches(h('d'),h('d'),null)).toBe(true)
   })
 })
+
+describe('exhausted accepted growth renewal',()=>{
+  const renewal=require('../../scripts/lib/reviewedPerformanceRenewal')
+  const policyLib=require('../../scripts/lib/bundleGrowthPolicy')
+  const vector=Object.fromEntries(metrics.map(m=>[m,100]))
+  const source=h('a',40)
+  const policy=()=>({schema_version:1,epoch:'2026-12-23',maintenance:policyLib.MAINTENANCE,grant_cap:policyLib.GRANT_CAP,
+    anchors:Object.fromEntries(variants.map(variant=>[variant,{variant,kind:variant==='assistant-off'?'verified-production':'canonical-assistant-probe',epoch:'2026-12-23',generated_at:'2026-12-23T00:00:00Z',source_sha:source,previous_envelope:{...vector}}])),grants:[]})
+  it('only carries the exact reviewed source with no active grant, transition or reserve reset',()=>{
+    const old=policy(),next=policy()
+    expect(()=>renewal.verifyRenewedPolicy(old,next,source)).not.toThrow()
+    expect(()=>renewal.verifyRenewedPolicy(old,{...next,grants:[{task:1}]},source)).toThrow()
+    expect(()=>renewal.verifyRenewedPolicy(old,{...next,context_transitions:[]},source)).toThrow()
+    expect(()=>renewal.verifyRenewedPolicy(old,{...next,maintenance:{...next.maintenance,'all.raw':999}},source)).toThrow()
+    expect(()=>renewal.verifyRenewedPolicy(old,next,h('b',40))).toThrow()
+  })
+  it('rejects a forged carried metric, hidden reserve, or probe total inconsistent with actual measurements',()=>{
+    const variant='assistant-off',anchor=policy().anchors[variant]
+    const report={measurement_status:'complete',dirty:false,sha:source,build_run_id:h('b',32),toolchain:{fingerprint:h('c')},config:{fingerprint:h('d')},
+      errors:[],breaches:[],verdict:'pass',measurements:{eager:{status:'complete'},all:{raw:100,gzip:100,brotli:100,files:1},total:{raw:100,gzip:100,brotli:100},deferred:{raw:0,gzip:0,brotli:0},files:{'a.js':{raw:100,gzip:100,brotli:100}}},
+      growth:{variant,pass:true,anchor_sha:source,epoch:anchor.epoch,metrics:Object.fromEntries(metrics.map(m=>[m,{actual:m==='all.files'?1:100,limit:m==='all.files'?1:100,remaining:0,delta:0,carried:m==='all.files'?1:100,baseline:m==='all.files'?1:100,reserve:policyLib.MAINTENANCE[m],granted:0}]))}}
+    anchor.previous_envelope['all.files']=1
+    expect(()=>renewal.verifyExhaustedEnvelope(anchor,report,variant)).not.toThrow()
+    expect(()=>renewal.verifyProbeGrowth(report,anchor,variant)).not.toThrow()
+    anchor.previous_envelope['all.raw']=101
+    expect(()=>renewal.verifyExhaustedEnvelope(anchor,report,variant)).toThrow()
+    anchor.previous_envelope['all.raw']=100
+    report.growth.metrics['all.raw'].actual=101
+    expect(()=>renewal.verifyProbeGrowth(report,anchor,variant)).toThrow()
+    report.growth.metrics['all.raw'].actual=100
+    report.growth.metrics['all.raw'].granted=1
+    expect(()=>renewal.verifyProbeGrowth(report,anchor,variant)).toThrow()
+  })
+  it('binds a growth-only sibling with distinct exact renewal schema; no hard change or file growth',()=>{
+    const digest=(b:Buffer)=>createHash('sha256').update(b).digest('hex')
+    const probe=h('b',40),referenceBytes=Buffer.from(JSON.stringify({release_sha:source})),binding={bound:true,referenceBytes}
+    const old=Buffer.from('same hard'),growth=Buffer.from('renewed exact policy')
+    const receipt={schema:'reviewed-performance-budget-renewal-v2',task:5381,base_sha:source,probe_sha:probe,reference_sha256:digest(referenceBytes),
+      old_budget_sha256:digest(old),new_budget_sha256:digest(old),growth_policy_sha256:digest(growth),
+      variants:Object.fromEntries(variants.map((v,i)=>[v,{archive:`${probe}-20261223T012345678Z-${i+1}`,manifest_sha256:h('1'),report_sha256:h('2'),log_name:`prod-${probe.slice(0,9)}-20261223T01234${i}Z.log`,report_name:`bundle-budget-v1-${probe}-20261223T012345678Z-${h('2',15)}${i}.json`}])),
+      growth_delta:Object.fromEntries(variants.map(v=>[v,Object.fromEntries(metrics.map(m=>[m,m.endsWith('raw')?1:0]))])),
+      renewal:{accepted_migration_sha256:h('a'),off_dry_archive:`${source}-20261223T012345678Z-1`}}
+    const paths=['config/reviewed-performance-budget-migration.json','config/granular-numeric-policy.json']
+    expect(verifySourceBinding(receipt,binding,binding,old,old,growth,old,Buffer.from('old growth'),growth,paths)).toEqual({release_sha:source})
+    expect(()=>verifySourceBinding(receipt,binding,binding,old,Buffer.from('different hard'),growth,old,Buffer.from('old growth'),growth,paths)).toThrow()
+    expect(()=>verifySourceBinding(receipt,binding,binding,old,old,growth,old,Buffer.from('old growth'),growth,[...paths,'config/bundle-growth-policy.json'])).toThrow()
+    expect(()=>verifyReceiptShape({...receipt,renewal:{...receipt.renewal,off_dry_archive:'../forged'}})).toThrow()
+    receipt.growth_delta['assistant-on']['all.files']=1
+    expect(()=>verifyReceiptShape(receipt)).toThrow()
+  })
+})
