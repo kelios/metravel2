@@ -909,8 +909,9 @@ function readBundleBudget(root) {
     tracked:hasGit ? git(['ls-tree','-z','HEAD','--',relative]) : Buffer.alloc(0),
   })).filter(item=>item.tracked.length || stat(item.file))
   if (!candidates.length) return currentBudget()
-  // Only a fully verified growth-only renewal can coexist with a producer
-  // pin; ordinary hard migrations remain mutually exclusive.
+  // A successor may retain the already authenticated producer objective
+  // while independently proving a new guard budget. Neither is derived from
+  // the other: a cap migration may not revise the graph-planning objective.
   if (!hasGit) fail()
   const paired=candidates.length===2
   const {relative:receiptPath,file:receiptFile,tracked:trackedReceipt}=paired?candidates.find(item=>item.relative===pinPath):candidates[0]
@@ -928,14 +929,13 @@ function readBundleBudget(root) {
   const receiptBytes=readTracked(receiptFile,receiptPath,16384)
   const currentBytes=readTracked(file,budgetPath,4*1024*1024)
   if(paired&&!/^100644 blob [a-f0-9]{40}\tconfig\/reviewed-performance-budget-migration\.json\0$/.test(candidates.find(item=>item.relative===migrationPath).tracked.toString('utf8'))) fail()
-  const activeRenewalBytes=paired?readTracked(path.join(root,migrationPath),migrationPath,16384):null
-  if(paired&&JSON.parse(activeRenewalBytes.toString('utf8')).schema!==require('./reviewedPerformanceBudgetMigration').RENEWAL_SCHEMA) fail()
+  const activeMigrationBytes=paired?readTracked(path.join(root,migrationPath),migrationPath,16384):null
   const digest=bytes=>createHash('sha256').update(bytes).digest('hex')
   const receiptHash=digest(receiptBytes), currentHash=digest(currentBytes)
   // Full immutable archived measurement/source-binding proof once per
   // process/root/revision. Each subsequent planner/refinement/provenance
   // read still compares on-disk config + receipt with exact tracked bytes.
-  const cacheKey=JSON.stringify([fs.realpathSync(root),revision,receiptHash,currentHash,activeRenewalBytes?digest(activeRenewalBytes):null,process.env.BUNDLE_BUDGET_RUN_ID,process.env.EXPO_PUBLIC_AI_ASSISTANT])
+  const cacheKey=JSON.stringify([fs.realpathSync(root),revision,receiptHash,currentHash,activeMigrationBytes?digest(activeMigrationBytes):null,process.env.BUNDLE_BUDGET_RUN_ID,process.env.EXPO_PUBLIC_AI_ASSISTANT])
   // A cached archive proof never authorizes a dirty/replaced source tree.
   // The committed clean policy/reference gate runs on EVERY canonical read.
   const release=require('./granularNumericReleasePolicy')
@@ -943,31 +943,66 @@ function readBundleBudget(root) {
   if (verifiedPlannerBudget?.key!==cacheKey) {
     const migration=require('./reviewedPerformanceBudgetMigration')
     let receipt=JSON.parse(receiptBytes.toString('utf8'))
-    let source=revision, migrationHash=receiptHash
+    let source=revision, migrationHash=receiptHash, expectedHardHash=currentHash
     if (receiptPath===pinPath) {
-      // Only a historically published, fully verified lineage member may
-      // retain its already measured producer objective. The current hard
-      // budget must still be exactly that accepted migration's new budget.
+      // Both the original producer and any newer guard reference are
+      // published members of the authenticated numeric lineage.
       const fields=['schema','accepted_source_sha','migration_sha256','planner_budget_sha256','accepted_budget_sha256']
+      const successor=receipt?.schema==='reviewed-producer-planner-budget-reference-v2'
+      const keys=successor?[...fields,'guard_source_sha','guard_migration_sha256']:fields
       if (!receipt || typeof receipt!=='object' || Array.isArray(receipt)
-        || Object.keys(receipt).sort().join(',')!==fields.sort().join(',')
-        || receipt.schema!=='reviewed-producer-planner-budget-reference-v1'
+        || Object.keys(receipt).sort().join(',')!==keys.sort().join(',')
+        || (!successor&&receipt.schema!=='reviewed-producer-planner-budget-reference-v1')
         || !/^[a-f0-9]{40}$/.test(receipt.accepted_source_sha)
         || !['migration_sha256','planner_budget_sha256','accepted_budget_sha256'].every(key=>/^[a-f0-9]{64}$/.test(receipt[key]))
-        || receipt.accepted_budget_sha256!==currentHash) fail()
+        || (successor&&(!/^[a-f0-9]{40}$/.test(receipt.guard_source_sha)
+          || receipt.guard_source_sha===receipt.accepted_source_sha
+          || !/^[a-f0-9]{64}$/.test(receipt.guard_migration_sha256)))) fail()
       source=receipt.accepted_source_sha
       migrationHash=receipt.migration_sha256
       const reference=require('./granularPackingReplayReceipt').loadStableNumericReplay(root)
-      if (!reference?.acceptedReleaseShas?.includes(source) || (paired&&reference.verifiedGrowthOnlyMigrationSha256!==digest(activeRenewalBytes))) fail()
+      if (!reference?.acceptedReleaseShas?.includes(source)) fail()
+      if (paired) {
+        const active=JSON.parse(activeMigrationBytes.toString('utf8'))
+        if (active.schema===migration.RENEWAL_SCHEMA) {
+          if (reference.verifiedGrowthOnlyMigrationSha256!==digest(activeMigrationBytes)
+            || receipt.accepted_budget_sha256!==currentHash) fail()
+        } else {
+          // The lineage verifier has authenticated this exact current
+          // migration, including both canonical measurement archives.
+          // It must start from the guard budget that the producer pin used.
+          if (reference.verifiedPerformanceMigrationSha256!==digest(activeMigrationBytes)
+            || active.old_budget_sha256!==receipt.accepted_budget_sha256
+            || active.new_budget_sha256!==currentHash) fail()
+        }
+      } else if (receipt.accepted_budget_sha256!==currentHash) fail()
       const historicalBytes=git(['show',`${source}:${migrationPath}`])
       if (digest(historicalBytes)!==migrationHash) fail()
       const historical=JSON.parse(historicalBytes.toString('utf8'))
-      if (receipt.planner_budget_sha256!==historical.old_budget_sha256
-        || receipt.accepted_budget_sha256!==historical.new_budget_sha256) fail()
+      if (receipt.planner_budget_sha256!==historical.old_budget_sha256) fail()
+      if (successor) {
+        // The latest guard release itself must have used the same producer
+        // anchor. This prevents a forged pin from changing optimization
+        // objectives between published releases even if both SHAs exist.
+        if (!reference.acceptedReleaseShas.includes(receipt.guard_source_sha)) fail()
+        const guardBytes=git(['show',`${receipt.guard_source_sha}:${migrationPath}`])
+        const guardPin=JSON.parse(git(['show',`${receipt.guard_source_sha}:${pinPath}`]).toString('utf8'))
+        const guard=JSON.parse(guardBytes.toString('utf8'))
+        if (digest(guardBytes)!==receipt.guard_migration_sha256
+          || guard.new_budget_sha256!==receipt.accepted_budget_sha256
+          || !['reviewed-producer-planner-budget-reference-v1','reviewed-producer-planner-budget-reference-v2'].includes(guardPin.schema)
+          || ['accepted_source_sha','migration_sha256','planner_budget_sha256'].some(key=>guardPin[key]!==receipt[key])
+          || guard.old_budget_sha256!==guardPin.accepted_budget_sha256) fail()
+        const checkedGuard=migration.readReviewedMigration(root,receipt.guard_source_sha)
+        if (!checkedGuard || checkedGuard.sha256!==receipt.guard_migration_sha256
+          || checkedGuard.oldFingerprint!==guardPin.accepted_budget_sha256
+          || checkedGuard.newFingerprint!==receipt.accepted_budget_sha256) fail()
+      } else if (receipt.accepted_budget_sha256!==historical.new_budget_sha256) fail()
+      expectedHardHash=historical.new_budget_sha256
       receipt=historical
     }
     const verified=migration.readReviewedMigration(root,source)
-    if (!verified || verified.sha256!==migrationHash || verified.newFingerprint!==currentHash) fail()
+    if (!verified || verified.sha256!==migrationHash || verified.newFingerprint!==expectedHardHash) fail()
     if (!/^[a-f0-9]{40}$/.test(receipt.base_sha)) fail()
     const oldBytes=git(['show',`${receipt.base_sha}:${budgetPath}`])
     if (digest(oldBytes)!==verified.oldFingerprint || (receiptPath===pinPath && digest(oldBytes)!==receipt.old_budget_sha256)) fail()

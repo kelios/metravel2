@@ -1837,6 +1837,52 @@ describe('verified sibling migration freezes planner budget, not the guard budge
     fs.symlinkSync(config,path.join(root,receipt))
     expect(()=>readPlannerBundleBudget(root)).toThrow('Unverified reviewed planner budget')
   })
+  it('keeps the original producer pins for an authenticated successive hard migration',()=>{
+    const {selected,accepted}=activateHistoricalPin()
+    const newer=Buffer.from(JSON.stringify({eager:{maxRequests:34,maxBrotliKB:720}}))
+    const active=Buffer.from(JSON.stringify({schema:'reviewed-performance-budget-migration-v1',old_budget_sha256:hash(next),new_budget_sha256:hash(newer)}))
+    fs.writeFileSync(path.join(root,receipt),active)
+    fs.writeFileSync(path.join(root,config),newer)
+    git('add','.');git('commit','-qm','successive hard guard fixture')
+    selected.mockReturnValue({acceptedReleaseShas:[accepted]})
+    expect(()=>readPlannerBundleBudget(root)).toThrow('Unverified reviewed planner budget')
+    selected.mockReturnValue({acceptedReleaseShas:[accepted],verifiedPerformanceMigrationSha256:hash(active)})
+    expect(readPlannerBundleBudget(root)).toEqual(JSON.parse(old.toString()))
+    expect(fs.readFileSync(path.join(root,config))).toEqual(newer)
+    const forged=Buffer.from(JSON.stringify({...JSON.parse(active.toString()),old_budget_sha256:hash(old)}))
+    fs.writeFileSync(path.join(root,receipt),forged)
+    git('add','.');git('commit','-qm','forged prior cap fixture')
+    selected.mockReturnValue({acceptedReleaseShas:[accepted],verifiedPerformanceMigrationSha256:hash(forged)})
+    expect(()=>readPlannerBundleBudget(root)).toThrow('Unverified reviewed planner budget')
+  })
+  it('retains the original objective after publication using an accepted successor guard reference',()=>{
+    const {selected,accepted,verify,descriptor}=activateHistoricalPin()
+    const newer=Buffer.from(JSON.stringify({eager:{maxRequests:34,maxBrotliKB:720}}))
+    const active=Buffer.from(JSON.stringify({schema:'reviewed-performance-budget-migration-v1',old_budget_sha256:hash(next),new_budget_sha256:hash(newer)}))
+    fs.writeFileSync(path.join(root,receipt),active)
+    fs.writeFileSync(path.join(root,config),newer)
+    git('add','.');git('commit','-qm','successive accepted guard fixture')
+    const guard=git('rev-parse','HEAD')
+    const historic=verify.getMockImplementation()!
+    verify.mockImplementation((r:string,s:string)=>s===guard
+      ? {sha256:hash(active),oldFingerprint:hash(next),newFingerprint:hash(newer)}
+      : historic(r,s))
+    const successor={...descriptor,schema:'reviewed-producer-planner-budget-reference-v2',
+      guard_source_sha:guard,guard_migration_sha256:hash(active),accepted_budget_sha256:hash(newer)}
+    fs.unlinkSync(path.join(root,receipt))
+    fs.writeFileSync(path.join(root,pin),JSON.stringify(successor))
+    git('add','.');git('commit','-qm','retained producer and accepted guard fixture')
+    selected.mockReturnValue({acceptedReleaseShas:[accepted]})
+    expect(()=>readPlannerBundleBudget(root)).toThrow('Unverified reviewed planner budget')
+    selected.mockReturnValue({acceptedReleaseShas:[accepted,guard]})
+    expect(readPlannerBundleBudget(root)).toEqual(JSON.parse(old.toString()))
+    expect(fs.readFileSync(path.join(root,config))).toEqual(newer)
+    expect(verify).toHaveBeenCalledWith(root,guard)
+    const invalid={...successor,guard_migration_sha256:'f'.repeat(64)}
+    fs.writeFileSync(path.join(root,pin),JSON.stringify(invalid))
+    git('add','.');git('commit','-qm','wrong accepted guard receipt')
+    expect(()=>readPlannerBundleBudget(root)).toThrow('Unverified reviewed planner budget')
+  })
   it('fails closed on forged descriptor, changed hard guard bytes, active migration or symlink',()=>{
     const {descriptor}=activateHistoricalPin()
     const save=(value:object)=>{
