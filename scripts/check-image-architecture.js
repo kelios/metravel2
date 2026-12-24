@@ -188,10 +188,8 @@ const CANVAS_PIXEL_SAMPLING = /\bgetImageData\s*\(/;
 
 const ALLOW_CANVAS_SAMPLING_FILES = new Set([
   path.join(ROOT, 'utils', 'mediaPlaceholderIndex.ts'),
-  // Другие задачи, не заливка: средняя яркость кадра под контраст оверлея…
+  // Другая задача, не заливка: средняя яркость кадра под контраст оверлея.
   path.join(ROOT, 'utils', 'imageAnalysis.ts'),
-  // …и проверка «плитка карты пришла однотонной» при снимке DOM.
-  path.join(ROOT, 'utils', 'mapSnapshot', 'domCapture.ts'),
 ]);
 
 // #4441: the coloring tool must read the entire validated original raster to
@@ -201,29 +199,9 @@ const ALLOW_CANVAS_SAMPLING_FILES = new Set([
 // still fails, as does identical code copied into any other feature.
 const COLORING_CANVAS_FILE = path.join(ROOT, 'components', 'games', 'GameColoringCanvas.web.tsx');
 
-// The reviewed Leaflet raster compositor has two bounded operations unrelated
-// to photograph color extraction: origin-clean tile proof and whole dark tile
-// group transformation. Count each exact statement and its local continuation;
-// a third read, a copied read, or replacing a read with color sampling fails.
-const MAP_RASTER_FILE = path.join(ROOT, 'utils', 'mapSnapshot', 'leafletRasterCompositor.ts');
 function findCanvasSamplingLine(content, file) {
   let contourReadAllowed = false;
-  let tileProbeAllowed = false;
-  let tileTransformAllowed = false;
   return findCodeLineMatching(content, CANVAS_PIXEL_SAMPLING, (code, index, lines) => {
-    if (file === MAP_RASTER_FILE) {
-      const probe = !tileProbeAllowed &&
-        code.trim() === 'probe.width=1;p.drawImage(tile.image,0,0,1,1);p.getImageData(0,0,1,1)' &&
-        lines[index + 1]?.trim() === 'tileContext.globalAlpha=tile.opacity;tileContext.drawImage(tile.image,tile.x,tile.y,tile.width,tile.height);painted++';
-      if (probe) { tileProbeAllowed = true; return true; }
-      const transform = !tileTransformAllowed &&
-        code.trim() === 'const rgba=tileContext.getImageData(0,0,tileGroup.width,tileGroup.height)' &&
-        lines[index - 1]?.trim() === 'if(tileGroup){' &&
-        lines[index + 1]?.trim() === 'applyOwnedDarkTileFilter(rgba.data)' &&
-        lines[index + 2]?.trim() === 'tileContext.putImageData(rgba,0,0)';
-      if (transform) { tileTransformAllowed = true; return true; }
-      return false;
-    }
     if (file !== COLORING_CANVAS_FILE || contourReadAllowed) return false;
     const isContourRead =
       code.trim() === 'const original = context.getImageData(0, 0, SIZE, SIZE)' &&

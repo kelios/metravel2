@@ -238,9 +238,12 @@ describe('ui/ToolActionsRow', () => {
       expect(getByText('Скачать GPX')).toBeTruthy()
       expect(queryByText('GPX')).toBeNull()
       const gpx = StyleSheet.flatten(getByLabelText('Скачать GPX').props.style)
-      // #5313: доли ряда равные, нижняя граница — самое длинное слово подписи, а не вся
-      // подпись. С границей «по всей подписи» пара вставала столбиком на телефоне 320.
-      expect(gpx).toMatchObject({ flexGrow: 1, flexShrink: 1, flexBasis: BUTTON_MIN_TARGET, maxWidth: '100%' })
+      // #5313: нижняя граница — самое длинное слово подписи, а не вся подпись. С границей
+      // «по всей подписи» пара вставала столбиком на телефоне 320. #5348: доля ряда — ширина
+      // подписи в две строки, и пара по ней тоже помещается в 262 px.
+      expect(gpx).toMatchObject({ flexGrow: 1, flexShrink: 1, maxWidth: '100%' })
+      expect(gpx.flexBasis).toBeGreaterThanOrEqual(BUTTON_MIN_TARGET)
+      expect(gpx.flexBasis).toBeLessThanOrEqual(127)
       expect(gpx.minWidth).toBeGreaterThanOrEqual(BUTTON_MIN_TARGET)
       // «Скачать» + иконка + поля 8: кнопка заметно уже половины ряда 262 px телефона 320.
       expect(gpx.minWidth).toBeLessThanOrEqual(127)

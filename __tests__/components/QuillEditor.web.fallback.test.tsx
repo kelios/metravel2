@@ -37,8 +37,9 @@ class ThrowingQuill {
     lastRoot = this.root
   }
 
+  // Без Parchment редактор не создаётся вовсе (#4835: иначе он молча терял бы якоря).
   static import() {
-    throw new Error('no parchment in test')
+    return { Attributor: class {}, EmbedBlot: class {}, Scope: { INLINE_ATTRIBUTE: 5 } }
   }
 
   static register() {}

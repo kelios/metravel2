@@ -133,7 +133,11 @@ it('retains Quill instance, unsaved content and focus when localized placeholder
       clipboard: { dangerouslyPasteHTML: jest.fn((html: string) => { root.innerHTML = html }) } }
     return editor
   })
-  ;(window as any).Quill = constructor
+  // Без Parchment редактор не создаётся вовсе (#4835: иначе он молча терял бы якоря).
+  ;(window as any).Quill = Object.assign(constructor, {
+    import: () => ({ Attributor: class {}, EmbedBlot: class {}, Scope: { INLINE_ATTRIBUTE: 5 } }),
+    register: jest.fn(),
+  })
   const renderEditor = () => React.createElement(QuillEditor, {
     value: '<p>initial</p><img src="/automatic.jpg">', onChange,
     placeholder: translate('shared:components.article.ArticleEditor.vvedite_opisanie_5aa2e118'),

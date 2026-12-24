@@ -6,7 +6,7 @@
 // строкой подсказки, второго поля поиска и второго Карта/Список нет.
 
 import React from 'react'
-import { Platform, StyleSheet } from 'react-native'
+import { PixelRatio, Platform, StyleSheet } from 'react-native'
 import { fireEvent, render } from '@testing-library/react-native'
 
 import { PointsListHeader } from '@/components/UserPoints/PointsListHeader'
@@ -144,18 +144,21 @@ describe('PointsListHeader — вкладка «Фильтры» (#3134)', () =>
     expect(onResetFilters).toHaveBeenCalledTimes(1)
   })
 
-  it('keeps the actions in one row with the 44dp touch floor', async () => {
-    const { getByTestId } = await renderHeader({ canShowMapSettings: true })
+  it('keeps the phone actions side by side with the 44dp touch floor', async () => {
+    // Jest-окружение RN отдаёт масштаб шрифта 2; ширины ниже — для обычного масштаба.
+    const fontScale = jest.spyOn(PixelRatio, 'getFontScale').mockReturnValue(1)
+    const { getByTestId } = await renderHeader()
 
-    for (const testID of [
-      'userpoints-recommendations-open',
-      'userpoints-actions-open',
-      'userpoints-map-settings-toggle',
-    ]) {
+    const widths = ['userpoints-actions-open', 'userpoints-recommendations-open'].map((testID) => {
       const style = StyleSheet.flatten(getByTestId(testID).props.style)
-      expect(style).toMatchObject({ flexGrow: 1, flexBasis: 44, width: 'auto' })
+      expect(style).toMatchObject({ flexGrow: 1, width: 'auto' })
       expect(style.minHeight).toBeGreaterThanOrEqual(44)
-    }
+      // Перенос ряда решает большее из доли (#5348) и нижней границы по слову.
+      return Math.max(style.flexBasis, style.minWidth)
+    })
+    fontScale.mockRestore()
+    // Телефон 390: панель отнимает 40, карточка — 34, ряду остаётся 316.
+    expect(widths[0] + 8 + widths[1]).toBeLessThanOrEqual(316)
     const row = getByTestId('userpoints-actions-open').parent
     expect(StyleSheet.flatten(row?.props.style)).toMatchObject({ flexDirection: 'row' })
     expect(getByTestId('userpoints-recommendations-open').parent).toBe(row)
