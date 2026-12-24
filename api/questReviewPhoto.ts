@@ -22,7 +22,8 @@
 //   - загрузка снимает `review.moderation`, то есть отзыв снова уходит на
 //     проверку — игроку это нужно объяснить, иначе задержка читается как потеря.
 
-import { uploadImage } from '@/api/misc'
+import { uploadImage, type ImageUploadScope } from '@/api/misc'
+import { authTransitionAbort } from '@/utils/authTransition'
 import { devError } from '@/utils/logger'
 import { prepareWebImageFileForUpload } from '@/utils/webImageUpload'
 
@@ -71,6 +72,7 @@ export type UploadQuestReviewPhotoOptions = {
   onPhase?: (phase: QuestReviewPhotoUploadPhase, info: { sizeBytes: number | null }) => void
   /** Доля отправленного тела 0–1. */
   onProgress?: (fraction: number) => void
+  scope: ImageUploadScope
 }
 
 export type QuestReviewPhotoUploadResult = {
@@ -123,27 +125,33 @@ export const buildQuestReviewPhotoFormData = ({
 /**
  * Грузит одно фото к уже сохранённому отзыву.
  * Поверх существующего `uploadImage` (`api/misc.ts`): там уже живут
- * авторизация, refresh на 401 и валидация файла — второй клиент загрузки
+ * авторизация, scoped transport без повтора и валидация файла — второй клиент загрузки
  * завёл бы вторую копию этой логики. `onProgress` передаётся всегда: на web он
  * включает XHR-ветку со сторожем простоя вместо 65 с на всю попытку (#2150).
  */
 export const uploadQuestReviewPhoto = async (
   params: UploadQuestReviewPhotoParams,
-  { onPhase, onProgress }: UploadQuestReviewPhotoOptions = {},
+  { onPhase, onProgress, scope }: UploadQuestReviewPhotoOptions,
 ): Promise<QuestReviewPhotoUploadResult> => {
   if (!Number.isInteger(params.reviewId) || params.reviewId <= 0) {
     throw new Error('uploadQuestReviewPhoto: reviewId must be a positive integer')
   }
 
+  const assertCurrent = () => { if (!scope?.isCurrent()) throw authTransitionAbort() }
   try {
+    assertCurrent()
     onPhase?.('compressing', { sizeBytes: isWebFile(params.file) ? params.file.size : null })
     const file = await prepareQuestReviewPhotoFile(params.file)
+    assertCurrent()
     const sizeBytes = isWebFile(file) ? file.size : null
     onPhase?.('uploading', { sizeBytes })
+    assertCurrent()
     const response = await uploadImage(
       buildQuestReviewPhotoFormData({ ...params, file }),
       onProgress ?? (() => {}),
+      scope,
     )
+    assertCurrent()
     const rawId = (response as { id?: unknown }).id
     const rawUrl = (response as { url?: unknown }).url
     return {

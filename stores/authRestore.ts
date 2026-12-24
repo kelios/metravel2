@@ -8,10 +8,17 @@ import { getSessionWriteMark } from '@/utils/authTokenStore';
 import { getStorageBatch, setStorageBatch, removeStorageBatch } from '@/utils/storageBatch';
 import { ACCESS_TOKEN_STORAGE_KEY, shouldUseStoredAuthToken } from '@/utils/authPlatform';
 import { normalizeProfileName, resolveProfileFullName } from '@/utils/profileName';
-import { type beginAuthPublication, getAuthTransitionRevision, isAuthPublicationInProgress, isAuthTransitionBlocked, waitForAuthPublication, type AuthPublicationKind, type AuthPublicationPermit } from '@/utils/authTransition';
+import { type beginAuthPublication, canReadPublicAsGuest, getAuthTransitionRevision, isAuthPublicationInProgress, isAuthTransitionBlocked, waitForAuthPublication, type AuthPublicationKind, type AuthPublicationPermit } from '@/utils/authTransition';
 import { translate as i18nT } from '@/i18n';
 import { showToast } from '@/utils/toast';
 import { mayHaveWebSession } from '@/utils/csrf';
+
+// These unpersisted catalogue keys have no initialData. Home/search already carry
+// the verified owner in their keys; no private/offline domain is reset here.
+const recoveredPublicCatalogKeys = [
+    queryKeys.placesCatalogAll(), queryKeys.publicTripsAll(), queryKeys.communityTripsAll(),
+    queryKeys.travelsPopular(), queryKeys.travelsOfMonth(), [queryKeys.travelsForQuest('')[0]],
+];
 
 type AuthRestoreDependencies = {
     set: StoreApi<AuthStore>['setState'];
@@ -28,6 +35,26 @@ type AuthRestoreDependencies = {
 export function createAuthRestore({ set, get, getAuthEpoch, getAuthApi, fetchUserProfileViaCache,
     normalizeAvatar, runAuthPublication }: AuthRestoreDependencies): AuthStore['checkAuthentication'] {
     let deferredAuthCheck: Promise<void> | undefined;
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
+    let retryDelayMs = 2_000;
+
+    const clearRetry = () => {
+        if (retryTimer !== undefined) clearTimeout(retryTimer);
+        retryTimer = undefined;
+    };
+    const scheduleRetry = () => {
+        clearRetry();
+        const epoch = getAuthEpoch();
+        const revision = getAuthTransitionRevision();
+        retryTimer = setTimeout(() => {
+            retryTimer = undefined;
+            if (epoch !== getAuthEpoch() || revision !== getAuthTransitionRevision() || !canReadPublicAsGuest()) return;
+            void get().checkAuthentication().catch(() => undefined);
+        }, retryDelayMs);
+        // Node/Jest must not be kept alive by a retry; browsers/native timers have no unref.
+        (retryTimer as { unref?: () => void }).unref?.();
+        retryDelayMs = Math.min(60_000, retryDelayMs * 2);
+    };
 
     /** Гость до открытия публикации: сессии взяться неоткуда и опровергать нечего. */
     const isPlainWebGuest = () => {
@@ -54,6 +81,7 @@ export function createAuthRestore({ set, get, getAuthEpoch, getAuthApi, fetchUse
     };
 
     const restore = (): Promise<void> => {
+        clearRetry();
         if (isAuthPublicationInProgress()) {
             // Storage/boot notifications during issuance must not check or
             // restore a half-published owner. Coalesce one follow-up check.
@@ -65,6 +93,8 @@ export function createAuthRestore({ set, get, getAuthEpoch, getAuthApi, fetchUse
             }
             return deferredAuthCheck;
         }
+        const recoveringPublicCatalogs = canReadPublicAsGuest();
+        if (!recoveringPublicCatalogs) retryDelayMs = 2_000;
         return runAuthPublication<boolean>(async (publication) => {
             const epochAtStart = getAuthEpoch();
             try {
@@ -85,12 +115,13 @@ export function createAuthRestore({ set, get, getAuthEpoch, getAuthApi, fetchUse
                     const storedUserId = typeof storageData.userId === 'string' ? storageData.userId : '';
                     const hasSession = Boolean(current.isAuthenticated || current.userId || storedUserId);
                     if (hasSession) {
+                        publication.markVerificationUnavailable();
                         // Metadata remains persisted for a later successful proof;
                         // it must not become an authenticated UI or owner key.
-                        set({ isAuthenticated: false, userId: null, username: '',
-                            isSuperuser: false, userAvatar: null, isPremium: false });
-                        // #2127: сообщение — через общий канал тостов, а не Alert.
-                        void showToast({
+                        publication.maskUnavailableOwner(() => set({ isAuthenticated: false, userId: null, username: '',
+                            isSuperuser: false, userAvatar: null, isPremium: false }));
+                        // #2127: notify once, not every background recovery attempt.
+                        if (!recoveringPublicCatalogs) void showToast({
                             type: 'error',
                             text1: i18nT('errorsStatic:api.auth.signInErrorTitle'),
                             text2: i18nT('errorsStatic:api.client.sessionExpired'),
@@ -121,7 +152,10 @@ export function createAuthRestore({ set, get, getAuthEpoch, getAuthApi, fetchUse
                         const { fetchAuthSessionIdentityApi } = await getAuthApi();
                         const actual = await fetchAuthSessionIdentityApi();
                         return epochAtStart === getAuthEpoch() && revision === getAuthTransitionRevision() && actual === null;
-                    } catch { return false; }
+                    } catch {
+                        if (epochAtStart === getAuthEpoch() && revision === getAuthTransitionRevision()) publication.markVerificationUnavailable();
+                        return false;
+                    }
                 }
 
                 const restoredAvatar = normalizeAvatar(storageData.userAvatar);
@@ -140,12 +174,13 @@ export function createAuthRestore({ set, get, getAuthEpoch, getAuthApi, fetchUse
                     actual = await fetchAuthSessionIdentityApi();
                 } catch (error) {
                     if (epochAtStart !== getAuthEpoch() || transition !== getAuthTransitionRevision()) return false;
-                    if (!usesStoredToken) throw error;
+                    publication.markVerificationUnavailable();
+                    if (!usesStoredToken && __DEV__) console.error('Ошибка при проверке аутентификации:', error);
                     // Keep persisted non-secret metadata only for later recovery.
                     // The verified owner stays null; no ordinary private query or
                     // mutable owner scope is authorized while proof is unavailable.
-                    set({ isAuthenticated: false, userId: null, username: '',
-                        userAvatar: null, isSuperuser: false, isPremium: false });
+                    publication.maskUnavailableOwner(() => set({ isAuthenticated: false, userId: null, username: '',
+                        userAvatar: null, isSuperuser: false, isPremium: false }));
                     return false;
                 }
                 if (epochAtStart !== getAuthEpoch() || writeMark !== getSessionWriteMark() || transition !== getAuthTransitionRevision()) return false;
@@ -173,6 +208,14 @@ export function createAuthRestore({ set, get, getAuthEpoch, getAuthApi, fetchUse
                 const verifiedName = resolveProfileFullName(verifiedWebProfile);
                 const storedName = normalizeProfileName(storageData.userName);
 
+                if (recoveringPublicCatalogs) {
+                    const cache = getActiveQueryClient()?.getQueryCache();
+                    for (const queryKey of recoveredPublicCatalogKeys) {
+                        // Drop the anonymous payload before exposing a verified owner.
+                        // Reset cancels in-flight guest queries without replaying them.
+                        cache?.findAll({ queryKey }).forEach(query => query.reset());
+                    }
+                }
                 set({
                     isAuthenticated: true,
                     userId: storageData.userId,
@@ -243,11 +286,29 @@ export function createAuthRestore({ set, get, getAuthEpoch, getAuthApi, fetchUse
                     set({ authReady: true });
                 }
             }
-        }, result => result, () => false, 'verification').then(() => undefined);
+        }, result => result, () => false, 'verification').then((verified) => {
+            if (canReadPublicAsGuest()) {
+                scheduleRetry();
+                return;
+            }
+            retryDelayMs = 2_000;
+            if (!verified || !recoveringPublicCatalogs || !get().isAuthenticated) return;
+            // Only after the identity barrier opens. A mounted observer may
+            // already have started the same read, so join rather than cancel it.
+            const client = getActiveQueryClient();
+            if (!client) return;
+            for (const queryKey of recoveredPublicCatalogKeys) {
+                void client.refetchQueries({ queryKey, type: 'active' }, { cancelRefetch: false });
+            }
+        });
     };
 
     return async () => {
-        if (isPlainWebGuest() && await settlePlainWebGuest()) return;
+        if (isPlainWebGuest() && await settlePlainWebGuest()) {
+            clearRetry();
+            retryDelayMs = 2_000;
+            return;
+        }
         await restore();
     };
 }

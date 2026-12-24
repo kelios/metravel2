@@ -17,6 +17,8 @@ import Feather from '@expo/vector-icons/Feather'
 
 import QuestModalSheet from '@/components/quests/QuestModalSheet'
 import QuestReviewSection from '@/components/quests/QuestReviewSection'
+import { useQueryOwner } from '@/hooks/useQueryOwner'
+import { useCommittedSettingsOwnerScope } from '@/hooks/useCommittedSettingsOwnerScope'
 import { useQuestReview } from '@/hooks/useQuestReview'
 import { useQuestReviewPhotoUpload } from '@/hooks/useQuestReviewPhotoUpload'
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme'
@@ -55,15 +57,19 @@ export type QuestReviewInvite = {
 }
 
 export function useQuestReviewInvite({ questId, questNumericId, cityId, enabled }: InviteArgs): QuestReviewInvite {
-  const [visible, setVisible] = useState(false)
+  const owner = useQueryOwner()
+  const activation = useCommittedSettingsOwnerScope(owner, JSON.stringify(['questReviewInvite', questNumericId, questId]))
+  const [visibleLease, setVisibleLease] = useState<typeof activation | null>(null)
+  const visible = visibleLease === activation
   // Форма живёт отдельно от входа: после отправки отзыв появляется в кэше, и
   // общий гейт `review` снял бы открытое окно вместе с экраном «Спасибо за
   // отзыв» и с загрузкой прикреплённых фото (она стартует уже ПОСЛЕ сохранения).
-  const [opened, setOpened] = useState(false)
-  const active = enabled && !!questNumericId
+  const [openedLease, setOpenedLease] = useState<typeof activation | null>(null)
+  const opened = openedLease === activation
+  const active = enabled && !!questNumericId && !!activation.getScope()
 
   // Тот же ключ react-query, что и у формы: повторного запроса не будет.
-  const { review, isLoading } = useQuestReview({
+  const { review, isLoading, hasLoadError } = useQuestReview({
     questId: questNumericId,
     questSlug: questId,
     cityId,
@@ -71,24 +77,26 @@ export function useQuestReviewInvite({ questId, questNumericId, cityId, enabled 
   })
 
   const open = useCallback(() => {
+    if (!active || !activation.getScope()) return
     trackQuestReviewPromptClick({ questId, cityId, source: 'quest_page' })
-    setOpened(true)
-    setVisible(true)
-  }, [cityId, questId])
+    setOpenedLease(activation)
+    setVisibleLease(activation)
+  }, [active, activation, cityId, questId])
 
-  const close = useCallback(() => setVisible(false), [])
+  const close = useCallback(() => setVisibleLease(previous => previous === activation ? null : previous), [activation])
 
   // Окно закрыли посреди загрузки фото (#2150): отзыв уже есть, входа больше
   // нет, а очередь продолжается — статус возвращает в окно.
   const photoUpload = useQuestReviewPhotoUpload(review?.id)
   const reopen = useCallback(() => {
-    setOpened(true)
-    setVisible(true)
-  }, [])
+    if (!active || !activation.getScope()) return
+    setOpenedLease(activation)
+    setVisibleLease(activation)
+  }, [active, activation])
 
   const showPhotoStatus =
     active && !!review && !visible && photoUpload.total > 0 && photoUpload.uploaded < photoUpload.total
-  const canInvite = active && !isLoading && !review
+  const canInvite = active && !isLoading && !hasLoadError && !review
 
   // Один объект на состояние: страница кладёт его в зависимости слотов.
   return useMemo(
@@ -109,7 +117,7 @@ export function useQuestReviewInvite({ questId, questNumericId, cityId, enabled 
         : null,
       reopen,
       opened: active && opened,
-      visible,
+      visible: active && visible,
       close,
     }),
     [

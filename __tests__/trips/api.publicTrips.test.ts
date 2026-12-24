@@ -6,7 +6,7 @@
 delete process.env.EXPO_PUBLIC_TRIPS_MOCK
 
 jest.mock('@/api/client', () => ({
-  apiClient: { get: jest.fn(), post: jest.fn(), patch: jest.fn() },
+  apiClient: { get: jest.fn(), getPublicCatalog: jest.fn(), post: jest.fn(), patch: jest.fn() },
   ApiError: class ApiError extends Error {
     status: number
     constructor(status: number, message?: string) {
@@ -36,6 +36,7 @@ import {
 import { MOCK_PUBLIC_TRIPS } from '@/api/publicTripsMock'
 
 const mockGet = apiClient.get as jest.MockedFunction<typeof apiClient.get>
+const mockGetPublic = apiClient.getPublicCatalog as jest.MockedFunction<typeof apiClient.getPublicCatalog>
 const mockPost = apiClient.post as jest.MockedFunction<typeof apiClient.post>
 const mockPatch = apiClient.patch as jest.MockedFunction<typeof apiClient.patch>
 
@@ -73,7 +74,7 @@ beforeEach(() => {
 
 describe('fetchPublicTrips — mapper', () => {
   it('maps PublicTripCatalog DTO → domain', async () => {
-    mockGet.mockResolvedValueOnce(paged([tripDto()]) as never)
+    mockGetPublic.mockResolvedValueOnce(paged([tripDto()]) as never)
     const trips = await fetchPublicTrips()
     expect(trips).toHaveLength(1)
     expect(trips[0]).toMatchObject({
@@ -96,25 +97,25 @@ describe('fetchPublicTrips — mapper', () => {
   })
 
   it('keeps a legacy date-only value on its calendar day', async () => {
-    mockGet.mockResolvedValueOnce(paged([tripDto({ start_at: '2026-07-01' })]) as never)
+    mockGetPublic.mockResolvedValueOnce(paged([tripDto({ start_at: '2026-07-01' })]) as never)
     const trips = await fetchPublicTrips()
     expect(trips[0].startDate).toBe('2026-07-01')
   })
 
   it('leaves the start empty for an unreadable value instead of passing it through', async () => {
-    mockGet.mockResolvedValueOnce(paged([tripDto({ start_at: 'not-a-date' })]) as never)
+    mockGetPublic.mockResolvedValueOnce(paged([tripDto({ start_at: 'not-a-date' })]) as never)
     const trips = await fetchPublicTrips()
     expect(trips[0].startDate).toBe('')
   })
 
   it('tolerates owner_profile returned as a bare string', async () => {
-    mockGet.mockResolvedValueOnce(paged([tripDto({ owner_profile: 'Боря' })]) as never)
+    mockGetPublic.mockResolvedValueOnce(paged([tripDto({ owner_profile: 'Боря' })]) as never)
     const trips = await fetchPublicTrips()
     expect(trips[0].organizer).toMatchObject({ id: 5, name: 'Боря', avatarUrl: null })
   })
 
   it('derives full status when no seats available', async () => {
-    mockGet.mockResolvedValueOnce(
+    mockGetPublic.mockResolvedValueOnce(
       paged([tripDto({ available_seats: 0, going_participants_count: 6 })]) as never,
     )
     const trips = await fetchPublicTrips()
@@ -122,24 +123,24 @@ describe('fetchPublicTrips — mapper', () => {
   })
 
   it('hits the real /public-trips/ endpoint with pagination', async () => {
-    mockGet.mockResolvedValueOnce(paged([]) as never)
+    mockGetPublic.mockResolvedValueOnce(paged([]) as never)
     await fetchPublicTrips()
-    const url = mockGet.mock.calls[0][0] as string
+    const url = mockGetPublic.mock.calls[0][0] as string
     expect(url).toContain('/public-trips/')
     expect(url).toContain('perPage=')
   })
 
   it('sends domain filters as server-side query params (#407)', async () => {
-    mockGet.mockResolvedValueOnce(paged([]) as never)
+    mockGetPublic.mockResolvedValueOnce(paged([]) as never)
     await fetchPublicTrips({ region: 'Минск', tripType: 'car', status: 'open' })
-    const url = mockGet.mock.calls[0][0] as string
+    const url = mockGetPublic.mock.calls[0][0] as string
     expect(url).toContain('region=')
     expect(url).toContain('type=car')
     expect(url).toContain('status=open')
   })
 
   it('applies domain filters client-side', async () => {
-    mockGet.mockResolvedValueOnce(
+    mockGetPublic.mockResolvedValueOnce(
       paged([
         tripDto({ id: 1, status: 'completed', catalog_status: 'completed' }),
         tripDto({ id: 2 }),
@@ -152,14 +153,14 @@ describe('fetchPublicTrips — mapper', () => {
   it('falls back to mock on 404 in DEV', async () => {
     const prev = (globalThis as Record<string, unknown>).__DEV__
     ;(globalThis as Record<string, unknown>).__DEV__ = true
-    mockGet.mockRejectedValueOnce(new ApiError(404, 'not found'))
+    mockGetPublic.mockRejectedValueOnce(new ApiError(404, 'not found'))
     const trips = await fetchPublicTrips()
     expect(trips.length).toBe(MOCK_PUBLIC_TRIPS.length)
     ;(globalThis as Record<string, unknown>).__DEV__ = prev
   })
 
   it('re-throws non-fallback errors', async () => {
-    mockGet.mockRejectedValueOnce(new ApiError(500, 'server error'))
+    mockGetPublic.mockRejectedValueOnce(new ApiError(500, 'server error'))
     await expect(fetchPublicTrips()).rejects.toThrow()
   })
 })

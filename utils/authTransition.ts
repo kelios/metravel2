@@ -3,9 +3,14 @@
 let revision = 0;
 let publicationRevision = 0;
 let credentialRevision = 0;
+// Anonymous public reads survive failed re-verification of precisely the same
+// session, not a successful proof or actual change of credentials/owner.
+let publicReadRevision = 0;
+let maskingUnavailableOwner = false;
 let activeAuth: symbol | null = null;
 let heldWrites = 0;
 let uncertain = false;
+let verificationUnavailable = false;
 let waiters: Array<() => void> = [];
 const listeners = new Set<() => void>();
 
@@ -25,6 +30,8 @@ export const subscribeAuthTransition = (listener: () => void): (() => void) => {
 export const isAuthTransitionBlocked = (): boolean => activeAuth !== null || heldWrites > 0 || uncertain;
 export const isAuthPublicationInProgress = (): boolean => activeAuth !== null;
 export const needsAuthIdentityProof = (): boolean => uncertain;
+/** Only a failed identity probe opens the strictly anonymous public catalogue path. */
+export const canReadPublicAsGuest = (): boolean => activeAuth === null && heldWrites === 0 && uncertain && verificationUnavailable;
 export type AuthPublicationPermit = { readonly kind: 'owner-publication'; readonly token: symbol; readonly owner: string; readonly revision: number };
 /** `verification` only proves the credentials already in use; `issuance` may replace them. */
 export type AuthPublicationKind = 'issuance' | 'verification';
@@ -65,21 +72,35 @@ export const captureOrdinaryAuthTransport = () => {
  * intentional logout may wait for the bounded in-flight issuance to settle. */
 export function beginAuthPublication(kind: AuthPublicationKind = 'issuance') {
     if (activeAuth !== null) return null;
-    if (kind === 'issuance') credentialRevision++;
+    if (kind === 'issuance') { credentialRevision++; publicReadRevision++; }
+    let probeUnavailable = false;
     const token = Symbol('auth-publication');
     activeAuth = token;
     publicationRevision++;
     changed();
     return {
         isCurrent: () => activeAuth === token,
+        markVerificationUnavailable: () => {
+            if (kind === 'verification' && activeAuth === token) probeUnavailable = true;
+        },
+        maskUnavailableOwner: (mask: () => void) => {
+            // Exactly the synchronous raw-store masking following a failed proof.
+            // Private scopes still observe noteAuthOwnerLeft's credential revision.
+            if (kind !== 'verification' || !probeUnavailable || activeAuth !== token) { mask(); return; }
+            const previous = maskingUnavailableOwner;
+            maskingUnavailableOwner = true;
+            try { mask(); } finally { maskingUnavailableOwner = previous; }
+        },
         permit: (owner: string): AuthPublicationPermit => ({ kind: 'owner-publication', token, owner, revision }),
         finish: (proven: boolean) => {
             if (activeAuth !== token) return;
             // A read that started during issuance belongs to neither owner.
-            if (kind === 'issuance') credentialRevision++;
+            if (kind === 'issuance') { credentialRevision++; publicReadRevision++; }
+            else if (proven || !probeUnavailable) publicReadRevision++;
             activeAuth = null;
             publicationRevision++;
             uncertain = !proven;
+            verificationUnavailable = !proven && probeUnavailable && kind === 'verification';
             changed();
             const pending = waiters;
             waiters = [];
@@ -93,7 +114,10 @@ export const waitForAuthPublication = (): Promise<void> => activeAuth === null
 
 /** A known owner left: signed out, or replaced by a sign-in in a neighbouring tab, which only
  * a verification can find. A read started for that owner must not run again for the next one. */
-export const noteAuthOwnerLeft = (): void => { credentialRevision++; };
+export const noteAuthOwnerLeft = (): void => {
+    credentialRevision++;
+    if (!maskingUnavailableOwner) publicReadRevision++;
+};
 
 const MAX_VERIFICATION_RERUNS = 3;
 
@@ -115,17 +139,46 @@ export async function readThroughAuthVerification<T>(read: () => Promise<T> | T,
     }
 }
 
+/** Explicitly public reads may use a credential-free response after a failed proof.
+ * Do not replay a command, a true abort, or an answer crossing a newer auth epoch. */
+export async function readPublicThroughAuthVerification<T>(read: () => Promise<T>, guestRead: () => Promise<T>, isAborted: () => boolean = () => false): Promise<T> {
+    const publicRevisionAtStart = publicReadRevision;
+    const guest = async (): Promise<T> => {
+        if (isAborted() || !canReadPublicAsGuest()) throw authTransitionAbort();
+        const result = await guestRead();
+        // A slow guest catalogue may span the next background verification.
+        // It still has no credentials; accept it if that same session remains
+        // unverified. A successful proof, issuance, sign-out or write cancels it.
+        while (isAuthPublicationInProgress()) {
+            if (isAborted() || publicRevisionAtStart !== publicReadRevision) throw authTransitionAbort();
+            await waitForAuthPublication();
+        }
+        if (isAborted() || publicRevisionAtStart !== publicReadRevision || !canReadPublicAsGuest()) throw authTransitionAbort();
+        return result;
+    };
+    if (canReadPublicAsGuest()) return guest();
+    try {
+        return await readThroughAuthVerification(read, isAborted);
+    } catch (error) {
+        if (!isAuthTransitionAbort(error) || !canReadPublicAsGuest() || isAborted() || publicRevisionAtStart !== publicReadRevision) throw error;
+        return guest();
+    }
+}
+
 /** A partial access/refresh write invalidates already captured and new scopes,
  * even while the on-disk write mark still has its previous value. */
 export function holdAuthCredentialWrite() {
     credentialRevision++;
+    publicReadRevision++;
     heldWrites++;
+    verificationUnavailable = false;
     changed();
     let released = false;
     return (proven: boolean) => {
         if (released) return;
         released = true;
         credentialRevision++;
+        publicReadRevision++;
         heldWrites--;
         if (!proven) uncertain = true;
         changed();
@@ -136,6 +189,9 @@ export const resetAuthTransitionForTests = () => {
     activeAuth = null;
     heldWrites = 0;
     uncertain = false;
+    verificationUnavailable = false;
+    maskingUnavailableOwner = false;
+    publicReadRevision++;
     waiters = [];
     publicationRevision++;
     changed();

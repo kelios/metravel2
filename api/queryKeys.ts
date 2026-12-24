@@ -80,8 +80,8 @@ export const queryKeys = {
     ['travelUserRating', travelId] as const,
   // Личный отзыв принадлежит аккаунту, а не устройству: при logout/login
   // соседние пользователи не должны делить thank-you state и префилл.
-  questUserReview: (userId: string | null, questId: number | undefined) =>
-    ['questUserReview', userId, questId] as const,
+  questUserReview: (userId: string | null, questId: number | undefined, sessionKey: string | null) =>
+    ['questUserReview', userId, questId, sessionKey] as const,
   homePopularTravels: () => ['home-popular-travels'] as const,
   rouletteTravelFacets: (params: Record<string, unknown>) =>
     ['roulette-travel-facets', params] as const,
@@ -212,8 +212,8 @@ export const queryKeys = {
   travelsNearLocation: (loc: string) => ['travels-near-location', loc] as const,
   articleRating: (articleId: number | undefined, isAuthenticated: boolean) =>
     ['articleRating', articleId, isAuthenticated] as const,
-  placeRating: (placeId: string | number | undefined, isAuthenticated: boolean) =>
-    ['placeRating', placeId, isAuthenticated] as const,
+  placeRating: (placeId: string | number | undefined, owner: string | null, sessionKey: string | null) =>
+    ['placeRating', placeId == null ? undefined : String(placeId), owner, sessionKey] as const,
   placeCommentsAll: () => ['place-comments'] as const,
   placeComments: (owner: string | null, pointId: number) =>
     [...queryKeys.placeCommentsAll(), owner, pointId] as const,

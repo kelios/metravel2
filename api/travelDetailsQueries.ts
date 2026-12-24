@@ -207,12 +207,15 @@ const readStaleTravelDetail = async (endpoint: string): Promise<Travel | null> =
     if (!stale) return null;
     const meta = getPublicStalePayloadMeta(stale);
     const normalized = normalizeTravelItem(stale);
+    // Legacy persisted guest responses may include a date whose audience changed.
+    delete normalized.trip_date;
     return meta ? markPublicStalePayload(normalized, meta) : normalized;
 };
 
 const saveStaleTravelDetail = async (endpoint: string, travel: Travel): Promise<void> => {
     // Сведения о доступе (#4356) имеют срок свежести, который знает только сервер.
-    const { access_decision_v1: _accessDecision, ...durable } = travel;
+    // The exact author day is governed by revocable visited-place privacy (#5307).
+    const { access_decision_v1: _accessDecision, trip_date: _tripDate, ...durable } = travel;
     await savePublicStalePayload(endpoint, durable, { method: 'GET' });
 };
 
@@ -355,7 +358,7 @@ export const fetchTravel = async (
 
 export const fetchTravelBySlug = async (
     slug: string,
-    options?: { signal?: AbortSignal }
+    options?: { signal?: AbortSignal; forceRefresh?: boolean }
 ): Promise<Travel> => {
     // Native: the stored token is authoritative. Web: the auth store decides
     // (HttpOnly cookie session, see travelDetailMemoryCache). Inlined on purpose:
@@ -369,7 +372,7 @@ export const fetchTravelBySlug = async (
     const slugCacheKey = getSlugCacheKey(slug);
     const cacheKey = `slug:${slugCacheKey}`;
 
-    if (!isAuthenticated) {
+    if (!isAuthenticated && !options?.forceRefresh) {
         const cached = guestTravelMemoryCache.getBySlugKey(slugCacheKey);
         if (cached) return cached;
     }
@@ -445,15 +448,17 @@ export const fetchTravelBySlug = async (
     };
 
     if (!isAuthenticated) {
-        const preloaded = await waitForDirectApiWindowPreload(slugCacheKey, false);
-        assertTravelRequestActive(options?.signal);
-        if (preloaded) {
-            guestTravelMemoryCache.rememberBySlugKey(slugCacheKey, preloaded);
-            if (typeof preloaded.id === 'number' && Number.isFinite(preloaded.id) && preloaded.id > 0) {
-                guestTravelMemoryCache.rememberById(preloaded.id, preloaded);
+        if (!options?.forceRefresh) {
+            const preloaded = await waitForDirectApiWindowPreload(slugCacheKey, false);
+            assertTravelRequestActive(options?.signal);
+            if (preloaded) {
+                guestTravelMemoryCache.rememberBySlugKey(slugCacheKey, preloaded);
+                if (typeof preloaded.id === 'number' && Number.isFinite(preloaded.id) && preloaded.id > 0) {
+                    guestTravelMemoryCache.rememberById(preloaded.id, preloaded);
+                }
+                await saveStaleTravelDetail(`/travels/by-slug/${encodeURIComponent(slugCacheKey)}/`, preloaded);
+                return preloaded;
             }
-            await saveStaleTravelDetail(`/travels/by-slug/${encodeURIComponent(slugCacheKey)}/`, preloaded);
-            return preloaded;
         }
 
         return runSharedGuestTravelRequest(cacheKey, async (signal) => {

@@ -75,9 +75,10 @@ describe('travelDetailsQueries guest memory cache (API-3)', () => {
     expect(mockGet).toHaveBeenCalledTimes(1);
 
     useAuthStore.setState({ authReady: true, isAuthenticated: true, userId: '1' });
-    await fetchTravel(202);
+    mockGet.mockResolvedValueOnce({ ...travelPayload(202), trip_date: '2026-03-14' });
+    await expect(fetchTravel(202)).resolves.toMatchObject({ trip_date: '2026-03-14' });
     useAuthStore.setState({ authReady: true, isAuthenticated: true, userId: '2' });
-    await fetchTravel(202);
+    await expect(fetchTravel(202)).resolves.not.toHaveProperty('trip_date');
     expect(mockGet).toHaveBeenCalledTimes(3);
   });
 
@@ -101,12 +102,13 @@ describe('travelDetailsQueries guest memory cache (API-3)', () => {
   it('returns the access record but never keeps it in the last-known-good copy (#4356)', async () => {
     const save = savePublicStalePayload as jest.Mock;
     save.mockClear();
-    mockGet.mockResolvedValueOnce({ ...travelPayload(404), access_decision_v1: { schema_version: 1 } });
+    mockGet.mockResolvedValueOnce({ ...travelPayload(404), access_decision_v1: { schema_version: 1 }, trip_date: '2026-03-14' });
 
-    await expect(fetchTravel(404)).resolves.toMatchObject({ access_decision_v1: { schema_version: 1 } });
+    await expect(fetchTravel(404)).resolves.toMatchObject({ access_decision_v1: { schema_version: 1 }, trip_date: '2026-03-14' });
     expect(save).toHaveBeenCalledTimes(1);
     expect(save.mock.calls[0][1]).toMatchObject({ id: 404, name: 'Travel 404' });
     expect(save.mock.calls[0][1]).not.toHaveProperty('access_decision_v1');
+    expect(save.mock.calls[0][1]).not.toHaveProperty('trip_date');
   });
 
   it('keeps the shared slug transport alive for remaining observers', async () => {

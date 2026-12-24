@@ -4,6 +4,7 @@ import { isVerifiedPublicProofOnline, useVerifiedPublicProofOnline } from '@/hoo
 import { useIsFocused, type Href } from 'expo-router'
 
 import Button from '@/components/ui/Button'
+import ButtonGroup from '@/components/ui/ButtonGroup'
 import LinkPressable from '@/components/ui/LinkPressable'
 import { Body } from '@/components/ui/Typography'
 import { useTranslation } from '@/i18n/LocaleProvider'
@@ -118,15 +119,19 @@ function HuntApproachDetail({ activity, detail, confirmedFallback, confirmFallba
   // independently of pending/offline/blur; never resurrect a retired link.
   const fallback = failed || !focused ? null : confirmedFallback === undefined ? huntRouteFallback(activity) : confirmedFallback
   return <View style={{ gap: DESIGN_TOKENS.spacing.xs }} testID="hunt-approach-panel">
-    <Button label={t('gamesStatic:huntApproachCheck')} disabled={activity.origin !== 'api' || busy || !online || !focused}
-      onPress={() => { void check() }} testID="hunt-approach-check" />
+    <ButtonGroup fill={false}>
+      <Button label={t('gamesStatic:huntApproachCheck')} disabled={activity.origin !== 'api' || busy || !online || !focused}
+        onPress={() => { void check() }} testID="hunt-approach-check" />
+    </ButtonGroup>
     {busy && <Body aria-live="polite">{t('gamesStatic:huntApproachLoading')}</Body>}
     {!online && <Body muted>{t('gamesStatic:huntApproachOffline')}</Body>}
     {online && failed && <Body accessibilityRole="alert">{t('gamesStatic:huntApproachFailed')}</Body>}
     {visible?.point ? <>
       <Body>{t('gamesStatic:huntApproachCoordinates', { latitude: formatNumber(visible.point.latitude, { maximumFractionDigits: 7 }), longitude: formatNumber(visible.point.longitude, { maximumFractionDigits: 7 }) })}</Body>
       <Body muted>{t('gamesStatic:huntApproachSafety')}</Body>
-      <Button label={t('gamesStatic:huntApproachMap')} onPress={() => { void check(true) }} disabled={busy} testID="hunt-approach-map" />
+      <ButtonGroup fill={false}>
+        <Button label={t('gamesStatic:huntApproachMap')} onPress={() => { void check(true) }} disabled={busy} testID="hunt-approach-map" />
+      </ButtonGroup>
     </> : visible && <Body muted>{t('gamesStatic:huntApproachUnknown')}</Body>}
     {mapFailed && <Body accessibilityRole="alert">{t('gamesStatic:huntApproachMapFailed')}</Body>}
     {fallback && !visible?.point && <LinkPressable href={fallback as Href} testID="hunt-approach-related"

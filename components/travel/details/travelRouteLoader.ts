@@ -20,7 +20,7 @@ const INITIAL_TRAVEL_FIELDS = [
   'travel_image_print_url', 'url', 'youtube_link', 'userName', 'authorRank', 'description',
   'seo_title', 'meta_description', 'recommendation', 'plus', 'minus', 'rich_text', 'cityName', 'countryName',
   'countUnicIpView', 'rating', 'rating_count', 'comment_count', 'comments_count', 'thread_id',
-  'comment_thread_id', 'gallery', 'travelAddress', 'userIds', 'year', 'monthName', 'trip_date', 'number_days',
+  'comment_thread_id', 'gallery', 'travelAddress', 'userIds', 'year', 'monthName', 'number_days',
   'companions', 'coordsMeTravel', 'countryCode', 'user', 'created_at', 'updated_at', 'publish',
   'moderation', 'publication_status', 'engagementStats', 'authorName', 'date_create', 'date_update',
   'datePublished', 'dateModified', 'media', 'content_updated_at', 'content_locale',
@@ -112,7 +112,8 @@ export function projectTravelLoaderPayload(raw: Record<string, unknown>, routeKe
     if (value !== undefined) fields[key] = value
   }
   // A shared HTML cache can outlive a change of visited-place privacy. Keep
-  // marker identity but never embed captions into cached page or loader JSON.
+  // marker identity but never embed captions or exact author dates into the
+  // shared page or loader JSON. Only the live authorized response has them.
   if (Array.isArray(fields.travelAddress)) {
     fields.travelAddress = fields.travelAddress.map((point: unknown) => {
       if (!point || typeof point !== 'object' || Array.isArray(point)) return point

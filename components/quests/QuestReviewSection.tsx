@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Platform, StyleSheet, Text, TextInput, View } from 'react-native'
 
 import Button from '@/components/ui/Button'
@@ -13,6 +13,7 @@ import { useThemedColors } from '@/hooks/useTheme'
 import { useQuestReview } from '@/hooks/useQuestReview'
 import { useQuestReviewPhotoUpload } from '@/hooks/useQuestReviewPhotoUpload'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
+import { getCatalogMatchScopeKey, getNoCatalogMatchScope, subscribeCatalogMatchScope } from '@/utils/catalogMatchScope'
 import { translate as i18nT } from '@/i18n'
 
 
@@ -304,4 +305,11 @@ const createStyles = (colors: any) =>
     },
   })
 
-export default memo(QuestReviewSection)
+// Retire the entire unsent draft and its pending review response on identity
+// or target change, rather than relabelling an A file as B's fresh selection.
+function QuestReviewSectionScope(props: Props) {
+  const sessionKey = useSyncExternalStore(subscribeCatalogMatchScope, getCatalogMatchScopeKey, getNoCatalogMatchScope)
+  return <QuestReviewSection key={JSON.stringify([sessionKey, props.questNumericId, props.questId])} {...props} />
+}
+
+export default memo(QuestReviewSectionScope)

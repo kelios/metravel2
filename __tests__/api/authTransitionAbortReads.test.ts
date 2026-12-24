@@ -10,6 +10,7 @@ describe('reads dropped by the session check are not reported as empty', () => {
   beforeEach(() => {
     useAuthStore.setState({ isAuthenticated: true, userId: '7', authReady: true })
     jest.spyOn(apiClient, 'get').mockRejectedValue(authTransitionAbort())
+    jest.spyOn(apiClient, 'request').mockRejectedValue(authTransitionAbort())
   })
   afterEach(() => {
     jest.restoreAllMocks()
@@ -18,7 +19,7 @@ describe('reads dropped by the session check are not reported as empty', () => {
 
   it.each([
     ['quest reviews', () => fetchQuestReviews('5')],
-    ['own quest review', () => getUserQuestReview(5)],
+    ['own quest review', () => getUserQuestReview(5, { owner: '7', beforeFetch: () => undefined })],
     ['own travel rating', () => getUserTravelRating(5)],
   ])('%s', async (_name, read) => {
     await expect(read()).rejects.toMatchObject({ authTransitionCanceled: true })

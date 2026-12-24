@@ -1035,6 +1035,16 @@ describe('src/api/travelsApi.ts', () => {
       expect(mockedApiClientGet).toHaveBeenCalledTimes(2);
     });
 
+    it('never restores an exact author date from a legacy persisted guest detail', async () => {
+      await savePublicStalePayload('/travels/42/', { id: 42, name: 'Cached travel', trip_date: '2026-03-14' } as any);
+      const { fetchTravel } = loadTravelsApi();
+      mockedGetSecureItem.mockResolvedValueOnce(null);
+      mockedApiClientGet.mockRejectedValueOnce(Object.assign(new Error('bad gateway'), { status: 503 }));
+      const result = await fetchTravel(42);
+      expect(result.name).toBe('Cached travel');
+      expect(result).not.toHaveProperty('trip_date');
+    });
+
     it('fetchTravel не восстанавливает stale cache после ошибки авторизованного detail-запроса', async () => {
       await savePublicStalePayload('/travels/42/', { id: 42, name: 'Cached travel' } as any);
 
