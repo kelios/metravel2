@@ -10,7 +10,6 @@ import ImageCardMedia from '@/components/ui/ImageCardMedia'
 import { Body, Heading } from '@/components/ui/Typography'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useThemedColors } from '@/hooks/useTheme'
-import { formatNumber } from '@/i18n/format'
 import { useTranslation } from '@/i18n/LocaleProvider'
 import type { GameSource } from '@/utils/gameAnalytics'
 import { openExternalUrl } from '@/utils/externalLinks'
@@ -24,7 +23,7 @@ import { parseHunt } from './huntActivity'
 import { useGameRunAnalytics } from './useGameRunAnalytics'
 import { useHuntApproaches } from './useHuntApproaches'
 
-const { radii, spacing } = DESIGN_TOKENS
+const { radii, spacing, touchTarget } = DESIGN_TOKENS
 type Verdict = 'idle' | 'correct' | 'incorrect'
 
 /** On-site observation, without scoring, timers, audio or local answer guessing. */
@@ -113,15 +112,16 @@ export default function GameHuntPage({ activity, source }: { activity: GameActiv
       <Body lang={activity.contentLocale}>{detail.prompt}</Body>
       {approach ? <View style={styles.approach} testID="game-hunt-approach">
         <Body testID="game-hunt-approach-coordinates">{t('gamesStatic:huntApproachCoordinates', {
-          latitude: formatNumber(approach.latitude, { maximumFractionDigits: 7, useGrouping: false }),
-          longitude: formatNumber(approach.longitude, { maximumFractionDigits: 7, useGrouping: false }),
+          latitude: approach.latitude.toFixed(6),
+          longitude: approach.longitude.toFixed(6),
         })}</Body>
         <ButtonGroup>
           <Button label={t('gamesStatic:huntApproachOpen')} onPress={openApproach} testID="game-hunt-approach-open" />
         </ButtonGroup>
       </View> : null}
       {!approach && approaches.ready && route ? <View style={styles.approach} testID="game-hunt-route">
-        <Body>{t('gamesStatic:huntRouteUnknown')}</Body>
+        {/* Отсутствие подхода утверждает только ответ сервера, а не сбой запроса. */}
+        {approaches.items ? <Body>{t('gamesStatic:huntRouteUnknown')}</Body> : null}
         <LinkPressable href={route.href as Href} style={styles.routeLink} accessibilityLabel={route.title
           ? t('gamesStatic:huntRouteNamed', { title: route.title })
           : t('gamesStatic:huntRoute')}>
@@ -161,6 +161,6 @@ const styles = StyleSheet.create({
   page: { gap: spacing.md },
   panel: { padding: spacing.md, gap: spacing.sm, borderWidth: 1, borderRadius: radii.lg },
   approach: { gap: spacing.xs },
-  routeLink: { alignSelf: 'flex-start' },
+  routeLink: { alignSelf: 'flex-start', minHeight: touchTarget.minHeight, justifyContent: 'center' },
   input: { borderWidth: 1, borderRadius: radii.md, padding: spacing.md, minHeight: 88, textAlignVertical: 'top' },
 })

@@ -49,7 +49,7 @@ const mockQuests: QuestMeta[] = [
     quest('krakow-dragon-kids', '7', 'Краков', 'PL', ['kids']),
     quest('krakow-history', '7', 'Краков', 'PL'),
     quest('warsaw-mermaid-kids', '8', 'Варшава', 'PL', ['kids']),
-    quest('minsk-center', '4', 'Минск', 'BY'),
+    { ...quest('minsk-center', '4', 'Минск', 'BY'), verifiedRoute: { distanceM: 1400, mode: 'walk', sourceKind: 'survey', checkedOn: '2026-12-23', scope: 'full_numbered_route', routeRevision: '7', stairs: true, steepSlope: null, stepFree: null } },
 ];
 const ids = () => mockContentProps.questsAll.map((q) => q.id);
 const conditions = () => (mockContentProps.conditions ? buildQuestCatalogConditions(mockContentProps.conditions) : []);
@@ -165,4 +165,21 @@ it('intersects dog and 90-minute walking controls with country and kids theme, a
         await waitFor(() => expect(ids()).toHaveLength(4));
         expect(mockContentProps.facetsActive).toBe(false);
     } finally { mockQuests.splice(0, mockQuests.length, ...original); }
+});
+
+// #4561: условие проверенного маршрута сужает выдачу города, а не снимает сам город.
+it('фильтр проверенного маршрута без совпадений оставляет город и объясняет пустую выдачу', async () => {
+    const screen = await render(<QuestsScreen />);
+    await waitFor(() => expect(mockContentProps.selectedCityId).toBe(ALL_QUESTS_ID));
+    await chooseKrakow(screen);
+    await waitFor(() => expect(ids()).toEqual(['krakow-dragon-kids', 'krakow-history']));
+
+    await fireEvent.press(screen.getByTestId('quests-route-stairs-no'));
+    await waitFor(() => expect(ids()).toEqual([]));
+    expect(mockContentProps.placeId).toBe('7');
+    expect(await AsyncStorage.getItem(STORAGE_SELECTED_CITY)).toBe('7');
+    expect(mockContentProps.facetsActive).toBe(true);
+
+    await fireEvent.press(screen.getByTestId('quests-route-stairs-no'));
+    await waitFor(() => expect(ids()).toEqual(['krakow-dragon-kids', 'krakow-history']));
 });

@@ -1,5 +1,6 @@
 import {normalizeAnchorId,isCanonicalAnchorId} from '@/utils/htmlUtils'
 import { buildArticleEditorNativeHtml } from '@/components/article/articleEditorNativeHtml'
+import { preserveArticleStructure } from '@/components/article/articleEditorQuillStructure'
 
 const { JSDOM } = require('jsdom')
 
@@ -73,6 +74,38 @@ describe('empty native anchors', () => {
       expect(root.querySelectorAll('#day-2')).toHaveLength(1)
       expect(root.textContent).toContain('Second day text')
     } finally { dom.window.close() }
+  })
+})
+
+// #4835: одна правка на телефоне не меняет строки, абзацы и якоря статьи. Обе
+// загрузки страницы (первая и `set-content`) и web-редактор дают одно и то же.
+describe('native article structure', () => {
+  it.each([
+    ['<p>A &amp; B</p><p>C<br>D</p>', '<p>A &amp; B</p><p>C<br>D!</p>'],
+    ['<p>a<br><br>b</p>', '<p>a<br><br>b!</p>'],
+    ['<p>a</p><br><h2>b</h2><p>x</p>', '<p>a</p><p><br></p><h2>b</h2><p>x!</p>'],
+    ['<h2><span id="day-1"><strong>Day 1</strong></span></h2><p>x</p>', '<h2><strong><span id="day-1">Day 1</span></strong></h2><p>x!</p>'],
+    ['<p><span id="d">One <strong>two</strong></span></p><p>x</p>', '<p><span id="d">One </span><strong>two</strong></p><p>x!</p>'],
+  ])('keeps lines and anchors after one edit: %s', async (html, saved) => {
+    const { dom, messages, send } = fixture('default', undefined, html)
+    const edited = () => {
+      dom.window.quill.insertText(dom.window.quill.getLength() - 1, '!', 'user')
+      return messages.filter((message: { type?: string }) => message.type === 'content-change').at(-1).html
+    }
+    try {
+      expect(edited()).toBe(saved)
+      send('document', { type: 'set-content', html })
+      expect(edited()).toBe(saved)
+      expect(dom.window.preserveArticleStructure(html)).toBe(preserveArticleStructure(html))
+    } finally { await Promise.resolve(); dom.window.close() }
+  })
+
+  it('shows the saved line break on screen and keeps code lines apart', async () => {
+    const { dom, root } = fixture('default', undefined, '<pre>l1<br>l2</pre>')
+    try {
+      expect(root.querySelectorAll('.ql-code-block')).toHaveLength(2)
+      expect(dom.window.document.documentElement.innerHTML).toContain('.ql-softbreak::after { content: "\\A"; white-space: pre; }')
+    } finally { await Promise.resolve(); dom.window.close() }
   })
 })
 

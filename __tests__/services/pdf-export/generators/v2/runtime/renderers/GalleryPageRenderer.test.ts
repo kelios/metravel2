@@ -170,6 +170,57 @@ describe('RuntimeGalleryRenderer', () => {
     expect(hidden.captionGridPageCount({ id: 1, name: 'Trip', gallery } as any)).toBeNull()
   })
 
+  const printedImageHeights = (html: string) =>
+    [...html.matchAll(/position: relative; width: 100%; height: ([0-9.]+)mm/g)].map((match) => Number(match[1]))
+
+  it.each([
+    ['24 фото на листе «Все»', 24, 'Кадр', 3],
+    ['6 фото с подписью в 500 знаков', 6, 'Подпись '.repeat(62), undefined],
+  ])('Polaroid делит лист, а не печатает его без фотографий: %s', (_name, count, caption, galleryColumns) => {
+    const gallery = Array.from({ length: count }, (_, index) => ({ url: `https://metravel.by/gallery/all-${index}.jpg`, caption }))
+    const renderer = makeRenderer(undefined, {
+      galleryLayout: 'polaroid', galleryPhotosPerPage: 0, galleryColumns, showCaptions: true, captionPosition: 'bottom', gallerySpacing: 'spacious',
+    })
+    const travel = { id: 1, name: 'Trip', gallery } as any
+    const pages = renderer.renderPages(travel, 5)
+    const heights = printedImageHeights(pages.join(''))
+
+    expect(pages.length).toBeGreaterThan(1)
+    expect(heights).toHaveLength(count)
+    expect(Math.min(...heights)).toBeGreaterThanOrEqual(36)
+    gallery.forEach(({ url }) => expect(pages.join('')).toContain(url))
+    expect(renderer.captionGridPageCount(travel)).toBe(pages.length)
+  })
+
+  it('порция воркера с переполненным листом Polaroid не прячет фото: лист остаётся выше A4 и делится планировщиком', () => {
+    const gallery = Array.from({ length: 6 }, (_, index) => ({ url: `https://metravel.by/gallery/w-${index}.jpg`, caption: 'x'.repeat(500) }))
+    const pages = makeRenderer(undefined, { galleryLayout: 'polaroid', galleryPhotosPerPage: 0, showCaptions: true, captionPosition: 'bottom' })
+      .renderPages({ id: 1, name: 'Trip', gallery } as any, 5, { startIndex: 0, totalPhotos: 6, captionPolicy: 'inline' })
+    expect(pages).toHaveLength(1)
+    expect(Math.min(...printedImageHeights(pages[0]))).toBeGreaterThanOrEqual(36)
+  })
+
+  it('длинная подпись не сжимает два landscape-фото в один узкий ряд', () => {
+    const caption = 'Длинная подпись автора о дороге вдоль озера и о том, что видно с берега. '.repeat(3).trim()
+    const page = renderPage(makeRenderer({ [URL1]: 1.5, [URL2]: 1.5 }), [{ url: URL1, caption }, { url: URL2, caption }])
+    expect(page).toContain('class="gallery-caption-full"')
+    expect(page.match(/gallery-justified-row/g)).toHaveLength(2)
+  })
+
+  it('оглавление считает те же страницы, что печатает галерея, и при позиции подписей none', () => {
+    const gallery = [0.62, 0.48, 0.7, 0.55, 0.8, 0.66].map((aspect, index) => ({
+      url: `https://metravel.by/gallery/none-${index}.jpg`, caption: 'Длинная подпись автора '.repeat(12), aspect,
+    }))
+    const renderer = makeRenderer(
+      Object.fromEntries(gallery.map(({ url, aspect }) => [url, aspect])),
+      { galleryLayout: 'grid', galleryPhotosPerPage: 0, showCaptions: true, captionPosition: 'none' },
+    )
+    const travel = { id: 1, name: 'Trip', gallery } as any
+    const pages = renderer.renderPages(travel, 4)
+    expect(pages.length).toBeGreaterThan(1)
+    expect(renderer.captionGridPageCount(travel)).toBe(pages.length)
+  })
+
   it('does not reflow collage while fitting Polaroid (#5405)', () => {
     const gallery = [URL1, URL2, 'https://metravel.by/gallery/photo-3.jpg', 'https://metravel.by/gallery/photo-4.jpg']
       .map((url) => ({ url, caption: 'Кадр' }))

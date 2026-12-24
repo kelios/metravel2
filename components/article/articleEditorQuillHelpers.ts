@@ -5,7 +5,7 @@ import type { ArticleEditorSelection } from './articleEditor.types'
 import { translate as i18nT } from '@/i18n'
 import { showToast } from '@/utils/toast'
 import { sanitizeArticleEditorHtml } from '@/utils/articleEditorSanitize'
-import { restoreInlineBreaks } from './articleEditorQuillStructure'
+import { keepAnchorIdsOnSpans, preserveArticleStructure, restoreInlineBreaks } from './articleEditorQuillStructure'
 
 const generatedImageAlts = new WeakMap<HTMLImageElement, string>()
 
@@ -27,20 +27,22 @@ export const clearGeneratedImageAlt = (image: HTMLImageElement): void => {
   generatedImageAlts.delete(image)
 }
 
-// Export the editor DOM without its presentation-only image labels. Quill
-// callbacks, toolbar helpers and HTML/manual-save reads share this boundary.
+// Export the editor DOM without its presentation-only image labels and with
+// anchor ids where the article allowlist keeps them. Quill callbacks, toolbar
+// helpers and HTML/manual-save reads share this boundary.
 export const serializeQuillContent = (root: HTMLElement | null | undefined): string => {
   if (!root) return ''
   const html = restoreInlineBreaks(String(root.innerHTML ?? ''))
   if (typeof root.querySelectorAll !== 'function') return html
   const images = Array.from(root.querySelectorAll<HTMLImageElement>('img'))
   const generated = images.map(hasGeneratedImageAlt)
-  if (!generated.includes(true)) return html
+  if (!generated.includes(true) && root.querySelectorAll('[id]').length === 0) return html
   const clone = root.cloneNode(true) as HTMLElement
   const cloneImages = clone.querySelectorAll('img')
   generated.forEach((isGenerated, index) => {
     if (isGenerated) cloneImages[index]?.removeAttribute('alt')
   })
+  keepAnchorIdsOnSpans(clone)
   return restoreInlineBreaks(clone.innerHTML)
 }
 
@@ -376,7 +378,7 @@ export const ensureQuillContent = ({
 
   try {
     editor.setText?.('', 'silent')
-    editor.clipboard?.dangerouslyPasteHTML?.(0, nextHtml, 'silent')
+    editor.clipboard?.dangerouslyPasteHTML?.(0, preserveArticleStructure(nextHtml), 'silent')
     editor.setSelection?.(0, 0, 'silent')
   } catch {
     // noop

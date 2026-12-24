@@ -9,7 +9,7 @@ const mockScrollTo=jest.fn()
 const mockFullscreen=jest.fn((_props:unknown)=>null)
 const mockImageProps=jest.fn()
 jest.mock('expo-clipboard',()=>({setStringAsync:jest.fn(()=>Promise.resolve(true))}))
-jest.mock('@expo/vector-icons/Feather',()=>({__esModule:true,default:()=>null}))
+jest.mock('@expo/vector-icons/Feather',()=>({__esModule:true,default:({name}:{name:string})=><i data-icon={name}/>}))
 jest.mock('@/components/travel/Slider.web',()=>{
   const React=require('react')
   return {__esModule:true,default:React.forwardRef((props:any,ref:React.Ref<SliderRef>)=>{
@@ -114,6 +114,17 @@ it('keeps the counter lane clear on a narrow article by using icon-only gallery 
   const link = screen.getByRole('button', { name: 'Копировать ссылку на выбранное фото' })
   expect(link.textContent).not.toContain('Ссылка на фото')
   expect(link.style.minWidth).toBe('44px')
+})
+
+it('shows the copy result on the icon-only button', async () => {
+  render(<TravelHeroInteractiveSlider {...props} isMobile />)
+  const link = screen.getByRole('button', { name: 'Копировать ссылку на выбранное фото' })
+  expect(link.querySelector('[data-icon="link"]')).toBeTruthy()
+  fireEvent.click(link)
+  await waitFor(() => expect(link.querySelector('[data-icon="check"]')).toBeTruthy())
+  ;(Clipboard.setStringAsync as jest.Mock).mockRejectedValueOnce(new Error('denied'))
+  fireEvent.click(link)
+  await waitFor(() => expect(link.querySelector('[data-icon="alert-circle"]')).toBeTruthy())
 })
 
 it('keeps gallery control labels beside the counter on a wide article', () => {

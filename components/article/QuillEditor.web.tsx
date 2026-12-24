@@ -264,6 +264,11 @@ export const ARTICLE_EDITOR_QUILL_WEB_CSS = `
 [data-editor-chrome="article-editor"] .ql-editor blockquote {
   margin: 0 0 16px;
 }
+/* The soft-break embed is an empty span: without this the two lines read as one. */
+[data-editor-chrome="article-editor"] .ql-editor .ql-softbreak::after {
+  content: "\\A";
+  white-space: pre;
+}
 [data-editor-chrome="article-editor"] .ql-editor p:empty {
   min-height: 1.5em;
 }
@@ -418,8 +423,6 @@ const loadQuill = () => {
 
   return quillLoadPromise
 }
-
-
 
 const QUILL_PICKER_ACCESSIBLE_NAMES: Record<string, string> = {
   'ql-font': 'Font',
@@ -673,9 +676,11 @@ const QuillEditorWeb = forwardRef(function QuillEditorWeb(props: Props, ref: any
     const quill = quillRef.current
     if (!quill) return
     const raw = typeof value === 'string' ? value : ''
+    // The parent echoes serialized HTML (`<br>`, not the internal soft-break span)
+    // on every keystroke: compare before parsing the whole article again.
+    if (raw === lastHtmlRef.current || raw === lastContentRef.current) return
     const next = preserveArticleStructure(raw)
-    // The parent echoes serialized HTML (`<br>`, not the internal soft-break span).
-    if (next === lastHtmlRef.current || raw === lastHtmlRef.current || raw === lastContentRef.current) return
+    if (next === lastHtmlRef.current) return
 
     isApplyingValueRef.current = true
     try {

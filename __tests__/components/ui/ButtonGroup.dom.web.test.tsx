@@ -81,6 +81,24 @@ it('keeps a wrapped link off min-content: groupLabel does not change the web bra
   }
 })
 
+it('keeps the min-content bound for a button wrapper that does not name its label', () => {
+  const Wrapped = ({ style }: { style?: unknown }) =>
+    createElement(Button, { label: 'Спросить про этот маршрут', style })
+  const host = document.createElement('div')
+  host.innerHTML = renderToStaticMarkup(
+    createElement(
+      ButtonGroup,
+      null,
+      createElement(Wrapped),
+      createElement(Button, { label: 'Создать авторский маршрут' }),
+      createElement(Button, { label: 'Организовать поездку по маршруту' }),
+    ),
+  )
+  const buttons = [...host.querySelectorAll<HTMLElement>('[role="button"]')]
+  expect(buttons).toHaveLength(3)
+  for (const button of buttons) expect(cssValue(button, 'min-width')).toBe('min-content')
+})
+
 it('leaves buttons sized by their label alone', () => {
   for (const button of renderGroup({ fill: false })) {
     expect(cssValue(button, 'min-width')).not.toBe('min-content')

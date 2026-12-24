@@ -30,25 +30,21 @@ const runTsc = (args) => spawnSync(process.execPath, [tscBin, ...args], {
   env: process.env,
 })
 
-const hideGeneratedTypes = () => {
-  if (!fs.existsSync(routerTypes)) return null
-  const hidden = `${routerTypes}.5413-aside`
-  fs.renameSync(routerTypes, hidden)
-  return hidden
-}
-
-const restoreGeneratedTypes = (hidden) => {
-  if (!hidden) return
-  if (fs.existsSync(routerTypes)) fs.rmSync(routerTypes)
-  fs.renameSync(hidden, routerTypes)
-}
+// The checkout is left as it was found. A leftover declaration goes stale with
+// the next new route, and the plain `typecheck` guard then rejects that route.
+const originalTypes = fs.existsSync(routerTypes) ? fs.readFileSync(routerTypes) : null
+// Ctrl-C reaches `tsc` as well; without a handler Node would exit before restoring.
+for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => process.exit(1))
+process.on('exit', () => {
+  if (originalTypes) fs.writeFileSync(routerTypes, originalTypes)
+  else fs.rmSync(routerTypes, { force: true })
+})
 
 process.env.EXPO_ROUTER_APP_ROOT = path.join(root, 'app')
 
-const hidden = hideGeneratedTypes()
+fs.rmSync(routerTypes, { force: true })
 const withoutTypes = runTsc(['--noEmit', '--pretty', 'false'])
 if (withoutTypes.status !== 0) {
-  restoreGeneratedTypes(hidden)
   process.stderr.write(withoutTypes.stdout || '')
   process.stderr.write(withoutTypes.stderr || '')
   fail('tsc without generated route types failed')
@@ -82,5 +78,4 @@ if (rejected.status === 0 || !rejectedOutput.includes('TS2322') || !rejectedOutp
   fail(`the legacy anchor assignment in ${fixtureName} must stay a TS2322`)
 }
 
-if (hidden) fs.rmSync(hidden, { force: true })
 process.stdout.write('typecheck-typed-routes: clean checkout and generated routes agree; legacy anchor href is rejected\n')

@@ -1,7 +1,7 @@
 import type { TravelForBook } from '@/types/pdf-export'
 import type { GalleryLayout } from '@/types/pdf-gallery'
 import {pickBestRowPartition} from './justifiedGalleryPartition'
-import {fitPolaroidImageHeightMm, polaroidCaptionBlockMm} from './polaroidPrintFit'
+import {fitPolaroidImageHeightMm, polaroidCaptionBlockMm, polaroidSheetFits} from './polaroidPrintFit'
 import {
   gridCaptionTextMm,
   layoutReadableCaptionPage,
@@ -41,7 +41,7 @@ export interface RuntimeGalleryPortionContext {
 export class RuntimeGalleryRenderer {
   private imageAspects: Map<string, number> = new Map()
   private portionContext?: RuntimeGalleryPortionContext
-  private captionGridExpanded = false
+  private galleryPagesSplit = false
 
   constructor(private ctx: RuntimeRenderContext) {}
 
@@ -99,12 +99,15 @@ export class RuntimeGalleryRenderer {
       layout,
       showCaptions,
       photosPerPage,
+      configuredColumns,
+      twoPerPageLayout,
       contentWidthMm,
       contentHeightMm: availableContentHeightMm,
       gapMm,
     })
 
-    this.captionGridExpanded = plans.some((plan) => plan.fullCaptions)
+    this.galleryPagesSplit = plans.length !== Math.ceil(photos.length / Math.max(1, photosPerPage))
+      || plans.some((plan) => plan.fullCaptions)
     const totalPhotos = portionContext?.totalPhotos ?? photos.length
     const useFramedGrid = layout === 'collage' || layout === 'polaroid'
 
@@ -393,6 +396,21 @@ export class RuntimeGalleryRenderer {
     ">${escapeHtml(caption)}</figcaption>`
   }
 
+  private resolveFramedColumns(params: {
+    photoCount: number
+    layout: GalleryLayout
+    configuredColumns?: number
+    twoPerPageLayout: string
+    photosPerPage: number
+  }): number {
+    const { photoCount, layout, configuredColumns, twoPerPageLayout, photosPerPage } = params
+    if (configuredColumns) return Math.max(1, Math.min(4, configuredColumns))
+    if (layout === 'collage') return photoCount <= 1 ? 1 : 3
+    if (photoCount === 1) return 1
+    if (photoCount === 2) return photosPerPage === 2 && twoPerPageLayout === 'vertical' ? 1 : 2
+    return Math.min(2, calculateOptimalColumns(photoCount, layout))
+  }
+
   /** Прежняя фиксированная сетка — для стилизованных пресетов collage и polaroid */
   private renderFramedGridBody(params: {
     pagePhotos: GalleryPagePhoto[]
@@ -420,20 +438,10 @@ export class RuntimeGalleryRenderer {
     } = params
     const { colors } = this.ctx.theme
 
-    const defaultColumns = calculateOptimalColumns(pagePhotos.length, layout)
     const isTwoPerPage = photosPerPage === 2 && pagePhotos.length === 2
-    const printDefaultColumns = layout === 'collage'
-      ? pagePhotos.length <= 1 ? 1 : 3
-      : pagePhotos.length === 1
-        ? 1
-        : isTwoPerPage && twoPerPageLayout === 'vertical'
-          ? 1
-          : pagePhotos.length === 2
-            ? 2
-            : Math.min(2, defaultColumns)
-    const columns = configuredColumns
-      ? Math.max(1, Math.min(4, configuredColumns))
-      : printDefaultColumns
+    const columns = this.resolveFramedColumns({
+      photoCount: pagePhotos.length, layout, configuredColumns, twoPerPageLayout, photosPerPage,
+    })
     const estimatedRows = Math.max(1, Math.ceil(pagePhotos.length / Math.max(columns, 1)))
     const maxCardHeightMm = Math.max(
       72,
@@ -599,6 +607,8 @@ export class RuntimeGalleryRenderer {
     layout: GalleryLayout
     showCaptions: boolean
     photosPerPage: number
+    configuredColumns?: number
+    twoPerPageLayout: string
     contentWidthMm: number
     contentHeightMm: number
     gapMm: number
@@ -612,6 +622,10 @@ export class RuntimeGalleryRenderer {
     // A canonical segment is already one planned page. Splitting it again makes
     // the renderer disagree with the planner (#5404 stays on the full gallery).
     if (this.portionContext) return legacy
+    if (input.layout === 'polaroid') {
+      return chunks.flatMap((chunk) => this.splitPolaroidSheets(chunk, input))
+        .map((sheet) => ({ photos: sheet, fullCaptions: false }))
+    }
     if (input.layout !== 'grid' || !input.showCaptions || !input.photos.some((photo) => photo.caption?.trim())) {
       return legacy
     }
@@ -630,15 +644,50 @@ export class RuntimeGalleryRenderer {
     return expanded ? plans : legacy
   }
 
-  /** Page count for the TOC when a caption-bearing grid no longer matches the legacy chunking. */
+  /** «Все» фото или длинные подписи не помещаются на один лист — лист делится, ни одно фото не теряется. */
+  private splitPolaroidSheets(photos: GalleryPagePhoto[], input: {
+    showCaptions: boolean
+    photosPerPage: number
+    configuredColumns?: number
+    twoPerPageLayout: string
+    contentWidthMm: number
+    contentHeightMm: number
+    gapMm: number
+  }): GalleryPagePhoto[][] {
+    const { contentWidthMm, contentHeightMm, gapMm } = input
+    const fits = (sheet: GalleryPagePhoto[]) => {
+      const columns = this.resolveFramedColumns({ ...input, layout: 'polaroid', photoCount: sheet.length })
+      const captions = sheet.map((photo) => (input.showCaptions && photo.caption) || '')
+      return polaroidSheetFits({
+        rows: Math.ceil(sheet.length / columns),
+        columns,
+        availableContentHeightMm: contentHeightMm,
+        contentWidthMm,
+        gapMm,
+        captionMm: polaroidCaptionBlockMm(captions, (contentWidthMm - gapMm * (columns - 1)) / columns),
+      })
+    }
+    const sheets: GalleryPagePhoto[][] = []
+    for (let start = 0; start < photos.length;) {
+      let end = photos.length
+      while (end > start + 1 && !fits(photos.slice(start, end))) end -= 1
+      sheets.push(photos.slice(start, end))
+      start = end
+    }
+    return sheets
+  }
+
+  /** Page count for the TOC when captions or Polaroid sheets no longer match the legacy chunking. */
   captionGridPageCount(travel: TravelForBook): number | null {
-    const settings = this.ctx.settings
-    const layout = settings?.galleryLayout || 'grid'
-    if (layout !== 'grid' || settings?.showCaptions === false || settings?.captionPosition === 'none') return null
-    const captioned = (travel.gallery || []).some((item) => typeof item !== 'string' && !!item?.caption?.trim())
-    if (!captioned) return null
+    const layout = this.ctx.settings?.galleryLayout || 'grid'
+    if (layout !== 'grid' && layout !== 'polaroid') return null
+    if (layout === 'grid') {
+      // Position 'none' is not a skip: the page renderer still prints these captions.
+      const captioned = (travel.gallery || []).some((item) => typeof item !== 'string' && !!item?.caption?.trim())
+      if (!captioned || this.ctx.settings?.showCaptions === false) return null
+    }
     const pages = this.renderPages(travel, 1)
-    return this.captionGridExpanded ? pages.length : null
+    return this.galleryPagesSplit ? pages.length : null
   }
 
   private parseMm(value: string | undefined, fallback: number): number {

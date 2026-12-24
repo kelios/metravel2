@@ -177,12 +177,13 @@ describe('ui/ButtonGroup', () => {
         paddingRight: 8,
       })
       expect(registered.flexBasis).toBeGreaterThan(BUTTON_MIN_TARGET)
-      // Ссылка без пропа `label` (баннер /about): `groupLabel` web не меняет.
-      // min-content равен всей фразе, поэтому нижняя граница остаётся 0.
-      expect(buttonGroupItemStyle({}, 2, false)).toEqual({
+      // Обёртка над `ui/Button` без подписи: нижнюю границу держит браузер, иначе
+      // соседи с `label` сжимают её до пола касания.
+      expect(buttonGroupItemStyle({}, 3, false)).toEqual({
         flexBasis: BUTTON_MIN_TARGET,
-        minWidth: 0,
+        minWidth: 'min-content',
       })
+      // Ссылка баннера /about с `groupLabel`: min-content равен всей фразе, граница — 0.
       expect(buttonGroupItemStyle({ groupLabel: 'Смотреть маршруты', groupFontSize: 15 }, 2, false)).toEqual({
         flexBasis: BUTTON_MIN_TARGET,
         minWidth: 0,

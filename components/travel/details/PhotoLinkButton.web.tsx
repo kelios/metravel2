@@ -42,7 +42,7 @@ export default function PhotoLinkButton({ href, compact = false }: { href: strin
       minHeight:44, minWidth:44, padding: compact ? 0 : '0 10px', borderRadius:DESIGN_TOKENS.radii.md,
       background:colors.overlay, color:colors.textOnDark, border:'none', cursor:'pointer',
       fontSize:14, fontWeight:600 }}>
-    <Feather name="link" size={16} color={colors.textOnDark} aria-hidden />
+    <Feather name={compact && status ? (status === 'copied' ? 'check' : 'alert-circle') : 'link'} size={16} color={colors.textOnDark} aria-hidden />
     <span role="status" style={compact ? visuallyHidden : undefined}>{feedback ?? (compact ? '' : t('travel:photoGallery.link'))}</span>
   </button>
 }

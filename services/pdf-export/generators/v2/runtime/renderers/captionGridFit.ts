@@ -80,14 +80,12 @@ export function packReadableCaptionRows<T extends CaptionGridPhoto>(
   return rows
 }
 
-export function layoutReadableCaptionPage<T extends CaptionGridPhoto>(
-  photos: readonly T[],
+function fitReadableRows<T extends CaptionGridPhoto>(
+  rows: T[][],
   contentWidthMm: number,
   contentHeightMm: number,
   gapMm: number,
 ): ReadableCaptionLayout<T> | null {
-  if (!photos.length) return { rows: [], rowHeights: [] }
-  const rows = packReadableCaptionRows(photos, contentWidthMm, gapMm)
   const limits = rows.map((row) => ({
     row,
     min: heightMin(row),
@@ -107,6 +105,28 @@ export function layoutReadableCaptionPage<T extends CaptionGridPhoto>(
   const heights = at(low)
   if (stackMm(rows, heights, gapMm) > contentHeightMm + 0.35) return null
   return { rows, rowHeights: heights }
+}
+
+function photoAreaMm2<T extends CaptionGridPhoto>({ rows, rowHeights }: ReadableCaptionLayout<T>): number {
+  return rows.reduce((sum, row, index) => sum + aspectSum(row) * rowHeights[index] ** 2, 0)
+}
+
+export function layoutReadableCaptionPage<T extends CaptionGridPhoto>(
+  photos: readonly T[],
+  contentWidthMm: number,
+  contentHeightMm: number,
+  gapMm: number,
+): ReadableCaptionLayout<T> | null {
+  if (!photos.length) return { rows: [], rowHeights: [] }
+  const packed = fitReadableRows(packReadableCaptionRows(photos, contentWidthMm, gapMm), contentWidthMm, contentHeightMm, gapMm)
+  // The densest rows are not always the best ones: two landscape photos in one
+  // row leave most of the page empty. Keep the stock rows when they print larger.
+  const stockRows = pickBestRowPartition([...photos], contentWidthMm, contentHeightMm, gapMm, true, FIXED_CAPTION_MM).rows
+  const stock = stockRows.every((row) => heightMax(row, contentWidthMm, gapMm) + 0.05 >= heightMin(row))
+    ? fitReadableRows(stockRows, contentWidthMm, contentHeightMm, gapMm)
+    : null
+  if (!packed || !stock) return packed ?? stock
+  return photoAreaMm2(stock) > photoAreaMm2(packed) ? stock : packed
 }
 
 export function splitReadableCaptionPages<T extends CaptionGridPhoto>(

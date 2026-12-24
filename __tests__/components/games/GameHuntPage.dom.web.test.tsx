@@ -127,6 +127,7 @@ it('links the related quest when the verified approach list is empty and never a
   fireEvent.click(screen.getByText('gamesStatic:huntStart'))
   expect(await screen.findByTestId('game-hunt-route')).toBeTruthy()
   expect(screen.getByTestId('game-hunt-route').textContent).toContain('Коложская')
+  expect(screen.getByText('gamesStatic:huntRouteUnknown')).toBeTruthy()
   expect(screen.queryByTestId('game-hunt-approach')).toBeNull()
   expect(mockApproaches).toHaveBeenCalledWith('hunt-grodno-kolozha', expect.any(String), expect.any(AbortSignal))
   expect(geolocation).not.toHaveBeenCalled()
@@ -146,12 +147,21 @@ it('shows only the verified exterior point for that detail and opens a pin, not 
   }))
   fireEvent.click(screen.getByText('gamesStatic:huntStart'))
   const coordinates = await screen.findByTestId('game-hunt-approach-coordinates')
-  expect(coordinates.textContent).toMatch(/50[,.]11/)
-  expect(coordinates.textContent).toMatch(/20[,.]12/)
+  // Точка в дроби — на любом языке: пару копируют в карты, запятая сделала бы её нечитаемой.
+  expect(coordinates.textContent).toContain('50.110000 20.120000')
   expect(screen.queryByTestId('game-hunt-route')).toBeNull()
   fireEvent.click(screen.getByTestId('game-hunt-approach-open'))
   expect(mockOpenExternal).toHaveBeenCalledWith(expect.stringContaining('50.11'), { allowedProtocols: ['http:', 'https:'] })
   expect(String(mockOpenExternal.mock.calls[0][0])).toContain('20.12')
   expect(String(mockOpenExternal.mock.calls[0][0])).not.toMatch(/yandexnavi|geo:|navigate=yes/)
   expect(geolocation).not.toHaveBeenCalled()
+})
+
+it('does not claim that the approach is missing when the request for it failed', async () => {
+  const { render, screen, fireEvent } = testDom
+  mockApproaches.mockRejectedValue(new Error('offline'))
+  render(createElement(GameHuntPage, { activity: { ...activity, bindings: [routeBinding] }, source: 'direct' }))
+  fireEvent.click(screen.getByText('gamesStatic:huntStart'))
+  expect((await screen.findByTestId('game-hunt-route')).textContent).toContain('Коложская')
+  expect(screen.queryByText('gamesStatic:huntRouteUnknown')).toBeNull()
 })

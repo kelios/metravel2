@@ -7,7 +7,7 @@
  * через `route.onLeave`, а «Искать в этой области» — фильтр на месте поверх
  * среза, которым владеет URL, — на странице города не предлагается.
  */
-import { act, render, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform, Text } from 'react-native';
 import type { ComponentProps, ReactElement } from 'react';
@@ -36,7 +36,8 @@ jest.mock('@/hooks/useQuestsApi', () => {
         points: 3, durationMin: 60, difficulty: 'easy', ratingAvg: null, ratingCount: 0,
         completionsCount: 0, viewsCount: 0, isCompletedByMe: false, firstCompleter: null,
     });
-    const quests = [quest('minsk-a', '4', 'Минск'), quest('minsk-b', '4', 'Минск'), quest('grodno-a', '5', 'Гродно')];
+    const quests = [quest('minsk-a', '4', 'Минск'), quest('minsk-b', '4', 'Минск'),
+        { ...quest('grodno-a', '5', 'Гродно'), verifiedRoute: { distanceM: 1400, mode: 'walk', sourceKind: 'survey', checkedOn: '2026-12-23', scope: 'full_numbered_route', routeRevision: '7', stairs: true, steepSlope: null, stepFree: null } }];
     return { useQuestsList: () => ({ quests, loading: false, failed: false }) };
 });
 jest.mock('@/hooks/useResponsive', () => ({
@@ -90,4 +91,17 @@ it('does not offer the in-place map-area search over the URL-owned slice', async
 
     expect(mapSectionProps().showMapAreaSearch).toBe(false);
     expect(route.onLeave).not.toHaveBeenCalled();
+});
+
+// #4561: на странице города сайдбар тот же; фильтр не должен уводить со страницы.
+it('keeps the city page when no quest matches the verified-route filter', async () => {
+    const onLeave = jest.fn();
+    const route: QuestsCatalogRoute = { selectionId: '4', onLeave, seo: null };
+    const { getByTestId } = await render(<QuestsScreen route={route} />);
+    await waitFor(() => expect(ids(mockContentProps.questsAll)).toEqual(['minsk-a', 'minsk-b']));
+
+    await fireEvent.press(await waitFor(() => getByTestId('quests-route-stairs-no')));
+    await waitFor(() => expect(mockContentProps.questsAll).toEqual([]));
+    expect(mockContentProps.selectedCityId).toBe('4');
+    expect(onLeave).not.toHaveBeenCalled();
 });

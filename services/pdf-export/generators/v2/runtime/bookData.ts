@@ -116,12 +116,7 @@ export function buildTravelMeta(params: {
           )
       )
     )
-    const countedGalleryPages = hasGallery ? countGalleryPages?.(travel) : null
-    const galleryPageCount = !hasGallery
-      ? 0
-      : countedGalleryPages == null || countedGalleryPages === legacyGalleryPages
-        ? legacyGalleryPages
-        : countedGalleryPages
+    const galleryPageCount = hasGallery ? countGalleryPages?.(travel) ?? legacyGalleryPages : 0
     const hasMap = Boolean(settings.includeMap && locations.length);
     return { travel, locations, hasGallery, hasMap, galleryPageCount };
   });

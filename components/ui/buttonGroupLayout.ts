@@ -146,11 +146,13 @@ export function buttonGroupItemStyle(
   const padding = compactPadding ? { paddingLeft: paddingHorizontal, paddingRight: paddingHorizontal } : null;
   if (Platform.OS === 'web') {
     // `DimensionValue` ключевого слова не знает; react-native-web отдаёт его в CSS как есть.
-    // Без подписи (ссылки баннера /about) `min-content` равен всей фразе и на ряде
+    // Ссылка с `groupLabel` (баннер /about): `min-content` равен всей фразе, и на ряде
     // 242 px пара встаёт в два ряда по 240. Ноль отдаёт ширину доле ряда, текст переносится.
+    // Обёртка без подписи — та же `ui/Button` внутри (`TravelStatusButton`, «Позвать друга»):
+    // с нулём соседи с `label` сжимали её до 44 px и слово рвалось.
     return {
       flexBasis: twoLineBasis,
-      minWidth: (label ? 'min-content' : 0) as unknown as number,
+      minWidth: (wrappedLabel ? 0 : 'min-content') as unknown as number,
       ...padding,
     };
   }
