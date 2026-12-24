@@ -128,7 +128,6 @@ export const homeGenerated1 = {
   "components.home.HomeHeroSearchBar.nayti_marshruty_2aac9702": "Find routes",
   "components.home.HomeHeroSearchBar.poisk_marshrutov_ee35e283": "Search routes",
   "components.home.HomeInspirationSection.ne_udalos_zagruzit_podborku_520d6c7c": "Failed to load collection",
-  "components.home.HomeInspirationSection.obnovlyaem_95ce25b5": "We are updating...",
   "components.home.HomeInspirationSection.otkryt_katalog_2dac5825": "Open catalog",
   "components.home.HomeInspirationSection.otkryt_katalog_marshrutov_bez_etoy_podborki_fdd3388b": "Open the catalog of routes without this selection",
   "components.home.HomeInspirationSection.otkryt_katalog_marshrutov_dlya_sektsii_value_43809a8e": "Open the route directory for the section “{{value1}}”",

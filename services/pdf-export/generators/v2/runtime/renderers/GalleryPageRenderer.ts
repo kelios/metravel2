@@ -609,6 +609,9 @@ export class RuntimeGalleryRenderer {
       chunks.push(input.photos.slice(start, start + pageSize))
     }
     const legacy = chunks.map((pagePhotos) => ({ photos: pagePhotos, fullCaptions: false }))
+    // A canonical segment is already one planned page. Splitting it again makes
+    // the renderer disagree with the planner (#5404 stays on the full gallery).
+    if (this.portionContext) return legacy
     if (input.layout !== 'grid' || !input.showCaptions || !input.photos.some((photo) => photo.caption?.trim())) {
       return legacy
     }

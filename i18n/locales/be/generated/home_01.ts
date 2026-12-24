@@ -128,7 +128,6 @@ export const homeGenerated1 = {
   "components.home.HomeHeroSearchBar.nayti_marshruty_2aac9702": "Знайсці маршруты",
   "components.home.HomeHeroSearchBar.poisk_marshrutov_ee35e283": "Пошук маршрутаў",
   "components.home.HomeInspirationSection.ne_udalos_zagruzit_podborku_520d6c7c": "Не атрымалася загрузіць падборку",
-  "components.home.HomeInspirationSection.obnovlyaem_95ce25b5": "Абнаўляем...",
   "components.home.HomeInspirationSection.otkryt_katalog_2dac5825": "Адкрыць каталог",
   "components.home.HomeInspirationSection.otkryt_katalog_marshrutov_bez_etoy_podborki_fdd3388b": "Адкрыць каталог маршрутаў без гэтай падборкі",
   "components.home.HomeInspirationSection.otkryt_katalog_marshrutov_dlya_sektsii_value_43809a8e": "Адкрыць каталог маршрутаў для секцыі «{{value1}}»",

@@ -128,7 +128,6 @@ export const homeGenerated1 = {
   "components.home.HomeHeroSearchBar.nayti_marshruty_2aac9702": "Znajdź trasy",
   "components.home.HomeHeroSearchBar.poisk_marshrutov_ee35e283": "Szukaj tras",
   "components.home.HomeInspirationSection.ne_udalos_zagruzit_podborku_520d6c7c": "Nie udało się załadować kolekcji",
-  "components.home.HomeInspirationSection.obnovlyaem_95ce25b5": "Aktualizujemy...",
   "components.home.HomeInspirationSection.otkryt_katalog_2dac5825": "Otwórz katalog",
   "components.home.HomeInspirationSection.otkryt_katalog_marshrutov_bez_etoy_podborki_fdd3388b": "Otwórz katalog tras bez tego wyboru",
   "components.home.HomeInspirationSection.otkryt_katalog_marshrutov_dlya_sektsii_value_43809a8e": "Otwórz katalog tras dla odcinka „{{value1}}”",

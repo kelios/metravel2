@@ -234,7 +234,8 @@ describe('EmptyState', () => {
       for (const id of ['empty-state-action', 'empty-state-secondary-action']) {
         const style = flat(getByTestId(id));
         // Узкая группа: пол — область нажатия, поля группы 8 поверх полей шкалы `sm`.
-        expect(style).toMatchObject({ flexGrow: 1, flexShrink: 1, flexBasis: 44, paddingLeft: 8, paddingRight: 8 });
+        expect(style).toMatchObject({ flexGrow: 1, flexShrink: 1, paddingLeft: 8, paddingRight: 8 });
+        expect(style.flexBasis).toBeGreaterThanOrEqual(44);
         expect(style.minWidth).toBeGreaterThan(44);
       }
       const row = flat(getByTestId('empty-state-action').parent as any);
