@@ -226,8 +226,8 @@ export const queryKeys = {
     ['strava', 'activity', userId, activityId] as const,
   // Адвент-календарь (#2867, #2868): конфиг публичный, прогресс и итоги — личные.
   adventCampaign: (year: number) => ['advent', 'campaign', year] as const,
-  adventProgress: (userId: string | null) => ['advent', 'progress', userId] as const,
-  adventYearInReview: (userId: string | null, year: number) => ['advent', 'year-in-review', userId, year] as const,
+  adventProgress: (userId: string | null, timeZone: string | null, sessionKey: string | null, localDay: string) => ['advent', 'progress', userId, timeZone, sessionKey, localDay] as const,
+  adventYearInReview: (userId: string | null, year: number, timeZone: string | null, sessionKey: string | null, localDay: string) => ['advent', 'year-in-review', userId, year, timeZone, sessionKey, localDay] as const,
   achievementsBadgesAll: () => ['achievements', 'badges'] as const,
   achievementsBadges: (locale: string) => ['achievements', 'badges', locale] as const,
   achievementsMeAll: (userId: string | null) => ['achievements', 'me', userId] as const,

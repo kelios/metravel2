@@ -14,12 +14,15 @@ import {
 } from '@/api/advent'
 import { queryKeys } from '@/api/queryKeys'
 import { readRetryTwice } from '@/utils/queryRetryPolicy'
-import { ADVENT_CAMPAIGN_YEAR, getAdventNow, toLocalIsoDate } from '@/constants/advent'
+import { ADVENT_CAMPAIGN_YEAR } from '@/constants/advent'
 import { useQueryOwner } from '@/hooks/useQueryOwner'
 import { ADVENT_GUEST_OWNER, useAdventProgressStore } from '@/stores/adventProgressStore'
 import type { AdventCampaignConfig, AdventProgressSnapshot } from '@/types/advent'
 import type { AdventProgressMaps } from '@/utils/advent/adventCalendar'
 import { alignServerOwnedTasks, hasUnsyncedAdventProgress } from '@/utils/advent/adventProgressMerge'
+import { isCurrentAdventClock } from '@/utils/advent/adventTimezone'
+import { getCatalogMatchScopeKey } from '@/utils/catalogMatchScope'
+import { useAdventSessionKey, useAdventClock } from '@/hooks/useAdventTimeZone'
 
 /**
  * Серверный конфиг кампании, если бэкенд его отдаёт и он проходит проверку;
@@ -37,12 +40,12 @@ export function useAdventCampaignQuery(enabled = true): AdventCampaignConfig | n
   return useMemo(() => normalizeAdventCampaign(data, ADVENT_CAMPAIGN_YEAR), [data])
 }
 
-export function useAdventProgressQuery(enabled: boolean) {
+export function useAdventProgressQuery(enabled: boolean, timeZone: string | null, sessionKey: string | null, localDay: string) {
   const owner = useQueryOwner()
   return useQuery<AdventProgressSnapshot>({
-    queryKey: queryKeys.adventProgress(owner),
-    queryFn: ({ signal }) => fetchAdventProgress(signal),
-    enabled: enabled && owner !== null,
+    queryKey: queryKeys.adventProgress(owner, timeZone, sessionKey, localDay),
+    queryFn: ({ signal }) => fetchAdventProgress(signal, timeZone, sessionKey, localDay),
+    enabled: enabled && owner !== null && sessionKey !== null,
     // Таб остаётся смонтированным. Даже быстрый возврат из редактора должен
     // перечитать серверный зачёт, когда запрос снова включится по фокусу.
     staleTime: 0,
@@ -97,20 +100,29 @@ export function useAdventServerSync(params: {
   const queryClient = useQueryClient()
   const owner = useQueryOwner()
   const isAccount = enabled && !!ownerKey && ownerKey !== ADVENT_GUEST_OWNER
-  const query = useAdventProgressQuery(isAccount && params.isFocused)
+  const sessionKey = useAdventSessionKey()
+  const canSync = isAccount && owner !== null && ownerKey === `u${owner}` && sessionKey !== null
+  const { timeZone, localDay } = useAdventClock(canSync && params.isFocused)
+  const clockFresh = isCurrentAdventClock(timeZone, localDay) && sessionKey === getCatalogMatchScopeKey()
+  const query = useAdventProgressQuery(canSync && params.isFocused, timeZone, sessionKey, localDay)
   const mergeOwner = useAdventProgressStore((state) => state.mergeOwner)
-  const [creditedDays, setCreditedDays] = useState<ReadonlySet<number>>(EMPTY_DAYS)
+  const creditedScope = JSON.stringify([ownerKey, sessionKey, timeZone, localDay])
+  const [credited, setCredited] = useState<{ scope: string; days: ReadonlySet<number> }>({ scope: creditedScope, days: EMPTY_DAYS })
   const attemptedSignature = useRef<string | null>(null)
   const localRef = useRef(rawLocalProgress)
   localRef.current = rawLocalProgress
 
   const mutation = useMutation({
     // Владелец едет в переменных: ответ пишется в кэш того, чей снимок ушёл, даже если сессия сменилась.
-    mutationFn: ({ maps }: { maps: AdventProgressMaps; owner: string | null }) => syncAdventProgress(maps),
+    mutationFn: ({ maps, timeZone: mutationZone, sessionKey: mutationSession, localDay: mutationDay }: {
+      maps: AdventProgressMaps; owner: string | null; timeZone: string | null; sessionKey: string | null; localDay: string
+    }) => syncAdventProgress(maps, mutationZone, mutationSession, mutationDay),
     // Летящий `GET` (фокус, возврат на экран) не должен перетереть ответ `POST` старым снимком.
-    onMutate: ({ owner: mutationOwner }) => queryClient.cancelQueries({ queryKey: queryKeys.adventProgress(mutationOwner) }),
-    onSuccess: (snapshot, { owner: mutationOwner }) => {
-      queryClient.setQueryData(queryKeys.adventProgress(mutationOwner), snapshot)
+    onMutate: ({ owner: mutationOwner, timeZone: mutationZone, sessionKey: mutationSession, localDay: mutationDay }) =>
+      queryClient.cancelQueries({ queryKey: queryKeys.adventProgress(mutationOwner, mutationZone, mutationSession, mutationDay) }),
+    onSuccess: (snapshot, { owner: mutationOwner, timeZone: mutationZone, sessionKey: mutationSession, localDay: mutationDay }) => {
+      if (mutationSession !== getCatalogMatchScopeKey() || !isCurrentAdventClock(mutationZone, mutationDay)) return
+      queryClient.setQueryData(queryKeys.adventProgress(mutationOwner, mutationZone, mutationSession, mutationDay), snapshot)
       // Синхронизация может выдать значок адвента — тост читает свежие достижения.
       void queryClient.invalidateQueries({ queryKey: queryKeys.achievementsMeAll(mutationOwner) })
     },
@@ -121,30 +133,30 @@ export function useAdventServerSync(params: {
   // не стереть отметки, выставленные по кэшу.
   useEffect(() => {
     attemptedSignature.current = null
-    setCreditedDays(EMPTY_DAYS)
-  }, [isAccount, ownerKey])
+    setCredited({ scope: creditedScope, days: EMPTY_DAYS })
+  }, [isAccount, creditedScope])
 
   // Сервер → локальный стор. Задания, которые сервер засчитал, а локально их
   // не было, — это автозачёт действия сайта: показываем отметку «засчитано».
-  const serverData = isAccount ? query.data : undefined
+  const serverData = canSync && clockFresh ? query.data : undefined
   useEffect(() => {
-    if (!serverData || !ownerKey) return
+    if (!serverData || !ownerKey || sessionKey !== getCatalogMatchScopeKey() || !isCurrentAdventClock(timeZone, localDay)) return
     const local = localRef.current
     // Только сегодняшние: на новом устройстве локально пусто, и задания, отмеченные
     // «Сделано» на другом, не должны выглядеть автозачётом.
-    const today = toLocalIsoDate(getAdventNow())
+    const today = localDay
     const credited = Object.entries(serverData.tasksDone)
       .filter(([day, date]) => !local.tasksDone[day] && date === today)
       .map(([day]) => Number(day))
     if (credited.length > 0) {
-      setCreditedDays((prev) => {
-        const next = new Set(prev)
+      setCredited((prev) => {
+        const next = new Set(prev.scope === creditedScope ? prev.days : EMPTY_DAYS)
         credited.forEach((day) => next.add(day))
-        return next
+        return { scope: creditedScope, days: next }
       })
     }
     mergeOwner(ownerKey, serverData)
-  }, [serverData, ownerKey, mergeOwner])
+  }, [serverData, ownerKey, mergeOwner, timeZone, sessionKey, localDay, creditedScope])
 
   // Локальный → сервер. Задания с серверным зачётом сверяются по ответу сервера.
   const localProgress = useMemo(
@@ -162,13 +174,14 @@ export function useAdventServerSync(params: {
     hasUnsyncedAdventProgress(localProgress, serverData)
   const { mutate, isPending: isPushing } = mutation
   useEffect(() => {
-    if (!needsPush || isPushing || attemptedSignature.current === signature) return
+    if (!canSync || !clockFresh || !params.isFocused || !needsPush || isPushing || attemptedSignature.current === signature) return
     attemptedSignature.current = signature
-    mutate({ maps: syncRef.current, owner })
-  }, [needsPush, isPushing, signature, mutate, owner])
+    mutate({ maps: syncRef.current, owner, timeZone, sessionKey, localDay })
+  }, [canSync, clockFresh, params.isFocused, needsPush, isPushing, signature, mutate, owner, timeZone, sessionKey, localDay])
 
   let state: AdventSyncState
   if (!isAccount) state = 'guest'
+  else if (canSync && params.isFocused && !clockFresh) state = 'syncing'
   else if (query.isError || (mutation.isError && attemptedSignature.current === signature)) state = 'local'
   // `isLoading`, а не `isPending`: у выключенного запроса без данных `isPending` вечно true.
   else if (!serverData) state = query.isLoading ? 'syncing' : 'local'
@@ -187,6 +200,6 @@ export function useAdventServerSync(params: {
   return {
     state,
     serverStreak: state === 'synced' && serverData ? serverData.streak : null,
-    creditedDays,
+    creditedDays: clockFresh && credited.scope === creditedScope ? credited.days : EMPTY_DAYS,
   }
 }

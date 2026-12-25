@@ -10,7 +10,7 @@ import { i18n } from '@/i18n'
 const mockPush = jest.fn()
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }))
 
-let mockQuery: { isLoading: boolean; data: unknown } = { isLoading: false, data: undefined }
+let mockQuery: { isLoading: boolean; data: unknown; isPending?: boolean; isError?: boolean; fetchStatus?: 'paused' | 'idle' | 'fetching' } = { isLoading: false, data: undefined }
 jest.mock('@/hooks/useYearInReviewQuery', () => ({ useYearInReviewQuery: () => mockQuery }))
 jest.mock('@/utils/analytics', () => ({ sendAnalyticsEvent: jest.fn(), queueAnalyticsEvent: jest.fn() }))
 const mockShare = jest.fn()
@@ -80,11 +80,30 @@ describe('AdventYearInReviewCard (#2868)', () => {
     expect(mockPush).toHaveBeenCalledWith('/trips/plan/create')
   })
 
-  it('shows the postcard with an honest message when the server is unavailable', async () => {
-    mockQuery = { isLoading: false, data: undefined }
-    const screen = await render(<AdventYearInReviewCard year={2026} />)
+  it('shows the postcard with an honest message and preserves the unavailable credit on terminal error', async () => {
+    mockQuery = { isLoading: false, isPending: false, isError: true, data: undefined }
+    const onDone = jest.fn()
+    const screen = await render(<AdventYearInReviewCard year={2026} onDone={onDone} />)
     expect(screen.getByTestId('advent-yir-unavailable')).toBeTruthy()
     expect(screen.queryByTestId('advent-yir-share')).toBeNull()
+    expect(onDone).toHaveBeenCalledWith('empty')
+  })
+
+  it('does not credit a masked or paused pending query', async () => {
+    const onDone = jest.fn()
+    mockQuery = { isLoading: true, isPending: true, data: undefined, fetchStatus: 'idle' }
+    const screen = await render(<AdventYearInReviewCard year={2026} onDone={onDone} />)
+    expect(screen.getByTestId('advent-yir-loading')).toBeTruthy()
+    expect(onDone).not.toHaveBeenCalled()
+    mockQuery = { isLoading: false, isPending: true, data: undefined, fetchStatus: 'paused' }
+    await screen.rerender(<AdventYearInReviewCard year={2026} preview onDone={onDone} />)
+    expect(screen.getByTestId('advent-yir-loading')).toBeTruthy()
+    expect(onDone).not.toHaveBeenCalled()
+    mockQuery = { isLoading: false, isPending: false, data: normalizeYearInReview({}, 2026), fetchStatus: 'idle' }
+    await screen.rerender(<AdventYearInReviewCard year={2026} preview={false} onDone={onDone} />)
+    expect(screen.getByTestId('advent-yir-empty')).toBeTruthy()
+    expect(onDone).toHaveBeenCalledTimes(1)
+    expect(onDone).toHaveBeenCalledWith('empty')
   })
 })
 

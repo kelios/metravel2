@@ -7,6 +7,8 @@ import { useAdventProgressStore } from '@/stores/adventProgressStore'
 import { useAuthStore } from '@/stores/authStore'
 import { i18n } from '@/i18n'
 import { queryKeys } from '@/api/queryKeys'
+import { resolveAdventLocalDay, resolveAdventTimeZone } from '@/utils/advent/adventTimezone'
+import { getCatalogMatchScopeKey } from '@/utils/catalogMatchScope'
 import { createTestQueryClient } from '../helpers/testQueryClient'
 import { fakeToday } from './fakeToday'
 
@@ -74,7 +76,7 @@ describe('AdventProgressCard in the profile overview (#2866)', () => {
   // карточка ждала визита на /advent и показывала «0 из 24».
   it('reads account progress from the server on a fresh device', async () => {
     fakeToday(new Date(2026, 11, 5, 12))
-    useAuthStore.setState({ isAuthenticated: true, userId: '7' })
+    useAuthStore.setState({ isAuthenticated: true, userId: '7', authReady: true })
     mockFetchAdventProgress.mockResolvedValue({
       opened: { '1': '2026-12-01', '2': '2026-12-02', '3': '2026-12-03', '4': '2026-12-04', '5': '2026-12-05' },
       tasksDone: {},
@@ -89,10 +91,10 @@ describe('AdventProgressCard in the profile overview (#2866)', () => {
   // Кэш прогресса общий, и без фокуса карточка не должна слать второй POST того же снимка.
   it('does not sync while the profile tab is not focused', async () => {
     fakeToday(new Date(2026, 11, 5, 12))
-    useAuthStore.setState({ isAuthenticated: true, userId: '7' })
+    useAuthStore.setState({ isAuthenticated: true, userId: '7', authReady: true })
     useAdventProgressStore.setState({ byOwner: { u7: { opened: { '1': '2026-12-01', '5': '2026-12-05' }, tasksDone: {} } } })
     const client = createTestQueryClient()
-    client.setQueryData(queryKeys.adventProgress('7'), { opened: { '1': '2026-12-01' }, tasksDone: {}, streak: 1 })
+    client.setQueryData(queryKeys.adventProgress('7', resolveAdventTimeZone(), getCatalogMatchScopeKey(), resolveAdventLocalDay()), { opened: { '1': '2026-12-01' }, tasksDone: {}, streak: 1 })
     mockFocused = false
     const screen = await renderCard(client)
     expect(screen.getByTestId('profile-advent-card')).toBeTruthy()

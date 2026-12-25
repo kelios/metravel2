@@ -100,12 +100,16 @@ function AdventYearInReviewCard({ year, preview, onDone }: Props) {
     onSuccess: handleShared,
   })
 
-  const nothingToShare = !query.isLoading && (!data || isYearInReviewEmpty(data))
+  // A new local-day query can be pending but paused offline (isLoading=false).
+  // Neither that state nor a masked/unverified snapshot proves an empty year.
+  const waiting = query.isLoading || (!data && query.isPending && query.fetchStatus === 'paused')
+  const nothingToShare = !query.isPending && !query.isLoading &&
+    ((query.isError && !data) || (!!data && isYearInReviewEmpty(data)))
   useEffect(() => {
     if (nothingToShare) onDone?.('empty')
   }, [nothingToShare, onDone])
 
-  if (query.isLoading) {
+  if (waiting) {
     return (
       <View style={[styles.card, styles.center]} testID="advent-yir-loading">
         <ActivityIndicator color={colors.primary} />

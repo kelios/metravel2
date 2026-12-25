@@ -9,6 +9,9 @@ import { apiClient } from '@/api/client'
 import { ApiError } from '@/api/clientErrors'
 import type { AdventCampaignConfig, AdventProgressSnapshot } from '@/types/advent'
 import type { AdventProgressMaps } from '@/utils/advent/adventCalendar'
+import { assertCurrentAdventClock, resolveAdventLocalDay, resolveAdventTimeZone, withAdventTimeZone } from '@/utils/advent/adventTimezone'
+import { captureCatalogMatchScope, getCatalogMatchScopeKey } from '@/utils/catalogMatchScope'
+import { authTransitionAbort } from '@/utils/authTransition'
 
 const ADVENT_TIMEOUT_MS = 10000
 
@@ -90,9 +93,29 @@ export async function fetchAdventCampaign(signal?: AbortSignal): Promise<unknown
   return apiClient.get<unknown>('/advent/campaigns/current/', ADVENT_TIMEOUT_MS, { skipAuth: true, signal })
 }
 
+/**
+ * Guard the exact verified account and IANA zone at the real transport boundary,
+ * including after asynchronous credential lookup. The private calls must never
+ * retry with new credentials or adopt a response belonging to a stale snapshot.
+ */
+function adventRequestScope(timeZone: string | null, sessionKey: string | null, localDay: string, signal?: AbortSignal) {
+  const scope = captureCatalogMatchScope(sessionKey, signal)
+  if (!scope.owner) throw authTransitionAbort()
+  const beforeFetch = () => {
+    scope.assertCurrent()
+    assertCurrentAdventClock(timeZone, localDay)
+  }
+  beforeFetch()
+  return { beforeFetch, scopedMutation: true as const, headers: scope.headers, signal }
+}
+
 /** `GET /api/advent/progress/` — прогресс текущего пользователя. */
-export async function fetchAdventProgress(signal?: AbortSignal): Promise<AdventProgressSnapshot> {
-  const dto = await apiClient.get<AdventProgressDto>('/advent/progress/', ADVENT_TIMEOUT_MS, { signal })
+export async function fetchAdventProgress(signal?: AbortSignal, timeZone = resolveAdventTimeZone(), sessionKey = getCatalogMatchScopeKey(), localDay = resolveAdventLocalDay()): Promise<AdventProgressSnapshot> {
+  const scope = adventRequestScope(timeZone, sessionKey, localDay, signal)
+  const dto = await apiClient.request<AdventProgressDto>(
+    withAdventTimeZone('/advent/progress/', timeZone), { method: 'GET', ...scope }, ADVENT_TIMEOUT_MS,
+  )
+  scope.beforeFetch()
   return normalizeAdventProgress(dto)
 }
 
@@ -100,12 +123,14 @@ export async function fetchAdventProgress(signal?: AbortSignal): Promise<AdventP
  * `POST /api/advent/progress/` — сервер сливает присланное объединением и
  * пересчитывает серию по датам; ответ — итоговый прогресс.
  */
-export async function syncAdventProgress(maps: AdventProgressMaps): Promise<AdventProgressSnapshot> {
-  const dto = await apiClient.post<AdventProgressDto>(
-    '/advent/progress/',
-    { opened: maps.opened, tasks_done: maps.tasksDone },
+export async function syncAdventProgress(maps: AdventProgressMaps, timeZone = resolveAdventTimeZone(), sessionKey = getCatalogMatchScopeKey(), localDay = resolveAdventLocalDay()): Promise<AdventProgressSnapshot> {
+  const scope = adventRequestScope(timeZone, sessionKey, localDay)
+  const dto = await apiClient.request<AdventProgressDto>(
+    withAdventTimeZone('/advent/progress/', timeZone),
+    { method: 'POST', body: JSON.stringify({ opened: maps.opened, tasks_done: maps.tasksDone }), ...scope },
     ADVENT_TIMEOUT_MS,
   )
+  scope.beforeFetch()
   return normalizeAdventProgress(dto)
 }
 
@@ -213,11 +238,12 @@ export const isYearInReviewEmpty = (value: YearInReview): boolean =>
   value.longestRouteKm === 0
 
 /** `GET /api/advent/year-in-review/?year=YYYY` — личные итоги года (авторизованный). */
-export async function fetchYearInReview(year: number, signal?: AbortSignal): Promise<YearInReview> {
-  const raw = await apiClient.get<unknown>(
-    `/advent/year-in-review/?year=${encodeURIComponent(String(year))}`,
-    ADVENT_TIMEOUT_MS,
-    { signal },
+export async function fetchYearInReview(year: number, signal?: AbortSignal, timeZone = resolveAdventTimeZone(), sessionKey = getCatalogMatchScopeKey(), localDay = resolveAdventLocalDay()): Promise<YearInReview> {
+  const scope = adventRequestScope(timeZone, sessionKey, localDay, signal)
+  const raw = await apiClient.request<unknown>(
+    withAdventTimeZone(`/advent/year-in-review/?year=${encodeURIComponent(String(year))}`, timeZone),
+    { method: 'GET', ...scope }, ADVENT_TIMEOUT_MS,
   )
+  scope.beforeFetch()
   return normalizeYearInReview(raw, year)
 }

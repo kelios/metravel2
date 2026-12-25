@@ -396,6 +396,8 @@ describe('AdventScreen (#2861)', () => {
   // #3554: дверца 24 — игра «Итоги года»; открытием она больше не засчитывается. Недоступный
   // в тесте агрегат итогов означает «делиться нечем» — дверца засчитывается сразу.
   it('door 24: the year-in-review card is the task — an unavailable year counts the door', async () => {
+    // A real terminal server error requires a verified account; a disabled/pending query is not completion.
+    useAuthStore.setState({ isAuthenticated: true, userId: '7', authReady: true })
     const screen = await renderAt(new Date(2026, 11, 24, 12))
     await fireEvent.press(screen.getByTestId('advent-door-24'))
     expect(screen.getByTestId('advent-yearshare')).toBeTruthy()
@@ -680,7 +682,7 @@ describe('AdventScreen (#2861)', () => {
 
   describe('server progress (#2867)', () => {
     beforeEach(() => {
-      useAuthStore.setState({ isAuthenticated: true, userId: '7' })
+      useAuthStore.setState({ isAuthenticated: true, userId: '7', authReady: true })
     })
 
     it('counts a task the guest solved on this device after sign-in (#3519)', async () => {
