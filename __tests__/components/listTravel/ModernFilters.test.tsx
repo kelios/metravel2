@@ -4,9 +4,11 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react-nativ
 import { Platform, StyleSheet } from 'react-native';
 import { ThemeProvider } from '@/hooks/useTheme';
 import ModernFilters from '@/components/listTravel/ModernFilters';
-import { buildTravelFilterGroups } from '@/components/listTravel/utils/filterGroups';
+import { buildFacetCounts, buildTravelFilterGroups } from '@/components/listTravel/utils/filterGroups';
 import type { FilterState } from '@/components/listTravel/ModernFilters';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { SUPPORTED_LOCALES } from '@/i18n/config';
+import { contentLocaleLabel } from '@/utils/contentLocaleFilter';
 
 let mockResponsiveWidth = 0;
 jest.mock('@/hooks/useResponsive', () => ({
@@ -280,6 +282,35 @@ describe('ModernFilters Component', () => {
     expect(screen.getByText('Категории')).toBeTruthy();
     expect(screen.getByText('Транспорт')).toBeTruthy();
     expect(screen.getByText('10 маршрутов')).toBeTruthy();
+  });
+
+  it.each(['web', 'ios', 'android'] as const)('shows positive locale choices and permits clearing selected zero on %s (#5452)', async platform => {
+    const originalOS = Platform.OS;
+    Platform.OS = platform;
+    const selectedFilters = { content_locale: ['uk'] as ('uk')[] };
+    try {
+      await renderWithProviders(
+        <ModernFilters
+          filterGroups={buildTravelFilterGroups({
+            showContentLocaleFilter: true, facetCountsCurrent: true, selectedFilters,
+            facetCounts: buildFacetCounts({ content_locale: SUPPORTED_LOCALES.map(id => ({ id, count: id === 'ru' ? 455 : 0 })) }),
+          })}
+          selectedFilters={selectedFilters}
+          onFilterChange={mockOnFilterChange}
+          onResetGroup={mockOnResetGroup}
+          onClearAll={mockOnClearAll}
+        />
+      );
+      await fireEvent.press(screen.getByText('Язык материала'));
+      expect(screen.getByRole('checkbox', { name: contentLocaleLabel('ru')! })).toBeTruthy();
+      const selectedZero = screen.getByRole('checkbox', { name: contentLocaleLabel('uk')! });
+      expect(selectedZero.props.accessibilityState.checked).toBe(true);
+      for (const id of ['be', 'en', 'pl'] as const) {
+        expect(screen.queryByRole('checkbox', { name: contentLocaleLabel(id)! })).toBeNull();
+      }
+      await fireEvent.press(selectedZero);
+      expect(mockOnFilterChange).toHaveBeenLastCalledWith('content_locale', 'uk');
+    } finally { Platform.OS = originalOS; }
   });
 
   it('calls onFilterChange when filter option is selected', async () => {

@@ -10,11 +10,11 @@ const MAX_REPORT_BYTES = 8 * 1024 * 1024
 const MAX_REPORTS = 20
 const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000
 const REPORT_NAME = /^bundle-budget-v1-[0-9a-f]{40}-\d{8}T\d{9}Z-[0-9a-f]{16}\.json$/
-// The reviewed initial stable release predates machine publication receipts.
-// Its actual wrapper names this exact original loose report. Later lineage
-// links use archived reports, but the reviewed v1 performance migration
-// (82e9a2f0) also verifies the two original loose probe reports every time the
-// accepted historical planner reference is used. Retain all three exact pins.
+// The initial stable wrapper and independently reviewed v1/v2/v3/v4
+// migration receipts verify their exact original loose reports on later
+// canonical releases. Preserve those nine descriptors, not every report from
+// the same source. The archived copies and publication graphs are still
+// independently verified; retention never authorizes or recreates evidence.
 // Never admit a prefix-wide, user-configurable, or merely same-source pin.
 const HISTORICAL_REPORT_PINS = Object.freeze([Object.freeze({
   name: 'bundle-budget-v1-bad917cc298ceb1019b3a5be75e549b8497bbc2a-20261223T004614894Z-e37f01b6222eb8ca.json',
@@ -25,8 +25,32 @@ const HISTORICAL_REPORT_PINS = Object.freeze([Object.freeze({
 }), Object.freeze({
   name: 'bundle-budget-v1-23ec61d75bb0786ac5310b9da145547f516ed795-20261223T195548946Z-ea9290b65329412e.json',
   sha256: 'fc7f13b630d2b0a47e51e307cc0f8f1222055ce527cb620422c1c0d3fc2cc8ba',
+}), // 7483efad7 reviewed-performance-budget-renewal-v2
+Object.freeze({
+  name: 'bundle-budget-v1-65bd71c37ef27a12ac70721d1a7cc3e18f6967b7-20261223T211234180Z-398f2b4b4fae15d0.json',
+  sha256: '7848f7190c49a950ce8ec3464104a08aacaf433883bccb9700a69261c69aa679',
+}),
+Object.freeze({
+  name: 'bundle-budget-v1-65bd71c37ef27a12ac70721d1a7cc3e18f6967b7-20261223T211353343Z-5f31724fc521b01b.json',
+  sha256: '6dde7adb18ccf89e5bec20d2adbc9bbfe09d10cca0fa79bc16aa7dae6792fbce',
+}), // d8a76feda reviewed-performance-budget-standing-v3
+Object.freeze({
+  name: 'bundle-budget-v1-6d665d4e3f52a8d2d71c1a1ba6167da59ff1e202-20261224T215914874Z-74d279bd5a52787f.json',
+  sha256: '5e98af3b42c0e3d5dd396d464cf20b2c07cb8e5fb2bfc6ce20af231cdc59be2b',
+}),
+Object.freeze({
+  name: 'bundle-budget-v1-6d665d4e3f52a8d2d71c1a1ba6167da59ff1e202-20261224T220028186Z-5aa136f694e34516.json',
+  sha256: '4e0ca55134812935530cce20e2fc68d9cb42f5b69760a1b550e46bc672895067',
+}), // 931134c4b reviewed-performance-budget-carry-v4
+Object.freeze({
+  name: 'bundle-budget-v1-bf2a629dc94bd49bde9b23cef9ef826d215d667b-20261224T235845171Z-a03d41de9189065b.json',
+  sha256: '474f664b408c4d4ee966bcda6e915297bdbd84951c420b8b5c4f454325c4a9a9',
+}),
+Object.freeze({
+  name: 'bundle-budget-v1-bf2a629dc94bd49bde9b23cef9ef826d215d667b-20261225T000151859Z-7f7d48e0f2549d95.json',
+  sha256: '3c34a280b4c9d69e4df63b1213fd4c8ae9c7e05506e2807b5baf62032e095975',
 })])
-const MAX_HISTORICAL_REPORT_PINS = 3
+const MAX_HISTORICAL_REPORT_PINS = 9
 
 const hash = (value) => crypto.createHash('sha256').update(value).digest('hex')
 const record = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -187,7 +211,7 @@ function readReport(file) {
   return validateReport(JSON.parse(fs.readFileSync(file, 'utf8')))
 }
 
-// The fixture seam admits at most the three reviewed historical pins.
+// The fixture seam admits at most the nine reviewed historical pins.
 // Production calls pruneReports below with the immutable reviewed descriptors;
 // no environment, artifact directory, or caller can elect additional pins.
 function pruneReportsWithPinnedHistory(directory, now, pins) {
@@ -288,4 +312,4 @@ function roundedByteLimit(limitKB) {
   return Math.ceil((Math.round(limitKB * 10) + 0.5) * 102.4) - 1
 }
 
-module.exports = { MAX_REPORT_BYTES, MAX_REPORTS, MAX_AGE_MS, createReportContext, roundedByteLimit, validateReport, readReport, persistReport, pruneReports, pruneReportsWithPinnedHistory }
+module.exports = { MAX_REPORT_BYTES, MAX_REPORTS, MAX_AGE_MS, HISTORICAL_REPORT_PINS, MAX_HISTORICAL_REPORT_PINS, createReportContext, roundedByteLimit, validateReport, readReport, persistReport, pruneReports, pruneReportsWithPinnedHistory }

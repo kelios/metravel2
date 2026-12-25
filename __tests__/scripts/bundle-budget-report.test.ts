@@ -2,9 +2,10 @@ import fs from 'fs'
 import path from 'path'
 import zlib from 'zlib'
 import { createHash } from 'node:crypto'
+import { execFileSync } from 'node:child_process'
 import { makeTempDir, removeDir, runNodeCli } from './cli-test-utils'
 
-const { createReportContext, persistReport, readReport, validateReport, MAX_REPORT_BYTES, MAX_AGE_MS, MAX_REPORTS, roundedByteLimit, pruneReports, pruneReportsWithPinnedHistory } = require('../../scripts/lib/bundleBudgetReport')
+const { createReportContext, persistReport, readReport, validateReport, MAX_REPORT_BYTES, MAX_AGE_MS, MAX_REPORTS, HISTORICAL_REPORT_PINS, MAX_HISTORICAL_REPORT_PINS, roundedByteLimit, pruneReports, pruneReportsWithPinnedHistory } = require('../../scripts/lib/bundleBudgetReport')
 const root = process.cwd()
 const guard = path.join(root, 'scripts/guard-bundle-budget.js')
 const compare = path.join(root, 'scripts/compare-bundle-budget-reports.js')
@@ -357,7 +358,37 @@ describe('exact bundle budget reports', () => {
 describe('immutable historical publication report retention', () => {
   const sha256 = (bytes: string) => createHash('sha256').update(bytes).digest('hex')
 
-  it('retains three exact historical reports plus ordinary bounded reports and original wrapper logs', () => {
+  it('pins exactly the initial report and both reports from every accepted reviewed migration', () => {
+    const migrationPath = 'config/reviewed-performance-budget-migration.json'
+    const revisions = [
+      '82e9a2f0dc9b0a23ae5fc86391d3903467ce0bd5',
+      '7483efad70cded933cc773c47d3288f17b88a8c2',
+      'd8a76feda651e66859a9d9e5b5f20eb2add18022',
+      '931134c4b5c0856080e1eaee088d9087e846a65f',
+    ]
+    const fromReceipt = (receipt: { variants: Record<string, { report_name: string; report_sha256: string }> }) =>
+      ['assistant-off', 'assistant-on'].map(variant => ({
+        name: receipt.variants[variant].report_name,
+        sha256: receipt.variants[variant].report_sha256,
+      }))
+    const expected = [{
+      name: 'bundle-budget-v1-bad917cc298ceb1019b3a5be75e549b8497bbc2a-20261223T004614894Z-e37f01b6222eb8ca.json',
+      sha256: '51677db1dffe8f103d2b019f152cb1c8bc67013a3aadf7a7020c6e403cbc98b2',
+    }, ...revisions.flatMap(revision => fromReceipt(JSON.parse(execFileSync('git', ['show', `${revision}:${migrationPath}`], { cwd: root, encoding: 'utf8' }))))]
+    expect(HISTORICAL_REPORT_PINS).toEqual(expected)
+    expect(MAX_HISTORICAL_REPORT_PINS).toBe(9)
+    expect(Object.isFrozen(HISTORICAL_REPORT_PINS)).toBe(true)
+    for (const pin of HISTORICAL_REPORT_PINS) expect(Object.isFrozen(pin)).toBe(true)
+
+    // Future reviewed receipt additions require an explicit retention update
+    // in the same source change. No runtime input can create new pins.
+    const active = path.join(root, migrationPath)
+    if (fs.existsSync(active)) {
+      expect(HISTORICAL_REPORT_PINS).toEqual(expect.arrayContaining(fromReceipt(JSON.parse(fs.readFileSync(active, 'utf8')))))
+    }
+  })
+
+  it('retains nine exact historical reports plus ordinary bounded reports and original wrapper logs', () => {
     const f = fixture()
     try {
       const report = JSON.parse(f.run().stdout).diagnostic_report
@@ -365,7 +396,7 @@ describe('immutable historical publication report retention', () => {
       const old = { ...report, generated_at: new Date(now - MAX_AGE_MS - 1000).toISOString() }
       const filename = 'bundle-budget-v1-' + 'a'.repeat(40) + '-20260101T000000000Z-' + 'b'.repeat(16) + '.json'
       const bytes = JSON.stringify(old)
-      const pins = ['b', 'e', 'f'].map(nonce => ({
+      const pins = ['0', '1', '2', '3', '4', '5', '6', '7', '8'].map(nonce => ({
         name: filename.replace('b'.repeat(16), nonce.repeat(16)), sha256: sha256(bytes),
       }))
       for (const pin of pins) fs.writeFileSync(path.join(f.archive, pin.name), bytes)
@@ -381,51 +412,51 @@ describe('immutable historical publication report retention', () => {
       for (const pin of pins) expect(fs.readFileSync(path.join(f.archive, pin.name), 'utf8')).toBe(bytes)
       expect(fs.readFileSync(wrapper, 'utf8')).toBe('original publication wrapper')
       expect(fs.existsSync(stale)).toBe(false)
-      expect(reportFiles(f.archive)).toHaveLength(MAX_REPORTS + 3)
+      expect(reportFiles(f.archive)).toHaveLength(MAX_REPORTS + 9)
     } finally { removeDir(f.dir) }
   })
 
-  it.each([
-    'bundle-budget-v1-23ec61d75bb0786ac5310b9da145547f516ed795-20261223T195500228Z-dcfe284599446e8a.json',
-    'bundle-budget-v1-23ec61d75bb0786ac5310b9da145547f516ed795-20261223T195548946Z-ea9290b65329412e.json',
-  ])('production retention rejects forged reviewed migration report %s before deleting ordinary files', name => {
+  it('production retention rejects every forged reviewed report before deleting ordinary files', () => {
     const f = fixture()
     try {
       const report = JSON.parse(f.run().stdout).diagnostic_report
       const now = Date.now()
       const bytes = JSON.stringify({ ...report, generated_at: new Date(now - MAX_AGE_MS - 1000).toISOString() })
-      const forged = path.join(f.archive, name)
-      const stale = path.join(f.archive, name.replace(/-[a-f0-9]{16}\.json$/, '-' + 'd'.repeat(16) + '.json'))
-      fs.writeFileSync(forged, bytes)
+      const stale = path.join(f.archive, 'bundle-budget-v1-' + 'a'.repeat(40) + '-20260101T000000000Z-' + 'd'.repeat(16) + '.json')
       fs.writeFileSync(stale, bytes)
-      expect(() => pruneReports(f.archive, now)).toThrow('Unverified historical bundle report retention evidence')
-      expect(fs.readFileSync(forged, 'utf8')).toBe(bytes)
-      expect(fs.readFileSync(stale, 'utf8')).toBe(bytes)
+      for (const { name } of HISTORICAL_REPORT_PINS) {
+        const forged = path.join(f.archive, name)
+        fs.writeFileSync(forged, bytes)
+        expect(() => pruneReports(f.archive, now)).toThrow('Unverified historical bundle report retention evidence')
+        expect(fs.readFileSync(forged, 'utf8')).toBe(bytes)
+        expect(fs.readFileSync(stale, 'utf8')).toBe(bytes)
+        fs.unlinkSync(forged)
+      }
     } finally { removeDir(f.dir) }
   })
 
-  it('verifies all three present pins before deleting an ordinary report and rejects a fourth pin', () => {
+  it('verifies all nine present pins before deleting an ordinary report and rejects a tenth pin', () => {
     const f = fixture()
     try {
       const report = JSON.parse(f.run().stdout).diagnostic_report
       const now = Date.now()
       const bytes = JSON.stringify({ ...report, generated_at: new Date(now - MAX_AGE_MS - 1000).toISOString() })
-      const pins = ['a', 'b', 'c', 'd'].map(nonce => ({
+      const pins = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'].map(nonce => ({
         name: 'bundle-budget-v1-' + 'a'.repeat(40) + '-20260101T000000000Z-' + nonce.repeat(16) + '.json',
         sha256: sha256(bytes),
       }))
-      const stale = path.join(f.archive, pins[3].name)
+      const stale = path.join(f.archive, pins[9].name)
       fs.writeFileSync(stale, bytes)
-      for (const pin of pins.slice(0, 3)) fs.writeFileSync(path.join(f.archive, pin.name), bytes)
+      for (const pin of pins.slice(0, 9)) fs.writeFileSync(path.join(f.archive, pin.name), bytes)
       expect(() => pruneReportsWithPinnedHistory(f.archive, now, pins)).toThrow('Invalid historical bundle report retention contract')
-      fs.writeFileSync(path.join(f.archive, pins[2].name), 'tampered')
-      expect(() => pruneReportsWithPinnedHistory(f.archive, now, pins.slice(0, 3))).toThrow('Unverified historical bundle report retention evidence')
+      fs.writeFileSync(path.join(f.archive, pins[8].name), 'tampered')
+      expect(() => pruneReportsWithPinnedHistory(f.archive, now, pins.slice(0, 9))).toThrow('Unverified historical bundle report retention evidence')
       expect(fs.existsSync(stale)).toBe(true)
-      fs.unlinkSync(path.join(f.archive, pins[2].name))
-      fs.symlinkSync(path.join(f.archive, pins[0].name), path.join(f.archive, pins[2].name))
-      expect(() => pruneReportsWithPinnedHistory(f.archive, now, pins.slice(0, 3))).toThrow('Unverified historical bundle report retention evidence')
+      fs.unlinkSync(path.join(f.archive, pins[8].name))
+      fs.symlinkSync(path.join(f.archive, pins[0].name), path.join(f.archive, pins[8].name))
+      expect(() => pruneReportsWithPinnedHistory(f.archive, now, pins.slice(0, 9))).toThrow('Unverified historical bundle report retention evidence')
       expect(fs.existsSync(stale)).toBe(true)
-      expect(fs.lstatSync(path.join(f.archive, pins[2].name)).isSymbolicLink()).toBe(true)
+      expect(fs.lstatSync(path.join(f.archive, pins[8].name)).isSymbolicLink()).toBe(true)
     } finally { removeDir(f.dir) }
   })
 

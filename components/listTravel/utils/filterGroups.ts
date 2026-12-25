@@ -207,15 +207,28 @@ export const buildTravelFilterGroups = ({
   // фильтров `/search` на 156 px (#4304).
   const hasFacet = (counts: Map<string, number> | undefined, size: number) => facetCountsPending || counts?.size === size;
   const localeCounts = facetCounts.content_locale;
-  if (showContentLocaleFilter && hasFacet(localeCounts, SUPPORTED_LOCALES.length)) {
+  const localeOptions = contentLocaleFilterOptions();
+  const localeCountsKnown = localeCounts?.size === SUPPORTED_LOCALES.length
+    && localeOptions.every(option => {
+      const count = localeCounts.get(option.id);
+      return typeof count === 'number' && Number.isSafeInteger(count) && count >= 0;
+    });
+  const localeCountsVerified = localeCountsKnown && facetCountsCurrent !== false;
+  const isSelectedLocale = (id: string) => isOptionSelected(selectedFilters, 'content_locale', id);
+  if (showContentLocaleFilter && (facetCountsPending || localeCountsKnown || localeOptions.some(option => isSelectedLocale(option.id)))) {
     const selected = getSelectedValue(selectedFilters, 'content_locale');
     groups.push({
       key: 'content_locale', icon: 'globe', multiSelect: true, startsCollapsed: true,
       title: Array.isArray(selected) && selected.length
         ? i18nT('travel:components.listTravel.utils.filterGroups.contentLanguage')
         : i18nT('travel:components.listTravel.utils.filterGroups.contentLanguageAny'),
-      options: facetBackedOptions(facetCountsPending, contentLocaleFilterOptions(), () => true, option => ({ ...option, count: localeCounts?.get(option.id),
-        ...(facetCountsCurrent !== undefined ? { countIsCurrent: facetCountsCurrent } : {}) })),
+      // #5452: New choices require positive evidence for the current subset. Keep an
+      // already selected zero/unknown language removable; never invent a
+      // Russian fallback or present previous-query counts as current options.
+      options: facetBackedOptions(facetCountsPending, localeOptions,
+        option => isSelectedLocale(option.id) || (localeCountsVerified && (localeCounts?.get(option.id) ?? 0) > 0),
+        option => ({ ...option, count: localeCountsVerified ? localeCounts?.get(option.id) : undefined,
+          ...(facetCountsCurrent !== undefined ? { countIsCurrent: localeCountsVerified } : {}) })),
     });
   }
   const rangeCounts = facetCounts.duration_range
