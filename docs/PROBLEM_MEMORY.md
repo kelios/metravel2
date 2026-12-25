@@ -8885,6 +8885,12 @@ Android/iOS-specific behavior; его отсутствие вне scope не б�
 - **Permanent control:** `guard:metravel-token` in lint/precommit covers direct JS
   and Python readers, wrappers/import aliases, issuer capture and credential argv.
   Kernel/profile/replay/cache/CLI/bridge regressions test the same boundary.
+- **Recurrence 25.12.2026:** the dedicated QA104 cache was added to
+  `toolTokenSources` only; the second list, `qaTokenSources` (`quest:translate`,
+  `get-quest-token.js`), kept reading the legacy alias. `prepare` took «no local
+  token» for «no sign-in», wrote a task without `accepted_sha256`, and publication
+  refused after the translation and its semantic review. Now `qaTokenSources`
+  derives from `toolTokenSources`, and `prepare` refuses without a session.
 - **Reopen:** a consumer bypasses the resolver, substitutes identities, leaks a
   credential, mutates foreign caches or renews outside the QA104 channel.
 

@@ -191,7 +191,7 @@ const nodeFetch = (url: string, init: Json) =>
 const cli = (tokens: string[], { token = TOKEN as string | null } = {}) =>
   run(parseArgs([...tokens, '--api-url', apiUrl, '--work-dir', workDir, ...(token ? ['--token', token] : [])]), {
     testFixture: { origin: apiUrl, homeDir, fetchImpl: nodeFetch },
-    // Токен читается из окружения и `~/.metravel_token`: тест не должен найти настоящий.
+    // Токен читается из окружения и кэшей домашнего каталога: тест не должен найти настоящий.
     tokenSources: { env: {}, homeDir },
   })
 const artifact = (suffix: string, locale = 'pl') => path.join(workDir, locale, `demo-quest${suffix}`)
@@ -251,10 +251,14 @@ describe('разбор вызова', () => {
     expect(writes()).toEqual([])
   })
 
-  it('токен: флаг, затем METRAVEL_TOKEN, затем ~/.metravel_token; пустой файл — нет токена', () => {
+  it('токен: флаг, затем METRAVEL_TOKEN, затем кэш QA104, затем ~/.metravel_token; пустой файл — нет токена', () => {
     fs.writeFileSync(path.join(homeDir, '.metravel_token'), 'from-file\n')
+    fs.writeFileSync(path.join(homeDir, '.metravel_token.owner'), 'from-owner\n')
+    fs.writeFileSync(path.join(homeDir, '.metravel_token.qa104'), 'from-qa104\n')
     expect(resolveToken('flag', { env: { METRAVEL_TOKEN: 'from-env' }, homeDir })).toBe('flag')
     expect(resolveToken(null, { env: { METRAVEL_TOKEN: 'from-env' }, homeDir })).toBe('from-env')
+    expect(resolveToken(null, { env: {}, homeDir })).toBe('from-qa104')
+    fs.rmSync(path.join(homeDir, '.metravel_token.qa104'))
     expect(resolveToken(null, { env: {}, homeDir })).toBe('from-file')
     fs.writeFileSync(path.join(homeDir, '.metravel_token'), '\n')
     expect(resolveToken(null, { env: {}, homeDir })).toBeNull()
@@ -280,10 +284,34 @@ describe('prepare', () => {
     expect(writes()).toEqual([])
   })
 
-  it('без токена готовит полный перевод и говорит, что статус не прочитан', async () => {
+  it('сессия только в выделенном кэше QA104: задание со снимком, и готовый перевод публикуется', async () => {
+    fs.writeFileSync(path.join(homeDir, '.metravel_token.qa104'), `${TOKEN}\n`, { mode: 0o600 })
     await cli(['prepare', ...QUEST], { token: null })
-    expect(readArtifact('.task.json').notes[0]).toContain('нет токена')
-    expect(requests).toEqual(['GET /api/quests/by-quest-id/demo-quest/'])
+    expect(readArtifact('.task.json').accepted_sha256).toMatch(/^[a-f0-9]{64}$/)
+    writeArtifact('.json', makePolishTranslation())
+    writeReview(makePolishTranslation())
+    await cli(['upload', ...QUEST, '--publish'], { token: null })
+    expect(stored()).toMatchObject({ status: 'published' })
+  })
+
+  it('без входа отказывает и не оставляет задания, которое нельзя опубликовать', async () => {
+    await expect(cli(['prepare', ...QUEST], { token: null })).rejects.toThrow('Нужен токен администратора')
+    expect(fs.existsSync(artifact('.task.json'))).toBe(false)
+    expect(writes()).toEqual([])
+  })
+
+  it('нет ни сессии, ни учётных данных — отказ называет команду входа', async () => {
+    const testFixture = { origin: apiUrl, homeDir, fetchImpl: nodeFetch }
+    const session = (refreshPolicy: string) =>
+      createTokenSession({ origin: apiUrl, profile: 'qa104', expectedUserId: 104, sources: [], refreshPolicy, homeDir, fixture: testFixture })
+    for (const [policy, reason] of [['primary-qa', 'login/credentials'], ['never', 'verify/missing-token']]) {
+      const status = createApi({ apiUrl, token: null, tokenSession: session(policy), testFixture }).getStatus('pl')
+      await expect(status).rejects.toThrow(`${reason}; prepare session: node scripts/get-quest-token.js`)
+    }
+    // Локальный стек сессию QA104 не выпускает: команда входа там не помогла бы.
+    await expect(createApi({ apiUrl: 'http://localhost:8000', token: null }).getStatus('pl'))
+      .rejects.toThrow('verify/missing-token; pass the local QA104 token: --token')
+    expect(requests).toEqual([])
   })
 
   it('опубликованный и актуальный перевод задания не даёт', async () => {

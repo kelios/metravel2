@@ -189,7 +189,7 @@ const USAGE = `Usage:
   --patch <файл>       fix-title-numbers: принятый русский патч названий (формат apply-quest-patches + before.title)
   --emulate-patch      fix-phrases, fix-title-numbers, dry-run: считать русский патч уже опубликованным
   --api-url <url>      API (по умолчанию https://metravel.by)
-  --token <token>      токен администратора; по умолчанию METRAVEL_TOKEN или ~/.metravel_token
+  --token <token>      токен администратора; по умолчанию METRAVEL_TOKEN или сессия QA104 (node scripts/get-quest-token.js)
   --work-dir <путь>    каталог артефактов (по умолчанию ${DEFAULT_WORK_DIR})
   --json               машиночитаемый результат на stdout`
 
@@ -408,22 +408,15 @@ async function commandPrepare(args, api) {
   const bundle = await api.getBundle(args.quest)
   const source = sourceFromBundle(bundle)
 
-  let statusRow = null
-  let existing = null
-  let acceptedSha256
-  let acceptedNames = []
+  // Без входа задание не создаётся: в нём не было бы снимка принятого перевода,
+  // и публикация отказала бы уже после перевода и смысловой проверки.
+  const statusRows = await api.getStatus(args.locale)
+  const statusRow = statusRows.find((row) => row.quest_id === args.quest) || null
+  // The status summary may already be stale, including state=missing.
+  let existing = await api.getTranslation(bundle.id, args.locale)
+  const acceptedSha256 = snapshotDigest(existing)
+  const acceptedNames = await collectAcceptedNames(api, bundle, args.locale, statusRows)
   const notes = []
-  if (api.hasToken) {
-    const statusRows = await api.getStatus(args.locale)
-    statusRow = statusRows.find((row) => row.quest_id === args.quest) || null
-    // The status summary may already be stale, including state=missing.
-    existing = await api.getTranslation(bundle.id, args.locale)
-    acceptedSha256 = snapshotDigest(existing)
-    acceptedNames = await collectAcceptedNames(api, bundle, args.locale, statusRows)
-  } else {
-    notes.push('Статус переводов не прочитан (нет токена администратора): задание на полный перевод.')
-    console.log(`[${NAME}] нет токена — статус переводов не читаю, готовлю полный перевод`)
-  }
 
   const plan = planSteps({ source, statusRow, existing, force: args.force })
   if (plan.locked.length) notes.push(`Шаги с ручным переводом не трогать: ${plan.locked.join(', ')}.`)
@@ -454,7 +447,7 @@ async function commandPrepare(args, api) {
     paths,
     notes,
   })
-  if (acceptedSha256 !== undefined) task.accepted_sha256 = acceptedSha256
+  task.accepted_sha256 = acceptedSha256
   writeJsonFile(paths.task, task)
   console.log(`Задание: ${relative(paths.task)}`)
   console.log(`  режим ${plan.mode}; шагов к переводу ${plan.translate.length} из ${source.steps.length}; результат → ${relative(paths.translation)}`)

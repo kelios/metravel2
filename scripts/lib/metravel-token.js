@@ -8,13 +8,6 @@ const { targetPolicy, endpointUrl, snapshotBody, trustedRequest } = require('./m
 const refreshFlights = new Map()
 const PROFILES = new Set(['qa104', 'owner', 'editor', 'staff-readonly'])
 
-function qaTokenSources({ explicit, env = process.env, homeDir = os.homedir(), extraSources = [] } = {}) {
-  return [
-    { kind: 'value', value: explicit }, { kind: 'env', name: 'METRAVEL_TOKEN', env },
-    ...extraSources, { kind: 'file', path: path.join(homeDir, '.metravel_token'), format: 'plain' },
-  ]
-}
-
 // Each identity owns one dedicated home cache, so owner1 and QA104 never share
 // the legacy ~/.metravel_token alias. It is read after env overrides and before
 // every alias file; another identity's dedicated cache is never a candidate.
@@ -36,6 +29,11 @@ function toolTokenSources({ explicit, order = ['env', 'home'], env = process.env
   const [userId, file] = DEDICATED_CACHES[profile] || []
   const dedicated = userId !== undefined && userId === expectedUserId ? [{ kind: 'file', path: path.join(homeDir, file), format: 'plain' }] : []
   return [{ kind: 'value', value: explicit }, ...selected.filter((source) => source.kind === 'env'), ...dedicated, ...selected.filter((source) => source.kind !== 'env')]
+}
+
+// QA104 view of the same precedence; never a second list of its own.
+function qaTokenSources({ explicit, env, homeDir } = {}) {
+  return toolTokenSources({ explicit, env, homeDir, profile: 'qa104', expectedUserId: 104 })
 }
 
 function normalizeLoginCredentials(values, requireOwner = true) {

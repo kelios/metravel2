@@ -17,6 +17,8 @@ const { ExpectedFailureError, UsageError } = require('../cli-contract')
 const RETRYABLE_STATUS = new Set([429, 502, 503, 504])
 const RETRY_DELAYS_MS = [2000, 12000]
 const USER_AGENT = 'metravel-quest-translate/1.0 (+https://metravel.by)'
+// Отказы, которые оператор снимает входом, а не повтором команды.
+const SIGN_IN_REASONS = new Set(['authentication', 'credentials', 'missing-token'])
 
 function resolveToken(explicit, options) {
   return readTokenCandidate(qaTokenSources({ explicit, ...options }))
@@ -27,6 +29,7 @@ const defaultSleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 function createApi({ apiUrl, token, sleep = defaultSleep, tokenSession, testFixture }) {
   const target = targetPolicy(apiUrl, testFixture)
   const base = target.origin
+  const signInHint = target.local ? '; pass the local QA104 token: --token' : '; prepare session: node scripts/get-quest-token.js'
   // Public reads and authenticated operations must share the declared target
   // and QA104 identity, including when a caller reuses an existing session.
   if (tokenSession != null && (tokenSession.origin !== base || tokenSession.profile !== 'qa104' ||
@@ -61,7 +64,7 @@ function createApi({ apiUrl, token, sleep = defaultSleep, tokenSession, testFixt
           : await trustedRequest(base, endpoint, { method, headers, body: frozen.bytes }, { fixture: testFixture })
       } catch (error) {
         const retryNetwork = error instanceof TokenError && ['network', 'timeout'].includes(error.reason)
-        if (!retryRead || !retryNetwork || attempt >= RETRY_DELAYS_MS.length) throw new ExpectedFailureError(`${formatTokenError(error)}${error instanceof TokenError && error.reason === 'authentication' ? '; prepare session: node scripts/get-quest-token.js' : ''}`)
+        if (!retryRead || !retryNetwork || attempt >= RETRY_DELAYS_MS.length) throw new ExpectedFailureError(`${formatTokenError(error)}${error instanceof TokenError && SIGN_IN_REASONS.has(error.reason) ? signInHint : ''}`)
         await sleep(RETRY_DELAYS_MS[attempt])
         continue
       }
@@ -91,8 +94,6 @@ function createApi({ apiUrl, token, sleep = defaultSleep, tokenSession, testFixt
   const langQuery = (lang) => (lang ? `&lang=${encodeURIComponent(lang)}` : '')
 
   return {
-    hasToken: Boolean(token),
-
     /** Русский источник квеста: без `lang` сервер отдаёт канонический текст. */
     async getBundle(questId) {
       const endpoint = `/api/quests/by-quest-id/${encodeURIComponent(questId)}/`

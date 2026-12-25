@@ -9,7 +9,7 @@ jest.mock('@/scripts/lib/metravel-token-cache', () => {
   return { ...cache, withRefreshLock: jest.fn(cache.withRefreshLock) }
 })
 
-const { createTokenSession, formatTokenError, qaTokenSources, readTokenCandidate, targetPolicy, normalizeLoginCredentials } = require('@/scripts/lib/metravel-token')
+const { createTokenSession, formatTokenError, readTokenCandidate, targetPolicy, toolTokenSources, normalizeLoginCredentials } = require('@/scripts/lib/metravel-token')
 const { atomicPublish, withRefreshLock, processIdentity, readRegular } = require('@/scripts/lib/metravel-token-cache')
 const ROOT = path.resolve(__dirname, '../..')
 const SENTINEL = 'SENTINEL_DO_NOT_PRINT'
@@ -196,13 +196,15 @@ describe('bounded replay, singleflight and cache ownership', () => {
 })
 
 it('explicit/env/plain/JSON precedence is centralized without exposing candidates', () => {
-  const file = path.join(homeDir, 'legacy.json')
-  fs.writeFileSync(file, '{"token":"json-token","other":"unchanged"}')
+  fs.mkdirSync(path.join(homeDir, '.secrets'))
+  fs.writeFileSync(path.join(homeDir, '.secrets', 'metravel-token.json'), '{"token":"json-token","other":"unchanged"}')
   fs.writeFileSync(path.join(homeDir, '.metravel_token'), 'home-token\n')
-  const sources = qaTokenSources({ explicit: 'flag', env: { METRAVEL_TOKEN: 'env-token' }, homeDir, extraSources: [{ kind: 'file', path: file, format: 'json' }] })
+  const sources = toolTokenSources({ explicit: 'flag', env: { METRAVEL_TOKEN: 'env-token' }, homeDir, rootDir: homeDir, profile: 'qa104', expectedUserId: 104, order: ['env', 'json', 'home'] })
   expect(readTokenCandidate(sources)).toBe('flag')
   expect(readTokenCandidate(sources.slice(1))).toBe('env-token')
   expect(readTokenCandidate(sources.slice(2))).toBe('json-token')
+  fs.writeFileSync(path.join(homeDir, '.metravel_token.qa104'), 'dedicated-token\n')
+  expect(readTokenCandidate(sources.slice(2))).toBe('dedicated-token')
 })
 
 it('status CLI rejects credential-bearing origin/unknown arguments with no sentinel on either stream', () => {
