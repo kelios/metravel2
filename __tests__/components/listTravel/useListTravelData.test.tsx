@@ -5,6 +5,9 @@ import { QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react
 import { useListTravelData, useRandomTravelData } from '@/components/listTravel/hooks/useListTravelData';
 import { fetchTravels, fetchRandomTravels } from '@/api/travelListQueries';
 import { markPublicStalePayload } from '@/utils/publicStaleCache';
+import { resetAuthStoreForTests, useAuthStore } from '@/stores/authStore';
+import { beginAuthPublication } from '@/utils/authTransition';
+import { getCatalogMatchScopeKey } from '@/utils/catalogMatchScope';
 
 jest.mock('@/api/travelListQueries', () => ({
   fetchTravels: jest.fn(),
@@ -96,6 +99,61 @@ describe('useListTravelData with infinite query', () => {
   beforeEach(() => {
     (fetchTravels as jest.Mock).mockReset();
     (fetchRandomTravels as jest.Mock).mockReset();
+  });
+
+  it.each([true, false])('waits for the initial text-search identity outcome and sends one query (verified=%s)', async verified => {
+    resetAuthStoreForTests();
+    const publication = beginAuthPublication('verification')!;
+    const query = 'metravel-e2e-no-match-1582';
+    (fetchTravels as jest.Mock).mockResolvedValue({ total: 0, data: [] });
+    const view = await renderWithClient({ queryParams: { include_match_reason: 1 }, search: query, relaxCatalog: true });
+    try {
+      expect(view.ref.current.isInitialLoading).toBe(true);
+      expect(view.ref.current.isEmpty).toBe(false);
+      expect(fetchTravels).not.toHaveBeenCalled();
+      // The raw store can become ready before the publication releases its barrier.
+      await act(async () => { useAuthStore.setState({ authReady: true }); });
+      expect(fetchTravels).not.toHaveBeenCalled();
+      await act(async () => {
+        if (!verified) publication.markVerificationUnavailable();
+        publication.finish(verified);
+      });
+      await waitFor(() => expect(view.ref.current.isEmpty).toBe(true));
+      expect(fetchTravels).toHaveBeenCalledTimes(1);
+      const [page, , sentSearch, params, options] = (fetchTravels as jest.Mock).mock.calls[0];
+      expect(page).toBe(0);
+      expect(sentSearch).toBe(query);
+      expect(options.relaxCatalog).toBe(true);
+      if (verified) {
+        expect(params.include_match_reason).toBe(1);
+        expect(options.catalogMatchScopeKey).toBe(getCatalogMatchScopeKey());
+      } else {
+        expect(params).not.toHaveProperty('include_match_reason');
+        expect(options).not.toHaveProperty('catalogMatchScopeKey');
+      }
+    } finally {
+      await view.unmount();
+      view.queryClient.clear();
+      resetAuthStoreForTests();
+    }
+  });
+
+  it('does not park a text search forever if initial auth storage never resolves', async () => {
+    resetAuthStoreForTests();
+    (fetchTravels as jest.Mock).mockResolvedValue({ total: 0, data: [] });
+    const view = await renderWithClient({ queryParams: { include_match_reason: 1 }, search: 'legacy-query', relaxCatalog: true });
+    try {
+      expect(fetchTravels).not.toHaveBeenCalled();
+      expect(view.ref.current.isInitialLoading).toBe(true);
+      await waitFor(() => expect(view.ref.current.isEmpty).toBe(true), {timeout: 4_000});
+      expect(fetchTravels).toHaveBeenCalledTimes(1);
+      expect((fetchTravels as jest.Mock).mock.calls[0][2]).toBe('legacy-query');
+      expect((fetchTravels as jest.Mock).mock.calls[0][3]).not.toHaveProperty('include_match_reason');
+    } finally {
+      await view.unmount();
+      view.queryClient.clear();
+      resetAuthStoreForTests();
+    }
   });
 
   it('loads the first page on mount', async () => {

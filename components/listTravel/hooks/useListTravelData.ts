@@ -1,10 +1,13 @@
-import { useState, useCallback, useMemo, useSyncExternalStore } from 'react';
+import { useState, useEffect, useCallback, useMemo, useSyncExternalStore } from 'react';
 import { useInfiniteQuery, useQueryClient, type InfiniteData, type QueryObserverResult } from '@tanstack/react-query';
 import { fetchTravels, fetchRandomTravels, type CatalogPageStage } from '@/api/travelListQueries';
 import { queryKeys } from '@/api/queryKeys';
 import { blockHiddenCount, isLastPageEmptiedByBlock, servedPageLength } from '@/api/blockSensitiveShapes';
 import { getCatalogMatchScopeKey, getNoCatalogMatchScope, subscribeCatalogMatchScope, subscribeNoCatalogMatchScope } from '@/utils/catalogMatchScope';
 import { useQueryOwner } from '@/hooks/useQueryOwner';
+import { useAuthStore } from '@/stores/authStore';
+import { isAuthPublicationInProgress, subscribeAuthTransition } from '@/utils/authTransition';
+
 import type { Travel } from '@/types/types';
 import {
   PER_PAGE,
@@ -19,6 +22,9 @@ import {
   getPublicStalePayloadMeta,
   type PublicStalePayloadMeta,
 } from '@/utils/publicStaleCache';
+
+const initialMatchWaitMs = 2_000;
+const notPending = () => false;
 
 export interface UseListTravelDataProps {
   queryParams: Record<string, any>;
@@ -103,6 +109,26 @@ function useBaseTravelData(
   const matchScopeKey = useSyncExternalStore(wantsProof ? subscribeCatalogMatchScope : subscribeNoCatalogMatchScope,
     wantsProof ? getCatalogMatchScopeKey : getNoCatalogMatchScope, getNoCatalogMatchScope);
   const freshProof = wantsProof && matchScopeKey !== null;
+  // #2908: a deep-linked text search mounted before auth restoration used to
+  // issue the unproved list and then the same query again with lexical proof.
+  // Ordinary lists stay eager. Once the first auth resolution settles (even
+  // if identity verification failed), the public path may load without proof.
+  // Do not wait indefinitely on a stalled native/storage boot: the regular
+  // transport continues to enforce its owner/public verification barrier.
+  const authReady = useAuthStore(state => state.authReady);
+  const publicationPending = useSyncExternalStore(wantsProof ? subscribeAuthTransition : subscribeNoCatalogMatchScope,
+    wantsProof ? isAuthPublicationInProgress : notPending, notPending);
+  const [initialAuthSettled, setInitialAuthSettled] = useState(authReady);
+  const [initialMatchWaitExpired, setInitialMatchWaitExpired] = useState(false);
+  const awaitingInitialMatch = wantsProof && !initialAuthSettled && !initialMatchWaitExpired && (!authReady || publicationPending);
+  useEffect(() => {
+    if (authReady && !publicationPending && !initialAuthSettled) setInitialAuthSettled(true);
+  }, [authReady, publicationPending, initialAuthSettled]);
+  useEffect(() => {
+    if (!awaitingInitialMatch) return;
+    const timer = setTimeout(() => setInitialMatchWaitExpired(true), initialMatchWaitMs);
+    return () => clearTimeout(timer);
+  }, [awaitingInitialMatch]);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const isNumbered = numberedCatalogPage !== undefined;
   const perPage = isNumbered ? SEARCH_CATALOG_PAGE_SIZE : PER_PAGE;
@@ -157,7 +183,7 @@ function useBaseTravelData(
       const catalogStage = typeof pageParam === 'number' ? undefined : pageParam.catalogStage;
       return fetchFn(page, perPage, search.trim(), queryParamsForFetch, { signal, relaxCatalog, catalogStage, ...(freshProof ? { catalogMatchScopeKey: matchScopeKey } : {}) });
     },
-    enabled: isQueryEnabled,
+    enabled: isQueryEnabled && !awaitingInitialMatch,
     initialPageParam: ((numberedCatalogPage ?? 1) - 1) as TravelPageParam,
     getNextPageParam: isNumbered && !(numberedCatalogPage === 1 && continueFirstCatalogPage)
       ? () => undefined
@@ -215,7 +241,8 @@ function useBaseTravelData(
 
   // Страницы без видимых карточек при `hasNextPage` — блокировка автора
   // вырезала всё загруженное, и слой блокировок уже догружает следующую.
-  const isInitialLoading = !isLoadPaused && !hasAnyItems && (isLoading || (status === 'success' && hasMore));
+  const isAwaitingInitialMatch = isQueryEnabled && awaitingInitialMatch;
+  const isInitialLoading = !isLoadPaused && !hasAnyItems && (isAwaitingInitialMatch || isLoading || (status === 'success' && hasMore));
   const isNextPageLoading = isFetchingNextPage;
   // «Пусто» — факт завершённого запроса: успех без единого элемента. Признак
   // `isQueryEnabled` сюда не входит (#2375): рулетка держит запрос выключенным и
@@ -224,6 +251,7 @@ function useBaseTravelData(
   // себе «пусто» не даёт; ошибка (`status === 'error'`) — тоже не пусто.
   const isEmpty =
     status === 'success' &&
+    !isAwaitingInitialMatch &&
     !isLoadPaused &&
     !isFetching &&
     !isLoading &&
@@ -268,7 +296,7 @@ function useBaseTravelData(
     loadedPageCount: data?.pages.length ?? 0,
     paginationIdentity: queryKey,
     nextPageFailed: isFetchNextPageError,
-    isLoading,
+    isLoading: isAwaitingInitialMatch || isLoading,
     isFetching,
     isError: status === 'error' || isLoadPaused,
     status,
