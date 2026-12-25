@@ -360,12 +360,11 @@ describe('immutable historical publication report retention', () => {
 
   it('pins exactly the initial report and both reports from every accepted reviewed migration', () => {
     const migrationPath = 'config/reviewed-performance-budget-migration.json'
-    const revisions = [
-      '82e9a2f0dc9b0a23ae5fc86391d3903467ce0bd5',
-      '7483efad70cded933cc773c47d3288f17b88a8c2',
-      'd8a76feda651e66859a9d9e5b5f20eb2add18022',
-      '931134c4b5c0856080e1eaee088d9087e846a65f',
-    ]
+    const initialMigrationCommit = '82e9a2f0dc9b0a23ae5fc86391d3903467ce0bd5'
+    const renewalMigrationCommit = '7483efad70cded933cc773c47d3288f17b88a8c2'
+    const standingMigrationCommit = 'd8a76feda651e66859a9d9e5b5f20eb2add18022'
+    const carryMigrationCommit = '931134c4b5c0856080e1eaee088d9087e846a65f'
+    const revisions = [initialMigrationCommit, renewalMigrationCommit, standingMigrationCommit, carryMigrationCommit]
     const fromReceipt = (receipt: { variants: Record<string, { report_name: string; report_sha256: string }> }) =>
       ['assistant-off', 'assistant-on'].map(variant => ({
         name: receipt.variants[variant].report_name,
