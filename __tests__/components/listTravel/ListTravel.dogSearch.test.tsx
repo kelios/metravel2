@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import ListTravel from '@/components/listTravel/ListTravelBase'
 import { fetchTravelFacets, fetchTravels } from '@/api/travelListQueries'
 import { i18n } from '@/i18n'
+import { resetAuthStoreForTests, useAuthStore } from '@/stores/authStore'
 
 let mockInitialSearch = 'Kraków z psem'
 
@@ -47,12 +48,17 @@ beforeEach(async () => {
   jest.clearAllMocks()
   Platform.OS = 'web'
   mockInitialSearch = 'Kraków z psem'
+  // The AuthContext fixture is already a verified guest. Match the real store
+  // consumed by the lexical-proof scope instead of leaving boot unresolved.
+  resetAuthStoreForTests()
+  useAuthStore.setState({ authReady: true, isAuthenticated: false, userId: null })
   await i18n.changeLanguage('pl')
   jest.mocked(fetchTravels).mockResolvedValue({ data: [], total: 0 })
   jest.mocked(fetchTravelFacets).mockResolvedValue({ facets: {}, total: 0 })
 })
 afterEach(async () => {
   Platform.OS = originalPlatform
+  resetAuthStoreForTests()
   await i18n.changeLanguage('ru')
 })
 

@@ -25,6 +25,8 @@ import {
 
 const initialMatchWaitMs = 2_000;
 const notPending = () => false;
+const ordinaryListReady = () => true;
+const readAuthReady = () => useAuthStore.getState().authReady;
 
 export interface UseListTravelDataProps {
   queryParams: Record<string, any>;
@@ -115,15 +117,16 @@ function useBaseTravelData(
   // if identity verification failed), the public path may load without proof.
   // Do not wait indefinitely on a stalled native/storage boot: the regular
   // transport continues to enforce its owner/public verification barrier.
-  const authReady = useAuthStore(state => state.authReady);
+  const authReady = useSyncExternalStore(wantsProof ? subscribeCatalogMatchScope : subscribeNoCatalogMatchScope,
+    wantsProof ? readAuthReady : ordinaryListReady, wantsProof ? notPending : ordinaryListReady);
   const publicationPending = useSyncExternalStore(wantsProof ? subscribeAuthTransition : subscribeNoCatalogMatchScope,
     wantsProof ? isAuthPublicationInProgress : notPending, notPending);
-  const [initialAuthSettled, setInitialAuthSettled] = useState(authReady);
+  const [initialAuthSettled, setInitialAuthSettled] = useState(wantsProof && authReady);
   const [initialMatchWaitExpired, setInitialMatchWaitExpired] = useState(false);
   const awaitingInitialMatch = wantsProof && !initialAuthSettled && !initialMatchWaitExpired && (!authReady || publicationPending);
   useEffect(() => {
-    if (authReady && !publicationPending && !initialAuthSettled) setInitialAuthSettled(true);
-  }, [authReady, publicationPending, initialAuthSettled]);
+    if (wantsProof && authReady && !publicationPending && !initialAuthSettled) setInitialAuthSettled(true);
+  }, [wantsProof, authReady, publicationPending, initialAuthSettled]);
   useEffect(() => {
     if (!awaitingInitialMatch) return;
     const timer = setTimeout(() => setInitialMatchWaitExpired(true), initialMatchWaitMs);
