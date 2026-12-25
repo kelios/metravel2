@@ -187,21 +187,37 @@ describe('travel startup reset yields to the current reader', () => {
     expect(document.activeElement).not.toBe(section)
   })
 
-  it.each<[string, boolean]>([['map', false], ['map', true], ['comments', false], ['comments', true]])(
-    'parks a direct mobile %s permalink below the sticky rail (focus=%s)',
-    async (key, focus) => {
+  it.each<[string, 'pasted' | 'hashchange' | 'keyboard']>([
+    ['map', 'pasted'], ['map', 'hashchange'], ['map', 'keyboard'],
+    ['comments', 'pasted'], ['comments', 'hashchange'], ['comments', 'keyboard'],
+  ])(
+    'parks the actual mobile %s permalink below the sticky rail (%s)',
+    async (key, entry) => {
+      // A pasted address is already present before mount, and a fragment link
+      // changes the hash. An ordinary open-section event without focus is the
+      // hero-chip bridge, not either kind of direct fragment navigation.
+      if (entry === 'pasted') window.history.replaceState(null, '', '/travels/minsk#' + key)
       mount(); revealOwner()
       const rail = document.createElement('div')
       rail.dataset.travelQuickJumps = 'true'
       rail.getBoundingClientRect = () => ({ top: 54, bottom: 107, width: 370, height: 53 }) as DOMRect
       owner.append(rail)
-      act(() => { window.history.replaceState(null, '', '/travels/minsk#' + key) })
-      act(() => { window.dispatchEvent(new CustomEvent('open-section', { detail: { key, focus } })) })
+      if (entry !== 'pasted') {
+        const oldURL = window.location.href
+        act(() => { window.history.replaceState(null, '', '/travels/minsk#' + key) })
+        if (entry === 'keyboard') {
+          act(() => { window.dispatchEvent(new CustomEvent('open-section', { detail: { key, focus: true } })) })
+        } else {
+          act(() => { window.dispatchEvent(new HashChangeEvent('hashchange', { oldURL, newURL: window.location.href })) })
+        }
+      }
+      tick(0) // initial pasted-hash effect owns the same lazy permalink module
       await resolvePermalinkModule()
       const section = appendMeasuredPermalink(key)
       tick(500)
+      expect(window.location.hash).toBe('#' + key)
       expect(section.getBoundingClientRect().top).toBe(107)
-      expect(document.activeElement === section).toBe(focus)
+      expect(document.activeElement === section).toBe(entry === 'keyboard')
     },
   )
 
@@ -493,8 +509,13 @@ describe('travel startup reset yields to the current reader', () => {
     const settledCalls = sectionScrollTo.mock.calls.length
     tick(900)
     expect(sectionScrollTo).toHaveBeenCalledTimes(settledCalls)
+    // The added upstream block expands both the target's absolute position
+    // and the physical scroll range. A fixed JSDOM scrollHeight would make
+    // the expected 2218px scrollTop impossible in a browser (old max 2000).
     position += 1340
+    Object.defineProperty(owner, 'scrollHeight', { configurable: true, value: owner.scrollHeight + 1340 })
     tick(1100)
+    expect(owner.scrollTop).toBe(position - 72)
     expect(heading.getBoundingClientRect().top).toBe(72)
     expect(document.activeElement).toBe(heading)
   })
