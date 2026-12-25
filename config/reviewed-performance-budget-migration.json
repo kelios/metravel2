@@ -1,0 +1,46 @@
+{
+  "schema": "reviewed-performance-budget-carry-v4",
+  "task": 5381,
+  "base_sha": "19ce0cb9e7075f89c1313bb70cec3856d89fbccf",
+  "reference_sha256": "cff89c7b5b301b154aceb61d28d615c44462508cd9930628f59b703655ea62f1",
+  "probe_sha": "bf2a629dc94bd49bde9b23cef9ef826d215d667b",
+  "old_budget_sha256": "9dab0ba5e247d8bad816000ce64c7d4ba1ba877155d1ce9668865da743e2c027",
+  "new_budget_sha256": "9dab0ba5e247d8bad816000ce64c7d4ba1ba877155d1ce9668865da743e2c027",
+  "growth_policy_sha256": "8a8b846c149d25134927c07f770f34655afc905458a74740e60a85404e291ae8",
+  "variants": {
+    "assistant-off": {
+      "archive": "bf2a629dc94bd49bde9b23cef9ef826d215d667b-20261224T235939897Z-897",
+      "manifest_sha256": "5ce669ac061d69aafc648000ba9641e99893b4db2088615f005126a339e912fa",
+      "report_sha256": "474f664b408c4d4ee966bcda6e915297bdbd84951c420b8b5c4f454325c4a9a9",
+      "log_name": "prod-bf2a629dc-20261224T235635Z.log",
+      "report_name": "bundle-budget-v1-bf2a629dc94bd49bde9b23cef9ef826d215d667b-20261224T235845171Z-a03d41de9189065b.json"
+    },
+    "assistant-on": {
+      "archive": "bf2a629dc94bd49bde9b23cef9ef826d215d667b-20261225T000247786Z-28075",
+      "manifest_sha256": "ac15e92f5c7a8e161103e2affa7972cf56b40a6bf73b9f2d9797f26a2bc4e85e",
+      "report_sha256": "3c34a280b4c9d69e4df63b1213fd4c8ae9c7e05506e2807b5baf62032e095975",
+      "log_name": "prod-bf2a629dc-20261224T235941Z.log",
+      "report_name": "bundle-budget-v1-bf2a629dc94bd49bde9b23cef9ef826d215d667b-20261225T000151859Z-7f7d48e0f2549d95.json"
+    }
+  },
+  "growth_delta": {
+    "assistant-off": {
+      "total.raw": 0,
+      "total.gzip": 0,
+      "all.raw": 0,
+      "all.gzip": 0,
+      "all.files": 0
+    },
+    "assistant-on": {
+      "total.raw": 0,
+      "total.gzip": 0,
+      "all.raw": 0,
+      "all.gzip": 0,
+      "all.files": 0
+    }
+  },
+  "renewal": {
+    "accepted_migration_sha256": "52b08a57ab764c177b81976a0af3ad07c7ef5cb5b964697add7b95040023baf2",
+    "off_dry_archive": "19ce0cb9e7075f89c1313bb70cec3856d89fbccf-20261224T224908127Z-43012"
+  }
+}
