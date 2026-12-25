@@ -39,3 +39,22 @@ it('loads only explicit alternatives, compares exact active stop, and ignores cl
     comparableStopPage(variant,book,stop.id,'album-a5')!.page.uri,
   ])
 })
+
+it('displays the exact three legacy sibling metadata previews from explicit catalogue summaries',async()=>{
+  const book=publishedFixture()
+  const stop=book.stops[0]
+  const variants=['photo','graphic','fantasy'].map(style=>({...book,id:style,slug:style,visualStyle:style,
+    preview:book.preview.map(group=>({...group,pages:group.pages.map(page=>({...page,
+      uri:`https://metravel.by/travel-books/${style}/${book.revision}/${group.profileId}/preview-${group.component}-${page.number}.webp`
+    }))})),
+  } as PublishedBook))
+  const legacy=variants.map(variant=>Object.fromEntries(Object.entries(variant).filter(([key])=>key!=='kind')) as unknown as PublishedBook)
+  for(const variant of legacy)load.mockResolvedValueOnce(variant)
+  const view=render(<EditionStyleComparison book={book} profileId="album-a5" activeStopId={stop.id} candidates={variants as unknown as ReadyBookSummary[]}/>)
+  await act(async()=>fireEvent.click(screen.getByText('compareStyles')))
+  const links=screen.getAllByText('compareOpenEdition') as HTMLAnchorElement[]
+  expect(links.map(link=>link.getAttribute('href'))).toEqual(variants.map(variant=>`/books/${variant.slug}?profile=album-a5&stop=${encodeURIComponent(stop.id)}`))
+  const sources=[...view.container.querySelectorAll('img')].map(node=>node.getAttribute('src'))
+  expect(sources).toEqual([book,...variants].map(variant=>variant.preview.find(group=>group.profileId==='album-a5'&&group.component==='body')!.pages.find(page=>page.number===stop.page)!.uri))
+  expect(new Set(sources).size).toBe(4)
+})

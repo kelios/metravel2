@@ -24,3 +24,30 @@ it('resolves the selected stop independently in each exact edition/profile, neve
   ] as unknown as ReadyBookSummary[]
   expect(comparableStyles(book,candidates).map(x=>x.id)).toEqual(['other-style','graphic','fantasy'])
 })
+
+it('compares legacy published metadata without kind, but rejects explicitly invalid and other families', () => {
+  const book=publishedFixture()
+  const explicit={...book,id:'legacy-photo',slug:'legacy-photo',visualStyle:'photo'} as PublishedBook
+  const legacy=Object.fromEntries(Object.entries(explicit).filter(([key])=>key!=='kind')) as unknown as PublishedBook
+  const legacyReference=Object.fromEntries(Object.entries(book).filter(([key])=>key!=='kind')) as unknown as PublishedBook
+  const stop=book.stops[0], profile='album-a5'
+  expect(Object.hasOwn(legacy,'kind')).toBe(false)
+  expect(comparableStopPage(legacy,book,stop.id,profile)?.page.number).toBe(stop.page)
+  expect(comparableStopPage(explicit,legacyReference,stop.id,profile)?.page.number).toBe(stop.page)
+  expect(comparableStopPage(legacy,legacyReference,stop.id,profile)?.page.number).toBe(stop.page)
+  const summaries=[explicit] as unknown as ReadyBookSummary[]
+  expect(comparableStyles(legacyReference,summaries).map(item=>item.id)).toEqual([explicit.id])
+
+  for(const kind of [null,'','invalid','quests']){
+    const invalid={...legacy,kind} as unknown as PublishedBook
+    expect(comparableStopPage(invalid,book,stop.id,profile)).toBeNull()
+    expect(comparableStopPage(explicit,invalid,stop.id,profile)).toBeNull()
+    expect(comparableStyles(invalid,summaries)).toEqual([])
+  }
+  expect(comparableStyles(book,[legacy] as unknown as ReadyBookSummary[])).toEqual([])
+  expect(comparableStopPage({...legacy,sourceContract:'thematic-v1'} as PublishedBook,book,stop.id,profile)).toBeNull()
+  expect(comparableStopPage(legacy,{...legacyReference,sourceContract:'thematic-v1'} as PublishedBook,stop.id,profile)).toBeNull()
+  expect(comparableStopPage({...legacy,country:'PL'} as PublishedBook,book,stop.id,profile)).toBeNull()
+  expect(comparableStopPage({...legacy,revision:'different-revision'} as PublishedBook,book,stop.id,profile)).toBeNull()
+  expect(comparableStopPage({...legacy,preview:legacy.preview.map(item=>({...item,sourceSha256:'0'.repeat(64)}))} as PublishedBook,book,stop.id,profile)).toBeNull()
+})
