@@ -9,8 +9,9 @@ import { useQueryOwner } from '@/hooks/useQueryOwner';
 import { translate as i18nT } from '@/i18n';
 import { useAuthStore } from '@/stores/authStore';
 import { readRetryTwice } from '@/utils/queryRetryPolicy';
+import type { SettingsOwnerScope } from '@/utils/settingsOwnerScope';
 
-type SubscriptionChange = { owner: string; target: number; subscribe: boolean };
+type SubscriptionChange = { owner: string; target: number; subscribe: boolean; scope?: SettingsOwnerScope };
 
 const isCurrentOwner = (owner: string) => {
     const state = useAuthStore.getState();
@@ -20,30 +21,39 @@ const isCurrentOwner = (owner: string) => {
 export function useSubscriptionMutation() {
     const queryClient = useQueryClient();
     return useMutation({
-        mutationFn: ({ owner, target, subscribe }: SubscriptionChange) => {
+        retry: false,
+        mutationFn: ({ owner, target, subscribe, scope }: SubscriptionChange) => {
             const ensureCurrentOwner = () => {
+                scope?.beforeFetch();
                 if (isCurrentOwner(owner)) return;
                 const error = new Error('Subscription viewer changed');
                 error.name = 'AbortError';
                 throw error;
             };
             ensureCurrentOwner();
-            return subscribe ? subscribeToUser(target, ensureCurrentOwner) : unsubscribeFromUser(target, ensureCurrentOwner);
+            const change = subscribe ? subscribeToUser : unsubscribeFromUser;
+            // Confirmed list mutations opt into strict non-replaying transport.
+            // The ordinary button retains its existing guarded two-argument API.
+            return scope ? change(target, ensureCurrentOwner, true) : change(target, ensureCurrentOwner);
         },
-        onMutate: async ({ owner, target, subscribe }) => {
+        onMutate: async ({ owner, target, subscribe, scope }) => {
+            // The confirmed list action retains its row until server success. Do
+            // not optimistically change another screen's status cache: a retired
+            // list scope cannot safely roll it back after navigation/session change.
+            if (scope) return undefined;
             const key = queryKeys.subscriptionStatus(owner, target);
             await queryClient.cancelQueries({ queryKey: key, exact: true });
             const previous = queryClient.getQueryData<boolean>(key);
             if (isCurrentOwner(owner) && previous !== undefined) queryClient.setQueryData(key, subscribe);
             return previous;
         },
-        onError: (_error, { owner, target }, previous) => {
-            if (isCurrentOwner(owner) && previous !== undefined) {
+        onError: (_error, { owner, target, scope }, previous) => {
+            if (isCurrentOwner(owner) && (!scope || scope.isCurrent()) && previous !== undefined) {
                 queryClient.setQueryData(queryKeys.subscriptionStatus(owner, target), previous);
             }
         },
-        onSuccess: (_result, { owner, target, subscribe }) => {
-            if (!isCurrentOwner(owner)) return;
+        onSuccess: (_result, { owner, target, subscribe, scope }) => {
+            if (!isCurrentOwner(owner) || (scope && !scope.isCurrent())) return;
             const statusKey = queryKeys.subscriptionStatus(owner, target);
             queryClient.setQueryData(statusKey, subscribe);
             void queryClient.invalidateQueries({ queryKey: statusKey, exact: true });

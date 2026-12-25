@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 
 import { fetchCompactSocialPage, fetchMySubscribers, type AuthorWithTravels, type SocialListKind } from '@/api/user';
@@ -9,6 +9,8 @@ import { useSubscriptionMutation } from '@/hooks/useSubscription';
 import { translate as i18nT } from '@/i18n';
 import { confirmAction } from '@/utils/confirmAction';
 import { readRetryTwice } from '@/utils/queryRetryPolicy';
+import { useActionFeedback } from '@/hooks/useActionFeedback';
+import { captureSettingsOwnerScope } from '@/utils/settingsOwnerScope';
 
 export type SubscriptionTab = SocialListKind;
 
@@ -72,22 +74,58 @@ export function useSubscriptionsData({
   const subscriptions = useSocialPage('subscriptions', owner, canRead && readSubscriptions);
   const subscribers = useSocialPage('subscribers', owner, canRead && readSubscribers);
   const { mutateAsync, isPending } = useSubscriptionMutation();
+  const { run } = useActionFeedback();
+  const confirming = useRef(new Set<string>());
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
 
   const handleUnsubscribe = useCallback(async (target: number) => {
-    if (!owner || isPending) return;
-    const confirmed = await confirmAction({
-      title: i18nT('shared:hooks.useSubscriptionsData.otpisatsya_b4c7f63a'),
-      message: i18nT('shared:hooks.useSubscriptionsData.vy_uvereny_chto_hotite_otpisatsya_ot_etogo_a_68da60cc'),
-      confirmText: i18nT('shared:hooks.useSubscriptionsData.otpisatsya_b4c7f63a'),
-      cancelText: i18nT('common:action.cancel'),
-    });
-    if (!confirmed) return;
+    if (!canRead || !owner || isPending || !Number.isSafeInteger(target) || target <= 0) return;
+    const scope = captureSettingsOwnerScope(owner, () => mounted.current);
+    if (!scope) return;
+    const key = `subscription:${owner}:${target}`;
+    if (confirming.current.has(key)) return;
+    confirming.current.add(key);
     try {
-      await mutateAsync({ owner, target, subscribe: false });
+      const confirmed = await confirmAction({
+        title: i18nT('shared:hooks.useSubscriptionsData.otpisatsya_b4c7f63a'),
+        message: i18nT('shared:hooks.useSubscriptionsData.vy_uvereny_chto_hotite_otpisatsya_ot_etogo_a_68da60cc'),
+        confirmText: i18nT('shared:hooks.useSubscriptionsData.otpisatsya_b4c7f63a'),
+        cancelText: i18nT('common:action.cancel'),
+      });
+      if (!confirmed || !scope.isCurrent()) return;
+      const change = { owner, target, scope };
+      let undoStarted = false;
+      await run({
+        key,
+        isCurrent: scope.isCurrent,
+        commit: () => mutateAsync({ ...change, subscribe: false }),
+        success: {
+          type: 'info',
+          message: i18nT('common:feedback.unsubscribed'),
+          undo: { commit: async () => {
+            if (undoStarted || confirming.current.has(key) || !scope.isCurrent()) return;
+            undoStarted = true;
+            confirming.current.add(key);
+            try { await mutateAsync({ ...change, subscribe: true }); }
+            finally { confirming.current.delete(key); }
+          } },
+        },
+        error: {
+          message: i18nT('shared:hooks.useSubscription.oshibka_282b48f5'),
+          description: i18nT('shared:hooks.useSubscription.ne_udalos_otpisatsya_poprobuyte_pozzhe_a1ce39c4'),
+        },
+      });
     } catch {
-      // Keep the current list when the server rejects the mutation.
+      // A native confirmation UI can disappear/reject during navigation.
+      // No accepted confirmation means no mutation and no action feedback.
+    } finally {
+      confirming.current.delete(key);
     }
-  }, [isPending, mutateAsync, owner]);
+  }, [canRead, isPending, mutateAsync, owner, run]);
 
   return {
     isAuthenticated,

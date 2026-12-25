@@ -427,14 +427,14 @@ export const deleteUserTravelStatus = async (
 
 // ---- Subscriptions ----
 
-export const subscribeToUser = async (userId: string | number, beforeFetch?: () => void): Promise<null> => {
+export const subscribeToUser = async (userId: string | number, beforeFetch?: () => void, scopedMutation?: true): Promise<null> => {
     const path = `/user/${userId}/subscribe/`;
-    return beforeFetch ? apiClient.post<null>(path, undefined, undefined, { beforeFetch }) : apiClient.post<null>(path);
+    return beforeFetch ? apiClient.post<null>(path, undefined, undefined, { beforeFetch, ...(scopedMutation ? { scopedMutation } : {}) }) : apiClient.post<null>(path);
 };
 
-export const unsubscribeFromUser = async (userId: string | number, beforeFetch?: () => void): Promise<null> => {
+export const unsubscribeFromUser = async (userId: string | number, beforeFetch?: () => void, scopedMutation?: true): Promise<null> => {
     const path = `/user/${userId}/unsubscribe/`;
-    return beforeFetch ? apiClient.delete<null>(path, undefined, { beforeFetch }) : apiClient.delete<null>(path);
+    return beforeFetch ? apiClient.delete<null>(path, undefined, { beforeFetch, ...(scopedMutation ? { scopedMutation } : {}) }) : apiClient.delete<null>(path);
 };
 
 export const fetchMySubscriptions = async (): Promise<UserProfileDto[]> => {
