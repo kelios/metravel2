@@ -60,26 +60,40 @@ export function followArticlePermalink(request: FollowRequest): () => void {
       cursor = cursor.parentElement
     }
     const containerTop = scroller?.getBoundingClientRect().top ?? 0
-    const offset = layoutOnly ? containerTop + resolveSectionScrollOffset(scroller) : Math.max(headerOffset.current, containerTop)
+    // Direct hash/permalink navigation shares the same actual unobscured
+    // reading line as the hero jump, while retaining the caller's possibly
+    // larger desktop/header offset. A document scroller has top zero.
+    const measuredReadingLine = containerTop + resolveSectionScrollOffset(scroller)
+    const offset = layoutOnly ? measuredReadingLine : Math.max(headerOffset.current, measuredReadingLine)
     const delta = bounds.top - offset
     const currentTop = scroller?.scrollTop ?? window.scrollY
     const unclamped = Math.max(0, currentTop + delta)
-    const maxTop = scroller ? scroller.scrollHeight - scroller.clientHeight : 0
-    const nextTop = !layoutOnly && maxTop > 0 ? Math.min(maxTop, unclamped) : unclamped
+    const maxTop = scroller ? Math.max(0, scroller.scrollHeight - scroller.clientHeight) : null
+    // A target near the current end can be clamped while deferred content is
+    // still growing. Store the reachable goal so the next sample can tell a
+    // real reader movement from an uncompleted programmatic park.
+    const nextTop = maxTop !== null ? Math.min(maxTop, unclamped) : unclamped
     // An ordinary scroll does not alter the absolute destination. After focus
     // succeeds, only follow genuine late layout/range changes, without refocus.
     const epsilon = layoutOnly ? 2 : 1
     const aligned = Math.abs(nextTop - currentTop) <= epsilon
     const moved = previousGoal === null || previousScroller !== scroller || Math.abs(previousGoal - nextTop) > epsilon
-    if ((layoutOnly || focusedSection) && previousScroller === scroller && previousGoal !== null && previousTop !== null &&
-      !aligned && Math.abs(previousGoal - previousTop) <= epsilon && Math.abs(currentTop - previousTop) > epsilon) return stop()
+    const previouslyParked = previousScroller === scroller && previousGoal !== null && previousTop !== null &&
+      Math.abs(previousGoal - previousTop) <= epsilon
+    if ((layoutOnly || focusedSection) && previouslyParked && previousTop !== null && !aligned &&
+      Math.abs(currentTop - previousTop) > epsilon) return stop()
     previousScroller = scroller
     previousGoal = nextTop
-    if (layoutOnly ? !aligned && moved : Math.abs(delta) > 1 && (!focusedSection || moved)) {
+    // A prior smooth/anchored park may not have landed. The same goal is still
+    // ours until actually reached; after it lands the silent-reader guard above
+    // wins even if upstream growth changes the goal. No indefinite re-scroll.
+    if (layoutOnly ? !aligned && (moved || !previouslyParked) : Math.abs(delta) > 1 && (!focusedSection || moved)) {
       if (scroller) {
-        // RN Web replaces scrollTo and reads y/animated. A `top` option becomes 0
-        // and animated scrolling. scrollTop writes the browser scroller directly.
-        scroller.scrollTop = nextTop
+        // Finish the initial smooth transaction with an actual browser instant
+        // scroll. RN Web's own scrollTo uses y/animated; use its fallback only
+        // if the standard Element method is absent or does not position us.
+        try { (Element.prototype.scrollTo as ((this: Element, options: ScrollToOptions) => void) | undefined)?.call(scroller, { top: nextTop, behavior: 'instant' }) } catch { /* legacy browser */ }
+        if (Math.abs(scroller.scrollTop - nextTop) > 1) scroller.scrollTop = nextTop
         if (Math.abs(scroller.scrollTop - nextTop) > 1) {
           scroller.scrollTo({ top: nextTop, y: nextTop, animated: false, behavior: 'instant' } as ScrollToOptions)
         }

@@ -1,3 +1,5 @@
+import { resolveSectionScrollOffset } from '@/utils/sectionScrollOffset';
+
 const SCROLL_OWNER = '[data-testid="travel-details-scroll"]';
 let cancelPrevious: (() => void) | undefined;
 
@@ -38,9 +40,11 @@ export function focusQuickJumpTarget(key: string, activationKey?: 'Enter' | ' ')
     const viewportHeight = window.innerHeight || document.documentElement.clientHeight;
     const viewportWidth = window.innerWidth || document.documentElement.clientWidth;
     const bounds = owner.getBoundingClientRect();
-    const top = bounds.height > 1 ? Math.max(0, bounds.top) : 0;
+    const top = bounds.height > 1 ? Math.max(0, bounds.top + resolveSectionScrollOffset(owner)) : 0;
     const bottom = bounds.height > 1 ? Math.min(viewportHeight, bounds.bottom) : viewportHeight;
-    return rect.width > 1 && rect.height > 1 && rect.top < bottom && rect.bottom > top
+    const isHeading = node.matches('h2,h3,[role="heading"]');
+    const inside = isHeading ? rect.top >= top - 1 && rect.bottom <= bottom + 1 : rect.top < bottom && rect.bottom > top;
+    return rect.width > 1 && rect.height > 1 && inside
       && rect.left < viewportWidth && rect.right > 0 && !node.closest('[aria-hidden="true"], [hidden], [inert]');
   };
   const attempt = () => {

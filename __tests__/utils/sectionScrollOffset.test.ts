@@ -57,6 +57,21 @@ describe('sectionScrollOffset', () => {
       expect(resolveSectionScrollOffset(fakeContainer(30))).toBe(48)
     })
 
+    it('shares the actual in-owner pinned quick-jump inset with scrolling and scrollspy', () => {
+      mountHeader(54)
+      const owner = fakeContainer(54)
+      const rail = document.createElement('div')
+      rail.dataset.travelQuickJumps = 'true'
+      owner.append(rail)
+      let top = 54, width = 370, height = 53
+      rail.getBoundingClientRect = () => ({ top, bottom: top + height, width, height }) as DOMRect
+      expect(resolveSectionScrollOffset(owner)).toBe(53)
+      top = 300 // the unpinned hero row does not cover the reading line
+      expect(resolveSectionScrollOffset(owner)).toBe(0)
+      top = 54; width = 0; height = 0 // hidden desktop row
+      expect(resolveSectionScrollOffset(owner)).toBe(0)
+    })
+
     it('does not offset a container that already starts below the header (regression)', () => {
       // Раскладка travel-details на desktop: контейнер начинается ровно под
       // шапкой. Лишнее вычитание уводило секцию ниже «линии чтения» scrollspy.

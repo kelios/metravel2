@@ -70,3 +70,21 @@ it.each(['Enter', ' '] as const)('does not cancel delayed heading when initiatin
   expect(document.activeElement).toBe(origin);
   cancel2?.();
 });
+
+
+it('does not focus the heading under the actual sticky row even if it is inside the scroll owner', async () => {
+  const { owner, title } = fixture();
+  owner.getBoundingClientRect = () => ({ top: 54, bottom: 844, width: 390, height: 790 }) as DOMRect;
+  const rail = document.createElement('div'); rail.dataset.travelQuickJumps = 'true'; owner.prepend(rail);
+  rail.getBoundingClientRect = () => ({ top: 54, bottom: 107, width: 370, height: 53 }) as DOMRect;
+  let top = 69;
+  title.getBoundingClientRect = () => ({ top, bottom: top + 23, left: 71, right: 245, width: 174, height: 23 }) as DOMRect;
+  const focus = jest.spyOn(title, 'focus');
+  const cancel = focusQuickJumpTarget('comments');
+  await tick(); expect(focus).not.toHaveBeenCalled();
+  top = 133.5;
+  await new Promise(resolve => setTimeout(resolve, 120));
+  expect(document.activeElement).toBe(title);
+  expect(focus).toHaveBeenCalledTimes(1);
+  cancel?.();
+});

@@ -87,10 +87,18 @@ export function resolveSectionScrollOffset(
   if (isDocumentScrollContainer(container)) return headerBottom
 
   try {
-    const rect = (container as HTMLElement).getBoundingClientRect?.()
+    const owner = container as HTMLElement
+    const rect = owner.getBoundingClientRect?.()
     const top = Number(rect?.top ?? 0)
     if (!Number.isFinite(top)) return headerBottom
-    return Math.max(0, Math.round(headerBottom - top))
+    // The article quick-jump row pins INSIDE its scroll owner, below the app
+    // header. Measure the actual pinned row, not a desktop/SSR/mobile constant.
+    // A row still below the reading line (or hidden on desktop) adds no inset.
+    const rail = owner.querySelector?.('[data-travel-quick-jumps="true"]')?.getBoundingClientRect()
+    const visibleTop = Math.max(headerBottom, top)
+    const coveredTop = rail && rail.width > 1 && rail.height > 1 && rail.top <= visibleTop + 2 && rail.bottom > visibleTop
+      ? rail.bottom : visibleTop
+    return Math.max(0, Math.round(coveredTop - top))
   } catch {
     return headerBottom
   }

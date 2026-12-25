@@ -187,6 +187,44 @@ describe('travel startup reset yields to the current reader', () => {
     expect(document.activeElement).not.toBe(section)
   })
 
+  it.each<[string, boolean]>([['map', false], ['map', true], ['comments', false], ['comments', true]])(
+    'parks a direct mobile %s permalink below the sticky rail (focus=%s)',
+    async (key, focus) => {
+      mount(); revealOwner()
+      const rail = document.createElement('div')
+      rail.dataset.travelQuickJumps = 'true'
+      rail.getBoundingClientRect = () => ({ top: 54, bottom: 107, width: 370, height: 53 }) as DOMRect
+      owner.append(rail)
+      act(() => { window.history.replaceState(null, '', '/travels/minsk#' + key) })
+      act(() => { window.dispatchEvent(new CustomEvent('open-section', { detail: { key, focus } })) })
+      await resolvePermalinkModule()
+      const section = appendMeasuredPermalink(key)
+      tick(500)
+      expect(section.getBoundingClientRect().top).toBe(107)
+      expect(document.activeElement === section).toBe(focus)
+    },
+  )
+
+  it.each([72, 120])('uses the greater measured/caller inset for a document permalink (caller=%s)', callerOffset => {
+    revealOwner()
+    const header = document.createElement('header')
+    header.dataset.testid = 'main-header'
+    header.getBoundingClientRect = () => ({ top: 0, bottom: 100, width: 390, height: 100 }) as DOMRect
+    document.body.prepend(header)
+    const section = appendMeasuredPermalink('map')
+    const controller = new AbortController()
+    try {
+      const { followArticlePermalink } = jest.requireActual('@/hooks/travelArticlePermalink.web') as typeof import('@/hooks/travelArticlePermalink.web')
+      followArticlePermalink({
+        key: 'map', href: window.location.href, focus: false, startedAt: Date.now(),
+        signal: controller.signal, readScrollNode: () => owner, findScrollableContainer: () => null,
+        headerOffset: { current: callerOffset },
+      })
+      tick(50)
+      expect(window.scrollTo).toHaveBeenCalledWith({ top: window.scrollY + section.getBoundingClientRect().top - Math.max(callerOffset, 100), behavior: 'instant' })
+    } finally { controller.abort(); header.remove() }
+  })
+
   it('does not renew the permalink deadline when the header resizes', async () => {
     window.history.replaceState(null, '', '/travels/minsk#map')
     mount()
@@ -459,6 +497,56 @@ describe('travel startup reset yields to the current reader', () => {
     tick(1100)
     expect(heading.getBoundingClientRect().top).toBe(72)
     expect(document.activeElement).toBe(heading)
+  })
+
+  it('finishes an unparked comments jump at the measured sticky inset, then yields to silent reader movement', async () => {
+    revealOwner()
+    mount()
+    tick(100)
+    const rail = document.createElement('div')
+    rail.dataset.travelQuickJumps = 'true'
+    rail.getBoundingClientRect = () => ({ top: 54, bottom: 107, width: 370, height: 53 }) as DOMRect
+    owner.append(rail)
+    Object.defineProperty(owner, 'scrollHeight', { configurable: true, value: 17621 })
+    Object.defineProperty(owner, 'clientHeight', { configurable: true, value: 790 })
+    let position = 15982.8
+    const section = appendMeasuredPermalink('comments')
+    section.dataset.sectionKey = 'comments'
+    const heading = document.createElement('h2')
+    section.append(heading)
+    section.getBoundingClientRect = () => ({ top: position - owner.scrollTop, bottom: position - owner.scrollTop + 618, width: 370, height: 618 }) as DOMRect
+    heading.getBoundingClientRect = () => ({ top: position - owner.scrollTop + 26.5, bottom: position - owner.scrollTop + 49.5, width: 174, height: 23 }) as DOMRect
+    // Exact live failure geometry: the earlier smooth/reserve transaction
+    // overshot and parked above its owner. The late goal has not changed.
+    sectionScrollTo.mockImplementation(() => { owner.scrollTop = 15993 })
+    act(() => { latest.openSection('comments') })
+    await resolvePermalinkModule()
+    tick(800)
+    expect(heading.getBoundingClientRect().top).toBeCloseTo(16.3)
+    tick(600)
+    expect(section.getBoundingClientRect().top).toBeCloseTo(107)
+    expect(heading.getBoundingClientRect().top).toBeCloseTo(133.5)
+    // The previous target is truly parked. A silent reader movement wins.
+    owner.scrollTop = 15000
+    tick(800)
+    position += 324
+    tick(3000)
+    expect(owner.scrollTop).toBe(15000)
+  })
+
+  it('clamps a comments goal at the current end and follows it when its range grows', async () => {
+    revealOwner(); mount(); tick(100)
+    let position = 2500
+    const section = appendMeasuredPermalink('comments')
+    section.dataset.sectionKey = 'comments'
+    section.getBoundingClientRect = () => ({ top: position - owner.scrollTop, bottom: position - owner.scrollTop + 200, width: 390, height: 200 }) as DOMRect
+    sectionScrollTo.mockImplementation(() => { owner.scrollTop = 2000 })
+    act(() => { latest.openSection('comments') })
+    await resolvePermalinkModule(); tick(1300)
+    expect(owner.scrollTop).toBe(2000)
+    Object.defineProperty(owner, 'scrollHeight', { configurable: true, value: 3000 })
+    tick(900)
+    expect(owner.scrollTop).toBe(position - 72)
   })
 
   it.each(['keydown', 'pointerdown', 'wheel', 'touchstart'] as const)('does not re-align deferred comments after reader %s', async type => {
