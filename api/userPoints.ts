@@ -1,17 +1,20 @@
 import { apiClient } from './client';
-import type {
-  ImportedPoint,
-  UserPointPin,
-  ImportPointsResult,
-  ImportPreviewResult,
-  ImportPreviewPoint,
-  ImportPreviewSummary,
-  DedupePolicy,
-  PointFilters,
-  RouteRequest,
-  RouteResponse,
-  RecommendationRequest,
-  RecommendationResponse,
+import { expectedOwnerHeaders } from '@/api/expectedOwnerRequest';
+import {
+  isPointRetryReceipt,
+  type PointRetryReceipt,
+  type ImportedPoint,
+  type UserPointPin,
+  type ImportPointsResult,
+  type ImportPreviewResult,
+  type ImportPreviewPoint,
+  type ImportPreviewSummary,
+  type DedupePolicy,
+  type PointFilters,
+  type RouteRequest,
+  type RouteResponse,
+  type RecommendationRequest,
+  type RecommendationResponse,
 } from '@/types/userPoints';
 import type { DocumentPickerAsset } from 'expo-document-picker';
 import { translate as i18nT } from '@/i18n';
@@ -363,18 +366,34 @@ export const userPointsApi = {
    * открытый попап. Больше `USER_POINTS_IDS_MAX` id — несколько запросов
    * подряд; чужие и удалённые id сервер молча пропускает.
    */
-  async getPointsByIds(ids: number[]): Promise<ImportedPoint[]> {
+  async getPointsByIds(ids: number[], beforeFetch?: () => void): Promise<ImportedPoint[]> {
     const unique = Array.from(new Set(ids.map((id) => Number(id)).filter((id) => Number.isFinite(id) && id > 0)));
     const result: ImportedPoint[] = [];
     for (let i = 0; i < unique.length; i += USER_POINTS_IDS_MAX) {
       const chunk = unique.slice(i, i + USER_POINTS_IDS_MAX);
-      const raw = await apiClient.get<unknown>(
-        buildPointsEndpoint(undefined, { ids: chunk }),
-        USER_POINTS_LIST_TIMEOUT_MS,
-      );
+      const endpoint = buildPointsEndpoint(undefined, { ids: chunk });
+      beforeFetch?.();
+      const raw = beforeFetch
+        ? await apiClient.request<unknown>(endpoint, { method: 'GET', beforeFetch, scopedMutation: true }, USER_POINTS_LIST_TIMEOUT_MS)
+        : await apiClient.get<unknown>(endpoint, USER_POINTS_LIST_TIMEOUT_MS);
+      beforeFetch?.();
       result.push(...readPointsPayload(raw).items);
     }
     return result;
+  },
+
+  /** Fresh owner-bound detail receipt used only before explicit uncertain
+   * mutation retry. Never rely on cached/partial list data for that decision. */
+  async readPointForBulkRetry(id: number, beforeFetch: () => void, expectedOwner: string): Promise<PointRetryReceipt> {
+    if (!Number.isSafeInteger(id) || id <= 0) throw new Error('Invalid point id');
+    beforeFetch();
+    const row = await apiClient.request<unknown>(`/user-points/${id}/`, {
+      method: 'GET', cache: 'no-store', expectedStatus: 200, beforeFetch, scopedMutation: true,
+      headers: expectedOwnerHeaders(expectedOwner),
+    });
+    beforeFetch();
+    if (!isPointRetryReceipt(row, id)) throw new Error('Unconfirmed point detail');
+    return row;
   },
 
   async getPoint(id: number) {
@@ -388,12 +407,23 @@ export const userPointsApi = {
       : apiClient.post<ImportedPoint>(endpoint, point);
   },
   
-  async updatePoint(id: number, updates: Partial<ImportedPoint>) {
-    return apiClient.patch<ImportedPoint>(`/user-points/${id}/`, updates);
+  async updatePoint(id: number, updates: Partial<ImportedPoint>, beforeFetch?: () => void, expectedOwner?: string) {
+    const endpoint = `/user-points/${id}/`;
+    if (Boolean(beforeFetch) !== (expectedOwner !== undefined)) throw Object.assign(new Error('Missing point owner guard'), { name: 'AbortError' });
+    if (beforeFetch && expectedOwner !== undefined) {
+      if (!Number.isSafeInteger(id) || id <= 0) throw new Error('Invalid point id');
+      return apiClient.request<ImportedPoint>(endpoint, { method: 'PATCH', body: JSON.stringify(updates), expectedStatus: 200, beforeFetch, scopedMutation: true, headers: expectedOwnerHeaders(expectedOwner) });
+    }
+    return apiClient.patch<ImportedPoint>(endpoint, updates);
   },
   
-  async deletePoint(id: number, beforeFetch?: () => void) {
-    return beforeFetch ? apiClient.delete(`/user-points/${id}/`, undefined, { beforeFetch, scopedMutation: true }) : apiClient.delete(`/user-points/${id}/`);
+  async deletePoint(id: number, beforeFetch?: () => void, expectedOwner?: string) {
+    if (Boolean(beforeFetch) !== (expectedOwner !== undefined)) throw Object.assign(new Error('Missing point owner guard'), { name: 'AbortError' });
+    if (beforeFetch && expectedOwner !== undefined) {
+      if (!Number.isSafeInteger(id) || id <= 0) throw new Error('Invalid point id');
+      return apiClient.request<void>(`/user-points/${id}/`, { method: 'DELETE', expectedStatus: 204, beforeFetch, scopedMutation: true, headers: expectedOwnerHeaders(expectedOwner) });
+    }
+    return apiClient.delete(`/user-points/${id}/`);
   },
 
   async purgePoints(beforeFetch: () => void) {

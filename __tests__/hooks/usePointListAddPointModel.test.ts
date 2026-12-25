@@ -113,7 +113,8 @@ describe('usePointListAddPointModel', () => {
     });
 
     expect(findSavedPoint).toHaveBeenCalledWith('53.9,27.56');
-    expect(mockDeletePoint).toHaveBeenCalledWith(42, expect.any(Function));
+    expect(mockDeletePoint).toHaveBeenCalledTimes(1);
+    expect(mockDeletePoint).toHaveBeenCalledWith(42, expect.any(Function), OWNER);
     expect(mockCreatePoint).not.toHaveBeenCalled();
     // Оптимистично убрана из общего кэша `userPointsAll` владельца.
     const [key, updater] = mockSetQueryData.mock.calls[0];

@@ -7,6 +7,28 @@ export enum PointStatus {
   ARCHIVED = 'archived',
 }
 
+/** Minimal authoritative point detail receipt for explicit mutation retry.
+ * Backend UserPoint.color/status are unrestricted nonempty CharField(16),
+ * including legacy status "planned"; only exact desired value confirms edit. */
+export type PointRetryReceipt = {
+  id: number;
+  latitude: number;
+  longitude: number;
+  color: string;
+  status: string;
+  name?: string | null;
+};
+
+export function isPointRetryReceipt(value: unknown, expectedId: number): value is PointRetryReceipt {
+  if (!Number.isSafeInteger(expectedId) || expectedId <= 0 || !value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const row = value as Record<string, unknown>;
+  const coordinate = (input: unknown, limit: number) => typeof input === 'number' && Number.isFinite(input) && Math.abs(input) <= limit;
+  const field = (input: unknown) => typeof input === 'string' && input.trim().length > 0 && [...input].length <= 16;
+  return row.id === expectedId && coordinate(row.latitude, 90) && coordinate(row.longitude, 180)
+    && field(row.color) && field(row.status)
+    && (row.name === undefined || row.name === null || typeof row.name === 'string');
+}
+
 export interface ImportedPoint {
   id: number;
   name: string;

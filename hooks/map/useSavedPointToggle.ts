@@ -173,7 +173,7 @@ export async function removeSavedPointFromCollection(
   );
   userPointDetailsStore.remove([Number(targetId)]);
   try {
-    await userPointsApi.deletePoint(targetId, scope.beforeFetch);
+    await userPointsApi.deletePoint(targetId, scope.beforeFetch, scope.owner);
   } catch (e) {
     // Запрос упал — синхронизируем кэш с сервером (точка вернётся).
     if (scope.isCurrent()) void queryClient.invalidateQueries({ queryKey: key });

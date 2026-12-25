@@ -91,7 +91,7 @@ export const usePointsDataModel = ({
 
   const owner = useQueryOwner();
   const scope = useSavedPointsOwnerScope(owner);
-  useUserPointDetailsOwner(owner);
+  useUserPointDetailsOwner(owner, scope);
   const queryClient = useQueryClient();
   // Сервер не вернул карточку по `ids=` — точка удалена с другого устройства:
   // перечитать пины (не чаще раза в полминуты), чтобы пин ушёл с карты и из списка.

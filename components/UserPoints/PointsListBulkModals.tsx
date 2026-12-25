@@ -6,7 +6,9 @@ import Button from '@/components/ui/Button';
 import ButtonGroup from '@/components/ui/ButtonGroup';
 import { PointStatus, STATUS_LABELS } from '@/types/userPoints';
 import { PointsListStyles } from './types';
-import { translate as i18nT } from '@/i18n'
+import type { BulkEditFailure, PartialDeleteResult } from './usePointsBulkActions';
+import { formatInteger, translate as i18nT } from '@/i18n'
+import { useTranslation } from '@/i18n/LocaleProvider'
 
 
 type PointsListBulkModalsProps = {
@@ -19,10 +21,14 @@ type PointsListBulkModalsProps = {
   bulkStatus: PointStatus | null;
   onBulkStatusChange: (status: PointStatus | null) => void;
   onApplyBulkEdit: () => void;
+  bulkEditFailure: BulkEditFailure | null;
+  bulkEditCanApply: boolean;
   showConfirmDeleteSelected: boolean;
   onCloseConfirmDeleteSelected: () => void;
   selectedCount: number;
   onDeleteSelected: () => void;
+  partialDeleteResult: PartialDeleteResult | null;
+  onClosePartialDeleteResult: () => void;
   showConfirmDeleteAll: boolean;
   onCloseConfirmDeleteAll: () => void;
   onDeleteAll: () => void;
@@ -39,15 +45,21 @@ export const PointsListBulkModals: React.FC<PointsListBulkModalsProps> = ({
   bulkStatus,
   onBulkStatusChange,
   onApplyBulkEdit,
+  bulkEditFailure,
+  bulkEditCanApply,
   showConfirmDeleteSelected,
   onCloseConfirmDeleteSelected,
   selectedCount,
   onDeleteSelected,
+  partialDeleteResult,
+  onClosePartialDeleteResult,
   showConfirmDeleteAll,
   onCloseConfirmDeleteAll,
   onDeleteAll,
   isBulkWorking,
 }) => {
+  const { t } = useTranslation();
+  const retryLabel = t('map:components.UserPoints.PointsListBulkModals.bulkRetryRemaining');
   return (
     <>
       <Modal
@@ -116,8 +128,15 @@ export const PointsListBulkModals: React.FC<PointsListBulkModalsProps> = ({
                 labelField="label"
                 valueField="value"
                 search={false}
+                disabled={isBulkWorking || Boolean(bulkEditFailure)}
               />
             </FormFieldWithValidation>
+            {showBulkEdit && bulkEditFailure && <Text style={styles.manualErrorText} accessibilityRole="alert" accessibilityLiveRegion="polite" testID="bulk-points-failure">
+              {t('map:components.UserPoints.PointsListBulkModals.bulkFailureSummary', { confirmed: formatInteger(bulkEditFailure.confirmed), total: formatInteger(bulkEditFailure.total) })}
+              {bulkEditFailure.rejected > 0 ? `\n${t('map:components.UserPoints.PointsListBulkModals.bulkFailureRejected', { value1: formatInteger(bulkEditFailure.rejected) })}` : null}
+              {bulkEditFailure.unconfirmed > 0 ? `\n${t('map:components.UserPoints.PointsListBulkModals.bulkFailureUnconfirmed', { value1: formatInteger(bulkEditFailure.unconfirmed) })}` : null}
+              {bulkEditFailure.notAttempted > 0 ? `\n${t('map:components.UserPoints.PointsListBulkModals.bulkFailureNotAttempted', { value1: formatInteger(bulkEditFailure.notAttempted) })}` : null}
+            </Text>}
 
             <ButtonGroup align="end" style={styles.modalSpacing}>
               <Button
@@ -127,11 +146,11 @@ export const PointsListBulkModals: React.FC<PointsListBulkModalsProps> = ({
                 variant="ghost"
               />
               <Button
-                label={i18nT('map:components.UserPoints.PointsListBulkModals.primenit_51a90795')}
+                label={bulkEditFailure ? retryLabel : i18nT('map:components.UserPoints.PointsListBulkModals.primenit_51a90795')}
                 onPress={onApplyBulkEdit}
-                disabled={isBulkWorking || selectedCount === 0}
+                disabled={isBulkWorking || selectedCount === 0 || !bulkEditCanApply}
                 loading={isBulkWorking}
-                accessibilityLabel={i18nT('map:components.UserPoints.PointsListBulkModals.primenit_51a90795')}
+                accessibilityLabel={bulkEditFailure ? retryLabel : i18nT('map:components.UserPoints.PointsListBulkModals.primenit_51a90795')}
               />
             </ButtonGroup>
           </View>
@@ -170,6 +189,30 @@ export const PointsListBulkModals: React.FC<PointsListBulkModalsProps> = ({
                 accessibilityLabel={i18nT('common:action.delete')}
                 variant="danger"
               />
+            </ButtonGroup>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
+        visible={Boolean(partialDeleteResult)}
+        transparent
+        animationType="fade"
+        onRequestClose={onClosePartialDeleteResult}
+      >
+        <View style={styles.actionsOverlay}>
+          <View style={styles.actionsModal}>
+            <Text style={styles.actionsTitle}>{i18nT('map:components.UserPoints.PointsListBulkModals.deletePartialTitle')}</Text>
+            {partialDeleteResult && <Text accessibilityRole="alert" style={styles.modalSubtext}>
+              {i18nT('map:components.UserPoints.PointsListBulkModals.deletePartialSummary', {
+                value1: partialDeleteResult.confirmed,
+                value2: partialDeleteResult.unconfirmed,
+                value3: partialDeleteResult.notAttempted,
+              })}
+            </Text>}
+            <ButtonGroup align="end" style={styles.modalSpacing}>
+              <Button label={i18nT('common:action.close')} onPress={onClosePartialDeleteResult}
+                accessibilityLabel={i18nT('common:action.close')} />
             </ButtonGroup>
           </View>
         </View>

@@ -73,10 +73,14 @@ export const PointsListModals: React.FC<Props> = ({
       bulkStatus={bulk.bulkStatus}
       onBulkStatusChange={bulk.setBulkStatus}
       onApplyBulkEdit={bulk.applyBulkEdit}
+      bulkEditFailure={bulk.bulkEditFailure}
+      bulkEditCanApply={bulk.bulkEditCanApply}
       showConfirmDeleteSelected={bulk.showConfirmDeleteSelected}
       onCloseConfirmDeleteSelected={() => bulk.setShowConfirmDeleteSelected(false)}
       selectedCount={bulk.selectedIds.length}
       onDeleteSelected={bulk.deleteSelected}
+      partialDeleteResult={bulk.partialDeleteResult}
+      onClosePartialDeleteResult={bulk.closePartialDeleteResult}
       showConfirmDeleteAll={bulk.showConfirmDeleteAll}
       onCloseConfirmDeleteAll={() => bulk.setShowConfirmDeleteAll(false)}
       onDeleteAll={bulk.deleteAll}

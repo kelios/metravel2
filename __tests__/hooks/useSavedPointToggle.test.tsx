@@ -497,7 +497,7 @@ describe('useSavedPointToggle — optimistic toggle', () => {
 
     // Оптимистично снято сразу.
     await waitFor(() => expect(result.current.isSaved).toBe(false));
-    expect(mockedApi.deletePoint).toHaveBeenCalledWith(42, expect.any(Function));
+    expect(mockedApi.deletePoint).toHaveBeenCalledWith(42, expect.any(Function), OWNER);
 
     await act(async () => {
       removed.resolve(undefined);

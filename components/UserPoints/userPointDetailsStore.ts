@@ -9,7 +9,9 @@
 // массовые действия), читателей сотни (карточки FlashList), и подписка через
 // `useSyncExternalStore` дешевле сотен `useQuery`.
 
-import { useEffect, useMemo, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useSyncExternalStore } from 'react';
+import { Platform } from 'react-native';
+import type { SettingsOwnerScope } from '@/utils/settingsOwnerScope';
 
 import { userPointsApi } from '@/api/userPoints';
 import type { ImportedPoint, UserPointPin } from '@/types/userPoints';
@@ -40,10 +42,16 @@ const createStore = () => {
   let snapshot: Snapshot = { owner: null, byId: new Map(), version: 0 };
   const listeners = new Set<Listener>();
   const pending = new Set<number>();
-  const inFlight = new Set<number>();
+  let inFlight = new Set<number>();
+  // Only actual started GETs carry overlays. They are scoped to this owner
+  // generation and discarded once the older detail response settles.
+  let readEdits = new Map<number, Partial<ImportedPoint>>();
+  let ownerScope: SettingsOwnerScope | null | undefined;
   // id, которых сервер не вернул по `ids=` (точка удалена с другого устройства):
   // карточки не будет — карточка рисует пин без каркаса, коллекция перечитывается.
   const gone = new Set<number>();
+  // Only an authoritative delete response creates a durable same-owner removal.
+  const confirmedDeleted = new Set<number>();
   const missingListeners = new Set<(ids: number[]) => void>();
   // id, по которым последний запрос упал (повтор — `scheduleRetry`).
   const failed = new Set<number>();
@@ -61,49 +69,74 @@ const createStore = () => {
   const flush = async () => {
     timer = null;
     const owner = snapshot.owner;
-    const ids = Array.from(pending).filter((id) => !inFlight.has(id) && !snapshot.byId.has(id));
+    const requestGeneration = generation;
+    const requestScope = ownerScope;
+    const flight = inFlight;
+    const requestEdits = readEdits;
+    const current = () => generation === requestGeneration && snapshot.owner === owner &&
+      (requestScope === undefined || Boolean(requestScope?.isCurrent()));
+    if (!current()) return;
+    const ids = Array.from(pending).filter((id) => !inFlight.has(id) && !snapshot.byId.has(id) && !confirmedDeleted.has(id));
     pending.clear();
     if (ids.length === 0) return;
     // Все id партии — «в полёте» сразу: иначе `ensure` во время первого
     // чанка снова заказал бы id второго и ушёл бы дубль запроса.
-    ids.forEach((id) => inFlight.add(id));
+    ids.forEach((id) => flight.add(id));
+    // Chunks may release an ID and queue a newer read before the remainder
+    // of this batch settles. Its finalizer owns only unreleased reservations.
+    const reserved = new Set(ids);
     try {
       for (let i = 0; i < ids.length; i += BATCH_SIZE) {
-        const chunk = ids.slice(i, i + BATCH_SIZE);
+        if (!current()) return;
+        const chunk = ids.slice(i, i + BATCH_SIZE).filter(id => !confirmedDeleted.has(id));
+        if (!chunk.length) continue;
+        chunk.forEach(id => requestEdits.set(id, {}));
         try {
-          const items = await userPointsApi.getPointsByIds(chunk);
+          const items = requestScope
+            ? await userPointsApi.getPointsByIds(chunk, () => {
+                if (!current()) throw Object.assign(new Error('Point detail owner changed'), { name: 'AbortError' });
+              })
+            : await userPointsApi.getPointsByIds(chunk);
           // Смена владельца, пока запрос летел: чужие карточки в store не кладём.
-          if (snapshot.owner !== owner) return;
+          if (!current()) return;
           const returned = new Set<number>();
           for (const item of items) {
             const id = toId(item?.id);
-            if (id === null) continue;
-            snapshot.byId.set(id, item);
+            if (id === null || !chunk.includes(id) || confirmedDeleted.has(id)) continue;
+            const edits = requestEdits.get(id);
+            snapshot.byId.set(id, edits ? { ...item, ...edits } : item);
             returned.add(id);
           }
           chunk.forEach((id) => {
             failed.delete(id);
             attempts.delete(id);
           });
-          const missing = chunk.filter((id) => !returned.has(id));
-          if (missing.length > 0) {
-            missing.forEach((id) => gone.add(id));
-            missingListeners.forEach((listener) => listener(missing));
+          const missing = chunk.filter((id) => !returned.has(id) && !confirmedDeleted.has(id));
+          // If this read predates a confirmed edit, its absent row cannot
+          // prove deletion. Do not invent a row: perform one new detail read.
+          const staleMissing = missing.filter(id => Object.keys(requestEdits.get(id) ?? {}).length > 0);
+          staleMissing.forEach(id => pending.add(id));
+          const authoritativeMissing = missing.filter(id => !staleMissing.includes(id));
+          if (authoritativeMissing.length > 0) {
+            authoritativeMissing.forEach((id) => gone.add(id));
+            missingListeners.forEach((listener) => listener(authoritativeMissing));
           }
           emit();
         } catch (error) {
-          if (snapshot.owner !== owner) return;
+          if (!current()) return;
           logError(error, { scope: 'userPointDetailsStore.flush', ids: chunk.length });
-          chunk.forEach((id) => failed.add(id));
-          scheduleRetry(chunk);
+          const unresolved = chunk.filter(id => !confirmedDeleted.has(id));
+          unresolved.forEach((id) => failed.add(id));
+          scheduleRetry(unresolved);
           emit();
         } finally {
-          chunk.forEach((id) => inFlight.delete(id));
+          chunk.forEach((id) => { reserved.delete(id); flight.delete(id); requestEdits.delete(id); });
+          if (current() && pending.size) schedule();
         }
       }
     } finally {
       // Ранний выход по смене владельца: хвост партии не должен остаться «в полёте».
-      ids.forEach((id) => inFlight.delete(id));
+      reserved.forEach((id) => flight.delete(id));
     }
   };
 
@@ -138,13 +171,19 @@ const createStore = () => {
       };
     },
     getSnapshot: () => snapshot,
+    getGeneration: () => generation,
     /** Сменился владелец (вход/выход) — чужие карточки стираются. */
-    setOwner(owner: string | null) {
-      if (snapshot.owner === owner) return;
+    setOwner(owner: string | null, scope?: SettingsOwnerScope | null) {
+      if (snapshot.owner === owner && ownerScope === scope) return;
       generation += 1;
+      // A late finally may release only its original set/map, never a new lifetime's IDs.
+      inFlight = new Set<number>();
+      readEdits = new Map<number, Partial<ImportedPoint>>();
+      ownerScope = scope;
       pending.clear();
       failed.clear();
       gone.clear();
+      confirmedDeleted.clear();
       attempts.clear();
       snapshot = { owner, byId: new Map(), version: snapshot.version + 1 };
       listeners.forEach((listener) => listener());
@@ -154,7 +193,7 @@ const createStore = () => {
     },
     /** Сервер не вернул точку по `ids=` — карточки не будет. */
     isGone(id: number): boolean {
-      return gone.has(id);
+      return gone.has(id) || confirmedDeleted.has(id);
     },
     /** Подписка на id, которых сервер не вернул: модель перечитывает коллекцию. */
     onMissing(listener: (ids: number[]) => void) {
@@ -168,10 +207,11 @@ const createStore = () => {
     },
     /** Заказать карточки; уже известные и летящие пропускаются. */
     ensure(ids: ReadonlyArray<number>) {
+      if (ownerScope !== undefined && !ownerScope?.isCurrent()) return;
       let added = false;
       for (const raw of ids) {
         const id = toId(raw);
-        if (id === null || snapshot.byId.has(id) || inFlight.has(id) || pending.has(id) || gone.has(id)) continue;
+        if (id === null || snapshot.byId.has(id) || inFlight.has(id) || pending.has(id) || gone.has(id) || confirmedDeleted.has(id)) continue;
         pending.add(id);
         failed.delete(id);
         added = true;
@@ -180,18 +220,38 @@ const createStore = () => {
     },
     upsert(item: ImportedPoint) {
       const id = toId(item?.id);
-      if (id === null) return;
+      if (id === null || confirmedDeleted.has(id)) return;
       snapshot.byId.set(id, item);
       emit();
     },
     /** Частичное обновление (массовая смена цвета/статуса) — без перезапроса. */
-    patch(ids: ReadonlyArray<number>, updates: Partial<ImportedPoint>) {
+    patch(ids: ReadonlyArray<number>, updates: Partial<ImportedPoint>, owner?: string) {
+      if ((owner !== undefined && snapshot.owner !== owner) || (ownerScope !== undefined && !ownerScope?.isCurrent())) return;
+      // The confirmed caller passes only requested status/color. Never allow
+      // receipt fields to fabricate or rebind detail identity.
+      const fields: Partial<ImportedPoint> = owner === undefined ? updates : {};
+      if (owner !== undefined && updates.color !== undefined) fields.color = updates.color;
+      if (owner !== undefined && updates.status !== undefined) fields.status = updates.status;
       let changed = false;
       for (const raw of ids) {
         const id = toId(raw);
-        const current = id === null ? undefined : snapshot.byId.get(id);
-        if (!current || id === null) continue;
-        snapshot.byId.set(id, { ...current, ...updates });
+        if (id === null || confirmedDeleted.has(id)) continue;
+        const read = readEdits.get(id);
+        if (owner !== undefined && read) readEdits.set(id, { ...read, ...fields });
+        const current = snapshot.byId.get(id);
+        if (!current) {
+          // A preceding GET can already have declared the row absent before
+          // this confirmed receipt reaches local reconciliation. Retire only
+          // that non-authoritative absence, not confirmed deletion tombstones.
+          if (owner !== undefined && gone.delete(id)) {
+            if (!inFlight.has(id)) { pending.add(id); schedule(); }
+            failed.delete(id);
+            attempts.delete(id);
+            changed = true;
+          }
+          continue;
+        }
+        snapshot.byId.set(id, { ...current, ...fields });
         changed = true;
       }
       if (changed) emit();
@@ -208,6 +268,20 @@ const createStore = () => {
         if (id !== null) snapshot.byId.delete(id);
       }
     },
+    /** An in-flight detail read must not resurrect a confirmed deleted point. */
+    removeConfirmed(owner: string, ids: ReadonlyArray<number>) {
+      if (snapshot.owner !== owner || (ownerScope !== undefined && !ownerScope?.isCurrent())) return;
+      for (const raw of ids) {
+        const id = toId(raw);
+        if (id === null || !Number.isSafeInteger(id)) continue;
+        confirmedDeleted.add(id);
+        readEdits.delete(id);
+        pending.delete(id);
+        failed.delete(id);
+        attempts.delete(id);
+        snapshot.byId.delete(id);
+      }
+    },
     /** Импорт/инвалидация коллекции: карточки могли измениться — перечитать окном. */
     clear() {
       if (timer !== null) {
@@ -215,6 +289,8 @@ const createStore = () => {
         timer = null;
       }
       generation += 1;
+      inFlight = new Set<number>();
+      readEdits = new Map<number, Partial<ImportedPoint>>();
       pending.clear();
       failed.clear();
       gone.clear();
@@ -281,12 +357,12 @@ export function useUserPointDetail(point: UserPointPin | ImportedPoint): Hydrate
     userPointDetailsStore.subscribe,
     () => wantedId !== null && userPointDetailsStore.isGone(wantedId),
   );
-  const owner = useSyncExternalStore(userPointDetailsStore.subscribe, getOwner);
+  const generation = useSyncExternalStore(userPointDetailsStore.subscribe, userPointDetailsStore.getGeneration);
   useEffect(() => {
     if (wantedId === null) return;
     userPointDetailsStore.ensure([wantedId]);
-    // `owner`/`detail`: смена владельца или `clear()` стирает запись — заказать заново.
-  }, [wantedId, owner, detail]);
+    // A generation rotation (including clear while hydrating) must re-request the new lifetime.
+  }, [wantedId, generation, detail]);
 
   // Поля пина побеждают карточку (оптимистичные правки пишутся в коллекцию
   // сразу); зависимость — сами поля, а не ссылка на пин, которая новая на
@@ -304,11 +380,11 @@ export function useUserPointDetail(point: UserPointPin | ImportedPoint): Hydrate
   return { point: point as unknown as ImportedPoint, hydrating: true, failed };
 }
 
-const getOwner = () => userPointDetailsStore.getSnapshot().owner;
+const useCommittedLayoutEffect = Platform.OS === 'web' && typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
 /** Подписка владельца: смена аккаунта стирает карточки чужих точек. */
-export function useUserPointDetailsOwner(owner: string | null): void {
-  useEffect(() => {
-    userPointDetailsStore.setOwner(owner);
-  }, [owner]);
+export function useUserPointDetailsOwner(owner: string | null, scope: SettingsOwnerScope | null): void {
+  useCommittedLayoutEffect(() => {
+    userPointDetailsStore.setOwner(owner, scope);
+  }, [owner, scope]);
 }
