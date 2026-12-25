@@ -6,6 +6,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
     ActivityIndicator,
     Modal,
+    Platform,
     StyleSheet,
     Text,
     TouchableOpacity,
@@ -36,7 +37,7 @@ import {
     normalizeQuestStepPoints,
     type QuestStepPoint,
 } from './questMapPoints';
-import { openQuestMap, type QuestMapApp } from './questWizardHelpers';
+import { notifyQuestGpxReady, openQuestMap, type QuestMapApp } from './questWizardHelpers';
 import { buildQuestNativeMapHtml } from './questNativeMapHtml';
 import { translatePlural, translate as i18nT } from '@/i18n'
 import { formatDistanceMeters, ROUTE_DISTANCE_FORMAT } from '@/utils/distanceCalculator'
@@ -324,6 +325,17 @@ function QuestFullMap({
         currentTrack: routeGeometry.track, currentSource: routeGeometry.source, walkTailTrack,
     }, buildQuestRouteGeometry);
 
+    const shareGpxFile = async (gpxFile: ReturnType<typeof buildQuestOfflineMapGpx>, readyMessage: string) => {
+        const fileUri = `${FileSystem.cacheDirectory ?? ''}${gpxFile.filename}`;
+        await FileSystem.writeAsStringAsync(fileUri, gpxFile.content);
+        if (!(await Sharing.isAvailableAsync())) return;
+        await Sharing.shareAsync(fileUri, {
+            mimeType: gpxFile.mimeType,
+            dialogTitle: i18nT('quests:components.quests.QuestFullMap.podelitsya_marshrutom_d39de8d4'),
+        });
+        if (Platform.OS === 'ios') notifyQuestGpxReady(readyMessage);
+    };
+
     const shareAsGPX = async () => {
         try {
             if (pointsOnly) {
@@ -333,15 +345,7 @@ function QuestFullMap({
                     ...questPointsOnlyExportFields(walkTailTrack),
                     pointsOnly: true,
                 });
-                const cacheDir = FileSystem.cacheDirectory ?? '';
-                const fileUri = `${cacheDir}${gpxFile.filename}`;
-                await FileSystem.writeAsStringAsync(fileUri, gpxFile.content);
-                if (await Sharing.isAvailableAsync()) {
-                    await Sharing.shareAsync(fileUri, {
-                        mimeType: gpxFile.mimeType,
-                        dialogTitle: i18nT('quests:components.quests.QuestFullMap.podelitsya_marshrutom_d39de8d4'),
-                    });
-                }
+                await shareGpxFile(gpxFile, i18nT('quests:components.quests.QuestWizard.pointsGpxReady'));
                 return;
             }
             const fields = await resolveExportFields();
@@ -352,15 +356,7 @@ function QuestFullMap({
             }
 
             const gpxFile = buildQuestOfflineMapGpx({ title, steps: points, routeTrack: routedTrack, routeSource: 'routed', routeMode: geometryMode });
-            const cacheDir = FileSystem.cacheDirectory ?? '';
-            const fileUri = `${cacheDir}${gpxFile.filename}`;
-            await FileSystem.writeAsStringAsync(fileUri, gpxFile.content);
-            if (await Sharing.isAvailableAsync()) {
-                await Sharing.shareAsync(fileUri, {
-                    mimeType: gpxFile.mimeType,
-                    dialogTitle: i18nT('quests:components.quests.QuestFullMap.podelitsya_marshrutom_d39de8d4'),
-                });
-            }
+            await shareGpxFile(gpxFile, geometryMode === 'bike' ? i18nT('quests:components.quests.QuestWizard.bikeGpxReady') : i18nT('quests:components.quests.QuestWizard.gpx_s_peshim_marshrutom_kvesta_gotov_dd0919a1'));
         } catch {
             notifyExportError(i18nT('quests:components.quests.QuestFullMap.eksport_a573001b'), i18nT('quests:components.quests.QuestFullMap.ne_udalos_podelitsya_gpx_faylom_fbac86e9'));
         }

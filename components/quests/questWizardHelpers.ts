@@ -39,6 +39,27 @@ export const notifyQuest = (message: string) => {
   void showToastMessage({ text1: message, type: 'info', visibilityTime: 2500 })
 }
 
+const FILES_OPEN_WITH_MIN_IOS = 26
+
+/**
+ * После системного меню GPX. «Файлы» на iOS 26+ по нажатию предлагают одно
+ * приложение, а список открывается только удержанием файла. На более старых iOS
+ * (приложение ставится с 16.4) такого пункта меню нет, поэтому нет и подсказки.
+ * `shareAsync` не сообщает, что выбрали в меню, поэтому подсказка начинается с условия.
+ */
+export const notifyQuestGpxReady = (message: string) => {
+  if (Platform.OS === 'ios' && parseInt(String(Platform.Version), 10) >= FILES_OPEN_WITH_MIN_IOS) {
+    void showToastMessage({
+      text1: message,
+      text2: i18nT('quests:components.quests.questWizardHelpers.gpxFilesHint'),
+      type: 'info',
+      visibilityTime: 8000,
+    })
+    return
+  }
+  notifyQuest(message)
+}
+
 // #1555/#2127: подтверждение квеста — общий `confirmAction` (web `ConfirmDialog`,
 // native системный Alert) с подписями квеста «ОК»/«Отмена».
 export const confirmQuestAsync = (title: string, message: string, signal?: AbortSignal): Promise<boolean> =>

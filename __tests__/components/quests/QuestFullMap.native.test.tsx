@@ -1,5 +1,6 @@
 import { getAllHosts } from '@/__tests__/helpers/hostQueries'
-import { fireEvent, render, within } from '@testing-library/react-native';
+import { fireEvent, render, waitFor, within } from '@testing-library/react-native';
+import { Platform } from 'react-native';
 
 
 jest.mock('expo-file-system/legacy', () => ({
@@ -10,6 +11,13 @@ jest.mock('expo-file-system/legacy', () => ({
 jest.mock('expo-sharing', () => ({
   isAvailableAsync: jest.fn(async () => false),
   shareAsync: jest.fn(),
+}));
+
+const mockShowToast = jest.fn();
+jest.mock('@/utils/toast', () => ({
+  ...jest.requireActual('@/utils/toast'),
+  showToast: (...args: unknown[]) => mockShowToast(...args),
+  showToastMessage: (...args: unknown[]) => mockShowToast(...args),
 }));
 
 const QuestFullMap = require('../../../components/quests/QuestFullMap.native').default;
@@ -127,6 +135,27 @@ describe('QuestFullMap native marker status', () => {
     await fireEvent.press(getByLabelText('Скачать маршрут (PNG, GPX, GeoJSON)'));
 
     expect(getByText('Поделиться PNG')).toBeTruthy();
+  });
+
+  it('после меню GPX на iPhone подсказывает, как выбрать приложение', async () => {
+    const Sharing = require('expo-sharing');
+    Sharing.isAvailableAsync.mockResolvedValueOnce(true);
+    const version = jest.spyOn(Platform, 'Version', 'get').mockReturnValue('27.3');
+    const { getByLabelText, getByText } = await render(
+      <QuestFullMap steps={steps} title="Карта квеста" height={420} routeMode="points" />
+    );
+
+    await fireEvent.press(getByLabelText('Скачать маршрут (PNG, GPX, GeoJSON)'));
+    await fireEvent.press(getByText('Поделиться GPX'));
+
+    await waitFor(() => expect(mockShowToast).toHaveBeenCalledTimes(1));
+    expect(Sharing.shareAsync).toHaveBeenCalledTimes(1);
+    expect(mockShowToast.mock.calls[0][0]).toMatchObject({
+      type: 'info',
+      text1: expect.stringContaining('Файл с точками готов'),
+      text2: expect.stringContaining('«Открыть в приложении»'),
+    });
+    version.mockRestore();
   });
 
   it('keeps the fullscreen title, export, and close actions in one toolbar', async () => {

@@ -39,6 +39,7 @@ export const questsGenerated1 = {
   "components.quests.QuestIntroSummary.pointsOnly": "Лише точки, без пішого маршруту",
   "components.quests.QuestIntroSummary.drivePointsWalkTail": "Машиною: точки. Піша ділянка: {{value1}}",
   "components.quests.QuestWizard.pointsGpxReady": "Файл із точками готовий. Автомобільного треку у файлі немає; лінія, якщо є, стосується лише пішої ділянки.",
+  "components.quests.questWizardHelpers.gpxFilesHint": "Зберегли у «Файли»? Утримуйте файл, натисніть «Відкрити в» і виберіть застосунок із картами.",
   "components.quests.questOfflineMapExport.pointsOnlyDescription": "Лінія, якщо є, показує лише пішу ділянку.",
   "app.tabs.quests.city.questId.gotovim_marshrut_i_zadaniya_cae5ee77": "Готуємо маршрут та завдання.",
   "app.tabs.quests.city.questId.k_spisku_kvestov_27c3b0f7": "До списку квестів",

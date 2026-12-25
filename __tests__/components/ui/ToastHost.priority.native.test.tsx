@@ -1,5 +1,5 @@
 import React from 'react'
-import { Keyboard, Platform, View, type KeyboardEvent } from 'react-native'
+import { Keyboard, Platform, StyleSheet, View, type KeyboardEvent } from 'react-native'
 import { act, cleanup, fireEvent, render, within } from '@testing-library/react-native/pure'
 
 // Exercise the installed library's registry, imperative handle, useToast and
@@ -146,6 +146,22 @@ describe('native feedback host lifetime priority (real library)', () => {
     expect(result.queryByTestId('visible-toast')).toBeNull()
     expect(messageHide).toHaveBeenCalledTimes(1)
     expect(currentHide).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['success', '#69C779'],
+    ['error', '#FE6301'],
+    ['info', '#87CEFA'],
+    ['warning', '#D8D8D8'],
+  ])('%s: длинный текст переносится, а не обрывается на первой строке', async (type, accent) => {
+    const result = await render(<Layers />)
+    await show('Заголовок', { type, text2: 'Длинная подсказка в несколько строк' })
+
+    const parent = within(result.getByTestId('parent'))
+    expect(parent.getByText('Заголовок').props.numberOfLines).toBeGreaterThan(1)
+    expect(parent.getByText('Длинная подсказка в несколько строк').props.numberOfLines).toBeGreaterThan(1)
+    const box = StyleSheet.flatten(parent.getByTestId('toastTouchableContainer').props.style)
+    expect(box).toMatchObject({ height: 'auto', minHeight: 60, borderLeftColor: accent })
   })
 
   it('uses the real app action renderer to hide once and run its action once', async () => {

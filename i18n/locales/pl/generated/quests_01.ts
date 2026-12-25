@@ -39,6 +39,7 @@ export const questsGenerated1 = {
   "components.quests.QuestIntroSummary.pointsOnly": "Tylko punkty, bez trasy pieszej",
   "components.quests.QuestIntroSummary.drivePointsWalkTail": "Samochodem: punkty. Odcinek pieszy: {{value1}}",
   "components.quests.QuestWizard.pointsGpxReady": "Plik z punktami jest gotowy. Nie zawiera trasy samochodowej; linia, jeśli jest, pokazuje tylko odcinek pieszy.",
+  "components.quests.questWizardHelpers.gpxFilesHint": "Plik zapisany w aplikacji Pliki? Przytrzymaj go, stuknij „Otwórz w” i wybierz mapy.",
   "components.quests.questOfflineMapExport.pointsOnlyDescription": "Linia, jeśli jest, pokazuje tylko odcinek pieszy.",
   "app.tabs.quests.city.questId.gotovim_marshrut_i_zadaniya_cae5ee77": "Przygotowujemy trasę i zadania.",
   "app.tabs.quests.city.questId.k_spisku_kvestov_27c3b0f7": "Do listy questów",

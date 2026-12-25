@@ -39,6 +39,7 @@ export const questsGenerated1 = {
   "components.quests.QuestIntroSummary.pointsOnly": "Толькі кропкі, без пешага маршруту",
   "components.quests.QuestIntroSummary.drivePointsWalkTail": "На машыне: кропкі. Пешы ўчастак: {{value1}}",
   "components.quests.QuestWizard.pointsGpxReady": "Файл з кропкамі гатовы. Аўтамабільнага трэка ў файле няма; лінія, калі ёсць, адносіцца толькі да пешага ўчастка.",
+  "components.quests.questWizardHelpers.gpxFilesHint": "Захавалі ў «Файлы»? Утрымайце файл, у меню выберыце адкрыццё ў дадатку, а потым карты.",
   "components.quests.questOfflineMapExport.pointsOnlyDescription": "Лінія, калі ёсць, паказвае толькі пешы ўчастак.",
   "app.tabs.quests.city.questId.gotovim_marshrut_i_zadaniya_cae5ee77": "Гатовім маршрут і заданні.",
   "app.tabs.quests.city.questId.k_spisku_kvestov_27c3b0f7": "Да спісу квэстаў",

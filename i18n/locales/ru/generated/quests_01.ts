@@ -39,6 +39,7 @@ export const questsGenerated1 = {
   "components.quests.QuestIntroSummary.pointsOnly": "Только точки, без пешего маршрута",
   "components.quests.QuestIntroSummary.drivePointsWalkTail": "На машине: точки. Пеший участок: {{value1}}",
   "components.quests.QuestWizard.pointsGpxReady": "Файл с точками готов. Автомобильного трека в файле нет; линия, если есть, относится только к пешему участку.",
+  "components.quests.questWizardHelpers.gpxFilesHint": "Сохранили в «Файлы»? Удержите файл, нажмите «Открыть в приложении» и выберите карты.",
   "components.quests.questOfflineMapExport.pointsOnlyDescription": "Линия, если есть, показывает только пеший участок.",
   "app.tabs.quests.city.questId.gotovim_marshrut_i_zadaniya_cae5ee77": "Готовим маршрут и задания.",
   "app.tabs.quests.city.questId.k_spisku_kvestov_27c3b0f7": "К списку квестов",

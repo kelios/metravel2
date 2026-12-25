@@ -20,13 +20,54 @@ jest.mock('@/components/quests/questWizardMedia', () => {
 })
 
 import { Alert, Platform } from 'react-native'
-import { confirmQuestAsync, copyQuestCoords, openQuestMap } from '@/components/quests/questWizardHelpers'
+import { confirmQuestAsync, copyQuestCoords, notifyQuestGpxReady, openQuestMap } from '@/components/quests/questWizardHelpers'
 import {
   CONFIRM_DIALOG_HOST_TIMEOUT_MS,
   getConfirmDialogRequest,
   resolveConfirmDialog,
   subscribeConfirmDialog,
 } from '@/components/ui/confirmDialogStore'
+
+describe('questWizardHelpers.notifyQuestGpxReady', () => {
+  const originalOS = Platform.OS
+
+  beforeEach(() => jest.clearAllMocks())
+  afterEach(() => {
+    jest.restoreAllMocks()
+    ;(Platform as { OS: string }).OS = originalOS
+  })
+
+  it('iOS 26+: после меню объясняет, как выбрать приложение в «Файлах»', () => {
+    ;(Platform as { OS: string }).OS = 'ios'
+    jest.spyOn(Platform, 'Version', 'get').mockReturnValue('26.0')
+    notifyQuestGpxReady('GPX готов')
+
+    expect(mockShowToastMessage).toHaveBeenCalledTimes(1)
+    expect(mockShowToastMessage).toHaveBeenCalledWith({
+      text1: 'GPX готов',
+      text2: 'Сохранили в «Файлы»? Удержите файл, нажмите «Открыть в приложении» и выберите карты.',
+      type: 'info',
+      visibilityTime: 8000,
+    })
+  })
+
+  it('iOS до 26: пункта «Открыть в приложении» в «Файлах» нет, подсказки тоже', () => {
+    ;(Platform as { OS: string }).OS = 'ios'
+    jest.spyOn(Platform, 'Version', 'get').mockReturnValue('18.6')
+    notifyQuestGpxReady('GPX готов')
+
+    expect(mockShowToastMessage).toHaveBeenCalledTimes(1)
+    expect(mockShowToastMessage).toHaveBeenCalledWith({ text1: 'GPX готов', type: 'info', visibilityTime: 2500 })
+  })
+
+  it.each(['web', 'android'])('%s: сообщение прежнее, без подсказки про «Файлы»', (os) => {
+    ;(Platform as { OS: string }).OS = os
+    notifyQuestGpxReady('GPX готов')
+
+    expect(mockShowToastMessage).toHaveBeenCalledTimes(1)
+    expect(mockShowToastMessage).toHaveBeenCalledWith({ text1: 'GPX готов', type: 'info', visibilityTime: 2500 })
+  })
+})
 
 describe('questWizardHelpers.openQuestMap', () => {
   const point = { lat: 53.9, lng: 27.56, title: 'Площадь Победы' }

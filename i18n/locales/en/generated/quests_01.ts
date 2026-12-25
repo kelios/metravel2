@@ -39,6 +39,7 @@ export const questsGenerated1 = {
   "components.quests.QuestIntroSummary.pointsOnly": "Points only, no walking route",
   "components.quests.QuestIntroSummary.drivePointsWalkTail": "Driving: stops. Walking section: {{value1}}",
   "components.quests.QuestWizard.pointsGpxReady": "The points file is ready. It contains no driving track; the line, if shown, covers only the walking section.",
+  "components.quests.questWizardHelpers.gpxFilesHint": "Saved to Files? Touch and hold the file, tap “Open With” and choose your maps app.",
   "components.quests.questOfflineMapExport.pointsOnlyDescription": "The line, if shown, covers only the walking section.",
   "app.tabs.quests.city.questId.gotovim_marshrut_i_zadaniya_cae5ee77": "We are preparing the route and tasks.",
   "app.tabs.quests.city.questId.k_spisku_kvestov_27c3b0f7": "To the list of quests",

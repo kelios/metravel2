@@ -53,7 +53,7 @@ import { useQuestReminder } from './useQuestReminder';
 import {
     confirmQuestAsync,
     copyQuestCoords,
-    notifyQuest,
+    notifyQuest, notifyQuestGpxReady,
     openQuestMap,
     type QuestMapApp,
 } from './questWizardHelpers';
@@ -794,7 +794,7 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
                         routeTrack: walkTailTrack.length >= 2 ? walkTailTrack : undefined,
                         routeSource: walkTailTrack.length >= 2 ? 'routed' : undefined,
                     });
-                    notifyQuest(
+                    (exported ? notifyQuestGpxReady : notifyQuest)(
                         exported
                             ? i18nT('quests:components.quests.QuestWizard.pointsGpxReady')
                             : i18nT('quests:components.quests.QuestWizard.v_kveste_net_tochek_dlya_karty_e2d9a5ea'),
@@ -808,7 +808,7 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
         void (async () => {
             try {
                 const exported = await exportQuestOfflineMap({ title, steps, closeLoop: closeLoopRoute, routeMode });
-                notifyQuest(
+                (exported ? notifyQuestGpxReady : notifyQuest)(
                     exported
                         ? routeMode === 'bike'
                           ? i18nT('quests:components.quests.QuestWizard.bikeGpxReady')

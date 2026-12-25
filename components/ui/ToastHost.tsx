@@ -15,6 +15,10 @@ type ToastRenderer = (params: any) => React.ReactElement;
 // AA (#4372).
 const TOAST_ACTION_TEXT_COLOR = MODERN_MATTE_PALETTE.primaryText;
 
+const TOAST_TEXT_MAX_LINES = 5;
+// Полосы вариантов — прежние цвета библиотеки.
+const TOAST_ACCENT = { success: '#69C779', error: '#FE6301', info: '#87CEFA', warning: '#D8D8D8' } as const;
+
 function ToastActionButton({ action }: { action: ToastAction }) {
   return (
     <Pressable
@@ -34,14 +38,23 @@ function ToastActionButton({ action }: { action: ToastAction }) {
 }
 
 // Тост с кнопкой («Отменить»): action приходит через props из showToast.
-// Рисуется поверх штатного тоста библиотеки через renderTrailingIcon, остальные
-// тосты (без action) выглядят как раньше.
-function withAction(Base: React.ComponentType<any>): ToastRenderer {
+// Рисуется поверх штатного тоста библиотеки через renderTrailingIcon.
+//
+// Библиотека даёт тосту 60 pt и по одной строке на text1/text2, поэтому длинное
+// сообщение обрывалось многоточием. Высота растёт по тексту от прежних 60 pt; text2
+// крупнее и темнее библиотечного (10 pt, #979797), чтобы подсказку можно было прочесть.
+// `style` из пропсов замещает стиль варианта целиком, поэтому цвет полосы задан здесь.
+function withAction(Base: React.ComponentType<any>, borderLeftColor: string): ToastRenderer {
   return function ToastWithAction(toastProps: any) {
     const action: ToastAction | undefined = toastProps?.props?.action;
     return (
       <Base
         {...toastProps}
+        style={[styles.toast, { borderLeftColor }]}
+        contentContainerStyle={styles.toastContent}
+        text1NumberOfLines={TOAST_TEXT_MAX_LINES}
+        text2NumberOfLines={TOAST_TEXT_MAX_LINES}
+        text2Style={styles.toastText2}
         renderTrailingIcon={action ? () => <ToastActionButton action={action} /> : undefined}
       />
     );
@@ -49,10 +62,10 @@ function withAction(Base: React.ComponentType<any>): ToastRenderer {
 }
 
 const toastConfig = {
-  success: withAction(SuccessToast),
-  error: withAction(ErrorToast),
-  info: withAction(InfoToast),
-  warning: withAction(BaseToast),
+  success: withAction(SuccessToast, TOAST_ACCENT.success),
+  error: withAction(ErrorToast, TOAST_ACCENT.error),
+  info: withAction(InfoToast, TOAST_ACCENT.info),
+  warning: withAction(BaseToast, TOAST_ACCENT.warning),
 };
 
 const KEYBOARD_OFFSET = 10;
@@ -101,6 +114,17 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFill,
     zIndex: DESIGN_TOKENS.zIndex.toast,
     elevation: DESIGN_TOKENS.zIndex.toast,
+  },
+  toast: {
+    height: 'auto',
+    minHeight: 60,
+  },
+  toastContent: {
+    paddingVertical: DESIGN_TOKENS.spacing.sm,
+  },
+  toastText2: {
+    fontSize: 12,
+    color: MODERN_MATTE_PALETTE.textMuted,
   },
   action: {
     minHeight: 44,
