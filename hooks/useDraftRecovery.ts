@@ -1,10 +1,14 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import isEqual from 'fast-deep-equal';
 import type { TravelFormData } from '@/types/types';
 import { addPageHideListener, addVisibilityChangeListener } from '@/utils/beforeunloadGuard';
 import { normalizeTravelId } from '@/utils/travelFormUtils';
+import { createDraftJournal } from '@/utils/draftJournal';
+
+const useCommittedLayoutEffect = Platform.OS === 'web' && typeof window === 'undefined' ? useEffect : useLayoutEffect;
+const draftStorage = { read: getStorageItem, write: setStorageItem, remove: removeStorageItem };
 
 function ownEnumerableDataEntries(value: object): Array<[string, unknown]> | null {
   try {
@@ -258,10 +262,15 @@ interface TravelDraftKeyInput {
 }
 
 function draftKeySuffix({ travelId, isNew, newDraftKind, newDraftScope }: TravelDraftKeyInput): string | null {
-  if (isNew) return `new${newDraftScope ? `_${newDraftScope}` : newDraftKind ? `_${newDraftKind}` : ''}`;
+  if (isNew) {
+    // The reserved note suffix cannot also be a custom scope.
+    if (newDraftScope === 'note') return null;
+    return `new${newDraftScope ? `_${newDraftScope}` : newDraftKind ? `_${newDraftKind}` : ''}`;
+  }
   // For an existing travel the id arrives asynchronously; until it resolves we
   // must not build a `..._null` key (it would orphan the draft under a wrong key).
-  return travelId != null ? travelId : null;
+  const id = normalizeTravelId(travelId);
+  return travelId != null && /^\d+$/.test(travelId) && id != null && Number.isSafeInteger(id) && id > 0 ? travelId : null;
 }
 
 /**
@@ -271,7 +280,9 @@ function draftKeySuffix({ travelId, isNew, newDraftKind, newDraftScope }: Travel
 export function buildTravelDraftKey(input: TravelDraftKeyInput): string | null {
   const suffix = draftKeySuffix(input);
   if (suffix == null || !input.ownerId) return null;
-  return `${DRAFT_STORAGE_KEY}_u${encodeURIComponent(input.ownerId)}_${suffix}`;
+  // encodeURIComponent leaves underscores unchanged; they are the owner/suffix delimiter.
+  try { return `${DRAFT_STORAGE_KEY}_u${encodeURIComponent(input.ownerId).replace(/_/g, '%5F')}_${suffix}`; }
+  catch { return null; }
 }
 
 /** Pre-#3212 key without an owner: never shown, only expired after 24 hours. */
@@ -292,16 +303,15 @@ function belongsToOtherTravel(data: unknown, isNew: boolean, travelId: string | 
   return id != null && id !== normalizeTravelId(travelId);
 }
 
-interface PendingDraft {
-  key: string;
-  data: TravelFormData;
-}
+type DraftLifetime = { readonly key: string };
 
 interface DraftRecoveryState {
+  pendingScope: DraftLifetime | null;
   hasPendingDraft: boolean;
   draftTimestamp: number | null;
   isRecovering: boolean;
   storageError: Error | null;
+  storageErrorScope: object | null;
 }
 
 interface UseDraftRecoveryOptions {
@@ -345,209 +355,122 @@ export function useDraftRecovery(options: UseDraftRecoveryOptions): UseDraftReco
   const { ownerId, travelId, isNew, currentData, enabled = true, newDraftKind, newDraftScope } = options;
 
   const [state, setState] = useState<DraftRecoveryState>({
+    pendingScope: null,
     hasPendingDraft: false,
     draftTimestamp: null,
     isRecovering: false,
     storageError: null,
+    storageErrorScope: null,
   });
 
-  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const mountedRef = useRef(true);
-  const writeQueueRef = useRef<Promise<void>>(Promise.resolve());
-  const flushPromiseRef = useRef<Promise<boolean> | null>(null);
   const comparedDraftKeyRef = useRef<string | null>(null);
-  const prevDraftKeyRef = useRef<{ key: string | null; isNew: boolean } | null>(null);
-  // Each snapshot remembers the key it was scheduled for: a timer, flush or
-  // unmount write that completes after the editor switched articles must not
-  // land under the next article's key (#3212).
-  const pendingDraftRef = useRef<PendingDraft | null>(null);
-  const currentDataRef = useRef(currentData);
   const keyInput = { ownerId, travelId, isNew, newDraftKind, newDraftScope };
   const draftKey = buildTravelDraftKey(keyInput);
   const legacyDraftKey = buildLegacyDraftKey(keyInput);
+  // The token is created by the render that owns these callbacks, but
+  // only the committed effect may install it. A→B→A and disable/re-enable
+  // create a distinct lifetime even though the persisted key stays stable.
+  const scope = useMemo<DraftLifetime | null>(() => enabled && draftKey ? { key: draftKey } : null, [enabled, draftKey]);
+  const activeRef = useRef<DraftLifetime | null>(null);
+  const journalRef = useRef<ReturnType<typeof createDraftJournal> | null>(null);
+  if (!journalRef.current) journalRef.current = createDraftJournal({
+    storage: draftStorage,
+    now: Date.now,
+    debounceMs: DRAFT_DEBOUNCE_MS,
+    // Preserve the actual released 24-hour record format. Future retention
+    // policy belongs here rather than in the queue or storage adapter.
+    record: (_key, data, timestamp) => `{"data":${data},"timestamp":${timestamp}}`,
+    onWrite: (_key, error, lifetime) => {
+      if (error) console.warn('Failed to save draft:', error);
+      if (lifetime && activeRef.current === lifetime) {
+        setState(prev => !error && !prev.storageError ? prev : { ...prev, storageError: error, storageErrorScope: lifetime });
+      }
+    },
+  });
+  const journal = journalRef.current;
 
-  // Check for existing draft on mount
+  // Commit the owner/key lifetime before passive scan and callers' effects.
+  // Route changes are not proof that a server save acknowledged the old
+  // draft: flush old edits, never implicitly delete them. The controller
+  // already invokes explicit clearDraft on confirmed save or discard.
+  useCommittedLayoutEffect(() => {
+    activeRef.current = scope;
+    comparedDraftKeyRef.current = null;
+    setState(prev => prev.pendingScope !== null && prev.pendingScope !== scope
+      ? { ...prev, pendingScope: null, hasPendingDraft: false, draftTimestamp: null, isRecovering: false }
+      : prev);
+    return () => {
+      if (activeRef.current === scope) activeRef.current = null;
+      if (scope) void journal.flush(scope.key);
+    };
+  }, [scope, journal]);
+
+  // Initial storage scan for this committed key, not every form edit.
   useEffect(() => {
-    if (!enabled) return;
-    if (!draftKey) return;
-    // Once we've performed the identity comparison against non-empty currentData
-    // for this key, there's nothing left to re-check.
-    if (comparedDraftKeyRef.current === draftKey) return;
-    // The first render after an article switch still carries the previous
-    // article's form; comparing against it would decide for the wrong data.
-    if (belongsToOtherTravel(currentData, isNew, travelId)) return;
-
+    if (!enabled || !draftKey || comparedDraftKeyRef.current === draftKey ||
+        belongsToOtherTravel(currentData, isNew, travelId)) return;
     let cancelled = false;
-
+    const isCurrent = () => !cancelled && scope !== null && activeRef.current === scope;
+    const clearPending = () => {
+      if (!isCurrent()) return;
+      comparedDraftKeyRef.current = draftKey;
+      setState(prev => ({ ...prev, pendingScope: null, hasPendingDraft: false, draftTimestamp: null, isRecovering: false }));
+    };
     const checkForDraft = async () => {
       try {
-        if (legacyDraftKey) await expireLegacyDraft(legacyDraftKey);
-        if (cancelled) return;
-        const storedDraft = await getStorageItem(draftKey);
-        if (cancelled) return;
-        if (!storedDraft) {
-          comparedDraftKeyRef.current = draftKey;
-          setState(prev => ({
-            ...prev,
-            hasPendingDraft: false,
-            draftTimestamp: null,
-            isRecovering: false,
-          }));
+        if (legacyDraftKey) await journal.run(() => expireLegacyDraft(legacyDraftKey));
+        if (!isCurrent()) return;
+        const storedDraft = await journal.run(({ read }) => read(draftKey));
+        if (!isCurrent()) return;
+        if (!storedDraft) { clearPending(); return; }
+        comparedDraftKeyRef.current = draftKey;
+        const parsed = JSON.parse(storedDraft);
+        if (!parsed || !parsed.data || !parsed.timestamp) return;
+        const old = Date.now() - parsed.timestamp >= DRAFT_MAX_AGE_MS;
+        const same = currentData && areDraftsEquivalent(stripUndefinedDeep(parsed.data), stripUndefinedDeep(currentData));
+        if (old || same) {
+          // A newer write may have arrived after the read. Remove only the
+          // same bytes, inside the shared storage FIFO, in this same lifetime.
+          await journal.run(async ({ read, remove }) => {
+            if (!isCurrent() || await read(draftKey) !== storedDraft || !isCurrent()) return;
+            await remove(draftKey);
+          });
+          clearPending();
           return;
         }
-
-        comparedDraftKeyRef.current = draftKey;
-
-        if (storedDraft) {
-          const parsed = JSON.parse(storedDraft);
-          if (parsed && parsed.data && parsed.timestamp) {
-            // Check if draft is not too old (24 hours)
-            const age = Date.now() - parsed.timestamp;
-            if (age < DRAFT_MAX_AGE_MS) {
-              // If the stored draft is identical to current data, it isn't a recoverable draft.
-              // This can happen when we saved drafts during initial load in older versions.
-              // This check is the initial storage scan for the key. A draft written later
-              // in the same mounted editor is current-session data and must not reopen the
-              // recovery dialog after a successful save/rehydrate.
-              if (currentData) {
-                if (areDraftsEquivalent(stripUndefinedDeep(parsed.data), stripUndefinedDeep(currentData))) {
-                  await removeStorageItem(draftKey);
-                  if (cancelled) return;
-                  setState(prev => ({
-                    ...prev,
-                    hasPendingDraft: false,
-                    draftTimestamp: null,
-                    isRecovering: false,
-                  }));
-                  return;
-                }
-              }
-              setState(prev => ({
-                ...prev,
-                hasPendingDraft: true,
-                draftTimestamp: parsed.timestamp,
-                isRecovering: false,
-              }));
-            } else {
-              // Draft is too old, remove it
-              await removeStorageItem(draftKey);
-            }
-          }
-        }
+        if (belongsToOtherTravel(parsed.data, isNew, travelId)) { clearPending(); return; }
+        if (isCurrent()) setState(prev => ({
+          ...prev, pendingScope: scope, hasPendingDraft: true, draftTimestamp: parsed.timestamp, isRecovering: false,
+        }));
       } catch (error) {
-        if (!cancelled) console.warn('Failed to check for draft:', error);
+        if (isCurrent()) console.warn('Failed to check for draft:', error);
       }
     };
+    void checkForDraft();
+    return () => { cancelled = true; };
+  }, [draftKey, legacyDraftKey, enabled, currentData, isNew, travelId, journal, scope]);
 
-    checkForDraft();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [draftKey, legacyDraftKey, enabled, currentData, isNew, travelId]);
-
-  const writeDraft = useCallback((key: string, data: TravelFormData): Promise<boolean> => {
-    const draftData = {
-      data: stripUndefinedDeep(data),
-      timestamp: Date.now(),
-    };
-
-    const write = writeQueueRef.current.then(async () => {
-      try {
-        await setStorageItem(key, JSON.stringify(draftData));
-        if (mountedRef.current) {
-          setState(prev => prev.storageError ? { ...prev, storageError: null } : prev);
-        }
-        return true;
-      } catch (error) {
-        const storageError = error instanceof Error ? error : new Error('Draft storage write failed');
-        if (mountedRef.current) {
-          setState(prev => ({ ...prev, storageError }));
-        }
-        console.warn('Failed to save draft:', error);
-        return false;
-      }
-    });
-
-    // Serialize writes so an older AsyncStorage completion cannot overwrite a
-    // newer snapshot or clear the newer snapshot's error state.
-    writeQueueRef.current = write.then(() => undefined);
-    return write;
-  }, []);
-
-  // Save draft with debouncing
   const saveDraft = useCallback((data: TravelFormData) => {
-    if (!enabled || !draftKey) return;
-    if (belongsToOtherTravel(data, isNew, travelId)) return;
-    const pending: PendingDraft = { key: draftKey, data };
-    pendingDraftRef.current = pending;
-
-    // The active flush loop will observe and persist this newer snapshot before
-    // resolving its caller (for example, the expired-session login CTA).
-    if (flushPromiseRef.current) return;
-
-    // Clear previous timer
-    if (debounceTimerRef.current) {
-      clearTimeout(debounceTimerRef.current);
+    if (!scope || !draftKey || activeRef.current !== scope || belongsToOtherTravel(data, isNew, travelId)) return;
+    try {
+      const snapshot = JSON.stringify(stripUndefinedDeep(data));
+      if (typeof snapshot !== 'string') throw new Error('Draft serialization failed');
+      journal.schedule(draftKey, snapshot, scope);
+    } catch (error) {
+      // Keep failure as the newest edit so flush cannot acknowledge stale bytes.
+      journal.scheduleFailure(draftKey, error instanceof Error ? error : new Error('Draft serialization failed'), scope);
     }
-
-    debounceTimerRef.current = setTimeout(() => {
-      debounceTimerRef.current = null;
-      void writeDraft(pending.key, pending.data).then((saved) => {
-        if (saved && pendingDraftRef.current === pending) {
-          pendingDraftRef.current = null;
-        }
-      });
-    }, DRAFT_DEBOUNCE_MS);
-  }, [draftKey, enabled, isNew, travelId, writeDraft]);
+  }, [draftKey, scope, isNew, travelId, journal]);
 
   const flushDraft = useCallback((): Promise<boolean> => {
-    if (!enabled || !draftKey) return Promise.resolve(true);
-    if (flushPromiseRef.current) return flushPromiseRef.current;
-
-    const drain = (async () => {
-      while (true) {
-        if (debounceTimerRef.current) {
-          clearTimeout(debounceTimerRef.current);
-          debounceTimerRef.current = null;
-        }
-
-        const pendingDraft = pendingDraftRef.current;
-        if (!pendingDraft) {
-          await writeQueueRef.current;
-          return true;
-        }
-
-        const saved = await writeDraft(pendingDraft.key, pendingDraft.data);
-        if (!saved) return false;
-
-        if (pendingDraftRef.current === pendingDraft) {
-          pendingDraftRef.current = null;
-          return true;
-        }
-        // An edit arrived during the await; keep draining until the newest
-        // snapshot itself has been written successfully.
-      }
-    })();
-
-    flushPromiseRef.current = drain;
-    void drain.finally(() => {
-      if (flushPromiseRef.current === drain) flushPromiseRef.current = null;
-    });
-    return drain;
-  }, [draftKey, enabled, writeDraft]);
+    if (!scope || !draftKey || activeRef.current !== scope) return Promise.resolve(true);
+    return journal.flush(draftKey);
+  }, [draftKey, scope, journal]);
 
   useEffect(() => {
-    if (!enabled) return;
-    if (Platform.OS !== 'web') return;
-
-    const cleanupPageHide = addPageHideListener(() => {
-      void flushDraft();
-    });
-    const cleanupVisibilityChange = addVisibilityChangeListener(() => {
-      void flushDraft();
-    });
-
+    if (!enabled || Platform.OS !== 'web') return;
+    const cleanupPageHide = addPageHideListener(() => { void flushDraft(); });
+    const cleanupVisibilityChange = addVisibilityChangeListener(() => { void flushDraft(); });
     return () => {
       cleanupPageHide?.();
       cleanupVisibilityChange?.();
@@ -557,153 +480,69 @@ export function useDraftRecovery(options: UseDraftRecoveryOptions): UseDraftReco
   useEffect(() => {
     if (!enabled || Platform.OS === 'web') return;
     const subscription = AppState.addEventListener('change', (nextState) => {
-      if (nextState === 'background' || nextState === 'inactive') {
-        void flushDraft();
-      }
+      if (nextState === 'background' || nextState === 'inactive') void flushDraft();
     });
     return () => subscription.remove();
   }, [enabled, flushDraft]);
 
-  // Recover draft
   const recoverDraft = useCallback(async (): Promise<TravelFormData | null> => {
-    if (!enabled || !draftKey || !state.hasPendingDraft) return null;
-
+    if (!scope || !draftKey || activeRef.current !== scope || !state.hasPendingDraft || state.pendingScope !== scope) return null;
+    const current = () => activeRef.current === scope;
     setState(prev => ({ ...prev, isRecovering: true }));
-
     try {
-      const storedDraft = await getStorageItem(draftKey);
+      const storedDraft = await journal.run(({ read }) => read(draftKey));
+      if (!current()) return null;
       if (storedDraft) {
         const parsed = JSON.parse(storedDraft);
-        if (parsed && parsed.data && parsed.timestamp) {
-          setState(prev => ({
-            ...prev,
-            hasPendingDraft: false,
-            draftTimestamp: null,
-            isRecovering: false,
-          }));
+        if (parsed && parsed.data && parsed.timestamp && !belongsToOtherTravel(parsed.data, isNew, travelId)) {
+          setState(prev => ({ ...prev, pendingScope: null, hasPendingDraft: false, draftTimestamp: null, isRecovering: false }));
           return parsed.data as TravelFormData;
         }
       }
     } catch (error) {
-      console.warn('Failed to recover draft:', error);
+      if (current()) console.warn('Failed to recover draft:', error);
     }
-
-    setState(prev => ({ ...prev, isRecovering: false }));
+    if (current()) setState(prev => ({ ...prev, isRecovering: false }));
     return null;
-  }, [draftKey, enabled, state.hasPendingDraft]);
+  }, [draftKey, scope, state.hasPendingDraft, state.pendingScope, isNew, travelId, journal]);
 
-  // Dismiss draft without recovering
   const dismissDraft = useCallback(async () => {
-    if (!draftKey) return;
+    if (!scope || !draftKey || activeRef.current !== scope || state.pendingScope !== scope) return;
     try {
-      await writeQueueRef.current;
-      await removeStorageItem(draftKey);
-      setState(prev => ({
-        ...prev,
-        hasPendingDraft: false,
-        draftTimestamp: null,
-        isRecovering: false,
-      }));
+      await journal.clear(draftKey);
+      if (activeRef.current !== scope) return;
+      setState(prev => ({ ...prev, pendingScope: null, hasPendingDraft: false, draftTimestamp: null, isRecovering: false }));
     } catch (error) {
       console.warn('Failed to dismiss draft:', error);
     }
-  }, [draftKey]);
+  }, [draftKey, scope, state.pendingScope, journal]);
 
-  // Clear draft after successful save
   const clearDraft = useCallback(async () => {
-    if (debounceTimerRef.current) {
-      clearTimeout(debounceTimerRef.current);
-      debounceTimerRef.current = null;
-    }
-    pendingDraftRef.current = null;
-    if (!draftKey) return;
+    if (!scope || !draftKey || activeRef.current !== scope) return;
     try {
-      await writeQueueRef.current;
-      await removeStorageItem(draftKey);
-      setState(prev => ({
-        ...prev,
-        hasPendingDraft: false,
-        draftTimestamp: null,
-        isRecovering: false,
-      }));
+      await journal.clear(draftKey);
+      if (activeRef.current !== scope) return;
+      setState(prev => ({ ...prev, pendingScope: null, hasPendingDraft: false, draftTimestamp: null, isRecovering: false }));
     } catch (error) {
       console.warn('Failed to clear draft:', error);
     }
-  }, [draftKey]);
+  }, [draftKey, scope, journal]);
 
-  // Declared before the key-flip effect so that effect reads this render's data.
-  useEffect(() => {
-    currentDataRef.current = currentData;
-  }, [currentData]);
-
-  // The key changes in two different situations, and only one of them retires
-  // the old draft:
-  // - a NEW travel got its server id (`_new` -> `_<id>`, F-09): the form on
-  //   screen already carries that id and the server has the data, so a draft
-  //   left under `_new` would resurface as a false prompt on the next
-  //   `/travel/new` — it is dropped;
-  // - the reused editor screen switched to another article or the account
-  //   changed: the previous draft may be the only copy of offline edits. Its
-  //   pending snapshot is written under its own key and the key is kept (#3212).
-  useEffect(() => {
-    const prev = prevDraftKeyRef.current;
-    prevDraftKeyRef.current = { key: draftKey, isNew };
-    if (!prev?.key || prev.key === draftKey) return;
-    const prevKey = prev.key;
-
-    if (debounceTimerRef.current) {
-      clearTimeout(debounceTimerRef.current);
-      debounceTimerRef.current = null;
-    }
-    const pending = pendingDraftRef.current;
-    pendingDraftRef.current = null;
-    setState(prevState => prevState.hasPendingDraft || prevState.draftTimestamp != null
-      ? { ...prevState, hasPendingDraft: false, draftTimestamp: null }
-      : prevState);
-
-    const newTravelGotItsId = prev.isNew && !isNew && travelId != null &&
-      dataTravelId(currentDataRef.current) === normalizeTravelId(travelId);
-    if (newTravelGotItsId) {
-      void writeQueueRef.current.then(() => removeStorageItem(prevKey));
-      return;
-    }
-    if (pending) void writeDraft(pending.key, pending.data);
-  }, [draftKey, isNew, travelId, writeDraft]);
-
-  // Cleanup on unmount. The pending snapshot is written rather than dropped:
-  // leaving the screen is exactly when the local draft is the only copy of edits
-  // the server has not confirmed. Cancelling the debounce timer without
-  // persisting lost everything typed since the last write - and because each
-  // keystroke restarts the timer, an author typing continuously never reaches a
-  // write at all, so the whole burst was lost. `pendingDraftRef` is null once
-  // a save confirmed the data (clearDraft) or after a key flip, so a confirmed
-  // form writes nothing here and cannot resurrect a recovery prompt.
-  // writeDraft guards its own setState with mountedRef, so a write completing
-  // after unmount is safe.
-  useEffect(() => {
-    return () => {
-      if (debounceTimerRef.current) {
-        clearTimeout(debounceTimerRef.current);
-        debounceTimerRef.current = null;
-      }
-      const pending = pendingDraftRef.current;
-      pendingDraftRef.current = null;
-      mountedRef.current = false;
-      if (pending) void writeDraft(pending.key, pending.data);
-    };
-  }, [writeDraft]);
+  // A leaving editor drains every remaining exact-key snapshot. Failed
+  // writes stay pending for a later explicit retry; no stale UI callbacks.
+  useEffect(() => () => { void journal.flushAll(); }, [journal]);
 
   return useMemo(() => ({
-    hasPendingDraft: state.hasPendingDraft,
-    draftTimestamp: state.draftTimestamp,
+    hasPendingDraft: scope !== null && state.pendingScope === scope && state.hasPendingDraft,
+    draftTimestamp: scope !== null && state.pendingScope === scope ? state.draftTimestamp : null,
     recoverDraft,
     dismissDraft,
     saveDraft,
     flushDraft,
     clearDraft,
-    isRecovering: state.isRecovering,
-    storageError: state.storageError,
-  }), [state.hasPendingDraft, state.draftTimestamp, recoverDraft, dismissDraft, saveDraft, flushDraft, clearDraft, state.isRecovering, state.storageError]);
+    isRecovering: scope !== null && state.pendingScope === scope && state.isRecovering,
+    storageError: scope !== null && state.storageErrorScope === scope ? state.storageError : null,
+  }), [scope, state.pendingScope, state.hasPendingDraft, state.draftTimestamp, recoverDraft, dismissDraft, saveDraft, flushDraft, clearDraft, state.isRecovering, state.storageError, state.storageErrorScope]);
 }
 
 async function expireLegacyDraft(key: string): Promise<void> {

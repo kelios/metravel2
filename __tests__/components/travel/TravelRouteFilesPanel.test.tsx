@@ -12,11 +12,11 @@ jest.mock('expo-document-picker', () => ({
 }));
 
 jest.mock('@/ui/paper', () => ({
-  Button: ({ children, onPress, disabled }: any) => {
+  Button: ({ children, onPress, disabled, testID }: any) => {
     const React = require('react');
     const { Pressable, Text } = require('react-native');
     return (
-      <Pressable onPress={onPress} disabled={disabled}>
+      <Pressable onPress={onPress} disabled={disabled} testID={testID}>
         <Text>{children}</Text>
       </Pressable>
     );
@@ -194,5 +194,85 @@ describe('TravelRouteFilesPanel travel ownership', () => {
     await screen.unmount();
     await act(async () => a.resolve([routeA]));
     expect(onRoutesChange).not.toHaveBeenCalledWith([routeA]);
+  });
+});
+
+describe('TravelRouteFilesPanel list failure and retry', () => {
+  const emptyLabel = 'Файлы маршрута пока не добавлены.';
+  beforeEach(() => {
+    jest.clearAllMocks();
+    (listTravelRouteFiles as jest.Mock).mockReset();
+    Object.defineProperty(Platform, 'OS', { value: 'web' });
+  });
+  afterEach(() => Object.defineProperty(Platform, 'OS', { value: ORIGINAL_PLATFORM_OS }));
+
+  it('distinguishes 503 from an empty list and allows only one retry before a populated response', async () => {
+    const response = deferred<typeof routeA[]>();
+    (listTravelRouteFiles as jest.Mock).mockRejectedValueOnce(new Error('503 fixture')).mockReturnValueOnce(response.promise);
+    const screen = await render(<TravelRouteFilesPanel travelId={1} allowUpload />);
+    expect(await screen.findByText('503 fixture')).toBeTruthy();
+    expect(screen.queryByText(emptyLabel)).toBeNull();
+    const retry = screen.getByTestId('travel-route-list-retry');
+    const onPress = retry.props.onPress;
+    await act(async () => { onPress(); onPress(); });
+    expect(listTravelRouteFiles).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText(emptyLabel)).toBeNull();
+    await act(async () => response.resolve([routeA]));
+    expect(screen.getByText('fixture-A.gpx')).toBeTruthy();
+    expect(screen.queryByText('503 fixture')).toBeNull();
+    expect(screen.queryByTestId('travel-route-list-retry')).toBeNull();
+    expect(uploadTravelRouteFile).not.toHaveBeenCalled();
+  });
+
+  it('shows empty only after the actual successful response and preserves an upload validation error during list retry', async () => {
+    (listTravelRouteFiles as jest.Mock).mockRejectedValueOnce(new Error('503 fixture')).mockResolvedValueOnce([]);
+    const screen = await render(<TravelRouteFilesPanel travelId={1} allowUpload />);
+    expect(await screen.findByText('503 fixture')).toBeTruthy();
+    await fireEvent(screen.getByTestId('travel-route-files-panel'), 'drop', makeDropEvent([new File(['text'], 'notes.txt')]));
+    const uploadError = 'Поддерживаются только файлы .gpx и .kml';
+    expect(screen.getByText(uploadError)).toBeTruthy();
+    expect(screen.getByText('503 fixture')).toBeTruthy();
+    expect(screen.queryByText(emptyLabel)).toBeNull();
+    await fireEvent.press(screen.getByTestId('travel-route-list-retry'));
+    expect(await screen.findByText(emptyLabel)).toBeTruthy();
+    expect(screen.getByText(uploadError)).toBeTruthy();
+    expect(screen.queryByText('503 fixture')).toBeNull();
+    expect(uploadTravelRouteFile).not.toHaveBeenCalled();
+  });
+
+  it.each(['', '   '])('uses a localized nonempty list error for an empty rejection message %j', async (message) => {
+    (listTravelRouteFiles as jest.Mock).mockRejectedValueOnce(new Error(message)).mockResolvedValueOnce([]);
+    const screen = await render(<TravelRouteFilesPanel travelId={1} allowUpload />);
+    expect(await screen.findByText('Не удалось загрузить файлы маршрута')).toBeTruthy();
+    expect(screen.queryByText(emptyLabel)).toBeNull();
+    await fireEvent.press(screen.getByTestId('travel-route-list-retry'));
+    expect(await screen.findByText(emptyLabel)).toBeTruthy();
+  });
+
+  it.each(['android', 'ios'])('can retry a second failure without claiming empty on %s', async (os) => {
+    Object.defineProperty(Platform, 'OS', { value: os });
+    (listTravelRouteFiles as jest.Mock).mockRejectedValueOnce(new Error('503 fixture'))
+      .mockRejectedValueOnce(new Error('503 retry fixture')).mockResolvedValueOnce([]);
+    const screen = await render(<TravelRouteFilesPanel travelId={1} allowUpload />);
+    await fireEvent.press(await screen.findByTestId('travel-route-list-retry'));
+    expect(await screen.findByText('503 retry fixture')).toBeTruthy();
+    expect(screen.queryByText(emptyLabel)).toBeNull();
+    await fireEvent.press(screen.getByTestId('travel-route-list-retry'));
+    expect(await screen.findByText(emptyLabel)).toBeTruthy();
+    expect(listTravelRouteFiles).toHaveBeenCalledTimes(3);
+    expect(screen.queryByTestId('travel-route-list-retry')).toBeNull();
+  });
+
+  it('ignores a pending retry from a previous article after the keyed owner changes', async () => {
+    const response = deferred<typeof routeA[]>();
+    (listTravelRouteFiles as jest.Mock).mockRejectedValueOnce(new Error('503 fixture')).mockReturnValueOnce(response.promise).mockResolvedValueOnce([routeB]);
+    const screen = await render(<TravelRouteFilesPanel travelId={1} allowUpload />);
+    await fireEvent.press(await screen.findByTestId('travel-route-list-retry'));
+    await screen.rerender(<TravelRouteFilesPanel travelId={2} allowUpload />);
+    expect(await screen.findByText('fixture-B.gpx')).toBeTruthy();
+    await act(async () => response.reject(new Error('old retry fixture')));
+    expect(screen.queryByText('old retry fixture')).toBeNull();
+    expect(screen.queryByTestId('travel-route-list-retry')).toBeNull();
+    expect(screen.getByText('fixture-B.gpx')).toBeTruthy();
   });
 });

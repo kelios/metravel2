@@ -1,7 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { AppState, Platform } from 'react-native';
 
-import { useDraftRecovery } from '@/hooks/useDraftRecovery';
+import { buildTravelDraftKey, useDraftRecovery } from '@/hooks/useDraftRecovery';
 import { applySmartImageLayout } from '@/utils/richTextImageLayout';
 
 jest.mock('@react-native-async-storage/async-storage', () => {
@@ -78,6 +78,37 @@ describe('useDraftRecovery', () => {
     await waitFor(() => {
       expect(result.current.hasPendingDraft).toBe(true);
     });
+  });
+
+  it('binds immutable data at schedule time before a later mutable form edit', async () => {
+    const { result } = await renderHook(() => useDraftRecovery({ ownerId, travelId, isNew: false }));
+    const mutable = { name: 'scheduled' };
+    await act(() => result.current.saveDraft(mutable as any));
+    mutable.name = 'mutated without scheduling';
+    await act(async () => { expect(await result.current.flushDraft()).toBe(true); });
+    expect(JSON.parse(await AsyncStorage.getItem(draftKey)).data.name).toBe('scheduled');
+  });
+
+  it('preserves canonical persisted keys and rejects ambiguous owner/suffix delimiters', () => {
+    expect(buildTravelDraftKey({ ownerId: '7', travelId: '443', isNew: false })).toBe(draftKey);
+    const ownerWithDelimiter = buildTravelDraftKey({ ownerId: '7_new', travelId: '443', isNew: false });
+    const newScope = buildTravelDraftKey({ ownerId: '7', travelId: null, isNew: true, newDraftScope: '443' });
+    expect(ownerWithDelimiter).toBe('metravel_travel_draft_u7%5Fnew_443');
+    expect(newScope).toBe('metravel_travel_draft_u7_new_443');
+    expect(ownerWithDelimiter).not.toBe(newScope);
+    expect(buildTravelDraftKey({ ownerId: '7', travelId: 'new_443', isNew: false })).toBeNull();
+    expect(buildTravelDraftKey({ ownerId: '7', travelId: null, isNew: true, newDraftScope: 'note' })).toBeNull();
+  });
+
+  it('retains the unsaved new draft when another owner arrives on an existing article', async () => {
+    const screen = await renderHook(({ owner, id, isNew, data }) => useDraftRecovery({
+      ownerId: owner, travelId: id, isNew, currentData: data as any,
+    }), { initialProps: { owner: '7', id: null as string | null, isNew: true, data: { name: 'new A' } as { id?: number; name: string } } });
+    await act(() => screen.result.current.saveDraft({ name: 'unsaved A' } as any));
+    await screen.rerender({ owner: '8', id: '444', isNew: false, data: { id: 444, name: 'B server' } });
+    await waitFor(async () => expect(await AsyncStorage.getItem('metravel_travel_draft_u7_new')).toContain('unsaved A'));
+    expect(await AsyncStorage.getItem('metravel_travel_draft_u8_444')).toBeNull();
+    expect(screen.result.current.hasPendingDraft).toBe(false);
   });
 
   it('auto-removes pending draft when it is identical to currentData (ignores undefined shape diffs)', async () => {
@@ -653,7 +684,7 @@ describe('useDraftRecovery', () => {
     expect(await AsyncStorage.getItem(draftKey)).toBeNull();
   });
 
-  it('drops the old-key draft when isNew flips to false and id appears (F-09 P2)', async () => {
+  it('clears the old-key draft on explicit confirmed save before id-sync (F-09 P2)', async () => {
     // Simulate a NEW travel that autosaved: a draft exists under `_new`, then the
     // server id is reflected in the URL so the key transitions to `_<id>`.
     await AsyncStorage.setItem(
@@ -676,7 +707,8 @@ describe('useDraftRecovery', () => {
       }
     );
 
-    // The new travel got id 777; controller pushes it into the URL.
+    // Real confirmed save clears old key before navigation; URL alone proves nothing.
+    await act(async () => { await result.current.clearDraft(); });
     await rerender({ travelId: '777', isNew: false });
 
     await waitFor(() => {
@@ -691,6 +723,17 @@ describe('useDraftRecovery', () => {
       expect(result.current.hasPendingDraft).toBe(false);
     });
     expect(await AsyncStorage.getItem('metravel_travel_draft_u7_777')).toBeNull();
+  });
+
+  it('retains the unsaved new draft on same-owner navigation to an unrelated existing article', async () => {
+    const screen = await renderHook(({ id, isNew, data }) => useDraftRecovery({
+      ownerId, travelId: id, isNew, currentData: data as any,
+    }), { initialProps: { id: null as string | null, isNew: true, data: { name: 'new A' } as { id?: number; name: string } } });
+    await act(() => screen.result.current.saveDraft({ name: 'unconfirmed A' } as any));
+    await screen.rerender({ id: '777', isNew: false, data: { id: 777, name: 'unrelated server article' } });
+    await waitFor(async () => expect(await AsyncStorage.getItem('metravel_travel_draft_u7_new')).toContain('unconfirmed A'));
+    expect(await AsyncStorage.getItem('metravel_travel_draft_u7_777')).toBeNull();
+    expect(screen.result.current.hasPendingDraft).toBe(false);
   });
 
   it('writes the unmount draft under the new key after a `_new` -> `_<id>` flip (#1511)', async () => {
@@ -945,6 +988,92 @@ describe('useDraftRecovery', () => {
     expect(AsyncStorage.setItem).toHaveBeenCalledTimes(2);
     expect(AsyncStorage.setItem.mock.calls[0][1]).toContain('first pending edit');
     expect(AsyncStorage.setItem.mock.calls[1][1]).toContain('newest pending edit');
+  });
+
+  it('does not expose a deferred recovery result after the committed owner changes', async () => {
+    await AsyncStorage.setItem(draftKey, JSON.stringify({ data: { name: 'A draft' }, timestamp: Date.now() }));
+    const screen = await renderHook(({ owner }) => useDraftRecovery({
+      ownerId: owner, travelId, isNew: false, currentData: { name: 'server' } as any,
+    }), { initialProps: { owner: ownerId } });
+    await waitFor(() => expect(screen.result.current.hasPendingDraft).toBe(true));
+    let release!: () => void;
+    let entered!: () => void;
+    const began = new Promise<void>(resolve => { entered = resolve; });
+    AsyncStorage.getItem.mockImplementationOnce(() => new Promise(resolve => {
+      entered();
+      release = () => resolve(JSON.stringify({ data: { name: 'A draft' }, timestamp: Date.now() }));
+    }));
+    let recovery!: Promise<any>;
+    await act(() => { recovery = screen.result.current.recoverDraft(); });
+    await began;
+    await screen.rerender({ owner: '8' });
+    expect(screen.result.current.hasPendingDraft).toBe(false);
+    await act(async () => { release(); expect(await recovery).toBeNull(); });
+    expect(screen.result.current.hasPendingDraft).toBe(false);
+  });
+
+  it('does not expose a late old-owner storage failure to the new owner', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const screen = await renderHook(({ owner }) => useDraftRecovery({ ownerId: owner, travelId, isNew: false }),
+      { initialProps: { owner: ownerId } });
+    let reject!: () => void;
+    let entered!: () => void;
+    const began = new Promise<void>(resolve => { entered = resolve; });
+    AsyncStorage.setItem.mockImplementationOnce(() => new Promise((_resolve, fail) => {
+      entered();
+      reject = () => fail(new Error('old owner quota'));
+    }));
+    await act(() => screen.result.current.saveDraft({ name: 'A edit' } as any));
+    let flush!: Promise<boolean>;
+    await act(() => { flush = screen.result.current.flushDraft(); });
+    await began;
+    await screen.rerender({ owner: '8' });
+    await act(async () => { reject(); expect(await flush).toBe(false); });
+    expect(warn).toHaveBeenCalledWith('Failed to save draft:', expect.any(Error));
+    expect(screen.result.current.storageError).toBeNull();
+    await act(() => screen.result.current.saveDraft({ name: 'B edit' } as any));
+    await act(async () => { expect(await screen.result.current.flushDraft()).toBe(true); });
+    expect(await AsyncStorage.getItem('metravel_travel_draft_u8_443')).toContain('B edit');
+    expect(screen.result.current.storageError).toBeNull();
+  });
+
+  it.each(['owner ABA', 'disable/re-enable'])('rejects stale retained clear/save after %s', async mode => {
+    const screen = await renderHook(({ owner, enabled }) => useDraftRecovery({ ownerId: owner, travelId, isNew: false, enabled }),
+      { initialProps: { owner: ownerId, enabled: true } });
+    const old = screen.result.current;
+    await screen.rerender({ owner: mode === 'owner ABA' ? '8' : ownerId, enabled: mode === 'owner ABA' });
+    await screen.rerender({ owner: ownerId, enabled: true });
+    await act(() => screen.result.current.saveDraft({ name: 'new lifetime edit' } as any));
+    await act(async () => { await old.clearDraft(); });
+    await act(() => old.saveDraft({ name: 'obsolete lifetime' } as any));
+    await act(async () => { expect(await screen.result.current.flushDraft()).toBe(true); });
+    expect(await AsyncStorage.getItem(draftKey)).toContain('new lifetime edit');
+    expect(await AsyncStorage.getItem(draftKey)).not.toContain('obsolete lifetime');
+  });
+
+  it.each(['owner ABA', 'disable/re-enable'])('does not expose late same-key old-lifetime failure after %s', async mode => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const screen = await renderHook(({ owner, enabled }) => useDraftRecovery({ ownerId: owner, travelId, isNew: false, enabled }),
+      { initialProps: { owner: ownerId, enabled: true } });
+    let entered!: () => void;
+    let reject!: () => void;
+    const began = new Promise<void>(resolve => { entered = resolve; });
+    AsyncStorage.setItem.mockImplementationOnce(() => new Promise((_resolve, fail) => {
+      entered();
+      reject = () => fail(new Error('old lifetime quota'));
+    }));
+    await act(() => screen.result.current.saveDraft({ name: 'old edit' } as any));
+    let oldFlush!: Promise<boolean>;
+    await act(() => { oldFlush = screen.result.current.flushDraft(); });
+    await began;
+    await screen.rerender({ owner: mode === 'owner ABA' ? '8' : ownerId, enabled: mode === 'owner ABA' });
+    await screen.rerender({ owner: ownerId, enabled: true });
+    await act(() => screen.result.current.saveDraft({ name: 'new edit' } as any));
+    await act(async () => { reject(); expect(await oldFlush).toBe(false); });
+    expect(warn).toHaveBeenCalledWith('Failed to save draft:', expect.any(Error));
+    expect(screen.result.current.storageError).toBeNull();
+    await act(async () => { expect(await screen.result.current.flushDraft()).toBe(true); });
+    expect(await AsyncStorage.getItem(draftKey)).toContain('new edit');
   });
 
   describe('switching articles and accounts (#3212)', () => {

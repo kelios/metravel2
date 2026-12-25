@@ -15,7 +15,7 @@ import type { SettingsOwnerScope } from '@/utils/settingsOwnerScope';
 import { isTransportCancellation } from '@/utils/transportErrors';
 import { useRequireAuth } from '@/hooks/useRequireAuth';
 import { showToast } from '@/utils/toast';
-import { calculateNewRating } from '@/utils/ratingHelpers';
+import { selectOptimisticRating } from '@/utils/ratingHelpers';
 import { translate as i18nT } from '@/i18n';
 
 type UsePlaceRatingOptions = {
@@ -104,21 +104,16 @@ export function usePlaceRating({
 
   // Catalog hints carry only a public aggregate. Never infer a previous vote or
   // an extra voter from a placeholder, or carry one through an owner transition.
-  const currentData: PlaceRatingResponse | undefined = canRate ? ratingQuery.data : undefined;
+  const currentData: PlaceRatingResponse | undefined = canRate && !ratingQuery.isPlaceholderData ? ratingQuery.data : undefined;
   const pending = rateMutation.variables;
   const optimisticRating = rateMutation.isPending && pending?.scope.isCurrent()
     ? pending.rating : null;
-  const effectiveUserRating = optimisticRating ?? currentData?.user_rating ?? null;
-  const effectiveRating = optimisticRating !== null && currentData
-    ? calculateNewRating(currentData.rating, currentData.rating_count, optimisticRating, currentData.user_rating)
-    : currentData?.rating ?? initialRating;
-  const effectiveCount = optimisticRating !== null && currentData && currentData.user_rating === null
-    ? currentData.rating_count + 1 : currentData?.rating_count ?? initialCount;
+  const effective = selectOptimisticRating(currentData, optimisticRating, {
+    rating: initialRating, ratingCount: initialCount, userRating: null,
+  });
 
   return {
-    rating: effectiveRating,
-    ratingCount: effectiveCount,
-    userRating: effectiveUserRating,
+    ...effective,
     isLoading: canRate && enabled && ratingQuery.isLoading,
     isSubmitting,
     canRate,

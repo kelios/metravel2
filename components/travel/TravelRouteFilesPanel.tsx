@@ -65,6 +65,7 @@ function ScopedRouteFilesPanel({
   const [isUploading, setIsUploading] = useState(false);
   const [isDraggingRouteFile, setIsDraggingRouteFile] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [listError, setListError] = useState<string | null>(null);
 
   const webInputRef = useRef<HTMLInputElement | null>(null);
   const containerRef = useRef<ViewInstance | null>(null);
@@ -72,6 +73,7 @@ function ScopedRouteFilesPanel({
 
   const mountedRef = useRef(false);
   const listGenerationRef = useRef(0);
+  const listLoadingRef = useRef(false);
   const previewGenerationRef = useRef(0);
   const invalidateRequests = useCallback(() => {
     ++listGenerationRef.current;
@@ -99,8 +101,9 @@ function ScopedRouteFilesPanel({
       return;
     }
 
+    listLoadingRef.current = true;
     setIsLoading(true);
-    setError(null);
+    setListError(null);
 
     try {
       const loaded = await listTravelRouteFiles(travelId);
@@ -110,11 +113,14 @@ function ScopedRouteFilesPanel({
     } catch (err) {
       if (!isCurrent()) return;
       setRoutes([]);
-      const message = err instanceof Error ? err.message : i18nT('travel:components.travel.TravelRouteFilesPanel.ne_udalos_zagruzit_fayly_marshruta_cad65a51');
-      setError(message);
+      const message = (err instanceof Error && err.message.trim()) || i18nT('travel:components.travel.TravelRouteFilesPanel.ne_udalos_zagruzit_fayly_marshruta_cad65a51');
+      setListError(message);
       onRoutesChange?.([]);
     } finally {
-      if (isCurrent()) setIsLoading(false);
+      if (isCurrent()) {
+        listLoadingRef.current = false;
+        setIsLoading(false);
+      }
     }
   }, [travelId, onPreviewPointsChange, onPreviewDataChange, onRoutesChange]);
 
@@ -401,7 +407,18 @@ function ScopedRouteFilesPanel({
 
       {isLoading ? <Text style={styles.hint}>{i18nT('travel:components.travel.TravelRouteFilesPanel.zagruzhaem_fayly_marshruta_db93dea8')}</Text> : null}
 
-      {!isLoading && travelId && routes.length === 0 ? (
+      {!isLoading && listError !== null ? (
+        <View>
+          <Text style={styles.error} accessibilityLiveRegion="polite">{listError}</Text>
+          <Button mode="outlined" testID="travel-route-list-retry" onPress={() => {
+            if (!listLoadingRef.current) void loadRoutes();
+          }}>
+            {i18nT('sharedStatic:errors.retry')}
+          </Button>
+        </View>
+      ) : null}
+
+      {!isLoading && listError === null && travelId && routes.length === 0 ? (
         <Text style={styles.hint}>{i18nT('travel:components.travel.TravelRouteFilesPanel.fayly_marshruta_poka_ne_dobavleny_1d5acd17')}</Text>
       ) : null}
 
