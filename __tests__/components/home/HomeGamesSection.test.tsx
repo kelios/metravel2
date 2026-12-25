@@ -2,7 +2,10 @@ import { fireEvent, render, screen, within } from '@testing-library/react-native
 import { Platform } from 'react-native'
 
 import HomeGamesSection from '@/components/home/HomeGamesSection'
-import type { GameActivity } from '@/components/games/gameActivity'
+import { parseGameActivityCard, type GameActivity } from '@/components/games/gameActivity'
+import { i18n } from '@/i18n'
+import { homeColoringPresentation } from '@/components/home/homeColoringMetadata'
+import { getLocaleDisplayName } from '@/i18n/localeLabels'
 import { gameActivityTitle } from '@/components/games/gameActivityText'
 import { apiGame, manifestGames } from './homeGamesFixtures'
 
@@ -138,5 +141,50 @@ describe('HomeGamesSection (#4283)', () => {
     expect(mockAnalytics).toHaveBeenLastCalledWith('game_slot_click', expect.objectContaining({
       placement: 'home', activity_id: '', kind: 'catalog', position: 2,
     }))
+  })
+})
+
+
+const neutralColoring = (locale: unknown, pdfLocale: unknown, title = 'Мирский замок') => {
+  const parsed = parseGameActivityCard({
+    slug: 'mir-coloring', kind: 'coloring', edition: 1, title,
+    language_neutral: true, content_locale: locale, print_locale: pdfLocale,
+    print_url: 'https://metravel.by/travel-games-media/r1/mir.pdf', age_min: 6, age_max: 10,
+  })
+  if (!parsed) throw new Error('invalid neutral-coloring fixture')
+  return parsed
+}
+
+describe('home neutral coloring metadata (#4632)', () => {
+  afterEach(async () => { await i18n.changeLanguage('ru') })
+  it.each(['ru', 'be', 'uk', 'pl', 'en'] as const)('uses localized numeric age and honest independent title/PDF language in %s', async locale => {
+    await i18n.changeLanguage(locale)
+    const raw = neutralColoring('ru', 'pl')
+    const view = homeColoringPresentation(raw, locale)!
+    expect(view.title).toEqual({ text: raw.title, lang: 'ru' })
+    expect(view.note).toContain('6–10')
+    expect(view.note).toContain(getLocaleDisplayName('pl'))
+    if (locale !== 'ru') expect(view.note).toContain(getLocaleDisplayName('ru'))
+    const translated = neutralColoring(locale, 'pl', 'Verified localized title')
+    expect(homeColoringPresentation(translated, locale)?.title).toEqual({ text: 'Verified localized title', lang: locale })
+    expect(translated.printUrl).toBe(raw.printUrl)
+    const unknown = neutralColoring(undefined, 'fr')
+    expect(unknown.contentLocale).toBe('ru') // legacy fallback must not become metadata evidence
+    expect(homeColoringPresentation(unknown, locale)?.title.lang).toBeUndefined()
+    expect(homeColoringPresentation(unknown, locale)?.pdfContext).toBe(
+      [i18n.t('gamesStatic:homeColoringMetadataUnknown'), i18n.t('gamesStatic:homeColoringPdfUnknown')].join(' · '),
+    )
+    expect(homeColoringPresentation({ ...raw, languageNeutral: false }, locale)).toBeUndefined()
+  })
+  it('renders actual home fallback and PDF action in English with unchanged title and real age', async () => {
+    const os = jest.replaceProperty(Platform, 'OS', 'web')
+    try {
+      await i18n.changeLanguage('en')
+      mockCatalog = { data: [neutralColoring('ru', 'ru')], isPending: false, isError: false }
+      await render(<HomeGamesSection />)
+      expect(screen.getByText('Мирский замок')).toBeTruthy()
+      expect(screen.getByText(/Ages 6–10.*Title language:.*PDF language:/)).toBeTruthy()
+      expect(screen.getByRole('button', { name: /Мирский замок.*Title language:.*PDF language:/ })).toBeTruthy()
+    } finally { os.restore() }
   })
 })

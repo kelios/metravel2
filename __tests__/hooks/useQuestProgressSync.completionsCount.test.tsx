@@ -15,9 +15,10 @@ import type { ApiQuestBundle, ApiQuestMeta, ApiQuestProgress } from '@/api/quest
 import { useQuestCompletionMeta } from '@/hooks/useQuestCompletionMeta'
 import { useQuestProgressSync } from '@/hooks/useQuestsApi'
 import { __resetQuestProgressQueue } from '@/utils/questProgressQueue'
+import { useAuthStore } from '@/stores/authStore'
 
 jest.mock('@/stores/authStore', () => ({
-  useAuthStore: { getState: () => ({ userId: 'A', isAuthenticated: true }) },
+  useAuthStore: { getState: () => ({ userId: '10', isAuthenticated: true }) },
 }))
 jest.mock('@/hooks/useNetworkStatus', () => ({ useNetworkStatus: () => ({ isConnected: true }) }))
 jest.mock('@/api/quests', () => ({
@@ -88,7 +89,8 @@ describe('«Сбросить» обновляет число прохожден�
     await waitFor(() => expect(result.current.completion.completionsCount).toBe(1))
     await waitFor(() => expect(result.current.sync.progress?.id).toBe(42))
     await waitFor(() => expect(result.current.catalog).toEqual([CATALOG_QUEST]))
-    deleteProgress.mockImplementation(async () => {
+    deleteProgress.mockImplementation(async (_id: number, assertOwner: () => void) => {
+      assertOwner()
       serverBundle = { ...COMPLETED_BUNDLE, completions_count: 0, is_completed_by_me: false }
       serverCatalog = [{ ...CATALOG_QUEST, completions_count: 0, is_completed_by_me: false }]
     })
@@ -99,7 +101,16 @@ describe('«Сбросить» обновляет число прохожден�
     })
 
     expect(deletionPending).toBe(false)
-    expect(deleteProgress).toHaveBeenCalledWith(42)
+    expect(deleteProgress).toHaveBeenCalledTimes(1)
+    expect(deleteProgress).toHaveBeenCalledWith(42, expect.any(Function))
+    const guard = deleteProgress.mock.calls[0][1] as () => void
+    expect(guard).not.toThrow()
+    const ownerRead = jest.spyOn(useAuthStore, 'getState').mockReturnValue({ ...useAuthStore.getState(), userId: '11' })
+    try {
+      expect(guard).toThrow('Authentication transition canceled request')
+    } finally {
+      ownerRead.mockRestore()
+    }
     await waitFor(() => expect(result.current.completion.completionsCount).toBe(0))
     expect(result.current.completion.isCompletedByMe).toBe(false)
     expect(fetchQuestByQuestId).toHaveBeenCalledTimes(2)

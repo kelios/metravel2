@@ -16,6 +16,7 @@ import type { ApiQuestBundle, ApiQuestMeta } from '@/api/quests';
 import { SUPPORTED_LOCALES } from '@/i18n/config';
 import { publicQuestSnapshot } from '@/services/offline/questSnapshot';
 import { readQuestOffline, saveQuestOffline } from '@/services/offline/questOfflineAdapter';
+import { questPackageIdentity, readQuestBundleDenial } from '@/services/offline/questBundleDenial';
 
 export const QUEST_BUNDLE_CACHE_PREFIX = 'quest-bundle:';
 export const QUEST_BUNDLE_CACHE_VERSION = 1;
@@ -36,8 +37,9 @@ const cacheKey = (questId: string): string => `${QUEST_BUNDLE_CACHE_PREFIX}${que
 
 /** Читает публичный бандл квеста из офлайн-кэша (null — если нет/повреждён/другая версия). */
 export async function readCachedQuestBundle(questId: string): Promise<ApiQuestBundle | null> {
-    const id = String(questId || '').trim();
-    if (!id) return null;
+    let id: string;
+    try { id = questPackageIdentity(questId); if (await readQuestBundleDenial(id)) return null; }
+    catch { return null; }
     const catalogBundle = await readQuestOffline(id);
     if (catalogBundle) return catalogBundle;
     try {
@@ -57,7 +59,7 @@ export async function readCachedQuestBundle(questId: string): Promise<ApiQuestBu
         if (migrated) {
             await AsyncStorage.removeItem(cacheKey(id)).catch(() => undefined);
         }
-        return snapshot;
+        return await readQuestBundleDenial(id) ? null : snapshot;
     } catch {
         // Приватный режим / повреждённый JSON — ведём себя как без кэша.
         return null;

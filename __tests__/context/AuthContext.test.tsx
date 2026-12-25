@@ -1,6 +1,7 @@
 import React from 'react';
 import { render, waitFor, act } from '@testing-library/react-native';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
+import { AUTH_PROVIDER_PRESENT, AuthContext } from '@/context/authContextBase';
 import { resetAuthStoreForTests } from '@/stores/authStore';
 import { __resetSessionTokenWritesForTests } from '@/utils/authTokenStore';
 import { isAuthTransitionBlocked, needsAuthIdentityProof, isAuthPublicationInProgress } from '@/utils/authTransition';
@@ -124,6 +125,20 @@ describe('AuthContext', () => {
     const consoleSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
     await expect(render(<TestComponent />)).rejects.toThrow('useAuth must be used within an AuthProvider');
     consoleSpy.mockRestore();
+  });
+
+  it('publishes presence only while selectors still read the auth store', async () => {
+    let presence: unknown;
+    let selected: unknown;
+    function Probe() {
+      presence = React.useContext(AuthContext);
+      selected = useAuth(state => state.isAuthenticated);
+      return null;
+    }
+    await render(<AuthProvider><Probe /></AuthProvider>);
+    expect(presence).toBe(AUTH_PROVIDER_PRESENT);
+    expect(presence).toBe(true);
+    expect(selected).toBe(false);
   });
 
   it('initially unauthenticated when no token', async () => {

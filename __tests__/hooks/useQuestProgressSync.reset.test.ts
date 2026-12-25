@@ -198,7 +198,7 @@ describe('useQuestProgressSync — сброс на другом устройст
       await result.current.resetProgress();
     });
 
-    expect(mockDeleteProgress).toHaveBeenCalledWith(42);
+    expect(mockDeleteProgress).toHaveBeenCalledWith(42, expect.any(Function));
     expect(result.current.progress).toBeNull();
     expect(result.current.progressMissing).toBe(true);
   });
@@ -232,7 +232,7 @@ describe('useQuestProgressSync — сброс на другом устройст
       await resetting;
     });
 
-    expect(mockDeleteProgress).toHaveBeenCalledWith(42);
+    expect(mockDeleteProgress).toHaveBeenCalledWith(42, expect.any(Function));
     // Иначе визард следующего квеста стёр бы копию живого прохождения 77.
     expect(result.current.progress?.id).toBe(77);
     expect(result.current.progressMissing).toBe(false);
@@ -240,7 +240,7 @@ describe('useQuestProgressSync — сброс на другом устройст
     await act(async () => {
       await result.current.resetProgress();
     });
-    expect(mockDeleteProgress).toHaveBeenLastCalledWith(77);
+    expect(mockDeleteProgress).toHaveBeenLastCalledWith(77, expect.any(Function));
   });
 
   it('упавшее перечитывание не наследует прежнее «строки нет»', async () => {

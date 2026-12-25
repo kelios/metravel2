@@ -3,14 +3,14 @@
 // Сохраняет обратную совместимость: AuthProvider + useAuth() работают как раньше.
 // Вся логика (login, logout, checkAuthentication, epoch guard) живёт в authStore.
 
-import { FC, ReactNode, useContext, useEffect, useMemo } from 'react';
+import { FC, ReactNode, useContext, useEffect } from 'react';
 import { AppState, Platform } from 'react-native';
 import { setAuthInvalidationHandler, setAuthSessionProbe } from '@/api/authInvalidation';
-import { useAuthStore, type AuthStore } from '@/stores/authStore';
+import { useAuthStore } from '@/stores/authStore';
 import { isAuthPublicationInProgress, isAuthTransitionBlocked, needsAuthIdentityProof } from '@/utils/authTransition';
 import { useShallow } from 'zustand/react/shallow';
 import { cancelNativeQuestReturnReminder } from '@/services/nativeLogoutPush';
-import { AuthContext, type AuthContextType } from '@/context/authContextBase';
+import { AUTH_PROVIDER_PRESENT, AuthContext, type AuthContextType } from '@/context/authContextBase';
 import {
     clearQuestFinishRecord,
     questRetentionOwnerId,
@@ -139,11 +139,9 @@ export const AuthProvider: FC<AuthProviderProps> = ({ children }) => {
         return () => window.removeEventListener('storage', onStorage);
     }, [checkAuthentication, invalidateAuthState]);
 
-    // Provider value is a stable sentinel — useAuth reads directly from Zustand.
-    const value = useMemo(() => ({} as AuthStore), []);
-
+    // Provider value is only presence; useAuth reads the verified store.
     return (
-        <AuthContext.Provider value={value}>
+        <AuthContext.Provider value={AUTH_PROVIDER_PRESENT}>
             {children}
         </AuthContext.Provider>
     );

@@ -25,6 +25,7 @@ jest.mock('@/api/activeQueryClient', () => ({ getActiveQueryClient: () => null }
 jest.mock('@/api/questsCatalogInvalidation', () => ({ refreshQuestsCatalogCompletion: jest.fn() }))
 
 import { ApiError } from '@/api/clientErrors'
+import { beginAuthPublication } from '@/utils/authTransition'
 import { QuestProgressLineageMismatch } from '@/utils/questProgressMerge'
 import {
   QUEST_PROGRESS_DELETIONS_KEY,
@@ -217,7 +218,7 @@ describe('копия сброшенного прохождения не воск
   it('отправка передаёт писателю поколение снапшота', async () => {
     await deliverOrEnqueueQuestProgress('ojcow-lokietek', offlineRun({ serverId: 100 }))
 
-    expect(mockWithQuestProgress.mock.calls[0][2]).toEqual({ lineageId: 100 })
+    expect(mockWithQuestProgress.mock.calls[0][2]).toEqual({ lineageId: 100, assertOwner: expect.any(Function) })
   })
 
   it('проход очереди выбрасывает запись сброшенного прохождения и везёт остальные', async () => {
@@ -285,7 +286,7 @@ describe('намерение удалить строку при «Сбросит
     expect(storedDuringRequest).toEqual([
       expect.objectContaining({ questId: 'ojcow-lokietek', ownerId: '169', progressId: 42 }),
     ])
-    expect(mockDeleteProgress).toHaveBeenCalledWith(42)
+    expect(mockDeleteProgress).toHaveBeenCalledWith(42, expect.any(Function))
     expect(await readStoredDeletions()).toEqual([])
   })
 
@@ -300,7 +301,7 @@ describe('намерение удалить строку при «Сбросит
     await flushQuestProgressQueue()
 
     expect(mockDeleteProgress).toHaveBeenCalledTimes(2)
-    expect(mockDeleteProgress).toHaveBeenLastCalledWith(42)
+    expect(mockDeleteProgress).toHaveBeenLastCalledWith(42, expect.any(Function))
     expect(await readStoredDeletions()).toEqual([])
   })
 
@@ -483,14 +484,15 @@ describe('подтверждённая доставка очереди дохо�
     await flushQuestProgressQueue()
     expect(written).toEqual([['ojcow-lokietek', 77]])
 
-    // Сервер подтвердил запись, когда за телефоном уже другой игрок.
+    // Сессия сменилась до отправки: старый снимок нельзя отдавать новому игроку.
     await enqueueQuestProgress('krakow-smok', offlineRun())
     mockWithQuestProgress.mockImplementationOnce(async (_questId: string, task: any) => {
       mockAuthState.userId = '170'
       return task(serverRow)
     })
     await flushQuestProgressQueue()
-    expect(mockUpdateProgress).toHaveBeenCalledTimes(2)
+    expect(mockUpdateProgress).toHaveBeenCalledTimes(1)
+    expect(getQueuedQuestIds()).toEqual([]) // B cannot read A’s pending queue
     expect(written).toHaveLength(1)
 
     mockAuthState.userId = '169'
@@ -500,4 +502,42 @@ describe('подтверждённая доставка очереди дохо�
     expect(mockUpdateProgress).toHaveBeenCalledTimes(3)
     expect(written).toHaveLength(1)
   })
+})
+
+it('keeps upgrade-blocked progress on disk without retrying until a new client process', async () => {
+  await enqueueQuestProgress('upgrade-quest', offlineRun({ completed: false }))
+  mockUpdateProgress.mockRejectedValueOnce(new ApiError(426, 'update', { code: 'quest_client_upgrade_required', minimum_protocol: 2 }))
+  await flushQuestProgressQueue()
+  expect((await readStoredQueue())[0].snapshot.answers['1-spider']).toBe('паук')
+  await flushQuestProgressQueue()
+  expect(mockUpdateProgress).toHaveBeenCalledTimes(1)
+  __resetQuestProgressQueue()
+  await flushQuestProgressQueue()
+  expect(mockUpdateProgress).toHaveBeenCalledTimes(2)
+  expect(await readStoredQueue()).toHaveLength(0)
+})
+
+
+it('keeps an old-owner queued draft during an A-to-B-to-A session replacement before its write', async () => {
+  await enqueueQuestProgress('owner-aba', offlineRun({ completed: false }))
+  let release!: () => void
+  mockWithQuestProgress.mockImplementationOnce(async (_questId, task) => {
+    await new Promise<void>(resolve => { release = resolve })
+    return task(serverRow)
+  })
+  const flush = flushQuestProgressQueue()
+  await Promise.resolve(); await Promise.resolve(); await Promise.resolve()
+  // Wait until the writer has captured A's session and entered its exclusive slot.
+  for (let i = 0; i < 10 && !release; i++) await Promise.resolve()
+  expect(release).toEqual(expect.any(Function))
+  const leave = beginAuthPublication('issuance')!
+  mockAuthState.userId = '270'
+  leave.finish(true)
+  const returnToA = beginAuthPublication('issuance')!
+  mockAuthState.userId = '169'
+  returnToA.finish(true)
+  release()
+  await flush
+  expect(mockUpdateProgress).not.toHaveBeenCalled()
+  expect(await readStoredQueue()).toEqual(expect.arrayContaining([expect.objectContaining({ questId: 'owner-aba', ownerId: '169' })]))
 })

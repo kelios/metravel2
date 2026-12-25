@@ -1,6 +1,8 @@
 import { render, waitFor, act, fireEvent } from '@testing-library/react-native';
 import PhotoUploadWithPreview from '@/components/travel/PhotoUploadWithPreview';
 import { uploadImage } from '@/api/misc';
+import { useAuthStore } from '@/stores/authStore';
+import { beginAuthPublication } from '@/utils/authTransition';
 import { Platform } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { showToast } from '@/utils/toast';
@@ -22,14 +24,20 @@ jest.mock('heic-to', () => ({
 let lastOnDrop: any = null;
 let mockOpenPicker = jest.fn();
 let lastDropzoneOptions: any = null;
+let mockRootDropStart: any = null;
+let mockPickerChangeStart: any = null;
 jest.mock('react-dropzone', () => ({
     useDropzone: jest.fn((opts: any) => {
-        lastOnDrop = opts?.onDrop;
+        lastOnDrop = (accepted: unknown[], rejected: unknown[]) => {
+            const event = {};
+            mockRootDropStart?.(event);
+            return opts.onDrop(accepted, rejected, event);
+        };
         lastDropzoneOptions = opts;
         mockOpenPicker = jest.fn();
         return {
-            getRootProps: jest.fn(() => ({})),
-            getInputProps: jest.fn(() => ({})),
+            getRootProps: jest.fn((props: any = {}) => { mockRootDropStart = props.onDrop; return props; }),
+            getInputProps: jest.fn((props: any = {}) => { mockPickerChangeStart = props.onChange; return props; }),
             isDragActive: false,
             open: mockOpenPicker,
         };
@@ -986,4 +994,67 @@ describe('PhotoUploadWithPreview', () => {
             }
         });
     });
+});
+
+describe('web upload ownership before asynchronous chooser/extraction', () => {
+    it.each([['picker',false],['drop',false],['picker',true],['drop',true]] as const)('rejects late %s after owner changes (round trip=%s) and allows same-owner file', async (mode,roundTrip) => {
+        Object.defineProperty(Platform, 'OS', { value: 'web' });
+        const old = useAuthStore.getState().userId;
+        const oldCreate=URL.createObjectURL;
+        URL.createObjectURL=jest.fn(()=> 'blob:point-fixture');
+        const width = jest.spyOn(require('@/hooks/useResponsive'), 'useResponsiveWidth').mockReturnValue(1280);
+        useAuthStore.setState({userId:'900001'});
+        const onUpload = jest.fn();
+        const screen = await render(<PhotoUploadWithPreview collection="travelImageAddress" idTravel="42" onUpload={onUpload} />);
+        try {
+            await screen.findByText('Перетащите сюда изображение');
+            const file = new File(['jpeg'],'point.jpg',{type:'image/jpeg'});
+            mockUploadImage.mockResolvedValue({url:'https://example.com/point.jpg'});
+            const event = {};
+            if (mode === 'picker') lastDropzoneOptions.onFileDialogOpen?.();
+            else mockRootDropStart?.(event);
+            useAuthStore.setState({userId:'900002'});
+            if (roundTrip) { const transition=beginAuthPublication(); useAuthStore.setState({userId:'900001'}); transition?.finish(true); }
+            if (mode === 'picker') mockPickerChangeStart?.(event);
+            await act(async () => { await lastDropzoneOptions.onDrop([file],[],event); });
+            expect(mockUploadImage).not.toHaveBeenCalled();
+            expect(onUpload).not.toHaveBeenCalled();
+            const next = {};
+            if (mode === 'picker') {
+                lastDropzoneOptions.onFileDialogOpen?.();
+                mockPickerChangeStart?.(next);
+            } else mockRootDropStart?.(next);
+            await act(async () => { await lastDropzoneOptions.onDrop([file],[],next); });
+            expect(mockUploadImage).toHaveBeenCalledTimes(1);
+            expect(onUpload).toHaveBeenCalledWith('https://example.com/point.jpg');
+        } finally {
+            useAuthStore.setState({userId:old}); width.mockRestore(); URL.createObjectURL=oldCreate;
+            Object.defineProperty(Platform, 'OS', {value:ORIGINAL_PLATFORM_OS});
+            await screen.unmount();
+        }
+    });
+});
+
+it('mobile camera rejects a stale chooser and subsequent same-owner camera selection uploads',async()=>{
+    Object.defineProperty(Platform,'OS',{value:'web'});
+    const old=useAuthStore.getState().userId, oldCreate=URL.createObjectURL;
+    URL.createObjectURL=jest.fn(()=> 'blob:camera-fixture');
+    const width=jest.spyOn(require('@/hooks/useResponsive'),'useResponsiveWidth').mockReturnValue(390);
+    useAuthStore.setState({userId:'900001'});
+    const onUpload=jest.fn();
+    const screen=await render(<PhotoUploadWithPreview collection="travelImageAddress" idTravel="42" onUpload={onUpload}/>);
+    try {
+        await screen.findByText('Сделать фото');
+        const input=screen.container.queryAll(node=>node.type === 'input',{includeSelf:true}).find((node:any)=>node.props.capture==='environment');
+        if (input?.props.ref?.current) input.props.ref.current.click=jest.fn();
+        const file=new File(['jpeg'],'point.jpg',{type:'image/jpeg'});
+        mockUploadImage.mockResolvedValue({url:'https://example.com/point.jpg'});
+        await fireEvent.press(screen.getByTestId('photo-upload-mobile-camera-button'));
+        useAuthStore.setState({userId:'900002'});
+        await act(async()=>{input?.props.onChange({currentTarget:{files:[file],value:'old'}});});
+        expect(mockUploadImage).not.toHaveBeenCalled();expect(onUpload).not.toHaveBeenCalled();
+        await fireEvent.press(screen.getByTestId('photo-upload-mobile-camera-button'));
+        await act(async()=>{input?.props.onChange({currentTarget:{files:[file],value:'new'}});});
+        expect(mockUploadImage).toHaveBeenCalledTimes(1);expect(onUpload).toHaveBeenCalledWith('https://example.com/point.jpg');
+    } finally {useAuthStore.setState({userId:old});width.mockRestore();URL.createObjectURL=oldCreate;Object.defineProperty(Platform,'OS',{value:ORIGINAL_PLATFORM_OS});await screen.unmount();}
 });

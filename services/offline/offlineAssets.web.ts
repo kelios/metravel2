@@ -1,5 +1,8 @@
 import type { OfflineAssetStore } from './offlineAssets.types';
 
+// Startup orphan inventory and generation tracking are native-only.
+export function finishNativeOfflineStartupSweep(): void {}
+
 const blobToDataUrl = (blob: Blob): Promise<string> => new Promise((resolve, reject) => {
   const reader = new FileReader();
   reader.onload = () => resolve(String(reader.result ?? ''));

@@ -77,6 +77,22 @@ function htmlToPlainText(html) {
     .trim();
 }
 
+// Excerpt text used by article cards and the legacy travel helper. Keep its
+// original truncation contract separate from escaped SEO metadata budgets.
+function stripToDescriptionText(html, fallback, maxLength = 160) {
+  if (!html) return fallback;
+
+  const plain = htmlToPlainText(html);
+
+  if (!plain) return fallback;
+  if (plain.length <= maxLength) return plain;
+
+  const cut = plain.slice(0, maxLength - 1);
+  const lastSpace = cut.lastIndexOf(' ');
+  const wordSafe = lastSpace > maxLength * 0.6 ? cut.slice(0, lastSpace) : cut;
+  return `${wordSafe.replace(/[\s,.;:!?-]+$/, '').trimEnd()}…`;
+}
+
 // Same cost as a double-quoted HTML attribute in the static generator.
 function encodedDescriptionLength(text) {
   return text.replace(/&/g, '&amp;').replace(/"/g, '&quot;')
@@ -497,6 +513,7 @@ module.exports = {
   SEO_TITLE_SUFFIX,
   buildSeoTitle,
   htmlToPlainText,
+  stripToDescriptionText,
   normalizeSeoLead,
   finishTruncatedSnippet,
   clampDescriptionForAttr,

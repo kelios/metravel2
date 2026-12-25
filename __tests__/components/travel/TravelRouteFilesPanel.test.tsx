@@ -1,5 +1,8 @@
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { Platform } from 'react-native';
+import * as DocumentPicker from 'expo-document-picker';
+import { useAuthStore } from '@/stores/authStore';
+import { beginAuthPublication, resetAuthTransitionForTests } from '@/utils/authTransition';
 
 import TravelRouteFilesPanel from '@/components/travel/TravelRouteFilesPanel';
 import { confirmAction } from '@/utils/confirmAction';
@@ -16,7 +19,7 @@ jest.mock('@/ui/paper', () => ({
     const React = require('react');
     const { Pressable, Text } = require('react-native');
     return (
-      <Pressable onPress={onPress} disabled={disabled} testID={testID}>
+      <Pressable onPress={onPress} disabled={disabled} testID={testID ?? "route-upload-button"}>
         <Text>{children}</Text>
       </Pressable>
     );
@@ -274,5 +277,90 @@ describe('TravelRouteFilesPanel list failure and retry', () => {
     expect(screen.queryByText('old retry fixture')).toBeNull();
     expect(screen.queryByTestId('travel-route-list-retry')).toBeNull();
     expect(screen.getByText('fixture-B.gpx')).toBeTruthy();
+  });
+});
+
+describe.each(['ios', 'android'] as const)('TravelRouteFilesPanel native picker %s', platform => {
+  const failureLabel = 'Не удалось открыть выбор файла. Попробуйте ещё раз.';
+  const picker = jest.mocked(DocumentPicker.getDocumentAsync);
+  const cancel = { canceled: true, assets: null } as const;
+  const picked = { canceled: false, assets: [{ uri: 'file:///synthetic/route.gpx', name: 'route.gpx', mimeType: 'application/gpx+xml' }] } as const;
+  type PickerResult = Awaited<ReturnType<typeof DocumentPicker.getDocumentAsync>>;
+  const setOwner = (id: string | null) => {
+    const proof = beginAuthPublication()!;
+    useAuthStore.setState({ authReady: true, isAuthenticated: !!id, userId: id });
+    proof.finish(true);
+  };
+  beforeEach(() => {
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: platform });
+    resetAuthTransitionForTests(); setOwner('77'); jest.clearAllMocks();
+    picker.mockReset();
+    jest.mocked(listTravelRouteFiles).mockResolvedValue([]);
+    jest.mocked(uploadTravelRouteFile).mockResolvedValue({ id: 1, original_name: 'route.gpx', ext: 'gpx' } as Awaited<ReturnType<typeof uploadTravelRouteFile>>);
+  });
+  afterEach(() => {
+    resetAuthTransitionForTests();
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: ORIGINAL_PLATFORM_OS });
+  });
+
+  it('handles provider rejection without raw details, quiet cancel and explicit successful retry', async () => {
+    picker.mockRejectedValueOnce(new Error('synthetic provider /secret/path'))
+      .mockResolvedValueOnce(cancel as PickerResult).mockResolvedValueOnce(picked as unknown as PickerResult);
+    const view = await render(<TravelRouteFilesPanel travelId={640} allowUpload />);
+    await fireEvent.press(view.getByTestId('route-upload-button'));
+    expect(await view.findByText(failureLabel)).toBeTruthy();
+    expect(view.queryByText('synthetic provider /secret/path')).toBeNull();
+    expect(uploadTravelRouteFile).not.toHaveBeenCalled();
+    await fireEvent.press(view.getByTestId('route-upload-button'));
+    expect(view.queryByText(failureLabel)).toBeNull();
+    expect(uploadTravelRouteFile).not.toHaveBeenCalled();
+    await fireEvent.press(view.getByTestId('route-upload-button'));
+    await waitFor(() => expect(uploadTravelRouteFile).toHaveBeenCalledWith(640, {
+      uri: 'file:///synthetic/route.gpx', name: 'route.gpx', type: 'application/gpx+xml',
+    }));
+    expect(picker).toHaveBeenCalledTimes(3);
+    expect(uploadTravelRouteFile).toHaveBeenCalledTimes(1);
+    expect(view.queryByText(failureLabel)).toBeNull();
+  });
+
+  it('coalesces same-event retained callbacks while chooser is pending; old owner A/B/A result cannot attach', async () => {
+    const a = deferred<PickerResult>();
+    picker.mockReturnValueOnce(a.promise).mockResolvedValueOnce(picked as unknown as PickerResult);
+    const view = await render(<TravelRouteFilesPanel travelId={640} allowUpload />);
+    const old = view.getByTestId('route-upload-button').props.onPress;
+    let inFlight!: Promise<void>;
+    await act(async () => { inFlight = old(); void old(); await Promise.resolve(); });
+    expect(picker).toHaveBeenCalledTimes(1);
+    await act(async () => { setOwner('88'); });
+    await act(async () => { setOwner('77'); });
+    await act(async () => { a.resolve(picked as unknown as PickerResult); await inFlight; });
+    expect(uploadTravelRouteFile).not.toHaveBeenCalled();
+    expect(view.queryByText(failureLabel)).toBeNull();
+    await act(async () => { await old(); });
+    expect(picker).toHaveBeenCalledTimes(1);
+    await fireEvent.press(view.getByTestId('route-upload-button'));
+    expect(uploadTravelRouteFile).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores late provider rejection and valid choices after article ABA/unmount and permission-to-upload retirement', async () => {
+    const rejection = deferred<PickerResult>(), late = deferred<PickerResult>(), unmounted = deferred<PickerResult>();
+    picker.mockReturnValueOnce(rejection.promise).mockReturnValueOnce(late.promise).mockReturnValueOnce(unmounted.promise);
+    const view = await render(<TravelRouteFilesPanel travelId={640} allowUpload />);
+    let pending!: Promise<void>;
+    await act(async () => { pending = view.getByTestId('route-upload-button').props.onPress(); await Promise.resolve(); });
+    await view.rerender(<TravelRouteFilesPanel travelId={641} allowUpload />);
+    await view.rerender(<TravelRouteFilesPanel travelId={640} allowUpload />);
+    await act(async () => { rejection.reject(new Error('retired provider')); await pending; });
+    expect(view.queryByText(failureLabel)).toBeNull();
+    await act(async () => { pending = view.getByTestId('route-upload-button').props.onPress(); await Promise.resolve(); });
+    await view.rerender(<TravelRouteFilesPanel travelId={640} allowUpload={false} />);
+    await view.rerender(<TravelRouteFilesPanel travelId={640} allowUpload />);
+    await act(async () => { late.resolve(picked as unknown as PickerResult); await pending; });
+    expect(uploadTravelRouteFile).not.toHaveBeenCalled();
+    await act(async () => { pending = view.getByTestId('route-upload-button').props.onPress(); await Promise.resolve(); });
+    await view.unmount();
+    await act(async () => { unmounted.resolve(picked as unknown as PickerResult); await pending; });
+    expect(uploadTravelRouteFile).not.toHaveBeenCalled();
+    expect(picker).toHaveBeenCalledTimes(3);
   });
 });

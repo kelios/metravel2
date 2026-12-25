@@ -10,6 +10,7 @@
 import { apiClient, ApiError } from '@/api/client';
 import { resolveDevMockFlag } from '@/utils/devMockFlags';
 import { devWarn } from '@/utils/logger';
+import { expectedOwnerHeaders, isExpectedOwnerMismatch, type ExpectedOwnerScope } from '@/api/expectedOwnerRequest';
 
 // ── Доменные типы (camelCase) ──────────────────────────────────────────────
 
@@ -89,7 +90,30 @@ const normalizeUsername = (raw?: string | null): string | null => {
 
 // ── Публичные fetch/мутации ──────────────────────────────────────────────────
 
-export async function fetchMyTelegramLink(beforeFetch?: () => void): Promise<TelegramLink> {
+// Only the paired GET/PATCH endpoints opt into the non-replayable owner contract.
+// Scoped operations never use the process-wide development mock or auth refresh.
+async function requestScopedLink(scope: ExpectedOwnerScope, method: 'GET' | 'PATCH', body?: string): Promise<TelegramLink> {
+  scope.beforeFetch();
+  const headers = expectedOwnerHeaders(scope.owner);
+  try {
+    const dto = await apiClient.request<TelegramLinkDto>('/user/me/telegram/', {
+      method, ...(body === undefined ? {} : { body }), headers,
+      beforeFetch: scope.beforeFetch, scopedMutation: true,
+    });
+    scope.beforeFetch();
+    return mapLink(dto);
+  } catch (error) {
+    // Preserve definitive server denial for the exact credential authority
+    // epoch even when the initiating screen has already been retired. The
+    // caller fences revocation against the current session independently.
+    if (!isExpectedOwnerMismatch(error) && !(error instanceof ApiError && error.status === 401)) scope.beforeFetch();
+    throw error;
+  }
+}
+
+export async function fetchMyTelegramLink(scope?: ExpectedOwnerScope | (() => void)): Promise<TelegramLink> {
+  if (scope && typeof scope !== 'function') return requestScopedLink(scope, 'GET');
+  const beforeFetch = scope;
   beforeFetch?.();
   if (USE_MOCK) return mapLink(mockState);
   try {
@@ -109,12 +133,14 @@ export async function fetchMyTelegramLink(beforeFetch?: () => void): Promise<Tel
 
 export async function updateTelegramLink(
   input: UpdateTelegramLinkInput,
-  beforeFetch?: () => void,
+  scope?: ExpectedOwnerScope | (() => void),
 ): Promise<TelegramLink> {
-  beforeFetch?.();
   const body: { telegram_username?: string | null; preferred_messenger?: PreferredMessenger | null } = {};
   if ('telegramUsername' in input) body.telegram_username = normalizeUsername(input.telegramUsername);
   if ('preferredMessenger' in input) body.preferred_messenger = input.preferredMessenger ?? null;
+  if (scope && typeof scope !== 'function') return requestScopedLink(scope, 'PATCH', JSON.stringify(body));
+  const beforeFetch = scope;
+  beforeFetch?.();
 
   const applyMock = (): TelegramLink => {
     if (body.telegram_username !== undefined) {

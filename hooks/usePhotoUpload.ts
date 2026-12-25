@@ -3,7 +3,9 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
-import { uploadImage } from '@/api/misc';
+import { uploadPhoto } from '@/api/photoUploadResponse';
+import { getAuthSessionGeneration, useAuthStore } from '@/stores/authStore';
+import { getSessionWriteMark } from '@/utils/authTokenStore';
 import { isTimeoutError } from '@/api/clientErrors';
 import { UploadTransportError } from '@/api/clientUploadTransport';
 import { normalizeMediaUrl, buildApiPrefixedUrl } from '@/utils/mediaUrl';
@@ -14,12 +16,24 @@ import { formatInteger } from '@/i18n/format'
 
 const ALLOWED_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/gif', 'image/heic', 'image/heif'];
 
+export type PhotoUploadSelection = { isCurrent: () => boolean; ownerCurrent: () => boolean };
+
 export type NativeUploadFile = {
   uri: string;
   name: string;
   type: string;
   size?: number;
 };
+
+// Capture the original chooser's identity before asynchronous preparation.
+// Transport checks the same closure before sending and accepting an answer.
+function captureUploadOwner(): () => boolean {
+  const owner = useAuthStore.getState().userId;
+  const generation = getAuthSessionGeneration();
+  const mark = getSessionWriteMark();
+  return () => useAuthStore.getState().userId === owner &&
+    getAuthSessionGeneration() === generation && getSessionWriteMark() === mark;
+}
 
 const normalizeImageUrl = (url?: string | null) => normalizeMediaUrl(url);
 
@@ -70,13 +84,14 @@ export function usePhotoUpload(opts: UsePhotoUploadOptions) {
   const remoteRetryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const ignoredOldImageRef = useRef<string | null>(null);
   const lastNotifiedPreviewRef = useRef<string | null>(null);
-  const pendingUploadRef = useRef<File | NativeUploadFile | null>(null);
+  const pendingUploadRef = useRef<{ file: File | NativeUploadFile; ownerCurrent: () => boolean } | null>(null);
   const blobUrlsRef = useRef<Set<string>>(new Set());
   const prevOldImageRef = useRef<string | null | undefined>(undefined);
   const mountedRef = useRef(true);
   const uploadingRef = useRef(false);
   // Номер текущей загрузки: отмена или новая загрузка делают прежний ответ чужим.
   const uploadSeqRef = useRef(0);
+  const webSelectionRef = useRef(0);
   // `loading` держат двое (#3312): передний план — открытый выбор или загрузка
   // нового файла, владелец по uploadSeqRef, — и отложенная догрузка очереди
   // (uploadingRef). Каждый снимает блокировку сохранения, только когда второй
@@ -152,11 +167,14 @@ export function usePhotoUpload(opts: UsePhotoUploadOptions) {
     if (!normalizedId || normalizedId === 'null' || normalizedId === 'undefined') return;
     if (!pendingUploadRef.current || uploadingRef.current) return;
 
-    const file = pendingUploadRef.current;
+    const pending = pendingUploadRef.current;
     pendingUploadRef.current = null;
+    if (!pending.ownerCurrent()) return;
+    const { file, ownerCurrent } = pending;
     uploadingRef.current = true;
     const epochAtStart = queueEpochRef.current;
-    const isSuperseded = () => epochAtStart !== queueEpochRef.current;
+    const isSuperseded = () => epochAtStart !== queueEpochRef.current || !ownerCurrent();
+    let dispatched = false;
 
     try {
       setLoading(true); setError(null); setUploadMessage(null);
@@ -170,9 +188,9 @@ export function usePhotoUpload(opts: UsePhotoUploadOptions) {
       formData.append('collection', collection);
       formData.append('id', normalizedId);
 
-      const response = await uploadImage(formData) as Record<string, unknown> & { data?: Record<string, unknown> };
-      const uploadedUrlRaw = (response?.url || response?.data?.url || response?.path || response?.file_url) as string | undefined;
-      const uploadedUrl = uploadedUrlRaw ? normalizeImageUrl(uploadedUrlRaw) : null;
+      const response = await uploadPhoto(formData, undefined, { isCurrent: () => !isSuperseded(), onDispatch: () => { dispatched = true; } });
+      const uploadedUrl = response.kind === 'uploaded' ? response.url : null;
+      const uploadedUrlRaw = response.kind === 'uploaded' ? response.rawUrl : null;
 
       if (isSuperseded()) return;
       if (!mountedRef.current) {
@@ -185,16 +203,20 @@ export function usePhotoUpload(opts: UsePhotoUploadOptions) {
         setHasTriedFallback(false);
         setUploadMessage(i18nT('shared:hooks.usePhotoUpload.fotografiya_uspeshno_zagruzhena_21b2e8f4'));
         onUpload?.(uploadedUrl);
+      } else if (response.kind === 'error' || collection === 'travelImageAddress') {
+        reportClientError(i18nT('shared:hooks.usePhotoUpload.oshibka_pri_zagruzke_27a0bd4b'));
+      } else {
+        setUploadMessage(i18nT('shared:hooks.usePhotoUpload.prevyu_sohraneno_poprobuyte_zagruzit_pozzhe_ad990114'));
       }
     } catch (cause) {
       if (isSuperseded()) return;
-      pendingUploadRef.current = file;
+      if (!dispatched) pendingUploadRef.current = pending;
       reportUploadFailure(cause);
     } finally {
       uploadingRef.current = false;
       if (mountedRef.current && !foregroundBusyRef.current) setLoading(false);
     }
-  }, [collection, idTravel, lastPreviewUrl, onUpload, reportUploadFailure]);
+  }, [collection, idTravel, lastPreviewUrl, onUpload, reportClientError, reportUploadFailure]);
 
   // Auto-upload pending
   useEffect(() => { void uploadPendingIfPossible(); }, [uploadPendingIfPossible]);
@@ -293,23 +315,38 @@ export function usePhotoUpload(opts: UsePhotoUploadOptions) {
   // Отмена выбора или cancelUpload делают выбор чужим, и его файл не грузится.
   const beginSelection = useCallback(() => {
     const seq = ++uploadSeqRef.current;
-    const isCurrent = () => seq === uploadSeqRef.current;
+    const ownerCurrent = captureUploadOwner();
+    const isCurrent = () => seq === uploadSeqRef.current && ownerCurrent();
     foregroundBusyRef.current = true;
     setError(null); setLoading(true);
     return {
       isCurrent,
       end: () => {
-        if (!isCurrent()) return;
+        if (seq !== uploadSeqRef.current) return;
         foregroundBusyRef.current = false;
         if (mountedRef.current && !uploadingRef.current) setLoading(false);
       },
     };
   }, []);
 
-  const handleUploadImage = useCallback(async (file: File | NativeUploadFile) => {
-    if (!mountedRef.current) return;
+  // Web chooser/extraction starts earlier than the callback containing the file.
+  // Capture an inert intent without changing existing picker/foreground loading.
+  const captureWebSelection = useCallback((): PhotoUploadSelection => {
+    const selection = ++webSelectionRef.current;
+    const seq = uploadSeqRef.current;
+    const ownerCurrent = captureUploadOwner();
+    return {
+      ownerCurrent,
+      isCurrent: () => mountedRef.current && selection === webSelectionRef.current &&
+        seq === uploadSeqRef.current && ownerCurrent(),
+    };
+  }, []);
+
+  const handleUploadImage = useCallback(async (file: File | NativeUploadFile, selection?: PhotoUploadSelection) => {
+    if (!mountedRef.current || (selection && !selection.isCurrent())) return;
     const seq = ++uploadSeqRef.current;
-    const isCurrent = () => seq === uploadSeqRef.current;
+    const ownerCurrent = selection?.ownerCurrent ?? captureUploadOwner();
+    const isCurrent = () => seq === uploadSeqRef.current && ownerCurrent();
     foregroundBusyRef.current = true;
     try {
       setLoading(true); setError(null); setUploadMessage(null); setUploadProgress(0); setHasTriedFallback(false);
@@ -347,7 +384,7 @@ export function usePhotoUpload(opts: UsePhotoUploadOptions) {
 
       if (!hasUploadId) {
         setUploadMessage(i18nT('shared:hooks.usePhotoUpload.prevyu_gotovo_sohranite_tochku_dlya_zagruzki_0d630d1b'));
-        pendingUploadRef.current = uploadableFile;
+        pendingUploadRef.current = { file: uploadableFile, ownerCurrent };
         handedPreviewRef.current = true;
         onUpload?.(previewCandidate);
         return;
@@ -363,12 +400,12 @@ export function usePhotoUpload(opts: UsePhotoUploadOptions) {
       formData.append('collection', collection);
       formData.append('id', normalizedId);
 
-      const response = await uploadImage(formData, (percent) => {
+      const response = await uploadPhoto(formData, (percent) => {
         if (!mountedRef.current || !isCurrent()) return;
         setUploadProgress(Math.min(99, Math.round(percent * 100)));
-      }) as Record<string, unknown> & { data?: Record<string, unknown> };
-      const uploadedUrlRaw = (response?.url || response?.data?.url || response?.path || response?.file_url) as string | undefined;
-      const uploadedUrl = uploadedUrlRaw ? normalizeImageUrl(uploadedUrlRaw) : null;
+      }, { isCurrent });
+      const uploadedUrl = response.kind === 'uploaded' ? response.url : null;
+      const uploadedUrlRaw = response.kind === 'uploaded' ? response.rawUrl : null;
       if (!isCurrent()) return;
       if (!mountedRef.current) {
         if (deliversAfterUnmount(collection) && uploadedUrl) onUpload?.(uploadedUrl);
@@ -386,6 +423,8 @@ export function usePhotoUpload(opts: UsePhotoUploadOptions) {
       } else if (collection === 'travelImageAddress') {
         setImageUri(normalizeImageUrl(oldImage)); setPreviewUrl(null);
         reportClientError(i18nT('shared:hooks.usePhotoUpload.oshibka_pri_zagruzke_27a0bd4b'));
+      } else if (response.kind === 'error') {
+        reportClientError(i18nT('shared:hooks.usePhotoUpload.oshibka_pri_zagruzke_27a0bd4b'));
       } else if (previewCandidate) {
         setImageUri(previewCandidate); setPreviewUrl(null);
         setUploadMessage(i18nT('shared:hooks.usePhotoUpload.prevyu_sohraneno_poprobuyte_zagruzit_pozzhe_ad990114'));
@@ -402,7 +441,7 @@ export function usePhotoUpload(opts: UsePhotoUploadOptions) {
         setPreviewUrl(null);
       }
     } finally {
-      if (isCurrent()) {
+      if (seq === uploadSeqRef.current) {
         foregroundBusyRef.current = false;
         if (mountedRef.current) { if (!uploadingRef.current) setLoading(false); setUploadProgress(0); }
       }
@@ -434,7 +473,7 @@ export function usePhotoUpload(opts: UsePhotoUploadOptions) {
   return {
     imageUri, previewUrl, loading, uploadProgress, error, uploadMessage,
     hasValidImage, currentDisplayUrl, fallbackImageUrl, lastPreviewUrl, hasTriedFallback,
-    handleUploadImage, handleRemovePress, cancelUpload, beginSelection,
+    handleUploadImage, handleRemovePress, cancelUpload, beginSelection, captureWebSelection,
     handleImageLoadCheck, handleImageError, applyFallback,
     reportClientError,
     blobUrlsRef,

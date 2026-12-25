@@ -20,6 +20,7 @@ type NativeEditorHtmlParams = NativeEditorTheme & {
   initialContent: string;
   variant: ArticleEditorVariant;
   locale?: SupportedLocale;
+  sourceActivation: string;
 };
 
 /** Quill's selection caret is a live DOM node. It must not become saved HTML. */
@@ -39,6 +40,7 @@ export function buildArticleEditorNativeHtml({
   textSecondaryColor,
   variant,
   locale,
+  sourceActivation,
 }: NativeEditorHtmlParams): string {
   const toolbarMarkup = getNativeToolbarMarkup(variant, locale);
   const compactToolbarCss =
@@ -207,6 +209,13 @@ export function buildArticleEditorNativeHtml({
   <script>
     var INITIAL_PLACEHOLDER = ${placeholder};
     var INITIAL_CONTENT = ${initialContent};
+    var SOURCE_ACTIVATION = ${serializeForInlineScript(sourceActivation)};
+    var DOCUMENT_ACTIVATION = String(Date.now()) + ":" + String(Math.random());
+    function postNativeMessage(message) {
+      message.sourceActivation = SOURCE_ACTIVATION;
+      message.documentActivation = DOCUMENT_ACTIVATION;
+      window.ReactNativeWebView.postMessage(JSON.stringify(message));
+    }
 
     // Host contract: normalizeAnchorId() already ran before insert-anchor.
     // Validate the shared canonical grammar at the HTML insertion boundary.
@@ -311,9 +320,7 @@ export function buildArticleEditorNativeHtml({
       var toolbar = quill.getModule('toolbar');
       if (toolbar && typeof toolbar.addHandler === 'function') {
         toolbar.addHandler('image', function() {
-          window.ReactNativeWebView.postMessage(JSON.stringify({
-            type: 'request-image-upload'
-          }));
+          postNativeMessage({ type: 'request-image-upload' });
         });
       }
     } catch (e) {
@@ -423,16 +430,17 @@ export function buildArticleEditorNativeHtml({
     // the wizard. Persistence is debounced by the owning form, not this bridge.
     quill.on('text-change', function(delta, oldDelta, source) {
       if (source !== 'user') return;
-      window.ReactNativeWebView.postMessage(JSON.stringify({
+      postNativeMessage({
         type: 'content-change',
         html: htmlForHost(),
         source: source
-      }));
+      });
     });
 
     function handleHostMessage(e) {
       try {
         var data = JSON.parse(e.data);
+        if (!data || data.sourceActivation !== SOURCE_ACTIVATION || data.documentActivation !== DOCUMENT_ACTIVATION) return;
 
         if (data.type === 'set-theme' && data.theme && typeof data.theme === 'object') {
           // Updating paint only preserves Quill selection, history and live content.
@@ -484,7 +492,7 @@ export function buildArticleEditorNativeHtml({
             return node.getAttribute('id') === id;
           });
           if (!id || !idFormatRegistered || duplicate) {
-            window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'anchor-insert-error' }));
+            postNativeMessage({ type: 'anchor-insert-error' });
             return;
           }
           var range = quill.getSelection() || { index: quill.getLength() - 1, length: 0 };
@@ -507,9 +515,7 @@ export function buildArticleEditorNativeHtml({
     document.addEventListener('message', handleHostMessage);
     window.addEventListener('message', handleHostMessage);
 
-    window.ReactNativeWebView.postMessage(JSON.stringify({
-      type: 'ready'
-    }));
+    postNativeMessage({ type: 'ready' });
   </script>
 </body>
 </html>

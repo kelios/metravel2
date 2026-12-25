@@ -10,7 +10,8 @@ const {planPublicationMerge} = require('../../../../scripts/books/publish.mjs');
 
 it.each([
   {args: [], message: 'All three publication arguments are required'},
-  {args: ['--unknown'], message: 'Use --input DIR --output DIR --base-url HTTPS_URL'},
+  {args: ['--unknown'], message: 'Use --input DIR --output DIR --base-url HTTPS_URL [--reviewed-text FILE]'},
+  {args: ['--reviewed-text'], message: 'Use --input DIR --output DIR --base-url HTTPS_URL [--reviewed-text FILE]'},
 ])('keeps publication CLI errors nonzero without successful output: $message', ({args, message}) => {
   const result = runNodeCli(['scripts/books/publish.mjs', ...args]);
   expect(result.status).toBe(1);

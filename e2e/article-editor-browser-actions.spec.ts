@@ -11,6 +11,7 @@ const tinyPngBuffer = Buffer.from(
 
 const uploadedImageUrl = 'https://example.com/e2e-editor-upload.png';
 const draftTravelId = 7100;
+const fixtureOwnerId = 1;
 const upsertPatterns = [
   '**/api/travels/upsert/**',
   '**/api/travels/upsert/',
@@ -47,6 +48,8 @@ async function mockTravelUpsert(page: Page) {
         body: JSON.stringify({
           ...payload,
           id,
+          userIds: String(fixtureOwnerId),
+          user: { id: fixtureOwnerId, name: 'E2E User' },
           name: payload?.name ?? 'E2E Article Editor Travel',
         }),
       });
@@ -83,6 +86,8 @@ async function mockDraftDetail(page: Page) {
       contentType: 'application/json',
       body: JSON.stringify({
         id: draftTravelId,
+        userIds: String(fixtureOwnerId),
+        user: { id: fixtureOwnerId, name: 'E2E User' },
         slug: String(draftTravelId),
         name: 'E2E Article Editor',
         description: '<p>Draft preview body</p>',
@@ -96,9 +101,26 @@ async function mockDraftDetail(page: Page) {
   });
 }
 
+// A popup is a new document and does not inherit page.route() handlers.
+// The same verified, non-superuser fixture owns both documents. Match only
+// the auth hydration reads for this scenario; never bypass the editor access check.
+async function mockDraftPreviewAuth(page: Page) {
+  const values = new Map<string, unknown>([
+    ['/api/user/me/', { id: fixtureOwnerId, terms_accepted_current: true }],
+    ['/api/user/blocked/', []],
+    ['/api/subscribe/status/', { subscribed: false, email: '' }],
+    ['/api/user/me/verifications/', {}],
+    [`/api/user/${fixtureOwnerId}/profile/`, { id: fixtureOwnerId, user: fixtureOwnerId, first_name: 'E2E', last_name: 'User', avatar: null }],
+  ]);
+  await page.context().route(url => values.has(url.pathname), async route => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(values.get(new URL(route.request().url()).pathname)) });
+  });
+}
+
 async function openWizard(page: Page) {
   await mockFakeAuthApis(page);
-  await ensureAuthedStorageFallback(page);
+  await ensureAuthedStorageFallback(page, { userId: String(fixtureOwnerId), isSuperuser: false });
   await mockTravelUpsert(page);
   await mockImageUpload(page);
   // Author previews open a second page through the editor shell. Its dictionary
@@ -221,6 +243,7 @@ test.describe('ArticleEditor browser actions', () => {
 
   test('opens the saved draft for its author on desktop and mobile web', async ({ page }, testInfo) => {
     await mockDraftDetail(page);
+    await mockDraftPreviewAuth(page);
 
     await page.getByTestId('travel-wizard-save').click({ force: true });
     await expect(page).toHaveURL(
@@ -230,7 +253,8 @@ test.describe('ArticleEditor browser actions', () => {
 
     const editorUrl = page.url();
     const documentResponses: Array<{ url: string; status: number }> = [];
-    const detailStatuses: number[] = [];
+    const detailStatuses = new Map<Page, number[]>();
+    const popupIdentity = new Map<Page, Promise<{ id?: number; terms_accepted_current?: boolean }>>();
     const draftRuntimeErrors: string[] = [];
     const context = page.context();
 
@@ -244,7 +268,12 @@ test.describe('ArticleEditor browser actions', () => {
         url.pathname.replace(/\/+$/, '') === `/api/travels/${draftTravelId}` &&
         request.resourceType() !== 'document'
       ) {
-        detailStatuses.push(response.status());
+        const requestPage = request.frame().page();
+        detailStatuses.set(requestPage, [...(detailStatuses.get(requestPage) ?? []), response.status()]);
+      }
+      if (request.method() === 'GET' && url.pathname === '/api/user/me/' && response.status() === 200) {
+        const requestPage = request.frame().page();
+        if (requestPage !== page) popupIdentity.set(requestPage, response.json());
       }
     });
     context.on('page', (draftPage) => {
@@ -265,14 +294,16 @@ test.describe('ArticleEditor browser actions', () => {
         await page.setViewportSize({ width: 390, height: 844 });
       }
 
-      await page.getByTestId('travel-wizard-more').click({ force: true });
+      const more = page.getByTestId('travel-wizard-more');
+      await expect(more).toBeVisible();
+      await more.click();
       const openTravelAction = page.getByRole(surface === 'desktop' ? 'menuitem' : 'button', {
         name: 'Открыть путешествие',
       });
       await expect(openTravelAction).toBeVisible();
       const [newTab] = await Promise.all([
         context.waitForEvent('page', { timeout: 20_000 }),
-        openTravelAction.click({ force: true }),
+        openTravelAction.click(),
       ]);
 
       // The tab opens synchronously as `about:blank`, then uses an exported editor
@@ -282,12 +313,18 @@ test.describe('ArticleEditor browser actions', () => {
       // The authenticated SPA requests the draft by numeric id after bootstrapping.
       expect(new URL(newTab.url()).pathname).toBe(`/travels/${draftTravelId}`);
       await expect(newTab.getByText('Draft preview body')).toBeVisible({ timeout: 20_000 });
+      await expect.poll(async () => await popupIdentity.get(newTab), { timeout: 15_000 }).toMatchObject({
+        id: fixtureOwnerId, terms_accepted_current: true,
+      });
+      expect(detailStatuses.get(newTab)).toEqual([200]);
       await newTab.screenshot({
         path: testInfo.outputPath(`author-draft-preview-${surface}.png`),
         fullPage: false,
       });
       expect(page.url()).toBe(editorUrl);
       await newTab.close();
+      await expect(page.getByTestId('travel-wizard-more')).toBeVisible();
+      await expect(page.getByLabel('Нет доступа к редактированию')).toHaveCount(0);
     }
 
     const bootstrapDocuments = documentResponses.filter(({ url }) => {
@@ -299,7 +336,7 @@ test.describe('ArticleEditor browser actions', () => {
     expect(
       documentResponses.some(({ url }) => new URL(url).pathname === `/travels/${draftTravelId}`),
     ).toBe(false);
-    expect(detailStatuses).toEqual([200, 200]);
+    expect([...detailStatuses.entries()].filter(([requestPage]) => requestPage !== page).map(([, statuses]) => statuses)).toEqual([[200], [200]]);
     expect(draftRuntimeErrors).toEqual([]);
   });
 

@@ -1,7 +1,7 @@
 // hooks/useQuestsApi.ts
 // Хуки для работы с квестами через бэкенд API.
 // Чистые адаптеры и типы вынесены в utils/questAdapters.ts.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { AppState, Platform } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ApiQuestMeta, ApiQuestProgress, QuestReview } from '@/api/quests';
@@ -12,8 +12,10 @@ import {
     fetchQuestReviews,
 } from '@/api/quests';
 import { queryKeys } from '@/api/queryKeys';
+import { isAuthoritativeQuestBundleDenial, QuestClientUpgradeRequiredError } from '@/api/questProtocol';
 import { writeCachedQuestBundle } from '@/api/questBundleCache';
 import { useAuthStore } from '@/stores/authStore';
+import { getAuthPublicationRevision, getAuthTransitionRevision, isAuthTransitionBlocked, subscribeAuthTransition } from '@/utils/authTransition';
 import { QUESTS_LIST_GC_TIME, QUESTS_LIST_STALE_TIME } from '@/hooks/questsListCachePolicy';
 import { questsListQueryOptions } from '@/hooks/questsListQuery';
 import { useQuestBundleQuery } from '@/hooks/questBundleQuery';
@@ -38,6 +40,10 @@ import {
     dropEndedQuestProgressRuns,
     enqueueQuestProgress,
     pushQuestProgressSnapshot,
+    pauseQuestProgressForUpgrade,
+    questProgressUpgradeRequired,
+    questProgressUpgradeRequirement,
+    subscribeQuestProgressUpgrade,
     settleQuestProgressDeletions,
     subscribeQuestProgressWrites,
     syncCatalogCompletion,
@@ -48,6 +54,7 @@ import type { QuestMeta, FrontendQuestBundle } from '@/utils/questAdapters';
 import { useQuestDiscovery } from '@/components/quests/runtime/QuestDiscoveryContext';
 import { classifyQuestLoadFailure, type QuestLoadFailure } from '@/utils/questAddressState';
 import { isUsableRouteSegment } from '@/utils/routePaths';
+import { recordQuestBundleDenial } from '@/services/offline/questBundleDenial';
 
 
 // Re-export types for backward compatibility
@@ -78,6 +85,10 @@ type PendingQuestProgressData = {
  */
 type PendingQuestProgress = {
     questId: string;
+    ownerId: string | null;
+    publicationRevision: number;
+    generation: object;
+    startedProgressId: number | null;
     data: PendingQuestProgressData;
 };
 
@@ -203,7 +214,8 @@ export function useQuestBundle(questId: string | undefined, routeLocale?: string
     // первый кадр уже нёс бы данные. Первый web-кадр держится «загрузкой»
     // явно; после гидратации и на native тёплый кэш отдаёт бандл сразу.
     const hydrationReady = useHydrationReady();
-    const cityId = data?.city?.id;
+    const authoritativeDenial = isAuthoritativeQuestBundleDenial(error);
+    const cityId = authoritativeDenial ? undefined : data?.city?.id;
     const { data: classification, isPending: classificationPending, isError: classificationFailed } = useQuery({
         queryKey: queryKeys.questCityClassification(cityId, locale),
         queryFn: async () => (await fetchQuestsByCity(cityId!, locale)).map((meta) => {
@@ -220,11 +232,11 @@ export function useQuestBundle(questId: string | undefined, routeLocale?: string
     // City notes can prefill the same raw query without persisting it. Opening
     // the route is what adds that quest to the offline catalog.
     useEffect(() => {
-        if (questId && data) void writeCachedQuestBundle(questId, data);
-    }, [questId, data]);
+        if (questId && data && !authoritativeDenial) void writeCachedQuestBundle(questId, data);
+    }, [questId, data, authoritativeDenial]);
 
     const bundle = useMemo(() => {
-        if (!data || !questId) return null;
+        if (!data || !questId || authoritativeDenial) return null;
         const adapted = adaptBundle(data);
         const meta = classification?.find((item) => item.questId === questId);
         adapted.tags = data.tags !== undefined
@@ -235,10 +247,14 @@ export function useQuestBundle(questId: string | undefined, routeLocale?: string
         adapted.difficulty = meta?.difficulty;
         adapted.summaryMetaLoading = Boolean(cityId && classificationPending && !classificationFailed);
         return adapted;
-    }, [data, questId, classification, classificationPending, classificationFailed, cityId]);
+    }, [data, questId, classification, classificationPending, classificationFailed, cityId, authoritativeDenial]);
 
     return {
         bundle,
+        authoritativeDenial,
+        // An authoritative 426 hides stale content but still identifies the
+        // public local storage namespace so the exact owner's draft can flush.
+        upgradeDraftStorageBase: data?.storage_key ?? (error instanceof QuestClientUpgradeRequiredError ? error.draftStorageBase : undefined),
         // `isFetching && !data` — это повтор после ошибки: у запроса в статусе
         // error `isPending` уже false, и без этого слагаемого кнопка «Повторить»
         // на ErrorState до 60 с (LONG_TIMEOUT × 2 попытки) не давала бы никакой
@@ -295,21 +311,27 @@ export function useQuestProgressSync(questId: string | undefined, isAuthenticate
     const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const retryAttemptRef = useRef(0);
-    const inFlightRef = useRef(false);
+    const inFlightRef = useRef<PendingQuestProgress | null>(null);
     const flushQueuedRef = useRef(false);
     const mountedRef = useRef(true);
     const pendingDataRef = useRef<PendingQuestProgress | null>(null);
-    // Владелец отложенного снапшота. Берётся, пока сессия жива: к моменту ухода
-    // с квеста токена может уже не быть (#1921), а очереди нужно знать, в чьё
-    // прохождение отправлять — чужому аккаунту отдавать нельзя (#1456).
-    const progressOwnerIdRef = useRef<string | null>(null);
-    // Ref пуст, пока в этом маунте не было сохранений: экран могли открыть
-    // холодным и сразу нажать «Начать заново». Тогда владельца знает стор —
-    // без этого отката запись осталась бы на диске и воскресила сброшенное.
-    const ownerIdForQueue = useCallback(
-        () => progressOwnerIdRef.current ?? useAuthStore.getState().userId ?? null,
-        [],
-    );
+    const ownerId = useAuthStore.getState().userId ?? null;
+    const authTransitionRevision = useSyncExternalStore(subscribeAuthTransition, getAuthTransitionRevision, getAuthTransitionRevision);
+    const publicationRevision = getAuthPublicationRevision();
+    const scope = useMemo(() => ({ questId, ownerId, publicationRevision }), [questId, ownerId, publicationRevision]);
+    const scopeRef = useRef(scope);
+    const ownerQuestKey = JSON.stringify([ownerId, questId]);
+    const sessionMatches = useCallback(() => scope.ownerId === (useAuthStore.getState().userId ?? null)
+        && scope.publicationRevision === getAuthPublicationRevision(), [scope]);
+    const scopeMatches = useCallback(() => scopeRef.current === scope && sessionMatches(), [scope, sessionMatches]);
+    const subscribeUpgrade = useCallback((listener: () => void) => subscribeQuestProgressUpgrade(ownerId, listener), [ownerId]);
+    const readUpgrade = useCallback(() => questProgressUpgradeRequired(ownerId), [ownerId]);
+    const progressUpgradeRequired = useSyncExternalStore(subscribeUpgrade, readUpgrade, readUpgrade);
+    useEffect(() => {
+        if (!questId || !progressUpgradeRequired || !scopeMatches()) return;
+        const requirement = questProgressUpgradeRequirement(ownerId);
+        if (requirement) void recordQuestBundleDenial(questId, new QuestClientUpgradeRequiredError(requirement), scopeMatches).catch(() => undefined);
+    }, [questId, ownerId, scopeMatches, progressUpgradeRequired]);
     // Сбросы по квестам за этот маунт. Флаш, стартовавший до «Сбросить», везёт
     // стёртое прохождение: его ответ не становится состоянием экрана, а снапшот
     // не возвращается ни в отложенные, ни в очередь на диске (#2043).
@@ -348,9 +370,15 @@ export function useQuestProgressSync(questId: string | undefined, isAuthenticate
     // `initialProgress` прошлого квеста, тот засевает им новый и возвращает
     // чужие ответы обратно на сервер (#1906). Ссылки и очередь чистит эффект
     // прощания ниже — ему нужны прежние значения.
-    const syncedQuestIdRef = useRef(questId);
-    if (syncedQuestIdRef.current !== questId) {
-        syncedQuestIdRef.current = questId;
+    if (scopeRef.current !== scope) {
+        scopeRef.current = scope;
+        // Clear only the screen state; the old pending snapshot keeps its own
+        // immutable owner and is handed off by the old scope's cleanup.
+        progressIdRef.current = null;
+        inFlightRef.current = null;
+        flushQueuedRef.current = false;
+        retryAttemptRef.current = 0;
+        setSyncing(false);
         setProgress(null);
         setProgressMissing(false);
         setProgressLoading(isAuthenticated && !!questId);
@@ -368,7 +396,7 @@ export function useQuestProgressSync(questId: string | undefined, isAuthenticate
     // открытие экрана прохождением не является (#1803). Пока игрок ничего не
     // сделал, `progressIdRef` остаётся пустым, и на сервере записи нет.
     useEffect(() => {
-        if (!questId || !isAuthenticated) {
+        if (!questId || !isAuthenticated || progressUpgradeRequired || isAuthTransitionBlocked()) {
             setProgressLoading(false);
             return;
         }
@@ -378,21 +406,21 @@ export function useQuestProgressSync(questId: string | undefined, isAuthenticate
         // Новое чтение — прежнее «строки нет» больше не подтверждено: оно могло
         // принадлежать прошлому аккаунту, и упавшее чтение его не продлевает (#2033).
         setProgressMissing(false);
-        const readOwnerId = useAuthStore.getState().userId ?? null;
-        const resetCountAtRead = resetCountsRef.current[questId] ?? 0;
+        const readOwnerId = scope.ownerId;
+        const resetCountAtRead = resetCountsRef.current[ownerQuestKey] ?? 0;
         const acceptedWritesAtRead = acceptedWritesRef.current;
         // «Сбросить» без сети ещё не дошло до сервера: строка там — стёртое
         // прохождение, и визард слил бы с ним новое. Пока удаление не
         // подтверждено, состояние сервера неизвестно — как при упавшем чтении (#2043).
         settleQuestProgressDeletions(questId, readOwnerId)
-            .then((settled) => (settled ? fetchQuestProgress(questId) : undefined))
+            .then((settled) => (settled && scopeMatches() && !isAuthTransitionBlocked() ? fetchQuestProgress(questId) : undefined))
             .then((data) => {
                 // Ответ на чтение, отправленное до «Сбросить», описывает стёртое
                 // прохождение: состояние экрана уже задал сам сброс (#2043).
-                const resetDuringRead = (resetCountsRef.current[questId] ?? 0) !== resetCountAtRead;
+                const resetDuringRead = (resetCountsRef.current[ownerQuestKey] ?? 0) !== resetCountAtRead;
                 // Строку, записанную во время чтения, экран уже принял — она новее (#2092).
                 const writtenDuringRead = acceptedWritesRef.current !== acceptedWritesAtRead;
-                if (!cancelled && data !== undefined && !resetDuringRead && !writtenDuringRead) {
+                if (!cancelled && scopeMatches() && data !== undefined && !resetDuringRead && !writtenDuringRead) {
                     // #1803: пустое чтение не должно затирать то, что уже создал
                     // параллельный флаш. Иначе `resetProgress` молча пропускает
                     // серверный DELETE (он выходит на пустом `progressIdRef`), и
@@ -416,14 +444,17 @@ export function useQuestProgressSync(questId: string | undefined, isAuthenticate
                 }
             })
             .catch((err) => {
-                console.warn('Could not load quest progress from server:', err);
+                if (pauseQuestProgressForUpgrade(readOwnerId, err, questId)) {
+                    return;
+                }
+                if (!cancelled && scopeMatches()) console.warn('Could not load quest progress from server:', err);
             })
             .finally(() => {
-                if (!cancelled) setProgressLoading(false);
+                if (!cancelled && scopeMatches()) setProgressLoading(false);
             });
 
         return () => { cancelled = true; };
-    }, [flushPendingNow, questId, isAuthenticated]);
+    }, [flushPendingNow, questId, isAuthenticated, scope, scopeMatches, ownerQuestKey, progressUpgradeRequired, authTransitionRevision]);
 
     // Строку записал другой писатель — миграция гостя после входа, доставка
     // очереди: экран узнаёт её без повторного маунта (#2092). Визард сливает её
@@ -431,18 +462,18 @@ export function useQuestProgressSync(questId: string | undefined, isAuthenticate
     // остаются. Ответ своего флаша разбирает `flushSync` — со сбросом в полёте.
     // Известный id отсекает `resetRowIdsRef`. Миграция без id — номер старта (#2098).
     useEffect(() => subscribeQuestProgressWrites((writtenQuestId, written, writeEpoch) => {
-        if (!mountedRef.current || inFlightRef.current || !isAuthenticatedRef.current) return;
+        if (!mountedRef.current || inFlightRef.current || !isAuthenticatedRef.current || !scopeMatches() || progressUpgradeRequired) return;
         if (writtenQuestId !== questIdRef.current) return;
-        if (written.id <= (resetRowIdsRef.current[writtenQuestId] ?? 0)) return;
+        if (written.id <= (resetRowIdsRef.current[ownerQuestKey] ?? 0)) return;
         if (
             typeof writeEpoch === 'number' &&
-            writeEpoch <= (resetWriteEpochRef.current[writtenQuestId] ?? 0)
+            writeEpoch <= (resetWriteEpochRef.current[ownerQuestKey] ?? 0)
         ) return;
         acceptedWritesRef.current += 1;
         progressIdRef.current = written.id;
         setProgress(written);
         setProgressMissing(false);
-    }), []);
+    }), [scopeMatches, ownerQuestKey, progressUpgradeRequired]);
 
     const clearRetryTimer = useCallback(() => {
         if (retryTimerRef.current) {
@@ -469,6 +500,7 @@ export function useQuestProgressSync(questId: string | undefined, isAuthenticate
     // только intro). Теперь падение запроса оставляет данные в очереди и
     // планирует ретрай с бэкоффом.
     const flushSync = useCallback(async () => {
+        if (!scopeMatches()) return;
         if (debounceTimerRef.current) {
             clearTimeout(debounceTimerRef.current);
             debounceTimerRef.current = null;
@@ -481,6 +513,14 @@ export function useQuestProgressSync(questId: string | undefined, isAuthenticate
         // если попал — он уходит только своему квесту, не этому (#1906).
         if (pending.questId !== questId) return;
         const data = pending.data;
+        const pendingOwnerId = pending.ownerId;
+        // The pending snapshot was captured before asynchronous delivery. Never
+        // rebind it to whichever owner saved the next snapshot.
+        if (pending.generation !== scope || !scopeMatches() || isAuthTransitionBlocked() || progressUpgradeRequired) {
+            if (pendingDataRef.current === pending) pendingDataRef.current = null;
+            if (pending.startedProgressId || hasQuestProgressStarted(data)) void enqueueQuestProgress(pending.questId, data, pendingOwnerId);
+            return;
+        }
         // Нет id и игрок ещё ничего не сделал — отправлять нечего, а создавать
         // строку под пустой снапшот нельзя (#1803).
         if (!progressIdRef.current && !hasQuestProgressStarted(data)) return;
@@ -492,27 +532,27 @@ export function useQuestProgressSync(questId: string | undefined, isAuthenticate
             return;
         }
 
-        inFlightRef.current = true;
+        inFlightRef.current = pending;
         setSyncing(true);
         let saved = false;
-        const resetCountAtStart = resetCountsRef.current[questId] ?? 0;
-        const resetSinceStart = () => (resetCountsRef.current[questId] ?? 0) !== resetCountAtStart;
+        const resetCountAtStart = resetCountsRef.current[ownerQuestKey] ?? 0;
+        const resetSinceStart = () => (resetCountsRef.current[ownerQuestKey] ?? 0) !== resetCountAtStart;
         try {
-            const updated = await pushQuestProgressSnapshot(questId, data);
+            const updated = await pushQuestProgressSnapshot(questId, data, pendingOwnerId);
             saved = true;
             // Строка стёртого прохождения экрану больше не принадлежит, а очередь
             // квеста теперь — нового прохождения.
             if (resetSinceStart()) return;
             // Снапшот доехал: запись очереди, которую покрывает ответ сервера,
             // больше не нужна. Непокрытая (упавшая миграция гостя, #2048) остаётся.
-            void dequeueDeliveredQuestProgress(questId, updated, ownerIdForQueue());
+            void dequeueDeliveredQuestProgress(questId, updated, pendingOwnerId);
             // Снимаем с очереди только то, что реально отправили: изменения,
             // сделанные во время запроса, остаются pending и уйдут своим флашем.
             if (pendingDataRef.current === pending) pendingDataRef.current = null;
-            retryAttemptRef.current = 0;
+            if (scopeMatches()) retryAttemptRef.current = 0;
             // Ответ мог прийти, когда игрок уже на другом квесте: ни id строки,
             // ни её содержимое текущему квесту не принадлежат (#1906).
-            if (questIdRef.current === questId) {
+            if (scopeMatches() && questIdRef.current === questId) {
                 progressIdRef.current = updated.id;
                 if (mountedRef.current) {
                     setProgress(updated);
@@ -526,15 +566,15 @@ export function useQuestProgressSync(questId: string | undefined, isAuthenticate
                 // Отложенное того же поколения — туда же; снапшот, собранный уже
                 // после сброса, остаётся и уйдёт своим флашем.
                 const queued = pendingDataRef.current;
-                if (queued && (queued === pending || queued.data.serverId === err.lineageId)) {
+                if (queued?.ownerId === pendingOwnerId && queued.questId === pending.questId && (queued === pending || queued.data.serverId === err.lineageId)) {
                     pendingDataRef.current = null;
                 }
-                void dequeueQuestProgress(questId, ownerIdForQueue(), err.lineageId);
-                retryAttemptRef.current = 0;
+                void dequeueQuestProgress(questId, pendingOwnerId, err.lineageId);
+                if (scopeMatches()) retryAttemptRef.current = 0;
                 // Экран переходит на то, что есть на сервере: визард по этому
                 // состоянию стирает копию закончившегося прохождения. После
                 // «Сбросить» здесь стирать уже нечего, а копию нового — нельзя.
-                if (questIdRef.current === questId && !resetSinceStart()) {
+                if (scopeMatches() && questIdRef.current === questId && !resetSinceStart()) {
                     progressIdRef.current = err.current?.id ?? null;
                     if (mountedRef.current) {
                         setProgress(err.current);
@@ -550,24 +590,34 @@ export function useQuestProgressSync(questId: string | undefined, isAuthenticate
                 // уже не отправится, а местом в очереди перекроет актуальный.
                 // Потерянным он не будет — локальная копия дольёт его при следующем
                 // открытии квеста (см. useQuestWizardProgress).
-                if (!pendingDataRef.current && questIdRef.current === questId) pendingDataRef.current = pending;
+                if (!pendingDataRef.current && scopeMatches()) pendingDataRef.current = pending;
                 // Ретрай живёт в памяти экрана и умирает вместе с приложением —
                 // поэтому снапшот сразу ложится в очередь на диске (#1922). Два
                 // планировщика тут намеренно: экранный дожимает, пока игрок ещё на
                 // квесте, дисковый переживает выгрузку. Дубля записи это не даёт —
                 // оба идут через `withQuestProgress`, и второму нечего добавить.
-                void enqueueQuestProgress(questId, data, ownerIdForQueue());
+                void enqueueQuestProgress(questId, data, pendingOwnerId);
             }
-            devWarn('Could not save quest progress to server, will retry:', err);
-            if (questIdRef.current === questId) scheduleRetry();
+            if (pauseQuestProgressForUpgrade(pendingOwnerId, err, questId)) {
+                return;
+            }
+            if (scopeMatches()) {
+                devWarn('Could not save quest progress to server, will retry:', err);
+                scheduleRetry();
+            }
         } finally {
-            inFlightRef.current = false;
-            if (mountedRef.current) setSyncing(false);
-            const shouldFlushAgain = saved && flushQueuedRef.current && !!pendingDataRef.current;
-            flushQueuedRef.current = false;
-            if (shouldFlushAgain) void flushSyncRef.current?.();
+            // The old A completion must not clear B's spinner, retry or in-flight marker.
+            if (inFlightRef.current === pending) {
+                inFlightRef.current = null;
+                if (scopeMatches()) {
+                    if (mountedRef.current) setSyncing(false);
+                    const shouldFlushAgain = saved && flushQueuedRef.current && !!pendingDataRef.current;
+                    flushQueuedRef.current = false;
+                    if (shouldFlushAgain) void flushSyncRef.current?.();
+                }
+            }
         }
-    }, [clearRetryTimer, ownerIdForQueue, questId, scheduleRetry]);
+    }, [clearRetryTimer, scope, scopeMatches, questId, ownerQuestKey, scheduleRetry, progressUpgradeRequired]);
     flushSyncRef.current = flushSync;
 
     // Возврат в приложение и восстановление сети — сразу дожимаем отложенный
@@ -608,44 +658,39 @@ export function useQuestProgressSync(questId: string | undefined, isAuthenticate
             retryAttemptRef.current = 0;
             flushQueuedRef.current = false;
             const pending = pendingDataRef.current;
-            const startedProgressId = progressIdRef.current;
+            if (!pending || pending.generation !== scope) return;
+            const startedProgressId = pending.startedProgressId;
             pendingDataRef.current = null;
-            progressIdRef.current = null;
-            if (!pending) return;
             if (!startedProgressId && !hasQuestProgressStarted(pending.data)) return;
-            // Живая сессия — стор, не только проп: экран мог передать
-            // `isFocused && isAuthenticated`, и уход выглядел как выход (#1973).
-            // Без логина (#1921) или без сети — только очередь (#1922).
-            const sessionAlive =
-                isAuthenticatedRef.current || Boolean(useAuthStore.getState().isAuthenticated);
-            if (!sessionAlive || !isConnectedRef.current) {
-                void enqueueQuestProgress(pending.questId, pending.data, ownerIdForQueue());
+            const sessionAlive = sessionMatches() && !isAuthTransitionBlocked()
+                && (isAuthenticatedRef.current || Boolean(useAuthStore.getState().isAuthenticated));
+            // An old generation (including A→B→A) can persist locally for A,
+            // but must never initiate a new transport with the current credentials.
+            if (!sessionAlive || !isConnectedRef.current || progressUpgradeRequired || (inFlightRef.current && !startedProgressId)) {
+                void enqueueQuestProgress(pending.questId, pending.data, pending.ownerId);
                 return;
             }
-            // Флаш в полёте, а строки ещё нет: дубль ушёл бы вторым параллельным
-            // POST и создал ВТОРОЕ прохождение (#1905). Когда строка уже есть,
-            // повторный флаш безопасен — он идёт через GET и слияние.
-            if (inFlightRef.current && !startedProgressId) {
-                void enqueueQuestProgress(pending.questId, pending.data, ownerIdForQueue());
-                return;
-            }
-            // Одна попытка отправки, и очередь на диске — если она не прошла.
-            void deliverOrEnqueueQuestProgress(pending.questId, pending.data, ownerIdForQueue());
+            void deliverOrEnqueueQuestProgress(pending.questId, pending.data, pending.ownerId);
         };
-        // `ownerIdForQueue` стабилен (useCallback без зависимостей) и эффект
-        // прощания не перезапускает: он обязан срабатывать только на смене квеста.
-    }, [ownerIdForQueue, questId]);
+    }, [scope, sessionMatches, progressUpgradeRequired]);
 
     // Сохранение прогресса на сервер (с дебаунсом 2 сек)
     const saveProgress = useCallback((data: PendingQuestProgressData) => {
-        if (!isAuthenticated || !questId) return;
+        if (!isAuthenticated || !questId || !scopeMatches() || progressUpgradeRequired) return;
 
         // Ставим в очередь даже до получения progress id: если чтение прогресса
         // ещё в полёте, ответ игрока не должен пропасть — флаш уйдёт, как только
         // id появится (см. загрузку прогресса выше). Вместе со снапшотом кладём
         // его квест: отправить его другому нельзя (#1906).
-        pendingDataRef.current = { questId, data };
-        progressOwnerIdRef.current = useAuthStore.getState().userId ?? progressOwnerIdRef.current;
+        const previous = pendingDataRef.current;
+        if (previous && previous.generation !== scope && (previous.startedProgressId || hasQuestProgressStarted(previous.data))) {
+            void enqueueQuestProgress(previous.questId, previous.data, previous.ownerId);
+        }
+        pendingDataRef.current = { questId, ownerId: scope.ownerId, publicationRevision: scope.publicationRevision, generation: scope, startedProgressId: progressIdRef.current, data: {
+            ...data, answers: { ...data.answers }, attempts: { ...data.attempts }, hints: { ...data.hints },
+            skipped: data.skipped ? { ...data.skipped } : undefined,
+            answeredAt: data.answeredAt ? { ...data.answeredAt } : undefined,
+        } };
         // Пока прохождение не начато, ждём первого действия: строка на сервере
         // создаётся первым же значимым снапшотом, а не открытием экрана (#1803).
         if (!progressIdRef.current && !hasQuestProgressStarted(data)) return;
@@ -654,13 +699,14 @@ export function useQuestProgressSync(questId: string | undefined, isAuthenticate
         debounceTimerRef.current = setTimeout(() => {
             flushSync();
         }, PROGRESS_SYNC_DEBOUNCE_MS);
-    }, [isAuthenticated, flushSync, questId]);
+    }, [isAuthenticated, flushSync, questId, scope, scopeMatches, progressUpgradeRequired]);
 
     // Сброс прогресса. `runServerId` — поколение копии, которую стёр визард:
     // экран, открытый без сети, свою строку не прочитал и знает её только от
     // визарда. `true` — сервер удаление ещё не подтвердил, и намерение ждёт
     // сети в очереди (#2043).
     const resetProgress = useCallback(async (runServerId = 0): Promise<boolean> => {
+        if (!scopeMatches() || progressUpgradeRequired) return true;
         if (debounceTimerRef.current) {
             clearTimeout(debounceTimerRef.current);
             debounceTimerRef.current = null;
@@ -668,27 +714,31 @@ export function useQuestProgressSync(questId: string | undefined, isAuthenticate
         clearRetryTimer();
         retryAttemptRef.current = 0;
         flushQueuedRef.current = false;
+        const pending = pendingDataRef.current;
+        if (pending && pending.generation !== scope && (pending.startedProgressId || hasQuestProgressStarted(pending.data))) {
+            void enqueueQuestProgress(pending.questId, pending.data, pending.ownerId);
+        }
         pendingDataRef.current = null;
-        if (questId) resetCountsRef.current[questId] = (resetCountsRef.current[questId] ?? 0) + 1;
+        if (questId) resetCountsRef.current[ownerQuestKey] = (resetCountsRef.current[ownerQuestKey] ?? 0) + 1;
         // Очередь на диске переживает экран, поэтому «Начать заново» обязано
         // снять запись и с неё: иначе удалённое прохождение воскресло бы при
         // следующем пробуждении очереди.
-        void dequeueQuestProgress(questId ?? '', ownerIdForQueue());
+        void dequeueQuestProgress(questId ?? '', scope.ownerId);
 
         const progressId = progressIdRef.current ?? (runServerId > 0 ? runServerId : null);
         // Удалять нечего, но миграция уже в пути и позже принесёт строку.
         // Её номер не id: запись, начатая не позже этого сброса, отбрасывается (#2098).
         if (questId && !progressId) {
-            resetWriteEpochRef.current[questId] = Math.max(
-                resetWriteEpochRef.current[questId] ?? 0,
+            resetWriteEpochRef.current[ownerQuestKey] = Math.max(
+                resetWriteEpochRef.current[ownerQuestKey] ?? 0,
                 currentQuestProgressWriteEpoch(),
             );
         }
         if (!isAuthenticated || !questId || !progressId) return false;
-        resetRowIdsRef.current[questId] = Math.max(resetRowIdsRef.current[questId] ?? 0, progressId);
+        resetRowIdsRef.current[ownerQuestKey] = Math.max(resetRowIdsRef.current[ownerQuestKey] ?? 0, progressId);
         // Строку удаляет тот, чья сессия сейчас: владелец последнего сейва этого
         // маунта мог уже выйти, и в чужой сессии намерение не ушло бы никогда.
-        const ownerId = useAuthStore.getState().userId ?? null;
+        const ownerId = scope.ownerId;
         // Строка сброшенного прохождения больше не прохождение игрока, дошёл
         // DELETE или нет: ни флаш, ни визард её не получают (#2043).
         progressIdRef.current = null;
@@ -697,9 +747,9 @@ export function useQuestProgressSync(questId: string | undefined, isAuthenticate
         const deleted = await deleteOrEnqueueQuestProgress(questId, progressId, ownerId);
         // DELETE мог дойти, когда игрок уже на другом квесте: «строки нет»
         // о нём неправда, и визард стёр бы копию живого прохождения (#1906, #2033).
-        if (deleted && questIdRef.current === questId) setProgressMissing(true);
+        if (deleted && scopeMatches() && questIdRef.current === questId) setProgressMissing(true);
         return !deleted;
-    }, [clearRetryTimer, isAuthenticated, ownerIdForQueue, questId]);
+    }, [clearRetryTimer, isAuthenticated, scope, scopeMatches, questId, ownerQuestKey, progressUpgradeRequired]);
 
-    return { progress, progressLoading, progressMissing, syncing, saveProgress, resetProgress };
+    return { progress, progressLoading, progressMissing, syncing, saveProgress, resetProgress, progressUpgradeRequired };
 }

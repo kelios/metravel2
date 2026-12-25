@@ -58,6 +58,8 @@ export interface RightColumnProps {
   listAfterContent?: React.ReactNode
   search: string
   setSearch: (value: string) => void
+  onSearchSubmit?: (value: string) => void
+  shortSearchDraft?: boolean
   onClearAll?: () => void
   activeConditionChips?: Array<{
     key: string
@@ -146,6 +148,8 @@ const RightColumn: React.FC<RightColumnProps> = (
      listAfterContent,
      search,
      setSearch,
+     onSearchSubmit,
+     shortSearchDraft,
      onClearAll,
      activeConditionChips = [],
      topContent,
@@ -802,6 +806,8 @@ const RightColumn: React.FC<RightColumnProps> = (
           <StickySearchBar
             search={search}
             onSearchChange={setSearch}
+            onSearchSubmit={onSearchSubmit}
+            shortSearchDraft={shortSearchDraft}
             flush={Platform.OS === 'web'}
             compactMode={isWeb ? isCompactToolbar : undefined}
             onFiltersPress={onFiltersPress}

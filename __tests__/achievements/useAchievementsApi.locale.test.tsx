@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import i18n from '@/i18n/instance'
 import { SUPPORTED_LOCALES, type SupportedLocale } from '@/i18n/config'
 import { queryKeys } from '@/api/queryKeys'
+import { scopeAchievementQueryKey } from '@/hooks/useAchievementOwnerScope'
 import { dropQueryCacheForIdentityChange } from '@/api/identityQueryCache'
 import { useAuthStore } from '@/stores/authStore'
 import {
@@ -24,8 +25,13 @@ jest.mock('@/api/achievements', () => ({
 }))
 jest.mock('@/stores/authStore', () => ({
   useAuthStore: jest.requireActual('zustand').create(() => ({ isAuthenticated: true, userId: 'owner-A', authReady: true })),
+  getAuthSessionGeneration: () => 1,
 }))
 
+jest.mock('@/utils/authTokenStore', () => ({ getSessionWriteMark: () => 1, subscribeSessionWriteMark: () => () => {} }))
+jest.mock('@/utils/authTransition', () => ({ getAuthTransitionRevision: () => 1, subscribeAuthTransition: () => () => {}, isAuthTransitionBlocked: () => false, authTransitionAbort: () => Object.assign(new Error('retired'), {name:'AbortError'}) }))
+const ownKey = (owner: string, locale: SupportedLocale) => scopeAchievementQueryKey(queryKeys.achievementsMe(owner, locale), JSON.stringify([owner,1,1,1]),0)
+const rareKey = (owner: string, locale: SupportedLocale) => scopeAchievementQueryKey(queryKeys.achievementsRareMe(owner, locale), JSON.stringify([owner,1,1,1]),0)
 const catalog = (locale: SupportedLocale) => [{ ...MOCK_BADGES[0], description: `description-${locale}` }]
 const mine = (locale: SupportedLocale): MyAchievements => ({
   ...MOCK_MY_ACHIEVEMENTS,
@@ -72,10 +78,10 @@ it.each(SUPPORTED_LOCALES)('captures the applied %s locale in every query and re
   expect(result.current.catalog.data).toEqual(catalog(locale))
   expect(result.current.user.data).toEqual(publicData(locale))
   expect(fetchBadgeCatalog).toHaveBeenCalledWith(locale)
-  expect(fetchMyAchievements).toHaveBeenCalledWith(locale)
+  expect(fetchMyAchievements).toHaveBeenCalledWith(locale, expect.objectContaining({ owner:'owner-A', beforeFetch:expect.any(Function) }))
   expect(fetchUserAchievements).toHaveBeenCalledWith(104, locale, { authenticated: true })
   expect(client.getQueryData(queryKeys.achievementsBadges(locale))).toEqual(catalog(locale))
-  expect(client.getQueryData(queryKeys.achievementsMe('owner-A', locale))).toEqual(mine(locale))
+  expect(client.getQueryData(ownKey('owner-A', locale))).toEqual(mine(locale))
   expect(client.getQueryData(queryKeys.achievementsUser(104, 'owner-A', locale))).toEqual(publicData(locale))
 })
 
@@ -89,7 +95,7 @@ it('keeps warm RU → delayed PL → EN → RU responses in their own locale ent
   const { result } = await renderHook(useAllReads, { wrapper })
   await waitFor(() => expect(result.current.user.data).toEqual(publicData('ru')))
   await switchLocale('pl')
-  await waitFor(() => expect(fetchMyAchievements).toHaveBeenCalledWith('pl'))
+  await waitFor(() => expect(fetchMyAchievements).toHaveBeenCalledWith('pl', expect.objectContaining({owner:'owner-A'})))
   expect(result.current.mine.data).toBeUndefined()
   await switchLocale('en')
   await waitFor(() => expect(result.current.user.data).toEqual(publicData('en')))
@@ -101,21 +107,21 @@ it('keeps warm RU → delayed PL → EN → RU responses in their own locale ent
   expect(result.current.catalog.data).toEqual(catalog('ru'))
   expect(result.current.mine.data).toEqual(mine('ru'))
   expect(result.current.user.data).toEqual(publicData('ru'))
-  expect(client.getQueryData(queryKeys.achievementsMe('owner-A', 'pl'))).toEqual(mine('pl'))
+  expect(client.getQueryData(ownKey('owner-A', 'pl'))).toBeUndefined()
   expect(fetchMyAchievements).toHaveBeenCalledTimes(3)
 })
 
 it('seeds rare awards only from the active locale and retains neutral rare prose', async () => {
   const ru = { ...mine('ru'), rareAwards: [{ ...MOCK_RARE_AWARDS[0], reason: 'RU source' }] }
   const pl = { ...mine('pl'), rareAwards: [{ ...MOCK_RARE_AWARDS[0], reason: 'server prose' }] }
-  client.setQueryData(queryKeys.achievementsMe('owner-A', 'ru'), ru)
-  client.setQueryData(queryKeys.achievementsMe('owner-A', 'pl'), pl)
+  client.setQueryData(ownKey('owner-A', 'ru'), ru)
+  client.setQueryData(ownKey('owner-A', 'pl'), pl)
   client.setQueryData(queryKeys.achievementsUser(104, 'owner-A', 'pl'), { ...publicData('pl'), rareAwards: pl.rareAwards })
   await switchLocale('pl')
   const { result } = await renderHook(() => ({ mine: useMyRareAwards(), user: useUserRareAwards(104) }), { wrapper })
   expect(result.current.mine.data).toEqual(pl.rareAwards)
   expect(result.current.user.data).toEqual(pl.rareAwards)
-  expect(client.getQueryData(queryKeys.achievementsRareMe('owner-A', 'pl'))).toEqual(pl.rareAwards)
+  expect(client.getQueryData(rareKey('owner-A', 'pl'))).toEqual(pl.rareAwards)
   expect(fetchMyRareAwards).not.toHaveBeenCalled()
   expect(fetchUserRareAwards).not.toHaveBeenCalled()
 })
@@ -123,9 +129,9 @@ it('seeds rare awards only from the active locale and retains neutral rare prose
 it('refreshes derived rare data after an invalidated consolidated response changes', async () => {
   const initialAwards = [MOCK_RARE_AWARDS[0]]
   const updatedAwards = [...initialAwards, MOCK_RARE_AWARDS[1]]
-  const ownKey = queryKeys.achievementsMe('owner-A', 'ru')
+  const ownCacheKey = ownKey('owner-A', 'ru')
   const userKey = queryKeys.achievementsUser(104, 'owner-A', 'ru')
-  client.setQueryData(ownKey, { ...mine('ru'), rareAwards: initialAwards })
+  client.setQueryData(ownCacheKey, { ...mine('ru'), rareAwards: initialAwards })
   client.setQueryData(userKey, { ...publicData('ru'), rareAwards: initialAwards })
   jest.mocked(fetchMyAchievements).mockResolvedValue({ ...mine('ru'), rareAwards: updatedAwards })
   jest.mocked(fetchUserAchievements).mockResolvedValue({ ...publicData('ru'), rareAwards: updatedAwards })
@@ -137,7 +143,7 @@ it('refreshes derived rare data after an invalidated consolidated response chang
   })
   await waitFor(() => expect(result.current.mine.data).toEqual(updatedAwards))
   expect(result.current.user.data).toEqual(updatedAwards)
-  expect(client.getQueryData(queryKeys.achievementsRareMe('owner-A', 'ru'))).toEqual(updatedAwards)
+  expect(client.getQueryData(rareKey('owner-A', 'ru'))).toEqual(updatedAwards)
   expect(client.getQueryData(queryKeys.achievementsRareUser(104, 'ru'))).toEqual(updatedAwards)
   expect(fetchMyRareAwards).not.toHaveBeenCalled()
   expect(fetchUserRareAwards).not.toHaveBeenCalled()
@@ -145,20 +151,20 @@ it('refreshes derived rare data after an invalidated consolidated response chang
 
 it('invalidates all warmed consolidated and rare locale copies after a rare grant, retaining other owners', async () => {
   for (const locale of SUPPORTED_LOCALES) {
-    client.setQueryData(queryKeys.achievementsMe('owner-A', locale), mine(locale))
-    client.setQueryData(queryKeys.achievementsRareMe('owner-A', locale), [])
+    client.setQueryData(ownKey('owner-A', locale), mine(locale))
+    client.setQueryData(rareKey('owner-A', locale), [])
     client.setQueryData(queryKeys.achievementsUser(104, 'owner-A', locale), publicData(locale))
     client.setQueryData(queryKeys.achievementsRareUser(104, locale), [])
-    client.setQueryData(queryKeys.achievementsMe('owner-B', locale), mine(locale))
+    client.setQueryData(ownKey('owner-B', locale), mine(locale))
     client.setQueryData(queryKeys.achievementsUser(999, 'owner-A', locale), publicData(locale))
   }
   const { result } = await renderHook(useGrantRareAward, { wrapper })
   await act(async () => { await result.current.mutateAsync({ userId: 104, awardSlug: 'rare', reason: 'reason' }) })
   for (const locale of SUPPORTED_LOCALES) {
-    for (const key of [queryKeys.achievementsMe('owner-A', locale), queryKeys.achievementsRareMe('owner-A', locale), queryKeys.achievementsUser(104, 'owner-A', locale), queryKeys.achievementsRareUser(104, locale)]) {
+    for (const key of [ownKey('owner-A', locale), rareKey('owner-A', locale), queryKeys.achievementsUser(104, 'owner-A', locale), queryKeys.achievementsRareUser(104, locale)]) {
       expect(client.getQueryState(key)?.isInvalidated).toBe(true)
     }
-    expect(client.getQueryState(queryKeys.achievementsMe('owner-B', locale))?.isInvalidated).toBe(false)
+    expect(client.getQueryState(ownKey('owner-B', locale))?.isInvalidated).toBe(false)
     expect(client.getQueryState(queryKeys.achievementsUser(999, 'owner-A', locale))?.isInvalidated).toBe(false)
   }
   expect(grantRareAward).toHaveBeenCalledTimes(1)
@@ -234,6 +240,6 @@ it('isolates delayed personal responses across logout and a different owner', as
   await waitFor(() => expect(result.current.data).toEqual(mine('en')))
   await act(async () => { old.resolve(mine('ru')) })
   expect(result.current.data).toEqual(mine('en'))
-  expect(client.getQueryData(queryKeys.achievementsMe('owner-A', 'ru'))).toBeUndefined()
-  expect(client.getQueryData(queryKeys.achievementsMe('owner-B', 'en'))).toEqual(mine('en'))
+  expect(client.getQueryData(ownKey('owner-A', 'ru'))).toBeUndefined()
+  expect(client.getQueryData(ownKey('owner-B', 'en'))).toEqual(mine('en'))
 })

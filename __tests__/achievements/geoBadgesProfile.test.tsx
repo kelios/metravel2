@@ -3,14 +3,21 @@ import type { MyAchievements } from '@/api/achievements'
 import { MOCK_BADGES, MOCK_RANK } from '@/api/achievementsMock'
 import AchievementsSection from '@/components/achievements/AchievementsSection'
 
-jest.mock('@/stores/authStore', () => ({
-  useAuthStore: (selector: (state: { isAuthenticated: boolean; userId: number; username: string }) => unknown) =>
-    selector({ isAuthenticated: true, userId: 7, username: 'Новичок' }),
-}))
+import { resetAuthStoreForTests, useAuthStore } from '@/stores/authStore'
+
+// The integrated award-sharing sheet now captures an actual committed account
+// lifetime even when mounted closed. Use the same synthetic auth-store
+// fixture as its own tests instead of a selector-only mock missing the store
+// subscription and session-generation contract.
+beforeEach(() => {
+  resetAuthStoreForTests()
+  useAuthStore.setState({ authReady: true, isAuthenticated: true, userId: '7', username: 'Новичок' })
+})
 
 let mockAchievements: MyAchievements | null = null
 
 jest.mock('@/hooks/useAchievementsApi', () => ({
+  useOwnPeerAchievements: () => ({ data: { peerReceived: [] } }),
   useMyAchievements: () => ({ data: mockAchievements, isFetching: false, isError: false }),
   useUserAchievements: () => ({ data: { peerReceived: [] } }),
 }))

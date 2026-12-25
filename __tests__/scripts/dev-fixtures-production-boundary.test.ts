@@ -74,7 +74,7 @@ describe('production APIs with forbidden fixtures', () => {
     jest.doMock('@/api/gamificationMock', () => require(STUB))
     jest.doMock('@/api/achievementsMock', () => require(STUB))
     jest.doMock('@/api/client', () => ({
-      apiClient: { get: jest.fn(async () => []), getPublicCatalog: jest.fn(async () => []) },
+      apiClient: { get: jest.fn(async () => []), getPublicCatalog: jest.fn(async () => []), request: jest.fn(async () => []) },
       ApiError: class ApiError extends Error {
         constructor(readonly status: number, message: string) { super(message) }
       },
@@ -95,19 +95,45 @@ describe('production APIs with forbidden fixtures', () => {
     jest.resetModules()
   })
 
+  const verifiedOwnerFixture = () => ({ owner: '7', beforeFetch: jest.fn(), confirmPrimary: jest.fn() })
+  const consumerTransport = (module: string, apiClient: any) =>
+    module === '@/api/publicTrips' ? apiClient.getPublicCatalog
+      : module === '@/api/gamification' ? apiClient.request : apiClient.get
+
   it.each(consumers)('%s loads and fetches real data without touching fixtures', async (module, fetch) => {
-    await expect(require(module)[fetch]()).resolves.toEqual([])
+    const ownerScope = verifiedOwnerFixture()
+    const privateRead = module === '@/api/gamification'
+    await expect(require(module)[fetch](...(privateRead ? [ownerScope] : []))).resolves.toEqual([])
     const { apiClient } = require('@/api/client')
-    const transport = module === '@/api/publicTrips' ? apiClient.getPublicCatalog : apiClient.get
+    const transport = consumerTransport(module, apiClient)
     expect(transport).toHaveBeenCalled()
+    if (privateRead) {
+      expect(transport).toHaveBeenCalledWith('/achievements/place-badges/me/', {
+        method: 'GET', headers: { 'X-MeTravel-Expected-Owner': '7' },
+        beforeFetch: ownerScope.beforeFetch, scopedMutation: true,
+      })
+      expect(ownerScope.beforeFetch).toHaveBeenCalledTimes(2)
+      expect(ownerScope.confirmPrimary).toHaveBeenCalledTimes(1)
+    }
   })
 
   it.each(consumers)('%s propagates missing endpoints instead of serving fixtures', async (module, fetch) => {
     const { apiClient, ApiError } = require('@/api/client')
     const error = new ApiError(404, 'missing endpoint')
-    const transport = module === '@/api/publicTrips' ? apiClient.getPublicCatalog : apiClient.get
+    const ownerScope = verifiedOwnerFixture()
+    const privateRead = module === '@/api/gamification'
+    const transport = consumerTransport(module, apiClient)
     transport.mockRejectedValueOnce(error)
-    await expect(require(module)[fetch]()).rejects.toBe(error)
+    await expect(require(module)[fetch](...(privateRead ? [ownerScope] : []))).rejects.toBe(error)
+    expect(transport).toHaveBeenCalled()
+    if (privateRead) {
+      expect(transport).toHaveBeenCalledWith('/achievements/place-badges/me/', {
+        method: 'GET', headers: { 'X-MeTravel-Expected-Owner': '7' },
+        beforeFetch: ownerScope.beforeFetch, scopedMutation: true,
+      })
+      expect(ownerScope.beforeFetch).toHaveBeenCalledTimes(2)
+      expect(ownerScope.confirmPrimary).not.toHaveBeenCalled()
+    }
   })
 
   it.each(consumers)('%s still rejects a requested mock flag in production', (module, _fetch, flag) => {

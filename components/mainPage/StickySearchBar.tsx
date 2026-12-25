@@ -34,6 +34,8 @@ import { webTitleRef } from '@/utils/webProps';
 interface StickySearchBarProps {
   search: string;
   onSearchChange: (value: string) => void;
+  onSearchSubmit?: (value: string) => void;
+  shortSearchDraft?: boolean;
   onFiltersPress?: () => void;
   compactMode?: boolean;
   compactResultsBelow?: boolean;
@@ -64,6 +66,8 @@ interface StickySearchBarProps {
 function StickySearchBar({
   search,
   onSearchChange,
+  onSearchSubmit,
+  shortSearchDraft,
   onFiltersPress,
   compactMode,
   compactResultsBelow = false,
@@ -111,12 +115,12 @@ function StickySearchBar({
 
   const applyHistoryQuery = useCallback(
     (query: string) => {
-      onSearchChange(query);
+      (onSearchSubmit ?? onSearchChange)(query);
       void addQuery(query);
       inputRef.current?.blur();
       setIsFocused(false);
     },
-    [addQuery, onSearchChange],
+    [addQuery, onSearchChange, onSearchSubmit],
   );
 
   const runHistoryActionOnPress = useCallback((action: () => void) => {
@@ -297,7 +301,7 @@ function StickySearchBar({
               commitToHistory();
               setIsFocused(false);
             }}
-            onSubmitEditing={commitToHistory}
+            onSubmitEditing={() => { commitToHistory(); onSearchSubmit?.(search); }}
             placeholder={placeholder}
             placeholderTextColor={colors.textMuted}
             style={[styles.input, isMobile && styles.inputMobile]}
@@ -430,6 +434,9 @@ function StickySearchBar({
           )}
         </View>
       </View>
+      {shortSearchDraft ? <Text style={styles.mobileSummaryText} accessibilityLiveRegion="polite" testID="site-search-short-draft">
+        {i18nT('travel:components.travel.LocationSearchInput.vvedite_minimum_3_simvola_dlya_poiska_acf04c20')}
+      </Text> : null}
       {showMobileSummary ? (
         <View style={[styles.mobileSummaryRow, compactResultsBelow && styles.shortMobileSummaryRow]}>
           {showPendingState ? (

@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Platform } from 'react-native';
 import { TransitionPersistQueryClientProvider } from '@/components/layout/TransitionPersistQueryClientProvider';
 import { AuthProvider } from '@/context/AuthContext';
-import { AuthContext, createAuthFallbackValue } from '@/context/authContextBase';
+import { AUTH_PROVIDER_PRESENT, AuthContext } from '@/context/authContextBase';
 import { FavoritesContext, createFavoritesFallbackValue } from '@/context/FavoritesContext';
 import { FavoritesProvider } from '@/context/FavoritesProvider';
 import ThemedPaperProvider from '@/components/ui/ThemedPaperProvider';
@@ -56,7 +56,6 @@ export default function AppProviders({
     Platform.OS !== 'web' || (!deferAuthProvider && !deferFavoritesProvider)
   );
   const [deferredRuntimeActivationReason, setDeferredRuntimeActivationReason] = useState<'interaction' | 'fallback'>('fallback');
-  const fallbackAuth = useMemo(() => createAuthFallbackValue(), []);
   const fallbackFavorites = useMemo(() => createFavoritesFallbackValue(), []);
 
   const shouldLoadDeferredRuntime =
@@ -168,7 +167,7 @@ export default function AppProviders({
   const authContent = authProviderReady ? (
     <AuthProvider>{favoritesContent}</AuthProvider>
   ) : (
-    <AuthContext.Provider value={fallbackAuth}>{favoritesContent}</AuthContext.Provider>
+    <AuthContext.Provider value={AUTH_PROVIDER_PRESENT}>{favoritesContent}</AuthContext.Provider>
   );
 
   return (

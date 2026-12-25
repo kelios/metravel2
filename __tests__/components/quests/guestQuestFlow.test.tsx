@@ -251,7 +251,19 @@ describe('useGuestQuestFlow migration after login', () => {
       JSON.stringify([{ questId: 'krakow-dragon', ownerId: '169', progressId: 42, queuedAt: 1 }]),
     )
     __resetQuestProgressQueue()
-    mockDeleteProgress.mockRejectedValue(new Error('Network request failed'))
+    let activeDeletes = 0
+    let peakDeletes = 0
+    mockDeleteProgress.mockImplementation(async (_id: number, assertOwner: () => void) => {
+      activeDeletes += 1
+      peakDeletes = Math.max(peakDeletes, activeDeletes)
+      try {
+        assertOwner()
+        await Promise.resolve()
+        throw new Error('Network request failed')
+      } finally {
+        activeDeletes -= 1
+      }
+    })
     await saveGuestQuestProgress('krakow-dragon', {
       currentIndex: 1,
       unlockedIndex: 1,
@@ -271,10 +283,31 @@ describe('useGuestQuestFlow migration after login', () => {
         }),
       )
 
-      await waitFor(() => expect(mockDeleteProgress).toHaveBeenCalledWith(42))
+      // The migration attempts the pending reset, then hands the snapshot to
+      // the queue and immediately wakes it. The second failed attempt is not
+      // concurrent; the timed retry remains pending.
+      await waitFor(() => expect(mockDeleteProgress).toHaveBeenCalledTimes(2))
       await act(async () => {
         await new Promise((resolve) => setTimeout(resolve, 0))
       })
+      expect(peakDeletes).toBe(1)
+      expect(mockDeleteProgress.mock.calls).toEqual([
+        [42, expect.any(Function)],
+        [42, expect.any(Function)],
+      ])
+      const guards = mockDeleteProgress.mock.calls.map(([, guard]) => guard as () => void)
+      guards.forEach(guard => expect(guard).not.toThrow())
+      // Probe the actual captured callbacks without changing the mounted
+      // account or waking another guest migration.
+      const ownerRead = jest.spyOn(useAuthStore, 'getState').mockReturnValue({ ...useAuthStore.getState(), userId: '170' })
+      try {
+        guards.forEach(guard => expect(guard).toThrow('Authentication transition canceled request'))
+      } finally {
+        ownerRead.mockRestore()
+      }
+      expect(JSON.parse((await AsyncStorage.getItem(QUEST_PROGRESS_DELETIONS_KEY)) ?? '[]')).toEqual([
+        { questId: 'krakow-dragon', ownerId: '169', progressId: 42, queuedAt: 1 },
+      ])
 
       expect(mockReadOrCreateProgress).not.toHaveBeenCalled()
       expect(mockedApi.updateProgress).not.toHaveBeenCalled()
@@ -329,19 +362,34 @@ describe('useGuestQuestFlow migration after login', () => {
       // Сеть вернулась: `useQuestProgressQueueRuntime` будит очередь, экран квеста
       // при этом не перемонтируется.
       mockReadOrCreateProgress.mockResolvedValue({ id: 42, answers: {} } as never)
-      mockedApi.updateProgress.mockResolvedValue({ id: 42 } as never)
+      mockedApi.updateProgress.mockImplementation(async (_id, _data, assertOwner) => {
+        expect(assertOwner).toEqual(expect.any(Function))
+        assertOwner!()
+        return { id: 42 } as never
+      })
       await act(async () => {
         await flushQuestProgressQueue()
       })
 
+      expect(mockedApi.updateProgress).toHaveBeenCalledTimes(1)
       expect(mockedApi.updateProgress).toHaveBeenCalledWith(
         42,
         expect.objectContaining({ answers: { 'step-1': 'дракон' } }),
+        expect.any(Function),
       )
+      const guard = mockedApi.updateProgress.mock.calls[0][2]!
+      expect(guard).not.toThrow()
+      const ownerRead = jest.spyOn(useAuthStore, 'getState').mockReturnValue({ ...useAuthStore.getState(), userId: '170' })
+      try {
+        expect(guard).toThrow('Authentication transition canceled request')
+      } finally {
+        ownerRead.mockRestore()
+      }
       expect(await loadGuestQuestProgress('krakow-dragon')).toBeNull()
     } finally {
       __resetQuestProgressQueue()
       mockReadOrCreateProgress.mockReset()
+      mockedApi.updateProgress.mockReset()
       useAuthStore.setState({ isAuthenticated: authSnapshot.isAuthenticated, userId: authSnapshot.userId })
     }
   })

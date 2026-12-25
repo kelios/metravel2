@@ -44,3 +44,10 @@ it.each([['17', 17], [null, 60]])('reports Retry-After %s without retrying', asy
   await expect(checkQuestStepAnswer(42, 'ok')).rejects.toMatchObject({ status: 429, retryAfterSeconds: seconds })
   expect(request).toHaveBeenCalledTimes(1)
 })
+
+it('preserves the typed upgrade response instead of reporting a failed attempt', async () => {
+  request.mockRejectedValueOnce(new ApiError(426, 'update', { code: 'quest_client_upgrade_required', minimum_protocol: 2 }))
+  await expect(checkQuestStepAnswer(42, 'ok')).rejects.toMatchObject({ name: 'QuestClientUpgradeRequiredError', status: 426 })
+  request.mockRejectedValueOnce(new ApiError(426, 'other', { code: 'other' }))
+  await expect(checkQuestStepAnswer(42, 'ok')).rejects.toMatchObject({ name: 'QuestAnswerCheckError', status: 426 })
+})

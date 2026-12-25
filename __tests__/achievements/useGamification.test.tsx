@@ -31,10 +31,14 @@ const isAuthenticatedRef = { value: true }
 // отдавать `userId` — иначе ключ собрался бы с `undefined`, и набор проверял бы
 // не тот ключ, по которому ходит приложение.
 const OWNER = 'owner-1'
-jest.mock('@/stores/authStore', () => ({
-  useAuthStore: (selector: (s: { isAuthenticated: boolean; userId: string | null }) => unknown) =>
-    selector({ isAuthenticated: isAuthenticatedRef.value, userId: OWNER }),
-}))
+jest.mock('@/stores/authStore', () => {
+  const getState = () => ({isAuthenticated:isAuthenticatedRef.value,authReady:true,userId:isAuthenticatedRef.value?OWNER:null})
+  const useAuthStore = Object.assign((selector: (s: ReturnType<typeof getState>) => unknown) => selector(getState()), {getState,subscribe:()=>()=>{}})
+  return {useAuthStore,getAuthSessionGeneration:()=>1}
+})
+jest.mock('@/utils/authTokenStore', () => ({ getSessionWriteMark:()=>1,subscribeSessionWriteMark:()=>()=>{} }))
+jest.mock('@/utils/authTransition', () => ({ getAuthTransitionRevision:()=>1,subscribeAuthTransition:()=>()=>{},isAuthTransitionBlocked:()=>false,authTransitionAbort:()=>Object.assign(new Error('retired'),{name:'AbortError'}) }))
+
 
 import {
   useMyGamificationProgress,
@@ -61,9 +65,11 @@ import {
   type PlaceFirstBadge,
 } from '@/api/gamification'
 import { queryKeys } from '@/api/queryKeys'
+import { scopeAchievementQueryKey } from '@/hooks/useAchievementOwnerScope'
 import { trackPathChosen } from '@/utils/gamificationAnalytics'
 import { useMyAchievements, useUserAchievements } from '@/hooks/useAchievementsApi'
 
+const scoped = <T extends readonly unknown[]>(base:T) => scopeAchievementQueryKey(base, JSON.stringify([OWNER,1,1,1]),0)
 const mockFetchProgressMe = fetchMyGamificationProgress as jest.MockedFunction<
   typeof fetchMyGamificationProgress
 >
@@ -171,8 +177,8 @@ describe('#2697 localized consolidated reads seed neutral gamification caches', 
   const cases = [
     {
       label: 'own character', useHook: () => useMyCharacter(),
-      source: (locale: 'ru' | 'pl') => queryKeys.achievementsMe(OWNER, locale),
-      destination: () => queryKeys.gamificationCharacterMe(OWNER),
+      source: (locale: 'ru' | 'pl') => scoped(queryKeys.achievementsMe(OWNER, locale)),
+      destination: () => scoped(queryKeys.gamificationCharacterMe(OWNER)),
       expected: { id: 77, name: 'Active source' },
     },
     {
@@ -183,8 +189,8 @@ describe('#2697 localized consolidated reads seed neutral gamification caches', 
     },
     {
       label: 'own progression', useHook: () => useMyGamificationProgress(),
-      source: (locale: 'ru' | 'pl') => queryKeys.achievementsMe(OWNER, locale),
-      destination: () => queryKeys.gamificationProgressMe(OWNER),
+      source: (locale: 'ru' | 'pl') => scoped(queryKeys.achievementsMe(OWNER, locale)),
+      destination: () => scoped(queryKeys.gamificationProgressMe(OWNER)),
       expected: { lines: [expect.objectContaining({ name: 'Active source', current: 150 })] },
     },
     {
@@ -201,7 +207,7 @@ describe('#2697 localized consolidated reads seed neutral gamification caches', 
     const updatedAt = Date.now() - 1000
     queryClient.setQueryData(source('ru'), consolidated('Wrong Russian cache', 1), { updatedAt: updatedAt - 1000 })
     queryClient.setQueryData(source('pl'), active, { updatedAt })
-    mockMyAchievements.mockReturnValue({ data: active, isSuccess: true, isFetching: false })
+    mockMyAchievements.mockReturnValue({ data: active, isSuccess: true, isFetching: false, queryKey: scoped(queryKeys.achievementsMe(OWNER, 'pl')), dataUpdatedAt: updatedAt })
     mockUserAchievements.mockReturnValue({ data: active, isSuccess: true, isFetching: false })
 
     const { result } = await renderHook(useHook, { wrapper })
@@ -219,24 +225,24 @@ describe('#2697 localized consolidated reads seed neutral gamification caches', 
     mockLocaleRef.value = 'pl'
     const active = consolidated('Active source', 77)
     const updatedAt = Date.now() - 1000
-    queryClient.setQueryData(queryKeys.achievementsMe(OWNER, 'ru'), consolidated('Wrong Russian cache', 1))
-    queryClient.setQueryData(queryKeys.achievementsMe(OWNER, 'pl'), active, { updatedAt })
-    mockMyAchievements.mockReturnValue({ data: active, isSuccess: true, isFetching: false })
+    queryClient.setQueryData(scoped(queryKeys.achievementsMe(OWNER, 'ru')), consolidated('Wrong Russian cache', 1))
+    queryClient.setQueryData(scoped(queryKeys.achievementsMe(OWNER, 'pl')), active, { updatedAt })
+    mockMyAchievements.mockReturnValue({ data: active, isSuccess: true, isFetching: false, queryKey: scoped(queryKeys.achievementsMe(OWNER, 'pl')), dataUpdatedAt: updatedAt })
 
     const { rerender } = await renderHook(() => useSeedGamificationFromAchievements(), { wrapper })
 
-    expect(queryClient.getQueryData(queryKeys.gamificationCharacterMe(OWNER))).toMatchObject({ id: 77, name: 'Active source' })
-    expect(queryClient.getQueryState(queryKeys.gamificationCharacterMe(OWNER))?.dataUpdatedAt).toBe(updatedAt)
-    expect(queryClient.getQueryState(queryKeys.gamificationProgressMe(OWNER))?.dataUpdatedAt).toBe(updatedAt)
+    expect(queryClient.getQueryData(scoped(queryKeys.gamificationCharacterMe(OWNER)))).toMatchObject({ id: 77, name: 'Active source' })
+    expect(queryClient.getQueryState(scoped(queryKeys.gamificationCharacterMe(OWNER)))?.dataUpdatedAt).toBe(updatedAt)
+    expect(queryClient.getQueryState(scoped(queryKeys.gamificationProgressMe(OWNER)))?.dataUpdatedAt).toBe(updatedAt)
 
-    queryClient.setQueryData(queryKeys.gamificationCharacterMe(OWNER), character)
-    queryClient.setQueryData(queryKeys.gamificationProgressMe(OWNER), progress)
+    queryClient.setQueryData(scoped(queryKeys.gamificationCharacterMe(OWNER)), character)
+    queryClient.setQueryData(scoped(queryKeys.gamificationProgressMe(OWNER)), progress)
     mockLocaleRef.value = 'en'
-    mockMyAchievements.mockReturnValue({ data: consolidated('Other source', 88), isSuccess: true, isFetching: false })
+    mockMyAchievements.mockReturnValue({ data: consolidated('Other source', 88), isSuccess: true, isFetching: false, queryKey: scoped(queryKeys.achievementsMe(OWNER, 'en')), dataUpdatedAt: updatedAt })
     await rerender({})
 
-    expect(queryClient.getQueryData(queryKeys.gamificationCharacterMe(OWNER))).toEqual(character)
-    expect(queryClient.getQueryData(queryKeys.gamificationProgressMe(OWNER))).toEqual(progress)
+    expect(queryClient.getQueryData(scoped(queryKeys.gamificationCharacterMe(OWNER)))).toEqual(character)
+    expect(queryClient.getQueryData(scoped(queryKeys.gamificationProgressMe(OWNER)))).toEqual(progress)
   })
 
   it.each(['own', 'public'] as const)('keeps %s place-first author status and its neutral cache on locale change', async (scope) => {
@@ -261,7 +267,7 @@ describe('#2697 localized consolidated reads seed neutral gamification caches', 
     expect(result.current.data?.[0].authorStatus).toBe('Первооткрыватель')
     expect(fetchBadges).toHaveBeenCalledTimes(1)
     expect(queryClient.getQueryData(scope === 'own'
-      ? queryKeys.gamificationPlaceBadgesMe(OWNER)
+      ? scoped(queryKeys.gamificationPlaceBadgesMe(OWNER))
       : queryKeys.gamificationPlaceBadgesUser(77))).toEqual(badges)
   })
 })
@@ -371,7 +377,7 @@ describe('useChooseCharacterPath', () => {
 
     expect(mockChoosePath.mock.calls[0][0]).toEqual({ pathSlug: 'fox' })
     const cached = queryClient.getQueryData<CharacterState>(
-      queryKeys.gamificationCharacterMe(OWNER),
+      scoped(queryKeys.gamificationCharacterMe(OWNER)),
     )
     expect(cached?.pathSlug).toBe('fox')
     expect(cached?.pendingChoice).toBe(false)
@@ -396,7 +402,7 @@ describe('useChooseCharacterPath', () => {
 
     await waitFor(() => expect(result.current.isError).toBe(true))
     expect(
-      queryClient.getQueryData(queryKeys.gamificationCharacterMe(OWNER)),
+      queryClient.getQueryData(scoped(queryKeys.gamificationCharacterMe(OWNER))),
     ).toBeUndefined()
     expect(trackPathChosen).not.toHaveBeenCalled()
   })

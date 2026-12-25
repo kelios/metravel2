@@ -3,7 +3,7 @@ import { readRetryTwice } from '@/utils/queryRetryPolicy';
 // React Query хуки геймификации-2 (Sprint 10). Серверный стейт — только через
 // React Query. Мутация выбора пути инвалидирует состояние персонажа и шлёт аналитику.
 
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import {
@@ -23,9 +23,9 @@ import {
 } from '@/api/gamification';
 
 import { queryKeys } from '@/api/queryKeys';
-import { useAuthStore } from '@/stores/authStore';
 import { useQueryOwner } from '@/hooks/useQueryOwner';
 import { useLocaleRevision } from '@/i18n/useLocaleRevision';
+import { canUseAchievementQuery, scopedAchievementData, useAchievementOwnerScope, type AchievementOwnerScope } from '@/hooks/useAchievementOwnerScope';
 import { trackPathChosen } from '@/utils/gamificationAnalytics';
 import {
   useMyAchievements,
@@ -41,15 +41,18 @@ const hasId = (userId: string | number | null | undefined): boolean =>
 // ── Бейджи первооткрывателя места ───────────────────────────────────────────
 
 export function useMyPlaceFirstBadges(options: { enabled?: boolean } = {}) {
-  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
-  const owner = useQueryOwner();
-  return useQuery<PlaceFirstBadge[]>({
-    queryKey: queryKeys.gamificationPlaceBadgesMe(owner),
-    queryFn: fetchMyPlaceFirstBadges,
-    enabled: isAuthenticated && (options.enabled ?? true),
+  const authority = useAchievementOwnerScope();
+  const client = useQueryClient();
+  const queryKey = authority.key(queryKeys.gamificationPlaceBadgesMe(authority.owner));
+  const query = useQuery<PlaceFirstBadge[]>({
+    queryKey,
+    queryFn: ({ signal }) => authority.run(scope => fetchMyPlaceFirstBadges(scope), { signal }),
+    enabled: authority.valid && !authority.denied && (options.enabled ?? true),
     staleTime: STALE_TIME,
     retry: readRetryTwice,
   });
+  return { ...query, data: scopedAchievementData(authority, query), scopeId: authority.scopeId, isCurrentScope: () => canUseAchievementQuery(authority, client, queryKey),
+    isError: authority.valid && (authority.denied || query.isError) };
 }
 
 export function useUserPlaceFirstBadges(userId: string | number | null | undefined) {
@@ -65,40 +68,25 @@ export function useUserPlaceFirstBadges(userId: string | number | null | undefin
 // ── Линейки прогрессии / типы активности ────────────────────────────────────
 
 export function useMyGamificationProgress() {
-  const locale = useLocaleRevision();
-  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
-  const owner = useQueryOwner();
+  const authority = useAchievementOwnerScope();
   const qc = useQueryClient();
-  // Подписываемся на консолидированный /achievements/me/ (дедуп — тот же кэш),
-  // чтобы переоценивать `enabled`, когда он зарезолвится (#588).
-  const { data: ach, isSuccess: achSuccess, isFetching: achFetching } =
-    useMyAchievements({ enabled: isAuthenticated });
-
-  // Пока achievements ещё грузится — НЕ дёргаем /progression/me/: дождёмся
-  // консолидированного payload'а и засеемся из него. Отдельный запрос делаем
-  // только если achievements зарезолвился, но прогрессии в нём не оказалось.
-  const consolidatedHasProgression = ach?.progressionDto != null;
-  const needsSeparateFetch = achSuccess && !consolidatedHasProgression;
-
+  const ach = useMyAchievements();
+  const embedded = useMemo(() => ach.data?.progressionDto == null ? undefined : mapProgress(ach.data.progressionDto), [ach.data?.progressionDto]);
+  const queryKey = useMemo(() => authority.key(queryKeys.gamificationProgressMe(authority.owner)), [authority]);
   const query = useQuery<GamificationProgress>({
-    queryKey: queryKeys.gamificationProgressMe(owner),
-    queryFn: fetchMyGamificationProgress,
-    enabled: isAuthenticated && needsSeparateFetch,
+    queryKey,
+    queryFn: ({ signal }) => authority.run(scope => fetchMyGamificationProgress(scope), { signal }),
+    enabled: authority.valid && !authority.denied && ach.isSuccess && embedded == null,
     staleTime: STALE_TIME,
     retry: readRetryTwice,
-    initialData: () => {
-      const cached = qc.getQueryData<{ progressionDto?: unknown }>(
-        queryKeys.achievementsMe(owner, locale),
-      ) as { progressionDto?: Parameters<typeof mapProgress>[0] } | undefined;
-      if (cached?.progressionDto == null) return undefined;
-      return mapProgress(cached.progressionDto);
-    },
-    initialDataUpdatedAt: () =>
-      qc.getQueryState(queryKeys.achievementsMe(owner, locale))?.dataUpdatedAt ?? 0,
   });
-
-  const isFetching = query.isFetching || (!query.data && achFetching);
-  return { ...query, isFetching };
+  useEffect(() => {
+    if (embedded == null || !authority.usable() || qc.getQueryData(ach.queryKey) !== ach.data) return;
+    if (qc.getQueryData(queryKey) == null) qc.setQueryData(queryKey, embedded, { updatedAt: ach.dataUpdatedAt });
+  }, [ach.data, ach.dataUpdatedAt, ach.queryKey, authority, embedded, qc, queryKey]);
+  const data = authority.usable() ? scopedAchievementData(authority, query) ?? embedded : undefined;
+  return { ...query, data, isFetching: authority.valid && (query.isFetching || (!data && ach.isFetching)),
+    isError: authority.valid && (authority.denied || query.isError && !data || ach.isError && !data) };
 }
 
 export function useUserGamificationProgress(
@@ -139,40 +127,25 @@ export function useUserGamificationProgress(
 // ── Персонажи + выбор пути ──────────────────────────────────────────────────
 
 export function useMyCharacter() {
-  const locale = useLocaleRevision();
-  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
-  const owner = useQueryOwner();
+  const authority = useAchievementOwnerScope();
   const qc = useQueryClient();
-  const { data: ach, isSuccess: achSuccess, isFetching: achFetching } =
-    useMyAchievements({ enabled: isAuthenticated });
-
-  const consolidatedHasCharacter = ach?.characterDto != null;
-  const needsSeparateFetch = achSuccess && !consolidatedHasCharacter;
-
+  const ach = useMyAchievements();
+  const embedded = useMemo(() => ach.data?.characterDto == null ? undefined : mapCharacter(ach.data.characterDto), [ach.data?.characterDto]);
+  const queryKey = useMemo(() => authority.key(queryKeys.gamificationCharacterMe(authority.owner)), [authority]);
   const query = useQuery<CharacterState>({
-    queryKey: queryKeys.gamificationCharacterMe(owner),
-    queryFn: fetchMyCharacter,
-    // #588: консолидированный /achievements/me/ уже содержит персонажа — отдельный
-    // /character/me/ дёргаем только если его там не оказалось.
-    enabled: isAuthenticated && needsSeparateFetch,
+    queryKey,
+    queryFn: ({ signal }) => authority.run(scope => fetchMyCharacter(scope), { signal }),
+    enabled: authority.valid && !authority.denied && ach.isSuccess && embedded == null,
     staleTime: STALE_TIME,
     retry: readRetryTwice,
-    initialData: () => {
-      const cached = qc.getQueryData(queryKeys.achievementsMe(owner, locale)) as
-        | { characterDto?: Parameters<typeof mapCharacter>[0] | null }
-        | undefined;
-      if (cached?.characterDto == null) return undefined;
-      return mapCharacter(cached.characterDto);
-    },
-    initialDataUpdatedAt: () =>
-      qc.getQueryState(queryKeys.achievementsMe(owner, locale))?.dataUpdatedAt ?? 0,
   });
-
-  // Пока консолидированный запрос грузится, показываем его loading-состояние,
-  // чтобы вкладка «Ваш путь» не мигала пустотой.
-  const isFetching =
-    query.isFetching || (!query.data && achFetching);
-  return { ...query, isFetching };
+  useEffect(() => {
+    if (embedded == null || !authority.usable() || qc.getQueryData(ach.queryKey) !== ach.data) return;
+    if (qc.getQueryData(queryKey) == null) qc.setQueryData(queryKey, embedded, { updatedAt: ach.dataUpdatedAt });
+  }, [ach.data, ach.dataUpdatedAt, ach.queryKey, authority, embedded, qc, queryKey]);
+  const data = authority.usable() ? scopedAchievementData(authority, query) ?? embedded : undefined;
+  return { ...query, data, isFetching: authority.valid && (query.isFetching || (!data && ach.isFetching)),
+    isError: authority.valid && (authority.denied || query.isError && !data || ach.isError && !data) };
 }
 
 export function useUserCharacter(userId: string | number | null | undefined) {
@@ -210,14 +183,25 @@ export function useUserCharacter(userId: string | number | null | undefined) {
 /** Мутация выбора пути: обновляет кэш персонажа и шлёт path_chosen. */
 export function useChooseCharacterPath() {
   const qc = useQueryClient();
-  const owner = useQueryOwner();
-  return useMutation<CharacterState, unknown, ChoosePathInput>({
-    mutationFn: chooseCharacterPath,
-    onSuccess: (next, input) => {
-      qc.setQueryData<CharacterState>(queryKeys.gamificationCharacterMe(owner), next);
+  const authority = useAchievementOwnerScope();
+  // React Query may update a mounted mutation's options during a login; carry
+  // the exact initiating authority in variables instead of reading a later owner.
+  const mutation = useMutation<CharacterState, unknown, { input: ChoosePathInput; authority: AchievementOwnerScope }>({
+    mutationFn: ({ input, authority: captured }) => captured.run(scope => chooseCharacterPath(input, scope)),
+    onSuccess: (next, { input, authority: captured }) => {
+      if (!captured.usable()) return;
+      qc.setQueryData<CharacterState>(captured.key(queryKeys.gamificationCharacterMe(captured.owner)), next);
       trackPathChosen({ pathSlug: input.pathSlug, characterLevel: next.level });
     },
   });
+  const currentMutation = authority.usable() && mutation.variables?.authority.scopeId === authority.scopeId;
+  return { ...mutation, variables: currentMutation ? mutation.variables?.input : undefined,
+    data: currentMutation ? mutation.data : undefined, error: currentMutation ? mutation.error : null,
+    isSuccess: currentMutation && mutation.isSuccess, isError: currentMutation && mutation.isError,
+    isIdle: !currentMutation || mutation.isIdle, status: currentMutation ? mutation.status : 'idle' as const,
+    isPending: currentMutation && mutation.isPending,
+    mutate: (input: ChoosePathInput) => mutation.mutate({ input, authority }),
+    mutateAsync: (input: ChoosePathInput) => mutation.mutateAsync({ input, authority }) };
 }
 
 // ── Засев кэшей из консолидированного /achievements/me/ (#588) ────────────────
@@ -231,37 +215,18 @@ export function useChooseCharacterPath() {
  * Вызывать на вкладке «Обзор», где `useMyAchievements` всё равно активен.
  */
 export function useSeedGamificationFromAchievements(enabled = true): void {
-  const locale = useLocaleRevision();
-  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
-  const owner = useQueryOwner();
+  const authority = useAchievementOwnerScope();
   const qc = useQueryClient();
-  const { data } = useMyAchievements({ enabled: enabled && isAuthenticated });
-
-  const updatedAt = qc.getQueryState(queryKeys.achievementsMe(owner, locale))?.dataUpdatedAt;
-
+  const { data, dataUpdatedAt, queryKey } = useMyAchievements({ enabled });
   useEffect(() => {
-    if (!data || !isAuthenticated || qc.getQueryData(queryKeys.achievementsMe(owner, locale)) !== data) return;
-
-    if (data.characterDto != null) {
-      const state = qc.getQueryState(queryKeys.gamificationCharacterMe(owner));
-      if (state?.data == null) {
-        qc.setQueryData(
-          queryKeys.gamificationCharacterMe(owner),
-          mapCharacter(data.characterDto),
-          { updatedAt },
-        );
-      }
+    if (!data || !authority.usable() || qc.getQueryData(queryKey) !== data) return;
+    const characterKey = authority.key(queryKeys.gamificationCharacterMe(authority.owner));
+    const progressKey = authority.key(queryKeys.gamificationProgressMe(authority.owner));
+    if (data.characterDto != null && qc.getQueryData(characterKey) == null) {
+      qc.setQueryData(characterKey, mapCharacter(data.characterDto), { updatedAt: dataUpdatedAt });
     }
-
-    if (data.progressionDto != null) {
-      const state = qc.getQueryState(queryKeys.gamificationProgressMe(owner));
-      if (state?.data == null) {
-        qc.setQueryData(
-          queryKeys.gamificationProgressMe(owner),
-          mapProgress(data.progressionDto),
-          { updatedAt },
-        );
-      }
+    if (data.progressionDto != null && qc.getQueryData(progressKey) == null) {
+      qc.setQueryData(progressKey, mapProgress(data.progressionDto), { updatedAt: dataUpdatedAt });
     }
-  }, [data, isAuthenticated, locale, owner, qc, updatedAt]);
+  }, [authority, data, dataUpdatedAt, qc, queryKey]);
 }

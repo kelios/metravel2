@@ -16,10 +16,15 @@ jest.mock('react', () => {
   const actual = jest.requireActual('react')
   return {
     ...actual,
-    lazy: () => (props: any) => {
-      const mod = require('@/components/article/ArticleEditor')
-      const Comp = mod && mod.default ? mod.default : mod
-      return actual.createElement(Comp, props)
+    lazy: (load: () => Promise<any>) => {
+      // Only the parent editor import is made synchronous. Other lazy children
+      // (including the real editor's own host components) retain their runtime.
+      if (!String(load).includes('components/article/ArticleEditor')) return actual.lazy(load)
+      return (props: any) => {
+        const mod = require('@/components/article/ArticleEditor')
+        const Comp = mod && mod.default ? mod.default : mod
+        return actual.createElement(Comp, props)
+      }
     },
   }
 })
@@ -28,6 +33,9 @@ import ContentUpsertSection from '@/components/travel/ContentUpsertSection'
 import type { TravelFormData } from '@/types/types'
 
 let mockArticleEditorInstanceSequence = 0
+let mockRealNativeEditor = false
+const mockNativeEditorPost = jest.fn()
+let mockNativeRuntimeSequence = 0
 let mockContentViewportInset = 0
 
 // Stub the lazy ArticleEditor so the derived UI around it renders synchronously.
@@ -50,7 +58,22 @@ jest.mock('@/components/article/ArticleEditor', () => {
     )
   }
 
-  return { __esModule: true, default: MockArticleEditor }
+  return { __esModule: true, default: (props: any) => require('react').createElement(mockRealNativeEditor ? jest.requireActual('@/components/article/ArticleEditor.ios').default : MockArticleEditor, props) }
+})
+
+jest.mock('@/context/AuthContext', () => ({ useAuth: () => ({ isAuthenticated: true, userId: 'native-owner', authReady: true }) }))
+jest.mock('@/utils/catalogMatchScope', () => ({ getCatalogMatchScopeKey: () => 'verified-native-owner', getNoCatalogMatchScope: () => null, subscribeCatalogMatchScope: () => () => {} }))
+jest.mock('expo-image-picker', () => ({ launchImageLibraryAsync: jest.fn(async () => ({ canceled: false, assets: [{ uri: 'file:///cache/selected.jpg', mimeType: 'image/jpeg' }] })) }))
+jest.mock('react-native-webview', () => {
+  const React = require('react'); const { View } = require('react-native')
+  return { WebView: React.forwardRef((props: any, ref: any) => {
+    React.useImperativeHandle(ref, () => ({ postMessage: mockNativeEditorPost }));
+    const documentActivation = React.useRef(`native-runtime-${++mockNativeRuntimeSequence}`).current;
+    const sourceActivation = /var SOURCE_ACTIVATION = "([^"]+)"/.exec(props.source.html)?.[1];
+    return React.createElement(View, { ...props, testID: 'native-real-editor', sourceActivation, documentActivation,
+      onMessage: (event: any) => props.onMessage({ nativeEvent: { data: JSON.stringify({ ...JSON.parse(event.nativeEvent.data), sourceActivation, documentActivation }) } }),
+    });
+  }) };
 })
 
 jest.mock('@/components/forms/TextInputComponent', () => (props: any) => {
@@ -489,6 +512,48 @@ describe('ContentUpsertSection — derived display logic', () => {
     )
 
     expect(getByTestId('editor-Описание').props.accessibilityHint).toBe(firstInstance)
+  })
+
+  it('recreates the real native fullscreen document with the newest wizard draft when the server assigns an id', async () => {
+    const useResponsive = require('@/hooks/useResponsive').useResponsive as jest.Mock
+    useResponsive.mockReturnValue({ isHydrated: true, isMobile: true })
+    mockRealNativeEditor = true
+    mockNativeEditorPost.mockClear()
+    let updateForm!: React.Dispatch<React.SetStateAction<TravelFormData>>
+    let committedForm!: TravelFormData
+    const Harness = () => {
+      const [formData, setFormData] = React.useState<TravelFormData>({ ...baseFormData, id: null as any, description: '<p>Original draft</p>' })
+      updateForm = setFormData
+      committedForm = formData
+      return <ContentUpsertSection formData={formData} setFormData={setFormData} visibleFields={['description']} />
+    }
+    const ui = await render(<Harness />)
+    const event = (data: object) => ({ nativeEvent: { data: JSON.stringify(data) } })
+    try {
+      await fireEvent.press(ui.getByLabelText('Открыть расширенный редактор описания'))
+      const first = ui.getByTestId('native-real-editor')
+      const oldSource = first.props.sourceActivation
+      const staleHandler = first.props.onMessage
+      await fireEvent(first, 'message', event({ type: 'ready' }))
+      await fireEvent(first, 'message', event({ type: 'content-change', source: 'user', html: '<p>Latest local words</p>' }))
+      await act(async () => { updateForm(previous => ({ ...previous, id: '999' })) })
+      const current = ui.getByTestId('native-real-editor')
+      expect(current.props.sourceActivation).not.toBe(oldSource)
+      expect(current.props.source.html).toContain('Latest local words')
+      await act(async () => staleHandler(event({ type: 'content-change', source: 'user', html: '<p>Retired draft</p>' })))
+      expect(committedForm.description).toBe('<p>Latest local words</p>')
+      await fireEvent(current, 'message', event({ type: 'ready' }))
+      await fireEvent(current, 'message', event({ type: 'content-change', source: 'user', html: '<p>Current owner words</p>' }))
+      expect(ui.getByTestId('native-real-editor')).toBeTruthy()
+      expect(committedForm.description).toBe('<p>Current owner words</p>')
+      expect(mockNativeEditorPost.mock.calls.map(([raw]) => JSON.parse(raw)).filter(command => command.type === 'set-content').every(command => !command.html.includes('Retired draft'))).toBe(true)
+      const append = jest.spyOn(FormData.prototype, 'append')
+      ;(uploadImage as jest.Mock).mockResolvedValueOnce({ url: 'https://example.com/native-photo.jpg' })
+      await fireEvent(current, 'message', event({ type: 'request-image-upload' }))
+      await waitFor(() => expect(uploadImage).toHaveBeenCalled())
+      expect(append).toHaveBeenCalledWith('id', '999')
+      append.mockRestore()
+    } finally { await ui.unmount(); mockRealNativeEditor = false }
   })
 
   it('keeps the fullscreen header inside ModalSafeArea (MODAL-TOP-INSET-001)', async () => {

@@ -136,7 +136,7 @@ describe('useQuestProgressSync — переход на следующий кве
     expect(mockReadOrCreateProgress).toHaveBeenCalledWith(QUEST_A);
     expect(mockUpdateProgress).toHaveBeenCalledWith(446, expect.objectContaining({
       answers: { intro: 'start', 'soviet-1': 'лев', 'soviet-2': 'мост' },
-    }));
+    }), expect.any(Function));
     // ...и ни одним запросом не коснулась квеста B.
     expect(mockReadOrCreateProgress).not.toHaveBeenCalledWith(QUEST_B);
     expect(mockUpdateProgress).not.toHaveBeenCalledWith(447, expect.anything());
@@ -213,7 +213,7 @@ describe('useQuestProgressSync — переход на следующий кве
     expect(mockUpdateProgress).toHaveBeenCalledWith(447, expect.objectContaining({
       answers: { intro: 'start' },
       completed: false,
-    }));
+    }), expect.any(Function));
   });
 
   it('на своём квесте id прохождения переживает пустое чтение (#1803)', async () => {
@@ -248,6 +248,6 @@ describe('useQuestProgressSync — переход на следующий кве
     await act(async () => {
       await result.current.resetProgress();
     });
-    expect(mockDeleteProgress).toHaveBeenCalledWith(500);
+    expect(mockDeleteProgress).toHaveBeenCalledWith(500, expect.any(Function));
   });
 });

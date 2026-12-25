@@ -60,7 +60,7 @@ const PhotoUploadWithPreview: React.FC<PhotoUploadWithPreviewProps> = ({
   const {
     loading, uploadProgress, error, uploadMessage,
     hasValidImage, currentDisplayUrl,
-    handleUploadImage, handleRemovePress, cancelUpload, beginSelection,
+    handleUploadImage, handleRemovePress, cancelUpload, beginSelection, captureWebSelection,
     handleImageLoadCheck, handleImageError, reportClientError,
   } = usePhotoUpload({ collection, idTravel, oldImage, onUpload, onError: notifyUploadError, onUploadTimeout: reportUploadTimeout, onPreviewChange, onRequestRemove, disabled, maxSizeMB });
 
@@ -177,6 +177,7 @@ const PhotoUploadWithPreview: React.FC<PhotoUploadWithPreviewProps> = ({
         currentDisplayUrl={currentDisplayUrl}
         reportClientError={reportClientError}
         handleUploadImage={handleUploadImage}
+        captureWebSelection={captureWebSelection}
         handleRemovePress={handleRemovePress}
         handleImageLoadCheck={handleImageLoadCheck}
         handleImageError={handleImageError}

@@ -5,6 +5,7 @@ import { devError, devWarn } from '@/utils/logger';
 import { Platform } from 'react-native';
 import { fetchStatusWithTimeout, fetchWithTimeout } from '@/utils/fetchWithTimeout';
 import { getCsrfHeader } from '@/utils/csrf';
+import { isQuestProtocolEndpoint, questProtocolHeaders } from '@/api/questProtocol';
 import { allowsUnverifiedPublicRead } from '@/api/publicCatalogReadPaths';
 import { allowsAuthTransitionRequest, authTransitionAbort, captureOrdinaryAuthTransport, getAuthPublicationRevision, getAuthTransitionRevision, isAuthTransitionBlocked, readPublicThroughAuthVerification, type AuthPublicationPermit } from '@/utils/authTransition';
 import {
@@ -473,7 +474,7 @@ class ApiClient {
                     if (publicationRevision !== getAuthPublicationRevision() || isAuthTransitionBlocked()) throw authTransitionAbort();
                 } else assertOwnerTransport();
                 const url = `${this.baseURL}${endpoint}`;
-                const init = { ...fetchOptions, ...getApiRequestCredentials(anonymous), headers: requestHeaders };
+                const init = { ...fetchOptions, ...getApiRequestCredentials(anonymous), headers: questProtocolHeaders(endpoint, requestHeaders) };
                 return scopedMutation || authPublication ? fetchWithTimeout(url, init, timeout, { retry: false, ...(authPublication ? { authPurpose: authPublication } : {}) }) : fetchWithTimeout(url, init, timeout);
             };
             const readiness = beforeFetch?.();
@@ -547,6 +548,10 @@ class ApiClient {
                         const retryResponse = await sendRequest(retryHeaders, false);
 
                         if (!retryResponse.ok) {
+                            if (isQuestProtocolEndpoint(endpoint) && retryResponse.status >= 400 && retryResponse.status < 500 && retryResponse.status !== 401) {
+                                assertOwnerTransport();
+                                await throwDetailedError(retryResponse);
+                            }
                             throw new ApiError(
                                 retryResponse.status,
                                 i18nT('errorsStatic:api.common.requestFailed', { details: retryResponse.statusText || `HTTP ${retryResponse.status}` }),
@@ -559,6 +564,9 @@ class ApiClient {
                         if (error instanceof Error && (error.name === 'DeliveryPausedError' || error.name === 'AbortError')) {
                             throw error;
                         }
+                        // Exact upgrade is not expired credentials; do not probe
+                        // the old token or dispatch an anonymous retry.
+                        if (isQuestProtocolEndpoint(endpoint) && error instanceof ApiError && error.status >= 400 && error.status < 500 && error.status !== 401) throw error;
                         // Refresh не сработал — падаем в общий путь пробы+fallback ниже.
                         rotationSuperseded = isSessionSupersededError(error);
                     }

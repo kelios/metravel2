@@ -19,6 +19,8 @@ const apiError = (status: number, message = BACKEND_TEXT) =>
   Object.assign(new Error(message), { name: 'ApiError', status })
 
 let mockParams: Record<string, string> = {}
+let mockProgressUpgrade = false
+let mockAuthenticated = false
 const mockFetchQuestByQuestId = jest.fn()
 const mockFetchQuestsList = jest.fn()
 const mockUseQuestServing = jest.fn((_options: unknown) => ({ projection: null, pending: false, offline: false, refetch: jest.fn() }))
@@ -47,7 +49,7 @@ jest.mock('@/hooks/useNetworkStatus', () => ({
 jest.mock('@/hooks/useQuestsApi', () => ({
   ...jest.requireActual('@/hooks/useQuestsApi'),
   useQuestProgressSync: () => ({
-    progress: null, progressLoading: false, progressMissing: false, saveProgress: jest.fn(), resetProgress: jest.fn(),
+    progress: null, progressLoading: false, progressMissing: false, progressUpgradeRequired: mockProgressUpgrade, saveProgress: jest.fn(), resetProgress: jest.fn(),
   }),
 }))
 
@@ -68,14 +70,14 @@ jest.mock('@/i18n/LocaleProvider', () => ({
   useLocale: () => ({ locale: 'ru' }),
   useTranslation: () => ({ t: jest.requireActual('@/i18n').translate }),
 }))
-jest.mock('@/context/AuthContext', () => ({ useAuth: () => ({ isAuthenticated: false, userId: null }) }))
+jest.mock('@/context/AuthContext', () => ({ useAuth: () => ({ isAuthenticated: mockAuthenticated, userId: mockAuthenticated ? '101' : null }) }))
 jest.mock('@/components/quests/useGuestQuestFlow', () => ({
   useGuestQuestFlow: () => ({
     guestInitial: null, guestReady: true, guestFreeSteps: 2,
     persistGuestProgress: jest.fn(), goToLogin: jest.fn(), goToRegister: jest.fn(),
   }),
 }))
-jest.mock('@/components/quests/QuestWizard', () => ({ QuestWizard: () => null }))
+jest.mock('@/components/quests/QuestWizard', () => ({ QuestWizard: () => require('react').createElement(require('react-native').View, { testID: 'quest-wizard' }) }))
 jest.mock('@/components/quests/TravelsForQuestSection', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/components/quests/QuestCityLandingSections', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/components/quests/QuestCountryLandingSections', () => ({ __esModule: true, default: () => null }))
@@ -149,6 +151,8 @@ beforeAll(() => {
 })
 
 beforeEach(() => {
+  mockProgressUpgrade = false
+  mockAuthenticated = false
   mockFetchQuestByQuestId.mockReset()
   mockFetchQuestsList.mockReset()
   mockFetchQuestsList.mockResolvedValue([API_META])
@@ -159,7 +163,7 @@ beforeEach(() => {
 const mount = async (element: React.ReactElement) => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
   const screen = await render(<QueryClientProvider client={client}>{element}</QueryClientProvider>)
-  return screen
+  return { ...screen, client }
 }
 
 /** Текст бэкенда не доходит до экрана ни строкой, ни фрагментом. */
@@ -299,4 +303,57 @@ describe('экран ошибки квеста', () => {
     expect((await screen.findByTestId('quest-not-found')).props.children).toBe('quest:undefined')
     expect(screen.queryByTestId('quest-load-error')).toBeNull()
   })
+})
+
+describe('quest protocol upgrade', () => {
+  it.each(['ru', 'be', 'uk', 'pl', 'en'])('shows update state for %s without claiming address is missing or untranslated', async locale => {
+    mockFetchQuestByQuestId.mockRejectedValue(Object.assign(new Error('untrusted backend detail'), {
+      status: 426,
+      data: { code: 'quest_client_upgrade_required', minimum_protocol: 2, url: 'https://other.invalid' },
+    }))
+    if (locale === 'ru') mockParams = { city: '11', questId: 'grodno-royal' }
+    else {
+      mockParams = {}
+      mockUseQuestServing.mockReturnValue(servingFailure(locale))
+    }
+    const route = locale === 'ru' ? undefined : { locale, cityId: 11, questSlug: 'grodno-royal', path: `/${locale}/quests/11/grodno-royal` }
+    const screen = await mount(<QuestScreen route={route} />)
+    await screen.findByTestId('quest-upgrade-required')
+    expect(screen.queryByTestId('quest-not-found')).toBeNull()
+    expect(screen.queryByTestId('quest-locale-temporary')).toBeNull()
+    expect(screen.getByText(i18nT('quests:questUpgrade.reload'))).toBeTruthy()
+    expect(JSON.stringify(screen.toJSON())).not.toContain('untrusted backend detail')
+    expect(JSON.stringify(screen.toJSON())).not.toContain('other.invalid')
+  })
+})
+
+
+it.each([403, 404, 410, 426])('retires a previously warm route bundle on authoritative %s even if 426 is malformed', async status => {
+  mockParams = { city: '11', questId: 'grodno-royal' }
+  mockFetchQuestByQuestId.mockResolvedValueOnce(API_BUNDLE)
+  const screen = await mount(<QuestScreen />)
+  await screen.findByTestId('quest-wizard')
+  screen.client.setQueryDefaults(['quest-bundle'], { gcTime: 60_000 })
+  screen.client.setQueryData(['quest-bundle', 'grodno%2Droyal', 'pl'], API_BUNDLE)
+  screen.client.setQueryData(['quest-bundle', 'other-quest', 'pl'], { ...API_BUNDLE, quest_id: 'other-quest' })
+  expect(screen.client.getQueryData(['quest-bundle', 'grodno%2Droyal', 'pl'])).toBeTruthy()
+  expect(screen.client.getQueryData(['quest-bundle', 'other-quest', 'pl'])).toBeTruthy()
+  mockFetchQuestByQuestId.mockRejectedValueOnce(apiError(status))
+  await act(async () => { await screen.client.refetchQueries({ queryKey: ['quest-bundle', 'grodno-royal', 'ru'] }) })
+  await screen.findByTestId(status === 404 || status === 410 ? 'quest-not-found' : 'quest-load-error')
+  expect(screen.queryByTestId('quest-wizard')).toBeNull()
+  expect(screen.client.getQueryData(['quest-bundle', 'grodno-royal', 'ru'])).toBeUndefined()
+  expect(screen.client.getQueryData(['quest-bundle', 'grodno%2Droyal', 'pl'])).toBeUndefined()
+  expect(screen.client.getQueryData(['quest-bundle', 'other-quest', 'pl'])).toMatchObject({ quest_id: 'other-quest' })
+})
+
+it('shows localized upgrade recovery instead of the wizard when only progress requests demand an upgrade', async () => {
+  mockParams = { city: '11', questId: 'grodno-royal' }
+  mockAuthenticated = true
+  mockProgressUpgrade = true
+  mockFetchQuestByQuestId.mockResolvedValue(API_BUNDLE)
+  const screen = await mount(<QuestScreen />)
+  await screen.findByTestId('quest-upgrade-required')
+  expect(screen.queryByTestId('quest-wizard')).toBeNull()
+  expect(screen.getByText(i18nT('quests:questUpgrade.reload'))).toBeTruthy()
 })

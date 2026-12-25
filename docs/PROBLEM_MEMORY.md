@@ -10626,3 +10626,22 @@ Android/iOS-specific behavior; его отсутствие вне scope не б�
 - **Как мерить:** абсолютные миллисекунды зависят от загрузки машины. Сравнивать две сборки чередованием в одной серии, а не сегодняшний прод с числом из карточки.
 - **Признак повтора:** в Event Timing у раннего `pointerdown` или `click` обработчик длиннее 50 мс; GSC снова выводит группу `/travels/*` по INP.
 - **Регрессия:** `__tests__/utils/hydrationTapShield.web.test.tsx`, `__tests__/app/html.hydration-tap-shield.test.ts`, `e2e/hydration-tap-shield.spec.ts`, `e2e/hydration-tap-cascade.spec.ts`.
+
+### SEARCH-SETTLED-WAVE-001 (#5448)
+The catalog field keeps raw draft text independent of the committed search. On
+/site search only, trim edges and use the shared 400 ms place-search pause;
+1–2 normalized Unicode code points do not replace the committed query. Clear,
+submit, history and explicit presets apply immediately when eligible. Article
+request identity is the committed value; facet and also-found requests wait
+until the corresponding article request settles, without toggling an already
+ready unchanged source on article-only sort/refetch. Existing owner/locale
+query identities and cancellation signals remain authoritative. Validate with
+real component/four-loader fixtures plus bounded live desktop/390 typing after
+the exact release; do not treat source-only tests as production performance.
+V2 gates optional requests on the primary query's actual loading/initial
+activation state, not just cached success. A route update synchronizes its
+search entry and filter value with their actual applied route signatures;
+recognize only the browser's exact self-written URL echo and retire it on
+popstate. Mounted fixture covers simultaneous text/filter change, cached
+owner bootstrap, newer short draft through own echo, and explicit preset,
+history, Enter, clear and sort behavior.

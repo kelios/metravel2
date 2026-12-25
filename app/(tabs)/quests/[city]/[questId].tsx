@@ -152,7 +152,7 @@ export default function QuestByIdScreen({ route, publicProjection, publicStructu
   const prefixAvailable = !route || prefixServing.projection?.state === 'available';
   const offlinePrefix = Boolean(route && prefixServing.offline);
   const shouldLoadQuest = isFocused && Boolean(questId) && (prefixAvailable || offlinePrefix);
-  const { bundle, loading: isQuestLoading, failure: bundleFailure, refetch } = useQuestBundle(
+  const { bundle, loading: isQuestLoading, failure: bundleFailure, refetch, upgradeDraftStorageBase, authoritativeDenial } = useQuestBundle(
     shouldLoadQuest ? questId : undefined,
     route?.locale,
   );
@@ -186,6 +186,7 @@ export default function QuestByIdScreen({ route, publicProjection, publicStructu
     progress: backendProgress,
     progressLoading,
     progressMissing,
+    progressUpgradeRequired,
     saveProgress,
     resetProgress,
   } = useQuestProgressSync(
@@ -196,7 +197,7 @@ export default function QuestByIdScreen({ route, publicProjection, publicStructu
     questId,
     cityId,
     isAuthenticated,
-    enabled: shouldLoadQuest,
+    enabled: shouldLoadQuest && !progressUpgradeRequired,
   });
   const [reviewsVisible, setReviewsVisible] = useState(false);
   const ratingMeta = useQuestRatingMeta(shouldLoadQuest ? questId : undefined, bundle?.id);
@@ -509,6 +510,18 @@ export default function QuestByIdScreen({ route, publicProjection, publicStructu
       <QuestAddressNotFound segment={questId} />
     </Suspense>
   );
+
+  if (bundleFailure === 'upgrade_required' || prefixExistence.failure === 'upgrade_required' || (isAuthenticated && progressUpgradeRequired)) {
+    if (!isFocused) return inertLoading;
+    const draftBase = upgradeDraftStorageBase ?? bundle?.storageKey;
+    return <ErrorState colors={colors} isFocused={showQuestSeo} onRetry={refetch} styles={styles} upgradeRequired upgradeQuestId={questId} upgradeDraftScope={draftBase ? buildQuestProgressStorageKey(draftBase, { isAuthenticated, userId }) : undefined} />;
+  }
+
+  if (authoritativeDenial) {
+    if (!isFocused) return inertLoading;
+    if (bundleFailure === 'not_found') return notFoundScreen;
+    return <ErrorState colors={colors} isFocused={showQuestSeo} onRetry={refetch} styles={styles} />;
+  }
 
   if (route && prefixUnavailable) {
     // Квеста нет вовсе — «не найдено»; квест есть, а версии нет — экран языковой версии.

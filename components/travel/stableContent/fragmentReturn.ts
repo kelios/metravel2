@@ -11,6 +11,7 @@ import { WEB_RICH_TEXT_CLASS } from './webStyles'
 const SCROLL_OWNER = '[data-testid="travel-details-scroll"]'
 const PART = `.${WEB_RICH_TEXT_CLASS}`
 const STATE_KEY = 'articleReturn'
+let lastDepartureAt = 0
 
 export type FragmentReturn = {
   /** Адрес, на который ушли: возврат срабатывает только из него. */
@@ -39,13 +40,20 @@ export function readFragmentReturn(): FragmentReturn | undefined {
     : undefined
 }
 
+/** Entry equality survives History structured cloning and a duplicate browser event. */
+export function sameFragmentReturn(a?: FragmentReturn, b?: FragmentReturn): boolean {
+  return a === b || Boolean(a && b && a.at === b.at && a.to === b.to && a.part === b.part
+    && a.link === b.link && a.top === b.top)
+}
+
 /** Снимает положение нажатой ссылки до того, как страница уедет к цели. */
 export function measureFragmentDeparture(root: HTMLElement | null, anchor: HTMLAnchorElement): FragmentReturn | undefined {
   const owner = anchor.closest<HTMLElement>(SCROLL_OWNER)
   const link = root ? fragmentLinks(root).indexOf(anchor) : -1
   if (!owner || link < 0) return undefined
   const top = anchor.getBoundingClientRect().top - owner.getBoundingClientRect().top
-  return { to: anchor.href, part: partOf(owner, anchor), link, top, at: Date.now() }
+  lastDepartureAt = Math.max(lastDepartureAt + 1, Date.now())
+  return { to: anchor.href, part: partOf(owner, anchor), link, top, at: lastDepartureAt }
 }
 
 /** Помечает текущую запись точкой ухода и создаёт запись цели без этой пометки. */
@@ -56,9 +64,12 @@ export function pushFragmentEntry(href: string, departure?: FragmentReturn) {
 }
 
 /** Возвращает нажатую ссылку на ту высоту, где она была при клике. */
-export function restoreFragmentDeparture(root: HTMLElement, saved: FragmentReturn) {
+export function restoreFragmentDeparture(root: HTMLElement, saved: FragmentReturn): boolean {
   const link = fragmentLinks(root)[saved.link]
   const owner = link?.closest<HTMLElement>(SCROLL_OWNER)
-  if (!owner || link.href !== saved.to || partOf(owner, link) !== saved.part) return
-  owner.scrollTop += link.getBoundingClientRect().top - owner.getBoundingClientRect().top - saved.top
+  if (!root.isConnected || !owner || link.href !== saved.to || partOf(owner, link) !== saved.part) return false
+  const delta = link.getBoundingClientRect().top - owner.getBoundingClientRect().top - saved.top
+  if (!Number.isFinite(delta)) return false
+  if (Math.abs(delta) > 1) owner.scrollTop += delta
+  return true
 }

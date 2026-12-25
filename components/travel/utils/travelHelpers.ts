@@ -6,7 +6,7 @@
 import { BREAKPOINTS, MENU_WIDTH, CONTENT_PADDING, MAX_CONTENT_WIDTH } from './travelConstants';
 import { formatDate as formatLocalizedDate, translate as i18nT } from '@/i18n'
 import { formatCompactNumber } from '@/i18n/format'
-import { htmlToPlainText } from '@/utils/seoText'
+import { htmlToPlainText, stripToDescriptionText } from '@/utils/seoText'
 
 
 // ✅ ОПТИМИЗАЦИЯ: Определение типа устройства
@@ -75,17 +75,7 @@ export function stripHtmlTags(html: string | null | undefined): string {
 // ✅ ОПТИМИЗАЦИЯ: Очистка HTML для описания
 export function stripToDescription(html?: string, maxLength: number = 160): string {
   const FALLBACK = i18nT('travel:components.travel.utils.travelHelpers.naydi_mesto_dlya_puteshestviya_i_podelis_svo_f40626eb');
-  if (!html) return FALLBACK;
-
-  const plain = htmlToPlainText(html);
-
-  if (!plain) return FALLBACK;
-  if (plain.length <= maxLength) return plain;
-
-  const cut = plain.slice(0, maxLength - 1);
-  const lastSpace = cut.lastIndexOf(' ');
-  const wordSafe = lastSpace > maxLength * 0.6 ? cut.slice(0, lastSpace) : cut;
-  return `${wordSafe.replace(/[\s,.;:!?-]+$/, '').trimEnd()}…`;
+  return stripToDescriptionText(html, FALLBACK, maxLength);
 }
 
 // ✅ ОПТИМИЗАЦИЯ: Получение origin из URL

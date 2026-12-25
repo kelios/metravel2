@@ -3,8 +3,10 @@
 // Shown once over the home tab; the "seen" flag lives in AsyncStorage.
 // Web has a no-op sibling (OnboardingScreen.tsx): the web app has no first-run onboarding.
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
+  BackHandler,
+  Platform,
   StyleSheet,
   Text,
   View,
@@ -52,7 +54,18 @@ export default function OnboardingScreen() {
   const { width } = useWindowDimensions()
   const [checked, setChecked] = useState(false)
   const [visible, setVisible] = useState(false)
-  const [index, setIndex] = useState(0)
+  const [slideState, setSlideState] = useState({ index: 0 })
+  const { index } = slideState
+  const [dismissing, setDismissing] = useState(false)
+  const slideRef = useRef(slideState)
+  const activeRef = useRef(false)
+  const dismissPendingRef = useRef(false)
+
+  // Only an actually committed visible overlay owns its local transition.
+  useLayoutEffect(() => {
+    activeRef.current = checked && visible
+    return () => { activeRef.current = false }
+  }, [checked, visible])
 
   useEffect(() => {
     let cancelled = false
@@ -73,23 +86,57 @@ export default function OnboardingScreen() {
   }, [])
 
   const dismiss = useCallback(async () => {
-    await AsyncStorage.setItem(ONBOARDING_STORAGE_KEY, '1').catch(() => {})
+    if (!activeRef.current || dismissPendingRef.current) return
+    dismissPendingRef.current = true
+    setDismissing(true)
+    try { await AsyncStorage.setItem(ONBOARDING_STORAGE_KEY, '1') } catch {
+      // Storage unavailable → still allow explicit completion, as before.
+    }
+    if (!activeRef.current) return
+    activeRef.current = false
     setVisible(false)
   }, [])
 
   const onSkip = useCallback(() => {
+    if (!activeRef.current || dismissPendingRef.current || slideRef.current !== slideState || index >= SLIDES.length - 1) return
     hapticImpact('light')
     void dismiss()
-  }, [dismiss])
+  }, [dismiss, index, slideState])
 
   const onNext = useCallback(() => {
+    if (!activeRef.current || dismissPendingRef.current || slideRef.current !== slideState) return
     hapticImpact('light')
     if (index >= SLIDES.length - 1) {
       void dismiss()
       return
     }
-    setIndex((prev) => Math.min(prev + 1, SLIDES.length - 1))
-  }, [dismiss, index])
+    const next = { index: index + 1 }
+    slideRef.current = next
+    setSlideState(next)
+  }, [dismiss, index, slideState])
+
+  // Android Back and iOS accessibility escape are local to the onboarding.
+  // At slide one they consume the action without marking seen or navigating;
+  // only the explicit Skip/Start buttons persist completion.
+  const previous = useCallback((): boolean => {
+    if (!activeRef.current) return false
+    if (dismissPendingRef.current || slideRef.current.index === 0) return true
+    const next = { index: slideRef.current.index - 1 }
+    slideRef.current = next
+    setSlideState(next)
+    hapticImpact('light')
+    return true
+  }, [])
+
+  const onPrevious = useCallback(() => {
+    if (slideRef.current === slideState) previous()
+  }, [slideState, previous])
+
+  useLayoutEffect(() => {
+    if (Platform.OS !== 'android' || !checked || !visible) return undefined
+    const subscription = BackHandler.addEventListener('hardwareBackPress', previous)
+    return () => subscription.remove()
+  }, [checked, visible, previous])
 
   if (!checked || !visible) return null
 
@@ -99,7 +146,7 @@ export default function OnboardingScreen() {
   const cardMaxWidth = Math.min(width - DESIGN_TOKENS.spacing.lg * 2, 420)
 
   return (
-    <View style={styles.overlay} pointerEvents="auto">
+    <View style={styles.overlay} pointerEvents="auto" onAccessibilityEscape={() => { previous() }} testID="native-onboarding-overlay">
       <View style={[styles.card, { maxWidth: cardMaxWidth }]}>
         <View style={styles.iconBadge}>
           <Feather name={slide.icon} size={36} color={colors.primaryDark} />
@@ -118,10 +165,23 @@ export default function OnboardingScreen() {
         </View>
 
         <ButtonGroup align="center">
+          {index > 0 ? (
+            <Button
+              label={i18nT('navigation:components.layout.HeaderContextBar.nazad_ffc60b96')}
+              onPress={onPrevious}
+              variant="ghost"
+              iconOnly
+              icon={<Feather name="arrow-left" size={18} color={colors.text} />}
+              disabled={dismissing}
+              testID="native-onboarding-previous"
+            />
+          ) : null}
           {!isLast ? (
             <Button
               label={i18nT('shared:components.onboarding.OnboardingScreen.propustit_f77c246d')}
               onPress={onSkip}
+              disabled={dismissing}
+              testID="native-onboarding-skip"
               variant="ghost"
               accessibilityLabel={i18nT('shared:components.onboarding.OnboardingScreen.propustit_onbording_fe00491b')}
             />
@@ -129,6 +189,8 @@ export default function OnboardingScreen() {
           <Button
             label={isLast ? i18nT('shared:components.onboarding.OnboardingScreen.nachat_f0b6b299') : i18nT('shared:components.onboarding.OnboardingScreen.dalee_4fb75bfb')}
             onPress={onNext}
+            disabled={dismissing}
+            testID="native-onboarding-next"
             variant="primary"
             icon={<Feather name={isLast ? 'check' : 'arrow-right'} size={18} color={colors.textOnPrimary} />}
             iconPosition="right"

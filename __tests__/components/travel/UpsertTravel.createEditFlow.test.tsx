@@ -1,9 +1,10 @@
 import { act, fireEvent, render } from '@testing-library/react-native';
 import { i18n } from '@/i18n';
+import { beginAuthPublication, resetAuthTransitionForTests } from '@/utils/authTransition';
 
 import UpsertTravel from '@/components/travel/UpsertTravel';
 
-const mockSeo = jest.fn(() => null);
+const mockSeo = jest.fn((_props: any) => null);
 const mockPush = jest.fn();
 const mockRouteCreateStarted = jest.fn();
 let mockFiltersError: Error | null = null;
@@ -19,6 +20,7 @@ let mockAuthState = {
 let mockLocalParams: Record<string, string> = {};
 let mockPathname = '/travel/new';
 let capturedFormArgs: any = null;
+let mockPrivacyHarness = false;
 
 let mockFormState: any = {
   formData: { id: null, countries: [] },
@@ -73,7 +75,12 @@ jest.mock('@/context/AuthContext', () => ({
 jest.mock('@/hooks/useTravelFormData', () => ({
   useTravelFormData: (args: any) => {
     capturedFormArgs = args;
-    return mockFormState;
+    const React = require('react');
+    // Each mounted owner controller has its own draft. A masked transition
+    // must not change this retained state; a verified remount creates new state.
+    const ownerForm = React.useRef({ ...mockFormState, formData: { ...mockFormState.formData,
+      name: `Private ${args.userId} draft`, countries: [] } });
+    return mockPrivacyHarness ? ownerForm.current : mockFormState;
   },
 }));
 
@@ -102,16 +109,23 @@ jest.mock('@/components/seo/LazyInstantSEO', () => ({
 
 jest.mock('@/components/travel/TravelWizardStepBasic', () => {
   const { Pressable, Text, View } = require('react-native');
-  return function MockStepBasic() {
+  return function MockStepBasic(props: any) {
     return (
       <View>
         <Text>Step1</Text>
+        {mockPrivacyHarness ? <><Text testID="private-form-label">{props.formData.name}</Text>
+          <Pressable testID="open-private-preview" onPress={props.onPreview}><Text>Preview fixture</Text></Pressable></> : null}
         <Pressable accessibilityRole="button" accessibilityLabel="Step 1 action">
           <Text>Step 1 action</Text>
         </Pressable>
       </View>
     );
   };
+});
+
+jest.mock('@/components/travel/TravelPreviewModal', () => {
+  const { Text } = require('react-native');
+  return function MockPreview({ visible, formData }: any) { return visible && mockPrivacyHarness ? <Text testID="private-preview-label">{formData.name}</Text> : null; };
 });
 
 jest.mock('@/components/travel/TravelWizardStepRoute', () => {
@@ -152,6 +166,8 @@ jest.mock('@/components/travel/TravelWizardStepPublish', () => {
 describe('UpsertTravel create/edit flow', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    resetAuthTransitionForTests();
+    mockPrivacyHarness = false;
     mockFiltersError = null;
     mockLocalParams = {};
     mockPathname = '/travel/new';
@@ -238,6 +254,45 @@ describe('UpsertTravel create/edit flow', () => {
     expect(getByText('Step1')).toBeTruthy();
     expect(capturedFormArgs?.isNew).toBe(false);
     expect(capturedFormArgs?.travelId).toBe('321');
+  });
+
+  it.each([null, '321'])('hides actual private wizard/preview during auth barrier, retains same owner and replaces on verified B (route %s)', async (id) => {
+    mockPrivacyHarness = true;
+    mockLocalParams = id ? { id } : {};
+    mockPathname = id ? `/travel/${id}` : '/travel/new';
+    mockFormState = { ...mockFormState, formData: { id, countries: [] }, isInitialLoading: false, hasAccess: true };
+    const ui = await render(<UpsertTravel />);
+    expect(ui.getByTestId('private-form-label').props.children).toBe('Private 42 draft');
+    await fireEvent.press(ui.getByTestId('open-private-preview'));
+    expect(ui.getByTestId('private-preview-label').props.children).toBe('Private 42 draft');
+    let verification: ReturnType<typeof beginAuthPublication>;
+    await act(async () => { verification = beginAuthPublication('verification'); });
+    expect(ui.queryByTestId('travel-upsert.root')).toBeNull();
+    expect(capturedFormArgs?.authReady).toBe(false);
+    expect(ui.queryByTestId('private-form-label')).toBeNull();
+    expect(ui.queryByTestId('private-preview-label')).toBeNull();
+    expect(mockSeo.mock.calls.at(-1)?.[0].title).not.toContain('Private 42 draft');
+    mockAuthState = { ...mockAuthState, isAuthenticated: false, userId: '' };
+    await ui.rerender(<UpsertTravel />);
+    expect(ui.queryByTestId('private-form-label')).toBeNull();
+    mockAuthState = { ...mockAuthState, isAuthenticated: true, userId: '42' };
+    await act(async () => { verification!.finish(true); });
+    expect(ui.getByTestId('private-form-label').props.children).toBe('Private 42 draft');
+    expect(ui.getByTestId('private-preview-label').props.children).toBe('Private 42 draft');
+    expect(capturedFormArgs?.authReady).toBe(true);
+    let publication: ReturnType<typeof beginAuthPublication>;
+    await act(async () => { publication = beginAuthPublication('issuance'); });
+    mockAuthState = { ...mockAuthState, isAuthenticated: true, userId: '84' };
+    await ui.rerender(<UpsertTravel />);
+    // The old controller still reports hasAccess=true, but B isn't verified yet.
+    expect(ui.queryByTestId('private-form-label')).toBeNull();
+    expect(ui.queryByTestId('private-preview-label')).toBeNull();
+    // No further store update or manual rerender after the real lease finish.
+    await act(async () => { publication!.finish(true); });
+    expect(ui.getByTestId('private-form-label').props.children).toBe('Private 84 draft');
+    expect(ui.queryByText('Private 42 draft')).toBeNull();
+    expect(ui.queryByTestId('private-preview-label')).toBeNull();
+    await ui.unmount();
   });
 
   it('keeps the editor root structural while interactive descendants stay addressable', async () => {

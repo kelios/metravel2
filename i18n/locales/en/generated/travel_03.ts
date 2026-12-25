@@ -325,6 +325,7 @@ export const travelGenerated3 = {
   "components.travel.TravelRouteFilesPanel.confirmDeleteTitle": "Delete the route file?",
   "components.travel.TravelRouteFilesPanel.confirmDeleteMessage": "The file “{{value1}}” will be removed from the article together with the route line on the map. This cannot be undone.",
   "components.travel.TravelRouteFilesPanel.ne_udalos_zagruzit_fayl_marshruta_8385750e": "Failed to load route file",
+  "components.travel.TravelRouteFilesPanel.pickerUnavailable": "Could not open the file picker. Please try again.",
   "components.travel.TravelRouteFilesPanel.ne_udalos_zagruzit_fayly_marshruta_cad65a51": "Failed to load route files",
   "components.travel.TravelRouteFilesPanel.peretaschite_gpx_kml_fayl_syuda_ili_ispolzuy_380ff74a": "Drag and drop the GPX/KML file here or use the upload button.",
   "components.travel.TravelRouteFilesPanel.podderzhivayutsya_tolko_fayly_gpx_i_kml_a0b1e816": "Only .gpx and .kml files are supported",

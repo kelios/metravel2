@@ -7,7 +7,7 @@ import AchievementsGalleryModal from '@/components/achievements/AchievementsGall
 import RecentAwardsTab from '@/components/achievements/RecentAwardsTab'
 
 jest.mock('@/hooks/useAchievementsApi', () => ({
-  useMyAchievements: () => ({ data: mockData, isFetching: mockData == null }),
+  useMyAchievements: () => ({ data: mockData, isFetching: mockData == null, scopeId: 'fixture' }),
 }))
 jest.mock('@/stores/authStore', () => ({
   useAuthStore: (selector: (state: unknown) => unknown) => selector({ isAuthenticated: true, username: 'Julia' }),

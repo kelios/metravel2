@@ -1,4 +1,8 @@
 export const gamesStaticResources = {
+  homeColoringMetadataLanguage: "Мова назвы: {{language}}",
+  homeColoringMetadataUnknown: "Мова назвы невядомая",
+  homeColoringPdfLanguage: "Мова PDF: {{language}}",
+  homeColoringPdfUnknown: "Мова PDF невядомая",
   passportTitle: "Пашпарт падарожніка",
   passportHint: "Збірайце штампы за гульні, звязаныя з мясцінамі. Да трох новых месцаў за дзень.",
   passportFirst: "Атрымаць першы штамп",

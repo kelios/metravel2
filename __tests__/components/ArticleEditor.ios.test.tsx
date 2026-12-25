@@ -8,6 +8,9 @@ import { showToast } from '@/utils/toast';
 const mockWebViewPostMessage = jest.fn();
 const mockWebViewMounts = { count: 0 };
 let mockIsAuthenticated = true;
+let mockScopeKey: string | null = 'verified-session-A';
+let mockUserId: string | null = '1';
+let mockDocumentCounter = 0;
 
 jest.mock('@/hooks/useTheme', () => {
   const { getThemedColors } = require('@/constants/designSystem');
@@ -34,9 +37,29 @@ jest.mock('react-native-webview', () => {
         postMessage: mockWebViewPostMessage,
       }));
       
+      // Fixture messages originate in the selected document by default, just as
+      // the real inline Quill bridge does. Adversarial tests use rawOnMessage.
+      const runtime = React.useRef({ document: `fixture-${++mockDocumentCounter}`, ready: false });
+      const sourceActivation = /var SOURCE_ACTIVATION = "([^"]+)"/.exec(props.source.html)?.[1];
+      const deliver = (data: any) => props.onMessage({ nativeEvent: { data: JSON.stringify({
+        ...data, sourceActivation, documentActivation: runtime.current.document,
+      }) } });
       return React.createElement(View, {
-        testID: 'editor-webview',
-        ...props,
+        testID: 'editor-webview', ...props, rawOnMessage: props.onMessage,
+        fixtureSourceActivation: sourceActivation,
+        fixtureDocumentActivation: runtime.current.document,
+        onMessage: (event: any) => {
+          const data = JSON.parse(event.nativeEvent.data);
+          if (!runtime.current.ready && ['content-change', 'anchor-insert-error'].includes(data.type)) {
+            runtime.current.ready = true; deliver({ type: 'ready' });
+          }
+          if (data.type === 'ready') runtime.current.ready = true;
+          deliver(data);
+        },
+        onLoadStart: (event: any) => {
+          runtime.current = { document: `fixture-${++mockDocumentCounter}`, ready: false };
+          props.onLoadStart(event);
+        },
       });
     }),
   };
@@ -74,7 +97,13 @@ jest.mock('@/api/misc', () => ({
 
 // Mock AuthContext
 jest.mock('@/context/AuthContext', () => ({
-  useAuth: () => ({ isAuthenticated: mockIsAuthenticated }),
+  useAuth: () => ({ isAuthenticated: mockIsAuthenticated, userId: mockIsAuthenticated ? mockUserId : null }),
+}));
+
+jest.mock('@/utils/catalogMatchScope', () => ({
+  getCatalogMatchScopeKey: () => mockScopeKey,
+  getNoCatalogMatchScope: () => null,
+  subscribeCatalogMatchScope: () => () => {},
 }));
 
 describe('ArticleEditor.ios Component', () => {
@@ -92,6 +121,8 @@ describe('ArticleEditor.ios Component', () => {
     jest.spyOn(Alert, 'alert');
     jest.clearAllMocks();
     mockIsAuthenticated = true;
+    mockScopeKey = 'verified-session-A';
+    mockUserId = '1';
     jest.useRealTimers();
     jest.clearAllTimers();
   });
@@ -304,8 +335,8 @@ describe('ArticleEditor.ios Component', () => {
     mockWebViewPostMessage.mockClear();
     await fireEvent(webView, 'loadStart', { nativeEvent: {} });
     await fireEvent(webView, 'message', { nativeEvent: { data: JSON.stringify({ type: 'ready' }) } });
-    expect(mockWebViewPostMessage).toHaveBeenCalledWith(JSON.stringify({
-      type: 'set-content', html: '<p>Newest draft</p>',
+    expect(mockWebViewPostMessage.mock.calls.map(([raw]) => JSON.parse(raw))).toContainEqual(expect.objectContaining({
+      type: 'set-content', html: '<p>Newest draft</p>', sourceActivation: expect.any(String), documentActivation: expect.any(String),
     }));
     expect(mockOnChange).toHaveBeenCalledTimes(1);
   });
@@ -487,11 +518,88 @@ describe('ArticleEditor.ios Component', () => {
         quality: 0.8,
       });
       expect(uploadImage as jest.Mock).toHaveBeenCalled();
-      expect(mockWebViewPostMessage).toHaveBeenCalledWith(JSON.stringify({
-        type: 'insert-image',
-        url: 'https://example.com/uploaded.jpg',
+      expect(mockWebViewPostMessage.mock.calls.map(([raw]) => JSON.parse(raw))).toContainEqual(expect.objectContaining({
+        type: 'insert-image', url: 'https://example.com/uploaded.jpg',
+        sourceActivation: webView.props.fixtureSourceActivation, documentActivation: webView.props.fixtureDocumentActivation,
       }));
     });
+  });
+
+  it('binds native picker MIME, sanitized actual name and scoped nonreplaying upload', async () => {
+    const append = jest.spyOn(FormData.prototype, 'append');
+    (ImagePicker.launchImageLibraryAsync as jest.Mock).mockResolvedValueOnce({ canceled: false,
+      assets: [{ uri: 'content://photo/opaque', mimeType: ' IMAGE/HEIC ', fileName: '../strange name.JPG' }] });
+    const { getByTestId } = await renderComponent();
+    await fireEvent(getByTestId('editor-webview'), 'message', { nativeEvent: { data: JSON.stringify({ type: 'ready' }) } });
+    await fireEvent(getByTestId('editor-webview'), 'message', { nativeEvent: { data: JSON.stringify({ type: 'request-image-upload' }) } });
+    await waitFor(() => expect(uploadImage).toHaveBeenCalledTimes(1));
+    expect(append).toHaveBeenCalledWith('file', { uri: 'content://photo/opaque', name: 'strange_name.heic', type: 'image/heic' });
+    expect(uploadImage).toHaveBeenCalledWith(expect.anything(), undefined, { isCurrent: expect.any(Function) });
+  });
+
+  it('rejects unknown selected image type before dispatch', async () => {
+    const logger = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    (ImagePicker.launchImageLibraryAsync as jest.Mock).mockResolvedValueOnce({ canceled: false,
+      assets: [{ uri: 'file:///cache/foo.jpg', mimeType: 'application/pdf' }] });
+    const { getByTestId } = await renderComponent();
+    await fireEvent(getByTestId('editor-webview'), 'message', { nativeEvent: { data: JSON.stringify({ type: 'ready' }) } });
+    await fireEvent(getByTestId('editor-webview'), 'message', { nativeEvent: { data: JSON.stringify({ type: 'request-image-upload' }) } });
+    await waitFor(() => expect(showToast).toHaveBeenCalledWith(expect.objectContaining({ type: 'error' })));
+    expect(uploadImage).not.toHaveBeenCalled();
+    logger.mockRestore();
+  });
+
+  it('rejects a previous raw runtime from the same HTML after native reload', async () => {
+    const { getByTestId } = await renderComponent();
+    const original = getByTestId('editor-webview');
+    await fireEvent(original, 'message', { nativeEvent: { data: JSON.stringify({ type: 'ready' }) } });
+    const stale = { sourceActivation: original.props.fixtureSourceActivation, documentActivation: original.props.fixtureDocumentActivation };
+    await fireEvent(original, 'loadStart', { nativeEvent: {} });
+    const reloaded = getByTestId('editor-webview');
+    await fireEvent(reloaded, 'message', { nativeEvent: { data: JSON.stringify({ type: 'ready' }) } });
+    await act(async () => { reloaded.props.rawOnMessage({ nativeEvent: { data: JSON.stringify({ type: 'request-image-upload', ...stale }) } }); });
+    expect(ImagePicker.launchImageLibraryAsync).not.toHaveBeenCalled();
+    await fireEvent(reloaded, 'message', { nativeEvent: { data: JSON.stringify({ type: 'request-image-upload' }) } });
+    await waitFor(() => expect(uploadImage).toHaveBeenCalledTimes(1));
+  });
+
+  it('rejects a stale, missing or different raw source before picker, content and autosave', async () => {
+    const { getByTestId, rerender } = await renderComponent({ content: '<p>A</p>' });
+    const old = getByTestId('editor-webview');
+    await fireEvent(old, 'message', { nativeEvent: { data: JSON.stringify({ type: 'ready' }) } });
+    const oldSource = old.props.fixtureSourceActivation;
+    const oldDocument = old.props.fixtureDocumentActivation;
+    // Same owner, a new credential/session generation: fresh renderer, old raw
+    // notification must not get interpreted as the new active picker request.
+    mockScopeKey = 'verified-session-B';
+    await rerender(<ArticleEditor idTravel="123" content="<p>A</p>" onChange={mockOnChange} />);
+    const current = getByTestId('editor-webview');
+    await fireEvent(current, 'message', { nativeEvent: { data: JSON.stringify({ type: 'ready' }) } });
+    const raw = (target: any, data: any) => target.props.rawOnMessage({ nativeEvent: { data: JSON.stringify(data) } });
+    await act(async () => {
+      raw(current, { type: 'request-image-upload' });
+      raw(current, { type: 'request-image-upload', sourceActivation: oldSource, documentActivation: oldDocument });
+      raw(old, { type: 'content-change', source: 'user', html: '<p>OLD</p>', sourceActivation: oldSource, documentActivation: oldDocument });
+    });
+    expect(ImagePicker.launchImageLibraryAsync).not.toHaveBeenCalled();
+    expect(mockOnChange).not.toHaveBeenCalled();
+    await fireEvent(current, 'message', { nativeEvent: { data: JSON.stringify({ type: 'request-image-upload' }) } });
+    await waitFor(() => expect(uploadImage).toHaveBeenCalledTimes(1));
+  });
+
+  it('never sends a pending system-picker result after a credential generation change', async () => {
+    let finish!: (value: any) => void;
+    (ImagePicker.launchImageLibraryAsync as jest.Mock).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    const { getByTestId } = await renderComponent();
+    const current = getByTestId('editor-webview');
+    await fireEvent(current, 'message', { nativeEvent: { data: JSON.stringify({ type: 'ready' }) } });
+    await fireEvent(current, 'message', { nativeEvent: { data: JSON.stringify({ type: 'request-image-upload' }) } });
+    // Second request during the OS picker cannot dispatch a second call.
+    await fireEvent(current, 'message', { nativeEvent: { data: JSON.stringify({ type: 'request-image-upload' }) } });
+    expect(ImagePicker.launchImageLibraryAsync).toHaveBeenCalledTimes(1);
+    mockScopeKey = 'verified-session-ABA';
+    await act(async () => { finish({ canceled: false, assets: [{ uri: 'file:///cache/a.jpg' }] }); });
+    expect(uploadImage).not.toHaveBeenCalled();
   });
 
   it('does not send a delayed image to a different article or restart the old request', async () => {

@@ -1,5 +1,6 @@
 import { parseRetryAfterSeconds } from '@/api/authShared'
 import { apiClient, ApiError } from '@/api/client'
+import { asQuestUpgradeError } from '@/api/questProtocol'
 
 export class QuestAnswerCheckError extends Error {
   constructor(readonly status: number, readonly retryAfterSeconds?: number) {
@@ -25,6 +26,8 @@ export async function checkQuestStepAnswer(
     if (typeof result?.correct !== 'boolean') throw new QuestAnswerCheckError(502)
     return result.correct
   } catch (error) {
+    const upgrade = asQuestUpgradeError(error)
+    if (upgrade) throw upgrade
     if (!(error instanceof ApiError)) throw error
     const delay = error.status === 429 ? parseRetryAfterSeconds(error.retryAfterHeader) ?? 60 : undefined
     throw new QuestAnswerCheckError(error.status, delay)

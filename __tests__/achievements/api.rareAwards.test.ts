@@ -8,20 +8,21 @@ delete process.env.EXPO_PUBLIC_ACHIEVEMENTS_MOCK
 // DEV-gate enables 404/0/501 mock-fallback (shouldFallbackToMock).
 ;(globalThis as any).__DEV__ = true
 
-jest.mock('@/api/client', () => ({
-  apiClient: {
-    get: jest.fn(),
-    post: jest.fn(),
-  },
-  ApiError: class ApiError extends Error {
-    status: number
-    constructor(status: number, message?: string) {
-      super(message ?? String(status))
-      this.status = status
-      this.name = 'ApiError'
-    }
-  },
-}))
+jest.mock('@/api/client', () => {
+  const get = jest.fn(), post = jest.fn()
+  return {
+    apiClient: { get, post, request: jest.fn((url, options, timeout) => options.method === 'POST' ?
+      post(url, JSON.parse(options.body), timeout, options) : get(url, timeout, options)) },
+    ApiError: class ApiError extends Error {
+      status: number
+      constructor(status: number, message?: string) {
+        super(message ?? String(status))
+        this.status = status
+        this.name = 'ApiError'
+      }
+    },
+  }
+})
 
 jest.mock('@/utils/logger', () => ({
   devWarn: jest.fn(),
@@ -39,6 +40,9 @@ import {
   type RareAward,
 } from '@/api/achievements'
 import { MOCK_RARE_AWARDS, MOCK_RARE_AWARD_CATALOG } from '@/api/achievementsMock'
+
+const ownerScope = { owner: '7', beforeFetch: jest.fn() }
+const ownerOptions = { headers: { 'X-MeTravel-Expected-Owner': '7' }, beforeFetch: ownerScope.beforeFetch, scopedMutation: true }
 
 const mockGet = apiClient.get as jest.MockedFunction<typeof apiClient.get>
 const mockPost = (apiClient as any).post as jest.Mock
@@ -65,7 +69,8 @@ beforeEach(() => {
 describe('rare awards — DTO → domain mappers', () => {
   it('maps a rare award with all fields', async () => {
     mockGet.mockResolvedValueOnce([rareAwardDto()])
-    const result = await fetchMyRareAwards()
+    const result = await fetchMyRareAwards(ownerScope)
+    expect(apiClient.request).toHaveBeenCalledWith('/achievements/rare-awards/me/', { method: 'GET', ...ownerOptions })
     expect(result).toHaveLength(1)
     const a = result[0]
     expect(a).toMatchObject({
@@ -87,7 +92,7 @@ describe('rare awards — DTO → domain mappers', () => {
     mockGet.mockResolvedValueOnce([
       { id: 9, slug: 'x', granted_by_profile: null },
     ])
-    const [a] = await fetchMyRareAwards()
+    const [a] = await fetchMyRareAwards(ownerScope)
     expect(a.level).toBe('legendary')
     expect(a.reason).toBe('')
     expect(a.grantedByProfile).toBeNull()
@@ -133,12 +138,12 @@ describe('rare awards — DTO → domain mappers', () => {
 describe('rare awards — empty + mock fallback', () => {
   it('returns empty array (not mock) when backend returns []', async () => {
     mockGet.mockResolvedValueOnce([])
-    expect(await fetchMyRareAwards()).toEqual([])
+    expect(await fetchMyRareAwards(ownerScope)).toEqual([])
   })
 
   it('falls back to mock on 404 in DEV', async () => {
     mockGet.mockRejectedValueOnce(new ApiError(404))
-    expect(await fetchMyRareAwards()).toBe(MOCK_RARE_AWARDS)
+    expect(await fetchMyRareAwards(ownerScope)).toBe(MOCK_RARE_AWARDS)
   })
 
   it('falls back to mock catalog on 404 in DEV', async () => {
@@ -148,7 +153,7 @@ describe('rare awards — empty + mock fallback', () => {
 
   it('rethrows non-fallback errors (500)', async () => {
     mockGet.mockRejectedValueOnce(new ApiError(500))
-    await expect(fetchMyRareAwards()).rejects.toThrow()
+    await expect(fetchMyRareAwards(ownerScope)).rejects.toThrow()
   })
 })
 

@@ -1,3 +1,5 @@
+import { readQuestUpgradeRequirement } from '@/api/questProtocol'
+
 /**
  * Единый контракт состояний адреса квеста (#3227; предшественники — точечные
  * правки #2896 и #2914). Любая форма адреса раздела — `/quests/<city>/<slug>`,
@@ -16,9 +18,9 @@
  */
 
 /** Чем закончилось адресное чтение, если оно не удалось. */
-export type QuestLoadFailure = 'not_found' | 'error'
+export type QuestLoadFailure = 'not_found' | 'error' | 'upgrade_required'
 
-export type QuestAddressState = 'loading' | 'ready' | 'not_found' | 'error'
+export type QuestAddressState = 'loading' | 'ready' | 'not_found' | 'error' | 'upgrade_required'
 
 /** Коды, которыми сервер говорит «такого объекта нет» (410 — «был и снят»). */
 const NOT_FOUND_STATUSES: ReadonlySet<number> = new Set([404, 410])
@@ -35,6 +37,7 @@ const NOT_FOUND_STATUSES: ReadonlySet<number> = new Set([404, 410])
  */
 export function classifyQuestLoadFailure(error: unknown): QuestLoadFailure | null {
   if (!error) return null
+  if (readQuestUpgradeRequirement(error)) return 'upgrade_required'
   const status = typeof error === 'object' ? (error as { status?: unknown }).status : undefined
   return typeof status === 'number' && NOT_FOUND_STATUSES.has(status) ? 'not_found' : 'error'
 }
@@ -66,6 +69,7 @@ export function resolveQuestAddressState({
   failure,
   loaderNotFound = false,
 }: QuestAddressInput): QuestAddressState {
+  if (failure === 'upgrade_required') return failure
   if (resolved) return 'ready'
   if (loaderNotFound) return 'not_found'
   if (loading) return 'loading'

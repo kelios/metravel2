@@ -1,7 +1,12 @@
 import { OFFLINE_ORPHAN_GRACE_MS, sweepNativeOfflineOrphans } from '@/services/offline/offlineOrphanCleanup.native'
 import type { OfflinePackageManifest } from '@/services/offline/types'
+import { finishNativeOfflineStartupSweep as finishViaAssetAdapter } from '@/services/offline/offlineAssets.native'
+import { finishNativeOfflineStartupSweep } from '@/services/offline/nativeOfflineAssetActivity'
 
 jest.mock('expo-file-system/legacy', () => ({ documentDirectory: 'file:///fixture/' }))
+it('exposes the same native startup generation tracker through the loaded asset adapter', () => {
+  expect(finishViaAssetAdapter).toBe(finishNativeOfflineStartupSweep)
+})
 const root = 'file:///fixture/offline-content/v1/'
 const now = 1_800_000_000_000
 const stale = now - OFFLINE_ORPHAN_GRACE_MS - 1000

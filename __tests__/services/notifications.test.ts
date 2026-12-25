@@ -2,6 +2,7 @@
 // AND-05: Tests for push notification service
 
 import { Platform } from 'react-native';
+import { i18n, translate, translatePlural } from '@/i18n';
 
 // Must mock before importing the module
 const mockSetNotificationChannelAsync = jest.fn().mockResolvedValue(null);
@@ -58,6 +59,8 @@ describe('notifications service', () => {
     });
     mockGetExpoPushTokenAsync.mockResolvedValue({ data: 'ExponentPushToken[test-token]' });
     mockGetLastNotificationResponseAsync.mockResolvedValue(null);
+    mockCancelScheduledNotificationAsync.mockReset().mockResolvedValue(undefined);
+    mockScheduleNotificationAsync.mockReset().mockResolvedValue('scheduled');
   });
 
   afterAll(() => {
@@ -135,6 +138,91 @@ describe('notifications service', () => {
         repeats: false,
       }),
     }));
+  });
+
+  describe('#5248 one-shot reminder characterization', () => {
+    const calls = () => require('@/services/notifications') as typeof import('@/services/notifications');
+    const unfinished = () => calls().scheduleQuestReminder('dragon', 'Dragon quest', 2, 5, 'krakow/dragon');
+    const finished = () => calls().scheduleQuestReturnReminder('u:1', 'dragon', 'Dragon quest', 'krakow', 3);
+    const expectedContent = (platform: string, isFinished: boolean) => ({
+      title: isFinished ? translate('shared:services.notifications.returnReminderTitle') : translate('shared:services.notifications.prodolzhite_priklyuchenie_85f79e46'),
+      body: isFinished ? translatePlural('shared:services.notifications.returnReminderBody', 3, { value1: 'Dragon quest', count: 3 }) : translate('shared:services.notifications.vy_ostanovilis_na_shage_value1_value2_v_kves_8393cf7d', { value1: 2, value2: 5, value3: 'Dragon quest' }),
+      data: { url: isFinished ? '/quests/krakow' : '/quests/krakow/dragon' },
+      ...(platform === 'android' ? { channelId: 'quests' } : {}),
+    });
+    it.each(['ios', 'android'])('preserves both %s IDs, channel, one-shot delay, replacement order and public success results', async (platform) => {
+      Object.defineProperty(Platform, 'OS', { configurable: true, value: platform });
+      await expect(unfinished()).resolves.toBeUndefined();
+      await expect(finished()).resolves.toBe(true);
+      await expect(unfinished()).resolves.toBeUndefined();
+      expect(mockCancelScheduledNotificationAsync.mock.calls).toEqual([['quest-reminder-dragon'], ['quest-return-u%3A1-dragon'], ['quest-reminder-dragon']]);
+      expect(mockScheduleNotificationAsync.mock.calls.map(([request]) => request)).toEqual([
+        { identifier: 'quest-reminder-dragon', content: expectedContent(platform, false), trigger: { type: 'timeInterval', seconds: 86400, repeats: false } },
+        { identifier: 'quest-return-u%3A1-dragon', content: expectedContent(platform, true), trigger: { type: 'timeInterval', seconds: 604800, repeats: false } },
+        { identifier: 'quest-reminder-dragon', content: expectedContent(platform, false), trigger: { type: 'timeInterval', seconds: 86400, repeats: false } },
+      ]);
+      mockCancelScheduledNotificationAsync.mock.invocationCallOrder.forEach((order, index) => expect(order).toBeLessThan(mockScheduleNotificationAsync.mock.invocationCallOrder[index]));
+      expect(mockRequestPermissionsAsync).not.toHaveBeenCalled();
+    });
+    it.each(['ios','android','web'])('never schedules or requests permission on %s when denied or unsupported', async (platform) => {
+      Object.defineProperty(Platform, 'OS', { configurable: true, value: platform });
+      mockGetPermissionsAsync.mockResolvedValue({ granted: false, status: 'denied', ios: { status: 1 } });
+      await expect(unfinished()).resolves.toBeUndefined();
+      await expect(finished()).resolves.toBe(false);
+      expect(mockGetPermissionsAsync).toHaveBeenCalledTimes(platform === 'web' ? 0 : 2);
+      expect(mockRequestPermissionsAsync).not.toHaveBeenCalled();
+      expect(mockCancelScheduledNotificationAsync).not.toHaveBeenCalled();
+      expect(mockScheduleNotificationAsync).not.toHaveBeenCalled();
+    });
+    it('does not request permission for invalid return reminder identity or exhausted city', async () => {
+      await expect(calls().scheduleQuestReturnReminder('', 'dragon', 'Dragon', 'krakow', 3)).resolves.toBe(false);
+      await expect(calls().scheduleQuestReturnReminder('u1', '', 'Dragon', 'krakow', 3)).resolves.toBe(false);
+      await expect(calls().scheduleQuestReturnReminder('u1', 'dragon', 'Dragon', 'krakow', 0)).resolves.toBe(false);
+      expect(mockGetPermissionsAsync).not.toHaveBeenCalled();
+    });
+    it('contains an invalid encoded identity without work when permission is denied or web', async () => {
+      const invalid = () => calls().scheduleQuestReturnReminder('\ud800', 'dragon', 'Dragon', 'krakow', 3);
+      Object.defineProperty(Platform, 'OS', { configurable: true, value: 'web' });
+      await expect(invalid()).resolves.toBe(false);
+      expect(mockGetPermissionsAsync).not.toHaveBeenCalled();
+      Object.defineProperty(Platform, 'OS', { configurable: true, value: 'ios' });
+      mockGetPermissionsAsync.mockResolvedValueOnce({ granted: false, status: 'denied', ios: { status: 1 } });
+      await expect(invalid()).resolves.toBe(false);
+      await expect(invalid()).resolves.toBe(false);
+      expect(mockCancelScheduledNotificationAsync).not.toHaveBeenCalled(); expect(mockScheduleNotificationAsync).not.toHaveBeenCalled();
+    });
+    it('keeps cancellation best effort and preserves schedule failure results', async () => {
+      mockCancelScheduledNotificationAsync.mockRejectedValueOnce(new Error('no matching reminder')).mockRejectedValueOnce(new Error('no matching reminder'));
+      await expect(unfinished()).resolves.toBeUndefined();
+      await expect(finished()).resolves.toBe(true);
+      expect(mockScheduleNotificationAsync).toHaveBeenCalledTimes(2);
+      mockScheduleNotificationAsync.mockRejectedValueOnce(new Error('native failure')).mockRejectedValueOnce(new Error('native failure'));
+      await expect(unfinished()).resolves.toBeUndefined();
+      await expect(finished()).resolves.toBe(false);
+      expect(mockScheduleNotificationAsync).toHaveBeenCalledTimes(4);
+      expect(mockRequestPermissionsAsync).not.toHaveBeenCalled();
+    });
+    it('handles a passive permission read error without scheduling or a prompt', async () => {
+      mockGetPermissionsAsync.mockRejectedValueOnce(new Error('unavailable')).mockRejectedValueOnce(new Error('unavailable'));
+      await expect(unfinished()).resolves.toBeUndefined();
+      await expect(finished()).resolves.toBe(false);
+      expect(mockScheduleNotificationAsync).not.toHaveBeenCalled();
+      expect(mockCancelScheduledNotificationAsync).not.toHaveBeenCalled();
+      expect(mockRequestPermissionsAsync).not.toHaveBeenCalled();
+    });
+    it('builds title/body in the current locale for all five languages, without changing identifiers or links', async () => {
+      const titles = new Set<string>(); const bodies = new Set<string>();
+      try {
+        for (const locale of ['ru', 'be', 'uk', 'pl', 'en'] as const) {
+          await i18n.changeLanguage(locale);
+          await unfinished(); await finished();
+          expect(mockScheduleNotificationAsync).toHaveBeenNthCalledWith(mockScheduleNotificationAsync.mock.calls.length - 1, expect.objectContaining({ identifier: 'quest-reminder-dragon', content: expectedContent('ios', false) }));
+          expect(mockScheduleNotificationAsync).toHaveBeenLastCalledWith(expect.objectContaining({ identifier: 'quest-return-u%3A1-dragon', content: expectedContent('ios', true) }));
+          titles.add(expectedContent('ios', false).title); bodies.add(expectedContent('ios', true).body);
+        }
+        expect(titles.size).toBe(5); expect(bodies.size).toBe(5);
+      } finally { await i18n.changeLanguage('ru'); }
+    });
   });
 
   it('normalizes cold-start responses and clears the consumed native response', async () => {

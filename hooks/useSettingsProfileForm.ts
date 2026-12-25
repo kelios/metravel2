@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   normalizeProfileName,
   updateUserProfile,
@@ -9,6 +10,7 @@ import { showToast } from '@/utils/toast';
 import { openExternalUrl } from '@/utils/externalLinks';
 import type { PreferredMessenger } from '@/api/telegramLink';
 import {
+  isTelegramAuthorityCurrent,
   useConfirmTelegramAuth,
   useMyTelegramLink,
   useStartTelegramAuth,
@@ -16,10 +18,13 @@ import {
 } from '@/hooks/useTelegramLinkApi';
 import type { useUserProfile } from '@/hooks/useUserProfile';
 import { captureSettingsOwnerScope } from '@/utils/settingsOwnerScope';
+import { getCatalogMatchScopeKey, getNoCatalogMatchScope, subscribeCatalogMatchScope } from '@/utils/catalogMatchScope';
 import { translate as i18nT } from '@/i18n'
 
 
 type UserProfile = ReturnType<typeof useUserProfile>['profile'];
+
+const normalizeTelegramUsername = (value: unknown) => String(value ?? '').trim().replace(/^@/, '');
 
 interface UseSettingsProfileFormArgs {
   userId?: string | null;
@@ -64,14 +69,31 @@ export function useSettingsProfileForm({
   const emailNotifyCommentsRef = useRef(false);
   const emailNotifyMessagesRef = useRef(false);
 
-  const [telegramUsername, setTelegramUsername] = useState('');
+  const telegramQueryClient = useQueryClient();
+  const [telegramUsername, setTelegramUsernameState] = useState('');
+  // A committed authority activation is never reused, even if the same local
+  // session later receives a fresh successful response after an owner refusal.
+  const [telegramLease, setTelegramLease] = useState<object | null>(null);
   const [pendingAuthToken, setPendingAuthToken] = useState<string | null>(null);
-  const telegramHydratedRef = useRef(false);
+  const telegramSessionKey = useSyncExternalStore(subscribeCatalogMatchScope, getCatalogMatchScopeKey, getNoCatalogMatchScope);
+  const telegramDraft = useRef<{ key: string | null; owner: string | null | undefined; baseline: string | null; value: string; lease: object | null; pendingToken: string | null; authorityRevision: number }>({
+    key: null, owner: undefined, baseline: null, value: '', lease: null, pendingToken: null, authorityRevision: 0,
+  });
 
   useLayoutEffect(() => {
     mountedRef.current = true;
     activeToken.current = scopeToken;
-    return () => { mountedRef.current = false; activeToken.current = null; };
+    const draft = telegramDraft.current;
+    return () => {
+      mountedRef.current = false;
+      activeToken.current = null;
+      // StrictMode cleanup/setup is another committed activation, not a way
+      // to revive a previously retained Telegram handler or in-flight scope.
+      draft.lease = null;
+      draft.baseline = null;
+      draft.value = '';
+      draft.pendingToken = null;
+    };
   }, [scopeToken]);
 
   // The screen also keys its private subtree by owner. This reset protects the
@@ -81,7 +103,6 @@ export function useSettingsProfileForm({
     ownerRef.current = userId;
     saveSeqRef.current += 1;
     hydratedRef.current = false;
-    telegramHydratedRef.current = false;
     hasUnsavedChangesRef.current = false;
     setFirstName('');
     setLastName('');
@@ -92,7 +113,7 @@ export function useSettingsProfileForm({
     setEmailNotifyComments(false);
     setEmailNotifyMessages(false);
     setProfileSaving(false);
-    setTelegramUsername('');
+    setTelegramUsernameState('');
     setPendingAuthToken(null);
     setAvatarPreviewUrl('');
   }, [userId, setAvatarPreviewUrl]);
@@ -228,38 +249,89 @@ export function useSettingsProfileForm({
   );
 
   // ── Telegram-привязка (FE-421) ────────────────────────────────────────────
-  const { data: telegramLink, isLoading: telegramLoading } = useMyTelegramLink();
+  const { data: telegramLink, isLoading: telegramLoading, sessionKey: querySessionKey, authorityRevision } = useMyTelegramLink();
   const updateTelegram = useUpdateTelegramLink();
   const startTelegram = useStartTelegramAuth();
   const confirmTelegram = useConfirmTelegramAuth();
 
-  useEffect(() => {
-    if (!userId || !telegramLink) return;
-    // Не затираем несохранённый ввод пользователя после первичной гидрации.
-    if (telegramHydratedRef.current) return;
-    setTelegramUsername(telegramLink.telegramUsername ?? '');
-    telegramHydratedRef.current = true;
-  }, [telegramLink, userId]);
+  const captureTelegramScope = useCallback(() => {
+    const liveAuthority = () => telegramDraft.current.lease === telegramLease &&
+      isTelegramAuthorityCurrent(telegramQueryClient, userId, telegramSessionKey, authorityRevision);
+    if (!telegramLease || !telegramSessionKey || !liveAuthority()) return null;
+    const scope = captureSettingsOwnerScope(userId, () => mountedRef.current && activeToken.current === scopeToken && liveAuthority());
+    return scope ? { ...scope, sessionKey: telegramSessionKey, authorityRevision } : null;
+  }, [scopeToken, telegramLease, telegramSessionKey, authorityRevision, userId, telegramQueryClient]);
 
-  const telegramVerified = telegramLink?.telegramVerified ?? false;
-  const preferredMessenger: PreferredMessenger | null = telegramLink?.preferredMessenger ?? null;
+  const setTelegramUsername = useCallback((value: string) => {
+    if (!captureTelegramScope() || telegramDraft.current.key !== telegramSessionKey || telegramDraft.current.baseline === null) return;
+    telegramDraft.current.value = value;
+    setTelegramUsernameState(value);
+  }, [captureTelegramScope, telegramSessionKey]);
+
+  useLayoutEffect(() => {
+    const draft = telegramDraft.current;
+    const retire = () => {
+      draft.lease = null;
+      draft.baseline = null;
+      draft.value = '';
+      draft.pendingToken = null;
+      setTelegramUsernameState('');
+      setTelegramLease(null);
+      setPendingAuthToken(null);
+    };
+    if (draft.key !== telegramSessionKey || draft.owner !== userId || draft.authorityRevision !== authorityRevision) {
+      // Session-keyed query provenance, never a response timestamp, fences hydration.
+      draft.key = telegramSessionKey;
+      draft.owner = userId;
+      draft.authorityRevision = authorityRevision;
+      retire();
+    }
+    // A definitive owner rejection masks data without changing the local key.
+    // Retire the entire activation before any retained callback can send a command.
+    if (!telegramSessionKey || telegramSessionKey !== getCatalogMatchScopeKey() || !captureScope() || querySessionKey !== telegramSessionKey || !telegramLink || !isTelegramAuthorityCurrent(telegramQueryClient, userId, telegramSessionKey, authorityRevision)) {
+      if (draft.lease !== null) retire();
+      return;
+    }
+    if (draft.lease === null) {
+      draft.lease = {};
+      draft.pendingToken = null;
+      setPendingAuthToken(null);
+      setTelegramLease(draft.lease);
+    }
+    const fresh = telegramLink.telegramUsername ?? '';
+    const freshNormalized = normalizeTelegramUsername(fresh);
+    const currentNormalized = normalizeTelegramUsername(draft.value);
+    const previous = draft.baseline;
+    draft.baseline = freshNormalized;
+    if (previous === null || currentNormalized === previous || currentNormalized === freshNormalized) {
+      draft.value = fresh;
+      setTelegramUsernameState(fresh);
+      return;
+    }
+    if (previous !== freshNormalized) {
+      void showToast({ type: 'info', text1: i18nT('profile:hooks.useSettingsProfileForm.telegram_refetch_conflict'), visibilityTime: 4000 });
+    }
+  }, [captureScope, telegramLink, telegramLink?.telegramUsername, telegramSessionKey, querySessionKey, authorityRevision, userId, telegramQueryClient]);
+
+  const telegramReady = Boolean(telegramLease && telegramDraft.current.lease === telegramLease && telegramLink) && telegramDraft.current.key === telegramSessionKey && telegramDraft.current.owner === userId && querySessionKey === telegramSessionKey && telegramDraft.current.authorityRevision === authorityRevision && isTelegramAuthorityCurrent(telegramQueryClient, userId, telegramSessionKey, authorityRevision);
+  const telegramVerified = telegramReady && (telegramLink?.telegramVerified ?? false);
+  const preferredMessenger: PreferredMessenger | null = telegramReady ? telegramLink?.preferredMessenger ?? null : null;
 
   const telegramUsernameDirty = useMemo(() => {
-    const norm = (v: unknown) => String(v ?? '').trim().replace(/^@/, '');
-    return norm(telegramUsername) !== norm(telegramLink?.telegramUsername);
-  }, [telegramUsername, telegramLink?.telegramUsername]);
+    return telegramReady && normalizeTelegramUsername(telegramUsername) !== normalizeTelegramUsername(telegramLink?.telegramUsername);
+  }, [telegramReady, telegramUsername, telegramLink?.telegramUsername]);
 
   const telegramBusy =
-    telegramLoading ||
+    telegramLoading || !telegramReady ||
     updateTelegram.isPending ||
     startTelegram.isPending ||
     confirmTelegram.isPending;
 
   const saveTelegramUsername = useCallback(() => {
-    const scope = captureScope();
-    if (!scope) return;
+    const scope = captureTelegramScope();
+    if (!scope || telegramDraft.current.key !== telegramSessionKey || telegramDraft.current.baseline === null) return;
     updateTelegram.mutate(
-      { input: { telegramUsername }, scope },
+      { input: { telegramUsername: telegramDraft.current.value }, scope },
       {
         onSuccess: () => {
           if (scope.isCurrent()) showToast({ type: 'success', text1: i18nT('profile:hooks.useSettingsProfileForm.telegram_sohranen_2f6d1b99'), visibilityTime: 2000 });
@@ -271,11 +343,11 @@ export function useSettingsProfileForm({
         },
       },
     );
-  }, [captureScope, telegramUsername, updateTelegram]);
+  }, [captureTelegramScope, telegramSessionKey, updateTelegram]);
 
   const startTelegramAuth = useCallback(() => {
-    const scope = captureScope();
-    if (!scope) return;
+    const scope = captureTelegramScope();
+    if (!scope || telegramDraft.current.key !== telegramSessionKey || telegramDraft.current.baseline === null) return;
     startTelegram.mutate(scope, {
       onSuccess: async ({ deeplink }) => {
         if (!scope.isCurrent()) return;
@@ -287,6 +359,7 @@ export function useSettingsProfileForm({
         } catch {
           token = null;
         }
+        telegramDraft.current.pendingToken = token;
         setPendingAuthToken(token);
         await openExternalUrl(deeplink);
       },
@@ -296,14 +369,16 @@ export function useSettingsProfileForm({
         showToast({ type: 'error', text1: i18nT('profile:hooks.useSettingsProfileForm.oshibka_d3c70bab'), text2: message, visibilityTime: 4000 });
       },
     });
-  }, [captureScope, startTelegram]);
+  }, [captureTelegramScope, telegramSessionKey, startTelegram]);
 
   const confirmTelegramAuth = useCallback(() => {
-    const scope = captureScope();
-    if (!pendingAuthToken || !scope) return;
-    confirmTelegram.mutate({ token: pendingAuthToken, scope }, {
+    const scope = captureTelegramScope();
+    const token = telegramDraft.current.pendingToken;
+    if (!token || !scope || telegramDraft.current.key !== telegramSessionKey || telegramDraft.current.baseline === null) return;
+    confirmTelegram.mutate({ token, scope }, {
       onSuccess: () => {
-        if (!scope.isCurrent()) return;
+        if (!scope.isCurrent() || telegramDraft.current.pendingToken !== token) return;
+        telegramDraft.current.pendingToken = null;
         setPendingAuthToken(null);
         showToast({ type: 'success', text1: i18nT('profile:hooks.useSettingsProfileForm.telegram_podtverzhden_b62c389d'), visibilityTime: 2000 });
       },
@@ -313,12 +388,12 @@ export function useSettingsProfileForm({
         showToast({ type: 'error', text1: i18nT('profile:hooks.useSettingsProfileForm.oshibka_d3c70bab'), text2: message, visibilityTime: 4000 });
       },
     });
-  }, [captureScope, confirmTelegram, pendingAuthToken]);
+  }, [captureTelegramScope, telegramSessionKey, confirmTelegram]);
 
   const changePreferredMessenger = useCallback(
     (next: PreferredMessenger) => {
-      const scope = captureScope();
-      if (next === preferredMessenger || !scope) return;
+      const scope = captureTelegramScope();
+      if (next === preferredMessenger || !scope || telegramDraft.current.key !== telegramSessionKey || telegramDraft.current.baseline === null) return;
       updateTelegram.mutate(
         { input: { preferredMessenger: next }, scope },
         {
@@ -331,7 +406,7 @@ export function useSettingsProfileForm({
         },
       );
     },
-    [captureScope, preferredMessenger, updateTelegram],
+    [captureTelegramScope, telegramSessionKey, preferredMessenger, updateTelegram],
   );
 
   return {
@@ -356,13 +431,13 @@ export function useSettingsProfileForm({
     handleEmailNotifyCommentsChange,
     handleEmailNotifyMessagesChange,
     // Telegram-привязка (FE-421)
-    telegramUsername,
+    telegramUsername: telegramReady ? telegramUsername : '',
     setTelegramUsername,
     telegramVerified,
     preferredMessenger,
     telegramUsernameDirty,
     telegramBusy,
-    telegramAwaitingConfirm: pendingAuthToken != null,
+    telegramAwaitingConfirm: telegramReady && pendingAuthToken != null,
     saveTelegramUsername,
     startTelegramAuth,
     confirmTelegramAuth,

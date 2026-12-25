@@ -40,6 +40,15 @@ jest.mock('@/api/user', () => ({
 
 let mockOwner: string | null = '42'
 let mockGeneration = 0
+let mockTelegramUpdatedAt = 1
+let mockQuerySessionKey: string | undefined
+let mockTelegramUnavailable = false
+let mockAuthorityRevision = 0
+jest.mock('@/utils/catalogMatchScope', () => ({
+  getCatalogMatchScopeKey: () => JSON.stringify([mockOwner, mockGeneration]),
+  getNoCatalogMatchScope: () => null,
+  subscribeCatalogMatchScope: () => () => {},
+}))
 const mockTelegram = { telegramUsername: 'a-synthetic', telegramVerified: false, preferredMessenger: null as null | 'telegram' }
 const mockTelegramMutate = jest.fn()
 const mockStartTelegram = jest.fn()
@@ -49,7 +58,8 @@ jest.mock('@/stores/authStore', () => ({
   getAuthSessionGeneration: () => mockGeneration,
 }))
 jest.mock('@/hooks/useTelegramLinkApi', () => ({
-  useMyTelegramLink: () => ({ data: mockOwner ? mockTelegram : undefined, isLoading: false }),
+  useMyTelegramLink: () => ({ data: mockOwner && !mockTelegramUnavailable ? mockTelegram : undefined, isLoading: false, dataUpdatedAt: mockTelegramUpdatedAt, sessionKey: mockQuerySessionKey ?? JSON.stringify([mockOwner, mockGeneration]), authorityRevision: mockAuthorityRevision }),
+  isTelegramAuthorityCurrent: (_client: unknown, owner: string, key: string, revision: number) => !mockTelegramUnavailable && owner === mockOwner && key === JSON.stringify([mockOwner, mockGeneration]) && (mockQuerySessionKey ?? key) === key && revision === mockAuthorityRevision,
   useUpdateTelegramLink: () => ({ mutate: mockTelegramMutate, isPending: false }),
   useStartTelegramAuth: () => ({ mutate: mockStartTelegram, isPending: false }),
   useConfirmTelegramAuth: () => ({ mutate: mockConfirmTelegram, isPending: false }),
@@ -366,5 +376,112 @@ describe('#4807 profile form owner scope', () => {
     expect(a.setProfile).not.toHaveBeenCalled()
     expect(b.setProfile).not.toHaveBeenCalled()
     expect(showToast).not.toHaveBeenCalled()
+  })
+})
+
+
+describe('#4806 Telegram snapshot refresh', () => {
+  beforeEach(() => { jest.clearAllMocks(); mockOwner = '42'; mockGeneration = 0; mockTelegramUpdatedAt = 1; mockQuerySessionKey = undefined; mockTelegramUnavailable = false; mockAuthorityRevision = 0; mockTelegram.telegramUsername = 'old-synthetic' })
+  afterEach(() => { mockOwner = '42'; mockGeneration = 0; mockTelegramUpdatedAt = 1; mockQuerySessionKey = undefined; mockTelegramUnavailable = false; mockAuthorityRevision = 0; mockTelegram.telegramUsername = 'a-synthetic' })
+  const setup = () => {
+    const args = makeArgs();
+    const hook = renderHook((props: ReturnType<typeof makeArgs>) => useSettingsProfileForm(props), { initialProps: args, ...withQueryClient() })
+    const fresh = (value: string) => { mockTelegram.telegramUsername = value; mockTelegramUpdatedAt++; mockQuerySessionKey = undefined; hook.rerender({ ...args }) }
+    return { ...hook, args, fresh }
+  }
+  it('adopts a fresh server snapshot when no genuine edit exists', () => {
+    const { result, fresh } = setup()
+    expect(result.current.telegramUsername).toBe('old-synthetic')
+    fresh('fresh-synthetic')
+    expect(result.current.telegramUsername).toBe('fresh-synthetic')
+    expect(result.current.telegramUsernameDirty).toBe(false)
+    expect(showToast).not.toHaveBeenCalled()
+  })
+  it('keeps dirty input on conflict, notifies once and permits revert', () => {
+    const { result, fresh } = setup()
+    act(() => result.current.setTelegramUsername('local-synthetic'))
+    fresh('fresh-synthetic')
+    expect(result.current.telegramUsername).toBe('local-synthetic')
+    expect(result.current.telegramUsernameDirty).toBe(true)
+    expect(showToast).toHaveBeenCalledTimes(1)
+    fresh('fresh-synthetic')
+    expect(showToast).toHaveBeenCalledTimes(1)
+    act(() => result.current.setTelegramUsername(' @fresh-synthetic '))
+    expect(result.current.telegramUsernameDirty).toBe(false)
+    fresh('third-synthetic')
+    expect(result.current.telegramUsername).toBe('third-synthetic')
+    expect(result.current.telegramUsernameDirty).toBe(false)
+  })
+  it('preserves a failed save and clears dirty when server confirms the draft', () => {
+    const { result, fresh } = setup()
+    act(() => result.current.setTelegramUsername('local-synthetic'))
+    act(() => result.current.saveTelegramUsername())
+    act(() => mockTelegramMutate.mock.calls[0][1].onError(new Error('synthetic failure')))
+    expect(result.current.telegramUsername).toBe('local-synthetic')
+    expect(result.current.telegramUsernameDirty).toBe(true)
+    fresh('local-synthetic')
+    expect(result.current.telegramUsernameDirty).toBe(false)
+  })
+  it('saves the atomically current draft even if the rendered save callback is retained before the latest edit', () => {
+    const { result } = setup()
+    const save = result.current.saveTelegramUsername
+    act(() => { result.current.setTelegramUsername('fresh-edit'); save() })
+    expect(mockTelegramMutate).toHaveBeenCalledTimes(1)
+    expect(mockTelegramMutate.mock.calls[0][0].input).toEqual({ telegramUsername: 'fresh-edit' })
+  })
+  it.each([401, 409])('retires all retained command callbacks and pending feedback after same-key owner refusal %s, even after recovery', async (_status) => {
+    const { result, args, rerender, fresh } = setup()
+    act(() => result.current.startTelegramAuth())
+    const [, initialStart] = mockStartTelegram.mock.calls[0]
+    await act(async () => initialStart.onSuccess({ deeplink: 'https://t.me/metravel_bot?start=synthetic-token' }))
+    expect(result.current.telegramAwaitingConfirm).toBe(true)
+    act(() => result.current.setTelegramUsername('private-draft'))
+    act(() => result.current.saveTelegramUsername())
+    const [oldUpdate, oldFeedback] = mockTelegramMutate.mock.calls[0]
+    const retained = { save: result.current.saveTelegramUsername, start: result.current.startTelegramAuth, confirm: result.current.confirmTelegramAuth, messenger: result.current.changePreferredMessenger, edit: result.current.setTelegramUsername }
+    mockTelegramMutate.mockClear(); mockStartTelegram.mockClear(); mockConfirmTelegram.mockClear(); jest.mocked(openExternalUrl).mockClear(); jest.mocked(showToast).mockClear()
+    const previousKey = JSON.stringify([mockOwner, mockGeneration])
+    mockTelegramUnavailable = true // actual query masks the retained data on 401/409
+    rerender({ ...args })
+    expect(JSON.stringify([mockOwner, mockGeneration])).toBe(previousKey)
+    expect(result.current.telegramUsername).toBe('')
+    expect(result.current.telegramAwaitingConfirm).toBe(false)
+    expect(result.current.telegramBusy).toBe(true)
+    expect(oldUpdate.scope.isCurrent()).toBe(false)
+    const attempt = () => { retained.edit('stale-edit'); retained.save(); retained.start(); retained.confirm(); retained.messenger('whatsapp') }
+    act(attempt)
+    act(() => oldFeedback.onSuccess())
+    await act(async () => initialStart.onSuccess({ deeplink: 'https://t.me/metravel_bot?start=late-token' }))
+    expect(mockTelegramMutate).not.toHaveBeenCalled(); expect(mockStartTelegram).not.toHaveBeenCalled(); expect(mockConfirmTelegram).not.toHaveBeenCalled()
+    expect(showToast).not.toHaveBeenCalled(); expect(openExternalUrl).not.toHaveBeenCalled()
+    mockTelegramUnavailable = false
+    fresh('recovered-same-session')
+    expect(result.current.telegramUsername).toBe('recovered-same-session')
+    expect(result.current.telegramBusy).toBe(false)
+    act(attempt)
+    expect(mockTelegramMutate).not.toHaveBeenCalled(); expect(mockStartTelegram).not.toHaveBeenCalled(); expect(mockConfirmTelegram).not.toHaveBeenCalled()
+    expect(oldUpdate.scope.isCurrent()).toBe(false)
+    act(() => { result.current.setTelegramUsername('new-authority'); result.current.saveTelegramUsername() })
+    expect(mockTelegramMutate).toHaveBeenCalledTimes(1)
+    expect(mockTelegramMutate.mock.calls[0][0].input).toEqual({ telegramUsername: 'new-authority' })
+  })
+  it('retires old credentials and refuses the old cached snapshot until a fresh one arrives', () => {
+    const { result, args, rerender, fresh } = setup()
+    act(() => result.current.setTelegramUsername('old-draft'))
+    const stale = result.current.saveTelegramUsername
+    mockQuerySessionKey = JSON.stringify([mockOwner, mockGeneration])
+    mockGeneration++
+    mockTelegramUpdatedAt += 1000 // obsolete response can arrive with a newer wall-clock timestamp
+    mockTelegram.telegramUsername = 'late-old-session'
+    rerender({ ...args })
+    expect(result.current.telegramUsername).toBe('')
+    expect(result.current.telegramUsernameDirty).toBe(false)
+    expect(result.current.telegramBusy).toBe(true)
+    act(() => stale())
+    expect(mockTelegramMutate).not.toHaveBeenCalled()
+    fresh('new-session-value')
+    expect(result.current.telegramUsername).toBe('new-session-value')
+    expect(result.current.telegramUsernameDirty).toBe(false)
+    expect(result.current.telegramBusy).toBe(false)
   })
 })

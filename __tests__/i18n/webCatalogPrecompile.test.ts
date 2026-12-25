@@ -331,3 +331,21 @@ describe('catalog external input revision', () => {
     expect(() => plugin.getCatalogRevision(fixture)).toThrow('Catalog import escapes locale')
   })
 })
+
+
+// #5236: runtime translation keys are compiled to objects on web. A key
+// placed in a TypeScript literal union crashes Metro before TS erasure.
+it('compiles the actual quest step upgrade card for production web', () => {
+  const filename = path.join(ROOT, 'components/quests/questWizardStepCard.tsx')
+  const result = transformSync(fs.readFileSync(filename, 'utf8'), {
+    configFile: false,
+    babelrc: false,
+    filename,
+    envName: 'production',
+    caller: { name: 'metro', platform: 'web' },
+    parserOpts: { plugins: ['typescript', 'jsx'] },
+    plugins: [[plugin, { projectRoot: ROOT, precompileDeferredCatalogs: true, catalogRevision: revision }]],
+  })
+  expect(result?.code).toContain(hashTranslationKey('quests:questUpgrade.draftSaveFailed').toString(36))
+  expect(result?.code).toContain(hashTranslationKey('quests:questUpgrade.cacheValidationFailed').toString(36))
+})

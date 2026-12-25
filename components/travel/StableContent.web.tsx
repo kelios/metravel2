@@ -13,7 +13,7 @@
 //
 // Platform-сплит выбран по образцу `NativeRoutePickerMap` (#1148): native сохраняет
 // синхронный импорт и прежнее поведение, а web этот код просто не видит.
-import React, { memo, Suspense, useMemo, useRef, useState } from 'react';
+import React, { memo, Suspense, useCallback, useMemo, useRef, useState } from 'react';
 
 import type { ArticleBodyMediaIndex } from '@/components/travel/stableContent/articleBodyMedia';
 import { prepareStableContentHtml } from '@/components/travel/stableContent/htmlTransform';
@@ -74,7 +74,7 @@ const StableContent: React.FC<StableContentProps> = memo(({ html, lang, fullWidt
   // lightbox changes so the image nodes, enrichment and focus trigger survive.
   const preparedMarkup = useMemo(() => inertMarkup(prepared), [prepared]);
 
-  const scrollToHashTarget = (hash: string) => {
+  const scrollToHashTarget = useCallback((hash: string) => {
     try {
       if (typeof document === "undefined") return false;
       const raw = String(hash || "");
@@ -90,7 +90,7 @@ const StableContent: React.FC<StableContentProps> = memo(({ html, lang, fullWidt
     } catch {
       return false;
     }
-  };
+  }, []);
 
   useStableContentWebEffects({
     prepared,

@@ -20,7 +20,13 @@ import { getThemedColors } from '@/constants/designSystem'
 import { i18n, translate as i18nT } from '@/i18n'
 import { checkQuestStepAnswer, QuestAnswerCheckError } from '@/api/questAnswerCheck'
 import { recordQuestAnswerAttempt } from '@/utils/questAnswerTelemetry'
+import AsyncStorage from '@react-native-async-storage/async-storage'
+import { openQuestUpgrade } from '@/utils/questUpgradeAction'
+import { readQuestUpgradeDrafts } from '@/utils/questUpgradeDraft'
+import { QuestClientUpgradeRequiredError } from '@/api/questProtocol'
 import { buildAnswerChecker } from '@/utils/questAdapters'
+
+jest.mock('@/utils/questUpgradeAction', () => ({ openQuestUpgrade: jest.fn() }))
 
 jest.mock('@/components/quests/QuestStepInaccuracyAction', () => () => null)
 
@@ -359,6 +365,45 @@ describe('#4238 — проверка публичного шага', () => {
     expect(recordQuestAnswerAttempt).toHaveBeenCalledWith(expect.objectContaining({
       stepId: 'step-1', verdict: 'accepted', isFreeText: false,
     }))
+  })
+
+  it('retains the raw draft and offers an upgrade without counting or retrying the answer', async () => {
+    const drafts = new Map<string, string>()
+    const scope = 'upgrade-test__u169'
+    const screen = await renderCard({ step, answerDrafts: drafts, upgradeDraftScope: scope })
+    check.mockRejectedValueOnce(new QuestClientUpgradeRequiredError({ code: 'quest_client_upgrade_required', minimum_protocol: 2 }))
+    await submitAnswer(screen, '  Три  ')
+    expect(screen.getByTestId('quest-step-upgrade-action')).toBeTruthy()
+    expect(screen.props.onSubmit).not.toHaveBeenCalled()
+    expect(screen.props.onWrongAttempt).not.toHaveBeenCalled()
+    expect(recordQuestAnswerAttempt).not.toHaveBeenCalled()
+    expect((await readQuestUpgradeDrafts(scope)).get(`${screen.props.questNumericId}:step-1`)).toBe('  Три  ')
+    await fireEvent.press(screen.getByTestId('quest-step-check'))
+    expect(check).toHaveBeenCalledTimes(1)
+  })
+
+  it('retains the latest unsent input if a background upgrade unmounts the wizard', async () => {
+    const scope = 'background-unmount__u169'
+    const screen = await renderCard({ step, answerDrafts: new Map(), upgradeDraftScope: scope })
+    await fireEvent.changeText(screen.getByPlaceholderText(/Ваш ответ/), 'first')
+    await fireEvent.changeText(screen.getByPlaceholderText(/Ваш ответ/), ' newest raw ')
+    await screen.unmount()
+    expect((await readQuestUpgradeDrafts(scope)).get(`${screen.props.questNumericId}:step-1`)).toBe(' newest raw ')
+    expect(check).not.toHaveBeenCalled()
+  })
+
+  it('does not reload or open the store if draft persistence fails', async () => {
+    const screen = await renderCard({ step, answerDrafts: new Map(), upgradeDraftScope: 'save-failed__u169' })
+    const storage = jest.spyOn(AsyncStorage, 'setItem').mockRejectedValue(new Error('quota'))
+    try {
+      check.mockRejectedValueOnce(new QuestClientUpgradeRequiredError({ code: 'quest_client_upgrade_required', minimum_protocol: 2 }))
+      await submitAnswer(screen, 'Три')
+      expect(screen.getByTestId('quest-step-upgrade-action')).toBeTruthy()
+      await fireEvent.press(screen.getByTestId('quest-step-upgrade-action'))
+      expect(openQuestUpgrade).not.toHaveBeenCalled()
+      expect(screen.getByTestId('quest-step-check-failure')).toBeTruthy()
+      expect(screen.props.onSubmit).not.toHaveBeenCalled()
+    } finally { storage.mockRestore() }
   })
 
   it('отклонённый ответ сервера запускает паузу, даже если локальный checker принимает всё', async () => {

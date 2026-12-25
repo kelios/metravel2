@@ -204,6 +204,53 @@ describe('#4448 return to an authored fragment link of the article body', () => 
     expect(owner.scrollTop).toBe(OFFSETS.index);
   });
 
+  it('restores a changed fragment on popstate alone and corrects a late native scroll overwrite', async () => {
+    owner.scrollTop = 500;
+    fireEvent.click(links[0]);
+    const oldURL = window.location.href;
+    const departure = { to: oldURL, part: 0, link: 0, top: OFFSETS.index + 60 - 500, at: 1 };
+    const state = { id: 'router-entry', articleReturn: departure };
+    await act(async () => {
+      window.history.replaceState(state, '', PAGE);
+      window.dispatchEvent(new PopStateEvent('popstate', { state }));
+    });
+    expect(owner.scrollTop).toBe(500);
+    // Duplicate hashchange is not a new restoration or direction change.
+    window.dispatchEvent(new HashChangeEvent('hashchange', { oldURL, newURL: PAGE }));
+    owner.scrollTop = OFFSETS.mill; // WebKit persisted-scroll restoration wins the first write.
+    await waitFor(() => expect(owner.scrollTop).toBe(500));
+    // Once the reader actually scrolls, no further relocation is permitted.
+    window.dispatchEvent(new Event('wheel'));
+    owner.scrollTop = 800;
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 160)); });
+    expect(owner.scrollTop).toBe(800);
+    await act(async () => {
+      window.history.replaceState({ id: 'router-entry-1' }, '', oldURL);
+      window.dispatchEvent(new PopStateEvent('popstate', { state: window.history.state }));
+    });
+    expect(owner.scrollTop).toBe(OFFSETS.mill);
+  });
+
+  it('does not restore when a backgrounded timer wakes after its bounded deadline', async () => {
+    jest.useFakeTimers();
+    try {
+      owner.scrollTop = 500;
+      fireEvent.click(links[0]);
+      const oldURL = window.location.href;
+      const departure = { to: oldURL, part: 0, link: 0, top: OFFSETS.index + 60 - 500, at: 1 };
+      await traverse('', { id: 'router-entry', articleReturn: departure });
+      expect(owner.scrollTop).toBe(500);
+      // A suspended/backgrounded page wakes well after the 900ms ownership
+      // window. The pending callback must not perform even one stale write.
+      owner.scrollTop = 800;
+      jest.setSystemTime(Date.now() + 1000);
+      await act(async () => { jest.advanceTimersByTime(70); });
+      expect(owner.scrollTop).toBe(800);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('keeps the reader in place when the entry was marked for another destination', async () => {
     window.history.replaceState({ id: 'hill-entry' }, '', `${PAGE}#hill`);
     owner.scrollTop = 4321;

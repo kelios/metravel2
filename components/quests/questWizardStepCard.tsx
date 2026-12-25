@@ -35,6 +35,10 @@ import { copyQuestCoords, openQuestMap, type QuestMapApp } from './questWizardHe
 import { type QuestLegInfo } from './questStepDistance'
 import type { QuestAnswerChecker, QuestPoiInfo, QuestStep } from './types'
 import { useQuestStepCheck } from './useQuestStepCheck'
+import { readQuestUpgradeDrafts, mergeQuestUpgradeDrafts, removeQuestUpgradeDraft, isQuestUpgradeDraftScope } from '@/utils/questUpgradeDraft'
+import { openQuestUpgrade } from '@/utils/questUpgradeAction'
+import { ensureQuestBundleDenialDurable, recordQuestBundleDenial } from '@/services/offline/questBundleDenial'
+import { getAuthPublicationRevision, isAuthTransitionBlocked } from '@/utils/authTransition'
 import { formatDistance } from '@/utils/distanceCalculator'
 import { formatTravelTime } from '@/utils/travelTime'
 import { translate as i18nT, translatePlural } from '@/i18n'
@@ -188,6 +192,8 @@ type StepCardProps = {
    * Хранилище принадлежит визарду и в прогресс, попытки и аналитику не попадает.
    */
   answerDrafts?: Map<string, string>
+  upgradeDraftScope?: string
+  upgradeQuestId?: string
   /** Заголовок точки — web-ориентир фокуса после перехода между точками (#3720). */
   titleFocusRef?: React.Ref<TextInstance>
 }
@@ -307,16 +313,33 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
     onAnswerBlur,
     onAnswerFeedback,
     answerDrafts,
+    upgradeDraftScope,
+    upgradeQuestId,
     titleFocusRef,
   } = props
 
   const [value, setValue] = useState('')
+  const latestValue = useRef('')
   const [error, setError] = useState('')
   // #3678: ошибка пустой отправки связывается с полем; отказ по существу ответа — нет.
   const [emptyAnswerError, setEmptyAnswerError] = useState(false)
   // Момент, до которого проверка ответа на паузе (#1428), и остаток в секундах
   // для игрока: без видимого счётчика пауза читается как сломанная кнопка.
-  const server = useQuestStepCheck(step, questNumericId, savedAnswer)
+  const persistUpgradeDraft = useCallback(async (upgradeError?: unknown) => {
+    const revision = getAuthPublicationRevision()
+    if (upgradeError && upgradeQuestId) await recordQuestBundleDenial(upgradeQuestId, upgradeError, () => revision === getAuthPublicationRevision() && !isAuthTransitionBlocked())
+    if (!upgradeDraftScope || !isQuestUpgradeDraftScope(upgradeDraftScope)) throw new Error('Quest draft owner unavailable')
+    const key = cooldownKey(questNumericId, step.id)
+    await mergeQuestUpgradeDrafts(upgradeDraftScope, answerDrafts ?? new Map(), key, latestValue.current)
+  }, [answerDrafts, questNumericId, step.id, upgradeDraftScope, upgradeQuestId])
+  const server = useQuestStepCheck(step, questNumericId, savedAnswer, persistUpgradeDraft)
+  const [savingUpgradeDraft, setSavingUpgradeDraft] = useState(false)
+  const inputRevision = useRef(0)
+  const actionGeneration = useRef(0)
+  useEffect(() => {
+    actionGeneration.current += 1
+    return () => { actionGeneration.current += 1 }
+  }, [upgradeDraftScope, step.id])
   const [localCooldownUntil, setCooldownUntil] = useState(0)
   const cooldownUntil = Math.max(localCooldownUntil, server.retryUntil)
   const [cooldownSecondsLeft, setCooldownSecondsLeft] = useState(0)
@@ -350,7 +373,24 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
   const stepShownAtRef = useRef(Date.now())
 
   useEffect(() => {
-    setValue(answerDrafts?.get(cooldownKey(questNumericId, step.id)) ?? '')
+    const key = cooldownKey(questNumericId, step.id)
+    latestValue.current = answerDrafts?.get(key) ?? ''
+    setValue(latestValue.current)
+    const revision = ++inputRevision.current
+    let cancelled = false
+    if (upgradeDraftScope && isQuestUpgradeDraftScope(upgradeDraftScope) && savedAnswer) {
+      void removeQuestUpgradeDraft(upgradeDraftScope, key).catch(() => undefined)
+    }
+    if (upgradeDraftScope && isQuestUpgradeDraftScope(upgradeDraftScope) && !savedAnswer) {
+      void readQuestUpgradeDrafts(upgradeDraftScope).then((drafts) => {
+        if (cancelled || revision !== inputRevision.current) return
+        const draft = drafts.get(key)
+        if (!draft || answerDrafts?.has(key)) return
+        answerDrafts?.set(key, draft)
+        latestValue.current = draft
+        setValue(draft)
+      })
+    }
     setError('')
     setEmptyAnswerError(false)
     // Не «сбросить паузу», а «поднять ту, что осталась от этого шага»: иначе
@@ -358,7 +398,8 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
     const pending = stepCooldowns.get(cooldownKey(questNumericId, step.id))
     setCooldownUntil(pending && pending.until > Date.now() ? pending.until : 0)
     stepShownAtRef.current = Date.now()
-  }, [answerDrafts, questNumericId, step.id])
+    return () => { cancelled = true }
+  }, [answerDrafts, questNumericId, step.id, upgradeDraftScope, savedAnswer])
 
   // #3678/#3679: устойчивые DOM-id области подсказки и сообщения об ошибке.
   const domIdBase = useId()
@@ -449,22 +490,29 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
   const { setFailure } = server
   const handleChangeText = useCallback((text: string) => {
     setFailure('')
+    inputRevision.current += 1
+    latestValue.current = text
     setValue(text)
     const key = cooldownKey(questNumericId, step.id)
     if (text) answerDrafts?.set(key, text)
     else answerDrafts?.delete(key)
+    // A background bundle 426 may unmount the wizard before submission.
+    // Stage only this owner's raw input immediately; upgrade waits for disk.
+    if (upgradeDraftScope && isQuestUpgradeDraftScope(upgradeDraftScope)) {
+      void mergeQuestUpgradeDrafts(upgradeDraftScope, new Map(), key, text).catch(() => undefined)
+    }
     if (linkedAnswerError || step.answerInput) {
       setEmptyAnswerError(false)
       setError('')
     }
-  }, [answerDrafts, linkedAnswerError, questNumericId, step.id, step.answerInput, setFailure])
+  }, [answerDrafts, linkedAnswerError, questNumericId, step.id, step.answerInput, setFailure, upgradeDraftScope])
 
   // Ответ, который можно подобрать перебором, а не решить: между неверными
   // попытками на таком шаге держим паузу (#1428).
   const isBruteForceable = answerDescription.isBruteForceable
   const isPassed = !!savedAnswer && step.id !== 'intro'
   const isCoolingDown = cooldownSecondsLeft > 0
-  const checkDisabled = isCoolingDown || server.checking
+  const checkDisabled = isCoolingDown || server.checking || server.upgradeRequired
   const rateLimited = isCoolingDown && server.retryUntil >= cooldownUntil
   // Мягкий старт действует только там, где есть что открыть: у свободного
   // ответа и шага-паузы правильного варианта нет, там отказ — «коротко».
@@ -504,7 +552,7 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
   // Первый отчёт на шаге — его начальное состояние (подсказка и попытки из
   // сохранённого прогресса), а не реакция игрока: без клавиатуры оно экран не
   // двигает (#2271).
-  const hasAnswerFeedback = !!error || !!server.failure || hintVisible || showSkipPrompt || isCoolingDown
+  const hasAnswerFeedback = !!error || server.upgradeRequired || !!server.failure || hintVisible || showSkipPrompt || isCoolingDown
   const feedbackStateRef = useRef<{ stepId: string; verdict: string } | null>(null)
   useEffect(() => {
     // A server echo or a rebound callback reports the same saved verdict again;
@@ -570,6 +618,7 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
     : null
 
   const handleCheck = async () => {
+    if (server.upgradeRequired) return
     const trimmed = isPause ? 'ok' : value.trim()
     if (step.id === 'intro') {
       onSubmit('start')
@@ -630,6 +679,7 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
     if (ok) {
       setError('')
       answerDrafts?.delete(cooldownKey(questNumericId, step.id))
+      if (upgradeDraftScope) void removeQuestUpgradeDraft(upgradeDraftScope, cooldownKey(questNumericId, step.id)).catch(() => undefined)
       hapticNotification('success')
       if (!isPause) triggerFlip()
       if (step.answerInput) {
@@ -896,7 +946,7 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
                         : i18nT('quests:components.quests.questWizardStepCard.vash_otvet_21a01dd5')}
                       placeholderTextColor={colors.textMuted}
                       value={value}
-                      editable={!server.checking}
+                      editable={!server.checking && !savingUpgradeDraft}
                       onChangeText={handleChangeText}
                       {...answerInputWebProps}
                       onFocus={handleAnswerFocus}
@@ -1006,6 +1056,37 @@ export const QuestStepCard = memo(function QuestStepCard(props: StepCardProps) {
             {rateLimited && <Text style={styles.cooldownNote} testID="quest-step-retry-after">
               {i18nT('quests:components.quests.questWizardStepCard.serverCheck.wait', { value1: cooldownSecondsLeft })}
             </Text>}
+            {server.upgradeRequired && (
+              <View testID="quest-step-upgrade-required">
+                <Text style={styles.cooldownNote}>{i18nT('quests:questUpgrade.description')}</Text>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ disabled: savingUpgradeDraft || server.checking }}
+                  disabled={savingUpgradeDraft || server.checking}
+                  style={{ minHeight: 44, justifyContent: 'center' }}
+                  onPress={async () => {
+                    const revision = getAuthPublicationRevision()
+                    const generation = actionGeneration.current
+                    const stillCurrent = () => revision === getAuthPublicationRevision() && !isAuthTransitionBlocked() && generation === actionGeneration.current
+                    setSavingUpgradeDraft(true)
+                    let draftSaved = false
+                    try {
+                      await persistUpgradeDraft()
+                      draftSaved = true
+                      if (upgradeQuestId) await ensureQuestBundleDenialDurable(upgradeQuestId)
+                      if (stillCurrent()) openQuestUpgrade()
+                    } catch {
+                      if (stillCurrent()) server.setFailure(draftSaved ? i18nT('quests:questUpgrade.cacheValidationFailed') : i18nT('quests:questUpgrade.draftSaveFailed'))
+                    } finally {
+                      if (generation === actionGeneration.current) setSavingUpgradeDraft(false)
+                    }
+                  }}
+                  testID="quest-step-upgrade-action"
+                >
+                  <Text style={styles.linkText}>{Platform.OS === 'web' ? i18nT('quests:questUpgrade.reload') : i18nT('quests:questUpgrade.update')}</Text>
+                </Pressable>
+              </View>
+            )}
             {!!server.failure && <Text style={styles.cooldownNote} testID="quest-step-check-failure">{server.failure}</Text>}
             {isPause && !!error && <Text style={styles.errorText}>{error}</Text>}
           </View>

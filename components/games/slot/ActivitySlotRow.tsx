@@ -154,8 +154,8 @@ export function slotHasPdf(activity: GameActivity): activity is GameActivity & {
 }
 
 /** Второе действие раскраски — компактная пилюля «PDF» рядом со ссылкой на её страницу. */
-export function SlotPdf({ activity, title, entry, onClick }: {
-  activity: GameActivity; title: string; entry: SlotEntrySource; onClick: () => void
+export function SlotPdf({ activity, title, entry, onClick, accessibilityContext }: {
+  activity: GameActivity; title: string; entry: SlotEntrySource; onClick: () => void; accessibilityContext?: string
 }) {
   const { t } = useTranslation()
   if (!slotHasPdf(activity)) return null
@@ -165,7 +165,7 @@ export function SlotPdf({ activity, title, entry, onClick }: {
       url={activity.printUrl}
       documentTitle={title}
       label={t('gamesStatic:pdfShort')}
-      accessibilityLabel={t('gamesStatic:deckAction', { action: t('gamesStatic:pdf'), deck: title })}
+      accessibilityLabel={[t('gamesStatic:deckAction', { action: t('gamesStatic:pdf'), deck: title }), accessibilityContext].filter(Boolean).join(' · ')}
       analytics={{ activityId: activity.id, kind: 'coloring', source: entry, asset: 'sheet' }}
       onDownloadStart={onClick}
     />

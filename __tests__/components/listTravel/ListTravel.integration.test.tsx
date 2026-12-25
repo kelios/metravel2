@@ -1,7 +1,7 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react-native';
 import { ThemeProvider } from '@/hooks/useTheme';
-import { AuthContext, createAuthFallbackValue } from '@/context/authContextBase';
+import { AUTH_PROVIDER_PRESENT, AuthContext } from '@/context/authContextBase';
 import { useAuthStore } from '@/stores/authStore';
 import { resetAuthTransitionForTests } from '@/utils/authTransition';
 import ListTravel from '@/components/listTravel/ListTravelBase';
@@ -9,11 +9,15 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Platform } from 'react-native';
 import { fetchAllFiltersOptimized } from '@/api/miscOptimized';
 import * as travelListQueries from '@/api/travelListQueries';
+import * as siteSearchExtras from '@/api/siteSearchExtras';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useSearchHistoryStore } from '@/stores/searchHistoryStore';
 import { RECOMMENDATIONS_VISIBLE_KEY } from '@/components/listTravel/utils/listTravelConstants';
 
 // Mock all necessary dependencies
 jest.mock('@/hooks/useDebouncedValue', () => ({
-  useDebouncedValue: (value: any) => value,
+  useDebouncedValue: (...args: any[]) => (global as any).__realCatalogDebounce
+    ? jest.requireActual('@/hooks/useDebouncedValue').useDebouncedValue(...args) : args[0],
 }));
 
 jest.mock('@/hooks/useResponsive', () => ({
@@ -153,8 +157,6 @@ jest.mock('@/components/listTravel/hooks/useListTravelExport', () => ({
   useListTravelExport: (...args: any[]) => mockUseListTravelExport(...args),
 }));
 
-const authContext = createAuthFallbackValue();
-
 const renderWithProviders = async (component: React.ReactElement) => {
   const queryClient = new QueryClient({
     defaultOptions: {
@@ -165,7 +167,7 @@ const renderWithProviders = async (component: React.ReactElement) => {
 
   return await render(
     <QueryClientProvider client={queryClient}>
-      <AuthContext.Provider value={authContext}>
+      <AuthContext.Provider value={AUTH_PROVIDER_PRESENT}>
         <ThemeProvider>{component}</ThemeProvider>
       </AuthContext.Provider>
     </QueryClientProvider>
@@ -285,7 +287,7 @@ describe('ListTravel Integration Tests', () => {
     };
 
     // Setup default mocks
-    mockUseListTravelFilters.mockReturnValue({
+    mockUseListTravelFilters.mockReturnValue({ initialFilterApplied: true,
       filter: {},
       queryParams: {},
       resetFilters: jest.fn(),
@@ -335,6 +337,286 @@ describe('ListTravel Integration Tests', () => {
     useAuthStore.setState(priorAuth);
   });
 
+  it.each([200, 330, 350])('issues one article-first wave across four loaders with %dms typing', async (interval) => {
+    (global as any).__mockPathname = '/search';
+    (global as any).__realCatalogDebounce = true;
+    const fetchCatalog = jest.spyOn(travelListQueries, 'fetchTravels');
+    const fetchFacets = jest.spyOn(travelListQueries, 'fetchTravelFacets').mockResolvedValue({ total: 0, facets: {} });
+    const fetchQuest = jest.spyOn(siteSearchExtras, 'fetchSiteSearchQuestPreview').mockResolvedValue({
+      cityName: '', citySegment: null, quests: [], total: 0,
+    });
+    const fetchPlaces = jest.spyOn(siteSearchExtras, 'fetchSiteSearchPlaces').mockResolvedValue({ places: [], total: 0 });
+    let resolveArticle!: () => void;
+    const empty = { data: [], total: 0, relaxation: { stage: 'none' as const, strictCount: 0, removedFilterKeys: [] } };
+    fetchCatalog.mockImplementation((_page, _perPage, text) => text
+      ? new Promise(resolve => { resolveArticle = () => resolve(empty); }) : Promise.resolve(empty));
+    mockUseListTravelData.mockImplementation(jest.requireActual('@/components/listTravel/hooks/useListTravelData').useListTravelData);
+    jest.useFakeTimers();
+    const typed = 'С детьми 5 и 8 лет';
+    const pump = async (ms: number) => { await act(async () => { await jest.advanceTimersByTimeAsync(ms); }); };
+    const queries = () => fetchCatalog.mock.calls.filter(call => Boolean(call[2]));
+    const facets = () => fetchFacets.mock.calls.filter(call => Boolean(call[0]));
+    let view: Awaited<ReturnType<typeof renderWithProviders>> | undefined;
+    try {
+      view = await renderWithProviders(<ListTravel />);
+      await pump(50);
+      for (let i = 1; i <= typed.length; i++) {
+        await fireEvent.changeText(screen.getByPlaceholderText('Найти маршрут…'), typed.slice(0, i));
+        await pump(interval);
+        expect(queries()).toHaveLength(0);
+        expect(facets()).toHaveLength(0);
+      }
+      await pump(400 - interval + 50);
+      expect(queries()).toHaveLength(1);
+      expect(queries()[0][2]).toBe(typed);
+      expect(facets()).toHaveLength(0);
+      expect(fetchQuest).not.toHaveBeenCalled();
+      expect(fetchPlaces).not.toHaveBeenCalled();
+      await act(async () => resolveArticle());
+      await pump(50);
+      expect(facets()).toHaveLength(1);
+      expect(fetchQuest).toHaveBeenCalledTimes(1);
+      expect(fetchPlaces).toHaveBeenCalledTimes(1);
+      await fireEvent.changeText(screen.getByPlaceholderText('Найти маршрут…'), typed + ' ');
+      await pump(800);
+      expect(queries()).toHaveLength(1);
+      expect(facets()).toHaveLength(1);
+      expect(fetchQuest).toHaveBeenCalledTimes(1);
+      expect(fetchPlaces).toHaveBeenCalledTimes(1);
+      await fireEvent.changeText(screen.getByPlaceholderText('Найти маршрут…'), 'Ми');
+      await pump(800);
+      expect(queries()).toHaveLength(1);
+      expect(screen.getByTestId('site-search-short-draft')).toBeTruthy();
+    } finally {
+      if (view) await view.unmount();
+      fetchCatalog.mockRestore(); fetchFacets.mockRestore(); fetchQuest.mockRestore(); fetchPlaces.mockRestore();
+      (global as any).__realCatalogDebounce = false;
+      jest.useRealTimers();
+    }
+  });
+
+  it('aborts superseded article text and never fans out its late result, while Enter applies immediately', async () => {
+    (global as any).__mockPathname = '/search';
+    (global as any).__realCatalogDebounce = true;
+    const fetchCatalog = jest.spyOn(travelListQueries, 'fetchTravels');
+    const fetchFacets = jest.spyOn(travelListQueries, 'fetchTravelFacets').mockResolvedValue({ total: 0, facets: {} });
+    const fetchQuest = jest.spyOn(siteSearchExtras, 'fetchSiteSearchQuestPreview').mockResolvedValue({
+      cityName: '', citySegment: null, quests: [], total: 0,
+    });
+    const fetchPlaces = jest.spyOn(siteSearchExtras, 'fetchSiteSearchPlaces').mockResolvedValue({ places: [], total: 0 });
+    const empty = { data: [], total: 0, relaxation: { stage: 'none' as const, strictCount: 0, removedFilterKeys: [] } };
+    let lateA!: () => void;
+    let resolveB!: () => void;
+    fetchCatalog.mockImplementation((_page, _perPage, text) => text === 'Минск'
+      ? new Promise(resolve => { lateA = () => resolve(empty); })
+      : text === 'Краков' ? new Promise(resolve => { resolveB = () => resolve(empty); }) : Promise.resolve(empty));
+    mockUseListTravelData.mockImplementation(jest.requireActual('@/components/listTravel/hooks/useListTravelData').useListTravelData);
+    jest.useFakeTimers();
+    const pump = async (ms: number) => { await act(async () => { await jest.advanceTimersByTimeAsync(ms); }); };
+    let view: Awaited<ReturnType<typeof renderWithProviders>> | undefined;
+    try {
+      view = await renderWithProviders(<ListTravel />);
+      await pump(50);
+      await fireEvent.changeText(screen.getByPlaceholderText('Найти маршрут…'), 'Минск');
+      await pump(450);
+      const old = fetchCatalog.mock.calls.find(call => call[2] === 'Минск');
+      expect(old?.[4]?.signal?.aborted).toBe(false);
+      await fireEvent.changeText(screen.getByPlaceholderText('Найти маршрут…'), 'Краков');
+      await fireEvent(screen.getByPlaceholderText('Найти маршрут…'), 'submitEditing');
+      await pump(50);
+      expect(old?.[4]?.signal?.aborted).toBe(true);
+      expect(fetchCatalog.mock.calls.filter(call => call[2] === 'Краков')).toHaveLength(1);
+      await act(async () => lateA());
+      await pump(50);
+      expect(fetchFacets.mock.calls.some(call => call[0] === 'Минск')).toBe(false);
+      expect(fetchQuest).not.toHaveBeenCalled();
+      expect(fetchPlaces).not.toHaveBeenCalled();
+      await act(async () => resolveB());
+      await pump(50);
+      expect(fetchFacets.mock.calls.filter(call => call[0] === 'Краков')).toHaveLength(1);
+      expect(fetchQuest).toHaveBeenCalledTimes(1);
+      expect(fetchPlaces).toHaveBeenCalledTimes(1);
+      await fireEvent.changeText(screen.getByPlaceholderText('Найти маршрут…'), '');
+      await pump(50);
+      expect(screen.getByPlaceholderText('Найти маршрут…').props.value).toBe('');
+      expect(fetchCatalog.mock.calls.filter(call => Boolean(call[2]))).toHaveLength(2);
+    } finally {
+      if (view) await view.unmount();
+      fetchCatalog.mockRestore(); fetchFacets.mockRestore(); fetchQuest.mockRestore(); fetchPlaces.mockRestore();
+      (global as any).__realCatalogDebounce = false;
+      jest.useRealTimers();
+    }
+  });
+
+  it('does not fan out cached article success while the initial owner verification is still blocked', async () => {
+    (global as any).__mockPathname = '/search';
+    (global as any).__mockLocalSearchParams = { search: 'Минск' };
+    useAuthStore.setState({ authReady: false, isAuthenticated: false, userId: null });
+    const cachedPage = { data: [mockTravels[0]], total: 1, relaxation: { stage: 'none' as const, strictCount: 1, removedFilterKeys: [] } };
+    const fetchCatalog = jest.spyOn(travelListQueries, 'fetchTravels');
+    let complete!: () => void;
+    fetchCatalog.mockImplementation(() => new Promise(resolve => { complete = () => resolve(cachedPage); }));
+    const fetchFacets = jest.spyOn(travelListQueries, 'fetchTravelFacets').mockResolvedValue({ total: 1, facets: {} });
+    const fetchQuest = jest.spyOn(siteSearchExtras, 'fetchSiteSearchQuestPreview').mockResolvedValue({
+      cityName: '', citySegment: null, quests: [], total: 0,
+    });
+    const fetchPlaces = jest.spyOn(siteSearchExtras, 'fetchSiteSearchPlaces').mockResolvedValue({ places: [], total: 0 });
+    mockUseListTravelData.mockImplementation(jest.requireActual('@/components/listTravel/hooks/useListTravelData').useListTravelData);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client.setQueryData(['travels', { perPage: 20, search: 'Минск', params: '{}', owner: null, relaxation: 'auto' }],
+      { pages: [cachedPage], pageParams: [0] });
+    jest.useFakeTimers();
+    const pump = async (ms: number) => { await act(async () => { await jest.advanceTimersByTimeAsync(ms); }); };
+    let view: Awaited<ReturnType<typeof render>> | undefined;
+    try {
+      view = await render(<QueryClientProvider client={client}><AuthContext.Provider value={AUTH_PROVIDER_PRESENT}>
+        <ThemeProvider><ListTravel /></ThemeProvider></AuthContext.Provider></QueryClientProvider>);
+      await pump(50);
+      expect(screen.getByText('Mountain Trip')).toBeTruthy();
+      expect(fetchCatalog).not.toHaveBeenCalled();
+      expect(fetchFacets).not.toHaveBeenCalled();
+      expect(fetchQuest).not.toHaveBeenCalled();
+      expect(fetchPlaces).not.toHaveBeenCalled();
+      await act(async () => useAuthStore.setState({ authReady: true }));
+      await pump(50);
+      expect(fetchCatalog).toHaveBeenCalledTimes(1);
+      expect(fetchFacets).not.toHaveBeenCalled();
+      expect(fetchQuest).not.toHaveBeenCalled();
+      expect(fetchPlaces).not.toHaveBeenCalled();
+      await act(async () => complete());
+      await pump(50);
+      expect(fetchFacets).toHaveBeenCalledTimes(1);
+      expect(fetchQuest).toHaveBeenCalledTimes(1);
+      expect(fetchPlaces).toHaveBeenCalledTimes(1);
+    } finally {
+      if (view) await view.unmount();
+      client.clear();
+      fetchCatalog.mockRestore(); fetchFacets.mockRestore(); fetchQuest.mockRestore(); fetchPlaces.mockRestore();
+      jest.useRealTimers();
+    }
+  });
+
+  it('acknowledges external text and filter together, preserves short draft on own URL echo, and immediately applies history and preset', async () => {
+    (global as any).__mockPathname = '/search';
+    (global as any).__realCatalogDebounce = true;
+    (global as any).__mockLocalSearchParams = { search: 'Минск', categories: '1' };
+    window.history.replaceState(null, '', '/search?search=Минск&categories=1');
+    const storageKey = 'catalog-presets:v1:user:1';
+    const oldPreset = await AsyncStorage.getItem(storageKey);
+    await AsyncStorage.setItem(storageKey, JSON.stringify({ version: 1, presets: [
+      { id: 'fixture', name: 'Fixture preset', search: 'Варшава', filters: { categories: [1] } },
+    ] }));
+    const oldHistory = useSearchHistoryStore.getState();
+    const oldHistoryStored = await AsyncStorage.getItem('metravel_search_history');
+    useSearchHistoryStore.setState({ history: ['гданьск'], _loaded: true });
+    const empty = { data: [], total: 0, relaxation: { stage: 'none' as const, strictCount: 0, removedFilterKeys: [] } };
+    const fetchCatalog = jest.spyOn(travelListQueries, 'fetchTravels').mockResolvedValue(empty);
+    const fetchFacets = jest.spyOn(travelListQueries, 'fetchTravelFacets').mockResolvedValue({ total: 0, facets: {} });
+    const fetchQuest = jest.spyOn(siteSearchExtras, 'fetchSiteSearchQuestPreview').mockResolvedValue({
+      cityName: '', citySegment: null, quests: [], total: 0,
+    });
+    const fetchPlaces = jest.spyOn(siteSearchExtras, 'fetchSiteSearchPlaces').mockResolvedValue({ places: [], total: 0 });
+    const realFilters = jest.requireActual('@/components/listTravel/hooks/useListTravelFilters').useListTravelFilters;
+    let selectFilter!: (field: string, value: unknown) => void;
+    mockUseListTravelFilters.mockImplementation(args => {
+      const result = realFilters(args);
+      selectFilter = result.onSelect;
+      return result;
+    });
+    mockUseListTravelData.mockImplementation(jest.requireActual('@/components/listTravel/hooks/useListTravelData').useListTravelData);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    // Expo's live params hook subscribes to router state. This fixture uses a
+    // plain global mock, so force a same-breakpoint render for each route update.
+    let renderWidth = 1440;
+    const tree = () => <QueryClientProvider client={client}><AuthContext.Provider value={AUTH_PROVIDER_PRESENT}>
+      <ThemeProvider><ListTravel initialViewportWidth={renderWidth++} /></ThemeProvider></AuthContext.Provider></QueryClientProvider>;
+    const inputs = () => fetchCatalog.mock.calls.map(call => ({ search: call[2], categories: call[3]?.categories }));
+    const requested = (search: string) => inputs().filter(call => call.search === search);
+    jest.useFakeTimers();
+    const pump = async (ms: number) => { await act(async () => { await jest.advanceTimersByTimeAsync(ms); }); };
+    let view: Awaited<ReturnType<typeof render>> | undefined;
+    try {
+      view = await render(tree());
+      await pump(80);
+      expect(requested('Минск')).toEqual([{ search: 'Минск', categories: [1] }]);
+      (global as any).__mockLocalSearchParams = { search: 'Краков', categories: '2' };
+      window.history.pushState(null, '', '/search?search=Краков&categories=2');
+      await view.rerender(tree());
+      await pump(80);
+      expect(requested('Минск')).toEqual([{ search: 'Минск', categories: [1] }]);
+      expect(requested('Краков')).toEqual([{ search: 'Краков', categories: [2] }]);
+      await fireEvent.changeText(screen.getByPlaceholderText('Найти маршрут…'), 'Гродно');
+      await fireEvent(screen.getByPlaceholderText('Найти маршрут…'), 'submitEditing');
+      await pump(80);
+      expect(requested('Гродно')).toEqual([{ search: 'Гродно', categories: [2] }]);
+      expect(new URL(window.location.href).searchParams.get('search')).toBe('Гродно');
+      await fireEvent.changeText(screen.getByPlaceholderText('Найти маршрут…'), 'Гр');
+      // Observe the exact router echo of our own replaceState, with a newer raw draft.
+      (global as any).__mockLocalSearchParams = { search: 'Гродно', categories: '2' };
+      await view.rerender(tree());
+      await pump(800);
+      expect(screen.getByPlaceholderText('Найти маршрут…').props.value).toBe('Гр');
+      expect(requested('Гродно')).toHaveLength(1);
+      expect(requested('Гр')).toHaveLength(0);
+
+      // Leave another own replace unacknowledged, then navigate to another
+      // already-correct URL and back to the exact former own URL by a link.
+      // pushState does not dispatch popstate; the receipt must retire on departure.
+      await fireEvent.changeText(screen.getByPlaceholderText('Найти маршрут…'), 'Люблин');
+      await fireEvent(screen.getByPlaceholderText('Найти маршрут…'), 'submitEditing');
+      await pump(80);
+      expect(requested('Люблин')).toEqual([{ search: 'Люблин', categories: [2] }]);
+      const previouslyOwn = window.location.href;
+      (global as any).__mockLocalSearchParams = { search: 'Вроцлав', categories: '1' };
+      window.history.pushState(null, '', '/search?search=Вроцлав&categories=1');
+      await view.rerender(tree());
+      await pump(80);
+      expect(requested('Вроцлав')).toEqual([{ search: 'Вроцлав', categories: [1] }]);
+      expect(screen.getByPlaceholderText('Найти маршрут…').props.value).toBe('Вроцлав');
+      (global as any).__mockLocalSearchParams = { search: 'Люблин', categories: '2' };
+      window.history.pushState(null, '', previouslyOwn);
+      await view.rerender(tree());
+      await pump(80);
+      expect(screen.getByPlaceholderText('Найти маршрут…').props.value).toBe('Люблин');
+      expect(window.location.href).toBe(previouslyOwn);
+      expect(mockUseListTravelData).toHaveBeenLastCalledWith(expect.objectContaining({
+        search: 'Люблин', isQueryEnabled: true, queryParams: expect.objectContaining({ categories: [2] }),
+      }));
+      expect(requested('Люблин').every(call => JSON.stringify(call.categories) === '[2]')).toBe(true);
+      expect(requested('Вроцлав')).toEqual([{ search: 'Вроцлав', categories: [1] }]);
+      await fireEvent.changeText(screen.getByPlaceholderText('Найти маршрут…'), '');
+      await pump(80);
+      await fireEvent(screen.getByPlaceholderText('Найти маршрут…'), 'focus');
+      await fireEvent.press(screen.getByTestId('search-history-item-гданьск'));
+      await pump(80);
+      expect(requested('гданьск')).toEqual([{ search: 'гданьск', categories: [2] }]);
+      await fireEvent.press(screen.getByRole('button', { name: 'Сохранённые условия' }));
+      await pump(80);
+      await fireEvent.press(screen.getByRole('button', { name: 'Применить: Fixture preset' }));
+      await pump(80);
+      expect(requested('Варшава')).toEqual([{ search: 'Варшава', categories: [1] }]);
+      expect(inputs()).not.toContainEqual({ search: 'гданьск', categories: [1] });
+      expect(inputs()).not.toContainEqual({ search: 'Варшава', categories: [2] });
+      expect(fetchFacets.mock.calls.filter(call => call[0] === 'Минск').every(call => JSON.stringify(call[1].categories) === '[1]')).toBe(true);
+      expect(fetchFacets.mock.calls.filter(call => call[0] === 'Краков').every(call => JSON.stringify(call[1].categories) === '[2]')).toBe(true);
+      const secondaryCounts = [fetchFacets.mock.calls.length, fetchQuest.mock.calls.length, fetchPlaces.mock.calls.length];
+      await act(async () => selectFilter('sort', 'popular_desc'));
+      await pump(80);
+      expect(requested('Варшава').length).toBeGreaterThan(1);
+      expect([fetchFacets.mock.calls.length, fetchQuest.mock.calls.length, fetchPlaces.mock.calls.length]).toEqual(secondaryCounts);
+    } finally {
+      if (view) await view.unmount();
+      client.clear();
+      fetchCatalog.mockRestore(); fetchFacets.mockRestore(); fetchQuest.mockRestore(); fetchPlaces.mockRestore();
+      (global as any).__realCatalogDebounce = false;
+      useSearchHistoryStore.setState(oldHistory);
+      jest.useRealTimers();
+      if (oldPreset === null) await AsyncStorage.removeItem(storageKey); else await AsyncStorage.setItem(storageKey, oldPreset);
+      if (oldHistoryStored === null) await AsyncStorage.removeItem('metravel_search_history');
+      else await AsyncStorage.setItem('metravel_search_history', oldHistoryStored);
+    }
+  });
+
   it('shows the same count in the mobile search toolbar and filter panel with text and filters selected', async () => {
     (global as any).__mockResponsive = {
       ...(global as any).__mockResponsive,
@@ -346,7 +628,7 @@ describe('ListTravel Integration Tests', () => {
     };
     (global as any).__mockPathname = '/search';
     (global as any).__mockLocalSearchParams = { search: 'Варшава' };
-    mockUseListTravelFilters.mockReturnValue({
+    mockUseListTravelFilters.mockReturnValue({ initialFilterApplied: true,
       filter: { countries: [160], sort: 'new' },
       queryParams: { countries: [160], sort: 'new' },
       resetFilters: jest.fn(),
@@ -576,7 +858,7 @@ describe('ListTravel Integration Tests', () => {
 
   it('updates results count when filters change', async () => {
     const mockOnSelect = jest.fn();
-    mockUseListTravelFilters.mockReturnValue({
+    mockUseListTravelFilters.mockReturnValue({ initialFilterApplied: true,
       filter: { categories: ['1'] },
       queryParams: { categories: ['1'] },
       resetFilters: jest.fn(),
@@ -701,9 +983,9 @@ describe('ListTravel Integration Tests', () => {
 
   it('labels every relaxed condition when the month and another filter were removed', async () => {
     (global as any).__mockPathname = '/search';
-    mockUseListTravelFilters.mockReturnValue({ filter: { month: [12], categories: [1] }, queryParams: {} });
+    mockUseListTravelFilters.mockReturnValue({ initialFilterApplied: true, filter: { month: [12], categories: [1] }, queryParams: {} });
     mockUseListTravelData.mockReturnValue({
-      data: [mockTravels[0]], total: 20, relaxation: { stage: 'broad', strictCount: 0, removedFilterKeys: ['month', 'categories'] },
+      data: [mockTravels[0]], total: 20, status: 'success', isLoading: false, isInitialLoading: false, isFetching: false, relaxation: { stage: 'broad', strictCount: 0, removedFilterKeys: ['month', 'categories'] },
     });
 
     await renderWithProviders(<ListTravel />);
@@ -760,6 +1042,7 @@ describe('ListTravel Integration Tests', () => {
     );
     mockUseListTravelData.mockImplementation(({ search }) => ({
       data: search ? [] : [mockTravels[0]], total: search ? 0 : 1, isEmpty: !!search,
+      status: 'success', isLoading: false, isInitialLoading: false, isFetching: false,
       relaxation: search ? { stage: 'none', strictCount: 0, removedFilterKeys: [] } : undefined,
     }));
 
@@ -782,7 +1065,7 @@ describe('ListTravel Integration Tests', () => {
   it('keeps the /metravel scope and sizes moderation footers from the displayed list (#2815)', async () => {
     (global as any).__mockRouteName = 'metravel';
     (global as any).__mockPathname = '/metravel';
-    mockUseListTravelFilters.mockReturnValue({
+    mockUseListTravelFilters.mockReturnValue({ initialFilterApplied: true,
       filter: { year: '2026' },
       queryParams: { year: '2026' },
       resetFilters: jest.fn(),
@@ -839,7 +1122,7 @@ describe('ListTravel Integration Tests', () => {
     const mockOnSelect = jest.fn();
     const mockResetFilters = jest.fn();
 
-    mockUseListTravelFilters.mockReturnValue({
+    mockUseListTravelFilters.mockReturnValue({ initialFilterApplied: true,
       filter: {},
       queryParams: {},
       resetFilters: mockResetFilters,
@@ -919,7 +1202,7 @@ describe('ListTravel Integration Tests', () => {
           mutations: { retry: false },
         },
       })}>
-        <AuthContext.Provider value={authContext}>
+        <AuthContext.Provider value={AUTH_PROVIDER_PRESENT}>
           <ThemeProvider><ListTravel /></ThemeProvider>
         </AuthContext.Provider>
       </QueryClientProvider>
@@ -1088,7 +1371,7 @@ describe('ListTravel Integration Tests', () => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const tree = (renderWidth: number) => (
       <QueryClientProvider client={queryClient}>
-        <AuthContext.Provider value={authContext}>
+        <AuthContext.Provider value={AUTH_PROVIDER_PRESENT}>
           <ThemeProvider><ListTravel initialViewportWidth={renderWidth} /></ThemeProvider>
         </AuthContext.Provider>
       </QueryClientProvider>
@@ -1129,7 +1412,7 @@ describe('ListTravel Integration Tests', () => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const tree = (renderWidth: number) => (
       <QueryClientProvider client={queryClient}>
-        <AuthContext.Provider value={authContext}>
+        <AuthContext.Provider value={AUTH_PROVIDER_PRESENT}>
           <ThemeProvider><ListTravel initialViewportWidth={renderWidth} /></ThemeProvider>
         </AuthContext.Provider>
       </QueryClientProvider>
@@ -1185,7 +1468,7 @@ describe('ListTravel Integration Tests', () => {
   it('handles filter clearing correctly', async () => {
     const mockResetFilters = jest.fn();
 
-    mockUseListTravelFilters.mockReturnValue({
+    mockUseListTravelFilters.mockReturnValue({ initialFilterApplied: true,
       filter: { categories: ['1'], search: 'test' },
       queryParams: { categories: ['1'] },
       resetFilters: mockResetFilters,
@@ -1232,7 +1515,7 @@ describe('ListTravel Integration Tests', () => {
     // Re-render component
     await rerender(
       <QueryClientProvider client={new QueryClient()}>
-        <AuthContext.Provider value={authContext}>
+        <AuthContext.Provider value={AUTH_PROVIDER_PRESENT}>
           <ThemeProvider><ListTravel /></ThemeProvider>
         </AuthContext.Provider>
       </QueryClientProvider>
@@ -1253,7 +1536,7 @@ describe('ListTravel Integration Tests', () => {
         isLoading: true,
         isFetching: false,
         isError: false,
-        status: 'loading',
+        status: 'pending',
         isInitialLoading: true,
         isNextPageLoading: false,
         isEmpty: false,

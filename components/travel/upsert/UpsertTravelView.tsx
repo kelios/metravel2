@@ -42,6 +42,7 @@ type Styles = ReturnType<typeof createStyles>;
 
 interface UpsertTravelViewProps {
   controller: UpsertTravelController;
+  privateViewPending?: boolean;
 }
 
 interface WizardStateProps {
@@ -458,7 +459,7 @@ const AuthRequiredState = ({ colors, styles, router, createHref, shareTripContex
   );
 };
 
-export default function UpsertTravelView({ controller }: UpsertTravelViewProps) {
+export default function UpsertTravelView({ controller, privateViewPending = false }: UpsertTravelViewProps) {
   const router = useRouter();
   const previewState = useTravelPreview();
   const isOffline = !controller.autosave.isOnline;
@@ -468,7 +469,7 @@ export default function UpsertTravelView({ controller }: UpsertTravelViewProps) 
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   useEffect(() => {
-    if (hasTrackedRouteCreateStartedRef.current) return;
+    if (privateViewPending || hasTrackedRouteCreateStartedRef.current) return;
     if (controller.isInitialLoading) return;
     if (!controller.isNew || !controller.isAuthenticated) return;
 
@@ -495,6 +496,7 @@ export default function UpsertTravelView({ controller }: UpsertTravelViewProps) 
     controller.publicationMode,
     controller.shareTripContext,
     placeRequestContext,
+    privateViewPending,
     wizard.currentStep,
   ]);
 
@@ -609,7 +611,9 @@ export default function UpsertTravelView({ controller }: UpsertTravelViewProps) 
     [wizard.focusAnchorId, wizard.handleAnchorHandled, wizard.handleBack, wizard.handleNext],
   );
 
-  if (controller.isInitialLoading) {
+  // A stale successful load may still claim hasAccess while auth is masked.
+  // Do not mount any private step, preview, or modal until verification completes.
+  if (privateViewPending || controller.isInitialLoading) {
     return <LoadingState colors={colors} styles={styles} />;
   }
 
@@ -617,7 +621,7 @@ export default function UpsertTravelView({ controller }: UpsertTravelViewProps) 
     return <LoadErrorState controller={controller} colors={colors} styles={styles} router={router} />;
   }
 
-  if (!controller.hasAccess && !controller.isNew) {
+  if ((!controller.isAuthenticated || !controller.hasAccess) && !controller.isNew) {
     return <AccessDeniedState colors={colors} styles={styles} router={router} />;
   }
 

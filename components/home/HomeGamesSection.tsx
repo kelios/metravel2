@@ -14,6 +14,7 @@ import { trackGameSlotClick, trackGameSlotImpression, type GameSlotRef } from '@
 import { webDataSetProps } from '@/utils/webProps'
 import { selectHomeGames } from './homeGamesRules'
 import { homeGamesSeason, type HomeGamesSeason } from './homeGamesSeason'
+import { homeColoringPresentation } from './homeColoringMetadata'
 
 const { spacing } = DESIGN_TOKENS
 
@@ -84,6 +85,7 @@ export default function HomeGamesSection() {
           <ActivitySlotCard
             key={`${activity.kind}:${activity.id}`}
             activity={activity}
+            presentation={homeColoringPresentation(activity, uiLocale)}
             entry="slot"
             fluid
             titleLevel={3}

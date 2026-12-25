@@ -14,7 +14,7 @@ function fixture(
     placeholder: JSON.stringify('Text'),
     initialContent: JSON.stringify(initialContent),
     surfaceColor: '#fff', surfaceElevatedColor: '#eee', textColor: '#000',
-    textSecondaryColor: '#888', variant, locale,
+    textSecondaryColor: '#888', variant, locale, sourceActivation: 'fixture-source',
   }), {
     runScripts: 'dangerously', pretendToBeVisual: true,
     beforeParse(window: any) {
@@ -25,11 +25,45 @@ function fixture(
   })
   const { window } = dom
   const root = window.document.querySelector('.ql-editor')
-  const send = (target: 'document' | 'window', data: Record<string, unknown>) => {
+  const ready = messages.find(message => message.type === 'ready')
+  const sendRaw = (target: 'document' | 'window', data: Record<string, unknown>) => {
     (target === 'document' ? window.document : window).dispatchEvent(new window.MessageEvent('message', { data: JSON.stringify(data) }))
   }
-  return { dom, root, messages, send }
+  const send = (target: 'document' | 'window', data: Record<string, unknown>) => sendRaw(target, { ...data, sourceActivation: ready.sourceActivation, documentActivation: ready.documentActivation })
+  return { dom, root, messages, send, sendRaw }
 }
+
+describe('native Quill message origin', () => {
+  it.each(['document', 'window'] as const)('rejects queued host commands crossing actual Quill runtime reload over %s', target => {
+    const old = fixture();
+    const fresh = fixture('default', undefined, '<p>New authoritative draft</p>');
+    try {
+      const previous = old.messages.find(message => message.type === 'ready');
+      const before = fresh.root.innerHTML;
+      expect(fresh.messages.find(message => message.type === 'ready').documentActivation).not.toBe(previous.documentActivation);
+      fresh.sendRaw(target, { type: 'insert-image', url: 'https://example.com/retired.jpg', sourceActivation: previous.sourceActivation, documentActivation: previous.documentActivation });
+      fresh.sendRaw(target, { type: 'set-content', html: '<p>RETIRED</p>', sourceActivation: previous.sourceActivation, documentActivation: previous.documentActivation });
+      fresh.sendRaw(target, { type: 'set-content', html: '<p>UNTAGGED</p>' });
+      expect(fresh.root.innerHTML).toBe(before);
+      fresh.send(target, { type: 'insert-image', url: 'https://example.com/current.jpg' });
+      expect(fresh.root.querySelector('img')?.getAttribute('src')).toBe('https://example.com/current.jpg');
+      fresh.send(target, { type: 'set-content', html: '<p>Current authoritative</p>' });
+      expect(fresh.root.textContent).toContain('Current authoritative');
+    } finally { old.dom.window.close(); fresh.dom.window.close(); }
+  });
+  it('binds ready, actual toolbar image and user edits to one runtime/source activation', () => {
+    const { dom, messages } = fixture();
+    try {
+      const ready = messages.find(message => message.type === 'ready');
+      expect(ready).toMatchObject({ sourceActivation: 'fixture-source', documentActivation: expect.any(String) });
+      dom.window.quill.getModule('toolbar').handlers.image();
+      dom.window.quill.insertText(0, 'test ', 'user');
+      const outgoing = messages.filter(message => ['request-image-upload', 'content-change'].includes(message.type));
+      expect(outgoing.map(message => message.type)).toEqual(expect.arrayContaining(['request-image-upload', 'content-change']));
+      for (const message of outgoing) expect(message).toMatchObject({ sourceActivation: ready.sourceActivation, documentActivation: ready.documentActivation });
+    } finally { dom.window.close(); }
+  });
+});
 
 describe('bundled native Quill anchor bridge', () => {
   it.each(['document', 'window'] as const)('inserts a real unique anchor over %s and preserves history/sync', target => {

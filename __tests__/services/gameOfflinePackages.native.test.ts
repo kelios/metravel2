@@ -97,9 +97,29 @@ it('reopens the standalone kit from the persisted catalog and shares and prints 
   await expect(startGamePrintAction(game.printUrl!)).resolves.toBe('printed')
   expect(fs.downloadAsync).not.toHaveBeenCalled()
   expect(fs.deleteAsync).not.toHaveBeenCalled()
-  await offlineCatalog.remove(kit.key)
-  expect(fs.deleteAsync).toHaveBeenCalledWith(game.printUrl, { idempotent: true })
-  expect(await readOfflineGames()).toEqual([])
+  // The native removal journal confirms actual file absence after deletion.
+  // Model only this operation's exact deleted files; unrelated paths retain
+  // their ordinary fixture metadata. A resolved delete alone is not proof.
+  const info = jest.mocked(fs.getInfoAsync).getMockImplementation()!
+  const remove = jest.mocked(fs.deleteAsync).getMockImplementation()!
+  const deleted = new Set<string>()
+  jest.mocked(fs.deleteAsync).mockImplementation(async (uri, options) => {
+    await remove(uri, options)
+    deleted.add(uri)
+  })
+  jest.mocked(fs.getInfoAsync).mockImplementation((uri, options) =>
+    deleted.has(uri) ? Promise.resolve({ exists: false, uri, isDirectory: false } as fs.FileInfo) : info(uri, options))
+  try {
+    await offlineCatalog.remove(kit.key)
+    expect(fs.deleteAsync).toHaveBeenCalledWith(game.printUrl, { idempotent: true })
+    expect(deleted.size).toBe(2)
+    expect(fs.getInfoAsync).toHaveBeenLastCalledWith(expect.stringMatching(/\.(?:pdf|json)$/))
+    expect(await fs.getInfoAsync(game.printUrl!)).toMatchObject({ exists: false })
+    expect(await readOfflineGames()).toEqual([])
+  } finally {
+    jest.mocked(fs.deleteAsync).mockImplementation(remove)
+    jest.mocked(fs.getInfoAsync).mockImplementation(info)
+  }
 })
 
 it('removes a broken update but preserves the previous package', async () => {

@@ -35,11 +35,12 @@ jest.mock('@/api/client', () => {
   }
   return {
     ApiError: MockApiError,
-    apiClient: { get: jest.fn(), post: jest.fn(), patch: jest.fn(), delete: jest.fn() },
+    apiClient: { get: jest.fn(), post: jest.fn(), patch: jest.fn(), delete: jest.fn(), request: jest.fn() },
   }
 })
 
 const mockedGet = apiClient.get as jest.MockedFunction<typeof apiClient.get>
+const mockedRequest = apiClient.request as jest.MockedFunction<typeof apiClient.request>
 const mockedPost = apiClient.post as jest.MockedFunction<typeof apiClient.post>
 const mockedPatch = apiClient.patch as jest.MockedFunction<typeof apiClient.patch>
 
@@ -79,6 +80,12 @@ describe('#1905 два писателя прохождения после лог
       // Чтение бандла несёт `lang` (#2197); числовой id от языка не зависит.
       if (url.split('?')[0] === QUEST_URL) return { id: 46 }
       throw new Error(`unexpected GET ${url}`)
+    }) as never)
+
+    mockedRequest.mockImplementation((async (url: string, options: { method?: string; beforeFetch?: () => void | Promise<void> }) => {
+      expect(options.method).toBe('GET')
+      await options.beforeFetch?.()
+      return mockedGet(url)
     }) as never)
 
     mockedPost.mockImplementation((async (_url: string, body: { quest: number }) => {
@@ -154,7 +161,8 @@ describe('#1905 два писателя прохождения после лог
     // Ровно одно создание строки — второй POST на проде отвечал 500.
     expect(mockedPost).toHaveBeenCalledTimes(1)
     expect(mockedPost).toHaveBeenCalledWith('/quest-progress/', { quest: 46 })
-    expect(mockedPatch).toHaveBeenCalledWith('/quest-progress/461/', expect.any(Object))
+    expect(mockedPatch.mock.calls.some(([url, payload]) => url === '/quest-progress/461/' && !!payload)).toBe(true)
+    expect(mockedRequest).toHaveBeenCalledWith(PROGRESS_URL, expect.objectContaining({ method: 'GET', beforeFetch: expect.any(Function) }))
 
     // Локальная копия гостя убрана только после успешного слияния (#1803).
     await waitFor(async () => {

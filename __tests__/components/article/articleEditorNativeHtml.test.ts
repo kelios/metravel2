@@ -14,7 +14,7 @@ const build = (variant: 'default' | 'compact' = 'default') =>
     surfaceElevatedColor: '#fafafa',
     textColor: '#111111',
     textSecondaryColor: '#777777',
-    variant,
+    variant, sourceActivation: 'native-html-fixture',
   })
 
 describe('stripQuillCursor', () => {
@@ -171,11 +171,12 @@ describe('native delayed photo bridge', () => {
     }
     runInNewContext(script, context)
     requestImage()
-    expect(postMessage).toHaveBeenCalledWith(JSON.stringify({ type: 'request-image-upload' }))
+    const ready = JSON.parse(postMessage.mock.calls[0][0])
+    expect(JSON.parse(postMessage.mock.calls.at(-1)![0])).toEqual({ type: 'request-image-upload', sourceActivation: ready.sourceActivation, documentActivation: ready.documentActivation })
     // Typing while host upload is pending changes the selection inside WebView.
     text = 'xyz' + text
     selection = { index: 3, length: 0 }
-    listeners[target]({ data: JSON.stringify({ type: 'insert-image', url: 'https://example.com/image.jpg' }) })
+    listeners[target]({ data: JSON.stringify({ type: 'insert-image', url: 'https://example.com/image.jpg', sourceActivation: ready.sourceActivation, documentActivation: ready.documentActivation }) })
     expect(text).toBe('xyz[IMG]ABCDE')
     expect(selection).toEqual({ index: 4, length: 0 })
   })
@@ -210,9 +211,10 @@ describe('native last input bridge', () => {
     content = '<p>ABCDE</p>'
     textChange({}, {}, 'user')
     // Native screen closes immediately; pending JS timers don't get to run.
-    expect(postMessage).toHaveBeenLastCalledWith(JSON.stringify({
-      type: 'content-change', html: '<p>ABCDE</p>', source: 'user',
-    }))
+    const ready = JSON.parse(postMessage.mock.calls[0][0])
+    expect(JSON.parse(postMessage.mock.calls.at(-1)![0])).toEqual({
+      type: 'content-change', html: '<p>ABCDE</p>', source: 'user', sourceActivation: ready.sourceActivation, documentActivation: ready.documentActivation,
+    })
     expect(timers.size).toBe(0)
     postMessage.mockClear()
     textChange({}, {}, 'api')

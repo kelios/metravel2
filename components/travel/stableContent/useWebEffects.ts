@@ -13,7 +13,7 @@ import { sampleDominantColor } from '@/utils/mediaPlaceholderIndex'
 import { readViewportSize } from '@/utils/viewportMetrics'
 import { isWeservImageUrl, unwrapWeservImageUrl } from '@/utils/weservImageUrl'
 
-import { measureFragmentDeparture, pushFragmentEntry, readFragmentReturn, restoreFragmentDeparture } from './fragmentReturn'
+import { measureFragmentDeparture, pushFragmentEntry, readFragmentReturn, restoreFragmentDeparture, sameFragmentReturn, type FragmentReturn } from './fragmentReturn'
 import { WEB_RICH_TEXT_CLASS, WEB_RICH_TEXT_STYLES_ID } from './webStyles'
 // #3262: `data-yt` приходит из разметки статьи — в адрес плеера только id ролика.
 import { YOUTUBE_FACADE_VIDEO_ID_RE } from './youtubeFacadeId'
@@ -246,6 +246,8 @@ export function useStableContentWebEffects({
         } catch {
           window.location.hash = href
         }
+        cancelReturn()
+        arrival = undefined
         left = { href: window.location.href, entry: undefined }
       }
     }
@@ -254,26 +256,67 @@ export function useStableContentWebEffects({
     // traversal. Back lands on the clicked link, Forward on its target. An entry
     // reached from the address it was left for reopens where it was left, as the
     // browser restores a page scroll, even when another entry shares that address.
-    let left = { href: window.location.href, entry: readFragmentReturn() }
+    type Entry = { href: string; entry: FragmentReturn | undefined }
+    let left: Entry = { href: window.location.href, entry: readFragmentReturn() }
+    let arrival: { current: Entry; previous: Entry; handled: boolean } | undefined
+    let retry: number | undefined
+    const cancelReturn = () => {
+      if (retry !== undefined) window.clearTimeout(retry)
+      retry = undefined
+    }
+    const readerEvents = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const
+    const restore = (root: HTMLElement, current: Entry, saved: FragmentReturn) => {
+      // WebKit can restore its own inner-scroll position after history events.
+      // Recheck the exact clicked link for a short window, never after user input,
+      // another entry, a replaced body, or effect cleanup.
+      if (!restoreFragmentDeparture(root, saved)) return
+      const deadline = Date.now() + 900
+      const attempt = () => {
+        retry = undefined
+        if (Date.now() >= deadline || window.location.href !== current.href
+          || !sameFragmentReturn(readFragmentReturn(), saved) || rootRef.current !== root || !root.isConnected) return
+        if (!restoreFragmentDeparture(root, saved)) return
+        retry = window.setTimeout(attempt, 70)
+      }
+      retry = window.setTimeout(attempt, 70)
+    }
     const followTraversal = (from: string) => {
+      const current: Entry = { href: window.location.href, entry: readFragmentReturn() }
+      // popstate and hashchange can both report the same entry. Keep the prior
+      // mark for direction, even if the first signal cannot identify its source.
+      if (!arrival || arrival.current.href !== current.href || !sameFragmentReturn(arrival.current.entry, current.entry)) {
+        cancelReturn()
+        arrival = { current, previous: left, handled: false }
+        left = current
+      }
+      if (arrival.handled) return
       const root = rootRef.current
-      const previous = left.entry
-      const entry = readFragmentReturn()
-      left = { href: window.location.href, entry }
+      const previous = arrival.previous.entry
+      const entry = current.entry
       if (previous && (!entry || entry.at > previous.at)) {
-        if (previous.to === left.href) scrollToHashTarget(window.location.hash)
-      } else if (root && entry?.to === from) restoreFragmentDeparture(root, entry)
+        if (previous.to === current.href) {
+          arrival.handled = scrollToHashTarget(window.location.hash)
+        }
+      } else if (root && entry?.to === from) {
+        arrival.handled = true
+        restore(root, current, entry)
+      }
     }
-    const onHashChange = (event: HashChangeEvent) => followTraversal(event.oldURL)
-    // Entries that share one address change without a hashchange.
-    const onPopState = () => {
-      if (window.location.href === left.href) followTraversal(left.href)
+    const onHashChange = (event: HashChangeEvent) => {
+      if (!event.newURL || event.newURL === window.location.href) followTraversal(event.oldURL)
     }
+    // A changed fragment can be observed through popstate alone; repeated
+    // addresses cannot produce hashchange at all. The other signal is deduped.
+    const onPopState = () => followTraversal(arrival?.current.href === window.location.href
+      && sameFragmentReturn(arrival.current.entry, readFragmentReturn()) ? arrival.previous.href : left.href)
 
     document.addEventListener('click', onClick)
     window.addEventListener('hashchange', onHashChange)
     window.addEventListener('popstate', onPopState)
+    readerEvents.forEach(type => window.addEventListener(type, cancelReturn, { capture: true, passive: true }))
     return () => {
+      cancelReturn()
+      readerEvents.forEach(type => window.removeEventListener(type, cancelReturn, true))
       document.removeEventListener('click', onClick as any)
       window.removeEventListener('hashchange', onHashChange)
       window.removeEventListener('popstate', onPopState)

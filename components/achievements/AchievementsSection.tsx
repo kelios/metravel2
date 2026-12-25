@@ -14,7 +14,7 @@ import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useThemedColors } from '@/hooks/useTheme'
 import {
   useMyAchievements,
-  useUserAchievements,
+  useOwnPeerAchievements,
 } from '@/hooks/useAchievementsApi'
 import { useAuthStore } from '@/stores/authStore'
 import type { Badge } from '@/api/achievements'
@@ -41,35 +41,33 @@ interface Props {
 function AchievementsSection({ bare = false, testID, style }: Props) {
   const colors = useThemedColors()
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
-  const { data, isFetching, isError } = useMyAchievements()
-  const ownUserId = useAuthStore((s) => s.userId)
+  const { data, isFetching, isError, refetch, scopeId } = useMyAchievements()
   const ownerName = useAuthStore((s) => s.username)
   // peer-награды отдаёт user-эндпоинт (не /me/) — тянем по своему id (кэшируется).
-  const { data: publicData } = useUserAchievements(ownUserId)
+  const { data: publicData } = useOwnPeerAchievements(data != null)
   const peerReceived = publicData?.peerReceived ?? []
-  const [galleryOpen, setGalleryOpen] = useState(false)
-  const [selectedBadgeId, setSelectedBadgeId] = useState<number | null>(null)
+  const [galleryScope, setGalleryScope] = useState<string | null>(null)
+  const [selection, setSelection] = useState<{ id: number; scope: string } | null>(null)
 
   const styles = getStyles(colors)
   const groups = useMemo(() => (data ? groupByCategory(data) : []), [data])
   const detailByBadgeId = useMemo(() => deriveBadgeDetails(data), [data]);
-  const detail = selectedBadgeId == null ? null : detailByBadgeId.get(selectedBadgeId) ?? null
+  const detail = selection && selection.scope === scopeId ? detailByBadgeId.get(selection.id) ?? null : null
   const openDetail = (badge: Badge) => {
-    if (detailByBadgeId.has(badge.id)) setSelectedBadgeId(badge.id)
+    if (detailByBadgeId.has(badge.id)) setSelection({ id: badge.id, scope: scopeId })
   }
 
-  // Тихо скрываем при ошибке/неавторизованном — секция необязательная.
-  if (isError || !isAuthenticated) return null
+  if (!isAuthenticated) return null
 
   const body = (
-    <SectionState isFetching={isFetching} hasData={data != null}>
+    <SectionState isFetching={isFetching} hasData={data != null} isError={isError} onRetry={() => { void refetch() }}>
       {data ? (
         <>
           <Text style={styles.subheading}>{i18nT('achievements:components.achievements.AchievementsSection.znachki_za_konkretnye_dostizheniya_0b7c6354')}</Text>
           <RankBar rank={data.rank} style={styles.rank} />
 
           {bare ? (
-            <BadgeGalleryContent key={String(ownUserId)} groups={groups} onBadgePress={openDetail} />
+            <BadgeGalleryContent key={scopeId} groups={groups} onBadgePress={openDetail} />
           ) : data.earned.length > 0 ? (
             <ScrollView
               horizontal
@@ -83,7 +81,7 @@ function AchievementsSection({ bare = false, testID, style }: Props) {
                   size={56}
                   earned
                   showLabel
-                  onPress={() => setGalleryOpen(true)}
+                  onPress={() => setGalleryScope(scopeId)}
                 />
               ))}
             </ScrollView>
@@ -103,15 +101,15 @@ function AchievementsSection({ bare = false, testID, style }: Props) {
           {bare ? (
             <BadgeDetailSheet
               visible={detail != null}
-              onClose={() => setSelectedBadgeId(null)}
+              onClose={() => setSelection(null)}
               detail={detail}
               ownerName={ownerName}
             />
           ) : (
             <AchievementsGalleryModal
-              key={String(ownUserId)}
-              visible={galleryOpen}
-              onClose={() => setGalleryOpen(false)}
+              key={scopeId}
+              visible={galleryScope === scopeId}
+              onClose={() => setGalleryScope(null)}
               data={data}
               ownerName={ownerName}
             />
@@ -135,7 +133,7 @@ function AchievementsSection({ bare = false, testID, style }: Props) {
         <Text style={styles.heading}>{i18nT('achievements:components.achievements.AchievementsSection.dostizheniya_d1c14b18')}</Text>
         {data ? (
           <Pressable
-            onPress={() => setGalleryOpen(true)}
+            onPress={() => setGalleryScope(scopeId)}
             accessibilityRole="button"
             accessibilityLabel={i18nT('achievements:components.achievements.AchievementsSection.otkryt_vse_dostizheniya_53728d63')}
             style={styles.allBtn}

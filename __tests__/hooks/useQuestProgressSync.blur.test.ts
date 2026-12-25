@@ -127,7 +127,7 @@ describe('useQuestProgressSync — уход с экрана раньше деб�
     expect(mockUpdateProgress).toHaveBeenCalledTimes(1);
     expect(mockUpdateProgress).toHaveBeenCalledWith(42, expect.objectContaining({
       answers: ANSWER.answers,
-    }));
+    }), expect.any(Function));
     expect(JSON.parse((await AsyncStorage.getItem(QUEST_PROGRESS_QUEUE_KEY)) ?? '[]')).toHaveLength(0);
   });
 
@@ -149,7 +149,7 @@ describe('useQuestProgressSync — уход с экрана раньше деб�
     expect(mockUpdateProgress).toHaveBeenCalledTimes(1);
     expect(mockUpdateProgress).toHaveBeenCalledWith(42, expect.objectContaining({
       answers: ANSWER.answers,
-    }));
+    }), expect.any(Function));
     expect(JSON.parse((await AsyncStorage.getItem(QUEST_PROGRESS_QUEUE_KEY)) ?? '[]')).toHaveLength(0);
   });
 

@@ -2,6 +2,8 @@ import { buildNearLocationQuery } from '@/api/nearLocationQuery';
 // src/api/quests.ts
 // API модуль для работы с квестами через бэкенд
 import { apiClient, ApiError } from '@/api/client';
+import { asQuestUpgradeError, isAuthoritativeQuestBundleDenial } from '@/api/questProtocol';
+import { readQuestBundleDenial, withQuestBundleValidation } from '@/services/offline/questBundleDenial';
 import { LONG_TIMEOUT } from '@/api/apiConfig';
 import { unwrapList } from '@/api/clientResponse';
 import { toContentId } from '@/types/contentSafety';
@@ -19,7 +21,7 @@ import {
 } from '@/api/questBundleCache';
 import { getActiveQueryClient } from '@/api/activeQueryClient';
 import { queryKeys } from '@/api/queryKeys';
-import { isAuthTransitionAbort } from '@/utils/authTransition';
+import { authTransitionAbort, getAuthPublicationRevision, isAuthTransitionAbort, isAuthTransitionBlocked } from '@/utils/authTransition';
 import { getQuestContentLocale, withQuestLang } from '@/api/questContentLocale';
 import { buildQuestCityLandingGroups, normalizeQuestCityLegacyIds } from '@/utils/questCityAlias';
 import {
@@ -393,7 +395,15 @@ export async function fetchQuestByQuestId(
     options: { persistOffline?: boolean; signal?: AbortSignal; locale?: string } = {},
 ): Promise<ApiQuestBundle> {
     assertUsableQuestId(questId, 'fetchQuestByQuestId');
-    const path = withQuestLang(`/quests/by-quest-id/${questId}/`, options.locale ?? getQuestContentLocale());
+    const locale = options.locale ?? getQuestContentLocale();
+    const path = withQuestLang(`/quests/by-quest-id/${questId}/`, locale);
+    const publicationRevision = getAuthPublicationRevision();
+    const assertPublication = () => {
+        if (publicationRevision !== getAuthPublicationRevision() || isAuthTransitionBlocked() || options.signal?.aborted) throw authTransitionAbort();
+    };
+    return withQuestBundleValidation(questId, async validation => {
+    // Serialized locale validation must not dispatch an old owner request.
+    try { assertPublication(); } catch (error) { await validation.transient(); throw error; }
     try {
         const bundle = await retry(
             // Quest bundles include the intro, all steps and finale media. Do not
@@ -406,7 +416,7 @@ export async function fetchQuestByQuestId(
             // тут же повторяет его (#1992).
             // Older HTTP responses may still contain answer keys. Only the
             // sanitized offline catalog is a valid fallback after a rollout.
-            () => apiClient.get<ApiQuestBundle>(path, LONG_TIMEOUT, { cache: 'no-store', signal: options.signal }),
+            () => { assertPublication(); return apiClient.get<ApiQuestBundle>(path, LONG_TIMEOUT, { cache: 'no-store', signal: options.signal }); },
             {
                 maxAttempts: 2,
                 delay: 300,
@@ -415,7 +425,10 @@ export async function fetchQuestByQuestId(
                     (error.status === 0 || error.status === 502 || error.status === 503 || error.status === 504),
             },
         );
+        assertPublication();
         const normalized = normalizeQuestBundle(bundle);
+        await validation.live(normalized.quest_id, assertPublication).catch(() => undefined);
+        assertPublication();
         // The catalog commit is the single durable quest-package write. Await
         // its best-effort wrapper so a successful online response cannot race a
         // force-stop before the offline snapshot is committed.
@@ -427,6 +440,7 @@ export async function fetchQuestByQuestId(
         if (options.persistOffline !== false) {
             await writeCachedQuestBundle(questId, normalized);
         }
+        assertPublication();
         return normalized;
     } catch (err) {
         // Отмена — не сетевой сбой. Без этой ветки `cancelQueries` по ключу
@@ -438,11 +452,27 @@ export async function fetchQuestByQuestId(
         // Формы отмены сверены с `api/client.ts`: он пробрасывает как есть и
         // `AbortError`, и случай уже прерванного `signal` (на native expo
         // отдаёт своё сообщение, а не `name`), поэтому одного `name` мало.
-        if (options.signal?.aborted || (err as { name?: string } | null)?.name === 'AbortError') throw err;
+        if (options.signal?.aborted || publicationRevision !== getAuthPublicationRevision() || isAuthTransitionBlocked()) throw authTransitionAbort();
+        if (isAuthTransitionAbort(err) || (err as { name?: string } | null)?.name === 'AbortError') throw err;
+        const upgrade = asQuestUpgradeError(err);
+        if (upgrade) {
+            await validation.denied(upgrade);
+            throw upgrade;
+        }
+        // An authoritative 4xx denial is not an offline transport failure.
+        if (isAuthoritativeQuestBundleDenial(err)) {
+            await validation.denied(err);
+            throw err;
+        }
+        await validation.transient();
+        if (err instanceof ApiError && err.status >= 400 && err.status < 500) throw err;
+        const priorDenial = await readQuestBundleDenial(questId);
+        if (priorDenial) throw priorDenial;
         const cached = await readCachedQuestBundle(questId);
         if (cached) return normalizeQuestBundle(cached);
         throw err;
     }
+    });
 }
 
 /** Получить полный бандл квеста по числовому ID */
@@ -450,8 +480,12 @@ export async function fetchQuestById(
     id: number,
     locale: string = getQuestContentLocale(),
 ): Promise<ApiQuestBundle> {
-    const bundle = await apiClient.get<ApiQuestBundle>(withQuestLang(`/quests/${id}/`, locale), undefined, { cache: 'no-store' });
-    return normalizeQuestBundle(bundle);
+    try {
+        const bundle = await apiClient.get<ApiQuestBundle>(withQuestLang(`/quests/${id}/`, locale), undefined, { cache: 'no-store' });
+        return normalizeQuestBundle(bundle);
+    } catch (error) {
+        throw asQuestUpgradeError(error) ?? error;
+    }
 }
 
 // ---- Прогресс ----
@@ -480,10 +514,13 @@ const isUnpublishedQuestNotFound = (err: ApiError): boolean => {
  * должно оставлять строку прохождения: до #1803 каждый просмотр создавал
  * пустую запись, и восьмая часть «стартов» на проде оказалась просмотрами.
  */
-export async function fetchQuestProgress(questId: string): Promise<ApiQuestProgress | null> {
+export async function fetchQuestProgress(questId: string, assertOwner?: () => void): Promise<ApiQuestProgress | null> {
     assertUsableQuestId(questId, 'fetchQuestProgress');
     try {
-        return await apiClient.get<ApiQuestProgress>(`/quest-progress/quest/${questId}/`);
+        const path = `/quest-progress/quest/${questId}/`;
+        return assertOwner
+            ? await apiClient.request<ApiQuestProgress>(path, { method: 'GET', beforeFetch: assertOwner })
+            : await apiClient.get<ApiQuestProgress>(path);
     } catch (err: unknown) {
         if (err instanceof ApiError && err.status === 404 && !isUnpublishedQuestNotFound(err)) return null;
         throw err;
@@ -512,8 +549,10 @@ const questProgressWriters = new Map<string, Promise<unknown>>();
 
 const ignoreResult = (): void => undefined;
 
-const readOrCreateProgress = async (questId: string, lineageId: number): Promise<ApiQuestProgress> => {
-    const existing = await fetchQuestProgress(questId);
+const readOrCreateProgress = async (questId: string, lineageId: number, assertOwner?: () => void): Promise<ApiQuestProgress> => {
+    assertOwner?.();
+    const existing = await fetchQuestProgress(questId, assertOwner);
+    assertOwner?.();
     // Снапшот, согласованный со строкой, ложится только в неё: создать строку
     // под него значит отменить чужой сброс (#2033). Проверка стоит до POST —
     // внутри задачи строка была бы уже создана.
@@ -534,18 +573,23 @@ const readOrCreateProgress = async (questId: string, lineageId: number): Promise
         ?.getQueriesData<ApiQuestBundle>({ queryKey: queryKeys.questBundleAllLocales(questId) })
         .map(([, bundle]) => bundle?.id)
         .find((id): id is number => typeof id === 'number');
-    const questNumericId = cachedNumericId
-        ?? (await apiClient.get<{ id: number }>(withQuestLang(`/quests/by-quest-id/${questId}/`, getQuestContentLocale()), undefined, { cache: 'no-store' })).id;
+    const bundlePath = withQuestLang(`/quests/by-quest-id/${questId}/`, getQuestContentLocale());
+    const questNumericId = cachedNumericId ?? (assertOwner
+      ? await apiClient.request<{ id: number }>(bundlePath, { method: 'GET', cache: 'no-store', beforeFetch: assertOwner })
+      : await apiClient.get<{ id: number }>(bundlePath, undefined, { cache: 'no-store' })).id;
+    assertOwner?.();
     try {
-        return await apiClient.post<ApiQuestProgress>('/quest-progress/', {
-            quest: questNumericId,
-        });
+        return assertOwner
+            ? await apiClient.post<ApiQuestProgress>('/quest-progress/', { quest: questNumericId }, undefined, { beforeFetch: assertOwner })
+            : await apiClient.post<ApiQuestProgress>('/quest-progress/', { quest: questNumericId });
     } catch (err: unknown) {
         const status = err instanceof ApiError ? err.status : undefined;
         if (status === undefined || !PROGRESS_DUPLICATE_STATUSES.has(status)) throw err;
         // Гонку мог выиграть не наш поток, а второе устройство или прошлый
         // запуск: запись уже создана — читаем её и продолжаем слияние.
-        const created = await fetchQuestProgress(questId);
+        assertOwner?.();
+        const created = await fetchQuestProgress(questId, assertOwner);
+        assertOwner?.();
         if (created) return created;
         throw err;
     }
@@ -566,13 +610,20 @@ const readOrCreateProgress = async (questId: string, lineageId: number): Promise
 export async function withQuestProgress<T>(
     questId: string,
     task: (progress: ApiQuestProgress) => Promise<T>,
-    options: { lineageId?: number } = {},
+    options: { lineageId?: number; assertOwner?: () => void } = {},
 ): Promise<T> {
     assertUsableQuestId(questId, 'withQuestProgress');
     const previous = questProgressWriters.get(questId);
     // Падение предыдущего писателя очередь не рвёт: следующий делает своё чтение.
     const slot = previous ? previous.then(ignoreResult, ignoreResult) : Promise.resolve();
-    const run = slot.then(async () => task(await readOrCreateProgress(questId, options.lineageId ?? 0)));
+    const run = slot.then(async () => {
+        options.assertOwner?.();
+        const progress = await readOrCreateProgress(questId, options.lineageId ?? 0, options.assertOwner);
+        options.assertOwner?.();
+        const result = await task(progress);
+        options.assertOwner?.();
+        return result;
+    });
     const tail: Promise<unknown> = run.then(ignoreResult, ignoreResult).then(() => {
         if (questProgressWriters.get(questId) === tail) questProgressWriters.delete(questId);
     });
@@ -600,26 +651,32 @@ export async function createProgress(data: ApiQuestProgressCreate): Promise<ApiQ
 /** Обновить прогресс (PATCH) */
 export async function updateProgress(
     id: number,
-    data: Partial<ApiQuestProgressCreate>
+    data: Partial<ApiQuestProgressCreate>,
+    assertOwner?: () => void,
 ): Promise<ApiQuestProgress> {
     const path = `/quest-progress/${id}/`;
     let saved: ApiQuestProgress;
     try {
-        saved = await apiClient.patch<ApiQuestProgress>(path, data);
+        assertOwner?.();
+        saved = assertOwner ? await apiClient.patch<ApiQuestProgress>(path, data, undefined, { beforeFetch: assertOwner }) : await apiClient.patch<ApiQuestProgress>(path, data);
     } catch (error) {
         // A rejected finish must not keep an otherwise valid snapshot in the
         // offline retry loop. Persist the answers, skips and route cursor. The
         // same writer handles guest migration, queue delivery and live saves.
         if (!data.completed || !(error instanceof ApiError) || error.status !== 400 ||
             !error.data || typeof error.data !== 'object' || !('completed' in error.data)) throw error;
-        saved = await apiClient.patch<ApiQuestProgress>(path, { ...data, completed: false });
+        assertOwner?.();
+        const fallback = { ...data, completed: false };
+        saved = assertOwner ? await apiClient.patch<ApiQuestProgress>(path, fallback, undefined, { beforeFetch: assertOwner }) : await apiClient.patch<ApiQuestProgress>(path, fallback);
     }
+    assertOwner?.();
     return data.completed && saved.completed !== true ? { ...saved, completionRejected: true } : saved;
 }
 
 /** Удалить прогресс */
-export async function deleteProgress(id: number): Promise<void> {
-    return apiClient.delete<void>(`/quest-progress/${id}/`);
+export async function deleteProgress(id: number, assertOwner?: () => void): Promise<void> {
+    const path = `/quest-progress/${id}/`;
+    return assertOwner ? apiClient.request<void>(path, { method: 'DELETE', beforeFetch: assertOwner }) : apiClient.delete<void>(path);
 }
 
 // ===================== ТЕЛЕМЕТРИЯ ПОПЫТОК ОТВЕТА (#1275/#1276) =====================

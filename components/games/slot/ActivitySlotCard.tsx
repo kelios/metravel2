@@ -25,7 +25,7 @@ const CARD_TILE = 56
  * у остальных — шеврон. Одна на рельс города квестов (#4278) и секцию главной (#4283).
  * `fluid` — карточка во всю колонку сетки (главная), иначе фиксированная ширина рельса.
  */
-export default function ActivitySlotCard({ activity, entry, onClick, fluid = false, titleLevel = 4, testID }: {
+export default function ActivitySlotCard({ activity, entry, onClick, fluid = false, titleLevel = 4, testID, presentation }: {
   activity: GameActivity
   entry: SlotEntrySource
   onClick: () => void
@@ -33,12 +33,14 @@ export default function ActivitySlotCard({ activity, entry, onClick, fluid = fal
   /** Уровень заголовка карточки: на 1 ниже заголовка секции. */
   titleLevel?: 3 | 4
   testID?: string
+  /** Home-only verified coloring metadata; other slot presentation stays unchanged. */
+  presentation?: { title: { text: string; lang: string | undefined }; note: string; pdfContext: string }
 }) {
   const { t } = useTranslation()
   const colors = useThemedColors()
-  const own = gameActivityTitle(activity)
+  const own = presentation?.title ?? gameActivityTitle(activity)
   const cover = gameCoverMedia(activity)
-  const note = capitalize(slotActivityNote(activity, t, cover.generated, false))
+  const note = [presentation?.note, capitalize(slotActivityNote(activity, t, cover.generated, false))].filter(Boolean).join(' · ')
   const hasPdf = slotHasPdf(activity)
   const kindWord = capitalize(t(SLOT_WORD_KEYS[activity.kind]))
   // Имя ссылки — «Открыть: …»; вид и условия объявляются её описанием.
@@ -52,7 +54,7 @@ export default function ActivitySlotCard({ activity, entry, onClick, fluid = fal
       onPress={onClick}
       testID={testID ?? `activity-slot-card-${activity.id}`}
       style={fluid ? styles.fluid : styles.fixed}
-      trailing={hasPdf ? <SlotPdf activity={activity} title={own.text} entry={entry} onClick={onClick} /> : null}
+      trailing={hasPdf ? <SlotPdf activity={activity} title={own.text} entry={entry} onClick={onClick} accessibilityContext={presentation?.pdfContext} /> : null}
     >
       <GameKindTile kind={activity.kind} cover={cover} size={CARD_TILE} />
       <SlotActivityText

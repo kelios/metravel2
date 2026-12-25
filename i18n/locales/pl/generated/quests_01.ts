@@ -1,4 +1,10 @@
 export const questsGenerated1 = {
+  "questUpgrade.title": "Zaktualizuj aplikację",
+  "questUpgrade.description": "Aby kontynuować quest, potrzebujesz nowej wersji. Twój postęp nie zostanie usunięty.",
+  "questUpgrade.reload": "Odśwież stronę",
+  "questUpgrade.update": "Otwórz sklep z aplikacjami",
+  "questUpgrade.draftSaveFailed": "Nie udało się zapisać wersji roboczej. Nie zamykaj strony i spróbuj ponownie.",
+  "questUpgrade.cacheValidationFailed": "Nie udało się bezpiecznie przygotować aktualizacji. Nie zamykaj strony i spróbuj ponownie.",
   "components.quests.questWizardStepCard.serverCheck.checking": "Sprawdzamy odpowiedź…",
   "components.quests.questWizardStepCard.serverCheck.pending": "Odpowiedź czeka na sprawdzenie. Sprawdź połączenie i wyślij ją ponownie.",
   "components.quests.questWizardStepCard.serverCheck.invalid": "Wpisz od 1 do 512 znaków.",

@@ -34,6 +34,7 @@ type Input = {
   query: string
   /** Только для экрана `/search`. */
   enabled: boolean
+  requestsEnabled?: boolean
   compact?: boolean
   authReady: boolean
   userId: string | null
@@ -61,18 +62,18 @@ function buildSummaryLabel(status: SearchAlsoFoundStatus, questsTotal: number, p
  * «N квестов · M мест» или «ничего не нашлось». Ответ источников меняет только
  * текст строки; список раскрывается по тапу, то есть действием пользователя.
  */
-export function useSearchAlsoFound({ query, enabled, compact = false, authReady, userId }: Input): ReactNode {
+export function useSearchAlsoFound({ query, enabled, requestsEnabled = true, compact = false, authReady, userId }: Input): ReactNode {
   const locale = useQuestContentLocale()
   const trimmedQuery = query.trim()
   const normalizedQuery = normalizeSiteSearchText(trimmedQuery)
-  const active = enabled && normalizedQuery.length >= SITE_SEARCH_MIN_QUERY_LENGTH
+  const active = enabled && Array.from(normalizedQuery).length >= SITE_SEARCH_MIN_QUERY_LENGTH
   // Не сохраняем персональный ответ cookie-сессии под гостевым ключом до восстановления аккаунта.
   const previewQuery = active && authReady ? normalizedQuery : ''
 
   const cityQuestsQuery = useQuery({
     queryKey: queryKeys.siteSearchQuestPreview(previewQuery, userId, locale),
     queryFn: async ({ signal }) => (await loadExtras()).fetchSiteSearchQuestPreview(previewQuery, locale, signal),
-    enabled: Boolean(previewQuery),
+    enabled: requestsEnabled && Boolean(previewQuery),
     staleTime: QUESTS_LIST_STALE_TIME,
     gcTime: QUESTS_LIST_GC_TIME,
     retry: false,
@@ -81,7 +82,7 @@ export function useSearchAlsoFound({ query, enabled, compact = false, authReady,
   const placesQuery = useQuery({
     queryKey: queryKeys.siteSearchPlaces(trimmedQuery),
     queryFn: async ({ signal }) => (await loadExtras()).fetchSiteSearchPlaces(trimmedQuery, signal),
-    enabled: active,
+    enabled: requestsEnabled && active,
     staleTime: PLACES_STALE_TIME,
     retry: readRetryOnce,
   })

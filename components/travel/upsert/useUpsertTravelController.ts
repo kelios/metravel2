@@ -149,11 +149,14 @@ export const getAutosaveBadge = (
   return i18nT('travel:components.travel.upsert.useUpsertTravelController.autosave.idle');
 };
 
-export function useUpsertTravelController(placeRequestContext?: PlaceRequestEditorContext): UpsertTravelController {
+export function useUpsertTravelController(placeRequestContext?: PlaceRequestEditorContext, privateViewPending = false): UpsertTravelController {
   const searchParams = useLocalSearchParams();
   const { id } = searchParams;
   const router = useRouter();
-  const { userId, isAuthenticated, isSuperuser, authReady, logout } = useAuth();
+  const { userId, isAuthenticated, isSuperuser, authReady: storeAuthReady, logout } = useAuth();
+  // An auth-ready but masked snapshot must not reload the old owner's form
+  // under a temporary guest/new owner key; the parent retains the controller.
+  const authReady = storeAuthReady && !privateViewPending;
   const colors = useThemedColors();
 
   const travelId = (id as string | null) ?? null;
@@ -239,7 +242,7 @@ export function useUpsertTravelController(placeRequestContext?: PlaceRequestEdit
     travelId,
     isNew,
     currentData: form.formData,
-    enabled: isAuthenticated && !form.isInitialLoading && form.hasAccess && !form.loadError,
+    enabled: authReady && isAuthenticated && !form.isInitialLoading && form.hasAccess && !form.loadError,
     newDraftKind: requestedPublicationMode === 'note' ? 'note' : undefined,
     ...(placeRequestContext ? {
       newDraftScope: getPlaceRequestDraftScope(userId, placeRequestContext.requestId, requestedPublicationMode),

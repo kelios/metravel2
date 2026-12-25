@@ -3,6 +3,7 @@ import { resolveMediaVariantUrl } from '@/utils/travelMediaVariants';
 import { downloadAndRewriteOfflineAssetSources } from './offlineAssetHelpers';
 import type { OfflineAssetSource } from './offlineAssets.types';
 import { offlineCatalog } from './offlineCatalog';
+import { questPackageIdentity, readQuestBundleDenial } from './questBundleDenial';
 import { publicQuestSnapshot } from './questSnapshot';
 import packageStore from './packageStore';
 import type { OfflinePackagePayload } from './types';
@@ -68,6 +69,7 @@ export async function saveQuestOffline(
 ) {
   const questId = String(bundle.quest_id || '').trim();
   if (!questId || !bundle.title) return null;
+  if (await readQuestBundleDenial(questId)) return null;
   const key = `quest:${questId}`;
   const cityId = options.cityId ?? bundle.city?.id ?? 'city';
   const route = `/quests/${encodeURIComponent(String(cityId))}/${encodeURIComponent(questId)}`;
@@ -83,7 +85,10 @@ export async function saveQuestOffline(
       stage: () => options.includePhotos
         ? downloadAndRewriteOfflineAssetSources(key, snapshot, buildQuestAssetSources(snapshot), { signal, onProgress })
         : { snapshot, assets: [] },
-      commit: (packaged) => offlineCatalog.saveWithDisposition({
+      commit: async (packaged) => {
+        // A denial may have arrived while explicit offline assets downloaded.
+        if (await readQuestBundleDenial(questId)) throw new Error('OFFLINE_QUEST_VALIDATION_REQUIRED');
+        return offlineCatalog.saveWithDisposition({
         key,
         type: 'quest',
         sourceId: questId,
@@ -95,7 +100,8 @@ export async function saveQuestOffline(
         includePhotos: options.includePhotos,
         snapshot: packaged.snapshot,
         assets: packaged.assets,
-      }),
+        });
+      },
       afterCommit: async ({ manifest }) => {
         if (options.preservePinnedReady && manifest.pinned && !options.pinned) {
           // A passive write preserves the old package, including its assets.
@@ -123,7 +129,10 @@ export async function saveQuestOffline(
 }
 
 export async function readQuestOffline(questId: string): Promise<ApiQuestBundle | null> {
-  return offlineCatalog.read<ApiQuestBundle>(`quest:${String(questId).trim()}`, undefined, {
-    migrateSnapshot: migrateQuestSnapshot,
-  });
+  try {
+    const id = questPackageIdentity(questId);
+    if (await readQuestBundleDenial(id)) return null;
+    const bundle = await offlineCatalog.read<ApiQuestBundle>(`quest:${id}`, undefined, { migrateSnapshot: migrateQuestSnapshot });
+    return await readQuestBundleDenial(id) ? null : bundle;
+  } catch { return null; }
 }

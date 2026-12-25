@@ -45,6 +45,7 @@ import {
     QuestFinalePanel,
 } from './questWizardSections';
 import { QuestStepCard, clearQuestCooldowns } from './questWizardStepCard';
+import { clearQuestUpgradeDrafts } from '@/utils/questUpgradeDraft';
 import QuestIntroRelatedLink from './QuestIntroRelatedLink';
 import QuestGuestGate from './QuestGuestGate';
 import { takeQuestPointReport } from './questPointReportNavigation';
@@ -687,6 +688,7 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
         const ok = await confirmQuestAsync(i18nT('quests:components.quests.QuestWizard.sbrosit_progress_ffa455c0'), i18nT('quests:components.quests.QuestWizard.vse_vashi_otvety_budut_udaleny_103ee6ff'));
         if (!ok) return;
         try {
+            await clearQuestUpgradeDrafts(storageKey);
             const { serverDeletionPending } = await resetProgress();
             // Паузы между попытками (#1428) живут вне снапшота прогресса,
             // поэтому сбрасываются отдельно — иначе переигровка в той же вкладке
@@ -705,8 +707,9 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
                 : i18nT('quests:components.quests.QuestWizard.progress_ochischen_54659954'));
         } catch (e) {
             console.error('Error resetting progress:', e);
+            notifyQuest(i18nT('quests:questUpgrade.draftSaveFailed'));
         }
-    }, [answerDrafts, questNumericId, resetFunnelSession, resetProgress]);
+    }, [answerDrafts, questNumericId, resetFunnelSession, resetProgress, storageKey]);
 
     // Индекс последней РЕАЛЬНО отвеченной точки. `unlockedIndex` для этого не
     // годится: он указывает на следующую (ещё не отвеченную) точку, и «вернуться
@@ -1046,6 +1049,8 @@ export function QuestWizard({ title, steps, finale, intro, countModel, durationM
                                 onAnswerBlur={handleAnswerBlur}
                                 onAnswerFeedback={handleAnswerFeedback}
                                 answerDrafts={answerDrafts}
+                                upgradeDraftScope={storageKey}
+                                upgradeQuestId={questId}
                                 titleFocusRef={stepTitleRef}
                                 introTitle={titleInContent ? title : undefined}
                                 introCoverSlot={coverUrl ? (

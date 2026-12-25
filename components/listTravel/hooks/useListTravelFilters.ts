@@ -30,12 +30,15 @@ export interface UseListTravelFiltersProps {
   distanceOrigin?: DistanceSortOrigin | null;
   selectedRadiusCity?: DepartureOrigin | null;
   radiusEnabled?: boolean;
+  /** The current URL update echoes our own complete catalog state. */
+  acknowledgeInitialFilter?: boolean;
 }
 
 export interface UseListTravelFiltersReturn {
   filter: FilterState;
   queryParams: Record<string, any>;
   hasNamedCategoryFilters: boolean;
+  initialFilterApplied: boolean;
   setFilter: (filter: FilterState) => void;
   resetFilters: () => void;
   onSelect: (field: string, value: any) => void;
@@ -115,19 +118,31 @@ export function useListTravelFilters({
   userId,
   user_id,
   initialFilter,
-  distanceOrigin, selectedRadiusCity, radiusEnabled = false,
+  distanceOrigin, selectedRadiusCity, radiusEnabled = false, acknowledgeInitialFilter = false,
 }: UseListTravelFiltersProps): UseListTravelFiltersReturn {
-  const [filter, setFilter] = useState<FilterState>(initialFilter ?? INITIAL_FILTER);
-  const appliedInitialRef = useRef<string>(serializeFilterState(initialFilter));
+  const initialSignature = serializeFilterState(initialFilter);
+  const [filterState, setFilterState] = useState(() => ({
+    value: initialFilter ?? INITIAL_FILTER,
+    appliedInitial: initialSignature,
+  }));
+  const filter = filterState.value;
+  const setFilter = useCallback((update: FilterState | ((previous: FilterState) => FilterState)) => {
+    setFilterState(previous => {
+      const value = typeof update === 'function' ? update(previous.value) : update;
+      return value === previous.value ? previous : { ...previous, value };
+    });
+  }, []);
+  const initialFilterApplied = filterState.appliedInitial === initialSignature;
 
-  // Re-apply URL-derived initialFilter whenever query params actually change.
-  // This keeps quick filters on home deterministic and prevents stale filters.
+  // The actual filter value and its acknowledged URL signature must advance
+  // together. A local replaceState echo is already applied, not a new edit.
   useEffect(() => {
-    const nextSerialized = serializeFilterState(initialFilter);
-    if (appliedInitialRef.current === nextSerialized) return;
-    appliedInitialRef.current = nextSerialized;
-    setFilter(initialFilter ?? INITIAL_FILTER);
-  }, [initialFilter]);
+    setFilterState(previous => {
+      if (previous.appliedInitial === initialSignature) return previous;
+      return { appliedInitial: initialSignature,
+        value: acknowledgeInitialFilter ? previous.value : initialFilter ?? INITIAL_FILTER };
+    });
+  }, [initialFilter, initialSignature, acknowledgeInitialFilter]);
 
   // A URL radius may arrive before the city store hydrates. Only retire it
   // after its exact city has been observed, or the explicit picker clears it.
@@ -145,7 +160,7 @@ export function useListTravelFilters({
       const { max_distance_km: _limit, radius_origin: _city, ...rest } = prev;
       return rest;
     });
-  }, [boundCityKey, selectedCityKey, filter.max_distance_km]);
+  }, [boundCityKey, selectedCityKey, filter.max_distance_km, setFilter]);
 
   // Имена в deep link преобразуем в ID сразу при получении справочников.
   // Один и тот же patch нужен запросу в текущем рендере и состоянию чипов.
@@ -173,7 +188,7 @@ export function useListTravelFilters({
     if (Object.keys(categoryPatch).length) {
       setFilter((prev) => prev === filter ? { ...prev, ...categoryPatch } : prev);
     }
-  }, [categoryPatch, filter]);
+  }, [categoryPatch, filter, setFilter]);
 
   const queryParams = useMemo(() => {
     const { max_distance_km, radius_origin, ...ordinaryFilter } = filter;
@@ -211,7 +226,7 @@ export function useListTravelFilters({
 
   const resetFilters = useCallback(() => {
     setFilter(INITIAL_FILTER);
-  }, []);
+  }, [setFilter]);
 
   const onSelect = useCallback((field: string, rawValue: any) => {
     if (field === 'max_distance_km') {
@@ -256,7 +271,7 @@ export function useListTravelFilters({
       }
       return next;
     });
-  }, [selectedRadiusCity, radiusEnabled]);
+  }, [selectedRadiusCity, radiusEnabled, setFilter]);
 
   const applyFilter = useCallback((newFilter: FilterState) => {
     const cleaned: FilterState = {};
@@ -295,7 +310,7 @@ export function useListTravelFilters({
       }
     });
     setFilter(cleaned);
-  }, []);
+  }, [setFilter]);
 
   const handleToggleCategory = useCallback((categoryName: string) => {
     const currentCategories = filter.categories || [];
@@ -320,6 +335,7 @@ export function useListTravelFilters({
     filter,
     queryParams,
     hasNamedCategoryFilters,
+    initialFilterApplied,
     setFilter,
     resetFilters,
     onSelect,

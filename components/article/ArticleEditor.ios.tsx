@@ -1,5 +1,5 @@
 // components/ArticleEditor.ios.tsx
-import React, { useCallback, useEffect, useMemo, useRef, useState, useLayoutEffect } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState, useLayoutEffect, useSyncExternalStore } from 'react';
 import { View, Text, StyleSheet, ActivityIndicator, Modal, TextInput } from 'react-native';
 import { WebView } from 'react-native-webview';
 import * as ImagePicker from 'expo-image-picker';
@@ -10,7 +10,9 @@ import { useAuth } from '@/context/AuthContext';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { useThemedColors } from '@/hooks/useTheme';
 import { normalizeAnchorId } from '@/utils/htmlUtils';
-import { serializeForInlineScript } from '@/utils/webViewBridge';
+import { parseWebViewJsonObject, serializeForInlineScript } from '@/utils/webViewBridge';
+import { getCatalogMatchScopeKey, getNoCatalogMatchScope, subscribeCatalogMatchScope } from '@/utils/catalogMatchScope';
+import { nativeArticleImageDescriptor } from './nativeArticleImageDescriptor';
 import { useDebounce } from '@/hooks/useDebounce';
 import {
   trackArticleEditorAutosaveFailed,
@@ -34,7 +36,10 @@ import { showToast } from '@/utils/toast'
 import ModalToastHost from '@/components/ui/ModalToastHost'
 
 
-const ArticleEditorIOS: React.FC<ArticleEditorProps> = ({
+let nextEditorActivation = 0;
+type EditorLease = { source: string; scope: string; document: string | null; retiredDocuments: Set<string> };
+
+const ArticleEditorDocument: React.FC<ArticleEditorProps> = ({
   label = i18nT('shared:components.article.ArticleEditor.opisanie_2e106b75'),
   placeholder = i18nT('shared:components.article.ArticleEditor.vvedite_opisanie_5aa2e118'),
   content,
@@ -63,22 +68,27 @@ const ArticleEditorIOS: React.FC<ArticleEditorProps> = ({
   const [isReady, setIsReady] = useState(false);
   const readyRef = useRef(false);
   const [isUploading, setIsUploading] = useState(false);
-  const [imageUploadRequest, setImageUploadRequest] = useState(0);
-  const handledImageUploadRequestRef = useRef(0);
+  const pickerOperationRef = useRef<object | null>(null);
+  const pickerHandlerRef = useRef<((lease: EditorLease) => void) | null>(null);
   const [anchorModalVisible, setAnchorModalVisible] = useState(false);
   const [anchorValue, setAnchorValue] = useState('');
   const standaloneAutosave = autosaveMode === 'standalone' ? onAutosave : undefined;
   const webViewRef = useRef<WebView>(null);
-  const uploadOwnerRef = useRef<object>({});
-  useLayoutEffect(() => {
-    uploadOwnerRef.current = {};
-    setIsUploading(false);
-    return () => { uploadOwnerRef.current = {}; };
-  }, [idTravel]);
+  const liveLeaseRef = useRef<EditorLease | null>(null);
   const lastPropContentRef = useRef<string>(content);
   const isUserEditingRef = useRef<boolean>(false);
   const autosaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const { isAuthenticated } = useAuth();
+  const scopeKey = useSyncExternalStore(subscribeCatalogMatchScope, getCatalogMatchScopeKey, getNoCatalogMatchScope);
+  const isLiveLease = useCallback((lease: EditorLease | null): lease is EditorLease =>
+    !!lease && liveLeaseRef.current === lease &&
+    getCatalogMatchScopeKey() === lease.scope && !rendererUnavailableRef.current, []);
+  const postToDocument = useCallback((lease: EditorLease | null, message: Record<string, unknown>) => {
+    if (!isLiveLease(lease) || !lease.document) return;
+    webViewRef.current?.postMessage(JSON.stringify({
+      ...message, sourceActivation: lease.source, documentActivation: lease.document,
+    }));
+  }, [isLiveLease]);
   // Only release the external-prop settling guard after a quiet period.
   // Never defer delivery of the user's data to the form owner.
   const settleEditing = useDebounce(() => {
@@ -96,7 +106,7 @@ const ArticleEditorIOS: React.FC<ArticleEditorProps> = ({
         autosaveTimer.current = null;
       }
     };
-  }, [idTravel, settleEditing]);
+  }, [idTravel, scopeKey, settleEditing]);
 
   const safePlaceholder = useMemo(() => serializeForInlineScript(placeholder), [placeholder]);
 
@@ -143,38 +153,56 @@ const ArticleEditorIOS: React.FC<ArticleEditorProps> = ({
   }), [colors.border, colors.backgroundTertiary, colors.primaryText, colors.surface, colors.surfaceElevated, colors.text, colors.textSecondary]);
   const editorThemeRef = useRef(editorTheme);
   editorThemeRef.current = editorTheme;
-  const { quillHTML, sourceSeed, sourceGeneration } = useMemo(() => {
-    const sourceSeed = latestEditorContentRef.current;
-    return { sourceSeed, sourceGeneration: rendererGeneration, quillHTML: buildArticleEditorNativeHtml({
+  const { quillHTML, sourceSeed, sourceActivation } = useMemo(() => {
+    const sourceSeed = scopeKey ? latestEditorContentRef.current : '';
+    const sourceActivation = `native-editor-${rendererGeneration}-${++nextEditorActivation}`;
+    return { sourceSeed, sourceActivation, quillHTML: buildArticleEditorNativeHtml({
       ...editorThemeRef.current,
       placeholder: safePlaceholder,
       initialContent: serializeForInlineScript(stripQuillCursor(sourceSeed)),
       variant,
-      locale,
+      locale, sourceActivation,
     }) };
-  }, [rendererGeneration, locale, safePlaceholder, variant]);
+  }, [rendererGeneration, locale, safePlaceholder, variant, scopeKey]);
+  useLayoutEffect(() => {
+    const lease = scopeKey ? { source: sourceActivation, scope: scopeKey, document: null, retiredDocuments: new Set<string>() } : null;
+    liveLeaseRef.current = lease;
+    readyRef.current = false;
+    pickerOperationRef.current = null;
+    setIsReady(false);
+    setIsUploading(false);
+    setAnchorModalVisible(false);
+    return () => { if (liveLeaseRef.current === lease) liveLeaseRef.current = null; };
+  }, [scopeKey, sourceActivation]);
 
   const webViewSource = useMemo(() => ({ html: quillHTML }), [quillHTML]);
   useEffect(() => {
-    if (readyRef.current && !rendererUnavailableRef.current) {
-      webViewRef.current?.postMessage(JSON.stringify({ type: 'set-theme', theme: editorTheme }));
+    if (readyRef.current && isLiveLease(liveLeaseRef.current)) {
+      postToDocument(liveLeaseRef.current, { type: 'set-theme', theme: editorTheme });
     }
-  }, [editorTheme, isReady]);
+  }, [editorTheme, isLiveLease, isReady, postToDocument]);
 
 
   // Обработка сообщений от WebView
   const handleMessage = useCallback((event: any) => {
-    if (!mountedOwnerRef.current || mountedOwnerRef.current.idTravel !== idTravel
-      || rendererUnavailableRef.current || rendererGenerationRef.current !== rendererGeneration) return;
+    const lease = liveLeaseRef.current;
+    if (!isLiveLease(lease) || lease.source !== sourceActivation || !mountedOwnerRef.current || mountedOwnerRef.current.idTravel !== idTravel
+      || rendererGenerationRef.current !== rendererGeneration) return;
     try {
-      const data = JSON.parse(event.nativeEvent.data);
+      const data = parseWebViewJsonObject(event.nativeEvent.data);
+      if (!data || data.sourceActivation !== sourceActivation || typeof data.documentActivation !== 'string' || !data.documentActivation || lease.retiredDocuments.has(data.documentActivation)) return;
+      // Each HTML document has a fresh runtime activation, including native reload.
+      if (data.type === 'ready') {
+        if (lease.document && lease.document !== data.documentActivation) return;
+        lease.document = data.documentActivation;
+      } else if (lease.document !== data.documentActivation) return;
       
       if (data.type === 'ready') {
         // A system reload can reuse the original source HTML. Restore the
         // latest snapshot, not an earlier queued prop or the mount-time value.
         const latest = latestEditorContentRef.current;
         if (latest !== sourceSeed) {
-          webViewRef.current?.postMessage(JSON.stringify({ type: 'set-content', html: latest }));
+          postToDocument(lease, { type: 'set-content', html: latest });
         }
         readyRef.current = true;
         setIsReady(true);
@@ -205,7 +233,7 @@ const ArticleEditorIOS: React.FC<ArticleEditorProps> = ({
           const owner = mountedOwnerRef.current;
           autosaveTimer.current = setTimeout(() => {
             autosaveTimer.current = null;
-            if (owner && mountedOwnerRef.current === owner) handleTrackedAutosave(newHtml);
+            if (owner && mountedOwnerRef.current === owner && isLiveLease(lease) && lease.document === data.documentActivation) handleTrackedAutosave(newHtml);
           }, autosaveDelay);
         }
       }
@@ -220,17 +248,17 @@ const ArticleEditorIOS: React.FC<ArticleEditorProps> = ({
       }
 
       if (data.type === 'request-image-upload' && readyRef.current) {
-        setImageUploadRequest(prev => prev + 1);
+        pickerHandlerRef.current?.(lease);
       }
     } catch (error) {
       console.error('Error parsing WebView message:', error);
     }
-  }, [autosaveDelay, handleTrackedAutosave, idTravel, onChange, rendererGeneration, settleEditing, sourceSeed, standaloneAutosave]);
+  }, [autosaveDelay, handleTrackedAutosave, idTravel, isLiveLease, onChange, postToDocument, rendererGeneration, settleEditing, sourceActivation, sourceSeed, standaloneAutosave]);
 
   // Обновление контента при изменении prop (только внешние изменения)
   useLayoutEffect(() => {
     // Игнорируем если пользователь сейчас редактирует
-    if (isUserEditingRef.current) return;
+    if (!scopeKey || isUserEditingRef.current) return;
     
     // Проверяем, изменился ли prop контент
     if (content === lastPropContentRef.current) return;
@@ -257,23 +285,21 @@ const ArticleEditorIOS: React.FC<ArticleEditorProps> = ({
     
     // Обновляем WebView если готов
     if (isReady) {
-      webViewRef.current?.postMessage(JSON.stringify({
-        type: 'set-content',
-        html: cleaned
-      }));
+      postToDocument(liveLeaseRef.current, { type: 'set-content', html: cleaned });
     }
-  }, [content, html, isReady, sanitizeForEditor]);
+  }, [content, html, isReady, postToDocument, sanitizeForEditor, scopeKey]);
 
   const handleRendererCrash = useCallback(() => {
-    if (rendererGenerationRef.current !== rendererGeneration) return;
+    const lease = liveLeaseRef.current;
+    if (!isLiveLease(lease) || lease.source !== sourceActivation || rendererGenerationRef.current !== rendererGeneration) return;
     readyRef.current = false;
     rendererUnavailableRef.current = true;
     setRendererUnavailable(true);
     setIsReady(false);
     // A renderer that has died cannot receive an in-flight image command.
-    uploadOwnerRef.current = {};
+    pickerOperationRef.current = null;
     setIsUploading(false);
-  }, [rendererGeneration]);
+  }, [isLiveLease, rendererGeneration, sourceActivation]);
 
   const retryRenderer = useCallback(() => {
     rendererGenerationRef.current += 1;
@@ -283,8 +309,8 @@ const ArticleEditorIOS: React.FC<ArticleEditorProps> = ({
   }, []);
 
   // Загрузка изображения
-  const handleImagePick = useCallback(async () => {
-    if (!readyRef.current || rendererUnavailableRef.current) return;
+  const handleImagePick = useCallback(async (lease: EditorLease | null) => {
+    if (!isLiveLease(lease) || !lease.document || !readyRef.current || pickerOperationRef.current) return;
     if (!isAuthenticated) {
       void showToast({
         type: 'info',
@@ -295,8 +321,11 @@ const ArticleEditorIOS: React.FC<ArticleEditorProps> = ({
       return;
     }
 
-    const owner = uploadOwnerRef.current;
-    const isCurrent = () => uploadOwnerRef.current === owner && readyRef.current && !rendererUnavailableRef.current;
+    const operation = {};
+    const originatingDocument = lease.document;
+    pickerOperationRef.current = operation;
+    setIsUploading(true);
+    const isCurrent = () => isLiveLease(lease) && pickerOperationRef.current === operation && lease.document === originatingDocument && readyRef.current;
     try {
       // System picker grants access to the chosen asset itself; the installed
       // image-picker module does not require full media-library permission.
@@ -311,31 +340,19 @@ const ArticleEditorIOS: React.FC<ArticleEditorProps> = ({
 
       if (!isCurrent()) return;
       if (!result.canceled && result.assets[0]) {
-        setIsUploading(true);
-        
+        const descriptor = nativeArticleImageDescriptor(result.assets[0]);
+        if (!descriptor) throw new Error('Unsupported selected image type');
         const formData = new FormData();
-        const uri = result.assets[0].uri;
-        const filename = uri.split('/').pop() || 'image.jpg';
-        const match = /\.(\w+)$/.exec(filename);
-        const type = match ? `image/${match[1]}` : 'image/jpeg';
-
-        formData.append('file', {
-          uri,
-          name: filename,
-          type,
-        } as any);
+        formData.append('file', descriptor as any);
         formData.append('collection', 'description');
         if (idTravel) formData.append('id', idTravel);
 
-        const response = await uploadImage(formData);
+        const response = await uploadImage(formData, undefined, { isCurrent });
         if (!isCurrent()) return;
         const uploadedUrl = extractArticleEditorUploadUrl(response);
 
         if (uploadedUrl) {
-          webViewRef.current?.postMessage(JSON.stringify({
-            type: 'insert-image',
-            url: uploadedUrl
-          }));
+          postToDocument(lease, { type: 'insert-image', url: uploadedUrl });
         } else {
           throw new Error('No URL in response');
         }
@@ -350,30 +367,33 @@ const ArticleEditorIOS: React.FC<ArticleEditorProps> = ({
         position: 'bottom',
       });
     } finally {
-      if (isCurrent()) setIsUploading(false);
+      if (pickerOperationRef.current === operation) {
+        pickerOperationRef.current = null;
+        if (isLiveLease(lease)) setIsUploading(false);
+      }
     }
-  }, [isAuthenticated, idTravel]);
+  }, [isAuthenticated, idTravel, isLiveLease, postToDocument]);
 
-  useEffect(() => {
-    if (imageUploadRequest === handledImageUploadRequestRef.current) return;
-    handledImageUploadRequestRef.current = imageUploadRequest;
-    void handleImagePick();
-  }, [imageUploadRequest, handleImagePick]);
+  useLayoutEffect(() => {
+    const handler = (lease: EditorLease) => { void handleImagePick(lease); };
+    pickerHandlerRef.current = handler;
+    return () => { if (pickerHandlerRef.current === handler) pickerHandlerRef.current = null; };
+  }, [handleImagePick]);
 
   // Отмена/повтор
   const handleUndo = useCallback(() => {
-    if (readyRef.current) webViewRef.current?.postMessage(JSON.stringify({ type: 'undo' }));
-  }, []);
+    if (isLiveLease(liveLeaseRef.current) && liveLeaseRef.current.source === sourceActivation && readyRef.current) postToDocument(liveLeaseRef.current, { type: 'undo' });
+  }, [isLiveLease, postToDocument, sourceActivation]);
 
   const handleRedo = useCallback(() => {
-    if (readyRef.current) webViewRef.current?.postMessage(JSON.stringify({ type: 'redo' }));
-  }, []);
+    if (isLiveLease(liveLeaseRef.current) && liveLeaseRef.current.source === sourceActivation && readyRef.current) postToDocument(liveLeaseRef.current, { type: 'redo' });
+  }, [isLiveLease, postToDocument, sourceActivation]);
 
   const handleInsertAnchor = useCallback(() => {
-    if (!readyRef.current) return;
+    if (!isLiveLease(liveLeaseRef.current) || liveLeaseRef.current.source !== sourceActivation || !readyRef.current) return;
     setAnchorValue('');
     setAnchorModalVisible(true);
-  }, []);
+  }, [isLiveLease, sourceActivation]);
 
   return (
     <View style={[styles.container, { backgroundColor: colors.surface, borderColor: colors.border }]}>
@@ -397,7 +417,7 @@ const ArticleEditorIOS: React.FC<ArticleEditorProps> = ({
           />
           <UiIconButton
             icon={isUploading ? <ActivityIndicator size="small" color={colors.primaryDark} /> : <Feather name="image" size={20} color={isReady ? colors.text : colors.textMuted} />}
-            onPress={handleImagePick}
+            onPress={() => { const lease = liveLeaseRef.current; if (lease?.source === sourceActivation) void handleImagePick(lease); }}
             label={i18nT('shared:components.article.ArticleEditor.dobavit_izobrazhenie_1bb89664')}
             disabled={!isReady || isUploading}
             size="sm"
@@ -426,15 +446,25 @@ const ArticleEditorIOS: React.FC<ArticleEditorProps> = ({
               size="sm"
             />
           </View>
+        ) : !scopeKey ? (
+          <View style={styles.loading}>
+            <Text style={[styles.loadingText, { color: colors.textSecondary }]}>
+              {i18nT('errors:components.ui.ErrorDisplay.chto_to_poshlo_ne_tak_ebbcd2c7')}
+            </Text>
+          </View>
         ) : <WebView
-          key={sourceGeneration}
+          key={sourceActivation}
           ref={webViewRef}
           source={webViewSource}
           onMessage={handleMessage}
           onLoadStart={() => {
             if (rendererGenerationRef.current !== rendererGeneration) return;
+            const lease = liveLeaseRef.current;
+            if (!isLiveLease(lease) || lease.source !== sourceActivation) return;
             readyRef.current = false;
-            uploadOwnerRef.current = {};
+            if (lease.document) lease.retiredDocuments.add(lease.document);
+            lease.document = null;
+            pickerOperationRef.current = null;
             setIsUploading(false);
             setIsReady(false);
           }}
@@ -502,7 +532,7 @@ const ArticleEditorIOS: React.FC<ArticleEditorProps> = ({
               />
               <Button
                 onPress={() => {
-                  if (!readyRef.current) return;
+                  if (!isLiveLease(liveLeaseRef.current) || liveLeaseRef.current.source !== sourceActivation || !readyRef.current) return;
                   const id = normalizeAnchorId(anchorValue);
                   if (!id) {
                     void showToast({
@@ -514,7 +544,7 @@ const ArticleEditorIOS: React.FC<ArticleEditorProps> = ({
                     return;
                   }
                   setAnchorModalVisible(false);
-                  webViewRef.current?.postMessage(JSON.stringify({ type: 'insert-anchor', id }));
+                  postToDocument(liveLeaseRef.current, { type: 'insert-anchor', id });
                 }}
                 label={i18nT('shared:components.article.ArticleEditor.vstavit_76329a70')}
                 variant="primary"
@@ -588,5 +618,21 @@ const styles = StyleSheet.create({
     fontSize: DESIGN_TOKENS.typography.sizes.sm,
   },
 });
+
+const ArticleEditorIOS: React.FC<ArticleEditorProps> = (props) => {
+  const { userId } = useAuth();
+  const scopeKey = useSyncExternalStore(subscribeCatalogMatchScope, getCatalogMatchScopeKey, getNoCatalogMatchScope);
+  const originalOwner = useRef(userId);
+  const [retired, setRetired] = useState(false);
+  const ownerChanged = scopeKey !== null && originalOwner.current !== userId;
+  if (ownerChanged && !retired) setRetired(true);
+  // The owner-specific wizard entry recreates its complete form; a standalone
+  // component cannot treat an unrelated account's retained prop as authoritative.
+  if (retired || ownerChanged) return null;
+  // Allocation of a server id doesn't unmount the caller's fullscreen/modal or
+  // form. The inner editor is recreated from the synchronous parent-owned draft,
+  // invalidating pending picker, old selection and both directions of the bridge.
+  return <ArticleEditorDocument key={JSON.stringify(props.idTravel ?? null)} {...props} />;
+};
 
 export default ArticleEditorIOS;

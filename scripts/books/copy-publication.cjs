@@ -7,6 +7,8 @@ const path = require('node:path');
 const {createHash} = require('node:crypto');
 const {execFileSync} = require('node:child_process');
 
+const {MAX_TEXT_BYTES,matchesIdentity,textLayerDescriptorSchema,validateTextLayerDocument}=require('../../services/book/readyBooks/pageTextContract.cjs');
+
 const BASE = 'https://metravel.by/travel-books/';
 const ROOT_BASE = '/travel-books/';
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -80,24 +82,32 @@ function collectAssets(manifests) {
       const directory=book.printDirectory;
       if(Boolean(book.printGuidePages)!==Boolean(directory)||book.printGuidePages&&(guidePages.length!==2||new Set(guidePages.map(p=>p.profileId)).size!==2||guidePages.some(p=>!['pocket-150x100','album-a5'].includes(p.profileId))))throw new Error('Invalid print document resources');
       const previewPages=book.preview.flatMap(group=>group.pages);
+      const textLayers=book.preview.flatMap(group=>{
+        if(group.textLayer===undefined)return [];
+        const descriptor=textLayerDescriptorSchema.parse(group.textLayer);
+        const reading=book.artifacts.filter(a=>a.purpose==='read'&&a.profileId===group.profileId&&a.component===group.component);
+        if(reading.length!==1||reading[0].revision!==book.revision||group.revision!==book.revision||group.sourceSha256!==reading[0].sha256||group.pages.length!==reading[0].pageCount||group.pages.some((page,i)=>page.number!==i+1)||!matchesIdentity(descriptor,{bookId:book.id,revision:book.revision,profileId:group.profileId,component:group.component,sourceSha256:reading[0].sha256,pageCount:reading[0].pageCount}))throw new Error('Text layer differs from exact reading PDF and preview identity');
+        return [group.textLayer];
+      });
+      if(new Set(textLayers.map(d=>d.uri)).size!==textLayers.length)throw new Error('Duplicate text layer');
       if(book.coverUri!==undefined)publicationAssetLocation(book.coverUri,book);
-      const entries = [...(bookMetadata?[bookMetadata]:[]),...guidePages,...(directory?[directory]:[]),...book.artifacts, ...previewPages, ...(cover?[cover.font,cover.font.license,...cover.templates]:[])];
+      const entries = [...(bookMetadata?[bookMetadata]:[]),...guidePages,...(directory?[directory]:[]),...book.artifacts, ...previewPages,...textLayers, ...(cover?[cover.font,cover.font.license,...cover.templates]:[])];
       for (const entry of entries) {
         const {bytes, sha256} = entry;
         const {uri,relative}=publicationAssetLocation(entry.uri,previewPages.includes(entry)?book:undefined);
         if (!/\.(pdf|webp|ttf|txt|html|json)$/.test(relative)) throw new Error('Invalid publication asset path');
         const extension=relative.split('.').pop();
-        const guideEntry=guidePages.includes(entry),directoryEntry=entry===directory,metadataEntry=entry===bookMetadata;
-        if(extension==='html'&&!guideEntry||extension==='json'&&!directoryEntry&&!metadataEntry)throw new Error('Print document must be declared');
+        const guideEntry=guidePages.includes(entry),directoryEntry=entry===directory,metadataEntry=entry===bookMetadata,textEntry=textLayers.includes(entry);
+        if(extension==='html'&&!guideEntry||extension==='json'&&!directoryEntry&&!metadataEntry&&!textEntry)throw new Error('Print document must be declared');
         if((guideEntry||directoryEntry)&&(!uri.startsWith(BASE+book.id+'/'+book.revision+'/')||entry.mime!==(guideEntry?'text/html':'application/json')||extension!==(guideEntry?'html':'json')||(guideEntry?!uri.endsWith('/'+entry.profileId+'/instructions.html'):!uri.endsWith('/providers.json'))))throw new Error('Print document revision, path or MIME differs');
         const coverEntry=cover&&(entry===cover.font||entry===cover.font.license||cover.templates.includes(entry));
         if((extension==='ttf'||extension==='txt')&&!coverEntry)throw new Error('Font and license must be declared cover resources');
         if(coverEntry&&(!uri.includes('/'+book.id+'/'+book.revision+'/')||entry.mime!==({pdf:'application/pdf',ttf:'font/ttf',txt:'text/plain'})[extension]))throw new Error('Cover resource revision or MIME differs');
-        const cap=guideEntry||directoryEntry||metadataEntry?1024*1024:extension==='ttf'?2*1024*1024:extension==='txt'?64*1024:coverEntry?20*1024*1024:100*1024*1024;
+        const cap=textEntry?MAX_TEXT_BYTES:guideEntry||directoryEntry||metadataEntry?1024*1024:extension==='ttf'?2*1024*1024:extension==='txt'?64*1024:coverEntry?20*1024*1024:100*1024*1024;
         if (!Number.isSafeInteger(bytes) || bytes <= 0 || bytes > cap || !/^[a-f0-9]{64}$/.test(sha256)) throw new Error('Invalid publication asset integrity');
         const prior = assets.get(relative);
         if (prior && (prior.bytes !== bytes || prior.sha256 !== sha256)) throw new Error('Immutable publication asset changed');
-        assets.set(relative, {uri, relative, bytes, sha256,...(metadataEntry?{kind:'book-metadata',bookId:book.id,revision:book.revision}:guideEntry?{kind:'print-guide',bookId:book.id,revision:book.revision}:directoryEntry?{kind:'print-directory'}:{})});
+        assets.set(relative, {uri, relative, bytes, sha256,...(textEntry?{kind:'book-page-text',descriptor:entry}:metadataEntry?{kind:'book-metadata',bookId:book.id,revision:book.revision}:guideEntry?{kind:'print-guide',bookId:book.id,revision:book.revision}:directoryEntry?{kind:'print-directory'}:{})});
       }
     }
   }
@@ -115,7 +125,12 @@ function checkContent(asset, bytes) {
     for(const match of html.matchAll(/href="([^"]+)"/g)){const url=new URL(match[1].replace(/&amp;/g,'&'));if(url.origin!=='https://metravel.by'||url.search||url.hash||(!url.pathname.startsWith(`/travel-books/${asset.bookId}/${asset.revision}/`)&&!/^\/books\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(url.pathname)))throw new Error('External or mixed-revision HTML link');}
   }
   if(extension==='json'){
-    const data=JSON.parse(bytes.toString('utf8'));
+    const data=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
+    if(asset.kind==='book-page-text'){
+      if(bytes.length>MAX_TEXT_BYTES||asset.descriptor.bytes!==bytes.length||asset.descriptor.sha256!==hash(bytes))throw new Error('Incorrect text layer bytes');
+      validateTextLayerDocument(asset.descriptor,data);
+      return;
+    }
     if(asset.kind==='book-metadata'){
       if(data.id!==asset.bookId||data.revision!==asset.revision||!['places','quests'].includes(data.kind??'places')||!Array.isArray(data.artifacts)||!data.artifacts.length||!Array.isArray(data.preview)||data.preview.length!==4)throw new Error('Invalid book metadata JSON');
     }else if(asset.kind!=='print-directory'||![1,2].includes(data.schemaVersion)||!Array.isArray(data.providers)||!data.providers.length||!Array.isArray(data.cities)||!data.cities.length)throw new Error('Invalid provider directory JSON');

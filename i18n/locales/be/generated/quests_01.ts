@@ -1,4 +1,10 @@
 export const questsGenerated1 = {
+  "questUpgrade.title": "Абнавіце дадатак",
+  "questUpgrade.description": "Каб працягнуць квэст, патрэбна новая версія. Ваш прагрэс не будзе выдалены.",
+  "questUpgrade.reload": "Перазагрузіць старонку",
+  "questUpgrade.update": "Адкрыць краму дадаткаў",
+  "questUpgrade.draftSaveFailed": "Не ўдалося захаваць чарнавік. Не закрывайце старонку і паспрабуйце яшчэ раз.",
+  "questUpgrade.cacheValidationFailed": "Не ўдалося бяспечна падрыхтаваць абнаўленне. Не закрывайце старонку і паспрабуйце яшчэ раз.",
   "components.quests.questWizardStepCard.serverCheck.checking": "Правяраем адказ…",
   "components.quests.questWizardStepCard.serverCheck.pending": "Адказ чакае праверкі. Праверце злучэнне і адпраўце яго яшчэ раз.",
   "components.quests.questWizardStepCard.serverCheck.invalid": "Увядзіце ад 1 да 512 сімвалаў.",

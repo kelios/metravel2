@@ -1,5 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Platform } from 'react-native'
+import { hashKey } from '@tanstack/react-query'
 import { useLocalSearchParams, usePathname, useRouter } from 'expo-router'
 import { useRoute } from 'expo-router'
 import RenderTravelItem from './RenderTravelItem'
@@ -23,6 +24,7 @@ import { useAuth } from '@/context/AuthContext'
 import StaleContentBanner from '@/components/ui/StaleContentBanner'
 import { resolveListFeedbackSlots } from '@/components/travel/TravelModerationFeedback'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
+import { useSettledSiteSearch, useSecondarySearchReady } from './hooks/useSettledSiteSearch'
 import { markSsgFirstScreenReady, useHydrationReady } from '@/hooks/useHydrationReady'
 import type { Travel } from '@/types/types'
 import { omitTravelSortQueryParams } from '@/api/travelQueryShared'
@@ -76,12 +78,23 @@ import { useUntouchedSearchCatalogPage } from './searchCatalogPageContext';
 import { DepartureOriginChoiceContext } from './departureOriginChoiceContext';
 import { TravelByDepartureOrigin } from './TravelByDepartureOrigin';
 import { DISTANCE_SORT_ID, clearRememberedCatalogSort, readRememberedCatalogSort, rememberCatalogSort } from './utils/catalogSort';
-import { applyCatalogStateToSearchParams, isCatalogUrlSyncPath } from './utils/catalogUrlQuery';
+import { applyCatalogStateToSearchParams, isCatalogUrlSyncPath, type CatalogUrlState } from './utils/catalogUrlQuery';
 import { useDepartureOrigin, useDepartureOriginUrlSync } from '@/hooks/useDepartureOrigin';
 import { useDepartureOriginStore } from '@/stores/departureOriginStore';
 import { normalizeCatalogRadiusCity } from '@/utils/catalogCityRadius';
 import { readDepartureOriginFromParams } from '@/utils/departureOrigin';
 import { buildCatalogResultsReturnPath } from '@/utils/catalogResultsReturn';
+
+const inactiveSearchEntry = { value: '', applyImmediately: false };
+
+// The same canonical writer defines the complete route receipt, including
+// filter aliases/normalization and the committed search, not just its text.
+function catalogUrlStateSignature(state: CatalogUrlState): string {
+  const params = new URLSearchParams();
+  applyCatalogStateToSearchParams(params, state);
+  params.sort();
+  return params.toString();
+}
 
 const isSearchPathname = (value: string | null | undefined): boolean =>
   /(^|\/)search\/?$/.test(String(value ?? ''));
@@ -195,24 +208,58 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
       authReady: auth.authReady,
     }));
 
+    const isSiteSearch = !isExport && !isMeTravel && !isTravelBy && !user_id && isSearchPathname(pathname);
+    const planningSession = useSyncExternalStore(isSiteSearch ? subscribeCatalogMatchScope : subscribeNoCatalogMatchScope,
+      isSiteSearch ? getCatalogMatchScopeKey : getNoCatalogMatchScope, getNoCatalogMatchScope);
     /* Top-bar state */
-    const [searchEntry, setSearchEntry] = useState({ value: normalizedSearchParam, applyImmediately: false });
+    const routeSignature = hashKey([normalizedSearchParam, initialFilter]);
+    const [searchEntry, setSearchEntry] = useState({
+      value: normalizedSearchParam, applyImmediately: false, appliedRoute: routeSignature,
+      appliedSearchParam: normalizedSearchParam,
+    });
+    const ownedUrlWrite = useRef<{ href: string; expectedSignature: string; sourceRoute: string } | null>(null);
+    const observedHref = isSiteSearch && Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.href : null;
+    const observedReceipt = ownedUrlWrite.current;
+    const incomingSignature = isSiteSearch
+      ? catalogUrlStateSignature({ filter: initialFilter ?? {}, search: normalizedSearchParam }) : '';
+    const ownUrlEcho = observedHref !== null && observedReceipt !== null &&
+      observedReceipt.href === observedHref && observedReceipt.expectedSignature === incomingSignature &&
+      observedReceipt.sourceRoute !== routeSignature;
+    useEffect(() => {
+      if (!isSiteSearch || Platform.OS !== 'web' || typeof window === 'undefined') return;
+      const retire = () => { ownedUrlWrite.current = null; };
+      window.addEventListener('popstate', retire);
+      return () => { window.removeEventListener('popstate', retire); retire(); };
+    }, [isSiteSearch]);
     const search = searchEntry.value;
     const setSearch = useCallback((next: string | ((previous: string) => string)) => {
       setSearchEntry((previous) => {
         const value = typeof next === 'function' ? next(previous.value) : next;
-        return previous.value === value ? previous : { value, applyImmediately: false };
+        return previous.value === value ? previous : { ...previous, value, applyImmediately: isSiteSearch && !value.trim() };
       });
-    }, []);
-    const debSearch = useDebouncedValue(
-      searchEntry,
+    }, [isSiteSearch]);
+    const legacyDebSearch = useDebouncedValue(
+      isSiteSearch ? inactiveSearchEntry : searchEntry,
       isMobileDevice ? SEARCH_DEBOUNCE.MOBILE : SEARCH_DEBOUNCE.DESKTOP,
       (entry) => entry.applyImmediately,
     ).value;
+    const siteSearch = useSettledSiteSearch(isSiteSearch ? searchEntry : inactiveSearchEntry);
+    const debSearch = isSiteSearch ? siteSearch.query : legacyDebSearch;
+    const submitSearch = useCallback((value: string) => {
+      if (isSiteSearch) setSearchEntry(previous => ({ ...previous, value, applyImmediately: true }));
+      else setSearch(value);
+    }, [isSiteSearch, setSearch]);
 
+    // A changed external route is acknowledged together with its actual local
+    // search entry. A self-written URL echo must not replace a newer draft.
     useEffect(() => {
-      setSearch((prev) => (prev === normalizedSearchParam ? prev : normalizedSearchParam));
-    }, [normalizedSearchParam, setSearch]);
+      setSearchEntry(previous => {
+        if (previous.appliedRoute === routeSignature) return previous;
+        const acknowledged = { ...previous, appliedRoute: routeSignature, appliedSearchParam: normalizedSearchParam };
+        if (ownUrlEcho || (!isSiteSearch && previous.appliedSearchParam === normalizedSearchParam)) return acknowledged;
+        return { ...acknowledged, value: normalizedSearchParam, applyImmediately: isSiteSearch };
+      });
+    }, [routeSignature, normalizedSearchParam, isSiteSearch, ownUrlEcho]);
 
     const lastEndReachedAtRef = useRef<number>(0);
 
@@ -242,6 +289,7 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
         filter,
         queryParams,
         hasNamedCategoryFilters,
+        initialFilterApplied,
         resetFilters,
         applyFilter,
         onSelect,
@@ -257,7 +305,20 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
         distanceOrigin,
         radiusEnabled: isPublicCatalog && isSearchPathname(pathname),
         selectedRadiusCity: selectedDeparture,
+        acknowledgeInitialFilter: ownUrlEcho,
     });
+    const routePending = isSiteSearch && !ownUrlEcho &&
+      (searchEntry.appliedRoute !== routeSignature || !initialFilterApplied);
+    // A receipt belongs to one observed browser URL transition. Retire on
+    // external href departure, even push/link navigation without popstate;
+    // consume only after the actual text AND filter acknowledge the echo.
+    useEffect(() => {
+      if (!observedReceipt || ownedUrlWrite.current !== observedReceipt) return;
+      if (observedHref !== observedReceipt.href ||
+        (ownUrlEcho && searchEntry.appliedRoute === routeSignature && initialFilterApplied)) {
+        ownedUrlWrite.current = null;
+      }
+    }, [observedHref, observedReceipt, ownUrlEcho, searchEntry.appliedRoute, routeSignature, initialFilterApplied]);
 
     const boundRadiusCardOrigin = useMemo(() => {
       const city = isPublicCatalog && isSearchPathname(pathname) && filter.max_distance_km
@@ -265,7 +326,7 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
       return city ? { ...city, kind: 'city' as const } : null;
     }, [isPublicCatalog, pathname, filter.max_distance_km, filter.radius_origin]);
 
-    const numberedCatalogPage = useUntouchedSearchCatalogPage(hasListTravelLeftCleanCatalog(filter, search));
+    const numberedCatalogPage = useUntouchedSearchCatalogPage(hasListTravelLeftCleanCatalog(filter, isSiteSearch ? debSearch : search));
     const boundedMobileCatalog = Platform.OS === 'web' && viewportState.isCardsSingleColumn &&
       isPublicCatalog && (isTravelBy || isSearchPathname(pathname));
     const resultsReturnPath = useMemo(
@@ -286,28 +347,23 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
     // и переписывают в query всё, что из него читает `useListTravelInitialFilter`.
     useEffect(() => {
       if (Platform.OS !== 'web' || typeof window === 'undefined') return;
-      if (!isCatalogUrlSyncPath(pathname)) return;
+      if (!isCatalogUrlSyncPath(pathname) || routePending) return;
 
       const url = new URL(window.location.href);
       const changed = applyCatalogStateToSearchParams(url.searchParams, { filter, search: debSearch });
       if (!changed) return;
 
       const nextPath = `${url.pathname}${url.search}${url.hash}`;
+      if (isSiteSearch) ownedUrlWrite.current = { href: url.href,
+        expectedSignature: catalogUrlStateSignature({ filter, search: debSearch }), sourceRoute: routeSignature };
       window.history.replaceState(window.history.state, '', nextPath);
-    }, [debSearch, filter, pathname]);
-
-    const { facetCounts, facetCountsPending, facetCountsSettled } = useListTravelFacets({
-      enabled: shouldFetchFilterOptions,
-      search: debSearch,
-      // Счётчики от порядка не зависят: смена сортировки/точки (#2903) их не перезапрашивает.
-      queryParams: omitTravelSortQueryParams(queryParams),
-    });
+    }, [debSearch, filter, pathname, routePending, isSiteSearch, routeSignature]);
 
     const listQueryParams = useMemo(() => isPublicCatalog && isSearchPathname(pathname) && debSearch.trim()
       ? { ...queryParams, include_match_reason: 1 } : queryParams, [queryParams, isPublicCatalog, pathname, debSearch]);
 
     const isWaitingForNamedFilters = hasNamedCategoryFilters && filterOptionsLoading;
-    const isQueryEnabled = enabled && !isWaitingForNamedFilters &&
+    const isQueryEnabled = enabled && !routePending && !isWaitingForNamedFilters &&
       (isMeTravel || isExport ? !!userId : true);
 
     // Если для страницы требуется конкретный пользователь ("Мои путешествия" или экспорт),
@@ -320,6 +376,8 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
         relaxation,
         isFetching,
         isError: isCatalogError,
+        isLoading: isCatalogQueryLoading,
+        status: catalogStatus,
         hasMore,
         loadedPageCount,
         paginationIdentity,
@@ -338,8 +396,18 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
         numberedCatalogPage,
         continueFirstCatalogPage: boundedMobileCatalog,
     });
+    const facetParams = useMemo(() => omitTravelSortQueryParams(queryParams), [queryParams]);
+    const articleSettled = isQueryEnabled && siteSearch.current &&
+      isCatalogQueryLoading === false && isCatalogLoading === false && (catalogStatus === 'success' || catalogStatus === 'error') && isFetching === false;
+    const facetReady = useSecondarySearchReady(hashKey([userId, planningSession, debSearch, facetParams]), articleSettled);
+    const extrasReady = useSecondarySearchReady(hashKey([userId, planningSession, debSearch]), articleSettled);
+    const { facetCounts, facetCountsPending, facetCountsSettled } = useListTravelFacets({
+      enabled: shouldFetchFilterOptions && (!isSiteSearch || (!routePending && (!debSearch || facetReady))),
+      search: debSearch,
+      queryParams: facetParams,
+    });
     // Preserve loaded results on a failed continuation, with explicit same-page retry.
-    const isError = isCatalogError && !(boundedMobileCatalog && nextPageFailed && travels.length > 0);
+    const isError = !(isSiteSearch && siteSearch.short) && isCatalogError && !(boundedMobileCatalog && nextPageFailed && travels.length > 0);
     const isInitialLoading = isCatalogLoading || isWaitingForNamedFilters;
 
     /* Delete flow (state + race-guarded mutation + native confirm) lives in the hook. */
@@ -464,23 +532,20 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
       [isMobileDevice, styles.cardsContainer, styles.cardsContainerMobile]
     );
     
-    const { isSearchPending, showEmptyState } = buildListTravelSearchPendingState({
+    const { isSearchPending, showEmptyState: settledEmptyState } = buildListTravelSearchPendingState({
       isInitialLoading,
       isUserIdLoading,
       isNextPageLoading,
-      search,
+      search: isSiteSearch && siteSearch.short ? debSearch : search,
       debSearch,
       isFetching,
       isEmpty,
     });
 
+    const showEmptyState = settledEmptyState && !(isSiteSearch && siteSearch.short);
     const activeFiltersCount = useMemo(() => getModernFiltersActiveCount(filter), [filter]);
 
-    const isSiteSearch = !isExport && !isMeTravel && !isTravelBy && !user_id && isSearchPathname(pathname);
-
     const planningOwner = userId ?? null;
-    const planningSession = useSyncExternalStore(isSiteSearch ? subscribeCatalogMatchScope : subscribeNoCatalogMatchScope,
-      isSiteSearch ? getCatalogMatchScopeKey : getNoCatalogMatchScope, getNoCatalogMatchScope);
     const { planningEnabled, presetsPending, compareEnabled, comparePending } = resolveCatalogPlanning({
       available: enabled && isSiteSearch, sessionSettled: hydrationReady && authReady, filter, hasNamedCategoryFilters,
       sessionReady: planningSession !== null && isAuthenticated === Boolean(planningOwner), resultsUsable: !staleContentMeta && !isError, resultsLoading: isInitialLoading });
@@ -488,7 +553,7 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
     const applyCatalogPreset = useCallback((preset: CatalogPreset) => {
       rememberCatalogSort(preset.filters.sort ?? '');
       applyFilter(preset.filters);
-      setSearchEntry({ value: preset.search, applyImmediately: true });
+      setSearchEntry(previous => ({ ...previous, value: preset.search, applyImmediately: true }));
       setYearResetRevision(previous => previous + 1);
     }, [applyFilter]);
 
@@ -537,7 +602,7 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
             label: suggestionActionLabel,
             onPress: () => {
               // Commit the suggested query and filter together, without a debounced request for the old text.
-              setSearchEntry({ value: suggestionCity, applyImmediately: true });
+              setSearchEntry(previous => ({ ...previous, value: suggestionCity, applyImmediately: true }));
               handleFilterSelect('companions', suggestionCompanions);
             },
           },
@@ -733,6 +798,7 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
     const searchAlsoFoundHeader = useSearchAlsoFound({
       query: debSearch,
       enabled: isSiteSearch,
+      requestsEnabled: extrasReady && !routePending,
       compact: compactSiteSearch,
       authReady,
       userId: userId ?? null,
@@ -929,6 +995,8 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
         listAfterContent,
         search,
         setSearch,
+        onSearchSubmit: isSiteSearch ? submitSearch : undefined,
+        shortSearchDraft: isSiteSearch && siteSearch.short,
         onClearAll: handleClearAll,
         activeConditionChips: visibleConditionChips,
         topContent,

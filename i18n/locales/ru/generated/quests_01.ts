@@ -1,4 +1,10 @@
 export const questsGenerated1 = {
+  "questUpgrade.title": "Обновите приложение",
+  "questUpgrade.description": "Для продолжения квеста нужна новая версия. Ваш прогресс не удалится.",
+  "questUpgrade.reload": "Перезагрузить страницу",
+  "questUpgrade.update": "Открыть магазин приложений",
+  "questUpgrade.draftSaveFailed": "Не удалось сохранить черновик. Не закрывайте страницу и попробуйте ещё раз.",
+  "questUpgrade.cacheValidationFailed": "Не удалось безопасно подготовить обновление. Не закрывайте страницу и попробуйте ещё раз.",
   "components.quests.questWizardStepCard.serverCheck.checking": "Проверяем ответ…",
   "components.quests.questWizardStepCard.serverCheck.pending": "Ответ ждёт проверки. Проверьте подключение и отправьте его ещё раз.",
   "components.quests.questWizardStepCard.serverCheck.invalid": "Введите от 1 до 512 символов.",

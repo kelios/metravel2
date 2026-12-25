@@ -1,4 +1,8 @@
 export const gamesStaticResources = {
+  homeColoringMetadataLanguage: "Język tytułu: {{language}}",
+  homeColoringMetadataUnknown: "Język tytułu jest nieznany",
+  homeColoringPdfLanguage: "Język PDF: {{language}}",
+  homeColoringPdfUnknown: "Język PDF jest nieznany",
   passportTitle: "Paszport podróżnika",
   passportHint: "Zbieraj pieczątki za gry związane z miejscami. Do trzech nowych miejsc dziennie.",
   passportFirst: "Zdobądź pierwszą pieczątkę",

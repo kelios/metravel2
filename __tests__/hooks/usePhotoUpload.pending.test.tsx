@@ -8,6 +8,7 @@ import { act, renderHook } from '@testing-library/react-native';
 import { Platform } from 'react-native';
 import { usePhotoUpload, type UsePhotoUploadOptions } from '@/hooks/usePhotoUpload';
 import { uploadImage } from '@/api/misc';
+import { useAuthStore } from '@/stores/authStore';
 import { prepareWebImageFileForUpload } from '@/utils/webImageUpload';
 
 jest.mock('@/api/misc', () => ({ uploadImage: jest.fn() }));
@@ -182,4 +183,42 @@ describe('a queued file that is no longer the author\'s choice', () => {
     expect(onUpload).not.toHaveBeenCalled();
     expect(screen.result.current.hasValidImage).toBe(false);
   });
+});
+
+
+it('never dispatches A queued file when B receives an id',async()=>{
+  const old=useAuthStore.getState().userId;
+  useAuthStore.setState({userId:'900001'});
+  const {screen,onUpload,assignId}=await withQueuedFile();
+  try{
+    useAuthStore.setState({userId:'900002'});
+    await assignId();
+    expect(uploadImage).not.toHaveBeenCalled();expect(onUpload).not.toHaveBeenCalled();
+  }finally{useAuthStore.setState({userId:old});await screen.unmount();}
+});
+
+it.each([{url:12}, {data:{success:false,url:UPLOADED}}, {url:'{"url":"/gallery/a.jpg"'}, {url:'["/gallery/a.jpg"'}])('keeps queued preview without fake success for malformed server response %j', async (response) => {
+  const onError = jest.fn();
+  const {screen,onUpload,assignId} = await withQueuedFile({onError});
+  jest.mocked(uploadImage).mockReset();
+  jest.mocked(uploadImage).mockResolvedValueOnce(response as never);
+  await assignId();
+  expect(onUpload).not.toHaveBeenCalled();
+  expect(onError).toHaveBeenCalledWith('Ошибка при загрузке');
+  expect(screen.result.current.currentDisplayUrl).toBe('blob:cover-preview');
+  expect(screen.result.current.uploadMessage).toBeNull();
+  expect(uploadImage).toHaveBeenCalledTimes(1);
+});
+
+it('does not requeue after dispatch when response is uncertain', async () => {
+  const {screen,onUpload,assignId} = await withQueuedFile();
+  jest.mocked(uploadImage).mockReset();
+  jest.mocked(uploadImage).mockImplementationOnce(async (_data,_progress,scope) => {
+    scope?.onDispatch?.();
+    throw new Error('uncertain response');
+  });
+  await assignId();
+  await act(async () => screen.rerender({collection:'travelMainImage',idTravel:'43',onUpload}));
+  expect(uploadImage).toHaveBeenCalledTimes(1);
+  expect(onUpload).not.toHaveBeenCalled();
 });

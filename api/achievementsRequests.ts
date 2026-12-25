@@ -1,6 +1,7 @@
 // Request ownership for achievements. Keep endpoints, retry behavior and dev fallbacks here.
 
 import { apiClient, ApiError } from '@/api/client';
+import { achievementOwnerOptions, withAchievementOwner, type AchievementOwnerTransport } from '@/api/achievementOwnerTransport';
 import { resolveDevMockFlag } from '@/utils/devMockFlags';
 import { devWarn } from '@/utils/logger';
 import { getActiveLocale } from '@/i18n/format';
@@ -99,21 +100,10 @@ export async function fetchBadgeCatalog(locale: SupportedLocale = getActiveLocal
   }
 }
 
-export async function fetchMyAchievements(locale: SupportedLocale = getActiveLocale()): Promise<MyAchievements> {
-  if (USE_MOCK) return (await loadAchievementsMock()).MOCK_MY_ACHIEVEMENTS;
-  try {
-    const dto = await apiClient.get<MyAchievementsDto>(
-      `/achievements/me/?lang=${locale}`,
-      MY_ACHIEVEMENTS_TIMEOUT,
-    );
-    return mapMy(dto);
-  } catch (error) {
-    if (shouldFallbackToMock(error)) {
-      devWarn('[achievements] me → mock fallback');
-      return (await loadAchievementsMock()).MOCK_MY_ACHIEVEMENTS;
-    }
-    throw error;
-  }
+export async function fetchMyAchievements(locale: SupportedLocale = getActiveLocale(), scope: AchievementOwnerTransport): Promise<MyAchievements> {
+  return withAchievementOwner(scope, async () => mapMy(await apiClient.request<MyAchievementsDto>(
+    `/achievements/me/?lang=${locale}`, { method: 'GET', ...achievementOwnerOptions(scope) }, MY_ACHIEVEMENTS_TIMEOUT,
+  )), async () => (await loadAchievementsMock()).MOCK_MY_ACHIEVEMENTS, USE_MOCK, shouldFallbackToMock);
 }
 
 /** Public content with viewer-specific grantedByMe; direct calls default to anonymous. */
@@ -137,6 +127,13 @@ export async function fetchUserAchievements(
     }
     throw error;
   }
+}
+
+/** Own profile's viewer-sensitive peer awards, with the captured authenticated owner. */
+export async function fetchOwnPeerAchievements(locale: SupportedLocale, scope: AchievementOwnerTransport): Promise<PublicAchievements> {
+  return withAchievementOwner(scope, async () => mapPublic(await apiClient.request<PublicAchievementsDto>(
+    `/achievements/user/${encodeURIComponent(scope.owner)}/?lang=${locale}`, { method: 'GET', ...achievementOwnerOptions(scope) },
+  )), async () => (await loadAchievementsMock()).MOCK_PUBLIC_ACHIEVEMENTS, USE_MOCK, shouldFallbackToMock);
 }
 
 // ── Peer-awarded badges (§10) ───────────────────────────────────────────────
@@ -216,18 +213,10 @@ export async function grantPeerBadge(input: GrantInput): Promise<GrantResult> {
 }
 
 /** Редкие награды текущего пользователя. */
-export async function fetchMyRareAwards(): Promise<RareAward[]> {
-  if (USE_MOCK) return (await loadAchievementsMock()).MOCK_RARE_AWARDS;
-  try {
-    const dto = await apiClient.get<RareAwardDto[]>('/achievements/rare-awards/me/');
-    return (dto ?? []).map(mapRareAward);
-  } catch (error) {
-    if (shouldFallbackToMock(error)) {
-      devWarn('[achievements] rare-awards me → mock fallback');
-      return (await loadAchievementsMock()).MOCK_RARE_AWARDS;
-    }
-    throw error;
-  }
+export async function fetchMyRareAwards(scope: AchievementOwnerTransport): Promise<RareAward[]> {
+  return withAchievementOwner(scope, async () => (await apiClient.request<RareAwardDto[]>(
+    '/achievements/rare-awards/me/', { method: 'GET', ...achievementOwnerOptions(scope) },
+  ) ?? []).map(mapRareAward), async () => (await loadAchievementsMock()).MOCK_RARE_AWARDS, USE_MOCK, shouldFallbackToMock);
 }
 
 /** Публичные редкие награды автора. */

@@ -20,7 +20,7 @@ jest.mock('@/hooks/useQueryOwner', () => ({
 }))
 
 jest.mock('@/hooks/useAchievementsApi', () => ({
-  useMyAchievements: (...args: unknown[]) => mockUseMyAchievements(...args),
+  useMyAchievements: (...args: unknown[]) => ({ scopeId: 'fixture', isCurrentScope: () => true, ...mockUseMyAchievements(...args) }),
 }))
 
 jest.mock('@/components/achievements/BadgeMedal', () => () => null)
@@ -126,6 +126,23 @@ describe('BadgeUnlockToast placement (#5270)', () => {
     timing.mockRestore()
 
     expect(view.getByText('Первый квест')).toBeTruthy()
+  })
+
+  it('retired inline callback cannot consume an unseen badge before the parent rerenders', async () => {
+    let current = true
+    const data = { recentlyEarned: [badge(81, 'Old first'), badge(82, 'Unseen next')] }
+    mockUseMyAchievements.mockReturnValue({ data, scopeId: 'old', isCurrentScope: () => current })
+    const view = await render(<Toast placement="inline" />)
+    expect(view.getByText('Old first')).toBeTruthy()
+    current = false
+    await act(async () => { jest.advanceTimersByTime(4500) })
+    expect(view.queryByText('Unseen next')).toBeNull()
+    mockUseMyAchievements.mockReturnValue({ data: undefined, scopeId: 'new' })
+    await view.rerender(<Toast placement="inline" enabled={false} />)
+    expect(view.queryByTestId('badge-unlock-toast')).toBeNull()
+    mockUseMyAchievements.mockReturnValue({ data, scopeId: 'new' })
+    await view.rerender(<Toast placement="inline" enabled />)
+    expect(view.getByText('Unseen next')).toBeTruthy()
   })
 
   it('renders nothing without a freshly earned badge', async () => {

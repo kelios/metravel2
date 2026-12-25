@@ -8,6 +8,7 @@ import { placeFirstBadgeTier } from '@/api/badgeTier';
 // fallbacks are development-only.
 
 import { apiClient, ApiError } from '@/api/client';
+import { achievementOwnerOptions, withAchievementOwner, type AchievementOwnerTransport } from '@/api/achievementOwnerTransport';
 import { resolveDevMockFlag } from '@/utils/devMockFlags';
 import { devWarn } from '@/utils/logger';
 import type { BadgeTier } from '@/api/achievementsTypes';
@@ -385,20 +386,11 @@ const shouldFallbackToMock = (error: unknown): boolean => {
 // ── Публичные fetch-функции ─────────────────────────────────────────────────
 
 /** Бейджи первооткрывателя места текущего пользователя. */
-export async function fetchMyPlaceFirstBadges(): Promise<PlaceFirstBadge[]> {
-  if (USE_MOCK) return MOCK_PLACE_FIRST_BADGES;
-  try {
-    const dto = await apiClient.get<PlaceFirstBadgeDto[]>(
-      '/achievements/place-badges/me/',
-    );
+export async function fetchMyPlaceFirstBadges(scope: AchievementOwnerTransport): Promise<PlaceFirstBadge[]> {
+  return withAchievementOwner(scope, async () => {
+    const dto = await apiClient.request<PlaceFirstBadgeDto[]>('/achievements/place-badges/me/', { method: 'GET', ...achievementOwnerOptions(scope) });
     return (dto ?? []).map(mapPlaceFirstBadge);
-  } catch (error) {
-    if (shouldFallbackToMock(error)) {
-      devWarn('[gamification] place-badges me → mock fallback');
-      return MOCK_PLACE_FIRST_BADGES;
-    }
-    throw error;
-  }
+  }, () => MOCK_PLACE_FIRST_BADGES, USE_MOCK, shouldFallbackToMock);
 }
 
 /** Бейджи первооткрывателя места конкретного автора (публично). */
@@ -423,20 +415,11 @@ export async function fetchUserPlaceFirstBadges(
 }
 
 /** Линейки прогрессии + типы активности текущего пользователя. */
-export async function fetchMyGamificationProgress(): Promise<GamificationProgress> {
-  if (USE_MOCK) return MOCK_GAMIFICATION_PROGRESS;
-  try {
-    const dto = await apiClient.get<ProgressionLineDto[]>(
-      '/achievements/progression/me/',
-    );
+export async function fetchMyGamificationProgress(scope: AchievementOwnerTransport): Promise<GamificationProgress> {
+  return withAchievementOwner(scope, async () => {
+    const dto = await apiClient.request<ProgressionLineDto[]>('/achievements/progression/me/', { method: 'GET', ...achievementOwnerOptions(scope) });
     return mapProgress(dto);
-  } catch (error) {
-    if (shouldFallbackToMock(error)) {
-      devWarn('[gamification] progression me → mock fallback');
-      return MOCK_GAMIFICATION_PROGRESS;
-    }
-    throw error;
-  }
+  }, () => MOCK_GAMIFICATION_PROGRESS, USE_MOCK, shouldFallbackToMock);
 }
 
 /** Линейки прогрессии конкретного автора (публично). */
@@ -461,18 +444,11 @@ export async function fetchUserGamificationProgress(
 }
 
 /** Состояние персонажа текущего пользователя (уровни + детали + выбор пути). */
-export async function fetchMyCharacter(): Promise<CharacterState> {
-  if (USE_MOCK) return MOCK_CHARACTER_STATE;
-  try {
-    const dto = await apiClient.get<CharacterStateDto>('/achievements/character/me/');
+export async function fetchMyCharacter(scope: AchievementOwnerTransport): Promise<CharacterState> {
+  return withAchievementOwner(scope, async () => {
+    const dto = await apiClient.request<CharacterStateDto>('/achievements/character/me/', { method: 'GET', ...achievementOwnerOptions(scope) });
     return mapCharacter(dto);
-  } catch (error) {
-    if (shouldFallbackToMock(error)) {
-      devWarn('[gamification] character me → mock fallback');
-      return MOCK_CHARACTER_STATE;
-    }
-    throw error;
-  }
+  }, () => MOCK_CHARACTER_STATE, USE_MOCK, shouldFallbackToMock);
 }
 
 /** Состояние персонажа конкретного автора (публично). */
@@ -497,30 +473,11 @@ export async function fetchUserCharacter(
 }
 
 /** Выбор пути развития персонажа. Возвращает обновлённое состояние. */
-export async function chooseCharacterPath(
-  input: ChoosePathInput,
-): Promise<CharacterState> {
-  try {
-    const dto = await apiClient.post<CharacterStateDto>(
-      '/achievements/character/me/path/',
-      { progression_line_slug: input.pathSlug },
-    );
-    return mapCharacter(dto);
-  } catch (error) {
-    // Без бэка симулируем применение выбора, чтобы UI-переход работал в превью.
-    if (shouldFallbackToMock(error)) {
-      devWarn('[gamification] choose-path → mock simulate');
-      const chosen =
-        MOCK_CHARACTER_STATE.pathOptions.find((o) => o.slug === input.pathSlug) ??
-        MOCK_CHARACTER_STATE.pathOptions[0];
-      return {
-        ...MOCK_CHARACTER_STATE,
-        pathSlug: chosen.slug,
-        pathName: chosen.name,
-        pendingChoice: false,
-        pathOptions: [],
-      };
-    }
-    throw error;
-  }
+export async function chooseCharacterPath(input: ChoosePathInput, scope: AchievementOwnerTransport): Promise<CharacterState> {
+  return withAchievementOwner(scope, async () => mapCharacter(await apiClient.request<CharacterStateDto>(
+    '/achievements/character/me/path/', { method: 'POST', body: JSON.stringify({ progression_line_slug: input.pathSlug }), ...achievementOwnerOptions(scope) },
+  )), () => {
+    const chosen = MOCK_CHARACTER_STATE.pathOptions.find((o) => o.slug === input.pathSlug) ?? MOCK_CHARACTER_STATE.pathOptions[0];
+    return { ...MOCK_CHARACTER_STATE, pathSlug: chosen.slug, pathName: chosen.name, pendingChoice: false, pathOptions: [] };
+  }, false, shouldFallbackToMock);
 }

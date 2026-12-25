@@ -211,7 +211,7 @@ describe('профиль «Мои квесты» обновляется от з�
     })
 
     expect(result.current.mounts.current).toBe(1)
-    expect(mockDeleteProgress).toHaveBeenCalledWith(42)
+    expect(mockDeleteProgress).toHaveBeenCalledWith(42, expect.any(Function));
     expect(mockFetchAllProgress).toHaveBeenCalledTimes(2)
     expect(mockFetchCompactCatalog).toHaveBeenCalledTimes(2)
   })

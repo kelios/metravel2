@@ -1,4 +1,10 @@
 export const questsGenerated1 = {
+  "questUpgrade.title": "Оновіть застосунок",
+  "questUpgrade.description": "Щоб продовжити квест, потрібна нова версія. Ваш прогрес не буде видалено.",
+  "questUpgrade.reload": "Перезавантажити сторінку",
+  "questUpgrade.update": "Відкрити магазин застосунків",
+  "questUpgrade.draftSaveFailed": "Не вдалося зберегти чернетку. Не закривайте сторінку та спробуйте ще раз.",
+  "questUpgrade.cacheValidationFailed": "Не вдалося безпечно підготувати оновлення. Не закривайте сторінку та спробуйте ще раз.",
   "components.quests.questWizardStepCard.serverCheck.checking": "Перевіряємо відповідь…",
   "components.quests.questWizardStepCard.serverCheck.pending": "Відповідь чекає на перевірку. Перевірте з’єднання та надішліть її ще раз.",
   "components.quests.questWizardStepCard.serverCheck.invalid": "Введіть від 1 до 512 символів.",

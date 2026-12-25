@@ -453,6 +453,7 @@ export const uploadImage = async (
   /** Доля отправленного тела 0–1 (не проценты); на web включает XHR-ветку со сторожем простоя. */
   onProgress?: (fraction: number) => void,
   scope?: ImageUploadScope,
+  responseMode?: 'strict',
 ): Promise<{
   data?: { url?: string };
   url?: string;
@@ -493,18 +494,23 @@ export const uploadImage = async (
       })
     : await apiClient.uploadFormDataWithProgress<unknown>('/upload', data, onProgress, 'POST', UPLOAD_TIMEOUT);
   requireCurrentScope();
+  const strict = scope && responseMode === 'strict';
   if (typeof result === 'string') {
     const rawText = result.trim();
     if (!rawText) return { ok: true };
     try {
       const parsed = JSON.parse(rawText) as unknown;
+      if (strict && (!parsed || typeof parsed !== 'object' || Array.isArray(parsed))) return { ok: false };
       return parsed && typeof parsed === 'object'
         ? { ok: true, ...(parsed as Record<string, unknown>) }
         : { ok: true };
     } catch {
+      // A malformed JSON envelope is not a legacy plain path response.
+      if (strict && /^[{["]/.test(rawText)) return { ok: false };
       return { ok: true, url: rawText };
     }
   }
+  if (strict && (!result || typeof result !== 'object' || Array.isArray(result))) return { ok: false };
   return result && typeof result === 'object'
     ? { ok: true, ...(result as Record<string, unknown>) }
     : { ok: true };

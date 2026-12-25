@@ -1,4 +1,8 @@
 export const gamesStaticResources = {
+  homeColoringMetadataLanguage: "Title language: {{language}}",
+  homeColoringMetadataUnknown: "Title language unknown",
+  homeColoringPdfLanguage: "PDF language: {{language}}",
+  homeColoringPdfUnknown: "PDF language unknown",
   passportTitle: "Traveller’s passport",
   passportHint: "Collect stamps by completing games linked to places. Up to three new places a day.",
   passportFirst: "Get your first stamp",

@@ -11,7 +11,8 @@ export async function fetchPublicRouteJsonResponse(
   request: Pick<ImmutableRequest, 'signal'>,
   endpoint: string,
   redirect: 'error' | 'manual' = 'error',
-): Promise<{ status: number; ok: boolean; data: unknown }> {
+  mode: 'json' | 'content-location' = 'json',
+): Promise<{ status: number; ok: boolean; data: unknown; contentLocation?: string | null }> {
   const apiBase = String(process.env.SSR_API_ORIGIN || process.env.EXPO_PUBLIC_API_URL || '').trim().replace(/\/+$/, '')
   const headers: Record<string, string> = { Accept: 'application/json', 'X-Metravel-Render': 'ssr' }
   try {
@@ -45,6 +46,9 @@ export async function fetchPublicRouteJsonResponse(
     const send = headers.Host ? (globalThis as Record<symbol, unknown>)[SSR_API_TRANSPORT] as typeof fetch | undefined : fetch
     if (typeof send !== 'function') throw publicRouteError(503)
     const response = await send(`${apiRoot}/${endpoint}`, { headers, credentials: 'omit', redirect, signal: controller.signal })
+    if (mode === 'content-location') {
+      return { status: response.status, ok: response.ok, data: null, contentLocation: response.headers.get('content-location') }
+    }
     let data: unknown = null
     try { data = await response.json() } catch { if (response.ok) throw publicRouteError(503) }
     return { status: response.status, ok: response.ok, data }

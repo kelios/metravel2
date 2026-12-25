@@ -1,4 +1,4 @@
-import { buildSeoTitle, clampDescriptionForAttr, finishTruncatedSnippet, getStoredTravelSeoDescription, htmlToPlainText, normalizeSeoLead } from '@/utils/seoText';
+import { buildSeoTitle, clampDescriptionForAttr, finishTruncatedSnippet, getStoredTravelSeoDescription, htmlToPlainText, normalizeSeoLead, stripToDescriptionText } from '@/utils/seoText';
 
 // Общие правила текста выдачи. Заголовок отдельно покрыт тестами постобработки
 // оболочек (buildSeoTitle через обёртку scripts/postprocess-route-shells.js),
@@ -55,6 +55,21 @@ describe('seoText', () => {
   describe('finishTruncatedSnippet', () => {
     it.each(['Бесплатный вход и парковка. Как', 'Бесплатный вход и парковка. Как и в', 'Бесплатный вход и парковка. Как. и'])('%p has one clean truncation ending', input => {
       expect(finishTruncatedSnippet(input)).toBe('Бесплатный вход и парковка…');
+    });
+  });
+
+  describe('stripToDescriptionText', () => {
+    it.each([undefined, null, '', '<div><br/></div>', '<script>hide</script>'])(
+      'retains the supplied localized fallback for %p', value => {
+        expect(stripToDescriptionText(value, 'Localized fallback')).toBe('Localized fallback');
+      },
+    );
+
+    it('keeps plain text, old punctuation trimming, word boundary and hard-cut behavior', () => {
+      expect(stripToDescriptionText('<p>One &amp; two.</p><p>Three</p>', 'fallback')).toBe('One & two. Three');
+      expect(stripToDescriptionText('one two three! four five', 'fallback', 17)).toBe('one two three…');
+      expect(stripToDescriptionText('abcdefghijklmno', 'fallback', 10)).toBe('abcdefghi…');
+      expect(stripToDescriptionText('a'.repeat(160), 'fallback')).toBe('a'.repeat(160));
     });
   });
 

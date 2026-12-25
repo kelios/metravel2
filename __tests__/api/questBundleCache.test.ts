@@ -17,8 +17,9 @@ jest.mock('@/services/offline/packageStore', () => ({
 
 import packageStore from '@/services/offline/packageStore'
 import { offlineCatalog } from '@/services/offline/offlineCatalog'
+import { __resetQuestBundleDenialProcessForTests, ensureQuestBundleDenialDurable, questBundleDenialKey, withQuestBundleValidation } from '@/services/offline/questBundleDenial'
 import { readQuestOffline, saveQuestOffline } from '@/services/offline/questOfflineAdapter'
-import { apiClient } from '@/api/client'
+import { apiClient, ApiError } from '@/api/client'
 import { fetchQuestByQuestId, fetchQuestsCompactCatalog, fetchQuestsList } from '@/api/quests'
 import type { ApiQuestBundle, ApiQuestMeta } from '@/api/quests'
 import {
@@ -35,14 +36,7 @@ import { filterQuestsCompletedByOthers } from '@/utils/questCatalogSelection'
 
 jest.mock('@/api/client', () => ({
   apiClient: { get: jest.fn(), post: jest.fn(), patch: jest.fn(), delete: jest.fn() },
-  ApiError: class ApiError extends Error {
-    status: number
-    constructor(status: number, message: string) {
-      super(message)
-      this.status = status
-      this.name = 'ApiError'
-    }
-  },
+  ApiError: jest.requireActual('@/api/clientErrors').ApiError,
 }))
 
 const AsyncStorage = require('@react-native-async-storage/async-storage')
@@ -81,6 +75,7 @@ describe('questBundleCache offline round-trip', () => {
   beforeEach(() => {
     jest.clearAllMocks()
     AsyncStorage.__reset?.()
+    __resetQuestBundleDenialProcessForTests()
     mockOfflinePackages.clear()
   })
 
@@ -201,6 +196,158 @@ describe('questBundleCache offline round-trip', () => {
     expect(checker('кот')).toBe(false)
   })
 
+  it('does not return an offline bundle after the server requires a new quest protocol', async () => {
+    await writeCachedQuestBundle(QUEST_ID, makeRawBundle())
+    const before = await readCachedQuestBundle(QUEST_ID)
+    mockedGet.mockRejectedValueOnce(new ApiError(426, 'upgrade', { code: 'quest_client_upgrade_required', minimum_protocol: 2 }))
+    await expect(fetchQuestByQuestId(QUEST_ID)).rejects.toMatchObject({ name: 'QuestClientUpgradeRequiredError', status: 426 })
+    expect(before).not.toBeNull()
+    expect(await readCachedQuestBundle(QUEST_ID)).toBeNull()
+    assertKeyless(mockOfflinePackages.get(key))
+  })
+
+  it.each([401, 403, 426, 429])('does not mask authoritative non-upgrade HTTP %s using cached quest', async status => {
+    await writeCachedQuestBundle(QUEST_ID, makeRawBundle())
+    const rejection = new ApiError(status, 'ordinary rejection', { code: 'other' })
+    mockedGet.mockRejectedValueOnce(rejection)
+    await expect(fetchQuestByQuestId(QUEST_ID)).rejects.toBe(rejection)
+  })
+
+  it('does not resurrect a denied durable package on a later network failure until a live success', async () => {
+    await writeCachedQuestBundle(QUEST_ID, makeRawBundle())
+    const before = await readCachedQuestBundle(QUEST_ID)
+    mockedGet.mockRejectedValueOnce(new ApiError(426, 'upgrade', { code: 'quest_client_upgrade_required', minimum_protocol: 2 }))
+    await expect(fetchQuestByQuestId(QUEST_ID)).rejects.toMatchObject({ status: 426 })
+    mockedGet.mockRejectedValueOnce(new Error('offline'))
+    await expect(fetchQuestByQuestId(QUEST_ID)).rejects.toMatchObject({ status: 426 })
+    expect(before).not.toBeNull()
+    expect(await readCachedQuestBundle(QUEST_ID)).toBeNull()
+    mockedGet.mockResolvedValueOnce(makeRawBundle())
+    await expect(fetchQuestByQuestId(QUEST_ID)).resolves.toMatchObject({ quest_id: QUEST_ID })
+    mockedGet.mockRejectedValueOnce(new Error('offline'))
+    await expect(fetchQuestByQuestId(QUEST_ID)).resolves.toMatchObject({ quest_id: QUEST_ID })
+  })
+
+  it('does not write a validation marker for a quest without a cached package', async () => {
+    mockedGet.mockResolvedValueOnce(makeRawBundle())
+    const before = AsyncStorage.setItem.mock.calls.length
+    await fetchQuestByQuestId(QUEST_ID, { persistOffline: false })
+    const writes = AsyncStorage.setItem.mock.calls.slice(before)
+    expect(writes.some(([storageKey]: [string]) => storageKey === questBundleDenialKey(QUEST_ID))).toBe(false)
+    expect(await AsyncStorage.getItem(questBundleDenialKey(QUEST_ID))).toBeNull()
+  })
+
+  it('clears only its own pending fence on an ordinary network failure before any known denial', async () => {
+    await writeCachedQuestBundle(QUEST_ID, makeRawBundle())
+    mockedGet.mockRejectedValueOnce(new Error('offline'))
+    await expect(fetchQuestByQuestId(QUEST_ID)).resolves.toMatchObject({ quest_id: QUEST_ID })
+    expect(await AsyncStorage.getItem(questBundleDenialKey(QUEST_ID))).toBeNull()
+  })
+
+  it('survives process reload and locale/encoded slug aliases without erasing any package or progress', async () => {
+    await writeCachedQuestBundle(QUEST_ID, makeRawBundle())
+    const packageBefore = JSON.stringify(mockOfflinePackages.get(key))
+    await AsyncStorage.setItem('quest_progress_queue_v2', 'synthetic-progress')
+    mockedGet.mockRejectedValueOnce(new ApiError(426, 'upgrade', { code: 'quest_client_upgrade_required', minimum_protocol: 2 }))
+    await expect(fetchQuestByQuestId(QUEST_ID, { locale: 'ru' })).rejects.toMatchObject({ status: 426 })
+    const marker = await AsyncStorage.getItem(questBundleDenialKey(QUEST_ID))
+    expect(marker).toContain('minimumProtocol')
+    expect(marker).not.toMatch(/answer|owner|token|progress|дракон/)
+    __resetQuestBundleDenialProcessForTests()
+    mockedGet.mockRejectedValueOnce(new Error('offline'))
+    await expect(fetchQuestByQuestId('minsk%2Dcmok', { locale: 'pl' })).rejects.toMatchObject({ name: 'QuestClientUpgradeRequiredError', status: 426 })
+    expect(await readQuestOffline(QUEST_ID)).toBeNull()
+    expect(await readCachedQuestBundle('minsk%2Dcmok')).toBeNull()
+    expect(JSON.stringify(mockOfflinePackages.get(key))).toBe(packageBefore)
+    expect(await AsyncStorage.getItem('quest_progress_queue_v2')).toBe('synthetic-progress')
+    mockedGet.mockResolvedValueOnce(makeRawBundle())
+    await expect(fetchQuestByQuestId(QUEST_ID, { locale: 'pl' })).resolves.toMatchObject({ quest_id: QUEST_ID })
+    expect(await AsyncStorage.getItem(questBundleDenialKey(QUEST_ID))).toBeNull()
+  })
+
+  it('leaves a durable pending fence after interruption and only live success lifts it', async () => {
+    await writeCachedQuestBundle(QUEST_ID, makeRawBundle())
+    await expect(withQuestBundleValidation(QUEST_ID, async () => { throw Object.assign(new Error('process interrupted'), { name: 'AbortError' }) })).rejects.toThrow('interrupted')
+    expect(await AsyncStorage.getItem(questBundleDenialKey(QUEST_ID))).toContain('pending')
+    __resetQuestBundleDenialProcessForTests()
+    mockedGet.mockRejectedValueOnce(new Error('offline'))
+    await expect(fetchQuestByQuestId(QUEST_ID)).rejects.toMatchObject({ status: 426 })
+    expect(await readCachedQuestBundle(QUEST_ID)).toBeNull()
+    mockedGet.mockResolvedValueOnce(makeRawBundle())
+    await fetchQuestByQuestId(QUEST_ID)
+    expect(await AsyncStorage.getItem(questBundleDenialKey(QUEST_ID))).toBeNull()
+  })
+
+  it('fences reload with a verified pending marker when the final denial write fails', async () => {
+    await writeCachedQuestBundle(QUEST_ID, makeRawBundle())
+    const before = JSON.stringify(mockOfflinePackages.get(key))
+    const original = AsyncStorage.setItem.getMockImplementation()
+    AsyncStorage.setItem.mockImplementation(async (storageKey: string, value: string) => {
+      if (storageKey === questBundleDenialKey(QUEST_ID) && JSON.parse(value).kind === 'denied') throw new Error('quota')
+      return original(storageKey, value)
+    })
+    try {
+      mockedGet.mockRejectedValueOnce(new ApiError(426, 'upgrade', { code: 'quest_client_upgrade_required', minimum_protocol: 2 }))
+      await expect(fetchQuestByQuestId(QUEST_ID)).rejects.toMatchObject({ name: 'QuestClientUpgradeRequiredError' })
+      await expect(ensureQuestBundleDenialDurable(QUEST_ID)).rejects.toThrow()
+      expect(await AsyncStorage.getItem(questBundleDenialKey(QUEST_ID))).toContain('pending')
+      __resetQuestBundleDenialProcessForTests()
+      mockedGet.mockRejectedValueOnce(new Error('offline'))
+      await expect(fetchQuestByQuestId(QUEST_ID)).rejects.toMatchObject({ status: 426 })
+      expect(await readCachedQuestBundle(QUEST_ID)).toBeNull()
+      expect(JSON.stringify(mockOfflinePackages.get(key))).toBe(before)
+    } finally { AsyncStorage.setItem.mockImplementation(original) }
+  })
+
+  it('does not treat an unreadable offline manifest as proof no cached package exists', async () => {
+    await writeCachedQuestBundle(QUEST_ID, makeRawBundle())
+    const original = AsyncStorage.getItem.getMockImplementation()
+    AsyncStorage.getItem.mockImplementation(async (storageKey: string) => {
+      if (storageKey === 'offline-catalog:manifest:v1') throw new Error('unreadable')
+      return original(storageKey)
+    })
+    try {
+      await expect(fetchQuestByQuestId(QUEST_ID)).rejects.toMatchObject({ status: 426 })
+      expect(mockedGet).not.toHaveBeenCalled()
+    } finally { AsyncStorage.getItem.mockImplementation(original) }
+  })
+
+  it('bounds durable marker count without evicting any known denial', async () => {
+    await writeCachedQuestBundle(QUEST_ID, makeRawBundle())
+    const marker = JSON.stringify({ version: 1, generation: 'previous', kind: 'denied', status: 426, minimumProtocol: 2 })
+    for (let i = 0; i < 128; i++) await AsyncStorage.setItem(questBundleDenialKey(`denied-${i}`), marker)
+    await expect(fetchQuestByQuestId(QUEST_ID)).rejects.toMatchObject({ status: 426 })
+    expect(mockedGet).not.toHaveBeenCalled()
+    expect(await AsyncStorage.getItem(questBundleDenialKey('denied-0'))).toBe(marker)
+    expect(await AsyncStorage.getItem(questBundleDenialKey(QUEST_ID))).toBeNull()
+  })
+
+  it('serializes competing package markers at the last available capacity slot', async () => {
+    const other = 'other-capacity-quest'
+    await writeCachedQuestBundle(QUEST_ID, makeRawBundle())
+    await writeCachedQuestBundle(other, { ...makeRawBundle(), quest_id: other })
+    const marker = JSON.stringify({ version: 1, generation: 'previous', kind: 'denied', status: 426, minimumProtocol: 2 })
+    for (let i = 0; i < 127; i++) await AsyncStorage.setItem(questBundleDenialKey(`bound-${i}`), marker)
+    const validated = () => Promise.resolve('dispatched')
+    const results = await Promise.allSettled([withQuestBundleValidation(QUEST_ID, validated), withQuestBundleValidation(other, validated)])
+    expect(results.filter(result => result.status === 'fulfilled')).toHaveLength(1)
+    expect(results.filter(result => result.status === 'rejected')).toHaveLength(1)
+    expect((await AsyncStorage.getAllKeys()).filter((value: string) => value.startsWith('quest-bundle:denial:v1:'))).toHaveLength(128)
+  })
+
+  it('does not send a request against a known package when its pending fence cannot persist', async () => {
+    await writeCachedQuestBundle(QUEST_ID, makeRawBundle())
+    const original = AsyncStorage.setItem.getMockImplementation()
+    AsyncStorage.setItem.mockImplementation(async (storageKey: string, value: string) => {
+      if (storageKey === questBundleDenialKey(QUEST_ID)) throw new Error('quota')
+      return original(storageKey, value)
+    })
+    try {
+      await expect(fetchQuestByQuestId(QUEST_ID)).rejects.toMatchObject({ status: 426 })
+      expect(mockedGet).not.toHaveBeenCalled()
+    } finally { AsyncStorage.setItem.mockImplementation(original) }
+  })
+
   it('keeps live legacy matching while caching the public snapshot', async () => {
     mockedGet.mockResolvedValue(makeRawBundle())
 
@@ -257,6 +404,7 @@ describe('questsList offline round-trip', () => {
   beforeEach(() => {
     jest.clearAllMocks()
     AsyncStorage.__reset?.()
+    __resetQuestBundleDenialProcessForTests()
     mockOfflinePackages.clear()
   })
 
@@ -349,6 +497,7 @@ describe('questsList cache keeps personal fields out of device-shared storage', 
   beforeEach(() => {
     jest.clearAllMocks()
     AsyncStorage.__reset?.()
+    __resetQuestBundleDenialProcessForTests()
     mockOfflinePackages.clear()
   })
 
@@ -396,6 +545,7 @@ describe('offline copies by content locale', () => {
   beforeEach(() => {
     jest.clearAllMocks()
     AsyncStorage.__reset?.()
+    __resetQuestBundleDenialProcessForTests()
     mockOfflinePackages.clear()
   })
 

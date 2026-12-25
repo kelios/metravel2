@@ -32,8 +32,11 @@ jest.setTimeout(15000);
 let mockMyAchievementsData: MyAchievements | null = null;
 
 jest.mock('@/hooks/useAchievementsApi', () => ({
+  useOwnPeerAchievements: () => ({ data: { peerReceived: [] } }),
   useMyAchievements: jest.fn(() => ({
     data: mockMyAchievementsData,
+    scopeId: 'profile-fixture',
+    isCurrentScope: () => true,
     isFetching: false,
     isSuccess: Boolean(mockMyAchievementsData),
   })),

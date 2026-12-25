@@ -1,3 +1,4 @@
+import { QuestClientUpgradeRequiredError, readQuestUpgradeRequirement, type QuestUpgradeRequirement } from '@/api/questProtocol'
 // Очередь доставки прогресса квеста (#1922).
 //
 // Зачем очередь на диске, а не ref экрана: квест проходят на улице, часто без
@@ -30,6 +31,8 @@ import {
 } from '@/api/questsCatalogInvalidation'
 import { useAuthStore } from '@/stores/authStore'
 import { devWarn } from '@/utils/logger'
+import { authTransitionAbort, captureOrdinaryAuthTransport } from '@/utils/authTransition'
+import { recordQuestBundleDenial } from '@/services/offline/questBundleDenial'
 import {
     QuestProgressLineageMismatch,
     isQuestProgressCoveredBy,
@@ -99,6 +102,33 @@ let deletions: QueuedQuestProgressDeletion[] = []
 let queueLoadPromise: Promise<QueuedQuestProgress[]> | null = null
 let flushChain: Promise<void> | null = null
 let retryAttempt = 0
+// An upgrade is recoverable only after a new client process; preserve disk state.
+const upgradePausedOwners = new Map<string | null, QuestUpgradeRequirement>()
+const upgradePauseListeners = new Map<string | null, Set<() => void>>()
+export function subscribeQuestProgressUpgrade(ownerId: string | null, listener: () => void): () => void {
+    const listeners = upgradePauseListeners.get(ownerId) ?? new Set<() => void>()
+    listeners.add(listener)
+    upgradePauseListeners.set(ownerId, listeners)
+    return () => {
+        listeners.delete(listener)
+        if (!listeners.size && upgradePauseListeners.get(ownerId) === listeners) upgradePauseListeners.delete(ownerId)
+    }
+}
+export const questProgressUpgradeRequirement = (ownerId: string | null) => upgradePausedOwners.get(ownerId)
+export const questProgressUpgradeRequired = (ownerId: string | null): boolean => upgradePausedOwners.has(ownerId)
+/** A typed progress-read refusal also blocks queue replay until a new client. */
+export function pauseQuestProgressForUpgrade(ownerId: string | null, error: unknown, questId?: string): boolean {
+    const upgrade = readQuestUpgradeRequirement(error)
+    if (!upgrade) return false
+    const newlyPaused = !upgradePausedOwners.has(ownerId)
+    upgradePausedOwners.set(ownerId, upgrade)
+    if (ownerId === currentOwnerId()) clearRetryTimer()
+    if (questId) void recordQuestBundleDenial(questId, error, () => ownerId === currentOwnerId()).catch(() => undefined)
+    if (newlyPaused) upgradePauseListeners.get(ownerId)?.forEach(listener => {
+        try { listener() } catch { /* presentation cannot alter delivery */ }
+    })
+    return true
+}
 let retryTimer: ReturnType<typeof setTimeout> | null = null
 const listeners = new Set<(questIds: string[]) => void>()
 type QuestProgressWriteListener = (
@@ -119,6 +149,13 @@ const deletionAttempts = new Map<QueuedQuestProgressDeletion, Promise<boolean>>(
 
 /** Кто сейчас за телефоном. `null` — гость: отправлять некому. */
 const currentOwnerId = (): string | null => useAuthStore.getState().userId ?? null
+const captureProgressOwner = (ownerId: string | null) => {
+    const assertSession = captureOrdinaryAuthTransport()
+    return () => {
+        assertSession()
+        if (ownerId !== currentOwnerId()) throw authTransitionAbort()
+    }
+}
 
 const isQueuedProgress = (value: unknown): value is QueuedQuestProgress => {
     if (!value || typeof value !== 'object') return false
@@ -231,6 +268,7 @@ const clearRetryTimer = () => {
 
 const scheduleRetry = () => {
     clearRetryTimer()
+    if (upgradePausedOwners.has(currentOwnerId())) return
     const delay = Math.min(RETRY_BASE_MS * 2 ** retryAttempt, RETRY_MAX_MS)
     retryAttempt += 1
     retryTimer = setTimeout(() => {
@@ -345,30 +383,41 @@ export function subscribeQuestProgressWrites(
 export async function pushQuestProgressSnapshot(
     questId: string,
     snapshot: QuestProgressSnapshot | Partial<QuestProgressSnapshot>,
+    expectedOwnerId: string | null = currentOwnerId(),
 ): Promise<ApiQuestProgress> {
     // До первого await: «Сбросить» посреди записи видит, что она началась раньше (#2098).
     const writeEpoch = beginQuestProgressWrite()
-    const ownerId = useAuthStore.getState().userId
+    const ownerId = expectedOwnerId
+    const assertOwner = captureProgressOwner(ownerId)
+    assertOwner()
+    const paused = upgradePausedOwners.get(ownerId)
+    if (paused) throw new QuestClientUpgradeRequiredError(paused)
     if (!(await settleQuestProgressDeletions(questId, ownerId))) {
+        const paused = upgradePausedOwners.get(ownerId)
+        if (paused) throw new QuestClientUpgradeRequiredError(paused)
         throw new Error(`Reset of quest progress ${questId} is not confirmed by the server yet`)
     }
+    assertOwner()
     const local = normalizeQuestProgressSnapshot(snapshot)
     let updated: ApiQuestProgress
     try {
         updated = await withQuestProgress(
             questId,
             async (serverProgress) => {
+                assertOwner()
                 const { merged, serverNeedsPush } = mergeQuestProgress(
                     local,
                     snapshotFromServerProgress(serverProgress),
                 )
                 return serverNeedsPush
-                    ? apiUpdateProgress(serverProgress.id, toQuestProgressServerPayload(merged))
+                    ? apiUpdateProgress(serverProgress.id, toQuestProgressServerPayload(merged), assertOwner)
                     : serverProgress
             },
-            { lineageId: local.serverId },
+            { lineageId: local.serverId, assertOwner },
         )
     } catch (error) {
+        const upgrade = readQuestUpgradeRequirement(error)
+        if (upgrade) pauseQuestProgressForUpgrade(ownerId, error, questId)
         // Отметка «Пройден» в каталоге этого устройства могла прийти из копии
         // сброшенного прохождения — выравниваем её по серверу.
         if (error instanceof QuestProgressLineageMismatch) {
@@ -376,6 +425,7 @@ export async function pushQuestProgressSnapshot(
         }
         throw error
     }
+    assertOwner()
     syncQuestProgressReaders(questId, ownerId, updated, writeEpoch)
     return updated
 }
@@ -505,10 +555,14 @@ export async function deliverOrEnqueueQuestProgress(
     ownerId: string | null = currentOwnerId(),
 ): Promise<void> {
     if (!questId) return
+    if (upgradePausedOwners.has(ownerId)) {
+        await enqueueQuestProgress(questId, snapshot, ownerId)
+        return
+    }
     // Авторизацию проверяет вызывающий: на экране квеста её знает сам хук, и
     // сверяться тут со стором значит спорить с ним о состоянии сессии.
     try {
-        const updated = await pushQuestProgressSnapshot(questId, snapshot)
+        const updated = await pushQuestProgressSnapshot(questId, snapshot, ownerId)
         await dequeueDeliveredQuestProgress(questId, updated, ownerId)
     } catch (error) {
         // Прохождение сброшено на другом устройстве: в очередь класть нечего, а
@@ -517,7 +571,9 @@ export async function deliverOrEnqueueQuestProgress(
             await dequeueQuestProgress(questId, ownerId, error.lineageId)
             return
         }
-        if (__DEV__) devWarn('Could not deliver quest progress, queued for later:', error)
+        const upgrade = readQuestUpgradeRequirement(error)
+        if (upgrade) pauseQuestProgressForUpgrade(ownerId, error, questId)
+        else if (__DEV__) devWarn('Could not deliver quest progress, queued for later:', error)
         await enqueueQuestProgress(questId, snapshot, ownerId)
     }
 }
@@ -541,11 +597,19 @@ const attemptDeletion = async (entry: QueuedQuestProgressDeletion): Promise<bool
     if (!deletions.includes(entry)) return true
     // В чужой сессии сервер ответил бы 404 про СВОИ строки, и намерение
     // закрылось бы, не удалив строку владельца. Оно ждёт его входа.
-    if (entry.ownerId !== currentOwnerId()) return false
+    if (entry.ownerId !== currentOwnerId() || upgradePausedOwners.has(entry.ownerId)) return false
     try {
-        await apiDeleteProgress(entry.progressId)
+        const assertOwner = captureProgressOwner(entry.ownerId)
+        assertOwner()
+        await apiDeleteProgress(entry.progressId, assertOwner)
+        assertOwner()
     } catch (error) {
         const status = error instanceof ApiError ? error.status : undefined
+        const upgrade = readQuestUpgradeRequirement(error)
+        if (upgrade) {
+            pauseQuestProgressForUpgrade(entry.ownerId, error, entry.questId)
+            return false
+        }
         if (!isPermanentRejection(status)) {
             if (__DEV__) devWarn('Could not delete quest progress, will retry:', error)
             return false
@@ -618,7 +682,7 @@ const drainQueue = async (): Promise<void> => {
     if (!queue?.length && !deletions.length) return
     // Без аккаунта отправлять некуда, но очередь остаётся: она ждёт входа.
     const ownerId = currentOwnerId()
-    if (!useAuthStore.getState().isAuthenticated || !ownerId) return
+    if (!useAuthStore.getState().isAuthenticated || !ownerId || upgradePausedOwners.has(ownerId)) return
 
     clearRetryTimer()
 
@@ -647,11 +711,15 @@ const drainQueue = async (): Promise<void> => {
         processed.add(entry.questId)
 
         try {
-            await pushQuestProgressSnapshot(entry.questId, entry.snapshot)
+            await pushQuestProgressSnapshot(entry.questId, entry.snapshot, ownerId)
             retryAttempt = 0
         } catch (error) {
             const status = error instanceof ApiError ? error.status : undefined
-            if (error instanceof QuestProgressLineageMismatch) {
+            const upgrade = readQuestUpgradeRequirement(error)
+            if (upgrade) {
+                pauseQuestProgressForUpgrade(ownerId, error, entry.questId)
+                break
+            } else if (error instanceof QuestProgressLineageMismatch) {
                 // Прохождение сброшено на другом устройстве: запись не доставляется
                 // никогда, как и при постоянном отказе, а очередь идёт дальше (#2033).
                 if (__DEV__) devWarn('Queued quest progress belongs to a reset run, dropping:', entry.questId)
@@ -724,6 +792,8 @@ export function __resetQuestProgressQueue(): void {
     queueLoadPromise = null
     flushChain = null
     retryAttempt = 0
+    upgradePausedOwners.clear()
+    upgradePauseListeners.clear()
     listeners.clear()
     progressWriteListeners.clear()
     questProgressWriteEpoch = 0

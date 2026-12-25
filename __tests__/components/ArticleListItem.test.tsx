@@ -72,6 +72,15 @@ describe('ArticleListItem', () => {
     expect(getByText('Test Article')).toBeTruthy()
   })
 
+  it('retains the legacy excerpt and localized fallback without the travel layout helper', async () => {
+    const view = await render(<ArticleListItem article={{ ...mockArticle, description: '<p>One &amp; two.</p><p>Three</p>' }} />)
+    expect(view.getByTestId('article-list-excerpt').props.children).toBe('One & two. Three')
+    await view.rerender(<ArticleListItem article={{ ...mockArticle, description: '<p><br/></p>' }} />)
+    expect(view.getByTestId('article-list-excerpt').props.children).toBe(
+      i18nT('travel:components.travel.utils.travelHelpers.naydi_mesto_dlya_puteshestviya_i_podelis_svo_f40626eb'),
+    )
+  })
+
   it('navigates to article page when pressed', async () => {
     const { getByText } = await render(<ArticleListItem article={mockArticle} />)
     await fireEvent.press(getByText('Test Article'))

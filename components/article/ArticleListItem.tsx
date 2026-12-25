@@ -11,7 +11,7 @@ import { widthPercentageToDP as wp } from 'react-native-responsive-screen';
 import { router, usePathname, type Href } from 'expo-router';
 import { useThemedColors } from '@/hooks/useTheme';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
-import { stripToDescription } from '@/components/travel/utils/travelHelpers';
+import { stripToDescriptionText } from '@/utils/seoText';
 import { useResponsiveWidth } from '@/hooks/useResponsive';
 import { resolveMediaVariantUrl } from '@/utils/travelMediaVariants';
 import { translate as i18nT } from '@/i18n'
@@ -100,7 +100,8 @@ const ArticleListItem: React.FC<ArticleListItemProps> = ({ article, returnHref }
     [cover, article_image_thumb_url, article_image_thumb_small_url],
   );
   const [imageFailed, setImageFailed] = useState(false);
-  const excerpt = useMemo(() => stripToDescription(description || ''), [description]);
+  const excerpt = useMemo(() => stripToDescriptionText(description || '',
+    i18nT('travel:components.travel.utils.travelHelpers.naydi_mesto_dlya_puteshestviya_i_podelis_svo_f40626eb')), [description]);
   const articleRoute = useMemo<string>(() => {
     const rawUrl = typeof article.url === 'string' ? article.url.trim() : '';
     if (rawUrl.startsWith('/article/')) {

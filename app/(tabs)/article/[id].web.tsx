@@ -5,7 +5,9 @@ import {
   StyleSheet,
   ScrollView,
 } from 'react-native'
-import { Stack, useLocalSearchParams } from 'expo-router'
+import { Stack, useLoaderData, useLocalSearchParams } from 'expo-router'
+import type { ImmutableRequest } from 'expo-server'
+import type { ArticleLoaderPayload } from '@/components/article/articleRouteLoader'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Card } from '@/ui/paper'
 import ArticleUnavailable from '@/components/article/ArticleUnavailable.web'
@@ -30,11 +32,20 @@ import { resolveServerRichTextHtml } from '@/utils/serverSafeHtml'
 import { webTouchScrollStyle } from '@/utils'
 import { translate as i18nT } from '@/i18n'
 import { saveArticleOffline } from '@/services/offline/articleOfflineAdapter'
-import { shellRouteMetadata } from '@/utils/seoRoutes/routeMetadata'
+import { routeMetadata, shellRouteMetadata } from '@/utils/seoRoutes/routeMetadata'
 import { buildLegacyArticleJsonLd, LEGACY_ARTICLE_JSON_LD_MARKER } from '@/utils/seoRoutes/legacyArticleJsonLd'
 
 
 export default function ArticleDetails() {
+  return process.env.EXPO_PUBLIC_WEB_RUNTIME_SSR === 'true' ? <ArticleLoaderScreen /> : <ArticleDetailsContent />
+}
+
+function ArticleLoaderScreen() {
+  const loaded = useLoaderData() as ArticleLoaderPayload
+  return <ArticleDetailsContent loaded={loaded} />
+}
+
+function ArticleDetailsContent({ loaded = null }: { loaded?: ArticleLoaderPayload }) {
   const colors = useThemedColors()
   const styles = useMemo(() => createStyles(colors), [colors])
   const { addToHistory } = useFavorites()
@@ -56,9 +67,12 @@ export default function ArticleDetails() {
     return normalizedSlug
   }, [numericId, normalizedSlug])
 
-  const articleQuery = useQuery(articleQueryOptions(normalizedSlug || null))
-  const article = articleQuery.data ?? null
-  const isLoading = Boolean(normalizedSlug) && articleQuery.isPending
+  const initial = loaded?.routeKey === normalizedSlug ? loaded.article : null
+  // Do not seed the session-aware cache with guest SSR data; it revalidates visibility.
+  const queryParam = initial?.id && initial.slug !== normalizedSlug ? String(initial.id) : normalizedSlug || null
+  const articleQuery = useQuery(articleQueryOptions(queryParam))
+  const article = articleQuery.data ?? (articleQuery.isPending ? initial : null)
+  const isLoading = Boolean(normalizedSlug) && articleQuery.isPending && !article
   const errorMessage = articleQuery.error
     ? articleQuery.error.message || i18nT('sharedStatic:article.loadFailed')
     : null
@@ -86,28 +100,33 @@ export default function ArticleDetails() {
     })
   }, [addToHistory, article, articlePath])
 
+  const notFound = !normalizedSlug || [404, 410].includes(getErrorStatus(articleQuery.error) ?? 0)
   const seo = useMemo(() => {
     const hasResolvedArticle = Boolean(article?.id) && !errorMessage
     const title = hasResolvedArticle && article?.name
       ? `${article.name} | MeTravel`
-      : i18nT('shared:app.tabs.article.id.statya_ne_naydena_metravel_82a6d640')
+      : isLoading ? 'MeTravel' : notFound
+        ? i18nT('shared:app.tabs.article.id.statya_ne_naydena_metravel_82a6d640')
+        : i18nT('sharedStatic:article.loadFailed')
     const description = hasResolvedArticle
-      ? stripToDescription(article?.description)
-      : i18nT('shared:app.tabs.article.id.statya_ne_naydena_proverte_ssylku_ili_vernit_4adc2c7f')
-    const canonicalKey = article?.id || routeKey
+      ? stripToDescription(resolveServerRichTextHtml(article?.rich_text?.description, article?.description).html)
+      : !isLoading && notFound
+        ? i18nT('shared:app.tabs.article.id.statya_ne_naydena_proverte_ssylku_ili_vernit_4adc2c7f')
+        : i18nT('seoStatic:root.default.description')
+    const canonicalKey = article?.slug || article?.id || routeKey
     const canonical = hasResolvedArticle && canonicalKey
       ? buildCanonicalUrl(`/article/${canonicalKey}`)
       : buildCanonicalUrl('/articles')
     const image = hasResolvedArticle ? article?.article_image_thumb_url || undefined : undefined
-    const jsonLd = article ? buildLegacyArticleJsonLd({
+    const jsonLd = hasResolvedArticle && article ? buildLegacyArticleJsonLd({
       headline: article.name,
       description,
       canonical,
       image,
     }) : null
-    const robots = hasResolvedArticle ? undefined : 'noindex, nofollow'
+    const robots = 'noindex, nofollow'
     return { title, description, canonical, image, jsonLd, robots }
-  }, [article, errorMessage, routeKey])
+  }, [article, errorMessage, routeKey, isLoading, notFound])
 
   // ⚠️ CRITICAL: InstantSEO must render from the FIRST render, not after async data loads.
   // react-helmet-async has a race condition on direct page loads: if a Helmet instance
@@ -121,7 +140,7 @@ export default function ArticleDetails() {
       image={seo.image}
       ogType="article"
       robots={seo.robots}
-      additionalTags={seo.jsonLd ? jsonLdScript(seo.jsonLd, { marker: LEGACY_ARTICLE_JSON_LD_MARKER }) : undefined}
+      additionalTags={!initial && seo.jsonLd ? jsonLdScript(seo.jsonLd, { marker: LEGACY_ARTICLE_JSON_LD_MARKER }) : undefined}
     />
   )
 
@@ -136,7 +155,7 @@ export default function ArticleDetails() {
         <SafeAreaView style={{ flex: 1 }} testID="article-detail-screen">
           <ScrollView style={[styles.container, webTouchScrollStyle]} contentContainerStyle={styles.centerContent}>
             <ArticleUnavailable
-              notFound={!normalizedSlug || [404, 410].includes(getErrorStatus(articleQuery.error) ?? 0)}
+              notFound={notFound}
               retrying={articleQuery.isFetching}
               retry={() => { void articleQuery.refetch() }}
             />
@@ -164,6 +183,7 @@ export default function ArticleDetails() {
   return (
     <>
       {seoBlock}
+      {initial && seo.jsonLd ? jsonLdScript(seo.jsonLd, { marker: LEGACY_ARTICLE_JSON_LD_MARKER }) : null}
       <SafeAreaView style={{ flex: 1 }} testID="article-detail-screen">
         <ScrollView
           style={[styles.container, webTouchScrollStyle]}
@@ -179,11 +199,11 @@ export default function ArticleDetails() {
                 {isClosed && <ArticleArchiveBadge />}
                 <ArticlePublicAuthorBanner article={article} />
                 <ArticleNextStepSection articleId={article.id ?? article.slug} />
-                <OfflineSaveControl
+                {articleQuery.data && <OfflineSaveControl
                   type="article"
                   sourceId={article.id ?? article.slug ?? routeKey}
                   onSave={(includePhotos) => saveArticleOffline(article, { pinned: true, includePhotos, routeParam: routeKey })}
-                />
+                />}
                 {contentLanguage ? <div lang={contentLanguage}>{richBody}</div> : richBody}
                 <ArticleActivationCtaSection article={article} redirectPath={articlePath} />
               </Card.Content>
@@ -225,8 +245,25 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) =>
     },
   })
 
-// #2740: head статического HTML объявляет маршрут (Expo SDK 58 пишет его из
-// generateMetadata, helmet в экспорт больше не попадает); строки те же, что у экрана
-export function generateMetadata() {
-  return shellRouteMetadata()
+export async function loader(request: ImmutableRequest | undefined, params: Record<string, string | string[]>) {
+  const { loadArticleRoute } = await import('@/components/article/articleRouteLoader')
+  return loadArticleRoute(request, params)
+}
+
+export async function generateMetadata(request?: ImmutableRequest, params: Record<string, string | string[]> = {}) {
+  // Expo extracts the route loader and metadata as independent server exports.
+  // Import the shared resolver here too; the sibling loader symbol is absent
+  // in the actual metadata bundle during the static SSR shell render.
+  const { loadArticleRoute } = await import('@/components/article/articleRouteLoader')
+  const payload = await loadArticleRoute(request, params)
+  if (!payload) return shellRouteMetadata()
+  const { article } = payload
+  return routeMetadata({
+    title: `${article.name} | MeTravel`,
+    description: stripToDescription(article.description),
+    canonical: `/article/${article.slug}`,
+    image: article.article_image_thumb_url,
+    ogType: 'article',
+    robots: 'noindex, nofollow',
+  })
 }

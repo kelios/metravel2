@@ -2,6 +2,7 @@ import { act, renderHook } from '@testing-library/react-native';
 import { Platform } from 'react-native';
 import { usePhotoUpload } from '@/hooks/usePhotoUpload';
 import { uploadImage } from '@/api/misc';
+import { useAuthStore } from '@/stores/authStore';
 import { prepareWebImageFileForUpload } from '@/utils/webImageUpload';
 
 jest.mock('@/api/misc', () => ({ uploadImage: jest.fn() }));
@@ -133,4 +134,64 @@ describe('native lifecycle (#3213)', () => {
     expect(onUpload).not.toHaveBeenCalled();
     expect(screen.result.current.currentDisplayUrl).toBe('https://example.com/old.jpg');
   });
+});
+
+it('rejects malformed remote URL without replacing an existing point or reporting success', async()=>{
+  jest.mocked(uploadImage).mockResolvedValueOnce({url:12} as never)
+  const onUpload=jest.fn(),onError=jest.fn()
+  const screen=await renderHook(()=>usePhotoUpload({collection:'travelImageAddress',idTravel:'42',oldImage:'https://example.com/old.jpg',onUpload,onError}))
+  await act(async()=>screen.result.current.handleUploadImage(new File(['jpeg'],'point.jpg',{type:'image/jpeg'})))
+  expect(onUpload).not.toHaveBeenCalled()
+  expect(onError).toHaveBeenCalledWith('Ошибка при загрузке')
+  expect(screen.result.current.currentDisplayUrl).toBe('https://example.com/old.jpg')
+  expect(screen.result.current.uploadMessage).toBeNull()
+})
+
+
+it('prevents stale owner point upload dispatch and delivery after async preparation', async()=>{
+  const old=useAuthStore.getState().userId;
+  let finishPreparation!:(file:File)=>void;
+  jest.mocked(prepareWebImageFileForUpload).mockImplementationOnce(()=>new Promise(resolve=>{finishPreparation=resolve;}));
+  const onUpload=jest.fn();
+  const screen=await renderHook(()=>usePhotoUpload({collection:'travelImageAddress',idTravel:'42',onUpload}));
+  const file=new File(['jpeg'],'point.jpg',{type:'image/jpeg'});
+  try{
+    useAuthStore.setState({userId:'900001'});
+    let operation!:Promise<void>;
+    await act(async()=>{operation=screen.result.current.handleUploadImage(file);});
+    useAuthStore.setState({userId:'900002'});
+    await act(async()=>{finishPreparation(file);await operation;});
+    expect(uploadImage).not.toHaveBeenCalled();expect(onUpload).not.toHaveBeenCalled();
+  }finally{useAuthStore.setState({userId:old});await screen.unmount();}
+});
+
+it('drops an already dispatched point response after owner switch, including after unmount', async () => {
+  const old = useAuthStore.getState().userId;
+  useAuthStore.setState({userId:'900001'});
+  let resolveUpload!: (value: {url:string}) => void;
+  jest.mocked(uploadImage).mockImplementationOnce(() => new Promise(resolve => { resolveUpload = resolve; }));
+  const onUpload = jest.fn();
+  const screen = await renderHook(() => usePhotoUpload({collection:'travelImageAddress',idTravel:'42',onUpload}));
+  try {
+    let operation!: Promise<void>;
+    await act(async () => { operation = screen.result.current.handleUploadImage(new File(['jpeg'],'point.jpg',{type:'image/jpeg'})); });
+    const scope = jest.mocked(uploadImage).mock.calls[0][2];
+    expect(scope?.isCurrent()).toBe(true);
+    await screen.unmount();
+    useAuthStore.setState({userId:'900002'});
+    expect(scope?.isCurrent()).toBe(false);
+    await act(async () => { resolveUpload({url:'https://example.com/point.jpg'});await operation; });
+    expect(onUpload).not.toHaveBeenCalled();
+  } finally { useAuthStore.setState({userId:old}); }
+});
+
+it.each(['{"url":"/gallery/a.jpg"', '["/gallery/a.jpg"'])('keeps immediate cover preview local without fake callback for malformed JSON URL %j', async url => {
+  jest.mocked(uploadImage).mockResolvedValueOnce({url});
+  const onUpload=jest.fn(),onError=jest.fn();
+  const screen=await renderHook(()=>usePhotoUpload({collection:'travelMainImage',idTravel:'42',onUpload,onError}));
+  await act(async()=>screen.result.current.handleUploadImage(new File(['jpeg'],'cover.jpg',{type:'image/jpeg'})));
+  expect(onUpload).not.toHaveBeenCalled();
+  expect(onError).toHaveBeenCalledWith('Ошибка при загрузке');
+  expect(screen.result.current.currentDisplayUrl).toBe('blob:point-preview');
+  expect(screen.result.current.uploadMessage).toBeNull();
 });

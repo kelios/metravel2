@@ -412,6 +412,20 @@ describe('useQuestsApi hooks', () => {
       expect(mockFetchQuestsList).not.toHaveBeenCalled();
     });
 
+    it('hides the retained query data when the server demands a protocol upgrade', async () => {
+      mockFetchQuestByQuestId.mockResolvedValueOnce(API_BUNDLE);
+      mockFetchQuestsByCity.mockResolvedValue([API_META]);
+      const { result } = await renderHook(() => useQuestBundle('krakow-dragon'), { wrapper });
+      await waitFor(() => expect(result.current.bundle).not.toBeNull());
+      mockFetchQuestByQuestId.mockRejectedValueOnce(Object.assign(new Error('update'), {
+        status: 426, data: { code: 'quest_client_upgrade_required', minimum_protocol: 2 },
+      }));
+      await act(async () => { await result.current.refetch(); });
+      await waitFor(() => expect(result.current.failure).toBe('upgrade_required'));
+      expect(result.current.bundle).toBeNull();
+      expect(result.current.upgradeDraftStorageBase).toBe(API_BUNDLE.storage_key);
+    });
+
     it('returns null bundle for undefined questId', async () => {
       const { result } = await renderHook(() => useQuestBundle(undefined), { wrapper });
 
@@ -583,7 +597,7 @@ describe('useQuestsApi hooks', () => {
         // Слитое с серверной записью: ответ step-1 другого сеанса не потерян.
         answers: { 'step-1': 'дракон', 'step-2': 'ответ' },
         show_map: false,
-      }));
+      }), expect.any(Function));
     });
 
     it('resetProgress calls deleteProgress for authenticated user with progress', async () => {
@@ -600,7 +614,7 @@ describe('useQuestsApi hooks', () => {
         await result.current.resetProgress();
       });
 
-      expect(mockDeleteProgress).toHaveBeenCalledWith(42);
+      expect(mockDeleteProgress).toHaveBeenCalledWith(42, expect.any(Function));
       expect(result.current.progress).toBeNull();
     });
   });

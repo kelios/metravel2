@@ -9,6 +9,7 @@ import Constants from 'expo-constants';
 import { devError, devWarn } from '@/utils/logger';
 import { translate as i18nT, translatePlural } from '@/i18n'
 import { mapNotificationPayloadToHref } from '@/utils/incomingAppLinks';
+import { createNotificationScheduler } from './notificationScheduler';
 
 
 // --- Types ---
@@ -410,6 +411,17 @@ export async function ensureLocalNotificationPermission(
   }
 }
 
+const questNotificationScheduler = createNotificationScheduler({
+  platform: () => Platform.OS,
+  getDriver: getNotificationsModule,
+  // Passive inspection only. The caller retains its existing public failure
+  // semantics, including silent permission failure on unfinished reminders.
+  hasPermission: async (driver) => isNotificationPermissionAllowed(
+    normalizeNotificationPermission(await driver.getPermissionsAsync()),
+  ),
+  androidChannelId: 'quests',
+});
+
 /**
  * Schedule a one-shot local reminder for an unfinished quest (~24h later).
  * Replaces any existing reminder for the same quest (cancel-then-schedule),
@@ -423,33 +435,16 @@ export async function scheduleQuestReminder(
   total: number,
   deepLinkUrl: string,
 ): Promise<void> {
-  if (Platform.OS === 'web') return;
-  const Notifications = getNotificationsModule();
-  if (!Notifications) return;
-
-  try {
-    const granted = await ensureLocalNotificationPermission(Notifications);
-    if (!granted) return;
-
-    // Avoid duplicates — drop any prior reminder for this quest first.
-    await Notifications.cancelScheduledNotificationAsync(questReminderId(questId)).catch(() => {});
-
-    await Notifications.scheduleNotificationAsync({
-      identifier: questReminderId(questId),
-      content: {
-        title: i18nT('shared:services.notifications.prodolzhite_priklyuchenie_85f79e46'),
-        body: i18nT('shared:services.notifications.vy_ostanovilis_na_shage_value1_value2_v_kves_8393cf7d', { value1: step, value2: total, value3: title }),
-        data: { url: `/quests/${deepLinkUrl}` },
-        ...(Platform.OS === 'android' ? { channelId: 'quests' } : {}),
-      },
-      trigger: {
-        // SECONDS trigger — fires once after the delay.
-        type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
-        seconds: QUEST_REMINDER_DELAY_SECONDS,
-        repeats: false,
-      },
-    });
-  } catch {
+  const result = await questNotificationScheduler.replaceOneShot(
+    () => questReminderId(questId),
+    () => ({
+      title: i18nT('shared:services.notifications.prodolzhite_priklyuchenie_85f79e46'),
+      body: i18nT('shared:services.notifications.vy_ostanovilis_na_shage_value1_value2_v_kves_8393cf7d', { value1: step, value2: total, value3: title }),
+      data: { url: `/quests/${deepLinkUrl}` },
+    }),
+    QUEST_REMINDER_DELAY_SECONDS,
+  );
+  if (result.status === 'failed' && result.stage === 'replace') {
     devError('[Notifications] Failed to schedule quest reminder');
   }
 }
@@ -469,45 +464,21 @@ export async function scheduleQuestReturnReminder(
   cityDeepLink: string,
   remainingCount: number,
 ): Promise<boolean> {
-  if (Platform.OS === 'web') return false;
   if (!ownerId || !questId || remainingCount <= 0) return false;
-  const Notifications = getNotificationsModule();
-  if (!Notifications) return false;
-
-  try {
-    const permission = normalizeNotificationPermission(
-      await Notifications.getPermissionsAsync(),
-    );
-    if (!isNotificationPermissionAllowed(permission)) return false;
-
-    // Один финиш — одно напоминание: идентификатор привязан к квесту, повтор
-    // расписания заменяет прежнее, а не добавляет второе.
-    await Notifications.cancelScheduledNotificationAsync(questReturnReminderId(ownerId, questId)).catch(
-      () => {},
-    );
-
-    await Notifications.scheduleNotificationAsync({
-      identifier: questReturnReminderId(ownerId, questId),
-      content: {
-        title: i18nT('shared:services.notifications.returnReminderTitle'),
-        body: translatePlural('shared:services.notifications.returnReminderBody', remainingCount, {
-          value1: questTitle,
-          count: remainingCount,
-        }),
-        data: { url: `/quests/${cityDeepLink}` },
-        ...(Platform.OS === 'android' ? { channelId: 'quests' } : {}),
-      },
-      trigger: {
-        type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
-        seconds: QUEST_RETURN_REMINDER_DELAY_SECONDS,
-        repeats: false,
-      },
-    });
-    return true;
-  } catch {
-    devError('[Notifications] Failed to schedule quest return reminder');
-    return false;
-  }
+  const result = await questNotificationScheduler.replaceOneShot(
+    () => questReturnReminderId(ownerId, questId),
+    () => ({
+      title: i18nT('shared:services.notifications.returnReminderTitle'),
+      body: translatePlural('shared:services.notifications.returnReminderBody', remainingCount, {
+        value1: questTitle,
+        count: remainingCount,
+      }),
+      data: { url: `/quests/${cityDeepLink}` },
+    }),
+    QUEST_RETURN_REMINDER_DELAY_SECONDS,
+  );
+  if (result.status === 'failed') devError('[Notifications] Failed to schedule quest return reminder');
+  return result.status === 'scheduled';
 }
 
 /** Отменить retention-напоминание при возврате или смене аккаунта. */

@@ -97,6 +97,18 @@ describe('src/api/client.ts apiClient', () => {
     expect((options as any).headers.Authorization).toBe('Token token');
   });
 
+  it('sends quest capability for guest check-answer and authenticated addressed bundle only', async () => {
+    mockedGetSecureItem.mockResolvedValue('token')
+    mockedFetchWithTimeout.mockResolvedValue({ ok: true, status: 200, json: async () => ({ ok: true }) } as any)
+    await apiClient.get('/quests/by-quest-id/dragon/?lang=pl')
+    await apiClient.request('/quest-steps/42/check-answer/', { method: 'POST', skipAuth: true })
+    await apiClient.get('/quests/')
+    expect((mockedFetchWithTimeout.mock.calls[0][1] as any).headers['X-MeTravel-Quest-Protocol']).toBe('2')
+    expect((mockedFetchWithTimeout.mock.calls[1][1] as any).headers['X-MeTravel-Quest-Protocol']).toBe('2')
+    expect((mockedFetchWithTimeout.mock.calls[1][1] as any).headers.Authorization).toBeUndefined()
+    expect((mockedFetchWithTimeout.mock.calls[2][1] as any).headers['X-MeTravel-Quest-Protocol']).toBeUndefined()
+  })
+
   it('на web не блокирует запрос заранее, если navigator.onLine=false', async () => {
     Platform.OS = 'web' as typeof Platform.OS;
     (navigator as any).onLine = false;
@@ -203,6 +215,19 @@ describe('src/api/client.ts apiClient', () => {
     expect(fetchedUrls[1]).toContain('/user/me/verifications/');
     expect(mockedFetchWithTimeout).toHaveBeenCalledTimes(3);
   });
+
+  it('keeps the protocol on anonymous fallback and does not send it to the session probe', async () => {
+    mockedGetSecureItem.mockResolvedValue('token')
+    mockedFetchWithTimeout
+      .mockResolvedValueOnce({ ok: false, status: 401, text: async () => 'unauthorized' } as any)
+      .mockResolvedValueOnce({ ok: true, status: 200 } as any)
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({}) } as any)
+    await apiClient.get('/quests/42/')
+    expect(mockedFetchWithTimeout).toHaveBeenCalledTimes(3)
+    expect((mockedFetchWithTimeout.mock.calls[0][1] as any).headers['X-MeTravel-Quest-Protocol']).toBe('2')
+    expect((mockedFetchWithTimeout.mock.calls[1][1] as any).headers['X-MeTravel-Quest-Protocol']).toBeUndefined()
+    expect((mockedFetchWithTimeout.mock.calls[2][1] as any).headers['X-MeTravel-Quest-Protocol']).toBe('2')
+  })
 
   it('uploadFile повторяет запрос при 401 и кидает ApiError при неуспехе', async () => {
     mockedGetSecureItem.mockResolvedValueOnce('token');
@@ -650,6 +675,34 @@ describe('src/api/client.ts apiClient', () => {
       // setSecureItem утекла бы в кейсы, добавленные после этих.
       (setSecureItem as jest.Mock).mockReset();
     });
+
+    it('preserves the quest upgrade response after token rotation instead of falling back', async () => {
+      __setBackendRefreshEndpointForTests(true)
+      const disk = installDisk({ userToken: 'oldToken', refreshToken: 'old-refresh' })
+      mockedFetchWithTimeout
+        .mockResolvedValueOnce({ ok: false, status: 401, text: async () => 'unauthorized' } as any)
+        .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ access: 'rotated-access', refresh: 'rotated-refresh' }) } as any)
+        .mockResolvedValueOnce({ ok: false, status: 426, text: async () => JSON.stringify({ code: 'quest_client_upgrade_required', minimum_protocol: 2 }) } as any)
+      await expect(apiClient.get('/quests/42/')).rejects.toMatchObject({ status: 426, data: { code: 'quest_client_upgrade_required' } })
+      expect(mockedFetchWithTimeout).toHaveBeenCalledTimes(3)
+      expect((mockedFetchWithTimeout.mock.calls[2][1] as any).headers['X-MeTravel-Quest-Protocol']).toBe('2')
+      expect(disk.get('userToken')).toBe('rotated-access')
+      expect(mockedRemoveSecureItems).not.toHaveBeenCalled()
+    })
+
+    it.each([403, 404, 410, 426, 429])('keeps post-rotation authoritative quest %s without old-token probe or anonymous retry', async status => {
+      __setBackendRefreshEndpointForTests(true)
+      const disk = installDisk({ userToken: 'oldToken', refreshToken: 'old-refresh' })
+      mockedFetchWithTimeout
+        .mockResolvedValueOnce({ ok: false, status: 401, text: async () => 'unauthorized' } as any)
+        .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ access: 'rotated-access', refresh: 'rotated-refresh' }) } as any)
+        .mockResolvedValueOnce({ ok: false, status, text: async () => JSON.stringify({ code: 'ordinary_denial' }) } as any)
+      await expect(apiClient.get('/quests/42/')).rejects.toMatchObject({ status, data: { code: 'ordinary_denial' } })
+      expect(mockedFetchWithTimeout).toHaveBeenCalledTimes(3)
+      expect(mockedFetchStatusWithTimeout).not.toHaveBeenCalled()
+      expect(disk.get('userToken')).toBe('rotated-access')
+      expect(mockedRemoveSecureItems).not.toHaveBeenCalled()
+    })
 
     it('не стирает креды победившей сессии и не идёт пробой со старым токеном', async () => {
       __setBackendRefreshEndpointForTests(true);

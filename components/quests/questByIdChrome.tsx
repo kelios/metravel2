@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import LinkPressable from '@/components/ui/LinkPressable';
@@ -10,6 +10,10 @@ import { buildQuestSeoMetadata } from '@/utils/questSeo';
 import { isBikeQuest } from '@/utils/questAudience';
 import { buildQuestCountModel } from '@/utils/questCountModel';
 import type { FrontendQuestBundle } from '@/utils/questAdapters';
+import { openQuestUpgrade } from '@/utils/questUpgradeAction';
+import { flushQuestUpgradeDrafts } from '@/utils/questUpgradeDraft';
+import { ensureQuestBundleDenialDurable } from '@/services/offline/questBundleDenial';
+import { getAuthPublicationRevision, isAuthTransitionBlocked } from '@/utils/authTransition';
 import { getFormatLocale, translate as i18nT, translatePlural } from '@/i18n';
 
 type Colors = ReturnType<typeof useThemedColors>;
@@ -163,14 +167,16 @@ const PrimaryAction = ({
   onPress,
   styles,
   colors,
+  disabled = false,
 }: {
   children: React.ReactNode;
   icon?: IconName;
   onPress?: () => void;
+  disabled?: boolean;
   styles: ReturnType<typeof createStyles>;
   colors: Colors;
 }) => (
-  <Pressable onPress={onPress} style={styles.primaryButton}>
+  <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityState={{ disabled }} style={styles.primaryButton}>
     {icon ? <Icon name={icon} color={colors.textOnPrimary} size={16} /> : null}
     <Text style={styles.primaryButtonText}>{children}</Text>
   </Pressable>
@@ -209,14 +215,47 @@ export const ErrorState = ({
   isFocused,
   onRetry,
   styles,
+  upgradeRequired = false,
+  upgradeDraftScope,
+  upgradeQuestId,
 }: {
   colors: Colors;
   isFocused: boolean;
   onRetry: () => void;
+  upgradeRequired?: boolean;
+  upgradeDraftScope?: string;
+  upgradeQuestId?: string;
   styles: ReturnType<typeof createStyles>;
 }) => {
-  const title = i18nT('quests:app.tabs.quests.city.questId.ne_udalos_zagruzit_kvest_37c9397e');
-  const description = i18nT('quests:app.tabs.quests.city.questId.loadErrorDescription');
+  const [savingDraft, setSavingDraft] = useState(false);
+  const [upgradeFailure, setUpgradeFailure] = useState<'draftSaveFailed' | 'cacheValidationFailed' | null>(null);
+  const actionGeneration = useRef(0);
+  useEffect(() => {
+    actionGeneration.current += 1;
+    setSavingDraft(false);
+    setUpgradeFailure(null);
+    return () => { actionGeneration.current += 1; };
+  }, [upgradeDraftScope, upgradeQuestId, upgradeRequired]);
+  const onUpgrade = async () => {
+    const revision = getAuthPublicationRevision();
+    const generation = actionGeneration.current;
+    const stillCurrent = () => revision === getAuthPublicationRevision() && !isAuthTransitionBlocked() && generation === actionGeneration.current;
+    setSavingDraft(true);
+    setUpgradeFailure(null);
+    let failure: 'draftSaveFailed' | 'cacheValidationFailed' = 'draftSaveFailed';
+    try {
+      if (upgradeDraftScope) await flushQuestUpgradeDrafts(upgradeDraftScope);
+      failure = 'cacheValidationFailed';
+      if (upgradeQuestId) await ensureQuestBundleDenialDurable(upgradeQuestId);
+      if (stillCurrent()) openQuestUpgrade();
+    } catch {
+      if (stillCurrent()) setUpgradeFailure(failure);
+    } finally {
+      if (generation === actionGeneration.current) setSavingDraft(false);
+    }
+  };
+  const title = upgradeRequired ? i18nT('quests:questUpgrade.title') : i18nT('quests:app.tabs.quests.city.questId.ne_udalos_zagruzit_kvest_37c9397e');
+  const description = upgradeRequired ? i18nT('quests:questUpgrade.description') : i18nT('quests:app.tabs.quests.city.questId.loadErrorDescription');
   return (
     <CenteredPage styles={styles}>
       {isFocused ? (
@@ -229,12 +268,13 @@ export const ErrorState = ({
           robots="noindex, nofollow"
         />
       ) : null}
-      <View style={styles.stateCard} testID="quest-load-error">
+      <View style={styles.stateCard} testID={upgradeRequired ? 'quest-upgrade-required' : 'quest-load-error'}>
         <Icon name="alert-circle" size={28} color={colors.textMuted} />
         <Text style={styles.stateTitle}>{title}</Text>
         <Text style={styles.stateText}>{description}</Text>
-        <PrimaryAction icon="refresh-cw" onPress={onRetry} styles={styles} colors={colors}>
-          {i18nT('quests:app.tabs.quests.city.questId.povtorit_35493473')}</PrimaryAction>
+        {upgradeFailure && upgradeRequired ? <Text style={styles.stateText} accessibilityLiveRegion="polite">{i18nT(upgradeFailure === 'draftSaveFailed' ? 'quests:questUpgrade.draftSaveFailed' : 'quests:questUpgrade.cacheValidationFailed')}</Text> : null}
+        <PrimaryAction icon="refresh-cw" onPress={upgradeRequired ? onUpgrade : onRetry} disabled={savingDraft} styles={styles} colors={colors}>
+          {upgradeRequired ? i18nT(Platform.OS === 'web' ? 'quests:questUpgrade.reload' : 'quests:questUpgrade.update') : i18nT('quests:app.tabs.quests.city.questId.povtorit_35493473')}</PrimaryAction>
         <LinkPressable href={QUEST_LIST_ROUTE} style={styles.secondaryButton}>
           <Icon name="arrow-left" color={colors.text} size={16} />
           <Text style={styles.secondaryButtonText}>{i18nT('quests:app.tabs.quests.city.questId.k_spisku_kvestov_27c3b0f7')}</Text>

@@ -24,7 +24,7 @@ test.beforeAll(async()=>{
   new Function('module','exports','require',result.outputFiles[0].text)(loaded,loaded.exports,require);
   buildArticleEditorNativeHtml=loaded.exports.buildArticleEditorNativeHtml;
 });
-const html=()=>buildArticleEditorNativeHtml({borderColor:'#ddd',codeBackgroundColor:'#eee',linkColor:'#123456',placeholder:JSON.stringify('Text'),initialContent:JSON.stringify('<p>Text</p>'),surfaceColor:'#fff',surfaceElevatedColor:'#fafafa',textColor:'#111',textSecondaryColor:'#555',variant:'default'});
+const html=()=>buildArticleEditorNativeHtml({borderColor:'#ddd',codeBackgroundColor:'#eee',linkColor:'#123456',placeholder:JSON.stringify('Text'),initialContent:JSON.stringify('<p>Text</p>'),surfaceColor:'#fff',surfaceElevatedColor:'#fafafa',textColor:'#111',textSecondaryColor:'#555',variant:'default',sourceActivation:'heading-menu-fixture'});
 for(const width of [320,390,430])test(`native heading options stay inside ${width}px wide short viewport`,async({page})=>{
   await page.setViewportSize({width,height:220});
   await page.setContent(html().replace('<head>','<head><script>window.ReactNativeWebView={postMessage:function(){}}</script>'));

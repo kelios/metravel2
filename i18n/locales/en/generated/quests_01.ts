@@ -1,4 +1,10 @@
 export const questsGenerated1 = {
+  "questUpgrade.title": "Update the app",
+  "questUpgrade.description": "A new version is needed to continue the quest. Your progress will not be deleted.",
+  "questUpgrade.reload": "Reload page",
+  "questUpgrade.update": "Open app store",
+  "questUpgrade.draftSaveFailed": "Could not save your draft. Keep this page open and try again.",
+  "questUpgrade.cacheValidationFailed": "Could not safely prepare the update. Keep this page open and try again.",
   "components.quests.questWizardStepCard.serverCheck.checking": "Checking your answer…",
   "components.quests.questWizardStepCard.serverCheck.pending": "Your answer is waiting to be checked. Check your connection and send it again.",
   "components.quests.questWizardStepCard.serverCheck.invalid": "Enter 1 to 512 characters.",

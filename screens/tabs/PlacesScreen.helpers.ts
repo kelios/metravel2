@@ -10,7 +10,7 @@ import { getUserFriendlyError } from '@/utils/userFriendlyErrors'
 
 export const PLACES_PAGE_SIZE = 20
 // Пауза ввода перед запросом каталога: каждый запрос — серверный расчёт (#2184).
-export const PLACES_SEARCH_DEBOUNCE_MS = 400
+export { PLACES_SEARCH_DEBOUNCE_MS } from '@/utils/catalogSearchPolicy'
 export const LOAD_MORE_SCROLL_THRESHOLD = 420
 export const PRESSED_OPACITY = { opacity: 0.72 } as const
 

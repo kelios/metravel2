@@ -70,3 +70,10 @@ describe('resolveQuestCatalogAddressState', () => {
     expect(resolveQuestCatalogAddressState(false, true, false, false)).toBe('loading')
   })
 })
+
+it('upgrade overrides a stale resolved bundle and remains distinct from other 426 responses', () => {
+  const failure = classifyQuestLoadFailure({ status: 426, data: { code: 'quest_client_upgrade_required', minimum_protocol: 2 } })
+  expect(failure).toBe('upgrade_required')
+  expect(resolveQuestAddressState({ resolved: true, loading: false, failure })).toBe('upgrade_required')
+  expect(classifyQuestLoadFailure({ status: 426, data: { code: 'other' } })).toBe('error')
+})

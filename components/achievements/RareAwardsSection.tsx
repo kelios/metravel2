@@ -27,20 +27,19 @@ interface Props {
 function RareAwardsSection({ bare = false, testID, style }: Props) {
   const colors = useThemedColors()
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
-  const { data, isFetching, isError } = useMyRareAwards()
+  const { data, isFetching, isError, refetch, scopeId } = useMyRareAwards()
   const ownerId = useAuthStore((s) => s.userId)
   const ownerName = useAuthStore((s) => s.username)
   const styles = getStyles(colors)
 
-  // Тихо скрываем при ошибке/неавторизованном — секция необязательная.
-  if (isError || !isAuthenticated) return null
+  if (!isAuthenticated) return null
 
   const body = (
-    <SectionState isFetching={isFetching} hasData={data != null}>
+    <SectionState isFetching={isFetching} hasData={data != null} isError={isError} onRetry={() => { void refetch() }}>
       {data && data.length > 0 ? (
         <View style={styles.list}>
           {data.map((award) => (
-            <RareAwardCard key={`${ownerId}:${award.id}`} award={award} ownerName={ownerName} expandReason={Boolean(ownerId)} />
+            <RareAwardCard key={`${scopeId}:${award.id}`} award={award} ownerName={ownerName} expandReason={Boolean(ownerId)} />
           ))}
         </View>
       ) : (

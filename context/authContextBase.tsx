@@ -3,7 +3,10 @@ import { createContext } from 'react';
 // цикл импорта (ломал TDZ в других модулях при инициализации). (FE-ARCH P3)
 import { INITIAL_AUTH_STATE, type AuthStore } from '@/stores/authState';
 
+// This alias is the selector result contract, not the context value.
 export type AuthContextType = AuthStore;
+export const AUTH_PROVIDER_PRESENT = true as const;
+export type AuthProviderPresence = typeof AUTH_PROVIDER_PRESENT;
 
 // Состояние берём из единого INITIAL_AUTH_STATE (новое поле AuthState автоматически
 // попадает сюда — не нужно править fallback отдельно). No-op экшены перечислены явно
@@ -30,7 +33,8 @@ export const createAuthFallbackValue = (): AuthStore => ({
 });
 
 const globalForAuthContext = globalThis as any;
-export const AuthContext: ReturnType<typeof createContext<AuthContextType | undefined>> =
+// Provider wiring only: read verified auth state through useAuth/selectors.
+export const AuthContext: ReturnType<typeof createContext<AuthProviderPresence | undefined>> =
   globalForAuthContext.__metravelAuthContext ??
-  createContext<AuthContextType | undefined>(undefined);
+  createContext<AuthProviderPresence | undefined>(undefined);
 globalForAuthContext.__metravelAuthContext = AuthContext;

@@ -22,3 +22,11 @@ describe('quest UI copy (#5329)', () => {
     }
   })
 })
+
+
+describe('quest upgrade durable validation copy (#5236)', () => {
+  it.each([ru, be, uk, pl, en])('has a separate retry instruction for cache validation in every locale', catalog => {
+    expect(catalog['questUpgrade.cacheValidationFailed'].length).toBeGreaterThan(30)
+    expect(catalog['questUpgrade.cacheValidationFailed']).not.toBe(catalog['questUpgrade.draftSaveFailed'])
+  })
+})

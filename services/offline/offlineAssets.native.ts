@@ -1,6 +1,7 @@
 import * as FileSystem from 'expo-file-system/legacy';
 import type { OfflineAssetStore } from './offlineAssets.types';
 import { protectNativeOfflineAssetGeneration } from './nativeOfflineAssetActivity';
+export { finishNativeOfflineStartupSweep } from './nativeOfflineAssetActivity';
 
 const ROOT = `${FileSystem.documentDirectory ?? ''}offline-content/v1/assets/`;
 

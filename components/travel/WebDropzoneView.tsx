@@ -1,10 +1,11 @@
 import React, { useCallback, useRef } from 'react';
 import { ActivityIndicator, Pressable, View, Text } from 'react-native';
-import type { useDropzone as UseDropzoneHook } from 'react-dropzone';
+import type { DropzoneRootProps, useDropzone as UseDropzoneHook } from 'react-dropzone';
 import Feather from '@expo/vector-icons/Feather';
 import Button from '@/components/ui/Button';
 import ButtonGroup from '@/components/ui/ButtonGroup';
 import type { useThemedColors } from '@/hooks/useTheme';
+import type { PhotoUploadSelection } from '@/hooks/usePhotoUpload';
 import { WEB_IMAGE_PICK_MAX_MB, WEB_SUPPORTED_UPLOAD_EXTENSIONS } from '@/components/travel/gallery/utils';
 import { translate as i18nT } from '@/i18n';
 import { formatInteger } from '@/i18n/format';
@@ -27,7 +28,8 @@ export type WebDropzoneViewProps = {
   hasValidImage: boolean;
   currentDisplayUrl: string | undefined;
   reportClientError: (message: string) => void;
-  handleUploadImage: (file: any) => Promise<void>;
+  handleUploadImage: (file: File, selection: PhotoUploadSelection) => Promise<void>;
+  captureWebSelection: () => PhotoUploadSelection;
   handleRemovePress: () => void;
   handleImageLoadCheck: (img: HTMLImageElement) => void;
   handleImageError: () => void;
@@ -39,18 +41,27 @@ export const createWebDropzoneView = (
   const WebDropzoneView: React.FC<WebDropzoneViewProps> = ({
   disabled, isMobileWeb, placeholder, maxSizeMB, colors, styles,
   loading, uploadProgress, error, uploadMessage, hasValidImage, currentDisplayUrl,
-  reportClientError, handleUploadImage, handleRemovePress, handleImageLoadCheck, handleImageError,
+  reportClientError, handleUploadImage, captureWebSelection, handleRemovePress, handleImageLoadCheck, handleImageError,
 }) => {
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const pickMaxSizeMB = Math.max(maxSizeMB, WEB_IMAGE_PICK_MAX_MB);
-  const uploadWebFile = useCallback(async (file?: File) => {
-    if (disabled || !file) return;
-    await handleUploadImage(file);
+  const dialogSelection = useRef<PhotoUploadSelection | null>(null);
+  const cameraSelection = useRef<PhotoUploadSelection | null>(null);
+  // react-dropzone composes these handlers before asynchronous file extraction
+  // and passes the same persisted event to onDrop. No late capture is allowed.
+  const eventSelections = useRef(new WeakMap<object, PhotoUploadSelection>());
+  const uploadWebFile = useCallback(async (file: File | undefined, selection: PhotoUploadSelection | null) => {
+    if (disabled || !file || !selection?.isCurrent()) return;
+    await handleUploadImage(file, selection);
   }, [disabled, handleUploadImage]);
 
   const { getRootProps, getInputProps, isDragActive, open: openFilePicker } = useDropzone({
-    onDrop: async (acceptedFiles, rejectedFiles) => {
-      if (disabled) return;
+    onFileDialogOpen: () => { dialogSelection.current = captureWebSelection(); },
+    onFileDialogCancel: () => { dialogSelection.current = null; },
+    onDrop: async (acceptedFiles, rejectedFiles, event) => {
+      const selection = event ? eventSelections.current.get(event) ?? null : null;
+      if (event) eventSelections.current.delete(event);
+      if (disabled || !selection?.isCurrent()) return;
       if (rejectedFiles.length > 0) {
         const codes = rejectedFiles[0].errors.map((item) => item.code);
         if (codes.includes('file-too-large')) {
@@ -66,7 +77,7 @@ export const createWebDropzoneView = (
         reportClientError(i18nT('shared:hooks.usePhotoUpload.proizoshla_oshibka_pri_zagruzke_cc3f9675'));
         return;
       }
-      await uploadWebFile(acceptedFiles[0]);
+      await uploadWebFile(acceptedFiles[0], selection);
     },
     // Тот же список расширений, что у галереи: обложка отклоняла .heics/.heifs,
     // которые галерея принимает — расхождение без причины (см. gallery/utils.ts).
@@ -84,11 +95,22 @@ export const createWebDropzoneView = (
 
   const handleCameraInputChange = useCallback((event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.currentTarget.files?.[0];
+    const selection = cameraSelection.current;
+    cameraSelection.current = null;
     event.currentTarget.value = '';
-    void uploadWebFile(file);
+    void uploadWebFile(file, selection);
   }, [uploadWebFile]);
 
-  const { onBeforeInput, ...rootProps } = getRootProps();
+  const { onBeforeInput, ...rootProps } = getRootProps<DropzoneRootProps>({
+    onDrop: event => { eventSelections.current.set(event, captureWebSelection()); },
+  });
+  const inputProps = getInputProps({
+    onChange: event => {
+      const selection = dialogSelection.current;
+      dialogSelection.current = null;
+      if (selection) eventSelections.current.set(event, selection);
+    },
+  });
   void onBeforeInput;
 
   const preview = hasValidImage ? (
@@ -134,7 +156,7 @@ export const createWebDropzoneView = (
   if (isMobileWeb) {
     return (
       <View style={styles.container}>
-        <input {...getInputProps()} data-testid="photo-upload-mobile-gallery-input" />
+        <input {...inputProps} data-testid="photo-upload-mobile-gallery-input" />
         <input
           ref={cameraInputRef}
           type="file"
@@ -148,7 +170,7 @@ export const createWebDropzoneView = (
         <ButtonGroup>
           <Button
             variant="outline"
-            onPress={() => cameraInputRef.current?.click()}
+            onPress={() => { cameraSelection.current = captureWebSelection(); cameraInputRef.current?.click(); }}
             disabled={disabled || loading}
             label={i18nT('travel:components.travel.ImageGalleryComponent.sdelat_foto_79fec14d')}
             icon={<Feather name="camera" size={16} color={colors.text} />}
@@ -184,7 +206,7 @@ export const createWebDropzoneView = (
         ...(isDragActive ? styles.dropzoneActive : {}),
         ...(disabled ? styles.dropzoneDisabled : {}),
       }}>
-        <input {...getInputProps()} />
+        <input {...inputProps} />
         {loading ? loadingState : hasValidImage ? (
           preview
         ) : (
