@@ -160,12 +160,11 @@ export function useQuestCatalogSelection(
     if (route) {
         return {
             selectedCityId: route.selectionId ?? ALL_QUESTS_ID,
-            setSelectedCityId,
             select,
             selectionRestored: true,
             getGeneration,
             canApplyHandoff,
         };
     }
-    return { selectedCityId, setSelectedCityId, select, selectionRestored, getGeneration, canApplyHandoff };
+    return { selectedCityId, select, selectionRestored, getGeneration, canApplyHandoff };
 }

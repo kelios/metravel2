@@ -64,6 +64,7 @@ const makeProps = (): React.ComponentProps<typeof QuestsMapSection> => ({
   onSearchMapArea: () => {},
   setUserLoc: () => {},
   setPendingMapArea: () => {},
+  onRequestUserLocation: async () => {},
 })
 
 const lastMapProps = () => mockWebMap.mock.calls[mockWebMap.mock.calls.length - 1]?.[0]
@@ -85,7 +86,7 @@ describe('QuestsMapSection', () => {
         coordinates: { latitude: 52.23, longitude: 21.0 },
         userLocation: null,
         showRadiusCircle: false,
-        pointSetViewportKey: 'warsaw',
+        pointSetFit: { key: 'warsaw' },
         travel: {
           data: [
             expect.objectContaining({
@@ -176,6 +177,30 @@ describe('QuestsMapSection', () => {
     )
   })
 
+  it('#5467 frames the person with the quests nearby and keeps every marker', async () => {
+    const userLoc = { lat: 52.2, lng: 21 }
+    const quests = [makeQuest('near', 52.25, 21.01), makeQuest('far', 41.7, 44.8)]
+    const onRequestUserLocation = jest.fn()
+    const props = { ...makeProps(), quests, userLoc, onRequestUserLocation }
+    const { rerender } = await render(<QuestsMapSection {...props} selectedCityId="__all__" />)
+    await waitFor(() => expect(mockWebMap).toHaveBeenCalled())
+    const points = [{ coord: '52.2,21' }, { coord: '52.25,21.01' }]
+    expect(lastMapProps().pointSetFit).toEqual({ key: 'me:__all__', points, passive: true })
+    expect(lastMapProps().travel.data).toHaveLength(2)
+    expect(lastMapProps().onRequestUserLocation).toBe(onRequestUserLocation)
+
+    await rerender(<QuestsMapSection {...props} selectedCityId="__nearby__" />)
+    expect(lastMapProps().pointSetFit).toEqual({ key: 'me:__nearby__', points, passive: false })
+
+    // Поиск, область карты и страна — свой набор, кадр вокруг человека их не заменяет.
+    await rerender(<QuestsMapSection {...props} selectedCityId="__all__" searchTerm="far" />)
+    expect(lastMapProps().pointSetFit).toBeNull()
+    await rerender(<QuestsMapSection {...props} selectedCityId="__country__:PL" centerOnQuests />)
+    expect(lastMapProps().pointSetFit).toBeNull()
+    await rerender(<QuestsMapSection {...props} selectedCityId="__all__" activeMapAreaCenter={{ latitude: 50, longitude: 20 }} />)
+    expect(lastMapProps().pointSetFit).toBeNull()
+  })
+
   it('keeps the map mounted with zero results', async () => {
     await render(
       <QuestsMapSection
@@ -190,7 +215,7 @@ describe('QuestsMapSection', () => {
       expect.objectContaining({
         travel: { data: [] },
         coordinates: { latitude: 52.2, longitude: 21.0 },
-        pointSetViewportKey: null,
+        pointSetFit: null,
       }),
     )
   })

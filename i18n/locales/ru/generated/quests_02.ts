@@ -34,6 +34,7 @@ export const questsGenerated2 = {
   "screens.tabs.QuestsScreen.locationPrecise": "Высокая точность местоположения.",
   "screens.tabs.QuestsScreen.locationApproximate": "Местоположение неточное: расстояния и поиск в радиусе приблизительны; некоторые квесты у границы могут не попасть в список. Повторите «Рядом со мной», чтобы уточнить позицию.",
   "screens.tabs.QuestsScreen.locationUnknown": "Точность местоположения неизвестна: расстояния и поиск в радиусе приблизительны; некоторые квесты у границы могут не попасть в список. Повторите «Рядом со мной», чтобы уточнить позицию.",
+  "screens.tabs.QuestsScreen.nearbyEmptyShowingAll": "В радиусе {{value1}} от вас квестов пока нет. Показываем все, начиная с ближайших.",
   "screens.tabs.QuestCard.approximateDistance": "Примерно {{value1}}",
   "screens.tabs.QuestsScreen.issleduyte_goroda_i_parki_s_oflayn_kvestami__76e12a53": "Исследуйте города и парки с офлайн-квестами — приключения на карте рядом с вами.",
   "screens.tabs.QuestsScreen.katalog_oflayn_kvestov_vo_vseh_dostupnyh_gor_e333bc7d": "Каталог офлайн-квестов во всех доступных городах. Разрешите геолокацию, чтобы увидеть приключения рядом с вами.",

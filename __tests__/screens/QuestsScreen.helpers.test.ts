@@ -134,7 +134,7 @@ describe('QuestsScreen helpers', () => {
   });
 
   it('uses a single nearby distance threshold', () => {
-    expect(DEFAULT_NEARBY_RADIUS_KM).toBe(30);
+    expect(DEFAULT_NEARBY_RADIUS_KM).toBe(50);
   });
 
   it('restores the full catalog instead of presenting a stale nearby selection', () => {

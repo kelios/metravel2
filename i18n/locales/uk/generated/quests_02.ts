@@ -34,6 +34,7 @@ export const questsGenerated2 = {
   "screens.tabs.QuestsScreen.locationPrecise": "Висока точність місцезнаходження.",
   "screens.tabs.QuestsScreen.locationApproximate": "Місцезнаходження неточне: відстані та пошук у радіусі приблизні; деякі квести на межі можуть не потрапити до списку. Повторіть «Поруч зі мною», щоб уточнити позицію.",
   "screens.tabs.QuestsScreen.locationUnknown": "Точність місцезнаходження невідома: відстані та пошук у радіусі приблизні; деякі квести на межі можуть не потрапити до списку. Повторіть «Поруч зі мною», щоб уточнити позицію.",
+  "screens.tabs.QuestsScreen.nearbyEmptyShowingAll": "У радіусі {{value1}} від вас квестів поки немає. Показуємо всі, починаючи з найближчих.",
   "screens.tabs.QuestCard.approximateDistance": "Приблизно {{value1}}",
   "screens.tabs.QuestsScreen.issleduyte_goroda_i_parki_s_oflayn_kvestami__76e12a53": "Дослідіть міста та парки з офлайн-квестами - пригоди на карті поряд з вами.",
   "screens.tabs.QuestsScreen.katalog_oflayn_kvestov_vo_vseh_dostupnyh_gor_e333bc7d": "Каталог офлайн-квестів у всіх доступних містах. Дозвольте геолокацію, щоб побачити пригоди поряд з вами.",

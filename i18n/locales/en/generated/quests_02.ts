@@ -34,6 +34,7 @@ export const questsGenerated2 = {
   "screens.tabs.QuestsScreen.locationPrecise": "High location accuracy.",
   "screens.tabs.QuestsScreen.locationApproximate": "Location is imprecise: distances and the radius search are approximate; some quests near the boundary may be missing. Select “Near me” again to refine your position.",
   "screens.tabs.QuestsScreen.locationUnknown": "Location accuracy is unknown: distances and the radius search are approximate; some quests near the boundary may be missing. Select “Near me” again to refine your position.",
+  "screens.tabs.QuestsScreen.nearbyEmptyShowingAll": "No quests within {{value1}} of you yet. Showing all of them, nearest first.",
   "screens.tabs.QuestCard.approximateDistance": "Approximately {{value1}}",
   "screens.tabs.QuestsScreen.issleduyte_goroda_i_parki_s_oflayn_kvestami__76e12a53": "Explore cities and parks with offline quests - adventures on a map near you.",
   "screens.tabs.QuestsScreen.katalog_oflayn_kvestov_vo_vseh_dostupnyh_gor_e333bc7d": "Catalog of offline quests in all available cities. Allow geolocation to see adventures near you.",

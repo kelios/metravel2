@@ -156,8 +156,26 @@ it('fits and centers the world with readable quest clusters, restores sparse fil
     height = 900;
     map.invalidateSize({ animate: false, pan: false });
     expect(points.every(({ coord }) => map.getBounds().contains(coord.split(',').map(Number) as [number, number]))).toBe(true);
+    // #5467: кадр вокруг человека не теряет дальние квесты и переживает смену размера.
+    const contains = (coord: string) => map.getBounds().contains(coord.split(',').map(Number) as [number, number]);
+    const focus = [{ coord: '45,18' }, { coord: points[2].coord }, { coord: points[3].coord }];
+    bridge.__metravelMapMovedByUser = false;
+    bridge.__metravelSetMarkers({ add: [], removeKeys: [], pointsOnly: true, questCatalog: true, fit: { key: 'me', points: focus } });
+    await drainFrames();
+    expect(focus.every(({ coord }) => contains(coord))).toBe(true);
+    expect(contains(points[0].coord)).toBe(false);
+    const wholeZoom = map.getBoundsZoom(L.latLngBounds(points.map(({ coord }) => coord.split(',').map(Number) as [number, number])), false, L.point(100, 100));
+    expect(map.getMinZoom()).toBeLessThanOrEqual(wholeZoom);
+    height = 619;
+    map.invalidateSize({ animate: false, pan: false });
+    expect(focus.every(({ coord }) => contains(coord))).toBe(true);
+    expect(contains(points[0].coord)).toBe(false);
+    bridge.__metravelSetMarkers({ add: [], removeKeys: [], pointsOnly: true, questCatalog: true, fit: { key: 'one', points: [{ coord: '45,18' }] } });
+    expect(map.getZoom()).toBe(15);
+    height = 900;
+    map.invalidateSize({ animate: false, pan: false });
     (map as any).__realUserLocation = [lat, lng];
-    bridge.__metravelSetMarkers({ replace: filtered, pointsOnly: true, questCatalog: false });
+    bridge.__metravelSetMarkers({ replace: filtered, pointsOnly: true, questCatalog: false, fit: null });
     await drainFrames();
     expect(map.hasLayer(group)).toBe(false);
     expect(layers[0].getLayers()).toHaveLength(filtered.length);

@@ -9,7 +9,7 @@ import type { ThemedColors } from '@/hooks/useTheme'
 
 import MapRoute from './MapRoute'
 import RoutingMachine from '../RoutingMachine'
-import type { Point } from './types'
+import type { Point, PointSetFit } from './types'
 import { MapLayers } from './MapLayers'
 import { MapLogicComponent } from './MapLogicComponent'
 import { RouteMarkersLayer } from './RouteMarkersLayer'
@@ -164,6 +164,7 @@ type MapWebLeafletCanvasProps = {
   coordinatesLatLng: { lat: number; lng: number }
   disableFitBounds: boolean
   travelData: Point[]
+  pointSetFit?: PointSetFit | null
   urlSelectedPlace?: Point | null
   /** #2450 — server total of the radius result set (see MapLogicComponent.travelsTotal). */
   travelsTotal?: number | null
@@ -238,6 +239,7 @@ const MapWebLeafletCanvasComponent: React.FC<MapWebLeafletCanvasProps> = ({
   coordinatesLatLng,
   disableFitBounds,
   travelData,
+  pointSetFit,
   urlSelectedPlace,
   travelsTotal = null,
   initialResultsSettled,
@@ -356,10 +358,12 @@ const MapWebLeafletCanvasComponent: React.FC<MapWebLeafletCanvasProps> = ({
         mapClickHandler={handleMapClick}
         mode={mode}
         coordinates={coordinatesLatLng}
-        userLocation={userLocationLatLng}
+        // Поверхность со своей целью кадра: позиция уже учтена в ней, второй подгонки нет.
+        userLocation={pointSetFit === undefined ? userLocationLatLng : null}
         disableFitBounds={disableFitBounds}
         L={L}
         travelData={travelData}
+        fitPoints={pointSetFit?.points}
         travelsTotal={travelsTotal}
         initialResultsSettled={initialResultsSettled}
         onInitialViewReady={onInitialViewReady}

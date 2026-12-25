@@ -19,6 +19,7 @@ let mockMapClustersResult: any = {
 const mockClusterLayerProps = jest.fn()
 const mockMarkerClusterGroupProps = jest.fn()
 const mockMapLogicProps = jest.fn()
+const mockMapControlsProps = jest.fn()
 
 // Mock leaflet modules
 const mockLeaflet = {
@@ -152,6 +153,7 @@ jest.mock('@/components/MapPage/Map/MapControls', () => {
   const RN = require('react-native')
   const Pressable = RN.Pressable
   return function MapControls(props: any) {
+    mockMapControlsProps(props)
     // Provide the accessible control used by tests without pulling extra UI deps
     if (!props.userLocation) return null
     return (
@@ -1048,7 +1050,7 @@ describe('MapPageComponent (Map.web.tsx)', () => {
       off: jest.fn(),
     })
     const city = (scope: string | null, data: { id: string; coord: string; address: string }[]) => (
-      <MapPageComponent {...defaultProps} pointsOnly showRadiusCircle={false} pointSetViewportKey={scope} travel={{ data }} />
+      <MapPageComponent {...defaultProps} pointsOnly showRadiusCircle={false} pointSetFit={scope ? { key: scope } : null} travel={{ data }} />
     )
     const point = (id: string, coord: string) => ({ id, coord, address: id })
     const { rerender } = await renderWithProviders(city('salzburg', [point('salt', '47.8,13.04')]))
@@ -1074,6 +1076,74 @@ describe('MapPageComponent (Map.web.tsx)', () => {
     expect(fitBounds).toHaveBeenCalledTimes(1)
     await rerender(city('vienna', [point('eaglet', '48.18,16.31')]))
     expect(fitBounds).toHaveBeenCalledTimes(2)
+  })
+
+  describe('#5467 frame around the person', () => {
+    const near = { id: 'near', coord: '53.95,27.6', address: 'near' }
+    const far = { id: 'far', coord: '41.7,44.8', address: 'far' }
+    const focus = [{ coord: '53.9,27.5' }, { coord: near.coord }]
+    const focusLatLngs = [{ lat: 53.9, lng: 27.5 }, { lat: 53.95, lng: 27.6 }]
+    const allLatLngs = [{ lat: 53.95, lng: 27.6 }, { lat: 41.7, lng: 44.8 }]
+    const surface = (key: string | null, passive = true, points = focus) => (
+      <MapPageComponent {...defaultProps} pointsOnly showRadiusCircle={false} travel={{ data: [near, far] }}
+        userLocation={key ? { latitude: 53.9, longitude: 27.5 } : null}
+        pointSetFit={key ? { key, points, passive } : null} />
+    )
+    const openWholeCatalog = async () => {
+      const fitBounds = jest.fn()
+      const listeners: Record<string, (() => void)[]> = {}
+      mockReactLeaflet.useMap.mockReturnValueOnce({
+        fitBounds, setView: jest.fn(), closePopup: jest.fn(), off: jest.fn(),
+        latLngToContainerPoint: jest.fn(() => ({ x: 0, y: 0 })),
+        getCenter: jest.fn(() => ({ lat: 47.8, lng: 13.04 })), getZoom: jest.fn(() => 5),
+        on: jest.fn((name: string, handler: () => void) => { (listeners[name] ??= []).push(handler) }),
+      })
+      const view = await renderWithProviders(surface(null))
+      await waitFor(() => expect(mockMapLogicProps).toHaveBeenCalled())
+      expect(fitBounds).not.toHaveBeenCalled()
+      return { ...view, fitBounds, drag: () => (listeners.dragstart ?? []).forEach((handler) => handler()) }
+    }
+    beforeEach(() => {
+      mockMapLogicProps.mockClear()
+      // Окно программного движения живёт в модуле и тянется из соседнего теста.
+      require('@/components/MapPage/Map/programmaticMoveSignal').__resetProgrammaticMapMoveForTests()
+    })
+
+    it('moves once to the person when the position arrives, and not on later ticks', async () => {
+      const { rerender, fitBounds } = await openWholeCatalog()
+      await rerender(surface('me:__all__'))
+      expect(fitBounds).toHaveBeenCalledTimes(1)
+      expect(mockLeaflet.latLngBounds).toHaveBeenLastCalledWith(focusLatLngs)
+      await rerender(surface('me:__all__', true, [{ coord: '53.91,27.51' }, { coord: near.coord }]))
+      expect(fitBounds).toHaveBeenCalledTimes(1)
+      // Одна и та же позиция не ставит второй кадр через стартовый автофит.
+      expect(mockMapLogicProps.mock.calls.at(-1)[0].userLocation).toBeNull()
+      expect(mockMapLogicProps.mock.calls.at(-1)[0].fitPoints).toEqual(focus)
+    })
+
+    it('leaves a map the person has already dragged, but follows an explicit «nearby»', async () => {
+      const { rerender, fitBounds, drag } = await openWholeCatalog()
+      await act(async () => { drag() })
+      await rerender(surface('me:__all__'))
+      expect(fitBounds).not.toHaveBeenCalled()
+      await rerender(surface('me:__nearby__', false))
+      expect(fitBounds).toHaveBeenCalledTimes(1)
+    })
+
+    it('keeps the view of «my location» when that same press brings the position', async () => {
+      const { rerender, fitBounds } = await openWholeCatalog()
+      await act(async () => { void mockMapControlsProps.mock.calls.at(-1)[0].onCenterUserLocation() })
+      await rerender(surface('me:__all__'))
+      expect(fitBounds).not.toHaveBeenCalled()
+    })
+
+    it('«show all» still frames every quest', async () => {
+      const { rerender, fitBounds } = await openWholeCatalog()
+      await rerender(surface('me:__all__'))
+      await act(async () => { mockMapControlsProps.mock.calls.at(-1)[0].onShowAll() })
+      expect(fitBounds).toHaveBeenCalledTimes(2)
+      expect(mockLeaflet.latLngBounds).toHaveBeenLastCalledWith(allLatLngs)
+    })
   })
 
   describe('Radius mode and markers rendering', () => {

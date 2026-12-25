@@ -41,7 +41,7 @@ type Channels = {
   __metravelRenderPoints: (payload: unknown) => void;
 };
 
-const createHarness = () => {
+const createHarness = ({ pointFit = false } = {}) => {
   const frames: Array<() => void> = [];
   const invalidate = jest.fn();
   const fitBounds = jest.fn();
@@ -60,18 +60,17 @@ const createHarness = () => {
     };
     return shape;
   };
-  const bounds = {
-    points: 0,
-    coordinates: [] as unknown[],
-    extend: (coordinates: unknown) => { bounds.points += 1; bounds.coordinates.push(coordinates); return bounds; },
-    isValid: () => bounds.points > 0,
+  const makeBounds = () => {
+    const bounds = {
+      coordinates: [] as unknown[],
+      extend: (coordinates: unknown) => { bounds.coordinates.push(coordinates); return bounds; },
+      isValid: () => bounds.coordinates.length > 0,
+    };
+    return bounds;
   };
+  const setPointFit = jest.fn();
   const L = {
-    latLngBounds: () => {
-      bounds.points = 0;
-      bounds.coordinates = [];
-      return bounds;
-    },
+    latLngBounds: makeBounds,
     marker: (coordinates: unknown) => makeShape(coordinates),
     circle: (coordinates: unknown) => makeShape(coordinates),
     DomEvent: { stopPropagation: () => undefined },
@@ -79,6 +78,7 @@ const createHarness = () => {
   const map = { fitBounds, setView, getZoom: () => 10, __userCenter: [53.9, 27.5] as unknown };
   const win: Record<string, unknown> = {
     __metravelScheduleInvalidate: invalidate,
+    ...(pointFit ? { __metravelSetPointFitBounds: setPointFit } : null),
     requestAnimationFrame: (callback: () => void) => {
       frames.push(callback);
       return frames.length;
@@ -97,6 +97,8 @@ const createHarness = () => {
     invalidate,
     fitBounds,
     setView,
+    setPointFit,
+    win,
     map,
     drainFrames: () => {
       while (frames.length) frames.shift()!();
@@ -252,5 +254,41 @@ describe('#2453 nativeMapLayersScript — keyed channels', () => {
     expect(h.fitBounds.mock.calls[1][0].coordinates).toEqual([[41.7, 44.8], [40.7, -74], [41.3, 69.2]]);
     h.drainFrames();
     expect(h.markersLayer.added).toHaveLength(3);
+  });
+
+  describe('#5467 quest catalogue frame', () => {
+    const near = point('minsk', '53.95,27.6');
+    const far = point('tbilisi', '41.7,44.8');
+    const push = (h: ReturnType<typeof createHarness>, patch: Record<string, unknown>) =>
+      h.channels.__metravelSetMarkers({ add: [], removeKeys: [], pointsOnly: true, questCatalog: true, ...patch });
+    const frame = (h: ReturnType<typeof createHarness>) => h.setPointFit.mock.calls.at(-1)!;
+    const me = (key: string, passive = true) => ({ key, passive, points: [{ coord: '53.9,27.5' }, { coord: near.coord }] });
+    const open = () => {
+      const h = createHarness({ pointFit: true });
+      push(h, { add: [near, far], reset: true, fit: null });
+      expect(h.setPointFit).toHaveBeenCalledTimes(1);
+      return h;
+    };
+
+    it('frames the person on a new target without a marker change, keeping the whole set reachable', () => {
+      const h = open();
+      push(h, { fit: me('me:__all__') });
+      expect(h.setPointFit).toHaveBeenCalledTimes(2);
+      expect(frame(h)[0].coordinates).toEqual([[53.9, 27.5], [53.95, 27.6]]);
+      expect(frame(h)[2].coordinates).toEqual([[53.95, 27.6], [41.7, 44.8]]);
+      push(h, { fit: me('me:__all__') });
+      expect(h.setPointFit).toHaveBeenCalledTimes(2);
+      push(h, { fit: null });
+      expect(h.setPointFit).toHaveBeenCalledTimes(2);
+    });
+
+    it('a late position yields to a gesture, an explicit choice does not', () => {
+      const h = open();
+      h.win.__metravelMapMovedByUser = true;
+      push(h, { fit: me('me:__all__') });
+      expect(h.setPointFit).toHaveBeenCalledTimes(1);
+      push(h, { fit: me('me:__nearby__', false) });
+      expect(h.setPointFit).toHaveBeenCalledTimes(2);
+    });
   });
 });

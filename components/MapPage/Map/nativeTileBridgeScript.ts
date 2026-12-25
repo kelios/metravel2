@@ -15,6 +15,8 @@ import { serializeForInlineScript } from '@/utils/webViewBridge';
 
 /** Сторона одного тайла Leaflet в CSS-пикселях. */
 export const NATIVE_TILE_SIZE = 256;
+/** Ближе этого зума кадр каталога квестов не подходит: одна точка давала бы предельный z19. */
+const NATIVE_QUEST_CATALOG_MAX_FIT_ZOOM = 15;
 
 /**
  * Потолок вычисленного нижнего зума. Мир на z6 — 16384 px, шире любого
@@ -447,6 +449,9 @@ export const buildNativeTileBridgeScript = ({
         // #3424 — у каталога цель кадра — ВСЕ его точки, а не заполнение
         // высоты окна одним миром. Иначе phone-floor z2 обрезает дальние города.
         var __metravelPointFitBounds = null;
+        // Весь набор точек: кадр может быть уже (квесты рядом), а отдалить карту
+        // человек должен до всех.
+        var __metravelPointSetBounds = null;
         var __metravelQuestCatalogFit = false;
         var __metravelRadiusZoomSnap = map.options.zoomSnap;
         // Fit a global catalogue to the largest useful fractional zoom rather than
@@ -470,7 +475,10 @@ export const buildNativeTileBridgeScript = ({
           }
           // One nonanimated view change avoids requesting a transient tile grid
           // when switching between worldwide and regional catalogue filters.
+          // Без этого окна карта приняла бы собственный setView за жест человека.
+          __metravelProgrammaticMoveUntil = Date.now() + 100;
           map.setView(map.unproject(projected, zoom), zoom, { animate: false });
+          window.__metravelMapMovedByUser = false;
         }
         function __metravelApplySurfaceMinZoom() {
           if (typeof window.${NATIVE_BASE_MIN_ZOOM_RESOLVER_GLOBAL} !== 'function') return;
@@ -486,8 +494,11 @@ export const buildNativeTileBridgeScript = ({
             // отступами, что у fitBounds. Для radius прежний floor неизменен.
             if (map.getMinZoom() !== 0) map.setMinZoom(0);
             var fitted = map.getBoundsZoom(__metravelPointFitBounds, false, [100, 100]);
+            if (__metravelQuestCatalogFit) fitted = Math.min(fitted, ${NATIVE_QUEST_CATALOG_MAX_FIT_ZOOM});
             if (isFinite(fitted)) {
-              next = Math.max(0, Math.min(next, fitted));
+              var whole = __metravelPointSetBounds && __metravelPointSetBounds.isValid()
+                ? map.getBoundsZoom(__metravelPointSetBounds, false, [100, 100]) : fitted;
+              next = Math.max(0, Math.min(next, fitted, whole));
               if (__metravelQuestCatalogFit) __metravelFitPointBounds(__metravelPointFitBounds, fitted, size);
             }
             // Raise the floor only AFTER the final fit: Leaflet otherwise zooms
@@ -495,9 +506,10 @@ export const buildNativeTileBridgeScript = ({
           }
           if (next !== map.getMinZoom()) map.setMinZoom(next);
         }
-        window.__metravelSetPointFitBounds = function(bounds, questCatalog) {
+        window.__metravelSetPointFitBounds = function(bounds, questCatalog, setBounds) {
           if (!bounds && !__metravelPointFitBounds) return;
           __metravelPointFitBounds = bounds || null;
+          __metravelPointSetBounds = (bounds && setBounds) || null;
           __metravelQuestCatalogFit = !!bounds && questCatalog === true;
           __metravelApplySurfaceMinZoom();
         };

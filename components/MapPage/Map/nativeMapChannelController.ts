@@ -6,7 +6,7 @@
  *   центр      → `__metravelSetCenter({lat, lng})`;
  *   маршрут    → `__metravelSetRoute(route)` (дедуп по сериализованной строке);
  *   кластеры   → `__metravelSetClusters({add, removeKeys, reset?})`;
- *   маркеры    → `__metravelSetMarkers({add, removeKeys, reset?, pointsOnly, usesServerClusters})`.
+ *   маркеры    → `__metravelSetMarkers({add, removeKeys, reset?, pointsOnly, usesServerClusters, fit})`.
  * Смена центра или токена замены маршрута больше не пересериализует маркеры, а
  * новый ответ кластеров — точки. Порядок эффектов (центр → маршрут → кластеры →
  * маркеры) важен: стартовое позиционирование в WebView выполняет канал маркеров
@@ -24,6 +24,7 @@ import {
   nativeMarkerSignature,
 } from './nativeMarkerDiff';
 import type { NativeClusterPayloadItem, NativeMarkerPayloadItem } from './nativeMarkerPayload';
+import type { PointSetFit } from './types';
 
 export interface NativeMapRoutePayload {
   mode: 'radius' | 'route';
@@ -43,6 +44,8 @@ export interface NativeMapChannelsOptions {
   clusters: NativeClusterPayloadItem[];
   pointsOnly: boolean;
   questCatalog?: boolean;
+  /** Цель кадра каталога: уходит в карту вместе с маркерами, отправку вызывает смена ключа. */
+  fit?: PointSetFit | null;
   usesServerClusters: boolean;
   route: NativeMapRoutePayload;
   centerLat: number;
@@ -63,6 +66,7 @@ export const useNativeMapChannels = ({
   clusters,
   pointsOnly,
   questCatalog = false,
+  fit = null,
   usesServerClusters,
   route,
   centerLat,
@@ -75,8 +79,8 @@ export const useNativeMapChannels = ({
   const sentRouteRef = useRef<string | null>(null);
   const sentCenterRef = useRef<string | null>(null);
 
-  const latestRef = useRef({ markers, clusters, pointsOnly, questCatalog, usesServerClusters, route, centerLat, centerLng });
-  latestRef.current = { markers, clusters, pointsOnly, questCatalog, usesServerClusters, route, centerLat, centerLng };
+  const latestRef = useRef({ markers, clusters, pointsOnly, questCatalog, fit, usesServerClusters, route, centerLat, centerLng });
+  latestRef.current = { markers, clusters, pointsOnly, questCatalog, fit, usesServerClusters, route, centerLat, centerLng };
 
   const pushCenter = useCallback(() => {
     if (!isReadyRef.current) return;
@@ -115,7 +119,7 @@ export const useNativeMapChannels = ({
     if (!isReadyRef.current) return;
     const latest = latestRef.current;
     const reset = sentMarkersRef.current === null;
-    const meta = `${latest.pointsOnly ? 1 : 0}|${latest.questCatalog ? 1 : 0}|${latest.usesServerClusters ? 1 : 0}`;
+    const meta = `${latest.pointsOnly ? 1 : 0}|${latest.questCatalog ? 1 : 0}|${latest.usesServerClusters ? 1 : 0}|${latest.fit?.key ?? ''}`;
     const { patch, nextSent } = diffNativeKeyedItems(
       sentMarkersRef.current ?? new Map(),
       latest.markers,
@@ -132,6 +136,7 @@ export const useNativeMapChannels = ({
       pointsOnly: latest.pointsOnly,
       questCatalog: latest.questCatalog,
       usesServerClusters: latest.usesServerClusters,
+      fit: latest.fit,
     };
     injectMapCommand(`window.__metravelSetMarkers && window.__metravelSetMarkers(${serializeForInlineScript(body)})`);
   }, [injectMapCommand, isReadyRef]);
@@ -151,7 +156,7 @@ export const useNativeMapChannels = ({
 
   useEffect(() => {
     pushMarkers();
-  }, [markers, pointsOnly, questCatalog, usesServerClusters, pushMarkers]);
+  }, [markers, pointsOnly, questCatalog, usesServerClusters, fit?.key, pushMarkers]);
 
   const pushAll = useCallback(() => {
     pushCenter();

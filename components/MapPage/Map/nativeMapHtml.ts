@@ -178,6 +178,7 @@ ${NATIVE_BASE_MIN_ZOOM_SCRIPT}
           try {
             if (Date.now() < __metravelProgrammaticMoveUntil) return;
             __metravelUserGesturePending = true;
+            window.__metravelMapMovedByUser = true;
           } catch (e) {}
         }
         // Invalidate weather provenance immediately, without a second coordinate

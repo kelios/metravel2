@@ -12,6 +12,7 @@ let mockLoading = false
 let mockFailed = false
 let mockRefetching = false
 const mockRetry = jest.fn()
+const mockRequestLocation = jest.fn()
 const QUESTS = [
   { id: 'valid', cityId: '4', title: 'Quest', lat: 53.9, lng: 27.56, cover: 'https://example.test/cover.jpg' },
   { id: 'invalid', cityId: '4', title: 'No coordinates', lat: NaN, lng: 27.56 },
@@ -23,6 +24,10 @@ jest.mock('expo-router', () => ({
   useIsFocused: () => true,
 }))
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }))
+jest.mock('@/screens/tabs/questCatalogLocation', () => ({
+  ...jest.requireActual('@/screens/tabs/questCatalogLocation'),
+  requestQuestCatalogLocation: (...args: unknown[]) => mockRequestLocation(...args),
+}))
 jest.mock('@/hooks/useQuestsApi', () => ({ useQuestsList: () => ({
   quests: mockQuests, loading: mockLoading, failed: mockFailed, refetch: mockRetry, refetching: mockRefetching,
 }) }))
@@ -82,6 +87,7 @@ beforeEach(() => {
   mockRefetching = false
   mockQuests = QUESTS
   jest.clearAllMocks()
+  mockRequestLocation.mockResolvedValue(null)
 })
 afterEach(() => { setPlatform(originalOS) })
 
@@ -199,4 +205,25 @@ it('retains the shared web frame around a retryable error', async () => {
   expect(getByTestId('public-frame')).toBeTruthy()
   expect(getByTestId('quest-map-viewport')).toBeTruthy()
   expect(getByTestId('quest-landing-load-error')).toBeTruthy()
+})
+
+it('#5467 opens the native map around the person once the position is known', async () => {
+  setPlatform('android')
+  mockQuests = [QUESTS[0], { ...QUESTS[0], id: 'far', lat: 41.7, lng: 44.8 }]
+  mockRequestLocation.mockResolvedValue({ coords: { lat: 53.91, lng: 27.57, accuracyMeters: 20 } })
+  await render(<QuestsMapScreen />)
+  await waitFor(() => expect(mockNativeMap).toHaveBeenLastCalledWith(expect.objectContaining({
+    userLocation: { latitude: 53.91, longitude: 27.57 },
+    pointSetFit: { key: 'me', points: [{ coord: '53.91,27.57' }, { coord: '53.9,27.56' }], passive: true },
+  })))
+  expect(mockRequestLocation).toHaveBeenCalledTimes(1)
+  expect(mockRequestLocation.mock.calls[0][1]).toBe('auto')
+  expect(mockNativeMap.mock.calls.at(-1)[0].travel.data).toHaveLength(2)
+})
+
+it('#5467 keeps the whole catalogue in frame without a position', async () => {
+  setPlatform('android')
+  await render(<QuestsMapScreen />)
+  await waitFor(() => expect(mockRequestLocation).toHaveBeenCalled())
+  expect(mockNativeMap).toHaveBeenLastCalledWith(expect.objectContaining({ userLocation: null, pointSetFit: null }))
 })

@@ -749,6 +749,24 @@ describe('Map.ios Component', () => {
     expect(channelCalls('__metravelRenderPoints')).toHaveLength(0);
   });
 
+  it('#5467 шлёт новую цель кадра без смены маркеров и не шлёт обновление под тем же ключом', async () => {
+    const surface = (pointSetFit: unknown) => (
+      <Map travel={mockTravel} coordinates={mockCoordinates} pointsOnly questCatalog pointSetFit={pointSetFit} />
+    );
+    const rendered = await render(surface(null));
+    await act(() => { getWebView(rendered).props.onLoadEnd(); });
+    expect(channelCalls('__metravelSetMarkers').at(-1)).toContain('"fit":null');
+
+    await rendered.rerender(surface({ key: 'me', points: [{ coord: '53.9,27.5' }], passive: true }));
+    const calls = channelCalls('__metravelSetMarkers');
+    expect(calls).toHaveLength(2);
+    expect(calls[1]).toContain('"add":[]');
+    expect(calls[1]).toContain('"key":"me"');
+
+    await rendered.rerender(surface({ key: 'me', points: [{ coord: '53.91,27.51' }], passive: true }));
+    expect(channelCalls('__metravelSetMarkers')).toHaveLength(2);
+  });
+
   it('пересылает точки заново после перезагрузки страницы WebView', async () => {
     const rendered = await render(<Map travel={mockTravel} coordinates={mockCoordinates} />);
     const renderPointsCalls = () => channelCalls('__metravelSetMarkers');

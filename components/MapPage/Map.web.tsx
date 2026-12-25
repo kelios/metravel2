@@ -15,7 +15,7 @@ import { useBottomSheetStore } from '@/stores/bottomSheetStore'
 import { useMapPanelStore } from '@/stores/mapPanelStore'
 import { resolveRoutingApiKey } from '@/utils/routingApiKey'
 import type { MapMode, MapMovePayload, MapProps, Point } from './Map/types'
-import { strToLatLng } from './Map/utils'
+import { usePointSetFit } from './Map/usePointSetFit'
 
 import { useMapCleanup } from '@/components/MapPage/Map/useMapCleanup'
 import { useLeafletIcons } from './Map/useLeafletIcons'
@@ -154,7 +154,7 @@ const MapPageComponent: React.FC<Props> = (props) => {
     onMapBackgroundTap,
     suppressLeafletPopupOnSelect = false,
     pointsOnly = false,
-    pointSetViewportKey = null,
+    pointSetFit,
   } = props
   // Через ref: телеметрия не должна менять identity handleMarkerZoom и слоёв маркеров.
   const onMarkerOpenedRef = useRef(onMarkerOpened)
@@ -689,44 +689,16 @@ const MapPageComponent: React.FC<Props> = (props) => {
   // Desktop «Показать всё»: подогнать карту под все загруженные точки (fit ко всем
   // маркерам). Тот же расчёт, что и MapUiApi.fitToResults, но локально для плавающих
   // контролов. На мобильном сброс+fit делает верхний overlay (onShowAllPlaces).
-  const fitPointResults = useCallback((animate: boolean): boolean => {
-    const map = mapRef.current
-    if (!map || !L || typeof (L as any).latLngBounds !== 'function') return false
-    const data = Array.isArray(filteredTravelData) ? filteredTravelData : []
-    if (data.length === 0) return false
-    try {
-      const latLngs = data
-        .map((p) => strToLatLng(String((p as any)?.coord ?? ''), hintCenterLatLng))
-        .filter((c): c is [number, number] => Array.isArray(c))
-        .map(([lng, lat]) => [lat, lng] as [number, number])
-        .filter(([lat, lng]) => isValidCoordinate(lat, lng))
-      if (latLngs.length === 0) return false
-      beginProgrammaticMapMove()
-      const bounds = (L as any).latLngBounds(latLngs.map(([lat, lng]) => (L as any).latLng(lat, lng)))
-      map.fitBounds(bounds.pad(0.2), animate
-        ? { animate: true, duration: 0.35 }
-        : { animate: false, maxZoom: MARKER_ZOOM_TARGET })
-      return true
-    } catch {
-      ignoreOptionalMapRuntimeError()
-      return false
-    }
-  }, [L, filteredTravelData, hintCenterLatLng])
-  const handleFitAllTravels = useCallback(() => { fitPointResults(true) }, [fitPointResults])
+  const handleFitAllTravels = usePointSetFit({
+    L, mapRef, mapInstance, points: filteredTravelData, hintCenter: hintCenterLatLng,
+    ready: initialViewReady, fit: (pointsOnly && pointSetFit) || null,
+  })
 
-  const pointSetViewport = useRef({ key: pointSetViewportKey, pending: false })
-  useEffect(() => {
-    const key = pointsOnly ? pointSetViewportKey : null
-    const selection = pointSetViewport.current
-    if (selection.key !== key) {
-      selection.key = key
-      selection.pending = key !== null
-    }
-    // Cold start is handled by MapLogic. An explicit city change can wait for
-    // results, but a newer selection invalidates the previous pending fit.
-    if (!selection.pending || !initialViewReady || !mapInstance) return
-    if (fitPointResults(false)) selection.pending = false
-  }, [pointsOnly, pointSetViewportKey, initialViewReady, mapInstance, fitPointResults])
+  // Кнопка — выбор человека: кадр, пришедший вместе с этой же позицией, ему уступает.
+  const handleCenterUserLocation = useCallback(() => {
+    if (pointSetFit !== undefined) noteUserMapGesture(mapRef.current)
+    return centerOnUserLocation()
+  }, [centerOnUserLocation, pointSetFit])
 
   const routePointsForRouting = useMemo<[number, number][]>(() => {
     if (!Array.isArray(routePoints) || routePoints.length === 0) return []
@@ -908,6 +880,7 @@ const MapPageComponent: React.FC<Props> = (props) => {
         coordinatesLatLng={coordinatesLatLng}
         disableFitBounds={disableFitBounds}
         travelData={filteredTravelData}
+        pointSetFit={pointSetFit}
         travelsTotal={travelsTotal}
         initialResultsSettled={initialResultsSettled}
         urlSelectedPlace={urlSelectedPlace}
@@ -957,7 +930,7 @@ const MapPageComponent: React.FC<Props> = (props) => {
       {shouldShowFloatingMapControls && (
         <MapControlsReactive
           userLocation={userLocationLatLng}
-          onCenterUserLocation={centerOnUserLocation}
+          onCenterUserLocation={handleCenterUserLocation}
           onShowAll={mode === 'radius' ? handleFitAllTravels : undefined}
           onZoomIn={handleZoomIn}
           onZoomOut={handleZoomOut}
@@ -1036,7 +1009,7 @@ export const arePropsEqual = (prevProps: Props, nextProps: Props): boolean => {
   if (prevProps.radius !== nextProps.radius) return false
   if (prevProps.mapClusterFilters !== nextProps.mapClusterFilters) return false
   if (prevProps.categoryFilterUnresolved !== nextProps.categoryFilterUnresolved) return false
-  if (prevProps.pointSetViewportKey !== nextProps.pointSetViewportKey) return false
+  if (prevProps.pointSetFit?.key !== nextProps.pointSetFit?.key) return false
   if (prevProps.initialResultsSettled !== nextProps.initialResultsSettled) return false
   if (prevProps.routeResultsConfirmed !== nextProps.routeResultsConfirmed) return false
   if (prevProps.urlSelectedPlace !== nextProps.urlSelectedPlace) return false

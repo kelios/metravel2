@@ -34,6 +34,7 @@ export const questsGenerated2 = {
   "screens.tabs.QuestsScreen.locationPrecise": "Высокая дакладнасць месцазнаходжання.",
   "screens.tabs.QuestsScreen.locationApproximate": "Месцазнаходжанне недакладнае: адлегласці і пошук у радыусе прыблізныя; некаторыя квэсты на мяжы могуць не трапіць у спіс. Паўтарыце «Побач са мной», каб удакладніць пазіцыю.",
   "screens.tabs.QuestsScreen.locationUnknown": "Дакладнасць месцазнаходжання невядомая: адлегласці і пошук у радыусе прыблізныя; некаторыя квэсты на мяжы могуць не трапіць у спіс. Паўтарыце «Побач са мной», каб удакладніць пазіцыю.",
+  "screens.tabs.QuestsScreen.nearbyEmptyShowingAll": "У радыусе {{value1}} ад вас квэстаў пакуль няма. Паказваем усе, пачынаючы з бліжэйшых.",
   "screens.tabs.QuestCard.approximateDistance": "Прыблізна {{value1}}",
   "screens.tabs.QuestsScreen.issleduyte_goroda_i_parki_s_oflayn_kvestami__76e12a53": "Даследуйце гарады і паркі з афлайн-квэстамі — прыгоды на карце побач з вамі.",
   "screens.tabs.QuestsScreen.katalog_oflayn_kvestov_vo_vseh_dostupnyh_gor_e333bc7d": "Каталог афлайн-квэстаў ва ўсіх даступных гарадах. Дазвольце геалакацыю, каб убачыць прыгоды побач з вамі.",

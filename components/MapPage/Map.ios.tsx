@@ -12,7 +12,7 @@ import {
 import { getThemedNativeBaseTileUrl } from '@/config/mapWebLayers';
 import { useNetworkStatus } from '@/hooks/useNetworkStatus';
 import { resolveViewportPublication } from '@/hooks/map/mapViewportCoverage';
-import type { MapMovePayload } from './Map/types';
+import type { MapMovePayload, PointSetFit } from './Map/types';
 import {
   groupMapPlaces,
   materializeMapPlaceRecord,
@@ -30,6 +30,7 @@ import { normalizeRoutePointsWithMarkers, type NativeRoutePointMarkersPayload } 
 import { buildNativeMapHtml } from './Map/nativeMapHtml';
 import { openNativeMapLink } from './Map/openNativeMapLink';
 import { useNativeWeatherLabels } from './Map/useNativeWeatherLabels';
+import { useUserLatLng } from './Map/useUserLatLng';
 import {
   buildNativeMapUiApi,
   buildNativeSetOverlayCommand,
@@ -144,6 +145,8 @@ interface TravelProps {
    */
   pointsOnly?: boolean;
   questCatalog?: boolean;
+  /** Цель кадра каталога квестов, см. `MapProps.pointSetFit`. */
+  pointSetFit?: PointSetFit | null;
   /** Personal-points display-only world copy; canonical marker coordinates stay unchanged. */
   personalDisplayLongitudeReference?: number;
   /** #2218: полный `MapUiApi` — см. `Map/nativeMapUiApi.ts`. */
@@ -202,6 +205,7 @@ const Map: React.FC<TravelProps> = ({
   pointsOnly = false,
   personalDisplayLongitudeReference,
   questCatalog = false,
+  pointSetFit = null,
   onMapUiApiReady,
 }) => {
   const webViewRef = useRef<WebView>(null);
@@ -508,23 +512,15 @@ const Map: React.FC<TravelProps> = ({
     clusters: nativeClusterPayload,
     pointsOnly,
     questCatalog: questCatalog && pointsOnly && mode === 'radius',
+    fit: questCatalog && pointsOnly && mode === 'radius' ? pointSetFit : null,
     usesServerClusters: shouldUseServerClusterData,
     route: routePayload,
     centerLat,
     centerLng,
   });
 
-  // Реальная гео пользователя для маркера «вы здесь». null когда координаты
-  // невалидны — синяя точка тогда не рисуется (fallback-Минск отсекается в
-  // MapPanel до прокидывания пропа).
-  const userLat = userLocation?.latitude;
-  const userLng = userLocation?.longitude;
-  const userLocationLatLng = useMemo(() => {
-    if (userLat == null || userLng == null) return null;
-    if (!Number.isFinite(userLat) || !Number.isFinite(userLng)) return null;
-    if (Math.abs(userLat) > 90 || Math.abs(userLng) > 180) return null;
-    return { lat: userLat, lng: userLng };
-  }, [userLat, userLng]);
+  // Реальная гео пользователя (fallback-Минск отсекается в MapPanel до прокидывания пропа).
+  const userLocationLatLng = useUserLatLng(userLocation);
 
   const shouldAutoCenterOnTrustedUser = useMemo(() => {
     if (!userLocationLatLng || mode !== 'radius' || pointsOnly) return false;

@@ -38,3 +38,21 @@ it('offers a visible web stepper only on overflow and a return at the end (#4352
     (Platform as { OS: string }).OS = platform
   }
 })
+
+it('keeps «nearby» first with and without the reset chip (#5467)', async () => {
+  const onAction = jest.fn()
+  const toolbar = (showResetChip: boolean) => (
+    <QuestsMobileToolbar
+      styles={{}} colors={{}} searchField={null} sortChips={null} viewMode="list"
+      onToggleViewMode={onAction} onOpenFilterDrawer={onAction} selectedCityId={showResetChip ? 'nearby' : null}
+      kidsFilterId="kids" bikeFilterId="bike" nearbyId="nearby" onShowKids={onAction} onShowBike={onAction}
+      onShowNearby={onAction} geoRequesting={false} showResetChip={showResetChip} onResetFilters={onAction}
+    />
+  )
+  const view = await render(toolbar(false))
+  const chips = () => view.getAllByRole('button').map((chip) => chip.props.testID as string)
+    .filter((id) => /^quests-(show|reset)/.test(id))
+  expect(chips()).toEqual(['quests-show-nearby', 'quests-show-kids', 'quests-show-bike'])
+  await view.rerender(toolbar(true))
+  expect(chips()).toEqual(['quests-show-nearby', 'quests-reset-filters', 'quests-show-kids', 'quests-show-bike'])
+})

@@ -60,6 +60,8 @@ export const buildNativeMapLayersScript = (): string => `        window.__metrav
         // explicit cluster/marker taps remain in control after that.
         var __metravelDidInitialRadiusPosition = false;
         var __metravelPointsFitVersion = -1;
+        // Цель кадра каталога ({ key, points?, passive? }) или null — весь набор.
+        var __metravelPointSetFit = null;
 ${buildNativeCatalogPointClusterScript()}
 
         function __metravelMarkerKey(point) {
@@ -270,6 +272,16 @@ ${buildNativeCatalogPointClusterScript()}
               if (__metravelQueueMarker(diff.add[a])) changed = true;
             }
             if (changed) __metravelMarkerVersion += 1;
+            if (data.fit !== undefined) {
+              const previousFitKey = __metravelPointSetFit ? __metravelPointSetFit.key : null;
+              const nextFitKey = data.fit ? data.fit.key : null;
+              __metravelPointSetFit = data.fit;
+              // Снятая цель кадр не двигает; пришедшая сама уступает жесту человека.
+              if (nextFitKey !== null && nextFitKey !== previousFitKey && !changed &&
+                  !(data.fit.passive && previousFitKey === null && window.__metravelMapMovedByUser)) {
+                __metravelPointsFitVersion = -1;
+              }
+            }
             try {
               __metravelPositionAfterMarkers();
               __metravelSetCatalogClustering(__metravelMarkerMeta.pointsOnly && __metravelMarkerMeta.questCatalog && !window.__metravelRouteActive);
@@ -278,6 +290,17 @@ ${buildNativeCatalogPointClusterScript()}
             }
           } catch (e) {}
         };
+
+        function __metravelPointSetFitBounds() {
+          const targets = __metravelPointSetFit && __metravelPointSetFit.points;
+          if (!targets) return null;
+          const fitBounds = L.latLngBounds();
+          for (var i = 0; i < targets.length; i += 1) {
+            const latLng = __metravelPointLatLng(targets[i]);
+            if (latLng) fitBounds.extend(latLng);
+          }
+          return fitBounds.isValid() ? fitBounds : null;
+        }
 
         // Стартовое позиционирование (radius / каталог квестов). Маршрутный кадр
         // ставит __metravelSetRoute: при активном маршруте здесь ничего не делаем.
@@ -310,7 +333,7 @@ ${buildNativeCatalogPointClusterScript()}
             // заходит и сохраняет одноразовую защёлку ниже.
             if (bounds.isValid() && __metravelPointsFitVersion !== __metravelMarkerVersion) {
               if (typeof window.__metravelSetPointFitBounds === 'function') {
-                window.__metravelSetPointFitBounds(bounds, __metravelMarkerMeta.questCatalog);
+                window.__metravelSetPointFitBounds(__metravelPointSetFitBounds() || bounds, __metravelMarkerMeta.questCatalog, bounds);
                 if (!__metravelMarkerMeta.questCatalog) map.fitBounds(bounds, { padding: [50, 50] });
               } else {
                 map.fitBounds(bounds, { padding: [50, 50] });

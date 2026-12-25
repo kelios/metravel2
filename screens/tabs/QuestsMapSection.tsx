@@ -4,14 +4,17 @@ import Feather from '@expo/vector-icons/Feather'
 import { useRouter } from 'expo-router'
 
 import CatalogMap from '@/components/MapPage/Map'
-import type { MapMovePayload, MapProps } from '@/components/MapPage/Map/types'
+import type { MapMovePayload, MapProps, PointSetFit } from '@/components/MapPage/Map/types'
 import type { ThemedColors } from '@/hooks/useTheme'
 import { getFixedTranslator, translate as i18nT } from '@/i18n'
 import { useLocaleRevision } from '@/i18n/useLocaleRevision'
 import { buildCanonicalUrl } from '@/utils/seo'
+import { buildQuestMapFocus } from '@/utils/questMapFocus'
 import { verifiedRouteSummary } from '@/utils/questVerifiedRoute'
 
 import {
+  ALL_QUESTS_ID,
+  DEFAULT_NEARBY_RADIUS_KM,
   NEARBY_ID,
   getAverageQuestMapPointCenter,
   getQuestCountryName,
@@ -47,6 +50,7 @@ type QuestsMapSectionProps = {
    */
   setUserLoc: Dispatch<SetStateAction<QuestCatalogLocation | null>>
   setPendingMapArea: (area: QuestMapArea) => void
+  onRequestUserLocation: () => Promise<void>
 }
 
 /**
@@ -70,6 +74,7 @@ export default function QuestsMapSection({
   onSearchMapArea,
   setUserLoc,
   setPendingMapArea,
+  onRequestUserLocation,
 }: QuestsMapSectionProps) {
   const router = useRouter()
   const localeRevision = useLocaleRevision()
@@ -140,6 +145,20 @@ export default function QuestsMapSection({
     })
   }, [selectedCatalogCity, mapPoints, searchTerm, centerOnQuests, userLoc, activeMapAreaCenter])
 
+  // Кадр: выбранный город целиком или человек с квестами рядом (из подборки — с её
+  // квестами). Поиск, область карты и страна своей цели не ставят.
+  const pointSetFit = useMemo<PointSetFit | null>(() => {
+    if (activeMapAreaCenter) return null
+    if (selectedCatalogCity) return { key: selectedCatalogCity.id }
+    const wholeCatalog = selectedCityId === ALL_QUESTS_ID
+    if (!userLoc || searchTerm || (!wholeCatalog && selectedCityId !== NEARBY_ID)) return null
+    return {
+      key: `me:${selectedCityId}`,
+      points: buildQuestMapFocus(mapPoints, userLoc, DEFAULT_NEARBY_RADIUS_KM),
+      passive: wholeCatalog,
+    }
+  }, [activeMapAreaCenter, selectedCatalogCity, selectedCityId, userLoc, searchTerm, mapPoints])
+
   const onUserLocationChange = useCallback((loc: { latitude: number; longitude: number } | null) => {
     if (!loc) return
     if (!Number.isFinite(loc.latitude) || !Number.isFinite(loc.longitude)) return
@@ -173,8 +192,8 @@ export default function QuestsMapSection({
     userLocation: userLoc ? { latitude: userLoc.lat, longitude: userLoc.lng } : null,
     pointsOnly: true,
     questCatalog: true,
-    // Search-area, country and "nearby" selections are not explicit city fits.
-    pointSetViewportKey: !activeMapAreaCenter ? selectedCatalogCity?.id : null,
+    pointSetFit,
+    onRequestUserLocation,
     mode: 'radius',
     showRadiusCircle: false,
     routePoints: [],

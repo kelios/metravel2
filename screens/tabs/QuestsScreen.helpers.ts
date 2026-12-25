@@ -161,10 +161,10 @@ export {
     resolveStoredQuestCatalogSelection,
 } from '@/utils/questCatalogSelection';
 // «Поблизости» остаётся единым продуктовым порогом, без пользовательского
-// селектора и окружности радиуса на карте. 10 км резали город пополам (из
-// Кракова было видно 6 квестов из 9 городских), поэтому берём радиус
-// агломерации + ближней вылазки на день.
-export const DEFAULT_NEARBY_RADIUS_KM = 30;
+// селектора и окружности радиуса на карте: 50 км — город, агломерация и ближняя
+// вылазка на день (#5467, выбор владельца). Тот же радиус берёт «Искать в этой
+// области», когда карта не отдала границы кадра.
+export const DEFAULT_NEARBY_RADIUS_KM = 50;
 export type QuestCatalogLocation = { lat: number; lng: number; accuracyMeters: number | null };
 export function getQuestLocationQuality(accuracyMeters: number | null | undefined): 'precise' | 'approximate' | 'unknown' {
     if (typeof accuracyMeters !== 'number' || !Number.isFinite(accuracyMeters) || accuracyMeters <= 0) return 'unknown';
