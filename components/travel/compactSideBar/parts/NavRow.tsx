@@ -1,5 +1,5 @@
-import { memo, useCallback } from 'react'
-import { Platform, Pressable, View } from 'react-native'
+import { memo, useCallback, useEffect, useRef } from 'react'
+import { Platform, Pressable, View, type GestureResponderEvent } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 
 import { Text } from '@/ui/paper'
@@ -7,6 +7,8 @@ import type { TravelSectionLink } from '@/components/travel/sectionLinks'
 import { webLinkPressProps } from '@/components/ui/webLinkPressProps'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useThemedColors } from '@/hooks/useTheme'
+import { webViewKeyboardProps } from '@/utils/webProps'
+import { focusQuickJumpTarget } from '../../details/quickJumpFocus'
 
 import { webOnly } from '../helpers'
 import { createStyles } from '../styles'
@@ -37,8 +39,44 @@ export const NavRow = memo(function NavRow({
   const { key, icon, label, meta } = link
   const iconSize = (Platform.OS === 'web') && isTablet ? 20 : 18
   const permalink = Platform.OS === 'web' && (key === 'map' || key === 'comments')
-  const handlePress = useCallback(() => onPress(key, permalink || undefined), [key, onPress, permalink])
-  const linkProps = permalink ? webLinkPressProps({ href: `#${key}`, navigate: handlePress }) : { onPress: handlePress }
+  const cancelFocusRef = useRef<(() => void) | undefined>(undefined)
+  const lastTriggerAt = useRef(0)
+  useEffect(() => () => cancelFocusRef.current?.(), [])
+  const activate = useCallback((keyboard = false, activationKey?: 'Enter' | ' ') => {
+    // RNW may deliver both keyboard and synthesized press for one activation.
+    // Preserve the actual permalink handler (including modified clicks).
+    const now = Date.now()
+    const duplicate = Platform.OS === 'web' && now - lastTriggerAt.current < 250
+    if (!duplicate) {
+      lastTriggerAt.current = now
+      cancelFocusRef.current?.()
+      cancelFocusRef.current = undefined
+      onPress(key, permalink || undefined)
+    }
+    if (Platform.OS === 'web' && keyboard && (!duplicate || activationKey || !cancelFocusRef.current)) {
+      cancelFocusRef.current?.()
+      cancelFocusRef.current = focusQuickJumpTarget(key, activationKey)
+    }
+  }, [key, onPress, permalink])
+  const handlePress = useCallback((event?: GestureResponderEvent) => {
+    const native = event?.nativeEvent as unknown as {detail?: number; key?: string} | undefined
+    const activationKey = native?.key === 'Enter' || native?.key === ' ' ? native.key : undefined
+    activate(Platform.OS === 'web' && (native?.detail === 0 || !!activationKey), activationKey)
+  }, [activate])
+  const linkProps = permalink ? {
+    ...webLinkPressProps({ href: `#${key}`, navigate: handlePress }),
+    // Keep webLinkPressProps' native-link modifier/defaultPrevented policy;
+    // pass the accepted event through to detect a synthetic AT click.
+    onPress: (event: GestureResponderEvent) => webLinkPressProps({
+      href: `#${key}`, navigate: () => handlePress(event),
+    }).onPress?.(event),
+  } : { onPress: handlePress }
+  const keyProps = webViewKeyboardProps({ onKeyDown: event => {
+    if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ') ||
+        event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+    event.preventDefault()
+    if (!event.repeat) activate(true, event.key)
+  } })
 
   return (
     <>
@@ -50,6 +88,7 @@ export const NavRow = memo(function NavRow({
           pressed && styles.linkPressed,
         ]}
         {...linkProps}
+        {...keyProps}
         android_ripple={{ color: colors.primarySoft }}
         accessibilityRole={permalink ? 'link' : 'button'}
         accessibilityLabel={label}
@@ -59,7 +98,7 @@ export const NavRow = memo(function NavRow({
         {...webOnly({
           dataSet: { sidebarLink: 'true' },
           'aria-pressed': permalink ? undefined : active,
-          'aria-current': active ? 'page' : undefined,
+          'aria-current': active ? 'location' : undefined,
           role: permalink ? 'link' : 'button',
           href: permalink ? `#${key}` : undefined,
           'aria-label': label,

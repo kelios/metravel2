@@ -12,8 +12,10 @@ const HERO_QUICK_JUMP_KEYS = [
 export function getActiveHeroQuickJumpKey(
   quickJumpLinks: TravelSectionLink[],
   activeSection?: string | null,
+  fallbackToFirst = true,
 ): string | undefined {
-  return quickJumpLinks.find((link) => link.key === activeSection)?.key ?? quickJumpLinks[0]?.key
+  return quickJumpLinks.find((link) => link.key === activeSection)?.key
+    ?? (fallbackToFirst ? quickJumpLinks[0]?.key : undefined)
 }
 
 export function useTravelHeroExtrasModel(sectionLinks: TravelSectionLink[]) {

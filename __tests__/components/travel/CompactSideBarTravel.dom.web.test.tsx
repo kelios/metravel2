@@ -19,12 +19,14 @@ let createElement: typeof import('react').createElement
 let createRoot: typeof import('react-dom/client').createRoot
 let CompactSideBarTravel: React.ComponentType<any>
 let downloadTravelRouteFile: jest.Mock
+const mockFocusQuickJumpTarget = jest.fn()
 
 const mockLinks = [
   { key: 'gallery', label: 'Галерея', icon: 'image' },
   { key: 'description', label: 'Описание', icon: 'file-text' },
   { key: 'map', label: 'Карта маршрута', icon: 'map' },
   { key: 'comments', label: 'Комментарии', icon: 'message-circle' },
+  { key: 'points', label: 'Координаты мест', icon: 'map-pin' },
   { key: 'popular', label: 'Популярные маршруты', icon: 'star' },
 ]
 
@@ -81,6 +83,7 @@ beforeAll(() => {
       React.createElement(Text, { ...props, style: [{ color }, style] }, String(name))
     return { __esModule: true, default: Feather }
   })
+  jest.doMock('@/components/travel/details/quickJumpFocus', () => ({focusQuickJumpTarget: mockFocusQuickJumpTarget}))
   ;({ act, createElement } = require('react'))
   ;({ createRoot } = require('react-dom/client'))
   CompactSideBarTravel = require('@/components/travel/CompactSideBarTravel').default
@@ -151,7 +154,7 @@ describe('CompactSideBarTravel in the real React Native Web DOM (#2032)', () => 
       expect(link.querySelector('[data-sidebar-link-icon="true"]')).not.toBeNull()
       expect(link.querySelector('[data-sidebar-link-label="true"]')).not.toBeNull()
     }
-    expect(container.querySelector('[aria-current="page"]')?.getAttribute('aria-label')).toBe('Галерея')
+    expect(container.querySelector('[aria-current="location"]')?.getAttribute('aria-label')).toBe('Галерея')
     expect(container.querySelectorAll('[data-sidebar-card="true"]')).toHaveLength(1)
   })
 
@@ -253,7 +256,7 @@ describe('CompactSideBarTravel in the real React Native Web DOM (#2032)', () => 
     expect(outsideHoverMedia).toEqual([])
 
     // Активный пункт держит RN-вид (`linkActive`, `activeIndicator`) — наведение его не трогает.
-    const active = container.querySelector('[aria-current="page"]') as HTMLElement
+    const active = container.querySelector('[aria-current="location"]') as HTMLElement
     const activeNodes = [active, ...Array.from(active.querySelectorAll('*'))]
     const touchingActive = hoverRules
       .map((rule) => rule.selector)
@@ -261,4 +264,68 @@ describe('CompactSideBarTravel in the real React Native Web DOM (#2032)', () => 
       .filter((selector) => activeNodes.some((node) => node.matches(selector.replace(/:hover/g, ''))))
     expect(touchingActive).toEqual([])
   })
+  it.each([
+    ['Карта маршрута', 'map', 'Enter', '#map'],
+    ['Карта маршрута', 'map', ' ', '#map'],
+    ['Комментарии', 'comments', 'Enter', '#comments'],
+    ['Комментарии', 'comments', ' ', '#comments'],
+    ['Координаты мест', 'points', 'Enter', null],
+    ['Координаты мест', 'points', ' ', null],
+  ])('moves keyboard focus toward %s while preserving real permalink semantics', async (label, key, keyboard, href) => {
+    const onNavigate = jest.fn()
+    mockFocusQuickJumpTarget.mockClear()
+    await act(async () => root.render(createElement(CompactSideBarTravel, {
+      refs: {}, travel: mockTravel, isMobile: false, onNavigate, closeMenu: jest.fn(),
+      activeSection: key, links: mockLinks,
+    })))
+    const row = container.querySelector(`[aria-label="${label}"]`) as HTMLElement
+    expect(row.getAttribute('href')).toBe(href)
+    expect(row.getAttribute('aria-current')).toBe('location')
+    row.focus()
+    const event = new KeyboardEvent('keydown', { key: keyboard, bubbles: true, cancelable: true })
+    await act(async () => row.dispatchEvent(event))
+    expect(event.defaultPrevented).toBe(true)
+    expect(onNavigate).toHaveBeenCalledTimes(1)
+    expect(onNavigate).toHaveBeenCalledWith(key)
+    expect(mockFocusQuickJumpTarget).toHaveBeenCalledWith(key, keyboard)
+    const repeated = new KeyboardEvent('keydown', { key: keyboard, repeat: true, bubbles: true, cancelable: true })
+    await act(async () => row.dispatchEvent(repeated))
+    expect(onNavigate).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not consume modified permalink keyboard activation or move mouse focus', async () => {
+    const onNavigate = jest.fn()
+    mockFocusQuickJumpTarget.mockClear()
+    await act(async () => root.render(createElement(CompactSideBarTravel, {
+      refs: {}, travel: mockTravel, isMobile: false, onNavigate, closeMenu: jest.fn(),
+      activeSection: 'gallery', links: mockLinks,
+    })))
+    const row = container.querySelector('[aria-label="Карта маршрута"]') as HTMLElement
+    const modified = new KeyboardEvent('keydown', { key: 'Enter', metaKey: true, bubbles: true, cancelable: true })
+    await act(async () => row.dispatchEvent(modified))
+    expect(modified.defaultPrevented).toBe(false)
+    expect(onNavigate).not.toHaveBeenCalled()
+    expect(mockFocusQuickJumpTarget).not.toHaveBeenCalled()
+    await act(async () => row.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 })))
+    expect(onNavigate).toHaveBeenCalledWith('map')
+    expect(mockFocusQuickJumpTarget).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['Карта маршрута', 'map'],
+    ['Комментарии', 'comments'],
+    ['Координаты мест', 'points'],
+  ])('moves focus on AT synthesized click for %s without keydown', async (label, key) => {
+    const onNavigate = jest.fn()
+    mockFocusQuickJumpTarget.mockClear()
+    await act(async () => root.render(createElement(CompactSideBarTravel, {
+      refs: {}, travel: mockTravel, isMobile: false, onNavigate, closeMenu: jest.fn(), links: mockLinks,
+    })))
+    const row = container.querySelector(`[aria-label="${label}"]`) as HTMLElement
+    await act(async () => row.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 0 })))
+    expect(onNavigate).toHaveBeenCalledTimes(1)
+    expect(onNavigate).toHaveBeenCalledWith(key)
+    expect(mockFocusQuickJumpTarget).toHaveBeenCalledWith(key, undefined)
+  })
+
 })

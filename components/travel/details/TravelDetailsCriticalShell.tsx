@@ -357,7 +357,7 @@ export default function TravelDetailsCriticalShell({
   // Scrollspy also reports sections such as 'gallery' that have no hero chip.
   // Only a change to the highlighted chip should invalidate this SSR boundary.
   const { quickJumpLinks } = useTravelHeroExtrasModel(sectionLinks);
-  const webHeroActiveKey = getActiveHeroQuickJumpKey(quickJumpLinks, activeSection);
+  const webHeroActiveKey = getActiveHeroQuickJumpKey(quickJumpLinks, activeSection, false);
   const webHeroBlock = useMemo(() => travel ? (
     <Suspense fallback={null}>
       <TravelDetailsHeroBlock

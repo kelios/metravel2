@@ -30,3 +30,43 @@ it('does not steal focus after another user interaction before the deferred head
   expect(document.activeElement).not.toBe(title);
   cancel?.();
 });
+
+
+it('waits for the actual heading to enter the visible viewport before moving focus', async () => {
+  const { title } = fixture();
+  const section = title.parentElement!;
+  section.setAttribute('role', 'region');
+  section.getBoundingClientRect = () => ({ top: 0, left: 0, width: 140, height: 2000, bottom: 2000, right: 140, x: 0, y: 0, toJSON: () => ({}) });
+  let top = window.innerHeight + 500;
+  title.getBoundingClientRect = () => ({ top, left: 0, width: 140, height: 36, bottom: top + 36, right: 140, x: 0, y: top, toJSON: () => ({}) });
+  const focus = jest.spyOn(title, 'focus');
+  const cancel = focusQuickJumpTarget('comments');
+  await tick();
+  expect(focus).not.toHaveBeenCalled();
+  expect(document.activeElement).not.toBe(section);
+  top = 80;
+  await new Promise(resolve => setTimeout(resolve, 120));
+  expect(document.activeElement).toBe(title);
+  expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+  cancel?.();
+});
+
+it.each(['Enter', ' '] as const)('does not cancel delayed heading when initiating %s is held but cancels other input', async key => {
+  const { owner, title } = fixture();
+  const origin = document.createElement('button'); document.body.prepend(origin); origin.focus();
+  title.remove();
+  const cancel = focusQuickJumpTarget('comments', key);
+  origin.dispatchEvent(new KeyboardEvent('keydown', { key, repeat: true, bubbles: true }));
+  await tick();
+  owner.querySelector('section')!.append(title);
+  await new Promise(resolve => setTimeout(resolve, 120));
+  expect(document.activeElement).toBe(title);
+  cancel?.();
+  origin.focus(); title.remove();
+  const cancel2 = focusQuickJumpTarget('comments', key);
+  origin.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', repeat: true, bubbles: true }));
+  owner.querySelector('section')!.append(title);
+  await tick();
+  expect(document.activeElement).toBe(origin);
+  cancel2?.();
+});

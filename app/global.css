@@ -698,8 +698,8 @@ select:focus-visible {
  * Цвет иконки и подписи RN задаёт инлайн-стилем, отсюда `!important`.
  */
 @media (hover: hover) and (pointer: fine) {
-  [data-sidebar-link]:not([aria-current="page"]):not([aria-disabled="true"]):hover [data-sidebar-link-icon],
-  [data-sidebar-link]:not([aria-current="page"]):not([aria-disabled="true"]):hover [data-sidebar-link-label] {
+  [data-sidebar-link]:not([aria-current="page"]):not([aria-current="location"]):not([aria-disabled="true"]):hover [data-sidebar-link-icon],
+  [data-sidebar-link]:not([aria-current="page"]):not([aria-current="location"]):not([aria-disabled="true"]):hover [data-sidebar-link-label] {
     color: var(--color-primaryText) !important;
   }
 
@@ -1902,13 +1902,13 @@ html[data-season] [data-header-logo-travel] {
 
 @media (hover: hover) and (pointer: fine) {
   [data-navigation-link="true"]:not([aria-current="page"]):hover,
-  [data-sidebar-link]:not([aria-current="page"]):not([aria-disabled="true"]):hover {
+  [data-sidebar-link]:not([aria-current="page"]):not([aria-current="location"]):not([aria-disabled="true"]):hover {
     background-color: var(--color-primarySoft);
   }
 }
 
 [data-navigation-link="true"]:not([aria-current="page"]):active,
-[data-sidebar-link]:not([aria-current="page"]):not([aria-disabled="true"]):active {
+[data-sidebar-link]:not([aria-current="page"]):not([aria-current="location"]):not([aria-disabled="true"]):active {
   background-color: var(--color-primaryLight);
 }
 

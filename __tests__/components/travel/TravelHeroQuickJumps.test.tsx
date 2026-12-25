@@ -1,3 +1,4 @@
+import { getActiveHeroQuickJumpKey } from '@/components/travel/details/hooks/useTravelHeroExtrasModel';
 import { Platform } from 'react-native'
 import { fireEvent, render } from '@testing-library/react-native'
 
@@ -86,3 +87,12 @@ describe('TravelHeroQuickJumps', () => {
     expect(onQuickJump).not.toHaveBeenCalled()
   })
 })
+
+// The visual fallback must never be published as an aria-current location by
+// the SSR shell when the scrollspy is on a section without a quick jump.
+it('separates visual emphasis from exact semantic current section', () => {
+  const links = [{ key: 'description' }, { key: 'map' }] as any;
+  expect(getActiveHeroQuickJumpKey(links, 'gallery')).toBe('description');
+  expect(getActiveHeroQuickJumpKey(links, 'gallery', false)).toBeUndefined();
+  expect(getActiveHeroQuickJumpKey(links, 'map', false)).toBe('map');
+});

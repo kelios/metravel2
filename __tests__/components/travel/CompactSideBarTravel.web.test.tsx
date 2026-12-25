@@ -417,7 +417,7 @@ describe('CompactSideBarTravel - Web', () => {
       const propsWithActive = { ...defaultProps, activeSection: 'gallery' };
       const { container: _hostContainer6 } = await render(<CompactSideBarTravel {...propsWithActive} />);
 
-      const activeLink = _hostContainer6.queryAll(node => Object.entries({ 'aria-current': 'page' }).every(([key, value]) => node.props[key] === value), { includeSelf: true })[0];
+      const activeLink = _hostContainer6.queryAll(node => Object.entries({ 'aria-current': 'location' }).every(([key, value]) => node.props[key] === value), { includeSelf: true })[0];
       expect(activeLink).toBeTruthy();
       expect(activeLink.props.accessibilityLabel).toBe('Галерея');
     });
@@ -535,7 +535,7 @@ describe('CompactSideBarTravel - Web', () => {
       );
 
       const current = withDataSet(_hostContainer9, 'sidebarLink').filter(
-        (node) => node.props['aria-current'] === 'page',
+        (node) => node.props['aria-current'] === 'location',
       );
       expect(current.length).toBeGreaterThan(0);
       current.forEach((node) => expect(node.props.accessibilityLabel).toBe('Галерея'));
@@ -688,7 +688,7 @@ describe('CompactSideBarTravel - Web', () => {
       const propsWithActive = { ...defaultProps, activeSection: 'gallery' };
       const { container: _hostContainer12 } = await render(<CompactSideBarTravel {...propsWithActive} />);
 
-      const activeLink = _hostContainer12.queryAll(node => Object.entries({ 'aria-current': 'page' }).every(([key, value]) => node.props[key] === value), { includeSelf: true })[0];
+      const activeLink = _hostContainer12.queryAll(node => Object.entries({ 'aria-current': 'location' }).every(([key, value]) => node.props[key] === value), { includeSelf: true })[0];
       expect(activeLink.props['aria-pressed']).toBe(true);
     });
   });

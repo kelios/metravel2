@@ -124,13 +124,19 @@ const QuickJumpChip = React.memo(function QuickJumpChip({
   const cancelFocusRef = React.useRef<(() => void) | undefined>(undefined)
   React.useEffect(() => () => cancelFocusRef.current?.(), [])
 
-  const triggerQuickJump = useCallback((keyboard = false) => {
+  const triggerQuickJump = useCallback((keyboard = false, activationKey?: 'Enter' | ' ') => {
     const now = Date.now()
-    if (now - lastTriggerAtRef.current < DUPLICATE_PRESS_GUARD_MS) return
-    lastTriggerAtRef.current = now
-    onQuickJump(link.key)
-    cancelFocusRef.current?.()
-    if (Platform.OS === 'web' && keyboard) cancelFocusRef.current = focusQuickJumpTarget(link.key)
+    const duplicate = now - lastTriggerAtRef.current < DUPLICATE_PRESS_GUARD_MS
+    if (!duplicate) {
+      lastTriggerAtRef.current = now
+      onQuickJump(link.key)
+      cancelFocusRef.current?.()
+      cancelFocusRef.current = undefined
+    }
+    if (Platform.OS === 'web' && keyboard && (!duplicate || activationKey || !cancelFocusRef.current)) {
+      cancelFocusRef.current?.()
+      cancelFocusRef.current = focusQuickJumpTarget(link.key, activationKey)
+    }
   }, [link.key, onQuickJump])
 
   const readTouchPoint = useCallback((event: any) => {
@@ -143,7 +149,8 @@ const QuickJumpChip = React.memo(function QuickJumpChip({
 
   const handlePress = useCallback((event: any) => {
     const native = event?.nativeEvent
-    triggerQuickJump(Platform.OS === 'web' && (native?.detail === 0 || native?.key === 'Enter' || native?.key === ' '))
+    const activationKey = native?.key === 'Enter' || native?.key === ' ' ? native.key as 'Enter' | ' ' : undefined
+    triggerQuickJump(Platform.OS === 'web' && (native?.detail === 0 || !!activationKey), activationKey)
   }, [triggerQuickJump])
 
   const webKeyProps = Platform.OS === 'web' ? {
@@ -151,7 +158,7 @@ const QuickJumpChip = React.memo(function QuickJumpChip({
     ...webViewKeyboardProps({ onKeyDown: (event) => {
       if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return
       event.preventDefault()
-      if (!event.repeat) triggerQuickJump(true)
+      if (!event.repeat) triggerQuickJump(true, event.key)
     } }),
   } : {}
 

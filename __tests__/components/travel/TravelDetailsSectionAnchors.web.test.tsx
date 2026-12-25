@@ -3,6 +3,7 @@ import type { Root } from 'react-dom/client'
 
 import type { Travel } from '@/types/types'
 import type { AnchorsMap } from '@/components/travel/details/TravelDetailsTypes'
+import type { TravelSectionLink } from '@/components/travel/sectionLinks'
 
 // The native Jest View accepts arbitrary props; RNW deliberately drops raw data-*.
 // Keep the real web primitives and section wrappers so this catches that boundary.
@@ -111,8 +112,15 @@ jest.mock('@/components/travel/details/TravelHeroSlots', () => ({
     }, [onInitialDictionaryReady])
     return <div data-testid="travel-details-quick-facts-real" />
   },
-  TravelHeroJumpsSlot: ({ activeKey }: { activeKey?: string }) =>
-    <div data-testid="travel-details-quick-jumps-real" style={{ position: "sticky" }} data-active-chip={activeKey} />,
+  TravelHeroJumpsSlot: ({ activeKey, sectionLinks }: { activeKey?: string; sectionLinks: TravelSectionLink[] }) => {
+    // The slot receives an exact current section; the real chips independently
+    // style a first-chip fallback. Preserve their distinct contract in this
+    // hydration fixture instead of mistaking visual emphasis for aria-current.
+    const { getActiveHeroQuickJumpKey, useTravelHeroExtrasModel } = require('@/components/travel/details/hooks/useTravelHeroExtrasModel') as typeof import('@/components/travel/details/hooks/useTravelHeroExtrasModel')
+    const { quickJumpLinks } = useTravelHeroExtrasModel(sectionLinks)
+    return <div data-testid="travel-details-quick-jumps-real" style={{ position: "sticky" }}
+      data-primary-chip={getActiveHeroQuickJumpKey(quickJumpLinks, activeKey)} data-current-chip={activeKey} />
+  },
   TravelHeroFavoriteToggleSlot: () => null,
   TravelHeroInteractiveSliderSlot: () => null,
 }))
@@ -334,12 +342,18 @@ it('hydrates only the tapped photo while scrollspy selects the gallery (#3467)',
       expect(hydrated('slider-caption')).toBe(false)
       expect(hydrated('travel-details-quick-facts')).toBe(false)
     })
-    // Gallery has no quick-jump chip, so the first web entry stays highlighted.
-    expect(node('travel-details-quick-jumps-real').dataset.activeChip).toBe('description')
-    for (const section of ['map', 'points']) {
+    // Gallery has no quick-jump chip: keep the first web entry visually
+    // highlighted without falsely announcing it as the current location.
+    expect(node('travel-details-quick-jumps-real').dataset.primaryChip).toBe('description')
+    expect(node('travel-details-quick-jumps-real').dataset.currentChip).toBeUndefined()
+    for (const section of ['description', 'map', 'points']) {
       await act(async () => selectSection(section))
-      expect(node('travel-details-quick-jumps-real').dataset.activeChip).toBe(section)
+      expect(node('travel-details-quick-jumps-real').dataset.primaryChip).toBe(section)
+      expect(node('travel-details-quick-jumps-real').dataset.currentChip).toBe(section)
     }
+    await act(async () => selectSection('gallery'))
+    expect(node('travel-details-quick-jumps-real').dataset.primaryChip).toBe('description')
+    expect(node('travel-details-quick-jumps-real').dataset.currentChip).toBeUndefined()
     expect(errors).toEqual([])
   } finally {
     await act(async () => root?.unmount())
