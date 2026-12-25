@@ -2,8 +2,7 @@ import fs from 'fs'
 import path from 'path'
 import zlib from 'zlib'
 import { createHash } from 'node:crypto'
-import { execFileSync } from 'node:child_process'
-import { makeTempDir, removeDir, runNodeCli } from './cli-test-utils'
+import { makeTempDir, removeDir, runNodeCli, runIsolatedGit } from './cli-test-utils'
 
 const { createReportContext, persistReport, readReport, validateReport, MAX_REPORT_BYTES, MAX_AGE_MS, MAX_REPORTS, HISTORICAL_REPORT_PINS, MAX_HISTORICAL_REPORT_PINS, roundedByteLimit, pruneReports, pruneReportsWithPinnedHistory } = require('../../scripts/lib/bundleBudgetReport')
 const root = process.cwd()
@@ -373,7 +372,11 @@ describe('immutable historical publication report retention', () => {
     const expected = [{
       name: 'bundle-budget-v1-bad917cc298ceb1019b3a5be75e549b8497bbc2a-20261223T004614894Z-e37f01b6222eb8ca.json',
       sha256: '51677db1dffe8f103d2b019f152cb1c8bc67013a3aadf7a7020c6e403cbc98b2',
-    }, ...revisions.flatMap(revision => fromReceipt(JSON.parse(execFileSync('git', ['show', `${revision}:${migrationPath}`], { cwd: root, encoding: 'utf8' }))))]
+    }, ...revisions.flatMap(revision => {
+      const result = runIsolatedGit(['show', `${revision}:${migrationPath}`], root)
+      expect(result.status).toBe(0)
+      return fromReceipt(JSON.parse(result.stdout))
+    })]
     expect(HISTORICAL_REPORT_PINS).toEqual(expected)
     expect(MAX_HISTORICAL_REPORT_PINS).toBe(9)
     expect(Object.isFrozen(HISTORICAL_REPORT_PINS)).toBe(true)
