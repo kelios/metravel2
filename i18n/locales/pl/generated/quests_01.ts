@@ -536,5 +536,6 @@ export const questsGenerated1 = {
   "components.quests.questWizardStepCard.softStart.wrong": "Nie całkiem. Zajrzyj do podpowiedzi — albo odkryj odpowiedź i idź dalej.",
   "components.quests.questWizardStepCard.softStart.wrongNoHint": "Nie całkiem. Spróbuj jeszcze raz — albo odkryj odpowiedź i idź dalej.",
   "components.quests.QuestWizard.answerRevealed": "Odpowiedź: {{value1}}",
+  "components.quests.QuestFinaleVideo.play": "Obejrzyj wideo",
   "screens.tabs.QuestCard.beFirst": "Bądź pierwszy",
 } as const

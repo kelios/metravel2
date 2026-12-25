@@ -536,5 +536,6 @@ export const questsGenerated1 = {
   "components.quests.questWizardStepCard.softStart.wrong": "Не зусім. Зазірніце ў падказку — або адкрыйце адказ і ідзіце далей.",
   "components.quests.questWizardStepCard.softStart.wrongNoHint": "Не зусім. Паспрабуйце яшчэ раз — або адкрыйце адказ і ідзіце далей.",
   "components.quests.QuestWizard.answerRevealed": "Адказ: {{value1}}",
+  "components.quests.QuestFinaleVideo.play": "Глядзець відэа",
   "screens.tabs.QuestCard.beFirst": "Будзьце першым",
 } as const

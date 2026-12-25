@@ -536,5 +536,6 @@ export const questsGenerated1 = {
   "components.quests.questWizardStepCard.softStart.wrong": "Not quite. Check the hint — or reveal the answer and move on.",
   "components.quests.questWizardStepCard.softStart.wrongNoHint": "Not quite. Try again — or reveal the answer and move on.",
   "components.quests.QuestWizard.answerRevealed": "Answer: {{value1}}",
+  "components.quests.QuestFinaleVideo.play": "Watch the video",
   "screens.tabs.QuestCard.beFirst": "Be the first",
 } as const

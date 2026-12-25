@@ -1,8 +1,11 @@
 import React, { lazy, memo, Suspense } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { AccessibilityInfo, Platform, Pressable, StyleSheet, View } from 'react-native'
+import Feather from '@expo/vector-icons/Feather'
 import type { VideoViewProps } from 'expo-video'
 
 import ImageCardMedia from '@/components/ui/ImageCardMedia'
+import { DESIGN_TOKENS } from '@/constants/designSystem'
+import { translate as i18nT } from '@/i18n'
 import type { NativeQuestVideoProps, QuestFinaleVideoProps } from './QuestFinaleVideo.types'
 
 export const NativeQuestVideoLazy = lazy(() =>
@@ -18,8 +21,41 @@ export const NativeQuestVideoLazy = lazy(() =>
       const [firstFrameRevision, setFirstFrameRevision] = React.useState<number | null>(null)
       const player = module.useVideoPlayer(uri, (p: any) => {
         p.loop = !!props.isLooping
-        if (props.shouldPlay) p.play()
+        // Ролик без звука, но автозапуск без `muted` остановил бы музыку игрока.
+        p.muted = true
       })
+      // Системный плеер iOS до запуска показывает кадр без кнопки «Пуск», и видео
+      // выглядит картинкой. До запуска и после конца показываем свою кнопку. На Android
+      // остановленный плеер сам держит панель с «Пуском», своя кнопка закрыла бы её.
+      const [phase, setPhase] = React.useState<{ revision: number; ended: boolean } | null>(null)
+      const ended = phase?.revision === sourceRevision && phase.ended
+      const showPlayButton = Platform.OS === 'ios' && (phase?.revision !== sourceRevision || ended)
+
+      const { shouldPlay } = props
+      React.useEffect(() => {
+        if (!player || !shouldPlay) return
+        let active = true
+        const start = (reduceMotion: boolean) => {
+          if (active && !reduceMotion) player.play()
+        }
+        AccessibilityInfo.isReduceMotionEnabled().then(start, () => start(false))
+        return () => { active = false }
+      }, [player, shouldPlay, sourceRevision])
+
+      React.useEffect(() => {
+        if (!player) return
+        const mark = (hasEnded: boolean) => {
+          if (sourceVisitRef.current.revision === sourceRevision) setPhase({ revision: sourceRevision, ended: hasEnded })
+        }
+        const playing = player.addListener('playingChange', (payload: { isPlaying: boolean }) => {
+          if (payload.isPlaying) mark(false)
+        })
+        const finished = player.addListener('playToEnd', () => mark(true))
+        return () => {
+          playing?.remove?.()
+          finished?.remove?.()
+        }
+      }, [player, sourceRevision])
 
       const { onError } = props
       React.useEffect(() => {
@@ -72,11 +108,42 @@ export const NativeQuestVideoLazy = lazy(() =>
               />
             </View>
           ) : null}
+          {showPlayButton ? (
+            <Pressable
+              onPress={() => (ended ? player.replay() : player.play())}
+              style={styles.playLayer}
+              accessibilityRole="button"
+              accessibilityLabel={i18nT('quests:components.quests.QuestFinaleVideo.play')}
+              testID="quest-video-play"
+            >
+              <View style={styles.playBadge}>
+                <Feather name="play" size={28} color={DESIGN_TOKENS.colors.textOnDark} />
+              </View>
+            </Pressable>
+          ) : null}
         </View>
       )
     }),
   }))
 )
+
+const styles = StyleSheet.create({
+  playLayer: {
+    ...StyleSheet.absoluteFill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  playBadge: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    // Треугольник визуально смещён влево.
+    paddingLeft: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: DESIGN_TOKENS.colors.mediaCaptionOverlay,
+  },
+})
 
 export default function QuestFinaleVideo({
   source,
@@ -94,7 +161,7 @@ export default function QuestFinaleVideo({
         usePoster={usePoster}
         style={StyleSheet.absoluteFill}
         useNativeControls
-        shouldPlay={false}
+        shouldPlay
         isLooping={false}
         onError={onNativeError}
         onPlayingChange={onPlayingChange}

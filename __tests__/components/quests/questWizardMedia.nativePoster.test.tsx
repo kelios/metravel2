@@ -1,16 +1,24 @@
 import React, { Suspense } from 'react'
-import { act, cleanup, render } from '@testing-library/react-native/pure'
-import { View } from 'react-native'
+import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react-native/pure'
+import { AccessibilityInfo, Platform, View } from 'react-native'
 
 const mockRemoveListener = jest.fn()
 const mockStatusListener = jest.fn()
 const mockListeners = new Map<string, (...args: unknown[]) => void>()
+const mockHandlers = new Map<string, Set<(...args: unknown[]) => void>>()
 const mockPlayer = {
   playing: false,
   loop: false,
+  muted: false,
   play: jest.fn(),
+  replay: jest.fn(),
   addListener: jest.fn((event: string, callback: (...args: unknown[]) => void) => {
-    mockListeners.set(event, callback)
+    const handlers = mockHandlers.get(event) ?? new Set()
+    handlers.add(callback)
+    mockHandlers.set(event, handlers)
+    // Все подписчики события, как у настоящего плеера; снимок — подписчики на момент чтения.
+    const subscribed = [...handlers]
+    mockListeners.set(event, (...args) => subscribed.forEach((handler) => handler(...args)))
     if (event === 'statusChange') mockStatusListener.mockImplementation(callback)
     return { remove: mockRemoveListener }
   }),
@@ -50,6 +58,7 @@ const video = (uri = 'https://cdn.example/finale.mp4', usePoster = true, onError
 afterEach(async () => {
   await cleanup()
   mockListeners.clear()
+  mockHandlers.clear()
   mockPlayer.playing = false
   jest.clearAllMocks()
 })
@@ -64,7 +73,7 @@ it('uses the actual SDK first-frame boundary, keeps player controls and resets p
   expect(firstVideo.props.nativeControls).toBe(true)
   expect(firstVideo.props.contentFit).toBe('contain')
   expect(mockPlayer.loop).toBe(true)
-  expect(mockPlayer.play).toHaveBeenCalled()
+  await waitFor(() => expect(mockPlayer.play).toHaveBeenCalled())
 
   await act(() => firstFrameRender())
   expect(screen.queryByTestId('quest-video-poster')).toBeNull()
@@ -105,7 +114,7 @@ it('seeds actual playing state, handles SDK pause/end, and removes all event sub
   await act(() => mockListeners.get('playToEnd')!())
   expect(changed).toHaveBeenLastCalledWith(false)
   await screen.unmount()
-  expect(mockRemoveListener).toHaveBeenCalledTimes(3)
+  expect(mockRemoveListener).toHaveBeenCalledTimes(5)
 })
 
 it('ignores playing/end/error events from previous source visits, including returning to the same URI', async () => {
@@ -162,7 +171,7 @@ it('web maps actual play, pause, ended and error events to caption state without
   expect(nativeError).not.toHaveBeenCalled()
 })
 
-it('native adapter retains the original source, controls, paused start and native error callback', async () => {
+it('native adapter retains the original source, controls and native error callback', async () => {
   const nativeError = jest.fn()
   const webError = jest.fn()
   const screen = await render(<View><QuestFinaleVideo source={{ uri: 'https://cdn.example/native-source.mp4' }}
@@ -175,8 +184,48 @@ it('native adapter retains the original source, controls, paused start and nativ
   expect(screen.getByTestId('quest-video-poster').props.source).toEqual({ uri: 'https://cdn.example/native-poster.webp' })
   expect(screen.getByTestId('sdk-video').props.nativeControls).toBe(true)
   expect(mockPlayer.loop).toBe(false)
-  expect(mockPlayer.play).not.toHaveBeenCalled()
+  await waitFor(() => expect(mockPlayer.play).toHaveBeenCalledTimes(1))
+  expect(mockPlayer.muted).toBe(true)
   await act(() => mockStatusListener({ status: 'error' }))
   expect(nativeError).toHaveBeenCalledTimes(1)
   expect(webError).not.toHaveBeenCalled()
+})
+
+it('до запуска и после конца показывает кнопку «Смотреть видео», во время показа убирает её', async () => {
+  const screen = await render(video())
+  await screen.findByTestId('quest-video-play')
+  expect(screen.getByLabelText('Смотреть видео')).toBeTruthy()
+
+  await act(() => mockListeners.get('playingChange')!({ isPlaying: true }))
+  expect(screen.queryByTestId('quest-video-play')).toBeNull()
+  await act(() => mockListeners.get('playingChange')!({ isPlaying: false }))
+  expect(screen.queryByTestId('quest-video-play')).toBeNull()
+
+  await act(() => mockListeners.get('playToEnd')!())
+  await fireEvent.press(screen.getByTestId('quest-video-play'))
+  expect(mockPlayer.replay).toHaveBeenCalledTimes(1)
+})
+
+it('при «Уменьшении движения» ждёт нажатия на кнопку', async () => {
+  // Once, без mockRestore: он стёр бы штатный мок AccessibilityInfo для следующих тестов.
+  const reduceMotion = jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValueOnce(true)
+  const screen = await render(video())
+  const button = await screen.findByTestId('quest-video-play')
+  await waitFor(() => expect(reduceMotion).toHaveBeenCalled())
+  await act(async () => { await Promise.resolve() })
+  expect(mockPlayer.play).not.toHaveBeenCalled()
+  await fireEvent.press(button)
+  expect(mockPlayer.play).toHaveBeenCalledTimes(1)
+})
+
+it('на Android запускает ролик сам и не закрывает системную панель своей кнопкой', async () => {
+  const os = jest.replaceProperty(Platform, 'OS', 'android')
+  try {
+    const screen = await render(video())
+    await screen.findByTestId('sdk-video')
+    await waitFor(() => expect(mockPlayer.play).toHaveBeenCalledTimes(1))
+    expect(screen.queryByTestId('quest-video-play')).toBeNull()
+    await act(() => mockListeners.get('playToEnd')!())
+    expect(screen.queryByTestId('quest-video-play')).toBeNull()
+  } finally { os.restore() }
 })
