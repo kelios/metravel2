@@ -19,7 +19,7 @@ Grok уже подхватывает `AGENTS.md`, `CLAUDE.md`, `.agents/skills/`
 | `.grok/rules/00-grok.md` | Always-on дельта: router, tool map, spawn types |
 | `.grok/skills/codex` | Symlink на `.codex/skills` — `$metravel-*` skills в slash/auto-invoke |
 | `.grok/agents/<name>.md` | `spawn_subagent` types; body — тонкая обёртка над `.claude/agents/<name>.md` |
-| `.grok/hooks/` | Два гейта борда через адаптер stdin: контракт карточки (`task-quality-gate`) и переход `review → testing` (`review-gate`). Занятость карточки (`task-claim`) и сжатие ответа борда (`board-compact`) в Grok не подключены: перед взятием карточки — `node .claude/hooks/task-claim.mjs show --task <id>` |
+| `.grok/hooks/` | Два гейта борда через адаптер stdin: контракт карточки (`task-quality-gate`) и переход `review → testing` (`review-gate`). Занятость карточки (`task-claim`) и сжатие ответа борда (`board-compact`) в Grok не подключены: перед взятием карточки — `node .claude/hooks/task-claim.mjs show --task <id>`. Канал агентов тоже без хука: в начале работы — `node scripts/agent-channel.js inbox --as <имя>` |
 | `.grok/config.toml` | Project MCP `metravel-task-board` |
 | `.grok/scripts/sync-agents.mjs` | Пересборка агентов после правки Claude-ролей |
 

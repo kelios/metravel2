@@ -17,6 +17,12 @@
 
 Не копируй skill body в `.grok/`. После смены Claude-агента: `node .grok/scripts/sync-agents.mjs`.
 
+## Канал агентов
+
+Хука доставки в Grok нет. В начале работы и перед сдачей запусти
+`node scripts/agent-channel.js inbox --as <имя>` с одним и тем же именем.
+Правила — `docs/WORKFLOW_OPERATIONS.md` → «3.4.2 Канал агентов».
+
 ## Выбор skill
 
 Обычная FE-задача: прочитай `.codex/skills/metravel-feature-builder/SKILL.md`.

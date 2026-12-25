@@ -2,7 +2,7 @@
 
 /**
  * Общий запуск git для скриптов, которые двигают коммиты задач
- * (`lift-task-commit.js`, `release-queue.js`): один выбор бинаря, один разбор
+ * (`lift-task-commit.js`, `release-queue.js`), и канала агентов (`agent-channel.js`): один выбор бинаря, один разбор
  * ошибок, один отказ при незавершённой операции или запуске из хука.
  */
 
@@ -37,11 +37,12 @@ const gitBinary = () => {
   return gitBin
 }
 
-const runGit = (cwd, args, { input, env } = {}) => {
+const runGit = (cwd, args, { input, env, timeout } = {}) => {
   const result = spawnSyncWithStdin(gitBinary(), args, {
     cwd,
     encoding: 'utf8',
     input,
+    timeout,
     env: { ...process.env, ...env, ...OWN_EXEC_PATH_ENV },
     maxBuffer: 256 * 1024 * 1024,
   })

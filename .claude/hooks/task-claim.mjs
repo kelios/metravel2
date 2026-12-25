@@ -178,6 +178,7 @@ function denyReason(taskId, claim) {
     'Что сделать вместо перехвата:',
     `1. \`ListAgents\` — найди сессию ${shortId(claim.session_id)} в списке.`,
     '2. `SendMessage` ей: что она держит по этой карточке, что уже применено наружу, кто доводит.',
+    '   Сессии нет в списке — `node scripts/agent-channel.js send --to all --message "…"`.',
     '3. Договорились, что карточка твоя — пусть та сессия её отпустит, либо сними claim вручную:',
     `   \`node .claude/hooks/task-claim.mjs release --task ${taskId}\``,
     '4. Не договорились — возьми другую карточку, эта занята.',

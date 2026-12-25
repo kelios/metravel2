@@ -68,6 +68,41 @@
             "statusMessage": "Сжатие ответа борда"
           }
         ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "root=$(git rev-parse --show-toplevel) && cd \"$root\" && AGENT_CHANNEL_RUNTIME=codex exec node .claude/hooks/agent-channel.mjs",
+            "timeout": 10,
+            "statusMessage": "Сообщения других агентов"
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "root=$(git rev-parse --show-toplevel) && cd \"$root\" && AGENT_CHANNEL_RUNTIME=codex exec node .claude/hooks/agent-channel.mjs",
+            "timeout": 10,
+            "statusMessage": "Сообщения других агентов"
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "root=$(git rev-parse --show-toplevel) && cd \"$root\" && AGENT_CHANNEL_RUNTIME=codex exec node .claude/hooks/agent-channel.mjs",
+            "timeout": 10,
+            "statusMessage": "Сообщения других агентов"
+          }
+        ]
       }
     ]
   }

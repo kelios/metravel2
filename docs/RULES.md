@@ -719,6 +719,8 @@ check and pass review, then hand the result over. Queue and guard:
 `scripts/release-queue.js`. The backend has the same roles and its own queue:
 `../metravel-backend/scripts/release_queue.py`, `docs/TASK_BOARD_WORKFLOW.md` → «Release session».
 The same release session serves both; the production mark below is shared.
+Reach it through the agent channel, `node scripts/agent-channel.js send --to <name>`:
+`SendMessage` does not see Codex sessions (`docs/WORKFLOW_OPERATIONS.md` → «3.4.2 Канал агентов»).
 
 **Task session**
 
