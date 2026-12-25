@@ -184,7 +184,7 @@ describe('article anchor offset (#4339)', () => {
     '[data-testid="travel-details-description"] :is(h2,h3,h4) span[id]'
 
   it('applies to any anchored heading in the description', () => {
-    expect(TRAVEL_FIRST_SCREEN_STYLES).toContain(`${targets}{scroll-margin-top:${F.anchorGapPx}px}`)
+    expect(TRAVEL_FIRST_SCREEN_STYLES).toContain(`${targets}{scroll-margin-top:max(${F.anchorGapPx}px,var(--article-reading-anchor-inset,0px))}`)
     expect(TRAVEL_FIRST_SCREEN_STYLES).not.toContain('[id^="travel-answer-"]')
   })
 
@@ -201,9 +201,11 @@ describe('article anchor offset (#4339)', () => {
 
   it('adds the sticky quick-jumps bar on mobile only', () => {
     const mobile = TRAVEL_FIRST_SCREEN_STYLES.split(`@media(max-width:${F.mobileMaxWidth}){`)[1].split('\n}\n')[0]
-    expect(mobile).toContain(`${targets}{scroll-margin-top:${F.anchorGapPx + F.quickJumpsStickyPx}px}`)
+    expect(mobile).toContain(`${targets}{scroll-margin-top:max(${F.anchorGapPx + F.quickJumpsStickyPx}px,var(--article-reading-anchor-inset,0px))}`)
     const desktop = TRAVEL_FIRST_SCREEN_STYLES.split(`@media(min-width:${F.desktopMinWidth}){`)[1]
+    expect(mobile).toContain('[data-testid="travel-details-scroll"]:has([data-travel-quick-jumps="true"]) [data-testid="article-reading-tools"]{--article-reading-tools-sticky-top:' + (F.quickJumpsStickyPx + 8) + 'px}')
     expect(desktop).not.toContain('scroll-margin-top')
+    expect(desktop).not.toContain('--article-reading-tools-sticky-top')
   })
 
   it('matches the height of the sticky bar style', () => {
