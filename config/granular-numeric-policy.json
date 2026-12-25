@@ -2,6 +2,6 @@
   "schema": "reviewed-stable-numeric-release-v1",
   "task": 5353,
   "mode": "stable",
-  "release_tree_sha256": "5d7d6b905787f2c0cdcfd26e0f5b97fe4b39ce69403c7b20d43527d4830d926b",
-  "reference_sha256": "fbc3d42b2d47f7a1fa1e21541d1c523c0902e0cf0d1bbb2671efc5c692d482e8"
+  "release_tree_sha256": "70038e1e0ae0c530e19e9d3fb620ae9b249f2c01506f7a2a466b0f89b3919863",
+  "reference_sha256": "cff89c7b5b301b154aceb61d28d615c44462508cd9930628f59b703655ea62f1"
 }
