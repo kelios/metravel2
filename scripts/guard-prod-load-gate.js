@@ -38,7 +38,6 @@ const EXEMPT = {
   // правке другой сессии — подключение к бюджету добавить вместе с её коммитом (#5229).
   'scripts/instagram/carousel_ef.py': 'фото одного поста и тайлы подложки, запуск руками; подключить после чужой незавершённой правки файла',
   'scripts/instagram/make-carousel.py': 'фото одного поста, запуск руками; подключить после чужой незавершённой правки файла',
-  'e2e/prod-probe/prodProbe.js': 'браузерная проба Playwright: правило сессий, одиночное чтение маркера релиза',
   'scripts/ai-assist/app.ts': VISITORS,
   'scripts/ai-assist/bench.ts': LOCAL,
   'scripts/ai-assist/feedback.ts': VISITORS,

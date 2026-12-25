@@ -40,6 +40,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/scripts/deploy-target.sh"
 # .env до конца цикла бы не дожил. Все временные пути объявлены глобально: trap
 # выполняется на верхнем уровне и `local`-переменные функций там не видны.
 EXPORT_LOG=''
+ARTIFACT_PREVIOUS_UMASK=''
 ENV_BACKUP=''
 ENV_BACKUP_PRESENT=0
 BUILD_SOURCE_SHA=''
@@ -260,6 +261,12 @@ resume_signals() {
   trap 'exit 129' HUP
 }
 
+restore_artifact_umask() {
+  [[ -n "$ARTIFACT_PREVIOUS_UMASK" ]] || return 0
+  umask "$ARTIFACT_PREVIOUS_UMASK"
+  ARTIFACT_PREVIOUS_UMASK=''
+}
+
 on_exit() {
   local status=$?
 
@@ -268,6 +275,7 @@ on_exit() {
   # restore_env_file, иначе бросил бы общий .env прод-копией — ENV_BACKUP к
   # этому моменту уже обнулён, и повторной попытки не будет.
   trap '' INT TERM HUP
+  restore_artifact_umask
   if [[ -n "$PUBLISH_UNCONFIRMED_SHA" ]]; then
     # Первым делом: сайт важнее уборки. Выход с неподтверждённым релизом
     # успехом не бывает, даже если возврат прошёл.
@@ -471,6 +479,12 @@ build_env() {
   apply_build_public_defaults "$ENV"
   node scripts/generate-home-responsive-css.js --check
   prepare_metro_cache
+  # The release is served by separate nginx and Django/SSR uids. Keep the
+  # caller's mask for private env/cache/log setup, but create the fresh
+  # exported artifact with standard read/traverse modes, even under a
+  # launchd wrapper using umask 077 for its logs.
+  ARTIFACT_PREVIOUS_UMASK="$(umask)"
+  umask 022
   # One environment for provenance and Expo: command-local minifier/runtime
   # overrides must be captured after the canonical public defaults above.
   local web_export_env=(
@@ -810,6 +824,9 @@ if [[ "$SSR_CODE_RELEASE" == "1" ]]; then
   # Preserve immutable publication hardlinks inside the fresh candidate.
   rsync -aH "dist/$ENV/" "$SSR_RELEASE_DIR/client/"
 fi
+# Publication evidence and the remaining deploy lifecycle retain the caller's
+# mask; temporary export/media logs and receipts keep their explicit modes.
+restore_artifact_umask
 
 if [[ -n "$MEDIA_CHECKS_PID" ]]; then
   stage "медиа-проверки прода (фон, ждём конца)"

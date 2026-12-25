@@ -7,12 +7,32 @@ import { makeTempDir, runCli } from './cli-test-utils'
 describe('SSR publication pre-transfer checkout gate', () => {
   let fixture: string
 
+  // The fake uploaded artifact models the 022 build contract, independently
+  // of a private runner umask. Only candidate paths get serving modes; fixture
+  // root, logs, fake credentials and the actual checkout keep their own modes.
+  function candidateDirectory(relative: string): string {
+    let directory = path.join(fixture, 'candidate')
+    for (const part of ['', ...relative.split('/').filter(Boolean)]) {
+      directory = path.join(directory, part)
+      fs.mkdirSync(directory, { recursive: true })
+      fs.chmodSync(directory, 0o755)
+    }
+    return directory
+  }
+
+  function candidateFile(relative: string, content: string): void {
+    const directory = candidateDirectory(path.dirname(relative))
+    const file = path.join(directory, path.basename(relative))
+    fs.writeFileSync(file, content)
+    fs.chmodSync(file, 0o644)
+  }
+
   beforeEach(() => {
     const parent = path.resolve('.codex-temp', 'ssr-publication-tests')
     fs.mkdirSync(parent, { recursive: true })
     fixture = makeTempDir('run-', { root: parent })
-    fs.mkdirSync(path.join(fixture, 'candidate', 'runtime'), { recursive: true })
-    fs.writeFileSync(path.join(fixture, 'candidate', '.ssr-build.json'), '{}')
+    candidateDirectory('runtime')
+    candidateFile('.ssr-build.json', '{}')
     fs.writeFileSync(path.join(fixture, 'ssh'), '#!/bin/sh\nprintf "%s\\n" "$*" >> "$SSR_TEST_CALLS"\nif [ "$SSR_TEST_CAPABILITY" = error ]; then exit 1; fi\nprintf "%s\\n" "$SSR_TEST_CAPABILITY"\n', { mode: 0o755 })
     fs.writeFileSync(path.join(fixture, 'rsync'), '#!/bin/sh\nprintf "rsync %s\\n" "$*" >> "$SSR_TEST_CALLS"\n', { mode: 0o755 })
   })
@@ -36,6 +56,29 @@ describe('SSR publication pre-transfer checkout gate', () => {
       expect(commands).toContain('web_ssr_release.py capability')
       expect(commands).not.toContain('rsync')
       expect(commands).not.toContain('preflight')
+    },
+  )
+
+  it.each(['.', 'runtime', 'runtime/renderer.js'])(
+    'refuses a private candidate path before any server contact: %s',
+    relative => {
+      const candidate = path.join(fixture, 'candidate')
+      candidateFile('runtime/renderer.js', 'renderer')
+      fs.chmodSync(path.join(candidate, relative), relative.endsWith('.js') ? 0o600 : 0o700)
+      const calls = path.join(fixture, 'calls.txt')
+      const result = runCli('bash', ['scripts/web-ssr-publication.sh', 'stage', 'a'.repeat(40), candidate], {
+        cwd: process.cwd(), env: {
+          ...process.env, PATH: `${fixture}${path.delimiter}${process.env.PATH}`,
+          DEPLOY_ENV_FILE: path.join(fixture, 'missing-env'),
+          PROD_SSH_USER: 'test', PROD_SSH_HOST: 'invalid.example', PROD_REMOTE_DIR: '/owned/repository',
+          SSR_TEST_CALLS: calls, SSR_TEST_CAPABILITY: '{"schema_version":1,"available":true,"enabled":true}',
+        },
+      })
+      expect(result.status).toBe(1)
+      expect(result.stderr).toContain('SSR candidate is not accessible to serving uids')
+      expect(fs.existsSync(calls)).toBe(false)
+      expect(fs.statSync(path.join(candidate, relative)).mode & 0o777)
+        .toBe(relative.endsWith('.js') ? 0o600 : 0o700)
     },
   )
 
@@ -94,10 +137,8 @@ describe('SSR publication pre-transfer checkout gate', () => {
   // the candidate in the one transfer the disk preflight sizes.
   it('carries the book pointer with the candidate and sizes the preflight by the whole candidate', () => {
     const calls = path.join(fixture, 'calls.txt')
-    fs.mkdirSync(path.join(fixture, 'candidate/client/travel-books'), { recursive: true })
-    fs.writeFileSync(path.join(fixture, 'candidate/client/travel-books/manifest.json'), '{}'.padEnd(8 * 1024, ' '))
-    fs.mkdirSync(path.join(fixture, 'candidate/client/_expo/static/js/web'), { recursive: true })
-    fs.writeFileSync(path.join(fixture, 'candidate/client/_expo/static/js/web/entry-a.js'), 'x'.repeat(4096))
+    candidateFile('client/travel-books/manifest.json', '{}'.padEnd(8 * 1024, ' '))
+    candidateFile('client/_expo/static/js/web/entry-a.js', 'x'.repeat(4096))
     const candidateKib = Number(runCli('du', ['-sk', path.join(fixture, 'candidate')]).stdout.split(/\s+/)[0])
     const result = runCli('bash', ['scripts/web-ssr-publication.sh', 'stage', 'b'.repeat(40), path.join(fixture, 'candidate')], {
       cwd: process.cwd(), env: {

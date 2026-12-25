@@ -51,6 +51,40 @@ function writeExecutable(filePath: string, lines: string[]): void {
   fs.chmodSync(filePath, 0o755)
 }
 
+describe('build-prod.sh public artifact permissions', () => {
+  it('uses 022 only from fresh export through client staging, restoring a private caller mask', () => {
+    const work = makeTempDir('build-prod-mode-')
+    try {
+      const source = readCanonicalDeploy()
+      const exportMask = region('  ARTIFACT_PREVIOUS_UMASK="$(umask)"', '  # One environment')
+      const restoreMask = 'restore_artifact_umask\n\n'
+      const restoreFunction = region('restore_artifact_umask() {', 'on_exit() {')
+      expect(region('on_exit() {', 'trap on_exit EXIT')).toContain('restore_artifact_umask')
+      expect(source.indexOf(exportMask)).toBeGreaterThan(source.indexOf('  apply_env "$ENV"'))
+      expect(source.indexOf(exportMask)).toBeLessThan(source.indexOf('node scripts/build-web-safe.js'))
+      expect(source.lastIndexOf(restoreMask)).toBeGreaterThan(source.indexOf('rsync -aH "dist/$ENV/"'))
+      expect(source.lastIndexOf(restoreMask)).toBeLessThan(source.indexOf('if [[ "$DEPLOY" == "1" ]]; then\n  stage "выкат: заливка'))
+      const result = runCli('bash', ['-c', [
+        'set -Eeuo pipefail', 'umask 077', restoreFunction, 'touch private-before',
+        exportMask, 'mkdir artifact', 'touch artifact/client.js',
+        restoreMask, 'touch private-after',
+      ].join('\n')], { cwd: work })
+      expect(result.status).toBe(0)
+      const mode = (name: string) => fs.statSync(path.join(work, name)).mode & 0o777
+      expect(mode('private-before')).toBe(0o600)
+      expect(mode('artifact')).toBe(0o755)
+      expect(mode('artifact/client.js')).toBe(0o644)
+      expect(mode('private-after')).toBe(0o600)
+      const failed = runCli('bash', ['-c', [
+        'set -Eeuo pipefail', 'umask 077', restoreFunction,
+        "trap 'restore_artifact_umask; touch private-cleanup' EXIT", exportMask, 'exit 7',
+      ].join('\n')], { cwd: work })
+      expect(failed.status).toBe(7)
+      expect(mode('private-cleanup')).toBe(0o600)
+    } finally { removeDir(work) }
+  })
+})
+
 describe('build-prod.sh dependency install (#3210)', () => {
   let work: string
   let calls: string

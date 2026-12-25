@@ -12,6 +12,10 @@
 // Сессия кэшируется в ignored `.codex-temp/prod-probe/` и переиспользуется, пока
 // cookie `authToken` жива: повторный вход только при протухшей сессии.
 
+// APIRequestContext и buildSource проходят через общий Node-транспорт;
+// нативные запросы браузера пока остаются отдельным шагом #5278.
+require('../../scripts/lib/prodLoadGate')
+
 const fs = require('node:fs')
 const path = require('node:path')
 const { chromium, request } = require('playwright')

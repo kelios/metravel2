@@ -11,8 +11,9 @@ const MAX_REPORTS = 20
 const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000
 const REPORT_NAME = /^bundle-budget-v1-[0-9a-f]{40}-\d{8}T\d{9}Z-[0-9a-f]{16}\.json$/
 // The initial stable wrapper and independently reviewed v1/v2/v3/v4
-// migration receipts verify their exact original loose reports on later
-// canonical releases. Preserve those nine descriptors, not every report from
+// migration receipts and reviewed actual b65 publication-loss proof verify
+// their exact original loose reports on later canonical releases. Preserve
+// these ten descriptors, not every report from
 // the same source. The archived copies and publication graphs are still
 // independently verified; retention never authorizes or recreates evidence.
 // Never admit a prefix-wide, user-configurable, or merely same-source pin.
@@ -49,8 +50,12 @@ Object.freeze({
 Object.freeze({
   name: 'bundle-budget-v1-bf2a629dc94bd49bde9b23cef9ef826d215d667b-20261225T000151859Z-7f7d48e0f2549d95.json',
   sha256: '3c34a280b4c9d69e4df63b1213fd4c8ae9c7e05506e2807b5baf62032e095975',
+}), // reviewedNumericPublishedLoss.ACTUAL: original actual publication report
+Object.freeze({
+  name: 'bundle-budget-v1-b65ae846c982b3138c9616951dbb6a8d8c7e1ddc-20261224T222839576Z-c819894ec580a62f.json',
+  sha256: '9458357786080cd16325f94ae1d6ca694a4d9d8ae92dd5013e7850830ee60d94',
 })])
-const MAX_HISTORICAL_REPORT_PINS = 9
+const MAX_HISTORICAL_REPORT_PINS = 10
 
 const hash = (value) => crypto.createHash('sha256').update(value).digest('hex')
 const record = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -211,7 +216,7 @@ function readReport(file) {
   return validateReport(JSON.parse(fs.readFileSync(file, 'utf8')))
 }
 
-// The fixture seam admits at most the nine reviewed historical pins.
+// The fixture seam admits at most the ten reviewed historical pins.
 // Production calls pruneReports below with the immutable reviewed descriptors;
 // no environment, artifact directory, or caller can elect additional pins.
 function pruneReportsWithPinnedHistory(directory, now, pins) {

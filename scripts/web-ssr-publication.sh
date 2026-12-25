@@ -140,6 +140,7 @@ case "$action" in
   stage)
     candidate="${3:?SSR candidate directory required}"
     [[ -d "$candidate/runtime" && -f "$candidate/.ssr-build.json" ]] || { echo 'Incomplete SSR candidate' >&2; exit 1; }
+    node "$SCRIPT_DIR/guard-ssr-artifact-modes.js" "$candidate"
     # An uncommon Node/rsync PATH collision is pinned in the build shell.
     # Its Bash hash doesn't reach this child, so honor the validated handoff.
     if [[ -n "${METRAVEL_BUILD_RSYNC:-}" ]]; then
