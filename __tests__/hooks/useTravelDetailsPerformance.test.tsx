@@ -74,6 +74,22 @@ describe('useTravelDetailsPerformance', () => {
     expect(initPerformanceMonitoring).toHaveBeenCalled()
   })
 
+  it('does not initialize the idle observer after unmount or on native', async () => {
+    const web = await renderHook(() => useTravelDetailsPerformance({
+      travel: undefined, isMobile: false, isLoading: false,
+    }))
+    await web.unmount()
+    await act(async () => { jest.advanceTimersByTime(1000); await Promise.resolve() })
+    expect(initPerformanceMonitoring).not.toHaveBeenCalled()
+
+    Platform.OS = 'ios'
+    await renderHook(() => useTravelDetailsPerformance({
+      travel: undefined, isMobile: false, isLoading: false,
+    }))
+    await act(async () => { jest.advanceTimersByTime(2000); await Promise.resolve() })
+    expect(initPerformanceMonitoring).not.toHaveBeenCalled()
+  })
+
   it('keeps performance helpers out of the early happy-path window', async () => {
     await renderHook(() =>
       useTravelDetailsPerformance({

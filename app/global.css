@@ -1939,6 +1939,42 @@ html[data-season] [data-header-logo-travel] {
   [data-in-trip-reserve]{--in-trip-chrome:148px;--in-trip-summary:22px;--in-trip-link:76px;--in-trip-tasks:60px;--in-trip-print:24px}
 }
 
+/* Plain-text quest catalog filter choices use the native button's text node. */
+.quest-catalog-filter-chip {
+  appearance: none;
+  box-sizing: border-box;
+  border: 0;
+  margin: 0;
+  flex: 0 0 auto;
+  /* Match React Native Web Text's System font stack and start alignment. */
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  line-height: normal;
+  text-align: start;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .quest-catalog-filter-chip:hover { transform: scale(1.05); }
+}
+.quest-catalog-filter-chip:active:not([aria-pressed="true"]) { transform: scale(0.98); }
+.quest-catalog-filter-chip:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+/* Direct text has no descendant for the existing mobile chip wrap rule.
+   At narrow or magnified layouts, allow wrapping only when space requires it. */
+@media (max-width: 767px) {
+  .quest-catalog-filter-chip {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-overflow: clip;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .quest-catalog-filter-chip { transition: none; }
+  .quest-catalog-filter-chip:hover, .quest-catalog-filter-chip:active:not([aria-pressed="true"]) { transform: none; }
+}
+
 /* generated:home-responsive:start */
 [data-home-runtime-layout]{--home-gap-hero:28px;--home-gap-weekends:36px;--home-gap-sections:40px;--home-gap-faq:48px;--home-gap-final:24px;--home-height-weekends:520px;--home-height-feed:500px;--home-height-faq:748px;--home-height-games:610px;--home-scroll-end:calc(max(96px, var(--mt-consent-h, 0px)) + 8px - calc(var(--mt-dock-h, 0px) + 0px))}
 [data-home-runtime-layout] [style*="var(--home-gap-faq)"]{min-height:var(--home-height-faq)!important}

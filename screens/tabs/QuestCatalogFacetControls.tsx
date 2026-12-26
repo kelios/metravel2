@@ -1,6 +1,6 @@
 import React from 'react';
 import { Platform, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
-import Chip from '@/components/ui/Chip';
+import QuestFilterChip from './QuestFilterChip';
 import EdgeFadeScrollRow from '@/components/ui/EdgeFadeScrollRow';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { formatInteger, translate as t } from '@/i18n';
@@ -32,10 +32,10 @@ export default function QuestCatalogFacetControls({ facets, onChange, counts, pe
     ];
     const chips = (
         <>
-            <Chip label={labels[0]} selected={facets.dog}
+            <QuestFilterChip label={labels[0]} selected={facets.dog}
                 testID="quest-facet-dog" onPress={() => onChange((state) => ({ ...state, dog: !state.dog }))} />
             {QUEST_WALK_MINUTE_LIMITS.map((limit, index) => (
-                <Chip key={limit} label={labels[index + 1]} selected={facets.walkMinutes === limit}
+                <QuestFilterChip key={limit} label={labels[index + 1]} selected={facets.walkMinutes === limit}
                     testID={`quest-facet-walk-${limit}`}
                     onPress={() => onChange((state) => ({ ...state, walkMinutes: state.walkMinutes === limit ? null : limit }))} />
             ))}

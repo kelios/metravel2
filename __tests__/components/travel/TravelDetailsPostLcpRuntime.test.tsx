@@ -173,6 +173,32 @@ describe('TravelDetailsPostLcpRuntime', () => {
     expect(await screen.findByTestId('travel-sticky-actions')).toBeTruthy()
   })
 
+  it('does not activate the mobile section sheet for the unmeasured web width', async () => {
+    const view = (width: number) => (
+      <TravelDetailsDeferredScrollProvider
+        value={{ activeSection: 'map', contentHeight: 1200, scrollY: {} as any, viewportHeight: 800 }}
+      >
+        <TravelDetailsScrollRuntime
+          travel={{ id: 1, name: 'Demo', slug: 'demo', gallery: [] } as any}
+          isMobile={width < 768}
+          screenWidth={width}
+          sectionLinks={[{ key: 'map', label: 'Карта', icon: 'map' } as any]}
+          onNavigate={jest.fn()}
+          criticalChromeReady={true}
+          scrollToComments={jest.fn()}
+        />
+      </TravelDetailsDeferredScrollProvider>
+    )
+    const { rerender } = await render(view(0))
+    expect(screen.queryByTestId('travel-sections-sheet-wrapper')).toBeNull()
+    await rerender(view(1440))
+    expect(screen.queryByTestId('travel-sections-sheet-wrapper')).toBeNull()
+    await rerender(view(390))
+    expect(await screen.findByTestId('travel-sections-sheet-wrapper')).toBeTruthy()
+    await rerender(view(1440))
+    expect(screen.queryByTestId('travel-sections-sheet-wrapper')).toBeNull()
+  })
+
   // #2118: на native хром окна (прогресс, бар действий) живёт вне ScrollView —
   // слой `viewport`; в потоке статьи остаётся только лист разделов (`scroll`).
   it.each([

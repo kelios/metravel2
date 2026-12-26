@@ -71,7 +71,10 @@ function TravelDetailsScrollRuntime({
     criticalChromeReady,
     viewportHeight,
   })
-  const showSectionsSheet = showScrollLayer && shouldShowTravelSectionsSheet({
+  // The hydration-safe web width is zero until this consumer knows its viewport.
+  // Loading the mobile-only picker then needlessly requests its chunk on desktop.
+  // Keep the native path unchanged and let a real narrow width mount the picker.
+  const showSectionsSheet = showScrollLayer && (Platform.OS !== 'web' || screenWidth > 0) && shouldShowTravelSectionsSheet({
     criticalChromeReady,
     screenWidth,
     sectionLinks,

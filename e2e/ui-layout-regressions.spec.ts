@@ -344,12 +344,46 @@ test.describe('@perf UI layout regression guards (overlap/cutoff/viewport)', () 
       await expect(panel).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 0, 0)');
       await expectFullyInViewport(close, page, { label: 'menu close button', margin: 2 });
 
-      // At least one nav item should be present and in viewport.
-      const menuNavAnyVisible = page.getByTestId('footer-more-item-travelsby');
-      if (await menuNavAnyVisible.isVisible().catch(() => false)) {
-        await expectFullyInViewport(menuNavAnyVisible, page, { label: 'menu nav item', margin: 2 });
-        await expectTopmostAtCenter(page, menuNavAnyVisible, 'menu nav item');
+      // The More sheet is a bounded vertical ScrollView: the first actual nav
+      // link must be visible and clickable immediately, while later catalog
+      // links may legitimately start below its fold. Playwright isVisible()
+      // alone also returns true for elements clipped by a scroll container.
+      const menuList = panel.getByTestId('footer-more-list');
+      const firstMenuNav = menuList.locator('a[href][data-testid^="footer-more-item-"]').first();
+      await expect(firstMenuNav).toBeVisible({ timeout: 10_000 });
+      await expectFullyInViewport(firstMenuNav, page, { label: 'first menu nav item', margin: 2 });
+      await expectTopmostAtCenter(page, firstMenuNav, 'first menu nav item');
+
+      const menuNav = menuList.getByTestId('footer-more-item-travelsby');
+      await expect(menuNav).toBeVisible({ timeout: 10_000 });
+      const [beforeList, beforeNav, beforeScroll, beforeDocumentScroll] = await Promise.all([
+        menuList.boundingBox(),
+        menuNav.boundingBox(),
+        menuList.evaluate(element => element.scrollTop),
+        page.evaluate(() => ({ x: window.scrollX, y: window.scrollY })),
+      ]);
+      expect(beforeList, 'menu list must have a layout box').not.toBeNull();
+      expect(beforeNav, 'menu nav item must have a layout box').not.toBeNull();
+      await menuNav.scrollIntoViewIfNeeded();
+      await expectFullyInViewport(menuNav, page, { label: 'menu nav item', margin: 2 });
+      await expectTopmostAtCenter(page, menuNav, 'menu nav item');
+      const [afterList, afterNav, afterScroll, afterDocumentScroll] = await Promise.all([
+        menuList.boundingBox(),
+        menuNav.boundingBox(),
+        menuList.evaluate(element => element.scrollTop),
+        page.evaluate(() => ({ x: window.scrollX, y: window.scrollY })),
+      ]);
+      expect(afterList, 'scrolled menu list must have a layout box').not.toBeNull();
+      expect(afterNav, 'scrolled menu nav item must have a layout box').not.toBeNull();
+      if (beforeList && beforeNav && afterList && afterNav) {
+        expect(afterNav.y, 'menu nav item must be within the scrolled list (top)').toBeGreaterThanOrEqual(afterList.y - 2);
+        expect(afterNav.y + afterNav.height, 'menu nav item must be within the scrolled list (bottom)').toBeLessThanOrEqual(afterList.y + afterList.height + 2);
+        if (beforeNav.y < beforeList.y - 2 || beforeNav.y + beforeNav.height > beforeList.y + beforeList.height + 2) {
+          expect(afterScroll, 'reaching a clipped nav item must scroll the menu list').not.toBe(beforeScroll);
+        }
       }
+      expect(afterDocumentScroll, 'menu list scrolling must not scroll the page').toEqual(beforeDocumentScroll);
+      await expectNoHorizontalScroll(page);
 
       // When menu is open, it must be topmost (not behind content).
       await expectTopmostAtCenter(page, close, 'menu close button');
