@@ -218,8 +218,8 @@ function TravelWizardStepBasic({
           title={stepMeta?.title ?? i18nT('travel:components.travel.TravelWizardStepBasic.default.title')}
           subtitle={stepMeta?.subtitle ?? i18nT('travel:components.travel.TravelWizardStepBasic.default.subtitle')}
           progressPercent={progressPercent}
-          errorCount={validation.errors.length}
-          warningCount={validation.warnings.length}
+          errorCount={(hasEditedForm || hasSubmitAttemptErrors) ? validation.errors.length : 0}
+          warningCount={(hasEditedForm || hasSubmitAttemptErrors) ? validation.warnings.length : 0}
           autosaveBadge={autosaveBadge}
           isSaveInFlight={isSaveInFlight}
           onPrimary={onGoNext}

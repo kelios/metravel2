@@ -26,7 +26,7 @@ function dispatchTouch(node: HTMLElement, type: string, touches: TouchPoint[]) {
   node.dispatchEvent(event)
 }
 
-function createHarness() {
+function createHarness(isMobile = true) {
   const viewportNode = document.createElement('div')
   const wrapperNode = document.createElement('div')
   document.body.appendChild(wrapperNode)
@@ -45,7 +45,7 @@ function createHarness() {
       viewportRef: { current: viewportNode },
       wrapperRef: { current: wrapperNode },
       imagesLen: 3,
-      isMobile: true,
+      isMobile,
       maxIndex: 2,
       indexRef,
       containerWRef,
@@ -216,6 +216,69 @@ describe('useSliderPointerDrag — raw touch path vs implicit pointer capture', 
       ([offset, withTransition, duration]) => offset === 0 && withTransition === true && duration === 200,
     )
     expect(snapBack).toBeTruthy()
+
+    await act(async () => {
+      await tree!.unmount()
+    })
+  })
+
+  it('fires onSlideTap for a desktop mouse click without movement (#5471)', async () => {
+    const { Harness, viewportNode, scrollTo, onSlideTap, indexRef } = createHarness(false)
+    indexRef.current = 1
+
+    let tree: RenderResult
+    await act(async () => {
+      tree = await renderTree(<Harness />)
+    })
+
+    const firePointer = (type: string, props: Record<string, unknown>) => {
+      const event = new Event(type, { bubbles: true, cancelable: true }) as any
+      Object.assign(event, props)
+      viewportNode.dispatchEvent(event)
+    }
+
+    await act(async () => {
+      firePointer('pointerdown', { pointerType: 'mouse', pointerId: 3, button: 0, clientX: 180, clientY: 90 })
+      firePointer('pointermove', { pointerType: 'mouse', pointerId: 3, clientX: 182, clientY: 91 })
+      firePointer('pointerup', { pointerType: 'mouse', pointerId: 3, button: 0, clientX: 182, clientY: 91 })
+    })
+
+    expect(onSlideTap).toHaveBeenCalledTimes(1)
+    expect(onSlideTap).toHaveBeenCalledWith(1)
+    expect(scrollTo).not.toHaveBeenCalled()
+
+    await act(async () => {
+      await tree!.unmount()
+    })
+  })
+
+  it('does NOT fire onSlideTap for a desktop mouse drag or pointercancel (#5471)', async () => {
+    const { Harness, viewportNode, scrollTo, onSlideTap } = createHarness(false)
+
+    let tree: RenderResult
+    await act(async () => {
+      tree = await renderTree(<Harness />)
+    })
+
+    const firePointer = (type: string, props: Record<string, unknown>) => {
+      const event = new Event(type, { bubbles: true, cancelable: true }) as any
+      Object.assign(event, props)
+      viewportNode.dispatchEvent(event)
+    }
+
+    await act(async () => {
+      firePointer('pointerdown', { pointerType: 'mouse', pointerId: 4, button: 0, clientX: 290, clientY: 100 })
+      firePointer('pointermove', { pointerType: 'mouse', pointerId: 4, clientX: 210, clientY: 100 })
+      firePointer('pointerup', { pointerType: 'mouse', pointerId: 4, button: 0, clientX: 210, clientY: 100 })
+    })
+    expect(scrollTo).toHaveBeenCalled()
+    expect(onSlideTap).not.toHaveBeenCalled()
+
+    await act(async () => {
+      firePointer('pointerdown', { pointerType: 'mouse', pointerId: 5, button: 0, clientX: 180, clientY: 90 })
+      firePointer('pointercancel', { pointerType: 'mouse', pointerId: 5, clientX: 180, clientY: 90 })
+    })
+    expect(onSlideTap).not.toHaveBeenCalled()
 
     await act(async () => {
       await tree!.unmount()

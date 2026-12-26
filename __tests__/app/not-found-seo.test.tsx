@@ -25,6 +25,11 @@ jest.mock('@/components/seo/LazyInstantSEO', () => ({
   },
 }))
 
+jest.mock('@/components/layout/CustomHeader', () => ({
+  __esModule: true,
+  default: () => require('react').createElement(require('react-native').Text, { testID: 'site-header' }, 'header'),
+}))
+
 import NotFoundScreen from '@/app/[...missing]'
 import { UNKNOWN_CITY_HYDRATION_STASH } from '@/utils/unknownCityNotFoundHydration'
 
@@ -50,6 +55,12 @@ describe('not-found SEO guard', () => {
     expect(mockReplace).toHaveBeenCalledTimes(1)
     expect(mockReplace).toHaveBeenCalledWith('/quests/no-such-city-x')
     expect((window as unknown as Record<string, unknown>)[UNKNOWN_CITY_HYDRATION_STASH]).toBeUndefined()
+  })
+
+  it('renders the site header on the shared 404 (#5453)', async () => {
+    const screen = await render(<NotFoundScreen />)
+    expect(screen.getByTestId('site-header')).toBeTruthy()
+    expect(screen.getByTestId('static-not-found')).toBeTruthy()
   })
 
   it('marks the catch-all missing route as noindex', async () => {

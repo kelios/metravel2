@@ -69,9 +69,8 @@ export interface UseSliderPointerDragOptions {
   dismissSwipeHint: () => void;
   enablePrefetch: () => void;
   /**
-   * Fired when a touch gesture ends without ever resolving an axis or moving
-   * past the axis threshold — i.e. a tap on the slide, as opposed to a drag.
-   * Receives the current slide index.
+   * Fired when a tap ends without a drag: touch that never resolved an axis,
+   * or a mouse/pen click without movement. Receives the current slide index.
    */
   onSlideTap?: (index: number) => void;
   /** Fired synchronously before the first user-driven gallery interaction. */
@@ -276,9 +275,23 @@ export function useSliderPointerDrag(options: UseSliderPointerDragOptions): void
         maxIndex,
       });
       const draggedHorizontally = drag.axis === 'x' && drag.hasMoved;
+      // Mouse sets axis 'x' on pointerdown, so a click is a small pointer travel,
+      // not "axis == null" like the touch tap path (#5471). A 1px jitter must
+      // still open the lightbox.
+      const pointerTravel = Math.hypot(
+        (event?.clientX ?? drag.lastX) - drag.startX,
+        (event?.clientY ?? drag.startY) - drag.startY,
+      );
+      const wasTap =
+        (drag.pointerType === 'mouse' || drag.pointerType === 'pen') &&
+        pointerTravel <= 10 &&
+        event?.type === 'pointerup';
 
       resetDrag();
-      if (draggedHorizontally) {
+      if (wasTap) {
+        applyOffsetTracked(snapOffsetForIndex(indexRef.current), true, 200);
+        onSlideTap?.(indexRef.current);
+      } else if (draggedHorizontally) {
         scrollTo(targetIndex, true);
       } else {
         applyOffsetTracked(snapOffsetForIndex(indexRef.current), true, 200);

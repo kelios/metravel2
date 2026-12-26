@@ -178,7 +178,7 @@ export default function TravelHeroInteractiveSlider({
     </View>
     {gridOpen && <Suspense fallback={null}><PhotoIndexGrid images={galleryImages} currentIndex={currentIndex}
       onClose={()=>setGridOpen(false)} onSelect={index=>{selectFrame(index,true);setGridOpen(false)}}/></Suspense>}
-    {/* Паритет с устройством: fullscreen-просмотр по тапу на фото (mobile web). */}
+    {/* Fullscreen-просмотр по клику на активное фото галереи. */}
     <FullscreenGallery
       visible={fullscreenVisible}
       photoLinks={fullscreenRows.map(row=>row.link)}

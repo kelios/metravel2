@@ -193,6 +193,13 @@ const buildAccountEntries = ({
   entries.push(...buildAccountRoleEntries({ isSuperuser }))
 
   entries.push({
+    key: 'settings',
+    title: i18nT('navigationStatic:breadcrumb.settings'),
+    icon: 'settings',
+    target: { kind: 'route', path: '/settings' },
+  })
+
+  entries.push({
     key: 'logout',
     title: i18nT('navigation:components.layout.AccountMenu.vyhod_fc2f589e'),
     icon: 'log-out',

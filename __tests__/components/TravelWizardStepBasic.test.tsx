@@ -45,6 +45,7 @@ jest.mock('@/components/travel/TravelWizardHeader', () => (props: any) => {
             <Text>{props.title}</Text>
             <Text>{props.subtitle} • {props.progressPercent}% готово</Text>
             {props.autosaveBadge ? <Text>{props.autosaveBadge}</Text> : null}
+            <Text>{`header-errors:${props.errorCount ?? 0}`}</Text>
             {props.canGoBack ? (
                 <Pressable onPress={props.onBack} testID="travel-wizard-back">
                     <Text>Назад</Text>
@@ -565,6 +566,21 @@ describe('TravelWizardStepBasic (Шаг 1)', () => {
 
             expect(queryByText('collapsible-errors:2')).toBeNull();
             expect(queryByText('errors:2')).toBeNull();
+        });
+
+        it('не показывает счётчик ошибок в шапке пустой формы до правки и submit (#5455)', async () => {
+            const { getByText } = await render(<TravelWizardStepBasic {...defaultProps} />);
+            expect(getByText('header-errors:0')).toBeTruthy();
+        });
+
+        it('показывает счётчик ошибок в шапке после submit-attempt', async () => {
+            const { getByText } = await render(
+                <TravelWizardStepBasic
+                    {...defaultProps}
+                    stepErrors={['Название путешествия обязательно для заполнения']}
+                />
+            );
+            expect(getByText('header-errors:2')).toBeTruthy();
         });
     });
 

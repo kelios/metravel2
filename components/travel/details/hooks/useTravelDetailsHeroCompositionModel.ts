@@ -39,13 +39,10 @@ export function useTravelDetailsHeroCompositionModel({
 
   const handleImagePress = useCallback(
     (index: number) => {
-      // Паритет с устройством: на mobile web тап по фото открывает fullscreen,
-      // как на Android/iOS. Desktop web остаётся без fullscreen (стрелки/клавиатура).
-      if (Platform.OS === 'web' && !isMobile) return
       setFullscreenIndex(index)
       setFullscreenVisible(true)
     },
-    [isMobile]
+    []
   )
 
   const handleCloseFullscreen = useCallback(() => {
