@@ -110,7 +110,7 @@ function questGaps(bundle) {
  * `--dry-run` (скилл `metravel-quest-finale`, шаги 4–6); при живом видео — только
  * постер, чтобы не перезаписать видео на проде.
  */
-function finaleStep(questId, mapped, videoMissing) {
+function finaleStep(questId, mapped, videoMissing, hasScene) {
   const only = `--quest-id=${questId}`
   if (!mapped) {
     return 'видео: квеста нет в QUESTS (scripts/generate-quest-finale-videos.js) — добавить запись, finaleId сверкой текста (скилл metravel-quest-finale)'
@@ -121,6 +121,9 @@ function finaleStep(questId, mapped, videoMissing) {
       : `постер: FFMPEG_PATH=ffmpeg node scripts/generate-quest-finale-videos.js --posters-existing ${only}, затем node scripts/upload-quest-finales.js --dry-run --posters-only ${only}`
   }
   const upload = videoMissing ? only : `--posters-only ${only}`
+  if (hasScene) {
+    return `видео: finaleId ${mapped.finaleId} в QUESTS, живой финал — python3 scripts/quest-living-finale.py render assets/quests/${mapped.dir}, затем node scripts/upload-quest-finales.js --dry-run ${upload}`
+  }
   return `видео: finaleId ${mapped.finaleId} в QUESTS — FFMPEG_PATH=ffmpeg node scripts/generate-quest-finale-videos.js ${only}, затем node scripts/upload-quest-finales.js --dry-run ${upload}`
 }
 
@@ -142,10 +145,10 @@ function nextSteps(questId, gaps, ctx) {
   if (gaps.includes('finale_text')) {
     steps.push('финал: текста нет — он создаётся миграцией квеста; без него видео не привязать')
   } else if (gaps.includes('finale_video') || gaps.includes('finale_poster')) {
-    steps.push(finaleStep(questId, mapped, gaps.includes('finale_video')))
+    steps.push(finaleStep(questId, mapped, gaps.includes('finale_video'), Boolean(dir && ctx.fileExists(dir, 'scene.json'))))
   }
   // Постер старого квеста режется из его видео, не из обложки — порядок к нему не относится.
-  const finaleFromCover = !(mapped && mapped.existingVideo)
+  const finaleFromCover = !(mapped && mapped.existingVideo) && !(dir && ctx.fileExists(dir, 'scene.json'))
   if (finaleFromCover && gaps.includes('cover') && (gaps.includes('finale_video') || gaps.includes('finale_poster'))) {
     steps.push('порядок: сначала обложка — видео финала собирается из неё')
   }

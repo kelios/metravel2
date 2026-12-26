@@ -29,11 +29,12 @@ const complete = (questId: string, id = 1) => ({
 })
 
 const ctx = buildContext({
-  finaleQuests: [{ questId: 'mapped-quest', dir: 'mappedQuest', finaleId: 77 }],
+  finaleQuests: [{ questId: 'mapped-quest', dir: 'mappedQuest', finaleId: 77 }, { questId: 'living-quest', dir: 'livingQuest', finaleId: 78 }],
   existingVideoQuests: [{ questId: 'old-quest', dir: 'oldDir', finaleId: 3 }],
-  assetDirs: ['mappedQuest', 'withCover', 'withPrompt'],
+  assetDirs: ['mappedQuest', 'livingQuest', 'withCover', 'withPrompt'],
   hasFile: (dir: string, name: string) =>
-    (dir === 'withCover' && name === 'cover.png') || (dir === 'withPrompt' && name === 'PROMPT.md'),
+    (dir === 'withCover' && name === 'cover.png') || (dir === 'withPrompt' && name === 'PROMPT.md') ||
+    (dir === 'livingQuest' && name === 'scene.json'),
 })
 
 /** Каталог из одной страницы + бандлы по quest_id. */
@@ -90,6 +91,14 @@ describe('nextSteps — подсказка ведёт к команде', () => 
   it('видео есть, нет только постера — заливка --posters-only, видео на проде не трогается', () => {
     const [step] = nextSteps('mapped-quest', ['finale_poster'], ctx)
     expect(step).toContain('upload-quest-finales.js --dry-run --posters-only --quest-id=mapped-quest')
+  })
+
+  it('живой финал со scene.json: сборщик поз, а не генератор наплыва', () => {
+    const steps = nextSteps('living-quest', ['cover', 'finale_video'], ctx).join('\n')
+    expect(steps).toContain('quest-living-finale.py render assets/quests/livingQuest')
+    expect(steps).toContain('--dry-run --quest-id=living-quest')
+    expect(steps).not.toContain('generate-quest-finale-videos.js --quest-id')
+    expect(steps).not.toContain('видео финала собирается из неё')
   })
 
   it('старый квест с готовым видео: постер через --posters-existing, в QUESTS не добавлять', () => {

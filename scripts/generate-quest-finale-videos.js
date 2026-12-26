@@ -14,6 +14,7 @@
  *   FFMPEG_PATH=... node scripts/generate-quest-finale-videos.js [--quest-id=...] [--posters-existing]
  *
  * Выход: assets/quests/<dir>/finale.mp4 + poster.jpg (каталог в .gitignore).
+ * Квест с scene.json пропускается: его живой финал собирает scripts/quest-living-finale.py.
  * --posters-existing: для старых квестов из EXISTING_VIDEO_QUESTS извлекает постер из прод-видео.
  */
 
@@ -484,6 +485,8 @@ const QUESTS = [
     { questId: 'galle-fort-rooster-watch', dir: 'galleFortRoosterWatch', finaleId: 442 },
     { questId: 'sousse-medina-ribat', dir: 'sousseMedinaRibat', finaleId: 443 },
     { questId: 'buenos-aires-lost-tower', dir: 'buenosAiresLostTower', finaleId: 444 },
+    // Живой финал (scene.json): генератор его пропускает, запись нужна загрузчику.
+    { questId: 'rauschen-nymph-larch-park', dir: 'rauschenNymphLarchPark', finaleId: 403 },
 ];
 
 // Старые квесты с готовым видео — нужен только постер (кадр из видео)
@@ -595,6 +598,10 @@ async function main() {
     for (const q of QUESTS) {
         if (ONLY_QUEST_ID && q.questId !== ONLY_QUEST_ID) continue;
         const dir = path.join(ASSETS_DIR, q.dir);
+        if (fs.existsSync(path.join(dir, 'scene.json'))) {
+            console.log(`⏭️  ${q.questId}: живой финал (scene.json), собирается scripts/quest-living-finale.py`);
+            continue;
+        }
         fs.mkdirSync(dir, { recursive: true });
         let coverPath = path.join(dir, 'cover.png');
         if (!fs.existsSync(coverPath)) {

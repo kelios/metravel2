@@ -11,6 +11,8 @@
 import fs from 'fs'
 import path from 'path'
 
+import { runNodeCli } from './cli-test-utils'
+
 const { QUESTS, EXISTING_VIDEO_QUESTS, buildFinaleVideoFilter, DURATION, FPS } = require('@/scripts/generate-quest-finale-videos')
 const { buildAiFinaleFilter, FREEZE } = require('@/scripts/postprocess-quest-ai-video')
 
@@ -61,6 +63,15 @@ describe('финальное видео квеста без вшитого те�
 
   it.each([NaN, Infinity, 0, 4.5, 30.01])('rejects an invalid AI duration %s before encoding', (duration) => {
     expect(() => buildAiFinaleFilter(duration)).toThrow('Invalid AI finale duration')
+  })
+
+  it('генератор наплыва не перезаписывает живой финал со scene.json', () => {
+    const run = runNodeCli(
+      [path.resolve(__dirname, '../../scripts/generate-quest-finale-videos.js'), '--quest-id=rauschen-nymph-larch-park'],
+      { FFMPEG_PATH: '/nonexistent/ffmpeg' },
+    )
+    expect(run.stdout).toContain('rauschen-nymph-larch-park: живой финал')
+    expect(run.status).toBe(0)
   })
 
   it('маппинг финалов не несёт подписи для кадра', () => {
