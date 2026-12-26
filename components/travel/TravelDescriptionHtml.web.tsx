@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 
 import type { TravelDescriptionHtmlProps } from './TravelDescriptionHtml.types';
 import {
@@ -9,6 +9,7 @@ import {
 import { useThemedColors } from '@/hooks/useTheme';
 import { inertMarkup } from '@/utils/inertHtml';
 import { releaseDeferredRichTextImages } from '@/utils/richTextDeferredImages';
+import { bindArticleFragmentNavigation, scrollToArticleFragment } from './stableContent/fragmentReturn';
 
 export type { TravelDescriptionHtmlProps } from './TravelDescriptionHtml.types';
 
@@ -20,6 +21,10 @@ export default function TravelDescriptionHtml({ html, sourceKey, fullWidth, lang
   const className = fullWidth
     ? `${WEB_RICH_TEXT_CLASS} ${WEB_RICH_TEXT_FULL_WIDTH_CLASS}`
     : WEB_RICH_TEXT_CLASS;
+
+  // Author links are already visible in this island while the heavy renderer
+  // is still deferred. Record their departure before native fragment navigation.
+  useLayoutEffect(() => bindArticleFragmentNavigation(() => islandRef.current, scrollToArticleFragment, true), []);
 
   // #3316: в документе адреса возвращает оболочка (richTextDeferredImagesShell.ts);
   // остров, смонтированный клиентом, возвращает их сам.

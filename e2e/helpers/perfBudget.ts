@@ -421,9 +421,10 @@ export function createNetworkTracker(page: any, options: NetworkTrackerOptions =
  * скорость десктопа и показывал 53 мс там, где прод отдавал 1116/517 мс.
  *
  * Значения — mobile-профиль Lighthouse (devtools throttling): CPU ×4, Slow-4G.
- * Стенд гейта (`scripts/serve-web-build.js`) отдаёт `.js/.css/.html` gzip'ом,
- * поэтому занижать троттлинг «под несжатый dist» не нужно — байты на проводе
- * того же порядка, что на проде.
+ * Стенд гейта (`scripts/serve-web-build.js`) согласует кодирование с браузером,
+ * как production nginx: проверенные Brotli-копии JS/CSS, динамический Brotli
+ * или gzip. Для статики бюджет получает точный Content-Length выбранного
+ * кодирования, а не размер исходного файла в dist.
  */
 export const MOBILE_THROTTLE_PROFILE = {
   cpuRate: 4,

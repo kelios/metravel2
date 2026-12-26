@@ -1,7 +1,7 @@
 import React from 'react';
 import { render, fireEvent } from '@testing-library/react-native';
 import ErrorDisplay from '@/components/ui/ErrorDisplay';
-import { Platform } from 'react-native';
+import { PixelRatio, Platform, StyleSheet } from 'react-native';
 import { openExternalUrl } from '@/utils/externalLinks';
 import { restoreWindowStubs, stubWindowProperty } from '../helpers/windowStubs';
 
@@ -17,53 +17,6 @@ jest.mock('@expo/vector-icons', () => ({
     const React = require('react');
     const { View } = require('react-native');
     return React.createElement(View, { testID: `feather-${name}`, ...props });
-  },
-}));
-
-// Mock canonical Button so this suite doesn't depend on the design-token internals
-// of ui/Button; keeps label/icon/onPress observable for the assertions below.
-jest.mock('@/components/ui/Button', () => ({
-  __esModule: true,
-  default: ({ label, icon, onPress, accessibilityLabel, testID }: any) => {
-    const React = require('react');
-    const { Pressable, Text } = require('react-native');
-    return React.createElement(
-      Pressable,
-      { onPress, accessibilityRole: 'button', accessibilityLabel, testID },
-      icon ?? null,
-      React.createElement(Text, null, label),
-    );
-  },
-}));
-
-// Mock design system
-jest.mock('@/constants/designSystem', () => ({
-  DESIGN_TOKENS: {
-    colors: {
-      primary: '#6b8e7f',
-      warning: '#f59e0b',
-      info: '#3b82f6',
-      danger: '#ef4444',
-      warningLight: '#fef3c7',
-      infoLight: '#dbeafe',
-      dangerLight: '#fee2e2',
-      text: '#1f2937',
-      textMuted: '#6b7280',
-      textOnPrimary: '#ffffff',
-      mutedBackground: '#f3f4f6',
-    },
-    shadows: {
-      card: '0 2px 8px rgba(0,0,0,0.08)',
-    },
-    shadowsNative: {
-      medium: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.2,
-        shadowRadius: 4,
-        elevation: 2,
-      },
-    },
   },
 }));
 
@@ -142,6 +95,52 @@ describe('ErrorDisplay', () => {
     );
 
     expect(getByTestId('feather-info')).toBeTruthy();
+  });
+
+  it('uses the shared row for the full labels and a compact optional dismiss action', async () => {
+    const { getByTestId, getByRole, queryByText } = await render(
+      <ErrorDisplay message="Error" onRetry={jest.fn()} onDismiss={jest.fn()} />,
+    );
+    expect(StyleSheet.flatten(getByTestId('error-display-actions').props.style)).toMatchObject({
+      flexDirection: 'row', flexWrap: 'wrap', alignItems: 'stretch',
+    });
+    for (const name of ['Попробовать снова', 'Связаться с поддержкой']) {
+      const button = getByRole('button', { name });
+      expect(StyleSheet.flatten(button.props.style)).toMatchObject({ flexGrow: 1, flexShrink: 1 });
+    }
+    const dismiss = getByRole('button', { name: 'Закрыть уведомление об ошибке' });
+    expect(StyleSheet.flatten(dismiss.props.style)).toMatchObject({ flexGrow: 0, flexShrink: 0 });
+    expect(queryByText('Закрыть уведомление об ошибке')).toBeNull();
+  });
+
+  it('keeps the normal-font native pair within the card content width at 320 dp', async () => {
+    const scale = jest.spyOn(PixelRatio, 'getFontScale').mockReturnValue(1);
+    try {
+      const { getByRole } = await render(<ErrorDisplay message="Error" onRetry={jest.fn()} />);
+      const retry = StyleSheet.flatten(getByRole('button', { name: 'Попробовать снова' }).props.style);
+      const support = StyleSheet.flatten(getByRole('button', { name: 'Связаться с поддержкой' }).props.style);
+      // 16dp margins and 16dp padding on each side, with the shared 8dp gap.
+      expect(Math.max(retry.minWidth, retry.flexBasis) + Math.max(support.minWidth, support.flexBasis) + 8)
+        .toBeLessThanOrEqual(320 - 2 * (16 + 16));
+    } finally {
+      scale.mockRestore();
+    }
+  });
+
+  it('does not render a stray actions row when all actions are absent', async () => {
+    const { queryByTestId } = await render(<ErrorDisplay message="Error" showContact={false} />);
+    expect(queryByTestId('error-display-actions')).toBeNull();
+  });
+
+  it('retains the network-specific warning, retry caption and accessible action', async () => {
+    const onRetry = jest.fn();
+    const { getByTestId, getByText, getByRole } = await render(
+      <ErrorDisplay message="network request failed" onRetry={onRetry} />,
+    );
+    expect(getByTestId('feather-wifi-off')).toBeTruthy();
+    expect(getByText('Повторить')).toBeTruthy();
+    await fireEvent.press(getByRole('button', { name: 'Повторить попытку подключения' }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
   });
 
   it('should call onRetry when retry button is pressed', async () => {

@@ -59,7 +59,7 @@ export type GameActivity = {
   title: string
   summary: string
   contentLocale: string
-  /** Explicit API metadata language for neutral coloring; null means undeclared/unsupported. */
+  /** Explicit API metadata language for coloring; null means undeclared/unsupported. */
   coloringMetadataLocale?: string | null
   availableLocales: string[]
   languageNeutral: boolean
@@ -248,7 +248,7 @@ export function parseGameActivityCard(value: unknown): GameActivity | null {
     title,
     summary: text(dto.summary),
     contentLocale,
-    ...(dto.kind === 'coloring' && dto.language_neutral === true ? { coloringMetadataLocale: locale(dto.content_locale) } : {}),
+    ...(dto.kind === 'coloring' ? { coloringMetadataLocale: locale(dto.content_locale) } : {}),
     availableLocales: availableLocales.length > 0 ? availableLocales : [contentLocale],
     languageNeutral: dto.language_neutral === true,
     audience: knownList(GAME_AUDIENCES, dto.audience),

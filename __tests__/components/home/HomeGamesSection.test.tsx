@@ -100,7 +100,7 @@ describe('HomeGamesSection (#4283)', () => {
       mockCatalog = { data: manifestGames, isPending: false, isError: false }
       await render(<HomeGamesSection />)
       const title = gameActivityTitle(activity('raskraska-belarus-polsha')).text
-      expect(screen.getByRole('button', { name: `Скачать PDF · А4: ${title}` })).toBeTruthy()
+      expect(screen.getByRole('button', { name: `Скачать PDF · А4: ${title} · ${i18n.t('gamesStatic:homeColoringPdfLanguage', { language: getLocaleDisplayName('ru') })}` })).toBeTruthy()
     } finally {
       os.restore()
     }
@@ -145,42 +145,61 @@ describe('HomeGamesSection (#4283)', () => {
 })
 
 
-const neutralColoring = (locale: unknown, pdfLocale: unknown, title = 'Мирский замок') => {
+const coloring = (locale: unknown, pdfLocale: unknown, title = 'Мирский замок', languageNeutral = true) => {
   const parsed = parseGameActivityCard({
-    slug: 'mir-coloring', kind: 'coloring', edition: 1, title,
-    language_neutral: true, content_locale: locale, print_locale: pdfLocale,
+    slug: 'raskraska-mir-courtyard-well-6-10', kind: 'coloring', edition: 3, title,
+    language_neutral: languageNeutral, content_locale: locale, print_locale: pdfLocale,
     print_url: 'https://metravel.by/travel-games-media/r1/mir.pdf', age_min: 6, age_max: 10,
   })
-  if (!parsed) throw new Error('invalid neutral-coloring fixture')
+  if (!parsed) throw new Error('invalid coloring fixture')
   return parsed
 }
 
-describe('home neutral coloring metadata (#4632)', () => {
+describe('home truthful coloring metadata (#4632)', () => {
   afterEach(async () => { await i18n.changeLanguage('ru') })
   it.each(['ru', 'be', 'uk', 'pl', 'en'] as const)('uses localized numeric age and honest independent title/PDF language in %s', async locale => {
     await i18n.changeLanguage(locale)
-    const raw = neutralColoring('ru', 'pl')
+    const raw = coloring('ru', 'pl')
     const view = homeColoringPresentation(raw, locale)!
     expect(view.title).toEqual({ text: raw.title, lang: 'ru' })
     expect(view.note).toContain('6–10')
     expect(view.note).toContain(getLocaleDisplayName('pl'))
     if (locale !== 'ru') expect(view.note).toContain(getLocaleDisplayName('ru'))
-    const translated = neutralColoring(locale, 'pl', 'Verified localized title')
+    const translated = coloring(locale, 'pl', 'Verified localized title')
     expect(homeColoringPresentation(translated, locale)?.title).toEqual({ text: 'Verified localized title', lang: locale })
     expect(translated.printUrl).toBe(raw.printUrl)
-    const unknown = neutralColoring(undefined, 'fr')
+    const unknown = coloring(undefined, 'fr')
     expect(unknown.contentLocale).toBe('ru') // legacy fallback must not become metadata evidence
     expect(homeColoringPresentation(unknown, locale)?.title.lang).toBeUndefined()
     expect(homeColoringPresentation(unknown, locale)?.pdfContext).toBe(
       [i18n.t('gamesStatic:homeColoringMetadataUnknown'), i18n.t('gamesStatic:homeColoringPdfUnknown')].join(' · '),
     )
-    expect(homeColoringPresentation({ ...raw, languageNeutral: false }, locale)).toBeUndefined()
+    // Actual public receipt: the selected Mir PDF is explicitly Russian and
+    // NON-neutral. This local fixture models those exact flags, not PDF bytes.
+    const realShape = coloring('ru', 'ru', 'Мирский замок: колодец во дворе', false)
+    const actual = homeColoringPresentation(realShape, locale)!
+    expect(realShape.languageNeutral).toBe(false)
+    expect(realShape.printUrl).toBe(raw.printUrl)
+    expect(actual.title).toEqual({ text: realShape.title, lang: 'ru' })
+    expect(actual.note).toContain('6–10')
+    expect(actual.pdfContext).toContain(i18n.t('gamesStatic:homeColoringPdfLanguage', { language: getLocaleDisplayName('ru') }))
+    if (locale !== 'ru') expect(actual.pdfContext).toContain(i18n.t('gamesStatic:homeColoringMetadataLanguage', { language: getLocaleDisplayName('ru') }))
+    const missing = coloring(undefined, undefined, 'Unknown provenance', false)
+    expect(missing.contentLocale).toBe('ru') // parsing fallback is not proof
+    expect(missing.coloringMetadataLocale).toBeNull()
+    expect(homeColoringPresentation(missing, locale)?.title.lang).toBeUndefined()
+    expect(homeColoringPresentation(missing, locale)?.pdfContext).toBe(
+      [i18n.t('gamesStatic:homeColoringMetadataUnknown'), i18n.t('gamesStatic:homeColoringPdfUnknown')].join(' · '),
+    )
+    expect(homeColoringPresentation({ ...raw, kind: 'quiz' }, locale)).toBeUndefined()
+    expect(homeColoringPresentation({ ...raw, printUrl: null }, locale)).toBeUndefined()
   })
-  it('renders actual home fallback and PDF action in English with unchanged title and real age', async () => {
+  it.each([true, false])('renders home fallback and PDF action in English with unchanged title and age (neutral=%s)', async languageNeutral => {
     const os = jest.replaceProperty(Platform, 'OS', 'web')
     try {
       await i18n.changeLanguage('en')
-      mockCatalog = { data: [neutralColoring('ru', 'ru')], isPending: false, isError: false }
+      const item = coloring('ru', 'ru', 'Мирский замок', languageNeutral)
+      mockCatalog = { data: [item], isPending: false, isError: false }
       await render(<HomeGamesSection />)
       expect(screen.getByText('Мирский замок')).toBeTruthy()
       expect(screen.getByText(/Ages 6–10.*Title language:.*PDF language:/)).toBeTruthy()

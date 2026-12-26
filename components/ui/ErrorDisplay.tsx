@@ -1,7 +1,8 @@
 import { useMemo } from 'react';
-import { View, Text, StyleSheet, Pressable, Platform } from 'react-native';
+import { View, Text, StyleSheet, Platform } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import Button from '@/components/ui/Button';
+import ButtonGroup from '@/components/ui/ButtonGroup';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { useThemedColors } from '@/hooks/useTheme';
 import { openExternalUrl } from '@/utils/externalLinks';
@@ -79,6 +80,7 @@ export default function ErrorDisplay({
     container: {
       borderRadius: 12,
       padding: 16,
+      paddingHorizontal: 12,
       margin: 16,
       ...Platform.select({
         web: {
@@ -129,25 +131,6 @@ export default function ErrorDisplay({
       color: colors.textMuted,
       fontFamily: Platform.select({ web: 'monospace', default: undefined }),
     },
-    actions: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      justifyContent: 'center',
-      gap: 8,
-      alignItems: 'center',
-    },
-    dismissButton: {
-      padding: 8,
-      minWidth: 44,
-      minHeight: 44,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    // Наведение мыши — состояние `hovered` у Pressable: ключ-псевдокласс в пропах или
-    // стиле react-native-web до CSS не доводит (#2036).
-    dismissButtonHovered: {
-      opacity: 0.7,
-    },
   }), [colors]);
 
   return (
@@ -172,8 +155,8 @@ export default function ErrorDisplay({
           )}
         </View>
 
-        {/* Действия */}
-        <View style={styles.actions}>
+        {/* Подписи без дублирующих иконок помещаются в общий ряд на узком экране. */}
+        <ButtonGroup align="center" testID="error-display-actions">
           {onRetry && (
             <Button
               variant="primary"
@@ -181,7 +164,6 @@ export default function ErrorDisplay({
               onPress={onRetry}
               label={isNetworkError ? i18nT('errors:components.ui.ErrorDisplay.povtorit_8f1eacea') : i18nT('errors:components.ui.ErrorDisplay.poprobovat_snova_ec1a8f2c')}
               accessibilityLabel={isNetworkError ? i18nT('errors:components.ui.ErrorDisplay.povtorit_popytku_podklyucheniya_12e00eec') : i18nT('errors:components.ui.ErrorDisplay.poprobovat_snova_ec1a8f2c')}
-              icon={<Feather name={isNetworkError ? 'wifi' : 'refresh-cw'} size={16} color={colors.textOnPrimary} />}
             />
           )}
 
@@ -194,21 +176,19 @@ export default function ErrorDisplay({
               }}
               label={i18nT('errors:components.ui.ErrorDisplay.svyazatsya_s_podderzhkoy_55a4272f')}
               accessibilityLabel={i18nT('errors:components.ui.ErrorDisplay.svyazatsya_s_podderzhkoy_55a4272f')}
-              icon={<Feather name="mail" size={16} color={colors.primary} />}
             />
           )}
 
           {onDismiss && (
-            <Pressable
-              style={({ hovered }) => [styles.dismissButton, hovered && styles.dismissButtonHovered]}
+            <Button
+              variant="ghost"
+              iconOnly
               onPress={onDismiss}
-              accessibilityRole="button"
-              accessibilityLabel={i18nT('errors:components.ui.ErrorDisplay.zakryt_uvedomlenie_ob_oshibke_42c95b34')}
-            >
-              <Feather name="x" size={20} color={colors.textMuted} />
-            </Pressable>
+              label={i18nT('errors:components.ui.ErrorDisplay.zakryt_uvedomlenie_ob_oshibke_42c95b34')}
+              icon={<Feather name="x" size={20} color={colors.textMuted} />}
+            />
           )}
-        </View>
+        </ButtonGroup>
       </View>
     </View>
   );

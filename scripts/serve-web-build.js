@@ -6,6 +6,7 @@ const fs = require('fs')
 const path = require('path')
 const zlib = require('zlib')
 const { URL } = require('url')
+const { compressStaticAssets, verifyStaticAssets } = require('./precompress-static-assets')
 
 const buildDir = process.env.E2E_BUILD_DIR
   ? path.resolve(process.env.E2E_BUILD_DIR)
@@ -29,10 +30,14 @@ const contentTypes = {
   '.woff': 'font/woff',
   '.woff2': 'font/woff2',
   '.ttf': 'font/ttf',
+  '.otf': 'font/otf',
+  '.xml': 'application/xml; charset=utf-8',
+  '.txt': 'text/plain; charset=utf-8',
   '.map': 'application/json; charset=utf-8',
 }
 
-const compressibleExts = new Set(['.html', '.js', '.css', '.json', '.svg', '.map'])
+const compressibleExts = new Set(['.html', '.js', '.css', '.json', '.svg', '.map', '.ttf', '.woff', '.woff2', '.xml', '.txt'])
+const staticRoot = path.join(buildDir, '_expo', 'static')
 
 const DYNAMIC_SEGMENT_REGEX = /^\[[^/]+\]$/
 
@@ -162,25 +167,86 @@ function applyDynamicReplacements(html, replacements) {
   return next
 }
 
-function sendCompressed(req, res, contentType, data, fileExt) {
-  res.setHeader('Content-Type', contentType)
-  const ext = fileExt || ''
-  const acceptEncoding = (req.headers['accept-encoding'] || '')
-  if (compressibleExts.has(ext) && acceptEncoding.includes('gzip')) {
-    zlib.gzip(data, (err, compressed) => {
-      if (err) {
-        res.setHeader('Content-Length', data.length)
-        res.end(data)
-        return
-      }
-      res.setHeader('Content-Encoding', 'gzip')
-      res.setHeader('Content-Length', compressed.length)
-      res.end(compressed)
-    })
-    return
+// Production nginx negotiates Brotli (verified static q11 JS/CSS copies,
+// dynamic q6) or gzip q6. Match that transport without changing source bytes
+// or counting streaming responses as zero-length in the transfer tracker.
+function selectEncoding(header, compressible, mayGzip) {
+  const qualities = new Map()
+  for (const token of (header || '').split(',')) {
+    const [encoding, ...parameters] = token.trim().toLowerCase().split(';')
+    if (!encoding) continue
+    let quality = 1
+    for (const parameter of parameters) {
+      const match = /^q\s*=\s*(0(?:\.\d{0,3})?|1(?:\.0{0,3})?)$/.exec(parameter.trim())
+      if (!match) { quality = 0; break }
+      quality = Number(match[1])
+    }
+    qualities.set(encoding, Math.max(qualities.get(encoding) ?? 0, quality))
   }
-  res.setHeader('Content-Length', data.length)
-  res.end(data)
+  const compressedQuality = (name) => qualities.get(name) ?? qualities.get('*') ?? 0
+  const identityQuality = qualities.get('identity') ?? (qualities.get('*') === 0 ? 0 : 1)
+  const candidates = [
+    ['br', compressible ? compressedQuality('br') : 0],
+    ['gzip', mayGzip ? compressedQuality('gzip') : 0],
+    ['identity', identityQuality],
+  ]
+  // An implicit identity is the fallback rather than a preference over an
+  // explicitly acceptable compressed format. An explicit quality is respected.
+  if (!qualities.has('identity') && identityQuality > 0 && candidates.some(([name, q]) => name !== 'identity' && q > 0)) {
+    candidates[2][1] = 0
+  }
+  return candidates.sort((a, b) => b[1] - a[1]).find(([, q]) => q > 0)?.[0] ?? null
+}
+
+function sendCompressed(req, res, contentType, data, fileExt, sourcePath) {
+  res.setHeader('Content-Type', contentType)
+  const compressible = compressibleExts.has(fileExt)
+  const encoding = selectEncoding(req.headers['accept-encoding'], compressible, compressible && data.length >= 256)
+  res.setHeader('Vary', 'Accept-Encoding')
+  const send = (payload, coding) => {
+    if (coding !== 'identity') res.setHeader('Content-Encoding', coding)
+    res.setHeader('Content-Length', payload.length)
+    res.end(req.method === 'HEAD' ? undefined : payload)
+  }
+  const failure = () => {
+    res.statusCode = 500
+    const payload = Buffer.from('Unable to encode static response')
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8')
+    send(payload, 'identity')
+  }
+  if (!encoding) {
+    res.statusCode = 406
+    return send(Buffer.alloc(0), 'identity')
+  }
+  if (encoding === 'identity') return send(data, encoding)
+  if (encoding === 'gzip') {
+    return zlib.gzip(data, { level: 6 }, (err, payload) => err ? failure() : send(payload, encoding))
+  }
+  const dynamicBrotli = () => zlib.brotliCompress(data, {
+    params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 6, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: data.length },
+  }, (err, payload) => err ? failure() : send(payload, encoding))
+  const relative = sourcePath && path.relative(staticRoot, sourcePath)
+  const isStaticCopy = relative && !relative.startsWith('..' + path.sep) && relative !== '..' &&
+    !path.isAbsolute(relative) && /\.(?:js|css)$/.test(relative)
+  if (!isStaticCopy) return dynamicBrotli()
+  // Static copies were verified using the exact production compressor before
+  // listening. Also recheck the selected copy against the bytes read for this
+  // response: a concurrently replaced/orphaned copy must not serve stale JS.
+  fs.readFile(sourcePath + '.br', (err, payload) => {
+    if (err) return err.code === 'ENOENT' ? dynamicBrotli() : failure()
+    zlib.brotliDecompress(payload, (decodeErr, decoded) => {
+      if (decodeErr || !decoded.equals(data)) return failure()
+      send(payload, encoding)
+    })
+  })
+}
+
+async function prepareStaticDelivery() {
+  if (!fs.existsSync(staticRoot)) return
+  await compressStaticAssets(buildDir)
+  const verified = await verifyStaticAssets(buildDir)
+  if (verified.problems.length) throw new Error(`Static Brotli verification failed: ${verified.problems.join('; ')}`)
+  console.log(`[web build] verified ${verified.copies} production-format Brotli static copies`)
 }
 
 // Fail-closed, как и `scripts/e2e-target-safety.js`: не выведенный таргет — это
@@ -524,6 +590,11 @@ const server = http.createServer((req, res) => {
     const url = new URL(req.url || '/', `http://${host}:${port}`)
     let pathname = decodeURIComponent(url.pathname)
     if (pathname.endsWith('/')) pathname += 'index.html'
+    if (pathname.toLowerCase().endsWith('.br')) {
+      res.statusCode = 404
+      res.end('Not found')
+      return
+    }
 
     const resolvedPath = path.join(buildDir, pathname)
 
@@ -577,7 +648,7 @@ const server = http.createServer((req, res) => {
 
       const ext = path.extname(resolvedPath).toLowerCase()
       const contentType = contentTypes[ext] || 'application/octet-stream'
-      sendCompressed(req, res, contentType, data, ext)
+      sendCompressed(req, res, contentType, data, ext, resolvedPath)
     })
   } catch {
     res.statusCode = 500
@@ -602,11 +673,14 @@ if (require.main === module) {
     process.exit(1)
   })
 
-  server.listen(port, host, () => {
+  prepareStaticDelivery().then(() => server.listen(port, host, () => {
     console.log(`✅ Web build server running at http://${host}:${port}`)
     // Таргет прокси печатается всегда: молчаливый сервер — это как раз тот
     // случай, когда весь набор уходит не на тот API и никто этого не видит.
     console.log(`   API proxy → ${apiProxyTarget}`)
+  })).catch((error) => {
+    console.error('❌ Static delivery preparation failed:', error.message)
+    process.exit(1)
   })
 
   process.on('SIGINT', shutdown)
@@ -630,4 +704,6 @@ module.exports = {
   getHtmlFallbackCandidates,
   isExpectedProxyTransportFailure,
   resolveApiProxyTarget,
+  prepareStaticDelivery,
+  server,
 }

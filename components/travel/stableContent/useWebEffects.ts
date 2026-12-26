@@ -13,7 +13,7 @@ import { sampleDominantColor } from '@/utils/mediaPlaceholderIndex'
 import { readViewportSize } from '@/utils/viewportMetrics'
 import { isWeservImageUrl, unwrapWeservImageUrl } from '@/utils/weservImageUrl'
 
-import { measureFragmentDeparture, pushFragmentEntry, readFragmentReturn, restoreFragmentDeparture, sameFragmentReturn, type FragmentReturn } from './fragmentReturn'
+import { bindArticleFragmentNavigation, hasArticleFragmentReturnReceipt, scrollToInitialArticleFragment } from './fragmentReturn'
 import { WEB_RICH_TEXT_CLASS, WEB_RICH_TEXT_STYLES_ID } from './webStyles'
 // #3262: `data-yt` приходит из разметки статьи — в адрес плеера только id ролика.
 import { YOUTUBE_FACADE_VIDEO_ID_RE } from './youtubeFacadeId'
@@ -232,94 +232,13 @@ export function useStableContentWebEffects({
         return
       }
 
-      const anchor = target.closest?.(`.${WEB_RICH_TEXT_CLASS} a[href^="#"]`) as HTMLAnchorElement | null
-      if (!anchor) return
-      if (!rootRef.current?.contains(anchor)) return
-      const href = anchor.getAttribute('href') || ''
-      if (!href.startsWith('#')) return
-      const departure = measureFragmentDeparture(rootRef.current, anchor)
-      const didScroll = scrollToHashTarget(href)
-      if (didScroll) {
-        e.preventDefault?.()
-        try {
-          pushFragmentEntry(href, departure)
-        } catch {
-          window.location.hash = href
-        }
-        cancelReturn()
-        arrival = undefined
-        left = { href: window.location.href, entry: undefined }
-      }
     }
 
-    // #4448: pushState above fires neither event, so this runs only on history
-    // traversal. Back lands on the clicked link, Forward on its target. An entry
-    // reached from the address it was left for reopens where it was left, as the
-    // browser restores a page scroll, even when another entry shares that address.
-    type Entry = { href: string; entry: FragmentReturn | undefined }
-    let left: Entry = { href: window.location.href, entry: readFragmentReturn() }
-    let arrival: { current: Entry; previous: Entry; handled: boolean } | undefined
-    let retry: number | undefined
-    const cancelReturn = () => {
-      if (retry !== undefined) window.clearTimeout(retry)
-      retry = undefined
-    }
-    const readerEvents = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const
-    const restore = (root: HTMLElement, current: Entry, saved: FragmentReturn) => {
-      // WebKit can restore its own inner-scroll position after history events.
-      // Recheck the exact clicked link for a short window, never after user input,
-      // another entry, a replaced body, or effect cleanup.
-      if (!restoreFragmentDeparture(root, saved)) return
-      const deadline = Date.now() + 900
-      const attempt = () => {
-        retry = undefined
-        if (Date.now() >= deadline || window.location.href !== current.href
-          || !sameFragmentReturn(readFragmentReturn(), saved) || rootRef.current !== root || !root.isConnected) return
-        if (!restoreFragmentDeparture(root, saved)) return
-        retry = window.setTimeout(attempt, 70)
-      }
-      retry = window.setTimeout(attempt, 70)
-    }
-    const followTraversal = (from: string) => {
-      const current: Entry = { href: window.location.href, entry: readFragmentReturn() }
-      // popstate and hashchange can both report the same entry. Keep the prior
-      // mark for direction, even if the first signal cannot identify its source.
-      if (!arrival || arrival.current.href !== current.href || !sameFragmentReturn(arrival.current.entry, current.entry)) {
-        cancelReturn()
-        arrival = { current, previous: left, handled: false }
-        left = current
-      }
-      if (arrival.handled) return
-      const root = rootRef.current
-      const previous = arrival.previous.entry
-      const entry = current.entry
-      if (previous && (!entry || entry.at > previous.at)) {
-        if (previous.to === current.href) {
-          arrival.handled = scrollToHashTarget(window.location.hash)
-        }
-      } else if (root && entry?.to === from) {
-        arrival.handled = true
-        restore(root, current, entry)
-      }
-    }
-    const onHashChange = (event: HashChangeEvent) => {
-      if (!event.newURL || event.newURL === window.location.href) followTraversal(event.oldURL)
-    }
-    // A changed fragment can be observed through popstate alone; repeated
-    // addresses cannot produce hashchange at all. The other signal is deduped.
-    const onPopState = () => followTraversal(arrival?.current.href === window.location.href
-      && sameFragmentReturn(arrival.current.entry, readFragmentReturn()) ? arrival.previous.href : left.href)
-
+    const releaseFragments = bindArticleFragmentNavigation(() => rootRef.current, scrollToHashTarget)
     document.addEventListener('click', onClick)
-    window.addEventListener('hashchange', onHashChange)
-    window.addEventListener('popstate', onPopState)
-    readerEvents.forEach(type => window.addEventListener(type, cancelReturn, { capture: true, passive: true }))
     return () => {
-      cancelReturn()
-      readerEvents.forEach(type => window.removeEventListener(type, cancelReturn, true))
+      releaseFragments()
       document.removeEventListener('click', onClick as any)
-      window.removeEventListener('hashchange', onHashChange)
-      window.removeEventListener('popstate', onPopState)
     }
   }, [rootRef, scrollToHashTarget])
 
@@ -438,7 +357,8 @@ export function useStableContentWebEffects({
     if (Platform.OS !== 'web') return
     if (typeof window === 'undefined') return
     const hash = window.location.hash
-    if (!hash) return
+    const href = window.location.href
+    if (!hash || hasArticleFragmentReturnReceipt(rootRef.current)) return
 
     let cancelled = false
     let attempts = 0
@@ -446,9 +366,9 @@ export function useStableContentWebEffects({
     const maxAttempts = 6
 
     const tick = () => {
-      if (cancelled) return
+      if (cancelled || window.location.href !== href || hasArticleFragmentReturnReceipt(rootRef.current)) return
       attempts += 1
-      const done = scrollToHashTarget(hash)
+      const done = scrollToInitialArticleFragment(rootRef.current, hash, scrollToHashTarget)
       if (done || attempts >= maxAttempts) return
       timeoutId = window.setTimeout(tick, 50)
     }
@@ -459,7 +379,7 @@ export function useStableContentWebEffects({
       cancelled = true
       if (timeoutId != null) clearTimeout(timeoutId)
     }
-  }, [prepared, scrollToHashTarget])
+  }, [prepared, rootRef, scrollToHashTarget])
 
   useInsertionEffect(() => {
     if (Platform.OS !== 'web') return

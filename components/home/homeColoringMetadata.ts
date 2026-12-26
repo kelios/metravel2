@@ -5,9 +5,11 @@ import { getLocaleDisplayName } from '@/i18n/localeLabels'
 import { translate as i18nT } from '@/i18n'
 
 /** Title/age metadata is separate from the exact selected PDF. Never infer
- * translated text or file neutrality from the language-neutral activity flag. */
+ * translated text or file neutrality from the activity kind or neutral flag.
+ * The existing home selection also admits non-neutral coloring: label the
+ * actual PDF and metadata independently instead of implying a translation. */
 export function homeColoringPresentation(activity: GameActivity, uiLocale: SupportedLocale) {
-  if (activity.kind !== 'coloring' || !activity.languageNeutral || !activity.printUrl) return undefined
+  if (activity.kind !== 'coloring' || !activity.printUrl) return undefined
   const declared = activity.origin === 'manifest' ? activity.contentLocale : activity.coloringMetadataLocale
   const metadataLocale = isSupportedLocale(declared) ? declared : undefined
   const pdfLocale = isSupportedLocale(activity.printLocale) ? activity.printLocale : undefined

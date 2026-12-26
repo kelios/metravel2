@@ -489,6 +489,10 @@ export class RuntimeGalleryRenderer {
     const imageHeight = `${cardHeightMm}mm`
     const singleImageHeight = `${singleCardHeightMm}mm`
 
+    // Full-sheet Polaroid images must honor the fitted height. A flex:1
+    // image wrapper takes its intrinsic minimum from the image and can grow
+    // a grid row beyond the printable page. Worker candidates keep their
+    // existing physical-overflow subdivision semantics.
     const gridContainerStyle = `display: grid; grid-template-columns: repeat(${columns}, 1fr); gap: ${gapMm}mm; align-items: stretch;`
 
     const itemsHtml = pagePhotos
@@ -564,7 +568,7 @@ export class RuntimeGalleryRenderer {
         ${layout === 'polaroid' ? 'display: flex; flex-direction: column;' : ''}
         ${layout === 'polaroid' ? '' : 'padding: 0;'}
       ">${this.portionContext && this.ctx.settings?.captionPosition === 'top' ? `\n        ${polaroidCaption}` : ''}
-        <div style="position: relative; width: 100%; ${imgHeightStyle} overflow: hidden; ${layout === 'polaroid' ? 'flex: 1;' : ''}">
+        <div style="position: relative; width: 100%; ${imgHeightStyle} overflow: hidden; ${layout === 'polaroid' ? (this.portionContext ? 'flex: 1;' : 'flex: 0 0 auto; min-height: 0;') : ''}">
           <img src="${escapeHtml(photo.url)}" alt=""
             loading="eager" decoding="sync" aria-hidden="true"
             style="

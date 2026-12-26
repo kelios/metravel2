@@ -13,13 +13,14 @@
 //
 // Platform-сплит выбран по образцу `NativeRoutePickerMap` (#1148): native сохраняет
 // синхронный импорт и прежнее поведение, а web этот код просто не видит.
-import React, { memo, Suspense, useCallback, useMemo, useRef, useState } from 'react';
+import React, { memo, Suspense, useMemo, useRef, useState } from 'react';
 
 import type { ArticleBodyMediaIndex } from '@/components/travel/stableContent/articleBodyMedia';
 import { prepareStableContentHtml } from '@/components/travel/stableContent/htmlTransform';
 import { groupInlinePhotoFlow } from '@/utils/richTextImageLayoutPhotoFlow';
 import { inertMarkup, toInertHtml } from '@/utils/inertHtml';
 import { useStableContentWebEffects } from '@/components/travel/stableContent/useWebEffects';
+import { scrollToArticleFragment } from '@/components/travel/stableContent/fragmentReturn';
 import {
   getWebRichTextStyles,
   supportsWebContainerQueries,
@@ -74,30 +75,14 @@ const StableContent: React.FC<StableContentProps> = memo(({ html, lang, fullWidt
   // lightbox changes so the image nodes, enrichment and focus trigger survive.
   const preparedMarkup = useMemo(() => inertMarkup(prepared), [prepared]);
 
-  const scrollToHashTarget = useCallback((hash: string) => {
-    try {
-      if (typeof document === "undefined") return false;
-      const raw = String(hash || "");
-      if (!raw.startsWith("#")) return false;
-      const id = decodeURIComponent(raw.slice(1));
-      if (!id) return false;
-      const el =
-        document.getElementById(id) ||
-        (document.querySelector(`[name="${CSS?.escape ? CSS.escape(id) : id}"]`) as HTMLElement | null);
-      if (!el) return false;
-      el.scrollIntoView({ behavior: "smooth", block: "start" });
-      return true;
-    } catch {
-      return false;
-    }
-  }, []);
+
 
   useStableContentWebEffects({
     prepared,
     authoredLanguage: lang,
     setLightboxGallery,
     webRichTextStyles,
-    scrollToHashTarget,
+    scrollToHashTarget: scrollToArticleFragment,
     rootRef: webRootRef,
   });
 

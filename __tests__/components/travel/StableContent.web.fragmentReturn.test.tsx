@@ -5,6 +5,8 @@
 
 import { Platform } from 'react-native';
 import { act, fireEvent, render, waitFor } from '@testing-library/react';
+import { toInertHtml } from '@/utils/inertHtml';
+import TravelDescriptionHtml from '@/components/travel/TravelDescriptionHtml.web';
 
 let StableContent: (typeof import('@/components/travel/StableContent.web'))['default'];
 
@@ -36,6 +38,7 @@ describe('#4448 return to an authored fragment link of the article body', () => 
   const originalScrollIntoView = Element.prototype.scrollIntoView;
   let owner: HTMLDivElement;
   let links: HTMLAnchorElement[];
+  let view: ReturnType<typeof render>;
 
   /** jsdom has no layout: every element sits at its document offset minus the inner scroll. */
   const place = (element: Element, offset: number) => {
@@ -67,7 +70,11 @@ describe('#4448 return to an authored fragment link of the article body', () => 
       owner.scrollTop += this.getBoundingClientRect().top - OWNER_TOP;
     };
 
-    render(<StableContent html={html} contentWidth={700} />, { container: owner });
+    view = render(<StableContent html={html} contentWidth={700} />, { container: owner });
+    await placeTargets();
+  });
+
+  async function placeTargets() {
     await waitFor(() => expect(owner.querySelectorAll('a[href^="#"]')).toHaveLength(4));
     links = Array.from(owner.querySelectorAll<HTMLAnchorElement>('a[href^="#"]'));
     place(owner.querySelector('#index')!, OFFSETS.index);
@@ -77,7 +84,7 @@ describe('#4448 return to an authored fragment link of the article body', () => 
     place(links[1], OFFSETS.index + 100);
     place(links[2], OFFSETS.toIndexFromMill);
     place(links[3], OFFSETS.toIndexFromHill);
-  });
+  }
 
   afterEach(() => {
     owner.remove();
@@ -104,6 +111,175 @@ describe('#4448 return to an authored fragment link of the article body', () => 
 
     await traverse('#mill', { id: 'router-entry-1' });
     expect(owner.scrollTop).toBe(OFFSETS.mill);
+  });
+
+  it('records an early SSR island click and restores it after the deferred rich renderer replaces the island', async () => {
+    view.rerender(<TravelDescriptionHtml html={toInertHtml(html)} fullWidth />);
+    await placeTargets();
+    expect(owner.querySelector('[data-ssr-html-island="description"]')).not.toBeNull();
+    owner.scrollTop = 500;
+    const replaceState = jest.spyOn(window.history, 'replaceState');
+    const pushState = jest.spyOn(window.history, 'pushState');
+    try {
+      expect(fireEvent.click(links[0])).toBe(false); // native anchor navigation prevented
+      expect(pushState).toHaveBeenCalledTimes(1);
+      const marked = replaceState.mock.calls[0][0];
+      expect(marked).toMatchObject({ articleReturn: { to: `${PAGE}#mill`, part: 0, link: 0, top: 260 } });
+      expect(owner.scrollTop).toBe(OFFSETS.mill);
+      view.rerender(<StableContent html={html} contentWidth={700} />);
+      await placeTargets();
+      expect(owner.querySelector('[data-ssr-html-island="description"]')).toBeNull();
+      // WebKit can leave the destination scroll position intact on Back.
+      owner.scrollTop = OFFSETS.mill;
+      await traverse('', marked);
+      expect(owner.scrollTop).toBe(500);
+      await traverse('#mill', { id: 'router-entry-1' });
+      expect(owner.scrollTop).toBe(OFFSETS.mill);
+    } finally {
+      replaceState.mockRestore();
+      pushState.mockRestore();
+    }
+  });
+
+  it('restores a link while the readable SSR island is still mounted', async () => {
+    view.rerender(<TravelDescriptionHtml html={toInertHtml(html)} fullWidth />);
+    await placeTargets();
+    owner.scrollTop = 500;
+    const replaceState = jest.spyOn(window.history, 'replaceState');
+    try {
+      fireEvent.click(links[1]);
+      const marked = replaceState.mock.calls[0][0];
+      expect(marked).toMatchObject({ articleReturn: { to: `${PAGE}#hill`, part: 0, link: 1, top: 300 } });
+      await traverse('', marked);
+      expect(owner.scrollTop).toBe(500);
+      await traverse('#hill', { id: 'router-entry-1' });
+      expect(owner.scrollTop).toBe(OFFSETS.hill);
+    } finally {
+      replaceState.mockRestore();
+    }
+  });
+
+  it('keeps the original marked Back lease across a body swap with a nonempty departure hash', async () => {
+    view.rerender(<TravelDescriptionHtml html={toInertHtml(html)} fullWidth />);
+    await placeTargets();
+    window.history.replaceState({ id: 'index-entry' }, '', `${PAGE}#index`);
+    owner.scrollTop = 500;
+    const replaceState = jest.spyOn(window.history, 'replaceState');
+    try {
+      fireEvent.click(links[0]);
+      const marked = replaceState.mock.calls[0][0];
+      await traverse('#index', marked);
+      expect(owner.scrollTop).toBe(500);
+      // The rich renderer would normally re-run #index on mount. It must not
+      // override this Back entry, and the original lease must survive cleanup.
+      view.rerender(<StableContent html={html} contentWidth={700} />);
+      expect(owner.scrollTop).toBe(500);
+      await placeTargets();
+      owner.scrollTop = OFFSETS.index; // late browser/layout overwrite after replacement
+      await waitFor(() => expect(owner.scrollTop).toBe(500));
+      window.dispatchEvent(new Event('wheel'));
+      owner.scrollTop = 777;
+      await act(async () => { await new Promise(resolve => setTimeout(resolve, 160)); });
+      expect(owner.scrollTop).toBe(777);
+      await traverse('#mill', { id: 'mill-entry' });
+      expect(owner.scrollTop).toBe(OFFSETS.mill);
+    } finally { replaceState.mockRestore(); }
+  });
+
+  it('does not navigate globally from an offline SSR island or a retained second owner', async () => {
+    view.rerender(<TravelDescriptionHtml html={toInertHtml(html)} fullWidth />);
+    await placeTargets();
+    const offline = document.createElement('div');
+    document.body.prepend(offline);
+    const offlineView = render(<TravelDescriptionHtml html={toInertHtml(html)} fullWidth={false} />, { container: offline });
+    const retained = document.createElement('div');
+    retained.dataset.testid = 'travel-details-scroll';
+    retained.style.display = 'none';
+    document.body.prepend(retained);
+    const retainedView = render(<TravelDescriptionHtml html={toInertHtml(html)} fullWidth />, { container: retained });
+    const pushState = jest.spyOn(window.history, 'pushState');
+    try {
+      // Observe defaultPrevented after product listeners, then prevent jsdom's
+      // asynchronous native navigation ourselves. Unmodified outside-owner
+      // clicks must not be intercepted by the product.
+      const prevented: boolean[] = [];
+      const observe = (event: MouseEvent) => {
+        if (event.target instanceof Node && (offline.contains(event.target) || retained.contains(event.target))) {
+          prevented.push(event.defaultPrevented);
+          event.preventDefault();
+        }
+      };
+      document.addEventListener('click', observe);
+      try {
+        fireEvent.click(offline.querySelector('a')!);
+        fireEvent.click(retained.querySelector('a')!);
+      } finally { document.removeEventListener('click', observe); }
+      expect(prevented).toEqual([false, false]);
+      expect(pushState).not.toHaveBeenCalled();
+      owner.scrollTop = 500;
+      // The hidden duplicate id precedes the live owner in document order.
+      // The actual owner's fragment target must still be used.
+      fireEvent.click(links[0]);
+      expect(owner.scrollTop).toBe(OFFSETS.mill);
+      expect(pushState).toHaveBeenCalledTimes(1);
+      const oldURL = window.location.href;
+      retained.style.display = 'block';
+      owner.scrollTop = 888;
+      // Ambiguous active owners: no listener may guess which one to scroll.
+      await traverse('', { id: 'router-entry', articleReturn: { to: oldURL, part: 0, link: 0, top: 260, at: 1 } });
+      expect(owner.scrollTop).toBe(888);
+    } finally {
+      pushState.mockRestore();
+      offlineView.unmount(); retainedView.unmount(); offline.remove(); retained.remove();
+    }
+  });
+
+  it('acquires the same SSR DOM when a previously hidden owner becomes active', async () => {
+    owner.style.display = 'none';
+    view.rerender(<TravelDescriptionHtml html={toInertHtml(html)} fullWidth />);
+    await placeTargets();
+    const originalRoot = owner.querySelector('[data-ssr-html-island="description"]');
+    owner.style.display = '';
+    owner.scrollTop = 500;
+    const pushState = jest.spyOn(window.history, 'pushState');
+    const replaceState = jest.spyOn(window.history, 'replaceState');
+    try {
+      fireEvent.click(links[0]);
+      const marked = replaceState.mock.calls[0][0];
+      expect(pushState).toHaveBeenCalledTimes(1);
+      expect(owner.querySelector('[data-ssr-html-island="description"]')).toBe(originalRoot);
+      expect(owner.scrollTop).toBe(OFFSETS.mill);
+      await traverse('', marked);
+      expect(owner.scrollTop).toBe(500);
+    } finally { pushState.mockRestore(); replaceState.mockRestore(); }
+  });
+
+  it('rebases the same SSR DOM after committed query and path changes without restoring an old entry', async () => {
+    view.rerender(<TravelDescriptionHtml html={toInertHtml(html)} fullWidth />);
+    await placeTargets();
+    const originalRoot = owner.querySelector('[data-ssr-html-island="description"]');
+    const pushState = jest.spyOn(window.history, 'pushState');
+    const replaceState = jest.spyOn(window.history, 'replaceState');
+    try {
+      for (const [index, documentUrl] of [`${PAGE}?source=search`, 'https://metravel.by/travels/another?source=search'].entries()) {
+        window.history.replaceState({ id: `document-${index}` }, '', documentUrl);
+        owner.scrollTop = 500;
+        const before = replaceState.mock.calls.length;
+        fireEvent.click(links[0]);
+        const marked = replaceState.mock.calls[before][0];
+        expect(marked).toMatchObject({ articleReturn: { to: `${documentUrl}#mill`, part: 0, link: 0, top: 260 } });
+        expect(pushState).toHaveBeenCalledTimes(index + 1);
+        expect(owner.scrollTop).toBe(OFFSETS.mill);
+        const oldURL = window.location.href;
+        await act(async () => {
+          window.history.replaceState(marked, '', documentUrl);
+          window.dispatchEvent(new PopStateEvent('popstate', { state: marked }));
+          window.dispatchEvent(new HashChangeEvent('hashchange', { oldURL, newURL: documentUrl }));
+        });
+        expect(owner.scrollTop).toBe(500);
+        expect(owner.querySelector('[data-ssr-html-island="description"]')).toBe(originalRoot);
+      }
+    } finally { pushState.mockRestore(); replaceState.mockRestore(); }
   });
 
   it('marks the departure entry before leaving it and keeps the mark out of the new entry', () => {

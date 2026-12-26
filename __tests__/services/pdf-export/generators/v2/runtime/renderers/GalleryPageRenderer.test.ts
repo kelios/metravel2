@@ -110,6 +110,10 @@ describe('RuntimeGalleryRenderer', () => {
     })
     expect(page).toContain('object-fit: contain')
     expect(page).toContain('rotate(-2.5deg)')
+    // Fixed flex basis: actual portrait/landscape image intrinsic sizing must
+    // not expand the normal full-sheet grid beyond the planned height.
+    expect((page.match(/flex: 0 0 auto; min-height: 0;/g) || [])).toHaveLength(4)
+    expect(page).not.toContain('overflow: hidden; flex: 1;')
     const imageHeights = [...page.matchAll(/width: 100%; height: ([0-9.]+)mm/g)].map((match) => Number(match[1]))
     const captionHeights = [...page.matchAll(/height: ([0-9.]+)mm;\n\s*display: flex;/g)].map((match) => Number(match[1]))
     expect(imageHeights).toHaveLength(4)
