@@ -6,9 +6,6 @@ import type { Travel } from '@/types/types'
 import { devWarn } from '@/utils/logger'
 import { rIC } from '@/utils/rIC'
 import { isWebAutomationNavigator } from '@/utils/isWebAutomation'
-// Dependency-free article-local observer implementation. Keep the invocation
-// behind the existing idle/cancellation gate; no standalone tiny network chunk.
-import { initPerformanceMonitoring } from '@/utils/performance'
 
 const NON_TRAVEL_PERFORMANCE_INIT_DELAY_MS = 1000
 // When the hero onLoad is lost, the safety net below reveals the first-screen chrome and the
@@ -190,14 +187,12 @@ export function useTravelDetailsPerformance({
         rIC(async () => {
           if (cancelled) return
           try {
-            // Preserve the asynchronous cancellation boundary without an
-            // additional request: this leaf has no module-scope browser effects.
-            await Promise.resolve()
+            const { initPerformanceMonitoring } = await import('@/utils/performance')
             if (!cancelled && typeof initPerformanceMonitoring === 'function') {
               initPerformanceMonitoring()
             }
           } catch {
-            // Non-critical — silently ignore if observer initialization fails
+            // Non-critical — silently ignore if performance module fails to load
           }
         }, NON_TRAVEL_PERFORMANCE_INIT_DELAY_MS)
       }
