@@ -126,7 +126,7 @@ describe('useFavoriteToggle', () => {
     expect(toast).not.toHaveBeenCalled()
   })
 
-  it('guest: explains and opens sign-in, does not call the API', async () => {
+  it('guest: opens sign-in without a toast that would cover the auth form, does not call the API', async () => {
     mockUseAuth.mockReturnValue({ isAuthenticated: false, authReady: true })
     const { result } = await renderHook(() => useFavoriteToggle())
     await act(async () => {
@@ -134,7 +134,7 @@ describe('useFavoriteToggle', () => {
     })
     expect(mockRequireAuth).toHaveBeenCalledTimes(1)
     expect(mockAdd).not.toHaveBeenCalled()
-    expect(toast.mock.calls[0][0].text1).toBe('Войдите, чтобы сохранять маршруты')
+    expect(toast).not.toHaveBeenCalled()
   })
 
   it('!authReady: the tap is deferred, not lost, and replays once auth is ready', async () => {

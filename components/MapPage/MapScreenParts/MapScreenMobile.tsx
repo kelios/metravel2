@@ -163,7 +163,7 @@ export function MapScreenMobile({
             layout="phone"
             mobileWebCoachmark={isWeb && isMobile}
             skipAutomaticTour={skipAutomaticTour}
-            suspendAutoOpen={isWeb && isMobile && consentBannerVisible}
+            suspendAutoOpen={(isWeb && isMobile && consentBannerVisible) || Boolean(selectedPlace)}
           />
         </Suspense>
       )}

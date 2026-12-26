@@ -1,4 +1,4 @@
-import { renderHook } from '@testing-library/react-native'
+import { act, renderHook } from '@testing-library/react-native'
 import { Platform } from 'react-native'
 
 import { useTravelDetailsHeroCompositionModel } from '@/components/travel/details/hooks/useTravelDetailsHeroCompositionModel'
@@ -37,5 +37,18 @@ describe('useTravelDetailsHeroCompositionModel', () => {
     const { result } = await renderModel(true)
 
     expect(result.current.shouldRenderWebSlider).toBe(true)
+  })
+
+  it('opens the fullscreen gallery from a desktop web photo press (#5471)', async () => {
+    Object.defineProperty(Platform, 'OS', { value: 'web', configurable: true })
+
+    const { result } = await renderModel(true)
+
+    await act(() => {
+      result.current.handleImagePress(1)
+    })
+
+    expect(result.current.fullscreenVisible).toBe(true)
+    expect(result.current.fullscreenIndex).toBe(1)
   })
 })

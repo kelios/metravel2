@@ -125,6 +125,7 @@ describe('accountMenuModel (#2139)', () => {
       'task-board',
       'instagram-schedule',
       'app-stats',
+      'settings',
       'logout',
     ])
   })
@@ -144,6 +145,18 @@ describe('accountMenuModel (#2139)', () => {
       path: '/user/42',
     })
     expect(keysOf(buildAccountMenuModel({ ...base, userId: null }))).not.toContain('public-profile')
+  })
+
+  it('вошедшему есть прямая ссылка «Настройки» на /settings (#5465)', () => {
+    for (const surface of ['desktop', 'mobile'] as const) {
+      const settings = buildAccountMenuModel({ ...base, surface }).account.find((entry) => entry.key === 'settings')
+      expect({ surface, title: settings?.title, target: settings?.target }).toEqual({
+        surface,
+        title: 'Настройки',
+        target: { kind: 'route', path: '/settings' },
+      })
+    }
+    expect(keysOf(buildAccountMenuModel({ ...base, isAuthenticated: false }))).not.toContain('settings')
   })
 
   it('гость видит только вход и регистрацию', () => {

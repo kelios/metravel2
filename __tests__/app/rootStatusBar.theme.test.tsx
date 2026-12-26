@@ -47,7 +47,10 @@ jest.mock('@/hooks/useAriaHiddenFocusGuard', () => ({ useAriaHiddenFocusGuard: (
 jest.mock('@/hooks/useWebScrollDelegation', () => ({ useWebScrollDelegation: () => {} }))
 jest.mock('@/utils/qaDebug', () => ({ installQaDebug: () => {} }))
 jest.mock('@/utils/patchWebShadowStyles', () => ({ patchWebShadowStyles: () => {} }))
-jest.mock('@/utils/chunkReload', () => ({ installChunkErrorReloadHandler: () => {} }))
+jest.mock('@/utils/chunkReload', () => ({
+  ...jest.requireActual('@/utils/chunkReload'),
+  installChunkErrorReloadHandler: () => {},
+}))
 jest.mock('@/utils/reactQueryConfig', () => ({ createOptimizedQueryClient: () => ({}) }))
 jest.mock('@/api/activeQueryClient', () => ({ setActiveQueryClient: () => {} }))
 jest.mock('@/components/layout/bottomChromeInset', () => ({

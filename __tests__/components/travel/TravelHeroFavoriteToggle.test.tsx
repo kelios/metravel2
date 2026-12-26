@@ -117,9 +117,7 @@ describe('TravelHeroFavoriteToggle', () => {
       expect(mockRequireAuth).toHaveBeenCalledTimes(1)
     })
     expect(mockAddFavorite).not.toHaveBeenCalled()
-    expect(showToast).toHaveBeenCalledWith(
-      expect.objectContaining({ text1: 'Войдите, чтобы сохранять маршруты' })
-    )
+    expect(showToast).not.toHaveBeenCalled()
   })
 
   it('saves Android guest favorite locally instead of requiring auth', async () => {

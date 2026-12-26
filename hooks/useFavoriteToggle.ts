@@ -9,7 +9,6 @@ import { useActionFeedback } from '@/hooks/useActionFeedback'
 import { useRequireAuth } from '@/hooks/useRequireAuth'
 import { saveGuestFavoriteIntent } from '@/utils/guestFavoriteIntent'
 import { trackFavoriteIntentGuest } from '@/utils/growthFunnelAnalytics'
-import { showToast } from '@/utils/toast'
 import { isNotFoundError } from '@/api/clientErrors'
 
 /**
@@ -79,12 +78,8 @@ export function useFavoriteToggle(watchedTarget?: FavoriteIdentity) {
           imageUrl: target.imageUrl,
           source: target.source ?? 'favorite_button',
         })
-        void showToast({
-          type: 'info',
-          text1: i18nT('common:feedback.signInToSave'),
-          position: 'bottom',
-          visibilityTime: 3000,
-        })
+        // Экран входа/регистрации уже объясняет намерение (`intent=favorite`).
+        // Нижний тост переживает переход и накрывает поле пароля (#5470).
         requireAuthFor(target.title)
         return 'auth'
       }

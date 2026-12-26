@@ -61,7 +61,7 @@ export function buildBottomDockMoreSections(
     unreadCount: state.unreadCount ?? 0,
   })
   const accountItems = [...account.travels, ...account.account]
-    .filter((entry) => !primaryKeys.has(entry.key))
+    .filter((entry) => !primaryKeys.has(entry.key) && entry.key !== 'settings')
     .map(toAccountItem)
 
   const catalogItems = primary.items.filter((item) => !PERSONAL_NAV_KEYS.has(item.key) && !ABOUT_NAV_KEYS.has(item.key))

@@ -19,6 +19,10 @@ jest.mock('@/components/settings/SecurityJournalList', () => () => null)
 jest.mock('@/components/settings/PrivacySettingsMatrix', () => () => null)
 jest.mock('@/components/settings/BlockedUsersList', () => () => mockBlockedList())
 jest.mock('@/components/seo/LazyInstantSEO', () => () => null)
+jest.mock('@/components/layout/CustomHeader', () => {
+  const { View } = require('react-native')
+  return () => <View testID="site-header" />
+})
 
 import SecurityJournal from '@/app/security-journal'
 import PrivacySettings from '@/app/privacy-settings'
