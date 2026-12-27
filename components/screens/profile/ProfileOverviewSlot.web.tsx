@@ -9,7 +9,7 @@ function OverviewContent(props: OverviewProps) {
   // React.lazy remembers a rejected import. Resetting the boundary remounts this
   // child, so a retry after reconnecting starts a fresh import.
   const [Overview] = useState(() => lazyWithRetry(
-    () => import('./ProfileOverviewTab').then(({ ProfileOverviewTab }) => ({ default: ProfileOverviewTab })),
+    async () => ({ default: (await import('./ProfileOverviewTab')).ProfileOverviewTab }),
     { name: 'ProfileOverviewTab' },
   ))
   return (

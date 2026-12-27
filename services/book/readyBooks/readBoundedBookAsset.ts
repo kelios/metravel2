@@ -1,8 +1,10 @@
 import type {VerifiedBookAsset} from './download';
 
+export const MAX_BOOK_ASSET_BYTES = 64 * 1024 * 1024;
+
 /** Size-bounded reading before allocation, then exact byte identity. */
-export async function readBoundedBookAsset(file:VerifiedBookAsset,signal:AbortSignal):Promise<Uint8Array>{
-  if(!Number.isSafeInteger(file.bytes)||file.bytes<1||file.bytes>64*1024*1024)throw new Error('BOOK_ASSET_SIZE');
+export async function readBoundedBookAsset(file:VerifiedBookAsset,signal:AbortSignal):Promise<Uint8Array<ArrayBuffer>>{
+  if(!Number.isSafeInteger(file.bytes)||file.bytes<1||file.bytes>MAX_BOOK_ASSET_BYTES)throw new Error('BOOK_ASSET_SIZE');
   const response=await fetch(file.uri,{credentials:'omit',signal});
   if(!response.ok||!response.body){await response.body?.cancel().catch(()=>undefined);throw new Error('BOOK_PACK_HTTP');}
   const length=response.headers.get('content-length');
