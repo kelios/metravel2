@@ -92,4 +92,19 @@ describe('quest publication cover', () => {
     expect(apply().status).toBe(0);
     expect(fs.existsSync(path.join(dir, 'writes.txt'))).toBe(false);
   });
+
+  it.each([
+    ['empty poi_info field', { poi_info: { is_museum: true, opening_hours: ' ' } }, 'poi_info шага 2-museum: пустые поля opening_hours'],
+    ['too long poi_info field', { poi_info: { is_museum: true, ticket_price: 'я'.repeat(501) } }, 'poi_info шага 2-museum: длиннее 500 знаков ticket_price'],
+    ['non-HTTP website', { poi_info: { is_museum: true, website: 'museum.by' } }, 'poi_info шага 2-museum: website должен быть адресом http(s)'],
+    ['unknown point_role', { point_role: 'bonus' }, 'point_role шага 2-museum: недопустимое значение "bonus"'],
+  ])('rejects a step with %s anywhere in the batch before city or quest creation', (_case, fields, message) => {
+    writeCover();
+    const step = { step_id: '2-museum', title: 'Музей', ...fields };
+    writeJsonFile(path.join(dir, source), [quest, { ...quest, quest_id: 'existing', steps: [step] }]);
+    const result = apply();
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(message);
+    expect(fs.existsSync(path.join(dir, 'writes.txt'))).toBe(false);
+  });
 });

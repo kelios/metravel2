@@ -106,6 +106,14 @@ async function apiGet(endpoint) {
 // Проверяем всю партию до первого POST: в одном data-файле бывают несколько квестов.
 async function prepareQuests(quests) {
     const prepared = [];
+    // Вся партия сверяется до первой записи: иначе видимый квест создаётся без отклонённого шага.
+    for (const quest of quests) {
+        const roles = expectedRoles(quest.steps);
+        for (const step of quest.steps) {
+            poiInfoPayload(step);
+            pointRoleFor(step, roles);
+        }
+    }
     for (const quest of quests) {
         let bundle;
         try {
@@ -170,6 +178,7 @@ function pointRoleFor(step, expected) {
 
 // poi_info: бэкенд принимает строго {is_museum: bool(об.), opening_hours?, ticket_price?, website?}
 const POI_INFO_ALLOWED = ['is_museum', 'opening_hours', 'ticket_price', 'website'];
+const POI_INFO_TEXT_MAX_LENGTH = 500;
 function poiInfoPayload(step) {
     const raw = step.poi_info || step.poiInfo;
     if (!raw || typeof raw !== 'object') return undefined;
@@ -179,6 +188,18 @@ function poiInfoPayload(step) {
     }
     if (typeof raw.is_museum !== 'boolean') {
         throw new Error(`poi_info шага ${step.step_id}: is_museum обязателен и должен быть boolean`);
+    }
+    // Бэкенд (quests/models.py → validate_poi_info) отвечает 400 на пустую строку, текст длиннее 500 и не-HTTP(S) website.
+    const empty = POI_INFO_ALLOWED.filter(k => k !== 'is_museum' && k in raw && (typeof raw[k] !== 'string' || !raw[k].trim()));
+    if (empty.length) {
+        throw new Error(`poi_info шага ${step.step_id}: пустые поля ${empty.join(', ')} — убери поле или заполни`);
+    }
+    const tooLong = POI_INFO_ALLOWED.filter(k => k in raw && raw[k].length > POI_INFO_TEXT_MAX_LENGTH);
+    if (tooLong.length) {
+        throw new Error(`poi_info шага ${step.step_id}: длиннее ${POI_INFO_TEXT_MAX_LENGTH} знаков ${tooLong.join(', ')}`);
+    }
+    if ('website' in raw && !/^https?:\/\/\S+$/i.test(raw.website)) {
+        throw new Error(`poi_info шага ${step.step_id}: website должен быть адресом http(s)`);
     }
     return raw;
 }
