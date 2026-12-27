@@ -14,6 +14,7 @@ const { safeJsonParse } = require('@/utils/safeJsonParse') as {
 };
 
 import { fetchArticles, fetchArticle, fetchArticleBySlug, extractArticleIdFromParam } from '@/api/articles';
+import { fetchArticles as fetchArticlesFromCatalog } from '@/api/articleCatalog';
 import * as articleOffline from '@/services/offline/articleOfflineAdapter';
 
 beforeEach(() => {
@@ -21,6 +22,9 @@ beforeEach(() => {
 });
 
 describe('fetchArticles', () => {
+  it('keeps the existing API export identical to the lightweight catalogue function', () => {
+    expect(fetchArticles).toBe(fetchArticlesFromCatalog);
+  });
   it('returns parsed data on success (object response)', async () => {
     const mockRes = { ok: true, status: 200 };
     fetchWithTimeout.mockResolvedValue(mockRes);

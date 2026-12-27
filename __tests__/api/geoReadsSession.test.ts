@@ -125,7 +125,7 @@ describe('geo modules never read anonymously by accident', () => {
     .filter((file) => file.endsWith('.ts'))
     .map((file) => `api/map/${file}`)
 
-  it.each(['api/map.ts', ...mapLeaves, 'api/places.ts', 'api/mapOffline.ts', 'api/articles.ts'])('%s', (file) => {
+  it.each(['api/map.ts', ...mapLeaves, 'api/places.ts', 'api/mapOffline.ts', 'api/articles.ts', 'api/articleCatalog.ts'])('%s', (file) => {
     const source = fs.readFileSync(path.join(process.cwd(), file), 'utf8')
     const rawCalls = [...source.matchAll(/fetchWithTimeout\(\s*([A-Za-z_`$]+)/g)].map((m) => m[1])
     expect(rawCalls).toEqual(ALLOWED_RAW[file] ?? [])

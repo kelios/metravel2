@@ -37,6 +37,7 @@ const MockRouterContext = require('expo-router').__MockRouterContext as React.Co
 jest.mock('@/hooks/useResponsive', () => ({ useResponsive: () => ({ isMobile: true, width: mockViewportWidth }) }))
 jest.mock('@/hooks/useNetworkStatus', () => ({ useNetworkStatus: () => ({ isConnected: mockIsConnected }) }))
 jest.mock('@/hooks/useWebKeyboardInset', () => ({
+  ...jest.requireActual('@/hooks/useWebKeyboardInset'),
   useWebKeyboardInset: () => {
     const React = jest.requireActual<typeof import('react')>('react')
     return React.useSyncExternalStore(

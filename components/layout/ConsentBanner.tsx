@@ -12,8 +12,7 @@ import { readConsent, writeConsent, ConsentState } from '@/utils/consent';
 import { clearAnalyticsIdentity } from '@/utils/analyticsContext';
 import { clearQuestFunnelRuns } from '@/utils/questFunnelAnalytics';
 import { getCriticalBottomChromeOwner, releaseBottomChromeReserve, setBottomChromeReserve, subscribeBottomChromeReserve } from '@/utils/bottomChromeReserve';
-import { useFooterOverlayOpen } from '@/hooks/useFooterOverlayOpen';
-import { useWebKeyboardInset } from '@/hooks/useWebKeyboardInset';
+import { useFooterOverlayOpen, useWebKeyboardInset } from '@/hooks/useWebKeyboardInset';
 import { translate as i18nT } from '@/i18n'
 
 

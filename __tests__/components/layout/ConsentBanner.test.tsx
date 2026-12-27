@@ -62,7 +62,8 @@ jest.mock('@/components/layout/bottomChromeInset', () => ({
   useFloatingAnchorPx: () => 0,
 }))
 
-jest.mock('@/hooks/useFooterOverlayOpen', () => ({
+jest.mock('@/hooks/useWebKeyboardInset', () => ({
+  ...jest.requireActual('@/hooks/useWebKeyboardInset'),
   __esModule: true,
   useFooterOverlayOpen: () => false,
 }))
