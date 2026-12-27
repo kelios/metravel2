@@ -63,7 +63,7 @@ export function useTravelNoteFlow(controller: UpsertTravelController) {
     try {
       // Override отличает этот сейв от кнопки «Сохранить» (без тоста), остальные
       // поля handleManualSave берёт из живой формы.
-      const saved = await handleManualSave({ publication_format: 'note' } as TravelFormData);
+      const saved = await handleManualSave({ publication_format: 'note' } as TravelFormData, { forPhotoUpload: true });
       const id = saved && typeof saved === 'object' ? normalizeTravelId(saved.id) : null;
       return id != null ? String(id) : null;
     } catch {

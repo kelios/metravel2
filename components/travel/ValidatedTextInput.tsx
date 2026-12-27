@@ -23,6 +23,7 @@ interface ValidatedTextInputProps {
   placeholder?: string;
   hint?: string;
   showCounter?: boolean;
+  showValidation?: boolean;
   nativeID?: string;
 }
 
@@ -37,6 +38,7 @@ export const ValidatedTextInput: React.FC<ValidatedTextInputProps> = ({
   placeholder,
   hint,
   showCounter = true,
+  showValidation = true,
   nativeID,
 }) => {
   const colors = useThemedColors();
@@ -49,9 +51,6 @@ export const ValidatedTextInput: React.FC<ValidatedTextInputProps> = ({
   const validation = useMemo(() => {
     return validateField(fieldName, value, rules);
   }, [fieldName, value, rules]);
-
-  const hasError = !validation.isValid;
-  const showValidation = value.length > 0 || hasError;
 
   const styles = useMemo(() => StyleSheet.create({
     container: {
@@ -114,7 +113,7 @@ export const ValidatedTextInput: React.FC<ValidatedTextInputProps> = ({
       {showCounter && rules && (rules.minLength || rules.maxLength) && (
         <CharacterCounter
           current={value.length}
-          min={rules.minLength}
+          min={showValidation ? rules.minLength : undefined}
           max={rules.maxLength}
           showProgress={!!rules.maxLength}
         />

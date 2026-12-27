@@ -264,6 +264,7 @@ function TravelWizardStepRoute({
 
     try {
       const savedTravel = await onManualSave()
+      if (!savedTravel) return
       void showToastMessage({
         type: 'success',
         text1: i18nT('travel:components.travel.TravelWizardStepRoute.chernovik_sohranen_e41a2f03'),
@@ -276,7 +277,7 @@ function TravelWizardStepRoute({
       quickDraftTimeoutRef.current = setTimeout(() => {
         quickDraftTimeoutRef.current = null
         if (!isMountedRef.current) return
-        router.push(buildQuickDraftRoute(savedTravel ?? null))
+        router.push(buildQuickDraftRoute(savedTravel))
       }, 250)
     } catch (error) {
       if (!hasToastBeenShown(error)) {

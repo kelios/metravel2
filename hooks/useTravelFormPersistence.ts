@@ -9,11 +9,13 @@ import { useFormState } from '@/hooks/useFormState';
 import { useImprovedAutoSave } from '@/hooks/useImprovedAutoSave';
 import {
   getEmptyFormData,
+  isFormDataOverride,
   cleanEmptyFields,
   normalizeTravelId,
 } from '@/utils/travelFormUtils';
 import {
   ensureRequiredDraftFields,
+  newTravelDraftState,
   normalizeDraftPlaceholders,
   normalizeNullableStrings,
   normalizeMarkersForSave,
@@ -53,7 +55,7 @@ import { translate as i18nT } from '@/i18n'
 
 
 type ToastAwareError = Error & { toastShown?: boolean };
-type ManualSaveOptions = SaveFormDataOptions & { awaitPointPhotos?: boolean };
+type ManualSaveOptions = SaveFormDataOptions & { awaitPointPhotos?: boolean; forPhotoUpload?: boolean };
 const getLocalizedSaveErrorDetails = (
   error: unknown,
   rawDetails: string,
@@ -73,25 +75,6 @@ const getLocalizedSaveErrorDetails = (
   }
 
   return localizeBackendFieldError(rawDetails)
-}
-
-/**
- * Несёт ли аргумент `handleManualSave` реальные данные формы.
- *
- * Кнопка «Сохранить» в шапке мастера подключена как `onSave={onManualSave}`
- * (`TravelWizardStepBasic.tsx:213` и соседние шаги), а RN `Pressable` зовёт
- * `onPress(event)` — то есть сюда приезжает press-событие в роли `dataOverride`.
- * Данных формы в нём нет (дальше его безвредно съедает `filterAllowedKeys`), но
- * отличать «пользователь нажал сохранить» от инкрементального сейва маршрута по
- * одному лишь наличию аргумента поэтому нельзя: событие truthy, и гейт мёртвого
- * фото точки (#1834) молча не срабатывал бы ровно там, где он и нужен.
- */
-function isFormDataOverride(value: unknown): value is TravelFormData {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
-  const candidate = value as Record<string, unknown>;
-  // Синтетическое событие RN/React узнаётся по своим полям, а не по отсутствию наших.
-  if ('nativeEvent' in candidate || 'preventDefault' in candidate) return false;
-  return Object.keys(candidate).some((key) => key in getEmptyFormData(null));
 }
 
 /**
@@ -683,8 +666,13 @@ export function useTravelFormPersistence(params: UseTravelFormPersistenceParams)
       if (activeAutosaveRef.current === completion) activeAutosaveRef.current = null;
     }
   }, [cleanAndSave, saveContentDelta, manualSaveInFlightRef, stableTravelId, formDataRef, handleSaveSuccess]);
-  const autosave = useImprovedAutoSave(formState.data, initialFormData, {
+  const draftState = useCallback((data: TravelFormData) =>
+    stableTravelId == null && normalizeTravelId(data.id) == null ? newTravelDraftState(data) : 'ready', [stableTravelId]);
+  const shouldSaveSnapshot = useCallback((data: TravelFormData) => draftState(data) === 'ready', [draftState]);
+  const autosaveData = draftState(formState.data) === 'empty' ? initialFormData : formState.data;
+  const autosave = useImprovedAutoSave(autosaveData, initialFormData, {
     debounce: 5000,
+    shouldSaveSnapshot,
     onSave: handleAutosave,
     onSuccess: handleSaveSuccess,
     onError: handleSaveError,
@@ -704,7 +692,7 @@ export function useTravelFormPersistence(params: UseTravelFormPersistenceParams)
     dataOverride?: TravelFormData,
     options?: ManualSaveOptions,
   ) => {
-    const { awaitPointPhotos, ...writeOptions } = options ?? {};
+    const { awaitPointPhotos, forPhotoUpload, ...writeOptions } = options ?? {};
     const isCommand = options?.intent === 'submit' || options?.intent === 'approve' || options?.intent === 'reject';
     if (isCommand || awaitPointPhotos) {
       while (manualSavePromiseRef.current) await manualSavePromiseRef.current.catch(() => undefined);
@@ -750,12 +738,21 @@ export function useTravelFormPersistence(params: UseTravelFormPersistenceParams)
           publication_status: requireTravelPublicationStatus(liveData),
         };
 
+        const hasServerId = normalizeTravelId(toSave.id) ?? stableTravelId;
+        if (hasServerId == null && !isCommand && !forPhotoUpload && newTravelDraftState(toSave) !== 'ready') {
+          void showToastMessage({
+            type: 'info',
+            text1: i18nT('travel:components.travel.TravelWizardStepBasic.zapolnite_nazvanie_dcc2bb40'),
+            text2: i18nT('travel:components.travel.TravelWizardStepBasic.minimum_3_simvola_dlya_sohraneniya_chernovik_7c14db5e'),
+          });
+          return;
+        }
+
         // Guard «анти-потеря текста»: у существующей статьи (есть id) сверяем rich-text
         // поля с серверным baseline. Если текст резко разрушается (затирается на пустоту/
         // заглушку — инцидент travel/225), спрашиваем подтверждение. Это защита данных,
         // НЕ completeness-валидация: автосейв не трогаем, статус/модерацию не меняем.
         // Отмена → чистый no-op: ничего не отправляем, форму не трогаем.
-        const hasServerId = normalizeTravelId(toSave?.id) ?? stableTravelId;
         const bodySnapshot: RichTextSnapshot = {
           description: toSave?.description ?? '',
           plus: toSave?.plus ?? '',

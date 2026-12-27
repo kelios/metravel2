@@ -3,9 +3,11 @@
 // Извлечены из hooks/useTravelFormData.ts для независимого тестирования и переиспользования
 
 import { hasValidRouteCoordinates, normalizedPointCategoryIds, positiveIntegerId } from './travelReadiness';
+import { getEditorVisibleTextLength } from '@/utils/editorVisibleText';
 import { resolveTravelPublicationStatus } from '@/utils/travelPublicationStatus';
 import type { TravelFormData } from '@/types/types';
 
+export const MIN_DRAFT_NAME_LENGTH = 3;
 export const DRAFT_PLACEHOLDER_PREFIX = '__draft_placeholder__';
 
 // Live prod `travel_address.address` column is varchar(100); cap point addresses
@@ -195,7 +197,7 @@ export function ensureRequiredDraftFields(payload: TravelFormData): TravelFormDa
     const isDraft = resolveTravelPublicationStatus(normalized) === 'draft';
     const normalizedName = typeof normalized.name === 'string' ? normalized.name.trim() : '';
 
-    if (isDraft && normalizedName.length < 3) {
+    if (isDraft && normalizedName.length < MIN_DRAFT_NAME_LENGTH) {
         normalized.name = getDraftNamePlaceholder() as any;
     }
 
@@ -295,6 +297,27 @@ export function isBlankTravelContent(data: TravelFormData): boolean {
     if (hasList) return false;
 
     return true;
+}
+
+// The full-replace guard above ignores server media echoes. On creation,
+// a selected cover or embedded photo is itself a valid first edit.
+export function newTravelDraftState(data: TravelFormData): 'empty' | 'local' | 'ready' {
+    if (data.visa || data.visitedDate?.trim() || data.meta_description?.trim() ||
+        data.gallery?.length || data.travel_image_thumb_url?.trim() || data.travel_image_thumb_small_url?.trim()) {
+        return 'ready';
+    }
+    const name = isBlankContentString(data.name) ? '' : data.name?.trim() ?? '';
+    if (name.length >= MIN_DRAFT_NAME_LENGTH) return 'ready';
+    const candidate = { ...data, name: '' };
+    for (const field of ['description', 'plus', 'minus', 'recommendation'] as const) {
+        const value = data[field];
+        if (value && !isBlankOrDraftPlaceholderText(value) &&
+            (/<(?:img|iframe|video|audio)\b/i.test(value) || getEditorVisibleTextLength(value) > 0)) return 'ready';
+        candidate[field] = '';
+    }
+    if (!isBlankTravelContent(candidate)) return 'ready';
+    // ensureRequiredDraftFields replaces shorter titles with a placeholder.
+    return name ? 'local' : 'empty';
 }
 
 // --- Helpers for applySavedData: keep local value when server returns empty/nil ---
@@ -564,6 +587,11 @@ export function mergeOverridePreservingUserInput(
     override: TravelFormData,
 ): TravelFormData {
     const merged: any = { ...current, ...override };
+    // A draft save queued behind the first autosave still carries the pre-create identity.
+    if (current.id != null && override.id == null) {
+        merged.id = current.id;
+        merged.slug = current.slug;
+    }
 
     MERGE_STRING_FIELDS.forEach((key) => {
         const o = (override as any)[key];

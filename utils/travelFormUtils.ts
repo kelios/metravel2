@@ -265,6 +265,15 @@ export function getEmptyFormData(id: string | null): TravelFormData {
   };
 }
 
+// A press event must not bypass the deliberate-save image check (#1834).
+export function isFormDataOverride(value: unknown): value is TravelFormData {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const candidate = value as Record<string, unknown>;
+  // Синтетическое событие RN/React узнаётся по своим полям, а не по отсутствию наших.
+  if ('nativeEvent' in candidate || 'preventDefault' in candidate) return false;
+  return Object.keys(candidate).some((key) => key in getEmptyFormData(null));
+}
+
 /**
  * Преобразует данные путешествия с сервера в формат формы
  */

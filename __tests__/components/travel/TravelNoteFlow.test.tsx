@@ -113,7 +113,7 @@ describe('TravelNoteFlow (#2666)', () => {
     // Нижняя панель телефона — короткие подписи, чтобы не обрезаться рядом с «Назад».
     expect(screen.getByTestId('travel-note.footer-next')).toHaveTextContent('Далее');
     await act(async () => { await fireEvent.press(screen.getByTestId('gallery-stub')); });
-    expect(harness.handleManualSave).toHaveBeenCalledWith({ publication_format: 'note' });
+    expect(harness.handleManualSave).toHaveBeenCalledWith({ publication_format: 'note' }, { forPhotoUpload: true });
 
     await fireEvent.press(screen.getByTestId('travel-note.next'));
     await fireEvent.press(screen.getByTestId('pick-poland'));

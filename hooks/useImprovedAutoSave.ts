@@ -21,6 +21,8 @@ interface UseImprovedAutoSaveOptions<T> {
   retryDelay?: number;
   enableRetry?: boolean;
   enabled?: boolean;
+  /** A local-only snapshot cannot start a request or preempt a previous one. */
+  shouldSaveSnapshot?: (data: T) => boolean;
   isOnline?: boolean;
   /**
    * Минимальное окно, в течение которого после таймаута фоновое сохранение
@@ -96,6 +98,7 @@ export function useImprovedAutoSave<T>(
     retryDelay = 1000,
     enableRetry = true,
     enabled = true,
+    shouldSaveSnapshot,
     isOnline: networkIsOnline = true,
     timeoutCooldown = 30000,
   } = options;
@@ -206,7 +209,7 @@ export function useImprovedAutoSave<T>(
     retryAttempt = 0,
     options?: { preempt?: boolean; notifyStart?: boolean },
   ): Promise<T> => {
-    if (!enabled) {
+    if (!enabled || (shouldSaveSnapshot && !shouldSaveSnapshot(dataToSave))) {
       return dataToSave;
     }
 
@@ -336,7 +339,16 @@ export function useImprovedAutoSave<T>(
       // Retry logic (сохранён, но используется только при необходимости,
       // чтобы не усложнять основную логику автосейва)
       if (enableRetry && retryAttempt < maxRetries && isOnlineRef.current && isRetryableSaveError(saveError)) {
-        // ✅ FIX: Проверка монтирования перед setState
+        // The author may have cleared the first draft while its PUT was in flight.
+        if (shouldSaveSnapshot && !shouldSaveSnapshot(latestDataRef.current)) {
+          const clean = isEqual(latestDataRef.current, lastSavedDataRef.current);
+          if (clean) confirmedRevisionRef.current = localRevisionRef.current;
+          setState(prev => ({
+            ...prev, status: clean ? 'idle' : 'debouncing', phase: clean ? 'clean' : 'pending',
+            confirmedRevision: confirmedRevisionRef.current, inFlightRevision: null, error: null, retryCount: 0,
+          }));
+          return latestDataRef.current;
+        }
         if (mountedRef.current) {
           setState(prev => ({
             ...prev,
@@ -406,7 +418,7 @@ export function useImprovedAutoSave<T>(
         }
       }
     }
-  }, [onSave, onSuccess, onError, onStart, enableRetry, maxRetries, retryDelay, enabled, timeoutCooldown]);
+  }, [onSave, onSuccess, onError, onStart, enableRetry, maxRetries, retryDelay, enabled, shouldSaveSnapshot, timeoutCooldown]);
 
   // Единственная точка запуска фонового сохранения. Ею пользуются все три
   // источника — debounce-тик, возврат в онлайн и добор правок после завершения
@@ -573,7 +585,7 @@ export function useImprovedAutoSave<T>(
 
   // Manual save function
   const saveNow = useCallback(async (): Promise<T> => {
-    if (!enabled) {
+    if (!enabled || (shouldSaveSnapshot && !shouldSaveSnapshot(data))) {
       return data;
     }
 
@@ -584,7 +596,7 @@ export function useImprovedAutoSave<T>(
     cleanup();
     blockingErrorStatusRef.current = null;
     return performSave(data, 0, { preempt: true });
-  }, [data, performSave, cleanup, state.isOnline, enabled]);
+  }, [data, performSave, cleanup, state.isOnline, enabled, shouldSaveSnapshot]);
 
   // Reset to original data
   const resetToOriginal = useCallback(() => {

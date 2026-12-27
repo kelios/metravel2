@@ -19,6 +19,7 @@ import type { TravelFormData } from '@/types/types';
 import { getContextualTips } from '@/utils/contextualTips';
 import { hasToastBeenShown } from '@/utils/errorHelpers';
 import { showToastMessage } from '@/utils/toast';
+import { MIN_DRAFT_NAME_LENGTH } from '@/utils/travelFormNormalization';
 import { validateStep } from '@/utils/travelWizardValidation';
 import { buildQuickDraftRoute } from '@/utils/travelQuickDraftNavigation';
 import { WIZARD_KEYBOARD_BEHAVIOR } from '@/components/travel/upsert/wizardKeyboard';
@@ -39,7 +40,7 @@ interface TravelWizardStepBasicProps {
   totalSteps: number;
   formData: TravelFormData;
   setFormData: React.Dispatch<React.SetStateAction<TravelFormData>>;
-  onManualSave: () => Promise<TravelFormData | void>;
+  onManualSave: (dataOverride?: TravelFormData) => Promise<TravelFormData | void>;
   snackbarVisible: boolean;
   snackbarMessage: string;
   onDismissSnackbar: () => void;
@@ -65,7 +66,6 @@ interface TravelWizardStepBasicProps {
 }
 
 const EMPTY_ERRORS: string[] = [];
-const MIN_DRAFT_NAME_LENGTH = 3;
 const KEYBOARD_BEHAVIOR = WIZARD_KEYBOARD_BEHAVIOR;
 
 const getProgressPercent = (progress: number) => {
@@ -79,19 +79,6 @@ const formatContextualTips = (formData: TravelFormData) => {
 
   return tips.map((tip) => `${tip.title}: ${tip.message}`).join('\n\n');
 };
-
-function useFirstEditFlag() {
-  const hasMarkedEditRef = useRef(false);
-  const [hasEditedForm, setHasEditedForm] = useState(false);
-
-  const markFormEdited = useCallback(() => {
-    if (hasMarkedEditRef.current) return;
-    hasMarkedEditRef.current = true;
-    setHasEditedForm(true);
-  }, []);
-
-  return { hasEditedForm, markFormEdited };
-}
 
 function TravelWizardStepBasic({
   currentStep,
@@ -123,7 +110,15 @@ function TravelWizardStepBasic({
   const colors = useThemedColors();
   const router = useRouter();
   const { isHydrated, isMobile } = useResponsive();
-  const { hasEditedForm, markFormEdited } = useFirstEditFlag();
+  const [nameEdited, setNameEdited] = useState(false);
+  const [descriptionEdited, setDescriptionEdited] = useState(false);
+  const [showAll, setShowAll] = useState(() => Boolean(formData.id));
+  const showStepErrors = showAll || stepErrors.length > 0;
+  React.useEffect(() => {
+    if (focusAnchorId) setShowAll(true);
+  }, [focusAnchorId]);
+  const showNameErrors = showStepErrors || nameEdited;
+  const showDescriptionErrors = showStepErrors || descriptionEdited;
   const { animatedStyle: stepAnimatedStyle } = useStepTransition({
     duration: 350,
     fadeIn: true,
@@ -136,43 +131,37 @@ function TravelWizardStepBasic({
   const progressPercent = getProgressPercent(progress);
 
   const validation = useMemo(() => validateStep(1, formData), [formData]);
-  const validationMessages = useMemo(
-    () => ({
-      errorMessages: validation.errors.map((error) => error.message),
-      warningMessages: validation.warnings.map((warning) => warning.message),
-    }),
-    [validation],
-  );
+  const errorMessages = validation.errors
+    .filter(({ field }) => field === 'name' ? showNameErrors : showDescriptionErrors)
+    .map(({ message }) => message);
+  const warningMessages = validation.warnings.map(({ message }) => message);
   const contextualTipsBody = useMemo(() => formatContextualTips(formData), [formData]);
 
-  const hasValidationErrors = validation.errors.length > 0;
-  const hasSubmitAttemptErrors = stepErrors.length > 0;
-  const shouldShowDesktopValidationSummary =
-    !isCompactLayout && (hasSubmitAttemptErrors || (hasEditedForm && hasValidationErrors));
-  const shouldShowMobileValidationSummary =
-    isCompactLayout && (hasSubmitAttemptErrors || hasEditedForm) && hasValidationErrors;
-
-  const setEditedFormData = useCallback<React.Dispatch<React.SetStateAction<TravelFormData>>>(
+  const setDescription = useCallback<React.Dispatch<React.SetStateAction<TravelFormData>>>(
     (nextFormData) => {
-      markFormEdited();
+      setDescriptionEdited(true);
       setFormData(nextFormData);
     },
-    [markFormEdited, setFormData],
+    [setFormData],
   );
 
-  const handleNameChange = useCallback(
-    (name: string) => {
-      setEditedFormData((previousFormData) => ({ ...previousFormData, name }));
-    },
-    [setEditedFormData],
-  );
+  const handleNameChange = useCallback((name: string) => {
+    setNameEdited(true);
+    setFormData((previousFormData) => ({ ...previousFormData, name }));
+  }, [setFormData]);
 
   const handleCountriesChange = useCallback((value: string | number | (string | number)[]) => {
     const countries = (Array.isArray(value) ? value : [value]).map(String).filter(Boolean);
-    setEditedFormData((previousFormData) => ({ ...previousFormData, countries }));
-  }, [setEditedFormData]);
+    setFormData((previousFormData) => ({ ...previousFormData, countries }));
+  }, [setFormData]);
+
+  const handleSave = useCallback((...args: Parameters<typeof onManualSave>) => {
+    setShowAll(true);
+    return onManualSave(...args);
+  }, [onManualSave]);
 
   const handleQuickDraft = useCallback(async () => {
+    setShowAll(true);
     const name = String(formData.name ?? '').trim();
     if (name.length < MIN_DRAFT_NAME_LENGTH) {
       void showToastMessage({
@@ -185,6 +174,7 @@ function TravelWizardStepBasic({
 
     try {
       const savedTravel = await onManualSave();
+      if (!savedTravel) return;
       void showToastMessage({
         type: 'success',
         text1: i18nT('travel:components.travel.TravelWizardStepBasic.chernovik_sohranen_7e87a328'),
@@ -192,7 +182,7 @@ function TravelWizardStepBasic({
       });
 
       setTimeout(() => {
-        router.push(buildQuickDraftRoute(savedTravel ?? null));
+        router.push(buildQuickDraftRoute(savedTravel));
       }, redirectDelayMs);
     } catch (error) {
       if (!hasToastBeenShown(error)) {
@@ -218,13 +208,13 @@ function TravelWizardStepBasic({
           title={stepMeta?.title ?? i18nT('travel:components.travel.TravelWizardStepBasic.default.title')}
           subtitle={stepMeta?.subtitle ?? i18nT('travel:components.travel.TravelWizardStepBasic.default.subtitle')}
           progressPercent={progressPercent}
-          errorCount={validation.errors.length}
-          warningCount={validation.warnings.length}
+          errorCount={errorMessages.length}
+          warningCount={warningMessages.length}
           autosaveBadge={autosaveBadge}
           isSaveInFlight={isSaveInFlight}
           onPrimary={onGoNext}
           primaryLabel={stepMeta?.nextLabel ?? i18nT('travel:components.travel.TravelWizardStepBasic.default.nextLabel')}
-          onSave={onManualSave}
+          onSave={handleSave}
           onQuickDraft={handleQuickDraft}
           quickDraftLabel={i18nT('travel:components.travel.TravelWizardStepBasic.bystryy_chernovik_fade1968')}
           tipTitle={contextualTipsBody ? i18nT('travel:components.travel.TravelWizardStepBasic.sovety_2e15efc4') : stepMeta?.tipTitle}
@@ -236,25 +226,25 @@ function TravelWizardStepBasic({
           onOpenPublic={onOpenPublic}
         />
 
-        {(shouldShowDesktopValidationSummary || shouldShowMobileValidationSummary) && (
+        {errorMessages.length > 0 && (
           <View
             style={styles.validationSummaryWrapper}
             accessibilityLiveRegion="polite"
             {...(Platform.OS === 'web' ? ({ 'aria-live': 'polite' } as any) : null)}
           >
-            {shouldShowMobileValidationSummary ? (
+            {isCompactLayout ? (
               <CollapsibleValidationSummary
-                errorCount={validation.errors.length}
-                warningCount={validation.warnings.length}
-                errorMessages={validationMessages.errorMessages}
-                warningMessages={validationMessages.warningMessages}
+                errorCount={errorMessages.length}
+                warningCount={warningMessages.length}
+                errorMessages={errorMessages}
+                warningMessages={warningMessages}
               />
             ) : (
               <ValidationSummary
-                errorCount={validation.errors.length}
-                warningCount={validation.warnings.length}
-                errorMessages={validationMessages.errorMessages}
-                warningMessages={validationMessages.warningMessages}
+                errorCount={errorMessages.length}
+                warningCount={warningMessages.length}
+                errorMessages={errorMessages}
+                warningMessages={warningMessages}
               />
             )}
           </View>
@@ -273,6 +263,7 @@ function TravelWizardStepBasic({
                 value={formData.name || ''}
                 onChange={handleNameChange}
                 fieldName="name"
+                showValidation={showNameErrors}
                 step={1}
                 required
                 placeholder={i18nT('travel:components.travel.TravelWizardStepBasic.naprimer_nedelya_v_gruzii_87fa16d7')}
@@ -298,8 +289,8 @@ function TravelWizardStepBasic({
 
               <ContentUpsertSection
                 formData={formData}
-                setFormData={setEditedFormData}
-                onManualSave={onManualSave}
+                setFormData={setDescription}
+                onManualSave={handleSave}
                 firstErrorField={firstErrorField}
                 autosaveStatus={autosaveStatus}
                 focusAnchorId={focusAnchorId}

@@ -225,6 +225,15 @@ describe('TravelWizardStepRoute (Шаг 2)', () => {
         });
     });
 
+    it('does not confirm a quick draft after an empty save was declined', async () => {
+        const save = jest.fn().mockResolvedValue(undefined);
+        const screen = await render(<TravelWizardStepRoute {...defaultProps} onManualSave={save} />);
+        await fireEvent.press(screen.getByTestId('travel-wizard-more'));
+        await fireEvent.press(screen.getByTestId('travel-wizard-quick-draft'));
+        expect(save).toHaveBeenCalledTimes(1);
+        expect(mockShowToast).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'success' }));
+    });
+
     describe('✅ Поиск мест', () => {
         it('ищет места через свой шлюз адресного поиска, а не Nominatim', async () => {
             const request = mockGatewayOnce([{ ...PARIS, name: 'Эйфелева башня', label: 'Эйфелева башня, Париж, Франция', lat: 48.8582599, lng: 2.2945006 }]);
