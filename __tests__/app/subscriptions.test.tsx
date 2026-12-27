@@ -265,9 +265,11 @@ describe('SubscriptionsScreen', () => {
         await ui.findByText('Author 20');
         const filterToggle = () => ui.getByTestId('subscriptions-filter-toggle');
         expect(filterToggle().props.accessibilityState.expanded).toBe(false);
+        expect(filterToggle().props['aria-expanded']).toBe(false);
         expect(ui.queryByRole('button', { name: 'По имени' })).toBeNull();
         await fireEvent.press(filterToggle());
         expect(filterToggle().props.accessibilityState.expanded).toBe(true);
+        expect(filterToggle().props['aria-expanded']).toBe(true);
         await fireEvent.press(ui.getByRole('button', { name: 'По имени' }));
         await ui.findByText('Author 00');
         await fireEvent.changeText(ui.getByLabelText('Поиск по подпискам'), 'Author 20');

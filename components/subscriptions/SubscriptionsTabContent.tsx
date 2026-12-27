@@ -146,6 +146,7 @@ export default function SubscriptionsTabContent({
         <Pressable testID="subscriptions-filter-toggle" accessibilityRole="button"
           accessibilityLabel={filtersExpanded ? t('travel:components.listTravel.ModernFilters.zakryt_filtry_65ea723a') : t('travel:components.listTravel.ModernFilters.filtry_11f4ea40')}
           accessibilityState={{ expanded: filtersExpanded, selected: filtersActive }}
+          aria-expanded={filtersExpanded}
           aria-pressed={filtersActive}
           onPress={() => setFiltersExpanded(open => !open)}
           style={[styles.compactFilterToggle, globalFocusStyles.focusable,

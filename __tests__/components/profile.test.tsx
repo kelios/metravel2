@@ -416,6 +416,22 @@ describe('ProfileScreen', () => {
     expect(useAuthStore.getState()).toMatchObject({ authReady: true, isAuthenticated: true, userId: '123' });
   });
 
+  it('exposes explicit expansion and active state on the compact profile filter host', async () => {
+    const { OwnTravelFilterToggle } = require('@/components/screens/profile/OwnTravelFilters');
+    const onPress = jest.fn();
+    const ui = await render(<OwnTravelFilterToggle expanded={false} active={true} onPress={onPress} />);
+    const toggle = () => ui.getByTestId('profile-travel-filter-toggle');
+    expect(toggle().props.accessibilityState.expanded).toBe(false);
+    expect(toggle().props['aria-expanded']).toBe(false);
+    expect(toggle().props['aria-pressed']).toBe(true);
+    await fireEvent.press(toggle());
+    expect(onPress).toHaveBeenCalledTimes(1);
+    await ui.rerender(<OwnTravelFilterToggle expanded={true} active={true} onPress={onPress} />);
+    expect(toggle().props.accessibilityState.expanded).toBe(true);
+    expect(toggle().props['aria-expanded']).toBe(true);
+    expect(toggle().props['aria-pressed']).toBe(true);
+  });
+
   it('keeps the active draft tab and counters through title search, sort, empty and reset', async () => {
     setupAuth({ isAuthenticated: true });
     setupFavorites(0, 0);

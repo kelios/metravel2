@@ -30,6 +30,7 @@ export function OwnTravelFilterToggle({ expanded, active, onPress }: {
       accessibilityRole="button"
       accessibilityLabel={expanded ? t('travel:components.listTravel.ModernFilters.zakryt_filtry_65ea723a') : t('travel:components.listTravel.ModernFilters.filtry_11f4ea40')}
       accessibilityState={{ expanded, selected: active }}
+      aria-expanded={expanded}
       aria-pressed={active}
       style={[styles.toggle, globalFocusStyles.focusable,
         { borderColor: active ? colors.primary : colors.border, backgroundColor: active ? colors.primarySoft : colors.surface }]}>
