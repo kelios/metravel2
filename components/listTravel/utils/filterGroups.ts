@@ -58,6 +58,18 @@ type BuildTravelFilterGroupsParams = {
   countryLabel?: (country: NonNullable<FilterOptions['countries']>[number]) => string;
 };
 
+export function catalogFacetVisibility({ isPublicCatalog, isSiteSearch, isTravelBy }: {
+  isPublicCatalog: boolean
+  isSiteSearch: boolean
+  isTravelBy: boolean
+}) {
+  return {
+    showContentLocaleFilter: isSiteSearch && isPublicCatalog,
+    showDurationRangeFilter: isPublicCatalog && (isSiteSearch || isTravelBy),
+    showVerifiedTrackFilter: isSiteSearch && isPublicCatalog,
+  }
+}
+
 const getSelectedValue = (
   selectedFilters: BuildTravelFilterGroupsParams['selectedFilters'],
   filterKey: string

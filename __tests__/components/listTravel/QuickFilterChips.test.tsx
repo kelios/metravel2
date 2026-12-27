@@ -69,3 +69,17 @@ describe('QuickFilterChips (#3576)', () => {
     expect(onSelect).toHaveBeenLastCalledWith('duration', ['half_day'])
   })
 })
+
+it('keeps the count slot while pending and shows a confirmed zero for all ages (#5473)', async () => {
+  const onSelect = jest.fn()
+  const items = normalizeQuickFilters([], [{ id: '3' }, { id: '4' }])
+  const row = (childrenTotal?: number) => (
+    <QuickFilterChips presets={items} filter={{ companions: [3] }} onSelect={onSelect} childrenTotal={childrenTotal} />
+  )
+  const screen = await render(row())
+  expect(screen.getByTestId('catalog-quick-filter-with_children-count-pending', { includeHiddenElements: true })).toBeTruthy()
+  await screen.rerender(row(0))
+  expect(screen.getByText('(0)')).toBeTruthy()
+  await fireEvent.press(screen.getByRole('button', { name: 'С детьми' }))
+  expect(onSelect).toHaveBeenCalledWith('companions', [3, 4])
+})

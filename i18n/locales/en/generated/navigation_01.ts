@@ -27,6 +27,8 @@ export const navigationGenerated1 = {
   "components.layout.BottomDock.navigatsiya_24d0f434": "Navigation",
   "components.layout.BottomDock.zakryt_menyu_2bc0d545": "Close menu",
   "components.layout.ConsentBanner.analitika_bez_reklamy_dannye_dlya_reklamy_ne_615618ed": "Optional analytics, no ads.",
+  "components.layout.ConsentBanner.analyticsCookies": "Analytics cookies",
+  "components.layout.ConsentBanner.analyticsCookiesLabel": "Analytics cookies without ads. Details and settings",
   "components.layout.ConsentBanner.otklonit_054e0823": "Reject",
   "components.layout.ConsentBanner.podrobnee_1db70e5c": "More details",
   "components.layout.ConsentBanner.podrobnee_o_cookies_caf7ecdc": "More about cookies",

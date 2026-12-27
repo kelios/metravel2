@@ -1,3 +1,4 @@
+import {webBottomChromeInset} from '@/components/layout/bottomChromeInset';
 import {DESIGN_TOKENS} from '@/constants/designSystem';
 export const booksCss=`
 .ready-books{max-width:1120px;margin:auto;padding:24px 16px 64px;overflow-wrap:anywhere;line-height:1.55}
@@ -10,6 +11,9 @@ export const booksCss=`
 .ready-books-pages{display:flex;gap:12px;align-items:flex-start;overflow:auto;min-height:280px}.ready-books-paper{position:relative;flex:1;min-width:0;display:flex;align-items:center;justify-content:center;border:1px solid currentColor}.ready-books-paper img{width:100%;display:block}
 .ready-books-preview{padding:20px;border:1px solid currentColor;border-radius:${DESIGN_TOKENS.radii.lg}px;margin-top:20px}
 .ready-books-files{list-style:none;padding:0}.ready-books-files li{padding:16px 0;border-bottom:1px solid currentColor;display:flex;flex-wrap:wrap;gap:12px;align-items:center}.ready-books-files li>span{flex:1;min-width:180px}.ready-books a.ready-books-download{text-decoration:none;justify-content:center;padding:0 20px;border:1px solid currentColor;border-radius:${DESIGN_TOKENS.radii.md}px;font-weight:600}
+@media(max-width:799px){
+  [data-testid="ready-books-scroll"]:has(.ready-books-preview){scroll-padding-bottom:${webBottomChromeInset()}}
+}
 @media(min-width:800px){.ready-books{padding:48px 32px 80px}.ready-books h1{font-size:40px}}
 `;
 
@@ -160,13 +164,13 @@ export const editionCss=`
 .rbe .rbe-more-body{display:block;padding:${sp.sm}px ${sp.md}px ${sp.md}px}
 .rbe .rbe-more-body .rbe-small{display:block;margin-top:2px}
 .rbe .rbe-foot{padding:${sp.xxl}px 0 0}
-.rbe-sticky{position:sticky;bottom:var(--mt-dock-h,0px);margin:0 -${sp.md}px;z-index:${DESIGN_TOKENS.zIndex.sticky};display:flex;gap:${sp.xs}px;background:${c.surface};border-top:1px solid ${c.borderStrong};box-shadow:${sh.medium};padding:${sp.xs}px ${sp.md}px calc(${sp.xs}px + max(0px,env(safe-area-inset-bottom,0px) - var(--mt-dock-h,0px)))}
+.rbe-sticky{position:sticky;bottom:${webBottomChromeInset()};margin:0 -${sp.md}px;z-index:${DESIGN_TOKENS.zIndex.sticky};display:flex;gap:${sp.xs}px;background:${c.surface};border-top:1px solid ${c.borderStrong};box-shadow:${sh.medium};padding:${sp.xs}px ${sp.md}px calc(${sp.xs}px + max(0px,env(safe-area-inset-bottom,0px) - var(--mt-dock-h,0px)))}
 .rbe .rbe-sticky .rbe-btn{flex:1;min-width:0;padding:0 ${sp.sm}px}
 @media(prefers-reduced-motion:reduce){.rbe .rbe-acc-chev{transition:none}}
 @media(max-width:560px){.rbe .rbe-cta .rbe-btn{flex:1;padding:0 ${sp.sm}px}}
 @media(max-width:799px){
-  .rbe{padding-bottom:calc(72px + var(--mt-dock-h,0px))}
-  html:has(.rbe-sticky),[data-testid="ready-books-scroll"]:has(.rbe-sticky){scroll-padding-bottom:calc(88px + var(--mt-dock-h,0px))}
+  .rbe{padding-bottom:${webBottomChromeInset(72)}}
+  html:has(.rbe-sticky),[data-testid="ready-books-scroll"]:has(.rbe-sticky){scroll-padding-bottom:${webBottomChromeInset(88)}}
 }
 @media(min-width:561px){.rbe .rbe-sizes{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(min-width:720px){

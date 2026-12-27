@@ -31,11 +31,11 @@ import { omitTravelSortQueryParams } from '@/api/travelQueryShared'
 import { BELARUS_ID, SEARCH_DEBOUNCE } from './utils/listTravelConstants'
 import { useListTravelFilters } from './hooks/useListTravelFilters'
 import { useListTravelData } from './hooks/useListTravelData'
-import { useListTravelFilterOptions, useListTravelFacets } from './hooks/useListTravelFilterData'
+import { useCatalogFacets, useListTravelFilterOptions, useListTravelFacets } from './hooks/useListTravelFilterData'
 import { useListTravelDelete } from './hooks/useListTravelDelete'
 import { useListTravelExport } from './hooks/useListTravelExport'
 import { useListTravelInitialFilter } from './hooks/useListTravelInitialFilter'
-import { buildTravelFilterGroups } from './utils/filterGroups'
+import { buildTravelFilterGroups, catalogFacetVisibility } from './utils/filterGroups'
 import { getDogSearchSuggestion } from './utils/dogSearchSuggestion'
 import {
   attachActiveConditionActions,
@@ -283,7 +283,7 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
       filterOptionsLoading,
       hasFilterOptionsError,
       refetchFilterOptions,
-    } = useListTravelFilterOptions(shouldFetchFilterOptions);
+    } = useListTravelFilterOptions(shouldFetchFilterOptions, isPublicCatalog && (isSiteSearch || isTravelBy));
 
     const {
         filter,
@@ -401,7 +401,9 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
       isCatalogQueryLoading === false && isCatalogLoading === false && (catalogStatus === 'success' || catalogStatus === 'error') && isFetching === false;
     const facetReady = useSecondarySearchReady(hashKey([userId, planningSession, debSearch, facetParams]), articleSettled);
     const extrasReady = useSecondarySearchReady(hashKey([userId, planningSession, debSearch]), articleSettled);
-    const { facetCounts, facetCountsPending, facetCountsSettled } = useListTravelFacets({
+    const { facetCounts, facetCountsPending, facetCountsSettled, childrenTotal } = useCatalogFacets({
+      presets: options?.quick_filters,
+      countReady: !routePending && facetReady && search.trim() === debSearch.trim(),
       enabled: shouldFetchFilterOptions && (!isSiteSearch || (!routePending && (!debSearch || facetReady))),
       search: debSearch,
       queryParams: facetParams,
@@ -616,9 +618,7 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
         facetCountsPending,
         facetCountsCurrent: facetCountsSettled && search.trim() === debSearch.trim(),
         selectedFilters: filter,
-        showContentLocaleFilter: isSiteSearch && isPublicCatalog,
-        showDurationRangeFilter: isSiteSearch && isPublicCatalog,
-        showVerifiedTrackFilter: isSiteSearch && isPublicCatalog,
+        ...catalogFacetVisibility({ isPublicCatalog, isSiteSearch, isTravelBy }),
         radiusCity: isSiteSearch && isPublicCatalog ? normalizeCatalogRadiusCity(filter.radius_origin ?? selectedDeparture) : null,
         includeSort: shouldSidebarIncludeSort({ usesOverlaySidebar, isExport }),
         includeProximitySort: isPublicCatalog,
@@ -812,15 +812,14 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
     const quickFilterChips = useMemo(
       () => (isPublicCatalog ? (
         <QuickFilterChips
-          presets={quickFilterPresets}
-          filter={filter}
-          onSelect={handleFilterSelect}
+          presets={quickFilterPresets} childrenTotal={childrenTotal}
+          filter={filter} onSelect={handleFilterSelect}
           pending={filterOptionsLoading}
           inline={isSiteSearch}
           trailing={compactSiteSearch && isWebSiteSearch ? <CatalogEntryLinks current="routes" variant="inline" /> : null}
         />
       ) : null),
-      [compactSiteSearch, filter, filterOptionsLoading, handleFilterSelect, isPublicCatalog, isSiteSearch, isWebSiteSearch, quickFilterPresets],
+      [childrenTotal, compactSiteSearch, filter, filterOptionsLoading, handleFilterSelect, isPublicCatalog, isSiteSearch, isWebSiteSearch, quickFilterPresets],
     );
     const handleDepartureOriginChange = useCallback((action: 'choose' | 'clear') => {
       // A limit belongs to the city the user picked, never a later city or GPS fallback.

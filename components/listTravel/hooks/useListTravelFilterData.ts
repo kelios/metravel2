@@ -2,6 +2,7 @@ import { useTranslation } from '@/i18n/LocaleProvider';
 import { resolveSupportedLocale } from '@/i18n/config';
 import { useMemo } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { normalizeNumericArray } from '@/utils/filterQuery'
 import { queryKeys } from '@/api/queryKeys'
 import { useQueryOwner } from '@/hooks/useQueryOwner'
 import { fetchAllFiltersOptimized } from '@/api/miscOptimized'
@@ -23,7 +24,7 @@ export interface UseListTravelFilterOptionsReturn {
  * catalog. Runs before `useListTravelFilters` because the resolved options feed
  * the filter query params.
  */
-export function useListTravelFilterOptions(enabled: boolean): UseListTravelFilterOptionsReturn {
+export function useListTravelFilterOptions(enabled: boolean, includeChildren = false): UseListTravelFilterOptionsReturn {
   const { i18n } = useTranslation();
   const lang = resolveSupportedLocale([i18n.resolvedLanguage, i18n.language]);
   const {
@@ -38,7 +39,7 @@ export function useListTravelFilterOptions(enabled: boolean): UseListTravelFilte
     staleTime: 10 * 60 * 1000,
   })
 
-  const options = useMemo(() => normalizeFilterOptions(rawOptions), [rawOptions])
+  const options = useMemo(() => normalizeFilterOptions(rawOptions, includeChildren), [rawOptions, includeChildren])
   const hasFilterOptionsError = hasFilterOptionsQueryError && !rawOptions
 
   return { options, filterOptionsLoading, hasFilterOptionsError, refetchFilterOptions }
@@ -93,4 +94,26 @@ export function useListTravelFacets({
     facetCountsSettled: enabled && isSuccess && !isPlaceholderData && !isFetching,
     confirmedTotal: enabled && isSuccess && !isPlaceholderData ? facetsData?.total : undefined,
   }
+}
+
+// #5473: summing age facets would count multi-age routes more than once.
+// Reuse the main query for a complete selection, otherwise probe its exact
+// prospective key after the catalog has settled. A tap can reuse that cache.
+export function useCatalogFacets({
+  presets, countReady, ...input
+}: UseListTravelFacetsProps & { presets: FilterOptions['quick_filters']; countReady: boolean }) {
+  const main = useListTravelFacets(input)
+  const children = presets?.find(preset => preset.id === 'with_children')?.where
+  const ids = children?.kind === 'ids' ? children.ids : []
+  const current = normalizeNumericArray(input.queryParams.companions)
+  const active = ids.every(id => current.includes(id))
+  const ready = ids.length > 0 && countReady && main.facetCountsSettled
+  const probe = useListTravelFacets({
+    enabled: ready && !active,
+    probeOnly: true,
+    search: input.search,
+    queryParams: { ...input.queryParams, companions: normalizeNumericArray([...current, ...ids]) },
+  })
+  const source = active ? main : probe
+  return { ...main, childrenTotal: ready && source.facetCountsSettled ? source.confirmedTotal : undefined }
 }

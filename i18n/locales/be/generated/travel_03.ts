@@ -351,6 +351,7 @@ export const travelGenerated3 = {
   "moderationFeedback.more": "Падрабязней",
   "moderationFeedback.decidedAt": "Рашэнне ад {{date}}",
   "moderationFeedback.correctAndResubmit": "Выправіць і адправіць зноў",
+  "components.listTravel.QuickFilterChips.withChildren": "З дзецьмі",
   "components.listTravel.QuickFilterChips.withDog": "З сабакам",
   "components.listTravel.QuickFilterChips.halfDay": "На паўдня",
   "components.listTravel.QuickFilterChips.day": "На дзень",

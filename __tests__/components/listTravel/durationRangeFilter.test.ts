@@ -1,7 +1,7 @@
 import { normalizeDurationRange } from '@/utils/catalogDurationRange'
 import { buildListTravelInitialFilter } from '@/components/listTravel/listTravelBaseModel'
 import { buildTravelQueryParams } from '@/utils/filterQuery'
-import { buildFacetCounts, buildTravelFilterGroups } from '@/components/listTravel/utils/filterGroups'
+import { buildFacetCounts, buildTravelFilterGroups, catalogFacetVisibility } from '@/components/listTravel/utils/filterGroups'
 import { applyCatalogStateToSearchParams } from '@/components/listTravel/utils/catalogUrlQuery'
 import { sanitizeCatalogFilter } from '@/components/listTravel/planning/catalogPlanning'
 import { TRAVEL_LIST_FILTER_PARAM_KEYS } from '@/utils/travelListPreload'
@@ -25,4 +25,25 @@ it('uses authoritative facet counts only and distinguishes unknown from eight-pl
   expect(group(rows)?.options.map(o=>[o.id,o.count])).toEqual(rows.map(r=>[r.id,r.count]))
   expect(group(rows.slice(0,3))).toBeUndefined()
   expect(group([...rows.slice(0,3),{id:'unknown',count:null}])).toBeUndefined()
+})
+
+it('offers the same ranges under the same country, without exposing other search-only groups (#5474)', () => {
+  const facetCounts = buildFacetCounts({ duration_range: rows })
+  const groups = (isTravelBy: boolean, isPublicCatalog = true) => buildTravelFilterGroups({
+    ...catalogFacetVisibility({ isPublicCatalog, isTravelBy, isSiteSearch: !isTravelBy }),
+    hideCountries: isTravelBy, facetCounts,
+  }).find(group => group.key === 'duration_range')
+  expect(groups(true)?.options.map(option => option.id)).toEqual(rows.map(row => row.id))
+  expect(groups(true)).toEqual(groups(false))
+  expect(groups(true, false)).toBeUndefined()
+  expect(catalogFacetVisibility({ isPublicCatalog: true, isTravelBy: true, isSiteSearch: false }))
+    .toMatchObject({ showContentLocaleFilter: false, showVerifiedTrackFilter: false })
+  const params = new URLSearchParams('duration_range=2-3,8-plus&transports=1')
+  const restored = buildListTravelInitialFilter(Object.fromEntries(params.entries()))!
+  expect(buildTravelQueryParams(restored, { isTravelBy: true })).toMatchObject({
+    duration_range: ['2-3', '8-plus'], countries: [3], transports: [1],
+  })
+  applyCatalogStateToSearchParams(params, { filter: {}, search: '' })
+  expect(params.toString()).toBe('')
+  expect(buildTravelQueryParams({}, { isTravelBy: true })).toEqual({ publish: 1, moderation: 1, countries: [3] })
 })

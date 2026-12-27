@@ -27,6 +27,8 @@ export const navigationGenerated1 = {
   "components.layout.BottomDock.navigatsiya_24d0f434": "Навігацыя",
   "components.layout.BottomDock.zakryt_menyu_2bc0d545": "Зачыніць меню",
   "components.layout.ConsentBanner.analitika_bez_reklamy_dannye_dlya_reklamy_ne_615618ed": "Аналітыка па выбары, без рэкламы.",
+  "components.layout.ConsentBanner.analyticsCookies": "Cookie для аналітыкі",
+  "components.layout.ConsentBanner.analyticsCookiesLabel": "Cookie для аналітыкі без рэкламы. Падрабязнасці і налады",
   "components.layout.ConsentBanner.otklonit_054e0823": "Адхіліць",
   "components.layout.ConsentBanner.podrobnee_1db70e5c": "Падрабязней",
   "components.layout.ConsentBanner.podrobnee_o_cookies_caf7ecdc": "Падрабязней пра cookies",

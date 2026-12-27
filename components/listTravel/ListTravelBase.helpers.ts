@@ -6,7 +6,7 @@ import type { InfiniteData, QueryClient } from '@tanstack/react-query'
 import type { Travel } from '@/types/types'
 import { queryKeys } from '@/api/queryKeys'
 import type { FilterOptions, FilterState } from './utils/listTravelTypes'
-import { getQuickFilterLabel, isQuickFilterDuration, normalizeQuickFilters } from './utils/quickFilters'
+import { getQuickFilterLabel, isQuickFilterActive, isQuickFilterDuration, normalizeQuickFilters } from './utils/quickFilters'
 import { getModernFiltersActiveCount } from './filters/filterSelectionDefaults'
 import { translate as i18nT } from '@/i18n'
 
@@ -101,19 +101,20 @@ export const normalizeCountryOptions = (items: unknown): Array<{ country_id?: nu
     .filter((item): item is NonNullable<typeof item> => item !== null)
 }
 
-export const normalizeFilterOptions = (rawOptions: any): FilterOptions | undefined => {
+export const normalizeFilterOptions = (rawOptions: any, includeChildren = false): FilterOptions | undefined => {
   if (!rawOptions) return undefined
+  const companions = normalizeNamedOptions(rawOptions.companions)
 
   return {
     countries: normalizeCountryOptions(rawOptions.countries),
     categories: normalizeNamedOptions(rawOptions.categories),
     transports: normalizeNamedOptions(rawOptions.transports),
     categoryTravelAddress: normalizeNamedOptions(rawOptions.categoryTravelAddress),
-    companions: normalizeNamedOptions(rawOptions.companions),
+    companions,
     complexity: normalizeNamedOptions(rawOptions.complexity),
     month: normalizeNamedOptions(rawOptions.month),
     over_nights_stay: normalizeNamedOptions(rawOptions.over_nights_stay),
-    quick_filters: normalizeQuickFilters(rawOptions.quick_filters),
+    quick_filters: normalizeQuickFilters(rawOptions.quick_filters, includeChildren ? companions : undefined),
     sortings: rawOptions.sortings || [],
   }
 }
@@ -277,7 +278,7 @@ const CHIP_FILTER_KEYS = [
   'allAuthorsUnpublishedOnly', 'max_distance_km', 'radius_origin',
 ] as const satisfies readonly (keyof FilterState)[]
 const CHIP_OPTION_KEYS = ['countries', 'categories', 'categoryTravelAddress', 'transports',
-  'companions', 'complexity', 'month', 'over_nights_stay'] as const satisfies readonly (keyof FilterOptions)[]
+  'companions', 'complexity', 'month', 'over_nights_stay', 'quick_filters'] as const satisfies readonly (keyof FilterOptions)[]
 
 type ChipFilterInput = Pick<FilterState, typeof CHIP_FILTER_KEYS[number]>
 type ChipOptionInput = Pick<FilterOptions, typeof CHIP_OPTION_KEYS[number]>
@@ -329,7 +330,18 @@ const selectDescriptors = ({
     includeTitle: false,
   })
   addArrayChip('transports', i18nT('travel:components.listTravel.ListTravelBase_helpers.transport_4e9bce69'), filter.transports, options?.transports)
-  addArrayChip('companions', i18nT('travel:components.listTravel.ListTravelBase_helpers.sputniki_0b9def2a'), filter.companions, options?.companions)
+  const children = options?.quick_filters?.find(preset => preset.id === 'with_children')
+  const companionTitle = i18nT('travel:components.listTravel.ListTravelBase_helpers.sputniki_0b9def2a')
+  if (children?.where.kind === 'ids' && isQuickFilterActive(filter, children)) {
+    const ages = children.where.ids
+    const others = filter.companions?.filter(id => !ages.includes(Number(id)))
+    chips.push({ key: 'companions:children', filterKey: 'companions', label: getQuickFilterLabel(children.id),
+      remove: { key: 'companions', value: others?.length ? others : undefined } })
+    const label = summarizeFilterValues(companionTitle, others, options?.companions)
+    if (label) chips.push({ key: 'companions', label, remove: { key: 'companions', value: ages } })
+  } else {
+    addArrayChip('companions', companionTitle, filter.companions, options?.companions)
+  }
   addArrayChip('complexity', i18nT('travel:components.listTravel.ListTravelBase_helpers.slozhnost_91d3c863'), filter.complexity, options?.complexity)
   addArrayChip('month', i18nT('travel:components.listTravel.ListTravelBase_helpers.mesyats_4afe8979'), filter.month, options?.month)
   if (filter.max_distance_km && filter.radius_origin) chips.push({ key: 'max_distance_km', label: catalogRadiusLabel(filter.max_distance_km), remove: { key: 'max_distance_km' } })
