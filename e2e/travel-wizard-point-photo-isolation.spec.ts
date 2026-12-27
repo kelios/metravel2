@@ -457,7 +457,13 @@ test.describe('#1603 point-photo mobile picker isolation', () => {
     const modalEditor = imageField.locator('..');
     const modalFileInput = imageField.getByTestId('photo-upload-mobile-gallery-input');
     await expect(modalFileInput).toBeAttached({ timeout: 15_000 });
-    await modalFileInput.setInputFiles({
+    // User-like picker activation captures the current upload lease before the
+    // file dialog returns. Directly setting a hidden input bypasses that guard.
+    const [chooser] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      imageField.getByTestId('photo-upload-mobile-gallery-button').click(),
+    ]);
+    await chooser.setFiles({
       name: 'mobile-picker-point.jpg',
       mimeType: 'image/jpeg',
       buffer: Buffer.from([0xff, 0xd8, 0xff, 0xd9]),

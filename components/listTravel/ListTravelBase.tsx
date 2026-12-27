@@ -40,6 +40,7 @@ import { getDogSearchSuggestion } from './utils/dogSearchSuggestion'
 import {
   attachActiveConditionActions,
   createActiveConditionSelector,
+  getVisibleActiveConditionChips,
   buildEmptyStateMessage,
   buildSearchAnalyticsFilters,
   summarizeFilterValues,
@@ -789,11 +790,9 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
     // #2459: строка смыслового подбора только на /search (не «мои», не экспорт) и под флагом.
     const showAiSearchPanel = isAiPicksEnabled() && isSiteSearch;
     const compactSiteSearch = isSiteSearch && viewportState.isCardsSingleColumn;
-    // The text field already displays the query and has a clear action. Keep
-    // real filter chips, but do not spend a second mobile row on the same text.
-    const visibleConditionChips = useMemo(() => compactSiteSearch
-      ? activeConditionChips.filter(({ key }) => key !== 'search')
-      : activeConditionChips, [activeConditionChips, compactSiteSearch]);
+    const visibleConditionChips = useMemo(() => getVisibleActiveConditionChips(activeConditionChips, {
+      isSiteSearch, isWeb: Platform.OS === 'web', compact: compactSiteSearch, showEmptyState, isError,
+    }), [activeConditionChips, compactSiteSearch, isSiteSearch, showEmptyState, isError]);
     // #2775: строка «Ещё по запросу» (квесты и места) — над карточками, фиксированной высоты.
     const searchAlsoFoundHeader = useSearchAlsoFound({
       query: debSearch,

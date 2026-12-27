@@ -97,6 +97,7 @@ export const sharedStaticResources = {
   "history.recentOnThisDevice": "Нещодавно відкрито на цьому пристрої",
   "history.syncTitle": "Синхронізувати історію",
   "history.syncDescription": "Увійдіть, щоб переглядати історію на інших пристроях.",
+  "history.filter.title": "Фільтри історії",
   "history.filter.scope": "Пошук за синхронізованими маршрутами; дати за місцевим часом.",
   "history.filter.search": "Назва маршруту",
   "history.filter.dateFrom": "Дата з",

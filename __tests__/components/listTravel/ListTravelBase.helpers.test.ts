@@ -1,6 +1,7 @@
 import {
   buildActiveConditionChips,
   createActiveConditionSelector,
+  getVisibleActiveConditionChips,
   attachActiveConditionActions,
   buildEmptyStateMessage,
   buildSearchAnalyticsFilters,
@@ -28,6 +29,25 @@ describe('ListTravelBase helpers', () => {
     expect(onSelect.mock.calls).toEqual([['categories',undefined],['year',undefined],['draftsOnly',undefined]])
     expect(select({...input, filter:{categories}, locale:1})).not.toBe(refreshed)
     expect(select({...input, options:{categories:[{id:'1',name:'updated'}]}}).find(chip => chip.key === 'categories')?.label).toContain('updated')
+  })
+
+  it('omits only the duplicate text chip on confirmed genuine web empty or existing compact site search', () => {
+    const onSelect = jest.fn(), setSearch = jest.fn()
+    const chips = buildActiveConditionChips({ debSearch: 'Музей', filter: { year: '2026' }, onSelect, setSearch })
+    const desktop = { isSiteSearch: true, isWeb: true, compact: false, showEmptyState: false, isError: false }
+    expect(getVisibleActiveConditionChips(chips, desktop)).toBe(chips)
+    expect(getVisibleActiveConditionChips(chips, { ...desktop, showEmptyState: true, isError: true })).toBe(chips)
+    expect(getVisibleActiveConditionChips(chips, { ...desktop, showEmptyState: true, isSiteSearch: false })).toBe(chips)
+    expect(getVisibleActiveConditionChips(chips, { ...desktop, showEmptyState: true, isWeb: false })).toBe(chips)
+    const empty = getVisibleActiveConditionChips(chips, { ...desktop, showEmptyState: true })
+    expect(empty.map(chip => chip.key)).toEqual(['year'])
+    expect(empty[0]).toBe(chips[1])
+    empty[0].onRemove()
+    expect(onSelect).toHaveBeenCalledWith('year', undefined)
+    expect(setSearch).not.toHaveBeenCalled()
+    for (const isWeb of [true, false]) {
+      expect(getVisibleActiveConditionChips(chips, { ...desktop, isWeb, compact: true }).map(chip => chip.key)).toEqual(['year'])
+    }
   })
 
   it('does not expose raw numeric filter ids while options are unresolved', () => {

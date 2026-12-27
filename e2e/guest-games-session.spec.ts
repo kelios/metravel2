@@ -26,6 +26,11 @@ async function setup(context: BrowserContext, locale: 'ru' | 'pl') {
   await context.addInitScript(locale => localStorage.setItem('@metravel/locale-preference:v1', JSON.stringify({
     version: 1, mode: 'explicit', locale,
   })), locale)
+  // This suite exercises the explicit legacy manifest fixture. A populated
+  // local Django catalogue otherwise legitimately takes precedence over it.
+  // Own both the detail miss and empty list, exactly as games-coloring does.
+  await context.route('**/api/games/activities/**', route => route.fulfill({ status: 404, json: { detail: 'Not found.' } }))
+  await context.route('**/api/games/activities/?*', route => route.fulfill({ json: { count: 0, results: [] } }))
   await context.route('**/travel-games-media/manifest.json', route => route.fulfill({ json: manifest }))
   await context.route('**' + media + '/coloring.json', route => route.fulfill({ json: { schemaVersion: 1, sheets: [] } }))
   await context.route('**' + media + '/city.json', route => route.fulfill({

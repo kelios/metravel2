@@ -90,6 +90,39 @@ test.describe('Mobile screen budget (#2094)', () => {
     }
     expect((await sampleDarkBottomColor(page)).matchesThemeBackground, 'control restored').toBe(true)
   })
+  test('search dark underlay measures actual card scroll bottom and restores its position', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await preacceptCookies(page)
+    await seedTheme(page, 'dark')
+    await page.goto('/search')
+    const owner = page.getByTestId('cards-scroll-container').getByTestId('right-column-scrollview')
+    await expect(owner).toBeVisible()
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+    await expect.poll(() => owner.evaluate(el => el.scrollHeight - el.clientHeight)).toBeGreaterThan(80)
+    const initial = await owner.evaluate(el => { el.scrollTop = 80; return el.scrollTop })
+    expect(initial).toBe(80)
+    const natural = await sampleDarkBottomColor(page)
+    expect(natural.matchesThemeBackground, JSON.stringify(natural)).toBe(true)
+    expect(await owner.evaluate(el => el.scrollTop)).toBe(initial)
+    const dock = page.getByTestId('footer-dock-wrapper')
+    const previous = await dock.evaluate(el => {
+      if (!el.parentElement) throw new Error('Dock underlay owner missing')
+      const old = el.parentElement.style.backgroundColor
+      el.parentElement.style.backgroundColor = '#fff'
+      return old
+    })
+    try {
+      const injected = await sampleDarkBottomColor(page)
+      expect(injected.matchesThemeBackground, 'actual card-bottom sampler must reject white underlay').toBe(false)
+      expect(injected.failures.length).toBeGreaterThan(0)
+      expect(await owner.evaluate(el => el.scrollTop)).toBe(initial)
+    } finally {
+      await dock.evaluate((el, old) => { if (el.parentElement) el.parentElement.style.backgroundColor = old }, previous)
+    }
+    expect((await sampleDarkBottomColor(page)).matchesThemeBackground, 'restored underlay').toBe(true)
+    expect(await owner.evaluate(el => el.scrollTop)).toBe(initial)
+  })
+
   for (const screen of SCREENS.filter((s) => !s.guest)) {
     test(screen.key, async ({ page }) => {
       if (screen.requiresAuth) await prepareMobileScreenBudgetAuth(page)

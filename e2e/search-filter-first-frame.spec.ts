@@ -326,6 +326,8 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       await expect(page).toHaveURL(url => url.searchParams.get('search') === emptyQuery);
       const empty = page.getByTestId('empty-state');
       await expect(empty).toContainText('Ничего не найдено');
+      await expect(input).toHaveValue(emptyQuery);
+      await expect(page.getByTestId('active-condition-chip-search')).toHaveCount(0);
       const reset = empty.getByRole('button', { name: 'Сбросить условия' });
       await expect(reset).toBeVisible();
       await expect(reset).toBeInViewport({ ratio: 0.9 });

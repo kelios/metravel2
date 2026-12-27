@@ -174,7 +174,14 @@ export function ProfileTravelListView({
     return (
       <ScrollView
         style={[{ flex: 1 } as const, webTouchScrollStyle]}
-        contentContainerStyle={[styles.listContent, { paddingBottom: contentPaddingBottom }]}
+        contentContainerStyle={[
+          styles.listContent,
+          { paddingBottom: contentPaddingBottom },
+          // 320x640 actual: compact empty CTA bottom 588, dock top 584.
+          // Recover the existing outer inset, not the CTA/tabs or safe area.
+          // Apply identically before/after list response to prevent a shift.
+          width >= 320 && width < 360 ? { paddingTop: 4 } : null,
+        ]}
         onScroll={handleWebScroll}
         scrollEventThrottle={32}
         onLayout={handleWebLayout}

@@ -160,10 +160,10 @@ function PublicTripsCatalog() {
   return (
     <ScrollView
       style={styles.screen}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={[styles.content, compactControls && styles.compactContent]}
       testID="public-trips-catalog"
     >
-      <View style={styles.inner}>
+      <View style={[styles.inner, compactControls && styles.compactInner]}>
         <ScreenHeader header={header} />
 
         {showOrganizeAccountHint ? (
@@ -245,6 +245,11 @@ const createStyles = (colors: ThemedColors) =>
     screen: { flex: 1, backgroundColor: colors.background },
     content: { padding: 16, alignItems: 'center' },
     inner: { width: '100%', maxWidth: MAX_WIDTH, gap: 12 },
+    // Actual 390x844 guest catalog began its first card at y256. Keep
+    // the account hint, full safety notice and 44px controls; reclaim only
+    // this compact screen's shared blank insets (the grid gap is unchanged).
+    compactContent: { paddingTop: 8 },
+    compactInner: { gap: 8 },
     notice: { marginVertical: 2 },
     controlsRow: {
       position: 'relative',

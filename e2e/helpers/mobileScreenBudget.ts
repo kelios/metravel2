@@ -496,7 +496,39 @@ export type DarkBottomColorSample = BottomPixelResult & { bodyBackground: string
 /** Actual compositor pixels around/below the dock, including its translucent panel. */
 export async function sampleDarkBottomColor(page: Page): Promise<DarkBottomColorSample> {
   const originalScroll = await page.evaluate(() => ({ x: scrollX, y: scrollY }))
+  // The card catalog's marker is a non-scrolling wrapper. Its FlashList
+  // ScrollView owns vertical scrolling (#2179); window.scrollTo alone leaves
+  // the first-screen photo beneath the sample and mistakes it for underlay.
+  // Select only the explicit producer-marked owner, never an arbitrary pane.
+  const cards = page.locator('[data-screen-content="first"][data-testid="cards-scroll-container"]')
+  const ownerLocator = cards.locator('[data-testid="right-column-scrollview"]')
+  const hasCardsOwner = await cards.count() > 0
+  if (hasCardsOwner) await ownerLocator.waitFor({ state: 'attached', timeout: 5000 })
+  const owner = hasCardsOwner ? await ownerLocator.elementHandle() : null
+  if (hasCardsOwner && !owner) throw new Error('Card catalog scroll owner unavailable')
+  const originalOwnerScroll = owner ? await owner.evaluate(el => el.scrollTop) : null
   try {
+    if (owner) {
+      let previousMax = -1
+      let consecutive = 0
+      await expect.poll(async () => {
+        const state = await owner.evaluate(async el => {
+          if (!el.isConnected || !/auto|scroll/.test(getComputedStyle(el).overflowY)) {
+            throw new Error('Card catalog scroll owner is not active')
+          }
+          el.scrollTop = el.scrollHeight
+          await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+          return { top: el.scrollTop, max: Math.max(0, el.scrollHeight - el.clientHeight) }
+        })
+        // Virtualization can adjust measured rows while approaching the end.
+        // Require two consecutive observations at the same actual max; fail
+        // rather than sampling a still-visible photo when it cannot converge.
+        const atBottom = Math.abs(state.top - state.max) <= 1
+        consecutive = atBottom ? (state.max === previousMax ? consecutive + 1 : 1) : 0
+        previousMax = state.max
+        return consecutive
+      }, { timeout: 5000, intervals: [100, 250, 500] }).toBeGreaterThanOrEqual(2)
+    }
     const geometry = await page.evaluate(async () => {
       window.scrollTo(0, document.body.scrollHeight)
       await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
@@ -533,7 +565,17 @@ export async function sampleDarkBottomColor(page: Page): Promise<DarkBottomColor
     const dock = geometry.dock ? { ...geometry.dock, top: geometry.dock.top - geometry.clipTop, bottom: geometry.dock.bottom - geometry.clipTop } : null
     return { ...classifyDarkBottomPixels(image, { dock, darkSurfaceChannel: geometry.darkSurfaceChannel }), bodyBackground: geometry.bodyBackground, clipTop: geometry.clipTop }
   } finally {
-    await page.evaluate(({ x, y }) => window.scrollTo(x, y), originalScroll)
+    try {
+      if (owner && originalOwnerScroll !== null) {
+        await owner.evaluate((el, top) => {
+          if (!el.isConnected) throw new Error('Card catalog scroll owner detached')
+          el.scrollTop = top
+        }, originalOwnerScroll)
+      }
+    } finally {
+      await owner?.dispose()
+      await page.evaluate(({ x, y }) => window.scrollTo(x, y), originalScroll)
+    }
   }
 }
 

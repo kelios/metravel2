@@ -174,7 +174,7 @@ describe('каркас списка маршрутов профиля (#2176)', 
 
     it('карточки встают на место каркаса: обёртка списка одна и без своего отступа', () => {
       const styles = screenStyles(gapSize)
-      const render = (loading: boolean, count = 2, nextPageError: string | null = null, activeTab = 'travels', travelsLoadingMore = false, webTabIdPrefix?: string) =>
+      const render = (loading: boolean, count = 2, nextPageError: string | null = null, activeTab = 'travels', travelsLoadingMore = false, webTabIdPrefix?: string, width = 1280) =>
         toHost(
           createElement(ProfileTravelListView, {
             styles,
@@ -198,7 +198,7 @@ describe('каркас списка маршрутов профиля (#2176)', 
             userId: '1',
             isSuperuser: false,
             handleDeleteMyTravel: jest.fn(),
-            width: 1280,
+            width,
             removingTravelId: null,
             handleWebScroll: jest.fn(),
             handleWebLayout: jest.fn(),
@@ -210,6 +210,19 @@ describe('каркас списка маршрутов профиля (#2176)', 
             handleListEndReached: jest.fn(),
           }),
         )
+
+      // Exact 320x640 browser evidence: CTA was four pixels below the dock.
+      // Shrink only the shared web list's top inset, never buttons, empty
+      // wrappers, tabs or safe-area. All loading/data/empty states get the
+      // same inset and wider viewports retain the previous geometry.
+      for (const [width, paddingTop] of [[320, 4], [359, 4], [360, 12], [390, 12], [1280, 12]]) {
+        const containers = [render(true, 0, null, 'travels', false, undefined, width),
+          render(false, 2, null, 'travels', false, undefined, width),
+          render(false, 0, null, 'travels', false, undefined, width)].map(host =>
+          host.querySelector('[data-testid="list-header"]')!.parentElement!);
+        const expected = geometryOf(reference([styles.listContent, { paddingBottom: 32 }, paddingTop === 4 ? { paddingTop: 4 } : null]));
+        expect(containers.map(geometryOf)).toEqual([expected, expected, expected]);
+      }
 
       const tabsHost = render(false, 2, null, 'favorites', false, 'own-profile')
       const tabs = Array.from(tabsHost.querySelectorAll('[role=tab]'))

@@ -9,6 +9,7 @@ let PublicTripFilters: typeof import('@/components/trips/PublicTripFilters').def
 let webStyleSheet: typeof import('react-native').StyleSheet
 let budgetHelpers: typeof import('../../../e2e/helpers/mobileScreenBudget')
 let mockResult: { data: PublicTrip[] | undefined; isPending: boolean; isLoading: boolean; isError: boolean }
+let mockCatalogWidth = 390
 let mockAuth: { authReady: boolean; isAuthenticated: boolean }
 const authListeners = new Set<() => void>()
 const subscribeAuth = (listener: () => void) => {
@@ -21,7 +22,7 @@ beforeAll(() => {
   jest.resetModules()
   Object.defineProperty(document.documentElement, 'clientWidth', { configurable: true, value: 390 })
   Object.defineProperty(document.documentElement, 'clientHeight', { configurable: true, value: 844 })
-  jest.doMock('react-native', () => jest.requireActual('react-native-web'))
+  jest.doMock('react-native', () => ({ ...jest.requireActual('react-native-web'), useWindowDimensions: () => ({ width: mockCatalogWidth, height: 844, scale: 1, fontScale: 1 }) }))
   jest.doMock('@expo/vector-icons/Feather', () => () => null)
   jest.doMock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }))
   jest.doMock('@/stores/authStore', () => ({
@@ -70,6 +71,7 @@ const trip = { id: 1, title: 'Minsk', description: '', region: 'Minsk', tripType
 let container: HTMLDivElement
 let root: Root
 beforeEach(() => {
+  mockCatalogWidth = 390
   mockPush.mockClear()
   mockAuth = { authReady: true, isAuthenticated: false }
   mockResult = { data: [trip], isPending: false, isLoading: false, isError: false }
@@ -132,6 +134,29 @@ it('actual populated catalog requires its RNW input role: removal fails and rest
   expect(budgetHelpers.assertWithinBudget(metrics(), budgetHelpers.MOBILE_SCREEN_BUDGET.trips).join()).toContain('searchboxCount ожидалось 1, стало 0')
   input.setAttribute('role', 'searchbox')
   expect(budgetHelpers.assertWithinBudget(metrics(), budgetHelpers.MOBILE_SCREEN_BUDGET.trips)).toEqual([])
+})
+
+it.each([[390, true], [402, true], [1280, false]])('uses only local compact catalog spacing at %ipx', async (width, compact) => {
+  mockCatalogWidth = width
+  await ReactActual.act(async () => root.render(ReactActual.createElement(Catalog)))
+  const scroll = container.querySelector('[data-testid="public-trips-catalog"]')!
+  const content = scroll.firstElementChild!
+  const inner = content.firstElementChild!
+  const declared = (node: Element) => {
+    const sheet = (webStyleSheet as unknown as { getSheet: () => { textContent: string } }).getSheet().textContent
+    return Array.from(node.classList).map(name => sheet.match(new RegExp(`\\.${name}\\{([^}]*)\\}`))?.[1] ?? '').join('') + (node.getAttribute('style') ?? '')
+  }
+  expect(declared(content)).toContain('padding:16px')
+  if (compact) expect(declared(content)).toContain('padding-top:8px')
+  else expect(declared(content)).not.toContain('padding-top:8px')
+  expect(declared(inner)).toContain(`gap:${compact ? 8 : 12}px`)
+  expect(container.querySelector<HTMLInputElement>('[data-testid="public-trips-search-input"]')).not.toBeNull()
+  expect(accountHint()).not.toBeNull()
+  expect(organizer()).not.toBeNull()
+  expect(Boolean(container.querySelector('[data-testid="public-trips-controls-scroll"]'))).toBe(compact)
+  const grid = container.querySelector('[data-screen-content="first"]')!
+  expect(declared(grid)).toMatch(/gap:\s*12px/)
+  expect(declared(container.querySelector('[data-testid="public-trips-search"]')!)).toContain('min-height:44px')
 })
 
 it('actual resolved unfiltered empty catalog omits controls and proves the zero-field state', async () => {

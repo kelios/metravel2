@@ -30,6 +30,12 @@ function scrollableNode(host: ScrollHost | null): HTMLElement | null {
   return node as HTMLElement
 }
 
+// A hidden retained screen reports scrollTop=0; that is not a user scroll.
+function visibleScrollTop(node: HTMLElement | null): number | null {
+  return node?.isConnected && node.clientHeight > 0 && Number.isFinite(node.scrollTop) && node.scrollTop >= 0
+    ? node.scrollTop : null
+}
+
 function ensureScrollAnchorOptOut() {
   if (typeof document === 'undefined' || document.getElementById(anchorStyleId)) return
   const style = document.createElement('style')
@@ -62,15 +68,20 @@ export function PlacesCatalogScrollView({
     // return hold is armed. Keep the last offset from the visible visit.
     if (!activeRef.current) return
     const { contentOffset, layoutMeasurement } = event.nativeEvent
-    const y = contentOffset.y
+    const node = Platform.OS === 'web' ? scrollableNode(scrollRef.current) : null
+    const liveY = visibleScrollTop(node)
+    if (node && liveY == null) return
+    // RNW scroll events are throttled; the visible DOM may have advanced since
+    // nativeEvent was generated. Do not overwrite the current offset with it.
+    const y = liveY ?? contentOffset.y
     const held = holdOffsetRef.current
     if (held != null && Math.abs(y - held) > 1) {
       holdCorrectionsRef.current += 1
       if (holdCorrectionsRef.current > returnScrollCorrections) {
         holdOffsetRef.current = null
       } else {
-        const node = scrollableNode(scrollRef.current)
-        if (node) node.scrollTop = held
+        const current = scrollableNode(scrollRef.current)
+        if (current) current.scrollTop = held
         return
       }
     }
@@ -82,9 +93,30 @@ export function PlacesCatalogScrollView({
     if (Platform.OS === 'web') ensureScrollAnchorOptOut()
   }, [])
   useLayoutEffect(() => {
+    if (Platform.OS !== 'web' || !active) return
+    const node = scrollableNode(scrollRef.current)
+    if (!node) return
+    // Navigation can hide the retained screen before its last throttled
+    // onScroll fires. Capture the authoritative offset before activation
+    // bubbles into a card's navigation handler (pointer and keyboard alike).
+    const rememberVisibleOffset = () => {
+      if (!activeRef.current || holdOffsetRef.current != null) return
+      const y = visibleScrollTop(node)
+      if (y != null) offsetRef.current = y
+    }
+    node.addEventListener('scroll', rememberVisibleOffset, true)
+    node.addEventListener('click', rememberVisibleOffset, true)
+    node.addEventListener('keydown', rememberVisibleOffset, true)
+    return () => {
+      node.removeEventListener('scroll', rememberVisibleOffset, true)
+      node.removeEventListener('click', rememberVisibleOffset, true)
+      node.removeEventListener('keydown', rememberVisibleOffset, true)
+    }
+  }, [active])
+  useLayoutEffect(() => {
     if (Platform.OS !== 'web') return
     if (!active) {
-      savedOffsetRef.current = offsetRef.current
+      savedOffsetRef.current = visibleScrollTop(scrollableNode(scrollRef.current)) ?? offsetRef.current
       holdOffsetRef.current = null
       return
     }

@@ -97,6 +97,7 @@ export const sharedStaticResources = {
   "history.recentOnThisDevice": "Ostatnio otwierane na tym urządzeniu",
   "history.syncTitle": "Synchronizuj historię",
   "history.syncDescription": "Zaloguj się, aby zobaczyć historię na innych urządzeniach.",
+  "history.filter.title": "Filtry historii",
   "history.filter.scope": "Wyszukiwanie w zsynchronizowanych trasach; daty według czasu lokalnego.",
   "history.filter.search": "Nazwa trasy",
   "history.filter.dateFrom": "Data od",

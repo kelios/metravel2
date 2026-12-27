@@ -51,11 +51,16 @@ export default function HistoryScreen() {
     const filterOwner = authReady && isAuthenticated && userId ? `${userId}:${getAuthSessionGeneration()}:${getSessionWriteMark()}` : '';
     const [filters, setFilters] = useState<{ owner: string; draft: HistoryFilter; applied: HistoryFilter | null; page: number; revision: number }>(
         { owner: '', draft: EMPTY_HISTORY_FILTER, applied: null, page: 1, revision: 0 });
+    // Disclosure belongs to the owner/session rather than the filter subtree:
+    // native switching between FlashList and filtered ScrollView remounts it.
+    const [filterExpansion, setFilterExpansion] = useState({ owner: '', expanded: false });
+    const filtersExpanded = filterExpansion.owner === filterOwner && filterExpansion.expanded;
     const scopedFilters = filters.owner === filterOwner ? filters : { owner: filterOwner, draft: EMPTY_HISTORY_FILTER, applied: null, page: 1, revision: 0 };
     const filterResult = useFilteredViewHistory(filterOwner && isFocused ? String(userId) : null, scopedFilters.applied, scopedFilters.page, scopedFilters.revision);
     const filteredRows = useMemo(() => normalizeServerHistory(filterResult.data?.rows), [filterResult.data]);
     const resetFilters = () => setFilters({ owner: filterOwner, draft: EMPTY_HISTORY_FILTER, applied: null, page: 1, revision: scopedFilters.revision + 1 });
-    const renderFilters = () => <HistoryFilters key={filterOwner} draft={scopedFilters.draft}
+    const renderFilters = () => <HistoryFilters key={filterOwner} draft={scopedFilters.draft} applied={scopedFilters.applied} compact={width > 0 && width < 768}
+        expanded={filtersExpanded} onToggle={() => setFilterExpansion({ owner: filterOwner, expanded: !filtersExpanded })}
         onDraft={draft => setFilters({ ...scopedFilters, draft })}
         onApply={applied => setFilters({ ...scopedFilters, applied, page: 1, revision: scopedFilters.revision + 1 })}
         onReset={resetFilters} />;

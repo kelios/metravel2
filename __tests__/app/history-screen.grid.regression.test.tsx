@@ -164,6 +164,8 @@ describe('HistoryScreen grid regression', () => {
     jest.useRealTimers();
     const ui = await render(<HistoryScreen />);
     await ui.findByTestId('tab-travel-card-1');
+    expect(ui.queryByLabelText('Название маршрута')).toBeNull();
+    await fireEvent.press(ui.getByTestId('history-filter-toggle'));
     await fireEvent.changeText(ui.getByLabelText('Название маршрута'), 'Łódź');
     await fireEvent.changeText(ui.getByLabelText('Дата с'), '2026-02-01');
     await fireEvent.changeText(ui.getByLabelText('Дата по'), '2026-02-03');
@@ -174,9 +176,21 @@ describe('HistoryScreen grid regression', () => {
     expect(ui.getByTestId('tab-travel-card-112')).toBeTruthy();
     expect(ui.queryByTestId('tab-travel-card-113')).toBeNull();
     expect(ui.queryByTestId('tab-travel-card-1')).toBeNull();
+    await fireEvent.press(ui.getByRole('button', { name: 'Фильтры истории (3)' }));
+    expect(ui.queryByLabelText('Название маршрута')).toBeNull();
+    expect(ui.getByTestId('tab-travel-card-110')).toBeTruthy();
+    await fireEvent.press(ui.getByRole('button', { name: 'Фильтры истории (3)' }));
+    expect(ui.getByLabelText('Название маршрута').props.value).toBe('Łódź');
     await fireEvent.press(ui.getByRole('button', { name: 'Сбросить' }));
     expect(ui.getByTestId('tab-travel-card-1')).toBeTruthy();
     expect(ui.queryByTestId('tab-travel-card-110')).toBeNull();
+  });
+
+  it('keeps desktop filters visible and does not add a mobile disclosure', async () => {
+    (global as any).__mockResponsive = { width: 900 };
+    const ui = await renderLoaded();
+    expect(ui.getByLabelText('Название маршрута')).toBeTruthy();
+    expect(ui.queryByTestId('history-filter-toggle')).toBeNull();
   });
 
   it('can return to the previous filtered page when the server returns 404 after rows shrink', async () => {
@@ -187,6 +201,8 @@ describe('HistoryScreen grid regression', () => {
     jest.useRealTimers();
     const ui = await render(<HistoryScreen />);
     await ui.findByTestId('tab-travel-card-1');
+    expect(ui.queryByLabelText('Название маршрута')).toBeNull();
+    await fireEvent.press(ui.getByTestId('history-filter-toggle'));
     await fireEvent.changeText(ui.getByLabelText('Название маршрута'), 'Łódź');
     await fireEvent.press(ui.getByRole('button', { name: 'Применить' }));
     await waitFor(() => expect(ui.getByText('Найдено: 21')).toBeTruthy());

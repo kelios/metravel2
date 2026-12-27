@@ -423,6 +423,16 @@ export function attachActiveConditionActions(
   }))
 }
 
+/** The search input already exposes/removes its text; reserve the first
+ * confirmed-empty web viewport for recovery, not a second copy of the query.
+ * Compact site search keeps its existing behavior in every state. */
+export const getVisibleActiveConditionChips = (chips: ActiveConditionChip[], {
+  isSiteSearch, isWeb, compact, showEmptyState, isError,
+}: { isSiteSearch: boolean; isWeb: boolean; compact: boolean; showEmptyState: boolean; isError: boolean }): ActiveConditionChip[] => {
+  if (!isSiteSearch || (!compact && !(isWeb && showEmptyState && !isError))) return chips
+  return chips.filter(({ key }) => key !== 'search')
+}
+
 /** Compatibility wrapper for non-hook callers. UI attaches current actions
  * separately to the memoized immutable descriptors. */
 export const buildActiveConditionChips = ({ onSelect, setSearch, ...input }: {

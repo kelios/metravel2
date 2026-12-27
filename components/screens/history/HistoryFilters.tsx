@@ -12,17 +12,20 @@ const MiniCalendar = lazy(() => import('@/components/calendar/MiniCalendar'));
 
 export const EMPTY_HISTORY_FILTER: HistoryFilter = { search: '', dateFrom: '', dateTo: '' };
 const labels = () => ({
-    scope: t('sharedStatic:history.filter.scope'), search: t('sharedStatic:history.filter.search'),
+    title: t('sharedStatic:history.filter.title'), scope: t('sharedStatic:history.filter.scope'), search: t('sharedStatic:history.filter.search'),
     dateFrom: t('sharedStatic:history.filter.dateFrom'), dateTo: t('sharedStatic:history.filter.dateTo'),
     calendarFrom: t('sharedStatic:history.filter.calendarFrom'), calendarTo: t('sharedStatic:history.filter.calendarTo'),
     invalid: t('sharedStatic:history.filter.invalid'), reset: t('sharedStatic:history.filter.reset'), apply: t('sharedStatic:history.filter.apply'),
 });
 
-export default function HistoryFilters({ draft, onDraft, onApply, onReset }: { draft: HistoryFilter; onDraft: (filter: HistoryFilter) => void; onApply: (filter: HistoryFilter) => void; onReset: () => void }) {
+export default function HistoryFilters({ draft, applied, compact, expanded, onToggle, onDraft, onApply, onReset }: { draft: HistoryFilter; applied: HistoryFilter | null; compact: boolean; expanded: boolean; onToggle: () => void; onDraft: (filter: HistoryFilter) => void; onApply: (filter: HistoryFilter) => void; onReset: () => void }) {
     const colors = useThemedColors();
     const text = labels();
     const [calendar, setCalendar] = useState<'dateFrom' | 'dateTo' | null>(null);
     const [invalid, setInvalid] = useState(false);
+    const activeCount = applied ? Number(Boolean(applied.search.trim())) + Number(Boolean(applied.dateFrom)) + Number(Boolean(applied.dateTo)) : 0;
+    const toggleLabel = activeCount ? `${text.title} (${activeCount})` : text.title;
+    const visible = !compact || expanded;
     const update = (key: keyof HistoryFilter, value: string) => { onDraft({ ...draft, [key]: value }); setInvalid(false); };
     const apply = () => {
         if (!historyFilterParams(draft)) { setInvalid(true); return; }
@@ -34,6 +37,12 @@ export default function HistoryFilters({ draft, onDraft, onApply, onReset }: { d
     const inputStyle = [styles.input, { borderColor: colors.border, color: colors.text, backgroundColor: colors.surface }];
     return (
         <View style={styles.root}>
+            {compact && <Button label={toggleLabel} variant={activeCount ? 'soft' : 'outline'} size="sm"
+                expanded={expanded} testID="history-filter-toggle"
+                icon={<Feather name="filter" size={18} color={colors.text} />}
+                trailingIcon={<Feather name={expanded ? 'chevron-up' : 'chevron-down'} size={18} color={colors.text} />}
+                onPress={() => { onToggle(); setCalendar(null); }} />}
+            {visible && <>
             <Text style={{ color: colors.textMuted }}>{text.scope}</Text>
             <TextInput accessibilityLabel={text.search} placeholder={text.search} placeholderTextColor={colors.textMuted}
                 style={inputStyle} value={draft.search} onChangeText={value => update('search', value)} maxLength={100} returnKeyType="search" onSubmitEditing={apply} />
@@ -60,6 +69,7 @@ export default function HistoryFilters({ draft, onDraft, onApply, onReset }: { d
                 <Button label={text.reset} variant="ghost" onPress={reset} />
                 <Button label={text.apply} onPress={apply} />
             </ButtonGroup>
+            </>}
         </View>
     );
 }
