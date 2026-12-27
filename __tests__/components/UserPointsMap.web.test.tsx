@@ -25,6 +25,11 @@ jest.mock('@/components/MapPage/Map/useMapInstance', () => ({
   }),
 }))
 
+// The web implementation must not initialize the unreachable native component.
+jest.mock('@/components/UserPoints/UserPointsMapNative', () => {
+  throw new Error('native personal map must not initialize on web');
+});
+
 jest.mock('leaflet', () => ({
   __esModule: true,
   default: {},

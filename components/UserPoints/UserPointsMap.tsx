@@ -16,7 +16,6 @@ import { UserPointsMapWebLayers, UserPointsMapWebStyles } from './UserPointsMapW
 import { useUserPointsMapWebController } from './useUserPointsMapWebController';
 import { useUserPointsMapWebRuntime } from './useUserPointsMapWebRuntime';
 import { useUserPointsMarkerIcons } from './useUserPointsMarkerIcons';
-import { UserPointsMapNative } from './UserPointsMapNative';
 import {
   WebMapAutoResize,
   WebMapCenterReporter,
@@ -25,6 +24,14 @@ import {
   WebMapInstanceBinder,
 } from './UserPointsMapWebHelpers';
 import { translate as i18nT } from '@/i18n'
+
+// The native component is synchronously initialized only on native. Keep the
+// web route free of its unreachable WebView factory while retaining the
+// existing native module lifetime and render contract.
+let UserPointsMapNative: typeof import('./UserPointsMapNative').UserPointsMapNative;
+if (Platform.OS !== 'web') {
+  UserPointsMapNative = (require('./UserPointsMapNative') as typeof import('./UserPointsMapNative')).UserPointsMapNative;
+}
 
 
 export interface UserPointsMapProps {
