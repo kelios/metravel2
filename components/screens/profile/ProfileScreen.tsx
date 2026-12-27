@@ -30,7 +30,7 @@ import { resolveListFeedbackSlots } from '@/components/travel/TravelModerationFe
 import { isProfileTravelTab } from '@/components/screens/profile/profileTabGroups';
 import { useProfileGrid } from '@/components/screens/profile/useProfileGrid';
 import { ProfileHeaderSection, ProfileTabClearAction } from '@/components/screens/profile/ProfileHeaderSection';
-import { ProfileOverviewTab } from '@/components/screens/profile/ProfileOverviewTab';
+import { ProfileOverviewTab } from './ProfileOverviewSlot';
 import { ProfileStatsTab } from '@/components/screens/profile/ProfileStatsTab';
 import { useCountryProgressStats } from '@/hooks/useCountryProgressStats';
 import { ProfileCountriesTab } from '@/components/screens/profile/ProfileCountriesTab';
