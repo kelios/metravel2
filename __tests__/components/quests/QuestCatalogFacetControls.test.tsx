@@ -1,8 +1,13 @@
 import React from 'react';
 import { StyleSheet } from 'react-native';
 import { fireEvent, render } from '@testing-library/react-native';
+import Chip, { PlainFilterChip } from '@/components/ui/Chip';
 import QuestCatalogFacetControls from '@/screens/tabs/QuestCatalogFacetControls';
 import { EMPTY_QUEST_CATALOG_FACETS } from '@/utils/questCatalogFacets';
+
+it('uses the existing native Chip for plain filter labels', () => {
+    expect(PlainFilterChip).toBe(Chip);
+});
 
 it('includes the known count in the accessible name exactly once and omits the count while pending', async () => {
     const props = { facets: EMPTY_QUEST_CATALOG_FACETS, onChange: jest.fn(), counts: { dog: 4, walk: { 60: 0, 90: 2, 120: 4 } } };

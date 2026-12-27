@@ -1,6 +1,6 @@
 import React from 'react';
 import { Platform, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
-import QuestFilterChip from './QuestFilterChip';
+import { PlainFilterChip as QuestFilterChip } from '@/components/ui/Chip';
 import EdgeFadeScrollRow from '@/components/ui/EdgeFadeScrollRow';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { formatInteger, translate as t } from '@/i18n';

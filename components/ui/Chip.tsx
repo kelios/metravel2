@@ -217,4 +217,44 @@ function TabletIconSlot({ style, testID, children }: { style: StyleProp<ViewStyl
   );
 }
 
-export default memo(Chip);
+const MemoChip = memo(Chip);
+export { MemoChip as Chip };
+export default MemoChip;
+
+type PlainFilterChipProps = {
+  label: string;
+  selected?: boolean;
+  onPress: () => void;
+  testID: string;
+};
+
+function WebPlainFilterChip({ label, selected = false, onPress, testID }: PlainFilterChipProps) {
+  const colors = useThemedColors();
+  const style: React.CSSProperties = {
+    maxWidth: '100%',
+    minWidth: 0,
+    minHeight: DESIGN_TOKENS.touchTarget.minHeight,
+    paddingBlock: DESIGN_TOKENS.spacing.sm,
+    paddingInline: DESIGN_TOKENS.spacing.md,
+    borderRadius: DESIGN_TOKENS.radii.lg,
+    backgroundColor: selected ? colors.primarySoft : colors.surface,
+    color: selected ? colors.primaryText : colors.text,
+    fontSize: DESIGN_TOKENS.typography.sizes.sm,
+    fontWeight: 600,
+    // Match the existing RN-Web Chip's selected primary shadow and its
+    // ordinary composed web + RN shadow. Web theme colors remain CSS vars.
+    boxShadow: selected
+      ? `0px 4px 10px ${colors.primary}`
+      : `${DESIGN_TOKENS.shadows.light}, 0px 1px 3px rgba(0,0,0,0.04)`,
+  };
+  return (
+    <button type="button" className="plain-filter-chip" style={style}
+      data-testid={testID} aria-label={label} aria-pressed={selected} onClick={onPress}>
+      {label}
+    </button>
+  );
+}
+
+/** Plain labels only. The web button owns its text node and native uses the standard Chip. */
+export const PlainFilterChip: React.ComponentType<PlainFilterChipProps> =
+  Platform.OS === 'web' ? WebPlainFilterChip : MemoChip;

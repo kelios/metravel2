@@ -1,7 +1,6 @@
 import React from 'react';
 import { Text, View } from 'react-native';
-import Chip from '@/components/ui/Chip';
-import QuestFilterChip from './QuestFilterChip';
+import { Chip, PlainFilterChip as QuestFilterChip } from '@/components/ui/Chip';
 import { useTranslation } from '@/i18n/LocaleProvider';
 import { useThemedColors } from '@/hooks/useTheme';
 import { formatDistance } from '@/utils/distanceCalculator';
