@@ -84,6 +84,7 @@ export function useQuestReview({
   type Operation = { input: SubmitInput; target: number; scope: SettingsOwnerScope; key: typeof reviewKey }
   const mutation = useMutation({
     mutationKey: [...reviewKey, 'submit'],
+    retry: false,
     mutationFn: ({ input, target, scope }: Operation) => {
       const params: SubmitQuestReviewParams = {
         questId: target,
@@ -92,6 +93,14 @@ export function useQuestReview({
         disliked: input.disliked,
       }
       return submitQuestReview(params, scope)
+    },
+    onError: async (_error, { scope, key }) => {
+      // A transport failure or invalid receipt may follow a committed create.
+      // Reconcile only the exact current session, even if its form unmounted.
+      // Inactive reads stay invalidated until remount; no automatic replay.
+      const current = getCatalogMatchScopeKey()
+      if (!current || current !== key[3] || key[1] !== scope.owner) return
+      await queryClient.invalidateQueries({ queryKey: key, exact: true, refetchType: 'active' })
     },
     onSuccess: (record, { scope, key }) => {
       if (!scope.isCurrent()) return
@@ -129,8 +138,8 @@ export function useQuestReview({
 
   const submit = useCallback(
     (input: SubmitInput) => {
-      // Не разрешаем POST, пока неизвестно, есть ли уже отзыв: backend делает
-      // upsert, и ранняя отправка могла бы затереть прежний текст пустыми полями.
+      // Создание разрешено только после свежего authoritative-absence read.
+      // Даже при повторном клике не переносим старый captured cache state.
       if (
         !questId ||
         !verified ||
@@ -142,7 +151,10 @@ export function useQuestReview({
         return
       }
       const scope = activation.getScope()
-      if (!scope || queryClient.isMutating({ mutationKey: [...reviewKey, 'submit'], exact: true }) > 0) return
+      const currentRead = queryClient.getQueryState(reviewKey)
+      if (!scope || currentRead?.status !== 'success' || currentRead.fetchStatus !== 'idle' ||
+        currentRead.isInvalidated || currentRead.data !== null ||
+        queryClient.isMutating({ mutationKey: [...reviewKey, 'submit'], exact: true }) > 0) return
       mutation.mutate({ input, target: questId, scope, key: reviewKey })
     },
     [
@@ -158,7 +170,7 @@ export function useQuestReview({
   return {
     review: verified ? reviewQuery.data ?? null : null,
     submittedReview: currentMutation ? mutation.data ?? null : null,
-    // Блокируем upsert и на первом GET, и на фоновом refetch старого `null`:
+    // Блокируем создание и на первом GET, и на фоновом refetch старого `null`:
     // оба запроса ещё могут обнаружить сохранённый на другом устройстве отзыв.
     isLoading: (!!userId && (!verified || !reviewQuery.isSuccess && !reviewQuery.isError)) || reviewQuery.isFetching,
     hasLoadError: verified && reviewQuery.isError,

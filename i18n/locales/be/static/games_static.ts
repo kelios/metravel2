@@ -267,6 +267,7 @@ export const gamesStaticResources = {
   bingoPrint: "Друк А4",
   pdfShort: "PDF",
   worksheetKind: "друкаваны ліст",
+  scenarioDiary: "Дзённік юнага падарожніка: Нясвіж і Мір",
   worksheetDiaryChoose: "Абярыце адну старонку дзённіка",
   worksheetDiaryCover: "Вокладка",
   worksheetDiaryChurch: "Царква Успення Прасвятой Багародзіцы ў Новым Свержані (1590)",

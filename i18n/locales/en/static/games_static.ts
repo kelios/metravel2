@@ -267,6 +267,7 @@ export const gamesStaticResources = {
   bingoPrint: "Print A4",
   pdfShort: "PDF",
   worksheetKind: "printable worksheet",
+  scenarioDiary: "Young traveller’s diary: Nesvizh and Mir",
   worksheetDiaryChoose: "Choose one diary page",
   worksheetDiaryCover: "Cover",
   worksheetDiaryChurch: "Church of the Assumption in Novy Svierzhan (1590)",

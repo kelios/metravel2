@@ -7,9 +7,13 @@ import QuestsSeoIntroFaq, { getQuestFaqItems } from '@/screens/tabs/QuestsSeoInt
 
 const mockNavigation = { setOptions: jest.fn() }
 const mockStartup = jest.fn()
+const mockScenarioLink = jest.fn()
 const mockQuests: never[] = []
 jest.mock('expo-router', () => ({
-  Link: ({ children }: { children: React.ReactNode }) => children,
+  Link: ({ href, children }: { href: string; children: React.ReactElement<{ accessibilityLabel?: string }> }) => {
+    mockScenarioLink(href, children.props.accessibilityLabel)
+    return children
+  },
   useNavigation: () => mockNavigation,
   useIsFocused: () => false,
 }))
@@ -43,6 +47,29 @@ it('updates actual scenario memo sections and native navigation title without re
     expect(screen.getByText(getQuestScenarioOccasions()[0])).toBeTruthy()
     expect(screen.getByText(getQuestScenarioFaqItems()[0].q)).toBeTruthy()
     expect(mockNavigation.setOptions).toHaveBeenLastCalledWith({ title: translate('quests:screens.tabs.QuestScenarioScreen.breadcrumb') })
+  }
+  expect(mockStartup).toHaveBeenCalledTimes(1)
+})
+
+it('renders all five real game destinations and refreshes the copy when locale changes', async () => {
+  await render(<QuestScenarioScreen />)
+  const links = [
+    ['/games/walk', 'gamesStatic:categories.walk.title'],
+    ['/games/friends', 'gamesStatic:categories.friends.title'],
+    ['/games/car', 'gamesStatic:categories.car.title'],
+    ['/games/print', 'gamesStatic:categories.print.title'],
+    ['/games/dnevnik-iunogo-puteshestvennika', 'gamesStatic:scenarioDiary'],
+  ] as const
+  for (const locale of ['ru', 'be', 'uk', 'pl', 'en'] as const) {
+    if (locale !== 'ru') mockScenarioLink.mockClear()
+    await act(async () => { await i18n.changeLanguage(locale) })
+    expect(screen.getByText(translate('gamesStatic:title'))).toBeTruthy()
+    for (const [href, key] of links) {
+      const label = translate(key)
+      expect(screen.getByLabelText(label)).toBeTruthy()
+      expect(mockScenarioLink).toHaveBeenCalledWith(href, label)
+    }
+    expect(screen.getByText(translate('gamesStatic:categories.car.description'))).toBeTruthy()
   }
   expect(mockStartup).toHaveBeenCalledTimes(1)
 })

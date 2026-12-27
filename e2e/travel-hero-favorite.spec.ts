@@ -41,7 +41,37 @@ test.describe('Travel details hero favorite (#3022)', () => {
         await expectSsgHandoffActive(page)
         await expectTravelFavoriteAction(page, { initialViewport: viewport.isMobile })
 
+        // #5470: the transient legacy toast fired synchronously before routing
+        // and could cover the registration password even if it had disappeared
+        // by the time the destination loaded. Keep a test-only receipt across
+        // a possible same-origin document navigation, not just a final snapshot.
+        const toastReceipt = 'e2e-5470-favorite-auth-toast-count'
+        await page.evaluate((key) => {
+          sessionStorage.setItem(key, '0')
+          window.addEventListener('metravel:toast', (event) => {
+            const toast = (event as CustomEvent<{ text1?: string }>).detail
+            if (toast?.text1 === 'Войдите, чтобы сохранять маршруты') {
+              sessionStorage.setItem(key, String(Number(sessionStorage.getItem(key) || '0') + 1))
+            }
+          })
+        }, toastReceipt)
         await expectGuestFavoriteSignIn(page, TRAVEL_PATH)
+
+        if (new URL(page.url()).pathname === '/login') {
+          await page.getByTestId('article-auth-choice-register').click()
+        }
+        await expect(page).toHaveURL((url) => url.pathname === '/registration' &&
+          url.searchParams.get('intent') === 'favorite' && url.searchParams.get('redirect') === TRAVEL_PATH)
+        await expect(page.getByTestId('registration-subtitle')).toHaveText(
+          'Аккаунт бесплатный: избранное видно на карте и на всех ваших устройствах.',
+        )
+        const password = page.getByTestId('registration-scroll-view').locator('input[autocomplete="new-password"]')
+        await expect(password).toBeVisible()
+        // Playwright's ordinary click detects an overlay intercepting the field.
+        // No real credentials, submission, or server mutation is needed.
+        await password.click()
+        await expect(password).toBeFocused()
+        expect(await page.evaluate((key) => sessionStorage.getItem(key), toastReceipt)).toBe('0')
       })
 
       test('signed in: action marks favorite, toast undo unmarks it', async ({ page }) => {

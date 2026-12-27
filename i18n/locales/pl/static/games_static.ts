@@ -267,6 +267,7 @@ export const gamesStaticResources = {
   bingoPrint: "Drukuj A4",
   pdfShort: "PDF",
   worksheetKind: "karta do druku",
+  scenarioDiary: "Dziennik młodego podróżnika: Nieśwież i Mir",
   worksheetDiaryChoose: "Wybierz jedną stronę dziennika",
   worksheetDiaryCover: "Okładka",
   worksheetDiaryChurch: "Cerkiew Zaśnięcia Bogurodzicy w Nowym Świerżniu (1590)",

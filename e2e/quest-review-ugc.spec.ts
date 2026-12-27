@@ -231,6 +231,7 @@ test.describe('#1486 quest review UGC', () => {
     let servingHits = 0
     let cityHits = 0
     const postedBodies: unknown[] = []
+    const reviewReads: { afterPosts: number; status: 404 | 200 }[] = []
 
     await preacceptCookies(page)
     await seedActionConsents(page)
@@ -260,13 +261,16 @@ test.describe('#1486 quest review UGC', () => {
     let progress: ApiQuestProgress | null = null
     let progressReads = 0
     const unexpectedApi: string[] = []
+    // The owner transport uses the exact decimal string; DRF returns a numeric PK.
     const expectedReview = {
-      user: numericUserId,
+      user: USER_ID,
       quest: submitBundle.id,
       rating: 5,
       liked: 'Сюжет',
       disliked: '',
     }
+    const expectedReceipt = { id: 77, ...expectedReview, user: numericUserId }
+    let savedReview: typeof expectedReceipt | null = null
     const catalogEntry = catalogQuest({
       quest_id: SUBMIT_ID,
       title: submitBundle.title,
@@ -287,13 +291,20 @@ test.describe('#1486 quest review UGC', () => {
       if (url.origin !== origin) return rejectRequest()
       const isRussian = url.searchParams.size === 1 && url.searchParams.get('lang') === 'ru'
 
-      if (method === 'POST' && pathname === '/api/quest-reviews') {
-        if (!progress?.completed) return rejectRequest()
+      if (method === 'POST' && pathname === '/api/quest-reviews/create-only') {
+        const headers = await request.allHeaders()
+        if (!progress?.completed || headers['x-metravel-expected-owner'] !== USER_ID || headers['if-none-match'] !== '*') return rejectRequest()
+        const body = request.postDataJSON()
+        expect(body).toEqual(expectedReview)
         reviewPosts += 1
-        postedBodies.push(request.postDataJSON())
-        return reviewPosts === 1
-          ? fulfillJson(route, { detail: 'save failed' }, 500)
-          : fulfillJson(route, { id: 77, ...expectedReview })
+        postedBodies.push(body)
+        if (reviewPosts === 1) return fulfillJson(route, { detail: 'save failed' }, 500)
+        // Retry needs a fresh scoped absence observation after the failed request.
+        expect(reviewReads).toContainEqual({ afterPosts: 1, status: 404 })
+        expect(reviewPosts).toBe(2)
+        expect(savedReview).toBeNull()
+        savedReview = { ...expectedReceipt }
+        return fulfillJson(route, savedReview, 200)
       }
       // The quest surface asks for road games; this fixture offers none.
       if (method === 'GET' && pathname === '/api/games/activities/for') {
@@ -334,8 +345,12 @@ test.describe('#1486 quest review UGC', () => {
           return fulfillJson(route, { id: numericUserId, user: numericUserId, first_name: 'E2E', last_name: 'User', avatar: null })
         case '/api/subscribe/status':
           return fulfillJson(route, { subscribed: false, email: '' })
-        case `/api/quests/quest${submitBundle.id}/review/users/${USER_ID}`:
-          return fulfillJson(route, { detail: 'Not found' }, 404)
+        case `/api/quests/quest${submitBundle.id}/review/users/${USER_ID}`: {
+          if ((await request.allHeaders())['x-metravel-expected-owner'] !== USER_ID) return rejectRequest()
+          const status = savedReview ? 200 : 404
+          reviewReads.push({ afterPosts: reviewPosts, status })
+          return savedReview ? fulfillJson(route, savedReview, 200) : fulfillJson(route, { code: 'quest_review_absent' }, 404)
+        }
         case `/api/quests/by-quest-id/${SUBMIT_ID}`:
           return fulfillJson(route, submitBundle)
         case `/api/quests/quest${submitBundle.id}/reviews`:
@@ -412,6 +427,10 @@ test.describe('#1486 quest review UGC', () => {
     await expect(section.getByPlaceholder('Расскажите, что было интересно')).toHaveValue('Сюжет')
     await page.screenshot({ path: path.join(ARTIFACT_DIR, 'submit-error.png') })
     expect(reviewPosts).toBe(1)
+    expect(savedReview).toBeNull()
+    expect(reviewReads).toContainEqual({ afterPosts: 0, status: 404 })
+    expect(reviewReads).toContainEqual({ afterPosts: 1, status: 404 })
+    await expect(section.getByTestId('quest-review-section-submit')).toBeEnabled()
 
     await section.getByTestId('quest-review-section-submit').click()
     await expect(section.getByText('Спасибо за отзыв!')).toBeVisible({ timeout: WAIT_MS })
@@ -419,13 +438,14 @@ test.describe('#1486 quest review UGC', () => {
     await page.screenshot({ path: path.join(ARTIFACT_DIR, 'submit-success.png') })
 
     expect(reviewPosts).toBe(2)
+    expect(savedReview).toEqual(expectedReceipt)
     for (const body of postedBodies) {
       expect(body).toEqual(expectedReview)
     }
     expect(unexpectedApi, 'Unexpected API requests were blocked').toEqual([])
     fs.writeFileSync(
       path.join(ARTIFACT_DIR, 'submit.json'),
-      JSON.stringify({ reviewPosts, postedBodies, servingHits, cityHits, progress }, null, 2),
+      JSON.stringify({ reviewPosts, postedBodies, reviewReads, servingHits, cityHits, progress }, null, 2),
     )
   })
 })

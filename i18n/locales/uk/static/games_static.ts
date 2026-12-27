@@ -267,6 +267,7 @@ export const gamesStaticResources = {
   bingoPrint: "Друк А4",
   pdfShort: "PDF",
   worksheetKind: "друкований аркуш",
+  scenarioDiary: "Щоденник юного мандрівника: Несвіж і Мир",
   worksheetDiaryChoose: "Оберіть одну сторінку щоденника",
   worksheetDiaryCover: "Обкладинка",
   worksheetDiaryChurch: "Церква Успіння Пресвятої Богородиці в Новому Свержені (1590)",

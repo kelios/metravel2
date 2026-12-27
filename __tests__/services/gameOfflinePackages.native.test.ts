@@ -6,6 +6,7 @@ import { saveRoadGames } from '@/services/offline/gameOfflineAdapter.native'
 import { collectTravelActivities } from '@/services/offline/gameOfflineSources.native'
 import offlineAssets from '@/services/offline/offlineAssets.native'
 import { getSavedTravelPhotoCount, offlineCatalog } from '@/services/offline/offlineCatalog'
+import { buildArticleAssetSources, type ArticleOfflineSnapshot } from '@/services/offline/articleOfflineAdapter'
 import { saveTravelOffline, readTravelOffline } from '@/services/offline/travelOfflineAdapter'
 import { readOfflineGames } from '@/services/offline/useOfflineGames.native'
 import type { Travel } from '@/types/types'
@@ -271,6 +272,21 @@ it('quarantines an exceptional hung writer and defers deletion until actual sett
   } finally { jest.useRealTimers(); }
 });
 
+
+it('passes article photo sources through the real native asset validator without downloading video (#4768)', async () => {
+  const poster = 'https://metravel.by/gallery/poster.webp';
+  const photo = 'https://metravel.by/gallery/photo.webp';
+  const picture = 'https://metravel.by/gallery/picture.webp';
+  const video = 'https://metravel.by/media/movie.mp4';
+  const safeHtml = `<video src="${video}" poster="${poster}"><source src="https://metravel.by/media/movie.webm"><source src="https://metravel.by/media/play"></video><picture><source srcset="${picture} 600w"><img src="${photo}"></picture>`;
+  const snapshot = { safeHtml } as ArticleOfflineSnapshot;
+  jest.mocked(fs.downloadAsync).mockImplementation(async url => ({
+    status: 200, headers: { 'content-type': url.includes('/media/') ? 'video/mp4' : 'image/webp' },
+  }) as fs.FileSystemDownloadResult);
+  const result = await offlineAssets.download('article:4768', buildArticleAssetSources(snapshot));
+  expect(result.map(item => item.id).sort()).toEqual([poster, photo, picture].sort());
+  expect(jest.mocked(fs.downloadAsync).mock.calls.map(([url]) => url).sort()).toEqual([poster, photo, picture].sort());
+});
 
 it('rejects HTML pretending to be a PDF and truncated WebP without replacing saved content (#4523)', async () => {
   await saveTravelOffline(travel, { pinned: true })

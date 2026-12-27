@@ -113,20 +113,26 @@ async function makeCameraJpeg(page: Page, seed: number): Promise<Buffer> {
 }
 
 async function mockQuestApis(page: Page) {
-  await page.route('**/api/quest-reviews/**', (route) => {
+  const receipt = { id: REVIEW_ID, user: Number(USER_ID), quest: bundle.id, rating: 5, liked: '', disliked: '' }
+  let savedReview: typeof receipt | null = null
+  await page.route('**/api/quest-reviews/**', async (route) => {
     if (route.request().method() !== 'POST') return route.fallback()
-    return fulfillJson(route, {
-      id: REVIEW_ID,
-      user: Number(USER_ID),
-      quest: bundle.id,
-      rating: 5,
-      liked: '',
-      disliked: '',
+    const request = route.request()
+    const headers = await request.allHeaders()
+    expect(new URL(request.url()).pathname.replace(/\/+$/, '')).toBe('/api/quest-reviews/create-only')
+    expect(headers['x-metravel-expected-owner']).toBe(USER_ID)
+    expect(headers['if-none-match']).toBe('*')
+    expect(request.postDataJSON()).toEqual({ user: USER_ID, quest: bundle.id, rating: 5, liked: '', disliked: '' })
+    expect(savedReview).toBeNull()
+    savedReview = { ...receipt }
+    return fulfillJson(route, savedReview)
+  })
+  await page.route(`**/quests/quest${bundle.id}/review/users/**`, async (route) => {
+    expect((await route.request().allHeaders())['x-metravel-expected-owner']).toBe(USER_ID)
+    return savedReview ? fulfillJson(route, savedReview) : route.fulfill({
+      status: 404, contentType: 'application/json', body: JSON.stringify({ code: 'quest_review_absent' }),
     })
   })
-  await page.route(`**/quests/quest${bundle.id}/review/users/**`, (route) =>
-    route.fulfill({ status: 404, contentType: 'application/json', body: '{}' }),
-  )
   await page.route(`**/quests/by-quest-id/${QUEST_ID}/**`, (route) => fulfillJson(route, bundle))
   await page.route('**/quest-progress/**', (route) => {
     if (route.request().method() === 'GET') {

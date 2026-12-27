@@ -44,3 +44,28 @@ test('@smoke not-found heading stays reachable on a short phone screen', async (
   await back.scrollIntoViewIfNeeded()
   await expect(back).toBeInViewport()
 })
+
+// #5453: the error document is a root Stack screen outside the tabs.
+for (const width of [390, 1440]) {
+  test(`@smoke not-found uses desktop global navigation without changing the phone layout at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await preacceptCookies(page)
+    await page.goto('/not-found-header-5453-unknown', { waitUntil: 'domcontentloaded' })
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    const header = page.getByTestId('main-header')
+    if (width === 1440) {
+      await expect(header).toBeVisible()
+      await expect(header.locator('a[href="/"]')).toBeVisible()
+      await expect(header.locator('a[href="/search"]')).toBeVisible()
+      await expect(header.getByTestId('header-language-switcher')).toBeVisible()
+      await expect(header.getByText('Войти', { exact: true })).toBeVisible()
+      expect(await header.getAttribute('id')).toBe('main-navigation')
+      // A shared missing document must not pretend to be the active route.
+      await expect(header.locator('[data-travel-nav-active="true"]')).toHaveCount(0)
+      await expect(header.getByTestId('header-context-bar')).toHaveCount(0)
+    } else {
+      await expect(header).not.toBeVisible()
+    }
+    await expect(page.getByTestId('not-found-search')).toBeVisible()
+  })
+}

@@ -67,3 +67,7 @@
 **Non-goals:** редактирование и удаление уже оставленного отзыва; ответы автора квеста на отзывы; жалобы на чужой отзыв; рейтинг в JSON-LD и rich snippets; изменение формулы агрегата (остаётся среднее по `reviews.rating` на стороне бэка).
 
 **Dependencies:** фото, модерация и очередь точек зависят от backend-тикетов `area=back`, заведённых этим изменением; фронтовая часть этой итерации от них не зависит и поставляется отдельно.
+
+## Conditional create follow-up
+
+The later #632 regression check identified an ambiguous save and a visibility-filtered 404. The additive backend contract supplies an explicit owner-bound absence marker and a separate atomic create-only action. The frontend switches only after backend acceptance; older servers fail closed and the legacy upsert is never used as fallback. No new UI or moderation exposure. This follow-up changes the transport contract from the initial iteration and requires separate validation.

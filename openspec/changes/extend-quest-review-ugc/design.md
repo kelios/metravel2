@@ -114,3 +114,7 @@
 | локали RU/BE/UK/PL/EN | новый app-owned текст не добавляется; скрытие слота локаленезависимо | не требует прогона по локалям |
 | unit | пустой ответ и `404` не подставляют отзывы; порог показа; событие уходит один раз и только при успехе | jest на изменённый scope |
 | e2e | читалка отзывов не сломана удалением мока | `e2e/quest-reviews-reader.spec.ts` |
+
+## Conditional create follow-up
+
+Use the new dedicated `/quest-reviews/create-only/` action with exact owner and wildcard precondition because a mixed-version rollback can ignore a header on the legacy upsert. Only a scoped explicit 404 marker permits a new create. Bump the scoped review query key to exclude old visibility-filtered cached nulls; on uncertain failure invalidate and refetch the exact current owner/session key, even if the form has been unmounted. Check synchronous cache state at submit time, not just captured hook state. Do not retry automatically or fall back to the legacy POST. Only the matching complete POST 200 receipt confirms analytics and automatic photo submission; a recovered existing record is not a new mutation receipt.

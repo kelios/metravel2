@@ -135,6 +135,18 @@ for (const width of [390, 1440]) {
       await expect(page.getByText('Для печати не нужно начинать прохождение или входить в аккаунт.')).toBeVisible()
       await expect(page.getByText(`Нажмите «${printAction}»`, { exact: true })).toBeVisible()
       await expect(page.getByText(/Кнопка находится рядом с «Начать квест»/)).toBeVisible()
+      const gameLinks = page.getByTestId('quest-scenario-games').getByRole('link')
+      await expect(gameLinks).toHaveCount(5)
+      for (const href of ['/games/walk', '/games/friends', '/games/car', '/games/print', '/games/dnevnik-iunogo-puteshestvennika']) {
+        await expect(page.getByTestId('quest-scenario-games').locator(`a[href="${href}"]`)).toBeVisible()
+      }
+      await expectNoHorizontalScroll(page)
+      // A visible href is not sufficient: the ordinary click must remain an
+      // in-app transition (RNW Pressable used to replace Expo Link's onClick).
+      await page.evaluate(() => { (window as unknown as Record<string, unknown>).__scenarioGameNavigation = true })
+      await page.getByTestId('quest-scenario-games').locator('a[href="/games/walk"]').click()
+      await expect(page).toHaveURL(/\/games\/walk$/)
+      expect(await page.evaluate(() => (window as unknown as Record<string, unknown>).__scenarioGameNavigation)).toBe(true)
       await page.goto(path, { waitUntil: 'domcontentloaded' })
       const print = page.getByRole('button', { name: printAction, exact: true })
       const start = page.getByTestId('quest-intro-start')

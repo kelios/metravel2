@@ -43,12 +43,15 @@ const webSlotProps = (slot: 'nav' | 'account' | 'inner') =>
 type CustomHeaderProps = {
   onHeightChange?: (height: number) => void
   isNavigationTarget?: boolean
+  /** A shared 404 document has no active route or breadcrumb. */
+  notFound?: boolean
 }
 
-function CustomHeader({ onHeightChange, isNavigationTarget = true }: CustomHeaderProps) {
+function CustomHeader({ onHeightChange, isNavigationTarget = true, notFound = false }: CustomHeaderProps) {
   const colors = useThemedColors()
   const safeAreaInsets = useSafeAreaInsetsSafe()
-  const pathname = usePathname()
+  const routePathname = usePathname()
+  const pathname = notFound ? '' : routePathname
   // useResponsive returns width=0 during SSR and first client render,
   // matching the server snapshot → prevents hydration mismatch in Suspense fallback.
   // After hydration it switches to real window.innerWidth via useSyncExternalStore.
@@ -95,7 +98,7 @@ function CustomHeader({ onHeightChange, isNavigationTarget = true }: CustomHeade
     isLargePhone: responsive.isLargePhone,
     pathname,
   })
-  const showHeaderContextBar = shouldShowHeaderContextBar(pathname, isMobile, hasListFilterQuery, isBarMobile)
+  const showHeaderContextBar = !notFound && shouldShowHeaderContextBar(pathname, isMobile, hasListFilterQuery, isBarMobile)
   // #2100: вложенный экран телефона — без бренд-строки, только строка «←».
   // Web до гидратации ширины не знает: строка рендерится, а прячет её critical CSS
   // по метке `data-header-brand="phone-hidden"` (решение по пути — одно на сервере и

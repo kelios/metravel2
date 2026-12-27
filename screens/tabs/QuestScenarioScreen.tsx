@@ -19,6 +19,7 @@ import { buildBrandedSeoTitle } from '@/utils/questSeo'
 import { useQuestDiscovery } from '@/components/quests/runtime/QuestDiscoveryContext'
 import { buildQuestCityAliasMap } from '@/utils/questCityAlias'
 
+import LinkPressable from '@/components/ui/LinkPressable'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { translate as i18nT } from '@/i18n'
 
@@ -165,6 +166,14 @@ export default function QuestScenarioScreen() {
   const faqItems = useMemo(() => getQuestScenarioFaqItems(), [])
 
   const canonical = buildCanonicalUrl(SCENARIO_ROUTE)
+
+  const gameLinks: { href: Href; label: string; description?: string }[] = [
+    { href: '/games/walk', label: i18nT('gamesStatic:categories.walk.title'), description: i18nT('gamesStatic:categories.walk.description') },
+    { href: '/games/friends', label: i18nT('gamesStatic:categories.friends.title'), description: i18nT('gamesStatic:categories.friends.description') },
+    { href: '/games/car', label: i18nT('gamesStatic:categories.car.title'), description: i18nT('gamesStatic:categories.car.description') },
+    { href: '/games/print', label: i18nT('gamesStatic:categories.print.title'), description: i18nT('gamesStatic:categories.print.description') },
+    { href: '/games/dnevnik-iunogo-puteshestvennika', label: i18nT('gamesStatic:scenarioDiary') },
+  ]
 
   // City links keep the landing wired into the /quests/<city> cluster instead of
   // dead-ending at the catalog root. Deduped by city NAME, not id: the catalog
@@ -398,6 +407,35 @@ export default function QuestScenarioScreen() {
             </View>
           ))}
         </View>
+      </View>
+
+      <View style={{ gap: spacing.sm }} testID="quest-scenario-games">
+        <SectionHeading colors={colors} text={i18nT('gamesStatic:title')} />
+        {gameLinks.map((game) => (
+          <LinkPressable
+            key={String(game.href)}
+            href={game.href}
+            accessibilityLabel={game.label}
+            style={{
+              ...DESIGN_TOKENS.touchTarget,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: spacing.sm,
+              padding: spacing.sm,
+              borderRadius: DESIGN_TOKENS.radii.lg,
+              borderWidth: 1,
+              borderColor: colors.borderLight,
+              backgroundColor: colors.surface,
+              ...(IS_WEB ? ({ cursor: 'pointer' } as Record<string, unknown>) : {}),
+            }}
+          >
+            <View style={{ flex: 1, minWidth: 0, gap: spacing.xs }}>
+              <Text style={{ color: colors.primaryText, fontSize: 15, fontWeight: '700' }}>{game.label}</Text>
+              {game.description ? <Text style={{ color: colors.textMuted, fontSize: 14, lineHeight: 21 }}>{game.description}</Text> : null}
+            </View>
+            <Feather name="chevron-right" size={16} color={colors.primaryText} aria-hidden />
+          </LinkPressable>
+        ))}
       </View>
 
       {cityLinks.length > 0 ? (

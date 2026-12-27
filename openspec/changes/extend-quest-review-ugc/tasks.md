@@ -42,3 +42,7 @@
 - [x] 6.3 Браузер-проверка mobile web (390), телефонная ветка деталей карточки: `krakow-podgorze` — оценка скрыта, чип «1» на месте; `minsk-cipher` — «4,7». Формат числа локальный («4,7», не «4.7»)
 - [x] 6.4 Независимое review-and-fix полного диффа задачи (`review-auditor`): подтверждено две находки и исправлено — `accessibilityRole="alert"` + `accessibilityLiveRegion="polite"` на сообщении об ошибке отправки (по образцу `components/forms/FormFieldWithValidation.tsx`) и тест на сценарий «Сохранение отзыва не удалось» в `__tests__/components/quests/QuestReviewSection.test.tsx`. Повторные проверки: jest 84/84, `tsc --noEmit` — ноль диагностик в файлах задачи
 - [x] 6.5 `openspec validate extend-quest-review-ugc --strict`
+
+## Conditional review safety follow-up
+- [ ] Validate the additive create-only action and marked owner absence against the accepted backend before client rollout.
+- [ ] Verify explicit retry after authoritative absence, unknown receipt recovery, old backend failure, owner/session switches and photo confirmation in unit and browser tests.

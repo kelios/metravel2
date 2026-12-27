@@ -81,7 +81,8 @@ export const queryKeys = {
   // Личный отзыв принадлежит аккаунту, а не устройству: при logout/login
   // соседние пользователи не должны делить thank-you state и префилл.
   questUserReview: (userId: string | null, questId: number | undefined, sessionKey: string | null) =>
-    ['questUserReview', userId, questId, sessionKey] as const,
+    // A null cached under the old visibility-filtered read is not absence.
+    ['questUserReview', userId, questId, sessionKey, 'conditional-create-v1'] as const,
   homePopularTravels: () => ['home-popular-travels'] as const,
   rouletteTravelFacets: (params: Record<string, unknown>) =>
     ['roulette-travel-facets', params] as const,

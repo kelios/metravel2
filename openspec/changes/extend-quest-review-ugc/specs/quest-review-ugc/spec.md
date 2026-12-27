@@ -109,3 +109,14 @@
 
 - **WHEN** после успешной отправки экран финала перерисовывается
 - **THEN** событие `quest_review_submit` повторно не отправляется
+
+### Requirement: Unknown review save does not replay an upsert
+The current client SHALL use the separate authenticated create-only endpoint for a new review, with exact expected-owner header and wildcard precondition. A prior owner read permits a create only after the backend's explicit authoritative absence marker. Unmarked 404, old-server route failure, a failed/unknown refetch or a non-null review MUST NOT authorize a create. An ambiguous mutation failure invalidates and reconciles the exact owner/session read before another explicit submit. No automatic replay, legacy upsert fallback, confirmation analytics or automatic photo attachment on an unknown receipt. A returned existing review may render the existing-review view but is not confirmation from the failed mutation.
+
+#### Scenario: Failed send and confirmed absence
+- **WHEN** a send fails and a fresh exact owner read returns the authoritative absence marker
+- **THEN** an explicit retry can call the atomic create-only action, keeping the draft and checking the returned complete matching record
+
+#### Scenario: Ambiguous send with existing or unavailable record
+- **WHEN** a fresh scoped read yields an existing review, an unmarked absence or a failed response
+- **THEN** no additional submission is sent, and a distinct session cannot receive the former operation's result
