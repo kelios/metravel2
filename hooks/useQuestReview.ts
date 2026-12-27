@@ -25,6 +25,8 @@ type SubmitInput = {
   disliked: string
 }
 
+type PrepareDraftConfirmation = (input: SubmitInput) => ((record: QuestReviewRecord) => void) | null
+
 type UseQuestReviewOptions = {
   questId: number | undefined
   /** Строковый quest_id для аналитики: в событиях квестов идёт именно он. */
@@ -46,7 +48,8 @@ type UseQuestReviewReturn = {
   isSubmitting: boolean
   isSubmitted: boolean
   hasError: boolean
-  submit: (input: SubmitInput) => void
+  retryRead: () => void
+  submit: (input: SubmitInput, prepareDraftConfirmation?: PrepareDraftConfirmation) => void
 }
 
 export function useQuestReview({
@@ -81,7 +84,7 @@ export function useQuestReview({
     staleTime: 30 * 1000,
   })
 
-  type Operation = { input: SubmitInput; target: number; scope: SettingsOwnerScope; key: typeof reviewKey }
+  type Operation = { input: SubmitInput; target: number; scope: SettingsOwnerScope; key: typeof reviewKey; confirmDraft?: (record: QuestReviewRecord) => void }
   const mutation = useMutation({
     mutationKey: [...reviewKey, 'submit'],
     retry: false,
@@ -102,8 +105,9 @@ export function useQuestReview({
       if (!current || current !== key[3] || key[1] !== scope.owner) return
       await queryClient.invalidateQueries({ queryKey: key, exact: true, refetchType: 'active' })
     },
-    onSuccess: (record, { scope, key }) => {
+    onSuccess: (record, { scope, key, confirmDraft }) => {
       if (!scope.isCurrent()) return
+      confirmDraft?.(record)
       // POST возвращает полную сохранённую запись, поэтому отдельный GET личного
       // отзыва здесь был лишним. Ключ scoped по аккаунту, чтобы результат не
       // показывался следующему пользователю этого устройства.
@@ -137,7 +141,7 @@ export function useQuestReview({
   })
 
   const submit = useCallback(
-    (input: SubmitInput) => {
+    (input: SubmitInput, prepareDraftConfirmation?: PrepareDraftConfirmation) => {
       // Создание разрешено только после свежего authoritative-absence read.
       // Даже при повторном клике не переносим старый captured cache state.
       if (
@@ -155,7 +159,11 @@ export function useQuestReview({
       if (!scope || currentRead?.status !== 'success' || currentRead.fetchStatus !== 'idle' ||
         currentRead.isInvalidated || currentRead.data !== null ||
         queryClient.isMutating({ mutationKey: [...reviewKey, 'submit'], exact: true }) > 0) return
-      mutation.mutate({ input, target: questId, scope, key: reviewKey })
+      // Bind the accepted draft revision and its ephemeral photos only after
+      // the actual current-session authoritative-absence mutation gate.
+      const confirmDraft = prepareDraftConfirmation?.(input)
+      if (prepareDraftConfirmation && !confirmDraft) return
+      mutation.mutate({ input, target: questId, scope, key: reviewKey, confirmDraft: confirmDraft ?? undefined })
     },
     [
       verified, activation, queryClient, reviewKey, reviewQuery.isSuccess,
@@ -167,16 +175,21 @@ export function useQuestReview({
   )
 
   const currentMutation = verified && !!mutation.variables?.scope.isCurrent()
+  const retryRead = () => {
+    if (!verified || !activation.getScope() || queryClient.isMutating({ mutationKey: [...reviewKey, 'submit'], exact: true }) > 0) return
+    void reviewQuery.refetch({ cancelRefetch: false })
+  }
   return {
     review: verified ? reviewQuery.data ?? null : null,
     submittedReview: currentMutation ? mutation.data ?? null : null,
     // Блокируем создание и на первом GET, и на фоновом refetch старого `null`:
     // оба запроса ещё могут обнаружить сохранённый на другом устройстве отзыв.
     isLoading: (!!userId && (!verified || !reviewQuery.isSuccess && !reviewQuery.isError)) || reviewQuery.isFetching,
-    hasLoadError: verified && reviewQuery.isError,
+    hasLoadError: verified && (reviewQuery.isError || reviewQuery.fetchStatus === 'paused'),
     isSubmitting: currentMutation && mutation.isPending,
     isSubmitted: currentMutation && mutation.isSuccess,
     hasError: currentMutation && mutation.isError,
+    retryRead,
     submit,
   }
 }

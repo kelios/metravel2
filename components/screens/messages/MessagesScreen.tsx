@@ -7,7 +7,8 @@ import { useAuth } from '@/context/AuthContext';
 import { buildLoginHref } from '@/utils/authNavigation';
 import { useThreads, useThreadMessages, useSendMessage, useDeleteMessage, useDeleteThread, useAvailableUsers, useMarkThreadRead, usePrivateDialogReadGate } from '@/hooks/useMessages';
 import { canDeleteMessageThread, fetchThreadByUser, isDeadOrphanedMessageThread } from '@/api/messages';
-import type { MessageThread } from '@/api/messages';
+import type { MessageFolder, MessageThread } from '@/api/messages';
+import MessageFolderTabs from '@/components/messages/MessageFolderTabs';
 import ThreadList from '@/components/messages/ThreadList';
 import ChatView from '@/components/messages/ChatView';
 import NewConversationPicker from '@/components/messages/NewConversationPicker';
@@ -24,6 +25,7 @@ import { translate as i18nT } from '@/i18n';
 import { styles } from '@/components/screens/messages/messagesScreen.styles';
 import { useThreadResolution } from '@/components/screens/messages/useThreadResolution';
 import { useMessagesViewportHeight } from '@/components/screens/messages/useMessagesViewportHeight';
+import { matchesResolvedPersonalThread, resolvedPersonalThreadId, sameThreadIdentity } from './threadIdentity';
 
 
 const InstantSEO = React.lazy(() => import('@/components/seo/LazyInstantSEO'));
@@ -58,19 +60,22 @@ function MessagesSession() {
     // Fail closed on a malformed/still-restoring authenticated state without an owner.
     const ownerId = isAuthenticated && userId ? userId : null;
     return (
-        <MessagesScreenContent
-            key={ownerId ?? 'guest'}
-            isAuthenticated={ownerId !== null}
-            authReady={authReady}
-            userId={ownerId}
-        />
+        <MessagesFolderSession key={ownerId ?? 'guest'} userId={ownerId} authReady={authReady} />
     );
 }
 
-function MessagesScreenContent({ isAuthenticated, authReady, userId }: {
+function MessagesFolderSession({ userId, authReady }: { userId: string | null; authReady: boolean }) {
+    const [folder, setFolder] = useState<MessageFolder>('inbox');
+    return <MessagesScreenContent key={folder} folder={folder} onChangeFolder={setFolder}
+        isAuthenticated={userId !== null} authReady={authReady} userId={userId} />;
+}
+
+function MessagesScreenContent({ isAuthenticated, authReady, userId, folder, onChangeFolder }: {
     isAuthenticated: boolean;
     authReady: boolean;
     userId: string | null;
+    folder: MessageFolder;
+    onChangeFolder: (folder: MessageFolder) => void;
 }) {
     const router = useRouter();
     const isFocused = useIsFocused();
@@ -84,7 +89,13 @@ function MessagesScreenContent({ isAuthenticated, authReady, userId }: {
     const { screenRef, viewportHeight } = useMessagesViewportHeight(Platform.OS === 'web' && isFocused);
     const params = useLocalSearchParams<{ userId?: string | string[]; user_id?: string | string[]; threadId?: string | string[] }>();
 
-    const [selectedThread, setSelectedThread] = useState<MessageThread | null>(null);
+    const [selectedThreadState, setSelectedThread] = useState<MessageThread | null>(null);
+    const selectionLease = useMemo(() => ({ selection: selectedThreadState }), [selectedThreadState]);
+    const currentSelectionLease = useRef<object | null>(null);
+    type VirtualOperation = { lease: object; virtual: MessageThread };
+    const virtualOperation = useRef<VirtualOperation | null>(null);
+    const [resolvingVirtual, setResolvingVirtual] = useState(false);
+    const [pendingReceipt, setPendingReceipt] = useState<{ operation: VirtualOperation; id: number; settled: boolean } | null>(null);
     const [initialLoading, setInitialLoading] = useState(false);
     const [showPicker, setShowPicker] = useState(false);
     const userDismissedDeepLink = useRef(false);
@@ -119,12 +130,47 @@ function MessagesScreenContent({ isAuthenticated, authReady, userId }: {
         refresh: refreshThreads,
         setThreadUnreadCount,
         optimisticRemove: optimisticRemoveThread,
-    } = useThreads(canFetch && !markDenied, isFocused, dialogGate);
+        archiveThread, archivePending,
+    } = useThreads(canFetch && !markDenied, isFocused, dialogGate, folder);
     const privateReady = canFetch && markReady && threadsReady && !markDenied && !threadsDenied && dialogGate.isCurrent();
+    const notifyFolderUnavailable = useCallback(() => {
+        void showToastMessage({ type: 'info', text1: i18nT('messages:archive.otherFolder'), position: 'bottom' });
+    }, []);
     const privateCurrent = useCallback(() => markScopeCurrent() && threadsScopeCurrent(), [markScopeCurrent, threadsScopeCurrent]);
+    const currentFolderRows = useRef<MessageThread[]>([]);
+    const currentSelection = useRef<MessageThread | null>(null);
+    // The last committed current-folder list is authoritative, not the
+    // snapshot captured when asynchronous by-user lookup began.
+    const selectedThread = selectedThreadState?.id != null && selectedThreadState.id > 0
+        ? threads.find(thread => sameThreadIdentity(thread, selectedThreadState)) ?? null
+        : selectedThreadState;
+    useLayoutEffect(() => {
+        currentFolderRows.current = threads;
+        currentSelection.current = selectedThread;
+        currentSelectionLease.current = selectionLease;
+        if (virtualOperation.current && virtualOperation.current.lease !== selectionLease) {
+            virtualOperation.current = null; setResolvingVirtual(false); setPendingReceipt(null);
+        }
+        if (selectedThreadState && !selectedThread && threadsLoaded) setSelectedThread(null);
+    }, [threads, selectedThread, selectedThreadState, threadsLoaded, selectionLease]);
+    const selectionCurrent = useCallback(() => privateCurrent() &&
+        currentSelectionLease.current === selectionLease && sameThreadIdentity(selectedThread, currentSelection.current),
+    [privateCurrent, selectionLease, selectedThread]);
+    // Never admit a newly created positive ID from the legacy lookup alone.
+    // Wait for the authoritative current-folder list, after its render commit.
+    useLayoutEffect(() => {
+        if (!pendingReceipt || !selectionCurrent() || virtualOperation.current !== pendingReceipt.operation) return;
+        const row = threads.find(item => item.id === pendingReceipt.id);
+        const accepted = matchesResolvedPersonalThread(row, pendingReceipt.id, pendingReceipt.operation.virtual);
+        if (!accepted && !pendingReceipt.settled) return;
+        virtualOperation.current = null; setResolvingVirtual(false); setPendingReceipt(null);
+        if (accepted && row) setSelectedThread(row);
+        else notifyFolderUnavailable();
+    }, [pendingReceipt, threads, selectionCurrent, notifyFolderUnavailable]);
     useLayoutEffect(() => {
         if (!privateReady) {
             setSelectedThread(null);
+            virtualOperation.current = null; setResolvingVirtual(false); setPendingReceipt(null);
             setShowPicker(false);
             setInitialLoading(false);
             pendingUserDeepLink.current = null;
@@ -133,7 +179,7 @@ function MessagesScreenContent({ isAuthenticated, authReady, userId }: {
         }
     }, [privateReady]);
     const { messages, loading: messagesLoading, error: historyError, accessDenied: historyDenied, retryHistory, refresh: refreshMessages, hasMore, loadMore, optimisticRemove } = useThreadMessages(
-        privateReady ? selectedThread?.id ?? null : null, isFocused, userId, dialogGate
+        privateReady && selectedThread && selectedThread.id > 0 ? selectedThread.id : null, isFocused, userId, dialogGate
     );
     const { send, sending, error: sendError } = useSendMessage();
     const { remove: removeMessage } = useDeleteMessage();
@@ -163,7 +209,7 @@ function MessagesScreenContent({ isAuthenticated, authReady, userId }: {
 
     // Диплинк: открыть диалог с конкретным пользователем
     useEffect(() => {
-        if (!targetUserIdParam || !privateReady || !privateCurrent()) return;
+        if (!targetUserIdParam || !privateReady || !privateCurrent() || !threadsLoaded || threadsError) return;
         if (userDismissedDeepLink.current) return;
         // Обрабатываем диплинк один раз на значение userId — иначе эффект
         // перезапускается на каждый poll threads и переоткрывает диалог.
@@ -185,19 +231,12 @@ function MessagesScreenContent({ isAuthenticated, authReady, userId }: {
                 if (cancelled || !privateCurrent()) return;
 
                 if (res.thread_id != null) {
-                    const existing = threads.find((t) => t.id === res.thread_id);
-                    if (res.thread || existing) {
-                        setSelectedThread(res.thread ?? existing ?? null);
-                    } else {
-                        setSelectedThread({
-                            id: res.thread_id,
-                            participants: [Number(userId), targetUserId],
-                            created_at: null,
-                            last_message_created_at: null,
-                            unread_count: 0,
-                        });
-                    }
-                } else {
+                    const existing = currentFolderRows.current.find((t) => t.id === res.thread_id);
+                    // Legacy by-user lookup is not folder-scoped. Only the
+                    // current server-authoritative list can admit this ID.
+                    if (existing) setSelectedThread(existing);
+                    else notifyFolderUnavailable();
+                } else if (folder === 'inbox') {
                     // No existing thread — create a virtual one for sending
                     setSelectedThread({
                         id: -1,
@@ -206,19 +245,12 @@ function MessagesScreenContent({ isAuthenticated, authReady, userId }: {
                         last_message_created_at: null,
                         unread_count: 0,
                     });
-                }
+                } else notifyFolderUnavailable();
                 handledUserDeepLink.current = targetUserIdParam;
             } catch (e) {
                 if (cancelled || !privateCurrent()) return;
                 devError('MessagesScreen: fetchThreadByUser error:', e);
-                // Still open a virtual thread so user can send
-                setSelectedThread({
-                    id: -1,
-                    participants: [Number(userId), targetUserId],
-                    created_at: null,
-                    last_message_created_at: null,
-                    unread_count: 0,
-                });
+                notifyFolderUnavailable();
                 handledUserDeepLink.current = targetUserIdParam;
             } finally {
                 if (pendingUserDeepLink.current === targetUserIdParam) {
@@ -234,11 +266,11 @@ function MessagesScreenContent({ isAuthenticated, authReady, userId }: {
                 pendingUserDeepLink.current = null;
             }
         };
-    }, [targetUserIdParam, privateReady, privateCurrent, userId, threads]);
+    }, [targetUserIdParam, privateReady, privateCurrent, userId, threadsLoaded, threadsError, folder, notifyFolderUnavailable]);
 
     // Диплинк: открыть конкретный диалог по ID
     useEffect(() => {
-        if (!targetThreadIdParam || !privateReady || !privateCurrent()) return;
+        if (!targetThreadIdParam || !privateReady || !privateCurrent() || !threadsLoaded || threadsError) return;
         // Один раз на значение threadId. Ждём, пока threads загрузятся (тогда find
         // найдёт диалог), но не зацикливаем refreshThreads → новый threads → refresh.
         if (handledThreadDeepLink.current === targetThreadIdParam) return;
@@ -253,12 +285,17 @@ function MessagesScreenContent({ isAuthenticated, authReady, userId }: {
                 markRead(found.id);
                 refreshThreads();
             }
+        } else {
+            handledThreadDeepLink.current = targetThreadIdParam;
+            notifyFolderUnavailable();
         }
-    }, [targetThreadIdParam, privateReady, privateCurrent, threads, markRead, refreshThreads, setThreadUnreadCount]);
+    }, [targetThreadIdParam, privateReady, privateCurrent, threads, threadsLoaded, threadsError, markRead, refreshThreads, setThreadUnreadCount, notifyFolderUnavailable]);
 
     const handleSelectThread = useCallback((thread: MessageThread) => {
         if (!privateCurrent()) return;
-        setSelectedThread(thread);
+        const current = currentFolderRows.current.find(row => row.id === thread.id);
+        if (!current) return;
+        setSelectedThread(current);
         if (thread.id >= 0) {
             setThreadUnreadCount(thread.id, 0);
             markRead(thread.id);
@@ -306,18 +343,9 @@ function MessagesScreenContent({ isAuthenticated, authReady, userId }: {
                 const res = await fetchThreadByUser(targetUserId);
                 if (!privateCurrent()) return;
                 if (res.thread_id != null) {
-                    const existing = threads.find((t) => t.id === res.thread_id);
-                    if (res.thread || existing) {
-                        setSelectedThread(res.thread ?? existing ?? null);
-                    } else {
-                        setSelectedThread({
-                            id: res.thread_id,
-                            participants: [Number(userId), targetUserId],
-                            created_at: null,
-                            last_message_created_at: null,
-                            unread_count: 0,
-                        });
-                    }
+                    const existing = currentFolderRows.current.find((t) => t.id === res.thread_id);
+                    if (existing) setSelectedThread(existing);
+                    else notifyFolderUnavailable();
                 } else {
                     setSelectedThread({
                         id: -1,
@@ -330,79 +358,98 @@ function MessagesScreenContent({ isAuthenticated, authReady, userId }: {
             } catch (e) {
                 if (!privateCurrent()) return;
                 devError('handlePickUser error:', e);
-                setSelectedThread({
-                    id: -1,
-                    participants: [Number(userId), targetUserId],
-                    created_at: null,
-                    last_message_created_at: null,
-                    unread_count: 0,
-                });
+                notifyFolderUnavailable();
             }
         },
-        [userId, threads, privateCurrent]
+        [userId, privateCurrent, notifyFolderUnavailable]
     );
 
     const handleSend = useCallback(
         async (text: string): Promise<boolean> => {
-            if (!selectedThread || !userId || !privateCurrent()) return false;
+            const target = currentSelection.current;
+            if (!target || !userId || !selectionCurrent() || virtualOperation.current) return false;
             const currentUserIdNum = Number(userId);
-            const otherIds = selectedThread.participants.filter((id) => id !== currentUserIdNum);
-            // Осиротевший тред (собеседника нет): раньше fallback на все participants
-            // отправлял сообщение самому себе — бэкенд плодил пустые «диалоги с собой»,
-            // а сообщение пропадало. Такие треды композер не показывают, но страхуемся.
-            if (otherIds.length === 0) return false;
-
-            const ok = await send(otherIds, text);
-            if (ok && privateCurrent()) {
-                if (selectedThread.id === -1) {
-                    // Virtual thread: resolve to the real thread created by the backend
-                    const otherUid = otherIds[0] ?? selectedThread.participants[0];
-                    try {
-                        const res = await fetchThreadByUser(otherUid);
-                        if (privateCurrent() && res.thread_id != null) {
-                            const resolvedId = res.thread_id;
-                            setSelectedThread((current) => current === selectedThread ? {
-                                ...selectedThread,
-                                id: resolvedId,
-                            } : current);
-                        }
-                    } catch (e) {
-                        devError('handleSend: fetchThreadByUser error:', e);
-                    }
-                } else {
-                    void refreshMessages();
+            const otherIds = target.participants.filter((id) => id !== currentUserIdNum);
+            if (!target.participants.includes(currentUserIdNum) || otherIds.length === 0 ||
+                otherIds.some(id => !Number.isSafeInteger(id) || id <= 0)) return false;
+            if (target.id > 0 && !currentFolderRows.current.some(row => sameThreadIdentity(row, target))) return false;
+            if (target.id === -1 && (target.trip_id != null || target.participants.length !== 2 || otherIds.length !== 1)) return false;
+            if (target.id !== -1 && (!Number.isSafeInteger(target.id) || target.id <= 0)) return false;
+            const operation = target.id === -1 ? { lease: selectionLease, virtual: target } : null;
+            if (operation) { virtualOperation.current = operation; setResolvingVirtual(true); }
+            const finishVirtual = () => {
+                if (operation && virtualOperation.current === operation && selectionCurrent()) {
+                    virtualOperation.current = null; setResolvingVirtual(false); setPendingReceipt(null);
                 }
-                void refreshThreads();
+            };
+            const beforeDispatch = () => {
+                if (!selectionCurrent() || (operation && virtualOperation.current !== operation) ||
+                    (target.id > 0 && !currentFolderRows.current.some(row => sameThreadIdentity(row, target)))) {
+                    throw Object.assign(new Error('Conversation changed'), { name: 'AbortError' });
+                }
+            };
+            const ok = await send(otherIds, text, beforeDispatch);
+            if (!ok || !selectionCurrent()) { finishVirtual(); return ok; }
+            if (!operation) {
+                void refreshMessages(); void refreshThreads();
+                return ok;
             }
+            try {
+                const res = await fetchThreadByUser(otherIds[0]);
+                if (!selectionCurrent() || virtualOperation.current !== operation) return ok;
+                const id = resolvedPersonalThreadId(res, operation.virtual);
+                if (id !== null) {
+                    setPendingReceipt({ operation, id, settled: false });
+                    void refreshThreads().finally(() => {
+                        if (selectionCurrent() && virtualOperation.current === operation) {
+                            setPendingReceipt(current => current?.operation === operation ? { ...current, settled: true } : current);
+                        }
+                    });
+                    return ok;
+                }
+                finishVirtual(); notifyFolderUnavailable();
+            } catch (e) {
+                if (selectionCurrent()) { finishVirtual(); devError('handleSend: fetchThreadByUser error:', e); notifyFolderUnavailable(); }
+            }
+            if (selectionCurrent()) void refreshThreads();
             return ok;
         },
-        [selectedThread, userId, send, refreshMessages, refreshThreads, privateCurrent]
+        [userId, send, refreshMessages, refreshThreads, selectionCurrent, selectionLease, notifyFolderUnavailable]
     );
 
     const handleDeleteMessage = useCallback(
         async (messageId: number) => {
-            if (!privateCurrent()) return;
+            if (!selectionCurrent() || !selectedThread || selectedThread.id <= 0 || !messages.some(message => message.id === messageId)) return;
             const rollback = optimisticRemove(messageId);
             const ok = await removeMessage(messageId);
             if (!ok) {
                 rollback();
             }
         },
-        [removeMessage, optimisticRemove, privateCurrent]
+        [removeMessage, optimisticRemove, selectionCurrent, selectedThread, messages]
     );
 
     const handleDeleteThread = useCallback(
         async (threadId: number) => {
             if (!privateCurrent()) return;
-            const deletedSelectedThread = selectedThread?.id === threadId ? selectedThread : null;
-            const rollback = optimisticRemoveThread(threadId);
-            if (deletedSelectedThread) {
-                setSelectedThread(null);
-            }
-
-            const ok = await removeThread(threadId);
-            if (!ok && privateCurrent()) {
-                rollback();
+            const row = threads.find(thread => thread.id === threadId);
+            if (!row || !Number.isSafeInteger(row.id) || row.id <= 0 || !canDeleteMessageThread(row) || !currentFolderRows.current.includes(row)) return;
+            const active = currentSelection.current;
+            let deletedSelectedThread: MessageThread | null = null;
+            let rollback: (() => void) | null = null;
+            const beforeDispatch = () => {
+                if (!privateCurrent() || !currentFolderRows.current.includes(row)) {
+                    throw Object.assign(new Error('Conversation changed'), { name: 'AbortError' });
+                }
+                // Do not hide the row before the final dispatch guard: it may
+                // have been moved/changed while credential lookup was pending.
+                deletedSelectedThread = currentSelection.current === active && active?.id === threadId ? active : null;
+                rollback = optimisticRemoveThread(threadId);
+                if (deletedSelectedThread) setSelectedThread(null);
+            };
+            const ok = await removeThread(threadId, beforeDispatch);
+            if (!ok && privateCurrent() && rollback) {
+                (rollback as () => void)();
                 if (deletedSelectedThread) {
                     setSelectedThread((current) => current ?? deletedSelectedThread);
                 }
@@ -415,8 +462,21 @@ function MessagesScreenContent({ isAuthenticated, authReady, userId }: {
                 });
             }
         },
-        [removeThread, selectedThread, optimisticRemoveThread, privateCurrent]
+        [removeThread, threads, optimisticRemoveThread, privateCurrent]
     );
+
+    const handleArchiveThread = useCallback(async (threadId: number) => {
+        const row = threads.find(item => item.id === threadId);
+        if (!privateCurrent() || !row || !currentFolderRows.current.includes(row)) return;
+        const outcome = await archiveThread(threadId);
+        if (!privateCurrent()) return;
+        if (outcome === 'accepted') {
+            userDismissedDeepLink.current = true;
+            setSelectedThread(current => current?.id === threadId ? null : current);
+        } else if (outcome === 'failed') {
+            void showToastMessage({ type: 'error', text1: i18nT('messages:archive.failed'), position: 'bottom' });
+        }
+    }, [archiveThread, privateCurrent, threads]);
 
     // Пользователь не авторизован
     if (authReady && !isAuthenticated) {
@@ -485,6 +545,8 @@ function MessagesScreenContent({ isAuthenticated, authReady, userId }: {
                     onClose={handlePickerClose}
                 />
             ) : (
+                <>
+                <MessageFolderTabs folder={folder} onChange={onChangeFolder} disabled={archivePending} />
                 <ThreadList
                     threads={visibleThreads}
                     loading={threadsLoading || initialLoading || !threadsLoaded}
@@ -494,12 +556,16 @@ function MessagesScreenContent({ isAuthenticated, authReady, userId }: {
                     participantAvatars={mergedAvatars}
                     onSelectThread={handleSelectThread}
                     onRefresh={refreshThreads}
-                    onNewConversation={handleNewConversation}
+                    onNewConversation={folder === 'inbox' ? handleNewConversation : undefined}
                     onDeleteThread={handleDeleteThread}
+                    folder={folder}
+                    onArchiveThread={handleArchiveThread}
+                    archivePending={archivePending}
                     selectedThreadId={selectedThread?.id}
                     showSearch
                     hideEmptyStateAction={isDesktop}
                 />
+                </>
             )}
         </View>
     );
@@ -527,10 +593,10 @@ function MessagesScreenContent({ isAuthenticated, authReady, userId }: {
             hasMore={hasMore}
             hideBackButton={isDesktop}
             onDeleteMessage={handleDeleteMessage}
-            onDeleteThread={canDeleteMessageThread(selectedThread) ? () => handleDeleteThread(selectedThread.id) : undefined}
+            onDeleteThread={selectedThread.id > 0 && canDeleteMessageThread(selectedThread) ? () => { if (selectionCurrent()) void handleDeleteThread(selectedThread.id); } : undefined}
             reserveBottomDock={false}
             sendError={sendError}
-            composerDisabledReason={historyDenied ? i18nT('errorsStatic:api.messages.threadUnavailable') : composerDisabledReason}
+            composerDisabledReason={historyDenied ? i18nT('errorsStatic:api.messages.threadUnavailable') : resolvingVirtual ? i18nT('messages:archive.resolving') : composerDisabledReason}
         />
     ) : null;
 
@@ -543,11 +609,11 @@ function MessagesScreenContent({ isAuthenticated, authReady, userId }: {
                 variant="empty"
                 icon="message-circle"
                 title={i18nT('messages:app.tabs.messages.vyberite_dialog_ili_nachnite_novyy_0cc840a3')}
-                action={{
+                action={folder === 'inbox' ? {
                     label: i18nT('messages:components.messages.ThreadList.novyy_dialog_d3c8399a'),
                     onPress: handleNewConversation,
                     icon: 'edit',
-                }}
+                } : undefined}
                 testID="messages-empty-chat"
             />
         </View>

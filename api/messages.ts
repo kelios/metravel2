@@ -33,6 +33,8 @@ async function messagingFetch<T>(
     timeout: number = DEFAULT_TIMEOUT,
     beforeFetch?: () => void,
     expectedOwner?: string,
+    afterFetch: (() => void) | undefined = beforeFetch,
+    beforeDispatch?: () => void,
 ): Promise<T> {
     if (Boolean(beforeFetch) !== Boolean(expectedOwner)) throw Object.assign(new Error('Missing expected owner'), { name: 'AbortError' });
     const scopeHeaders = expectedOwner ? expectedOwnerHeaders(expectedOwner) : {};
@@ -55,14 +57,15 @@ async function messagingFetch<T>(
     beforeFetch?.();
     const url = `${API_BASE_URL}${endpoint}`;
     const init = { ...options, ...getApiRequestCredentials(), headers };
-    const response = beforeFetch
+    beforeDispatch?.();
+    const response = beforeFetch || beforeDispatch
         ? await fetchWithTimeout(url, init, timeout, { retry: false })
         : await fetchWithTimeout(url, init, timeout);
-    beforeFetch?.();
+    afterFetch?.();
 
     if (!response.ok) {
         const errorText = await response.text().catch(() => 'Unknown error');
-        beforeFetch?.();
+        afterFetch?.();
         let errorData: unknown;
         try { errorData = JSON.parse(errorText); } catch { errorData = errorText; }
         const rec = errorData && typeof errorData === 'object' ? (errorData as Record<string, unknown>) : {};
@@ -77,7 +80,7 @@ async function messagingFetch<T>(
     }
 
     const result = await safeJsonParse<T>(response, null as unknown as T);
-    beforeFetch?.();
+    afterFetch?.();
     return result;
 }
 
@@ -266,9 +269,27 @@ export interface ThreadByUserResponse {
 
 // ---- API functions ----
 
-export const fetchMessageThreads = async (signal?: AbortSignal, beforeFetch?: () => void, expectedOwner?: string): Promise<MessageThread[]> => {
-    return messagingFetch<MessageThread[]>('/message-threads/', { signal }, DEFAULT_TIMEOUT, beforeFetch, expectedOwner);
+export type MessageFolder = 'inbox' | 'archive';
+
+export const canArchiveMessageThread = (thread: MessageThread | null | undefined): boolean =>
+    Boolean(thread && Number.isSafeInteger(thread.id) && thread.id > 0 && thread.trip_id === null);
+
+export const fetchMessageThreads = async (signal?: AbortSignal, beforeFetch?: () => void, expectedOwner?: string, folder?: MessageFolder): Promise<MessageThread[]> => {
+    if (folder && (!beforeFetch || !expectedOwner)) throw Object.assign(new Error('Missing folder owner'), { name: 'AbortError' });
+    return messagingFetch<MessageThread[]>(folder ? `/message-threads/?folder=${folder}` : '/message-threads/', { signal }, DEFAULT_TIMEOUT, beforeFetch, expectedOwner);
 };
+
+export async function setMessageThreadArchived(threadId: number, archived: boolean, beforeFetch: () => void, expectedOwner: string, afterFetch: () => void = beforeFetch): Promise<void> {
+    if (!Number.isSafeInteger(threadId) || threadId <= 0 || !beforeFetch || !expectedOwner) {
+        throw Object.assign(new Error('Invalid archive scope'), { name: 'AbortError' });
+    }
+    const result = await messagingFetch<{ archived?: unknown }>(
+        `/message-threads/${threadId}/archive/`,
+        { method: 'PUT', body: JSON.stringify({ archived }) },
+        DEFAULT_TIMEOUT, beforeFetch, expectedOwner, afterFetch,
+    );
+    if (result?.archived !== archived) throw new Error('Invalid archive receipt');
+}
 
 // Backend may return either a bare array or a paginated/wrapped envelope
 // ({ results: [...] } / { data: [...] }), like /messages/ does. Normalize both.
@@ -381,13 +402,13 @@ export const fetchUnreadCount = async (): Promise<UnreadCountResponse> => {
 };
 
 export const sendMessage = async (
-    payload: MessageCreatePayload
+    payload: MessageCreatePayload, beforeDispatch?: () => void
 ): Promise<MessageCreatePayload> => {
     try {
         return await messagingFetch<MessageCreatePayload>('/messages/', {
             method: 'POST',
             body: JSON.stringify(payload),
-        });
+        }, DEFAULT_TIMEOUT, undefined, undefined, undefined, beforeDispatch);
     } catch (e: unknown) {
         const status = getMessagingErrorStatus(e);
         if (status === 401) {
@@ -397,11 +418,11 @@ export const sendMessage = async (
     }
 };
 
-export const deleteThread = async (threadId: number | string): Promise<null> => {
+export const deleteThread = async (threadId: number | string, beforeDispatch?: () => void): Promise<null> => {
     try {
         return await messagingFetch<null>(`/message-threads/${threadId}/`, {
             method: 'DELETE',
-        });
+        }, DEFAULT_TIMEOUT, undefined, undefined, undefined, beforeDispatch);
     } catch (e: unknown) {
         const status = getMessagingErrorStatus(e);
         if (status === 404) return null;

@@ -39,6 +39,10 @@ class FakeIntersectionObserver {
     return []
   }
 
+  emitQueued() {
+    this.callback([{ isIntersecting: true, intersectionRatio: 0.6 }])
+  }
+
   enterViewport() {
     // Отключённый наблюдатель молчит — иначе тест не отличил бы живую подписку
     // от оборванной, а именно в этом и был дефект.
@@ -47,12 +51,12 @@ class FakeIntersectionObserver {
   }
 }
 
-function Probe({ impressionKey, onImpression }: { impressionKey: string; onImpression: () => void }) {
-  const impression = useTrackedImpression(impressionKey, onImpression)
+function Probe({ impressionKey, onImpression, enabled = true }: { impressionKey: string; onImpression: () => void; enabled?: boolean }) {
+  const impression = useTrackedImpression(impressionKey, onImpression, { enabled })
   return <View testID="probe" ref={impression.ref as any} onLayout={impression.onLayout} />
 }
 
-const renderProbe = async (props: { impressionKey: string; onImpression: () => void }) =>
+const renderProbe = async (props: { impressionKey: string; onImpression: () => void; enabled?: boolean }) =>
   await render(<Probe {...props} />)
 
 const liveObserver = () => {
@@ -100,6 +104,40 @@ describe('useTrackedImpression', () => {
     await rerender(<Probe impressionKey="quest_card::9" onImpression={onImpression} />)
     liveObserver().enterViewport()
     expect(onImpression).toHaveBeenCalledTimes(2)
+  })
+
+  it.each([undefined, null, {}])('fails closed without a usable observer (%p)', async observer => {
+    ;(globalThis as any).IntersectionObserver = observer
+    const onImpression = jest.fn()
+    const { getByTestId, unmount } = await renderProbe({ impressionKey: 'unsupported', onImpression })
+    expect(getByTestId('probe')).toBeTruthy()
+    expect(FakeIntersectionObserver.instances).toHaveLength(0)
+    expect(onImpression).not.toHaveBeenCalled()
+    await unmount()
+  })
+
+  it('rejects queued callbacks from retired keys or disabled scopes and keeps per-key one-shot tracking', async () => {
+    const first = jest.fn(), second = jest.fn()
+    const { rerender, unmount } = await renderProbe({ impressionKey: 'a', onImpression: first })
+    const old = liveObserver()
+    await rerender(<Probe impressionKey="b" onImpression={second} enabled={false} />)
+    expect(old.disconnected).toBe(true)
+    old.emitQueued()
+    expect(first).not.toHaveBeenCalled()
+    expect(second).not.toHaveBeenCalled()
+
+    await rerender(<Probe impressionKey="b" onImpression={second} />)
+    const current = liveObserver()
+    expect(current).not.toBe(old)
+    current.enterViewport()
+    expect(second).toHaveBeenCalledTimes(1)
+    await rerender(<Probe impressionKey="b" onImpression={second} enabled={false} />)
+    await rerender(<Probe impressionKey="b" onImpression={second} />)
+    current.emitQueued()
+    expect(second).toHaveBeenCalledTimes(1)
+    await unmount()
+    current.emitQueued()
+    expect(second).toHaveBeenCalledTimes(1)
   })
 
   it('stops observing when the element goes away', async () => {

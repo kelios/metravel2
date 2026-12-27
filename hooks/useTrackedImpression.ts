@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 import { Platform } from 'react-native'
 
 type TrackedImpression = {
@@ -36,26 +36,43 @@ export function isImpressionEntryVisible(entry: ImpressionEntry): boolean {
   return rootHeight > 0 && visibleHeight >= rootHeight * IMPRESSION_SHARE
 }
 
+type TrackedImpressionOptions = {
+  enabled?: boolean
+  rootMargin?: string
+  /** For short inline offers: exact host, half its area, positive visible area,
+   * and a foreground tab. The default retains the tall-block viewport rule. */
+  mode?: 'default' | 'element'
+}
+
+type ImpressionScope = Required<Pick<TrackedImpressionOptions, 'enabled' | 'mode'>> & {
+  rootMargin?: string
+}
+
+const useCommitEffect = Platform.OS === 'web' && typeof window === 'undefined' ? useEffect : useLayoutEffect
+
 /**
  * Fires an analytics impression once when at least half of a web element is visible
- * (or, for a tall element, when it fills at least half of the viewport).
+ * (or, by default for a tall element, when it fills at least half of the viewport).
  * Native analytics is currently disabled, so onLayout is only a parity-safe fallback.
  */
 export function useTrackedImpression(
   impressionKey: string,
   onImpression: () => void,
+  { enabled = true, rootMargin, mode = 'default' }: TrackedImpressionOptions = {},
 ): TrackedImpression {
   const firedRef = useRef(false)
   const nodeRef = useRef<unknown>(null)
   const disconnectRef = useRef<(() => void) | undefined>(undefined)
+  const generationRef = useRef(0)
+  const scopeRef = useRef<ImpressionScope | null>(null)
   const callbackRef = useRef(onImpression)
-  callbackRef.current = onImpression
-  // Ключ, под который наблюдатель уже взведён. Сравнение с ним отличает смену
-  // ключа от первого прохода эффекта на монтировании (#1498): раньше эффект
-  // безусловно рвал наблюдатель, поставленный ref-колбэком двумя фазами
-  // раньше, и показ не фиксировался вообще никогда — ноль `quest_card_impression`
-  // при 26 кликах карточек за 30 дней.
   const armedKeyRef = useRef(impressionKey)
+
+  // Publish callbacks only on commit; an abandoned render cannot receive an
+  // impression from the observer associated with the still-mounted content.
+  useCommitEffect(() => {
+    callbackRef.current = onImpression
+  }, [onImpression])
 
   const fireOnce = useCallback(() => {
     if (firedRef.current) return
@@ -63,48 +80,75 @@ export function useTrackedImpression(
     callbackRef.current()
   }, [])
 
-  const observe = useCallback(() => {
+  const disconnect = useCallback(() => {
+    generationRef.current += 1
     disconnectRef.current?.()
     disconnectRef.current = undefined
+  }, [])
 
+  const observe = useCallback(() => {
+    disconnect()
     const node = nodeRef.current
-    if (Platform.OS !== 'web' || !node || firedRef.current) return
-    if (typeof IntersectionObserver === 'undefined') return
+    const scope = scopeRef.current
+    if (Platform.OS !== 'web' || !node || !scope?.enabled || firedRef.current) return
+    if (typeof IntersectionObserver !== 'function') return
 
+    const strict = scope.mode === 'element'
+    const foreground = () => typeof document !== 'undefined' && document.visibilityState !== 'hidden'
+    if (strict && (typeof Element === 'undefined' || !(node instanceof Element) ||
+        !node.isConnected || !foreground())) return
+
+    const lease = generationRef.current
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries.some(isImpressionEntryVisible)) {
-          fireOnce()
-          observer.disconnect()
-        }
+        if (lease !== generationRef.current || nodeRef.current !== node || firedRef.current) return
+        if (strict && (!(node instanceof Element) || !node.isConnected || !foreground())) return
+        const qualified = strict
+          ? entries.some(entry => entry.target === node && entry.isIntersecting &&
+              entry.intersectionRatio >= IMPRESSION_SHARE &&
+              entry.intersectionRect.width > 0 && entry.intersectionRect.height > 0)
+          : entries.some(isImpressionEntryVisible)
+        if (!qualified) return
+        disconnect()
+        fireOnce()
       },
-      { threshold: IMPRESSION_THRESHOLDS },
+      strict
+        ? { root: null, rootMargin: scope.rootMargin, threshold: IMPRESSION_SHARE }
+        : { ...(scope.rootMargin === undefined ? {} : { rootMargin: scope.rootMargin }), threshold: IMPRESSION_THRESHOLDS },
     )
-
     observer.observe(node as Element)
     disconnectRef.current = () => observer.disconnect()
-  }, [fireOnce])
+  }, [disconnect, fireOnce])
 
   const setRef = useCallback((node: unknown) => {
+    if (nodeRef.current === node) return
     nodeRef.current = node
+    // A deferred child can attach its host without a new render of the caller.
+    // The initial host instead waits for the first committed scope below.
     observe()
   }, [observe])
 
-  useEffect(() => {
-    if (armedKeyRef.current === impressionKey) return
-    armedKeyRef.current = impressionKey
-    firedRef.current = false
-    // Узел тот же, а показ снова считается новым (карточка переиспользована под
-    // другой контент), поэтому наблюдатель надо взвести заново вручную:
-    // ref-колбэк на смену ключа не вызывается.
+  useCommitEffect(() => {
+    if (armedKeyRef.current !== impressionKey) {
+      armedKeyRef.current = impressionKey
+      firedRef.current = false
+    }
+    scopeRef.current = { enabled, rootMargin, mode }
+    // Both initial mount and key/options changes arm the committed scope;
+    // queued callbacks from a previous scope are revoked synchronously.
     observe()
-  }, [impressionKey, observe])
+    const watchVisibility = Platform.OS === 'web' && enabled && mode === 'element' && typeof document !== 'undefined'
+    if (watchVisibility) document.addEventListener('visibilitychange', observe)
+    return () => {
+      if (watchVisibility) document.removeEventListener('visibilitychange', observe)
+      scopeRef.current = null
+      disconnect()
+    }
+  }, [disconnect, enabled, impressionKey, mode, observe, rootMargin])
 
   const onLayout = useCallback(() => {
-    if (Platform.OS !== 'web') fireOnce()
+    if (Platform.OS !== 'web' && scopeRef.current?.enabled) fireOnce()
   }, [fireOnce])
-
-  useEffect(() => () => disconnectRef.current?.(), [])
 
   return { ref: setRef, onLayout }
 }

@@ -10,6 +10,7 @@
     { "id": "nash-krai", "label": "«Наш Край»", "regex": "[«\"„]наш\\s+кра[йі][»\"“]" },
     { "id": "salidarnasc", "label": "«Салідарнасць»", "regex": "салідарнасць|салидарнасць|gazetaby" },
     { "id": "belpartisan", "label": "«Белорусский партизан»", "regex": "белорусский\\s+партизан|belaruspartisan" },
-    { "id": "novy-chas", "label": "«Новы Час»", "regex": "[«\"„]новы\\s+час[»\"“]|novychas" }
+    { "id": "novy-chas", "label": "«Новы Час»", "regex": "[«\"„]новы\\s+час[»\"“]|novychas" },
+    { "id": "1pr-live", "label": "1pr.live", "regex": "\\b1pr\\.live" }
   ]
 }

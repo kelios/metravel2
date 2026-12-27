@@ -109,7 +109,7 @@ describe('api/questReview', () => {
   })
 
   it.each([
-    { id: 0 }, { user: '77' }, { user: 12 }, { quest: 41 }, { rating: 4 }, { liked: 'Different' }, { disliked: 'Different' },
+    { id: 0 }, { id: 1.5 }, { liked: null }, { user: '77' }, { user: 12 }, { quest: 41 }, { rating: 4 }, { liked: 'Different' }, { disliked: 'Different' },
   ])('does not confirm malformed or nonmatching receipt (%j)', async overrides => {
     mockPost.mockResolvedValueOnce({ id: 5, user: 77, quest: 42, rating: 5, liked: 'Сюжет', disliked: '', ...overrides })
     await expect(submitQuestReview({ questId: 42, rating: 5, liked: 'Сюжет', disliked: '' }, scope)).rejects.toThrow()
@@ -419,4 +419,99 @@ describe('hooks/useQuestReview analytics', () => {
     })
     expect(trackQuestReviewSubmit).not.toHaveBeenCalled()
   })
+  it('binds draft confirmation only inside the actually accepted current POST, not duplicate or stale callback', async () => {
+    let finish!: (value: { id: number; user: number; quest: number; rating: number; liked: string; disliked: string }) => void
+    mockPost.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+    const { result } = await renderReviewHook()
+    await waitFor(() => expect(result.current.isLoading).toBe(false))
+    const retainedSubmit = result.current.submit
+    const input = { rating: 5, liked: 'text', disliked: '' }
+    const confirmFirst = jest.fn(), confirmDuplicate = jest.fn()
+    const prepareFirst = jest.fn(() => confirmFirst), prepareDuplicate = jest.fn(() => confirmDuplicate)
+    await act(() => { retainedSubmit(input, prepareFirst); retainedSubmit(input, prepareDuplicate) })
+    await waitFor(() => expect(finish).toBeDefined())
+    expect(mockPost).toHaveBeenCalledTimes(1)
+    expect(prepareFirst).toHaveBeenCalledTimes(1)
+    expect(prepareDuplicate).not.toHaveBeenCalled()
+    const saved = { id: 3, user: 77, quest: 42, ...input }
+    await act(() => finish(saved))
+    await waitFor(() => expect(confirmFirst).toHaveBeenCalledWith(saved))
+    await act(() => retainedSubmit(input, prepareDuplicate))
+    expect(prepareDuplicate).not.toHaveBeenCalled()
+    expect(confirmDuplicate).not.toHaveBeenCalled()
+    expect(mockPost).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([{ id: 0 }, { rating: 4 }, { liked: 'different' }, { disliked: 'different' }])(
+    'mismatched receipt %j never publishes success, analytics, photos or draft clear; only authoritative absence permits explicit retry', async patch => {
+      const input = { rating: 5, liked: 'text', disliked: '' }
+      const valid = { id: 9, user: 77, quest: 42, ...input }
+      mockPost.mockResolvedValueOnce({ ...valid, ...patch }).mockResolvedValueOnce(valid)
+      let finishRead!: (value: unknown) => void
+      mockGet.mockRejectedValueOnce(absentReview())
+        .mockImplementationOnce(() => new Promise((_resolve, reject) => { finishRead = reject }))
+      const { result, client } = await renderReviewHook()
+      await waitFor(() => expect(result.current.isLoading).toBe(false))
+      const confirmDraft = jest.fn(), prepare = jest.fn(() => confirmDraft)
+      await act(() => result.current.submit(input, prepare))
+      await waitFor(() => expect(finishRead).toBeDefined())
+      expect(result.current.isSubmitting).toBe(true)
+      await act(() => result.current.submit(input, prepare))
+      expect(mockPost).toHaveBeenCalledTimes(1)
+      expect(result.current.submittedReview).toBeNull()
+      expect(result.current.isSubmitted).toBe(false)
+      expect(trackQuestReviewSubmit).not.toHaveBeenCalled()
+      expect(confirmDraft).not.toHaveBeenCalled()
+      await act(() => finishRead(absentReview()))
+      await waitFor(() => expect(result.current.hasError).toBe(true))
+      expect(client.getQueryData(queryKeys.questUserReview('77', 42, getCatalogMatchScopeKey()))).toBeNull()
+      expect(result.current.isSubmitted).toBe(false)
+      expect(result.current.submittedReview).toBeNull()
+      expect(mockPost).toHaveBeenCalledTimes(1)
+      await act(() => result.current.submit(input, prepare))
+      await waitFor(() => expect(result.current.isSubmitted).toBe(true))
+      expect(mockPost).toHaveBeenCalledTimes(2)
+      expect(trackQuestReviewSubmit).toHaveBeenCalledTimes(1)
+      expect(confirmDraft).toHaveBeenCalledTimes(1)
+      expect(confirmDraft).toHaveBeenCalledWith(valid)
+    },
+  )
+
+  it('existing authoritative review after uncertain POST is not a submission confirmation and blocks duplicate create', async () => {
+    const input = { rating: 5, liked: 'text', disliked: '' }
+    const existing = { id: 12, user: 77, quest: 42, rating: 3, liked: 'another device', disliked: '' }
+    mockPost.mockResolvedValueOnce({ ...existing, rating: 4 })
+    mockGet.mockRejectedValueOnce(absentReview()).mockResolvedValueOnce(existing)
+    const { result } = await renderReviewHook()
+    await waitFor(() => expect(result.current.isLoading).toBe(false))
+    const confirmation = jest.fn()
+    await act(() => result.current.submit(input, () => confirmation))
+    await waitFor(() => expect(result.current.hasError).toBe(true))
+    expect(result.current.review).toEqual(existing)
+    expect(result.current.isSubmitted).toBe(false)
+    expect(result.current.submittedReview).toBeNull()
+    expect(confirmation).not.toHaveBeenCalled()
+    expect(trackQuestReviewSubmit).not.toHaveBeenCalled()
+    await act(() => result.current.submit(input, () => confirmation))
+    expect(mockPost).toHaveBeenCalledTimes(1)
+    expect(mockGet).toHaveBeenCalledTimes(2)
+  })
+
+  it('failed reconciliation cannot permit explicit POST until a later authoritative absence', async () => {
+    const input = { rating: 5, liked: 'text', disliked: '' }
+    mockPost.mockRejectedValueOnce(new Error('uncertain network'))
+    mockGet.mockRejectedValueOnce(absentReview()).mockRejectedValueOnce(Error('read unavailable'))
+    const { result } = await renderReviewHook()
+    await waitFor(() => expect(result.current.isLoading).toBe(false))
+    await act(() => result.current.submit(input))
+    await waitFor(() => expect(result.current.hasLoadError).toBe(true))
+    await act(() => result.current.submit(input))
+    expect(mockPost).toHaveBeenCalledTimes(1)
+    mockGet.mockRejectedValueOnce(absentReview())
+    await act(() => result.current.retryRead())
+    await waitFor(() => expect(result.current.hasLoadError).toBe(false))
+    expect(mockPost).toHaveBeenCalledTimes(1)
+    expect(mockGet).toHaveBeenCalledTimes(3)
+  })
+
 })

@@ -6,20 +6,22 @@ async function setupFakeSubscriptionsPage(page: import('@playwright/test').Page,
   await ensureAuthedStorageFallback(page, { userId: '1', userName: 'E2E User' });
   await mockFakeAuthApis(page);
 
+  const recentStamp = new Date(Date.now() - 2 * 86400_000).toISOString();
   const results = [
     {
       user: 42,
       display_name: 'Siarhey',
       avatar_url: null,
       travels_total: 3,
+      latest_published_at: recentStamp,
       travels_preview: [
         { id: 101, slug: 'plane-trip', name: 'Краков. Полёт на планере' },
         { id: 102, slug: 'exam-trip', name: 'Экзамен по маршруту' },
         { id: 103, slug: 'third-trip', name: 'Третий маршрут' },
       ],
     },
-    { user: 43, display_name: 'Anna Nowak', avatar_url: null, travels_total: 0, travels_preview: [] },
-    { user: 44, display_name: 'Ivan Test', avatar_url: null, travels_total: 0, travels_preview: [] },
+    { user: 43, display_name: 'Anna Nowak', avatar_url: null, travels_total: 0, travels_preview: [], latest_published_at: null },
+    { user: 44, display_name: 'Ivan Test', avatar_url: null, travels_total: 0, travels_preview: [], latest_published_at: null },
   ];
   for (let index = 0; index < extraAuthors; index++) {
     results.push({
@@ -27,10 +29,13 @@ async function setupFakeSubscriptionsPage(page: import('@playwright/test').Page,
       display_name: `Дополнительная подписка ${index + 1}`,
       avatar_url: null,
       travels_total: 0,
+      latest_published_at: null,
       travels_preview: [],
     });
   }
   const requestedPages: number[] = [];
+  const requests: Array<{ ordering: string | null; since: string | null; owner: string | undefined }> = [];
+  let malformedLatest = false;
   let perAuthorTravelReads = 0;
   page.on('request', (request) => {
     const url = new URL(request.url());
@@ -42,15 +47,33 @@ async function setupFakeSubscriptionsPage(page: import('@playwright/test').Page,
     const params = new URL(route.request().url()).searchParams;
     if (route.request().method() !== 'GET' || params.get('view') !== 'compact') return route.continue();
     const pageNumber = Number(params.get('page'));
+    const ordering = params.get('ordering'), since = params.get('published_since');
+    const owner = route.request().headers()['x-metravel-expected-owner'];
+    const headers = { 'Cache-Control': 'private, no-store', Vary: 'Authorization, Cookie, X-MeTravel-Expected-Owner' };
+    requests.push({ ordering, since, owner });
+    if (owner !== '1') return route.fulfill({ status: 409, headers, json: { code: 'session_owner_mismatch' } });
+    if (!['default', 'publication_desc', 'name_asc'].includes(ordering ?? '')) {
+      return route.fulfill({ status: 400, headers, json: { detail: 'Invalid ordering' } });
+    }
     requestedPages.push(pageNumber);
+    const entries = paginate ? [...results, { user: 45, display_name: 'Second page', avatar_url: null, travels_total: 0, travels_preview: [], latest_published_at: null }] : [...results];
+    const filtered = since === null ? entries : entries.filter(row =>
+      row.latest_published_at !== null && Date.parse(row.latest_published_at) >= Date.parse(since));
+    if (ordering === 'name_asc') filtered.sort((a, b) => a.display_name.localeCompare(b.display_name, 'en') || a.user - b.user);
+    if (ordering === 'publication_desc') filtered.sort((a, b) => (Date.parse(b.latest_published_at ?? '') || 0) - (Date.parse(a.latest_published_at ?? '') || 0) || a.user - b.user);
+    // Preserve the original small first/second page fixture, with sorting/filtering
+    // applied BEFORE the cut, just like the actual scoped endpoint.
+    const firstPageSize = results.length;
+    const returned = paginate ? filtered.slice((pageNumber - 1) * firstPageSize, pageNumber * firstPageSize) : filtered;
+    const next = paginate && pageNumber * firstPageSize < filtered.length
+      ? '/api/user/subscriptions/?view=compact&page=' + (pageNumber + 1) + '&page_size=20' : null;
     return route.fulfill({
+      headers,
       json: {
-        count: results.length + Number(paginate),
-        next: paginate && pageNumber === 1 ? '/api/user/subscriptions/?view=compact&page=2&page_size=20' : null,
+        count: filtered.length,
+        next,
         previous: null,
-        results: pageNumber === 1
-          ? results
-          : [{ user: 45, display_name: 'Second page', avatar_url: null, travels_total: 0, travels_preview: [] }],
+        results: malformedLatest ? returned.map(({ latest_published_at: _missing, ...row }) => row) : returned,
       },
     });
   });
@@ -60,7 +83,7 @@ async function setupFakeSubscriptionsPage(page: import('@playwright/test').Page,
     return route.fulfill({ json: { count: 0, next: null, previous: null, results: [] } });
   });
   await preacceptCookies(page);
-  return { requestedPages, perAuthorTravelReads: () => perAuthorTravelReads };
+  return { requestedPages, requests, setMalformedLatest: (value: boolean) => { malformedLatest = value; }, perAuthorTravelReads: () => perAuthorTravelReads };
 }
 
 test.describe('Subscriptions @smoke', () => {
@@ -115,6 +138,33 @@ test.describe('Subscriptions @smoke', () => {
     await expect(page.getByText('Second page', { exact: true })).toBeVisible();
     expect(requestedPages).toEqual([1, 2]);
     expect(perAuthorTravelReads()).toBe(0);
+  });
+
+  test('sends scoped ordering and fixed recent cutoff; rejects a malformed receipt', async ({ page }) => {
+    const tracker = await setupFakeSubscriptionsPage(page);
+    tracker.setMalformedLatest(true);
+    await gotoWithRetry(page, '/subscriptions');
+    await expect(page.getByText('Не удалось загрузить список', { exact: true })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText('Siarhey', { exact: true })).toHaveCount(0);
+    tracker.setMalformedLatest(false);
+    await page.getByRole('button', { name: 'Повторить', exact: true }).click();
+    await expect(page.getByText('Siarhey', { exact: true })).toBeVisible();
+
+    await page.getByRole('button', { name: 'По имени', exact: true }).click();
+    await expect.poll(() => tracker.requests.at(-1)).toEqual({ ordering: 'name_asc', since: null, owner: '1' });
+    await expect(page.getByText('Anna Nowak', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Последние публикации', exact: true }).click();
+    await expect.poll(() => tracker.requests.at(-1)).toEqual({ ordering: 'publication_desc', since: null, owner: '1' });
+    await page.getByRole('button', { name: 'Только обновления за 30 дней', exact: true }).click();
+    await expect(page.getByText('Siarhey', { exact: true })).toBeVisible();
+    await expect(page.getByText('Anna Nowak', { exact: true })).toHaveCount(0);
+    const recent = tracker.requests.at(-1)!;
+    expect(recent.ordering).toBe('publication_desc');
+    expect(recent.owner).toBe('1');
+    expect(Number.isFinite(Date.parse(recent.since ?? ''))).toBe(true);
+    expect(Math.abs(Date.now() - Date.parse(recent.since!) - 30 * 86400_000)).toBeLessThan(60_000);
+    await page.getByRole('button', { name: 'Только обновления за 30 дней', exact: true }).click();
+    await expect(page.getByText('Anna Nowak', { exact: true })).toBeVisible();
   });
 
   test('keeps the mobile travel rail horizontally scrollable without blocking vertical scroll', async ({ page }) => {

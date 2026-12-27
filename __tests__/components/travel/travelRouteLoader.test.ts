@@ -157,6 +157,11 @@ describe('travel route loader', () => {
       .not.toHaveProperty('articlePracticalDetails')
   })
 
+  it('preserves public country ids for SSR without misaligning a bad pair', () => {
+    expect(projectTravelLoaderPayload({ ...article, countries: [160] }, 'demo').travel.countries).toEqual([160])
+    expect(projectTravelLoaderPayload({ ...article, countries: [null, 160] }, 'demo').travel.countries).toBeUndefined()
+  })
+
   it('does not project malformed category IDs or infer them from point data', () => {
     expect(projectTravelLoaderPayload({
       ...article, categories: [2, '21', 0, 2, {}, null, 2.5, 22],

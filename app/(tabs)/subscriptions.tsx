@@ -3,6 +3,8 @@ import { View, StyleSheet, Platform, ScrollView } from 'react-native';
 import { useIsFocused, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { useScopedSubscriptionPage } from '@/hooks/useScopedSubscriptionPage';
+import { subscriptionCutoff, type SubscriptionFilters, type SubscriptionOrdering } from '@/api/scopedSubscriptions';
 import { useSubscriptionsData, type SubscriptionTab } from '@/hooks/useSubscriptionsData';
 import { useAndroidBackHandler } from '@/hooks/useAndroidBackHandler';
 import SubscriptionsTabContent from '@/components/subscriptions/SubscriptionsTabContent';
@@ -33,6 +35,10 @@ export default function SubscriptionsScreen() {
   const styles = useMemo(() => createPageStyles(colors), [colors]);
   const initialTab: SubscriptionTab = params.tab === 'subscribers' ? 'subscribers' : 'subscriptions';
   const [activeTab, setActiveTab] = useState<SubscriptionTab>(initialTab);
+  const [filters, setFilters] = useState<SubscriptionFilters>({ ordering: 'default', publishedSince: null, generation: 0 });
+  const changeOrder = useCallback((ordering: SubscriptionOrdering) => setFilters(current => current.ordering === ordering ? current : ({ ...current, ordering, generation: current.generation + 1 })), []);
+  const toggleUpdates = useCallback(() => setFilters(current => ({ ...current, publishedSince: current.publishedSince ? null : subscriptionCutoff(), generation: current.generation + 1 })), []);
+  const scoped = useScopedSubscriptionPage(filters, isFocused && activeTab === 'subscriptions');
 
   useEffect(() => {
     setActiveTab(params.tab === 'subscribers' ? 'subscribers' : 'subscriptions');
@@ -40,12 +46,12 @@ export default function SubscriptionsScreen() {
 
   const {
     isAuthenticated, authReady,
-    subscribers, authors,
-    subscriptionsLoading, subscribersLoading,
-    subscriptionsCount, subscribersCount, subscriptionsPage, subscribersPage, handleUnsubscribe,
+    subscribers, subscribersLoading,
+    subscribersCount, subscribersPage, handleUnsubscribe,
   } = useSubscriptionsData({
     enabled: isFocused,
-    readSubscriptions: activeTab === 'subscriptions',
+    readSubscriptions: false,
+    getSubscriptionActionScope: scoped.getActionScope,
     readSubscribers: activeTab === 'subscribers',
   });
 
@@ -112,13 +118,14 @@ export default function SubscriptionsScreen() {
         <SubscriptionsTabContent
           activeTab={activeTab}
           onChangeTab={setActiveTab}
-          subscriptionsCount={subscriptionsCount}
+          subscriptionsCount={scoped.count}
           subscribersCount={subscribersCount}
-          subscriptionsPage={subscriptionsPage}
+          subscriptionsPage={scoped.pageControls}
           subscribersPage={subscribersPage}
           subscribers={subscribers}
-          authors={authors}
-          subscriptionsLoading={subscriptionsLoading}
+          authors={scoped.rows}
+          subscriptionsLoading={scoped.isLoading}
+          subscriptionFilters={{ ordering: filters.ordering, onlyUpdates: filters.publishedSince !== null, changeOrder, toggleUpdates }}
           subscribersLoading={subscribersLoading}
           handleUnsubscribe={handleUnsubscribe}
           onMessage={handleMessage}

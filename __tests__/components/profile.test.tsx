@@ -416,6 +416,34 @@ describe('ProfileScreen', () => {
     expect(useAuthStore.getState()).toMatchObject({ authReady: true, isAuthenticated: true, userId: '123' });
   });
 
+  it('keeps the active draft tab and counters through title search, sort, empty and reset', async () => {
+    setupAuth({ isAuthenticated: true });
+    setupFavorites(0, 0);
+    mockMyTravelsPayload([
+      { id: 21, title: 'Волга', publication_status: 'draft' },
+      { id: 22, title: 'Сочи', publication_status: 'published' },
+    ] as never);
+    const view = await renderProfile();
+    await fireEvent.press(await view.findByLabelText('Черновики маршрутов: 1'));
+    expect(await view.findByText('Волга')).toBeTruthy();
+    jest.useFakeTimers();
+    try {
+      await fireEvent.changeText(view.getByLabelText('Поиск по названию'), 'Сочи');
+      await act(async () => { jest.advanceTimersByTime(310); });
+    } finally {
+      jest.useRealTimers();
+    }
+    expect(await view.findByText('Маршруты не найдены')).toBeTruthy();
+    await fireEvent.press(view.getByText('Недавно изменённые'));
+    await waitFor(() => expect(mockFetchMyTravels).toHaveBeenCalledWith(expect.objectContaining({
+      query: 'Сочи', sort: 'updated_desc', publicationStatus: ['draft', 'pending_review'],
+    })));
+    await fireEvent.press(view.getByText('Сбросить'));
+    expect(await view.findByText('Волга')).toBeTruthy();
+    expect(view.queryByText('Сочи')).toBeNull();
+    expect(view.getByLabelText('Маршруты: 2')).toBeTruthy();
+  });
+
   it('shows draft travels as regular cards in profile routes', async () => {
     setupAuth({ isAuthenticated: true });
     setupFavorites(0, 0);

@@ -13,6 +13,9 @@ describe('TravelWizardHeader action row', () => {
       const primary = StyleSheet.flatten(styles.actionButton)
       expect(back.minHeight).toBe(48)
       expect(primary.minHeight).toBe(back.minHeight)
+      // «⋯» рядом с «Сохранить»: одна высота на десктопе, на телефоне обе иконки 44.
+      expect(StyleSheet.flatten(styles.iconButton).height).toBe(primary.minHeight)
+      expect(StyleSheet.flatten([styles.iconButton, styles.iconButtonMobile]).height).toBe(44)
       expect(StyleSheet.flatten(styles.belowProgressRow).alignItems).toBe('stretch')
       expect(StyleSheet.flatten(styles.belowProgressRight).alignItems).toBe('stretch')
     } finally { Platform.OS = os }
@@ -24,6 +27,7 @@ describe('TravelWizardHeader action row', () => {
     try {
       const styles = createWizardHeaderStyles(getThemedColors(false))
       expect(StyleSheet.flatten(styles.backButton).minHeight).toBe(44)
+      expect(StyleSheet.flatten(styles.iconButton).height).toBe(44)
       expect(StyleSheet.flatten(styles.backButton).alignSelf).toBeUndefined()
       expect(StyleSheet.flatten(styles.belowProgressRow).alignItems).toBe('center')
       expect(StyleSheet.flatten(styles.belowProgressRight).alignItems).toBe('center')

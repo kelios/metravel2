@@ -25,6 +25,7 @@ export function createMockThreads(unreadCounts: number[] = [0, 0, 0]): MessageTh
   return [2, 3, 4].map((participantId, index) => ({
     id: 10 + index,
     participants: [MOCK_CURRENT_USER_ID, participantId],
+    trip_id: null,
     participant_previews: [
       {
         id: participantId,
@@ -70,6 +71,8 @@ export type MessagingMockTracker = {
   markReadThreadIds: number[];
   sentPayloads: Array<{ participants?: number[]; text?: string }>;
   deletedThreadIds: number[];
+  folderReads: Array<{ folder: string; owner: string | undefined }>;
+  archiveChanges: Array<{ threadId: number; archived: boolean; owner: string }>;
   releaseThreadDelete: () => void;
 };
 
@@ -86,6 +89,7 @@ export async function installMessagingMocks(
   options: MessagingMockOptions = {},
 ): Promise<MessagingMockTracker> {
   let threads = options.threads ?? createMockThreads();
+  const archivedThreads = new Set<number>();
   const users = options.users ?? MOCK_USERS;
   const messages = options.messages ?? MOCK_MESSAGES;
   let releaseThreadDelete: (() => void) | null = null;
@@ -93,6 +97,8 @@ export async function installMessagingMocks(
     markReadThreadIds: [],
     sentPayloads: [],
     deletedThreadIds: [],
+    folderReads: [],
+    archiveChanges: [],
     releaseThreadDelete: () => releaseThreadDelete?.(),
   };
 
@@ -112,9 +118,42 @@ export async function installMessagingMocks(
     return fulfillJson(route, { thread_id: userId === 2 ? 10 : null });
   });
 
-  await page.route('**/api/message-threads/', (route) => {
-    if (route.request().method() === 'GET') return fulfillJson(route, threads);
-    return route.fallback();
+  const scopedHeaders = { 'Cache-Control': 'private, no-store', Vary: 'Authorization, Cookie, X-MeTravel-Expected-Owner' };
+  await page.route(url => url.pathname === '/api/message-threads/', (route) => {
+    const request = route.request();
+    if (request.method() !== 'GET') return route.fallback();
+    const folders = new URL(request.url()).searchParams.getAll('folder');
+    if (folders.length === 0) return fulfillJson(route, threads); // unchanged legacy list
+    const owner = request.headers()['x-metravel-expected-owner'];
+    const folder = folders[0];
+    tracker.folderReads.push({ folder, owner });
+    if (owner !== String(MOCK_CURRENT_USER_ID)) {
+      return route.fulfill({ status: 409, headers: scopedHeaders, json: { code: 'session_owner_mismatch' } });
+    }
+    if (folders.length !== 1 || (folder !== 'inbox' && folder !== 'archive')) {
+      return route.fulfill({ status: 400, headers: scopedHeaders, json: { detail: 'Invalid folder' } });
+    }
+    return route.fulfill({ headers: scopedHeaders, json: threads.filter(thread =>
+      thread.participants.includes(MOCK_CURRENT_USER_ID) && (folder === 'archive'
+        ? thread.trip_id === null && archivedThreads.has(thread.id)
+        : !archivedThreads.has(thread.id) || thread.trip_id != null)) });
+  });
+
+  await page.route(url => /^\/api\/message-threads\/\d+\/archive\/$/.test(url.pathname), (route) => {
+    const request = route.request();
+    if (request.method() !== 'PUT') return route.fulfill({ status: 405, headers: scopedHeaders, json: { detail: 'Method not allowed' } });
+    const owner = request.headers()['x-metravel-expected-owner'];
+    if (owner !== String(MOCK_CURRENT_USER_ID)) {
+      return route.fulfill({ status: 409, headers: scopedHeaders, json: { code: 'session_owner_mismatch' } });
+    }
+    const threadId = Number(new URL(request.url()).pathname.match(/message-threads\/(\d+)\/archive/)?.[1]);
+    const payload = request.postDataJSON();
+    if (typeof payload?.archived !== 'boolean') return route.fulfill({ status: 400, headers: scopedHeaders, json: { detail: 'Invalid archive request' } });
+    const target = threads.find(thread => thread.id === threadId && thread.trip_id === null && thread.participants.includes(MOCK_CURRENT_USER_ID));
+    if (!target) return route.fulfill({ status: 404, headers: scopedHeaders, json: { detail: 'Conversation unavailable' } });
+    if (payload.archived) archivedThreads.add(threadId); else archivedThreads.delete(threadId);
+    tracker.archiveChanges.push({ threadId, archived: payload.archived, owner });
+    return route.fulfill({ headers: scopedHeaders, json: { archived: payload.archived } });
   });
 
   await page.route('**/api/message-threads/*/', async (route) => {

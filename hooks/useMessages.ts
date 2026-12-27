@@ -7,6 +7,9 @@ import { ApiError } from '@/api/client';
 import { isExpectedOwnerMismatch } from '@/api/expectedOwnerRequest';
 import {
     fetchMessageThreads,
+    canArchiveMessageThread,
+    setMessageThreadArchived,
+    type MessageFolder,
     fetchMessages,
     fetchMessageChanges,
     MESSAGE_PAGE_SIZE,
@@ -66,9 +69,9 @@ export function usePrivateDialogReadGate(owner: string | null): DialogReadGate {
     }, [lease]);
 }
 
-export function useThreads(enabled: boolean = true, pollEnabled: boolean = true, gate?: DialogReadGate) {
+export function useThreads(enabled: boolean = true, pollEnabled: boolean = true, gate?: DialogReadGate, folder?: MessageFolder) {
     const owner = useQueryOwner();
-    const lease = useCommittedSettingsOwnerScope(owner, enabled ? 'inbox-active' : 'inbox-inactive');
+    const lease = useCommittedSettingsOwnerScope(owner, enabled ? `inbox-active:${folder ?? 'legacy'}` : 'inbox-inactive');
     const refusedLease = useRef<typeof lease | null>(null);
     const [deniedLease, setDeniedLease] = useState<typeof lease | null>(null);
     const [publishedLease, setPublishedLease] = useState<typeof lease | null>(null);
@@ -85,12 +88,15 @@ export function useThreads(enabled: boolean = true, pollEnabled: boolean = true,
     const lastThreads = useRef<MessageThread[]>([]);
     const consecutiveFailuresRef = useRef(0);
     const hiddenThreadIdsRef = useRef(new Set<number>());
+    const archiveOperation = useRef<object | null>(null);
+    const [archivePending, setArchivePending] = useState(false);
 
     useLayoutEffect(() => {
         mountedRef.current = true;
         lastThreads.current = [];
         hiddenThreadIdsRef.current = new Set<number>();
         consecutiveFailuresRef.current = 0;
+        archiveOperation.current = null; setArchivePending(false);
         setThreads([]); setLoaded(false); setError(null); setLoading(false);
         setPublishedLease(lease);
         return () => {
@@ -126,10 +132,15 @@ export function useThreads(enabled: boolean = true, pollEnabled: boolean = true,
                     throw Object.assign(new Error('Inbox changed'), { name: 'AbortError' });
                 }
             };
-            const data = await fetchMessageThreads(request.signal, beforeFetch, scope.owner);
+            const data = folder
+                ? await fetchMessageThreads(request.signal, beforeFetch, scope.owner, folder)
+                : await fetchMessageThreads(request.signal, beforeFetch, scope.owner);
             beforeFetch();
+            if (folder && !Array.isArray(data)) throw new Error(i18nT('errorsStatic:api.messages.threadUnavailable'));
             const next = Array.isArray(data)
-                ? withoutBlockedThreads(data.filter((thread) => !hiddenThreadIdsRef.current.has(thread.id)))
+                ? withoutBlockedThreads(data.filter((thread) => !hiddenThreadIdsRef.current.has(thread.id) &&
+                    (!folder || (Array.isArray(thread.participants) && thread.participants.includes(Number(scope.owner)) &&
+                        (folder === 'inbox' || canArchiveMessageThread(thread))))))
                 : [];
             const changed = !isEqual(lastThreads.current, next);
             lastThreads.current = next;
@@ -163,7 +174,7 @@ export function useThreads(enabled: boolean = true, pollEnabled: boolean = true,
                 setLoaded(true);
             }
         }
-    }, [lease, isScopeCurrent, gate]);
+    }, [lease, isScopeCurrent, gate, folder]);
 
     const poll = useCallback((resuming: boolean, signal: AbortSignal) => {
         if (resuming) consecutiveFailuresRef.current = 0;
@@ -214,11 +225,59 @@ export function useThreads(enabled: boolean = true, pollEnabled: boolean = true,
         };
     }, [isScopeCurrent]);
 
+    const archiveThread = useCallback(async (threadId: number): Promise<'accepted' | 'failed' | 'stale'> => {
+        const scope = lease.getScope();
+        const eligible = (thread: MessageThread) => thread.id === threadId &&
+            canArchiveMessageThread(thread) && thread.participants.includes(Number(scope?.owner)) && !hiddenThreadIdsRef.current.has(threadId) &&
+            !thread.participants.some(id => getBlockedAuthorIds().has(id));
+        if (!folder || !scope || !isScopeCurrent() || archiveOperation.current || !lastThreads.current.some(eligible)) return 'stale';
+        const operation = {};
+        archiveOperation.current = operation;
+        setArchivePending(true);
+        const receiptScope = () => {
+            scope.beforeFetch();
+            if (!isScopeCurrent() || archiveOperation.current !== operation) {
+                throw Object.assign(new Error('Archive scope changed'), { name: 'AbortError' });
+            }
+        };
+        const beforeFetch = () => {
+            receiptScope();
+            if (!lastThreads.current.some(eligible)) throw Object.assign(new Error('Archive target changed'), { name: 'AbortError' });
+        };
+        try {
+            // A same-folder poll may already see the committed move while its
+            // PUT response is in transit. Membership is a dispatch condition,
+            // not a receipt condition; the immutable owner/folder stays required.
+            await setMessageThreadArchived(threadId, folder === 'inbox', beforeFetch, scope.owner, receiptScope);
+            receiptScope();
+            // The server accepted the exact boolean. Cancel any poll that began
+            // before the receipt so it cannot re-publish the moved conversation.
+            requestRef.current?.abort(); requestRef.current = null;
+            lastThreads.current = lastThreads.current.filter(thread => thread.id !== threadId);
+            setThreads(current => current.filter(thread => thread.id !== threadId));
+            void load();
+            return 'accepted';
+        } catch (e) {
+            if (!scope.isCurrent() || archiveOperation.current !== operation || !isScopeCurrent()) return 'stale';
+            if (isAccessDenied(e) || isExpectedOwnerMismatch(e)) {
+                refusedLease.current = lease; gate?.deny(); setDeniedLease(lease);
+                requestRef.current?.abort(); requestRef.current = null;
+                lastThreads.current = []; setThreads([]);
+                setError(i18nT('errorsStatic:api.messages.threadUnavailable'));
+            }
+            return 'failed';
+        } finally {
+            if (archiveOperation.current === operation && scope.isCurrent()) {
+                archiveOperation.current = null; setArchivePending(false);
+            }
+        }
+    }, [folder, lease, isScopeCurrent, load, gate]);
+
     const scopeReady = enabled && Boolean(lease.getScope()) && publishedLease === lease && (!gate || gate.isCurrent());
     const accessDenied = deniedLease === lease;
     return { threads: scopeReady && !accessDenied ? threads : [], loading: scopeReady && loading,
         loaded: scopeReady && loaded, error: scopeReady ? error : null, accessDenied, scopeReady,
-        isScopeCurrent, refresh: load, setThreadUnreadCount, optimisticRemove };
+        isScopeCurrent, refresh: load, setThreadUnreadCount, optimisticRemove, archiveThread, archivePending };
 }
 
 // ---- useThreadMessages ----
@@ -524,13 +583,15 @@ export function useSendMessage() {
         return () => { mountedRef.current = false; };
     }, []);
 
-    const send = useCallback(async (participants: number[], text: string) => {
+    const send = useCallback(async (participants: number[], text: string, beforeDispatch?: () => void) => {
         setSending(true);
         setError(null);
         try {
-            await sendMessage({ participants, text });
+            if (beforeDispatch) await sendMessage({ participants, text }, beforeDispatch);
+            else await sendMessage({ participants, text });
             return true;
         } catch (e: unknown) {
+            if (e instanceof Error && e.name === 'AbortError' && beforeDispatch) return false;
             devError('useSendMessage error:', e);
             if (mountedRef.current) {
                 const fallback = i18nT('messages:hooks.useMessages.oshibka_otpravki_soobscheniya_b06f59fd');
@@ -586,10 +647,11 @@ export function useDeleteThread() {
         return () => { mountedRef.current = false; };
     }, []);
 
-    const remove = useCallback(async (threadId: number | string) => {
+    const remove = useCallback(async (threadId: number | string, beforeDispatch?: () => void) => {
         setDeleting(true);
         try {
-            await deleteThread(threadId);
+            if (beforeDispatch) await deleteThread(threadId, beforeDispatch);
+            else await deleteThread(threadId);
             return true;
         } catch (e: unknown) {
             devError('useDeleteThread error:', e);

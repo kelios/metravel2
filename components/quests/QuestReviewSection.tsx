@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Platform, StyleSheet, Text, TextInput, View } from 'react-native'
 
 import Button from '@/components/ui/Button'
@@ -8,9 +8,11 @@ import QuestReviewPhotoPicker, {
 } from '@/components/quests/QuestReviewPhotoPicker'
 import QuestReviewPhotoUploadList from '@/components/quests/QuestReviewPhotoUploadList'
 import { type QuestRating } from '@/api/questRating'
+import type { QuestReviewDraft } from '@/utils/questReviewDraftStorage'
 import { useRequireAuth } from '@/hooks/useRequireAuth'
 import { useThemedColors } from '@/hooks/useTheme'
 import { useQuestReview } from '@/hooks/useQuestReview'
+import { useQuestReviewDraft } from '@/hooks/useQuestReviewDraft'
 import { useQuestReviewPhotoUpload } from '@/hooks/useQuestReviewPhotoUpload'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { getCatalogMatchScopeKey, getNoCatalogMatchScope, subscribeCatalogMatchScope } from '@/utils/catalogMatchScope'
@@ -23,6 +25,8 @@ type Props = {
   /** Город квеста — уходит в событие аналитики вместе с отзывом. */
   cityId?: string
   testID?: string
+  /** Existing or unknown server review: recover local text, never submit. */
+  readOnlyDraft?: boolean
 }
 
 const clampRating = (value: number): QuestRating =>
@@ -33,6 +37,7 @@ function QuestReviewSection({
   questNumericId,
   cityId,
   testID = 'quest-review-section',
+  readOnlyDraft = false,
 }: Props) {
   const colors = useThemedColors()
   const styles = useMemo(() => createStyles(colors), [colors])
@@ -46,33 +51,44 @@ function QuestReviewSection({
     isSubmitting,
     isSubmitted,
     hasError,
+    retryRead,
     submit,
   } = useQuestReview({
     questId: questNumericId,
     questSlug: questId,
     cityId,
-    enabled: !!questNumericId,
+    enabled: !!questNumericId && !readOnlyDraft,
   })
 
-  const [rating, setRating] = useState(0)
-  const [liked, setLiked] = useState('')
-  const [disliked, setDisliked] = useState('')
+  const draft = useQuestReviewDraft(questNumericId, questId)
+  const { rating, liked, disliked } = draft.value
   const [photos, setPhotos] = useState<QuestReviewPhotoDraft[]>([])
+  const photosRef = useRef<QuestReviewPhotoDraft[]>([])
+  const photoSelectionClosed = useRef(false)
+  const acceptedPhotos = useRef<{ reviewId: number; input: QuestReviewDraft; items: QuestReviewPhotoDraft[] } | null>(null)
+  const changePhotos = (next: QuestReviewPhotoDraft[]) => {
+    if (readOnlyDraft || !draft.canUseEphemeralSelection() || photoSelectionClosed.current) return
+    photosRef.current = next
+    setPhotos(next)
+  }
 
   // Очередь фото адресуется PK отзыва и живёт вне компонента (#2150): окно
   // отзыва, открытое заново, и финал показывают одну и ту же загрузку.
-  const photoUpload = useQuestReviewPhotoUpload(submittedReview?.id ?? review?.id)
+  const photoUpload = useQuestReviewPhotoUpload(readOnlyDraft ? undefined : submittedReview?.id ?? review?.id)
   const { uploadAll: uploadPhotos } = photoUpload
 
   // Загрузка стартует ровно один раз и только после подтверждённого сервером
   // сохранения: до этого нет `id`, по которому адресуется фото. Ref нужен
   // потому, что эффект переживает ре-рендеры экрана финала.
   const photoUploadStartedRef = useRef(false)
+  const isCurrentReceipt = draft.isCurrentReceipt
   useEffect(() => {
-    if (!submittedReview || photos.length === 0 || photoUploadStartedRef.current) return
+    const accepted = acceptedPhotos.current
+    if (readOnlyDraft || !submittedReview || !accepted || accepted.reviewId !== submittedReview.id || !accepted.items.length ||
+      photoUploadStartedRef.current || !isCurrentReceipt(submittedReview, accepted.input)) return
     photoUploadStartedRef.current = true
-    uploadPhotos(submittedReview.id, photos, { questId, cityId })
-  }, [cityId, photos, questId, submittedReview, uploadPhotos])
+    uploadPhotos(submittedReview.id, accepted.items, { questId, cityId })
+  }, [cityId, isCurrentReceipt, questId, readOnlyDraft, submittedReview, uploadPhotos])
 
   const effectiveRating = rating || review?.rating || 0
   const alreadyReviewed = !!review && !isSubmitted
@@ -82,39 +98,105 @@ function QuestReviewSection({
   // означать «Спасибо за отзыв» поверх упавшего запроса — отзыва нет, а игрок
   // уверен, что оставил его (#1486).
   const showSuccess = alreadyReviewed || isSubmitted
+  useLayoutEffect(() => {
+    photoSelectionClosed.current = readOnlyDraft || showSuccess || isSubmitting
+  }, [readOnlyDraft, showSuccess, isSubmitting, hasError])
 
   // Оценка обязательна (BE: rating 1..5, NOT NULL). Тексты — опциональны.
   const prefillUnavailable = isLoading || hasLoadError
-  const canSubmit = effectiveRating > 0 && !prefillUnavailable
+  const canSubmit = !readOnlyDraft && effectiveRating > 0 && !prefillUnavailable && draft.ready
+  const draftUnavailable = isAuthenticated && !draft.ready
 
   // Звезда — часть черновика формы. Единственная запись оценки происходит
   // атомарно вместе с текстом по кнопке «Отправить отзыв» (#1578).
   const handleRate = (value: number) => {
+    if (readOnlyDraft) return
     if (!isAuthenticated) {
       requireAuth()
       return
     }
     const next = clampRating(value)
-    setRating(next)
+    draft.edit({ rating: next })
   }
 
   const handleSubmit = () => {
+    if (readOnlyDraft) return
     if (!isAuthenticated) {
       requireAuth()
       return
     }
     if (!questNumericId || !canSubmit || prefillUnavailable || isSubmitting) return
-    submit({ rating: effectiveRating, liked: liked.trim(), disliked: disliked.trim() })
+    submit({ rating: effectiveRating, liked: liked.trim(), disliked: disliked.trim() }, input => {
+      const confirmDraft = draft.prepareSubmission(input)
+      if (!confirmDraft || !draft.canUseEphemeralSelection()) return null
+      // Only the actually accepted submission may bind the ephemeral photos.
+      // A late picker completion cannot attach a new file to an in-flight POST.
+      const items = [...photosRef.current]
+      photoSelectionClosed.current = true
+      return record => {
+        if (!draft.isCurrentReceipt(record, input)) return
+        acceptedPhotos.current = { reviewId: record.id, input, items }
+        confirmDraft(record)
+      }
+    })
+  }
+
+  const draftControls = (
+    <>
+      {draft.restored && !showSuccess && <Text style={styles.noteText} testID={`${testID}-draft-restored`}
+        accessibilityLiveRegion="polite">{i18nT('quests:components.quests.QuestReviewSection.draftRestored')}</Text>}
+      {draft.warning && <Text style={styles.errorText} testID={`${testID}-draft-warning`}
+        accessibilityLiveRegion="polite">{i18nT('quests:components.quests.QuestReviewSection.draftUnavailable')}</Text>}
+      {draft.hasDraft && <Button variant="outline" size="sm" label={i18nT('quests:components.quests.QuestReviewSection.discardDraft')}
+        disabled={isSubmitting} onPress={() => {
+          if (draft.discard()) { photosRef.current = []; setPhotos([]) }
+        }} testID={`${testID}-discard-draft`} />}
+    </>
+  )
+
+  const retainedDraftContent = draft.hasDraft ? (
+    <View style={styles.field} testID={`${testID}-retained-draft`}>
+      <Text style={styles.fieldLabel}>{i18nT('quests:components.quests.QuestReviewSection.vasha_otsenka_8c70d246')}: {rating || '—'}</Text>
+      <Text style={styles.fieldLabel}>{i18nT('quests:components.quests.QuestReviewSection.chto_ponravilos_b836e082')}</Text>
+      <Text style={styles.noteText} selectable>{liked}</Text>
+      <Text style={styles.fieldLabel}>{i18nT('quests:components.quests.QuestReviewSection.chto_ne_ponravilos_chto_uluchshit_d5e68794')}</Text>
+      <Text style={styles.noteText} selectable>{disliked}</Text>
+    </View>
+  ) : null
+  // Recovery is never a review submission flow, even if a concurrent read
+  // later proves absence. Close and enter the ordinary gated invite to submit.
+  if (readOnlyDraft || (showSuccess && !draft.ready)) {
+    return (
+      <View style={styles.container} testID={testID} nativeID="quest-review-section">
+        <Text style={styles.title}>{i18nT('quests:components.quests.QuestReviewSection.draftReopen')}</Text>
+        {!draft.ready ? <Text style={styles.noteText} testID={`${testID}-draft-loading`} accessibilityLiveRegion="polite">
+          {i18nT('quests:components.quests.QuestReviewSection.draftLoading')}
+        </Text> : <>
+          {readOnlyDraft && retainedDraftContent}
+          {draftControls}
+        </>}
+      </View>
+    )
   }
 
   if (showSuccess) {
+    // An authoritative read may discover a review after an uncertain POST,
+    // or a different device may already have saved one. Never present that as
+    // confirmation of this draft; leave the draft/ephemeral media accessible
+    // for explicit discard, and never auto-upsert or attach new photos.
+    const retainedDraft = alreadyReviewed && (hasError || draft.hasDraft || draft.warning)
     return (
       <View style={styles.container} testID={testID} nativeID="quest-review-section">
         <Text style={styles.title}>{i18nT('quests:components.quests.QuestReviewSection.vash_otzyv_o_kveste_f0ff8a03')}</Text>
         <View style={styles.successBox}>
-          <Text style={styles.successText}>{i18nT('quests:components.quests.QuestReviewSection.spasibo_za_otzyv_af1c9931')}</Text>
+          <Text style={retainedDraft ? styles.noteText : styles.successText} testID={retainedDraft ? `${testID}-existing-draft` : undefined}>
+            {i18nT(retainedDraft ? 'quests:components.quests.QuestReviewSection.draftExistingReview' : 'quests:components.quests.QuestReviewSection.spasibo_za_otzyv_af1c9931')}
+          </Text>
         </View>
 
+        {retainedDraft && retainedDraftContent}
+        {retainedDraft && photos.length > 0 && <QuestReviewPhotoPicker value={photos} onChange={changePhotos} disabled testID={`${testID}-retained-photos`} />}
+        {draftControls}
         {/* Фото продолжают грузиться уже после того, как отзыв сохранён:
             статусы обязаны жить здесь, иначе они исчезнут вместе с формой и
             игрок решит, что снимки потерялись. */}
@@ -144,6 +226,7 @@ function QuestReviewSection({
       <Text style={styles.subtitle}>
         {i18nT('quests:components.quests.QuestReviewSection.otsenka_uchityvaetsya_v_obschem_reytinge_kve_28482d13')}</Text>
 
+      {draftControls}
       <View style={styles.starsRow}>
         <Text style={styles.fieldLabel}>{i18nT('quests:components.quests.QuestReviewSection.vasha_otsenka_8c70d246')}</Text>
         <StarRating
@@ -153,7 +236,7 @@ function QuestReviewSection({
           // вызывает handleRate -> requireAuth, но не меняет локальный рейтинг.
           interactive
           onRate={handleRate}
-          disabled={!authReady || prefillUnavailable || isSubmitting}
+          disabled={!authReady || prefillUnavailable || isSubmitting || draftUnavailable}
           size="large"
           showValue={false}
           showCount={false}
@@ -165,10 +248,10 @@ function QuestReviewSection({
         <TextInput
           style={styles.input}
           value={liked}
-          onChangeText={setLiked}
+          onChangeText={value => draft.edit({ liked: value })}
           multiline
           numberOfLines={3}
-          editable={!prefillUnavailable && !isSubmitting}
+          editable={draft.ready && isAuthenticated && !prefillUnavailable && !isSubmitting}
           placeholder={i18nT('quests:components.quests.QuestReviewSection.rasskazhite_chto_bylo_interesno_472acf46')}
           placeholderTextColor={colors.textMuted}
           textAlignVertical="top"
@@ -180,10 +263,10 @@ function QuestReviewSection({
         <TextInput
           style={styles.input}
           value={disliked}
-          onChangeText={setDisliked}
+          onChangeText={value => draft.edit({ disliked: value })}
           multiline
           numberOfLines={3}
-          editable={!prefillUnavailable && !isSubmitting}
+          editable={draft.ready && isAuthenticated && !prefillUnavailable && !isSubmitting}
           placeholder={i18nT('quests:components.quests.QuestReviewSection.chto_mozhno_sdelat_luchshe_2a40e215')}
           placeholderTextColor={colors.textMuted}
           textAlignVertical="top"
@@ -191,9 +274,9 @@ function QuestReviewSection({
       </View>
 
       <QuestReviewPhotoPicker
-        value={photos}
-        onChange={setPhotos}
-        disabled={prefillUnavailable || isSubmitting}
+        value={draft.ready ? photos : []}
+        onChange={changePhotos}
+        disabled={prefillUnavailable || isSubmitting || !draft.ready}
         testID={`${testID}-photos`}
       />
 
@@ -214,9 +297,13 @@ function QuestReviewSection({
       )}
 
       {hasLoadError && (
-        <Text style={styles.errorText} testID={`${testID}-load-error`}>
-          {i18nT('quests:components.quests.QuestReviewsModal.ne_udalos_zagruzit_otzyvy_651269a8')}
-        </Text>
+        <View style={styles.field}>
+          <Text style={styles.errorText} testID={`${testID}-load-error`}>
+            {i18nT('quests:components.quests.QuestReviewsModal.ne_udalos_zagruzit_otzyvy_651269a8')}
+          </Text>
+          <Button variant="outline" size="sm" label={i18nT('sharedStatic:errors.retry')} onPress={retryRead}
+            disabled={isSubmitting} testID={`${testID}-retry-read`} />
+        </View>
       )}
 
       <Button

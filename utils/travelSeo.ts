@@ -1,5 +1,7 @@
+import type { SupportedLocale } from '@/i18n/config'
 import type { Travel } from '@/types/types';
-import { DEFAULT_LOCALE, i18n, translate as i18nT } from '@/i18n'
+import { travelCountryLabel } from '@/utils/travelReferenceLabels'
+import { DEFAULT_LOCALE, getActiveLocale, getFixedTranslator, i18n, translate as i18nT } from '@/i18n'
 import { SEO_TITLE_MAX_LENGTH, buildSeoTitle, htmlToPlainText, normalizeSeoLead } from '@/utils/seoText'
 import { buildCanonicalUrl, normalizeOgImageUrl } from '@/utils/seo'
 import { buildTravelPath as buildRouteTravelPath, buildTravelPathFromTravel } from '@/utils/routePaths'
@@ -228,51 +230,57 @@ export function createTravelArticleJsonLd(
   return safeData;
 }
 
+/** One navigation path for the visible row, router SSR and SPA head. */
+export function travelBreadcrumbs(travel: Travel, locale = getActiveLocale()) {
+  const t = getFixedTranslator(locale)
+  const links = [
+    { name: t('travel:utils.travelSeo.breadcrumb.home'), href: '/' },
+    { name: t('navigationStatic:catalogEntry.routes'), href: '/search' },
+  ]
+  const country = String(travel.countryName || '').trim()
+  const code = String(travel.countryCode || '').trim().toUpperCase()
+  const ids = travel.countries
+  // Multiple countries have no unique parent. Never guess one from a point or city.
+  if (country && !country.includes(',') && !code.includes(',') && (!ids || ids.length <= 1)) {
+    const id = Array.isArray(ids) ? ids[0] : null
+    const hasCatalogId = (typeof id === 'number' || typeof id === 'string') &&
+      /^[1-9]\d*$/.test(String(id)) && Number.isSafeInteger(Number(id))
+    const href = code === 'BY' ? '/travelsby' : hasCatalogId ? `/search?countries=${id}` : null
+    if (href) links.push({ name: travelCountryLabel(country, code, locale), href })
+  }
+  return [...links, { name: stripHtmlForSeo(travel.name), href: null }]
+}
+
 export function createTravelBreadcrumbJsonLd(
   travel: Travel | null | undefined,
-  canonicalOverride?: string | null
-): Record<string, any> | null {
+  canonicalOverride?: string | null,
+  locale = getActiveLocale(),
+) {
   if (!travel?.name) return null;
-
-  const cleanName = stripHtmlForSeo(travel.name).slice(0, 200);
   const canonicalUrl = getTravelCanonicalUrl(travel, canonicalOverride);
-  if (!cleanName || !canonicalUrl) return null;
+  if (!canonicalUrl) return null;
 
   return {
     '@type': 'BreadcrumbList',
-    itemListElement: [
-      {
-        '@type': 'ListItem',
-        position: 1,
-        name: i18nT('travel:utils.travelSeo.breadcrumb.home'),
-        item: `${SITE_URL}/`,
-      },
-      {
-        '@type': 'ListItem',
-        position: 2,
-        name: i18nT('travel:utils.travelSeo.breadcrumb.search'),
-        item: `${SITE_URL}/search`,
-      },
-      {
-        '@type': 'ListItem',
-        position: 3,
-        name: cleanName,
-        item: canonicalUrl,
-      },
-    ],
+    itemListElement: travelBreadcrumbs(travel, locale).map(({ name, href }, index) => ({
+      '@type': 'ListItem',
+      position: index + 1,
+      name,
+      item: href ? `${SITE_URL}${href}` : canonicalUrl,
+    })),
   };
 }
 
 export function createTravelStructuredData(
   travel: Travel | null | undefined,
-  options?: { canonicalUrl?: string | null }
+  options?: { canonicalUrl?: string | null; locale?: SupportedLocale }
 ): Record<string, any> | null {
   const canonicalUrl = getTravelCanonicalUrl(travel, options?.canonicalUrl);
   const article = createTravelArticleJsonLd(travel, canonicalUrl);
   if (!article) return null;
 
   const cleanName = stripHtmlForSeo(travel?.name).slice(0, 200);
-  const breadcrumb = createTravelBreadcrumbJsonLd(travel, canonicalUrl);
+  const breadcrumb = createTravelBreadcrumbJsonLd(travel, canonicalUrl, options?.locale);
 
   // #1622: the site-wide Organization identity is already published once per
   // page by the static HTML shell (`app/+html.tsx`, same `https://metravel.by/#organization`

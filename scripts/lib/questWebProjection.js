@@ -30,6 +30,8 @@ const QUEST_POINT_FACT_KEYS = {
   price: 'quests:app.tabs.quests.city.index.walkPrice',
 };
 const LOCALES = ['ru', 'be', 'uk', 'pl', 'en'];
+// Private backend/builder admission, separate from title-cache and page/byte limits (#5294).
+const MAX_PUBLICATION_QUESTS = 700;
 const FALLBACK_IMAGE = ORIGIN + '/og-home.jpg';
 const hash = (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const paragraphList = (text) => String(text || '').split(/\n{2,}/).map((value) => value.replace(/\s+/g, ' ').trim()).filter(Boolean);
@@ -317,8 +319,10 @@ function projectQuestWeb(source, catalogs, emitPage) {
   const emit = (entry) => { assertPublicPageWithinBound(entry); emitPage(entry); };
   const snapshot = source.header;
   if (!snapshot || snapshot.schema_version !== 2 || !Array.isArray(snapshot.catalog)
-      || !snapshot.source_snapshot || !Array.isArray(snapshot.source_snapshot.quests)
-      || snapshot.catalog.length > 500) throw new Error('Invalid private quest publication snapshot');
+      || !snapshot.source_snapshot || !Array.isArray(snapshot.source_snapshot.quests)) throw new Error('Invalid private quest publication snapshot');
+  if (snapshot.catalog.length > MAX_PUBLICATION_QUESTS || snapshot.source_snapshot.quests.length > MAX_PUBLICATION_QUESTS) {
+    throw Object.assign(new Error('Quest projection exceeds its quest count limit'), { unit: 'quests' });
+  }
   const byIdentity = assertCatalogMatchesReceipt(snapshot.catalog, snapshot.source_snapshot, questRouteKey);
   if (byIdentity.size !== snapshot.source_snapshot.quests.length
       || new Set(snapshot.catalog.map((quest) => questRouteKey(quest)?.path)).size !== snapshot.catalog.length) throw new Error('Duplicate quest publication identity');

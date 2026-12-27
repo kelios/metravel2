@@ -6,19 +6,22 @@ const legalText = (value: string, limit: number) => value.length <= limit &&
 
 export function validPlacesMapParameters(params: { category?: unknown; q?: unknown; country?: unknown; sort?: unknown }) {
   const { category, q, country, sort } = params
-  if (typeof category !== 'string' || category.length > 2300 ||
+  if ((category !== undefined && (typeof category !== 'string' || category.length > 2300)) ||
       (q !== undefined && (typeof q !== 'string' || !legalText(q, 256))) ||
       (country !== undefined && (typeof country !== 'string' || !legalText(country, 96))) ||
       (sort !== undefined && parsePlacesCatalogSort(sort) !== sort)) return false
-  const tokens = resolvePlacesCategorySelection(category) ?? []
-  if (tokens.length > 128 || (category !== '' && tokens.length !== category.split(',').length) ||
-      tokens.some(token => !legalText(token, 160))) return false
-  try { return encodeURIComponent(category + (q ?? '') + (country ?? '')).length <= 6000 }
+  const categoryText = typeof category === 'string' ? category : ''
+  const tokens = resolvePlacesCategorySelection(categoryText) ?? []
+  if (tokens.length > 128 || (categoryText !== '' && tokens.length !== categoryText.split(',').length) ||
+      tokens.some(token => token.includes(',') || !legalText(token, 160))) return false
+  try { return encodeURIComponent(categoryText + (q ?? '') + (country ?? '')).length <= 6000 }
   catch { return false }
 }
 
 // Expo Link has two decoding layers. Protect at this boundary, then protect
-// category commas one further time for the existing split-and-decode parser.
+// category tokens one further time for the existing split-and-decode parser.
+// Backend splits every category value on commas: a literal comma label is not
+// representable without authoritative numeric ID resolution, so fail closed.
 export function placesCatalogViewParams(q: string, country: string | null, categories: readonly string[], sort: PlacesCatalogSort) {
   try {
     const category = categories.map(token => encodeURIComponent(token)).join(',')

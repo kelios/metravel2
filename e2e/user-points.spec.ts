@@ -1,3 +1,4 @@
+import type { Request } from '@playwright/test';
 import type { FilterDictionaries } from '../types/types';
 import { test, expect } from './fixtures';
 import { preacceptCookies } from './helpers/navigation';
@@ -480,8 +481,18 @@ test.describe('User points', () => {
       if (method === 'DELETE' && delMatch) {
         const id = Number(delMatch[1]);
         const idx = points.findIndex((x) => x.id === id);
-        if (idx >= 0) points.splice(idx, 1);
+        if (idx < 0) {
+          return route.fulfill({ status: 404, json: { detail: 'Not found' } });
+        }
+        points.splice(idx, 1);
         return route.fulfill({ status: 204, contentType: 'application/json', body: '' });
+      }
+
+      // Existing server purge contract: authenticated owner's entire collection.
+      if (method === 'DELETE' && /\/api\/user-points\/purge\/?$/.test(url)) {
+        const deleted = points.length;
+        points.splice(0, deleted);
+        return route.fulfill({ status: 200, json: { deleted } });
       }
 
       // patch update
@@ -688,7 +699,7 @@ test.describe('User points', () => {
 	      status: 'planning',
 	      categoryIds: ['other'],
 	    });
-	    api.addPoint({
+	    const pointC = api.addPoint({
 	      name: pointNameC,
 	      latitude: 55.72,
 	      longitude: 37.62,
@@ -697,6 +708,7 @@ test.describe('User points', () => {
       categoryIds: ['other'],
     });
 
+    const unchangedC = { ...pointC, categoryIds: [...pointC.categoryIds] };
     await preacceptCookies(page);
     await openUserPoints(page);
     await expect(page.getByTestId('userpoints-screen')).toBeVisible({ timeout: 30_000 });
@@ -756,22 +768,40 @@ test.describe('User points', () => {
     // Ensure selection propagated back to the bulk dialog trigger (placeholder should disappear).
     await expect(triggers.last().getByText('Выберите...', { exact: true })).toHaveCount(0, { timeout: 15_000 });
 
-    const bulkUpdateRequest = page.waitForRequest((req: any) => {
-      try {
-        return req.method() === 'PATCH' && /\/api\/user-points\/bulk-update\/?(\?.*)?$/.test(req.url());
-      } catch {
-        return false;
-      }
-    });
-
+    // #4737/#4738: bulk edit is a bounded batch of owner-scoped per-ID
+    // PATCH receipts, not the legacy aggregate /bulk-update endpoint.
+    const writes: Request[] = [];
+    const pathOf = (request: Request) => new URL(request.url()).pathname;
+    const pointPath = (id: number) => '/api/user-points/' + id + '/';
+    const collectWrites = (request: Request) => {
+      if (pathOf(request).startsWith('/api/user-points/') && ['POST', 'PATCH', 'PUT', 'DELETE'].includes(request.method())) writes.push(request);
+    };
+    page.on('request', collectWrites);
+    const selectedIds = [pointA.id, pointB.id];
+    const waitForPointWrite = (method: 'PATCH' | 'DELETE', id: number) => page.waitForResponse(response =>
+      response.request().method() === method && pathOf(response.request()) === pointPath(id)
+    );
+    const assertWrites = (from: number, expected: Array<{ method: string; path: string }>) => {
+      const actual = writes.slice(from).map(request => ({ method: request.method(), path: pathOf(request) }));
+      expect(actual).toHaveLength(expected.length);
+      expect(actual).toEqual(expect.arrayContaining(expected));
+    };
+    const updateResponses = Promise.all(selectedIds.map(id => waitForPointWrite('PATCH', id)));
     const applyButton = bulkDialog.getByRole('button', { name: 'Применить', exact: true });
     await applyButton.click({ force: true }).catch(async () => {
       // Fallback for RN-web when the native press handler rejects the synthetic click.
       await applyButton.evaluate((el: any) => (el as HTMLElement)?.click?.());
     });
-    await bulkUpdateRequest;
+    const updated = await updateResponses;
+    for (const [index, response] of updated.entries()) {
+      expect(response.status()).toBe(200);
+      expect(await response.request().headerValue('X-MeTravel-Expected-Owner')).toBe('1');
+      expect(response.request().postDataJSON()).toEqual({ status: 'archived' });
+      expect(await response.json()).toMatchObject({ id: selectedIds[index], status: 'archived' });
+    }
     await bulkDialog.waitFor({ state: 'hidden', timeout: 30_000 });
     await expect(page.getByText('Выберите точки в списке')).toHaveCount(0, { timeout: 30_000 });
+    assertWrites(0, selectedIds.map(id => ({ method: 'PATCH', path: pointPath(id) })));
 
     // The card UI does not necessarily render status label text.
     // Assert through the in-memory mock API storage that bulk update applied.
@@ -779,6 +809,8 @@ test.describe('User points', () => {
     await expect(page.getByText(pointNameB).first()).toBeVisible();
     await expect.poll(() => api.points.find((p) => p.name === pointNameA)?.status, { timeout: 30_000 }).toBe('archived');
     await expect.poll(() => api.points.find((p) => p.name === pointNameB)?.status, { timeout: 30_000 }).toBe('archived');
+    expect(api.points.find(p => p.id === pointC.id)).toEqual(unchangedC);
+    await expect(page.getByText(pointNameC).first()).toBeVisible();
 
     // App exits selection mode after bulk apply; re-enter selection mode to delete selected.
     const actionsDialogAfterEdit = await openActionsMenu(page);
@@ -798,17 +830,35 @@ test.describe('User points', () => {
     await page.getByTestId('bulk-map-more').click();
     await page.getByTestId('bulk-map-menu-delete').click();
     await expect(page.getByText('Удалить выбранные?', { exact: true })).toBeVisible({ timeout: 30_000 });
+    const deleteResponses = Promise.all(selectedIds.map(id => waitForPointWrite('DELETE', id)));
     await page.getByRole('button', { name: 'Удалить', exact: true }).click();
+    for (const response of await deleteResponses) {
+      expect(response.status()).toBe(204);
+      expect(await response.request().headerValue('X-MeTravel-Expected-Owner')).toBe('1');
+      expect(response.request().postData()).toBeNull();
+    }
 
     await expect(page.getByText(pointNameA)).toHaveCount(0);
     await expect(page.getByText(pointNameB)).toHaveCount(0);
 	    await expect(page.getByText(pointNameC).first()).toBeVisible({ timeout: 30_000 });
+    assertWrites(2, selectedIds.map(id => ({ method: 'DELETE', path: pointPath(id) })));
+    expect(api.points).toEqual([unchangedC]);
 
     // Delete all via menu
     const actionsDialog2 = await openActionsMenu(page);
     await actionsDialog2.getByRole('button', { name: 'Удалить все точки', exact: true }).click();
     await expect(page.getByText('Удалить все точки?', { exact: true })).toBeVisible({ timeout: 30_000 });
+    const purgeResponse = page.waitForResponse(response =>
+      response.request().method() === 'DELETE' && pathOf(response.request()) === '/api/user-points/purge/'
+    );
     await page.getByRole('button', { name: 'Удалить все', exact: true }).click();
+    const purged = await purgeResponse;
+    expect(purged.status()).toBe(200);
+    expect(await purged.json()).toEqual({ deleted: 1 });
+    expect(purged.request().postData()).toBeNull();
 	    await expect(page.getByText(pointNameC)).toHaveCount(0);
+    assertWrites(4, [{ method: 'DELETE', path: '/api/user-points/purge/' }]);
+    expect(api.points).toEqual([]);
+    page.off('request', collectWrites);
 	  });
 	});

@@ -357,10 +357,7 @@ ${buildCatalogSkeletonCSS()}
 .ssg-travel-sidebar-line.w55{width:55%}.ssg-travel-sidebar-line.w75{width:75%}
 .ssg-travel-sidebar-nav{display:flex;flex-direction:column;gap:12px;padding:18px 8px}
 .ssg-travel-sidebar-nav-line{height:18px;border-radius:9px}
-/* #1359/#1640: реальные title/article/related остаются обычными raw HTML-узлами
-   в нормальном DOM-flow. Перед ними first-screen занимает остаток viewport,
-   поэтому SEO-текст и инжектируемый сразу после .ssg-travel-h1 quest-promo
-   не попадают в первый экран без clipping/display:none/visibility/inert. */
+/* #5458: H1 перед галереей. Текст статьи остаётся в потоке под ней. */
 .ssg-travel-crawlable{position:relative;width:100%;margin:0;padding:0}
 @media(min-width:1280px){.ssg-travel-wrap{max-width:1600px;padding:0 24px}.ssg-travel-first-screen{display:grid;grid-template-columns:307px minmax(0,1fr);gap:16px;min-height:calc(100svh - 80px)}.ssg-travel-desktop-sidebar{display:flex;flex-direction:column;min-width:0}.ssg-travel-primary>.ssg-travel-author-skeleton{display:none}.ssg-travel-crawlable{width:calc(100% - 323px);margin-left:323px}}
 .ssg-travel-title{height:32px;width:70%;border-radius:8px;margin:0 0 12px}
@@ -371,8 +368,7 @@ ${buildCatalogSkeletonCSS()}
 @media(min-width:768px){.ssg-travel-h1{font-size:34px}}
 /* #2904: mobile first screen = h1 + строка меты над галереей. H1 без
    line-clamp/overflow:hidden — post-deploy SEO check считает это клиппингом.
-   DOM держит desktop-порядок (first-screen → h1 → статья); ниже 768px
-   order:-1 поднимает h1 и резерв меты над hero — тот же механизм и те же
+   DOM держит единый порядок на всех ширинах. На телефоне те же
    числа, что TRAVEL_FIRST_SCREEN_STYLES в React
    (components/travel/details/travelFirstScreenLayout.ts, паритет — Jest).
    Значений меты (автор, месяц, дни, страна) в контексте шелла нет, поэтому
@@ -943,9 +939,7 @@ function buildTravelSkeletonHtml({ heroPreload, name, descriptionHtml, related }
     : `<div class="ssg-travel-hero ssg-pulse"></div>`;
 
   // FE-IDX-1/#1359/#1640: render the REAL title/article/related links into ordinary
-  // raw DOM nodes so crawlers see substantive content. They stay in normal flow
-  // after a viewport-sized first-screen block, so the first paint mirrors the
-  // React hero and author/meta geometry without hiding indexable content.
+  // raw DOM nodes. The heading precedes the gallery, the article follows it.
   // The visible title itself is the page's single semantic H1; generated travel
   // pages must not add the generic out-of-flow injectHiddenH1 sibling as well.
   const titleText = String(name || '').trim();
@@ -965,6 +959,8 @@ function buildTravelSkeletonHtml({ heroPreload, name, descriptionHtml, related }
 <div class="ssg-bar"><div class="ssg-bar-logo">MeTravel</div><a class="ssg-header-more" href="/more" aria-label="Открыть меню" data-testid="ssg-header-more-fallback">${featherSvg('menu', 24, 'ssg-header-more-ico')}</a></div>
 <div class="ssg-travel-spacer"></div>
 <div class="ssg-travel-wrap">
+${titleBlock}
+${titleBlock ? '<div class="ssg-travel-first-meta ssg-pulse" aria-hidden="true"></div>' : ''}
 <div class="ssg-travel-first-screen">
 <aside class="ssg-travel-desktop-sidebar" aria-hidden="true">
 <div class="ssg-travel-sidebar-card"><div class="ssg-travel-sidebar-avatar ssg-pulse"></div><div class="ssg-travel-sidebar-copy"><div class="ssg-travel-sidebar-line w55 ssg-pulse"></div><div class="ssg-travel-sidebar-line w75 ssg-pulse"></div></div></div>
@@ -980,8 +976,6 @@ ${heroBlock}
 <div class="ssg-travel-meta-row" aria-hidden="true"><div class="ssg-travel-meta-chip ssg-pulse"></div><div class="ssg-travel-meta-chip ssg-pulse"></div><div class="ssg-travel-meta-chip ssg-pulse"></div></div>
 </div>
 </div>
-${titleBlock}
-${titleBlock ? '<div class="ssg-travel-first-meta ssg-pulse" aria-hidden="true"></div>' : ''}
 <div class="ssg-travel-crawlable">
 ${crawlableContentBlock}
 ${buildRelatedBlock(related)}

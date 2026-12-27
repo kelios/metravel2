@@ -12,6 +12,8 @@ import {
     SUBSCRIBER_FIXTURE,
 } from '../fixtures/travelFixtures';
 
+jest.mock('@/api/scopedSubscriptions', () => ({ ...jest.requireActual('@/api/scopedSubscriptions'), fetchScopedSubscriptionPage: jest.fn() }));
+
 jest.mock('@/api/user', () => ({
     fetchCompactSocialPage: jest.fn(),
     unsubscribeFromUser: jest.fn(),
@@ -31,6 +33,7 @@ jest.mock('@/context/AuthContext', () => ({
 }));
 
 jest.mock('@/utils/authNavigation', () => ({
+    ...jest.requireActual('@/utils/authNavigation'),
     buildLoginHref: jest.fn(() => '/login'),
 }));
 
@@ -55,19 +58,24 @@ import { useActiveScreenHeader } from '@/components/layout/ScreenHeaderContext';
 import SubscriptionsScreen from '@/app/(tabs)/subscriptions';
 import { useAuth } from '@/context/AuthContext';
 import { fetchCompactSocialPage } from '@/api/user';
+import { fetchScopedSubscriptionPage } from '@/api/scopedSubscriptions';
+import { useAuthStore } from '@/stores/authStore';
 
 const mockedUseAuth = useAuth as jest.MockedFunction<typeof useAuth>;
 const mockedFetchCompactSocialPage = jest.mocked(fetchCompactSocialPage);
+const mockedFetchScopedSubscriptionPage = jest.mocked(fetchScopedSubscriptionPage);
 const compactRow = (fixture: typeof SUBSCRIPTION_AUTHOR_FIXTURE | typeof SUBSCRIBER_FIXTURE) => ({
     profile: { user: fixture.user, display_name: `${fixture.first_name} ${fixture.last_name}`, avatar_url: null },
     travels: [] as import('@/utils/subscriptionsHelpers').TravelPreview[],
     travelsTotal: 0,
 });
-const setupPages = (subscriptions: ReturnType<typeof compactRow>[] = [], subscribers: ReturnType<typeof compactRow>[] = []) =>
-    mockedFetchCompactSocialPage.mockImplementation(async (kind) => {
+const setupPages = (subscriptions: ReturnType<typeof compactRow>[] = [], subscribers: ReturnType<typeof compactRow>[] = []) => {
+    mockedFetchScopedSubscriptionPage.mockResolvedValue({ count: subscriptions.length, hasNext: false, results: subscriptions });
+    return mockedFetchCompactSocialPage.mockImplementation(async (kind) => {
         const results = kind === 'subscriptions' ? subscriptions : subscribers;
         return { count: results.length, hasNext: false, results };
     });
+};
 const mockedFetchMyTravels = mockFetchMyTravels as jest.Mock;
 
 describe('SubscriptionsScreen', () => {
@@ -80,9 +88,11 @@ describe('SubscriptionsScreen', () => {
             authReady: true,
             userId: '1',
         }));
+        useAuthStore.setState({ isAuthenticated: true, authReady: true, userId: '1' });
         setupPages();
         mockedFetchMyTravels.mockResolvedValue([]);
     });
+    afterEach(() => { useAuthStore.setState({ isAuthenticated: false, authReady: false, userId: null }); });
 
     it('shows login prompt when not authenticated', async () => {
         mockedUseAuth.mockReturnValue(createAuthValue({
@@ -119,7 +129,7 @@ describe('SubscriptionsScreen', () => {
 
         const authorName = await findByText('Иван Петров');
         expect(authorName).toBeTruthy();
-        expect(mockedFetchCompactSocialPage).toHaveBeenCalledWith('subscriptions', 1, expect.any(AbortSignal));
+        expect(mockedFetchScopedSubscriptionPage).toHaveBeenCalledWith(expect.objectContaining({ ordering: 'default' }), 1, expect.any(AbortSignal), expect.objectContaining({ owner: '1' }));
         expect(mockedFetchMyTravels).not.toHaveBeenCalled();
     });
 
@@ -201,8 +211,7 @@ describe('SubscriptionsScreen', () => {
             ...compactRow(SUBSCRIPTION_AUTHOR_FIXTURE),
             profile: { user, display_name: name, avatar_url: null },
         });
-        mockedFetchCompactSocialPage.mockImplementation(async (kind, page) => {
-            if (kind !== 'subscriptions') return { count: 0, hasNext: false, results: [] };
+        mockedFetchScopedSubscriptionPage.mockImplementation(async (_filters, page) => {
             if (page === 2 && fail) { fail = false; throw new Error('synthetic 503'); }
             return { count: 100, hasNext: page < 3, results: [row(page, page === 3 ? 'Needle author' : 'Other author ' + page)] };
         });
@@ -232,11 +241,45 @@ describe('SubscriptionsScreen', () => {
         expect(search().props.value).toBe('');
         await fireEvent.changeText(search(), 'Мария');
         await fireEvent.press(ui.getByLabelText('Подписки'));
+        await ui.findByText('Иван Петров');
         expect(search().props.value).toBe('Иван');
         await fireEvent.press(ui.getByLabelText('Очистить поиск'));
         expect(search().props.value).toBe('');
         await fireEvent.press(ui.getByLabelText('Подписчики'));
         expect(search().props.value).toBe('Мария');
+    });
+
+    it('requests global order and cutoff, keeps the search and shows a distinct no-updates state', async () => {
+        const fixture = Array.from({ length: 21 }, (_, index) => ({
+            ...compactRow(SUBSCRIPTION_AUTHOR_FIXTURE),
+            profile: { user: index + 10, display_name: `Author ${String(20 - index).padStart(2, '0')}`, avatar_url: null },
+            publication: index < 17 ? Date.UTC(2020, 0, index + 1) : null,
+        }));
+        mockedFetchScopedSubscriptionPage.mockImplementation(async (filters, page) => {
+            const rows = fixture.filter(r => !filters.publishedSince || (r.publication !== null && r.publication >= Date.parse(filters.publishedSince)));
+            if (filters.ordering === 'name_asc') rows.sort((a, b) => a.profile.display_name.localeCompare(b.profile.display_name));
+            if (filters.ordering === 'publication_desc') rows.sort((a, b) => (b.publication ?? -Infinity) - (a.publication ?? -Infinity) || a.profile.user - b.profile.user);
+            return { count: rows.length, hasNext: page * 20 < rows.length, results: rows.slice((page - 1) * 20, page * 20) };
+        });
+        const ui = await render(<SubscriptionsScreen />, { wrapper: createQueryWrapper().Wrapper });
+        await ui.findByText('Author 20');
+        await fireEvent.press(ui.getByRole('button', { name: 'По имени' }));
+        await ui.findByText('Author 00');
+        await fireEvent.changeText(ui.getByLabelText('Поиск по подпискам'), 'Author 20');
+        await fireEvent.press(ui.getByRole('button', { name: 'Показать ещё' }));
+        await ui.findByText('Author 20');
+        expect(mockedFetchScopedSubscriptionPage.mock.calls.at(-1)?.[0].ordering).toBe('name_asc');
+        expect(mockedFetchScopedSubscriptionPage.mock.calls.at(-1)?.[1]).toBe(2);
+        await fireEvent.press(ui.getByRole('button', { name: 'Последние публикации' }));
+        await ui.findByText('Author 20');
+        expect(ui.getByLabelText('Поиск по подпискам').props.value).toBe('Author 20');
+        await fireEvent.press(ui.getByRole('button', { name: 'Только обновления за 30 дней' }));
+        await ui.findByText('Нет новых публикаций за 30 дней');
+        expect(ui.queryByText('Вы ещё ни на кого не подписаны')).toBeNull();
+        expect(mockedFetchScopedSubscriptionPage.mock.calls.at(-1)?.[0].publishedSince).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+        await fireEvent.press(ui.getByRole('button', { name: 'Все авторы' }));
+        await ui.findByText('Author 20');
+        expect(ui.getByLabelText('Поиск по подпискам').props.value).toBe('Author 20');
     });
 
     it('opens internal travel URL, falls back to slug/id, and refuses a non-travel target', async () => {

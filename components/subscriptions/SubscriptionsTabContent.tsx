@@ -17,6 +17,9 @@ import type { AuthorWithTravels } from '@/api/user';
 import AuthorCard from '@/components/subscriptions/AuthorCard';
 import SubscriberCard from '@/components/subscriptions/SubscriberCard';
 import Button from '@/components/ui/Button';
+import Chip from '@/components/ui/Chip';
+import { useTranslation } from '@/i18n/LocaleProvider';
+import type { SubscriptionOrdering } from '@/api/scopedSubscriptions';
 import EmptyState from '@/components/ui/EmptyState';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { useThemedColors } from '@/hooks/useTheme';
@@ -43,6 +46,7 @@ interface SubscriptionsTabContentProps {
   activeTab: SubscriptionTab;
   onChangeTab?: (tab: SubscriptionTab) => void;
   showTabBar?: boolean;
+  subscriptionFilters?: { ordering: SubscriptionOrdering; onlyUpdates: boolean; changeOrder: (ordering: SubscriptionOrdering) => void; toggleUpdates: () => void };
   subscriptionsCount?: number | null;
   subscribersCount?: number | null;
   subscriptionsPage: SubscriptionPageControls;
@@ -62,6 +66,7 @@ export default function SubscriptionsTabContent({
   activeTab,
   onChangeTab,
   showTabBar = true,
+  subscriptionFilters,
   subscriptionsCount,
   subscribersCount,
   subscriptionsPage,
@@ -77,6 +82,7 @@ export default function SubscriptionsTabContent({
   onFindTravels,
 }: SubscriptionsTabContentProps) {
   const colors = useThemedColors();
+  const { t } = useTranslation();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [searches, setSearches] = useState<Record<SubscriptionTab, string>>({ subscriptions: '', subscribers: '' });
   const search = searches[activeTab];
@@ -107,7 +113,7 @@ export default function SubscriptionsTabContent({
       <View style={styles.tabBar} {...getTabListA11yProps()}>
         {(['subscriptions', 'subscribers'] as const).map((tab) => {
           const isActive = activeTab === tab;
-          const count = tab === 'subscriptions' ? subscriptionsCount : subscribersCount;
+          const count = tab === 'subscriptions' ? (subscriptionFilters?.onlyUpdates ? null : subscriptionsCount) : subscribersCount;
           const label = tab === 'subscriptions' ? i18nT('shared:components.subscriptions.SubscriptionsTabContent.podpiski_d6c645a6') : i18nT('shared:components.subscriptions.SubscriptionsTabContent.podpischiki_fc40a23e');
           return (
             <Pressable
@@ -154,6 +160,10 @@ export default function SubscriptionsTabContent({
   );
 
   const renderSubscriptionsTab = () => {
+    if (authors.length === 0 && !activePage.canLoadMore && subscriptionFilters?.onlyUpdates) {
+      return <EmptyState density="compact" icon="clock" title={t('sharedStatic:subscription.noUpdates')}
+        action={{ label: t('sharedStatic:subscription.showAll'), onPress: subscriptionFilters.toggleUpdates }} />;
+    }
     if (authors.length === 0 && !activePage.canLoadMore) {
       return (
         <View {...SCREEN_CONTENT_FIRST_PROPS}>
@@ -239,6 +249,14 @@ export default function SubscriptionsTabContent({
   return (
     <View style={styles.wrapper}>
       {renderTabBar()}
+      {isSubscriptions && subscriptionFilters ? (
+        <View style={styles.filterBar}>
+          <Chip label={t('sharedStatic:subscription.orderDefault')} selected={subscriptionFilters.ordering === 'default'} onPress={() => subscriptionFilters.changeOrder('default')} />
+          <Chip label={t('sharedStatic:subscription.orderPublication')} selected={subscriptionFilters.ordering === 'publication_desc'} onPress={() => subscriptionFilters.changeOrder('publication_desc')} />
+          <Chip label={t('sharedStatic:subscription.orderName')} selected={subscriptionFilters.ordering === 'name_asc'} onPress={() => subscriptionFilters.changeOrder('name_asc')} />
+          <Chip label={t('sharedStatic:subscription.onlyUpdates')} selected={subscriptionFilters.onlyUpdates} onPress={subscriptionFilters.toggleUpdates} />
+        </View>
+      ) : null}
       {isActiveLoading ? (
         <View style={styles.loadingWrap}>
           <ActivityIndicator size="large" color={colors.primaryDark} />
@@ -282,6 +300,7 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) =>
     wrapper: {
       width: '100%',
     },
+    filterBar: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingHorizontal: 16, paddingBottom: 8 },
     pageAction: { alignSelf: 'center', marginVertical: DESIGN_TOKENS.spacing.sm },
     header: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 6 },
     subtitle: { marginTop: 4, fontSize: 13, color: colors.textMuted },

@@ -182,7 +182,14 @@ export const buildTravelQueryParams = (
     params.countries = [belarusId]
   }
 
-  if (isMeTravel) {
+  if (isExport) {
+    // Match the /export count even after a filter reset or a stale draft URL.
+    params.publish = 1
+    params.moderation = 1
+    delete params.publication_status
+    delete params.includeDrafts
+    delete params.exclude_current_user
+  } else if (isMeTravel) {
     if (isSuperuser && userId && filter.allAuthorsUnpublishedOnly === true) {
       delete params.user_id
       delete params.moderation

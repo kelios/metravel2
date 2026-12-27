@@ -212,3 +212,82 @@ export function fetchJsonWithTimeout(
         }
     }, policy);
 }
+
+/** A bounded web body reader. Existing unread and JSON helpers keep their
+ * contracts. The actual fetch controller stays live through every body read;
+ * cancellation also rejects when a faulty stream ignores the abort signal. */
+export function fetchBoundedTextWithTimeout(
+    url: string,
+    options: RequestInit,
+    timeout: number,
+    maxBytes: number,
+    validateResponse: (response: Response) => void,
+): Promise<{ status: number; text: string }> {
+    const abortable = <T>(signal: AbortSignal, work: () => T | Promise<T>): Promise<T> => {
+        if (signal.aborted) return Promise.reject(createAbortError());
+        let onAbort!: () => void;
+        const aborted = new Promise<never>((_resolve, reject) => {
+            onAbort = () => reject(createAbortError());
+            signal.addEventListener('abort', onAbort, { once: true });
+        });
+        const result = Promise.resolve().then(() => {
+            if (signal.aborted) throw createAbortError();
+            return work();
+        });
+        return Promise.race([aborted, result]).finally(() => signal.removeEventListener('abort', onAbort));
+    };
+    const bodyLimit = () => Object.assign(new Error('Response body exceeds byte limit'), { name: 'BodyLimitError' });
+    const consume = async (response: Response, signal: AbortSignal) => {
+        let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+        let complete = false;
+        try {
+            if (signal.aborted) throw createAbortError();
+            validateResponse(response);
+            const length = response.headers.get('Content-Length');
+            if (length !== null && (!/^\d+$/.test(length) || Number(length) > maxBytes)) throw bodyLimit();
+            if (!response.body) throw new Error('Bounded response stream unavailable');
+            reader = response.body.getReader();
+            const decoder = new TextDecoder('utf-8', { fatal: true });
+            let bytes = 0;
+            // Fixed byte buffer bounds both decoded input and chunk bookkeeping;
+            // a response delivering many one-byte chunks cannot grow an array.
+            const buffer = new Uint8Array(maxBytes);
+            while (true) {
+                const next = await abortable(signal, () => reader!.read());
+                if (signal.aborted) throw createAbortError();
+                if (next.done) break;
+                if (!ArrayBuffer.isView(next.value) || Object.prototype.toString.call(next.value) !== '[object Uint8Array]') throw new Error('Invalid response byte stream');
+                if (bytes + next.value.byteLength > maxBytes) throw bodyLimit();
+                buffer.set(next.value, bytes);
+                bytes += next.value.byteLength;
+            }
+            const text = decoder.decode(buffer.subarray(0, bytes));
+            complete = true;
+            return { status: response.status, text };
+        } finally {
+            // Cancel without waiting: a non-cooperative stream must not keep
+            // the caller waiting after deadline or retirement.
+            if (!complete) {
+                try { void (reader ? reader.cancel() : response.body?.cancel())?.catch(() => undefined); } catch { /* fail closed */ }
+            }
+            try { reader?.releaseLock(); } catch { /* pending read released by cancellation */ }
+        }
+    };
+    // Own an outer deadline as well so a non-cooperative fetch that never
+    // resolves headers cannot hold the caller beyond the same time budget.
+    const lifetime = new AbortController();
+    const external = options.signal;
+    const cancel = () => lifetime.abort();
+    if (external?.aborted) return Promise.reject(createAbortError());
+    external?.addEventListener('abort', cancel, { once: true });
+    const timer = setTimeout(cancel, timeout);
+    // Invoke lifecycle immediately, before any async token/lease gap. The
+    // outer deadline is raced only after dispatch and never replays requests.
+    const result = fetchWithTimeoutLifecycle(url, { ...options, signal: lifetime.signal }, timeout, consume, { retry: false });
+    void result.catch(() => undefined); // attach even if retirement wins before the race microtask
+    return abortable(lifetime.signal, () => result).finally(() => {
+        clearTimeout(timer);
+        external?.removeEventListener('abort', cancel);
+        lifetime.abort();
+    });
+}

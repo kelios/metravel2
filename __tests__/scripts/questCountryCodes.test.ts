@@ -1,7 +1,7 @@
 /** @jest-environment node */
 import path from 'path';
 
-import { COUNTRY_NAMES } from '@/api/aiAssist/placeCountries';
+import { CONTINENT_COUNTRIES, COUNTRY_NAMES } from '@/api/aiAssist/placeCountries';
 import { COUNTRY_NAME_KEYS } from '@/screens/tabs/QuestsScreen.helpers';
 import { makeTempDir, removeDir, runNodeCli, writeJsonFile, writeTextFile } from './cli-test-utils';
 
@@ -62,7 +62,9 @@ describe('quest country code check before upload (#3768, #3928)', () => {
   });
 
   it('fails a country without a catalog name and an id outside the snapshot', () => {
-    const [noName, unknown] = findQuestCountryCodeGaps([quest('guatemala', 62), quest('nowhere', 9999)]);
+    const catalogWithoutGT = readCatalogCountryCodes();
+    catalogWithoutGT.delete('GT');
+    const [noName, unknown] = findQuestCountryCodeGaps([quest('guatemala', 62), quest('nowhere', 9999)], catalogWithoutGT);
     expect(noName).toContain('добавь код страны на фронт: GT');
     expect(noName).toContain('quests:screens.tabs.QuestsScreen.country.GT');
     expect(unknown).toContain('нет в снимке scripts/lib/backendCountries.json');
@@ -74,8 +76,24 @@ describe('quest country code check before upload (#3768, #3928)', () => {
     expect(result.stdout.match(/\[DRY\] POST \/api\/quests\//g)).toHaveLength(5);
   });
 
+  it('accepts all 21 missing Sprint 39 countries using their backend ids', () => {
+    const pairs = [
+      [34, 'BH'], [62, 'GT'], [75, 'DO'], [91, 'KH'], [93, 'QA'], [94, 'KE'], [98, 'CO'],
+      [102, 'CR'], [106, 'LA'], [135, 'NP'], [142, 'NZ'], [155, 'PA'], [158, 'PE'], [162, 'PR'],
+      [182, 'SG'], [192, 'TW'], [193, 'TZ'], [203, 'UY'], [206, 'PH'], [221, 'EC'], [227, 'ZA'],
+    ] as const;
+    expect(pairs.map(([id]) => BACKEND_COUNTRIES[String(id)].code)).toEqual(pairs.map(([, code]) => code));
+    expect(findQuestCountryCodeGaps(pairs.map(([id, code]) => quest(`s39-country-${code}`, id)))).toEqual([]);
+    for (const [, code] of pairs) {
+      expect(Object.values(CONTINENT_COUNTRIES).filter((continent) => continent.includes(code))).toHaveLength(1);
+    }
+    const result = dryRun(pairs.map(([id]) => id));
+    expect(result.status).toBe(0);
+    expect(result.stdout.match(/\[DRY\] POST \/api\/quests\//g)).toHaveLength(pairs.length);
+  });
+
   it('turns the dry-run red before any write', () => {
-    const result = dryRun([62]);
+    const result = dryRun([62], { file: 'screens/tabs/QuestsScreen.helpers.ts', key: 'GT:' });
     expect(result.status).toBe(1);
     expect(result.stderr).toContain('добавь код страны на фронт: GT');
     expect(result.stdout).not.toContain('[DRY] POST');

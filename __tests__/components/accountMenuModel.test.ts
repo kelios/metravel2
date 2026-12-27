@@ -39,6 +39,16 @@ const keysOf = (model: AccountMenuModel) => [
 ].map((entry) => entry.key)
 
 describe('accountMenuModel (#2139)', () => {
+  it.each(['desktop', 'mobile'] as const)('показывает настройки в меню вошедшего %s', (surface) => {
+    for (const isSuperuser of [false, true]) {
+      const account = buildAccountMenuModel({ ...base, surface, isSuperuser }).account
+      expect(account.filter(entry => entry.key === 'settings')).toEqual([expect.objectContaining({
+        title: 'Настройки', icon: 'settings', target: { kind: 'route', path: '/settings' },
+      })])
+    }
+    expect(keysOf(buildAccountMenuModel({ ...base, surface, isAuthenticated: false }))).not.toContain('settings')
+  })
+
   it('«Борд задач» есть у суперпользователя на обеих поверхностях и ведёт на внешний борд', () => {
     for (const surface of ['desktop', 'mobile'] as const) {
       const model = buildAccountMenuModel({ ...base, surface, isSuperuser: true })
@@ -120,6 +130,7 @@ describe('accountMenuModel (#2139)', () => {
       'my-travels',
       'user-points',
       'messages',
+      'settings',
       'subscriptions',
       'public-profile',
       'task-board',

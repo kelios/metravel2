@@ -5,6 +5,7 @@ import { createQueryWrapper } from '../helpers/testQueryClient';
 
 // Mock the API module
 const mockFetchMessageThreads = jest.fn();
+const mockSetMessageThreadArchived = jest.fn();
 const mockFetchMessages = jest.fn();
 const mockFetchMessageChanges = jest.fn();
 const mockFetchAvailableUsers = jest.fn();
@@ -19,6 +20,8 @@ jest.mock('@/api/messages', () => ({
   MESSAGE_PAGE_SIZE: 50,
   fetchMessageChanges: (...args: unknown[]) => mockFetchMessageChanges(...args),
   fetchMessageThreads: (...args: any[]) => mockFetchMessageThreads(...args),
+  canArchiveMessageThread: (t: any) => Boolean(t && t.id > 0 && t.trip_id === null),
+  setMessageThreadArchived: (...args: any[]) => mockSetMessageThreadArchived(...args),
   fetchMessages: (...args: any[]) => mockFetchMessages(...args),
   fetchAvailableUsers: (...args: any[]) => mockFetchAvailableUsers(...args),
   fetchThreadByUser: (...args: any[]) => mockFetchThreadByUser(...args),
@@ -105,6 +108,89 @@ function createDeferred<T>() {
   });
   return { promise, resolve, reject };
 }
+
+describe('personal thread archive folder', () => {
+  const thread = {...THREAD_1, trip_id:null, unread_count:3, last_message_preview:{text:'Hello',sender_id:2,is_deleted:false}};
+  beforeEach(() => {
+    jest.clearAllMocks(); mockAuth.userId='1';
+  });
+  afterEach(()=>{ mockFetchMessageThreads.mockReset(); mockSetMessageThreadArchived.mockReset(); mockFetchMessageChanges.mockReset(); });
+  it('moves server-authoritative thread, reopens archive, restores same id and preview', async () => {
+    let archived=false;
+    mockFetchMessageThreads.mockImplementation((_signal,_guard,_owner,folder) =>
+      Promise.resolve((folder==='archive')===archived ? [thread] : []));
+    mockSetMessageThreadArchived.mockImplementation(async (id,value,guard,owner) => {
+      guard(); expect(id).toBe(1); expect(owner).toBe('1'); archived=value;
+    });
+    const first=await renderHook(() => useThreads(true,false,undefined,'inbox'));
+    await waitFor(()=>expect(first.result.current.threads).toEqual([thread]));
+    await act(async()=>{expect(await first.result.current.archiveThread(1)).toBe('accepted')});
+    await waitFor(()=>expect(first.result.current.threads).toEqual([]));
+    await first.unmount();
+    const second=await renderHook(() => useThreads(true,false,undefined,'archive'));
+    await waitFor(()=>expect(second.result.current.threads).toEqual([thread]));
+    mockFetchMessageChanges.mockResolvedValueOnce(changes('archive-checkpoint'));
+    const history=await renderHook(()=>useThreadMessages(second.result.current.threads[0].id,false,'1'));
+    await waitFor(()=>expect(history.result.current.messages).toEqual([MSG_1,MSG_2]));
+    await history.unmount();
+    await act(async()=>{expect(await second.result.current.archiveThread(1)).toBe('accepted')});
+    await waitFor(()=>expect(second.result.current.threads).toEqual([]));
+    await second.unmount();
+    const third=await renderHook(() => useThreads(true,false,undefined,'inbox'));
+    await waitFor(()=>expect(third.result.current.threads).toEqual([thread]));
+    mockFetchMessageChanges.mockResolvedValueOnce(changes('restore-checkpoint'));
+    const restored=await renderHook(()=>useThreadMessages(third.result.current.threads[0].id,false,'1'));
+    await waitFor(()=>expect(restored.result.current.messages).toEqual([MSG_1,MSG_2]));
+    await restored.unmount();
+    expect(mockSetMessageThreadArchived.mock.calls.map(call=>call.slice(0,2))).toEqual([[1,true],[1,false]]);
+  });
+  it('does not send a foreign, trip or unconfirmed direct id; failed write retains row', async () => {
+    mockFetchMessageThreads.mockResolvedValue([thread,{...thread,id:2,participants:[5,6]}, {...thread,id:3,trip_id:8}]);
+    mockSetMessageThreadArchived.mockRejectedValueOnce(new Error('offline'));
+    const {result}=await renderHook(()=>useThreads(true,false,undefined,'inbox'));
+    await waitFor(()=>expect(result.current.threads).toHaveLength(2));
+    await act(async()=>{
+      expect(await result.current.archiveThread(2)).toBe('stale');
+      expect(await result.current.archiveThread(3)).toBe('stale');
+      expect(await result.current.archiveThread(9)).toBe('stale');
+      expect(await result.current.archiveThread(1)).toBe('failed');
+    });
+    expect(result.current.threads).toHaveLength(2);
+    expect(mockSetMessageThreadArchived).toHaveBeenCalledTimes(1);
+  });
+  it('accepts delayed PUT once even if current-folder refresh already excludes the row', async () => {
+    mockFetchMessageThreads.mockResolvedValueOnce([thread]).mockResolvedValue([]);
+    const pending=createDeferred<void>();
+    mockSetMessageThreadArchived.mockImplementationOnce(async (_id,_value,dispatch,_owner,receipt)=>{
+      dispatch(); await pending.promise; receipt();
+    });
+    const {result}=await renderHook(()=>useThreads(true,false,undefined,'inbox'));
+    await waitFor(()=>expect(result.current.threads).toEqual([thread]));
+    let move!:Promise<unknown>;
+    await act(async()=>{move=result.current.archiveThread(1)});
+    await act(async()=>{await result.current.refresh()});
+    expect(result.current.threads).toEqual([]);
+    await act(async()=>{pending.resolve();expect(await move).toBe('accepted')});
+    expect(result.current.threads).toEqual([]);
+    expect(mockSetMessageThreadArchived).toHaveBeenCalledTimes(1);
+  });
+  it.each(['folder','owner'])('rejects a stale %s receipt after ABA without publishing', async change => {
+    mockFetchMessageThreads.mockResolvedValue([thread]);
+    const pending=createDeferred<void>();
+    mockSetMessageThreadArchived.mockReturnValueOnce(pending.promise);
+    const {result,rerender}=await renderHook(({folder})=>useThreads(true,false,undefined,folder),{initialProps:{folder:'inbox' as 'inbox'|'archive'}});
+    await waitFor(()=>expect(result.current.threads).toEqual([thread]));
+    let operation!:Promise<unknown>;
+    await act(async()=>{operation=result.current.archiveThread(1)});
+    if(change==='owner'){
+      mockAuth.userId='2';mockGeneration++; await rerender({folder:'inbox'});
+      mockAuth.userId='1';mockGeneration++; await rerender({folder:'inbox'});
+    }else{ await rerender({folder:'archive'}); await rerender({folder:'inbox'}); }
+    await waitFor(()=>expect(result.current.threads).toEqual([thread]));
+    await act(async()=>{pending.resolve();expect(await operation).toBe('stale')});
+    expect(result.current.threads).toEqual([thread]);
+  });
+});
 
 describe('useThreads', () => {
   beforeEach(() => jest.clearAllMocks());

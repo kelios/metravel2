@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useLocaleRevision } from '@/i18n/useLocaleRevision'
 import { Animated, Platform } from 'react-native'
 
 import { buildTravelSectionLinks } from '@/components/travel/sectionLinks'
@@ -74,11 +75,12 @@ export function useTravelDetailsSeoViewModel(
   deferSeoOnWeb: boolean,
   loaderOwnsJsonLd = false,
 ): TravelDetailsSeoViewModel {
+  const locale = useLocaleRevision()
   const immediateValue = useMemo(
     () => Platform.OS === 'web' && deferSeoOnWeb
       ? EMPTY_WEB_SEO_VIEW_MODEL
-      : getTravelDetailsSeoViewModel(travel, slug, !loaderOwnsJsonLd),
-    [deferSeoOnWeb, loaderOwnsJsonLd, travel, slug],
+      : getTravelDetailsSeoViewModel(travel, slug, !loaderOwnsJsonLd, locale),
+    [deferSeoOnWeb, loaderOwnsJsonLd, travel, slug, locale],
   )
   const [webState, setWebState] = useState<DeferredWebSeoState | null>(null)
 
@@ -90,10 +92,10 @@ export function useTravelDetailsSeoViewModel(
         loaderOwnsJsonLd,
         slug,
         travel,
-        value: getTravelDetailsSeoViewModel(travel, slug, !loaderOwnsJsonLd),
+        value: getTravelDetailsSeoViewModel(travel, slug, !loaderOwnsJsonLd, locale),
       })
     }, 200)
-  }, [deferSeoOnWeb, loaderOwnsJsonLd, travel, slug])
+  }, [deferSeoOnWeb, loaderOwnsJsonLd, travel, slug, locale])
 
   if (Platform.OS !== 'web' || !deferSeoOnWeb) return immediateValue
   if (!webState || webState.travel !== travel || webState.slug !== slug || webState.loaderOwnsJsonLd !== loaderOwnsJsonLd) {

@@ -92,4 +92,35 @@ describe('quest publication cover', () => {
     expect(apply().status).toBe(0);
     expect(fs.existsSync(path.join(dir, 'writes.txt'))).toBe(false);
   });
+
+  it.each([
+    ['empty poi_info field', { poi_info: { is_museum: true, opening_hours: ' ' } }, 'poi_info шага 2-museum: пустые поля opening_hours'],
+    ['Python NEL-only opening_hours', { poi_info: { is_museum: true, opening_hours: '\u0085' } }, 'poi_info шага 2-museum: пустые поля opening_hours'],
+    ['Python separator-only ticket_price', { poi_info: { is_museum: true, ticket_price: '\u001c\u001d\u001e\u001f' } }, 'poi_info шага 2-museum: пустые поля ticket_price'],
+    ['too long poi_info field', { poi_info: { is_museum: true, ticket_price: 'я'.repeat(501) } }, 'poi_info шага 2-museum: длиннее 500 знаков ticket_price'],
+    ['too long Unicode poi_info field', { poi_info: { is_museum: true, ticket_price: '🙂'.repeat(501) } }, 'poi_info шага 2-museum: длиннее 500 знаков ticket_price'],
+    ['non-HTTP website', { poi_info: { is_museum: true, website: 'museum.by' } }, 'poi_info шага 2-museum: website должен быть адресом http(s)'],
+    ['HTTP URL without a valid host', { poi_info: { is_museum: true, website: 'https://example..com' } }, 'poi_info шага 2-museum: website должен быть адресом http(s)'],
+    ['malformed IPv4 website', { poi_info: { is_museum: true, website: 'http://256.0.0.1' } }, 'poi_info шага 2-museum: website должен быть адресом http(s)'],
+    ['unknown point_role', { point_role: 'bonus' }, 'point_role шага 2-museum: недопустимое значение "bonus"'],
+  ])('rejects a step with %s anywhere in the batch before city or quest creation', (_case, fields, message) => {
+    writeCover();
+    const step = { step_id: '2-museum', title: 'Музей', ...fields };
+    writeJsonFile(path.join(dir, source), [quest, { ...quest, quest_id: 'existing', steps: [step] }]);
+    const result = apply();
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(message);
+    expect(fs.existsSync(path.join(dir, 'writes.txt'))).toBe(false);
+  });
+
+  it('accepts Python-nonempty FEFF text and still rejects a later invalid role before any write', () => {
+    writeCover();
+    const valid = { step_id: '1-museum', title: 'Музей', poi_info: { is_museum: true, opening_hours: '\ufeff', ticket_price: '\ufeff' } };
+    const invalid = { step_id: '2-museum', title: 'Музей', point_role: 'bonus' };
+    writeJsonFile(path.join(dir, source), [{ ...quest, steps: [valid] }, { ...quest, quest_id: 'existing', steps: [invalid] }]);
+    const result = apply();
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('point_role шага 2-museum: недопустимое значение "bonus"');
+    expect(fs.existsSync(path.join(dir, 'writes.txt'))).toBe(false);
+  });
 });

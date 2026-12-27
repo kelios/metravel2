@@ -47,7 +47,6 @@ import { formatList } from '@/i18n/format'
 import { useTranslation } from '@/i18n/LocaleProvider'
 import type { CatalogFacet } from '@/utils/placesCatalog'
 import { usePlacesScreenHeader } from './usePlacesScreenHeader'
-import { toPlacesCatalogMapMarker } from '@/utils/placesCatalogMapMarker'
 import PlacesCountryMenu, { PlacesScopeStatus } from './PlacesCountryMenu'
 import PlacesResultsHeader from './PlacesResultsHeader'
 import PlacesSortMenu from './PlacesSortMenu'
@@ -68,9 +67,7 @@ const DepartureOriginPicker = React.lazy(() => import('@/components/listTravel/D
 const DepartureOriginSync = React.lazy(() =>
   Promise.resolve(import('@/components/listTravel/DepartureOriginPicker')).then(({ DepartureOriginSync }) => ({ default: DepartureOriginSync })))
 
-const CatalogPlacesMap = React.lazy(() =>
-  Promise.resolve(import('@/components/MapPage/TravelMap')).then(({ TravelMap }) => ({ default: TravelMap })),
-)
+const CatalogSpatialMap = React.lazy(() => import('@/components/places/CatalogSpatialMap'))
 
 export default function PlacesScreen() {
   const { t } = useTranslation()
@@ -161,17 +158,8 @@ export default function PlacesScreen() {
     departureOrigin, originPickerRequested, originSync,
     topBarHeight,
     totalCount,
-    visiblePlaces, mapView, invalidMap, viewHref,
+    visiblePlaces, mapView, invalidMap, viewHref, spatialFilters, spatialLocale,
   } = usePlacesCatalogController({ isCompact: isSingleColumn, isWide, hasMeasuredWidth, isFocused })
-  const markers = useMemo(() => {
-    if (!mapView || invalidMap || !hasResultCount) return []
-    const seen = new Set<string>()
-    return visiblePlaces.filter(({ id }) => {
-      if (seen.has(id)) return false
-      seen.add(id)
-      return true
-    }).map(toPlacesCatalogMapMarker)
-  }, [mapView, invalidMap, hasResultCount, visiblePlaces])
   const clearCategoryQueryId = 'places-category-query-clear'
   const categoryActionPrefix = 'places-category-action-'
   const categoryPanelOf = (trigger: HTMLElement) => trigger.closest<HTMLElement>('[data-testid="places-sidebar"]')
@@ -382,7 +370,7 @@ export default function PlacesScreen() {
   const loadMoreBlock = showLoadMoreFooter ? (
     <LoadMoreFooter
       styles={styles}
-      shown={mapView ? markers.length : visiblePlaces.length}
+      shown={visiblePlaces.length}
       total={totalCount}
       failed={loadMoreFailed}
       loading={placesQuery.isFetching}
@@ -912,23 +900,9 @@ export default function PlacesScreen() {
             <Link href="/map" style={{ color: colors.primaryText }}>{t('map:screens.tabs.PlacesCatalogMap.openStandard')}</Link>
             {invalidMap ? (
               <Text role="status">{t('map:screens.tabs.PlacesCatalogMap.invalid')}</Text>
-            ) : <>
-              <Text role="status" testID="places-map-count" style={styles.resultsMeta}>
-                {hasResultCount
-                  ? t('map:screens.tabs.PlacesCatalogMap.count', { shown: markers.length, total: totalCount })
-                  : t(placesQuery.isError
-                    ? 'map:screens.tabs.PlacesScreen.ne_udalos_zagruzit_mesta_b8af7ba1'
-                    : 'map:screens.tabs.PlacesScreen.zagruzhaem_a0cca9ea')}
-              </Text>
-              {markers.length ? (
-                <React.Suspense fallback={<Text role="status">{t('map:screens.tabs.PlacesScreen.zagruzhaem_a0cca9ea')}</Text>}>
-                  <CatalogPlacesMap travelData={markers} height={isCompact ? 340 : 480} compact enableClustering />
-                </React.Suspense>
-              ) : null}
-              {hasResultCount ? loadMoreBlock : placesQuery.isError ? (
-                <Button label={t('map:screens.tabs.PlacesScreen.povtorit_e910f968')} onPress={() => placesQuery.refetch()} />
-              ) : null}
-            </>}
+            ) : <React.Suspense fallback={<Text role="status">{t('map:screens.tabs.PlacesScreen.zagruzhaem_a0cca9ea')}</Text>}>
+                <CatalogSpatialMap key={JSON.stringify([spatialFilters, spatialLocale])} filters={spatialFilters} locale={spatialLocale} active={isFocused} height={isCompact ? 340 : 480} />
+              </React.Suspense>}
           </View>
         ) : <>
           {pageChrome}

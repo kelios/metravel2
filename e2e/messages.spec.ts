@@ -4,6 +4,7 @@ import type { MessageThread } from '@/api/messages';
 import {
   MOCK_MESSAGES,
   MOCK_USERS,
+  createMockThreads,
   openAuthenticatedMessages,
 } from './helpers/messages';
 
@@ -22,6 +23,7 @@ const NAME_PROBE_NAMES = [
 const NAME_PROBE_THREADS: MessageThread[] = NAME_PROBE_NAMES.map((displayName, index) => ({
   id: 20 + index,
   participants: [1, 20 + index],
+  trip_id: null,
   participant_previews: [
     { id: 20 + index, display_name: displayName, avatar_url: null, username: null, is_deleted: false },
   ],
@@ -352,6 +354,44 @@ test.describe('Messages — deterministic user flows', () => {
 
     await expect(alexey).toBeVisible();
     await expect(page.getByLabel('Поле ввода сообщения')).toBeVisible();
+  });
+
+  test('moves a direct dialog to archive and restores it using exact owner-scoped receipts', async ({ page }) => {
+    const foreign: MessageThread = {
+      ...createMockThreads()[0], id: 99, participants: [2, 3], trip_id: null,
+    };
+    const tracker = await openAuthenticatedMessages(page, '/messages', { threads: [...createMockThreads(), foreign] });
+    const dialog = page.getByLabel(THREAD_ALEXEY);
+    await expect(dialog).toBeVisible();
+    await expect(page.getByTestId('thread-item-99')).toHaveCount(0);
+    await expect.poll(() => tracker.folderReads.some(read => read.folder === 'inbox' && read.owner === '1')).toBe(true);
+    // Browser fetch (not page.request) remains inside the installed mock routes.
+    const rejected = await page.evaluate(async () => {
+      const probe = (id: number, owner: string, method: 'PUT' | 'POST' = 'PUT') =>
+        fetch('/api/message-threads/' + id + '/archive/', {
+          method, headers: { 'Content-Type': 'application/json', 'X-MeTravel-Expected-Owner': owner },
+          body: JSON.stringify({ archived: true }),
+        }).then(response => response.status);
+      return [await probe(99, '1'), await probe(10, '2'), await probe(10, '1', 'POST')];
+    });
+    expect(rejected).toEqual([404, 409, 405]);
+    expect(tracker.archiveChanges).toEqual([]);
+    await page.getByTestId('thread-archive-10').click();
+    await expect.poll(() => tracker.archiveChanges).toEqual([{ threadId: 10, archived: true, owner: '1' }]);
+    await expect(dialog).toHaveCount(0);
+    await page.getByRole('button', { name: 'Архив', exact: true }).click();
+    await expect(dialog).toBeVisible();
+    await expect.poll(() => tracker.folderReads.some(read => read.folder === 'archive' && read.owner === '1')).toBe(true);
+    await page.getByTestId('thread-archive-10').click();
+    await expect.poll(() => tracker.archiveChanges).toEqual([
+      { threadId: 10, archived: true, owner: '1' },
+      { threadId: 10, archived: false, owner: '1' },
+    ]);
+    await expect(dialog).toHaveCount(0);
+    await page.getByRole('button', { name: 'Входящие', exact: true }).click();
+    await expect(dialog).toBeVisible();
+    await expect(page.getByTestId('thread-item-99')).toHaveCount(0);
+    expect(tracker.deletedThreadIds).toEqual([]);
   });
 
   // #2264: имя собеседника делило линию с датой, счётчиком, шевроном и постоянной

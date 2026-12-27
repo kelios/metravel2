@@ -1,4 +1,13 @@
 export const messagesGenerated1 = {
+  "archive.resolving": "Checking the new conversation…",
+  "archive.inbox": "Inbox",
+  "archive.folder": "Archive",
+  "archive.moveAction": "Archive conversation with {{name}}",
+  "archive.restoreAction": "Restore conversation with {{name}}",
+  "archive.empty": "No archived conversations yet",
+  "archive.otherFolder": "Conversation is unavailable in this folder. Check the other folder.",
+  "archive.failed": "Could not update the archive. Please try again.",
+
   "components.messages.ChatView.inputLimit": "{{remaining}} of {{limit}} remaining",
   "app.tabs.messages.dlya_dostupa_k_soobscheniyam_neobhodimo_avto_df1d2208": "You must be logged in to access messages.",
   "app.tabs.messages.lichnye_soobscheniya_18511fc1": "Personal messages",

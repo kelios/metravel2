@@ -22,9 +22,9 @@ function ParamsProbe() {
   })}</Text>
 }
 
-it('keeps literal escape sequences and comma category tokens through the real Expo parser and hook', async () => {
+it('keeps literal escape sequences and safe category tokens through the real Expo parser and hook', async () => {
   const scope = {
-    q: 'Krynica %2F & 100%', categories: ['193', 'Лес, парк', '%2C', '100%'],
+    q: 'Krynica %2F & 100%', categories: ['193', 'Лес парк', '%2C', '100%'],
     country: 'by', sort: 'rating_count',
   } as const
   const params = placesCatalogViewParams(scope.q, scope.country, scope.categories, scope.sort)
@@ -39,4 +39,13 @@ it('keeps literal escape sequences and comma category tokens through the real Ex
     expect(JSON.parse(ui.getByTestId('params').props.children)).toEqual({ valid: true, view, ...scope })
     await ui.unmount()
   }
+})
+
+it('rejects literal comma category tokens even after actual Expo decoding, rather than broadening BE split',async()=>{
+  expect(placesCatalogViewParams('piwo','pl',['Лес, парк'],'rating_count')).toBeNull()
+  const href=resolveHref({pathname:'/places',params:{view:'map',category:encodeURIComponent(encodeURIComponent('Лес, парк'))}})
+  const parsed=getStateFromPath(href,{screens:{places:'places'}}).routes.at(-1)?.params
+  const ui=await render(<LocalRouteParamsContext.Provider value={parsed!}><ParamsProbe/></LocalRouteParamsContext.Provider>)
+  expect(JSON.parse(ui.getByTestId('params').props.children)).toMatchObject({valid:false,categories:['Лес, парк']})
+  await ui.unmount()
 })

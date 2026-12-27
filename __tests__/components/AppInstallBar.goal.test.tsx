@@ -21,7 +21,7 @@ const setKeyboardInset = async (inset: number) => act(() => {
 jest.mock('expo-router', () => {
   const react = jest.requireActual<typeof import('react')>('react')
   // #2907: the home first screen never shows the bar, so default to a content page.
-  const context = react.createContext({ pathname: '/travels/route', searchParams: {} })
+  const context = react.createContext({ pathname: '/places', searchParams: {} })
   return {
     __MockRouterContext: context,
     usePathname: () => react.useContext(context).pathname,
@@ -144,12 +144,39 @@ describe('AppInstallBar', () => {
   it('names the confirmed quest-compass win for the article scroll signal', async () => {
     resetAppInstallSignalForTests()
     const AppInstallBar = require('@/components/layout/AppInstallBar').default
-    const view = await render(<AppInstallBar />)
+    const view = await render(
+      <MockRouterContext.Provider value={{ pathname: '/travels/route', searchParams: {} }}>
+        <AppInstallBar inline />
+      </MockRouterContext.Provider>,
+    )
     await act(() => emitAppInstallSignal('article_scroll_50'))
     expect(view.getByText('sharedStatic:appHandoff.signal.second_travel.title')).toBeTruthy()
     expect(view.getByText('sharedStatic:appHandoff.signal.second_travel.description')).toBeTruthy()
     await fireEvent.press(view.getByTestId('app-install-bar-dismiss'))
     expect(mockedSendAnalyticsEvent).toHaveBeenCalledWith('AppInstallBar_Dismiss', { platform: 'android', signal: 'article_scroll_50' })
+  })
+
+  it.each([320, 360, 390])('releases the floating reserve on article entry at %s and remembers dismissal', async width => {
+    mockViewportWidth = width
+    const AppInstallBar = require('@/components/layout/AppInstallBar').default
+    const slots = (pathname: string) => (
+      <MockRouterContext.Provider value={{ pathname, searchParams: {} }}>
+        <AppInstallBar />
+        <AppInstallBar inline />
+      </MockRouterContext.Provider>
+    )
+    const view = await render(slots('/places'))
+    expect(getBottomChromeReserve()).toBeGreaterThan(0)
+    await view.rerender(slots('/travels/rodniki-belarusi'))
+    const bar = view.getByTestId('app-install-bar')
+    expect(StyleSheet.flatten(bar.props.style).position).not.toBe('fixed')
+    expect(StyleSheet.flatten(bar.props.style).bottom).toBeUndefined()
+    expect(getBottomChromeReserve()).toBe(0)
+    await fireEvent.press(view.getByTestId('app-install-bar-dismiss'))
+    expect(markAppInstallHintDismissed).toHaveBeenCalledTimes(1)
+    await view.rerender(slots('/en/travels/route'))
+    expect(view.queryByTestId('app-install-bar')).toBeNull()
+    expect(getBottomChromeReserve()).toBe(0)
   })
 
   it('stacks above existing consent and releases its measured reserve on dismissal', async () => {

@@ -4,7 +4,9 @@ import TravelDetailsContainer from './TravelDetailsContainer'
 import { TravelLoaderDataContext, type TravelLoaderPayload } from './travelLoaderData'
 import { getTravelDetailsSeoMetadata } from './hooks/travelDetailsContainerViewModel'
 import { jsonLdScript } from '@/components/seo/jsonLdScript'
-import { buildTravelArticleStructuredData, buildTravelBreadcrumbStructuredData } from '@/utils/travelArticleJsonLd'
+import { useLocaleRevision } from '@/i18n/useLocaleRevision'
+import { createTravelBreadcrumbJsonLd } from '@/utils/travelSeo'
+import { buildTravelArticleStructuredData } from '@/utils/travelArticleJsonLd'
 import { DEFAULT_LOCALE } from '@/i18n/config'
 
 function TravelArticleJsonLd({ payload }: { payload: NonNullable<TravelLoaderPayload> }) {
@@ -19,7 +21,7 @@ function TravelArticleJsonLd({ payload }: { payload: NonNullable<TravelLoaderPay
     language: DEFAULT_LOCALE,
     authorSameAs: payload.authorSameAs,
   })
-  const breadcrumb = buildTravelBreadcrumbStructuredData({ headline: payload.travel.name, canonical: seo.canonicalUrl })
+  const breadcrumb = createTravelBreadcrumbJsonLd(payload.travel, seo.canonicalUrl, useLocaleRevision())
   const structuredData = { '@context': 'https://schema.org', '@graph': [article, breadcrumb, faq].filter(Boolean) }
   return jsonLdScript(structuredData, { marker: 'travel-article' })
 }
@@ -40,7 +42,7 @@ export default function TravelLoaderScreen() {
     }
   }, [loaded])
   // Keep the server's JSON-LD script available to crawlers while a tap first
-  // hydrates the article. Only a new loader payload changes the metadata.
+  // hydrates the article. The breadcrumb also follows interface locale changes.
   const structuredData = useMemo(() => payload?.travel ? (
     <React.Suspense fallback={null}>
       <TravelArticleJsonLd payload={payload} />

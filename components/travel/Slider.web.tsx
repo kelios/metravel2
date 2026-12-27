@@ -237,6 +237,7 @@ const SliderWebComponent = (props: SliderProps, ref: React.Ref<SliderRef>) => {
     onFirstImageLoad,
     mobileHeightPercent = MOBILE_HEIGHT_PERCENT,
     onImagePress,
+    desktopPhotoLabel,
     onInteractionStart,
     firstImagePreloaded,
     firstImageSrc,
@@ -368,7 +369,9 @@ const SliderWebComponent = (props: SliderProps, ref: React.Ref<SliderRef>) => {
     setManualAnnouncement(caption ? `${position}. ${caption}` : position)
   }, [images, imagesLen, indexRef, scrollTo])
 
+  const desktopPhotoAction = Boolean(desktopPhotoLabel && onImagePress)
   useSliderPointerDrag({
+    desktopPhotoAction,
     viewportRef,
     wrapperRef,
     imagesLen,
@@ -465,7 +468,7 @@ const SliderWebComponent = (props: SliderProps, ref: React.Ref<SliderRef>) => {
         ref={wrapperRef}
         testID="slider-wrapper"
         {...dataSetSliderId}
-        {...({ tabIndex: 0 } as any)}
+        tabIndex={desktopPhotoAction ? -1 : 0}
         onLayout={onLayout}
         style={[
           styles.wrapper,
@@ -479,10 +482,13 @@ const SliderWebComponent = (props: SliderProps, ref: React.Ref<SliderRef>) => {
           <View
             ref={viewportRef}
             testID="slider-scroll"
-            accessibilityLabel={i18nT('travel:components.travel.Slider.galereya_izobrazheniy_7c82db75')}
-            {...({ role: 'group', 'aria-roledescription': 'carousel' } as any)}
+            accessibilityLabel={desktopPhotoLabel ?? i18nT('travel:components.travel.Slider.galereya_izobrazheniy_7c82db75')}
+            {...(desktopPhotoAction
+              ? { role: 'button' as const, tabIndex: 0 as const }
+              : { role: 'group' as const, 'aria-roledescription': 'carousel' })}
             {...dataSetSliderId}
-            style={[styles.carouselViewport, { height: containerHeight }, viewportTouchAction]}
+            style={[styles.carouselViewport, { height: containerHeight }, viewportTouchAction,
+              desktopPhotoAction && webStyle({ cursor: 'zoom-in', outlineOffset: -3 })]}
           >
             <View
               ref={trackRef}

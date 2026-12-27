@@ -1,11 +1,14 @@
 import {
     fetchMessageThreads,
+    canArchiveMessageThread,
+    setMessageThreadArchived,
     fetchMessages,
     fetchMessageChanges,
     fetchAvailableUsers,
     fetchThreadByUser,
     sendMessage,
     deleteMessage,
+    deleteThread,
     markThreadRead,
     fetchUnreadCount,
     getMessagingUserDisplayName,
@@ -110,6 +113,63 @@ describe('Messages API', () => {
 
             await expect(fetchMessageThreads()).rejects.toMatchObject({ status: 404 });
         });
+    });
+
+    describe('personal archive transport', () => {
+        it('lists only the explicit owner folder, and preserves legacy list', async () => {
+            mockedFetch.mockResolvedValueOnce(mockResponse([]));
+            await fetchMessageThreads(undefined, jest.fn(), '104', 'archive');
+            expect(mockedFetch).toHaveBeenCalledWith(expect.stringContaining('/message-threads/?folder=archive'),
+                expect.objectContaining({headers:expect.objectContaining({'X-MeTravel-Expected-Owner':'104'})}),expect.any(Number),{retry:false});
+            await expect(fetchMessageThreads(undefined, undefined, undefined, 'inbox')).rejects.toMatchObject({name:'AbortError'});
+            expect(mockedFetch).toHaveBeenCalledTimes(1);
+        });
+        it.each([true,false])('requires exact receipt %s', async archived => {
+            mockedFetch.mockResolvedValueOnce(mockResponse({archived}));
+            await setMessageThreadArchived(7, archived, jest.fn(), '104');
+            expect(mockedFetch).toHaveBeenCalledWith(expect.stringContaining('/message-threads/7/archive/'),
+                expect.objectContaining({method:'PUT',body:JSON.stringify({archived}),headers:expect.objectContaining({'X-MeTravel-Expected-Owner':'104'})}),
+                expect.any(Number),{retry:false});
+            mockedFetch.mockResolvedValueOnce(mockResponse({archived:!archived}));
+            await expect(setMessageThreadArchived(7, archived, jest.fn(), '104')).rejects.toThrow('Invalid archive receipt');
+        });
+        it('uses membership only before dispatch, immutable receipt guard after network completion', async () => {
+            let inFolder=true;
+            const dispatch=jest.fn(()=>{if(!inFolder) throw Error('moved')});
+            const receipt=jest.fn();
+            mockedFetch.mockImplementationOnce(async()=>{
+                inFolder=false; // another folder read observes the committed move
+                return mockResponse({archived:true});
+            });
+            await expect(setMessageThreadArchived(7,true,dispatch,'104',receipt)).resolves.toBeUndefined();
+            expect(dispatch).toHaveBeenCalled(); expect(receipt).toHaveBeenCalled();
+            expect(mockedFetch).toHaveBeenCalledTimes(1);
+        });
+        it('never retries a refused owner or sends an invalid id', async () => {
+            mockedFetch.mockResolvedValueOnce(mockResponse({code:'session_owner_mismatch'},409));
+            await expect(setMessageThreadArchived(7,true,jest.fn(),'104')).rejects.toMatchObject({status:409});
+            await expect(setMessageThreadArchived(-1,true,jest.fn(),'104')).rejects.toMatchObject({name:'AbortError'});
+            expect(mockedFetch).toHaveBeenCalledTimes(1);
+        });
+        it('only admits positive direct IDs with explicit null trip_id', () => {
+            const row = {id: 7, participants:[104,2],created_at:null,last_message_created_at:null,unread_count:0};
+            expect(canArchiveMessageThread({...row,trip_id:null})).toBe(true);
+            expect(canArchiveMessageThread(row)).toBe(false);
+            expect(canArchiveMessageThread({...row,trip_id:1})).toBe(false);
+            expect(canArchiveMessageThread({...row,id:0,trip_id:null})).toBe(false);
+        });
+    });
+
+    it('optional screen dispatch guard prevents legacy send/delete network dispatch without adding owner claims',async()=>{
+        const stale=()=>{throw Object.assign(new Error('stale'),{name:'AbortError'})};
+        await expect(sendMessage({participants:[2],text:'x'},stale)).rejects.toMatchObject({name:'AbortError'});
+        await expect(deleteThread(7,stale)).rejects.toMatchObject({name:'AbortError'});
+        expect(mockedFetch).not.toHaveBeenCalled();
+        mockedFetch.mockResolvedValueOnce(mockResponse({participants:[2],text:'x'}));
+        await sendMessage({participants:[2],text:'x'},jest.fn());
+        expect(mockedFetch).toHaveBeenCalledWith(expect.stringContaining('/messages/'),
+            expect.objectContaining({method:'POST'}),expect.any(Number),{retry:false});
+        expect((mockedFetch.mock.calls[0][1]?.headers as Record<string,string>)['X-MeTravel-Expected-Owner']).toBeUndefined();
     });
 
     describe('fetchMessageChanges', () => {

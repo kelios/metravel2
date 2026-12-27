@@ -1,8 +1,7 @@
-import React, { useEffect, useState, useSyncExternalStore } from 'react'
+import React, { useEffect, useState } from 'react'
 
 import { safeLazy } from '@/components/layout/safeLazy'
-import { getPhoneStorePlatform } from '@/utils/appInstallHint'
-import { getAppInstallSignal, subscribeAppInstallSignal } from '@/utils/appInstallSignal'
+import { DeferredAppInstallBar } from './DeferredAppInstallBar.web'
 
 // The chrome mounted on the first render shares one async chunk (rootFirstChromeModules.ts).
 const loadFirstChrome = () => Promise.resolve(import('@/components/layout/rootFirstChromeModules'))
@@ -31,10 +30,6 @@ const NewVersionPromptLazy = safeLazy(
   () => loadIdleChrome().then((m) => ({ default: m.NewVersionPrompt })),
   'NewVersionPrompt'
 )
-const AppInstallBarLazy = safeLazy(
-  () => import('@/components/layout/AppInstallBar'),
-  'AppInstallBar'
-)
 
 interface RootWebDeferredChromeProps {
   isMobile: boolean
@@ -56,7 +51,6 @@ export default function RootWebDeferredChrome({
   const [showRuntimeEffects, setShowRuntimeEffects] = useState(true)
   const [showConsentBanner, setShowConsentBanner] = useState(false)
   const [showIdleChrome, setShowIdleChrome] = useState(false)
-  const appInstallSignal = useSyncExternalStore(subscribeAppInstallSignal, getAppInstallSignal, () => null)
 
   useEffect(() => {
     setShowRuntimeEffects(true)
@@ -143,18 +137,6 @@ export default function RootWebDeferredChrome({
     }
   }, [isTravelPerformanceRoute])
 
-  // Чанк подсказки про приложение подтягиваем только там, где она в принципе
-  // может показаться: iPhone или Android-телефон в мобильном вьюпорте и уже
-  // после idle — тот же детект, что у самой плашки (`getPhoneStorePlatform`).
-  // Остальные посетители его вообще не скачивают. #2907: и телефону чанк нужен
-  // только после сигнала намерения (квест, офлайн, второй маршрут, 50 % статьи).
-  const showAppInstallBar =
-    isMobile &&
-    showIdleChrome &&
-    appInstallSignal !== null &&
-    typeof navigator !== 'undefined' &&
-    getPhoneStorePlatform(navigator.userAgent) !== null
-
   return (
     <>
       {showNetworkStatusChrome && (
@@ -187,11 +169,7 @@ export default function RootWebDeferredChrome({
         </React.Suspense>
       )}
 
-      {showAppInstallBar && (
-        <React.Suspense fallback={null}>
-          <AppInstallBarLazy />
-        </React.Suspense>
-      )}
+      {showIdleChrome && isMobile && !isTravelPerformanceRoute && <DeferredAppInstallBar />}
 
       {showFooter && showFooterChrome && (
         <React.Suspense fallback={null}>

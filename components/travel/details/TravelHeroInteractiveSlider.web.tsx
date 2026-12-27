@@ -155,6 +155,7 @@ export default function TravelHeroInteractiveSlider({
         onFirstImageLoad={onFirstImageLoad}
         firstImagePreloaded={firstImagePreloaded}
         firstImageSrc={firstImageSrc}
+        desktopPhotoLabel={isMobile ? undefined : t('travel:components.travel.FullscreenGallery.prosmotr_fotografiy_vo_ves_ekran_63f790d9')}
         onImagePress={onImagePress}
         onIndexChanged={onSlideChanged}
         showCaption={false}
@@ -177,8 +178,11 @@ export default function TravelHeroInteractiveSlider({
       </div>}
     </View>
     {gridOpen && <Suspense fallback={null}><PhotoIndexGrid images={galleryImages} currentIndex={currentIndex}
-      onClose={()=>setGridOpen(false)} onSelect={index=>{selectFrame(index,true);setGridOpen(false)}}/></Suspense>}
-    {/* Паритет с устройством: fullscreen-просмотр по тапу на фото (mobile web). */}
+      onClose={()=>setGridOpen(false)} onSelect={index=>{
+        selectFrame(index,true);
+        setGridOpen(false);
+        if (!isMobile) onImagePress(index);
+      }}/></Suspense>}
     <FullscreenGallery
       visible={fullscreenVisible}
       photoLinks={fullscreenRows.map(row=>row.link)}

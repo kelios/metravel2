@@ -4,10 +4,11 @@
  * «Повторить» вместо неактивного пикера (#2150).
  */
 
-import { render, fireEvent, waitFor } from '@testing-library/react-native'
+import { act, render, fireEvent, waitFor } from '@testing-library/react-native'
 
+import AsyncStorage from '@react-native-async-storage/async-storage'
 import QuestReviewSection from '@/components/quests/QuestReviewSection'
-import { useAuthStore } from '@/stores/authStore'
+import { resetAuthStoreForTests, useAuthStore } from '@/stores/authStore'
 import { useQuestReviewUploadStore } from '@/stores/questReviewUploadStore'
 
 const mockSubmit = jest.fn()
@@ -18,11 +19,13 @@ const mockLaunchLibrary = jest.fn()
 jest.mock('@/hooks/useQuestReview', () => {
   const React = require('react')
   return {
-    useQuestReview: () => {
+    useQuestReview: ({ questId }: { questId: number }) => {
       // Заглушка ведёт себя как настоящий хук: `submittedReview` появляется
       // только после подтверждённого сохранения — до него нет `id`, по которому
       // адресуется загрузка фото.
-      const [submitted, setSubmitted] = React.useState<{ id: number } | null>(null)
+      type MockInput = { rating: number; liked: string; disliked: string }
+      type MockRecord = MockInput & { id: number; user: number; quest: number }
+      const [submitted, setSubmitted] = React.useState<MockRecord | null>(null)
       return {
         review: null,
         submittedReview: submitted,
@@ -31,9 +34,13 @@ jest.mock('@/hooks/useQuestReview', () => {
         isSubmitting: false,
         isSubmitted: !!submitted,
         hasError: false,
-        submit: (input: unknown) => {
+        submit: (input: MockInput, prepare: (input: MockInput) => ((record: MockRecord) => void) | null) => {
+          const confirm = prepare(input)
+          if (!confirm) return
           mockSubmit(input)
-          setSubmitted({ id: 77 })
+          const record = { id: 77, user: Number(require('@/stores/authStore').useAuthStore.getState().userId), quest: questId, ...input }
+          confirm(record)
+          setSubmitted(record)
         },
       }
     },
@@ -88,7 +95,8 @@ const rate = async (view: Awaited<ReturnType<typeof render>>) => {
 }
 
 describe('QuestReviewSection photos', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    await AsyncStorage.clear()
     jest.clearAllMocks()
     useAuthStore.setState({ isAuthenticated: true, authReady: true, userId: '77' })
     useQuestReviewUploadStore.setState({ queues: {} })
@@ -184,4 +192,29 @@ describe('QuestReviewSection photos', () => {
     expect(view.queryByTestId('quest-review-section-photo-upload-failed-hint')).toBeNull()
     expect(view.getByTestId('quest-review-section-photo-moderation')).toBeTruthy()
   })
+  it.each(['owner', 'quest'])('retires unsubmitted selected and pending picker photos on %s transition', async kind => {
+    let finish!: (value: { canceled: false; assets: { uri: string; fileName: string; mimeType: string }[] }) => void
+    mockLaunchLibrary.mockResolvedValueOnce({ canceled: false, assets: [{ uri: 'file:///a.jpg', fileName: 'a.jpg', mimeType: 'image/jpeg' }] })
+      .mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+    const view = await render(<QuestReviewSection questId="quest-a" questNumericId={5} />)
+    await waitFor(() => expect(view.getByTestId('quest-review-section-photos-add')).toBeEnabled())
+    await fireEvent.press(view.getByTestId('quest-review-section-photos-add'))
+    await waitFor(() => expect(view.getByTestId('quest-review-section-photos-counter')).toHaveTextContent('Выбрано 1 из 3'))
+    const pendingPick = fireEvent.press(view.getByTestId('quest-review-section-photos-add'))
+    await waitFor(() => expect(finish).toBeDefined())
+    if (kind === 'owner') await act(() => {
+      resetAuthStoreForTests()
+      useAuthStore.setState({ isAuthenticated: true, authReady: true, userId: '78' })
+    })
+    await view.rerender(<QuestReviewSection questId={kind === 'quest' ? 'quest-b' : 'quest-a'} questNumericId={kind === 'quest' ? 6 : 5} />)
+    await waitFor(() => expect(view.getByTestId('quest-review-section-photos-counter')).toHaveTextContent('Выбрано 0 из 3'))
+    await act(() => finish({ canceled: false, assets: [{ uri: 'file:///late-a.jpg', fileName: 'late-a.jpg', mimeType: 'image/jpeg' }] }))
+    await pendingPick
+    await waitFor(() => expect(view.getByTestId('quest-review-section-photos-counter')).toHaveTextContent('Выбрано 0 из 3'))
+    await rate(view)
+    await fireEvent.press(view.getByTestId('quest-review-section-submit'))
+    await waitFor(() => expect(view.getByText('Спасибо за отзыв!')).toBeTruthy())
+    expect(mockUploadPhoto).not.toHaveBeenCalled()
+  })
+
 })

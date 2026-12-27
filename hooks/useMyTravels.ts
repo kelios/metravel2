@@ -35,6 +35,8 @@ interface UseMyTravelsArgs {
    * экземпляр не считает, она принадлежит общему списку автора.
    */
   publicationStatus?: readonly string[];
+  query?: string;
+  sort?: 'updated_desc';
   probeDraftsCount?: boolean;
   /**
    * Общее число маршрутов автора. `null` — счётчик потерян сбоем запроса: это
@@ -50,6 +52,7 @@ export interface TravelPublicationCounts {
 
 export interface UseMyTravelsResult {
   myTravels: Travel[];
+  lastPageItems?: Travel[];
   engagementSummary: TravelEngagementStats | null;
   /**
    * Сколько у автора опубликованных и черновиков ВСЕГО, а не в загруженных
@@ -73,7 +76,7 @@ export interface UseMyTravelsResult {
   /** Ошибка догрузки при сохранённых карточках; принадлежит текущей области. */
   nextPageError: string | null;
   retryNextPage: () => Promise<void>;
-  load: () => Promise<void>;
+  load: (options?: { afterDelete?: boolean }) => Promise<void>;
   loadMore: () => Promise<void>;
   /** true — маршрут удалён (или его уже не было на сервере). false — отмена или сбой. */
   remove: (travelId: number) => Promise<boolean>;
@@ -261,21 +264,25 @@ const authorTotal = (pages: AuthorTravelsPage[]) => {
     : Math.max(visibleCount, servedAuthorTotal(pages) - hiddenCount);
 };
 
-export function useMyTravels({ userId, perPage, includeDrafts = false, publicationStatus, probeDraftsCount = true, onTotalChange }: UseMyTravelsArgs): UseMyTravelsResult {
+export function useMyTravels({
+  userId, perPage, includeDrafts = false, publicationStatus, query: search,
+  sort, probeDraftsCount = true, onTotalChange,
+}: UseMyTravelsArgs): UseMyTravelsResult {
   const queryClient = useQueryClient();
   const owner = useQueryOwner();
   const transitionRevision = useSyncExternalStore(subscribeAuthTransition, getAuthTransitionRevision, () => 0);
   const sessionMark = useSyncExternalStore(subscribeSessionWriteMark, getSessionWriteMark, () => 0);
   const targetUser = userId?.trim() || null;
   const viewerReady = !isAuthTransitionBlocked() && (!includeDrafts || Boolean(owner));
+  const isSelection = Boolean(search?.trim() || sort);
   const publicationStatusKey = JSON.stringify([...new Set(publicationStatus ?? [])].sort());
   const publicationFilter = useMemo<readonly string[] | undefined>(() => {
     const statuses = JSON.parse(publicationStatusKey) as string[];
     return statuses.length ? statuses : undefined;
   }, [publicationStatusKey]);
   const queryKey = useMemo(() => queryKeys.authorTravels(owner, targetUser, {
-    perPage, includeDrafts, publicationStatus: publicationFilter,
-  }), [owner, targetUser, perPage, includeDrafts, publicationFilter]);
+    perPage, includeDrafts, publicationStatus: publicationFilter, query: search, sort,
+  }), [owner, targetUser, perPage, includeDrafts, publicationFilter, search, sort]);
   const scope = useMemo(() => JSON.stringify(queryKey), [queryKey]);
   const currentScopeRef = useRef(scope);
   const mountedRef = useRef(false);
@@ -318,8 +325,10 @@ export function useMyTravels({ userId, perPage, includeDrafts = false, publicati
         fetchMyTravels({
           user_id: targetUser!, page: pageParam, perPage, includeDrafts,
           publicationStatus: publicationFilter, throwOnError: true, signal, beforeFetch,
+          ...(search ? { query: search } : {}),
+          ...(sort ? { sort } : {}),
         }),
-        pageParam === 1 && includeDrafts && !publicationFilter && probeDraftsCount
+        pageParam === 1 && includeDrafts && !publicationFilter && !isSelection && probeDraftsCount
           ? fetchDraftTravelsCount(targetUser!, signal, beforeFetch)
           : Promise.resolve<DraftsCountProbe | null>(null),
       ]);
@@ -331,6 +340,7 @@ export function useMyTravels({ userId, perPage, includeDrafts = false, publicati
       hasNextAuthorPage(pages) ? lastPageParam + 1 : undefined,
     retry: false,
     staleTime: 5 * 60 * 1000,
+    ...(isSelection ? { gcTime: 0 } : {}),
     refetchOnMount: false,
     refetchOnWindowFocus: false,
   });
@@ -374,7 +384,7 @@ export function useMyTravels({ userId, perPage, includeDrafts = false, publicati
   const engagementSummary = !hasHiddenRows
     ? pages?.find((page) => page.engagementSummary)?.engagementSummary ?? null
     : null;
-  const ownsBreakdown = includeDrafts && !publicationFilter;
+  const ownsBreakdown = includeDrafts && !publicationFilter && !isSelection;
   const publicationCounts = ownsBreakdown && total != null
     ? hasHiddenRows
       ? myTravels.reduce<TravelPublicationCounts>((counts, travel) => {
@@ -390,12 +400,13 @@ export function useMyTravels({ userId, perPage, includeDrafts = false, publicati
   // Its success clears Query.error, but the user's recovery action must survive.
   const stoppedPage = paginationStopped.get(scope);
   const currentPageFailure = query.hasNextPage && stoppedPage?.query === currentQuery ? stoppedPage : null;
+  const pagePaused = isSelection && query.fetchStatus === 'paused';
   const nextPageError = targetUser && activated && viewerReady && hasVisibleRows && !error && query.hasNextPage
-    ? currentPageFailure
+    ? pagePaused ? i18nT('errorsStatic:api.client.offline') : currentPageFailure
       ? getLoadErrorMessage(currentPageFailure.error)
       : query.isFetchNextPageError ? getLoadErrorMessage(query.error) : null
     : null;
-  const hasMore = Boolean(usableData && !error && !currentPageFailure && !query.isFetchNextPageError && query.hasNextPage);
+  const hasMore = Boolean(usableData && !error && !nextPageError && !currentPageFailure && !query.isFetchNextPageError && query.hasNextPage);
   const isLoading = Boolean(targetUser && !error && (!viewerReady || !activated || query.isPending ||
     (!hasVisibleRows && hasMore) || (refreshing !== null && refreshing.scope === scope && refreshing.query === currentQuery && operationScope.acceptsOperation(refreshing))));
 
@@ -424,23 +435,29 @@ export function useMyTravels({ userId, perPage, includeDrafts = false, publicati
     operationScope.acceptsOperation(token, latestOnly) && isCurrentScope(token.query), [operationScope, isCurrentScope]);
 
   const refetch = query.refetch;
-  const load = useCallback((): Promise<void> => {
+  const load = useCallback((options?: { afterDelete?: boolean }): Promise<void> => {
     if (!targetUser) return Promise.resolve();
     if (!viewerReady || isAuthTransitionBlocked()) {
       // Remember the user's request, but never start a private guest query.
       if (owner || !includeDrafts) setActivation(current => ({ owner,
-        scopes: new Set([...(current.owner === owner ? current.scopes : []), scope]) }));
+        scopes: new Set([...(!isSelection && current.owner === owner ? current.scopes : []), scope]) }));
       if (needsAuthIdentityProof() && !isAuthPublicationInProgress()) return useAuthStore.getState().checkAuthentication();
       return Promise.resolve();
     }
     const originQuery = queryClient.getQueryCache().find({ queryKey, exact: true });
     const snapshot = operationScope.capture(scope, originQuery);
     if (!originQuery || !snapshot || !acceptsSnapshot(snapshot)) return Promise.resolve();
-    if (loadInFlightRef.current && acceptsOperation(loadInFlightRef.current.token)) return loadInFlightRef.current.promise;
+    if (loadInFlightRef.current && acceptsOperation(loadInFlightRef.current.token)) {
+      if (!options?.afterDelete) return loadInFlightRef.current.promise;
+      // A GET started before the acknowledgement may still contain the deleted
+      // row. Retire its token before the new refresh cancels the transport.
+      operationScope.finish(loadInFlightRef.current.token);
+    }
     const token = operationScope.begin('refresh', snapshot);
     if (!token) return Promise.resolve();
     setRefreshing(token);
-    setPaginationStopped((current) => new Map([...current].filter(([key]) => key !== scope)));
+    // A discarded search Query owns all its pages. Do not retain it through the retry map.
+    setPaginationStopped((current) => isSelection ? new Map() : new Map([...current].filter(([key]) => key !== scope)));
     const promise: Promise<void> = Promise.resolve().then(async () => {
       try {
         if (!acceptsOperation(token)) return;
@@ -454,7 +471,7 @@ export function useMyTravels({ userId, perPage, includeDrafts = false, publicati
         originQuery.invalidate();
         setActivation((current) => ({
           owner,
-          scopes: new Set([...(current.owner === owner ? current.scopes : []), scope]),
+          scopes: new Set([...(!isSelection && current.owner === owner ? current.scopes : []), scope]),
         }));
         if (!acceptsOperation(token)) return;
         const pending = refetch({ cancelRefetch: false });
@@ -473,7 +490,7 @@ export function useMyTravels({ userId, perPage, includeDrafts = false, publicati
     });
     loadInFlightRef.current = { token, promise };
     return promise;
-  }, [targetUser, scope, queryClient, queryKey, operationScope, acceptsSnapshot, acceptsOperation, owner, refetch, viewerReady, includeDrafts]);
+  }, [targetUser, scope, queryClient, queryKey, operationScope, acceptsSnapshot, acceptsOperation, owner, refetch, viewerReady, includeDrafts, isSelection]);
 
   const fetchNextPage = query.fetchNextPage;
   const requestNextPage = useCallback(async (retry: boolean) => {
@@ -535,7 +552,7 @@ export function useMyTravels({ userId, perPage, includeDrafts = false, publicati
           text1: i18nT('shared:hooks.useMyTravels.marshrut_udalen_d9a3c536'),
           text2: i18nT('shared:hooks.useMyTravels.profil_obnovlen_b45689b2'),
         });
-        await load();
+        await load({ afterDelete: true });
       }
       return sessionScope.isCurrent() && acceptsOperation(token);
     } catch (deleteError) {
@@ -554,7 +571,7 @@ export function useMyTravels({ userId, perPage, includeDrafts = false, publicati
             void queryClient.invalidateQueries({ queryKey: queryKeys.userProfile(owner), exact: true });
           }
           void showToastMessage({ type: 'info', text1: copy.title, text2: copy.description });
-          await load();
+          await load({ afterDelete: true });
         } else {
           // No durable optimistic cache write to undo: a later authoritative
           // GET remains intact, including a confirmed disappearance.
@@ -570,7 +587,7 @@ export function useMyTravels({ userId, perPage, includeDrafts = false, publicati
   }, [queryClient, queryKey, targetUser, operationScope, acceptsSnapshot, acceptsOperation, scope, load, owner]);
 
   return {
-    myTravels, engagementSummary, publicationCounts, publicationCountsUnavailable,
+    myTravels, lastPageItems: pages?.at(-1)?.items, engagementSummary, publicationCounts, publicationCountsUnavailable,
     isLoading, isLoadingMore: viewerReady && query.isFetchingNextPage,
     removingTravelId,
     hasMore, error, nextPageError, retryNextPage, load, loadMore, remove,

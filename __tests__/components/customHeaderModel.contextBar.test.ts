@@ -78,8 +78,10 @@ describe('shouldShowHeaderContextBar (web)', () => {
       expect(shouldShowHeaderContextBar('/userpoints', false)).toBe(true);
     });
 
-    it('keeps the context bar hidden on travel detail (own nav)', () => {
-      expect(shouldShowHeaderContextBar('/travels/some-slug', false)).toBe(false);
+    it('keeps article Back/sections on phone, Back on compact and owned nav on wide', () => {
+      expect(shouldShowHeaderContextBar('/travels/some-slug', true, false, true)).toBe(true);
+      expect(shouldShowHeaderContextBar('/travels/some-slug', true, false, false)).toBe(true);
+      expect(shouldShowHeaderContextBar('/travels/some-slug', false, false, false)).toBe(false);
     });
 
     it.each(['/travel/new', '/travel/42'])(

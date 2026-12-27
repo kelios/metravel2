@@ -11,7 +11,7 @@
 // ОДИН экземпляр и отдаёт его кнопке, пункту, статусу фото и окну; окно
 // рендерится один раз.
 
-import { memo, useCallback, useMemo, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Pressable, ScrollView, StyleSheet, Text } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 
@@ -26,6 +26,7 @@ import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { trackQuestReviewPromptClick } from '@/utils/questReviewAnalytics'
 import { translate as i18nT } from '@/i18n'
 import { formatInteger } from '@/i18n/format'
+import { questReviewDraftStorage, validQuestReviewTarget } from '@/utils/questReviewDraftStorage'
 
 type InviteArgs = {
   /** Строковый quest_id (слаг) — он же уходит в аналитику. */
@@ -47,6 +48,11 @@ export type QuestReviewInvite = {
    */
   canInvite: boolean
   open: () => void
+  /** Distinct local read-only recovery, never a submission invitation. */
+  canReopenDraft: boolean
+  reopenDraft: () => void
+  draftOnly: boolean
+  draftViewVersion: number
   /** Незавершённая загрузка фото отзыва (#2150); `null` — показывать нечего. */
   photoStatus: { label: string; isActive: boolean } | null
   reopen: () => void
@@ -58,7 +64,7 @@ export type QuestReviewInvite = {
 
 export function useQuestReviewInvite({ questId, questNumericId, cityId, enabled }: InviteArgs): QuestReviewInvite {
   const owner = useQueryOwner()
-  const activation = useCommittedSettingsOwnerScope(owner, JSON.stringify(['questReviewInvite', questNumericId, questId]))
+  const activation = useCommittedSettingsOwnerScope(owner, JSON.stringify(['questReviewInvite', questNumericId, questId, enabled]))
   const [visibleLease, setVisibleLease] = useState<typeof activation | null>(null)
   const visible = visibleLease === activation
   // Форма живёт отдельно от входа: после отправки отзыв появляется в кэше, и
@@ -66,6 +72,11 @@ export function useQuestReviewInvite({ questId, questNumericId, cityId, enabled 
   // отзыв» и с загрузкой прикреплённых фото (она стартует уже ПОСЛЕ сохранения).
   const [openedLease, setOpenedLease] = useState<typeof activation | null>(null)
   const opened = openedLease === activation
+  const [draftOnlyLease, setDraftOnlyLease] = useState<typeof activation | null>(null)
+  const draftOnly = draftOnlyLease === activation
+  const [draftViewVersion, setDraftViewVersion] = useState(0)
+  const reopenGeneration = useRef(0)
+  const [presence, setPresence] = useState<{ lease: typeof activation; revision: string } | null>(null)
   const active = enabled && !!questNumericId && !!activation.getScope()
 
   // Тот же ключ react-query, что и у формы: повторного запроса не будет.
@@ -78,18 +89,27 @@ export function useQuestReviewInvite({ questId, questNumericId, cityId, enabled 
 
   const open = useCallback(() => {
     if (!active || !activation.getScope()) return
+    reopenGeneration.current++
+    setDraftOnlyLease(null)
     trackQuestReviewPromptClick({ questId, cityId, source: 'quest_page' })
     setOpenedLease(activation)
     setVisibleLease(activation)
   }, [active, activation, cityId, questId])
 
-  const close = useCallback(() => setVisibleLease(previous => previous === activation ? null : previous), [activation])
+  const close = useCallback(() => {
+    if (!activation.getScope()) return
+    reopenGeneration.current++
+    setPresence(null)
+    setVisibleLease(previous => previous === activation ? null : previous)
+  }, [activation])
 
   // Окно закрыли посреди загрузки фото (#2150): отзыв уже есть, входа больше
   // нет, а очередь продолжается — статус возвращает в окно.
   const photoUpload = useQuestReviewPhotoUpload(review?.id)
   const reopen = useCallback(() => {
     if (!active || !activation.getScope()) return
+    reopenGeneration.current++
+    setDraftOnlyLease(null)
     setOpenedLease(activation)
     setVisibleLease(activation)
   }, [active, activation])
@@ -97,6 +117,39 @@ export function useQuestReviewInvite({ questId, questNumericId, cityId, enabled 
   const showPhotoStatus =
     active && !!review && !visible && photoUpload.total > 0 && photoUpload.uploaded < photoUpload.total
   const canInvite = active && !isLoading && !hasLoadError && !review
+  // Read only the durable owner+quest envelope on entry and every close.
+  // Do not keep text in this header or infer a draft from a previous lease.
+  useEffect(() => {
+    setPresence(null)
+    const scope = activation.getScope()
+    if (!active || visible || !scope || !validQuestReviewTarget(questNumericId)) return
+    let retired = false
+    const current = () => !retired && scope.isCurrent()
+    void questReviewDraftStorage.read({ owner: scope.owner, current }, questNumericId).then(({ draft }) => {
+      if (!current()) return
+      if (draft && (draft.rating > 0 || draft.liked || draft.disliked)) setPresence({ lease: activation, revision: draft.revision })
+    }, () => {})
+    return () => { retired = true }
+  }, [active, activation, visible, questNumericId])
+  const canReopenDraft = active && !visible && !canInvite && presence?.lease === activation
+  const reopenDraft = useCallback(() => {
+    const scope = activation.getScope()
+    if (!canReopenDraft || !scope || !presence || presence.lease !== activation || !validQuestReviewTarget(questNumericId)) return
+    // Revalidate at click: another tab may have removed or replaced the draft
+    // since the durable-presence snapshot. Only the exact current revision can
+    // open this read-only recovery; old owner/quest leases cannot publish.
+    const generation = ++reopenGeneration.current
+    const current = () => scope.isCurrent() && reopenGeneration.current === generation
+    void questReviewDraftStorage.read({ owner: scope.owner, current }, questNumericId).then(({ draft }) => {
+      if (!current()) return
+      if (!draft || !(draft.rating > 0 || draft.liked || draft.disliked)) { setPresence(null); return }
+      if (draft.revision !== presence.revision) { setPresence({ lease: activation, revision: draft.revision }); return }
+      setDraftOnlyLease(activation)
+      setDraftViewVersion(generation)
+      setOpenedLease(activation)
+      setVisibleLease(activation)
+    }, () => { if (current()) setPresence(null) })
+  }, [activation, canReopenDraft, presence, questNumericId])
 
   // Один объект на состояние: страница кладёт его в зависимости слотов.
   return useMemo(
@@ -106,6 +159,10 @@ export function useQuestReviewInvite({ questId, questNumericId, cityId, enabled 
       cityId,
       canInvite,
       open,
+      canReopenDraft,
+      reopenDraft,
+      draftOnly,
+      draftViewVersion,
       photoStatus: showPhotoStatus
         ? {
             label: i18nT('quests:components.quests.QuestReviewInvite.photoStatus', {
@@ -123,6 +180,10 @@ export function useQuestReviewInvite({ questId, questNumericId, cityId, enabled 
     [
       active,
       canInvite,
+      canReopenDraft,
+      draftOnly,
+      draftViewVersion,
+      reopenDraft,
       cityId,
       close,
       open,
@@ -160,6 +221,23 @@ export const QuestReviewInviteButton = memo(function QuestReviewInviteButton({
     >
       <Feather name="star" size={14} color={colors.primaryDark} />
       <Text style={styles.ctaText}>{ctaLabel}</Text>
+    </Pressable>
+  )
+})
+
+/** A separate recovery affordance on both completed-quest layouts. */
+export const QuestReviewDraftReopen = memo(function QuestReviewDraftReopen({
+  invite,
+  testID = 'quest-review-invite',
+}: PartProps) {
+  const colors = useThemedColors()
+  const styles = useMemo(() => createStyles(colors), [colors])
+  if (!invite.canReopenDraft) return null
+  const label = i18nT('quests:components.quests.QuestReviewSection.draftReopen')
+  return (
+    <Pressable onPress={invite.reopenDraft} style={styles.cta} accessibilityRole="button" accessibilityLabel={label} testID={`${testID}-draft-reopen`}>
+      <Feather name="file-text" size={14} color={colors.primaryDark} />
+      <Text style={styles.ctaText}>{label}</Text>
     </Pressable>
   )
 })
@@ -207,7 +285,7 @@ export const QuestReviewInviteModal = memo(function QuestReviewInviteModal({
       onClose={invite.close}
       animationType="slide"
       statusBarTranslucent
-      title={i18nT('quests:components.quests.QuestReviewInvite.modalTitle')}
+      title={i18nT(invite.draftOnly ? 'quests:components.quests.QuestReviewSection.draftReopen' : 'quests:components.quests.QuestReviewInvite.modalTitle')}
       closeLabel={i18nT('quests:components.quests.QuestReviewInvite.close')}
       overlayLabel={i18nT('quests:components.quests.QuestReviewInvite.overlayClose')}
       testID={`${testID}-modal`}
@@ -215,6 +293,8 @@ export const QuestReviewInviteModal = memo(function QuestReviewInviteModal({
     >
       <ScrollView style={styles.body} contentContainerStyle={styles.bodyContent} keyboardShouldPersistTaps="handled">
         <QuestReviewSection
+          key={invite.draftOnly ? `draft-only-${invite.draftViewVersion}` : 'review'}
+          readOnlyDraft={invite.draftOnly}
           questId={invite.questId}
           questNumericId={invite.questNumericId}
           cityId={invite.cityId}

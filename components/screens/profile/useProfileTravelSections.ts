@@ -22,10 +22,10 @@ type UseProfileTravelSectionsInput = {
   viewHistory: unknown[]
   myTravels: Travel[]
   /**
-   * Серверный срез вкладки «Опубл.»/«Черновики» (#1833). Для остальных вкладок
-   * пуст: они читают общий список автора.
+   * Серверный срез по статусу или поиску. Общие показатели всегда читают myTravels.
    */
   statusTabTravels?: Travel[]
+  searchingTitle?: boolean
   engagementSummary: TravelEngagementStats | null
   publicationCounts: TravelPublicationCounts | null
   /**
@@ -70,7 +70,8 @@ export function useProfileTravelSections({
   favorites,
   viewHistory,
   myTravels,
-  statusTabTravels = NO_STATUS_TAB_TRAVELS,
+  statusTabTravels,
+  searchingTitle = false,
   engagementSummary,
   publicationCounts,
   publicationCountsUnavailable,
@@ -120,7 +121,7 @@ export function useProfileTravelSections({
     [profileTravels],
   )
   const statusTabData = useMemo(
-    () => statusTabTravels.map(withVisibleEngagementStats),
+    () => (statusTabTravels ?? NO_STATUS_TAB_TRAVELS).map(withVisibleEngagementStats),
     [statusTabTravels],
   )
 
@@ -193,7 +194,7 @@ export function useProfileTravelSections({
   ), [personalTravelStatusEntries])
   const currentData = useMemo<Travel[]>(() => {
     if (activeTravelMetric) return authoredMetricTravels
-    if (activeTab === 'travels') return profileTravels
+    if (activeTab === 'travels') return statusTabTravels ? statusTabData : profileTravels
     if (activeTab === 'publishedTravels' || activeTab === 'draftTravels') return statusTabData
     if (activeTab === 'favorites') return normalizedFavorites.map(withVisibleEngagementStats)
     if (activeTab === 'history') return normalizedHistory.map(withVisibleEngagementStats)
@@ -206,6 +207,7 @@ export function useProfileTravelSections({
     normalizedHistory,
     profileTravels,
     statusTabData,
+    statusTabTravels,
   ])
   const emptyStateProps = useMemo(() => {
     // Сбой загрузки не должен выглядеть как «маршрутов нет»: у пустого списка
@@ -234,6 +236,15 @@ export function useProfileTravelSections({
           label: i18nT('profile:app.tabs.profile.pokazat_vse_marshruty_d3347795'),
           onPress: () => setActiveTravelMetric(null),
         },
+      }
+    }
+
+    if (searchingTitle && TRAVEL_BACKED_TABS.has(activeTab)) {
+      return {
+        icon: 'search',
+        title: i18nT('sharedStatic:publicProfileTravels.emptySearchTitle'),
+        description: '',
+        variant: 'empty' as const,
       }
     }
 
@@ -288,7 +299,7 @@ export function useProfileTravelSections({
       default:
         return { icon: 'layers', title: i18nT('profile:app.tabs.profile.pusto_7e81f6e3'), description: '' }
     }
-  }, [activeTab, activeTravelMetric, hasDraftTravels, hasPublishedTravels, onRetryTravels, router, setActiveTab, setActiveTravelMetric, travelsError])
+  }, [activeTab, activeTravelMetric, hasDraftTravels, hasPublishedTravels, onRetryTravels, router, searchingTitle, setActiveTab, setActiveTravelMetric, travelsError])
   const formatTripsCount = useCallback((count: number) => count === 0
     ? i18nT('profile:app.tabs.profile.poka_pusto_bfb75bfd')
     : translatePlural('profile:app.tabs.profile.tripsCount', count, { value1: count }), [])

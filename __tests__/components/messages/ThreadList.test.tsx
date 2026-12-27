@@ -53,6 +53,26 @@ describe('ThreadList', () => {
         jest.clearAllMocks();
     });
 
+    it.each(['ru','be','uk','pl','en'])('shows separate localized archive and restore action in %s', async locale => {
+        await act(async () => { await i18n.changeLanguage(locale); });
+        try {
+            const direct={...mockThreads[0],trip_id:null,unread_count:2};
+            const trip={...mockThreads[1],trip_id:99,unread_count:0};
+            const move=jest.fn(), deletion=jest.fn();
+            const view=await render(<ThreadList {...defaultProps} threads={[direct,trip]} folder="inbox"
+                onArchiveThread={move} onDeleteThread={deletion} />);
+            const label=i18n.t('messages:archive.moveAction',{name:'Иван Петров'});
+            expect(view.getByRole('button',{name:label})).toBeTruthy();
+            expect(view.queryByTestId('thread-archive-2')).toBeNull();
+            await fireEvent.press(view.getByRole('button',{name:label}));
+            expect(move).toHaveBeenCalledWith(1);
+            expect(deletion).not.toHaveBeenCalled();
+            await view.rerender(<ThreadList {...defaultProps} threads={[direct]} folder="archive" onArchiveThread={move} />);
+            await fireEvent.press(view.getByRole('button',{name:i18n.t('messages:archive.restoreAction',{name:'Иван Петров'})}));
+            expect(move).toHaveBeenCalledTimes(2);
+        } finally { await act(async()=>{await i18n.changeLanguage('ru')}); }
+    });
+
     it.each(['ru', 'be', 'uk', 'pl', 'en'])('filters real unread dialogs and resets with locale %s', async locale => {
         await act(async () => { await i18n.changeLanguage(locale); });
         try {

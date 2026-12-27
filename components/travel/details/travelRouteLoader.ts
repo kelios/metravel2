@@ -122,6 +122,11 @@ export function projectTravelLoaderPayload(raw: Record<string, unknown>, routeKe
       return address
     })
   }
+  // Keep the entire positional mapping or none. Filtering an invalid ID
+  // would associate a different country with the article's label.
+  if (Array.isArray(raw.countries) && raw.countries.every(id => Number.isSafeInteger(id) && id > 0)) {
+    fields.countries = raw.countries
+  }
   // The hero navigator needs the article's catalog IDs in the initial response.
   // Point categories and transport-to-the-route are different fields (#3592).
   if (Array.isArray(raw.categories)) {

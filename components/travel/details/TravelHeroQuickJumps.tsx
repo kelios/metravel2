@@ -3,7 +3,6 @@ import { Platform, Pressable, Text } from 'react-native'
 import Feather from '@expo/vector-icons/Feather'
 
 import EdgeFadeScrollRow from '@/components/ui/EdgeFadeScrollRow'
-import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { webAccessibilityProps, webDataSetProps, webViewKeyboardProps } from '@/utils/webProps'
 import { useThemedColors } from '@/hooks/useTheme'
 import { getActiveHeroQuickJumpKey } from './hooks/useTravelHeroExtrasModel'
@@ -85,7 +84,8 @@ export function TravelHeroQuickJumps({
   return (
     <EdgeFadeScrollRow
       testID="travel-quick-jumps-scroll"
-      fadeWidth={Platform.OS === 'web' ? DESIGN_TOKENS.spacing.md : undefined}
+      showWebEdgeChevron
+      revealCurrentKey={activeKey}
       keyboardShouldPersistTaps="always"
       nestedScrollEnabled
       contentContainerStyle={styles.quickJumpScrollContent}

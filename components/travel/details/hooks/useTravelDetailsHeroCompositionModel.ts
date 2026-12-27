@@ -37,16 +37,10 @@ export function useTravelDetailsHeroCompositionModel({
     webHeroLoaded
   const sliderPreloadCount = Platform.OS === 'web' ? (isMobile ? 2 : 3) : isMobile ? 1 : 2
 
-  const handleImagePress = useCallback(
-    (index: number) => {
-      // Паритет с устройством: на mobile web тап по фото открывает fullscreen,
-      // как на Android/iOS. Desktop web остаётся без fullscreen (стрелки/клавиатура).
-      if (Platform.OS === 'web' && !isMobile) return
-      setFullscreenIndex(index)
-      setFullscreenVisible(true)
-    },
-    [isMobile]
-  )
+  const handleImagePress = useCallback((index: number) => {
+    setFullscreenIndex(index)
+    setFullscreenVisible(true)
+  }, [])
 
   const handleCloseFullscreen = useCallback(() => {
     setFullscreenVisible(false)

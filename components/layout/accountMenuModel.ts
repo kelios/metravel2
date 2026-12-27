@@ -162,6 +162,12 @@ const buildAccountEntries = ({
       unreadCount,
     },
     {
+      key: 'settings',
+      title: i18nT('navigationStatic:breadcrumb.settings'),
+      icon: 'settings',
+      target: { kind: 'route', path: '/settings' },
+    },
+    {
       key: 'subscriptions',
       title: i18nT('navigation:components.layout.AccountMenu.podpiski_980979f1'),
       icon: 'user-check',

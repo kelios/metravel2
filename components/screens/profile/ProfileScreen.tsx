@@ -6,9 +6,6 @@ import {
   View,
   Platform,
   ActivityIndicator,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
-  type LayoutChangeEvent,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -61,6 +58,8 @@ import { useTravelStatus, loadTravelStatus } from '@/stores/travelStatusStore'
 import { showToastMessage } from '@/utils/toast'
 import { createProfileScreenStyles } from '@/components/screens/profile/profileScreen.styles';
 import { useProfileTravelSections } from '@/components/screens/profile/useProfileTravelSections';
+import { OwnTravelFilters } from '@/components/screens/profile/OwnTravelFilters';
+import { useProfileTravelScroll } from '@/components/screens/profile/useProfileTravelScroll';
 import { useProfileTravelTabList } from '@/components/screens/profile/useProfileTravelTabList';
 import { useOwnProfileTab } from '@/components/screens/profile/useOwnProfileTab';
 import { ownerProfileTabCounters, resolveProfileTabCounts, useProfileTravelCountState } from '@/components/screens/profile/profileTabCounts';
@@ -162,7 +161,6 @@ export default function ProfileScreen() {
     readSubscribers: activeTab === 'subscribers' || needsLegacyCounts,
   });
   const [activeTravelMetric, setActiveTravelMetric] = useState<ProfileTravelEngagementMetricKey | null>(null);
-  const lastEndReachedAtRef = useRef(0);
   const travelsRequestedRef = useRef<string | null>(null);
   const requestedOwnerRef = useRef(owner);
   if (requestedOwnerRef.current !== owner) {
@@ -202,14 +200,15 @@ export default function ProfileScreen() {
   const { refetch: refetchCountryProgress, shouldLoadFallbackCatalog } = countryProgress;
   const needsAllTravels = activeTab === 'travels' || activeTab === 'stats' ||
     shouldLoadFallbackCatalog || activeTravelMetric !== null;
-  const refreshVisitedTravels = useCallback(() => {
-    if (needsLegacyCounts || travelsRequestedRef.current === owner) void loadTravels();
+  const refreshVisitedTravels = useCallback((afterDelete = false) => {
+    if (needsLegacyCounts || travelsRequestedRef.current === owner) void loadTravels({ afterDelete });
   }, [needsLegacyCounts, loadTravels, owner]);
   // Вкладки «Опубл.» и «Черновики» читают свой срез с сервера (#1833), остальные —
   // общий список автора. Дальше экран работает с уже выбранным источником.
   const travelList = useProfileTravelTabList({
     activeTab,
-    userId,
+    userId: owner,
+    allowSearch: authReady && !activeTravelMetric,
     perPage: PROFILE_TRAVELS_PER_PAGE,
     allTravels,
     onAfterRemove: refreshVisitedTravels,
@@ -238,55 +237,8 @@ export default function ProfileScreen() {
     if (needsLegacyCounts && isFilteredTravelList && allTravelsError) void loadTravels();
   }, [allTravelsError, isFilteredTravelList, loadTravels, needsLegacyCounts, reloadActiveTravelList]);
 
-  const loadMoreActiveTravelList = travelList.loadMore;
-  const loadMoreTravels = useCallback(async () => {
-    if (!isProfileTravelTab(activeTab)) return;
-    await loadMoreActiveTravelList();
-  }, [activeTab, loadMoreActiveTravelList]);
-
-  const listTravelsCount = travelList.travels.length;
-  const listLoading = travelList.isLoading;
-  const listLoadingMore = travelList.isLoadingMore;
-  const listHasMore = travelList.hasMore;
-  const handleListEndReached = useCallback(() => {
-    if (!isProfileTravelTab(activeTab)) return;
-    if (listLoading || listLoadingMore || !listHasMore) return;
-    if (listTravelsCount === 0) return;
-
-    const now = Date.now();
-    if (now - lastEndReachedAtRef.current < 800) return;
-
-    lastEndReachedAtRef.current = now;
-    void loadMoreTravels();
-  }, [activeTab, listHasMore, listLoading, listLoadingMore, listTravelsCount, loadMoreTravels]);
-
-  const handleWebScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
-    if (!isProfileTravelTab(activeTab)) return;
-
-    const { layoutMeasurement, contentOffset, contentSize } = event.nativeEvent;
-    const distanceFromEnd = contentSize.height - layoutMeasurement.height - contentOffset.y;
-    const threshold = layoutMeasurement.height * 0.5;
-
-    if (distanceFromEnd < threshold) {
-      handleListEndReached();
-    }
-  }, [activeTab, handleListEndReached]);
-
-  // Web: scroll-событие не возникает, если контент не заполняет вьюпорт. На широком
-  // экране с малым числом путешествий (но hasMore) пользователь застрял бы на странице 1.
-  // Авто-догружаем по onContentSizeChange, пока контент короче вьюпорта и есть hasMore.
-  const webViewportHeightRef = useRef(0);
-  const handleWebLayout = useCallback((event: LayoutChangeEvent) => {
-    webViewportHeightRef.current = event.nativeEvent.layout.height;
-  }, []);
-  const handleWebContentSizeChange = useCallback((_contentWidth: number, contentHeight: number) => {
-    if (!isProfileTravelTab(activeTab)) return;
-    const viewport = webViewportHeightRef.current;
-    if (viewport > 0 && contentHeight <= viewport + 4) {
-      // handleListEndReached сам гардит hasMore/loading/throttle.
-      handleListEndReached();
-    }
-  }, [activeTab, handleListEndReached]);
+  const { handleListEndReached, handleWebLayout, handleWebScroll, handleWebContentSizeChange } =
+    useProfileTravelScroll(activeTab, travelList);
 
   const loadUserInfo = useCallback(async () => {
     try {
@@ -368,6 +320,7 @@ export default function ProfileScreen() {
     viewHistory,
     myTravels,
     statusTabTravels: travelList.isFiltered ? travelList.travels : undefined,
+    searchingTitle: travelList.searchingTitle,
     engagementSummary,
     publicationCounts: initialTabCounts ?? publicationCounts,
     publicationCountsUnavailable,
@@ -745,6 +698,7 @@ export default function ProfileScreen() {
     () => (
       <>
         {Platform.OS === 'web' ? clearTabAction : null}
+        {travelList.controls && <OwnTravelFilters {...travelList.controls} />}
         {activeTab === 'travels' && isFocused && authReady && owner ? <OwnSeriesLauncher key={owner} active /> : null}
         {isOverview ? overviewContent : null}
         {isStats ? statsContent : null}
@@ -756,6 +710,7 @@ export default function ProfileScreen() {
     ),
     [
       clearTabAction,
+      travelList.controls,
       activeTab,
       isFocused,
       authReady,
@@ -834,7 +789,7 @@ export default function ProfileScreen() {
   }
 
   const showFavoritesLoadState = showFavorites && currentData.length === 0;
-  const isTravelsTabLoading = (isProfileTravelTab(activeTab) && listLoading)
+  const isTravelsTabLoading = (isProfileTravelTab(activeTab) && travelList.isLoading)
     || (showFavoritesLoadState && !favoritesRead.isError && (favoritesRead.isPending || favoritesRead.isFetching));
   const favoritesEmptyState = showFavoritesLoadState && favoritesRead.isError ? {
     icon: 'alert-circle' as const,
@@ -861,7 +816,7 @@ export default function ProfileScreen() {
         isSectionTab={isSectionTab}
         isTravelsTabLoading={isTravelsTabLoading}
         activeTab={activeTab}
-        travelsLoadingMore={listLoadingMore}
+        travelsLoadingMore={travelList.isLoadingMore}
         nextPageError={travelList.nextPageError}
         retryNextPage={travelList.retryNextPage}
         isCardsSingleColumn={isCardsSingleColumn}

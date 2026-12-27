@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { usePathname, useRouter } from 'expo-router';
 import HeaderContextBar from '@/components/layout/HeaderContextBar';
 import { i18n } from '@/i18n';
+import { Platform } from 'react-native';
 
 jest.mock('@/stores/mapPanelStore', () => {
   const actual = jest.requireActual('@/stores/mapPanelStore');
@@ -193,14 +194,14 @@ describe('HeaderContextBar', () => {
   });
 
   it('should render breadcrumb chain on nested routes and navigate on click', async () => {
-    (usePathname as jest.Mock).mockReturnValue('/travels/test-slug');
+    (usePathname as jest.Mock).mockReturnValue('/contact');
 
     useBreadcrumbModel.mockReturnValue({
       showBreadcrumbs: true,
       pageContextTitle: 'Путешествия',
       currentTitle: 'Mock Travel',
       backToPath: null,
-      items: [{ path: '/travels/test-slug', label: 'Mock Travel' }],
+      items: [{ path: '/contact', label: 'Mock Travel' }],
     });
 
     const { getByText } = await renderWithClient(<HeaderContextBar />);
@@ -211,6 +212,42 @@ describe('HeaderContextBar', () => {
 
     await fireEvent.press(homeCrumb);
     expect(mockPush).toHaveBeenCalledWith('/');
+  });
+
+  it.each([390, 1024, 1440])('article header exposes no competing breadcrumb navigation at %ipx', async width => {
+    const previousOS = Platform.OS;
+    (Platform.OS as any) = 'web';
+    try {
+      (usePathname as jest.Mock).mockReturnValue('/travels/test-slug');
+      (global as any).__mockResponsive = {
+        ...(global as any).__mockResponsive, width,
+        isPhone: width === 390, isMobile: width < 1280,
+      };
+      useBreadcrumbModel.mockReturnValue({
+        showBreadcrumbs: true, structuredDataOwnedByScreen: true,
+        pageContextTitle: 'Маршруты', currentTitle: 'Mock Travel',
+        backToPath: '/search?countries=160',
+        items: [{ path: '/search', label: 'Маршруты' }, { path: '/travels/test-slug', label: 'Mock Travel' }],
+      });
+      const { getByRole, queryByRole, queryByTestId, queryByLabelText } = await renderWithClient(<HeaderContextBar />);
+      expect(queryByRole('navigation')).toBeNull();
+      expect(queryByLabelText('Перейти на Главную')).toBeNull();
+      expect(Boolean(queryByTestId('mobile-sections-open'))).toBe(width === 390);
+      if (width === 1440) {
+        expect(queryByTestId('header-context-bar')).toBeNull();
+        return;
+      }
+      const back = getByRole('button', { name: 'Назад' });
+      await fireEvent.press(back);
+      expect(mockReplace).toHaveBeenCalledTimes(1);
+      expect(mockReplace).toHaveBeenCalledWith('/search?countries=160');
+      mockCanGoBack.mockReturnValue(true);
+      await fireEvent.press(back);
+      expect(mockBack).toHaveBeenCalledTimes(1);
+      expect(mockReplace).toHaveBeenCalledTimes(1);
+    } finally {
+      (Platform.OS as any) = previousOS;
+    }
   });
 
   it('should not render the map panel open button on mobile /map (#228 — duplicate of bottom list entry)', async () => {

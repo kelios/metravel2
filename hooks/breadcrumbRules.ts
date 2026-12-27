@@ -357,6 +357,7 @@ const detailRules = (context: RuleContext): BreadcrumbModel | undefined => {
         pageContextTitle: returnContext.label,
         backToPath: returnContext.backHref,
         showBreadcrumbs: false,
+        structuredDataOwnedByScreen: true,
       };
     }
     const travelTitle = truncateLabel(String(travelData?.name || toTitleFromSegment(context, parts[parts.length - 1] || '')));
@@ -373,6 +374,7 @@ const detailRules = (context: RuleContext): BreadcrumbModel | undefined => {
       pageContextTitle: returnContext.label,
       backToPath: returnContext.backHref,
       showBreadcrumbs: true,
+      structuredDataOwnedByScreen: true,
     };
   }
 
@@ -648,6 +650,7 @@ const fallbackRule = (context: RuleContext): BreadcrumbModel => {
       pageContextTitle,
       backToPath: null,
       showBreadcrumbs: false,
+      ...(isTravelDetails ? { structuredDataOwnedByScreen: true } : {}),
     };
   }
 
@@ -665,6 +668,8 @@ const fallbackRule = (context: RuleContext): BreadcrumbModel => {
     pageContextTitle,
     backToPath,
     showBreadcrumbs: computed.length >= 1,
+    // Article breadcrumbs and their canonical country graph belong to the screen.
+    ...(isTravelDetails ? { structuredDataOwnedByScreen: true } : {}),
   };
 };
 

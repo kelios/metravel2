@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Platform, Text, View } from 'react-native';
 
+import { ArticleInstallBar } from '@/components/layout/DeferredAppInstallBar';
 import { SectionSkeleton } from '@/components/ui/SectionSkeleton';
 import type { Travel } from '@/types/types';
 import { translate as i18nT } from '@/i18n';
@@ -113,7 +114,7 @@ function TravelDetailsPostLcpRuntime({
     ],
   );
 
-  return <>{deferredSectionsContent}</>;
+  return <>{deferredSectionsContent}{isMobile && <ArticleInstallBar />}</>;
 }
 
 export default React.memo(TravelDetailsPostLcpRuntime);

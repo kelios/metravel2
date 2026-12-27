@@ -1,5 +1,5 @@
 import { memo, useCallback, useMemo } from 'react';
-import type { MessageThread } from '@/api/messages';
+import type { MessageFolder, MessageThread } from '@/api/messages';
 import { View, Text, StyleSheet, Pressable, Image, Platform, type AccessibilityActionEvent, type TextStyle } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
@@ -35,6 +35,9 @@ interface ThreadRowProps {
     onSelectThread: (thread: MessageThread) => void;
     /** Запрос удаления: кнопка строки (web), долгое нажатие и действие скринридера (native). */
     onRequestDelete?: (threadId: number) => void;
+    onArchive?: (threadId: number) => void;
+    archiveFolder?: MessageFolder;
+    archivePending?: boolean;
     confirmingDelete: boolean;
     onConfirmDelete: (threadId: number) => void;
     onCancelDelete: () => void;
@@ -60,6 +63,7 @@ function ThreadRow({
     selected,
     onSelectThread,
     onRequestDelete,
+    onArchive, archiveFolder, archivePending,
     confirmingDelete,
     onConfirmDelete,
     onCancelDelete,
@@ -69,12 +73,14 @@ function ThreadRow({
     const threadId = thread.id;
     const handleSelect = useCallback(() => onSelectThread(thread), [onSelectThread, thread]);
     const handleDelete = useCallback(() => onRequestDelete?.(threadId), [onRequestDelete, threadId]);
+    const handleArchive = useCallback(() => onArchive?.(threadId), [onArchive, threadId]);
     const handleConfirmDelete = useCallback(() => onConfirmDelete(threadId), [onConfirmDelete, threadId]);
     const hasUnread = unreadCount > 0;
     const threadLabel = hasUnread
         ? translatePlural('messages:components.messages.ThreadList.dialog_s_value1_value2_neprochitannyh_62b679f3', unreadCount, { value1: name })
         : i18nT('messages:components.messages.ThreadList.dialog_s_value1_0ed1fb8e', { value1: name });
     const deleteLabel = i18nT('messages:components.messages.ThreadList.udalit_dialog_s_value1_175bc2fd', { value1: name });
+    const archiveLabel = i18nT(archiveFolder === 'archive' ? 'messages:archive.restoreAction' : 'messages:archive.moveAction', { name });
     const isWeb = Platform.OS === 'web';
 
     const nativeDeleteA11y = useMemo(
@@ -167,6 +173,18 @@ function ThreadRow({
                         )}
                     </View>
                 </Pressable>
+                {onArchive && (
+                    <View style={isWeb && onRequestDelete ? styles.archiveWithDelete : undefined}>
+                        <IconButton
+                            icon={<Feather name={archiveFolder === 'archive' ? 'corner-up-left' : 'archive'} size={18} color={colors.textSecondary} />}
+                            label={archiveLabel}
+                            size="sm"
+                            disabled={archivePending || confirmingDelete}
+                            testID={`thread-archive-${threadId}`}
+                            onPress={handleArchive}
+                        />
+                    </View>
+                )}
                 {isWeb && onRequestDelete && (
                     <View style={styles.action} {...ACTION_MARKER}>
                         <IconButton
@@ -298,6 +316,7 @@ const styles = StyleSheet.create({
         fontSize: 11,
         fontWeight: DESIGN_TOKENS.typography.weights.bold as TextStyle['fontWeight'],
     },
+    archiveWithDelete: { marginRight: DELETE_ACTION_SIZE + DESIGN_TOKENS.spacing.xxs },
     action: {
         position: 'absolute',
         top: 0,

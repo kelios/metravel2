@@ -1,4 +1,13 @@
 export const messagesGenerated1 = {
+  "archive.resolving": "Sprawdzamy nową rozmowę…",
+  "archive.inbox": "Odebrane",
+  "archive.folder": "Archiwum",
+  "archive.moveAction": "Zarchiwizuj rozmowę z {{name}}",
+  "archive.restoreAction": "Przywróć rozmowę z {{name}}",
+  "archive.empty": "W archiwum nie ma jeszcze rozmów",
+  "archive.otherFolder": "Rozmowa jest niedostępna w tej sekcji. Sprawdź drugą sekcję.",
+  "archive.failed": "Nie udało się zmienić archiwum. Spróbuj ponownie.",
+
   "components.messages.ChatView.inputLimit": "Pozostało {{remaining}} z {{limit}}",
   "app.tabs.messages.dlya_dostupa_k_soobscheniyam_neobhodimo_avto_df1d2208": "Aby uzyskać dostęp do wiadomości, musisz się zalogować.",
   "app.tabs.messages.lichnye_soobscheniya_18511fc1": "Wiadomości osobiste",

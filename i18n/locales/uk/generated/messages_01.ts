@@ -1,4 +1,13 @@
 export const messagesGenerated1 = {
+  "archive.resolving": "Перевіряємо новий діалог…",
+  "archive.inbox": "Вхідні",
+  "archive.folder": "Архів",
+  "archive.moveAction": "Перемістити діалог з {{name}} до архіву",
+  "archive.restoreAction": "Відновити діалог з {{name}}",
+  "archive.empty": "В архіві поки немає діалогів",
+  "archive.otherFolder": "Діалог недоступний у цьому розділі. Перевірте інший розділ.",
+  "archive.failed": "Не вдалося змінити архів. Спробуйте ще раз.",
+
   "components.messages.ChatView.inputLimit": "Залишилося {{remaining}} із {{limit}}",
   "app.tabs.messages.dlya_dostupa_k_soobscheniyam_neobhodimo_avto_df1d2208": "Для доступу до повідомлень необхідно авторизуватись",
   "app.tabs.messages.lichnye_soobscheniya_18511fc1": "Особисті повідомлення",

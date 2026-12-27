@@ -1,3 +1,5 @@
+import { travelBreadcrumbs } from '@/utils/travelSeo';
+import { translate as i18nT } from '@/i18n';
 import { useLocaleRevision } from '@/i18n/useLocaleRevision';
 import React, { Suspense, useEffect, useLayoutEffect, useMemo } from 'react';
 import { type ScrollViewInstance, Animated, Platform, StyleSheet, View } from 'react-native';
@@ -53,8 +55,6 @@ import { useCatalogResultsHref } from './useCatalogResultsHref';
 import { shouldHandleLinkClick, type LinkPressEvent } from '@/components/ui/LinkPressable';
 
 // The single semantic <h1> precedes interactive gallery content in DOM order.
-// Desktop retains its gallery-first presentation through the first-screen CSS,
-// without branching on a breakpoint that is not available during hydration.
 // The current SSG shell starts with a visible `.ssg-travel-h1`; on hydration it
 // is demoted to a same-class div until shell teardown. Legacy cached pages may
 // also carry `<h1 data-ssg-travel-h1>`, which the same effect removes.
@@ -122,6 +122,20 @@ function FirstScreenMeta({ travel }: { travel: Travel }) {
         </>
       ) : firstScreenMeta}
     </p>
+  );
+}
+
+function ArticleBreadcrumbs({ travel }: { travel: Travel }) {
+  const items = travelBreadcrumbs(travel, useLocaleRevision());
+  return (
+    <nav data-travel-breadcrumbs="" aria-label={i18nT('navigation:components.layout.HeaderContextBar.breadcrumb_a3361b51')}>
+      {items.map(({ name, href }) => href ? (
+        <React.Fragment key={href}>
+          <a href={href} title={name}>{name}</a>
+          <span aria-hidden="true">›</span>
+        </React.Fragment>
+      ) : <span key="article" aria-current="page" title={name}>{name}</span>)}
+    </nav>
   );
 }
 
@@ -327,28 +341,31 @@ export default function TravelDetailsCriticalShell({
   // Rendered by the hero before the gallery for logical reading order. Memoized so
   // the stable hero element below is not invalidated by unrelated shell renders.
   const pageTitle = useMemo(() => Platform.OS === 'web' && travel ? (
-    <div data-travel-first-screen="heading" data-travel-has-answer={answerCard ? "true" : undefined}>
-      <h1
-        data-testid="travel-details-title"
-        lang={resolveTravelAuthoredLocale(travel)}
-        data-travel-first-screen="title"
-        data-router-travel-h1={isRouterSsrTravel ? 'true' : undefined}
-        style={{
-          ...WEB_VISIBLE_HEADING_STYLE,
-          color: colors.text,
-          fontSize: isMobile ? 28 : 34,
-        } as any}
-      >
-        {travel.name}
-      </h1>
-      <FirstScreenMeta travel={travel} />
-      <div data-travel-first-screen="favorite">
-        <Suspense fallback={null}>
-          <TravelHeroFavoriteToggleSlot travel={travel} isMobile={isMobile} />
-        </Suspense>
+    <>
+      <ArticleBreadcrumbs travel={travel} />
+      <div data-travel-first-screen="heading" data-travel-has-answer={answerCard ? "true" : undefined}>
+        <h1
+          data-testid="travel-details-title"
+          lang={resolveTravelAuthoredLocale(travel)}
+          data-travel-first-screen="title"
+          data-router-travel-h1={isRouterSsrTravel ? 'true' : undefined}
+          style={{
+            ...WEB_VISIBLE_HEADING_STYLE,
+            color: colors.text,
+            fontSize: isMobile ? 28 : 34,
+          } as any}
+        >
+          {travel.name}
+        </h1>
+        <FirstScreenMeta travel={travel} />
+        <div data-travel-first-screen="favorite">
+          <Suspense fallback={null}>
+            <TravelHeroFavoriteToggleSlot travel={travel} isMobile={isMobile} />
+          </Suspense>
+        </div>
+        {answerCard ? <div data-travel-first-screen="answer">{answerCard}</div> : null}
       </div>
-      {answerCard ? <div data-travel-first-screen="answer">{answerCard}</div> : null}
-    </div>
+    </>
   ) : null, [travel, isMobile, isRouterSsrTravel, colors.text, answerCard]);
 
   // Completed server boundaries keep the visible HTML while React hydrates the

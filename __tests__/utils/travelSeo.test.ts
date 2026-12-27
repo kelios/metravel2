@@ -150,6 +150,17 @@ describe('travelSeo', () => {
     expect(estimated?.dateModified).toBe('2017-02-01T12:00:00.000Z');
   });
 
+  it.each([
+    { countries: [160, 3], countryName: 'Польша, Беларусь', countryCode: 'PL, BY' },
+    { countries: ['1&year=2020'], countryName: 'Польша', countryCode: 'PL' },
+    { countries: [], countryName: '', countryCode: '' },
+  ])('does not invent a country link for incomplete or ambiguous data', fields => {
+    const data = createTravelBreadcrumbJsonLd({ ...fields, name: 'Путь', slug: 'path' } as unknown as import('@/types/types').Travel)
+    expect(data?.itemListElement.map(item => item.item)).toEqual([
+      'https://metravel.by/', 'https://metravel.by/search', 'https://metravel.by/travels/path',
+    ])
+  })
+
   it('creates breadcrumb json-ld for travel pages', () => {
     const breadcrumb = createTravelBreadcrumbJsonLd({
       id: 42,
@@ -169,7 +180,7 @@ describe('travelSeo', () => {
         {
           '@type': 'ListItem',
           position: 2,
-          name: 'Поиск',
+          name: 'Маршруты',
           item: 'https://metravel.by/search',
         },
         {

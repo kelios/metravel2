@@ -71,6 +71,8 @@ async function installMocks(page: Page) {
     const thread = {
         id: THREAD_ID,
         participants: [USER.id, OTHER.id],
+        trip_id: null,
+        unread_count: 0,
         created_at: '2026-02-08T10:00:00Z',
         last_message_created_at: '2026-02-08T10:00:00Z',
     };
@@ -83,6 +85,18 @@ async function installMocks(page: Page) {
         }
         if (url.includes('available-users')) {
             return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(users) });
+        }
+        const parsed = new URL(url);
+        if (parsed.pathname === '/api/message-threads/') {
+            const folders = parsed.searchParams.getAll('folder');
+            const headers = { 'Cache-Control': 'private, no-store', Vary: 'Authorization, Cookie, X-MeTravel-Expected-Owner' };
+            if (folders.length && route.request().headers()['x-metravel-expected-owner'] !== String(USER.id)) {
+                return route.fulfill({ status: 409, headers, json: { code: 'session_owner_mismatch' } });
+            }
+            if (folders.length > 1 || (folders.length && !['inbox','archive'].includes(folders[0]))) {
+                return route.fulfill({ status: 400, headers, json: { detail: 'Invalid folder' } });
+            }
+            return route.fulfill({ headers, json: folders[0] === 'archive' ? [] : [thread] });
         }
         return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([thread]) });
     });

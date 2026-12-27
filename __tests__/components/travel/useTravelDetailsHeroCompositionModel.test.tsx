@@ -1,4 +1,4 @@
-import { renderHook } from '@testing-library/react-native'
+import { act, renderHook } from '@testing-library/react-native'
 import { Platform } from 'react-native'
 
 import { useTravelDetailsHeroCompositionModel } from '@/components/travel/details/hooks/useTravelDetailsHeroCompositionModel'
@@ -29,6 +29,16 @@ describe('useTravelDetailsHeroCompositionModel', () => {
 
     expect(result.current.shouldRenderWebOptimizedHero).toBe(true)
     expect(result.current.shouldRenderWebSlider).toBe(false)
+  })
+
+  it('opens and closes the selected desktop frame', async () => {
+    Object.defineProperty(Platform, 'OS', { value: 'web', configurable: true })
+    const { result } = await renderModel(true)
+    await act(() => result.current.handleImagePress(1))
+    expect(result.current.fullscreenVisible).toBe(true)
+    expect(result.current.fullscreenIndex).toBe(1)
+    await act(() => result.current.handleCloseFullscreen())
+    expect(result.current.fullscreenVisible).toBe(false)
   })
 
   it('allows the web slider after the LCP image has loaded', async () => {

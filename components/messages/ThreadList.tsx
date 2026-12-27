@@ -8,7 +8,7 @@ import Button from '@/components/ui/Button';
 import Chip from '@/components/ui/Chip';
 import EmptyState from '@/components/ui/EmptyState';
 import IconButton from '@/components/ui/IconButton';
-import { canDeleteMessageThread, isOrphanedMessageThread, type MessageThread } from '@/api/messages';
+import { canArchiveMessageThread, canDeleteMessageThread, isOrphanedMessageThread, type MessageFolder, type MessageThread } from '@/api/messages';
 import { confirmAction } from '@/utils/confirmAction';
 import ThreadRow from '@/components/messages/ThreadRow';
 import { formatThreadTimestamp } from '@/components/messages/messageTime';
@@ -27,6 +27,9 @@ interface ThreadListProps {
     onRefresh: () => void;
     onNewConversation?: () => void;
     onDeleteThread?: (threadId: number) => void;
+    folder?: MessageFolder;
+    onArchiveThread?: (threadId: number) => void;
+    archivePending?: boolean;
     selectedThreadId?: number | null;
     showSearch?: boolean;
     /**
@@ -47,6 +50,7 @@ function ThreadList({
     onRefresh,
     onNewConversation,
     onDeleteThread,
+    folder, onArchiveThread, archivePending,
     selectedThreadId,
     showSearch,
     hideEmptyStateAction,
@@ -162,12 +166,15 @@ function ThreadList({
                 selected={selectedThreadId != null && item.id === selectedThreadId}
                 onSelectThread={onSelectThread}
                 onRequestDelete={onDeleteThread && canDeleteMessageThread(item) ? handleDeletePress : undefined}
+                onArchive={folder && onArchiveThread && canArchiveMessageThread(item) ? onArchiveThread : undefined}
+                archiveFolder={folder}
+                archivePending={archivePending}
                 confirmingDelete={confirmDeleteId === item.id}
                 onConfirmDelete={handleConfirmDelete}
                 onCancelDelete={handleCancelDelete}
             />
         ),
-        [getOtherParticipantName, getOtherParticipantAvatar, getPreview, onSelectThread, selectedThreadId, confirmDeleteId, handleConfirmDelete, handleCancelDelete, onDeleteThread, handleDeletePress]
+        [getOtherParticipantName, getOtherParticipantAvatar, getPreview, onSelectThread, selectedThreadId, confirmDeleteId, handleConfirmDelete, handleCancelDelete, onDeleteThread, handleDeletePress, folder, onArchiveThread, archivePending]
     );
 
     // Шапка панели (#2267): поиск и главное действие панели — «Новый диалог».
@@ -252,8 +259,8 @@ function ThreadList({
                     density="compact"
                     variant="empty"
                     icon="message-circle"
-                    title={i18nT('messages:components.messages.ThreadList.net_soobscheniy_714b7881')}
-                    description={i18nT('messages:components.messages.ThreadList.napishite_avtoru_puteshestviya_chtoby_nachat_81bd050e')}
+                    title={folder === 'archive' ? i18nT('messages:archive.empty') : i18nT('messages:components.messages.ThreadList.net_soobscheniy_714b7881')}
+                    description={folder === 'archive' ? undefined : i18nT('messages:components.messages.ThreadList.napishite_avtoru_puteshestviya_chtoby_nachat_81bd050e')}
                     action={onNewConversation && !hideEmptyStateAction ? {
                         label: newConversationLabel,
                         onPress: onNewConversation,

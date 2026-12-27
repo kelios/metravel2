@@ -11,6 +11,7 @@ import { confirmAction } from '@/utils/confirmAction';
 import { readRetryTwice } from '@/utils/queryRetryPolicy';
 import { useActionFeedback } from '@/hooks/useActionFeedback';
 import { captureSettingsOwnerScope } from '@/utils/settingsOwnerScope';
+import type { SubscriptionPageActionScope } from '@/hooks/useScopedSubscriptionPage';
 
 export type SubscriptionTab = SocialListKind;
 
@@ -18,6 +19,7 @@ type UseSubscriptionsDataOptions = {
   enabled?: boolean;
   readSubscriptions?: boolean;
   readSubscribers?: boolean;
+  getSubscriptionActionScope?: (target: number) => SubscriptionPageActionScope | null;
 };
 
 const EMPTY_ROWS: AuthorWithTravels[] = [];
@@ -67,6 +69,7 @@ export function useSubscriptionsData({
   enabled = true,
   readSubscriptions = true,
   readSubscribers = true,
+  getSubscriptionActionScope,
 }: UseSubscriptionsDataOptions = {}) {
   const { isAuthenticated, authReady } = useAuth();
   const owner = useQueryOwner();
@@ -84,7 +87,9 @@ export function useSubscriptionsData({
 
   const handleUnsubscribe = useCallback(async (target: number) => {
     if (!canRead || !owner || isPending || !Number.isSafeInteger(target) || target <= 0) return;
-    const scope = captureSettingsOwnerScope(owner, () => mounted.current);
+    const actionScope = getSubscriptionActionScope?.(target);
+    if (getSubscriptionActionScope && !actionScope) return;
+    const scope = captureSettingsOwnerScope(owner, () => mounted.current && (!getSubscriptionActionScope || actionScope?.isCurrent() === true));
     if (!scope) return;
     const key = `subscription:${owner}:${target}`;
     if (confirming.current.has(key)) return;
@@ -97,20 +102,33 @@ export function useSubscriptionsData({
         cancelText: i18nT('common:action.cancel'),
       });
       if (!confirmed || !scope.isCurrent()) return;
-      const change = { owner, target, scope };
+      const receiptIsCurrent = actionScope?.receiptIsCurrent;
+      let dispatchRetired = false;
+      const feedbackCurrent = () => scope.isCurrent() && !dispatchRetired;
+      const change = { owner, target, scope: {
+        ...scope, receiptIsCurrent,
+        beforeFetch: () => {
+          scope.beforeFetch();
+          try { actionScope?.beforeFetch(); }
+          catch (error) { dispatchRetired = true; throw error; }
+        },
+      } };
+      // After a confirmed unsubscribe the row is intentionally absent. Undo
+      // needs the original live view/session, not an already removed row.
+      const undoChange = { owner, target, scope: { ...scope, receiptIsCurrent } };
       let undoStarted = false;
       await run({
         key,
-        isCurrent: scope.isCurrent,
+        isCurrent: feedbackCurrent,
         commit: () => mutateAsync({ ...change, subscribe: false }),
         success: {
           type: 'info',
           message: i18nT('common:feedback.unsubscribed'),
           undo: { commit: async () => {
-            if (undoStarted || confirming.current.has(key) || !scope.isCurrent()) return;
+            if (undoStarted || confirming.current.has(key) || !feedbackCurrent()) return;
             undoStarted = true;
             confirming.current.add(key);
-            try { await mutateAsync({ ...change, subscribe: true }); }
+            try { await mutateAsync({ ...undoChange, subscribe: true }); }
             finally { confirming.current.delete(key); }
           } },
         },
@@ -125,7 +143,7 @@ export function useSubscriptionsData({
     } finally {
       confirming.current.delete(key);
     }
-  }, [canRead, isPending, mutateAsync, owner, run]);
+  }, [canRead, getSubscriptionActionScope, isPending, mutateAsync, owner, run]);
 
   return {
     isAuthenticated,

@@ -53,9 +53,20 @@ describe('ordered breadcrumb route rules independent of React/router', () => {
     }));
     expect(good.items.map(item => item.path)).toEqual(['/search', '/travels/sample']);
     expect(good.backToPath).toBe('/search?categoryTravelAddress=33,43');
+    expect(good.structuredDataOwnedByScreen).toBe(true);
     const bad = buildBreadcrumbModel(context('/travels/sample', 'ru', { returnPath: '//outside.test', travelSlug: 'sample' }));
     expect(bad.backToPath).toBe('/');
+    expect(bad.structuredDataOwnedByScreen).toBe(true);
     expect(bad.currentTitle).toBe(i18nT('sharedStatic:breadcrumb.travelFallback'));
+  });
+
+  it('preserves direct and loading article Back context while leaving schema to the article', () => {
+    const direct = buildBreadcrumbModel(context('/travels/sample', 'ru', { travelData: { name: 'Loaded travel' } as Travel }));
+    expect(direct).toMatchObject({ currentTitle: 'Loaded travel', backToPath: '/', showBreadcrumbs: true, structuredDataOwnedByScreen: true });
+    const loading = buildBreadcrumbModel(context('/travels/sample', 'ru', { travelSlug: 'sample', returnPath: '/search?countries=160' }));
+    expect(loading).toMatchObject({ items: [], backToPath: '/search?countries=160', showBreadcrumbs: false, structuredDataOwnedByScreen: true });
+    expect(buildBreadcrumbModel(context('/travel/42', 'ru')).structuredDataOwnedByScreen).toBeUndefined();
+    expect(buildBreadcrumbModel(context('/article/123', 'ru')).structuredDataOwnedByScreen).toBeUndefined();
   });
 
   it('does not infer book/quest titles before the data owner loads', async () => {

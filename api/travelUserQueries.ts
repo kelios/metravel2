@@ -80,6 +80,8 @@ export const fetchMyTravels = async (params: {
     publish?: number;
     moderation?: number;
     publicationStatus?: readonly string[];
+    query?: string;
+    sort?: 'updated_desc';
     page?: number;
     perPage?: number;
     throwOnError?: boolean;
@@ -146,6 +148,8 @@ export const fetchMyTravels = async (params: {
             page: String(page),
             perPage: String(perPage),
             where: JSON.stringify(whereObject),
+            ...(params.query?.trim() ? { query: params.query.trim() } : {}),
+            ...(params.sort ? { sort: params.sort } : {}),
         }).toString();
 
         const url = `${GET_TRAVELS}?${query}`;

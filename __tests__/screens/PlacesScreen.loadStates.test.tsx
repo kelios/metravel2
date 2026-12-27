@@ -25,12 +25,10 @@ jest.mock('expo-router', () => ({
   useFocusEffect: () => undefined,
 }))
 
-jest.mock('@/components/MapPage/TravelMap', () => {
+jest.mock('@/components/places/CatalogSpatialMap', () => {
   const { Text } = require('react-native') as typeof import('react-native')
-  return {
-    TravelMap: ({ travelData }: { travelData: { id: string; articleUrl?: string }[] }) =>
-      <Text testID="mapped-place-ids">{travelData.map(({ id, articleUrl }) => id + ':' + articleUrl).join(',')}</Text>,
-  }
+  return { __esModule:true, default: ({ filters }: {filters:unknown}) =>
+    <Text testID="spatial-map-filters">{JSON.stringify(filters)}</Text> }
 })
 
 jest.mock('@/api/places', () => ({
@@ -312,38 +310,35 @@ it('loading, legitimate empty success and refreshing keep the same reserved meta
   }
 })
 
-describe('Places map reuses the filtered public catalog list (#4046)', () => {
+describe('Places map uses dedicated bounded spatial transport (#4633)', () => {
   beforeEach(() => {
     jest.clearAllMocks()
     ;(Platform as {OS: string}).OS = 'web'
-    mockParams = { view: 'map', q: 'Криницы %2F', country: 'by', category: '43,Лес%2C%20парк', sort: 'rating' }
+    mockParams = { view: 'map', q: 'Криницы %2F', country: 'by', category: '43,Лес%20парк', sort: 'rating' }
     window.history.replaceState(null, '', '/places?view=map')
   })
-
-  it('uses the exact list scope and draws unique actual groups with an honest catalog total', async () => {
-    mockedFetch
-      .mockResolvedValueOnce({ ...makePage(1, 3), count: 40,
-        places: [makePlace(1), makePlace(1), makePlace(2)] })
-      .mockResolvedValueOnce({ ...makePage(3, 1), count: 40 })
+  it('uses the exact committed scope without requesting catalog card pages', async () => {
     const root = await renderWebScreen()
     const screen = within(root.container)
-    await waitFor(() => {
-      expect(screen.getByTestId('places-map-count')).toHaveTextContent('На карте 2 из 40 мест каталога')
-      expect(screen.getByTestId('mapped-place-ids')).toHaveTextContent('place-1:/travels/x,place-2:/travels/x')
-    })
-    expect(mockedFetch).toHaveBeenCalledTimes(1)
-    expect(mockedFetch).toHaveBeenCalledWith(
-      expect.objectContaining({ page: 1, perPage: 20, q: 'Криницы %2F', country: 'by', categories: ['43', 'Лес, парк'], sort: 'rating' }),
-      expect.anything(),
-    )
+    await waitFor(() => expect(screen.getByTestId('spatial-map-filters')).toHaveTextContent(JSON.stringify({q:'Криницы %2F',country:'by',categories:['43','Лес парк']})))
+    expect(mockedFetch).not.toHaveBeenCalled()
     expect(screen.queryByTestId('places-category-search-input')).toBeNull()
-    await act(() => screen.getByRole('button', { name: 'Показать ещё' }).props.onPress())
-    await waitFor(() => expect(screen.getByTestId('places-map-count')).toHaveTextContent('На карте 3 из 40 мест каталога'))
-    expect(mockedFetch).toHaveBeenCalledTimes(2)
-    expect(mockedFetch).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2, perPage: 20 }), expect.anything())
     expect(screen.queryByRole('button', { name: 'Показать ещё' })).toBeNull()
   })
+  it('direct map entry has full catalog scope, not implicit starter categories', async () => {
+    mockParams={view:'map'}
+    const root=await renderWebScreen()
+    await waitFor(()=>expect(within(root.container).getByTestId('spatial-map-filters')).toHaveTextContent(JSON.stringify({q:'',country:null,categories:[]})))
+    expect(mockedFetch).not.toHaveBeenCalled()
+  })
 
+  it('rejects comma category shared URL instead of issuing a broadened read', async () => {
+    mockParams={...mockParams,category:'Лес%2C%20парк'}
+    const root=await renderWebScreen()
+    await waitFor(()=>expect(within(root.container).getByText('Не удалось восстановить фильтры карты')).toBeTruthy())
+    expect(mockedFetch).not.toHaveBeenCalled()
+    expect(within(root.container).queryByTestId('spatial-map-filters')).toBeNull()
+  })
   it('shows a real invalid state and does not broaden malformed shared filters', async () => {
     mockParams = { ...mockParams, q: 'x'.repeat(257) }
     const root = await renderWebScreen()

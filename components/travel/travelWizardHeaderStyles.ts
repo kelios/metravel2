@@ -114,10 +114,11 @@ export const createWizardHeaderStyles = (colors: ReturnType<typeof useThemedColo
     iconButton: {
         alignItems: 'center',
         justifyContent: 'center',
-        width: 44,
-        height: 44,
+        // «⋯» стоит в ряду с «Сохранить», у которого на web пол 48 (#5348).
+        width: Platform.OS === 'web' ? 48 : 44,
+        height: Platform.OS === 'web' ? 48 : 44,
         minWidth: 44,
-        minHeight: 44,
+        minHeight: Platform.OS === 'web' ? 48 : 44,
         borderRadius: DESIGN_TOKENS.radii.pill,
         position: 'relative',
         backgroundColor: colors.surfaceMuted,

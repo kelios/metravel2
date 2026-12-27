@@ -23,6 +23,7 @@ import {
 } from './headerContextBarModel';
 import { goBackOrReplace } from '@/utils/backNavigation';
 import { isTravelUpsertHeaderPath } from './customHeaderModel';
+import { HEADER_LAYOUT_BREAKPOINTS } from './headerLayoutContract';
 import { isTopLevelSectionPath } from './topLevelSections';
 import { useHasListFilterQuery } from './useListFilterQuery';
 import { translate as i18nT } from '@/i18n'
@@ -269,6 +270,27 @@ function HeaderContextBar({ testID }: HeaderContextBarProps) {
           </View>
         </View>
       </>
+    );
+  }
+
+  // The article owns the canonical visible breadcrumb trail and its schema.
+  // Keep the existing 46px compact header slot and its contextual Back action,
+  // but do not expose a second navigation landmark or competing crumb links.
+  if (Platform.OS === 'web' && pathname?.startsWith('/travels/')) {
+    if (width >= HEADER_LAYOUT_BREAKPOINTS.compactRow) return null;
+    return (
+      <View testID={testID ?? 'header-context-bar'} style={containerStyle}>
+        <View style={styles.crumbRow}>
+          <ActionButton
+            accessibilityLabel={i18nT('navigation:components.layout.HeaderContextBar.nazad_ffc60b96')}
+            onPress={handleBackPress}
+            style={styles.crumbItem}
+          >
+            <Feather name="arrow-left" size={18} color={colors.textMuted} />
+            <Text style={styles.crumbLabel}>{i18nT('navigation:components.layout.HeaderContextBar.nazad_ffc60b96')}</Text>
+          </ActionButton>
+        </View>
+      </View>
     );
   }
 

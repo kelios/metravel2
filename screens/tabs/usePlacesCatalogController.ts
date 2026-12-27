@@ -164,7 +164,7 @@ export function usePlacesCatalogController({ isCompact, isWide, hasMeasuredWidth
     origin: originCoordinates,
     lang: locale,
     collections: interestingCategoryCollections,
-    enabled: queryReady && !invalidMap && (!mapRequested || isFocused),
+    enabled: queryReady && !invalidMap && !mapRequested,
     mapView: mapRequested,
     showCollections: showCollections && hasMeasuredWidth,
     scopeRequested: !mapRequested && (explicitCategories !== undefined || scopeRequested),
@@ -417,9 +417,12 @@ export function usePlacesCatalogController({ isCompact, isWide, hasMeasuredWidth
 
   const viewParams = Platform.OS === 'web' && categoryNavigationSettled &&
     (mapRequested || (placesQuery.isSuccess && !placesQuery.isFetching && !placesQuery.isPlaceholderData && visiblePlaces.length > 0))
-    ? placesCatalogViewParams(appliedQuery, selectedCountry, selectedCategories, effectiveSort)
+    ? placesCatalogViewParams(appliedQuery, selectedCountry, mapRequested ? resolvePlacesCategorySelection(params.category) ?? [] : selectedCategories, effectiveSort)
     : null
   const mapView = urlParamsApplied && mapRequested
+  const spatialFilters = useMemo(() => queryReady && categoryNavigationSettled && isFocused && mapView && !invalidMap
+    ? { q: appliedQuery, country: selectedCountry, categories: resolvePlacesCategorySelection(params.category) ?? [] } : null,
+    [queryReady,categoryNavigationSettled,isFocused,mapView,invalidMap,appliedQuery,selectedCountry,params.category])
   const viewHref: Href | null = viewParams && !invalidMap
     ? {
         pathname: '/places',
@@ -429,6 +432,7 @@ export function usePlacesCatalogController({ isCompact, isWide, hasMeasuredWidth
 
   return {
     mapView,
+    spatialFilters, spatialLocale: locale,
     invalidMap,
     viewHref,
     requestedDiscussionId,

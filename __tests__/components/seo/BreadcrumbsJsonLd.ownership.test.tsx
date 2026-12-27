@@ -42,6 +42,23 @@ describe('BreadcrumbsJsonLd ownership', () => {
     expect(mockHeadRenders).toHaveLength(0)
   })
 
+  it('leaves the canonical article country BreadcrumbList to the article, not filtered return context', async () => {
+    const { createTravelBreadcrumbJsonLd } = require('@/utils/travelSeo')
+    const travel = { id: 1, slug: 'test', name: 'Маршрут', countryName: 'Польша', countryCode: 'PL', countries: [160] }
+    await render(<BreadcrumbsJsonLd model={{
+      items: [{ label: 'Маршруты', path: '/search' }, { label: travel.name, path: '/travels/test' }],
+      currentTitle: travel.name, pageContextTitle: 'Маршруты', depth: 3,
+      backToPath: '/search?countries=160', showBreadcrumbs: true, structuredDataOwnedByScreen: true,
+    }} />)
+    expect(mockHeadRenders).toHaveLength(0)
+    const owned = createTravelBreadcrumbJsonLd(travel)
+    expect(owned['@type']).toBe('BreadcrumbList')
+    expect(owned.itemListElement.map((item: { item: string }) => item.item)).toEqual([
+      'https://metravel.by/', 'https://metravel.by/search',
+      'https://metravel.by/search?countries=160', 'https://metravel.by/travels/test',
+    ])
+  })
+
   it('still emits the header list for pages without a screen owner', async () => {
     await render(<BreadcrumbsJsonLd model={questModel} />)
     const script = mockHeadRenders.at(-1) as React.ReactElement<{ children: string }>

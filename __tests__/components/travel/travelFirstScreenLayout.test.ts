@@ -110,14 +110,15 @@ describe('travel mobile first screen contract (#2904)', () => {
     expect(reactTitleRule).not.toMatch(/overflow|line-clamp/)
   })
 
-  it('places the SSG h1 and meta reserve between the first screen and the article', () => {
+  it('places the SSG h1 and meta reserve before the gallery', () => {
     const html = buildTravelSkeletonHtml({ name: 'Маршрут', descriptionHtml: '<p>x</p>' })
     const firstScreen = html.indexOf('class="ssg-travel-first-screen"')
     const h1 = html.indexOf('<h1 class="ssg-travel-h1">Маршрут</h1>')
     const meta = html.indexOf('<div class="ssg-travel-first-meta ssg-pulse" aria-hidden="true"></div>')
     const crawlable = html.indexOf('class="ssg-travel-crawlable"')
     expect(firstScreen).toBeGreaterThan(-1)
-    expect(firstScreen).toBeLessThan(h1)
+    expect(h1).toBeGreaterThan(-1)
+    expect(meta).toBeLessThan(firstScreen)
     expect(h1).toBeLessThan(meta)
     expect(meta).toBeLessThan(crawlable)
   })

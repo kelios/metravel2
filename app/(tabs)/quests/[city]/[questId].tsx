@@ -14,6 +14,7 @@ import QuestProgressPendingNotice, { useQuestProgressPending } from '@/component
 import QuestContentLocaleNotice, { useQuestForeignContentLocale } from '@/components/quests/QuestContentLocaleNotice';
 import QuestReviewsModal from '@/components/quests/QuestReviewsModal';
 import {
+  QuestReviewDraftReopen,
   QuestReviewInviteButton,
   QuestReviewInviteModal,
   QuestReviewPhotoStatus,
@@ -284,6 +285,7 @@ export default function QuestByIdScreen({ route, publicProjection, publicStructu
             тот момент, когда он уже уходит с телефона, поэтому отзывов не было
             вовсе. Кнопка живёт рядом с бейджем «Пройден» и открывает ту же форму. */}
         <QuestReviewInviteButton invite={reviewInvite} />
+        <QuestReviewDraftReopen invite={reviewInvite} />
         <QuestReviewPhotoStatus invite={reviewInvite} />
       </View>
     );
@@ -322,10 +324,11 @@ export default function QuestByIdScreen({ route, publicProjection, publicStructu
     ? <QuestContentLocaleNotice contentLocale={foreignContentLocale} compact />
     : null, [foreignContentLocale]);
   const statusSlot = useMemo(() => {
-    if (!progressPending && !reviewInvite.photoStatus) return null;
+    if (!progressPending && !reviewInvite.photoStatus && !reviewInvite.canReopenDraft) return null;
     return (
       <>
         <QuestProgressPendingNotice questId={questId} compact />
+        <QuestReviewDraftReopen invite={reviewInvite} />
         <QuestReviewPhotoStatus invite={reviewInvite} />
       </>
     );

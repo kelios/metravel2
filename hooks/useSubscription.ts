@@ -11,7 +11,8 @@ import { useAuthStore } from '@/stores/authStore';
 import { readRetryTwice } from '@/utils/queryRetryPolicy';
 import type { SettingsOwnerScope } from '@/utils/settingsOwnerScope';
 
-type SubscriptionChange = { owner: string; target: number; subscribe: boolean; scope?: SettingsOwnerScope };
+type SubscriptionMutationScope = SettingsOwnerScope & { receiptIsCurrent?: () => boolean };
+type SubscriptionChange = { owner: string; target: number; subscribe: boolean; scope?: SubscriptionMutationScope };
 
 const isCurrentOwner = (owner: string) => {
     const state = useAuthStore.getState();
@@ -53,11 +54,11 @@ export function useSubscriptionMutation() {
             }
         },
         onSuccess: (_result, { owner, target, subscribe, scope }) => {
-            if (!isCurrentOwner(owner) || (scope && !scope.isCurrent())) return;
+            if (!isCurrentOwner(owner) || (scope && !(scope.receiptIsCurrent?.() ?? scope.isCurrent()))) return;
             const statusKey = queryKeys.subscriptionStatus(owner, target);
             queryClient.setQueryData(statusKey, subscribe);
             void queryClient.invalidateQueries({ queryKey: statusKey, exact: true });
-            void queryClient.invalidateQueries({ queryKey: queryKeys.compactSocialPage(owner, 'subscriptions'), exact: true });
+            void queryClient.invalidateQueries({ queryKey: queryKeys.compactSocialPage(owner, 'subscriptions'), exact: false });
             void queryClient.invalidateQueries({ queryKey: queryKeys.mySubscriptions(owner), exact: true });
             void queryClient.invalidateQueries({ queryKey: queryKeys.userProfile(owner), exact: true });
         },

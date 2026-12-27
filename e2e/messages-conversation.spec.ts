@@ -38,6 +38,8 @@ function makeThread(_currentUserId: number) {
   return {
     id: THREAD_ID,
     participants: [USER1.id, USER2.id],
+    trip_id: null,
+    unread_count: 0,
     created_at: '2026-02-08T10:00:00Z',
     last_message_created_at: lastMsg?.created_at ?? '2026-02-08T10:00:00Z',
   };
@@ -69,29 +71,19 @@ async function seedAuth(page: Page, user: { id: number; name: string }) {
 async function installMocks(page: Page, currentUser: { id: number; name: string }) {
   const otherUsers = currentUser.id === USER1.id ? MOCK_USERS_FOR_USER1 : MOCK_USERS_FOR_USER2;
 
-  // GET /api/message-threads/
-  await page.route('**/api/message-threads/', (route) => {
-    if (route.request().method() !== 'GET') return route.fallback();
-    const url = route.request().url();
-    if (url.includes('thread-by-user')) {
-      return route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ thread_id: THREAD_ID }),
-      });
+  // The folder list is owner-scoped; each context's normal conversation is inbox-only.
+  await page.route(url => url.pathname === '/api/message-threads/', (route) => {
+    const request = route.request();
+    if (request.method() !== 'GET') return route.fallback();
+    const folders = new URL(request.url()).searchParams.getAll('folder');
+    const headers = { 'Cache-Control': 'private, no-store', Vary: 'Authorization, Cookie, X-MeTravel-Expected-Owner' };
+    if (folders.length && request.headers()['x-metravel-expected-owner'] !== String(currentUser.id)) {
+      return route.fulfill({ status: 409, headers, json: { code: 'session_owner_mismatch' } });
     }
-    if (url.includes('available-users')) {
-      return route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(otherUsers),
-      });
+    if (folders.length > 1 || (folders.length && !['inbox','archive'].includes(folders[0]))) {
+      return route.fulfill({ status: 400, headers, json: { detail: 'Invalid folder' } });
     }
-    return route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify([makeThread(currentUser.id)]),
-    });
+    return route.fulfill({ headers, json: folders[0] === 'archive' ? [] : [makeThread(currentUser.id)] });
   });
 
   await page.route('**/api/message-threads/available-users/**', (route) =>

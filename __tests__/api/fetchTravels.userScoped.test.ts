@@ -1,4 +1,5 @@
-import { fetchTravels } from '@/api/travelsApi';
+import { buildTravelQueryParams } from '@/utils/filterQuery';
+import { fetchMyTravels, fetchTravels } from '@/api/travelsApi';
 
 // Мокаем fetchWithTimeout, чтобы не делать реальные запросы, и анализируем URL
 jest.mock('@/utils/fetchWithTimeout', () => ({
@@ -29,6 +30,25 @@ describe('fetchTravels user-scoped behaviour', () => {
   beforeEach(() => {
     fetchWithTimeout.mockClear();
     safeJsonParse.mockClear();
+  });
+
+  it('uses the same published-only owner filter for PDF selection and count', async () => {
+    const input = Object.freeze({ draftsOnly: true, moderation: 0, publication_status: 'draft', includeDrafts: true });
+    const params = buildTravelQueryParams(input, { isExport: true, userId: '123', routeUserId: '456' });
+    const items = Object.freeze([
+      Object.freeze({ id: 1, name: '', publish: 0, moderation: 0 }),
+      Object.freeze({ id: 2, name: 'Черновик', publish: 0, moderation: 0 }),
+      Object.freeze({ id: 3, name: 'Без названия', publish: 1, moderation: 1 }),
+    ]);
+    safeJsonParse.mockResolvedValueOnce({ data: items, total: 3 });
+    const result = await fetchTravels(0, 10, '', params);
+    await fetchMyTravels({ user_id: '123', perPage: 1 });
+    expect(result.data.map(travel => travel.id)).toEqual([3]);
+    expect(fetchWithTimeout).toHaveBeenCalledTimes(2);
+    for (const [url] of fetchWithTimeout.mock.calls) {
+      expect(JSON.parse(new URL(url, 'https://example.test').searchParams.get('where')!))
+        .toEqual({ user_id: '123', publish: 1, moderation: 1 });
+    }
   });
 
   it('должен добавлять publish/moderation по умолчанию для глобальных списков (без user_id)', async () => {
