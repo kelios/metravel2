@@ -110,11 +110,13 @@ export async function deleteMapRegionOffline(regionId: string, scope?: OfflinePa
   if (scope) {
     // The catalog serializes the ready-manifest check with save/pin/remove.
     // Loading the native adapter may yield; check the same intent again here.
-    if (Platform.OS === 'web') return offlineCatalog.remove(keyForRegion(regionId), scope);
-    return offlineCatalog.remove(keyForRegion(regionId), scope, async (canStart, begin) => {
-      const { deleteRegionIfCurrent } = await import('@/utils/mapTileCache');
-      return deleteRegionIfCurrent(regionId, canStart, begin);
-    });
+    if (Platform.OS !== 'web') {
+      return offlineCatalog.remove(keyForRegion(regionId), scope, async (canStart, begin) => {
+        const { deleteRegionIfCurrent } = await import('@/utils/mapTileCache');
+        return deleteRegionIfCurrent(regionId, canStart, begin);
+      });
+    }
+    return offlineCatalog.remove(keyForRegion(regionId), scope);
   }
   if (Platform.OS !== 'web') {
     const { deleteRegion } = await import('@/utils/mapTileCache');
