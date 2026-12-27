@@ -24,6 +24,9 @@ export const fetchUploadWithTransientRetry = async (
     retries: number = UPLOAD_TRANSIENT_RETRIES,
     beforeDispatch?: () => void,
 ): Promise<Response> => {
+    // The points endpoint has no idempotency key. A 502 can follow a
+    // committed import, including through the local development proxy.
+    const replayable = endpoint !== '/user-points/import/';
     let attempt = 0;
 
     while (true) {
@@ -32,10 +35,11 @@ export const fetchUploadWithTransientRetry = async (
             `${baseURL}${endpoint}`,
             { ...init, ...getApiRequestCredentials() },
             timeout,
+            replayable ? undefined : { retry: false },
         );
         beforeDispatch?.();
         const shouldRetry =
-            attempt < retries && !response.ok && isTransientUploadStatus(response.status);
+            replayable && attempt < retries && !response.ok && isTransientUploadStatus(response.status);
 
         if (!shouldRetry) {
             return response;

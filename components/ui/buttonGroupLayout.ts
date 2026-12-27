@@ -1,4 +1,4 @@
-import { PixelRatio, Platform, type ViewStyle } from 'react-native'
+import { PixelRatio, Platform, StyleSheet, type TextStyle, type ViewStyle } from 'react-native'
 
 import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { buttonLabelGlyphWidth } from '@/constants/buttonLabelGlyphWidths'
@@ -6,7 +6,7 @@ import { buttonLabelGlyphWidth } from '@/constants/buttonLabelGlyphWidths'
 /**
  * Раскладка кнопки в ряду действий (`ui/ButtonGroup`, группа `ui/EmptyState`).
  *
- * Кнопки ряда делят его поровну, подпись переносится по словам. Слово при этом не
+ * Кнопки получают долю по подписи и делят поровну оставшееся место. Слово при этом не
  * рвётся: кнопка не бывает уже самого длинного слова своей подписи. Когда сумма таких
  * минимумов с зазорами больше ряда, лишняя кнопка переносится на следующую строку
  * целиком — это решает `max(flexBasis, minWidth)` и в CSS, и в Yoga.
@@ -72,6 +72,22 @@ const labelWidthRatio = (label: string): number => [...label].reduce((sum, char)
 const longestWordRatio = (label: string): number =>
   Math.max(...label.replace(/\//g, '/ ').split(/[ \t\r\n]+/).map(wordWidthRatio));
 
+// A compact pair must fit two actual lines. The ordinary space has the
+// same advance as NBSP, the space included in our system glyph calibration.
+const twoLineWidthRatio = (label: string): number => {
+  const words = label.trim().split(/[ \t\r\n]+/).map(wordWidthRatio);
+  const space = buttonLabelGlyphWidth('\u00a0');
+  const total = words.reduce((sum, width) => sum + width, 0) + space * (words.length - 1);
+  let best = total;
+  let left = 0;
+  for (const word of words) {
+    left += word;
+    best = Math.min(best, Math.max(left, total - left - space));
+    left += space;
+  }
+  return best;
+};
+
 function estimateMinWidth(label: string, fontSize: number, chrome: number, fontScale: number): number {
   const word = Math.ceil(longestWordRatio(label) * fontSize * fontScale);
   return Math.min(BUTTON_GROUP_MAX_ITEM_WIDTH, word + WORD_SLACK + chrome);
@@ -90,6 +106,7 @@ function nativeFontScale(boldText: boolean): number {
  */
 type ButtonGroupItemProps = {
   label?: unknown;
+  labelStyle?: unknown;
   groupLabel?: unknown;
   groupFontSize?: unknown;
   icon?: unknown;
@@ -121,12 +138,24 @@ export function buttonGroupItemStyle(
   // Рамка 2 px вместо 1.
   const outlined = props.variant === 'outline' || props.variant === 'danger-outline';
   const compactPadding = ownsPadding && size === 'sm';
-  const paddingHorizontal = compactPadding ? BUTTON_GROUP_ITEM_PADDING : BUTTON_SIZE_METRICS[size].paddingHorizontal;
+  const compactPair = compactPadding && labelledCount === 2 && !hasIcon && label &&
+    StyleSheet.flatten(props.labelStyle as TextStyle)?.fontSize === DESIGN_TOKENS.typography.sizes.xs;
+  const paddingHorizontal = compactPair ? DESIGN_TOKENS.spacing.xxs : compactPadding ? BUTTON_GROUP_ITEM_PADDING : BUTTON_SIZE_METRICS[size].paddingHorizontal;
   // Пол — область нажатия. В группе из четырёх и более действий он шире: ряд из
   // четырёх кнопок по одному слову на телефоне не читается, часть должна перенестись.
   const flexFloor = labelledCount >= 4 ? BUTTON_GROUP_MIN_ITEM_WIDTH : BUTTON_MIN_TARGET;
   const padding = compactPadding ? { paddingLeft: paddingHorizontal, paddingRight: paddingHorizontal } : null;
   const chrome = paddingHorizontal * 2 + (outlined ? OUTLINED_BORDER_CHROME : BORDER_CHROME) + (hasIcon ? ICON_SLOT_WIDTH : 0);
+  if (compactPair && label) {
+    const scale = Platform.OS === 'web' ? PixelRatio.getFontScale() : nativeFontScale(boldText);
+    const font = DESIGN_TOKENS.typography.sizes.xs;
+    return {
+      flexBasis: Math.min(BUTTON_GROUP_MAX_ITEM_WIDTH, Math.max(flexFloor,
+        Math.ceil(twoLineWidthRatio(label) * font * scale) + chrome + WORD_SLACK)),
+      minWidth: Platform.OS === 'web' ? 'min-content' as unknown as number : estimateMinWidth(label, font, chrome, scale),
+      ...padding,
+    };
+  }
   if (Platform.OS === 'web') {
     // #5348 is web-only. Preserve the existing web row fit while actual
     // two-line browser geometry is verified; do not apply this basis to native.

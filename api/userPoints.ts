@@ -1,4 +1,6 @@
 import { apiClient } from './client';
+import { decodeImportCommit, decodeImportPreview } from './pointImportCodec';
+import { usesWebCookieAuth } from '@/utils/authPlatform';
 import { expectedOwnerHeaders } from '@/api/expectedOwnerRequest';
 import {
   isPointRetryReceipt,
@@ -7,8 +9,6 @@ import {
   type UserPointPin,
   type ImportPointsResult,
   type ImportPreviewResult,
-  type ImportPreviewPoint,
-  type ImportPreviewSummary,
   type DedupePolicy,
   type PointFilters,
   type RouteRequest,
@@ -26,6 +26,7 @@ export interface ImportOptions {
   dedupePolicy?: DedupePolicy;
   defaultColor?: string;
   defaultStatus?: string;
+  assertCurrent?: () => void;
 }
 
  const USER_POINTS_LIST_TIMEOUT_MS = 30000;
@@ -133,140 +134,6 @@ const readPointsPayload = (raw: unknown): PaginatedPage<ImportedPoint> => {
   return { items: [], total: 0 };
 };
 
-const normalizeImportPointsResult = (raw: unknown): ImportPointsResult => {
-  if (!raw || typeof raw !== 'object') {
-    return {
-      importId: '',
-      dedupePolicy: 'skip',
-      totalParsed: 0,
-      created: 0,
-      updated: 0,
-      skipped: 0,
-      errors: [],
-    };
-  }
-
-  const r = raw as Record<string, unknown>;
-
-  const rawErrors = r.errors;
-  const errors: Record<string, unknown>[] = Array.isArray(rawErrors)
-    ? rawErrors.map((e: unknown) =>
-        e && typeof e === 'object' ? (e as Record<string, unknown>) : { message: String(e) }
-      )
-    : [];
-
-  const created =
-    (typeof r.created === 'number' ? r.created : undefined) ??
-    (typeof r.imported === 'number' ? r.imported : undefined) ??
-    (Array.isArray(r.points) ? r.points.length : undefined) ??
-    0;
-
-  const updated =
-    (typeof r.updated === 'number' ? r.updated : undefined) ??
-    (typeof r.updated_count === 'number' ? r.updated_count : undefined) ??
-    0;
-
-  const skipped =
-    (typeof r.skipped === 'number' ? r.skipped : undefined) ??
-    (typeof r.skipped_count === 'number' ? r.skipped_count : undefined) ??
-    0;
-
-  const totalParsed =
-    (typeof r.totalParsed === 'number' ? r.totalParsed : undefined) ??
-    (typeof r.total_parsed === 'number' ? r.total_parsed : undefined) ??
-    (typeof r.parsed === 'number' ? r.parsed : undefined) ??
-    (typeof r.imported === 'number' && typeof r.skipped === 'number'
-      ? (r.imported as number) + (r.skipped as number)
-      : undefined) ??
-    (created + skipped);
-
-  const importId =
-    (typeof r.importId === 'string' ? r.importId : undefined) ??
-    (typeof r.import_id === 'string' ? r.import_id : undefined) ??
-    (typeof r.id === 'string' ? r.id : undefined) ??
-    '';
-
-  const dp = r.dedupePolicy ?? r.dedupe_policy;
-  const dedupePolicy: DedupePolicy =
-    (dp === 'merge' || dp === 'skip' || dp === 'duplicate' ? dp : 'skip');
-
-  return {
-    importId,
-    dedupePolicy,
-    totalParsed: Number.isFinite(totalParsed) ? totalParsed : 0,
-    created: Number.isFinite(created) ? created : 0,
-    updated: Number.isFinite(updated) ? updated : 0,
-    skipped: Number.isFinite(skipped) ? skipped : 0,
-    errors,
-  };
-};
-
-const toNumber = (v: unknown, fallback = 0): number =>
-  typeof v === 'number' && Number.isFinite(v) ? v : fallback;
-
-const toStringArray = (v: unknown): string[] =>
-  Array.isArray(v) ? v.map((x) => (typeof x === 'string' ? x : String(x))) : [];
-
-const normalizePreviewPoint = (raw: unknown): ImportPreviewPoint => {
-  const p = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
-  return {
-    name: typeof p.name === 'string' && p.name ? p.name : i18nT('errorsStatic:api.userPoints.untitled'),
-    description: typeof p.description === 'string' ? p.description : null,
-    latitude: toNumber(p.latitude),
-    longitude: toNumber(p.longitude),
-    address: typeof p.address === 'string' ? p.address : null,
-    color: typeof p.color === 'string' ? p.color : 'brown',
-    status: typeof p.status === 'string' ? p.status : 'planned',
-    source: typeof p.source === 'string' ? p.source : '',
-    originalId:
-      typeof p.original_id === 'string'
-        ? p.original_id
-        : typeof p.originalId === 'string'
-          ? p.originalId
-          : null,
-    categoryIds: toStringArray(p.category_ids ?? p.categoryIds),
-  };
-};
-
-const normalizeImportPreviewSummary = (raw: unknown): ImportPreviewSummary => {
-  const s = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
-  const strings = (v: unknown): string[] =>
-    Array.isArray(v) ? v.map((x) => (typeof x === 'string' ? x : JSON.stringify(x))) : [];
-  return {
-    totalParsed: toNumber(s.total_parsed ?? s.totalParsed),
-    valid: toNumber(s.valid),
-    created: toNumber(s.created),
-    updated: toNumber(s.updated),
-    skipped: toNumber(s.skipped),
-    duplicates: toNumber(s.duplicates),
-    warnings: strings(s.warnings),
-    errors: strings(s.errors),
-  };
-};
-
-const normalizeImportPreviewResult = (raw: unknown): ImportPreviewResult => {
-  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
-  const dp = r.dedupe_policy ?? r.dedupePolicy;
-  const dedupePolicy: DedupePolicy =
-    dp === 'merge' || dp === 'skip' || dp === 'duplicate' ? dp : 'merge';
-  const previewRows = Array.isArray(r.points_preview)
-    ? r.points_preview
-    : Array.isArray(r.points)
-      ? r.points
-      : [];
-  return {
-    importId:
-      (typeof r.importId === 'string' ? r.importId : undefined) ??
-      (typeof r.import_id === 'string' ? r.import_id : undefined) ??
-      '',
-    dryRun: r.dry_run === true || r.dryRun === true,
-    source: typeof r.source === 'string' ? r.source : '',
-    dedupePolicy,
-    points: previewRows.map(normalizePreviewPoint),
-    summary: normalizeImportPreviewSummary(r.summary),
-  };
-};
-
 /**
  * Resolve a picked file / File into a FormData `file` part usable on web and native.
  * Backend now parses every supported format server-side (KML/KMZ/GPX/GeoJSON/JSON),
@@ -319,21 +186,33 @@ const buildImportFormData = async (
   return formData;
 };
 
+async function uploadPoints(file: FileInput, options: ImportOptions | undefined, dryRun: boolean) {
+  options?.assertCurrent?.();
+  const body = await buildImportFormData(file, options, dryRun);
+  options?.assertCurrent?.();
+  const endpoint = '/user-points/import/';
+  // Cookie uploads retain the ordinary auth transition guard. This endpoint
+  // has no server-side expected-owner contract. Native uses a scoped token.
+  const raw = usesWebCookieAuth()
+    ? await apiClient.uploadFormData<unknown>(endpoint, body, 'POST')
+    : await apiClient.uploadFormData<unknown>(endpoint, body, 'POST', undefined,
+        { assertCurrent: options?.assertCurrent, retryTransient: false, retryAuth: false });
+  options?.assertCurrent?.();
+  return raw;
+}
+
 export const userPointsApi = {
   /**
    * Server-side preview (dry-run): backend parses + validates the file and returns
    * `points_preview` + `summary` without writing anything to the DB.
    */
   async previewImport(file: FileInput, options?: ImportOptions): Promise<ImportPreviewResult> {
-    const formData = await buildImportFormData(file, options, true);
-    const raw = await apiClient.uploadFormData<unknown>('/user-points/import/', formData, 'POST');
-    return normalizeImportPreviewResult(raw);
+    const raw = await uploadPoints(file, options, true);
+    return decodeImportPreview(raw, i18nT('errorsStatic:api.userPoints.untitled'));
   },
 
-  async importPoints(file: FileInput, options?: ImportOptions) {
-    const formData = await buildImportFormData(file, options, false);
-    const raw = await apiClient.uploadFormData<unknown>('/user-points/import/', formData, 'POST');
-    return normalizeImportPointsResult(raw);
+  async importPoints(file: FileInput, options?: ImportOptions): Promise<ImportPointsResult> {
+    return decodeImportCommit(await uploadPoints(file, options, false));
   },
 
   async getPoints(filters?: PointFilters) {

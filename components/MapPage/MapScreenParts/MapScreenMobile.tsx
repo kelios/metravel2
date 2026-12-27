@@ -156,7 +156,8 @@ export function MapScreenMobile({
       {/* Онбординг монтируется и на мобильном: вход в тур — строка «Показать
           подсказки по карте» (`map-mobile-help-button`) в карточке «Слои и
           настройки карты» (#2251); без смонтированного тура нажатие ждёт его. */}
-      {shouldLoadOnboarding && (
+      {/* Unmount the delayed tour and its full-screen hit target while a place owns focus. */}
+      {shouldLoadOnboarding && !selectedPlace && (
         <Suspense fallback={null}>
           <MapOnboarding
             targetRegistry={targetRegistry}

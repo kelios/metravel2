@@ -58,14 +58,26 @@ export interface ImportedPoint {
 
 export type DedupePolicy = 'merge' | 'skip' | 'duplicate';
 
-export interface ImportPointsResult {
-  importId: string;
-  dedupePolicy: DedupePolicy;
-  totalParsed: number;
-  created: number;
-  updated: number;
-  skipped: number;
-  errors: Array<Record<string, unknown>>;
+export interface ImportIssue {
+  /** Zero-based source position. A missing index cannot be inferred from the preview. */
+  index: number | null;
+  name: string | null;
+  reason: string | null;
+}
+
+interface ImportCounts {
+  totalParsed: number | null;
+  created: number | null;
+  updated: number | null;
+  skipped: number | null;
+  errors: ImportIssue[];
+}
+
+export interface ImportPointsResult extends ImportCounts {
+  /** Confirmed by the skip policy, receipt totals and matching diagnostics only. */
+  skippedDuplicates: number | null;
+  importId: string | null;
+  dedupePolicy: DedupePolicy | null;
 }
 
 export interface ParsedPoint {
@@ -101,28 +113,21 @@ export interface ImportPreviewPoint {
   categoryIds: string[];
 }
 
-/**
- * Backend import preview/import summary. `created`/`updated`/`skipped` are 0 for dry-run.
- */
-export interface ImportPreviewSummary {
-  totalParsed: number;
-  valid: number;
-  created: number;
-  updated: number;
-  skipped: number;
-  duplicates: number;
+/** Skipped includes invalid rows and, only for skip policy, duplicates. */
+export interface ImportPreviewSummary extends ImportCounts {
+  valid: number | null;
+  duplicates: number | null;
   warnings: string[];
-  errors: string[];
 }
 
 /**
  * Normalized result of a dry-run preview call.
  */
 export interface ImportPreviewResult {
-  importId: string;
-  dryRun: boolean;
+  importId: string | null;
+  dryRun: true;
   source: string;
-  dedupePolicy: DedupePolicy;
+  dedupePolicy: DedupePolicy | null;
   points: ImportPreviewPoint[];
   summary: ImportPreviewSummary;
 }

@@ -135,13 +135,129 @@ describe('userPointsApi.previewImport', () => {
     expect(result.summary).toMatchObject({ totalParsed: 1, valid: 1, warnings: ['w'], errors: [] });
   });
 
-  it('normalizes an empty/invalid response defensively', async () => {
-    mockUploadFormData.mockResolvedValue({});
-    const webFile = new File(['{}'], 'p.geojson', { type: 'application/geo+json' });
-    const result = await userPointsApi.previewImport({ uri: 'x', name: 'p.geojson', file: webFile } as any);
+  it.each([{}, { dry_run: false }, { dry_run: true, dryRun: false }, { dry_run: 'true' }])(
+    'rejects unverified previews %j', async raw => {
+      mockUploadFormData.mockResolvedValueOnce(raw);
+      await expect(userPointsApi.previewImport(new File([], 'input.json'))).rejects.toThrow();
+    },
+  );
 
-    expect(result.points).toEqual([]);
-    expect(result.summary.totalParsed).toBe(0);
-    expect(result.dedupePolicy).toBe('merge');
+  it('does not silently invent policy, counters or points', async () => {
+    mockUploadFormData.mockResolvedValueOnce({ dry_run: true, dedupe_policy: 'bad',
+      points_preview: [null, {}, { latitude: 91, longitude: 0 }] });
+    const result = await userPointsApi.previewImport(new File([], 'input.json'));
+    expect(result).toMatchObject({ points: [], dedupePolicy: null, importId: null,
+      summary: { valid: null, totalParsed: null, skipped: null, errors: [] } });
+  });
+});
+
+describe('userPointsApi import receipts', () => {
+  const file = new File(['{}'], 'fixture.json');
+
+  it('preserves explicit zero and the legacy commit aliases', async () => {
+    mockUploadFormData.mockResolvedValueOnce({
+      id: 'legacy', dedupePolicy: 'skip', imported: 0, updated_count: 0, skipped_count: 1,
+      parsed: 1, errors: [{ index: 0, reason: 'invalid' }],
+    });
+    expect(await userPointsApi.importPoints(file)).toMatchObject({
+      importId: 'legacy', dedupePolicy: 'skip', created: 0, updated: 0, skipped: 1, totalParsed: 1,
+      errors: [{ index: 0, reason: 'invalid' }],
+    });
+  });
+
+  it('keeps a camelCase preview distinct from the subsequent commit', async () => {
+    mockUploadFormData.mockResolvedValueOnce({
+      importId: 'preview', dryRun: true, dedupePolicy: 'merge',
+      pointsPreview: [{ name: 'Point', latitude: 0, longitude: 0, categoryIds: [1] }, null],
+      summary: { totalParsed: 1, valid: 1, created: 0, updated: 0, skipped: 0 },
+    }).mockResolvedValueOnce({
+      importId: 'commit', dryRun: false, dedupePolicy: 'merge',
+      summary: { totalParsed: 1, created: 1, updated: 0, skipped: 0 },
+    });
+    const preview = await userPointsApi.previewImport(file);
+    expect(preview.points).toMatchObject([{ name: 'Point', latitude: 0, longitude: 0, categoryIds: ['1'] }]);
+    expect(await userPointsApi.importPoints(file)).toMatchObject({ importId: 'commit', created: 1, skipped: 0 });
+  });
+});
+
+describe('import receipts for uncertain writes', () => {
+  const file = new File([], 'points.gpx');
+
+  it.each([true, null, 'false', 0])('rejects invalid commit phase %j', async dryRun => {
+    mockUploadFormData.mockResolvedValueOnce({ dry_run: false, dryRun, created: 1 });
+    await expect(userPointsApi.importPoints(file)).rejects.toThrow();
+  });
+
+  it.each([-1, 0.1, NaN, Infinity, '0', null, Number.MAX_SAFE_INTEGER + 1])(
+    'keeps invalid counters unknown (%j)', async value => {
+      mockUploadFormData.mockResolvedValueOnce({ created: value, skipped: value, updated: value,
+        total_parsed: value, points: [], errors: ['text', { index: 0, name: 'A', reason: 'problem', private: true }, {}] });
+      expect(await userPointsApi.importPoints(file)).toEqual({
+        importId: null, dedupePolicy: null, created: null, skipped: null, updated: null, totalParsed: null, skippedDuplicates: null,
+        errors: [
+          { index: null, name: null, reason: 'text' },
+          { index: 0, name: 'A', reason: 'problem' },
+          { index: null, name: null, reason: null },
+        ],
+      });
+    },
+  );
+
+  it('preserves one copy of the server diagnostics and rejects conflicting counters and policy', async () => {
+    const errors = [{ index: 0, reason: 'bad' }];
+    mockUploadFormData.mockResolvedValueOnce({
+      dedupePolicy: 'skip', dedupe_policy: 'merge', created: 1, totalParsed: 2, total_parsed: 3, errors,
+      summary: { errors, created: 0, skipped: 1 },
+    });
+    expect(await userPointsApi.importPoints(file)).toMatchObject({
+      dedupePolicy: null, totalParsed: null, created: null, skipped: 1, errors,
+    });
+  });
+
+  it('checks the initiating session again after preparing the file, before dispatch', async () => {
+    mockUploadFormData.mockClear();
+    const assertCurrent = jest.fn().mockImplementationOnce(() => undefined).mockImplementation(() => { throw new Error('stale'); });
+    await expect(userPointsApi.importPoints(file, { assertCurrent })).rejects.toThrow('stale');
+    expect(mockUploadFormData).not.toHaveBeenCalled();
+  });
+});
+
+describe('point import diagnostics across response levels', () => {
+  const file = new File([], 'points.gpx');
+  const receipt = { dedupe_policy: 'skip', created: 1, updated: 0, skipped: 6, total_parsed: 7 };
+  const a = { index: 0, name: 'A', reason: 'invalid' };
+  const b = { index: 1, name: 'B', reason: 'invalid' };
+  const c = { index: 2, name: 'C', reason: 'invalid' };
+
+  it.each([
+    {}, { errors: null }, { errors: {} }, { errors: [null] }, { errors: ['text only'] },
+    { errors: [], summary: { errors: null } }, { errors: [], total_parsed: 8 },
+    { errors: [], summary: { valid: 6 } }, { errors: [], summary: { duplicates: 2 } },
+    { errors: [a, a] }, { errors: [{ ...a, index: 7 }] },
+  ])('does not infer duplicates from missing, malformed or conflicting data %j', async overrides => {
+    mockUploadFormData.mockResolvedValueOnce({ ...receipt, ...overrides });
+    expect((await userPointsApi.importPoints(file)).skippedDuplicates).toBeNull();
+  });
+
+  it.each([
+    { errors: [] }, { summary: { errors: [] } }, { errors: [], summary: { errors: [], duplicates: 6, valid: 7 } },
+  ])('recognises an explicit empty diagnostics list %j', async fields => {
+    mockUploadFormData.mockResolvedValueOnce({ ...receipt, ...fields });
+    expect((await userPointsApi.importPoints(file)).skippedDuplicates).toBe(6);
+  });
+
+  it.each([
+    { top: [a, b], nested: [b, a], expected: [a, b], duplicates: 4 },
+    { top: [a, b], nested: [a, c], expected: [a, b, c], duplicates: null },
+    { top: [a], nested: [b, c], expected: [a, b, c], duplicates: null },
+    { top: [a, a, b], nested: [b, b, a], expected: [a, a, b, b], duplicates: null },
+    { top: [a], nested: [{ ...a, reason: 'other' }], expected: [a, { ...a, reason: 'other' }], duplicates: null },
+  ])('preserves the maximum multiplicity across preview and commit %j', async ({ top, nested, expected, duplicates }) => {
+    const raw = { ...receipt, errors: top, summary: { errors: nested } };
+    mockUploadFormData.mockResolvedValueOnce({ ...raw, dry_run: true }).mockResolvedValueOnce(raw);
+    expect((await userPointsApi.previewImport(file)).summary.errors).toEqual(expected);
+    const commit = await userPointsApi.importPoints(file);
+    expect(commit.errors).toEqual(expected);
+    expect(commit.skippedDuplicates).toBe(duplicates);
   });
 });

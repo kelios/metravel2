@@ -73,6 +73,16 @@ describe('api/client: anonymous 401 retry is limited to safe methods (API-2)', (
     Platform.OS = originalPlatformOS;
   });
 
+  it.each([502, 503])('does not replay a multipart point import on HTTP %i', async status => {
+    Platform.OS = 'web';
+    mockedFetchWithTimeout.mockResolvedValue({
+      ...unauthorized(), status, text: async () => '',
+    });
+    await expect(apiClient.uploadFormData('/user-points/import/', new FormData())).rejects.toMatchObject({ status });
+    expect(mockedFetchWithTimeout).toHaveBeenCalledTimes(1);
+    expect(mockedFetchWithTimeout.mock.calls[0][3]).toMatchObject({ retry: false });
+  });
+
   it.each([
     ['post', () => apiClient.post('/quests/42/result', { answer: 'x' })],
     ['put', () => apiClient.put('/user/me', { name: 'x' })],
