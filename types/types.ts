@@ -201,6 +201,8 @@ export type Travel = TravelModerationMetadata & {
     mapImageUrl?: string
 
     countryCode: string
+    /** Public detail country IDs, in the order of countryName and countryCode. */
+    countries?: readonly (number | string)[]
     // Дополнительные поля, которые могут приходить из API
     user?: {
         id: number;

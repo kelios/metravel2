@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { useThemedColors } from '@/hooks/useTheme'
 import { DESIGN_TOKENS } from '@/constants/designSystem'
@@ -19,7 +19,8 @@ export default function PhotoIndexGrid({ images, currentIndex, onSelect, onClose
   const close = useRef<HTMLButtonElement>(null)
   const closeHandler = useRef(onClose)
   closeHandler.current = onClose
-  useEffect(() => {
+  // Release focus and the body lock before FullscreenGallery takes both in its layout effect.
+  useLayoutEffect(() => {
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
     const root = document.getElementById('root')
     const madeRootInert = Boolean(root && !root.inert && !root.contains(dialog.current))

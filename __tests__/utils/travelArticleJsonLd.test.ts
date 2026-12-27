@@ -1,4 +1,4 @@
-import { buildTravelArticleStructuredData, buildTravelBreadcrumbStructuredData } from '@/utils/travelArticleJsonLd'
+import { buildTravelArticleStructuredData } from '@/utils/travelArticleJsonLd'
 
 describe('shared travel SSR/static structured data', () => {
   it('preserves the static Article author, publisher, dates, canonical and normalized image', () => {
@@ -24,18 +24,6 @@ describe('shared travel SSR/static structured data', () => {
       datePublished: '2025-01-01T00:00:00.000Z', dateModified: '2025-01-01T00:00:00.000Z', image: ['https://metravel.by/gallery/1?w=1280'],
     })
     expect(buildTravelArticleStructuredData({ headline: '', canonical: '/demo' })).toBeNull()
-  })
-
-  it('keeps the published discovery breadcrumb rather than switching it to search', () => {
-    const breadcrumb = buildTravelBreadcrumbStructuredData({ headline: 'Название', canonical: 'https://metravel.by/travels/demo' })
-    expect(breadcrumb).toMatchObject({
-      '@type': 'BreadcrumbList',
-      itemListElement: [
-        { position: 1, name: 'Главная', item: 'https://metravel.by/' },
-        { position: 2, name: 'Путешествия', item: 'https://metravel.by/travelsby' },
-        { position: 3, name: 'Название', item: 'https://metravel.by/travels/demo' },
-      ],
-    })
   })
 
   it.each([

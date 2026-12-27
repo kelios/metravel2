@@ -55,9 +55,7 @@ function WebTravelDetailsLoadingFallback() {
             </View>
           </View>
           <View {...webDataSetProps({ travelWebLoadingColumn: 'true' })} style={getTravelDetailsDesktopContentColumnStyle()}>
-            <View testID="travel-details-hero-slider-container">
-              <SkeletonLoader width="100%" height="100%" borderRadius={DESIGN_TOKENS.radii.xl} />
-            </View>
+            <div data-travel-breadcrumbs="" aria-hidden="true"><SkeletonLoader width="60%" height={12} borderRadius={4} /></div>
             <div data-travel-first-screen="heading" data-travel-loading-heading="true">
               <div data-travel-first-screen="title" data-travel-loading-title="true">
                 <SkeletonLoader width="92%" height={MOBILE_TITLE_BAR_PX} borderRadius={8} />
@@ -72,6 +70,9 @@ function WebTravelDetailsLoadingFallback() {
                 <SkeletonLoader width={TRAVEL_FIRST_SCREEN.favoriteReserveWidthPx} height={TRAVEL_FIRST_SCREEN.favoriteReservePx} borderRadius={DESIGN_TOKENS.radii.pill} />
               </div>
             </div>
+            <View testID="travel-details-hero-slider-container">
+              <SkeletonLoader width="100%" height="100%" borderRadius={DESIGN_TOKENS.radii.xl} />
+            </View>
             <View style={{ paddingVertical: DESIGN_TOKENS.spacing.lg, gap: DESIGN_TOKENS.spacing.lg }}>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: DESIGN_TOKENS.spacing.sm }}>
                 <SkeletonLoader width={100} height={20} borderRadius={12} />

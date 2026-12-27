@@ -88,6 +88,27 @@ describe('TravelDetailsCriticalShell single H1 (web)', () => {
     ))
   }
 
+  it.each(['ru', 'be', 'uk', 'pl', 'en'])('matches country links and JSON-LD in %s', async locale => {
+    const { i18n } = require('@/i18n')
+    const { createTravelBreadcrumbJsonLd } = require('@/utils/travelSeo')
+    const travel = { id: 1, slug: 'test', name: 'Маршрут', countryName: 'Польша', countryCode: 'PL', countries: [160] }
+    const { container } = renderShell({ travel, loaderTravel: true })
+    try {
+      await act(async () => { await i18n.changeLanguage(locale) })
+      const nav = container.querySelector('nav[data-travel-breadcrumbs]')!
+      expect(nav.nextElementSibling?.querySelector('h1')?.textContent).toBe(travel.name)
+      expect(nav.querySelector('[aria-current="page"]')?.textContent).toBe(travel.name)
+      const anchors = Array.from(nav.querySelectorAll('a'))
+      expect(anchors.map(link => link.getAttribute('href'))).toEqual(['/', '/search', '/search?countries=160'])
+      const entries = createTravelBreadcrumbJsonLd(travel).itemListElement
+      expect(entries.slice(0, -1)).toEqual(anchors.map((link, index) => ({
+        '@type': 'ListItem', name: link.textContent, position: index + 1, item: 'https://metravel.by' + link.getAttribute('href'),
+      })))
+      expect(entries[1].name).toBe(i18n.t('navigationStatic:catalogEntry.routes'))
+      expect(entries[3]).toMatchObject({ name: travel.name, item: 'https://metravel.by/travels/test' })
+    } finally { await act(async () => { await i18n.changeLanguage('ru') }) }
+  })
+
   describe('loaded web geometry ownership (#3398)', () => {
     it.each([
       ['hydration snapshot', true, 0],
@@ -159,7 +180,7 @@ describe('TravelDetailsCriticalShell single H1 (web)', () => {
       expect(h1s[0].style.fontSize).toBe(fontSize)
 
       // Reading order at both widths: heading row (h1 + «Хочу поехать»),
-      // gallery, facts/actions, then article. Desktop visual order is CSS-owned.
+      // gallery, facts/actions, then article.
       const hero = container.querySelector('[data-testid="travel-details-hero"]')
       const heading = container.querySelector('[data-travel-first-screen="heading"]')
       const extras = container.querySelector('[data-testid="hero-extras"]')
@@ -248,7 +269,7 @@ describe('TravelDetailsCriticalShell single H1 (web)', () => {
       expect(container.querySelectorAll('h1')).toHaveLength(1)
     })
 
-    it('keeps the mobile lift and moves only banner/gallery visually on desktop', () => {
+    it('keeps the heading above the gallery before and after hydration', () => {
       const { container } = renderShell({ isMobile: true, screenWidth: 390, travel: fullTravel })
       const { outside, mobile: rest } = firstScreenCss(container)
       const desktopStart = rest.indexOf('@media(min-width:768px){')
@@ -270,8 +291,7 @@ describe('TravelDetailsCriticalShell single H1 (web)', () => {
       expect(outside).not.toContain('"title"')
       expect(outside).not.toContain('order')
       expect(outside.trim()).toContain('[data-travel-first-screen="meta"]{display:none}')
-      // Desktop keeps its original visual gallery-first layout without moving
-      // the heading in the DOM or introducing CSS ordering for its children.
+      // Desktop follows reading order. Only the stale-content banner can precede it.
       expect(desktop).toContain('[data-travel-first-screen="heading"]{display:flex;')
       const desktopOrderRules = Array.from(
         desktop.matchAll(/([^\n{}]+)\{[^{}]*\border\s*:\s*([^;}]+)/g),
@@ -279,7 +299,6 @@ describe('TravelDetailsCriticalShell single H1 (web)', () => {
       )
       expect(desktopOrderRules).toEqual([
         ['[data-testid="travel-details-stale-content-banner"]', '-2'],
-        ['[data-testid="travel-details-hero"]', '-1'],
       ])
     })
 

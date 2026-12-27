@@ -8,28 +8,9 @@ import { travelCountryLabel } from '@/utils/travelReferenceLabels'
 import { formatDays } from '@/utils/pluralize'
 
 /**
- * #2904: первый экран статьи на mobile web (< 768 px) — h1 и строка меты над
- * галереей, компактная подпись точки под фото (#3513: текст 15 px цветом текста,
- * счётчик мелким серым), дальше табы
- * (`docs/features/ux-audit-2026-11-mocks.md` §4). Desktop-порядок не меняется.
- *
- * Порядок держит CSS, а не JS-ветка: `useResponsive` отдаёт ширину 0 на SSR и
- * в кадре гидрации на ЛЮБОМ экране, поэтому `isMobile`-ветка на desktop
- * переставила бы блоки уже после первой отрисовки (CLS). DOM остаётся
- * desktop-порядка (hero → h1 → статья), а ниже брейкпоинта `order:-1` поднимает
- * h1 и мету в начало flex-колонки контента. Одна таблица стилей действует и на
- * router-SSR HTML, и на гидрированный React — геометрия совпадает до и после.
- *
- * Значения продублированы в SSG-шелле (`scripts/ssg-skeletons.js`: CommonJS на
- * этапе сборки не импортирует TS); паритет держит
- * `__tests__/components/travel/travelFirstScreenLayout.test.ts`.
- *
- * Desktop (≥ 768 px): DOM и визуальный порядок совпадают — галерея → подпись →
- * строка заголовка (h1 слева, «Хочу поехать» справа) → факты и действия →
- * статья. Строку держит обёртка `heading`; ширина кнопки зарезервирована, чтобы
- * ленивый слот не сдвигал перенос h1. Табы быстрых переходов при ≥ 1280 px
- * скрыты тем же медиазапросом, что открывает левый сайдбар с той же
- * навигацией, — CSS, а не `isMobile`, по той же причине (ширина 0 на SSR).
+ * #5458: H1 предшествует галерее на обеих ширинах. CSS отвечает за мобильную
+ * строку меты и desktop-ряд H1 с избранным до появления ширины при гидратации.
+ * Геометрию загрузки проверяет travelFirstScreenLayout.test.ts.
  */
 export const TRAVEL_FIRST_SCREEN = {
   /** Последний mobile-пиксель: тот же порог, что `isMobile` (`width < tablet`). */
@@ -123,6 +104,10 @@ const DESCRIPTION = '[data-testid="travel-details-description"]'
 const ANCHOR_TARGETS = `${DESCRIPTION} :is(h2,h3,h4)[id],${DESCRIPTION} :is(h2,h3,h4) span[id]`
 
 export const TRAVEL_FIRST_SCREEN_STYLES = `
+[data-travel-breadcrumbs]{display:flex;align-items:center;min-width:0;max-width:100%;height:28px;gap:6px;white-space:nowrap;color:var(--color-textMuted);font:400 13px/28px ${MOBILE_SANS_FONT}}
+[data-travel-breadcrumbs] a,[data-travel-breadcrumbs] [aria-current]{min-width:0;overflow:hidden;text-overflow:ellipsis}
+[data-travel-breadcrumbs] a{color:var(--color-primaryText);outline-offset:-2px}
+[data-travel-breadcrumbs] [aria-current]{flex:1 0 2em}
 ${SCREEN}="meta"]{display:none}
 ${SCREEN}="answer"]{flex:0 0 100%;min-width:0;overflow-wrap:anywhere}
 ${ANCHOR_TARGETS}{scroll-margin-top:max(${F.anchorGapPx}px,var(--article-reading-anchor-inset,0px))}
@@ -131,10 +116,13 @@ ${SCREEN}="favorite"]{min-height:${F.favoriteReservePx}px;margin-bottom:12px}
 ${ANCHOR_TARGETS}{scroll-margin-top:max(${F.anchorGapPx + F.quickJumpsStickyPx}px,var(--article-reading-anchor-inset,0px))}
 [data-testid="travel-details-scroll"]:has([data-travel-quick-jumps="true"]) [data-testid="article-reading-tools"]{--article-reading-tools-sticky-top:${F.quickJumpsStickyPx + 8}px}
 [data-testid="travel-details-stale-content-banner"]{order:-2}
+[data-travel-breadcrumbs]{order:-1;gap:4px}
 ${SCREEN}="heading"]{order:-1}
 [data-testid="travel-details-desktop-related-nav-reserve"]{display:none!important}
 [${TRAVEL_FIRST_SCREEN_ATTR}="title"]{order:-1;margin:${F.titleMarginTopPx}px 0 ${F.titleMarginBottomPx}px!important}
 [${TRAVEL_FIRST_SCREEN_ATTR}="meta"]{order:-1;display:block;height:${F.metaReservePx}px;margin:0 0 ${F.metaMarginBottomPx}px;font:400 ${F.metaFontSizePx}px/${F.metaReservePx}px ${MOBILE_SANS_FONT};color:var(--color-textMuted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+[data-travel-breadcrumbs]+div ${SCREEN}="title"]{margin-top:0!important}
+[data-travel-breadcrumbs]+div ${SCREEN}="meta"],[data-travel-breadcrumbs]+div ${SCREEN}="favorite"]{margin-bottom:4px}
 [data-travel-loading-heading] ${SCREEN}="meta"]{display:flex;align-items:center}
 ${SCREEN}="meta"] [data-travel-author-link]{display:inline-block;min-width:${DESIGN_TOKENS.touchTarget.minWidth}px;max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:top;outline-offset:-2px}
 [${TRAVEL_QUICK_JUMPS_ATTR}="true"] [role="button"]{padding-inline:${DESIGN_TOKENS.spacing.xs}px;margin-inline-end:${DESIGN_TOKENS.spacing.xxs}px}
@@ -148,8 +136,7 @@ ${CAPTION}="text"]{font:400 15px/21px ${MOBILE_SANS_FONT}!important;font-style:n
 }
 @media(min-width:${F.desktopMinWidth}){
 [data-testid="travel-details-stale-content-banner"]{order:-2}
-[data-testid="travel-details-hero"]{order:-1}
-${SCREEN}="heading"]{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin:12px 0 4px}
+${SCREEN}="heading"]{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin:0 0 4px}
 ${SCREEN}="heading"][data-travel-has-answer="true"]{flex-wrap:wrap}
 ${SCREEN}="title"]{flex:1 1 0;min-width:0;margin:0!important}
 [data-testid="travel-details-quick-facts"]{margin-bottom:${DESIGN_TOKENS.spacing.md}px!important}

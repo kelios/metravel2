@@ -51,6 +51,7 @@ function slots(host: HTMLElement) {
     sidebar: host.querySelector('[data-travel-web-sidebar="true"]'),
     column: host.querySelector('[data-travel-web-loading-column="true"]'),
     hero: host.querySelector('[data-testid="travel-details-hero-slider-container"]'),
+    breadcrumbs: host.querySelector('[data-travel-breadcrumbs]'),
     heading: host.querySelector('[data-travel-first-screen="heading"]'),
     title: host.querySelector('[data-travel-first-screen="title"]'),
     meta: host.querySelector('[data-travel-first-screen="meta"]'),
@@ -72,8 +73,9 @@ it('ships its common geometry and every responsive slot in pending SSR without c
     expect(host.querySelectorAll('[data-travel-web-layout-styles="true"]')).toHaveLength(1)
     expect(host.querySelector('style')?.textContent).toBe(TRAVEL_WEB_LAYOUT_STYLES + TRAVEL_FIRST_SCREEN_STYLES)
     expect(nodes.sidebar?.nextElementSibling).toBe(nodes.column)
-    expect(nodes.column?.firstElementChild).toBe(nodes.hero)
-    expect(nodes.hero?.nextElementSibling).toBe(nodes.heading)
+    expect(nodes.column?.firstElementChild).toBe(nodes.breadcrumbs)
+    expect(nodes.breadcrumbs?.nextElementSibling).toBe(nodes.heading)
+    expect(nodes.heading?.nextElementSibling).toBe(nodes.hero)
     expect(nodes.title?.nextElementSibling).toBe(nodes.meta)
     expect(nodes.meta?.nextElementSibling).toBe(nodes.favorite)
     expect(responsive).not.toHaveBeenCalled()

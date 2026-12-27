@@ -13,7 +13,7 @@ it('keeps the server article graph during an early tap and replaces it when the 
   const load = useLoaderData as jest.Mock
   const faq = { '@type': 'FAQPage', mainEntity: [{ '@type': 'Question', name: 'Когда ехать?' }] }
   const first = { routeKey: 'first-route', travel: { id: 1, slug: 'first-route', name: 'Первый маршрут',
-    description: 'Описание маршрута', user: { id: 3, name: 'Автор' } }, authorSameAs: ['https://example.org/author'], faqJsonLd: faq }
+    countryCode: 'BY', countryName: 'Беларусь', countries: [3], description: 'Описание маршрута', user: { id: 3, name: 'Автор' } }, authorSameAs: ['https://example.org/author'], faqJsonLd: faq }
   load.mockReturnValue(first)
   const metadata = jest.spyOn(model, 'getTravelDetailsSeoMetadata')
   const host = document.createElement('div')
@@ -27,6 +27,9 @@ it('keeps the server article graph during an early tap and replaces it when the 
       { '@type': 'Article', headline: 'Первый маршрут', author: { sameAs: first.authorSameAs } },
       { '@type': 'BreadcrumbList' },
       faq,
+    ])
+    expect(graph()[1].itemListElement.map((item: { item: string }) => item.item)).toEqual([
+      'https://metravel.by/', 'https://metravel.by/search', 'https://metravel.by/travelsby', 'https://metravel.by/travels/first-route',
     ])
     const serverScript = host.querySelector('script')!
     metadata.mockClear()

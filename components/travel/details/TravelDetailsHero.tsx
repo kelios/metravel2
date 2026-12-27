@@ -351,9 +351,16 @@ function TravelHeroSectionInner({
           )}
 
           {isWeb && extrasReady && (webHeroLoaded || ssgHeroHandoffActive) && slideCount === 1 && (
-            <View style={{position:'absolute',top:12,right:12,zIndex:TRAVEL_HERO_LAYERS.favoriteToggle}}>
-              <Suspense fallback={null}><TravelHeroSinglePhotoLinkSlot photoArticle={photoArticle} image={firstImg}/></Suspense>
-            </View>
+            <Suspense fallback={null}>
+              <TravelHeroSinglePhotoLinkSlot
+                photoArticle={photoArticle}
+                image={firstImg}
+                viewer={isMobile ? undefined : {
+                  visible: fullscreenVisible, onOpen: () => handleImagePress(0), onClose: handleCloseFullscreen,
+                  safetyAuthorId, authorName, authoredLocale,
+                }}
+              />
+            </Suspense>
           )}
           {showFavoriteToggle && (
             <Suspense fallback={null}>

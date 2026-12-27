@@ -1,3 +1,4 @@
+import type { SupportedLocale } from '@/i18n/config'
 import { Platform } from 'react-native'
 import { DEFAULT_OG_IMAGE_PATH, buildCanonicalUrl, getSiteBaseUrl, normalizeOgImageUrl } from '@/utils/seo'
 import { getStoredTravelSeoTitle } from '@/utils/seoText'
@@ -59,11 +60,11 @@ export function getTravelDetailsSeoMetadata(travel: any, slug: string) {
   }
 }
 
-export function getTravelDetailsSeoViewModel(travel: any, slug: string, includeJsonLd = true) {
+export function getTravelDetailsSeoViewModel(travel: any, slug: string, includeJsonLd = true, locale?: SupportedLocale) {
   const metadata = getTravelDetailsSeoMetadata(travel, slug)
   return {
     ...metadata,
-    jsonLd: includeJsonLd ? createTravelStructuredData(travel, { canonicalUrl: metadata.canonicalUrl }) : null,
+    jsonLd: includeJsonLd ? createTravelStructuredData(travel, { canonicalUrl: metadata.canonicalUrl, locale }) : null,
   }
 }
 

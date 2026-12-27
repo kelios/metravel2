@@ -72,7 +72,7 @@ const SIGNAL_COPY_KEYS = {
  * app helps right now, and a single store button leads to the platform store
  * (the store itself offers «Open» when the app is already installed).
  */
-function AppInstallBar() {
+function AppInstallBar({ inline = false }: { inline?: boolean }) {
   const colors = useThemedColors()
   const { t } = useTranslation()
   const pathname = usePathname()
@@ -94,7 +94,9 @@ function AppInstallBar() {
   // The home first screen stays clean even after a signal elsewhere (#2907).
   // #3220: a quest page offers the app in its own flow (QuestAppOffer: before
   // the start and on the finale); the floating bar covered the task and answer.
-  const shown = IS_WEB && isMobile && signal !== null && storePlatform !== null && !closed && !footerOverlayOpen &&
+  // During a route transition the old root and the new inline slot may coexist.
+  const article = /^\/(?:(?:be|uk|pl|en)\/)?travels\/[^/]+\/?$/.test(pathname)
+  const shown = IS_WEB && inline === article && isMobile && signal !== null && storePlatform !== null && !closed && !footerOverlayOpen &&
     keyboardInset === 0 && !criticalOwner && pathname !== '/app' && pathname !== '/' && !isQuestDetailHeaderPath(pathname)
 
   useEffect(() => {
@@ -122,10 +124,10 @@ function AppInstallBar() {
   }, [pathname, searchParams])
 
   useEffect(() => {
-    if (!shown) return
+    if (!shown || inline) return
     setBottomChromeReserve(RESERVE_OWNER, bottomOffset + barHeight + DESIGN_TOKENS.spacing.xs)
     return () => releaseBottomChromeReserve(RESERVE_OWNER)
-  }, [barHeight, bottomOffset, shown])
+  }, [barHeight, bottomOffset, inline, shown])
 
   useEffect(() => {
     if (!shown || shownRecorded.current) return
@@ -151,8 +153,8 @@ function AppInstallBar() {
   return (
     <View
       testID="app-install-bar"
-      onLayout={(event) => setBarHeight(event.nativeEvent.layout.height)}
-      style={[styles.wrapper, { bottom: asBottomDimension(bottomPosition) }]}
+      onLayout={inline ? undefined : (event) => setBarHeight(event.nativeEvent.layout.height)}
+      style={[styles.wrapper, inline ? styles.inline : [styles.floating, { bottom: asBottomDimension(bottomPosition) }]]}
     >
       <View style={styles.heading}>
         {width >= 360 && <Image source={APP_ICON} style={styles.icon} resizeMode="contain" accessible={false} />}
@@ -187,15 +189,18 @@ function AppInstallBar() {
 function createStyles(colors: ThemedColors) {
   return StyleSheet.create({
     wrapper: {
-      left: DESIGN_TOKENS.spacing.sm,
-      right: DESIGN_TOKENS.spacing.sm,
-      zIndex: 900,
       padding: DESIGN_TOKENS.spacing.xs,
       gap: DESIGN_TOKENS.spacing.xs,
       borderRadius: DESIGN_TOKENS.radii.lg,
       borderWidth: 1,
       borderColor: colors.borderLight,
       backgroundColor: colors.surface,
+    },
+    inline: { marginVertical: DESIGN_TOKENS.spacing.sm },
+    floating: {
+      left: DESIGN_TOKENS.spacing.sm,
+      right: DESIGN_TOKENS.spacing.sm,
+      zIndex: 900,
       ...webViewStyle({ position: 'fixed', boxShadow: DESIGN_TOKENS.shadows.medium }),
     },
     heading: { flexDirection: 'row', alignItems: 'center', gap: DESIGN_TOKENS.spacing.xs },

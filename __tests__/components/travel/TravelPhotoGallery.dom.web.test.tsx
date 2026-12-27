@@ -6,7 +6,7 @@ import PhotoSingleLink from '@/components/travel/details/PhotoSingleLink.web'
 import type { SliderRef } from '@/components/travel/sliderParts/types'
 
 const mockScrollTo=jest.fn()
-const mockFullscreen=jest.fn((_props:unknown)=>null)
+const mockFullscreen=jest.fn((_props:unknown): React.ReactElement | null => null)
 const mockImageProps=jest.fn()
 jest.mock('expo-clipboard',()=>({setStringAsync:jest.fn(()=>Promise.resolve(true))}))
 jest.mock('@expo/vector-icons/Feather',()=>({__esModule:true,default:({name}:{name:string})=><span data-icon={name}/> }))
@@ -32,6 +32,7 @@ beforeEach(()=>{window.history.replaceState(null,'',path);mockScrollTo.mockClear
 afterEach(()=>window.history.replaceState(null,'',original))
 
 it.each([true,false])('opens the actual 30 photo index only on demand and jumps directly to the selected frame (mobile=%s)',async isMobile=>{
+  props.onImagePress.mockClear()
   render(<TravelHeroInteractiveSlider {...props} isMobile={isMobile}/>)
   const trigger=screen.getByRole('button',{name:'Открыть список фотографий'})
   expect(screen.queryByRole('dialog')).toBeNull()
@@ -48,6 +49,7 @@ it.each([true,false])('opens the actual 30 photo index only on demand and jumps 
 
   fireEvent.click(last)
   expect(mockScrollTo).toHaveBeenLastCalledWith(29,false)
+  expect(props.onImagePress.mock.calls).toEqual(isMobile ? [] : [[29]])
   expect(screen.queryByRole('dialog')).toBeNull()
   expect(document.activeElement).toBe(trigger)
   expect(Clipboard.setStringAsync).not.toHaveBeenCalled()
@@ -55,6 +57,38 @@ it.each([true,false])('opens the actual 30 photo index only on demand and jumps 
   await waitFor(()=>expect(Clipboard.setStringAsync).toHaveBeenCalledWith('https://metravel.by/travels/rodniki-belarusi#photo-929'))
   expect(window.location.pathname+window.location.hash).toBe(path)
 })
+it('hands focus and the scroll lock from the desktop grid to the selected fullscreen frame until Escape', () => {
+  const Gallery = jest.requireActual<typeof import('@/components/travel/FullscreenGallery.web')>('@/components/travel/FullscreenGallery.web').default
+  mockFullscreen.mockImplementation(input => <Gallery {...input as React.ComponentProps<typeof Gallery>} />)
+  function DesktopGallery() {
+    const [frame, setFrame] = React.useState<number | null>(null)
+    return <TravelHeroInteractiveSlider {...props} galleryImages={rows.slice(0, 2)} isMobile={false}
+      onImagePress={setFrame} fullscreenVisible={frame !== null} fullscreenIndex={frame ?? 0}
+      onCloseFullscreen={() => setFrame(null)} />
+  }
+  const overflow = document.body.style.overflow
+  const view = render(<DesktopGallery />)
+  try {
+    const trigger = screen.getByRole('button', { name: 'Открыть список фотографий' })
+    trigger.focus()
+    fireEvent.click(trigger)
+    fireEvent.click(screen.getByRole('button', { name: 'Фото 2 из 2: Фото 2' }))
+    const viewer = screen.getByTestId('travel-fullscreen-gallery')
+    expect(screen.getByTestId('travel-fullscreen-gallery-counter').textContent).toBe('2 / 2')
+    expect(document.activeElement === viewer).toBe(true)
+    expect(document.body.style.overflow).toBe('hidden')
+    fireEvent.keyUp(window, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(document.body.style.overflow).toBe(overflow)
+    expect(document.activeElement).toBe(trigger)
+    expect(mockScrollTo).toHaveBeenLastCalledWith(1, false)
+  } finally {
+    view.unmount()
+    document.body.style.overflow = overflow
+    mockFullscreen.mockImplementation(() => null)
+  }
+})
+
 it('honors direct ID link, leaves ordinary article anchors alone and falls back when photo disappears',async()=>{
   window.history.replaceState(null,'',path+'#photo-920')
   const view=render(<TravelHeroInteractiveSlider {...props}/>)
@@ -157,6 +191,16 @@ it('does not make the filtered fullscreen copy eligible when the original galler
     expect(last.photoLinks).toEqual([null,'https://metravel.by/travels/rodniki-belarusi#photo-901'])
   })
 })
+it('opens a single desktop photo without replacing the LCP image with a slider', () => {
+  const viewer = { visible: false, onOpen: jest.fn(), onClose: jest.fn() }
+  render(<PhotoSingleLink photoArticle={props.photoArticle} image={rows[0]} viewer={viewer}/>)
+  const open = screen.getByRole('button', { name: 'Просмотр фотографий во весь экран' })
+  expect(open.style.cursor).toBe('zoom-in')
+  fireEvent.click(open)
+  expect(viewer.onOpen).toHaveBeenCalledTimes(1)
+  expect(screen.queryByTestId('mock-slider')).toBeNull()
+})
+
 it('copies a lone published backend photo from the lightweight control without mounting a slider',async()=>{
   const view=render(<PhotoSingleLink photoArticle={props.photoArticle} image={rows[0]}/>)
   expect(screen.queryByTestId('mock-slider')).toBeNull()

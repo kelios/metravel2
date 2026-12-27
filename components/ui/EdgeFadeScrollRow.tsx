@@ -1,4 +1,4 @@
-import React, { forwardRef, memo, useCallback, useRef } from 'react'
+import React, { forwardRef, memo, useCallback, useEffect, useRef } from 'react'
 import {
   type ScrollViewInstance,
   Platform,
@@ -52,14 +52,13 @@ export const transparentVariant = (color: string): string => {
 }
 
 /**
- * Докручивает ряд до элемента, на который перешли с клавиатуры.
+ * Докручивает ряд до активной вкладки или до элемента в клавиатурном фокусе.
  *
  * Браузер сам прокручивает только к полностью скрытому элементу: частично
  * видимый получает фокус и остаётся за краем, под затуханием. Мышь и палец не
  * трогаем — ряд не должен уезжать между нажатием и отпусканием.
  */
-const revealKeyboardFocus = (scroller: HTMLElement | null, target: EventTarget | null, inset: number) => {
-  if (!scroller || !(target instanceof HTMLElement) || !target.matches(':focus-visible')) return
+const revealItem = (scroller: HTMLElement, target: HTMLElement, inset: number) => {
   const row = scroller.getBoundingClientRect()
   const item = target.getBoundingClientRect()
   const room = Math.max(0, Math.min(inset, (row.width - item.width) / 2))
@@ -126,6 +125,8 @@ export type EdgeFadeScrollRowProps = Omit<ScrollViewProps, 'horizontal'> & {
   fadeWidth?: number
   /** Show a decorative directional cue on web when there is hidden content. */
   showWebEdgeChevron?: boolean
+  /** Reveal the web aria-current item on changes, without scrolling the page or taking focus. */
+  revealCurrentKey?: string
   /**
    * Ключ пересчёта краёв. По умолчанию — число элементов ряда: сам массив
    * `children` пересоздаётся на каждом рендере и перезапускал бы досчёт впустую.
@@ -151,6 +152,7 @@ const EdgeFadeScrollRow = forwardRef<ScrollViewInstance, EdgeFadeScrollRowProps>
     fadeColor,
     fadeWidth = DEFAULT_FADE_WIDTH,
     showWebEdgeChevron = false,
+    revealCurrentKey,
     contentKey,
     style,
     onScroll,
@@ -177,6 +179,15 @@ const EdgeFadeScrollRow = forwardRef<ScrollViewInstance, EdgeFadeScrollRowProps>
     [ref],
   )
 
+  const revealCurrent = useCallback(() => {
+    if (!IS_WEB || !revealCurrentKey) return
+    const node = innerRef.current?.getScrollableNode?.() as unknown as HTMLElement | null
+    const current = node?.querySelector<HTMLElement>('[aria-current]:not([aria-current="false"])')
+    if (node && current) revealItem(node, current, fadeWidth)
+  }, [fadeWidth, revealCurrentKey])
+
+  useEffect(revealCurrent, [revealCurrent])
+
   const handleScroll = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
       edgeScrollProps.onScroll(event)
@@ -188,23 +199,27 @@ const EdgeFadeScrollRow = forwardRef<ScrollViewInstance, EdgeFadeScrollRowProps>
   const handleLayout = useCallback(
     (event: LayoutChangeEvent) => {
       edgeScrollProps.onLayout(event)
+      revealCurrent()
       onLayout?.(event)
     },
-    [edgeScrollProps, onLayout],
+    [edgeScrollProps, onLayout, revealCurrent],
   )
 
   const handleContentSizeChange = useCallback(
     (width: number, height: number) => {
       edgeScrollProps.onContentSizeChange(width, height)
+      revealCurrent()
       onContentSizeChange?.(width, height)
     },
-    [edgeScrollProps, onContentSizeChange],
+    [edgeScrollProps, onContentSizeChange, revealCurrent],
   )
 
   const handleFocus = useCallback(
     (event: { target: unknown }) => {
       const scroller = innerRef.current?.getScrollableNode?.() as unknown as HTMLElement | null
-      revealKeyboardFocus(scroller, event.target as EventTarget | null, fadeWidth)
+      if (scroller && event.target instanceof HTMLElement && event.target.matches(':focus-visible')) {
+        revealItem(scroller, event.target, fadeWidth)
+      }
     },
     [fadeWidth],
   )

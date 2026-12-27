@@ -46,17 +46,4 @@ function buildTravelArticleStructuredData({ headline, description, canonical, im
   return payload
 }
 
-function buildTravelBreadcrumbStructuredData({ headline, canonical }) {
-  if (!headline || !canonical) return null
-  return {
-    '@context': 'https://schema.org',
-    '@type': 'BreadcrumbList',
-    itemListElement: [
-      { '@type': 'ListItem', position: 1, name: 'Главная', item: `${SITE_URL}/` },
-      { '@type': 'ListItem', position: 2, name: 'Путешествия', item: `${SITE_URL}/travelsby` },
-      { '@type': 'ListItem', position: 3, name: headline, item: canonical },
-    ],
-  }
-}
-
-module.exports = { buildTravelArticleStructuredData, buildTravelBreadcrumbStructuredData }
+module.exports = { buildTravelArticleStructuredData }

@@ -170,10 +170,7 @@ test.describe('Travel details — deterministic product contracts', () => {
     });
   }
 
-  // #2904: mobile first screen reads h1 → meta → gallery; desktop reads
-  // gallery → h1 → facts/actions. The order is a CSS media rule, so both
-  // viewports share one DOM.
-  test('mobile opens with the h1 and meta above the gallery, desktop order unchanged', async ({ page }) => {
+  test('shows the heading before the gallery on mobile and desktop (#2904, #5458)', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await openStableTravel(page);
 
@@ -194,7 +191,7 @@ test.describe('Travel details — deterministic product contracts', () => {
     expect(titleBox!.y).toBeLessThan(metaBox!.y);
     expect(metaBox!.y + metaBox!.height).toBeLessThanOrEqual(heroBox!.y);
 
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.setViewportSize({ width: 1440, height: 900 });
     await expect(meta).toBeHidden();
     const facts = page.getByTestId('travel-details-quick-facts');
     await expect(facts).toBeVisible();
@@ -203,7 +200,8 @@ test.describe('Travel details — deterministic product contracts', () => {
       hero.boundingBox(),
       facts.boundingBox(),
     ]);
-    expect(desktopHero!.y, 'desktop keeps the gallery above the h1').toBeLessThan(desktopTitle!.y);
+    expect(desktopTitle!.y + desktopTitle!.height).toBeLessThanOrEqual(desktopHero!.y);
+    await expect(title).toBeInViewport({ ratio: 1 });
     expect(desktopTitle!.y, 'desktop h1 precedes the facts and actions').toBeLessThan(desktopFacts!.y);
     // The left sidebar carries the same section navigation from 1280 px.
     await expect(page.locator('[data-travel-quick-jumps="true"]').first()).toBeHidden();

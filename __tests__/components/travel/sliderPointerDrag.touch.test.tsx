@@ -26,7 +26,7 @@ function dispatchTouch(node: HTMLElement, type: string, touches: TouchPoint[]) {
   node.dispatchEvent(event)
 }
 
-function createHarness() {
+function createHarness(desktopPhotoAction = false) {
   const viewportNode = document.createElement('div')
   const wrapperNode = document.createElement('div')
   document.body.appendChild(wrapperNode)
@@ -45,7 +45,8 @@ function createHarness() {
       viewportRef: { current: viewportNode },
       wrapperRef: { current: wrapperNode },
       imagesLen: 3,
-      isMobile: true,
+      isMobile: !desktopPhotoAction,
+      desktopPhotoAction,
       maxIndex: 2,
       indexRef,
       containerWRef,
@@ -70,6 +71,32 @@ function createHarness() {
 describe('useSliderPointerDrag — raw touch path vs implicit pointer capture', () => {
   afterEach(() => {
     document.body.innerHTML = ''
+  })
+
+  it('opens the current desktop frame once for a click or keyboard activation, never after drag or cancel', async () => {
+    const { Harness, viewportNode, wrapperNode, onSlideTap, indexRef } = createHarness(true)
+    const tree = await renderTree(<Harness />)
+    indexRef.current = 1
+    const pointer = (type: string, clientX = 180) => viewportNode.dispatchEvent(Object.assign(
+      new MouseEvent(type, { bubbles: true, clientX, clientY: 40, button: 0 }), { pointerType: 'mouse', pointerId: 7 }))
+    const click = () => viewportNode.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }))
+    pointer('pointerdown')
+    pointer('pointermove', 181)
+    pointer('pointerup', 181)
+    click()
+    for (const key of ['Enter', ' ']) {
+      viewportNode.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key }))
+      wrapperNode.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key }))
+    }
+    expect(onSlideTap.mock.calls).toEqual([[1], [1], [1]])
+    for (const end of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+      pointer('pointerdown')
+      if (end === 'pointerup') pointer('pointermove', 90)
+      pointer(end)
+      click()
+    }
+    expect(onSlideTap).toHaveBeenCalledTimes(3)
+    await tree.unmount()
   })
 
   it('completes the swipe even when lostpointercapture fires before touchend', async () => {

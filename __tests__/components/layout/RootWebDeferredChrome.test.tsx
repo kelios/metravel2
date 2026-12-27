@@ -133,9 +133,9 @@ describe('RootWebDeferredChrome', () => {
       const { getByTestId, queryByTestId } = await render(
         <RootWebDeferredChrome
           isMobile
-          pathname="/travels/test-route"
+          pathname="/places"
           showFooter
-          isTravelPerformanceRoute
+          isTravelPerformanceRoute={false}
           setDockHeight={jest.fn()}
         />
       )

@@ -9,7 +9,7 @@ import { isIOSWebKit } from '@/components/ui/ImageCardMediaWebHelpers';
 // after it has committed the gesture, so mobile touch drag is driven from raw
 // touch events with `{ passive: false }` and claims horizontal intent on the
 // first dominant move.
-const IOS_AXIS_THRESHOLD_PX = 4;
+const TAP_THRESHOLD_PX = 4;
 export const IOS_TOUCH_START_OPTIONS = { passive: true, capture: true } as const;
 export const IOS_TOUCH_MOVE_OPTIONS = { passive: false, capture: true } as const;
 export const IOS_TOUCH_END_OPTIONS = { passive: true, capture: true } as const;
@@ -74,6 +74,7 @@ export interface UseSliderPointerDragOptions {
    * Receives the current slide index.
    */
   onSlideTap?: (index: number) => void;
+  desktopPhotoAction?: boolean;
   /** Fired synchronously before the first user-driven gallery interaction. */
   onInteractionStart?: () => void;
 }
@@ -101,10 +102,13 @@ export function useSliderPointerDrag(options: UseSliderPointerDragOptions): void
     dismissSwipeHint,
     enablePrefetch,
     onSlideTap,
+    desktopPhotoAction = false,
     onInteractionStart,
   } = options;
 
   const dragStateRef = useRef<DragState>(initialDragState());
+  // A release can synthesize click even after a captured drag changed slides.
+  const allowPhotoClick = useRef(true);
   const visualOffsetRef = useRef(0);
 
   // Keep visualOffsetRef in sync with applyOffset calls
@@ -121,6 +125,12 @@ export function useSliderPointerDrag(options: UseSliderPointerDragOptions): void
     (event: KeyboardEvent) => {
       if (imagesLen < 2) return;
       const key = event.key;
+      if (desktopPhotoAction && event.target === getDomNode(viewportRef.current) &&
+          (key === 'Enter' || key === ' ')) {
+        event.preventDefault();
+        if (!event.repeat) onSlideTap?.(indexRef.current);
+        return;
+      }
       if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(key)) return;
 
       onInteractionStart?.();
@@ -141,7 +151,7 @@ export function useSliderPointerDrag(options: UseSliderPointerDragOptions): void
         scrollTo(maxIndex);
       }
     },
-    [dismissSwipeHint, enablePrefetch, imagesLen, indexRef, maxIndex, onInteractionStart, scrollTo],
+    [desktopPhotoAction, dismissSwipeHint, enablePrefetch, imagesLen, indexRef, maxIndex, onInteractionStart, onSlideTap, scrollTo, viewportRef],
   );
 
   // Pointer events effect
@@ -150,7 +160,10 @@ export function useSliderPointerDrag(options: UseSliderPointerDragOptions): void
     const wrapperNode = getDomNode(wrapperRef.current);
     if (!viewportNode || !wrapperNode || typeof window === 'undefined') return;
 
-    wrapperNode.setAttribute('tabindex', '0');
+    wrapperNode.setAttribute('tabindex', desktopPhotoAction ? '-1' : '0');
+    const activatePhoto = (event: MouseEvent) => {
+      if (allowPhotoClick.current || event.detail === 0) onSlideTap?.(indexRef.current);
+    };
 
     // On mobile web the touch gesture is driven by raw touch events (below).
     // iOS WebKit requires a synchronous preventDefault on a non-passive
@@ -161,7 +174,7 @@ export function useSliderPointerDrag(options: UseSliderPointerDragOptions): void
     const resetDrag = () => {
       const activePointerId = dragStateRef.current.pointerId;
       dragStateRef.current = initialDragState();
-      viewportNode.style.cursor = '';
+      viewportNode.style.cursor = desktopPhotoAction ? 'zoom-in' : '';
       viewportNode.style.userSelect = '';
       try {
         if (activePointerId != null) {
@@ -176,6 +189,7 @@ export function useSliderPointerDrag(options: UseSliderPointerDragOptions): void
       if (imagesLen < 2) return;
       if (!shouldHandlePointerDragStart(event.pointerType, isMobile, useTouchPath)) return;
       if (event.pointerType === 'mouse' && event.button !== 0) return;
+      if (desktopPhotoAction) allowPhotoClick.current = false;
 
       onInteractionStart?.();
       stopAnimation();
@@ -220,6 +234,7 @@ export function useSliderPointerDrag(options: UseSliderPointerDragOptions): void
       const deltaX = event.clientX - drag.startX;
       const deltaY = event.clientY - drag.startY;
 
+      if (desktopPhotoAction && !drag.hasMoved && Math.hypot(deltaX, deltaY) < TAP_THRESHOLD_PX) return;
       if (drag.axis == null) {
         drag.axis = getTouchGestureAxis(deltaX, deltaY);
         if (drag.axis === 'y') {
@@ -276,6 +291,10 @@ export function useSliderPointerDrag(options: UseSliderPointerDragOptions): void
         maxIndex,
       });
       const draggedHorizontally = drag.axis === 'x' && drag.hasMoved;
+      if (desktopPhotoAction) {
+        allowPhotoClick.current = event?.type === 'pointerup' && !drag.hasMoved &&
+          Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < TAP_THRESHOLD_PX;
+      }
 
       resetDrag();
       if (draggedHorizontally) {
@@ -305,6 +324,7 @@ export function useSliderPointerDrag(options: UseSliderPointerDragOptions): void
     const beginTouch = (event: TouchEvent) => {
       if (imagesLen < 2) return;
       if (event.touches.length !== 1) return;
+      if (desktopPhotoAction) allowPhotoClick.current = false;
       const touch = event.touches[0];
 
       onInteractionStart?.();
@@ -341,7 +361,7 @@ export function useSliderPointerDrag(options: UseSliderPointerDragOptions): void
       if (drag.axis == null) {
         const absX = Math.abs(deltaX);
         const absY = Math.abs(deltaY);
-        if (absX < IOS_AXIS_THRESHOLD_PX && absY < IOS_AXIS_THRESHOLD_PX) return;
+        if (absX < TAP_THRESHOLD_PX && absY < TAP_THRESHOLD_PX) return;
         if (absY > absX) {
           // Vertical intent — hand the gesture back to native page scroll.
           dragStateRef.current = initialDragState();
@@ -431,6 +451,7 @@ export function useSliderPointerDrag(options: UseSliderPointerDragOptions): void
         passive: true,
       } as any);
     }
+    if (desktopPhotoAction) viewportNode.addEventListener('click', activatePhoto);
     wrapperNode.addEventListener('keydown', onWrapperKeyDown as EventListener);
 
     return () => {
@@ -462,6 +483,7 @@ export function useSliderPointerDrag(options: UseSliderPointerDragOptions): void
         'lostpointercapture',
         handleLostPointerCapture as EventListener,
       );
+      if (desktopPhotoAction) viewportNode.removeEventListener('click', activatePhoto);
       wrapperNode.removeEventListener('keydown', onWrapperKeyDown as EventListener);
       resetDrag();
     };
@@ -475,6 +497,7 @@ export function useSliderPointerDrag(options: UseSliderPointerDragOptions): void
     isMobile,
     maxIndex,
     onSlideTap,
+    desktopPhotoAction,
     onInteractionStart,
     onWrapperKeyDown,
     pauseAutoplay,

@@ -12,18 +12,15 @@ beforeAll(() => {
     // Only the DOM contract matters here: a scroller node and a bubbling focus event.
     const View = ({ children, onFocus, testID }: any) =>
       ReactModule.createElement('div', { onFocus, 'data-testid': testID }, children);
-    const ScrollView = ReactModule.forwardRef(({ children, testID }: any, ref: any) => {
+    const ScrollView = ReactModule.forwardRef(({ children, testID, onScroll }: any, ref: any) => {
       const node = ReactModule.useRef(null);
       ReactModule.useImperativeHandle(ref, () => ({ getScrollableNode: () => node.current }));
-      return ReactModule.createElement('div', { ref: node, 'data-testid': testID }, children);
+      return ReactModule.createElement('div', { ref: node, onScroll, 'data-testid': testID }, children);
     });
     return { Platform: { OS: 'web' }, StyleSheet: { create: (value: unknown) => value }, View, ScrollView };
   });
   jest.doMock('expo-linear-gradient', () => ({ LinearGradient: () => null }));
   jest.doMock('@expo/vector-icons/Feather', () => ({ __esModule: true, default: () => null }));
-  jest.doMock('@/hooks/useHorizontalScrollEdges', () => ({
-    useHorizontalScrollEdges: () => ({ canScrollLeft: false, canScrollRight: false, edgeScrollProps: {} }),
-  }));
   jest.doMock('@/hooks/useTheme', () => ({
     useThemedColors: () => ({ surface: '#ffffff', background: '#fdfcfb', textMuted: '#666666' }),
   }));
@@ -62,4 +59,39 @@ describe('EdgeFadeScrollRow keyboard focus on web', () => {
     expect(row.scroller.scrollLeft).toBe(expected);
     row.unmount();
   });
+});
+
+it.each([320, 360, 390])('reveals the current location within a %s px row without taking focus', width => {
+  const host = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(host);
+  const show = (key?: string) => act(() => root.render(
+    <EdgeFadeScrollRow testID="rail" revealCurrentKey={key} showWebEdgeChevron>
+      <button aria-current={key === 'start' ? 'location' : undefined}>Описание</button>
+      <button aria-current={key === 'comments' ? 'location' : undefined}>Комментарии</button>
+    </EdgeFadeScrollRow>,
+  ));
+  try {
+    show();
+    const row = host.querySelector<HTMLElement>('[data-testid="rail"]')!;
+    const [first, last] = Array.from(host.querySelectorAll('button'));
+    row.getBoundingClientRect = () => ({ left: 0, right: width, width }) as DOMRect;
+    first.getBoundingClientRect = () => ({ left: -row.scrollLeft, right: 100 - row.scrollLeft, width: 100 }) as DOMRect;
+    last.getBoundingClientRect = () => ({ left: 337, right: 450, width: 113 }) as DOMRect;
+    Object.defineProperties(row, { clientWidth: { value: width }, scrollWidth: { value: 450 } });
+    const checkEdges = (side: 'left' | 'right') => {
+      act(() => { row.dispatchEvent(new Event('scroll')); });
+      expect(host.querySelector('[data-testid="edge-chevron-left"]') !== null).toBe(side === 'left');
+      expect(host.querySelector('[data-testid="edge-chevron-right"]') !== null).toBe(side === 'right');
+    };
+    const focus = document.activeElement;
+    checkEdges('right');
+    show('comments');
+    expect(row.scrollLeft).toBe(450 - width + 28);
+    checkEdges('left');
+    show('start');
+    expect(row.scrollLeft).toBeLessThanOrEqual(0);
+    checkEdges('right');
+    expect(document.activeElement).toBe(focus);
+    expect(row.scrollTop).toBe(0);
+  } finally { act(() => root.unmount()); host.remove(); }
 });
