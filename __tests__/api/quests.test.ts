@@ -3,7 +3,8 @@ import { QueryClient } from '@tanstack/react-query';
 import { apiClient, ApiError } from '@/api/client';
 import { setActiveQueryClient } from '@/api/activeQueryClient';
 import { queryKeys } from '@/api/queryKeys';
-import { readCachedQuestsList, readCachedQuestBundle, writeCachedQuestsList } from '@/api/questBundleCache';
+import { readCachedQuestsList, writeCachedQuestsList } from '@/api/questListCache';
+import { readCachedQuestBundle } from '@/api/questBundleCache';
 import { QuestProgressLineageMismatch } from '@/utils/questProgressMerge';
 import {
   fetchQuestsList,
@@ -56,9 +57,12 @@ jest.mock('@/api/client', () => ({
 // следующий тест, где загрузка обязана упасть, получал вместо ошибки чужие
 // записи. Держим кэш пустым и явным — сам он покрыт
 // `__tests__/api/questBundleCache.test.ts`.
-jest.mock('@/api/questBundleCache', () => ({
+jest.mock('@/api/questListCache', () => ({
   readCachedQuestsList: jest.fn(async () => null),
   writeCachedQuestsList: jest.fn(async () => {}),
+}));
+
+jest.mock('@/api/questBundleCache', () => ({
   readCachedQuestBundle: jest.fn(async () => null),
   writeCachedQuestBundle: jest.fn(async () => {}),
 }));

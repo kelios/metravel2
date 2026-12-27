@@ -1,12 +1,12 @@
 import { QueryClient } from '@tanstack/react-query'
 
 import { getActiveQueryClient } from '@/api/activeQueryClient'
-import { fetchQuestsCompactCatalog } from '@/api/quests'
+import { fetchQuestsCompactCatalog } from '@/api/questCatalogPages'
 import { fetchTravel } from '@/api/travelDetailsQueries'
 import { htmlToSnippet, loadSourceCard, questToSource, travelToSource } from '@/api/aiAssist/sourceCard'
 
 jest.mock('@/api/travelDetailsQueries', () => ({ fetchTravel: jest.fn() }))
-jest.mock('@/api/quests', () => ({ fetchQuestsCompactCatalog: jest.fn() }))
+jest.mock('@/api/questCatalogPages', () => ({ fetchQuestsCompactCatalog: jest.fn() }))
 jest.mock('@/api/activeQueryClient', () => ({ getActiveQueryClient: jest.fn(() => null) }))
 jest.mock('@/stores/authStore', () => ({ useAuthStore: { getState: () => ({ userId: null }) } }))
 

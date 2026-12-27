@@ -8,7 +8,7 @@ import { runCli } from '../../scripts/cli-test-utils'
 
 jest.mock('@/api/travelListQueries', () => ({ fetchTravels: jest.fn() }))
 jest.mock('@/api/travelDetailsQueries', () => ({ fetchTravel: jest.fn() }))
-jest.mock('@/api/quests', () => ({ fetchQuestsCompactCatalog: jest.fn() }))
+jest.mock('@/api/questCatalogPages', () => ({ fetchQuestsCompactCatalog: jest.fn() }))
 jest.mock('@/api/activeQueryClient', () => ({ getActiveQueryClient: jest.fn(() => null) }))
 jest.mock('@/stores/authStore', () => ({ useAuthStore: { getState: () => ({ userId: null }) } }))
 

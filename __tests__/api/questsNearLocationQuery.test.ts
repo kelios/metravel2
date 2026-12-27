@@ -24,9 +24,12 @@ jest.mock('@/api/client', () => ({
 
 // Офлайн-кэш каталога к near-location отношения не имеет, но тянется модулем
 // `api/quests` вместе с AsyncStorage — держим его немым, как в `quests.test.ts`.
-jest.mock('@/api/questBundleCache', () => ({
+jest.mock('@/api/questListCache', () => ({
   readCachedQuestsList: jest.fn(async () => null),
   writeCachedQuestsList: jest.fn(async () => {}),
+}));
+
+jest.mock('@/api/questBundleCache', () => ({
   readCachedQuestBundle: jest.fn(async () => null),
   writeCachedQuestBundle: jest.fn(async () => {}),
 }));

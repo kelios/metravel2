@@ -7,7 +7,9 @@
 
 import { getActiveQueryClient } from '@/api/activeQueryClient'
 import { queryKeys } from '@/api/queryKeys'
-import { fetchQuestsCompactCatalog, type ApiQuestMeta } from '@/api/quests'
+// The source card only needs the list. The full quest API also loads offline package media.
+import { fetchQuestsCompactCatalog } from '@/api/questCatalogPages'
+import type { ApiQuestMeta } from '@/api/questTypes'
 import { fetchTravel } from '@/api/travelDetailsQueries'
 import { QUESTS_LIST_GC_TIME, QUESTS_LIST_STALE_TIME } from '@/hooks/questsListCachePolicy'
 import { useAuthStore } from '@/stores/authStore'

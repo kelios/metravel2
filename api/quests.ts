@@ -16,16 +16,15 @@ import { QuestProgressLineageMismatch } from '@/utils/questProgressMerge';
 import {
     readCachedQuestBundle,
     writeCachedQuestBundle,
-    readCachedQuestsList,
-    writeCachedQuestsList,
 } from '@/api/questBundleCache';
+import { readCachedQuestsList, writeCachedQuestsList } from '@/api/questListCache';
 import { getActiveQueryClient } from '@/api/activeQueryClient';
 import { queryKeys } from '@/api/queryKeys';
 import { authTransitionAbort, getAuthPublicationRevision, isAuthTransitionAbort, isAuthTransitionBlocked } from '@/utils/authTransition';
 import { getQuestContentLocale, withQuestLang } from '@/api/questContentLocale';
 import { buildQuestCityLandingGroups, normalizeQuestCityLegacyIds } from '@/utils/questCityAlias';
 import {
-    CATALOG_PAGE_SIZE,
+    fetchQuestCatalogRows,
     fetchAllQuestPages,
     withQuestMetaDefaults,
     type PaginatedEnvelope,
@@ -50,6 +49,7 @@ import type {
 // Типы (#3367: живут в `api/questTypes.ts`) и маппинг списка
 // (`api/questCatalogPages.ts`) — публичный контракт этого модуля, как и раньше.
 export { withQuestMetaDefaults };
+export { fetchQuestsCompactCatalog } from '@/api/questCatalogPages';
 export type {
     ApiQuestAnswerPattern,
     ApiQuestBundle,
@@ -194,17 +194,6 @@ export async function fetchQuestReviews(questId: string): Promise<QuestReview[]>
 // ===================== API ФУНКЦИИ =====================
 
 /**
- * Каталог квестов одним компактным запросом (#3459): сетка, поиск, порядок по
- * стране посетителя и фильтры считаются на клиенте по всему каталогу, поэтому
- * первая порция — это весь каталог в компактной форме (обложка плитки без
- * полного медиа-манифеста). Полный манифест нужен только бандлу квеста.
- */
-function fetchQuestCatalogRows(locale: string, signal?: AbortSignal): Promise<ApiQuestMeta[]> {
-    return fetchAllQuestPages<ApiQuestMeta>(withQuestLang(`/quests/?compact=1`, locale), 20, { signal, pageSize: CATALOG_PAGE_SIZE })
-        .then(rows => rows.map(({ verified_route: _discardedRouteProof, ...row }) => row));
-}
-
-/**
  * Получить список всех квестов (метаданные).
  * При успехе кэширует сырой список в AsyncStorage (fire-and-forget) для офлайна.
  * При сетевом фейле возвращает кэш, если он есть, — иначе пробрасывает ошибку.
@@ -272,36 +261,6 @@ export async function fetchQuestsPreview(
         // в кэше лежит полный каталог в порядке id.
         const cached = await readCachedQuestsList(locale);
         if (cached) return selectPopularQuests(cached, limit);
-        throw err;
-    }
-}
-
-/**
- * Компактный каталог для петли возврата (#1484): коллекция города и подбор
- * следующего квеста. Запрос тот же, что у `fetchQuestsList` (#3459), но без
- * записи в офлайн-кэш: ключ запроса привязан к пользователю, а кэш каталога
- * общий на устройство.
- *
- * `is_completed_by_me` приходит по текущему пользователю: серверный кэш
- * списка объявлен `Vary: Authorization`, поэтому чужое прохождение не
- * подставится. У гостя флаг всегда `false` — только что закрытый квест
- * докладывает вызывающий (см. `buildQuestCityCollection`). В офлайне флага
- * нет вовсе: общий на устройство кэш каталога персональных полей не хранит.
- */
-export async function fetchQuestsCompactCatalog(
-    options?: { signal?: AbortSignal; locale?: string },
-): Promise<ApiQuestMeta[]> {
-    const locale = options?.locale ?? getQuestContentLocale();
-    try {
-        const list = await fetchQuestCatalogRows(locale, options?.signal);
-        return list.map(withQuestMetaDefaults);
-    } catch (err) {
-        // Офлайн-контракт тот же, что у полного списка: лучше показать кэш
-        // каталога, чем спрятать блок следующего шага. Персональный флаг из
-        // кэша не придёт — он снимается в `readCachedQuestsList` (#1793),
-        // иначе после смены аккаунта коллекция показывала чужие прохождения.
-        const cached = await readCachedQuestsList(locale);
-        if (cached) return cached;
         throw err;
     }
 }

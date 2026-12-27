@@ -27,9 +27,12 @@ jest.mock('@/api/client', () => ({
   },
 }))
 
-jest.mock('@/api/questBundleCache', () => ({
+jest.mock('@/api/questListCache', () => ({
   readCachedQuestsList: jest.fn(async () => null),
   writeCachedQuestsList: jest.fn(async () => {}),
+}))
+
+jest.mock('@/api/questBundleCache', () => ({
   readCachedQuestBundle: jest.fn(async () => null),
   writeCachedQuestBundle: jest.fn(async () => {}),
 }))
@@ -101,8 +104,8 @@ describe('quest content reads carry lang', () => {
     for (const url of urls) expect(url).toMatch(/[?&]lang=be(&|$)/)
   })
 
-  it('wraps every quest catalog/bundle path literal in api/quests.ts with withQuestLang', () => {
-    const source = fs.readFileSync(path.join(__dirname, '../../api/quests.ts'), 'utf8')
+  it.each(['quests.ts', 'questCatalogPages.ts'])('wraps every quest catalog/bundle path literal in api/%s with withQuestLang', file => {
+    const source = fs.readFileSync(path.join(__dirname, '../../api', file), 'utf8')
     const offenders = source
       .split('\n')
       .map((line, index) => ({ line: line.trim(), index: index + 1 }))

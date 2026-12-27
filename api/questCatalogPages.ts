@@ -2,6 +2,8 @@
 // Маппинг и постраничное чтение списка квестов: дефолты метаданных
 // (`withQuestMetaDefaults`) и дочитывание пагинированных эндпоинтов. Вынесено
 // из `api/quests.ts` (#3367) без изменения поведения.
+import { getQuestContentLocale, withQuestLang } from '@/api/questContentLocale';
+import { readCachedQuestsList } from '@/api/questListCache';
 import { apiClient, ApiError } from '@/api/client';
 import { readEnvelopeTotal, unwrapList } from '@/api/clientResponse';
 import type { TravelMediaImage } from '@/types/types';
@@ -208,4 +210,45 @@ export async function fetchAllQuestPages<T>(
         page = nextPageNumber(res);
     }
     return out;
+}
+
+/**
+ * Каталог квестов одним компактным запросом (#3459): сетка, поиск, порядок по
+ * стране посетителя и фильтры считаются на клиенте по всему каталогу, поэтому
+ * первая порция — это весь каталог в компактной форме (обложка плитки без
+ * полного медиа-манифеста). Полный манифест нужен только бандлу квеста.
+ */
+export function fetchQuestCatalogRows(locale: string, signal?: AbortSignal): Promise<ApiQuestMeta[]> {
+    return fetchAllQuestPages<ApiQuestMeta>(withQuestLang(`/quests/?compact=1`, locale), 20, { signal, pageSize: CATALOG_PAGE_SIZE })
+        .then(rows => rows.map(({ verified_route: _discardedRouteProof, ...row }) => row));
+}
+
+/**
+ * Компактный каталог для петли возврата (#1484): коллекция города и подбор
+ * следующего квеста. Запрос тот же, что у `fetchQuestsList` (#3459), но без
+ * записи в офлайн-кэш: ключ запроса привязан к пользователю, а кэш каталога
+ * общий на устройство.
+ *
+ * `is_completed_by_me` приходит по текущему пользователю: серверный кэш
+ * списка объявлен `Vary: Authorization`, поэтому чужое прохождение не
+ * подставится. У гостя флаг всегда `false` — только что закрытый квест
+ * докладывает вызывающий (см. `buildQuestCityCollection`). В офлайне флага
+ * нет вовсе: общий на устройство кэш каталога персональных полей не хранит.
+ */
+export async function fetchQuestsCompactCatalog(
+    options?: { signal?: AbortSignal; locale?: string },
+): Promise<ApiQuestMeta[]> {
+    const locale = options?.locale ?? getQuestContentLocale();
+    try {
+        const list = await fetchQuestCatalogRows(locale, options?.signal);
+        return list.map(withQuestMetaDefaults);
+    } catch (err) {
+        // Офлайн-контракт тот же, что у полного списка: лучше показать кэш
+        // каталога, чем спрятать блок следующего шага. Персональный флаг из
+        // кэша не придёт — он снимается в `readCachedQuestsList` (#1793),
+        // иначе после смены аккаунта коллекция показывала чужие прохождения.
+        const cached = await readCachedQuestsList(locale);
+        if (cached) return cached;
+        throw err;
+    }
 }
