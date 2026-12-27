@@ -192,7 +192,9 @@ describe('граф импортов: страница статьи не тяне
     [...fs.readFileSync(path.join(__dirname, '../..', file), 'utf8').matchAll(/^import\s+(type\s+)?[^'"]*['"]([^'"]+)['"]/gm)].filter((match) => !match[1]).map((match) => match[2])
 
   it('сборка ссылки на форму поездки — без хранилища черновика и модулей маршрута', () => {
-    expect(importsOf('utils/tripPlanLinks.ts').sort()).toEqual(['@/i18n', '@/utils/seo', '@/utils/travelSeo'])
+    const imports = importsOf('utils/tripPlanLinks.ts')
+    expect(imports).not.toContain('@/utils/travelSeo')
+    expect(imports.sort()).toEqual(['@/i18n', '@/utils/routePaths', '@/utils/seo', '@/utils/seoText'])
   })
 
   it('хранилище черновика — только AsyncStorage: общий чанк экрана ассистента и формы не несёт код планировщика', () => {

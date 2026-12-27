@@ -6,9 +6,52 @@ import {
   buildTripPlanUrl,
   buildTripTelegramShareUrl,
   getDefaultTripStartDate,
+  clip,
+  TRIP_PLAN_TITLE_MAX,
 } from '@/utils/tripPlanLinks'
+import { i18n } from '@/i18n'
+import { buildTravelPath, stripHtmlForSeo } from '@/utils/travelSeo'
+import { buildCanonicalUrl } from '@/utils/seo'
 
 describe('tripPlanLinks', () => {
+  it('preserves localized travel and quest labels even when the source has no visible text', async () => {
+    const previous = i18n.language
+    try {
+      for (const locale of ['ru', 'be', 'uk', 'pl', 'en'] as const) {
+        await i18n.changeLanguage(locale)
+        const name = '<p> </p>'
+        const travel = buildTripPlanCreateHref({ id: 42, slug: 'route', name, description: '' })
+        const quest = buildTripPlanCreateHrefFromQuest({ title: name, url: 'https://metravel.by/quests/route' })
+        const fallback = stripHtmlForSeo(null)
+        expect(fallback).not.toBe('')
+        for (const href of [travel, quest]) {
+          const params = new URLSearchParams(href.split('?')[1])
+          expect(params.get('sourceTravelTitle')).toBe(clip(fallback, TRIP_PLAN_TITLE_MAX))
+          expect(params.get('sourceTravelDescription')).toBe(clip(fallback, 420))
+        }
+      }
+    } finally {
+      await i18n.changeLanguage(previous)
+    }
+  })
+
+  it('preserves plain text, clipping, unencoded slugs and the id fallback', () => {
+    const name = '<p>Łódź &amp; Гродно</p><p>Маршрут</p>'
+    const description = name.repeat(32)
+    for (const source of [{ id: 42, slug: 'Łódź%20центр' }, { id: 42, slug: 'null' }, { id: 0, slug: '' }]) {
+      const href = buildTripPlanCreateHref({ ...source, name, description })
+      const params = new URLSearchParams(href.split('?')[1])
+      const path = buildTravelPath(source)
+      expect(params.get('sourceTravelUrl')).toBe(path ? buildCanonicalUrl(path) : null)
+      expect(params.get('sourceTravelTitle')).toBe(stripHtmlForSeo(name))
+      expect(params.get('sourceTravelDescription')).toBe(clip(stripHtmlForSeo(description), 420))
+    }
+    const quest = buildTripPlanCreateHrefFromQuest({ title: name, description: null, url: 'https://metravel.by/quests/route' })
+    const params = new URLSearchParams(quest.split('?')[1])
+    expect(params.get('sourceTravelTitle')).toBe(stripHtmlForSeo(name))
+    expect(params.get('sourceTravelDescription')).toBe(clip(stripHtmlForSeo(null), 420))
+  })
+
   it('uses the next Saturday as the default trip start date', () => {
     expect(getDefaultTripStartDate(new Date('2026-07-07T12:00:00'))).toBe('2026-07-11')
     expect(getDefaultTripStartDate(new Date('2026-07-11T12:00:00'))).toBe('2026-07-18')

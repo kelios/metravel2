@@ -1,6 +1,7 @@
 import type { Travel } from '@/types/types';
 import { buildCanonicalUrl } from '@/utils/seo';
-import { buildTravelPath, stripHtmlForSeo } from '@/utils/travelSeo';
+import { buildTravelPathFromTravel } from '@/utils/routePaths';
+import { htmlToPlainText } from '@/utils/seoText';
 import { translate as i18nT } from '@/i18n'
 
 
@@ -86,11 +87,16 @@ export function getDefaultTripStartDate(now = new Date()): string {
   return `${year}-${month}-${day}`;
 }
 
+// Для ссылок нужна только подпись материала. Сохраняем локализованную подстановку
+// stripHtmlForSeo, не загружая на экране ассистента JSON-LD статьи.
+const sourceText = (html: string | null | undefined, max: number) =>
+  clip(htmlToPlainText(html) || i18nT('travel:utils.travelSeo.htmlFallback'), max);
+
 export function buildTripPlanCreateHref(travel: TravelPlanSource): string {
-  const path = buildTravelPath(travel);
+  const path = buildTravelPathFromTravel(travel, { encode: false });
   const params = new URLSearchParams();
-  const title = clip(stripHtmlForSeo(travel.name), TITLE_MAX);
-  const description = clip(stripHtmlForSeo(travel.description), DESCRIPTION_MAX);
+  const title = sourceText(travel.name, TITLE_MAX);
+  const description = sourceText(travel.description, DESCRIPTION_MAX);
 
   params.set('source', 'travel');
   params.set('sourceTravelId', String(travel.id));
@@ -134,8 +140,8 @@ export interface TripPlanMaterialSource {
  */
 export function buildTripPlanCreateHrefFromQuest(quest: TripPlanMaterialSource): string {
   const params = new URLSearchParams();
-  const title = clip(stripHtmlForSeo(quest.title), TITLE_MAX);
-  const description = clip(stripHtmlForSeo(quest.description ?? ''), DESCRIPTION_MAX);
+  const title = sourceText(quest.title, TITLE_MAX);
+  const description = sourceText(quest.description, DESCRIPTION_MAX);
 
   params.set('source', 'quest');
   if (title) params.set('sourceTravelTitle', title);
