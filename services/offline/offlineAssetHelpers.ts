@@ -86,7 +86,7 @@ function mapHtmlMedia(html: string, map: (url: string) => string, photoOnly: boo
       }
       if (attr.value !== previous) changed = true;
     }
-    return changed;
+    return changed ? undefined : false;
   });
 }
 
