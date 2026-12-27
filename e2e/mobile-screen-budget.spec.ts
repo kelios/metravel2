@@ -186,6 +186,38 @@ test.describe('Mobile screen budget (#2094)', () => {
     expect(gap as number).toBeGreaterThanOrEqual(0)
   })
 
+  test('compact profile filter toggle preserves active search and sort without a default extra row', async ({ page }) => {
+    await prepareMobileScreenBudgetAuth(page)
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/profile')
+    const toggle = page.getByTestId('profile-travel-filter-toggle')
+    await expect(toggle).toBeVisible()
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    const search = page.getByRole('searchbox', { name: 'Поиск по названию' })
+    await expect(search).toHaveCount(0)
+    const tablist = page.getByRole('tablist').first()
+    const railHeight = (await tablist.boundingBox())!.height
+    expect((await toggle.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    expect((await toggle.boundingBox())!.width).toBeGreaterThanOrEqual(44)
+    await toggle.press('Enter')
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    await expect(search).toBeVisible()
+    await search.fill('Прогулка')
+    await page.getByRole('button', { name: 'Недавно изменённые', exact: true }).click()
+    await toggle.click()
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    await expect(search).toHaveCount(0)
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+    expect((await tablist.boundingBox())!.height).toBe(railHeight)
+    await toggle.click()
+    await expect(search).toHaveValue('Прогулка')
+    await expect(page.getByRole('button', { name: 'Сначала недавно изменённые. Вернуть обычный порядок' })).toBeVisible()
+    await page.getByRole('button', { name: 'Сбросить', exact: true }).click()
+    await expect(search).toHaveValue('')
+    await toggle.click()
+    await expect(search).toHaveCount(0)
+  })
+
   // #2114: /trips/my без сдвигов при подгрузке данных — блок «Обновления по
   // поездкам» монтируется под устоявшимся списком, счётчики сегментов держат слот.
   // Прод до правки: 390 — 0,027; 800 — 0,035–0,045; 1024 — 0,045 (источник

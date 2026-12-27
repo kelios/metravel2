@@ -12,6 +12,7 @@
 
 import { test, expect } from './fixtures';
 import { preacceptCookies, gotoWithRetry } from './helpers/navigation';
+import { assertSliderFocusContract } from './helpers/sliderFocus';
 
 /**
  * Extract current and total from the slider counter element.
@@ -121,16 +122,14 @@ async function dragSlider(
 
 async function waitForSliderReady(
   page: import('@playwright/test').Page,
-  opts?: { timeout?: number; requireVisibleNextArrow?: boolean },
+  opts?: { timeout?: number; requireVisibleNextArrow?: boolean; mode?: 'desktop' | 'mobile' },
 ) {
   const timeout = opts?.timeout ?? 60_000;
   const requireVisibleNextArrow = opts?.requireVisibleNextArrow ?? true;
   const bundling = page.getByText('Bundling...').first();
   await bundling.waitFor({ state: 'hidden', timeout }).catch(() => null);
   await page.locator('[data-testid="slider-scroll"]').first().waitFor({ state: 'attached', timeout });
-  await expect
-    .poll(async () => getSliderWrapper(page).getAttribute('tabindex'), { timeout })
-    .toBe('0');
+  await assertSliderFocusContract(getSliderWrapper(page), opts?.mode ?? 'desktop', timeout);
   if (requireVisibleNextArrow) {
     await getSliderNavButton(page, 'next').waitFor({ state: 'visible', timeout });
   }
@@ -142,7 +141,7 @@ async function waitForSliderReady(
  */
 async function navigateToTravelWithSlider(
   page: import('@playwright/test').Page,
-  opts?: { requireVisibleNextArrow?: boolean },
+  opts?: { requireVisibleNextArrow?: boolean; mode?: 'desktop' | 'mobile' },
 ): Promise<{ current: number; total: number } | null> {
   const fallbackId = 990011;
   const fallbackSlug = 'e2e-slider-swipe-fallback';
@@ -217,7 +216,7 @@ async function navigateToTravelWithSlider(
   );
 
   await gotoWithRetry(page, `/travels/${fallbackSlug}`);
-  await waitForSliderReady(page, { requireVisibleNextArrow: opts?.requireVisibleNextArrow ?? true });
+  await waitForSliderReady(page, { requireVisibleNextArrow: opts?.requireVisibleNextArrow ?? true, mode: opts?.mode });
   if (opts?.requireVisibleNextArrow === false) {
     return waitForCounterValue(page, 1, 10_000);
   }
@@ -283,10 +282,12 @@ test.describe('Slider navigation on web', () => {
     expect(dragOk).toBe(true);
 
     await waitForCounterValue(page, 2, 10_000);
+    await expect(page.getByTestId('travel-fullscreen-gallery')).toHaveCount(0);
 
     const dragBackOk = await dragSlider(page, 0.16, 0.88);
     expect(dragBackOk).toBe(true);
     await waitForCounterValue(page, 1, 10_000);
+    await expect(page.getByTestId('travel-fullscreen-gallery')).toHaveCount(0);
 
     const nextBtn = getSliderNavButton(page, 'next');
     await expect(nextBtn).toBeVisible({ timeout: 5_000 });
@@ -299,7 +300,7 @@ test.describe('Slider navigation on web', () => {
     await page.setViewportSize({ width: 393, height: 852 });
     await preacceptCookies(page);
 
-    const counter = await navigateToTravelWithSlider(page, { requireVisibleNextArrow: false });
+    const counter = await navigateToTravelWithSlider(page, { requireVisibleNextArrow: false, mode: 'mobile' });
     if (!counter) {
       throw new Error('Slider test precondition failed');
     }
@@ -312,7 +313,7 @@ test.describe('Slider navigation on web', () => {
     await waitForCounterValue(page, 2, 10_000);
   });
 
-  test('focused slider wrapper stays interactive', async ({ page }) => {
+  test('focused desktop photo viewport stays interactive and opens fullscreen with keyboard (#5471)', async ({ page }) => {
     await preacceptCookies(page);
 
     const counter = await navigateToTravelWithSlider(page);
@@ -322,26 +323,35 @@ test.describe('Slider navigation on web', () => {
 
     expect(counter.current).toBe(1);
 
-    // Focus the slider wrapper: Slider.web sets tabindex=0 on a wrapper element.
-    // Wait until it's present, then focus it so keydown handler is active.
     const wrapper = getSliderWrapper(page);
     await expect(wrapper).toBeVisible({ timeout: 15_000 });
-    await expect
-      .poll(async () => wrapper.getAttribute('tabindex'), { timeout: 10_000 })
-      .toBe('0');
-    await wrapper.evaluate((el) => {
-      const node = el as HTMLElement;
-      node.setAttribute('tabindex', '0');
-      node.focus({ preventScroll: true });
-    });
-    await expect
-      .poll(async () =>
-        wrapper.evaluate((el) => {
-          const node = el as HTMLElement;
-          return document.activeElement === node || node.contains(document.activeElement);
-        }),
-      )
-      .toBe(true);
+    const viewport = await assertSliderFocusContract(wrapper, 'desktop', 10_000);
+    await viewport.focus();
+    await expect(viewport).toBeFocused();
+    // Verify a real sequential Tab can reach the same action, without changing DOM.
+    await page.keyboard.press('Shift+Tab');
+    await expect(viewport).not.toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(viewport).toBeFocused();
+
+    // Real keyboard events preserve slider navigation and exact track alignment.
+    await page.keyboard.press('ArrowRight');
+    await waitForCounterValue(page, 2, 10_000);
+    const gallery = page.getByTestId('travel-fullscreen-gallery');
+    for (const key of ['Enter', 'Space']) {
+      await page.keyboard.press(key);
+      await expect(gallery).toBeVisible();
+      await expect(gallery).toHaveAttribute('role', 'dialog');
+      await expect(gallery).toHaveAttribute('aria-modal', 'true');
+      await expect(gallery).toBeFocused();
+      await expect(gallery.getByTestId('travel-fullscreen-gallery-counter')).toHaveText(`2 / ${counter.total}`);
+      await page.keyboard.press('Escape');
+      await expect(gallery).toHaveCount(0);
+      await expect(viewport).toBeFocused();
+      await waitForCounterValue(page, 2, 10_000);
+    }
+    await page.keyboard.press('ArrowLeft');
+    await waitForCounterValue(page, 1, 10_000);
 
     // After focus, arrow navigation must still work.
     await clickSliderNavButton(page, 'next');

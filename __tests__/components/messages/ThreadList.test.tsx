@@ -58,15 +58,16 @@ describe('ThreadList', () => {
         try {
             const direct={...mockThreads[0],trip_id:null,unread_count:2};
             const trip={...mockThreads[1],trip_id:99,unread_count:0};
-            const move=jest.fn(), deletion=jest.fn();
+            const move=jest.fn(), deletion=jest.fn(), select=jest.fn();
             const view=await render(<ThreadList {...defaultProps} threads={[direct,trip]} folder="inbox"
-                onArchiveThread={move} onDeleteThread={deletion} />);
+                onArchiveThread={move} onDeleteThread={deletion} onSelectThread={select} />);
             const label=i18n.t('messages:archive.moveAction',{name:'Иван Петров'});
             expect(view.getByRole('button',{name:label})).toBeTruthy();
             expect(view.queryByTestId('thread-archive-2')).toBeNull();
             await fireEvent.press(view.getByRole('button',{name:label}));
             expect(move).toHaveBeenCalledWith(1);
             expect(deletion).not.toHaveBeenCalled();
+            expect(select).not.toHaveBeenCalled();
             await view.rerender(<ThreadList {...defaultProps} threads={[direct]} folder="archive" onArchiveThread={move} />);
             await fireEvent.press(view.getByRole('button',{name:i18n.t('messages:archive.restoreAction',{name:'Иван Петров'})}));
             expect(move).toHaveBeenCalledTimes(2);
@@ -444,7 +445,7 @@ describe('ThreadList', () => {
                 // Кнопка удаления лежит поверх строки и в потоке ширину не занимает;
                 // показывает её CSS по маркерам (app/global.css).
                 const row = getByTestId('thread-item-1');
-                expect(row.props.dataSet).toEqual({ threadRow: 'true' });
+                expect(row.props.dataSet).toEqual({ threadRow: 'true', threadRowHasArchive: 'false', threadRowHasDelete: 'true' });
                 const action = getOnlyHost(row, node => node.props.dataSet?.threadRowAction === 'true');
                 expect(StyleSheet.flatten(action.props.style)).toMatchObject({ position: 'absolute' });
                 expect(within(action).getByLabelText('Удалить диалог с Иван Петров')).toBeTruthy();

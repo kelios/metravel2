@@ -45,6 +45,7 @@ import { useSubscriptionsData } from '@/hooks/useSubscriptionsData';
 import BadgeUnlockToast from '@/components/achievements/BadgeUnlockToast';
 import PlaceFirstBadgeToast from '@/components/achievements/PlaceFirstBadgeToast';
 import { useResponsive } from '@/hooks/useResponsive';
+import { isPhoneLayout } from '@/utils/phoneLayout';
 import { confirmAction } from '@/utils/confirmAction';
 import InstantSEO from '@/components/seo/LazyInstantSEO';
 import { buildCanonicalUrl } from '@/utils/seo';
@@ -58,7 +59,7 @@ import { useTravelStatus, loadTravelStatus } from '@/stores/travelStatusStore'
 import { showToastMessage } from '@/utils/toast'
 import { createProfileScreenStyles } from '@/components/screens/profile/profileScreen.styles';
 import { useProfileTravelSections } from '@/components/screens/profile/useProfileTravelSections';
-import { OwnTravelFilters } from '@/components/screens/profile/OwnTravelFilters';
+import { OwnTravelFilters, OwnTravelFilterToggle } from '@/components/screens/profile/OwnTravelFilters';
 import { useProfileTravelScroll } from '@/components/screens/profile/useProfileTravelScroll';
 import { useProfileTravelTabList } from '@/components/screens/profile/useProfileTravelTabList';
 import { useOwnProfileTab } from '@/components/screens/profile/useOwnProfileTab';
@@ -482,6 +483,18 @@ export default function ProfileScreen() {
   const { handleMessageUser, handleOpenSubscribedTravel, handleOpenSubscribedProfile, handleFindTravels } =
     useProfileNavigationActions();
 
+  const compactTravelFilters = isPhoneLayout({ width, isPhone, isLargePhone });
+  const [filterPanel, setFilterPanel] = useState({ owner, open: false });
+  if (filterPanel.owner !== owner) setFilterPanel({ owner, open: false });
+  const filterPanelOpen = filterPanel.owner === owner && filterPanel.open;
+  const toggleTravelFilters = useCallback(() => {
+    setFilterPanel(current => ({ owner, open: current.owner === owner ? !current.open : true }));
+  }, [owner]);
+  const filterAction = useMemo(() => compactTravelFilters && travelList.controls ? (
+    <OwnTravelFilterToggle expanded={filterPanelOpen}
+      active={Boolean(travelList.controls.text.trim() || travelList.controls.recent)}
+      onPress={toggleTravelFilters} />
+  ) : null, [compactTravelFilters, filterPanelOpen, toggleTravelFilters, travelList.controls]);
   const clearTabAction = useMemo(() => showClearButton
     ? <ProfileTabClearAction styles={styles} onPress={handleClearActiveTab} />
     : null, [showClearButton, styles, handleClearActiveTab]);
@@ -507,6 +520,7 @@ export default function ProfileScreen() {
         tabCounts={tabCounts}
         webTabIdPrefix={webTabIdPrefix}
         tabActions={Platform.OS === 'web' ? null : clearTabAction}
+        compactTravelFilterAction={filterAction}
       />
     ),
     [
@@ -525,6 +539,7 @@ export default function ProfileScreen() {
       activeTab,
       webTabIdPrefix,
       clearTabAction,
+      filterAction,
       handleProfileTabChange,
     ]
   );
@@ -698,7 +713,7 @@ export default function ProfileScreen() {
     () => (
       <>
         {Platform.OS === 'web' ? clearTabAction : null}
-        {travelList.controls && <OwnTravelFilters {...travelList.controls} />}
+        {travelList.controls && (!compactTravelFilters || filterPanelOpen) && <OwnTravelFilters {...travelList.controls} />}
         {activeTab === 'travels' && isFocused && authReady && owner ? <OwnSeriesLauncher key={owner} active /> : null}
         {isOverview ? overviewContent : null}
         {isStats ? statsContent : null}
@@ -711,6 +726,8 @@ export default function ProfileScreen() {
     [
       clearTabAction,
       travelList.controls,
+      compactTravelFilters,
+      filterPanelOpen,
       activeTab,
       isFocused,
       authReady,

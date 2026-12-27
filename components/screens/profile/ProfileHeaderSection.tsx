@@ -34,6 +34,7 @@ interface ProfileHeaderSectionProps {
   tabCounts: Partial<Record<ProfileTabKey, number | null>>;
   webTabIdPrefix?: string;
   tabActions?: ReactNode;
+  compactTravelFilterAction?: ReactNode;
 }
 
 export function ProfileHeaderSection({
@@ -54,6 +55,7 @@ export function ProfileHeaderSection({
   tabCounts,
   webTabIdPrefix,
   tabActions,
+  compactTravelFilterAction,
 }: ProfileHeaderSectionProps) {
   // Шапка монтируется только после гидратации (`ProfileScreen` держит спиннер до
   // `authReady`), узла нет в статическом HTML: `clientOnly` снимает нулевой кадр
@@ -96,12 +98,19 @@ export function ProfileHeaderSection({
             onAvatarUpload={pickAndUpload}
             avatarUploading={avatarUploading}
           />
-          <ProfileTabs
-            activeTab={activeTab}
-            onChangeTab={handleProfileTabChange}
-            counts={tabCounts}
-            webTabIdPrefix={webTabIdPrefix}
-          />
+          <View style={styles.tabRailRow}>
+            <View style={styles.tabRail}>
+              <ProfileTabs
+                activeTab={activeTab}
+                onChangeTab={handleProfileTabChange}
+                counts={tabCounts}
+                webTabIdPrefix={webTabIdPrefix}
+              />
+            </View>
+            {compactTravelFilterAction ? (
+              <View style={styles.tabRailAction}>{compactTravelFilterAction}</View>
+            ) : null}
+          </View>
         </>
       )}
       {tabActions}

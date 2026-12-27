@@ -167,6 +167,36 @@ test.describe('Subscriptions @smoke', () => {
     await expect(page.getByText('Anna Nowak', { exact: true })).toBeVisible();
   });
 
+  test('compact subscription filters leave one searchbox and retain active ordering on collapse', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const tracker = await setupFakeSubscriptionsPage(page);
+    await gotoWithRetry(page, '/subscriptions');
+    await expect(page.getByText('Siarhey', { exact: true })).toBeVisible();
+    const toggle = page.getByTestId('subscriptions-filter-toggle');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.getByRole('searchbox')).toHaveCount(1);
+    const order = page.getByRole('button', { name: 'По имени', exact: true });
+    await expect(order).toHaveCount(0);
+    expect((await toggle.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect((await toggle.boundingBox())!.width).toBeGreaterThanOrEqual(44);
+    const tablist = page.getByRole('tablist').first();
+    const initialHeight = (await tablist.boundingBox())!.height;
+    await toggle.press('Enter');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await order.click();
+    await expect.poll(() => tracker.requests.at(-1)).toEqual({ ordering: 'name_asc', since: null, owner: '1' });
+    await expect(page.getByText('Anna Nowak', { exact: true })).toBeVisible();
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(order).toHaveCount(0);
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('searchbox')).toHaveCount(1);
+    expect((await tablist.boundingBox())!.height).toBe(initialHeight);
+    expect(tracker.requests.at(-1)?.ordering).toBe('name_asc');
+    await toggle.click();
+    await expect(order).toHaveAttribute('aria-pressed', 'true');
+  });
+
   test('keeps the mobile travel rail horizontally scrollable without blocking vertical scroll', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     // Three short cards can fit without overflow, depending on browser fonts.

@@ -164,6 +164,28 @@ describe('thread list in the real React Native Web DOM (#2264, #2267)', () => {
     expect(container.querySelector('[data-icon="chevron-right"]')).toBeNull()
   })
 
+  it('keeps archive and delete separate absolute siblings, with no row activation', async () => {
+    const archive = jest.fn(), select = jest.fn(), deletion = jest.fn()
+    await render({ threads: threads.map(thread => ({ ...thread, trip_id: null })), folder: 'inbox',
+      onArchiveThread: archive, onSelectThread: select, onDeleteThread: deletion })
+    const row = byTestId('thread-item-10')!
+    const [main, archiveWrap, deleteWrap] = Array.from(row.children) as HTMLElement[]
+    expect(row.getAttribute('data-thread-row-has-archive')).toBe('true')
+    expect(row.getAttribute('data-thread-row-has-delete')).toBe('true')
+    expect(archiveWrap.getAttribute('data-thread-row-archive')).toBe('true')
+    expect(deleteWrap.getAttribute('data-thread-row-action')).toBe('true')
+    expect(getComputedStyle(archiveWrap).position).toBe('absolute')
+    expect(getComputedStyle(deleteWrap).position).toBe('absolute')
+    const button = byTestId('thread-archive-10')!
+    expect(button.getAttribute('aria-label')).toBe('Переместить диалог с Редакция metravel в архив')
+    expect(button.getAttribute('tabindex')).toBe('0')
+    expect(main.contains(button)).toBe(false)
+    expect(main.contains(deleteWrap)).toBe(false)
+    await act(async () => button.click())
+    expect(archive).toHaveBeenCalledWith(10)
+    expect(select).not.toHaveBeenCalled();expect(deletion).not.toHaveBeenCalled()
+  })
+
   it('renders no delete button without a handler', async () => {
     await render({ onDeleteThread: undefined })
 
@@ -223,6 +245,18 @@ describe('thread list in the real React Native Web DOM (#2264, #2267)', () => {
     expect(hover).toContain('[data-thread-row="true"]:hover [data-thread-row-action="true"] { opacity: 1; pointer-events: auto; }')
     expect(hover).toContain('[data-thread-row="true"]:hover [data-thread-row-text="true"] { padding-right: 48px; }')
     expect(css.match(/\[data-thread-row="true"\]:hover/g)).toHaveLength(2)
+  })
+
+  it('the stylesheet keeps archive out of resting name width and reserves touch metadata', () => {
+    const css = fs.readFileSync(path.join(process.cwd(), 'app/global.css'), 'utf8')
+    expect(css).toContain('[data-thread-row-archive="true"] {\n  opacity: 0;\n  pointer-events: none;')
+    expect(css).toContain('[data-thread-row-has-archive="true"][data-thread-row-has-delete="true"]:has(:focus-visible) [data-thread-row-text="true"] {\n  padding-right: 96px;')
+    expect(css).toContain('[data-thread-row-has-archive="true"][data-thread-row-has-delete="true"]:hover [data-thread-row-text="true"] {\n    padding-right: 96px;')
+    const start=css.indexOf('@media (hover: none) and (pointer: coarse) {\n  [data-thread-row-has-archive="true"]')
+    expect(start).toBeGreaterThan(-1)
+    const touch=css.slice(start,css.indexOf('\n}\n',start)).replace(/\s+/g,' ')
+    expect(touch).toContain('[data-thread-row-meta="true"] { min-height: 44px; padding-right: 48px; }')
+    expect(touch).toContain('[data-thread-row-archive="true"] { opacity: 1; pointer-events: auto; top: auto; right: 4px; bottom: 4px; }')
   })
 
   it('«Новый диалог» is a header button with a hover title, not a row of the list (#2267)', async () => {

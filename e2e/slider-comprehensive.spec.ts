@@ -22,6 +22,7 @@
 import { test, expect } from './fixtures';
 import { preacceptCookies, gotoWithRetry, assertNoHorizontalScroll } from './helpers/navigation';
 import { getTravelsListPath } from './helpers/routes';
+import { assertSliderFocusContract } from './helpers/sliderFocus';
 
 // ---------------------------------------------------------------------------
 // Shared helpers
@@ -223,9 +224,7 @@ async function navigateToTravelWithSlider(
       .catch(() => false);
     if (!hasNext) continue;
 
-    await expect
-      .poll(async () => getSliderWrapper(page).getAttribute('tabindex'), { timeout: 15_000 })
-      .toBe('0');
+    await assertSliderFocusContract(getSliderWrapper(page), 'desktop', 15_000);
 
     const counter = await waitForCounterValue(page, 1, 10_000);
     if (counter) return counter;
@@ -255,9 +254,7 @@ async function navigateToTravelWithSlider(
       .then(() => true)
       .catch(() => false);
     if (!nextVisible) continue;
-    await expect
-      .poll(async () => getSliderWrapper(page).getAttribute('tabindex'), { timeout: 10_000 })
-      .toBe('0');
+    await assertSliderFocusContract(getSliderWrapper(page), 'desktop', 10_000);
     const fromListCounter = await waitForCounterValue(page, 1, 8_000);
     if (fromListCounter) return fromListCounter;
   }
@@ -340,6 +337,7 @@ test.describe('Slider — pagination dots', () => {
 
     // Now resize to mobile viewport to check dots
     await page.setViewportSize({ width: 390, height: 844 });
+    await assertSliderFocusContract(getSliderWrapper(page), 'mobile', 10_000);
     await getSliderWrapper(page).waitFor({ state: 'visible', timeout: 10_000 });
     await expect.poll(() => countSliderDots(page)).toBe(counter.total);
 
@@ -470,28 +468,31 @@ test.describe('Slider — accessibility', () => {
     expect(prevRole).toBe('button');
   });
 
-  test('slider wrapper is keyboard-focusable (tabindex=0)', async ({ page }) => {
+  test('desktop photo viewport and mobile carousel wrapper are keyboard-focusable (#5471)', async ({ page }) => {
     await preacceptCookies(page);
     const counter = await navigateToTravelWithSlider(page);
     if (!counter) {
       throw new Error('Slider test precondition failed');
     }
 
-    const wrapper = page.locator('[data-testid="slider-wrapper"]').first();
+    const wrapper = getSliderWrapper(page);
     await wrapper.waitFor({ state: 'visible', timeout: 10_000 });
+    const viewport = await assertSliderFocusContract(wrapper, 'desktop', 10_000);
+    await viewport.focus();
+    await expect(viewport).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await waitForCounterValue(page, 2, 8_000);
+    await page.keyboard.press('ArrowLeft');
+    await waitForCounterValue(page, 1, 8_000);
 
-    // The wrapper or its parent should have tabindex=0 for keyboard navigation
-    const tabindex = await page.evaluate(() => {
-      const wrapper = document.querySelector('[data-testid="slider-wrapper"]');
-      if (!wrapper) return null;
-      // Check wrapper itself or its parent
-      const ti = wrapper.getAttribute('tabindex');
-      if (ti !== null) return ti;
-      const parent = wrapper.parentElement;
-      return parent?.getAttribute('tabindex') ?? null;
-    });
-
-    expect(tabindex).toBe('0');
+    await page.setViewportSize({ width: 390, height: 844 });
+    const mobileTarget = await assertSliderFocusContract(wrapper, 'mobile', 10_000);
+    await mobileTarget.focus();
+    await expect(mobileTarget).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await waitForCounterValue(page, 2, 8_000);
+    await page.keyboard.press('ArrowLeft');
+    await waitForCounterValue(page, 1, 8_000);
   });
 
   test('slide images have descriptive alt text', async ({ page }) => {
@@ -639,6 +640,7 @@ test.describe('Slider — touch/pointer swipe', () => {
     expect(counter.current).toBe(1);
 
     await page.setViewportSize({ width: 390, height: 844 });
+    await assertSliderFocusContract(getSliderWrapper(page), 'mobile', 10_000);
     await expect
       .poll(
         async () =>

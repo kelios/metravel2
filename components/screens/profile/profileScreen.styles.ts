@@ -37,6 +37,9 @@ export const createProfileScreenStyles = ({
     headerComponent: {
       backgroundColor: colors.background,
     },
+    tabRailRow: { flexDirection: 'row', alignItems: 'center' },
+    tabRail: { flex: 1, minWidth: 0 },
+    tabRailAction: { paddingRight: 4, paddingLeft: 4 },
     fullRow: {
       width: '100%',
     },

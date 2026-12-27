@@ -554,8 +554,55 @@ select:focus-visible {
     padding-right: 48px;
   }
 }
+/* Archive is a sibling action, not permanent row width (#2264 preserved).
+   Both 44px targets + 4px gap reserve only during fine-pointer hover/focus. */
+[data-thread-row-archive="true"] {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s ease;
+}
+[data-thread-row-has-archive="true"]:has(:focus-visible) [data-thread-row-archive="true"],
+[data-thread-row-archive="true"]:focus-within {
+  opacity: 1;
+  pointer-events: auto;
+}
+[data-thread-row-has-archive="true"][data-thread-row-has-delete="true"]:has(:focus-visible) [data-thread-row-text="true"] {
+  padding-right: 96px;
+}
+@media (hover: hover) and (pointer: fine) {
+  [data-thread-row-has-archive="true"]:hover [data-thread-row-archive="true"] {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  [data-thread-row-has-archive="true"][data-thread-row-has-delete="true"]:hover [data-thread-row-text="true"] {
+    padding-right: 96px;
+  }
+}
+/* Real touch: archive remains directly discoverable/tappable, but occupies
+   only the lower metadata line. Delete preserves long-press and keyboard. */
+@media (hover: none) and (pointer: coarse) {
+  [data-thread-row-has-archive="true"] [data-thread-row-meta="true"] {
+    min-height: 44px;
+    padding-right: 48px;
+  }
+  [data-thread-row-has-archive="true"] [data-thread-row-archive="true"] {
+    opacity: 1;
+    pointer-events: auto;
+    top: auto;
+    right: 4px;
+    bottom: 4px;
+  }
+  [data-thread-row-has-archive="true"][data-thread-row-has-delete="true"]:has(:focus-visible) [data-thread-row-archive="true"] {
+    right: 52px;
+  }
+  [data-thread-row-has-archive="true"]:has(:focus-visible) [data-thread-row-meta="true"] {
+    padding-right: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  [data-thread-row-action="true"] {
+  [data-thread-row-action="true"],
+  [data-thread-row-archive="true"] {
     transition: none;
   }
 }

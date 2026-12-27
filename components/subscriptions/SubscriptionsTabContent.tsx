@@ -23,6 +23,8 @@ import type { SubscriptionOrdering } from '@/api/scopedSubscriptions';
 import EmptyState from '@/components/ui/EmptyState';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { useThemedColors } from '@/hooks/useTheme';
+import { useResponsive } from '@/hooks/useResponsive';
+import { isPhoneLayout } from '@/utils/phoneLayout';
 import { SCREEN_CONTENT_FIRST_PROPS } from '@/utils/screenContentMarker';
 import type { SubscriptionPageControls, SubscriptionTab } from '@/hooks/useSubscriptionsData';
 import { globalFocusStyles } from '@/styles/globalFocus';
@@ -84,6 +86,9 @@ export default function SubscriptionsTabContent({
   const colors = useThemedColors();
   const { t } = useTranslation();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const { width, isPhone, isLargePhone } = useResponsive({ clientOnly: true });
+  const compactFilters = isPhoneLayout({ width, isPhone, isLargePhone });
+  const [filtersExpanded, setFiltersExpanded] = useState(false);
   const [searches, setSearches] = useState<Record<SubscriptionTab, string>>({ subscriptions: '', subscribers: '' });
   const search = searches[activeTab];
   const setSearch = (value: string) => setSearches(current => ({ ...current, [activeTab]: value }));
@@ -105,12 +110,14 @@ export default function SubscriptionsTabContent({
   const activePage = isSubscriptions ? subscriptionsPage : subscribersPage;
   const hasRows = (isSubscriptions ? authors : subscribers).length > 0;
   const retryLabel = i18nT('sharedStatic:errors.retry');
+  const compactFilterAction = compactFilters && isSubscriptions && Boolean(subscriptionFilters);
+  const filtersActive = Boolean(subscriptionFilters && (subscriptionFilters.ordering !== 'default' || subscriptionFilters.onlyUpdates));
 
   const renderTabBar = () => {
     if (!showTabBar || !onChangeTab) return null;
 
-    return (
-      <View style={styles.tabBar} {...getTabListA11yProps()}>
+    const tabs = (
+      <View style={[styles.tabBar, compactFilterAction && styles.compactTabBar]} {...getTabListA11yProps()}>
         {(['subscriptions', 'subscribers'] as const).map((tab) => {
           const isActive = activeTab === tab;
           const count = tab === 'subscriptions' ? (subscriptionFilters?.onlyUpdates ? null : subscriptionsCount) : subscribersCount;
@@ -130,6 +137,21 @@ export default function SubscriptionsTabContent({
             </Pressable>
           );
         })}
+      </View>
+    );
+    if (!compactFilterAction) return tabs;
+    return (
+      <View style={styles.compactTabRow}>
+        {tabs}
+        <Pressable testID="subscriptions-filter-toggle" accessibilityRole="button"
+          accessibilityLabel={filtersExpanded ? t('travel:components.listTravel.ModernFilters.zakryt_filtry_65ea723a') : t('travel:components.listTravel.ModernFilters.filtry_11f4ea40')}
+          accessibilityState={{ expanded: filtersExpanded, selected: filtersActive }}
+          aria-pressed={filtersActive}
+          onPress={() => setFiltersExpanded(open => !open)}
+          style={[styles.compactFilterToggle, globalFocusStyles.focusable,
+            { borderColor: filtersActive ? colors.primary : colors.borderLight, backgroundColor: filtersActive ? colors.primarySoft : colors.surface }]}>
+          <Feather name="sliders" size={20} color={filtersActive ? colors.primary : colors.textMuted} accessible={false} />
+        </Pressable>
       </View>
     );
   };
@@ -249,7 +271,7 @@ export default function SubscriptionsTabContent({
   return (
     <View style={styles.wrapper}>
       {renderTabBar()}
-      {isSubscriptions && subscriptionFilters ? (
+      {isSubscriptions && subscriptionFilters && (!compactFilterAction || filtersExpanded) ? (
         <View style={styles.filterBar}>
           <Chip label={t('sharedStatic:subscription.orderDefault')} selected={subscriptionFilters.ordering === 'default'} onPress={() => subscriptionFilters.changeOrder('default')} />
           <Chip label={t('sharedStatic:subscription.orderPublication')} selected={subscriptionFilters.ordering === 'publication_desc'} onPress={() => subscriptionFilters.changeOrder('publication_desc')} />
@@ -300,6 +322,9 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) =>
     wrapper: {
       width: '100%',
     },
+    compactTabRow: { flexDirection: 'row', alignItems: 'center' },
+    compactTabBar: { flex: 1, minWidth: 0, marginRight: 8 },
+    compactFilterToggle: { width: 44, minWidth: 44, minHeight: 44, marginRight: 16, marginBottom: 10, borderWidth: 1, borderRadius: DESIGN_TOKENS.radii.md, alignItems: 'center', justifyContent: 'center' },
     filterBar: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingHorizontal: 16, paddingBottom: 8 },
     pageAction: { alignSelf: 'center', marginVertical: DESIGN_TOKENS.spacing.sm },
     header: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 6 },

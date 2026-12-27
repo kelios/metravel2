@@ -12,17 +12,21 @@ import { useTranslation } from '@/i18n/LocaleProvider';
 
 const AVATAR_SIZE = 44;
 const DELETE_ACTION_SIZE = 44;
+const ARCHIVE_ACTION_SIZE = DELETE_ACTION_SIZE;
 const DELETE_A11Y_ACTION = 'delete';
 
 /**
  * Маркеры для `app/global.css` (#2264): кнопка удаления видна только пока мышь над
  * строкой или фокус клавиатуры внутри неё, а колонка текста на это время отдаёт ей
  * место (`THREAD_ROW_ACTION_RESERVE` = padding-right в CSS). В покое имя занимает
- * всю ширину колонки.
+ * всю ширину колонки. Архив использует соседний абсолютный action: оба
+ * резерва действуют только при взаимодействии; touch/native помещают архив
+ * в строку метаданных, не отнимая ширину первой строки имени.
  */
-const ROW_MARKER = webDataSetProps({ threadRow: 'true' });
 const TEXT_MARKER = webDataSetProps({ threadRowText: 'true' });
 const ACTION_MARKER = webDataSetProps({ threadRowAction: 'true' });
+const ARCHIVE_MARKER = webDataSetProps({ threadRowArchive: 'true' });
+const META_MARKER = webDataSetProps({ threadRowMeta: 'true' });
 
 interface ThreadRowProps {
     thread: MessageThread;
@@ -108,7 +112,7 @@ function ThreadRow({
                         borderColor: selected || hasUnread ? colors.primary : colors.borderLight,
                     },
                 ]}
-                {...ROW_MARKER}
+                {...webDataSetProps({ threadRow: 'true', threadRowHasArchive: onArchive ? 'true' : 'false', threadRowHasDelete: onRequestDelete ? 'true' : 'false' })}
             >
                 <Pressable
                     style={({ pressed }) => [styles.main, pressed && styles.mainPressed]}
@@ -143,8 +147,8 @@ function ThreadRow({
                         >
                             {name}
                         </Text>
-                        {(!!preview || !!time || hasUnread) && (
-                            <View style={styles.meta}>
+                        {(!!preview || !!time || hasUnread || !!onArchive) && (
+                            <View style={[styles.meta, !isWeb && !!onArchive && styles.metaWithArchive]} {...META_MARKER}>
                                 {!!preview && (
                                     <Text
                                         testID={`thread-preview-${threadId}`}
@@ -174,11 +178,15 @@ function ThreadRow({
                     </View>
                 </Pressable>
                 {onArchive && (
-                    <View style={isWeb && onRequestDelete ? styles.archiveWithDelete : undefined}>
+                    <View
+                        style={isWeb ? [styles.archiveAction, !!onRequestDelete && styles.archiveWithDelete] : styles.archiveTouchAction}
+                        {...ARCHIVE_MARKER}
+                    >
                         <IconButton
                             icon={<Feather name={archiveFolder === 'archive' ? 'corner-up-left' : 'archive'} size={18} color={colors.textSecondary} />}
                             label={archiveLabel}
                             size="sm"
+                            style={styles.archiveButton}
                             disabled={archivePending || confirmingDelete}
                             testID={`thread-archive-${threadId}`}
                             onPress={handleArchive}
@@ -316,7 +324,21 @@ const styles = StyleSheet.create({
         fontSize: 11,
         fontWeight: DESIGN_TOKENS.typography.weights.bold as TextStyle['fontWeight'],
     },
-    archiveWithDelete: { marginRight: DELETE_ACTION_SIZE + DESIGN_TOKENS.spacing.xxs },
+    // Web action overlays the row only on hover/focus; touch web reserves the
+    // meta line in CSS. Native always shows the archive target on that line.
+    archiveAction: {
+        position: 'absolute', top: 0, bottom: 0, right: DESIGN_TOKENS.spacing.xxs,
+        justifyContent: 'center',
+    },
+    archiveWithDelete: { right: DELETE_ACTION_SIZE + DESIGN_TOKENS.spacing.xxs + DESIGN_TOKENS.spacing.xxs },
+    archiveTouchAction: {
+        position: 'absolute', right: DESIGN_TOKENS.spacing.xxs, bottom: DESIGN_TOKENS.spacing.xxs,
+    },
+    archiveButton: {
+        width: ARCHIVE_ACTION_SIZE, height: ARCHIVE_ACTION_SIZE,
+        minWidth: ARCHIVE_ACTION_SIZE, minHeight: ARCHIVE_ACTION_SIZE,
+    },
+    metaWithArchive: { minHeight: ARCHIVE_ACTION_SIZE, paddingRight: ARCHIVE_ACTION_SIZE + DESIGN_TOKENS.spacing.xxs },
     action: {
         position: 'absolute',
         top: 0,

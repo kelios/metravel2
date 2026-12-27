@@ -426,6 +426,10 @@ describe('ProfileScreen', () => {
     const view = await renderProfile();
     await fireEvent.press(await view.findByLabelText('Черновики маршрутов: 1'));
     expect(await view.findByText('Волга')).toBeTruthy();
+    // Native/desktop test viewports may expose the full panel, while compact
+    // phones now disclose it via the adjacent tab-rail action.
+    const compactFilter = view.queryByTestId('profile-travel-filter-toggle');
+    if (compactFilter) await fireEvent.press(compactFilter);
     jest.useFakeTimers();
     try {
       await fireEvent.changeText(view.getByLabelText('Поиск по названию'), 'Сочи');

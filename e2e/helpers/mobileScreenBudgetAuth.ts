@@ -129,7 +129,18 @@ export async function prepareMobileScreenBudgetAuth(page: Page, options: BudgetA
     if (url.searchParams.get('view') === 'compact' &&
       (pathname === '/api/user/subscriptions/' || pathname === '/api/user/subscribers/')) {
       const profiles = pathname === '/api/user/subscriptions/' ? subscriptions : subscribers
-      return fulfill(route, paginated(profiles.map((profile) => {
+      const ordering = url.searchParams.get('ordering')
+      const since = url.searchParams.get('published_since')
+      const scoped = pathname === '/api/user/subscriptions/' && (ordering !== null || since !== null)
+      const headers = { 'Cache-Control': 'private, no-store', Vary: 'Authorization, Cookie, X-MeTravel-Expected-Owner' }
+      if (scoped && route.request().headers()['x-metravel-expected-owner'] !== String(OWNER_ID)) {
+        return route.fulfill({ status: 409, headers, json: { code: 'session_owner_mismatch' } })
+      }
+      if (scoped && (!['default', 'publication_desc', 'name_asc'].includes(ordering ?? '') ||
+          (since !== null && !Number.isFinite(Date.parse(since))))) {
+        return route.fulfill({ status: 400, headers, json: { detail: 'Invalid scoped subscription filters' } })
+      }
+      const rows = profiles.map((profile) => {
         const previews = pathname === '/api/user/subscriptions/' ? authorTravels(profile.user) : []
         return {
           user: profile.user,
@@ -138,7 +149,17 @@ export async function prepareMobileScreenBudgetAuth(page: Page, options: BudgetA
           travels_total: previews.length,
           travels_preview: previews,
         }
-      })))
+      })
+      // Legacy compact reads retain their exact prior shape. The route-only
+      // scoped contract requires the explicit nullable confirmed publication.
+      if (!scoped) return fulfill(route, paginated(rows))
+      const latest = '2026-09-01T09:00:00Z'
+      const scopedRows = rows.map(row => ({ ...row, latest_published_at: row.travels_total > 0 ? latest : null }))
+        .filter(row => since === null || (row.latest_published_at !== null && Date.parse(row.latest_published_at) >= Date.parse(since)))
+      if (ordering === 'name_asc') scopedRows.sort((a, b) => a.display_name.localeCompare(b.display_name, 'ru') || a.user - b.user)
+      if (ordering === 'publication_desc') scopedRows.sort((a, b) =>
+        (Date.parse(b.latest_published_at ?? '') || 0) - (Date.parse(a.latest_published_at ?? '') || 0) || a.user - b.user)
+      return route.fulfill({ status: 200, headers, json: paginated(scopedRows) })
     }
     return fulfill(route, reads.get(pathname))
   })

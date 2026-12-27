@@ -376,12 +376,16 @@ test.describe('Messages — deterministic user flows', () => {
     });
     expect(rejected).toEqual([404, 409, 405]);
     expect(tracker.archiveChanges).toEqual([]);
+    await page.getByTestId('thread-item-10').hover();
+    await expect(page.getByTestId('thread-item-10').locator('[data-thread-row-archive="true"]')).toHaveCSS('opacity', '1');
     await page.getByTestId('thread-archive-10').click();
     await expect.poll(() => tracker.archiveChanges).toEqual([{ threadId: 10, archived: true, owner: '1' }]);
     await expect(dialog).toHaveCount(0);
     await page.getByRole('button', { name: 'Архив', exact: true }).click();
     await expect(dialog).toBeVisible();
     await expect.poll(() => tracker.folderReads.some(read => read.folder === 'archive' && read.owner === '1')).toBe(true);
+    await page.getByTestId('thread-item-10').hover();
+    await expect(page.getByTestId('thread-item-10').locator('[data-thread-row-archive="true"]')).toHaveCSS('opacity', '1');
     await page.getByTestId('thread-archive-10').click();
     await expect.poll(() => tracker.archiveChanges).toEqual([
       { threadId: 10, archived: true, owner: '1' },
@@ -461,6 +465,39 @@ test.describe('Messages — deterministic user flows', () => {
       await assertNoHorizontalScroll(page);
     });
   }
+
+  test.describe('touch archive keeps the name line full width', () => {
+    test.use({ viewport: { width: 390, height: 800 }, hasTouch: true });
+    test('real touch archive is visible on the metadata line and remains a separate tap target', async ({ page }) => {
+      const tracker = await openAuthenticatedMessages(page, '/messages', { threads: NAME_PROBE_THREADS });
+      expect(await page.evaluate(() => matchMedia('(hover: none) and (pointer: coarse)').matches)).toBe(true);
+      const name = page.getByTestId('thread-name-20');
+      const row = page.getByTestId('thread-item-20');
+      const archive = page.getByTestId('thread-archive-20');
+      await expect(name).toHaveText('Редакция metravel');
+      await expect(row.locator('[data-thread-row-archive="true"]')).toHaveCSS('opacity', '1');
+      const geometry = await row.evaluate(element => {
+        const name = element.querySelector<HTMLElement>('[data-testid="thread-name-20"]')!;
+        const archive = element.querySelector<HTMLElement>('[data-testid="thread-archive-20"]')!;
+        const main = element.querySelector('button')!;
+        const n = name.getBoundingClientRect(), a = archive.getBoundingClientRect();
+        return { nameWidth: name.clientWidth, truncated: name.scrollWidth > name.clientWidth,
+          nameBottom: n.bottom, archiveTop: a.top, archiveWidth: a.width, archiveHeight: a.height,
+          nested: main.contains(archive) };
+      });
+      expect(geometry.nameWidth).toBeGreaterThanOrEqual(270);
+      expect(geometry.truncated).toBe(false);
+      expect(geometry.archiveTop).toBeGreaterThanOrEqual(geometry.nameBottom - 1);
+      expect(geometry.archiveWidth).toBeGreaterThanOrEqual(44);
+      expect(geometry.archiveHeight).toBeGreaterThanOrEqual(44);
+      expect(geometry.nested).toBe(false);
+      await archive.tap();
+      await expect.poll(() => tracker.archiveChanges).toEqual([{ threadId: 20, archived: true, owner: '1' }]);
+      await expect(row).toHaveCount(0);
+      expect(tracker.deletedThreadIds).toEqual([]);
+      await assertNoHorizontalScroll(page);
+    });
+  });
 
   // #2267: «Новый диалог» был карточкой той же формы, что строка диалога, а пустая
   // правая панель предлагала «начать новый» без кнопки.
@@ -552,8 +589,11 @@ test.describe('Messages — deterministic user flows', () => {
     const row = page.getByLabel(THREAD_ALEXEY);
     const deleteButton = page.getByLabel('Удалить диалог с Алексей Петров');
     const deleteAction = page.getByTestId('thread-item-10').locator('[data-thread-row-action="true"]');
+    const archiveAction = page.getByTestId('thread-item-10').locator('[data-thread-row-archive="true"]');
+    const archiveButton = page.getByTestId('thread-archive-10');
     await expect(row).toBeVisible({ timeout: 20_000 });
     await expect(deleteAction).toHaveCSS('opacity', '0');
+    await expect(archiveAction).toHaveCSS('opacity', '0');
 
     await page.getByLabel('Поиск диалогов').focus();
     for (let step = 0; step < 6 && !(await row.evaluate((element) => element === document.activeElement)); step += 1) {
@@ -561,7 +601,12 @@ test.describe('Messages — deterministic user flows', () => {
     }
     await expect(row).toBeFocused();
     await expect(deleteAction).toHaveCSS('opacity', '1');
+    await expect(archiveAction).toHaveCSS('opacity', '1');
 
+    // The newly introduced archive action has its own preceding keyboard stop.
+    // Preserve exact sequential navigation, not a direct focus or extra unbounded loop.
+    await page.keyboard.press('Tab');
+    await expect(archiveButton).toBeFocused();
     await page.keyboard.press('Tab');
     const focusAfterTab = await page.evaluate(() => {
       const active = document.activeElement;
@@ -577,7 +622,7 @@ test.describe('Messages — deterministic user flows', () => {
         rowTabStops: [...(row?.querySelectorAll('[tabindex]') ?? [])].map(describe),
       };
     });
-    await expect(deleteButton, `Tab from dialog row: ${JSON.stringify(focusAfterTab)}`).toBeFocused();
+    await expect(deleteButton, `Second Tab from dialog row, after archive: ${JSON.stringify(focusAfterTab)}`).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(page.getByLabel('Подтвердить удаление диалога')).toBeVisible();
   });
