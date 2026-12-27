@@ -3,6 +3,8 @@ import { act, renderHook } from '@testing-library/react-native'
 
 import { useFavoriteToggle } from '@/hooks/useFavoriteToggle'
 import { showToast } from '@/utils/toast'
+import { saveGuestFavoriteIntent } from '@/utils/guestFavoriteIntent'
+import { trackFavoriteIntentGuest } from '@/utils/growthFunnelAnalytics'
 
 const mockUseAuth = jest.fn()
 const mockRequireAuth = jest.fn()
@@ -135,6 +137,20 @@ describe('useFavoriteToggle', () => {
     expect(mockRequireAuth).toHaveBeenCalledTimes(1)
     expect(mockAdd).not.toHaveBeenCalled()
     expect(toast.mock.calls[0][0].text1).toBe('Войдите, чтобы сохранять маршруты')
+  })
+
+  it('web guest uses the auth page explanation without an overlapping toast (#5470)', async () => {
+    ;(Platform as any).OS = 'web'
+    mockUseAuth.mockReturnValue({ isAuthenticated: false, authReady: true })
+    const { result } = await renderHook(() => useFavoriteToggle())
+    await act(async () => {
+      expect(await result.current.toggle(target)).toBe('auth')
+    })
+    expect(saveGuestFavoriteIntent).toHaveBeenCalledWith(expect.objectContaining({ id: '7', type: 'travel', url: '/travels/t', title: 'T' }))
+    expect(trackFavoriteIntentGuest).toHaveBeenCalledTimes(1)
+    expect(mockRequireAuth).toHaveBeenCalledWith('T')
+    expect(mockAdd).not.toHaveBeenCalled()
+    expect(toast).not.toHaveBeenCalled()
   })
 
   it('!authReady: the tap is deferred, not lost, and replays once auth is ready', async () => {

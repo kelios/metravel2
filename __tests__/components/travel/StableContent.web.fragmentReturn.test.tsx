@@ -259,4 +259,20 @@ describe('#4448 return to an authored fragment link of the article body', () => 
 
     expect(owner.scrollTop).toBe(4321);
   });
+  it('lets an installed early shell own the Back lease; otherwise restores normally', async () => {
+    const host = window as Window & { __metravelEarlyArticleReturn?: boolean };
+    host.__metravelEarlyArticleReturn = true;
+    try {
+      owner.scrollTop = 500;
+      fireEvent.click(links[0]);
+      const early = { to: `${PAGE}#mill`, part: 0, link: 0, top: OFFSETS.index + 60 - 500, at: 1, early: true };
+      await traverse('', { id:'router-entry', articleReturn: early });
+      expect(owner.scrollTop).toBe(OFFSETS.mill);
+      delete host.__metravelEarlyArticleReturn;
+      await traverse('#mill', { id:'target' });
+      await traverse('', { id:'router-entry', articleReturn: early });
+      expect(owner.scrollTop).toBe(500);
+    } finally { delete host.__metravelEarlyArticleReturn; }
+  });
+
 });

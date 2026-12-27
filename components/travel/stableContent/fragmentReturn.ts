@@ -24,6 +24,8 @@ export type FragmentReturn = {
   top: number
   /** Время ухода: дальше по истории оно всегда больше — так «Вперёд» отличается от «Назад». */
   at: number
+  /** Native SSR departure: shell owns the same Back lease after replacement. */
+  early?: true
 }
 
 const fragmentLinks = (root: HTMLElement) =>

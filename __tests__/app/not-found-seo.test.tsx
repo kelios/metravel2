@@ -25,6 +25,11 @@ jest.mock('@/components/seo/LazyInstantSEO', () => ({
   },
 }))
 
+jest.mock('@/components/layout/CustomHeader', () => ({
+  __esModule: true,
+  default: ({ notFound }: { notFound?: boolean }) => require('react').createElement('View', { testID: 'not-found-header', notFound }),
+}))
+
 import NotFoundScreen from '@/app/[...missing]'
 import { UNKNOWN_CITY_HYDRATION_STASH } from '@/utils/unknownCityNotFoundHydration'
 
@@ -50,6 +55,15 @@ describe('not-found SEO guard', () => {
     expect(mockReplace).toHaveBeenCalledTimes(1)
     expect(mockReplace).toHaveBeenCalledWith('/quests/no-such-city-x')
     expect((window as unknown as Record<string, unknown>)[UNKNOWN_CITY_HYDRATION_STASH]).toBeUndefined()
+  })
+
+  it('uses the shared route-neutral header on web only', async () => {
+    const web = await render(<NotFoundScreen />)
+    expect((await web.findByTestId('not-found-header')).props.notFound).toBe(true)
+    await web.unmount()
+    Object.defineProperty(Platform, 'OS', { value: 'ios', configurable: true })
+    const native = await render(<NotFoundScreen />)
+    expect(native.queryByTestId('not-found-header')).toBeNull()
   })
 
   it('marks the catch-all missing route as noindex', async () => {

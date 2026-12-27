@@ -38,6 +38,7 @@ import { Asset } from 'expo-asset'
 import Feather from '@expo/vector-icons/Feather'
 import { ICON_FONT_FAMILY, buildFontDisplayPolicyScript, buildIconFontLoaderScript } from '@/utils/iconFontShell'
 import { buildDeferredRichTextImagesScript } from '@/utils/richTextDeferredImagesShell'
+import { buildArticleFragmentReturnShellScript } from '@/utils/articleFragmentReturnShell'
 import { HEADER_LOGO_WEB_SRC } from '@/components/layout/headerLayoutContract'
 import { getLocaleBootCss, getLocaleBootScript } from '@/i18n/localeBootShell'
 import { getSmartAppBannerContent } from '@/utils/mobileAppHandoff';
@@ -728,6 +729,9 @@ export default function Root({ children }: { children: React.ReactNode }) {
     ) : null}
 
     {children}
+
+    {/* #4448: native description-island clicks need a departure marker before React. */}
+    <script id="metravel-article-fragment-return" dangerouslySetInnerHTML={{ __html: buildArticleFragmentReturnShellScript() }} />
 
     {/* #3467: до entry-бандла — слушатели щита должны встать на #root раньше React. */}
     <script

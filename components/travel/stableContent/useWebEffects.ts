@@ -299,7 +299,9 @@ export function useStableContentWebEffects({
         }
       } else if (root && entry?.to === from) {
         arrival.handled = true
-        restore(root, current, entry)
+        // The early shell retains the clicked part across the island swap.
+        // Do not race its bounded Back lease; fallback if shell is absent.
+        if (!entry.early || !(window as Window & { __metravelEarlyArticleReturn?: boolean }).__metravelEarlyArticleReturn) restore(root, current, entry)
       }
     }
     const onHashChange = (event: HashChangeEvent) => {

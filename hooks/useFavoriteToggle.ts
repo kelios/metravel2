@@ -79,12 +79,16 @@ export function useFavoriteToggle(watchedTarget?: FavoriteIdentity) {
           imageUrl: target.imageUrl,
           source: target.source ?? 'favorite_button',
         })
-        void showToast({
-          type: 'info',
-          text1: i18nT('common:feedback.signInToSave'),
-          position: 'bottom',
-          visibilityTime: 3000,
-        })
+        // #5470: Web login/registration already explain the favorite intent
+        // inline. A redundant global toast hides the auth form's controls.
+        if (Platform.OS !== 'web') {
+          void showToast({
+            type: 'info',
+            text1: i18nT('common:feedback.signInToSave'),
+            position: 'bottom',
+            visibilityTime: 3000,
+          })
+        }
         requireAuthFor(target.title)
         return 'auth'
       }
