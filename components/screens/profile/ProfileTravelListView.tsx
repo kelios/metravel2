@@ -98,12 +98,29 @@ export function ProfileTravelListView({
   handleListEndReached,
 }: Props) {
   useTranslation();
+  const retryFooter = isProfileTravelTab(activeTab) && !isSectionTab && !isTravelsTabLoading &&
+    currentData.length > 0 && nextPageError && !travelsLoadingMore ? (
+    <View style={styles.fullRow} testID="profile-next-page-error">
+      <EmptyState
+        icon="alert-triangle"
+        title={i18nT('sharedStatic:myTravels.nextPageFailedTitle')}
+        description={nextPageError}
+        variant="error"
+        density="compact"
+        action={{
+          label: i18nT('sharedStatic:myTravels.retryNextPage'),
+          onPress: () => { void retryNextPage(); },
+          testID: 'profile-next-page-retry',
+        }}
+      />
+    </View>
+  ) : null;
   const footer =
     isProfileTravelTab(activeTab) && travelsLoadingMore ? (
       <View style={styles.footerLoader}>
         <ActivityIndicator color={colors.primaryDark} />
       </View>
-    ) : null;
+    ) : retryFooter;
 
   // Каркас — та же сетка и та же ячейка, что у карточек (#2176): своего отступа
   // у него нет, поэтому карточки встают ровно на его место.
@@ -152,23 +169,7 @@ export function ProfileTravelListView({
             />
           </View>
         )}
-        {isProfileTravelTab(activeTab) && !isSectionTab && !isTravelsTabLoading &&
-        currentData.length > 0 && nextPageError && !travelsLoadingMore ? (
-          <View style={styles.fullRow} testID="profile-next-page-error">
-            <EmptyState
-              icon="alert-triangle"
-              title={i18nT('sharedStatic:myTravels.nextPageFailedTitle')}
-              description={nextPageError}
-              variant="error"
-              density="compact"
-              action={{
-                label: i18nT('sharedStatic:myTravels.retryNextPage'),
-                onPress: () => { void retryNextPage(); },
-                testID: 'profile-next-page-retry',
-              }}
-            />
-          </View>
-        ) : footer}
+        {footer}
       </>
     );
     return (

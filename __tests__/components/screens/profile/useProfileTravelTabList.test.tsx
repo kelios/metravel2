@@ -3,11 +3,13 @@
 // запросом своего среза, а повторное открытие — нулём.
 
 import React from 'react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { LayoutChangeEvent } from 'react-native';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook as renderQueryHook, waitFor } from '@testing-library/react-native';
 
-jest.mock('@/hooks/useQueryOwner', () => ({ useQueryOwner: () => '1' }));
-jest.mock('@/stores/authStore', () => ({ getAuthSessionGeneration: () => 1, useAuthStore: { getState: () => ({ authReady: true, isAuthenticated: Boolean('1'), userId: '1' }) } }));
+let mockViewer = '1';
+jest.mock('@/hooks/useQueryOwner', () => ({ useQueryOwner: () => mockViewer }));
+jest.mock('@/stores/authStore', () => ({ getAuthSessionGeneration: () => 1, useAuthStore: { getState: () => ({ authReady: true, isAuthenticated: Boolean(mockViewer), userId: mockViewer }) } }));
 
 jest.mock('@/api/travelsApi', () => ({
   fetchMyTravels: jest.fn(),
@@ -24,6 +26,7 @@ jest.mock('@/utils/confirmAction', () => ({
 }));
 
 import { deleteTravel, fetchMyTravels } from '@/api/travelsApi';
+import { useProfileTravelScroll } from '@/components/screens/profile/useProfileTravelScroll';
 import { useProfileTravelTabList } from '@/components/screens/profile/useProfileTravelTabList';
 import type { UseMyTravelsResult } from '@/hooks/useMyTravels';
 import { confirmAction } from '@/utils/confirmAction';
@@ -76,6 +79,7 @@ const renderTabList = async (activeTab: string, allTravels: UseMyTravelsResult, 
   );
 
 beforeEach(() => {
+  mockViewer = '1';
   jest.clearAllMocks();
   mockFetchMyTravels.mockImplementation(async (params: any) =>
     page([params.page * 10], 65, params.publicationStatus?.[0] === 'draft' ? 'draft' : 'published') as any
@@ -83,6 +87,210 @@ beforeEach(() => {
 });
 
 describe('useProfileTravelTabList', () => {
+  const enterSearch = async (change: () => void) => {
+    jest.useFakeTimers({ doNotFake: ['setImmediate', 'queueMicrotask', 'nextTick'] });
+    try {
+      await act(async () => { change(); });
+      await act(async () => { jest.advanceTimersByTime(310); });
+      await act(async () => { jest.advanceTimersByTime(1); });
+    } finally {
+      jest.useRealTimers();
+    }
+  };
+
+  it('ищет среди 50 черновиков и 20 публикаций, меняет порядок и сбрасывает поиск без записи', async () => {
+    const rows = Array.from({ length: 70 }, (_, index) => Object.freeze({
+      id: index + 1,
+      name: [0, 47, 49, 69].includes(index) ? `Озеро ${index}` : `Горы ${index}`,
+      description: 'Озеро',
+      publication_status: index < 50 ? 'draft' : 'published',
+      updated_at: new Date(2026, 0, index + 1).toISOString(),
+    }));
+    mockFetchMyTravels.mockImplementation(async ({ publicationStatus, page = 1, perPage = 20, query, sort }) => {
+      const selected = rows.filter(row => (!publicationStatus || publicationStatus.includes(row.publication_status)) &&
+        (!query || [row.name, row.description].some(value => value.toLowerCase().includes(query.toLowerCase()))));
+      if (sort === 'updated_desc') selected.sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at));
+      return { data: selected.slice((page - 1) * perPage, page * perPage), total: selected.length };
+    });
+    const allTravels = createAllTravels();
+    const { result, rerender } = await renderTabList('draftTravels', allTravels);
+    const ids = () => result.current.travels.map(travel => travel.id);
+    await waitFor(() => expect(ids()).toHaveLength(20));
+    await enterSearch(() => result.current.controls!.onChangeText('  ОЗЕРО  '));
+    await waitFor(() => expect(ids()).toEqual([1]));
+    await act(async () => { await result.current.loadMore(); });
+    // Page two contains only description matches. Continue to page three.
+    await waitFor(() => expect(ids()).toEqual([1, 48, 50]));
+    expect(mockFetchMyTravels.mock.calls.filter(([p]) => p.query).map(([p]) => p.page)).toEqual([1, 2, 3]);
+    await act(async () => result.current.controls!.onToggleRecent());
+    await waitFor(() => expect(ids()).toEqual([50, 48]));
+    expect(mockFetchMyTravels.mock.calls.at(-1)?.[0]).toMatchObject({
+      query: 'ОЗЕРО', sort: 'updated_desc', publicationStatus: ['draft', 'pending_review'],
+      page: 1, user_id: '1', beforeFetch: expect.any(Function),
+    });
+    await rerender({ tab: 'publishedTravels' });
+    await waitFor(() => expect(ids()).toEqual([70]));
+    await rerender({ tab: 'travels' });
+    await waitFor(() => expect(ids()).toEqual([70]));
+    expect(mockFetchMyTravels.mock.calls.at(-1)?.[0].publicationStatus).toBeUndefined();
+    await enterSearch(() => result.current.controls!.onChangeText('Море'));
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(ids()).toEqual([]);
+    expect(result.current.searchingTitle).toBe(true);
+    await act(async () => result.current.controls!.onReset());
+    expect(result.current.travels).toBe(allTravels.myTravels);
+    expect(result.current.controls).toMatchObject({ text: '', recent: false });
+    expect(mockDeleteTravel).not.toHaveBeenCalled();
+    expect(rows.filter(row => row.publication_status === 'draft')).toHaveLength(50);
+  });
+
+  it('повторяет сбой второй страницы даже до первого совпадения по названию', async () => {
+    let fail = true;
+    mockFetchMyTravels.mockImplementation(async ({ page: number }) => {
+      if (number === 2 && fail) throw new Error('page 2 failed');
+      return page(number === 1 ? [1] : [2], 2, 'draft');
+    });
+    const { result } = await renderTabList('draftTravels', createAllTravels());
+    await enterSearch(() => result.current.controls!.onChangeText('Travel 2'));
+    await waitFor(() => expect(result.current.error).toBe('page 2 failed'));
+    expect(result.current.travels).toEqual([]);
+    expect(result.current.isLoading).toBe(false);
+    fail = false;
+    await act(async () => { await result.current.reload(); });
+    await waitFor(() => expect(result.current.travels.map(t => t.id)).toEqual([2]));
+    expect(mockFetchMyTravels.mock.calls.filter(([p]) => p.query).map(([p]) => p.page)).toEqual([1, 2, 2]);
+  });
+
+  it('догружает короткие страницы до заполнения окна, включая быструю смену статуса', async () => {
+    mockFetchMyTravels.mockImplementation(async ({ publicationStatus, page: number = 1 }) => {
+      const published = publicationStatus?.includes('published');
+      const id = (published ? 100 : 0) + number * 2;
+      const response = page([id - 1, id], 6, published ? 'published' : 'draft');
+      response.data[0].name = 'Озеро';
+      return response;
+    });
+    const allTravels = createAllTravels();
+    const { result, rerender } = await renderHook(({ tab }: { tab: 'draftTravels' | 'publishedTravels' }) => {
+      const list = useProfileTravelTabList({ activeTab: tab, userId: '1', perPage: 2, allTravels, onAfterRemove: jest.fn() });
+      return { list, scroll: useProfileTravelScroll(tab, list) };
+    }, { initialProps: { tab: 'draftTravels' } });
+    const ids = () => result.current.list.travels.map(travel => travel.id);
+    await enterSearch(() => result.current.list.controls!.onChangeText('Озеро'));
+    await waitFor(() => expect(ids()).toEqual([1]));
+    await act(async () => {
+      result.current.scroll.handleWebLayout({ nativeEvent: { layout: { height: 1200 } } } as LayoutChangeEvent);
+      result.current.scroll.handleWebContentSizeChange(400, 200);
+    });
+    await waitFor(() => expect(ids()).toEqual([1, 3, 5]));
+    await rerender({ tab: 'publishedTravels' });
+    await waitFor(() => expect(ids()).toEqual([101, 103, 105]));
+    expect(mockFetchMyTravels.mock.calls.filter(([p]) => p.query).map(([p]) => p.page)).toEqual([1, 2, 3, 1, 2, 3]);
+  });
+
+  it('показывает ошибку при потере сети до первого названия и продолжает после восстановления', async () => {
+    mockFetchMyTravels.mockImplementation(async ({ query, page: number }) => {
+      if (query && number === 1) onlineManager.setOnline(false);
+      return page(number === 1 ? [1] : [2], 2, 'draft');
+    });
+    const { result } = await renderTabList('draftTravels', createAllTravels());
+    try {
+      await enterSearch(() => result.current.controls!.onChangeText('Travel 2'));
+      await waitFor(() => expect(result.current.error).toBeTruthy());
+      expect(result.current).toMatchObject({ isLoading: false, hasMore: false, travels: [] });
+      expect(result.current.nextPageError).toBe(result.current.error);
+      await act(async () => { await result.current.reload(); });
+    } finally {
+      await act(async () => { onlineManager.setOnline(true); });
+    }
+    await waitFor(() => expect(result.current.travels.map(t => t.id)).toEqual([2]));
+    expect(result.current.error).toBeNull();
+    expect(mockFetchMyTravels.mock.calls.filter(([p]) => p.query).map(([p]) => p.page)).toEqual([1, 2]);
+  });
+
+  it.each(['reset-before', 'reset-after', 'sort-before', 'switch-owner', 'late-get'])(
+    'сохраняет удаление в сессии владельца и обновляет выбранную вкладку (%s)', async mode => {
+      let removed = false;
+      let acknowledge!: () => void;
+      const pending = new Promise<void>(resolve => { acknowledge = resolve; });
+      let finishRead!: () => void;
+      const oldRead = new Promise<void>(resolve => { finishRead = resolve; });
+      let oldSignal: AbortSignal | undefined;
+      const onAfterRemove = jest.fn();
+      mockConfirmAction.mockResolvedValueOnce(true);
+      mockDeleteTravel.mockImplementationOnce(async (_id, scope) => {
+        scope.beforeFetch();
+        await pending;
+        scope.beforeFetch();
+        removed = true;
+        return null;
+      });
+      mockFetchMyTravels.mockImplementation(async ({ signal, sort, user_id }) => {
+        if (user_id === '2') return page([3], 1, 'draft');
+        if (mode === 'late-get' && sort && !removed) {
+          oldSignal = signal;
+          await oldRead;
+          return page([1, 2], 2, 'draft');
+        }
+        return page(removed ? [2] : [1, 2], removed ? 1 : 2, 'draft');
+      });
+      const allTravels = createAllTravels();
+      const { result, rerender } = await renderHook(({ owner }) => useProfileTravelTabList({
+        activeTab: 'draftTravels', userId: owner, perPage: 20, allTravels, onAfterRemove,
+      }), { initialProps: { owner: '1' } });
+      const ids = () => result.current.travels.map(travel => travel.id);
+      await waitFor(() => expect(ids()).toEqual([1, 2]));
+      await enterSearch(() => result.current.controls!.onChangeText('Travel'));
+      await waitFor(() => expect(ids()).toEqual([1, 2]));
+      let operation!: Promise<void>;
+      await act(async () => { operation = result.current.remove(1); });
+      await waitFor(() => expect(result.current.removingTravelId).toBe(1));
+      expect(ids()).toEqual([2]);
+      expect(onAfterRemove).not.toHaveBeenCalled();
+      if (mode === 'reset-before') await act(async () => result.current.controls!.onReset());
+      if (mode === 'sort-before' || mode === 'late-get') {
+        await act(async () => result.current.controls!.onToggleRecent());
+      }
+      if (mode === 'late-get') {
+        await waitFor(() => expect(oldSignal?.aborted).toBe(false));
+      } else if (mode === 'switch-owner') {
+        mockViewer = '2';
+        await rerender({ owner: '2' });
+        await waitFor(() => expect(ids()).toEqual([3]));
+      } else {
+        await waitFor(() => expect(ids()).toEqual([2]));
+      }
+      await act(async () => { acknowledge(); await operation; });
+      if (mode === 'switch-owner') {
+        expect(onAfterRemove).not.toHaveBeenCalled();
+        expect(ids()).toEqual([3]);
+        return;
+      }
+      expect(onAfterRemove).toHaveBeenCalledTimes(1);
+      if (mode === 'late-get') {
+        await waitFor(() => expect(oldSignal?.aborted).toBe(true));
+        await act(async () => { finishRead(); });
+      }
+      await waitFor(() => expect(ids()).toEqual([2]));
+      if (mode !== 'reset-before') await act(async () => result.current.controls!.onReset());
+      await waitFor(() => expect(ids()).toEqual([2]));
+    }
+  );
+
+  it('не применяет отложенный текст к следующему владельцу', async () => {
+    const allTravels = createAllTravels();
+    const { result, rerender } = await renderHook(({ owner }) => useProfileTravelTabList({
+      activeTab: 'travels', userId: owner, perPage: 20, allTravels, onAfterRemove: jest.fn(),
+    }), { initialProps: { owner: '1' } });
+    await act(async () => result.current.controls!.onChangeText('Личный маршрут'));
+    mockFetchMyTravels.mockResolvedValue({ data: [], total: 0 });
+    mockViewer = '2';
+    await rerender({ owner: '2' });
+    expect(result.current.controls!.text).toBe('');
+    await enterSearch(() => result.current.controls!.onChangeText('Новый'));
+    await waitFor(() => expect(mockFetchMyTravels).toHaveBeenCalled());
+    expect(mockFetchMyTravels.mock.calls.map(([p]) => [p.user_id, p.query])).toEqual([['2', 'Новый']]);
+  });
+
   it('на вкладке «Маршруты» отдаёт общий список автора и ничего не запрашивает', async () => {
     const allTravels = createAllTravels();
 

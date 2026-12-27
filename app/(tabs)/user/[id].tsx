@@ -223,12 +223,14 @@ export default function PublicUserProfileScreen() {
     readSubscribers: activeTab === 'subscribers' || needsSocialCounts,
   });
 
-  const subscribersCount = subscribersListCount ?? profile?.tab_counters?.subscribers;
+  const subscribersCount = subscribersListCount ?? profile?.tab_counters?.subscribers ??
+    (subscribersPage?.hasError || subscribersListCount === null ? null : undefined);
   const subscriptionsCount = subscriptionsListCount ?? profile?.tab_counters?.subscriptions;
 
   const userAchievementsQuery = useUserAchievements(userId);
   const peerReceived = userAchievementsQuery.data?.peerReceived ?? [];
-  const badgesCount = userAchievementsQuery.data?.rank?.badgesCount ?? 0;
+  const badgesCount = userAchievementsQuery.data?.rank?.badgesCount ??
+    (userAchievementsQuery.isError || userAchievementsQuery.isPaused || userAchievementsQuery.isSuccess ? null : undefined);
   // Ранг для шапки (#847): profile.rank_summary даёт первый пейнт без ожидания
   // achievements-запроса, затем сверяемся с achievements (тот же ранг с бэка).
   const profileRank = useMemo(() => mapProfileRank(profile), [profile]);
@@ -334,6 +336,7 @@ export default function PublicUserProfileScreen() {
         key: 'subscribers',
         label: i18nT('auth:app.tabs.user.id.podpischiki_3e8b3c47'),
         value: subscribersCount,
+        loading: subscribersCount === undefined,
         icon: 'users',
         onPress: () => handleChangeTab('subscribers'),
         accessibilityHint: i18nT('auth:app.tabs.user.id.pokazat_podpischikov_pod_shapkoy_profilya_399b3201'),
@@ -344,6 +347,7 @@ export default function PublicUserProfileScreen() {
       key: 'achievements',
       label: i18nT('auth:app.tabs.user.id.dostizheniya_6c995dc0'),
       value: badgesCount,
+      loading: badgesCount === undefined,
       icon: 'award',
       onPress: () => handleChangeTab('overview'),
       accessibilityHint: i18nT('auth:app.tabs.user.id.otkryt_obzor_s_dostizheniyami_73cc4a8a'),

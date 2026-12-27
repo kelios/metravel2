@@ -1,4 +1,5 @@
-import { fireEvent, render } from '@testing-library/react-native';
+import { i18n } from '@/i18n';
+import { act, fireEvent, render, within } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 
 import { ProfileTravelEngagementSummary } from '@/components/profile/ProfileTravelEngagementSection';
@@ -11,8 +12,15 @@ jest.mock('@/hooks/useResponsive', () => ({
 }));
 
 describe('ProfileTravelEngagementSummary mobile layout', () => {
-  it('keeps author stats compact on mobile by hiding helper copy in metric cards', async () => {
-    const { getByText, queryByText } = await render(
+  it.each([
+    ['ru', 'Сохранили', 'добавили в избранное', 'Хотят', 'добавили в «Хочу поехать»'],
+    ['be', 'Захавалі', 'дадалі ў абранае', 'Хочуць', 'дадалі ў «Хачу паехаць»'],
+    ['uk', 'Зберегли', 'додали до обраного', 'Хочуть', 'додали до «Хочу поїхати»'],
+    ['pl', 'Zapisano', 'dodano do ulubionych', 'Chcą', 'dodano do „Chcę pojechać”'],
+    ['en', 'Saved', 'added to favorites', 'They want', 'added to “I want to go”'],
+  ])('distinguishes author saves from wishlist marks in %s', async (locale, saved, savedHint, wish, wishHint) => {
+    await act(async () => { await i18n.changeLanguage(locale); });
+    const view = await render(
       <ProfileTravelEngagementSummary
         summary={{
           favoritesCount: 4,
@@ -24,12 +32,13 @@ describe('ProfileTravelEngagementSummary mobile layout', () => {
       />,
     );
 
-    expect(getByText('Что делают пользователи с вашими маршрутами')).toBeTruthy();
-    expect(getByText('Сохранили')).toBeTruthy();
-    expect(getByText('Хотят')).toBeTruthy();
-    expect(getByText('Планируют')).toBeTruthy();
-    expect(queryByText('добавили в «Хочу поехать»')).toBeNull();
-    expect(queryByText('собираются поехать')).toBeNull();
+    try {
+      expect(within(view.getByLabelText(`${saved}: 4`)).getByText(savedHint)).toBeTruthy();
+      expect(within(view.getByLabelText(`${wish}: 0`)).getByText(wishHint)).toBeTruthy();
+    } finally {
+      await view.unmount();
+      await act(async () => { await i18n.changeLanguage('ru'); });
+    }
   });
 
   it('keeps the icon and value in one clickable row', async () => {

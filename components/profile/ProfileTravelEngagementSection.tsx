@@ -279,6 +279,7 @@ export function ProfileTravelEngagementSummary({
               key={metric.key}
               style={({ pressed }) => [
                 styles.metricCard,
+                isCompact && !isCalendarMode && { flexBasis: '45%' },
                 onMetricPress && styles.metricCardInteractive,
                 activeMetric === metric.key && styles.metricCardActive,
                 pressed && onMetricPress ? { opacity: 0.92 } : null,
@@ -288,7 +289,10 @@ export function ProfileTravelEngagementSummary({
               disabled={!onMetricPress}
               accessibilityRole={onMetricPress ? 'button' : undefined}
               accessibilityLabel={`${metric.label}: ${formatMetricValue(summary?.[metric.key])}`}
-              accessibilityHint={onMetricPress ? i18nT('profile:components.profile.ProfileTravelEngagementSection.pokazat_sootvetstvuyuschie_kartochki_188d300c') : undefined}
+              accessibilityHint={[
+                !isCalendarMode && metric.helper,
+                onMetricPress && i18nT('profile:components.profile.ProfileTravelEngagementSection.pokazat_sootvetstvuyuschie_kartochki_188d300c'),
+              ].filter(Boolean).join('. ') || undefined}
               accessibilityState={onMetricPress ? { selected: activeMetric === metric.key } : undefined}
             >
               <View
@@ -313,7 +317,7 @@ export function ProfileTravelEngagementSummary({
                 ) : null}
               </View>
               <Text style={styles.metricLabel}>{metric.label}</Text>
-              {!isCompact ? <Text style={styles.metricHelper}>{metric.helper}</Text> : null}
+              {!isCompact || !isCalendarMode ? <Text style={styles.metricHelper}>{metric.helper}</Text> : null}
             </Pressable>
           ))}
         </View>

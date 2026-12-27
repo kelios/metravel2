@@ -14,7 +14,13 @@ export const queryKeys = {
   authorTravels: (
     owner: string | number | null | undefined,
     userId: string | number | null | undefined,
-    options: { perPage: number; includeDrafts: boolean; publicationStatus?: readonly string[] },
+    options: {
+      perPage: number;
+      includeDrafts: boolean;
+      publicationStatus?: readonly string[];
+      query?: string;
+      sort?: 'updated_desc';
+    },
   ) => [
     'travels', 'author',
     owner == null ? null : String(owner).trim() || null,
@@ -23,6 +29,8 @@ export const queryKeys = {
       perPage: options.perPage,
       includeDrafts: options.includeDrafts,
       publicationStatus: [...new Set(options.publicationStatus ?? [])].sort(),
+      ...(options.query?.trim() ? { query: options.query.trim() } : {}),
+      ...(options.sort ? { sort: options.sort } : {}),
     },
   ] as const,
   randomTravels: () => ['random-travels'] as const,

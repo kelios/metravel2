@@ -49,7 +49,7 @@ export function buildBottomDockMoreSections(
   platform: string = Platform.OS,
 ): MoreSection[] {
   const [primary, settings, documents] = BOTTOM_DOCK_MORE_MENU_SECTIONS
-  const primaryKeys = new Set(primary.items.map((item) => item.key))
+  const existingKeys = new Set([...primary.items, ...settings.items].map((item) => item.key))
   const account = buildAccountMenuModel({
     surface: 'mobile',
     platform,
@@ -61,7 +61,7 @@ export function buildBottomDockMoreSections(
     unreadCount: state.unreadCount ?? 0,
   })
   const accountItems = [...account.travels, ...account.account]
-    .filter((entry) => !primaryKeys.has(entry.key))
+    .filter((entry) => !existingKeys.has(entry.key))
     .map(toAccountItem)
 
   const catalogItems = primary.items.filter((item) => !PERSONAL_NAV_KEYS.has(item.key) && !ABOUT_NAV_KEYS.has(item.key))

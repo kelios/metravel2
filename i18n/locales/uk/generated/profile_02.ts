@@ -232,7 +232,7 @@ export const profileGenerated2 = {
   "components.profile.ProfileHeaderQuickActions.items.newTravel.label": "Маршрут",
   "components.profile.ProfileHeaderQuickActions.items.newTravel.hint": "Створити новий маршрут",
   "components.profile.ProfileTravelEngagementSection.metrics.author.saved.label": "Зберегли",
-  "components.profile.ProfileTravelEngagementSection.metrics.author.saved.helper": "додали до «Хочу поїхати»",
+  "components.profile.ProfileTravelEngagementSection.metrics.author.saved.helper": "додали до обраного",
   "components.profile.ProfileTravelEngagementSection.metrics.author.wishlist.label": "Хочуть",
   "components.profile.ProfileTravelEngagementSection.metrics.author.wishlist.helper": "додали до «Хочу поїхати»",
   "components.profile.ProfileTravelEngagementSection.metrics.author.visited.label": "Були",

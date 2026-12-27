@@ -35,6 +35,18 @@ beforeEach(() => {
 });
 
 describe('fetchMyTravels — фильтр по статусу публикации', () => {
+  it('передаёт поиск и сортировку отдельно от статуса и страницы владельца', async () => {
+    await fetchMyTravels({
+      user_id: 7, page: 3, perPage: 20, includeDrafts: true,
+      publicationStatus: DRAFT_PUBLICATION_STATUSES, query: '  Остров & К  ', sort: 'updated_desc',
+    });
+    const params = new URL(fetchWithTimeout.mock.calls[0][0], 'https://example.test').searchParams;
+    expect(params.get('query')).toBe('Остров & К');
+    expect(params.get('sort')).toBe('updated_desc');
+    expect(params.get('page')).toBe('3');
+    expect(lastWhere().where).toEqual({ user_id: 7, publication_status: ['draft', 'pending_review'] });
+  });
+
   it('кладёт список статусов в where и не подменяет его дефолтом publish/moderation', async () => {
     await fetchMyTravels({
       user_id: 7,

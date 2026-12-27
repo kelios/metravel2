@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { View, Text, StyleSheet, Pressable, Platform } from 'react-native';
+import { ActivityIndicator, View, Text, StyleSheet, Pressable, Platform } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import { useThemedColors } from '@/hooks/useTheme';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
@@ -13,6 +13,7 @@ export interface ProfileStatPill {
   label: string;
   /** Число — подтверждённое значение; null — недоступно; undefined — навигационная иконка. */
   value?: number | null;
+  loading?: boolean;
   icon: React.ComponentProps<typeof Feather>['name'];
   onPress: () => void;
   accessibilityHint?: string;
@@ -62,6 +63,8 @@ export function ProfileStatPills({ pills, embedded = false }: ProfileStatPillsPr
           }),
         },
         value: {
+          minWidth: 24,
+          textAlign: 'center',
           fontSize: 18,
           fontWeight: DESIGN_TOKENS.typography.weights.bold as any,
           color: colors.text,
@@ -113,7 +116,10 @@ export function ProfileStatPills({ pills, embedded = false }: ProfileStatPillsPr
           key={pill.key}
           onPress={pill.onPress}
           accessibilityRole="button"
-          accessibilityLabel={pill.value === null
+          accessibilityState={{ busy: pill.loading }}
+          accessibilityLabel={pill.loading
+            ? `${pill.label}: ${t('sharedStatic:profileTabs.countLoading')}`
+            : pill.value === null
             ? `${pill.label}: ${t('sharedStatic:profileTabs.countUnavailable')}`
             : pill.value !== undefined ? `${pill.label}: ${pill.value}` : pill.label}
           accessibilityHint={pill.accessibilityHint}
@@ -124,7 +130,9 @@ export function ProfileStatPills({ pills, embedded = false }: ProfileStatPillsPr
             { opacity: pressed ? 0.85 : 1 },
           ]}
         >
-          {pill.value !== undefined ? (
+          {pill.loading ? (
+            <ActivityIndicator size="small" color={colors.primaryDark} style={{ height: inline ? 20 : 22, minWidth: 24 }} />
+          ) : pill.value !== undefined ? (
             <Text style={[styles.value, inline && styles.inlineValue]}>{pill.value === null ? '—' : formatValue(pill.value)}</Text>
           ) : (
             <Feather name={pill.icon} size={18} color={colors.primaryDark} />

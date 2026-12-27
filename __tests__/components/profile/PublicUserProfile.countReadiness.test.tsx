@@ -9,6 +9,8 @@ import { ProfileStatPills } from '@/components/profile/ProfileStatPills';
 import { i18n } from '@/i18n';
 
 let mockAuthorId = '7';
+let mockBadges: number | null | undefined;
+let mockSubscribers: number | null | undefined;
 let mockProfileError: unknown = null;
 let mockSearch: string | undefined;
 const mockRouteListeners = new Set<() => void>();
@@ -48,9 +50,12 @@ jest.mock('@/hooks/useUserProfileCached', () => ({
   useUserProfileCached: () => ({ profile: mockProfileError ? null : {}, isLoading: false, error: mockProfileError, fullName: `Author ${mockAuthorId}` }),
 }));
 jest.mock('@/context/AuthContext', () => ({ useAuth: () => ({ userId: '1' }) }));
-jest.mock('@/hooks/useAchievementsApi', () => ({ useUserAchievements: () => ({}) }));
+jest.mock('@/hooks/useAchievementsApi', () => ({ useUserAchievements: () => ({
+  data: typeof mockBadges === 'number' ? { rank: { badgesCount: mockBadges } } : undefined,
+  isError: mockBadges === null,
+}) }));
 jest.mock('@/hooks/useSubscriptionsData', () => ({
-  useSubscriptionsData: () => ({ subscriptions: [], subscribers: [], authors: [] }),
+  useSubscriptionsData: () => ({ subscriptions: [], subscribers: [], authors: [], subscribersCount: mockSubscribers }),
 }));
 jest.mock('@/api/travelListQueries', () => ({ fetchTravels: jest.fn(), fetchTravelFacets: jest.fn() }));
 jest.mock('@/api/miscOptimized', () => ({ fetchAllFiltersOptimized: jest.fn(async () => ({ countries: [{ country_id: 1, title_ru: 'Польша', country_code: 'PL' }, { country_id: 2, title_ru: 'Литва', country_code: 'LT' }] })) }));
@@ -90,6 +95,8 @@ describe('public author route count readiness (#2335)', () => {
   let client: QueryClient;
   beforeEach(() => {
     mockAuthorId = '7';
+    mockSubscribers = undefined;
+    mockBadges = undefined;
     mockProfileError = null;
     mockSearch = undefined;
     mockSetParams.mockClear();
@@ -105,6 +112,30 @@ describe('public author route count readiness (#2335)', () => {
   function screen() {
     return <QueryClientProvider client={client}><PublicUserProfileScreen /></QueryClientProvider>;
   }
+
+  it.each([0, 7, null])('shows independent social and achievement counts on the own profile (%s)', async value => {
+    mockAuthorId = '1';
+    const view = await render(screen());
+    expect(view.getByLabelText('Подписчики: загрузка')).toBeTruthy();
+    expect(view.getByLabelText('Достижения: загрузка')).toBeTruthy();
+    expect(view.queryByLabelText('Достижения: 0')).toBeNull();
+    expect(view.queryByLabelText('Подписчики: 0')).toBeNull();
+    mockSubscribers = value;
+    await view.rerender(screen());
+    const displayed = value ?? 'количество недоступно';
+    expect(view.getAllByLabelText(`Подписчики: ${displayed}`).length).toBeGreaterThan(0);
+    expect(view.getByLabelText('Достижения: загрузка')).toBeTruthy();
+    mockBadges = value;
+    await view.rerender(screen());
+    expect(view.getByLabelText(`Достижения: ${displayed}`)).toBeTruthy();
+    expect(view.queryByLabelText(/: загрузка/)).toBeNull();
+  });
+
+  it('keeps subscription counts private while another author loads', async () => {
+    const view = await render(screen());
+    expect(view.queryByLabelText(/Подписчики/)).toBeNull();
+    expect(view.getByLabelText('Достижения: загрузка')).toBeTruthy();
+  });
 
   it('updates unavailable pill accessibility text when the locale changes', async () => {
     const view = await render(<ProfileStatPills pills={[{ key: 'travels', label: 'Routes', value: null, icon: 'map', onPress: jest.fn() }]} />);

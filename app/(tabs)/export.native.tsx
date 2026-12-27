@@ -32,8 +32,7 @@ export default function ExportScreen() {
     queryKey: queryKeys.exportMyTravelsCount(userId),
     queryFn: () =>
       fetchMyTravels({
-        user_id: userId as any,
-        includeDrafts: true,
+        user_id: userId!,
         perPage: 1,
         throwOnError: true,
       }),

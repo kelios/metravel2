@@ -8,6 +8,7 @@ import {
 } from '../helpers/mockTravelsApi';
 import { createAuthValue } from '../helpers/mockContextValues';
 import ExportScreen from '@/app/(tabs)/export';
+import NativeExportScreen from '@/app/(tabs)/export.native';
 import { useAuth } from '@/context/AuthContext';
 import { useIsFocused } from 'expo-router';
 
@@ -93,12 +94,12 @@ describe('ExportScreen', () => {
     // the fallback "Загрузка…" is never shown. Assert only the absence of
     // the empty-state message.
     expect(
-      queryByText(/Чтобы собрать PDF.*книгу/)
+      queryByText('Нет опубликованных путешествий')
     ).toBeNull();
     expect(mockFetchMyTravels).not.toHaveBeenCalled();
   });
 
-  it('shows empty state when there are no travels', async () => {
+  it.each([ExportScreen, NativeExportScreen])('explains why only drafts cannot form a book (%p)', async Screen => {
     const { Wrapper } = createQueryWrapper();
     mockUseAuth.mockReturnValue(createAuthValue({
       isAuthenticated: true,
@@ -106,14 +107,14 @@ describe('ExportScreen', () => {
     }));
     mockFetchMyTravels.mockResolvedValueOnce([]);
 
-    const { findByText } = await render(<ExportScreen />, { wrapper: Wrapper });
+    const { findByText, queryByTestId } = await render(<Screen />, { wrapper: Wrapper });
 
     expect(
-      await findByText(/Чтобы собрать PDF.*книгу.*добавьте/)
+      await findByText('Нет опубликованных путешествий')
     ).toBeTruthy();
+    expect(queryByTestId('list-travel')).toBeNull();
     expect(mockFetchMyTravels).toHaveBeenCalledWith({
       user_id: '123',
-      includeDrafts: true,
       perPage: 1,
       throwOnError: true,
     });
@@ -134,7 +135,7 @@ describe('ExportScreen', () => {
     });
 
     expect(
-      queryByText('Чтобы собрать PDF‑книгу, добавьте хотя бы одно путешествие')
+      queryByText('Нет опубликованных путешествий')
     ).toBeNull();
   });
 });
