@@ -214,19 +214,24 @@ class OfflineCatalog {
   /** One native startup maintenance pass; never read partial catalog as proof
    * of orphan ownership. The catalog queue serializes save/remove/migration. */
   runStartupMaintenance(): Promise<void> {
-    if (Platform.OS === 'web') return Promise.resolve();
-    if (!this.startupMaintenance) this.startupMaintenance = this.enqueue(async () => {
-      await this.readManifestStrict();
-      await this.resumeNativeRemovals();
-      const manifests = await this.readManifestStrict();
-      const { runOfflineOrphanCleanup } = await import('./offlineOrphanCleanup');
-      await runOfflineOrphanCleanup(manifests, key => offlineOperations.get(key)?.status === 'downloading');
-    }).catch(() => {
-      // No successful strict inventory means no orphan deletion this process.
-      finishNativeOfflineStartupSweep();
-      devWarn('[offlineCatalog] startup orphan inventory unavailable');
-    });
-    return this.startupMaintenance;
+    // Browser startup has no native filesystem inventory, so the entire
+    // dependency belongs inside the native branch (rather than a dead import
+    // after an early return in production web).
+    if (Platform.OS !== 'web') {
+      if (!this.startupMaintenance) this.startupMaintenance = this.enqueue(async () => {
+        await this.readManifestStrict();
+        await this.resumeNativeRemovals();
+        const manifests = await this.readManifestStrict();
+        const { runOfflineOrphanCleanup } = await import('./offlineOrphanCleanup');
+        await runOfflineOrphanCleanup(manifests, key => offlineOperations.get(key)?.status === 'downloading');
+      }).catch(() => {
+        // No successful strict inventory means no orphan deletion this process.
+        finishNativeOfflineStartupSweep();
+        devWarn('[offlineCatalog] startup orphan inventory unavailable');
+      });
+      return this.startupMaintenance;
+    }
+    return Promise.resolve();
   }
 
   async list(currentUserId?: string | number | null): Promise<OfflinePackageManifest[]> {

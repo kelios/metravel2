@@ -59,11 +59,14 @@ const USE_MOCK = resolveDevMockFlag({
 
 let devRepository: Promise<DevPlannedTripRepository> | undefined;
 const getDevRepository = () => {
-  if (!__DEV__ && process.env.NODE_ENV !== 'test') throw new Error('Dev trip repository is not available');
-  // No fixture state or mock module initialized in production.
-  return devRepository ??= Promise.resolve(import('@/api/plannedTripsMockRepository'))
-    .then(({ createDevPlannedTripRepository }) => createDevPlannedTripRepository())
-    .catch(error => { devRepository = undefined; throw error; });
+  // Keep the import itself inside the dev/test branch: production can remove
+  // its dependency at graph construction, not just unreachable code later.
+  if (__DEV__ || process.env.NODE_ENV === 'test') {
+    return devRepository ??= Promise.resolve(import('@/api/plannedTripsMockRepository'))
+      .then(({ createDevPlannedTripRepository }) => createDevPlannedTripRepository())
+      .catch(error => { devRepository = undefined; throw error; });
+  }
+  throw new Error('Dev trip repository is not available');
 };
 
 const shouldFallbackToMock = (error: unknown): boolean =>
