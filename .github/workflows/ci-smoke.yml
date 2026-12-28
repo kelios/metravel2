@@ -302,6 +302,40 @@ jobs:
           path: test-results/jest-smoke-results.json
           if-no-files-found: ignore
 
+      # Keep the application smoke-suite list unchanged. This named, portable tooling
+      # regression is an additional gate on the same hosted PR/main check.
+      - name: Setup Python for Instagram carousel regression
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.11'
+          architecture: x64
+
+      - name: Run instagram-carousel-photo regression (Pillow 13)
+        env:
+          MT_QUALITY_GATE_BUSY_EXIT_CODE: "73"
+        run: |
+          set -euo pipefail
+          VENV="$RUNNER_TEMP/instagram-carousel-photo-venv"
+          python3 -m venv "$VENV"
+          export PATH="$VENV/bin:$PATH"
+          printf '%s\n' 'Pillow==13.0.0 --hash=sha256:a625df9a2a5597fa5e5266e01aefc82604bb85d291e3547981e863560d75da6c' > "$RUNNER_TEMP/instagram-carousel-photo-requirements.txt"
+          python3 -m pip --isolated install --index-url https://pypi.org/simple --require-hashes --only-binary=:all: --no-deps -r "$RUNNER_TEMP/instagram-carousel-photo-requirements.txt"
+          python3 -c 'import PIL; assert PIL.__version__ == "13.0.0"; print(PIL.__version__)'
+          python3 -I -c 'import PIL; assert PIL.__version__ == "13.0.0"; print(PIL.__version__)'
+          mkdir -p test-results
+          yarn jest --ci --watchAll=false --runInBand --runTestsByPath __tests__/scripts/instagram-carousel-photo.test.ts --json --outputFile=test-results/instagram-carousel-photo.json
+          # Linux executes the five portable tests; two existing PT-font-dependent
+          # rendering checks are macOS-only and must remain visible as skipped.
+          node -e 'const r=require("./test-results/instagram-carousel-photo.json");if(r.numTotalTestSuites!==1||r.numPassedTestSuites!==1||r.numPassedTests!==5||r.numPendingTests!==2||r.numFailedTests!==0||r.numTotalTests!==7)process.exit(1);console.log("instagram-carousel-photo: 5 passed, 2 macOS-only skipped")'
+
+      - name: Upload Instagram carousel regression report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: instagram-carousel-photo
+          path: test-results/instagram-carousel-photo.json
+          if-no-files-found: warn
+
   e2e-selective:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
