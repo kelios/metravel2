@@ -3,7 +3,7 @@ import { Platform } from 'react-native'
 let mockOwner: string | null = null
 let mockGeneration = 0
 let mockWriteMark = 0
-jest.mock('@/stores/authStore', () => ({ getAuthSessionGeneration: () => mockGeneration, useAuthStore: { getState: () => ({ userId: mockOwner, isAuthenticated: mockOwner !== null }) } }))
+jest.mock('@/stores/authStore', () => ({ getAuthSessionGeneration: () => mockGeneration, useAuthStore: { getState: () => ({ authReady: true, userId: mockOwner, isAuthenticated: mockOwner !== null }) } }))
 jest.mock('@/utils/authTokenStore', () => ({ getSessionWriteMark: () => mockWriteMark }))
 
 import { ANDROID_ROUTE_SHARE_RETENTION_MS, downloadTravelRouteFile } from '@/utils/travelRouteDownload'
