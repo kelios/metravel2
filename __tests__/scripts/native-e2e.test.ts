@@ -57,6 +57,35 @@ describe('native e2e source and result contract', () => {
     expect(appLinks.filter((link) => mapIncomingAppLinkToHref(link) === null)).toEqual([]);
   });
 
+  it('checks article 816 in the app on cold and both warm HTTPS opens, even below the iPhone fold (#4539)', () => {
+    const commands = (file: string) =>
+      YAML.parseAllDocuments(fs.readFileSync(path.join(FLOW_ROOT, file), 'utf8'))[1].toJSON();
+    const flow = commands('app-link-article-repeat.yaml');
+    const article = JSON.parse(fs.readFileSync(path.join(__dirname, '../fixtures/ai-index/raw/travels/816.json'), 'utf8'));
+    const link = `https://metravel.by/travels/${article.slug}`;
+    const check = 'assert-app-link-article.yaml';
+    const opens = flow.flatMap((step: { openLink?: string }, index: number) => step.openLink ? [index] : []);
+    expect(opens).toHaveLength(3);
+    for (const index of opens) {
+      expect(flow.slice(index, index + 3)).toEqual([
+        { openLink: link }, { runFlow: 'confirm-ios-app-link.yaml' }, { runFlow: check },
+      ]);
+    }
+    const assertions = commands(check);
+    const branch = (os: string) => assertions.find((step: { runFlow?: { when?: { platform?: string } } }) =>
+      step.runFlow?.when?.platform === os).runFlow.commands;
+    expect(branch('Android')[0].extendedWaitUntil.visible).toEqual({ id: 'travel-details-hero' });
+    const ios = branch('iOS');
+    expect(ios[0].extendedWaitUntil.visible).toEqual({ id: 'travel-details-scroll' });
+    expect(ios[1].scrollUntilVisible).toMatchObject({ element: { id: 'slider-caption' }, direction: 'DOWN' });
+    expect(ios[1].scrollUntilVisible.timeout).toBeLessThanOrEqual(15000);
+    expect(ios[2].assertVisible).toEqual({ id: 'footer-item-quests' });
+    expect(assertions.at(-1).assertVisible.text).toBe(
+      '^Вечерний Рынок Вроцлава после дождя: огни ярмарки, ёлка и отражения на брусчатке$',
+    );
+    expect(flow.at(-1).assertNotVisible).toEqual({ id: 'travel-details-scroll' });
+  });
+
   it('preserves the already attached app process during native-map entry', () => {
     const documents = YAML.parseAllDocuments(fs.readFileSync(path.join(FLOW_ROOT, 'userpoints-map-entry.yaml'), 'utf8'));
     expect(documents).toHaveLength(2);
