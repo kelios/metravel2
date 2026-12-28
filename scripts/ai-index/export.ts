@@ -6,6 +6,7 @@
  * идёт только при изменении содержимого (sha256 ответа).
  */
 import '../lib/prodLoadGate.js'
+import questProtocol from '../lib/questProtocol.js'
 import fs from 'node:fs'
 import path from 'node:path'
 import { QUEST_LOCALES } from '../../utils/questLocaleRouting.js'
@@ -122,7 +123,11 @@ export function createFetcher(options: { pauseMs: number; retries?: number; user
     for (let attempt = 0; attempt < retries; attempt += 1) {
       try {
         const response = await fetch(url, {
-          headers: { 'User-Agent': options.userAgent ?? USER_AGENT, Accept: 'application/json' },
+          headers: {
+            'User-Agent': options.userAgent ?? USER_AGENT,
+            Accept: 'application/json',
+            ...questProtocol.QUEST_PROTOCOL_HEADERS,
+          },
         })
         if (!response.ok) throw new Error(`HTTP ${response.status} for ${url}`)
         const data = await response.json()

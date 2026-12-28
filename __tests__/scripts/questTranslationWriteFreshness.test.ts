@@ -16,7 +16,7 @@ describe('translation write freshness #5331', () => {
   })
   it('rejects source change before checking translation', async () => {
     const changed = { ...makeBundle(), title: 'Новый заголовок' }
-    const api = { getBundle: jest.fn().mockResolvedValue(changed), getTranslation: jest.fn() }
+    const api = { getEditorBundle: jest.fn().mockResolvedValue(changed), getTranslation: jest.fn() }
     await expect(verifyFreshBeforePut({ api, quest: 'demo-quest', locale: 'pl', questPk: 7, accepted, source, check: () => [] }))
       .rejects.toThrow('русский источник изменился перед записью')
     expect(api.getTranslation).not.toHaveBeenCalled()

@@ -28,7 +28,8 @@
  */
 
 
-const { fetchQuestBundles, parseSteps } = require('./lib/questBundles')
+const { parseSteps } = require('./lib/questBundles')
+const { fetchEditorQuestBundles } = require('./lib/questEditorBundles')
 const { findRoleMismatches, endsWithOptional } = require('./lib/questPointRoles')
 
 const { rethrowTerminalAuthError, createToolSession, TokenError  } = require('./lib/metravel-tool-session');
@@ -65,7 +66,7 @@ async function patchRole(stepDbId, role) {
 }
 
 async function main() {
-  const bundles = await fetchQuestBundles(API_BASE, QUEST_ID)
+  const bundles = await fetchEditorQuestBundles(API_BASE, QUEST_ID, { token: get('token'), confirm: apply })
 
   const planned = []
   const openEnded = []

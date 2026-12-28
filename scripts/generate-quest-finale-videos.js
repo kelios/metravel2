@@ -18,6 +18,7 @@
  */
 
 require('./lib/prodLoadGate');
+const { QUEST_PROTOCOL_HEADERS } = require('./lib/questProtocol');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
@@ -511,7 +512,7 @@ async function download(url, dest) {
 }
 
 async function fetchBundle(questId) {
-    const r = await fetch(`${API_BASE}/api/quests/by-quest-id/${questId}/`);
+    const r = await fetch(`${API_BASE}/api/quests/by-quest-id/${questId}/`, { headers: QUEST_PROTOCOL_HEADERS });
     if (!r.ok) throw new Error(`bundle ${questId}: HTTP ${r.status}`);
     return r.json();
 }

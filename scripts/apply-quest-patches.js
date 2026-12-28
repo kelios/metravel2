@@ -25,6 +25,7 @@
 const { rethrowTerminalAuthError, createToolSession, TokenError, formatTokenError  } = require('./lib/metravel-tool-session');
 const fs = require('fs')
 const { fetchQuestBundles, parseSteps } = require('./lib/questBundles')
+const { requireEditorPattern } = require('./lib/questTranslation/editorSource')
 
 const {
   UsageError,
@@ -173,6 +174,8 @@ function validateStep(p, file) {
     if (['exact_any', 'range', 'any_text', 'approx'].includes(ap.type)) {
       try { JSON.parse(ap.value) } catch { throw new PatchValidationError(`${file} ${p.step_id}: answer_pattern.value — некорректный JSON`) }
     }
+    // Те же границы, что у сервера: пустой словарь или `range` без `max` не засчитает ответ никому (#5265).
+    try { requireEditorPattern(ap) } catch (error) { throw new PatchValidationError(`${file} ${p.step_id}: ${error.message}`) }
   }
   if (payload.input_type !== undefined && !INPUT_TYPES.has(payload.input_type)) {
     throw new PatchValidationError(`${file} ${p.step_id}: неизвестный input_type ${payload.input_type}`)

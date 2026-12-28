@@ -117,6 +117,9 @@ describe('existing quest point metadata patches', () => {
       [{ poi_info: {} }, 'poi_info допускает только null'],
       [{ answer_pattern: '{not-json' }, 'answer_pattern — некорректный JSON'],
       [{ answer_pattern: '{"type":"range","value":"not-json"}' }, 'answer_pattern.value — некорректный JSON'],
+      // #5265: разбирается, но не засчитывает ответ никому.
+      [{ answer_pattern: '{"type":"exact_any","value":"[]"}' }, 'malformed_answer_rule'],
+      [{ answer_pattern: '{"type":"range","value":"{\\"min\\":3}"}' }, 'malformed_answer_rule'],
     ]) {
       try {
         validateStep(patch(changes as Record<string, unknown>), 'draft.json')

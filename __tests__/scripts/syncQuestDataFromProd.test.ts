@@ -2,12 +2,12 @@ import fs from 'fs'
 import path from 'path'
 import { makeTempDir, removeDir } from './cli-test-utils'
 
-const questBundles = require('@/scripts/lib/questBundles')
+const editorBundles = require('@/scripts/lib/questEditorBundles')
 const scanBaseline = require('@/scripts/lib/scanBaseline')
 
-jest.mock('@/scripts/lib/questBundles', () => ({
-  ...jest.requireActual('@/scripts/lib/questBundles'),
-  fetchQuestBundles: jest.fn(),
+jest.mock('@/scripts/lib/questEditorBundles', () => ({
+  ...jest.requireActual('@/scripts/lib/questEditorBundles'),
+  fetchEditorQuestBundles: jest.fn(),
 }))
 jest.mock('@/scripts/lib/scanBaseline', () => ({
   ...jest.requireActual('@/scripts/lib/scanBaseline'),
@@ -59,13 +59,13 @@ describe('sync quest data — отсутствующий квест не обр�
     const missing = localQuest('missing', 'Не трогать снятый квест')
     const present = localQuest('present')
     const { file, text } = fixture([missing, present])
-    questBundles.fetchQuestBundles
+    editorBundles.fetchEditorQuestBundles
       .mockRejectedValueOnce(httpError(404))
       .mockResolvedValueOnce([localQuest('present', 'Новое задание')])
 
     const result = await syncFile(file, { apiUrl: 'https://example.test', dryRun })
 
-    expect(questBundles.fetchQuestBundles.mock.calls.map((call: string[]) => call[1])).toEqual(['missing', 'present'])
+    expect(editorBundles.fetchEditorQuestBundles.mock.calls.map((call: string[]) => call[1])).toEqual(['missing', 'present'])
     expect(result).toMatchObject({
       compared: 1,
       missingOnProd: ['missing'],
@@ -79,7 +79,7 @@ describe('sync quest data — отсутствующий квест не обр�
     const missing = fixture(localQuest('missing'))
     const present = fixture(localQuest('present'))
     scanBaseline.localQuestDataFiles.mockReturnValue([missing.file, present.file])
-    questBundles.fetchQuestBundles
+    editorBundles.fetchEditorQuestBundles
       .mockRejectedValueOnce(httpError(404))
       .mockResolvedValueOnce([localQuest('present', 'Новое задание')])
 
@@ -96,11 +96,11 @@ describe('sync quest data — отсутствующий квест не обр�
   it('all-404 отклоняет нулевой охват до итогового успеха и оставляет файлы целыми', async () => {
     const files = [fixture(localQuest('missing-a')), fixture(localQuest('missing-b'))]
     scanBaseline.localQuestDataFiles.mockReturnValue(files.map(({ file }) => file))
-    questBundles.fetchQuestBundles.mockRejectedValue(httpError(404))
+    editorBundles.fetchEditorQuestBundles.mockRejectedValue(httpError(404))
 
     await expect(run(['--all', '--dry-run'])).rejects.toThrow('не нашлось ни одного из 2 квестов корпуса')
 
-    expect(questBundles.fetchQuestBundles).toHaveBeenCalledTimes(2)
+    expect(editorBundles.fetchEditorQuestBundles).toHaveBeenCalledTimes(2)
     expect(logs.join('\n')).toContain('[missing-b] на проде нет — пропуск')
     expect(logs.join('\n')).not.toContain('Перенесено полей:')
     for (const { file, text } of files) expect(fs.readFileSync(file, 'utf8')).toBe(text)
@@ -114,7 +114,7 @@ describe('sync quest data — отсутствующий квест не обр�
 
   it('explicit missing --source завершается понятным пропуском без ошибки', async () => {
     const { file, text } = fixture(localQuest('ozero-glubokoe-crystal'))
-    questBundles.fetchQuestBundles.mockRejectedValue(httpError(404))
+    editorBundles.fetchEditorQuestBundles.mockRejectedValue(httpError(404))
 
     await expect(run([`--source=${file}`])).resolves.toBeUndefined()
 
@@ -132,7 +132,7 @@ describe('sync quest data — отсутствующий квест не обр�
     ['message-only 404', new Error('HTTP 404 without statusCode')],
   ])('ошибка %s остаётся фатальной, файл не записывается', async (_label, error) => {
     const { file, text } = fixture([localQuest('present'), localQuest('failed')])
-    questBundles.fetchQuestBundles
+    editorBundles.fetchEditorQuestBundles
       .mockResolvedValueOnce([localQuest('present', 'Новое задание')])
       .mockRejectedValueOnce(error)
 
@@ -144,7 +144,7 @@ describe('sync quest data — отсутствующий квест не обр�
 
   it('некорректные steps ответа не считаются отсутствующим квестом', async () => {
     const { file, text } = fixture(localQuest('present'))
-    questBundles.fetchQuestBundles.mockResolvedValue([{ quest_id: 'present', steps: '{invalid JSON' }])
+    editorBundles.fetchEditorQuestBundles.mockResolvedValue([{ quest_id: 'present', steps: '{invalid JSON' }])
 
     await expect(run([`--source=${file}`])).rejects.toThrow()
     expect(fs.readFileSync(file, 'utf8')).toBe(text)
@@ -154,7 +154,7 @@ describe('sync quest data — отсутствующий квест не обр�
   it('сохраняет поддержку steps в виде JSON-строки', async () => {
     const { file, text } = fixture(localQuest('present'))
     const bundle = localQuest('present', 'Новое задание')
-    questBundles.fetchQuestBundles.mockResolvedValue([{ ...bundle, steps: JSON.stringify(bundle.steps) }])
+    editorBundles.fetchEditorQuestBundles.mockResolvedValue([{ ...bundle, steps: JSON.stringify(bundle.steps) }])
 
     const result = await syncFile(file, { apiUrl: 'https://example.test', dryRun: false })
 
@@ -172,7 +172,7 @@ describe('sync quest data — отсутствующий квест не обр�
   ])('некорректный HTTP 200 bundle %j не засчитывается в охват', async (bundle) => {
     const { file, text } = fixture(localQuest('present'))
     scanBaseline.localQuestDataFiles.mockReturnValue([file])
-    questBundles.fetchQuestBundles.mockResolvedValue([bundle])
+    editorBundles.fetchEditorQuestBundles.mockResolvedValue([bundle])
 
     await expect(run(['--all'])).rejects.toThrow('Некорректный ответ для квеста present')
     expect(fs.readFileSync(file, 'utf8')).toBe(text)

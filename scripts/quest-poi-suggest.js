@@ -17,6 +17,7 @@
  */
 
 require('./lib/prodLoadGate');
+const { QUEST_PROTOCOL_HEADERS } = require('./lib/questProtocol');
 
 const DEFAULT_API_URL = 'https://metravel.by';
 const DEFAULT_RADIUS_M = 180;
@@ -93,7 +94,7 @@ async function fetchBundle(apiUrl, questId, sourceFile) {
     return quest;
   }
   const base = apiUrl.replace(/\/+$/, '');
-  return fetchJson(`${base}/api/quests/by-quest-id/${encodeURIComponent(questId)}/`);
+  return fetchJson(`${base}/api/quests/by-quest-id/${encodeURIComponent(questId)}/`, { headers: QUEST_PROTOCOL_HEADERS });
 }
 
 function routeBounds(points, padDeg) {

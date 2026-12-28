@@ -14,6 +14,7 @@
 // сайте удаляет прежний файл — её показывает `quest-book-freshness.mjs`, и это повод
 // собрать следующую редакцию, а не искать старые байты.
 import '../lib/prodLoadGate.js';
+import questProtocol from '../lib/questProtocol.js';
 import {createHash} from 'node:crypto';
 import {mkdir, readFile, realpath, writeFile} from 'node:fs/promises';
 import path from 'node:path';
@@ -26,10 +27,10 @@ const stable = value => Array.isArray(value) ? value.map(stable)
     : value;
 const parseMaybeJson = value => (typeof value === 'string' ? JSON.parse(value) : value);
 
-async function getBytes(fetchImpl, uri) {
+async function getBytes(fetchImpl, uri, headers = {}) {
   const url = new URL(uri);
   if (url.origin !== ORIGIN || url.username || url.password) throw new Error('Чужой адрес источника: ' + url.origin);
-  const response = await fetchImpl(url.href, {signal: AbortSignal.timeout(60000)});
+  const response = await fetchImpl(url.href, {headers, signal: AbortSignal.timeout(60000)});
   if (!response.ok) throw new Error(`HTTP ${response.status}: ${uri}`);
   return Buffer.from(await response.arrayBuffer());
 }
@@ -58,7 +59,7 @@ export function sourceWarnings(quest, bundle, steps, intro) {
  */
 export async function collectQuestSource(quest, {root, fetchImpl = fetch, imageMetadata, now = () => new Date()}) {
   const bundleUrl = `${ORIGIN}/api/quests/${quest.id}/?lang=ru`;
-  const bundleBytes = await getBytes(fetchImpl, bundleUrl), bundle = JSON.parse(bundleBytes.toString('utf8'));
+  const bundleBytes = await getBytes(fetchImpl, bundleUrl, questProtocol.QUEST_PROTOCOL_HEADERS), bundle = JSON.parse(bundleBytes.toString('utf8'));
   if (bundle.id !== quest.id || bundle.quest_id !== quest.questId || bundle.city?.country_code !== quest.countryCode) throw new Error('Bundle identity mismatch');
   const steps = parseMaybeJson(bundle.steps);
   if (!Array.isArray(steps) || !steps.length) throw new Error('Missing route steps');

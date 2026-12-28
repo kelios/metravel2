@@ -96,8 +96,7 @@ async function apiPost(endpoint, payload, coverPath) {
 
 async function apiGet(endpoint) {
     if (isDryRun) return { data: [] };
-    const headers = {};
-    const response = await SESSION.request(endpoint, { method: 'GET', headers });
+    const response = await SESSION.request(endpoint, { method: 'GET', headers: QUEST_PROTOCOL_HEADERS });
     if (!response.ok) {
         throw new TokenError('response', { status: response.status });
     }
@@ -115,6 +114,7 @@ async function prepareQuests(quests) {
             pointRoleFor(step, roles);
         }
     }
+    requireQuestRules(quests, { intro: true });
     for (const quest of quests) {
         let bundle;
         try {
@@ -137,11 +137,8 @@ async function prepareQuests(quests) {
     return prepared;
 }
 
-// answer_pattern уже задан явно в данных как {type, value}; backend ждёт строку
-function serializeAnswer(step) {
-    const ap = step.answer_pattern || { type: 'any', value: '' };
-    return JSON.stringify(ap);
-}
+// answer_pattern задан в данных как {type, value} и проверен в prepareQuests; backend ждёт строку
+const serializeAnswer = (step) => JSON.stringify(step.answer_pattern);
 
 function finaleText(finale) {
     if (!finale) return '';
@@ -166,6 +163,8 @@ function finaleText(finale) {
 const POINT_ROLES = ['required', 'optional', 'final'];
 const { expectedRoles, stepKey } = require('./lib/questPointRoles');
 const { questBundleHasIntro } = require('./lib/questBundles');
+const { QUEST_PROTOCOL_HEADERS } = require('./lib/questProtocol');
+const { requireQuestRules } = require('./lib/questTranslation/editorSource');
 function pointRoleFor(step, expected) {
     const explicit = step.point_role || step.pointRole;
     if (explicit) {

@@ -20,16 +20,20 @@ import path from 'path'
 import { makeTempDir, removeDir } from './cli-test-utils'
 
 const questBundles = require('@/scripts/lib/questBundles')
+const editorBundles = require('@/scripts/lib/questEditorBundles')
 const scanBaseline = require('@/scripts/lib/scanBaseline')
 
 jest.mock('@/scripts/lib/questBundles', () => ({
   DEFAULT_USER_AGENT: 'ua-test',
-  fetchQuestBundles: jest.fn(),
   fetchQuestCatalog: jest.fn(async () => []),
   loadLocalBundles: jest.fn(),
   parseSteps: jest.fn(() => []),
 }))
 
+jest.mock('@/scripts/lib/questEditorBundles', () => ({
+  ...jest.requireActual('@/scripts/lib/questEditorBundles'),
+  fetchEditorQuestBundles: jest.fn(),
+}))
 jest.mock('@/scripts/lib/scanBaseline', () => ({
   ...jest.requireActual('@/scripts/lib/scanBaseline'),
   localQuestDataFiles: jest.fn(() => []),
@@ -65,14 +69,14 @@ describe('scanFile — квест, которого нет на проде', () 
       localQuest('ozero-glubokoe-crystal'),
       localQuest('glubokoe-cherry-baron'),
     ])
-    questBundles.fetchQuestBundles
+    editorBundles.fetchEditorQuestBundles
       .mockRejectedValueOnce(httpError(404))
       .mockResolvedValueOnce([{ quest_id: 'glubokoe-cherry-baron', steps: [] }])
 
     const { rows, compared } = await scanFile('scripts/ozero-glubokoe-quest-data.js', 'https://metravel.by')
 
     // Второй квест дошёл до сравнения — значит 404 оборвал итерацию, а не обход.
-    expect(questBundles.fetchQuestBundles).toHaveBeenCalledTimes(2)
+    expect(editorBundles.fetchEditorQuestBundles).toHaveBeenCalledTimes(2)
     expect(compared).toBe(1)
     expect(rows).toEqual([
       {
@@ -86,7 +90,7 @@ describe('scanFile — квест, которого нет на проде', () 
 
   it('не валит код возврата: заливка такой квест не создаёт и откатить им контент нельзя', async () => {
     questBundles.loadLocalBundles.mockReturnValue([localQuest('ozero-glubokoe-crystal')])
-    questBundles.fetchQuestBundles.mockRejectedValueOnce(httpError(404))
+    editorBundles.fetchEditorQuestBundles.mockRejectedValueOnce(httpError(404))
 
     const { rows, compared } = await scanFile('scripts/ozero-glubokoe-quest-data.js', 'https://metravel.by')
 
@@ -101,7 +105,7 @@ describe('scanFile — порядок точек (#2426)', () => {
   it('отставший порядок валит гейт: по файлу гейт маршрута меряет крюки', async () => {
     const steps = [{ step_id: 'a', order: 1 }, { step_id: 'cafe', order: 2 }, { step_id: 'b', order: 3 }]
     questBundles.loadLocalBundles.mockReturnValue([{ ...localQuest('q'), steps: [{ step_id: 'a' }, { step_id: 'b' }, { step_id: 'cafe' }] }])
-    questBundles.fetchQuestBundles.mockResolvedValueOnce([{ quest_id: 'q', steps }])
+    editorBundles.fetchEditorQuestBundles.mockResolvedValueOnce([{ quest_id: 'q', steps }])
     questBundles.parseSteps.mockReturnValueOnce(steps)
 
     const { rows } = await scanFile('scripts/q-quest-data.js', 'https://metravel.by')
@@ -117,7 +121,7 @@ describe('scanFile — «измерить не удалось» остаётся
     ['обрыв сокета', Object.assign(new Error('socket hang up'), { retryable: true })],
   ])('пробрасывает %s наружу, а не выдаёт за отсутствие квеста', async (_label, error) => {
     questBundles.loadLocalBundles.mockReturnValue([localQuest('minsk-cipher')])
-    questBundles.fetchQuestBundles.mockRejectedValueOnce(error)
+    editorBundles.fetchEditorQuestBundles.mockRejectedValueOnce(error)
 
     await expect(scanFile('scripts/minsk-quest-data.js', 'https://metravel.by')).rejects.toBe(error)
   })
@@ -172,7 +176,7 @@ describe('мета квеста (#3373)', () => {
 
   it('scanFile: искусственно изменённая мета валит гейт', async () => {
     questBundles.loadLocalBundles.mockReturnValue([{ ...localQuest('pinsk-polesie'), meta: FILE_META }])
-    questBundles.fetchQuestBundles.mockResolvedValueOnce([{ quest_id: 'pinsk-polesie', steps: [] }])
+    editorBundles.fetchEditorQuestBundles.mockResolvedValueOnce([{ quest_id: 'pinsk-polesie', steps: [] }])
     const prodMeta = new Map([['pinsk-polesie', { ...PROD_ROW, duration_min: 90 }]])
 
     const { rows } = await scanFile('scripts/pinsk-quest-data.js', 'https://metravel.by', prodMeta)
@@ -186,7 +190,7 @@ describe('мета квеста (#3373)', () => {
 
   it('scanFile: та же мета — квест чист', async () => {
     questBundles.loadLocalBundles.mockReturnValue([{ ...localQuest('pinsk-polesie'), meta: FILE_META }])
-    questBundles.fetchQuestBundles.mockResolvedValueOnce([{ quest_id: 'pinsk-polesie', steps: [] }])
+    editorBundles.fetchEditorQuestBundles.mockResolvedValueOnce([{ quest_id: 'pinsk-polesie', steps: [] }])
 
     const { rows, compared } = await scanFile('scripts/pinsk-quest-data.js', 'https://metravel.by', new Map([['pinsk-polesie', PROD_ROW]]))
 
@@ -196,7 +200,7 @@ describe('мета квеста (#3373)', () => {
 
   it('scanFile: квеста нет в каталоге — пометка «не сверена», а не «чисто»', async () => {
     questBundles.loadLocalBundles.mockReturnValue([{ ...localQuest('pinsk-polesie'), meta: FILE_META }])
-    questBundles.fetchQuestBundles.mockResolvedValueOnce([{ quest_id: 'pinsk-polesie', steps: [] }])
+    editorBundles.fetchEditorQuestBundles.mockResolvedValueOnce([{ quest_id: 'pinsk-polesie', steps: [] }])
 
     const { rows } = await scanFile('scripts/pinsk-quest-data.js', 'https://metravel.by', new Map())
 
@@ -222,7 +226,7 @@ describe('baseline меты (#3373)', () => {
   const FILE = 'scripts/pinsk-quest-data.js'
   const scan = (knownKeys: string[], prod = PROD) => {
     questBundles.loadLocalBundles.mockReturnValue([{ ...localQuest('pinsk-polesie'), meta: META }])
-    questBundles.fetchQuestBundles.mockResolvedValueOnce([{ quest_id: 'pinsk-polesie', steps: [] }])
+    editorBundles.fetchEditorQuestBundles.mockResolvedValueOnce([{ quest_id: 'pinsk-polesie', steps: [] }])
     return scanFile(FILE, 'https://metravel.by', new Map([['pinsk-polesie', prod]]), knownKeys)
   }
 
@@ -273,7 +277,7 @@ describe('baseline меты (#3373)', () => {
 
   it('квест, которого нет на проде, запись baseline не судит', async () => {
     questBundles.loadLocalBundles.mockReturnValue([{ ...localQuest('pinsk-polesie'), meta: META }])
-    questBundles.fetchQuestBundles.mockRejectedValueOnce(httpError(404))
+    editorBundles.fetchEditorQuestBundles.mockRejectedValueOnce(httpError(404))
 
     const { staleBaseline } = await scanFile(FILE, 'https://metravel.by', new Map([['pinsk-polesie', PROD]]), ['pinsk-polesie|tags'])
 
@@ -294,7 +298,7 @@ describe('baseline меты (#3373)', () => {
     const run = async (argv: string[]) => {
       process.argv = ['node', 'scripts/scan-quest-prod-drift.js', `--source=${FILE}`, ...argv]
       questBundles.loadLocalBundles.mockReturnValue([{ ...localQuest('pinsk-polesie'), meta: META }])
-      questBundles.fetchQuestBundles.mockResolvedValue([{ quest_id: 'pinsk-polesie', steps: [] }])
+      editorBundles.fetchEditorQuestBundles.mockResolvedValue([{ quest_id: 'pinsk-polesie', steps: [] }])
       questBundles.fetchQuestCatalog.mockResolvedValue([PROD])
       return main()
     }
@@ -342,7 +346,7 @@ describe('baseline меты (#3373)', () => {
     it('живой бандл без строки каталога — мета не сверена, код 1, а не «чисто»', async () => {
       process.argv = ['node', 'scripts/scan-quest-prod-drift.js', `--source=${FILE}`, `--baseline=${writeBaseline({})}`]
       questBundles.loadLocalBundles.mockReturnValue([{ ...localQuest('pinsk-polesie'), meta: META }])
-      questBundles.fetchQuestBundles.mockResolvedValue([{ quest_id: 'pinsk-polesie', steps: [] }])
+      editorBundles.fetchEditorQuestBundles.mockResolvedValue([{ quest_id: 'pinsk-polesie', steps: [] }])
       questBundles.fetchQuestCatalog.mockResolvedValue([])
 
       await expect(main()).rejects.toThrow('мета не сверена (нет в каталоге): 1')
@@ -512,7 +516,7 @@ describe('main — корпусный прогон, который ничего 
     questBundles.loadLocalBundles
       .mockReturnValueOnce([localQuest('a-quest')])
       .mockReturnValueOnce([localQuest('b-quest')])
-    questBundles.fetchQuestBundles.mockRejectedValue(httpError(404))
+    editorBundles.fetchEditorQuestBundles.mockRejectedValue(httpError(404))
 
     await expect(run(['--api-url=http://127.0.0.1:9911'])).rejects.toThrow(
       /не нашлось ни одного из 2 квестов корпуса/,
@@ -526,7 +530,7 @@ describe('main — корпусный прогон, который ничего 
     questBundles.loadLocalBundles
       .mockReturnValueOnce([localQuest('a-quest')])
       .mockReturnValueOnce([localQuest('b-quest')])
-    questBundles.fetchQuestBundles
+    editorBundles.fetchEditorQuestBundles
       .mockRejectedValueOnce(httpError(404))
       .mockResolvedValueOnce([{ quest_id: 'b-quest', steps: [] }])
 
@@ -539,7 +543,7 @@ describe('main — корпусный прогон, который ничего 
 
   it('точечный --source по снятому с публикации файлу остаётся успешным', async () => {
     questBundles.loadLocalBundles.mockReturnValue([localQuest('ozero-glubokoe-crystal')])
-    questBundles.fetchQuestBundles.mockRejectedValue(httpError(404))
+    editorBundles.fetchEditorQuestBundles.mockRejectedValue(httpError(404))
 
     await expect(run(['--source=scripts/ozero-glubokoe-quest-data.js'])).resolves.toBeUndefined()
 

@@ -27,6 +27,8 @@ const { createToolSession, publicRequest, TokenError } = require('./lib/metravel
 const path = require('path');
 
 const { resolveFinalePk, FinalePkError } = require('./lib/quest-finale-pk');
+const { QUEST_PROTOCOL_HEADERS } = require('./lib/questProtocol');
+const { requireQuestRules } = require('./lib/questTranslation/editorSource');
 
 const { diffQuestMeta, formatMetaValue, metaTagSet } = require('./lib/questProdDiff');
 
@@ -87,7 +89,6 @@ const parseArgs = (tokens) => parseCliTokens(tokens, CLI_SPEC);
 
 
 function dec(v) { const n = Number(v); return Number.isFinite(n) ? Number(n.toFixed(6)).toString() : '0'; }
-function serAnswer(s) { return JSON.stringify(s.answer_pattern || { type: 'any', value: '' }); }
 
 /**
  * Клиент прода замкнут на разобранные аргументы, а не на модульные константы:
@@ -98,7 +99,7 @@ function serAnswer(s) { return JSON.stringify(s.answer_pattern || { type: 'any',
 function createApi({ apiBase, token, dryRun }) {
  const session = createToolSession({ origin: apiBase, explicit: token });
  return {
-  async get(endpoint) { const r = await (dryRun ? publicRequest(apiBase, `${apiBase}${endpoint}`) : session.request(endpoint)); if (!r.ok) throw new TokenError('response', { status: r.status }); return r.json(); },
+  async get(endpoint) { const r = await (dryRun ? publicRequest(apiBase, `${apiBase}${endpoint}`, { headers: QUEST_PROTOCOL_HEADERS }) : session.request(endpoint, { headers: QUEST_PROTOCOL_HEADERS })); if (!r.ok) throw new TokenError('response', { status: r.status }); return r.json(); },
   async patch(endpoint, payload) { if (dryRun) { console.log('[DRY] PATCH', endpoint, JSON.stringify(payload).slice(0,120)); return {}; } const r = await session.request(endpoint, { method: 'PATCH', json: payload }); if (!r.ok) throw new TokenError('response', { status: r.status }); return r.json(); }
  };
 }
@@ -164,7 +165,7 @@ function stepPayload(s, order) {
     const inputType = s.inputType || (apType === 'range' || apType === 'exact' || apType === 'any_number' ? 'number' : 'text');
     const payload = {
         title: s.title, location: s.location, story: s.story, task: s.task,
-        hint: s.hint || null, answer_pattern: serAnswer(s),
+        hint: s.hint || null, answer_pattern: JSON.stringify(s.answer_pattern),
         lat: dec(s.lat), lng: dec(s.lng),
         maps_url: s.mapsUrl || `https://maps.google.com/?q=${s.lat},${s.lng}`,
         input_type: inputType,
@@ -206,6 +207,9 @@ async function main() {
         source: `--source-file ${args.sourceFile}`,
         hint: 'data-файл должен экспортировать непустой массив квестов',
     });
+
+    // Правило вступления этот скрипт не пишет, поэтому и не проверяет; мета правил не касается.
+    if (!metaOnly) requireQuestRules(quests);
 
     const api = createApi({ apiBase: args.apiUrl, token, dryRun: isDryRun });
     // Квесты, у которых хоть один шаг пропущен как отсутствующий на проде.

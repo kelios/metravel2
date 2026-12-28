@@ -31,9 +31,10 @@
 ## 2. Проверка заливки
 
 `GET /api/quests/by-quest-id/<quest_id>/`: на месте intro, все steps, finale,
-типы `answer_pattern`, координаты, `maps_url`, `poi_info` на музеях и
+координаты, `maps_url`, `poi_info` на музеях и
 опциональных, теги (детские — возрастной тир; теги смотреть в списке
-`/api/quests/`, bundle их не отдаёт).
+`/api/quests/`, bundle их не отдаёт). Правила ответа — `node
+scripts/scan-quest-prod-drift.js --source=scripts/<…>.js`: файл совпал с продом.
 
 Сверь `quest_id` и числовой `id`. Открой `cover_url` из ответа анонимным GET
 и проверь, что растр декодируется. Открой карточку в каталоге и сверь

@@ -35,6 +35,9 @@ npm run quest:insights -- --quest 32 --since 365d
 | `--json` | выкл. | машинно-читаемый вывод с теми же числами |
 
 Staff-токен берётся из `.secrets/metravel-task-board.env` и никогда не печатается.
+Принятые варианты шага отчёт читает из редакторского источника под сессией QA104
+(`docs/features/quests.md` → «Редакторские скрипты: откуда правила ответа») и в
+`--json` не выводит; без прав редактора прогон останавливается.
 `--source db` дополнительно читает `quest_answer_attempt` read-only SQL по ssh
 (адрес — `.env.deploy` через `scripts/deploy-target.sh`, сессия `READ ONLY`).
 

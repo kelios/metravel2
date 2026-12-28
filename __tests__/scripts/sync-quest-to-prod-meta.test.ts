@@ -43,7 +43,7 @@ const server = http.createServer(async (req, res) => {
   if (m && req.method === 'GET') {
     const quest = Object.values(state.quests).find((q) => q.quest_id === decodeURIComponent(m[1]))
     if (!quest) return json(res, 404, { detail: 'no quest' })
-    return json(res, 200, { id: quest.id, quest_id: quest.quest_id, city: { id: quest.city_id }, steps: [], intro: null, finale: null })
+    return json(res, 200, { id: quest.id, quest_id: quest.quest_id, city: { id: quest.city_id }, steps: quest.steps || [], intro: null, finale: null })
   }
 
   m = /^\\/api\\/quests\\/by-city\\/(\\d+)\\/$/.exec(url)
@@ -84,6 +84,7 @@ type ProdQuest = {
   difficulty: string
   tags: Record<string, boolean>
   pet_friendly: boolean
+  steps?: { id: number; step_id: string }[]
 }
 
 type State = {
@@ -191,6 +192,42 @@ describe('sync-quest-to-prod: мета квеста (#3373)', () => {
     const state = await readState()
     expect(state.patches).toEqual([])
     expect(state.quests[37].duration_min).toBe(90)
+  })
+
+  const withSteps = () => ({ quests: { 37: { ...PINSK_PROD, steps: [{ id: 501, step_id: '1-start' }, { id: 502, step_id: '2-tower' }] } } })
+
+  it('явное any у шага пишется как any', async () => {
+    await setFixture(withSteps())
+
+    expect(run([pinskFile()], '--apply').status).toBe(0)
+    const { patches } = await readState()
+    expect(patches).toEqual([{ step: 501, payload: expect.objectContaining({ answer_pattern: '{"type":"any","value":""}' }) }])
+  })
+
+  // #5265: пропущенное правило раньше затирало правило прода на «любой ответ».
+  it.each([
+    ['нет правила', undefined, 'missing_or_unsupported_rule'],
+    ['неизвестный тип', { type: 'regex', value: 'СЕКРЕТ' }, 'missing_or_unsupported_rule'],
+    ['битое значение', { type: 'exact_any', value: '["СЕКРЕТ"' }, 'malformed_answer_rule'],
+  ])('%s у шага — отказ до сети, ни одного PATCH по всей партии', async (_case, rule, code) => {
+    await setFixture(withSteps())
+    const broken = pinskFile()
+    const result = run([pinskFile(), { ...broken, steps: [...broken.steps, { ...broken.steps[0], step_id: '2-tower', answer_pattern: rule }] }], '--apply')
+
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain(`pinsk-polesie, шаг 2 (2-tower): editor quest source: ${code}`)
+    expect(result.stdout + result.stderr).not.toContain('СЕКРЕТ')
+    expect(result.stdout).not.toContain('sync pinsk-polesie')
+    expect((await readState()).patches).toEqual([])
+  })
+
+  it('--meta-only правила шагов не пишет и не требует', async () => {
+    await setFixture(prodFixture())
+    const file = pinskFile()
+    const result = run([{ ...file, steps: [{ ...file.steps[0], answer_pattern: undefined }] }], '--meta-only', '--apply')
+
+    expect(result.status).toBe(0)
+    expect((await readState()).patches).toHaveLength(1)
   })
 
   it('совпавшая мета — ни одного PATCH квеста', async () => {

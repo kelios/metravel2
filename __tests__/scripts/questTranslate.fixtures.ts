@@ -59,6 +59,30 @@ export const makeBundle = () => ({
   ],
 })
 
+type Row = Record<string, any>
+
+/** Русский источник, как его отдаёт сервер: шаги по порядку, локаль источника названа. */
+const served = (bundle: Row): Row => ({
+  source_locale: 'ru',
+  content_locale: 'ru',
+  ...bundle,
+  steps: [...bundle.steps].sort((a: Row, b: Row) => a.order - b.order),
+})
+
+/** Публичная выдача после защиты (#4318): те же шаги без правил ответа. */
+export const publicBundle = (bundle: Row): Row => {
+  const strip = ({ answer_pattern: _rule, ...step }: Row): Row => ({ ...step, answer_input: { mode: 'checked' } })
+  const { intro, steps, ...rest } = served(bundle)
+  return { ...rest, intro: intro ? strip(intro) : null, steps: steps.map(strip) }
+}
+
+/** Staff-список `/api/quest-steps/?quest=<pk>`: вступление и шаги с правилами. */
+export const staffStepsPage = (bundle: Row): Row => {
+  const { intro, steps } = served(bundle)
+  const results = [...(intro ? [intro] : []), ...steps]
+  return { count: results.length, next: null, previous: null, results }
+}
+
 export const makePolishTranslation = () => ({
   title: 'Quest po Krakowie: demo',
   status: 'draft',

@@ -17,6 +17,8 @@ const path = require('path')
 
 const { normalizeAnswer } = require('./lib/questAnswerNormalize')
 const { runProdQuery } = require('./lib/prodReadOnlyQuery')
+const { EDITOR_TOKEN_FLAG, EDITOR_TOKEN_USAGE, fetchEditorQuestBundles } = require('./lib/questEditorBundles')
+const { QUEST_PROTOCOL_HEADERS } = require('./lib/questProtocol')
 const {
   DROP_REASON_LABEL,
   aggregateAttempts,
@@ -352,7 +354,6 @@ function buildInsights({ stats, patternsByStepKey = {}, textsByStepKey = {}, min
       medianTimeMs: Number(step.median_time_ms) || 0,
       abandonRate: Number(step.abandon_rate) || 0,
       friction: computeFriction(step),
-      acceptedVariants: accepted,
       candidates,
       // Шаг с эхом обязан попасть в глаза редактору: правится формулировка, а
       // не словарь (расширение словаря печатаемым словом делает шаг кнопкой).
@@ -426,7 +427,7 @@ function buildFilteredInsights({ quest, attempts, revisionInfo, minCount = 2 }) 
 const USAGE = `Отчёт «трение шага» для редактора квестов — #1278
 
 Usage:
-  node scripts/quest-answer-insights.js (--quest <id|slug> | --all) [--since <window>] [--min-count <n>] [--source db|api] [--base-url <url>] [--json]
+  node scripts/quest-answer-insights.js (--quest <id|slug> | --all) [--since <window>] [--min-count <n>] [--source db|api] [--base-url <url>] [--token <token>] [--json]
 
 Options:
   --quest <id|slug>     один квест (числовой PK или quest_id)
@@ -437,6 +438,7 @@ Options:
                         тестовых сессий и ответов на прежнюю формулировку шага;
                         api — агрегат answer-stats без фильтра
   --base-url <url>      адрес API (по умолчанию METRAVEL_API_URL или https://metravel.by)
+${EDITOR_TOKEN_USAGE}
   --json                machine-readable результат на stdout
   --help, -h            напечатать эту справку и выйти`
 
@@ -450,6 +452,7 @@ const CLI_SPEC = {
     'min-count': { type: 'int', min: 1, default: 2 },
     source: { type: 'string', default: 'db' },
     'base-url': { type: 'string', default: DEFAULT_BASE_URL, stripTrailingSlash: true },
+    ...EDITOR_TOKEN_FLAG,
     all: { type: 'boolean' },
     json: { type: 'boolean' },
   },
@@ -474,7 +477,7 @@ function readStaffToken(rootDir) {
 
 async function apiGet(baseUrl, endpoint, token) {
   const response = await fetch(`${baseUrl}${endpoint}`, {
-    headers: { Authorization: `Token ${token}`, Accept: 'application/json' },
+    headers: { Authorization: `Token ${token}`, Accept: 'application/json', ...QUEST_PROTOCOL_HEADERS },
     // Не свой setTimeout: ожидание общего бюджета прода не должно съедать срок (#5229).
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   })
@@ -488,12 +491,18 @@ async function apiGet(baseUrl, endpoint, token) {
   return JSON.parse(text)
 }
 
-/** `--quest` принимает и числовой PK, и строковый quest_id. */
-async function resolveQuest(baseUrl, token, questRef) {
-  if (/^\d+$/.test(String(questRef))) {
-    return apiGet(baseUrl, `/api/quests/${questRef}/`, token)
-  }
-  return apiGet(baseUrl, `/api/quests/by-quest-id/${encodeURIComponent(questRef)}/`, token)
+/**
+ * `--quest` принимает и числовой PK, и строковый quest_id. Правила ответа — из
+ * редакторского источника (#5265): без них кандидаты разложились бы по группам
+ * так, будто у шага нет ни одного принятого варианта.
+ */
+async function resolveQuest(baseUrl, token, questRef, access) {
+  const questId = /^\d+$/.test(String(questRef))
+    ? (await apiGet(baseUrl, `/api/quests/${questRef}/`, token)).quest_id
+    : questRef
+  if (!questId) throw new Error(`Квест ${questRef}: в ответе нет quest_id`)
+  const [bundle] = await fetchEditorQuestBundles(baseUrl, questId, access)
+  return bundle
 }
 
 const patternsFromQuest = (quest) => {
@@ -625,8 +634,8 @@ async function main() {
     const ids = []
     for (let page = 1; ; page += 1) {
       const payload = await apiGet(args.baseUrl, `/api/quests/?page_size=300&page=${page}`, token)
-      if (Array.isArray(payload)) return payload.map((quest) => quest.id).filter(Boolean)
-      ids.push(...(payload?.results ?? []).map((quest) => quest.id).filter(Boolean))
+      if (Array.isArray(payload)) return payload.map((quest) => quest.quest_id).filter(Boolean)
+      ids.push(...(payload?.results ?? []).map((quest) => quest.quest_id).filter(Boolean))
       if (!payload?.next) return ids
     }
   }
@@ -641,15 +650,8 @@ async function main() {
 
   const quests = []
   let failed = 0
-  for (const questRef of questRefs) {
-    try {
-      quests.push(await resolveQuest(args.baseUrl, token, questRef))
-    } catch (error) {
-      console.error(`quest:insights: ${error.message}`)
-      if (!args.all) throw error
-      failed += 1
-    }
-  }
+  // Отказ источника правил останавливает и `--all`: нет входа или правила — нет отчёта.
+  for (const questRef of questRefs) quests.push(await resolveQuest(args.baseUrl, token, questRef, { token: args.token }))
 
   const reports = []
   if (args.source === 'db') {

@@ -28,6 +28,8 @@ const fs = require('fs');
 const path = require('path');
 
 const { resolveFinalePk: resolveSharedFinalePk, FinalePkError } = require('./lib/quest-finale-pk');
+const { QUEST_PROTOCOL_HEADERS } = require('./lib/questProtocol');
+const { requireQuestRules } = require('./lib/questTranslation/editorSource');
 
 const { createToolSession, publicRequest, TokenError, formatTokenError } = require('./lib/metravel-tool-session')
 
@@ -102,7 +104,7 @@ function decimal(v) { const n = Number(v); return Number.isFinite(n) ? Number(n.
 function serializeAnswer(ap) { return ap ? JSON.stringify(ap) : undefined; }
 
 async function apiGet(endpoint) {
-    const r = await (isDryRun ? publicRequest(API_BASE, `${API_BASE}${endpoint}`, { headers: {} }) : SESSION.request(`${API_BASE}${endpoint}`, { headers: {} }));
+    const r = await (isDryRun ? publicRequest(API_BASE, `${API_BASE}${endpoint}`, { headers: QUEST_PROTOCOL_HEADERS }) : SESSION.request(`${API_BASE}${endpoint}`, { headers: QUEST_PROTOCOL_HEADERS }));
     // statusCode нужен перебору финалов: 404 там означает «нет такой записи» и
     // пропускается, а 5xx/сеть — сбой, после которого пропущенное совпадение
     // превратило бы коллизию в мнимо однозначный резолв.
@@ -157,6 +159,12 @@ async function main() {
         process.exit(1);
     }
     const data = JSON.parse(fs.readFileSync(dataPath, 'utf8'));
+    // Бэкенд правило не проверяет: битое сделало бы шаг непроходимым (#5265).
+    try {
+        requireQuestRules([{ ...data, quest_id: QUEST_ID }], { intro: true, partial: true });
+    } catch (e) {
+        failRun(dataPath, [e.message]);
+    }
     let applied = 0;
     const bundle = await apiGet(`/api/quests/by-quest-id/${encodeURIComponent(QUEST_ID)}/`);
     const steps = typeof bundle.steps === 'string' ? JSON.parse(bundle.steps) : bundle.steps;

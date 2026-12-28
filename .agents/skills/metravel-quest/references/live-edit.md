@@ -12,7 +12,10 @@
 
 - Источник правды по живому контенту — прод: правку начинай со свежего
   `GET /api/quests/by-quest-id/<quest_id>/` (поле `steps` бывает JSON-строкой),
-  не со старой локальной копии.
+  не со старой локальной копии. Правил ответа (`answer_pattern`) публичный
+  бандл после #4318 не отдаёт: их переносит в data-файл
+  `sync-quest-data-from-prod.js` под сессией QA104 (`docs/features/quests.md` →
+  «Редакторские скрипты: откуда правила ответа»).
 - `quest_id`, `step_id`, `storage_key` не меняются; шаги не удаляются и не
   пересоздаются без явного запроса — по ним ключуется прогресс игроков.
 - В `title` точки нет порядкового номера — его рисует интерфейс (#5271,
@@ -63,7 +66,8 @@
 Цель — из «гуляй и считай» в ЕДИНУЮ ИСТОРИЮ, где игрок участник, без выдумок.
 
 0. Снять прод: intro + steps + finale; у шага `id`, `step_id`, title, location,
-   story, task, hint, answer_pattern, lat, lng, maps_url, input_type.
+   story, task, hint, lat, lng, maps_url, input_type; `answer_pattern` — из
+   data-файла после `sync-quest-data-from-prod.js`.
 1. Координаты — правило `research-route.md` и скилл `metravel-quest-geocheck`;
    Nominatim экономно (≤1 запрос/с, только подозрительные точки). Неверная точка
    (не тот объект или дальше ~150 м) — новые lat/lng.

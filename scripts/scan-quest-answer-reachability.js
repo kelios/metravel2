@@ -58,7 +58,8 @@
 
 const path = require('path')
 
-const { fetchQuestBundles, loadLocalBundles, parseSteps } = require('./lib/questBundles')
+const { loadLocalBundles, parseSteps } = require('./lib/questBundles')
+const { EDITOR_TOKEN_FLAG, EDITOR_TOKEN_USAGE, fetchEditorQuestBundles, hideRuleValues } = require('./lib/questEditorBundles')
 const { normalizeAnswer, foldMixedScriptWords } = require('./lib/questAnswerNormalize')
 // Определение смешения алфавитов — общее со сканом видимого текста (#1464):
 // две копии регулярок разошлись бы, и один скан начал бы отчитываться «чисто»
@@ -259,8 +260,8 @@ function splitByBaseline(findings, knownKeys) {
 // Обход каталога и ретраи — в `scripts/lib/questBundles`, в одном экземпляре на
 // все аудит-скрипты квестов (#1447).
 
-async function loadFromApi(apiUrl, questId) {
-  const bundles = await fetchQuestBundles(apiUrl, questId)
+async function loadFromApi(apiUrl, questId, access) {
+  const bundles = await fetchEditorQuestBundles(apiUrl, questId, access)
   return bundles.map((bundle) => ({ id: bundle.id, quest_id: bundle.quest_id, steps: parseSteps(bundle) }))
 }
 
@@ -269,7 +270,7 @@ async function loadFromApi(apiUrl, questId) {
 const USAGE = `Скан достижимости вариантов ответа exact_any — #1450
 
 Usage:
-  node scripts/scan-quest-answer-reachability.js [--quest-id <id>] [--source <file>] [--baseline <file>] [--update-baseline] [--strict] [--api-url <url>] [--json]
+  node scripts/scan-quest-answer-reachability.js [--quest-id <id>] [--source <file>] [--baseline <file>] [--update-baseline] [--strict] [--api-url <url>] [--token <token>] [--json]
 
 Options:
   --quest-id <id>       один квест вместо всего корпуса
@@ -278,6 +279,7 @@ Options:
   --update-baseline     переписать baseline по всем локальным данным
   --strict              warning тоже валит прогон
   --api-url <url>       адрес прода (по умолчанию METRAVEL_API_URL или https://metravel.by)
+${EDITOR_TOKEN_USAGE}
   --json                machine-readable результат на stdout
   --help, -h            напечатать эту справку и выйти`
 
@@ -287,6 +289,7 @@ const CLI_SPEC = {
   selection: 'quests',
   flags: {
     'api-url': { type: 'string', default: DEFAULT_API, stripTrailingSlash: true },
+    ...EDITOR_TOKEN_FLAG,
     'quest-id': { type: 'string' },
     source: { type: 'string' },
     baseline: { type: 'string' },
@@ -353,7 +356,7 @@ async function main() {
   const quests = requireNonEmptySelection(
     args.source
       ? loadLocalBundles(args.source, args.questId)
-      : await loadFromApi(args.apiUrl, args.questId),
+      : await loadFromApi(args.apiUrl, args.questId, { token: args.token }),
     {
       what: 'квестов',
       source: args.source || args.apiUrl,
@@ -363,9 +366,13 @@ async function main() {
 
   const scanned = scanQuests(quests)
   const source = args.source || args.apiUrl
-  const { fresh: findings, known: knownFindings } = args.baseline
+  const { fresh, known } = args.baseline
     ? splitByBaseline(scanned.findings, loadBaseline(path.resolve(process.cwd(), args.baseline)).known?.[source])
     : { fresh: scanned.findings, known: [] }
+  // Правила пришли из staff-источника: отчёт называет шаг и класс дефекта, а не сам ответ (#5265).
+  const [findings, knownFindings] = args.source
+    ? [fresh, known]
+    : [fresh, known].map((rows) => hideRuleValues(rows, ['value', 'detail', 'dictionary']))
 
   if (args.json) {
     console.log(JSON.stringify({
@@ -390,6 +397,7 @@ async function main() {
 }
 
 module.exports = {
+  main,
   parseDictionary,
   mixedScriptWords,
   hasCaseFormGap,

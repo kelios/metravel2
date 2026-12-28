@@ -326,6 +326,51 @@ tripvenue резолвит по ближайшему городу каталог
   Для отката сначала вернуть выдачу старого формата и обновить публикации,
   затем откатывать клиент. Старые копии с ключами не восстанавливать.
 
+#### Редакторские скрипты: откуда правила ответа (#5265)
+
+Публичный бандл — только мета. Правила (`answer_pattern`) скрипты берут из
+staff-списка `/api/quest-steps/?quest=<pk>` под сессией QA104 и сверяют его с
+публичным бандлом: состав, порядок, роли, текст. Общий вход —
+`scripts/lib/questEditorBundles.js` (сканы, сверка, синхронизация) и
+`api.getEditorBundle` (`quest-translate`); проверки —
+`scripts/lib/questTranslation/editorSource.js`. Нет прав, правила нет или оно
+не разбирается, шаги разошлись — команда останавливается без записи и без
+отчёта. Явное `any` остаётся `any`; запасного чтения из публичного бандла нет.
+
+```bash
+node scripts/get-quest-token.js                                  # сессия QA104 один раз
+npm run quest:scan-hint-leak -- --quest-id=<quest_id>            # прод: ответы в отчёте скрыты
+npm run quest:scan-hint-leak -- --source=scripts/<город>-quest-data.js  # локально, без сети, с ответами
+node scripts/sync-quest-data-from-prod.js --source=<файл> --dry-run
+```
+
+На `http://localhost:8000` нужен явный `--token`. Битое правило одного квеста
+останавливает обход каталога: ошибка называет квест и `step <id>` — поправить
+правило и повторить.
+
+Запись из локального файла (`sync-quest-to-prod.js`,
+`migrate-quest-from-file.js`) проверяет правила всей партии до первой записи:
+нет правила, тип неизвестен или значение битое — отказ с номером шага.
+`migrate-quest-from-file.js` так же проверяет вступление: он пишет и его правило.
+`update-quest-content.js` проверяет до первой записи те правила, которые есть в
+снимке (шаг без `answer_pattern` правило на проде не меняет), а
+`apply-quest-patches.js` — правило каждого патча перед его отправкой.
+
+Публичную мету по числовому id (`/api/quests/<pk>/`) читают сбор и сверка книг
+(`scripts/books/`), экспорт индекса ассистента (`scripts/ai-index/export.ts`) и
+выгрузка корпуса модели (`scripts/ai-train/export_corpus.py`,
+`sources/site_translations.py`): правил им не нужно, протокол клиента они
+называют. Нового читателя без заголовка ловит
+`__tests__/scripts/questProtocolReaders.test.ts`.
+
+Не готовы к переключению #4318 и до него не переводились: разовые
+`migrate-<город>-quest.js`, `add-quest-*.js`, `reorder-quest-*.js`,
+`fix-polotsk-quest-points.js`, `fix-warsaw-cafe-point.js`, `update-warsaw-steps.js`,
+`upload-quest-media-prod.js`, `normalize_quest_covers_prod.py`. Они читают
+старый бандл без заголовка протокола, а `migrate-*` и `update-warsaw-steps.js`
+ещё и подставляют `any` вместо пропущенного правила; перед повторным запуском
+перевести на общий вход.
+
 #### Подготовка протокола клиента (#5236, backend #5234, переключение #4318)
 
 `X-MeTravel-Quest-Protocol: 2` добавляется только к адресному чтению бандла,

@@ -112,6 +112,8 @@ const NAME = 'quest-translate'
 const STARTS_WINDOW_DAYS = 90
 // Сколько уже переведённых квестов того же города читать ради согласованных имён.
 const ACCEPTED_NAMES_QUESTS = 3
+// План читает источник одним снимком; перед записью его сверяют заново: verifyFreshBeforePut или publishSweepBatch.
+const PLAN_READ = { confirm: false }
 const ORDERS = ['starts', 'catalog']
 
 // Какие флаги понимает каждая подкоманда: флаг чужой подкоманды — ошибка вызова,
@@ -389,11 +391,11 @@ async function collectAcceptedNames(api, bundle, locale, statusRows) {
     .slice(0, ACCEPTED_NAMES_QUESTS)
   const names = new Map()
   for (const quest of sameCity) {
-    const [source, translation] = [sourceFromBundle(await api.getBundle(quest.quest_id)), await api.getTranslation(quest.id, locale)]
+    const [bundleSteps, translation] = [rawSourceSteps(await api.getBundle(quest.quest_id)), await api.getTranslation(quest.id, locale)]
     if (!translation) continue
     const translated = new Map(translation.steps.map((step) => [step.step_id, step]))
-    for (const step of source.steps) {
-      const target = translated.get(step.step_id)
+    for (const [stepPk, step] of bundleSteps) {
+      const target = translated.get(stepPk)
       if (step.location && target && target.location && !names.has(step.location)) {
         names.set(step.location, { source: step.location, target: target.location, from_quest: quest.quest_id })
       }
@@ -405,25 +407,18 @@ async function collectAcceptedNames(api, bundle, locale, statusRows) {
 async function commandPrepare(args, api) {
   const { sourceLocale } = getQuestContentLocales()
   const paths = artifactPaths(args.workDir, args.locale, args.quest)
-  const bundle = await api.getBundle(args.quest)
+  const bundle = await api.getEditorBundle(args.quest)
   const source = sourceFromBundle(bundle)
 
-  let statusRow = null
-  let existing = null
-  let acceptedSha256
-  let acceptedNames = []
+  // Без входа задание не создаётся: в нём не было бы снимка принятого перевода,
+  // и публикация отказала бы уже после перевода и смысловой проверки.
+  const statusRows = await api.getStatus(args.locale)
+  const statusRow = statusRows.find((row) => row.quest_id === args.quest) || null
+  // The status summary may already be stale, including state=missing.
+  let existing = await api.getTranslation(bundle.id, args.locale)
+  const acceptedSha256 = snapshotDigest(existing)
+  const acceptedNames = await collectAcceptedNames(api, bundle, args.locale, statusRows)
   const notes = []
-  if (api.hasToken) {
-    const statusRows = await api.getStatus(args.locale)
-    statusRow = statusRows.find((row) => row.quest_id === args.quest) || null
-    // The status summary may already be stale, including state=missing.
-    existing = await api.getTranslation(bundle.id, args.locale)
-    acceptedSha256 = snapshotDigest(existing)
-    acceptedNames = await collectAcceptedNames(api, bundle, args.locale, statusRows)
-  } else {
-    notes.push('Статус переводов не прочитан (нет токена администратора): задание на полный перевод.')
-    console.log(`[${NAME}] нет токена — статус переводов не читаю, готовлю полный перевод`)
-  }
 
   const plan = planSteps({ source, statusRow, existing, force: args.force })
   if (plan.locked.length) notes.push(`Шаги с ручным переводом не трогать: ${plan.locked.join(', ')}.`)
@@ -454,7 +449,7 @@ async function commandPrepare(args, api) {
     paths,
     notes,
   })
-  if (acceptedSha256 !== undefined) task.accepted_sha256 = acceptedSha256
+  task.accepted_sha256 = acceptedSha256
   writeJsonFile(paths.task, task)
   console.log(`Задание: ${relative(paths.task)}`)
   console.log(`  режим ${plan.mode}; шагов к переводу ${plan.translate.length} из ${source.steps.length}; результат → ${relative(paths.translation)}`)
@@ -652,7 +647,7 @@ async function commandUpload(args, api) {
   const result = evaluate(args)
   const blockers = uploadBlockers(result.checks, { publish: args.publish })
   if (blockers.length) printCheckReport(result)
-  else if (sourceDigest(result.task.source) !== sourceDigest(sourceFromBundle(await api.getBundle(args.quest)))) {
+  else if (sourceDigest(result.task.source) !== sourceDigest(sourceFromBundle(await api.getEditorBundle(args.quest)))) {
     throw new ExpectedFailureError(`${args.quest} → ${args.locale}: задание от прежней версии источника — prepare заново`)
   }
   const { quest, locale, publish, unpublish, force } = args
@@ -795,7 +790,7 @@ async function publishSweepBatch(api, quest, outcomes) {
   }
   let observationsVerified = false
   try {
-    const bundle = await api.getBundle(quest)
+    const bundle = await api.getEditorBundle(quest)
     const source = sourceDigest(sourceForBatch(bundle))
     const city = canonicalCity(bundle)
     for (const pair of observed) {
@@ -868,7 +863,7 @@ async function commandSweep(args, api) {
   // все его локали, а не четыре цикла повторов.
   const sources = new Map()
   const currentBundle = (quest) => {
-    if (!sources.has(quest)) sources.set(quest, api.getBundle(quest))
+    if (!sources.has(quest)) sources.set(quest, api.getEditorBundle(quest, PLAN_READ))
     return sources.get(quest)
   }
   const pairs = []
@@ -970,7 +965,7 @@ const failureKey = (entry) => `${entry.check}:${entry.step_id}`
  * актуальными.
  */
 async function planFixPair({ api, quest, locale, statusRow, sourceLocale }) {
-  const source = sourceFromBundle(await api.getBundle(quest))
+  const source = sourceFromBundle(await api.getEditorBundle(quest, PLAN_READ))
   const accepted = await api.getTranslation(statusRow.id, locale)
   if (!accepted || accepted.status !== 'published') return { status: FIX.NOT_PUBLISHED, details: ['сервер не отдал опубликованный перевод'] }
   const uiLabels = collectUiLabels({ source, sourceLocale, locale })
@@ -1116,7 +1111,7 @@ function emulatePublishedPatch({ rawSteps, statusRow, accepted, patchSteps }) {
 
 /** Одна опубликованная пара: что заменит словарь и пропускает ли пару гейт. */
 async function planPhrasePair({ api, quest, locale, statusRow, sourceLocale, dict, patchSteps, emulate }) {
-  const bundle = await api.getBundle(quest)
+  const bundle = await api.getEditorBundle(quest, PLAN_READ)
   const accepted = await api.getTranslation(statusRow.id, locale)
   if (!accepted || accepted.status !== 'published') return { status: FIX.NOT_PUBLISHED, details: ['сервер не отдал опубликованный перевод'] }
   let rawSteps = rawSourceSteps(bundle)
@@ -1243,7 +1238,7 @@ function emulatePublishedTitlePatch({ rawSteps, statusRow, accepted, patchSteps 
 
 /** Одна опубликованная пара: где срежется номер и пропускает ли пару гейт. */
 async function planTitleNumberPair({ api, quest, locale, statusRow, sourceLocale, patchSteps, emulate }) {
-  const bundle = await api.getBundle(quest)
+  const bundle = await api.getEditorBundle(quest, PLAN_READ)
   const accepted = await api.getTranslation(statusRow.id, locale)
   if (!accepted || accepted.status !== 'published') return { status: FIX.NOT_PUBLISHED, details: ['сервер не отдал опубликованный перевод'] }
   let rawSteps = rawSourceSteps(bundle)

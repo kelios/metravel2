@@ -3,6 +3,7 @@ import path from 'path'
 
 import {
   chunkRawCorpus,
+  createFetcher,
   emptyState,
   exportRouteLengths,
   parseRouteLengths,
@@ -39,6 +40,17 @@ describe('ai-index export: план инкремента статей', () => {
     expect(plan).toEqual({ fetch: [791, 761], keep: [816], remove: [555] })
     expect(planTravelExport(list, state, { full: true }).fetch).toEqual([816, 791, 761])
   })
+})
+
+// #5265: детали квеста без протокола клиента после переключения #4318 — 426, и индекс остался бы без квестов.
+it('ai-index export: запрос к API называет протокол квестов', async () => {
+  const fetchMock = jest.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true, json: async () => ({ id: 1 }) } as Response)
+  try {
+    await createFetcher({ pauseMs: 0 })('https://metravel.by/api/quests/1/?lang=ru')
+    expect((fetchMock.mock.calls[0][1] as RequestInit).headers).toMatchObject({ 'X-MeTravel-Quest-Protocol': '2' })
+  } finally {
+    fetchMock.mockRestore()
+  }
 })
 
 function fakeApi(): { fetcher: Fetcher; calls: string[] } {

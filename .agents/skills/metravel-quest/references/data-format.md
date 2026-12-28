@@ -75,7 +75,8 @@
 - Нормализация ввода (`normalize` в `utils/questAdapters.ts`): lowercase,
   схлоп пробелов, удаление пунктуации, ё→е; та же нормализация применяется к
   словарю.
-- Прод отдаёт `answer_pattern` ОБЪЕКТОМ — конвертер прод→файл обязан это учесть.
+- Прод отдаёт `answer_pattern` ОБЪЕКТОМ и только редактору (staff-список шагов,
+  #5265) — конвертер прод→файл обязан это учесть.
 
 ## point_role (бэк-контракт с 09.2026)
 
@@ -145,7 +146,7 @@ Bundle `by-quest-id` meta/tags не отдаёт — они в списке; т�
 
 - `GET /api/quests/` — список, ПАГИНИРОВАН (`results` + `next`), с `city_alias`.
 - `GET /api/quests/by-quest-id/<quest_id>/` — intro + steps (+ `poi_info`) +
-  finale.
+  finale, без правил ответа.
 - Запись (Token, admin): `/api/quest-cities/` (не дедупит), `/api/quests/`,
   `/api/quest-steps/` (`poi_info` объектом, `geo_verify`), `/api/quest-finales/`
   (finale id не обязан равняться id квеста — сверять по тексту финала).
