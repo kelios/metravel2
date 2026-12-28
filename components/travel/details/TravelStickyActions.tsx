@@ -40,6 +40,15 @@ const THRESHOLD = 300;
 // жест вверх даёт < 5 pt за кадр — бар не показывался вовсе (замер iPhone 17 Pro).
 const DIRECTION_SLOP = 12;
 
+// #5476: кнопка «Наверх» стоит над этой панелью. Высота с нижним отступом живёт
+// отдельной переменной: `--mt-consent-h` панель читает сама, а `--mt-screen-bar-h`
+// подняла бы и тосты. При скрытии панели значение остаётся, чтобы кнопка не прыгала.
+const WEB_HEIGHT_VAR = '--mt-article-actions-h';
+const BAR_BOTTOM_GAP = 10;
+const BAR_HEIGHT_ESTIMATE = 62;
+const publishWebHeight = (height: number) =>
+  document.documentElement.style.setProperty(WEB_HEIGHT_VAR, `${Math.ceil(height) + BAR_BOTTOM_GAP}px`);
+
 function TravelStickyActions({
   travel,
   scrollY,
@@ -112,6 +121,14 @@ function TravelStickyActions({
     return () => scrollY.removeListener(listenerId);
   }, [scrollY, translateY]);
 
+  useEffect(() => {
+    if (Platform.OS !== 'web') return undefined;
+    publishWebHeight(BAR_HEIGHT_ESTIMATE);
+    return () => {
+      document.documentElement.style.removeProperty(WEB_HEIGHT_VAR);
+    };
+  }, []);
+
   const handleFavorite = useCallback(() => {
     if (!travelId) return;
     // #1438: литеральный слаг (`'null'`) проходил проверку на непустую
@@ -174,6 +191,7 @@ function TravelStickyActions({
     >
       <View
         style={styles.bar}
+        onLayout={Platform.OS === 'web' ? (event) => publishWebHeight(event.nativeEvent.layout.height) : undefined}
         accessibilityRole={Platform.OS === 'web' ? ('toolbar' as any) : 'none'}
         accessibilityLabel={i18nT('travel:components.travel.details.TravelStickyActions.deystviya_s_puteshestviem_22b82c23')}
       >
@@ -240,7 +258,7 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) =>
         // Reserve whichever bottom overlay is taller: the bottom dock or the consent
         // banner (set by ConsentBanner via --mt-consent-h). max() keeps the toolbar
         // above the cookie banner without shrinking the existing dock offset.
-        web: 'calc(max(var(--mt-dock-h, 0px), var(--mt-consent-h, 0px)) + 10px)' as any,
+        web: `calc(max(var(--mt-dock-h, 0px), var(--mt-consent-h, 0px)) + ${BAR_BOTTOM_GAP}px)` as any,
         ios: 34,
         default: 10,
       }),

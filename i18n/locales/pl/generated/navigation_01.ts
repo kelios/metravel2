@@ -1,4 +1,5 @@
 export const navigationGenerated1 = {
+  "components.layout.BackToTop.label": "Do góry",
   "components.layout.AccountMenu.akkaunt_1a726b3b": "Konto",
   "components.layout.AccountMenu.bord_zadach_c032c12d": "Tablica zadań",
   "components.layout.AccountMenu.dokumenty_9a7a7063": "Dokumenty",

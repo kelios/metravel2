@@ -31,6 +31,7 @@ const NewVersionPromptLazy = safeLazy(
   () => loadIdleChrome().then((m) => ({ default: m.NewVersionPrompt })),
   'NewVersionPrompt'
 )
+const BackToTopLazy = safeLazy(() => loadIdleChrome().then((m) => ({ default: m.BackToTop })), 'BackToTop')
 
 interface RootWebDeferredChromeProps {
   isMobile: boolean
@@ -168,6 +169,12 @@ export default function RootWebDeferredChrome({
       {showIdleChrome && (
         <React.Suspense fallback={null}>
           <NewVersionPromptLazy />
+        </React.Suspense>
+      )}
+
+      {showIdleChrome && (
+        <React.Suspense fallback={null}>
+          <BackToTopLazy pathname={pathname} />
         </React.Suspense>
       )}
 
