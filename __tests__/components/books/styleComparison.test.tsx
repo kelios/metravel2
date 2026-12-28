@@ -40,7 +40,7 @@ it('loads only explicit alternatives, compares exact active stop, and ignores cl
   ])
 })
 
-it('displays the exact three legacy sibling metadata previews from explicit catalogue summaries',async()=>{
+it('displays the exact three sibling metadata previews from explicit catalogue summaries',async()=>{
   const book=publishedFixture()
   const stop=book.stops[0]
   const variants=['photo','graphic','fantasy'].map(style=>({...book,id:style,slug:style,visualStyle:style,
@@ -48,8 +48,7 @@ it('displays the exact three legacy sibling metadata previews from explicit cata
       uri:`https://metravel.by/travel-books/${style}/${book.revision}/${group.profileId}/preview-${group.component}-${page.number}.webp`
     }))})),
   } as PublishedBook))
-  const legacy=variants.map(variant=>Object.fromEntries(Object.entries(variant).filter(([key])=>key!=='kind')) as unknown as PublishedBook)
-  for(const variant of legacy)load.mockResolvedValueOnce(variant)
+  for(const variant of variants)load.mockResolvedValueOnce(variant)
   const view=render(<EditionStyleComparison book={book} profileId="album-a5" activeStopId={stop.id} candidates={variants as unknown as ReadyBookSummary[]}/>)
   await act(async()=>fireEvent.click(screen.getByText('compareStyles')))
   const links=screen.getAllByText('compareOpenEdition') as HTMLAnchorElement[]

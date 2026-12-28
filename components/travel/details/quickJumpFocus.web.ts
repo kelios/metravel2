@@ -51,11 +51,17 @@ export function focusQuickJumpTarget(key: string, activationKey?: 'Enter' | ' ')
     if (canceled) return;
     if (!owner.isConnected || window.location.href !== href) { cancel(); return; }
     const section = owner.querySelector<HTMLElement>(`[data-section-key="${key}"]`);
-    // Wait for actual heading/disclosure, not the empty lazy placeholder. For
-    // labeled regions without headings, the region itself is a valid target.
-    const candidates = section ? [...section.querySelectorAll<HTMLElement>('h2,h3,[role="heading"],button[aria-expanded],[role="button"][aria-expanded]')] : [];
-    const target = candidates.find(visible) ?? (section && candidates.length === 0
-      && section.getAttribute('role') === 'region' && visible(section) ? section : null);
+    // A disclosure or nested heading may enter the viewport before the section
+    // title clears the pinned rail. Only the title owns these keyboard jumps.
+    let target: HTMLElement | null = null;
+    if (section && (key === 'map' || key === 'points' || key === 'comments')) {
+      const title = section.querySelector<HTMLElement>('h2,[role="heading"][aria-level="2"]');
+      if (title && visible(title)) target = title;
+    } else if (section) {
+      const candidates = section.querySelectorAll<HTMLElement>('h2,h3,[role="heading"],button[aria-expanded],[role="button"][aria-expanded]');
+      target = [...candidates].find(visible) ?? (candidates.length === 0
+        && section.getAttribute('role') === 'region' && visible(section) ? section : null);
+    }
     if (target) {
       if (!target.hasAttribute('tabindex') && !target.matches('button,a[href],input,select,textarea')) target.setAttribute('tabindex', '-1');
       target.focus({ preventScroll: true });

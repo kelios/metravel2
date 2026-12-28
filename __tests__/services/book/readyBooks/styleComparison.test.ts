@@ -25,29 +25,25 @@ it('resolves the selected stop independently in each exact edition/profile, neve
   expect(comparableStyles(book,candidates).map(x=>x.id)).toEqual(['other-style','graphic','fantasy'])
 })
 
-it('compares legacy published metadata without kind, but rejects explicitly invalid and other families', () => {
+it('compares only place editions of the same family and exact revision', () => {
   const book=publishedFixture()
-  const explicit={...book,id:'legacy-photo',slug:'legacy-photo',visualStyle:'photo'} as PublishedBook
-  const legacy=Object.fromEntries(Object.entries(explicit).filter(([key])=>key!=='kind')) as unknown as PublishedBook
-  const legacyReference=Object.fromEntries(Object.entries(book).filter(([key])=>key!=='kind')) as unknown as PublishedBook
+  const photo={...book,id:'photo-style',slug:'photo-style',visualStyle:'photo'} as PublishedBook
   const stop=book.stops[0], profile='album-a5'
-  expect(Object.hasOwn(legacy,'kind')).toBe(false)
-  expect(comparableStopPage(legacy,book,stop.id,profile)?.page.number).toBe(stop.page)
-  expect(comparableStopPage(explicit,legacyReference,stop.id,profile)?.page.number).toBe(stop.page)
-  expect(comparableStopPage(legacy,legacyReference,stop.id,profile)?.page.number).toBe(stop.page)
-  const summaries=[explicit] as unknown as ReadyBookSummary[]
-  expect(comparableStyles(legacyReference,summaries).map(item=>item.id)).toEqual([explicit.id])
+  const summaries=[photo] as unknown as ReadyBookSummary[]
+  expect(comparableStopPage(photo,book,stop.id,profile)?.page.number).toBe(stop.page)
+  expect(comparableStyles(book,summaries).map(item=>item.id)).toEqual([photo.id])
 
-  for(const kind of [null,'','invalid','quests']){
-    const invalid={...legacy,kind} as unknown as PublishedBook
+  // The loader restores the kind of legacy editions, so a missing one is as invalid here as any other.
+  for(const kind of [undefined,null,'','invalid','quests']){
+    const invalid={...photo,kind} as unknown as PublishedBook
     expect(comparableStopPage(invalid,book,stop.id,profile)).toBeNull()
-    expect(comparableStopPage(explicit,invalid,stop.id,profile)).toBeNull()
+    expect(comparableStopPage(photo,invalid,stop.id,profile)).toBeNull()
     expect(comparableStyles(invalid,summaries)).toEqual([])
+    expect(comparableStyles(book,[invalid] as unknown as ReadyBookSummary[])).toEqual([])
   }
-  expect(comparableStyles(book,[legacy] as unknown as ReadyBookSummary[])).toEqual([])
-  expect(comparableStopPage({...legacy,sourceContract:'thematic-v1'} as PublishedBook,book,stop.id,profile)).toBeNull()
-  expect(comparableStopPage(legacy,{...legacyReference,sourceContract:'thematic-v1'} as PublishedBook,stop.id,profile)).toBeNull()
-  expect(comparableStopPage({...legacy,country:'PL'} as PublishedBook,book,stop.id,profile)).toBeNull()
-  expect(comparableStopPage({...legacy,revision:'different-revision'} as PublishedBook,book,stop.id,profile)).toBeNull()
-  expect(comparableStopPage({...legacy,preview:legacy.preview.map(item=>({...item,sourceSha256:'0'.repeat(64)}))} as PublishedBook,book,stop.id,profile)).toBeNull()
+  expect(comparableStopPage({...photo,sourceContract:'thematic-v1'} as PublishedBook,book,stop.id,profile)).toBeNull()
+  expect(comparableStopPage(photo,{...book,sourceContract:'thematic-v1'} as PublishedBook,stop.id,profile)).toBeNull()
+  expect(comparableStopPage({...photo,country:'PL'} as PublishedBook,book,stop.id,profile)).toBeNull()
+  expect(comparableStopPage({...photo,revision:'different-revision'} as PublishedBook,book,stop.id,profile)).toBeNull()
+  expect(comparableStopPage({...photo,preview:photo.preview.map(item=>({...item,sourceSha256:'0'.repeat(64)}))} as PublishedBook,book,stop.id,profile)).toBeNull()
 })

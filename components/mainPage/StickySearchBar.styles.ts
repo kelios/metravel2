@@ -2,6 +2,7 @@ import type { TextStyle } from 'react-native';
 import { useMemo } from 'react';
 import { Platform, StyleSheet } from 'react-native';
 
+import { BUTTON_MIN_TARGET } from '@/components/ui/buttonGroupLayout';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { useThemedColors } from '@/hooks/useTheme';
 import { webTextStyle, webViewStyle } from '@/utils/webProps';
@@ -110,9 +111,9 @@ export const useStickySearchBarStyles = (colors: ReturnType<typeof useThemedColo
     borderWidth: 0,
     borderColor: 'transparent',
     paddingHorizontal: Platform.select({ default: spacing.sm, web: spacing.sm }),
-    paddingVertical: Platform.select({ default: spacing.xxs, web: spacing.xxs }),
+    paddingVertical: Platform.select({ default: 0, web: spacing.xxs }),
     gap: spacing.xs,
-    height: Platform.select({ default: 38, web: 40 }),
+    height: Platform.select({ default: BUTTON_MIN_TARGET, web: 40 }),
     ...Platform.select({
       web: webViewStyle({
         flexBasis: 240,
@@ -124,9 +125,9 @@ export const useStickySearchBarStyles = (colors: ReturnType<typeof useThemedColo
     flex: 1,
     minWidth: 0,
     marginBottom: 0,
-    height: 38,
+    height: Platform.select({ default: BUTTON_MIN_TARGET, web: 38 }),
     paddingHorizontal: spacing.xs,
-    paddingVertical: spacing.xxs,
+    paddingVertical: Platform.select({ default: 0, web: spacing.xxs }),
     gap: 6,
   },
   input: {
@@ -149,9 +150,15 @@ export const useStickySearchBarStyles = (colors: ReturnType<typeof useThemedColo
     fontSize: 16,
   },
   clearButton: {
-    padding: spacing.xs,
     ...Platform.select({
+      default: {
+        width: BUTTON_MIN_TARGET,
+        height: BUTTON_MIN_TARGET,
+        alignItems: 'center',
+        justifyContent: 'center',
+      },
       web: {
+        padding: spacing.xs,
         cursor: 'pointer',
       },
     }),
@@ -275,8 +282,8 @@ export const useStickySearchBarStyles = (colors: ReturnType<typeof useThemedColo
     borderColor: colors.borderStrong,
   },
   actionButtonMobile: {
-    width: DESIGN_TOKENS.touchTarget.minWidth,
-    height: DESIGN_TOKENS.touchTarget.minHeight,
+    width: BUTTON_MIN_TARGET,
+    height: BUTTON_MIN_TARGET,
     borderRadius: 12,
   },
   actionButtonMobileWeb: {

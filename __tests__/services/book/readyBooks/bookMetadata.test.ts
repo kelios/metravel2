@@ -1,6 +1,9 @@
 /** @jest-environment node */
+import manifest from '@/data/travelBooks/manifest.json';
+import {readyBooks} from '@/services/book/readyBooks/catalog';
 import {loadReadyBookMetadata,type ReadyBookSummary} from '@/services/book/readyBooks/bookMetadata';
 import {fetchVerifiedBookAsset} from '@/services/book/readyBooks/download';
+import {placePageTriplet} from '@/services/book/readyBooks/pageExtractPlan';
 import {publishedFixture} from './publicationFixtures';
 import {thematicPublished} from './thematicFixtures';
 jest.mock('@/services/book/readyBooks/download',()=>({fetchVerifiedBookAsset:jest.fn()}));
@@ -10,15 +13,26 @@ const fixture=()=>{
   return {book,summary};
 };
 beforeEach(()=>jest.mocked(fetchVerifiedBookAsset).mockReset());
-test('authenticates legacy raw metadata without adding kind and caches only its pinned identity',async()=>{
+test('authenticates legacy raw metadata, restores its place kind and caches only its pinned identity',async()=>{
   const {book,summary}=fixture();
   const legacy={...book} as Partial<typeof book>;delete legacy.kind;
   jest.mocked(fetchVerifiedBookAsset).mockResolvedValue(new TextEncoder().encode(JSON.stringify(legacy)).buffer as ArrayBuffer);
   const value=await loadReadyBookMetadata(summary);
-  expect(value).toEqual(legacy);
-  expect('kind'in value).toBe(false);
+  expect(value).toEqual({...legacy,kind:'places'});
+  // Consumers narrow by kind: without it the page selection silently disappeared from six editions.
+  expect(placePageTriplet(value,value.stops[0].page)).toHaveLength(3);
   expect(await loadReadyBookMetadata(summary)).toBe(value);
   expect(fetchVerifiedBookAsset).toHaveBeenCalledTimes(1);
+});
+test('every published place edition offers its three-page selection and quest editions do not',async()=>{
+  const legacy=manifest.books.filter(book=>!('kind'in book)).map(book=>book.id);
+  expect(legacy).toHaveLength(6);
+  for(const summary of readyBooks){
+    const published=manifest.books.find(book=>book.id===summary.id)!;
+    jest.mocked(fetchVerifiedBookAsset).mockResolvedValueOnce(new TextEncoder().encode(JSON.stringify(published)).buffer as ArrayBuffer);
+    const book=await loadReadyBookMetadata(summary),page=book.stops[0].page;
+    expect([book.id,book.kind,placePageTriplet(book,page)]).toEqual([summary.id,summary.kind,summary.kind==='places'?[page,page+1,page+2]:null]);
+  }
 });
 test('rejects a descriptor for another revision before any fetch',async()=>{
   const {summary}=fixture();summary.metadata={...summary.metadata,revision:'swapped'};

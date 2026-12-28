@@ -31,8 +31,10 @@ export async function loadReadyBookMetadata(summary: ReadyBookSummary, signal?: 
   const cached = loadedBooks.get(key);
   if (cached) { assertSummaryIdentity(cached, summary); return cached; }
   const bytes = await fetchVerifiedBookAsset(asset, signal);
-  const value = JSON.parse(new TextDecoder('utf-8', {fatal: true}).decode(bytes)) as PublishedBook;
-  assertSummaryIdentity(value, summary);
+  const raw = JSON.parse(new TextDecoder('utf-8', {fatal: true}).decode(bytes)) as PublishedBook;
+  assertSummaryIdentity(raw, summary);
+  // Immutable place editions released before `kind` existed omit it; the publication schema adds the same value.
+  const value = raw.kind ? raw : {...(raw as Extract<PublishedBook, {kind: 'places'}>), kind: 'places' as const};
   abortIfNeeded(signal);
   loadedBooks.set(key, value);
   return value;

@@ -1,3 +1,4 @@
+import { isPhoneLayout } from '@/utils/phoneLayout'
 import { normalizeCatalogRadius, normalizeCatalogRadiusCity } from '@/utils/catalogCityRadius'
 import { normalizeVerifiedTrackSelection } from '@/utils/catalogVerifiedTrack'
 import { normalizeDurationRange } from '@/utils/catalogDurationRange'
@@ -256,7 +257,7 @@ export function getListTravelViewportState(params: ResponsiveParams): ViewportSt
   const isMobileDevice =
     Platform.OS === 'web'
       ? effectiveResponsiveWidth < BREAKPOINTS.TABLET
-      : params.isPhone || params.isLargePhone || (params.isTabletSize && resolvedIsPortrait)
+      : isPhoneLayout({ ...params, width: effectiveResponsiveWidth }) || (params.isTabletSize && resolvedIsPortrait)
   const useSharedWebFilters = Platform.OS === 'web' && (params.useSharedWebFilters ?? true)
   const filterBreakpoint = useSharedWebFilters ? CATALOG_FILTER_PANEL.embeddedMinWidth : BREAKPOINTS.DESKTOP
   const usesOverlaySidebar =

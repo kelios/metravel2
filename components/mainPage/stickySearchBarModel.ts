@@ -1,3 +1,4 @@
+import { isPhoneLayout } from '@/utils/phoneLayout';
 import { Platform } from 'react-native';
 import { BREAKPOINTS } from '@/components/listTravel/utils/listTravelConstants';
 
@@ -24,7 +25,7 @@ export function getStickySearchViewportState(params: {
     isMobile:
       Platform.OS === 'web'
         ? params.width < BREAKPOINTS.DESKTOP
-        : params.isPhone || params.isLargePhone,
+        : isPhoneLayout(params),
   };
 }
 

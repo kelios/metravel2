@@ -187,21 +187,18 @@ describe('travel startup reset yields to the current reader', () => {
     expect(document.activeElement).not.toBe(section)
   })
 
-  it.each<[string, 'pasted' | 'hashchange' | 'keyboard']>([
-    ['map', 'pasted'], ['map', 'hashchange'], ['map', 'keyboard'],
-    ['comments', 'pasted'], ['comments', 'hashchange'], ['comments', 'keyboard'],
+  it.each<[string, 'pasted' | 'hashchange' | 'keyboard', boolean]>([
+    ['map', 'pasted', false], ['map', 'hashchange', false], ['map', 'keyboard', false],
+    ['comments', 'pasted', false], ['comments', 'hashchange', false], ['comments', 'keyboard', false],
+    ['comments', 'pasted', true], ['comments', 'hashchange', true],
   ])(
-    'parks the actual mobile %s permalink below the sticky rail (%s)',
-    async (key, entry) => {
-      // A pasted address is already present before mount, and a fragment link
-      // changes the hash. An ordinary open-section event without focus is the
-      // hero-chip bridge, not either kind of direct fragment navigation.
+    'parks the actual mobile %s permalink below the sticky rail (%s, delayed=%s)',
+    async (key, entry, late) => {
       if (entry === 'pasted') window.history.replaceState(null, '', '/travels/minsk#' + key)
       mount(); revealOwner()
-      const rail = document.createElement('div')
-      rail.dataset.travelQuickJumps = 'true'
+      const rail = document.createElement('div'); rail.dataset.travelQuickJumps = 'true'
       rail.getBoundingClientRect = () => ({ top: 54, bottom: 107, width: 370, height: 53 }) as DOMRect
-      owner.append(rail)
+      if (!late) owner.append(rail)
       if (entry !== 'pasted') {
         const oldURL = window.location.href
         act(() => { window.history.replaceState(null, '', '/travels/minsk#' + key) })
@@ -214,6 +211,11 @@ describe('travel startup reset yields to the current reader', () => {
       tick(0) // initial pasted-hash effect owns the same lazy permalink module
       await resolvePermalinkModule()
       const section = appendMeasuredPermalink(key)
+      if (late) {
+        tick(500)
+        expect(section.getBoundingClientRect().top).toBe(72)
+        owner.append(rail)
+      }
       tick(500)
       expect(window.location.hash).toBe('#' + key)
       expect(section.getBoundingClientRect().top).toBe(107)
@@ -520,7 +522,7 @@ describe('travel startup reset yields to the current reader', () => {
     expect(document.activeElement).toBe(heading)
   })
 
-  it('finishes an unparked comments jump at the measured sticky inset, then yields to silent reader movement', async () => {
+  it.each(['comments', 'map', 'points'])('finishes an unparked %s jump at the measured sticky inset, then yields to silent reader movement', async key => {
     revealOwner()
     mount()
     tick(100)
@@ -531,23 +533,21 @@ describe('travel startup reset yields to the current reader', () => {
     Object.defineProperty(owner, 'scrollHeight', { configurable: true, value: 17621 })
     Object.defineProperty(owner, 'clientHeight', { configurable: true, value: 790 })
     let position = 15982.8
-    const section = appendMeasuredPermalink('comments')
-    section.dataset.sectionKey = 'comments'
+    const section = appendMeasuredPermalink(key)
+    section.dataset.sectionKey = key
     const heading = document.createElement('h2')
     section.append(heading)
     section.getBoundingClientRect = () => ({ top: position - owner.scrollTop, bottom: position - owner.scrollTop + 618, width: 370, height: 618 }) as DOMRect
     heading.getBoundingClientRect = () => ({ top: position - owner.scrollTop + 26.5, bottom: position - owner.scrollTop + 49.5, width: 174, height: 23 }) as DOMRect
-    // Exact live failure geometry: the earlier smooth/reserve transaction
-    // overshot and parked above its owner. The late goal has not changed.
+    // The earlier smooth/reserve transaction overshot an unchanged goal.
     sectionScrollTo.mockImplementation(() => { owner.scrollTop = 15993 })
-    act(() => { latest.openSection('comments') })
+    act(() => { latest.openSection(key) })
     await resolvePermalinkModule()
     tick(800)
     expect(heading.getBoundingClientRect().top).toBeCloseTo(16.3)
     tick(600)
     expect(section.getBoundingClientRect().top).toBeCloseTo(107)
     expect(heading.getBoundingClientRect().top).toBeCloseTo(133.5)
-    // The previous target is truly parked. A silent reader movement wins.
     owner.scrollTop = 15000
     tick(800)
     position += 324

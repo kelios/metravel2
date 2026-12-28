@@ -68,7 +68,7 @@ export default function EditionDownloads({book,profileId,details,coverUri,versio
       <div><h3>{t('fileWhole')}</h3><p className="rbe-small">{fileFacts(body,t)} · {t('fileWholeHint')}</p></div>
       {link(body,t('ctaDownload'),'rbe-btn rbe-btn-primary')}
     </div>}
-    {body&&<ScreenPdfAction key={book.revision+':'+profileId} book={book} profileId={profileId} original={body}/>}
+    {body&&<ScreenPdfAction key={`screen:${book.revision}:${profileId}`} book={book} profileId={profileId} original={body}/>}
     {(cover||stickers.length>0)&&<div className="rbe-dl-row">
       {cover&&<div className="rbe-dl-card">
         <div className="rbe-dl-thumb rbe-dl-thumb-sm">{coverUri&&<img src={coverUri} alt="" loading="lazy" decoding="async"/>}</div>
@@ -81,7 +81,7 @@ export default function EditionDownloads({book,profileId,details,coverUri,versio
         <div className="rbe-dl-acts">{stickers.map(file=>link(file,t(file.variant==='no-background'?'noBackground':'color'),'rbe-btn rbe-btn-secondary rbe-btn-sm',false))}</div>
       </div>}
     </div>}
-    {stickers.length>0&&<SelectedStickerAction key={book.revision+':'+profileId} book={book} profileId={profileId}/>}
+    {stickers.length>0&&<SelectedStickerAction key={`stickers:${book.revision}:${profileId}`} book={book} profileId={profileId}/>}
     {groups.length>0&&<section className="rbe-dl-print" id={printSectionId} tabIndex={-1} aria-labelledby={`${id}-print-title`}>
       <h3 id={`${id}-print-title`}>{t('printFiles')}</h3>
       <p className="rbe-small">{t('printNotCertified')}</p>

@@ -83,6 +83,21 @@ describe('StickySearchBar Component', () => {
     Platform.select = originalPlatformSelect;
   });
 
+  it('keeps the filter and clear targets reachable at 320 dp (#4455)', async () => {
+    (global as any).__mockResponsive = { width: 320, isSmallPhone: true, isPhone: false, isLargePhone: false };
+    await renderWithProviders(
+      <StickySearchBar search="Краков" onSearchChange={mockOnSearchChange} onFiltersPress={mockOnFiltersPress}
+        isRecommendationsVisible={false} hasActiveFilters={false} />
+    );
+    const size = Platform.OS === 'android' ? 48 : 44;
+    const clear = screen.getByLabelText('Очистить поиск');
+    expect(clear).toHaveStyle({ width: size, height: size });
+    expect(clear.parent).toHaveStyle({ height: size, paddingVertical: 0 });
+    expect(screen.getByTestId('filters-button')).toHaveStyle({ width: size, height: size });
+    await fireEvent.press(clear);
+    expect(mockOnSearchChange).toHaveBeenCalledWith('');
+  });
+
   it('renders search input and desktop actions', async () => {
     (global as any).__mockResponsive.width = 1536;
     Object.defineProperty(Platform, 'OS', { value: 'web', configurable: true });

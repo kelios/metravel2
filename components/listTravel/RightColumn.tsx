@@ -701,8 +701,7 @@ const RightColumn: React.FC<RightColumnProps> = (
     const listContent = useMemo(() => {
       // Web also uses FlashList to virtualize the grid and avoid unbounded DOM
       // growth across paginated pages. FlashList's internal ScrollView is the
-      // single scroll container on web, so infinite scroll is driven through its
-      // onScroll prop (webScrollHandler) — the same trigger used before — while
+      // single scroll container on web. Web uses onScroll for pagination,
       // native relies on onEndReached.
       return (
         <FlashList
@@ -712,6 +711,7 @@ const RightColumn: React.FC<RightColumnProps> = (
           extraData={flashListExtraData}
           keyExtractor={(_, index) => `row-${(isMobile ? 1 : gridColumns) || 1}-${index}`}
           ListHeaderComponent={ListHeader}
+          keyboardShouldPersistTaps={isWeb ? undefined : 'handled'}
           ListEmptyComponent={listStatus}
           ListFooterComponent={hasLoadedResults ? listFooter : restingFooter}
           ItemSeparatorComponent={RowSeparator}

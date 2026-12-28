@@ -1,6 +1,7 @@
 import {
   applyListDensity,
   getCatalogCardMediaLoading,
+  getListTravelViewportState,
   hasListTravelLeftCleanCatalog,
   resolveListTravelRawWidth,
   shouldSidebarIncludeSort,
@@ -177,6 +178,19 @@ describe('resolveListTravelRawWidth (#2759)', () => {
     expect(resolveListTravelRawWidth(1280, 1440)).toBe(1280)
     expect(resolveListTravelRawWidth(0, undefined)).toBe(0)
     expect(resolveListTravelRawWidth(0, 0)).toBe(0)
+  })
+
+  it.each(['android', 'ios'])('keeps filters in the overlay below 360 on %s', (os) => {
+    setOS(os)
+    const flags = { isDesktopSize: false, isPhone: false, isLargePhone: false, isPortrait: true, isTabletSize: false }
+    for (const rawWidth of [320, 359]) {
+      expect(getListTravelViewportState({ ...flags, rawWidth })).toMatchObject({
+        isMobileDevice: true, usesOverlaySidebar: true, gridColumns: 1,
+      })
+    }
+    const tablet = { ...flags, rawWidth: 1024, isTabletSize: true }
+    expect(getListTravelViewportState(tablet).usesOverlaySidebar).toBe(true)
+    expect(getListTravelViewportState({ ...tablet, isPortrait: false }).usesOverlaySidebar).toBe(false)
   })
 
   it('ignores the parent width on native', () => {

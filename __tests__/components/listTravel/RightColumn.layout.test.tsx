@@ -207,6 +207,7 @@ describe('RightColumn layout invariants', () => {
 
     await view.rerender(<RightColumn {...props} travels={travels} total={travels.length} showEmptyState={false} />);
     const loadedFlash = mockFlashListProps.mock.calls.at(-1)?.[0];
+    expect(loadedFlash.keyboardShouldPersistTaps).toBe('handled');
     const loadedFooter = await render(loadedFlash.ListFooterComponent);
     const hub = loadedFooter.getByTestId('catalog-hub');
     const banner = loadedFooter.getByTestId('contribution-footer');

@@ -1,5 +1,7 @@
 # Картинки для klodzko-two-tails
 
+Общие правила: `docs/ICON_ART_PROMPTS.md` (illustration preset, обложка квеста).
+
 Общее: акварель и гуашь с тонкой линией, 3:2, без надписей, букв и цифр. Силезский город на холме, песчаник, охра, серо-синее небо, один тёплый свет.
 Важное не ставить в нижние 10%, запас под кадр 16:9 и медленный наплыв 1,15.
 Арношт взрослый: за шестьдесят, худощавый, гладко выбрит, седые волосы, тёмный дорожный плащ поверх светлой одежды. Мальчик: лет десяти, русые кудри, серая школьная накидка. Портретного сходства не требовать.
@@ -27,23 +29,31 @@
 
 ### klodzko-two-tails-cover
 
+```text
 Watercolour and gouache with a fine ink line, sandstone ochre and grey-blue, one warm light, 3:2. Bohemian and Silesian lands, summer 1364, early misty morning. A small quiet procession of six people in plain dark cloaks walks with one covered horse-drawn wagon along a road towards a small walled hill town. The wagon is fully covered with dark cloth; a bishop's crozier rests on top of the cloth, nothing else is visible. Far behind on the horizon, faint towers of a great city. Ahead, above the small town, an unfinished medieval stone church with wooden scaffolding and one warmly lit window. Mood of a calm riddle: why here.
 Do not show: a coffin, bones, a statue of Mary, a frightened boy, a choir; lions, clocks, stars, an orb, a shield, a book, coats of arms, an oval with rays. No text, letters, digits, logos or watermarks. Nothing important in the lowest 10%; safe for a centred 16:9 crop with a slow 1.15x zoom.
+```
 
 ### klodzko-two-tails-scene-kneeling
 
+```text
 Watercolour and gouache with a fine ink line, sandstone ochre and grey-blue, one warm light, 3:2. A 14th-century painter's workshop in Prague, tall window. A slim elderly clean-shaven archbishop with grey hair kneels on a cushion as a model, hands together, thoughtful. His mitre and crozier lie on the floor beside him. The painter works behind a large wooden panel seen only from the back, so the picture stays hidden. An apprentice grinds pigment.
 Do not show: the painted image, a statue of Mary, a boy; lions, clocks, stars, an orb, a shield, a book, coats of arms, an oval with rays. No text, letters, digits, logos or watermarks. Nothing important in the lowest 10%; safe for a centred 16:9 crop with a slow 1.15x zoom.
+```
 
 ### klodzko-two-tails-scene-letter
 
+```text
 Watercolour and gouache with a fine ink line, sandstone ochre and grey-blue, one warm candle, 3:2. Winter evening in a castle room above a river, about 1363. The same slim elderly archbishop in a dark cloak writes with a quill on a single loose sheet and shields it with his palm; sealing wax lies nearby. The candle throws his shadow on the wall, and the shadow has the outline of a small curly-haired boy. Quiet, warm, a secret about to be told.
 Do not show: readable writing, a book, a statue of Mary, an altar, a choir; lions, clocks, stars, an orb, a shield, coats of arms, an oval with rays. No text, letters, digits, logos or watermarks. Nothing important in the lowest 10%; safe for a centred 16:9 crop with a slow 1.15x zoom.
+```
 
 ### klodzko-two-tails-finale (опорный кадр)
 
+```text
 Watercolour and gouache with a fine ink line, sandstone ochre and grey-blue, warm candlelight, 3:2. Interior of a small wooden parish church about 1307, evening service. A row of schoolboys in grey capes sings. One curly-haired boy about ten has stopped singing and looks up at the altar. On the altar a painted wooden statue of Mary with the Child: her face is turned away from the boy, only her cheek and veil are visible, while the Child looks at the boy kindly. The boy is startled, hands coming together. Tender, not frightening.
 Do not show: a halo or crown of stars, an orb, a shield, a book, lions, clocks, an oval with rays, glowing rays, graves. No text, letters, digits, logos or watermarks. Nothing important in the lowest 10%.
+```
 
 ## Готовые файлы (27.12.2026)
 

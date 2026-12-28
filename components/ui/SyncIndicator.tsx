@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { Text, StyleSheet, Platform, ActivityIndicator, Pressable, View, type LayoutChangeEvent } from 'react-native';
+import { Text, StyleSheet, Platform, ActivityIndicator, View, type LayoutChangeEvent } from 'react-native';
 import { useRouter } from 'expo-router';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { useNativeScrollNoticeReserve } from '@/components/layout/bottomChromeInset';
 import { useNativeBottomOverlayInset } from '@/components/layout/useNativeBottomOverlayInset';
+import Button from '@/components/ui/Button';
+import ButtonGroup from '@/components/ui/ButtonGroup';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { useThemedColors } from '@/hooks/useTheme';
 import { useNetworkStatus } from '@/hooks/useNetworkStatus';
@@ -156,32 +158,34 @@ function SyncIndicatorBanner({ isConnected, translateY }: {
             : i18nT('offline:offlineBanner')}
         </Text>
         {!isConnected ? (
-          <View pointerEvents="box-none" style={styles.actions}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={i18nT('offline:openSaved')}
-            onPress={() => router.push('/offline')}
-            style={[styles.action, { borderColor: colors.textInverse }]}
-          >
-            <Text
-              style={[styles.actionText, { color: colors.textInverse }]}
-            >
-              {i18nT('offline:openSaved')}
-            </Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={checkLabel}
-            accessibilityState={{ disabled: checking, busy: checking }}
-            disabled={checking}
-            onPress={() => void checkConnection()}
-            style={[styles.action, { borderColor: colors.textInverse }]}
-          >
-            <Text style={[styles.actionText, { color: colors.textInverse }]}>{checkLabel}</Text>
-          </Pressable>
-          </View>
+          <ButtonGroup size="sm" testID="sync-indicator-actions">
+            <Button
+              variant="ghost"
+              label={i18nT('offline:openSaved')}
+              labelStyle={{ color: colors.textInverse }}
+              onPress={() => router.push('/offline')}
+            />
+            <Button
+              variant="primary"
+              label={checkLabel}
+              accessibilityLabel={checkLabel}
+              loading={checking}
+              disabled={checking}
+              onPress={() => void checkConnection()}
+            />
+          </ButtonGroup>
         ) : null}
       </View>
+      {!isConnected && checking ? (
+        <Text
+          testID="sync-indicator-progress"
+          accessible={false}
+          importantForAccessibility="no"
+          style={[styles.feedback, { color: colors.textInverse }]}
+        >
+          {checkLabel}
+        </Text>
+      ) : null}
       {!isConnected && checkResult && checkResult !== 'online' && !checking ? (
         <Text accessibilityRole="alert" style={[styles.feedback, { color: colors.textInverse }]}>
           {i18nT(checkResult === 'offline' ? 'offline:connectionStillOffline' : 'offline:connectionCheckFailed')}
@@ -213,7 +217,6 @@ const styles = StyleSheet.create({
   },
   offlineContent: { flexDirection: 'column', alignItems: 'flex-start' },
   offlineText: { flex: 0 },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, maxWidth: '100%' },
   feedback: { marginTop: 4, fontSize: 13 },
   text: {
     flex: 1,
@@ -222,18 +225,5 @@ const styles = StyleSheet.create({
     lineHeight: 16,
     fontWeight: '500',
     textAlign: 'left',
-  },
-  action: {
-    minHeight: 44,
-    flexShrink: 1,
-    maxWidth: '100%',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderRadius: DESIGN_TOKENS.radii.pill,
-    paddingHorizontal: DESIGN_TOKENS.spacing.sm,
-  },
-  actionText: {
-    fontSize: 12,
-    fontWeight: '700',
   },
 });

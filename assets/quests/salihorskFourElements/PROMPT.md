@@ -1,5 +1,7 @@
 # Картинки для salihorsk-four-elements
 
+Общие правила: `docs/ICON_ART_PROMPTS.md` (illustration preset, обложка квеста).
+
 Общее: акварель и гуашь с тонкой линией, 3:2, без надписей, букв и цифр. Равнина белорусского юга, пшеница, сосны, мягкий розовый и серо-голубой, один тёплый огонь. Важное не ставить в нижние 10%, запас под кадр 16:9.
 Герой в 1928 году: 23 года, худощавый, тёмные зачёсанные волосы, рабочая куртка, сапоги, тетрадь. Портретного сходства не требовать.
 
@@ -21,39 +23,47 @@
 
 ### salihorsk-four-elements-cover
 
+```text
 PROMPT:
 Watercolour and gouache with a fine ink line, 3:2. Flat southern Belarusian plain, muted rose and grey-blue, one warm light.
 
 Early morning over an endless ripe wheat field. In the middle distance stands a simple tall wooden drilling derrick of the first half of the 20th century. Beside it a slim young man seen from behind, in a work jacket and boots, a closed notebook under his arm, looks into the mist. In the mist above the wheat the faint pale outlines of a future town appear like a mirage: plain apartment blocks and pine tops. Quiet wonder and a riddle: what links the derrick and the town must stay unknown.
 
 Do not show: the man's face, water, a glass, a bottle, salt, rock samples, birds, nests, dandelions, roses, insects, knights, shields, moles, bakers, newspapers, wall paintings, mine headframes, waste heaps, factories, soldiers, monuments. No text, letters, digits, logos or watermarks. Nothing important in the lowest 10%; safe for a centred 16:9 crop with a slow 1.15x zoom.
+```
 
 ### salihorsk-four-elements-scene-strange-water
 
+```text
 PROMPT:
 Watercolour and gouache with a fine ink line, 3:2. Muted grey-blue and ochre, one warm light.
 
 Minsk, 1928, a low grassy bank of a small river, wooden houses far behind. A wooden drilling derrick and three drillers in flat caps. A slim dark-haired man of twenty-three in a work jacket holds a glass jar of slightly cloudy water up to the light and frowns, puzzled; the drillers exchange looks. Light humour.
 
 Do not show: salt, a salt cellar, a bottle with a label, rock samples, newspapers, birds, dandelions, insects, wheat field with a town, soldiers, monuments. No text, letters, digits, logos or watermarks. Nothing important in the lowest 10%; safe for a centred 16:9 crop with a slow 1.15x zoom.
+```
 
 ### salihorsk-four-elements-scene-ancient-sea
 
+```text
 PROMPT:
 Watercolour and gouache with a fine ink line, 3:2. Turquoise, sand and hot white light.
 
 More than three hundred million years ago: a shallow warm sea bay cut off by long sand spits. A whitish crystal crust glitters along the edge of the water, a huge sun, trembling hot air, faint vapour rising into the sky. Empty and silent.
 
 Do not show: people, animals, birds, insects, plants, boats, buildings, a town. No text, letters, digits, logos or watermarks. Nothing important in the lowest 10%; safe for a centred 16:9 crop with a slow 1.15x zoom.
+```
 
 ### salihorsk-four-elements-finale
 
+```text
 PROMPT:
 Watercolour and gouache with a fine ink line, 3:2. Warm lamp light against a blue evening window.
 
 A study in the 1970s. An elderly scientist in a plain dark suit, grey hair combed back, sits at a desk by the window and looks with a quiet proud smile at a full glass of clear water glowing in the lamp light. Next to it a small salt cellar and a piece of pale pink layered rock. Outside, the lights of a young town and pine tops.
 
 Do not show: medals, portraits on walls, maps with writing, newspapers, birds, dandelions, mine headframes, waste heaps. No text, letters, digits, logos or watermarks. Nothing important in the lowest 10%; safe for a centred 16:9 crop with a slow 1.15x zoom.
+```
 
 ## Готовые файлы (27.12.2026)
 

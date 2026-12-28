@@ -128,8 +128,7 @@ function LoadedBookDetails({book,summary,description,initialProfileId,initialSto
     target?.focus({preventScroll:true});
   },[hydrated,profileId,requestedProfileId]);
   // Style alternatives preserve the declared country or thematic-series family.
-  const isPlaces=(edition:object)=>((edition as {kind?:string}).kind??'places')==='places';
-  const otherStyles=useMemo(()=>isPlaces(book)?readyBooks.filter(other=>other.id!==book.id&&isPlaces(other)&&editionFamily(other)===editionFamily(book)):[],[book]);
+  const otherStyles=useMemo(()=>book.kind==='places'?readyBooks.filter(other=>other.id!==book.id&&other.kind==='places'&&editionFamily(other)===editionFamily(book)):[],[book]);
   const [preview,setPreview]=useState<false|{stop?:PublishedBook['stops'][number];position?:BookPageLink}>(false);
   const readRef=useRef<HTMLButtonElement>(null);
   const previewOrigin=useRef<HTMLAnchorElement|null>(null);

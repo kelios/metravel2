@@ -355,7 +355,7 @@ export function useTravelDetailsNavigation({
     // Retry with small intervals until DOM/layout is ready.
     const timeouts: Array<ReturnType<typeof setTimeout>> = []
     const href = window.location.href
-    const comments = forceOpenKey === 'comments'
+    const followLayout = forceOpenKey === 'comments' || forceOpenKey === 'map' || forceOpenKey === 'points'
     const ctrl = new AbortController()
     const startedAt = Date.now()
     let parked: { scroller: HTMLElement | null; top: number; goal: number } | null = null
@@ -377,9 +377,9 @@ export function useTravelDetailsNavigation({
     for (let delay = 0; delay <= 750; delay += 150) {
       timeouts.push(setTimeout(() => {
         if (window.location.href !== href) return cancel()
-        if (comments) {
+        if (followLayout) {
           const owner = readScrollNode()
-          const box = owner?.querySelector?.('[data-section-key="comments"]')?.getBoundingClientRect()
+          const box = owner?.querySelector?.(`[data-section-key="${forceOpenKey}"]`)?.getBoundingClientRect()
           const scroller = owner ? findScrollableContainer(owner) : null
           const offset = (scroller?.getBoundingClientRect().top ?? 0) + resolveSectionScrollOffset(scroller)
           if (box && box.width > 0 && box.height > 0) {
@@ -388,13 +388,13 @@ export function useTravelDetailsNavigation({
           }
         }
         scrollTo(forceOpenKey)
-        if (delay === 750 && !comments) cancel()
+        if (delay === 750 && !followLayout) cancel()
       }, delay))
     }
     listenForSectionNavigation(ctrl.signal, onReaderInput, cancel)
-    if (comments) {
+    if (followLayout) {
       timeouts.push(setTimeout(cancel, 6100))
-      // Reuse the already deferred permalink geometry tracker for comments.
+      // Reuse the already deferred permalink geometry tracker for late sections.
       // Initial retries above retain lazy mounting; the tracker only follows late drift.
       void Promise.resolve(loadTravelDetailsDeferred()).then(mod => {
         mod.followArticlePermalink({ key: forceOpenKey, href, focus: false, layoutOnly: true, startedAt,

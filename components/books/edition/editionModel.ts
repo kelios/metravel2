@@ -9,7 +9,7 @@ import type {bookT} from '../bookCopy';
 type T = typeof bookT;
 type CountedEdition = {kind?:'places'|'quests';stopCount:number};
 type FamilyEdition = Pick<ReadyBookSummary,'id'|'country'|'visualStyle'> & {
-  kind?:'places'|'quests';sourceContract?:'thematic-v1';seriesId?:string;volume?:number;theme?:string;
+  kind:'places'|'quests';sourceContract?:'thematic-v1';seriesId?:string;volume?:number;theme?:string;
 };
 
 export const isAlbumProfile=(profileId:string)=>profileId==='album-a5';
@@ -48,7 +48,6 @@ export function versionLine(revision:string,t:T,editionDate:string=editionMeta.e
 }
 
 const styleOf=(book:FamilyEdition)=>book.visualStyle??'watercolor';
-const kindOf=(book:FamilyEdition)=>book.kind??'places';
 /**
  * «Ещё книги» (owner decision 02.11.2026): other styles of the same edition family first,
  * then the other country — its counterpart of the same kind and style before the rest —
@@ -59,7 +58,7 @@ export function moreBooks<B extends FamilyEdition>(current:FamilyEdition,catalog
   const family=editionFamily(current);
   const tier=(book:B)=>{
     if(book.country===current.country)return editionFamily(book)===family?0:3;
-    const counterpart=kindOf(book)===kindOf(current)&&book.sourceContract===current.sourceContract&&styleOf(book)===styleOf(current);
+    const counterpart=book.kind===current.kind&&book.sourceContract===current.sourceContract&&styleOf(book)===styleOf(current);
     return counterpart?1:2;
   };
   const ranked=catalog.filter(book=>book.id!==current.id).map((book,index)=>({book,index,tier:tier(book)}))

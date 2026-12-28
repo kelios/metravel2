@@ -1,6 +1,6 @@
 import React from 'react';
-import { act, fireEvent, render } from '@testing-library/react-native';
-import { Platform, StyleSheet, View } from 'react-native';
+import { act, fireEvent, render, within } from '@testing-library/react-native';
+import { PixelRatio, Platform, StyleSheet, View } from 'react-native';
 import { BottomChromeInsetProvider, asBottomDimension, useScrollBottomPadding, useViewportScreenBottomInset } from '@/components/layout/bottomChromeInset';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { SyncIndicator } from '@/components/ui/SyncIndicator';
@@ -139,22 +139,50 @@ describe('SyncIndicator', () => {
     }
   });
 
+  it('fits both actions in one row on a 320dp phone with default font scale (#4543)', async () => {
+    const scale = jest.spyOn(PixelRatio, 'getFontScale').mockReturnValue(1);
+    try {
+      const ui = await render(<BottomChromeInsetProvider measuredHeight={0}><SyncIndicator /></BottomChromeInsetProvider>);
+      const row = ui.getByTestId('sync-indicator-actions');
+      const rowStyle = StyleSheet.flatten(row.props.style);
+      const banner = StyleSheet.flatten(ui.getByTestId('sync-indicator-banner').props.style);
+      const halfRow = (320 - 2 * banner.paddingHorizontal - rowStyle.gap) / 2;
+      expect(rowStyle.flexDirection).toBe('row');
+      const [saved, action] = within(row).getAllByRole('button');
+      expect(saved.props.accessibilityLabel).toBe('Открыть сохранённое');
+      expect(action.props.accessibilityLabel).toBe('Проверить соединение');
+      for (const button of [saved, action]) {
+        const style = StyleSheet.flatten(button.props.style);
+        expect(style.flexGrow).toBe(1);
+        expect(style.minHeight).toBeGreaterThanOrEqual(44);
+        expect(Math.max(style.minWidth, style.flexBasis)).toBeLessThanOrEqual(halfRow);
+      }
+    } finally {
+      scale.mockRestore();
+    }
+  });
+
   it('offers an accessible one-shot check and refuses duplicate taps while waiting (#4543)', async () => {
     let finish!: (value: 'offline') => void;
     mockRefresh.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
     const ui = await render(<BottomChromeInsetProvider measuredHeight={0}><SyncIndicator /></BottomChromeInsetProvider>);
     const action = ui.getByRole('button', { name: 'Проверить соединение' });
-    expect(StyleSheet.flatten(action.props.style).minHeight).toBe(44);
     await fireEvent.press(action);
     const pending = ui.getByRole('button', { name: 'Проверяется соединение…' });
     expect(pending.props.accessibilityState).toMatchObject({ disabled: true, busy: true });
+    const progress = ui.getByTestId('sync-indicator-progress');
+    expect(progress.props.children).toBe('Проверяется соединение…');
+    expect(progress.props.accessible).toBe(false);
+    await fireEvent.press(ui.getByRole('button', { name: 'Открыть сохранённое' }));
+    expect(mockPush).toHaveBeenCalledWith('/offline');
     await fireEvent.press(pending);
     expect(mockRefresh).toHaveBeenCalledTimes(1);
     await act(async () => { finish('offline'); });
+    expect(ui.queryByTestId('sync-indicator-progress')).toBeNull();
     expect(ui.getByText('Соединение пока не восстановлено.')).toBeTruthy();
     await fireEvent.press(ui.getByRole('button', { name: 'Проверить соединение' }));
     expect(mockRefresh).toHaveBeenCalledTimes(2);
-    expect(mockPush).not.toHaveBeenCalled();
+    expect(mockPush).toHaveBeenCalledTimes(1);
   });
 
   it('does not add native offline chrome on web', async () => {

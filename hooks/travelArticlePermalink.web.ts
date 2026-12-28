@@ -25,7 +25,8 @@ export function followArticlePermalink(request: FollowRequest): () => void {
   }
   signal.addEventListener('abort', stop, { once: true })
   const deadline = startedAt + 6100
-  const follow = layoutOnly || (focus && key === 'comments')
+  // A direct comments link can land before the quick-jump rail pins.
+  const follow = layoutOnly || key === 'comments'
   let focusedSection: HTMLElement | null = null
   let baselinePending = layoutOnly
   let previousScroller: HTMLElement | null = null
@@ -44,7 +45,7 @@ export function followArticlePermalink(request: FollowRequest): () => void {
       previousTop = baseline?.top ?? null
     }
     const article = readScrollNode()
-    const section = layoutOnly ? article?.querySelector<HTMLElement>('[data-section-key="comments"]') : document.getElementById(key)
+    const section = layoutOnly ? article?.querySelector<HTMLElement>(`[data-section-key="${key}"]`) : document.getElementById(key)
     if (!article || !section || !article.contains(section) || (!layoutOnly && section.getAttribute('tabindex') !== '-1')) return
     // Once focus has been handed off, a later focus movement means the reader
     // owns the page again even if no pointer/keyboard event was observed.
@@ -80,14 +81,17 @@ export function followArticlePermalink(request: FollowRequest): () => void {
     const moved = previousGoal === null || previousScroller !== scroller || Math.abs(previousGoal - nextTop) > epsilon
     const previouslyParked = previousScroller === scroller && previousGoal !== null && previousTop !== null &&
       Math.abs(previousGoal - previousTop) <= epsilon
-    if ((layoutOnly || focusedSection) && previouslyParked && previousTop !== null && !aligned &&
+    if ((!focus || focusedSection) && previouslyParked && previousTop !== null && !aligned &&
       Math.abs(currentTop - previousTop) > epsilon) return stop()
     previousScroller = scroller
     previousGoal = nextTop
     // A prior smooth/anchored park may not have landed. The same goal is still
     // ours until actually reached; after it lands the silent-reader guard above
     // wins even if upstream growth changes the goal. No indefinite re-scroll.
-    if (layoutOnly ? !aligned && (moved || !previouslyParked) : Math.abs(delta) > 1 && (!focusedSection || moved)) {
+    const shouldScroll = !focus && follow
+      ? !aligned && (moved || !previouslyParked)
+      : Math.abs(delta) > 1 && (!focusedSection || moved)
+    if (shouldScroll) {
       if (scroller) {
         // Finish the initial smooth transaction with an actual browser instant
         // scroll. RN Web's own scrollTo uses y/animated; use its fallback only

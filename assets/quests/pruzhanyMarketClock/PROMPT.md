@@ -1,5 +1,7 @@
 # Картинки для pruzhany-market-clock (27.12.2026)
 
+Общие правила: `docs/ICON_ART_PROMPTS.md` (illustration preset, обложка квеста).
+
 Готовы `art/cover.png`, `art/scene-bridge.png`, `art/scene-seal.png`, их замысел не меняется. Финал: живая сцена, `scene.json` рядом с этим файлом. Размер 1536×1024 (3:2), без текста.
 
 Общее: акварель и гуашь с тонкой чернильной линией. Полесский городок у реки, конец XVI века: деревянные дома, соломенные и дранковые крыши, ярмарочные возы. Холодный серо-голубой воздух и тёплый медовый свет. Главный объект слева или по центру, правый верх — спокойное небо.
@@ -22,23 +24,31 @@ No text, letters, digits, signs, logos or watermarks. Main subject on the left o
 
 ### pruzhany-market-clock-cover
 
+```text
 Watercolour and gouache with fine ink lines. Polesia, a small wooden river town, late sixteenth century, dusk before a market day, cold blue-grey air and warm honey light in a few windows. A simple wooden bridge over a narrow dark river on the left and in the centre. Under it a long winding gleam on the water looks like an enormous crowned blue serpent, and it stays unclear whether it is an animal or a reflection. On the bridge stands one small figure of a queen in a dark travelling cloak, seen from behind, looking down. Loaded market carts wait far away. Mystery, no horror.
 Do not show: any child, an open serpent mouth, arcades with arches, stone boulders with carving, a balcony on columns, church niches with statues, a stove with a face, a tower with a round window, a stone idol, wave ornaments on the bridge.
+```
 
 ### pruzhany-market-clock-scene-bridge
 
+```text
 Same technique, palette and period as the cover. A sagging old wooden bridge, one plank broken, two horses have stopped in front of it. A queen in a dark travelling cloak and Italian headdress stands on the bank and holds one palm above the river, angry and grieving. The water shrinks away from the bank into a thin ribbon. Only one curve of a blue scaly back shows under the surface. Servants stand still behind her.
 Do not show: any child, drowning, blood, a carriage falling, an open serpent mouth, a couple on the bridge, wave ornaments.
+```
 
 ### pruzhany-market-clock-scene-seal
 
+```text
 Same technique and palette. A quiet chamber with one window, year 1588. Queen Anna Jagiellon, a dignified woman of sixty-four, black widow's dress, white cap and veil, presses a seal into warm wax on a parchment. Her palm covers the design completely. Beside her stands a small framed portrait of her mother in an Italian Renaissance dress. Tender, thoughtful mood, soft daylight. The parchment is seen at an angle and carries no readable writing.
 Do not show: a serpent, a child, a coat of arms.
+```
 
 ### pruzhany-market-clock-finale
 
+```text
 Same technique and palette, now a bright morning. A lively market square of a small wooden town, carts, black clay jugs, bread, apples. Above the crowd a pale silver cloth banner shows a winding blue serpent with a golden crown; a cheerful child steps out of its mouth up to the waist with both arms spread wide, clearly being set free. In the crowd on the left the old queen in black with a white cap looks up at the banner and smiles.
 Do not show: fear, blood, teeth, modern buildings, cars, a round tower window, arcades, stone idols.
+```
 
 ## Готовые файлы (27.12.2026)
 
