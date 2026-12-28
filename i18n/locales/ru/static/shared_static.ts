@@ -230,6 +230,8 @@ export const sharedStaticResources = {
   "subscriptionLink.unsubscribeSeoTitle": "Отписка от рассылки | MeTravel",
   "subscriptionLink.unsubscribeSeoDescription": "Отписка от рассылки MeTravel.",
   "safetyNotice.default": "MeTravel не несёт ответственности за личные договорённости и встречи. Будьте осторожны при обмене контактами и личными данными.",
+  "onboarding.replay": "Повторить знакомство",
+  "onboarding.step": "Шаг {{current}} из {{total}}",
   "onboarding.travelBook.body": "Реальные маршруты с фото, заметками и GPS-точками. Сохраняйте поездки и собирайте личную книгу путешествий.",
   "onboarding.quests.body": "Проходите квесты прямо на месте: загадки, точки на карте и истории, которые открываются по мере движения по маршруту.",
   "onboarding.map.body": "Смотрите маршруты и интересные места на карте, находите идеи поблизости и стройте свой следующий выезд.",

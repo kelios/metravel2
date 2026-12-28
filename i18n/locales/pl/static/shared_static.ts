@@ -230,6 +230,8 @@ export const sharedStaticResources = {
   "subscriptionLink.unsubscribeSeoTitle": "Wypisanie z newslettera | MeTravel",
   "subscriptionLink.unsubscribeSeoDescription": "Wypisanie z newslettera MeTravel.",
   "safetyNotice.default": "MeTravel nie ponosi odpowiedzialności za osobiste ustalenia i spotkania. Zachowaj ostrożność podczas udostępniania kontaktów i danych osobowych.",
+  "onboarding.replay": "Powtórz wprowadzenie",
+  "onboarding.step": "Krok {{current}} z {{total}}",
   "onboarding.travelBook.body": "Prawdziwe trasy ze zdjęciami, notatkami i punktami GPS. Zapisuj wycieczki i zbieraj osobistą książkę podróżniczą.",
   "onboarding.quests.body": "Przechodź questy na miejscu: zagadki, punkty na mapie i historie, które otwierają się w miarę poruszania się po trasie.",
   "onboarding.map.body": "Zobacz trasy i ciekawe miejsca na mapie, znajdź pomysły w pobliżu i zaplanuj następną wycieczkę.",

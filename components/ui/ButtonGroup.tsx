@@ -1,5 +1,5 @@
-import React, { Children, Fragment, cloneElement, isValidElement, memo, useEffect, useState } from 'react';
-import { AccessibilityInfo, Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import React, { Children, Fragment, cloneElement, isValidElement, memo, useEffect, useState, useSyncExternalStore } from 'react';
+import { AccessibilityInfo, Dimensions, PixelRatio, Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import Button, { type ButtonProps } from '@/components/ui/Button';
 import IconButton from '@/components/ui/IconButton';
@@ -89,17 +89,31 @@ function collectItems(children: React.ReactNode, keyPrefix = ''): GroupItem[] {
   return items;
 }
 
+// Dynamic Type updates mounted native Text without changing the memoized
+// group's props. Observe only the scale read by buttonGroupItemStyle.
+const defaultFontScale = () => 1;
+const getIosFontScale = () => Platform.OS === 'ios' ? PixelRatio.getFontScale() : defaultFontScale();
+
+function subscribeIosFontScale(notify: () => void) {
+  if (Platform.OS !== 'ios') return () => {};
+  const subscription = Dimensions.addEventListener('change', notify);
+  return () => subscription.remove();
+}
+
 /** iOS «Жирный текст». До ответа системы считаем обычное начертание: первый кадр не ждёт ОС. */
 function useIosBoldText(): boolean {
   const [enabled, setEnabled] = useState(false);
   useEffect(() => {
     if (Platform.OS !== 'ios') return undefined;
     let alive = true;
-    const apply = (value: boolean) => {
+    let receivedEvent = false;
+    const subscription = AccessibilityInfo.addEventListener?.('boldTextChanged', (value: boolean) => {
+      receivedEvent = true;
       if (alive) setEnabled(value);
-    };
-    AccessibilityInfo.isBoldTextEnabled?.().then((value) => apply(!!value)).catch(() => undefined);
-    const subscription = AccessibilityInfo.addEventListener?.('boldTextChanged', (value: boolean) => apply(!!value));
+    });
+    AccessibilityInfo.isBoldTextEnabled?.().then((value) => {
+      if (alive && !receivedEvent) setEnabled(value);
+    }).catch(() => undefined);
     return () => {
       alive = false;
       subscription?.remove?.();
@@ -109,6 +123,7 @@ function useIosBoldText(): boolean {
 }
 
 function ButtonGroup({ children, fill = true, align = 'start', size = 'sm', style, testID }: ButtonGroupProps) {
+  useSyncExternalStore(subscribeIosFontScale, getIosFontScale, defaultFontScale);
   const boldText = useIosBoldText();
   const items = collectItems(children);
   if (items.length === 0) return null;

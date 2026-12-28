@@ -5,13 +5,18 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
+  AccessibilityInfo,
   BackHandler,
   Platform,
+  ScrollView,
+  type ScrollViewInstance,
   StyleSheet,
   Text,
   View,
   useWindowDimensions,
 } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { create } from 'zustand'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import Feather from '@expo/vector-icons/Feather'
 
@@ -21,7 +26,7 @@ import { DESIGN_TOKENS } from '@/constants/designSystem'
 import { useThemedColors } from '@/hooks/useTheme'
 import { hapticImpact } from '@/utils/haptics'
 import { translate as i18nT } from '@/i18n'
-
+import { useTranslation } from '@/i18n/LocaleProvider'
 
 const ONBOARDING_STORAGE_KEY = 'metravel.onboarding.v1'
 
@@ -49,11 +54,62 @@ const SLIDES: Slide[] = [
   },
 ]
 
+// The help route and the native overlay are siblings. Publish only a command,
+// never a queued request or persisted state, while the root can accept it.
+const useReplayCommand = create<{ open: (() => void) | null }>(() => ({ open: null }))
+
+export function ReplayOnboardingButton() {
+  const { t } = useTranslation()
+  const open = useReplayCommand(state => state.open)
+  if (!open) return null
+  return (
+    <Button
+      testID="native-onboarding-replay"
+      label={t('sharedStatic:onboarding.replay')}
+      variant="secondary"
+      onPress={open}
+    />
+  )
+}
+
 export default function OnboardingScreen() {
+  const [mode, setMode] = useState<'checking' | 'hidden' | 'first' | 'replay'>('checking')
+
+  useEffect(() => {
+    let cancelled = false
+    void (async () => {
+      try {
+        const seen = await AsyncStorage.getItem(ONBOARDING_STORAGE_KEY)
+        if (!cancelled) setMode(seen == null ? 'first' : 'hidden')
+      } catch {
+        if (!cancelled) setMode('hidden')
+      }
+    })()
+    return () => { cancelled = true }
+  }, [])
+
+  useLayoutEffect(() => {
+    if (mode !== 'hidden') return
+    const open = () => {
+      if (useReplayCommand.getState().open === open) setMode('replay')
+    }
+    useReplayCommand.setState({ open })
+    return () => {
+      if (useReplayCommand.getState().open === open) useReplayCommand.setState({ open: null })
+    }
+  }, [mode])
+
+  const close = useCallback(() => setMode('hidden'), [])
+  if (mode === 'checking' || mode === 'hidden') return null
+  return <OnboardingSession replay={mode === 'replay'} close={close} />
+}
+
+function OnboardingSession({ replay, close }: { replay: boolean; close: () => void }) {
   const colors = useThemedColors()
-  const { width } = useWindowDimensions()
-  const [checked, setChecked] = useState(false)
-  const [visible, setVisible] = useState(false)
+  const { t } = useTranslation()
+  const { width, height } = useWindowDimensions()
+  const insets = useSafeAreaInsets()
+  const scroll = useRef<ScrollViewInstance>(null)
   const [slideState, setSlideState] = useState({ index: 0 })
   const { index } = slideState
   const [dismissing, setDismissing] = useState(false)
@@ -63,39 +119,26 @@ export default function OnboardingScreen() {
 
   // Only an actually committed visible overlay owns its local transition.
   useLayoutEffect(() => {
-    activeRef.current = checked && visible
+    activeRef.current = true
     return () => { activeRef.current = false }
-  }, [checked, visible])
-
-  useEffect(() => {
-    let cancelled = false
-    void (async () => {
-      try {
-        const seen = await AsyncStorage.getItem(ONBOARDING_STORAGE_KEY)
-        if (!cancelled) setVisible(seen == null)
-      } catch {
-        // Storage unavailable → don't block the app, just skip onboarding.
-        if (!cancelled) setVisible(false)
-      } finally {
-        if (!cancelled) setChecked(true)
-      }
-    })()
-    return () => {
-      cancelled = true
-    }
   }, [])
 
   const dismiss = useCallback(async () => {
     if (!activeRef.current || dismissPendingRef.current) return
     dismissPendingRef.current = true
+    if (replay) {
+      activeRef.current = false
+      close()
+      return
+    }
     setDismissing(true)
     try { await AsyncStorage.setItem(ONBOARDING_STORAGE_KEY, '1') } catch {
       // Storage unavailable → still allow explicit completion, as before.
     }
     if (!activeRef.current) return
     activeRef.current = false
-    setVisible(false)
-  }, [])
+    close()
+  }, [close, replay])
 
   const onSkip = useCallback(() => {
     if (!activeRef.current || dismissPendingRef.current || slideRef.current !== slideState || index >= SLIDES.length - 1) return
@@ -116,52 +159,88 @@ export default function OnboardingScreen() {
   }, [dismiss, index, slideState])
 
   // Android Back and iOS accessibility escape are local to the onboarding.
-  // At slide one they consume the action without marking seen or navigating;
-  // only the explicit Skip/Start buttons persist completion.
+  // At slide one only replay can exit. First-run completion is explicit.
   const previous = useCallback((): boolean => {
     if (!activeRef.current) return false
-    if (dismissPendingRef.current || slideRef.current.index === 0) return true
+    if (dismissPendingRef.current) return true
+    if (slideRef.current.index === 0) {
+      if (replay) void dismiss()
+      return true
+    }
     const next = { index: slideRef.current.index - 1 }
     slideRef.current = next
     setSlideState(next)
     hapticImpact('light')
     return true
-  }, [])
+  }, [dismiss, replay])
 
   const onPrevious = useCallback(() => {
     if (slideRef.current === slideState) previous()
   }, [slideState, previous])
 
   useLayoutEffect(() => {
-    if (Platform.OS !== 'android' || !checked || !visible) return undefined
+    if (Platform.OS !== 'android') return undefined
     const subscription = BackHandler.addEventListener('hardwareBackPress', previous)
     return () => subscription.remove()
-  }, [checked, visible, previous])
+  }, [previous])
 
-  if (!checked || !visible) return null
+  const step = t('sharedStatic:onboarding.step', { current: index + 1, total: SLIDES.length })
+  const lastIndex = useRef(index)
+  useLayoutEffect(() => {
+    if (lastIndex.current === index) return
+    lastIndex.current = index
+    scroll.current?.scrollTo({ y: 0, animated: false })
+    AccessibilityInfo.announceForAccessibility(step)
+  }, [index, step])
 
   const isLast = index === SLIDES.length - 1
   const slide = SLIDES[index]
   const styles = createStyles(colors)
-  const cardMaxWidth = Math.min(width - DESIGN_TOKENS.spacing.lg * 2, 420)
+  const margin = DESIGN_TOKENS.spacing.xs
+  const padding = {
+    paddingTop: insets.top + margin,
+    paddingBottom: insets.bottom + margin,
+    paddingLeft: insets.left + margin,
+    paddingRight: insets.right + margin,
+  }
+  const bounds = {
+    maxWidth: Math.max(0, Math.min(420, width - padding.paddingLeft - padding.paddingRight)),
+    maxHeight: Math.max(0, height - padding.paddingTop - padding.paddingBottom),
+  }
 
   return (
-    <View style={styles.overlay} pointerEvents="auto" onAccessibilityEscape={() => { previous() }} testID="native-onboarding-overlay">
-      <View style={[styles.card, { maxWidth: cardMaxWidth }]}>
-        <View style={styles.iconBadge}>
-          <Feather name={slide.icon} size={36} color={colors.primaryDark} />
+    <View
+      style={[styles.overlay, padding]}
+      pointerEvents="auto"
+      accessibilityViewIsModal
+      onAccessibilityEscape={() => { previous() }}
+      testID="native-onboarding-overlay"
+    >
+      <ScrollView
+        ref={scroll}
+        testID="native-onboarding-scroll"
+        style={[styles.card, bounds]}
+        contentContainerStyle={styles.content}
+        contentInsetAdjustmentBehavior="never"
+      >
+        <View style={styles.iconBadge} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <Feather name={slide.icon} size={36} color={colors.primaryDark} allowFontScaling={false} />
         </View>
 
-        <Text style={styles.title}>{slide.title}</Text>
+        <Text style={styles.title} accessibilityRole="header">{slide.title}</Text>
         <Text style={styles.body}>{slide.body}</Text>
 
-        <View style={styles.dots}>
-          {SLIDES.map((s, i) => (
-            <View
-              key={s.title}
-              style={[styles.dot, i === index && styles.dotActive]}
-            />
-          ))}
+        <View accessible accessibilityRole="text" accessibilityLabel={step}>
+          <View
+            testID="native-onboarding-dots"
+            style={styles.dots}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          >
+            {SLIDES.map((item, i) => (
+              <View key={item.icon} style={[styles.dot, i === index && styles.dotActive]} />
+            ))}
+          </View>
         </View>
 
         <ButtonGroup align="center">
@@ -171,7 +250,7 @@ export default function OnboardingScreen() {
               onPress={onPrevious}
               variant="ghost"
               iconOnly
-              icon={<Feather name="arrow-left" size={18} color={colors.text} />}
+              icon={<Feather name="arrow-left" allowFontScaling={false} size={18} color={colors.text} />}
               disabled={dismissing}
               testID="native-onboarding-previous"
             />
@@ -192,11 +271,9 @@ export default function OnboardingScreen() {
             disabled={dismissing}
             testID="native-onboarding-next"
             variant="primary"
-            icon={<Feather name={isLast ? 'check' : 'arrow-right'} size={18} color={colors.textOnPrimary} />}
-            iconPosition="right"
           />
         </ButtonGroup>
-      </View>
+      </ScrollView>
     </View>
   )
 }
@@ -209,18 +286,22 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) =>
       elevation: 9998,
       alignItems: 'center',
       justifyContent: 'center',
-      paddingHorizontal: DESIGN_TOKENS.spacing.lg,
       backgroundColor: colors.overlay,
     },
     card: {
       width: '100%',
-      alignItems: 'center',
-      gap: DESIGN_TOKENS.spacing.sm,
-      paddingVertical: DESIGN_TOKENS.spacing.xl,
-      paddingHorizontal: DESIGN_TOKENS.spacing.lg,
+      flexGrow: 0,
+      flexShrink: 1,
+      minHeight: 0,
       borderRadius: DESIGN_TOKENS.radii.xl,
       backgroundColor: colors.surface,
       ...DESIGN_TOKENS.elevation[4],
+    },
+    content: {
+      alignItems: 'center',
+      gap: DESIGN_TOKENS.spacing.sm,
+      paddingVertical: DESIGN_TOKENS.spacing.lg,
+      paddingHorizontal: DESIGN_TOKENS.spacing.sm,
     },
     iconBadge: {
       width: 72,

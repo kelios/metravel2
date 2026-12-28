@@ -230,6 +230,8 @@ export const sharedStaticResources = {
   "subscriptionLink.unsubscribeSeoTitle": "Unsubscribe | MeTravel",
   "subscriptionLink.unsubscribeSeoDescription": "Unsubscribe from the MeTravel newsletter.",
   "safetyNotice.default": "MeTravel is not responsible for personal arrangements and meetings. Be careful when sharing contacts and personal information.",
+  "onboarding.replay": "Replay introduction",
+  "onboarding.step": "Step {{current}} of {{total}}",
   "onboarding.travelBook.body": "Real routes with photos, notes and GPS points. Save trips and collect a personal travel book.",
   "onboarding.quests.body": "Complete quests right on the spot: riddles, points on the map and stories that open up as you move along the route.",
   "onboarding.map.body": "See routes and points of interest on a map, find ideas nearby and plan your next outing.",

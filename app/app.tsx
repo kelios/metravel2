@@ -4,6 +4,7 @@ import { useIsFocused } from 'expo-router'
 import Feather from '@expo/vector-icons/Feather'
 import InstantSEO from '@/components/seo/LazyInstantSEO'
 import CustomHeader from '@/components/layout/CustomHeader'
+import { ReplayOnboardingButton } from '@/components/onboarding/OnboardingScreen'
 import AppStoreButtons from '@/components/appDownload/AppStoreButtons'
 import { Heading, Body, Caption, Eyebrow } from '@/components/ui/Typography'
 import LinkPressable from '@/components/ui/LinkPressable'
@@ -129,6 +130,7 @@ function AppDownloadScreen() {
         <View style={styles.section}>
           <Heading level={2} align="center" color={colors.text}>
             {i18nT('shared:app.app.chto_vnutri_89e8167a')}</Heading>
+          <ReplayOnboardingButton />
           <View style={styles.featureGrid}>
             {FEATURES.map((f) => (
               <View
