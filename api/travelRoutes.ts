@@ -7,6 +7,7 @@ import {
   routeFileRecord,
   type MaybePaginated,
 } from '@/api/routeFileMetadata';
+import type { DownloadResponse } from '@/api/clientTypes';
 import type {
   ParsedRoutePoint,
   ParsedRoutePreview,
@@ -136,19 +137,15 @@ export const deleteTravelRouteFile = async (
 export const downloadTravelRouteFileBlob = async (
   travelId: string | number,
   routeId: string | number,
-): Promise<{ text: string; contentType?: string; filename?: string }> => {
+): Promise<DownloadResponse & { text: string }> => {
   const response = await readThroughAuthVerification(() => apiClient.download(
     `/travels/${encodeURIComponent(String(travelId))}/routes/${encodeURIComponent(String(routeId))}/download/`,
     { method: 'GET' },
     LONG_TIMEOUT,
   ));
 
-  const text = await response.blob.text();
-  return {
-    text,
-    contentType: response.contentType,
-    filename: response.filename,
-  };
+  // Previews need text, but saving an original must preserve its encoding and BOM.
+  return { ...response, text: await response.blob.text() };
 };
 
 export const buildTravelRouteDownloadPath = (

@@ -15,6 +15,7 @@ jest.mock('@/api/travelRoutes', () => ({
 jest.mock('@/api/plannedTripRoutes', () => ({
   downloadPlannedTripRouteFileBlob: jest.fn(),
 }))
+jest.mock('@/api/client', () => ({ apiClient: { download: jest.fn() } }))
 jest.mock('@/utils/downloadUrlOnWeb', () => ({
   downloadBlobOnWeb: jest.fn(),
 }))
@@ -82,6 +83,33 @@ describe('downloadTravelRouteFile (Android-bug 96 regression)', () => {
     )
     expect(downloadBlobOnWeb).not.toHaveBeenCalled()
     expect(started).toBe(true)
+  })
+
+  it.each(['web', 'android', 'ios'])('%s: preserves the original through the travel API adapter', async os => {
+    ;(Platform as { OS: string }).OS = os
+    const routes = jest.requireActual<typeof import('@/api/travelRoutes')>('@/api/travelRoutes')
+    const { apiClient } = jest.requireMock('@/api/client')
+    const bytes = new Uint8Array([0xef, 0xbb, 0xbf, 0x3c, 0x67, 0x70, 0x78, 0x2f, 0x3e])
+    const blob = Object.assign(new Blob([bytes]), { text: async () => '<gpx/>' })
+    apiClient.download.mockResolvedValueOnce({
+      blob, bytes: os === 'web' ? undefined : bytes.buffer, filename: 'Łódź.gpx',
+    })
+    downloadTravelRouteFileBlob.mockImplementationOnce(routes.downloadTravelRouteFileBlob)
+    downloadBlobOnWeb.mockReturnValue(true)
+    Sharing.isAvailableAsync.mockResolvedValue(true)
+
+    await expect(downloadTravelRouteFile(123, file)).resolves.toBe(true)
+    expect(apiClient.download).toHaveBeenCalledTimes(1)
+    await expect(downloadTravelRouteFileBlob.mock.results[0].value).resolves.toMatchObject({ text: '<gpx/>' })
+    if (os === 'web') {
+      expect(downloadBlobOnWeb.mock.calls[0][0]).toBe(blob)
+      expect(downloadBlobOnWeb.mock.calls[0][1]).toBe('Łódź.gpx')
+    } else {
+      const uri = Sharing.shareAsync.mock.calls[0][0]
+      expect(FileSystem.writeAsStringAsync).toHaveBeenCalledWith(
+        uri, btoa(String.fromCharCode(...bytes)), { encoding: 'base64' },
+      )
+    }
   })
 
   it('android: returns false when Sharing is unavailable', async () => {

@@ -4,14 +4,7 @@ import { Platform } from 'react-native'
 import { METRICS } from '@/constants/layout'
 import type { TravelRouteFile } from '@/types/travelRoutes'
 import type { Travel } from '@/types/types'
-import { downloadTravelRouteFileBlob } from '@/api/travelRoutes'
-import { downloadBlobOnWeb } from '@/utils/downloadUrlOnWeb'
-import {
-  isShareAvailable,
-  resolveCacheDirectory,
-  shareAsync,
-  writeAsStringAsync,
-} from '@/utils/fileTransfer'
+import { downloadTravelRouteFile } from '@/utils/travelRouteDownload'
 import { useTravelDetailsMapSectionHintsModel } from './useTravelDetailsMapSectionHintsModel'
 import { translate as i18nT } from '@/i18n'
 import { showToast } from '@/utils/toast'
@@ -127,45 +120,12 @@ export function useTravelDetailsMapSectionModel({
 
     setDownloadingRouteId(file.id)
     try {
-      const ext = String(file.ext ?? '').replace(/^\./, '') || 'gpx'
-      const filename = file.original_name || `route-${file.id}.${ext}`
-
-      if (Platform.OS === 'web' && typeof window !== 'undefined') {
-        const response = await downloadTravelRouteFileBlob(travel.id, file.id)
-        const blob = new Blob([response.text], {
-          type: response.contentType || 'application/octet-stream',
-        })
-        const started = downloadBlobOnWeb(blob, response.filename || filename)
-        if (!started) {
-          notifyDownloadUnavailable()
-        }
-        return
-      }
-
-      const response = await downloadTravelRouteFileBlob(travel.id, file.id)
-
-      const cacheDir = resolveCacheDirectory(true)
-
-      if (!cacheDir) {
-        notifyDownloadUnavailable()
-        return
-      }
-
-      const uri = `${cacheDir}${response.filename || filename}`
-      await writeAsStringAsync(uri, response.text)
-
-      if (await isShareAvailable()) {
-        await shareAsync(uri, {
-          mimeType: response.contentType || 'application/octet-stream',
-          dialogTitle: i18nT('travel:components.travel.details.hooks.useTravelDetailsMapSectionModel.sohranit_fayl_marshruta_cdda8b31'),
-        })
-      } else {
-        notifyDownloadUnavailable()
-      }
+      const started = await downloadTravelRouteFile(travel.id, file)
+      if (!started) notifyDownloadUnavailable()
     } catch {
       notifyDownloadUnavailable()
     } finally {
-      setDownloadingRouteId(null)
+      setDownloadingRouteId((current) => current === file.id ? null : current)
     }
   }, [downloadingRouteId, notifyDownloadUnavailable, travel?.id])
 
