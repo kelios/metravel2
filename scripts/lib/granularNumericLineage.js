@@ -288,7 +288,11 @@ function verifyNumericLineage({root,canonicalRoot,current,receipt,roots}) {
     }
     const recovery = require('./reviewedNumericUnpublishedAssignments')
     const recovery795d = require('./reviewedNumericUnpublished795d')
-    if (recovery795d.isRecoverySegment(skipped)) {
+    const recovery809d = require('./reviewedNumericUnpublished809d')
+    if (recovery809d.isRecoverySegment(skipped)) {
+      recovery809d.verifyReviewedUnpublished809d({root,canonicalRoot,history:skipped,currentBinding,
+        previousSha,currentSha:history[currentIndex]})
+    } else if (recovery795d.isRecoverySegment(skipped)) {
       recovery795d.verifyReviewedUnpublished795d({root,canonicalRoot,history:skipped,currentBinding,
         previousSha,currentSha:history[currentIndex]})
     } else if (recovery.isRecoverySegment(skipped,previousSha)) {

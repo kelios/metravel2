@@ -178,3 +178,9 @@ After the reviewed next binding, the release owner must run the ordinary canonic
 preview pair and all normal publication checks; verify the exact live SHA
 before reporting completion. Missing evidence is a handoff/blocker, not an
 authorization to regenerate or change the lineage algorithm.
+
+### Exact unpublished-assignment recovery after d08e568e6 (2026-12-28)
+
+The sole bound successor `809d67ef14b8ee6f788b426040cfdaf80e574c4e` was pushed with both canonical dry variants green, but dependency-audit subsequently reported two new LOW Expo tooling advisories and prevented its publication. The authenticated 20:04:47 UTC production registry observation under release ownership shows d08 finalized, with no receipt or release path (including dangling entries) for 809d. Its digest is pinned by `config/reviewed-numeric-unpublished-809d.json` and retained privately in `.codex-temp/deploy/unpublished-lineage/`, alongside the exact dry-pair report/manifest evidence. The dry pair is supplemental only: it is not an accepted reference, never receives a synthetic published marker and does not replace the real d08 archive.
+
+The one-off recovery accepts only the direct successor with exactly the reviewed audit-triage and recovery paths, exact retained descriptor and policy history `[successor,809d,d08]`; all other skipped bound assignments still fail closed. Before real publication, recheck the authenticated registry under release ownership, and preserve the original evidence for future canonical readers. Normal canonical OFF/ON budgets, independent review, actual audit, full quality/CI and publication verification remain mandatory. No change to numerical allocator history, growth caps or existing recovery cases.

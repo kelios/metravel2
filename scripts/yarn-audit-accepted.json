@@ -69,6 +69,20 @@
       "severity": "moderate",
       "reviewBy": "2027-03-10",
       "reason": "Та же цепочка, что у GHSA-4x64-245j-54h4: css-what@6 только через CSS-API react-native-svg (SvgCss/SvgXml), который в коде не используется."
+    },
+    {
+      "id": "GHSA-4f24-j528-49r3",
+      "module": "node-forge",
+      "severity": "low",
+      "reviewBy": "2027-01-04",
+      "reason": "Временно для web-релиза: node-forge 1.4.4 только через Expo CLI / @expo/code-signing-certificates, в OFF/ON клиентских графах отсутствует; SSR не разворачивает CLI. Проверка self-signed сертификата относится к локальному Expo dev signing (свой настроенный сертификат и соответствующий приватный ключ; в проекте codeSigningCertificate не задан), iOS CLI читает локальный Keychain. Публичный ввод сертификатов в этом графе отсутствует. Владелец: frontend release/dependencies. Удалить запись при переходе на 1.5.0 с проверенной установкой, audit и числовой линией; до изменения signing или публичного dev-сервера пересмотреть отдельно."
+    },
+    {
+      "id": "GHSA-8vcw-c7rf-mfwq",
+      "module": "node-forge",
+      "severity": "low",
+      "reviewBy": "2027-01-04",
+      "reason": "Временно для web-релиза: node-forge 1.4.4 только через инструменты Expo, в OFF/ON клиентских графах отсутствует; SSR не разворачивает CLI. В обоих установленных потребителях нет вызова pki.verifyCertificateChain; приложение не проверяет X.509 почтовые ограничения этим пакетом. Владелец: frontend release/dependencies. Удалить запись при переходе на 1.5.0 с проверенной установкой, audit и числовой линией; до появления нового потребителя или изменения signing пересмотреть отдельно."
     }
   ]
 }
