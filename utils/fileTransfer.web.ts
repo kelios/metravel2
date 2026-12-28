@@ -26,7 +26,7 @@ export async function createDirectoryAsync(_uri: string): Promise<void> {
   unsupportedOnWeb();
 }
 
-export async function inspectCacheEntry(_uri: string): Promise<{ exists: boolean; isDirectory: boolean; modifiedMs: number | null }> {
+export async function inspectCacheEntry(_uri: string): Promise<{ exists: boolean; isDirectory: boolean; size?: number; modifiedMs: number | null }> {
   return unsupportedOnWeb();
 }
 

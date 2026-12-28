@@ -1,5 +1,6 @@
 import {
   parseRouteFileGeometry,
+  summarizeRouteAttachment,
   parseRouteFileMetadata,
   parseRouteFilePreviews,
 } from '@/utils/routeFileParser';
@@ -65,5 +66,24 @@ describe('routeFileParser import metadata', () => {
     ['unsafe declaration', UNSAFE_GPX, 'gpx', 'damaged'],
   ])('rejects %s', (_label, text, extension, reason) => {
     expect(parseRouteFileMetadata(text, extension)).toEqual({ ok: false, reason });
+  });
+});
+
+describe('local attachment summary', () => {
+  it('counts valid unnamed placemarks and never connects points into a track', () => {
+    const kml = '<kml><Placemark><Point><coordinates>27,52</coordinates></Point></Placemark>' +
+      '<Placemark><Point><coordinates>28,53</coordinates></Point></Placemark></kml>';
+    expect(summarizeRouteAttachment(kml, 'kml')).toEqual({format: 'kml', points: 2, segments: 0, distanceKm: 0});
+    expect(summarizeRouteAttachment(kml, 'gpx')).toBeNull();
+  });
+
+  it('keeps the gap between GPX segments out of the distance and rejects damaged input', () => {
+    const xml = '<gpx><trk><trkseg><trkpt lat="0" lon="0"/><trkpt lat="0" lon="0.01"/></trkseg>' +
+      '<trkseg><trkpt lat="40" lon="1"/><trkpt lat="40.01" lon="1"/></trkseg></trk></gpx>';
+    const result = summarizeRouteAttachment(xml, 'gpx');
+    expect(result).toMatchObject({format: 'gpx', points: 4, segments: 2});
+    expect(result?.distanceKm).toBeCloseTo(2.22, 1);
+    expect(summarizeRouteAttachment(MALFORMED_GPX, 'gpx')).toBeNull();
+    expect(summarizeRouteAttachment(UNSAFE_GPX, 'gpx')).toBeNull();
   });
 });

@@ -23,9 +23,9 @@ export async function createDirectoryAsync(uri: string): Promise<void> {
   await FileSystem.makeDirectoryAsync(uri, { intermediates: false });
 }
 
-export async function inspectCacheEntry(uri: string): Promise<{ exists: boolean; isDirectory: boolean; modifiedMs: number | null }> {
+export async function inspectCacheEntry(uri: string): Promise<{ exists: boolean; isDirectory: boolean; size?: number; modifiedMs: number | null }> {
   const info = await FileSystem.getInfoAsync(uri);
-  return { exists: info.exists, isDirectory: info.exists && info.isDirectory,
+  return { exists: info.exists, size: info.exists ? info.size : undefined, isDirectory: info.exists && info.isDirectory,
     modifiedMs: info.exists && typeof info.modificationTime === 'number' && Number.isFinite(info.modificationTime) ? info.modificationTime * 1000 : null };
 }
 

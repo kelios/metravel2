@@ -281,7 +281,18 @@ describe('src/api/client.ts apiClient', () => {
     expect(mockedGetSecureItem).not.toHaveBeenCalled()
   })
 
-  it.each([401, 503])('scoped expected-owner cookie upload sends once and never refreshes/replays HTTP %i', async (status) => {
+  it.each([
+    ['/travels/0/routes/', 'POST'], ['/travels/17/routes/', 'PUT'], ['/travels/17/routes/9/', 'POST'],
+    ['/travels/17/routes/?test', 'POST'], ['/travels/17/routes', 'POST'], ['/travels/x/routes/', 'POST'],
+  ] as const)('rejects unpaired multipart %s %s', async (endpoint, method) => {
+    Platform.OS = 'web' as typeof Platform.OS;
+    await expect(apiClient.uploadFormData(endpoint, new FormData(), method, 1000, { expectedOwner: '7' }))
+      .rejects.toMatchObject({ name: 'AbortError' });
+    expect(mockedGetSecureItem).not.toHaveBeenCalled();
+  });
+
+  it.each([[401, '/upload'], [503, '/upload'], [503, '/travels/17/routes/']] as const)(
+    'scoped expected-owner cookie upload sends once and never refreshes/replays HTTP %i %s', async (status, endpoint) => {
     Platform.OS = 'web' as typeof Platform.OS;
     const Original = global.XMLHttpRequest;
     const sent: { headers: Record<string, string>; withCredentials: boolean }[] = [];
@@ -296,7 +307,7 @@ describe('src/api/client.ts apiClient', () => {
     (global as unknown as { XMLHttpRequest: unknown }).XMLHttpRequest = ScopedXhr;
     try {
       __setBackendRefreshEndpointForTests(true);
-      await expect(apiClient.uploadFormData('/upload', new FormData(), 'POST', 1000, {
+      await expect(apiClient.uploadFormData(endpoint, new FormData(), 'POST', 1000, {
         retryAuth: true, retryTransient: true, expectedOwner: '7', beforeDispatch: onDispatch,
       })).rejects.toMatchObject({ status });
       expect(sent).toHaveLength(1);

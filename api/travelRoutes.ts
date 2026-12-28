@@ -1,5 +1,5 @@
 import { parseFiniteNumericDto } from '@/utils/finiteNumeric';
-import { apiClient } from '@/api/client';
+import { apiClient, type FormDataUploadOptions } from '@/api/client';
 import { readThroughAuthVerification } from '@/utils/authTransition';
 import {
   extractRouteFileList,
@@ -12,6 +12,7 @@ import type {
   ParsedRoutePreview,
   RouteElevationSample,
   TravelRouteFile,
+  TravelRouteUploadInput,
   TravelRouteServerSummary,
 } from '@/types/travelRoutes';
 
@@ -98,29 +99,49 @@ const extractRouteFiles = (payload: MaybePaginated<unknown>): TravelRouteFile[] 
     .map(normalizeRouteFile)
     .filter((item): item is TravelRouteFile => Boolean(item));
 
-export const listTravelRouteFiles = async (travelId: string | number): Promise<TravelRouteFile[]> => {
+const isAttachmentRecord = (value: unknown) => {
+  const record = routeFileRecord(value);
+  const id = parseFiniteNumericDto(record?.id);
+  const name = record?.original_name ?? record?.originalName;
+  return id !== null && Number.isSafeInteger(id) && id > 0 && typeof name === 'string' && !!name.trim();
+};
+
+export const listTravelRouteFiles = async (
+  travelId: string | number,
+  options?: { requireInventory: true },
+): Promise<TravelRouteFile[]> => {
   const payload = await readThroughAuthVerification(() => apiClient.get<MaybePaginated<unknown>>(
     `/travels/${encodeURIComponent(String(travelId))}/routes/`,
     LONG_TIMEOUT,
   ));
+  // A partial page or malformed response cannot authorize a duplicate-sensitive write.
+  if (options?.requireInventory && (!Array.isArray(payload) || !payload.every(isAttachmentRecord))) {
+    throw new Error();
+  }
   return extractRouteFiles(payload);
 };
 
 export const uploadTravelRouteFile = async (
   travelId: string | number,
-  file: File | { uri: string; name: string; type?: string },
+  file: TravelRouteUploadInput['file'],
+  scope: Required<Pick<FormDataUploadOptions, 'signal' | 'expectedOwner' | 'assertCurrent' | 'beforeDispatch'>> & {
+    onProgress: (fraction: number) => void;
+  },
 ): Promise<TravelRouteFile | null> => {
   const formData = new FormData();
   formData.append('file', file as unknown as Blob);
 
-  const payload = await apiClient.uploadFormData<unknown>(
+  const { onProgress, ...operation } = scope;
+  const payload = await apiClient.uploadFormDataWithProgress<unknown>(
     `/travels/${encodeURIComponent(String(travelId))}/routes/`,
     formData,
+    onProgress,
     'POST',
     LONG_TIMEOUT,
+    { ...operation, retryAuth: false, retryTransient: false },
   );
 
-  return normalizeRouteFile(payload);
+  return isAttachmentRecord(payload) ? normalizeRouteFile(payload) : null;
 };
 
 export const deleteTravelRouteFile = async (

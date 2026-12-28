@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { type ViewInstance, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
-import * as DocumentPicker from 'expo-document-picker';
 
 import Feather from '@expo/vector-icons/Feather';
 import { Button } from '@/ui/paper';
@@ -10,7 +9,6 @@ import {
   deleteTravelRouteFile,
   downloadTravelRouteFileBlob,
   listTravelRouteFiles,
-  uploadTravelRouteFile,
 } from '@/api/travelRoutes';
 import type { ParsedRoutePoint, ParsedRoutePreview, TravelRouteFile } from '@/types/travelRoutes';
 import { downloadTravelRouteFile } from '@/utils/travelRouteDownload';
@@ -18,7 +16,11 @@ import { parseRouteFilePreview } from '@/utils/routeFileParser';
 import { formatFileSize } from '@/utils/fileSize';
 import { translate as i18nT } from '@/i18n'
 import { confirmAction } from '@/utils/confirmAction';
-import { getVerifiedOwnerSession, subscribeVerifiedOwnerSession } from '@/utils/verifiedOwnerSession';
+import { getVerifiedOwnerSession, useVerifiedOwnerSession } from '@/utils/verifiedOwnerSession';
+import { useTranslation } from '@/i18n/LocaleProvider';
+import { useRouteAttachments } from './routeAttachments/useRouteAttachments';
+import RouteAttachmentQueue from './routeAttachments/RouteAttachmentQueue';
+import { MAX_FILES } from './routeAttachments/preview';
 
 
 type Props = {
@@ -31,11 +33,6 @@ type Props = {
 };
 
 const SUPPORTED_EXTENSIONS = new Set(['gpx', 'kml']);
-const noPickerSession = () => null;
-const subscribeNoPickerSession = () => () => {};
-type PickerLease = { session: string; pending: boolean };
-type PickerFeedback = { lease: PickerLease; pending: boolean; failed: boolean };
-
 const resolveFileExt = (file: TravelRouteFile): string => {
   const ext = String(file.ext ?? '').toLowerCase().replace(/^\./, '');
   if (ext) return ext;
@@ -45,29 +42,29 @@ const resolveFileExt = (file: TravelRouteFile): string => {
 
 const isSupportedRoute = (file: TravelRouteFile): boolean => SUPPORTED_EXTENSIONS.has(resolveFileExt(file));
 
-const getRouteFileExt = (fileName: string): string =>
-  String(fileName.split('.').pop() ?? '').toLowerCase();
-
 export default function TravelRouteFilesPanel(props: Props) {
   // Route rows and pending interactions belong to exactly one article. A keyed
   // child clears them during reconciliation, before a new article can be painted.
-  return <ScopedRouteFilesPanel key={props.travelId ? `travel:${props.travelId}` : 'draft'} {...props} />;
+  const verified = useVerifiedOwnerSession();
+  const session = props.allowUpload ? verified : null;
+  return <ScopedRouteFilesPanel key={JSON.stringify([props.travelId, props.allowUpload, session])} {...props} session={session} />;
 }
 
 function ScopedRouteFilesPanel({
   travelId,
+  session,
   allowUpload = false,
   title = i18nT('travel:components.travel.TravelRouteFilesPanel.fayly_marshruta_gpx_kml_0eba46c6'),
   onPreviewPointsChange,
   onPreviewDataChange,
   onRoutesChange,
-}: Props) {
+}: Props & { session: string | null }) {
+  const { t } = useTranslation();
   const colors = useThemedColors();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   const [routes, setRoutes] = useState<TravelRouteFile[]>([]);
   const [isLoading, setIsLoading] = useState(Boolean(travelId));
-  const [isUploading, setIsUploading] = useState(false);
   const [isDraggingRouteFile, setIsDraggingRouteFile] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [listError, setListError] = useState<string | null>(null);
@@ -93,36 +90,11 @@ function ScopedRouteFilesPanel({
   }, [invalidateRequests]);
 
   const canManage = Boolean(allowUpload && travelId);
-  // Only the native chooser needs this extra committed lease. Web list/drop
-  // and the existing file upload contract remain unchanged.
-  const nativePicker = Platform.OS !== 'web';
-  const pickerSession = useSyncExternalStore(
-    nativePicker ? subscribeVerifiedOwnerSession : subscribeNoPickerSession,
-    nativePicker ? getVerifiedOwnerSession : noPickerSession,
-    noPickerSession,
-  );
-  const activePickerRef = useRef<PickerLease | null>(null);
-  const [pickerLease, setPickerLease] = useState<PickerLease | null>(null);
-  const [pickerFeedback, setPickerFeedback] = useState<PickerFeedback | null>(null);
-  useLayoutEffect(() => {
-    if (!nativePicker || !canManage || !pickerSession) {
-      setPickerLease(null);
-      setPickerFeedback(null);
-      return;
-    }
-    const lease: PickerLease = { session: pickerSession, pending: false };
-    activePickerRef.current = lease;
-    setPickerLease(lease);
-    setPickerFeedback(null);
-    return () => { if (activePickerRef.current === lease) activePickerRef.current = null; };
-  }, [nativePicker, canManage, pickerSession, travelId]);
-  const currentPicker = pickerLease?.session === pickerSession && canManage ? pickerLease : null;
-  const currentPickerFeedback = pickerFeedback?.lease === currentPicker ? pickerFeedback : null;
-
-  const loadRoutes = useCallback(async () => {
+  const loadRoutes = useCallback(async (receipts: TravelRouteFile[] = []) => {
     if (!mountedRef.current) return;
     const generation = ++listGenerationRef.current;
-    const isCurrent = () => mountedRef.current && listGenerationRef.current === generation;
+    const isCurrent = () => mountedRef.current && listGenerationRef.current === generation &&
+      (!session || session === getVerifiedOwnerSession());
     if (!travelId) {
       setRoutes([]);
       onRoutesChange?.([]);
@@ -136,23 +108,27 @@ function ScopedRouteFilesPanel({
     setListError(null);
 
     try {
-      const loaded = await listTravelRouteFiles(travelId);
+      const loaded = await listTravelRouteFiles(travelId, session ? { requireInventory: true } : undefined);
       if (!isCurrent()) return;
-      setRoutes(loaded);
-      onRoutesChange?.(loaded);
+      const merged = [...receipts.filter(item => !loaded.some(route => route.id === item.id)), ...loaded];
+      setRoutes(merged);
+      onRoutesChange?.(merged);
+      return merged;
     } catch (err) {
       if (!isCurrent()) return;
-      setRoutes([]);
+      if (receipts.length) {
+        setRoutes(previous => [...receipts, ...previous.filter(route => !receipts.some(item => item.id === route.id))]);
+      }
       const message = (err instanceof Error && err.message.trim()) || i18nT('travel:components.travel.TravelRouteFilesPanel.ne_udalos_zagruzit_fayly_marshruta_cad65a51');
       setListError(message);
-      onRoutesChange?.([]);
     } finally {
       if (isCurrent()) {
         listLoadingRef.current = false;
         setIsLoading(false);
       }
     }
-  }, [travelId, onPreviewPointsChange, onPreviewDataChange, onRoutesChange]);
+    return undefined;
+  }, [travelId, session, onPreviewPointsChange, onPreviewDataChange, onRoutesChange]);
 
   useEffect(() => {
     void loadRoutes();
@@ -199,104 +175,14 @@ function ScopedRouteFilesPanel({
     void loadPreviewPoints(previewCandidate);
   }, [routes, onPreviewPointsChange, onPreviewDataChange, loadPreviewPoints]);
 
-  const handleUpload = useCallback(
-    async (file: File | { uri: string; name: string; type?: string } | null) => {
-      if (!mountedRef.current || !travelId || !file) return;
-
-      setIsUploading(true);
-      setError(null);
-
-      try {
-        const uploaded = await uploadTravelRouteFile(travelId, file);
-        if (!mountedRef.current) return;
-        if (uploaded) {
-          setRoutes((currentRoutes) => {
-            return [
-              uploaded,
-              ...currentRoutes.filter((route) => route.id !== uploaded.id),
-            ];
-          });
-        }
-        await loadRoutes();
-      } catch (err) {
-        if (!mountedRef.current) return;
-        const message = err instanceof Error ? err.message : i18nT('travel:components.travel.TravelRouteFilesPanel.ne_udalos_zagruzit_fayl_marshruta_8385750e');
-        setError(message);
-      } finally {
-        if (mountedRef.current) setIsUploading(false);
-      }
-    },
-    [travelId, loadRoutes],
-  );
-
-  const handleWebFileSelected = useCallback(
-    async (file: File | null) => {
-      if (!mountedRef.current || !file) return;
-
-      const ext = getRouteFileExt(file.name);
-      if (!SUPPORTED_EXTENSIONS.has(ext)) {
-        setError(i18nT('travel:components.travel.TravelRouteFilesPanel.podderzhivayutsya_tolko_fayly_gpx_i_kml_a0b1e816'));
-        return;
-      }
-
-      await handleUpload(file);
-    },
-    [handleUpload],
-  );
-
-  const pickNativeFile = useCallback(async () => {
-    // Capture the immutable committed chooser activation, not whichever owner
-    // or article happens to be current when the system provider returns.
-    const lease = currentPicker;
-    const isCurrent = () => !!lease && mountedRef.current && activePickerRef.current === lease
-      && getVerifiedOwnerSession() === lease.session;
-    if (!lease || lease.pending || !isCurrent()) return;
-    lease.pending = true;
-    setPickerFeedback({ lease, pending: true, failed: false });
-    let failed = false;
-    try {
-      let result: Awaited<ReturnType<typeof DocumentPicker.getDocumentAsync>>;
-      try {
-        result = await DocumentPicker.getDocumentAsync({
-          type: ['application/gpx+xml', 'application/vnd.google-earth.kml+xml', 'text/xml', '*/*'],
-          copyToCacheDirectory: true,
-          multiple: false,
-        });
-      } catch {
-        // Do not display provider internals (paths, account data or native
-        // exception details). Explicit retry is the same enabled upload button.
-        failed = true;
-        return;
-      }
-      if (!isCurrent() || result.canceled || !result.assets?.length) return;
-      const picked = result.assets[0];
-      const name = String(picked.name ?? 'route-file').trim();
-      const ext = name.split('.').pop()?.toLowerCase();
-      if (!ext || !SUPPORTED_EXTENSIONS.has(ext)) {
-        setError(i18nT('travel:components.travel.TravelRouteFilesPanel.podderzhivayutsya_tolko_fayly_gpx_i_kml_a0b1e816'));
-        return;
-      }
-      await handleUpload({
-        uri: picked.uri,
-        name,
-        type: picked.mimeType ?? (ext === 'gpx' ? 'application/gpx+xml' : 'application/vnd.google-earth.kml+xml'),
-      });
-    } finally {
-      lease.pending = false;
-      if (isCurrent()) setPickerFeedback({ lease, pending: false, failed });
-    }
-  }, [currentPicker, handleUpload]);
-
-  const handleWebInputChange = useCallback(
-    async (event: any) => {
-      const file = (event?.target?.files?.[0] as File | undefined) ?? null;
-      await handleWebFileSelected(file);
-      if (event?.target) {
-        event.target.value = '';
-      }
-    },
-    [handleWebFileSelected],
-  );
+  const queue = useRouteAttachments({ travelId, session, routes, refresh: loadRoutes });
+  const { batch, select } = queue;
+  const showPicker = canManage && (!batch || batch.phase === 'picker' || batch.phase === 'pickerError');
+  const handleWebInputChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.currentTarget.files ?? []);
+    event.currentTarget.value = '';
+    void select(files);
+  };
 
   const handleWebDragEvent = useCallback((event: any, isActive: boolean) => {
     if (!canManage || Platform.OS !== 'web') return;
@@ -319,10 +205,9 @@ function ScopedRouteFilesPanel({
       event?.stopPropagation?.();
       setIsDraggingRouteFile(false);
 
-      const file = (event?.dataTransfer?.files?.[0] as File | undefined) ?? null;
-      await handleWebFileSelected(file);
+      await select(Array.from(event.dataTransfer?.files ?? []));
     },
-    [canManage, handleWebFileSelected],
+    [canManage, select],
   );
 
   useEffect(() => {
@@ -368,8 +253,8 @@ function ScopedRouteFilesPanel({
       return;
     }
 
-    await pickNativeFile();
-  }, [canManage, pickNativeFile]);
+    await select();
+  }, [canManage, select]);
 
   const handleDownload = useCallback(
     async (file: TravelRouteFile) => {
@@ -422,23 +307,24 @@ function ScopedRouteFilesPanel({
     >
       <View style={styles.headerRow}>
         <Text style={styles.title}>{title}</Text>
-        {canManage ? (
+        {showPicker ? (
           <Button
             mode="outlined"
             onPress={handlePickUpload}
-            disabled={isUploading || (nativePicker && (!currentPicker || !!currentPickerFeedback?.pending))}
+            disabled={!queue.enabled || batch?.phase === 'picker'}
             icon={({ size, color }) => <Feather name="upload" size={size} color={color} />}
             compact
           >
-            {isUploading ? i18nT('travel:components.travel.TravelRouteFilesPanel.zagruzka_bdbc46c9') : i18nT('travel:components.travel.TravelRouteFilesPanel.zagruzit_1dbd3a1d')}
+            {t('travel:components.travel.TravelRouteFilesPanel.zagruzit_1dbd3a1d')}
           </Button>
         ) : null}
       </View>
 
-      {canManage && Platform.OS === 'web' ? (
+      {showPicker && Platform.OS === 'web' ? (
         <input
           ref={webInputRef}
           type="file"
+          multiple
           accept=".gpx,.kml,application/gpx+xml,application/vnd.google-earth.kml+xml,text/xml"
           onChange={handleWebInputChange}
           style={{ display: 'none' } as any}
@@ -449,13 +335,18 @@ function ScopedRouteFilesPanel({
         <Text style={styles.hint}>{i18nT('travel:components.travel.TravelRouteFilesPanel.snachala_sohranite_chernovik_puteshestviya_z_afd90788')}</Text>
       ) : null}
 
-      {canManage && Platform.OS === 'web' ? (
+      {showPicker && Platform.OS === 'web' ? (
         <Text style={styles.hint}>{i18nT('travel:components.travel.TravelRouteFilesPanel.peretaschite_gpx_kml_fayl_syuda_ili_ispolzuy_380ff74a')}</Text>
       ) : null}
 
-      {currentPickerFeedback?.failed ? (
-        <Text style={styles.error} accessibilityRole="alert">{i18nT('travel:components.travel.TravelRouteFilesPanel.pickerUnavailable')}</Text>
-      ) : error ? <Text style={styles.error}>{error}</Text> : null}
+      {showPicker && <Text style={styles.hint}>{t('travel:components.travel.TravelRouteFilesPanel.limits', { countLimit: MAX_FILES })}</Text>}
+      {batch?.phase === 'pickerError' && (
+        <Text style={styles.error} accessibilityRole="alert">{t('travel:components.travel.TravelRouteFilesPanel.pickerUnavailable')}</Text>
+      )}
+      {!showPicker && batch && (
+        <RouteAttachmentQueue queue={queue} canSend={!isLoading && !listError} onRefresh={loadRoutes} />
+      )}
+      {error ? <Text style={styles.error}>{error}</Text> : null}
 
       {isLoading ? <Text style={styles.hint}>{i18nT('travel:components.travel.TravelRouteFilesPanel.zagruzhaem_fayly_marshruta_db93dea8')}</Text> : null}
 
@@ -496,7 +387,7 @@ function ScopedRouteFilesPanel({
                 </Pressable>
               ) : null}
 
-              {canManage ? (
+              {canManage && !batch ? (
                 <Pressable onPress={() => void handleDelete(file)} style={styles.actionButton}>
                   <Text style={[styles.actionText, { color: colors.danger }]}>{i18nT('common:action.delete')}</Text>
                 </Pressable>

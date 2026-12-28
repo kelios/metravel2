@@ -1,6 +1,8 @@
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { Platform } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
+import { ApiError } from '@/api/clientErrors';
+import { inspectCacheEntry, readUriAsText } from '@/utils/fileTransfer';
 import { useAuthStore } from '@/stores/authStore';
 import { beginAuthPublication, resetAuthTransitionForTests } from '@/utils/authTransition';
 
@@ -57,9 +59,20 @@ jest.mock('@/utils/travelRouteDownload', () => ({
   downloadTravelRouteFile: jest.fn(),
 }));
 
-jest.mock('@/utils/routeFileParser', () => ({
-  parseRouteFilePreview: jest.fn(() => ({ linePoints: [], elevationProfile: [] })),
+const gpx = '<gpx><trk><trkseg><trkpt lat="52" lon="23"/><trkpt lat="52.1" lon="23.1"/></trkseg></trk></gpx>';
+const kml = '<kml><Placemark><Point><coordinates>21,52</coordinates></Point></Placemark></kml>';
+jest.mock('@/utils/fileTransfer', () => ({
+  inspectCacheEntry: jest.fn(async () => ({ exists: true, isDirectory: false, size: 100 })),
+  readUriAsText: jest.fn(),
 }));
+
+beforeEach(() => {
+  resetAuthTransitionForTests();
+  jest.mocked(readUriAsText).mockResolvedValue(gpx);
+  const proof = beginAuthPublication()!;
+  useAuthStore.setState({ authReady: true, isAuthenticated: true, userId: '77' });
+  proof.finish(true);
+});
 
 const makeDropEvent = (files: File[]) => {
   const event: any = {
@@ -90,8 +103,9 @@ describe('TravelRouteFilesPanel drag-and-drop', () => {
   });
 
   it('uploads a dropped GPX file through the same route upload API', async () => {
-    const file = new File(['<gpx></gpx>'], 'Парковка 2.gpx', { type: 'application/gpx+xml' });
+    const file = new File([gpx], 'Парковка 2.gpx', { type: 'application/gpx+xml' });
     (listTravelRouteFiles as jest.Mock)
+      .mockResolvedValueOnce([])
       .mockResolvedValueOnce([])
       .mockResolvedValueOnce([{ id: 1, original_name: 'Парковка 2.gpx', ext: 'gpx', size: 5420 }]);
     (uploadTravelRouteFile as jest.Mock).mockResolvedValueOnce({
@@ -107,12 +121,123 @@ describe('TravelRouteFilesPanel drag-and-drop', () => {
     await fireEvent(panel, 'dragOver', dropEvent);
     await fireEvent(panel, 'drop', dropEvent);
 
-    await waitFor(() => {
-      expect(uploadTravelRouteFile).toHaveBeenCalledWith(640, file);
-    });
-    expect(await screen.findByText('Парковка 2.gpx')).toBeTruthy();
+    expect(await screen.findByText(/GPX.*Сегментов 1/)).toBeTruthy();
+    expect(uploadTravelRouteFile).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId('route-upload-confirm'));
+    expect(await screen.findByText('Прикреплено')).toBeTruthy();
+    expect(uploadTravelRouteFile).toHaveBeenCalledWith(640, file, expect.objectContaining({ expectedOwner: '77' }));
+    expect(screen.getAllByText('Парковка 2.gpx')).toHaveLength(2);
     expect(dropEvent.preventDefault).toHaveBeenCalled();
     expect(dropEvent.stopPropagation).toHaveBeenCalled();
+  });
+
+  it('previews valid files, isolates duplicates and damaged XML, retries only a rejected file', async () => {
+    const first = new File([gpx], 'day1.gpx');
+    const second = new File([kml], 'day2.kml');
+    const broken = new File(['<gpx>'], 'bad.gpx');
+    const upload = jest.mocked(uploadTravelRouteFile);
+    upload.mockResolvedValueOnce(routeA).mockImplementationOnce(async (_id, _file, scope) => {
+      scope.beforeDispatch();
+      throw new ApiError(400, 'rejected');
+    }).mockResolvedValueOnce(routeB);
+    const screen = await render(<TravelRouteFilesPanel travelId={640} allowUpload />);
+    await fireEvent(screen.getByTestId('travel-route-files-panel'), 'drop', makeDropEvent([first, broken, first, second]));
+    expect(await screen.findByText(/KML.*Без линии маршрута/)).toBeTruthy();
+    expect(screen.getByText(/Файл повреждён/)).toBeTruthy();
+    expect(screen.getByText(/Похожий файл/)).toBeTruthy();
+    expect(upload).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId('route-upload-confirm'));
+    const retry = await screen.findByTestId('route-upload-retry-3');
+    expect(upload.mock.calls.map(call => call[1])).toEqual([first, second]);
+    expect(screen.queryByTestId('route-upload-retry-0')).toBeNull();
+    await fireEvent.press(retry);
+    await waitFor(() => expect(screen.getAllByText('Прикреплено')).toHaveLength(2));
+    expect(upload.mock.calls.map(call => call[1])).toEqual([first, second, second]);
+  });
+
+  it('stops at cancellation, reconciles a sent request and never deletes or retries earlier successes', async () => {
+    const first = new File([gpx], 'day1.gpx');
+    const second = new File([kml], 'day2.kml');
+    const third = new File([gpx], 'day3.gpx');
+    const upload = jest.mocked(uploadTravelRouteFile);
+    upload.mockResolvedValueOnce(routeA).mockImplementationOnce((_id, _file, scope) => {
+      scope.beforeDispatch();
+      scope.onProgress(0.5);
+      return new Promise((_resolve, reject) => {
+        scope.signal.addEventListener('abort', () => reject(new Error('interrupted')));
+      });
+    });
+    const screen = await render(<TravelRouteFilesPanel travelId={640} allowUpload />);
+    await fireEvent(screen.getByTestId('travel-route-files-panel'), 'drop', makeDropEvent([first, second, third]));
+    await fireEvent.press(await screen.findByTestId('route-upload-confirm'));
+    expect((await screen.findByRole('progressbar')).props.accessibilityValue.now).toEqual(50);
+    expect(upload).toHaveBeenCalledTimes(2);
+    await fireEvent.press(screen.getByTestId('route-upload-cancel'));
+    expect(await screen.findByText(/Ответ не получен/)).toBeTruthy();
+    expect(screen.getByText('Отправка отменена')).toBeTruthy();
+    expect(screen.getByText('fixture-A.gpx')).toBeTruthy();
+    expect(upload.mock.calls[1][2].signal.aborted).toBe(true);
+    expect(screen.queryByTestId('route-upload-retry-1')).toBeNull();
+    expect(listTravelRouteFiles).toHaveBeenCalledTimes(3);
+    expect(deleteTravelRouteFile).not.toHaveBeenCalled();
+    expect(upload).toHaveBeenCalledTimes(2);
+  });
+
+  it('dismisses the local selection without a request and checks the inventory before sending', async () => {
+    const first = new File([gpx], 'day1.gpx');
+    const screen = await render(<TravelRouteFilesPanel travelId={640} allowUpload />);
+    const panel = screen.getByTestId('travel-route-files-panel');
+    await fireEvent(panel, 'drop', makeDropEvent([first]));
+    await screen.findByTestId('route-upload-confirm');
+    await fireEvent.press(screen.getByTestId('route-upload-cancel'));
+    expect(listTravelRouteFiles).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('day1.gpx')).toBeNull();
+    await fireEvent(panel, 'drop', makeDropEvent([first]));
+    jest.mocked(listTravelRouteFiles).mockResolvedValueOnce([{ ...routeA, original_name: 'day1.gpx', size: first.size }]);
+    await fireEvent.press(await screen.findByTestId('route-upload-confirm'));
+    expect(await screen.findByText(/Похожий файл/)).toBeTruthy();
+    expect(uploadTravelRouteFile).not.toHaveBeenCalled();
+  });
+
+  it('dismisses the selection while inventory is pending, even if the late check fails', async () => {
+    const pending = deferred<typeof routeA[]>();
+    const screen = await render(<TravelRouteFilesPanel travelId={640} allowUpload />);
+    await fireEvent(screen.getByTestId('travel-route-files-panel'), 'drop', makeDropEvent([new File([gpx], 'day.gpx')]));
+    jest.mocked(listTravelRouteFiles).mockReturnValueOnce(pending.promise);
+    await fireEvent.press(await screen.findByTestId('route-upload-confirm'));
+    expect(listTravelRouteFiles).toHaveBeenCalledTimes(2);
+    await fireEvent.press(screen.getByTestId('route-upload-cancel'));
+    expect(screen.queryByText('day.gpx')).toBeNull();
+    await act(async () => pending.reject(new Error('inventory failed')));
+    expect(screen.queryByText('day.gpx')).toBeNull();
+    expect(uploadTravelRouteFile).not.toHaveBeenCalled();
+  });
+
+  it('flags matching names when a missing remote size has been normalized to zero', async () => {
+    jest.mocked(listTravelRouteFiles).mockResolvedValueOnce([{ ...routeA, size: 0 }]);
+    const screen = await render(<TravelRouteFilesPanel travelId={640} allowUpload />);
+    await screen.findByText(routeA.original_name);
+    await fireEvent(screen.getByTestId('travel-route-files-panel'), 'drop', makeDropEvent([new File([gpx], routeA.original_name)]));
+    expect(await screen.findByText(/Похожий файл/)).toBeTruthy();
+    expect(screen.queryByTestId('route-upload-confirm')).toBeNull();
+  });
+
+  it('aborts on article change and discards late results, stale scope and queued uploads', async () => {
+    const pending = deferred<typeof routeA>();
+    const upload = jest.mocked(uploadTravelRouteFile);
+    upload.mockReturnValueOnce(pending.promise);
+    const screen = await render(<TravelRouteFilesPanel travelId={640} allowUpload />);
+    await fireEvent(screen.getByTestId('travel-route-files-panel'), 'drop',
+      makeDropEvent([new File([gpx], 'day.gpx'), new File([kml], 'other.kml')]));
+    await fireEvent.press(await screen.findByTestId('route-upload-confirm'));
+    await waitFor(() => expect(upload).toHaveBeenCalledTimes(1));
+    const scope = upload.mock.calls[0][2];
+    await screen.rerender(<TravelRouteFilesPanel travelId={641} allowUpload />);
+    expect(scope.signal.aborted).toBe(true);
+    expect(() => scope.assertCurrent()).toThrow();
+    await act(async () => pending.resolve(routeA));
+    expect(screen.queryByText('day.gpx')).toBeNull();
+    expect(upload).toHaveBeenCalledTimes(1);
   });
 
   it('rejects unsupported dropped files without uploading them', async () => {
@@ -315,12 +440,29 @@ describe.each(['ios', 'android'] as const)('TravelRouteFilesPanel native picker 
     expect(view.queryByText(failureLabel)).toBeNull();
     expect(uploadTravelRouteFile).not.toHaveBeenCalled();
     await fireEvent.press(view.getByTestId('route-upload-button'));
+    expect(picker).toHaveBeenCalledWith(expect.objectContaining({ multiple: true }));
+    expect(uploadTravelRouteFile).not.toHaveBeenCalled();
+    await fireEvent.press(await view.findByTestId('route-upload-confirm'));
     await waitFor(() => expect(uploadTravelRouteFile).toHaveBeenCalledWith(640, {
       uri: 'file:///synthetic/route.gpx', name: 'route.gpx', type: 'application/gpx+xml',
-    }));
+    }, expect.objectContaining({ expectedOwner: '77' })));
     expect(picker).toHaveBeenCalledTimes(3);
     expect(uploadTravelRouteFile).toHaveBeenCalledTimes(1);
     expect(view.queryByText(failureLabel)).toBeNull();
+  });
+
+  it('checks the actual native copy before reading and permits another valid selection in the batch', async () => {
+    jest.mocked(inspectCacheEntry).mockResolvedValueOnce({ exists: true, isDirectory: false, modifiedMs: null, size: 20 * 1024 * 1024 + 1 });
+    picker.mockResolvedValueOnce({ canceled: false, assets: [
+      { uri: 'file:///synthetic/huge.gpx', name: 'huge.gpx', size: 5 }, picked.assets[0],
+    ] });
+    const view = await render(<TravelRouteFilesPanel travelId={640} allowUpload />);
+    await fireEvent.press(view.getByTestId('route-upload-button'));
+    expect(await view.findByText('Файл больше 20 МБ.')).toBeTruthy();
+    expect(readUriAsText).toHaveBeenCalledTimes(1);
+    await fireEvent.press(view.getByTestId('route-upload-confirm'));
+    await waitFor(() => expect(uploadTravelRouteFile).toHaveBeenCalledTimes(1));
+    expect(jest.mocked(uploadTravelRouteFile).mock.calls[0][1].name).toBe('route.gpx');
   });
 
   it('coalesces same-event retained callbacks while chooser is pending; old owner A/B/A result cannot attach', async () => {
@@ -339,7 +481,8 @@ describe.each(['ios', 'android'] as const)('TravelRouteFilesPanel native picker 
     await act(async () => { await old(); });
     expect(picker).toHaveBeenCalledTimes(1);
     await fireEvent.press(view.getByTestId('route-upload-button'));
-    expect(uploadTravelRouteFile).toHaveBeenCalledTimes(1);
+    await fireEvent.press(await view.findByTestId('route-upload-confirm'));
+    await waitFor(() => expect(uploadTravelRouteFile).toHaveBeenCalledTimes(1));
   });
 
   it('ignores late provider rejection and valid choices after article ABA/unmount and permission-to-upload retirement', async () => {

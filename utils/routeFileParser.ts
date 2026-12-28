@@ -320,14 +320,18 @@ const extractKmlNamedPoints = (document: Document): NamedRouteFilePoint[] => {
   return points;
 };
 
+const isGpxWaypoint = (node: Element): boolean => Boolean(coordFromGpxElement(node));
+
+const isKmlPoint = (node: Element): boolean => {
+  const coordinatesText = String(getElementsByLocalName(node, 'coordinates')[0]?.textContent ?? '').trim();
+  return Boolean(parseKmlCoordinatesChunk(coordinatesText)[0]);
+};
+
 const hasGpxIndependentPoints = (document: Document): boolean =>
-  getElementsByLocalName(document, 'wpt').some((waypoint) => Boolean(coordFromGpxElement(waypoint)));
+  getElementsByLocalName(document, 'wpt').some(isGpxWaypoint);
 
 const hasKmlIndependentPoints = (document: Document): boolean =>
-  getElementsByLocalName(document, 'Point').some((pointElement) => {
-    const coordinatesText = String(getElementsByLocalName(pointElement, 'coordinates')[0]?.textContent ?? '').trim();
-    return Boolean(parseKmlCoordinatesChunk(coordinatesText)[0]);
-  });
+  getElementsByLocalName(document, 'Point').some(isKmlPoint);
 
 const parseRouteFileDocument = (text: string, ext?: string): ParsedRouteFileDocumentResult => {
   const format = normalizeRouteFileFormat(ext);
@@ -450,6 +454,25 @@ const extractKmlLines = (document: Document): ParsedRoutePoint[][] => {
   }
 
   return [...lines, ...gxTrackElements(document).flatMap(extractGxTrackLines)];
+};
+
+// Preview the selection without keeping the XML, elevations or names in the queue.
+export const summarizeRouteAttachment = (text: string, ext: string) => {
+  const parsed = parseRouteFileDocument(text, ext);
+  if (!parsed.ok) return null;
+  const { document, format } = parsed;
+  const waypoints = format === 'gpx'
+    ? getElementsByLocalName(document, 'wpt').filter(isGpxWaypoint).length
+    : getElementsByLocalName(document, 'Point').filter(isKmlPoint).length;
+  const lines = format === 'gpx' ? extractGpxLines(document) : extractKmlLines(document);
+  const segments = lines.flatMap(splitRouteLineSegments).filter(line => line.length >= 2);
+  if (!waypoints && !segments.length) return null;
+  return {
+    format,
+    points: waypoints + segments.reduce((count, segment) => count + segment.length, 0),
+    segments: segments.length,
+    distanceKm: segments.reduce((km, segment) => km + calculateRouteDistanceKm(segment), 0),
+  };
 };
 
 export const parseRouteFileGeometry = (text: string, ext?: string): ParsedRouteFileGeometry => {
