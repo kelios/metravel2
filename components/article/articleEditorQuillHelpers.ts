@@ -5,7 +5,8 @@ import type { ArticleEditorSelection } from './articleEditor.types'
 import { translate as i18nT } from '@/i18n'
 import { showToast } from '@/utils/toast'
 import { sanitizeArticleEditorHtml } from '@/utils/articleEditorSanitize'
-import { restoreInlineBreaks } from './articleEditorQuillStructure'
+import { HEADING_ID_ATTRIBUTE, preserveArticleStructure, restoreHeadingIds, restoreInlineBreaks } from './articleEditorQuillStructure'
+import { ARTICLE_BLOCK_CLASS, extractArticleBlocks, hasAllArticleBlocks } from './articleEditorStructuralBlock'
 
 const generatedImageAlts = new WeakMap<HTMLImageElement, string>()
 
@@ -59,14 +60,17 @@ export const serializeQuillContent = (root: HTMLElement | null | undefined): str
   if (typeof root.querySelectorAll !== 'function') return html
   const images = Array.from(root.querySelectorAll<HTMLImageElement>('img'))
   const generated = images.map(hasGeneratedImageAlt)
-  if (!generated.includes(true) && !inlineAnchorGroups(root).length) return html
+  const hasStructure = root.querySelector(`.${ARTICLE_BLOCK_CLASS},[${HEADING_ID_ATTRIBUTE}]`) !== null
+  if (!hasStructure && !generated.includes(true) && !inlineAnchorGroups(root).length) return html
   const clone = root.cloneNode(true) as HTMLElement
   const cloneImages = clone.querySelectorAll('img')
   generated.forEach((isGenerated, index) => {
     if (isGenerated) cloneImages[index]?.removeAttribute('alt')
   })
+  const restoreBlocks = extractArticleBlocks(root, clone)
   normalizeExportedAnchors(clone)
-  return restoreInlineBreaks(clone.innerHTML)
+  restoreHeadingIds(clone)
+  return restoreBlocks(restoreInlineBreaks(clone.innerHTML))
 }
 
 
@@ -85,7 +89,7 @@ export const hasQuillRenderableContent = (editor: any): boolean => {
   if (text.replace(/\s+/g, '').length > 0) return true
 
   const html = String(editor.root?.innerHTML ?? '')
-  return /<(?:img|iframe|video|audio|source|figure|table|hr)\b/i.test(html) || /\sid\s*=/i.test(html)
+  return /<(?:img|iframe|video|audio|source|figure|table|hr)\b/i.test(html) || html.includes(ARTICLE_BLOCK_CLASS) || /\sid\s*=/i.test(html)
 }
 
 export const resolveEditorSelection = (
@@ -169,7 +173,8 @@ export const insertAnchorIntoEditor = ({
       text2: i18nT('common:feedback.actionError'), position: 'bottom' })
   }
   const hasTarget = () => typeof editor.root?.querySelectorAll === 'function' &&
-    Array.from(editor.root.querySelectorAll('[id]') as NodeListOf<HTMLElement>).some(node => node.getAttribute('id') === id)
+    Array.from(editor.root.querySelectorAll(`[id],[${HEADING_ID_ATTRIBUTE}]`) as NodeListOf<HTMLElement>)
+      .some(node => node.getAttribute('id') === id || node.getAttribute(HEADING_ID_ATTRIBUTE) === id)
   if (hasTarget() || (typeof editor.scroll?.query === 'function' && !editor.scroll.query('id'))) {
     anchorError(); return
   }
@@ -409,16 +414,15 @@ export const ensureQuillContent = ({
 
   try {
     editor.setText?.('', 'silent')
-    editor.clipboard?.dangerouslyPasteHTML?.(0, nextHtml, 'silent')
+    editor.clipboard?.dangerouslyPasteHTML?.(0, preserveArticleStructure(nextHtml), 'silent')
     editor.setSelection?.(0, 0, 'silent')
   } catch {
     // noop
   }
 
   try {
-    const textAfter = typeof editor.getText === 'function' ? String(editor.getText() ?? '') : ''
-    const stillEmpty = textAfter.replace(/\s+/g, '').length === 0
-    if (stillEmpty) remountQuill()
+    if (!hasQuillRenderableContent(editor) ||
+        (typeof editor.root?.querySelectorAll === 'function' && !hasAllArticleBlocks(editor.root, nextHtml))) remountQuill()
   } catch {
     remountQuill()
   }

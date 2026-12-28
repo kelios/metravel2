@@ -51,6 +51,7 @@ class ThrowingQuill {
   static import(name: string) {
     if (name === 'parchment') return { Attributor: FakeAttributor, EmbedBlot: class {}, Scope: { INLINE_ATTRIBUTE: 5 } }
     if (name === 'delta') return class {}
+    if (name === 'blots/block/embed') return class {}
     return this.formats.get(name)
   }
 

@@ -54,9 +54,9 @@ describe('travel article answer', () => {
   it('keeps a facts table through the public and legacy sanitizers', () => {
     const server = splitTravelArticleAnswer(guardServerSafeHtml(facts + body))?.answer
     expect(server?.kind === 'facts' && server.rows[2].value[1]).toEqual({ text: '+375 17 353 87 39', href: 'tel:+375173538739' })
-    // The legacy client sanitizer drops tel:, the phone number stays as text.
+    // #5520: the client sanitizer stands on the write path, so it keeps tel: like the backend.
     const legacy = splitTravelArticleAnswer(sanitizeRichText(facts + body))?.answer
-    expect(legacy?.kind === 'facts' && legacy.rows[2].value[1]).toEqual({ text: '+375 17 353 87 39' })
+    expect(legacy?.kind === 'facts' && legacy.rows[2].value[1]).toEqual({ text: '+375 17 353 87 39', href: 'tel:+375173538739' })
   })
 
   it('keeps the spaces between cell links and drops the padding of a formatted cell', () => {

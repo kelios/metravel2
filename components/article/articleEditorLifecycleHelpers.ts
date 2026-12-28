@@ -1,6 +1,7 @@
 import { sanitizeArticleEditorHtml } from '@/utils/articleEditorSanitize'
 import { hasQuillRenderableContent } from './articleEditorQuillHelpers'
 import { preserveArticleStructure } from './articleEditorQuillStructure'
+import { hasAllArticleBlocks } from './articleEditorStructuralBlock'
 
 type Selection = { index: number; length: number }
 
@@ -147,6 +148,10 @@ export const syncInitialQuillContent = ({
 
   editor.setText?.('', 'silent')
   editor.clipboard?.dangerouslyPasteHTML?.(0, preserveArticleStructure(clean), 'silent')
+  if (typeof editor.root?.querySelectorAll === 'function' && !hasAllArticleBlocks(editor.root, clean)) {
+    quillRef.current?.retire?.()
+    return
+  }
   editor.setSelection?.(0, 0, 'silent')
   refs.lastForceSyncedContentRef.current = next
 }

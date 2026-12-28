@@ -197,6 +197,7 @@ export const sharedGenerated1 = {
   "components.article.ArticleRatingSection.vasha_otsenka_cccfdba6": "Twoja ocena: {{value1}}",
   "components.article.ArticleRatingSection.voydite_chtoby_otsenit_fe9f546b": "Zaloguj się, aby ocenić",
   "components.article.QuillEditor.ne_udalos_zagruzit_redaktor_poprobuyte_obnov_cb848670": "Nie udało się załadować edytora. Spróbuj odświeżyć stronę.",
+  "components.article.articleEditorStructuralBlock.tselnyy_blok_5520a1c3": "Blok artykułu: usuwany w całości, treść można zmienić w trybie HTML",
   "components.belkraj.BelkrajWidget.belkraj_partner_offers_b193ce0d": "Belkraj partner offers",
   "components.belkraj.BelkrajWidget.nativeLinkTitle": "Wycieczki w pobliżu tego miejsca",
   "components.belkraj.BelkrajWidget.nativeLinkCaption": "Otwórz zestawienie belkraj.by w przeglądarce",

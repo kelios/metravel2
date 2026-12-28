@@ -1,8 +1,14 @@
+import { ARTICLE_BLOCK_NAME, createArticleBlockBlot, wrapArticleBlocks } from './articleEditorStructuralBlock'
+
 // Shared with the native editor page (`articleEditorNativeStructure.ts`).
 export const SOFT_BREAK_CLASS = 'ql-softbreak'
 export const ARTICLE_BLOCK_TAG = /^(?:P|H[1-6]|UL|OL|LI|BLOCKQUOTE|PRE|DIV|SECTION|DETAILS|SUMMARY|FIGURE|FIGCAPTION|TABLE|HR|IFRAME)$/
 
-const formatRegistrations = new WeakMap<object, { id: unknown; softbreak: unknown }>()
+// Якорь самого заголовка. Формат `id` у Quill строчный и увёл бы его в span внутри.
+export const HEADING_ID_FORMAT = 'headingid'
+export const HEADING_ID_ATTRIBUTE = 'data-heading-id'
+
+const formatRegistrations = new WeakMap<object, { id: unknown; softbreak: unknown; block: unknown; headingId: unknown }>()
 
 /** Quill drops an id span that has no character. Keep the same zero-width anchor the insert button writes. */
 export function preserveEmptyAnchorHtml(html: string): string {
@@ -53,8 +59,31 @@ export function protectInlineBreaks(html: string): string {
   return root.innerHTML
 }
 
+function protectHeadingIds(html: string): string {
+  if (typeof DOMParser === 'undefined') return html
+  const root = new DOMParser().parseFromString(html, 'text/html').body
+  root.querySelectorAll('h1[id],h2[id],h3[id],h4[id],h5[id],h6[id]').forEach((heading) => {
+    heading.setAttribute(HEADING_ID_ATTRIBUTE, heading.id)
+    heading.removeAttribute('id')
+  })
+  return root.innerHTML
+}
+
+/** Enter внутри заголовка копирует формат на обе части: якорь остаётся у первой. */
+export function restoreHeadingIds(root: Element): void {
+  const used = new Set(Array.from(root.querySelectorAll('[id]'), (node) => node.id))
+  root.querySelectorAll(`[${HEADING_ID_ATTRIBUTE}]`).forEach((node) => {
+    const id = node.getAttribute(HEADING_ID_ATTRIBUTE) ?? ''
+    node.removeAttribute(HEADING_ID_ATTRIBUTE)
+    if (!id || used.has(id) || !/^H[1-6]$/.test(node.tagName)) return
+    used.add(id)
+    node.setAttribute('id', id)
+  })
+}
+
 export function preserveArticleStructure(html: string): string {
-  return protectInlineBreaks(preserveEmptyAnchorHtml(html))
+  // Blocks first: anchors and breaks inside them stay exactly as written.
+  return protectInlineBreaks(protectHeadingIds(preserveEmptyAnchorHtml(wrapArticleBlocks(html))))
 }
 
 export function restoreInlineBreaks(html: string): string {
@@ -68,17 +97,24 @@ export function ensureArticleQuillFormats(Quill: any) {
   try {
     const existing = formatRegistrations.get(Quill)
     if (existing) {
-      return Quill.import('formats/id') === existing.id && Quill.import('formats/softbreak') === existing.softbreak
+      return Quill.import('formats/id') === existing.id && Quill.import('formats/softbreak') === existing.softbreak &&
+        Quill.import(`formats/${ARTICLE_BLOCK_NAME}`) === existing.block &&
+        Quill.import(`formats/${HEADING_ID_FORMAT}`) === existing.headingId
     }
     const Parchment = Quill.import('parchment')
     const Attributor = Parchment?.Attributor
-    if (typeof Attributor !== 'function' || typeof Parchment?.EmbedBlot !== 'function') {
+    const BlockEmbed = Quill.import('blots/block/embed')
+    if (typeof Attributor !== 'function' || typeof Parchment?.EmbedBlot !== 'function' || typeof BlockEmbed !== 'function') {
       return false
     }
     const id = new Attributor('id', 'id', {
       scope: Parchment.Scope.INLINE_ATTRIBUTE,
     })
     Quill.register(id, true)
+    const headingId = new Attributor(HEADING_ID_FORMAT, HEADING_ID_ATTRIBUTE, {
+      scope: Parchment.Scope.BLOCK_ATTRIBUTE,
+    })
+    Quill.register(headingId, true)
 
     class SoftBreak extends Parchment.EmbedBlot {
       static blotName = 'softbreak'
@@ -99,9 +135,13 @@ export function ensureArticleQuillFormats(Quill: any) {
     }
 
     Quill.register(SoftBreak, true)
+    const ArticleBlock = createArticleBlockBlot(BlockEmbed)
+    Quill.register(ArticleBlock, true)
     // Some incompatible runtimes expose register() but silently drop formats.
-    if (Quill.import('formats/id') !== id || Quill.import('formats/softbreak') !== SoftBreak) return false
-    formatRegistrations.set(Quill, { id, softbreak: SoftBreak })
+    if (Quill.import('formats/id') !== id || Quill.import('formats/softbreak') !== SoftBreak ||
+        Quill.import(`formats/${ARTICLE_BLOCK_NAME}`) !== ArticleBlock ||
+        Quill.import(`formats/${HEADING_ID_FORMAT}`) !== headingId) return false
+    formatRegistrations.set(Quill, { id, softbreak: SoftBreak, block: ArticleBlock, headingId })
     return true
   } catch {
     return false

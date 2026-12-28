@@ -1,5 +1,6 @@
 import sanitizeHtml, { Attributes } from 'sanitize-html'
 
+import { ARTICLE_TABLE_ATTRIBUTES } from '@/utils/articleBlockMarkup'
 import { buildPrintImageUrl, PRINT_IMAGE_INLINE_WIDTH } from '@/utils/printImageUrl'
 import {
   DEFAULT_EMBED_IFRAME_ALLOW,
@@ -11,7 +12,7 @@ import { transformRichTextStyle } from '@/utils/richTextStyleFilter'
 import { isWeservImageUrl, unwrapWeservImageUrl } from '@/utils/weservImageUrl'
 import { isMetravelMediaHostname } from '@/utils/webResourceHints'
 
-const ALLOWED_SCHEMES = ['http', 'https', 'mailto']
+const ALLOWED_SCHEMES = ['http', 'https', 'mailto', 'tel']
 const DIMENSION_RE = /^\d+(\.\d+)?(px|%)?$/i
 const SAFE_DATA_IMAGE_RE = /^data:image\/(png|jpe?g|gif|webp|avif);base64,/i
 
@@ -75,6 +76,8 @@ const allowedAttributes = {
   video: ['src', 'poster', 'controls', 'loop', 'autoplay', 'muted', 'playsinline', 'preload'],
   source: ['src', 'srcset', 'type', 'media'],
   details: ['open'],
+  section: ['data-faq'],
+  ...ARTICLE_TABLE_ATTRIBUTES,
   // #1866: тип пункта списка Quill. Атрибут доживает до конца санитизации, где
   // `normalizeQuillListMarkup` превращает его в семантический тег; снятый
   // allowlist'ом раньше, он оставил бы маркированный список нумерованным —

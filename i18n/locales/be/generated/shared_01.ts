@@ -197,6 +197,7 @@ export const sharedGenerated1 = {
   "components.article.ArticleRatingSection.vasha_otsenka_cccfdba6": "Ваша адзнака: {{value1}}",
   "components.article.ArticleRatingSection.voydite_chtoby_otsenit_fe9f546b": "Увайдзіце, каб ацаніць",
   "components.article.QuillEditor.ne_udalos_zagruzit_redaktor_poprobuyte_obnov_cb848670": "Не атрымалася загрузіць рэдактар. Паспрабуйце абнавіць старонку.",
+  "components.article.articleEditorStructuralBlock.tselnyy_blok_5520a1c3": "Блок артыкула: выдаляецца цалкам, змесціва мяняецца ў рэжыме HTML",
   "components.belkraj.BelkrajWidget.belkraj_partner_offers_b193ce0d": "Belkraj partner offers",
   "components.belkraj.BelkrajWidget.nativeLinkTitle": "Экскурсіі побач з гэтым месцам",
   "components.belkraj.BelkrajWidget.nativeLinkCaption": "Адкрыць падборку belkraj.by у браўзеры",

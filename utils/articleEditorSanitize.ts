@@ -1,5 +1,6 @@
 import sanitizeHtmlLib from 'sanitize-html';
 
+import { ARTICLE_BLOCK_CLASSES, ARTICLE_TABLE_ATTRIBUTES } from '@/utils/articleBlockMarkup';
 import { normalizeQuillListMarkup } from '@/utils/richTextLists';
 import { QUILL_BLOCK_CLASSES, QUILL_INLINE_CLASSES } from '@/utils/quillRichText';
 
@@ -33,6 +34,13 @@ const ARTICLE_ALLOWED_TAGS = [
   'section',
   'details',
   'summary',
+  'div',
+  'table',
+  'thead',
+  'tbody',
+  'tr',
+  'th',
+  'td',
 ] as const;
 
 // Запись обязана перечислять не только теги, которые отдаёт Quill, но и атрибуты,
@@ -43,12 +51,12 @@ const ARTICLE_ALLOWED_TAGS = [
 const ARTICLE_ALLOWED_ATTRIBUTES: sanitizeHtmlLib.IOptions['allowedAttributes'] = {
   a: ['href', 'name', 'target', 'rel', 'title'],
   p: ['class'],
-  h1: ['class'],
-  h2: ['class'],
-  h3: ['class'],
-  h4: ['class'],
-  h5: ['class'],
-  h6: ['class'],
+  h1: ['id', 'class'],
+  h2: ['id', 'class'],
+  h3: ['id', 'class'],
+  h4: ['id', 'class'],
+  h5: ['id', 'class'],
+  h6: ['id', 'class'],
   blockquote: ['class'],
   pre: ['class'],
   span: ['id', 'class'],
@@ -58,8 +66,11 @@ const ARTICLE_ALLOWED_ATTRIBUTES: sanitizeHtmlLib.IOptions['allowedAttributes'] 
   img: ['src', 'alt', 'title', 'width', 'height', 'loading', 'decoding'],
   iframe: ['src', 'title', 'allow', 'allowfullscreen', 'frameborder', 'width', 'height', 'class'],
   section: ['class', 'data-faq', 'itemscope', 'itemtype'],
-  details: ['open', 'itemscope', 'itemtype', 'itemprop'],
+  details: ['class', 'open', 'itemscope', 'itemtype', 'itemprop'],
   summary: ['itemprop'],
+  figure: ['class'],
+  div: ['class'],
+  ...ARTICLE_TABLE_ATTRIBUTES,
 };
 
 const ARTICLE_ALLOWED_IFRAME_HOSTS = [
@@ -106,7 +117,7 @@ export function sanitizeArticleEditorHtml(html: string): string {
   return collapseSemanticallyEmptyEditorHtml(normalizeQuillListMarkup(sanitizeHtmlLib(raw, {
     allowedTags: [...ARTICLE_ALLOWED_TAGS],
     allowedAttributes: ARTICLE_ALLOWED_ATTRIBUTES,
-    allowedSchemes: ['http', 'https', 'mailto'],
+    allowedSchemes: ['http', 'https', 'mailto', 'tel'],
     allowedSchemesByTag: {
       img: ['http', 'https', 'data', 'blob'],
       iframe: ['http', 'https'],
@@ -118,6 +129,7 @@ export function sanitizeArticleEditorHtml(html: string): string {
         ['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'pre', 'ol', 'ul', 'li']
           .map((tag) => [tag, QUILL_BLOCK_CLASSES]),
       ),
+      ...ARTICLE_BLOCK_CLASSES,
     },
     allowedIframeHostnames: [...ARTICLE_ALLOWED_IFRAME_HOSTS],
     disallowedTagsMode: 'discard',

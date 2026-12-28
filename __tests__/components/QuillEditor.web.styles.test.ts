@@ -145,7 +145,7 @@ it('retains Quill instance, unsaved content and focus when localized placeholder
   // Поддерживаем действующий реестр, сохраняя наблюдаемость register() из #5394.
   ;(window as any).Quill = Object.assign(constructor, {
     import: (name: string) => name === 'parchment' ? { Attributor: FakeAttributor, EmbedBlot: class {}, Scope: { INLINE_ATTRIBUTE: 5 } }
-      : name === 'delta' ? class {} : formats.get(name),
+      : name === 'delta' || name === 'blots/block/embed' ? class {} : formats.get(name),
     register: jest.fn((format: { attrName?: string; blotName?: string }) => formats.set('formats/' + (format.attrName || format.blotName), format)),
   })
   const renderEditor = () => React.createElement(QuillEditor, {

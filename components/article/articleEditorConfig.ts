@@ -1,9 +1,9 @@
 import { sanitizeArticleEditorHtml } from '@/utils/articleEditorSanitize';
-import { restoreFaqMarkupIfLost } from '@/utils/faqDisclosureMarkup';
 import { escapeHtml, normalizeHtmlForQuill, stripBase64Images } from '@/utils/htmlUtils';
 import { sanitizeRichText } from '@/utils/sanitizeRichText';
 import { safeGetYoutubeId } from '@/utils/travelMedia';
 import type { ArticleEditorVariant } from './articleEditor.types';
+import { mapOutsideArticleBlocks } from './articleEditorStructuralBlock';
 import { getFixedTranslator, type SupportedLocale, type TranslationKey } from '@/i18n';
 
 export const ARTICLE_EDITOR_CHANGE_DEBOUNCE_MS = 250;
@@ -163,12 +163,10 @@ export function normalizeArticleEditorHtmlForInput(html: string): string {
   );
 }
 
-export function normalizeArticleEditorHtmlForOutput(
-  html: string,
-  faqBaseline?: string,
-): string {
-  const sanitized = sanitizeArticleEditorHtml(normalizeArticleEditorHtmlForInput(html))
-  return faqBaseline ? restoreFaqMarkupIfLost(faqBaseline, sanitized) : sanitized
+export function normalizeArticleEditorHtmlForOutput(html: string): string {
+  return sanitizeArticleEditorHtml(
+    mapOutsideArticleBlocks(normalizeHtmlForQuill(String(html ?? '')), normalizeArticleEditorHtmlForInput),
+  )
 }
 
 // Native-редактор идёт мимо `sanitizeArticleEditorHtml`; транспортную разметку

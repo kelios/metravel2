@@ -13,7 +13,6 @@ import { useThemedColors } from '@/hooks/useTheme';
 import { useResponsive } from '@/hooks/useResponsive';
 import { useDebounce } from '@/hooks/useDebounce';
 import { sanitizeArticleEditorHtml } from '@/utils/articleEditorSanitize';
-import { restoreFaqMarkupIfLost } from '@/utils/faqDisclosureMarkup';
 import {
     trackArticleEditorAutosaveFailed,
     trackArticleEditorAutosaveSucceeded,
@@ -468,10 +467,7 @@ const WebEditor: React.FC<ArticleEditorProps & { editorRef?: any }> = ({
             if (root && raw === root.innerHTML) raw = serializeQuillContent(root);
             if (raw === htmlRef.current) return;
 
-            const cleanForEmit = restoreFaqMarkupIfLost(
-                lastExternalContentRef.current,
-                sanitizeArticleEditorHtml(raw),
-            );
+            const cleanForEmit = sanitizeArticleEditorHtml(raw);
 
             if (selection) {
                 pendingSelectionRestoreRef.current = selection;
@@ -520,14 +516,10 @@ const WebEditor: React.FC<ArticleEditorProps & { editorRef?: any }> = ({
     }, [showHtml]);
 
     const getSafeEditorHtml = useCallback(() => {
-        // A failed rich-editor runtime is not a persistence source. Check before
-        // FAQ repair: restoring FAQ onto an absent editor yields a nonempty
-        // FAQ-only fragment and would otherwise drop the original article body.
+        // A failed rich-editor runtime is not a persistence source.
         // Let getCurrentEditorHtml use the original htmlRef instead.
         if (quillRef.current?.isUnavailable?.()) return '';
-        const withFaq = (html: string) =>
-            restoreFaqMarkupIfLost(lastExternalContentRef.current, html)
-        const fromQuillRef = withFaq(getSafeEditorHtmlFrom(() => quillRef.current?.getEditor?.()));
+        const fromQuillRef = getSafeEditorHtmlFrom(() => quillRef.current?.getEditor?.());
         if (fromQuillRef.trim().length > 0) return fromQuillRef;
 
         try {
@@ -536,9 +528,7 @@ const WebEditor: React.FC<ArticleEditorProps & { editorRef?: any }> = ({
             // разметку ЧУЖОГО редактора, пока Quill этого ещё не загружен (#2035).
             const viewport = editorViewportRef.current as HTMLElement | undefined;
             const root = viewport?.querySelector?.('.ql-editor') as HTMLElement | null | undefined;
-            const fromDom = withFaq(
-                normalizeArticleEditorHtmlForOutput(serializeQuillContent(root)),
-            );
+            const fromDom = normalizeArticleEditorHtmlForOutput(serializeQuillContent(root));
             if (fromDom.trim().length > 0) return fromDom;
         } catch {
             // noop
