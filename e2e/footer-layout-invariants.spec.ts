@@ -4,6 +4,7 @@ import { preacceptCookies, gotoWithRetry, assertNoHorizontalScroll } from './hel
 import { getTravelsListPath } from './helpers/routes';
 import { seedNecessaryConsent } from './helpers/storage';
 import { viewportProfile } from './helpers/mobileProfile';
+import { waitForMoreSheetController } from './helpers/chrome';
 import { LOCALE_PREFERENCE_STORAGE_KEY } from '../i18n/localeStorage';
 import { SUPPORTED_LOCALES } from '../i18n/config';
 
@@ -99,6 +100,44 @@ test.describe('@perf Footer layout invariants (web)', () => {
         `${locale}: desktop bar height static=${staticFrame.height} hydrated=${hydrated.height}`,
       ).toBeLessThanOrEqual(1);
     }
+  });
+
+  test('1280 desktop skips the narrow controller; 1279 resize preserves real More keyboard behavior', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await preacceptCookies(page);
+    const footerRequests: string[] = [];
+    page.on('request', request => {
+      if (/\/_expo\/static\/js\/web\/Footer-[a-f0-9]+\.js(?:\?|$)/.test(request.url())) footerRequests.push(request.url());
+    });
+    await gotoWithRetry(page, getTravelsListPath());
+    await expect(page.getByTestId('footer-desktop-bar')).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator('html')).toHaveClass(/\bapp-hydrated\b/, { timeout: 30_000 });
+    await page.waitForLoadState('networkidle');
+    await expect(page.getByTestId('footer-more-controller')).toHaveCount(0);
+    await expect(page.locator('body[data-footer-more-ready]')).toHaveCount(0);
+    expect(footerRequests).toEqual([]);
+
+    const narrow = async () => {
+      await page.setViewportSize({ width: 1279, height: 900 });
+      await expect(page.getByTestId('footer-desktop-bar')).toBeHidden();
+      await waitForMoreSheetController(page);
+      const trigger = page.getByTestId('footer-item-more');
+      await expect(trigger).toBeVisible();
+      await trigger.focus();
+      await trigger.press('Enter');
+      const sheet = page.getByTestId('footer-more-sheet');
+      await expect(sheet).toBeVisible();
+      await expect(sheet.getByRole('button', { name: 'Закрыть' })).toBeFocused();
+      await page.keyboard.press('Escape');
+      await expect(sheet).toBeHidden();
+      await expect(trigger).toBeFocused();
+    };
+    await narrow();
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await expect(page.getByTestId('footer-desktop-bar')).toBeVisible();
+    await expect(page.getByTestId('footer-more-controller')).toHaveCount(0);
+    await expect(page.locator('body[data-footer-more-ready]')).toHaveCount(0);
+    await narrow();
   });
 
   test('initial load: footer height does not jump during the first second', async ({ page }) => {

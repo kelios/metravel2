@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 
 import { safeLazy } from '@/components/layout/safeLazy'
+import { useBreakpoints } from '@/hooks/useResponsive'
 import { DeferredAppInstallBar } from './DeferredAppInstallBar.web'
 
 // The chrome mounted on the first render shares one async chunk (rootFirstChromeModules.ts).
@@ -46,6 +47,13 @@ export default function RootWebDeferredChrome({
   isTravelPerformanceRoute,
   setDockHeight,
 }: RootWebDeferredChromeProps) {
+  // RootWebFooter already owns the visible desktop footer. The deferred
+  // Footer is only the narrow dock's controller; use its 1280px breakpoint,
+  // not the root's independent 768px article/content breakpoint.
+  const { isDesktop } = useBreakpoints({ clientOnly: true })
+  useEffect(() => {
+    if (isDesktop) setDockHeight(0)
+  }, [isDesktop, setDockHeight])
   const [showFooterChrome, setShowFooterChrome] = useState(true)
   const [showNetworkStatusChrome, setShowNetworkStatusChrome] = useState(true)
   const [showRuntimeEffects, setShowRuntimeEffects] = useState(true)
@@ -171,7 +179,7 @@ export default function RootWebDeferredChrome({
 
       {showIdleChrome && isMobile && !isTravelPerformanceRoute && <DeferredAppInstallBar />}
 
-      {showFooter && showFooterChrome && (
+      {showFooter && showFooterChrome && !isDesktop && (
         <React.Suspense fallback={null}>
           <FooterLazy webDockManagedByRoot onDockHeight={(height) => setDockHeight(height)} />
         </React.Suspense>

@@ -140,7 +140,7 @@ export default function QuestByIdScreen({ route, publicProjection, publicStructu
   const colors = useThemedColors();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
-  const { isAuthenticated, userId } = useAuth();
+  const { authReady, isAuthenticated, userId } = useAuth();
   // A prefix is a content identity: a gameplay fallback or an offline copy cannot
   // prove that this URL is a released translation. Resolve E before its query.
   const livePrefixServing = useQuestServing({
@@ -334,7 +334,13 @@ export default function QuestByIdScreen({ route, publicProjection, publicStructu
     );
   }, [progressPending, questId, reviewInvite]);
 
+  // The web auth facade temporarily masks the owner during cold restore. That
+  // is not a guest session: mounting its wizard can paint the intro before the
+  // account progress arrives (#2270), moving the map by the step navigation.
+  // Keep the existing loading shell until identity is settled; the public
+  // bundle and guest storage reads can still proceed in parallel.
   const isLoading =
+    (Platform.OS === 'web' && !authReady) ||
     Boolean(route && serving.pending && !serving.projection) ||
     isQuestLoading ||
     (isAuthenticated ? progressLoading || guestFlow.migrationPending : Boolean(questId) && !guestFlow.guestReady);

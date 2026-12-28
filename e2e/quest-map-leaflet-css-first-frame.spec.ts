@@ -478,8 +478,41 @@ test.describe('@perf quest map: Leaflet CSS before the first map frame (#2324, #
           }).toBe(1)
           const routesBeforeReload = raw.finishedFixtureRoutes.length
           cssGate = resetCssGate()
-          await page.reload({ waitUntil: 'domcontentloaded' })
-          await check('cold reload')
+          // Exercise the real deferred owner and progress restore on reload.
+          // Hold only these existing synthetic GETs, then let their original
+          // fixture handlers serve the authoritative owner and saved step.
+          let releaseOwner = () => {}
+          let releaseProgress = () => {}
+          const ownerGate = new Promise<void>(resolve => { releaseOwner = resolve })
+          const progressGate = new Promise<void>(resolve => { releaseProgress = resolve })
+          let ownerSeen = false
+          let progressSeen = false
+          const ownerMatcher = (url: URL) => url.origin === origin && url.pathname === '/api/user/me/'
+          const progressMatcher = (url: URL) => url.origin === origin &&
+            url.pathname === '/api/quest-progress/quest/e2e-quest-map-css-first-frame/'
+          await page.route(ownerMatcher, async route => {
+            if (route.request().method() === 'GET') { ownerSeen = true; await ownerGate }
+            await route.fallback()
+          })
+          await page.route(progressMatcher, async route => {
+            if (route.request().method() === 'GET') { progressSeen = true; await progressGate }
+            await route.fallback()
+          })
+          try {
+            await page.reload({ waitUntil: 'domcontentloaded' })
+            await expect.poll(() => ownerSeen, { message: 'cold identity read held' }).toBe(true)
+            await expect(page.getByTestId('quest-intro-start')).toHaveCount(0)
+            await expect(page.getByTestId('quest-step-check')).toHaveCount(0)
+            releaseOwner()
+            await expect.poll(() => progressSeen, { message: 'cold saved progress read held' }).toBe(true)
+            await expect(page.getByTestId('quest-intro-start')).toHaveCount(0)
+            await expect(page.getByTestId('quest-step-check')).toHaveCount(0)
+            releaseProgress()
+            await check('cold reload')
+          } finally {
+            releaseOwner()
+            releaseProgress()
+          }
           expect((await readProbe(page)).geometryFrames[0]?.activeCard.kind).toBe('step')
           await revealRecommendations(recommendationsBeforeReload)
           const isControlled = (url: string) => raw.controlledCssFailures.includes(url)

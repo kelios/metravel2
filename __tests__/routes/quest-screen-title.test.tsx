@@ -28,7 +28,7 @@ jest.mock('@/components/quests/QuestLocaleUnavailable', () => ({
     return <Text testID="quest-locale-unavailable">{props.temporary ? 'retryable-locale' : 'unavailable-locale'}</Text>
   },
 }))
-const mockUseAuth = jest.fn(() => ({ isAuthenticated: true }))
+const mockUseAuth = jest.fn(() => ({ authReady: true, isAuthenticated: true }))
 const mockUseQuestBundle = jest.fn(() => ({
   bundle: {
     id: 77,
@@ -222,7 +222,7 @@ describe('Quest screen title sync', () => {
     mockUseQuestServing.mockReturnValue({ projection: null, pending: false, offline: false, refetch: jest.fn() })
     mockPublishVersions.mockClear()
     mockTrackQuestView.mockClear()
-    mockUseAuth.mockReturnValue({ isAuthenticated: true })
+    mockUseAuth.mockReturnValue({ authReady: true, isAuthenticated: true })
     mockUseQuestBundle.mockClear()
     mockUseQuestBundle.mockReturnValue({
       bundle: {
@@ -354,7 +354,7 @@ describe('Quest screen title sync', () => {
       locale: 'pl', path: '/pl/quests/4/different-quest',
     }] }, expected: ruSharePath },
   ])('shares $expected for $contentLocale without changing the unprefixed document canonical', async ({ contentLocale, servingData, expected }) => {
-    mockUseAuth.mockReturnValue({ isAuthenticated: false })
+    mockUseAuth.mockReturnValue({ authReady: true, isAuthenticated: false })
     const original = mockUseQuestBundle()
     mockUseQuestBundle.mockReturnValue({ ...original, bundle: { ...original.bundle, contentLocale } } as any)
     mockUseQuestServing.mockReturnValue({ projection: servingData, pending: false, offline: false, refetch: jest.fn() } as any)
@@ -549,7 +549,7 @@ describe('Quest screen title sync', () => {
   it.each(['4', 'minsk', 'minsk-city'])(
     'canonicalizes the quest to its city id after hydration when opened as /quests/%s',
     async (citySegment) => {
-      mockUseAuth.mockReturnValue({ isAuthenticated: false })
+      mockUseAuth.mockReturnValue({ authReady: true, isAuthenticated: false })
       const params = { city: citySegment, questId: 'minsk-cmok', step: '2' }
       mockUseLocalSearchParams.mockReturnValue(params)
       const current = mockUseQuestBundle()
@@ -735,7 +735,7 @@ describe('Quest screen title sync', () => {
   })
 
   it('renders the quest wizard in guest mode for logged-out users without loading server progress', async () => {
-    mockUseAuth.mockReturnValue({ isAuthenticated: false })
+    mockUseAuth.mockReturnValue({ authReady: true, isAuthenticated: false })
     mockUseQuestBundle.mockReturnValue({
       bundle: {
         id: 77,

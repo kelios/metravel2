@@ -53,11 +53,11 @@ const TravelArticleNextAction = React.lazy(() =>
 const TravelArticleShareTripCta = React.lazy(() =>
   Promise.resolve(import('../travelPageDeferredWidgets')).then((m) => ({ default: m.TravelArticleShareTripCta })),
 )
-// The save-route block and its Back-focus helper stay out of the article entry
-// chunk. The button is only pressed after this chunk has loaded, so focus is armed
-// synchronously inside it, before navigation.
+// The save-route block arrives at the same article end as the share CTA.
+// Keep its Back-focus helper out of the entry chunk, with the same lazy render
+// boundary and synchronous focus arming inside the already-loaded button.
 const TravelRegisterCtaSection = React.lazy(() =>
-  Promise.resolve(import('./TravelRegisterCtaSection')).then((m) => ({ default: m.default })),
+  Promise.resolve(import('../travelPageDeferredWidgets')).then((m) => ({ default: m.TravelRegisterCtaSection })),
 )
 
 

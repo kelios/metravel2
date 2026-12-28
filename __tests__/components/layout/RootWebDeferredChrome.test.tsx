@@ -1,8 +1,15 @@
 import { act, render, waitFor } from '@testing-library/react-native'
 import { Platform } from 'react-native'
+import { METRICS } from '@/constants/layout'
 
 import RootWebDeferredChrome from '@/components/layout/RootWebDeferredChrome'
 import { emitAppInstallSignal, resetAppInstallSignalForTests } from '@/utils/appInstallSignal'
+
+let mockViewportWidth = 1024
+jest.mock('@/hooks/useResponsive', () => ({
+  ...jest.requireActual('@/hooks/useResponsive'),
+  useBreakpoints: () => ({ isDesktop: mockViewportWidth >= require('@/constants/layout').METRICS.breakpoints.desktop }),
+}))
 
 jest.mock('@/components/ui/NetworkStatus', () => ({
   __esModule: true,
@@ -73,6 +80,7 @@ describe('RootWebDeferredChrome', () => {
   })
 
   afterEach(() => {
+    mockViewportWidth = 1024
     jest.useRealTimers()
     document.documentElement.classList.remove('app-hydrated')
   })
@@ -111,6 +119,32 @@ describe('RootWebDeferredChrome', () => {
     await waitFor(() => {
       expect(getByTestId('footer').props.accessibilityHint).toBe('true')
     })
+  })
+
+  it('only mounts the dock controller below its own desktop breakpoint and clears the measured dock on resize', async () => {
+    const setDockHeight = jest.fn()
+    const props = { isMobile: false, pathname: '/travels/test-route', showFooter: true, isTravelPerformanceRoute: true, setDockHeight }
+    mockViewportWidth = METRICS.breakpoints.desktop
+    const view = await render(<RootWebDeferredChrome {...props} />)
+    await waitFor(() => expect(view.getByTestId('runtime-effects')).toBeTruthy())
+    expect(view.queryByTestId('footer')).toBeNull()
+    expect(setDockHeight).toHaveBeenLastCalledWith(0)
+
+    // 1279 still has the root's CSS dock even though its content is desktop.
+    mockViewportWidth = METRICS.breakpoints.desktop - 1
+    await view.rerender(<RootWebDeferredChrome {...props} />)
+    await waitFor(() => expect(view.getByTestId('footer').props.accessibilityHint).toBe('true'))
+
+    mockViewportWidth = METRICS.breakpoints.desktop
+    await view.rerender(<RootWebDeferredChrome {...props} />)
+    await waitFor(() => expect(view.queryByTestId('footer')).toBeNull())
+    expect(setDockHeight).toHaveBeenLastCalledWith(0)
+
+    mockViewportWidth = METRICS.breakpoints.desktop - 1
+    await view.rerender(<RootWebDeferredChrome {...props} showFooter={false} />)
+    expect(view.queryByTestId('footer')).toBeNull()
+    await view.rerender(<RootWebDeferredChrome {...props} />)
+    await waitFor(() => expect(view.getByTestId('footer').props.accessibilityHint).toBe('true'))
   })
 
   it.each(['/quests/35/istanbul', '/pl/quests/35/istanbul', '/map'])(

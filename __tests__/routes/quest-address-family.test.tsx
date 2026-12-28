@@ -70,7 +70,7 @@ jest.mock('@/i18n/LocaleProvider', () => ({
   useLocale: () => ({ locale: 'ru' }),
   useTranslation: () => ({ t: jest.requireActual('@/i18n').translate }),
 }))
-jest.mock('@/context/AuthContext', () => ({ useAuth: () => ({ isAuthenticated: mockAuthenticated, userId: mockAuthenticated ? '101' : null }) }))
+jest.mock('@/context/AuthContext', () => ({ useAuth: () => ({ authReady: true, isAuthenticated: mockAuthenticated, userId: mockAuthenticated ? '101' : null }) }))
 jest.mock('@/components/quests/useGuestQuestFlow', () => ({
   useGuestQuestFlow: () => ({
     guestInitial: null, guestReady: true, guestFreeSteps: 2,
