@@ -1,3 +1,4 @@
+import { routeAuth, routeTransport } from '../helpers/plannedRouteWrite'
 import type { RoutePoint } from '@/api/plannedTrips'
 import { mapPlacesCatalogResponse } from '@/utils/placesCatalog'
 
@@ -40,7 +41,7 @@ const makeTripDto = (pointCount: number) => ({
 const loadApi = (apiClientMock: { put: jest.Mock }) => {
   jest.resetModules()
   jest.doMock('@/api/client', () => ({
-    apiClient: apiClientMock,
+    apiClient: routeTransport(apiClientMock.put),
     ApiError: class ApiError extends Error {
       status: number
       constructor(status: number, message: string) {
@@ -76,7 +77,7 @@ describe('updateTripRoute payload', () => {
     }] }).places
     const apiClientMock = { put: jest.fn(async () => makeTripDto(1)) }
     const { updateTripRoute } = loadApi(apiClientMock)
-    await updateTripRoute({ tripId: 42, route: [{
+    await updateTripRoute({ ...routeAuth(42), tripId: 42, route: [{
       id: `place-${place.id}`, name: place.title, description: null,
       type: place.travelId == null ? 'custom' : 'place', placeId: place.travelId,
       coordinates: [place.lngNumber, place.latNumber],
@@ -93,7 +94,7 @@ describe('updateTripRoute payload', () => {
     const apiClientMock = { put: jest.fn(async () => makeTripDto(ROUTE_LENGTH)) }
     const { updateTripRoute } = loadApi(apiClientMock)
 
-    const trip = await updateTripRoute({ tripId: 42, route: makeRoute() })
+    const trip = await updateTripRoute({ ...routeAuth(42), tripId: 42, route: makeRoute() })
 
     expect(apiClientMock.put).toHaveBeenCalledTimes(1)
     const [url, body] = apiClientMock.put.mock.calls[0] as [string, { points: unknown[] }]
@@ -113,7 +114,7 @@ describe('updateTripRoute payload', () => {
     const apiClientMock = { put: jest.fn(async () => makeTripDto(ROUTE_LENGTH)) }
     const { updateTripRoute } = loadApi(apiClientMock)
 
-    await updateTripRoute({ tripId: 42, route: makeRoute() })
+    await updateTripRoute({ ...routeAuth(42), tripId: 42, route: makeRoute() })
 
     const [, body] = apiClientMock.put.mock.calls[0] as [
       string,
@@ -139,6 +140,7 @@ describe('updateTripRoute payload', () => {
     const base = makeRoute().slice(0, 3)
 
     await updateTripRoute({
+      ...routeAuth(42),
       tripId: 42,
       route: [
         base[0],
@@ -182,6 +184,7 @@ describe('updateTripRoute payload', () => {
     const base = makeRoute().slice(0, 3)
 
     await updateTripRoute({
+      ...routeAuth(42),
       tripId: 42,
       route: [
         { ...base[0], dayNumber: 1 },

@@ -16,6 +16,7 @@ import { translate as i18nT } from '@/i18n'
 import { createQueryWrapper } from '../../helpers/testQueryClient'
 
 const mockRouteMutate = jest.fn()
+let mockCurrencyBlocked = false
 
 jest.mock('@/api/places', () => ({ fetchPlacesCatalog: jest.fn() }))
 jest.mock('@/api/travelsApi', () => ({ fetchTravels: jest.fn() }))
@@ -24,7 +25,7 @@ jest.mock('@/hooks/usePlannedTripsApi', () => ({
   useRouteTemplates: () => ({ data: [] }),
   useTripRouteElevation: () => ({ data: undefined }),
   useRefreshTripRouteElevation: () => ({ mutate: jest.fn(), isPending: false }),
-  useUpdateTripRoute: () => ({ mutate: mockRouteMutate, isPending: false }),
+  useUpdateTripRoute: () => ({ mutate: mockRouteMutate, isPending: false, currencyBlocked: mockCurrencyBlocked }),
   useUpdateTripTransport: () => ({ mutate: jest.fn(), isPending: false }),
   useUpdateTripBikeType: () => ({ mutate: jest.fn(), isPending: false }),
 }))
@@ -142,6 +143,49 @@ const fillBooking = async (
 describe.each(['stack', 'mapFirst'] as const)('RouteBuilder: бронь ночёвки (%s)', (layout) => {
   beforeEach(() => {
     mockRouteMutate.mockReset()
+    mockCurrencyBlocked = false
+  })
+
+  it('при цене 0 выбор одной валюты меняет подпись маршрута, очистка цены снимает код', async () => {
+    const night = makePoint({ type: 'overnight', booking: {
+      address: null, price: 0, currency: 'EUR', url: null, checkinTime: null,
+    } })
+    const trip = { ...makeTrip([night, makePoint({ id: 'b' })]), overnightCurrencyCodes: ['PLN', 'EUR'] }
+    const { getByTestId, getByText, queryByTestId } = await render(<RouteBuilder trip={trip} layout={layout} />, {
+      wrapper: createQueryWrapper().Wrapper,
+    })
+    await fireEvent.press(getByTestId('route-builder-edit-0'))
+    await fireEvent.press(getByTestId('route-builder-overnight-currency'))
+    await fireEvent.press(getByText('PLN'))
+    expect(getByTestId('bottom-sheet-panel')).toBeTruthy()
+    await fireEvent.press(getByText('EUR'))
+    await fireEvent.press(getByText('PLN'))
+    await fireEvent.press(getByTestId('route-builder-apply-currency'))
+    await fireEvent.press(getByTestId('route-builder-edit-save'))
+    expect(getByText('0 PLN')).toBeTruthy()
+    await fireEvent.press(getByTestId('route-builder-save'))
+    expect(mockRouteMutate.mock.calls[0][0].route[0].booking.currency).toBe('PLN')
+    await fireEvent.press(getByTestId('route-builder-edit-0'))
+    await fillBooking(getByTestId, { price: '' })
+    expect(queryByTestId('route-builder-overnight-currency')).toBeNull()
+    await fillBooking(getByTestId, { price: '9' })
+    expect(getByText('Выбрать валюту')).toBeTruthy()
+  })
+
+  it('выключенная запись оставляет код видимым и объясняет блокировку до PUT', async () => {
+    mockCurrencyBlocked = true
+    const night = makePoint({ type: 'overnight', booking: {
+      address: null, price: 54, currency: 'EUR', url: null, checkinTime: null,
+    } })
+    const { getByTestId, getByText, queryByTestId } = await renderRouteBuilder([night, makePoint({ id: 'b' })], layout)
+    await fireEvent.press(getByTestId('route-builder-edit-0'))
+    expect(queryByTestId('route-builder-overnight-currency')).toBeNull()
+    expect(getByText('Валюта · EUR')).toBeTruthy()
+    await fillBooking(getByTestId, { address: 'Market' })
+    await fireEvent.press(getByTestId('route-builder-edit-save'))
+    expect(getByTestId('route-builder-save-error').props.children).toBe(i18nT('tripsStatic:plan.overnight.blocked'))
+    expect(getByTestId('route-builder-save').props.accessibilityState.disabled).toBe(true)
+    expect(mockRouteMutate).not.toHaveBeenCalled()
   })
 
   it('показывает поля брони только у типа «ночёвка»', async () => {

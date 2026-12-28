@@ -32,8 +32,9 @@ export interface OvernightBooking {
   address: string | null
   /** Абсолютный http(s)-адрес брони, нормализованный общим контрактом ссылок. */
   url: string | null
-  /** Цена за ночь. Валюты в контракте нет — число показывается без символа. */
+  /** Цена за ночь. Без явного кода валюта неизвестна. */
   price: number | null
+  currency?: string | null
   /** Время заезда в форме `ЧЧ:ММ`; секунды бэкенда сюда не доезжают. */
   checkinTime: string | null
 }
@@ -161,6 +162,7 @@ export interface PlannedTrip {
   startPoint: RoutePoint | null
   status: TripPlanStatus
   organizer: TripPerson
+  overnightCurrencyCodes?: string[]
   route: RoutePoint[]
   routeGeometry: RouteGeometry | null
   routeSummary: RouteSummary | null

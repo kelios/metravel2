@@ -56,30 +56,52 @@ export function openPendingBookPreviewWindow(): Window | null {
 <html lang="${locale.htmlLang}" dir="${locale.direction}">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${i18nT('shared:utils.openBookPreviewWindow.title')}</title>
 <style>
+  :root { color-scheme: light dark; }
   body {
+    box-sizing: border-box;
+    padding: 16px;
     margin: 0;
     min-height: 100vh;
     display: grid;
     place-items: center;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-    color: var(--color-text);
-    background: var(--color-backgroundSecondary);
+    color: CanvasText;
+    background: Canvas;
   }
   .card {
-    border: 1px solid var(--color-borderLight);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    border: 1px solid GrayText;
     border-radius: 12px;
     padding: 18px 20px;
-    background: var(--color-surface);
+    background: Canvas;
     box-shadow: 0 8px 18px rgba(20, 45, 70, 0.08);
     font-size: 15px;
     font-weight: 600;
   }
+  .card::before {
+    content: "";
+    flex: none;
+    width: 20px;
+    height: 20px;
+    border: 3px solid currentColor;
+    border-inline-end-color: transparent;
+    border-radius: 50%;
+  }
+  @keyframes spin { to { transform: rotate(1turn); } }
+  @media (prefers-reduced-motion: no-preference) {
+    .card::before { animation: spin 1s linear infinite; }
+  }
 </style>
 </head>
 <body>
-  <div class="card">${i18nT('shared:utils.openBookPreviewWindow.title')}</div>
+  <div class="card" role="status">${i18nT('shared:utils.openBookPreviewWindow.title')}</div>
 </body>
 </html>`;
 

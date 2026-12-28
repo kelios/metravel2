@@ -7,7 +7,7 @@ import { decodeEncodedPolyline } from '@/utils/encodedPolyline';
 import { normalizeLngLat } from '@/utils/routeExport/normalize';
 import { buildElevationProfile } from '@/utils/routeFileParser';
 import { parseTripDateTime } from '@/utils/tripDateTime';
-import { isOvernightPoint, overnightBookingFromBe } from '@/utils/overnightBooking';
+import { overnightCurrencyCodes, isOvernightPoint, overnightBookingFromBe } from '@/utils/overnightBooking';
 import { dayNumberFromBe } from '@/utils/routePointDay';
 import { arrivalModeFromBe } from '@/utils/routePointArrivalMode';
 import type { ParsedRoutePoint } from '@/types/travelRoutes';
@@ -60,6 +60,7 @@ interface BeRoutePoint {
   address?: string | null;
   booking_url?: string | null;
   price?: number | string | null;
+  currency?: string | null;
   checkin_time?: string | null;
   // #1845: день похода. Необязательный — бэкенд без миграции #1841 поле
   // не отдаёт, и точка обязана нормализоваться без него.
@@ -117,6 +118,7 @@ export interface PlannedTripDto {
   start_lng?: number | null;
   status?: 'draft' | 'planned' | 'ongoing' | 'completed' | string | null;
   owner?: BeUserLike;
+  overnight_currency_codes?: unknown;
   participants?: BeParticipant[] | null;
   route?: { points?: BeRoutePoint[] | null } | null;
   route_geometry?: unknown;
@@ -511,6 +513,7 @@ export const mapTrip = (dto: PlannedTripDto): PlannedTrip => {
     startPoint: mapTripStartPoint(dto, region),
     status: planStatusFromFacade(dto.status),
     organizer: owner,
+    overnightCurrencyCodes: overnightCurrencyCodes(dto.overnight_currency_codes),
     route,
     routeGeometry: normalizeRouteGeometry(dto.route_geometry),
     // #1490: своей оценки расстояния/времени у клиента больше нет. Пока бэкенд

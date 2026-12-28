@@ -121,6 +121,7 @@ const bookingSignature = (point: RoutePoint): string => {
     booking.address ?? '',
     booking.url ?? '',
     booking.price ?? '',
+    booking.currency ?? '',
     booking.checkinTime ?? '',
   ].join('~');
 };

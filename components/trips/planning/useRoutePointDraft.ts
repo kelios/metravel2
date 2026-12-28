@@ -137,7 +137,11 @@ export function useRoutePointDraft({
   // передаёт в контейнер полтора десятка пропсов.
   const handleEditBookingChange = useCallback(
     (field: OvernightBookingField, value: string) => {
-      setEditBooking((prev) => ({ ...prev, [field]: value }));
+      setEditBooking((prev) => ({
+        ...prev,
+        [field]: value,
+        ...(field === 'price' && !value.trim() ? { currency: '' } : {}),
+      }));
       setEditError(null);
     },
     [],

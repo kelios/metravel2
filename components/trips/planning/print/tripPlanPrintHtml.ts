@@ -6,7 +6,8 @@
 import type { TripGearItem } from '@/api/plannedTripsGear'
 import type { OvernightBooking } from '@/api/plannedTripsTypes'
 import { getActiveLocaleDefinition, translate as i18nT } from '@/i18n'
-import { formatDate, formatNumber } from '@/i18n/format'
+import { overnightSummaryLines, formatOvernightPrice } from '../routeOvernightBooking'
+import { formatDate } from '@/i18n/format'
 import { escapeHtml } from '@/utils/htmlUtils'
 import { parseTripDateTime } from '@/utils/tripDateTime'
 import {
@@ -92,7 +93,7 @@ const bookingHtml = (booking: OvernightBooking | null | undefined): string => {
   const rows = [
     booking.address ? `<div><span class="k">${esc(i18nT('trips:components.trips.planning.print.booking.address'))}</span> ${esc(booking.address)}</div>` : '',
     booking.checkinTime ? `<div>${esc(i18nT('trips:components.trips.planning.print.booking.checkin', { time: booking.checkinTime }))}</div>` : '',
-    booking.price != null ? `<div>${esc(i18nT('trips:components.trips.planning.print.booking.price', { price: formatNumber(booking.price) }))}</div>` : '',
+    booking.price != null ? `<div>${esc(i18nT('trips:components.trips.planning.print.booking.price', { price: formatOvernightPrice(booking.price, booking.currency) }))}</div>` : '',
     booking.url ? `<div><span class="k">${esc(i18nT('trips:components.trips.planning.print.booking.link'))}</span> <span class="url">${esc(booking.url)}</span></div>` : '',
   ].filter(Boolean)
   return rows.length ? `<div class="booking">${rows.join('')}</div>` : ''
@@ -167,7 +168,9 @@ const summaryHtml = (model: TripPlanPrintModel): string => {
   if (model.hasDays) tiles.push([i18nT('trips:components.trips.planning.print.summary.days'), String(model.days.filter((d) => d.dayNumber != null).length)])
   tiles.push([i18nT('trips:components.trips.planning.print.summary.points'), String(trip.route.length)])
   if (model.overnights.length) tiles.push([i18nT('trips:components.trips.planning.print.summary.overnights'), String(model.overnights.length)])
-  return `<div class="tiles">${tiles.map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>`
+  const costs = overnightSummaryLines(trip.route)
+  const costBlock = costs.length ? `<div class="booking">${costs.map(line => `<div>${esc(line)}</div>`).join('')}</div>` : ''
+  return `<div class="tiles">${tiles.map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>${costBlock}`
 }
 
 const daysTableHtml = (model: TripPlanPrintModel): string => {

@@ -1,3 +1,4 @@
+import { routeAuth, routeTransport } from '../helpers/plannedRouteWrite'
 // #2055: способ прибытия к точке доезжает из ответа API в домен и обратно в PUT.
 // Без ключа в полном PUT бэкенд пишет `''`, и сохранение из конструктора
 // молча стирало бы поезд, перелёты и автобусы поездки.
@@ -31,7 +32,7 @@ const point = (index: number, extra: Partial<RoutePoint> = {}): RoutePoint => ({
 const loadApi = (apiClientMock: { put: jest.Mock }) => {
   jest.resetModules()
   jest.doMock('@/api/client', () => ({
-    apiClient: apiClientMock,
+    apiClient: routeTransport(apiClientMock.put),
     ApiError: class ApiError extends Error {
       status: number
       constructor(status: number, message: string) {
@@ -81,6 +82,7 @@ describe('arrival_mode', () => {
     const { updateTripRoute } = loadApi(apiClientMock)
 
     await updateTripRoute({
+      ...routeAuth(47),
       tripId: 47,
       route: [
         point(0, { arrivalMode: 'train' }),
@@ -110,6 +112,7 @@ describe('ROUTE_POINT_PUT_KEYS', () => {
     const { ROUTE_POINT_PUT_KEYS } = require('@/api/plannedTripsRequests') as typeof import('@/api/plannedTripsRequests')
 
     await api.updateTripRoute({
+      ...routeAuth(47, ['PLN']),
       tripId: 47,
       route: [
         point(0),

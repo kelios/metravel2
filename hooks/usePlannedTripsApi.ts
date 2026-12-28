@@ -4,7 +4,10 @@ import { readRetryTwice } from '@/utils/queryRetryPolicy';
 // только React Query. Мутации оптимистично/инвалидируют связанные кэши.
 // До готовности BE работает на мок-фолбэке из api/plannedTrips.ts.
 
-import { useCallback } from 'react';
+import { useCallback, useRef } from 'react';
+import { useCommittedSettingsOwnerScope } from '@/hooks/useCommittedSettingsOwnerScope';
+import { incompatibleOvernightCurrency } from '@/utils/overnightBooking';
+import { currencyBaseline, type RouteWrite } from '@/api/plannedTripRouteWrite';
 import {
   useMutation,
   useQuery,
@@ -52,7 +55,7 @@ import {
 import { queryKeys } from '@/api/queryKeys';
 import { trackPlannerCreateFailed, trackPlannerFirstSavedPoint, trackPlannerTripCreated } from '@/utils/tripPlannerAnalytics';
 import { useQueryOwner } from '@/hooks/useQueryOwner';
-import type { SettingsOwnerScope } from '@/utils/settingsOwnerScope';
+import { captureSettingsOwnerScope, type SettingsOwnerScope } from '@/utils/settingsOwnerScope';
 import { useAuthStore } from '@/stores/authStore';
 import {
   trackTripCreated,
@@ -285,18 +288,85 @@ export function useUpdateTripBikeType() {
   });
 }
 
-export function useUpdateTripRoute() {
+type RouteCallbacks = {
+  onSuccess?: (trip: PlannedTrip) => void;
+  onError?: (error: unknown) => void;
+  onSettled?: () => void;
+};
+
+export function useUpdateTripRoute(trip?: PlannedTrip) {
   const qc = useQueryClient();
   const owner = useQueryOwner();
-  return useMutation<PlannedTrip, unknown, UpdateRouteInput>({
-    mutationFn: updateTripRoute,
-    onSuccess: (trip) => {
-      trackPlannerFirstSavedPoint(trip.id, trip.route);
-      qc.setQueryData<PlannedTrip>(queryKeys.plannedTrip(trip.id), trip);
-      invalidateRouteElevation(qc, trip.id);
-      void qc.invalidateQueries({ queryKey: queryKeys.plannedTripsMine(owner) });
+  const lease = useCommittedSettingsOwnerScope(owner, String(trip?.id ?? 'create'));
+  // The route draft belongs to the initial snapshot, not an arbitrary later refetch.
+  const baseline = useRef(trip ? currencyBaseline(trip) : null);
+  const mutation = useMutation<PlannedTrip, unknown, RouteWrite>({
+    retry: false,
+    mutationFn: (input) => {
+      input.scope.beforeFetch();
+      const cached = qc.getQueryData<PlannedTrip>(queryKeys.plannedTrip(input.tripId));
+      if (cached && currencyBaseline(cached) !== currencyBaseline(input.source)) {
+        throw new Error('Trip currency state changed');
+      }
+      return updateTripRoute(input);
+    },
+    onError: async (_error, input) => {
+      if (!input.session.isCurrent()) return;
+      const detail = { queryKey: queryKeys.plannedTrip(input.tripId), exact: true };
+      await qc.cancelQueries(detail);
+      // An immediate failed refetch would unmount the editor and discard its draft.
+      if (input.session.isCurrent()) void qc.invalidateQueries({ ...detail, refetchType: 'none' });
+    },
+    onSuccess: async (saved, input) => {
+      if (!input.session.isCurrent()) return;
+      await qc.cancelQueries({ queryKey: queryKeys.plannedTrip(saved.id), exact: true });
+      if (!input.session.isCurrent()) return;
+      if (trip && input.scope.isCurrent()) baseline.current = currencyBaseline(saved);
+      trackPlannerFirstSavedPoint(saved.id, saved.route);
+      qc.setQueryData<PlannedTrip>(queryKeys.plannedTrip(saved.id), saved);
+      invalidateRouteElevation(qc, saved.id);
+      void qc.invalidateQueries({ queryKey: queryKeys.plannedTripsMine(input.scope.owner) });
     },
   });
+
+  // Capture before entering the mutation queue, including the second step of creation.
+  const bind = (input: UpdateRouteInput, source = trip): RouteWrite => {
+    const scope = lease.getScope();
+    const session = captureSettingsOwnerScope(scope?.owner);
+    if (!scope || !session || !source || source.id !== input.tripId || String(source.organizer.id) !== scope.owner) {
+      throw Object.assign(new Error('Trip owner changed'), { name: 'AbortError' });
+    }
+    if (trip && baseline.current !== currencyBaseline(source)) throw new Error('Trip currency state changed');
+    return { ...input, source, scope, session };
+  };
+
+  return {
+    lease,
+    currencyBlocked: Boolean(trip && (baseline.current !== currencyBaseline(trip)
+      || incompatibleOvernightCurrency(trip.route, trip.overnightCurrencyCodes))),
+    isPending: mutation.isPending,
+    mutate(input: UpdateRouteInput, callbacks: RouteCallbacks, createdTrip?: PlannedTrip) {
+      let write: RouteWrite;
+      try {
+        write = bind(input, createdTrip);
+      } catch (error) {
+        if (!(error instanceof Error && error.name === 'AbortError')) callbacks.onError?.(error);
+        callbacks.onSettled?.();
+        return;
+      }
+      mutation.mutate(write, {
+        onSuccess: saved => { if (write.scope.isCurrent()) callbacks.onSuccess?.(saved); },
+        onError: error => { if (write.scope.isCurrent()) callbacks.onError?.(error); },
+        onSettled: callbacks.onSettled,
+      });
+    },
+    async mutateAsync(input: UpdateRouteInput) {
+      const write = bind(input);
+      const saved = await mutation.mutateAsync(write);
+      write.scope.beforeFetch();
+      return saved;
+    },
+  };
 }
 
 export function useSetRsvp() {

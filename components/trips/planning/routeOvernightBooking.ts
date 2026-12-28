@@ -8,17 +8,20 @@ import { translate as i18nT } from '@/i18n';
 import { formatNumber } from '@/i18n/format';
 import {
   hasOvernightBooking,
+  overnightCosts,
+  isCurrencyCode,
   normalizeBookingUrl,
   normalizeCheckinTime,
   parseOvernightPrice,
   pointOvernightBooking,
 } from '@/utils/overnightBooking';
 
-/** Черновик формы: все четыре поля — строки, пока пользователь их набирает. */
+/** Черновик формы: все поля — строки, пока пользователь их набирает. */
 export interface OvernightBookingDraft {
   address: string;
   url: string;
   price: string;
+  currency: string;
   checkinTime: string;
 }
 
@@ -28,6 +31,7 @@ export const EMPTY_OVERNIGHT_BOOKING_DRAFT: OvernightBookingDraft = {
   address: '',
   url: '',
   price: '',
+  currency: '',
   checkinTime: '',
 };
 
@@ -38,6 +42,7 @@ export const overnightBookingDraft = (
   const booking = pointOvernightBooking(point);
   if (!booking) return { ...EMPTY_OVERNIGHT_BOOKING_DRAFT };
   return {
+    currency: booking.currency ?? '',
     address: booking.address ?? '',
     url: booking.url ?? '',
     price: booking.price != null ? String(booking.price) : '',
@@ -74,14 +79,25 @@ export const parseOvernightBookingDraft = (
     address: draft.address.trim() || null,
     url,
     price,
+    ...(price != null && draft.currency ? { currency: draft.currency } : {}),
     checkinTime,
   };
   return { booking: hasOvernightBooking(booking) ? booking : null, error: null };
 };
 
-/**
- * Цена за ночь строкой: разряды по активной локали. Валюты в контракте поля
- * нет, поэтому символ не подставляется — единицу задаёт подпись «за ночь».
- */
-export const formatOvernightPrice = (price: number | null | undefined): string | null =>
-  price == null ? null : formatNumber(price);
+export function formatOvernightPrice(price?: number | null, currency?: string | null): string | null {
+  if (price == null) return null;
+  return isCurrencyCode(currency) ? `${formatNumber(price)} ${currency}` : formatNumber(price);
+}
+
+export function overnightSummaryLines(route: readonly RoutePoint[]): string[] {
+  const { cents, missingPrice, missingCurrency } = overnightCosts(route);
+  if (!cents.size && !missingPrice && !missingCurrency) return [];
+  const lines = [missingPrice || missingCurrency
+    ? i18nT('tripsStatic:plan.overnight.partial')
+    : i18nT('tripsStatic:plan.overnight.total')];
+  for (const [code, amount] of cents) lines.push(formatOvernightPrice(amount / 100, code)!);
+  if (missingPrice) lines.push(i18nT('tripsStatic:plan.overnight.missingPrice', { value: formatNumber(missingPrice) }));
+  if (missingCurrency) lines.push(i18nT('tripsStatic:plan.overnight.missingCurrency', { value: formatNumber(missingCurrency) }));
+  return lines;
+}

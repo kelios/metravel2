@@ -45,6 +45,7 @@ interface Props {
   description: string;
   /** #1843: черновик брони. Показывается только у точки «ночёвка». */
   booking: OvernightBookingDraft;
+  currencyCodes?: string[];
   /** #1845: день похода строкой; пусто — точка без дня. */
   dayNumber: string;
   /** #2056: способ прибытия. У первой точки поле не показывается. */
@@ -79,6 +80,7 @@ export default function RoutePointEditForm({
   lng: editLng,
   description: editDescription,
   booking: editBooking,
+  currencyCodes,
   dayNumber: editDayNumber,
   arrival,
   dayChips,
@@ -217,6 +219,7 @@ export default function RoutePointEditForm({
           styles={styles}
           colors={colors}
           draft={editBooking}
+          currencyCodes={currencyCodes}
           onChange={onBookingChange}
         />
       ) : null}

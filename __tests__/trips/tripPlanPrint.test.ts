@@ -181,6 +181,20 @@ describe('buildTripPlanPrintHtml', () => {
       printedAt: new Date(2026, 8, 23),
     })
 
+  it('суммирует все ночёвки одного дня и отмечает отдельные пробелы', () => {
+    const night = (id: string, price: number | null, currency?: string) => point(id, ...BORN, {
+      type: 'overnight', dayNumber: 3, booking: { address: null, checkinTime: null, url: null, price, currency },
+    })
+    const out = html([night('a', 80, 'PLN'), night('b', 120, 'PLN'), night('c', 50, 'EUR'),
+      night('d', 0), night('e', null)])
+    for (const text of ['80 PLN', '200 PLN', '50 EUR', 'неполный итог', 'без цены — 1', 'без валюты — 1']) {
+      expect(out).toContain(text)
+    }
+    expect(out).not.toContain('250 PLN')
+    expect(html([night('zero', 0, 'USD')])).toContain('0 USD')
+    expect(html([point('a', ...BORN)])).not.toContain('Стоимость ночёвок')
+  })
+
   it('экранирует пользовательский текст', () => {
     const out = html([point('<script>alert(1)</script>', 6.4, 49.8, { description: '"><img src=x onerror=alert(1)>' })], {
       title: 'Поход <b>',

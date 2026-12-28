@@ -1,8 +1,9 @@
+import type { RouteWrite } from './plannedTripRouteWrite';
 import type { SettingsOwnerScope } from '@/utils/settingsOwnerScope';
 import type {
   CommunityTripsFilters, CreateTripInput, DecideSuggestionInput, InviteInput, PlannedTrip,
   RouteTemplate, RsvpInput, SubmitReportInput, SuggestPointInput, SuggestionStatus,
-  TripRouteElevation, TripSuggestion, UpdateRouteInput, UpdateTripBikeTypeInput,
+  TripRouteElevation, TripSuggestion, UpdateTripBikeTypeInput,
   UpdateTripInput, UpdateTripTransportInput,
 } from '@/api/plannedTripsTypes';
 
@@ -20,7 +21,7 @@ export interface PlannedTripRepository {
   updatePlannedTripTransport(input: UpdateTripTransportInput): Promise<PlannedTrip>;
   updatePlannedTripBikeType(input: UpdateTripBikeTypeInput): Promise<PlannedTrip>;
   deletePlannedTrip(tripId: number | string): Promise<{ id: number }>;
-  updateTripRoute(input: UpdateRouteInput): Promise<PlannedTrip>;
+  updateTripRoute(input: RouteWrite): Promise<PlannedTrip>;
   setRsvp(input: RsvpInput): Promise<PlannedTrip>;
   inviteParticipants(input: InviteInput, scope: SettingsOwnerScope): Promise<{ invited: number }>;
   suggestPoint(input: SuggestPointInput): Promise<TripSuggestion>;
