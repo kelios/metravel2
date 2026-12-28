@@ -15,6 +15,22 @@ appId: by.metravel.app
       true: ${typeof DEV_CLIENT !== 'undefined' && DEV_CLIENT == '1'}
     commands:
       - openLink: "exp+metravel://expo-development-client/?url=http%3A%2F%2F127.0.0.1%3A8081"
+# На чистом гостевом симуляторе запрос перекрывает док и предшествует
+# онбордингу. Остальные наборы не меняют выбор телеметрии.
+- runFlow:
+    when:
+      platform: iOS
+      true: ${typeof GUEST_CATALOG_SMOKE !== 'undefined' && GUEST_CATALOG_SMOKE == '1'}
+    commands:
+      - extendedWaitUntil:
+          visible:
+            text: 'Помогать улучшать приложение\?|Пропустить онбординг|Маршруты|Куда поехать|Все квесты'
+          timeout: 30000
+      - tapOn:
+          id: "app-telemetry-consent-decline"
+          optional: true
+      - assertNotVisible:
+          id: "app-telemetry-consent-decline"
 - extendedWaitUntil:
     visible:
       text: "Маршруты|Куда поехать|Все квесты"

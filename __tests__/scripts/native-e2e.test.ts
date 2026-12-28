@@ -23,6 +23,33 @@ describe('native e2e source and result contract', () => {
     expect(Object.values(manifest.suites).every((suite: any) => suite.completeReviewScenes.length === 0)).toBe(true);
   });
 
+  it('handles first launch before selecting a real iPhone catalogue pin', () => {
+    const commands = (file: string) => YAML.parseAllDocuments(
+      fs.readFileSync(path.join(FLOW_ROOT, file), 'utf8'),
+    )[1].toJSON();
+    const flow = commands('quest-catalog-map-ios.yaml');
+    expect(flow[0].runFlow).toEqual({ file: 'launch.yaml', env: { GUEST_CATALOG_SMOKE: '1' } });
+    const launch = commands('launch.yaml');
+    const guest = launch.find((step: any) => step.runFlow?.when?.true?.includes('GUEST_CATALOG_SMOKE'));
+    expect(guest.runFlow.when.platform).toBe('iOS');
+    const decline = { id: 'app-telemetry-consent-decline' };
+    expect(guest.runFlow.commands).toEqual(expect.arrayContaining([
+      { tapOn: { ...decline, optional: true } }, { assertNotVisible: decline },
+    ]));
+    expect(JSON.stringify(launch)).not.toContain('app-telemetry-consent-accept');
+
+    // Reject the oversized 170×467 accessibility frame from the failed run.
+    const pin = { text: '^Квест$', width: 48, height: 58, tolerance: 6 };
+    const expand = flow.find((step: any) => step.repeat).repeat;
+    expect(expand.commands[0].runFlow.when.notVisible).toEqual(pin);
+    const tap = flow.findIndex((step: any) => step.tapOn?.text === pin.text);
+    expect(flow[tap - 2]).toEqual({ assertVisible: pin });
+    expect(flow[tap - 1]).toEqual({ takeScreenshot: 'ios-catalog-marker' });
+    expect(flow[tap]).toEqual({ tapOn: { ...pin, index: 0 } });
+    expect(flow[tap + 1].extendedWaitUntil.visible.id).toBe('quest-route-strip');
+    expect(JSON.stringify(flow)).not.toContain('"point":');
+  });
+
   it('uses only supported OS app links except the explicit warm rejection test', () => {
     const appLinks: string[] = [];
     let negativeLinks = 0;
