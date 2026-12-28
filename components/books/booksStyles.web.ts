@@ -150,6 +150,13 @@ export const editionCss=`
 .rbe .rbe-path ol{list-style:decimal;padding-left:20px;font-size:14px;line-height:20px;color:${c.textMuted}}
 .rbe .rbe-guide-open{margin:${sp.md}px 0 ${sp.lg}px}
 .rbe .ready-books-note p,.rbe .ready-books-preview p{margin:0 0 ${sp.sm}px}
+.rbe .rbe-pagetext{display:grid;gap:${sp.lg}px;align-items:start}
+.rbe .rbe-pagetext>article{min-width:0}
+.rbe .rbe-pagetext h4{${type(ty.h3)};margin:${sp.xs}px 0}
+.rbe .rbe-pagetext h5{font-size:inherit;font-weight:700;margin:0 0 ${sp.xs}px}
+.rbe .rbe-pagetext [lang] p{white-space:pre-line}
+.rbe .rbe-pagetext ul{display:flex;flex-wrap:wrap;gap:0 ${sp.md}px}
+.rbe .rbe-pagetext .rbe-link{min-width:44px}
 .rbe .rbe-faq .rbe-acc>summary{min-height:56px}
 .rbe .rbe-faq .rbe-acc-inner p{color:${c.textMuted}}
 .rbe .rbe-more{display:flex;overflow-x:auto;gap:${sp.md}px;margin:0 -${sp.md}px;padding:4px ${sp.md}px ${sp.sm}px;scroll-snap-type:x mandatory}
@@ -178,7 +185,7 @@ export const editionCss=`
   .rbe .rbe-dl-acts{width:auto;justify-content:flex-end}
   .rbe .rbe-dl-acts .rbe-btn{flex:none}
 }
-@media(min-width:800px){.rbe .rbe-hero h1{font-size:44px;line-height:50px;letter-spacing:-1px}.rbe-sticky{display:none}}
+@media(min-width:800px){.rbe .rbe-pagetext{grid-template-columns:repeat(2,minmax(0,1fr))}.rbe .rbe-hero h1{font-size:44px;line-height:50px;letter-spacing:-1px}.rbe-sticky{display:none}}
 @media(min-width:960px){
   .rbe-hero{grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:${sp.xxl}px}
   .rbe .rbe-styles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));overflow:visible;margin:0;padding:0;gap:${sp.md}px}

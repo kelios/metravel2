@@ -234,6 +234,11 @@ const LEGACY_MODES = {
     'kilobytes',
     'megabytes',
     'loadingPage',
+    'pageTextTitle',
+    'pageTextLoading',
+    'pageTextError',
+    'pageTextBlank',
+    'pageTextUnavailable',
     'routeSearch',
     'routeSearchClear',
     'routeSearchEmpty',
@@ -327,6 +332,7 @@ const LEGACY_MODES = {
     'paperControls',
     'paperStickers',
     'previewPageRange',
+    'pageTextPage',
     'heroEyebrow',
     'heroCoverAlt',
     'promiseByCountry',
@@ -484,13 +490,13 @@ it('preserves every existing literal-key registration and dispatch mode',()=>{
     expect(entries.map(([,name,key])=>[name,key])).toEqual(expected.map(key=>[key,key]));
   }
   const all=Object.values(LEGACY_MODES).flat();
-  expect(all).toHaveLength(382);
-  expect(new Set(all).size).toBe(382);
+  expect(all).toHaveLength(388);
+  expect(new Set(all).size).toBe(388);
   for(const key of [...EDITION_KEYS.filter(key=>key!=='providerSummary'),...EDITION_PLURALS.filter(key=>!key.startsWith('providerCities'))]){
     expect(all).toContain(key);
   }
 });
-it.each(['ru','be','uk','pl','en'] as const)('keeps all 382 registered dispatch results in %s, including plural count coercion',async(locale)=>{
+it.each(['ru','be','uk','pl','en'] as const)('keeps all 388 registered dispatch results in %s, including plural count coercion',async(locale)=>{
   try{
       await i18n.changeLanguage(locale);
       for(const params of [undefined,{count:2,value:'7',places:'31',pages:'108',volume:'3'},{count:'5',value:'5'},{count:0,value:'0'},{count:1,value:'1'},{count:21,value:'21'}]){

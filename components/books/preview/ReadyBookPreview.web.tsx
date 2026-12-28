@@ -8,7 +8,9 @@ import {makeBookPageLink,type BookPageLink} from '@/services/book/readyBooks/pag
 import {readBookReadingPosition,saveBookReadingPosition,clearBookReadingPosition} from '@/services/book/readyBooks/readingPosition';
 import {formatNumber} from '@/i18n';
 import {useBookCopy} from '../bookCopy';
+import {bookPageTextLayer} from '@/services/book/readyBooks/pageText';
 import BookPageExtract from './BookPageExtract.web';
+import BookPageText from './BookPageText.web';
 
 function PreviewPage({uri,alt,ratio}:{uri:string,alt:string,ratio:number}){
   const bookT=useBookCopy();
@@ -63,6 +65,8 @@ export default function ReadyBookPreview({book,profileId,stop,position,onClose}:
   useEffect(()=>{title.current?.focus();},[]);
   const preview=bookPreview(book,profileId,component);
   const pageCount=preview.pages.length;
+  const [textOpen,setTextOpen]=useState(false);
+  const textLayer=bookPageTextLayer(book,profileId,component);
   const pages=previewWindow(page,spread,pageCount);
   const updatePageDraft=(value:string)=>{
     const candidate=Number(value);
@@ -90,6 +94,7 @@ export default function ReadyBookPreview({book,profileId,stop,position,onClose}:
     if(event.key==='Escape'){event.preventDefault();onClose();}
     if(event.target instanceof HTMLInputElement||event.target instanceof HTMLSelectElement) return;
     if(scale>1&&event.target===enlargedViewport.current) return; // Let the browser scroll this focused region.
+    if(event.altKey||event.ctrlKey||event.metaKey||event.shiftKey) return; // Browser history and text selection.
     if(event.key==='ArrowRight'){event.preventDefault();move(spread?2:1);}if(event.key==='ArrowLeft'){event.preventDefault();move(spread?-2:-1);}
   }}><h2 tabIndex={-1} ref={title}>{bookT('preview')}</h2>
     <p>{formatNumber(profile.widthMm)} × {formatNumber(profile.heightMm)} {bookT('millimeters')} · {bookT('language')}</p>
@@ -124,6 +129,7 @@ export default function ReadyBookPreview({book,profileId,stop,position,onClose}:
     <div ref={enlargedViewport} tabIndex={scale>1?0:undefined} role={scale>1?'region':undefined}
       aria-label={scale>1?bookT('previewEnlargedPage'):undefined} aria-describedby={scale>1?scrollHintId:undefined}
       style={{overflowX:'auto'}}><div className="ready-books-pages" style={{width:`${scale*100}%`}}>{pages.map(number=>{const item=preview.pages[number-1];return <PreviewPage key={`${profileId}:${component}:${number}`} uri={item.uri} alt={item.alt} ratio={profile.widthMm/profile.heightMm}/>;})}</div></div>
+    {textLayer&&<BookPageText layer={textLayer} pages={pages} open={textOpen} onOpenChange={setTextOpen}/>}
     {component==='body'&&book.kind==='places'&&<BookPageExtract key={`${book.id}:${book.revision}:${profileId}`} book={book} profileId={profileId} page={page}/>}
     <details><summary>{bookT('contents')}</summary><ol lang={book.contentLocale}>{book.stops.map(item=><li key={item.id}><Button variant="ghost" fullWidth labelNumberOfLines={3} label={`${formatNumber(item.page)} · ${item.title}`} onPress={()=>{clearPageDraft();setComponent('body');const next={...positions,body:item.page};setPositions(next);persist(next,'body');title.current?.focus();}}/></li>)}</ol></details>
   </section>;
