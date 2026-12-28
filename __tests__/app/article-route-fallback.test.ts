@@ -23,19 +23,27 @@ const resolveFor = (origin: string, target: string, platform: string | null) => 
   getPackageForModule: () => null,
 }, target, platform)
 
-it.each([['web', '.web.ts', '.web.tsx'], ['ios', '.native.ts', '.native.tsx'], ['android', '.native.ts', '.native.tsx']])(
-  'resolves %s fallback to the actual exact route screen, not the generic UI or opposite platform',
-  (platform, adapterExtension, routeExtension) => {
+it.each([['web', '.web.tsx'], ['ios', '.native.tsx'], ['android', '.native.tsx']])(
+  'resolves %s fallback and direct route to the same non-route screen, without cross-route imports',
+  (platform, extension) => {
     expect(fs.readFileSync(appRoute, 'utf8')).toContain("export { default } from '@/components/article/ArticleRouteFallback'")
     const adapter = resolveFor(appRoute, fallback, platform).filePath
-    expect(adapter).toBe(fs.realpathSync(fallback + adapterExtension))
-    const source = fs.readFileSync(adapter, 'utf8')
+    expect(adapter).toBe(fs.realpathSync(fallback + extension))
+    const route = appRoute.replace('.tsx', extension)
+    const source = fs.readFileSync(route, 'utf8')
     const target = source.match(/export \{ default \} from '@\/(.+)'/)?.[1]
-    expect(target).toBe('app/(tabs)/article/[id]' + routeExtension.replace('.tsx', ''))
+    expect(target).toBe('components/article/ArticleRouteFallback' + extension.replace('.tsx', ''))
     if (!target) throw new Error('Missing platform screen export')
-    expect(resolveFor(adapter, path.join(ROOT, target), platform).filePath).toBe(fs.realpathSync(appRoute.replace('.tsx', routeExtension)))
-    expect(source).not.toMatch(/export.*(?:loader|generateMetadata)/)
-    expect(fs.readFileSync(appRoute.replace('.tsx', routeExtension), 'utf8')).not.toContain('ArticleRouteFallback')
+    expect(resolveFor(route, path.join(ROOT, target), platform).filePath).toBe(adapter)
+    const screen = fs.readFileSync(adapter, 'utf8')
+    expect(screen).not.toContain('@/app/')
+    expect(screen).not.toMatch(/export.*(?:loader|generateMetadata)/)
+    if (platform === 'web') {
+      expect(source).toContain('export async function loader')
+      expect(source).toContain('export async function generateMetadata')
+    } else {
+      expect(source).not.toMatch(/export.*(?:loader|generateMetadata)/)
+    }
   },
 )
 it('retains the functional generic article screen where there is no platform resolver', () => {
