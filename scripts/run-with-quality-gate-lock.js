@@ -49,6 +49,10 @@ try {
       ['ios:release:check', 'iOS'],
       ['release:check', 'Aggregate'],
     ])
+    if (name === 'check:preflight' && process.env.MT_PRE_PUSH_REQUIRED === '1') {
+      console.error('quality-gate-lock: BLOCKED — mandatory pre-push preflight did not run; retry after the owner finishes.')
+      process.exit(73)
+    }
     if (mandatoryReleaseChecks.has(name)) {
       console.error(`quality-gate-lock: BLOCKED — ${mandatoryReleaseChecks.get(name)} release check did not run; do not submit.`)
       process.exit(73)

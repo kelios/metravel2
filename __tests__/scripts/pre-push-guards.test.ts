@@ -223,7 +223,7 @@ describe('related Jest tests rule (#3468)', () => {
     expect(
       alreadyRunTests({ guards: [], changedFiles: ['components/travel/Card.tsx'], env: { [PREFLIGHT_SELECTIVE_TESTS_ENV]: '1' } })
     ).toContain('__tests__/api/travels.test.ts');
-    expect(readRepoFile('scripts/run-preflight-checks.js')).toContain("[PREFLIGHT_SELECTIVE_TESTS_ENV]: '1'");
+    expect(readRepoFile('scripts/run-preflight-checks.js')).toContain("[PREFLIGHT_SELECTIVE_TESTS_ENV]: selectiveTestsPassed ? '1' : '0'");
   });
 
   it('names the red tests in the failure line of the step', () => {

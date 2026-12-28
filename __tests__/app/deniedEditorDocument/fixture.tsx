@@ -58,9 +58,12 @@ jest.mock('@/api/activeQueryClient', () => ({ setActiveQueryClient: () => {} }))
 jest.mock('@expo/vector-icons/Feather', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/components/layout/CustomHeader', () => ({
   __esModule: true,
-  default: () => {
-    mockHeaderMount()
-    return require('react').createElement('div', { 'data-testid': 'main-header' })
+  default: ({ notFound = false }: { notFound?: boolean }) => {
+    mockHeaderMount(notFound)
+    return require('react').createElement('div', {
+      'data-testid': 'main-header',
+      'data-fixture-header-owner': notFound ? 'generic-404' : 'route',
+    })
   },
 }))
 jest.mock('@/app/(tabs)/quests/[city]/[questId]', () => ({
@@ -223,7 +226,7 @@ describe('intentional404 uses the actual root Stack before route SceneView (#270
     { cold: true, serverPath: '/+not-found', path: '/travel/0' },
     { cold: true, serverPath: '/ordinary-unknown-path', path: '/travel/000123' },
     { cold: false, serverPath: '/+not-found', path: '/travel/9007199254740993' },
-  ])('hydrates generic SSR $serverPath at $path with cold=$cold and no editor/header', async ({ cold, serverPath, path }) => {
+  ])('hydrates generic SSR $serverPath at $path with cold=$cold and only the route-neutral 404 header, never the editor', async ({ cold, serverPath, path }) => {
     const routes = context(cold)
     window.history.replaceState(null, '', serverPath)
     const server = ReactModule.createElement(EntryRoot, { context: routes, location: new URL(window.location.href) })
@@ -233,6 +236,12 @@ describe('intentional404 uses the actual root Stack before route SceneView (#270
     expect(html).toContain('data-testid="footer-desktop"')
     host.innerHTML = html
     const marker = host.querySelector('#static-not-found'), dock = host.querySelector('[data-testid="footer-dock-row"]')
+    // #5453: the delivered generic 404 now owns its desktop header. It is
+    // route-neutral (notFound=true) even when the browser URL is an editor
+    // address. The denied route still must never mount its own header.
+    const genericHeader = host.querySelector('[data-fixture-header-owner="generic-404"]')
+    expect(host.querySelector('[data-fixture-header-owner="route"]')).toBeNull()
+    expect(host.querySelectorAll('[data-testid="main-header"]').length).toBeLessThanOrEqual(1)
     const baselineDock = dockState(host)
     const baselineSuspense = suspenseComments(host)
     const historyLength = window.history.length
@@ -251,7 +260,9 @@ describe('intentional404 uses the actual root Stack before route SceneView (#270
     expect(baselineDock).toHaveLength(5)
     expect(baselineDock.every(a => a.selected === 'false' && a.current === null)).toBe(true)
     expect(host.querySelector('[data-mt-dock="off"]')).toBeNull()
-    expect(mockHeaderMount).not.toHaveBeenCalled()
+    expect(mockHeaderMount.mock.calls.every(([notFound]) => notFound === true)).toBe(true)
+    expect(host.querySelector('[data-fixture-header-owner="route"]')).toBeNull()
+    if (genericHeader) expect(host.querySelector('[data-fixture-header-owner="generic-404"]')).toBe(genericHeader)
     expect(mockEditorMount).not.toHaveBeenCalled()
     expect(host.querySelector('[data-testid="editor-spinner"]')).toBeNull()
     expect(window.location.pathname + window.location.search + window.location.hash).toBe(`${path}?returnTo=%2Fmetravel#owned`)
@@ -260,8 +271,19 @@ describe('intentional404 uses the actual root Stack before route SceneView (#270
     expect(mockQueryClient.mock.calls.every(call => (call[1] as { enableStaticPrefetch: boolean }).enableStaticPrefetch === false)).toBe(true)
     await ReactModule.act(async () => { jest.advanceTimersByTime(1000) })
     expect(host.querySelector('#static-not-found')).toBe(marker)
-    expect(mockHeaderMount).not.toHaveBeenCalled()
+    // The lazy recovery header must really resolve, and all its calls must
+    // use the generic 404 contract. A route header or a second header would
+    // signal that registration-only rendering leaked the editor shell.
+    expect(mockHeaderMount).toHaveBeenCalled()
+    expect(mockHeaderMount.mock.calls.every(([notFound]) => notFound === true)).toBe(true)
+    expect(host.querySelectorAll('[data-testid="main-header"]')).toHaveLength(1)
+    const settledHeader = host.querySelector('[data-fixture-header-owner="generic-404"]')
+    expect(settledHeader).not.toBeNull()
+    if (genericHeader) expect(settledHeader).toBe(genericHeader)
+    expect(host.querySelector('[data-fixture-header-owner="route"]')).toBeNull()
     expect(mockEditorMount).not.toHaveBeenCalled()
+    expect(host.querySelector('[data-testid="editor-spinner"]')).toBeNull()
+    expect(mockQueryClient.mock.calls.every(call => call[1].enableStaticPrefetch === false)).toBe(true)
   })
 
   it('hydrates the normal editor tree without treating an unmarked numeric document as denied', async () => {

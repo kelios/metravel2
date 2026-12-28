@@ -117,18 +117,28 @@ describe('prod planned-load window', () => {
 describe('build-prod.sh planned-load wiring', () => {
   const source = readCanonicalDeploy()
 
-  it('opens the window right after the source gate, before any prod contact', () => {
+  it('opens the window after source gate and local early admission, before remote work', () => {
     const gate = source.indexOf('\nassert_deployable_source "$ENV" "$ALLOW_DIRTY" "$DEPLOY"\n')
     const open = source.indexOf('\nopen_planned_load_window\n', gate)
     expect(gate).toBeGreaterThan(0)
     expect(open).toBeGreaterThan(gate)
-    // Между гейтом источника и окном — только выход «ревизия уже на проде»: без
-    // сборки нет нагрузки, и окно не открывается. Любая другая строка здесь —
-    // работа до объявления окна.
+    // Между гейтом источника и окном допускаются только выход «уже на проде»
+    // и строго локальная ранняя проверка исходников (без установки и сети).
+    // Любая другая строка здесь — неожиданная работа до объявления окна.
     expect(source.slice(gate, open).split('\n').filter(Boolean).slice(1)).toEqual([
       'if [[ "$SOURCE_ALREADY_LIVE" == "1" ]]; then',
       expect.stringContaining('уже на проде'),
       '  exit 0',
+      'fi',
+      '# Reject cheap deterministic source failures before loading prod or installing',
+      '# dependencies. A final normal pre-push still executes its mandatory guards.',
+      'if [[ "$ENV" == "prod" ]]; then',
+      '  stage "ранние проверки исходников"',
+      '  if [[ "$ALLOW_DIRTY" == "1" && "$DEPLOY" == "0" ]]; then',
+      '    node scripts/early-release-admission.js --phase source',
+      '  else',
+      '    node scripts/early-release-admission.js --phase source --require-exact',
+      '  fi',
       'fi',
     ])
     for (const firstContact of ['start_prod_media_checks\n', 'stage "экспорт Metro"']) {

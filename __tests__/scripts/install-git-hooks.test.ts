@@ -54,6 +54,8 @@ describe('pre-push', () => {
       'git rev-parse --show-toplevel > "$HOME/observed-root"',
       'printf "%s\\n" "$@" > "$HOME/observed-args"',
       ': > "$HOME/observed-scope"',
+      'printf "%s\\n" "${MT_PRE_PUSH_REQUIRED:-}" > "$HOME/observed-required"',
+      'printf "%s\\n" "${MT_PRE_PUSH_RANGES:-}" > "$HOME/observed-ranges"',
       'while [ "$#" -gt 0 ]; do',
       '  if [ "$1" = "--changed-files-file" ]; then cat "$2" > "$HOME/observed-scope"; fi',
       '  shift',
@@ -81,11 +83,37 @@ describe('pre-push', () => {
       // Новый ref на remote: база — origin/main, scope — коммит ветки сверх неё.
       expect(fixture.observedArgs().slice(0, 4)).toEqual(['run', 'check:preflight', '--', '--changed-files-file'])
       expect(fixture.observedScope()).toEqual(['components/Delivery.tsx'])
+      expect(fixture.read('observed-required').trim()).toBe('1')
+      expect(fixture.read('observed-ranges').trim()).toBe('0'.repeat(40) + ' ' + git('-C', linked, 'rev-parse', 'origin/main') + ' ' + git('-C', linked, 'rev-parse', 'HEAD'))
+
       expect(git('-C', linked, 'rev-parse', '--is-inside-work-tree')).toBe('true')
       expect(git('-C', path.join(scratch, 'test-origin.git'), 'rev-parse', '--is-bare-repository')).toBe('true')
     } finally {
       removeDir(scratch)
     }
+  })
+
+  it('does not replace a missing advertised remote commit with origin/main', () => {
+    const fixture = setupFixture()
+    const { scratch, repo, remote, git, commitFile, fixtureEnv } = fixture
+    try {
+      const other = path.join(scratch, 'other')
+      git('clone', '-q', '-b', 'main', remote, other)
+      commitFile(other, 'docs/remote-only.md')
+      git('-C', other, 'push', '-q', 'origin', 'HEAD:refs/heads/delivery')
+      commitFile(repo, 'docs/local-only.md')
+      // Install only after the fixture commit: its pre-commit would otherwise
+      // invoke the npm observer before we test the rejected pre-push.
+      git('-C', repo, 'config', 'core.hooksPath', HOOKS_DIR)
+      expect(fs.existsSync(path.join(scratch, 'observed-args'))).toBe(false)
+      const advertised = git('--git-dir', remote, 'rev-parse', 'delivery')
+      expect(() => git('-C', repo, 'cat-file', '-e', advertised + '^{commit}')).toThrow()
+      const result = runIsolatedCli('git', ['-C', repo, 'push', '--force', 'origin', 'HEAD:refs/heads/delivery'], scratch, fixtureEnv)
+      expect(result.status).not.toBe(0)
+      expect(result.stderr).toContain('advertised remote commit')
+      expect(fs.existsSync(path.join(scratch, 'observed-args'))).toBe(false)
+      expect(git('--git-dir', remote, 'rev-parse', 'delivery')).toBe(advertised)
+    } finally { removeDir(scratch) }
   })
 
   // Регрессия 21.12.2026: `git push origin HEAD:main` из worktree-ветки `claude/*`

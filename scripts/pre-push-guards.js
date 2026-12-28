@@ -276,7 +276,7 @@ const RELATED_TESTS_RULE = Object.freeze({
       why: '#2733, #3836: снимок принятой политики правил ESLint',
     }),
   ]),
-  // Обязательный ручной шаг, когда шаг сообщил о незапущенных тестах.
+  // Standalone diagnostic full command; normal pre-push expands automatically.
   fullCommand: 'npm run test:related -- --full',
   fullCost: '1526 тестов (diff `39cb12a1f` с локалями) — 123 с на четырёх воркерах',
 })

@@ -1,0 +1,31 @@
+appId: by.metravel.app
+---
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - extendedWaitUntil:
+          visible:
+            id: "travel-details-hero"
+          timeout: 30000
+# On iPhone the summary precedes the gallery. The caption may already be
+# visible when the same link is delivered again to the warm screen.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          visible:
+            id: "travel-details-scroll"
+          timeout: 20000
+      - scrollUntilVisible:
+          element:
+            id: "slider-caption"
+          direction: DOWN
+          timeout: 15000
+          centerElement: true
+      - assertVisible:
+          id: "footer-item-quests"
+# The native screen and the exact gallery caption together identify article 816.
+- assertVisible:
+    text: "^Вечерний Рынок Вроцлава после дождя: огни ярмарки, ёлка и отражения на брусчатке$"

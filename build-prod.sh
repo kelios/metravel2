@@ -730,6 +730,16 @@ if [[ "$SOURCE_ALREADY_LIVE" == "1" ]]; then
   echo "🎉 Ревизия $BUILD_SOURCE_SHA уже на проде — сборка и публикация пропущены"
   exit 0
 fi
+# Reject cheap deterministic source failures before loading prod or installing
+# dependencies. A final normal pre-push still executes its mandatory guards.
+if [[ "$ENV" == "prod" ]]; then
+  stage "ранние проверки исходников"
+  if [[ "$ALLOW_DIRTY" == "1" && "$DEPLOY" == "0" ]]; then
+    node scripts/early-release-admission.js --phase source
+  else
+    node scripts/early-release-admission.js --phase source --require-exact
+  fi
+fi
 open_planned_load_window
 if [[ "$ENV" == "prod" ]]; then
   # #5229: проверки выката важнее фоновых обходов прода и не стоят за ними.
@@ -739,6 +749,17 @@ fi
 echo "🔁 Старт сборки..."
 stage "зависимости"
 install_deps
+
+# These deterministic guards use the installed TypeScript parser, not a full
+# typecheck. Fail before Metro/artifact generation, not after a costly export.
+if [[ "$ENV" == "prod" ]]; then
+  stage "ранние проверки графа"
+  if [[ "$ALLOW_DIRTY" == "1" && "$DEPLOY" == "0" ]]; then
+    node scripts/early-release-admission.js --phase dependencies
+  else
+    node scripts/early-release-admission.js --phase dependencies --require-exact
+  fi
+fi
 
 if [[ "$DEPLOY" == "1" ]]; then
   start_prod_media_checks

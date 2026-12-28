@@ -87,7 +87,7 @@ fi
 # `claude/*` без upstream; раньше хук тогда брал working tree, и при чистом
 # дереве preflight проверял пустой scope (21.12.2026: `43ecd1bc5` ушёл в main с
 # `changed-files=0`, `related tests: 0`). База ref'а — его remote sha, если
-# коммит есть локально; для нового ref'а (или неизвестного remote sha) —
+# коммит есть локально; для нового ref'а с рекламируемым нулевым SHA —
 # `<remote>/main`, затем `origin/main`. Diff `base...local` = коммиты local,
 # которых нет в base; по всем ref'ам — объединение. Upstream/working tree —
 # только запасной путь, когда диапазон не определить (пустой stdin, ручной запуск).
@@ -98,6 +98,7 @@ trap 'rm -f "$scope_file"' EXIT
 pushed_refs=0
 ranges=0
 unresolved=0
+proof_ranges=""
 
 is_zero_sha() {
   case "$1" in
@@ -116,26 +117,51 @@ while read -r local_ref local_sha remote_ref remote_sha; do
   # Удаление ref'а не отправляет коммитов.
   is_zero_sha "$local_sha" && continue
   base=""
-  if [ -n "${remote_sha:-}" ] && ! is_zero_sha "$remote_sha" && has_commit "$remote_sha"; then
-    base="$remote_sha"
-  else
+  # Only an advertised, all-zero remote ref is a new branch. A nonzero
+  # remote commit that is missing locally must NEVER be replaced by a possibly
+  # newer origin/main, which could fabricate an empty mandatory test scope.
+  case "${remote_sha:-}" in
+    *[!0-9a-f]*|"")
+      echo "githook(pre-push): invalid advertised remote SHA for $remote_ref" >&2
+      unresolved=1
+      continue ;;
+  esac
+  case "${#remote_sha}" in
+    40|64) ;;
+    *) echo "githook(pre-push): invalid advertised remote SHA length for $remote_ref" >&2; unresolved=1; continue ;;
+  esac
+  if is_zero_sha "$remote_sha"; then
     for candidate in "refs/remotes/$remote_name/main" refs/remotes/origin/main; do
       if has_commit "$candidate"; then
         base="$candidate"
         break
       fi
     done
-  fi
-  if [ -z "$base" ]; then
-    echo "githook(pre-push): no base for $local_ref -> $remote_ref (remote sha unknown, no origin/main)"
+  elif has_commit "$remote_sha"; then
+    base="$remote_sha"
+  else
+    echo "githook(pre-push): advertised remote commit $remote_sha unavailable — fetch $remote_name and retry" >&2
     unresolved=1
     continue
   fi
-  if ! git -c core.quotepath=off diff --name-only --no-renames "$base...$local_sha" >> "$scope_file"; then
+  if [ -z "$base" ]; then
+    echo "githook(pre-push): no base for $local_ref -> $remote_ref (new ref, no origin/main)"
+    unresolved=1
+    continue
+  fi
+  merge_base=$(git merge-base "$base" "$local_sha") || merge_base=""
+  if [ -z "$merge_base" ] || { ! is_zero_sha "$remote_sha" && [ "$merge_base" != "$remote_sha" ]; }; then
+    echo "githook(pre-push): advertised remote commit is not an ancestor — reconcile/fetch and retry" >&2
+    unresolved=1
+    continue
+  fi
+  if ! git -c core.quotepath=off diff --name-only --no-renames "$merge_base" "$local_sha" >> "$scope_file"; then
     echo "githook(pre-push): git diff $base...$local_sha failed for $local_ref -> $remote_ref"
     unresolved=1
     continue
   fi
+  proof_ranges="$proof_ranges
+$remote_sha $merge_base $local_sha"
   ranges=$((ranges + 1))
   echo "githook(pre-push): scope $local_ref -> $remote_ref: $base...$local_sha"
 done <<REFS
@@ -147,9 +173,14 @@ if [ "$pushed_refs" -gt 0 ] && [ "$ranges" -eq 0 ] && [ "$unresolved" -eq 0 ]; t
   exit 0
 fi
 
+if [ "$pushed_refs" -gt 0 ] && [ "$unresolved" -ne 0 ]; then
+  echo "githook(pre-push): exact pushed diff unavailable — fetch base and retry; mandatory related checks cannot be selected" >&2
+  exit 1
+fi
+
 if [ "$ranges" -gt 0 ] && [ "$unresolved" -eq 0 ]; then
   echo "githook(pre-push): npm run check:preflight -- --changed-files-file <pushed commits>"
-  env $PREFLIGHT_ENV npm run check:preflight -- --changed-files-file "$scope_file"
+  env $PREFLIGHT_ENV MT_PRE_PUSH_REQUIRED=1 MT_PRE_PUSH_RANGES="$proof_ranges" npm run check:preflight -- --changed-files-file "$scope_file"
 elif upstream=$(git rev-parse --abbrev-ref --symbolic-full-name @{u} 2>/dev/null); then
   echo "githook(pre-push): npm run check:preflight -- --base-ref $upstream"
   env $PREFLIGHT_ENV npm run check:preflight -- --base-ref "$upstream"

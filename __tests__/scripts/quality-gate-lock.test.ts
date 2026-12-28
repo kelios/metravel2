@@ -150,6 +150,18 @@ describe('quality-gate-lock', () => {
     expect(result.stdout).not.toContain('[native-release-check]')
   })
 
+  it('blocks an actual pre-push preflight on contention, without launching the child', () => {
+    const wrapperPath = require.resolve('@/scripts/run-with-quality-gate-lock')
+    ensureGateHeld()
+    const result = runNodeCli(
+      [wrapperPath, 'check:preflight', '--', process.execPath, '-e', 'console.log("unexpected-child-start")'],
+      { ...gateChildEnv(), MT_PRE_PUSH_REQUIRED: '1' },
+    )
+    expect(result.status).toBe(73)
+    expect(result.stderr).toContain('mandatory pre-push preflight did not run')
+    expect(result.stdout).not.toContain('unexpected-child-start')
+  })
+
   // Вызывающий процесс может сам быть обязательным шагом (#3837): нейтральный
   // режим дочернего процесса не зависит от его MT_QUALITY_GATE_BUSY_EXIT_CODE.
   it.each([

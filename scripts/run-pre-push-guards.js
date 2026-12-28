@@ -51,6 +51,13 @@ const {
   governanceTestsFromPackage,
 } = require('./related-jest-tests')
 
+const {
+  PUSH_REQUIRED_ENV, PUSH_RANGES_ENV, PREFLIGHT_IDENTITY_ENV, exactPushScope, exactIdentity,
+  localeRequiresFull, relatedExclusions, selectRequiredRelated, receipt,
+} = require('./lib/mandatoryRelatedGate')
+
+const { runEarlyReleaseAdmission } = require('./early-release-admission')
+
 const CHECK_NAME = 'pre-push-guards'
 const RELATED_LABEL = 'related tests'
 const ESLINT_BIN_PATH = path.resolve(process.cwd(), 'node_modules/eslint/bin/eslint.js')
@@ -60,7 +67,7 @@ const SKIPPED_EXIT_CODE = 75
 // Управляющие переменные preflight стражам и тестам не передаются: тест, который сам
 // запускает preflight, иначе получал `PREFLIGHT_SKIP_E2E=1` внешнего прогона и видел
 // три шага вместо четырёх (`run-preflight-checks.test.ts`, найдено шагом связанных тестов).
-const PREFLIGHT_CONTROL_ENV = Object.freeze(['PREFLIGHT_SKIP_E2E', PREFLIGHT_SELECTIVE_TESTS_ENV])
+const PREFLIGHT_CONTROL_ENV = Object.freeze(['PREFLIGHT_SKIP_E2E', PREFLIGHT_SELECTIVE_TESTS_ENV, PUSH_REQUIRED_ENV, PUSH_RANGES_ENV, PREFLIGHT_IDENTITY_ENV])
 
 const guardEnv = () => {
   const env = { ...process.env, [QUALITY_GATE_BUSY_EXIT_ENV]: String(SKIPPED_EXIT_CODE) }
@@ -210,6 +217,11 @@ const main = () => {
       process.exit(2)
     }
 
+    // Standalone full-related diagnostics were often used before the canonical
+    // build and actual push. Reject cheap deterministic failures before the
+    // expensive graph selection/tests; dirty diagnostics are not exact receipts.
+    if (args.relatedOnly && args.full && !args.dryRun) runEarlyReleaseAdmission()
+
     const guards = selectGuards(args)
     const stage = args.relatedOnly ? 'related-only' : args.all ? 'all' : STAGE_PRE_PUSH
     // Ошибка git при сборе scope не роняет стражей: они читают дерево целиком.
@@ -224,11 +236,24 @@ const main = () => {
     }
     const importAdditions = args.relatedOnly ? [] : collectImportAdditions(changedFiles)
     // Сбой отбора — красный шаг, а не «тестов нет»: молчаливо пустая выборка и есть #3468.
-    const related = selectRelatedTests({
+    const pushRequired = process.env[PUSH_REQUIRED_ENV] === '1' && !args.relatedOnly
+    const scope = pushRequired ? exactPushScope({ changedFiles, rangesText: process.env[PUSH_RANGES_ENV] }) : null
+    const alreadyRun = relatedExclusions({ pushRequired, predicted: alreadyRunTests({ guards, changedFiles }) })
+    const { selection: related, automatic } = selectRequiredRelated({
       changedFiles,
       full: args.full,
-      alreadyRun: alreadyRunTests({ guards, changedFiles }),
+      relatedOnly: args.relatedOnly,
+      alreadyRun,
+      select: selectRelatedTests,
+      localeFull: !args.relatedOnly && localeRequiresFull(changedFiles, { scope }),
     })
+    const requiredFull = !args.relatedOnly && related.full
+    // Capture the exact source before any mandatory full suite or guards run.
+    // Diagnostic working-tree invocations do not issue a push receipt.
+    const identity = pushRequired && !args.dryRun ? exactIdentity(scope) : null
+    if (identity && process.env[PREFLIGHT_IDENTITY_ENV] !== JSON.stringify(identity)) {
+      throw new Error('mandatory related: source identity not verified before preflight fast tests')
+    }
 
     if (args.output === 'json') {
       process.stdout.write(`${JSON.stringify({
@@ -241,6 +266,7 @@ const main = () => {
           rule: RELATED_TESTS_RULE.id,
           ceiling: related.ceiling,
           full: related.full,
+          automaticFullReason: automatic,
           graphInputs: related.graphInputs.length,
           graph: related.graph.length,
           mocks: related.mocks,
@@ -256,6 +282,7 @@ const main = () => {
     }
 
     console.log(`${CHECK_NAME}: stage=${stage}, guards=${guards.length}: ${guards.map((item) => item.id).join(', ')}`)
+    if (automatic) console.log(CHECK_NAME + ": mandatory full related selection — " + automatic)
     for (const line of formatRelatedSelection(related, `${CHECK_NAME}: ${RELATED_LABEL}`)) console.log(line)
     if (scopeError) console.log(`${CHECK_NAME}: ${RELATED_LABEL}: изменённые файлы не определены (${scopeError}) — связанные тесты не выбраны`)
     for (const line of formatBundleProbeWarning(importAdditions)) console.log(line)
@@ -277,16 +304,26 @@ const main = () => {
       console.error(formatGuardFailure(RELATED_LABEL, 1, `изменённые файлы не определены (${scopeError}): связанные тесты не выбраны`))
       process.exit(1)
     }
+    let evidence = { suites: 0, passed: 0, pending: 0, todo: 0, nonExecutedAssertions: [] }
     if (related.selected.length) {
-      const { status, failed } = runRelatedTests(related.selected, { env: guardEnv() })
+      const { status, failed, evidence: actualEvidence } = runRelatedTests(related.selected, { env: guardEnv(), requireComplete: requiredFull || args.full || pushRequired })
       if (status !== 0) {
         console.error(formatGuardFailure(RELATED_LABEL, status, describeRelatedFailure(failed)))
         process.exit(status)
       }
+      if (actualEvidence) evidence = actualEvidence
     }
-    // Незапущенное повторяется в итоговой строке: предупреждение выше уезжает за вывод Jest.
+    if (identity) {
+      const after = exactIdentity(scope)
+      if (JSON.stringify(identity) !== JSON.stringify(after)) throw new Error('mandatory related: source identity changed during validation')
+      console.log(CHECK_NAME + ': exact ' + (requiredFull ? 'full-related' : 'related') + ' receipt ' + JSON.stringify(receipt(after, related.selected, [], evidence, requiredFull)))
+    }
+    // A capped standalone diagnostic is deliberately partial, not an accepted
+    // pre-push check. The normal pre-push planner never leaves notRun entries.
     const notRun = related.notRun.length ? `, ${related.notRun.length} related tests NOT RUN — ${RELATED_TESTS_RULE.fullCommand}` : ''
-    console.log(`${CHECK_NAME}: PASS (${guards.length} guards, ${related.selected.length} related tests${notRun}, ${((Date.now() - startedAt) / 1000).toFixed(1)} s)`)
+    const localeDiagnostic = args.relatedOnly && !args.full && related.dataFiles.length ? ', locale graph NOT RUN — ' + RELATED_TESTS_RULE.fullCommand : ''
+    const resultLabel = related.notRun.length || localeDiagnostic ? 'PARTIAL' : 'PASS'
+    console.log(`${CHECK_NAME}: ${resultLabel} (${guards.length} guards, ${related.selected.length} related tests${notRun}${localeDiagnostic}, ${((Date.now() - startedAt) / 1000).toFixed(1)} s)`)
   } catch (error) {
     console.error(`${CHECK_NAME}: failed: ${String(error.message || error)}`)
     process.exit(1)

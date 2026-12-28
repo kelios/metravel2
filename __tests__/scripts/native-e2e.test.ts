@@ -23,6 +23,33 @@ describe('native e2e source and result contract', () => {
     expect(Object.values(manifest.suites).every((suite: any) => suite.completeReviewScenes.length === 0)).toBe(true);
   });
 
+  it('handles first launch before selecting a real iPhone catalogue pin', () => {
+    const commands = (file: string) => YAML.parseAllDocuments(
+      fs.readFileSync(path.join(FLOW_ROOT, file), 'utf8'),
+    )[1].toJSON();
+    const flow = commands('quest-catalog-map-ios.yaml');
+    expect(flow[0].runFlow).toEqual({ file: 'launch.yaml', env: { GUEST_CATALOG_SMOKE: '1' } });
+    const launch = commands('launch.yaml');
+    const guest = launch.find((step: any) => step.runFlow?.when?.true?.includes('GUEST_CATALOG_SMOKE'));
+    expect(guest.runFlow.when.platform).toBe('iOS');
+    const decline = { id: 'app-telemetry-consent-decline' };
+    expect(guest.runFlow.commands).toEqual(expect.arrayContaining([
+      { tapOn: { ...decline, optional: true } }, { assertNotVisible: decline },
+    ]));
+    expect(JSON.stringify(launch)).not.toContain('app-telemetry-consent-accept');
+
+    // Reject the oversized 170×467 accessibility frame from the failed run.
+    const pin = { text: '^Квест$', width: 48, height: 58, tolerance: 6 };
+    const expand = flow.find((step: any) => step.repeat).repeat;
+    expect(expand.commands[0].runFlow.when.notVisible).toEqual(pin);
+    const tap = flow.findIndex((step: any) => step.tapOn?.text === pin.text);
+    expect(flow[tap - 2]).toEqual({ assertVisible: pin });
+    expect(flow[tap - 1]).toEqual({ takeScreenshot: 'ios-catalog-marker' });
+    expect(flow[tap]).toEqual({ tapOn: { ...pin, index: 0 } });
+    expect(flow[tap + 1].extendedWaitUntil.visible.id).toBe('quest-route-strip');
+    expect(JSON.stringify(flow)).not.toContain('"point":');
+  });
+
   it('uses only supported OS app links except the explicit warm rejection test', () => {
     const appLinks: string[] = [];
     let negativeLinks = 0;
@@ -55,6 +82,35 @@ describe('native e2e source and result contract', () => {
     // Auth uses internal UI navigation; OS /login and /registration links are
     // intentionally rejected by the app's existing incoming-link policy.
     expect(appLinks.filter((link) => mapIncomingAppLinkToHref(link) === null)).toEqual([]);
+  });
+
+  it('checks article 816 in the app on cold and both warm HTTPS opens, even below the iPhone fold (#4539)', () => {
+    const commands = (file: string) =>
+      YAML.parseAllDocuments(fs.readFileSync(path.join(FLOW_ROOT, file), 'utf8'))[1].toJSON();
+    const flow = commands('app-link-article-repeat.yaml');
+    const article = JSON.parse(fs.readFileSync(path.join(__dirname, '../fixtures/ai-index/raw/travels/816.json'), 'utf8'));
+    const link = `https://metravel.by/travels/${article.slug}`;
+    const check = 'assert-app-link-article.yaml';
+    const opens = flow.flatMap((step: { openLink?: string }, index: number) => step.openLink ? [index] : []);
+    expect(opens).toHaveLength(3);
+    for (const index of opens) {
+      expect(flow.slice(index, index + 3)).toEqual([
+        { openLink: link }, { runFlow: 'confirm-ios-app-link.yaml' }, { runFlow: check },
+      ]);
+    }
+    const assertions = commands(check);
+    const branch = (os: string) => assertions.find((step: { runFlow?: { when?: { platform?: string } } }) =>
+      step.runFlow?.when?.platform === os).runFlow.commands;
+    expect(branch('Android')[0].extendedWaitUntil.visible).toEqual({ id: 'travel-details-hero' });
+    const ios = branch('iOS');
+    expect(ios[0].extendedWaitUntil.visible).toEqual({ id: 'travel-details-scroll' });
+    expect(ios[1].scrollUntilVisible).toMatchObject({ element: { id: 'slider-caption' }, direction: 'DOWN' });
+    expect(ios[1].scrollUntilVisible.timeout).toBeLessThanOrEqual(15000);
+    expect(ios[2].assertVisible).toEqual({ id: 'footer-item-quests' });
+    expect(assertions.at(-1).assertVisible.text).toBe(
+      '^Вечерний Рынок Вроцлава после дождя: огни ярмарки, ёлка и отражения на брусчатке$',
+    );
+    expect(flow.at(-1).assertNotVisible).toEqual({ id: 'travel-details-scroll' });
   });
 
   it('preserves the already attached app process during native-map entry', () => {

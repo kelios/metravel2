@@ -6,13 +6,15 @@ import { readRetryOnce, readRetryTwice, stravaReadRetryOnce } from '@/utils/quer
 
 // 52 direct canonical read overrides plus one legacy gear branch retain the
 // bounded read policy. The two private trip-chat reads and scoped gear branch
-// explicitly refuse replay under a retired owner.
+// explicitly refuse replay under a retired owner. #4743 adds the fenced
+// own-peer achievements read; #4807 replaces Telegram read retries with
+// explicit owner/session no-replay, tested separately below.
 const owners: Array<[string, number]> = [
   ['app/(tabs)/user/[id].tsx', 3],
   ['components/auth/TermsReacceptGate.tsx', 1],
   ['components/travel/RelatedTravelActionStack.tsx', 1],
   ['hooks/map/useMapPlaceSources.ts', 1],
-  ['hooks/useAchievementsApi.ts', 8],
+  ['hooks/useAchievementsApi.ts', 9],
   ['hooks/useAuthorEngagementDetails.ts', 1],
   ['hooks/useContactRequestsApi.ts', 1],
   ['hooks/useGamification.ts', 6],
@@ -26,7 +28,6 @@ const owners: Array<[string, number]> = [
   ['hooks/useStravaIntegration.ts', 3],
   ['hooks/useSubscription.ts', 1],
   ['hooks/useSubscriptionsData.ts', 2],
-  ['hooks/useTelegramLinkApi.ts', 1],
   ['hooks/useTravelDetails.ts', 1],
   ['hooks/useTravelsForQuest.ts', 1],
   ['hooks/useTripGearApi.ts', 1],
@@ -82,6 +83,28 @@ function readBindings(file: string): WiredOption[] {
   return result
 }
 
+// Pin the named query additions/retirements, not just the aggregate count.
+function namedRead(file: string, name: string) {
+  const tree = ts.createSourceFile(file,
+    fs.readFileSync(path.resolve(__dirname, '../..', file), 'utf8'), ts.ScriptTarget.Latest, true)
+  const owner = tree.statements.find((node): node is ts.FunctionDeclaration =>
+    ts.isFunctionDeclaration(node) && node.name?.text === name)
+  if (!owner) throw new Error(`Missing named read ${file}:${name}`)
+  const queries: ts.ObjectLiteralExpression[] = []
+  const visit = (node: ts.Node) => {
+    if (ts.isCallExpression(node) && node.expression.getText(tree) === 'useQuery'
+      && node.arguments.length === 1 && ts.isObjectLiteralExpression(node.arguments[0])) queries.push(node.arguments[0])
+    ts.forEachChild(node, visit)
+  }
+  visit(owner)
+  expect(queries).toHaveLength(1)
+  const query = queries[0]
+  const retry = query.properties.find((node): node is ts.PropertyAssignment =>
+    ts.isPropertyAssignment(node) && node.name.getText(tree) === 'retry')
+  if (!retry) throw new Error(`Missing retry declaration ${file}:${name}`)
+  return { query: query.getText(tree), retry: retry.initializer }
+}
+
 const wired = owners.flatMap(([file]) => readBindings(file))
 
 it('keeps all 52 direct and one legacy gear read wired to their canonical imports and old maxima', () => {
@@ -99,6 +122,53 @@ it('keeps all 52 direct and one legacy gear read wired to their canonical import
         ? 'readRetryOnce' : 'readRetryTwice'
     expect(entries.every((entry) => entry.policy === expected)).toBe(true)
   }
+})
+
+it('pins the #4743 own-peer read to its bounded policy and retired-owner authority', () => {
+  const file = 'hooks/useAchievementsApi.ts'
+  const { query, retry } = namedRead(file, 'useOwnPeerAchievements')
+  expect(ts.isIdentifier(retry) && retry.text).toBe('readRetryTwice')
+  expect(query).toContain('authority.key(queryKeys.achievementsUser(authority.owner, authority.owner, locale))')
+  expect(query).toContain('authority.run(scope => fetchOwnPeerAchievements(locale, scope), { signal })')
+  expect(query).toContain('authority.valid && !authority.denied && enabled')
+})
+
+it('pins #4807 owner/session Telegram read to explicit no-replay, not a lost canonical import', async () => {
+  const file = 'hooks/useTelegramLinkApi.ts'
+  expect(readBindings(file)).toEqual([])
+  const { query, retry } = namedRead(file, 'useMyTelegramLink')
+  expect(retry.kind).toBe(ts.SyntaxKind.FalseKeyword)
+  expect(query).toContain('telegramLinkSessionQueryKey(owner, sessionKey, authorityRevision)')
+  expect(query).toContain('captureSettingsOwnerScope(owner,')
+  expect(query).toContain('getCatalogMatchScopeKey() === sessionKey && currentRevision() && !signal.aborted')
+  expect(query.match(/scope\.beforeFetch\(\)/g)).toHaveLength(2)
+  expect(query).toContain('fetchMyTelegramLink(scope)')
+  // Use the actual binding above. Even otherwise recoverable transport errors
+  // must not automatically repeat this private owner-scoped read.
+  const retryValue = retry.kind !== ts.SyntaxKind.FalseKeyword
+  jest.useFakeTimers()
+  try {
+    for (const error of [new TypeError('Failed to fetch'),
+      Object.assign(new Error('Upstream timeout'), { status: 502 }),
+      Object.assign(new Error('Upstream timeout'), { status: 503 })]) {
+      const client = new QueryClient()
+      const queryFn = jest.fn(async () => { throw error })
+      const observer = new QueryObserver(client, {
+        queryKey: ['owner-scoped-telegram-retry'], queryFn, retry: retryValue,
+      })
+      const unsubscribe = observer.subscribe(() => undefined)
+      try {
+        await jest.advanceTimersByTimeAsync(4000)
+        expect(queryFn).toHaveBeenCalledTimes(1)
+        expect(observer.getCurrentResult().isError).toBe(true)
+        expect(observer.getCurrentResult().error).toBe(error)
+      } finally {
+        unsubscribe()
+        observer.destroy()
+        client.clear()
+      }
+    }
+  } finally { jest.useRealTimers() }
 })
 
 // Real observer/scheduler, using the binding found in each actual source option.

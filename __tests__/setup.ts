@@ -1,3 +1,10 @@
+// Mandatory release-related runs reject focused Jest registrations even if a
+// singleton .only would otherwise produce a deceptively complete report.
+// Ordinary developer Jest runs keep their existing behavior.
+if (process.env.MT_RELATED_FORBID_FOCUS === '1') {
+  require('../scripts/jest-forbid-related-focus').installRelatedFocusGuard()
+}
+
 // Suppress React Native deprecation warnings
 ;(global as any).__DEV__ = false
 ;(process as any).noDeprecation = true

@@ -4,6 +4,7 @@ const path = require('path')
 const { spawnSync } = require('child_process')
 const { resolveChangedFilesInput } = require('./run-local-selective-checks')
 const { PREFLIGHT_SELECTIVE_TESTS_ENV } = require('./pre-push-guards')
+const { PUSH_REQUIRED_ENV, PUSH_RANGES_ENV, PREFLIGHT_IDENTITY_ENV, exactPushScope, exactIdentity } = require('./lib/mandatoryRelatedGate')
 
 const { verifyInstalledPatches } = require('./lib/installedPatches')
 
@@ -85,12 +86,18 @@ const buildRunnerArgs = ({ scriptPath, changedFilesFile, dryRun, output }) => {
   return args
 }
 
-const runCheck = ({ scriptPath, changedFilesFile, dryRun, output }) => {
+const runCheck = ({ scriptPath, changedFilesFile, dryRun, output, selectiveTestsPassed = false, initialIdentity = '' }) => {
+  const downstreamEnv = { ...process.env, [PREFLIGHT_SELECTIVE_TESTS_ENV]: selectiveTestsPassed ? '1' : '0', [PREFLIGHT_IDENTITY_ENV]: initialIdentity }
+  // The actual push identity is runner-only context, not a fixture environment
+  // for unrelated fast-scope/E2E checks or their child subprocesses.
+  if (scriptPath !== 'scripts/run-pre-push-guards.js') {
+    for (const name of [PUSH_REQUIRED_ENV, PUSH_RANGES_ENV, PREFLIGHT_IDENTITY_ENV]) delete downstreamEnv[name]
+  }
   const result = spawnSync(process.execPath, buildRunnerArgs({ scriptPath, changedFilesFile, dryRun, output }), {
     encoding: 'utf8',
     stdio: output === 'json' ? 'pipe' : 'inherit',
     // Шаг `pre-push-guards` не повторяет тесты, которые выполнил `fast-scope-checks` (#3468).
-    env: { ...process.env, [PREFLIGHT_SELECTIVE_TESTS_ENV]: '1' },
+    env: downstreamEnv,
   })
 
   return {
@@ -165,6 +172,15 @@ const main = () => {
 
     const input = resolveChangedFilesInput(args)
     tempInput = createChangedFilesTempInput(input.files)
+    let initialIdentity = ''
+    if (process.env[PUSH_REQUIRED_ENV] === '1' && !args.dryRun) {
+      // The exact release snapshot must also precede fast-scope tests that
+      // the full related selection later excludes. Dirty local scopes cannot
+      // issue a mandatory full receipt even if they become clean mid-run.
+      const scope = exactPushScope({ changedFiles: input.files, rangesText: process.env[PUSH_RANGES_ENV] })
+      initialIdentity = JSON.stringify(exactIdentity(scope))
+    }
+
 
     if (args.output !== 'json') {
       console.log(`preflight-checks: source=${input.source}, changed-files=${input.files.length}`)
@@ -182,15 +198,23 @@ const main = () => {
       console.log('preflight-checks: PREFLIGHT_SKIP_E2E=1 — skipping e2e-changed (headless)')
     }
 
-    const checks = activeChecks.map((check) => ({
-      ...check,
-      result: runCheck({
-        scriptPath: check.scriptPath,
-        changedFilesFile: tempInput.filePath,
-        dryRun: args.dryRun,
-        output: args.output,
-      }),
-    }))
+    const checks = []
+    for (const check of activeChecks) {
+      // Only a successful earlier fast step can account for tests excluded
+      // from the mandatory full-related invocation.
+      const selectiveTestsPassed = checks.some(item => item.name === 'fast-scope-checks' && item.result.status === 0)
+      checks.push({
+        ...check,
+        result: runCheck({
+          scriptPath: check.scriptPath,
+          changedFilesFile: tempInput.filePath,
+          dryRun: args.dryRun,
+          output: args.output,
+          selectiveTestsPassed,
+          initialIdentity,
+        }),
+      })
+    }
 
     const failed = checks.find((check) => check.result.status !== 0)
     if (failed) {
@@ -204,6 +228,13 @@ const main = () => {
         console.error(`preflight-checks: FAILED ${check.name} (exit ${check.result.status})`)
       }
       process.exit(failed.result.status)
+    }
+
+    if (initialIdentity) {
+      const scope = exactPushScope({ changedFiles: input.files, rangesText: process.env[PUSH_RANGES_ENV] })
+      if (JSON.stringify(exactIdentity(scope)) !== initialIdentity) {
+        throw new Error('mandatory related: source identity changed before pre-push preflight completed')
+      }
     }
 
     if (args.output === 'json') {

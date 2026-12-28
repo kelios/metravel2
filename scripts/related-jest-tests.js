@@ -411,8 +411,11 @@ const selectRelatedTests = ({
   const changedTests = keep(files.filter((file) => isTestFile(file) && fs.existsSync(path.join(root, file))))
   const mocks = keep(findMockingTests(files, root, index))
   const docContracts = keep(findDocContractTests(files, root, index))
-  const dataFiles = full ? [] : files.filter((file) => dataSuiteFor(file))
-  const suites = uniqueSorted(dataFiles.map((file) => dataSuiteFor(file).suite))
+  const dataInputs = files.filter((file) => dataSuiteFor(file))
+  const dataFiles = full ? [] : dataInputs
+  // Even a deleted/renamed locale that the Jest graph cannot resolve retains
+  // its mandatory data suite when expanded to full.
+  const suites = uniqueSorted(dataInputs.map((file) => dataSuiteFor(file).suite))
   const dataSuites = keep(index.files().filter((test) => suites.some((suite) => test.startsWith(`${suite}/`))))
   const scanners = keep(findTreeScannerTests(files, treeScanners, index.files()))
   const patchContracts = keep(findPatchContractTests(files, root, index))
@@ -480,8 +483,40 @@ const formatRelatedSelection = (selection, prefix = 'related tests') => {
   return lines
 }
 
+// A zero shell exit does not prove a mandatory full-selected Jest run
+// completed. Bind the actual reporter suite paths to the requested set.
+const relatedReportEvidence = (report, tests, realRoot) => {
+  // Current reviewed full baseline has no skipped/pending/todo assertions.
+  // Never infer an exception from a reporter status or test-source prediction.
+  // Any future intentional skip needs a separately reviewed baseline policy.
+  if (!report || report.success !== true || report.wasInterrupted !== false || !Array.isArray(report.testResults)
+      || report.numTotalTestSuites !== tests.length || report.numPassedTestSuites !== tests.length
+      || report.numFailedTestSuites !== 0 || report.numPendingTestSuites !== 0 || report.numRuntimeErrorTestSuites !== 0
+      || report.numPendingTests !== 0 || report.numTodoTests !== 0 || report.numFailedTests !== 0
+      || report.testResults.length !== tests.length) return null
+  const expected = uniqueSorted(tests)
+  const actual = []
+  const counts = { suites: tests.length, passed: 0, pending: 0, todo: 0, nonExecutedAssertions: [] }
+  for (const suite of report.testResults) {
+    if (!suite || typeof suite.name !== 'string' || suite.status !== 'passed'
+        || !Array.isArray(suite.assertionResults) || !suite.assertionResults.length) return null
+    const name = toPosix(path.relative(realRoot, suite.name))
+    actual.push(name)
+    for (const assertion of suite.assertionResults) {
+      if (!assertion || typeof assertion.fullName !== 'string' || !assertion.fullName
+          || assertion.status !== 'passed') return null
+      counts.passed++
+    }
+  }
+  if (uniqueSorted(actual).length !== tests.length || JSON.stringify(uniqueSorted(actual)) !== JSON.stringify(expected)) return null
+  if (report.numPassedTests !== counts.passed || report.numTotalTests !== counts.passed) return null
+  return counts
+}
+
+const completeRelatedReport = (report, tests, realRoot) => relatedReportEvidence(report, tests, realRoot) !== null
+
 /** Запуск выбранных тестов. Возвращает код Jest и красные файлы — их называет итоговая строка шага. */
-const runRelatedTests = (tests, { root = process.cwd(), env = process.env, maxWorkers = RELATED_TESTS_RULE.maxWorkers } = {}) => {
+const runRelatedTests = (tests, { root = process.cwd(), env = process.env, maxWorkers = RELATED_TESTS_RULE.maxWorkers, requireComplete = false } = {}) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'related-jest-'))
   const outputFile = path.join(dir, 'result.json')
   try {
@@ -493,17 +528,21 @@ const runRelatedTests = (tests, { root = process.cwd(), env = process.env, maxWo
       `--outputFile=${outputFile}`,
       '--runTestsByPath',
       ...tests,
-    ], { cwd: root, stdio: 'inherit', env })
+    ], { cwd: root, stdio: 'inherit', env: { ...env, MT_RELATED_FORBID_FOCUS: requireComplete ? '1' : '0' } })
     let failed = []
+    let evidence = null
     try {
       const realRoot = fs.realpathSync(root)
-      failed = uniqueSorted(JSON.parse(fs.readFileSync(outputFile, 'utf8')).testResults
+      const report = JSON.parse(fs.readFileSync(outputFile, 'utf8'))
+      evidence = relatedReportEvidence(report, tests, realRoot)
+      failed = uniqueSorted(report.testResults
         .filter((suite) => suite.status === 'failed')
         .map((suite) => toPosix(path.relative(realRoot, suite.name))))
     } catch {
       failed = []
     }
-    return { status: result.status ?? 1, failed }
+    const status = result.status ?? 1
+    return { status: status === 0 && requireComplete && !evidence ? 1 : status, failed, evidence }
   } finally {
     fs.rmSync(dir, { recursive: true, force: true })
   }
@@ -536,5 +575,7 @@ module.exports = {
   selectRelatedTests,
   formatRelatedSelection,
   runRelatedTests,
+  completeRelatedReport,
+  relatedReportEvidence,
   governanceTestsFromPackage,
 }

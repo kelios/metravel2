@@ -156,7 +156,8 @@ function runEntryPoint(cwd: string, args: string[], env: Record<string, string> 
   // harness env is what scripts/deploy-prod.sh exports for it.
   return runCli('bash', ['-c', script, 'build-prod.sh', ...args], {
     cwd,
-    env: { DEPLOY: '1', ...SSR_DEPLOY_ENV, ...GIT_ENV, ...liveEnv, ...env },
+    env: { DEPLOY: '1', ...SSR_DEPLOY_ENV, ...GIT_ENV, ...liveEnv,
+      PATH: `${path.join(cwd, '../bin')}:${process.env.PATH ?? ''}`, ...env },
   })
 }
 
@@ -287,10 +288,27 @@ describe('build-prod.sh entry point', () => {
     root = makeTempDir('build-prod-entry-point-')
     work = path.join(root, 'work')
     fs.mkdirSync(path.join(work, 'scripts/lib'), { recursive: true })
-    fs.copyFileSync(
-      path.resolve(process.cwd(), 'scripts/lib/webOutput.js'),
-      path.join(work, 'scripts/lib/webOutput.js'),
-    )
+    // Exercise the shipped source admission against the fixture Git tree.
+    // Only the guard child commands and remote planned-load helper are replaced
+    // by isolated fixtures: no network or production command is executed here.
+    for (const script of ['lib/webOutput.js', 'early-release-admission.js', 'pre-push-guards.js']) {
+      fs.copyFileSync(path.resolve(process.cwd(), 'scripts', script), path.join(work, 'scripts', script))
+    }
+    fs.mkdirSync(path.join(root, 'bin'))
+    fs.writeFileSync(path.join(root, 'bin/npm'), [
+      '#!/bin/bash',
+      '[[ "$#" == 2 && "$1" == run ]] || exit 99',
+      'case "$2" in guard:env-secrets|guard:root-scratch-artifacts|guard:public-files|guard:cli-contract) ;; *) exit 99 ;; esac',
+      'echo "ADMISSION-FIXTURE $2"',
+      '[[ "$2" != "${FIXTURE_FAIL_GUARD:-}" ]]',
+    ].join('\n'), { mode: 0o755 })
+    fs.writeFileSync(path.join(work, 'scripts/prod-planned-load.sh'), [
+      '#!/bin/bash',
+      'case "$1" in open|close) echo "PLANNED-LOAD-FIXTURE $1" ;; *) exit 99 ;; esac',
+    ].join('\n'))
+    // The real source gate writes its local marker here. Like the production
+    // checkout, ignore that evidence directory before exact admission.
+    fs.writeFileSync(path.join(work, '.gitignore'), '.codex-temp/\n')
     const setup = runCli(
       'bash',
       [
@@ -303,7 +321,7 @@ describe('build-prod.sh entry point', () => {
           'git symbolic-ref HEAD refs/heads/main',
           'git commit -q --allow-empty -m live',
           'echo one > file.txt',
-          'git add file.txt scripts/lib/webOutput.js',
+          'git add file.txt .gitignore scripts',
           'git commit -qm one',
           'git remote add origin ../origin',
           'git push -q origin main',
@@ -325,6 +343,19 @@ describe('build-prod.sh entry point', () => {
     expect(result.status).toBe(0)
     expect(result.stdout).toContain('достижим из origin/main')
     expect(result.stdout).toContain('GATE-PASSED env=prod deploy=1')
+    const admission = result.stdout.indexOf('early-release-admission: PASS phase=source')
+    expect(admission).toBeGreaterThan(result.stdout.indexOf('достижим из origin/main'))
+    expect(result.stdout.indexOf('PLANNED-LOAD-FIXTURE open')).toBeGreaterThan(admission)
+  })
+
+  it('stops a failed source admission before opening planned load', () => {
+    const result = runEntryPoint(work, [], { FIXTURE_FAIL_GUARD: 'guard:env-secrets' })
+    expect(result.status).not.toBe(0)
+    expect(result.stderr).toContain('FAILED guard:env-secrets')
+    expect(result.stdout).toContain('ADMISSION-FIXTURE guard:env-secrets')
+    expect(result.stdout).not.toContain('ADMISSION-FIXTURE guard:public-files')
+    expect(result.stdout).not.toContain('PLANNED-LOAD-FIXTURE')
+    expect(result.stdout).not.toContain('GATE-PASSED')
   })
 
   it('stops a dirty tree before the build starts', () => {
@@ -337,26 +368,39 @@ describe('build-prod.sh entry point', () => {
     expect(result.stdout).not.toContain('GATE-PASSED')
   })
 
-  it('wires --allow-dirty through to the gate in any argument position', () => {
+  it('wires --allow-dirty in any position, but exact admission still refuses dirty deploys', () => {
     fs.writeFileSync(path.join(work, 'file.txt'), 'local edit\n', 'utf8')
 
     for (const args of [['prod', '--allow-dirty'], ['--allow-dirty', 'prod'], ['--allow-dirty']]) {
       const result = runEntryPoint(work, args)
 
-      expect(result.status).toBe(0)
+      expect(result.status).not.toBe(0)
       expect(result.stdout).toContain('ГРЯЗНОЕ дерево')
-      expect(result.stdout).toContain('GATE-PASSED env=prod deploy=1')
+      expect(result.stderr).toContain('exact release source is not clean')
+      expect(result.stdout).not.toContain('PLANNED-LOAD-FIXTURE')
+      expect(result.stdout).not.toContain('GATE-PASSED')
+      const preview = runEntryPoint(work, args, { DEPLOY: '0' })
+      expect(preview.status).toBe(0)
+      expect(preview.stdout).toContain('working-tree diagnostic (not exact release receipt)')
+      expect(preview.stdout).toContain('GATE-PASSED env=prod deploy=0')
+      expect(preview.stdout).not.toContain('PLANNED-LOAD-FIXTURE')
     }
   })
 
   it('wires DEPLOY through to the gate', () => {
     fs.writeFileSync(path.join(work, 'file.txt'), 'local edit\n', 'utf8')
 
-    const result = runEntryPoint(work, ['prod'], { DEPLOY: '0' })
+    const refused = runEntryPoint(work, ['prod'], { DEPLOY: '0' })
+    expect(refused.status).not.toBe(0)
+    expect(refused.stdout).toContain('build-only')
+    expect(refused.stderr).toContain('exact release source is not clean')
+    const result = runEntryPoint(work, ['prod', '--allow-dirty'], { DEPLOY: '0' })
 
     expect(result.status).toBe(0)
     expect(result.stdout).toContain('build-only')
+    expect(result.stdout).toContain('working-tree diagnostic (not exact release receipt)')
     expect(result.stdout).toContain('GATE-PASSED env=prod deploy=0')
+    expect(result.stdout).not.toContain('PLANNED-LOAD-FIXTURE')
   })
 
   it('refuses a deploy without the SSR release before the source gate (#2766)', () => {

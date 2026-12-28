@@ -165,7 +165,7 @@ describe('related Jest tests for a changed module (#3468)', () => {
 
     const full = selectRelatedTests({ changedFiles, root, full: true });
     expect(full.graph).toEqual([LOCALE_SUITE_TEST, LOCALE_CONSUMER_TEST]);
-    expect(full.dataSuites).toEqual([]);
+    expect(full.dataSuites).toEqual([LOCALE_SUITE_TEST]);
   }, 60_000);
 
   it('names the whole remaining suite as not run when the diff changes the Jest config, and --full runs it', () => {

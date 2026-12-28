@@ -3,7 +3,10 @@
 # API должен содержать хотя бы один опубликованный квест с координатами.
 appId: by.metravel.app
 ---
-- runFlow: launch.yaml
+- runFlow:
+    file: launch.yaml
+    env:
+      GUEST_CATALOG_SMOKE: "1"
 - tapOn: "Профиль"
 - extendedWaitUntil:
     visible:
@@ -27,7 +30,9 @@ appId: by.metravel.app
     text: "^Назад$"
     index: 1
 # Глобальный каталог группирует близкие квесты на общем масштабе.
-# Раскрываем кластер, пока нативный маркер «Квест» не станет доступен.
+# #4536: имя «Квест» бывает и у рамки 170×467, её центр вне маркера.
+# Берём кнопку размера divIcon из nativeMapHtml с допуском на округление.
+# Если такой нет, раскрываем кластер. Без доступной кнопки тест падает.
 - extendedWaitUntil:
     visible: "^(Квест|Кластер:.*)$"
     timeout: 30000
@@ -36,15 +41,26 @@ appId: by.metravel.app
     commands:
       - runFlow:
           when:
-            notVisible: "^Квест$"
+            notVisible:
+              text: "^Квест$"
+              width: 48
+              height: 58
+              tolerance: 6
           commands:
             - tapOn:
                 text: "^Кластер:.*$"
                 index: 0
-- assertVisible: "^Квест$"
+- assertVisible:
+    text: "^Квест$"
+    width: 48
+    height: 58
+    tolerance: 6
 - takeScreenshot: ios-catalog-marker
 - tapOn:
     text: "^Квест$"
+    width: 48
+    height: 58
+    tolerance: 6
     index: 0
 - extendedWaitUntil:
     visible:
@@ -77,7 +93,9 @@ appId: by.metravel.app
     visible:
       id: "quest-map-native"
     timeout: 15000
-- assertVisible: "^(Квест|Кластер:.*)$"
+- extendedWaitUntil:
+    visible: "^(Квест|Кластер:.*)$"
+    timeout: 15000
 - assertNotVisible:
     text: "^Назад$"
     index: 1
