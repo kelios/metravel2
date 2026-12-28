@@ -5,6 +5,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import edition from '../../services/book/readyBooks/editionRevision.cjs'
 
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'../..')
 const catalogue='data/travelBooks/catalog.json'
@@ -30,7 +31,8 @@ for(const commit of git('log','--reverse','--format=%H','--',catalogue).trim().s
   const snapshot=JSON.parse(git('show',commit+':'+catalogue))
   for(const {id,revision} of snapshot.books){
     const entries=history.get(id)??[]
-    if(entries.at(-1)?.revision!==revision)entries.push({revision,commit})
+    // A page text layer (#5336) changes no printed file: it is not a new edition for the reader.
+    if(!entries.length||!edition.sameEdition(entries.at(-1).revision,revision))entries.push({revision,commit})
     history.set(id,entries)
   }
 }
@@ -47,9 +49,9 @@ const result=[]
 for(const book of current.books){
   const chain=history.get(book.id)??[]
   const now=chain.at(-1), prior=chain.at(-2)
-  if(!now||now.revision!==book.revision)throw new Error('Current revision missing from committed publication history: '+book.id)
+  if(!now||!edition.sameEdition(now.revision,book.revision))throw new Error('Current revision missing from committed publication history: '+book.id)
   if(!prior)continue // no proven previous revision; UI says no comparison available.
-  const before=full.get(book.id+':'+prior.revision),after=full.get(book.id+':'+now.revision)
+  const before=full.get(book.id+':'+prior.revision),after=full.get(book.id+':'+book.revision)
   if(!before||!after)throw new Error('Missing published revision snapshot: '+book.id)
   const profiles={}
   for(const profile of after.profiles){

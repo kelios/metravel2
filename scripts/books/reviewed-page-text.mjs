@@ -7,6 +7,9 @@ import contract from '../../services/book/readyBooks/pageTextContract.cjs';
 const {MAX_PLAN_BYTES,MAX_TEXT_BYTES,reviewedTextPlanSchema,textLayerDocumentSchema,textLayerDescriptorSchema,textLayerUri}=contract;
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 const normalize=text=>text.normalize('NFC').replace(/\s+/gu,' ').trim();
+// A printed compound split after its own hyphen or en dash («Шклярской-⏎Порембой», «1354–⏎1370») may be
+// supplied unbroken. Nothing else is repaired: the same characters must come from this exact page.
+const unbroken=text=>text.replace(/(?<=[\p{L}\p{N}][-–])\r?\n\s*(?=[\p{L}\p{N}])/gu,'');
 const groupKey=g=>[g.bookId,g.profileId,g.component].join(':');
 export async function readReviewPlan(file,index){
   if(!file)return [];
@@ -50,9 +53,9 @@ export function buildReviewedTextLayer(group,revision,file){
   }
   for(const page of doc.pages){
     if(page.status==='unavailable')continue;
-    const extracted=normalize(tool('pdftotext',['-layout','-enc','UTF-8','-f',String(page.number),'-l',String(page.number),file,'-']));
+    const printed=tool('pdftotext',['-layout','-enc','UTF-8','-f',String(page.number),'-l',String(page.number),file,'-']);
     const supplied=page.status==='blank'?'':normalize(page.blocks.map(b=>b.text).join(' '));
-    if(extracted!==supplied)throw new Error('Reviewed page differs from exact PDF text at page '+page.number);
+    if(normalize(printed)!==supplied&&normalize(unbroken(printed))!==supplied)throw new Error('Reviewed page differs from exact PDF text at page '+page.number);
     if(page.status==='verified')for(const block of page.blocks)if(block.kind==='link'&&!pageLinks.has(page.number+':'+block.href))throw new Error('Reviewed link lacks an exact same-page PDF annotation');
   }
   const sha256=hash(bytes);

@@ -7328,7 +7328,7 @@
       "title": "Польша. Фотокнига воспоминаний",
       "country": "PL",
       "visualStyle": "photo",
-      "revision": "2026-11-01.photo.54f025fb1cf4.9c08c938edb2",
+      "revision": "2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db",
       "contentLocale": "ru",
       "status": "partial",
       "layoutVersion": 2,
@@ -7369,12 +7369,12 @@
           }
         ],
         "font": {
-          "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/fonts/MarckScript-Regular.ttf",
+          "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/fonts/MarckScript-Regular.ttf",
           "bytes": 83664,
           "sha256": "504de8cc6f919163bc9afb67b9bc208d258230c5e8d00cb82ec52474f9fafc3b",
           "mime": "font/ttf",
           "license": {
-            "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/fonts/OFL.txt",
+            "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/fonts/OFL.txt",
             "bytes": 4420,
             "sha256": "f22a2beea88d631a620b15683fd03e79f13ad3297ad97fa5e42283c0b1a3a038",
             "mime": "text/plain"
@@ -7382,7 +7382,7 @@
         },
         "templates": [
           {
-            "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/template-read-cover.pdf",
+            "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/template-read-cover.pdf",
             "bytes": 1171704,
             "sha256": "8fa0ea5e8715b38de765edf716899d5ea912f1c1766f094fcb02b62dbcb7b038",
             "mime": "application/pdf",
@@ -7404,7 +7404,7 @@
             }
           },
           {
-            "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/template-print-shop-cover.pdf",
+            "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/template-print-shop-cover.pdf",
             "bytes": 1171765,
             "sha256": "48f27b9ac4992ba793fabb1c19c35ed56cef1e1e7e5f78c7f23ea1a753d5fe04",
             "mime": "application/pdf",
@@ -7426,7 +7426,7 @@
             }
           },
           {
-            "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/template-home-rings-cover.pdf",
+            "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/template-home-rings-cover.pdf",
             "bytes": 1181230,
             "sha256": "e8f901df7cb14c8c6480fcf8e22f675814122edfc5e04fd82a6e8a4cffa39865",
             "mime": "application/pdf",
@@ -7448,7 +7448,7 @@
             }
           },
           {
-            "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/template-read-cover.pdf",
+            "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/template-read-cover.pdf",
             "bytes": 2397888,
             "sha256": "b622feb1094fd5477e527e8171810355d944ecdd7210706a32369b1bea379460",
             "mime": "application/pdf",
@@ -7470,7 +7470,7 @@
             }
           },
           {
-            "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/template-print-shop-cover.pdf",
+            "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/template-print-shop-cover.pdf",
             "bytes": 2397941,
             "sha256": "d29041a582478ae3313cf353eeba9c799166ff5f1f77f2d54a74b8b280836b06",
             "mime": "application/pdf",
@@ -7492,7 +7492,7 @@
             }
           },
           {
-            "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/template-home-rings-cover.pdf",
+            "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/template-home-rings-cover.pdf",
             "bytes": 2405866,
             "sha256": "55514721469141a3c60e14332808710ecd86cef5e54b9eb97c6bdcc50f8cd11e",
             "mime": "application/pdf",
@@ -7540,7 +7540,7 @@
           ]
         }
       ],
-      "coverUri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-cover-1.webp",
+      "coverUri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-cover-1.webp",
       "missing": [
         "stickers",
         "instructions",
@@ -7849,11 +7849,11 @@
       "artifacts": [
         {
           "id": "pocket-150x100.read.body",
-          "revision": "2026-11-01.photo.54f025fb1cf4.9c08c938edb2",
+          "revision": "2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db",
           "profileId": "pocket-150x100",
           "purpose": "read",
           "component": "body",
-          "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/read-body.pdf",
+          "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/read-body.pdf",
           "mime": "application/pdf",
           "sha256": "4798768b1948b75fc6b977ad5dea6c1a54ab2477acb0a33088662a41a81180bc",
           "bytes": 18042889,
@@ -7861,11 +7861,11 @@
         },
         {
           "id": "pocket-150x100.read.cover",
-          "revision": "2026-11-01.photo.54f025fb1cf4.9c08c938edb2",
+          "revision": "2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db",
           "profileId": "pocket-150x100",
           "purpose": "read",
           "component": "cover",
-          "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/read-cover.pdf",
+          "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/read-cover.pdf",
           "mime": "application/pdf",
           "sha256": "11dc9d9ded54634cd0fbc222a3d9856a101bb7f426efc983e4eb31b9c5029104",
           "bytes": 1216489,
@@ -7873,11 +7873,11 @@
         },
         {
           "id": "pocket-150x100.print-shop.body",
-          "revision": "2026-11-01.photo.54f025fb1cf4.9c08c938edb2",
+          "revision": "2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db",
           "profileId": "pocket-150x100",
           "purpose": "print-shop",
           "component": "body",
-          "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/print-shop-body.pdf",
+          "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/print-shop-body.pdf",
           "mime": "application/pdf",
           "sha256": "631ccb2fb7021daab9c5bf191e32e694945ff7511bdb66939928a9a91d8868cf",
           "bytes": 18045223,
@@ -7885,11 +7885,11 @@
         },
         {
           "id": "pocket-150x100.print-shop.cover",
-          "revision": "2026-11-01.photo.54f025fb1cf4.9c08c938edb2",
+          "revision": "2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db",
           "profileId": "pocket-150x100",
           "purpose": "print-shop",
           "component": "cover",
-          "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/print-shop-cover.pdf",
+          "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/print-shop-cover.pdf",
           "mime": "application/pdf",
           "sha256": "78258b290c09e89e134f510307da3fd3e560efe50699f64ab1b61e6c379a3212",
           "bytes": 1216566,
@@ -7897,11 +7897,11 @@
         },
         {
           "id": "pocket-150x100.home-rings.body",
-          "revision": "2026-11-01.photo.54f025fb1cf4.9c08c938edb2",
+          "revision": "2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db",
           "profileId": "pocket-150x100",
           "purpose": "home-rings",
           "component": "body",
-          "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/home-rings-body.pdf",
+          "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/home-rings-body.pdf",
           "mime": "application/pdf",
           "sha256": "eb6d8b64c0a1fabb47e6c4b6d774be8f628da9849d907700c109156bddb72116",
           "bytes": 19840713,
@@ -7909,11 +7909,11 @@
         },
         {
           "id": "pocket-150x100.home-rings.cover",
-          "revision": "2026-11-01.photo.54f025fb1cf4.9c08c938edb2",
+          "revision": "2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db",
           "profileId": "pocket-150x100",
           "purpose": "home-rings",
           "component": "cover",
-          "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/home-rings-cover.pdf",
+          "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/home-rings-cover.pdf",
           "mime": "application/pdf",
           "sha256": "92b52457c89fefb549cc24073faba36eec9ccad3f7137c86d233d895ee8e4493",
           "bytes": 1225998,
@@ -7921,12 +7921,12 @@
         },
         {
           "id": "pocket-150x100.control.home-rings.body",
-          "revision": "2026-11-01.photo.54f025fb1cf4.9c08c938edb2",
+          "revision": "2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db",
           "profileId": "pocket-150x100",
           "purpose": "control",
           "component": "body",
           "controlFor": "home-rings",
-          "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/control-home-rings-body.pdf",
+          "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/control-home-rings-body.pdf",
           "mime": "application/pdf",
           "sha256": "6b98af24bc1bb90c4c55064b3bc1393400557e61f2520c84f3c1f2e4ca836412",
           "bytes": 25055,
@@ -7934,12 +7934,12 @@
         },
         {
           "id": "pocket-150x100.control.home-rings.cover",
-          "revision": "2026-11-01.photo.54f025fb1cf4.9c08c938edb2",
+          "revision": "2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db",
           "profileId": "pocket-150x100",
           "purpose": "control",
           "component": "cover",
           "controlFor": "home-rings",
-          "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/control-home-rings-cover.pdf",
+          "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/control-home-rings-cover.pdf",
           "mime": "application/pdf",
           "sha256": "bedce40877e5123385e55738d126a8644902bc06640842e908da4662687ea012",
           "bytes": 23637,
@@ -7947,11 +7947,11 @@
         },
         {
           "id": "album-a5.read.body",
-          "revision": "2026-11-01.photo.54f025fb1cf4.9c08c938edb2",
+          "revision": "2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db",
           "profileId": "album-a5",
           "purpose": "read",
           "component": "body",
-          "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/read-body.pdf",
+          "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/read-body.pdf",
           "mime": "application/pdf",
           "sha256": "afea7d938dc7f641b91943090889573377ef34da9c12d82c77776d26dd9d7b46",
           "bytes": 55869306,
@@ -7959,11 +7959,11 @@
         },
         {
           "id": "album-a5.read.cover",
-          "revision": "2026-11-01.photo.54f025fb1cf4.9c08c938edb2",
+          "revision": "2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db",
           "profileId": "album-a5",
           "purpose": "read",
           "component": "cover",
-          "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/read-cover.pdf",
+          "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/read-cover.pdf",
           "mime": "application/pdf",
           "sha256": "21061aadf053914669df44206db241a67e0961e88281a58728cf7c3cafaf0e1a",
           "bytes": 2442741,
@@ -7971,11 +7971,11 @@
         },
         {
           "id": "album-a5.print-shop.body",
-          "revision": "2026-11-01.photo.54f025fb1cf4.9c08c938edb2",
+          "revision": "2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db",
           "profileId": "album-a5",
           "purpose": "print-shop",
           "component": "body",
-          "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/print-shop-body.pdf",
+          "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/print-shop-body.pdf",
           "mime": "application/pdf",
           "sha256": "a2c2d98e6bb19f0c94b5c5cf6f7b4b85ba1ed6ee602444e0aa00c83750987503",
           "bytes": 55870788,
@@ -7983,11 +7983,11 @@
         },
         {
           "id": "album-a5.print-shop.cover",
-          "revision": "2026-11-01.photo.54f025fb1cf4.9c08c938edb2",
+          "revision": "2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db",
           "profileId": "album-a5",
           "purpose": "print-shop",
           "component": "cover",
-          "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/print-shop-cover.pdf",
+          "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/print-shop-cover.pdf",
           "mime": "application/pdf",
           "sha256": "457bb3f6d56376a2af29b07ba3d4819a28abc8ac82ed473f238760cd89092e7e",
           "bytes": 2442809,
@@ -7995,11 +7995,11 @@
         },
         {
           "id": "album-a5.home-rings.body",
-          "revision": "2026-11-01.photo.54f025fb1cf4.9c08c938edb2",
+          "revision": "2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db",
           "profileId": "album-a5",
           "purpose": "home-rings",
           "component": "body",
-          "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/home-rings-body.pdf",
+          "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/home-rings-body.pdf",
           "mime": "application/pdf",
           "sha256": "d170054eee60d7f12ca0bd90f8f6316a0704e02f2bf0189b67f7e5de3fe8371f",
           "bytes": 58117220,
@@ -8007,11 +8007,11 @@
         },
         {
           "id": "album-a5.home-rings.cover",
-          "revision": "2026-11-01.photo.54f025fb1cf4.9c08c938edb2",
+          "revision": "2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db",
           "profileId": "album-a5",
           "purpose": "home-rings",
           "component": "cover",
-          "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/home-rings-cover.pdf",
+          "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/home-rings-cover.pdf",
           "mime": "application/pdf",
           "sha256": "d20fe95ba3e89a0be00eda189ea541a245b75f40fa8c2dbce3ead3c8fad9ef02",
           "bytes": 2450961,
@@ -8019,11 +8019,11 @@
         },
         {
           "id": "album-a5.home-sewn.body",
-          "revision": "2026-11-01.photo.54f025fb1cf4.9c08c938edb2",
+          "revision": "2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db",
           "profileId": "album-a5",
           "purpose": "home-sewn",
           "component": "body",
-          "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/home-sewn-body.pdf",
+          "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/home-sewn-body.pdf",
           "mime": "application/pdf",
           "sha256": "ae487bd33cfa5c7392b9279f3c27b803d224f5513ce7c293005f1226786bed12",
           "bytes": 58091890,
@@ -8031,12 +8031,12 @@
         },
         {
           "id": "album-a5.control.home-rings.body",
-          "revision": "2026-11-01.photo.54f025fb1cf4.9c08c938edb2",
+          "revision": "2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db",
           "profileId": "album-a5",
           "purpose": "control",
           "component": "body",
           "controlFor": "home-rings",
-          "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/control-home-rings-body.pdf",
+          "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/control-home-rings-body.pdf",
           "mime": "application/pdf",
           "sha256": "230808d61bb574fd5663c255c2fee678dc1de6f7b89315d98c114ecd213e7fcc",
           "bytes": 25466,
@@ -8044,12 +8044,12 @@
         },
         {
           "id": "album-a5.control.home-rings.cover",
-          "revision": "2026-11-01.photo.54f025fb1cf4.9c08c938edb2",
+          "revision": "2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db",
           "profileId": "album-a5",
           "purpose": "control",
           "component": "cover",
           "controlFor": "home-rings",
-          "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/control-home-rings-cover.pdf",
+          "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/control-home-rings-cover.pdf",
           "mime": "application/pdf",
           "sha256": "5f90b24576843b7744e6cda0e58b61a94066490f65af743510825649173780c1",
           "bytes": 23511,
@@ -8057,12 +8057,12 @@
         },
         {
           "id": "album-a5.control.home-sewn.body",
-          "revision": "2026-11-01.photo.54f025fb1cf4.9c08c938edb2",
+          "revision": "2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db",
           "profileId": "album-a5",
           "purpose": "control",
           "component": "body",
           "controlFor": "home-sewn",
-          "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/control-home-sewn-body.pdf",
+          "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/control-home-sewn-body.pdf",
           "mime": "application/pdf",
           "sha256": "102f7677abe9720e9bfd3ed82e3753092451a8ab55cdcb1ad470bc1000868acf",
           "bytes": 25459,
@@ -8071,1548 +8071,1604 @@
       ],
       "preview": [
         {
-          "revision": "2026-11-01.photo.54f025fb1cf4.9c08c938edb2",
+          "revision": "2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db",
           "profileId": "pocket-150x100",
           "component": "body",
           "sourceSha256": "4798768b1948b75fc6b977ad5dea6c1a54ab2477acb0a33088662a41a81180bc",
           "pages": [
             {
               "number": 1,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-1.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-1.webp",
               "sha256": "0a1ab0aa2e9dbf5645cf981c2e717d959fd8ebfc00c0bd4b5bbec7e02d3a35b0",
               "bytes": 39086,
               "alt": "Польша. Фотокнига воспоминаний · страница 1"
             },
             {
               "number": 2,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-2.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-2.webp",
               "sha256": "0a5a6068a3ef04f72811a349199118b0550ee94947cbb3c7470d1b29aa90aedb",
               "bytes": 37356,
               "alt": "Польша. Фотокнига воспоминаний · страница 2"
             },
             {
               "number": 3,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-3.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-3.webp",
               "sha256": "138fd54991ca3541c94f1607865d51e2d178a7d7a39489654b4e113bafc678a9",
               "bytes": 50642,
               "alt": "Польша. Фотокнига воспоминаний · страница 3"
             },
             {
               "number": 4,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-4.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-4.webp",
               "sha256": "668eda7adee1532dbe17273671f67305ef87e6e96fe8e0116150e6f221023f93",
               "bytes": 32064,
               "alt": "Польша. Фотокнига воспоминаний · страница 4"
             },
             {
               "number": 5,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-5.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-5.webp",
               "sha256": "b68bc2e7eac73f9e6c9702beeb1b29d1bfa32c6e23c08b0c77c048d4289d9d65",
               "bytes": 30052,
               "alt": "Польша. Фотокнига воспоминаний · страница 5"
             },
             {
               "number": 6,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-6.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-6.webp",
               "sha256": "7cac8016cc6a30f3321e1affa61c8c8fabe03b5f1102b7bd4dd59a3871cfe123",
               "bytes": 38370,
               "alt": "Польша. Фотокнига воспоминаний · страница 6"
             },
             {
               "number": 7,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-7.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-7.webp",
               "sha256": "0734eacd96c83c256993b28f5e77db01536e4c7e05f401e665fd325f221888b7",
               "bytes": 31024,
               "alt": "Польша. Фотокнига воспоминаний · страница 7"
             },
             {
               "number": 8,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-8.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-8.webp",
               "sha256": "6676069b988612b15a15b6597b78de972ffbd4bb72e3e262741dbe75f61de4e9",
               "bytes": 97576,
               "alt": "Польша. Фотокнига воспоминаний · страница 8"
             },
             {
               "number": 9,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-9.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-9.webp",
               "sha256": "1fc875a76929e568e381be789ed66466cccecdddd65e1fe9586f778994884e03",
               "bytes": 2430,
               "alt": "Польша. Фотокнига воспоминаний · страница 9"
             },
             {
               "number": 10,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-10.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-10.webp",
               "sha256": "1fc875a76929e568e381be789ed66466cccecdddd65e1fe9586f778994884e03",
               "bytes": 2430,
               "alt": "Польша. Фотокнига воспоминаний · страница 10"
             },
             {
               "number": 11,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-11.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-11.webp",
               "sha256": "137dec8a8252318395c3467b98437068ccad300837b1d5a08f11cabb236264ab",
               "bytes": 118988,
               "alt": "Польша. Фотокнига воспоминаний · страница 11"
             },
             {
               "number": 12,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-12.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-12.webp",
               "sha256": "1fc875a76929e568e381be789ed66466cccecdddd65e1fe9586f778994884e03",
               "bytes": 2430,
               "alt": "Польша. Фотокнига воспоминаний · страница 12"
             },
             {
               "number": 13,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-13.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-13.webp",
               "sha256": "1fc875a76929e568e381be789ed66466cccecdddd65e1fe9586f778994884e03",
               "bytes": 2430,
               "alt": "Польша. Фотокнига воспоминаний · страница 13"
             },
             {
               "number": 14,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-14.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-14.webp",
               "sha256": "fa6d37f4c132cc3a13b46e5d39d8c30ff64b3601f2223ffee68bc5f4261c6f36",
               "bytes": 97982,
               "alt": "Польша. Фотокнига воспоминаний · страница 14"
             },
             {
               "number": 15,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-15.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-15.webp",
               "sha256": "1fc875a76929e568e381be789ed66466cccecdddd65e1fe9586f778994884e03",
               "bytes": 2430,
               "alt": "Польша. Фотокнига воспоминаний · страница 15"
             },
             {
               "number": 16,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-16.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-16.webp",
               "sha256": "1fc875a76929e568e381be789ed66466cccecdddd65e1fe9586f778994884e03",
               "bytes": 2430,
               "alt": "Польша. Фотокнига воспоминаний · страница 16"
             },
             {
               "number": 17,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-17.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-17.webp",
               "sha256": "dc581a43f292e352c7a2aea447e50ea1352b1eec65721932eeed19c455f3202d",
               "bytes": 107138,
               "alt": "Польша. Фотокнига воспоминаний · страница 17"
             },
             {
               "number": 18,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-18.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-18.webp",
               "sha256": "1fc875a76929e568e381be789ed66466cccecdddd65e1fe9586f778994884e03",
               "bytes": 2430,
               "alt": "Польша. Фотокнига воспоминаний · страница 18"
             },
             {
               "number": 19,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-19.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-19.webp",
               "sha256": "1fc875a76929e568e381be789ed66466cccecdddd65e1fe9586f778994884e03",
               "bytes": 2430,
               "alt": "Польша. Фотокнига воспоминаний · страница 19"
             },
             {
               "number": 20,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-20.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-20.webp",
               "sha256": "5050d044f8ac3acb436e37d38b719ce55b9124622ceca9b8d8103d7714f7c0d6",
               "bytes": 122466,
               "alt": "Польша. Фотокнига воспоминаний · страница 20"
             },
             {
               "number": 21,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-21.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-21.webp",
               "sha256": "1fc875a76929e568e381be789ed66466cccecdddd65e1fe9586f778994884e03",
               "bytes": 2430,
               "alt": "Польша. Фотокнига воспоминаний · страница 21"
             },
             {
               "number": 22,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-22.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-22.webp",
               "sha256": "1fc875a76929e568e381be789ed66466cccecdddd65e1fe9586f778994884e03",
               "bytes": 2430,
               "alt": "Польша. Фотокнига воспоминаний · страница 22"
             },
             {
               "number": 23,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-23.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-23.webp",
               "sha256": "1d06df88ebcf2ede6866348473c9faedc08133572c51c67bb225c00a2997570a",
               "bytes": 97602,
               "alt": "Польша. Фотокнига воспоминаний · страница 23"
             },
             {
               "number": 24,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-24.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-24.webp",
               "sha256": "1fc875a76929e568e381be789ed66466cccecdddd65e1fe9586f778994884e03",
               "bytes": 2430,
               "alt": "Польша. Фотокнига воспоминаний · страница 24"
             },
             {
               "number": 25,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-25.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-25.webp",
               "sha256": "1fc875a76929e568e381be789ed66466cccecdddd65e1fe9586f778994884e03",
               "bytes": 2430,
               "alt": "Польша. Фотокнига воспоминаний · страница 25"
             },
             {
               "number": 26,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-26.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-26.webp",
               "sha256": "c6d32546a760efc3d9fe73664874282bab076bc834b223ffdd377fcd51d12357",
               "bytes": 83164,
               "alt": "Польша. Фотокнига воспоминаний · страница 26"
             },
             {
               "number": 27,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-27.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-27.webp",
               "sha256": "1fc875a76929e568e381be789ed66466cccecdddd65e1fe9586f778994884e03",
               "bytes": 2430,
               "alt": "Польша. Фотокнига воспоминаний · страница 27"
             },
             {
               "number": 28,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-28.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-28.webp",
               "sha256": "1fc875a76929e568e381be789ed66466cccecdddd65e1fe9586f778994884e03",
               "bytes": 2430,
               "alt": "Польша. Фотокнига воспоминаний · страница 28"
             },
             {
               "number": 29,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-29.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-29.webp",
               "sha256": "f0987b552af5e79dc497158d9a7eea315fab513828f1cb01c486dffa838de1bf",
               "bytes": 85668,
               "alt": "Польша. Фотокнига воспоминаний · страница 29"
             },
             {
               "number": 30,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-30.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-30.webp",
               "sha256": "1fc875a76929e568e381be789ed66466cccecdddd65e1fe9586f778994884e03",
               "bytes": 2430,
               "alt": "Польша. Фотокнига воспоминаний · страница 30"
             },
             {
               "number": 31,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-31.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-31.webp",
               "sha256": "1fc875a76929e568e381be789ed66466cccecdddd65e1fe9586f778994884e03",
               "bytes": 2430,
               "alt": "Польша. Фотокнига воспоминаний · страница 31"
             },
             {
               "number": 32,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-32.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-32.webp",
               "sha256": "f08028c4f8fce79f3e478527efe943072f547ac45246eb0b20317653585df2a0",
               "bytes": 104344,
               "alt": "Польша. Фотокнига воспоминаний · страница 32"
             },
             {
               "number": 33,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-33.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-33.webp",
               "sha256": "1fc875a76929e568e381be789ed66466cccecdddd65e1fe9586f778994884e03",
               "bytes": 2430,
               "alt": "Польша. Фотокнига воспоминаний · страница 33"
             },
             {
               "number": 34,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-34.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-34.webp",
               "sha256": "1fc875a76929e568e381be789ed66466cccecdddd65e1fe9586f778994884e03",
               "bytes": 2430,
               "alt": "Польша. Фотокнига воспоминаний · страница 34"
             },
             {
               "number": 35,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-35.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-35.webp",
               "sha256": "91223d5307a9f0155672c377d0a3457db0dc84db47062d4ac0fa9ecbfaa18618",
               "bytes": 107770,
               "alt": "Польша. Фотокнига воспоминаний · страница 35"
             },
             {
               "number": 36,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-36.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-36.webp",
               "sha256": "1fc875a76929e568e381be789ed66466cccecdddd65e1fe9586f778994884e03",
               "bytes": 2430,
               "alt": "Польша. Фотокнига воспоминаний · страница 36"
             },
             {
               "number": 37,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-37.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-37.webp",
               "sha256": "1fc875a76929e568e381be789ed66466cccecdddd65e1fe9586f778994884e03",
               "bytes": 2430,
               "alt": "Польша. Фотокнига воспоминаний · страница 37"
             },
             {
               "number": 38,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-38.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-38.webp",
               "sha256": "e671ae45f6767a626ef8cb5d291ae5f66ac04c01894b07678eeb4c6ad948eae7",
               "bytes": 104170,
               "alt": "Польша. Фотокнига воспоминаний · страница 38"
             },
             {
               "number": 39,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-39.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-39.webp",
               "sha256": "1fc875a76929e568e381be789ed66466cccecdddd65e1fe9586f778994884e03",
               "bytes": 2430,
               "alt": "Польша. Фотокнига воспоминаний · страница 39"
             },
             {
               "number": 40,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-40.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-40.webp",
               "sha256": "1fc875a76929e568e381be789ed66466cccecdddd65e1fe9586f778994884e03",
               "bytes": 2430,
               "alt": "Польша. Фотокнига воспоминаний · страница 40"
             },
             {
               "number": 41,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-41.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-41.webp",
               "sha256": "ae478d9e261e8351af06b4e631a6a15c3b055ee0cc2de32c88acda0faba6d97e",
               "bytes": 103694,
               "alt": "Польша. Фотокнига воспоминаний · страница 41"
             },
             {
               "number": 42,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-42.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-42.webp",
               "sha256": "1fc875a76929e568e381be789ed66466cccecdddd65e1fe9586f778994884e03",
               "bytes": 2430,
               "alt": "Польша. Фотокнига воспоминаний · страница 42"
             },
             {
               "number": 43,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-43.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-43.webp",
               "sha256": "1fc875a76929e568e381be789ed66466cccecdddd65e1fe9586f778994884e03",
               "bytes": 2430,
               "alt": "Польша. Фотокнига воспоминаний · страница 43"
             },
             {
               "number": 44,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-44.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-44.webp",
               "sha256": "a7a72f1eb9e0a7683ff4a4f2c44b61d1acddf242ab54b252b37a94656109fa05",
               "bytes": 88440,
               "alt": "Польша. Фотокнига воспоминаний · страница 44"
             },
             {
               "number": 45,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-45.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-45.webp",
               "sha256": "1fc875a76929e568e381be789ed66466cccecdddd65e1fe9586f778994884e03",
               "bytes": 2430,
               "alt": "Польша. Фотокнига воспоминаний · страница 45"
             },
             {
               "number": 46,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-46.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-46.webp",
               "sha256": "1fc875a76929e568e381be789ed66466cccecdddd65e1fe9586f778994884e03",
               "bytes": 2430,
               "alt": "Польша. Фотокнига воспоминаний · страница 46"
             },
             {
               "number": 47,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-47.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-47.webp",
               "sha256": "d9965d1f11ada08117bfc1317e421595706d8f9fa17d516e41aa093d75c33f86",
               "bytes": 99960,
               "alt": "Польша. Фотокнига воспоминаний · страница 47"
             },
             {
               "number": 48,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-48.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-48.webp",
               "sha256": "1fc875a76929e568e381be789ed66466cccecdddd65e1fe9586f778994884e03",
               "bytes": 2430,
               "alt": "Польша. Фотокнига воспоминаний · страница 48"
             },
             {
               "number": 49,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-49.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-49.webp",
               "sha256": "1fc875a76929e568e381be789ed66466cccecdddd65e1fe9586f778994884e03",
               "bytes": 2430,
               "alt": "Польша. Фотокнига воспоминаний · страница 49"
             },
             {
               "number": 50,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-50.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-50.webp",
               "sha256": "890112a72108a7807239b0c5ff29cd215b979db948928b00be06ad7823a6652e",
               "bytes": 95504,
               "alt": "Польша. Фотокнига воспоминаний · страница 50"
             },
             {
               "number": 51,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-51.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-51.webp",
               "sha256": "1fc875a76929e568e381be789ed66466cccecdddd65e1fe9586f778994884e03",
               "bytes": 2430,
               "alt": "Польша. Фотокнига воспоминаний · страница 51"
             },
             {
               "number": 52,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-52.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-52.webp",
               "sha256": "1fc875a76929e568e381be789ed66466cccecdddd65e1fe9586f778994884e03",
               "bytes": 2430,
               "alt": "Польша. Фотокнига воспоминаний · страница 52"
             },
             {
               "number": 53,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-53.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-53.webp",
               "sha256": "93a20b23228fd6d9805c1dc76573a9a8595fc53cabc85770541ab628afe748eb",
               "bytes": 97132,
               "alt": "Польша. Фотокнига воспоминаний · страница 53"
             },
             {
               "number": 54,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-54.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-54.webp",
               "sha256": "1fc875a76929e568e381be789ed66466cccecdddd65e1fe9586f778994884e03",
               "bytes": 2430,
               "alt": "Польша. Фотокнига воспоминаний · страница 54"
             },
             {
               "number": 55,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-55.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-55.webp",
               "sha256": "1fc875a76929e568e381be789ed66466cccecdddd65e1fe9586f778994884e03",
               "bytes": 2430,
               "alt": "Польша. Фотокнига воспоминаний · страница 55"
             },
             {
               "number": 56,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-56.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-56.webp",
               "sha256": "df50cf89ed9ef138a79af6b3ecec6f88ac2e51e93b0434d7707c3212f6ba20ca",
               "bytes": 96964,
               "alt": "Польша. Фотокнига воспоминаний · страница 56"
             },
             {
               "number": 57,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-57.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-57.webp",
               "sha256": "1fc875a76929e568e381be789ed66466cccecdddd65e1fe9586f778994884e03",
               "bytes": 2430,
               "alt": "Польша. Фотокнига воспоминаний · страница 57"
             },
             {
               "number": 58,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-58.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-58.webp",
               "sha256": "1fc875a76929e568e381be789ed66466cccecdddd65e1fe9586f778994884e03",
               "bytes": 2430,
               "alt": "Польша. Фотокнига воспоминаний · страница 58"
             },
             {
               "number": 59,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-59.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-59.webp",
               "sha256": "1a4f1861fbb943f722cadf41516e19f5f7f74a9f1fa1e094923fa5b62ca30ab0",
               "bytes": 129530,
               "alt": "Польша. Фотокнига воспоминаний · страница 59"
             },
             {
               "number": 60,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-60.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-60.webp",
               "sha256": "1fc875a76929e568e381be789ed66466cccecdddd65e1fe9586f778994884e03",
               "bytes": 2430,
               "alt": "Польша. Фотокнига воспоминаний · страница 60"
             },
             {
               "number": 61,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-61.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-61.webp",
               "sha256": "1fc875a76929e568e381be789ed66466cccecdddd65e1fe9586f778994884e03",
               "bytes": 2430,
               "alt": "Польша. Фотокнига воспоминаний · страница 61"
             },
             {
               "number": 62,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-62.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-62.webp",
               "sha256": "9d887347440ae5cd0c1dc47a8668eee0f84f6f241b6e468c53fb3ee38d8dedba",
               "bytes": 133376,
               "alt": "Польша. Фотокнига воспоминаний · страница 62"
             },
             {
               "number": 63,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-63.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-63.webp",
               "sha256": "1fc875a76929e568e381be789ed66466cccecdddd65e1fe9586f778994884e03",
               "bytes": 2430,
               "alt": "Польша. Фотокнига воспоминаний · страница 63"
             },
             {
               "number": 64,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-64.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-64.webp",
               "sha256": "1fc875a76929e568e381be789ed66466cccecdddd65e1fe9586f778994884e03",
               "bytes": 2430,
               "alt": "Польша. Фотокнига воспоминаний · страница 64"
             },
             {
               "number": 65,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-65.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-65.webp",
               "sha256": "ab6aec393e67349134a567c10b974e22c8fda6976e9b1ec6fa2d3545412a048f",
               "bytes": 100826,
               "alt": "Польша. Фотокнига воспоминаний · страница 65"
             },
             {
               "number": 66,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-66.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-66.webp",
               "sha256": "1fc875a76929e568e381be789ed66466cccecdddd65e1fe9586f778994884e03",
               "bytes": 2430,
               "alt": "Польша. Фотокнига воспоминаний · страница 66"
             },
             {
               "number": 67,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-67.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-67.webp",
               "sha256": "1fc875a76929e568e381be789ed66466cccecdddd65e1fe9586f778994884e03",
               "bytes": 2430,
               "alt": "Польша. Фотокнига воспоминаний · страница 67"
             },
             {
               "number": 68,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-68.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-68.webp",
               "sha256": "31f82d4f27080e44d375d0a2c35b751c1eec0f567fc7c817073105cc76b297e6",
               "bytes": 99458,
               "alt": "Польша. Фотокнига воспоминаний · страница 68"
             },
             {
               "number": 69,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-69.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-69.webp",
               "sha256": "1fc875a76929e568e381be789ed66466cccecdddd65e1fe9586f778994884e03",
               "bytes": 2430,
               "alt": "Польша. Фотокнига воспоминаний · страница 69"
             },
             {
               "number": 70,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-70.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-70.webp",
               "sha256": "1fc875a76929e568e381be789ed66466cccecdddd65e1fe9586f778994884e03",
               "bytes": 2430,
               "alt": "Польша. Фотокнига воспоминаний · страница 70"
             },
             {
               "number": 71,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-71.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-71.webp",
               "sha256": "813c91eb15adfcbc80e2b0acd9d07ee6461bbaa8f63f5d66e78794752172da16",
               "bytes": 145156,
               "alt": "Польша. Фотокнига воспоминаний · страница 71"
             },
             {
               "number": 72,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-72.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-72.webp",
               "sha256": "1fc875a76929e568e381be789ed66466cccecdddd65e1fe9586f778994884e03",
               "bytes": 2430,
               "alt": "Польша. Фотокнига воспоминаний · страница 72"
             },
             {
               "number": 73,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-73.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-73.webp",
               "sha256": "1fc875a76929e568e381be789ed66466cccecdddd65e1fe9586f778994884e03",
               "bytes": 2430,
               "alt": "Польша. Фотокнига воспоминаний · страница 73"
             },
             {
               "number": 74,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-74.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-74.webp",
               "sha256": "67e359ec2c973bb9ecd407c8599e2f6a337746763c4ad892a8fcc281790d6ca9",
               "bytes": 118480,
               "alt": "Польша. Фотокнига воспоминаний · страница 74"
             },
             {
               "number": 75,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-75.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-75.webp",
               "sha256": "1fc875a76929e568e381be789ed66466cccecdddd65e1fe9586f778994884e03",
               "bytes": 2430,
               "alt": "Польша. Фотокнига воспоминаний · страница 75"
             },
             {
               "number": 76,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-76.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-76.webp",
               "sha256": "1fc875a76929e568e381be789ed66466cccecdddd65e1fe9586f778994884e03",
               "bytes": 2430,
               "alt": "Польша. Фотокнига воспоминаний · страница 76"
             },
             {
               "number": 77,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-77.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-77.webp",
               "sha256": "2de78838e86efd0e824cb877639bd853cfd4c44d3439009d2333937002477175",
               "bytes": 102744,
               "alt": "Польша. Фотокнига воспоминаний · страница 77"
             },
             {
               "number": 78,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-78.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-78.webp",
               "sha256": "1fc875a76929e568e381be789ed66466cccecdddd65e1fe9586f778994884e03",
               "bytes": 2430,
               "alt": "Польша. Фотокнига воспоминаний · страница 78"
             },
             {
               "number": 79,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-79.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-79.webp",
               "sha256": "1fc875a76929e568e381be789ed66466cccecdddd65e1fe9586f778994884e03",
               "bytes": 2430,
               "alt": "Польша. Фотокнига воспоминаний · страница 79"
             },
             {
               "number": 80,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-80.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-80.webp",
               "sha256": "19991adfdc2228315cff4d928b4ffaddb892230699cd2dcd2f589c0f5235583c",
               "bytes": 88116,
               "alt": "Польша. Фотокнига воспоминаний · страница 80"
             },
             {
               "number": 81,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-81.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-81.webp",
               "sha256": "1fc875a76929e568e381be789ed66466cccecdddd65e1fe9586f778994884e03",
               "bytes": 2430,
               "alt": "Польша. Фотокнига воспоминаний · страница 81"
             },
             {
               "number": 82,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-82.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-82.webp",
               "sha256": "1fc875a76929e568e381be789ed66466cccecdddd65e1fe9586f778994884e03",
               "bytes": 2430,
               "alt": "Польша. Фотокнига воспоминаний · страница 82"
             },
             {
               "number": 83,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-83.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-83.webp",
               "sha256": "68cd284475fff9a241aedc0dd2c90de0b32fe22766a2dd6c0a6b13f24dc44504",
               "bytes": 148862,
               "alt": "Польша. Фотокнига воспоминаний · страница 83"
             },
             {
               "number": 84,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-84.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-84.webp",
               "sha256": "1fc875a76929e568e381be789ed66466cccecdddd65e1fe9586f778994884e03",
               "bytes": 2430,
               "alt": "Польша. Фотокнига воспоминаний · страница 84"
             },
             {
               "number": 85,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-85.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-85.webp",
               "sha256": "1fc875a76929e568e381be789ed66466cccecdddd65e1fe9586f778994884e03",
               "bytes": 2430,
               "alt": "Польша. Фотокнига воспоминаний · страница 85"
             },
             {
               "number": 86,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-86.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-86.webp",
               "sha256": "e019c5051d2cb361704105fcacc33bcac6211e88fe15d081bda81271e678872f",
               "bytes": 124320,
               "alt": "Польша. Фотокнига воспоминаний · страница 86"
             },
             {
               "number": 87,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-87.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-87.webp",
               "sha256": "1fc875a76929e568e381be789ed66466cccecdddd65e1fe9586f778994884e03",
               "bytes": 2430,
               "alt": "Польша. Фотокнига воспоминаний · страница 87"
             },
             {
               "number": 88,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-88.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-88.webp",
               "sha256": "1fc875a76929e568e381be789ed66466cccecdddd65e1fe9586f778994884e03",
               "bytes": 2430,
               "alt": "Польша. Фотокнига воспоминаний · страница 88"
             },
             {
               "number": 89,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-89.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-89.webp",
               "sha256": "5e8e4175e118f6c00ddff61beaf0030e34b12215b6e98aa0d9ca12d984e4c82d",
               "bytes": 121868,
               "alt": "Польша. Фотокнига воспоминаний · страница 89"
             },
             {
               "number": 90,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-90.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-90.webp",
               "sha256": "1fc875a76929e568e381be789ed66466cccecdddd65e1fe9586f778994884e03",
               "bytes": 2430,
               "alt": "Польша. Фотокнига воспоминаний · страница 90"
             },
             {
               "number": 91,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-91.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-91.webp",
               "sha256": "1fc875a76929e568e381be789ed66466cccecdddd65e1fe9586f778994884e03",
               "bytes": 2430,
               "alt": "Польша. Фотокнига воспоминаний · страница 91"
             },
             {
               "number": 92,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-92.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-92.webp",
               "sha256": "36ddba9c30f18467dc0920ac16d37f44a552d27c155aca6fff72f5a1e0a1b863",
               "bytes": 114362,
               "alt": "Польша. Фотокнига воспоминаний · страница 92"
             },
             {
               "number": 93,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-93.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-93.webp",
               "sha256": "1fc875a76929e568e381be789ed66466cccecdddd65e1fe9586f778994884e03",
               "bytes": 2430,
               "alt": "Польша. Фотокнига воспоминаний · страница 93"
             },
             {
               "number": 94,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-94.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-94.webp",
               "sha256": "1fc875a76929e568e381be789ed66466cccecdddd65e1fe9586f778994884e03",
               "bytes": 2430,
               "alt": "Польша. Фотокнига воспоминаний · страница 94"
             },
             {
               "number": 95,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-95.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-95.webp",
               "sha256": "44a3325eb36c58e2402c1cef9a3c08213a17ec619aa7eea19191aceee9f1f0bd",
               "bytes": 89176,
               "alt": "Польша. Фотокнига воспоминаний · страница 95"
             },
             {
               "number": 96,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-96.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-96.webp",
               "sha256": "1fc875a76929e568e381be789ed66466cccecdddd65e1fe9586f778994884e03",
               "bytes": 2430,
               "alt": "Польша. Фотокнига воспоминаний · страница 96"
             },
             {
               "number": 97,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-97.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-97.webp",
               "sha256": "1fc875a76929e568e381be789ed66466cccecdddd65e1fe9586f778994884e03",
               "bytes": 2430,
               "alt": "Польша. Фотокнига воспоминаний · страница 97"
             },
             {
               "number": 98,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-98.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-98.webp",
               "sha256": "1fc875a76929e568e381be789ed66466cccecdddd65e1fe9586f778994884e03",
               "bytes": 2430,
               "alt": "Польша. Фотокнига воспоминаний · страница 98"
             },
             {
               "number": 99,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-99.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-99.webp",
               "sha256": "b360fde98859c781d8b59cc4a44c98d1876255ee98654ea0be60241807d66238",
               "bytes": 55714,
               "alt": "Польша. Фотокнига воспоминаний · страница 99"
             },
             {
               "number": 100,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-100.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-100.webp",
               "sha256": "bb6f1312b9593f5bc896c3a520c48ca6af4b888daab3c3aff83b1a438a80a010",
               "bytes": 38610,
               "alt": "Польша. Фотокнига воспоминаний · страница 100"
             },
             {
               "number": 101,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-101.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-101.webp",
               "sha256": "9b2fdc8128e7f8b300adbad443ec3f0ab4a1bc175c09bf0d9691b3ff75f807e2",
               "bytes": 36374,
               "alt": "Польша. Фотокнига воспоминаний · страница 101"
             },
             {
               "number": 102,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-102.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-102.webp",
               "sha256": "435bea85f1ab09ff18639fe02f6216c27078d2aeee0db98a05dba490b7bede12",
               "bytes": 44780,
               "alt": "Польша. Фотокнига воспоминаний · страница 102"
             },
             {
               "number": 103,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-103.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-103.webp",
               "sha256": "0c3457ebc326dc23229631210ee811d8875a43f40a948fc14649c5c982315fe6",
               "bytes": 36422,
               "alt": "Польша. Фотокнига воспоминаний · страница 103"
             },
             {
               "number": 104,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-body-104.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-body-104.webp",
               "sha256": "0df9622256049adf12befa10ca1e63e41cff4105bfe23335f851efe46b5caa34",
               "bytes": 89590,
               "alt": "Польша. Фотокнига воспоминаний · страница 104"
             }
-          ]
+          ],
+          "textLayer": {
+            "schemaVersion": 1,
+            "kind": "page-text-layer",
+            "bookId": "poland-photo-memory",
+            "profileId": "pocket-150x100",
+            "component": "body",
+            "sourceSha256": "4798768b1948b75fc6b977ad5dea6c1a54ab2477acb0a33088662a41a81180bc",
+            "pageCount": 104,
+            "revision": "2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db",
+            "mime": "application/json",
+            "bytes": 42492,
+            "sha256": "9a55681056f8e5bcb764764b1f1e267d8cebd0a393fef2d1511676d2e2cc8452",
+            "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/read-body-text-v1.9a55681056f8e5bcb764764b1f1e267d8cebd0a393fef2d1511676d2e2cc8452.json"
+          }
         },
         {
-          "revision": "2026-11-01.photo.54f025fb1cf4.9c08c938edb2",
+          "revision": "2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db",
           "profileId": "pocket-150x100",
           "component": "cover",
           "sourceSha256": "11dc9d9ded54634cd0fbc222a3d9856a101bb7f426efc983e4eb31b9c5029104",
           "pages": [
             {
               "number": 1,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-cover-1.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-cover-1.webp",
               "sha256": "6f0e6f3bbbdb3ed434915c5452c072570f3d3ab531145cbeecd9f03aec0846fd",
               "bytes": 79948,
               "alt": "Польша. Фотокнига воспоминаний · обложка 1"
             },
             {
               "number": 2,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-cover-2.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-cover-2.webp",
               "sha256": "e326e54659e4e9032431903caaf34a7148a3ee259f6fc9cdd499058b184cea88",
               "bytes": 14888,
               "alt": "Польша. Фотокнига воспоминаний · обложка 2"
             },
             {
               "number": 3,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-cover-3.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-cover-3.webp",
               "sha256": "a6ae2eeaafbb1d15782ce8a6e36221fd475c8a416ffcaf8d8788d8c181b0fff0",
               "bytes": 18584,
               "alt": "Польша. Фотокнига воспоминаний · обложка 3"
             },
             {
               "number": 4,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-cover-4.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-cover-4.webp",
               "sha256": "9ec1a0c71767fb8792a769ac0288a19039ddd8f536c1fb0bfc3116411dd24e71",
               "bytes": 7664,
               "alt": "Польша. Фотокнига воспоминаний · обложка 4"
             }
-          ]
+          ],
+          "textLayer": {
+            "schemaVersion": 1,
+            "kind": "page-text-layer",
+            "bookId": "poland-photo-memory",
+            "profileId": "pocket-150x100",
+            "component": "cover",
+            "sourceSha256": "11dc9d9ded54634cd0fbc222a3d9856a101bb7f426efc983e4eb31b9c5029104",
+            "pageCount": 4,
+            "revision": "2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db",
+            "mime": "application/json",
+            "bytes": 1225,
+            "sha256": "59dc0950c31ac674c7866c65651e28f814ce8befc5a056838c112c16dd4277a0",
+            "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/read-cover-text-v1.59dc0950c31ac674c7866c65651e28f814ce8befc5a056838c112c16dd4277a0.json"
+          }
         },
         {
-          "revision": "2026-11-01.photo.54f025fb1cf4.9c08c938edb2",
+          "revision": "2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db",
           "profileId": "album-a5",
           "component": "body",
           "sourceSha256": "afea7d938dc7f641b91943090889573377ef34da9c12d82c77776d26dd9d7b46",
           "pages": [
             {
               "number": 1,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-1.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-1.webp",
               "sha256": "79344b521781c89a543829d58b93bc255d0e0ae665a1a3426ca4f24f2eeaca05",
               "bytes": 35588,
               "alt": "Польша. Фотокнига воспоминаний · страница 1"
             },
             {
               "number": 2,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-2.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-2.webp",
               "sha256": "a25c5317e179326adc091451ec028c04ac68fb4fcf03f21570ce21c545976cbf",
               "bytes": 34592,
               "alt": "Польша. Фотокнига воспоминаний · страница 2"
             },
             {
               "number": 3,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-3.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-3.webp",
               "sha256": "b528657248d74ff059dc28d1eee502f0b81f4ef9b00ce70432620e92ab554c9b",
               "bytes": 46692,
               "alt": "Польша. Фотокнига воспоминаний · страница 3"
             },
             {
               "number": 4,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-4.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-4.webp",
               "sha256": "a8c65513d5bdacab4b34eba3be9187831de14bc25d3fec40159f82ce3eeb8ee4",
               "bytes": 31698,
               "alt": "Польша. Фотокнига воспоминаний · страница 4"
             },
             {
               "number": 5,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-5.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-5.webp",
               "sha256": "cadb21a7c1616e263938972386804e11f5c1f8c5395d5ab70d70f37532d9a329",
               "bytes": 29262,
               "alt": "Польша. Фотокнига воспоминаний · страница 5"
             },
             {
               "number": 6,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-6.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-6.webp",
               "sha256": "464ef6ae93d550396a8f52fad2327f506ce9e27c5676397a76e82517ae4f1afb",
               "bytes": 37386,
               "alt": "Польша. Фотокнига воспоминаний · страница 6"
             },
             {
               "number": 7,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-7.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-7.webp",
               "sha256": "5b159aa1e21595f04a47be37c9ef368a2b5b902f8aadfd74e486919a4a64da95",
               "bytes": 30462,
               "alt": "Польша. Фотокнига воспоминаний · страница 7"
             },
             {
               "number": 8,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-8.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-8.webp",
               "sha256": "ff492a0832e2530d93597feb0c48473a7b9443ea813b7a09a2c62c8800033de4",
               "bytes": 128626,
               "alt": "Польша. Фотокнига воспоминаний · страница 8"
             },
             {
               "number": 9,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-9.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-9.webp",
               "sha256": "1bd1652b1a94d8d95395bf2fbd9fa28e3f75a357b7cc6ffbc2ff8661f32434c2",
               "bytes": 2784,
               "alt": "Польша. Фотокнига воспоминаний · страница 9"
             },
             {
               "number": 10,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-10.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-10.webp",
               "sha256": "1bd1652b1a94d8d95395bf2fbd9fa28e3f75a357b7cc6ffbc2ff8661f32434c2",
               "bytes": 2784,
               "alt": "Польша. Фотокнига воспоминаний · страница 10"
             },
             {
               "number": 11,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-11.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-11.webp",
               "sha256": "6f496be9745f0209827d76b485093efda850c764c644772ec4cb46d717d5332b",
               "bytes": 185184,
               "alt": "Польша. Фотокнига воспоминаний · страница 11"
             },
             {
               "number": 12,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-12.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-12.webp",
               "sha256": "1bd1652b1a94d8d95395bf2fbd9fa28e3f75a357b7cc6ffbc2ff8661f32434c2",
               "bytes": 2784,
               "alt": "Польша. Фотокнига воспоминаний · страница 12"
             },
             {
               "number": 13,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-13.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-13.webp",
               "sha256": "1bd1652b1a94d8d95395bf2fbd9fa28e3f75a357b7cc6ffbc2ff8661f32434c2",
               "bytes": 2784,
               "alt": "Польша. Фотокнига воспоминаний · страница 13"
             },
             {
               "number": 14,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-14.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-14.webp",
               "sha256": "f689c625522959ba318df2982b42ff5dac78b64a6014fd1c513b7ecab5af0cd5",
               "bytes": 129036,
               "alt": "Польша. Фотокнига воспоминаний · страница 14"
             },
             {
               "number": 15,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-15.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-15.webp",
               "sha256": "1bd1652b1a94d8d95395bf2fbd9fa28e3f75a357b7cc6ffbc2ff8661f32434c2",
               "bytes": 2784,
               "alt": "Польша. Фотокнига воспоминаний · страница 15"
             },
             {
               "number": 16,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-16.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-16.webp",
               "sha256": "1bd1652b1a94d8d95395bf2fbd9fa28e3f75a357b7cc6ffbc2ff8661f32434c2",
               "bytes": 2784,
               "alt": "Польша. Фотокнига воспоминаний · страница 16"
             },
             {
               "number": 17,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-17.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-17.webp",
               "sha256": "390f57f0ad1c5952bcd66dc9393726edcf503c091042bf13e82aa5e7de0a4018",
               "bytes": 144282,
               "alt": "Польша. Фотокнига воспоминаний · страница 17"
             },
             {
               "number": 18,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-18.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-18.webp",
               "sha256": "1bd1652b1a94d8d95395bf2fbd9fa28e3f75a357b7cc6ffbc2ff8661f32434c2",
               "bytes": 2784,
               "alt": "Польша. Фотокнига воспоминаний · страница 18"
             },
             {
               "number": 19,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-19.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-19.webp",
               "sha256": "1bd1652b1a94d8d95395bf2fbd9fa28e3f75a357b7cc6ffbc2ff8661f32434c2",
               "bytes": 2784,
               "alt": "Польша. Фотокнига воспоминаний · страница 19"
             },
             {
               "number": 20,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-20.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-20.webp",
               "sha256": "d1a75d935d9621c639f251915055baeefd4c813fe34f4d557edd1e84d2ada005",
               "bytes": 182748,
               "alt": "Польша. Фотокнига воспоминаний · страница 20"
             },
             {
               "number": 21,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-21.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-21.webp",
               "sha256": "1bd1652b1a94d8d95395bf2fbd9fa28e3f75a357b7cc6ffbc2ff8661f32434c2",
               "bytes": 2784,
               "alt": "Польша. Фотокнига воспоминаний · страница 21"
             },
             {
               "number": 22,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-22.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-22.webp",
               "sha256": "1bd1652b1a94d8d95395bf2fbd9fa28e3f75a357b7cc6ffbc2ff8661f32434c2",
               "bytes": 2784,
               "alt": "Польша. Фотокнига воспоминаний · страница 22"
             },
             {
               "number": 23,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-23.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-23.webp",
               "sha256": "fbfcb830273ffbaa632d90d89940cbe5546ccacfa9e4ae88d6fa92467ff206c2",
               "bytes": 133258,
               "alt": "Польша. Фотокнига воспоминаний · страница 23"
             },
             {
               "number": 24,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-24.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-24.webp",
               "sha256": "1bd1652b1a94d8d95395bf2fbd9fa28e3f75a357b7cc6ffbc2ff8661f32434c2",
               "bytes": 2784,
               "alt": "Польша. Фотокнига воспоминаний · страница 24"
             },
             {
               "number": 25,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-25.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-25.webp",
               "sha256": "1bd1652b1a94d8d95395bf2fbd9fa28e3f75a357b7cc6ffbc2ff8661f32434c2",
               "bytes": 2784,
               "alt": "Польша. Фотокнига воспоминаний · страница 25"
             },
             {
               "number": 26,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-26.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-26.webp",
               "sha256": "6827a9cc07411154a57df2d0187b9f0254fc050024dd182deaa4095e8fdffca1",
               "bytes": 106232,
               "alt": "Польша. Фотокнига воспоминаний · страница 26"
             },
             {
               "number": 27,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-27.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-27.webp",
               "sha256": "1bd1652b1a94d8d95395bf2fbd9fa28e3f75a357b7cc6ffbc2ff8661f32434c2",
               "bytes": 2784,
               "alt": "Польша. Фотокнига воспоминаний · страница 27"
             },
             {
               "number": 28,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-28.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-28.webp",
               "sha256": "1bd1652b1a94d8d95395bf2fbd9fa28e3f75a357b7cc6ffbc2ff8661f32434c2",
               "bytes": 2784,
               "alt": "Польша. Фотокнига воспоминаний · страница 28"
             },
             {
               "number": 29,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-29.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-29.webp",
               "sha256": "f005c3d176e884b17c9724dcca9a51a683837555e0aa4c8eeb94231fcb343d12",
               "bytes": 114562,
               "alt": "Польша. Фотокнига воспоминаний · страница 29"
             },
             {
               "number": 30,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-30.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-30.webp",
               "sha256": "1bd1652b1a94d8d95395bf2fbd9fa28e3f75a357b7cc6ffbc2ff8661f32434c2",
               "bytes": 2784,
               "alt": "Польша. Фотокнига воспоминаний · страница 30"
             },
             {
               "number": 31,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-31.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-31.webp",
               "sha256": "1bd1652b1a94d8d95395bf2fbd9fa28e3f75a357b7cc6ffbc2ff8661f32434c2",
               "bytes": 2784,
               "alt": "Польша. Фотокнига воспоминаний · страница 31"
             },
             {
               "number": 32,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-32.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-32.webp",
               "sha256": "f66ce20a7ed356868290f3c55a7449e12592d9f5d6aebc754f8bb7adf2e2962b",
               "bytes": 152040,
               "alt": "Польша. Фотокнига воспоминаний · страница 32"
             },
             {
               "number": 33,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-33.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-33.webp",
               "sha256": "1bd1652b1a94d8d95395bf2fbd9fa28e3f75a357b7cc6ffbc2ff8661f32434c2",
               "bytes": 2784,
               "alt": "Польша. Фотокнига воспоминаний · страница 33"
             },
             {
               "number": 34,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-34.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-34.webp",
               "sha256": "1bd1652b1a94d8d95395bf2fbd9fa28e3f75a357b7cc6ffbc2ff8661f32434c2",
               "bytes": 2784,
               "alt": "Польша. Фотокнига воспоминаний · страница 34"
             },
             {
               "number": 35,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-35.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-35.webp",
               "sha256": "95c2e89e28484fd261d476c1eeea7a00322379b7df9784b0f23fb6c7dde1653c",
               "bytes": 164944,
               "alt": "Польша. Фотокнига воспоминаний · страница 35"
             },
             {
               "number": 36,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-36.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-36.webp",
               "sha256": "1bd1652b1a94d8d95395bf2fbd9fa28e3f75a357b7cc6ffbc2ff8661f32434c2",
               "bytes": 2784,
               "alt": "Польша. Фотокнига воспоминаний · страница 36"
             },
             {
               "number": 37,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-37.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-37.webp",
               "sha256": "1bd1652b1a94d8d95395bf2fbd9fa28e3f75a357b7cc6ffbc2ff8661f32434c2",
               "bytes": 2784,
               "alt": "Польша. Фотокнига воспоминаний · страница 37"
             },
             {
               "number": 38,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-38.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-38.webp",
               "sha256": "49767dbbfe458d1d1152bb05568ce60856253610d642b53e413d1d59d486842d",
               "bytes": 138290,
               "alt": "Польша. Фотокнига воспоминаний · страница 38"
             },
             {
               "number": 39,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-39.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-39.webp",
               "sha256": "1bd1652b1a94d8d95395bf2fbd9fa28e3f75a357b7cc6ffbc2ff8661f32434c2",
               "bytes": 2784,
               "alt": "Польша. Фотокнига воспоминаний · страница 39"
             },
             {
               "number": 40,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-40.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-40.webp",
               "sha256": "1bd1652b1a94d8d95395bf2fbd9fa28e3f75a357b7cc6ffbc2ff8661f32434c2",
               "bytes": 2784,
               "alt": "Польша. Фотокнига воспоминаний · страница 40"
             },
             {
               "number": 41,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-41.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-41.webp",
               "sha256": "248a265dbf8acf35ac94dc3036af0857372986627a101fd45685462e86674fca",
               "bytes": 155230,
               "alt": "Польша. Фотокнига воспоминаний · страница 41"
             },
             {
               "number": 42,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-42.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-42.webp",
               "sha256": "1bd1652b1a94d8d95395bf2fbd9fa28e3f75a357b7cc6ffbc2ff8661f32434c2",
               "bytes": 2784,
               "alt": "Польша. Фотокнига воспоминаний · страница 42"
             },
             {
               "number": 43,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-43.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-43.webp",
               "sha256": "1bd1652b1a94d8d95395bf2fbd9fa28e3f75a357b7cc6ffbc2ff8661f32434c2",
               "bytes": 2784,
               "alt": "Польша. Фотокнига воспоминаний · страница 43"
             },
             {
               "number": 44,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-44.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-44.webp",
               "sha256": "f9d2ded329dbc0ca029ce1314ba1bd68a2340079fee11cab846ca64b76835031",
               "bytes": 115298,
               "alt": "Польша. Фотокнига воспоминаний · страница 44"
             },
             {
               "number": 45,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-45.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-45.webp",
               "sha256": "1bd1652b1a94d8d95395bf2fbd9fa28e3f75a357b7cc6ffbc2ff8661f32434c2",
               "bytes": 2784,
               "alt": "Польша. Фотокнига воспоминаний · страница 45"
             },
             {
               "number": 46,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-46.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-46.webp",
               "sha256": "1bd1652b1a94d8d95395bf2fbd9fa28e3f75a357b7cc6ffbc2ff8661f32434c2",
               "bytes": 2784,
               "alt": "Польша. Фотокнига воспоминаний · страница 46"
             },
             {
               "number": 47,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-47.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-47.webp",
               "sha256": "45641849a316f24e526d4089b0134511d413ec3d4ab9110bbf7d200aa76dbbab",
               "bytes": 119446,
               "alt": "Польша. Фотокнига воспоминаний · страница 47"
             },
             {
               "number": 48,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-48.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-48.webp",
               "sha256": "1bd1652b1a94d8d95395bf2fbd9fa28e3f75a357b7cc6ffbc2ff8661f32434c2",
               "bytes": 2784,
               "alt": "Польша. Фотокнига воспоминаний · страница 48"
             },
             {
               "number": 49,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-49.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-49.webp",
               "sha256": "1bd1652b1a94d8d95395bf2fbd9fa28e3f75a357b7cc6ffbc2ff8661f32434c2",
               "bytes": 2784,
               "alt": "Польша. Фотокнига воспоминаний · страница 49"
             },
             {
               "number": 50,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-50.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-50.webp",
               "sha256": "8eccb9534600346b3275ae285171dbe9dcb80513d71ec1126989775b94f165fc",
               "bytes": 130700,
               "alt": "Польша. Фотокнига воспоминаний · страница 50"
             },
             {
               "number": 51,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-51.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-51.webp",
               "sha256": "1bd1652b1a94d8d95395bf2fbd9fa28e3f75a357b7cc6ffbc2ff8661f32434c2",
               "bytes": 2784,
               "alt": "Польша. Фотокнига воспоминаний · страница 51"
             },
             {
               "number": 52,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-52.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-52.webp",
               "sha256": "1bd1652b1a94d8d95395bf2fbd9fa28e3f75a357b7cc6ffbc2ff8661f32434c2",
               "bytes": 2784,
               "alt": "Польша. Фотокнига воспоминаний · страница 52"
             },
             {
               "number": 53,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-53.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-53.webp",
               "sha256": "6254882a152858a4644f54cde4428a040c24c43b52efa7edd68d37ff744b9be5",
               "bytes": 122134,
               "alt": "Польша. Фотокнига воспоминаний · страница 53"
             },
             {
               "number": 54,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-54.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-54.webp",
               "sha256": "1bd1652b1a94d8d95395bf2fbd9fa28e3f75a357b7cc6ffbc2ff8661f32434c2",
               "bytes": 2784,
               "alt": "Польша. Фотокнига воспоминаний · страница 54"
             },
             {
               "number": 55,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-55.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-55.webp",
               "sha256": "1bd1652b1a94d8d95395bf2fbd9fa28e3f75a357b7cc6ffbc2ff8661f32434c2",
               "bytes": 2784,
               "alt": "Польша. Фотокнига воспоминаний · страница 55"
             },
             {
               "number": 56,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-56.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-56.webp",
               "sha256": "0db039111f1d7eb0dd1008917f2376484235febab8b6a7087b3a25cbb4b889a6",
               "bytes": 126682,
               "alt": "Польша. Фотокнига воспоминаний · страница 56"
             },
             {
               "number": 57,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-57.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-57.webp",
               "sha256": "1bd1652b1a94d8d95395bf2fbd9fa28e3f75a357b7cc6ffbc2ff8661f32434c2",
               "bytes": 2784,
               "alt": "Польша. Фотокнига воспоминаний · страница 57"
             },
             {
               "number": 58,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-58.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-58.webp",
               "sha256": "1bd1652b1a94d8d95395bf2fbd9fa28e3f75a357b7cc6ffbc2ff8661f32434c2",
               "bytes": 2784,
               "alt": "Польша. Фотокнига воспоминаний · страница 58"
             },
             {
               "number": 59,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-59.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-59.webp",
               "sha256": "905abcab16f42270dd016dd96aefbfa0408843f41c33a5d4a6751e930cf7b7eb",
               "bytes": 195656,
               "alt": "Польша. Фотокнига воспоминаний · страница 59"
             },
             {
               "number": 60,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-60.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-60.webp",
               "sha256": "1bd1652b1a94d8d95395bf2fbd9fa28e3f75a357b7cc6ffbc2ff8661f32434c2",
               "bytes": 2784,
               "alt": "Польша. Фотокнига воспоминаний · страница 60"
             },
             {
               "number": 61,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-61.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-61.webp",
               "sha256": "1bd1652b1a94d8d95395bf2fbd9fa28e3f75a357b7cc6ffbc2ff8661f32434c2",
               "bytes": 2784,
               "alt": "Польша. Фотокнига воспоминаний · страница 61"
             },
             {
               "number": 62,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-62.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-62.webp",
               "sha256": "5ef75bbc5bb570eed9d88d771969c880783e4a9f134f6e3f02419c1c440440c3",
               "bytes": 223128,
               "alt": "Польша. Фотокнига воспоминаний · страница 62"
             },
             {
               "number": 63,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-63.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-63.webp",
               "sha256": "1bd1652b1a94d8d95395bf2fbd9fa28e3f75a357b7cc6ffbc2ff8661f32434c2",
               "bytes": 2784,
               "alt": "Польша. Фотокнига воспоминаний · страница 63"
             },
             {
               "number": 64,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-64.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-64.webp",
               "sha256": "1bd1652b1a94d8d95395bf2fbd9fa28e3f75a357b7cc6ffbc2ff8661f32434c2",
               "bytes": 2784,
               "alt": "Польша. Фотокнига воспоминаний · страница 64"
             },
             {
               "number": 65,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-65.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-65.webp",
               "sha256": "a2f3025e3ffa88a3d75bfd10f216bc716d5cc7bfe799481bb4c6ee1cbe01c333",
               "bytes": 128730,
               "alt": "Польша. Фотокнига воспоминаний · страница 65"
             },
             {
               "number": 66,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-66.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-66.webp",
               "sha256": "1bd1652b1a94d8d95395bf2fbd9fa28e3f75a357b7cc6ffbc2ff8661f32434c2",
               "bytes": 2784,
               "alt": "Польша. Фотокнига воспоминаний · страница 66"
             },
             {
               "number": 67,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-67.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-67.webp",
               "sha256": "1bd1652b1a94d8d95395bf2fbd9fa28e3f75a357b7cc6ffbc2ff8661f32434c2",
               "bytes": 2784,
               "alt": "Польша. Фотокнига воспоминаний · страница 67"
             },
             {
               "number": 68,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-68.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-68.webp",
               "sha256": "88d78fcd2c686de229df85e86a90c4481a81fd1c28bb18a0144fe7871133eb60",
               "bytes": 132206,
               "alt": "Польша. Фотокнига воспоминаний · страница 68"
             },
             {
               "number": 69,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-69.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-69.webp",
               "sha256": "1bd1652b1a94d8d95395bf2fbd9fa28e3f75a357b7cc6ffbc2ff8661f32434c2",
               "bytes": 2784,
               "alt": "Польша. Фотокнига воспоминаний · страница 69"
             },
             {
               "number": 70,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-70.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-70.webp",
               "sha256": "1bd1652b1a94d8d95395bf2fbd9fa28e3f75a357b7cc6ffbc2ff8661f32434c2",
               "bytes": 2784,
               "alt": "Польша. Фотокнига воспоминаний · страница 70"
             },
             {
               "number": 71,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-71.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-71.webp",
               "sha256": "b960151e1c5f26b03709fb70a99019cd349945b60b4f107dc9468c237b1e68e4",
               "bytes": 214974,
               "alt": "Польша. Фотокнига воспоминаний · страница 71"
             },
             {
               "number": 72,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-72.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-72.webp",
               "sha256": "1bd1652b1a94d8d95395bf2fbd9fa28e3f75a357b7cc6ffbc2ff8661f32434c2",
               "bytes": 2784,
               "alt": "Польша. Фотокнига воспоминаний · страница 72"
             },
             {
               "number": 73,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-73.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-73.webp",
               "sha256": "1bd1652b1a94d8d95395bf2fbd9fa28e3f75a357b7cc6ffbc2ff8661f32434c2",
               "bytes": 2784,
               "alt": "Польша. Фотокнига воспоминаний · страница 73"
             },
             {
               "number": 74,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-74.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-74.webp",
               "sha256": "70f18f85d6bdd63be8937e0d5d6763892e265b8d4cea1a3e5b9b19d0b7f38ee1",
               "bytes": 145232,
               "alt": "Польша. Фотокнига воспоминаний · страница 74"
             },
             {
               "number": 75,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-75.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-75.webp",
               "sha256": "1bd1652b1a94d8d95395bf2fbd9fa28e3f75a357b7cc6ffbc2ff8661f32434c2",
               "bytes": 2784,
               "alt": "Польша. Фотокнига воспоминаний · страница 75"
             },
             {
               "number": 76,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-76.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-76.webp",
               "sha256": "1bd1652b1a94d8d95395bf2fbd9fa28e3f75a357b7cc6ffbc2ff8661f32434c2",
               "bytes": 2784,
               "alt": "Польша. Фотокнига воспоминаний · страница 76"
             },
             {
               "number": 77,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-77.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-77.webp",
               "sha256": "7efbe911e83867702494d61252e1cff536d3b0e99912fdd29eb4e60d622d25a5",
               "bytes": 112132,
               "alt": "Польша. Фотокнига воспоминаний · страница 77"
             },
             {
               "number": 78,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-78.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-78.webp",
               "sha256": "1bd1652b1a94d8d95395bf2fbd9fa28e3f75a357b7cc6ffbc2ff8661f32434c2",
               "bytes": 2784,
               "alt": "Польша. Фотокнига воспоминаний · страница 78"
             },
             {
               "number": 79,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-79.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-79.webp",
               "sha256": "1bd1652b1a94d8d95395bf2fbd9fa28e3f75a357b7cc6ffbc2ff8661f32434c2",
               "bytes": 2784,
               "alt": "Польша. Фотокнига воспоминаний · страница 79"
             },
             {
               "number": 80,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-80.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-80.webp",
               "sha256": "ef61d8c4c708d7ae5ece63a753dc1ef53269c4a9cba2203ee3dd9bf2c488467a",
               "bytes": 104932,
               "alt": "Польша. Фотокнига воспоминаний · страница 80"
             },
             {
               "number": 81,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-81.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-81.webp",
               "sha256": "1bd1652b1a94d8d95395bf2fbd9fa28e3f75a357b7cc6ffbc2ff8661f32434c2",
               "bytes": 2784,
               "alt": "Польша. Фотокнига воспоминаний · страница 81"
             },
             {
               "number": 82,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-82.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-82.webp",
               "sha256": "1bd1652b1a94d8d95395bf2fbd9fa28e3f75a357b7cc6ffbc2ff8661f32434c2",
               "bytes": 2784,
               "alt": "Польша. Фотокнига воспоминаний · страница 82"
             },
             {
               "number": 83,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-83.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-83.webp",
               "sha256": "133273226ac111304056a19179222544defa20bd46f3cc06d07a919a3f888c97",
               "bytes": 261000,
               "alt": "Польша. Фотокнига воспоминаний · страница 83"
             },
             {
               "number": 84,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-84.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-84.webp",
               "sha256": "1bd1652b1a94d8d95395bf2fbd9fa28e3f75a357b7cc6ffbc2ff8661f32434c2",
               "bytes": 2784,
               "alt": "Польша. Фотокнига воспоминаний · страница 84"
             },
             {
               "number": 85,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-85.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-85.webp",
               "sha256": "1bd1652b1a94d8d95395bf2fbd9fa28e3f75a357b7cc6ffbc2ff8661f32434c2",
               "bytes": 2784,
               "alt": "Польша. Фотокнига воспоминаний · страница 85"
             },
             {
               "number": 86,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-86.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-86.webp",
               "sha256": "309c8ae46b21d1b7fd6aec2d945e468750bdea5526aa49c1e01ed00f363d06f2",
               "bytes": 200036,
               "alt": "Польша. Фотокнига воспоминаний · страница 86"
             },
             {
               "number": 87,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-87.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-87.webp",
               "sha256": "1bd1652b1a94d8d95395bf2fbd9fa28e3f75a357b7cc6ffbc2ff8661f32434c2",
               "bytes": 2784,
               "alt": "Польша. Фотокнига воспоминаний · страница 87"
             },
             {
               "number": 88,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-88.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-88.webp",
               "sha256": "1bd1652b1a94d8d95395bf2fbd9fa28e3f75a357b7cc6ffbc2ff8661f32434c2",
               "bytes": 2784,
               "alt": "Польша. Фотокнига воспоминаний · страница 88"
             },
             {
               "number": 89,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-89.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-89.webp",
               "sha256": "57acf2430c80ff1c9bc9f045ed1ca814026c772fa4b7e92c01ec18b7ab59bbda",
               "bytes": 186840,
               "alt": "Польша. Фотокнига воспоминаний · страница 89"
             },
             {
               "number": 90,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-90.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-90.webp",
               "sha256": "1bd1652b1a94d8d95395bf2fbd9fa28e3f75a357b7cc6ffbc2ff8661f32434c2",
               "bytes": 2784,
               "alt": "Польша. Фотокнига воспоминаний · страница 90"
             },
             {
               "number": 91,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-91.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-91.webp",
               "sha256": "1bd1652b1a94d8d95395bf2fbd9fa28e3f75a357b7cc6ffbc2ff8661f32434c2",
               "bytes": 2784,
               "alt": "Польша. Фотокнига воспоминаний · страница 91"
             },
             {
               "number": 92,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-92.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-92.webp",
               "sha256": "81cfc5e3c25068532709db049b55cce362313030a0dc4d597a7d7e4a3ff69885",
               "bytes": 175380,
               "alt": "Польша. Фотокнига воспоминаний · страница 92"
             },
             {
               "number": 93,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-93.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-93.webp",
               "sha256": "1bd1652b1a94d8d95395bf2fbd9fa28e3f75a357b7cc6ffbc2ff8661f32434c2",
               "bytes": 2784,
               "alt": "Польша. Фотокнига воспоминаний · страница 93"
             },
             {
               "number": 94,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-94.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-94.webp",
               "sha256": "1bd1652b1a94d8d95395bf2fbd9fa28e3f75a357b7cc6ffbc2ff8661f32434c2",
               "bytes": 2784,
               "alt": "Польша. Фотокнига воспоминаний · страница 94"
             },
             {
               "number": 95,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-95.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-95.webp",
               "sha256": "b5e7aad9b786405cd32b15011c1a6604bf72567dda6b4327c215fef98469843c",
               "bytes": 107552,
               "alt": "Польша. Фотокнига воспоминаний · страница 95"
             },
             {
               "number": 96,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-96.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-96.webp",
               "sha256": "1bd1652b1a94d8d95395bf2fbd9fa28e3f75a357b7cc6ffbc2ff8661f32434c2",
               "bytes": 2784,
               "alt": "Польша. Фотокнига воспоминаний · страница 96"
             },
             {
               "number": 97,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-97.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-97.webp",
               "sha256": "1bd1652b1a94d8d95395bf2fbd9fa28e3f75a357b7cc6ffbc2ff8661f32434c2",
               "bytes": 2784,
               "alt": "Польша. Фотокнига воспоминаний · страница 97"
             },
             {
               "number": 98,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-98.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-98.webp",
               "sha256": "1bd1652b1a94d8d95395bf2fbd9fa28e3f75a357b7cc6ffbc2ff8661f32434c2",
               "bytes": 2784,
               "alt": "Польша. Фотокнига воспоминаний · страница 98"
             },
             {
               "number": 99,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-99.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-99.webp",
               "sha256": "42b4b4386647f377d8cb32b69abc3d6b9b275f202274a712f245460012f4429c",
               "bytes": 47336,
               "alt": "Польша. Фотокнига воспоминаний · страница 99"
             },
             {
               "number": 100,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-100.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-100.webp",
               "sha256": "0765067825fe24d0cb2e0ec71dc80561a5698a1a6ef488e6a8dc7c94663980db",
               "bytes": 36750,
               "alt": "Польша. Фотокнига воспоминаний · страница 100"
             },
             {
               "number": 101,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-101.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-101.webp",
               "sha256": "e6edf05b210fb32781a3387564debe89c97ece9739881de1ecb25f781f8086b3",
               "bytes": 34736,
               "alt": "Польша. Фотокнига воспоминаний · страница 101"
             },
             {
               "number": 102,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-102.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-102.webp",
               "sha256": "02ce37f4968c41475b73a07fb043f1e9878167cdce2007229c50f21298aa2fc3",
               "bytes": 42462,
               "alt": "Польша. Фотокнига воспоминаний · страница 102"
             },
             {
               "number": 103,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-103.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-103.webp",
               "sha256": "0b79a62be991a58128abd1a1e702a4f484e14ab49542459b2ac030662fd8e7ba",
               "bytes": 34626,
               "alt": "Польша. Фотокнига воспоминаний · страница 103"
             },
             {
               "number": 104,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-body-104.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-body-104.webp",
               "sha256": "7f93a22218b7f6cd01b3b032eba1f2f3ba9d22d2ae358c8d9b296243b6cb8a4a",
               "bytes": 75300,
               "alt": "Польша. Фотокнига воспоминаний · страница 104"
             }
-          ]
+          ],
+          "textLayer": {
+            "schemaVersion": 1,
+            "kind": "page-text-layer",
+            "bookId": "poland-photo-memory",
+            "profileId": "album-a5",
+            "component": "body",
+            "sourceSha256": "afea7d938dc7f641b91943090889573377ef34da9c12d82c77776d26dd9d7b46",
+            "pageCount": 104,
+            "revision": "2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db",
+            "mime": "application/json",
+            "bytes": 42502,
+            "sha256": "95666ca00b163fb227519250545025283d766b7a09c5a26d4601e959c0ba581d",
+            "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/read-body-text-v1.95666ca00b163fb227519250545025283d766b7a09c5a26d4601e959c0ba581d.json"
+          }
         },
         {
-          "revision": "2026-11-01.photo.54f025fb1cf4.9c08c938edb2",
+          "revision": "2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db",
           "profileId": "album-a5",
           "component": "cover",
           "sourceSha256": "21061aadf053914669df44206db241a67e0961e88281a58728cf7c3cafaf0e1a",
           "pages": [
             {
               "number": 1,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-cover-1.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-cover-1.webp",
               "sha256": "0c62e4bd47985e3a6e07ba80d64d93df1f97a67f03cbcc94b42d65ad33c2fd11",
               "bytes": 102706,
               "alt": "Польша. Фотокнига воспоминаний · обложка 1"
             },
             {
               "number": 2,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-cover-2.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-cover-2.webp",
               "sha256": "17bb48516477a11baa07809275dc5f6297ba7329857f2fb15b7ab7e030f3d867",
               "bytes": 15340,
               "alt": "Польша. Фотокнига воспоминаний · обложка 2"
             },
             {
               "number": 3,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-cover-3.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-cover-3.webp",
               "sha256": "dd513f216fd8bbefa05e431885a125fe832b2abbb2d29549a48f279afc187501",
               "bytes": 18466,
               "alt": "Польша. Фотокнига воспоминаний · обложка 3"
             },
             {
               "number": 4,
-              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/album-a5/preview-cover-4.webp",
+              "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/preview-cover-4.webp",
               "sha256": "182bb996d8f92b09da1186c7019fc993d315cba376ee24e20685474377e7601f",
               "bytes": 8466,
               "alt": "Польша. Фотокнига воспоминаний · обложка 4"
             }
-          ]
+          ],
+          "textLayer": {
+            "schemaVersion": 1,
+            "kind": "page-text-layer",
+            "bookId": "poland-photo-memory",
+            "profileId": "album-a5",
+            "component": "cover",
+            "sourceSha256": "21061aadf053914669df44206db241a67e0961e88281a58728cf7c3cafaf0e1a",
+            "pageCount": 4,
+            "revision": "2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db",
+            "mime": "application/json",
+            "bytes": 1219,
+            "sha256": "70aacf283930273a169b9c1acd6467f65cb1b897ab6a6a85ae5bce7f0f0fbefc",
+            "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/album-a5/read-cover-text-v1.70aacf283930273a169b9c1acd6467f65cb1b897ab6a6a85ae5bce7f0f0fbefc.json"
+          }
         }
       ]
     },
@@ -34727,11 +34783,11 @@
     {
       "kind": "book-metadata",
       "bookId": "poland-photo-memory",
-      "revision": "2026-11-01.photo.54f025fb1cf4.9c08c938edb2",
-      "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/book.json",
+      "revision": "2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db",
+      "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/book.json",
       "mime": "application/json",
-      "bytes": 92251,
-      "sha256": "691d6d5ce85af098ed2d27e0196366ad92ad4a8938a8758827c43f6062d5bcdd"
+      "bytes": 99609,
+      "sha256": "2da4dd886880bd1b3b98ff96ecbe7723ab2c2639aad47cc865fc12d0212e5d2f"
     },
     {
       "kind": "book-metadata",

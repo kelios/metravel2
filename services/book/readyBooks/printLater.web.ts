@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from 'react'
 
+import { sameEdition as sameRevision } from './editionRevision.cjs'
+
 export type PrintLaterEntry = { bookId:string; revision:string; profileId:'pocket-150x100'|'album-a5' }
 type Snapshot={ ready:boolean; available:boolean; entries: readonly PrintLaterEntry[] }
 const KEY='mt:print-later:v1'
@@ -16,7 +18,7 @@ const valid=(value:unknown):value is PrintLaterEntry=>{
   return identifier(v.bookId)&&identifier(v.revision)&&(v.profileId==='pocket-150x100'||v.profileId==='album-a5')
 }
 const sameSlot=(a:PrintLaterEntry,b:PrintLaterEntry)=>a.bookId===b.bookId&&a.profileId===b.profileId
-const sameEdition=(a:PrintLaterEntry,b:PrintLaterEntry)=>sameSlot(a,b)&&a.revision===b.revision
+export const sameEdition=(a:PrintLaterEntry,b:PrintLaterEntry)=>sameSlot(a,b)&&sameRevision(a.revision,b.revision)
 
 function parse(raw:string|null):Snapshot{
   if(raw===null)return {ready:true,available:true,entries:[]}

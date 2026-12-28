@@ -156,10 +156,10 @@
       "visualStyle": "photo",
       "title": "Польша. Фотокнига воспоминаний",
       "country": "PL",
-      "revision": "2026-11-01.photo.54f025fb1cf4.9c08c938edb2",
+      "revision": "2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db",
       "contentLocale": "ru",
       "status": "partial",
-      "coverUri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/pocket-150x100/preview-cover-1.webp",
+      "coverUri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/pocket-150x100/preview-cover-1.webp",
       "stopCount": 30,
       "bodyPageCount": 104,
       "profiles": [
@@ -194,11 +194,11 @@
       "metadata": {
         "kind": "book-metadata",
         "bookId": "poland-photo-memory",
-        "revision": "2026-11-01.photo.54f025fb1cf4.9c08c938edb2",
-        "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2/book.json",
+        "revision": "2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db",
+        "uri": "https://metravel.by/travel-books/poland-photo-memory/2026-11-01.photo.54f025fb1cf4.9c08c938edb2.text.e90156ef02db/book.json",
         "mime": "application/json",
-        "bytes": 92251,
-        "sha256": "691d6d5ce85af098ed2d27e0196366ad92ad4a8938a8758827c43f6062d5bcdd"
+        "bytes": 99609,
+        "sha256": "2da4dd886880bd1b3b98ff96ecbe7723ab2c2639aad47cc865fc12d0212e5d2f"
       }
     },
     {

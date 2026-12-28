@@ -1,5 +1,6 @@
 import React,{useState} from 'react'
 import {readyBooks} from '@/services/book/readyBooks/catalog'
+import {sameEdition} from '@/services/book/readyBooks/editionRevision.cjs'
 import {clearPrintLater,removePrintLater,usePrintLater} from '@/services/book/readyBooks/printLater.web'
 import {useBookCopy} from '../bookCopy'
 import {bookStyleLabel} from '../bookArtifacts'
@@ -20,7 +21,7 @@ export default function PrintLaterShelf(){
       {state.entries.map(entry=>{
         const current=readyBooks.find(book=>book.id===entry.bookId)
         const profile=current?.profiles.find(p=>p.id===entry.profileId)
-        const currentRevision=current?.revision===entry.revision
+        const currentRevision=sameEdition(current?.revision,entry.revision)
         const title=current?current.title:t('printLaterUnavailable')
         const href=current&&profile?`/books/${encodeURIComponent(current.slug)}?profile=${encodeURIComponent(profile.id)}#book-print-files`:null
         return <li key={entry.bookId+':'+entry.profileId}>

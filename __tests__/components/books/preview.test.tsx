@@ -162,7 +162,10 @@ it('does not restore a position to a different profile or published revision',()
   localStorage.clear();const book=publishedFixture();
   expect(saveBookReadingPosition(book,'album-a5',{component:'body',body:13,cover:1})).toBe(true);
   expect(readBookReadingPosition(book,'pocket-150x100')).toBeNull();
-  expect(readBookReadingPosition({...book,revision:'different-revision'},'album-a5')).toBeNull();
+  const republished=(revision:string)=>({...book,revision,preview:book.preview.map(p=>({...p,revision}))});
+  expect(readBookReadingPosition(republished('different-revision'),'album-a5')).toBeNull();
+  // A page text layer changes no page, so the saved place survives it.
+  expect(readBookReadingPosition(republished(book.revision+'.text.0123456789ab'),'album-a5')).toEqual({component:'body',body:13,cover:1});
   localStorage.clear();
 });
 
@@ -172,6 +175,7 @@ it('shares a clean canonical page link, rejects malformed links and honors it be
   expect(url.pathname).toBe(`/books/${book.slug}`);
   const parse=(page:unknown,part:unknown='body',rev:unknown=book.revision)=>parseBookPageLink(book,profileId,part,page,rev);
   expect(parse(url.searchParams.get('page'),url.searchParams.get('part'),url.searchParams.get('rev'))).toEqual({component:'body',page:13});
+  expect(parse('13','body',book.revision+'.text.0123456789ab')).toEqual({component:'body',page:13});
   for(const value of ['0','6.5','13x','99999999999999999999',['13']])expect(parse(value)).toBeNull();
   expect(parse('13','unknown')).toBeNull();expect(parse('13','body','other')).toBeNull();
   saveBookReadingPosition(book,profileId,{component:'cover',body:3,cover:2});

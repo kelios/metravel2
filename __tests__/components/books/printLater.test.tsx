@@ -20,6 +20,16 @@ it('stores selected real edition and profile locally, opens the exact current pr
   fireEvent.click(screen.getByText('printLaterRemoveShort'))
   expect(screen.getByText('printLaterEmpty')).toBeTruthy()
 })
+it('keeps a saved edition when only its page text layer was added',()=>{
+  const book=readyBooks[0] as unknown as PublishedBook
+  const withText={...book,revision:book.revision+'.text.0123456789ab'}
+  act(()=>{togglePrintLater({bookId:book.id,revision:withText.revision,profileId:'album-a5'})})
+  render(<><PrintLaterAction book={book} profileId="album-a5"/><PrintLaterShelf/></>)
+  expect(screen.queryByText('printLaterRevised')).toBeNull()
+  expect(screen.getByText('printLaterOpen')).toBeTruthy()
+  fireEvent.click(screen.getByText('printLaterSaved'))
+  expect(screen.getByText('printLaterEmpty')).toBeTruthy()
+})
 it('does not silently replace stale revision; explicit clear is confirmed',()=>{
   const book=readyBooks[0]
   act(()=>{togglePrintLater({bookId:book.id,revision:'old-fixture',profileId:'album-a5'})})
