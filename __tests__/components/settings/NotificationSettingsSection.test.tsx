@@ -31,6 +31,10 @@ const deferred = <T,>() => {
 const notifyScope = () => mockScopeListeners.forEach(listener => listener());
 const settle = async () => { await act(async () => { await Promise.resolve(); }); };
 
+const mockLocalCheck = jest.fn();
+jest.mock('@/services/notifications', () => ({
+  checkLocalNotification: (...args: unknown[]) => mockLocalCheck(...args),
+}));
 const mockRequestAndRegister = jest.fn();
 const mockRetryPending = jest.fn();
 const mockSyncPushRegistration = jest.fn();
@@ -106,6 +110,35 @@ describe('NotificationSettingsSection', () => {
     });
     mockRetryPending.mockImplementation(async () => mockResult);
     mockOpenSystemSettings.mockResolvedValue(true);
+  });
+
+  it.each(['accepted', 'limited', 'unavailable'])('reports %s separately from backend retry', async outcome => {
+    mockResult = { status: 'offline', permission: 'enabled', token: null, backendSynced: false };
+    mockLocalCheck.mockResolvedValue(outcome);
+    const view = await render(<NotificationSettingsSection styles={styles as never} colors={colors as never} />);
+    const prefix = 'profile:components.settings.NotificationSettingsSection.';
+    expect(view.getByText(prefix + 'testHint')).toBeTruthy();
+    await fireEvent.press(view.getByLabelText(prefix + 'testA11y'));
+    await settle();
+    const expected = outcome === 'accepted' ? 'testAccepted' : outcome === 'limited' ? 'testLimited' : 'testFailed';
+    expect(view.getByText(prefix + expected)).toBeTruthy();
+    expect(mockLocalCheck).toHaveBeenCalledTimes(1);
+    expect(mockRequestAndRegister).not.toHaveBeenCalled();
+    expect(mockRetryPending).not.toHaveBeenCalled();
+    await fireEvent.press(view.getByLabelText(prefix + 'retryAction'));
+    expect(mockRetryPending).toHaveBeenCalledTimes(1);
+  });
+
+  it('redirects a local check to settings if permission was revoked', async () => {
+    mockResult = { status: 'provisional', permission: 'provisional', token: null, backendSynced: true };
+    mockLocalCheck.mockResolvedValue('denied');
+    const view = await render(<NotificationSettingsSection styles={styles as never} colors={colors as never} />);
+    const prefix = 'profile:components.settings.NotificationSettingsSection.';
+    await fireEvent.press(view.getByLabelText(prefix + 'testA11y'));
+    await settle();
+    expect(view.queryByLabelText(prefix + 'testA11y')).toBeNull();
+    await fireEvent.press(view.getByLabelText(prefix + 'openSettingsAction'));
+    expect(mockOpenSystemSettings).toHaveBeenCalledTimes(1);
   });
 
   it('opens the OS prompt only after the user presses Enable', async () => {

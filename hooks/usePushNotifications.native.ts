@@ -18,13 +18,12 @@ import {
   activatePushRegistrationSession,
   getPushRegistrationResult,
   requestAndRegisterPushNotifications,
-  retryPendingPushRegistration,
   startPushTokenRotationSync,
   subscribePushRegistration,
   syncPushRegistration,
   type PushRegistrationResult,
 } from '@/services/pushRegistration.native';
-import { useAuthStore } from '@/stores/authStore';
+import { getVerifiedOwnerSession, useVerifiedOwnerSession } from '@/utils/verifiedOwnerSession';
 import { mapNotificationPayloadToHref } from '@/utils/incomingAppLinks';
 
 interface UsePushNotificationsOptions {
@@ -47,8 +46,7 @@ export function usePushNotifications(
   const router = useRouter();
   const rootNavigationState = useRootNavigationState();
   const isNavigationReady = Boolean(rootNavigationState?.key);
-  const authReady = useAuthStore((state) => state.authReady);
-  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const session = useVerifiedOwnerSession();
   const [pushToken, setPushToken] = useState<string | null>(
     getPushRegistrationResult().token,
   );
@@ -71,10 +69,10 @@ export function usePushNotifications(
   }, []);
 
   const requestPermission = useCallback(async (): Promise<string | null> => {
+    if (!session || getVerifiedOwnerSession() !== session) return null;
     const result = await requestAndRegisterPushNotifications();
-    applyRegistrationResult(result);
-    return result.token;
-  }, [applyRegistrationResult]);
+    return getVerifiedOwnerSession() === session ? result.token : null;
+  }, [session]);
 
   const handleNotificationResponse = useCallback((response: NotificationResponsePayload) => {
     const now = Date.now();
@@ -135,31 +133,16 @@ export function usePushNotifications(
   useEffect(() => subscribePushRegistration(applyRegistrationResult), [applyRegistrationResult]);
 
   useEffect(() => {
-    if (!authReady || !isAuthenticated) return;
-    activatePushRegistrationSession();
-    void syncPushRegistration().then(applyRegistrationResult);
-  }, [applyRegistrationResult, authReady, isAuthenticated]);
-
-  useEffect(
-    () => startPushTokenRotationSync(
-      () => {
-        const auth = useAuthStore.getState();
-        return auth.authReady && auth.isAuthenticated;
-      },
-      applyRegistrationResult,
-    ),
-    [applyRegistrationResult],
-  );
+    if (!session || getVerifiedOwnerSession() !== session) return;
+    activatePushRegistrationSession(session);
+    void syncPushRegistration();
+    return startPushTokenRotationSync(() => getVerifiedOwnerSession() === session);
+  }, [session]);
 
   useEffect(() => {
     const retryIfNeeded = () => {
-      const auth = useAuthStore.getState();
-      if (
-        auth.authReady &&
-        auth.isAuthenticated &&
-        getPushRegistrationResult().status === 'offline'
-      ) {
-        void retryPendingPushRegistration().then(applyRegistrationResult);
+      if (session && session === getVerifiedOwnerSession() && getPushRegistrationResult().status === 'offline') {
+        void syncPushRegistration();
       }
     };
 
@@ -178,7 +161,7 @@ export function usePushNotifications(
       appStateSubscription.remove();
       removeNetworkListener();
     };
-  }, [applyRegistrationResult]);
+  }, [session]);
 
-  return { pushToken, requestPermission, isSupported: true };
+  return { pushToken: session ? pushToken : null, requestPermission, isSupported: true };
 }

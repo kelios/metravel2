@@ -2,8 +2,6 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   AppState,
-  Pressable,
-  StyleSheet,
   Text,
   View,
 } from 'react-native';
@@ -22,7 +20,10 @@ import {
   type PushRegistrationResult,
 } from '@/services/pushRegistration.native';
 import { openSystemSettings } from '@/utils/externalLinks';
-import { globalFocusStyles } from '@/styles/globalFocus';
+import Button from '@/components/ui/Button';
+import ButtonGroup from '@/components/ui/ButtonGroup';
+import { checkLocalNotification, type LocalNotificationCheck } from '@/services/notifications';
+import { getVerifiedOwnerSession, useVerifiedOwnerSession } from '@/utils/verifiedOwnerSession';
 import PushPreferenceCategories from './PushPreferenceCategories.native';
 
 type Styles = ReturnType<typeof createSettingsStyles>;
@@ -33,39 +34,55 @@ interface NotificationSettingsSectionProps {
   colors: Colors;
 }
 
-export default function NotificationSettingsSection({
-  styles,
-  colors,
-}: NotificationSettingsSectionProps) {
+export default function NotificationSettingsSection(props: NotificationSettingsSectionProps) {
+  const session = useVerifiedOwnerSession();
+  return session ? <NotificationSettings key={session} {...props} session={session} /> : null;
+}
+
+function NotificationSettings({ styles, colors, session }: NotificationSettingsSectionProps & { session: string }) {
   const { t } = useTranslation();
   const [result, setResult] = useState<PushRegistrationResult>(getPushRegistrationResult);
+  const [checking, setChecking] = useState(false);
+  const [check, setCheck] = useState<LocalNotificationCheck | null>(null);
+  const current = useCallback(() => session === getVerifiedOwnerSession(), [session]);
 
   useEffect(() => {
-    // SettingsScreen renders this section only for a restored authenticated
-    // session, so it is a safe second activation point if effect order differs
-    // from the root native runtime hook.
-    activatePushRegistrationSession();
+    if (!current()) return;
+    activatePushRegistrationSession(session);
     const unsubscribe = subscribePushRegistration(setResult);
-    void syncPushRegistration().then(setResult);
+    setResult(getPushRegistrationResult());
+    void syncPushRegistration();
     const appStateSubscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') void syncPushRegistration().then(setResult);
+      if (state === 'active' && current()) {
+        setCheck(null);
+        void syncPushRegistration();
+      }
     });
     return () => {
       unsubscribe();
       appStateSubscription.remove();
     };
-  }, []);
+  }, [session, current]);
 
   const handleAction = useCallback(async () => {
-    if (result.status === 'denied') {
+    if (!current()) return;
+    if (result.status === 'denied' || check === 'denied') {
       await openSystemSettings();
       return;
     }
-    const next = result.status === 'notDetermined'
-      ? await requestAndRegisterPushNotifications()
-      : await retryPendingPushRegistration();
-    setResult(next);
-  }, [result.status]);
+    if (result.status === 'notDetermined') await requestAndRegisterPushNotifications();
+    else await retryPendingPushRegistration();
+  }, [result.status, check, current]);
+
+  const handleTest = useCallback(async () => {
+    if (!current()) return;
+    setChecking(true);
+    setCheck(null);
+    const next = await checkLocalNotification(current);
+    if (!current()) return;
+    setChecking(false);
+    setCheck(next);
+  }, [current]);
 
   const copy = {
     enabled: {
@@ -96,11 +113,15 @@ export default function NotificationSettingsSection({
       title: t('profile:components.settings.NotificationSettingsSection.offlineTitle'),
       meta: t('profile:components.settings.NotificationSettingsSection.offlineMeta'),
     },
-  }[result.status];
+  }[check === 'denied' ? 'denied' : result.status];
 
+  const canTest = check !== 'denied' && (result.permission === 'enabled' || result.permission === 'provisional');
+  const feedback = check === 'accepted' ? t('profile:components.settings.NotificationSettingsSection.testAccepted')
+    : check === 'limited' ? t('profile:components.settings.NotificationSettingsSection.testLimited')
+    : check === 'unavailable' ? t('profile:components.settings.NotificationSettingsSection.testFailed') : null;
   const actionLabel = result.status === 'notDetermined'
     ? t('profile:components.settings.NotificationSettingsSection.enableAction')
-    : result.status === 'denied'
+    : result.status === 'denied' || check === 'denied'
       ? t('profile:components.settings.NotificationSettingsSection.openSettingsAction')
       : result.status === 'offline' || result.status === 'unavailable'
         ? t('profile:components.settings.NotificationSettingsSection.retryAction')
@@ -128,42 +149,29 @@ export default function NotificationSettingsSection({
           ) : null}
         </View>
 
-        {actionLabel ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={actionLabel}
-            onPress={handleAction}
-            style={({ pressed }) => [
-              localStyles.action,
-              { borderColor: colors.border, backgroundColor: colors.surface },
-              globalFocusStyles.focusable,
-              pressed ? localStyles.pressed : null,
-            ]}
-          >
-            <Text style={[localStyles.actionText, { color: colors.primaryText }]}>{actionLabel}</Text>
-          </Pressable>
-        ) : null}
+        {canTest && (
+          <Text style={styles.cardMeta}>{t('profile:components.settings.NotificationSettingsSection.testHint')}</Text>
+        )}
+        <ButtonGroup size="sm">
+          {canTest && (
+            <Button
+              label={t('profile:components.settings.NotificationSettingsSection.testAction')}
+              accessibilityLabel={t('profile:components.settings.NotificationSettingsSection.testA11y')}
+              variant={actionLabel ? 'secondary' : 'primary'}
+              loading={checking}
+              disabled={result.status === 'syncing' || checking}
+              onPress={handleTest}
+            />
+          )}
+          {actionLabel && (
+            <Button label={actionLabel} variant="primary" disabled={checking} onPress={handleAction} />
+          )}
+        </ButtonGroup>
+        {feedback && (
+          <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.cardMeta}>{feedback}</Text>
+        )}
       </View>
       <PushPreferenceCategories styles={styles} colors={colors} />
     </>
   );
 }
-
-const localStyles = StyleSheet.create({
-  action: {
-    minHeight: 44,
-    borderWidth: 1,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-  },
-  actionText: {
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  pressed: {
-    opacity: 0.86,
-  },
-});

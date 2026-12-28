@@ -162,6 +162,37 @@ export async function inspectNotificationPermission(): Promise<NotificationPermi
   }
 }
 
+export type LocalNotificationCheck = 'accepted' | 'denied' | 'unavailable' | 'limited' | 'expired';
+let checkingLocal = false;
+let nextLocalCheck = 0;
+
+/** OS acceptance only. Never contacts a server or carries account data. */
+export async function checkLocalNotification(isCurrent: () => boolean): Promise<LocalNotificationCheck> {
+  if (!isCurrent()) return 'expired';
+  if (checkingLocal || Date.now() < nextLocalCheck) return 'limited';
+  const driver = getNotificationsModule();
+  if (!driver) return 'unavailable';
+  checkingLocal = true;
+  try {
+    const permission = await inspectNotificationPermission();
+    if (!isCurrent()) return 'expired';
+    if (!isNotificationPermissionAllowed(permission)) return permission === 'denied' ? 'denied' : 'unavailable';
+    await driver.scheduleNotificationAsync({
+      content: {
+        title: i18nT('profile:components.settings.NotificationSettingsSection.testTitle'),
+        body: i18nT('profile:components.settings.NotificationSettingsSection.testBody'),
+      },
+      trigger: Platform.OS === 'android' ? { channelId: 'updates' } : null,
+    });
+    nextLocalCheck = Date.now() + 30_000;
+    return isCurrent() ? 'accepted' : 'expired';
+  } catch {
+    return 'unavailable';
+  } finally {
+    checkingLocal = false;
+  }
+}
+
 /** Explicit permission request. Call only from a user action. */
 export async function requestNotificationPermission(): Promise<NotificationPermissionState> {
   if (Platform.OS === 'web') return 'unavailable';
