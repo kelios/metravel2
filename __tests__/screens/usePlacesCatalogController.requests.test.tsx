@@ -110,12 +110,19 @@ let queryClient: QueryClient
 
 // Клиент без своего `retry`: если слой данных потеряет политику повторов, в
 // силу вступит дефолт React Query (три повтора) и набор покраснеет.
-const renderController = async (layout = { isCompact: false, isWide: true, hasMeasuredWidth: true }) => {
+const renderController = async (
+  layout = { isCompact: false, isWide: true, hasMeasuredWidth: true },
+  onCommit?: (model: ReturnType<typeof usePlacesCatalogController>) => void,
+) => {
   queryClient = new QueryClient()
   const wrapper = ({ children }: { children: React.ReactNode }) => (
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   )
-  return await renderHook(() => usePlacesCatalogController(layout), { wrapper })
+  return await renderHook(() => {
+    const model = usePlacesCatalogController(layout)
+    React.useLayoutEffect(() => { onCommit?.(model) })
+    return model
+  }, { wrapper })
 }
 
 // #4115: город и синхронизацию адреса экран монтирует ленивым мостом рядом с
@@ -166,6 +173,47 @@ describe('usePlacesCatalogController — бюджет запросов ката�
   afterEach(() => {
     queryClient?.clear()
     jest.useRealTimers()
+  })
+
+  it.each(['', '   '])('commits normal category keyboard order with the cleared input (%j)', async (cleared) => {
+    mockParams = { category: '', country: 'BY', sort: 'rating', q: 'lake' }
+    const commits: Array<{
+      input: string
+      applied: string
+      searching: boolean
+      sections: ReturnType<typeof usePlacesCatalogController>['categorySections']
+    }> = []
+    const { result } = await renderController(undefined, model => {
+      commits.push({
+        input: model.categoryQuery,
+        applied: model.deferredCategoryQuery,
+        searching: model.hasCategorySearch,
+        sections: model.categorySections,
+      })
+    })
+    await settle()
+    const unfiltered = result.current.categorySections
+    expect(unfiltered.matches.length).toBeGreaterThan(0)
+    await act(() => result.current.setCategoryQuery('xyz_nie_ma_06'))
+    await settle()
+    expect(result.current.hasCategorySearch).toBe(true)
+    expect(result.current.categorySections.matches).toEqual([])
+
+    const requestsBeforeClear = mockedFetch.mock.calls.length
+    const paramsBeforeClear = mockSetParams.mock.calls.length
+    commits.length = 0
+    await act(() => result.current.setCategoryQuery(cleared))
+    const emptyInputCommits = commits.filter(commit => commit.input === cleared)
+    expect(emptyInputCommits.length).toBeGreaterThan(0)
+    // Check each committed render, not only the settled deferred result. The
+    // old zero-match branch may otherwise detach the very next Tab target.
+    for (const commit of emptyInputCommits) {
+      expect(commit.applied).toBe('')
+      expect(commit.searching).toBe(false)
+      expect(commit.sections).toEqual(unfiltered)
+    }
+    expect(mockedFetch).toHaveBeenCalledTimes(requestsBeforeClear)
+    expect(mockSetParams).toHaveBeenCalledTimes(paramsBeforeClear)
   })
 
   it('only emits a short authenticated map link after public verification, and preserves private navigation', async () => {

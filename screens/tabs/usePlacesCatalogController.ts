@@ -86,7 +86,11 @@ export function usePlacesCatalogController({ isCompact, isWide, hasMeasuredWidth
   // старым поиском и уже сброшенными фильтрами.
   const appliedQuery = useDebouncedValue(query, PLACES_SEARCH_DEBOUNCE_MS, isBlankQuery).trim()
   const [categoryQuery, setCategoryQuery] = useState('')
-  const deferredCategoryQuery = useDeferredValue(categoryQuery)
+  const delayedCategoryQuery = useDeferredValue(categoryQuery)
+  // Clear must commit the normal keyboard order with the empty input. Keeping
+  // stale search chips for a deferred frame lets Tab focus a chip that is
+  // immediately removed when the default sidebar returns (#3803–3805).
+  const deferredCategoryQuery = isBlankQuery(categoryQuery) ? '' : delayedCategoryQuery
   // Keep the first web frame neutral. The route effect applies explicit intent
   // after hydration (#2406), including an explicitly empty category parameter.
   const [explicitCategories, setExplicitCategories] = useState(() =>
