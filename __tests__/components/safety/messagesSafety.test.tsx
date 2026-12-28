@@ -106,9 +106,17 @@ describe('ChatView safety (#2133)', () => {
     expect(getByTestId('chat-header-delete')).toBeTruthy()
   })
 
-  it('has no header safety actions without a known interlocutor', async () => {
+  it('phone: offers only search when history is available without a known interlocutor', async () => {
     mockIsScreenHeaderMobile = true
-    const { queryByTestId } = await render(<ChatView {...chatProps} otherUserId={null} />)
+    const { getByTestId, queryAllByTestId } = await render(<ChatView {...chatProps} otherUserId={null} />)
+    await fireEvent.press(getByTestId('chat-header-more'))
+    expect(getByTestId('chat-header-search')).toBeTruthy()
+    expect(queryAllByTestId(/^chat-header-(safety-(report|block|hide)|delete-thread)$/)).toHaveLength(0)
+  })
+
+  it('phone: has no menu without a known interlocutor or available history', async () => {
+    mockIsScreenHeaderMobile = true
+    const { queryByTestId } = await render(<ChatView {...chatProps} otherUserId={null} messages={[]} />)
     expect(queryByTestId('chat-header-more')).toBeNull()
   })
 })
