@@ -72,6 +72,13 @@ export function resolveMapCategorySelection(
   }
 }
 
+/**
+ * ID из ссылки без словаря не сопоставить ни с одним местом: ноль точек здесь не
+ * значит «ничего не нашлось» (#4820). Имена фильтруют загруженные места и без словаря.
+ */
+export const hasUnresolvedCategoryId = (selection: MapCategorySelection): boolean =>
+  selection.unresolvedTokens.some((token) => /^\d+$/.test(token))
+
 /** Preserve the full OR selection when no endpoint can apply every member. */
 export function filterMapPointsByCategory<T extends { categoryName?: string }>(
   points: T[],

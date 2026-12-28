@@ -141,6 +141,56 @@ describe('useMapFilters', () => {
     expect(result.current.filterValues.categoryTravelAddress).toEqual(['9999']);
   });
 
+  // Живой клиент без `throwOnError` превращает отказ в пустой словарь, и действующая
+  // категория из ссылки выглядела устаревшей. Здесь настоящий клиент, не мок отказа.
+  it.each([
+    ['503', { ok: false, status: 503, statusText: '', text: async () => '{}' }],
+    ['200 with an aborted body', { ok: true, status: 200, statusText: '', text: async () => { throw new Error('body aborted'); } }],
+    ['200 with an empty body', { ok: true, status: 200, statusText: '', text: async () => '' }],
+    ['200 with truncated JSON', { ok: true, status: 200, statusText: '', text: async () => '{"categories":[{"id":"76"' }],
+    ['200 without categories', { ok: true, status: 200, statusText: '', text: async () => 'null' }],
+  ])('keeps a real category ID when the live client answers %s (#4820)', async (_case, response) => {
+    const actual = jest.requireActual('@/api/map') as typeof import('@/api/map');
+    mockedFetchFiltersMap.mockImplementation(actual.fetchFiltersMap);
+    const originalFetch = global.fetch;
+    global.fetch = jest.fn(async () => response) as unknown as typeof fetch;
+    try {
+      const { result } = await renderHook(() => useMapFilters({ initialCategories: ['76', '9999'] }));
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+      expect(result.current.filters.categoryDictionaryState).toBe('error');
+      expect(result.current.filters.staleUrlCategoryIds).toEqual([]);
+      expect(result.current.filterValues.categoryTravelAddress).toEqual(['76', '9999']);
+      expect(global.fetch).toHaveBeenCalled();
+      expect(result.current.filters.retryCategoryDictionary).toBeInstanceOf(Function);
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  it('offers a dictionary retry only while a selected category cannot be resolved (#4820)', async () => {
+    mockedFetchFiltersMap.mockRejectedValue(new Error('503'));
+    const { result } = await renderHook(() => useMapFilters({ initialCategories: ['43'] }));
+    await waitFor(() => expect(result.current.filters.retryCategoryDictionary).toBeInstanceOf(Function));
+
+    let respond: (value: any) => void = () => {};
+    mockedFetchFiltersMap.mockReturnValue(new Promise((resolve) => { respond = resolve; }) as any);
+    await act(async () => { result.current.filters.retryCategoryDictionary?.(); });
+    expect(result.current.filters.categoryDictionaryState).toBe('loading');
+    expect(result.current.filters.retryCategoryDictionary).toBeUndefined();
+    await act(async () => { respond({ categories: [{ id: '43', name: 'Замок' }] }); });
+    await waitFor(() => expect(result.current.filterValues.categoryTravelAddress).toEqual(['Замок']));
+    expect(result.current.filters.retryCategoryDictionary).toBeUndefined();
+
+    mockedFetchFiltersMap.mockRejectedValue(new Error('503'));
+    const { result: named } = await renderHook(() => useMapFilters({ initialCategories: ['Замок'] }));
+    await waitFor(() => expect(named.current.filters.categoryDictionaryState).toBe('error'));
+    expect(named.current.filters.retryCategoryDictionary).toBeUndefined();
+
+    const { result: unfiltered } = await renderHook(() => useMapFilters());
+    await waitFor(() => expect(unfiltered.current.filters.categoryDictionaryState).toBe('error'));
+    expect(unfiltered.current.filters.retryCategoryDictionary).toBeUndefined();
+  });
+
   // #3864 (MAP-FILTER-CATEGORY-LABELS-001): словарь запрашивается на языке интерфейса,
   // `localized_name` — только подпись, выбор остаётся на русском ключе при смене языка.
   describe('localized dictionary', () => {

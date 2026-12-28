@@ -271,9 +271,16 @@ export function useMapScreenController() {
     handleFilterChangeForPanel('searchQuery', '');
     searchAtCity(city);
   }, [handleFilterChangeForPanel, searchAtCity]);
+  const { retryCategoryDictionary } = filters;
   const placeSearch = useMemo(
-    () => placeSearchScope ? { scope: placeSearchScope, status: placeSearchStatus, retry: retryPlaceSearch, selectCity } : undefined,
-    [placeSearchScope, placeSearchStatus, retryPlaceSearch, selectCity],
+    () => placeSearchScope ? {
+      scope: placeSearchScope,
+      status: placeSearchStatus,
+      // Поиск мог сорваться из-за справочника категорий: повторяем и его (#4820).
+      retry: () => { retryCategoryDictionary?.(); retryPlaceSearch(); },
+      selectCity,
+    } : undefined,
+    [placeSearchScope, placeSearchStatus, retryCategoryDictionary, retryPlaceSearch, selectCity],
   );
   const routeSearch = useMemo(
     () => routeSearchFailed ? { retry: () => { void refetchMapData(); } } : undefined,

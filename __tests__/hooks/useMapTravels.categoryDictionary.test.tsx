@@ -9,6 +9,7 @@
  */
 import React from 'react'
 import { act, renderHook, waitFor } from '@testing-library/react-native'
+import { Platform } from 'react-native'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
 import { useMapTravels } from '@/hooks/map/useMapTravels'
@@ -254,6 +255,35 @@ describe('useMapTravels — point-type chip resolves through the /api/filterform
     expect(result.current.totalScope).toBe('loaded')
   })
 
+  it.each([['loading', 'pending'], ['error', 'error']] as const)(
+    'reports a text search as %s → %s, never empty, while a category ID is unresolved (#4820)', async (state, status) => {
+      const originalOS = Platform.OS
+      Object.defineProperty(Platform, 'OS', { configurable: true, value: 'web' })
+      try {
+        const { result } = await renderHook(() => useMapTravels({
+          ...baseParams,
+          filters: { ...baseParams.filters, categoryTravelAddress: [], categoryDictionaryState: state },
+          filterValues: { ...baseParams.filterValues, searchQuery: 'замок' },
+        }), { wrapper: makeWrapper() })
+        await waitFor(() => expect(result.current.allTravelsData).toHaveLength(2))
+        expect(result.current.total).toBe(0)
+        expect(result.current.radiusSearchStatus).toBe(status)
+      } finally {
+        Object.defineProperty(Platform, 'OS', { configurable: true, value: originalOS })
+      }
+    },
+  )
+
+  it('does not hold a filter by name in loading while the dictionary is on its way (#4820)', async () => {
+    const { result } = await renderHook(() => useMapTravels({
+      ...baseParams,
+      filters: { ...baseParams.filters, categoryTravelAddress: [], categoryDictionaryState: 'loading' },
+      filterValues: { ...baseParams.filterValues, categoryTravelAddress: ['Замок'] },
+    }), { wrapper: makeWrapper() })
+    await waitFor(() => expect(result.current.filteredTravelsData.length).toBeGreaterThan(0))
+    expect(result.current.isFetching).toBe(false)
+  })
+
   it('resolves a retained numeric token when the dictionary becomes ready', async () => {
     const { result, rerender } = await renderHook(
       (filters: FiltersData) => useMapTravels({ ...baseParams, filters }),
@@ -262,8 +292,11 @@ describe('useMapTravels — point-type chip resolves through the /api/filterform
     await waitFor(() => expect(result.current.allTravelsData).toHaveLength(2))
     expect(mockFetchTravelsForMap.mock.calls[0][2].categoryTravelAddress).toBeUndefined()
     expect(result.current.filteredTravelsData).toHaveLength(0)
+    // Ноль точек до словаря — ещё загрузка, а не «ничего не нашлось» (#4820).
+    expect(result.current.isFetching).toBe(true)
     await rerender(baseParams.filters)
     await waitFor(() => expect(result.current.totalScope).toBe('radius'))
+    await waitFor(() => expect(result.current.isFetching).toBe(false))
     expect(mockFetchTravelsForMap.mock.calls.at(-1)?.[2].categoryTravelAddress).toEqual([43])
     expect(result.current.filteredTravelsData).toHaveLength(2)
   })

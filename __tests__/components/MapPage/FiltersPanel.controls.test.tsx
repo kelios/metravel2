@@ -202,6 +202,25 @@ describe('FiltersPanel Controls', () => {
     });
   });
 
+  it('explains a failed category list and offers a retry instead of the empty result (#4820)', async () => {
+    const retry = jest.fn();
+    const context = makeFiltersContext({
+      filters: { ...mockFilters, retryCategoryDictionary: retry } as any,
+      filterValue: { ...mockFilterValue, categoryTravelAddress: ['76'] } as any,
+      mode: 'radius',
+    });
+    const { getByText, queryByTestId } = await render(
+      <FiltersProvider {...context}>
+        <FiltersPanel />
+      </FiltersProvider>
+    );
+
+    expect(getByText('Категории не загрузились, фильтр по ним пока не работает.')).toBeTruthy();
+    expect(queryByTestId('filters-empty-state')).toBeNull();
+    await fireEvent.press(getByText('Загрузить ещё раз'));
+    expect(retry).toHaveBeenCalledTimes(1);
+  });
+
   describe('Transport Mode Controls', () => {
     it('should call setTransportMode when transport button clicked and route is ready', async () => {
       const setTransportMode = jest.fn();

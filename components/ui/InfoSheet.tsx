@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react'
-import { ScrollView, StyleSheet, Text } from 'react-native'
+import { StyleSheet, Text, View } from 'react-native'
 
 import ActionListSheet from '@/components/ui/ActionListSheet'
 import { useThemedColors, type ThemedColors } from '@/hooks/useTheme'
@@ -22,20 +22,20 @@ const InfoSheet: React.FC<Props> = ({ visible, onClose, title, paragraphs }) => 
   const styles = useMemo(() => createStyles(colors), [colors])
   return (
     <ActionListSheet visible={visible} onClose={onClose} title={title}>
-      <ScrollView style={styles.body} testID="info-sheet-body">
+      <View style={styles.body} testID="info-sheet-body">
         {paragraphs.map((text, index) => (
           <Text key={`${index}-${text.slice(0, 16)}`} style={styles.paragraph}>
             {text}
           </Text>
         ))}
-      </ScrollView>
+      </View>
     </ActionListSheet>
   )
 }
 
 const createStyles = (colors: ThemedColors) =>
   StyleSheet.create({
-    body: { flexGrow: 0, paddingBottom: 8 },
+    body: { paddingBottom: 8 },
     paragraph: { fontSize: 14, lineHeight: 21, color: colors.textSecondary, marginBottom: 10 },
   })
 

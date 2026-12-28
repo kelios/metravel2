@@ -5,7 +5,7 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { catalogMarkerViewerKey, PENDING_MARKER_VIEWER, useCatalogMarkerViewer } from './useCatalogMarkerViewer';
 import { fetchTravelsForMap, fetchTravelsNearRoute } from '@/api/map';
 import { buildTravelQueryParams } from '@/utils/filterQuery';
-import { filterMapPointsByCategory, resolveMapCategorySelection } from '@/utils/mapCategorySelection';
+import { filterMapPointsByCategory, hasUnresolvedCategoryId, resolveMapCategorySelection } from '@/utils/mapCategorySelection';
 import type { MapPointCountScope } from '@/utils/mapPointCount';
 import type { MapPlaceSearchStatus } from '@/types/mapUi';
 import type { TravelCoords } from '@/types/types';
@@ -440,7 +440,12 @@ export function useMapTravels({
   }, [queryParams.mode, radiusQuery.data?.pages, routeQuery.data, showRouteData, showRadiusData]);
 
   const isLoading = queryParams.mode === 'radius' ? radiusQuery.isLoading : routeQuery.isLoading;
-  const isFetching = queryParams.mode === 'radius' ? radiusQuery.isFetching : routeQuery.isFetching;
+  // Пока словарь в пути, выбранный по ID фильтр честно «загружается», а не пуст (#4820).
+  const categoryIdUnresolved = hasUnresolvedCategoryId(categorySelection);
+  const categoryDictionaryPending = categoryIdUnresolved && filters.categoryDictionaryState === 'loading';
+  const categoryDictionaryFailed = categoryIdUnresolved && filters.categoryDictionaryState === 'error';
+  const isFetching = categoryDictionaryPending ||
+    (queryParams.mode === 'radius' ? radiusQuery.isFetching : routeQuery.isFetching);
   const isPlaceholderData =
     queryParams.mode === 'radius'
       ? Boolean(radiusQuery.isPlaceholderData)
@@ -563,9 +568,9 @@ export function useMapTravels({
   let radiusSearchStatus: MapPlaceSearchStatus | null = null;
   if (Platform.OS === 'web' && mode === 'radius' && enabledRadius && searchQuery) {
     if (!isConnected) radiusSearchStatus = 'offline';
-    else if (radiusQuery.isPlaceholderData ||
+    else if (categoryDictionaryPending || radiusQuery.isPlaceholderData ||
       (radiusQuery.fetchStatus !== 'idle' && !radiusQuery.isFetchingNextPage)) radiusSearchStatus = 'pending';
-    else if (radiusQuery.data?.pages[0]?.searchFailed ||
+    else if (categoryDictionaryFailed || radiusQuery.data?.pages[0]?.searchFailed ||
       (radiusQuery.isError && !radiusQuery.isFetchNextPageError)) radiusSearchStatus = 'error';
     else if (radiusQuery.isSuccess || radiusQuery.isFetchNextPageError) radiusSearchStatus = total > 0 ? 'found' : 'empty';
   }

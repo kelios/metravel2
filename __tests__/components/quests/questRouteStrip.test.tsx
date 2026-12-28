@@ -216,6 +216,9 @@ describe('QuestRouteStrip — лист открывается на текуще�
     const scrollTo = jest.spyOn(ScrollView.prototype as any, 'scrollTo').mockImplementation(() => undefined)
     const view = await render(<QuestRouteStrip model={build()} onGoToStep={jest.fn()} onShowFinale={jest.fn()} />)
     await fireEvent.press(view.getByTestId('quest-route-strip'))
+    // Внутри общего прокручиваемого тела список вырос бы до полной высоты, и
+    // scrollTo к текущей точке ничего бы не сдвигал (#4635).
+    expect(view.queryByTestId('bottom-sheet-body')).toBeNull()
     await act(async () => {
       await fireEvent(view.getByTestId('quest-route-row-p12'), 'layout', {
         nativeEvent: { layout: { x: 0, y: 552, width: 340, height: 46 } },

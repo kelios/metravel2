@@ -95,6 +95,7 @@ function AdminGrantRareAward({ recipientId, recipientName, testID, style }: Prop
       />
 
       <BottomSheet
+        ownScroll
         visible={open}
         onClose={close}
         title={`${i18nT('achievements:components.achievements.AdminGrantRareAward.redkaya_nagrada_b6972e49')}${recipientName ? ` · ${recipientName}` : ''}`}

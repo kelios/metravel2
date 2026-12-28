@@ -361,6 +361,8 @@ export const mapGenerated3 = {
   "routeFileExport.offline": "Brak sieci. Połącz się, aby pobrać obliczoną trasę.",
   "routeFileExport.pending": "Pliki są dostępne po dokładnym obliczeniu trasy.",
   "routeFileExport.failed": "Nie udało się zapisać pliku.",
+  "categoryDictionary.error": "Nie udało się wczytać kategorii, więc filtr na razie nie działa.",
+  "categoryDictionary.retry": "Wczytaj ponownie",
   "staleUrlCategory.notice": "Kategorii {{id}} nie ma już w wykazie. Pozostała w filtrze z linku.",
   "staleUrlCategory.remove": "Usuń nieaktualną kategorię {{id}}",
   "nearbyWalk.action": "Pieszo do punktu",

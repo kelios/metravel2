@@ -17,7 +17,7 @@ interface PointSummaryParams {
   loadedCount: number
   filtersContextProps?: {
     filterValue?: { radius?: string }
-    filters?: { radius?: { id: string; name: string }[] }
+    filters?: { radius?: { id: string; name: string }[]; retryCategoryDictionary?: () => void }
     resultsTotalScope?: MapPointCountScope
     isBusy?: boolean
     onFilterChange?: (field: string, value: unknown) => void
@@ -86,6 +86,9 @@ export function useMapMobilePointSummary({
   }) && mapToastAllowed
   // Сбой `travels/near-route` иначе выглядел бы пустой картой, как «по пути ничего нет».
   const routeSearchRetry = mapToastAllowed ? filtersContextProps?.routeSearch?.retry : undefined
+  const dictionaryRetry = routeMode === 'radius' && mapToastAllowed
+    ? filtersContextProps?.filters?.retryCategoryDictionary
+    : undefined
   const handleExpandRadiusFromToast = useCallback(
     (radiusId: string) => { onFilterChange?.('radius', radiusId) }, [onFilterChange],
   )
@@ -102,6 +105,6 @@ export function useMapMobilePointSummary({
   return {
     radiusBadge, listBadge, listHeaderSummaryText, handleRadiusSelect,
     nextRadiusOption, showEmptyStateToast, handleExpandRadiusFromToast, showAllPlacesButton,
-    routeSearchRetry,
+    routeSearchRetry, dictionaryRetry,
   }
 }

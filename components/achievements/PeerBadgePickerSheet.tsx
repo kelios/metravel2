@@ -66,6 +66,7 @@ function PeerBadgePickerSheet({
 
   return (
     <BottomSheet
+      ownScroll
       visible={visible}
       onClose={onClose}
       title={heading}

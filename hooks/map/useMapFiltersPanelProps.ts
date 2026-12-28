@@ -170,10 +170,11 @@ export function useMapFiltersPanelProps(params: UseMapFiltersPanelPropsParams) {
         .filter((c) => c.name),
       categoryTravelAddress: resolvedCategoryTravelAddressOptions,
       staleUrlCategoryIds: filters.staleUrlCategoryIds,
+      retryCategoryDictionary: filters.retryCategoryDictionary,
       radius: filters.radius.map((r) => ({ id: r.id, name: r.name })),
       address: filters.address,
     }),
-    [filters.categories, filters.radius, filters.address, filters.staleUrlCategoryIds, resolvedCategoryTravelAddressOptions]
+    [filters.categories, filters.radius, filters.address, filters.staleUrlCategoryIds, filters.retryCategoryDictionary, resolvedCategoryTravelAddressOptions]
   );
 
   const filtersValuesSlice = useMemo(

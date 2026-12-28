@@ -126,7 +126,7 @@ export function MapPlaceRequestsControls({ state, isMobile, weatherOverlays }: {
         legendHost,
       )}
       {panel ? (
-        <BottomSheet title={title} visible onClose={closePanel} placement={isMobile ? 'bottom' : 'center'}>
+        <BottomSheet title={title} visible ownScroll onClose={closePanel} placement={isMobile ? 'bottom' : 'center'}>
           {isMobile ? (
             <ScrollView style={styles.scroll} keyboardShouldPersistTaps="handled">{content}</ScrollView>
           ) : content}

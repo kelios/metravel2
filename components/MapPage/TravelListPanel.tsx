@@ -73,6 +73,8 @@ type Props = {
   searchCenter?: { latitude: number; longitude: number } | null
   routeStart?: { latitude: number; longitude: number } | null
   routeSearchRetry?: () => void
+  /** Есть только при сбое справочника категорий, без которого фильтр не сопоставить (#4820). */
+  categoryDictionaryRetry?: () => void
   transportMode?: 'car' | 'bike' | 'foot'
   onToggleFavorite?: (id: string | number) => void
   favorites?: Set<string | number>
@@ -98,6 +100,7 @@ const TravelListPanel: React.FC<Props> = ({
   searchCenter,
   routeStart,
   routeSearchRetry,
+  categoryDictionaryRetry,
   transportMode = 'car',
   onToggleFavorite,
   favorites = EMPTY_FAVORITES,
@@ -284,6 +287,11 @@ const TravelListPanel: React.FC<Props> = ({
       <EmptyState density="compact" variant="error" icon="map-pin" testID="travel-list-route-search-error"
         title={i18nT('map:placeSearch.error')}
         action={{ label: i18nT('map:placeSearch.retry'), onPress: routeSearchRetry, testID: 'travel-list-route-search-retry' }} />
+    )
+    if (categoryDictionaryRetry) return (
+      <EmptyState density="compact" variant="error" icon="map-pin" testID="travel-list-category-dictionary-error"
+        title={i18nT('map:categoryDictionary.error')}
+        action={{ label: i18nT('map:categoryDictionary.retry'), onPress: categoryDictionaryRetry, testID: 'travel-list-category-dictionary-retry' }} />
     )
     const moreActions: EmptyStateAction[] = []
     if (onOpenFilters) {
