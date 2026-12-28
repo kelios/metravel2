@@ -5,7 +5,9 @@ import { WebView } from 'react-native-webview';
 import * as ImagePicker from 'expo-image-picker';
 import Feather from '@expo/vector-icons/Feather';
 
-import { uploadImage } from '@/api/misc';
+import { uploadPhoto } from '@/api/photoUploadResponse';
+import SwitchPressable from '@/components/ui/SwitchPressable';
+import { Toggle } from '@/components/ui/Toggle';
 import { useAuth } from '@/context/AuthContext';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { useThemedColors } from '@/hooks/useTheme';
@@ -25,7 +27,6 @@ import ButtonGroup from '@/components/ui/ButtonGroup';
 import {
   ARTICLE_EDITOR_DEFAULT_AUTOSAVE_DELAY,
   ARTICLE_EDITOR_NATIVE_EDIT_SETTLE_MS,
-  extractArticleEditorUploadUrl,
   sanitizeArticleEditorNativeContent,
 } from './articleEditorConfig';
 import { buildArticleEditorNativeHtml, stripQuillCursor, type NativeEditorTheme } from './articleEditorNativeHtml';
@@ -68,6 +69,7 @@ const ArticleEditorDocument: React.FC<ArticleEditorProps> = ({
   const [isReady, setIsReady] = useState(false);
   const readyRef = useRef(false);
   const [isUploading, setIsUploading] = useState(false);
+  const [cropImage, setCropImage] = useState(false);
   const pickerOperationRef = useRef<object | null>(null);
   const pickerHandlerRef = useRef<((lease: EditorLease) => void) | null>(null);
   const [anchorModalVisible, setAnchorModalVisible] = useState(false);
@@ -334,7 +336,7 @@ const ArticleEditorDocument: React.FC<ArticleEditorProps> = ({
       const result = await ImagePicker.launchImageLibraryAsync({
         // expo-image-picker 57: MediaTypeOptions устарел, современный API — массив MediaType.
         mediaTypes: ['images'],
-        allowsEditing: true,
+        allowsEditing: cropImage,
         quality: 0.8,
       });
 
@@ -343,16 +345,14 @@ const ArticleEditorDocument: React.FC<ArticleEditorProps> = ({
         const descriptor = nativeArticleImageDescriptor(result.assets[0]);
         if (!descriptor) throw new Error('Unsupported selected image type');
         const formData = new FormData();
-        formData.append('file', descriptor as any);
+        formData.append('file', descriptor as unknown as Blob);
         formData.append('collection', 'description');
         if (idTravel) formData.append('id', idTravel);
 
-        const response = await uploadImage(formData, undefined, { isCurrent });
+        const response = await uploadPhoto(formData, undefined, { isCurrent });
         if (!isCurrent()) return;
-        const uploadedUrl = extractArticleEditorUploadUrl(response);
-
-        if (uploadedUrl) {
-          postToDocument(lease, { type: 'insert-image', url: uploadedUrl });
+        if (response.kind === 'uploaded') {
+          postToDocument(lease, { type: 'insert-image', url: response.url });
         } else {
           throw new Error('No URL in response');
         }
@@ -372,7 +372,7 @@ const ArticleEditorDocument: React.FC<ArticleEditorProps> = ({
         if (isLiveLease(lease)) setIsUploading(false);
       }
     }
-  }, [isAuthenticated, idTravel, isLiveLease, postToDocument]);
+  }, [cropImage, isAuthenticated, idTravel, isLiveLease, postToDocument]);
 
   useLayoutEffect(() => {
     const handler = (lease: EditorLease) => { void handleImagePick(lease); };
@@ -432,6 +432,19 @@ const ArticleEditorDocument: React.FC<ArticleEditorProps> = ({
         </View>
       </View>
 
+      <SwitchPressable
+        testID="article-editor-crop"
+        accessibilityLabel={i18nT('common:richText.cropImage')}
+        accessibilityState={{ checked: cropImage, disabled: !isReady || isUploading }}
+        disabled={!isReady || isUploading}
+        style={styles.cropRow}
+        onToggle={() => setCropImage(value => !value)}
+      >
+        <Text style={{ flex: 1, color: colors.text }}>{i18nT('common:richText.cropImage')}</Text>
+        <View pointerEvents="none">
+          <Toggle presentational value={cropImage} disabled={!isReady || isUploading} onValueChange={setCropImage} />
+        </View>
+      </SwitchPressable>
       {/* WebView с Quill редактором */}
       <View style={[styles.editorContainer, variant === 'compact' && styles.editorContainerCompact]}>
         {rendererUnavailable ? (
@@ -580,6 +593,13 @@ const styles = StyleSheet.create({
   label: {
     fontSize: DESIGN_TOKENS.typography.sizes.lg,
     fontWeight: '600',
+  },
+  cropRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 48,
+    gap: DESIGN_TOKENS.spacing.xs,
+    paddingHorizontal: DESIGN_TOKENS.spacing.sm,
   },
   headerButtons: {
     flexDirection: 'row',

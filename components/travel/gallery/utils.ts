@@ -1,8 +1,8 @@
 import type { GalleryItem } from './types'
 import { hasWebLocation } from '@/utils/hasWebLocation';
 
-// Общий список web-расширений загрузки: валидация в ImageGallery и accept-карта
-// dropzone в WebGalleryDropzoneControls должны совпадать.
+// Общий список web-расширений загрузки: валидация в ImageGallery и accept
+// поля ввода в WebGalleryDropzoneControls должны совпадать.
 export const WEB_SUPPORTED_UPLOAD_EXTENSIONS = [
   '.jpg', '.jpeg', '.png', '.webp', '.gif', '.heic', '.heif', '.heics', '.heifs',
 ]
@@ -25,22 +25,6 @@ export const safeEncodeUrl = (value: string): string => {
 export const isBackendImageId = (value: string | null | undefined): boolean => {
   if (!value) return false
   return /^\d+$/.test(String(value))
-}
-
-export const extractBackendImageIdFromUrl = (value: string | null | undefined): string | null => {
-  const raw = String(value ?? '').trim()
-  if (!raw) return null
-
-  const match = raw.match(/(?:\/media)?\/gallery\/(\d+)(?:\/|$)/)
-  if (match?.[1]) return match[1]
-
-  try {
-    const parsed = new URL(raw, typeof window !== 'undefined' ? window.location.origin : 'https://example.test')
-    const id = parsed.searchParams.get('id')
-    return isBackendImageId(id) ? String(id) : null
-  } catch {
-    return null
-  }
 }
 
 export const canonicalizeUrlForDedupe = (value: string): string => {

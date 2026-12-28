@@ -5,6 +5,7 @@ import { reorderGallery } from '@/api/misc'
 import { queryKeys } from '@/api/queryKeys'
 import { translate as i18nT } from '@/i18n'
 import { devError } from '@/utils/logger'
+import { getCatalogMatchScopeKey } from '@/utils/catalogMatchScope'
 import { showToast } from '@/utils/toast'
 
 export const GALLERY_REORDER_DEBOUNCE_MS = 700
@@ -25,8 +26,8 @@ interface GalleryOrderPersistenceOptions<T> {
   travelId: string | number | null | undefined
   /** Current items in display order, read at send time. */
   getItems: () => T[]
-  /** Server id of an item, or null for items the server does not know yet. */
-  getBackendId: (item: T) => string | null
+  /** Server id, undefined for local slots, null for a server photo with unknown id. */
+  getBackendId: (item: T) => string | null | undefined
   /** Restores the order the server still has after a failed save. */
   onRollback: (items: T[]) => void
 }
@@ -45,6 +46,7 @@ export function useGalleryOrderPersistence<T>({
   getBackendId,
   onRollback,
 }: GalleryOrderPersistenceOptions<T>) {
+  const session = useRef(getCatalogMatchScopeKey())
   const queryClient = useContext(QueryClientContext)
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const abortRef = useRef<AbortController | null>(null)
@@ -56,18 +58,30 @@ export function useGalleryOrderPersistence<T>({
   }, [getItems, getBackendId, onRollback])
 
   const persist = useCallback(() => {
+    if (getCatalogMatchScopeKey() !== session.current) return
     const numericTravelId = Number(travelId)
     const { getItems: readItems, getBackendId: readId } = latestRef.current
     const sentItems = readItems()
-    const orderedIds = sentItems
-      .map(readId)
-      .filter((id): id is string => Boolean(id))
-    if (collection !== 'gallery' || !Number.isInteger(numericTravelId) || numericTravelId <= 0 || orderedIds.length < 2) {
+    const ids = sentItems.map(readId).filter(id => id !== undefined)
+    if (collection !== 'gallery' || !Number.isSafeInteger(numericTravelId) || numericTravelId <= 0 || ids.length < 2) {
       baselineRef.current = null
       return
     }
 
     abortRef.current?.abort()
+    const orderedIds = ids.filter((id): id is string => id !== null)
+    if (new Set(orderedIds).size !== ids.length) {
+      const baseline = baselineRef.current
+      baselineRef.current = null
+      if (baseline) latestRef.current.onRollback(baseline)
+      void showToast({
+        type: 'error',
+        text1: i18nT('travel:components.travel.ImageGalleryComponent.errorTitle'),
+        text2: i18nT('common:gallery.orderNotSaved'),
+        position: 'bottom',
+      })
+      return
+    }
     const controller = new AbortController()
     abortRef.current = controller
 
@@ -79,7 +93,7 @@ export function useGalleryOrderPersistence<T>({
         void queryClient?.invalidateQueries?.({ queryKey: queryKeys.travel(numericTravelId) })
       })
       .catch((error) => {
-        if (controller.signal.aborted || abortRef.current !== controller) return
+        if (getCatalogMatchScopeKey() !== session.current || controller.signal.aborted || abortRef.current !== controller) return
         devError('Gallery reorder request failed:', error)
         // A newer move is already scheduled: it carries the whole order and the
         // baseline stays unconfirmed, so rolling back now would erase that move.
@@ -107,7 +121,9 @@ export function useGalleryOrderPersistence<T>({
   }, [persist])
 
   useEffect(() => {
+    const owner = session.current
     return () => {
+      if (getCatalogMatchScopeKey() !== owner) abortRef.current?.abort()
       if (timerRef.current) {
         clearTimeout(timerRef.current)
         timerRef.current = null

@@ -499,25 +499,21 @@ describe('ArticleEditor.ios Component', () => {
     jest.useRealTimers();
   });
 
-  it('opens the system picker without a broad photo-library permission request', async () => {
+  it.each([false, true])('uses explicit crop preference %s without broad library permission', async (crop) => {
     const { getByTestId } = await renderComponent();
     const webView = getByTestId('editor-webview');
-
     await fireEvent(webView, 'message', { nativeEvent: { data: JSON.stringify({ type: 'ready' }) } });
-    await fireEvent(webView, 'message', {
-      nativeEvent: {
-        data: JSON.stringify({ type: 'request-image-upload' }),
-      },
-    });
-
+    expect(getByTestId('article-editor-crop').props.accessibilityState.checked).toBe(false);
+    if (crop) await fireEvent.press(getByTestId('article-editor-crop'));
+    await fireEvent(webView, 'message', { nativeEvent: { data: JSON.stringify({ type: 'request-image-upload' }) } });
     await waitFor(() => {
       expect(ImagePicker.requestMediaLibraryPermissionsAsync as jest.Mock).not.toHaveBeenCalled();
       expect(ImagePicker.launchImageLibraryAsync as jest.Mock).toHaveBeenCalledWith({
         mediaTypes: ['images'],
-        allowsEditing: true,
+        allowsEditing: crop,
         quality: 0.8,
       });
-      expect(uploadImage as jest.Mock).toHaveBeenCalled();
+      expect(uploadImage as jest.Mock).toHaveBeenCalledTimes(1);
       expect(mockWebViewPostMessage.mock.calls.map(([raw]) => JSON.parse(raw))).toContainEqual(expect.objectContaining({
         type: 'insert-image', url: 'https://example.com/uploaded.jpg',
         sourceActivation: webView.props.fixtureSourceActivation, documentActivation: webView.props.fixtureDocumentActivation,
@@ -534,7 +530,7 @@ describe('ArticleEditor.ios Component', () => {
     await fireEvent(getByTestId('editor-webview'), 'message', { nativeEvent: { data: JSON.stringify({ type: 'request-image-upload' }) } });
     await waitFor(() => expect(uploadImage).toHaveBeenCalledTimes(1));
     expect(append).toHaveBeenCalledWith('file', { uri: 'content://photo/opaque', name: 'strange_name.heic', type: 'image/heic' });
-    expect(uploadImage).toHaveBeenCalledWith(expect.anything(), undefined, { isCurrent: expect.any(Function) });
+    expect(uploadImage).toHaveBeenCalledWith(expect.anything(), undefined, { isCurrent: expect.any(Function) }, 'strict');
   });
 
   it('rejects unknown selected image type before dispatch', async () => {
@@ -671,9 +667,10 @@ describe('ArticleEditor.ios Component', () => {
     (ImagePicker.requestMediaLibraryPermissionsAsync as jest.Mock).mockReset().mockResolvedValue({ status: 'granted', granted: true });
   });
 
-  it('should handle upload error gracefully', async () => {
+  it.each([null, { ok: true }, { url: 'javascript:bad' }])('rejects upload failure or invalid address %j', async (response) => {
     const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
-    (uploadImage as jest.Mock).mockRejectedValueOnce(new Error('upload failed'));
+    if (response) (uploadImage as jest.Mock).mockResolvedValueOnce(response);
+    else (uploadImage as jest.Mock).mockRejectedValueOnce(new Error('upload failed'));
     const { getByTestId } = await renderComponent();
 
     await fireEvent(getByTestId('editor-webview'), 'message', { nativeEvent: { data: JSON.stringify({ type: 'ready' }) } });

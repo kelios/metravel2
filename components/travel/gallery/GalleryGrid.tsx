@@ -9,6 +9,7 @@ import type { ThemedColors } from '@/hooks/useTheme'
 import type { GalleryItem } from './types'
 import type { createGalleryStyles } from './styles'
 import type { DeleteActionStyle } from './DeleteAction'
+import { GalleryUploadFailure, type GalleryRecovery } from './GalleryUploadFailure'
 import { GalleryCaptionEditor } from './GalleryCaptionEditor'
 import { translate as i18nT } from '@/i18n'
 
@@ -19,6 +20,7 @@ type GalleryStyles = ReturnType<typeof createGalleryStyles>
 const LIGHT_DELETE_BUTTON_SURFACE = { backgroundColor: 'rgba(255,255,255,0.9)' }
 
 export const GalleryGrid: React.FC<{
+  recovery: GalleryRecovery
   styles: GalleryStyles
   colors: ThemedColors
   isInitialLoading: boolean
@@ -41,6 +43,7 @@ export const GalleryGrid: React.FC<{
     children: React.ReactNode
   }>
 }> = ({
+  recovery,
   styles,
   colors,
   isInitialLoading,
@@ -88,6 +91,9 @@ export const GalleryGrid: React.FC<{
     <View style={styles.galleryGrid}>
       {images.map((image, index) => {
         const stableKey = image.stableKey ?? image.id
+        if (image.failure) {
+          return <GalleryUploadFailure key={stableKey} item={image} position={index + 1} recovery={recovery} />
+        }
         const isSelected = selectedKeys.has(stableKey)
         const isSelectable = !image.isUploading
         const canMoveLeft = index > 0 && !image.isUploading

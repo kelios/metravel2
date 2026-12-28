@@ -1,5 +1,6 @@
 import { act, renderHook } from '@testing-library/react-native'
 
+import { getGalleryOrderId } from '@/components/travel/gallery/galleryUpload'
 import {
   GALLERY_REORDER_DEBOUNCE_MS,
   useGalleryOrderPersistence,
@@ -26,6 +27,31 @@ describe('useGalleryOrderPersistence (#3215)', () => {
 
   afterEach(() => {
     jest.useRealTimers()
+  })
+
+  it('keeps confirmed ids with preview errors, excluding local slots only', async () => {
+    const items = [{ id: '1', url: '/one.jpg', error: '404' }, { id: 'temp', url: '', isUploading: true },
+      { id: '2', url: '/two.jpg' }]
+    reorderGallery.mockResolvedValueOnce(undefined)
+    const { result } = await renderHook(() => useGalleryOrderPersistence({
+      collection: 'gallery', travelId: 42, getItems: () => items,
+      getBackendId: getGalleryOrderId, onRollback: jest.fn(),
+    }))
+    await act(async () => { result.current.scheduleOrderSave(items) })
+    await act(async () => { jest.advanceTimersByTime(GALLERY_REORDER_DEBOUNCE_MS) })
+    expect(reorderGallery).toHaveBeenCalledWith(42, ['1', '2'], expect.anything())
+  })
+
+  it('blocks duplicate ids instead of saving a partial list', async () => {
+    const items = [{ id: '1', url: '/one.jpg' }, { id: '1', url: '/two.jpg' }, { id: '3', url: '/three.jpg' }]
+    const { result } = await renderHook(() => useGalleryOrderPersistence({
+      collection: 'gallery', travelId: 42, getItems: () => items,
+      getBackendId: getGalleryOrderId, onRollback: jest.fn(),
+    }))
+    await act(async () => { result.current.scheduleOrderSave(items) })
+    await act(async () => { jest.advanceTimersByTime(GALLERY_REORDER_DEBOUNCE_MS) })
+    expect(reorderGallery).not.toHaveBeenCalled()
+    expect(showToast).toHaveBeenCalledWith(expect.objectContaining({ type: 'error' }))
   })
 
   it('does not roll back over a newer move when an earlier save fails', async () => {

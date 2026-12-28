@@ -1,6 +1,7 @@
 /** @jest-environment-options {"url": "http://localhost:8081/travel/42"} */
 // jsdom 26: window.location неподменяем (#2735) — детерминированный origin задаётся URL окружения.
 import React from 'react';
+import { galleryRecoveryCases } from './gallery/galleryRecoveryCases';
 import { Platform, StyleSheet } from 'react-native';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { QueryClientContext } from '@tanstack/react-query';
@@ -51,6 +52,13 @@ jest.mock('@/components/ui/OptimizedImage', () => {
   };
 });
 
+let mockSession: string | null = 'owner-A';
+jest.mock('@/utils/catalogMatchScope', () => ({
+  getCatalogMatchScopeKey: () => mockSession,
+  getNoCatalogMatchScope: () => null,
+  subscribeCatalogMatchScope: () => () => {},
+}));
+
 jest.mock('expo-image-picker', () => ({
   requestCameraPermissionsAsync: jest.fn(async () => ({ status: 'granted' })),
   launchCameraAsync: jest.fn(async () => ({ canceled: true })),
@@ -72,13 +80,7 @@ jest.mock('react-dropzone', () => {
       dropMock.onDrop = opts.onDrop;
       dropMock.accept = opts.accept;
       dropMock.options = opts;
-      return {
-        getRootProps: () => ({ tabIndex: -1 }),
-        getInputProps: () => ({ accept: opts.accept, multiple: opts.multiple }),
-        isDragActive: false,
-        open: dropMock.open,
-        onDrop: opts.onDrop,
-      };
+      return { ...jest.requireActual('react-dropzone').useDropzone(opts), open: dropMock.open };
     },
     __dropMock: dropMock,
   };
@@ -201,6 +203,7 @@ describe('ImageGalleryComponent.web', () => {
   });
 
   beforeEach(() => {
+    mockSession = 'owner-A';
     jest.useRealTimers();
     fetchTravelMock.mockReset();
     uploadImageMock.mockClear();
@@ -220,9 +223,8 @@ describe('ImageGalleryComponent.web', () => {
 
     try {
       // #1148: dropzone-контролы монтируются через React.lazy, а React 18
-      // троттлит подмену фолбэк→контент (~300 мс). Ждём КОММИТ реального
-      // контента — кнопка начинает держать open из useDropzone; проверка по
-      // options срабатывала раньше коммита, и press попадал в inert-фолбэк.
+      // троттлит подмену фолбэк→контент (~300 мс). Ждём, пока кнопка
+      // станет доступной после монтирования поля выбора.
       const { __dropMock } = jest.requireMock('react-dropzone') as any;
       __dropMock.options = undefined;
 
@@ -231,7 +233,7 @@ describe('ImageGalleryComponent.web', () => {
       );
 
       await waitFor(
-        () => expect(screen.getByTestId('gallery-mobile-pick').props.onPress).toBe(__dropMock.open),
+        () => expect(screen.getByTestId('gallery-mobile-pick').props.disabled).toBe(false),
         { timeout: 2000 },
       );
 
@@ -419,19 +421,15 @@ describe('ImageGalleryComponent.web', () => {
     expect(formData.get('file')).toBe(compressedFile);
   });
 
-  it('registers HEIC and HEIF in the web dropzone accept list', async () => {
-    await renderSafe(
+  it('keeps HEIC and HEIF in the web picker without splitting the selection', async () => {
+    const screen = await renderSafe(
       <ImageGalleryComponent collection="gallery" idTravel="42" initialImages={[]} maxImages={5} />,
     );
-
-    const { __dropMock } = jest.requireMock('react-dropzone') as any;
-    expect(__dropMock.accept).toEqual(
-      expect.objectContaining({
-        'image/*': expect.arrayContaining(['.heic', '.heif', '.heics', '.heifs']),
-        'image/heic': expect.arrayContaining(['.heic']),
-        'image/heif': expect.arrayContaining(['.heif']),
-      }),
-    );
+    const input = screen.container.queryAll(node => node.type === 'input', { includeSelf: true })
+      .find(node => node.props.multiple);
+    expect(input?.props.accept.split(',')).toEqual(expect.arrayContaining([
+      'image/*', 'image/heic', 'image/heif', '.heic', '.heif', '.heics', '.heifs',
+    ]));
   });
 
   it('keeps uploaded image visible even if in-flight placeholder is dropped by props sync', async () => {
@@ -1366,35 +1364,21 @@ describe('ImageGalleryComponent.web', () => {
     expect(deleteImageMock).not.toHaveBeenCalled();
   });
 
-  it('allows deleting failed upload from overlay action', async () => {
-    uploadImageMock.mockImplementationOnce(() => {
-      throw new Error('upload failed');
+  it.each([{ ok: true }, { url: '' }, { url: 'javascript:bad' }, { ok: false, url: '/photo.jpg' }, null])(
+    'keeps unconfirmed upload %j visible until local dismissal', async response => {
+      if (response) uploadImageMock.mockResolvedValueOnce(response);
+      else uploadImageMock.mockRejectedValueOnce(new Error('upload failed'));
+      const screen = await renderSafe(<ImageGalleryComponent collection="gallery" idTravel="42" initialImages={[]} />);
+      await runDrop([new File(['data'], 'broken.jpg', { type: 'image/jpeg' })]);
+      expect(await screen.findByText(/не добавить фото дважды/)).toBeTruthy();
+      expect(screen.queryByTestId('gallery-upload-retry')).toBeNull();
+      await fireEvent.press(screen.getByTestId('gallery-upload-dismiss'));
+      expect(screen.queryByTestId('gallery-upload-failure')).toBeNull();
+      expect(uploadImageMock).toHaveBeenCalledTimes(1);
+      expect(deleteImageMock).not.toHaveBeenCalled();
     });
-    const file = new File(['data'], 'broken.jpg', { type: 'image/jpeg' });
 
-    const { getAllByTestId, queryAllByTestId, getByTestId, getByText } = await renderSafe(
-      <ImageGalleryComponent collection="gallery" idTravel="42" initialImages={[]} maxImages={5} />,
-    );
-
-    await runDrop([file]);
-
-    let buttonsCount = 0;
-    await waitFor(() => {
-      buttonsCount = getAllByTestId('delete-image-button').length;
-      expect(buttonsCount).toBeGreaterThan(0);
-    });
-    expect(getByText('Ошибка загрузки')).toBeTruthy();
-    expect(getByText('Удалить')).toBeTruthy();
-
-    const before = queryAllByTestId('gallery-image').length;
-    await fireEvent.press(getAllByTestId('delete-image-button')[0]);
-    await fireEvent.press(getByTestId('confirm-delete'));
-
-    await waitFor(() =>
-      expect(queryAllByTestId('gallery-image').length).toBeLessThan(before),
-    );
-    expect(deleteImageMock).not.toHaveBeenCalled();
-  });
+  galleryRecoveryCases(runDrop, () => { mockSession = 'owner-A-new-session' }, renderSafe);
 
   it('allows HEIC upload on web', async () => {
     const file = new File(['data'], 'iphone.heic', { type: 'image/heic' });

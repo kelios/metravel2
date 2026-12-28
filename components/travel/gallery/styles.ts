@@ -18,6 +18,7 @@ export const createGalleryStyles = (
   StyleSheet.create({
     container: {
       padding: DESIGN_TOKENS.spacing.xl,
+      ...(isMobileWeb ? { paddingHorizontal: DESIGN_TOKENS.spacing.xxs } : {}),
       width: '100%',
       // ✅ УЛУЧШЕНИЕ: Добавлен фон для галереи
       backgroundColor: colors.surface,
@@ -28,6 +29,7 @@ export const createGalleryStyles = (
     },
     headerContainer: {
       flexDirection: 'row',
+      flexWrap: 'wrap',
       justifyContent: 'space-between',
       alignItems: 'center',
       marginBottom: DESIGN_TOKENS.spacing.sm,
