@@ -104,6 +104,8 @@ it('holds the measured SSR geometry only during a fallback and releases on resol
   document.body.appendChild(container)
   const quest = container.querySelector('[data-testid="quests-ready"]')!
   const weekend = container.querySelector('[data-testid="weekends-ready"]')!
+  expect(Array.from(container.querySelectorAll('[data-home-route-slot]'), node => node.getAttribute('data-home-route-slot')))
+    .toEqual(['weekends', 'feed', 'feed'])
   const slots = [quest, weekend].map(node => node.closest<HTMLElement>('[style*="min-height"]')!)
   const rects = slots.map((slot, index) => jest.spyOn(slot, 'getBoundingClientRect').mockReturnValue({ height: index ? 1761.7 : 876 } as DOMRect))
   clientPending = true

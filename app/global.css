@@ -2023,7 +2023,7 @@ html[data-season] [data-header-logo-travel] {
 }
 
 /* generated:home-responsive:start */
-[data-home-runtime-layout]{--home-gap-hero:28px;--home-gap-weekends:36px;--home-gap-sections:40px;--home-gap-faq:48px;--home-gap-final:24px;--home-height-weekends:520px;--home-height-feed:500px;--home-height-faq:748px;--home-height-games:610px;--home-scroll-end:calc(max(96px, var(--mt-consent-h, 0px)) + 8px - calc(var(--mt-dock-h, 0px) + 0px))}
+[data-home-runtime-layout]{--home-gap-hero:28px;--home-gap-weekends:36px;--home-gap-sections:40px;--home-gap-faq:48px;--home-gap-final:24px;--home-height-faq:748px;--home-height-games:610px;--home-scroll-end:calc(max(96px, var(--mt-consent-h, 0px)) + 8px - calc(var(--mt-dock-h, 0px) + 0px))}
 [data-home-runtime-layout] [style*="var(--home-gap-faq)"]{min-height:var(--home-height-faq)!important}
 [data-home-runtime-layout] [style*="var(--home-gap-faq)"]:not(:has([data-testid="home-faq"]))>*{display:none!important}
 [data-home-runtime-layout] [style*="var(--home-gap-faq)"]:not(:has([data-testid="home-faq"]))::before{content:"";display:block;width:calc(100% - 32px);max-width:680px;min-height:var(--home-height-faq);margin:0 auto;background:linear-gradient(var(--color-surfaceMuted) 0 0) center 48px/48% 28px no-repeat,repeating-linear-gradient(to bottom,var(--color-surfaceMuted) 0 64px,transparent 64px 80px) center 128px/100% calc(100% - 184px) no-repeat}
@@ -2078,6 +2078,24 @@ html[data-season] [data-header-logo-travel] {
 }
 
 
+/* #5480: only the generic fallback needs an estimate. Use the same column
+   thresholds as homeShowcaseGrid. At 1280 the two rows, departure controls,
+   heading, action and games measure 1762px, the single-row feeds 809px.
+   Short results, empty games and retries take their own height immediately. */
+[data-home-route-slot="weekends"]:has([data-home-deferred-skeleton]){--home-cell:calc(100vw - 66px);--home-route-reserve:calc(416px + 3 * (var(--home-cell) + 107px) + var(--home-gap-weekends) + var(--home-height-games))}
+[data-home-route-slot="feed"]:has([data-home-deferred-skeleton]){--home-route-reserve:calc(304px + clamp(240px,100vw - 118px,320px) + 107px)}
+@media(max-width:359.98px){[data-home-route-slot="weekends"]:has([data-home-deferred-skeleton]){--home-cell:calc(100vw - 50px)}}
+@media(min-width:600px){
+[data-home-route-slot="weekends"]:has([data-home-deferred-skeleton]){--home-cell:calc((100vw - 82px)/2);--home-route-reserve:calc(var(--home-frame,408px) + 2 * (var(--home-cell) + 107px) + var(--home-gap-weekends) + var(--home-height-games))}
+}
+@media(min-width:768px){
+[data-home-route-slot="weekends"]:has([data-home-deferred-skeleton]){--home-cell:calc((100vw - 146px)/2);--home-frame:498px}
+[data-home-route-slot="feed"]:has([data-home-deferred-skeleton]){--home-route-reserve:793px}
+}
+@media(min-width:1024px){
+[data-home-route-slot="weekends"]:has([data-home-deferred-skeleton]){--home-cell:calc((min(1136px,100vw - 146px) - 32px)/3);--home-frame:514px}
+[data-home-route-slot="feed"]:has([data-home-deferred-skeleton]){--home-route-reserve:809px}
+}
 /* Only an actual measured SSR slot during its selective-hydration fallback. */
 [data-home-runtime-layout] [style*="--home-ssr-measured-height"]:has([data-home-ssr-fallback]){min-height:var(--home-ssr-measured-height)!important}
 /* ResponsiveContainer tokens and HomeInspirationSection styles before hydration. */
@@ -2095,10 +2113,18 @@ html[data-season] [data-header-logo-travel] {
 }
 [data-home-runtime-layout] [data-home-showcase]{display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;justify-content:center!important;align-items:stretch!important;gap:12px!important}
 [data-home-runtime-layout] [data-home-showcase]>*{flex:0 0 100%!important}
-[data-home-runtime-layout] [data-home-rail-desktop-only]{display:none!important}
-[data-home-runtime-layout] [data-home-rail-skeleton]{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:12px!important}
+[data-home-runtime-layout] [data-home-rail-skeleton]{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;gap:16px!important;padding:4px 2px!important;overflow:hidden!important}
+[data-home-runtime-layout] [data-home-rail-skeleton]>*{flex:0 0 300px!important;min-width:0!important}
 @media(max-width:599.98px){[data-home-runtime-layout] [data-home-showcase]>*:nth-child(n+4){display:none!important}}
-@media(max-width:767.98px){[data-home-runtime-layout] [data-home-rail-skeleton]>*:nth-child(n+3){display:none!important}[data-home-runtime-layout] [data-home-rail-skeleton]>*>*,[data-home-runtime-layout] [data-home-rail-skeleton] [data-home-rail-mobile-only]>*{height:260px!important}}
+@media(max-width:767.98px){
+[data-home-route-slot] [data-home-deferred-skeleton]>div>:last-child{flex-direction:row!important;flex-wrap:nowrap!important}
+[data-home-runtime-layout] [data-home-rail-frame]{padding-inline:20px!important;padding-block:28px 24px!important}
+[data-home-runtime-layout] [data-home-rail-frame] [data-home-inspiration-heading]{padding-block:8px 16px!important;gap:8px!important;margin-bottom:20px!important}
+[data-home-runtime-layout] [data-home-rail-frame] [data-home-inspiration-title]>*{font-size:28px!important;line-height:34px!important;letter-spacing:-.7px!important}
+[data-home-runtime-layout] [data-home-rail-frame] [data-home-inspiration-actions]{margin-top:14px!important}
+[data-home-runtime-layout] [data-home-rail-skeleton]{gap:12px!important;padding-inline:0!important}
+[data-home-runtime-layout] [data-home-rail-skeleton]>*{flex-basis:clamp(240px,100% - 44px,320px)!important}
+}
 @media(min-width:600px) and (max-width:1023.98px){
 [data-home-runtime-layout] [data-home-showcase]{gap:16px!important}
 [data-home-runtime-layout] [data-home-showcase]>*{flex-basis:calc((100% - 16px)/2)!important}
@@ -2113,10 +2139,6 @@ html[data-season] [data-header-logo-travel] {
 [data-home-runtime-layout] [data-home-inspiration-actions]{margin-top:20px!important}
 [data-home-runtime-layout] [data-home-inspiration-cta]{width:auto!important;max-width:none!important;padding-inline:28px!important;padding-block:16px!important}
 [data-home-runtime-layout] [data-home-rail-frame]{padding-inline:40px!important;padding-block:44px 36px!important}
-[data-home-runtime-layout] [data-home-rail-desktop-only]{display:contents!important}
-[data-home-runtime-layout] [data-home-rail-mobile-only]{display:none!important}
-[data-home-runtime-layout] [data-home-rail-skeleton]{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;gap:16px!important;padding:4px 2px!important;overflow:hidden!important}
-[data-home-runtime-layout] [data-home-rail-skeleton]>*{flex:0 0 300px!important;min-width:0!important}
 }
 @media(min-width:1024px){
 [data-home-runtime-layout] [data-home-deferred-container],[data-home-runtime-layout] [data-home-deferred-skeleton]{padding-inline:40px!important;padding-block:32px!important}
@@ -2156,7 +2178,7 @@ html[data-season] [data-header-logo-travel] {
 [data-home-quest-scenario]{gap:12px!important;margin-top:16px!important;padding:12px 14px!important}
 @media(max-width:479.98px){[data-home-quest-promo] [data-quest-card-media]{width:96px!important;height:96px!important}}
 @media(max-width:374px){[data-home-responsive-hero="true"] [data-home-book-title]{font-size:28px!important;line-height:34px!important}}
-@media(min-width:768px){[data-home-runtime-layout]{--home-gap-hero:48px;--home-gap-weekends:64px;--home-gap-sections:72px;--home-gap-faq:80px;--home-gap-final:40px;--home-height-weekends:560px;--home-height-feed:540px;--home-scroll-end:calc(max(120px, var(--mt-consent-h, 0px)) + 8px - calc(var(--mt-dock-h, 0px) + 0px))}
+@media(min-width:768px){[data-home-runtime-layout]{--home-gap-hero:48px;--home-gap-weekends:64px;--home-gap-sections:72px;--home-gap-faq:80px;--home-gap-final:40px;--home-scroll-end:calc(max(120px, var(--mt-consent-h, 0px)) + 8px - calc(var(--mt-dock-h, 0px) + 0px))}
 [data-home-games-rail]{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:16px!important}
 [data-home-quest-promo]{padding:24px 0!important}
 [data-home-quest-container]{padding:32px 48px!important}

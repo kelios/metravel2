@@ -55,6 +55,10 @@ const RAIL_PEEK_WIDTH = 44
 const RAIL_CARD_MIN_WIDTH = 240
 const RAIL_CARD_MAX_WIDTH = 320
 
+function mobileRailCardWidth(railWidth: number) {
+  return Math.max(RAIL_CARD_MIN_WIDTH, Math.min(RAIL_CARD_MAX_WIDTH, railWidth - RAIL_PEEK_WIDTH))
+}
+
 const EMPTY_STATE_TEXT: Record<string, { title: string; subtitle: string }> = {
   'home-travels-of-month': {
     get title() { return i18nT('homeStatic:components.home.HomeInspirationSection.novaya_podborka_uzhe_v_puti_dfbafc73') },
@@ -145,16 +149,18 @@ export function HomeInspirationSection({
   const router = useRouter()
   const colors = useThemedColors()
   const owner = useQueryOwner()
-  const { isPhone, isLargePhone, width: viewportWidth } = useResponsive()
-  const isMobile = isPhoneLayout({ width: viewportWidth, isPhone, isLargePhone })
+  // Home's normal/low priority rails only mount after hydration. A warm
+  // cache can render real cards immediately, before the first onLayout.
   const isRail = layout === 'rail'
+  const responsiveRail = IS_WEB && surface === 'home' && isRail
+  const { isPhone, isLargePhone, width: viewportWidth } = useResponsive({ clientOnly: responsiveRail })
+  const isMobile = isPhoneLayout({ width: viewportWidth, isPhone, isLargePhone })
   const showcaseColumns = getShowcaseColumns(viewportWidth)
   const [openingCatalog, setOpeningCatalog] = useState(false)
   const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const isWeekendShowcase = queryKey === 'home-travels-of-month'
   const responsiveShowcase = IS_WEB && surface === 'home' && isWeekendShowcase
-  const responsiveRail = IS_WEB && surface === 'home' && isRail
   const responsiveGeometry = responsiveShowcase || responsiveRail
 
   const {
@@ -210,7 +216,12 @@ export function HomeInspirationSection({
   const sectionBadge = SECTION_BADGES[queryKey]
 
   const styles = useMemo(() => createSectionStyles(colors, isMobile), [colors, isMobile])
-  const railCardWidth = isMobile ? Math.min(Math.round(viewportWidth * 0.78), 320) : HOME_RAIL_DESKTOP_CARD_WIDTH
+  // Match the web skeleton before the first onLayout: ResponsiveContainer
+  // gutters and the rail frame (20px padding + 1px border on each side).
+  const gutter = viewportWidth < DESIGN_TOKENS.breakpoints.xs ? DESIGN_TOKENS.spacing.xs : DESIGN_TOKENS.spacing.md
+  const railCardWidth = !isMobile ? HOME_RAIL_DESKTOP_CARD_WIDTH
+    : responsiveRail ? mobileRailCardWidth(viewportWidth - 2 * (gutter + 21))
+    : Math.min(Math.round(viewportWidth * 0.78), RAIL_CARD_MAX_WIDTH)
 
   const renderViewMoreButton = (extraStyle?: any) => (
     <Button
@@ -258,7 +269,7 @@ export function HomeInspirationSection({
         <Text style={styles.heroTitle}>{title}</Text>
         {titleAccent && <Text style={styles.heroTitleAccent}>{titleAccent}</Text>}
       </View>
-      {subtitle && <Text style={styles.heroSubtitle} {...(responsiveShowcase ? webDataSetProps({ homeShowcaseSubtitle: true }) : {})}>{subtitle}</Text>}
+      {subtitle && <Text style={styles.heroSubtitle} {...(responsiveGeometry ? webDataSetProps({ homeShowcaseSubtitle: true }) : {})}>{subtitle}</Text>}
     </View>
   )
   const renderActions = () => (
@@ -283,8 +294,7 @@ export function HomeInspirationSection({
           style={[styles.sectionFrame, isWeekendShowcase && styles.showcaseSectionFrame]}
           {...frameProps}
         >
-          {responsiveShowcase && renderHeader()}
-          {responsiveRail && <View {...webDataSetProps({ homeRailDesktopOnly: true })}>{renderHeader()}</View>}
+          {responsiveGeometry && renderHeader()}
           <LoadingSkeleton
             styles={styles}
             isMobile={isMobile}
@@ -294,8 +304,7 @@ export function HomeInspirationSection({
             responsiveShowcase={responsiveShowcase}
             responsiveRail={responsiveRail}
           />
-          {responsiveShowcase && renderActions()}
-          {responsiveRail && <View {...webDataSetProps({ homeRailDesktopOnly: true })}>{renderActions()}</View>}
+          {responsiveGeometry && renderActions()}
         </View>
       </View>
     )
@@ -365,7 +374,7 @@ export function HomeInspirationSection({
             viewportWidth={viewportWidth}
             cardWidth={railCardWidth}
             nameCardActions={isSearchEmptySurface}
-            reserveMetadata={responsiveRail && viewportWidth >= 768}
+            reserveMetadata={responsiveRail}
           />
         ) : (
           <ShowcaseGrid
@@ -421,8 +430,8 @@ function LoadingSkeleton({
 }) {
   return (
     <>
-      {!responsiveShowcase && (
-        <View style={[styles.showcaseHeader]} {...(responsiveRail ? webDataSetProps({ homeRailMobileOnly: true }) : {})}>
+      {!responsiveShowcase && !responsiveRail && (
+        <View style={styles.showcaseHeader}>
           <View style={styles.titleContainer}>
             <SkeletonLoader
               width={isMobile ? 80 : 110}
@@ -480,12 +489,7 @@ function RailSkeleton({ styles, isMobile, responsiveWeb }: { styles: Styles; isM
       <View style={styles.bentoGrid} {...webDataSetProps({ homeRailSkeleton: true })}>
         {[0, 1, 2, 3].map((slot) => (
           <View key={slot}>
-            <View {...webDataSetProps({ homeRailMobileOnly: true })}>
-              <SkeletonLoader width="100%" height={340} borderRadius={12} />
-            </View>
-            <View {...webDataSetProps({ homeRailDesktopOnly: true })}>
-              <TravelListItemSkeleton testID="home-rail-skeleton-card" reserveMetadata />
-            </View>
+            <TravelListItemSkeleton testID="home-rail-skeleton-card" reserveMetadata />
           </View>
         ))}
       </View>
@@ -642,7 +646,7 @@ function Rail({
     if (!isMobile || railWidth <= 0) return cardWidth
     // 44 = зазор между карточками (12) + видимый край следующей (32): столько
     // нужно, чтобы рельса читалась как рельса, а не как одна кривая карточка.
-    return Math.max(RAIL_CARD_MIN_WIDTH, Math.min(RAIL_CARD_MAX_WIDTH, railWidth - RAIL_PEEK_WIDTH))
+    return mobileRailCardWidth(railWidth)
   }, [cardWidth, isMobile, railWidth])
 
   return (

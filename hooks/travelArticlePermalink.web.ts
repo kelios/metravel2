@@ -1,12 +1,14 @@
 import { resolveSectionScrollOffset } from '@/utils/sectionScrollOffset'
 import { performSectionElementScroll } from '@/utils/webSectionScrollAdapter'
 
+type ParkedSample = { owner: HTMLElement; section: HTMLElement; scroller: HTMLElement | null; top: number; goal: number; sectionTop: number; maxTop: number | null }
+
 type FollowRequest = {
   key: string
   href: string
   focus: boolean
   layoutOnly?: boolean
-  parked?: () => { scroller: HTMLElement | null; top: number; goal: number } | null
+  parked?: () => (ParkedSample & { observed?: ParkedSample }) | null
   takeOver?: () => boolean
   startedAt: number
   signal: AbortSignal
@@ -35,6 +37,7 @@ export function followArticlePermalink(request: FollowRequest): () => void {
   let previousScroller: HTMLElement | null = null
   let previousGoal: number | null = null
   let previousTop: number | null = null
+  let observedBeforeHandoff: ParkedSample | undefined
   const attempt = () => {
     if (signal.aborted || Date.now() >= deadline || window.location.href !== href) return stop()
     // Do not sample or overwrite the eager baseline before the original
@@ -46,8 +49,10 @@ export function followArticlePermalink(request: FollowRequest): () => void {
       previousScroller = baseline?.scroller ?? null
       previousGoal = baseline?.goal ?? null
       previousTop = baseline?.top ?? null
+      observedBeforeHandoff = baseline?.observed
     }
     const article = readScrollNode()
+    if (layoutOnly && typeof article?.querySelector !== 'function') return
     const section = layoutOnly ? article?.querySelector<HTMLElement>(`[data-section-key="${key}"]`) : document.getElementById(key)
     if (!article || !section || !article.contains(section) || (!layoutOnly && section.getAttribute('tabindex') !== '-1')) return
     // Once focus has been handed off, a later focus movement means the reader
@@ -95,8 +100,23 @@ export function followArticlePermalink(request: FollowRequest): () => void {
     // browser necessarily clamped it. That is layout, not silent reader input.
     const rangeClamped = layoutOnly && previousScroller === scroller && previousTop !== null && maxTop !== null &&
       previousTop > maxTop + epsilon && Math.abs(currentTop - maxTop) <= epsilon
+    // The browser may shift the owner by a small, precisely measured range
+    // contraction while preserving the target's viewport coordinate. That is
+    // scroll anchoring, not a silent reader scroll. Require the unchanged
+    // post-eager observation plus all three correlated measurements; an
+    // explicit reader input or a different geometry still yields immediately.
+    const observed = observedBeforeHandoff
+    const anchoredAtHandoff = handingOff && layoutOnly && scroller !== null && observed?.scroller === scroller &&
+      observed.owner === article && observed.section === section && previousTop !== null &&
+      Math.abs(observed.top - previousTop) <= epsilon && observed.maxTop !== null && maxTop !== null &&
+      // The reproduced contraction is 14px; keep this exception strictly small.
+      // A perfectly coincident small silent scroll is observationally ambiguous.
+      observed.maxTop - maxTop > epsilon && observed.maxTop - maxTop <= 16 &&
+      Math.abs((currentTop - observed.top) - (maxTop - observed.maxTop)) <= epsilon &&
+      Math.abs(bounds.top - observed.sectionTop) <= epsilon
+    observedBeforeHandoff = undefined
     if ((!focus || focusedSection) && previouslyParked && previousTop !== null && !aligned &&
-      Math.abs(currentTop - previousTop) > epsilon && !rangeClamped) return stop()
+      Math.abs(currentTop - previousTop) > epsilon && !rangeClamped && !anchoredAtHandoff) return stop()
     previousScroller = scroller
     previousGoal = nextTop
     // A prior smooth/anchored park may not have landed. The same goal is still

@@ -16,6 +16,7 @@ import { hapticImpact } from '@/utils/haptics'
 import { fetchMyTravels, unwrapMyTravelsPayload } from '@/api/travelUserQueries'
 import { queryKeys } from '@/api/queryKeys'
 import { useProgressiveLoad, type ProgressiveLoadConfig } from '@/hooks/useProgressiveLoading'
+import { observeHomeRailScroll } from './homeRailScroll'
 import { useHomeViewport } from './useHomeViewport'
 import { HOME_WEB_SCROLL_DOCK_CLIP, homeWebScrollEndPadding } from './homeScrollDockClip'
 import { buildCanonicalUrl } from '@/utils/seo'
@@ -65,6 +66,7 @@ type DeferredSectionProps = {
   priority?: ProgressiveLoadConfig['priority']
   rootMargin?: string
   forceLoad?: boolean
+  routeSlot?: 'weekends' | 'feed'
   preserveSsrGeometry?: 'quest' | 'weekend'
 }
 
@@ -96,6 +98,7 @@ function DeferredSection({
   priority = 'immediate',
   rootMargin = '600px 0px',
   forceLoad = false,
+  routeSlot,
   preserveSsrGeometry,
 }: DeferredSectionProps) {
   // These sections are already present in SSR. Attaching the observer ref
@@ -141,9 +144,10 @@ function DeferredSection({
 
   return (
     <View
+      {...(IS_WEB && routeSlot ? webDataSetProps({ homeRouteSlot: routeSlot }) : {})}
       ref={preserve ? measureSsr : eagerWeb ? undefined : setElementRef}
       style={{ marginTop: marginTop as DimensionValue,
-        ...(Platform.OS === 'web' && minHeight ? { minHeight: minHeight as DimensionValue } : {}) }}
+        ...(IS_WEB && { minHeight: routeSlot ? 'var(--home-route-reserve, 0px)' as DimensionValue : minHeight as DimensionValue }) }}
     >
       {wrapped}
     </View>
@@ -249,12 +253,16 @@ function Home() {
   // The FAQ reserve uses this CSS variable as its slot marker, including web without SSR.
   const sectionGap = (name: 'hero' | 'weekends' | 'sections' | 'faq' | 'finalCta') =>
     responsiveHome || (IS_WEB && name === 'faq') ? `var(--home-gap-${name === 'finalCta' ? 'final' : name})` : gap[name]
-  const sectionHeight = (name: 'weekends' | 'feed', phone: number, desktop: number) =>
-    responsiveHome ? `var(--home-height-${name})` : isMobile ? phone : desktop
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null)
+  useEffect(() => {
+    const root = scrollRef.current
+    return IS_WEB && root instanceof HTMLElement ? observeHomeRailScroll(root) : undefined
+  }, [])
 
   // Маркер скролла есть и без SSR: нижние секции монтируются только после прокрутки этого узла.
   return (
     <ScrollView
+      ref={scrollRef}
       {...(IS_WEB ? webDataSetProps({ homeRuntimeLayout: true }) : {})}
       style={[styles.container, WEB_SCROLL_STYLE]}
       contentContainerStyle={[styles.contentContainer, responsiveHome && { paddingBottom: 'var(--home-scroll-end)' as DimensionValue }]}
@@ -313,7 +321,7 @@ function Home() {
         <HomeQuestsPromoSection enabled={isFocused} />
       </DeferredSection>
 
-      <DeferredSection marginTop={sectionGap('weekends')} minHeight={sectionHeight('weekends', 520, 560)} container={{}} fallback={<SectionSkeleton />} preserveSsrGeometry={responsiveHome ? 'weekend' : undefined}>
+      <DeferredSection marginTop={sectionGap('weekends')} routeSlot="weekends" container={{}} fallback={<SectionSkeleton />} preserveSsrGeometry={responsiveHome ? 'weekend' : undefined}>
         <HomeWeekendRoutesSection enabled={isFocused} />
       </DeferredSection>
 
@@ -325,7 +333,7 @@ function Home() {
           ничем не отличался от `normal`. */}
       <DeferredSection
         marginTop={sectionGap('weekends')}
-        minHeight={sectionHeight('feed', 500, 540)}
+        routeSlot="feed"
         container={{}}
         fallback={<SectionSkeleton />}
         priority="normal"
@@ -341,7 +349,7 @@ function Home() {
 
       <DeferredSection
         marginTop={sectionGap('weekends')}
-        minHeight={sectionHeight('feed', 500, 540)}
+        routeSlot="feed"
         container={{}}
         fallback={<SectionSkeleton />}
         priority="low"

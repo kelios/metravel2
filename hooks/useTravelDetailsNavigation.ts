@@ -359,7 +359,23 @@ export function useTravelDetailsNavigation({
     const ctrl = new AbortController()
     const startedAt = Date.now()
     const generation = permalinkGen.current
-    let parked: { scroller: HTMLElement | null; top: number; goal: number } | null = null
+    type ParkedSample = { owner: HTMLElement; section: HTMLElement; scroller: HTMLElement | null; top: number; goal: number; sectionTop: number; maxTop: number | null }
+    let parked: (ParkedSample & { observed?: ParkedSample }) | null = null
+    const sampleParked = (): ParkedSample | null => {
+      const owner = readScrollNode()
+      // A lazy native/web ref can expose geometry before its DOM query API.
+      // This observation is optional; the ordinary section-open retries remain.
+      if (!owner || typeof owner.querySelector !== 'function') return null
+      const section = owner.querySelector<HTMLElement>(`[data-section-key="${forceOpenKey}"]`)
+      const box = section?.getBoundingClientRect()
+      const scroller = owner ? findScrollableContainer(owner) : null
+      const offset = (scroller?.getBoundingClientRect().top ?? 0) + resolveSectionScrollOffset(scroller)
+      if (!section || !box || box.width <= 0 || box.height <= 0) return null
+      const top = scroller?.scrollTop ?? window.scrollY
+      const goal = Math.max(0, top + box.top - offset)
+      const maxTop = scroller ? Math.max(0, scroller.scrollHeight - scroller.clientHeight) : null
+      return { owner, section, scroller, top, goal: maxTop === null ? goal : Math.min(goal, maxTop), sectionTop: box.top, maxTop }
+    }
 
     const cancel = () => {
       timeouts.forEach((t) => clearTimeout(t))
@@ -383,22 +399,25 @@ export function useTravelDetailsNavigation({
         // of the goal while the browser is still animating.
         if (followLayout && delay === 750) scrollTo(forceOpenKey, undefined, 'instant')
         else scrollTo(forceOpenKey)
-        if (followLayout && delay === 750) {
-          const owner = readScrollNode()
-          const box = owner?.querySelector?.(`[data-section-key="${forceOpenKey}"]`)?.getBoundingClientRect()
-          const scroller = owner ? findScrollableContainer(owner) : null
-          const offset = (scroller?.getBoundingClientRect().top ?? 0) + resolveSectionScrollOffset(scroller)
-          if (box && box.width > 0 && box.height > 0) {
-            const top = scroller?.scrollTop ?? window.scrollY
-            const goal = Math.max(0, top + box.top - offset)
-            parked = { scroller, top, goal: scroller ? Math.min(goal, Math.max(0, scroller.scrollHeight - scroller.clientHeight)) : goal }
-          }
-        }
+        if (followLayout && delay === 750) parked = sampleParked()
         if (delay === 750 && !followLayout) cancel()
       }, delay))
     }
     listenForSectionNavigation(ctrl.signal, onReaderInput, cancel)
     if (followLayout) {
+      // A late browser-anchored range shrink can move scrollTop without moving
+      // the section in the viewport. Retain the actual final eager park and
+      // a read-only observation before handoff; do not overwrite the baseline
+      // if the reader has already moved. The deferred follower still owns all
+      // subsequent corrections and the original deadline.
+      timeouts.push(setTimeout(() => {
+        if (ctrl.signal.aborted || window.location.href !== href || generation !== permalinkGen.current || !parked) return
+        const observed = sampleParked()
+        if (observed && observed.owner === parked.owner && observed.section === parked.section &&
+          observed.scroller === parked.scroller && Math.abs(observed.top - parked.top) <= 2) {
+          parked.observed = observed
+        }
+      }, 1000))
       timeouts.push(setTimeout(cancel, 6100))
       // Reuse the already deferred permalink geometry tracker for late sections.
       // Initial retries above retain lazy mounting; the tracker only follows late drift.

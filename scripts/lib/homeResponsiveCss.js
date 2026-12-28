@@ -3,6 +3,7 @@
 const { buildHomeBookGeometryCSS } = require('../../components/home/homeBookGeometryCss')
 const { homeWebScrollEndPadding } = require('../../components/home/homeScrollDockClip')
 const { HOME_BOOK_GEOMETRY } = require('../../components/home/homeBookGeometry')
+const { CARD_GEOMETRY: card } = require('../../components/listTravel/travelCatalogGeometry')
 const { HOME_RAIL_DESKTOP_CARD_WIDTH } = require('../../components/home/homeRailGeometry')
 const { QUEST_TILE_MEDIA_SIZE, QUEST_TILE_MEDIA_SIZE_COMPACT } = require('../../components/quests/questCoverTileGeometry')
 
@@ -37,8 +38,13 @@ const showcaseBadge = `${runtime} [data-home-showcase-badge]`;
 const showcaseSubtitle = `${runtime} [data-home-showcase-subtitle]`;
 const railSkeleton = '[data-home-runtime-layout] [data-home-rail-skeleton]';
 const railFrame = `${runtime} [data-home-rail-frame]`;
-const railDesktopOnly = `${runtime} [data-home-rail-desktop-only]`;
-const railMobileOnly = `${runtime} [data-home-rail-mobile-only]`;
+// The cover is square (its border and the card's cancel). Match the shared
+// reserved metadata stack and the content's top border in travelListItemStyles.
+const cardBody = card.contentPaddingTop + card.contentPaddingBottom + 1 +
+  card.titleLines * card.titleLineHeight + card.metaLineHeight + 2 * card.contentGap +
+  Math.max(card.metaMinHeight, card.metaLineHeight + card.metaPaddingTop + card.metaBadgePaddingTop);
+const pendingWeekend = '[data-home-route-slot="weekends"]:has([data-home-deferred-skeleton])';
+const pendingFeed = '[data-home-route-slot="feed"]:has([data-home-deferred-skeleton])';
 
 
 // #3591: в сетке популярных маршрутов рамку фото задаёт ширина и инлайн aspectRatio 3:2
@@ -46,7 +52,7 @@ const railMobileOnly = `${runtime} [data-home-rail-mobile-only]`;
 // получает многоточие. Правка живёт здесь, а не в JS-чанке главной: тот упирается в eager-бюджет.
 function buildHomeResponsiveCss() {
   return `
-[data-home-runtime-layout]{--home-gap-hero:28px;--home-gap-weekends:36px;--home-gap-sections:40px;--home-gap-faq:48px;--home-gap-final:24px;--home-height-weekends:520px;--home-height-feed:500px;--home-height-faq:748px;--home-height-games:610px;--home-scroll-end:${homeWebScrollEndPadding(96)}}
+[data-home-runtime-layout]{--home-gap-hero:28px;--home-gap-weekends:36px;--home-gap-sections:40px;--home-gap-faq:48px;--home-gap-final:24px;--home-height-faq:748px;--home-height-games:610px;--home-scroll-end:${homeWebScrollEndPadding(96)}}
 ${faqSlot}{min-height:var(--home-height-faq)!important}
 ${faqPendingSlot}>*{display:none!important}
 ${faqPendingSlot}::before{content:"";display:block;width:calc(100% - 32px);max-width:680px;min-height:var(--home-height-faq);margin:0 auto;background:linear-gradient(var(--color-surfaceMuted) 0 0) center 48px/48% 28px no-repeat,repeating-linear-gradient(to bottom,var(--color-surfaceMuted) 0 64px,transparent 64px 80px) center 128px/100% calc(100% - 184px) no-repeat}
@@ -101,6 +107,24 @@ ${hero} [data-home-popular-see-all]{display:flex!important;min-height:44px!impor
 }
 
 
+/* #5480: only the generic fallback needs an estimate. Use the same column
+   thresholds as homeShowcaseGrid. At 1280 the two rows, departure controls,
+   heading, action and games measure 1762px, the single-row feeds 809px.
+   Short results, empty games and retries take their own height immediately. */
+${pendingWeekend}{--home-cell:calc(100vw - 66px);--home-route-reserve:calc(416px + 3 * (var(--home-cell) + ${cardBody}px) + var(--home-gap-weekends) + var(--home-height-games))}
+${pendingFeed}{--home-route-reserve:calc(304px + clamp(240px,100vw - 118px,320px) + ${cardBody}px)}
+@media(max-width:359.98px){${pendingWeekend}{--home-cell:calc(100vw - 50px)}}
+@media(min-width:600px){
+${pendingWeekend}{--home-cell:calc((100vw - 82px)/2);--home-route-reserve:calc(var(--home-frame,408px) + 2 * (var(--home-cell) + ${cardBody}px) + var(--home-gap-weekends) + var(--home-height-games))}
+}
+@media(min-width:768px){
+${pendingWeekend}{--home-cell:calc((100vw - 146px)/2);--home-frame:498px}
+${pendingFeed}{--home-route-reserve:${386 + HOME_RAIL_DESKTOP_CARD_WIDTH + cardBody}px}
+}
+@media(min-width:1024px){
+${pendingWeekend}{--home-cell:calc((min(1136px,100vw - 146px) - 32px)/3);--home-frame:514px}
+${pendingFeed}{--home-route-reserve:${402 + HOME_RAIL_DESKTOP_CARD_WIDTH + cardBody}px}
+}
 /* Only an actual measured SSR slot during its selective-hydration fallback. */
 ${runtime} [style*="--home-ssr-measured-height"]:has([data-home-ssr-fallback]){min-height:var(--home-ssr-measured-height)!important}
 /* ResponsiveContainer tokens and HomeInspirationSection styles before hydration. */
@@ -118,10 +142,18 @@ ${showcaseFrame} [data-home-inspiration-cta]{width:100%!important;max-width:320p
 }
 ${showcase}{display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;justify-content:center!important;align-items:stretch!important;gap:12px!important}
 ${showcase}>*{flex:0 0 100%!important}
-${railDesktopOnly}{display:none!important}
-${railSkeleton}{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:12px!important}
+${railSkeleton}{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;gap:16px!important;padding:4px 2px!important;overflow:hidden!important}
+${railSkeleton}>*{flex:0 0 ${HOME_RAIL_DESKTOP_CARD_WIDTH}px!important;min-width:0!important}
 @media(max-width:599.98px){${showcase}>*:nth-child(n+4){display:none!important}}
-@media(max-width:767.98px){${railSkeleton}>*:nth-child(n+3){display:none!important}${railSkeleton}>*>*,${railSkeleton} [data-home-rail-mobile-only]>*{height:260px!important}}
+@media(max-width:767.98px){
+[data-home-route-slot] [data-home-deferred-skeleton]>div>:last-child{flex-direction:row!important;flex-wrap:nowrap!important}
+${railFrame}{padding-inline:20px!important;padding-block:28px 24px!important}
+${railFrame} [data-home-inspiration-heading]{padding-block:8px 16px!important;gap:8px!important;margin-bottom:20px!important}
+${railFrame} [data-home-inspiration-title]>*{font-size:28px!important;line-height:34px!important;letter-spacing:-.7px!important}
+${railFrame} [data-home-inspiration-actions]{margin-top:14px!important}
+${railSkeleton}{gap:12px!important;padding-inline:0!important}
+${railSkeleton}>*{flex-basis:clamp(240px,100% - 44px,320px)!important}
+}
 @media(min-width:600px) and (max-width:1023.98px){
 ${showcase}{gap:16px!important}
 ${showcase}>*{flex-basis:calc((100% - 16px)/2)!important}
@@ -136,10 +168,6 @@ ${inspirationTitle}>*{font-size:40px!important;line-height:48px!important;letter
 ${inspirationActions}{margin-top:20px!important}
 ${inspirationCta}{width:auto!important;max-width:none!important;padding-inline:28px!important;padding-block:16px!important}
 ${railFrame}{padding-inline:40px!important;padding-block:44px 36px!important}
-${railDesktopOnly}{display:contents!important}
-${railMobileOnly}{display:none!important}
-${railSkeleton}{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;gap:16px!important;padding:4px 2px!important;overflow:hidden!important}
-${railSkeleton}>*{flex:0 0 ${HOME_RAIL_DESKTOP_CARD_WIDTH}px!important;min-width:0!important}
 }
 @media(min-width:1024px){
 ${deferredContainer},${deferredSkeleton}{padding-inline:40px!important;padding-block:32px!important}
@@ -179,7 +207,7 @@ ${gamesRail}>*>a+*{position:absolute!important;right:4px;top:18px}
 [data-home-quest-scenario]{gap:12px!important;margin-top:16px!important;padding:12px 14px!important}
 @media(max-width:479.98px){[data-home-quest-promo] [data-quest-card-media]{width:${QUEST_TILE_MEDIA_SIZE_COMPACT}px!important;height:${QUEST_TILE_MEDIA_SIZE_COMPACT}px!important}}
 @media(max-width:374px){${hero} [data-home-book-title]{font-size:28px!important;line-height:34px!important}}
-@media(min-width:768px){[data-home-runtime-layout]{--home-gap-hero:48px;--home-gap-weekends:64px;--home-gap-sections:72px;--home-gap-faq:80px;--home-gap-final:40px;--home-height-weekends:560px;--home-height-feed:540px;--home-scroll-end:${homeWebScrollEndPadding(120)}}
+@media(min-width:768px){[data-home-runtime-layout]{--home-gap-hero:48px;--home-gap-weekends:64px;--home-gap-sections:72px;--home-gap-faq:80px;--home-gap-final:40px;--home-scroll-end:${homeWebScrollEndPadding(120)}}
 ${gamesRail}{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:16px!important}
 [data-home-quest-promo]{padding:24px 0!important}
 [data-home-quest-container]{padding:32px 48px!important}

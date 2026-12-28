@@ -569,6 +569,73 @@ describe('travel startup reset yields to the current reader', () => {
     expect(section.getBoundingClientRect().top).toBe(72)
   })
 
+  it.each(['anchored', 'silent-reader', 'reader-before-observation', 'explicit-reader', 'large-correlated-reader', 'replaced-owner', 'replaced-section'] as const)(
+    'distinguishes a browser-anchored post-eager contraction from %s movement before comments handoff', async kind => {
+      revealOwner()
+      // The owner-identity case replaces the actual article node but keeps
+      // its outer scrolling container, section and every numeric measurement.
+      let article = owner
+      if (kind === 'replaced-owner') {
+        article = document.createElement('div')
+        owner.append(article)
+        const existing = mockScrollNavigation()
+        mockScrollNavigation.mockReturnValue({ ...existing, scrollRef: { current: { ...existing.scrollRef.current, getScrollableNode: () => article } } })
+      }
+      mount(); tick(100)
+      Object.defineProperty(owner, 'scrollHeight', { configurable: true, value: 4000 })
+      let position = 2000
+      let section = appendMeasuredPermalink('comments')
+      if (article !== owner) article.append(section)
+      section.dataset.sectionKey = 'comments'
+      const measure = () => ({ top: position - owner.scrollTop, bottom: position - owner.scrollTop + 200, width: 390, height: 200 }) as DOMRect
+      section.getBoundingClientRect = measure
+      sectionScrollTo.mockImplementation(() => { owner.scrollTop = position - 72 })
+      act(() => { latest.openSection('comments') })
+      await resolvePermalinkModule(); tick(800)
+      expect(owner.scrollTop).toBe(1928)
+      // Deferred upstream shrink already left the heading high; the owner is
+      // parked at its old target. This reproduces the observed V17 sequence.
+      position -= 523
+      Object.defineProperty(owner, 'scrollHeight', { configurable: true, value: 3872 })
+      if (kind === 'reader-before-observation') owner.scrollTop -= 80
+      tick(250)
+      const before = owner.scrollTop
+      const viewportTop = section.getBoundingClientRect().top
+      if (kind === 'explicit-reader') child.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Tab' }))
+      const contraction = kind === 'large-correlated-reader' ? 100 : 14
+      if (kind === 'replaced-owner') {
+        const replacement = document.createElement('div')
+        owner.append(replacement)
+        replacement.append(section)
+        article.remove()
+        article = replacement
+      }
+      if (kind === 'replaced-section') {
+        const replacement = document.createElement('div')
+        replacement.dataset.sectionKey = 'comments'
+        replacement.id = 'comments'
+        replacement.getBoundingClientRect = measure
+        section.replaceWith(replacement)
+        section = replacement
+      }
+      if (kind !== 'silent-reader') {
+        position -= contraction
+        Object.defineProperty(owner, 'scrollHeight', { configurable: true, value: 3872 - contraction })
+      }
+      owner.scrollTop -= contraction
+      if (kind !== 'silent-reader') expect(section.getBoundingClientRect().top).toBe(viewportTop)
+      tick(400)
+      expect(owner.scrollTop).toBe(kind === 'anchored' ? position - 72 : before - contraction)
+      if (kind === 'anchored') expect(section.getBoundingClientRect().top).toBe(72)
+      // Neither a later silent scroll nor deferred growth may be overwritten.
+      owner.scrollTop = 500
+      tick(800)
+      position += 500
+      tick(4000)
+      expect(owner.scrollTop).toBe(500)
+    },
+  )
+
   it('recognises a forced range shrink as layout instead of losing the parked comments target', async () => {
     revealOwner(); mount(); tick(100)
     let position = 1950
