@@ -1,5 +1,5 @@
-import { lazy, Suspense, useState } from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { lazy, Suspense, useRef, useState } from 'react';
+import { Platform, StyleSheet, Text, TextInput, View, type ViewInstance } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import Button from '@/components/ui/Button';
 import ButtonGroup from '@/components/ui/ButtonGroup';
@@ -15,13 +15,14 @@ const labels = () => ({
     title: t('sharedStatic:history.filter.title'), scope: t('sharedStatic:history.filter.scope'), search: t('sharedStatic:history.filter.search'),
     dateFrom: t('sharedStatic:history.filter.dateFrom'), dateTo: t('sharedStatic:history.filter.dateTo'),
     calendarFrom: t('sharedStatic:history.filter.calendarFrom'), calendarTo: t('sharedStatic:history.filter.calendarTo'),
-    invalid: t('sharedStatic:history.filter.invalid'), reset: t('sharedStatic:history.filter.reset'), apply: t('sharedStatic:history.filter.apply'),
+    invalid: t('sharedStatic:history.filter.invalid'), reset: t('sharedStatic:history.filter.reset'), resetAll: t('sharedStatic:history.filter.resetAll'), apply: t('sharedStatic:history.filter.apply'),
 });
 
 export default function HistoryFilters({ draft, applied, compact, expanded, onToggle, onDraft, onApply, onReset }: { draft: HistoryFilter; applied: HistoryFilter | null; compact: boolean; expanded: boolean; onToggle: () => void; onDraft: (filter: HistoryFilter) => void; onApply: (filter: HistoryFilter) => void; onReset: () => void }) {
     const colors = useThemedColors();
     const text = labels();
     const [calendar, setCalendar] = useState<'dateFrom' | 'dateTo' | null>(null);
+    const toggleRef = useRef<ViewInstance>(null);
     const [invalid, setInvalid] = useState(false);
     const activeCount = applied ? Number(Boolean(applied.search.trim())) + Number(Boolean(applied.dateFrom)) + Number(Boolean(applied.dateTo)) : 0;
     const toggleLabel = activeCount ? `${text.title} (${activeCount})` : text.title;
@@ -37,11 +38,20 @@ export default function HistoryFilters({ draft, applied, compact, expanded, onTo
     const inputStyle = [styles.input, { borderColor: colors.border, color: colors.text, backgroundColor: colors.surface }];
     return (
         <View style={styles.root}>
-            {compact && <Button label={toggleLabel} variant={activeCount ? 'soft' : 'outline'} size="sm"
-                expanded={expanded} testID="history-filter-toggle"
-                icon={<Feather name="filter" size={18} color={colors.text} />}
-                trailingIcon={<Feather name={expanded ? 'chevron-up' : 'chevron-down'} size={18} color={colors.text} />}
-                onPress={() => { onToggle(); setCalendar(null); }} />}
+            {compact && <ButtonGroup>
+                <Button ref={toggleRef} label={toggleLabel} variant={activeCount ? 'soft' : 'outline'} size="sm"
+                    expanded={expanded} testID="history-filter-toggle"
+                    trailingIcon={<Feather name={expanded ? 'chevron-up' : 'chevron-down'} size={18} color={colors.text} />}
+                    onPress={() => { onToggle(); setCalendar(null); }} />
+                {/* The open panel has its own reset. */}
+                {activeCount > 0 && !expanded && <Button iconOnly variant="ghost" size="sm" label={text.resetAll}
+                    icon={<Feather name="x" size={18} color={colors.text} />} testID="history-filter-reset"
+                    onPress={() => {
+                        reset();
+                        // The pressed button disappears; keep the keyboard position in the browser.
+                        if (Platform.OS === 'web') toggleRef.current?.focus();
+                    }} />}
+            </ButtonGroup>}
             {visible && <>
             <Text style={{ color: colors.textMuted }}>{text.scope}</Text>
             <TextInput accessibilityLabel={text.search} placeholder={text.search} placeholderTextColor={colors.textMuted}

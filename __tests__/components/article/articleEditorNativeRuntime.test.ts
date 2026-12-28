@@ -1,5 +1,6 @@
 import {normalizeAnchorId,isCanonicalAnchorId} from '@/utils/htmlUtils'
 import { buildArticleEditorNativeHtml } from '@/components/article/articleEditorNativeHtml'
+import { isStructuralBreak } from '@/components/article/articleEditorQuillStructure'
 
 const { JSDOM } = require('jsdom')
 
@@ -270,5 +271,104 @@ describe('Unicode anchor host/bridge contract (#5069)',()=>{
       expect(root.querySelectorAll('#Legacy_ID')).toHaveLength(1)
       expect(messages.filter(message=>message.type==='anchor-insert-error')).toHaveLength(5)
     }finally{dom.window.close()}
+  })
+})
+
+// #4835: one edit on a phone changes neither the lines nor the paragraphs of an article,
+// whether it arrived as the initial document or through `set-content`.
+describe('native line breaks', () => {
+  it.each([
+    ['<p>A &amp; B</p><p>C<br>D <span id="day-2">word</span></p>', '<p>A &amp; B</p><p>C<br>D <span id="day-2">word!</span></p>'],
+    ['<h2>Head</h2><br><p>text</p>', '<h2>Head</h2><p><br></p><p>text!</p>'],
+    ['<p>a<br><br>b</p>', '<p>a<br><br>b!</p>'],
+    ['<p>a <strong>b</strong><br>c</p>', '<p>a <strong>b</strong><br>c!</p>'],
+    ['<p>a</p>text<br><p>b</p>', '<p>a</p><p>text</p><p>b!</p>'],
+  ])('survive an edit: %s', (html, saved) => {
+    const { dom, messages, send } = fixture('default', undefined, html)
+    const edited = () => {
+      dom.window.quill.insertText(dom.window.quill.getLength() - 1, '!', 'user')
+      return messages.filter((message: { type?: string }) => message.type === 'content-change').at(-1).html
+    }
+    try {
+      expect(edited()).toBe(saved)
+      send('document', { type: 'set-content', html })
+      expect(edited()).toBe(saved)
+    } finally { dom.window.close() }
+  })
+
+  it('keeps a nested list out of the item above it', () => {
+    const { dom } = fixture('default', undefined, '<ul><li>q<br><ul><li>w</li></ul></li></ul>')
+    try {
+      expect(dom.window.quill.getText()).toMatch(/^q\nw\n/)
+    } finally { dom.window.close() }
+  })
+
+  it('keeps code lines apart', () => {
+    const { dom } = fixture('default', undefined, '<pre>l1<br>l2</pre>')
+    try {
+      expect(dom.window.quill.getText()).toMatch(/^l1\nl2\n/)
+    } finally { dom.window.close() }
+  })
+
+  it('classifies every break as the web editor does', () => {
+    const { dom } = fixture()
+    const html = '<p>a<br>b</p><br><p><br></p><p>\uFEFF<br> </p><pre>x<br>y</pre><ul><li>q<br><ul><li>w</li></ul></li></ul><div>z</div>tail<br><blockquote><p>k</p><br></blockquote><br>end<br>'
+    try {
+      const breaks = Array.from(new DOMParser().parseFromString(html, 'text/html').querySelectorAll('br'))
+      const native = breaks.map(node => dom.window.isStructuralBreak(node))
+      expect(native).toEqual(breaks.map(isStructuralBreak))
+      expect(native).toEqual([false, true, true, true, true, true, true, true, false, false])
+    } finally { dom.window.close() }
+  })
+})
+
+describe('the line Quill keeps after the last block', () => {
+  const VIDEO = '<iframe class="ql-video" frameborder="0" allowfullscreen="true" src="https://www.youtube.com/embed/x"></iframe>'
+  const endings = [
+    ['paragraph', '<p>end</p>'], ['heading', '<h2>end</h2>'], ['list', '<ul><li>end</li></ul>'],
+    ['quote', '<blockquote>end</blockquote>'], ['code', '<pre>end</pre>'], ['video', VIDEO],
+    ['table', '<table><tbody><tr><td>end</td></tr></tbody></table>'], ["author's blank line", '<h2>end</h2><p><br></p>'],
+  ]
+  const cases = endings.flatMap(([name, ending]) => [false, true].map(replaced => [name, replaced ? 'set-content' : 'initial document', ending, replaced] as const))
+
+  const open = (ending: string, replaced: boolean) => {
+    const html = `<p>start</p>${ending}`
+    const page = fixture('default', undefined, replaced ? '<h2>old</h2>' : html)
+    if (replaced) page.send('document', { type: 'set-content', html })
+    const saved = () => page.messages.filter(message => message.type === 'content-change').at(-1)?.html as string
+    return { ...page, saved }
+  }
+
+  it.each(cases)('%s, %s: an edit elsewhere saves no extra paragraph', (_name, _way, ending, replaced) => {
+    const { dom, saved } = open(ending, replaced)
+    try {
+      dom.window.quill.insertText(0, 'Z', 'user')
+      const blocks = new JSDOM(saved()).window.document.body.children
+      expect(blocks).toHaveLength(new JSDOM(`<p>start</p>${ending}`).window.document.body.children.length)
+      expect(blocks[0].textContent).toBe('Zstart')
+    } finally { dom.window.close() }
+  })
+
+  it.each([['paragraph', '<p>end</p>'], ['heading', '<h2>end</h2>']])('%s: clearing the whole article saves the same empty document', (_name, ending) => {
+    const { dom, saved } = open(ending, false)
+    try {
+      dom.window.quill.deleteText(0, dom.window.quill.getLength() - 1, 'user')
+      expect(saved()).toBe('<p><br></p>')
+    } finally { dom.window.close() }
+  })
+
+  it.each(cases)('%s, %s: a photo and an anchor added before any tap follow the text', (name, _way, ending, replaced) => {
+    for (const [selector, command] of [['img', { type: 'insert-image', url: 'https://example.com/a.jpg' }], ['#day-9', { type: 'insert-anchor', id: 'day-9' }]] as const) {
+      const { dom, saved, send } = open(ending, replaced)
+      try {
+        send('document', command)
+        const body = new JSDOM(saved()).window.document.body
+        const last = body.lastElementChild!
+        expect(last.nodeName).toBe('P')
+        expect(last.querySelector(selector)).not.toBeNull()
+        expect(body.querySelectorAll(selector)).toHaveLength(1)
+        expect(body.children).toHaveLength(name === 'paragraph' || name === "author's blank line" ? new JSDOM(`<p>start</p>${ending}`).window.document.body.children.length : 3)
+      } finally { dom.window.close() }
+    }
   })
 })

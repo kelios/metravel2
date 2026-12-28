@@ -31,7 +31,7 @@ import { omitTravelSortQueryParams } from '@/api/travelQueryShared'
 import { BELARUS_ID, SEARCH_DEBOUNCE } from './utils/listTravelConstants'
 import { useListTravelFilters } from './hooks/useListTravelFilters'
 import { useListTravelData } from './hooks/useListTravelData'
-import { useListTravelFilterOptions, useListTravelFacets } from './hooks/useListTravelFilterData'
+import { resolveFacetGate, useListTravelFilterOptions, useListTravelFacets } from './hooks/useListTravelFilterData'
 import { useListTravelDelete } from './hooks/useListTravelDelete'
 import { useListTravelExport } from './hooks/useListTravelExport'
 import { useListTravelInitialFilter } from './hooks/useListTravelInitialFilter'
@@ -403,7 +403,7 @@ function ListTravelBase({ catalogIntro, enabled = true, initialViewportWidth, pr
     const facetReady = useSecondarySearchReady(hashKey([userId, planningSession, debSearch, facetParams]), articleSettled);
     const extrasReady = useSecondarySearchReady(hashKey([userId, planningSession, debSearch]), articleSettled);
     const { facetCounts, facetCountsPending, facetCountsSettled } = useListTravelFacets({
-      enabled: shouldFetchFilterOptions && (!isSiteSearch || (!routePending && (!debSearch || facetReady))),
+      ...resolveFacetGate({ needed: shouldFetchFilterOptions, isSiteSearch, routePending, search: debSearch, articleReady: facetReady, tooShort: siteSearch.short }),
       search: debSearch,
       queryParams: facetParams,
     });

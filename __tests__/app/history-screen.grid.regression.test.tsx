@@ -179,9 +179,17 @@ describe('HistoryScreen grid regression', () => {
     await fireEvent.press(ui.getByRole('button', { name: 'Фильтры истории (3)' }));
     expect(ui.queryByLabelText('Название маршрута')).toBeNull();
     expect(ui.getByTestId('tab-travel-card-110')).toBeTruthy();
+    // A collapsed filter stays clearable; the open panel keeps its single reset.
+    expect(ui.queryByRole('button', { name: 'Сбросить' })).toBeNull();
+    expect(ui.getByRole('button', { name: 'Сбросить фильтры' })).toBeTruthy();
     await fireEvent.press(ui.getByRole('button', { name: 'Фильтры истории (3)' }));
     expect(ui.getByLabelText('Название маршрута').props.value).toBe('Łódź');
-    await fireEvent.press(ui.getByRole('button', { name: 'Сбросить' }));
+    expect(ui.getByRole('button', { name: 'Сбросить' })).toBeTruthy();
+    expect(ui.queryByRole('button', { name: 'Сбросить фильтры' })).toBeNull();
+    await fireEvent.press(ui.getByRole('button', { name: 'Фильтры истории (3)' }));
+    await fireEvent.press(ui.getByTestId('history-filter-reset'));
+    expect(ui.queryByTestId('history-filter-reset')).toBeNull();
+    expect(ui.getByRole('button', { name: 'Фильтры истории' })).toBeTruthy();
     expect(ui.getByTestId('tab-travel-card-1')).toBeTruthy();
     expect(ui.queryByTestId('tab-travel-card-110')).toBeNull();
   });

@@ -106,6 +106,7 @@ export const sharedStaticResources = {
   "history.filter.calendarTo": "Select end date",
   "history.filter.invalid": "Check the dates and search query.",
   "history.filter.reset": "Reset",
+  "history.filter.resetAll": "Reset filters",
   "history.filter.apply": "Apply",
   "history.filter.loading": "Loading history…",
   "history.filter.error": "Could not load history.",

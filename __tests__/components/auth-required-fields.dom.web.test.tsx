@@ -17,6 +17,7 @@ beforeAll(() => {
     useLocalSearchParams: () => ({}),
     useIsFocused: () => true,
   }))
+  jest.doMock('@/hooks/useKeyboardFieldReveal', () => jest.requireActual('@/hooks/useKeyboardFieldReveal.ts'))
   jest.doMock('@/context/AuthContext', () => ({
     useAuth: () => ({ isAuthenticated: false }),
   }))

@@ -106,6 +106,7 @@ export const sharedStaticResources = {
   "history.filter.calendarTo": "Вибрати кінцеву дату",
   "history.filter.invalid": "Перевірте дати та пошуковий запит.",
   "history.filter.reset": "Скинути",
+  "history.filter.resetAll": "Скинути фільтри",
   "history.filter.apply": "Застосувати",
   "history.filter.loading": "Завантаження історії…",
   "history.filter.error": "Не вдалося завантажити історію.",

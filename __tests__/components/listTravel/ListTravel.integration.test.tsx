@@ -8,6 +8,7 @@ import ListTravel from '@/components/listTravel/ListTravelBase';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Platform } from 'react-native';
 import { fetchAllFiltersOptimized } from '@/api/miscOptimized';
+import * as filterDataHooks from '@/components/listTravel/hooks/useListTravelFilterData';
 import * as travelListQueries from '@/api/travelListQueries';
 import * as siteSearchExtras from '@/api/siteSearchExtras';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -457,6 +458,8 @@ describe('ListTravel Integration Tests', () => {
     let complete!: () => void;
     fetchCatalog.mockImplementation(() => new Promise(resolve => { complete = () => resolve(cachedPage); }));
     const fetchFacets = jest.spyOn(travelListQueries, 'fetchTravelFacets').mockResolvedValue({ total: 1, facets: {} });
+    const facetHook = jest.spyOn(filterDataHooks, 'useListTravelFacets');
+    const catalogFacets = () => facetHook.mock.calls.filter(([props]) => !props.probeOnly).at(-1);
     const fetchQuest = jest.spyOn(siteSearchExtras, 'fetchSiteSearchQuestPreview').mockResolvedValue({
       cityName: '', citySegment: null, quests: [], total: 0,
     });
@@ -483,15 +486,55 @@ describe('ListTravel Integration Tests', () => {
       expect(fetchFacets).not.toHaveBeenCalled();
       expect(fetchQuest).not.toHaveBeenCalled();
       expect(fetchPlaces).not.toHaveBeenCalled();
+      // The counts are due after the article answer: the column must not show uncounted options meanwhile.
+      expect(catalogFacets()?.[0]).toMatchObject({ enabled: false, deferred: true });
       await act(async () => complete());
       await pump(50);
+      expect(catalogFacets()?.[0]).toMatchObject({ enabled: true, deferred: false });
       expect(fetchFacets).toHaveBeenCalledTimes(1);
       expect(fetchQuest).toHaveBeenCalledTimes(1);
       expect(fetchPlaces).toHaveBeenCalledTimes(1);
     } finally {
       if (view) await view.unmount();
       client.clear();
+      facetHook.mockRestore();
       fetchCatalog.mockRestore(); fetchFacets.mockRestore(); fetchQuest.mockRestore(); fetchPlaces.mockRestore();
+      jest.useRealTimers();
+    }
+  });
+
+  it('does not hold the filter column when the text becomes too short before the articles answer (#5448)', async () => {
+    (global as any).__mockPathname = '/search';
+    (global as any).__realCatalogDebounce = true;
+    const empty = { data: [], total: 0, relaxation: { stage: 'none' as const, strictCount: 0, removedFilterKeys: [] } };
+    let complete!: () => void;
+    const fetchCatalog = jest.spyOn(travelListQueries, 'fetchTravels').mockImplementation((_page, _perPage, text) => text
+      ? new Promise(resolve => { complete = () => resolve(empty); }) : Promise.resolve(empty));
+    const fetchFacets = jest.spyOn(travelListQueries, 'fetchTravelFacets').mockImplementation(() => new Promise(() => {}));
+    const facetHook = jest.spyOn(filterDataHooks, 'useListTravelFacets');
+    const catalogFacets = () => facetHook.mock.calls.filter(([props]) => !props.probeOnly).at(-1)?.[0];
+    mockUseListTravelData.mockImplementation(jest.requireActual('@/components/listTravel/hooks/useListTravelData').useListTravelData);
+    (global as any).__mockLocalSearchParams = { search: 'Минск' };
+    jest.useFakeTimers();
+    const pump = async (ms: number) => { await act(async () => { await jest.advanceTimersByTimeAsync(ms); }); };
+    let view: Awaited<ReturnType<typeof renderWithProviders>> | undefined;
+    try {
+      view = await renderWithProviders(<ListTravel />);
+      await pump(50);
+      expect(catalogFacets()).toMatchObject({ enabled: false, deferred: true });
+      await fireEvent.changeText(screen.getByPlaceholderText('Найти маршрут…'), 'Ми');
+      await pump(800);
+      await act(async () => complete());
+      await pump(50);
+      expect(screen.getByTestId('site-search-short-draft')).toBeTruthy();
+      expect(catalogFacets()).toMatchObject({ enabled: false, deferred: false });
+      await fireEvent.changeText(screen.getByPlaceholderText('Найти маршрут…'), 'Минск');
+      await pump(800);
+      expect(catalogFacets()).toMatchObject({ enabled: true, deferred: false });
+    } finally {
+      if (view) await view.unmount();
+      facetHook.mockRestore(); fetchCatalog.mockRestore(); fetchFacets.mockRestore();
+      (global as any).__realCatalogDebounce = false;
       jest.useRealTimers();
     }
   });

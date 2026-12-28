@@ -16,7 +16,7 @@ import {
   serializeQuillContent,
   setGeneratedImageAlt,
 } from './articleEditorQuillHelpers'
-import { ensureArticleQuillFormats, preserveArticleStructure } from './articleEditorQuillStructure'
+import { ensureArticleQuillFormats, isStructuralBreak, preserveArticleStructure, SOFT_BREAK_CLASS } from './articleEditorQuillStructure'
 
 export { serializeQuillContent } from './articleEditorQuillHelpers'
 
@@ -478,15 +478,6 @@ const installAnchorClipboard = (quill: any, clipboard: any, Delta: any) => {
 }
 
 
-
-const isEmptyBlockBreak = (node: HTMLElement) => {
-  const parent = node.parentElement
-  return !node.classList.contains('ql-softbreak') && parent &&
-    /^(P|DIV|H[1-6]|LI|BLOCKQUOTE|PRE)$/.test(parent.tagName) &&
-    Array.from(parent.childNodes).every(child => child === node ||
-      (child.nodeType === Node.TEXT_NODE && !child.textContent?.trim()))
-}
-
 const QUILL_PICKER_ACCESSIBLE_NAMES: Record<string, string> = {
   'ql-font': 'Font',
   'ql-size': 'Text size',
@@ -641,7 +632,7 @@ const QuillEditorWeb = forwardRef(function QuillEditorWeb(props: Props, ref: any
           throw new Error('Article structure clipboard unavailable')
         }
         installAnchorClipboard(quill, clipboard, Delta)
-        clipboard.addMatcher('BR', (node: HTMLElement, delta: any) => isEmptyBlockBreak(node)
+        clipboard.addMatcher('BR', (node: HTMLElement, delta: any) => !node.classList.contains(SOFT_BREAK_CLASS) && isStructuralBreak(node)
           ? delta
           : new Delta().insert({ softbreak: true }))
 
