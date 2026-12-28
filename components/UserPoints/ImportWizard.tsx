@@ -1,15 +1,20 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { userPointDetailsStore } from './userPointDetailsStore';
 import { Platform, View, Text, StyleSheet, ScrollView, ActivityIndicator } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import * as DocumentPicker from 'expo-document-picker';
-import { userPointsApi } from '@/api/userPoints';
+import { scopedUserPointImport } from '@/api/userPointImportScoped';
+import { canConfirmScopedImport, InvalidScopedImportReceipt, type ScopedImportPointsResult, type ScopedImportPreviewResult } from '@/api/pointImportCodec';
+import { isExpectedOwnerMismatch } from '@/api/expectedOwnerRequest';
+import { useSavedPointsOwnerScope } from '@/hooks/useSavedPointsCollection';
+import { getAuthSessionGeneration } from '@/stores/authStore';
+import { getAuthTransitionRevision, subscribeAuthTransition } from '@/utils/authTransition';
+import { getSessionWriteMark, subscribeSessionWriteMark } from '@/utils/authTokenStore';
+import type { SettingsOwnerScope } from '@/utils/settingsOwnerScope';
+import { importReport, issueLine, saveImportReport } from './pointImportReport';
+import { formatInteger } from '@/i18n/format';
 import { queryKeys } from '@/api/queryKeys';
-import type {
-  ImportPointsResult,
-  ImportPreviewResult,
-  ImportPreviewPoint,
-} from '@/types/userPoints';
+import type { ImportPreviewPoint } from '@/types/userPoints';
 import { DESIGN_TOKENS } from '@/constants/designSystem';
 import { useThemedColors } from '@/hooks/useTheme';
 import { useQueryOwner } from '@/hooks/useQueryOwner';
@@ -19,6 +24,8 @@ import { translate as i18nT, translatePlural, type TranslationKey } from '@/i18n
 
 
 type ImportStep = 'intro' | 'preview' | 'progress' | 'complete';
+// The wizard's existing user intent is merge, not a server-selected policy.
+const REQUESTED_IMPORT_POLICY = 'merge';
 
 const PREVIEW_STATUS_LABEL_KEYS: Record<string, TranslationKey> = {
   visited: 'map:components.UserPoints.ImportWizard.posescheno_95b24d76',
@@ -28,112 +35,71 @@ const PREVIEW_STATUS_LABEL_KEYS: Record<string, TranslationKey> = {
   archived: 'map:components.UserPoints.ImportWizard.arhiv_e18e1d5c',
 };
 
-export const ImportWizard: React.FC<{ onComplete: () => void; onCancel: () => void }> = ({ 
-  onComplete, 
-  onCancel 
-}) => {
-  const queryClient = useQueryClient();
+type WizardProps = { onComplete: () => void; onCancel: () => void };
+
+export const ImportWizard = (props: WizardProps) => {
   const owner = useQueryOwner();
+  const mark = useSyncExternalStore(subscribeSessionWriteMark, getSessionWriteMark, getSessionWriteMark);
+  useSyncExternalStore(subscribeAuthTransition, getAuthTransitionRevision, getAuthTransitionRevision);
+  const scope = useSavedPointsOwnerScope(owner);
+  if (!scope?.isCurrent()) return <Button label={i18nT('common:action.cancel')} onPress={props.onCancel} />;
+  return <SessionImportWizard key={[owner, getAuthSessionGeneration(), mark].join('/')} {...props} scope={scope} />;
+};
+
+type Selection = { file: DocumentPicker.DocumentPickerAsset; preview: ScopedImportPreviewResult; token: number };
+
+const SessionImportWizard = ({ onComplete, onCancel, scope }: WizardProps & { scope: SettingsOwnerScope }) => {
+  const queryClient = useQueryClient();
   const [step, setStep] = useState<ImportStep>('intro');
-  const [file, setFile] = useState<DocumentPicker.DocumentPickerAsset | null>(null);
-  const [preview, setPreview] = useState<ImportPreviewResult | null>(null);
+  const [selection, setSelection] = useState<Selection | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [importResult, setImportResult] = useState<ImportPointsResult | null>(null);
-
+  const [reportFailed, setReportFailed] = useState(false);
+  const [importResult, setImportResult] = useState<ScopedImportPointsResult | null>(null);
   const colors = useThemedColors();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
+  const tokenRef = useRef(0);
+  const busy = useRef(false);
+  const submitted = useRef(false);
+  const mounted = useRef(false);
 
-  const isMountedRef = useRef(true);
-  const selectTokenRef = useRef(0);
-
-  useEffect(() => {
-    isMountedRef.current = true;
-    return () => {
-      isMountedRef.current = false;
-    };
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
   }, []);
 
+  const preview = selection?.preview;
   const previewPoints = preview?.points ?? [];
-
-  const handleFileSelect = async (selectedFile: DocumentPicker.DocumentPickerAsset) => {
-    const token = ++selectTokenRef.current;
-
-    setFile(selectedFile);
-    setPreview(null);
-    setIsLoading(true);
-    setError(null);
-
-    try {
-      // Server-side preview: backend parses + validates (KML/KMZ/GPX/GeoJSON/JSON)
-      // and returns points_preview + summary without writing anything.
-      const result = await userPointsApi.previewImport(selectedFile);
-      if (!isMountedRef.current || token !== selectTokenRef.current) return;
-
-      if (result.points.length === 0 && result.summary.errors.length > 0) {
-        setError(result.summary.errors.join('\n'));
-        return;
-      }
-
-      setPreview(result);
-      setStep('preview');
-    } catch (err) {
-      if (!isMountedRef.current || token !== selectTokenRef.current) return;
-      setError(
-        err instanceof Error
-          ? err.message
-          : i18nT('map:components.UserPoints.ImportWizard.ne_udalos_razobrat_fayl_podderzhivayutsya_km_4d0757b1')
-      );
-    } finally {
-      if (isMountedRef.current && token === selectTokenRef.current) {
-        setIsLoading(false);
-      }
-    }
+  const previewLines = React.useMemo(() => preview?.summary.errors.map(issueLine) ?? [], [preview]);
+  const report = React.useMemo(() => importResult && preview ? importReport(
+    canConfirmScopedImport(importResult, preview) ? importResult : { ...importResult, receiptConfirmed: false, skippedDuplicates: null },
+    preview,
+  ) : null, [importResult, preview]);
+  const current = (token: number) => mounted.current && scope.isCurrent() && tokenRef.current === token;
+  const assertCurrent = (token: number) => () => {
+    if (!current(token)) throw Object.assign(new Error(), { name: 'AbortError' });
   };
+  const canImport = preview && preview.receiptConfirmed && preview.dedupePolicy === REQUESTED_IMPORT_POLICY && previewPoints.length > 0 &&
+    preview.summary.valid === previewPoints.length && preview.summary.totalParsed !== null &&
+    preview.summary.totalParsed === previewPoints.length + preview.summary.errors.length;
 
-  const handleImport = async () => {
-    if (isLoading) return;
-    if (!file) return;
-
-    setIsLoading(true);
+  const reset = () => {
+    if (!selection || busy.current || submitted.current || !current(selection.token)) return;
+    tokenRef.current++;
+    setSelection(null);
+    setImportResult(null);
     setError(null);
-    setStep('progress');
-
-    try {
-      const result = await userPointsApi.importPoints(file, {
-        dedupePolicy: preview?.dedupePolicy,
-      });
-      if (!isMountedRef.current) return;
-      setImportResult(result);
-      setStep('complete');
-
-      await queryClient.invalidateQueries({ queryKey: queryKeys.userPointsAll(owner) });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.userPointsSearchAll(owner) });
-      // Импорт мог обновить существующие точки (merge) — карточки окна перечитываются.
-      userPointDetailsStore.clear();
-      if (!isMountedRef.current) return;
-
-      const serverHandled =
-        (result?.created ?? 0) + (result?.updated ?? 0) + (result?.skipped ?? 0);
-
-      if (previewPoints.length > 0 && serverHandled === 0) {
-        setError(
-          i18nT('map:components.UserPoints.ImportWizard.import_na_servere_zavershilsya_bez_sozdannyh_61347363')
-        );
-      }
-    } catch (err) {
-      if (!isMountedRef.current) return;
-      setError(err instanceof Error ? err.message : i18nT('map:components.UserPoints.ImportWizard.oshibka_importa_87808563'));
-      setStep('preview');
-    } finally {
-      if (isMountedRef.current) {
-        setIsLoading(false);
-      }
-    }
+    setReportFailed(false);
+    setStep('intro');
   };
 
   const pickDocument = async () => {
-    if (isLoading) return;
+    if (busy.current || submitted.current || !mounted.current || !scope.isCurrent()) return;
+    busy.current = true;
+    const token = ++tokenRef.current;
+    let picked = false;
+    setIsLoading(true);
+    setError(null);
     try {
       const result = await DocumentPicker.getDocumentAsync({
         type: [
@@ -145,13 +111,79 @@ export const ImportWizard: React.FC<{ onComplete: () => void; onCancel: () => vo
         ],
         copyToCacheDirectory: true,
       });
+      if (!current(token) || result.canceled || !result.assets?.[0]) return;
+      const file = result.assets[0];
+      picked = true;
+      const preview = await scopedUserPointImport.previewImport(file, { owner: scope.owner, dedupePolicy: REQUESTED_IMPORT_POLICY, assertCurrent: assertCurrent(token) });
+      if (!current(token)) return;
+      setSelection({ file, preview, token });
+      setStep('preview');
+    } catch (err) {
+      if (!current(token)) return;
+      const fallback = picked
+        ? i18nT('map:components.UserPoints.ImportWizard.ne_udalos_razobrat_fayl_podderzhivayutsya_km_4d0757b1')
+        : i18nT('map:components.UserPoints.ImportWizard.oshibka_vybora_fayla_e55310c2');
+      // A scoped server refusal has no proven private receipt. Never show its raw body.
+      setError(!picked && err instanceof Error && err.message ? err.message : fallback);
+    } finally {
+      if (current(token)) {
+        busy.current = false;
+        setIsLoading(false);
+      }
+    }
+  };
 
-      if (!result.canceled && result.assets && result.assets.length > 0) {
-        await handleFileSelect(result.assets[0]);
+  const handleImport = async () => {
+    if (!selection || !canImport || !preview?.dedupePolicy || !current(selection.token) || busy.current || submitted.current) return;
+    submitted.current = true;
+    const { token, file } = selection;
+    setStep('progress');
+    setError(null);
+    setReportFailed(false);
+    try {
+      const result = await scopedUserPointImport.importPoints(file, {
+        owner: scope.owner, dedupePolicy: REQUESTED_IMPORT_POLICY, assertCurrent: assertCurrent(token),
+      });
+      if (!current(token)) return;
+      setImportResult(result);
+      if (!canConfirmScopedImport(result, preview)) {
+        setError(i18nT('map:components.UserPoints.ImportWizard.unconfirmed'));
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : i18nT('map:components.UserPoints.ImportWizard.oshibka_vybora_fayla_e55310c2'));
+      if (!current(token)) return;
+      setError(i18nT('map:components.UserPoints.ImportWizard.unconfirmed'));
+      if (isExpectedOwnerMismatch(err) || err instanceof InvalidScopedImportReceipt) {
+        // The current local scope cannot prove the response's principal/phase.
+        // Retire selection and old diagnostics, and do not trigger private reads.
+        tokenRef.current++;
+        setSelection(null);
+        setImportResult(null);
+        setStep('complete');
+        return;
+      }
     }
+    // A lost response or a failed cache refresh is not proof the write failed.
+    setStep('complete');
+    await queryClient.invalidateQueries({ queryKey: queryKeys.userPointsAll(scope.owner) }).catch(() => undefined);
+    // Done retires UI callbacks, but the committed merge still affects the
+    // owner's details and searches. Only a session change retires that work.
+    if (!scope.isCurrent()) return;
+    userPointDetailsStore.clear();
+    await queryClient.invalidateQueries({ queryKey: queryKeys.userPointsSearchAll(scope.owner) }).catch(() => undefined);
+  };
+
+  const saveReport = async (lines: string[], fromCommit: boolean) => {
+    if (!selection || !lines.length || busy.current || !current(selection.token) || submitted.current !== fromCommit) return;
+    // A retained preview callback must not export its old report after the
+    // file moves to commit, even if the owner/selection token is unchanged.
+    const active = () => current(selection.token) && submitted.current === fromCommit;
+    busy.current = true;
+    setIsLoading(true);
+    const saved = await saveImportReport(lines, active).catch(() => false);
+    if (!active()) return;
+    setReportFailed(!saved);
+    busy.current = false;
+    setIsLoading(false);
   };
 
   const renderIntro = () => (
@@ -161,17 +193,13 @@ export const ImportWizard: React.FC<{ onComplete: () => void; onCancel: () => vo
         {i18nT('map:components.UserPoints.ImportWizard.podderzhivaemye_formaty_eec72024', { value1: 'KML, KMZ, GPX, GeoJSON, JSON (Google Takeout)' })}</Text>
 
       <ButtonGroup>
-        <Button label={i18nT('common:action.cancel')} onPress={onCancel} variant="ghost" />
+        <Button label={i18nT('common:action.cancel')} onPress={() => { tokenRef.current++; onCancel(); }} variant="ghost" />
         <Button
           label={isLoading ? i18nT('map:components.UserPoints.ImportWizard.otkryvaem_3cd3b931') : i18nT('map:components.UserPoints.ImportWizard.import_tochek_0a76b9d2')}
           onPress={pickDocument}
           disabled={isLoading}
         />
       </ButtonGroup>
-
-      {file ? (
-        <Text style={[styles.subtitle, { marginTop: DESIGN_TOKENS.spacing.md }]}>{i18nT('map:components.UserPoints.ImportWizard.vybran_eb1f6ef5', { value1: file.name })}</Text>
-      ) : null}
 
       {isLoading && <ActivityIndicator size="large" style={styles.loader} />}
       {!!error && <Text style={styles.errorText}>{error}</Text>}
@@ -194,7 +222,8 @@ export const ImportWizard: React.FC<{ onComplete: () => void; onCancel: () => vo
           : i18nT('map:components.UserPoints.ImportWizard.pointsFound', { value1: previewPoints.length })}
       </Text>
 
-      <ScrollView style={styles.previewList}>
+      {selection && <Text style={styles.subtitle}>{i18nT('map:components.UserPoints.ImportWizard.vybran_eb1f6ef5', { value1: selection.file.name })}</Text>}
+      <View style={styles.previewList}>
         {previewPoints.slice(0, 10).map((point, index) => (
           <View key={index} style={styles.previewItem}>
             <Text style={styles.previewName}>{point.name}</Text>
@@ -205,32 +234,42 @@ export const ImportWizard: React.FC<{ onComplete: () => void; onCancel: () => vo
           <Text style={styles.moreText}>
             {translatePlural('map:components.UserPoints.ImportWizard.morePointsCount', previewPoints.length - 10)}</Text>
         )}
-      </ScrollView>
+      </View>
 
       {preview?.summary.warnings.length ? (
         <Text style={styles.warningText}>
-          {preview.summary.warnings.slice(0, 5).join('\n')}
+          {preview.summary.warnings.join('\n')}
         </Text>
       ) : null}
 
-      {preview?.summary.errors.length ? (
+      {previewLines.length > 0 && (
         <Text style={styles.errorText}>
-          {preview.summary.errors.slice(0, 5).join('\n')}
+          {i18nT('map:components.UserPoints.ImportWizard.oshibki_a939e151', { value1: formatInteger(previewLines.length) })}
         </Text>
-      ) : null}
+      )}
+      {previewLines.map((line, index) => <Text style={styles.errorText} key={index}>{line}</Text>)}
+      {reportFailed && <Text style={styles.errorText}>{i18nT('map:components.UserPoints.ImportWizard.reportError')}</Text>}
+      {previewLines.length > 0 && (
+        <ButtonGroup size="sm">
+          <Button label={i18nT('map:components.UserPoints.ImportWizard.saveReport')}
+            variant="secondary" loading={isLoading} onPress={() => saveReport(previewLines, false)} />
+        </ButtonGroup>
+      )}
 
       {!!error && <Text style={styles.errorText}>{error}</Text>}
 
+      {!canImport && <Text style={styles.errorText}>{i18nT('map:components.UserPoints.ImportWizard.previewUnavailable')}</Text>}
       <ButtonGroup style={styles.buttonRow}>
         <Button
           label={i18nT('map:components.UserPoints.ImportWizard.nazad_ec1e4298')}
-          onPress={() => setStep('intro')}
+          onPress={reset}
           variant="secondary"
+          disabled={isLoading}
         />
         <Button
-          label={isLoading ? i18nT('map:components.UserPoints.ImportWizard.import_749459c8') : i18nT('map:components.UserPoints.ImportWizard.importirovat_0ee7724f')}
+          label={i18nT('map:components.UserPoints.ImportWizard.importirovat_0ee7724f')}
           onPress={handleImport}
-          disabled={isLoading}
+          disabled={isLoading || !canImport}
         />
       </ButtonGroup>
     </View>
@@ -244,32 +283,49 @@ export const ImportWizard: React.FC<{ onComplete: () => void; onCancel: () => vo
     </View>
   );
 
-  const renderComplete = () => (
-    <View style={styles.stepContainer}>
-      <Text style={styles.title}>{i18nT('map:components.UserPoints.ImportWizard.import_zavershen_13bec714')}</Text>
-      <Text style={styles.subtitle}>
-        {[translatePlural('map:components.UserPoints.ImportWizard.createdPointsCount', importResult?.created ?? 0), typeof importResult?.updated === 'number' ? i18nT('map:components.UserPoints.ImportWizard.obnovleno_value1_346dbca5', { value1: importResult.updated }) : '', importResult?.skipped ? i18nT('map:components.UserPoints.ImportWizard.propuscheno_value1_8a402a35', { value1: importResult.skipped }) : ''].filter(Boolean).join('\n')}
-      </Text>
-
-      {error ? <Text style={styles.errorText}>{error}</Text> : null}
-
-      {importResult?.errors?.length ? (
-        <Text style={styles.errorText}>{i18nT('map:components.UserPoints.ImportWizard.oshibki_a939e151', { value1: importResult.errors.length })}</Text>
-      ) : null}
-
-      <ButtonGroup size="md">
-        <Button label={i18nT('map:components.UserPoints.ImportWizard.gotovo_4585c81e')} onPress={onComplete} />
-      </ButtonGroup>
-    </View>
-  );
+  const renderComplete = () => {
+    const lines = report?.lines ?? [];
+    const result = importResult;
+    const confirmed = Boolean(result && preview && canConfirmScopedImport(result, preview));
+    const summary = [
+      result?.created != null && translatePlural('map:components.UserPoints.ImportWizard.createdPointsCount', result.created),
+      result?.updated != null && i18nT('map:components.UserPoints.ImportWizard.obnovleno_value1_346dbca5', { value1: formatInteger(result.updated) }),
+      report?.duplicates ? i18nT('map:components.UserPoints.ImportWizard.skippedDuplicates', { value1: formatInteger(report.duplicates) })
+        : result?.skipped && !lines.length ? i18nT('map:components.UserPoints.ImportWizard.propuscheno_value1_8a402a35', { value1: formatInteger(result.skipped) }) : '',
+    ].filter(Boolean).join('\n');
+    return (
+      <View style={styles.stepContainer}>
+        <Text style={styles.title}>{error ? i18nT('map:components.UserPoints.ImportWizard.oshibka_importa_87808563')
+          : i18nT('map:components.UserPoints.ImportWizard.import_zavershen_13bec714')}</Text>
+        {!!summary && <Text style={styles.subtitle}>{confirmed ? summary :
+          i18nT('map:components.UserPoints.ImportWizard.unconfirmedStats') + '\n' + summary}</Text>}
+        {error ? <Text style={styles.errorText}>{error}</Text> : null}
+        {lines.length > 0 && (
+          <Text style={styles.errorText}>
+            {i18nT('map:components.UserPoints.ImportWizard.oshibki_a939e151', { value1: formatInteger(lines.length) })}
+          </Text>
+        )}
+        {lines.map((line, index) => <Text style={styles.errorText} key={index}>{line}</Text>)}
+        {reportFailed && <Text style={styles.errorText}>{i18nT('map:components.UserPoints.ImportWizard.reportError')}</Text>}
+        <ButtonGroup style={styles.buttonRow} size={lines.length ? 'sm' : 'md'}>
+          {lines.length > 0 && (
+            <Button label={i18nT('map:components.UserPoints.ImportWizard.saveReport')}
+              variant="secondary" loading={isLoading} onPress={() => saveReport(lines, true)} />
+          )}
+          <Button label={i18nT('map:components.UserPoints.ImportWizard.gotovo_4585c81e')}
+            onPress={() => { tokenRef.current++; onComplete(); }} />
+        </ButtonGroup>
+      </View>
+    );
+  };
 
   return (
-    <View style={styles.container}>
+    <ScrollView key={step} style={styles.container} contentContainerStyle={styles.content} testID="point-import-scroll">
       {step === 'intro' && renderIntro()}
       {step === 'preview' && renderPreview()}
       {step === 'progress' && renderProgress()}
       {step === 'complete' && renderComplete()}
-    </View>
+    </ScrollView>
   );
 };
 
@@ -277,8 +333,10 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) => StyleSheet.
   container: {
     flex: 1,
     backgroundColor: colors.background,
+  },
+  content: {
     alignItems: 'center',
-    paddingHorizontal: DESIGN_TOKENS.spacing.lg,
+    paddingHorizontal: DESIGN_TOKENS.spacing.md,
     paddingVertical: DESIGN_TOKENS.spacing.xl,
   },
   stepContainer: {
@@ -331,7 +389,6 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) => StyleSheet.
     fontStyle: 'italic',
   },
   previewList: {
-    maxHeight: 300,
     marginBottom: DESIGN_TOKENS.spacing.lg,
     width: '100%',
   },

@@ -295,7 +295,7 @@ const appendFilePart = async (formData: FormData, file: FileInput): Promise<void
   formData.append('file', file as File);
 };
 
-const buildImportFormData = async (
+export const buildImportFormData = async (
   file: FileInput,
   options?: ImportOptions,
   dryRun = false

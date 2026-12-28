@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import vm from 'node:vm'
+import { gzipSync } from 'node:zlib'
 import { transformSync, transformFromAstSync, types as t } from '@babel/core'
 import ts from 'typescript'
 
@@ -13,7 +14,7 @@ const plugin = require('@/i18n/babel-inline-plugin') as {
   getCatalogRevision: (root: string) => string
   loadRuntimeResources: (root: string, locale: string, revision: string) => Record<string, Record<string, string>>
   loadCatalogs: (root: string, revision: string) => { catalogs: Map<string, Map<string, string>> }
-  buildDeferredCatalogBody: (types: typeof t, locale: string, resources: Record<string, Record<string, string>>) => t.Statement[]
+  buildDeferredCatalogBody: (types: typeof t, locale: string, resources: Record<string, Record<string, string>>, estimateReferenceCost?: (count: number) => number) => t.Statement[]
 }
 const locales = ['be', 'uk', 'pl', 'en'] as const
 const rootSource = (locale: string) => fs.readFileSync(path.join(ROOT, `i18n/deferred/locale-${locale}.ts`), 'utf8')
@@ -134,6 +135,53 @@ describe('production web locale catalog compilation', () => {
     expect(code).not.toContain('compileLocaleCatalog')
     expectSameRuntimeCatalog(evaluateRoot(code, locale), compileLocaleCatalog(source), locale)
     expect(emit(locale, source)).toBe(code)
+  })
+
+  it('keeps a deterministic transfer improvement on the actual four deferred catalogs without adding imports', () => {
+    const priorCost = (count: number) => count * 5 + 12
+    const compact = (locale: string, source: Record<string, Record<string, string>>, cost?: (count: number) => number) =>
+      transformFromAstSync(t.file(t.program(plugin.buildDeferredCatalogBody(t, locale, source, cost))), undefined, {
+        configFile: false, babelrc: false, compact: true, minified: true,
+        generatorOpts: { jsescOption: { minimal: true } },
+      })!.code!
+    let previousRaw = 0, currentRaw = 0, previousGzip = 0, currentGzip = 0
+    for (const locale of locales) {
+      const source = plugin.loadRuntimeResources(ROOT, locale, revision)
+      const previous = compact(locale, source, priorCost)
+      const current = compact(locale, source)
+      previousRaw += Buffer.byteLength(previous)
+      currentRaw += Buffer.byteLength(current)
+      previousGzip += gzipSync(previous).length
+      currentGzip += gzipSync(current).length
+      const ast = ts.createSourceFile('catalog.ts', current, ts.ScriptTarget.Latest, true)
+      expect(ast.statements.some(ts.isImportDeclaration)).toBe(false)
+    }
+    // This is a relative source-only comparison, not a canonical bundle budget.
+    // The true exported input, gzip, Brotli and request gates remain mandatory.
+    expect(currentGzip).toBeLessThan(previousGzip)
+    expect(currentRaw).toBeLessThanOrEqual(previousRaw * 1.01)
+  })
+
+  it('keeps inexpensive repeated markup literal while preserving plural entries and independent records', () => {
+    const value = 'Read <b>{{count}} clues</b> before choosing.'
+    const source = { gamesStatic: { first: value, second: value },
+      quests: { clues: 'Clues', clues_one: 'One <b>clue</b>', clues_other: '{{count}} <b>clues</b>' },
+      common: { same: value } }
+    const previous = transformFromAstSync(t.file(t.program(plugin.buildDeferredCatalogBody(t, 'en', source, count => count * 5 + 12))), undefined, {
+      configFile: false, babelrc: false,
+    })!.code!
+    const current = emit('en', source)
+    expect(previous).toContain('sharedText')
+    expect(current).not.toContain('sharedText')
+    const map = evaluateRoot(current, 'en')
+    expect([...map]).toEqual([...evaluateRoot(previous, 'en')])
+    expectSameRuntimeCatalog(map, compileLocaleCatalog(source), 'en')
+    const first = map.get(hashTranslationKey('gamesStatic:first'))!
+    const second = map.get(hashTranslationKey('gamesStatic:second'))!
+    expect(first).not.toBe(second)
+    expect(first.value).toBe(value)
+    first.value = 'changed'
+    expect(second.value).toBe(value)
   })
 
   it.each(locales)('selects in %s only plural categories that Intl and the Hermes fallback both produce', (locale) => {

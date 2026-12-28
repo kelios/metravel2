@@ -463,7 +463,12 @@ function unpackDeferredCatalog(encoded, values) {
 // Game, quest and map labels (including explicit plural suffixes) often carry
 // identical copy. Share immutable repeated strings in the deferred module
 // while preserving the exact Map order and every independent plural object.
-const buildDeferredCatalogBody = (t, locale, resources) => {
+// Pool references can shrink source bytes while increasing transfer bytes: gzip
+// already compresses nearby repeated literals particularly effectively. Charge
+// references for that lost locality as well as their spelling. This calibrated
+// estimate keeps existing namespace/hash boundaries and uses no runtime import.
+const estimateDeferredPoolReferenceCost = (count) => count * 15 + 30
+const buildDeferredCatalogBody = (t, locale, resources, estimateReferenceCost = estimateDeferredPoolReferenceCost) => {
   const entries = [...compileLocaleCatalog(resources)].map(([hash, entry]) => [hash, pruneUnreachablePlurals(locale, entry)])
   const scopedKeys = (namespaces) => {
     const scope = new Set(namespaces)
@@ -485,9 +490,11 @@ const buildDeferredCatalogBody = (t, locale, resources) => {
       frequency.set(value, (frequency.get(value) || 0) + 1)
     }
   }
-  // Array references also have a cost. Keep only sufficiently repeated copy.
+  // A deterministic, compiler-owned estimate; production never supplies a
+  // different cost. Keeping this input pure lets source tests compare the old
+  // and current representation on exactly the same resource graph.
   const values = [...frequency].filter(([value, count]) =>
-    count > 1 && Buffer.byteLength(JSON.stringify(value)) * (count - 1) > count * 5 + 12
+    count > 1 && Buffer.byteLength(JSON.stringify(value)) * (count - 1) > estimateReferenceCost(count)
   ).map(([value]) => value)
   const indices = new Map(values.map((value, index) => [value, index]))
   const pool = t.identifier('sharedText')

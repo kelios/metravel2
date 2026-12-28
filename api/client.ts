@@ -113,7 +113,8 @@ export type FormDataUploadOptions = {
 
 // Backend companion must be accepted before enabling this consumer in a web release.
 // Do not extend to other multipart endpoints without an explicit server fence.
-const hasExpectedUploadOwnerContract = (endpoint: string): boolean => endpoint === '/upload' || endpoint === '/upload/';
+const hasExpectedUploadOwnerContract = (endpoint: string, method: 'POST' | 'PUT' | 'PATCH'): boolean =>
+    endpoint === '/upload' || endpoint === '/upload/' || (endpoint === '/user-points/import-owner-v1/execute/' && method === 'POST');
 
 class ApiClient {
     private baseURL: string;
@@ -877,7 +878,7 @@ class ApiClient {
             // Fail closed on web outside the exact paired server contract.
             const cookie = usesWebCookieAuth();
             const expected = options?.expectedOwner;
-            if ((cookie && !expected) || (expected !== undefined && (!expected || !hasExpectedUploadOwnerContract(endpoint)))) {
+            if ((cookie && !expected) || (expected !== undefined && (!expected || !hasExpectedUploadOwnerContract(endpoint, method)))) {
                 throw authTransitionAbort();
             }
             const extra = expected ? expectedOwnerHeaders(expected) : undefined;

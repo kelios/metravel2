@@ -274,14 +274,34 @@ describe('src/api/client.ts apiClient', () => {
     Platform.OS = 'web' as typeof Platform.OS;
     await expect(apiClient.uploadFormData('/upload', new FormData(), 'POST', 1000, { retryAuth: false }))
       .rejects.toMatchObject({ name: 'AbortError' })
+    await expect(apiClient.uploadFormData('/user-points/import-owner-v1/execute', new FormData(), 'POST', 1000, {
+      retryAuth: false, expectedOwner: '7',
+    })).rejects.toMatchObject({ name: 'AbortError' })
+    await expect(apiClient.uploadFormData('/user-points/import-owner-v1/execute/?dry_run=true', new FormData(), 'POST', 1000, {
+      retryAuth: false, expectedOwner: '7',
+    })).rejects.toMatchObject({ name: 'AbortError' })
+    await expect(apiClient.uploadFormData('/user-points/import-owner-v1/execute/', new FormData(), 'POST', 1000, {
+      retryAuth: false,
+    })).rejects.toMatchObject({ name: 'AbortError' })
+    await expect(apiClient.uploadFormData('/user-points/import-owner-v1/execute/', new FormData(), 'PUT', 1000, {
+      retryAuth: false, expectedOwner: '7',
+    })).rejects.toMatchObject({ name: 'AbortError' })
+    // Legacy optional-owner URL remains unpaired: a new preview must never
+    // authorize a later legacy write on a mixed-version/rolled-back server.
     await expect(apiClient.uploadFormData('/user-points/import/', new FormData(), 'POST', 1000, {
+      retryAuth: false, expectedOwner: '7',
+    })).rejects.toMatchObject({ name: 'AbortError' })
+    await expect(apiClient.uploadFormData('/user-points/import-owner-v1/', new FormData(), 'POST', 1000, {
       retryAuth: false, expectedOwner: '7',
     })).rejects.toMatchObject({ name: 'AbortError' })
     expect(mockedFetchWithTimeout).not.toHaveBeenCalled()
     expect(mockedGetSecureItem).not.toHaveBeenCalled()
   })
 
-  it.each([401, 503])('scoped expected-owner cookie upload sends once and never refreshes/replays HTTP %i', async (status) => {
+  it.each([
+    ['/upload', 401], ['/upload', 503],
+    ['/user-points/import-owner-v1/execute/', 401], ['/user-points/import-owner-v1/execute/', 409], ['/user-points/import-owner-v1/execute/', 503],
+  ] as const)('scoped expected-owner cookie upload %s sends once and never refreshes/replays HTTP %i', async (endpoint, status) => {
     Platform.OS = 'web' as typeof Platform.OS;
     const Original = global.XMLHttpRequest;
     const sent: { headers: Record<string, string>; withCredentials: boolean }[] = [];
@@ -296,12 +316,35 @@ describe('src/api/client.ts apiClient', () => {
     (global as unknown as { XMLHttpRequest: unknown }).XMLHttpRequest = ScopedXhr;
     try {
       __setBackendRefreshEndpointForTests(true);
-      await expect(apiClient.uploadFormData('/upload', new FormData(), 'POST', 1000, {
+      await expect(apiClient.uploadFormData(endpoint, new FormData(), 'POST', 1000, {
         retryAuth: true, retryTransient: true, expectedOwner: '7', beforeDispatch: onDispatch,
       })).rejects.toMatchObject({ status });
       expect(sent).toHaveLength(1);
       expect(sent[0]).toMatchObject({ headers: { 'X-MeTravel-Expected-Owner': '7' }, withCredentials: true });
       expect(onDispatch).toHaveBeenCalledTimes(1);
+      expect(mockedFetchWithTimeout).not.toHaveBeenCalled();
+    } finally { global.XMLHttpRequest = Original; }
+  })
+
+  it('paired native import sends the captured owner and token once without cookies', async () => {
+    Platform.OS = 'ios' as typeof Platform.OS;
+    mockedGetSecureItem.mockResolvedValueOnce('token');
+    const Original = global.XMLHttpRequest;
+    const sent: { headers: Record<string, string>; withCredentials: boolean }[] = [];
+    class NativeImportXhr {
+      headers: Record<string, string> = {}; withCredentials = true; upload: { onprogress?: () => void; onload?: () => void } = {};
+      status = 503; statusText = 'synthetic'; responseText = '{}'; onload?: () => void; onabort?: () => void;
+      open() {} setRequestHeader(k: string, v: string) { this.headers[k] = v }
+      send() { sent.push({ headers: this.headers, withCredentials: this.withCredentials }); this.onload?.() }
+      abort() { this.onabort?.() }
+    }
+    (global as unknown as { XMLHttpRequest: unknown }).XMLHttpRequest = NativeImportXhr;
+    try {
+      await expect(apiClient.uploadFormData('/user-points/import-owner-v1/execute/', new FormData(), 'POST', 1000, {
+        expectedOwner: '7', assertCurrent: () => undefined, retryTransient: false, retryAuth: false,
+      })).rejects.toMatchObject({ status: 503 });
+      expect(sent).toHaveLength(1);
+      expect(sent[0]).toMatchObject({ headers: { Authorization: 'Token token', 'X-MeTravel-Expected-Owner': '7' }, withCredentials: false });
       expect(mockedFetchWithTimeout).not.toHaveBeenCalled();
     } finally { global.XMLHttpRequest = Original; }
   })

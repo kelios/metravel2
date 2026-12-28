@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import { test, expect } from './fixtures';
 import { preacceptCookies } from './helpers/navigation';
-import { ensureAuthedStorageFallback, mockFakeAuthApis } from './helpers/auth';
+import { ensureAuthedStorageFallback, getUserId, mockFakeAuthApis } from './helpers/auth';
 import JSZip from 'jszip';
 
 type MockPoint = {
@@ -116,6 +116,13 @@ test.describe('User points import (mock API)', () => {
   for (const fmt of formats) {
     test(`import wizard supports ${fmt.name}`, async ({ page }) => {
       const points: MockPoint[] = [];
+      let owner: string | null = null;
+      const phases: string[] = [];
+      let legacyCalls = 0;
+      const previewId = '00000000-0000-4000-8000-000000000001';
+      const commitId = '00000000-0000-4000-8000-000000000002';
+      const source = fmt.name === 'JSON' ? 'geojson' : fmt.name.toLowerCase();
+      const privateHeaders = { 'Cache-Control': 'private, no-store', Vary: 'Authorization, Cookie, X-MeTravel-Expected-Owner' };
 
       await page.route('**/api/user-points/**', async (route) => {
         const req = route.request();
@@ -126,19 +133,28 @@ test.describe('User points import (mock API)', () => {
           return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(points) });
         }
 
-        if (method === 'POST' && /\/api\/user-points\/import\/?$/.test(url)) {
+        const pathname = new URL(url).pathname;
+        if (method === 'POST' && pathname === '/api/user-points/import/') legacyCalls++;
+        if (method === 'POST' && pathname === '/api/user-points/import-owner-v1/execute/') {
+          expect(owner).toMatch(/^[1-9]\d*$/);
+          expect(req.headers()['x-metravel-expected-owner']).toBe(owner);
           const postData = req.postData() || '';
-          const isDryRun = /name="dry_run"[\s\S]*?true/.test(postData);
+          const isDryRun = /name="dry_run"\r\n\r\ntrue\r\n/.test(postData);
+          expect(postData).toMatch(/name="dedupe_policy"\r\n\r\nmerge\r\n/);
+          phases.push(isDryRun ? 'preview' : 'commit');
 
           if (isDryRun) {
             // Server-side preview (dry-run): backend returns points_preview + summary.
             return route.fulfill({
               status: 200,
               contentType: 'application/json',
+              headers: privateHeaders,
               body: JSON.stringify({
-                import_id: 'e2e-preview',
+                importId: previewId,
+                import_id: previewId,
+                expected_owner: owner,
                 dry_run: true,
-                source: fmt.name.toLowerCase(),
+                source,
                 dedupe_policy: 'merge',
                 points_preview: [
                   {
@@ -149,7 +165,7 @@ test.describe('User points import (mock API)', () => {
                     address: null,
                     color: 'brown',
                     status: 'planned',
-                    source: fmt.name.toLowerCase(),
+                    source,
                     original_id: null,
                     category_ids: [],
                   },
@@ -169,9 +185,13 @@ test.describe('User points import (mock API)', () => {
           }
 
           return route.fulfill({
-            status: 201,
+            status: 200,
             contentType: 'application/json',
-            body: JSON.stringify({ created: 1, updated: 0, skipped: 0, errors: [] }),
+            headers: privateHeaders,
+            body: JSON.stringify({ importId: commitId, import_id: commitId, expected_owner: owner,
+              dry_run: false, source, dedupe_policy: 'merge', totalParsed: 1, total_parsed: 1,
+              created: 1, updated: 0, skipped: 0, errors: [], summary: { total_parsed: 1,
+                valid: 1, created: 1, updated: 0, skipped: 0, duplicates: 0, warnings: [], errors: [] } }),
           });
         }
 
@@ -182,6 +202,8 @@ test.describe('User points import (mock API)', () => {
       await openUserPoints(page);
       await expect(page.getByTestId('userpoints-screen')).toBeVisible({ timeout: 30_000 });
 
+      owner = await getUserId(page);
+      expect(owner).toMatch(/^[1-9]\d*$/);
       await openImportWizard(page);
 
       const absolutePath = await fmt.filePath();
@@ -196,6 +218,8 @@ test.describe('User points import (mock API)', () => {
       await expect(page.getByText(/Создано:\s*1/)).toBeVisible({ timeout: 30_000 });
 
       await page.getByText('Готово', { exact: true }).click({ timeout: 30_000 });
+      expect(phases).toEqual(['preview', 'commit']);
+      expect(legacyCalls).toBe(0);
 
       if (fmt.name === 'KMZ') {
         try {
