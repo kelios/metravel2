@@ -13,13 +13,13 @@ jest.mock('@/components/travel/gallery/WebGalleryDropzoneControls', () => ({
 it('binds distinct stable controls to the same hook without executing it at module load', async () => {
   // Global beforeEach clears mock calls. Evaluate the deferred entry after it,
   // just as a real upload control loads it on demand.
-  const { useDropzone, WebDropzoneView, WebGalleryDropzoneControls } = await import('@/utils/dropzoneVendor')
+  const { useDropzone, WebDropzoneView, WebGalleryDropzoneControls } = await import('@/components/travel/dropzoneVendor')
   expect(useDropzone).toBe(vendorHook)
   expect(createWebDropzoneView).toHaveBeenCalledWith(vendorHook)
   expect(createWebGalleryDropzoneControls).toHaveBeenCalledWith(vendorHook)
   expect(WebDropzoneView).not.toBe(WebGalleryDropzoneControls)
   expect(vendorHook).not.toHaveBeenCalled()
-  const again = await import('@/utils/dropzoneVendor')
+  const again = await import('@/components/travel/dropzoneVendor')
   expect(again.WebDropzoneView).toBe(WebDropzoneView)
   expect(again.WebGalleryDropzoneControls).toBe(WebGalleryDropzoneControls)
   expect(createWebDropzoneView).toHaveBeenCalledTimes(1)

@@ -90,16 +90,11 @@ const LAZY_ONLY_VENDORS: Array<{ pkg: string; allowedSyncImporters: string[]; ti
     ],
     ticket: '#1148',
   },
-  // #1148: react-dropzone (+file-selector, ~100 КБ transformed) нужен только
-  // зонам загрузки на upsert/редакторах, но синхронные импорты из ImageGallery
-  // и PhotoUploadWithPreview, расшаренных между несколькими async-чанками
-  // (мастер, карта, план поездки), хойстили его в web-__common. Даже два
-  // sync-импортёра в РАЗНЫХ async-чанках возвращают вендора в __common,
-  // поэтому единственная легальная точка — dropzoneVendor, который lazy-фабрики
-  // обоих вью грузят через await import (канон #765/leafletVendor).
+  // #1148: один sync-импортёр для обоих отложенных фотоконтролов.
+  // Два независимых импортёра выносят react-dropzone в общий стартовый бандл.
   {
     pkg: 'react-dropzone',
-    allowedSyncImporters: ['utils/dropzoneVendor.ts'],
+    allowedSyncImporters: ['components/travel/dropzoneVendor.ts'],
     ticket: '#1148',
   },
   // #1286: the trip-create route imported Yup synchronously while auth schemas
@@ -498,10 +493,7 @@ const hasSyncImport = (rawContent: string, specifier: string): boolean => {
     `^\\s*import\\s+(?!type\\b)(?:(?!^\\s*import\\s)[^;])*?from\\s+['"]${escaped}['"]|^\\s*import\\s+['"]${escaped}['"]`,
     'm',
   )
-  // Ре-экспорт — такое же синхронное ребро графа, как import: `utils/dropzoneVendor.ts`
-  // и `TravelListPanel/nativeSheetList.ts` написаны именно так, и без этой ветки их
-  // allowlist-записи были мертвы — копия паттерна вернула бы вендора в `__common`
-  // при зелёном guard. `export type { … } from` не в счёт: типы стираются.
+  // Реэкспорт значения тоже тянет пакет синхронно. Типовой экспорт стирается.
   const staticReExport = new RegExp(
     `^\\s*export\\s+(?!type\\b)(?:(?!^\\s*export\\s)[^;])*?from\\s+['"]${escaped}['"]`,
     'm',
@@ -635,8 +627,17 @@ const vendorWebGraph = webValueGraph()
 
 describe('состав eager-бандла (#1148)', () => {
 
+  it('prefetches the dictionary directly without an eager import or an idle wrapper', () => {
+    const source = readFileSync(join(ROOT, 'utils/reactQueryConfig.ts'), 'utf8')
+    const dictionary = '@/utils/pointCategoryDictionaryQuery'
+    expect(dynamicImportSpecifiers(source)).toContain(dictionary)
+    expect(dynamicImportSpecifiers(source)).not.toContain('@/utils/queryClientStaticPrefetch')
+    expect(hasSyncImport(source, dictionary)).toBe(false)
+    expect(hasSyncImport(source, '@/utils/queryClientStaticPrefetch')).toBe(false)
+  })
+
   it('loads the bound photo upload controls through the sole deferred dropzone entry', () => {
-    const vendor = readFileSync(join(ROOT, 'utils/dropzoneVendor.ts'), 'utf8')
+    const vendor = readFileSync(join(ROOT, 'components/travel/dropzoneVendor.ts'), 'utf8')
     expect(hasSyncImport(vendor, 'react-dropzone')).toBe(true)
     for (const [file, directControl, exportName] of [
       ['components/travel/PhotoUploadWithPreview.tsx', './WebDropzoneView', 'WebDropzoneView'],
@@ -644,15 +645,15 @@ describe('состав eager-бандла (#1148)', () => {
     ]) {
       const consumer = readFileSync(join(ROOT, file), 'utf8')
       const dynamic = dynamicImportSpecifiers(consumer)
-      expect(dynamic.filter((specifier) => specifier === '@/utils/dropzoneVendor')).toHaveLength(1)
+      expect(dynamic.filter((specifier) => specifier === '@/components/travel/dropzoneVendor')).toHaveLength(1)
       expect(dynamic).not.toContain(directControl)
-      expect(hasSyncImport(consumer, '@/utils/dropzoneVendor')).toBe(false)
-      expect(consumer).toContain(`(await import('@/utils/dropzoneVendor')).${exportName}`)
+      expect(hasSyncImport(consumer, '@/components/travel/dropzoneVendor')).toBe(false)
+      expect(consumer).toContain(`(await import('@/components/travel/dropzoneVendor')).${exportName}`)
     }
     for (const file of ['components/travel/WebDropzoneView.tsx', 'components/travel/gallery/WebGalleryDropzoneControls.tsx']) {
       const control = readFileSync(join(ROOT, file), 'utf8')
       expect(hasSyncImport(control, 'react-dropzone')).toBe(false)
-      expect(dynamicImportSpecifiers(control)).not.toContain('@/utils/dropzoneVendor')
+      expect(dynamicImportSpecifiers(control)).not.toContain('@/components/travel/dropzoneVendor')
     }
   })
   it.each(['expo-video', 'expo-image-manipulator'])(
@@ -1114,8 +1115,7 @@ describe('состав eager-бандла (#1148)', () => {
     ).toBe(false)
     expect(hasSyncImport(`import {\n  MapContainer,\n} from 'react-leaflet'`, 'react-leaflet')).toBe(true)
 
-    // Ре-экспорт — тоже синхронное ребро: именно так написаны vendor-точки
-    // (utils/dropzoneVendor.ts, TravelListPanel/nativeSheetList.ts).
+    // Реэкспорт значения, например в TravelListPanel/nativeSheetList.ts.
     expect(hasSyncImport(`export { useDropzone } from 'react-dropzone'`, 'react-dropzone')).toBe(true)
     expect(hasSyncImport(`export * from 'react-dropzone'`, 'react-dropzone')).toBe(true)
     expect(hasSyncImport(`export {\n  BottomSheetFlatList,\n} from '@gorhom/bottom-sheet'`, '@gorhom/bottom-sheet')).toBe(true)
