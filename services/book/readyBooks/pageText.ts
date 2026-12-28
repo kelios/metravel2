@@ -24,11 +24,11 @@ export async function loadBookPageText(layer:PageTextDescriptor,signal?:AbortSig
   const cached=loadedLayers.get(layer.sha256);
   if(cached)return cached;
   const bytes=await fetchVerifiedBookAsset(layer,signal);
-  const document=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes)) as PageTextDocument;
-  if(document?.schemaVersion!==1||identity.some(key=>document[key]!==layer[key])||!Array.isArray(document.pages)||
-    document.pages.length!==layer.pageCount||document.pages.some((page,index)=>page.number!==index+1))throw new Error('BOOK_PAGE_TEXT_IDENTITY');
-  loadedLayers.set(layer.sha256,document);
-  return document;
+  const pageTextDocument=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes)) as PageTextDocument;
+  if(pageTextDocument?.schemaVersion!==1||identity.some(key=>pageTextDocument[key]!==layer[key])||!Array.isArray(pageTextDocument.pages)||
+    pageTextDocument.pages.length!==layer.pageCount||pageTextDocument.pages.some((page,index)=>page.number!==index+1))throw new Error('BOOK_PAGE_TEXT_IDENTITY');
+  loadedLayers.set(layer.sha256,pageTextDocument);
+  return pageTextDocument;
 }
 
 /** Neighbouring links of a page read as one list; nothing is reordered. */

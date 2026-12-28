@@ -1,0 +1,32 @@
+{
+  "schema": "reviewed-stable-numeric-unpublished-1c1e-v1",
+  "task": 5353,
+  "accepted_sha": "0a3fb53e957e43f12a4a510cfe39501342ee103b",
+  "skipped_sha": "1c1ebc7754b520c69bcbe36dd4d1bc62c910849d",
+  "registry_observed_at": "2026-12-28T22:55:42Z",
+  "registry_server_backend_sha": "44cf2326df5c5ef9db61ebcbb204f5e72df85429",
+  "accepted_previous_sha": "d02053e0c2142b5a01fad2f4366447419e4cbc40",
+  "skipped_dry_pair": {
+    "assistant-off": {
+      "archive": "1c1ebc7754b520c69bcbe36dd4d1bc62c910849d-20261228T224000898Z-20049",
+      "manifest_sha256": "ed07b7995297f69c378eb94aaf61dee013448fcb25047f564409e92d27c7456f",
+      "report_sha256": "c0607367d9754c6b3961f35cb2c4ae4da8e75e4e20750917b6bcdaea8bd2f96b"
+    },
+    "assistant-on": {
+      "archive": "1c1ebc7754b520c69bcbe36dd4d1bc62c910849d-20261228T224351831Z-54573",
+      "manifest_sha256": "82940e683c9e125d2e9b5a01184f439c2dd64ef681acb1fbdae362e97a7970d9",
+      "report_sha256": "03cf2df92a15a107ff129c67deb764468c60683feda1fbc9945016289d095af6"
+    }
+  },
+  "accepted_policy_sha256": "c425843edef9c9b78f81bc84a0f7595ac1c4194a2d805f2fcbd641ad35144e17",
+  "accepted_reference_sha256": "76cf6034c8ca0bfb45a0854cce051886fa33e2f3c5508b7a935f902ec43ae00b",
+  "accepted_tree_sha256": "9c9f4ebfca9648091f716db967df777be8643ad01d05e11d51f8f3c79f741c41",
+  "recovery_reference_sha256": "4e7633eaa7643459035b4da5ce33aa6438b39ec0cdc6c36e9faf139a12435163",
+  "skipped_policy_sha256": "9f59c3f66b7fc18d85bb90f875bcb5772c79b247beae73c7406d2319bf8fb9ac",
+  "skipped_tree_sha256": "cb6427777fa5c9925e5996d23a4b659bb9db05f7e4049efc57bef377c9086008",
+  "registry_read_sha256": "e35b407b45ce41075b229e440ae54cb0487d67c80580cd55ccec7ad5f247ede1",
+  "registry_publication_helper_sha256": "56e70c7e224e885591943b22088ddb2ffefef564830c56a11f10ff71dee3470d",
+  "registry_accepted_receipt_sha256": "9a5bb0fe6d2d27085307562e2c5be3d67620e5c8254d916226dbf22b1b214235",
+  "audit_acceptance_sha256": "2401431214673942b110b678acd636ce3cea50f6b85937bbea9e9cc600ff3bdd",
+  "dependency_transition_sha256": "922f2dbc7ef1e25f37b53ce6af036fd4f98ba6fc8ca662b6fea9d0d4c40877d3"
+}

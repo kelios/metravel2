@@ -66,26 +66,36 @@ function verifyInputs(root,rev,r){
   const reportFingerprint=lock=>hash(JSON.stringify({versions,lockfile:{name:'yarn.lock',fingerprint:lock}}))
   requireThat(reportFingerprint(r.inputs['yarn.lock'].old)===r.old_report_toolchain&&reportFingerprint(r.inputs['yarn.lock'].new)===r.new_report_toolchain)
 }
-function verifyEvidence(root,canonical,r){
+function verifyEvidence(root,canonical,r,rev){
   const dir=path.join(canonical,'.codex-temp/deploy/dependency-transitions')
   const content={};for(const [kind,digest] of Object.entries(r.evidence)){const bytes=read(path.join(dir,digest),4*1024*1024);requireThat(hash(bytes)===digest);content[kind]=bytes.toString('utf8')}
   requireThat(content.install_exit==='0\n'&&content.audit_exit==='0\n'&&content.manifest_lock===`${r.inputs['package.json'].new}  package.json\n${r.inputs['yarn.lock'].new}  yarn.lock\n`)
   requireThat(content.install_log.startsWith('yarn install v1.22.22\n')&&content.install_log.includes('Applying patches...')&&/Done in [0-9.]+s\.\s*$/.test(content.install_log))
   requireThat(content.audit_log.startsWith('yarn run v1.22.22\n$ node scripts/yarn-audit-high.js\n')&&content.audit_log.split('\n').filter(line=>/^yarn audit: OK \(high\/critical: 0, moderate: \d+, low: \d+\)$/.test(line)).length===1&&/Done in [0-9.]+s\.\s*$/.test(content.audit_log))
   const deps=fs.realpathSync(path.join(root,'node_modules'));requireThat(deps===fs.realpathSync(path.join(canonical,'node_modules')))
-  requireThat(hash(read(path.join(deps,'.yarn-integrity'),16*1024*1024))===r.new_integrity_sha256&&require('./metroCacheInputs').getToolchainRevision(root)===r.new_context_toolchain)
+  const currentIntegrity=hash(read(path.join(deps,'.yarn-integrity'),16*1024*1024))
+  const currentContext=require('./metroCacheInputs').getToolchainRevision(root)
+  if(currentIntegrity!==r.new_integrity_sha256||currentContext!==r.new_context_toolchain){
+    // Only the exact historical #5400 planner receipt and its exact probe may
+    // use the actual retained pre-#5519 installation. All original receipt,
+    // committed input/context, growth and log verification above remains.
+    requireThat(require('./reviewedNumericDependencyTransition5519').verifyRetainedHistoricalInstall(root,canonical,rev,r))
+    return
+  }
   for(const name of ['expo','metro'])requireThat(json(fs.readFileSync(path.join(deps,name,'package.json'))).version===r.versions[name])
 }
 function readReviewedDependencyTransition(root,rev,binding){
   if(!git(root,['ls-tree','-z',rev,'--',FILE]).length)return null
   binding=binding||releasePolicy.validateCommittedPolicyAt(root,rev);requireThat(binding.bound===true)
-  const bytes=tracked(root,rev,FILE);requireThat(bytes.length<=16384);const r=json(bytes);verifyShape(r)
+  const bytes=tracked(root,rev,FILE);requireThat(bytes.length<=16384);const r=json(bytes);
+  if(r.schema==='reviewed-numeric-dependency-transition-5519-v2')return require('./reviewedNumericDependencyTransition5519').readReviewedDependencyTransition(root,rev,binding)
+  verifyShape(r)
   const descriptor=json(binding.referenceBytes);requireThat(descriptor.release_sha===r.base_sha&&hash(binding.referenceBytes)===r.reference_sha256)
   git(root,['merge-base','--is-ancestor',r.base_sha,rev]);verifyInputs(root,rev,r)
   const oldGrowth=tracked(root,r.base_sha,GROWTH),newGrowth=tracked(root,rev,GROWTH)
   requireThat(hash(oldGrowth)===r.old_growth_sha256&&hash(newGrowth)===r.new_growth_sha256);verifyGrowthTransition(json(oldGrowth),json(newGrowth),r)
   const canonical=fs.realpathSync(path.dirname(path.resolve(root,git(root,['rev-parse','--git-common-dir']).toString('utf8').trim())))
-  verifyEvidence(root,canonical,r)
+  verifyEvidence(root,canonical,r,rev)
   return r
 }
 function contextToolchainMatches(old,current,r){return r?old===r.old_context_toolchain&&current===r.new_context_toolchain:old===current}

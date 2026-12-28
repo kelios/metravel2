@@ -328,7 +328,6 @@ export default function TabLayout() {
                 <Tabs.Screen name="userpoints" options={HIDDEN} />
                 <Tabs.Screen name="quests/map" options={HIDDEN} />
                 <Tabs.Screen name="travel/new" options={HIDDEN} />
-                <Tabs.Screen name="travel/create" options={HIDDEN} />
                 <Tabs.Screen name="books/index" options={HIDDEN} />
                 <Tabs.Screen name="places/help" options={HIDDEN} />
                 <Tabs.Screen name="trips/index" options={HIDDEN} />
@@ -337,6 +336,7 @@ export default function TabLayout() {
                 <Tabs.Screen name="quests/index" options={HIDDEN} />
                 <Tabs.Screen name="become-author" options={HIDDEN} />
                 <Tabs.Screen name="subscriptions" options={HIDDEN} />
+                <Tabs.Screen name="travel/create" options={HIDDEN} />
                 <Tabs.Screen name="community-rules" options={HIDDEN} />
                 <Tabs.Screen name="quests/scenario" options={HIDDEN} />
                 <Tabs.Screen name="trips/community" options={HIDDEN} />

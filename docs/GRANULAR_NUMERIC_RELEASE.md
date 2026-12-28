@@ -184,3 +184,28 @@ authorization to regenerate or change the lineage algorithm.
 The sole bound successor `809d67ef14b8ee6f788b426040cfdaf80e574c4e` was pushed with both canonical dry variants green, but dependency-audit subsequently reported two new LOW Expo tooling advisories and prevented its publication. The authenticated 20:04:47 UTC production registry observation under release ownership shows d08 finalized, with no receipt or release path (including dangling entries) for 809d. Its digest is pinned by `config/reviewed-numeric-unpublished-809d.json` and retained privately in `.codex-temp/deploy/unpublished-lineage/`, alongside the exact dry-pair report/manifest evidence. The dry pair is supplemental only: it is not an accepted reference, never receives a synthetic published marker and does not replace the real d08 archive.
 
 The one-off recovery accepts only the direct successor with exactly the reviewed audit-triage and recovery paths, exact retained descriptor and policy history `[successor,809d,d08]`; all other skipped bound assignments still fail closed. Before real publication, recheck the authenticated registry under release ownership, and preserve the original evidence for future canonical readers. Normal canonical OFF/ON budgets, independent review, actual audit, full quality/CI and publication verification remain mandatory. No change to numerical allocator history, growth caps or existing recovery cases.
+
+### Exact #5519 dependency and unpublished V23 recovery
+
+The 28 December published main `1c1ebc7754b520c69bcbe36dd4d1bc62c910849d`
+was not deployed: normal dependency audit reported a newly published moderate
+node-forge advisory. Do not treat its successful dry OFF/ON artifacts as a
+published reference. The authoritative finalized predecessor remains
+`0a3fb53e957e43f12a4a510cfe39501342ee103b`. The dedicated recovery accepts
+only that single skipped assignment, its exact authenticated registry absence
+proof, exact canonical dry pair and exact direct dependency-remediation child.
+The original published marker and immutable numeric history remain required.
+
+The #5519 v2 dependency transition is not the historical #5400 tr46 transition.
+It binds the reviewed node-forge 1.4.4 to 1.5.0 package/lock update, actual
+frozen installation and ordinary audit pass with temporary LOW exceptions
+removed, actual installed integrity and compiler context fingerprints. Only
+context/report toolchain rows change in growth policy; anchors, caps, grants,
+measurements and all other budget values remain unchanged. Preserve genuine
+private receipt bytes under their content hashes. Adopt the frozen install
+only after coordinated drain of shared-dependency consumers, then rerun the
+canonical context checks and all ordinary release gates. After actual new
+publication, the next reference binds that published archive and the active
+transition receipt must not be reused for a different source or context;
+historical evidence remains preserved. This does not authorize native signing
+or store rollout.

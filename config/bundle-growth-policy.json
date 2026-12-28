@@ -73,5 +73,53 @@
       "standing_receipt_sha256": "52b08a57ab764c177b81976a0af3ad07c7ef5cb5b964697add7b95040023baf2"
     }
   },
-  "grants": []
+  "grants": [],
+  "context_transitions": [
+    {
+      "task": 5519,
+      "field": "report_toolchain",
+      "variants": [
+        "assistant-off",
+        "assistant-on"
+      ],
+      "from": "ce0d36ea061054ca5d797e0e10ae233fa326b84073c9e2f17b0d4ab1c8719712",
+      "to": "f96326beb0025bbc3e504bdcd8188b98b896e9241e42e224fd1f59e055baa8cb",
+      "base_sha": "0a3fb53e957e43f12a4a510cfe39501342ee103b",
+      "owner": "dot release/dependencies (/root/runtime_bind_next)",
+      "reviewed_by": "dot independent reviewer (/root/s39_review_release_inventory)",
+      "reviewed_at": "2026-12-28T22:59:02Z",
+      "reason": "Exact frozen node-forge 1.4.4 -> 1.5.0 remediation; actual install and audit passed, unchanged build tools, hard limits and accepted lineage.",
+      "inputs": [
+        {
+          "path": "yarn.lock",
+          "before_sha256": "b082470387a7081f66ebab1fd385a6952f5dfb1c4078f0acece17dbc3ecdae61"
+        }
+      ]
+    },
+    {
+      "task": 5519,
+      "field": "context_toolchain",
+      "variants": [
+        "assistant-off",
+        "assistant-on"
+      ],
+      "from": "6bea7e1b234e4679887f7b6dcc18a900d7c810d6bd5ded5e1800f99c9d330653",
+      "to": "6c03aa12edbe037768d46af9bd1b021c2b6c356c3499738b0853577348234ae8",
+      "base_sha": "0a3fb53e957e43f12a4a510cfe39501342ee103b",
+      "owner": "dot release/dependencies (/root/runtime_bind_next)",
+      "reviewed_by": "dot independent reviewer (/root/s39_review_release_inventory)",
+      "reviewed_at": "2026-12-28T22:59:02Z",
+      "reason": "Exact frozen node-forge 1.4.4 -> 1.5.0 remediation; actual install and audit passed, unchanged build tools, hard limits and accepted lineage.",
+      "inputs": [
+        {
+          "path": "package.json",
+          "before_sha256": "60fcaae550f676db45b9a25aacdc3b3edeb28b819b5be52c010f0f49d9adeac8"
+        },
+        {
+          "path": "yarn.lock",
+          "before_sha256": "b082470387a7081f66ebab1fd385a6952f5dfb1c4078f0acece17dbc3ecdae61"
+        }
+      ]
+    }
+  ]
 }
