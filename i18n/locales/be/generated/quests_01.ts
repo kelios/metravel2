@@ -330,6 +330,7 @@ export const questsGenerated1 = {
   "components.quests.questWizardStepCard.farStep.optional": "Ісці туды неабавязкова: кропку можна прапусціць, квэст залічыцца і без яе.",
   "components.quests.questWizardStepCard.farStep.skip": "Прапусціць кропку",
   "components.quests.questWizardStepCard.farStep.title": "Гэтая кропка далёка",
+  "components.quests.questWizardStepCard.notThereYet": "Адказ шукаюць на месцы. Калі вы яшчэ дома, вярніцеся ў любы дзень: квэст адкрыецца на гэтай кропцы.",
   "components.quests.questWizardStepCard.optionalStop.markVisited": "Адзначыць наведванне",
   "components.quests.questWizardStepCard.optionalStop.skip": "Прапусціць кропку",
   "components.quests.questWizardStepCard.legSummaryBike": "{{value1}} · прыкладна {{value2}} на веласіпедзе",

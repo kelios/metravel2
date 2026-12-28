@@ -230,7 +230,7 @@ tripvenue резолвит по ближайшему городу каталог
 | `components/quests/questOfflineMapExport.ts` | 222 | GPX/GeoJSON маршрута, «открыть в приложении» |
 | `components/quests/questRouteGeometry.ts` | 215 | построение трека foot/bike, замыкание кольца |
 | `components/quests/QuestConsentGate.tsx` | 163 | согласие `CONSENT_TYPES.QUEST_START` перед стартом |
-| `components/quests/questStepDistance.ts` | 150 | длина перегона, признак «точка далеко», «закончить здесь» |
+| `components/quests/questStepDistance.ts` | 150 | длина перегона, признак «точка далеко», «закончить здесь»; считает от последней отвеченной точки, поэтому на первой обязательной точке до первого ответа вместо него стоит строка `quest-step-not-there-yet` («Ответ ищут на месте…»): без кнопок и геолокации, ответ из дома не запрещает |
 | `utils/questAnswerEvaluation.ts` | 131 | **единственная** точка оценки ответа + классификация паттерна |
 | `components/quests/QuestGuestGate.tsx` | 110 | мягкий гейт гостя |
 | `api/questBundleCache.ts` | 101 | чтение/запись офлайн-кэша бандла и списка |

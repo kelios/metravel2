@@ -330,6 +330,7 @@ export const questsGenerated1 = {
   "components.quests.questWizardStepCard.farStep.optional": "Идти туда необязательно: точку можно пропустить, квест засчитается и без неё.",
   "components.quests.questWizardStepCard.farStep.skip": "Пропустить точку",
   "components.quests.questWizardStepCard.farStep.title": "Эта точка далеко",
+  "components.quests.questWizardStepCard.notThereYet": "Ответ ищут на месте. Если вы ещё дома, вернитесь в любой день: квест откроется на этой точке.",
   "components.quests.questWizardStepCard.optionalStop.markVisited": "Отметить посещение",
   "components.quests.questWizardStepCard.optionalStop.skip": "Пропустить точку",
   "components.quests.questWizardStepCard.legSummaryBike": "{{value1}} · примерно {{value2}} на велосипеде",

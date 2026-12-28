@@ -330,6 +330,7 @@ export const questsGenerated1 = {
   "components.quests.questWizardStepCard.farStep.optional": "Going there is optional: you can skip this point and still finish the quest.",
   "components.quests.questWizardStepCard.farStep.skip": "Skip this point",
   "components.quests.questWizardStepCard.farStep.title": "This point is far away",
+  "components.quests.questWizardStepCard.notThereYet": "The answer is at the location itself. Still at home? Come back any day: the quest will open at this point.",
   "components.quests.questWizardStepCard.optionalStop.markVisited": "Mark as visited",
   "components.quests.questWizardStepCard.optionalStop.skip": "Skip this point",
   "components.quests.questWizardStepCard.legSummaryBike": "{{value1}} · about {{value2}} by bike",
