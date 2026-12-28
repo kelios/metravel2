@@ -657,3 +657,68 @@ it('checks actual cached size before reading even when picker reports a tiny fil
   expect(readUriAsText).not.toHaveBeenCalled();
   expect(setFormData).not.toHaveBeenCalled();
 });
+
+describe('web text picker (#4837)', () => {
+  const os = Platform.OS
+  const revoke = jest.fn()
+  const originalRevoke = URL.revokeObjectURL
+  const reader = jest.requireActual<typeof import('@/utils/descriptionTextRead.web')>('@/utils/descriptionTextRead.web')
+  const pick = (uri: string, file: { size: number; arrayBuffer: () => Promise<ArrayBuffer> }) => ({
+    canceled: false as const,
+    assets: [{ uri, name: 'note.txt', mimeType: 'text/plain', lastModified: 1, file: file as File }],
+  })
+
+  beforeEach(() => {
+    jest.clearAllMocks()
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: 'web' })
+    jest.mocked(DocumentPicker.getDocumentAsync).mockReset()
+    URL.revokeObjectURL = revoke
+    jest.spyOn(require('@/utils/descriptionTextRead'), 'readDescriptionText').mockImplementation(reader.readDescriptionText)
+  })
+  afterEach(() => {
+    jest.restoreAllMocks()
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: os })
+    URL.revokeObjectURL = originalRevoke
+  })
+
+  it('rejects oversize before reading, tolerates cancel and invalid bytes, then imports UTF-8 once', async () => {
+    const oversized = { size: 1024 * 1024 + 1, arrayBuffer: jest.fn() }
+    const picker = jest.mocked(DocumentPicker.getDocumentAsync)
+    picker.mockResolvedValueOnce(pick('blob:large', oversized))
+      .mockResolvedValueOnce({ canceled: true, assets: null })
+      .mockResolvedValueOnce(pick('blob:invalid', { size: 1, arrayBuffer: async () => new Uint8Array([255]).buffer }))
+      .mockResolvedValueOnce(pick('blob:ok', { size: 5, arrayBuffer: async () => new Uint8Array([239,187,191,79,75]).buffer }))
+    const setFormData = jest.fn()
+    const ui = await render(<ContentUpsertSection formData={{ ...baseFormData, description: 'Before' }} setFormData={setFormData} />)
+    const trigger = () => fireEvent.press(ui.getByTestId('travel-wizard.basic.description.import'))
+    await trigger()
+    expect(picker).toHaveBeenCalledWith(expect.objectContaining({ base64: false, multiple: false }))
+    expect(oversized.arrayBuffer).not.toHaveBeenCalled()
+    await trigger()
+    await trigger()
+    expect(setFormData).not.toHaveBeenCalled()
+    expect(showToast).toHaveBeenCalledTimes(2)
+    await trigger()
+    expect(setFormData).toHaveBeenCalledTimes(1)
+    expect(setFormData.mock.calls[0][0](baseFormData).description).toMatch(/Before.*OK/s)
+    expect(showToast).toHaveBeenLastCalledWith(expect.objectContaining({ type: 'success' }))
+    expect(revoke.mock.calls).toEqual([['blob:large'], ['blob:invalid'], ['blob:ok']])
+  })
+
+  it.each(['blob:late', 'https://example.com/other.txt'])('discards a late selection after unmount (%s)', async uri => {
+    let finish!: (result: DocumentPicker.DocumentPickerResult) => void
+    jest.mocked(DocumentPicker.getDocumentAsync).mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+    const setFormData = jest.fn()
+    const file = { size: 2, arrayBuffer: jest.fn() }
+    const ui = await render(<ContentUpsertSection formData={baseFormData} setFormData={setFormData} />)
+    const pending = fireEvent.press(ui.getByTestId('travel-wizard.basic.description.import'))
+    await waitFor(() => expect(DocumentPicker.getDocumentAsync).toHaveBeenCalledTimes(1))
+    await ui.unmount()
+    finish(pick(uri, file))
+    await pending
+    expect(file.arrayBuffer).not.toHaveBeenCalled()
+    expect(setFormData).not.toHaveBeenCalled()
+    expect(showToast).not.toHaveBeenCalled()
+    expect(revoke.mock.calls).toEqual(uri === 'blob:late' ? [[uri]] : [])
+  })
+})

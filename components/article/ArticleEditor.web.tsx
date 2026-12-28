@@ -639,14 +639,14 @@ const WebEditor: React.FC<ArticleEditorProps & { editorRef?: any }> = ({
         });
     }, [quillMountKey, shouldLoadQuill, uploadAndInsert]);
 
-    useEffect(() => {
-        return attachEditorSurfaceHandlers({
-            isWeb,
-            getEditor: () => quillRef.current?.getEditor?.(),
-            uploadAndInsert,
-            lastSelectionRef,
-        });
-    }, [fireChange, showHtml, shouldLoadQuill, uploadAndInsert, quillMountKey]);
+    const surfaceCleanup = useRef<(() => void) | undefined>(undefined);
+    const setQuillSurfaceRef = useCallback((node: typeof quillRef.current) => {
+        surfaceCleanup.current?.();
+        handleQuillRef(node);
+        surfaceCleanup.current = node ? attachEditorSurfaceHandlers({
+            isWeb, getEditor: () => node.getEditor?.(), uploadAndInsert, lastSelectionRef,
+        }) : undefined;
+    }, [handleQuillRef, uploadAndInsert]);
 
     useEffect(() => {
         return attachFullscreenSurfaceDnd({
@@ -880,7 +880,7 @@ const WebEditor: React.FC<ArticleEditorProps & { editorRef?: any }> = ({
             htmlInputRef={htmlInputRef}
             QuillEditor={QuillEditor}
             quillMountKey={quillMountKey}
-            handleQuillRef={handleQuillRef}
+            handleQuillRef={setQuillSurfaceRef}
             handleQuillChange={handleQuillChange}
             modules={modules}
             isCompactViewport={isCompactViewport}

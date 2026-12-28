@@ -92,6 +92,36 @@ describe('QuillEditor.web — открытие без ввода (#3427)', () =>
     return { onChange, editor: () => ref.current?.getEditor(), unmount, remount: (nextValue: string) => { generation += 1; render(nextValue) } }
   }
 
+  it('notifies the parent ref when each async Quill root is ready and keeps the ref stable while typing (#4756)', async () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const root = createRoot(host)
+    const surfaces: HTMLElement[] = []
+    const ref = (node: { getEditor: () => { root: HTMLElement } | null } | null) => {
+      const current = node?.getEditor()?.root
+      if (current) surfaces.push(current)
+    }
+    const render = async (value: string, modules: Record<string, unknown>) => {
+      await act(async () => root.render(createElement(QuillEditorWeb, { value, modules, ref })))
+      await flushMutations()
+    }
+    try {
+      const modules = { toolbar: false }
+      await render('<p>First</p>', modules)
+      expect(surfaces).toHaveLength(1)
+      expect(surfaces[0]).toBe(host.querySelector('.ql-editor'))
+      await render('<p>Changed</p>', modules)
+      expect(surfaces).toHaveLength(1)
+      await render('<p>Changed</p>', { toolbar: false })
+      expect(surfaces).toHaveLength(2)
+      expect(surfaces[1]).not.toBe(surfaces[0])
+      expect(surfaces[1]).toBe(host.querySelector('.ql-editor'))
+    } finally {
+      await act(async () => root.unmount())
+      host.remove()
+    }
+  })
+
   it('keeps rich existing IDs and inline br after editing and round-trip (#4835)', async () => {
     const original = '<p><span id="day-2"></span>A &amp; B<br>C <span id="Legacy_ID">D</span></p><p><br></p><p>Second paragraph</p>'
     const first = await mount(original)

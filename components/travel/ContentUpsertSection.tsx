@@ -1,7 +1,6 @@
 import React, { useCallback, useMemo, useState, useEffect, useRef, Suspense, lazy } from 'react';
 import { View, type ScrollViewInstance, Text, TextInput, NativeSyntheticEvent, LayoutChangeEvent, Modal, TouchableOpacity, Platform, useWindowDimensions, KeyboardAvoidingView } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
-import * as DocumentPicker from 'expo-document-picker';
 import * as Clipboard from 'expo-clipboard';
 import { resolveCacheDirectory, writeAsStringAsync, deleteAsync } from '@/utils/fileTransfer';
 import { TravelFormData } from '@/types/types';
@@ -15,8 +14,8 @@ import { appendPlainTextToHtml, plainTextToHtml } from '@/utils/htmlUtils';
 import { uploadImage } from '@/api/misc';
 import { getAuthSessionGeneration,useAuthStore } from '@/stores/authStore';
 import { getSessionWriteMark } from '@/utils/authTokenStore';
-import { DESCRIPTION_TEXT_MIME_TYPES,DescriptionImportError } from '@/utils/descriptionTextImport';
-import { readDescriptionText } from '@/utils/descriptionTextRead';
+import { DescriptionImportError } from '@/utils/descriptionTextImport';
+import { pickDescriptionText } from './pickDescriptionText';
 import { useWebSpeechDictation } from '@/hooks/useWebSpeechDictation';
 import { useSoftKeyboardInset } from '@/hooks/useSoftKeyboardInset';
 import { showToast } from '@/utils/toast';
@@ -220,16 +219,9 @@ const ContentUpsertSection: React.FC<ContentUpsertSectionProps> = ({
         const current=()=>importOperation.current===token&&isCurrentContent(contentScope);
         setIsImportingDescriptionText(true);
         try {
-            const result = await DocumentPicker.getDocumentAsync({
-                type: [...DESCRIPTION_TEXT_MIME_TYPES],
-                copyToCacheDirectory: true,
-                multiple: false,
-            });
-            if(!current()||result.canceled||!result.assets?.[0])return;
-            const asset=result.assets[0];
-            const cleaned=await readDescriptionText(asset);
-            if(!current())return;
-            appendToDescription(cleaned);
+            const asset = await pickDescriptionText(current);
+            if (!asset || !current()) return;
+            appendToDescription(asset.text);
             await showToast({type:'success',text1:i18nT('travel:components.travel.ContentUpsertSection.tekst_dobavlen_1e512740'),text2:asset.name?i18nT('travel:components.travel.ContentUpsertSection.fayl_value1_d4e3846e',{value1:asset.name}):undefined});
         }catch(error){
             if(!current())return;

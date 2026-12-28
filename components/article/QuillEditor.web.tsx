@@ -559,7 +559,7 @@ const QuillEditorWeb = forwardRef(function QuillEditorWeb(props: Props, ref: any
   const { theme, value, onChange, placeholder, style, editorChromeAttrs } = props
   const containerRef = useRef<HTMLDivElement | null>(null)
   const quillRef = useRef<QuillInstance | null>(null)
-  const [loadError, setLoadError] = useState<Error | null>(null)
+  const [surface, setSurface] = useState<HTMLElement | 'failed' | null>(null)
   const lastHtmlRef = useRef<string>('')
   const lastContentRef = useRef<string>('')
   const isApplyingValueRef = useRef(false)
@@ -603,8 +603,7 @@ const QuillEditorWeb = forwardRef(function QuillEditorWeb(props: Props, ref: any
 
     if (quillRef.current) return
 
-    setLoadError(null)
-
+    setSurface(null)
     let quillInstance: any | null = null
     let toolbarEl: HTMLElement | null = null
     let onTextChange: ((delta: unknown, _oldDelta: unknown, source: unknown) => void) | null = null
@@ -708,8 +707,9 @@ const QuillEditorWeb = forwardRef(function QuillEditorWeb(props: Props, ref: any
         quill.on('text-change', onTextChange)
         quill.enable(true)
         quillRef.current = quill
+        setSurface(quill.root)
       })
-      .catch((e) => {
+      .catch(() => {
         if (cancelled) return
         quillRef.current = null
         try {
@@ -720,7 +720,7 @@ const QuillEditorWeb = forwardRef(function QuillEditorWeb(props: Props, ref: any
         }
         if (toolbarEl?.parentElement === parent) toolbarEl?.remove()
         containerEl.innerHTML = ''
-        setLoadError(e instanceof Error ? e : new Error(String(e)))
+        setSurface('failed')
       })
 
     return () => {
@@ -805,8 +805,8 @@ const QuillEditorWeb = forwardRef(function QuillEditorWeb(props: Props, ref: any
 
   useImperativeHandle(ref, () => ({
     getEditor: () => quillRef.current,
-    isUnavailable: () => loadError !== null,
-  }))
+    isUnavailable: () => surface === 'failed',
+  }), [surface])
 
   return (
     <div
@@ -816,7 +816,7 @@ const QuillEditorWeb = forwardRef(function QuillEditorWeb(props: Props, ref: any
       style={shellStyle}
     >
       <div ref={containerRef} style={{ width: '100%', minHeight: 0 }} />
-      {loadError ? (
+      {surface === 'failed' ? (
         <>
           <div role="alert" style={{ padding: 8, color: DESIGN_TOKENS.colors.error, fontSize: 12 }}>
             {i18nT('shared:components.article.QuillEditor.ne_udalos_zagruzit_redaktor_poprobuyte_obnov_cb848670')}
