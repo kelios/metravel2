@@ -287,7 +287,11 @@ function verifyNumericLineage({root,canonicalRoot,current,receipt,roots}) {
       skipped = skipped.slice(1)
     }
     const recovery = require('./reviewedNumericUnpublishedAssignments')
-    if (recovery.isRecoverySegment(skipped,previousSha)) {
+    const recovery795d = require('./reviewedNumericUnpublished795d')
+    if (recovery795d.isRecoverySegment(skipped)) {
+      recovery795d.verifyReviewedUnpublished795d({root,canonicalRoot,history:skipped,currentBinding,
+        previousSha,currentSha:history[currentIndex]})
+    } else if (recovery.isRecoverySegment(skipped,previousSha)) {
       recovery.verifyReviewedUnpublishedAssignments({root,canonicalRoot,history:skipped,currentBinding,
         previousSha,currentSha:history[currentIndex]})
       history = recovery.reconcileReviewedSideHistory(root,canonicalRoot,history)

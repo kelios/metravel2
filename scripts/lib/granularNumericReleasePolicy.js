@@ -161,7 +161,11 @@ function validateCommittedReleasePreflight(root, revision) {
         skipped = skipped.slice(1)
       }
       const recovery = require('./reviewedNumericUnpublishedAssignments')
-      if (recovery.isRecoverySegment(skipped, previous)) {
+      const recovery795d = require('./reviewedNumericUnpublished795d')
+      if (recovery795d.isRecoverySegment(skipped)) {
+        recovery795d.verifyReviewedUnpublished795d({root,canonicalRoot,history:skipped,
+          currentBinding:binding,previousSha:previous,currentSha:history[index]})
+      } else if (recovery.isRecoverySegment(skipped, previous)) {
         // Use the canonical verifier's exact historical exception, including
         // its committed record and private authenticated registry proof.
         recovery.verifyReviewedUnpublishedAssignments({root,canonicalRoot,history:skipped,

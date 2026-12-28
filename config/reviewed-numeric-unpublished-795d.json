@@ -1,0 +1,18 @@
+{
+  "schema": "reviewed-stable-numeric-unpublished-795d-v1",
+  "task": 5353,
+  "accepted_sha": "9b833a414fc2ffbf616f88ea22e721b2d41450e5",
+  "accepted_policy_sha256": "5a345ddd525bf87ffe24812ad35fbb6141a7e380936055a7872590991f551573",
+  "accepted_reference_sha256": "43bbe53949a623e7cc3e0d61307a0f4f274171e3805fef61adb70701ed03b591",
+  "accepted_tree_sha256": "31f900fb63235bc091240ea58bd6d1e7ab1164bb311666220501b80a54e70b6b",
+  "recovery_reference_sha256": "37debb2f1c2c14900ad2563113c277540d5ab39edd72db6be29d56de240a16ae",
+  "skipped_sha": "795d4653c9a2841eed9f70302a643994f718c2fe",
+  "skipped_policy_sha256": "443f98694af94d56c3bf89c58f9a451cac095a196466b85427b374d431fccc48",
+  "skipped_tree_sha256": "69b944813be0efbbff6fdf96a2cd6b472893810d548e804471c4aaf04e6848bb",
+  "registry_read_sha256": "f1ea0adbf11e9dd6239cafb2403ad32432df8d5dea920bac746ac31fa280f6b7",
+  "registry_server_backend_sha": "c80b1bbee8f3f3b318a029ceaa60b9945075e67b",
+  "registry_publication_helper_sha256": "56e70c7e224e885591943b22088ddb2ffefef564830c56a11f10ff71dee3470d",
+  "registry_observed_at": "2026-12-28T11:45:56Z",
+  "registry_accepted_receipt_sha256": "3958614e018a099f82d62f010628f865833d3fef732008c8c0156c7851707f73",
+  "accepted_previous_sha": "77e6ae022b66a66f4965dfe44b55c13826b82ae7"
+}
