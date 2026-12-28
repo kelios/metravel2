@@ -675,6 +675,7 @@ function MapScreenContent() {
       styles={styles}
       seoBlock={seoBlock}
       header={isWeb ? <MapRouteDraftControls controls={routeDraft} /> : undefined}
+      statusBarBackdrop={!isWeb ? { height: insets.top, backgroundColor: themedColors.surface } : undefined}
       mapComponent={mapComponent}
       chrome={chrome}
       overlays={overlays}

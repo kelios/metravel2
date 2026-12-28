@@ -27,11 +27,12 @@ describe('MapScreenShell on native tablet width (#2155)', () => {
     Object.defineProperty(Platform, 'OS', { value: originalOS });
   });
 
-  const renderShell = async (isMobile: boolean) => {
+  const renderShell = async (isMobile: boolean, statusBarBackdrop?: { height: number; backgroundColor: string }) => {
     const styles = getStyles(isMobile, 0, themedColors);
     const utils = await render(
       <MapScreenShell
         styles={styles}
+        statusBarBackdrop={statusBarBackdrop}
         seoBlock={null}
         isMobile={isMobile}
         mapComponent={<View testID="map-canvas" />}
@@ -58,6 +59,25 @@ describe('MapScreenShell on native tablet width (#2155)', () => {
   };
   const hasCanvas = (node: any): boolean =>
     node?.props?.testID === 'map-canvas' || (node?.children ?? []).some(hasCanvas);
+
+  it.each(['android', 'ios'])('#5409 %s: the status bar covers only the inset and lets touches through', async (os) => {
+    Object.defineProperty(Platform, 'OS', { value: os });
+    const backdrop = { height: 38, backgroundColor: '#18241f' };
+    const screen = await renderShell(true, backdrop);
+    const overlay = screen.getByTestId('map-status-bar-backdrop');
+    expect(overlay.props.pointerEvents).toBe('none');
+    expect(StyleSheet.flatten(overlay.props.style)).toMatchObject({
+      position: 'absolute', top: 0, left: 0, right: 0, ...backdrop,
+    });
+    expect(screen.row.children[0].children.map((node: { props: { testID: string } }) => node.props.testID))
+      .toEqual(['map-canvas', 'map-status-bar-backdrop']);
+    await screen.unmount();
+    const tablet = await renderShell(false, backdrop);
+    expect(tablet.queryByTestId('map-status-bar-backdrop')).toBeNull();
+    await tablet.unmount();
+    const landscape = await renderShell(true, { ...backdrop, height: 0 });
+    expect(landscape.queryByTestId('map-status-bar-backdrop')).toBeNull();
+  });
 
   it('ios, isMobile=false: panel then map host in one row container', async () => {
     Object.defineProperty(Platform, 'OS', { value: 'ios' });

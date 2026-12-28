@@ -27,6 +27,7 @@ import {
 import { useNativeTileBridge } from './Map/nativeTileBridgeController';
 import { useNativeMapChannels, type NativeMapRoutePayload } from './Map/nativeMapChannelController';
 import { normalizeRoutePointsWithMarkers, type NativeRoutePointMarkersPayload } from './Map/nativeRoutePointMarkersScript';
+import { buildNativeThemeCommand, withAlpha } from './Map/nativeMapTheme';
 import { buildNativeMapHtml } from './Map/nativeMapHtml';
 import { openNativeMapLink } from './Map/openNativeMapLink';
 import { useNativeWeatherLabels } from './Map/useNativeWeatherLabels';
@@ -162,21 +163,6 @@ const EMPTY_TRACK_SEGMENTS: [number, number][][] = [];
 /** #1773 — предел ожидания первого тайла, после которого индикатор снимаем. */
 const FIRST_TILE_LOADER_TIMEOUT_MS = 3000;
 
-
-const withAlpha = (color: string, alpha: number) => {
-  if (!color || color.startsWith('rgba') || color.startsWith('rgb')) {
-    return color;
-  }
-
-  if (color.startsWith('#')) {
-    const raw = color.replace('#', '');
-    const hex = raw.length === 3 ? raw.split('').map((ch) => ch + ch).join('') : raw;
-    const alphaHex = Math.round(alpha * 255).toString(16).padStart(2, '0');
-    return `#${hex}${alphaHex}`;
-  }
-
-  return color;
-};
 
 const Map: React.FC<TravelProps> = ({
   travel,
@@ -599,8 +585,23 @@ const Map: React.FC<TravelProps> = ({
     autoCenterOnTrustedUserIfNeeded();
   }, [autoCenterOnTrustedUserIfNeeded, shouldAutoCenterOnTrustedUser]);
 
+  // #5409 — one page per mount. Changing source.html would recreate Leaflet
+  // at zoom 10, losing even a gesture still inside the viewport debounce.
+  const [webViewSource] = useState(() => ({
+    html: buildNativeMapHtml({ themeColors, markerShadowColor }),
+    baseUrl: 'https://metravel.by/',
+  }));
+  const themeCommand = useMemo(
+    () => buildNativeThemeCommand(themeColors, markerShadowColor),
+    [themeColors, markerShadowColor],
+  );
+  useEffect(() => {
+    if (isReadyRef.current) injectMapCommand(themeCommand);
+  }, [injectMapCommand, themeCommand]);
+
   const handleReady = useCallback(() => {
     isReadyRef.current = true;
+    injectMapCommand(themeCommand);
     // F-17 — если контейнер уже разложился до готовности WebView, DOM-resize не
     // сработает; форсим пересчёт размера сразу после ready (без ожидания re-render).
     injectMapCommand('window.__metravelScheduleInvalidate && window.__metravelScheduleInvalidate("ready")');
@@ -626,28 +627,9 @@ const Map: React.FC<TravelProps> = ({
       );
     });
     weatherLabels.onRendererReady();
-  }, [autoCenterOnTrustedUserIfNeeded, handleTileReady, injectMapCommand, pushMapChannels, weatherLabels]);
+  }, [autoCenterOnTrustedUserIfNeeded, handleTileReady, injectMapCommand, pushMapChannels, themeCommand, weatherLabels]);
 
-  // Статичный HTML-каркас: карта + функция window.__metravelRenderPoints.
-  // Мемоизирован по теме — стабилен между обновлениями данных, поэтому WebView
-  // не перезагружается при каждом приходе точек.
-  const htmlContent = useMemo(
-    () => buildNativeMapHtml({ themeColors, markerShadowColor }),
-    [themeColors, markerShadowColor],
-  );
-
-  // #2452 — объект source мемоизирован: литерал на каждый рендер со строкой
-  // ~190 КБ заставлял WebView сравнивать HTML на каждом обновлении данных.
-  const webViewSource = useMemo(
-    () => ({ html: htmlContent, baseUrl: 'https://metravel.by/' }),
-    [htmlContent],
-  );
-
-  // #1773 — пересборка HTML (смена темы) ПЕРЕЗАГРУЖАЕТ страницу WebView: она
-  // теряет и маркеры, и тайлы. Сбрасываем кэш отправленного payload и защёлку
-  // первого тайла, иначе дедупликация не даст переслать точки в свежую страницу
-  // (там, где payload не зависит от вьюпорта — каталог квестов, режим маршрута,
-  // офлайн — карта осталась бы пустой), а индикатор загрузки не вернулся бы.
+  // #1773 — a real reload or renderer loss still invalidates all sent data.
   const resetRenderer = useCallback(() => {
     resetMapChannels();
     resetTilePage();
@@ -666,8 +648,7 @@ const Map: React.FC<TravelProps> = ({
       if (firstTileTimerRef.current) clearTimeout(firstTileTimerRef.current);
       firstTileTimerRef.current = null;
     };
-    // Колбэки сброса стабильны: эффект срабатывает на пересборку HTML.
-  }, [htmlContent, resetRenderer]);
+  }, [resetRenderer]);
 
   return (
     <View

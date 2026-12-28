@@ -366,7 +366,11 @@ refetch, pagination, pan/zoom и переключение `radius`/`route` не 
   после рендера точек; `zoomAnimation`/`markerZoomAnimation` включены;
 - dynamic payload передаётся через безопасную JSON-сериализацию и
   `injectJavaScript`, а не через пересборку HTML на каждое изменение данных;
-  `source={{html}}` мемоизирован — страница перезагружается только при смене темы.
+  #5409 — страница WebView остаётся той же при смене темы. Команда
+  `__metravelSetTheme` обновляет CSS и цвета контуров Canvas без перемещения карты.
+  После настоящей перезагрузки `READY` и `onLoadEnd` получают текущую палитру.
+  На мобильном экране приложения `MapScreenShell` закрывает тайлы под системной
+  строкой непрозрачным фоном `surface` высотой `insets.top` без перехвата касаний.
 - `onMapUiApiReady` отдаёт **полный** `MapUiApi` (`types/mapUi.ts`), собранный
   `Map/nativeMapUiApi.ts` (#2218): `zoomIn`/`zoomOut`, `centerOnUser`,
   `fitToResults` (кадр по текущим местам, одиночное место — зум 14),

@@ -1,3 +1,4 @@
+import { nativeMapPalette, NATIVE_MAP_THEME_SCRIPT } from './nativeMapTheme';
 import { MAP_METRIC_SCALE_OPTIONS } from './mapMetricScale';
 import { DESIGN_COLORS } from '@/constants/designSystem';
 import {
@@ -84,12 +85,12 @@ export const buildNativeMapHtml = ({
     // тот же кружок с числом, что у /map), но плагин сам красит spiderfy-ножки
     // и подложку своими классами `.marker-cluster*`/`.leaflet-cluster-spider-leg`.
     headStyles: `${LEAFLET_MARKERCLUSTER_CSS}
-        .leaflet-popup-content-wrapper { background-color: ${themeColors.surface}; border-radius: 8px; padding: 0; }
+        .leaflet-popup-content-wrapper { background-color: var(--map-surface); border-radius: 8px; padding: 0; }
         .leaflet-popup-content { margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto; }
         .popup-text { padding: 12px; font-size: 13px; line-height: 1.45; }
         .popup-title {
           font-weight: 700;
-          color: ${themeColors.text};
+          color: var(--map-text);
           font-size: 14px;
           line-height: 1.35;
           margin-bottom: 8px;
@@ -105,10 +106,10 @@ export const buildNativeMapHtml = ({
           display: flex;
           align-items: center;
           justify-content: center;
-          background: ${themeColors.primary};
-          color: ${themeColors.textOnDark};
-          border: 3px solid ${themeColors.surface};
-          box-shadow: 0 4px 12px ${markerShadowColor};
+          background: var(--map-primary);
+          color: var(--map-textOnDark);
+          border: 3px solid var(--map-surface);
+          box-shadow: 0 4px 12px var(--map-shadow);
           font-weight: 700;
           font-size: 14px;
           line-height: 1;
@@ -394,11 +395,7 @@ ${buildInvalidateSchedulerScript({
         }
 
         const ROUTE_COLOR = ${serializeForInlineScript(DESIGN_COLORS.routeLine)};
-        const ROUTE_WARNING = ${serializeForInlineScript(themeColors.warningDark || themeColors.warning)};
-        const ROUTE_SURFACE = ${serializeForInlineScript(themeColors.surface)};
-        const ROUTE_START = ${serializeForInlineScript(themeColors.success || themeColors.primary)};
-        // #1496 — цвет оригинального (неупрощённого) трека из загруженного файла.
-        const ORIGINAL_TRACK_COLOR = ${serializeForInlineScript(themeColors.accentDark || themeColors.accent || DESIGN_COLORS.travelPoint)};
+        let mapTheme = ${serializeForInlineScript(nativeMapPalette(themeColors, markerShadowColor))};
 
 ${NATIVE_ROUTE_POINT_MARKERS_SCRIPT}
 
@@ -564,7 +561,7 @@ ${buildNativeMapLayersScript()}
             var tags = el.tags || {};
             var title = tags['name:' + MAP_LANGUAGE] || tags.name || tags['name:en'] || tags.tourism || tags.historic || tags.amenity || ${serializeForInlineScript(i18nT('map:components.MapPage.Map.nativeWebView.osmPoint'))};
             var m = L.circleMarker([lat, lng], {
-              radius: 6, color: ROUTE_SURFACE, weight: 2, fillColor: color, fillOpacity: 0.95
+              radius: 6, color: mapTheme.surface, metravelStroke: 'surface', weight: 2, fillColor: color, fillOpacity: 0.95
             });
             m.bindPopup('<div class="popup-text"><div class="popup-title">' + escapeHtml(title) + '</div></div>', { maxWidth: 240 });
             m.addTo(layerGroup);
@@ -585,7 +582,7 @@ ${buildNativeMapLayersScript()}
             var eleNum = tags.ele != null ? Number(tags.ele) : NaN;
             var eleLine = isFinite(eleNum) ? ('<div style="margin-top:4px;font-size:12px;color:#888">' + ${serializeForInlineScript(i18nT('map:components.MapPage.Map.nativeWebView.elevationPrefix'))}.replace('{{value1}}', String(Math.round(eleNum))) + '</div>') : '';
             var m = L.circleMarker([lat, lng], {
-              radius: 6, color: ROUTE_SURFACE, weight: 2, fillColor: (color || '#ff9f0a'), fillOpacity: 0.95
+              radius: 6, color: mapTheme.surface, metravelStroke: 'surface', weight: 2, fillColor: (color || '#ff9f0a'), fillOpacity: 0.95
             });
             m.bindPopup('<div class="popup-text"><div class="popup-title">' + escapeHtml(title) + '</div>' + eleLine + '</div>', { maxWidth: 260 });
             m.addTo(layerGroup);
@@ -696,6 +693,8 @@ ${buildNativeWeatherTempLabelsScript()}
             }
           } catch (e) {}
         };
+
+${NATIVE_MAP_THEME_SCRIPT}
 
         // Сообщаем RN, что каркас готов и функция рендера определена.
         if (window.ReactNativeWebView && window.ReactNativeWebView.postMessage) {
