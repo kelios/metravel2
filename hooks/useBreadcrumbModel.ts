@@ -7,8 +7,7 @@ import type { Travel } from '@/types/types';
 import { HEADER_NAV_ITEMS } from '@/constants/headerNavigation';
 import { hasListFilterQuery } from '@/components/layout/topLevelSections';
 import { useActiveScreenHeader } from '@/components/layout/ScreenHeaderContext';
-import { useArticleQuery } from '@/hooks/useArticleQuery';
-import { normalizeArticleRouteParam } from '@/utils/articleRouteParam';
+import { articleQueryOptions } from '@/api/articleQueries';
 import { consumePreloadedTravel } from '@/hooks/useTravelDetails';
 // #1552: крошки живут в шапке КАЖДОГО маршрута, поэтому статический импорт
 // их route-специфичных фетчеров держал в стартовом графе всего сайта слои
@@ -59,6 +58,11 @@ function normalizePathname(pathname: string | null | undefined) {
   if (!pathname) return '/';
   if (pathname === '/index') return '/';
   return pathname;
+}
+
+function normalizeSlugPart(value: string | null) {
+  if (!value) return null;
+  return String(value).trim().split('#')[0].split('%23')[0] || null;
 }
 
 function readLoginQueryValue(globalParams: object, localParams: object, key: string): string {
@@ -271,10 +275,10 @@ export function useBreadcrumbModel(): BreadcrumbModel {
     const p = resolvedPathname;
     if (!p || !p.startsWith('/article/')) return null;
     const parts = p.split('/').filter(Boolean);
-    return parts.length >= 2 ? normalizeArticleRouteParam(parts[1]) : null;
+    return parts.length >= 2 ? normalizeSlugPart(parts[1]) : null;
   }, [resolvedPathname]);
 
-  const { visible: articleData } = useArticleQuery(articleParamForBreadcrumb);
+  const { data: articleData } = useQuery(articleQueryOptions(articleParamForBreadcrumb));
   const articleTitle = articleData?.name ? truncateLabel(String(articleData.name)) : '';
 
   // User profile name (for breadcrumbs on /user/[id] pages)
