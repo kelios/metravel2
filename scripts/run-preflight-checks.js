@@ -138,8 +138,8 @@ const main = () => {
         const { inspectPortablePolicy } = require('./lib/bundleGrowthPolicy')
         const summaries = inspectPortablePolicy(root,budget)
         for (const row of summaries) {
-          console.log(`preflight: growth reference ${row.variant}, ${row.anchor}, expiry in ${row.expiry_days} days`)
-          if (row.expiry_days <= 14) console.warn('preflight: review growth epoch renewal; reserve does not reset.')
+          console.log(`preflight: growth reference ${row.variant}, ${row.anchor}, expiry in ${row.expiry_days} days (${row.expires_at})`)
+          if (row.expiry_days <= 14) console.warn(`preflight: review growth epoch renewal before ${row.expires_at} with node scripts/prepare-bundle-growth-renewal.js --help; reserve does not reset.`)
         }
         // No fresh bundle in this inexpensive preflight; latest canonical report
         // supplies advisory reserve warnings only, never a current pass.

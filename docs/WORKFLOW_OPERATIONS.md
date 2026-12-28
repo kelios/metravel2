@@ -1526,5 +1526,46 @@ OFF/ON, перенести не больший предыдущий абсолю
 на рост. Автоматически повторно выдавать standing reserve или увеличивать
 любой абсолютный потолок при такой актуализации нельзя.
 
+#### Подготовка перевыпуска после однократного переноса (#5311)
+
+Для пары от 24.12.2026 первое предупреждение наступит 10.03.2027 в
+22:47:49 UTC, первый срок истечёт 24.03.2027 в 22:47:49 UTC. Подготовить
+материалы следует до 08.03.2027. Для следующих дат ориентироваться на
+`expires_at` в preflight. Проверка запускается на машине с полными архивами
+и журналом успешной публикации. Использовать зафиксированные Node, zlib и
+Brotli, передать имена каталогов внутри `.codex-temp/deploy/bundle-artifacts`.
+
+```sh
+node scripts/prepare-bundle-growth-renewal.js --off-dry "$OFF_DRY" --off-published "$OFF_PUBLISHED" --on "$ON_DRY" --owner "$OWNER" --reviewer "$REVIEWER"
+```
+
+Команда печатает только предложение политики. Она сверяет три разных
+запуска одного принятого SHA, доказательство публикации, отпечатки сборки,
+состав файлов и повторное сжатие. Независимый ревьюер сверяет исходные
+архивы и журнал, идентификаторы автора и рецензента должны различаться.
+Хеш квитанции обнаруживает расхождения, сам по себе он не удостоверяет
+личность рецензента. Источником прежних пределов служит проверенный
+однократный перенос из Git. Все пять `previous_envelope` равны прежним
+лимитам. После обновления каждый предел равен меньшему из прежнего лимита
+и новой базы с резервом. В новой паре нет старых grants, переходов контекста
+и `standing_receipt_sha256`. Активные дополнительные grants и миграции
+команда не переносит.
+
+Прежнее доказательство должно было действовать при измерении. Даже после
+его истечения можно подготовить пару, если каждому из трёх новых отчётов
+не более 90 дней. Если свежих архивов нет или меняется компрессор, остановиться.
+Для перехода на другой компрессор нужно отдельное решение владельца о парной
+калибровке на одних и тех же исходных байтах. Сравнение старых и новых
+сжатых размеров напрямую не определяет доступный остаток.
+
+Установка пары требует отдельной согласованной правки. Сохранить только
+проверенные публичные отчёты OFF dry и ON в `config/bundle-growth/<variant>.json`,
+отчёт публикации и маркер в `assistant-off-published.json` и
+`assistant-off-marker.json` там же. До установки проверить сохранение
+исторической привязки жёстких лимитов в `bundle-budget-release-contract.test.ts`
+после снятия признака standing. Не менять литералы пределов. Обязательны
+повторная проверка обеих канонических сборок, штатный pre-push и приёмка
+выпуска. Эта команда не устанавливает пару и не разрешает публикацию.
+
 ### Canonical publication evidence and Node selection
 The deploy wrapper selects the project Node before acquiring the build/worktree locks, retains its absolute executable for the final evidence archive, and restores its bin directory after promoting GNU rsync. A Homebrew rsync directory can also contain Node 20; it must not change the compiler/archiver toolchain. A successful website rollout is distinct from an eligible numeric evidence archive. If archive provenance is incomplete, retain original raw files, reports, and server receipt; never reclassify a dry run or recreate missing same-run evidence.

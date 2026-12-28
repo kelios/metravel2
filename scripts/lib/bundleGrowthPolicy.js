@@ -387,6 +387,7 @@ function validateStandingCarry(root,anchor,reference,variant){
 function inspectPortablePolicy(root, budget, now = Date.now()) {
   if (budget.growthPolicy !== POLICY_PATH) invalid('unexpected growth policy path')
   const policy = loadPolicy(root)
+  require('./bundleGrowthRenewal').verifyPortableRenewal(root, policy, now)
   const head = git(root,['rev-parse','HEAD'])
   const budgetMigration = require('./reviewedPerformanceBudgetMigration').readReviewedMigration(root,head)
   const measurement = measurementFingerprint(budgetMigration ? budgetMigration.oldBudget : budget)
@@ -409,13 +410,15 @@ function inspectPortablePolicy(root, budget, now = Date.now()) {
     const result = evaluateGrowth({ policy, variant, reference, current: metrics, identity: { ...anchor, ...effective, measurement_fingerprint:measurementFingerprint(budget), compressor: reference.toolchain?.versions },
       isAncestor, grantProof: grant => readGrantProof(root,grant), transitionProof, budgetMigration, standingProof:(a,r,v)=>validateStandingCarry(root,a,r,v), now })
     if (!result.pass) invalid('reference exceeds carried previous envelope')
-    summaries.push({ variant, anchor: anchor.source_sha, epoch: policy.epoch, toolchain: effective.report_toolchain, expiry_days: result.expiry_days })
+    summaries.push({ variant, anchor: anchor.source_sha, epoch: policy.epoch, toolchain: effective.report_toolchain, expiry_days: result.expiry_days,
+      expires_at: new Date(Date.parse(anchor.generated_at) + MAX_AGE_MS).toISOString() })
   }
   return summaries
 }
 function evaluateCanonicalGrowth({ root, budget, budgetPath, htmlDir, current, report, variant }) {
   if (budget.growthPolicy !== POLICY_PATH || budgetPath !== path.join(root, 'config/bundle-budget.json')) invalid('unexpected growth policy path')
   const policy = loadPolicy(root)
+  require('./bundleGrowthRenewal').verifyPortableRenewal(root, policy, Date.now())
   const anchor = policy.anchors[variant]
   if (!anchor) invalid(`missing enrolled ${variant} reference`)
   const reference = loadReference(root, anchor, variant)
