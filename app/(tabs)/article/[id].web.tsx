@@ -1,5 +1,4 @@
-import { useEffect, useMemo } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useMemo } from 'react'
 import {
   ActivityIndicator,
   StyleSheet,
@@ -11,17 +10,14 @@ import type { ArticleLoaderPayload } from '@/components/article/articleRouteLoad
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Card } from '@/ui/paper'
 import ArticleUnavailable from '@/components/article/ArticleUnavailable.web'
-import { getErrorStatus } from '@/api/parsers/apiResponseParser'
 import ArticleActivationCtaSection from '@/components/article/ArticleActivationCtaSection'
 import ArticleNextStepSection from '@/components/article/ArticleNextStepSection'
 import ArticlePublicAuthorBanner from '@/components/article/ArticlePublicAuthorBanner'
 import { ArticleArchiveBadge, isArchivedGiveaway } from '@/components/article/ArticleArchiveBadge'
 import { removeRetiredGiveawayEntry } from '@/components/article/archivedArticleBody'
 import OfflineSaveControl from '@/components/offline/OfflineSaveControl'
-import { extractArticleIdFromParam } from '@/api/articles'
-import { articleQueryOptions } from '@/api/articleQueries'
 import { SafeHtml } from '@/components/article/SafeHtml'
-import { useFavorites } from '@/context/FavoritesContext'
+import { useArticleRouteModel } from '@/hooks/useArticleRouteModel'
 import { useThemedColors } from '@/hooks/useTheme'
 import { useContentScrollAnalytics } from '@/hooks/useContentScrollAnalytics'
 import InstantSEO from '@/components/seo/LazyInstantSEO'
@@ -48,59 +44,14 @@ function ArticleLoaderScreen() {
 function ArticleDetailsContent({ loaded = null }: { loaded?: ArticleLoaderPayload }) {
   const colors = useThemedColors()
   const styles = useMemo(() => createStyles(colors), [colors])
-  const { addToHistory } = useFavorites()
-
   const params = useLocalSearchParams()
-  const routeParam = Array.isArray(params.id) ? String(params.id[0] ?? '') : String(params.id ?? '')
-  const numericId = useMemo(() => extractArticleIdFromParam(routeParam), [routeParam])
-  const normalizedSlug = useMemo(() => {
-    const base = String(routeParam || '').trim().split('#')[0].split('?')[0]
-    if (!/%[0-9A-Fa-f]{2}/.test(base)) return base
-    try {
-      return decodeURIComponent(base)
-    } catch {
-      return base
-    }
-  }, [routeParam])
-  const routeKey = useMemo(() => {
-    if (numericId) return String(numericId)
-    return normalizedSlug
-  }, [numericId, normalizedSlug])
-
-  const initial = loaded?.routeKey === normalizedSlug ? loaded.article : null
-  // Do not seed the session-aware cache with guest SSR data; it revalidates visibility.
-  const queryParam = initial?.id && initial.slug !== normalizedSlug ? String(initial.id) : normalizedSlug || null
-  const articleQuery = useQuery(articleQueryOptions(queryParam))
-  const article = articleQuery.data ?? (articleQuery.isPending ? initial : null)
-  const isLoading = Boolean(normalizedSlug) && articleQuery.isPending && !article
-  const errorMessage = articleQuery.error
-    ? articleQuery.error.message || i18nT('sharedStatic:article.loadFailed')
-    : null
-  const articlePath = useMemo(() => {
-    if (article?.slug) return `/article/${article.slug}`
-    if (routeKey) return `/article/${routeKey}`
-    if (article?.id) return `/article/${article.id}`
-    return undefined
-  }, [article?.id, article?.slug, routeKey])
+  const { article, articlePath, isLoading, errorMessage, routeKey, initial, notFound, articleQuery } = useArticleRouteModel(params.id, loaded)
   const handleContentScroll = useContentScrollAnalytics({
     source: 'article_detail',
     contentType: 'article',
     contentId: article?.id ?? routeKey,
   })
 
-  useEffect(() => {
-    if (!article || !articlePath) return
-
-    void addToHistory({
-      id: article.id ?? article.slug ?? articlePath,
-      type: 'article',
-      title: article.name,
-      imageUrl: article.article_image_thumb_url || article.article_image_thumb_small_url,
-      url: articlePath,
-    })
-  }, [addToHistory, article, articlePath])
-
-  const notFound = !normalizedSlug || [404, 410].includes(getErrorStatus(articleQuery.error) ?? 0)
   const seo = useMemo(() => {
     const hasResolvedArticle = Boolean(article?.id) && !errorMessage
     const title = hasResolvedArticle && article?.name

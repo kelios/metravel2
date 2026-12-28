@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import {
   ActivityIndicator,
   StyleSheet,
@@ -11,16 +11,14 @@ import Feather from '@expo/vector-icons/Feather'
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { goBackOrReplace } from '@/utils/backNavigation'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { Article } from '@/types/types'
 import ArticleActivationCtaSection from '@/components/article/ArticleActivationCtaSection'
 import ArticleNextStepSection from '@/components/article/ArticleNextStepSection'
 import ArticleAuthorBanner from '@/components/article/ArticleAuthorBanner'
 import OfflineSaveControl from '@/components/offline/OfflineSaveControl'
 import StableContent from '@/components/travel/StableContent'
 import { Card, Title } from '@/ui/paper'
-import { extractArticleIdFromParam, fetchArticle, fetchArticleBySlug } from '@/api/articles'
 import { SafeHtml } from '@/components/article/SafeHtml'
-import { useFavorites } from '@/context/FavoritesContext'
+import { useArticleRouteModel } from '@/hooks/useArticleRouteModel'
 import { useResponsive } from '@/hooks/useResponsive'
 import { useThemedColors } from '@/hooks/useTheme'
 import { useContentScrollAnalytics } from '@/hooks/useContentScrollAnalytics'
@@ -36,32 +34,9 @@ export default function ArticleDetails() {
   const colors = useThemedColors()
   const styles = useMemo(() => createStyles(colors), [colors])
   const router = useRouter()
-  const { addToHistory } = useFavorites()
-
   const params = useLocalSearchParams()
-  const routeParam = Array.isArray(params.id) ? String(params.id[0] ?? '') : String(params.id ?? '')
   const returnHref = useMemo(() => normalizeArticleReturnHref(params.from), [params.from])
-  const numericId = useMemo(() => extractArticleIdFromParam(routeParam), [routeParam])
-  const normalizedSlug = useMemo(() => {
-    const base = String(routeParam || '').trim().split('#')[0].split('?')[0]
-    if (!/%[0-9A-Fa-f]{2}/.test(base)) return base
-    try {
-      return decodeURIComponent(base)
-    } catch {
-      return base
-    }
-  }, [routeParam])
-
-  const [article, setArticle] = useState<Article | null>(null)
-  const [isLoading, setIsLoading] = useState(true)
-  const [errorMessage, setErrorMessage] = useState<string | null>(null)
-  const articlePath = useMemo(() => {
-    if (article?.slug) return `/article/${article.slug}`
-    if (numericId) return `/article/${numericId}`
-    if (normalizedSlug) return `/article/${normalizedSlug}`
-    if (article?.id) return `/article/${article.id}`
-    return undefined
-  }, [article?.id, article?.slug, normalizedSlug, numericId])
+  const { article, articlePath, isLoading, errorMessage, normalizedSlug } = useArticleRouteModel(params.id)
   const handleContentScroll = useContentScrollAnalytics({
     source: 'article_detail',
     contentType: 'article',
@@ -81,67 +56,6 @@ export default function ArticleDetails() {
   }, [returnHref, router])
 
   useAndroidBackHandler(handleAndroidBack)
-
-  useEffect(() => {
-    let cancelled = false
-
-    const load = async () => {
-      setIsLoading(true)
-      setErrorMessage(null)
-      setArticle(null)
-
-      try {
-        let loadedArticle: Article | null = null
-
-        if (numericId) {
-          try {
-            loadedArticle = await fetchArticle(numericId, { throwOnError: true })
-          } catch (primaryError) {
-            if (normalizedSlug && normalizedSlug !== String(numericId)) {
-              loadedArticle = await fetchArticleBySlug(normalizedSlug, { throwOnError: true })
-            } else {
-              throw primaryError
-            }
-          }
-        } else if (normalizedSlug) {
-          loadedArticle = await fetchArticleBySlug(normalizedSlug, { throwOnError: true })
-        }
-
-        if (!loadedArticle?.id) {
-          throw new Error(i18nT('shared:app.tabs.article.id.statya_ne_naydena_697a610d'))
-        }
-
-        if (!cancelled) {
-          setArticle(loadedArticle)
-        }
-      } catch (error: any) {
-        if (!cancelled) {
-          setErrorMessage(error?.message || i18nT('sharedStatic:article.loadFailed'))
-        }
-      } finally {
-        if (!cancelled) {
-          setIsLoading(false)
-        }
-      }
-    }
-
-    void load()
-    return () => {
-      cancelled = true
-    }
-  }, [numericId, normalizedSlug])
-
-  useEffect(() => {
-    if (!article || !articlePath) return
-
-    void addToHistory({
-      id: article.id ?? article.slug ?? articlePath,
-      type: 'article',
-      title: article.name,
-      imageUrl: article.article_image_thumb_url || article.article_image_thumb_small_url,
-      url: articlePath,
-    })
-  }, [addToHistory, article, articlePath])
 
   if (isLoading) {
     return (

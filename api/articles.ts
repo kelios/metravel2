@@ -3,7 +3,9 @@ export { extractArticleIdFromParam } from '@/utils/articleRouteParam';
 import { Article } from '@/types/types';
 import { devError } from '@/utils/logger';
 import { safeJsonParse } from '@/utils/safeJsonParse';
-import { unwrapList } from '@/api/clientResponse';
+import { ARTICLE_PAGE_SIZE, findArticleBySlugFallback, type ArticleCandidateSearch } from '@/api/articleSlugFallback';
+import { readEnvelopeTotal, unwrapList } from '@/api/clientResponse';
+import { fetchPublicWithSession } from '@/api/publicFetchWithSession';
 import { translate as i18nT } from '@/i18n';
 import { onlineManager } from '@tanstack/react-query';
 import { isRecoverablePublicStaleError } from '@/utils/publicStaleCache';
@@ -11,18 +13,6 @@ import { readArticleOffline, saveArticleOffline } from '@/services/offline/artic
 
 import { GET_ARTICLES, LONG_TIMEOUT, fetchArticlesWithSession } from '@/api/articleCatalog';
 export { fetchArticles } from '@/api/articleCatalog';
-
-const ARTICLE_STOPWORDS = new Set([
-  'a',
-  'i',
-  'k',
-  'na',
-  'o',
-  'po',
-  's',
-  'v',
-  'iz',
-]);
 
 const asRecord = (value: unknown): Record<string, unknown> =>
   value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
@@ -35,148 +25,26 @@ type ArticleSlugResolverResponse = {
   item?: unknown;
 };
 
-const slugTokenize = (value: string): string[] =>
-  String(value || '')
-    .toLowerCase()
-    .replace(/[^a-z0-9-]+/g, '-')
-    .replace(/-+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .split('-')
-    .map((part) => part.trim())
-    .filter(Boolean);
-
-const simplifySlugToken = (token: string): string =>
-  token
-    .replace(/kh/g, 'h')
-    .replace(/ii/g, 'i')
-    .replace(/yi/g, 'i');
-
-const extractSlugFromArticleUrl = (urlValue: string): string => {
-  if (!urlValue) return '';
-  try {
-    const parsed = new URL(urlValue, 'https://metravel.by');
-    const parts = parsed.pathname.split('/').filter(Boolean);
-    const articleIndex = parts.findIndex((p) => p === 'article');
-    if (articleIndex >= 0 && parts[articleIndex + 1]) {
-      return normalizeParamValue(parts[articleIndex + 1]);
-    }
-    return '';
-  } catch {
-    const cleaned = String(urlValue).split('?')[0].split('#')[0];
-    const parts = cleaned.split('/').filter(Boolean);
-    const articleIndex = parts.findIndex((p) => p === 'article');
-    if (articleIndex >= 0 && parts[articleIndex + 1]) {
-      return normalizeParamValue(parts[articleIndex + 1]);
-    }
-    return '';
-  }
-};
-
-const extractArticleSlugCandidate = (article: Article): string => {
-  const rec = article as Record<string, unknown>;
-  const directSlug = normalizeParamValue(String(rec?.slug || ''));
-  if (directSlug) return directSlug;
-
-  const directUrl = String(rec?.url || '');
-  const fromUrl = extractSlugFromArticleUrl(directUrl);
-  if (fromUrl) return fromUrl;
-
-  return '';
-};
-
-const scoreArticleSlugSimilarity = (requestedSlug: string, article: Article): number => {
-  const requestedTokens = slugTokenize(requestedSlug)
-    .map(simplifySlugToken)
-    .filter((token) => !/^\d+$/.test(token));
-  if (!requestedTokens.length) return 0;
-
-  const candidateSlug = extractArticleSlugCandidate(article);
-  const candidateTokens = slugTokenize(candidateSlug)
-    .map(simplifySlugToken)
-    .filter((token) => !/^\d+$/.test(token));
-  if (!candidateTokens.length) return 0;
-
-  const candidateSet = new Set(candidateTokens);
-  const overlap = requestedTokens.reduce((acc, token) => (candidateSet.has(token) ? acc + 1 : acc), 0);
-  const overlapRatio = overlap / requestedTokens.length;
-  const firstTokenBonus = requestedTokens[0] === candidateTokens[0] ? 0.2 : 0;
-  const tailToken = requestedTokens[requestedTokens.length - 1];
-  const tailBonus = candidateSet.has(tailToken) ? 0.1 : 0;
-
-  return overlapRatio + firstTokenBonus + tailBonus;
-};
-
-const buildArticleFallbackQueries = (slug: string): string[] => {
-  const tokens = slugTokenize(slug).filter((token) => !/^\d+$/.test(token));
-  if (tokens.length === 0) return [];
-
-  const full = tokens.join(' ');
-  const firstThree = tokens.slice(0, 3).join(' ');
-  const firstTwo = tokens.slice(0, 2).join(' ');
-  const firstToken = tokens[0];
-  const simplified = tokens.map(simplifySlugToken).join(' ');
-  const meaningful = tokens.filter((t) => t.length >= 4 && !ARTICLE_STOPWORDS.has(t));
-
-  return Array.from(
-    new Set([full, firstThree, firstTwo, simplified, ...meaningful.slice(0, 3), firstToken].map((q) => q.trim()).filter(Boolean))
-  );
-};
-
-const fetchArticleFallbackCandidates = async (
-  query: string,
-  page: number,
-  options?: { signal?: AbortSignal }
-): Promise<Article[]> => {
+const fetchArticleFallbackCandidates: ArticleCandidateSearch = async (query, page, signal, remainingMs) => {
   const params = new URLSearchParams({
     page: String(page),
-    perPage: '50',
+    perPage: String(ARTICLE_PAGE_SIZE),
     where: JSON.stringify({ publish: 1, moderation: 1 }),
+    query,
   });
-  if (query) {
-    params.set('query', query);
+  // Each lookup counts as one actual request, including on 401 / local proxy 502.
+  const res = await fetchPublicWithSession(`${GET_ARTICLES}?${params}`, { signal }, remainingMs, { retry: false });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const payload = await safeJsonParse<unknown>(res, null);
+  const rec = asRecord(payload);
+  if (!Array.isArray(payload) && ![rec.items, rec.results, rec.data].some(Array.isArray)) {
+    throw new Error('Invalid article list');
   }
-
-  const res = await fetchArticlesWithSession(`${GET_ARTICLES}?${params.toString()}`, options?.signal, LONG_TIMEOUT);
-  if (!res.ok) return [];
-
-  const payload = await safeJsonParse<unknown>(res, []);
-  return unwrapList<Article>(payload);
-};
-
-const findArticleBySlugFallback = async (
-  slug: string,
-  options?: { signal?: AbortSignal }
-): Promise<Article | null> => {
-  const queries = buildArticleFallbackQueries(slug);
-  if (queries.length === 0) return null;
-
-  let bestMatch: Article | null = null;
-  let bestScore = 0;
-
-  for (const query of queries) {
-    const queryWordCount = query.split(/\s+/).filter(Boolean).length;
-    const maxPages = queryWordCount <= 1 ? 4 : 2;
-
-    for (let page = 1; page <= maxPages; page += 1) {
-      const candidates = await fetchArticleFallbackCandidates(query, page, options);
-      if (!candidates.length) break;
-
-      for (const candidate of candidates) {
-        const score = scoreArticleSlugSimilarity(slug, candidate);
-        if (score < 0.72) continue;
-        if (!bestMatch || score > bestScore) {
-          bestMatch = candidate;
-          bestScore = score;
-        }
-      }
-
-      if (bestMatch && bestScore >= 1.1) {
-        return bestMatch;
-      }
-    }
+  const total = readEnvelopeTotal(payload);
+  if (('total' in rec || 'count' in rec) && (total === null || !Number.isSafeInteger(total) || total < 0)) {
+    throw new Error('Invalid article count');
   }
-
-  return bestMatch;
+  return { items: unwrapList<Article>(payload), total, next: rec.next ?? rec.next_page_url };
 };
 
 /** Passive offline caching must not turn a successfully fetched article into
@@ -194,9 +62,11 @@ async function rememberFetchedArticle(article: Article, routeParam: string | num
   if (signal?.aborted) throw Object.assign(new Error('Article read canceled'), { name: 'AbortError' });
 }
 
+type ArticleReadOptions = { signal?: AbortSignal; throwOnError?: boolean; assertCurrent?: () => void };
+
 export const fetchArticle = async (
   id: number,
-  options?: { signal?: AbortSignal; throwOnError?: boolean }
+  options?: ArticleReadOptions
 ): Promise<Article> => {
   if (!onlineManager.isOnline()) {
     const cached = await readArticleOffline(id);
@@ -213,6 +83,7 @@ export const fetchArticle = async (
       return {} as Article;
     }
     const article = await safeJsonParse<Article>(res, {} as Article);
+    options?.assertCurrent?.();
     if (article?.id) await rememberFetchedArticle(article, id, options?.signal);
     return article;
   } catch (e: unknown) {
@@ -235,7 +106,7 @@ export const fetchArticle = async (
 
 export const fetchArticleBySlug = async (
   slug: string,
-  options?: { signal?: AbortSignal; throwOnError?: boolean }
+  options?: ArticleReadOptions
 ): Promise<Article> => {
   const normalizedSlug = normalizeParamValue(String(slug || '')).replace(/^\/+|\/+$/g, '');
   if (!normalizedSlug) {
@@ -250,7 +121,7 @@ export const fetchArticleBySlug = async (
   }
 
   const safeSlug = encodeURIComponent(normalizedSlug);
-  let canonicalNotFound = false;
+  let canonicalTerminal = false;
 
   try {
     const resolverRes = await fetchArticlesWithSession(
@@ -264,17 +135,22 @@ export const fetchArticleBySlug = async (
       const item = asRecord(resolved?.item);
       if (Object.keys(item).length > 0) {
         const article = item as Article;
+        options?.assertCurrent?.();
         if (article.id) await rememberFetchedArticle(article, normalizedSlug, options?.signal);
         return article;
       }
 
       const resolvedId = Number(resolved?.id);
       if (Number.isFinite(resolvedId) && resolvedId > 0) {
+        options?.assertCurrent?.();
         return fetchArticle(resolvedId, options);
       }
     }
 
     if (resolverRes.status === 404) {
+      // Only the exact legacy endpoint can supersede an authoritative miss.
+      canonicalTerminal = true;
+      options?.assertCurrent?.();
       const directRes = await fetchArticlesWithSession(
         `${GET_ARTICLES}by-slug/${safeSlug}/`,
         options?.signal,
@@ -283,6 +159,7 @@ export const fetchArticleBySlug = async (
 
       if (directRes.ok) {
         const article = await safeJsonParse<Article>(directRes, {} as Article);
+        options?.assertCurrent?.();
         if (article.id) await rememberFetchedArticle(article, normalizedSlug, options?.signal);
         return article;
       }
@@ -291,20 +168,28 @@ export const fetchArticleBySlug = async (
       const notFoundError = Object.assign(new Error(isMissing
         ? i18nT('errorsStatic:api.articles.notFoundBySlug', { slug: normalizedSlug })
         : i18nT('errorsStatic:api.articles.loadOneFailed')), { status: directRes.status });
-      canonicalNotFound = true;
       if (options?.throwOnError) {
         throw notFoundError;
       }
       return {} as Article;
     }
 
+    if ([401, 403, 410].includes(resolverRes.status)) {
+      canonicalTerminal = true;
+      throw Object.assign(new Error(resolverRes.status === 410
+        ? i18nT('errorsStatic:api.articles.notFoundBySlug', { slug: normalizedSlug })
+        : i18nT('errorsStatic:api.articles.loadOneFailed')), { status: resolverRes.status });
+    }
     throw new Error(`HTTP ${resolverRes.status}: ${resolverRes.statusText}`);
   } catch (e: unknown) {
     if (e instanceof Error && e.name === 'AbortError') {
       throw e;
     }
-    if (canonicalNotFound) {
-      if (options?.throwOnError) throw e;
+    if (canonicalTerminal) {
+      if (options?.throwOnError) {
+        if (e instanceof Error && 'status' in e) throw e;
+        throw new Error(i18nT('errorsStatic:api.articles.loadOneFailed'));
+      }
       return {} as Article;
     }
     if (isRecoverablePublicStaleError(e)) {
@@ -314,7 +199,11 @@ export const fetchArticleBySlug = async (
   }
 
   try {
-    const fallbackArticle = await findArticleBySlugFallback(normalizedSlug, options);
+    const fallbackArticle = await findArticleBySlugFallback(normalizedSlug, (...args) => {
+      options?.assertCurrent?.();
+      return fetchArticleFallbackCandidates(...args);
+    }, options?.signal);
+    options?.assertCurrent?.();
     if (fallbackArticle && fallbackArticle.id) {
       await rememberFetchedArticle(fallbackArticle, normalizedSlug, options?.signal);
       return fallbackArticle;
@@ -325,9 +214,7 @@ export const fetchArticleBySlug = async (
     }
   }
 
-  const notFoundError = new Error(i18nT('errorsStatic:api.articles.notFoundBySlug', { slug: normalizedSlug }));
-  if (options?.throwOnError) {
-    throw notFoundError;
-  }
+  // The canonical service failed. An incomplete/ambiguous search cannot prove a 404.
+  if (options?.throwOnError) throw new Error(i18nT('errorsStatic:api.articles.loadOneFailed'));
   return {} as Article;
 };
